@@ -1,0 +1,105 @@
+import type { GameConfig } from '../config';
+import type { CommandType, GameCommand, GameEvent, GameEventBody } from '../sim/types';
+import { bindRng, hashString } from './rng';
+import { canonicalJson } from './serialize';
+import type { CommandHandler, RunOver, Sim, SimDefinition, StepContext, StepResult, World } from './types';
+
+export function configHash(config: GameConfig): string {
+  return hashString(canonicalJson(config)).toString(16).padStart(8, '0');
+}
+
+/**
+ * Builds a simulation from a definition (config + ordered systems + command handlers).
+ *
+ * The engine owns three guarantees:
+ * 1. Determinism: the only inputs to a tick are the world and the commands. No wall clock, no
+ *    Math.random, no frame rate.
+ * 2. Fixed order: commands (in the order given), then systems (in the order defined).
+ * 3. Clock freeze: 'colony' systems do not run while the colony clock is frozen.
+ */
+export function createSim(def: SimDefinition): Sim {
+  const { config } = def;
+  const hash = configHash(config);
+  const dt = 1 / config.tickRate;
+  const ids = new Set<string>();
+  for (const s of def.systems) {
+    if (ids.has(s.id)) throw new Error(`Duplicate system id: ${s.id}`);
+    ids.add(s.id);
+  }
+
+  function createWorld(seed: number): World {
+    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+      throw new Error(`Seed must be an integer in [0, 2^32): ${seed}`);
+    }
+    const rng: Record<string, number> = {};
+    const state = def.initialState({ seed, config, rng: (stream) => bindRng(rng, seed, stream) });
+    return {
+      meta: { version: config.version, seed, configHash: hash },
+      clock: { tick: 0, time: 0, colonyTick: 0, colonyTime: 0, frozen: state.combat },
+      rng,
+      state,
+      over: null,
+    };
+  }
+
+  function step(world: World, commands: readonly GameCommand[] = []): StepResult {
+    const result: StepResult = { events: [], rejected: [] };
+    if (world.over) return result;
+    if (world.meta.configHash !== hash) {
+      throw new Error(`World was created with config ${world.meta.configHash}, this sim uses ${hash}`);
+    }
+    const tick = world.clock.tick;
+    const emit = (event: GameEventBody): void => {
+      result.events.push({ ...event, tick } as GameEvent);
+    };
+    const end = (res: RunOver['result'], reason: string): void => {
+      if (world.over) return;
+      world.over = { result: res, reason };
+      emit({ type: 'run.over', result: res, reason });
+    };
+    const ctx: StepContext = {
+      world,
+      state: world.state,
+      config,
+      dt,
+      rng: (stream) => bindRng(world.rng, world.meta.seed, stream),
+      emit,
+      end,
+    };
+
+    // 1. Commands, in order.
+    for (const cmd of commands) {
+      if (world.over) break;
+      const handler = def.handlers[cmd.type] as CommandHandler<CommandType> | undefined;
+      if (!handler) {
+        result.rejected.push({ command: cmd, reason: 'unknown command' });
+        emit({ type: 'command.rejected', command: cmd.type, reason: 'unknown command' });
+        continue;
+      }
+      const r = handler(ctx, cmd as never);
+      if (!r.ok) {
+        result.rejected.push({ command: cmd, reason: r.reason });
+        emit({ type: 'command.rejected', command: cmd.type, reason: r.reason });
+      }
+    }
+
+    // 2. Systems, in fixed order. The freeze is read once per tick, after commands, so every
+    //    system in a tick agrees on it.
+    world.clock.frozen = world.state.combat;
+    const frozen = world.clock.frozen;
+    for (const system of def.systems) {
+      if (world.over) break;
+      if (system.clock === 'colony' && frozen) continue;
+      system.update(ctx);
+    }
+
+    // 3. Clocks.
+    world.clock.tick = tick + 1;
+    world.clock.time = world.clock.tick * dt;
+    if (!frozen) world.clock.colonyTick += 1;
+    world.clock.colonyTime = world.clock.colonyTick * dt;
+    return result;
+  }
+
+  return { config, configHash: hash, createWorld, step };
+}

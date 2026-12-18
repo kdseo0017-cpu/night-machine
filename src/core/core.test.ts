@@ -1,0 +1,192 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { defaultConfig } from '../config';
+import { handlers } from '../sim/commands';
+import { initialState } from '../sim/create';
+import { createGameSim, SYSTEMS } from '../sim';
+import type { GameCommand } from '../sim/types';
+import { bindRng } from './rng';
+import { Recorder, replay } from './replay';
+import { canonicalJson, hashWorld, loadWorld, saveWorld } from './serialize';
+import { createSim } from './sim';
+import type { System } from './types';
+
+const sim = createGameSim();
+const TICKS_PER_SECOND = defaultConfig.tickRate;
+
+function run(seed: number, ticks: number, script: (tick: number) => GameCommand[] = () => []) {
+  const world = sim.createWorld(seed);
+  for (let i = 0; i < ticks; i++) sim.step(world, script(world.clock.tick));
+  return world;
+}
+
+describe('rng streams', () => {
+  it('gives the same sequence for the same seed and stream', () => {
+    const a = bindRng({}, 42, 'story');
+    const b = bindRng({}, 42, 'story');
+    const seqA = Array.from({ length: 20 }, () => a.next());
+    const seqB = Array.from({ length: 20 }, () => b.next());
+    expect(seqA).toEqual(seqB);
+    for (const v of seqA) expect(v >= 0 && v < 1).toBe(true);
+  });
+
+  it('keeps streams independent: drawing from one never shifts another', () => {
+    const s1: Record<string, number> = {};
+    const s2: Record<string, number> = {};
+    const combatOnly = bindRng(s1, 7, 'combat');
+    const storyAfterNoise = bindRng(s2, 7, 'story');
+    const noise = bindRng(s2, 7, 'combat');
+    for (let i = 0; i < 50; i++) noise.next();
+    const storyClean = bindRng(s1, 7, 'story');
+    combatOnly.next();
+    expect(Array.from({ length: 10 }, () => storyClean.next())).toEqual(
+      Array.from({ length: 10 }, () => storyAfterNoise.next()),
+    );
+  });
+
+  it('diverges across seeds and stream names', () => {
+    expect(bindRng({}, 1, 'story').next()).not.toBe(bindRng({}, 2, 'story').next());
+    expect(bindRng({}, 1, 'story').next()).not.toBe(bindRng({}, 1, 'crew').next());
+  });
+
+  it('int is inclusive on both ends and pick/weighted/shuffled behave', () => {
+    const r = bindRng({}, 3, 't');
+    const seen = new Set<number>();
+    for (let i = 0; i < 500; i++) seen.add(r.int(1, 3));
+    expect([...seen].sort()).toEqual([1, 2, 3]);
+    expect(() => r.pick([])).toThrow();
+    expect(() => r.weighted([1, 2], () => 0)).toThrow();
+    expect(r.weighted(['a', 'b'], (x) => (x === 'b' ? 1 : 0))).toBe('b');
+    const input = [1, 2, 3, 4, 5];
+    const out = r.shuffled(input);
+    expect(input).toEqual([1, 2, 3, 4, 5]);
+    expect([...out].sort()).toEqual(input);
+  });
+});
+
+describe('engine determinism', () => {
+  const script = (tick: number): GameCommand[] =>
+    tick === 30 ? [{ type: 'drive', mode: 'flank' }] : tick === 300 ? [{ type: 'debug.combat', on: true }] : [];
+
+  it('same seed + same commands = same world, bit for bit', () => {
+    const a = run(1234, 900, script);
+    const b = run(1234, 900, script);
+    expect(hashWorld(a)).toBe(hashWorld(b));
+    expect(canonicalJson(a)).toBe(canonicalJson(b));
+  });
+
+  it('a save taken mid-run and loaded again continues identically', () => {
+    const uninterrupted = run(99, 600, script);
+    const first = run(99, 250, script);
+    const restored = loadWorld(saveWorld(first), defaultConfig.version);
+    while (restored.clock.tick < 600) sim.step(restored, script(restored.clock.tick));
+    expect(hashWorld(restored)).toBe(hashWorld(uninterrupted));
+  });
+
+  it('a recorded command log replays to the same world', () => {
+    const world = sim.createWorld(5);
+    const rec = new Recorder(sim, world);
+    for (let i = 0; i < 700; i++) rec.step(script(world.clock.tick));
+    const replayed = replay(sim, JSON.parse(JSON.stringify(rec.log)));
+    expect(hashWorld(replayed)).toBe(hashWorld(world));
+    expect(rec.log.entries.map((e) => e.tick)).toEqual([30, 300]);
+  });
+
+  it('refuses a world or a log from another config', () => {
+    const other = createGameSim({ ...defaultConfig, tickRate: 60 });
+    const world = sim.createWorld(1);
+    expect(() => other.step(world)).toThrow(/config/);
+    const rec = new Recorder(sim, sim.createWorld(1));
+    rec.step();
+    expect(() => replay(other, rec.log)).toThrow(/config/);
+  });
+});
+
+describe('clock freeze (director decision 2026-12-18)', () => {
+  it('stops colony systems and the colony clock during combat; real systems keep running', () => {
+    let colonyRuns = 0;
+    let realRuns = 0;
+    const colonySpy: System = { id: 'colony-spy', clock: 'colony', update: () => void colonyRuns++ };
+    const realSpy: System = { id: 'real-spy', clock: 'real', update: () => void realRuns++ };
+    const s = createSim({ config: defaultConfig, systems: [...SYSTEMS, colonySpy, realSpy], handlers, initialState });
+    const world = s.createWorld(1);
+    for (let i = 0; i < 10; i++) s.step(world);
+    s.step(world, [{ type: 'debug.combat', on: true }]);
+    for (let i = 0; i < 9; i++) s.step(world);
+    expect(realRuns).toBe(20);
+    expect(colonyRuns).toBe(10);
+    expect(world.clock.tick).toBe(20);
+    expect(world.clock.colonyTick).toBe(10);
+    expect(world.clock.time).toBeCloseTo(20 / TICKS_PER_SECOND, 10);
+    expect(world.clock.colonyTime).toBeCloseTo(10 / TICKS_PER_SECOND, 10);
+    // The machine keeps moving during the fight (journey runs on the real clock).
+    const before = world.state.journey.distance;
+    s.step(world);
+    expect(world.state.journey.distance).toBeGreaterThan(before);
+  });
+});
+
+describe('commands and run end', () => {
+  it('rejects bad commands with an event and keeps going', () => {
+    const world = sim.createWorld(1);
+    const res = sim.step(world, [{ type: 'drive', mode: 'warp' as never }, { type: 'nope' } as never]);
+    expect(res.rejected).toHaveLength(2);
+    expect(res.events.filter((e) => e.type === 'command.rejected')).toHaveLength(2);
+    expect(world.clock.tick).toBe(1);
+  });
+
+  it('ends the run at the destination and stops stepping afterwards', () => {
+    const cfg = defaultConfig.journey;
+    const ticks = Math.ceil((cfg.length / cfg.speeds.flank) * defaultConfig.tickRate) + 5;
+    const world = run(1, ticks, (t) => (t === 0 ? [{ type: 'drive', mode: 'flank' }] : []));
+    expect(world.over).toEqual({ result: 'win', reason: expect.any(String) });
+    const tick = world.clock.tick;
+    expect(sim.step(world).events).toEqual([]);
+    expect(world.clock.tick).toBe(tick);
+  });
+
+  it('refuses duplicate system ids and bad seeds', () => {
+    expect(() =>
+      createSim({ config: defaultConfig, systems: [...SYSTEMS, ...SYSTEMS], handlers, initialState }),
+    ).toThrow(/Duplicate/);
+    expect(() => sim.createWorld(-1)).toThrow();
+    expect(() => sim.createWorld(1.5)).toThrow();
+  });
+});
+
+describe('serialization', () => {
+  it('canonical JSON sorts keys and rejects non-plain data', () => {
+    expect(canonicalJson({ b: 1, a: { d: 2, c: 3 } })).toBe('{"a":{"c":3,"d":2},"b":1}');
+    expect(() => canonicalJson({ x: Number.NaN })).toThrow();
+    expect(() => canonicalJson({ x: undefined })).toThrow();
+    expect(() => canonicalJson({ x: new Map() })).toThrow();
+    expect(canonicalJson({ z: -0 })).toBe('{"z":0}');
+  });
+
+  it('refuses saves of another version', () => {
+    const json = saveWorld(sim.createWorld(1));
+    expect(() => loadWorld(json, defaultConfig.version + 1)).toThrow(/version/);
+    expect(() => loadWorld('{"format":"x"}', defaultConfig.version)).toThrow();
+  });
+});
+
+describe('determinism hygiene', () => {
+  it('src/core and src/sim never use wall clocks or Math.random', () => {
+    const offenders: string[] = [];
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (p.endsWith('.ts') && !p.endsWith('.test.ts')) {
+          // Strip comments first: the docs may name the forbidden calls.
+          const src = readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+          if (/Math\.random|Date\.now|new Date\(|performance\.now|setTimeout|setInterval/.test(src)) offenders.push(p);
+        }
+      }
+    };
+    walk(join(__dirname, '..', 'core'));
+    walk(join(__dirname, '..', 'sim'));
+    expect(offenders).toEqual([]);
+  });
+});

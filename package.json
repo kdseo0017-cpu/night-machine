@@ -1,0 +1,23 @@
+{
+  "name": "night-machine",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Night Machine — an otter colony on a moving machine in an endless night. Deterministic headless sim + canvas UI + AI playtest harness.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node tools/build.mjs",
+    "selfplay": "node tools/build.mjs tools && node dist/tools/selfplay.mjs",
+    "determinism": "node tools/build.mjs tools && node dist/tools/determinism.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run determinism"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": { "node": ">=22" }
+}
