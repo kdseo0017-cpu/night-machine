@@ -130,7 +130,50 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - Separate domestic and combat screens.
 
 ### Open
-- Whether the colony clock freezes when the lever is down while no raid is active.
-- What happens to monsters still chasing when the dark era starts.
+- Whether the colony clock freezes when the lever is down while no raid is active. *(Decided later the same day; see the next entry.)*
+- What happens to monsters still chasing when the dark era starts. *(Decided later the same day; see the next entry.)*
 - Since a chase is peacetime and repair works during it, the crew's repair speed against a monster's wall damage now decides whether a raid can be dragged out forever. This is to be settled with monster behavior.
 - Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these.
+
+## 2026-12-19 (later) — lever and dark era
+
+### Lever
+- **Decided — the colony clock freezes only while the lever is down and a raid is active.** A raid is active from its alarm until the last monster dies. Lowering the lever cannot buy free time.
+- **Decided — the lever is locked until a raid's alarm sounds.** At the alarm it lights up and can be pulled.
+- **Decided — after the raid, the player raises the lever by hand.**
+  - Until then the machine is still in combat: no repair or construction, and the rooms stay dark. The colony clock runs again, though.
+  - Once raised after the raid, the lever locks again.
+- *Claude's reading (not stated by the director):* during a raid the lever can be raised and lowered freely. While it is raised the machine is in peacetime and the colony clock runs.
+- **Decided — anchoring and departing each take 5 s.**
+  - Reason: 8 s would be tolerable only the first time or two.
+  - Turrets cannot fire during these 5 s.
+  - *Claude's reading:* the 5 s covers both lowering and folding the anchor, engine start included.
+
+### Dark era lore
+- **Decided — the eclipse.**
+  - The moon turns once every 24 hours, which gives day and night.
+  - Separately, a long total eclipse comes when the sun, the giant parent planet and the moon line up. The MVP uses a fixed 10-day cycle; it may become irregular later.
+  - For several days there is absolute darkness, and the remnant of a superintelligence on the parent planet swallows everything that stands still.
+  - Lights do not protect.
+  - This fits the 12-18 tone rule: an anomaly with one consistent rule, not a light mechanic.
+
+### Dark era rules
+- **Decided — no new raids start during the dark era warning.**
+- **Decided — monsters still present when the dark era begins are swallowed by the dark and vanish within 3 s.**
+  - Presentation goal: a threatening enemy instantly overwhelmed by cosmic horror.
+  - The MVP shows a simple version (darkness sweeps in, the monsters disappear). The full effect waits for the art overhaul.
+  - *Claude's handling:* monsters deal no damage during the 3-s vanish.
+- **Decided — the run-and-hold escape is allowed.** The machine runs from a raid that began just before the warning, the walls hold, and the dark swallows the monsters.
+  - It is an intended high-risk gamble and a signature horror moment.
+  - It is possible only in the short window before each dark era, not as a standing way to skip raids.
+  - Turrets cannot fire while moving, so the walls take the damage, and wrecks cost 25% to fix.
+  - No slowdown rule is added.
+- **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over).
+  - Reason: a misclick on "anchor" must not end the game at once.
+  - A machine that stalls for lack of fuel or power also gets a tense last chance to restart while the dark closes in.
+- **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days".
+
+### Open
+- Warning length: 1 game hour (30 s at 1×) or 2 game hours (1 min). It is a config value. The run-and-hold gamble must last at least the warning length.
+- Whether monsters get inside when a wall breaks during a run. Wrecked walls are passable, and nothing can shoot while moving. This is to be settled with monster behavior.
+- An auxiliary generator is not a decided device yet; the director used it as an example of a restart tool. It belongs to the generator topic.
