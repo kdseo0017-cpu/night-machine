@@ -81,7 +81,16 @@ function script(seed: number, tick: number): GameCommand[] {
   if (phase === 330 || phase === 340) out.push({ type: 'debug.repair', tile: m.turret });
   if (phase === 360) out.push({ type: 'debug.repair', tile: m.door }, { type: 'door.lock', tile: m.door, locked: false });
   if (phase === 400) out.push({ type: 'debug.combat', on: true });
+  if (phase === 450) {
+    out.push(
+      { type: 'debug.remove', tile: m.turret, layer: 'base' }, // rejected: the turret is still attached
+      { type: 'debug.buildable', tiles: [m.turret], on: false }, // rejected: occupied
+      { type: 'debug.remove', tile: m.turret, layer: 'mount' },
+    );
+  }
+  if (phase === 480) out.push({ type: 'debug.build', tile: m.turret, def: 'turret' });
   if (phase === 520) out.push({ type: 'debug.combat', on: false }, { type: 'drive', mode: 'stop' });
+  if (phase === 560) out.push({ type: 'debug.build', tile: m.inside, def: 'door' });
   if (phase === 600) out.push({ type: 'debug.build', tile: m.split, def: 'wall' }, { type: 'debug.buildable', tiles: [m.hole], on: false });
   if (phase === 650) out.push({ type: 'debug.remove', tile: m.split, layer: 'base' }, { type: 'debug.buildable', tiles: [m.hole], on: true });
   if (phase === 700) out.push({ type: 'drive', mode: 'cruise' });

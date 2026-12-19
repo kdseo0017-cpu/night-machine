@@ -283,6 +283,47 @@ describe('room labels after edits (partial update = full rebuild)', () => {
       expect(checkMapDerived(map, cfg, derived)).toEqual([]);
     }
   });
+
+  it('random edits on maps full of rooms (wall and door lattices): partial updates always equal a full rebuild', () => {
+    let roomStates = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const rnd = testRandom(1000 + seed);
+      const width = 4 + Math.floor(rnd() * 14);
+      const height = 4 + Math.floor(rnd() * 14);
+      const n = width * height;
+      const step = 2 + Math.floor(rnd() * 3);
+      const map: MapState = { width, height, buildable: new Array<number>(n).fill(1), base: {}, mount: {}, rev: 0 };
+      for (let t = 0; t < n; t++) {
+        const x = t % width;
+        const y = (t - x) / width;
+        if (x % step !== 0 && y % step !== 0) continue;
+        placeBuilding(map, cfg, null, t, rnd() < 0.15 ? 'door' : 'wall');
+        if (rnd() < 0.2) placeBuilding(map, cfg, null, t, 'turret');
+      }
+      const derived = buildMapDerived(map, cfg);
+      const tile = (): number => Math.floor(rnd() * n);
+      for (let k = 0; k < 150; k++) {
+        const batch = 1 + Math.floor(rnd() * 5);
+        for (let e = 0; e < batch; e++) {
+          const op = Math.floor(rnd() * 8);
+          const t = tile();
+          if (op === 0) wreckTile(map, derived, t);
+          else if (op === 1) repairTile(map, derived, t);
+          else if (op === 2) removeBuilding(map, derived, t, 'mount');
+          else if (op === 3) removeBuilding(map, derived, t, 'base');
+          else if (op === 4) placeBuilding(map, cfg, derived, t, rnd() < 0.3 ? 'door' : 'wall');
+          else if (op === 5) setDoorLocked(map, derived, t, rnd() < 0.5);
+          else if (op === 6) setBuildable(map, derived, [t], false);
+          else setBuildable(map, derived, [t], true);
+        }
+        const broken = checkMapDerived(map, cfg, derived);
+        if (broken.length > 0) throw new Error(`seed ${seed} batch ${k}: ${broken.join('; ')}`);
+        if (derived.roomOf.some((v) => v >= 0)) roomStates++;
+      }
+    }
+    // The generator must really produce rooms, or this test would prove little.
+    expect(roomStates).toBeGreaterThan(30 * 150 * 0.5);
+  });
 });
 
 describe('derived data stays outside the world', () => {

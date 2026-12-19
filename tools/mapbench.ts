@@ -174,6 +174,10 @@ console.log(`map bench ${size} x ${size}, ${reps} repetitions per case`);
     (m, d) => setBuildable(m, d, [roomTile], false),
     (m, d) => setBuildable(m, d, [roomTile], true),
   ]);
+  editCase('build / remove a wall mid open map (long outside flood)', emptyGrid, [
+    (m, d) => placeBuilding(m, cfg, d, idx(size >> 1, size >> 1), 'wall'),
+    (m, d) => removeBuilding(m, d, idx(size >> 1, size >> 1), 'base'),
+  ]);
   editCase('build / remove a wall in the open outside band', roomGrid, [
     (m, d) => placeBuilding(m, cfg, d, idx(4, 4), 'wall'),
     (m, d) => removeBuilding(m, d, idx(4, 4), 'base'),

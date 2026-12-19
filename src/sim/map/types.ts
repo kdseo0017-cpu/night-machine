@@ -61,8 +61,10 @@ export interface MapState {
   /** Buildings attached on top of a base building (turrets on walls), by tile index. */
   mount: Record<string, Building>;
   /**
-   * +1 on every successful edit through src/sim/map/edit.ts. Derived data remembers the rev it matches,
-   * so a world changed any other way (or loaded) is rebuilt in full instead of being trusted.
+   * +1 on every successful edit through src/sim/map/edit.ts. Derived data remembers the rev it matches and
+   * applies queued tile changes on top. Change the map only through edit.ts: a change made any other way
+   * is seen only if it also bumps `rev` (then the derived data is rebuilt in full); otherwise the derived
+   * data goes stale. A loaded or cloned world is a new object and always gets a fresh build.
    */
   rev: number;
 }

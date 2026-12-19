@@ -22,9 +22,14 @@ and the item is removed here.
   cleared (demolished) first. A wrecked turret on a wrecked wall is cleared first, then the wall rubble
   (the "detach the turret before demolishing the wall" rule applied to rubble too).
 - **MAP-R7 One move cost.** Every passable tile costs the same to enter. No speed rules exist yet (rubble,
-  doors and floors all cost the same).
+  doors and floors all cost the same). The unit cost (`MOVE_COST = 1`) sits next to the map types; once a
+  speed rule exists, per-tile costs move into the config.
 - **MAP-R8 Indoors = enclosed.** "Indoors" means "closed in by intact walls and doors". The old game also
   needed 75% roof cover over a room; roofs are not built (see MAP-Q1).
+- **MAP-R9 Shrinking the machine.** A tile cannot be taken off the machine while a building or its
+  rubble stands on it (the debug command rejects it as occupied). How the machine shrinks, if ever, is not
+  decided.
+- **MAP-R10 New doors.** A newly built door starts closed and unlocked.
 
 ### Questions for the director
 - **MAP-Q1 Roofs.** Does the machine have roofs (and roof supports) at all, and does "indoors" need one?
