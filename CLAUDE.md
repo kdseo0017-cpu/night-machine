@@ -35,5 +35,11 @@ npm run check        # all of the above + build (this is what CI runs)
 - During the initial build-out the director allows commits straight to `main` with no pull requests (2026-12-18). Keep `npm run check` green before every push.
 - This repository is public. Never commit personal information, credentials, or private documents. Summarize ideas from private design notes in your own words; do not paste them.
 
+## Subagents
+
+- Subagent effort is capped at `medium` by `CLAUDE_CODE_SUBAGENT_EFFORT` in `.claude/settings.json` (director decision 2026-12-19). Subagents without an `effort` field, and workflow agents, run at `medium` instead of inheriting the main session's level.
+- Exception: spawn the final review agent with effort `high` in the Agent call.
+- This applies only in single-repository sessions; multi-repository cloud sessions do not read a repository's settings `env`.
+
 ## Review
 - An independent reviewer (Antigravity) checks hooks and milestones. Keep each milestone's changes easy to review: a short summary of what changed, what was decided by whom, and what was interpreted by Claude.
