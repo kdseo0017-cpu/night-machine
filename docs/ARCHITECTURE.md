@@ -34,6 +34,19 @@ Systems mutate the world in place (fast, simple). Tests that need purity clone f
 ## Saves
 `saveWorld(world)` writes canonical JSON with a format tag and version. `loadWorld(json, version)` refuses other versions. No silent migration: when the state meaning changes, bump `config.version`.
 
+## Derived data (computed results kept outside the world)
+Some data is only a function of the state, costly to recompute and needed often: path grids, room labels, later power networks and reachability. It lives outside the world, so it is never saved, hashed or replayed.
+- `SimDefinition.derive(world, config)` builds it from the world alone (no randomness, no writes). The engine keeps one result per world object in a `WeakMap` inside the `Sim`, builds it on first use (`ctx.derived` in systems and handlers, `sim.derived(world)` in tools, tests and the UI), and `sim.dropDerived(world)` forgets it.
+- A loaded or cloned world is a new object, so it gets a fresh build: that is the rebuild-after-load hook, and why a save never needs to carry derived data.
+- Keeping it current is the game's job. The map does it with a revision counter: every edit bumps `map.rev` and queues the changed tiles; the next read applies a partial update, and a revision mismatch (a world changed any other way) triggers a full rebuild. The partial update must give exactly the arrays a full rebuild gives; an invariant checks that after every step of the headless runs.
+
+## Base grid, paths and rooms (`src/sim/map`, `src/sim/pathfinding`)
+- **State** (`MapState`): width x height tiles; `buildable` (0/1 per tile) is the general input that stands in for the undecided expansion method; buildings by tile in two layers, `base` (walls, doors) and `mount` (turrets on walls); doors carry `{ open, locked }`; every building can be wrecked in place and repaired. Only `src/sim/map/edit.ts` changes it.
+- **Building records** (`config.buildings`) hold properties only: `layer`, `blocksMove`, `blocksSight`, `roomBoundary`, `door`, `mountable`. The rules in `tiles.ts` read those, never record ids.
+- **Derived** (`MapDerived`): one path grid per kind of mover (`auto` never crosses a locked door, `ordered` may), a uniform move cost, and room labels (boundary, outside, or a room key = the smallest tile index of the enclosed area; a tile is indoors iff its label is a room key).
+- **Pathfinding** is the old game's grid A* (fixed neighbour order and tie-breaking, several goals), ported as is. Each kind of mover gets its own grid; the search knows nothing about walls or doors.
+- Not built yet: the door auto-close timer and opening by passing (they come with moving units), monster movement (flow field), and any room types or bonuses.
+
 ## Engine boundary (enforced)
 The engine is `src/core`, `src/sim` and `src/config`. It must run in plain Node with no screen, so bots and agents can play thousands of headless days.
 - It imports only from those three folders: no DOM, no Node modules, no UI, no packages. A test scans the imports.
@@ -55,12 +68,15 @@ No player-visible text is written in code or in content records. The sim emits i
 
 ## Checks
 - `src/core/core.test.ts`: streams, determinism, save/load continuity, replay, clock freeze, rejection, end of run, engine invariants, and hygiene scans that forbid wall clocks, `Math.random` and imports from outside the engine in `src/core`, `src/sim` and `src/config`.
-- `tools/determinism.ts` (CI): several seeds × a scripted command set; run twice, save/load mid-run, replay — all four hashes must match, and the engine invariants are checked after every step.
+- `src/sim/map/*.test.ts`, `src/sim/pathfinding/pathfinding.test.ts`: tile rules, edits and commands, room labels (including random edit sequences where partial updates must equal a full rebuild), paths on the base grid, and the invariant checks themselves. Maps are drawn as ASCII rows (`src/sim/map/testHelpers.ts`).
+- `tools/determinism.ts` (CI): several seeds × a scripted command set that builds and edits a map; run twice, save/load mid-run, replay — all four hashes must match, and the invariants are checked after every step.
+- `tools/mapbench.ts` (`npm run mapbench`, for the record): full build, paths and partial updates on a 200 x 200 map.
 
 ## Invariants
 Invariants are rules that must hold after every tick, whatever happens. They are a required test layer, separate from unit tests: they are what keeps long agent sessions from quietly breaking the foundations.
 - Engine invariants live in `src/core/invariants.ts` (today: tick +1 per step; the colony clock does not advance while frozen; seconds derive from ticks).
-- Each game rule that can be stated as "always" gets an invariant next to it when the rule is added, checked every step in the headless runs. Candidates once the rules exist: a damaged building is always passable, blocks no sight and draws no aggro; no colonist is stuck in a deadlock (two jobs cancelling each other); headless runs of a reference base end with no deadlocks. Pass/fail thresholds that encode balance (crew size, days survived, starvation) are director decisions.
+- Map invariants live in `src/sim/map/invariants.ts`, which restates the rules independently of the implementation: the map state is well formed (no building off the machine, no door and turret on one tile, no intact turret on a wrecked wall, door state exactly on doors); the tile queries follow the movement, sight and room rules on every tile, and a wreck is always passable, see-through and no room boundary; derived data after partial updates equals a full rebuild and the plain restatement of the rules; a path never enters a wall or a tile off the machine, an automatic path never enters a locked door, and found paths are as short as possible. The determinism run checks the state every step and the rest after every step that carried commands (the map changes only through commands).
+- Each game rule that can be stated as "always" gets an invariant next to it when the rule is added, checked every step in the headless runs. Candidates once the rules exist: no colonist is stuck in a deadlock (two jobs cancelling each other); headless runs of a reference base end with no deadlocks. Pass/fail thresholds that encode balance (crew size, days survived, starvation) are director decisions.
 
 ## Milestone checks
 - Right after the first vertical slice: build a Windows package once and check save-file location, fullscreen, and UI scale at 1080p and 1440p.
