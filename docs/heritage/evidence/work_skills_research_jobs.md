@@ -5,7 +5,7 @@
 ## 요약 (5줄)
 1. **⑦ 작업표·기술 — B / 손봐서 옮김:** 순수 도메인 `src/sim/ai`(627줄)는 깨끗하다(난수 주입·config 주입·불변). 다만 죽은 코드(`addWorkedSkill`·`getJobSkill`), 낡은 계약 주석, 스킬→작업열 대응표 하드코딩(`create.ts:216`), AI-23 `unload` 보호 누락(명세 어긋남)이 있다.
 2. **⑨ 연구 — A(메커니즘) / 메커니즘은 그대로 옮김, 노드 표는 변동 구역 — 보류:** `src/sim/research`(362줄)는 작고 순수하며 상태가 JSON-plain이다. 그러나 **12노드 중 9개가 변동 구역 콘텐츠(배전반·발전기·방벽·레이더·무장·중계기 등)를 해금**한다. 내정만 해금하는 노드는 `electricCooking`·`climateControl`·`componentCrafting` 3개뿐이다.
-3. **작업 배정·예약 — C / 다시 씀:** `jobCandidates.ts` 1,081줄이 import 15개 모듈(sim 도메인 5개 + world 모듈 9개 + 타입), config 7개 구역, WorldState 최상위 필드 15개를 직접 읽는다. 이 계층이 **내정 11개 시스템**(건설·채집, 전력 정비, 물류, 농사, 조리, 연구, 제작, 의료, 욕구, 이동 명령, 전투 행동)을 Job 유니언 22종 하나로 묶는다. world 쪽 비테스트 파일 29개가 이 계층을 import한다.
+3. **작업 배정·예약 — C / 다시 씀:** `jobCandidates.ts` 1,081줄이 import 문 17개, 서로 다른 모듈 15개(sim 도메인 5개 + world 모듈 9개 + 타입), config 7개 구역, WorldState 최상위 필드 15개를 직접 읽는다. 이 계층이 **내정 11개 시스템**(건설·채집, 전력 정비, 물류, 농사, 조리, 연구, 제작, 의료, 욕구, 이동 명령, 전투 행동)을 Job 유니언 22종 하나로 묶는다. world 쪽 비테스트 파일 29개가 이 계층을 import한다.
 4. **가장 큰 위험(검증됨):** 배고픈 비징집 정착민이 배전반 레버 담당으로 뽑히면 **레버 작업과 식사가 매 틱 서로를 취소**한다. 400틱 동안 레버가 당겨지지 않았고, 허기는 10→5.3으로 떨어졌으며, 바닥에 식사가 37개 쌓였다(탐침 결과). 대조군(배부름)은 42틱 만에 전환됐다. 원인은 `jobNeeds.ts:113-245`가 `operateLever`를 선점 대상에서 빼지 않은 것이다.
 5. **새 엔진 이식의 핵심 결정:** 내정 작업(건설·운반·조리·농사)이 real 시계인지 colony 시계(전투 중 정지)인지. 구판은 비징집 정착민이 습격 중에도 일했다. 작업량 단위 전체(`workTicks`, `workDone += speed`/틱, `baseTilesPerTick`)가 10TPS 틱을 전제한다.
 
@@ -217,7 +217,7 @@
 - 명세: `docs/ARCHITECTURE.md:102-110` ARCH-08(예약 잠금표 + 우선순위 작업 큐, 쓰러짐·징집·취소 시 예약 즉시 해제 불변식), `docs/spec/world.md` WLD-40~52(후보·정렬·예약·작업 루프), WLD-110(욕구 선점), `ai.md` AI-20~25, `autonomy.md` R4-05 §6-2(작업대 양보), R4-07
 
 ### 결합도 (수치)
-- `jobCandidates.ts`의 import는 **15개 모듈**이다:
+- `jobCandidates.ts`의 import는 **15개 모듈**이다(같은 모듈을 두 번 import한 곳이 있어 import 문은 17개):
   - sim 도메인 **5개** — `../map`(함수 12개), `../map/types`, `../food/types`, `../items/types`(×2), `../pathfinding`, `../power`
   - world 모듈 **9개** — `./autonomy`, `./combatGating`(함수 7개), `./farmFood`, `./lockerWorld`(2), `./jobPrimitives`, `./structureFeature`, `./shelfIndex`(2), `./supply`(7), `./types`(×2)
 - 같은 파일이 WorldState 최상위 필드 **15개**를 직접 읽는다: `map`, `nav`, `reservations`, `workPrioritiesById`, `jobById`, `skillsById`, `items`, `storage`, `shelfIndex`, `research`, `movementById`, `logisticsCooldown`, `combat`, `tick`, `colonistIds`. 헬퍼를 거치면 `shelter`·`battleFormation`까지 닿는다.

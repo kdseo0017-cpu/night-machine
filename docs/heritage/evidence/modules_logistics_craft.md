@@ -51,7 +51,7 @@
   - 징집 = 작업 배정 제외(`jobs.ts:34`).
 
 ### 건강
-- 등급: **B** — 명세 일치·불변식 테스트는 A급이다. 다만 시스템 사이의 공급 주장 불일치, 죽은 export, R7 상자 기능이 독립 검수 없이 머지된 점이 있다.
+- 등급: **B** — 명세 일치·불변식 테스트는 A급이다. 다만 시스템 사이의 공급 주장 불일치, 죽은 export, R7 상자 기능이 Antigravity 독립 검수 없이(디렉터 지시로 생략, 세션 안 검수·CI는 거침) 머지된 점이 있다.
 - 발견:
   - (중간) **제작·수리 완료 차감이 공급 주장을 보지 않는다.** 수리 완료는 해치·랙 합계만 보고 차감한다(`actionWorkLabor.ts:243-264`). 제작 단위 시작도 같다(`actionLocker.ts:237-273`). 그래서 운반 중인 건설 투입분 같은 남의 주장을 가로챌 수 있다. 도착한 쪽은 `min(job.amount, 남은 양)`으로 줄여 받거나 취소되므로 크래시는 없다(`actionLogistics.ts:57,76-77`). (해석) 명세 `WLD-192`는 "할당 가능 여부"에만 주장 차감을 요구해서 명세 위반은 아니다.
   - (중간) 수리 주장 계산(`supply.ts:117-122`)은 예약된 랙 묶음도 세지만, `repairSupplyAvailable`(`supply.ts:300`)은 예약된 묶음을 뺀다. 지금 자재 랙의 비부패 묶음은 옮겨질 목적지가 없어서 예약이 생기지 않는다(순위 2보다 높은 곳 없음). 그래서 실제로 드러나지는 않는다.
@@ -257,6 +257,7 @@
     - 습격 진행 `combat.raid !== null` → 잔해 동결(`combatGating.ts:61-74`)과 구조물 수리 금지(`jobCandidates.ts:569`, `combatGating.ts:88-89`).
     - 피격 칸 수리 잠금 `combat.lastHitTickByTile`(`combatGating.ts:24-38`, CMB-44).
     - 구조물 파괴 → 잔해 오브젝트, 업그레이드 청사진 취소 → `refundCancelledBlueprints`(`combatStep.ts:199`).
+      - (2026-12-19 덧붙임) 이 구판 파괴·수리 흐름은 디렉터의 새 규칙(파손 상태: 사라지지 않고 잔해 바닥으로 남음, 수리비는 건설비의 약 30%, 부분 손상은 시간만)으로 대체된다. 변동 구역 — 보류.
     - 대피 구역(`jobCandidates.ts:836-840`).
   - 건설 → 전투: 레지스트리 속성 `maxHp`·`enemyPassable`·`fortification`·`defense`·`roofSupport`.
 
@@ -318,6 +319,7 @@
 - `isRaidActive(): boolean` — 잔해 칸 해체·청사진 동결, 구조물 수리 금지(`combatGating.ts:61-74`, `jobCandidates.ts:569`).
 - `isTileCombatLocked(tile): boolean` — 피격 직후 수리·건설 잠금(지금 `combat.lastHitTickByTile` + `isRepairLockedByCombat`, `combatGating.ts:24-27`).
 - 들어오는 이벤트: `structureDestroyed { key, buildingId, tiles, cancelledBlueprints }` → 작업 정리·투입분 환급(`structureWorld.ts:49-56`, `fortWorld.ts:22-48`, `combatStep.ts:199`), 잔해 오브젝트 생성.
+  - (2026-12-19 덧붙임) 구판 경계 기록이다. 디렉터의 새 규칙에서는 제거·환급이 아니라 '파손됨/수리됨' 상태 변화로 읽는다. 변동 구역 — 보류.
 - 들어오는 값: 손상 기록(지금 `map.structureHp`) → 수리 후보(`jobCandidates.ts:561-600`).
 - 나가는 값: 건설 레지스트리의 전투 속성(`maxHp`·`enemyPassable`·`roofSupport`·`defense`) 읽기 전용 조회.
 - 공통: `evacuationZone()`, `pawnUnavailable(pawnId)`.

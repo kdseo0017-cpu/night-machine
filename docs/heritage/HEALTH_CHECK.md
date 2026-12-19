@@ -7,7 +7,7 @@
 
 ## 0. 결론 (요약)
 - **전체 결론: 구판 코드는 건강하다(대부분 B, 일부 A).** 테스트 2,636개가 3회 연속 모두 통과했고, typecheck도 통과했다. 결정성 위반·`Math.random`·전역 가변 상태·sim→UI import는 0건이다.
-- **PR #69(독립 검수 없이 머지)**에서 수정된 테스트 21개 + 헬퍼 1개 가운데 **약화 0, 의심 1(경미), 정상 21**이다. 테스트를 느슨하게 만들어 통과시킨 흔적은 없다.
+- **PR #69(Antigravity 독립 검수 REV-07은 디렉터 지시로 생략, 세션 안 검수·CI는 거침)**에서 수정된 테스트 21개 + 헬퍼 1개 가운데 **약화 0, 의심 1(경미), 정상 21**이다. 테스트를 느슨하게 만들어 통과시킨 흔적은 없다.
 - 다만 아래 다섯 가지는 기록해 둘 만하다.
   1. **지금도 살아 있는 교착 1건**을 직접 재현했다. 배고픈 정착민이 배전반 레버 담당이 되면, 레버 작업과 식사가 매 틱 서로를 취소해 전투 전력 전환이 끝나지 않는다([§6-1](#6-1-실제-결함-직접-확인한-것)).
   2. **'35일 배치' 판정이 실제로는 약 5일만 지킨다.** 10개 시드 모두 4~6일차에 패배로 끝나는데도 판정은 PASS다([§2-3](#2-3-결정성과-배치-시뮬)).
@@ -113,7 +113,7 @@
 
 ## 5. PR #69 테스트 외 코드 점검
 - **등급 B.** ARCH 위반 0건. 틱 순서는 개정된 ARCH-06 본문과 맞다. 대상은 `.test.ts`를 뺀 sim·data·scripts 76파일(+4,680/−293)이다. `src/save`·`src/host`·`src/platform`은 PR #69에서 바뀌지 않았다([`evidence/pr69_code.md`](evidence/pr69_code.md)).
-- 이 PR은 **변동 구역에 약 5,471줄**(스펠·엄폐·지혈·사냥·중계기·상단·합류·성채 안전 구역)을 독립 검수 없이 넣었다([`evidence/volatile_zone.md`](evidence/volatile_zone.md) 요약 5).
+- 이 PR은 **변동 구역에 약 5,471줄**(스펠·엄폐·지혈·사냥·중계기·상단·합류·성채 안전 구역)을 넣었다. Antigravity 독립 검수(REV-07)는 디렉터의 명시 지시로 생략했고, 세션 안 검수(서브에이전트 교차 검수, 여러 차례 수정 커밋)·로컬 guard-check·CI는 거쳤다(PR #69 본문, [`evidence/volatile_zone.md`](evidence/volatile_zone.md) 요약 5).
 
 | # | 심각도 | 종류 | 근거 | 내용 |
 |---|---|---|---|---|
@@ -175,7 +175,7 @@
 - 상세: [`evidence/save_pathfinding_map.md`](evidence/save_pathfinding_map.md), [`evidence/food_needs.md`](evidence/food_needs.md), [`evidence/work_skills_research_jobs.md`](evidence/work_skills_research_jobs.md).
 
 ### 6-6. 구조 (이식에 영향)
-- `src/sim/world/jobCandidates.ts`는 1,081줄이다. import 15개, config 7구역, `WorldState` 최상위 필드 15개를 직접 읽는다. Job 유니언 22종으로 시스템 11개를 묶는다.
+- `src/sim/world/jobCandidates.ts`는 1,081줄이다. import 문 17개(서로 다른 모듈 15개), config 7구역, `WorldState` 최상위 필드 15개를 직접 읽는다. Job 유니언 22종으로 시스템 11개를 묶는다.
 - `src/sim/world/combatStep.ts`는 912줄, import 25개다. 습격 결과 단계 안에서 스토리텔러 시간·합류·상단·중계기까지 돌린다.
 - 전투 작업 4종(`operateLever`·`gearSwap`·`gearReturn`·`lockerCraft`)이 내정 `Job` 유니언 안에 있다.
 - 문자열 결합:
@@ -231,7 +231,7 @@
 | 테스트 판정 | 삭제 줄 82줄 전수, 구조물 체력·`exitFlow`·조건부 단언(`combatWorld.test.ts:978`) | 일치 |
 | UI·렌더 | `needsFoodStatus.ts:38` 식량 공식, `colonyHub.ts:108-109` ID 기입, `terrainCache.ts:37-44` 참조 비교 캐시 | 일치 |
 | 사기·방 | `advanceMoodHour`·`convergeMood` 사용처, `domesticMultiplier`(`realtime.ts:191-199`)가 사기 × 어둠 × 노출의 곱 | 일치 |
-| 건강 | 뇌진탕 효과 미구현(`healthConfig.ts:55`) | 일치 |
+| 건강 | 뇌진탕의 수면 소진 +40% 미구현(`healthConfig.ts:55`). 사기 −10은 구현됨(`moodConfig.ts:13`) | 일치 |
 | 식량 | `getStoveHygiene` 미사용, `coolingBuffer` 저장 변환 | 일치 |
 | 모듈·제작 | `trial === world` 판정(`jobCandidates.ts:786-787`), 제작 레시피가 사물함 설정에만(`combatWorldConfig.ts:33-40`) | 일치 |
 | 전력 | `getPowerSummary` 칸 모듈 누락(`balance.ts:552-577`), 날씨 = `storyteller` 스트림(`step.ts:263-267`) | 일치 |
