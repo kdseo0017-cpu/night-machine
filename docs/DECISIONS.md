@@ -5,7 +5,7 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 ## 2026-12-18 — concept
 - Target: PC first (Steam), English-speaking market.
 - The base is a moving machine (a tracked land vehicle). Its engine draws power. Generator at the heart; its output splits three ways: **engine / home / defense**.
-- Endless-night tone. Outside the machine is always dangerous. No scheduled day/night combat.
+- Endless-night tone. Outside the machine is always dangerous. No scheduled day/night combat. *(2026-12-19: the moon still turns once every 24 hours, so there is a day, but it stays dim and overcast, in line with the director's 12-18 concept of darkness and a weak day. See the 2026-12-19 dark era lore.)*
 - Raids are random, in the style of a storyteller that alternates tension and rest. **Every raid is announced by an alarm before contact.** (Surprise contact is deferred to later events.)
 - Real time with pause and orders. No direct character control.
 - **Clock freeze:** during a fight only slow processes stop (hunger, research, crops, journey days). Combat and the machine's movement keep running, so running away is possible. *(Superseded 2026-12-19: raids cannot be skipped by running away, and "combat" now means the lever is down. See the 2026-12-19 entry.)*
@@ -45,7 +45,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — running to buy time while the outer walls hold is natural play.** An example is repairing the one thing that wins the fight. Because a chase is peacetime, work and repair go on during it.
 
 ### Combat: rules while the lever is down
-- **Decided — the colony clock freezes during combat.**
+- **Decided — the colony clock freezes during combat.** *(Narrowed later the same day: the clock freezes only while the lever is down and a raid is active. See the next entry.)*
 - **Leaning — what pauses and what keeps running.** The director's split is not final.
   - Paused: physiology, routine and domestic work. That covers food spoilage, bed healing, routine mood changes, day and weather timers (the weather effects already in place stay), construction, hauling, cooking and research. Mood changes only from combat events.
   - Real time: first aid, door use, ammo and fuel resupply, carrying the wounded, and combat actions.
@@ -174,6 +174,11 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days".
 
 ### Open
-- Warning length: 1 game hour (30 s at 1×) or 2 game hours (1 min). It is a config value. The run-and-hold gamble must last at least the warning length.
+- Warning length: 1 game hour (30 s at 1×) or 2 game hours (1 min). It is a config value. The run-and-hold gamble must last at least the warning length. *(Decided later the same day: 2 game hours. See the last entry.)*
 - Whether monsters get inside when a wall breaks during a run. Wrecked walls are passable, and nothing can shoot while moving. This is to be settled with monster behavior.
 - An auxiliary generator is not a decided device yet; the director used it as an example of a restart tool. It belongs to the generator topic.
+
+## 2026-12-19 (later) — dark era warning
+- **Decided — the dark era warning lasts 2 game hours (1 min at 1× speed).** It is a config value.
+  - No new raids start during the warning, so the run-and-hold gamble must last at least 1 minute.
+  - Reason: mood. The director had named 2 hours as the option "for atmosphere".
