@@ -9,7 +9,7 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 - Raids are random, in the style of a storyteller that alternates tension and rest. **Every raid is announced by an alarm before contact.** (Surprise contact is deferred to later events.)
 - Real time with pause and orders. No direct character control.
 - **Clock freeze:** during a fight only slow processes stop (hunger, research, crops, journey days). Combat and the machine's movement keep running, so running away is possible. *(Superseded 2026-12-19: raids cannot be skipped by running away, and "combat" now means the lever is down. See the 2026-12-19 entry.)*
-- Small elite crew of otters with names, traits, relationships and backstories. No personal weapons. Combat roles: crew a tower, one personal skill, first aid. *(Under review 2026-12-19: leaning toward personal arms. See the 2026-12-19 entry.)*
+- Small elite crew of otters with names, traits, relationships and backstories. No personal weapons. Combat roles: crew a tower, one personal skill, first aid. *(Changed 2026-12-19: otters carry personal arms and do not crew turrets. See "2026-12-19 (later) — armed otters, turrets on their own, working title".)*
 - Long campaign with an ending.
 - The MVP focuses on the core with minimal graphics, to judge the *feel*. It must contain both hooks:
   1. crew members visibly working through a fixed job order (climate control, farming, workbench, research bench, bedrooms);
@@ -45,7 +45,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — running to buy time while the outer walls hold is natural play.** An example is repairing the one thing that wins the fight. Because a chase is peacetime, work and repair go on during it.
 
 ### Combat: rules while the lever is down
-- **Decided — the colony clock freezes during combat.** *(Narrowed later the same day: the clock freezes only while the lever is down and a raid is active. See the next entry.)*
+- **Decided — the colony clock freezes during combat.** *(Narrowed later the same day: the clock freezes only while the lever is down and a raid is active. See "2026-12-19 (later) — lever and dark era".)*
 - **Leaning — what pauses and what keeps running.** The director's split is not final.
   - Paused: physiology, routine and domestic work. That covers food spoilage, bed healing, routine mood changes, day and weather timers (the weather effects already in place stay), construction, hauling, cooking and research. Mood changes only from combat events.
   - Real time: first aid, door use, ammo and fuel resupply, carrying the wounded, and combat actions.
@@ -111,8 +111,8 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — continuous terrain from the start.** It is computed from the seed and coordinates, and only changed tiles are saved. The MVP world is a long forward-only strip of limited width: flat ground with rock obstacles, and a color that shifts with distance.
 - **Decided — the drill mines endlessly while anchored (no depletion).**
 - **Decided — a simple dark era in the MVP.**
-  - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over.
-  - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor.
+  - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)*
+  - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor. *(Refined later the same day: the warning lasts 2 game hours and the grace is 15 s. See the later 2026-12-19 entries.)*
   - No raids come during the dark era.
 
 ### Checks, language, tools
@@ -124,14 +124,14 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — release builds keep the debug tools behind a RimWorld-style developer mode toggle.**
 
 ### Leaning (not final)
-- Otters carry personal arms. This is the director's preference and is still being discussed.
+- Otters carry personal arms. This is the director's preference and is still being discussed. *(Decided later the same day. See "2026-12-19 (later) — armed otters, turrets on their own, working title".)*
 - Moving turrets during combat is allowed. A turret is off while it moves; the trade is one turret's and one otter's firepower for strength where monsters gather.
 - Expansion: each support (wheel) adds a square open steel deck block (7×7 to 10×10). Building happens only on decks, and the machine grows only while anchored.
 - Separate domestic and combat screens.
 
 ### Open
-- Whether the colony clock freezes when the lever is down while no raid is active. *(Decided later the same day; see the next entry.)*
-- What happens to monsters still chasing when the dark era starts. *(Decided later the same day; see the next entry.)*
+- Whether the colony clock freezes when the lever is down while no raid is active. *(Decided later the same day; see "2026-12-19 (later) — lever and dark era".)*
+- What happens to monsters still chasing when the dark era starts. *(Decided later the same day; see "2026-12-19 (later) — lever and dark era".)*
 - Since a chase is peacetime and repair works during it, the crew's repair speed against a monster's wall damage now decides whether a raid can be dragged out forever. This is to be settled with monster behavior.
 - Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these.
 
@@ -182,3 +182,11 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — the dark era warning lasts 2 game hours (1 min at 1× speed).** It is a config value.
   - No new raids start during the warning, so the run-and-hold gamble must last at least 1 minute.
   - Reason: mood. The director had named 2 hours as the option "for atmosphere".
+
+## 2026-12-19 (later) — armed otters, turrets on their own, working title
+- **Decided — otters carry personal arms.** Guns and turrets are both crafted at the workbench.
+- **Decided — otters do not crew turrets.** A turret fires on its own while the lever is down and it has power.
+  - From the 12-18 combat roles, "crew a tower" is dropped; "one personal skill" and "first aid" stay.
+  - Still open, to settle with monster behavior and turret use: where otters shoot from (a firing platform inside the wall, doorways and breaches, or indoors only); whether otters refill turret ammo; and whether otters may shoot at monsters that got inside while the machine is moving.
+- **Decided — the working title "Night Machine" stays for now.** The final name is chosen later, before the Steam store page opens, after a proper name and trademark check.
+  - *Note:* a Steam game called Night Machine already exists, so this title is for internal use, not public promotion.
