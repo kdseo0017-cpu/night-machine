@@ -40,6 +40,11 @@ npm run check        # all of the above + build (this is what CI runs)
 - Subagent effort is capped at `medium` by `CLAUDE_CODE_SUBAGENT_EFFORT` in `.claude/settings.json` (director decision 2026-12-19). Subagents without an `effort` field, and workflow agents, run at `medium` instead of inheriting the main session's level.
 - Exception: spawn the final review agent with effort `high` in the Agent call.
 - This applies only in single-repository sessions; multi-repository cloud sessions do not read a repository's settings `env`.
+- Project agents live in `.claude/agents/` (director decision 2026-12-19). Agents with an `effort` field keep their own value: the cap applies only to subagents without one.
+  - `explorer` (haiku): read-only code location index — files, symbols, references, signatures as `path:line` quotes. No doc comparison or design judgment.
+  - `implementer-core` (opus): core logic where several systems mesh (engine core, save/replay, cross-system logic), after contracts, config and failing tests are committed.
+  - `implementer` (sonnet): closed-scope work inside one system, after contracts, config and failing tests are committed; hands core logic back.
+  - Implementers never touch protected paths (docs, contracts, config, tests, tooling) and never change git state. Only the main session commits, after checking `git diff` against `HEAD` and running `npm run check`.
 
 ## Review
 - An independent reviewer (Antigravity) checks hooks and milestones. Keep each milestone's changes easy to review: a short summary of what changed, what was decided by whom, and what was interpreted by Claude.
