@@ -1,0 +1,413 @@
+{
+ "question": "alarm-to-contact time vs speed ratio",
+ "base": {
+  "dt": 0.1,
+  "deck": 9,
+  "monsterSpeed": 3,
+  "speedRatio": 1.5,
+  "anchorSeconds": 5,
+  "wallHp": 300,
+  "coreHp": 600,
+  "turretDps": 0,
+  "turretRange": 10,
+  "turretShotInterval": 0.5,
+  "turretHitChance": 0.8,
+  "monsters": 1,
+  "monsterHp": 100,
+  "monsterDps": 10,
+  "monsterAttackInterval": 1,
+  "spawnDistance": 90,
+  "spawnArcDeg": 0,
+  "spawnDir": "random",
+  "behavior": "nearest",
+  "chaseStrike": "onTheMove",
+  "breachEntry": false,
+  "otters": 3,
+  "otterSpeed": 3,
+  "repairPerOtter": 0,
+  "repairersPerWall": 1,
+  "wreckFixInChase": false,
+  "policy": "stand",
+  "startMoving": false,
+  "darkAt": null,
+  "maxSeconds": 1200,
+  "stopAtFirstWreck": true,
+  "weakestRecheck": 1,
+  "weakestMargin": 0.1,
+  "surroundRadius": 3
+ },
+ "rows": [
+  {
+   "distance": 45,
+   "ratio": 1.1,
+   "stand": 13.3,
+   "runBehind": 96.60000000000001,
+   "runSide": 25,
+   "runAhead": 9.3,
+   "movingBehind": 146.6
+  },
+  {
+   "distance": 45,
+   "ratio": 1.2,
+   "stand": 13.3,
+   "runBehind": 54.900000000000006,
+   "runSide": 20,
+   "runAhead": 9.5,
+   "movingBehind": 80
+  },
+  {
+   "distance": 45,
+   "ratio": 1.3,
+   "stand": 13.3,
+   "runBehind": 41.1,
+   "runSide": 18,
+   "runAhead": 9.700000000000001,
+   "movingBehind": 57.7
+  },
+  {
+   "distance": 45,
+   "ratio": 1.4,
+   "stand": 13.3,
+   "runBehind": 34.1,
+   "runSide": 16.900000000000002,
+   "runAhead": 9.8,
+   "movingBehind": 46.6
+  },
+  {
+   "distance": 45,
+   "ratio": 1.5,
+   "stand": 13.3,
+   "runBehind": 29.900000000000002,
+   "runSide": 16.1,
+   "runAhead": 10,
+   "movingBehind": 39.900000000000006
+  },
+  {
+   "distance": 45,
+   "ratio": 1.75,
+   "stand": 13.3,
+   "runBehind": 24.400000000000002,
+   "runSide": 15.100000000000001,
+   "runAhead": 10.3,
+   "movingBehind": 31.1
+  },
+  {
+   "distance": 45,
+   "ratio": 2,
+   "stand": 13.3,
+   "runBehind": 21.6,
+   "runSide": 14.600000000000001,
+   "runAhead": 10.5,
+   "movingBehind": 26.6
+  },
+  {
+   "distance": 45,
+   "ratio": 2.5,
+   "stand": 13.3,
+   "runBehind": 18.8,
+   "runSide": 14,
+   "runAhead": 10.9,
+   "movingBehind": 22.200000000000003
+  },
+  {
+   "distance": 45,
+   "ratio": 3,
+   "stand": 13.3,
+   "runBehind": 17.5,
+   "runSide": 13.8,
+   "runAhead": 11.200000000000001,
+   "movingBehind": 19.900000000000002
+  },
+  {
+   "distance": 45,
+   "ratio": 4,
+   "stand": 13.3,
+   "runBehind": 16.1,
+   "runSide": 13.600000000000001,
+   "runAhead": 11.600000000000001,
+   "movingBehind": 17.7
+  },
+  {
+   "distance": 90,
+   "ratio": 1.1,
+   "stand": 28.3,
+   "runBehind": 261.6,
+   "runSide": 61,
+   "runAhead": 17.2,
+   "movingBehind": 311.6
+  },
+  {
+   "distance": 90,
+   "ratio": 1.2,
+   "stand": 28.3,
+   "runBehind": 145,
+   "runSide": 47.2,
+   "runAhead": 17.7,
+   "movingBehind": 170
+  },
+  {
+   "distance": 90,
+   "ratio": 1.3,
+   "stand": 28.3,
+   "runBehind": 106.10000000000001,
+   "runSide": 41.5,
+   "runAhead": 18.1,
+   "movingBehind": 122.7
+  },
+  {
+   "distance": 90,
+   "ratio": 1.4,
+   "stand": 28.3,
+   "runBehind": 86.60000000000001,
+   "runSide": 38.300000000000004,
+   "runAhead": 18.6,
+   "movingBehind": 99.10000000000001
+  },
+  {
+   "distance": 90,
+   "ratio": 1.5,
+   "stand": 28.3,
+   "runBehind": 75,
+   "runSide": 36.300000000000004,
+   "runAhead": 19,
+   "movingBehind": 85
+  },
+  {
+   "distance": 90,
+   "ratio": 1.75,
+   "stand": 28.3,
+   "runBehind": 59.400000000000006,
+   "runSide": 33.4,
+   "runAhead": 19.8,
+   "movingBehind": 66.10000000000001
+  },
+  {
+   "distance": 90,
+   "ratio": 2,
+   "stand": 28.3,
+   "runBehind": 51.6,
+   "runSide": 31.900000000000002,
+   "runAhead": 20.5,
+   "movingBehind": 56.6
+  },
+  {
+   "distance": 90,
+   "ratio": 2.5,
+   "stand": 28.3,
+   "runBehind": 43.800000000000004,
+   "runSide": 30.400000000000002,
+   "runAhead": 21.6,
+   "movingBehind": 47.2
+  },
+  {
+   "distance": 90,
+   "ratio": 3,
+   "stand": 28.3,
+   "runBehind": 39.900000000000006,
+   "runSide": 29.700000000000003,
+   "runAhead": 22.5,
+   "movingBehind": 42.400000000000006
+  },
+  {
+   "distance": 90,
+   "ratio": 4,
+   "stand": 28.3,
+   "runBehind": 36.1,
+   "runSide": 29,
+   "runAhead": 23.6,
+   "movingBehind": 37.7
+  },
+  {
+   "distance": 135,
+   "ratio": 1.1,
+   "stand": 43.300000000000004,
+   "runBehind": 426.6,
+   "runSide": 97,
+   "runAhead": 25,
+   "movingBehind": 476.6
+  },
+  {
+   "distance": 135,
+   "ratio": 1.2,
+   "stand": 43.300000000000004,
+   "runBehind": 235,
+   "runSide": 74.3,
+   "runAhead": 25.900000000000002,
+   "movingBehind": 260
+  },
+  {
+   "distance": 135,
+   "ratio": 1.3,
+   "stand": 43.300000000000004,
+   "runBehind": 171.10000000000002,
+   "runSide": 64.9,
+   "runAhead": 26.6,
+   "movingBehind": 187.70000000000002
+  },
+  {
+   "distance": 135,
+   "ratio": 1.4,
+   "stand": 43.300000000000004,
+   "runBehind": 139.1,
+   "runSide": 59.7,
+   "runAhead": 27.3,
+   "movingBehind": 151.6
+  },
+  {
+   "distance": 135,
+   "ratio": 1.5,
+   "stand": 43.300000000000004,
+   "runBehind": 120,
+   "runSide": 56.400000000000006,
+   "runAhead": 27.900000000000002,
+   "movingBehind": 130
+  },
+  {
+   "distance": 135,
+   "ratio": 1.75,
+   "stand": 43.300000000000004,
+   "runBehind": 94.4,
+   "runSide": 51.7,
+   "runAhead": 29.3,
+   "movingBehind": 101.10000000000001
+  },
+  {
+   "distance": 135,
+   "ratio": 2,
+   "stand": 43.300000000000004,
+   "runBehind": 81.60000000000001,
+   "runSide": 49.2,
+   "runAhead": 30.5,
+   "movingBehind": 86.60000000000001
+  },
+  {
+   "distance": 135,
+   "ratio": 2.5,
+   "stand": 43.300000000000004,
+   "runBehind": 68.8,
+   "runSide": 46.800000000000004,
+   "runAhead": 32.300000000000004,
+   "movingBehind": 72.2
+  },
+  {
+   "distance": 135,
+   "ratio": 3,
+   "stand": 43.300000000000004,
+   "runBehind": 62.400000000000006,
+   "runSide": 45.6,
+   "runAhead": 33.7,
+   "movingBehind": 64.9
+  },
+  {
+   "distance": 135,
+   "ratio": 4,
+   "stand": 43.300000000000004,
+   "runBehind": 56.1,
+   "runSide": 44.5,
+   "runAhead": 35.6,
+   "movingBehind": 57.7
+  }
+ ],
+ "reach": [
+  {
+   "ratio": 1.1,
+   "within": 30,
+   "contactRate": 0.333
+  },
+  {
+   "ratio": 1.1,
+   "within": 60,
+   "contactRate": 0.463
+  },
+  {
+   "ratio": 1.2,
+   "within": 30,
+   "contactRate": 0.363
+  },
+  {
+   "ratio": 1.2,
+   "within": 60,
+   "contactRate": 0.535
+  },
+  {
+   "ratio": 1.3,
+   "within": 30,
+   "contactRate": 0.378
+  },
+  {
+   "ratio": 1.3,
+   "within": 60,
+   "contactRate": 0.593
+  },
+  {
+   "ratio": 1.4,
+   "within": 30,
+   "contactRate": 0.395
+  },
+  {
+   "ratio": 1.4,
+   "within": 60,
+   "contactRate": 0.67
+  },
+  {
+   "ratio": 1.5,
+   "within": 30,
+   "contactRate": 0.403
+  },
+  {
+   "ratio": 1.5,
+   "within": 60,
+   "contactRate": 0.743
+  },
+  {
+   "ratio": 1.75,
+   "within": 30,
+   "contactRate": 0.423
+  },
+  {
+   "ratio": 1.75,
+   "within": 60,
+   "contactRate": 1
+  },
+  {
+   "ratio": 2,
+   "within": 30,
+   "contactRate": 0.44
+  },
+  {
+   "ratio": 2,
+   "within": 60,
+   "contactRate": 1
+  },
+  {
+   "ratio": 2.5,
+   "within": 30,
+   "contactRate": 0.46
+  },
+  {
+   "ratio": 2.5,
+   "within": 60,
+   "contactRate": 1
+  },
+  {
+   "ratio": 3,
+   "within": 30,
+   "contactRate": 0.502
+  },
+  {
+   "ratio": 3,
+   "within": 60,
+   "contactRate": 1
+  },
+  {
+   "ratio": 4,
+   "within": 30,
+   "contactRate": 0.543
+  },
+  {
+   "ratio": 4,
+   "within": 60,
+   "contactRate": 1
+  }
+ ]
+}
