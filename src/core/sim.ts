@@ -1,5 +1,5 @@
 import type { GameConfig } from '../config';
-import type { CommandType, GameCommand, GameEvent, GameEventBody } from '../sim/types';
+import type { CommandType, GameCommand, GameDerived, GameEvent, GameEventBody } from '../sim/types';
 import { bindRng, hashString } from './rng';
 import { canonicalJson } from './serialize';
 import type { CommandHandler, RunOver, Sim, SimDefinition, StepContext, StepResult, World } from './types';
@@ -21,6 +21,8 @@ export function createSim(def: SimDefinition): Sim {
   const { config } = def;
   const hash = configHash(config);
   const dt = 1 / config.tickRate;
+  // Derived data lives outside the world, per sim and per world object (never saved or hashed).
+  const cache = new WeakMap<World, GameDerived>();
   const ids = new Set<string>();
   for (const s of def.systems) {
     if (ids.has(s.id)) throw new Error(`Duplicate system id: ${s.id}`);
@@ -63,8 +65,8 @@ export function createSim(def: SimDefinition): Sim {
       config,
       dt,
       rng: (stream) => bindRng(world.rng, world.meta.seed, stream),
-      get derived(): never {
-        throw new Error('not implemented: derived data slot');
+      get derived(): GameDerived {
+        return derived(world);
       },
       emit,
       end,
@@ -104,14 +106,17 @@ export function createSim(def: SimDefinition): Sim {
     return result;
   }
 
-  function derived(world: World): never {
-    void world;
-    throw new Error('not implemented: derived data slot');
+  function derived(world: World): GameDerived {
+    let d = cache.get(world);
+    if (d === undefined) {
+      d = def.derive(world, config);
+      cache.set(world, d);
+    }
+    return d;
   }
 
   function dropDerived(world: World): void {
-    void world;
-    throw new Error('not implemented: derived data slot');
+    cache.delete(world);
   }
 
   return { config, configHash: hash, createWorld, step, derived, dropDerived };

@@ -34,13 +34,239 @@
  */
 import type { GameConfig } from '../../config';
 import type { PathGrid } from '../pathfinding/types';
+import { blocksMove, isOutsideSeed, isRoomBoundary } from './tiles';
 import type { MapDerived, MapState, PathMode, TileIndex } from './types';
+import { MOVE_COST, ROOM_BOUNDARY, ROOM_OUTSIDE } from './types';
+
+// Temporary roomOf values used only inside one call (never left behind).
+/** Not labelled yet (cleared work-set tile, or a fresh array in the full rebuild). */
+const UNSET = -3;
+/** Queued by the flood in progress. */
+const QUEUED = -4;
+/** Labelled outside during this partial update (rewritten to ROOM_OUTSIDE at the end). */
+const NEW_OUTSIDE = -5;
+
+function onFrame(width: number, height: number, t: number): boolean {
+  const x = t % width;
+  const y = (t - x) / width;
+  return x === 0 || y === 0 || x === width - 1 || y === height - 1;
+}
+
+/** Room labels from scratch (step 2 of the full rebuild). */
+function buildRooms(map: MapState, config: GameConfig): Int32Array {
+  const { width, height } = map;
+  const n = width * height;
+  const roomOf = new Int32Array(n).fill(UNSET);
+  const queue = new Int32Array(n);
+  let tail = 0;
+  for (let t = 0; t < n; t++) {
+    if (isRoomBoundary(map, config, t)) roomOf[t] = ROOM_BOUNDARY;
+  }
+  for (let t = 0; t < n; t++) {
+    if (roomOf[t] === UNSET && isOutsideSeed(map, config, t)) {
+      roomOf[t] = ROOM_OUTSIDE;
+      queue[tail++] = t;
+    }
+  }
+  const flood = (label: number, head: number): void => {
+    while (head < tail) {
+      const t = queue[head++] as number;
+      const x = t % width;
+      if (t >= width && roomOf[t - width] === UNSET) {
+        roomOf[t - width] = label;
+        queue[tail++] = t - width;
+      }
+      if (x > 0 && roomOf[t - 1] === UNSET) {
+        roomOf[t - 1] = label;
+        queue[tail++] = t - 1;
+      }
+      if (x < width - 1 && roomOf[t + 1] === UNSET) {
+        roomOf[t + 1] = label;
+        queue[tail++] = t + 1;
+      }
+      if (t + width < n && roomOf[t + width] === UNSET) {
+        roomOf[t + width] = label;
+        queue[tail++] = t + width;
+      }
+    }
+  };
+  flood(ROOM_OUTSIDE, 0);
+  for (let t = 0; t < n; t++) {
+    if (roomOf[t] !== UNSET) continue;
+    // Every tile is queued at most once over the whole rebuild, so the queue never overflows.
+    const head = tail;
+    roomOf[t] = t;
+    queue[tail++] = t;
+    flood(t, head);
+  }
+  return roomOf;
+}
 
 /** Builds the derived data from scratch. `rev` = map.rev, `pending` = []. Reads only the map. */
 export function buildMapDerived(map: MapState, config: GameConfig): MapDerived {
-  void map;
-  void config;
-  throw new Error('not implemented');
+  const n = map.width * map.height;
+  const buildable = new Uint8Array(n);
+  const passableAuto = new Uint8Array(n);
+  const passableOrdered = new Uint8Array(n);
+  for (let t = 0; t < n; t++) {
+    buildable[t] = map.buildable[t] === 1 ? 1 : 0;
+    passableAuto[t] = blocksMove(map, config, t, 'auto') ? 0 : 1;
+    passableOrdered[t] = blocksMove(map, config, t, 'ordered') ? 0 : 1;
+  }
+  return {
+    rev: map.rev,
+    pending: [],
+    width: map.width,
+    height: map.height,
+    buildable,
+    passableAuto,
+    passableOrdered,
+    moveCost: new Float32Array(n).fill(MOVE_COST),
+    roomOf: buildRooms(map, config),
+  };
+}
+
+/** Calls `visit` on each in-grid 4-neighbour of `t`. */
+function forNeighbours(width: number, n: number, t: number, visit: (m: number) => void): void {
+  const x = t % width;
+  if (t >= width) visit(t - width);
+  if (x > 0) visit(t - 1);
+  if (x < width - 1) visit(t + 1);
+  if (t + width < n) visit(t + width);
+}
+
+/** Partial update for the pending tiles (steps a-g of the file header). */
+function partialUpdate(map: MapState, config: GameConfig, derived: MapDerived): void {
+  const { width, height } = map;
+  const n = width * height;
+  const roomOf = derived.roomOf;
+
+  // Unique pending tiles, ascending.
+  const changed = Int32Array.from(derived.pending).sort();
+  const tiles: number[] = [];
+  for (let i = 0; i < changed.length; i++) {
+    const t = changed[i] as number;
+    if (i === 0 || t !== changed[i - 1]) tiles.push(t);
+  }
+
+  // a. Path grids.
+  for (const t of tiles) {
+    derived.passableAuto[t] = blocksMove(map, config, t, 'auto') ? 0 : 1;
+    derived.passableOrdered[t] = blocksMove(map, config, t, 'ordered') ? 0 : 1;
+  }
+
+  // b. Tiles whose boundary or seed status changed.
+  const cPrime: number[] = [];
+  const nowBoundary: boolean[] = [];
+  let trusted = true;
+  for (const t of tiles) {
+    const oldBoundary = roomOf[t] === ROOM_BOUNDARY;
+    const oldSeed = !oldBoundary && (derived.buildable[t] === 0 || onFrame(width, height, t));
+    const newBoundary = isRoomBoundary(map, config, t);
+    const newSeed = isOutsideSeed(map, config, t);
+    if (oldBoundary === newBoundary && oldSeed === newSeed) continue;
+    cPrime.push(t);
+    nowBoundary.push(newBoundary);
+    // d. Only a new boundary or a lost seed can cut a region off from the outside.
+    if ((newBoundary && !oldBoundary) || (oldSeed && !newSeed)) trusted = false;
+  }
+
+  if (cPrime.length > 0) {
+    // c + e (clearing). Gather the work set W, clearing each tile to UNSET as it is gathered (which also
+    // marks it as gathered). Old labels are read before they are cleared.
+    const work: number[] = [];
+    const roomStack: number[] = [];
+    const gatherRoom = (start: number, key: number): void => {
+      roomOf[start] = UNSET;
+      work.push(start);
+      roomStack.length = 0;
+      roomStack.push(start);
+      while (roomStack.length > 0) {
+        const t = roomStack.pop() as number;
+        forNeighbours(width, n, t, (m) => {
+          if (roomOf[m] !== key) return;
+          roomOf[m] = UNSET;
+          work.push(m);
+          roomStack.push(m);
+        });
+      }
+    };
+    const gather = (t: number): void => {
+      const label = roomOf[t] as number;
+      if (label === UNSET) return;
+      if (label >= 0) {
+        gatherRoom(t, label);
+      } else {
+        roomOf[t] = UNSET;
+        work.push(t);
+      }
+    };
+    for (const t of cPrime) gather(t);
+    for (const t of cPrime) {
+      forNeighbours(width, n, t, (m) => {
+        const label = roomOf[m] as number;
+        if (label === ROOM_OUTSIDE || label >= 0) gather(m);
+      });
+    }
+
+    // e. Tiles of C' that are now boundaries.
+    cPrime.forEach((t, i) => {
+      if (nowBoundary[i]) roomOf[t] = ROOM_BOUNDARY;
+    });
+
+    // f. Flood each still-unlabelled tile of W, in ascending order.
+    work.sort((p, q) => p - q);
+    const newOutside: number[] = [];
+    const queue: number[] = [];
+    for (const s of work) {
+      if (roomOf[s] !== UNSET) continue;
+      queue.length = 0;
+      queue.push(s);
+      roomOf[s] = QUEUED;
+      let outside = false;
+      for (let head = 0; head < queue.length && !outside; head++) {
+        const t = queue[head] as number;
+        // A non-boundary tile is a seed iff it is off the machine or on the frame.
+        if (map.buildable[t] !== 1 || onFrame(width, height, t)) {
+          outside = true;
+          break;
+        }
+        forNeighbours(width, n, t, (m) => {
+          if (outside) return;
+          const label = roomOf[m] as number;
+          if (label === UNSET) {
+            roomOf[m] = QUEUED;
+            queue.push(m);
+          } else if (label === NEW_OUTSIDE) {
+            outside = true;
+          } else if (label === ROOM_OUTSIDE) {
+            if (trusted) {
+              outside = true;
+            } else {
+              roomOf[m] = QUEUED;
+              queue.push(m);
+            }
+          }
+          // ROOM_BOUNDARY and QUEUED are skipped; old rooms outside W cannot be reached (they are closed
+          // by boundaries that did not change).
+        });
+      }
+      if (outside) {
+        for (const t of queue) {
+          roomOf[t] = NEW_OUTSIDE;
+          newOutside.push(t);
+        }
+      } else {
+        let key = s;
+        for (const t of queue) if (t < key) key = t;
+        for (const t of queue) roomOf[t] = key;
+      }
+    }
+    for (const t of newOutside) roomOf[t] = ROOM_OUTSIDE;
+  }
+
+  // g. Remember the new buildable values.
+  for (const t of tiles) derived.buildable[t] = map.buildable[t] === 1 ? 1 : 0;
 }
 
 /**
@@ -50,10 +276,14 @@ export function buildMapDerived(map: MapState, config: GameConfig): MapDerived {
  * then `pending` is empty and `derived.rev === map.rev`.
  */
 export function refreshMapDerived(map: MapState, config: GameConfig, derived: MapDerived): void {
-  void map;
-  void config;
-  void derived;
-  throw new Error('not implemented');
+  if (derived.rev !== map.rev || derived.width !== map.width || derived.height !== map.height) {
+    Object.assign(derived, buildMapDerived(map, config));
+    return;
+  }
+  if (derived.pending.length > 0) {
+    partialUpdate(map, config, derived);
+    derived.pending = [];
+  }
 }
 
 /**
@@ -62,26 +292,25 @@ export function refreshMapDerived(map: MapState, config: GameConfig, derived: Ma
  * not keep the grid across edits.
  */
 export function navGrid(map: MapState, config: GameConfig, derived: MapDerived, mode: PathMode): PathGrid {
-  void map;
-  void config;
-  void derived;
-  void mode;
-  throw new Error('not implemented');
+  refreshMapDerived(map, config, derived);
+  return {
+    width: derived.width,
+    height: derived.height,
+    passable: mode === 'auto' ? derived.passableAuto : derived.passableOrdered,
+    moveCost: derived.moveCost,
+    minMoveCost: MOVE_COST,
+  };
 }
 
 /** Refreshes, then returns `derived.roomOf` (read only). */
 export function roomLabels(map: MapState, config: GameConfig, derived: MapDerived): Int32Array {
-  void map;
-  void config;
-  void derived;
-  throw new Error('not implemented');
+  refreshMapDerived(map, config, derived);
+  return derived.roomOf;
 }
 
 /** Refreshes, then: is the tile enclosed (indoors), i.e. `roomOf[tile] >= 0`? Out of bounds: false. */
 export function isEnclosed(map: MapState, config: GameConfig, derived: MapDerived, tile: TileIndex): boolean {
-  void map;
-  void config;
-  void derived;
-  void tile;
-  throw new Error('not implemented');
+  refreshMapDerived(map, config, derived);
+  if (!Number.isInteger(tile) || tile < 0 || tile >= derived.width * derived.height) return false;
+  return (derived.roomOf[tile] as number) >= 0;
 }

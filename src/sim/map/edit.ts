@@ -11,11 +11,30 @@
  * that is not an integer in [0, width * height) is `outOfBounds`.
  */
 import type { GameConfig } from '../../config';
-import type { BuildingLayer, EditResult, MapDerived, MapState, TileIndex } from './types';
+import type { Building, BuildingLayer, DoorState, EditResult, MapDerived, MapState, TileIndex } from './types';
 
 /** A 0 x 0 map with nothing on it and rev 0 (the starting state until a starting layout is decided). */
 export function emptyMap(): MapState {
   return { width: 0, height: 0, buildable: [], base: {}, mount: {}, rev: 0 };
+}
+
+function isTile(map: MapState, tile: TileIndex): boolean {
+  return Number.isInteger(tile) && tile >= 0 && tile < map.width * map.height;
+}
+
+function fail(reason: string): EditResult {
+  return { ok: false, reason };
+}
+
+/** Bookkeeping after a successful edit (see the file header). */
+function markChanged(map: MapState, derived: MapDerived | null, tiles: readonly TileIndex[]): EditResult {
+  const oldRev = map.rev;
+  map.rev = oldRev + 1;
+  if (derived !== null && derived.rev === oldRev) {
+    for (const t of tiles) derived.pending.push(t);
+    derived.rev = map.rev;
+  }
+  return { ok: true };
 }
 
 /**
@@ -24,11 +43,20 @@ export function emptyMap(): MapState {
  * Rejects: `badSize` (width or height not a positive integer), `outOfBounds` (an entry of `buildable`).
  */
 export function resetMap(map: MapState, width: number, height: number, buildable: readonly TileIndex[]): EditResult {
-  void map;
-  void width;
-  void height;
-  void buildable;
-  throw new Error('not implemented');
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) return fail('badSize');
+  const n = width * height;
+  for (const t of buildable) {
+    if (!Number.isInteger(t) || t < 0 || t >= n) return fail('outOfBounds');
+  }
+  const cells = new Array<number>(n).fill(0);
+  for (const t of buildable) cells[t] = 1;
+  map.width = width;
+  map.height = height;
+  map.buildable = cells;
+  map.base = {};
+  map.mount = {};
+  map.rev += 1;
+  return { ok: true };
 }
 
 /**
@@ -36,11 +64,13 @@ export function resetMap(map: MapState, width: number, height: number, buildable
  * Rejects: `outOfBounds` (any tile), `occupied` (`on` is false and a listed tile holds a base building).
  */
 export function setBuildable(map: MapState, derived: MapDerived | null, tiles: readonly TileIndex[], on: boolean): EditResult {
-  void map;
-  void derived;
-  void tiles;
-  void on;
-  throw new Error('not implemented');
+  for (const t of tiles) if (!isTile(map, t)) return fail('outOfBounds');
+  if (!on) {
+    for (const t of tiles) if (map.base[String(t)] !== undefined) return fail('occupied');
+  }
+  const value = on ? 1 : 0;
+  for (const t of tiles) map.buildable[t] = value;
+  return markChanged(map, derived, tiles);
 }
 
 /**
@@ -58,12 +88,24 @@ export function placeBuilding(
   tile: TileIndex,
   def: string,
 ): EditResult {
-  void map;
-  void config;
-  void derived;
-  void tile;
-  void def;
-  throw new Error('not implemented');
+  if (!isTile(map, tile)) return fail('outOfBounds');
+  const record = Object.prototype.hasOwnProperty.call(config.buildings, def) ? config.buildings[def] : undefined;
+  if (record === undefined) return fail('unknownDef');
+  if (map.buildable[tile] !== 1) return fail('notBuildable');
+  const key = String(tile);
+  const building: Building = { def, wrecked: false, door: record.door ? { open: false, locked: false } : null };
+  if (record.layer === 'base') {
+    if (map.base[key] !== undefined) return fail('occupied');
+    map.base[key] = building;
+  } else {
+    const base = map.base[key];
+    const baseDef = base !== undefined ? config.buildings[base.def] : undefined;
+    if (base === undefined || baseDef === undefined || !baseDef.mountable) return fail('noMountBase');
+    if (base.wrecked) return fail('baseWrecked');
+    if (map.mount[key] !== undefined) return fail('occupied');
+    map.mount[key] = building;
+  }
+  return markChanged(map, derived, [tile]);
 }
 
 /**
@@ -72,11 +114,13 @@ export function placeBuilding(
  * a mount: director decision 2026-12-19, a turret must be detached before its wall is demolished).
  */
 export function removeBuilding(map: MapState, derived: MapDerived | null, tile: TileIndex, layer: BuildingLayer): EditResult {
-  void map;
-  void derived;
-  void tile;
-  void layer;
-  throw new Error('not implemented');
+  if (!isTile(map, tile)) return fail('outOfBounds');
+  const key = String(tile);
+  const slot = layer === 'base' ? map.base : map.mount;
+  if (slot[key] === undefined) return fail('empty');
+  if (layer === 'base' && map.mount[key] !== undefined) return fail('mountAttached');
+  delete slot[key];
+  return markChanged(map, derived, [tile]);
 }
 
 /**
@@ -85,10 +129,15 @@ export function removeBuilding(map: MapState, derived: MapDerived | null, tile: 
  * Rejects: `outOfBounds`, `empty` (no base building), `alreadyWrecked` (the base is wrecked).
  */
 export function wreckTile(map: MapState, derived: MapDerived | null, tile: TileIndex): EditResult {
-  void map;
-  void derived;
-  void tile;
-  throw new Error('not implemented');
+  if (!isTile(map, tile)) return fail('outOfBounds');
+  const key = String(tile);
+  const base = map.base[key];
+  if (base === undefined) return fail('empty');
+  if (base.wrecked) return fail('alreadyWrecked');
+  base.wrecked = true;
+  const mount = map.mount[key];
+  if (mount !== undefined) mount.wrecked = true;
+  return markChanged(map, derived, [tile]);
 }
 
 /**
@@ -97,10 +146,28 @@ export function wreckTile(map: MapState, derived: MapDerived | null, tile: TileI
  * Rejects: `outOfBounds`, `empty` (no base building), `notWrecked` (neither base nor mount is wrecked).
  */
 export function repairTile(map: MapState, derived: MapDerived | null, tile: TileIndex): EditResult {
-  void map;
-  void derived;
-  void tile;
-  throw new Error('not implemented');
+  if (!isTile(map, tile)) return fail('outOfBounds');
+  const key = String(tile);
+  const base = map.base[key];
+  if (base === undefined) return fail('empty');
+  const mount = map.mount[key];
+  if (base.wrecked) {
+    base.wrecked = false;
+  } else if (mount !== undefined && mount.wrecked) {
+    mount.wrecked = false;
+  } else {
+    return fail('notWrecked');
+  }
+  return markChanged(map, derived, [tile]);
+}
+
+/** Finds the door on `tile` for a door edit, or the rejection reason. */
+function doorAt(map: MapState, tile: TileIndex): DoorState | string {
+  if (!isTile(map, tile)) return 'outOfBounds';
+  const base = map.base[String(tile)];
+  if (base === undefined || base.door === null) return 'noDoor';
+  if (base.wrecked) return 'wrecked';
+  return base.door;
 }
 
 /**
@@ -109,18 +176,16 @@ export function repairTile(map: MapState, derived: MapDerived | null, tile: Tile
  * wrecked and has no function).
  */
 export function setDoorLocked(map: MapState, derived: MapDerived | null, tile: TileIndex, locked: boolean): EditResult {
-  void map;
-  void derived;
-  void tile;
-  void locked;
-  throw new Error('not implemented');
+  const door = doorAt(map, tile);
+  if (typeof door === 'string') return fail(door);
+  door.locked = locked;
+  return markChanged(map, derived, [tile]);
 }
 
 /** Open or close the door on `tile`. Same rejections as setDoorLocked. */
 export function setDoorOpen(map: MapState, derived: MapDerived | null, tile: TileIndex, open: boolean): EditResult {
-  void map;
-  void derived;
-  void tile;
-  void open;
-  throw new Error('not implemented');
+  const door = doorAt(map, tile);
+  if (typeof door === 'string') return fail(door);
+  door.open = open;
+  return markChanged(map, derived, [tile]);
 }
