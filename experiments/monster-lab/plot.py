@@ -275,7 +275,7 @@ def c3(L, out):
         ax.axhline(10, color=INK2, ls=(0, (6, 4)), lw=1.1)
         ax.axhline(40, color=INK2, ls=(0, (6, 4)), lw=1.1)
         ax.text(12.3, 10, L["c3_ref"], va="bottom", ha="right", color=INK2, fontsize=7.5)
-        ax.text(12.3, 40, L["c3_old"], va="bottom", ha="right", color=INK2, fontsize=7.5)
+        ax.text(0.6, 39, L["c3_old"], va="top", ha="left", color=INK2, fontsize=7.5)
         for i, b in enumerate(behaviors):
             xs, ys = boundary(e, b, strike, 1)
             jitter = (i - 1.5) * 0.16
@@ -403,7 +403,7 @@ def c7(L, out):
     axes[0][0].annotate(L["c7_collapse"], xy=(8.15, 33.5), xytext=(9.2, 8), color=INK2, fontsize=7.5,
                         arrowprops=dict(arrowstyle="-", color=INK2, lw=0.8))
     axes[1][0].set_ylim(0, WRECK_CAP + 0.8)
-    axes[1][0].annotate(L["c7_allwalls"], xy=(10, WRECK_CAP), xytext=(7.2, WRECK_CAP - 1.4), color=INK2, fontsize=7.5,
+    axes[1][0].annotate(L["c7_allwalls"], xy=(10, WRECK_CAP), xytext=(9.2, WRECK_CAP - 1.4), color=INK2, fontsize=7.5, ha="right",
                         arrowprops=dict(arrowstyle="-", color=INK2, lw=0.8))
     handles = [Line2D([0], [0], color=SERIES[i], marker="o", markeredgecolor="white", label=L[f"b_{b}"])
                for i, b in enumerate(behaviors)]
