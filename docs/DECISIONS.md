@@ -8,8 +8,8 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 - Endless-night tone. Outside the machine is always dangerous. No scheduled day/night combat.
 - Raids are random, in the style of a storyteller that alternates tension and rest. **Every raid is announced by an alarm before contact.** (Surprise contact is deferred to later events.)
 - Real time with pause and orders. No direct character control.
-- **Clock freeze:** during a fight only slow processes stop (hunger, research, crops, journey days). Combat and the machine's movement keep running, so running away is possible.
-- Small elite crew of otters with names, traits, relationships and backstories. No personal weapons. Combat roles: crew a tower, one personal skill, first aid.
+- **Clock freeze:** during a fight only slow processes stop (hunger, research, crops, journey days). Combat and the machine's movement keep running, so running away is possible. *(Superseded 2026-12-19: raids cannot be skipped by running away, and "combat" now means the lever is down. See the 2026-12-19 entry.)*
+- Small elite crew of otters with names, traits, relationships and backstories. No personal weapons. Combat roles: crew a tower, one personal skill, first aid. *(Under review 2026-12-19: leaning toward personal arms. See the 2026-12-19 entry.)*
 - Long campaign with an ending.
 - The MVP focuses on the core with minimal graphics, to judge the *feel*. It must contain both hooks:
   1. crew members visibly working through a fixed job order (climate control, farming, workbench, research bench, bedrooms);
@@ -31,3 +31,106 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 
 ## 2026-12-18 — repository
 - New public repository `night-machine`. During the initial build-out, commits go straight to `main` with no pull requests.
+
+## 2026-12-19 — combat frame, time, map and checks
+Status words: **Decided** (the director said so), **Leaning** (the director's current preference, not final), **Open** (not decided yet).
+
+### Combat: what counts as combat
+- **Decided — combat means the lever is down.** The machine is anchored and its turrets are switched on, with home power moved into the defenses. Every "during combat" rule below applies only in this state. A machine that is moving while monsters chase and hit it is in *peacetime*.
+- **Decided — the machine has two states, anchored and moving.** While moving, turrets cannot fire (vibration and aiming), and otters cannot shoot either. Starting and anchoring both take a short delay; turrets cannot fire while the anchor is folding or deploying.
+- **Decided — raids cannot be skipped by running away.** This replaces the 12-18 wording "so running away is possible". There is no artificial engine lock. Instead:
+  1. monsters are faster than the machine;
+  2. turrets cannot fire while moving;
+  3. monsters follow to the end.
+- **Decided — running to buy time while the outer walls hold is natural play.** An example is repairing the one thing that wins the fight. Because a chase is peacetime, work and repair go on during it.
+
+### Combat: rules while the lever is down
+- **Decided — the colony clock freezes during combat.**
+- **Leaning — what pauses and what keeps running.** The director's split is not final.
+  - Paused: physiology, routine and domestic work. That covers food spoilage, bed healing, routine mood changes, day and weather timers (the weather effects already in place stay), construction, hauling, cooking and research. Mood changes only from combat events.
+  - Real time: first aid, door use, ammo and fuel resupply, carrying the wounded, and combat actions.
+- **Decided — no repair and no new construction during combat.**
+  - First aid during combat only stops bleeding and keeps a crew member alive. Health comes back only in bed.
+  - Orders can be given at any time; the work happens after combat.
+  - Domestic work cut off by combat keeps its progress and materials, and resumes afterwards.
+- **Decided — anti-stall.** The goal is to stop keeping one monster alive for free domestic gains. Two parts:
+  - monster behavior must keep fights from dragging on (one monster type for now);
+  - the first-aid and repair limits above.
+
+### Turrets, walls, doors, wrecks
+- **Decided — turrets.**
+  - Turrets are crafted at the workbench and built on top of walls. Attaching and detaching them costs no materials.
+  - A turret sees out from anywhere in its own tile: on a straight wall it sees 180° outward and 180° inward, and on a corner it sees 270° outward.
+  - Turrets on lone single-wall pillars are allowed.
+- **Decided — range display.** Only tiles that are in range and actually visible are painted, along tile edges. Hidden tiles are hatched.
+- **Decided — hit order is walls first.** When a wall falls, the turret on it drops and is wrecked in place.
+- **Decided — every destroyed building becomes a wreck, not removed.** A wreck:
+  - is passable floor rubble;
+  - does not block sight;
+  - has aggro 0 and no function;
+  - breaks room checks;
+  - is immune to further damage;
+  - is restored by repair.
+  - Ordering repair on a turret queues the wall under it first.
+- **Decided — repair and refunds.**
+  - Partly damaged buildings heal with time only, no materials. Materials are needed only to fix a wreck.
+  - Cancelling construction refunds 100%.
+  - Normal demolition refunds 50%, also for partly damaged buildings.
+  - Fixing a wreck costs 25%, and demolishing rubble refunds 25%.
+  - Destruction in combat drops 0%.
+  - Per material, repair rounds up and demolition rounds down.
+  - Construction frames are not targeted and cannot be hit.
+  - A turret must be detached before its wall is demolished.
+  - The rounding risk on cheap buildings is accepted.
+- **Decided — wrecked turrets move only after repair.** Demolishing their rubble is allowed, so deck tiles never stay blocked.
+- **Decided — doors.**
+  - An open door lets monsters through. It closes on its own shortly after an otter passes (about 0.5–0.8 s).
+  - Only living, moving units stop a door closing (a monster standing in it, an otter passing), not corpses or items.
+  - A door has the same health as a wall of the same material.
+  - Closed doors block sight; open doors do not.
+  - A door lock toggle is required.
+  - Doors cannot share a tile with turrets.
+- **Decided — retreat is a player order.** A late-game two-line defense (outer sections and core sections) is left possible.
+
+### Time, saves, randomness
+- **Decided — one game hour is 30 s at 1× speed.**
+  - It is a single constant, tunable between 25 and 37.5 s.
+  - Reason: the base is compact and there is no outdoor activity. The value sets the meal and sleep rhythm and the daily throughput, not raid timing.
+  - Movement and work speeds are in real seconds. Needs, growth, spoilage, natural healing and day/night run on game time.
+- **Decided — saves.**
+  - During development, old saves are discarded when the numbers change.
+  - No migration code is written before the public demo.
+  - On a version mismatch the game cleanly rejects the save or resets.
+- **Decided — weather and raids use strictly separate random streams.** Changing weather logic must not change raid patterns or replays.
+
+### Map, movement, mining
+- **Decided — no fixed-base map.** Risk and reward rise as the machine nears its destination.
+- **Decided — the MVP has no outdoor activity.**
+  - Mining, farming and gathering all happen inside the machine.
+  - Efficiency multipliers such as "moving gives 1.5×" are rejected.
+- **Decided — continuous terrain from the start.** It is computed from the seed and coordinates, and only changed tiles are saved. The MVP world is a long forward-only strip of limited width: flat ground with rock obstacles, and a color that shifts with distance.
+- **Decided — the drill mines endlessly while anchored (no depletion).**
+- **Decided — a simple dark era in the MVP.**
+  - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over.
+  - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor.
+  - No raids come during the dark era.
+
+### Checks, language, tools
+- **Decided — invariant gates at two levels, both with raids and the dark era off.** Combat is checked separately by scenario tests.
+  - Per-PR gate: the default 3-otter base runs 7 days with no intervention, with zero starvation, zero sleep collapse and zero job deadlocks.
+  - Milestone gate: 30 days of survival with no intervention, with zero state drift and zero leaks.
+  - Reason: otherwise a failure could come from a domestic bug, an unfair raid or a weak bot, and bot code that the real game never uses would need fixing every time combat changes.
+- **Decided — Korean ships in the first release.** It is machine-translated and reviewed by the director, a native speaker.
+- **Decided — release builds keep the debug tools behind a RimWorld-style developer mode toggle.**
+
+### Leaning (not final)
+- Otters carry personal arms. This is the director's preference and is still being discussed.
+- Moving turrets during combat is allowed. A turret is off while it moves; the trade is one turret's and one otter's firepower for strength where monsters gather.
+- Expansion: each support (wheel) adds a square open steel deck block (7×7 to 10×10). Building happens only on decks, and the machine grows only while anchored.
+- Separate domestic and combat screens.
+
+### Open
+- Whether the colony clock freezes when the lever is down while no raid is active.
+- What happens to monsters still chasing when the dark era starts.
+- Since a chase is peacetime and repair works during it, the crew's repair speed against a monster's wall damage now decides whether a raid can be dragged out forever. This is to be settled with monster behavior.
+- Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these.
