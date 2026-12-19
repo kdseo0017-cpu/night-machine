@@ -63,6 +63,9 @@ export function createSim(def: SimDefinition): Sim {
       config,
       dt,
       rng: (stream) => bindRng(world.rng, world.meta.seed, stream),
+      get derived(): never {
+        throw new Error('not implemented: derived data slot');
+      },
       emit,
       end,
     };
@@ -101,5 +104,15 @@ export function createSim(def: SimDefinition): Sim {
     return result;
   }
 
-  return { config, configHash: hash, createWorld, step };
+  function derived(world: World): never {
+    void world;
+    throw new Error('not implemented: derived data slot');
+  }
+
+  function dropDerived(world: World): void {
+    void world;
+    throw new Error('not implemented: derived data slot');
+  }
+
+  return { config, configHash: hash, createWorld, step, derived, dropDerived };
 }

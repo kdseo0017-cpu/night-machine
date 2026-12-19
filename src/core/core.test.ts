@@ -3,7 +3,7 @@ import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { defaultConfig } from '../config';
 import { handlers } from '../sim/commands';
-import { initialState } from '../sim/create';
+import { deriveGame, initialState } from '../sim/create';
 import { createGameSim, SYSTEMS } from '../sim';
 import type { GameCommand } from '../sim/types';
 import { checkClockStep } from './invariants';
@@ -110,7 +110,7 @@ describe('clock freeze (director decision 2026-12-18)', () => {
     let realRuns = 0;
     const colonySpy: System = { id: 'colony-spy', clock: 'colony', update: () => void colonyRuns++ };
     const realSpy: System = { id: 'real-spy', clock: 'real', update: () => void realRuns++ };
-    const s = createSim({ config: defaultConfig, systems: [...SYSTEMS, colonySpy, realSpy], handlers, initialState });
+    const s = createSim({ config: defaultConfig, systems: [...SYSTEMS, colonySpy, realSpy], handlers, initialState, derive: deriveGame });
     const world = s.createWorld(1);
     for (let i = 0; i < 10; i++) s.step(world);
     s.step(world, [{ type: 'debug.combat', on: true }]);
@@ -125,6 +125,76 @@ describe('clock freeze (director decision 2026-12-18)', () => {
     const before = world.state.journey.distance;
     s.step(world);
     expect(world.state.journey.distance).toBeGreaterThan(before);
+  });
+});
+
+describe('derived data slot (outside the world: never saved, never hashed)', () => {
+  /** A sim whose derive hook counts its calls and whose one spy system reads ctx.derived every tick. */
+  function countingSim() {
+    const calls = { derive: 0 };
+    const seen: unknown[] = [];
+    const reader: System = { id: 'derived-reader', clock: 'real', update: (ctx) => void seen.push(ctx.derived) };
+    const s = createSim({
+      config: defaultConfig,
+      systems: [...SYSTEMS, reader],
+      handlers,
+      initialState,
+      derive: (world, config) => {
+        calls.derive++;
+        return deriveGame(world, config);
+      },
+    });
+    return { s, calls, seen };
+  }
+
+  it('is built lazily, once per world object, and the same object is reused across ticks', () => {
+    const { s, calls, seen } = countingSim();
+    const world = s.createWorld(3);
+    expect(calls.derive).toBe(0);
+    for (let i = 0; i < 5; i++) s.step(world);
+    expect(calls.derive).toBe(1);
+    expect(new Set(seen).size).toBe(1);
+    expect(s.derived(world)).toBe(seen[0]);
+    expect(calls.derive).toBe(1);
+  });
+
+  it('is not part of the world: keys, hash and save are the same with or without it', () => {
+    const { s } = countingSim();
+    const a = s.createWorld(9);
+    const b = s.createWorld(9);
+    s.step(a);
+    s.step(b);
+    s.derived(a);
+    expect(Object.keys(a).sort()).toEqual(['clock', 'meta', 'over', 'rng', 'state']);
+    expect(hashWorld(a)).toBe(hashWorld(b));
+    expect(saveWorld(a)).toBe(saveWorld(b));
+  });
+
+  it('a loaded or cloned world gets its own fresh build (the rebuild-after-load hook)', () => {
+    const { s, calls } = countingSim();
+    const world = s.createWorld(4);
+    const first = s.derived(world);
+    const loaded = loadWorld(saveWorld(world), defaultConfig.version);
+    const cloned = structuredClone(world);
+    expect(s.derived(loaded)).not.toBe(first);
+    expect(s.derived(cloned)).not.toBe(first);
+    expect(calls.derive).toBe(3);
+  });
+
+  it('dropDerived forgets it; the next use builds it again', () => {
+    const { s, calls } = countingSim();
+    const world = s.createWorld(5);
+    const first = s.derived(world);
+    s.dropDerived(world);
+    expect(s.derived(world)).not.toBe(first);
+    expect(calls.derive).toBe(2);
+  });
+
+  it('two sims never share derived data for the same world', () => {
+    const one = countingSim();
+    const two = countingSim();
+    const world = one.s.createWorld(6);
+    expect(one.s.derived(world)).not.toBe(two.s.derived(world));
   });
 });
 
@@ -149,7 +219,7 @@ describe('commands and run end', () => {
 
   it('refuses duplicate system ids and bad seeds', () => {
     expect(() =>
-      createSim({ config: defaultConfig, systems: [...SYSTEMS, ...SYSTEMS], handlers, initialState }),
+      createSim({ config: defaultConfig, systems: [...SYSTEMS, ...SYSTEMS], handlers, initialState, derive: deriveGame }),
     ).toThrow(/Duplicate/);
     expect(() => sim.createWorld(-1)).toThrow();
     expect(() => sim.createWorld(1.5)).toThrow();
