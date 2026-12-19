@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { defaultConfig } from '../config';
 import { handlers } from '../sim/commands';
 import { initialState } from '../sim/create';
 import { createGameSim, SYSTEMS } from '../sim';
 import type { GameCommand } from '../sim/types';
+import { checkClockStep } from './invariants';
 import { bindRng } from './rng';
 import { Recorder, replay } from './replay';
 import { canonicalJson, hashWorld, loadWorld, saveWorld } from './serialize';
@@ -172,7 +173,7 @@ describe('serialization', () => {
 });
 
 describe('determinism hygiene', () => {
-  it('src/core and src/sim never use wall clocks or Math.random', () => {
+  it('src/core, src/sim and src/config never use wall clocks or Math.random', () => {
     const offenders: string[] = [];
     const walk = (dir: string): void => {
       for (const name of readdirSync(dir)) {
@@ -187,6 +188,51 @@ describe('determinism hygiene', () => {
     };
     walk(join(__dirname, '..', 'core'));
     walk(join(__dirname, '..', 'sim'));
+    walk(join(__dirname, '..', 'config'));
     expect(offenders).toEqual([]);
+  });
+
+  // Engine boundary: the engine runs headless, so it may import only itself. No DOM, no Node, no UI,
+  // no packages. (tsconfig.engine.json also compiles it without DOM or Node types.)
+  it('src/core, src/sim and src/config import only from each other', () => {
+    const src = resolve(__dirname, '..');
+    const engine = ['core', 'sim', 'config'];
+    const offenders: string[] = [];
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (p.endsWith('.ts') && !p.endsWith('.test.ts')) {
+          const text = readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+          for (const m of text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+            const spec = m[1] ?? '';
+            const top = spec.startsWith('.') ? relative(src, resolve(dir, spec)).split(/[\\/]/)[0] : null;
+            if (top === null || top === undefined || !engine.includes(top)) offenders.push(`${relative(src, p)} imports ${spec}`);
+          }
+        }
+      }
+    };
+    for (const d of engine) walk(join(src, d));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('engine invariants', () => {
+  it('hold on every step of a run that enters and leaves combat', () => {
+    const world = sim.createWorld(77);
+    for (let i = 0; i < 400; i++) {
+      const before = { ...world.clock };
+      const t = world.clock.tick;
+      sim.step(world, t === 100 ? [{ type: 'debug.combat', on: true }] : t === 250 ? [{ type: 'debug.combat', on: false }] : []);
+      expect(checkClockStep(before, world.clock, defaultConfig.tickRate)).toEqual([]);
+    }
+    expect(world.clock.colonyTick).toBe(400 - 150);
+  });
+
+  it('report a colony tick that slipped through a freeze', () => {
+    const before = { tick: 10, time: 10 / TICKS_PER_SECOND, colonyTick: 5, colonyTime: 5 / TICKS_PER_SECOND, frozen: true };
+    const after = { tick: 11, time: 11 / TICKS_PER_SECOND, colonyTick: 6, colonyTime: 6 / TICKS_PER_SECOND, frozen: true };
+    expect(checkClockStep(before, after, TICKS_PER_SECOND)).toHaveLength(1);
+    expect(checkClockStep(before, { ...after, colonyTick: 5, colonyTime: 5 / TICKS_PER_SECOND }, TICKS_PER_SECOND)).toEqual([]);
   });
 });

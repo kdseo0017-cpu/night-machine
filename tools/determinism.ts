@@ -3,10 +3,11 @@
  *   node dist/tools/determinism.mjs [seeds=8] [ticks=5400]
  * For each seed: runs the same scripted command sequence twice and compares world hashes, then
  * checks that saving mid-run and loading again continues to the same hash, and that a recorded
- * command log replays to the same hash. Exits 1 on any mismatch.
+ * command log replays to the same hash. Every step of every run is also checked against the engine
+ * invariants (src/core/invariants.ts). Exits 1 on any mismatch or broken invariant.
  */
 import { defaultConfig } from '../src/config';
-import { Recorder, hashWorld, loadWorld, replay, saveWorld } from '../src/core';
+import { Recorder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } from '../src/core';
 import type { World } from '../src/core';
 import { createGameSim } from '../src/sim';
 import type { GameCommand } from '../src/sim/types';
@@ -25,12 +26,21 @@ function script(seed: number, tick: number): GameCommand[] {
   return [];
 }
 
+let failures = 0;
+
 function runTo(world: World, seed: number, until: number): World {
-  while (world.clock.tick < until && !world.over) sim.step(world, script(seed, world.clock.tick));
+  while (world.clock.tick < until && !world.over) {
+    const before = { ...world.clock };
+    sim.step(world, script(seed, world.clock.tick));
+    const broken = checkClockStep(before, world.clock, defaultConfig.tickRate);
+    if (broken.length > 0) {
+      failures++;
+      console.log(`FAIL seed ${seed} tick ${before.tick}: ${broken.join('; ')}`);
+    }
+  }
   return world;
 }
 
-let failures = 0;
 for (let i = 0; i < seeds; i++) {
   const seed = 1000 + i * 7919;
   const a = hashWorld(runTo(sim.createWorld(seed), seed, ticks));
@@ -49,5 +59,9 @@ for (let i = 0; i < seeds; i++) {
   if (!ok) failures++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} seed ${seed}: run ${a} rerun ${b} save/load ${c} replay ${d}`);
 }
-console.log(failures === 0 ? `determinism: all ${seeds} seeds identical` : `determinism: ${failures} seed(s) differ`);
+console.log(
+  failures === 0
+    ? `determinism: all ${seeds} seeds identical, invariants held on every step`
+    : `determinism: ${failures} failure(s)`,
+);
 process.exit(failures === 0 ? 0 : 1);

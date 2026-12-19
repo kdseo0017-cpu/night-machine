@@ -15,17 +15,22 @@
 - `src/sim/` is the game: state, systems, command handlers. Plain data state, deterministic systems.
 - `src/config/` holds every balance number. Systems read numbers from the config, never inline.
 - `src/ui/` (later) is the browser front end. It sends the same commands the bots send and never mutates state directly.
-- Hard rules for `src/core` and `src/sim` (enforced by a test): no `Math.random`, `Date`, `performance.now`, timers, DOM or global mutable state. Randomness comes from `ctx.rng('<stream>')`, one stream per domain.
+- Hard rules for `src/core`, `src/sim` and `src/config` (enforced by tests and `tsconfig.engine.json`): no `Math.random`, `Date`, `performance.now`, timers, DOM, Node modules, packages or global mutable state; imports only from those three folders. Randomness comes from `ctx.rng('<stream>')`, one stream per domain.
+- Every outside change is a command, including debug tools (`debug.*` commands). The UI never writes to the world.
+- Content is data: records in config tables looked up by id; systems read properties and tags, never content names (`kind === 'freezerRack'` is forbidden; switching on command, job or event types is fine). Assets are referenced by id through a manifest.
+- No player-visible text in code or content records: the sim emits keys, the UI translates them with `t('key')` (English source).
+- Do not build modding features now (mod loader, workshop integration, script sandbox).
 - State must stay JSON-plain (no classes, Maps, `undefined`, `NaN`). Saves and hashes depend on it.
 - Add the smallest state a rule needs when the rule is added. Do not pre-build large entities.
 
 ## Tests
 - Tests derive expected values from the config, so tuning numbers does not break them. A spec value the director fixed is pinned in exactly one place.
 - Every new system gets a determinism-relevant test (same seed + commands = same hash still holds) for free through `npm run determinism`; add it to the scripted command set in `tools/determinism.ts` when you add commands.
+- Invariants are a required layer: when a rule can be stated as "always", add an invariant for it and check it every step in the headless runs (see `docs/ARCHITECTURE.md`, Invariants).
 
 ## Commands
 ```bash
-npm run typecheck    # tsc --noEmit (strict)
+npm run typecheck    # tsc --noEmit (strict), plus the engine-only config (no DOM, no Node)
 npm test             # vitest
 npm run determinism  # same seed + commands => same hash; save/load and replay agree
 npm run check        # all of the above + build (this is what CI runs)
