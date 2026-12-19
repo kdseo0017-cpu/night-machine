@@ -16,9 +16,9 @@
 - `src/config/` holds every balance number. Systems read numbers from the config, never inline.
 - `src/ui/` (later) is the browser front end. It sends the same commands the bots send and never mutates state directly.
 - Hard rules for `src/core`, `src/sim` and `src/config` (enforced by tests and `tsconfig.engine.json`): no `Math.random`, `Date`, `performance.now`, timers, DOM, Node modules, packages or global mutable state; imports only from those three folders. Randomness comes from `ctx.rng('<stream>')`, one stream per domain.
-- Every outside change is a command, including debug tools (`debug.*` commands). The UI never writes to the world.
+- Every outside change is a command, including debug tools (`debug.*` commands; release builds accept them only while the player-facing developer mode option is on). The UI never writes to the world.
 - Content is data: records in config tables looked up by id; systems read properties and tags, never content names (`kind === 'freezerRack'` is forbidden; switching on command, job or event types is fine). Assets are referenced by id through a manifest.
-- No player-visible text in code or content records: the sim emits keys, the UI translates them with `t('key')` (English source).
+- No player-visible text in code or content records: the sim emits keys, the UI translates them with `t('key')` (English source; Korean ships in the first release).
 - Do not build modding features now (mod loader, workshop integration, script sandbox).
 - State must stay JSON-plain (no classes, Maps, `undefined`, `NaN`). Saves and hashes depend on it.
 - Add the smallest state a rule needs when the rule is added. Do not pre-build large entities.

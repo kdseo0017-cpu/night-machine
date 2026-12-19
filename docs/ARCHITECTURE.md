@@ -42,7 +42,7 @@ The engine is `src/core`, `src/sim` and `src/config`. It must run in plain Node 
 
 ## Input: commands only
 Every change from outside — a click, a hotkey, a bot, a debug tool — is a `GameCommand` sent to `step`. The UI never writes to the world. A run is fully described by (config, seed, command log), so any bug can be replayed exactly.
-- Debug and cheat actions are commands too, named `debug.*` (like `debug.combat`). They are recorded in logs, so a replay reproduces them, and they work headless for tests and agents. The UI's debug hotkeys only send them. A release build rejects them unless a developer flag is on (to add with the first release build).
+- Debug and cheat actions are commands too, named `debug.*` (like `debug.combat`). They are recorded in logs, so a replay reproduces them, and they work headless for tests and agents. The UI's debug hotkeys only send them. Release builds keep these tools behind a RimWorld-style developer mode toggle: they accept `debug.*` commands only while the player-facing developer mode option is on, which players and modders can turn on.
 
 ## Content as data (modding readiness)
 We do not build modding features now (no mod loader, no workshop integration, no script sandbox). We keep three habits so they stay cheap later:
@@ -51,7 +51,7 @@ We do not build modding features now (no mod loader, no workshop integration, no
 3. **Assets load through a manifest.** Images and sounds are referenced by id; one table maps id → file path. Systems never hold a path, and nothing in the sim depends on an asset. (Applies once art exists; the single-file build in `tools/build.mjs` inlines code and CSS only.)
 
 ## Player-visible text
-No player-visible text is written in code or in content records. The sim emits ids and keys (`run.over` with a reason key, a building id); the UI turns them into words with `t('key')` from per-language string files, English as the source language. This applies from the first line of text a player can see. Existing free-text `reason` strings are developer messages until the UI shows them; key them then.
+No player-visible text is written in code or in content records. The sim emits ids and keys (`run.over` with a reason key, a building id); the UI turns them into words with `t('key')` from per-language string files, English as the source language. This applies from the first line of text a player can see. Existing free-text `reason` strings are developer messages until the UI shows them; key them then. Korean ships in the first release alongside English: English stays the source language, and the Korean strings are machine-translated and reviewed by the director, a native speaker.
 
 ## Checks
 - `src/core/core.test.ts`: streams, determinism, save/load continuity, replay, clock freeze, rejection, end of run, engine invariants, and hygiene scans that forbid wall clocks, `Math.random` and imports from outside the engine in `src/core`, `src/sim` and `src/config`.
