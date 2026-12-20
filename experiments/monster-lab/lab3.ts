@@ -1733,13 +1733,25 @@ export function runRaid3(p: Params3, seed: number): RunResult3 {
     const k = kind[t]!;
     return (k === INTERIOR || k === WRECK || k === DOOR) && isMachine(t);
   };
+  // An otter that is itself walking somewhere does not block another otter's route (the follower queues
+  // behind it); one that stands still does. The step actually taken must be into a tile no otter holds.
+  const otterTileTaken = (o: Otter, t: number): boolean =>
+    otters.some((o2) => o2 !== o && !o2.down && (idx(o2.x, o2.y) === t || (o2.stepping && idx(o2.tx, o2.ty) === t)));
+  const otterBlocks = (o: Otter, t: number, all: boolean): boolean =>
+    otters.some(
+      (o2) => o2 !== o && !o2.down && (all || o2.goal < 0) && (idx(o2.x, o2.y) === t || (o2.stepping && idx(o2.tx, o2.ty) === t)),
+    );
   const otterNext = (o: Otter): [number, number, number] | null => {
-    // Dijkstra from the goal over the machine's ground, avoiding other otters and standing monsters.
+    const r = otterRoute(o, false);
+    if (r && !otterTileTaken(o, idx(r[0], r[1]))) return r;
+    // The next tile is held by a walking otter: take another free route if there is one, else wait.
+    const r2 = otterRoute(o, true);
+    return r2 && !otterTileTaken(o, idx(r2[0], r2[1])) ? r2 : null;
+  };
+  const otterRoute = (o: Otter, allOtters: boolean): [number, number, number] | null => {
+    // Dijkstra from the goal over the machine's ground, avoiding standing monsters and (see above) other otters.
     const free = (t: number): boolean =>
-      otterGround(t) &&
-      (otterAt[t] === 0 || t === idx(o.x, o.y)) &&
-      (standing[t]! < 0 || t === idx(o.x, o.y)) &&
-      !otters.some((o2) => o2 !== o && !o2.down && o2.stepping && idx(o2.tx, o2.ty) === t);
+      otterGround(t) && (t === idx(o.x, o.y) || (!otterBlocks(o, t, allOtters) && standing[t]! < 0));
     const d = new Map<number, number>();
     const bk: number[][] = [[o.goal]];
     d.set(o.goal, 0);

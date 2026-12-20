@@ -464,8 +464,115 @@ def q3():
     q3_coarse()
 
 
+# ---------------------------------------------------------------- Q4
+Q4N = [12, 24, 48]
+SET_LINES = [("corners", "4 corner turrets"), ("mortar", "+ mortar at (11,13)"), ("inside", "+ 2 inside turrets (8,11), (17,11)")]
 
-QUESTIONS = {"q1": q1, "q2": q2, "q3": q3}
+
+def q4_find(d, **f):
+    out = [r for r in d["rows"] if all(r[k] == v for k, v in f.items())]
+    assert len(out) == 1, (f, len(out))
+    return out[0]
+
+
+def q4_series(d, key, scale=1.0, **f):
+    return [None if q4_find(d, N=n, **f)[key] is None else scale * q4_find(d, N=n, **f)[key] for n in Q4N]
+
+
+def q4_axis(ax, label="Monsters in the raid"):
+    ax.set_xticks(range(len(Q4N)))
+    ax.set_xticklabels([f"{n}\n({600 / n:g} HP)" for n in Q4N], fontsize=7.5)
+    ax.set_xlim(-0.3, len(Q4N) - 0.7)
+    ax.set_xlabel(label, fontsize=8)
+
+
+def q4_grid(d, key, title, sub, ylabel, fname, scale=1.0, ylim=None, entry="mid", wall=150):
+    fig, axes = plt.subplots(2, 2, figsize=(10.5, 7.6), sharey=True)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.86, bottom=0.17, wspace=0.08, hspace=0.42)
+    heading(fig, title, sub)
+    for i, alarm in enumerate(["east", "random"]):
+        for j, orders in enumerate(["hold", "retreat"]):
+            ax = axes[i][j]
+            for k, (st, lab) in enumerate(SET_LINES):
+                plot_line(ax, q4_series(d, key, scale, layout="rooms", wallHp=wall, alarm=alarm, entry=entry, orders=orders, turrets=st), k,
+                          "rooms · " + lab)
+            for k, (st, lab) in enumerate(SET_LINES[:2]):
+                plot_line(ax, q4_series(d, key, scale, layout="empty", wallHp=wall, alarm=alarm, entry=entry, orders=orders, turrets=st), k,
+                          "empty interior · " + lab, ls=":")
+            ax.set_title(f"{'Hold the steps' if orders == 'hold' else 'Retreat to the hall'} · alarm "
+                         f"{'from the east' if alarm == 'east' else 'at random'}", loc="left", fontsize=9)
+            if ylim:
+                ax.set_ylim(*ylim)
+            q4_axis(ax)
+            clean(ax)
+        axes[i][0].set_ylabel(ylabel, fontsize=8.5)
+    fig.legend(*axes[0][0].get_legend_handles_labels(), loc="lower center", ncol=3, fontsize=7.6, bbox_to_anchor=(0.5, 0.01))
+    save(fig, fname)
+
+
+def q4_kills(d):
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.9), sharey=True)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.8, bottom=0.27, wspace=0.08)
+    heading(fig, "R3-Q4c. Kills inside the machine, by who made them (rooms layout)",
+            "Mean per raid, 100 runs per bar. N = 24 (25 HP each), D1, wall 150 HP, breach entry pNear 0.7 / D 7.")
+    who = [("killsInsideOtterMean", "otters", 0), ("killsInsideTurretMean", "basic turrets", 1), ("killsInsideMortarMean", "mortar", 2)]
+    for ax, alarm in zip(axes, ["east", "random"]):
+        labels = []
+        x = 0
+        for orders in ["hold", "retreat"]:
+            for st, lab in SET_LINES:
+                r = q4_find(d, layout="rooms", N=24, wallHp=150, alarm=alarm, entry="mid", orders=orders, turrets=st)
+                bottom = 0
+                for key, name, k in who:
+                    v = r[key]
+                    ax.bar(x, v, bottom=bottom, width=0.62, color=SERIES[k], edgecolor="white", linewidth=1.5,
+                           label=name if x == 0 else None)
+                    bottom += v
+                ax.text(x, bottom + 0.1, f"{bottom:.1f}", ha="center", va="bottom", fontsize=7.2, color=INK2)
+                labels.append(f"{orders}\n{st}")
+                x += 1
+        ax.set_xticks(range(len(labels)))
+        ax.set_xticklabels(labels, fontsize=7.4)
+        ax.set_title(f"Alarm {'from the east' if alarm == 'east' else 'at random'}", loc="left", fontsize=9)
+        clean(ax)
+    axes[0].set_ylabel("Monsters killed inside (mean per raid)", fontsize=8.5)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=3, fontsize=8, bbox_to_anchor=(0.5, 0.01))
+    save(fig, "r3_q4_kills_inside.png")
+
+
+def q4_scenes(d):
+    fig, axes = plt.subplots(1, 2, figsize=(12, 6.6))
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.84, bottom=0.2, wspace=0.03)
+    sc = d["scenes"]
+    s0 = sc[0]
+    heading(fig, f"R3-Q4d. The rooms layout {s0['afterHole']} s after the first hole: hold against retreat (one raid, seed {s0['seed']})",
+            f"N = {s0['N']}, D1, wall {s0['wallHp']} HP, alarm from the east (arrow), breach entry pNear 0.7 / D 7, corner turrets + mortar. "
+            "Light brown = open door, dark brown = closed door. Grey otter = down.")
+    for ax, s in zip(axes, sc):
+        sn = s["snapshot"]
+        draw_scene(ax, sn, pad=3, frame=(-2, sn["w"] + 5, -2, sn["h"] + 1))
+        ax.set_title(f"{'Hold the steps' if s['orders'] == 'hold' else 'Retreat to the hall'} · t = {sn['t']:.1f} s", loc="left", fontsize=9)
+    scene_legend(fig, extra=(Line2D([], [], marker="P", ls="", ms=8, color=INK, markeredgecolor="white", label="Mortar"),
+                             Patch(color="#9c7a3c", label="Closed door"), Patch(color="#d9c08a", label="Open door"),
+                             Patch(color=INSIDE, label="Went in: striking a door or wall")))
+    save(fig, "r3_q4_scenes.png")
+
+
+def q4():
+    d = load("r3_q4")
+    q4_grid(d, "ottersDownMean", "R3-Q4a. Otters down per raid (of 4), rooms layout against an empty interior",
+            "Mean of 100 runs. D1, wall 150 HP, breach entry pNear 0.7 / D 7, decided first strike. "
+            "Retreat = all otters walk to the central hall 2 s after the first hole.", "Otters down (mean per raid)",
+            "r3_q4_otters_down.png", ylim=(-0.1, 4.1))
+    q4_grid(d, "hallReachedMean", "R3-Q4b. Monsters that reach the central hall, per raid",
+            "Mean of 100 runs. D1, wall 150 HP, breach entry pNear 0.7 / D 7. The hall is the rooms layout's central hall in both layouts.",
+            "Monsters reaching the hall (mean)", "r3_q4_hall.png")
+    q4_kills(d)
+    q4_scenes(d)
+
+
+
+QUESTIONS = {"q1": q1, "q2": q2, "q3": q3, "q4": q4}
 
 
 def main():
