@@ -238,9 +238,9 @@ function raidBig(kind, o, w, h) {
   const list = swarm(map, ground, {
     crowds,
     streams: [
-      { n: 6, x: 31, y: 4, rx: 3.5, ry: 3.5, to: [24, 5] },
-      { n: 6, x: 33, y: 11, rx: 4, ry: 3, to: [24, 10] },
-      { n: 5, x: 31, y: 19, rx: 3.5, ry: 3, to: [24, 17] },
+      { n: 5, x: 31, y: 4, rx: 3.5, ry: 3.5, to: [24, 5] },
+      { n: 5, x: 33, y: 11, rx: 4, ry: 3, to: [24, 10] },
+      { n: 4, x: 31, y: 19, rx: 3.5, ry: 3, to: [24, 17] },
       { n: 3, x: 40, y: 8, rx: 3, ry: 6, to: [24, 10] },
     ],
     avoid: (x, z) => Math.hypot(x - boom[0], z - boom[1]) < 1.7,
@@ -281,7 +281,7 @@ function raidBig(kind, o, w, h) {
     turret(ctx, t.x, t.y, ang, true);
     const len = Math.hypot(dir[0], dir[1]);
     const u = [dir[0] / len, dir[1] / len];
-    const head = [t.x + 0.5 + u[0] * 0.55, WALL_H + 0.36, t.y + 0.5 + u[1] * 0.55];
+    const head = [t.x + 0.5 + u[0] * 0.78, WALL_H + 0.36, t.y + 0.5 + u[1] * 0.78];
     const lamp = [t.x + 0.5 + u[0] * 0.1, WALL_H + 0.55, t.y + 0.5 + u[1] * 0.1];
     if (a) tShots.push({ head, lamp, u, target: a });
     else beam(ctx, lamp, [lamp[0] + u[0] * 4, GROUND_Y + 0.1, lamp[2] + u[1] * 4], 0.2, '#ffe2b0', night ? 0.1 : 0.03);
@@ -353,7 +353,6 @@ function darkEra(o, w, h) {
 
   // Crew in work clothes: eating, watering, research, cooking.
   otter(ctx, 4.55, 4.6, S, 'work', { sit: true, prop: 'bowl' });
-  otter(ctx, 5.5, 6.45, N, 'work', { sit: true });
   otter(ctx, 4.4, 10.75, N - 0.5, 'work', { prop: 'can', reach: true });
   otter(ctx, 18.6, 3.75, N, 'work', { reach: true });
   otter(ctx, 6.5, 15.75, N, 'work', { prop: 'pan', reach: true });
@@ -447,7 +446,7 @@ function raidSmall(o, w, h) {
     turret(ctx, t.x, t.y, face(dir[0], dir[1]), true);
     const len = Math.hypot(dir[0], dir[1]);
     const u = [dir[0] / len, dir[1] / len];
-    const head = [t.x + 0.5 + u[0] * 0.55, WALL_H + 0.36, t.y + 0.5 + u[1] * 0.55];
+    const head = [t.x + 0.5 + u[0] * 0.78, WALL_H + 0.36, t.y + 0.5 + u[1] * 0.78];
     const lamp = [t.x + 0.5 + u[0] * 0.1, WALL_H + 0.55, t.y + 0.5 + u[1] * 0.1];
     if (a) tShots.push({ head, lamp, u, target: a });
     else beam(ctx, lamp, [lamp[0] + u[0] * 4, GROUND_Y + 0.1, lamp[2] + u[1] * 4], 0.2, '#ffe2b0', 0.1);

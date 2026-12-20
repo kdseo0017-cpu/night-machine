@@ -12,6 +12,7 @@ const FUR = '#8f6642', FUR_D = '#5c3f27', CREAM = '#f0dcb4';
  * facing: angle around the up axis; 0 looks at the camera's bottom (south), PI/2 looks east.
  */
 export function otter(ctx, x, z, facing, outfit, opts = {}) {
+  counts.otters++;
   const y0 = opts.y || 0;
   const combat = outfit === 'combat';
   const cloth = combat ? '#4a5a30' : '#4f80b4';
@@ -46,12 +47,13 @@ export function otter(ctx, x, z, facing, outfit, opts = {}) {
     // head: big, with a pale face so it reads as an otter at a glance
     const hy = 0.62 + sit;
     ctx.sph('matte', lin(FUR), 0.2, 0, hy, 0, 1.08, 0.92, 1.0);
-    ctx.sph('matte', lin(CREAM), 0.135, 0, hy - 0.05, 0.12, 1.2, 0.8, 0.9);
-    ctx.sph('matte', lin('#1a1210'), 0.04, 0, hy - 0.02, 0.235);
+    ctx.sph('matte', lin(CREAM), 0.135, 0, hy - 0.05, combat ? 0.17 : 0.12, 1.2, 0.8, 0.9);
+    ctx.sph('matte', lin('#1a1210'), 0.04, 0, hy - 0.02, combat ? 0.285 : 0.235);
     for (const sx of [-0.085, 0.085]) ctx.sph('matte', lin('#120c0a'), 0.03, sx, hy + 0.05, 0.165);
     if (combat) {
-      ctx.sph('matte', lin('#5a6a34'), 0.225, 0, hy + 0.075, -0.03, 1.08, 0.7, 1.1);
-      ctx.cyl('matte', lin('#3c4824'), 0.245, 0.255, 0.04, 10, 0, hy + 0.03, -0.02);
+      ctx.sph('matte', lin('#5a6a34'), 0.2, 0, hy + 0.085, -0.07, 1.06, 0.7, 1.05);
+      ctx.cyl('matte', lin('#2c361a'), 0.215, 0.225, 0.04, 10, 0, hy + 0.035, -0.07);
+      ctx.box('matte', lin('#2c361a'), 0.07, 0.03, 0.36, 0, hy + 0.215, -0.07);
     } else {
       for (const sx of [-0.16, 0.16]) ctx.sph('matte', lin(FUR_D), 0.065, sx, hy + 0.15, -0.02);
     }
@@ -78,7 +80,10 @@ export function otter(ctx, x, z, facing, outfit, opts = {}) {
 const M_BODY = '#211c29', M_LEG = '#15121b', M_BACK = '#3a3346';
 
 /** One-tile monster: a solid, dark, insect-like body (placeholder look) that fits inside its tile, legs included. */
+export const counts = { monsters: 0, otters: 0 };
+
 export function monster(ctx, x, z, facing, seed, opts = {}) {
+  counts.monsters++;
   const y0 = opts.y || 0;
   const s = 0.86 + ((seed * 37) % 100) / 100 * 0.14;
   const ph = ((seed * 53) % 100) / 100;
@@ -110,11 +115,11 @@ export function turret(ctx, tx, ty, aim, on) {
     ctx.cyl('metal', lin('#566068'), 0.3, 0.33, 0.1, 12, 0, 0.17, 0);
   });
   ctx.place(tx + 0.5, WALL_H, ty + 0.5, aim, () => {
-    ctx.block('metal', lin('#5b6670'), 0.44, 0.26, 0.48, 0.06, 0, 0.34, -0.02, 0);
+    ctx.block('metal', lin('#6f7f8c'), 0.46, 0.26, 0.5, 0.06, 0, 0.34, -0.02, 0);
     ctx.box('metal', lin('#3b434a'), 0.5, 0.12, 0.2, 0, 0.3, -0.2);
     for (const sx of [-0.1, 0.1]) {
-      ctx.cyl('metal', lin('#1f2326'), 0.048, 0.055, 0.36, 8, sx, 0.34, 0.32, Math.PI / 2, 0, 0);
-      ctx.cyl('metal', lin('#0f1113'), 0.06, 0.06, 0.06, 8, sx, 0.34, 0.49, Math.PI / 2, 0, 0);
+      ctx.cyl('metal', lin('#2a3036'), 0.058, 0.066, 0.56, 8, sx, 0.34, 0.42, Math.PI / 2, 0, 0);
+      ctx.cyl('metal', lin('#0f1113'), 0.075, 0.075, 0.09, 8, sx, 0.34, 0.69, Math.PI / 2, 0, 0);
     }
     if (on) {
       ctx.cyl('glow', lin('#fff0c8', 3.5), 0.075, 0.075, 0.03, 10, 0, 0.485, 0.1);

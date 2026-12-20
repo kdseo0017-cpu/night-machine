@@ -1,5 +1,6 @@
 import { Pipeline } from './render.js';
 import { SCENES, buildScene } from './scenes.js';
+import { counts } from './actors.js';
 
 const q = new URLSearchParams(location.search);
 const W = 1920, H = 1080;
@@ -20,13 +21,17 @@ try {
 
 function draw() {
   const t0 = performance.now();
+  counts.monsters = 0; counts.otters = 0;
   const s = buildScene(state.scene, { breach: state.breach }, W, H);
   if (q.get('passes')) s.look.passes = Number(q.get('passes'));
   if (q.get('nobloom')) s.look.bloom = [0, 0, 1];
+  pipe.renderer.info.autoReset = false;
+  pipe.renderer.info.reset();
   const ms = pipe.render(s.scene, s.camera, s.look);
+  const inf = pipe.renderer.info.render;
   // free the scene's geometry so switching scenes does not pile up memory
   s.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-  note.textContent = `장면 ${state.scene} · 조명 ${s.look.passes}겹 · 만들기 ${(performance.now() - t0 - ms).toFixed(0)}ms · 그리기 ${ms.toFixed(0)}ms`;
+  note.textContent = `장면 ${state.scene} · 수달 ${counts.otters} · 괴물 ${counts.monsters} · 조명 ${s.look.passes}겹 · 그리기 호출 ${inf.calls}번 · 삼각형 ${(inf.triangles / 1000).toFixed(0)}천 개 · 만들기 ${(performance.now() - t0 - ms).toFixed(0)}ms · 그리기 ${ms.toFixed(0)}ms`;
   window.__ready = true;
 }
 

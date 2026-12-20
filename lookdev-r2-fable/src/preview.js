@@ -51,21 +51,22 @@ export function placementPreview(ctx, map, [tx, ty], range, ground) {
     frontier = next;
   }
   const inside = (x, y) => map.at(x, y) !== ' ';
-  const yOf = (x, y) => (inside(x, y) ? 0.06 : Math.max(ground.height(x + 0.5, y + 0.5), GROUND_Y) + 0.2);
+  const onTrack = (x, y) => map.tracks.some((t) => x >= t.x0 && x < t.x1 && y >= t.y0 && y < t.y1);
+  const yOf = (x, y) => (inside(x, y) ? 0.06 : onTrack(x, y) ? 0.36 : Math.max(ground.height(x + 0.5, y + 0.5), GROUND_Y) + 0.2);
   const white = lin('#ffffff');
   for (const k of vis) {
     const [x, y] = k.split(',').map(Number);
     const d = depth.get(k) ?? 3;
-    const a = [0.3, 0.16, 0.08, 0.04][Math.min(d, 3)];
+    const a = [0.11, 0.055, 0.025, 0.008][Math.min(d, 3)];
     const Y = yOf(x, y);
     ctx.quad('overlay', [...white, a], 1, 1, x + 0.5, Y, y + 0.5, 0);
     // crisp white line on every side that is the edge of the painted area
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       if (isVis(x + dx, y + dy)) continue;
-      ctx.quad('overlay', [...white, 0.95], dx ? 0.07 : 1.07, dy ? 0.07 : 1.07, x + 0.5 + dx * 0.5, Y + 0.01, y + 0.5 + dy * 0.5, 0);
+      ctx.quad('overlay', [...white, 0.42], dx ? 0.06 : 1.06, dy ? 0.06 : 1.06, x + 0.5 + dx * 0.5, Y + 0.01, y + 0.5 + dy * 0.5, 0);
     }
   }
-  for (const [x, y] of hid) ctx.quad('hatch', [...white, 0.16], 1, 1, x + 0.5, yOf(x, y), y + 0.5, 0);
+  for (const [x, y] of hid) ctx.quad('hatch', [...white, 0.085], 1, 1, x + 0.5, yOf(x, y), y + 0.5, 0);
   // Footprint under the turret: green = can build, red = cannot.
   const col = canBuild ? lin('#35e36a', 1.6) : lin('#ff3528', 1.6);
   const fy = canBuild ? WALL_H + 0.03 : 0.07;
