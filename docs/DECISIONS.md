@@ -13,7 +13,7 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 - Long campaign with an ending.
 - The MVP focuses on the core with minimal graphics, to judge the *feel*. It must contain both hooks:
   1. crew members visibly working through a fixed job order (climate control, farming, workbench, research bench, bedrooms);
-  2. the lever scene: home power floods into the defenses and the rooms go dark one by one.
+  2. the lever scene: home power floods into the defenses and the rooms go dark one by one. *(Changed 2026-12-20: the rooms do not black out; they change from warm light to cold blue-grey emergency light while the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
 - Repository in English; conversations with the director in Korean.
 - Process: foundations are specified first; game rules are found by prototype iteration; only validated rules become short specs with locked tests. The game must be playable and balanceable by AI agents, headless.
 - Graphics stay minimal (playable frames only) until a later art overhaul.
@@ -48,7 +48,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — the colony clock freezes during combat.** *(Narrowed later the same day: the clock freezes only while the lever is down and a raid is active. See "2026-12-19 (later) — lever and dark era".)*
 - **Leaning — what pauses and what keeps running.** The director's split is not final.
   - Paused: physiology, routine and domestic work. That covers food spoilage, bed healing, routine mood changes, day and weather timers (the weather effects already in place stay), construction, hauling, cooking and research. Mood changes only from combat events.
-  - Real time: first aid, door use, ammo and fuel resupply, carrying the wounded, and combat actions. *(Changed 2026-12-20: nothing uses ammo now — turrets run on power and otters' guns need none — so only fuel resupply is left here. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
+  - Real time: first aid, door use, ammo and fuel resupply, carrying the wounded, and combat actions. *(Changed 2026-12-20: nothing uses ammo now — turrets run on power and otters' guns need none — so only fuel resupply is left here. See "2026-12-20 — walking directions, otter gun ammo, darkness".)* *(2026-12-20, Claude's reading: fuel now burns only on the colony clock, so nothing is refuelled while the clock is frozen, and fuel resupply drops out too. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
 - **Decided — no repair and no new construction during combat.**
   - First aid during combat only stops bleeding and keeps a crew member alive. Health comes back only in bed.
   - Orders can be given at any time; the work happens after combat.
@@ -141,7 +141,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — the colony clock freezes only while the lever is down and a raid is active.** A raid is active from its alarm until the last monster dies. Lowering the lever cannot buy free time.
 - **Decided — the lever is locked until a raid's alarm sounds.** At the alarm it lights up and can be pulled.
 - **Decided — after the raid, the player raises the lever by hand.**
-  - Until then the machine is still in combat: no repair or construction, and the rooms stay dark. The colony clock runs again, though.
+  - Until then the machine is still in combat: no repair or construction, and the rooms stay dark. The colony clock runs again, though. *(Changed 2026-12-20: the rooms stay on cold blue-grey emergency light, not dark. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
   - Once raised after the raid, the lever locks again.
 - *Claude's reading (not stated by the director):* during a raid the lever can be raised and lowered freely. While it is raised the machine is in peacetime and the colony clock runs.
 - **Decided — anchoring and departing each take 5 s.**
@@ -322,7 +322,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Name — the light era** is every part of the cycle outside the dark era. It has day and night, since the moon turns once every 24 hours.
 - **Decided — three light tiers.** They set how each period looks; they change no game rule.
   - Light era, day: dim, overcast natural light over a grey-brown waste. Rooms are lit in peacetime.
-  - Light era, night: a deep navy black, almost black, with a faint glow reflected from the parent planet. Searchlights and muzzle flashes reach far and sharp. During a raid (lever down), the rooms inside are dark and only the generator glows.
+  - Light era, night: a deep navy black, almost black, with a faint glow reflected from the parent planet. Searchlights and muzzle flashes reach far and sharp. During a raid (lever down), the rooms inside are dark and only the generator glows. *(Changed 2026-12-20: during a raid the rooms are on cold blue-grey emergency light, and the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
   - Dark era: pure black (#000000). Light is eaten by the dark a few tiles out. The machine is running with the lever up, so its rooms are lit and warm.
   - Director's summary: "pure black + light that gets eaten + a warm base."
   - Source: a conversation the director had with Gemini; the director agreed to its three-tier setting.
@@ -530,7 +530,7 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
 - **Decided — monsters near a hole almost all go in; only those farther away keep striking their own walls.** This sets the values left open by "2026-12-20 — first strike and step-up; who goes in through a breach". The rule stays a distance-based chance with one seeded roll per monster.
   - The director found ops' recommended middle setting odd: chance 0.7 next to the hole, falling to zero at 7 tiles. The lab counted a monster right next to the hole as 1 tile away, so even that monster went in only about 60% of the time, and 4 in 10 would keep scratching an intact wall beside an open hole.
   - The director's reference (from Gemini's advice): in RimWorld, They Are Billions and Factorio, the crowd near a breach pours in, and only groups at other or far walls keep at them.
-  - Values, one of two: chance 0.9 next to the hole, falling to zero at 10 tiles (ops' option (b)); or certain entry within 1–2 tiles of the hole, then falling with distance to zero at 8–10 tiles. Lab round 4 measures both, and the director picks from the numbers.
+  - Values, one of two: chance 0.9 next to the hole, falling to zero at 10 tiles (ops' option (b)); or certain entry within 1–2 tiles of the hole, then falling with distance to zero at 8–10 tiles. Lab round 4 measures both, and the director picks from the numbers. *(Decided 2026-12-20 after lab round 4: certain entry within 2 tiles, then a straight fall to zero at 10 tiles. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
   - Rejected: ops' options (a), 0.7 falling to zero at 7 tiles, and (c), 0.5 falling to zero at 4 tiles.
   - Lab round 3, wall 150 HP, first hole: under (b), 67 / 62 / 57 / 49% of the live monsters outside went in, a monster reached an otter in 86–100% of raids with a hole, and 0.4–1.9 more walls fell after the first hole. Under (a): 43 / 39 / 33 / 27%, 73–96% and 0.8–2.9. If nobody goes in, 1.5–4.4 more walls fall; if everybody does, almost none.
   - *Claude's handling (lab round 4 reference):* certain entry within 2 tiles of walking distance, then a straight fall to zero at 10 tiles.
@@ -543,16 +543,16 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
   - Per-kind wind-ups of 0.4–0.7 s barely changed wall results (within 1 point and 0.5 s).
 
 ### Mortar numbers
-- **Decided — the mortar's starting values (ops' option (b)): 15 damage per shell, a shell every 4 s, range 12 tiles, minimum range 3 tiles, a 3 × 3 tile blast, shell flight 1 s.** It is clearly stronger than one more basic turret and is balanced by drawing more power (see "Generator" below).
+- **Decided — the mortar's starting values (ops' option (b)): 15 damage per shell, a shell every 4 s, range 12 tiles, minimum range 3 tiles, a 3 × 3 tile blast, shell flight 1 s.** It is clearly stronger than one more basic turret and is balanced by drawing more power (see "Generator" below). *(Changed 2026-12-20 after lab round 4: range 16 tiles, and it draws the power of two basic turrets. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
   - Lab round 3, wall 300 HP, 4 corner basic turrets plus a mortar on the centre pillar or the middle of a face wall: 7–35% of raids wrecked a wall, against 49 / 67 / 73 / 76% with a fifth basic turret instead and 89 / 96 / 99 / 97% with the 4 basic turrets alone. The mortar made 14–41% of the kills.
   - Rejected: (a) 10 every 5 s, about as strong as a fifth basic turret (weaker against 6 tough monsters, stronger against 48 weak ones); (c) the lab's reference, 30 every 3 s, with which walls almost never broke (0–2%).
-  - Range 12, because a mortar in the middle of a face wall with range 8 could not reach the far corners and sat idle 45–66% of the time. The minimum range made no difference on the 9 × 9 deck. Both are checked again on the 24 × 20 machine in lab round 4.
-  - Its power draw is set in lab round 4.
+  - Range 12, because a mortar in the middle of a face wall with range 8 could not reach the far corners and sat idle 45–66% of the time. The minimum range made no difference on the 9 × 9 deck. Both are checked again on the 24 × 20 machine in lab round 4. *(Changed 2026-12-20 after lab round 4: range 16; the minimum range stays 3. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
+  - Its power draw is set in lab round 4. *(Decided 2026-12-20: two basic turrets' worth. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
 
 ### Generator
 - **Decided — power caps turret fire (ops' option (a)).** When the defense gets less power than its turrets draw, every turret fires more slowly by the same ratio: power available ÷ power drawn.
   - Example with made-up numbers: 100 power reaches the defense; four basic turrets draw 20 each and a mortar 40, 120 in all, so every turret fires at 83% of its speed.
-  - Reasons (from ops' proposal): it shows "power is ammo" as it is; what is left on at home changes the defense's firepower, which gives the lever scene weight; to grow the defense the generator must grow, which fits the director's 2026-12-19 remark, in ops' notes, that home management matters only if power growth comes from it; and the mortar can be balanced by its power draw.
+  - Reasons (from ops' proposal): it shows "power is ammo" as it is; what is left on at home changes the defense's firepower, which gives the lever scene weight; to grow the defense the generator must grow, which fits the director's 2026-12-19 remark, in ops' notes, that home management matters only if power growth comes from it; and the mortar can be balanced by its power draw. *(Changed 2026-12-20: every home device now switches off when the lever goes down, so the second reason no longer holds; the defense's strength comes from the generator against the number of turrets. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
   - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken.
   - Rejected: (b) turrets switching off one by one in a set order, which leaves the walls of switched-off turrets bare; (c) no cap, with power only darkening the rooms, which would leave the mortar to be balanced by building cost alone.
 - **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting.
@@ -562,4 +562,60 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
 - *Claude's reading (not stated by the director):*
   - Monsters that get inside go for the nearest otter (2026-12-20), so the generator is not struck in combat, and losing it is not a defeat condition.
   - The second decision also answers the system catalog's question on generator kinds (Q71): one heart plus research and crafting upgrades.
-- Next to ask: what switches off at home when the lever goes down, the battery, and what the generator burns.
+- Next to ask: what switches off at home when the lever goes down, the battery, and what the generator burns. *(Answered 2026-12-20. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
+
+## 2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel
+
+Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the generator questions left by the entry above. Lab numbers are lab values, not rules; unless stated they come from the 9 × 9 test deck with 6 / 12 / 24 / 48 monsters of the same total health, every monster hitting for 10.
+
+### Who goes in through a breach: shape
+- **Decided — certain entry within 2 tiles of the hole, then a straight fall to zero at 10 tiles (lab round 4's reference, ops' recommendation).** One seeded roll per live outside monster per hole, as before, with the walking distance to the hole at the moment the wall falls.
+  - Lab round 4, wall 150 HP, first hole: 89 / 86 / 76 / 68% of the live monsters outside went in. By walking distance: 100% within 2 tiles, 85% at 2–4, 59% at 4–6, 35% at 6–8 and 10% at 8–10. Of those that stayed, 97–100% were still at their walls 5 s later, and 0.21–1.26 more walls fell after the first hole.
+  - Reason (from ops' recommendation): it shows the director's picture most clearly, a crowd pouring in at the hole while far groups keep at their walls, and a monster diagonally next to the hole (1.4 tiles) is certain too. Fewer extra walls fall, so a raid is fought over one hole.
+  - Rejected: 0.9 next to the hole falling to zero at 10 tiles (67 / 63 / 57 / 49%, and only 76–83% of the monsters within 2 tiles went in); certain within 2 tiles falling to zero at 8 (84 / 80 / 71 / 59%); certain within 1 tile, which leaves the diagonal neighbours uncertain (92–98% of the monsters within 2 tiles went in).
+  - Lab notes: on the 24 × 20 rooms map the shape changed otter losses by at most 0.4 otters when holding, but more monsters come in per hole (2.8 / 3.9 / 5.7 against 2.1 / 2.9 / 4.1 for 0.9 falling to zero at 10), so pulling every otter back through a corridor costs more. On the 9 × 9 deck 97% of the monsters were within 8 tiles of a hole; the far end of the curve shows on bigger machines.
+
+### Mortar: power draw and range
+- **Decided — the mortar draws the power of two basic turrets (ops' option (a)).**
+  - Lab round 4 (wall 300 HP, a supply of 5 basic turrets, the mortar on the centre pillar): "4 basic turrets and a mortar" broke walls as often as "5 basic turrets" when the mortar drew 1.5 / 1.9 / 2.6 / 3.4 basic turrets against 6 / 12 / 24 / 48 monsters. At 2 the mortar is about fair against 12, a little weaker against a few tough monsters and clearly stronger against crowds.
+  - Reason (from ops' recommendation): it fits "clearly stronger than one more basic turret, balanced by power", and matches the ratio of the made-up example in the entry above (basic 20, mortar 40).
+  - Rejected: 3, fair only against big swarms; 1.5, with which the mortar would almost always win.
+  - Lab note: the power cap is steep on the test deck, where 4 corner turrets are just enough at full speed. Slowing every turret by 9% raised the share of raids with a wrecked wall from 19–28% to 46–54%; at 80% supply 45–80% of raids lost a wall, at 60% almost all. Real values need slack, and the "power %" display matters. At 40% supply the otters' guns, which draw no power, made 29–47% of the kills.
+  - The power draw was measured where the mortar's range did not matter; check it again in the next lab round with range 16.
+- **Decided — the mortar's range is 16 tiles, up from 12 (ops' option (a)).** The minimum range stays 3 tiles; 2, 3 and 4 made no difference on either map.
+  - Reason: range 12 was set on the 9 × 9 test deck, where it reaches everything. On the 24 × 20 rooms map a mortar on the inner wall at (11,13) is 12.5–17 tiles from the corner turrets; at range 12 it reached 23% of the outside tiles along the hull and stood idle 70% of the time. At 16 it reaches 88% and idles 15%, and otters down per raid fell from 1.37 to 0.58 (24 monsters).
+  - The two farthest front corners (16.3 and 17 tiles) stay just out of reach, so where the mortar stands still matters, and a bigger machine will need a second mortar.
+  - Rejected: 18, which reaches the whole hull (otters down 0.46) and leaves no choice of place; keeping 12.
+- *Claude's handling (lab round 4, for testing):* a wrecked turret draws no power, so the turrets left fire faster.
+
+### Retreat orders (measured, nothing decided)
+- Lab round 4 on the 24 × 20 rooms map: with the 4 corner turrets only, no scripted retreat beat holding the firing steps. With the mortar, pulling back only the two otters nearest the hole, 2 s after it opened, was the best order measured, and no raid lost all four otters. Sending everyone to the hall the moment the hole opened was the worst order in 7 of 12 setups. A second exit from the east corridor changed losses by at most 0.15 otters.
+- *Claude's reading:* this partial retreat can already be given with the decided direct move orders. When the combat screen is designed, a single "everyone back" button would be a trap.
+
+### Lever: what switches off, and how it looks
+- **Decided — when the lever goes down, every home device switches off, and the generator's whole output goes to the defense (ops' option (a)).** Everything switches back on when the lever is raised.
+  - Reason (from ops' proposal): the colony clock is frozen during a raid, so a device left on would produce nothing and only slow the turrets. The lever rule stays one line.
+  - Rejected: (b) switching off, in a set order, only as much as the defense needs; (c) a per-device "keep on in combat" switch.
+  - The power cap's reason that "what is left on at home changes the defense's firepower" no longer holds. The defense's strength comes from the generator's upgrades against the number of turrets.
+- **Decided — the base does not black out in combat (director).** Peacetime rooms are lit warm yellow. When the lever goes down they change to cold blue-grey emergency light over the steel interior, and the heart generator and orange power lines glow, in the tone of Aliens: Dark Descent and Frostpunk.
+  - Reason (director): naval combat information centres use blue or blue-grey combat lighting to cut glare on screens and raise tension. Warm yellow turning to cold blue-grey steel with a burning orange heart and power lines is a sharp contrast, and it suits an old diesel-and-coal steel fortress.
+  - This replaces "the rooms go dark" in hook 2, after a raid until the lever is raised, and in the night light tier.
+  - *Claude's handling (for testing):* the rooms change one by one, from the farthest toward the heart, over about 2 s; turret power arrives at once, without waiting for the change; the emergency lights are for looks and draw no power.
+- *Claude's reading (not stated by the director):* with every home device off, the split of the generator's output between engine, home and defense follows the machine's state: home while anchored in peacetime, defense while the lever is down. How the engine and home share it while the machine runs is asked next.
+
+### Battery
+- **Decided — no battery in the MVP (ops' option (a)).** Power is the generator's output alone.
+  - Reason (from ops' proposal): the "power %" display then explains slow turrets in one number, which a battery draining mid-raid would keep changing; the prototype was judged to hold too much. Within a raid the ratio changes only when turrets are wrecked.
+  - Rejected for the MVP: (b) a battery that only the defense draws on while the lever is down; (c) v2.0's battery shared by home and defense.
+  - To be looked at again after playing the MVP, if raids feel flat in power terms. The restart tool for a machine stalled in the dark era stays open.
+
+### What the generator burns
+- **Decided — the heart generator burns fuel ore mined by the drill (ops' option (a)).** The machine mines while anchored and burns fuel while running, so storing enough to run through the dark era becomes the survival plan.
+  - Reason (from ops' proposal): it ties the endless drill to the dark era that forces the machine to run, keeps "a machine that stalls for lack of fuel" possible, and leaves power growth to research and crafting upgrades, which are domestic work. The director sees room to grow the setting from it, and to tie it to domestic work.
+  - Rejected: (b) farmed crops as bio-fuel, where food and fuel would compete for the same fields and could shake the 7-day no-intervention gate; (c) a fuel-free core, which would drop "out of fuel" and leave the drill mining materials only.
+- **Decided — fuel burns only on the colony clock.** While a raid is active and the clock is frozen, the generator burns nothing, so fighting costs no fuel: fuel is the journey's resource, power the fight's.
+  - Rejected: burning fuel during a raid as the turrets draw power, which would let a long raid eat the fuel kept for the dark era.
+- *Claude's reading (not stated by the director):*
+  - Fuel resupply drops out of the real-time actions during combat, since nothing burns while the clock is frozen.
+  - A machine that runs out of fuel in the dark era cannot mine more, because standing still starts the 15-s grace, so a restart tool is needed.
+- Next to ask: how the engine and home share power while the machine runs; how the drill splits its output between fuel ore and materials; the restart tool (the auxiliary generator is still open).
