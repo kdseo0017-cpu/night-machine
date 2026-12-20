@@ -1,0 +1,9 @@
+{
+  "name": "night-machine-lookdev-r2-opus",
+  "private": true,
+  "description": "Look-dev round 2 mockup (2D canvas). Not game code. Open index.html in a browser.",
+  "scripts": {
+    "shoot": "node tools/shoot.cjs screens"
+  },
+  "devDependencies": {}
+}

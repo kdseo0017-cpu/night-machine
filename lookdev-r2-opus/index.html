@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Machine 룩 실험 2차 — 2D 캔버스</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 14px/1.4 system-ui, sans-serif; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; display: block; }
+  #ui { position: fixed; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100vw - 24px); }
+  #ui button { background: rgba(20,22,26,0.85); color: #eee; border: 1px solid #555; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  #ui button.on { background: #c9822e; border-color: #e7a456; color: #111; }
+  #ui label { background: rgba(20,22,26,0.85); border: 1px solid #555; border-radius: 6px; padding: 5px 9px; }
+  #note { position: fixed; left: 12px; bottom: 10px; background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 4px; font-size: 12px; color: #aaa; }
+  body.shot #ui, body.shot #note { display: none; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1920" height="1080"></canvas></div>
+<div id="ui">
+  <button id="next">다음 장면 ▶</button>
+  <span id="scenes"></span>
+  <label id="breachBox"><input type="checkbox" id="breach"> 벽 1칸 파손</label>
+  <label><input type="checkbox" id="anim" checked> 움직임</label>
+</div>
+<div id="note">목업 — 게임 코드가 아님. 그림은 전부 코드로 그림.</div>
+<script src="js/core.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
