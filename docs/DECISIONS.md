@@ -39,7 +39,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — combat means the lever is down.** The machine is anchored and its turrets are switched on, with home power moved into the defenses. Every "during combat" rule below applies only in this state. A machine that is moving while monsters chase and hit it is in *peacetime*.
 - **Decided — the machine has two states, anchored and moving.** While moving, turrets cannot fire (vibration and aiming), and otters cannot shoot either. Starting and anchoring both take a short delay; turrets cannot fire while the anchor is folding or deploying. *(Changed 2026-12-20: otters now shoot whatever the lever; while the machine moves, shots at outside targets that do not move with it lose a lot of accuracy. Turrets are unchanged. See "2026-12-20 — otter guns, combat gear, rack".)*
 - **Decided — raids cannot be skipped by running away.** This replaces the 12-18 wording "so running away is possible". There is no artificial engine lock. Instead:
-  1. monsters are faster than the machine;
+  1. monsters are faster than the machine; *(Changed 2026-12-20: twice as fast. See "2026-12-20 — monster behavior, speed, alarm, gear swap".)*
   2. turrets cannot fire while moving;
   3. monsters follow to the end.
 - **Decided — running to buy time while the outer walls hold is natural play.** An example is repairing the one thing that wins the fight. Because a chase is peacetime, work and repair go on during it.
@@ -73,7 +73,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - is restored by repair.
   - Ordering repair on a turret queues the wall under it first.
 - **Decided — repair and refunds.**
-  - Partly damaged buildings heal with time only, no materials. Materials are needed only to fix a wreck.
+  - Partly damaged buildings heal with time only, no materials. Materials are needed only to fix a wreck. *(Changed 2026-12-20: clarified — otters repair partial damage without materials; nothing heals on its own. See "2026-12-20 — monster behavior, speed, alarm, gear swap".)*
   - Cancelling construction refunds 100%.
   - Normal demolition refunds 50%, also for partly damaged buildings.
   - Fixing a wreck costs 25%, and demolishing rubble refunds 25%.
@@ -146,7 +146,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - *Claude's reading (not stated by the director):* during a raid the lever can be raised and lowered freely. While it is raised the machine is in peacetime and the colony clock runs.
 - **Decided — anchoring and departing each take 5 s.**
   - Reason: 8 s would be tolerable only the first time or two.
-  - Turrets cannot fire during these 5 s.
+  - Turrets cannot fire during these 5 s. *(Changed 2026-12-20: if the machine is already anchored when the lever goes down, there is no 5-s anchoring and the turrets switch on at once. See "2026-12-20 — monster behavior, speed, alarm, gear swap".)*
   - *Claude's reading:* the 5 s covers both lowering and folding the anchor, engine start included.
 
 ### Dark era lore
@@ -239,7 +239,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - Default size 1×4. It uses no power for now. The starting machine has the rack and tier-1 gear. The rack can be wrecked.
   - It holds all gear an otter can equip, with no division: the assigned sets of up to 8 otters (the crew maximum the director gave), plus unlimited spare slots for older-tier or extra gear. Things otters do not equip, such as turrets and ammo, are not stored in it. No slot belongs to a particular otter.
   - Swapping: an otter walks to the nearest free spot around the rack. Eight otters around a 1×4 rack all change at once; a rack built against a wall serves four at a time, in two rounds.
-  - *Claude's reading (not stated by the director):* the spots are the four tiles along each long side; the two end tiles are not used.
+  - *Claude's reading (not stated by the director):* the spots are the four tiles along each long side; the two end tiles are not used. *(Changed 2026-12-20: approved by the director. See "2026-12-20 — monster behavior, speed, alarm, gear swap".)*
   - Gear swap and return happen automatically with the lever or the manual combat stance. New gear from the workbench goes to the spare slots.
   - UI: the rack does not move, so clicking it opens the "Equipment" window. It shows every otter's assigned weapon, armor and condition at once: assignment rows for 8 otters and unlimited spare slots. Swapping, handing down and dismantling happen there.
   - When the machine grows, more shared racks are added, and they share one armory window.
@@ -247,10 +247,10 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Open
 - Where otters shoot from (a firing platform inside the wall, doorways and breaches, slits); whether otters refill turret ammo.
-- How the moving-shot accuracy loss is set (one value, or a scale by relative speed) and how large it is.
+- How the moving-shot accuracy loss is set (one value, or a scale by relative speed) and how large it is. *(Changed 2026-12-20: one value in the MVP; its size stays open.)*
 - Whether a new raid can start while one is active.
-- Monster behavior (targets outside and inside), monster-to-machine and monster-to-otter speed, spawn distance, and an indoor-defense rerun of the lab with otter fire.
-- How long one gear swap takes (needed for the alarm-to-contact time).
+- Monster behavior (targets outside and inside), monster-to-machine and monster-to-otter speed, spawn distance, and an indoor-defense rerun of the lab with otter fire. *(Changed 2026-12-20: behavior, speeds and alarm-to-contact decided; the rerun with otter fire stays open.)*
+- How long one gear swap takes (needed for the alarm-to-contact time). *(Changed 2026-12-20: 4 s.)*
 - Where turret items and ammo are stored (heritage question 6).
 
 ## 2026-12-20 — base grid answers
@@ -263,3 +263,47 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — every passable tile costs the same to cross for now.** Whether doors or rubble slow movers is decided with indoor-defense tuning, when it starts to matter. (The old game used door ×0.7 and built floor ×1.1.)
 - **Decided — the starting layout and map size are decided with heritage question 6 (rooms and storage),** before the domestic systems and the 7-day gate need them. Until then, tests use the monster lab's 9×9 deck.
 - **Decided — how monsters move on the grid is decided with monster behavior tuning.**
+- **Decided — the four readings from the PR #1 review (MAP-R11 to MAP-R14).**
+  - A door's lock and its open/closed state are independent.
+  - Locking is instant and remote (a click on the door).
+  - Rooms connect only through shared edges, so walls that touch only at a corner still close a room.
+  - Movement has 4 directions, no diagonals.
+
+## 2026-12-20 — monster behavior, speed, alarm, gear swap
+
+### Monster behavior
+- **Decided — outside monsters strike the nearest wall.** Doors count as walls for this (a door has the same health as a wall).
+- **Decided — monsters that got inside go for the nearest otter,** breaking closed doors and walls in the way.
+- *Claude's reading (not stated by the director):* a lock does not stop monsters; only a closed door does, and they break it. Locks only steer otters' automatic movement.
+- **Open — whether a monster can strike a wall from a diagonal tile.** This decides whether one or up to three monsters can hit one wall tile at once (the lab let monsters stack). To be asked before the lab rerun with otter fire.
+
+### Speed
+- **Decided — monsters are twice as fast as the machine, made by slowing the machine.** Monsters and otters both move 3 tiles/s; the machine moves 1.5 tiles/s.
+  - These are config values. The 2× is to be checked again in the lab rerun with otter fire.
+  - So the same distance takes 4/3 as long as in the lab. The journey length is set when it is decided.
+
+### Alarm and preparation
+- **Decided — about 30 s from alarm to contact for a machine standing still.** That is one game hour; the lab's 90 tiles at 3 tiles/s gave 28 s.
+  - The config stores the time. The spawn distance is derived from it and the monster speed, so changing the monster speed keeps the preparation time.
+- **Decided — in the MVP the alarm shows only the direction the monsters come from (an arrow).**
+  - The number and kinds of monsters are decided with radar research (heritage question 5).
+  - So is the old game's 24-hour advance notice.
+- **Decided — if the machine is already anchored when the lever goes down (for example while mining), there is no 5-s anchoring, and the turrets switch on at once.**
+  - This was ops' reading of "turrets cannot fire while the anchor is folding or deploying"; the director approved it.
+- **Decided — one otter takes 4 s to change into combat gear, and 4 s to take it off.**
+  - One value for every gear tier in the MVP. Whether heavier gear takes longer is decided with heritage question 5.
+  - Eight otters around a free-standing 1×4 rack all change in 4 s. A rack built against a wall needs two rounds (8 s).
+
+### Moving shots
+- **Decided — in the MVP the moving-shot accuracy loss is one multiplier.** It applies only to outside targets that do not move with the machine (monsters still chasing it).
+  - Its size is still open; it will be proposed with chase-while-moving tuning.
+
+### Combat gear and rack
+- **Decided — work clothes are the default outfit, not a managed item.** The old game had work clothes as an item; that item is dropped.
+- **Decided — until the automatic-repair upgrade, otters repair gear at the rack, as non-combat work.** Repair cost and details come with heritage question 5.
+- **Decided — swap spots are the 4 tiles along each long side of the rack; the end tiles are not used.** This was Claude's reading in the rack entry; the director approved it.
+
+### Repair
+- **Decided — partly damaged buildings do not heal on their own.** Otters repair them without materials, as non-combat work, at the decided speed (0.75× one monster's wall damage, one otter per tile).
+  - The 2026-12-19 words "heal with time only, no materials" meant "no materials".
+  - This was raised by system catalog v0.1, question Q82.
