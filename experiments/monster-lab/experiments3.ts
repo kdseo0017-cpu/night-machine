@@ -343,18 +343,29 @@ async function groupQ2(): Promise<Record<string, unknown>> {
   };
 }
 function groupQ2Scenes(): Record<string, unknown> {
+  // For each setup, the seed (of 1000–1099) whose picture 5 s after the first hole shows the most mixed scene:
+  // the largest min(monsters heading in, monsters at the walls); ties to the lower seed.
   const e = ENTRY_SPECS.find((x) => x.name === 'p0.7-D7')!;
   const scenes: Record<string, unknown>[] = [];
-  for (const [N, wallHp, seed] of [
-    [24, 150, 1000],
-    [48, 150, 1000],
+  const after = 5;
+  for (const [N, wallHp] of [
+    [24, 150],
+    [48, 150],
+    [48, 300],
   ] as const) {
-    for (const after of [5, 8]) {
+    let best: { seed: number; score: number; r: RunResult3 } | null = null;
+    for (const seed of seeds(100)) {
       const r = runRaid3({ ...q2Params(N, 'D1', wallHp, e), snapshotAfterHole: after }, seed);
-      scenes.push({ N, wallHp, seed, damage: 'D1', entry: e.name, afterHole: after, holes: r.holes, snapshot: r.holeSnapshot });
+      const sn = r.holeSnapshot;
+      if (!sn) continue;
+      const inside = sn.monsters.filter((m) => m.inside).length;
+      const atWalls = sn.monsters.filter((m) => !m.inside && (m.role === 'strike' || m.role === 'push' || m.role === 'stepUp')).length;
+      const score = Math.min(inside, atWalls);
+      if (!best || score > best.score) best = { seed, score, r };
     }
+    if (best) scenes.push({ N, wallHp, seed: best.seed, damage: 'D1', entry: e.name, afterHole: after, holes: best.r.holes, snapshot: best.r.holeSnapshot });
   }
-  return { question: 'scene pictures a few seconds after the first hole (pNear 0.7, D 7, D1, new-a)', scenes };
+  return { question: 'scene pictures 5 s after the first hole (pNear 0.7, D 7, D1, new-a); seed picked for the most mixed scene', scenes };
 }
 
 // ---------------------------------------------------------------- Q3 mortar

@@ -1,0 +1,1318 @@
+{
+ "question": "scene pictures 5 s after the first hole (pNear 0.7, D 7, D1, new-a); seed picked for the most mixed scene",
+ "scenes": [
+  {
+   "N": 24,
+   "wallHp": 150,
+   "seed": 1039,
+   "damage": "D1",
+   "entry": "p0.7-D7",
+   "afterHole": 5,
+   "holes": [
+    {
+     "t": 38.067,
+     "wentIn": 10,
+     "outsideLive": 17
+    },
+    {
+     "t": 43.867,
+     "wentIn": 0,
+     "outsideLive": 5
+    }
+   ],
+   "snapshot": {
+    "t": 43.067,
+    "w": 9,
+    "h": 9,
+    "rows": [
+     "T#######T",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "T#######T"
+    ],
+    "walls": [
+     {
+      "x": 0,
+      "y": 0,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": "basic"
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 2,
+      "y": 0,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 3,
+      "y": 0,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 4,
+      "y": 0,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 5,
+      "y": 0,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 6,
+      "y": 0,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 7,
+      "y": 0,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 0,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": "basic"
+     },
+     {
+      "x": 0,
+      "y": 1,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 1,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 2,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 2,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 3,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 3,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 4,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 4,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 5,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 5,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 6,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 6,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 7,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 7,
+      "hp": 83.4314575050762,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 8,
+      "hp": 95.85786437626905,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": "basic"
+     },
+     {
+      "x": 1,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 2,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 3,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 4,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 5,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 6,
+      "y": 8,
+      "hp": 16.894644222827317,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 7,
+      "y": 8,
+      "hp": 0,
+      "intact": false,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 8,
+      "hp": 0,
+      "intact": false,
+      "door": false,
+      "open": false,
+      "turret": null
+     }
+    ],
+    "otters": [
+     {
+      "x": 4,
+      "y": 7,
+      "hp": 100,
+      "down": false
+     },
+     {
+      "x": 7,
+      "y": 4,
+      "hp": 100,
+      "down": false
+     },
+     {
+      "x": 1,
+      "y": 4,
+      "hp": 100,
+      "down": false
+     }
+    ],
+    "monsters": [
+     {
+      "x": 6,
+      "y": 9,
+      "role": "strike",
+      "inside": false,
+      "spot": 32
+     },
+     {
+      "x": 5,
+      "y": 11,
+      "role": "push",
+      "inside": false,
+      "spot": 32
+     },
+     {
+      "x": 7,
+      "y": 11,
+      "role": "push",
+      "inside": false,
+      "spot": 32
+     },
+     {
+      "x": 4,
+      "y": 6,
+      "role": "otter",
+      "inside": true,
+      "spot": -1
+     },
+     {
+      "x": 9,
+      "y": 7,
+      "role": "strike",
+      "inside": false,
+      "spot": 24
+     },
+     {
+      "x": 11,
+      "y": 8,
+      "role": "push",
+      "inside": false,
+      "spot": 24
+     },
+     {
+      "x": 3,
+      "y": 7,
+      "role": "otter",
+      "inside": true,
+      "spot": -1
+     },
+     {
+      "x": 1,
+      "y": 5,
+      "role": "otter",
+      "inside": true,
+      "spot": -1
+     }
+    ],
+    "spots": [
+     {
+      "x": 9,
+      "y": 7,
+      "wx": 8,
+      "wy": 7,
+      "crowd": 2,
+      "outer": true
+     },
+     {
+      "x": 6,
+      "y": 9,
+      "wx": 6,
+      "wy": 8,
+      "crowd": 3,
+      "outer": true
+     }
+    ],
+    "alarmAngleDeg": 69.5
+   }
+  },
+  {
+   "N": 48,
+   "wallHp": 150,
+   "seed": 1078,
+   "damage": "D1",
+   "entry": "p0.7-D7",
+   "afterHole": 5,
+   "holes": [
+    {
+     "t": 38.3,
+     "wentIn": 12,
+     "outsideLive": 32
+    },
+    {
+     "t": 42.9,
+     "wentIn": 6,
+     "outsideLive": 17
+    },
+    {
+     "t": 47.2,
+     "wentIn": 4,
+     "outsideLive": 7
+    }
+   ],
+   "snapshot": {
+    "t": 43.3,
+    "w": 9,
+    "h": 9,
+    "rows": [
+     "T#######T",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "T#######T"
+    ],
+    "walls": [
+     {
+      "x": 0,
+      "y": 0,
+      "hp": 0,
+      "intact": false,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "hp": 111.7157287525381,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 2,
+      "y": 0,
+      "hp": 68.03847577293371,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 3,
+      "y": 0,
+      "hp": 69.28932188134524,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 4,
+      "y": 0,
+      "hp": 55.147186257614294,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 5,
+      "y": 0,
+      "hp": 45.85786437626905,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 6,
+      "y": 0,
+      "hp": 0,
+      "intact": false,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 7,
+      "y": 0,
+      "hp": 0,
+      "intact": false,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 0,
+      "hp": 0,
+      "intact": false,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 1,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 1,
+      "hp": 47.82667818192553,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 2,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 2,
+      "hp": 75.85786437626905,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 3,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 3,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 4,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 4,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 5,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 5,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 6,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 6,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 7,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 7,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": "basic"
+     },
+     {
+      "x": 1,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 2,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 3,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 4,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 5,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 6,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 7,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 8,
+      "hp": 150,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": "basic"
+     }
+    ],
+    "otters": [
+     {
+      "x": 4,
+      "y": 1,
+      "hp": 100,
+      "down": false
+     },
+     {
+      "x": 7,
+      "y": 4,
+      "hp": 100,
+      "down": false
+     },
+     {
+      "x": 1,
+      "y": 4,
+      "hp": 100,
+      "down": false
+     }
+    ],
+    "monsters": [
+     {
+      "x": 3,
+      "y": -1,
+      "role": "walk",
+      "inside": true,
+      "spot": -1
+     },
+     {
+      "x": 9,
+      "y": 1,
+      "role": "strike",
+      "inside": false,
+      "spot": 12
+     },
+     {
+      "x": 11,
+      "y": 1,
+      "role": "push",
+      "inside": false,
+      "spot": 12
+     },
+     {
+      "x": 6,
+      "y": -1,
+      "role": "walk",
+      "inside": true,
+      "spot": -1
+     },
+     {
+      "x": 4,
+      "y": 2,
+      "role": "otter",
+      "inside": true,
+      "spot": -1
+     },
+     {
+      "x": 2,
+      "y": -3,
+      "role": "push",
+      "inside": false,
+      "spot": 5
+     },
+     {
+      "x": 2,
+      "y": -1,
+      "role": "strike",
+      "inside": false,
+      "spot": 3
+     },
+     {
+      "x": 5,
+      "y": 1,
+      "role": "otter",
+      "inside": true,
+      "spot": -1
+     },
+     {
+      "x": 7,
+      "y": -3,
+      "role": "walk",
+      "inside": false,
+      "spot": -1
+     },
+     {
+      "x": 4,
+      "y": -3,
+      "role": "walk",
+      "inside": true,
+      "spot": -1
+     },
+     {
+      "x": 6,
+      "y": -1,
+      "role": "walk",
+      "inside": true,
+      "spot": -1
+     },
+     {
+      "x": 0,
+      "y": -3,
+      "role": "push",
+      "inside": false,
+      "spot": 3
+     },
+     {
+      "x": 1,
+      "y": -1,
+      "role": "strike",
+      "inside": false,
+      "spot": 2
+     },
+     {
+      "x": 7,
+      "y": -1,
+      "role": "walk",
+      "inside": true,
+      "spot": -1
+     },
+     {
+      "x": 4,
+      "y": -1,
+      "role": "strike",
+      "inside": false,
+      "spot": 5
+     },
+     {
+      "x": 5,
+      "y": -2,
+      "role": "walk",
+      "inside": true,
+      "spot": -1
+     },
+     {
+      "x": 1,
+      "y": -3,
+      "role": "push",
+      "inside": false,
+      "spot": 3
+     },
+     {
+      "x": 0,
+      "y": -2,
+      "role": "push",
+      "inside": false,
+      "spot": 2
+     },
+     {
+      "x": 9,
+      "y": 2,
+      "role": "strike",
+      "inside": false,
+      "spot": 14
+     }
+    ],
+    "spots": [
+     {
+      "x": 1,
+      "y": -1,
+      "wx": 1,
+      "wy": 0,
+      "crowd": 2,
+      "outer": true
+     },
+     {
+      "x": 2,
+      "y": -1,
+      "wx": 2,
+      "wy": 0,
+      "crowd": 3,
+      "outer": true
+     },
+     {
+      "x": 4,
+      "y": -1,
+      "wx": 4,
+      "wy": 0,
+      "crowd": 2,
+      "outer": true
+     },
+     {
+      "x": 9,
+      "y": 1,
+      "wx": 8,
+      "wy": 1,
+      "crowd": 2,
+      "outer": true
+     },
+     {
+      "x": 9,
+      "y": 2,
+      "wx": 8,
+      "wy": 2,
+      "crowd": 1,
+      "outer": true
+     }
+    ],
+    "alarmAngleDeg": 281.6
+   }
+  },
+  {
+   "N": 48,
+   "wallHp": 300,
+   "seed": 1003,
+   "damage": "D1",
+   "entry": "p0.7-D7",
+   "afterHole": 5,
+   "holes": [
+    {
+     "t": 46.267,
+     "wentIn": 2,
+     "outsideLive": 11
+    }
+   ],
+   "snapshot": {
+    "t": 51.267,
+    "w": 9,
+    "h": 9,
+    "rows": [
+     "T#######T",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "#.......#",
+     "T#######T"
+    ],
+    "walls": [
+     {
+      "x": 0,
+      "y": 0,
+      "hp": 18.8500307287916,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": "basic"
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 2,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 3,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 4,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 5,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 6,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 7,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": "basic"
+     },
+     {
+      "x": 0,
+      "y": 1,
+      "hp": 72.6867815029014,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 1,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 2,
+      "hp": 100.29437251522859,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 2,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 3,
+      "hp": 240,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 3,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 4,
+      "hp": 270,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 4,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 5,
+      "hp": 104.64830572996772,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 5,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 6,
+      "hp": 1.9081076172065892,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 6,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 7,
+      "hp": 0,
+      "intact": false,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 7,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 0,
+      "y": 8,
+      "hp": 41.22934054266736,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": "basic"
+     },
+     {
+      "x": 1,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 2,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 3,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 4,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 5,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 6,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 7,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": null
+     },
+     {
+      "x": 8,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "door": false,
+      "open": false,
+      "turret": "basic"
+     }
+    ],
+    "otters": [
+     {
+      "x": 1,
+      "y": 4,
+      "hp": 100,
+      "down": false
+     },
+     {
+      "x": 4,
+      "y": 1,
+      "hp": 100,
+      "down": false
+     },
+     {
+      "x": 4,
+      "y": 7,
+      "hp": 100,
+      "down": false
+     }
+    ],
+    "monsters": [
+     {
+      "x": -1,
+      "y": 2,
+      "role": "strike",
+      "inside": false,
+      "spot": 13
+     }
+    ],
+    "spots": [
+     {
+      "x": -1,
+      "y": 2,
+      "wx": 0,
+      "wy": 2,
+      "crowd": 1,
+      "outer": true
+     }
+    ],
+    "alarmAngleDeg": 179.7
+   }
+  }
+ ]
+}

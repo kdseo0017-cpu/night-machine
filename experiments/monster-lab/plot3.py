@@ -172,8 +172,185 @@ def q1():
     q1_wreck_time(d)
     q1_stepups(d)
 
+# ---------------------------------------------------------------- scenes (any layout)
+STRIKE = "#c4471d"
+PUSH = "#f2a37a"
+INSIDE = "#7b3fa0"
 
-QUESTIONS = {"q1": q1}
+
+def draw_scene(ax, sn, pad=6, frame=None):
+    rows = sn["rows"]
+    W, H = sn["w"], sn["h"]
+    mons = sn["monsters"]
+    if frame is None:
+        xs = [m["x"] for m in mons] + [0, W - 1]
+        ys = [m["y"] for m in mons] + [0, H - 1]
+        x0, x1 = max(min(xs) - 1, -pad), min(max(xs) + 1, W - 1 + pad)
+        y0, y1 = max(min(ys) - 1, -pad), min(max(ys) + 1, H - 1 + pad)
+    else:
+        x0, x1, y0, y1 = frame
+    ax.set_aspect("equal")
+    ax.set_xlim(x0 - 0.5, x1 + 0.5)
+    ax.set_ylim(y1 + 0.5, y0 - 0.5)  # y down: the top of the picture is the machine's front
+    ax.grid(False)
+    for side in ax.spines.values():
+        side.set_visible(False)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    for v in range(x0, x1 + 2):
+        ax.plot([v - 0.5, v - 0.5], [y0 - 0.5, y1 + 0.5], color=GRID, lw=0.4, zorder=0)
+    for v in range(y0, y1 + 2):
+        ax.plot([x0 - 0.5, x1 + 0.5], [v - 0.5, v - 0.5], color=GRID, lw=0.4, zorder=0)
+    for y, r in enumerate(rows):
+        for x, c in enumerate(r):
+            if c == " ":
+                continue
+            if c in "GR":
+                ax.add_patch(Rectangle((x - 0.5, y - 0.5), 1, 1, color="#b9b2a3", lw=0, zorder=1))
+            elif c not in "#TMD":
+                ax.add_patch(Rectangle((x - 0.5, y - 0.5), 1, 1, color="#f4f1ea", lw=0, zorder=1))
+                if c == "s":
+                    ax.add_patch(Rectangle((x - 0.42, y - 0.42), 0.84, 0.84, fill=False, ec="#b9a37a", lw=0.8, zorder=1))
+    for w in sn["walls"]:
+        if w["intact"]:
+            if w["door"]:
+                col = "#d9c08a" if w["open"] else "#9c7a3c"
+                ax.add_patch(Rectangle((w["x"] - 0.5, w["y"] - 0.5), 1, 1, color=col, lw=0, zorder=2))
+            else:
+                frac = w["hp"] / max(1, max(ww["hp"] for ww in sn["walls"]) or 1)
+                shade = "#8a8a8a" if frac > 0.66 else ("#5f5f5f" if frac > 0.33 else "#333333")
+                ax.add_patch(Rectangle((w["x"] - 0.5, w["y"] - 0.5), 1, 1, color=shade, lw=0, zorder=2))
+        else:
+            ax.add_patch(Rectangle((w["x"] - 0.45, w["y"] - 0.45), 0.9, 0.9, fill=False, ec="#b04020", hatch="////", lw=0.8, zorder=2))
+        if w["turret"]:
+            mk = "o" if w["turret"] == "basic" else "P"
+            ax.plot(w["x"], w["y"], marker=mk, ms=9, color=INK, markeredgecolor="white", markeredgewidth=1.3, zorder=5)
+    for o in sn["otters"]:
+        ax.plot(o["x"], o["y"], marker="o", ms=9, color=SERIES[0] if not o["down"] else "#bbbbbb", markeredgecolor="white",
+                markeredgewidth=1.2, zorder=5)
+    for m in mons:
+        r = m["role"]
+        if m["inside"]:
+            if r == "otter":
+                ax.plot(m["x"], m["y"], marker="D", ms=6.5, color=INSIDE, markeredgecolor="white", markeredgewidth=0.8, zorder=4)
+            elif r in ("strike", "push", "toFan", "stepUp"):
+                ax.add_patch(Rectangle((m["x"] - 0.33, m["y"] - 0.33), 0.66, 0.66, color=INSIDE, lw=0, zorder=4))
+            else:
+                ax.plot(m["x"], m["y"], marker="o", ms=5.5, color=INSIDE, zorder=4)
+        elif r in ("strike", "stepUp"):
+            ax.add_patch(Rectangle((m["x"] - 0.38, m["y"] - 0.38), 0.76, 0.76, color=STRIKE, lw=0, zorder=4))
+        elif r == "push":
+            ax.add_patch(Rectangle((m["x"] - 0.3, m["y"] - 0.3), 0.6, 0.6, color=PUSH, lw=0, zorder=4))
+        elif r == "wait":
+            ax.plot(m["x"], m["y"], marker="x", ms=6, color=INK, zorder=4)
+        else:
+            ax.plot(m["x"], m["y"], marker="o", ms=4.5, color=INK2, zorder=4)
+    a = math.radians(sn["alarmAngleDeg"])
+    cx, cy = (W - 1) / 2, (H - 1) / 2
+    R = max(W, H) / 2 + 2.5
+    ax.add_patch(FancyArrowPatch((cx + math.cos(a) * (R + 2), cy + math.sin(a) * (R + 2)), (cx + math.cos(a) * R, cy + math.sin(a) * R),
+                                 arrowstyle="-|>", mutation_scale=12, color=INK2, lw=1.2, zorder=6))
+
+
+def scene_legend(fig, extra=()):
+    handles = [
+        Patch(color="#8a8a8a", label="Wall (darker = more damage)"),
+        Patch(fill=False, ec="#b04020", hatch="////", label="Wrecked wall"),
+        Line2D([], [], marker="o", ls="", ms=8, color=INK, markeredgecolor="white", label="Basic turret"),
+        Line2D([], [], marker="o", ls="", ms=8, color=SERIES[0], markeredgecolor="white", label="Otter"),
+        Patch(color=STRIKE, label="Striker at a wall (stayed outside)"),
+        Patch(color=PUSH, label="Pusher (stayed outside)"),
+        Line2D([], [], marker="o", ls="", ms=4.5, color=INK2, label="Walking outside"),
+        Line2D([], [], marker="o", ls="", ms=5.5, color=INSIDE, label="Went in: heading for an otter"),
+        Line2D([], [], marker="D", ls="", ms=6, color=INSIDE, markeredgecolor="white", label="Went in: striking an otter"),
+        *extra,
+    ]
+    fig.legend(handles=handles, loc="lower center", ncol=3, fontsize=7.3, bbox_to_anchor=(0.5, 0.022))
+
+
+# ---------------------------------------------------------------- Q2
+ENTRY_LINES = [("none-in", "nobody goes in"), ("p0.5-D4", "pNear 0.5 · D 4 tiles"), ("p0.7-D7", "pNear 0.7 · D 7 (middle)"),
+               ("p0.9-D10", "pNear 0.9 · D 10"), ("all-in", "everyone goes in (round 2's goInside)")]
+
+
+def q2_entry(d):
+    fig, axes = plt.subplots(1, 3, figsize=(11, 4.6), sharey=True)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.79, bottom=0.27, wspace=0.08)
+    heading(fig, "R3-Q2a. Who goes in through a hole: share of the live monsters outside that go in, per hole",
+            "Chance p(d) = pNear × max(0, 1 − d/D), d = walking distance to the hole in tiles; one roll per monster per hole. "
+            "D1, wall 150 HP, decided first strike; 100 runs per point; all holes of all raids.")
+    for ax, pn in zip(axes, [0.5, 0.7, 0.9]):
+        for k, D in enumerate([4, 7, 10]):
+            ys = [find(d["rows"], entry=f"p{pn}-D{D}", N=n, damage="D1", wallHp=150)["wentInShareOfOutside"] for n in SWARM]
+            plot_line(ax, [100 * y for y in ys], k, f"D = {D} tiles")
+        if pn == 0.7:
+            ys = [find(d["rows"], entry="halving-p0.7-D7", N=n, damage="D1", wallHp=150)["wentInShareOfOutside"] for n in SWARM]
+            plot_line(ax, [100 * y for y in ys], 3, "halving every 3.5 tiles (smooth)", ls=":")
+        ax.set_ylim(0, 80)
+        ax.set_title(f"pNear = {pn}", loc="left", fontsize=9)
+        swarm_axis(ax, label="Monsters in the raid")
+        clean(ax)
+    axes[0].set_ylabel("Went in (% of live monsters outside)", fontsize=8.5)
+    h, l = axes[1].get_legend_handles_labels()
+    fig.legend(h, l, loc="lower center", ncol=4, fontsize=7.8, bbox_to_anchor=(0.5, 0.005))
+    save(fig, "r3_q2_entry_share.png")
+
+
+def q2_danger(d):
+    fig, axes = plt.subplots(2, 3, figsize=(11.5, 7.2), sharex=True)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.86, bottom=0.17, wspace=0.25, hspace=0.3)
+    heading(fig, "R3-Q2b. After the first hole: danger inside and pressure on the walls (D1)",
+            "Only raids with a hole (a wreck that opens a way inside; a fallen corner alone does not). Otters cannot be hurt here: "
+            "'reaches an otter' is the danger signal. 100 runs per point.")
+    metrics = [("reachShareOfBreached", "A monster reaches an otter\n(% of raids with a hole)", 100, (0, 105)),
+               ("wrecksAfterFirstHoleMean", "Walls that fall after\nthe first hole (mean)", 1, (0, 5.5)),
+               ("atWallsShareOfOutside5s", "Monsters outside still at the walls\n5 s after the hole (% of outside)", 100, (0, 105))]
+    for row, hp in enumerate([150, 300]):
+        for col, (key, lab, f, lim) in enumerate(metrics):
+            ax = axes[row][col]
+            for k, (e, name) in enumerate(ENTRY_LINES):
+                ys = []
+                for n in SWARM:
+                    r = find(d["rows"], entry=e, N=n, damage="D1", wallHp=hp)
+                    ok = r["breachedRuns"] >= 10 and r[key] is not None
+                    ys.append(f * r[key] if ok else None)
+                plot_line(ax, ys, k, name, ls="--" if e in ("none-in", "all-in") else "-")
+            ax.set_ylim(*lim)
+            ax.set_title(f"Wall {hp} HP", loc="left", fontsize=9)
+            ax.set_ylabel(lab, fontsize=8)
+            swarm_axis(ax)
+            clean(ax)
+    fig.text(0.5, 0.105, "Monsters in the raid (points with fewer than 10 raids with a hole left out)", ha="center", color=INK2, fontsize=8.3)
+    h, l = axes[0][0].get_legend_handles_labels()
+    fig.legend(h, l, loc="lower center", ncol=3, fontsize=7.8, bbox_to_anchor=(0.5, 0.005))
+    save(fig, "r3_q2_after_hole.png")
+
+
+def q2_scenes():
+    d = load("r3_q2scenes")
+    for sc in d["scenes"][:2]:
+        sn = sc["snapshot"]
+        fig, ax = plt.subplots(figsize=(7.2, 8.2))
+        fig.subplots_adjust(left=0.02, right=0.98, top=0.86, bottom=0.17)
+        h = sc["holes"]
+        holes = "; ".join(f"{x['wentIn']} of {x['outsideLive']}" for x in h)
+        heading(fig, f"Scene: {sc['N']} monsters, {sc['afterHole']} s after the first hole (wall {sc['wallHp']} HP)",
+                f"Entry pNear 0.7, D 7 tiles; D1; seed {sc['seed']} (the most mixed of 100 seeds). Arrow = alarm direction.\n"
+                f"Went in at each hole so far (of the live monsters outside): {holes}. Purple = went in; orange/red = stayed at the walls.")
+        draw_scene(ax, sn, pad=7)
+        scene_legend(fig)
+        save(fig, f"r3_q2_scene_n{sc['N']}.png")
+
+
+def q2():
+    d = load("r3_q2")
+    q2_entry(d)
+    q2_danger(d)
+    q2_scenes()
+
+
+
+QUESTIONS = {"q1": q1, "q2": q2}
 
 
 def main():
