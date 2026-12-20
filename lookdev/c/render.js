@@ -8,6 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as M from './models.js';
 import { resolveScene, rocks, rng, frontRadius } from '../shared/scene.js';
+import { drawFog } from '../shared/fog.js';
 
 export const SEARCH = { cold: 0xbfdcff, warm: 0xffd482 };
 
@@ -134,6 +135,12 @@ export async function render(canvas, sceneName, patch = {}) {
     sun.shadow.radius = 6;
     scene.add(sun, sun.target);
   }
+  if (dark) {
+    // the dark era: no sky, but a cold glint along the hull and treads keeps the machine's outline (the cover hides the ground)
+    const rim = new THREE.DirectionalLight(0x7f9bc0, 1.1);
+    rim.position.set(cx - 10, 18, cz - 12); rim.target.position.set(cx, 0, cz);
+    scene.add(rim, rim.target);
+  }
   if (!day && !dark) {
     // faint cold sky light so silhouettes outside the walls still read
     const moon = new THREE.DirectionalLight(0x7f9bc0, sc.dusk ? 3.2 : 1.9);
@@ -155,8 +162,8 @@ export async function render(canvas, sceneName, patch = {}) {
   }
   const gen = L.furniture.find((f) => f.kind === 'generator');
   if (gen) {
-    const g = new THREE.PointLight(sc.genBoost ? 0xff6a24 : 0xff8a40, sc.genBoost ? 26 : 6, sc.genBoost ? 8 : 3.8, 1.3);
-    g.position.set(gen.x + 0.5, DECK_Y + 1.9, gen.y + 0.5);
+    const g = new THREE.PointLight(sc.genBoost ? 0xff6a24 : 0xff8a40, sc.genBoost ? 30 : 6, sc.genBoost ? 5.2 : 3.8, sc.genBoost ? 2.0 : 1.3);
+    g.position.set(gen.x + 0.5, DECK_Y + 2.6, gen.y + 0.5);
     g.castShadow = true; g.shadow.mapSize.set(1024, 1024); g.shadow.bias = -0.002;
     scene.add(g);
     if (genCore) { genCore.emissive = new THREE.Color(0xff6a24); genCore.emissiveIntensity = sc.genBoost ? 3 : 1.4; }
@@ -235,6 +242,7 @@ export async function render(canvas, sceneName, patch = {}) {
 
   if (sc.breach) addBreach(scene, sc);
   if (dark || sc.darkFront) scene.add(darkCover(sc));
+  if (sc.fog) scene.add(fogCover(sc));
 
   // ---- post ----
   renderer.toneMappingExposure = day ? 1.35 : 1.15;
@@ -378,12 +386,12 @@ function addBreach(scene, sc) {
   scene.add(beamMesh(bx + 0.6, DECK_Y + 0.5, by + 0.5, 0, 5, 0xffa860, false), beamMesh(bx + 0.6, DECK_Y + 0.5, by + 0.5, 0, 3, 0xffa860, false));
   // cold dark air pushing in: dark translucent wisps on the deck inside the hole
   const r = rng(5);
-  const wispMat = new THREE.MeshBasicMaterial({ color: 0x03060b, transparent: true, opacity: 0.6, depthWrite: false });
-  for (let i = 0; i < 9; i++) {
-    const w = new THREE.Mesh(new THREE.CircleGeometry(0.2 + r() * 0.35, 10), wispMat);
+  const wispMat = new THREE.MeshBasicMaterial({ color: 0x03060b, transparent: true, opacity: 0.78, depthWrite: false });
+  for (let i = 0; i < 18; i++) {
+    const w = new THREE.Mesh(new THREE.CircleGeometry(0.25 + r() * 0.4, 10), wispMat);
     w.rotation.x = -Math.PI / 2;
     w.scale.set(1.6, 0.6, 1);
-    w.position.set(bx - 0.2 - r() * 1.6, DECK_Y + 0.02 + i * 0.002, by + 0.5 + (r() - 0.5) * 1.6);
+    { const d = r() * 2.2; w.position.set(bx - 0.1 - d, DECK_Y + 0.02 + i * 0.002, by + 0.5 + (r() - 0.5) * (0.6 + d * 0.9)); }
     scene.add(w);
   }
   // a second, unshadowed spot at the hole itself throws the warm fan far out over the ground
@@ -445,6 +453,18 @@ function darkCover(sc) {
   m.rotation.x = -Math.PI / 2;
   m.position.set(L.w / 2, sc.darkFront ? 0.9 : 0.25, L.h / 2);
   m.renderOrder = 10;
+  return m;
+}
+// Vision-off test: a black sheet just above head height with holes where an otter or a turret can see.
+function fogCover(sc) {
+  const L = sc.layout, n = 1024, span = 40, S = n / span;
+  const c = document.createElement('canvas'); c.width = c.height = n;
+  drawFog(c.getContext('2d'), sc, { W: n, H: n, S, ox: -(L.w / 2 - span / 2) * S, oy: -(L.h / 2 - span / 2) * S }, { feather: 2 });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(span, span), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, depthTest: false }));
+  m.material.alphaMap = alphaFromCanvas(c);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(L.w / 2, DECK_Y + 0.8, L.h / 2);
+  m.renderOrder = 11;
   return m;
 }
 function alphaFromCanvas(c) {

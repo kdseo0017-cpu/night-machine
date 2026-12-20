@@ -16,7 +16,10 @@ mountPage({
   title: 'Night Machine lookdev - A pixel + 2D light',
   render,
   extraScenes: {
-    raidCold: { scene: "raid", patch: { searchColor: "cold" } },
+    raidWarm: { title: 'Extra: raid, warm searchlights', scene: 'raid', patch: { searchColor: 'warm' } },
+    raidWide: { title: 'Extra: wide base raid', scene: 'raidWide', patch: { layout: 'wide' } },
+    fogRaid: { title: 'Test: vision off, raid', scene: 'raid', patch: { fog: true } },
+    fogBreach: { title: 'Test: vision off, breach', scene: 'breach', patch: { fog: true } },
   },
 });
 </script>

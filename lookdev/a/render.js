@@ -1,6 +1,7 @@
 // Approach A: chunky pixel art (16 px per tile at 640x360, shown 2x) + the shared 2D light/shadow.
 // Light is cut into hard bands with ordered dithering, so shadows stay crisp and pixel-sharp.
 import { resolveScene, rocks, rng, frontRadius } from '../shared/scene.js';
+import { drawFog } from '../shared/fog.js';
 import { sceneLights, renderLight, mk, dirVec } from '../shared/light2d.js';
 
 const LW = 640, LH = 360;
@@ -19,7 +20,7 @@ const K = {
   stripe: [220, 170, 50], doorC: [120, 124, 126],
   fur: [160, 108, 66], furD: [98, 62, 38], muz: [236, 208, 166], eye: [12, 10, 10],
   work: [244, 160, 48], workD: [170, 100, 26], arm: [96, 136, 148], armD: [46, 72, 82], helm: [64, 92, 102], gun: [28, 30, 32],
-  mon: [74, 58, 52], monD: [32, 25, 24], monP: [128, 110, 96], maw: [24, 10, 8],
+  mon: [58, 46, 42], monD: [26, 20, 20], monP: [104, 88, 78], maw: [24, 10, 8],
   wood: [122, 98, 60], woodD: [70, 54, 32], bedA: [120, 60, 52], bedB: [64, 96, 96], sheet: [200, 192, 176],
   metal: [70, 74, 76], metalHi: [120, 126, 128], gen: [44, 46, 48], genRing: [104, 110, 112], genCore: [160, 90, 48],
   plant: [80, 112, 60], soil: [64, 50, 36], blood: [44, 20, 18],
@@ -56,7 +57,7 @@ export async function render(canvas, sceneName, patch = {}) {
     for (let k = 0; k < 34; k++) { const d = (2.6 + Math.sqrt(r()) * 2.8) * S2, an = L.cone.dir + (r() - 0.5) * L.cone.half * 2.4; const s = Math.max(1, (0.25 + r() * 0.5) * S2 * (d / (3 * S2))); t.fillStyle = '#000'; t.fillRect(Math.round(cx + Math.cos(an) * d - s / 2), Math.round(cy + Math.sin(an) * d - s / 2), Math.round(s), Math.round(s)); }
   };
   const { canvas: lc } = renderLight(view, sc, lights, {
-    ambient: day ? [108, 113, 120] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [40, 44, 54] : [32, 36, 48], ambientIn: day ? [12, 10, 8] : sc.time === 'dark' ? [20, 16, 12] : [8, 6, 5], deck: sc.time === 'dark' ? { x0: -0.9, y0: -0.6, x1: sc.layout.w + 0.9, y1: sc.layout.h + 0.4 } : deck, chars, softness: 0, wallLift: 1, eatNoise: eat,
+    ambient: day ? [108, 113, 120] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [28, 31, 40] : [32, 36, 48], ambientIn: day ? [12, 10, 8] : sc.time === 'dark' ? [30, 33, 42] : [8, 6, 5], deck: sc.time === 'dark' ? { x0: -0.9, y0: -0.6, x1: sc.layout.w + 0.9, y1: sc.layout.h + 0.4 } : deck, chars, softness: 0, wallLift: 1, eatNoise: eat,
   });
   const Ld = lc.getContext('2d').getImageData(0, 0, LW, LH).data;
   // Haze: searchlight beams and light escaping the breach, visible in the air outside.
@@ -102,6 +103,13 @@ export async function render(canvas, sceneName, patch = {}) {
   }
   // Swallowed monsters: solid black ink over them (drawn in pixels after light).
   if (sc.darkFront) inkMonsters(out, sc, P);
+  if (sc.fog) {
+    // Vision-off test: black over everything no otter or turret can see (walls and closed doors block sight).
+    const fc = mk(LW, LH), fx = fc.getContext('2d');
+    drawFog(fx, sc, view);
+    const fd = fx.getImageData(0, 0, LW, LH).data;
+    for (let i = 0; i < fd.length; i += 4) { const k = 1 - fd[i + 3] / 255; if (k < 1) { out.d[i] *= k; out.d[i + 1] *= k; out.d[i + 2] *= k; } }
+  }
   const low = mk(LW, LH);
   low.getContext('2d').putImageData(new ImageData(out.d, LW, LH), 0, 0);
   const c = canvas.getContext('2d');
@@ -544,12 +552,12 @@ function draftMask(sc, v, P) {
   const [x0, y0] = P(bx, by + 0.5);
   const r = rng(19);
   const wob = new Float32Array(64).map(() => r());
-  for (let y = y0 - 26; y < y0 + 26; y++) for (let x = x0 - 34; x < x0 + 1; x++) {
+  for (let y = y0 - 30; y < y0 + 30; y++) for (let x = x0 - 40; x < x0 + 1; x++) {
     if (x < 0 || y < 0 || x >= LW || y >= LH) continue;
-    const dx = (x0 - x) / 30, dy = (y - y0) / 20;
+    const dx = (x0 - x) / 36, dy = (y - y0) / 25;
     const w = 0.55 + 0.45 * wob[(Math.floor(dy * 16) + 32) & 63];
     const d = Math.hypot(dx * 0.9, dy / w);
-    if (d < 1) m[y * LW + x] = Math.min(1, 0.2 + 0.8 * d * d);
+    if (d < 1) m[y * LW + x] = Math.min(1, 0.15 + 0.85 * d * d);
   }
   return m;
 }

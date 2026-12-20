@@ -326,8 +326,8 @@ export function frontRadius(sc, an, jitter = 0) {
   const sq = (half, p) => half / Math.pow(Math.pow(c, p) + Math.pow(s, p), 1 / p);
   const hull = sq(L.w / 2 + 0.25, 8);
   let r = sq(L.w / 2 + 0.6 + (1 - sc.darkFront) * 2.2, 5);
-  r -= Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 0.9
-    + Math.pow(Math.max(0, Math.sin(an * 23)), 8) * 0.45 + Math.pow(Math.max(0, Math.sin(an * 41 + 2)), 16) * 0.35 + jitter;
+  r -= Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 1.4
+    + Math.pow(Math.max(0, Math.sin(an * 23)), 8) * 0.7 + Math.pow(Math.max(0, Math.sin(an * 41 + 2)), 16) * 0.55 + jitter;
   r = Math.max(r, hull);
   for (const m of sc.monsters || []) {
     if (!m.swallow) continue;

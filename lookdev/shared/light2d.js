@@ -15,7 +15,7 @@ export function sceneLights(sc, pal) {
     const [bx, by] = sc.breach.split(',').map(Number);
     const lay = sc.layout, out = bx === lay.w - 1 ? 0 : bx === 0 ? Math.PI : by === 0 ? -Math.PI / 2 : Math.PI / 2;
     const [ux, uy] = [Math.cos(out), Math.sin(out)];
-    L.push({ x: bx + 0.5 - ux * 0.45, y: by + 0.5 - uy * 0.45, color: pal.lamp, intensity: pal.leakI ?? 1.7, radius: 9.0, cone: { dir: out, half: 0.34, soft: 0.14 }, kind: 'lamp', leak: true, ignore: [bx, by] });
+    L.push({ x: bx + 0.5 - ux * 0.45, y: by + 0.5 - uy * 0.45, color: pal.lamp, intensity: pal.leakI ?? 1.7, radius: 9.0, cone: { dir: out, half: 0.42, soft: 0.24 }, kind: 'lamp', leak: true, ignore: [bx, by] });
   }
   const gen = sc.layout.furniture.find((f) => f.kind === 'generator');
   if (gen) {

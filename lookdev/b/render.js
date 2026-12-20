@@ -2,6 +2,7 @@
 // Same scene data and the same 2D light calculation as approach A; only the artwork differs.
 import { resolveScene, rocks, rng, frontRadius } from '../shared/scene.js';
 import { sceneLights, renderLight, polyPath, mk, dirVec } from '../shared/light2d.js';
+import { drawFog } from '../shared/fog.js';
 
 export const PALETTES = {
   cold: { search: [190, 222, 255] },
@@ -49,9 +50,9 @@ export async function render(canvas, sceneName, patch = {}) {
   const chars = [...sc.otters.filter((o) => o.act !== 'sleep').map((o) => ({ x: o.x, y: o.y, r: 0.17 })), ...sc.monsters.filter((m) => m.state !== 'dead').map((m) => ({ x: m.x, y: m.y, r: 0.32 }))];
   const deck = { x0: 0, y0: 0, x1: sc.layout.w, y1: sc.layout.h };
   const { canvas: lightBuf, polys } = renderLight(view, sc, lights, {
-    ambient: day ? [132, 140, 152] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [40, 44, 54] : [38, 42, 56],
-    ambientIn: day ? [0, 0, 0] : sc.time === 'dark' ? [18, 14, 11] : [10, 8, 7],
-    deck: sc.time === 'dark' ? { x0: -0.38, y0: -0.38, x1: sc.layout.w + 0.38, y1: sc.layout.h + 0.38 } : deck, chars, softness: 1.6 * dpr, eatNoise: eatNoise(dpr),
+    ambient: day ? [132, 140, 152] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [28, 31, 40] : [30, 33, 45],
+    ambientIn: day ? [0, 0, 0] : sc.time === 'dark' ? [28, 31, 40] : [10, 8, 7],
+    deck: sc.time === 'dark' ? { x0: -1.2, y0: -0.9, x1: sc.layout.w + 1.2, y1: sc.layout.h + 0.55 } : deck, chars, softness: 1.6 * dpr, eatNoise: eatNoise(dpr),
   });
 
   // 3) Compose
@@ -115,6 +116,9 @@ export async function render(canvas, sceneName, patch = {}) {
     out.globalCompositeOperation = 'source-over';
     drawHaze(out, sc, lights, polys, view, P);
   }
+
+  // Vision-off test: black over everything no otter or turret can see.
+  if (sc.fog) { out.globalCompositeOperation = 'source-over'; drawFog(out, sc, view, { feather: 0.12 * view.S }); }
 
   // 7) Grade, vignette, grain
   out.globalCompositeOperation = 'soft-light';
@@ -657,9 +661,9 @@ function drawBreachDraft(out, sc, v, P) {
   const [x, y] = P(bx + 0.5, by + 0.5);
   out.save();
   out.globalCompositeOperation = 'multiply';
-  const g = out.createRadialGradient(x - 0.5 * S, y, 0, x - 0.5 * S, y, 2.1 * S);
-  g.addColorStop(0, 'rgba(10,16,30,1)'); g.addColorStop(0.55, 'rgba(70,85,115,1)'); g.addColorStop(1, 'rgba(255,255,255,1)');
-  out.fillStyle = g; out.fillRect(x - 2 * S, y - 2 * S, 4 * S, 4 * S);
+  const g = out.createRadialGradient(x - 0.5 * S, y, 0, x - 0.5 * S, y, 2.9 * S);
+  g.addColorStop(0, 'rgba(6,10,22,1)'); g.addColorStop(0.5, 'rgba(50,64,95,1)'); g.addColorStop(1, 'rgba(255,255,255,1)');
+  out.fillStyle = g; out.fillRect(x - 3.4 * S, y - 3 * S, 3.4 * S, 6 * S);
   out.globalCompositeOperation = 'source-over';
   const r = rng(4);
   for (let k = 0; k < 40; k++) {
