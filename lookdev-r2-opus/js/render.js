@@ -91,7 +91,7 @@
       const [x, y] = k.split(',').map(Number);
       S.rubble(g, X(x), Y(y), x * 3 + y);
     }
-    for (const d of sc.debris) S.debris(g, X(d.x), Y(d.y), d.spread * T, d.n, d.seed);
+    for (const d of sc.debris) S.debris(g, X(d.x), Y(d.y), d.spread * T, d.n, d.seed, d.big);
     S.doors(g, sc);
     S.conduits(g, sc, 'wall');
     S.lampFixtures(g, sc);

@@ -96,13 +96,19 @@
       sc.monsters.push({ x: 22.5, y: 8.4, ang: -Math.PI / 2, pose: 'strike', seed: 4242, phase: 1, scale: 0.97, inside: true });
       c2[0].inside = true;
       sc.dust.push({ x: 23.4, y: 9.5, r: 1.3, seed: 5 }, { x: 24.3, y: 9.4, r: 1.0, seed: 6 }, { x: 22.6, y: 9.7, r: 0.8, seed: 7 });
-      sc.debris.push({ x: 22.5, y: 9.55, spread: 0.55, n: 18, seed: 81 }, { x: 24.6, y: 9.5, spread: 0.9, n: 22, seed: 82 });
+      sc.debris.push(
+        { x: 22.5, y: 9.55, spread: 0.55, n: 18, seed: 81 },
+        { x: 24.6, y: 9.5, spread: 0.9, n: 22, seed: 82 },
+        { x: 25.8, y: 9.6, spread: 1.5, n: 26, seed: 83, big: 1.6 },
+      );
+      // the wall blocks either side of the hole are cracked too
+      sc.wallHits.push({ x: 23, y: 8, side: 'e', amount: 0.75 }, { x: 23, y: 10, side: 'e', amount: 0.75 });
     }
 
     // otters in combat gear on the east firing steps
     const steps = [[22, 3], [22, 7], [22, 11], [22, 16]];
     steps.forEach(([sx, sy], i) => {
-      const o = { x: sx + 0.5, y: sy + 0.5, gear: 'combat', item: 'rifle', ang: 0, firing: i !== 2, phase: i * 0.37, seed: i };
+      const o = { x: sx + 0.5, y: sy + 0.5, gear: 'combat', item: 'rifle', ang: 0, firing: true, phase: i * 0.37, seed: i }; // all four fire (the brief); flashes are out of step
       sc.otters.push(o);
     });
     for (const o of sc.otters) {
@@ -112,7 +118,6 @@
       if (!tgt) tgt = nearestMonster(sc, o, (m) => m.x > 23.2);
       o.target = tgt;
       o.ang = aimAt(o, tgt);
-      if (breach && o.y === 11.5) o.firing = true;
     }
 
     // turrets: basic on the four corners (west pair idle: nothing in range), mortar on the inner wall
@@ -128,13 +133,13 @@
     sc.turrets.push(tNE, tSE, tNW, tSW, mortar);
     sc.mortarShot = { from: { x: 11.5, y: 13.5 }, to: mortar.impact, apex: 4.6 };
 
-    sc.wallHits = [
+    sc.wallHits = sc.wallHits.concat([
       { x: 23, y: 4, side: 'e', amount: 0.5 },
       { x: 23, y: 9, side: 'e', amount: 0.85 },
       { x: 23, y: 14, side: 'e', amount: 0.6 },
       { x: 23, y: 18, side: 'e', amount: 0.4 },
       { x: 23, y: 19, side: 's', amount: 0.5 },
-    ].filter((w) => !(breach && w.x === 23 && w.y === 9));
+    ].filter((w) => !(breach && w.x === 23 && w.y === 9)));
     return sc;
   }
 

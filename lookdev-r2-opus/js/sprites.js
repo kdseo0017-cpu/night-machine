@@ -709,12 +709,12 @@
     ctx.stroke();
     ctx.restore();
   };
-  S.debris = function (ctx, cx, cy, spread, n, seed) {
+  S.debris = function (ctx, cx, cy, spread, n, seed, big) {
     const R = NM.rng(seed);
     for (let i = 0; i < n; i++) {
       const a = R() * Math.PI * 2, d = R() * spread;
       const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
-      const r = 1 + R() * 3;
+      const r = (1 + R() * 3) * (big || 1);
       ctx.fillStyle = 'rgba(10,8,6,0.45)';
       ell(ctx, x + 1, y + 1.3, r, r * 0.8, 0);
       ctx.fill();
