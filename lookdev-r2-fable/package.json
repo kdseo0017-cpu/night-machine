@@ -1,0 +1,16 @@
+{
+  "name": "night-machine-lookdev-r2-fable",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Look-dev round 2: 3D diorama mockup (three.js, top-down orthographic). Not part of the game.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "shoot": "node tools/build.mjs && node tools/shoot.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  }
+}
