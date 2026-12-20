@@ -390,7 +390,7 @@ function q3Params(N: number, damage: Damage, lo: Loadout, m: MortarSetting | nul
 function mortarSummary(rs: RunResult3[]): Record<string, number | null> {
   const dmgAll = rs.map((r) => r.dmgTurret + r.dmgMortar + r.dmgOtter);
   const killsAll = rs.map((r) => r.killsTurret + r.killsMortar + r.killsOtter);
-  const ready = sum(rs.map((r) => r.mortarReadyTicks));
+  const ready = sum(rs.map((r) => r.mortarAliveTicks));
   return {
     killsMortarMean: num(mean(rs.map((r) => r.killsMortar)), 2),
     mortarKillShare: num(sum(rs.map((r) => r.killsMortar)) / Math.max(1, sum(killsAll))),
@@ -399,7 +399,7 @@ function mortarSummary(rs: RunResult3[]): Record<string, number | null> {
     otterDamageShare: num(sum(rs.map((r) => r.dmgOtter)) / Math.max(1e-9, sum(dmgAll))),
     shellsMean: num(mean(rs.map((r) => r.shells)), 2),
     hitsPerShell: num(sum(rs.map((r) => r.shellHits)) / Math.max(1, sum(rs.map((r) => r.shells))), 2),
-    /** Share of the mortar's ready time (after contact, while alive) with no target: by reason. */
+    /** Share of the time after first contact (mortar standing) that it is ready to fire but has no target, by reason. */
     idleShare: num(ready > 0 ? sum(rs.map((r) => r.mortarIdleUnseen + r.mortarIdleTooClose + r.mortarIdleOutOfRange)) / ready : NaN),
     idleUnseenShare: num(ready > 0 ? sum(rs.map((r) => r.mortarIdleUnseen)) / ready : NaN),
     idleTooCloseShare: num(ready > 0 ? sum(rs.map((r) => r.mortarIdleTooClose)) / ready : NaN),
@@ -441,12 +441,15 @@ async function groupQ3Coarse(): Promise<Record<string, unknown>> {
 export const SHORTLIST: MortarSetting[] = [
   { range: 12, minRange: 3, blastR: 1, damage: 30, intervalS: 3, flightS: 1 },
   { range: 10, minRange: 3, blastR: 1, damage: 30, intervalS: 3, flightS: 1 },
+  { range: 8, minRange: 3, blastR: 1, damage: 30, intervalS: 3, flightS: 1 },
   { range: 14, minRange: 3, blastR: 1, damage: 30, intervalS: 3, flightS: 1 },
-  { range: 12, minRange: 2, blastR: 1, damage: 30, intervalS: 3, flightS: 1 },
   { range: 12, minRange: 4, blastR: 1, damage: 30, intervalS: 3, flightS: 1 },
   { range: 12, minRange: 3, blastR: 2, damage: 30, intervalS: 3, flightS: 1 },
-  { range: 12, minRange: 3, blastR: 1, damage: 15, intervalS: 2, flightS: 1 },
+  { range: 12, minRange: 3, blastR: 1, damage: 15, intervalS: 4, flightS: 1 },
   { range: 12, minRange: 3, blastR: 1, damage: 45, intervalS: 4, flightS: 1 },
+  { range: 10, minRange: 3, blastR: 1, damage: 15, intervalS: 4, flightS: 1 },
+  // Weaker than anything in the coarse grid, to find where the mortar matches a fifth basic turret (lab-only).
+  { range: 12, minRange: 3, blastR: 1, damage: 10, intervalS: 5, flightS: 1 },
 ];
 async function groupQ3(): Promise<Record<string, unknown>> {
   const jobs: Job[] = [];

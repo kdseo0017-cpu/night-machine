@@ -302,6 +302,8 @@ export interface RunResult3 {
   shells: number;
   shellHits: number;
   mortarReadyTicks: number;
+  /** Ticks after first contact while the mortar stands (the base for its idle shares). */
+  mortarAliveTicks: number;
   mortarIdleUnseen: number;
   mortarIdleTooClose: number;
   mortarIdleOutOfRange: number;
@@ -1008,6 +1010,7 @@ export function runRaid3(p: Params3, seed: number): RunResult3 {
     shells: 0,
     shellHits: 0,
     mortarReadyTicks: 0,
+    mortarAliveTicks: 0,
     mortarIdleUnseen: 0,
     mortarIdleTooClose: 0,
     mortarIdleOutOfRange: 0,
@@ -1732,7 +1735,11 @@ export function runRaid3(p: Params3, seed: number): RunResult3 {
   };
   const otterNext = (o: Otter): [number, number, number] | null => {
     // Dijkstra from the goal over the machine's ground, avoiding other otters and standing monsters.
-    const free = (t: number): boolean => otterGround(t) && (otterAt[t] === 0 || t === idx(o.x, o.y)) && (standing[t]! < 0 || t === idx(o.x, o.y));
+    const free = (t: number): boolean =>
+      otterGround(t) &&
+      (otterAt[t] === 0 || t === idx(o.x, o.y)) &&
+      (standing[t]! < 0 || t === idx(o.x, o.y)) &&
+      !otters.some((o2) => o2 !== o && !o2.down && o2.stepping && idx(o2.tx, o2.ty) === t);
     const d = new Map<number, number>();
     const bk: number[][] = [[o.goal]];
     d.set(o.goal, 0);
@@ -2058,6 +2065,7 @@ export function runRaid3(p: Params3, seed: number): RunResult3 {
       walkSum += walking;
       if (waiting > res.waitMax) res.waitMax = waiting;
       if (snapTicks >= 0 && tick === contactTick + snapTicks) res.snapshot = snapshot();
+      if (mortarIdx >= 0 && turrets[mortarIdx]!.alive) res.mortarAliveTicks++;
       if (mortarIdx >= 0 && turrets[mortarIdx]!.alive && walls[mortarWall]!.outer) {
         const w = walls[mortarWall]!;
         const minR = turrets[mortarIdx]!.kind.minRange;

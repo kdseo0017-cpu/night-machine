@@ -349,8 +349,123 @@ def q2():
     q2_scenes()
 
 
+# ---------------------------------------------------------------- Q3
+def mk(m):
+    return None if m is None else (m["range"], m["minRange"], m["blastR"], m["damage"], m["intervalS"])
 
-QUESTIONS = {"q1": q1, "q2": q2}
+
+REF_M = (12, 3, 1, 30, 3)
+
+
+def q3_rows(d, lo, m, dmg, key="rows"):
+    return [next(r for r in d[key] if r["loadout"] == lo and r["N"] == n and r["damage"] == dmg and mk(r["mortar"]) == m) for n in SWARM]
+
+
+def q3_breach(d):
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5.0), sharey=True)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.8, bottom=0.3, wspace=0.08)
+    heading(fig, "R3-Q3a. Mortar: share of raids that wreck a wall, against the baseline and a fifth basic turret",
+            "D1, wall 300 HP, decided first strike, breach entry pNear 0.7 / D 7; 100 runs per point. Mortar settings: range / minimum range / "
+            "blast radius r (r = 1 is 3×3) / damage per shell / interval; shell flight 1 s.")
+    lines = [((12, 3, 1, 30, 3), "mortar 12 / 3 / r1 / 30 / 3 s (reference)"), ((12, 3, 1, 15, 4), "mortar 12 / 3 / r1 / 15 / 4 s"),
+             ((12, 3, 1, 10, 5), "mortar 12 / 3 / r1 / 10 / 5 s (weakest)"), ((8, 3, 1, 30, 3), "mortar 8 / 3 / r1 / 30 / 3 s (short range)")]
+    for ax, lo, title in [(axes[0], "pillar", "Mortar on a lone pillar at the deck centre (4,4)"), (axes[1], "face", "Mortar on the north face wall (4,0)")]:
+        plot_line(ax, [100 * r["breachShare"] for r in q3_rows(d, "base", None, "D1")], 0, "4 basic turrets (baseline)", ls="--")
+        plot_line(ax, [100 * r["breachShare"] for r in q3_rows(d, "fifth", None, "D1")], 1, "+ a fifth basic turret on (4,0)", ls="--")
+        for k, (m, lab) in enumerate(lines[:3]):
+            plot_line(ax, [100 * r["breachShare"] for r in q3_rows(d, lo, m, "D1")], k + 2, "4 basic + " + lab)
+        m, lab = lines[3]
+        ys = [100 * r["breachShare"] for r in q3_rows(d, lo, m, "D1")]
+        ax.plot(range(len(ys)), ys, color=INK2, ls="-.", marker="X", markeredgecolor="white", markeredgewidth=1.0,
+                label="4 basic + " + lab)
+        ax.set_ylim(-4, 104)
+        ax.set_title(title, loc="left", fontsize=9)
+        swarm_axis(ax, label="Monsters in the raid (each monster's HP)")
+        clean(ax)
+    axes[0].set_ylabel("Raids with a wrecked wall (%)", fontsize=8.5)
+    fig.legend(*axes[1].get_legend_handles_labels(), loc="lower center", ncol=2, fontsize=7.8, bbox_to_anchor=(0.5, 0.005))
+    save(fig, "r3_q3_breach_share.png")
+
+
+def q3_stats(d):
+    fig, axes = plt.subplots(1, 3, figsize=(11.5, 4.7))
+    fig.subplots_adjust(left=0.06, right=0.98, top=0.79, bottom=0.3, wspace=0.3)
+    heading(fig, "R3-Q3b. Mortar: monsters hit per shell, share of kills, and idle time",
+            "D1, wall 300 HP, 100 runs per point. Idle = ready to fire but no target, as a share of the time after first contact.")
+    ax = axes[0]
+    for k, (m, lab) in enumerate([((12, 3, 1, 30, 3), "r = 1 (3×3)"), ((12, 3, 2, 30, 3), "r = 2 (5×5)")]):
+        plot_line(ax, [r["hitsPerShell"] for r in q3_rows(d, "pillar", m, "D1")], k, f"pillar · {lab}")
+        plot_line(ax, [r["hitsPerShell"] for r in q3_rows(d, "face", m, "D1")], k, f"face · {lab}", ls=":")
+    ax.set_title("Monsters hit per shell", loc="left", fontsize=9)
+    ax.set_ylim(0, 10)
+    ax.legend(fontsize=7, loc="upper left")
+    ax = axes[1]
+    for k, (m, lab) in enumerate([((12, 3, 1, 30, 3), "30 / 3 s"), ((12, 3, 1, 15, 4), "15 / 4 s"), ((12, 3, 1, 10, 5), "10 / 5 s")]):
+        plot_line(ax, [100 * r["mortarKillShare"] for r in q3_rows(d, "pillar", m, "D1")], k, f"pillar · {lab}")
+    ax.set_title("Mortar's share of kills (%)", loc="left", fontsize=9)
+    ax.set_ylim(0, 80)
+    ax.legend(fontsize=7, loc="upper left")
+    ax = axes[2]
+    for k, rg in enumerate([8, 10, 12, 14]):
+        plot_line(ax, [100 * (r["idleShare"] or 0) for r in q3_rows(d, "face", (rg, 3, 1, 30, 3), "D1")], k, f"face wall · range {rg}")
+    ax.set_title("Face-wall mortar idle (% of time)", loc="left", fontsize=9)
+    ax.set_ylim(0, 80)
+    ax.legend(fontsize=7, loc="center right")
+    for ax in axes:
+        swarm_axis(ax, label="Monsters in the raid")
+        clean(ax)
+    save(fig, "r3_q3_mortar_stats.png")
+
+
+def q3_coarse():
+    d = load("r3_q3coarse")
+    combos = [(dm, iv) for dm in [15, 30, 45] for iv in [2, 3, 4]]
+    fig, axes = plt.subplots(2, 4, figsize=(12, 6.4), sharex=True, sharey=True)
+    fig.subplots_adjust(left=0.07, right=0.9, top=0.84, bottom=0.14, wspace=0.08, hspace=0.32)
+    heading(fig, "R3-Q3c. Mortar coarse sweep: share of raids that wreck a wall (30 runs per cell, D1, wall 300 HP)",
+            "Minimum range 3 (2 and 4 change little; see the JSON). Baseline without a mortar: 97% (N = 12) and 100% (N = 48); "
+            "with a fifth basic turret: 57% and 70%.")
+    im = None
+    for row, r_ in enumerate([1, 2]):
+        col = 0
+        for lo in ["pillar", "face"]:
+            for n in [12, 48]:
+                ax = axes[row][col]
+                grid = []
+                for rg in [8, 10, 12, 14]:
+                    line = []
+                    for dm, iv in combos:
+                        rr = next(x for x in d["rows"] if x["loadout"] == lo and x["N"] == n and mk(x["mortar"]) == (rg, 3, r_, dm, iv))
+                        line.append(100 * rr["breachShare"])
+                    grid.append(line)
+                im = ax.imshow(grid, cmap="Blues", vmin=0, vmax=100, aspect="auto")
+                for i, line in enumerate(grid):
+                    for j, v in enumerate(line):
+                        ax.text(j, i, f"{v:.0f}", ha="center", va="center", fontsize=6.3, color="white" if v > 55 else INK)
+                ax.set_title(f"{lo} · N = {n} · r = {r_}", loc="left", fontsize=8.5)
+                ax.set_yticks(range(4))
+                ax.set_yticklabels([8, 10, 12, 14], fontsize=7.5)
+                ax.set_xticks(range(len(combos)))
+                ax.set_xticklabels([f"{dm}\n{iv}s" for dm, iv in combos], fontsize=6.5)
+                ax.grid(False)
+                col += 1
+        axes[row][0].set_ylabel("Range (tiles)", fontsize=8)
+    fig.text(0.48, 0.05, "Damage per shell / interval", ha="center", color=INK2, fontsize=8.5)
+    cax = fig.add_axes([0.92, 0.2, 0.015, 0.6])
+    cb = fig.colorbar(im, cax=cax)
+    cb.set_label("Raids with a wrecked wall (%)", fontsize=8)
+    save(fig, "r3_q3_coarse.png")
+
+
+def q3():
+    d = load("r3_q3")
+    q3_breach(d)
+    q3_stats(d)
+    q3_coarse()
+
+
+
+QUESTIONS = {"q1": q1, "q2": q2, "q3": q3}
 
 
 def main():
