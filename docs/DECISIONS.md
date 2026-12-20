@@ -109,7 +109,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - Mining, farming and gathering all happen inside the machine.
   - Efficiency multipliers such as "moving gives 1.5×" are rejected.
 - **Decided — continuous terrain from the start.** It is computed from the seed and coordinates, and only changed tiles are saved. The MVP world is a long forward-only strip of limited width: flat ground with rock obstacles, and a color that shifts with distance.
-- **Decided — the drill mines endlessly while anchored (no depletion).**
+- **Decided — the drill mines endlessly while anchored (no depletion).** *(Refined 2026-12-20: otters work the drill and it draws power while it runs; in the MVP it mines one thing at a time, fuel ore or materials, as the player chooses. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 - **Decided — a simple dark era in the MVP.**
   - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)*
   - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor. *(Refined later the same day: the warning lasts 2 game hours and the grace is 15 s. See the later 2026-12-19 entries.)*
@@ -170,13 +170,13 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - No slowdown rule is added.
 - **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over).
   - Reason: a misclick on "anchor" must not end the game at once.
-  - A machine that stalls for lack of fuel or power also gets a tense last chance to restart while the dark closes in.
+  - A machine that stalls for lack of fuel or power also gets a tense last chance to restart while the dark closes in. *(Changed 2026-12-20: the MVP has no restart tool, so a machine out of fuel in the dark era is swallowed when the grace ends; the grace still covers a misclick on "anchor". See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 - **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days".
 
 ### Open
 - Warning length: 1 game hour (30 s at 1×) or 2 game hours (1 min). It is a config value. The run-and-hold gamble must last at least the warning length. *(Decided later the same day: 2 game hours. See the last entry.)*
 - Whether monsters get inside when a wall breaks during a run. Wrecked walls are passable, and nothing can shoot while moving. This is to be settled with monster behavior. *(Changed 2026-12-20: decided — they do. See "2026-12-20 — monster lab round 1: repair, melee, breaches, dark era".)*
-- An auxiliary generator is not a decided device yet; the director used it as an example of a restart tool. It belongs to the generator topic. *(2026-12-20: the heart generator is now decided as built into the machine; the auxiliary generator stays open. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)*
+- An auxiliary generator is not a decided device yet; the director used it as an example of a restart tool. It belongs to the generator topic. *(2026-12-20: the heart generator is now decided as built into the machine; the auxiliary generator stays open. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)* *(Closed for the MVP 2026-12-20: no restart tool. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 
 ## 2026-12-19 (later) — dark era warning
 - **Decided — the dark era warning lasts 2 game hours (1 min at 1× speed).** It is a config value.
@@ -550,7 +550,7 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
   - Its power draw is set in lab round 4. *(Decided 2026-12-20: two basic turrets' worth. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
 
 ### Generator
-- **Decided — power caps turret fire (ops' option (a)).** When the defense gets less power than its turrets draw, every turret fires more slowly by the same ratio: power available ÷ power drawn.
+- **Decided — power caps turret fire (ops' option (a)).** When the defense gets less power than its turrets draw, every turret fires more slowly by the same ratio: power available ÷ power drawn. *(2026-12-20, Claude's reading: the same ratio applies to home devices and the drill. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
   - Example with made-up numbers: 100 power reaches the defense; four basic turrets draw 20 each and a mortar 40, 120 in all, so every turret fires at 83% of its speed.
   - Reasons (from ops' proposal): it shows "power is ammo" as it is; what is left on at home changes the defense's firepower, which gives the lever scene weight; to grow the defense the generator must grow, which fits the director's 2026-12-19 remark, in ops' notes, that home management matters only if power growth comes from it; and the mortar can be balanced by its power draw. *(Changed 2026-12-20: every home device now switches off when the lever goes down, so the second reason no longer holds; the defense's strength comes from the generator against the number of turrets. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
   - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken.
@@ -558,7 +558,7 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
 - **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting.
   - Reason (from ops' proposal): the worry was that every player would put the generator room in the middle, so every base would set into one shape. Built in, its place is the same by design rather than by drift, and bases differ by what is built around it. It also makes the machine's heart easy to picture, like a tank's engine. The look-dev tile map already has it in the central hall.
   - Rejected: (b) one generator placed by the player, which would still end up in the middle; (c) several kinds built freely, as in v2.0.
-  - The auxiliary generator (a restart tool) stays open.
+  - The auxiliary generator (a restart tool) stays open. *(Closed for the MVP 2026-12-20: no restart tool. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 - *Claude's reading (not stated by the director):*
   - Monsters that get inside go for the nearest otter (2026-12-20), so the generator is not struck in combat, and losing it is not a defeat condition.
   - The second decision also answers the system catalog's question on generator kinds (Q71): one heart plus research and crafting upgrades.
@@ -610,15 +610,15 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
   - To be looked at again after playing the MVP, if raids feel flat in power terms. The restart tool for a machine stalled in the dark era stays open.
 
 ### What the generator burns
-- **Decided — the heart generator burns fuel ore mined by the drill (ops' option (a)).** The machine mines while anchored and burns fuel while running, so storing enough to run through the dark era becomes the survival plan.
+- **Decided — the heart generator burns fuel ore mined by the drill (ops' option (a)).** The machine mines while anchored and burns fuel while running, so storing enough to run through the dark era becomes the survival plan. *(Clarified 2026-12-20: fuel burns only while the machine runs, at a steady rate per second of running; power while anchored costs no fuel. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
   - Reason (from ops' proposal): it ties the endless drill to the dark era that forces the machine to run, keeps "a machine that stalls for lack of fuel" possible, and leaves power growth to research and crafting upgrades, which are domestic work. The director sees room to grow the setting from it, and to tie it to domestic work.
   - Rejected: (b) farmed crops as bio-fuel, where food and fuel would compete for the same fields and could shake the 7-day no-intervention gate; (c) a fuel-free core, which would drop "out of fuel" and leave the drill mining materials only.
 - **Decided — fuel burns only on the colony clock.** While a raid is active and the clock is frozen, the generator burns nothing, so fighting costs no fuel: fuel is the journey's resource, power the fight's.
   - Rejected: burning fuel during a raid as the turrets draw power, which would let a long raid eat the fuel kept for the dark era.
 - *Claude's reading (not stated by the director):*
   - Fuel resupply drops out of the real-time actions during combat, since nothing burns while the clock is frozen.
-  - A machine that runs out of fuel in the dark era cannot mine more, because standing still starts the 15-s grace, so a restart tool is needed.
-- Next to ask: how the engine and home share power while the machine runs; how the drill splits its output between fuel ore and materials; the restart tool (the auxiliary generator is still open). *(The first was answered 2026-12-20: the engine first. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
+  - A machine that runs out of fuel in the dark era cannot mine more, because standing still starts the 15-s grace, so a restart tool is needed. *(Changed 2026-12-20: the MVP has no restart tool; such a machine is lost. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
+- Next to ask: how the engine and home share power while the machine runs; how the drill splits its output between fuel ore and materials; the restart tool (the auxiliary generator is still open). *(The first was answered 2026-12-20: the engine first. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)* *(The other two were answered later on 2026-12-20. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 
 ## 2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks
 
@@ -679,4 +679,46 @@ Answers given after look-dev round 3 and question ⑥-6, and the director's art 
 ### Look-dev round 4
 - **Decided — look-dev round 4 is built by Fable's entry's worker on its round-3 code, following `docs/ART_DIRECTION.md` (director).** Ops writes the brief and shows it to the director before it is sent.
 
-- Next to ask: how the drill splits its output between fuel ore and materials; the restart tool (the auxiliary generator is still open).
+- Next to ask: how the drill splits its output between fuel ore and materials; the restart tool (the auxiliary generator is still open). *(Answered 2026-12-20. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
+
+## 2026-12-20 — fuel only while running; the drill; no restart tool
+
+Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MVP. The director wants the relation between the generator, fuel and power worked out in more detail later; the MVP goes with the rules below.
+
+### Fuel while anchored
+- **Decided — fuel burns only while the machine runs, at a steady rate per second of running (ops' option (a)).** Power while anchored costs no fuel; the generator's output cap still holds. This settles how to read "the machine mines while anchored and burns fuel while running" in "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".
+  - The fuel gauge then reads as how much farther the machine can run, and the fuel needed for the dark era is one number.
+  - The director's reading: while anchored, the heart generator idles and keeps supplying power even with no fuel.
+  - Rejected: (b) fuel burns whenever the colony clock runs, by the power used, which would leave a base with no fuel dark even while anchored; (c) fuel burns only while running, but by the power the engine and home use.
+
+### The drill: what it mines
+- **Decided — in the MVP the drill mines one thing at a time, fuel ore or materials, and the player can switch it at any time (ops' option (a)).** Here "materials" is one bundle; which materials there are is the system catalog's question Q12.
+  - Reason (from ops' proposal): the drill never runs out, so the real budget is the time spent anchored, and spending it on fuel or on building becomes one visible choice between raids and dark eras.
+  - Rejected for the MVP: (b) both at a fixed ratio, changed by upgrades.
+- **Decided — expansion plan (director): at the expansion stage, try output that depends on the ground (ops' option (c)).** Some ground holds more fuel ore and some more materials, found with a scanner, so where the machine stops matters.
+
+### The drill: who runs it
+- **Decided — otters work the drill, and it draws power while it runs (option (b), like RimWorld's deep drill; director).**
+  - Ops had recommended (a), otters without power, to avoid a loop of "no fuel, so no drill, so no fuel". The director pointed out that the fuel rule above already rules that loop out: while anchored the generator supplies power with no fuel, and if home devices and the drill together draw more than its output, they only slow down.
+  - The director also noted that a drill drawing no power would leave the generator's output idle whenever the machine anchors.
+  - **Leaning (director) — the drill draws power only while it runs, at about an engine's level.** The generator's load then hands over: engine and home while running, drill and home while anchored.
+  - **Leaning (director) — drill upgrades mine faster and draw more power.** The generator must then grow to run the drill, fields and research at full speed while anchored, not only to add turrets.
+  - "The engine takes 50–60% of the output" was the director's example, not a value.
+  - Open: how many drills — one built into the machine (ops' suggestion, not decided) or several built by the player.
+- *Claude's reading (from the director's words that home devices and the drill "only slow down by the ratio" when they exceed the output):* whenever home devices and the drill get less power than they draw, all of them slow by the same ratio, as turrets do, whether anchored or running; room lights dim by that same ratio. In the MVP this takes the place of v2.0's load-shedding order (system catalog Q68).
+
+### Restart tool
+- **Decided — no restart tool in the MVP (ops' option (a)).** A machine that runs out of fuel in the dark era is swallowed when the 15-s grace ends. The grace still saves a misclick on "anchor". The director: dying looks like the right direction.
+  - Part of the same option: an early warning when the fuel left will not last the rest of the dark era. *Claude's handling:* the warning shows at the dark-era warning, and whenever such a shortfall appears later.
+  - Rejected: (b) a locked reserve tank opened with one button; (c) an auxiliary generator that an otter starts during the grace, burning building materials at a poor rate; (d) an emergency switch that lets the heart burn materials.
+  - The 2026-12-19 picture of reviving an auxiliary generator as the dark closes in is not used in the MVP.
+
+### To work out in more detail later (director)
+- How many drills.
+- Numbers: the generator's output, the engine's and the drill's draw, fuel per second of running, and what one otter mines per hour.
+- Whether otters carry fuel ore to the heart, or the heart draws it from storage.
+- Running out of fuel while running in the light era: the machine stops, anchors and mines; whether the 5-s anchoring burns fuel.
+- What generator upgrades raise (output, fuel efficiency).
+- The "power %" figures on screen for home and the drill.
+
+- Next in the combat-frame order: checking the v2.0 sight rules against the decisions so far.
