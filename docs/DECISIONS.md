@@ -37,7 +37,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Combat: what counts as combat
 - **Decided — combat means the lever is down.** The machine is anchored and its turrets are switched on, with home power moved into the defenses. Every "during combat" rule below applies only in this state. A machine that is moving while monsters chase and hit it is in *peacetime*.
-- **Decided — the machine has two states, anchored and moving.** While moving, turrets cannot fire (vibration and aiming), and otters cannot shoot either. Starting and anchoring both take a short delay; turrets cannot fire while the anchor is folding or deploying.
+- **Decided — the machine has two states, anchored and moving.** While moving, turrets cannot fire (vibration and aiming), and otters cannot shoot either. Starting and anchoring both take a short delay; turrets cannot fire while the anchor is folding or deploying. *(Changed 2026-12-20: otters now shoot whatever the lever; while the machine moves, shots at outside targets that do not move with it lose a lot of accuracy. Turrets are unchanged. See "2026-12-20 — otter guns, combat gear, rack".)*
 - **Decided — raids cannot be skipped by running away.** This replaces the 12-18 wording "so running away is possible". There is no artificial engine lock. Instead:
   1. monsters are faster than the machine;
   2. turrets cannot fire while moving;
@@ -84,7 +84,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - The rounding risk on cheap buildings is accepted.
 - **Decided — wrecked turrets move only after repair.** Demolishing their rubble is allowed, so deck tiles never stay blocked.
 - **Decided — doors.**
-  - An open door lets monsters through. It closes on its own shortly after an otter passes (about 0.5–0.8 s).
+  - An open door lets monsters through. It closes on its own shortly after an otter passes (about 0.5–0.8 s). *(Changed 2026-12-20: 0.6 s. See "2026-12-20 — base grid answers".)*
   - Only living, moving units stop a door closing (a monster standing in it, an otter passing), not corpses or items.
   - A door has the same health as a wall of the same material.
   - Closed doors block sight; open doors do not.
@@ -132,8 +132,8 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 ### Open
 - Whether the colony clock freezes when the lever is down while no raid is active. *(Decided later the same day; see "2026-12-19 (later) — lever and dark era".)*
 - What happens to monsters still chasing when the dark era starts. *(Decided later the same day; see "2026-12-19 (later) — lever and dark era".)*
-- Since a chase is peacetime and repair works during it, the crew's repair speed against a monster's wall damage now decides whether a raid can be dragged out forever. This is to be settled with monster behavior.
-- Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these.
+- Since a chase is peacetime and repair works during it, the crew's repair speed against a monster's wall damage now decides whether a raid can be dragged out forever. This is to be settled with monster behavior. *(Changed 2026-12-20: decided — one otter repairs at 0.75× one monster's wall damage, one otter per wall tile. See "2026-12-20 — monster lab round 1: repair, melee, breaches, dark era".)*
+- Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these. *(Turret operation was decided later the same day: automatic. See "2026-12-19 (later) — armed otters, turrets on their own, working title".)*
 
 ## 2026-12-19 (later) — lever and dark era
 
@@ -175,7 +175,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Open
 - Warning length: 1 game hour (30 s at 1×) or 2 game hours (1 min). It is a config value. The run-and-hold gamble must last at least the warning length. *(Decided later the same day: 2 game hours. See the last entry.)*
-- Whether monsters get inside when a wall breaks during a run. Wrecked walls are passable, and nothing can shoot while moving. This is to be settled with monster behavior.
+- Whether monsters get inside when a wall breaks during a run. Wrecked walls are passable, and nothing can shoot while moving. This is to be settled with monster behavior. *(Changed 2026-12-20: decided — they do. See "2026-12-20 — monster lab round 1: repair, melee, breaches, dark era".)*
 - An auxiliary generator is not a decided device yet; the director used it as an example of a restart tool. It belongs to the generator topic.
 
 ## 2026-12-19 (later) — dark era warning
@@ -187,6 +187,79 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — otters carry personal arms.** Guns and turrets are both crafted at the workbench.
 - **Decided — otters do not crew turrets.** A turret fires on its own while the lever is down and it has power.
   - From the 12-18 combat roles, "crew a tower" is dropped; "one personal skill" and "first aid" stay.
-  - Still open, to settle with monster behavior and turret use: where otters shoot from (a firing platform inside the wall, doorways and breaches, or indoors only); whether otters refill turret ammo; and whether otters may shoot at monsters that got inside while the machine is moving.
+  - Still open, to settle with monster behavior and turret use: where otters shoot from (a firing platform inside the wall, doorways and breaches, or indoors only); whether otters refill turret ammo; and whether otters may shoot at monsters that got inside while the machine is moving. *(Changed 2026-12-20: the last part is decided — yes, at full accuracy. The other two parts stay open. See "2026-12-20 — otter guns, combat gear, rack".)*
 - **Decided — the working title "Night Machine" stays for now.** The final name is chosen later, before the Steam store page opens, after a proper name and trademark check.
   - *Note:* a Steam game called Night Machine already exists, so this title is for internal use, not public promotion.
+
+## 2026-12-20 — monster lab round 1: repair, melee, breaches, dark era
+- **Decided — repair speed and limit.** One otter repairs at 0.75× one monster's wall damage, and only one otter works on a wall tile at a time. Peacetime repair uses the same speed.
+  - Only this ratio is decided. The lab's absolute numbers (such as wall 300 HP and 10 damage/s) are not.
+- **Decided — melee.** A monster hits only when it is next to its target.
+  - Inside the machine, monsters stop to strike, as in RimWorld, with a short pause after each hit. So otters can fall back while fighting indoors.
+  - Outside, a physical monster that reaches the hull grabs it and is dragged along. It keeps striking at its full rate while the machine runs. A natural grabbing animation (a limb holding the hull) is wanted later; the MVP needs none.
+  - *Claude's reading (not stated by the director):* the director approved the inside rule with "also approved". Ops read that as approving this outside rule too, said so on 12-20, and the director did not object.
+- **Decided — a wall that breaks while the machine runs lets monsters in.**
+- **Decided — wrecked walls may be fixed during a chase** (25% as usual, no exception). Only otters in work clothes can do it, because repair is non-combat work (see "2026-12-20 — otter guns, combat gear, rack").
+- **Decided — dark era principle, after the MVP:** "The only place the dark cannot swallow is the inside of a moving machine, and only what is physically carried inside it survives."
+  - The MVP stays simple: every monster still vanishes within 3 s when the dark era starts, inside too.
+  - This keeps the decided run-and-hold gamble: monsters clinging to the outside are still swallowed.
+  - Later monster kinds (the MVP has one type):
+    - A physical monster grabs the machine and follows it, keeps its full damage while the machine runs, and survives the dark era once inside.
+    - A metaphysical monster does not grab, so it does not move with the machine. While the machine runs it strikes only when it catches up (lower wall damage), and it vanishes in the dark era even inside.
+
+## 2026-12-20 — otter guns, combat gear, rack
+
+### Otter guns
+- **Decided — otters' personal guns fire inside and outside, whatever the lever.**
+  - While the machine moves, shots at outside targets that do not move with it lose a lot of accuracy.
+  - Targets that move with the machine (monsters inside, monsters clinging to the hull) are shot at full accuracy. This is the director's "relative speed" idea.
+  - Turrets still fire only while the lever is down and powered. They are the main firepower.
+  - Reason (director): fighting with otters alone while keeping power and repair (lever up) is little more than stalling, and not being able to shoot outside without the lever makes no sense.
+
+### Combat gear
+- **Decided — otters in combat gear do no non-combat work.** There is no speed penalty system.
+- **Decided — clothing follows two switches, not a free choice.**
+  - The lever, for the whole machine: lowering it sends every otter to the rack to change into combat gear; raising it returns the gear.
+  - The manual combat stance, per otter: on = change into combat gear at the rack; off = return it.
+  - Wartime in work clothes cannot be chosen. It happens only when an otter cannot get gear (no gear left, the rack is wrecked, or the rack cannot be reached).
+- **Decided — repair is non-combat work.** Otters in combat gear cannot repair, during chases too.
+- **Decided — guns are part of the combat gear set and come only from the rack.** Otters in work clothes are unarmed. So "otters shoot whatever the lever" means "otters in combat gear can shoot at any time".
+- The four states that follow. The combat-gear action list reuses the 12-19 "real time" leaning list, which is still leaning.
+  - Peacetime, work clothes: the colony clock runs. All work (domestic, construction, repair, hauling, treatment). Unarmed.
+  - Peacetime, combat gear (manual stance): the clock runs. Shooting, stopping bleeding, carrying the wounded, door use, resupply (whether otters resupply turrets is still open). No domestic work, construction or repair.
+  - Wartime (lever down), combat gear: the clock is frozen while a raid is active, and runs after it ends until the lever is raised. The same actions, plus moving turrets (leaning). No repair or construction.
+  - Wartime, work clothes (forced only): the clock follows the lever. Stopping bleeding, carrying, resupply, door use. No shooting.
+  - The colony clock depends only on the lever and an active raid. Clothing and the manual stance never freeze it.
+- *Claude's reading (not stated by the director), edge handling:* taking gear off works anywhere. If the rack is wrecked or out of reach, the gear is left beside it and goes back in once the rack is repaired, so otters never get stuck unable to work. Putting gear on needs a working rack, so if the rack is wrecked when the alarm sounds, nobody can change and only the turrets fight.
+
+### Combat rack
+- **Decided — the combat rack (the director's option 2).**
+  - New crafting (turrets, guns, gear) happens at the workbench. The rack stores, swaps, repairs and distributes gear.
+  - Rejected: option 1 (one big 2×3–2×4 rack that also builds turrets) and option 3 (a 1×1 rack per otter).
+  - Default size 1×4. It uses no power for now. The starting machine has the rack and tier-1 gear. The rack can be wrecked.
+  - It holds all gear an otter can equip, with no division: the assigned sets of up to 8 otters (the crew maximum the director gave), plus unlimited spare slots for older-tier or extra gear. Things otters do not equip, such as turrets and ammo, are not stored in it. No slot belongs to a particular otter.
+  - Swapping: an otter walks to the nearest free spot around the rack. Eight otters around a 1×4 rack all change at once; a rack built against a wall serves four at a time, in two rounds.
+  - *Claude's reading (not stated by the director):* the spots are the four tiles along each long side; the two end tiles are not used.
+  - Gear swap and return happen automatically with the lever or the manual combat stance. New gear from the workbench goes to the spare slots.
+  - UI: the rack does not move, so clicking it opens the "Equipment" window. It shows every otter's assigned weapon, armor and condition at once: assignment rows for 8 otters and unlimited spare slots. Swapping, handing down and dismantling happen there.
+  - When the machine grows, more shared racks are added, and they share one armory window.
+  - Later power upgrades add faster swapping, automatic gear repair, and charging for tier-2 and tier-3 powered personal gear.
+
+### Open
+- Where otters shoot from (a firing platform inside the wall, doorways and breaches, slits); whether otters refill turret ammo.
+- How the moving-shot accuracy loss is set (one value, or a scale by relative speed) and how large it is.
+- Whether a new raid can start while one is active.
+- Monster behavior (targets outside and inside), monster-to-machine and monster-to-otter speed, spawn distance, and an indoor-defense rerun of the lab with otter fire.
+- How long one gear swap takes (needed for the alarm-to-contact time).
+- Where turret items and ammo are stored (heritage question 6).
+
+## 2026-12-20 — base grid answers
+- **Decided — tiles that are not part of the machine cannot be entered by otters and count as outside for room checks.** Monster movement is decided separately.
+- **Decided — a door is part of a room's wall whether it is open or closed.** An open door does not merge two rooms.
+- **Decided — moves the player orders directly may pass a locked door.** Only automatic movement avoids locked doors.
+- **Decided — door lock purpose** (said on 12-19, written down now). Automatic movement (first aid, rescue, turret recovery) never passes a locked door, so it cannot open a door in front of monsters. The lock also lets the crew seal sections after a retreat. The player toggles it by clicking the door, like RimWorld's "forbid".
+- **Decided — no roof system in the MVP.** A room closed by intact walls and doors counts as roofed and indoors. Revisit with heritage question 8 or climate control.
+- **Decided — a door closes 0.6 s after an otter passes** (inside the decided 0.5–0.8 s). The value goes into the config when otter movement is built.
+- **Decided — every passable tile costs the same to cross for now.** Whether doors or rubble slow movers is decided with indoor-defense tuning, when it starts to matter. (The old game used door ×0.7 and built floor ×1.1.)
+- **Decided — the starting layout and map size are decided with heritage question 6 (rooms and storage),** before the domestic systems and the 7-day gate need them. Until then, tests use the monster lab's 9×9 deck.
+- **Decided — how monsters move on the grid is decided with monster behavior tuning.**
