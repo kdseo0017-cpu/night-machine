@@ -1,0 +1,8 @@
+body { margin: 0; background: #0b0b0d; color: #bbb; font: 13px system-ui, sans-serif; }
+#bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; }
+#bar button { background: #1c1d20; color: #ccc; border: 1px solid #333; padding: 4px 8px; cursor: pointer; }
+#bar button.on { background: #3a2a18; border-color: #a76; color: #fff; }
+#stage { width: 1280px; height: 720px; }
+#stage canvas { display: block; }
+.note { padding: 0 8px; color: #777; }
+canvas.pixel { image-rendering: pixelated; }

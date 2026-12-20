@@ -1,0 +1,17 @@
+{
+  "name": "night-machine-lookdev",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Look-development mockups (not game code). Three rendering approaches for one target frame.",
+  "type": "module",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "shots": "node tools/shots.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "gifenc": "^1.0.3"
+  }
+}

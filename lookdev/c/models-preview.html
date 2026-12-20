@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Method C models preview</title>
+<style>html,body{margin:0;height:100%;background:#0b0c0e;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<script type="module">
+// Lays every model out on a dark ground. Optional query: ?cx=&cz=&d= to move the camera for close-ups.
+import * as THREE from 'three';
+import * as MD from './models.js';
+
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0c0e);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+scene.add(new THREE.HemisphereLight(0xaab4c0, 0x2a2622, 1.1));
+const key = new THREE.DirectionalLight(0xfff0dc, 2.6);
+key.position.set(-8, 14, 9); key.castShadow = true;
+key.shadow.mapSize.set(4096, 4096);
+Object.assign(key.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12, near: 1, far: 50 });
+key.shadow.bias = -0.0005;
+scene.add(key); scene.add(key.target);
+
+const DECK = 0.12;
+function put(obj, x, z, y = 0, rotY = 0) { obj.position.set(x, y, z); obj.rotation.y = rotY; scene.add(obj); return obj; }
+
+// --- a short wall run with door, turret and a breach (tiles at x 0..5, z 0..4)
+const run = [
+  [0, 0, () => MD.makeWall({ e: true })],
+  [1, 0, () => MD.makeWall({ e: true, w: true })],
+  [2, 0, () => MD.makeDoor('h', false)],
+  [3, 0, () => MD.makeWall({ e: true, w: true })],
+  [4, 0, () => MD.makeDoor('h', true)],
+  [5, 0, () => MD.makeWall({ w: true, s: true })],
+  [5, 1, () => MD.makeWall({ n: true, s: true })],
+  [5, 2, () => MD.makeDoor('v', false)],
+  [5, 3, () => MD.makeWreckedWall({ n: true, s: true })],
+  [5, 4, () => MD.makeWall({ n: true })],
+];
+for (const [x, z, f] of run) put(f(), x - 13 + 0.5, z - 6 + 0.5);
+for (const [x, z, a] of [[3, 0, -1.2], [5, 0, -0.6]]) {
+  const t = put(MD.makeTurret(), x - 13 + 0.5, z - 6 + 0.5, 0.75);
+  t.userData.head.rotation.y = a; t.userData.emissive[0].emissiveIntensity = 2;
+}
+put(MD.makeWall({}), -13.5, -2.5);
+put(MD.makeWall({ n: true, e: true, s: true, w: true }), -11.5, -2.5);
+put(MD.makeWall({ n: true, e: true, w: true }), -9.5, -2.5);
+put(MD.makeTurret(), -9.5, -0.8);
+
+// --- machinery and furniture
+put(MD.makeGenerator(), -5.5, -5.2);
+put(MD.makeLever(false), -3.8, -5.2);
+put(MD.makeLever(true), -2.8, -5.2);
+put(MD.makeRack(4, 2), 10.2, -3.4);
+put(MD.makeBed(), 0.4, -4.9);
+put(MD.makeWorkbench(2), 2.6, -5.2);
+put(MD.makeCrate(), 4.6, -5.2);
+put(MD.makeShelf(), 5.9, -5.2);
+put(MD.makePlanter(), 7.2, -5.2);
+put(MD.makeLampFixture(), 8.4, -5.2, 0.4);
+
+// --- otters: one row per outfit, every pose
+const poses = ['idle', 'walk', 'run', 'work', 'carry', 'aim', 'lever', 'sleep', 'flee'];
+poses.forEach((p, i) => {
+  put(MD.makeOtter('work', p), -5.5 + i * 1.1, -2.6, 0, -Math.PI / 2 + 0.5);
+  put(MD.makeOtter('combat', p), -5.5 + i * 1.1, -1.4, 0, -Math.PI / 2 + 0.5);
+});
+
+// --- monsters
+['approach', 'cling', 'enter', 'dead'].forEach((p, i) => {
+  const m = put(MD.makeMonster(p), -5 + i * 2.3, 0.9, 0, 0.35);
+  if (p === 'cling') put(MD.makeWall({ n: true, s: true }), -5 + i * 2.3 + 0.95 * Math.cos(0.35), 0.9 - 0.95 * Math.sin(0.35), 0, 0.35);
+});
+// scale reference: otter next to a monster
+put(MD.makeOtter('combat', 'aim'), 4.6, 0.9, 0, Math.PI);
+
+// --- rocks
+for (let i = 0; i < 6; i++) put(MD.makeRock(i + 1), 6 + (i % 3) * 1.5, -2.6 + Math.floor(i / 3) * 1.4);
+
+// --- hull with a few things on deck
+const hull = put(MD.makeHull(6, 3), -4, 3.2);
+const onDeck = (o, x, z, r = 0) => { o.position.set(x, DECK, z); o.rotation.y = r; hull.add(o); };
+for (let x = 0; x < 6; x++) onDeck(x === 2 ? MD.makeDoor('h', false) : MD.makeWall({ e: x < 5, w: x > 0, s: x === 0 || x === 5 }), x + 0.5, 0.5);
+for (const x of [0, 5]) { onDeck(MD.makeWall({ n: true }), x + 0.5, 1.5); }
+const tt = MD.makeTurret(); tt.position.set(0.5, DECK + 0.75, 0.5); tt.userData.head.rotation.y = 2.2; hull.add(tt);
+onDeck(MD.makeGenerator(), 3, 1.9);
+onDeck(MD.makeOtter('work', 'walk'), 1.6, 1.8, -0.6);
+onDeck(MD.makeOtter('combat', 'idle'), 4.4, 2.0, -2);
+onDeck(MD.makeCrate(), 1.5, 2.6);
+
+const cx = +(q.get('cx') ?? 0), cz = +(q.get('cz') ?? -0.4), d = +(q.get('d') ?? 27);
+const tilt = (+(q.get('tilt') ?? 20) * Math.PI) / 180;
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200);
+cam.position.set(cx, d * Math.cos(tilt), cz + d * Math.sin(tilt));
+cam.lookAt(cx, 0, cz);
+key.target.position.set(cx, 0, cz); key.position.set(cx - 8, 14, cz + 9);
+if (d < 12) Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }), key.shadow.camera.updateProjectionMatrix();
+
+let frames = 0;
+function loop() { renderer.render(scene, cam); if (++frames > 3) window.__ready = true; requestAnimationFrame(loop); }
+loop();
+</script>
+</body>
+</html>

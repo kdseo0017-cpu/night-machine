@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lookdev B</title>
+<link rel="stylesheet" href="../shared/page.css">
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage"></div>
+<p class="note">B: smooth 2D art + extreme warm/cold/black contrast + film grain, vignette, bloom. Shares the 2D light calculation with A.</p>
+<script type="module">
+import { mountPage } from '../shared/page.js';
+import { render } from './render.js';
+mountPage({
+  title: 'Night Machine lookdev - B smooth 2D',
+  render,
+  extraScenes: {
+    raidWarm: { scene: 'raid', patch: { searchColor: 'warm' } },
+  },
+});
+</script>
+</body>
+</html>

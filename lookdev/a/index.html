@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lookdev A</title>
+<link rel="stylesheet" href="../shared/page.css">
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage"></div>
+<p class="note">A: chunky pixel art (16 px per tile) + 2D light where walls and closed doors cast hard shadows. Shares the light calculation with B.</p>
+<script type="module">
+import { mountPage } from '../shared/page.js';
+import { render } from './render.js';
+mountPage({
+  title: 'Night Machine lookdev - A pixel + 2D light',
+  render,
+  extraScenes: {
+    raidCold: { scene: "raid", patch: { searchColor: "cold" } },
+  },
+});
+</script>
+</body>
+</html>

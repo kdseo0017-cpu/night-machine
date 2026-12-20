@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lookdev C</title>
+<link rel="stylesheet" href="../shared/page.css">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage"></div>
+<p class="note">C: low-poly 3D models seen from above (camera tilted 20 degrees), real 3D spotlights, point lights and shadow maps, bloom + grain + vignette. Needs <code>npm install</code> in lookdev/ (three.js) and <code>npm run serve</code>.</p>
+<script type="module">
+import { mountPage } from '../shared/page.js';
+import { render } from './render.js';
+mountPage({
+  title: 'Night Machine lookdev - C top-down 3D',
+  render,
+  extraScenes: {
+    raidWarm: { scene: 'raid', patch: { searchColor: 'warm' } },
+  },
+});
+</script>
+</body>
+</html>
