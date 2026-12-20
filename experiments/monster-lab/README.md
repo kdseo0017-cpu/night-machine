@@ -377,3 +377,102 @@ Settings are written range / minimum range / blast r / damage per shell / interv
 - `plot3.py` — charts `charts/r3_*.png`.
 - `results/r3_q1.json`, `r3_q2.json`, `r3_q2scenes.json`, `r3_q3coarse.json`, `r3_q3.json`, `r3_q4.json` — every reported number (100 seeds; the coarse mortar sweep 30).
 - `charts/r3_q1_*.png`, `r3_q2_*.png`, `r3_q3_*.png`, `r3_q4_*.png` — the charts named in the results above.
+
+# Round 4 — breach entry shape, mortar power and the power cap, retreat orders
+
+Rounds 1–3 above stay as they were (their files are unchanged and still reproduce). Round 4 builds on round 3's model: `lab4.ts` is a copy of `lab3.ts` with three additions (a "core" entry curve with distance-band counts, a power cap on turret fire, and more scripted retreat orders). As before, **nothing here is a rule, a spec or config**, and nothing touches `src/` (the lab only imports `src/core/rng.ts`, and round 2's otter gun and push curve from `lab2.ts`).
+
+## Run (round 4)
+
+```bash
+node experiments/monster-lab/experiments4.ts repro          # round 4 code with round 3's settings against round 3's saved rows
+node experiments/monster-lab/experiments4.ts q1a q1b        # one or more groups: q1a q1b q1scenes q2a q2b q2c q3 → results/r4_*.json
+node experiments/monster-lab/experiments4.ts check          # determinism: re-run sample points in a fresh process, compare with the saved JSON
+python3 experiments/monster-lab/plot4.py                    # charts/r4_*.png (needs matplotlib)
+npx tsc --noEmit -p experiments/monster-lab/tsconfig.json   # typecheck (rounds 1–4)
+```
+
+Every group spreads its points over 4 worker threads (`LAB_THREADS`); every point is seeded on its own, so the thread count does not change any number. Every reported point uses **100 seeds** (1000–1099). All numbers are D1 (every monster hits for 10); D2 behaved the same way in rounds 2–3 and is not re-run.
+
+## What changed from round 3, and why
+
+| Round 3 | Round 4 | Why |
+|---|---|---|
+| Entry chance `pNear × max(0, 1 − d/D)`, so even a monster right next to the hole (d = 1) went in at most pNear × (1 − 1/D) | Adds the **core curve** `coreR-DX`: p = 1 when d ≤ R, (X − d)/(X − R) when R < d < X, 0 when d ≥ X; round 4's reference is **core2-D10** | Decided 2026-12-20: monsters near a hole almost all go in |
+| Went-in counts per hole | Also by walking-distance band (0–2, 2–4, 4–6, 6–8, 8–10, 10+ tiles) | To see the curve as it plays out |
+| Mortar reference 30 per shell every 3 s | **Decided mortar: 15 per shell every 4 s**, range 12, minimum range 3, 3×3 blast, flight 1 s | Decided 2026-12-20 |
+| Power not modelled | **Power cap:** every tick, ratio = min(1, supply ÷ draw of the live turrets); every turret reloads at that ratio | Decided 2026-12-20 (power caps turret fire) |
+| One scripted retreat (all four to the hall 2 s after the first hole) | Also at the first hole, at the first otter hit, and a partial retreat (two otters); a layout with a second exit from the east corridor | Q3 (retreat is a player order) |
+| Wall 150 / 300, D1 / D2 | D1 only; wall 150 on the rooms map | Compute budget; D2 behaved the same in rounds 2–3 |
+
+**Round 3 still reproduces in round 4's code.** With round 3's settings (power not capped, round-3 entry curves, orders hold / retreat), `experiments4.ts repro` gives field-for-field the saved round-3 rows: Q2 `p0.9-D10` and `p0.7-D7` at N = 12 and 48 (D1, wall 150; 62 fields each), the Q3 shortlist row 12 / 3 / r1 / 30 / 3 s on the pillar at N = 24 (54 fields), and two Q4 rows (rooms, N = 24, wall 150, middle entry, mortar: retreat with the east alarm and hold with a random alarm; 70 fields each). In Q1(a) all 32 reference rows (`p0.9-D10`, `p0.7-D7`, `all-in`, `none-in` × N × wall 150 / 300) equal round 3's saved rows (`round3Match` in `results/r4_q1a.json`). [measured]
+
+## Decided rules the model holds
+
+Taken from `docs/DECISIONS.md` on main (90f797a). Everything round 3 held (grid; one standing monster per tile, walkers pass through each other but not through otters; strikes only from the four facing tiles, also at doors and on otters; crowd push from the two rows behind, 3 then 5 tiles, min(3, √crowd) per striker, nearest place with room, no push for monsters inside striking otters; 8 directions, no corner cutting, 10 / 14, 3 tiles/s, 30 ticks/s, one shared flow field; outside monsters strike the nearest wall, doors count as walls with wall health; monsters inside go for the nearest otter and break closed doors and walls in the way; start line 30 s of walking away; combat = lever down = anchored, turrets on, no repair; turrets on walls only, power only, sight from anywhere in their tile, walls block sight and wrecks do not, a falling wall wrecks its turret, wrecks passable; otters shoot from 1×1 firing steps over the outer walls they touch and at monsters inside, no ammo, no power; first strike option (a): 0.3-s wind-up on a fresh spot, a stepping-up pusher takes over the spot's clock and strikes on arrival if it has run out; breach entry a distance-based chance, one seeded roll per live outside monster per hole, walking distance when the wall falls, a fallen corner alone is not a hole), plus:
+- **breach entry values:** monsters near a hole almost all go in; only those farther away keep striking their own walls (candidate values: 0.9 next to the hole falling to zero at 10 tiles, or certain entry within 1–2 tiles falling to zero at 8–10 tiles; Q1 measures both);
+- **mortar starting values:** 15 damage per shell, a shell every 4 s, range 12, minimum range 3, a 3 × 3 blast, shell flight 1 s; walls only; shared sight; the blast hurts monsters only; it aims at the tile where its blast catches the most seen monsters (Claude's handling, as in round 3);
+- **power caps turret fire:** with less power than the turrets draw, every turret fires more slowly by the same ratio, power available ÷ power drawn;
+- **the heart generator is built in at the machine's centre:** on the 24 × 20 map it is the 3 × 3 `G` in the central hall; it is never struck (monsters inside go for otters). Nothing changes in the model for this.
+
+## Round-4 assumptions (all lab-only; `REF4` in `lab4.ts` unless named)
+
+Round 3's lab choices stay unless a line below changes them (9×9 deck with 4 corner basic turrets at 10 damage/s and 3 otters at 5 damage/s on the steps; base monster 100 HP, 10 per hit, a hit every 1 s; swarm split N = 6 / 12 / 24 / 48 with the same total 600 HP; push P1; alarm direction at random; anchored; the 24×20 rooms map with 4 otters of 100 HP, the facing-alarm step pick, the hall tiles, doors and routing of round 3 Q4).
+
+| Value | Lab choice | Note |
+|---|---|---|
+| **Q1 entry** | | |
+| Curves | `p0.9-D10` (round 3's linear curve), `core1-D8`, `core1-D10`, `core2-D8`, `core2-D10`; references `p0.7-D7`, `all-in`, `none-in` re-run in round 4's code | candidate values from the decision log |
+| Reference for the rest of round 4 | **`core2-D10`** | Claude's handling (the decision log's "Claude's handling"); not decided |
+| Distance d | as round 3: walking cost to the hole tile over outside ground ÷ 10, at the tick the wall falls; a monster next to the hole has d = 1 (diagonal 1.4), so under `core1-*` a diagonal neighbour is not certain | as round 3 |
+| Distance bands | 0–2 (d ≤ 2), (2, 4], (4, 6], (6, 8], (8, 10], more than 10 (monsters out of reach of the hole count as 10+); counted over every roll | measure definition |
+| Q1(b) power | not capped (the supply is always enough) | as asked |
+| Q1(c) scenes | 9×9 deck: the seed whose first-hole went-in share is closest to the median of the 100 seeds (ties to the lower seed); rooms map: the first seed (from 1000) with a hole that is still running 8 s later | lab-only picks |
+| **Q2 power** | | |
+| Units | power counted in basic-turret units: a live basic turret draws 1, the mortar m; the supply S reaching the defense is given (generator, home loads and the lever's transfer not modelled) | lab-only |
+| Cap | every tick, ratio = min(1, S ÷ draw of the **live** turrets), in integer thousandths (floor); a wrecked turret draws nothing, so the others speed up; otters' guns draw nothing | the decided rule; units and rounding lab-only |
+| Reload | each turret's reload counts down in thousandths of a tick by `1000 × ratio` per tick; a shot sets it to `interval × 1000` plus the (≤ 0) overshoot of the last tick; a turret that is ready but has no target holds at 0 (no banking) | at ratio 1 this is round 3's integer timing exactly (checked by `repro`) |
+| Q2(a) loadouts | A: 5 basic turrets (the 4 corners + (4,0)), draw 5; B: 4 corners + the decided mortar on the centre pillar (4,4) drawing m ∈ {1, 1.5, 2, 3, 4}; C: 3 corners (**south-east corner (8,8) left empty**) + the same mortar; S = 5 | as asked; the empty corner is a lab pick |
+| Fair draw | per N, the m at which B's breach share equals A's, by straight-line interpolation between the swept m | measure definition |
+| Q2(b) | B with the mortar's draw from Q2(a) when it gives a fair value at every N (mean over N rounded to 0.5), else 2 (provisional); supply 100 / 80 / 60 / 40% of the full draw 4 + m | as asked |
+| Q2(c) coverage | straight-line distance from the centre of (11,13) to tile centres; "outside tiles that touch an outer wall" = outside tiles with a wall, door or turret tile as a 4-neighbour (8-neighbour also listed) | measure definition |
+| Q2(c) best range | the setting with the fewest otters down at N = 24, then the most mortar kills, then the shorter range | lab-only pick rule |
+| **Q3 orders** | | |
+| `retreat-2s` | round 3's retreat: every standing otter to the nearest free hall tile 2 s after the first hole | round 3 |
+| `retreat-0s` | the same, ordered at the first hole: it takes effect on the next tick (1/30 s later), because the hole opens during the monsters' part of a tick | lab-only timing |
+| `retreat-hit` | the same, ordered when the first otter is hit (takes effect on the next tick); if no otter is ever hit, no retreat | lab-only |
+| `retreat-part` | 2 s after the first hole, only the 2 standing otters whose steps are nearest the first hole by walking distance (8 directions over the machine's floor, doors counted as passable, monsters and otters ignored; ties by otter order) go to the hall; the other two hold | lab-only |
+| `rooms+exit` | the rooms map plus a door at **(21,4)**, from the east corridor (x = 22) into the research room, which already has a door (16,8) to the hall. (21,4) touches no outside tile, so the hull is unchanged. The corridor then has two exits: (21,9) and (21,4) | lab-only pick |
+| End of a raid | as round 3: all monsters dead, all 4 otters down, or 600 s | |
+
+## Results (`[measured]`, under the assumptions above)
+
+### Q1. Breach entry: the new shape (`r4_q1_entry_curve.png`, `r4_q1_deck.png`, `r4_q1_rooms_otters_down.png`, `r4_q1_scene_deck_n24.png`, `r4_q1_scene_deck_n48.png`, `r4_q1_scene_rooms.png`; `results/r4_q1a.json`, `r4_q1b.json`, `r4_q1scenes.json`)
+**(a) 9×9 deck**, anchored, otters on their steps and unhurt, 4 corner basic turrets, no mortar. Wall 150 HP (every raid opens a hole) unless said; N = 6 / 12 / 24 / 48.
+- **Share of the live monsters outside that go in at the first hole:** `core2-D10` **89 / 86 / 76 / 68%** (3.0 / 5.7 / 9.7 / 16.4 monsters); `core2-D8` 84 / 80 / 71 / 59%; `core1-D10` 81 / 78 / 69 / 61%; `core1-D8` 76 / 71 / 61 / 50%; `p0.9-D10` 67 / 63 / 57 / 49%; round 3's `p0.7-D7` 43 / 39 / 33 / 27%. Over all holes: `core2-D10` 91 / 88 / 80 / 75%, `p0.9-D10` 72 / 69 / 59 / 53%. [measured]
+- **Monsters within 2 tiles of a hole that go in** (all holes): `core2-*` **100%** at every N (by construction); `core1-*` 92–98% (a diagonal neighbour at 1.4 tiles is not certain); `p0.9-D10` 76–83%; `p0.7-D7` 53–60%. [measured]
+- **Went in by distance band**, pooled over N, all holes (`r4_q1_entry_curve.png`): `core2-D10` 100 / 85 / 59 / 35 / 10 / 0% for 0–2 / 2–4 / 4–6 / 6–8 / 8–10 / 10+ tiles; `core2-D8` 100 / 82 / 47 / 16 / 0 / 0%; `core1-D10` 95 / 77 / 52 / 30 / 10 / 0%; `core1-D8` 94 / 70 / 38 / 14 / 0 / 0%; `p0.9-D10` 78 / 62 / 41 / 24 / 10 / 0%; `p0.7-D7` 56 / 37 / 17 / 1 / 0 / 0%. **On the 9×9 deck almost every monster is within 10 tiles of a hole**: of about 5,560 rolls under `core2-D10`, 22% were within 2 tiles, 41% at 2–4, 23% at 4–6, 11% at 6–8, 3% at 8–10 and 0.4% beyond 10. So the deck shows the near part of the curve; the 24×20 map has the far walls. [measured]
+- **A monster reaches an otter** (raids with a hole): `core2-D10` 96 / 97 / 99 / 100%, a median 1.7–1.9 s after the first hole; `p0.9-D10` 86 / 95 / 97 / 100%; `p0.7-D7` 73 / 82 / 87 / 96%; all-in 96–100%. [measured]
+- **Walls that fall after the first hole:** `core2-D10` **0.21 / 0.41 / 0.82 / 1.26**; `core2-D8` 0.26 / 0.52 / 0.93 / 1.53; `core1-D10` 0.28 / 0.56 / 1.00 / 1.49; `core1-D8` 0.36 / 0.69 / 1.26 / 1.87; `p0.9-D10` 0.44 / 0.81 / 1.29 / 1.94; `p0.7-D7` 0.77 / 1.19 / 1.77 / 2.93; none-in 1.45 / 1.76 / 2.77 / 4.43; all-in 0 / 0 / 0 / 0.02. [measured]
+- **Those that stay keep at their walls:** 5 s after the first hole, under `core2-D10`, 100 / 100 / 97 / 97% of the live monsters still outside are striking, pushing or stepping up (66 / 68 / 77 / 83 raids still running); under `p0.9-D10` 100 / 96 / 95 / 92%. [measured]
+- **Wall 300 HP:** only 16 / 36 / 67 / 67% of raids open a hole (the first wall to fall is usually a corner); where they do, `core2-D10` sends in 91 / 91 / 87 / 84% at the first hole (`p0.9-D10` 78 / 72 / 66 / 64%), and 0.03–0.12 more walls fall. [measured]
+
+**(b) 24×20 rooms map**, wall 150, D1, decided mortar at (11,13) where named, power not capped; otters down per raid (of 4), N = 12 / 24 / 48, `core2-D10` against `p0.9-D10` and `p0.7-D7` (`r4_q1_rooms_otters_down.png`):
+
+| Orders · turrets · alarm | `core2-D10` | `p0.9-D10` | `p0.7-D7` |
+|---|---|---|---|
+| hold · corners · east | 0.57 / 0.57 / 0.57 | 0.62 / 0.53 / 0.67 | 0.55 / 0.46 / 0.56 |
+| hold · corners · random | 2.66 / 2.58 / 2.54 | 2.64 / 2.58 / 2.56 | 2.53 / 2.49 / 2.47 |
+| hold · + mortar · east | 0.44 / 0.26 / 0.05 | 0.41 / 0.28 / 0.15 | 0.32 / 0.27 / 0.16 |
+| hold · + mortar · random | 1.60 / 1.37 / 1.09 | 1.54 / 1.42 / 1.05 | 1.53 / 1.42 / 1.07 |
+| retreat 2 s · corners · east | 1.17 / 1.12 / 1.35 | 1.16 / 0.90 / 1.07 | 0.93 / 0.66 / 0.76 |
+| retreat 2 s · corners · random | 3.75 / 3.77 / 3.84 | 3.73 / 3.77 / 3.78 | 3.47 / 3.72 / 3.64 |
+| retreat 2 s · + mortar · east | 0.29 / 0.18 / 0.13 | 0.31 / 0.16 / 0.08 | 0.25 / 0.11 / 0.04 |
+| retreat 2 s · + mortar · random | 2.13 / 1.72 / 1.03 | 2.08 / 1.88 / 1.02 | 2.01 / 1.85 / 1.25 |
+
+- **The entry shape changes otter losses little on this map.** With hold, the three shapes are within 0.1–0.4 otters of each other in every setup. The largest gap is the retreat from the east with the corner turrets only: `core2-D10` 1.12–1.35 against `p0.7-D7` 0.66–0.93 (more monsters come in, 2.5 / 3.1 / 4.6 per hole against 1.1 / 1.3 / 1.6, and catch the otters in the corridor). All four otters go down in 10–21% of raids with hold and the corners and a random alarm, 91–94% with the 2-s retreat. [measured]
+- **More monsters come in:** monsters per hole, hold, random alarm, corners: `core2-D10` 2.8 / 3.9 / 5.7, `p0.9-D10` 2.1 / 2.9 / 4.1, `p0.7-D7` 1.3 / 1.8 / 2.5. Yet monsters reaching the central hall are about the same (hold, random, corners: 3.2 / 5.0 / 8.2 against 2.9 / 5.1 / 8.1), because the extra monsters meet an otter on its step first. [measured]
+- **First otter hit / down:** a median 1.4–1.8 s after the first hole for every shape; the first otter is down 7–10.5 s after the hole with hold (`core2-D10`), 11–23 s with the 2-s retreat. [measured]
+- **The decided mortar is weaker than round 3's reference** (15 every 4 s against 30 every 3 s, a third of the damage rate): hold, random alarm, `p0.7-D7`: 1.53 / 1.42 / 1.07 otters down against round 3's 0.96 / 0.79 / 0.91; it still makes 2.7–18.5 kills per raid and lowers losses against the corners alone by 1.0–1.5 otters with hold and a random alarm. [measured]
+
+**(c) Scene pictures.** 9×9 deck, `core2-D10`, wall 150, 5 s after the first hole: N = 24, seed 1011 (first-hole share 77% = the median); N = 48, seed 1024 (68% = the median; 17 of 25 went in, and the three monsters that stayed are still striking the south wall next to the hole). Rooms map, N = 24, alarm random, hold, corners + mortar, seed 1000, 8 s after the first hole: 13 of the 15 live monsters outside went in at the first hole (at the north end of the east corridor); they strike the otters on the corridor's steps; 3 of the 4 otters are down by the end of that raid. [measured]
