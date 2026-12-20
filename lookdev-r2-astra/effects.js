@@ -1,6 +1,7 @@
 let seed
 const random=()=>(seed=seed*16807%2147483647)/2147483647
 export function terrain(ctx,f){
+if(f.id==='dark'){ctx.fillStyle='#000';ctx.fillRect(0,0,1920,1080);return}
 seed=111
 const img=ctx.createImageData(1920,1080)
 const noise=Float32Array.from({length:65536},random)
@@ -54,7 +55,9 @@ let u=Math.cos(a),v=Math.sin(a),t=0
 while(t<r&&!['#','T','M','D'].includes(f.grid[Math.round((y+v*t)/36)]?.[Math.round((x+u*t)/36)]))t+=2
 path.lineTo(x+t*u,y+t*v)
 }
-c.clip(path);glow(x,y,r,'#ff751e',power*.41);c.restore()
+c.clip(path);glow(x,y,r,col===0x95e6ff?'#69caff':'#ff851e',power*.46)
+if(!f.raid&&power<1)glow(x,y,32,'#ffb247',.87)
+c.restore()
 }
 glow(gx,gy,55,'#ff5b0a',.72)
 function beam(x,y,a,len,w,strength){
@@ -78,6 +81,20 @@ stroke(0,0,t,s,1.2,'#ffab40')
 stroke(0,0,len,0,3,'#ffbb48');stroke(-2,0,len*.7,0,2,'white')
 for(let u=len+12;u<150;u+=20+random()*34)stroke(u,0,u+11,0,1.4,'#ffba62')
 c.restore()
+}
+if(!f.raid){
+for(let x of [126,702]){
+beam(x,19,-Math.PI/2,144,53,.84)
+glow(x,22,51,'#ffde94',.72)
+for(let t=0;t<145;t+=2){
+let a=x+Math.sin(t/17)*7+random()*t*.15,b=710+t
+glow(a,b,8+random()*14+.15*t,'#988e88',.105*(1-t/145))
+}
+}
+for(let x of [-54,882])for(let u=-28;u<=28;u+=6){
+let y=random()*536+22
+stroke(x+u,y,x+u,y+random()*124,2,'#cfbdae2e')
+}
 }
 if(f.raid){
 for(let [y,a] of [[top,.34],[end,-.38]]){

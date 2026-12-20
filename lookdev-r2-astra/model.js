@@ -34,7 +34,7 @@ if(rnd()<.12)for(let s=-8;s<=8;s+=4)box(x,y+s,1,16,2,ink)
 }
 // Power trunk and conduit
 const wire=(x,y,X,Y)=>{
-line(x,y,X,Y,2,8,ink);line(x,y,X,Y,3,5,brass)
+line(x,y,X,Y,2,8,ink);line(x,y,X,Y,3,5,raid?brass:iron)
 if(raid)line(x,y,X,Y,4,2.4,0xff9122)
 }
 for(const sx of [0,right]){
@@ -136,6 +136,17 @@ let v=p.c
 p.c=((v>>16)*.66<<16)|(((v>>8)&255)*.69<<8)|((v&255)*.75|0)
 }
 }
+if(!raid){
+for(let [i,j] of [[1,2],[8,5],[11,2],[19,4],[1,9],[7,12],[10,9],[15,12],[1,15],[7,17],[13,17],[17,15],[21,17],[22,5],[19,12]]){
+let x=i*36+(i===1||i===11||i===17?-11:i===22?10:0),y=j*36+(j===2||j===9||j===15?-11:10)
+disc(x,y,12,8,ink,12);disc(x,y,15,6,brass);disc(x,y,17,4,0xffec8a)
+lamp(x,y,24,132,.65,i===19?0x95e6ff:0xffb452)
+}
+for(let x of [126,702]){
+box(x,29,26,32,21,ink);box(x,25,29,23,12,cream)
+box(x,699,29,34,24,iron);box(x,705,31,26,10,ink)
+}
+}
 actors()
 return {parts,lamps,enemies,gx,gy,right,top,end}
 function actors(){
@@ -154,6 +165,14 @@ for(let t of [-1,1])disc(x+t*9,y-10,28,4,fur)
 ball(x+5*s,y,30,18,11,cream)
 for(let t of [-1,1])disc(x+(4+6*t)*s,y-5,32,2,ink)
 disc(x+9*s,y-1,33,2.7,ink)
+if(!raid){
+if(j===10){
+ball(x+14,y+9,22,14,12,0x98c4bb)
+line(x+17,y+11,x+28,y+17,23,5,edge)
+for(let t=0;t<5;t++)ball(x+29+t*2,y+19+t*2,24,3,5,0xa2e5ff)
+}
+if(j===5)disc(x+12,y+5,35,5,cream)
+}
 if(raid){ball(x,y-10,34,27,15,suit);box(x,y-6,35,28,4,0x535437);box(x,y-11,36,7,4,strip)}
 }
 const seen=new Set()
