@@ -5,7 +5,7 @@ import { limb, WALL_H } from './base.js';
 /** How far characters lean toward the camera (a shear, so heights stay true). Pure top-down would show only the tops of heads. */
 export const LEAN = 0.72;
 
-const FUR = '#7c5838', FUR_D = '#553a24', CREAM = '#e6d2ac';
+const FUR = '#8f6642', FUR_D = '#5c3f27', CREAM = '#f0dcb4';
 
 /**
  * outfit: 'work' (bare head, denim overalls) or 'combat' (helmet, olive uniform, rifle).
@@ -14,58 +14,60 @@ const FUR = '#7c5838', FUR_D = '#553a24', CREAM = '#e6d2ac';
 export function otter(ctx, x, z, facing, outfit, opts = {}) {
   const y0 = opts.y || 0;
   const combat = outfit === 'combat';
-  const cloth = combat ? '#586a38' : '#4b78a8';
-  const cloth2 = combat ? '#46562c' : '#39628f';
+  const cloth = combat ? '#4a5a30' : '#4f80b4';
+  const cloth2 = combat ? '#3b4826' : '#3d6896';
   ctx.place(x, y0, z, facing, () => {
     const sit = opts.sit ? -0.08 : 0;
     // legs + boots
-    for (const sx of [-0.09, 0.09]) ctx.box('matte', lin(combat ? '#26271f' : FUR_D), 0.11, 0.16, 0.14, sx, 0.08, 0.02);
+    for (const sx of [-0.09, 0.09]) ctx.box('matte', lin(combat ? '#26271f' : FUR_D), 0.12, 0.14, 0.15, sx, 0.07, 0.02);
     // tail
-    limb(ctx, 'matte', lin(FUR_D), [0, 0.22, -0.12], [opts.tail || 0.1, 0.06, -0.42], 0.11);
+    limb(ctx, 'matte', lin(FUR_D), [0, 0.2, -0.12], [opts.tail || 0.1, 0.05, -0.44], 0.12);
     // body
-    ctx.sph('matte', lin(cloth), 0.21, 0, 0.36 + sit, 0, 1.0, 1.12, 0.88);
+    ctx.sph('matte', lin(cloth), 0.21, 0, 0.32 + sit, 0, 1.0, 1.0, 0.88);
     if (!combat) {
-      ctx.box('matte', lin(CREAM), 0.2, 0.14, 0.05, 0, 0.44 + sit, 0.17);
-      for (const sx of [-0.09, 0.09]) ctx.box('matte', lin(cloth2), 0.05, 0.2, 0.06, sx, 0.47 + sit, 0.15);
+      ctx.box('matte', lin(CREAM), 0.2, 0.12, 0.05, 0, 0.42 + sit, 0.16);
+      for (const sx of [-0.09, 0.09]) ctx.box('matte', lin(cloth2), 0.05, 0.18, 0.06, sx, 0.44 + sit, 0.15);
     } else {
-      ctx.box('matte', lin('#2f3a22'), 0.36, 0.06, 0.34, 0, 0.3 + sit, 0);
+      ctx.box('matte', lin('#2a3320'), 0.38, 0.06, 0.34, 0, 0.26 + sit, 0);
+      ctx.box('matte', lin('#33402a'), 0.26, 0.2, 0.1, 0, 0.36 + sit, -0.19);
     }
     // arms
     const armCol = lin(combat ? cloth2 : FUR);
+    const gy = 0.6;
     if (opts.aim) {
-      limb(ctx, 'matte', armCol, [-0.2, 0.42, 0.02], [-0.06, 0.44, 0.3], 0.1);
-      limb(ctx, 'matte', armCol, [0.2, 0.42, 0.02], [0.1, 0.42, 0.2], 0.1);
+      limb(ctx, 'matte', armCol, [-0.2, 0.42, 0.02], [-0.04, gy - 0.04, 0.34], 0.1);
+      limb(ctx, 'matte', armCol, [0.2, 0.42, 0.02], [0.1, gy - 0.04, 0.2], 0.1);
     } else if (opts.reach) {
-      limb(ctx, 'matte', armCol, [-0.2, 0.42, 0.02], [-0.16, 0.4, 0.26], 0.1);
-      limb(ctx, 'matte', armCol, [0.2, 0.42, 0.02], [0.16, 0.4, 0.26], 0.1);
+      limb(ctx, 'matte', armCol, [-0.2, 0.4, 0.02], [-0.16, 0.4, 0.26], 0.1);
+      limb(ctx, 'matte', armCol, [0.2, 0.4, 0.02], [0.16, 0.4, 0.26], 0.1);
     } else {
-      for (const sx of [-0.22, 0.22]) ctx.sph('matte', armCol, 0.075, sx, 0.36 + sit, 0.03, 1, 1.7, 1);
+      for (const sx of [-0.22, 0.22]) ctx.sph('matte', armCol, 0.075, sx, 0.33 + sit, 0.03, 1, 1.6, 1);
     }
-    // head
-    const hy = 0.64 + sit;
-    ctx.sph('matte', lin(FUR), 0.175, 0, hy, 0, 1.05, 0.95, 1.0);
-    ctx.sph('matte', lin(CREAM), 0.11, 0, hy - 0.045, 0.11, 1.15, 0.8, 0.9);
-    ctx.sph('matte', lin('#1a1210'), 0.035, 0, hy - 0.02, 0.21);
-    for (const sx of [-0.075, 0.075]) ctx.sph('matte', lin('#120c0a'), 0.028, sx, hy + 0.045, 0.15);
+    // head: big, with a pale face so it reads as an otter at a glance
+    const hy = 0.62 + sit;
+    ctx.sph('matte', lin(FUR), 0.2, 0, hy, 0, 1.08, 0.92, 1.0);
+    ctx.sph('matte', lin(CREAM), 0.135, 0, hy - 0.05, 0.12, 1.2, 0.8, 0.9);
+    ctx.sph('matte', lin('#1a1210'), 0.04, 0, hy - 0.02, 0.235);
+    for (const sx of [-0.085, 0.085]) ctx.sph('matte', lin('#120c0a'), 0.03, sx, hy + 0.05, 0.165);
     if (combat) {
-      ctx.sph('matte', lin('#66763c'), 0.2, 0, hy + 0.07, -0.02, 1.08, 0.72, 1.1);
-      ctx.cyl('matte', lin('#4c5a2c'), 0.215, 0.225, 0.035, 10, 0, hy + 0.03, -0.01);
+      ctx.sph('matte', lin('#5a6a34'), 0.225, 0, hy + 0.075, -0.03, 1.08, 0.7, 1.1);
+      ctx.cyl('matte', lin('#3c4824'), 0.245, 0.255, 0.04, 10, 0, hy + 0.03, -0.02);
     } else {
-      for (const sx of [-0.14, 0.14]) ctx.sph('matte', lin(FUR_D), 0.055, sx, hy + 0.13, -0.02);
+      for (const sx of [-0.16, 0.16]) ctx.sph('matte', lin(FUR_D), 0.065, sx, hy + 0.15, -0.02);
     }
     // things in the hands
     if (combat) {
-      const g0 = opts.aim ? [0.04, 0.44, 0.08] : [0.2, 0.3, 0.0];
-      const g1 = opts.aim ? [0.04, 0.46, 0.66] : [0.2, 0.62, 0.1];
-      limb(ctx, 'metal', lin('#17191b'), g0, g1, 0.055);
-      if (opts.aim) ctx.box('matte', lin('#5f4127'), 0.06, 0.09, 0.16, 0.04, 0.42, 0.06);
+      const g0 = opts.aim ? [0.04, gy, 0.02] : [0.2, 0.3, 0.0];
+      const g1 = opts.aim ? [0.04, gy, 0.72] : [0.2, 0.62, 0.1];
+      limb(ctx, 'metal', lin('#141618'), g0, g1, 0.065);
+      if (opts.aim) ctx.box('matte', lin('#6a4a2c'), 0.07, 0.1, 0.2, 0.04, gy - 0.03, 0.02);
     }
     if (opts.prop === 'can') {
-      ctx.cyl('metal', lin('#3f9aa8'), 0.09, 0.1, 0.16, 8, 0.16, 0.36, 0.3);
-      limb(ctx, 'metal', lin('#3f9aa8'), [0.16, 0.38, 0.36], [0.16, 0.46, 0.52], 0.04);
+      ctx.cyl('metal', lin('#3fa6b6'), 0.1, 0.11, 0.17, 8, 0.16, 0.36, 0.3);
+      limb(ctx, 'metal', lin('#3fa6b6'), [0.16, 0.38, 0.36], [0.16, 0.46, 0.54], 0.045);
     }
     if (opts.prop === 'pan') {
-      ctx.cyl('metal', lin('#2a2c2e'), 0.11, 0.09, 0.04, 8, 0.16, 0.42, 0.34);
+      ctx.cyl('metal', lin('#2a2c2e'), 0.12, 0.1, 0.04, 8, 0.16, 0.42, 0.34);
     }
     if (opts.prop === 'bowl') {
       ctx.cyl('matte', lin('#e8e2d2'), 0.08, 0.06, 0.05, 8, 0, 0.4, 0.26);

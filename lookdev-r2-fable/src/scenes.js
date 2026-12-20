@@ -13,8 +13,8 @@ import { placementPreview } from './preview.js';
 export const TILE_PX = 36;
 // Light strengths and the final "film" settings, in one place for tuning.
 const L = {
-  nightSky: '#8fa6d8', nightGround: '#1a1c24', nightHemi: 0.3, moon: '#9fb6e8', moonI: 0.22,
-  daySky: '#d6d0c6', dayGround: '#5a5048', dayHemi: 0.85, sun: '#efe6d8', sunI: 1.7,
+  nightSky: '#7fa0e0', nightGround: '#141a2a', nightHemi: 0.3, moon: '#8fa8e8', moonI: 0.5,
+  daySky: '#d6d0c6', dayGround: '#5a5048', dayHemi: 0.8, sun: '#efe6d8', sunI: 2.1,
   gen: 16, shot: 6, tflash: 9, boom: 40, spot: 120,
   lookNight: { clear: [0, 0, 0], exposure: 1.0, bloom: [0.35, 0.45, 1.0], vignette: 0.3, sat: 1.05 },
   lookDay: { clear: [0, 0, 0], exposure: 1.0, bloom: [0.25, 0.4, 1.1], vignette: 0.2, sat: 0.95 },
@@ -32,7 +32,7 @@ function materials() {
   const basic = (o) => new THREE.MeshBasicMaterial({ vertexColors: true, ...o });
   return {
     matte: std({ roughness: 0.92, metalness: 0 }),
-    wall: std({ roughness: 0.95, metalness: 0 }),
+    wall: std({ roughness: 0.95, metalness: 0, map: TEX.grain }),
     metal: std({ roughness: 0.5, metalness: 0.3 }),
     gloss: std({ roughness: 0.36, metalness: 0.1 }),
     floor: new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.atlas, roughness: 0.86, metalness: 0 }),
@@ -123,6 +123,8 @@ function finish(ctx, rig, mats, ground, view) {
   add(ctx.build('floor', mats.floor, { cast: false }));
   add(ctx.build('wall', mats.wall));
   add(ctx.build('matte', mats.matte));
+  const rock = ctx.build('rock', mats.matte, { cast: false });
+  add(rock);
   add(ctx.build('metal', mats.metal));
   add(ctx.build('gloss', mats.gloss));
   add(ctx.build('glow', mats.glow, { cast: false, receive: false, layer: LAYER_UNLIT }));
@@ -133,7 +135,7 @@ function finish(ctx, rig, mats, ground, view) {
   add(ctx.build('add', mats.add, { cast: false, receive: false, layer: LAYER_UNLIT, order: 4 }));
   const roof = ctx.build('roof', mats.roof, { cast: true, receive: false });
   add(roof);
-  return { roof, ground: rig.scene.children.find((c) => c.material === mats.ground) };
+  return { roof, rock, ground: rig.scene.children.find((c) => c.material === mats.ground) };
 }
 
 // ---------------------------------------------------------------- lamps of the big machine (peacetime)
@@ -148,10 +150,10 @@ const BIG_LAMP_SPECS = [
   [9, 13, 'N', WARM, 3.2], [17, 10, 'W', WARM, 2.6], [11, 15, 'E', WARM, 3.6], [16, 17, 'W', WARM, 3.2],
   [20, 10, 'S', '#ffd9a0', 2.0],
   [5, 13, 'S', WARM, 4.0], [0, 16, 'E', WARM, 3.6], [6, 19, 'N', WARM, 3.6],
-  [19, 13, 'S', '#ffcf98', 3.6], [23, 17, 'W', '#ffcf98', 2.6], [17, 19, 'N', '#ffcf98', 3.0],
+  [21, 13, 'S', '#ffcf98', 3.0], [16, 15, 'E', '#ffcf98', 3.0], [19, 19, 'N', '#ffcf98', 3.6],
 ];
 const SMALL_LAMP_SPECS = [[3, 0, 'S', WARM, 4.2], [0, 7, 'E', WARM, 3.6], [8, 2, 'W', WARM, 3.2], [5, 8, 'N', WARM, 3.6]];
-const LAMP_H = 1.34, LAMP_OUT = 0.34;
+const LAMP_H = 1.6, LAMP_OUT = 0.36;
 function lampList(specs) {
   return specs.map(([wx, wy, side, c, i]) => {
     const d = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[side];
@@ -312,16 +314,17 @@ function raidBig(kind, o, w, h) {
   monster(ctx, boom[0] + 1.45, boom[1] - 0.9, 2.2, 91, { y: 0.1 });
   monster(ctx, boom[0] - 0.9, boom[1] + 1.5, -1.1, 92, { y: 0.05 });
   plume(ctx, 14.22, 1.4, 9.78, 0.1, -0.16, 5, 0.45, 0.16, night ? [0.2, 0.2, 0.22] : [0.5, 0.5, 0.5], 0.3, 2);
-  if (st.breach) breachDust(ctx, 23.6, 9.5);
+  if (st.breach) breachDust(ctx, 23.5, 9.5);
 
   // Lights.
   if (night) {
+    buildRoofShade(ctx, map);
     rig.hemi(L.nightSky, L.nightGround, L.nightHemi);
-    rig.sun(L.moon, L.moonI, [-9, 22, -12], [19, 10], [66, 44]);
+    rig.sun(L.moon, L.moonI, [-12, 17, -11], [19, 10], [70, 50]);
   } else {
     buildRoofShade(ctx, map);
     rig.hemi(L.daySky, L.dayGround, L.dayHemi);
-    rig.sun(L.sun, L.sunI, [-7, 24, -9], [19, 10], [66, 44]);
+    rig.sun(L.sun, L.sunI, [-12, 17, -11], [19, 10], [70, 50]);
   }
   const k = night ? 1 : 0.9;
   rig.point(1, '#ff7a22', L.gen * (night ? 1 : 1.15), 13.5, 1.75, 10.5, 12, true, 1024);
@@ -371,11 +374,15 @@ function darkEra(o, w, h) {
   for (const ex of [6.5, 17.5]) {
     ctx.box('metal', lin('#2e2f31'), 0.5, 0.4, 0.7, ex, 0.3, 20.2);
     ctx.cyl('matte', lin('#050505'), 0.16, 0.16, 0.02, 8, ex, 0.51, 20.3);
-    plume(ctx, ex, 0.7, 20.5, 0.02, 0.62, 8, 0.7, 0.32, [0.16, 0.15, 0.15], 0.5, ex * 3);
+    ctx.box('glow', lin('#ff4a22', 2.6), 0.16, 0.08, 0.06, ex - 0.45, 0.2, 20.36);
+    ctx.box('glow', lin('#ff4a22', 2.6), 0.16, 0.08, 0.06, ex + 0.45, 0.2, 20.36);
+    plume(ctx, ex, 0.7, 20.45, 0.0, 0.26, 20, 0.45, 0.085, [0.13, 0.12, 0.115], 0.42, ex * 3);
+    plume(ctx, ex + 0.1, 0.72, 20.6, 0.01, 0.3, 14, 0.6, 0.1, [0.09, 0.085, 0.08], 0.3, ex * 7 + 1);
   }
   for (const t of map.tracks) {
     const cx = (t.x0 + t.x1) / 2;
-    plume(ctx, cx, 0.1, t.y1 + 0.3, 0, 0.5, 5, 0.9, 0.3, [0.07, 0.06, 0.05], 0.55, cx * 5 + 100);
+    plume(ctx, cx - 0.35, 0.05, t.y1 + 0.1, 0, 0.3, 12, 0.7, 0.1, [0.075, 0.062, 0.05], 0.42, cx * 5 + 100);
+    plume(ctx, cx + 0.4, 0.05, t.y1 + 0.2, 0, 0.34, 10, 0.6, 0.1, [0.075, 0.062, 0.05], 0.36, cx * 5 + 200);
     // side marker lamps so the running tracks can be seen
     for (const z of [3.5, 10.5, 17.5]) ctx.box('glow', lin('#ff9a3a', 2.4), 0.1, 0.06, 0.22, t.x0 < 0 ? t.x1 - 0.02 : t.x0 + 0.02, 0.42, z);
   }
@@ -383,8 +390,8 @@ function darkEra(o, w, h) {
 
   // Lights: no sky at all. Room lamps, the generator, forward lights, small track lamps.
   // A weak warm fill lets the wall tops be seen; the ground is left out of that pass so the outside stays pure black.
-  rig.hemi('#ffd2a0', '#3a2a1c', 0.16);
-  let p = addLamps(rig, BIG_LAMPS, 1, 5);
+  rig.hemi('#ffdcb8', '#5a4634', 0.9);
+  let p = addLamps(rig, BIG_LAMPS, 1, 5, 2.0);
   rig.point(p, '#ff8a30', 10, 13.5, 1.75, 10.5, 9, true, 1024);
   for (const hx of heads) rig.spot(p, '#ffe9bf', 260, [hx, WALL_H + 0.25, 0.9], [hx, GROUND_Y, -3.2], 6.2, 0.62, 0.9, false);
   p += 1;
@@ -393,7 +400,7 @@ function darkEra(o, w, h) {
 
   const made = finish(ctx, rig, mats, ground, view);
   const look = { passes: rig.passes, ...L.lookDark };
-  look.onPass = (pp) => { made.ground.visible = pp !== 0; };
+  look.onPass = (pp) => { made.ground.visible = pp !== 0; if (made.rock) made.rock.visible = pp !== 0; };
   return { scene: rig.scene, camera: cam, look };
 }
 
@@ -463,14 +470,15 @@ function raidSmall(o, w, h) {
   }
   plume(ctx, 5.22, 1.4, 4.78, 0.1, -0.16, 5, 0.45, 0.16, [0.2, 0.2, 0.22], 0.3, 2);
 
+  buildRoofShade(ctx, map);
   rig.hemi(L.nightSky, L.nightGround, L.nightHemi);
-  rig.sun(L.moon, L.moonI, [-9, 22, -12], [10, 4.5], [66, 44]);
+  rig.sun(L.moon, L.moonI, [-12, 17, -11], [10, 4.5], [70, 50]);
   rig.point(1, '#ff7a22', L.gen, 4.5, 1.75, 5.5, 12, true, 1024);
   shots.forEach((s) => rig.point(1, '#ffc978', L.shot, 9.45, 1.7, s.from[2], 8));
   tShots.forEach((t) => rig.point(2, '#ffb45a', L.tflash, t.head[0] + t.u[0] * 0.6, t.head[1] + 0.5, t.head[2] + t.u[1] * 0.6, 9));
   tShots.forEach((t) => rig.spot(2, '#ffe6bd', L.spot, [t.lamp[0], t.lamp[1] + 0.1, t.lamp[2]], [t.target[0], GROUND_Y, t.target[1]], 18, 0.2, 0.8));
-  finish(ctx, rig, mats, ground, view);
-  return { scene: rig.scene, camera: cam, look: { passes: rig.passes, ...L.lookNight } };
+  const { roof } = finish(ctx, rig, mats, ground, view);
+  return { scene: rig.scene, camera: cam, look: { passes: rig.passes, ...L.lookNight, onPass: (pp) => { if (roof) roof.visible = pp === 0; } } };
 }
 
 function placing(which, o, w, h) {
@@ -495,7 +503,7 @@ function placing(which, o, w, h) {
   placementPreview(ctx, map, spot, 9.5, ground);
   buildRoofShade(ctx, map);
   rig.hemi(L.daySky, L.dayGround, L.dayHemi);
-  rig.sun(L.sun, L.sunI, [-7, 24, -9], [16, 10], [66, 44]);
+  rig.sun(L.sun, L.sunI, [-12, 17, -11], [16, 10], [70, 50]);
   const p = addLamps(rig, BIG_LAMPS, 1, 5, 0.8);
   rig.point(p, '#ff8a30', 10, 13.5, 1.75, 10.5, 9, true, 1024);
   const { roof } = finish(ctx, rig, mats, ground, view);

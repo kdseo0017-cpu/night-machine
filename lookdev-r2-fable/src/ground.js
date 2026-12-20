@@ -21,20 +21,20 @@ const fbm = (x, z) => vnoise(x * 0.35, z * 0.35) * 0.55 + vnoise(x * 0.9, z * 0.
 export function makeGround(map, view) {
   const r = rng(5);
   const craters = [];
-  for (let i = 0; i < 26; i++) craters.push({ x: view.x0 + r() * (view.x1 - view.x0), z: view.z0 + r() * (view.z1 - view.z0), rad: 0.7 + r() * 1.6 });
+  for (let i = 0; i < 44; i++) craters.push({ x: view.x0 + r() * (view.x1 - view.x0), z: view.z0 + r() * (view.z1 - view.z0), rad: 0.5 + r() * r() * 2.2 });
   const bx0 = -3, bx1 = map.w + 3, bz0 = -1, bz1 = map.h + 1;
   const nearBase = (x, z, m) => x > bx0 - m && x < bx1 + m && z > bz0 - m && z < bz1 + m;
   const height = (x, z) => {
-    let h = (fbm(x, z) - 0.5) * 0.22;
+    let h = (fbm(x, z) - 0.5) * 0.3 + (vnoise(x * 5.1, z * 5.1) - 0.5) * 0.07;
     for (const c of craters) {
       if (nearBase(c.x, c.z, c.rad)) continue;
       const d = Math.hypot(x - c.x, z - c.z) / c.rad;
-      if (d < 1.25) h += d < 1 ? -0.22 * (1 - d * d) : 0.07 * (1 - (d - 1) / 0.25);
+      if (d < 1.3) h += d < 1 ? -0.3 * (1 - d * d) + 0.09 * d * d : 0.09 * (1 - (d - 1) / 0.3);
     }
     return GROUND_Y + h;
   };
   const shade = (x, z) => {
-    let s = 0.82 + fbm(x + 40, z - 17) * 0.36;
+    let s = 0.74 + fbm(x + 40, z - 17) * 0.4 + vnoise(x * 3.7 + 9, z * 3.7) * 0.16;
     for (const c of craters) {
       if (nearBase(c.x, c.z, c.rad)) continue;
       const d = Math.hypot(x - c.x, z - c.z) / c.rad;
@@ -53,7 +53,7 @@ export function groundMesh(g, view, material) {
   const geo = new THREE.PlaneGeometry(w, d, Math.round(w / step), Math.round(d / step)).rotateX(-Math.PI / 2).translate((view.x0 + view.x1) / 2, 0, (view.z0 + view.z1) / 2);
   const p = geo.attributes.position;
   const col = new Float32Array(p.count * 3);
-  const base = lin('#8a7f76');
+  const base = lin('#88807a');
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
     p.setY(i, g.height(x, z));
@@ -75,11 +75,11 @@ export function groundMesh(g, view, material) {
 
 export function rocks(ctx, g, view, keepClear) {
   const r = rng(77);
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 260; i++) {
     const x = view.x0 + r() * (view.x1 - view.x0), z = view.z0 + r() * (view.z1 - view.z0);
-    const s = 0.08 + r() * r() * 0.3;
+    const s = 0.05 + r() * r() * r() * 0.36;
     if (g.nearBase(x, z, 0.5) || keepClear(x, z)) continue;
     const v = 0.12 + r() * 0.06;
-    ctx.sph('matte', [v, v * 0.9, v * 0.8], s, x, g.height(x, z) + s * 0.25, z, 1 + r() * 0.5, 0.6, 1 + r() * 0.4, r() * 3, 0);
+    ctx.sph('rock', [v, v * 0.9, v * 0.8], s, x, g.height(x, z) + s * 0.25, z, 1 + r() * 0.5, 0.6, 1 + r() * 0.4, r() * 3, 0);
   }
 }

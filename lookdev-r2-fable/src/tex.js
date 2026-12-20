@@ -69,9 +69,9 @@ export function floorAtlas() {
     for (let y = 12; y < CELL; y += 16) g.fillRect(8, y, CELL - 16, 3);
   });
   cell(FLOOR.med, () => {
-    g.fillStyle = '#7fb0cf';
+    g.fillStyle = '#7ba6bf';
     g.fillRect(0, 0, CELL, CELL);
-    g.fillStyle = '#8fc0dc';
+    g.fillStyle = '#8ab4cb';
     g.fillRect(0, 0, 64, 64);
     g.fillRect(64, 64, 64, 64);
     g.strokeStyle = '#5c8fb0';

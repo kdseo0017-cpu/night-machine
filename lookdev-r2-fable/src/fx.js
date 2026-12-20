@@ -103,7 +103,7 @@ export function explosion(ctx, x, y, z, R, seed = 3) {
  */
 export function shellTrail(ctx, from, to, apex, seed = 9) {
   const r = rng(seed);
-  const n = 46;
+  const n = 90;
   const P = (t) => {
     const h = 4 * apex * t * (1 - t);
     return [from[0] + (to[0] - from[0]) * t, 2.2, from[2] + (to[2] - from[2]) * t - h];
@@ -112,7 +112,7 @@ export function shellTrail(ctx, from, to, apex, seed = 9) {
     const t = i / n;
     const p = P(t);
     const age = 1 - t;
-    puff(ctx, p[0] + r.range(-0.05, 0.05) * (1 + age * 3), p[1], p[2] + r.range(-0.05, 0.05) * (1 + age * 3), 0.22 + age * 0.5, [0.32, 0.3, 0.28], 0.32 * (0.25 + 0.75 * t));
+    puff(ctx, p[0] + r.range(-0.05, 0.05) * (1 + age * 3), p[1], p[2] + r.range(-0.05, 0.05) * (1 + age * 3), 0.2 + age * 0.42, [0.3, 0.28, 0.26], 0.26 * (0.2 + 0.8 * t));
   }
   for (let i = 0; i < 14; i++) {
     const t0 = 0.72 + (i / 14) * 0.28, t1 = t0 + 0.02;

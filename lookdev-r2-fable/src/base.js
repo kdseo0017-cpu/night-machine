@@ -73,13 +73,13 @@ export function buildBase(ctx, map, st) {
   // Tracks on both sides.
   for (const t of map.tracks) {
     const w = t.x1 - t.x0, len = t.y1 - t.y0, cx = (t.x0 + t.x1) / 2, cz = (t.y0 + t.y1) / 2;
-    ctx.box('matte', lin('#141416'), w - 0.1, 0.66, len - 0.04, cx, -0.14, cz);
+    ctx.box('matte', lin('#0e0e10'), w - 0.1, 0.66, len - 0.04, cx, -0.14, cz);
     const off = st.moving ? 0.19 : 0;
     for (let z = t.y0 + 0.22 + off; z < t.y1 - 0.15; z += 0.5) {
-      const shade = r() < 0.5 ? '#34353a' : '#2b2c30';
-      ctx.block('metal', lin(shade), w - 0.16, 0.14, 0.38, 0.05, cx, 0.24, z, 0);
+      const shade = r() < 0.5 ? '#4a4744' : '#423f3c';
+      ctx.block('matte', lin(shade), w - 0.16, 0.14, 0.36, 0.07, cx, 0.24, z, 0);
     }
-    for (const sx of [t.x0 + 0.05, t.x1 - 0.05]) ctx.box('metal', lin('#3d3f44'), 0.1, 0.2, len, sx, 0.2, cz);
+    for (const sx of [t.x0 + 0.05, t.x1 - 0.05]) ctx.box('matte', lin('#2c2d31'), 0.1, 0.2, len, sx, 0.2, cz);
   }
 
   // Floors.
@@ -91,6 +91,7 @@ export function buildBase(ctx, map, st) {
     if (c.room === 'bedroom' && (c.x + c.y) % 2) idx = FLOOR.woodB;
     if (c.c === 'D') idx = FLOOR.door;
     if (c.c === 'L') idx = FLOOR.hazard;
+    if (c.room === 'hall' && (c.x === 13 || c.x === 14) && (c.y === 15 || c.y === 16)) idx = FLOOR.corridor;
     floorTile(ctx, idx, c.x, c.y, 0.9 + r() * 0.2);
   }
 
@@ -107,10 +108,17 @@ export function buildBase(ctx, map, st) {
       }
       ctx.block('matte', lin('#3a3936'), 0.9, 0.18, 0.5, 0.12, cx - 0.02, 0.1, cz + 0.2, 0.3);
       ctx.block('matte', lin('#454340'), 0.5, 0.3, 0.4, 0.1, cx + 0.15, 0.15, cz - 0.25, -0.5);
+      // broken stumps left at both ends of the gap
+      ctx.block('wall', [0.3, 0.29, 0.275], 0.95, 0.55, 0.22, 0.06, cx, 0.27, cz - 0.42, 0.06);
+      ctx.block('wall', [0.27, 0.26, 0.25], 0.6, 0.4, 0.2, 0.06, cx - 0.15, 0.2, cz + 0.43, -0.08);
+      ctx.block('wall', [0.33, 0.32, 0.3], 0.3, 0.62, 0.18, 0.05, cx + 0.33, 0.31, cz + 0.44, 0.1);
       continue;
     }
-    const v = 0.215 + r() * 0.05 + (r() < 0.15 ? -0.035 : 0);
-    ctx.block('wall', [v, v * 0.975, v * 0.93], 1.0, WALL_H, 1.0, 0.085, cx, WALL_H / 2, cz, 0);
+    const v = 0.36 + r() * 0.09 + (r() < 0.15 ? -0.06 : 0);
+    const col = [v, v * 0.975, v * 0.93];
+    ctx.box('wall', col, 1.0, WALL_H - 0.08, 1.0, cx, (WALL_H - 0.08) / 2, cz);
+    ctx.block('wall', col, 1.0, 0.08, 1.0, 0.09, cx, WALL_H - 0.04, cz, 0);
+    ctx.block('wall', [v * 1.16, v * 1.13, v * 1.08], 0.7, 0.03, 0.7, 0.03, cx, WALL_H + 0.012, cz, 0);
   }
 
   // Doors: an amber steel panel set into the wall line.
@@ -119,7 +127,7 @@ export function buildBase(ctx, map, st) {
     const alongX = map.isWall(c.x - 1, c.y) || map.isWall(c.x + 1, c.y);
     const ry = alongX ? 0 : Math.PI / 2;
     ctx.place(cx, 0, cz, ry, () => {
-      ctx.block('metal', lin('#9a6a26'), 0.98, 0.82, 0.3, 0.04, 0, 0.41, 0, 0);
+      ctx.block('metal', lin('#c98a2a'), 0.98, 0.82, 0.3, 0.04, 0, 0.41, 0, 0);
       ctx.box('metal', lin('#3b3125'), 0.1, 0.84, 0.34, -0.2, 0.42, 0);
       ctx.box('metal', lin('#3b3125'), 0.1, 0.84, 0.34, 0.2, 0.42, 0);
     });
@@ -134,22 +142,23 @@ export function buildBase(ctx, map, st) {
 
   furniture(ctx, map, st, r, glowIf);
 
-  // Wall lamps: a short bracket from the wall top and a bulb.
+  // Wall lamps: a post on the wall top, an arm, and a bulb hanging under the arm (so nothing shades the floor below it).
   for (const l of st.lamps || []) {
-    limb(ctx, 'metal', lin('#2a2b2d'), [l.wx, WALL_H - 0.02, l.wz], [l.x, l.h - 0.12, l.z], 0.06);
-    ctx.box('metal', lin('#2a2b2d'), 0.16, 0.05, 0.16, l.x, l.h - 0.11, l.z);
-    if (st.lightsOn) ctx.sph('glow', lin(l.bulb || '#ffd9a0', 2.6), 0.08, l.x, l.h - 0.02, l.z);
-    else ctx.sph('matte', lin('#4a4a4c'), 0.08, l.x, l.h - 0.02, l.z);
+    const top = l.h + 0.12;
+    limb(ctx, 'metal', lin('#2a2b2d'), [l.wx, WALL_H - 0.02, l.wz], [l.wx, top, l.wz], 0.06);
+    limb(ctx, 'metal', lin('#2a2b2d'), [l.wx, top, l.wz], [l.x, top, l.z], 0.06);
+    if (st.lightsOn) ctx.sph('glow', lin(l.bulb || '#ffd9a0', 2.6), 0.085, l.x, l.h, l.z);
+    else ctx.sph('matte', lin('#4a4a4c'), 0.085, l.x, l.h, l.z);
   }
 
   // Power lines: generator -> wall tops -> turrets. Orange and glowing only while the lever is down.
-  const lineCol = st.leverDown ? ['glow', lin('#ff6a10', 2.1)] : ['metal', lin('#5a3a22')];
+  const lineCol = st.leverDown ? ['glow', lin('#ff5a0a', 1.7)] : ['metal', lin('#5a3a22')];
   for (const root of map.power || []) {
-    strip(ctx, lineCol[0], lineCol[1], root.stub, st.leverDown ? 0.05 : 0.045, 0.075);
+    strip(ctx, lineCol[0], lineCol[1], root.stub, st.leverDown ? 0.05 : 0.045, 0.1);
     if (root.wall) {
       const last = root.stub[root.stub.length - 1];
-      strip(ctx, lineCol[0], lineCol[1], [[last[0], last[1]], [root.wall[0] + 0.5, root.wall[1] + 0.5]], WALL_H + 0.02, 0.075);
-      for (const [a, b] of powerEdges(map, root.wall)) strip(ctx, lineCol[0], lineCol[1], [[a[0] + 0.5, a[1] + 0.5], [b[0] + 0.5, b[1] + 0.5]], WALL_H + 0.02, 0.075);
+      strip(ctx, lineCol[0], lineCol[1], [[last[0], last[1]], [root.wall[0] + 0.5, root.wall[1] + 0.5]], WALL_H + 0.02, 0.1);
+      for (const [a, b] of powerEdges(map, root.wall)) strip(ctx, lineCol[0], lineCol[1], [[a[0] + 0.5, a[1] + 0.5], [b[0] + 0.5, b[1] + 0.5]], WALL_H + 0.02, 0.1);
     }
   }
 }
@@ -306,20 +315,20 @@ function crate(ctx, c, r, st, glowIf) {
 
 function lever(ctx, cx, cz, st) {
   const down = st.leverDown;
-  ctx.block('metal', lin('#4b5158'), 0.66, 0.24, 0.66, 0.05, cx, 0.12, cz, 0);
-  ctx.box('matte', lin('#0c0d0e'), 0.14, 0.02, 0.48, cx, 0.245, cz);
+  ctx.block('metal', lin('#4b5158'), 0.78, 0.24, 0.78, 0.06, cx, 0.12, cz, 0);
+  ctx.box('matte', lin('#0c0d0e'), 0.16, 0.02, 0.56, cx, 0.245, cz);
   const dir = down ? 1 : -1;
-  const a = [cx, 0.24, cz + dir * 0.08];
-  const b = [cx, 0.62, cz + dir * 0.52];
-  limb(ctx, 'metal', lin('#c9ccd0'), a, b, 0.075);
-  ctx.sph('glow', down ? lin('#ff2a1a', 2.4) : lin('#e0301e', 1.15), 0.125, b[0], b[1], b[2]);
-  ctx.box('glow', down ? lin('#ff3a20', 2.5) : lin('#4dff7a', 1.8), 0.1, 0.03, 0.1, cx + 0.24, 0.25, cz - 0.24);
+  const a = [cx, 0.24, cz + dir * 0.02];
+  const b = [cx, 0.7, cz + dir * 0.62];
+  limb(ctx, 'metal', lin('#d5d8dc'), a, b, 0.1);
+  ctx.sph('glow', down ? lin('#ff2a1a', 2.2) : lin('#e8321e', 1.2), 0.17, b[0], b[1], b[2]);
+  ctx.box('glow', down ? lin('#ff3a20', 2.5) : lin('#4dff7a', 1.8), 0.12, 0.03, 0.12, cx + 0.28, 0.25, cz - 0.28);
 }
 
 function rack(ctx, x0, y, st) {
   const cz = y + 0.5, cx = x0 + 2;
   ctx.box('metal', lin('#4a5863'), 3.94, 0.5, 0.86, cx, 0.25, cz);
-  ctx.box('metal', lin('#39444d'), 3.94, 0.92, 0.1, cx, 0.46, cz - 0.4);
+  ctx.box('metal', lin('#39444d'), 3.94, 0.66, 0.1, cx, 0.33, cz - 0.4);
   for (let i = 0; i <= 4; i++) ctx.box('metal', lin('#2f383f'), 0.07, 0.78, 0.84, Math.min(Math.max(x0 + i, x0 + 0.035), x0 + 3.965), 0.39, cz);
   for (let i = 0; i < 4; i++) {
     const bx = x0 + i + 0.5;
