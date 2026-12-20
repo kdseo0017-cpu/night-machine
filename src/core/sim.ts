@@ -1,8 +1,17 @@
 import type { GameConfig } from '../config';
-import type { CommandType, GameCommand, GameEvent, GameEventBody } from '../sim/types';
+import type { CommandType, GameCommand, GameDerived, GameEvent, GameEventBody } from '../sim/types';
 import { bindRng, hashString } from './rng';
 import { canonicalJson } from './serialize';
 import type { CommandHandler, RunOver, Sim, SimDefinition, StepContext, StepResult, World } from './types';
+
+/**
+ * A rejected command's `type` field as a string, for the event. `String()` throws on an object without a
+ * prototype (`Object.create(null)`; JSON cannot make one, but code can), so objects use
+ * `Object.prototype.toString` instead.
+ */
+function typeName(type: unknown): string {
+  return typeof type === 'object' && type !== null ? Object.prototype.toString.call(type) : String(type);
+}
 
 export function configHash(config: GameConfig): string {
   return hashString(canonicalJson(config)).toString(16).padStart(8, '0');
@@ -21,6 +30,8 @@ export function createSim(def: SimDefinition): Sim {
   const { config } = def;
   const hash = configHash(config);
   const dt = 1 / config.tickRate;
+  // Derived data lives outside the world, per sim and per world object (never saved or hashed).
+  const cache = new WeakMap<World, GameDerived>();
   const ids = new Set<string>();
   for (const s of def.systems) {
     if (ids.has(s.id)) throw new Error(`Duplicate system id: ${s.id}`);
@@ -63,6 +74,9 @@ export function createSim(def: SimDefinition): Sim {
       config,
       dt,
       rng: (stream) => bindRng(world.rng, world.meta.seed, stream),
+      get derived(): GameDerived {
+        return derived(world);
+      },
       emit,
       end,
     };
@@ -70,10 +84,16 @@ export function createSim(def: SimDefinition): Sim {
     // 1. Commands, in order.
     for (const cmd of commands) {
       if (world.over) break;
-      const handler = def.handlers[cmd.type] as CommandHandler<CommandType> | undefined;
+      // Commands may arrive as arbitrary JSON (bots, replayed logs): only a plain object whose `type` is
+      // an own key of the handler table reaches a handler (never an inherited one like 'toString').
+      const type: unknown = typeof cmd === 'object' && cmd !== null ? (cmd as { type?: unknown }).type : undefined;
+      const handler =
+        typeof type === 'string' && Object.prototype.hasOwnProperty.call(def.handlers, type)
+          ? (def.handlers[type as CommandType] as CommandHandler<CommandType>)
+          : undefined;
       if (!handler) {
         result.rejected.push({ command: cmd, reason: 'unknown command' });
-        emit({ type: 'command.rejected', command: cmd.type, reason: 'unknown command' });
+        emit({ type: 'command.rejected', command: typeName(type), reason: 'unknown command' });
         continue;
       }
       const r = handler(ctx, cmd as never);
@@ -101,5 +121,18 @@ export function createSim(def: SimDefinition): Sim {
     return result;
   }
 
-  return { config, configHash: hash, createWorld, step };
+  function derived(world: World): GameDerived {
+    let d = cache.get(world);
+    if (d === undefined) {
+      d = def.derive(world, config);
+      cache.set(world, d);
+    }
+    return d;
+  }
+
+  function dropDerived(world: World): void {
+    cache.delete(world);
+  }
+
+  return { config, configHash: hash, createWorld, step, derived, dropDerived };
 }

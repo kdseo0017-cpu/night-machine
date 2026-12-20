@@ -5,7 +5,28 @@
  *
  * FOUNDATION STATE (2026-12-18): only engine-level settings and the demo journey exist. Game rules are
  * added layer by layer once the director answers the open questions (docs/OPEN_QUESTIONS.md).
+ * 2026-12-19: building records for the base grid (walls, doors, turrets). Properties only, no numbers:
+ * health, costs and work amounts are not decided yet.
  */
+
+/**
+ * A building content record. Systems read these properties, never the record's id. The rules apply only
+ * while the building is intact: a wrecked building is passable, blocks no sight and is no room boundary.
+ */
+export interface BuildingDef {
+  /** 'base' takes the tile; 'mount' attaches on top of a base building whose def is `mountable`. */
+  layer: 'base' | 'mount';
+  /** Walkers cannot enter the tile. */
+  blocksMove: boolean;
+  /** Blocks sight. A door blocks sight only while closed. */
+  blocksSight: boolean;
+  /** The tile is part of a room's wall: rooms do not extend across it. */
+  roomBoundary: boolean;
+  /** Has door state (open/closed, locked). Only 'base' buildings can be doors. */
+  door: boolean;
+  /** A 'mount' building may be attached on top of it. */
+  mountable: boolean;
+}
 
 export interface GameConfig {
   /** Bumped whenever the meaning of saved state changes. Stored in saves and command logs. */
@@ -20,14 +41,36 @@ export interface GameConfig {
     /** Tiles per second at each drive setting. */
     speeds: { stop: number; cruise: number; flank: number };
   };
+  /** Building content by id. */
+  buildings: Record<string, BuildingDef>;
+  map: {
+    /**
+     * Largest width and largest height `debug.map` accepts (a guard against commands that would need
+     * more memory than the machine has, not a game rule). Claude's choice 2026-12-20, docs/OPEN_QUESTIONS.md.
+     */
+    maxSide: number;
+  };
 }
 
 export const defaultConfig: GameConfig = {
-  version: 1,
+  version: 2,
   tickRate: 30,
   journey: {
     length: 600,
     zoneLength: 300,
     speeds: { stop: 0, cruise: 0.5, flank: 0.95 },
+  },
+  // Director decisions 2026-12-19 (docs/DECISIONS.md, "Turrets, walls, doors, wrecks"):
+  buildings: {
+    // One wall type for rooms and defense lines alike. Turrets are built on top of walls.
+    wall: { layer: 'base', blocksMove: true, blocksSight: true, roomBoundary: true, door: false, mountable: true },
+    // Otters pass a door they may open; closed doors block sight, open doors do not. Doors cannot hold a turret.
+    door: { layer: 'base', blocksMove: false, blocksSight: true, roomBoundary: true, door: true, mountable: false },
+    // Sits on a wall; the wall under it already blocks movement and sight.
+    turret: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
+  },
+  map: {
+    // Claude's choice (docs/OPEN_QUESTIONS.md, CMD-R1): 5x the side of the 200 x 200 benchmark map.
+    maxSide: 1000,
   },
 };

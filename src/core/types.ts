@@ -1,5 +1,5 @@
 import type { GameConfig } from '../config';
-import type { CommandType, CommandOf, GameCommand, GameEvent, GameEventBody, GameState } from '../sim/types';
+import type { CommandType, CommandOf, GameCommand, GameDerived, GameEvent, GameEventBody, GameState } from '../sim/types';
 import type { Rng } from './rng';
 
 /**
@@ -55,6 +55,12 @@ export interface StepContext {
   readonly dt: number;
   /** A named random stream. Use one stream per domain ("story", "combat", "crew", ...). */
   rng(stream: string): Rng;
+  /**
+   * Data computed from the world (path grids, room labels, ...). Never saved, never hashed, never part
+   * of the world. Built from the world on first use for each world object, so a fresh, loaded or cloned
+   * world gets its own copy. See `SimDefinition.derive`.
+   */
+  readonly derived: GameDerived;
   /** Record an event for this tick. */
   emit(event: GameEventBody): void;
   /** End the run. Later calls in the same tick are ignored. */
@@ -88,6 +94,13 @@ export interface SimDefinition {
   handlers: CommandHandlers;
   /** Builds the starting state. May draw from rng streams. */
   initialState(ctx: { seed: number; config: GameConfig; rng(stream: string): Rng }): GameState;
+  /**
+   * Builds the derived data of a world from scratch. The engine calls it on the first use of
+   * `ctx.derived` / `Sim.derived` for each world object (a new, loaded or cloned world), and again after
+   * `Sim.dropDerived`. It must only read the world and must not draw random numbers. The game keeps the
+   * derived data up to date itself when it changes the world.
+   */
+  derive(world: World, config: GameConfig): GameDerived;
 }
 
 export interface Sim {
@@ -100,4 +113,11 @@ export interface Sim {
    * Same world + same commands = same result, on every machine.
    */
   step(world: World, commands?: readonly GameCommand[]): StepResult;
+  /**
+   * The derived data of this world (built on first use, then kept outside the world). Tools, tests and
+   * the UI read through it; it never changes the world.
+   */
+  derived(world: World): GameDerived;
+  /** Forgets the derived data of this world; the next use builds it again from the world. */
+  dropDerived(world: World): void;
 }
