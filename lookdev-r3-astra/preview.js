@@ -1,24 +1,28 @@
 import * as T from 'three'
-import {gun} from './actors.js'
-import {hot} from './machine.js'
+import { gun } from './actors.js'
+import { hot } from './parts.js'
 
 // A single instanced overlay made of cells. Edge distances fade only on the visible side.
-export function preview(scene,b,{x,y,allowed,cells}){
-  const visible=new Set(cells.filter(c=>c.visible).map(c=>c.x+','+c.y))
-  const geom=new T.PlaneGeometry()
-  const edges=[],corners=[],hatched=[]
-  for(const c of cells){
-    const outside=(i,j)=>visible.has((c.x+i)+','+(c.y+j))?0:1
-    edges.push(outside(-1,0),outside(1,0),outside(0,1),outside(0,-1))
-    corners.push(outside(-1,1),outside(1,1),outside(-1,-1),outside(1,-1))
-    hatched.push(c.visible?0:1)
+export function preview(scene, b, { x, y, allowed, cells }) {
+  const visible = new Set(cells.filter((c) => c.visible).map((c) => c.x + ',' + c.y))
+  const geom = new T.PlaneGeometry()
+  const edges = [],
+    corners = [],
+    hatched = []
+  for (const c of cells) {
+    const outside = (i, j) => (visible.has(c.x + i + ',' + (c.y + j)) ? 0 : 1)
+    edges.push(outside(-1, 0), outside(1, 0), outside(0, 1), outside(0, -1))
+    corners.push(outside(-1, 1), outside(1, 1), outside(-1, -1), outside(1, -1))
+    hatched.push(c.visible ? 0 : 1)
   }
-  geom.setAttribute('edges',new T.InstancedBufferAttribute(new Float32Array(edges),4))
-  geom.setAttribute('corners',new T.InstancedBufferAttribute(new Float32Array(corners),4))
-  geom.setAttribute('hiddenCell',new T.InstancedBufferAttribute(new Float32Array(hatched),1))
-  const mat=new T.ShaderMaterial({
-    transparent:true,depthTest:false,depthWrite:false,
-    vertexShader:`
+  geom.setAttribute('edges', new T.InstancedBufferAttribute(new Float32Array(edges), 4))
+  geom.setAttribute('corners', new T.InstancedBufferAttribute(new Float32Array(corners), 4))
+  geom.setAttribute('hiddenCell', new T.InstancedBufferAttribute(new Float32Array(hatched), 1))
+  const mat = new T.ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: `
       attribute vec4 edges,corners;
       attribute float hiddenCell;
       varying vec4 sides,diag;
@@ -28,7 +32,7 @@ export function preview(scene,b,{x,y,allowed,cells}){
         sides=edges;diag=corners;p=uv;hatch=hiddenCell;
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
       }`,
-    fragmentShader:`
+    fragmentShader: `
       varying vec4 sides,diag;
       varying float hatch;
       varying vec2 p;
@@ -45,15 +49,22 @@ export function preview(scene,b,{x,y,allowed,cells}){
           float fade=pow(max(0.,1.-dist),3.);
           gl_FragColor=vec4(vec3(1.18),.023+.73*edge+.212*fade);
         }
-      }`
+      }`,
   })
-  const overlay=new T.InstancedMesh(geom,mat,cells.length)
-  overlay.renderOrder=10
-  cells.forEach((c,i)=>overlay.setMatrixAt(i,new T.Matrix4().makeTranslation(c.x,-c.y,1.8)))
+  const overlay = new T.InstancedMesh(geom, mat, cells.length)
+  overlay.renderOrder = 10
+  cells.forEach((c, i) => overlay.setMatrixAt(i, new T.Matrix4().makeTranslation(c.x, -c.y, 1.8)))
   scene.add(overlay)
-  const z=allowed?.859:.076
-  b.put('box','ember',hot(allowed?0x25f675:0xff3031,1.04),x,y,z,.994,.994,.045)
-  b.local(x,y,z+.032,0,()=>{
-    gun(b,{x:0,y:0,kind:'T',a:0,active:false,flash:0,preview:true})
-  },.755)
+  const z = allowed ? 0.859 : 0.076
+  b.put('box', 'ember', hot(allowed ? 0x25f675 : 0xff3031, 1.04), x, y, z, 0.994, 0.994, 0.045)
+  b.local(
+    x,
+    y,
+    z + 0.032,
+    0,
+    () => {
+      gun(b, { x: 0, y: 0, kind: 'T', a: 0, active: false, flash: 0, preview: true })
+    },
+    0.755,
+  )
 }

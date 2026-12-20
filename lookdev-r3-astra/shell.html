@@ -1,18 +1,71 @@
 <!doctype html>
 <html lang="ko">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Night Machine · Astra III</title>
-<style>
-  *{box-sizing:border-box}body{margin:0;background:#000;color:#efeadb;font:14px system-ui}
-  canvas{display:block} nav,output{position:fixed;background:#0b0d10dc;border:1px solid #ffffff27;border-radius:6px}
-  nav{bottom:16px;left:50%;transform:translateX(-50%);display:flex;white-space:nowrap;gap:3px;padding:5px}
-  button{cursor:pointer;background:#282a2e;border:none;border-radius:3px;font:inherit;padding:7px 14px;color:inherit}
-  button:hover,button:focus{background:#454444}button[aria-pressed=true]{color:#ffd794}
-  output{right:12px;top:12px;white-space:pre;padding:10px;font:13px/1.65 monospace}
-  .quiet{opacity:0}nav:hover,nav:focus-within{opacity:1}
-</style>
-<nav><button id="next"></button><button id="breach">벽 1칸 파손</button><button id="play"></button></nav>
-<output hidden></output>
-<script>/* bundle */</script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Night Machine · Astra III</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #000;
+      color: #efeadb;
+      font: 14px system-ui;
+    }
+    canvas {
+      display: block;
+    }
+    nav,
+    output {
+      position: fixed;
+      background: #0b0d10dc;
+      border: 1px solid #ffffff27;
+      border-radius: 6px;
+    }
+    nav {
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      white-space: nowrap;
+      gap: 3px;
+      padding: 5px;
+    }
+    button {
+      cursor: pointer;
+      background: #282a2e;
+      border: none;
+      border-radius: 3px;
+      font: inherit;
+      padding: 7px 14px;
+      color: inherit;
+    }
+    button:hover,
+    button:focus {
+      background: #454444;
+    }
+    button[aria-pressed='true'] {
+      color: #ffd794;
+    }
+    output {
+      right: 12px;
+      top: 12px;
+      white-space: pre;
+      padding: 10px;
+      font: 13px/1.65 monospace;
+    }
+    .quiet {
+      opacity: 0;
+    }
+    nav:hover,
+    nav:focus-within {
+      opacity: 1;
+    }
+  </style>
+  <nav><button id="next"></button><button id="breach">벽 1칸 파손</button><button id="play"></button></nav>
+  <output hidden></output>
+  <script>
+    /* bundle */
+  </script>
 </html>

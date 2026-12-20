@@ -1,10 +1,10 @@
 import * as T from 'three'
 
 // HDR scene → two quarter-size scattering passes → contact shading and film response.
-const vertexShader=`
+const vertexShader = `
 varying vec2 u;
 void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`
-const extract=`
+const extract = `
 uniform sampler2D src;
 uniform vec2 unit;
 varying vec2 u;
@@ -16,7 +16,7 @@ void main(){
   }
   gl_FragColor=vec4(sum*.25,1.);
 }`
-const blur=`
+const blur = `
 uniform sampler2D src;
 uniform vec2 stepUV;
 varying vec2 u;
@@ -29,7 +29,7 @@ void main(){
   }
   gl_FragColor=vec4(sum*.144,1.);
 }`
-const combine=`
+const combine = `
 uniform sampler2D src,glare,depth;
 uniform vec2 pixel;
 varying vec2 u;
@@ -54,44 +54,56 @@ void main(){
   c=mix(12.92*c,1.055*pow(c,vec3(.416667))-.055,step(.0031308,c));
   gl_FragColor=vec4(c+(n-.5)*.016*min(1.,c.g*22.),1.);
 }`
-export function optics(renderer){
-  const target=()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
-  const world=target(),horizontal=target(),glow=target()
-  world.depthBuffer=true
-  world.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
-  world.samples=4
-  const quad=new T.Mesh(new T.PlaneGeometry(2,2)), camera=new T.Camera()
-  quad.frustumCulled=false
-  function pass(fragmentShader,props,defines={}){
-    const uniforms={}
-    for(const [key,value] of Object.entries(props))uniforms[key]={value}
-    return new T.ShaderMaterial({uniforms,defines,vertexShader,fragmentShader,depthTest:false,depthWrite:false})
+export function optics(renderer) {
+  const target = () => new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false })
+  const world = target(),
+    horizontal = target(),
+    glow = target()
+  world.depthBuffer = true
+  world.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType)
+  world.samples = 4
+  const quad = new T.Mesh(new T.PlaneGeometry(2, 2)),
+    camera = new T.Camera()
+  quad.frustumCulled = false
+  function pass(fragmentShader, props, defines = {}) {
+    const uniforms = {}
+    for (const [key, value] of Object.entries(props)) uniforms[key] = { value }
+    return new T.ShaderMaterial({
+      uniforms,
+      defines,
+      vertexShader,
+      fragmentShader,
+      depthTest: false,
+      depthWrite: false,
+    })
   }
-  const dx=new T.Vector2(),dy=new T.Vector2(),pixel=new T.Vector2()
-  const unit=new T.Vector2()
-  const e=pass(extract,{src:world.texture,unit})
-  const a=pass(blur,{src:glow.texture,stepUV:dx})
-  const b=pass(blur,{src:horizontal.texture,stepUV:dy})
-  const c=pass(combine,{src:world.texture,glare:glow.texture,depth:world.depthTexture,pixel})
-  function screen(material,out){
+  const dx = new T.Vector2(),
+    dy = new T.Vector2(),
+    pixel = new T.Vector2()
+  const unit = new T.Vector2()
+  const e = pass(extract, { src: world.texture, unit })
+  const a = pass(blur, { src: glow.texture, stepUV: dx })
+  const b = pass(blur, { src: horizontal.texture, stepUV: dy })
+  const c = pass(combine, { src: world.texture, glare: glow.texture, depth: world.depthTexture, pixel })
+  function screen(material, out) {
     renderer.setRenderTarget(out)
-    quad.material=material
-    renderer.render(quad,camera)
+    quad.material = material
+    renderer.render(quad, camera)
   }
-  return (scene,view)=>{
-    const {width:w,height:h}=renderer.domElement
-    world.setSize(w,h)
-    horizontal.setSize(Math.ceil(w/4),Math.ceil(h/4))
-    glow.setSize(horizontal.width,horizontal.height)
-    dx.set(1/horizontal.width,0)
-    dy.set(0,1/horizontal.height)
-    pixel.set(1/w,1/h)
+  return (scene, view) => {
+    const { width: w, height: h } = renderer.domElement
+    world.setSize(w, h)
+    horizontal.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
+    glow.setSize(horizontal.width, horizontal.height)
+    dx.set(1 / horizontal.width, 0)
+    dy.set(0, 1 / horizontal.height)
+    pixel.set(1 / w, 1 / h)
     renderer.setRenderTarget(world)
-    renderer.render(scene,view)
-    unit.set(1/w,1/h)
-    screen(e,glow)
-    screen(a,horizontal)
-    screen(b,glow)
-    screen(c,null)
+    renderer.render(scene, view)
+    unit.set(1 / w, 1 / h)
+    screen(e, glow)
+    screen(a, horizontal)
+    screen(b, glow)
+    screen(c, null)
   }
 }

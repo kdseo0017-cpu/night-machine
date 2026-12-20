@@ -2,7 +2,18 @@
   "name": "night-machine-look-r3",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs" },
-  "dependencies": { "three": "0.180.0" },
-  "devDependencies": { "esbuild": "0.28.2" }
+  "scripts": {
+    "build": "node build.mjs",
+    "capture": "npm run build && node shots.mjs",
+    "verify": "node verify.mjs",
+    "compare": "node compare.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.56.1",
+    "prettier": "3.6.2"
+  }
 }
