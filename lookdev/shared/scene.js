@@ -166,16 +166,19 @@ export const SCENES = {
   raid: {
     title: '3 Night raid (anchored, lever down)',
     time: 'night', moving: false, roomLights: false, genBoost: true, turretsOn: true, searchlights: true, lever: true,
+    // The main assault comes from the east: power and fire lean that way, the west side is left black.
     autoAim: true,
-    flashes: ['8,0', '8,8', '0,0'],
+    searchOff: ['0,0', '0,8'],
+    aimJitter: { '8,0': 0.12, '8,8': -0.1 },
+    flashes: ['8,0', '8,8'],
     otters: [
       OTTER(7.1, 4.2, 'e', 'combat', 'aim'),
       OTTER(7.0, 6.6, 'e', 'combat', 'aim'),
-      OTTER(2.4, 5.4, 'e', 'combat', 'walk'),
+      OTTER(4.6, 5.4, 'e', 'combat', 'run'),
     ],
     monsters: [
-      MON(12.4, -1.2, 2.7, 'approach'), MON(13.6, 2.6, 3.1, 'approach'), MON(11.8, 10.6, 3.6, 'approach'),
-      MON(15.2, 11.6, 3.5, 'approach'), MON(-3.6, -2.6, 0.6, 'approach'), MON(-4.2, 12.4, -0.6, 'approach'), MON(10.9, 4.6, 3.0, 'dead'),
+      MON(12.6, -0.4, 2.8, 'approach'), MON(14.4, 1.6, 3.0, 'approach'), MON(12.9, 7.9, 3.4, 'approach'),
+      MON(14.8, 10.2, 3.6, 'approach'), MON(16.2, 4.4, 3.14, 'approach'), MON(9.15, 6.5, 3.14, 'cling'), MON(11.2, 3.5, 3.0, 'dead'),
     ],
   },
   raidWide: {
@@ -234,15 +237,17 @@ export const SCENES = {
   },
   swallowBefore: {
     title: '5a Swallowed - before (dark era begins)',
-    time: 'night', moving: true, roomLights: true, genBoost: false, turretsOn: false, searchlights: false, darkFront: 0.45, dusk: true,
+    // The dark has arrived: outside is already black. The monsters still clinging to the hull are solid bodies,
+    // lit by the hull; black ink climbs over them from the outside (swallowed within 3 s).
+    time: 'dark', moving: true, roomLights: true, genBoost: false, turretsOn: false, searchlights: false,
     otters: [
       OTTER(4.5, 3.3, 's', 'work', 'idle'),
       OTTER(2.6, 5.6, 'e', 'work', 'idle'),
       OTTER(6.4, 5.6, 'w', 'work', 'idle'),
     ],
     monsters: [
-      MON(9.15, 3.4, 3.14, 'cling', { swallow: 0.55 }), MON(-0.2, 6.0, 0, 'cling', { swallow: 0.3 }),
-      MON(4.6, 10.1, -1.57, 'approach', { swallow: 0.75 }),
+      MON(9.15, 3.3, 3.14, 'cling', { swallow: 0.35 }), MON(-0.15, 6.2, 0, 'cling', { swallow: 0.6 }),
+      MON(2.6, -0.15, 1.57, 'cling', { swallow: 0.2 }), MON(6.4, 9.15, -1.57, 'cling', { swallow: 0.5 }),
     ],
   },
   swallowAfter: {
@@ -285,7 +290,7 @@ export function resolveScene(sceneName, layoutName = 'block', patch = {}) {
         .sort((p, q) => p.d - q.d)[0];
       if (best) aim = best.a + (s.aimJitter?.[key] ?? 0);
     }
-    return { ...t, key, aim, firing: !!(s.flashes && s.flashes.includes(key)) };
+    return { ...t, key, aim, beam: !(s.searchOff && s.searchOff.includes(key)), firing: !!(s.flashes && s.flashes.includes(key)) };
   });
   const lamps = LAMPS[layoutName].map((l, i) => ({ ...l, on: s.lampOn ? !!s.lampOn[i] : s.roomLights }));
   return { ...s, name: sceneName, layout, turrets, lamps, doorLamps: DOOR_LAMPS[layoutName], otters: s.otters, monsters: s.monsters };

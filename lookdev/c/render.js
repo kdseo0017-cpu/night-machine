@@ -35,7 +35,7 @@ function setup(canvas) {
       float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uSeed) * 43758.5453); }
       void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = (vUv - 0.5) * vec2(1.25, 1.0);
         float v = 1.0 - uVig * pow(clamp(length(d) * 1.1, 0.0, 1.0), 2.4);
-        c.rgb *= v; c.rgb += (h(gl_FragCoord.xy) - 0.5) * uGrain; gl_FragColor = c; }`,
+        c.rgb *= v; float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); c.rgb += (h(gl_FragCoord.xy) - 0.5) * uGrain * smoothstep(0.0, 0.22, l); c.rgb = max(c.rgb, 0.0); gl_FragColor = c; }`,
   });
   composer.addPass(renderPass);
   composer.addPass(bloom);
@@ -69,7 +69,7 @@ export async function render(canvas, sceneName, patch = {}) {
   const groundTex = groundTexture(sc.moving, dark);
   groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
   groundTex.repeat.set(10, 10);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95, metalness: 0, color: dark ? 0x000000 : day ? 0xdce2e8 : 0xffffff }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95, metalness: 0, color: dark ? 0x000000 : day ? 0xdce2e8 : 0x6a6a6a }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(cx, 0, cz);
   ground.receiveShadow = true;
@@ -143,7 +143,7 @@ export async function render(canvas, sceneName, patch = {}) {
   }
   if (!day && !dark) {
     // faint cold sky light so silhouettes outside the walls still read
-    const moon = new THREE.DirectionalLight(0x7f9bc0, sc.dusk ? 3.2 : 1.9);
+    const moon = new THREE.DirectionalLight(0x7f9bc0, sc.dusk ? 3.2 : 1.2);
     moon.position.set(cx - 10, 18, cz - 12); moon.target.position.set(cx, 0, cz);
     scene.add(moon, moon.target);
   }
@@ -188,9 +188,10 @@ export async function render(canvas, sceneName, patch = {}) {
     const tur = M.makeTurret();
     tur.position.set(t.cx, DECK_Y + 0.75, t.cy); tur.scale.setScalar(1.45);
     tur.userData.head.rotation.y = -t.aim;
-    setEmissive(tur, sc.turretsOn || sc.searchlights ? 4 : 0.6, sc.turretsOn || sc.searchlights ? searchColor : 0xff5530);
+    const live = sc.turretsOn || sc.searchlights;
+    setEmissive(tur, live ? (t.beam ? 4 : 1.2) : 0.6, live ? searchColor : 0xff5530);
     scene.add(tur);
-    if (sc.searchlights) {
+    if (sc.searchlights && t.beam) {
       const reach = sc.beamEaten ? 4.5 : 11;
       const ox = t.cx + Math.cos(t.aim) * 0.4, oz = t.cy + Math.sin(t.aim) * 0.4, oy = DECK_Y + 1.35;
       const sp = new THREE.SpotLight(searchColor, sc.beamEaten ? 60 : 140, sc.beamEaten ? reach + 1 : 0, 0.3, 0.65, 1.6);
@@ -219,7 +220,7 @@ export async function render(canvas, sceneName, patch = {}) {
     const ot = M.makeOtter(o.outfit, pose, { serious: !!sc.serious });
     ot.position.set(o.x, DECK_Y + (o.act === 'sleep' ? 0.32 : 0), o.y);
     ot.rotation.y = o.act === 'sleep' ? -Math.PI / 2 : FACE[o.facing];
-    ot.scale.setScalar(2.0); liftMaterials(ot, o.outfit === 'combat' ? 0.3 : 0.1);
+    ot.scale.setScalar(2.0); liftMaterials(ot, o.outfit === 'combat' ? (sc.roomLights ? 0.3 : 0.55) : 0.1);
     setEmissive(ot, 3, 0x60e0ff);
     scene.add(ot);
     if (o.outfit === 'combat' && o.act === 'aim') {

@@ -50,9 +50,9 @@ export async function render(canvas, sceneName, patch = {}) {
   const chars = [...sc.otters.filter((o) => o.act !== 'sleep').map((o) => ({ x: o.x, y: o.y, r: 0.17 })), ...sc.monsters.filter((m) => m.state !== 'dead').map((m) => ({ x: m.x, y: m.y, r: 0.32 }))];
   const deck = { x0: 0, y0: 0, x1: sc.layout.w, y1: sc.layout.h };
   const { canvas: lightBuf, polys } = renderLight(view, sc, lights, {
-    ambient: day ? [132, 140, 152] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [28, 31, 40] : [30, 33, 45],
-    ambientIn: day ? [0, 0, 0] : sc.time === 'dark' ? [28, 31, 40] : [10, 8, 7],
-    deck: sc.time === 'dark' ? { x0: -1.2, y0: -0.9, x1: sc.layout.w + 1.2, y1: sc.layout.h + 0.55 } : deck, chars, softness: 1.6 * dpr, eatNoise: eatNoise(dpr),
+    ambient: day ? [132, 140, 152] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [28, 31, 40] : [5, 6, 9],
+    ambientIn: day ? [0, 0, 0] : sc.time === 'dark' ? [28, 31, 40] : [26, 28, 36],
+    deck: !day ? { x0: -1.2, y0: -0.9, x1: sc.layout.w + 1.2, y1: sc.layout.h + 0.55 } : deck, chars, softness: 1.6 * dpr, eatNoise: eatNoise(dpr),
   });
 
   // 3) Compose
@@ -621,6 +621,20 @@ function drawHaze(out, sc, lights, polys, v, P) {
 function drawEmissive(e, sc, v, P, pal) {
   const S = v.S, dpr = v.W / 1280;
   const glow = (x, y, r, c, a) => { const g = e.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); e.fillStyle = g; e.fillRect(x - r, y - r, 2 * r, 2 * r); };
+  if (sc.time !== 'day') for (const o of sc.otters) {
+    // combat gear reads in an unlit room: helmet rim light, amber shoulder tags, a glint on the gun
+    if (o.outfit !== 'combat' || o.act === 'sleep') continue;
+    const OS = S * 1.8, [ox, oy] = P(o.x, o.y), [fx, fy] = dirVec(o.facing);
+    const hdx = ox + fx * 0.05 * OS, hdy = oy - 0.15 * OS + fy * 0.04 * OS;
+    e.save(); e.lineCap = 'round';
+    e.strokeStyle = 'rgba(150,200,215,0.55)'; e.lineWidth = 0.025 * OS;
+    e.beginPath(); e.arc(hdx, hdy - 0.02 * OS, 0.165 * OS, Math.PI * 1.08, Math.PI * 1.92); e.stroke();
+    e.fillStyle = 'rgba(255,170,60,0.9)';
+    e.fillRect(ox - 0.19 * OS, oy - 0.05 * OS, 0.06 * OS, 0.025 * OS); e.fillRect(ox + 0.13 * OS, oy - 0.05 * OS, 0.06 * OS, 0.025 * OS);
+    e.strokeStyle = 'rgba(170,180,186,0.6)'; e.lineWidth = 0.014 * OS;
+    e.beginPath(); e.moveTo(ox + fx * 0.1 * OS + fy * 0.08 * OS, oy + 0.03 * OS); e.lineTo(ox + fx * 0.4 * OS + fy * 0.08 * OS, oy + 0.03 * OS + fy * 0.4 * OS); e.stroke();
+    e.restore();
+  }
   for (const l of sc.lamps) {
     const [x, y] = P(l.x, l.y);
     if (l.on) { glow(x, y, 0.35 * S, pal.lamp, 0.9); e.fillStyle = '#ffe2b0'; e.beginPath(); e.arc(x, y, 0.06 * S, 0, 7); e.fill(); }
@@ -766,7 +780,7 @@ function drawDark(out, sc, v, P, final = false) {
   out.drawImage(m, 0, 0);
   out.restore();
   // Swallowed monsters: black ink climbing over their bodies.
-  if (sc.darkFront && final) {
+  if (final) {
     for (const mo of sc.monsters) {
       if (!mo.swallow) continue;
       const [x, y] = P(mo.x, mo.y);
@@ -807,10 +821,17 @@ function eatNoise(dpr) {
 // ---------- helpers ----------
 let _grain = null;
 function grain(W, H, amt) {
+  // Film grain, not pixel noise: soft clumps (low-res, smoothly scaled up) under a fine layer. Applied with
+  // 'overlay', so pure black and lit highlights stay clean and only the mid-tones get the grit.
   if (_grain && _grain.width === W) return _grain;
   const c = mk(W, H), g = c.getContext('2d');
-  const img = g.createImageData(W, H), d = img.data, r = rng(42);
-  for (let i = 0; i < d.length; i += 4) { const v = 128 + (r() - 0.5) * 255 * amt * 2; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  const r = rng(42);
+  const lo = mk(W >> 2, H >> 2), lg = lo.getContext('2d'), li = lg.createImageData(W >> 2, H >> 2);
+  for (let i = 0; i < li.data.length; i += 4) { const v = 128 + (r() - 0.5) * 255 * amt * 2.4; li.data[i] = li.data[i + 1] = li.data[i + 2] = v; li.data[i + 3] = 255; }
+  lg.putImageData(li, 0, 0);
+  g.imageSmoothingEnabled = true; g.drawImage(lo, 0, 0, W, H);
+  const img = g.getImageData(0, 0, W, H), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const v = d[i] + (r() - 0.5) * 255 * amt * 0.9; d[i] = d[i + 1] = d[i + 2] = v; }
   g.putImageData(img, 0, 0);
   _grain = c;
   return c;

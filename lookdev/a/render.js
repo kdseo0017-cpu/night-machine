@@ -57,7 +57,7 @@ export async function render(canvas, sceneName, patch = {}) {
     for (let k = 0; k < 34; k++) { const d = (2.6 + Math.sqrt(r()) * 2.8) * S2, an = L.cone.dir + (r() - 0.5) * L.cone.half * 2.4; const s = Math.max(1, (0.25 + r() * 0.5) * S2 * (d / (3 * S2))); t.fillStyle = '#000'; t.fillRect(Math.round(cx + Math.cos(an) * d - s / 2), Math.round(cy + Math.sin(an) * d - s / 2), Math.round(s), Math.round(s)); }
   };
   const { canvas: lc } = renderLight(view, sc, lights, {
-    ambient: day ? [108, 113, 120] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [28, 31, 40] : [32, 36, 48], ambientIn: day ? [12, 10, 8] : sc.time === 'dark' ? [30, 33, 42] : [8, 6, 5], deck: sc.time === 'dark' ? { x0: -0.9, y0: -0.6, x1: sc.layout.w + 0.9, y1: sc.layout.h + 0.4 } : deck, chars, softness: 0, wallLift: 1, eatNoise: eat,
+    ambient: day ? [108, 113, 120] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [28, 31, 40] : [5, 6, 9], ambientIn: day ? [12, 10, 8] : sc.time === 'dark' ? [30, 33, 42] : [26, 28, 36], deck: !day ? { x0: -0.9, y0: -0.6, x1: sc.layout.w + 0.9, y1: sc.layout.h + 0.4 } : deck, chars, softness: 0, wallLift: 1, eatNoise: eat,
   });
   const Ld = lc.getContext('2d').getImageData(0, 0, LW, LH).data;
   // Haze: searchlight beams and light escaping the breach, visible in the air outside.
@@ -97,12 +97,12 @@ export async function render(canvas, sceneName, patch = {}) {
       // vignette + grain
       const dx = (x - LW / 2) / (LW / 2), dy = (y - LH / 2) / (LH / 2);
       const vig = Math.max(0, 1 - 0.55 * Math.pow(Math.min(1, Math.hypot(dx * 0.8, dy)), 2.2));
-      const n = (r() - 0.5) * (day ? 14 : 10);
+      const n = (r() - 0.5) * (day ? 14 : 10) * Math.min(1, (R + G + B) / 90);
       out.d[i] = clamp(R * vig + n); out.d[i + 1] = clamp(G * vig + n); out.d[i + 2] = clamp(B * vig + n); out.d[i + 3] = 255;
     }
   }
   // Swallowed monsters: solid black ink over them (drawn in pixels after light).
-  if (sc.darkFront) inkMonsters(out, sc, P);
+  inkMonsters(out, sc, P);
   if (sc.fog) {
     // Vision-off test: black over everything no otter or turret can see (walls and closed doors block sight).
     const fc = mk(LW, LH), fx = fc.getContext('2d');
@@ -444,6 +444,12 @@ function paintOtter(B, E, o, sc, P) {
     const px = flip ? ox + 11 - i : ox + i;
     B.px(px, oy + j, OCOL[ch]);
     if (ch === 'v') E.add(px, oy + j, [40, 170, 210], 0.9);
+    if (combat && sc.time !== 'day') {
+      // small self-lift so the combat gear reads in an unlit room: helmet rim, face, gun glint, amber shoulder tag
+      const lift = { H: [70, 92, 104], G: [110, 116, 120], g: [50, 54, 56], f: [64, 44, 30], m: [70, 62, 52], d: [40, 28, 20] }[ch];
+      if (lift) E.add(px, oy + j, lift, j <= 2 ? 0.8 : 0.45);
+      if (j === 8 && (i === 1 || i === 10)) E.add(px, oy + j, [255, 160, 50], 0.85);
+    }
   }));
   if (o.act === 'carry' && !combat) { const cx = flip ? ox - 3 : ox + 9; B.rect(cx, oy + 8, 6, 5, K.woodD); B.rect(cx + 1, oy + 9, 4, 3, K.wood); }
   if ((o.act === 'run' || o.act === 'flee')) { const [fx, fy] = dirVec(o.facing); for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) B.px(x - fx * (8 + j) + (fy ? (k - 1) * 3 : 0), y - 4 - fy * (8 + j) + (fx ? (k - 1) * 3 : 0), [200, 200, 190]); }

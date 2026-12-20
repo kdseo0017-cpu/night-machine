@@ -28,6 +28,7 @@ export function sceneLights(sc, pal) {
   }
   if (sc.searchlights) {
     for (const t of sc.turrets) {
+      if (!t.beam) continue;
       const eaten = !!sc.beamEaten;
       L.push({
         x: t.cx + Math.cos(t.aim) * 0.25, y: t.cy + Math.sin(t.aim) * 0.25,
