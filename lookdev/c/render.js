@@ -26,7 +26,7 @@ function setup(canvas) {
   const composer = new EffectComposer(renderer);
   const camera = new THREE.PerspectiveCamera(30, 1280 / 720, 1, 200);
   const renderPass = new RenderPass(new THREE.Scene(), camera);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.55, 0.5, 0.82);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.55, 0.45, 0.9);
   const grade = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, uGrain: { value: 0.07 }, uVig: { value: 0.9 }, uSeed: { value: 1.0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -59,7 +59,7 @@ export async function render(canvas, sceneName, patch = {}) {
   // Camera: top-down, tilted ~20 degrees from vertical toward the south.
   const cx = L.w / 2, cz = L.h / 2;
   const tilt = THREE.MathUtils.degToRad(patch.tilt ?? 20);
-  const dist = L.name === 'block' ? 46 : 60;
+  const dist = L.name === 'block' ? 40 : 34;
   camera.position.set(cx, Math.cos(tilt) * dist, cz + Math.sin(tilt) * dist);
   camera.lookAt(cx, 0, cz + (L.name === 'block' ? 0.2 : 0.4));
   camera.updateProjectionMatrix();
@@ -124,7 +124,7 @@ export async function render(canvas, sceneName, patch = {}) {
   }
 
   // ---- lights ----
-  const hemi = new THREE.HemisphereLight(day ? 0xb8c4cc : 0x30405a, day ? 0x3a352e : 0x0a0806, day ? 2.6 : dark ? 0.12 : sc.dusk ? 1.1 : 0.3);
+  const hemi = new THREE.HemisphereLight(day ? 0xb8c4cc : 0x30405a, day ? 0x3a352e : 0x0a0806, day ? 2.6 : dark ? 0.12 : sc.dusk ? 2.4 : 0.8);
   scene.add(hemi);
   if (day) {
     const sun = new THREE.DirectionalLight(0xc8d2da, 0.9);
@@ -136,7 +136,7 @@ export async function render(canvas, sceneName, patch = {}) {
   }
   if (!day && !dark) {
     // faint cold sky light so silhouettes outside the walls still read
-    const moon = new THREE.DirectionalLight(0x7f9bc0, 0.45);
+    const moon = new THREE.DirectionalLight(0x7f9bc0, 1.0);
     moon.position.set(cx - 10, 18, cz - 12); moon.target.position.set(cx, 0, cz);
     scene.add(moon, moon.target);
   }
@@ -148,18 +148,18 @@ export async function render(canvas, sceneName, patch = {}) {
     setEmissive(fix, l.on ? 2.5 : 0);
     scene.add(fix);
     if (!l.on) continue;
-    const pl = new THREE.PointLight(0xffa860, day ? 6 : 16, sc.breach ? 8 : 5.5, 1.5);
+    const pl = new THREE.PointLight(0xffa860, day ? 5 : 9, sc.breach ? 8 : 5.5, 1.5);
     pl.position.set(l.x, DECK_Y + 1.15, l.y);
     pl.castShadow = true; pl.shadow.mapSize.set(512, 512); pl.shadow.bias = -0.002; pl.shadow.radius = 3;
     scene.add(pl);
   }
   const gen = L.furniture.find((f) => f.kind === 'generator');
   if (gen) {
-    const g = new THREE.PointLight(sc.genBoost ? 0xff6a24 : 0xff8a40, sc.genBoost ? 45 : 7, sc.genBoost ? 8.5 : 3.8, 1.3);
-    g.position.set(gen.x + 0.5, DECK_Y + 1.1, gen.y + 0.5);
+    const g = new THREE.PointLight(sc.genBoost ? 0xff6a24 : 0xff8a40, sc.genBoost ? 26 : 6, sc.genBoost ? 8 : 3.8, 1.3);
+    g.position.set(gen.x + 0.5, DECK_Y + 1.9, gen.y + 0.5);
     g.castShadow = true; g.shadow.mapSize.set(1024, 1024); g.shadow.bias = -0.002;
     scene.add(g);
-    if (genCore) { genCore.emissive = new THREE.Color(0xff6a24); genCore.emissiveIntensity = sc.genBoost ? 6 : 2; }
+    if (genCore) { genCore.emissive = new THREE.Color(0xff6a24); genCore.emissiveIntensity = sc.genBoost ? 3 : 1.4; }
   }
   if (!day) for (const d of sc.doorLamps) {
     const rl = new THREE.PointLight(0xff2a18, sc.alarm ? 3.5 : 1.6, sc.alarm ? 3 : 1.8, 1.5);
@@ -179,14 +179,14 @@ export async function render(canvas, sceneName, patch = {}) {
   // ---- turrets + searchlights ----
   for (const t of sc.turrets) {
     const tur = M.makeTurret();
-    tur.position.set(t.cx, DECK_Y + 0.75, t.cy);
+    tur.position.set(t.cx, DECK_Y + 0.75, t.cy); tur.scale.setScalar(1.45);
     tur.userData.head.rotation.y = -t.aim;
-    setEmissive(tur, sc.turretsOn || sc.searchlights ? 4 : 0, searchColor);
+    setEmissive(tur, sc.turretsOn || sc.searchlights ? 4 : 0.6, sc.turretsOn || sc.searchlights ? searchColor : 0xff5530);
     scene.add(tur);
     if (sc.searchlights) {
-      const reach = sc.beamEaten ? 3.4 : 11;
-      const ox = t.cx + Math.cos(t.aim) * 0.3, oz = t.cy + Math.sin(t.aim) * 0.3, oy = DECK_Y + 1.15;
-      const sp = new THREE.SpotLight(searchColor, sc.beamEaten ? 40 : 140, sc.beamEaten ? reach + 1 : 0, 0.3, 0.65, 1.6);
+      const reach = sc.beamEaten ? 4.5 : 11;
+      const ox = t.cx + Math.cos(t.aim) * 0.4, oz = t.cy + Math.sin(t.aim) * 0.4, oy = DECK_Y + 1.35;
+      const sp = new THREE.SpotLight(searchColor, sc.beamEaten ? 60 : 140, sc.beamEaten ? reach + 1 : 0, 0.3, 0.65, 1.6);
       sp.position.set(ox, oy, oz);
       sp.target.position.set(t.cx + Math.cos(t.aim) * reach, 0, t.cy + Math.sin(t.aim) * reach);
       sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -0.0015; sp.shadow.camera.near = 0.3;
@@ -195,10 +195,10 @@ export async function render(canvas, sceneName, patch = {}) {
     }
     if (t.firing) {
       const mx = t.cx + Math.cos(t.aim) * 0.75, mz = t.cy + Math.sin(t.aim) * 0.75, my = DECK_Y + 1.15;
-      const fl = new THREE.PointLight(0xffe0a0, 25, 5, 1.5);
+      const fl = new THREE.PointLight(0xffe0a0, 9, 3.5, 1.5);
       fl.position.set(mx, my + 0.2, mz);
       scene.add(fl);
-      scene.add(flashMesh(mx, my, mz, t.aim));
+      scene.add(flashMesh(mx, my, mz, t.aim, 0.6));
       const target = nearestMonster(sc, t);
       const len = target ? target.d - 0.4 : 6;
       scene.add(tracer(mx, my, mz, t.aim, 0.9, Math.min(len, 2.6), 0.1), tracer(mx, my, mz, t.aim, 2.4, Math.min(len, 4.2), -0.1));
@@ -212,7 +212,7 @@ export async function render(canvas, sceneName, patch = {}) {
     const ot = M.makeOtter(o.outfit, pose);
     ot.position.set(o.x, DECK_Y + (o.act === 'sleep' ? 0.32 : 0), o.y);
     ot.rotation.y = o.act === 'sleep' ? -Math.PI / 2 : FACE[o.facing];
-    ot.scale.setScalar(1.35);
+    ot.scale.setScalar(2.0); liftMaterials(ot, o.outfit === 'combat' ? 0.3 : 0.1);
     setEmissive(ot, 3, 0x60e0ff);
     scene.add(ot);
     if (o.outfit === 'combat' && o.act === 'aim') {
@@ -228,7 +228,7 @@ export async function render(canvas, sceneName, patch = {}) {
     const inside = m.x > 0 && m.x < L.w && m.y > 0 && m.y < L.h;
     mo.position.set(m.x, inside ? DECK_Y : 0, m.y);
     mo.rotation.y = -m.angle;
-    mo.scale.setScalar(1.25);
+    mo.scale.setScalar(1.8); darkenMonster(mo);
     scene.add(mo);
     if (m.swallow) scene.add(inkBlobs(m));
   }
@@ -239,7 +239,7 @@ export async function render(canvas, sceneName, patch = {}) {
   // ---- post ----
   renderer.toneMappingExposure = day ? 1.35 : 1.15;
   bloom.strength = day ? 0.25 : 0.6;
-  grade.uniforms.uGrain.value = day ? 0.05 : 0.07;
+  grade.uniforms.uGrain.value = day ? 0.07 : 0.14;
   grade.uniforms.uVig.value = day ? 0.5 : 0.85;
   renderPass.scene = scene;
   composer.render();
@@ -247,6 +247,25 @@ export async function render(canvas, sceneName, patch = {}) {
 }
 
 // ---------- helpers ----------
+function darkenMonster(obj) {
+  // Darker, heavier carapace: clone materials and pull the color toward dark red-brown.
+  obj.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    o.material = o.material.clone();
+    o.material.color.lerp(new THREE.Color(0x2c1c18), 0.6);
+  });
+}
+
+function liftMaterials(obj, amount) {
+  // Otters: a touch of self-light (clone materials so shared ones are not changed).
+  obj.traverse((o) => {
+    if (!o.isMesh || !o.material || (obj.userData.emissive ?? []).includes(o.material)) return;
+    o.material = o.material.clone();
+    o.material.emissive = o.material.color.clone();
+    o.material.emissiveIntensity = amount;
+  });
+}
+
 function setEmissive(obj, intensity, color) {
   for (const m of obj.userData.emissive ?? []) {
     if (color !== undefined) m.emissive = new THREE.Color(color);
@@ -351,15 +370,15 @@ function tracer(x, y, z, aim, d0, d1, off) {
 function addBreach(scene, sc) {
   const [bx, by] = sc.breach.split(',').map(Number);
   // Warm room light escaping through the hole: a shadowed spot from inside the room pointing out.
-  const leak = new THREE.SpotLight(0xffa860, 40, 9, 0.75, 0.6, 1.4);
-  leak.position.set(bx - 1.1, DECK_Y + 0.65, by + 0.5);
+  const leak = new THREE.SpotLight(0xffa050, 160, 8.5, 0.62, 0.8, 1.2);
+  leak.position.set(bx - 0.9, DECK_Y + 0.55, by + 0.5);
   leak.target.position.set(bx + 6, 0, by + 0.5);
   leak.castShadow = true; leak.shadow.mapSize.set(1024, 1024); leak.shadow.bias = -0.002;
   scene.add(leak, leak.target);
-  scene.add(beamMesh(bx + 0.6, DECK_Y + 0.5, by + 0.5, 0, 4.5, 0xffa860, false));
+  scene.add(beamMesh(bx + 0.6, DECK_Y + 0.5, by + 0.5, 0, 5, 0xffa860, false), beamMesh(bx + 0.6, DECK_Y + 0.5, by + 0.5, 0, 3, 0xffa860, false));
   // cold dark air pushing in: dark translucent wisps on the deck inside the hole
   const r = rng(5);
-  const wispMat = new THREE.MeshBasicMaterial({ color: 0x05080d, transparent: true, opacity: 0.45, depthWrite: false });
+  const wispMat = new THREE.MeshBasicMaterial({ color: 0x03060b, transparent: true, opacity: 0.6, depthWrite: false });
   for (let i = 0; i < 9; i++) {
     const w = new THREE.Mesh(new THREE.CircleGeometry(0.2 + r() * 0.35, 10), wispMat);
     w.rotation.x = -Math.PI / 2;
@@ -381,13 +400,13 @@ function darkCover(sc) {
   const toPx = (x, z) => [((x - (L.w / 2 - span / 2)) / span) * n, ((z - (L.h / 2 - span / 2)) / span) * n];
   g.globalCompositeOperation = 'destination-out';
   const r = rng(sc.darkFront ? 17 : 21);
-  g.filter = 'blur(3px)';
+  g.filter = sc.darkFront ? 'blur(1px)' : 'blur(3px)';
   g.beginPath();
   if (sc.darkFront) {
     const R = 5 + (1 - sc.darkFront) * 6;
-    for (let i = 0; i <= 120; i++) {
-      const an = (i / 120) * Math.PI * 2;
-      const tendril = Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 2.6;
+    for (let i = 0; i <= 480; i++) {
+      const an = (i / 480) * Math.PI * 2;
+      const tendril = Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 2.6 + Math.pow(Math.max(0, Math.sin(an * 23)), 8) * 1.4 + Math.pow(Math.max(0, Math.sin(an * 41 + 2)), 16) * 1.1;
       const rr = R - tendril - r() * 0.5;
       const [px, py] = toPx(L.w / 2 + Math.cos(an) * rr * 1.25, L.h / 2 + Math.sin(an) * rr * 0.85);
       i ? g.lineTo(px, py) : g.moveTo(px, py);
@@ -404,6 +423,19 @@ function darkCover(sc) {
     pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
   }
   g.closePath(); g.fill();
+  if (sc.beamEaten) {
+    // cut the short searchlight wedges out of the dark, with bitten ends
+    g.filter = 'blur(2px)';
+    for (const t of sc.turrets) {
+      const [ox, oy] = toPx(t.cx, t.cy), len = (4.6 / span) * n;
+      g.beginPath(); g.moveTo(ox, oy); g.arc(ox, oy, len, t.aim - 0.3, t.aim + 0.3); g.closePath(); g.fill();
+    }
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000';
+    for (const t of sc.turrets) {
+      const [ox, oy] = toPx(t.cx, t.cy);
+      for (let k = 0; k < 30; k++) { const d = ((2.4 + Math.sqrt(r()) * 2.4) / span) * n, an = t.aim + (r() - 0.5) * 0.7, s2 = ((0.2 + r() * 0.5) / span) * n * (d / ((3 / span) * n)); g.beginPath(); g.ellipse(ox + Math.cos(an) * d, oy + Math.sin(an) * d, s2, s2 * 0.6, an, 0, 7); g.fill(); }
+    }
+  }
   const tex = new THREE.CanvasTexture(c);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(span, span), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: 0x000000 }));
   m.material.alphaMap = tex; m.material.map = null;
@@ -428,10 +460,11 @@ function inkBlobs(m) {
   const grp = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial({ color: 0x000000 });
   const r = rng(Math.floor(m.x * 10 + m.y * 3));
-  for (let i = 0; i < 12; i++) {
-    const s = (0.12 + r() * 0.3) * m.swallow * 1.5;
+  const toDark = Math.atan2(m.y - 4.5, m.x - 4.5);
+  for (let i = 0; i < 22; i++) {
+    const s = (0.15 + r() * 0.35) * m.swallow * 1.6;
     const b = new THREE.Mesh(new THREE.SphereGeometry(s, 7, 5), mat);
-    const an = r() * Math.PI * 2, d = r() * 0.6;
+    const an = toDark + (r() - 0.5) * 2.4, d = 0.2 + r() * 0.9;
     b.position.set(m.x + Math.cos(an) * d, 0.25 + r() * 0.35, m.y + Math.sin(an) * d);
     grp.add(b);
   }

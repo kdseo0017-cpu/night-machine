@@ -5,7 +5,7 @@ import { sceneLights, renderLight, mk, dirVec } from '../shared/light2d.js';
 
 const LW = 640, LH = 360;
 
-export const PALETTES = { cold: { search: [185, 220, 255] }, warm: { search: [255, 210, 120] } };
+export const PALETTES = { cold: { search: [185, 220, 255] }, warm: { search: [255, 226, 150] } };
 const BASE_PAL = { lamp: [255, 166, 84], gen: [255, 128, 48], genBoost: [255, 100, 32], red: [255, 30, 20], flash: [255, 228, 160], search: [185, 220, 255] };
 
 // Albedo palette (unlit colors).
@@ -19,7 +19,7 @@ const K = {
   stripe: [220, 170, 50], doorC: [120, 124, 126],
   fur: [160, 108, 66], furD: [98, 62, 38], muz: [236, 208, 166], eye: [12, 10, 10],
   work: [244, 160, 48], workD: [170, 100, 26], arm: [96, 136, 148], armD: [46, 72, 82], helm: [64, 92, 102], gun: [28, 30, 32],
-  mon: [156, 148, 138], monD: [58, 52, 50], monP: [208, 198, 184], maw: [30, 14, 12],
+  mon: [92, 74, 66], monD: [40, 32, 30], monP: [176, 160, 140], maw: [24, 10, 8],
   wood: [122, 98, 60], woodD: [70, 54, 32], bedA: [120, 60, 52], bedB: [64, 96, 96], sheet: [200, 192, 176],
   metal: [70, 74, 76], metalHi: [120, 126, 128], gen: [44, 46, 48], genRing: [104, 110, 112], genCore: [160, 90, 48],
   plant: [80, 112, 60], soil: [64, 50, 36], blood: [44, 20, 18],
@@ -27,8 +27,8 @@ const K = {
 
 export async function render(canvas, sceneName, patch = {}) {
   const sc = resolveScene(sceneName, patch.layout ?? 'block', patch);
-  const pal = { ...BASE_PAL, ...(PALETTES[patch.searchColor ?? 'warm']) };
-  const S = sc.layout.name === 'block' ? 16 : 22;
+  const pal = { ...BASE_PAL, ...(PALETTES[patch.searchColor ?? 'cold']) };
+  const S = sc.layout.name === 'block' ? 16 : 18;
   const view = { W: LW, H: LH, S, ox: Math.round((LW - sc.layout.w * S) / 2), oy: Math.round((LH - sc.layout.h * S) / 2) + (sc.layout.name === 'block' ? 0 : 4) };
   const P = (x, y) => [Math.round(view.ox + x * S), Math.round(view.oy + y * S)];
   const A = new Buf(LW, LH);   // albedo
@@ -49,14 +49,14 @@ export async function render(canvas, sceneName, patch = {}) {
   // Light (shared calculation), hard-edged.
   const day = sc.time === 'day';
   const lights = sceneLights(sc, pal);
-  const chars = [...sc.otters.map((o) => ({ x: o.x, y: o.y, r: 0.2 })), ...sc.monsters.filter((m) => m.state !== 'dead').map((m) => ({ x: m.x, y: m.y, r: 0.4 }))];
+  const chars = [...sc.otters.filter((o) => o.act !== 'sleep').map((o) => ({ x: o.x, y: o.y, r: 0.2 })), ...sc.monsters.filter((m) => m.state !== 'dead').map((m) => ({ x: m.x, y: m.y, r: 0.55 }))];
   const deck = { x0: 0, y0: 0, x1: sc.layout.w, y1: sc.layout.h };
   const eat = (t, L, toS, S2) => {
     const r = rng(Math.floor(L.x * 13 + L.y * 7)); const [cx, cy] = toS(L.x, L.y);
-    for (let k = 0; k < 26; k++) { const d = (1.5 + r() * 2.2) * S2, an = L.cone.dir + (r() - 0.5) * L.cone.half * 2.4; const s = Math.max(1, (0.25 + r() * 0.5) * S2 * (d / (3 * S2))); t.fillStyle = '#000'; t.fillRect(Math.round(cx + Math.cos(an) * d - s / 2), Math.round(cy + Math.sin(an) * d - s / 2), Math.round(s), Math.round(s)); }
+    for (let k = 0; k < 34; k++) { const d = (2.6 + Math.sqrt(r()) * 2.8) * S2, an = L.cone.dir + (r() - 0.5) * L.cone.half * 2.4; const s = Math.max(1, (0.25 + r() * 0.5) * S2 * (d / (3 * S2))); t.fillStyle = '#000'; t.fillRect(Math.round(cx + Math.cos(an) * d - s / 2), Math.round(cy + Math.sin(an) * d - s / 2), Math.round(s), Math.round(s)); }
   };
   const { canvas: lc } = renderLight(view, sc, lights, {
-    ambient: day ? [124, 128, 136] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [52, 56, 66] : [10, 12, 18], ambientIn: day ? [16, 14, 10] : [8, 6, 5], deck, chars, softness: 0, wallLift: 1, eatNoise: eat,
+    ambient: day ? [82, 90, 102] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [40, 44, 54] : [22, 25, 33], ambientIn: day ? [12, 10, 8] : sc.time === 'dark' ? [20, 16, 12] : [8, 6, 5], deck: sc.time === 'dark' ? { x0: -0.9, y0: -0.6, x1: sc.layout.w + 0.9, y1: sc.layout.h + 0.4 } : deck, chars, softness: 0, wallLift: 1, eatNoise: eat,
   });
   const Ld = lc.getContext('2d').getImageData(0, 0, LW, LH).data;
   // Haze: searchlight beams and light escaping the breach, visible in the air outside.
@@ -68,11 +68,12 @@ export async function render(canvas, sceneName, patch = {}) {
   const out = new Buf(LW, LH);
   const r = rng(1234);
   const dark = darkMask(sc, view, P);
-  const bands = 7;
+  const draft = sc.breach ? draftMask(sc, view, P) : null;
+  const bands = 9;
   for (let y = 0; y < LH; y++) {
     for (let x = 0; x < LW; x++) {
       const i = (y * LW + x) * 4;
-      const th = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+      const th = 0.5 + ((BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5) * 0.55;
       const q = (v) => Math.min(bands, Math.floor((v / 255) * bands + th)) / bands;
       let lr = q(Ld[i]), lg = q(Ld[i + 1]), lb = q(Ld[i + 2]);
       const boost = 1.45;
@@ -80,12 +81,14 @@ export async function render(canvas, sceneName, patch = {}) {
       // haze outside the deck
       const outside = x < view.ox || x >= view.ox + sc.layout.w * S || y < view.oy || y >= view.oy + sc.layout.h * S;
       if (outside) {
-        const hz = 0.16;
+        const hz = sc.breach ? 0.85 : sc.beamEaten ? 0.35 : 0.16;
         const hq = (v) => (Math.floor((v / 255) * 4 + th) / 4) * 255 * hz;
         R += hq(Hd[i]); G += hq(Hd[i + 1]); B += hq(Hd[i + 2]);
       }
+      if (draft) { const f = draft[y * LW + x]; R *= f; G *= f; B *= f * (0.75 + 0.25 * f); }
       R += E.d[i]; G += E.d[i + 1]; B += E.d[i + 2];
-      const dm = dark[y * LW + x];
+      let dm = dark[y * LW + x];
+      if (sc.beamEaten && dm > 0) dm = Math.max(0, dm - (Hd[i] + Hd[i + 2]) / 255 * 1.6);
       if (dm > 0) {
         const keep = 1 - dm;
         R *= keep; G *= keep; B *= keep;
@@ -221,7 +224,7 @@ function walkPath(path, P, cb) {
 function paintConduits(B, E, sc, P) {
   const { def, home } = conduitPaths(sc);
   for (const p of [...def, ...home]) walkPath(p, P, (x, y) => { B.px(x, y, K.metal); B.px(x + 1, y, K.k); B.px(x, y + 1, K.k); });
-  if (sc.genBoost) for (const p of def) walkPath(p, P, (x, y, i) => { E.add(x, y, [255, 120, 40], i % 4 === 0 ? 1 : 0.65); });
+  if (sc.genBoost) for (const p of def) walkPath(p, P, (x, y, i) => { if (i % 6 < 2) E.add(x, y, [255, 120, 40], 0.8); });
   else if (sc.roomLights && sc.time !== 'day') for (const p of home) walkPath(p, P, (x, y, i) => { if (i % 3 === 0) E.add(x, y, [255, 140, 60], 0.35); });
 }
 
@@ -232,10 +235,16 @@ function paintWalls(B, E, sc, v, P) {
   for (const t of L.tiles) {
     const [x, y] = P(t.x, t.y);
     if (t.kind === 'wreck') {
-      B.rect(x, y, S, S, K.floorLo);
+      B.rect(x, y, S, S, [18, 16, 16]);
       const r = rng(t.x * 7 + t.y);
-      for (let k = 0; k < 14; k++) { const cx = x + r() * S, cy = y + r() * S, s = 1 + r() * 3; stamp(B, cx, cy, r() * 3, s + 1, (u, w) => (Math.abs(u) + Math.abs(w) * 1.6 < s ? (r() < 0.5 ? K.wallMid : K.wall) : null)); }
-      for (let k = 0; k < 4; k++) { let px = x + r() * S, py = y + r() * S; for (let j = 0; j < 6; j++) { B.px(px, py, [138, 90, 58]); px += (r() - 0.3) * 2; py += r() - 0.5; } }
+      // stumps of the wall on the connected sides
+      const up = isW(t.x, t.y - 1), dn = isW(t.x, t.y + 1);
+      if (up) { B.rect(x, y, S, 4, K.wallMid); for (let i = 0; i < S; i += 2) B.rect(x + i, y + 4, 2, 1 + (r() * 3 | 0), K.wallMid); }
+      if (dn) { B.rect(x, y + S - 4, S, 4, K.wallMid); for (let i = 0; i < S; i += 2) B.rect(x + i, y + S - 5 - (r() * 3 | 0), 2, 2, K.wallMid); }
+      // torn plates bent outward (east), rubble
+      for (let k = 0; k < 6; k++) { const px = x + S - 3 + (r() * 9 | 0), py = y + 2 + (r() * (S - 4) | 0); B.rect(px, py, 2 + (r() * 3 | 0), 1 + (r() * 2 | 0), r() < 0.5 ? K.wall : K.wallLo); }
+      for (let k = 0; k < 10; k++) { const px = x + (r() * S | 0), py = y + 4 + (r() * (S - 8) | 0); B.px(px, py, r() < 0.5 ? K.wallMid : K.floorLo); }
+      for (let k = 0; k < 3; k++) { let px = x + 4 + r() * 8, py = y + 4 + r() * 8; for (let j = 0; j < 7; j++) { B.px(px, py, [150, 96, 60]); px += 1; py += (r() - 0.5) * 2; } }
       continue;
     }
     if (t.kind === 'door') {
@@ -269,6 +278,7 @@ function paintFurniture(B, E, sc, v, P) {
   const S = v.S;
   const combat = sc.otters.filter((o) => o.outfit === 'combat').length;
   for (const f of sc.layout.furniture) {
+    if (f.kind === 'rack' && sc.time !== 'day') { const [rx, ry] = P(f.x, f.y); for (let k = 0; k < f.h; k++) { E.add(rx + 13, ry + k * S + 2, [80, 230, 120], 1); E.add(rx + 13, ry + k * S + 3, [80, 230, 120], 0.6); } }
     const [x, y] = P(f.x, f.y);
     const w = f.w * S, h = f.h * S;
     for (let j = 2; j <= h; j++) B.shade(x + w - 1, y + j, 0.6);
@@ -300,10 +310,11 @@ function paintFurniture(B, E, sc, v, P) {
       const hanging = Math.max(0, f.h - 1 - combat);
       for (let k = 0; k < f.h; k++) {
         const sy = y + k * S;
-        for (let i = 2; i < w - 2; i++) B.px(x + i, sy + 1, K.metalHi);
+        for (let i = 1; i < w - 1; i++) { B.px(x + i, sy, K.k); B.px(x + i, sy + 1, K.metalHi); }
         if (k < hanging) {
-          B.rect(x + 5, sy + 7, 6, 7, K.arm); B.rect(x + 5, sy + 7, 6, 1, [140, 180, 190]); B.rect(x + 4, sy + 7, 1, 4, K.armD); B.rect(x + 11, sy + 7, 1, 4, K.armD);
-          B.rect(x + 6, sy + 3, 4, 4, K.helm); B.rect(x + 6, sy + 5, 4, 1, [70, 120, 130]);
+          B.rect(x + 4, sy + 7, 8, 7, K.k); B.rect(x + 5, sy + 8, 6, 5, K.arm); B.rect(x + 5, sy + 8, 6, 1, [150, 190, 200]); B.rect(x + 4, sy + 8, 1, 3, K.armD); B.rect(x + 11, sy + 8, 1, 3, K.armD);
+          B.rect(x + 5, sy + 2, 6, 5, K.k); B.rect(x + 6, sy + 3, 4, 3, K.helm); B.rect(x + 6, sy + 5, 4, 1, [60, 200, 230]);
+          for (let j = 0; j < 8; j++) B.px(x + 12 - (j >> 1), sy + 6 + j, K.gun);
         } else B.rect(x + 7, sy + 3, 2, 3, K.metalHi);
       }
     } else if (f.kind === 'crate') {
@@ -321,14 +332,20 @@ function paintFurniture(B, E, sc, v, P) {
 
 function paintTurret(B, E, t, sc, v, P, pal) {
   const [x, y] = P(t.cx, t.cy);
-  for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) if ((i - 4) ** 2 + (j - 4) ** 2 < 20) B.shade(x - 2 + i, y - 1 + j, 0.55);
-  stamp(B, x, y, 0, 8, (u, w) => (Math.max(Math.abs(u), Math.abs(w), (Math.abs(u) + Math.abs(w)) * 0.72) < 6.5 ? (u + w < -4 ? K.metalHi : K.metal) : null));
-  stamp(B, x, y, t.aim, 13, (u, w) => {
-    if (u > 2 && u < 11 && (Math.abs(w - 2) < 1 || Math.abs(w + 2) < 1)) return K.gun;
-    if (u > -4 && u < 4 && Math.abs(w) < 3.6) return u > 2.2 && Math.abs(w) < 1.2 ? (sc.turretsOn || sc.searchlights ? [230, 240, 255] : K.k) : (w < -2 ? K.metalHi : K.wallMid);
+  for (let j = 0; j < 13; j++) for (let i = 0; i < 13; i++) if ((i - 6) ** 2 + (j - 6) ** 2 < 40) B.shade(x - 4 + i, y - 2 + j, 0.5);
+  // base ring standing on the wall
+  stamp(B, x, y, 0, 10, (u, w) => { const d = Math.hypot(u, w); return d < 8.6 ? (d > 6.8 ? (u + w < 0 ? K.metalHi : K.metal) : (d > 5.6 ? K.k : K.wallMid)) : null; });
+  stamp(B, x, y, t.aim, 17, (u, w) => {
+    if (u > 3 && u < 15 && (Math.abs(w - 2.6) < 1.1 || Math.abs(w + 2.6) < 1.1)) return u > 13 ? K.k : K.gun;
+    if (u > -5 && u < 5 && Math.abs(w) < 4.6) {
+      if (u > 3 && Math.abs(w) < 1.4) return sc.turretsOn || sc.searchlights ? [230, 240, 255] : [60, 64, 66];
+      if (u < -3.5 && w > 2) return K.stripe;
+      return w < -3 ? K.metalHi : K.wallMid;
+    }
     return null;
   });
-  if (sc.turretsOn || sc.searchlights) { const lx = x + Math.cos(t.aim) * 3, ly = y + Math.sin(t.aim) * 3; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) E.add(lx + i, ly + j, pal.search, i === 0 && j === 0 ? 1 : 0.5); }
+  if (sc.turretsOn || sc.searchlights) { const lx = x + Math.cos(t.aim) * 4, ly = y + Math.sin(t.aim) * 4; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) E.add(lx + i, ly + j, pal.search, i === 0 && j === 0 ? 1 : 0.5); }
+  else if (sc.time !== 'day') E.add(x - Math.cos(t.aim) * 3, y - Math.sin(t.aim) * 3, [255, 80, 40], 0.8);
 }
 
 // ---------- characters ----------
@@ -363,8 +380,8 @@ const OTTER_WORK_BACK = [
   '..kdk.dkdk..',
 ];
 const OTTER_COMBAT = [
-  '..kkkkkkkk..',
-  '.kHHHHHHHHk.',
+  'kk.kkkkkk.kk',
+  'kdkHHHHHHkdk',
   'kHHHHHHHHHHk',
   'kHvvvvvvvvHk',
   'kffeffffeffk',
@@ -372,14 +389,14 @@ const OTTER_COMBAT = [
   '.kfmmkkmmfk.',
   '.kkffmmffkk.',
   'kAaaAaaAaaAk',
-  'kgggggggggggggg',
+  'kgGGGGGGGGGGGGG',
   'kfaaaaaaaafk',
   '.kAaaaaaaAk.',
   '..kAk..kAk..',
 ];
 const OTTER_COMBAT_BACK = [
-  '..kkkkkkkk..',
-  '.kHHHHHHHHk.',
+  'kk.kkkkkk.kk',
+  'kdkHHHHHHkdk',
   'kHHHHHHHHHHk',
   'kHHHHHHHHHHk',
   'kHHHHHHHHHHk',
@@ -392,7 +409,7 @@ const OTTER_COMBAT_BACK = [
   '.kAaadkaaAk.',
   '..kAk.dkAk..',
 ];
-const OCOL = { k: K.k, f: K.fur, d: K.furD, m: K.muz, e: K.eye, o: K.work, O: K.workD, H: K.helm, v: [60, 200, 230], a: K.arm, A: K.armD, g: K.gun };
+const OCOL = { G: [120, 128, 132], k: K.k, f: K.fur, d: K.furD, m: K.muz, e: K.eye, o: K.work, O: K.workD, H: K.helm, v: [60, 200, 230], a: K.arm, A: K.armD, g: K.gun };
 
 function paintOtter(B, E, o, sc, P) {
   let [x, y] = P(o.x, o.y);
@@ -424,7 +441,7 @@ function paintOtter(B, E, o, sc, P) {
 
 function paintMonster(B, m, sc, v, P) {
   const [x, y] = P(m.x, m.y);
-  const S = v.S * 1.35;
+  const S = v.S * 1.6;
   const dead = m.state === 'dead';
   if (dead) for (let j = -7; j <= 7; j++) for (let i = -10; i <= 10; i++) if ((i / 10) ** 2 + (j / 7) ** 2 < 1) B.px(x + i, y + j, K.blood);
   for (let j = -4; j <= 4; j++) for (let i = -11; i <= 11; i++) if ((i / 11) ** 2 + (j / 4) ** 2 < 1) B.shade(x + i + 2, y + j + 3, 0.5);
@@ -441,7 +458,7 @@ function paintMonster(B, m, sc, v, P) {
     for (const [cu, r0] of [[-0.42, 0.13], [-0.2, 0.17], [0.06, 0.2], [0.3, 0.15]]) {
       if (inEl(u, w, cu * S, 0, r0 * 1.25 * S, r0 * S)) return inEl(u, w, cu * S - 1, -1, r0 * 0.8 * S, r0 * 0.45 * S) ? K.monP : K.mon;
     }
-    for (const [a, b, c, d, wd] of legs) if (segDist(u, w, a, b, c, d) < wd) return K.monD;
+    for (const [a, b, c, d, wd] of legs) if (segDist(u, w, a, b, c, d) < wd) return m.swallow && Math.hypot(u, w) > S * (1.15 - m.swallow) ? K.k : K.monD;
     return null;
   });
 }
@@ -489,15 +506,15 @@ function darkMask(sc, v, P) {
     const bite = new Float32Array(720).map(() => r());
     for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
       const dx = (x - cx) / 1.25, dy = (y - cy) / 0.85, an = Math.atan2(dy, dx);
-      const tendril = Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 2.4 * v.S;
+      const tendril = Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 2.4 * v.S + Math.pow(Math.max(0, Math.sin(an * 23)), 8) * 1.4 * v.S + Math.pow(Math.max(0, Math.sin(an * 41 + 2)), 16) * 1.0 * v.S;
       const rr = R - tendril - bite[Math.floor(((an + Math.PI) / (Math.PI * 2)) * 719)] * 4;
       const d = Math.hypot(dx, dy) - rr;
-      m[y * LW + x] = d > 0 ? 1 : d > -6 ? (((x + y) & 1) ? 0.85 : 0.5) : 0;
+      m[y * LW + x] = d > 0 ? 1 : d > -2 ? 0.9 : 0;
     }
     return m;
   }
   const [x0, y0] = P(-1.22, -0.95), [x1, y1] = P(L.w + 1.22, L.h + 0.6);
-  const bitesX = new Float32Array(LW).map(() => r() * 4), bitesY = new Float32Array(LH).map(() => r() * 4);
+  const bitesX = new Float32Array(LW).map(() => r() * 7), bitesY = new Float32Array(LH).map(() => r() * 7);
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
     const inside = x >= x0 + bitesY[y] && x < x1 - bitesY[(y * 7) % LH] && y >= y0 + bitesX[x] && y < y1 - bitesX[(x * 5) % LW];
     m[y * LW + x] = inside ? 0 : 1;
@@ -509,10 +526,27 @@ function inkMonsters(out, sc, P) {
   for (const mo of sc.monsters) {
     if (!mo.swallow) continue;
     const [x, y] = P(mo.x, mo.y); const r = rng(Math.floor(mo.x * 10 + mo.y * 3));
-    for (let k = 0; k < 16; k++) {
-      const an = r() * Math.PI * 2, d = r() * 9, s = (2 + r() * 5) * mo.swallow * 1.4;
+    for (let k = 0; k < 26; k++) {
+      const toDark = Math.atan2(y - LH / 2, x - LW / 2); const an = toDark + (r() - 0.5) * 2.4, d = 3 + r() * 10, s = (2 + r() * 5) * mo.swallow * 1.6;
       const cx = x + Math.cos(an) * d, cy = y + Math.sin(an) * d;
       for (let j = -s; j <= s; j++) for (let i = -s; i <= s; i++) if (i * i + j * j < s * s) { const px = Math.round(cx + i), py = Math.round(cy + j); if (px >= 0 && py >= 0 && px < LW && py < LH) { const q = (py * LW + px) * 4; out.d[q] = out.d[q + 1] = out.d[q + 2] = 0; } }
     }
   }
+}
+
+// Cold outside dark pushing into the room through the breach: a ragged tongue of shadow on the floor.
+function draftMask(sc, v, P) {
+  const m = new Float32Array(LW * LH).fill(1);
+  const [bx, by] = sc.breach.split(',').map(Number);
+  const [x0, y0] = P(bx, by + 0.5);
+  const r = rng(19);
+  const wob = new Float32Array(64).map(() => r());
+  for (let y = y0 - 26; y < y0 + 26; y++) for (let x = x0 - 34; x < x0 + 1; x++) {
+    if (x < 0 || y < 0 || x >= LW || y >= LH) continue;
+    const dx = (x0 - x) / 30, dy = (y - y0) / 20;
+    const w = 0.55 + 0.45 * wob[(Math.floor(dy * 16) + 32) & 63];
+    const d = Math.hypot(dx * 0.9, dy / w);
+    if (d < 1) m[y * LW + x] = Math.min(1, 0.2 + 0.8 * d * d);
+  }
+  return m;
 }

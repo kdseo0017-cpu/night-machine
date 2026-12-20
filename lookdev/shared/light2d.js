@@ -8,12 +8,12 @@ export function sceneLights(sc, pal) {
   const L = [];
   const night = sc.time !== 'day';
   for (const l of sc.lamps) {
-    if (l.on) L.push({ x: l.x, y: l.y, color: pal.lamp, intensity: pal.lampI ?? 1.0, radius: sc.breach ? 5.5 : 3.8, kind: 'lamp' });
+    if (l.on) L.push({ x: l.x, y: l.y, color: pal.lamp, intensity: pal.lampI ?? 1.0, radius: sc.breach && l.room === 'workshop' ? 7.5 : 3.8, kind: 'lamp' });
   }
   const gen = sc.layout.furniture.find((f) => f.kind === 'generator');
   if (gen) {
     const gx = gen.x + 0.5, gy = gen.y + 0.5;
-    if (sc.genBoost) L.push({ x: gx, y: gy, color: pal.genBoost, intensity: 1.35, radius: 5.2, kind: 'gen', ignore: [gen.x, gen.y] });
+    if (sc.genBoost) L.push({ x: gx, y: gy, color: pal.genBoost, intensity: 1.5, radius: 4.2, kind: 'gen', falloff: 'steep', ignore: [gen.x, gen.y] });
     else L.push({ x: gx, y: gy, color: pal.gen, intensity: 0.55, radius: 2.4, kind: 'gen', ignore: [gen.x, gen.y] });
   }
   if (night) {
@@ -24,7 +24,7 @@ export function sceneLights(sc, pal) {
       const eaten = !!sc.beamEaten;
       L.push({
         x: t.cx + Math.cos(t.aim) * 0.25, y: t.cy + Math.sin(t.aim) * 0.25,
-        color: pal.search, intensity: eaten ? 0.9 : 1.15, radius: eaten ? 3.4 : 10.5,
+        color: pal.search, intensity: eaten ? 1.0 : 1.15, radius: eaten ? 5.2 : 10.5,
         cone: { dir: t.aim, half: 0.30, soft: 0.07 }, kind: 'search', eaten, ignore: [t.x, t.y],
       });
     }
@@ -34,7 +34,7 @@ export function sceneLights(sc, pal) {
   }
   for (const t of sc.turrets) {
     if (!t.firing) continue;
-    L.push({ x: t.cx + Math.cos(t.aim) * 0.7, y: t.cy + Math.sin(t.aim) * 0.7, color: pal.flash, intensity: 1.7, radius: 3.4, kind: 'flash', ignore: [t.x, t.y] });
+    L.push({ x: t.cx + Math.cos(t.aim) * 0.7, y: t.cy + Math.sin(t.aim) * 0.7, color: pal.flash, intensity: 1.4, radius: 2.4, kind: 'flash', ignore: [t.x, t.y] });
   }
   for (const o of sc.otters) {
     if (o.outfit === 'combat' && o.act === 'aim') L.push({ x: o.x + dirVec(o.facing)[0] * 0.55, y: o.y + dirVec(o.facing)[1] * 0.55, color: pal.flash, intensity: 0.9, radius: 1.6, kind: 'flash' });
@@ -175,6 +175,12 @@ export function renderLight(view, sc, lights, opts = {}) {
       g.addColorStop(0.3, rgba(c, 0.55 * I));
       g.addColorStop(0.62, rgba(c, 0.12 * I));
       g.addColorStop(1, rgba(c, 0));
+    } else if (L.falloff === 'steep') {
+      g.addColorStop(0, rgba(c, 1));
+      g.addColorStop(0.12, rgba(c, 0.95));
+      g.addColorStop(0.35, rgba(c, 0.42));
+      g.addColorStop(0.65, rgba(c, 0.1));
+      g.addColorStop(1, rgba(c, 0));
     } else {
       g.addColorStop(0, rgba(c, Math.min(1, I)));
       g.addColorStop(0.18, rgba(c, Math.min(1, 0.8 * I)));
@@ -185,6 +191,21 @@ export function renderLight(view, sc, lights, opts = {}) {
     t.fillStyle = g;
     t.fillRect(cx - r, cy - r, r * 2, r * 2);
     t.restore();
+    if (chars.length && (L.kind === 'search' || L.kind === 'flash' || L.kind === 'lamp' || L.kind === 'gen')) {
+      // Characters catch the light on their own body; only the ground behind them is shadowed.
+      const poly0 = visibility(L.x, L.y, L.radius, tileSegments(sc.layout, L.ignore), L.cone);
+      t.save();
+      t.beginPath();
+      poly0.forEach(([x, y], i) => { const [sx, sy] = toS(x, y); i ? t.lineTo(sx, sy) : t.moveTo(sx, sy); });
+      t.closePath();
+      t.clip();
+      t.beginPath();
+      for (const c2 of chars) { const [sx, sy] = toS(c2.x, c2.y); t.moveTo(sx + c2.r * 1.9 * S, sy); t.arc(sx, sy, c2.r * 1.9 * S, 0, Math.PI * 2); }
+      t.clip();
+      t.fillStyle = g;
+      t.fillRect(cx - r, cy - r, r * 2, r * 2);
+      t.restore();
+    }
     if (L.cone) {
       // Soft cone edges: keep only the wedge, with a conic alpha ramp.
       const { dir, half, soft } = L.cone;

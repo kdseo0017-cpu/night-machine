@@ -178,6 +178,25 @@ export const SCENES = {
       MON(15.2, 11.6, 3.5, 'approach'), MON(-3.6, -2.6, 0.6, 'approach'), MON(-4.2, 12.4, -0.6, 'approach'), MON(10.9, 4.6, 3.0, 'dead'),
     ],
   },
+  raidWide: {
+    title: 'Extra: wide base night raid',
+    time: 'night', moving: false, roomLights: false, genBoost: true, turretsOn: true, searchlights: true, lever: true,
+    autoAim: true,
+    flashes: ['16,0', '0,12', '9,0'],
+    otters: [
+      OTTER(3.4, 8.6, 'e', 'combat', 'walk'),
+      OTTER(6.6, 6.5, 'n', 'combat', 'aim'),
+      OTTER(10.4, 6.4, 'e', 'combat', 'aim'),
+      OTTER(13.5, 10.4, 'e', 'combat', 'aim'),
+      OTTER(8.5, 10.6, 's', 'combat', 'run'),
+      OTTER(2.6, 5.5, 'w', 'combat', 'aim'),
+    ],
+    monsters: [
+      MON(5.2, -1.6, 1.4, 'approach'), MON(12.4, -2.3, 1.9, 'approach'), MON(19.6, 3.8, 3.0, 'approach'),
+      MON(19.2, 9.6, 3.3, 'approach'), MON(11.2, 14.9, -1.7, 'approach'), MON(-2.6, 6.8, 0.1, 'approach'),
+      MON(-3.1, 11.6, -0.4, 'approach'), MON(18.1, 6.6, 3.0, 'dead'),
+    ],
+  },
   breach: {
     title: '4 Wall breach during a chase (peacetime, moving)',
     time: 'night', moving: true, roomLights: true, genBoost: false, turretsOn: false, searchlights: false,
@@ -188,7 +207,7 @@ export const SCENES = {
       OTTER(2.0, 6.0, 'n', 'work', 'walk'),
     ],
     monsters: [
-      MON(7.55, 2.45, 3.14, 'enter'),
+      MON(8.72, 2.5, 3.14, 'enter'),
       MON(9.15, 4.6, 3.14, 'cling'), MON(9.15, 6.9, 3.14, 'cling'),
       MON(3.0, 9.25, -1.57, 'cling'), MON(-0.2, 3.5, 0, 'cling'),
     ],
@@ -222,8 +241,8 @@ export const SCENES = {
       OTTER(6.4, 5.6, 'w', 'work', 'idle'),
     ],
     monsters: [
-      MON(9.15, 3.4, 3.14, 'cling', { swallow: 0.35 }), MON(-0.2, 6.0, 0, 'cling', { swallow: 0.2 }),
-      MON(5.4, 11.6, -1.57, 'approach', { swallow: 0.7 }), MON(1.0, 12.6, -1.3, 'approach', { swallow: 0.85 }),
+      MON(9.15, 3.4, 3.14, 'cling', { swallow: 0.55 }), MON(-0.2, 6.0, 0, 'cling', { swallow: 0.3 }),
+      MON(4.6, 11.2, -1.57, 'approach', { swallow: 0.8 }),
     ],
   },
   swallowAfter: {
@@ -268,7 +287,7 @@ export function resolveScene(sceneName, layoutName = 'block', patch = {}) {
     }
     return { ...t, key, aim, firing: !!(s.flashes && s.flashes.includes(key)) };
   });
-  const lamps = LAMPS[layoutName].map((l) => ({ ...l, on: s.roomLights }));
+  const lamps = LAMPS[layoutName].map((l, i) => ({ ...l, on: s.lampOn ? !!s.lampOn[i] : s.roomLights }));
   return { ...s, name: sceneName, layout, turrets, lamps, doorLamps: DOOR_LAMPS[layoutName], otters: s.otters, monsters: s.monsters };
 }
 

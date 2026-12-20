@@ -13,13 +13,13 @@ const BASE_PAL = {
 };
 
 const C = {
-  ground: '#6a655d', groundDark: '#4a4640', rock: '#5c5852', rockDark: '#2e2c29',
+  ground: '#5e5d5a', groundDark: '#45443f', rock: '#5c5852', rockDark: '#2e2c29',
   hull: '#55595c', hullEdge: '#26282a', seam: '#222426', hazard: '#c99a2a',
   track: '#232323', tread: '#3a3936', floor: '#8a8b88', floor2: '#7e8180', floorSeam: '#4a4c4c',
   wallTop: '#666a6c', wallHi: '#c3c6c4', wallLo: '#3c3e40', rivet: '#d0d2cf',
   door: '#8a8d8e', doorStripe: '#b98a26',
-  fur: '#9a6a42', furDark: '#5e3c26', muzzle: '#ead0a8', work: '#f0a030', workDark: '#a8661a', combat: '#5f8590', combatDark: '#2e4851', helmet: '#3f5a64',
-  mon: '#9c958c', monDark: '#3a3532', monPlate: '#cfc7ba', blood: '#2a1512',
+  fur: '#9a6a42', furDark: '#5e3c26', muzzle: '#ead0a8', work: '#e0922e', workDark: '#9a5e18', combat: '#5f8590', combatDark: '#2e4851', helmet: '#3f5a64',
+  mon: '#5e4a42', monDark: '#2a2220', monPlate: '#a89482', blood: '#2a1512',
 };
 
 export async function render(canvas, sceneName, patch = {}) {
@@ -27,7 +27,7 @@ export async function render(canvas, sceneName, patch = {}) {
   const pal = { ...BASE_PAL, ...(PALETTES[patch.searchColor ?? 'cold']) };
   const dpr = canvas.width / 1280;
   const W = canvas.width, H = canvas.height;
-  const S = (sc.layout.name === 'block' ? 32 : 44) * dpr;
+  const S = (sc.layout.name === 'block' ? 32 : 36) * dpr;
   const view = { W, H, S, ox: Math.round((W - sc.layout.w * S) / 2), oy: Math.round((H - sc.layout.h * S) / 2) + (sc.layout.name === 'block' ? 0 : 8 * dpr) };
   const P = (x, y) => [view.ox + x * S, view.oy + y * S];
 
@@ -46,12 +46,12 @@ export async function render(canvas, sceneName, patch = {}) {
   // 2) Light
   const day = sc.time === 'day';
   const lights = sceneLights(sc, pal);
-  const chars = [...sc.otters.map((o) => ({ x: o.x, y: o.y, r: 0.17 })), ...sc.monsters.filter((m) => m.state !== 'dead').map((m) => ({ x: m.x, y: m.y, r: 0.32 }))];
+  const chars = [...sc.otters.filter((o) => o.act !== 'sleep').map((o) => ({ x: o.x, y: o.y, r: 0.17 })), ...sc.monsters.filter((m) => m.state !== 'dead').map((m) => ({ x: m.x, y: m.y, r: 0.32 }))];
   const deck = { x0: 0, y0: 0, x1: sc.layout.w, y1: sc.layout.h };
   const { canvas: lightBuf, polys } = renderLight(view, sc, lights, {
-    ambient: day ? [118, 124, 132] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [48, 52, 62] : [9, 11, 16],
-    ambientIn: day ? [20, 18, 14] : [10, 8, 7],
-    deck, chars, softness: 1.6 * dpr, eatNoise: eatNoise(dpr),
+    ambient: day ? [76, 84, 96] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [40, 44, 54] : [26, 29, 38],
+    ambientIn: day ? [14, 12, 10] : sc.time === 'dark' ? [18, 14, 11] : [10, 8, 7],
+    deck: sc.time === 'dark' ? { x0: -0.38, y0: -0.38, x1: sc.layout.w + 0.38, y1: sc.layout.h + 0.38 } : deck, chars, softness: 1.6 * dpr, eatNoise: eatNoise(dpr),
   });
 
   // 3) Compose
@@ -66,7 +66,7 @@ export async function render(canvas, sceneName, patch = {}) {
   out.drawImage(lit, 0, 0);
   // Over-bright: strong light pushes past the artwork's own color.
   out.globalCompositeOperation = 'lighter';
-  out.globalAlpha = 0.55;
+  out.globalAlpha = 0.35;
   out.drawImage(lit, 0, 0);
   out.globalAlpha = 1;
   out.globalCompositeOperation = 'source-over';
@@ -102,6 +102,18 @@ export async function render(canvas, sceneName, patch = {}) {
   if (sc.time === 'dark' || sc.darkFront) {
     out.globalCompositeOperation = 'source-over';
     drawDark(out, sc, view, P, true);
+  }
+  if (sc.beamEaten) {
+    // The short, bitten searchlight beams survive the dark for a few tiles.
+    lights.forEach((Lt, i) => {
+      if (Lt.kind !== 'search') return;
+      out.save(); polyPath(out, polys[i], view); out.clip();
+      out.globalCompositeOperation = 'source-over'; out.drawImage(lit, 0, 0);
+      out.globalCompositeOperation = 'lighter'; out.globalAlpha = 0.5; out.drawImage(lit, 0, 0); out.globalAlpha = 1;
+      out.restore();
+    });
+    out.globalCompositeOperation = 'source-over';
+    drawHaze(out, sc, lights, polys, view, P);
   }
 
   // 7) Grade, vignette, grain
@@ -325,7 +337,12 @@ function drawDoor(a, t, x, y, S, dpr, L) {
 }
 
 function drawWreck(a, t, x, y, S, dpr, sc) {
-  a.fillStyle = '#2a2b2c'; a.fillRect(x, y, S, S);
+  a.fillStyle = '#121214'; a.fillRect(x, y, S, S);
+  // stumps of the wall above and below, with jagged torn ends
+  a.fillStyle = '#7c8082'; a.beginPath(); a.moveTo(x, y); a.lineTo(x + S, y); a.lineTo(x + S, y + 0.22 * S); a.lineTo(x + 0.7 * S, y + 0.3 * S); a.lineTo(x + 0.45 * S, y + 0.18 * S); a.lineTo(x + 0.2 * S, y + 0.32 * S); a.lineTo(x, y + 0.2 * S); a.fill();
+  a.beginPath(); a.moveTo(x, y + S); a.lineTo(x + S, y + S); a.lineTo(x + S, y + 0.8 * S); a.lineTo(x + 0.75 * S, y + 0.7 * S); a.lineTo(x + 0.5 * S, y + 0.84 * S); a.lineTo(x + 0.2 * S, y + 0.72 * S); a.lineTo(x, y + 0.8 * S); a.fill();
+  // torn plates bent outward (east)
+  a.fillStyle = '#6a6e70'; a.beginPath(); a.moveTo(x + S, y + 0.25 * S); a.lineTo(x + 1.35 * S, y + 0.15 * S); a.lineTo(x + 1.3 * S, y + 0.3 * S); a.fill(); a.beginPath(); a.moveTo(x + S, y + 0.75 * S); a.lineTo(x + 1.4 * S, y + 0.88 * S); a.lineTo(x + 1.25 * S, y + 0.7 * S); a.fill();
   const r = rng(t.x * 13 + t.y);
   for (let i = 0; i < 9; i++) {
     const cx = x + r() * S, cy = y + r() * S, s = S * (0.1 + r() * 0.22);
@@ -400,7 +417,7 @@ function drawFurniture(a, sc, v, P) {
 }
 
 function drawTurret(a, t, sc, v, P) {
-  const S = v.S, dpr = v.W / 1280;
+  const S = v.S * 1.35, dpr = v.W / 1280;
   const [x, y] = P(t.cx, t.cy);
   a.fillStyle = 'rgba(0,0,0,0.45)'; a.beginPath(); a.arc(x + 0.08 * S, y + 0.12 * S, 0.44 * S, 0, 7); a.fill();
   a.fillStyle = '#3f4345'; poly(a, x, y, 0.44 * S, 8, Math.PI / 8); a.fill();
@@ -437,9 +454,10 @@ function drawOtter(a, o, sc, v, P) {
   }
   // body
   a.fillStyle = combat ? C.combat : C.work;
-  a.beginPath(); a.ellipse(x, y + 0.04 * S, 0.17 * S, 0.15 * S, 0, 0, 7); a.fill();
+  a.beginPath(); a.ellipse(x, y + 0.05 * S, 0.15 * S, 0.17 * S, 0, 0, 7); a.fill();
+  a.fillStyle = 'rgba(0,0,0,0.25)'; a.beginPath(); a.ellipse(x, y + 0.13 * S, 0.14 * S, 0.07 * S, 0, 0, 7); a.fill();
   a.fillStyle = combat ? C.combatDark : C.workDark;
-  if (combat) { a.fillRect(x - 0.17 * S, y - 0.03 * S, 0.34 * S, 0.06 * S); a.beginPath(); a.arc(x - 0.15 * S, y - 0.02 * S, 0.06 * S, 0, 7); a.arc(x + 0.15 * S, y - 0.02 * S, 0.06 * S, 0, 7); a.fill(); }
+  if (combat) { a.fillRect(x - 0.17 * S, y - 0.03 * S, 0.34 * S, 0.06 * S); a.beginPath(); a.arc(x - 0.15 * S, y - 0.02 * S, 0.06 * S, 0, 7); a.arc(x + 0.15 * S, y - 0.02 * S, 0.06 * S, 0, 7); a.fill(); a.fillStyle = '#c8d8dc'; a.fillRect(x - 0.19 * S, y - 0.05 * S, 0.07 * S, 0.025 * S); a.fillRect(x + 0.12 * S, y - 0.05 * S, 0.07 * S, 0.025 * S); }
   else { a.fillRect(x - 0.09 * S, y - 0.06 * S, 0.035 * S, 0.18 * S); a.fillRect(x + 0.055 * S, y - 0.06 * S, 0.035 * S, 0.18 * S); }
   // arms / held item
   a.fillStyle = C.fur;
@@ -453,20 +471,23 @@ function drawOtter(a, o, sc, v, P) {
   // head
   const hdx = x + fx * 0.05 * S, hdy = y - 0.15 * S + fy * 0.04 * S;
   a.fillStyle = C.fur; a.beginPath(); a.arc(hdx, hdy, 0.155 * S, 0, 7); a.fill();
-  a.fillStyle = C.furDark; a.beginPath(); a.arc(hdx - 0.12 * S, hdy - 0.1 * S, 0.045 * S, 0, 7); a.arc(hdx + 0.12 * S, hdy - 0.1 * S, 0.045 * S, 0, 7); a.fill();
+  a.fillStyle = C.furDark; a.beginPath(); a.arc(hdx - 0.15 * S, hdy - 0.03 * S, 0.03 * S, 0, 7); a.arc(hdx + 0.15 * S, hdy - 0.03 * S, 0.03 * S, 0, 7); a.fill();
   if (combat) {
     a.fillStyle = C.helmet; a.beginPath(); a.arc(hdx, hdy - 0.02 * S, 0.16 * S, Math.PI * 1.0, Math.PI * 2.0); a.fill();
     a.fillRect(hdx - 0.16 * S, hdy - 0.03 * S, 0.32 * S, 0.04 * S);
+    a.fillStyle = '#e6eef0'; a.fillRect(hdx - 0.02 * S, hdy - 0.17 * S, 0.04 * S, 0.12 * S);
+    a.fillStyle = C.furDark; a.beginPath(); a.arc(hdx - 0.17 * S, hdy - 0.05 * S, 0.032 * S, 0, 7); a.arc(hdx + 0.17 * S, hdy - 0.05 * S, 0.032 * S, 0, 7); a.fill();
   }
   // face toward the camera-ish (slightly toward facing)
   const mx = hdx + fx * 0.06 * S, my = hdy + 0.05 * S + fy * 0.03 * S;
-  a.fillStyle = C.muzzle; a.beginPath(); a.ellipse(mx, my, 0.085 * S, 0.06 * S, 0, 0, 7); a.fill();
+  a.fillStyle = C.muzzle; a.beginPath(); a.ellipse(mx - 0.05 * S, my + 0.01 * S, 0.07 * S, 0.055 * S, 0, 0, 7); a.ellipse(mx + 0.05 * S, my + 0.01 * S, 0.07 * S, 0.055 * S, 0, 0, 7); a.fill();
+  a.strokeStyle = 'rgba(240,230,210,0.7)'; a.lineWidth = 0.008 * S; for (const sd of [-1, 1]) for (const k of [-0.015, 0.015]) { a.beginPath(); a.moveTo(mx + sd * 0.07 * S, my + k * S); a.lineTo(mx + sd * 0.16 * S, my + k * 2 * S); a.stroke(); }
   a.fillStyle = '#111';
   if (o.facing !== 'n') { a.beginPath(); a.arc(mx - 0.06 * S, my - 0.05 * S, 0.022 * S, 0, 7); a.arc(mx + 0.06 * S, my - 0.05 * S, 0.022 * S, 0, 7); a.fill(); a.beginPath(); a.arc(mx, my - 0.01 * S, 0.02 * S, 0, 7); a.fill(); }
 }
 
 function drawMonster(a, m, sc, v, P) {
-  const S = v.S * 1.5, dpr = v.W / 1280;
+  const S = v.S * 1.9, dpr = v.W / 1280;
   const [x, y] = P(m.x, m.y);
   a.save(); a.translate(x, y); a.rotate(m.angle);
   const r = rng(Math.floor(m.x * 100 + m.y * 7));
@@ -517,9 +538,12 @@ function drawHaze(out, sc, lights, polys, v, P) {
       const g = out.createRadialGradient(cx, cy, 0, cx, cy, r);
       const c = L.color;
       g.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${L.eaten ? 0.32 : 0.22})`); g.addColorStop(L.eaten ? 0.5 : 0.7, `rgba(${c[0]},${c[1]},${c[2]},0.05)`); g.addColorStop(1, 'rgba(0,0,0,0)');
-      out.fillStyle = g;
-      // keep the cone shape
-      out.beginPath(); out.moveTo(cx, cy); out.arc(cx, cy, r, L.cone.dir - L.cone.half, L.cone.dir + L.cone.half); out.closePath(); out.fill();
+      // keep the cone shape (drawn on a scratch layer so the dark can bite it without punching holes in the frame)
+      const hz = mk(v.W, v.H), hc = hz.getContext('2d');
+      hc.fillStyle = g;
+      hc.beginPath(); hc.moveTo(cx, cy); hc.arc(cx, cy, r, L.cone.dir - L.cone.half, L.cone.dir + L.cone.half); hc.closePath(); hc.fill();
+      if (L.eaten) { hc.globalCompositeOperation = 'destination-out'; eatNoise(v.W / 1280)(hc, L, (x2, y2) => P(x2, y2), S); }
+      out.drawImage(hz, 0, 0);
       // motes
       const rr = rng(i * 77 + 1);
       for (let k = 0; k < 70; k++) {
@@ -528,15 +552,19 @@ function drawHaze(out, sc, lights, polys, v, P) {
         out.fillRect(cx + Math.cos(an) * d, cy + Math.sin(an) * d, 1.4 * v.W / 1280, 1.4 * v.W / 1280);
       }
       out.restore();
-    } else if (L.kind === 'lamp' && sc.breach) {
-      // Light leaving through the breach: glowing air outside the walls only.
+    } else if (L.kind === 'lamp' && sc.breach && L.radius > 5) {
+      // Light leaving through the breach: a warm fan of glowing air outside the wall.
+      const [bx, by] = sc.breach.split(',').map(Number);
+      const [hx, hy] = P(bx + 1, by + 0.5);
       out.save(); polyPath(out, polys[i], v); out.clip();
       const [hx0, hy0] = P(0, 0), [hx1, hy1] = P(sc.layout.w, sc.layout.h);
       out.beginPath(); out.rect(0, 0, v.W, v.H); out.rect(hx1, hy0, -(hx1 - hx0), hy1 - hy0); out.clip('evenodd');
-      const r = L.radius * 1.6 * S, c = L.color;
-      const g = out.createRadialGradient(cx, cy, 0, cx, cy, r);
-      g.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},0.55)`); g.addColorStop(0.5, `rgba(${c[0]},${c[1]},${c[2]},0.16)`); g.addColorStop(1, 'rgba(0,0,0,0)');
-      out.fillStyle = g; out.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      const r = 4.8 * S, c = L.color;
+      const g = out.createRadialGradient(hx, hy, 0, hx, hy, r);
+      g.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},0.7)`); g.addColorStop(0.3, `rgba(${c[0]},${c[1]},${c[2]},0.28)`); g.addColorStop(0.7, `rgba(${c[0]},${c[1]},${c[2]},0.06)`); g.addColorStop(1, 'rgba(0,0,0,0)');
+      out.fillStyle = g; out.fillRect(hx - r, hy - r, 2 * r, 2 * r);
+      const rr = rng(55);
+      for (let k = 0; k < 90; k++) { const d = rr() * r * 0.8, an = (rr() - 0.5) * 1.1; out.fillStyle = `rgba(255,200,140,${0.35 * (1 - d / r)})`; out.fillRect(hx + Math.cos(an) * d, hy + Math.sin(an) * d, 1.6 * v.W / 1280, 1.6 * v.W / 1280); }
       out.restore();
     }
   });
@@ -563,7 +591,7 @@ function drawEmissive(e, sc, v, P, pal) {
     if (sc.turretsOn || sc.searchlights) { const lx = x + Math.cos(t.aim) * 0.22 * S, ly = y + Math.sin(t.aim) * 0.22 * S; glow(lx, ly, 0.3 * S, pal.search, 0.9); }
     if (t.firing) {
       const mx = x + Math.cos(t.aim) * 0.78 * S, my = y + Math.sin(t.aim) * 0.78 * S;
-      glow(mx, my, 0.9 * S, pal.flash, 1);
+      glow(mx, my, 0.55 * S, pal.flash, 0.9);
       e.save(); e.translate(mx, my); e.rotate(t.aim);
       e.fillStyle = '#fff6dc';
       e.beginPath(); e.moveTo(0, -0.1 * S); e.lineTo(0.55 * S, 0); e.lineTo(0, 0.1 * S); e.lineTo(-0.08 * S, 0); e.closePath(); e.fill();
@@ -592,6 +620,7 @@ function drawEmissive(e, sc, v, P, pal) {
       e.strokeStyle = 'rgba(255,230,170,0.8)'; e.lineWidth = 1.2 * dpr; e.beginPath(); e.moveTo(mx + fx * 0.8 * S, my + fy * 0.8 * S); e.lineTo(mx + fx * 2.2 * S, my + fy * 2.2 * S); e.stroke();
     }
   }
+  if (sc.time !== 'day') for (const f of sc.layout.furniture) if (f.kind === 'rack') for (let k = 0; k < f.h; k++) { const [x, y] = P(f.x + 0.82, f.y + k + 0.15); glow(x, y, 0.12 * S, [90, 240, 140], 0.9); }
   if (sc.alarm) {
     // rotating alarm beacon on the lever panel
     const lev = sc.layout.furniture.find((f) => f.kind === 'lever');
@@ -599,21 +628,26 @@ function drawEmissive(e, sc, v, P, pal) {
   }
 }
 
-// Faint cold rim on monsters so silhouettes read at the edge of the light.
+// Monsters in the dark: a solid body that is darker than the ground, with a thin rim only on the side
+// that faces the lit machine, so silhouettes read without looking hollow or ghostly.
 function drawRims(out, sc, v, P) {
-  const S = v.S;
+  const S = v.S * 1.9;
   if (sc.time === 'day') return;
-  out.save();
-  out.globalCompositeOperation = 'lighter';
+  const L = sc.layout;
   for (const m of sc.monsters) {
     if (m.state === 'dead') continue;
     const [x, y] = P(m.x, m.y);
-    out.save(); out.translate(x, y); out.rotate(m.angle); out.scale(1.5, 1.5);
-    out.strokeStyle = m.dim ? 'rgba(120,140,160,0.2)' : 'rgba(160,180,200,0.42)'; out.lineWidth = 0.035 * S;
-    for (const [sx, sr] of [[-0.42, 0.13], [-0.2, 0.17], [0.06, 0.2], [0.3, 0.15]]) { out.beginPath(); out.ellipse(sx * S, 0, sr * 1.25 * S, sr * S, 0, Math.PI * 1.1, Math.PI * 1.9); out.stroke(); }
+    const [mx, my] = P(L.w / 2, L.h / 2);
+    const toward = Math.atan2(my - y, mx - x) - m.angle;
+    out.save(); out.translate(x, y); out.rotate(m.angle);
+    const body = (ctx) => { ctx.beginPath(); for (const [sx, sr] of [[-0.42, 0.13], [-0.2, 0.17], [0.06, 0.2], [0.3, 0.15], [0.52, 0.13]]) { ctx.moveTo(sx * S + sr * 1.25 * S, 0); ctx.ellipse(sx * S, 0, sr * 1.25 * S, sr * S, 0, 0, Math.PI * 2); } };
+    // solid core silhouette (multiplied, keeps the lit parts)
+    out.globalCompositeOperation = 'multiply'; out.fillStyle = 'rgba(70,60,58,1)'; body(out); out.fill();
+    out.globalCompositeOperation = 'lighter';
+    out.strokeStyle = m.dim ? 'rgba(150,130,110,0.16)' : 'rgba(190,160,130,0.32)'; out.lineWidth = 0.03 * S;
+    for (const [sx, sr] of [[-0.42, 0.13], [-0.2, 0.17], [0.06, 0.2], [0.3, 0.15], [0.52, 0.13]]) { out.beginPath(); out.ellipse(sx * S, 0, sr * 1.25 * S, sr * S, 0, toward - 0.9, toward + 0.9); out.stroke(); }
     out.restore();
   }
-  out.restore();
 }
 
 // Cold outside air pushing into the warm room through the breach.
@@ -623,8 +657,8 @@ function drawBreachDraft(out, sc, v, P) {
   const [x, y] = P(bx + 0.5, by + 0.5);
   out.save();
   out.globalCompositeOperation = 'multiply';
-  const g = out.createRadialGradient(x, y, 0, x, y, 1.9 * S);
-  g.addColorStop(0, 'rgba(40,55,80,1)'); g.addColorStop(0.55, 'rgba(110,125,150,1)'); g.addColorStop(1, 'rgba(255,255,255,1)');
+  const g = out.createRadialGradient(x - 0.5 * S, y, 0, x - 0.5 * S, y, 2.1 * S);
+  g.addColorStop(0, 'rgba(10,16,30,1)'); g.addColorStop(0.55, 'rgba(70,85,115,1)'); g.addColorStop(1, 'rgba(255,255,255,1)');
   out.fillStyle = g; out.fillRect(x - 2 * S, y - 2 * S, 4 * S, 4 * S);
   out.globalCompositeOperation = 'source-over';
   const r = rng(4);
@@ -650,17 +684,17 @@ function drawDark(out, sc, v, P, final = false) {
     // The dark closing in from every side, with reaching tendrils.
     const cx = W / 2, cy = H / 2;
     const R = (5 + (1 - sc.darkFront) * 6) * S;
-    const n = 90;
+    const n = 360;
     g.beginPath();
     for (let i = 0; i <= n; i++) {
       const an = (i / n) * Math.PI * 2;
-      const tendril = Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 2.4 * S;
-      const rr = R - tendril - r() * 0.5 * S;
+      const tendril = Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 2.4 * S + Math.pow(Math.max(0, Math.sin(an * 23)), 8) * 1.4 * S + Math.pow(Math.max(0, Math.sin(an * 41 + 2)), 16) * 1.1 * S;
+      const rr = R - tendril - r() * 0.3 * S;
       const px = cx + Math.cos(an) * rr * 1.25, py = cy + Math.sin(an) * rr * 0.85;
       i ? g.lineTo(px, py) : g.moveTo(px, py);
     }
     g.closePath();
-    g.filter = `blur(${0.5 * S}px)`;
+    g.filter = `blur(${0.12 * S}px)`;
     g.fill();
     g.filter = 'none';
   } else {
@@ -698,10 +732,11 @@ function drawDark(out, sc, v, P, final = false) {
         const s2 = (0.12 + rr() * 0.3) * S * mo.swallow * 1.4;
         out.beginPath(); out.ellipse(x + Math.cos(an) * d, y + Math.sin(an) * d, s2, s2 * 0.7, an, 0, 7); out.fill();
       }
-      // tendril from the dark to the monster
-      out.strokeStyle = '#000'; out.lineCap = 'round';
+      // the side of the body facing the dark is already gone
       const an = Math.atan2(y - H / 2, x - W / 2);
-      for (let k = 0; k < 3; k++) { out.lineWidth = (0.18 - k * 0.04) * S; out.beginPath(); out.moveTo(x + Math.cos(an) * 2.5 * S, y + Math.sin(an) * 2.5 * S); out.quadraticCurveTo(x + Math.cos(an + 0.5 - k * 0.5) * 1.2 * S, y + Math.sin(an + 0.5 - k * 0.5) * 1.2 * S, x + (rr() - 0.5) * 0.4 * S, y + (rr() - 0.5) * 0.4 * S); out.stroke(); }
+      out.save(); out.beginPath(); out.arc(x, y, 1.3 * S, an - Math.PI / 2, an + Math.PI / 2); out.closePath(); out.clip();
+      out.fillStyle = '#000'; out.beginPath(); out.ellipse(x + Math.cos(an) * (0.9 - mo.swallow) * S, y + Math.sin(an) * (0.9 - mo.swallow) * S, 1.2 * S, 1.0 * S, an, 0, 7); out.fill();
+      out.restore();
     }
   }
   if (sc.scratches && final) {
@@ -715,8 +750,8 @@ function eatNoise(dpr) {
   return (t, L, toS, S) => {
     const r = rng(Math.floor(L.x * 13 + L.y * 7));
     const [cx, cy] = toS(L.x, L.y);
-    for (let k = 0; k < 40; k++) {
-      const d = (1.6 + r() * 2.2) * S, an = L.cone.dir + (r() - 0.5) * L.cone.half * 2.4;
+    for (let k = 0; k < 45; k++) {
+      const d = (2.6 + Math.sqrt(r()) * 2.8) * S, an = L.cone.dir + (r() - 0.5) * L.cone.half * 2.4;
       const s = (0.2 + r() * 0.5) * S * (d / (3 * S));
       t.fillStyle = 'rgba(0,0,0,0.9)';
       t.beginPath(); t.ellipse(cx + Math.cos(an) * d, cy + Math.sin(an) * d, s, s * 0.6, an, 0, 7); t.fill();
