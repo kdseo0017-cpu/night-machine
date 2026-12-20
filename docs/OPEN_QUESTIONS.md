@@ -35,8 +35,9 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
 ### Notes for later work
 - **Door close delay (Q2).** When otter movement is built, the decided 0.6 s door close delay goes into
   the config (`docs/DECISIONS.md`, "2026-12-20 — base grid answers"). Today no door closes by itself.
-- **Test layout (Q4).** Tests use the monster lab's 9×9 deck until the starting layout and map size are
-  decided with heritage question 6 (`docs/DECISIONS.md`, "2026-12-20 — base grid answers").
+- **Test layout (Q4).** Until the starting layout and map size are decided (heritage question 6), tests
+  that need a starting base use the monster lab's 9×9 deck (`docs/DECISIONS.md`, "2026-12-20 — base grid
+  answers"). No current test needs one.
 - **Room keys are not stable.** A room's key is its smallest tile index, so it changes when a wall is
   built, removed, wrecked or repaired (a room splits, merges or loses its first tile). Per-room data
   (temperature, room type, bonuses) must not be stored under these keys; it needs its own stable id or

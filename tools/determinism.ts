@@ -123,7 +123,8 @@ function script(seed: number, tick: number): GameCommand[] {
 
 /**
  * Full map invariants and sample paths. Run after every step that carried commands, except the steps in
- * NO_READ_PHASES: their edits are checked together after the next step (which also carries commands).
+ * NO_READ_PHASES: their edits are checked together at the next read phase (602 for 600-601, 851 for
+ * 850), which also carries commands.
  */
 function mapChecks(world: World, seed: number): string[] {
   const map = world.state.map;
