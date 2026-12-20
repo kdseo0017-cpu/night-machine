@@ -222,3 +222,77 @@ Taken from `docs/DECISIONS.md` on main (6b4ee07). Grid; one monster stands in a 
 - `lab2.ts` — the grid raid model (`runRaid2(params, seed)`), reference assumptions `REF2`, turret kinds as data.
 - `experiments2.ts` — groups a (anchored), b (chase), dir (chase by direction), scenes, sens (sensitivity), and `check`; writes `results/r2_*.json`.
 - `plot2.py` — charts `charts/r2_1` … `r2_7` and the scene pictures `charts/r2_scene_n12.png`, `r2_scene_n24.png`, `r2_scene_n48.png` (P1, D1, wall 300, seed 1000, 5 s after first contact).
+
+---
+
+# Round 3 — first strike, breach entry, mortar, indoor defense
+
+Rounds 1 and 2 above stay as they were (their files are unchanged and still reproduce). Round 3 builds on round 2's grid model. `lab3.ts` is round 2's model generalised to any machine layout (a character map), with the rules decided on 2026-12-20 that round 2 could not hold. Like before, **nothing here is a rule, a spec or config**, and nothing touches `src/` (the lab only imports `src/core/rng.ts`, and round 2's otter gun and push curve from `lab2.ts`).
+
+## Run (round 3)
+
+```bash
+node experiments/monster-lab/experiments3.ts repro          # round 3 code with round 2's rules against round 2's saved rows
+node experiments/monster-lab/experiments3.ts q1             # one or more groups: q1 q2 q2scenes q3coarse q3 q4 → results/r3_*.json
+node experiments/monster-lab/experiments3.ts check          # determinism: re-run sample points in a fresh process, compare with the saved JSON
+python3 experiments/monster-lab/plot3.py                    # charts/r3_*.png (needs matplotlib)
+npx tsc --noEmit -p experiments/monster-lab/tsconfig.json   # typecheck (rounds 1–3)
+```
+
+Groups q2, q3coarse, q3 and q4 spread their points over 4 worker threads (`LAB_THREADS`); every point is seeded on its own, so the thread count does not change any number. Every reported point uses **100 seeds** (1000–1099); the mortar's coarse sweep uses 30 (1000–1029).
+
+## What changed from round 2, and why
+
+| Round 2 | Round 3 | Why |
+|---|---|---|
+| One 9×9 deck hard-coded | Any layout from a character map (walls, doors, turrets, blocking furniture, firing steps); the 9×9 deck is one map | Q4's 24×20 rooms layout |
+| First hit 1 s after taking a spot, restarting at every step-up | **0.3-s wind-up on a fresh spot; a stepping-up pusher takes over the spot's clock and hits on arrival if it has run out** (`strikeRule: 'newA'`); round 2's timing and option (b) kept for comparison | Decided 2026-12-20 (first strike) |
+| After a breach: a tile next to an otter is one more "place" (base) or everyone goes in | **Each monster outside rolls once per hole, chance falling with walking distance to the hole**; those that go in head for the nearest otter, the others carry on outside | Decided 2026-12-20 (breach entry) |
+| Turret kinds as data, basic turret only | A mortar kind: arc fire, minimum range, square blast, shell flight time, shared sight | Decided 2026-12-20 (MVP turrets, mortar aim and blast) |
+| Otters cannot be hurt | Monsters inside strike otters (0.3-s wind-up on fresh contact, then every 1 s); an otter at 0 HP is down | Q4 indoor defense |
+| No doors, no inside walls | Doors (wall health, block sight when closed, open while an otter or monster is in the doorway, close 0.6 s after), inside walls; monsters heading for otters break what is in the way | Decided 2026-12-20 (doors, monsters inside) |
+
+**Round 2 still reproduces in round 3's code.** With `strikeRule: 'r2'` and round 2's after-breach rule, all 16 `r2-1s` rows of Q1 (N = 6–48, D1 and D2, wall 150 and 300) are identical, field for field, to the P1 rows of `results/r2_a.json`, and all 8 `r2-now` rows at wall 300 are identical to the "first hit at once" rows of `results/r2_sens.json` (`experiments3.ts repro` re-checks a subset). [measured]
+
+## Decided rules the model holds
+
+Taken from `docs/DECISIONS.md` on main (339cde0). Everything round 2 held (grid; one standing monster per tile, walkers pass through each other but not through otters; strikes only from the four facing tiles; crowd push from the two rows behind, 3 then 5 tiles, min(3, √crowd), the cap per striker; nearest place with room, no lines; 8 directions, no corner cutting, 10 / 14, 3 tiles/s, 30 ticks/s, one shared flow field; outside monsters strike the nearest wall, doors count as walls with wall health; start line 30 s of walking away; combat = lever down = anchored, turrets on, no repair; turrets on walls only, power only, sight from anywhere in their tile, walls block sight and wrecks do not, a falling wall wrecks its turret, wrecks passable; otters shoot from 1×1 firing steps over the outer walls the step touches, and at monsters inside; no ammo), plus:
+- **first strike:** a basic trash monster first strikes 0.3 s after reaching its spot; a pusher that steps up takes over the striker's remaining cooldown, the clock running while it walks in, and strikes on arrival if that time has run out (option (a));
+- **breach entry:** when a wall falls, who goes in is a distance-based chance, one seeded roll per monster;
+- **mortar:** fires in an arc over walls, hits several tiles around where its shell lands, cannot fire at close range, fires slowly; walls only; shared sight (it fires at monsters inside its range and beyond its minimum range that any turret or otter can see; basic turrets fire only at what they see themselves); its blast hurts monsters only; Claude's starting handling: it aims at the tile where its blast catches the most monsters;
+- **indoors:** a closed door blocks monsters until broken and blocks sight; a lock does not stop monsters; an open door is a passage; doors close 0.6 s after an otter passes and a monster in the doorway keeps it open; monsters inside go for the nearest otter, breaking closed doors and walls in the way, and stop to strike with a pause after each hit; retreat is a player order (scripted here).
+- Claude's readings in the decision log that the model also follows: only a pusher of that spot takes over the clock (a monster walking up to an empty spot waits the full wind-up); monsters inside get no push when striking otters and every monster that reaches an otter waits the wind-up; distance is walking distance at the moment the wall falls; one roll per monster per hole, monsters already going in do not roll again; monsters that stay carry on; a fallen corner alone opens no way in.
+
+## Round-3 assumptions (all lab-only; `REF3` in `lab3.ts` unless named)
+
+Round 2's lab choices stay unless a line below changes them (deck, wall 300 HP, base monster 100 HP / 10 per hit / a hit every 1 s, swarm split with the same total 600 HP, D1 and D2, push P1, 4 corner basic turrets at 10 damage/s, 3 otters at 5 damage/s on the step facing the alarm and the two nearest, targeting, sight test, start line, fan shape, step-up order, alarm direction at random, anchored).
+
+| Value | Lab choice | Note |
+|---|---|---|
+| Wind-up on a fresh spot | 0.3 s = 9 ticks for every monster (all are the basic trash monster); per-kind 0.4 / 0.5 / 0.7 s as a sensitivity | decided value; per-kind values are leaning only |
+| Spot clock | each strike spot keeps the tick its next hit is due; a fresh striker sets it to now + wind-up, every hit to now + 1 s; a stepping-up pusher inherits it | the decided rule, in ticks |
+| Striker whose wall falls | it walks to a new place and is **fresh** there (full wind-up) | lab-only; the log is silent |
+| `r2-1s` / `r2-now` | round 2's timer: first hit 30 ticks / 1 tick after taking a spot or arriving after a step-up | reproduces round 2 |
+| `new-b` | a step-up hits at the later of the spot's due tick and arrival + 0.3 s | the rejected option (b) |
+| After-breach rule in Q1 | round 2's base (`nearestPlace`) for all four variants | so `r2-*` reproduce round 2; Q1's main numbers come before the first breach |
+
+## Results (`[measured]`, under the assumptions above)
+
+### Q1. The decided first strike (`r3_q1_breach_share.png`, `r3_q1_wreck_time.png`, `r3_q1_stepup_delay.png`; `results/r3_q1.json`)
+- **Share of raids with a wrecked wall, wall 300 HP, D1, N = 6 / 12 / 24 / 48:** `r2-1s` 66 / 69 / 49 / 23%; `r2-now` 89 / 97 / 99 / 97%; **`new-a` 89 / 96 / 99 / 97%**; `new-b` 87 / 93 / 99 / 92%. The decided rule behaves almost exactly like round 2's "first hit at once"; the 0.3-s wind-up on a fresh spot costs almost nothing, because most hits are either repeats or step-ups. [measured]
+- **Seconds from first contact to the first wreck** (runs with a wreck, median and 10th–90th percentile), wall 300, D1: `new-a` 17.0 (11.7–21.3) / 12.5 (9.3–17.7) / 10.7 (7.3–14.2) / 8.8 (6.8–14.6); `new-b` 17.7 / 13.1 / 11.7 / 9.8; `r2-now` 16.5 / 12.1 / 10.4 / 8.2; `r2-1s` 20.4 / 15.9 / 14.2 / 14.1. Wall 150: `new-a` 8.3 / 6.4 / 5.6 / 5.0, `new-b` 8.3 / 6.8 / 6.0 / 5.3, `r2-1s` 9.7 / 8.1 / 7.8 / 7.9. With the decided rule, **more monsters with the same total HP break the first wall sooner** (the director's principle), as round 2's "at once" sensitivity showed. [measured]
+- **D2** (weak monsters hit weakly) is unchanged in kind: at wall 300 only N = 6 breaks walls (89% under `new-a`), 0% from N = 12; at wall 150, 100 / 96 / 2 / 0%. [measured]
+- **Walls lost per raid**, wall 300, D1: `new-a` 1.06 / 1.25 / 1.88 / 1.62 (`r2-1s` 0.67 / 0.72 / 0.50 / 0.23); wall 150: 3.5 / 3.7 / 4.7 / 6.4 (`r2-1s` 3.0 / 2.8 / 2.9 / 2.9). Turrets lost (the first wreck is usually a corner): 0.87 / 0.89 / 0.97 / 0.78 at wall 300. [measured]
+- **Raid length after contact** (median), wall 300, D1: `new-a` 29.5 / 25.6 / 20.3 / 17.4 s (`r2-1s` 25.1 / 23.0 / 19.1 / 16.2). Kills by turrets / otters, `new-a`: 5.7 / 0.3, 10.9 / 1.1, 19.8 / 4.2, 38.1 / 9.9 (otters' share grows with N, as in round 2). [measured]
+- **Step-ups per raid** (a pusher walking into the spot of a striker that died), wall 300, D1: 3.5 / 6.9 / 12.3 / 22.4. **Under `new-a`, 75 / 68 / 65 / 65% of step-ups hit on their arrival tick** (wall 150: 67 / 63 / 63 / 60%); the rest wait a median of well under 0.3 s: pooled delays are 0–0.1 s for 6–8%, 0.1–0.3 s for 10–14%, 0.3–0.5 s for 4–14% and 0.5–1 s for at most 3% (longer than the wind-up when the striker died just after a hit and the walk in was short). Mean delay 0.05 / 0.09 / 0.10 / 0.11 s. The decision log expected "about one or two in three"; it is about two in three or more. [measured]
+- Under `new-b`, 87–95% of step-ups wait exactly 0.3 s and the rest longer (mean delay 0.31–0.32 s). [measured]
+- **`new-a` against `new-b`, seed by seed** (same spawn; both wrecked): `new-b`'s first wreck comes a median 0.3 s later at every N and both wall strengths (0.55 s at N = 48, wall 300); mean 0.7–0.9 s at wall 300 and 0.2–0.4 s at wall 150; 10th–90th percentile 0–2.3 s. `new-b` also wrecks no wall in 2–5 more seeds per 100 at wall 300. [measured]
+- **Per-kind wind-ups** with `new-a` (N = 6 and 12): 0.3 / 0.4 / 0.5 / 0.7 s give breach shares within 1 point and first-wreck medians within 0.5 s of each other (wall 300, D1: N = 6 17.0–17.2 s, N = 12 12.3–12.8 s). A longer wind-up only touches fresh spots, and step-ups still hit on arrival 62–79% of the time. [measured]
+
+## Claude's reading (not approved; the director decides)
+- **Q1 — the decided first strike is, in numbers, round 2's "first hit at once".** Breach shares and first-wreck times are within 1–3 points and 0.5 s of it, and the director's principle (more monsters, same total HP, break walls sooner) shows clearly under D1. Option (b) would cost about 0.3 s per first wreck (0.7–0.9 s on average at wall 300) and a few breaches per 100 raids: small, so the choice between (a) and (b) can be made on how it looks. Under (a) about two step-ups in three hit on the tick they arrive, more than the one or two in three expected; if that looks abrupt on screen, a short animation-only wind-up would not change the numbers much (option (b) measures the cost of a real one). Per-kind wind-ups of 0.4–0.7 s barely matter for walls.
+
+## Files (round 3)
+- `lab3.ts` — the round-3 raid model (`runRaid3(params, seed)`), reference assumptions `REF3`, layouts (`squareDeck`), turret kinds (`BASIC3`, `mortarKind`).
+- `experiments3.ts` — groups q1, q2, q2scenes, q3coarse, q3, q4, and `repro` / `check`; writes `results/r3_*.json`.
+- `plot3.py` — charts `charts/r3_*.png`.
