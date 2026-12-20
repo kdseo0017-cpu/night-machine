@@ -74,3 +74,15 @@ export function breachDust(b,x,y,t){
       .56+u,.36+u,.43+u,1,a+u)
   }
 }
+
+export function exhaust(b,{layout,t}){
+  for(const x of layout.vents){
+    for(let i=0;i<19;i++){
+      const u=(t*.57+i/19)%1
+      const w=.42+u*1.38
+      const y=layout.cy*2+.5+u*4.22
+      b.put('quad','dust',hot(0xbcc2c9,.034*(1-u)**1.5),
+        x+(.087+.27*u)*Math.sin(17*u+x+t)+u*.13,y,.68+u,w,w*1.31,1,i+t*.43)
+    }
+  }
+}

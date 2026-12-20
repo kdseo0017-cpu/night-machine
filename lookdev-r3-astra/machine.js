@@ -137,12 +137,33 @@ export function tracks(b,{layout,travel}){
     const d=end-start+1,n=d*2
     for(let i=0;i<n;i++){
       const v=(i*.5+travel)%d,y=start-.5+v,z=.21-.24*Math.max(0,1-Math.min(v,d-v)*1.6)**2
-      b.put('bevel','iron',0x595553,x,y,z,1.76,.435,.233)
+      b.put('bevel','iron',0x524d4b,x,y,z,1.76,.435,.233)
       b.put('box','iron',0xb3aba2,x,y-.091,z+.134,1.51,.071,.065)
       for(const s of [-1,1]){
         b.put('box','iron',0x7f7d73,x+s*.65,y,z+.115,.24,.41,.084)
         b.put('box','iron',0x282423,x+s*.65,y,z+.171,.112,.12,.042)
       }
     }
+  }
+}
+
+export function fittings(b,{bulbs,leverDown,vents,cy,headlights}){
+  for(const [x,y,tone] of bulbs){
+    b.put('bevel','iron',black,x,y,.328,.47,.446,.644)
+    b.put('drum','iron',0x9e6c37,x,y,.636,.34,.34,.27)
+    for(const side of [-1,1])b.put('box','iron',steel,x+side*.146,y,.74,.041,.129,.36)
+    b.put('drum','iron',brass,x,y,.826,.28,.28,.098)
+    b.put('ball',leverDown?'iron':'ember',leverDown?steel:hot(tone,10),x,y,.906,.164,.164,.185)
+    if(!leverDown)b.put('quad','halo',hot(tone,.75),x,y,1.15,1.97,1.97,1)
+  }
+  for(const x of vents){
+    b.put('bevel','iron',gunmetal,x,cy*2+.332,.05,1.31,.75,.61)
+    for(let i=-2;i<=2;i++)b.line('iron',i%2?0x524231:steel,x+i*.199,cy*2+.453,.36,x+i*.199,cy*2+.862,.34,.174)
+  }
+  for(const x of headlights){
+    b.put('bevel','iron',black,x,.78,.848,.79,.564,.38)
+    b.put('box','ember',hot(0xffecbf,5),x,.516,.965,.43,.117,.18)
+    b.put('quad','halo',hot(0xffdd8c,2.1),x,.48,1.22,1.78,1.78,1)
+    b.put('quad','beam',hot(0xffdf98,.286),x,-1.432,1.116,3.87,2.75,1,-Math.PI/2)
   }
 }

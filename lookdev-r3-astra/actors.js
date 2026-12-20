@@ -1,7 +1,7 @@
 import {hot} from './machine.js'
 
 export function otter(b,{x,y,z,a,job,flash=0,stride=0}){
-  const armed=job==='defend',coat=armed?0x526058:0x538789
+  const armed=job==='defend',coat=armed?0x526058:0x417c80
   const pelt=0xb06b3f,chin=0xffd699
   b.local(x,y,z,a,()=>{
     function oval(c,u,v,h,w,d,r,rot=0){
@@ -13,26 +13,41 @@ export function otter(b,{x,y,z,a,job,flash=0,stride=0}){
       oval(coat,-.125,s*.258,.33,.384,.21,.325)
       oval(armed?0x65533c:chin,.175+stride*.036,s*.256,.35,.172,.146,.153)
     }
-    oval(coat,-.139,0,.384,.557,.597,.506)
+    oval(coat,-.163,0,.384,.578,.667,.517)
     if(armed){
       b.put('bevel','iron',0x665945,-.329,0,.481,.2,.522,.32)
       for(const s of [-1,1])b.put('box','iron',0xaf9167,-.335,s*.116,.644,.21,.062,.036)
-    }else oval(0xd49142,-.221,0,.515,.224,.53,.24)
+    }else oval(0xd49142,-.283,0,.515,.198,.581,.255)
+    if(!armed){
+      const bob=.06*stride
+      if(job==='water'){
+        b.put('drum','iron',0x8eaaa9,.511,.21,.42+bob,.305,.305,.34)
+        b.line('iron',0x90aab2,.51,.21,.47+bob,.896,.23,.61+bob,.079)
+        for(let i=-1;i<2;i++)
+          b.line('fur',0x91d9ef,.896,.23,.61+bob,1.12,.21+i*.103,.51,.022)
+      }else{
+        const reach=job==='eat'?.48-.14*stride:.62+.08*stride
+        const h=job==='cook'?.97:.774
+        b.line('fur',0xd4a371,.135,.249,.37,reach,.228,h,.115)
+        oval(chin,reach,.228,h,.14,.13,.15)
+        if(job!=='research')b.line('iron',0xe8d4a8,reach,.228,h,reach+.27,.129+stride*.11,h+.046,.044)
+      }
+    }
     const nod=armed?0:.035*stride
     oval(pelt,.087+nod,0,.604,.582,.598,.532)
     for(const s of [-1,1]){
-      oval(0x653a23,-.058,s*.255,.749,.175,.168,.142)
-      oval(0xd59052,-.04,s*.248,.803,.091,.106,.073)
-      oval(chin,.312+nod,s*.075,.655,.261,.234,.222)
-      oval(0x231617,.249+nod,s*.171,.787,.092,.082,.095)
-      oval(0xfff4d1,.265+nod,s*.164,.832,.029,.026,.024)
+      oval(0x653a23,-.058,s*.27,.749,.193,.186,.162)
+      oval(0xe29a63,-.04,s*.265,.813,.107,.118,.079)
+      oval(chin,.312+nod,s*.075,.699,.265,.234,.241)
+      oval(0x231617,.249+nod,s*.161,.797,.094,.095,.11)
+      oval(0xfff4d1,.265+nod,s*.164,.85,.029,.026,.024)
       for(let i=0;i<2;i++)
         b.line('fur',chin,.365+nod,s*.121,.69,.424+nod,s*(.22+i*.048),.72,.013)
     }
-    oval(0x231816,.409+nod,0,.736,.113,.126,.092)
+    oval(0x231816,.409+nod,0,.782,.113,.126,.092)
     if(armed){
-      oval(0x232928,-.049,0,.77,.555,.705,.26)
-      oval(0x808770,-.067,0,.823,.501,.626,.279)
+      oval(0x232928,-.081,0,.77,.494,.706,.263)
+      oval(0x808770,-.099,0,.823,.458,.636,.279)
       b.put('box','iron',0xc5b688,-.073,0,.96,.077,.28,.032)
       const recoil=flash*.08
       b.put('bevel','iron',0x302d27,.423-recoil,.234,.528,.72,.142,.15)

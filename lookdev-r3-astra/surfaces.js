@@ -125,6 +125,7 @@ function finish(options,sky=1,atlas=false){
       vMapUv=(uv*.994+.003+off)*.25;
       vNormalMapUv=vMapUv;`)
     const direct=T.ShaderChunk.lights_fragment_begin
+      .replace('NUM_POINT_LIGHTS > 0',sky===0?'0':'NUM_POINT_LIGHTS > 0')
       .replace('getDirectionalLightInfo( directionalLight, directLight );',
         'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= '+sky.toFixed(4)+';')
     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',
@@ -133,7 +134,7 @@ function finish(options,sky=1,atlas=false){
   return mat
 }
 export function surfaces({light,leverDown}){
-  const sky=leverDown?(light==='day'?.52:.72):1
+  const sky=leverDown?(light==='day'?.52:.405):1
   const daylight=light!=='night'
   const wear=stock('wear')
   const mats={
@@ -142,7 +143,7 @@ export function surfaces({light,leverDown}){
     plate:finish({...stock('plate'),roughness:.69,metalness:.27},sky,true),
     wood:finish({...stock('wood'),roughness:.86},sky,true),
     iron:finish({...wear,roughness:.42,metalness:.33},daylight?1:1.58),
-    prop:finish({...wear,roughness:.51,metalness:.18},sky),
+    prop:finish({...wear,roughness:.51,metalness:.18},sky*1.14),
     matte:finish({roughness:.87},sky),
     fur:finish({roughness:.71},daylight?1.16:3.1),
     shell:finish({roughness:.415,metalness:.16},daylight?1:4.6),
