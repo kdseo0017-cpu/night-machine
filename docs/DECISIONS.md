@@ -133,7 +133,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - Whether the colony clock freezes when the lever is down while no raid is active. *(Decided later the same day; see "2026-12-19 (later) — lever and dark era".)*
 - What happens to monsters still chasing when the dark era starts. *(Decided later the same day; see "2026-12-19 (later) — lever and dark era".)*
 - Since a chase is peacetime and repair works during it, the crew's repair speed against a monster's wall damage now decides whether a raid can be dragged out forever. This is to be settled with monster behavior. *(Changed 2026-12-20: decided — one otter repairs at 0.75× one monster's wall damage, one otter per wall tile. See "2026-12-20 — monster lab round 1: repair, melee, breaches, dark era".)*
-- Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these. *(Turret operation was decided later the same day: automatic. See "2026-12-19 (later) — armed otters, turrets on their own, working title".)*
+- Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these. *(Turret operation was decided later the same day: automatic. See "2026-12-19 (later) — armed otters, turrets on their own, working title".)* *(Changed 2026-12-20: turret ammo is decided — turrets use power only, with no ammo, now and later. Darkness and searchlights stay open. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
 
 ## 2026-12-19 (later) — lever and dark era
 
@@ -187,14 +187,14 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — otters carry personal arms.** Guns and turrets are both crafted at the workbench.
 - **Decided — otters do not crew turrets.** A turret fires on its own while the lever is down and it has power.
   - From the 12-18 combat roles, "crew a tower" is dropped; "one personal skill" and "first aid" stay.
-  - Still open, to settle with monster behavior and turret use: where otters shoot from (a firing platform inside the wall, doorways and breaches, or indoors only); whether otters refill turret ammo; and whether otters may shoot at monsters that got inside while the machine is moving. *(Changed 2026-12-20: the last part is decided — yes, at full accuracy. The other two parts stay open. See "2026-12-20 — otter guns, combat gear, rack".)*
+  - Still open, to settle with monster behavior and turret use: where otters shoot from (a firing platform inside the wall, doorways and breaches, or indoors only); whether otters refill turret ammo; and whether otters may shoot at monsters that got inside while the machine is moving. *(Changed 2026-12-20: the last part is decided — yes, at full accuracy. The other two parts stay open. See "2026-12-20 — otter guns, combat gear, rack".)* *(Changed later on 2026-12-20: the other two parts are decided too — otters shoot from firing steps, and turrets have no ammo to refill. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
 - **Decided — the working title "Night Machine" stays for now.** The final name is chosen later, before the Steam store page opens, after a proper name and trademark check.
   - *Note:* a Steam game called Night Machine already exists, so this title is for internal use, not public promotion.
 
 ## 2026-12-20 — monster lab round 1: repair, melee, breaches, dark era
 - **Decided — repair speed and limit.** One otter repairs at 0.75× one monster's wall damage, and only one otter works on a wall tile at a time. Peacetime repair uses the same speed.
   - Only this ratio is decided. The lab's absolute numbers (such as wall 300 HP and 10 damage/s) are not.
-- **Decided — melee.** A monster hits only when it is next to its target.
+- **Decided — melee.** A monster hits only when it is next to its target. *(Refined 2026-12-20: "next to" means one of the four facing tiles, never a diagonal one. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
   - Inside the machine, monsters stop to strike, as in RimWorld, with a short pause after each hit. So otters can fall back while fighting indoors.
   - Outside, a physical monster that reaches the hull grabs it and is dragged along. It keeps striking at its full rate while the machine runs. A natural grabbing animation (a limb holding the hull) is wanted later; the MVP needs none.
   - *Claude's reading (not stated by the director):* the director approved the inside rule with "also approved". Ops read that as approving this outside rule too, said so on 12-20, and the director did not object.
@@ -226,7 +226,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — guns are part of the combat gear set and come only from the rack.** Otters in work clothes are unarmed. So "otters shoot whatever the lever" means "otters in combat gear can shoot at any time".
 - The four states that follow. The combat-gear action list reuses the 12-19 "real time" leaning list, which is still leaning.
   - Peacetime, work clothes: the colony clock runs. All work (domestic, construction, repair, hauling, treatment). Unarmed.
-  - Peacetime, combat gear (manual stance): the clock runs. Shooting, stopping bleeding, carrying the wounded, door use, resupply (whether otters resupply turrets is still open). No domestic work, construction or repair.
+  - Peacetime, combat gear (manual stance): the clock runs. Shooting, stopping bleeding, carrying the wounded, door use, resupply (whether otters resupply turrets is still open). No domestic work, construction or repair. *(Changed 2026-12-20: turrets have no ammo, so otters never resupply them. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
   - Wartime (lever down), combat gear: the clock is frozen while a raid is active, and runs after it ends until the lever is raised. The same actions, plus moving turrets (leaning). No repair or construction.
   - Wartime, work clothes (forced only): the clock follows the lever. Stopping bleeding, carrying, resupply, door use. No shooting.
   - The colony clock depends only on the lever and an active raid. Clothing and the manual stance never freeze it.
@@ -246,12 +246,12 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - Later power upgrades add faster swapping, automatic gear repair, and charging for tier-2 and tier-3 powered personal gear.
 
 ### Open
-- Where otters shoot from (a firing platform inside the wall, doorways and breaches, slits); whether otters refill turret ammo.
+- Where otters shoot from (a firing platform inside the wall, doorways and breaches, slits); whether otters refill turret ammo. *(Changed 2026-12-20: decided — otters shoot from firing steps, and turrets have no ammo to refill. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
 - How the moving-shot accuracy loss is set (one value, or a scale by relative speed) and how large it is. *(Changed 2026-12-20: one value in the MVP; its size stays open.)*
 - Whether a new raid can start while one is active.
 - Monster behavior (targets outside and inside), monster-to-machine and monster-to-otter speed, spawn distance, and an indoor-defense rerun of the lab with otter fire. *(Changed 2026-12-20: behavior, speeds and alarm-to-contact decided; the rerun with otter fire stays open.)*
 - How long one gear swap takes (needed for the alarm-to-contact time). *(Changed 2026-12-20: 4 s.)*
-- Where turret items and ammo are stored (heritage question 6).
+- Where turret items and ammo are stored (heritage question 6). *(Changed 2026-12-20: turrets have no ammo. Where turret items are stored stays open with heritage question 6; whether otters' guns use ammo is a separate open question. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
 
 ## 2026-12-20 — base grid answers
 - **Decided — tiles that are not part of the machine cannot be entered by otters and count as outside for room checks.** Monster movement is decided separately.
@@ -272,10 +272,10 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 ## 2026-12-20 — monster behavior, speed, alarm, gear swap
 
 ### Monster behavior
-- **Decided — outside monsters strike the nearest wall.** Doors count as walls for this (a door has the same health as a wall).
+- **Decided — outside monsters strike the nearest wall.** Doors count as walls for this (a door has the same health as a wall). *(Refined 2026-12-20: the nearest wall with a free facing tile; when every spot is taken, the other monsters wait behind. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
 - **Decided — monsters that got inside go for the nearest otter,** breaking closed doors and walls in the way.
 - *Claude's reading (not stated by the director):* a lock does not stop monsters; only a closed door does, and they break it. Locks only steer otters' automatic movement.
-- **Open — whether a monster can strike a wall from a diagonal tile.** This decides whether one or up to three monsters can hit one wall tile at once (the lab let monsters stack). To be asked before the lab rerun with otter fire.
+- **Open — whether a monster can strike a wall from a diagonal tile.** This decides whether one or up to three monsters can hit one wall tile at once (the lab let monsters stack). To be asked before the lab rerun with otter fire. *(Changed 2026-12-20: decided — no. One monster stands in a tile and strikes only from the four facing tiles. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
 
 ### Speed
 - **Decided — monsters are twice as fast as the machine, made by slowing the machine.** Monsters and otters both move 3 tiles/s; the machine moves 1.5 tiles/s.
@@ -332,3 +332,46 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Open — whether the dark-era forward lights reveal obstacles.** Gemini suggested rocks that show up only at the edge of the eaten light. That would make light part of the rules, against "no light-based mechanics" ("2026-12-18 — tone and threats"). To be settled with movement and terrain.
 - **Note — raids stay random, by day or by night** ("2026-12-18 — concept"). The night tier shows how a night raid looks. A day raid's look has not been tested yet.
 - **Later, with the art and sound overhaul (not in the MVP) — a sound switch at the eclipse.** When the dark era begins, outside sounds stop at once, leaving only the engine, the tracks and a low rumble.
+
+## 2026-12-20 — strike spots, firing steps, turret power, swarm
+
+### Where monsters strike
+- **Decided — one monster stands in a tile, and it strikes only from the four tiles facing its target (up, down, left, right), never from a diagonal tile.**
+  - So a straight wall tile takes at most one outside monster at a time, and a corner wall tile two. The more a wall tile sticks out, the more monsters fit around it.
+  - The same rule holds when monsters strike doors, and when monsters inside strike otters.
+  - Rejected: striking from diagonal tiles too (up to three monsters on a straight wall tile, five on a corner), and monsters stacking in one tile as in the lab.
+  - Reasons (from ops' proposal): it pairs with the repair rule (one otter per tile at 0.75× one monster's damage), so one repairing otter keeps a wall tile hit by one monster standing four times as long, against only 1.3 times with three diagonal attackers; monsters line up one per tile along the wall, so it is easy to see how many there are and which wall is being hit; and one rule covers walls, doors and otters.
+  - *Claude's reading (shown to the director with the proposal):* "outside monsters strike the nearest wall" means the nearest wall with a free facing tile. When every spot is taken, the other monsters wait behind.
+  - Expected, not yet measured: walls last much longer than in the lab. With the lever down there is no repair, and a straight wall tile takes three times as long to breach as with diagonal strikes. The monster lab rerun with otter fire measures monster numbers and strength again, and checks how often walls still break during a run.
+
+### Firing steps
+- **Decided — otters shoot over the outer walls from firing steps.**
+  - A firing step is a 1×1 step built on a tile just inside an outer wall. Only an otter standing on it sees and shoots over the outer walls it touches; walls farther away still block sight. A step in an inside corner touches two outer walls.
+  - Steps may stand inside function rooms. The director saw no need for a rule against it (12-19).
+  - Rejected: shooting only through doors and breaches; shooting from any tile next to an outer wall; a hatch set into the wall (the "slits" in the 12-20 open list).
+  - Reasons (from ops' proposal): shots leave straight through the outer wall instead of crossing the rooms; an otter on a step stays behind the wall, out of reach of the monsters striking it; where to put steps, and how much room space to give up for them, becomes a design choice; and the sight rule gets only one exception.
+  - *Claude's reading (shown to the director with the proposal):* shots follow the sight rule, so otters can also shoot through open doors and breaches, with no step.
+  - *Claude's reading (shown to the director with the proposal):* crossing a step costs the same as any other tile ("every passable tile costs the same to cross for now", 12-20). The v2.0 one-second climb is looked at again in indoor-defense tuning.
+  - Open: the step's materials and build time (with the build list); which otter goes to which step (system catalog question Q105: all automatic, a per-otter table, or automatic with per-otter overrides in the rack's Equipment window).
+
+### Turret power
+- **Decided — turrets use power only, with no ammo, in the MVP and later.** Power is their ammo: lowering the lever moves home power into the defenses, and the turrets fire.
+  - *Claude's reading:* "later" covers the mortar and sniper turrets still to come. Ops had proposed looking at ammo again for them; the director's answer settles that.
+  - So otters never refill turrets. Where turret items are stored stays open (heritage question 6).
+  - Rejected: a magazine in each turret, refilled by otters carrying ammo crates; automatic supply from a linked ammo store.
+  - Reasons (from ops' proposal): power is the game's identity, and the lever rule stays one line; the crew is only 3 to 8 otters, so every ammo carrier would leave a firing step empty; and ammo storage need not be decided now.
+  - Trade-off accepted: the MVP has no scenes of otters running with ammo crates. A combat choice that stays is, for example, "shoot from a step, or carry a wounded crewmate".
+
+### Open
+- **Open — whether otters' personal guns use ammo:** (a) no ammo, as in RimWorld; (b) ammo refilled from storage. Ops proposed (a): guns come with the combat gear set from the rack (12-20), and separate ammo would add rack and storage rules. The director has not answered yet.
+  - v2.0 had shared ammo types (standard and armor-piercing rounds). They are looked at again when gun types grow (heritage question 5).
+
+### Monster numbers
+- **Leaning — many more monsters, each one weaker.**
+  - Reason (director): more dopamine for the player, and a stronger feel of defending against a mass of enemies, like a swarm of zerglings rushing in.
+  - Their movement should read as a crowd pouring in, not as one body moving in lockstep (the director).
+  - The MVP still has one monster type.
+
+### Look-dev
+- **Note — the next look-dev round shows three scenes:** a day raid, a night raid, and domestic life during the dark era. The director picks the references and the direction before any prompt is written.
+  - The earlier mockups (branches claude/lookdev-v0 and astra/peak-lookdev) are left as they are. The look is still not chosen.
