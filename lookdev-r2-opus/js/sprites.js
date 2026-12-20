@@ -134,12 +134,12 @@
   };
   S.trackUnit = function (ctx, x, y, w, h, offset, isLeft) {
     ctx.save();
-    // ground shadow
-    ctx.filter = 'blur(6px)';
-    ctx.fillStyle = 'rgba(10,8,6,0.55)';
-    rr(ctx, x - 2, y - 4, w + 10, h + 14, 14);
-    ctx.fill();
-    ctx.filter = 'none';
+    // ground shadow (layered fills: canvas blur filters are far too slow to use every frame)
+    for (let k = 4; k >= 0; k--) {
+      ctx.fillStyle = 'rgba(10,8,6,0.13)';
+      rr(ctx, x - 2 - k * 1.5, y - 4 - k * 1.5, w + 10 + k * 3, h + 14 + k * 3, 14 + k);
+      ctx.fill();
+    }
     // frame
     const pad = 3;
     rr(ctx, x + 1, y - 6, w - 2, h + 12, 16);
@@ -986,8 +986,8 @@
     for (const ry of [9, 11]) {
       const x = sc.ox + 2 * T + 2, y = sc.oy + (ry + 0.5) * T - 1.5, w = 5 * T - 4;
       if (emissive) {
-        ctx.fillStyle = 'rgba(235,255,225,0.9)';
-        ctx.fillRect(x + 4, y, w - 8, 3);
+        ctx.fillStyle = 'rgba(200,240,190,0.6)';
+        ctx.fillRect(x + 4, y + 0.5, w - 8, 2);
       } else {
         ctx.fillStyle = 'rgba(30,32,30,0.85)';
         ctx.fillRect(x, y - 1, w, 5);

@@ -13,7 +13,7 @@
   const AMB = {
     day: { out: [0.74, 0.72, 0.7], inDark: [0.36, 0.35, 0.35], inLit: [0.5, 0.48, 0.46], rim: 0.15 },
     night: { out: [0.16, 0.22, 0.34], inDark: [0.06, 0.075, 0.11], inLit: [0.09, 0.1, 0.13], rim: 1 },
-    dark: { out: [0, 0, 0], inDark: [0.02, 0.02, 0.02], inLit: [0.07, 0.06, 0.05], rim: 0.25 },
+    dark: { out: [0, 0, 0], inDark: [0.02, 0.02, 0.02], inLit: [0.07, 0.06, 0.05], rim: 0.25, hull: [0.36, 0.33, 0.29] },
   };
   const frac = (v) => v - Math.floor(v);
 
@@ -174,6 +174,8 @@
         L.push({ x: sc.px(4.5), y: sc.py(9.5), r: 3.2 * T, c: [0.75, 0.95, 0.8], i: 0.6, fall: 1.5 });
         L.push({ x: sc.px(4.5), y: sc.py(11.5), r: 3.2 * T, c: [0.75, 0.95, 0.8], i: 0.6, fall: 1.5 });
       }
+      // a small lamp on each table (decor) so the people eating there read
+      for (const o of sc.objs) if (o.k === 'table') L.push({ x: sc.px(o.x + o.w / 2), y: sc.py(o.y + 0.5), r: 2.6 * T, c: [1.0, 0.72, 0.42], i: 0.6, fall: 1.6 });
     }
     // shooting: muzzle flashes light the outside and spill a little on the shooter
     for (const s of [...sc.otters, ...sc.turrets]) {
@@ -205,8 +207,10 @@
       for (const [hx, hy] of sc.def.headlights) {
         L.push({ x: sc.px(hx + 0.5), y: sc.py(hy) - 0.1 * T, r: 4.2 * T, c: [1.0, 0.9, 0.72], i: 1.0, fall: 1.0, eaten: true, cone: { dir: -Math.PI / 2, half: 0.42 } });
       }
-      // hull marker lamps light the tracks and hull edge a little
-      for (const [mx, my] of markerSpots(sc)) L.push({ x: sc.px(mx), y: sc.py(my), r: 2.4 * T, c: [1.0, 0.7, 0.4], i: 0.55, fall: 1.4, eaten: true });
+      // hull marker lamps: small warm pools on the tracks
+      for (const [mx, my] of markerSpots(sc)) L.push({ x: sc.px(mx), y: sc.py(my), r: 1.3 * T, c: [1.0, 0.7, 0.4], i: 0.45, fall: 1.4, eaten: true });
+      // exhaust vents glow a little and light their own smoke
+      if (sc.moving) for (const [ex, ey] of sc.def.exhausts) L.push({ x: sc.px(ex + 0.5), y: sc.py(ey + 1.1), r: 2.2 * T, c: [1.0, 0.72, 0.45], i: 0.6, fall: 1.4, eaten: true, unblocked: true });
     }
     return L;
   }
@@ -299,6 +303,26 @@
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(sc._inAmb, 0, 0);
+    // dark era: the machine's own work lights keep the hull (walls, tracks) dimly visible; the ground stays black
+    if (amb.hull) {
+      if (!sc._hullAmb) {
+        const hw = sc.W >> 1, hh = sc.H >> 1;
+        const m = NM.canvas(hw, hh), mg = m.getContext('2d');
+        mg.drawImage(S.wallMask(sc, true), 0, 0, hw, hh);
+        const tr = sc.def.tracks;
+        mg.fillStyle = '#000';
+        for (const tx of [tr.left, tr.right]) mg.fillRect(sc.px(tx) / 2, sc.py(tr.y0) / 2, T, (tr.y1 - tr.y0 + 1) * T / 2);
+        mg.globalCompositeOperation = 'source-in';
+        mg.fillStyle = css(NM.mul(amb.hull, 255));
+        mg.fillRect(0, 0, hw, hh);
+        const b = NM.canvas(hw, hh), bg = b.getContext('2d');
+        bg.filter = 'blur(2px)';
+        bg.drawImage(m, 0, 0);
+        sc._hullAmb = b;
+      }
+      g.globalCompositeOperation = 'lighter';
+      g.drawImage(sc._hullAmb, 0, 0);
+    }
     g.restore();
     g.globalCompositeOperation = 'lighter';
     for (const Lt of lightList(sc, t)) drawLight(g, sc, Lt);
@@ -418,6 +442,15 @@
       for (const o of sc.objs) {
         if (o.k === 'research') S.researchEmissive(g, X(o.x), Y(o.y), o.w, true);
         if (o.k === 'stove') S.stoveEmissive(g, X(o.x), Y(o.y), true);
+        if (o.k === 'table') {
+          const cx = X(o.x + o.w / 2), cy = Y(o.y + 0.5);
+          const lg = g.createRadialGradient(cx, cy, 0, cx, cy, 7);
+          lg.addColorStop(0, 'rgba(255,230,170,0.95)');
+          lg.addColorStop(0.35, 'rgba(255,170,80,0.45)');
+          lg.addColorStop(1, 'rgba(255,140,60,0)');
+          g.fillStyle = lg;
+          g.fillRect(cx - 7, cy - 7, 14, 14);
+        }
       }
     }
     for (const tu of sc.turrets) if (tu.kind === 'basic') S.turretEmissive(g, X(tu.x), Y(tu.y), tu.ang, tu);
@@ -662,8 +695,10 @@
           const age = frac(t * 0.6 + i / 16);
           const x = x0 + Math.sin(i * 1.7 + age * 3) * (3 + age * 14), y = y0 + 6 + age * 4.2 * T;
           const r = 6 + age * 26;
-          const L = lightAt(x, y);
-          puff(ctx, x, y, r, litColor([150, 145, 140], L), 0.55 * (1 - age));
+          // exhaust is hot and lit from the vent: it stays visible near the hull, then the dark eats it
+          const L0 = lightAt(x, y), k = 0.85 * Math.pow(1 - age, 1.4);
+          const L = [Math.max(L0[0], k), Math.max(L0[1], k * 0.96), Math.max(L0[2], k * 0.92)];
+          puff(ctx, x, y, r, litColor([200, 196, 192], L), 0.62 * (1 - age));
         }
       }
     }
@@ -770,7 +805,7 @@
       // tracks rolling: belt scrolls and is smeared by motion
       S.tracks(ctx, sc, t * 60);
       const tr = sc.def.tracks;
-      for (const tx0 of [tr.left, tr.right]) S.smearVertical(ctx, sc.px(tx0), sc.py(tr.y0) - 8, 2 * T, (tr.y1 - tr.y0 + 1) * T + 16, 7, 4);
+      for (const tx0 of [tr.left, tr.right]) S.smearVertical(ctx, sc.px(tx0), sc.py(tr.y0) - 8, 2 * T, (tr.y1 - tr.y0 + 1) * T + 16, 4, 2);
     }
     drawActors(ctx, sc, t);
     // light
