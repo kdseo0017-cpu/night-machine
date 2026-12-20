@@ -1,273 +1,474 @@
-// Short-lived effects: muzzle flashes, tracers, the mortar shell and its trail, blasts, smoke, dust.
-// Four instanced batches of flat sprites. Nothing here keeps state between frames: every sprite is a
-// function of the ages in the draw list, so the same list always gives the same picture.
+// Effects, as four lit media (docs/ART_DIRECTION.md, section 3) plus the things that really emit light.
+//
+//   puffs   gun smoke, dust, blast smoke, exhaust, core haze. A puff has NO light of its own: its colour is
+//           what the sky, the sun, the searchlight cones and the flashes of the shared light array give it.
+//           In the dark it is invisible; where a cone sweeps it or a blast goes off inside it, it shows.
+//   motes   fine dust hanging in the air: points that only cones and flashes light up.
+//   debris  angular fragments thrown by blasts and breaches: lit solids that tumble; hot ones glow and cool
+//           from white-yellow through orange and dark red to ash.
+//   glows   muzzle flames, tracers, sparks, the shell: these ARE light sources (additive, they bloom).
+//
+// Nothing here keeps state between frames: every sprite is a function of the ages in the draw list, so the
+// same list always gives the same picture. No object is created per frame.
 import * as THREE from 'three';
-import { GROUND_Y, WALL_H } from './dims.js';
-import { hash2 } from '../core/rng.js';
+import { GROUND_Y, WALL_H, shellPos } from './dims.js';
+import { shared, sharedUniforms, LIGHT_PARS, MAX_FLASH, MAX_CONE, lit } from './lit.js';
+import { shardFaces, addFaces, Mesher, paint } from './geo.js';
+import { Batch } from './batch.js';
+import { hash2, rng } from '../core/rng.js';
 
-const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _r = new THREE.Quaternion();
-const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _c = new THREE.Color();
-const AXIS_Z = new THREE.Vector3(0, 0, 1);
-const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+const _c = new THREE.Color(), _v = [0, 0, 0];
+const TAU = Math.PI * 2;
 
-/** How high the mortar shell climbs, and how much of that height is shown as an upward shift on a top-down screen. */
-export const SHELL_PEAK = 5.5;
-const SHELL_SCREEN_LIFT = 0.5;
+/** How much of the shell's height is shown as an upward shift on a straight-down screen (fades out with tilt). */
+export const SHELL_SCREEN_LIFT = 0.5;
+
+// ---------------------------------------------------------------------------------------------------- sprites
 
 class Sprites {
-  constructor(scene, name, material, cap, alpha = false) {
-    const g = new THREE.PlaneGeometry(1, 1);
-    if (alpha) {
-      this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
-      this.alpha.setUsage(THREE.DynamicDrawUsage);
-      g.setAttribute('iAlpha', this.alpha);
-    }
-    this.mesh = new THREE.InstancedMesh(g, material, cap);
+  constructor(scene, name, material, cap, order) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.attrs = ['iA', 'iB', 'iC'].map((k) => {
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
+      a.setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute(k, a);
+      return a;
+    });
+    g.instanceCount = 0;
+    this.mesh = new THREE.Mesh(g, material);
     this.mesh.name = name;
     this.mesh.frustumCulled = false;
-    this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
-    this.mesh.count = 0;
-    this.mesh.renderOrder = 10;
+    this.mesh.renderOrder = order;
     this.cap = cap;
     this.n = 0;
+    this.full = false;
+    this.name = name;
     scene.add(this.mesh);
   }
   begin() { this.n = 0; }
-  put(matrix, color, alpha = 1) {
-    if (this.n >= this.cap) return;
-    this.mesh.setMatrixAt(this.n, matrix);
-    this.mesh.setColorAt(this.n, color);
-    if (this.alpha) this.alpha.array[this.n] = alpha;
+  put(x, y, z, w, r, g, b, a, c0, c1, c2, c3) {
+    if (this.n >= this.cap) {
+      if (!this.full) { this.full = true; const msg = `sprite pool "${this.name}" is full (${this.cap}): extra sprites are not drawn`; Batch.warnings.push(msg); console.warn(`[lookdev] ${msg}`); }
+      return;
+    }
+    const i = this.n * 4, A = this.attrs[0].array, B = this.attrs[1].array, C = this.attrs[2].array;
+    A[i] = x; A[i + 1] = y; A[i + 2] = z; A[i + 3] = w;
+    B[i] = r; B[i + 1] = g; B[i + 2] = b; B[i + 3] = a;
+    C[i] = c0; C[i + 1] = c1; C[i + 2] = c2; C[i + 3] = c3;
     this.n++;
   }
   end() {
-    this.mesh.count = this.n;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.instanceColor.needsUpdate = true;
-    if (this.alpha) this.alpha.needsUpdate = true;
+    this.mesh.geometry.instanceCount = this.n;
+    this.mesh.visible = this.n > 0;
+    if (!this.n) return;
+    for (const a of this.attrs) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; }
   }
 }
 
+const CAM = /* glsl */ `uniform vec3 uCamRight; uniform vec3 uCamUp; uniform vec3 uCamFwd;`;
+const NOISE = /* glsl */ `
+float nmHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float nmNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(nmHash(i), nmHash(i + vec2(1.0, 0.0)), f.x), mix(nmHash(i + vec2(0.0, 1.0)), nmHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}`;
+
+function puffMaterial() {
+  return new THREE.ShaderMaterial({
+    name: 'puffs',
+    uniforms: sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd'),
+    vertexShader: /* glsl */ `
+      attribute vec4 iA; // centre, size
+      attribute vec4 iB; // albedo, opacity
+      attribute vec4 iC; // turn, fire (1 = burning gas: emits), seed, forward scatter
+      ${CAM}
+      uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
+      ${LIGHT_PARS}
+      varying vec2 vUv; varying vec4 vCol; varying vec3 vLight; varying vec2 vFx;
+      void main() {
+        vec2 q = position.xy;
+        float c = cos(iC.x), s = sin(iC.x);
+        vec2 r = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+        vec3 centre = iA.xyz;
+        vec3 wp = centre + (uCamRight * r.x + uCamUp * r.y) * iA.w;
+        // a soft ball: the normal leans out from the centre and toward the camera
+        vec3 n = normalize(uCamRight * r.x * 1.7 + uCamUp * r.y * 1.7 - uCamFwd * 0.7);
+        vec3 L = uAmbient * (0.24 + 0.08 * n.y);
+        L += uSunCol * (0.3 + 0.7 * max(dot(n, uSunDir), 0.0)) * 0.3;
+        for (int i = 0; i < ${MAX_FLASH}; i++) {
+          if (i >= uGlowN) break;
+          vec3 v = uFlashPos[i].xyz - centre;
+          float d = length(v);
+          float att = nmFlashAtt(max(d, iA.w * 0.4), uFlashPos[i].w);
+          float wrap = 0.5 + 0.5 * dot(n, v / max(d, 1e-3));
+          // a flash inside or just behind the puff shines through it
+          float through = smoothstep(iA.w * 1.3, 0.0, d) * iC.w;
+          L += uFlashCol[i] * att * (wrap * 0.3 + through * 0.6);
+        }
+        for (int i = 0; i < ${MAX_CONE}; i++) {
+          if (i >= uConeN) break;
+          vec3 toL;
+          float att = nmConeAtt(wp, i, toL);
+          L += uConeCol[i].rgb * att * (0.45 + 0.55 * max(dot(n, toL), 0.0)) * 0.3;
+        }
+        vLight = L;
+        vUv = q;
+        vCol = iB;
+        vFx = vec2(iC.y, iC.z);
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; varying vec4 vCol; varying vec3 vLight; varying vec2 vFx;
+      ${NOISE}
+      void main() {
+        float d = length(vUv) * 2.0;
+        float n = nmNoise(vUv * 3.1 + vFx.y * 17.0) * 0.6 + nmNoise(vUv * 7.3 - vFx.y * 9.0) * 0.4;
+        float a = smoothstep(1.0, 0.2, d + (n - 0.5) * 0.7) * vCol.a;
+        if (a < 0.003) discard;
+        vec3 smoke = vCol.rgb * vLight * a;
+        vec3 fire = vCol.rgb * a * (0.6 + 0.8 * n);
+        gl_FragColor = vec4(mix(smoke, fire, vFx.x), a * (1.0 - vFx.x * 0.9));
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+}
+
+function glowMaterial() {
+  return new THREE.ShaderMaterial({
+    name: 'glows',
+    uniforms: sharedUniforms('uCamRight', 'uCamUp', 'uCamFwd'),
+    vertexShader: /* glsl */ `
+      attribute vec4 iA; // centre, length (or size)
+      attribute vec4 iB; // colour, shape: 0 soft disc, 1 streak, 2 muzzle flame, 3 ring
+      attribute vec4 iC; // axis (streak, flame), width
+      ${CAM}
+      varying vec2 vUv; varying vec4 vCol;
+      void main() {
+        vec2 q = position.xy;
+        vec3 wp;
+        if (iB.a > 0.5 && iB.a < 2.5) {
+          vec3 ax = normalize(iC.xyz);
+          vec3 side = cross(ax, uCamFwd);
+          side = length(side) < 1e-4 ? uCamRight : normalize(side);
+          wp = iA.xyz + ax * q.x * iA.w + side * q.y * iC.w;
+        } else wp = iA.xyz + (uCamRight * q.x + uCamUp * q.y) * iA.w;
+        vUv = q * 2.0;
+        vCol = iB;
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; varying vec4 vCol;
+      void main() {
+        float s = vCol.a, k;
+        if (s < 0.5) { float d = dot(vUv, vUv); k = exp(-d * 4.5) * (1.0 - smoothstep(0.7, 1.0, d)); }
+        else if (s < 1.5) { float y = 1.0 - abs(vUv.y); k = y * y * y * smoothstep(-1.0, 0.2, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x)); }
+        else if (s < 2.5) {
+          // muzzle flame: a hard tongue forward, two short side jets, a hot root
+          float x = vUv.x * 0.5 + 0.5, y = vUv.y;
+          float tongue = smoothstep(0.42 * (1.0 - x) + 0.02, 0.0, abs(y)) * smoothstep(1.0, 0.75, x) * smoothstep(0.0, 0.08, x);
+          float jets = smoothstep(0.1, 0.0, abs(x - 0.14 - abs(y) * 0.25)) * smoothstep(0.95, 0.2, abs(y));
+          float root = exp(-((x - 0.1) * (x - 0.1) * 60.0 + y * y * 10.0));
+          k = tongue * (1.6 - x) + jets * 0.9 + root * 2.0;
+        } else { float d = length(vUv); k = exp(-(d - 0.82) * (d - 0.82) * 180.0); }
+        gl_FragColor = vec4(vCol.rgb * k, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+}
+
+function decalMaterial() {
+  // scorch marks: only ever darken what is under them
+  return new THREE.ShaderMaterial({
+    name: 'decals',
+    vertexShader: /* glsl */ `
+      varying vec2 vUv; varying vec3 vK;
+      void main() { vUv = position.xz * 2.0; vK = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; varying vec3 vK;
+      ${NOISE}
+      void main() {
+        float d = length(vUv), n = nmNoise(vUv * 2.6 + vK.g * 40.0) * 0.6 + nmNoise(vUv * 6.5 + vK.g * 11.0) * 0.4;
+        float ray = nmNoise(vec2(atan(vUv.y, vUv.x) * 5.0, vK.g * 7.0));
+        float a = smoothstep(1.0, 0.15, d + (n - 0.5) * 0.5 + (ray - 0.5) * 0.35) * vK.r;
+        gl_FragColor = vec4(vec3(0.004), a);
+      }`,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  });
+}
+
+function moteGeometry(n, seed) {
+  const r = rng(seed), a = new Float32Array(n * 4);
+  for (let i = 0; i < n * 4; i++) a[i] = r();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+  g.setAttribute('aSeed', new THREE.Float32BufferAttribute(a, 4));
+  return g;
+}
+
+function moteMaterial() {
+  return new THREE.ShaderMaterial({
+    name: 'motes',
+    uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uTime', 'uPx'), uBox: { value: new THREE.Vector4() }, uDrift: { value: 0 }, uGain: { value: 1 } },
+    vertexShader: /* glsl */ `
+      attribute vec4 aSeed;
+      uniform vec4 uBox; // x0, z0, width, depth
+      uniform float uTime; uniform float uDrift; uniform float uPx; uniform float uGain;
+      ${LIGHT_PARS}
+      varying vec3 vCol;
+      void main() {
+        // dust hanging in the air: it drifts slowly, and falls behind when the machine drives
+        vec3 w = vec3(sin(uTime * 0.21 + aSeed.w * 6.28), sin(uTime * 0.17 + aSeed.x * 9.0), cos(uTime * 0.19 + aSeed.z * 5.0)) * 0.45;
+        vec3 p = vec3(uBox.x + fract(aSeed.x + w.x / uBox.z) * uBox.z, ${GROUND_Y.toFixed(2)} + 0.1 + aSeed.y * aSeed.y * 2.6 + w.y * 0.2, uBox.y + fract(aSeed.z + (w.z + uDrift) / uBox.w) * uBox.w);
+        vec3 L = vec3(0.0);
+        for (int i = 0; i < ${MAX_CONE}; i++) { if (i >= uConeN) break; vec3 toL; L += uConeCol[i].rgb * nmConeAtt(p, i, toL); }
+        for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uFlashN) break; L += uFlashCol[i] * nmFlashAtt(distance(uFlashPos[i].xyz, p), uFlashPos[i].w) * 0.5; }
+        vCol = L * (0.05 + 0.1 * aSeed.w) * uGain;
+        gl_Position = dot(vCol, vec3(1.0)) < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
+        gl_PointSize = uPx * (0.045 + 0.05 * aSeed.w);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vCol;
+      void main() { vec2 d = gl_PointCoord - 0.5; float k = 1.0 - smoothstep(0.1, 0.5, length(d)); gl_FragColor = vec4(vCol * k, 1.0); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+}
+
+function shardGeometry() {
+  const b = new Mesher(), w = paint([1, 1, 1], 1);
+  addFaces(b, shardFaces(rng(77), 0.5, 0.36, 0.42, 7, { depth: [0.4, 0.9], keepBottom: false }), w);
+  return b.geometry({ colors: false, mat: false });
+}
+
+// ---------------------------------------------------------------------------------------------------- the effects
+
+const SMOKE = [0.3, 0.29, 0.28], DUST = [0.46, 0.42, 0.37], SOOT = [0.13, 0.125, 0.12];
+const DEBRIS_CAP = 256;
+
 export class Fx {
-  constructor(scene, mats) {
-    const m = mats.m;
-    this.decal = new Sprites(scene, 'fxDecal', m.fxDecal, 48, true);
-    this.smoke = new Sprites(scene, 'fxSmoke', m.fxSmoke, 420, true);
-    this.glow = new Sprites(scene, 'fxGlow', m.fxGlow, 700);
-    this.flash = new Sprites(scene, 'fxFlash', m.fxFlash, 24);
-    this.decal.mesh.renderOrder = 5;
-    this.smoke.mesh.renderOrder = 8;
-    this.camQ = new THREE.Quaternion();
+  constructor(scene, quality) {
+    this.puffs = new Sprites(scene, 'puffs', puffMaterial(), 1280, 8);
+    this.glow = new Sprites(scene, 'glows', glowMaterial(), 640, 10);
+    this.decal = new Batch(scene, 'scorch', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), decalMaterial(), 32, { receive: false, order: 1 });
+    const heat = new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS_CAP), 1);
+    heat.setUsage(THREE.DynamicDrawUsage);
+    const sg = shardGeometry();
+    sg.setAttribute('iHeat', heat);
+    this.heat = heat;
+    this.debris = new Batch(scene, 'debris', sg, lit(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { room: true, vmat: false, heat: true }), DEBRIS_CAP, { cast: false });
+    const n = quality === 'low' ? 1400 : 3000;
+    this.motes = new THREE.Points(moteGeometry(n, 4242), moteMaterial());
+    this.motes.name = 'motes';
+    this.motes.frustumCulled = false;
+    this.motes.renderOrder = 9;
+    scene.add(this.motes);
     this.lift = 0;
+    this.speed = 0;
+    this.drift = 0;
   }
 
-  /** Sprite that faces the camera. */
-  bill(batch, x, y, z, sx, sy, roll, color, alpha) {
-    _r.setFromAxisAngle(AXIS_Z, roll);
-    _q.copy(this.camQ).multiply(_r);
-    batch.put(_m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, 1)), color, alpha);
-  }
-  /** Sprite lying flat (decals on the ground, light pools). */
-  flat(batch, x, y, z, sx, sz, yaw, color, alpha) {
-    _r.setFromAxisAngle(AXIS_Z, yaw);
-    _q.copy(FLAT).multiply(_r);
-    batch.put(_m.compose(_p.set(x, y, z), _q, _s.set(sx, sz, 1)), color, alpha);
-  }
-  /** Streak from a to b, lying roughly flat (tracers, sparks). */
-  streak(batch, ax, ay, az, bx, by, bz, width, color) {
-    _x.set(bx - ax, by - ay, bz - az);
-    const len = _x.length() || 1e-4;
-    _x.multiplyScalar(1 / len);
-    _y.set(0, 1, 0).cross(_x);
-    if (_y.lengthSq() < 1e-6) _y.set(1, 0, 0);
-    _y.normalize();
-    _z.crossVectors(_x, _y);
-    _m.makeBasis(_x.multiplyScalar(len), _y.multiplyScalar(width), _z);
-    _m.setPosition((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-    batch.put(_m, color);
+  smoke(x, y, z, size, col, k, alpha, turn, seed, scatter = 0.6) { this.puffs.put(x, y, z, size, col[0] * k, col[1] * k, col[2] * k, alpha, turn, 0, seed, scatter); }
+  fire(x, y, z, size, r, g, b, alpha, turn, seed) { this.puffs.put(x, y, z, size, r, g, b, alpha, turn, 1, seed, 0); }
+  disc(x, y, z, size, r, g, b) { this.glow.put(x, y, z, size, r, g, b, 0, 0, 0, 0, 0); }
+  ring(x, y, z, size, r, g, b) { this.glow.put(x, y, z, size, r, g, b, 3, 0, 0, 0, 0); }
+  streak(ax, ay, az, bx, by, bz, width, r, g, b, shape = 1) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz) || 1e-4;
+    this.glow.put((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, len, r, g, b, shape, dx / len, dy / len, dz / len, width);
   }
 
-  sync(list, info, camera) {
-    this.camQ.copy(camera.quaternion);
+  /** One fragment on a ballistic path with one bounce, then at rest. Everything follows from its seed and age. */
+  chunk(x0, y0, z0, floor, id, i, age, o) {
+    const h = (k) => hash2(i * 13 + k, id, 91);
+    const a = h(1) * TAU, v = o.v0 + h(2) * o.v1, up = o.u0 + h(3) * o.u1, g = 13;
+    const size = o.s0 + h(4) * h(4) * o.s1;
+    const T1 = (up + Math.sqrt(up * up + 2 * g * Math.max(0, y0 - floor))) / g;
+    let d, y, spinT;
+    if (age < T1) { d = v * age; y = y0 + up * age - 0.5 * g * age * age; spinT = age; }
+    else {
+      const t2 = age - T1, up2 = 0.32 * (g * T1 - up), T2 = (2 * up2) / g, v2 = v * 0.4;
+      if (t2 < T2) { d = v * T1 + v2 * t2; y = floor + up2 * t2 - 0.5 * g * t2 * t2; spinT = T1 + t2 * 0.6; }
+      else { d = v * T1 + v2 * T2; y = floor; spinT = T1 + T2 * 0.6; }
+    }
+    const fade = Math.min(1, Math.max(0, (o.life - age) / 0.7));
+    if (fade <= 0) return;
+    const spin = (h(5) - 0.5) * 22;
+    _e.set(spinT * spin, a + spinT * spin * 0.6, h(6) * TAU + spinT * spin * 0.8);
+    _q.setFromEuler(_e);
+    const sq = 0.45 + h(7) * 0.7;
+    _m.compose(_p.set(x0 + Math.cos(a) * d, y + size * 0.3, z0 + Math.sin(a) * d), _q, _s.set(size * fade, size * sq * fade, size * (0.6 + h(8) * 0.7) * fade));
+    if (this.debris.n >= DEBRIS_CAP) return;
+    // hot fragments: embers that cool to ash in 0.4 - 0.8 s
+    const hot = h(9) < o.hot, cool = 0.4 + h(10) * 0.4;
+    this.heat.array[this.debris.n] = hot ? Math.max(0, 1 - age / cool) : 0;
+    const k = o.k0 + h(11) * o.k1;
+    this.debris.put(_m, _c.setRGB(o.col[0] * k, o.col[1] * k, o.col[2] * k));
+  }
+
+  sync(list, info, tier) {
+    const P = this.puffs, t = list.time, tiltRad = (list.camera.tilt * Math.PI) / 180;
     // a straight-down camera cannot show height, so the shell's height is also drawn as a shift up the screen
-    const tilt = (list.camera.tilt * Math.PI) / 180;
-    this.lift = SHELL_SCREEN_LIFT * Math.max(0, (Math.sin(tilt) - 0.9) / 0.1);
-    for (const b of [this.decal, this.smoke, this.glow, this.flash]) b.begin();
-    const night = list.light.tier !== 'day';
-    // unlit smoke and dust are scaled by how much light the tier has, so they never glow in the dark
-    const SG = list.light.tier === 'day' ? 1 : list.light.tier === 'night' ? 0.2 : 0.3;
-    const SHAFT = list.light.tier === 'day' ? 0.35 : 1;
-    const t = list.time;
+    this.lift = SHELL_SCREEN_LIFT * Math.max(0, (Math.sin(tiltRad) - 0.9) / 0.1);
+    this.speed = list.machine.speed;
+    P.begin(); this.glow.begin(); this.decal.begin(); this.debris.begin();
 
-    // ---- muzzle flashes
-    const muzzle = (x, y, z, facing, since, size) => {
-      if (since < 0 || since > 0.07) return;
-      const k = 1 - since / 0.07;
-      _c.setRGB(3.2 * k, 2.3 * k, 1.1 * k);
-      _r.setFromAxisAngle(AXIS_Z, -facing);
-      _q.copy(FLAT).multiply(_r);
-      this.flash.put(_m.compose(_p.set(x + Math.cos(facing) * size * 0.22, y, z + Math.sin(facing) * size * 0.22), _q, _s.set(size, size * 0.8, 1)), _c);
-    };
-    for (const o of list.otters) if (o.outfit === 'combat') muzzle(o.x + Math.cos(o.facing) * 0.62, (o.h || 0) + 0.52, o.y + Math.sin(o.facing) * 0.62, o.facing, o.sinceShot ?? -1, 0.95);
+    // ---- guns: a sharp flame for 0.08 - 0.15 s, then smoke that the next flash lights from inside
+    for (const o of list.otters) if (o.outfit === 'combat') this.gun(o.x, o.h + 0.62, o.y, o.facing, o.sinceShot, 0.72, 0.9, o.id + 1);
     for (const tu of list.turrets) {
       if (!tu.on || tu.ghost) continue;
-      if (tu.kind === 'basic' && tu.beam && SHAFT > 0) {
-        const ca = Math.cos(tu.aim), sa = Math.sin(tu.aim), x = tu.x + 0.5, z = tu.y + 0.5;
-        _c.setRGB(0.07 * SHAFT, 0.056 * SHAFT, 0.034 * SHAFT);
-        this.streak(this.glow, x + ca * 0.6, WALL_H + 0.3, z + sa * 0.6, x + ca * 4.6, GROUND_Y + 0.25, z + sa * 4.6, 2.3, _c);
-      }
-      if (tu.kind === 'basic' && tu.firing) muzzle(tu.x + 0.5 + Math.cos(tu.aim) * 0.56, WALL_H + 0.3, tu.y + 0.5 + Math.sin(tu.aim) * 0.56, tu.aim, tu.sinceShot ?? -1, 1.25);
-      if (tu.kind === 'mortar') {
-        const s = tu.sinceShot ?? -1;
-        if (s >= 0 && s < 0.14) {
-          const k = 1 - s / 0.14;
-          _c.setRGB(4 * k, 2.6 * k, 1.2 * k);
-          this.bill(this.glow, tu.x + 0.5 + Math.cos(tu.aim) * 0.3, WALL_H + 0.8, tu.y + 0.5 + Math.sin(tu.aim) * 0.3, 1.5, 1.5, 0, _c);
-        }
-        if (s >= 0 && s < 1.6) {
-          for (let i = 0; i < 5; i++) {
-            const a = s / 1.6, r = hash2(i, 11, 5) * 6.28;
-            _c.setRGB(0.3 * SG, 0.29 * SG, 0.28 * SG);
-            this.bill(this.smoke, tu.x + 0.5 + Math.cos(r) * a * 0.5, WALL_H + 0.7 + a * 0.6, tu.y + 0.5 + Math.sin(r) * a * 0.5, 0.5 + a, 0.5 + a, r, _c, 0.4 * (1 - a));
-          }
-        }
+      const s = tu.sinceShot, ca = Math.cos(tu.aim), sa = Math.sin(tu.aim), x = tu.x + 0.5, z = tu.y + 0.5;
+      if (tu.kind === 'basic') { if (tu.firing) this.gun(x, WALL_H + 0.33, z, tu.aim, s, 0.6, 1.35, 20 + tu.x); continue; }
+      if (s < 0) continue;
+      // mortar: a thump of flame out of the tube and a ring of smoke rolling off the wall top
+      const mx = x + ca * 0.35, mz = z + sa * 0.35, my = WALL_H + 0.75;
+      if (s < 0.15) { const k = 1 - s / 0.15; this.disc(mx, my + 0.2, mz, 1.7, 5 * k, 3.2 * k, 1.5 * k); this.fire(mx + ca * 0.2, my + 0.3, mz + sa * 0.2, 0.7 + s * 3, 4 * k, 2 * k, 0.6 * k, 0.9 * k, s * 9, 3); }
+      if (s < 2.4) for (let i = 0; i < 7; i++) {
+        const a = s / 2.4, r = hash2(i, 11, 5) * TAU, d = 0.25 + a * (0.5 + hash2(i, 12, 5) * 0.7);
+        this.smoke(mx + Math.cos(r) * d, my + 0.1 + a * 0.9, mz + Math.sin(r) * d, 0.55 + a * 1.3, SMOKE, 1, 0.5 * Math.min(1, s / 0.05) * (1 - a) ** 1.5, r + a, i + 0.5, 1);
       }
     }
 
-    // ---- tracers: a short bright streak racing from the muzzle to the target, then a spark where it lands
+    // ---- tracers and where they land
     for (const s of list.shots) {
-      const life = s.kind === 'turret' ? 0.07 : 0.06;
-      const dx = s.x1 - s.x0, dy = s.h1 - s.h0, dz = s.y1 - s.y0, len = Math.hypot(dx, dy, dz) || 1;
+      const life = 0.07;
+      const dx = s.x1 - s.x0, dy = s.h1 - s.h0, dz = s.y1 - s.y0, len = Math.hypot(dx, dy, dz) || 1, big = s.kind === 'turret';
       if (s.age < life) {
-        const head = Math.min(1, (s.age / life) * 1.15 + 0.12), tail = Math.max(0, head - 2.6 / len);
-        _c.setRGB(3.0, 2.2, 1.0);
-        this.streak(this.glow, s.x0 + dx * tail, s.h0 + dy * tail, s.y0 + dz * tail, s.x0 + dx * head, s.h0 + dy * head, s.y0 + dz * head, s.kind === 'turret' ? 0.16 : 0.11, _c);
-      } else if (s.age < life + 0.09) {
-        const k = 1 - (s.age - life) / 0.09;
-        _c.setRGB(2.2 * k, 1.4 * k, 0.6 * k);
-        this.bill(this.glow, s.x1, s.h1 + 0.1, s.y1, 0.5, 0.5, 0, _c);
+        const head = Math.min(1, (s.age / life) * 1.15 + 0.12), tail = Math.max(0, head - 3.0 / len);
+        this.streak(s.x0 + dx * tail, s.h0 + dy * tail, s.y0 + dz * tail, s.x0 + dx * head, s.h0 + dy * head, s.y0 + dz * head, big ? 0.2 : 0.14, 4.2, 3.0, 1.3);
+      } else if (s.age < life + 0.1) {
+        const k = 1 - (s.age - life) / 0.1;
+        this.disc(s.x1, s.h1 + 0.1, s.y1, 0.55, 2.6 * k, 1.6 * k, 0.6 * k);
+        for (let i = 0; i < 3; i++) {
+          const r = hash2(i, Math.floor(s.x1 * 31 + s.y1 * 17), 3) * TAU, d = (s.age - life) * 9;
+          this.streak(s.x1 + Math.cos(r) * d * 0.4, s.h1 + 0.1 + d * 0.3, s.y1 + Math.sin(r) * d * 0.4, s.x1 + Math.cos(r) * d, s.h1 + 0.1 + d * 0.5, s.y1 + Math.sin(r) * d, 0.06, 3 * k, 1.6 * k, 0.5 * k);
+        }
       }
     }
 
-    // ---- mortar shells: the shell and a glowing trail along its arc
+    // ---- the mortar shell (its arc is drawn by the signs)
     for (const sh of list.shells) {
-      const u = Math.min(1, sh.age / sh.flight);
-      const fade = sh.age > sh.flight ? Math.max(0, 1 - (sh.age - sh.flight) / 0.7) : 1;
-      const at = (v) => {
-        const h = WALL_H + 0.6 + (GROUND_Y - WALL_H - 0.6) * v + 4 * SHELL_PEAK * v * (1 - v);
-        return [sh.x0 + (sh.x1 - sh.x0) * v, h, sh.y0 + (sh.y1 - sh.y0) * v - h * this.lift];
-      };
-      const N = 46;
-      for (let i = 0; i < N; i++) {
-        const v = u - (i / N) * Math.min(u, 0.75);
-        if (v < 0) break;
-        const [x, y, z] = at(v), k = fade * Math.pow(1 - i / N, 1.4);
-        _c.setRGB(1.5 * k, 0.75 * k, 0.28 * k);
-        this.bill(this.glow, x, y, z, 0.42 - (i / N) * 0.2, 0.42 - (i / N) * 0.2, 0, _c);
-        if (i % 6 === 3) {
-          _c.setRGB(0.32, 0.3, 0.28);
-          this.bill(this.smoke, x, y, z, 0.5 + (i / N) * 0.7, 0.5 + (i / N) * 0.7, i, _c, 0.2 * k);
-        }
-      }
-      if (sh.age <= sh.flight) {
-        const [x, y, z] = at(u);
-        _c.setRGB(4, 3, 1.6);
-        this.bill(this.glow, x, y, z, 0.5, 0.5, 0, _c);
-      }
+      if (sh.age > sh.flight) continue;
+      shellPos(_v, sh, sh.age / sh.flight, this.lift);
+      this.disc(_v[0], _v[1], _v[2], 0.75, 4.5, 2.6, 1.0);
+      this.disc(_v[0], _v[1], _v[2], 0.3, 6, 5, 3.4);
     }
 
     // ---- blasts
     for (const b of list.blasts) {
-      const a = b.age, id = b.id || 0, P = b.power ?? 1;
-      const gy = b.h ?? GROUND_Y;
-      // scorch mark that stays
-      _c.setRGB(0.012, 0.01, 0.009);
-      this.flat(this.decal, b.x, gy + 0.02, b.y, 3.4 * P, 3.0 * P, id, _c, 0.75 * Math.min(1, a / 0.1) * Math.max(0, 1 - a / 40));
-      if (a < 0.16) {
-        const k = 1 - a / 0.16;
-        _c.setRGB(6 * k, 5 * k, 3.4 * k);
-        this.bill(this.glow, b.x, gy + 0.6, b.y, (1.5 + a * 9) * P, (1.5 + a * 9) * P, 0, _c);
-      }
-      if (a < 0.65) {
-        // fireball lobes
-        for (let i = 0; i < 9; i++) {
-          const r = hash2(i, id, 21) * 6.28, d = (0.25 + hash2(i, id, 22) * 0.75) * Math.min(1, a / 0.2) * 1.25 * P;
-          const k = Math.pow(1 - a / 0.65, 1.6);
-          _c.setRGB(2.1 * k, 0.72 * k, 0.15 * k);
-          const s = (0.42 + hash2(i, id, 23) * 0.5 + a * 1.2) * P;
-          this.bill(this.glow, b.x + Math.cos(r) * d, gy + 0.4 + a * 1.4, b.y + Math.sin(r) * d, s, s, r, _c);
+      const a = b.age, id = b.id, gy = b.h;
+      // the scorch stays
+      if (this.decal.n < this.decal.cap) this.decal.put(_m.compose(_p.set(b.x, gy + 0.07, b.y), _q.identity(), _s.set(3.6, 1, 3.3)), _c.setRGB(0.8 * Math.min(1, a / 0.08) * Math.max(0, 1 - a / 40), hash2(id, 3, 9), 0));
+      if (a < 0.14) { const k = 1 - a / 0.14; this.disc(b.x, gy + 0.7, b.y, 2.2 + a * 14, 9 * k, 7 * k, 4.5 * k); }
+      if (a < 0.4) { const k = (1 - a / 0.4) ** 2; this.ring(b.x, gy + 0.3, b.y, 1.2 + a * 12, 1.6 * k, 0.9 * k, 0.4 * k); }
+      if (a < 0.7) {
+        // the fireball: burning gas, it carries its own light
+        for (let i = 0; i < 10; i++) {
+          const r = hash2(i, id, 21) * TAU, d = (0.2 + hash2(i, id, 22) * 0.8) * Math.min(1, a / 0.18) * 1.2;
+          const k = (1 - a / 0.7) ** 1.5, s = 0.5 + hash2(i, id, 23) * 0.55 + a * 1.3;
+          this.fire(b.x + Math.cos(r) * d, gy + 0.45 + a * 1.5, b.y + Math.sin(r) * d, s, 3.4 * k, (1.0 + hash2(i, id, 24) * 0.7) * k, 0.2 * k, 0.9 * k, r + a * 2, i);
         }
       }
       if (a < 0.9) {
         // sparks thrown outward
-        for (let i = 0; i < 30; i++) {
-          const r = hash2(i, id, 31) * 6.28, v = 3 + hash2(i, id, 32) * 6.5, up = 2 + hash2(i, id, 33) * 4;
-          const life = 0.35 + hash2(i, id, 34) * 0.55;
+        for (let i = 0; i < 26; i++) {
+          const r = hash2(i, id, 31) * TAU, v = 3 + hash2(i, id, 32) * 7, up = 2 + hash2(i, id, 33) * 4.5, life = 0.3 + hash2(i, id, 34) * 0.55;
           if (a > life) continue;
-          const pos = (tt) => [b.x + Math.cos(r) * v * tt * (1 - tt * 0.5), Math.max(gy + 0.02, gy + 0.2 + up * tt - 9 * tt * tt), b.y + Math.sin(r) * v * tt * (1 - tt * 0.5)];
-          const p1 = pos(a), p0 = pos(Math.max(0, a - 0.045)), k = 1 - a / life;
-          _c.setRGB(3.2 * k, 1.7 * k, 0.5 * k);
-          this.streak(this.glow, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.07, _c);
+          const a0 = Math.max(0, a - 0.04), k = 1 - a / life, f1 = v * a * (1 - a * 0.5), f0 = v * a0 * (1 - a0 * 0.5);
+          this.streak(b.x + Math.cos(r) * f0, Math.max(gy, gy + 0.2 + up * a0 - 9 * a0 * a0), b.y + Math.sin(r) * f0, b.x + Math.cos(r) * f1, Math.max(gy, gy + 0.2 + up * a - 9 * a * a), b.y + Math.sin(r) * f1, 0.08, 4 * k, 2 * k, 0.5 * k);
         }
       }
-      if (a < 3.2) {
-        for (let i = 0; i < 12; i++) {
-          const r = hash2(i, id, 41) * 6.28, d = hash2(i, id, 42) * 1.3 * P;
-          const k = a / 3.2, grow = 0.9 + k * 2.2;
-          const g = 0.1 + hash2(i, id, 43) * 0.12;
-          _c.setRGB(g * 1.1 * SG, g * SG, g * 0.92 * SG);
-          this.bill(this.smoke, b.x + Math.cos(r) * d * (0.5 + k), gy + 0.5 + k * 2.4, b.y + Math.sin(r) * d * (0.5 + k) + k * 0.3, grow * P, grow * P, r + k, _c, 0.55 * Math.min(1, a / 0.15) * Math.pow(1 - k, 1.3));
+      if (a < 3.6) {
+        // smoke: dark soot of its own colour, glowing only where the fire and the embers light it from below
+        for (let i = 0; i < 13; i++) {
+          const r = hash2(i, id, 41) * TAU, d = hash2(i, id, 42) * 1.3, k = a / 3.6, grow = 0.9 + k * 2.3;
+          this.smoke(b.x + Math.cos(r) * d * (0.5 + k), gy + 0.6 + k * 2.6, b.y + Math.sin(r) * d * (0.5 + k) + k * 0.3 + this.speed * a * 0.5, grow, SOOT, 0.8 + hash2(i, id, 43) * 0.8, 0.62 * Math.min(1, a / 0.12) * (1 - k) ** 1.3, r + k, i + id, 1);
         }
       }
+      if (a < 9) for (let i = 0; i < 44; i++) this.chunk(b.x, gy + 0.25, b.y, gy, id, i, a, BLAST_DEBRIS);
     }
 
-    // ---- puffs: dust from a breach, from blows on the wall, from a monster going down
-    for (const p of list.puffs || []) {
-      const big = p.kind === 'breach', life = big ? 2.6 : p.kind === 'death' ? 0.6 : 0.5;
+    // ---- puffs from the stage: a breach, blows on the wall, a monster going down
+    for (const p of list.puffs) {
+      const big = p.kind === 'breach', death = p.kind === 'death', life = big ? 2.8 : death ? 0.7 : 0.5;
+      if (big && p.age < 40) for (let i = 0; i < 38; i++) this.chunk(p.x, 0.5, p.y, i % 3 ? 0 : -0.06, p.id, i, p.age, BREACH_DEBRIS);
+      if (death && p.age < 3) for (let i = 0; i < 5; i++) this.chunk(p.x, p.h + 0.2, p.y, p.h, p.id, i, p.age, DEATH_DEBRIS);
       if (p.age > life) continue;
-      const n = big ? 16 : p.kind === 'death' ? 6 : 4, k = p.age / life;
+      const n = big ? 18 : death ? 5 : 4, k = p.age / life;
       for (let i = 0; i < n; i++) {
-        const r = hash2(i, p.id, 51) * 6.28, d = hash2(i, p.id, 52) * (big ? 1.2 : 0.3);
-        const grow = (big ? 0.8 + k * 2.0 : 0.25 + k * 0.5) * (0.7 + hash2(i, p.id, 53) * 0.6);
-        if (p.kind === 'death') _c.setRGB(0.1 * SG, 0.05 * SG, 0.09 * SG);
-        else { const g = (big ? 0.2 + hash2(i, p.id, 54) * 0.12 : 0.26) * SG; _c.setRGB(g * 1.12, g, g * 0.86); }
-        const spread = Math.min(1, p.age / (big ? 0.7 : 0.15));
-        this.bill(this.smoke, p.x + Math.cos(r) * d * spread, (p.h || 0) + 0.3 + k * (big ? 1.6 : 0.4), p.y + Math.sin(r) * d * spread, grow, grow, r, _c, (big ? 0.5 : 0.5) * Math.pow(1 - k, 1.2) * Math.min(1, p.age / 0.06));
+        const r = hash2(i, p.id, 51) * TAU, d = hash2(i, p.id, 52) * (big ? 1.3 : 0.3);
+        const grow = (big ? 0.8 + k * 2.1 : 0.28 + k * 0.5) * (0.7 + hash2(i, p.id, 53) * 0.6), spread = Math.min(1, p.age / (big ? 0.7 : 0.15));
+        this.smoke(p.x + Math.cos(r) * d * spread, p.h + 0.3 + k * (big ? 1.6 : 0.4), p.y + Math.sin(r) * d * spread, grow, death ? SOOT : DUST, 0.8 + hash2(i, p.id, 54) * 0.4, 0.5 * (1 - k) ** 1.2 * Math.min(1, p.age / 0.06), r, i + p.id, 1);
       }
     }
 
-    // ---- while the machine drives: exhaust plumes left behind, dust off the tracks
-    if (list.machine.moving) {
-      const speed = list.machine.speed || 3;
-      const tint = list.light.tier === 'dark' ? [0.2, 0.15, 0.13] : list.light.tier === 'night' ? [0.05, 0.055, 0.065] : [0.26, 0.25, 0.24];
-      info.exhausts.forEach((ex, e) => {
-        const N = 34, life = 3.4;
-        for (let i = 0; i < N; i++) {
-          const age = (((t + (i / N) * life + e * 0.37) % life) + life) % life, k = age / life;
-          const seed = Math.floor((t + (i / N) * life + e * 0.37) / life) * N + i;
-          const wob = (hash2(seed, e, 61) - 0.5) * 1.3 * k;
-          const g = 0.75 + hash2(seed, e, 62) * 0.5;
-          // near the stack the smoke catches the tail lamps; further back the dark swallows it
-          const lit = list.light.tier === 'dark' ? Math.pow(1 - k, 2.2) : list.light.tier === 'night' ? 0.4 + 0.6 * Math.pow(1 - k, 2) : 1;
-          _c.setRGB(tint[0] * g * lit, tint[1] * g * lit, tint[2] * g * lit);
-          const s = 0.45 + k * 2.4;
-          this.bill(this.smoke, ex.x + wob, 1.3 + k * 1.8, ex.z + 0.1 + age * speed * 0.62, s, s, seed, _c, 0.62 * Math.min(1, age / 0.12) * Math.pow(1 - k, 1.1));
-        }
-      });
-      if (list.light.tier !== 'dark') {
-        info.treads.forEach((tr, e) => {
-          const N = 14, life = 1.5;
-          for (let i = 0; i < N; i++) {
-            const age = (((t + (i / N) * life + e * 0.21) % life) + life) % life, k = age / life;
-            const seed = Math.floor((t + (i / N) * life + e * 0.21) / life) * N + i;
-            const g = list.light.tier === 'night' ? 0.05 : 0.25;
-            _c.setRGB(g * 1.15, g, g * 0.85);
-            const s = 0.5 + k * 1.6;
-            this.bill(this.smoke, tr.cx + (hash2(seed, e, 71) - 0.5) * tr.w, GROUND_Y + 0.2 + k * 0.5, tr.z1 + 0.2 + age * speed * 0.8, s, s, seed, _c, 0.4 * (1 - k));
-          }
-        });
+    // ---- the swarm raises dust: it has no light of its own, so it shows only where a cone or a blast reaches it
+    const back = this.speed; // while the machine drives, the ground (and the dust on it) falls behind
+    for (const mo of list.monsters) {
+      if (mo.act !== 'walk' && mo.act !== 'push') continue;
+      const life = 0.9, n = mo.act === 'walk' ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const u = t / life + hash2(mo.id, i, 61), age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * 7 + mo.id + i * 3;
+        const v = mo.act === 'walk' ? 2.2 : 0.2;
+        this.smoke(mo.x - Math.cos(mo.facing) * (0.25 + v * age) + (hash2(seed, 1, 62) - 0.5) * 0.5, mo.h + 0.12 + k * 0.55, mo.y - Math.sin(mo.facing) * (0.25 + v * age) + (hash2(seed, 2, 62) - 0.5) * 0.5 + back * age,
+          0.4 + k * 0.9, DUST, 1, 0.34 * Math.min(1, age / 0.1) * (1 - k), seed, seed, 0.3);
       }
     }
-    for (const b of [this.decal, this.smoke, this.glow, this.flash]) b.end();
+
+    // ---- while the machine drives: exhaust, dust off the tracks
+    if (this.speed > 0.05) {
+      const sp = this.speed;
+      for (let e = 0; e < info.exhausts.length; e++) {
+        const ex = info.exhausts[e], N = 22, life = 3.6;
+        for (let i = 0; i < N; i++) {
+          const u = t / life + i / N + e * 0.37, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * N + i;
+          const wob = (hash2(seed, e, 61) - 0.5) * 1.3 * k, s = 0.45 + k * 2.3;
+          this.smoke(ex.x + wob, 1.4 + k * 1.9, ex.z + 0.1 + age * sp * 0.8, s, SMOKE, 0.75 + hash2(seed, e, 62) * 0.5, 0.6 * Math.min(1, age / 0.12) * (1 - k) ** 1.1, seed, seed, 1);
+        }
+      }
+      for (let e = 0; e < info.treads.length; e++) {
+        const tr = info.treads[e], N = 12, life = 1.6;
+        for (let i = 0; i < N; i++) {
+          const u = t / life + i / N + e * 0.21, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * N + i, s = 0.5 + k * 1.7;
+          const jx = (hash2(seed, e, 71) - 0.5) * (tr.w + 0.5);
+          // thrown back from the rear, and kicked up where the front of the track bites the ground
+          this.smoke(tr.cx + jx, GROUND_Y + 0.25 + k * 0.6, tr.z1 + 0.2 + age * sp * 0.9, s, DUST, 1, 0.42 * Math.min(1, age / 0.1) * (1 - k), seed, seed, 0.4);
+          this.smoke(tr.cx + jx * 1.6, GROUND_Y + 0.2 + k * 0.9, tr.z0 - 0.5 + age * sp * 0.9 - 0.6, s * 0.8, DUST, 1, 0.36 * Math.min(1, age / 0.1) * (1 - k), seed + 5, seed + 5, 0.4);
+        }
+      }
+    }
+    // ---- core haze: thin warm air over the heart
+    if (info.gen) for (let i = 0; i < 4; i++) {
+      const life = 4.5, u = t / life + i / 4, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * 4 + i;
+      this.smoke(info.gen.x + (hash2(seed, 1, 81) - 0.5) * 0.9, 1.0 + k * 1.3, info.gen.z + (hash2(seed, 2, 81) - 0.5) * 0.9, 1.0 + k * 1.2, SMOKE, 1.2, 0.1 * Math.sin(k * Math.PI), seed, seed, 1);
+    }
+
+    P.end(); this.glow.end(); this.decal.end(); this.debris.end();
+    if (this.debris.n) { this.heat.clearUpdateRanges(); this.heat.addUpdateRange(0, this.debris.n); this.heat.needsUpdate = true; }
+
+    // ---- motes
+    const U = this.motes.material.uniforms;
+    this.motes.visible = tier.mote > 0 && (shared.uConeN.value > 0 || shared.uFlashN.value > 0);
+    U.uBox.value.set(list.camera.x - 30, list.camera.y - 19, 60, 38);
+    U.uDrift.value = list.machine.travel;
+    U.uGain.value = tier.mote;
+  }
+
+  gun(x, y, z, facing, s, reach, size, seed) {
+    if (s < 0) return;
+    const ca = Math.cos(facing), sa = Math.sin(facing), mx = x + ca * reach, mz = z + sa * reach;
+    if (s < 0.09) {
+      const k = 1 - s / 0.09;
+      this.streak(mx - ca * 0.08, y, mz - sa * 0.08, mx + ca * size, y, mz + sa * size, size * 0.85, 5 * k, 3.3 * k, 1.5 * k, 2);
+    }
+    // gun smoke: drifts on from the muzzle and thins out; the next flash shines through it
+    if (s < 1.1) for (let i = 0; i < 3; i++) {
+      const k = s / 1.1, d = 0.2 + i * 0.22 + s * (0.7 - i * 0.15);
+      this.smoke(mx + ca * d + (hash2(i, seed, 7) - 0.5) * 0.2, y + 0.05 + k * 0.5, mz + sa * d + (hash2(i, seed, 8) - 0.5) * 0.2 + this.speed * s * 0.6, (0.3 + k * 0.7) * size, SMOKE, 1, 0.42 * (1 - k) ** 1.4, seed + i, seed * 3 + i, 1);
+    }
   }
 }
+
+const BLAST_DEBRIS = { v0: 1.2, v1: 5.5, u0: 2.2, u1: 5.5, s0: 0.05, s1: 0.2, life: 9, hot: 0.4, col: [0.2, 0.19, 0.185], k0: 0.5, k1: 0.9 };
+const BREACH_DEBRIS = { v0: 0.4, v1: 2.6, u0: 1.2, u1: 3.4, s0: 0.07, s1: 0.22, life: 40, hot: 0, col: [0.26, 0.28, 0.3], k0: 0.6, k1: 0.9 };
+const DEATH_DEBRIS = { v0: 0.4, v1: 1.4, u0: 0.8, u1: 1.6, s0: 0.05, s1: 0.08, life: 3, hot: 0, col: [0.03, 0.032, 0.038], k0: 0.7, k1: 0.6 };

@@ -1,0 +1,77 @@
+// Every number of the look in one place: per light tier (day / night / dark era) and the shared colours.
+// Nothing here is a game rule; these are the values to tune when the picture has to change.
+import * as THREE from 'three';
+
+/** sRGB hex -> linear colour, scaled (values above 1 are emitters that bloom). */
+export const C = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
+
+export const TIER = {
+  // "thin sun": overcast, but a weak sun from one side lifts the bevels and lays soft shadows
+  day: {
+    exposure: 0.95,
+    floor: [0, 0, 0],
+    hemiSky: C('#c3ceda', 1.75), hemiGround: C('#8d867c', 0.75),
+    sun: C('#fff0d8', 2.5), sunDir: [-0.58, 0.6, -0.55], // from the upper left of the screen, about 37 degrees up
+    skyIn: 0.62, // rooms are open boxes: this share of the sky reaches their floor
+    bloom: 0.5, ao: 0.62, vignette: 0.1,
+    eyes: 1.4, lamp: 1.0, cone: 0, beam: 0, mote: 0,
+  },
+  // clean pitch black: only real lights show anything outside
+  night: {
+    exposure: 1.0,
+    floor: [1 / 255, 2 / 255, 4 / 255], // the black of the night starts here (#010204), with no noise on it
+    hemiSky: C('#5a7fb5', 0.03), hemiGround: C('#20242c', 0.012),
+    sun: null, sunDir: [0, 1, 0],
+    skyIn: 1,
+    bloom: 0.85, ao: 0.6, vignette: 0.22,
+    eyes: 2.6, lamp: 1.0, cone: 1, beam: 1, mote: 1,
+  },
+  // the dark era: matte graphite grey outside, never black; no monsters, only the gaze
+  dark: {
+    exposure: 1.0,
+    floor: [0, 0, 0],
+    hemiSky: C('#a9b3c4', 0.30), hemiGround: C('#5b606a', 0.2),
+    sun: null, sunDir: [0, 1, 0],
+    skyIn: 0.3,
+    bloom: 0.8, ao: 0.6, vignette: 0.2,
+    eyes: 0, lamp: 1.0, cone: 1, beam: 1, mote: 1,
+  },
+};
+
+export const ROOM = {
+  warm: C('#ffb869'), // home light, full power
+  deep: C('#ff7f2e'), // the same bulbs starved of power: deeper amber
+  emergency: C('#86a4cc'), // combat: cold blue-grey emergency light (draws no power)
+  warmLamp: 3.3, warmFill: 0.95,
+  emergencyLamp: 0.75, emergencyFill: 0.42,
+  dimFloor: 0.38, // home power 0 % still leaves this share of the brightness
+  dimNarrow: 0.55, // how much the pool under a lamp tightens when starved (exponent 1 -> 1.55)
+  // per room accent: the colour of its lamps when warm (so farm, lab and kitchen read apart)
+  accent: { field: C('#f3ffb0'), med: C('#b8f2ff'), supply: C('#ffd9a0') },
+};
+
+export const GEN = {
+  color: C('#ff8b3a'),
+  run: 4.2, combat: 6.2, // light the heart throws on the hall: running / all output to defence
+  glowRun: 1.0, glowCombat: 1.5,
+};
+
+export const LAMPS = {
+  search: { color: C('#ffeccc'), intensity: 40, angle: 0.18, penumbra: 0.85, range: 16, focus: 1.4 },
+  // headlights: at night they reach far; in the dark era the grey eats them after 3-4 tiles
+  headNight: { color: C('#ffe6b8'), intensity: 26, angle: 0.4, penumbra: 0.9, range: 14 },
+  headDark: { color: C('#ffdfae'), intensity: 11, angle: 0.44, penumbra: 0.9, range: 4.7 },
+  decay: 1.4,
+};
+
+export const FLASH = {
+  muzzle: C('#ffd7a0'), blast: C('#ff9440'), ember: C('#ff5a1e'), shell: C('#ffb060'), tail: C('#ff3a1e'),
+};
+
+/** Ground-projected signs (ART_DIRECTION section 4): the tone of light thrown on the ground, never paint. */
+export const SIGN = {
+  range: C('#dff3ff', 0.62), hidden: C('#9fc4e0', 0.3), ok: C('#6dff9a', 0.7), blocked: C('#ff5a48', 0.75),
+  arc: C('#ffb168', 0.9), hover: C('#fff1c8', 0.95),
+};
+
+export const GAZE = { color: C('#9db4cf'), strength: 0.085 };
