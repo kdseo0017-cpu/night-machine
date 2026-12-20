@@ -316,18 +316,18 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Decided — the MVP monster fits inside one tile, about the size of an otter.** Its drawing matches its one-tile footprint in the simulation.
   - Reason (director): this monster will likely be the game's most basic enemy, so it starts small. A crowd of them reads as pressure, and larger monsters added later can stand clearly apart.
   - Medium and large monsters, with footprints larger than one tile, come later. Not in the MVP.
-- **Open — the monster's look.** The current insect-like design is a rough placeholder and may change.
+- **Open — the monster's look.** The current insect-like design is a rough placeholder and may change. *(Changed 2026-12-20: `docs/ART_DIRECTION.md` sets the direction — sharp, irregular, angular dark polyhedra with small glowing points; the size stays one tile. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
 
 ### Light tiers
 - **Name — the light era** is every part of the cycle outside the dark era. It has day and night, since the moon turns once every 24 hours.
 - **Decided — three light tiers.** They set how each period looks; they change no game rule.
-  - Light era, day: dim, overcast natural light over a grey-brown waste. Rooms are lit in peacetime.
-  - Light era, night: a deep navy black, almost black, with a faint glow reflected from the parent planet. Searchlights and muzzle flashes reach far and sharp. During a raid (lever down), the rooms inside are dark and only the generator glows. *(Changed 2026-12-20: during a raid the rooms are on cold blue-grey emergency light, and the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
-  - Dark era: pure black (#000000). Light is eaten by the dark a few tiles out. The machine is running with the lever up, so its rooms are lit and warm.
-  - Director's summary: "pure black + light that gets eaten + a warm base."
+  - Light era, day: dim, overcast natural light over a grey-brown waste. Rooms are lit in peacetime. *(Refined 2026-12-20: a thin sun — the sky stays overcast and dim, but a weak sun from one side gives soft shadows and light on bevelled edges. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
+  - Light era, night: a deep navy black, almost black, with a faint glow reflected from the parent planet. Searchlights and muzzle flashes reach far and sharp. During a raid (lever down), the rooms inside are dark and only the generator glows. *(Changed 2026-12-20: during a raid the rooms are on cold blue-grey emergency light, and the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed later on 2026-12-20: the parent planet's glow is almost invisible; outside is a clean, near-pure black. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
+  - Dark era: pure black (#000000). Light is eaten by the dark a few tiles out. The machine is running with the lever up, so its rooms are lit and warm. *(Changed 2026-12-20: not pure black but a very dark matte grey, over which a "shallow gaze" now and then passes for an instant. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
+  - Director's summary: "pure black + light that gets eaten + a warm base." *(Changed 2026-12-20: the dark era is now a very dark matte grey, not pure black; the eaten light and the warm base stay. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
   - Source: a conversation the director had with Gemini; the director agreed to its three-tier setting.
   - *Claude's reading:* this picks the option with a faint glow at night and none in the dark era. Claude had recommended keeping nights pure black and telling the two apart only by how far light reaches.
-  - Starting values, to be tuned when the art is made: the night color is about #04070D, and light in the dark era ends about 3–4 tiles out.
+  - Starting values, to be tuned when the art is made: the night color is about #04070D, and light in the dark era ends about 3–4 tiles out. *(Changed 2026-12-20: night about #010204; dark-era grey about #0d0f13–#14171c; light in the dark era still ends about 3–4 tiles out. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
 - **Decided — while moving in the dark era, the machine shows forward lights, and the dark eats them after a few tiles.** For now they are only for looks; lights still do not protect.
 - **Open — whether the dark-era forward lights reveal obstacles.** Gemini suggested rocks that show up only at the edge of the eaten light. That would make light part of the rules, against "no light-based mechanics" ("2026-12-18 — tone and threats"). To be settled with movement and terrain.
 - **Note — raids stay random, by day or by night** ("2026-12-18 — concept"). The night tier shows how a night raid looks. A day raid's look has not been tested yet.
@@ -509,7 +509,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Accepted — while the machine runs, repairing buys more time than shooting.** It did in every chase setup of lab round 2: otters on firing steps see only past the outer walls they touch, and clinging crowds gather at the corners. The director finds this fine. It also fits "2026-12-20 — otter guns, combat gear, rack": with the lever up, otters alone mostly stall, and turrets are the main firepower.
 
 ### Look-dev round 3
-- **Decided — look-dev round 3 is a blank-slate showdown between two 3D builds.** Both follow the reference the director chose, the same 24 × 20 map and scenes as round 2, and the rules in this document, with a 90° top-down view and real-time rendering (60 fps target).
+- **Decided — look-dev round 3 is a blank-slate showdown between two 3D builds.** Both follow the reference the director chose, the same 24 × 20 map and scenes as round 2, and the rules in this document, with a 90° top-down view and real-time rendering (60 fps target). *(Result 2026-12-20: See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
   - Astra's entry (max effort) starts from nothing. Its round-2 code is not used, and nothing is composed on a 2D canvas: ground, light and shadow are all real three.js 3D with physically based materials.
   - Fable's entry (xhigh effort) upgrades its own round-2 3D code to real time, with better textures and light.
   - The director then picks the better skeleton and look.
@@ -520,7 +520,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - *Claude's handling:* in round 3, UI means the placement preview only, since the game's screen UI is not designed yet. Each entry adds one shot of the night raid with the camera tilted to about 75°, for the camera question below.
 - Open:
   - The camera angle. A camera tilted to about 70–75° shows wall sides and otters' faces without drawing tricks, but hides a little of the tiles just behind walls.
-  - Whether and when the winning build becomes the game's renderer. Until that is decided, "graphics stay minimal (playable frames only) until a later art overhaul" stands, and round 3 stays out of the game code.
+  - Whether and when the winning build becomes the game's renderer. Until that is decided, "graphics stay minimal (playable frames only) until a later art overhaul" stands, and round 3 stays out of the game code. *(2026-12-20: graphics go forward with Fable's entry's worker, on that entry's code; when look-dev work enters the game code is still open, so the minimal-graphics rule stands. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
 
 ## 2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement
 
@@ -601,7 +601,7 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
   - Reason (director): naval combat information centres use blue or blue-grey combat lighting to cut glare on screens and raise tension. Warm yellow turning to cold blue-grey steel with a burning orange heart and power lines is a sharp contrast, and it suits an old diesel-and-coal steel fortress.
   - This replaces "the rooms go dark" in hook 2, after a raid until the lever is raised, and in the night light tier.
   - *Claude's handling (for testing):* the rooms change one by one, from the farthest toward the heart, over about 2 s; turret power arrives at once, without waiting for the change; the emergency lights are for looks and draw no power.
-- *Claude's reading (not stated by the director):* with every home device off, the split of the generator's output between engine, home and defense follows the machine's state: home while anchored in peacetime, defense while the lever is down. How the engine and home share it while the machine runs is asked next.
+- *Claude's reading (not stated by the director):* with every home device off, the split of the generator's output between engine, home and defense follows the machine's state: home while anchored in peacetime, defense while the lever is down. How the engine and home share it while the machine runs is asked next. *(Answered 2026-12-20: while the machine runs, the engine takes power first. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
 
 ### Battery
 - **Decided — no battery in the MVP (ops' option (a)).** Power is the generator's output alone.
@@ -618,4 +618,65 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
 - *Claude's reading (not stated by the director):*
   - Fuel resupply drops out of the real-time actions during combat, since nothing burns while the clock is frozen.
   - A machine that runs out of fuel in the dark era cannot mine more, because standing still starts the 15-s grace, so a restart tool is needed.
-- Next to ask: how the engine and home share power while the machine runs; how the drill splits its output between fuel ore and materials; the restart tool (the auxiliary generator is still open).
+- Next to ask: how the engine and home share power while the machine runs; how the drill splits its output between fuel ore and materials; the restart tool (the auxiliary generator is still open). *(The first was answered 2026-12-20: the engine first. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
+
+## 2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks
+
+Answers given after look-dev round 3 and question ⑥-6, and the director's art direction. `docs/ART_DIRECTION.md` (new, v0.1) holds the visual details; this entry records the decisions and what they change here.
+
+### Power while the machine runs
+- **Decided — while the machine runs, the engine takes the power it needs first, and home gets the rest (ops' option (a)).**
+  - Reason (director): survival in the dark era and chases depend on the machine's speed, so it must hold no matter what.
+  - Rejected: (b) home first, the machine slowing; (c) both slowed by the same ratio, as turrets are.
+  - Ops' note: home then needs its own "power %" display. Room lights show it too (see "Art direction" below).
+
+### Look-dev round 3: result
+- The two entries: Astra's entry (branch `astra/lookdev-r3`, f987740) and Fable's entry (branch `claude/lookdev-r3-fable`, 5aaf045). Ops' check: both changed only their own folders, all ten committed stills reproduce pixel for pixel, both are real 3D within the structure limits, and both keep the decided rules shown.
+- Director's judgement: visually, Astra's entry suits the first design draft. Fable's entry handles light much better, and Astra's is crude. The light should go further than Fable's. The favourite picture is a high-contrast night raid from Fable's work in progress; its later versions with weaker contrast look worse.
+- Measured by the director on a low-end PC with a late-2010s CPU, in three scenes: Astra's entry about 30 fps, Fable's about 10 fps. The director judges that normal Steam PCs will cope even as the base grows, and accepts some optimization debt, which agents can now pay off fairly easily.
+  - *Claude's reading of the code:* Fable's entry keeps all 16 lights and 4 shadow-casting lights in every pixel's math, even when dark, so that shaders never recompile, and draws at a fixed 1920 × 1080 with 4× multisampling and a many-pass bloom. Astra's entry draws at the window's size and builds only each scene's lights.
+  - An independent code review estimated from the code that Fable's entry would be lighter on low-end machines; the measurement showed the opposite.
+- An independent code review recommended Fable's entry as the renderer's skeleton, on conditions: no new objects each frame, a resizable view instead of a fixed resolution, no silent 260-monster cap. It also suggested taking over Astra's entry's lighter bloom, placement preview shader, and mortar arc and beam shaders.
+- **Decided — graphics work goes forward with Fable's entry's worker, building on Fable's entry's code (director).**
+  - Reason (director): the long-term graphics worker has to be that one.
+  - When look-dev work enters the game code is still open. Until then "graphics stay minimal (playable frames only) until a later art overhaul" stands.
+
+### Art direction
+- **Decided — `docs/ART_DIRECTION.md` is the top-level visual grammar (director).** Look-dev briefs and all later art work follow it. The director wrote the draft with an outside assistant; v0.1 is that draft in English with the answers below and Claude's marked edits.
+  - Settler camp (otters, furniture, floors, outer walls, doors, tracks, heart generator, power lines, turrets, mortar, firing steps): simple, rounded chunky low-poly in one tone, with clean colour fields and lively saturation. Hostile world (waste, rocks, monsters, later terrain features): sharp, broken, angular, matte, extremely low saturation.
+  - Everything to do with light (beams, flashes, explosions, and dust, smoke and debris that react to light) gets extreme detail.
+- Answers to ops' questions on the draft (director):
+  - Day: a thin sun — overcast and dim, with a weak directional sun (ops' option (c)).
+  - The hostile world shares the base's detail size (big chunky units, no fine photo noise) but turns form and material the other way, never into cute smooth low-poly (ops' option (a), with the outside assistant's warning).
+  - Bevels: one fixed radius in world units for every settler object, 0.05–0.07 tile, clamped to 30% of the shortest side. The outside assistant's correction to ops' proposal of a share of each object's size, which would have made small and big objects equally round. *Claude's handling (for testing):* start at 0.07 tile.
+  - In-world projected signs cover only what is drawn on the ground (placement preview, range, mortar arc); numbers, text and menus stay clean screen UI (ops' option (a)).
+  - Frame rate: the structure limits stay hard; frames per second are measured each round on the director's low-end PC as a yardstick, not a pass mark (ops' option (b)). This replaces the draft's "never break 60 fps".
+  - Room lights follow home power, dimming like incandescent bulbs: brightness down to a floor of 35–40%, the pool of light narrowing, the colour sinking to a deeper warm amber. No flicker in normal dimming; a very slow, faint wobble below 20% home power is left as a possibility (ops' option (a), with the outside assistant's detail).
+- *Claude's reading (not stated by the director):*
+  - This document sets how things look in look-dev and in the later art overhaul; the MVP game keeps minimal graphics.
+  - The room-light dimming applies whenever home power is short, not only in the dark era; while the lever is down the rooms are on emergency light instead.
+  - The draft allowed a little wet shine at monster joints and eyes; the later "fully matte" wins, and only small glowing eyes stay.
+
+### Night and dark-era looks
+- **Decided — light-era night: the parent planet's glow is almost invisible (director).** Outside is a clean, healthy, near-pure black, like a country night with no street lamps: no noise. Searchlights, muzzle flashes, explosions and lit dust stand out at full sharpness in it. Starting colour about #010204, down from #04070D.
+  - Reference: the outside of `docs/art/ref/r3_wip_night_contrast.png`.
+  - *Claude's reading:* this applies outside. Inside, during a raid, rooms on emergency light must still show their layout and key furniture ("no black crush" in `docs/ART_DIRECTION.md`).
+- **Decided — the dark era is not pure black (director).** Outside is a very dark matte grey, set apart from the night's black (starting values about #0d0f13–#14171c).
+  - The feel (director): the machine has entered the sphere of influence of something, and now and then, for an instant, a shallow gaze passes over it — a lower level of awareness than a gaze. Not TV static or any noise filter.
+  - It is shown as a long, sharp, curved sheen that sometimes sweeps across part of the outer dark, like light on a thick clear plastic sheet bent under tension: cold silver-blue, no rainbow, low brightness, still for long stretches in between. Inside the hull there is no sheen; the rooms stay warm and clean.
+  - *Claude's handling (for testing):* the sweeps follow the machine's speed and the 15-s grace, not the fuel level — rare and far off at full speed (about every 20–40 s), every 6–10 s when slowing, more and more often and closing in around the hull while it stands still.
+  - The dark era's headlights are still eaten after about 3–4 tiles; they sink into the grey.
+  - The astronomical explanations the director discussed are temporary and are not recorded as setting.
+  - Ops' notes, not decided: monitors show near-black differently, so the two darks must be told apart mainly by the sheen and by how the headlights sink into the grey; a brightness calibration screen and a "reduce effects" setting will be needed for release.
+
+### Screen UI (leaning)
+- **Leaning (the director approved ops' handling) — the default screen has almost no permanent UI.** The player acts by clicking objects in the base, such as the lever, the gear rack and the otters, and a small popover opens beside the object; numbers appear on hover or when they matter.
+  - The MVP uses plain popovers, the cheapest way. Look-dev round 4 draws no screen UI, except one shot of the lever's hover outline in the projected-light tone.
+  - Still to be placed when the UI is designed: the pause and speed state, the raid alarm, the dark-era warning, the distance to the destination, and the turret power ratio.
+  - *Claude's reading:* showing the power ratio only when it is below 100% still fits "the ratio is shown on screen".
+  - Ops' recommendations, not decided: drag selection of several otters in combat, and no single "everyone back" button (lab round 4); building starts by clicking the spot, with a hotkey.
+
+### Look-dev round 4
+- **Decided — look-dev round 4 is built by Fable's entry's worker on its round-3 code, following `docs/ART_DIRECTION.md` (director).** Ops writes the brief and shows it to the director before it is sent.
+
+- Next to ask: how the drill splits its output between fuel ore and materials; the restart tool (the auxiliary generator is still open).
