@@ -198,7 +198,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - Inside the machine, monsters stop to strike, as in RimWorld, with a short pause after each hit. So otters can fall back while fighting indoors.
   - Outside, a physical monster that reaches the hull grabs it and is dragged along. It keeps striking at its full rate while the machine runs. A natural grabbing animation (a limb holding the hull) is wanted later; the MVP needs none.
   - *Claude's reading (not stated by the director):* the director approved the inside rule with "also approved". Ops read that as approving this outside rule too, said so on 12-20, and the director did not object.
-- **Decided — a wall that breaks while the machine runs lets monsters in.**
+- **Decided — a wall that breaks while the machine runs lets monsters in.** *(Refined 2026-12-20: not the whole swarm. The nearer a monster is to the hole, the more likely it goes in, and the rest keep striking their wall. See "2026-12-20 — first strike and step-up; who goes in through a breach".)*
 - **Decided — wrecked walls may be fixed during a chase** (25% as usual, no exception). Only otters in work clothes can do it, because repair is non-combat work (see "2026-12-20 — otter guns, combat gear, rack").
 - **Decided — dark era principle, after the MVP:** "The only place the dark cannot swallow is the inside of a moving machine, and only what is physically carried inside it survives."
   - The MVP stays simple: every monster still vanishes within 3 s when the dark era starts, inside too.
@@ -273,7 +273,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Monster behavior
 - **Decided — outside monsters strike the nearest wall.** Doors count as walls for this (a door has the same health as a wall). *(Refined 2026-12-20: the nearest wall with a free facing tile; when every spot is taken, the other monsters wait behind. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)* *(Changed later on 2026-12-20: the nearest place with room, a free facing tile or a place in a crowd behind a striker; nobody waits in line. See "2026-12-20 — crowd push, MVP turrets".)*
-- **Decided — monsters that got inside go for the nearest otter,** breaking closed doors and walls in the way.
+- **Decided — monsters that got inside go for the nearest otter,** breaking closed doors and walls in the way. *(Refined 2026-12-20: which monsters go in when a wall falls is a distance-based chance. See "2026-12-20 — first strike and step-up; who goes in through a breach".)*
 - *Claude's reading (not stated by the director):* a lock does not stop monsters; only a closed door does, and they break it. Locks only steer otters' automatic movement.
 - **Open — whether a monster can strike a wall from a diagonal tile.** This decides whether one or up to three monsters can hit one wall tile at once (the lab let monsters stack). To be asked before the lab rerun with otter fire. *(Changed 2026-12-20: decided — no. One monster stands in a tile and strikes only from the four facing tiles. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
 
@@ -424,7 +424,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Rejected: (b) diagonal strikes again, which grow in proportion only up to three monsters and then bring the lines back; (c) monsters stacking in one tile, which hides how many there are.
   - Reasons (from ops' proposal): one formula meets the director's principle (more monsters break walls faster, but not in direct proportion) and has a built-in maximum; "one monster stands in a tile", "strikes only from the four facing tiles" and visible counts all stay; a growing crowd shows which wall is about to fall, and shooting the crowd weakens it at once; and it works against stalling, since one repairing otter holds a wall four times as long against one monster but loses to a crowd of 4 (the wall falls in 0.8 of the time one monster needs without repair).
   - *Claude's reading (not stated by the director):* the 3× maximum is per striker. A corner wall tile has two facing tiles outside, so it can take 3× from each side, 6× in all, which makes corners weaker still.
-  - *Claude's handling:* the order in which monsters fill a crowd, and which monster steps up when the striker dies.
+  - *Claude's handling:* the order in which monsters fill a crowd, and which monster steps up when the striker dies. *(Refined 2026-12-20: the pusher that steps up takes over the striker's remaining cooldown, and strikes on arrival if that time has run out. See "2026-12-20 — first strike and step-up; who goes in through a breach".)*
   - The crowd shape (3 + 5 tiles) and the square-root curve are starting values for the lab rerun, which also measures wall health and monster strength again.
   - Open: whether monsters clinging to the hull push while the machine runs (with chase-while-moving tuning).
 
@@ -462,3 +462,34 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Decided — the mortar's blast hurts monsters only.** The machine's walls, doors and otters take no damage from it.
   - *Claude's reading (shown to the director):* shells that land inside rooms do not hurt furniture or facilities either.
 - Open, for the next lab round: the mortar's range, minimum range, blast size, power use and firing interval.
+
+## 2026-12-20 — first strike and step-up; who goes in through a breach
+
+### First strike
+- **Decided — a basic trash monster strikes for the first time 0.3 s after it reaches its strike spot.** Striking the moment it touches looks very awkward (the director).
+- **Decided — a pusher that steps up takes over the striker's remaining cooldown.** It does not start a new wait. The spot's clock keeps running while the pusher walks the one or two steps in.
+- **Decided — when that time has run out by the time the pusher arrives, it strikes on arrival (ops' option (a)).** The walk in works as the wind-up, and the crowd keeps its strength.
+  - Rejected: (b) always waiting 0.3 s after arriving, which shows a wind-up every time but costs up to 0.3 s at every step-up and makes swarms of trash monsters a little weaker again; (c) waiting at least 0.1 s, between the two.
+  - Expected, not yet measured: about one or two step-ups in three strike on arrival. Lab round 3 measures this, and how much wall times differ from (b), in case it looks awkward on screen.
+- **Leaning — the wind-up differs by monster kind.** Normal 0.4 s, elite 0.5 s and large 0.7 s are example values, fixed when each kind is designed.
+- **Decided — the reversal at equal total health is acceptable.** In lab round 2, 6 elite-sized monsters broke walls more often than 48 trash monsters with the same total health. The director does not find this strange.
+- Reason: the director pointed to the 1-s delay in lab round 2, which restarted at every step-up, and the lab README confirms it ("first hit 1 s after taking a strike spot, also after stepping up"). With the first hit at once instead, the share of raids with a wrecked wall rose from 66 / 69 / 49 / 23% to 89 / 97 / 99 / 97% (N = 6 / 12 / 24 / 48 with the same total health, every monster hitting for 10, wall 300 HP, square-root push), and the first wall fell 17 / 12 / 10.5 / 8 s after contact: more monsters broke walls faster again.
+- *Claude's reading (not stated by the director):*
+  - Only a pusher of that spot takes over the time. A monster that walks up to an empty spot from elsewhere waits the full wind-up.
+  - Monsters inside do not push, so every monster that reaches an otter waits the wind-up.
+  - The same rules hold at doors.
+  - What a monster of another kind takes over stays open; the MVP has one kind.
+
+### Who goes in through a breach
+- **Decided — when a wall falls, monsters flock to the hole, but some keep striking the wall they were hitting.** It looks alive, as in other games the director has played, and it stops the whole swarm from pouring in, which would make the game too hard even with trash monsters (the director).
+- **Decided — who goes in is a distance-based chance (ops' option (c)).** The nearer a monster is to the hole, the more likely it goes in, and the farther, the less likely. Each monster rolls once, from a seed, so a replay comes out the same.
+  - Rejected: (a) a personality roll at birth, for example 30% "stubborn" monsters, which would still bring 70% of the monsters on the far side to the hole; (b) only monsters within a set number of tiles go in, which can look like a line cut with a knife.
+  - Reason (from ops' proposal): the crowd near the fallen wall sees it and rushes in, while the far side keeps at its work, so the difficulty is held down on its own.
+  - Open, for lab round 3: the chance right next to the hole, and the distance over which it falls off. Values per monster kind (trash flocking readily, elites more stubborn) come later.
+- *Claude's reading (not stated by the director):*
+  - Distance is walking distance, the cost monsters already walk by, measured when the wall falls.
+  - Each monster outside rolls once per hole, so a second fallen wall means a new roll. Monsters already inside do not roll.
+  - Monsters that stay carry on as before: a striker keeps striking its wall, a pusher keeps its place, and a walker still goes to the nearest place with room outside.
+  - Monsters that go in follow the rule for monsters inside: they go for the nearest otter, breaking closed doors and walls in the way.
+  - A fallen corner tile alone opens no way in, since corners cannot be cut, so it is not a hole for this rule.
+  - The rule is the same whether the machine is anchored or running.
