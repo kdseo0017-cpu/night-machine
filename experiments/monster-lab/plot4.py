@@ -327,7 +327,73 @@ def q2():
         q2_range(load("r4_q2c"))
 
 
-QUESTIONS = {"q1": q1, "q2": q2}
+# ---------------------------------------------------------------- Q3
+Q3O = [("hold", "hold the steps", "--"), ("retreat-2s", "all four to the hall 2 s after the first hole (round 3)", "-"),
+       ("retreat-0s", "all four at the first hole", "-"), ("retreat-hit", "all four when the first otter is hit", "-"),
+       ("retreat-part", "2 s after the hole, the 2 otters nearest it", "-")]
+
+
+def q3_grid(d, key, title, sub, ylabel, fname, ylim=None):
+    fig, axes = plt.subplots(2, 2, figsize=(10.5, 7.6), sharey=True)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.86, bottom=0.17, wspace=0.08, hspace=0.42)
+    heading(fig, title, sub)
+    for i, alarm in enumerate(["east", "random"]):
+        for j, st in enumerate(["corners", "mortar"]):
+            ax = axes[i][j]
+            for k, (o, lab, ls) in enumerate(Q3O):
+                ys = [rows_where(d["rows"], layout="rooms", orders=o, turrets=st, alarm=alarm, N=n)[key] for n in ROOM_N]
+                line(ax, range(len(ROOM_N)), ys, [5, 0, 1, 3, 2][k], lab, ls)
+            ax.set_title(f"{'4 corner turrets' if st == 'corners' else 'corners + mortar at (11,13)'} · alarm "
+                         f"{'from the east' if alarm == 'east' else 'at random'}", loc="left", fontsize=9)
+            if ylim:
+                ax.set_ylim(*ylim)
+            room_axis(ax)
+            clean(ax)
+        axes[i][0].set_ylabel(ylabel, fontsize=8.5)
+    fig.legend(*axes[0][0].get_legend_handles_labels(), loc="lower center", ncol=2, fontsize=7.8, bbox_to_anchor=(0.5, 0.01))
+    save(fig, fname)
+
+
+def q3_exit(d):
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.8), sharey=True)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.8, bottom=0.3, wspace=0.08)
+    heading(fig, "R4-Q3c. A second exit from the east corridor (door at (21,4)): otters down per raid, N = 24",
+            "Solid = rooms map; hatched = rooms+exit; r- = retreat order. Wall 150 HP, D1, core2-D10, decided mortar, power not capped; 100 runs per bar.")
+    for ax, alarm in zip(axes, ["east", "random"]):
+        labels = []
+        x = 0
+        for st in ["corners", "mortar"]:
+            for o, lab, ls in Q3O:
+                for dx, lay in [(-0.2, "rooms"), (0.2, "rooms+exit")]:
+                    v = rows_where(d["rows"], layout=lay, orders=o, turrets=st, alarm=alarm, N=24)["ottersDownMean"]
+                    ax.bar(x + dx, v, width=0.38, color=COLORS[0 if st == "corners" else 2], hatch="///" if lay != "rooms" else None,
+                           edgecolor="white", linewidth=0.8, label=(f"{lay} · {st}" if o == "hold" else None))
+                labels.append(f"{o.replace('retreat-', 'r-')}\n{'corners' if st == 'corners' else '+mortar'}")
+                x += 1
+        ax.set_xticks(range(len(labels)))
+        ax.set_xticklabels(labels, fontsize=6.6, rotation=0)
+        ax.set_title(f"Alarm {'from the east' if alarm == 'east' else 'at random'}", loc="left", fontsize=9)
+        ax.set_ylim(0, 4.1)
+        clean(ax)
+    axes[0].set_ylabel("Otters down (mean per raid, of 4)", fontsize=8.5)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=4, fontsize=7.8, bbox_to_anchor=(0.5, 0.01))
+    save(fig, "r4_q3_exit.png")
+
+
+def q3():
+    if not os.path.exists(os.path.join(HERE, "results", "r4_q3.json")):
+        return
+    d = load("r4_q3")
+    sub = ("Mean of 100 runs. Rooms map, wall 150 HP, D1, entry core2-D10, decided mortar (15 per shell every 4 s, range 12), power not capped. "
+           "Every retreat goes to the hall tiles (11,10), (15,10), (13,8), (13,12).")
+    q3_grid(d, "ottersDownMean", "R4-Q3a. Retreat orders: otters down per raid (of 4)", sub, "Otters down (mean per raid)",
+            "r4_q3_otters_down.png", ylim=(-0.1, 4.1))
+    q3_grid(d, "hallReachedMean", "R4-Q3b. Retreat orders: monsters that reach the central hall, per raid", sub,
+            "Monsters reaching the hall (mean)", "r4_q3_hall.png")
+    q3_exit(d)
+
+
+QUESTIONS = {"q1": q1, "q2": q2, "q3": q3}
 
 
 def main():
