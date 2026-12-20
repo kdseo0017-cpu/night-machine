@@ -77,6 +77,9 @@ function eastCrowds(map) {
   return crowds;
 }
 
+/** A fixed pseudo-random number in 0..1 for a tile, so layouts are the same on every run. */
+const hash = (x, y, k) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+
 function raidBig({ tier, breachOn, count }) {
   const map = BIG, can = outside(map);
   let crowds, roamers, spare;
@@ -87,13 +90,18 @@ function raidBig({ tier, breachOn, count }) {
     crowds = [];
     const wall = (list, face) => {
       const c = { strikers: [], rows: [[], []] };
-      for (const [x, y] of list) { c.strikers.push({ x: x + 0.5, y: y + 0.5, face }); taken.add(`${x},${y}`); }
       const bx = -Math.round(Math.cos(face)), by = -Math.round(Math.sin(face));
+      for (const [x, y] of list) {
+        const along = (hash(x, y, 4) - 0.5) * 0.3;
+        c.strikers.push({ x: x + 0.5 + (by ? along : 0), y: y + 0.5 + (bx ? along : 0), face });
+        taken.add(`${x},${y}`);
+      }
       for (let r = 1; r <= 2; r++) for (const [x, y] of list) for (const o of [0, -1, 1]) {
         const tx = x + bx * r + (by ? o : 0), ty = y + by * r + (bx ? o : 0);
         if (taken.has(`${tx},${ty}`) || !can(tx, ty)) continue;
         taken.add(`${tx},${ty}`);
-        c.rows[r - 1].push({ x: tx + 0.5, y: ty + 0.5, face });
+        // a packed crowd is not a parade: each one stands a little off its tile centre and off the common facing
+        c.rows[r - 1].push({ x: tx + 0.5 + (hash(tx, ty, 1) - 0.5) * 0.56, y: ty + 0.5 + (hash(tx, ty, 2) - 0.5) * 0.56, face: face + (hash(tx, ty, 3) - 0.5) * 0.7 });
       }
       crowds.push(c);
     };
@@ -120,7 +128,8 @@ function raidBig({ tier, breachOn, count }) {
     key: tier, map, tier, lever: 'down', camera: { x: 17.2, y: 10 },
     attack: { crowds, roamers, spare, roamerHp: count >= 120 ? 9 : 7, lanes: EAST_LANES },
     shooters: map.steps.map(([x, y], i) => ({ x, y, face: E, period: P[i], start: startFor(hit[i][0], P[i], hit[i][1]) })),
-    turrets: turretsOf(map, true),
+    // in the full siege the south-west turret has a wall of its own to defend
+    turrets: turretsOf(map, true).map((t) => (count >= 120 && t.kind === 'basic' && t.x < map.w / 2 && t.y > map.h / 2 ? { ...t, firing: true, home: Math.atan2(1, 0.45) } : t)),
     // one shell every 4 s, 1 s in the air, range 16 / minimum 3 from the mortar at (11,13). The third shell leaves
     // at 10.85 s and lands on the big east crowd at 11.85 s, so the frame at 12 s shows the blast 0.15 s old.
     mortar: { targets: [[26.5, 13.5], [26.4, 17.3], [26.6, 9.5]], first: 2.85, period: 4, flight: 1 },
