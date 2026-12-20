@@ -1,0 +1,89 @@
+let seed
+const random=()=>(seed=seed*16807%2147483647)/2147483647
+export function terrain(ctx,f){
+seed=111
+const img=ctx.createImageData(1920,1080)
+const noise=Float32Array.from({length:65536},random)
+function sample(x,y){
+let a=Math.floor(x),b=Math.floor(y),i=(a+b*193)&65535
+x-=a;y-=b
+return ((1-x)*noise[i]+x*noise[(i+1)&65535])*(1-y)+((1-x)*noise[(i+193)&65535]+x*noise[(i+194)&65535])*y
+}
+function height(x,y){
+let h=0
+for(let s=2;s<=256;s*=2)h+=(sample((x+y*.45)/s,y/s)-.5)*s**.43
+return h
+}
+const row=new Float32Array(1920)
+for(let y=0,i=0;y<1080;y++)for(let x=0;x<1920;x++,i+=4){
+let h=height(x,y),v=1+h*.045+(h-row[x])*.19+(random()-.5)*.13
+row[x]=h
+let k=Math.max(.35,v)*Math.min(1,1.28-((x-960)**2+y*(y-1080))*.00000068)
+img.data[i]=k*(f.night?12:72);img.data[i+1]=k*(f.night?17:63);img.data[i+2]=k*(f.night?25:56);img.data[i+3]=255
+}
+ctx.putImageData(img,0,0)
+for(let n=0;n<5200;n++){
+let x=random()*1920,y=random()*1080,r=1+random()**6*8
+ctx.fillStyle='#0006';ctx.beginPath();ctx.ellipse(x,y+2,r*1.4,r,0,0,6.29);ctx.fill()
+ctx.fillStyle=f.night?'#26304077':'#887b6b90'
+ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r*.3,y-r);ctx.lineTo(x+r,y-r*.2);ctx.fill()
+}
+ctx.save();ctx.translate(f.ox,f.oy)
+ctx.fillStyle='#000c';ctx.shadowColor='#000';ctx.shadowBlur=34;ctx.shadowOffsetY=15
+ctx.fillRect(-85,f.mini?-15:20,f.mini?458:998,f.mini?322:685)
+ctx.restore()
+}
+export function effects(c,f,m){
+const {gx,gy,top,end,right}=m
+seed=44
+c.save();c.translate(f.ox,f.oy)
+function glow(x,y,r,col,alpha=1){
+c.save();c.globalCompositeOperation='lighter';c.globalAlpha=alpha
+const g=c.createRadialGradient(x,y,0,x,y,r)
+g.addColorStop(0,col);g.addColorStop(.45,col+'62');g.addColorStop(1,col+'00')
+c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);c.restore()
+}
+function stroke(x,y,X,Y,w,color){
+c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.lineWidth=w;c.strokeStyle=color;c.stroke()
+}
+for(let {x,y,r,col,power} of m.lamps){
+c.save()
+const path=new Path2D()
+for(let a=0;a<6.284;a+=.005){
+let u=Math.cos(a),v=Math.sin(a),t=0
+while(t<r&&!['#','T','M','D'].includes(f.grid[Math.round((y+v*t)/36)]?.[Math.round((x+u*t)/36)]))t+=2
+path.lineTo(x+t*u,y+t*v)
+}
+c.clip(path);glow(x,y,r,'#ff751e',power*.41);c.restore()
+}
+glow(gx,gy,55,'#ff5b0a',.72)
+function flash(x,y,a,big){
+c.save();c.translate(x,y);c.rotate(a)
+glow(0,0,big?62:40,'#ff9229',.68)
+const len=big?66:39
+for(let i=0;i<8;i++){
+let t=random()*len*.64,s=(random()-.5)*25
+stroke(0,0,t,s,1.2,'#ffab40')
+}
+stroke(0,0,len,0,3,'#ffbb48');stroke(-2,0,len*.7,0,2,'white')
+for(let u=len+12;u<150;u+=20+random()*34)stroke(u,0,u+11,0,1.4,'#ffba62')
+c.restore()
+}
+if(f.raid){
+for(let [y,a] of [[top,.34],[end,-.38]]){
+flash(right+16,y,a,true)
+}
+for(let {i,x,y,c:t} of f.cells)if(t==='s'&&i===(f.mini?7:22))flash(x+30,y+5,0,false)
+if(!f.mini){
+let x=26*36,y=9*36
+c.beginPath();c.moveTo(404,459);c.quadraticCurveTo(640,57,x,y)
+c.strokeStyle='#ffc578a0';c.lineWidth=2;c.stroke()
+glow(x,y,111,'#ff590c',.75)
+for(let i=0;i<32;i++){
+let a=random()*6.28,r=random()**2*68
+glow(x+Math.cos(a)*r,y+Math.sin(a)*r,6+random()*26,'#ff6e0e',.35)
+stroke(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(a)*(r+9),y+Math.sin(a)*(r+9),1.6,'#ffc059')
+}
+}}
+c.restore()
+}
