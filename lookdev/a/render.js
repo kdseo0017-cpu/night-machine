@@ -43,7 +43,11 @@ export async function render(canvas, sceneName, patch = {}) {
   paintFurniture(A, E, sc, view, P);
   paintWalls(A, E, sc, view, P);
   for (const t of sc.turrets) paintTurret(A, E, t, sc, view, P, pal);
+  const before = A.d.slice();
   for (const m of sc.monsters) paintMonster(A, m, sc, view, P);
+  // monster pixels: kept solid in the light (no haze over them, light capped) and given a 1px rim toward the light
+  const mon = new Uint8Array(LW * LH);
+  for (let i = 0, k = 0; i < A.d.length; i += 4, k++) if (A.d[i] !== before[i] || A.d[i + 1] !== before[i + 1] || A.d[i + 2] !== before[i + 2]) mon[k] = 1;
   for (const o of sc.otters) paintOtter(A, E, o, sc, P);
   paintEffects(E, sc, view, P, pal);
 
@@ -77,12 +81,14 @@ export async function render(canvas, sceneName, patch = {}) {
       const th = 0.5 + ((BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5) * 0.55;
       const q = (v) => Math.min(bands, Math.floor((v / 255) * bands + th)) / bands;
       let lr = q(Ld[i]), lg = q(Ld[i + 1]), lb = q(Ld[i + 2]);
+      const isMon = mon[y * LW + x] === 1;
+      if (isMon) { lr = Math.min(lr, 0.62); lg = Math.min(lg, 0.62); lb = Math.min(lb, 0.66); }
       const boost = 1.45;
       let R = A.d[i] * lr * boost, G = A.d[i + 1] * lg * boost, B = A.d[i + 2] * lb * boost;
       // haze outside the deck
       const outside = x < view.ox || x >= view.ox + sc.layout.w * S || y < view.oy || y >= view.oy + sc.layout.h * S;
       if (outside) {
-        const hz = sc.breach ? 0.85 : sc.beamEaten ? 0.35 : 0.16;
+        const hz = isMon ? 0 : sc.breach ? 0.85 : sc.beamEaten ? 0.35 : 0.16;
         const hq = (v) => (Math.floor((v / 255) * 4 + th) / 4) * 255 * hz;
         R += hq(Hd[i]); G += hq(Hd[i + 1]); B += hq(Hd[i + 2]);
       }
@@ -491,7 +497,7 @@ function paintEffects(E, sc, v, P, pal) {
     if (!t.firing) continue;
     const [x, y] = P(t.cx, t.cy);
     const mx = x + Math.cos(t.aim) * 12, my = y + Math.sin(t.aim) * 12;
-    glow(E, mx, my, 22, pal.flash, 1);
+    glow(E, mx, my, 10, pal.flash, 0.8);
     glow(E, mx, my, 9, [255, 250, 230], 1);
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 5) E.add(mx + i, my + j, [255, 255, 240]);
     for (let k = 0; k < 13; k++) { E.add(mx + Math.cos(t.aim) * k, my + Math.sin(t.aim) * k, [255, 250, 220]); E.add(mx + Math.cos(t.aim) * k, my + Math.sin(t.aim) * k + 1, [255, 230, 170], 0.7); }
@@ -530,8 +536,10 @@ function darkMask(sc, v, P) {
     }
     return m;
   }
-  const [x0, y0] = P(-1.22, -0.95), [x1, y1] = P(L.w + 1.22, L.h + 0.6);
-  const bitesX = new Float32Array(LW).map(() => r() * 7), bitesY = new Float32Array(LH).map(() => r() * 7);
+  // the dark gnaws at the hull: ragged, smoothed bites that eat into the treads
+  const [x0, y0] = P(-1.12, -0.85), [x1, y1] = P(L.w + 1.12, L.h + 0.52);
+  const smooth = (arr) => arr.map((_, i) => { let t = 0; for (let k = -3; k <= 3; k++) t += arr[(i + k + arr.length) % arr.length]; return t / 7; });
+  const bitesX = smooth(new Float32Array(LW).map(() => Math.pow(r(), 2) * 22)), bitesY = smooth(new Float32Array(LH).map(() => Math.pow(r(), 2) * 22));
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
     const inside = x >= x0 + bitesY[y] && x < x1 - bitesY[(y * 7) % LH] && y >= y0 + bitesX[x] && y < y1 - bitesX[(x * 5) % LW];
     m[y * LW + x] = inside ? 0 : 1;

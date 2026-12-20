@@ -137,7 +137,7 @@ export async function render(canvas, sceneName, patch = {}) {
   }
   if (dark) {
     // the dark era: no sky, but a cold glint along the hull and treads keeps the machine's outline (the cover hides the ground)
-    const rim = new THREE.DirectionalLight(0x7f9bc0, 1.1);
+    const rim = new THREE.DirectionalLight(0x7f9bc0, 2.4);
     rim.position.set(cx - 10, 18, cz - 12); rim.target.position.set(cx, 0, cz);
     scene.add(rim, rim.target);
   }
@@ -220,7 +220,7 @@ export async function render(canvas, sceneName, patch = {}) {
     const ot = M.makeOtter(o.outfit, pose, { serious: !!sc.serious });
     ot.position.set(o.x, DECK_Y + (o.act === 'sleep' ? 0.32 : 0), o.y);
     ot.rotation.y = o.act === 'sleep' ? -Math.PI / 2 : FACE[o.facing];
-    ot.scale.setScalar(2.0); liftMaterials(ot, o.outfit === 'combat' ? (sc.roomLights ? 0.3 : 0.55) : 0.1);
+    ot.scale.setScalar(2.0); liftMaterials(ot, o.outfit === 'combat' ? (sc.roomLights ? 0.22 : 0.12) : 0.1);
     setEmissive(ot, 3, 0x60e0ff);
     scene.add(ot);
     if (o.outfit === 'combat' && o.act === 'aim') {
@@ -236,7 +236,7 @@ export async function render(canvas, sceneName, patch = {}) {
     const inside = m.x > 0 && m.x < L.w && m.y > 0 && m.y < L.h;
     mo.position.set(m.x, inside ? DECK_Y : 0, m.y);
     mo.rotation.y = -m.angle;
-    mo.scale.setScalar(1.8); darkenMonster(mo);
+    mo.scale.setScalar(2.3); darkenMonster(mo);
     scene.add(mo);
     if (m.swallow) scene.add(inkBlobs(m));
   }
@@ -261,7 +261,7 @@ function darkenMonster(obj) {
   obj.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     o.material = o.material.clone();
-    o.material.color.lerp(new THREE.Color(0x2c1c18), 0.6);
+    o.material.color.lerp(new THREE.Color(0x24160f), 0.75);
   });
 }
 
@@ -331,10 +331,10 @@ function beamTexture(eaten) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 256;
   const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(eaten ? 0.35 : 0.6, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(eaten ? 0.3 : 0.4, 'rgba(255,255,255,0.22)'); gr.addColorStop(0.75, 'rgba(255,255,255,0.06)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
   const side = g.createLinearGradient(0, 0, 64, 0);
-  side.addColorStop(0, 'rgba(0,0,0,1)'); side.addColorStop(0.3, 'rgba(0,0,0,0)'); side.addColorStop(0.7, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,1)');
+  side.addColorStop(0, 'rgba(0,0,0,1)'); side.addColorStop(0.45, 'rgba(0,0,0,0)'); side.addColorStop(0.55, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,1)');
   g.globalCompositeOperation = 'destination-out'; g.fillStyle = side; g.fillRect(0, 0, 64, 256);
   if (eaten) { const r = rng(3); for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(r() * 64, 60 + r() * 196, 4 + r() * 12, 3 + r() * 8, 0, 0, 7); g.fill(); } }
   const t = new THREE.CanvasTexture(c); return t;
@@ -421,13 +421,13 @@ function darkCover(sc) {
       i ? g.lineTo(px, py) : g.moveTo(px, py);
     }
   } else {
-    const x0 = -1.25, z0 = -1.0, x1 = L.w + 1.25, z1 = L.h + 0.65;
+    const x0 = -1.12, z0 = -0.85, x1 = L.w + 1.12, z1 = L.h + 0.52;
     const pts = [];
     const per = 2 * ((x1 - x0) + (z1 - z0)), steps = 240;
     for (let i = 0; i < steps; i++) {
       let d = (i / steps) * per; let x, z, nx, nz;
       if (d < x1 - x0) { x = x0 + d; z = z0; nx = 0; nz = 1; } else if ((d -= x1 - x0) < z1 - z0) { x = x1; z = z0 + d; nx = -1; nz = 0; } else if ((d -= z1 - z0) < x1 - x0) { x = x1 - d; z = z1; nx = 0; nz = -1; } else { d -= x1 - x0; x = x0; z = z1 - d; nx = 1; nz = 0; }
-      const bite = r() * 0.3; pts.push(toPx(x + nx * bite, z + nz * bite));
+      const bite = Math.pow(r(), 2) * 0.6; pts.push(toPx(x + nx * bite, z + nz * bite));
     }
     pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
   }
@@ -479,7 +479,7 @@ function alphaFromCanvas(c) {
 
 function inkBlobs(m) {
   const grp = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0x020204, roughness: 0.15, metalness: 0.4 }); // oily: catches glints
   const r = rng(Math.floor(m.x * 10 + m.y * 3));
   const toDark = Math.atan2(m.y - 4.5, m.x - 4.5);
   for (let i = 0; i < 22; i++) {

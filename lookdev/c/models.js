@@ -665,7 +665,7 @@ export function makeOtter(outfit = 'work', pose = 'idle', opts = {}) {
     sh.scale.set(0.142, 0.135, 0.147); sh.position.set(-0.005, 0.008, 0); head.add(sh);
     for (const s of [-1, 1]) { ball(head, 0.05, 0.05, 0.036, furDark, -0.015, 0.118, s * 0.118, 6, 4); ball(head, 0.026, 0.028, 0.02, furLight, -0.005, 0.12, s * 0.125, 6, 4); } // fur ears out through helmet slots
     const crest = glow(0xffa040, 0.6); box(head, 0.24, 0.02, 0.05, crest, -0.01, 0.137, 0); emissive.push(crest); // amber crest stripe (reads in the dark)
-    const visor = glow(0x9fe8ff, 0.7);
+    const visor = glow(0x9fe8ff, 0.3);
     box(head, 0.03, 0.028, 0.13, visor, 0.112, 0.045, 0);
     emissive.push(visor);
   } else {

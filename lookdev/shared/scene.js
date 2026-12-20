@@ -210,7 +210,7 @@ export const SCENES = {
       OTTER(2.0, 6.0, 'n', 'work', 'walk'),
     ],
     monsters: [
-      MON(10.05, 3.25, -2.75, 'enter'),
+      MON(10.6, 3.3, -2.75, 'enter'),
       MON(9.15, 6.6, 3.14, 'cling'),
       MON(3.0, 9.25, -1.57, 'cling'), MON(-0.2, 3.5, 0, 'cling'),
     ],
@@ -246,8 +246,8 @@ export const SCENES = {
       OTTER(6.4, 5.6, 'w', 'work', 'idle'),
     ],
     monsters: [
-      MON(9.15, 3.3, 3.14, 'cling', { swallow: 0.35 }), MON(-0.15, 6.2, 0, 'cling', { swallow: 0.6 }),
-      MON(2.6, -0.15, 1.57, 'cling', { swallow: 0.2 }), MON(6.4, 9.15, -1.57, 'cling', { swallow: 0.5 }),
+      MON(9.4, 3.3, 3.14, 'cling', { swallow: 0.35 }), MON(-0.4, 6.2, 0, 'cling', { swallow: 0.6 }),
+      MON(2.6, -0.4, 1.57, 'cling', { swallow: 0.2 }), MON(6.4, 9.4, -1.57, 'cling', { swallow: 0.5 }),
     ],
   },
   swallowAfter: {

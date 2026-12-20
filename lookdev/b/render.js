@@ -19,7 +19,7 @@ const C = {
   track: '#232323', tread: '#3a3936', floor: '#8a8b88', floor2: '#7e8180', floorSeam: '#4a4c4c',
   wallTop: '#666a6c', wallHi: '#c3c6c4', wallLo: '#3c3e40', rivet: '#d0d2cf',
   door: '#8a8d8e', doorStripe: '#b98a26',
-  fur: '#9a6a42', furDark: '#5e3c26', muzzle: '#ead0a8', work: '#e0922e', workDark: '#9a5e18', combat: '#5f8590', combatDark: '#2e4851', helmet: '#3f5a64',
+  fur: '#9a6a42', furDark: '#5e3c26', muzzle: '#ead0a8', work: '#c47a28', workDark: '#8a5216', combat: '#5f8590', combatDark: '#2e4851', helmet: '#3f5a64',
   mon: '#5e4a42', monDark: '#2a2220', monPlate: '#a89482', blood: '#2a1512',
 };
 
@@ -533,42 +533,61 @@ function drawOtter(a, o, sc, v, P) {
   if (o.facing !== 'n') { a.beginPath(); a.arc(mx - 0.06 * S, my - 0.05 * S, 0.022 * S, 0, 7); a.arc(mx + 0.06 * S, my - 0.05 * S, 0.022 * S, 0, 7); a.fill(); a.beginPath(); a.arc(mx, my - 0.01 * S, 0.02 * S, 0, 7); a.fill(); }
 }
 
-function drawMonster(a, m, sc, v, P) {
+function drawMonster(a, m, sc, v, P, maskOnly = false) {
   const S = v.S * 1.9, dpr = v.W / 1280;
   const [x, y] = P(m.x, m.y);
   a.save(); a.translate(x, y); a.rotate(m.angle);
   const r = rng(Math.floor(m.x * 100 + m.y * 7));
   const dead = m.state === 'dead';
-  if (dead) { a.fillStyle = 'rgba(30,14,12,0.8)'; a.beginPath(); a.ellipse(0.05 * S, 0.05 * S, 0.5 * S, 0.32 * S, 0.3, 0, 7); a.fill(); }
+  if (dead && !maskOnly) { a.fillStyle = 'rgba(30,14,12,0.8)'; a.beginPath(); a.ellipse(0.05 * S, 0.05 * S, 0.5 * S, 0.32 * S, 0.3, 0, 7); a.fill(); }
   // shadow
-  a.fillStyle = 'rgba(0,0,0,0.5)'; a.beginPath(); a.ellipse(0.06 * S, 0.1 * S, 0.62 * S, 0.3 * S, 0, 0, 7); a.fill();
-  // six long legs, two segments each
-  a.strokeStyle = C.monDark; a.lineCap = 'round';
+  if (!maskOnly) { a.fillStyle = 'rgba(0,0,0,0.5)'; a.beginPath(); a.ellipse(0.06 * S, 0.1 * S, 0.62 * S, 0.3 * S, 0, 0, 7); a.fill(); }
+  // legs: tapering, jointed, sharp-tipped; the front pair is a long raptorial hook. Slightly uneven on purpose.
   const reach = m.state === 'cling' ? 1.15 : m.state === 'enter' ? 0.8 : 1;
+  const limb = (x0, y0, x1, y1, w0, w1) => { const an = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(an), ny = Math.cos(an); a.beginPath(); a.moveTo(x0 + nx * w0, y0 + ny * w0); a.lineTo(x1 + nx * w1, y1 + ny * w1); a.lineTo(x1 - nx * w1, y1 - ny * w1); a.lineTo(x0 - nx * w0, y0 - ny * w0); a.closePath(); a.fill(); };
+  a.fillStyle = C.monDark;
   for (let i = 0; i < 3; i++) {
     for (const side of [-1, 1]) {
-      const bx = (0.28 - i * 0.26) * S, by = side * 0.08 * S;
-      const fwd = (m.state === 'cling' ? 0.35 : 0.1) - i * 0.25 + (r() - 0.5) * 0.15;
-      const kx = bx + fwd * 0.6 * S * reach, ky = side * 0.42 * S * reach;
-      const fx2 = bx + fwd * 1.3 * S * reach + (dead ? -0.2 * S : 0), fy2 = side * (dead ? 0.2 : 0.62) * S * reach;
-      a.lineWidth = 0.065 * S; a.beginPath(); a.moveTo(bx, by); a.lineTo(kx, ky); a.stroke();
-      a.lineWidth = 0.04 * S; a.beginPath(); a.moveTo(kx, ky); a.lineTo(fx2, fy2); a.stroke();
-      a.fillStyle = C.monPlate; a.beginPath(); a.arc(kx, ky, 0.035 * S, 0, 7); a.fill();
+      const j = (r() - 0.5) * 0.16;
+      const bx = (0.26 - i * 0.24) * S, by = side * 0.09 * S;
+      const fwd = (m.state === 'cling' ? 0.35 : 0.1) - i * 0.27 + j;
+      const kx = bx + fwd * 0.55 * S * reach, ky = side * (0.46 + j) * S * reach;
+      const fx2 = bx + fwd * 1.35 * S * reach + (dead ? -0.2 * S : 0), fy2 = side * (dead ? 0.22 : 0.7 + j) * S * reach;
+      limb(bx, by, kx, ky, 0.05 * S, 0.035 * S);
+      limb(kx, ky, fx2, fy2, 0.032 * S, 0.004 * S);
+      a.beginPath(); a.arc(kx, ky, 0.04 * S, 0, 7); a.fill();
     }
   }
-  // segmented body
-  const segs = [[-0.42, 0.13], [-0.2, 0.17], [0.06, 0.2], [0.3, 0.15]];
-  for (const [sx, sr] of segs) {
-    a.fillStyle = C.mon; a.beginPath(); a.ellipse(sx * S, 0, sr * 1.25 * S, sr * S, 0, 0, 7); a.fill();
-    a.fillStyle = C.monPlate; a.beginPath(); a.ellipse(sx * S - 0.02 * S, -0.02 * S, sr * 0.8 * S, sr * 0.45 * S, 0, 0, 7); a.fill();
-    a.strokeStyle = 'rgba(0,0,0,0.45)'; a.lineWidth = dpr; a.beginPath(); a.ellipse(sx * S, 0, sr * 1.25 * S, sr * S, 0, 0, 7); a.stroke();
+  // raptorial front arms with hooked ends
+  for (const side of [-1, 1]) {
+    const k1x = 0.62 * S, k1y = side * 0.3 * S, tx = 0.98 * S, ty = side * (0.18 + (dead ? 0.1 : 0)) * S;
+    limb(0.45 * S, side * 0.08 * S, k1x, k1y, 0.05 * S, 0.04 * S);
+    limb(k1x, k1y, tx, ty, 0.04 * S, 0.015 * S);
+    a.beginPath(); a.moveTo(tx, ty - side * 0.02 * S); a.quadraticCurveTo(tx + 0.1 * S, ty, tx + 0.04 * S, ty - side * 0.12 * S); a.lineTo(tx - 0.01 * S, ty - side * 0.03 * S); a.closePath(); a.fill();
   }
-  // eyeless head with a split maw
-  a.fillStyle = C.mon; a.beginPath(); a.ellipse(0.52 * S, 0, 0.16 * S, 0.12 * S, 0, 0, 7); a.fill();
-  a.fillStyle = '#1a0f0d'; a.beginPath(); a.moveTo(0.48 * S, 0); a.lineTo(0.7 * S, -0.06 * S); a.lineTo(0.66 * S, 0); a.lineTo(0.7 * S, 0.06 * S); a.closePath(); a.fill();
-  a.fillStyle = '#c8bfb0'; a.fillRect(0.6 * S, -0.045 * S, 0.02 * S, 0.02 * S); a.fillRect(0.6 * S, 0.03 * S, 0.02 * S, 0.02 * S);
-  // wet sheen
-  a.strokeStyle = 'rgba(220,215,205,0.35)'; a.lineWidth = 0.02 * S; a.beginPath(); a.arc(0, -0.02 * S, 0.3 * S, Math.PI * 1.15, Math.PI * 1.6); a.stroke();
+  // plated, segmented body ending in a barbed tail
+  const segs = [[-0.42, 0.13], [-0.2, 0.17], [0.06, 0.2], [0.3, 0.15]];
+  a.fillStyle = C.mon;
+  a.beginPath(); a.moveTo(-0.5 * S, -0.08 * S); a.lineTo(-0.78 * S, 0); a.lineTo(-0.5 * S, 0.08 * S); a.closePath(); a.fill();
+  for (const [sx, sr] of segs) {
+    a.fillStyle = C.mon;
+    a.beginPath();
+    for (let k = 0; k < 10; k++) { const an = (k / 10) * Math.PI * 2, rr = (k % 5 === 2 || k % 5 === 3 ? 1.12 : 1); a.lineTo(sx * S + Math.cos(an) * sr * 1.2 * S * rr, Math.sin(an) * sr * S * rr); }
+    a.closePath(); a.fill();
+    a.strokeStyle = 'rgba(0,0,0,0.6)'; a.lineWidth = 1.2 * dpr; a.stroke();
+    a.fillStyle = C.monPlate; a.beginPath(); a.ellipse(sx * S - 0.02 * S, -0.02 * S, sr * 0.75 * S, sr * 0.38 * S, 0, 0, 7); a.fill();
+    // dorsal spines
+    a.fillStyle = C.monDark;
+    for (const sd of [-1, 1]) { a.beginPath(); a.moveTo(sx * S - 0.04 * S, sd * sr * 0.85 * S); a.lineTo(sx * S, sd * (sr + 0.09) * S); a.lineTo(sx * S + 0.04 * S, sd * sr * 0.85 * S); a.closePath(); a.fill(); }
+  }
+  // wedge head with a split maw and curved mandibles
+  a.fillStyle = C.mon; a.beginPath(); a.moveTo(0.4 * S, -0.12 * S); a.lineTo(0.66 * S, -0.08 * S); a.lineTo(0.72 * S, 0); a.lineTo(0.66 * S, 0.08 * S); a.lineTo(0.4 * S, 0.12 * S); a.closePath(); a.fill();
+  a.fillStyle = C.monDark;
+  for (const sd of [-1, 1]) { a.beginPath(); a.moveTo(0.64 * S, sd * 0.06 * S); a.quadraticCurveTo(0.9 * S, sd * 0.14 * S, 0.88 * S, sd * 0.01 * S); a.lineTo(0.8 * S, sd * 0.03 * S); a.quadraticCurveTo(0.78 * S, sd * 0.09 * S, 0.62 * S, sd * 0.03 * S); a.closePath(); a.fill(); }
+  a.fillStyle = '#1a0f0d'; a.beginPath(); a.moveTo(0.5 * S, 0); a.lineTo(0.72 * S, -0.04 * S); a.lineTo(0.72 * S, 0.04 * S); a.closePath(); a.fill();
+  // wet, dark-red sheen along the back
+  a.strokeStyle = 'rgba(170,70,55,0.45)'; a.lineWidth = 0.025 * S; a.beginPath(); a.arc(-0.05 * S, -0.02 * S, 0.32 * S, Math.PI * 1.15, Math.PI * 1.62); a.stroke();
+  a.strokeStyle = 'rgba(230,200,190,0.3)'; a.lineWidth = 0.012 * S; a.beginPath(); a.arc(0.06 * S, -0.03 * S, 0.16 * S, Math.PI * 1.2, Math.PI * 1.5); a.stroke();
   a.restore();
 }
 
@@ -692,21 +711,29 @@ function drawEmissive(e, sc, v, P, pal) {
 // Monsters in the dark: a solid body that is darker than the ground, with a thin rim only on the side
 // that faces the lit machine, so silhouettes read without looking hollow or ghostly.
 function drawRims(out, sc, v, P) {
+  // Monsters in the dark: a solid silhouette (whole body and legs) that is darker than the ground, and a thin
+  // crescent of light only on the side facing the machine. Built from the monster's own mask, so it is never a ring.
   const S = v.S * 1.9;
   if (sc.time === 'day') return;
   const L = sc.layout;
+  const [mx0, my0] = P(L.w / 2, L.h / 2);
   for (const m of sc.monsters) {
     if (m.state === 'dead') continue;
-    const [x, y] = P(m.x, m.y);
-    const [mx, my] = P(L.w / 2, L.h / 2);
-    const toward = Math.atan2(my - y, mx - x) - m.angle;
-    out.save(); out.translate(x, y); out.rotate(m.angle);
-    const body = (ctx) => { ctx.beginPath(); for (const [sx, sr] of [[-0.42, 0.13], [-0.2, 0.17], [0.06, 0.2], [0.3, 0.15], [0.52, 0.13]]) { ctx.moveTo(sx * S + sr * 1.25 * S, 0); ctx.ellipse(sx * S, 0, sr * 1.25 * S, sr * S, 0, 0, Math.PI * 2); } };
-    // solid core silhouette (multiplied, keeps the lit parts)
-    out.globalCompositeOperation = 'multiply'; out.fillStyle = 'rgba(70,60,58,1)'; body(out); out.fill();
-    out.globalCompositeOperation = 'lighter';
-    out.strokeStyle = m.dim ? 'rgba(150,130,110,0.16)' : 'rgba(190,160,130,0.32)'; out.lineWidth = 0.03 * S;
-    for (const [sx, sr] of [[-0.42, 0.13], [-0.2, 0.17], [0.06, 0.2], [0.3, 0.15], [0.52, 0.13]]) { out.beginPath(); out.ellipse(sx * S, 0, sr * 1.25 * S, sr * S, 0, toward - 0.9, toward + 0.9); out.stroke(); }
+    const n = Math.ceil(3.4 * S), [x, y] = P(m.x, m.y);
+    const mask = mk(n, n), g = mask.getContext('2d');
+    drawMonster(g, m, sc, v, (px, py) => { const [X, Y] = P(px, py); return [X - x + n / 2, Y - y + n / 2]; }, true);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, n, n);
+    const an = Math.atan2(my0 - y, mx0 - x), d = 0.022 * S;
+    const rim = mk(n, n), rg = rim.getContext('2d');
+    rg.drawImage(mask, 0, 0);
+    rg.globalCompositeOperation = 'destination-out'; rg.drawImage(mask, -Math.cos(an) * d, -Math.sin(an) * d);
+    rg.globalCompositeOperation = 'source-in'; rg.fillStyle = m.dim ? 'rgba(160,140,120,0.3)' : 'rgba(215,180,150,0.55)'; rg.fillRect(0, 0, n, n);
+    const core = mk(n, n), cg = core.getContext('2d');
+    cg.drawImage(mask, 0, 0); cg.globalCompositeOperation = 'source-in'; cg.fillStyle = 'rgb(70,60,58)'; cg.fillRect(0, 0, n, n);
+    cg.globalCompositeOperation = 'destination-over'; cg.fillStyle = '#fff'; cg.fillRect(0, 0, n, n);
+    out.save();
+    out.globalCompositeOperation = 'multiply'; out.drawImage(core, x - n / 2, y - n / 2);
+    out.globalCompositeOperation = 'lighter'; out.drawImage(rim, x - n / 2, y - n / 2);
     out.restore();
   }
 }
@@ -758,7 +785,7 @@ function drawDark(out, sc, v, P, final = false) {
     g.filter = 'none';
   } else {
     // Total dark outside the hull; a ragged edge eats into the tracks.
-    const [x0, y0] = P(-1.22, -0.95), [x1, y1] = P(L.w + 1.22, L.h + 0.6);
+    const [x0, y0] = P(-1.12, -0.85), [x1, y1] = P(L.w + 1.12, L.h + 0.52);
     g.filter = `blur(${0.15 * S}px)`;
     g.beginPath();
     const pts = [];
@@ -770,7 +797,7 @@ function drawDark(out, sc, v, P, final = false) {
       if (d < pw) return [x1 - d, y1, 0, -1]; d -= pw;
       return [x0, y1 - d, 1, 0];
     };
-    for (let i = 0; i < steps * 4; i++) { const [px, py, nx, ny] = edge(i / (steps * 4)); const bite = r() * 0.22 * S; pts.push([px + nx * bite, py + ny * bite]); }
+    for (let i = 0; i < steps * 4; i++) { const [px, py, nx, ny] = edge(i / (steps * 4)); const bite = Math.pow(r(), 2) * 0.6 * S; pts.push([px + nx * bite, py + ny * bite]); }
     pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
     g.closePath(); g.fill();
     g.filter = 'none';
@@ -790,6 +817,15 @@ function drawDark(out, sc, v, P, final = false) {
         const an = rr() * Math.PI * 2, d = rr() * 0.55 * S;
         const s2 = (0.12 + rr() * 0.3) * S * mo.swallow * 1.4;
         out.beginPath(); out.ellipse(x + Math.cos(an) * d, y + Math.sin(an) * d, s2, s2 * 0.7, an, 0, 7); out.fill();
+      }
+      // ink streams climbing in from the outside, with an oily cold sheen on their edges
+      const out0 = Math.atan2(y - H / 2, x - W / 2);
+      for (let k = 0; k < 6; k++) {
+        const a0 = out0 + (rr() - 0.5) * 1.3, len = (0.5 + rr() * 0.6) * S * (0.6 + mo.swallow), w0 = (0.08 + rr() * 0.06) * S;
+        const sx = x + Math.cos(a0) * 1.1 * S, sy = y + Math.sin(a0) * 1.1 * S, ex = sx - Math.cos(a0) * len, ey = sy - Math.sin(a0) * len;
+        const nx = -Math.sin(a0), ny = Math.cos(a0);
+        out.fillStyle = '#000'; out.beginPath(); out.moveTo(sx + nx * w0, sy + ny * w0); out.quadraticCurveTo((sx + ex) / 2 + nx * w0 * 0.3, (sy + ey) / 2 + ny * w0 * 0.3, ex, ey); out.quadraticCurveTo((sx + ex) / 2 - nx * w0 * 0.3, (sy + ey) / 2 - ny * w0 * 0.3, sx - nx * w0, sy - ny * w0); out.closePath(); out.fill();
+        out.strokeStyle = 'rgba(110,140,185,0.55)'; out.lineWidth = 1.1 * W / 1280; out.beginPath(); out.moveTo(sx + nx * w0 * 0.8, sy + ny * w0 * 0.8); out.quadraticCurveTo((sx + ex) / 2 + nx * w0 * 0.3, (sy + ey) / 2 + ny * w0 * 0.3, ex, ey); out.stroke();
       }
       // the side of the body facing the dark is already gone
       const an = Math.atan2(y - H / 2, x - W / 2);

@@ -80,10 +80,40 @@ Any rule break or near-copy fails, whatever the score. Up to five fix rounds wer
 
 Winner of the side-by-side: **B**. It reads fastest and the otters look most like otters. The lever switch also shows on screen as orange power lines running out to the turrets.
 
+### Director-note rounds (v0.1)
+
+The director then asked for four changes:
+1. The raid is lopsided: light and fire weighted to the right, the other side pitch black.
+2. Outside the light cones it is near black (no blue-grey haze).
+3. In the moment before the swallow, solid monsters cling to the walls (no grey fog rim).
+4. Combat otters stay readable in the unlit rooms. B's grain also differs more from A.
+
+All three approaches were rescored after the changes:
+
+| Round | A | B | C |
+|---|---|---|---|
+| n1 | 71 | 72 | 71 |
+| n2 | 78 | 74 | 75 |
+| n3 | 74 | 77 | 78 |
+| **Final side-by-side (n3)** | **77** | **83** | **72** |
+
+Winner again: **B**.
+- Its monsters read as long-legged silhouettes, and they cast long shadows inside the searchlight cones.
+- Its combat otters are the easiest to read in the dark.
+- The lever switch shows as orange power lines lighting up.
+
+C has real depth, but its combat otters turn into cyan blobs and its raid is hard to read at a glance.
+
+Next fixes for B, as the reviewer listed them:
+- Give the walls thickness and cast shadows.
+- Keep monsters outside intact walls.
+- Make monsters in shadow solid, not drawn in thin lines.
+- Warm up the day scene.
+
 ## Files
 
 - `screens/<a|b|c>/final/`: the 9 scenes for each approach (1280×720 at device scale 2).
-- `screens/compare.png`: 3 approaches × 6 scenes.
+- `screens/compare.png`: 3 approaches × 5 scenes (day, leverAfter, raid, breach, swallowBefore).
 - `screens/b/lever.gif`: the lever switch for the winner.
 - `screens/b/extras/`:
   - warm searchlights (`raidWarm`);
