@@ -46,15 +46,23 @@
         case 'lever': S.lever(g, px, py, sc.lever === 'down'); break;
       }
     }
+    S.props(g, sc);
   }
 
+  const GROUND = {}; // the ground is the same for every scene of a map, so it is drawn once
   function buildStatic(sc) {
     const c = NM.canvas(sc.W, sc.H);
     const g = c.getContext('2d');
     const X = sc.px, Y = sc.py;
     sc._occ = NM.canvas(sc.W, sc.H);
     drawObjects(sc._occ.getContext('2d'), sc);
-    S.ground(g, sc.W, sc.H, sc.mapId === 'main' ? 4 : 9);
+    S.doors(sc._occ.getContext('2d'), sc);
+    const gseed = sc.mapId === 'main' ? 4 : 9, gkey = sc.W + 'x' + sc.H + ':' + gseed;
+    if (!GROUND[gkey]) {
+      GROUND[gkey] = NM.canvas(sc.W, sc.H);
+      S.ground(GROUND[gkey].getContext('2d'), sc.W, sc.H, gseed);
+    }
+    g.drawImage(GROUND[gkey], 0, 0);
     if (sc.moving) S.smearVertical(g, 0, 0, sc.W, sc.H, 40, 10);
     // scorch marks on the ground where shells have landed
     if (sc.mortarShot) {
@@ -73,7 +81,7 @@
     S.hullPlinth(g, sc);
     S.floors(g, sc);
     S.floorDecals(g, sc);
-    S.conduits(g, sc);
+    S.conduits(g, sc, 'floor');
     drawObjects(g, sc);
     for (const d of sc.corpses) S.monster(g, X(d.x), Y(d.y), d.ang, d);
     S.wallShadows(g, sc, sc.lighting === 'day' ? 1 : 0.8);
@@ -85,6 +93,7 @@
     }
     for (const d of sc.debris) S.debris(g, X(d.x), Y(d.y), d.spread * T, d.n, d.seed);
     S.doors(g, sc);
+    S.conduits(g, sc, 'wall');
     S.lampFixtures(g, sc);
     S.growBars(g, sc, false);
     for (const t of sc.turrets) {
@@ -129,7 +138,7 @@
 
   // ---------------------------------------------------------------- lights
   function muzzleOf(sc, s) {
-    const d = s.kind ? 0.48 : 0.62; // turret barrels end inside the tile; otter rifles poke over the wall
+    const d = s.kind ? 0.48 : 0.88; // turret barrels end inside the tile; otter rifles poke over the wall
     return { x: sc.px(s.x) + Math.cos(s.ang) * d * T, y: sc.py(s.y) + Math.sin(s.ang) * d * T };
   }
   function mortarState(sc, t) {
@@ -172,7 +181,7 @@
       const m = muzzleOf(sc, s);
       const big = s.kind ? 1.25 : 1;
       L.push({ x: m.x, y: m.y, r: (night ? 3.2 : 2.4) * T * big, c: [1.0, 0.78, 0.45], i: night ? 1.0 : 0.75, fall: 2.2 });
-      if (!s.kind) L.push({ x: sc.px(s.x), y: sc.py(s.y), r: 1.4 * T, c: [1.0, 0.75, 0.45], i: night ? 0.7 : 0.4, fall: 1.8 });
+      if (!s.kind) L.push({ x: sc.px(s.x), y: sc.py(s.y), r: 1.7 * T, c: [1.0, 0.75, 0.45], i: night ? 0.95 : 0.8, fall: 1.6 });
     }
     // turret searchlights: small, faint cones that follow the target (look only)
     for (const s of sc.turrets) {
@@ -365,17 +374,23 @@
     ctx.restore();
   }
   function tracer(ctx, x0, y0, x1, y1, alpha, width) {
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, 'rgba(255,200,100,0)');
-    g.addColorStop(0.55, `rgba(255,215,130,${0.35 * alpha})`);
-    g.addColorStop(1, `rgba(255,245,210,${alpha})`);
-    ctx.strokeStyle = g;
-    ctx.lineWidth = width;
+    // a soft orange glow under a hot core, brightest at the head
     ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
-    ctx.stroke();
+    for (const [w, cols] of [
+      [width * 3.2, ['rgba(255,140,50,0)', `rgba(255,140,50,${0.1 * alpha})`, `rgba(255,150,60,${0.32 * alpha})`]],
+      [width, ['rgba(255,190,90,0)', `rgba(255,200,110,${0.4 * alpha})`, `rgba(255,240,200,${alpha})`]],
+    ]) {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, cols[0]);
+      g.addColorStop(0.55, cols[1]);
+      g.addColorStop(1, cols[2]);
+      ctx.strokeStyle = g;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
   }
 
   function buildEmissive(sc, t, out) {
@@ -388,7 +403,6 @@
     const X = sc.px, Y = sc.py;
     const night = sc.lighting === 'night';
     const gen = sc.objs.find((o) => o.k === 'gen');
-    if (gen) S.generatorEmissive(g, X(gen.x), Y(gen.y), sc.lever === 'down' ? 1 : 0.85, t);
     if (sc.lever === 'down') {
       S.conduitsEmissive(g, sc, t, night ? 1 : 0.8);
       // the conduits run under the floor: furniture, steps and crew hide them
@@ -397,6 +411,7 @@
       for (const o of sc.otters) S.otter(g, X(o.x), Y(o.y), o.ang, o);
       g.globalCompositeOperation = 'lighter';
     }
+    if (gen) S.generatorEmissive(g, X(gen.x), Y(gen.y), sc.lever === 'down' ? 1 : 0.85, t);
     S.lampsEmissive(g, sc, sc.roomsLit);
     if (sc.roomsLit) {
       S.growBars(g, sc, true);
@@ -429,7 +444,7 @@
       const tail = Math.max(0, head - 0.45);
       const hx = NM.lerp(m.x, tx, head), hy = NM.lerp(m.y, ty, head);
       const tx0 = NM.lerp(m.x, tx, tail), ty0 = NM.lerp(m.y, ty, tail);
-      tracer(g, tx0, ty0, hx, hy, 0.9, s.kind ? 1.8 : 1.4);
+      tracer(g, tx0, ty0, hx, hy, 0.95, s.kind ? 2.2 : 1.8);
       if (head > 0.97) {
         g.fillStyle = 'rgba(255,230,170,0.9)';
         for (let k = 0; k < 4; k++) {
@@ -498,9 +513,9 @@
       const a = R() * Math.PI * 2, d = R() * r * 0.5;
       const bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d, br = r * (0.45 + R() * 0.4);
       const gr = g.createRadialGradient(bx, by, 0, bx, by, br);
-      gr.addColorStop(0, `rgba(255,230,160,${0.55 * k})`);
-      gr.addColorStop(0.3, `rgba(255,160,60,${0.6 * k})`);
-      gr.addColorStop(0.7, `rgba(210,70,20,${0.32 * k})`);
+      gr.addColorStop(0, `rgba(255,215,130,${0.42 * k})`);
+      gr.addColorStop(0.3, `rgba(250,130,40,${0.48 * k})`);
+      gr.addColorStop(0.7, `rgba(190,50,15,${0.28 * k})`);
       gr.addColorStop(1, 'rgba(160,30,10,0)');
       g.fillStyle = gr;
       g.beginPath();
@@ -509,7 +524,7 @@
     }
     // shock ring
     const rr2 = T * (1.2 + 1.6 * Math.min(1, e / 0.3));
-    g.strokeStyle = `rgba(255,220,160,${0.28 * k})`;
+    g.strokeStyle = `rgba(255,190,120,${0.1 * k})`;
     g.lineWidth = 2;
     g.beginPath();
     g.arc(x, y, rr2, 0, 7);
@@ -517,8 +532,8 @@
     // sparks
     g.strokeStyle = `rgba(255,220,150,${0.8 * k})`;
     g.lineWidth = 1.1;
-    for (let i = 0; i < 12; i++) {
-      const a = R() * Math.PI * 2, d0 = r * (0.6 + R() * 0.3), d1 = d0 + 6 + R() * 12;
+    for (let i = 0; i < 18; i++) {
+      const a = R() * Math.PI * 2, d0 = r * (0.5 + R() * 0.4), d1 = d0 + 6 + R() * 18;
       g.beginPath();
       g.moveTo(x + Math.cos(a) * d0, y + Math.sin(a) * d0);
       g.lineTo(x + Math.cos(a) * d1, y + Math.sin(a) * d1);
@@ -614,7 +629,8 @@
         const [x, y] = arcPoint(sc, sc.mortarShot, s);
         const age = (upto - s) + age0;
         const r = 3.5 + age * 10;
-        const L = lightAt(x, y);
+        const L0 = lightAt(x, y), A = AMB[sc.lighting].out;
+        const L = [Math.max(L0[0], A[0]), Math.max(L0[1], A[1]), Math.max(L0[2], A[2])];
         puff(ctx, x, y, r, litColor([200, 196, 190], L, [0.18, 0.18, 0.2]), Math.max(0, 0.5 - age * 0.3));
       }
       if (!ms.flying) {
