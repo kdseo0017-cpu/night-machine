@@ -139,11 +139,17 @@ export class View {
 
   /** Build every shader the scene can need now, so that the first lever pull or flash does not stutter. */
   warm() {
-    const spots = this.rig.spots, was = spots.map((s) => s.visible);
+    const spots = this.rig.spots, was = spots.map((s) => s.visible), hidden = [];
+    // things that are hidden right now (a shell, a blast, a sign) get their shaders too
+    this.scene.traverse((o) => { if (!o.isLight && !o.visible) { hidden.push(o); o.visible = true; } });
+    // shaders differ by where they draw: build them for the picture buffer the scene really goes to, not for the window
+    this.renderer.setRenderTarget(this.post.rt);
     for (let n = 0; n <= spots.length; n++) {
       for (let i = 0; i < spots.length; i++) spots[i].visible = i < n;
       this.renderer.compile(this.scene, this.camera);
     }
+    this.renderer.setRenderTarget(null);
+    for (const o of hidden) o.visible = false;
     for (let i = 0; i < spots.length; i++) spots[i].visible = was[i];
   }
 
