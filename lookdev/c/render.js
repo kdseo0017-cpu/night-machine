@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as M from './models.js';
-import { resolveScene, rocks, rng } from '../shared/scene.js';
+import { resolveScene, rocks, rng, frontRadius } from '../shared/scene.js';
 
 export const SEARCH = { cold: 0xbfdcff, warm: 0xffd482 };
 
@@ -68,7 +68,7 @@ export async function render(canvas, sceneName, patch = {}) {
   const groundTex = groundTexture(sc.moving, dark);
   groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
   groundTex.repeat.set(10, 10);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95, metalness: 0, color: dark ? 0x000000 : 0xffffff }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95, metalness: 0, color: dark ? 0x000000 : day ? 0xdce2e8 : 0xffffff }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(cx, 0, cz);
   ground.receiveShadow = true;
@@ -136,7 +136,7 @@ export async function render(canvas, sceneName, patch = {}) {
   }
   if (!day && !dark) {
     // faint cold sky light so silhouettes outside the walls still read
-    const moon = new THREE.DirectionalLight(0x7f9bc0, 1.0);
+    const moon = new THREE.DirectionalLight(0x7f9bc0, sc.dusk ? 3.2 : 1.9);
     moon.position.set(cx - 10, 18, cz - 12); moon.target.position.set(cx, 0, cz);
     scene.add(moon, moon.target);
   }
@@ -238,7 +238,7 @@ export async function render(canvas, sceneName, patch = {}) {
 
   // ---- post ----
   renderer.toneMappingExposure = day ? 1.35 : 1.15;
-  bloom.strength = day ? 0.25 : 0.6;
+  bloom.strength = day ? 0.25 : sc.searchlights ? 0.38 : 0.6;
   grade.uniforms.uGrain.value = day ? 0.07 : 0.14;
   grade.uniforms.uVig.value = day ? 0.5 : 0.85;
   renderPass.scene = scene;
@@ -287,7 +287,7 @@ function groundTexture(moving, dark) {
   const n = 512, c = document.createElement('canvas'); c.width = c.height = n;
   const g = c.getContext('2d'), r = rng(12);
   g.fillStyle = '#4a453f'; g.fillRect(0, 0, n, n);
-  for (let i = 0; i < 1400; i++) { g.fillStyle = r() < 0.5 ? `rgba(25,22,20,${0.1 + r() * 0.2})` : `rgba(120,112,100,${0.06 + r() * 0.1})`; g.beginPath(); g.ellipse(r() * n, r() * n, 2 + r() * 20, 2 + r() * 12, r() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 1400; i++) { g.fillStyle = r() < 0.5 ? `rgba(25,22,20,${0.06 + r() * 0.12})` : `rgba(120,112,100,${0.04 + r() * 0.06})`; g.beginPath(); g.ellipse(r() * n, r() * n, 2 + r() * 20, 2 + r() * 12, r() * 3, 0, 7); g.fill(); }
   if (moving) for (let i = 0; i < 500; i++) { g.strokeStyle = r() < 0.5 ? 'rgba(20,18,16,0.35)' : 'rgba(130,122,110,0.2)'; g.lineWidth = 0.5 + r() * 2; const x = r() * n, y = r() * n; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 20 + r() * 70); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   _gt[key] = t;
@@ -386,9 +386,11 @@ function addBreach(scene, sc) {
     w.position.set(bx - 0.2 - r() * 1.6, DECK_Y + 0.02 + i * 0.002, by + 0.5 + (r() - 0.5) * 1.6);
     scene.add(w);
   }
-  // sparks at the torn edge
-  const sparkMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3, 1.4) });
-  for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), sparkMat); s.position.set(bx + 0.5 + (r() - 0.5) * 0.8, DECK_Y + 0.2 + r() * 0.5, by + 0.5 + (r() - 0.5) * 0.9); scene.add(s); }
+  // a second, unshadowed spot at the hole itself throws the warm fan far out over the ground
+  const fan = new THREE.SpotLight(0xffa458, 260, 10, 0.42, 0.7, 1.1);
+  fan.position.set(bx + 0.7, DECK_Y + 0.9, by + 0.5);
+  fan.target.position.set(bx + 6.5, 0, by + 0.5);
+  scene.add(fan, fan.target);
 }
 
 // The dark: a black sheet above the ground with a ragged hole for the machine (dark era) or a closing ring (dark front).
@@ -403,12 +405,10 @@ function darkCover(sc) {
   g.filter = sc.darkFront ? 'blur(1px)' : 'blur(3px)';
   g.beginPath();
   if (sc.darkFront) {
-    const R = 5 + (1 - sc.darkFront) * 6;
-    for (let i = 0; i <= 480; i++) {
-      const an = (i / 480) * Math.PI * 2;
-      const tendril = Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 2.6 + Math.pow(Math.max(0, Math.sin(an * 23)), 8) * 1.4 + Math.pow(Math.max(0, Math.sin(an * 41 + 2)), 16) * 1.1;
-      const rr = R - tendril - r() * 0.5;
-      const [px, py] = toPx(L.w / 2 + Math.cos(an) * rr * 1.25, L.h / 2 + Math.sin(an) * rr * 0.85);
+    for (let i = 0; i <= 720; i++) {
+      const an = (i / 720) * Math.PI * 2;
+      const rr = frontRadius(sc, an, r() * 0.12);
+      const [px, py] = toPx(L.w / 2 + Math.cos(an) * rr, L.h / 2 + Math.sin(an) * rr);
       i ? g.lineTo(px, py) : g.moveTo(px, py);
     }
   } else {

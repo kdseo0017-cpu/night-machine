@@ -207,8 +207,8 @@ export const SCENES = {
       OTTER(2.0, 6.0, 'n', 'work', 'walk'),
     ],
     monsters: [
-      MON(8.72, 2.5, 3.14, 'enter'),
-      MON(9.15, 4.6, 3.14, 'cling'), MON(9.15, 6.9, 3.14, 'cling'),
+      MON(10.05, 3.25, -2.75, 'enter'),
+      MON(9.15, 6.6, 3.14, 'cling'),
       MON(3.0, 9.25, -1.57, 'cling'), MON(-0.2, 3.5, 0, 'cling'),
     ],
   },
@@ -242,7 +242,7 @@ export const SCENES = {
     ],
     monsters: [
       MON(9.15, 3.4, 3.14, 'cling', { swallow: 0.55 }), MON(-0.2, 6.0, 0, 'cling', { swallow: 0.3 }),
-      MON(4.6, 11.2, -1.57, 'approach', { swallow: 0.8 }),
+      MON(4.6, 10.1, -1.57, 'approach', { swallow: 0.75 }),
     ],
   },
   swallowAfter: {
@@ -312,4 +312,30 @@ export function rocks(seed = 7, count = 26) {
     out.push({ x, y, size: 0.25 + r() * 0.75, seed: Math.floor(r() * 1e6) });
   }
   return out;
+}
+
+/**
+ * Dark-era front (swallow scenes): distance in tiles from the hull centre to the edge of the dark along screen
+ * angle `an` (0 = east, +pi/2 = south). A rounded square that closes in on the hull, with small reaching tendrils
+ * and a tongue that reaches over each monster being swallowed (deeper for a larger `swallow`).
+ * Shared by all three approaches so the shape matches; `jitter` is a renderer's own small edge noise in tiles.
+ */
+export function frontRadius(sc, an, jitter = 0) {
+  const L = sc.layout, cx = L.w / 2, cy = L.h / 2;
+  const c = Math.abs(Math.cos(an)), s = Math.abs(Math.sin(an));
+  const sq = (half, p) => half / Math.pow(Math.pow(c, p) + Math.pow(s, p), 1 / p);
+  const hull = sq(L.w / 2 + 0.25, 8);
+  let r = sq(L.w / 2 + 0.6 + (1 - sc.darkFront) * 2.2, 5);
+  r -= Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 0.9
+    + Math.pow(Math.max(0, Math.sin(an * 23)), 8) * 0.45 + Math.pow(Math.max(0, Math.sin(an * 41 + 2)), 16) * 0.35 + jitter;
+  r = Math.max(r, hull);
+  for (const m of sc.monsters || []) {
+    if (!m.swallow) continue;
+    const am = Math.atan2(m.y - cy, m.x - cx), dm = Math.hypot(m.x - cx, m.y - cy);
+    const da = Math.atan2(Math.sin(an - am), Math.cos(an - am));
+    const w = Math.exp(-Math.pow(da / 0.17, 2));
+    const target = dm + (0.4 - m.swallow) * 1.1;
+    if (target < r) r -= (r - target) * w;
+  }
+  return r;
 }

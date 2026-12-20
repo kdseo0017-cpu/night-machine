@@ -10,6 +10,13 @@ export function sceneLights(sc, pal) {
   for (const l of sc.lamps) {
     if (l.on) L.push({ x: l.x, y: l.y, color: pal.lamp, intensity: pal.lampI ?? 1.0, radius: sc.breach && l.room === 'workshop' ? 7.5 : 3.8, kind: 'lamp' });
   }
+  if (sc.breach && sc.roomLights) {
+    // Room light pouring out through the wrecked wall tile: a warm fan on the ground outside.
+    const [bx, by] = sc.breach.split(',').map(Number);
+    const lay = sc.layout, out = bx === lay.w - 1 ? 0 : bx === 0 ? Math.PI : by === 0 ? -Math.PI / 2 : Math.PI / 2;
+    const [ux, uy] = [Math.cos(out), Math.sin(out)];
+    L.push({ x: bx + 0.5 - ux * 0.45, y: by + 0.5 - uy * 0.45, color: pal.lamp, intensity: pal.leakI ?? 1.7, radius: 9.0, cone: { dir: out, half: 0.34, soft: 0.14 }, kind: 'lamp', leak: true, ignore: [bx, by] });
+  }
   const gen = sc.layout.furniture.find((f) => f.kind === 'generator');
   if (gen) {
     const gx = gen.x + 0.5, gy = gen.y + 0.5;
@@ -34,7 +41,7 @@ export function sceneLights(sc, pal) {
   }
   for (const t of sc.turrets) {
     if (!t.firing) continue;
-    L.push({ x: t.cx + Math.cos(t.aim) * 0.7, y: t.cy + Math.sin(t.aim) * 0.7, color: pal.flash, intensity: 1.4, radius: 2.4, kind: 'flash', ignore: [t.x, t.y] });
+    L.push({ x: t.cx + Math.cos(t.aim) * 0.7, y: t.cy + Math.sin(t.aim) * 0.7, color: pal.flash, intensity: 1.6, radius: 3.2, kind: 'flash', ignore: [t.x, t.y] });
   }
   for (const o of sc.otters) {
     if (o.outfit === 'combat' && o.act === 'aim') L.push({ x: o.x + dirVec(o.facing)[0] * 0.55, y: o.y + dirVec(o.facing)[1] * 0.55, color: pal.flash, intensity: 0.9, radius: 1.6, kind: 'flash' });

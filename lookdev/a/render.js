@@ -1,6 +1,6 @@
 // Approach A: chunky pixel art (16 px per tile at 640x360, shown 2x) + the shared 2D light/shadow.
 // Light is cut into hard bands with ordered dithering, so shadows stay crisp and pixel-sharp.
-import { resolveScene, rocks, rng } from '../shared/scene.js';
+import { resolveScene, rocks, rng, frontRadius } from '../shared/scene.js';
 import { sceneLights, renderLight, mk, dirVec } from '../shared/light2d.js';
 
 const LW = 640, LH = 360;
@@ -14,12 +14,12 @@ const K = {
   rock: [128, 122, 112], rockHi: [170, 164, 152], rockLo: [62, 58, 53],
   hull: [92, 96, 98], hullLo: [52, 55, 57], rivet: [170, 172, 168],
   track: [40, 40, 40], tread: [74, 72, 68],
-  floor: [140, 140, 134], floor2: [128, 130, 126], floorLo: [86, 88, 86], floorHi: [168, 168, 160],
-  wall: [168, 172, 172], wallHi: [214, 216, 212], wallLo: [70, 72, 74], wallMid: [140, 144, 146],
+  floor: [148, 139, 124], floor2: [135, 127, 114], floorLo: [88, 82, 74], floorHi: [174, 164, 146],
+  wall: [92, 98, 104], wallHi: [184, 190, 190], wallLo: [36, 38, 42], wallMid: [72, 77, 82],
   stripe: [220, 170, 50], doorC: [120, 124, 126],
   fur: [160, 108, 66], furD: [98, 62, 38], muz: [236, 208, 166], eye: [12, 10, 10],
   work: [244, 160, 48], workD: [170, 100, 26], arm: [96, 136, 148], armD: [46, 72, 82], helm: [64, 92, 102], gun: [28, 30, 32],
-  mon: [92, 74, 66], monD: [40, 32, 30], monP: [176, 160, 140], maw: [24, 10, 8],
+  mon: [74, 58, 52], monD: [32, 25, 24], monP: [128, 110, 96], maw: [24, 10, 8],
   wood: [122, 98, 60], woodD: [70, 54, 32], bedA: [120, 60, 52], bedB: [64, 96, 96], sheet: [200, 192, 176],
   metal: [70, 74, 76], metalHi: [120, 126, 128], gen: [44, 46, 48], genRing: [104, 110, 112], genCore: [160, 90, 48],
   plant: [80, 112, 60], soil: [64, 50, 36], blood: [44, 20, 18],
@@ -48,7 +48,7 @@ export async function render(canvas, sceneName, patch = {}) {
 
   // Light (shared calculation), hard-edged.
   const day = sc.time === 'day';
-  const lights = sceneLights(sc, pal);
+  const lights = sceneLights(sc, { ...pal, leakI: 1.0 });
   const chars = [...sc.otters.filter((o) => o.act !== 'sleep').map((o) => ({ x: o.x, y: o.y, r: 0.2 })), ...sc.monsters.filter((m) => m.state !== 'dead').map((m) => ({ x: m.x, y: m.y, r: 0.55 }))];
   const deck = { x0: 0, y0: 0, x1: sc.layout.w, y1: sc.layout.h };
   const eat = (t, L, toS, S2) => {
@@ -56,7 +56,7 @@ export async function render(canvas, sceneName, patch = {}) {
     for (let k = 0; k < 34; k++) { const d = (2.6 + Math.sqrt(r()) * 2.8) * S2, an = L.cone.dir + (r() - 0.5) * L.cone.half * 2.4; const s = Math.max(1, (0.25 + r() * 0.5) * S2 * (d / (3 * S2))); t.fillStyle = '#000'; t.fillRect(Math.round(cx + Math.cos(an) * d - s / 2), Math.round(cy + Math.sin(an) * d - s / 2), Math.round(s), Math.round(s)); }
   };
   const { canvas: lc } = renderLight(view, sc, lights, {
-    ambient: day ? [82, 90, 102] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [40, 44, 54] : [22, 25, 33], ambientIn: day ? [12, 10, 8] : sc.time === 'dark' ? [20, 16, 12] : [8, 6, 5], deck: sc.time === 'dark' ? { x0: -0.9, y0: -0.6, x1: sc.layout.w + 0.9, y1: sc.layout.h + 0.4 } : deck, chars, softness: 0, wallLift: 1, eatNoise: eat,
+    ambient: day ? [108, 113, 120] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [40, 44, 54] : [32, 36, 48], ambientIn: day ? [12, 10, 8] : sc.time === 'dark' ? [20, 16, 12] : [8, 6, 5], deck: sc.time === 'dark' ? { x0: -0.9, y0: -0.6, x1: sc.layout.w + 0.9, y1: sc.layout.h + 0.4 } : deck, chars, softness: 0, wallLift: 1, eatNoise: eat,
   });
   const Ld = lc.getContext('2d').getImageData(0, 0, LW, LH).data;
   // Haze: searchlight beams and light escaping the breach, visible in the air outside.
@@ -264,8 +264,10 @@ function paintWalls(B, E, sc, v, P) {
       if (s) { B.px(x + i, y + S - 1, K.k); B.px(x + i, y + S - 2, K.wallLo); B.px(x + i, y + S - 3, K.wallLo); }
       if (e) { B.px(x + S - 1, y + i, K.k); B.px(x + S - 2, y + i, K.wallLo); }
     }
-    for (let i = 4; i < S - 4; i++) { B.px(x + i, y + 4, K.wallMid); B.px(x + i, y + S - 5, K.wallMid); B.px(x + 4, y + i, K.wallMid); B.px(x + S - 5, y + i, K.wallMid); }
-    for (const [rx, ry] of [[3, 3], [S - 4, 3], [3, S - 5], [S - 4, S - 5]]) B.px(x + rx, y + ry, K.wallHi);
+    // heavy plate: brushed streaks and a rivet row along the run of the wall, no tile frame
+    const horiz = !(n && s) ? (isW(t.x - 1, t.y) || isW(t.x + 1, t.y)) : true;
+    for (let j = 3; j < S - 3; j += 3) for (let i = 2; i < S - 2; i++) if (((i * 7 + j * 3 + t.x * 5) % 11) === 0) B.px(x + i, y + j, K.wallMid);
+    for (let i = 2; i < S - 1; i += 4) { if (horiz) { B.px(x + i, y + (S >> 1), K.wallHi); B.px(x + i, y + (S >> 1) + 1, K.wallLo); } else { B.px(x + (S >> 1), y + i, K.wallHi); B.px(x + (S >> 1) + 1, y + i, K.wallLo); } }
     const r = rng(t.x * 31 + t.y * 7);
     if (r() < 0.35) { const rx = x + 2 + (r() * 10 | 0); for (let j = 5; j < 12; j++) if (r() < 0.8) B.px(rx, y + j, [130, 76, 40]); }
     // outward drop shadow on the ground/deck
@@ -475,9 +477,11 @@ function paintEffects(E, sc, v, P, pal) {
     if (!t.firing) continue;
     const [x, y] = P(t.cx, t.cy);
     const mx = x + Math.cos(t.aim) * 12, my = y + Math.sin(t.aim) * 12;
-    glow(E, mx, my, 12, pal.flash, 1);
-    for (let k = 0; k < 9; k++) { E.add(mx + Math.cos(t.aim) * k, my + Math.sin(t.aim) * k, [255, 250, 220]); }
-    for (const s of [-1, 1]) for (let k = 0; k < 5; k++) E.add(mx + Math.cos(t.aim + s * 1.2) * k, my + Math.sin(t.aim + s * 1.2) * k, [255, 240, 200]);
+    glow(E, mx, my, 22, pal.flash, 1);
+    glow(E, mx, my, 9, [255, 250, 230], 1);
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 5) E.add(mx + i, my + j, [255, 255, 240]);
+    for (let k = 0; k < 13; k++) { E.add(mx + Math.cos(t.aim) * k, my + Math.sin(t.aim) * k, [255, 250, 220]); E.add(mx + Math.cos(t.aim) * k, my + Math.sin(t.aim) * k + 1, [255, 230, 170], 0.7); }
+    for (const s of [-1, 1]) for (let k = 0; k < 8; k++) E.add(mx + Math.cos(t.aim + s * 1.2) * k, my + Math.sin(t.aim + s * 1.2) * k, [255, 240, 200]);
     // tracers
     for (const [off, st] of [[2, 22], [-2, 40]]) {
       for (let k = 0; k < 16; k++) { const d = st + k; E.add(x + Math.cos(t.aim) * d - Math.sin(t.aim) * off, y + Math.sin(t.aim) * d + Math.cos(t.aim) * off, [255, 220, 150], 1 - k / 18); }
@@ -502,14 +506,13 @@ function darkMask(sc, v, P) {
   if (sc.time !== 'dark' && !sc.darkFront) return m;
   const L = sc.layout, r = rng(31);
   if (sc.darkFront) {
-    const cx = LW / 2, cy = LH / 2, R = (5 + (1 - sc.darkFront) * 6) * v.S;
+    const [cx, cy] = P(L.w / 2, L.h / 2);
     const bite = new Float32Array(720).map(() => r());
+    const rad = new Float32Array(720).map((_, i) => frontRadius(sc, (i / 720) * Math.PI * 2 - Math.PI, bite[i] * 0.22) * v.S);
     for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
-      const dx = (x - cx) / 1.25, dy = (y - cy) / 0.85, an = Math.atan2(dy, dx);
-      const tendril = Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 2.4 * v.S + Math.pow(Math.max(0, Math.sin(an * 23)), 8) * 1.4 * v.S + Math.pow(Math.max(0, Math.sin(an * 41 + 2)), 16) * 1.0 * v.S;
-      const rr = R - tendril - bite[Math.floor(((an + Math.PI) / (Math.PI * 2)) * 719)] * 4;
-      const d = Math.hypot(dx, dy) - rr;
-      m[y * LW + x] = d > 0 ? 1 : d > -2 ? 0.9 : 0;
+      const dx = x - cx, dy = y - cy, an = Math.atan2(dy, dx);
+      const d = Math.hypot(dx, dy) - rad[Math.min(719, Math.floor(((an + Math.PI) / (Math.PI * 2)) * 720))];
+      m[y * LW + x] = d > 0 ? 1 : d > -1.5 ? 0.85 : 0;
     }
     return m;
   }

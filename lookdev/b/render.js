@@ -1,6 +1,6 @@
 // Approach B: smooth 2D art + extreme color contrast + screen effects (grain, vignette, bloom).
 // Same scene data and the same 2D light calculation as approach A; only the artwork differs.
-import { resolveScene, rocks, rng } from '../shared/scene.js';
+import { resolveScene, rocks, rng, frontRadius } from '../shared/scene.js';
 import { sceneLights, renderLight, polyPath, mk, dirVec } from '../shared/light2d.js';
 
 export const PALETTES = {
@@ -49,8 +49,8 @@ export async function render(canvas, sceneName, patch = {}) {
   const chars = [...sc.otters.filter((o) => o.act !== 'sleep').map((o) => ({ x: o.x, y: o.y, r: 0.17 })), ...sc.monsters.filter((m) => m.state !== 'dead').map((m) => ({ x: m.x, y: m.y, r: 0.32 }))];
   const deck = { x0: 0, y0: 0, x1: sc.layout.w, y1: sc.layout.h };
   const { canvas: lightBuf, polys } = renderLight(view, sc, lights, {
-    ambient: day ? [76, 84, 96] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [40, 44, 54] : [26, 29, 38],
-    ambientIn: day ? [14, 12, 10] : sc.time === 'dark' ? [18, 14, 11] : [10, 8, 7],
+    ambient: day ? [132, 140, 152] : sc.time === 'dark' ? [0, 0, 0] : sc.dusk ? [40, 44, 54] : [38, 42, 56],
+    ambientIn: day ? [0, 0, 0] : sc.time === 'dark' ? [18, 14, 11] : [10, 8, 7],
     deck: sc.time === 'dark' ? { x0: -0.38, y0: -0.38, x1: sc.layout.w + 0.38, y1: sc.layout.h + 0.38 } : deck, chars, softness: 1.6 * dpr, eatNoise: eatNoise(dpr),
   });
 
@@ -66,7 +66,7 @@ export async function render(canvas, sceneName, patch = {}) {
   out.drawImage(lit, 0, 0);
   // Over-bright: strong light pushes past the artwork's own color.
   out.globalCompositeOperation = 'lighter';
-  out.globalAlpha = 0.35;
+  out.globalAlpha = day ? 0.08 : 0.35;
   out.drawImage(lit, 0, 0);
   out.globalAlpha = 1;
   out.globalCompositeOperation = 'source-over';
@@ -127,7 +127,7 @@ export async function render(canvas, sceneName, patch = {}) {
   out.fillStyle = vg;
   out.fillRect(0, 0, W, H);
   out.globalCompositeOperation = 'overlay';
-  out.drawImage(grain(W, H, 0.13), 0, 0);
+  out.drawImage(grain(W, H, 0.09), 0, 0);
   out.globalCompositeOperation = 'source-over';
 }
 
@@ -682,15 +682,13 @@ function drawDark(out, sc, v, P, final = false) {
   const r = rng(sc.darkFront ? 17 : 21);
   if (sc.darkFront) {
     // The dark closing in from every side, with reaching tendrils.
-    const cx = W / 2, cy = H / 2;
-    const R = (5 + (1 - sc.darkFront) * 6) * S;
-    const n = 360;
+    const [cx, cy] = P(L.w / 2, L.h / 2);
+    const n = 720;
     g.beginPath();
     for (let i = 0; i <= n; i++) {
       const an = (i / n) * Math.PI * 2;
-      const tendril = Math.pow(Math.max(0, Math.sin(an * 7 + 1.3) * Math.sin(an * 3.1)), 3) * 2.4 * S + Math.pow(Math.max(0, Math.sin(an * 23)), 8) * 1.4 * S + Math.pow(Math.max(0, Math.sin(an * 41 + 2)), 16) * 1.1 * S;
-      const rr = R - tendril - r() * 0.3 * S;
-      const px = cx + Math.cos(an) * rr * 1.25, py = cy + Math.sin(an) * rr * 0.85;
+      const rr = frontRadius(sc, an, r() * 0.08) * S;
+      const px = cx + Math.cos(an) * rr, py = cy + Math.sin(an) * rr;
       i ? g.lineTo(px, py) : g.moveTo(px, py);
     }
     g.closePath();
