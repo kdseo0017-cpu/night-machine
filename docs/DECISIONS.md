@@ -133,7 +133,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - Whether the colony clock freezes when the lever is down while no raid is active. *(Decided later the same day; see "2026-12-19 (later) — lever and dark era".)*
 - What happens to monsters still chasing when the dark era starts. *(Decided later the same day; see "2026-12-19 (later) — lever and dark era".)*
 - Since a chase is peacetime and repair works during it, the crew's repair speed against a monster's wall damage now decides whether a raid can be dragged out forever. This is to be settled with monster behavior. *(Changed 2026-12-20: decided — one otter repairs at 0.75× one monster's wall damage, one otter per wall tile. See "2026-12-20 — monster lab round 1: repair, melee, breaches, dark era".)*
-- Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these. *(Turret operation was decided later the same day: automatic. See "2026-12-19 (later) — armed otters, turrets on their own, working title".)* *(Changed 2026-12-20: turret ammo is decided — turrets use power only, with no ammo, now and later. Darkness and searchlights stay open. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)* *(Changed later on 2026-12-20: darkness is decided too — no rule effect in the MVP, and searchlights are for looks only. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
+- Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these. *(Turret operation was decided later the same day: automatic. See "2026-12-19 (later) — armed otters, turrets on their own, working title".)* *(Changed 2026-12-20: turret ammo is decided — turrets use power only, with no ammo, now and later. Darkness and searchlights stay open. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)* *(Changed later on 2026-12-20: darkness is decided too — no rule effect in the MVP, and searchlights are for looks only. See "2026-12-20 — walking directions, otter gun ammo, darkness".)* *(Changed later on 2026-12-20: the MVP has a mortar; the sniper turret comes later. See "2026-12-20 — crowd push, MVP turrets".)*
 
 ## 2026-12-19 (later) — lever and dark era
 
@@ -272,7 +272,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 ## 2026-12-20 — monster behavior, speed, alarm, gear swap
 
 ### Monster behavior
-- **Decided — outside monsters strike the nearest wall.** Doors count as walls for this (a door has the same health as a wall). *(Refined 2026-12-20: the nearest wall with a free facing tile; when every spot is taken, the other monsters wait behind. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
+- **Decided — outside monsters strike the nearest wall.** Doors count as walls for this (a door has the same health as a wall). *(Refined 2026-12-20: the nearest wall with a free facing tile; when every spot is taken, the other monsters wait behind. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)* *(Changed later on 2026-12-20: the nearest place with room, a free facing tile or a place in a crowd behind a striker; nobody waits in line. See "2026-12-20 — crowd push, MVP turrets".)*
 - **Decided — monsters that got inside go for the nearest otter,** breaking closed doors and walls in the way.
 - *Claude's reading (not stated by the director):* a lock does not stop monsters; only a closed door does, and they break it. Locks only steer otters' automatic movement.
 - **Open — whether a monster can strike a wall from a diagonal tile.** This decides whether one or up to three monsters can hit one wall tile at once (the lab let monsters stack). To be asked before the lab rerun with otter fire. *(Changed 2026-12-20: decided — no. One monster stands in a tile and strikes only from the four facing tiles. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
@@ -341,8 +341,8 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - The same rule holds when monsters strike doors, and when monsters inside strike otters.
   - Rejected: striking from diagonal tiles too (up to three monsters on a straight wall tile, five on a corner), and monsters stacking in one tile as in the lab.
   - Reasons (from ops' proposal): it pairs with the repair rule (one otter per tile at 0.75× one monster's damage), so one repairing otter keeps a wall tile hit by one monster standing four times as long, against only 1.3 times with three diagonal attackers; monsters line up one per tile along the wall, so it is easy to see how many there are and which wall is being hit; and one rule covers walls, doors and otters.
-  - *Claude's reading (shown to the director with the proposal):* "outside monsters strike the nearest wall" means the nearest wall with a free facing tile. When every spot is taken, the other monsters wait behind.
-  - Expected, not yet measured: walls last much longer than in the lab. With the lever down there is no repair, and a straight wall tile takes three times as long to breach as with diagonal strikes. The monster lab rerun with otter fire measures monster numbers and strength again, and checks how often walls still break during a run.
+  - *Claude's reading (shown to the director with the proposal):* "outside monsters strike the nearest wall" means the nearest wall with a free facing tile. When every spot is taken, the other monsters wait behind. *(Changed 2026-12-20: the others no longer wait; they join a crowd and push. See "2026-12-20 — crowd push, MVP turrets".)*
+  - Expected, not yet measured: walls last much longer than in the lab. With the lever down there is no repair, and a straight wall tile takes three times as long to breach as with diagonal strikes. The monster lab rerun with otter fire measures monster numbers and strength again, and checks how often walls still break during a run. *(Changed 2026-12-20: with crowd push, walls may not last longer after all; the rerun measures it. See "2026-12-20 — crowd push, MVP turrets".)*
 
 ### Firing steps
 - **Decided — otters shoot over the outer walls from firing steps.**
@@ -386,7 +386,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Ties between equally good steps are broken in a fixed order and by the seed. The existing determinism check over 8 seeds catches drift.
 - **Decided — fully free movement is not used.** Movement that is not tied to tiles (positions with decimals, monsters steering around and pushing each other) risks replays that drift between computers, needs collision handling, and clashes with "one monster stands in a tile".
 - **Decided — three tricks make crowds move naturally.**
-  - A flow field: every tile holds the walking cost to the nearest free strike spot, computed once, and each monster steps toward lower numbers, like water running downhill. Hundreds of monsters cost one computation. When a spot fills, the field changes and the crowd splits toward the next spots. Monsters inside use a field toward the nearest otter.
+  - A flow field: every tile holds the walking cost to the nearest free strike spot, computed once, and each monster steps toward lower numbers, like water running downhill. Hundreds of monsters cost one computation. When a spot fills, the field changes and the crowd splits toward the next spots. Monsters inside use a field toward the nearest otter. *(Changed 2026-12-20: the field leads to the nearest place with room, a free facing tile or a place in a crowd. See "2026-12-20 — crowd push, MVP turrets".)*
   - Small seeded differences per monster: speed, start time, and the choice between equally good steps. Crowds spread like a wave instead of moving as one body, and replays stay the same.
   - Smoothing in the drawing only: the path between tiles is drawn as a curve, with a slight body sway. The simulation is not affected.
 - **Decided — otters use the same 8 directions.** There are only a few otters, so they need no flow field; the current pathfinding gains diagonal steps. This changes the 12-20 reading MAP-R14 ("movement has 4 directions, no diagonals").
@@ -397,7 +397,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 
 ### Crowds and wall breaking
 - **Leaning (the director's principle) — more monsters break walls faster, but not in direct proportion.**
-- **Open — how.** With one monster per facing tile, many weak monsters would end up standing in line at the wall, which looks strange and lowers the tension (the director). Being discussed.
+- **Open — how.** With one monster per facing tile, many weak monsters would end up standing in line at the wall, which looks strange and lowers the tension (the director). Being discussed. *(Changed 2026-12-20: decided — monsters behind push, up to 3×. See "2026-12-20 — crowd push, MVP turrets".)*
 
 ### Otter gun ammo
 - **Decided — otters' personal guns use no ammo either.** This answers the open line in "2026-12-20 — strike spots, firing steps, turret power, swarm".
@@ -410,3 +410,28 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - The director said "in the MVP"; after the MVP is not decided.
   - So a night raid is no harder by the rules than a day raid. Night tension comes from the look and the sound.
   - Whether the dark-era forward lights reveal obstacles stays open, to be settled with movement and terrain (12-20).
+
+## 2026-12-20 — crowd push, MVP turrets
+
+### Crowd push
+- **Decided — monsters behind push (ops' option (a)).** A wall tile is still struck only by the monster on a facing tile. Monsters standing in the two rows right behind that striker (3 tiles, then 5) push it and make its strikes stronger.
+  - The strength grows with the square root of the crowd: a crowd of 4 (the striker and 3 pushers) strikes at 2×, and a full crowd of 9 at 3×.
+  - **The maximum is fixed at 3× (the director).** The crowd's shape and the curve may be tuned in the lab rerun, but the maximum stays 3×.
+  - With the lab's reference numbers, a wall tile falls in 30 s to one monster, 15 s to a crowd of 4 and 10 s to a crowd of 9.
+  - Monsters that cannot strike do not stand in line. They gather in a fan behind the striker and, in the drawing, shove forward. When a fan is full, the crowd spreads to the next wall tile.
+  - Each monster goes to the nearest place with room: a free facing tile, or a place in a crowd's fan. Monsters do not walk around the machine looking for free walls, so focused attacks, the strongest behavior in the lab, come out on their own.
+  - The same rule applies to doors. Monsters inside that strike otters get no push.
+  - Rejected: (b) diagonal strikes again, which grow in proportion only up to three monsters and then bring the lines back; (c) monsters stacking in one tile, which hides how many there are.
+  - Reasons (from ops' proposal): one formula meets the director's principle (more monsters break walls faster, but not in direct proportion) and has a built-in maximum; "one monster stands in a tile", "strikes only from the four facing tiles" and visible counts all stay; a growing crowd shows which wall is about to fall, and shooting the crowd weakens it at once; and it works against stalling, since one repairing otter holds a wall four times as long against one monster but loses to a crowd of 4 (the wall falls in 0.8 of the time one monster needs without repair).
+  - *Claude's reading (not stated by the director):* the 3× maximum is per striker. A corner wall tile has two facing tiles outside, so it can take 3× from each side, 6× in all, which makes corners weaker still.
+  - *Claude's handling:* the order in which monsters fill a crowd, and which monster steps up when the striker dies.
+  - The crowd shape (3 + 5 tiles) and the square-root curve are starting values for the lab rerun, which also measures wall health and monster strength again.
+  - Open: whether monsters clinging to the hull push while the machine runs (with chase-while-moving tuning).
+
+### MVP turrets
+- **Decided — the MVP has two turret kinds: the basic turret and a mortar.**
+  - The mortar fires in an arc over walls and hits several tiles around where its shell lands. It cannot fire at close range, and it fires slowly. It is strong against crowds.
+  - Like every turret, it uses power only.
+  - The sniper turret comes later, when larger monsters give it a reason to exist (from ops' proposal).
+  - *Claude's reading:* the other kinds the director named on 12-18 (incendiary, EMP, buff and so on) and turret tiers also come after the MVP.
+  - Open, to be asked next: whether the mortar stands on a wall like other turrets or on the floor inside, since it fires over walls; what it aims at when it cannot see over a wall itself; and whether its blast hurts the machine's own walls and otters. Its range, minimum range, blast size and power use are numbers for the lab.
