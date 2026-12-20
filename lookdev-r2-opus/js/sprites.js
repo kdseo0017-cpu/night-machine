@@ -2093,14 +2093,23 @@
     ctx.scale(sc, sc);
     const hx = 10 + lean;
     if (rim > 0) {
-      ctx.strokeStyle = `rgba(150,170,210,${0.22 * rim})`;
-      ctx.lineWidth = 1.1;
+      // cool sky rim on the side facing the faint planet glow (world top-left), so dark bodies still read
+      const la = -Math.PI * 0.75 - ang;
+      for (const [w, a] of [[2.6, 0.1], [1.2, 0.17]]) {
+        ctx.strokeStyle = `rgba(150,172,215,${a * rim})`;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.ellipse(-4 + lean * 0.3, 0, 7.6, 6.2, 0, la - 0.9, la + 0.9);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(4 + lean * 0.6, 0, 5.2, 4.8, 0, la - 0.8, la + 0.8);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(255,220,140,${0.18 * rim})`;
       ctx.beginPath();
-      ctx.ellipse(-4 + lean * 0.3, 0, 8.3, 6.8, 0, -2.6, -0.6);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(4 + lean * 0.6, 0, 5.8, 5.4, 0, -2.4, -0.4);
-      ctx.stroke();
+      ctx.arc(hx + 2.4, -1.6, 2.4, 0, 7);
+      ctx.arc(hx + 2.4, 1.6, 2.4, 0, 7);
+      ctx.fill();
     }
     ctx.fillStyle = 'rgba(255,236,170,0.95)';
     ctx.beginPath();

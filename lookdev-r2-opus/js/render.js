@@ -12,7 +12,7 @@
 
   const AMB = {
     day: { out: [0.74, 0.72, 0.7], inDark: [0.36, 0.35, 0.35], inLit: [0.5, 0.48, 0.46], rim: 0.15 },
-    night: { out: [0.125, 0.19, 0.3], inDark: [0.05, 0.065, 0.1], inLit: [0.08, 0.09, 0.12], rim: 1 },
+    night: { out: [0.16, 0.22, 0.34], inDark: [0.06, 0.075, 0.11], inLit: [0.09, 0.1, 0.13], rim: 1 },
     dark: { out: [0, 0, 0], inDark: [0.02, 0.02, 0.02], inLit: [0.07, 0.06, 0.05], rim: 0.25 },
   };
   const frac = (v) => v - Math.floor(v);
@@ -648,10 +648,10 @@
     for (const d of sc.dust) {
       const R = NM.rng(d.seed);
       for (let i = 0; i < 10; i++) {
-        const a = R() * Math.PI * 2, dist = R() * d.r * T * 0.7;
+        const a = R() * Math.PI * 2, dist = (0.35 + R() * 0.65) * d.r * T * 0.8; // keep the hole itself readable
         const x = X(d.x) + Math.cos(a) * dist + Math.sin(t + i) * 2, y = Y(d.y) + Math.sin(a) * dist;
         const L = lightAt(x, y);
-        puff(ctx, x, y, 8 + R() * 12, litColor([150, 138, 124], L, [0.12, 0.13, 0.16]), 0.28);
+        puff(ctx, x, y, 8 + R() * 12, litColor([150, 138, 124], L, [0.12, 0.13, 0.16]), 0.24);
       }
     }
     // exhaust trailing behind the moving machine
