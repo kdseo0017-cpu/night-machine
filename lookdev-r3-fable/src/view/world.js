@@ -14,7 +14,7 @@ import { hash2 } from '../core/rng.js';
 const FLOOR_STYLE = {
   bedroom: { cells: 'wood', tint: [0.95, 0.9, 0.85], turn: false },
   lever: { cells: 'plateDark', tint: [0.95, 0.98, 1.05], turn: true },
-  med: { cells: 'tileBlue', tint: [0.62, 0.7, 0.76], turn: false },
+  med: { cells: 'tileBlue', tint: [0.5, 0.56, 0.62], turn: false },
   corridor: { cells: 'tread', tint: [0.8, 0.8, 0.82], turn: false },
   field: { cells: 'mat', tint: [1.0, 1.08, 0.95], turn: false },
   hall: { cells: 'plate', tint: [1.0, 0.94, 0.88], turn: true },
@@ -31,10 +31,10 @@ const pick = (arr, h) => arr[Math.min(arr.length - 1, Math.floor(h * arr.length)
 
 function wallCell(x, y) {
   const h = hash2(x, y, 71), v = hash2(x, y, 72);
-  if (h < 0.5) return pick(WALL_CELLS.plain, v);
-  if (h < 0.8) return pick(WALL_CELLS.cracked, v);
-  if (h < 0.89) return pick(WALL_CELLS.patch, v);
-  if (h < 0.94) return pick(WALL_CELLS.vent, v);
+  if (h < 0.52) return pick(WALL_CELLS.plain, v);
+  if (h < 0.86) return pick(WALL_CELLS.cracked, v);
+  if (h < 0.92) return pick(WALL_CELLS.patch, v);
+  if (h < 0.955) return pick(WALL_CELLS.vent, v);
   return pick(WALL_CELLS.bolts, v);
 }
 
@@ -72,13 +72,13 @@ export function buildWorld(map, mats) {
     bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x + 1); bz0 = Math.min(bz0, y); bz1 = Math.max(bz1, y + 1);
     const h1 = hash2(x, y, 1), h2 = hash2(x, y, 2), h3 = hash2(x, y, 3), h4 = hash2(x, y, 4);
     if (isWallChar(c)) {
-      const dh = (h1 - 0.5) * 0.07, gap = 0.03 + h2 * 0.035, k = 0.86 + h3 * 0.2;
-      const tint = [k * (1 + (h4 - 0.5) * 0.05), k, k * (1 - (h4 - 0.5) * 0.06)];
+      const dh = (h1 - 0.5) * 0.09, gap = 0.05 + h2 * 0.04, k = 0.8 + h3 * 0.3;
+      const tint = [k * (0.97 + (h4 - 0.5) * 0.05), k, k * (1.03 - (h4 - 0.5) * 0.05)];
       B.wall.box(x + 0.5 + (h2 - 0.5) * 0.016, (WALL_H + dh) / 2, y + 0.5 + (h3 - 0.5) * 0.016, 1 - gap, WALL_H + dh, 1 - gap, tint, {
-        top: wRect(wallCell(x, y)), side: wRect(WALL_CELLS.side[0]), bevel: 0.055 + h1 * 0.04, rot: Math.floor(h4 * 4),
+        top: wRect(wallCell(x, y)), side: wRect(WALL_CELLS.side[0]), bevel: 0.09 + h1 * 0.04, rot: Math.floor(h4 * 4),
       });
       // dark core that shows in the joints between blocks
-      B.wall.box(x + 0.5, (WALL_H - 0.14) / 2, y + 0.5, 1, WALL_H - 0.14, 1, [0.2, 0.19, 0.18], { top: wRect(WALL_CELLS.side[0]), side: wRect(WALL_CELLS.side[0]) });
+      B.wall.box(x + 0.5, (WALL_H - 0.2) / 2, y + 0.5, 1, WALL_H - 0.2, 1, [0.13, 0.13, 0.14], { top: wRect(WALL_CELLS.side[0]), side: wRect(WALL_CELLS.side[0]) });
       continue;
     }
     // floor under every inside tile
@@ -150,12 +150,29 @@ export function buildWorld(map, mats) {
   mesh(B.metalOut, m.metalOut, { name: 'metalOut' });
   mesh(B.cable, m.cable, { name: 'cable' });
   for (const [k, mat] of [['glowRoom', m.glowRoom], ['glowGen', m.glowGen], ['glowHead', m.glowHead], ['glowTail', m.glowTail], ['leverUp', m.glowLeverUp], ['leverDown', m.glowLeverDown]]) mesh(B[k], mat, { receive: false, name: k });
+  // The rooms have a roof, cut away so we can look in. It is never drawn, but while the rooms are unlit it still
+  // stands in the shadow maps, so sun and moon stay out of the rooms. Firing steps are open to the sky.
+  const R = new Mesher();
+  const open = (x, y) => tileAt(rows, x, y) === 's';
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    const c = rows[y][x];
+    if (c === ' ' || isWallChar(c) || c === 'D' || c === '%' || !map.rooms[y][x] || map.rooms[y][x] === 'corridor') continue;
+    if (open(x, y)) continue;
+    R.box(x + 0.5, WALL_H - 0.06, y + 0.5, 1.12, 0.04, 1.12, [0, 0, 0], { bottom: true });
+  }
+  const roof = R.empty ? null : new THREE.Mesh(shadowGeometry([R]), m.shadowOnly);
+  if (roof) {
+    roof.castShadow = true;
+    roof.name = 'roofShadow';
+    roof.matrixAutoUpdate = false;
+    group.add(roof);
+  }
   const proxy = new THREE.Mesh(shadowGeo, m.shadowOnly);
   proxy.castShadow = true;
   proxy.name = 'shadowProxy';
   proxy.matrixAutoUpdate = false;
   group.add(proxy);
-  return { group, info, dispose: () => group.traverse((o) => o.geometry && o.geometry.dispose()) };
+  return { group, info, roof, dispose: () => group.traverse((o) => o.geometry && o.geometry.dispose()) };
 }
 
 // ---------------------------------------------------------------------------------------------------- pieces
@@ -272,7 +289,7 @@ function cables(B, map) {
       const l = Math.hypot(bx - ax, bz - az), horiz = Math.abs(bx - ax) > Math.abs(bz - az);
       const cx = (ax + bx) / 2, cz = (az + bz) / 2;
       B.decalIn.box(cx, 0.003, cz, horiz ? l + 0.24 : 0.24, 0.006, horiz ? 0.24 : l + 0.24, C.black);
-      strip(ax, az, bx, bz, 0.009, 0.075, d);
+      strip(ax, az, bx, bz, 0.009, 0.05, d);
       // cover plates with a gap between them, so the cable shows
       const n = Math.max(1, Math.round(l / 0.5));
       for (let k = 0; k < n; k++) {
@@ -290,7 +307,7 @@ function cables(B, map) {
     B.metalOut.box(cx, yT, cz, horiz ? 1.26 : 0.26, 0.05, horiz ? 0.26 : 1.26, C.steelD);
     for (const s of [-1, 1]) B.metalOut.box(cx + (horiz ? 0 : s * 0.115), yT + 0.035, cz + (horiz ? s * 0.115 : 0), horiz ? 1.26 : 0.035, 0.03, horiz ? 0.035 : 1.26, C.steel);
     B.metalOut.box(cx, yT + 0.04, cz, horiz ? 0.07 : 0.3, 0.03, horiz ? 0.3 : 0.07, C.steelL, { bevel: 0.008 });
-    strip(x0, z0, x1, z1, yT + 0.032, 0.08, d);
+    strip(x0, z0, x1, z1, yT + 0.032, 0.05, d);
     // a lintel carries the tray across doors
     for (const [tx, ty] of [[ax, ay], [bx, by]]) if (isDoor(map.rows, tx, ty)) B.metalOut.box(tx + 0.5, WALL_H - 0.04, ty + 0.5, horiz ? 1 : 0.34, 0.1, horiz ? 0.34 : 1, C.steelD);
   }

@@ -110,7 +110,7 @@ function steelCell(s, i, baseHex, r, { rivets = true, tread = false, rust = 0.5,
 
 function woodCell(s, i, r) {
   const x0 = (i % FLOOR_ATLAS_N) * C, y0 = Math.floor(i / FLOOR_ATLAS_N) * C;
-  const tones = ['#7e5633', '#8a5f39', '#74502f', '#916844', '#6c4a2c'].map(hexRgb);
+  const tones = ['#6b4e36', '#735439', '#624630', '#7a5b40', '#5b422d'].map(hexRgb);
   s.cell(x0, y0, C, C, (g, kind) => {
     const ph = C / 4;
     for (let p = 0; p < 4; p++) {
@@ -198,11 +198,11 @@ function ceramicCell(s, i, r, cols, { groutCol = [70, 92, 104], n = 2, rough = 0
 export function floorTextures() {
   const s = new Sheet(C * FLOOR_ATLAS_N);
   const R = (i) => rng(700 + i * 17);
-  for (const i of FLOOR_CELLS.plate) steelCell(s, i, '#8a5f3a', R(i), { rust: 0.7, rustCol: '96,50,22', diamond: i === 3, metal: 0.3, rough: 0.62 });
+  for (const i of FLOOR_CELLS.plate) steelCell(s, i, '#8c6238', R(i), { rust: 0.6, rustCol: '112,66,26', diamond: i === 3, metal: 0.3, rough: 0.62 });
   for (const i of FLOOR_CELLS.plateDark) steelCell(s, i, '#585c60', R(i), { rust: 0.4, metal: 0.45 });
   for (const i of FLOOR_CELLS.wood) woodCell(s, i, R(i));
-  for (const i of FLOOR_CELLS.tileBlue) ceramicCell(s, i, R(i), [[132, 172, 196], [146, 184, 206]]);
-  for (const i of FLOOR_CELLS.checker) ceramicCell(s, i, R(i), [[150, 128, 86], [112, 92, 62]], { groutCol: [54, 42, 28], rough: 0.5, chips: 3 });
+  for (const i of FLOOR_CELLS.tileBlue) ceramicCell(s, i, R(i), [[108, 134, 152], [118, 144, 160]], { groutCol: [56, 72, 82] });
+  for (const i of FLOOR_CELLS.checker) ceramicCell(s, i, R(i), [[130, 114, 86], [98, 86, 66]], { groutCol: [54, 42, 28], rough: 0.5, chips: 3 });
   for (const i of FLOOR_CELLS.tread) steelCell(s, i, '#5d6354', R(i), { tread: true, rivets: false, rust: 0.5 });
   for (const i of FLOOR_CELLS.plateBlue) steelCell(s, i, '#52626a', R(i), { rust: 0.5 });
   for (const i of FLOOR_CELLS.deck) steelCell(s, i, '#5a5c5c', R(i), { tread: i === FLOOR_CELLS.deck[2], rust: 0.6 });
@@ -211,7 +211,7 @@ export function floorTextures() {
   for (const i of FLOOR_CELLS.mat) {
     const x0 = (i % FLOOR_ATLAS_N) * C, y0 = Math.floor(i / FLOOR_ATLAS_N) * C, r = R(i);
     s.cell(x0, y0, C, C, (g, kind) => {
-      if (kind === 'a') g.fillStyle = 'rgb(58,84,62)';
+      if (kind === 'a') g.fillStyle = 'rgb(58,76,60)';
       else if (kind === 'h') g.fillStyle = grey(0.6);
       else g.fillStyle = rm(0.85, 0);
       g.fillRect(0, 0, C, C);

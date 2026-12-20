@@ -190,30 +190,26 @@ function generator(B, x0, y0) {
     B.matteIn.box(cx + s * 1.3, 0.122, cz, 0.08, 0.01, 2.6, C.yellow);
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    B.metalIn.box(cx + sx * 1.08, 0.5, cz + sz * 1.08, 0.4, 0.9, 0.4, C.steel, { bevel: 0.06 });
-    B.metalIn.cyl(cx + sx * 1.08, 0.96, cz + sz * 1.08, 0.1, 0.04, 6, C.steelL);
+    B.metalIn.box(cx + sx * 1.12, 0.5, cz + sz * 1.12, 0.38, 0.9, 0.38, C.steel, { bevel: 0.06 });
+    B.metalIn.cyl(cx + sx * 1.12, 0.96, cz + sz * 1.12, 0.1, 0.04, 6, C.steelL);
     // copper feed pipe from the core to the pylon
-    B.metalIn.at(cx + sx * 0.6, 0.6, cz + sz * 0.6, Math.atan2(-sz, sx), () => B.metalIn.cyl(0, 0, 0, 0.07, 0.62, 8, C.copper, { axis: 'x' }));
+    B.metalIn.at(cx + sx * 0.86, 0.6, cz + sz * 0.86, Math.atan2(-sz, sx), () => B.metalIn.cyl(0, 0, 0, 0.08, 0.5, 8, C.copper, { axis: 'x' }));
   }
-  // top frame
-  for (const s of [-1, 1]) {
-    B.metalIn.box(cx, 0.9, cz + s * 1.08, 1.76, 0.1, 0.2, C.steelD, { bevel: 0.03 });
-    B.metalIn.box(cx + s * 1.08, 0.9, cz, 0.2, 0.1, 1.76, C.steelD, { bevel: 0.03 });
+  // core: a wide drum. Its top is a furnace window: a glowing orange bed behind a heavy grille, inside a steel ring.
+  B.genCore.cyl(cx, 0.4, cz, 0.98, 0.72, 20, C.iron, { colTop: C.steelD });
+  B.genCore.cyl(cx, 0.78, cz, 1.0, 0.06, 20, C.steel, { colTop: C.steel });
+  B.glowGen.cyl(cx, 0.815, cz, 0.74, 0.012, 24, mul(C.gen, 0.62));
+  B.glowGen.cyl(cx, 0.82, cz, 0.3, 0.012, 16, mul(C.genHot, 0.55));
+  for (let i = -2; i <= 2; i++) {
+    const z = i * 0.27, half = Math.sqrt(Math.max(0.01, 0.76 * 0.76 - z * z));
+    B.genCore.box(cx, 0.845, cz + z, half * 2, 0.05, 0.1, C.steelD, { bevel: 0.015 });
   }
-  // core: dark drum with glowing bands and a glowing crown
-  B.genCore.cyl(cx, 0.45, cz, 0.6, 0.66, 16, C.iron, { colTop: C.steelD });
-  B.genCore.cyl(cx, 0.83, cz, 0.44, 0.1, 16, C.steelD, { colTop: C.iron });
-  B.glowGen.cyl(cx, 0.785, cz, 0.585, 0.012, 24, C.gen, { r2: 0.585 });
-  B.genCore.cyl(cx, 0.79, cz, 0.47, 0.014, 16, C.steelD);
+  B.genCore.box(cx, 0.86, cz, 0.12, 0.05, 1.5, C.steelD, { bevel: 0.015 });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.39;
-    B.glowGen.at(cx, 0.885, cz, a, () => B.glowGen.box(0.26, 0, 0, 0.2, 0.012, 0.06, C.genHot));
+    B.genCore.cyl(cx + Math.cos(a) * 0.88, 0.83, cz + Math.sin(a) * 0.88, 0.05, 0.04, 6, C.steelL);
   }
-  B.glowGen.cyl(cx, 0.89, cz, 0.1, 0.012, 10, C.genHot);
-  for (const [bh, br] of [[0.3, 0.61], [0.55, 0.61]]) B.glowGen.cyl(cx, bh, cz, br, 0.05, 16, C.gen, { cap: false });
-  // side tanks
-  B.metalIn.cyl(cx - 1.08, 0.36, cz, 0.2, 0.5, 10, C.rust, { colTop: mul(C.rust, 0.8) });
-  B.metalIn.cyl(cx + 1.08, 0.36, cz, 0.2, 0.5, 10, C.steel, { colTop: C.steelD });
+  for (const [bh, br] of [[0.22, 1.0], [0.5, 1.0]]) B.glowGen.cyl(cx, bh, cz, br, 0.045, 20, mul(C.gen, 0.8), { cap: false });
 }
 
 function lever(B, x0, y0) {

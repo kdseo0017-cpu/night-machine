@@ -207,6 +207,9 @@ export function deckCookie(map, rect, size = 256) {
     if (map.rows[y][x] === ' ') continue;
     g.fillRect((x - pad - rect[0]) * sx, (y - pad - rect[1]) * sy, (1 + 2 * pad) * sx, (1 + 2 * pad) * sy);
   }
+  // a weak spill onto the tracks beside the deck, so the running gear is not lost in the dark era
+  g.fillStyle = '#3c3c3c';
+  for (const tr of map.tracks || []) g.fillRect((tr.x0 - rect[0]) * sx, (tr.y0 - rect[1]) * sy, (tr.x1 - tr.x0) * sx, (tr.y1 - tr.y0) * sy);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.NoColorSpace;
   t.generateMipmaps = false;

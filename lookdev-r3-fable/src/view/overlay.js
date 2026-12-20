@@ -61,7 +61,7 @@ export class Overlay {
     };
     const alphaAt = (px, py) => {
       const d = edgeDist(px, py);
-      return 0.02 + 0.5 * Math.pow(Math.max(0, 1 - d / 1.15), 1.7);
+      return 0.025 + 0.3 * Math.pow(Math.max(0, 1 - d / 0.85), 2.0);
     };
     const white = [1, 1, 1];
     for (const [x, y] of p.visible) {

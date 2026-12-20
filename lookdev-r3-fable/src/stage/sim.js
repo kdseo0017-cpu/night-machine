@@ -279,8 +279,9 @@ export function createSim(cfg, seed = 20261220) {
         const want = Math.atan2(t.target.y - t.cy, t.target.x - t.cx);
         t.aim = turn(t.aim, want, 2.6 * DT);
         // the searchlight sits on the turret head: it points where the turret points
-        const d = Math.hypot(t.target.x - t.cx, t.target.y - t.cy);
-        t.beam = { x: t.cx + Math.cos(t.aim) * d, y: t.cy + Math.sin(t.aim) * d, h: t.target.h };
+        // (its pool lands a fixed few tiles out, so a close target does not shrink it to a dot)
+        const d = Math.max(4.4, Math.hypot(t.target.x - t.cx, t.target.y - t.cy));
+        t.beam = { x: t.cx + Math.cos(t.aim) * d, y: t.cy + Math.sin(t.aim) * d, h: GROUND_Y };
         while (t.sched.next <= s.time + 1e-9) {
           if (Math.abs(turn(t.aim, want, 9) - t.aim) < 0.15) fire({ x: t.cx, y: t.cy, h: WALL_H, target: t.target, sched: t.sched, set firedAt(v) { t.firedAt = v; } }, 'turret', 0.56, 0.3);
           advance(t.sched);

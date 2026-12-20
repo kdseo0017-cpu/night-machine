@@ -55,7 +55,7 @@ function child(parent, x, y, z, yaw = 0, pitch = 0, roll = 0, s = 1) {
 
 const FUR = lin('#6f4b30'), FUR_D = lin('#4a3020'), CREAM = lin('#c2a47c'), NOSE = lin('#1c1512');
 const DENIM = lin('#4a6a8a'), DENIM_D = lin('#35506c');
-const ARMOR = lin('#4e5743'), ARMOR_D = lin('#2f3529'), HELMET = lin('#6a7257'), STRIPE = lin('#d6c98a');
+const ARMOR = lin('#667050'), ARMOR_D = lin('#414a36'), HELMET = lin('#8b9470'), STRIPE = lin('#e2d49a');
 const GUN = lin('#1d1f22'), GUN_L = lin('#4b4f55');
 
 function otterBody(combat) {
@@ -138,41 +138,40 @@ function toolGeo() {
   return b.geometry();
 }
 
-const SHELL = lin('#33293a'), SHELL_L = lin('#5a4660'), SHELL_R = lin('#6e3530'), LEG = lin('#241d2a');
+const SHELL = lin('#2b2d33'), SHELL_L = lin('#4d525c'), SHELL_R = lin('#3c3136'), LEG = lin('#202227');
 
 function monsterBody() {
-  const b = new Mesher(1.4);
-  // abdomen with pale ridge plates, thorax, head, mandibles, back spikes
-  b.ball(-0.15, 0.2, 0, 0.24, 0.17, 0.21, SHELL, {
+  // A hunched, heavy beetle-hound: one big armoured back, a low wide head, short mandibles, a ridge of
+  // pale plates down the spine. Fits a tile: 0.83 long, 0.5 wide without the legs.
+  const b = new Mesher();
+  b.ball(-0.07, 0.2, 0, 0.31, 0.2, 0.22, SHELL, {
     seg: 12, rings: 7,
     colFn: (nx, ny, nz) => {
-      const band = Math.sin(nx * 9.5) > 0.25;
-      if (ny < 0.1) return mul(SHELL, 0.6);
-      if (Math.abs(nz) > 0.62 && band) return SHELL_R;
-      return band ? SHELL_L : SHELL;
+      if (ny < 0.05) return mul(SHELL, 0.55);
+      const band = Math.sin(nx * 7.5 + 0.6) > 0.35;
+      if (ny > 0.45 && band) return SHELL_L;
+      return Math.abs(nz) > 0.7 ? SHELL_R : SHELL;
     },
   });
-  b.ball(0.1, 0.19, 0, 0.17, 0.14, 0.165, SHELL, { seg: 10, rings: 6, colFn: (nx, ny) => (ny > 0.55 ? SHELL_L : SHELL) });
-  b.ball(0.27, 0.16, 0, 0.115, 0.09, 0.12, SHELL, { seg: 9, rings: 5, colFn: (nx, ny) => (ny > 0.6 ? mul(SHELL_L, 0.9) : mul(SHELL, 0.8)) });
-  for (const s of [-1, 1]) b.at(0.34, 0.12, s * 0.07, s * -0.35, () => b.cyl(0.08, 0, 0, 0.034, 0.17, 5, lin('#8a7a6a'), { axis: 'x', r2: 0.004 }));
-  for (let i = 0; i < 4; i++) b.cyl(-0.3 + i * 0.12, 0.38 - Math.abs(i - 1.5) * 0.02, 0, 0.04, 0.12, 5, SHELL_L, { r2: 0.003 });
-  for (const s of [-1, 1]) b.cyl(0.08, 0.33, s * 0.09, 0.03, 0.09, 5, SHELL_L, { r2: 0.003 });
+  b.ball(0.26, 0.15, 0, 0.16, 0.115, 0.165, SHELL, { seg: 10, rings: 6, colFn: (nx, ny) => (ny > 0.6 ? SHELL_L : mul(SHELL, 0.85)) });
+  for (const s of [-1, 1]) b.at(0.37, 0.1, s * 0.08, s * -0.4, () => b.cyl(0.05, 0, 0, 0.04, 0.13, 5, lin('#8d8478'), { axis: 'x', r2: 0.006 }));
+  for (let i = 0; i < 4; i++) b.cyl(-0.27 + i * 0.13, 0.4 - Math.abs(i - 1.3) * 0.025, 0, 0.05, 0.11, 5, mul(SHELL_L, 1.25), { r2: 0.004 });
   return b.geometry();
 }
 
 function monsterLeg() {
-  // one leg reaching out to +z from its hip at the origin: thigh up and out, shin down to the ground
-  const b = new Mesher(1.4);
-  b.at(0, 0, 0, 0, () => b.box(0, 0, 0.1, 0.05, 0.05, 0.22, LEG, { bottom: true }), -0.5);
-  b.at(0, 0.1, 0.17, 0, () => b.box(0, 0, 0.1, 0.038, 0.038, 0.26, mul(LEG, 1.5), { bottom: true }), 1.05);
+  // one leg reaching out to +z from its hip at the origin: a thick thigh up and out, a shin down to the ground
+  const b = new Mesher();
+  b.at(0, 0, 0, 0, () => b.box(0, 0, 0.09, 0.11, 0.08, 0.2, LEG, { bottom: true }), -0.45);
+  b.at(0, 0.085, 0.165, 0, () => b.box(0, 0, 0.085, 0.08, 0.06, 0.2, mul(LEG, 1.35), { bottom: true }), 1.0);
   return b.geometry();
 }
 
 function monsterEyes() {
   const b = new Mesher(), w = [1, 1, 1];
   for (const s of [-1, 1]) {
-    b.ball(0.335, 0.215, s * 0.06, 0.032, 0.028, 0.03, w, { seg: 6, rings: 4 });
-    b.ball(0.29, 0.235, s * 0.1, 0.018, 0.016, 0.018, w, { seg: 5, rings: 3 });
+    b.ball(0.33, 0.235, s * 0.075, 0.042, 0.03, 0.04, w, { seg: 6, rings: 4 });
+    b.ball(0.27, 0.25, s * 0.125, 0.022, 0.018, 0.022, w, { seg: 5, rings: 3 });
   }
   return b.geometry({ colors: false });
 }
@@ -246,11 +245,12 @@ function leverArm() {
 }
 
 function treadPlate() {
-  const b = new Mesher(0.8), c = lin('#2a2c2f');
-  b.box(0, 0.02, 0, 1, 0.04, 0.3, c, { bevel: 0.01 });
-  b.box(0, 0.055, -0.07, 0.94, 0.03, 0.05, mul(c, 1.6), { bevel: 0.008 });
-  b.box(0, 0.055, 0.07, 0.94, 0.03, 0.05, mul(c, 1.6), { bevel: 0.008 });
-  b.box(0, 0.05, 0, 0.12, 0.02, 0.26, mul(c, 0.7));
+  // one link of the track: a worn steel shoe with two grouser bars and bolt heads
+  const b = new Mesher(), c = lin('#474a4e');
+  b.box(0, 0.025, 0, 1, 0.05, 0.4, c, { bevel: 0.02 });
+  b.box(0, 0.07, -0.1, 0.96, 0.04, 0.07, mul(c, 1.45), { bevel: 0.012 });
+  b.box(0, 0.07, 0.1, 0.96, 0.04, 0.07, mul(c, 1.3), { bevel: 0.012 });
+  for (const s of [-0.36, 0, 0.36]) b.box(s, 0.058, 0, 0.07, 0.02, 0.1, mul(c, 0.55));
   return b.geometry();
 }
 
@@ -315,7 +315,7 @@ export class Actors {
       b.helmet.put(mat(_m, r.x + 0.5 + i - 0.14, 0.15, r.y + 0.3, 0.4));
     }
     // track treads: plates that slide along the track as the machine travels
-    const pitch = 0.36;
+    const pitch = 0.5;
     for (const tr of info.treads) {
       const len = tr.z1 - tr.z0, n = Math.floor(len / pitch), step = len / n;
       for (let k = 0; k < n; k++) {
@@ -367,7 +367,7 @@ export class Actors {
     }
     const base = mat(_m, o.x - Math.cos(o.facing) * kick, y0 + bob, o.y - Math.sin(o.facing) * kick, yaw, 0, lean, S).clone();
     (combat ? b.otterCombat : b.otterWork).put(base, tint);
-    (combat ? b.headHelmet : b.headBare).put(child(base, 0.1, 0.57, 0, headYaw, 0, -headPitch), tint);
+    (combat ? b.headHelmet : b.headBare).put(child(base, 0.1, 0.57, 0, headYaw, 0, -headPitch, 1.14), tint);
     const armCol = combat ? ARM_ARMOR : _col.copy(ARM_FUR).multiply(tint);
     b.arm.put(child(base, 0.02, 0.44, 0.16, -armL.yaw, 0, -armL.pitch), armCol);
     b.arm.put(child(base, 0.02, 0.44, -0.16, -armR.yaw, 0, -armR.pitch), armCol);
@@ -399,7 +399,7 @@ export class Actors {
       rise = -0.02 * s;
     }
     const k = hash2(mo.id, 7, 3);
-    _col.setRGB(0.85 + k * 0.4, 0.85 + hash2(mo.id, 8, 3) * 0.3, 0.85 + hash2(mo.id, 9, 3) * 0.4);
+    _col.setRGB(0.8 + k * 0.5, 0.8 + k * 0.45 + hash2(mo.id, 8, 3) * 0.08, 0.8 + k * 0.45 + hash2(mo.id, 9, 3) * 0.14);
     if (mo.hit > 0) _col.multiplyScalar(1 + mo.hit * 2.5);
     const fx = Math.cos(mo.facing), fz = Math.sin(mo.facing);
     const base = mat(_m, mo.x + fx * lunge, (mo.h || 0) + rise + Math.abs(Math.sin(t * speed)) * 0.012 * gait, mo.y + fz * lunge, yaw + sway, 0, rearUp * 0.22, S, S * flat, S).clone();
@@ -407,19 +407,19 @@ export class Actors {
     // six legs in two tripods
     for (let i = 0; i < 6; i++) {
       const side = i < 3 ? 1 : -1, j = i % 3;
-      const hipX = 0.2 - j * 0.15, spread = (1 - j) * 0.55;
+      const hipX = 0.16 - j * 0.17, spread = (1 - j) * 0.5;
       const ph = t * speed + ((i + (i < 3 ? 0 : 1)) % 2) * Math.PI;
       let swing = Math.sin(ph) * 0.38 * gait;
       let lift = Math.max(0, Math.cos(ph)) * 0.25 * gait;
       if (j === 0 && rearUp > 0) { lift += rearUp * 0.9; swing += rearUp * 0.3 * side; }
       if (mo.act === 'dying') lift = -0.5 * (1 - flat);
       const legYaw = side > 0 ? spread + swing : Math.PI - spread - swing;
-      b.leg.put(child(base, hipX, 0.17, side * 0.12, legYaw, -lift), _col);
+      b.leg.put(child(base, hipX, 0.15, side * 0.19, legYaw, -lift), _col);
     }
     if (mo.act !== 'dying' || (mo.since ?? 0) < 0.2) {
       // eyes flicker a little; they stay visible in the dark
       const g = this.eyeGain * (0.85 + 0.15 * Math.sin(time * 6 + mo.id * 1.7));
-      this.eyeColor.setRGB(1.0 * g, 0.3 * g, 0.07 * g);
+      this.eyeColor.setRGB(1.0 * g, 0.62 * g, 0.2 * g);
       b.eyes.put(base, this.eyeColor);
     }
   }

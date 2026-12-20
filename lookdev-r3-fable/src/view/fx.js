@@ -94,6 +94,9 @@ export class Fx {
     this.lift = SHELL_SCREEN_LIFT * Math.max(0, (Math.sin(tilt) - 0.9) / 0.1);
     for (const b of [this.decal, this.smoke, this.glow, this.flash]) b.begin();
     const night = list.light.tier !== 'day';
+    // unlit smoke and dust are scaled by how much light the tier has, so they never glow in the dark
+    const SG = list.light.tier === 'day' ? 1 : list.light.tier === 'night' ? 0.2 : 0.3;
+    const SHAFT = list.light.tier === 'day' ? 0.35 : 1;
     const t = list.time;
 
     // ---- muzzle flashes
@@ -108,6 +111,11 @@ export class Fx {
     for (const o of list.otters) if (o.outfit === 'combat') muzzle(o.x + Math.cos(o.facing) * 0.62, (o.h || 0) + 0.52, o.y + Math.sin(o.facing) * 0.62, o.facing, o.sinceShot ?? -1, 0.95);
     for (const tu of list.turrets) {
       if (!tu.on || tu.ghost) continue;
+      if (tu.kind === 'basic' && tu.beam && SHAFT > 0) {
+        const ca = Math.cos(tu.aim), sa = Math.sin(tu.aim), x = tu.x + 0.5, z = tu.y + 0.5;
+        _c.setRGB(0.07 * SHAFT, 0.056 * SHAFT, 0.034 * SHAFT);
+        this.streak(this.glow, x + ca * 0.6, WALL_H + 0.3, z + sa * 0.6, x + ca * 4.6, GROUND_Y + 0.25, z + sa * 4.6, 2.3, _c);
+      }
       if (tu.kind === 'basic' && tu.firing) muzzle(tu.x + 0.5 + Math.cos(tu.aim) * 0.56, WALL_H + 0.3, tu.y + 0.5 + Math.sin(tu.aim) * 0.56, tu.aim, tu.sinceShot ?? -1, 1.25);
       if (tu.kind === 'mortar') {
         const s = tu.sinceShot ?? -1;
@@ -119,15 +127,10 @@ export class Fx {
         if (s >= 0 && s < 1.6) {
           for (let i = 0; i < 5; i++) {
             const a = s / 1.6, r = hash2(i, 11, 5) * 6.28;
-            _c.setRGB(0.3, 0.29, 0.28);
+            _c.setRGB(0.3 * SG, 0.29 * SG, 0.28 * SG);
             this.bill(this.smoke, tu.x + 0.5 + Math.cos(r) * a * 0.5, WALL_H + 0.7 + a * 0.6, tu.y + 0.5 + Math.sin(r) * a * 0.5, 0.5 + a, 0.5 + a, r, _c, 0.4 * (1 - a));
           }
         }
-      }
-      // an idle turret that is switched on throws a small faint pool of light ahead of itself
-      if (tu.kind === 'basic' && !tu.beam && night) {
-        _c.setRGB(0.028, 0.034, 0.045);
-        this.flat(this.glow, tu.x + 0.5 + Math.cos(tu.aim) * 1.9, (tu.poolH ?? GROUND_Y) + 0.03, tu.y + 0.5 + Math.sin(tu.aim) * 1.9, 3.0, 1.7, -tu.aim, _c);
       }
     }
 
@@ -183,15 +186,15 @@ export class Fx {
       if (a < 0.16) {
         const k = 1 - a / 0.16;
         _c.setRGB(6 * k, 5 * k, 3.4 * k);
-        this.bill(this.glow, b.x, gy + 0.6, b.y, (2.2 + a * 12) * P, (2.2 + a * 12) * P, 0, _c);
+        this.bill(this.glow, b.x, gy + 0.6, b.y, (1.5 + a * 9) * P, (1.5 + a * 9) * P, 0, _c);
       }
       if (a < 0.65) {
         // fireball lobes
         for (let i = 0; i < 9; i++) {
           const r = hash2(i, id, 21) * 6.28, d = (0.25 + hash2(i, id, 22) * 0.75) * Math.min(1, a / 0.2) * 1.25 * P;
           const k = Math.pow(1 - a / 0.65, 1.6);
-          _c.setRGB(3.4 * k, 1.25 * k, 0.28 * k);
-          const s = (0.7 + hash2(i, id, 23) * 0.8 + a * 1.6) * P;
+          _c.setRGB(2.1 * k, 0.72 * k, 0.15 * k);
+          const s = (0.42 + hash2(i, id, 23) * 0.5 + a * 1.2) * P;
           this.bill(this.glow, b.x + Math.cos(r) * d, gy + 0.4 + a * 1.4, b.y + Math.sin(r) * d, s, s, r, _c);
         }
       }
@@ -212,7 +215,7 @@ export class Fx {
           const r = hash2(i, id, 41) * 6.28, d = hash2(i, id, 42) * 1.3 * P;
           const k = a / 3.2, grow = 0.9 + k * 2.2;
           const g = 0.1 + hash2(i, id, 43) * 0.12;
-          _c.setRGB(g * 1.1, g, g * 0.92);
+          _c.setRGB(g * 1.1 * SG, g * SG, g * 0.92 * SG);
           this.bill(this.smoke, b.x + Math.cos(r) * d * (0.5 + k), gy + 0.5 + k * 2.4, b.y + Math.sin(r) * d * (0.5 + k) + k * 0.3, grow * P, grow * P, r + k, _c, 0.55 * Math.min(1, a / 0.15) * Math.pow(1 - k, 1.3));
         }
       }
@@ -220,23 +223,23 @@ export class Fx {
 
     // ---- puffs: dust from a breach, from blows on the wall, from a monster going down
     for (const p of list.puffs || []) {
-      const big = p.kind === 'breach', life = big ? 4.5 : p.kind === 'death' ? 0.6 : 0.5;
+      const big = p.kind === 'breach', life = big ? 2.6 : p.kind === 'death' ? 0.6 : 0.5;
       if (p.age > life) continue;
-      const n = big ? 26 : p.kind === 'death' ? 6 : 4, k = p.age / life;
+      const n = big ? 16 : p.kind === 'death' ? 6 : 4, k = p.age / life;
       for (let i = 0; i < n; i++) {
-        const r = hash2(i, p.id, 51) * 6.28, d = hash2(i, p.id, 52) * (big ? 1.7 : 0.3);
+        const r = hash2(i, p.id, 51) * 6.28, d = hash2(i, p.id, 52) * (big ? 1.2 : 0.3);
         const grow = (big ? 0.8 + k * 2.0 : 0.25 + k * 0.5) * (0.7 + hash2(i, p.id, 53) * 0.6);
-        if (p.kind === 'death') _c.setRGB(0.1, 0.05, 0.09);
-        else { const g = big ? 0.2 + hash2(i, p.id, 54) * 0.12 : 0.26; _c.setRGB(g * 1.12, g, g * 0.86); }
+        if (p.kind === 'death') _c.setRGB(0.1 * SG, 0.05 * SG, 0.09 * SG);
+        else { const g = (big ? 0.2 + hash2(i, p.id, 54) * 0.12 : 0.26) * SG; _c.setRGB(g * 1.12, g, g * 0.86); }
         const spread = Math.min(1, p.age / (big ? 0.7 : 0.15));
-        this.bill(this.smoke, p.x + Math.cos(r) * d * spread, (p.h || 0) + 0.3 + k * (big ? 1.6 : 0.4), p.y + Math.sin(r) * d * spread, grow, grow, r, _c, (big ? 0.6 : 0.5) * Math.pow(1 - k, 1.2) * Math.min(1, p.age / 0.06));
+        this.bill(this.smoke, p.x + Math.cos(r) * d * spread, (p.h || 0) + 0.3 + k * (big ? 1.6 : 0.4), p.y + Math.sin(r) * d * spread, grow, grow, r, _c, (big ? 0.5 : 0.5) * Math.pow(1 - k, 1.2) * Math.min(1, p.age / 0.06));
       }
     }
 
     // ---- while the machine drives: exhaust plumes left behind, dust off the tracks
     if (list.machine.moving) {
       const speed = list.machine.speed || 3;
-      const tint = list.light.tier === 'dark' ? [0.2, 0.15, 0.13] : list.light.tier === 'night' ? [0.1, 0.11, 0.13] : [0.26, 0.25, 0.24];
+      const tint = list.light.tier === 'dark' ? [0.2, 0.15, 0.13] : list.light.tier === 'night' ? [0.05, 0.055, 0.065] : [0.26, 0.25, 0.24];
       info.exhausts.forEach((ex, e) => {
         const N = 34, life = 3.4;
         for (let i = 0; i < N; i++) {
@@ -245,7 +248,7 @@ export class Fx {
           const wob = (hash2(seed, e, 61) - 0.5) * 1.3 * k;
           const g = 0.75 + hash2(seed, e, 62) * 0.5;
           // near the stack the smoke catches the tail lamps; further back the dark swallows it
-          const lit = list.light.tier === 'dark' ? Math.pow(1 - k, 2.2) : 1;
+          const lit = list.light.tier === 'dark' ? Math.pow(1 - k, 2.2) : list.light.tier === 'night' ? 0.4 + 0.6 * Math.pow(1 - k, 2) : 1;
           _c.setRGB(tint[0] * g * lit, tint[1] * g * lit, tint[2] * g * lit);
           const s = 0.45 + k * 2.4;
           this.bill(this.smoke, ex.x + wob, 1.3 + k * 1.8, ex.z + 0.1 + age * speed * 0.62, s, s, seed, _c, 0.62 * Math.min(1, age / 0.12) * Math.pow(1 - k, 1.1));

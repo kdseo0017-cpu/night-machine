@@ -19,7 +19,7 @@ export const WALL_CELLS = {
 
 function blockBase(s, x0, y0, seed, tone) {
   const { ga, gh } = s;
-  const base = [124 * tone, 121 * tone, 115 * tone];
+  const base = [110 * tone, 111 * tone, 113 * tone];
   ga.fillStyle = `rgb(${base[0]},${base[1]},${base[2]})`;
   ga.fillRect(x0, y0, C, C);
   // mottled concrete: large blotches, medium noise, sand-sized specks
@@ -79,17 +79,18 @@ function wear(s, x0, y0, r, amount) {
     if (kind === 'a') {
       for (let i = 0; i < 4; i++) {
         const vert = i % 2 === 0;
-        const gr2 = vert ? g.createLinearGradient(0, i === 0 ? 0 : C, 0, i === 0 ? 20 : C - 20) : g.createLinearGradient(i === 1 ? C : 0, 0, i === 1 ? C - 20 : 20, 0);
-        gr2.addColorStop(0, 'rgba(30,27,24,0.5)');
-        gr2.addColorStop(1, 'rgba(30,27,24,0)');
+        const gr2 = vert ? g.createLinearGradient(0, i === 0 ? 0 : C, 0, i === 0 ? 36 : C - 36) : g.createLinearGradient(i === 1 ? C : 0, 0, i === 1 ? C - 36 : 36, 0);
+        gr2.addColorStop(0, 'rgba(26,25,25,0.62)');
+        gr2.addColorStop(1, 'rgba(26,25,25,0)');
         g.fillStyle = gr2;
         g.fillRect(0, 0, C, C);
       }
     }
-    const blots = 2 + r.int(3);
+    const blots = 3 + r.int(3);
     for (let i = 0; i < blots; i++) {
       const dark = r() < 0.65;
-      stain(g, kind, 30 + r() * (C - 60), 30 + r() * (C - 60), 26 + r() * 50, 18 + r() * 40, dark ? 'rgba(52,48,44,ALPHA)' : 'rgba(170,166,158,ALPHA)', dark ? 0.3 : 0.22, 1);
+      const rust = r() < 0.22;
+      stain(g, kind, 30 + r() * (C - 60), 30 + r() * (C - 60), 34 + r() * 60, 26 + r() * 46, rust ? 'rgba(112,70,40,ALPHA)' : dark ? 'rgba(46,45,44,ALPHA)' : 'rgba(160,160,158,ALPHA)', rust ? 0.34 : dark ? 0.4 : 0.2, 1);
     }
   });
 }
@@ -99,7 +100,7 @@ function cracks(s, x0, y0, r, n) {
     const side = r.int(4);
     const u = 30 + r() * (C - 60);
     const [x, y, a] = side === 0 ? [u, 2, 1.57] : side === 1 ? [C - 2, u, 3.14] : side === 2 ? [u, C - 2, -1.57] : [2, u, 0];
-    const len = 60 + r() * 150, wid = 1.2 + r() * 1.4, st = r.int(1e9);
+    const len = 70 + r() * 150, wid = 3.2 + r() * 2.6, st = r.int(1e9);
     s.cell(x0, y0, C, C, (g, kind) => {
       const rr = rng(st);
       const pts = crack(g, kind, rr, x, y, a + (rr() - 0.5) * 0.7, len, wid);
@@ -152,7 +153,7 @@ export function wallTextures() {
   for (let i = 0; i < WALL_ATLAS_N * WALL_ATLAS_N; i++) {
     const x0 = (i % WALL_ATLAS_N) * C, y0 = Math.floor(i / WALL_ATLAS_N) * C;
     const r = rng(900 + i * 31);
-    const tone = 0.92 + r() * 0.16;
+    const tone = 0.86 + r() * 0.26;
     blockBase(s, x0, y0, 300 + i * 13, tone);
     const is = (tag) => WALL_CELLS[tag].includes(i);
     if (is('side')) {

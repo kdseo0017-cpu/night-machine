@@ -21,7 +21,7 @@ export function groundTextures(size = 1024) {
   const P = size;
 
   // Base: two tones of grey-brown rock dust, mixed by large tileable noise.
-  const lo = [78, 68, 60], hi = [118, 104, 92];
+  const lo = [66, 61, 57], hi = [100, 93, 88];
   ga.fillStyle = '#000';
   ga.fillRect(0, 0, P, P);
   pixels(ga, 0, 0, P, P, (x, y, d, i) => {
@@ -75,54 +75,59 @@ export function groundTextures(size = 1024) {
     const rad = big ? 4 + r() * 7 : 1.2 + r() * 2.6;
     const tone = 0.7 + r() * 0.6;
     const warm = r();
-    const col = rgb(96 * tone + warm * 10, 86 * tone + warm * 4, 76 * tone);
+    const col = rgb(84 * tone + warm * 8, 79 * tone + warm * 4, 75 * tone);
     const rot = r() * 3.14, sq = 0.65 + r() * 0.35;
     const hTop = big ? 0.78 + r() * 0.2 : 0.62 + r() * 0.2;
+    // angular chips of rock, not discs: a jittered polygon
+    const nv = big ? 6 + r.int(3) : 5, verts = [];
+    for (let v = 0; v < nv; v++) {
+      const a = (v / nv) * 6.283 + (r() - 0.5) * 0.7, rr = rad * (0.62 + r() * 0.5);
+      verts.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+    }
+    const path = (g, k) => { g.beginPath(); verts.forEach(([vx, vy], i) => (i ? g.lineTo(vx * k, vy * k) : g.moveTo(vx * k, vy * k))); g.closePath(); };
     wrapped(P, x, y, rad * 2, (px, py) => {
       ga.save();
       ga.translate(px, py);
       ga.rotate(rot);
       ga.scale(1, sq);
-      // a darker ring of trapped dust around the stone, then the stone
-      ga.fillStyle = 'rgba(34,28,24,0.4)';
-      ga.beginPath();
-      ga.arc(0, 0, rad * 1.25, 0, 7);
+      // a darker rim of trapped dust around the stone, then the stone
+      ga.fillStyle = 'rgba(34,30,27,0.38)';
+      path(ga, 1.22);
       ga.fill();
       ga.fillStyle = col;
-      ga.beginPath();
-      ga.arc(0, 0, rad, 0, 7);
+      path(ga, 1);
       ga.fill();
       ga.restore();
       gh.save();
       gh.translate(px, py);
       gh.rotate(rot);
       gh.scale(1, sq);
-      const g2 = gh.createRadialGradient(0, 0, 0, 0, 0, rad * 1.1);
-      g2.addColorStop(0, grey(hTop));
-      g2.addColorStop(0.7, grey(hTop, 0.8));
-      g2.addColorStop(1, grey(hTop, 0));
-      gh.fillStyle = g2;
-      gh.beginPath();
-      gh.arc(0, 0, rad * 1.1, 0, 7);
+      // flat-topped: the height steps up at the edge and stays level
+      gh.fillStyle = grey(hTop, 0.55);
+      path(gh, 1.12);
+      gh.fill();
+      gh.fillStyle = grey(hTop);
+      path(gh, 0.88);
       gh.fill();
       gh.restore();
     });
   }
-  // Small pits.
-  for (let k = 0; k < 500; k++) {
-    const x = r() * P, y = r() * P, rad = 2 + r() * 5;
+  // Small pits: shallow irregular dents (kept few and squashed, so they never read as round bubbles).
+  for (let k = 0; k < 160; k++) {
+    const x = r() * P, y = r() * P, rad = 3 + r() * 6, rot = r() * 3.14, sq = 0.35 + r() * 0.4;
     wrapped(P, x, y, rad * 2, (px, py) => {
-      const g2 = gh.createRadialGradient(px, py, 0, px, py, rad);
-      g2.addColorStop(0, 'rgba(0,0,0,0.55)');
+      gh.save();
+      gh.translate(px, py);
+      gh.rotate(rot);
+      gh.scale(1, sq);
+      const g2 = gh.createRadialGradient(0, 0, 0, 0, 0, rad);
+      g2.addColorStop(0, 'rgba(0,0,0,0.4)');
       g2.addColorStop(1, 'rgba(0,0,0,0)');
       gh.fillStyle = g2;
       gh.beginPath();
-      gh.arc(px, py, rad, 0, 7);
+      gh.arc(0, 0, rad, 0, 7);
       gh.fill();
-      ga.fillStyle = 'rgba(30,25,21,0.25)';
-      ga.beginPath();
-      ga.arc(px, py, rad * 0.7, 0, 7);
-      ga.fill();
+      gh.restore();
     });
   }
   return sheetTextures(s, { strength: 3.2, repeat: true });
