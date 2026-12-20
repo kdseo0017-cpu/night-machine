@@ -75,10 +75,16 @@ export function createSim(def: SimDefinition): Sim {
     // 1. Commands, in order.
     for (const cmd of commands) {
       if (world.over) break;
-      const handler = def.handlers[cmd.type] as CommandHandler<CommandType> | undefined;
+      // Commands may arrive as arbitrary JSON (bots, replayed logs): only a plain object whose `type` is
+      // an own key of the handler table reaches a handler (never an inherited one like 'toString').
+      const type: unknown = typeof cmd === 'object' && cmd !== null ? (cmd as { type?: unknown }).type : undefined;
+      const handler =
+        typeof type === 'string' && Object.prototype.hasOwnProperty.call(def.handlers, type)
+          ? (def.handlers[type as CommandType] as CommandHandler<CommandType>)
+          : undefined;
       if (!handler) {
         result.rejected.push({ command: cmd, reason: 'unknown command' });
-        emit({ type: 'command.rejected', command: cmd.type, reason: 'unknown command' });
+        emit({ type: 'command.rejected', command: String(type) as CommandType, reason: 'unknown command' });
         continue;
       }
       const r = handler(ctx, cmd as never);

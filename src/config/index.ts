@@ -43,6 +43,13 @@ export interface GameConfig {
   };
   /** Building content by id. */
   buildings: Record<string, BuildingDef>;
+  map: {
+    /**
+     * Largest width and largest height `debug.map` accepts (a guard against commands that would need
+     * more memory than the machine has, not a game rule). Claude's choice 2026-12-20, docs/OPEN_QUESTIONS.md.
+     */
+    maxSide: number;
+  };
 }
 
 export const defaultConfig: GameConfig = {
@@ -61,5 +68,9 @@ export const defaultConfig: GameConfig = {
     door: { layer: 'base', blocksMove: false, blocksSight: true, roomBoundary: true, door: true, mountable: false },
     // Sits on a wall; the wall under it already blocks movement and sight.
     turret: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
+  },
+  map: {
+    // Claude's choice (docs/OPEN_QUESTIONS.md, CMD-R1): 5x the side of the 200 x 200 benchmark map.
+    maxSide: 1000,
   },
 };

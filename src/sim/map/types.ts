@@ -13,16 +13,22 @@
  * - How the machine expands is not decided. The grid takes only a general input instead: the list of
  *   tiles the crew may build on (`buildable`).
  *
- * Claude's readings (not stated by the director; listed in docs/OPEN_QUESTIONS.md):
+ * Director answers 2026-12-20 (docs/DECISIONS.md, "2026-12-20 — base grid answers"):
  * - Tiles that are not buildable are off the machine: no mover may enter them (the MVP has no outdoor
  *   activity), and for room checks they are outside.
- * - The frame border counts as outside too (as in the old game), so a room must be closed by walls or
- *   doors on its own.
  * - A door is a room boundary whether it is open or closed (as in the old game).
  * - Movement the player orders directly may pass a locked door; only automatic movement may not.
+ * - No roof system in the MVP: a room closed by intact walls and doors counts as roofed and indoors.
+ *
+ * Claude's readings (not stated by the director; listed in docs/OPEN_QUESTIONS.md):
+ * - The frame border counts as outside too (as in the old game), so a room must be closed by walls or
+ *   doors on its own.
  * - A wrecked door has no function, so its lock does nothing until it is repaired. The lock and open
  *   state are kept through the wreck and come back with the repair.
  * - Every passable tile costs the same to enter (`MOVE_COST`): no speed rules exist yet.
+ * - Lock and open are independent (a locked door can stand open); locking is instant and remote.
+ * - Movement is 4-directional, and rooms connect through edges only: walls that touch only at corners
+ *   still close a room.
  */
 import type { TileIndex } from '../pathfinding/types';
 
@@ -72,7 +78,7 @@ export interface MapState {
 /**
  * Which movers a path is for.
  * - 'auto': automatic movement (jobs, first aid, rescue, turret recovery). Never crosses a locked door.
- * - 'ordered': movement the player orders directly. May cross a locked door (Claude's reading).
+ * - 'ordered': movement the player orders directly. May cross a locked door (director 2026-12-20).
  */
 export type PathMode = 'auto' | 'ordered';
 

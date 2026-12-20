@@ -28,6 +28,7 @@ Systems mutate the world in place (fast, simple). Tests that need purity clone f
 
 ## Commands, events, replay
 - Commands are the only way to change the world from outside. The UI and the bots use the same commands.
+- Commands arrive as JSON (bots, replayed logs), so their shape is not trusted. The engine hands a command to a handler only if it is an object whose `type` is an own key of the handler table (otherwise `unknown command`); every handler checks its payload's shape and JSON types before changing anything and rejects a malformed one (`badPayload`). There is no catch-all around handlers: a check that comes first is what guarantees nothing is half applied.
 - Events describe what happened in a tick (for the UI, the log, metrics and tests). They are returned by `step`, not stored in the world.
 - `Recorder` logs `{tick, commands}`; `replay(sim, log)` rebuilds the run. Logs and saves carry the config hash and version and are refused under another config.
 
@@ -69,7 +70,8 @@ No player-visible text is written in code or in content records. The sim emits i
 ## Checks
 - `src/core/core.test.ts`: streams, determinism, save/load continuity, replay, clock freeze, rejection, end of run, engine invariants, and hygiene scans that forbid wall clocks, `Math.random` and imports from outside the engine in `src/core`, `src/sim` and `src/config`.
 - `src/sim/map/*.test.ts`, `src/sim/pathfinding/pathfinding.test.ts`: tile rules, edits and commands, room labels (including random edit sequences where partial updates must equal a full rebuild), paths on the base grid, and the invariant checks themselves. Maps are drawn as ASCII rows (`src/sim/map/testHelpers.ts`).
-- `tools/determinism.ts` (CI): several seeds × a scripted command set that builds and edits a map; run twice, save/load mid-run, replay — all four hashes must match, and the invariants are checked after every step.
+- `src/sim/commands.test.ts`: malformed commands are rejected without throwing, leave the world exactly as a step with no command would, and keep it JSON-plain and saveable.
+- `tools/determinism.ts` (CI): several seeds × a scripted command set that builds and edits a map (including edits over several steps before one read of the derived data, and a `debug.map` mid-run); run twice, save/load mid-run, replay — all four hashes must match, and the invariants are checked after every step.
 - `tools/mapbench.ts` (`npm run mapbench`, for the record): full build, paths and partial updates on a 200 x 200 map.
   - Record, 2026-12-19 (cloud container, 4 cores, Node 22; median / worst of 40 runs on 200 x 200): full build 3.9-7.3 ms / 14 ms (open map, 324 rooms, one huge room); path corner to corner 0.4 / 1.6 ms (398 steps), corner to a centre room through doors 0.2-0.4 / 4.2 ms (210 steps); one edit then a read: 0.001-0.06 / 0.7 ms for walls between rooms, outer walls, door locks, buildable tiles and walls near the frame; 1.0 / 3.8 ms for a wall in the middle of an open map (the outside is re-checked out to the frame); 6.8-8.5 / 14 ms for edits on the wall or inside of one 196 x 196 room (the whole room is relabelled, about the cost of a full build).
 

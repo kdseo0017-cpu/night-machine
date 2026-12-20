@@ -8,18 +8,15 @@
  *   leave `derived` as is: its rev no longer matches, so the next read rebuilds it in full.
  *
  * Rejection reasons are checked in the order listed; the first that applies is returned. A tile argument
- * that is not an integer in [0, width * height) is `outOfBounds`.
+ * that is not an integer in [0, width * height) is `outOfBounds` (`inBounds` in ./tiles).
  */
 import type { GameConfig } from '../../config';
+import { inBounds } from './tiles';
 import type { Building, BuildingLayer, DoorState, EditResult, MapDerived, MapState, TileIndex } from './types';
 
 /** A 0 x 0 map with nothing on it and rev 0 (the starting state until a starting layout is decided). */
 export function emptyMap(): MapState {
   return { width: 0, height: 0, buildable: [], base: {}, mount: {}, rev: 0 };
-}
-
-function isTile(map: MapState, tile: TileIndex): boolean {
-  return Number.isInteger(tile) && tile >= 0 && tile < map.width * map.height;
 }
 
 function fail(reason: string): EditResult {
@@ -64,7 +61,7 @@ export function resetMap(map: MapState, width: number, height: number, buildable
  * Rejects: `outOfBounds` (any tile), `occupied` (`on` is false and a listed tile holds a base building).
  */
 export function setBuildable(map: MapState, derived: MapDerived | null, tiles: readonly TileIndex[], on: boolean): EditResult {
-  for (const t of tiles) if (!isTile(map, t)) return fail('outOfBounds');
+  for (const t of tiles) if (!inBounds(map, t)) return fail('outOfBounds');
   if (!on) {
     for (const t of tiles) if (map.base[String(t)] !== undefined) return fail('occupied');
   }
@@ -88,7 +85,7 @@ export function placeBuilding(
   tile: TileIndex,
   def: string,
 ): EditResult {
-  if (!isTile(map, tile)) return fail('outOfBounds');
+  if (!inBounds(map, tile)) return fail('outOfBounds');
   const record = Object.prototype.hasOwnProperty.call(config.buildings, def) ? config.buildings[def] : undefined;
   if (record === undefined) return fail('unknownDef');
   if (map.buildable[tile] !== 1) return fail('notBuildable');
@@ -114,7 +111,7 @@ export function placeBuilding(
  * a mount: director decision 2026-12-19, a turret must be detached before its wall is demolished).
  */
 export function removeBuilding(map: MapState, derived: MapDerived | null, tile: TileIndex, layer: BuildingLayer): EditResult {
-  if (!isTile(map, tile)) return fail('outOfBounds');
+  if (!inBounds(map, tile)) return fail('outOfBounds');
   const key = String(tile);
   const slot = layer === 'base' ? map.base : map.mount;
   if (slot[key] === undefined) return fail('empty');
@@ -129,7 +126,7 @@ export function removeBuilding(map: MapState, derived: MapDerived | null, tile: 
  * Rejects: `outOfBounds`, `empty` (no base building), `alreadyWrecked` (the base is wrecked).
  */
 export function wreckTile(map: MapState, derived: MapDerived | null, tile: TileIndex): EditResult {
-  if (!isTile(map, tile)) return fail('outOfBounds');
+  if (!inBounds(map, tile)) return fail('outOfBounds');
   const key = String(tile);
   const base = map.base[key];
   if (base === undefined) return fail('empty');
@@ -146,7 +143,7 @@ export function wreckTile(map: MapState, derived: MapDerived | null, tile: TileI
  * Rejects: `outOfBounds`, `empty` (no base building), `notWrecked` (neither base nor mount is wrecked).
  */
 export function repairTile(map: MapState, derived: MapDerived | null, tile: TileIndex): EditResult {
-  if (!isTile(map, tile)) return fail('outOfBounds');
+  if (!inBounds(map, tile)) return fail('outOfBounds');
   const key = String(tile);
   const base = map.base[key];
   if (base === undefined) return fail('empty');
@@ -163,7 +160,7 @@ export function repairTile(map: MapState, derived: MapDerived | null, tile: Tile
 
 /** Finds the door on `tile` for a door edit, or the rejection reason. */
 function doorAt(map: MapState, tile: TileIndex): DoorState | string {
-  if (!isTile(map, tile)) return 'outOfBounds';
+  if (!inBounds(map, tile)) return 'outOfBounds';
   const base = map.base[String(tile)];
   if (base === undefined || base.door === null) return 'noDoor';
   if (base.wrecked) return 'wrecked';

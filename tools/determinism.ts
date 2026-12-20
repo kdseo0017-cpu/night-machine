@@ -5,7 +5,8 @@
  * checks that saving mid-run and loading again continues to the same hash, and that a recorded
  * command log replays to the same hash. Every step of every run is also checked against the engine
  * invariants (src/core/invariants.ts) and the map state invariant. The map changes only through
- * commands, so after every step that carried commands the full map invariants run too: tile rules,
+ * commands, so after the steps that carried commands the full map invariants run too (a few scripted
+ * phases skip the read so that edits from several steps, and a mid-run debug.map, pile up before one read): tile rules,
  * derived data (partial updates = full rebuild = the rules restated), and sample paths in both modes
  * (valid and shortest). Exits 1 on any mismatch or broken invariant.
  */
@@ -61,19 +62,33 @@ function layout(seed: number) {
   };
 }
 
+/** The commands that make the seed's map from any state: debug.map, the walled room, its door and turret. */
+function makeMap(m: ReturnType<typeof layout>): GameCommand[] {
+  return [
+    { type: 'debug.map', width: m.width, height: m.height, buildable: m.buildable },
+    ...m.ring.filter((t) => t !== m.door).map((tile): GameCommand => ({ type: 'debug.build', tile, def: 'wall' })),
+    { type: 'debug.build', tile: m.door, def: 'door' },
+    { type: 'debug.build', tile: m.turret, def: 'turret' },
+    { type: 'debug.build', tile: m.door, def: 'turret' }, // rejected: a door cannot hold a turret
+  ];
+}
+
+function phaseOf(seed: number, tick: number): number {
+  return (tick + seed * 37) % 900;
+}
+
+/**
+ * Phases whose commands are not followed by a read of the derived data, so edits from several steps pile
+ * up before one read (the partial update then covers all of them): 600-601 edit the split wall over three
+ * steps, read after 602; 850 remakes the map mid-run (debug.map), and 851 builds on it before the read.
+ */
+const NO_READ_PHASES: ReadonlySet<number> = new Set([600, 601, 850]);
+
 /** A fixed, seed-dependent command script that touches every command type. */
 function script(seed: number, tick: number): GameCommand[] {
   const m = layout(seed);
-  if (tick === 0) {
-    return [
-      { type: 'debug.map', width: m.width, height: m.height, buildable: m.buildable },
-      ...m.ring.filter((t) => t !== m.door).map((tile): GameCommand => ({ type: 'debug.build', tile, def: 'wall' })),
-      { type: 'debug.build', tile: m.door, def: 'door' },
-      { type: 'debug.build', tile: m.turret, def: 'turret' },
-      { type: 'debug.build', tile: m.door, def: 'turret' },
-    ];
-  }
-  const phase = (tick + seed * 37) % 900;
+  if (tick === 0) return makeMap(m);
+  const phase = phaseOf(seed, tick);
   const out: GameCommand[] = [];
   if (phase === 100) out.push({ type: 'drive', mode: 'flank' });
   if (phase === 150) out.push({ type: 'door.lock', tile: m.door, locked: true }, { type: 'debug.door', tile: m.door, open: true });
@@ -92,9 +107,17 @@ function script(seed: number, tick: number): GameCommand[] {
   if (phase === 520) out.push({ type: 'debug.combat', on: false }, { type: 'drive', mode: 'stop' });
   if (phase === 560) out.push({ type: 'debug.build', tile: m.inside, def: 'door' });
   if (phase === 600) out.push({ type: 'debug.build', tile: m.split, def: 'wall' }, { type: 'debug.buildable', tiles: [m.hole], on: false });
+  if (phase === 601) out.push({ type: 'debug.wreck', tile: m.split }, { type: 'door.lock', tile: m.door, locked: true });
+  if (phase === 602) out.push({ type: 'debug.repair', tile: m.split }, { type: 'door.lock', tile: m.door, locked: false });
   if (phase === 650) out.push({ type: 'debug.remove', tile: m.split, layer: 'base' }, { type: 'debug.buildable', tiles: [m.hole], on: true });
   if (phase === 700) out.push({ type: 'drive', mode: 'cruise' });
   if (phase === 800) out.push({ type: 'debug.door', tile: m.door, open: false }, { type: 'debug.remove', tile: m.inside, layer: 'base' });
+  if (phase === 850 || phase === 851) {
+    // Remake the map mid-run, split over two steps with no read in between.
+    const remake = makeMap(m);
+    const half = Math.ceil(remake.length / 2);
+    out.push(...(phase === 850 ? remake.slice(0, half) : remake.slice(half)));
+  }
   return out;
 }
 
@@ -119,7 +142,8 @@ function runTo(world: World, seed: number, until: number): World {
     const commands = script(seed, world.clock.tick);
     sim.step(world, commands);
     const broken = [...checkClockStep(before, world.clock, cfg.tickRate), ...checkMapState(world.state.map, cfg)];
-    if (commands.length > 0) broken.push(...mapChecks(world, seed));
+    const read = before.tick === 0 || !NO_READ_PHASES.has(phaseOf(seed, before.tick));
+    if (commands.length > 0 && read) broken.push(...mapChecks(world, seed));
     if (broken.length > 0) {
       failures++;
       console.log(`FAIL seed ${seed} tick ${before.tick}: ${broken.join('; ')}`);

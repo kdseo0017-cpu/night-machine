@@ -43,6 +43,9 @@ export interface GameDerived {
 // ---------------------------------------------------------------------------------------------
 // Commands: everything a player (or a bot) can do. The UI and the bots use the same commands.
 // ---------------------------------------------------------------------------------------------
+// Every handler first checks its payload's shape and JSON types (booleans, numbers, arrays of numbers,
+// known strings) and rejects a malformed command with `badPayload`, changing nothing (src/sim/commands.ts).
+// The reasons listed below come after that check.
 
 export type GameCommand =
   | { type: 'drive'; mode: DriveMode }
@@ -55,7 +58,8 @@ export type GameCommand =
   | { type: 'debug.combat'; on: boolean }
   /**
    * Debug only: replace the map with an empty width x height grid whose buildable tiles are `buildable`
-   * (the general input that stands in for an expansion method). Rejects: badSize, outOfBounds.
+   * (the general input that stands in for an expansion method). Rejects: badSize (also width or height
+   * above `config.map.maxSide`), outOfBounds.
    */
   | { type: 'debug.map'; width: number; height: number; buildable: TileIndex[] }
   /** Debug only: make tiles buildable or not. Rejects (whole command): outOfBounds, occupied (off on a built tile). */
