@@ -1,4 +1,74 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><link rel="icon" href="data:,"><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script><title>Night Machine · R2</title>
-<style>body{margin:0;background:#090d12;color:#d3d8db;font:14px system-ui}nav{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px}b{letter-spacing:3px;margin-right:20px}button,select,label,a{background:#20262f;color:inherit;padding:8px 14px;border:1px solid #38404c;border-radius:6px;cursor:pointer}button[aria-pressed=true]{color:#ffbc60;border-color:#cc8838}canvas{display:block;margin:auto;width:min(100%,(100vh - 70px)*16/9)}</style>
-<nav><b>NIGHT MACHINE</b><button id="mode">2D</button><select id="scene"><option value="day">낮 습격</option><option value="night">밤 습격</option><option value="dark">암흑기 내정</option><option value="start">시작 갑판</option><option value="wall">벽 위 설치</option><option value="floor">바닥 설치</option></select><button id="next">다음 장면 →</button><button id="hole">벽 1칸 파손</button></nav>
-<canvas width="1920" height="1080"></canvas><script type=module src="./main.js"></script></html>
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><link rel="icon" href="data:," />
+  <script type="importmap">
+    { "imports": { "three": "./node_modules/three/build/three.module.js" } }
+  </script>
+  <title>Night Machine · R2</title>
+  <style>
+    body {
+      margin: 0;
+      background: #090d12;
+      color: #d3d8db;
+      font: 14px system-ui;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px;
+    }
+    b {
+      letter-spacing: 3px;
+      margin-right: 20px;
+    }
+    button,
+    select,
+    label,
+    a {
+      background: #20262f;
+      color: inherit;
+      padding: 8px 14px;
+      border: 1px solid #38404c;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      color: #ffbc60;
+      border-color: #cc8838;
+    }
+    canvas {
+      display: block;
+      margin: auto;
+      width: min(100%, (100vh - 70px) * 16/9);
+    }
+  </style>
+  <nav>
+    <b>NIGHT MACHINE</b><button id="mode">2D</button
+    ><select id="scene">
+      <option value="day">낮 습격</option>
+      <option value="night">밤 습격</option>
+      <option value="dark">암흑기 내정</option>
+      <option value="start">시작 갑판</option>
+      <option value="wall">벽 위 설치</option>
+      <option value="floor">바닥 설치</option></select
+    ><button id="next">다음 장면 →</button><button id="hole">벽 1칸 파손</button
+    ><button id="compare">나란히 보기</button
+    ><label>네 컷 원본 선택<input type="file" accept="image/*" hidden /></label
+    ><button id="save" hidden>비교 PNG 저장</button>
+  </nav>
+  <canvas width="1920" height="1080"></canvas>
+  <script>
+    const script = document.createElement("script");
+    if (location.search === "?live") {
+      script.type = "module";
+      script.src = "./main.js";
+      document
+        .querySelectorAll("label,#compare")
+        .forEach((el) => (el.hidden = true));
+    } else script.src = "./gallery.js";
+    document.body.append(script);
+  </script>
+</html>
