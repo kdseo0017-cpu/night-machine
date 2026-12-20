@@ -14,7 +14,7 @@ import { tileAt, isWall, isDoor, isWallChar } from '../core/tiles.js';
 import { shared, MAX_ROOM } from './lit.js';
 
 const PX = 8, MARGIN = 3, GEN_PX = 12, GEN_HALF = 10;
-const SPILL = 0.22, SPILL_REACH = 3.4; // the spill has to be gone before the margin ends
+const SPILL = 1.2, SPILL_REACH = 2.9; // the spill has to be gone before the margin ends
 const LAMP_REACH = 1.7, LAMP_H = 1.7, LAMP_NORM = 1.5;
 const GEN_REACH = 2.5, GEN_H = 2.1;
 
@@ -78,17 +78,29 @@ export class LightMaps {
       if (wall) { let open = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (tileAt(rows, tx + dx, tz + dz) !== ' ') open++; inside[k] = open / 9; } else if (!out) inside[k] = 1;
       // lamps
       let e = 0, dx = 0, dy = 0, dz = 0;
+      if (out) {
+        // outside the hull: a little of the rooms' light spills over the wall tops onto the tracks and the ground
+        // close by, in the colour of the rooms behind that stretch of wall
+        let near = 1e9, nx = 0, nz = 0;
+        for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) {
+          const ux = tx + a, uz = tz + b;
+          if (tileAt(rows, ux, uz) === ' ') continue;
+          const qx = Math.max(ux, Math.min(px, ux + 1)), qz = Math.max(uz, Math.min(pz, uz + 1)), d = Math.hypot(qx - px, qz - pz);
+          if (d < near) { near = d; nx = qx - px; nz = qz - pz; }
+          const rr = roomAt(ux, uz);
+          if (rr) share[rr] = Math.max(share[rr], 1 / ((d + 0.3) * (d + 0.3)));
+        }
+        if (near < SPILL_REACH) {
+          const win = 1 - near / SPILL_REACH, l = Math.hypot(nx, nz) || 1;
+          e = SPILL * win * win; dx = (nx / l) * 0.75; dy = 0.66; dz = (nz / l) * 0.75;
+        }
+      }
       for (const L of info.lamps) {
         const ddx = L.x - px, ddz = L.z - pz, d = Math.hypot(ddx, ddz);
         if (d > 9) continue;
         let w = 1 / (1 + (d / LAMP_REACH) * (d / LAMP_REACH));
-        if (out) {
-          // outside the hull: a little light spills over the wall tops onto the tracks and the ground close by
-          if (d > SPILL_REACH) continue;
-          const win = 1 - (d / SPILL_REACH) * (d / SPILL_REACH);
-          w *= SPILL * win * win;
-          share[L.room] += w;
-        } else if (wall) {
+        if (out) break;
+        if (wall) {
           // wall tops catch a little of the rooms on both sides
           if (d > 2.4) continue;
           w *= 0.42;

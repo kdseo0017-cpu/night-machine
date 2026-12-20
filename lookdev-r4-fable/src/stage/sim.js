@@ -418,7 +418,7 @@ export function createSim(cfg, seed = 20261220) {
       G.events.push({
         x: hull.x - Math.cos(a) * back, y: hull.y - Math.sin(a) * back, radius, angle: a, span: len / (2 * radius),
         sweep: (state === 'stop' ? -1.2 : RG() < 0.5 ? -1.6 : 1.6) * (0.7 + RG() * 0.6), t0: s.time, dur: state === 'stop' ? 3.0 + RG() : 4.4 + RG() * 1.2,
-        width: 0.05 + RG() * 0.03, ghost: 0.3 + RG() * 0.25, strength: state === 'stop' ? 1.1 + 0.5 * k : 1,
+        width: 0.085 + RG() * 0.04, ghost: 0.3 + RG() * 0.25, strength: state === 'stop' ? 1.1 + 0.5 * k : 1,
       });
       G.interval = gazeInterval(state);
     }

@@ -7,6 +7,18 @@ import * as THREE from 'three';
 
 const WHITE = new THREE.Color(1, 1, 1);
 
+/**
+ * Mark the first `count` numbers of a buffer for upload. three.js' own addUpdateRange() makes a new object per
+ * call; here one range object per buffer is kept and handed over again, so nothing is created per frame.
+ */
+export function uploadRange(attr, range, count) {
+  range.start = 0;
+  range.count = count;
+  attr.updateRanges.length = 0;
+  attr.updateRanges.push(range);
+  attr.needsUpdate = true;
+}
+
 export class Batch {
   constructor(scene, name, geometry, material, cap, { cast = false, receive = true, color = true, order = 0 } = {}) {
     this.scene = scene;
@@ -16,6 +28,8 @@ export class Batch {
     this.material = material;
     this.n = 0;
     this.key = null;
+    this.rangeM = { start: 0, count: 0 };
+    this.rangeC = { start: 0, count: 0 };
     this.make(cap);
   }
 
@@ -66,14 +80,8 @@ export class Batch {
     const m = this.mesh;
     m.count = this.n;
     if (!this.n) return;
-    m.instanceMatrix.clearUpdateRanges();
-    m.instanceMatrix.addUpdateRange(0, this.n * 16);
-    m.instanceMatrix.needsUpdate = true;
-    if (this.opts.color) {
-      m.instanceColor.clearUpdateRanges();
-      m.instanceColor.addUpdateRange(0, this.n * 3);
-      m.instanceColor.needsUpdate = true;
-    }
+    uploadRange(m.instanceMatrix, this.rangeM, this.n * 16);
+    if (this.opts.color) uploadRange(m.instanceColor, this.rangeC, this.n * 3);
   }
 }
 Batch.warnings = [];

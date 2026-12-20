@@ -138,7 +138,14 @@ export class View {
   }
 
   /** Build every shader the scene can need now, so that the first lever pull or flash does not stutter. */
-  warm() { this.renderer.compile(this.scene, this.camera); }
+  warm() {
+    const spots = this.rig.spots, was = spots.map((s) => s.visible);
+    for (let n = 0; n <= spots.length; n++) {
+      for (let i = 0; i < spots.length; i++) spots[i].visible = i < n;
+      this.renderer.compile(this.scene, this.camera);
+    }
+    for (let i = 0; i < spots.length; i++) spots[i].visible = was[i];
+  }
 
   /** Structure numbers of the last frame. */
   info() {

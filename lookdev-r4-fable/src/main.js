@@ -99,6 +99,12 @@ function restart() {
   start();
   address();
   buttons();
+  warmUp();
+}
+// Build the shaders for every lamp count the scene can reach now, so the first lever pull does not stutter.
+function warmUp() {
+  view.sync(sim.drawList(opt.tilt));
+  view.warm();
 }
 
 function showNumbers(fps) {
@@ -127,6 +133,7 @@ if (opt.t !== null) {
   lookdev.ready = true;
 } else {
   buttons();
+  warmUp();
   window.addEventListener('resize', fit);
   let last = performance.now(), acc = 0, frames = 0, since = last, fps = 0;
   const loop = (now) => {

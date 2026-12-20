@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { GROUND_Y, WALL_H, shellPos } from './dims.js';
 import { shared, sharedUniforms, LIGHT_PARS, MAX_FLASH, MAX_CONE, lit } from './lit.js';
 import { shardFaces, addFaces, Mesher, paint } from './geo.js';
-import { Batch } from './batch.js';
+import { Batch, uploadRange } from './batch.js';
 import { hash2, rng } from '../core/rng.js';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
@@ -37,6 +37,7 @@ class Sprites {
       g.setAttribute(k, a);
       return a;
     });
+    this.ranges = this.attrs.map(() => ({ start: 0, count: 0 }));
     g.instanceCount = 0;
     this.mesh = new THREE.Mesh(g, material);
     this.mesh.name = name;
@@ -64,7 +65,7 @@ class Sprites {
     this.mesh.geometry.instanceCount = this.n;
     this.mesh.visible = this.n > 0;
     if (!this.n) return;
-    for (const a of this.attrs) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; }
+    for (let k = 0; k < 3; k++) uploadRange(this.attrs[k], this.ranges[k], this.n * 4);
   }
 }
 
@@ -257,6 +258,7 @@ export class Fx {
     const sg = shardGeometry();
     sg.setAttribute('iHeat', heat);
     this.heat = heat;
+    this.heatRange = { start: 0, count: 0 };
     this.debris = new Batch(scene, 'debris', sg, lit(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { room: true, vmat: false, heat: true }), DEBRIS_CAP, { cast: false });
     const n = quality === 'low' ? 1400 : 3000;
     this.motes = new THREE.Points(moteGeometry(n, 4242), moteMaterial());
@@ -423,7 +425,7 @@ export class Fx {
         for (let i = 0; i < N; i++) {
           const u = t / life + i / N + e * 0.37, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * N + i;
           const wob = (hash2(seed, e, 61) - 0.5) * 1.3 * k, s = 0.45 + k * 2.3;
-          this.smoke(ex.x + wob, 1.4 + k * 1.9, ex.z + 0.1 + age * sp * 0.8, s, SMOKE, 0.75 + hash2(seed, e, 62) * 0.5, 0.6 * Math.min(1, age / 0.12) * (1 - k) ** 1.1, seed, seed, 1);
+          this.smoke(ex.x + wob, 1.4 + k * 1.9, ex.z + 0.1 + age * sp * 0.8, s, SMOKE, 0.75 + hash2(seed, e, 62) * 0.5, 0.8 * Math.min(1, age / 0.12) * (1 - k) ** 1.1, seed, seed, 1);
         }
       }
       for (let e = 0; e < info.treads.length; e++) {
@@ -432,7 +434,7 @@ export class Fx {
           const u = t / life + i / N + e * 0.21, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * N + i, s = 0.5 + k * 1.7;
           const jx = (hash2(seed, e, 71) - 0.5) * (tr.w + 0.5);
           // thrown back from the rear, and kicked up where the front of the track bites the ground
-          this.smoke(tr.cx + jx, GROUND_Y + 0.25 + k * 0.6, tr.z1 + 0.2 + age * sp * 0.9, s, DUST, 1, 0.42 * Math.min(1, age / 0.1) * (1 - k), seed, seed, 0.4);
+          this.smoke(tr.cx + jx, GROUND_Y + 0.25 + k * 0.6, tr.z1 + 0.2 + age * sp * 0.9, s, DUST, 1, 0.55 * Math.min(1, age / 0.1) * (1 - k), seed, seed, 0.4);
           this.smoke(tr.cx + jx * 1.6, GROUND_Y + 0.2 + k * 0.9, tr.z0 - 0.5 + age * sp * 0.9 - 0.6, s * 0.8, DUST, 1, 0.36 * Math.min(1, age / 0.1) * (1 - k), seed + 5, seed + 5, 0.4);
         }
       }
@@ -444,7 +446,7 @@ export class Fx {
     }
 
     P.end(); this.glow.end(); this.decal.end(); this.debris.end();
-    if (this.debris.n) { this.heat.clearUpdateRanges(); this.heat.addUpdateRange(0, this.debris.n); this.heat.needsUpdate = true; }
+    if (this.debris.n) uploadRange(this.heat, this.heatRange, this.debris.n);
 
     // ---- motes
     const U = this.motes.material.uniforms;

@@ -45,9 +45,9 @@ function cellMaterial() {
         if (vC.y > 0.5) d = min(d, length(vUv - vec2(0.5, 0.5)));
         if (vC.z > 0.5) d = min(d, length(vUv - vec2(-0.5, 0.5)));
         if (vC.w > 0.5) d = min(d, length(vUv - vec2(-0.5, -0.5)));
-        float line = 1.0 - smoothstep(0.035, 0.085, d);
+        float line = 1.0 - smoothstep(0.07, 0.15, d);
         vec3 col;
-        if (vK < 0.5) col = uRange * (line + 0.55 * exp(-d * 3.4)); // the edge of what the turret sees, fading inward
+        if (vK < 0.5) col = uRange * (line + 0.6 * exp(-d * 2.1)); // the edge of what the turret sees, fading inward
         else if (vK < 1.5) {
           // in range but hidden: thin hatching
           float h = abs(fract((vW.x + vW.y) * 2.5) - 0.5) * 2.0;
@@ -117,7 +117,7 @@ function ghostMaterial() {
       void main() {
         float rim = 1.0 - abs(dot(normalize(vN), uCamFwd));
         float scan = 0.8 + 0.2 * sin(vP.y * 90.0 - uTime * 5.0);
-        gl_FragColor = vec4(uColor * (0.22 + 0.9 * rim * rim) * scan, 1.0);
+        gl_FragColor = vec4(uColor * (0.55 + 1.3 * rim * rim) * scan, 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });

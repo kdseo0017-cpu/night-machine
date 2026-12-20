@@ -30,10 +30,10 @@ export const TIER = {
   dark: {
     exposure: 1.0,
     floor: [0, 0, 0],
-    hemiSky: C('#a9b3c4', 0.30), hemiGround: C('#5b606a', 0.2),
+    hemiSky: C('#a9b3c4', 0.8), hemiGround: C('#5b606a', 0.5),
     sun: null, sunDir: [0, 1, 0],
     skyIn: 0.3,
-    bloom: 0.8, ao: 0.6, vignette: 0.2,
+    bloom: 0.8, ao: 0.6, vignette: 0.1,
     eyes: 0, lamp: 1.0, cone: 1, beam: 1, mote: 1,
   },
 };
@@ -44,7 +44,7 @@ export const ROOM = {
   emergency: C('#86a4cc'), // combat: cold blue-grey emergency light (draws no power)
   warmLamp: 3.3, warmFill: 0.95,
   emergencyLamp: 0.75, emergencyFill: 0.42,
-  dimFloor: 0.38, // home power 0 % still leaves this share of the brightness
+  dimFloor: 0.54, // lamp level left at home power 0 %; measured on the picture the rooms then keep about 37 % of their brightness
   dimNarrow: 0.55, // how much the pool under a lamp tightens when starved (exponent 1 -> 1.55)
   // per room accent: the colour of its lamps when warm (so farm, lab and kitchen read apart)
   accent: { field: C('#f3ffb0'), med: C('#b8f2ff'), supply: C('#ffd9a0') },
@@ -70,8 +70,8 @@ export const FLASH = {
 
 /** Ground-projected signs (ART_DIRECTION section 4): the tone of light thrown on the ground, never paint. */
 export const SIGN = {
-  range: C('#dff3ff', 0.62), hidden: C('#9fc4e0', 0.3), ok: C('#6dff9a', 0.7), blocked: C('#ff5a48', 0.75),
+  range: C('#dff3ff', 0.9), hidden: C('#9fc4e0', 0.34), ok: C('#6dff9a', 0.8), blocked: C('#ff5a48', 0.85),
   arc: C('#ffb168', 0.9), hover: C('#fff1c8', 0.95),
 };
 
-export const GAZE = { color: C('#9db4cf'), strength: 0.085 };
+export const GAZE = { color: C('#9db4cf'), strength: 0.2 };
