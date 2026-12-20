@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Night Machine • Astra</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #000;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+    main {
+      width: min(100vw, 177.77778vh);
+      aspect-ratio: 16/9;
+      position: relative;
+      container-type: inline-size;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      position: absolute;
+      inset: 0;
+    }
+    nav {
+      position: absolute;
+      bottom: 2.65%;
+      right: 2.6%;
+      display: flex;
+      gap: 1cqw;
+    }
+    button {
+      font:
+        700 0.89cqw Arial,
+        sans-serif;
+      letter-spacing: 0.105em;
+      text-transform: uppercase;
+      cursor: pointer;
+      color: #bac4c9;
+      background: linear-gradient(0deg, #060d12aa, transparent);
+      padding: 0.55cqw 0.3cqw;
+      border: none;
+      border-bottom: 1px solid #97a4af56;
+      text-shadow: 0 1px 4px #000;
+      display: flex;
+      align-items: center;
+      gap: 0.55cqw;
+    }
+    kbd {
+      font: bold 0.93cqw monospace;
+      letter-spacing: 0;
+      padding: 0.16cqw 0.39cqw;
+      border: 1px solid #859097aa;
+      border-radius: 2px;
+      color: #eee;
+    }
+    button:hover,
+    button:focus-visible {
+      color: white;
+      background-color: #16252d;
+    }
+    [aria-pressed='true'] {
+      color: #ffbe70;
+      border-color: #ffa445;
+    }
+    [aria-pressed='true'] kbd {
+      background: #ffb25a;
+      border-color: #ffb25a;
+      color: #101619;
+      text-shadow: none;
+    }
+    .clean nav,
+    .clean #hud,
+    .clean #handle {
+      display: none;
+    }
+    #handle {
+      background: none;
+      position: absolute;
+      left: 2%;
+      top: 50%;
+      width: 5%;
+      height: 13%;
+      border: 0;
+    }
+    #handle:focus-visible,
+    #handle:hover {
+      outline: 1px solid #ffbe7088;
+      border-radius: 4px;
+    }
+    #handle:disabled {
+      cursor: default;
+      outline: none;
+    }
+  </style>
+  <main>
+    <canvas
+      id="view"
+      width="1280"
+      height="720"
+      aria-label="A tracked fortress crewed by four otters. Press 1–4 to change scenes, Space to pause and H for a clean view."
+    ></canvas>
+    <canvas id="hud" width="2560" height="1440" aria-hidden="true"></canvas>
+    <button
+      id="handle"
+      type="button"
+      aria-label="Replay the lever transition"
+      title="Replay the lever transition"
+    ></button>
+    <nav aria-label="Scenes">
+      <button><kbd>1</kbd>Overcast</button>
+      <button><kbd>2</kbd>Lever</button>
+      <button><kbd>3</kbd>Siege</button>
+      <button><kbd>4</kbd>Eclipse</button>
+    </nav>
+  </main>
+  <script src="paint.js"></script>
+  <script src="waste.js"></script>
+  <script src="bastion.js"></script>
+  <script src="cast.js"></script>
+  <script src="light.js"></script>
+  <script src="console.js"></script>
+  <script src="show.js"></script>
+</html>
