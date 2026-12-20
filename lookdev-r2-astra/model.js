@@ -160,17 +160,29 @@ const seen=new Set()
 function bug(i,j,a=0){
 if(seen.has(i+','+j))return
 seen.add(i+','+j);enemies.push([i,j])
-const x=i*36,y=j*36,hue=night?0x455067:0x403343
+const x=i*36,y=j*36,hue=night?0x8491a9:0x403343
 const pt=(u,v)=>[x+Math.cos(a)*u-Math.sin(a)*v,y+Math.sin(a)*u+Math.cos(a)*v]
 for(let s of [-1,1])for(let t of [-1,0,1]){
 let knee=pt(t*9,s*(10+rnd()*3))
-line(...pt(t*5,s*2),...knee,7,4,0x282331)
+line(...pt(t*5,s*2),...knee,7,4,0x464257)
 line(...knee,...pt(t*10-4,s*15),8,2.7,hue)
 }
 ball(x,y,12,25,16,0x120f18,a)
 ball(...pt(5,0),15,15,14,hue,a)
-ball(...pt(-6,0),16,13,14,0x25202c,a)
+ball(...pt(-6,0),16,13,14,0x403846,a)
 for(let s of [-1,1])disc(...pt(-10,s*3),18,1.9,0xffc578)
+}
+if(raid){
+for(let y of [top,end])lamp(right+23,y,42,84,.52)
+for(let [i,j] of crew)if(i!==1)lamp(i*36+44,j*36+5,36,63,.3)
+if(!mini)lamp(936,468,40,135,1.6,0xff5420)
+}
+if(id==='breach'){
+for(let t=0;t<33;t++){
+let u=rnd()*2-1,v=rnd()*2-1
+box(right+u*28,324+v*19,3+t*.25,4+rnd()*11,4+rnd()*9,t%2?iron:edge,rnd()*3,5)
+}
+bug(22,9,1.57);bug(22,10,-1.57)
 }
 if(raid&&!mini){
 for(let j of [3,9,13,16]){
@@ -181,7 +193,7 @@ for(let t of [-2,-1,0,1,2])if((j===9||t!==1)&&!(j===16&&t===-2))bug(26,j+t,t*.21
 bug(24,19);bug(23,20,1.57)
 for(let i of [22,23,24])bug(i,21,1.57)
 for(let i of [21,23,25])bug(i,22,1.57)
-for(let [i,j] of [[28,3],[31,2],[29,6],[35,5],[33,8],[28,10],[30,11],[34,12],[32,15],[28,17],[30,19],[36,16]])bug(i,j,(j-10)*.045)
+for(let [i,j] of [[28,3],[31,2],[29,6],[33,8],[28,10],[30,11],[32,15],[28,17],[30,19],[36,16]])bug(i,j,(j-10)*.045)
 }
 }
 }

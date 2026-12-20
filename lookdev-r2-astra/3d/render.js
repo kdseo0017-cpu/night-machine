@@ -38,7 +38,7 @@ sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.45
 scene.add(sun,sun.target)
 for(let {x,y,z,r,power,col} of m.lamps){
 const light=new T.PointLight(col,12500*power,r,2)
-light.position.set(x,-y,z);light.castShadow=true;light.shadow.mapSize.set(256,256);light.shadow.normalBias=.36
+light.position.set(x,-y,z);light.castShadow=power>=1;light.shadow.mapSize.set(256,256);light.shadow.normalBias=.36
 scene.add(light)
 }
 renderer.render(scene,camera)

@@ -57,6 +57,16 @@ path.lineTo(x+t*u,y+t*v)
 c.clip(path);glow(x,y,r,'#ff751e',power*.41);c.restore()
 }
 glow(gx,gy,55,'#ff5b0a',.72)
+function beam(x,y,a,len,w,strength){
+c.save();c.translate(x,y);c.rotate(a);c.globalCompositeOperation='lighter'
+for(let i=1;i<=14;i++){
+const g=c.createLinearGradient(0,0,len,0)
+g.addColorStop(0,'#ffdb94');g.addColorStop(.42,'#faba6b72');g.addColorStop(1,'#d58c4000')
+c.globalAlpha=strength/14
+c.fillStyle=g;c.beginPath();c.moveTo(0,-3);c.lineTo(len,-w*i/14);c.lineTo(len,w*i/14);c.lineTo(0,3);c.fill()
+}
+c.restore()
+}
 function flash(x,y,a,big){
 c.save();c.translate(x,y);c.rotate(a)
 glow(0,0,big?62:40,'#ff9229',.68)
@@ -71,14 +81,21 @@ c.restore()
 }
 if(f.raid){
 for(let [y,a] of [[top,.34],[end,-.38]]){
+beam(right+15,y,a,280,72,.52)
 flash(right+16,y,a,true)
 }
 for(let {i,x,y,c:t} of f.cells)if(t==='s'&&i===(f.mini?7:22))flash(x+30,y+5,0,false)
+if(f.id==='breach'){
+for(let i=0;i<48;i++){
+let x=right+(random()-.5)*92,y=324+(random()-.5)*43
+glow(x,y,random()*26,'#c5b49a',.14)
+}
+}
 if(!f.mini){
-let x=26*36,y=9*36
-c.beginPath();c.moveTo(404,459);c.quadraticCurveTo(640,57,x,y)
+let x=26*36,y=13*36
+c.beginPath();c.moveTo(404,459);c.quadraticCurveTo(575,24,x,y)
 c.strokeStyle='#ffc578a0';c.lineWidth=2;c.stroke()
-glow(x,y,111,'#ff590c',.75)
+glow(x,y,92,'#ff590c',.47)
 for(let i=0;i<32;i++){
 let a=random()*6.28,r=random()**2*68
 glow(x+Math.cos(a)*r,y+Math.sin(a)*r,6+random()*26,'#ff6e0e',.35)
