@@ -14,8 +14,8 @@ import { hash2 } from '../core/rng.js';
 const FLOOR_STYLE = {
   bedroom: { cells: 'wood', tint: [0.95, 0.9, 0.85], turn: false },
   lever: { cells: 'plateDark', tint: [0.95, 0.98, 1.05], turn: true },
-  med: { cells: 'tileBlue', tint: [0.5, 0.56, 0.62], turn: false },
-  corridor: { cells: 'tread', tint: [0.8, 0.8, 0.82], turn: false },
+  med: { cells: 'tileBlue', tint: [0.44, 0.49, 0.53], turn: false },
+  corridor: { cells: 'tread', tint: [0.52, 0.52, 0.54], turn: false },
   field: { cells: 'mat', tint: [1.0, 1.08, 0.95], turn: false },
   hall: { cells: 'plate', tint: [1.0, 0.94, 0.88], turn: true },
   supply: { cells: 'plateBlue', tint: [0.95, 1.0, 1.05], turn: true },
@@ -29,12 +29,13 @@ const wRect = (i) => cellRect(i, WALL_ATLAS_N, 0.012);
 const fRect = (i) => cellRect(i, FLOOR_ATLAS_N, 0.03);
 const pick = (arr, h) => arr[Math.min(arr.length - 1, Math.floor(h * arr.length))];
 
-function wallCell(x, y) {
+function wallCell(x, y, long = false) {
   const h = hash2(x, y, 71), v = hash2(x, y, 72);
-  if (h < 0.52) return pick(WALL_CELLS.plain, v);
-  if (h < 0.86) return pick(WALL_CELLS.cracked, v);
-  if (h < 0.92) return pick(WALL_CELLS.patch, v);
-  if (h < 0.955) return pick(WALL_CELLS.vent, v);
+  if (long) return h < 0.5 ? pick(WALL_CELLS.plain, v) : pick(WALL_CELLS.cracked, v);
+  if (h < 0.5) return pick(WALL_CELLS.plain, v);
+  if (h < 0.9) return pick(WALL_CELLS.cracked, v);
+  if (h < 0.94) return pick(WALL_CELLS.patch, v);
+  if (h < 0.97) return pick(WALL_CELLS.vent, v);
   return pick(WALL_CELLS.bolts, v);
 }
 
@@ -65,6 +66,7 @@ export function buildWorld(map, mats) {
 
   // ------------------------------------------------------------------ floors and walls
   const roomAcc = new Map();
+  const taken = new Set();
   let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9;
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
     const c = rows[y][x];
@@ -72,13 +74,25 @@ export function buildWorld(map, mats) {
     bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x + 1); bz0 = Math.min(bz0, y); bz1 = Math.max(bz1, y + 1);
     const h1 = hash2(x, y, 1), h2 = hash2(x, y, 2), h3 = hash2(x, y, 3), h4 = hash2(x, y, 4);
     if (isWallChar(c)) {
-      const dh = (h1 - 0.5) * 0.09, gap = 0.05 + h2 * 0.04, k = 0.8 + h3 * 0.3;
-      const tint = [k * (0.97 + (h4 - 0.5) * 0.05), k, k * (1.03 - (h4 - 0.5) * 0.05)];
-      B.wall.box(x + 0.5 + (h2 - 0.5) * 0.016, (WALL_H + dh) / 2, y + 0.5 + (h3 - 0.5) * 0.016, 1 - gap, WALL_H + dh, 1 - gap, tint, {
-        top: wRect(wallCell(x, y)), side: wRect(WALL_CELLS.side[0]), bevel: 0.09 + h1 * 0.04, rot: Math.floor(h4 * 4),
-      });
       // dark core that shows in the joints between blocks
       B.wall.box(x + 0.5, (WALL_H - 0.2) / 2, y + 0.5, 1, WALL_H - 0.2, 1, [0.13, 0.13, 0.14], { top: wRect(WALL_CELLS.side[0]), side: wRect(WALL_CELLS.side[0]) });
+      if (taken.has(`${x},${y}`)) continue;
+      // Masonry, not a grid of equal tiles: some blocks are cut two tiles long (the wall is still one tile thick).
+      const plain = (ch) => ch === '#';
+      let w = 1, d = 1;
+      if (c === '#' && h4 < 0.42) {
+        if (hash2(x, y, 9) < 0.5 && plain(tileAt(rows, x + 1, y)) && !taken.has(`${x + 1},${y}`)) w = 2;
+        else if (plain(tileAt(rows, x, y + 1)) && !taken.has(`${x},${y + 1}`)) d = 2;
+        else if (plain(tileAt(rows, x + 1, y)) && !taken.has(`${x + 1},${y}`)) w = 2;
+      }
+      if (w === 2) taken.add(`${x + 1},${y}`);
+      if (d === 2) taken.add(`${x},${y + 1}`);
+      const dh = (h1 - 0.5) * 0.1, gap = 0.05 + h2 * 0.04, k = 0.8 + h3 * 0.3;
+      const tint = [k * (0.97 + (h4 - 0.5) * 0.05), k, k * (1.03 - (h4 - 0.5) * 0.05)];
+      const rot = w === 2 ? (h2 < 0.5 ? 0 : 2) : d === 2 ? (h2 < 0.5 ? 1 : 3) : Math.floor(h4 * 4);
+      B.wall.box(x + w / 2 + (h2 - 0.5) * 0.016, (WALL_H + dh) / 2, y + d / 2 + (h3 - 0.5) * 0.016, w - gap, WALL_H + dh, d - gap, tint, {
+        top: wRect(wallCell(x, y, w + d > 2)), side: wRect(WALL_CELLS.side[0]), bevel: 0.09 + h1 * 0.04, rot,
+      });
       continue;
     }
     // floor under every inside tile

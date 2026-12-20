@@ -18,18 +18,18 @@ export const LOOK = {
   // indoor / actorSky: how much of the sky light reaches room surfaces / the crew (rooms are deep boxes).
   // groundDim: how dark the open ground reads in this tier (looks only).
   day: {
-    sky: '#cfcac4', floor: '#8c8076', hemi: 2.0,
-    sun: '#ffe6c8', sunI: 1.45, sunDir: [-0.3, 1, -0.22], shadowRadius: 3.5,
+    sky: '#cfcac4', floor: '#8c8076', hemi: 2.4,
+    sun: '#ffe6c8', sunI: 1.6, sunDir: [-0.3, 1, -0.22], shadowRadius: 3.5,
     exposure: 1.0, bloom: 0.28, vignette: 0.2, eyes: 1.4, chitin: 0,
     search: 60, searchColor: '#fff0d0', gen: [8, 3.4], genReach: 9,
-    indoor: 0.6, actorSky: 0.8, groundDim: 1.0, blast: 0.8,
+    indoor: 0.6, actorSky: 0.8, groundDim: 1.14, blast: 0.8,
   },
   night: {
     sky: '#7c9bbe', floor: '#141c2a', hemi: 2.3,
     sun: '#9db8e8', sunI: 0.012, sunDir: [0.34, 1, -0.3], shadowRadius: 2.5,
-    exposure: 1.0, bloom: 0.5, vignette: 0.34, eyes: 2.4, chitin: 0.26,
-    search: 110, searchColor: '#ffe2b0', gen: [1.7, 3.0], genReach: 4.6,
-    indoor: 0.07, actorSky: 0.85, groundDim: 0.5, blast: 1.0,
+    exposure: 1.0, bloom: 0.36, vignette: 0.34, eyes: 2.4, chitin: 0.26,
+    search: 150, searchColor: '#ffe2b0', gen: [16, 3.0], genReach: 5.8,
+    indoor: 0.1, actorSky: 0.85, groundDim: 0.5, blast: 1.0,
   },
   dark: {
     sky: '#000000', floor: '#000000', hemi: 0,
@@ -140,7 +140,7 @@ export class LightRig {
     if (info.gen) {
       const pulse = 1 + 0.1 * Math.sin(t * 5.2) + 0.05 * Math.sin(t * 13.7 + 1.3) + 0.04 * (hash2(Math.floor(t * 24), 3, 5) - 0.5);
       const combat = list.light.lever === 'down';
-      this.gen.position.set(info.gen.x, 0.5, info.gen.z);
+      this.gen.position.set(info.gen.x, 0.86, info.gen.z); // just under the (invisible) roof
       this.gen.intensity = (combat ? look.gen[0] : look.gen[1]) * pulse;
       this.gen.distance = look.genReach;
       this.genPulse = pulse;
@@ -164,7 +164,7 @@ export class LightRig {
       l.distance = reach;
       l.decay = 2;
     };
-    for (const o of list.otters) if (o.outfit === 'combat') flash(o.x + Math.cos(o.facing) * 0.95, (o.h || 0) + 0.8, o.y + Math.sin(o.facing) * 0.95, o.sinceShot ?? -1, 7.5, 2.4);
+    for (const o of list.otters) if (o.outfit === 'combat') flash(o.x + Math.cos(o.facing) * 0.95, (o.h || 0) + 0.8, o.y + Math.sin(o.facing) * 0.95, o.sinceShot ?? -1, 5, 2.4);
     for (const tu of list.turrets) {
       if (!tu.on || tu.ghost) continue;
       if (tu.kind === 'mortar') flash(tu.x + 0.5, WALL_H + 0.9, tu.y + 0.5, tu.sinceShot ?? -1, 30, 4);
@@ -175,7 +175,7 @@ export class LightRig {
       if (l) {
         l.position.set(info.gen.x, 2.4, info.gen.z);
         l.color.set('#ff9648');
-        l.intensity = (list.light.lever === 'down' ? 2.5 : 3) * this.genPulse;
+        l.intensity = (list.light.lever === 'down' ? 4.5 : 3) * this.genPulse;
         l.distance = 3.4;
         l.decay = 2;
       }
@@ -220,7 +220,7 @@ export class LightRig {
       s.position.set(f.cx, f.h, f.cz + 0.02);
       s.target.position.set(f.cx, 0, f.cz);
       s.color.set('#ffd9b0');
-      s.intensity = (list.light.tier === 'day' ? 1.34 : 1.35) * f.h * f.h; // candela so that the floor gets ~1.35 lux-ish
+      s.intensity = (list.light.tier === 'day' ? 1.8 : 1.35) * f.h * f.h; // candela so that the floor gets ~1.35 lux-ish
       s.angle = Math.atan(f.r / f.h);
       s.penumbra = 0;
       s.distance = 0;

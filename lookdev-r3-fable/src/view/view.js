@@ -70,12 +70,12 @@ export class View {
     const m = this.mats.m, lit = list.light.rooms === 'lit', combat = list.light.lever === 'down';
     if (this.world.roof) this.world.roof.visible = !lit;
     m.glowRoom.color.setScalar(lit ? 1 : 0.0);
-    m.glowGen.color.setScalar((combat ? 1.25 : 0.6) * (this.rig.genPulse ?? 1));
+    m.glowGen.color.setScalar((combat ? 1.0 : 0.6) * (this.rig.genPulse ?? 1));
     m.glowHead.color.setScalar(list.light.headlights ? 1 : 0.0);
     m.glowTail.color.setScalar(list.machine.moving ? 1 : 0.0);
     m.glowLeverUp.color.setScalar(combat ? 0.02 : 1);
     m.glowLeverDown.color.setScalar(combat ? 1 : 0.02);
-    m.cable.emissiveIntensity = list.light.power ? 0.4 : 0;
+    m.cable.emissiveIntensity = list.light.power ? 0.3 : 0;
     this.mats.tx.pulse.offset.x = -((list.time * 0.55) % 1);
     m.chitin.emissiveIntensity = look.chitin;
     // sky share per surface class (uniforms only, no shader change)

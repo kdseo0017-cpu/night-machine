@@ -176,15 +176,15 @@ function monsterEyes() {
   return b.geometry({ colors: false });
 }
 
-const T_STEEL = lin('#575d63'), T_DARK = lin('#2c3035'), T_LIGHT = lin('#878d92'), T_PAINT = lin('#6b5a2c');
+const T_STEEL = lin('#7d848b'), T_DARK = lin('#3a3f45'), T_LIGHT = lin('#aab0b5'), T_PAINT = lin('#a5852e');
 
 function turretBase() {
   const b = new Mesher(1.2);
-  b.cyl(0, 0.045, 0, 0.45, 0.09, 8, T_DARK, { turn: Math.PI / 8, colTop: mul(T_DARK, 1.3), smooth: false });
-  b.cyl(0, 0.115, 0, 0.3, 0.05, 12, T_STEEL, { colTop: T_DARK });
+  b.cyl(0, 0.045, 0, 0.4, 0.09, 8, T_STEEL, { turn: Math.PI / 8, colTop: T_STEEL, smooth: false });
+  b.cyl(0, 0.115, 0, 0.31, 0.05, 12, T_DARK, { colTop: T_DARK });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    b.cyl(Math.cos(a) * 0.38, 0.1, Math.sin(a) * 0.38, 0.03, 0.03, 6, T_LIGHT);
+    b.cyl(Math.cos(a) * 0.345, 0.1, Math.sin(a) * 0.345, 0.03, 0.03, 6, T_LIGHT);
   }
   return b.geometry();
 }
@@ -193,8 +193,8 @@ function turretHead() {
   const b = new Mesher(1.2);
   b.box(-0.04, 0.26, 0, 0.42, 0.24, 0.4, T_STEEL, { bevel: 0.07 });
   b.box(0.17, 0.25, 0, 0.12, 0.2, 0.44, T_DARK, { bevel: 0.04 });
-  b.box(-0.12, 0.385, 0, 0.18, 0.02, 0.2, T_LIGHT, { bevel: 0.01 });
-  b.box(-0.2, 0.33, 0, 0.1, 0.1, 0.3, T_PAINT, { bevel: 0.02 });
+  b.cyl(-0.08, 0.395, 0, 0.11, 0.03, 10, T_LIGHT, { colTop: T_LIGHT });
+  b.box(-0.215, 0.33, 0, 0.09, 0.115, 0.36, T_PAINT, { bevel: 0.02 });
   for (const s of [-1, 1]) {
     b.cyl(0.34, 0.25, s * 0.085, 0.04, 0.3, 8, T_DARK, { axis: 'x' });
     b.cyl(0.47, 0.25, s * 0.085, 0.05, 0.05, 8, mul(T_DARK, 0.7), { axis: 'x' });
@@ -211,7 +211,7 @@ function turretLens() {
   return b.geometry({ colors: false });
 }
 
-const M_GREEN = lin('#3f4a3c'), M_DARK = lin('#22262a');
+const M_GREEN = lin('#58664f'), M_DARK = lin('#30353a');
 
 function mortarBase() {
   const b = new Mesher(1.2);
@@ -246,7 +246,7 @@ function leverArm() {
 
 function treadPlate() {
   // one link of the track: a worn steel shoe with two grouser bars and bolt heads
-  const b = new Mesher(), c = lin('#474a4e');
+  const b = new Mesher(), c = lin('#565a5f');
   b.box(0, 0.025, 0, 1, 0.05, 0.4, c, { bevel: 0.02 });
   b.box(0, 0.07, -0.1, 0.96, 0.04, 0.07, mul(c, 1.45), { bevel: 0.012 });
   b.box(0, 0.07, 0.1, 0.96, 0.04, 0.07, mul(c, 1.3), { bevel: 0.012 });
@@ -328,7 +328,7 @@ export class Actors {
 
   otter(o) {
     const b = this.b, combat = o.outfit === 'combat', yaw = -o.facing, t = o.phase || 0;
-    const S = 1.12, y0 = o.h || 0;
+    const S = 1.2, y0 = o.h || 0;
     const tint = FUR_TINTS[(o.id || 0) % FUR_TINTS.length];
     let bob = Math.sin(t * 2.2) * 0.006, lean = 0, kick = 0, headPitch = 0, headYaw = 0;
     let armL = { yaw: 0.5, pitch: 0.9 }, armR = { yaw: -0.5, pitch: 0.9 }; // hanging down at the sides
@@ -440,7 +440,7 @@ export class Actors {
     const head = mat(_m, x - Math.cos(tu.aim) * kick, y + 0.04, z - Math.sin(tu.aim) * kick, -tu.aim);
     b.tHead.put(head, tint);
     const on = tu.on ? 3.2 : 0.03;
-    this.eyeColor.setRGB(0.8 * on, 0.9 * on, 1.0 * on);
+    this.eyeColor.setRGB(1.0 * on, 0.86 * on, 0.62 * on);
     b.tLens.put(head, this.eyeColor);
   }
 }
