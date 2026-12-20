@@ -48,7 +48,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — the colony clock freezes during combat.** *(Narrowed later the same day: the clock freezes only while the lever is down and a raid is active. See "2026-12-19 (later) — lever and dark era".)*
 - **Leaning — what pauses and what keeps running.** The director's split is not final.
   - Paused: physiology, routine and domestic work. That covers food spoilage, bed healing, routine mood changes, day and weather timers (the weather effects already in place stay), construction, hauling, cooking and research. Mood changes only from combat events.
-  - Real time: first aid, door use, ammo and fuel resupply, carrying the wounded, and combat actions.
+  - Real time: first aid, door use, ammo and fuel resupply, carrying the wounded, and combat actions. *(Changed 2026-12-20: nothing uses ammo now — turrets run on power and otters' guns need none — so only fuel resupply is left here. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
 - **Decided — no repair and no new construction during combat.**
   - First aid during combat only stops bleeding and keeps a crew member alive. Health comes back only in bed.
   - Orders can be given at any time; the work happens after combat.
@@ -133,7 +133,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - Whether the colony clock freezes when the lever is down while no raid is active. *(Decided later the same day; see "2026-12-19 (later) — lever and dark era".)*
 - What happens to monsters still chasing when the dark era starts. *(Decided later the same day; see "2026-12-19 (later) — lever and dark era".)*
 - Since a chase is peacetime and repair works during it, the crew's repair speed against a monster's wall damage now decides whether a raid can be dragged out forever. This is to be settled with monster behavior. *(Changed 2026-12-20: decided — one otter repairs at 0.75× one monster's wall damage, one otter per wall tile. See "2026-12-20 — monster lab round 1: repair, melee, breaches, dark era".)*
-- Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these. *(Turret operation was decided later the same day: automatic. See "2026-12-19 (later) — armed otters, turrets on their own, working title".)* *(Changed 2026-12-20: turret ammo is decided — turrets use power only, with no ammo, now and later. Darkness and searchlights stay open. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
+- Whether darkness affects combat rules (searchlights). Turret operation (automatic or crewed) and ammo. Mortars and sniper turrets come after these. *(Turret operation was decided later the same day: automatic. See "2026-12-19 (later) — armed otters, turrets on their own, working title".)* *(Changed 2026-12-20: turret ammo is decided — turrets use power only, with no ammo, now and later. Darkness and searchlights stay open. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)* *(Changed later on 2026-12-20: darkness is decided too — no rule effect in the MVP, and searchlights are for looks only. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
 
 ## 2026-12-19 (later) — lever and dark era
 
@@ -251,7 +251,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - Whether a new raid can start while one is active.
 - Monster behavior (targets outside and inside), monster-to-machine and monster-to-otter speed, spawn distance, and an indoor-defense rerun of the lab with otter fire. *(Changed 2026-12-20: behavior, speeds and alarm-to-contact decided; the rerun with otter fire stays open.)*
 - How long one gear swap takes (needed for the alarm-to-contact time). *(Changed 2026-12-20: 4 s.)*
-- Where turret items and ammo are stored (heritage question 6). *(Changed 2026-12-20: turrets have no ammo. Where turret items are stored stays open with heritage question 6; whether otters' guns use ammo is a separate open question. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
+- Where turret items and ammo are stored (heritage question 6). *(Changed 2026-12-20: turrets have no ammo. Where turret items are stored stays open with heritage question 6; whether otters' guns use ammo is a separate open question. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)* *(Changed later on 2026-12-20: otters' guns have no ammo either, so only where turret items are stored stays open. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
 
 ## 2026-12-20 — base grid answers
 - **Decided — tiles that are not part of the machine cannot be entered by otters and count as outside for room checks.** Monster movement is decided separately.
@@ -262,12 +262,12 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — a door closes 0.6 s after an otter passes** (inside the decided 0.5–0.8 s). The value goes into the config when otter movement is built.
 - **Decided — every passable tile costs the same to cross for now.** Whether doors or rubble slow movers is decided with indoor-defense tuning, when it starts to matter. (The old game used door ×0.7 and built floor ×1.1.)
 - **Decided — the starting layout and map size are decided with heritage question 6 (rooms and storage),** before the domestic systems and the 7-day gate need them. Until then, tests use the monster lab's 9×9 deck.
-- **Decided — how monsters move on the grid is decided with monster behavior tuning.**
+- **Decided — how monsters move on the grid is decided with monster behavior tuning.** *(Changed 2026-12-20: decided — 8 directions on the grid, with a flow field. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
 - **Decided — the four readings from the PR #1 review (MAP-R11 to MAP-R14).**
   - A door's lock and its open/closed state are independent.
   - Locking is instant and remote (a click on the door).
   - Rooms connect only through shared edges, so walls that touch only at a corner still close a room.
-  - Movement has 4 directions, no diagonals.
+  - Movement has 4 directions, no diagonals. *(Changed 2026-12-20: monsters and otters now walk in 8 directions. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
 
 ## 2026-12-20 — monster behavior, speed, alarm, gear swap
 
@@ -284,7 +284,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Alarm and preparation
 - **Decided — about 30 s from alarm to contact for a machine standing still.** That is one game hour; the lab's 90 tiles at 3 tiles/s gave 28 s.
-  - The config stores the time. The spawn distance is derived from it and the monster speed, so changing the monster speed keeps the preparation time.
+  - The config stores the time. The spawn distance is derived from it and the monster speed, so changing the monster speed keeps the preparation time. *(Refined 2026-12-20: the distance is walking cost, so monsters start on a line exactly 30 s of walking away. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
 - **Decided — in the MVP the alarm shows only the direction the monsters come from (an arrow).**
   - The number and kinds of monsters are decided with radar research (heritage question 5).
   - So is the old game's 24-hour advance notice.
@@ -363,8 +363,8 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Trade-off accepted: the MVP has no scenes of otters running with ammo crates. A combat choice that stays is, for example, "shoot from a step, or carry a wounded crewmate".
 
 ### Open
-- **Open — whether otters' personal guns use ammo:** (a) no ammo, as in RimWorld; (b) ammo refilled from storage. Ops proposed (a): guns come with the combat gear set from the rack (12-20), and separate ammo would add rack and storage rules. The director has not answered yet.
-  - v2.0 had shared ammo types (standard and armor-piercing rounds). They are looked at again when gun types grow (heritage question 5).
+- **Open — whether otters' personal guns use ammo:** (a) no ammo, as in RimWorld; (b) ammo refilled from storage. Ops proposed (a): guns come with the combat gear set from the rack (12-20), and separate ammo would add rack and storage rules. The director has not answered yet. *(Changed 2026-12-20: decided — no ammo. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
+  - v2.0 had shared ammo types (standard and armor-piercing rounds). They are looked at again when gun types grow (heritage question 5). *(Changed 2026-12-20: ammo types are not used; gun tiers and gun attachments cover that role later. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
 
 ### Monster numbers
 - **Leaning — many more monsters, each one weaker.**
@@ -375,3 +375,38 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 ### Look-dev
 - **Note — the next look-dev round shows three scenes:** a day raid, a night raid, and domestic life during the dark era. The director picks the references and the direction before any prompt is written.
   - The earlier mockups (branches claude/lookdev-v0 and astra/peak-lookdev) are left as they are. The look is still not chosen.
+
+## 2026-12-20 — walking directions, otter gun ammo, darkness
+
+### Walking directions
+- **Decided — monsters and otters walk in 8 directions on the grid.** The director set the condition: if a few tricks make natural movement almost free, go natural; otherwise keep 4 directions. Ops judged 8 directions on the grid almost free, and the director approved recording it.
+  - A diagonal step is allowed only when both side tiles are passable. So walls that touch only at a corner still close a room for movement too (MAP-R13), and nobody enters a door diagonally, since the tiles beside a door are wall.
+  - Step costs are whole numbers: 10 for a straight step and 14 for a diagonal one, so replays stay exact. At 3 tiles/s and 30 ticks/s, a straight step takes 10 ticks and a diagonal step 14.
+  - "Every passable tile costs the same to cross for now" (12-20) still holds. A diagonal step takes longer only because it is longer.
+  - Ties between equally good steps are broken in a fixed order and by the seed. The existing determinism check over 8 seeds catches drift.
+- **Decided — fully free movement is not used.** Movement that is not tied to tiles (positions with decimals, monsters steering around and pushing each other) risks replays that drift between computers, needs collision handling, and clashes with "one monster stands in a tile".
+- **Decided — three tricks make crowds move naturally.**
+  - A flow field: every tile holds the walking cost to the nearest free strike spot, computed once, and each monster steps toward lower numbers, like water running downhill. Hundreds of monsters cost one computation. When a spot fills, the field changes and the crowd splits toward the next spots. Monsters inside use a field toward the nearest otter.
+  - Small seeded differences per monster: speed, start time, and the choice between equally good steps. Crowds spread like a wave instead of moving as one body, and replays stay the same.
+  - Smoothing in the drawing only: the path between tiles is drawn as a curve, with a slight body sway. The simulation is not affected.
+- **Decided — otters use the same 8 directions.** There are only a few otters, so they need no flow field; the current pathfinding gains diagonal steps. This changes the 12-20 reading MAP-R14 ("movement has 4 directions, no diagonals").
+  - The code (pathfinding rule PTH-01) and the MAP-R14 note in docs/OPEN_QUESTIONS.md still say 4 directions. They change when monster movement is built.
+- **Decided — the 30 s from alarm to contact is measured in walking cost.** Monsters start on the line that is exactly 30 s of walking away, on the side the alarm points to, instead of on a circle.
+- *Claude's reading (shown to the director with the verdict):* "one monster stands in a tile" applies to monsters standing still (striking or waiting). While walking, monsters may pass through each other, so crowds do not jam in narrow places and no tile-reservation logic is needed. Monsters cannot pass through a tile an otter stands in.
+- *Claude's handling:* speed differences only go slower, so the fastest monster's first contact keeps the 30 s.
+
+### Crowds and wall breaking
+- **Leaning (the director's principle) — more monsters break walls faster, but not in direct proportion.**
+- **Open — how.** With one monster per facing tile, many weak monsters would end up standing in line at the wall, which looks strange and lowers the tension (the director). Being discussed.
+
+### Otter gun ammo
+- **Decided — otters' personal guns use no ammo either.** This answers the open line in "2026-12-20 — strike spots, firing steps, turret power, swarm".
+  - Ammo tiers such as v2.0's standard and armor-piercing rounds are not used. Gun tiers and gun attachments are to cover that role later (the director).
+
+### Darkness
+- **Decided — in the MVP, darkness has no rule effect.**
+  - Searchlights are for looks only: a light on each turret that follows its target. They are not built separately, and they change neither power use nor accuracy.
+  - *Claude's reading (shown to the director with the proposal):* the same answer closes system catalog questions Q73 (a work penalty in dark rooms) and Q112 (a penalty in rooms darkened by the lever): no penalty.
+  - The director said "in the MVP"; after the MVP is not decided.
+  - So a night raid is no harder by the rules than a day raid. Night tension comes from the look and the sound.
+  - Whether the dark-era forward lights reveal obstacles stays open, to be settled with movement and terrain (12-20).
