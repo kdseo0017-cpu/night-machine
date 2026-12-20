@@ -97,8 +97,8 @@ function muzzle(b,x,y,z,p){
   b.put('quad','halo',hot(0xff8e2c,p*1.8),x+.1,y,z+.22,1.65,1.65,1)
   b.line('ember',c,x+.73,y,z,x+1.3+.8*p,y,z,.022)
 }
-export function gun(b,{x,y,a,kind,active,flash}){
-  b.local(x,y,.844,a,()=>{
+export function gun(b,{x,y,a,kind,active,flash,preview=false}){
+  b.local(x,y,preview?0:.844,a,()=>{
     const mortar=kind==='M'
     b.put('drum','iron',0x282326,0,0,.06,.988,.988,.121)
     b.put('drum','iron',0xbe925e,0,0,.13,.886,.886,.075)

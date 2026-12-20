@@ -29,9 +29,9 @@ export class Batch {
   reset(){
     for(const bin of this.bins.values())bin.count=0
   }
-  local(x,y,z,a,draw){
+  local(x,y,z,a,draw,scale=1){
     const parent=this.frame
-    this.frame=new T.Matrix4().makeRotationZ(-a).setPosition(x,-y,z).premultiply(parent)
+    this.frame=new T.Matrix4().makeRotationZ(-a).scale(s.setScalar(scale)).setPosition(x,-y,z).premultiply(parent)
     draw()
     this.frame=parent
   }

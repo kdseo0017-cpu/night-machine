@@ -1,3 +1,4 @@
+import {placement} from "./visibility.js"
 // All coordinates are cell centres. x east, y south, z up. One unit = one cell.
 const fortress = [
   '          #####         ',
@@ -65,8 +66,9 @@ export function script(name, breach, count) {
     ['vent',13.77,14.28],['vent',12.09,18],['vent',9.21,11.63],['vent',2.21,15.31]
   ].map(([kind,x,y,q=0])=>({kind,x,y,a:q*Math.PI/2}))
   const layout={map,bulbs,decor,headlights:light==='dark'?[3,20]:[],vents:small?[]:[3,20],
-    armed:leverDown||chase,light,leverDown,cx,cy,focusX:cx+(small?0:leverDown?3.5:0),
+    centerY:cy+(chase?1.64:0),armed:leverDown||chase,light,leverDown,cx,cy,focusX:cx+(small?0:leverDown?3.5:0),
     floors:floors(map,small),tracks,generator,lines,hole}
+  if(preview)layout.preview=name==="placeA"?placement(map,23,9,8):placement(map,5,4,8)
   const plan=raidPlan(small,chase)
   const entering=hole?2:0
   const extra=count===200&&name==='night'?200-plan.length-entering:small?6:chase?14:13
@@ -80,7 +82,7 @@ export function script(name, breach, count) {
     if(hole){
       // Two nearby attackers take the gap. Other groups retain their targets.
       for(const s of [-1,1]){
-        const path=Math.min(4,Math.max(0,t-(s<0?0:.55))*2.56)
+        const path=Math.min(4,(t-(s<0?0:.55))*2.56)
         const inside=path>=3
         const wait=t-(s<0?0:.55)-4/2.56
         monsters.push({x:25-Math.min(path,3),y:9+s*Math.max(0,path-3),stride:Math.sin(t*12+s),
@@ -146,7 +148,7 @@ const fract=x=>x-Math.floor(x)
 const pulse=(t,period,width)=>Math.max(0,1-fract(t/period)*period/width)
 function crowd(plan,t,extra,chase,small){
   const members=plan.map(({x,y,south,arrival,depth},i)=>{
-    const before=Math.max(0,arrival-t)
+    const before=chase?0:Math.max(0,arrival-t)
     const hit=depth===0&&t>=arrival+.3?pulse(t-arrival-.3,.86,.21):0
     const stride=Math.sin(t*13+i*2.13)
     const offset=before*2.7
@@ -156,13 +158,13 @@ function crowd(plan,t,extra,chase,small){
   })
   for(let i=0;i<extra;i++){
     const lane=i%21,rank=Math.floor(i/21),n=Math.ceil((extra-lane)/21)
-    const offset=fract(.013+lane*.618+Math.sin(lane*93.8)*.373+rank/n-(t-12)*(chase?.53:.198))
+    const offset=fract(.013+lane*.618+Math.sin(lane*93.8)*.373+rank/n-(t-12)*(chase?.59:.198))
     const stride=Math.sin(t*14+lane*1.3+rank*2.5)
     const drift=.222*Math.sin(i*147.77+t*2.3)
     const stagger=n>1?.249*Math.sin(rank*28.13+lane*6.33+t*1.4):0
     const y=small?lane:((lane*8+4)%21)
     members.push({x:chase?y+1:(small?12:27)+offset*(n>1?13:10)+stagger+Math.max(0,2.96-t)*2.7,
-      y:chase?23+offset*2.8:y+drift,a:(chase?-Math.PI/2:Math.PI)+drift*1.24,state:'walk',stride,hit:0,push:0})
+      y:chase?23+offset*2.52:y+drift,a:(chase?-Math.PI/2:Math.PI)+drift*1.24,state:'walk',stride,hit:0,push:0})
   }
   return members
 }

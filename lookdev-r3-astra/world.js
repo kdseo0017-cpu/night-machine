@@ -1,3 +1,4 @@
+import {preview} from "./preview.js"
 import {trim} from './rooms.js'
 import {Batch} from './batch.js'
 import {surfaces} from './surfaces.js'
@@ -17,6 +18,7 @@ export function createWorld(scene,layout){
   fittings(deck,layout)
   trim(deck,layout)
   if(layout.leverDown)tracks(deck,{layout,travel:0})
+  if(layout.preview)preview(scene,deck,layout.preview)
   deck.upload()
   return function update(frame){
     motion.reset()

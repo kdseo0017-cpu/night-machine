@@ -11,7 +11,7 @@ const tilt=T.MathUtils.degToRad(query.get('tilt')==='75'?75:90)
 const at=script(name,breach,Number(query.get('count')))
 const {layout}=at(0)
 const scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
-const {focusX,cy}=layout
+const {focusX,centerY:cy}=layout
 camera.position.set(focusX,-cy-45*Math.cos(tilt),45*Math.sin(tilt))
 camera.lookAt(focusX,-cy,0)
 const renderer=new T.WebGLRenderer({antialias:false})

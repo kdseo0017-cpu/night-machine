@@ -115,9 +115,9 @@ function stock(kind){
 }
 
 // Attenuate only the sky contribution inside the cutaway. Local lights remain physical.
-function finish(options,sky=1,atlas=false){
+function finish(options,sky=1,atlas=false,shield=false){
   const mat=new T.MeshStandardMaterial(options)
-  mat.customProgramCacheKey=()=>sky+'_'+atlas
+  mat.customProgramCacheKey=()=>sky+'_'+atlas+'_'+shield
   mat.onBeforeCompile=shader=>{
     if(atlas)shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
@@ -125,7 +125,7 @@ function finish(options,sky=1,atlas=false){
       vMapUv=(uv*.994+.003+off)*.25;
       vNormalMapUv=vMapUv;`)
     const direct=T.ShaderChunk.lights_fragment_begin
-      .replace('NUM_POINT_LIGHTS > 0',sky===0?'0':'NUM_POINT_LIGHTS > 0')
+      .replace('NUM_POINT_LIGHTS > 0',shield?'0':'NUM_POINT_LIGHTS > 0')
       .replace('getDirectionalLightInfo( directionalLight, directLight );',
         'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= '+sky.toFixed(4)+';')
     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',
@@ -134,11 +134,11 @@ function finish(options,sky=1,atlas=false){
   return mat
 }
 export function surfaces({light,leverDown}){
-  const sky=leverDown?(light==='day'?.52:.405):1
+  const sky=leverDown?(light==='day'?.52:.405):light==='night'?2.5:1
   const daylight=light!=='night'
   const wear=stock('wear')
   const mats={
-    earth:finish({...stock('earth'),color:daylight?0x83756b:0x7c777a,roughness:.94},light==='dark'?0:1),
+    earth:finish({...stock('earth'),color:daylight?0x83756b:0x7c777a,roughness:.94},light==='dark'?0:1,false,!leverDown),
     wall:finish({...stock('wall'),roughness:.52,metalness:.21},1,true),
     plate:finish({...stock('plate'),roughness:.69,metalness:.27},sky,true),
     wood:finish({...stock('wood'),roughness:.86},sky,true),
