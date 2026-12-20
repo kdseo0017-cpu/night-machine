@@ -307,3 +307,28 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — partly damaged buildings do not heal on their own.** Otters repair them without materials, as non-combat work, at the decided speed (0.75× one monster's wall damage, one otter per tile).
   - The 2026-12-19 words "heal with time only, no materials" meant "no materials".
   - This was raised by system catalog v0.1, question Q82.
+
+## 2026-12-20 — monster size and light tiers
+
+Answers given while reviewing the look mockups (branch claude/lookdev-v0). The look itself is not chosen yet.
+
+### Monster size
+- **Decided — the MVP monster fits inside one tile, about the size of an otter.** Its drawing matches its one-tile footprint in the simulation.
+  - Reason (director): this monster will likely be the game's most basic enemy, so it starts small. A crowd of them reads as pressure, and larger monsters added later can stand clearly apart.
+  - Medium and large monsters, with footprints larger than one tile, come later. Not in the MVP.
+- **Open — the monster's look.** The current insect-like design is a rough placeholder and may change.
+
+### Light tiers
+- **Name — the light era** is every part of the cycle outside the dark era. It has day and night, since the moon turns once every 24 hours.
+- **Decided — three light tiers.** They set how each period looks; they change no game rule.
+  - Light era, day: dim, overcast natural light over a grey-brown waste. Rooms are lit in peacetime.
+  - Light era, night: a deep navy black, almost black, with a faint glow reflected from the parent planet. Searchlights and muzzle flashes reach far and sharp. During a raid (lever down), the rooms inside are dark and only the generator glows.
+  - Dark era: pure black (#000000). Light is eaten by the dark a few tiles out. The machine is running with the lever up, so its rooms are lit and warm.
+  - Director's summary: "pure black + light that gets eaten + a warm base."
+  - Source: a conversation the director had with Gemini; the director agreed to its three-tier setting.
+  - *Claude's reading:* this picks the option with a faint glow at night and none in the dark era. Claude had recommended keeping nights pure black and telling the two apart only by how far light reaches.
+  - Starting values, to be tuned when the art is made: the night color is about #04070D, and light in the dark era ends about 3–4 tiles out.
+- **Decided — while moving in the dark era, the machine shows forward lights, and the dark eats them after a few tiles.** For now they are only for looks; lights still do not protect.
+- **Open — whether the dark-era forward lights reveal obstacles.** Gemini suggested rocks that show up only at the edge of the eaten light. That would make light part of the rules, against "no light-based mechanics" ("2026-12-18 — tone and threats"). To be settled with movement and terrain.
+- **Note — raids stay random, by day or by night** ("2026-12-18 — concept"). The night tier shows how a night raid looks. A day raid's look has not been tested yet.
+- **Later, with the art and sound overhaul (not in the MVP) — a sound switch at the eclipse.** When the dark era begins, outside sounds stop at once, leaving only the engine, the tracks and a low rumble.
