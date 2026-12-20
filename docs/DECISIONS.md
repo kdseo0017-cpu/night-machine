@@ -59,10 +59,10 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Turrets, walls, doors, wrecks
 - **Decided — turrets.**
-  - Turrets are crafted at the workbench and built on top of walls. Attaching and detaching them costs no materials.
+  - Turrets are crafted at the workbench and built on top of walls. Attaching and detaching them costs no materials. *(Refined 2026-12-20: this holds for every turret kind, the mortar included; turrets are never built on floor tiles. See "2026-12-20 — mortar placement, aim and blast; placement preview".)*
   - A turret sees out from anywhere in its own tile: on a straight wall it sees 180° outward and 180° inward, and on a corner it sees 270° outward.
   - Turrets on lone single-wall pillars are allowed.
-- **Decided — range display.** Only tiles that are in range and actually visible are painted, along tile edges. Hidden tiles are hatched.
+- **Decided — range display.** Only tiles that are in range and actually visible are painted, along tile edges. Hidden tiles are hatched. *(Refined 2026-12-20: while a turret is being placed, the painted area has a white edge that fades inward, and the tile it will take shows green or red. See "2026-12-20 — mortar placement, aim and blast; placement preview".)*
 - **Decided — hit order is walls first.** When a wall falls, the turret on it drops and is wrecked in place.
 - **Decided — every destroyed building becomes a wreck, not removed.** A wreck:
   - is passable floor rubble;
@@ -434,4 +434,31 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Like every turret, it uses power only.
   - The sniper turret comes later, when larger monsters give it a reason to exist (from ops' proposal).
   - *Claude's reading:* the other kinds the director named on 12-18 (incendiary, EMP, buff and so on) and turret tiers also come after the MVP.
-  - Open, to be asked next: whether the mortar stands on a wall like other turrets or on the floor inside, since it fires over walls; what it aims at when it cannot see over a wall itself; and whether its blast hurts the machine's own walls and otters. Its range, minimum range, blast size and power use are numbers for the lab.
+  - Open, to be asked next: whether the mortar stands on a wall like other turrets or on the floor inside, since it fires over walls; what it aims at when it cannot see over a wall itself; and whether its blast hurts the machine's own walls and otters. Its range, minimum range, blast size and power use are numbers for the lab. *(Changed 2026-12-20: decided — walls only, shared sight, and the blast hurts monsters only. The numbers stay open for the lab. See "2026-12-20 — mortar placement, aim and blast; placement preview".)*
+
+## 2026-12-20 — mortar placement, aim and blast; placement preview
+
+### Where turrets stand
+- **Decided — every turret, the mortar included, is built only on walls:** outer walls, inside walls and lone pillars, as decided on 2026-12-19. Turrets are never built on floor tiles.
+  - Rejected: (b) walls and floors both (the director's first idea).
+  - Rejected: ops' convenience "placing a turret on a floor tile builds a pillar there first". There is no automatic wall or pillar building for turrets (the director).
+  - *Claude's reading (shown to the director with the proposal):* the mortar's natural spot is an inside wall or a pillar, since it cannot hit close targets and crowds cling to the outer walls. Its shells fly over rooms wherever it stands, because a mortar on an outer wall also arcs over the inside to reach crowds at other walls. This weighs against the 2026-12-19 wish that the inside feel safe and cozy while the walls hold; the director chose walls only after seeing it.
+
+### Placement preview
+- **Decided — while a turret is being placed, before it is built:**
+  - its range is shown with a white edge that fades to transparent toward the inside (the director's reference: the range outline RimWorld shows while a pillar is being placed);
+  - the tile the turret will take is marked under it, green where it can be built and red where it cannot, for example on a floor tile (the director's reference: building placement in Clash of Clans' base editing).
+  - This makes the director's earlier idea concrete: beginners see the range before placing, so a basic turret placed inside a room shows at once that walls block everything.
+  - *Claude's reading:* the 2026-12-19 range display still decides what is painted (only tiles in range and actually visible, along tile edges, with hidden tiles hatched). The white edge fading inward is how that painted area looks.
+
+### Mortar aim
+- **Decided — shared sight (ops' option (a)).** The mortar fires at monsters inside its range, and beyond its minimum range, that any of the machine's turrets or otters can see. Basic turrets still fire only at what they see themselves.
+  - Rejected: (b) the mortar's own sight only.
+  - Reasons (from ops' proposal): with its own sight only, a mortar inside would see nothing outside and be useless; guarding the "eyes" becomes part of the defense, since a side whose outer turret has fallen and whose firing steps are empty cannot be seen by the mortar; and it is a common pattern (StarCraft II's siege tank outranges its own sight and needs others to spot for it).
+  - Darkness has no rule effect in the MVP (2026-12-20), so the mortar sees the same at night as by day.
+  - *Claude's handling (starting values for the lab, shown to the director):* the mortar aims at the tile where its blast catches the most monsters. Its range display paints only the ring between its minimum and maximum range, and hatches tiles that nobody can see at that moment (the 2026-12-19 rule adapted to shared sight).
+
+### Mortar blast
+- **Decided — the mortar's blast hurts monsters only.** The machine's walls, doors and otters take no damage from it.
+  - *Claude's reading (shown to the director):* shells that land inside rooms do not hurt furniture or facilities either.
+- Open, for the next lab round: the mortar's range, minimum range, blast size, power use and firing interval.
