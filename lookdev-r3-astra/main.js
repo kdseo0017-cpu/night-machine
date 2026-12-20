@@ -1,3 +1,4 @@
+import {optics} from './optics.js'
 import * as T from 'three'
 import {chapters,script} from './script.js'
 import {createWorld} from './world.js'
@@ -13,8 +14,11 @@ const scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
 const {focusX,cy}=layout
 camera.position.set(focusX,-cy-45*Math.cos(tilt),45*Math.sin(tilt))
 camera.lookAt(focusX,-cy,0)
-const renderer=new T.WebGLRenderer({antialias:true})
+const renderer=new T.WebGLRenderer({antialias:false})
 renderer.info.autoReset=false
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFSoftShadowMap
+const render=optics(renderer)
 document.body.append(renderer.domElement)
 function resize(){
   const h=Math.max(14.8,22*innerHeight/innerWidth),w=h*innerWidth/innerHeight
@@ -55,7 +59,7 @@ function draw(ms){
   time=frozen?Math.max(0,Number(query.get('t'))||0):(ms-start)/1000
   update(at(time))
   renderer.info.reset()
-  renderer.render(scene,camera)
+  render(scene,camera)
   api.ready=true
   frames++
   if(!stats.hidden&&(ms-last>=500||ms===start)){

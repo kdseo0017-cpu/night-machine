@@ -1,24 +1,29 @@
-import * as T from 'three'
 import {Batch} from './batch.js'
+import {surfaces} from './surfaces.js'
+import {ground} from './terrain.js'
+import {hull,tracks} from './machine.js'
+import {otter,crawler,gun} from './actors.js'
+import {halo,beam,shell} from './effects.js'
+import {rig} from './lighting.js'
 
 export function createWorld(scene,layout){
-  const {map,light,cx,cy}=layout
-  const materials={iron:new T.MeshStandardMaterial({metalness:.2,roughness:.7})}
+  const materials={...surfaces(layout),halo,beam}
   const deck=new Batch(scene,materials,'deck')
   const motion=new Batch(scene,materials,'motion')
-  scene.add(new T.HemisphereLight(0xb9cdee,0x433832,light==='day'?1:.2))
-  const sun=new T.DirectionalLight(0xffeed0,light==='day'?2:.2)
-  sun.position.set(-10,6,13)
-  scene.add(sun)
-  map.forEach((row,y)=>[...row].forEach((k,x)=>{
-    if(k===' ')return
-    if('#TDM'.includes(k))deck.put('bevel','iron',0x89827d,x,y,.4,.965,.965,.8)
-    else deck.put('box','iron',0x594840,x,y,-.1,.98,.98,.2)
-  }))
+  const move=ground(scene,materials,layout)
+  const light=rig(scene,layout)
+  hull(deck,layout)
+  if(layout.leverDown)tracks(deck,{layout,travel:0})
   deck.upload()
-  return function update({t}){
+  return function update(frame){
     motion.reset()
-    motion.put('drum','iron',0xd58440,cx,cy,.6,2,2,1,t)
+    move(frame.travel)
+    if(!layout.leverDown)tracks(motion,frame)
+    for(const m of frame.monsters)crawler(motion,m)
+    for(const o of frame.crew)otter(motion,o)
+    for(const g of frame.guns)gun(motion,g)
+    if(frame.mortar)shell(motion,frame.mortar)
+    light(motion,frame)
     motion.upload()
   }
 }
