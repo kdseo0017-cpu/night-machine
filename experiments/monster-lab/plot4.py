@@ -208,7 +208,126 @@ def q1():
         q1_scenes()
 
 
-QUESTIONS = {"q1": q1}
+# ---------------------------------------------------------------- Q2
+def q2_fair(d):
+    fig, axes = plt.subplots(1, 4, figsize=(13.5, 4.6), sharey=True)
+    fig.subplots_adjust(left=0.06, right=0.99, top=0.8, bottom=0.3, wspace=0.08)
+    heading(fig, "R4-Q2a. What the mortar's power draw does: share of raids with a wrecked wall (9×9 deck, supply 5 units)",
+            "A = 5 basic turrets (draw 5). B = 4 corner basic turrets + decided mortar on the centre pillar drawing m. "
+            "C = 3 corner basic turrets (south-east empty) + the same mortar. Ratio = min(1, 5 ÷ draw of the live turrets). Wall 300 HP, D1, core2-D10, 100 runs per point.")
+    ms = [1, 1.5, 2, 3, 4]
+    for ax, n in zip(axes, SWARM):
+        a = rows_where(d["rows"], loadout="A", N=n)["breachShare"]
+        ax.axhline(100 * a, color=COLORS[1], lw=1.4, ls="--", label="A: 5 basic turrets")
+        for k, lo, lab in [(0, "B", "B: 4 basic + mortar"), (2, "C", "C: 3 basic + mortar")]:
+            ys = [100 * rows_where(d["rows"], loadout=lo, N=n, mortarDraw=m)["breachShare"] for m in ms]
+            line(ax, ms, ys, k, lab)
+        f = rows_where(d["fair"], N=n)["fairDraw"]
+        if f is not None:
+            ax.axvline(f, color=INK2, lw=0.8, ls=":")
+            ax.text(f + 0.05 if f < 3 else f - 0.05, 4, f"B = A at m ≈ {f:.2f}", fontsize=7.2, color=INK2, ha="left" if f < 3 else "right")
+        ax.set_title(f"N = {n} ({600 / n:g} HP each)", loc="left", fontsize=9)
+        ax.set_xticks(ms)
+        ax.set_xlabel("Mortar draw m (basic-turret units)", fontsize=8)
+        ax.set_ylim(-3, 103)
+        clean(ax)
+    axes[0].set_ylabel("Raids with a wrecked wall (%)", fontsize=8.5)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=3, fontsize=8, bbox_to_anchor=(0.5, 0.01))
+    save(fig, "r4_q2_fair_draw.png")
+
+
+def q2_shortage(d):
+    fig, axes = plt.subplots(2, 2, figsize=(10.5, 7.4), sharex=True)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.86, bottom=0.15, wspace=0.22, hspace=0.3)
+    heading(fig, "R4-Q2b. Power shortage: 4 corner basic turrets + the mortar on the pillar (draw 2, provisional)",
+            "Supply as a share of the full draw (6 units). Every turret fires at ratio = min(1, supply ÷ draw of the live turrets); "
+            "wrecked turrets draw nothing. 9×9 deck, D1, core2-D10, 100 runs per point.")
+    fr = [1, 0.8, 0.6, 0.4]
+    for col, hp in enumerate([300, 150]):
+        for row, (key, lab) in enumerate([("breachShare", "Raids with a wrecked wall (%)"), ("otterKillShare", "Otters' share of the kills (%)")]):
+            ax = axes[row][col]
+            for k, n in enumerate(SWARM):
+                ys = [100 * rows_where(d["rows"], wallHp=hp, supplyShare=f, N=n)[key] for f in fr]
+                line(ax, [100 * f for f in fr], ys, k, f"N = {n} ({600 / n:g} HP)")
+            ax.set_title(f"Wall {hp} HP", loc="left", fontsize=9)
+            ax.set_ylabel(lab, fontsize=8.5)
+            ax.set_xticks([100 * f for f in fr])
+            ax.invert_xaxis()
+            if row == 0:
+                ax.set_ylim(-3, 103)
+            else:
+                ax.set_xlabel("Supply (% of the full draw)", fontsize=8)
+            clean(ax)
+    fig.legend(*axes[0][0].get_legend_handles_labels(), loc="lower center", ncol=4, fontsize=8, bbox_to_anchor=(0.5, 0.01))
+    save(fig, "r4_q2_shortage.png")
+
+
+def q2_range(d):
+    fig, axes = plt.subplots(1, 3, figsize=(12.5, 4.6))
+    fig.subplots_adjust(left=0.06, right=0.955, top=0.78, bottom=0.2, wspace=0.3)
+    st = d["static"]
+    cd = st["cornerTurretDistance"]
+    heading(fig, "R4-Q2c. Mortar range on the 24×20 rooms map (mortar at (11,13))",
+            f"Distance to the corner turrets: (0,1) {cd['0,1']}, (23,1) {cd['23,1']}, (0,19) {cd['0,19']}, (23,19) {cd['23,19']} tiles. "
+            "Hold, corners + mortar (15 per shell every 4 s, 3×3), alarm random, wall 150 HP, D1, core2-D10, power not capped; 100 runs per point.")
+    ranges = [12, 14, 16, 18]
+    ax = axes[0]
+    ax.bar(range(4), [100 * c["shareTouch4"] for c in st["coverage"]], color=COLORS[0], width=0.6)
+    for i, c in enumerate(st["coverage"]):
+        ax.text(i, 100 * c["shareTouch4"] + 1.5, f"{100 * c['shareTouch4']:.0f}%", ha="center", fontsize=7.5, color=INK2)
+    ax.set_xticks(range(4))
+    ax.set_xticklabels([str(r) for r in ranges])
+    ax.set_xlabel("Range (tiles; minimum range 3)", fontsize=8)
+    ax.set_ylabel(f"Outside tiles next to an outer wall\nwithin range (% of {st['outsideTilesTouching4']})", fontsize=8)
+    ax.set_ylim(0, 110)
+    ax.set_title("Coverage of the hull", loc="left", fontsize=9)
+    clean(ax)
+    ax = axes[1]
+    bottoms = [0] * 4
+    for k, key, lab in [(5, "idleOutOfRangeShare", "idle: out of range"), (3, "idleUnseenShare", "idle: unseen"), (1, "idleTooCloseShare", "idle: too close")]:
+        vs = [100 * rows_where(d["rows"], range=r, minRange=3, N=24)[key] for r in ranges]
+        ax.bar(range(4), vs, bottom=bottoms, color=COLORS[k], width=0.6, label=lab, edgecolor="white", linewidth=1.2)
+        bottoms = [b + v for b, v in zip(bottoms, vs)]
+    ax.set_xticks(range(4))
+    ax.set_xticklabels([str(r) for r in ranges])
+    ax.set_xlabel("Range (tiles; minimum range 3; N = 24)", fontsize=8)
+    ax.set_ylabel("Mortar idle (% of its time after contact)", fontsize=8)
+    ax.set_ylim(0, 100)
+    ax.set_title("Why the mortar is idle", loc="left", fontsize=9)
+    ax.legend(fontsize=7.3, frameon=False)
+    clean(ax)
+    ax = axes[2]
+    for k, mr in enumerate([2, 3, 4]):
+        line(ax, range(4), [rows_where(d["rows"], range=r, minRange=mr, N=24)["ottersDownMean"] for r in ranges], k, f"otters down, minimum range {mr}",
+             ls="-" if mr == 3 else ":")
+    ax2 = ax.twinx()
+    ax2.plot(range(4), [rows_where(d["rows"], range=r, minRange=3, N=24)["killsMortarMean"] for r in ranges], color=COLORS[6], ls="--", marker="s",
+             ms=5, label="mortar kills (min 3)")
+    ax2.set_ylabel("Mortar kills per raid", fontsize=8, color=COLORS[6])
+    ax2.set_ylim(0, 14)
+    ax.set_xticks(range(4))
+    ax.set_xticklabels([str(r) for r in ranges])
+    ax.set_xlabel("Range (tiles; N = 24)", fontsize=8)
+    ax.set_ylabel("Otters down per raid (of 4)", fontsize=8)
+    ax.set_ylim(0, 2)
+    ax.set_title("Otters down and mortar kills", loc="left", fontsize=9)
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax.legend(h1 + h2, l1 + l2, fontsize=7, frameon=False, loc="upper center")
+    clean(ax)
+    save(fig, "r4_q2_range.png")
+
+
+def q2():
+    if os.path.exists(os.path.join(HERE, "results", "r4_q2a.json")):
+        q2_fair(load("r4_q2a"))
+    if os.path.exists(os.path.join(HERE, "results", "r4_q2b.json")):
+        q2_shortage(load("r4_q2b"))
+    if os.path.exists(os.path.join(HERE, "results", "r4_q2c.json")):
+        q2_range(load("r4_q2c"))
+
+
+QUESTIONS = {"q1": q1, "q2": q2}
 
 
 def main():

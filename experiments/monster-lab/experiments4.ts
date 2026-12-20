@@ -884,14 +884,16 @@ function check(): void {
 }
 
 /** Q2(b)'s mortar draw: Q2(a)'s fair value (mean over N of the interpolated draws, rounded to 0.5) when every N
- * gives one, else 2 (provisional). */
+ * gives one and they lie within 1 unit of each other ("a clear fair value", lab-only), else 2 (provisional). */
 function q2bDraw(): { m: number; why: string } {
   try {
     const d = load('r4_q2a') as { fair: { fairDraw: number | null }[] };
     const f = d.fair.map((x) => x.fairDraw);
     if (f.every((x) => x !== null)) {
-      const mm = Math.round(mean(f as number[]) * 2) / 2;
-      return { m: mm, why: `Q2(a) fair draws ${f.join(' / ')} (N = 6 / 12 / 24 / 48), mean rounded to 0.5` };
+      const ff = f as number[];
+      const mm = Math.round(mean(ff) * 2) / 2;
+      if (Math.max(...ff) - Math.min(...ff) <= 1) return { m: mm, why: `Q2(a) fair draws ${f.join(' / ')} (N = 6 / 12 / 24 / 48), mean rounded to 0.5` };
+      return { m: 2, why: `Q2(a) fair draws ${f.join(' / ')} (N = 6 / 12 / 24 / 48) spread over more than 1 unit, so no clear fair value; provisional 2` };
     }
     return { m: 2, why: `Q2(a) gave no fair draw at every N (${f.join(' / ')}); provisional 2` };
   } catch {
