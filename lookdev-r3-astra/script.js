@@ -33,7 +33,8 @@ export function script(name, breach, count) {
   const leverDown=small||name==='day'||name==='night'
   const light=preview||name==='day'?'day':name==='dark'?'dark':'night'
   const map=(small?starter:fortress).slice()
-  if(breach&&name==='night')map[9]=map[9].slice(0,-1)+'%'
+  const hole=breach&&name==='night'?[23,9]:null
+  if(hole)map[9]=map[9].slice(0,-1)+'%'
   const cx=(map[0].length-1)/2,cy=(map.length-1)/2
   const generator=small?[4,5]:[13,10]
   const tracks=(small?[-1.5,9.5]:[-1.5,24.5]).map(x=>({x,start:small?0:1,end:map.length-1}))
@@ -46,9 +47,10 @@ export function script(name, breach, count) {
     [[14,10],[16,10],[16,19],[23,19]]
   ]
   const layout={map,light,leverDown,cx,cy,focusX:cx+(small?0:leverDown?3.5:0),
-    floors:floors(map,small),tracks,generator,lines}
+    floors:floors(map,small),tracks,generator,lines,hole}
   const plan=raidPlan(small,chase)
-  const extra=count===200&&name==='night'?200-plan.length:small?6:chase?14:13
+  const entering=hole?2:0
+  const extra=count===200&&name==='night'?200-plan.length-entering:small?6:chase?14:13
   const emplacements=[]
   map.forEach((row,y)=>[...row].forEach((k,x)=>{
     if(k==='T'||k==='M')emplacements.push({kind:k,x,y})
@@ -56,7 +58,18 @@ export function script(name, breach, count) {
   const steps=small?[[7,3],[7,5],[1,4]]:[[22,3],[22,7],[22,11],[22,16]]
   return t=>{
     const monsters=leverDown||chase?crowd(plan,t,extra,chase,small):[]
-    for(const m of monsters)m.z=tracks.some(({x,start,end})=>Math.abs(x-m.x)<=1&&m.y>=start-.5&&m.y<=end+.5)?.36:-.398
+    if(hole){
+      // Two nearby attackers take the gap. Other groups retain their targets.
+      for(const s of [-1,1]){
+        const path=Math.min(4,Math.max(0,t-(s<0?0:.55))*2.56)
+        const inside=path>=3
+        const wait=t-(s<0?0:.55)-4/2.56
+        monsters.push({x:25-Math.min(path,3),y:9+s*Math.max(0,path-3),stride:Math.sin(t*12+s),
+          a:inside?s*Math.PI/2:Math.PI,state:wait>=0?'strike':'walk',push:0,
+          hit:wait>=.3?pulse(wait-.3,.86,.19):0})
+      }
+    }
+    for(const m of monsters)m.z=m.x<=map[0].length-.5&&m.y<map.length-.5?.105:tracks.some(({x,start,end})=>Math.abs(x-m.x)<=1&&m.y>=start-.5&&m.y<=end+.5)?.36:-.398
     const crew=monsters.length?steps.map(([x,y],i)=>({
       x,y,z:.54,job:'defend',a:x===1?Math.PI:0,
       flash:x===1?0:pulse(t-12+[.026,.21,.003,.05][i],.58+i*.023,.103),
@@ -119,16 +132,18 @@ function crowd(plan,t,extra,chase,small){
     const stride=Math.sin(t*13+i*2.13)
     const offset=before*2.7
     const push=before>0?0:depth?.076*Math.sin(t*6.7+i):-.103*hit
-    return {x:x+(south?0:offset),y:y+(south?offset:0),a:south?-Math.PI/2:Math.PI,
+    return {x:x+(south?0:offset),y:y+(south?offset:0),a:(south?-Math.PI/2:Math.PI)+Math.sin(i*9)*depth*.19,
       state:before?'walk':depth?'push':'strike',stride,hit,push}
   })
   for(let i=0;i<extra;i++){
     const lane=i%21,rank=Math.floor(i/21),n=Math.ceil((extra-lane)/21)
     const offset=fract(.013+lane*.618+Math.sin(lane*93.8)*.373+rank/n-(t-12)*(chase?.53:.198))
     const stride=Math.sin(t*14+lane*1.3+rank*2.5)
+    const drift=.222*Math.sin(i*147.77+t*2.3)
+    const stagger=n>1?.249*Math.sin(rank*28.13+lane*6.33+t*1.4):0
     const y=small?lane:((lane*8+4)%21)
-    members.push({x:chase?y+1:(small?12:27)+offset*(n>1?13:10),
-      y:chase?23+offset*2.8:y,a:chase?-Math.PI/2:Math.PI,state:'walk',stride,hit:0,push:0})
+    members.push({x:chase?y+1:(small?12:27)+offset*(n>1?13:10)+stagger+Math.max(0,2.96-t)*2.7,
+      y:chase?23+offset*2.8:y+drift,a:(chase?-Math.PI/2:Math.PI)+drift*1.24,state:'walk',stride,hit:0,push:0})
   }
   return members
 }

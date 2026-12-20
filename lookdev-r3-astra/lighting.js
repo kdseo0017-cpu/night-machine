@@ -25,14 +25,21 @@ export function rig(scene,layout){
   // A low, raking reflection catches the chamfers and the backs of the swarm.
   const rim=add(new T.DirectionalLight(day?0xdbeaf9:dark?0xffecd8:0x9bbded,day?1.35:dark?1.5:.42),cx+9,cy-18,4.3)
   rim.target.position.set(cx,-cy,0)
-  const core=point(0xff8f42,9,gx,gy,1.88,5)
+  const core=add(new T.SpotLight(0xff9445,20,5,1.18,.43,2),gx,gy,2.97)
+  core.target.position.set(gx,-gy,0)
+  core.castShadow=true
+  core.shadow.mapSize.set(512,512)
+  core.shadow.camera.near=.5
+  core.shadow.normalBias=.029
+  core.shadow.bias=-.0005
+  core.shadow.intensity=.63
   const shots=Array.from({length:4},()=>point(0xffb04e,0,0,0,1,2.46))
-  const lamps=Array.from({length:2},()=>add(new T.SpotLight(0xffdb83,0,10,.34,.48,1.5),0,0,1.56))
+  const lamps=Array.from({length:2},()=>add(new T.SpotLight(0xffd185,0,10,.34,.48,1.5),0,0,1.56))
   const impact=point(0xff6919,0,0,0,1.76,4.2)
   return (b,{pulse,crew,guns,mortar})=>{
-    core.intensity=pulse*17
-    b.put('drum','ember',hot(0xff932d,3.2*pulse),gx,gy,1.109,1.206,1.206,.033)
-    b.put('quad','halo',hot(0xff641a,.42*pulse),gx,gy,1.3,3.7,3.7,1)
+    core.intensity=pulse*31
+    b.put('drum','ember',hot(0xff932d,2.6*pulse),gx,gy,1.109,1.206,1.206,.033)
+    b.put('quad','halo',hot(0xff641a,.31*pulse),gx,gy,1.3,3.7,3.7,1)
     shots.forEach((l,i)=>{
       const otter=crew[i]
       l.intensity=(otter?.flash||0)*5
@@ -45,8 +52,8 @@ export function rig(scene,layout){
       const {x,y,a}=g,dx=Math.cos(a),dy=Math.sin(a)
       l.position.set(x+.366*dx,-y-.366*dy,1.64)
       l.target.position.set(x+5*dx,-y-5*dy,0)
-      l.intensity=34
-      b.put('quad','beam',hot(0xffc477,day?.18:.194),x+4.4*dx,y+4.4*dy,1.53,8,4.47,1,a)
+      l.intensity=46
+      b.put('quad','beam',hot(0xffc477,day?.16:.158),x+4.4*dx,y+4.4*dy,1.53,8,4.47,1,a)
     })
     impact.intensity=0
     if(mortar&&mortar.age<.8){

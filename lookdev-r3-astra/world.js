@@ -3,11 +3,11 @@ import {surfaces} from './surfaces.js'
 import {ground} from './terrain.js'
 import {hull,tracks} from './machine.js'
 import {otter,crawler,gun} from './actors.js'
-import {halo,beam,shell} from './effects.js'
+import {halo,beam,dust,breachDust,shell} from './effects.js'
 import {rig} from './lighting.js'
 
 export function createWorld(scene,layout){
-  const materials={...surfaces(layout),halo,beam}
+  const materials={...surfaces(layout),halo,beam,dust}
   const deck=new Batch(scene,materials,'deck')
   const motion=new Batch(scene,materials,'motion')
   const move=ground(scene,materials,layout)
@@ -23,6 +23,7 @@ export function createWorld(scene,layout){
     for(const o of frame.crew)otter(motion,o)
     for(const g of frame.guns)gun(motion,g)
     if(frame.mortar)shell(motion,frame.mortar)
+    if(layout.hole)breachDust(motion,...layout.hole,frame.t)
     light(motion,frame)
     motion.upload()
   }

@@ -2,7 +2,7 @@ import {hot} from './machine.js'
 
 export function otter(b,{x,y,z,a,job,flash=0,stride=0}){
   const armed=job==='defend',coat=armed?0x526058:0x538789
-  const pelt=0x94542f,chin=0xffd699
+  const pelt=0xb06b3f,chin=0xffd699
   b.local(x,y,z,a,()=>{
     function oval(c,u,v,h,w,d,r,rot=0){
       b.put('ball','fur',c,u,v,h,w,d,r,rot)
@@ -32,7 +32,7 @@ export function otter(b,{x,y,z,a,job,flash=0,stride=0}){
     oval(0x231816,.409+nod,0,.736,.113,.126,.092)
     if(armed){
       oval(0x232928,-.049,0,.77,.555,.705,.26)
-      oval(0x7f8363,-.067,0,.823,.501,.626,.279)
+      oval(0x808770,-.067,0,.823,.501,.626,.279)
       b.put('box','iron',0xc5b688,-.073,0,.96,.077,.28,.032)
       const recoil=flash*.08
       b.put('bevel','iron',0x302d27,.423-recoil,.234,.528,.72,.142,.15)
@@ -44,9 +44,15 @@ export function otter(b,{x,y,z,a,job,flash=0,stride=0}){
 }
 
 export function crawler(b,{x,y,z,a,stride,push,hit}){
-  const ink=0x171a21,ridge=0x494453
+  const ink=0x171a21,ridge=0x514953
   b.local(x-push*Math.cos(a),y-push*Math.sin(a),z,a+stride*.048,()=>{
     const lift=.21+stride*.024+hit*.054
+    if(hit>.12){
+      for(let i=0;i<3;i++){
+        const k=i-1
+        b.line('ember',hot(0xffb248,hit*2),.42,.031*k,.54,.38-.14*(1-hit),k*.167,.58,.032,'claw')
+      }
+    }
     for(const side of [-1,1]){
       for(let j=-1;j<=1;j++){
         const step=stride*.049*(j===0?1:-1)*side
@@ -57,7 +63,7 @@ export function crawler(b,{x,y,z,a,stride,push,hit}){
       b.line('shell',0x756155,.204,side*.124,lift,.389,side*.083,lift-.053,.082,'claw')
     }
     b.put('rock','shell',ink,-.097,0,lift,.51,.396,.32)
-    b.put('rock','shell',0x393242,.14,0,lift+.038,.316,.367,.275)
+    b.put('rock','shell',0x40343b,.14,0,lift+.038,.316,.367,.275)
     for(const side of [-1,1]){
       b.put('knot','shell',ridge,-.138,side*.092,lift+.116,.385,.14,.151,-side*.18)
       b.put('knot','ember',hot(0xffc785,2.1),.241,side*.09,lift+.138,.061,.065,.059)

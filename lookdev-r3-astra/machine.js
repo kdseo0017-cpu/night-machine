@@ -18,7 +18,7 @@ function block(b,x,y,k,r){
   b.put('bevel','wall',shade,x,y,.66,.963,.965,.36,Math.floor(r()*4)*Math.PI/2)
   if(k==='T'||k==='M')return
   const v=r()
-  if(v<.18){
+  if(v<.26){
     const sign=r()<.5?1:-1
     b.put('box','iron',0x605d59,x,y+.37*sign,.847,.76,.11,.026)
     for(const a of [-1,1])b.put('pipe','iron',steel,x+a*.31,y+.37*sign,.868,.068,.068,.023)
@@ -89,7 +89,8 @@ function conduit(b,{map,leverDown,lines}){
         b.local(u,v,top,a,()=>{
           b.put('box','iron',0x211b19,0,0,.012,d/n+.03,.21,.043)
           for(const side of [-1,1])b.put('box','iron',0x826449,0,side*.092,.042,d/n+.02,.037,.052)
-          b.put('box',leverDown?'ember':'iron',leverDown?hot(0xff812e,.84):0x473329,0,0,.04,d/n+.01,.057,.026)
+          b.put('box',leverDown?'ember':'iron',leverDown?hot(0xff812e,1.01):0x473329,0,0,.04,d/n+.01,.057,.026)
+          if(leverDown)b.put('quad','halo',hot(0xff761d,.056),0,0,.11,.85,.54,1)
           if(j%2===0)b.put('box','iron',steel,0,0,.073,.076,.207,.032)
         })
       }
@@ -104,6 +105,15 @@ export function hull(b,layout){
     if(k===' ')return
     if('#TM'.includes(k))return block(b,x,y,k,rand)
     if(k==='D')return door(b,x,y,'#M'.includes(map[y-1]?.[x]))
+    if(k==='%'){
+      b.put('box','iron',0x333139,x,y,-.12,1,1,.24)
+      for(let i=0;i<37;i++){
+        const a=rand()*tau,d=rand()*.81,r=.12+rand()*.32
+        b.put('rock','wall',rand()<.5?0xada59c:0x8b8280,x+Math.cos(a)*d,y+Math.sin(a)*d,.08+rand()*.192,r,r*.72,r*.71,a)
+      }
+      for(const s of [-1,1])b.line('iron',steel,x-.27,y+s*.6,.6,x+.23,y+s*.34,.18,.073)
+      return
+    }
     const [stock,c]=layout.floors[y][x]
     b.put('box',stock,new T.Color(c).multiplyScalar(.86+.24*rand()),x,y,-.14,.997,.997,.28)
     if(k==='G'&&row[x-1]==='G'&&row[x+1]==='G'&&map[y-1]?.[x]==='G'&&map[y+1]?.[x]==='G')generator(b,x,y)

@@ -137,15 +137,15 @@ export function surfaces({light,leverDown}){
   const daylight=light!=='night'
   const wear=stock('wear')
   const mats={
-    earth:finish({...stock('earth'),color:daylight?0x83756b:0x8090ae,roughness:.94},light==='dark'?0:1),
-    wall:finish({...stock('wall'),roughness:.58,metalness:.24},1,true),
+    earth:finish({...stock('earth'),color:daylight?0x83756b:0x7c777a,roughness:.94},light==='dark'?0:1),
+    wall:finish({...stock('wall'),roughness:.52,metalness:.21},1,true),
     plate:finish({...stock('plate'),roughness:.69,metalness:.27},sky,true),
     wood:finish({...stock('wood'),roughness:.86},sky,true),
-    iron:finish({...wear,roughness:.44,metalness:.34}),
+    iron:finish({...wear,roughness:.42,metalness:.33},daylight?1:1.58),
     prop:finish({...wear,roughness:.51,metalness:.18},sky),
     matte:finish({roughness:.87},sky),
-    fur:finish({roughness:.69},daylight?1.22:2.45),
-    shell:finish({roughness:.39,metalness:.18},daylight?1:3.35),
+    fur:finish({roughness:.71},daylight?1.16:3.1),
+    shell:finish({roughness:.415,metalness:.16},daylight?1:4.6),
     ember:new T.MeshBasicMaterial()
   }
   mats.plate.userData.cast=mats.wood.userData.cast=false

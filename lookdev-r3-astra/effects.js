@@ -59,3 +59,18 @@ export function shell(b,{from:[x,y],to:[X,Y],age}){
     b.line('ember',hot(0xffb641,power*(.62+r()*5)),X+dx*.78,Y+dy*.78,1.46,X+dx,Y+dy,1.49,.014+r()*.047,'claw')
   }
 }
+
+// Small, world-space particles. Noise stays attached to each expanding eddy.
+export const dust=haze(`
+  vec2 v=(p-.5)*2.;
+  float r=length(v);
+  float f=.74+.21*sin(v.x*9.+v.y*3.)*cos(v.y*8.-v.x*5.)+.16*sin(v.y*17.+v.x*11.);
+  float intensity=f*(1.-smoothstep(.04,.94,r+.08*sin(v.x*18.)*cos(v.y*14.)));
+`)
+export function breachDust(b,x,y,t){
+  for(let i=0;i<22;i++){
+    const u=(t*.47+i*.619)%1,a=i*1.68
+    b.put('quad','dust',hot(0xb6c2d1,.054*(1-u)),x+Math.cos(a)*u*.99,y+Math.sin(a)*u*1.24,
+      .56+u,.36+u,.43+u,1,a+u)
+  }
+}
