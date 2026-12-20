@@ -189,8 +189,8 @@ export class LightRig {
         const reach = Math.max(r.x1 - r.x0, r.y1 - r.y0) / 2;
         l.position.set(r.cx, 2.3, r.cz);
         l.color.set(spec.color);
-        l.intensity = 8.5 * spec.k * (list.light.tier === 'day' ? 0.75 : 1);
-        l.distance = reach + 2.6;
+        l.intensity = (list.light.tier === 'day' ? 6.4 : 15) * spec.k;
+        l.distance = reach + 1.7;
         l.decay = 1.6;
       }
     }
@@ -220,7 +220,7 @@ export class LightRig {
       s.position.set(f.cx, f.h, f.cz + 0.02);
       s.target.position.set(f.cx, 0, f.cz);
       s.color.set('#ffd9b0');
-      s.intensity = (list.light.tier === 'day' ? 1.8 : 1.35) * f.h * f.h; // candela so that the floor gets ~1.35 lux-ish
+      s.intensity = (list.light.tier === 'day' ? 1.8 : 0.62) * f.h * f.h; // candela so that the floor gets ~1.35 lux-ish
       s.angle = Math.atan(f.r / f.h);
       s.penumbra = 0;
       s.distance = 0;
