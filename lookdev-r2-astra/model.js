@@ -203,6 +203,7 @@ box(right+u*28,324+v*19,3+t*.25,4+rnd()*11,4+rnd()*9,t%2?iron:edge,rnd()*3,5)
 }
 bug(22,9,1.57);bug(22,10,-1.57)
 }
+if(mini){for(let j of [2,5]){bug(9,j);for(let t of [-1,0,1])bug(10,j+t,.24*t)}for(let [i,j] of [[11,1],[11,4],[12,6],[15,3],[14,0],[17,5],[13,8]])bug(i,j)}
 if(raid&&!mini){
 for(let j of [3,9,13,16]){
 bug(24,j)
