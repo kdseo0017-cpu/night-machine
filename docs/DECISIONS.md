@@ -247,7 +247,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Open
 - Where otters shoot from (a firing platform inside the wall, doorways and breaches, slits); whether otters refill turret ammo. *(Changed 2026-12-20: decided — otters shoot from firing steps, and turrets have no ammo to refill. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
-- How the moving-shot accuracy loss is set (one value, or a scale by relative speed) and how large it is. *(Changed 2026-12-20: one value in the MVP; its size stays open.)*
+- How the moving-shot accuracy loss is set (one value, or a scale by relative speed) and how large it is. *(Changed 2026-12-20: one value in the MVP; its size stays open.)* *(Changed later on 2026-12-20: the value is 0.5. See "2026-12-20 — push while running, moving-shot multiplier; look-dev round 3".)*
 - Whether a new raid can start while one is active.
 - Monster behavior (targets outside and inside), monster-to-machine and monster-to-otter speed, spawn distance, and an indoor-defense rerun of the lab with otter fire. *(Changed 2026-12-20: behavior, speeds and alarm-to-contact decided; the rerun with otter fire stays open.)*
 - How long one gear swap takes (needed for the alarm-to-contact time). *(Changed 2026-12-20: 4 s.)*
@@ -296,7 +296,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Moving shots
 - **Decided — in the MVP the moving-shot accuracy loss is one multiplier.** It applies only to outside targets that do not move with the machine (monsters still chasing it).
-  - Its size is still open; it will be proposed with chase-while-moving tuning.
+  - Its size is still open; it will be proposed with chase-while-moving tuning. *(Decided 2026-12-20: 0.5. See "2026-12-20 — push while running, moving-shot multiplier; look-dev round 3".)*
 
 ### Combat gear and rack
 - **Decided — work clothes are the default outfit, not a managed item.** The old game had work clothes as an item; that item is dropped.
@@ -374,7 +374,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 
 ### Look-dev
 - **Note — the next look-dev round shows three scenes:** a day raid, a night raid, and domestic life during the dark era. The director picks the references and the direction before any prompt is written.
-  - The earlier mockups (branches claude/lookdev-v0 and astra/peak-lookdev) are left as they are. The look is still not chosen.
+  - The earlier mockups (branches claude/lookdev-v0 and astra/peak-lookdev) are left as they are. The look is still not chosen. *(Refined 2026-12-20: after look-dev round 2, round 3 is a blank-slate showdown between two 3D builds, and the director picks from it. See "2026-12-20 — push while running, moving-shot multiplier; look-dev round 3".)*
 
 ## 2026-12-20 — walking directions, otter gun ammo, darkness
 
@@ -426,7 +426,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - *Claude's reading (not stated by the director):* the 3× maximum is per striker. A corner wall tile has two facing tiles outside, so it can take 3× from each side, 6× in all, which makes corners weaker still.
   - *Claude's handling:* the order in which monsters fill a crowd, and which monster steps up when the striker dies. *(Refined 2026-12-20: the pusher that steps up takes over the striker's remaining cooldown, and strikes on arrival if that time has run out. See "2026-12-20 — first strike and step-up; who goes in through a breach".)*
   - The crowd shape (3 + 5 tiles) and the square-root curve are starting values for the lab rerun, which also measures wall health and monster strength again.
-  - Open: whether monsters clinging to the hull push while the machine runs (with chase-while-moving tuning).
+  - Open: whether monsters clinging to the hull push while the machine runs (with chase-while-moving tuning). *(Decided 2026-12-20: they push, by the same rule as when anchored. See "2026-12-20 — push while running, moving-shot multiplier; look-dev round 3".)*
 
 ### MVP turrets
 - **Decided — the MVP has two turret kinds: the basic turret and a mortar.**
@@ -493,3 +493,31 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Monsters that go in follow the rule for monsters inside: they go for the nearest otter, breaking closed doors and walls in the way.
   - A fallen corner tile alone opens no way in, since corners cannot be cut, so it is not a hole for this rule.
   - The rule is the same whether the machine is anchored or running.
+
+## 2026-12-20 — push while running, moving-shot multiplier; look-dev round 3
+
+### Chase while running
+- **Decided — monsters behind push a clinging monster while the machine runs, too (ops' option (a)).** It is the same rule as when anchored: monsters in the two rows behind the striker (3 tiles, then 5) push it, the strength grows with the square root of the crowd, and one striker strikes at 3× at most. The director's picture: monsters swarming onto the walls of the running machine.
+  - Rejected: (b) only the clinging monster strikes while the machine runs. Crowds could not form while it runs, and running would buy 1.2 to 1.8 times as long.
+  - Reason (from ops' proposal): with push, running buys less time, so lowering the lever and fighting matters more. This fits the director's remark on 2026-12-19 that running on and on, because monsters cannot break a moving base, was never intended.
+  - Lab round 2 (lab values; 6 / 12 / 24 / 48 monsters, every monster hitting for 10): with three otters repairing, the first wall fell after 26 / 21 / 16 / 14 s with push and 36 / 29 / 26 / 25 s without; with three otters shooting, after 18 / 16 / 13 / 11 s and 25 / 19 / 18 / 17 s. No chase kept the hull whole either way, so endless running stays closed.
+  - Note: the run-and-hold gamble just before the dark era gets riskier.
+  - *Claude's reading (not stated by the director):* pushers move with the machine as well. They keep their places behind the clinging monster instead of falling behind, and otters shoot them at full accuracy, like every target that moves with the machine. Lab round 2 counted them the same way.
+- **Decided — the moving-shot multiplier is 0.5 (ops' option (a)).** While the machine runs, otters hit outside monsters that do not move with it half as often. Misses are felt, and shooting at monsters closing in still pays.
+  - Rejected: 0.25 (one hit in four at monsters closing in) and 0.1 (they can hardly be hit, so only clinging monsters are worth shooting).
+  - Reason: in lab round 2, 0.5, 0.25 and 0.1 moved the first wall's fall by less than 1 s, because otters mostly shoot clinging monsters, which keep full accuracy. So the size is a choice of feel.
+- **Accepted — while the machine runs, repairing buys more time than shooting.** It did in every chase setup of lab round 2: otters on firing steps see only past the outer walls they touch, and clinging crowds gather at the corners. The director finds this fine. It also fits "2026-12-20 — otter guns, combat gear, rack": with the lever up, otters alone mostly stall, and turrets are the main firepower.
+
+### Look-dev round 3
+- **Decided — look-dev round 3 is a blank-slate showdown between two 3D builds.** Both follow the reference the director chose, the same 24 × 20 map and scenes as round 2, and the rules in this document, with a 90° top-down view and real-time rendering (60 fps target).
+  - Astra's entry (max effort) starts from nothing. Its round-2 code is not used, and nothing is composed on a 2D canvas: ground, light and shadow are all real three.js 3D with physically based materials.
+  - Fable's entry (xhigh effort) upgrades its own round-2 3D code to real time, with better textures and light.
+  - The director then picks the better skeleton and look.
+  - Rejected: both entries starting from Fable's round-2 code (ops' first proposal), which would test Astra on a re-skin rather than on its own 3D; and ending the comparison with Fable's build alone (Gemini's other option).
+  - Reason: in round 2, Astra's 3D shots were its 2D picture with a few three.js shapes on top, so its real 3D skill was never seen. An independent review said so, and Claude measured that its 2D and 3D shots of the same scene differed in only 1–11% of pixels. That review and Gemini both recommended Fable's 3D build as the base.
+  - A planned fourth round-2 entry was dropped.
+- *Claude's reading (not stated by the director):* the look goes 3D, since both entries are 3D.
+- *Claude's handling:* in round 3, UI means the placement preview only, since the game's screen UI is not designed yet. Each entry adds one shot of the night raid with the camera tilted to about 75°, for the camera question below.
+- Open:
+  - The camera angle. A camera tilted to about 70–75° shows wall sides and otters' faces without drawing tricks, but hides a little of the tiles just behind walls.
+  - Whether and when the winning build becomes the game's renderer. Until that is decided, "graphics stay minimal (playable frames only) until a later art overhaul" stands, and round 3 stays out of the game code.
