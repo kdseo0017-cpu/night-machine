@@ -176,7 +176,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 ### Open
 - Warning length: 1 game hour (30 s at 1×) or 2 game hours (1 min). It is a config value. The run-and-hold gamble must last at least the warning length. *(Decided later the same day: 2 game hours. See the last entry.)*
 - Whether monsters get inside when a wall breaks during a run. Wrecked walls are passable, and nothing can shoot while moving. This is to be settled with monster behavior. *(Changed 2026-12-20: decided — they do. See "2026-12-20 — monster lab round 1: repair, melee, breaches, dark era".)*
-- An auxiliary generator is not a decided device yet; the director used it as an example of a restart tool. It belongs to the generator topic.
+- An auxiliary generator is not a decided device yet; the director used it as an example of a restart tool. It belongs to the generator topic. *(2026-12-20: the heart generator is now decided as built into the machine; the auxiliary generator stays open. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)*
 
 ## 2026-12-19 (later) — dark era warning
 - **Decided — the dark era warning lasts 2 game hours (1 min at 1× speed).** It is a config value.
@@ -355,7 +355,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Open: the step's materials and build time (with the build list); which otter goes to which step (system catalog question Q105: all automatic, a per-otter table, or automatic with per-otter overrides in the rack's Equipment window).
 
 ### Turret power
-- **Decided — turrets use power only, with no ammo, in the MVP and later.** Power is their ammo: lowering the lever moves home power into the defenses, and the turrets fire.
+- **Decided — turrets use power only, with no ammo, in the MVP and later.** Power is their ammo: lowering the lever moves home power into the defenses, and the turrets fire. *(Refined 2026-12-20: power caps turret fire; with too little power, every turret fires more slowly by the same ratio. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)*
   - *Claude's reading:* "later" covers the mortar and sniper turrets still to come. Ops had proposed looking at ammo again for them; the director's answer settles that.
   - So otters never refill turrets. Where turret items are stored stays open (heritage question 6).
   - Rejected: a magazine in each turret, refilled by otters carrying ammo crates; automatic supply from a linked ammo store.
@@ -461,7 +461,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 ### Mortar blast
 - **Decided — the mortar's blast hurts monsters only.** The machine's walls, doors and otters take no damage from it.
   - *Claude's reading (shown to the director):* shells that land inside rooms do not hurt furniture or facilities either.
-- Open, for the next lab round: the mortar's range, minimum range, blast size, power use and firing interval.
+- Open, for the next lab round: the mortar's range, minimum range, blast size, power use and firing interval. *(Decided 2026-12-20 after lab round 3: 15 damage per shell every 4 s, range 12, minimum range 3, a 3 × 3 blast; its power draw is set in lab round 4. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)*
 
 ## 2026-12-20 — first strike and step-up; who goes in through a breach
 
@@ -470,7 +470,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Decided — a pusher that steps up takes over the striker's remaining cooldown.** It does not start a new wait. The spot's clock keeps running while the pusher walks the one or two steps in.
 - **Decided — when that time has run out by the time the pusher arrives, it strikes on arrival (ops' option (a)).** The walk in works as the wind-up, and the crowd keeps its strength.
   - Rejected: (b) always waiting 0.3 s after arriving, which shows a wind-up every time but costs up to 0.3 s at every step-up and makes swarms of trash monsters a little weaker again; (c) waiting at least 0.1 s, between the two.
-  - Expected, not yet measured: about one or two step-ups in three strike on arrival. Lab round 3 measures this, and how much wall times differ from (b), in case it looks awkward on screen.
+  - Expected, not yet measured: about one or two step-ups in three strike on arrival. Lab round 3 measures this, and how much wall times differ from (b), in case it looks awkward on screen. *(Measured 2026-12-20: 60–75% strike on arrival, and option (a) is kept. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)*
 - **Leaning — the wind-up differs by monster kind.** Normal 0.4 s, elite 0.5 s and large 0.7 s are example values, fixed when each kind is designed.
 - **Decided — the reversal at equal total health is acceptable.** In lab round 2, 6 elite-sized monsters broke walls more often than 48 trash monsters with the same total health. The director does not find this strange.
 - Reason: the director pointed to the 1-s delay in lab round 2, which restarted at every step-up, and the lab README confirms it ("first hit 1 s after taking a strike spot, also after stepping up"). With the first hit at once instead, the share of raids with a wrecked wall rose from 66 / 69 / 49 / 23% to 89 / 97 / 99 / 97% (N = 6 / 12 / 24 / 48 with the same total health, every monster hitting for 10, wall 300 HP, square-root push), and the first wall fell 17 / 12 / 10.5 / 8 s after contact: more monsters broke walls faster again.
@@ -485,7 +485,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Decided — who goes in is a distance-based chance (ops' option (c)).** The nearer a monster is to the hole, the more likely it goes in, and the farther, the less likely. Each monster rolls once, from a seed, so a replay comes out the same.
   - Rejected: (a) a personality roll at birth, for example 30% "stubborn" monsters, which would still bring 70% of the monsters on the far side to the hole; (b) only monsters within a set number of tiles go in, which can look like a line cut with a knife.
   - Reason (from ops' proposal): the crowd near the fallen wall sees it and rushes in, while the far side keeps at its work, so the difficulty is held down on its own.
-  - Open, for lab round 3: the chance right next to the hole, and the distance over which it falls off. Values per monster kind (trash flocking readily, elites more stubborn) come later.
+  - Open, for lab round 3: the chance right next to the hole, and the distance over which it falls off. Values per monster kind (trash flocking readily, elites more stubborn) come later. *(Changed 2026-12-20: monsters near a hole almost all go in; the values are picked from lab round 4. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)*
 - *Claude's reading (not stated by the director):*
   - Distance is walking distance, the cost monsters already walk by, measured when the wall falls.
   - Each monster outside rolls once per hole, so a second fallen wall means a new roll. Monsters already inside do not roll.
@@ -521,3 +521,45 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - Open:
   - The camera angle. A camera tilted to about 70–75° shows wall sides and otters' faces without drawing tricks, but hides a little of the tiles just behind walls.
   - Whether and when the winning build becomes the game's renderer. Until that is decided, "graphics stay minimal (playable frames only) until a later art overhaul" stands, and round 3 stays out of the game code.
+
+## 2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement
+
+Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stated, its numbers come from the 9 × 9 test deck with 6 / 12 / 24 / 48 monsters of the same total health, every monster hitting for 10; they are lab values, not rules.
+
+### Who goes in through a breach: values
+- **Decided — monsters near a hole almost all go in; only those farther away keep striking their own walls.** This sets the values left open by "2026-12-20 — first strike and step-up; who goes in through a breach". The rule stays a distance-based chance with one seeded roll per monster.
+  - The director found ops' recommended middle setting odd: chance 0.7 next to the hole, falling to zero at 7 tiles. The lab counted a monster right next to the hole as 1 tile away, so even that monster went in only about 60% of the time, and 4 in 10 would keep scratching an intact wall beside an open hole.
+  - The director's reference (from Gemini's advice): in RimWorld, They Are Billions and Factorio, the crowd near a breach pours in, and only groups at other or far walls keep at them.
+  - Values, one of two: chance 0.9 next to the hole, falling to zero at 10 tiles (ops' option (b)); or certain entry within 1–2 tiles of the hole, then falling with distance to zero at 8–10 tiles. Lab round 4 measures both, and the director picks from the numbers.
+  - Rejected: ops' options (a), 0.7 falling to zero at 7 tiles, and (c), 0.5 falling to zero at 4 tiles.
+  - Lab round 3, wall 150 HP, first hole: under (b), 67 / 62 / 57 / 49% of the live monsters outside went in, a monster reached an otter in 86–100% of raids with a hole, and 0.4–1.9 more walls fell after the first hole. Under (a): 43 / 39 / 33 / 27%, 73–96% and 0.8–2.9. If nobody goes in, 1.5–4.4 more walls fall; if everybody does, almost none.
+  - *Claude's handling (lab round 4 reference):* certain entry within 2 tiles of walking distance, then a straight fall to zero at 10 tiles.
+
+### First strike: option (a) kept
+- **Decided — keep option (a): a pusher that steps up strikes on arrival when the spot's time has run out.**
+  - Lab round 3 measured 60–75% of step-ups striking on arrival, more than the one or two in three expected (wall 300 HP: 75 / 68 / 65 / 65%; wall 150 HP: 67 / 63 / 63 / 60%). Option (b) would delay the first wrecked wall by a median 0.3 s.
+  - Otherwise the decided rule behaves almost exactly like lab round 2's "first hit at once": at wall 300 HP, 89 / 96 / 99 / 97% of raids wreck a wall, and the first wall falls 17.0 / 12.5 / 10.7 / 8.8 s after contact.
+  - If striking on arrival looks abrupt in look-dev round 3's motion, a swing animation may be added without changing the rule (from ops' proposal).
+  - Per-kind wind-ups of 0.4–0.7 s barely changed wall results (within 1 point and 0.5 s).
+
+### Mortar numbers
+- **Decided — the mortar's starting values (ops' option (b)): 15 damage per shell, a shell every 4 s, range 12 tiles, minimum range 3 tiles, a 3 × 3 tile blast, shell flight 1 s.** It is clearly stronger than one more basic turret and is balanced by drawing more power (see "Generator" below).
+  - Lab round 3, wall 300 HP, 4 corner basic turrets plus a mortar on the centre pillar or the middle of a face wall: 7–35% of raids wrecked a wall, against 49 / 67 / 73 / 76% with a fifth basic turret instead and 89 / 96 / 99 / 97% with the 4 basic turrets alone. The mortar made 14–41% of the kills.
+  - Rejected: (a) 10 every 5 s, about as strong as a fifth basic turret (weaker against 6 tough monsters, stronger against 48 weak ones); (c) the lab's reference, 30 every 3 s, with which walls almost never broke (0–2%).
+  - Range 12, because a mortar in the middle of a face wall with range 8 could not reach the far corners and sat idle 45–66% of the time. The minimum range made no difference on the 9 × 9 deck. Both are checked again on the 24 × 20 machine in lab round 4.
+  - Its power draw is set in lab round 4.
+
+### Generator
+- **Decided — power caps turret fire (ops' option (a)).** When the defense gets less power than its turrets draw, every turret fires more slowly by the same ratio: power available ÷ power drawn.
+  - Example with made-up numbers: 100 power reaches the defense; four basic turrets draw 20 each and a mortar 40, 120 in all, so every turret fires at 83% of its speed.
+  - Reasons (from ops' proposal): it shows "power is ammo" as it is; what is left on at home changes the defense's firepower, which gives the lever scene weight; to grow the defense the generator must grow, which fits the director's 2026-12-19 remark, in ops' notes, that home management matters only if power growth comes from it; and the mortar can be balanced by its power draw.
+  - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken.
+  - Rejected: (b) turrets switching off one by one in a set order, which leaves the walls of switched-off turrets bare; (c) no cap, with power only darkening the rooms, which would leave the mortar to be balanced by building cost alone.
+- **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting.
+  - Reason (from ops' proposal): the worry was that every player would put the generator room in the middle, so every base would set into one shape. Built in, its place is the same by design rather than by drift, and bases differ by what is built around it. It also makes the machine's heart easy to picture, like a tank's engine. The look-dev tile map already has it in the central hall.
+  - Rejected: (b) one generator placed by the player, which would still end up in the middle; (c) several kinds built freely, as in v2.0.
+  - The auxiliary generator (a restart tool) stays open.
+- *Claude's reading (not stated by the director):*
+  - Monsters that get inside go for the nearest otter (2026-12-20), so the generator is not struck in combat, and losing it is not a defeat condition.
+  - The second decision also answers the system catalog's question on generator kinds (Q71): one heart plus research and crafting upgrades.
+- Next to ask: what switches off at home when the lever goes down, the battery, and what the generator burns.
