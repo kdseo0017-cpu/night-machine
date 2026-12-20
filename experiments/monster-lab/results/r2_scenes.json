@@ -1,0 +1,1907 @@
+{
+ "question": "scene pictures: P1, D1, wall 300, seed 1000, 5 s after first contact",
+ "scenes": [
+  {
+   "N": 12,
+   "seed": 1000,
+   "push": "P1",
+   "damage": "D1",
+   "afterContact": 5,
+   "snapshot": {
+    "t": 36.033,
+    "deck": 9,
+    "walls": [
+     {
+      "x": 0,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": true
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 2,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 3,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 4,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 5,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 6,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 7,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 0,
+      "hp": 183.04474604618787,
+      "intact": true,
+      "turret": true
+     },
+     {
+      "x": 0,
+      "y": 1,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 1,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 2,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 2,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 3,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 3,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 4,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 4,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 5,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 5,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 6,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 6,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 7,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 7,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": true
+     },
+     {
+      "x": 1,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 2,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 3,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 4,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 5,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 6,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 7,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": true
+     }
+    ],
+    "otters": [
+     {
+      "x": 7,
+      "y": 4
+     },
+     {
+      "x": 4,
+      "y": 1
+     },
+     {
+      "x": 4,
+      "y": 7
+     }
+    ],
+    "monsters": [
+     {
+      "x": 9,
+      "y": -2,
+      "role": "push",
+      "spot": 10
+     },
+     {
+      "x": 10,
+      "y": -1,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 8,
+      "y": -1,
+      "role": "strike",
+      "spot": 10
+     },
+     {
+      "x": 11,
+      "y": -2,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 12,
+      "y": 2,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 10,
+      "y": -3,
+      "role": "push",
+      "spot": 10
+     },
+     {
+      "x": 9,
+      "y": 0,
+      "role": "strike",
+      "spot": 9
+     },
+     {
+      "x": 11,
+      "y": -1,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 11,
+      "y": 0,
+      "role": "push",
+      "spot": 9
+     }
+    ],
+    "spots": [
+     {
+      "x": -1,
+      "y": 0,
+      "wx": 0,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 0,
+      "y": -1,
+      "wx": 0,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 1,
+      "y": -1,
+      "wx": 1,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 2,
+      "y": -1,
+      "wx": 2,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 3,
+      "y": -1,
+      "wx": 3,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 4,
+      "y": -1,
+      "wx": 4,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 5,
+      "y": -1,
+      "wx": 5,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 6,
+      "y": -1,
+      "wx": 6,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 7,
+      "y": -1,
+      "wx": 7,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 0,
+      "wx": 8,
+      "wy": 0,
+      "crowd": 5
+     },
+     {
+      "x": 8,
+      "y": -1,
+      "wx": 8,
+      "wy": 0,
+      "crowd": 3
+     },
+     {
+      "x": -1,
+      "y": 1,
+      "wx": 0,
+      "wy": 1,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 1,
+      "wx": 8,
+      "wy": 1,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 2,
+      "wx": 0,
+      "wy": 2,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 2,
+      "wx": 8,
+      "wy": 2,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 3,
+      "wx": 0,
+      "wy": 3,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 3,
+      "wx": 8,
+      "wy": 3,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 4,
+      "wx": 0,
+      "wy": 4,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 4,
+      "wx": 8,
+      "wy": 4,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 5,
+      "wx": 0,
+      "wy": 5,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 5,
+      "wx": 8,
+      "wy": 5,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 6,
+      "wx": 0,
+      "wy": 6,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 6,
+      "wx": 8,
+      "wy": 6,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 7,
+      "wx": 0,
+      "wy": 7,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 7,
+      "wx": 8,
+      "wy": 7,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 8,
+      "wx": 0,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 0,
+      "y": 9,
+      "wx": 0,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 1,
+      "y": 9,
+      "wx": 1,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 2,
+      "y": 9,
+      "wx": 2,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 3,
+      "y": 9,
+      "wx": 3,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 4,
+      "y": 9,
+      "wx": 4,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 5,
+      "y": 9,
+      "wx": 5,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 6,
+      "y": 9,
+      "wx": 6,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 7,
+      "y": 9,
+      "wx": 7,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 8,
+      "wx": 8,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 8,
+      "y": 9,
+      "wx": 8,
+      "wy": 8,
+      "crowd": 0
+     }
+    ],
+    "alarmAngleDeg": 334.5
+   }
+  },
+  {
+   "N": 24,
+   "seed": 1000,
+   "push": "P1",
+   "damage": "D1",
+   "afterContact": 5,
+   "snapshot": {
+    "t": 36.367,
+    "deck": 9,
+    "walls": [
+     {
+      "x": 0,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": true
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 2,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 3,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 4,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 5,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 6,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 7,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 0,
+      "hp": 232.91796067500633,
+      "intact": true,
+      "turret": true
+     },
+     {
+      "x": 0,
+      "y": 1,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 1,
+      "hp": 205.26956827518762,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 2,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 2,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 3,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 3,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 4,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 4,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 5,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 5,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 6,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 6,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 7,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 7,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": true
+     },
+     {
+      "x": 1,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 2,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 3,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 4,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 5,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 6,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 7,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": true
+     }
+    ],
+    "otters": [
+     {
+      "x": 7,
+      "y": 4
+     },
+     {
+      "x": 4,
+      "y": 1
+     },
+     {
+      "x": 4,
+      "y": 7
+     }
+    ],
+    "monsters": [
+     {
+      "x": 10,
+      "y": 2,
+      "role": "push",
+      "spot": 12
+     },
+     {
+      "x": 9,
+      "y": 3,
+      "role": "strike",
+      "spot": 16
+     },
+     {
+      "x": 11,
+      "y": 1,
+      "role": "push",
+      "spot": 12
+     },
+     {
+      "x": 9,
+      "y": 0,
+      "role": "strike",
+      "spot": 9
+     },
+     {
+      "x": 10,
+      "y": 0,
+      "role": "push",
+      "spot": 12
+     },
+     {
+      "x": 11,
+      "y": -1,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 8,
+      "y": -1,
+      "role": "strike",
+      "spot": 10
+     },
+     {
+      "x": 11,
+      "y": -1,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 11,
+      "y": 3,
+      "role": "push",
+      "spot": 12
+     },
+     {
+      "x": 11,
+      "y": 2,
+      "role": "push",
+      "spot": 12
+     },
+     {
+      "x": 9,
+      "y": 2,
+      "role": "strike",
+      "spot": 14
+     },
+     {
+      "x": 10,
+      "y": -1,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 9,
+      "y": 4,
+      "role": "strike",
+      "spot": 18
+     },
+     {
+      "x": 11,
+      "y": 0,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 9,
+      "y": 1,
+      "role": "strike",
+      "spot": 12
+     },
+     {
+      "x": 9,
+      "y": 3,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 10,
+      "y": 1,
+      "role": "push",
+      "spot": 12
+     },
+     {
+      "x": 9,
+      "y": 3,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 9,
+      "y": 3,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 11,
+      "y": -2,
+      "role": "push",
+      "spot": 9
+     }
+    ],
+    "spots": [
+     {
+      "x": -1,
+      "y": 0,
+      "wx": 0,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 0,
+      "y": -1,
+      "wx": 0,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 1,
+      "y": -1,
+      "wx": 1,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 2,
+      "y": -1,
+      "wx": 2,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 3,
+      "y": -1,
+      "wx": 3,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 4,
+      "y": -1,
+      "wx": 4,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 5,
+      "y": -1,
+      "wx": 5,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 6,
+      "y": -1,
+      "wx": 6,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 7,
+      "y": -1,
+      "wx": 7,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 0,
+      "wx": 8,
+      "wy": 0,
+      "crowd": 5
+     },
+     {
+      "x": 8,
+      "y": -1,
+      "wx": 8,
+      "wy": 0,
+      "crowd": 1
+     },
+     {
+      "x": -1,
+      "y": 1,
+      "wx": 0,
+      "wy": 1,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 1,
+      "wx": 8,
+      "wy": 1,
+      "crowd": 7
+     },
+     {
+      "x": -1,
+      "y": 2,
+      "wx": 0,
+      "wy": 2,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 2,
+      "wx": 8,
+      "wy": 2,
+      "crowd": 1
+     },
+     {
+      "x": -1,
+      "y": 3,
+      "wx": 0,
+      "wy": 3,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 3,
+      "wx": 8,
+      "wy": 3,
+      "crowd": 1
+     },
+     {
+      "x": -1,
+      "y": 4,
+      "wx": 0,
+      "wy": 4,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 4,
+      "wx": 8,
+      "wy": 4,
+      "crowd": 1
+     },
+     {
+      "x": -1,
+      "y": 5,
+      "wx": 0,
+      "wy": 5,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 5,
+      "wx": 8,
+      "wy": 5,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 6,
+      "wx": 0,
+      "wy": 6,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 6,
+      "wx": 8,
+      "wy": 6,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 7,
+      "wx": 0,
+      "wy": 7,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 7,
+      "wx": 8,
+      "wy": 7,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 8,
+      "wx": 0,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 0,
+      "y": 9,
+      "wx": 0,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 1,
+      "y": 9,
+      "wx": 1,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 2,
+      "y": 9,
+      "wx": 2,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 3,
+      "y": 9,
+      "wx": 3,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 4,
+      "y": 9,
+      "wx": 4,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 5,
+      "y": 9,
+      "wx": 5,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 6,
+      "y": 9,
+      "wx": 6,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 7,
+      "y": 9,
+      "wx": 7,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 8,
+      "wx": 8,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 8,
+      "y": 9,
+      "wx": 8,
+      "wy": 8,
+      "crowd": 0
+     }
+    ],
+    "alarmAngleDeg": 334.5
+   }
+  },
+  {
+   "N": 48,
+   "seed": 1000,
+   "push": "P1",
+   "damage": "D1",
+   "afterContact": 5,
+   "snapshot": {
+    "t": 36.367,
+    "deck": 9,
+    "walls": [
+     {
+      "x": 0,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": true
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 2,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 3,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 4,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 5,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 6,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 7,
+      "y": 0,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 0,
+      "hp": 218.80070253124632,
+      "intact": true,
+      "turret": true
+     },
+     {
+      "x": 0,
+      "y": 1,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 1,
+      "hp": 240,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 2,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 2,
+      "hp": 260,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 3,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 3,
+      "hp": 285.85786437626905,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 4,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 4,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 5,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 5,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 6,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 6,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 7,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 7,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 0,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": true
+     },
+     {
+      "x": 1,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 2,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 3,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 4,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 5,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 6,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 7,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": false
+     },
+     {
+      "x": 8,
+      "y": 8,
+      "hp": 300,
+      "intact": true,
+      "turret": true
+     }
+    ],
+    "otters": [
+     {
+      "x": 7,
+      "y": 4
+     },
+     {
+      "x": 4,
+      "y": 1
+     },
+     {
+      "x": 4,
+      "y": 7
+     }
+    ],
+    "monsters": [
+     {
+      "x": 11,
+      "y": 3,
+      "role": "push",
+      "spot": 14
+     },
+     {
+      "x": 9,
+      "y": 0,
+      "role": "strike",
+      "spot": 9
+     },
+     {
+      "x": 10,
+      "y": -1,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 10,
+      "y": -1,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 8,
+      "y": -2,
+      "role": "push",
+      "spot": 10
+     },
+     {
+      "x": 11,
+      "y": -2,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 11,
+      "y": 4,
+      "role": "push",
+      "spot": 14
+     },
+     {
+      "x": 10,
+      "y": 3,
+      "role": "push",
+      "spot": 14
+     },
+     {
+      "x": 9,
+      "y": -3,
+      "role": "push",
+      "spot": 10
+     },
+     {
+      "x": 7,
+      "y": -3,
+      "role": "push",
+      "spot": 10
+     },
+     {
+      "x": 9,
+      "y": 3,
+      "role": "strike",
+      "spot": 16
+     },
+     {
+      "x": 10,
+      "y": 2,
+      "role": "push",
+      "spot": 12
+     },
+     {
+      "x": 7,
+      "y": -1,
+      "role": "strike",
+      "spot": 8
+     },
+     {
+      "x": 11,
+      "y": 5,
+      "role": "push",
+      "spot": 16
+     },
+     {
+      "x": 9,
+      "y": 1,
+      "role": "strike",
+      "spot": 12
+     },
+     {
+      "x": 8,
+      "y": -3,
+      "role": "push",
+      "spot": 10
+     },
+     {
+      "x": 10,
+      "y": 1,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 11,
+      "y": 5,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 7,
+      "y": -2,
+      "role": "push",
+      "spot": 10
+     },
+     {
+      "x": 12,
+      "y": 3,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 10,
+      "y": -1,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 8,
+      "y": -1,
+      "role": "strike",
+      "spot": 10
+     },
+     {
+      "x": 11,
+      "y": 0,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 11,
+      "y": -1,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 12,
+      "y": 4,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 10,
+      "y": -3,
+      "role": "push",
+      "spot": 10
+     },
+     {
+      "x": 11,
+      "y": 1,
+      "role": "push",
+      "spot": 9
+     },
+     {
+      "x": 9,
+      "y": 2,
+      "role": "strike",
+      "spot": 14
+     },
+     {
+      "x": 10,
+      "y": 4,
+      "role": "push",
+      "spot": 16
+     },
+     {
+      "x": 11,
+      "y": 2,
+      "role": "push",
+      "spot": 12
+     },
+     {
+      "x": 6,
+      "y": -3,
+      "role": "walk",
+      "spot": -1
+     },
+     {
+      "x": 6,
+      "y": -3,
+      "role": "push",
+      "spot": 8
+     },
+     {
+      "x": 10,
+      "y": 0,
+      "role": "push",
+      "spot": 12
+     },
+     {
+      "x": 9,
+      "y": -2,
+      "role": "push",
+      "spot": 10
+     }
+    ],
+    "spots": [
+     {
+      "x": -1,
+      "y": 0,
+      "wx": 0,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 0,
+      "y": -1,
+      "wx": 0,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 1,
+      "y": -1,
+      "wx": 1,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 2,
+      "y": -1,
+      "wx": 2,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 3,
+      "y": -1,
+      "wx": 3,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 4,
+      "y": -1,
+      "wx": 4,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 5,
+      "y": -1,
+      "wx": 5,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 6,
+      "y": -1,
+      "wx": 6,
+      "wy": 0,
+      "crowd": 0
+     },
+     {
+      "x": 7,
+      "y": -1,
+      "wx": 7,
+      "wy": 0,
+      "crowd": 2
+     },
+     {
+      "x": 9,
+      "y": 0,
+      "wx": 8,
+      "wy": 0,
+      "crowd": 7
+     },
+     {
+      "x": 8,
+      "y": -1,
+      "wx": 8,
+      "wy": 0,
+      "crowd": 8
+     },
+     {
+      "x": -1,
+      "y": 1,
+      "wx": 0,
+      "wy": 1,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 1,
+      "wx": 8,
+      "wy": 1,
+      "crowd": 4
+     },
+     {
+      "x": -1,
+      "y": 2,
+      "wx": 0,
+      "wy": 2,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 2,
+      "wx": 8,
+      "wy": 2,
+      "crowd": 4
+     },
+     {
+      "x": -1,
+      "y": 3,
+      "wx": 0,
+      "wy": 3,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 3,
+      "wx": 8,
+      "wy": 3,
+      "crowd": 3
+     },
+     {
+      "x": -1,
+      "y": 4,
+      "wx": 0,
+      "wy": 4,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 4,
+      "wx": 8,
+      "wy": 4,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 5,
+      "wx": 0,
+      "wy": 5,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 5,
+      "wx": 8,
+      "wy": 5,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 6,
+      "wx": 0,
+      "wy": 6,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 6,
+      "wx": 8,
+      "wy": 6,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 7,
+      "wx": 0,
+      "wy": 7,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 7,
+      "wx": 8,
+      "wy": 7,
+      "crowd": 0
+     },
+     {
+      "x": -1,
+      "y": 8,
+      "wx": 0,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 0,
+      "y": 9,
+      "wx": 0,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 1,
+      "y": 9,
+      "wx": 1,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 2,
+      "y": 9,
+      "wx": 2,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 3,
+      "y": 9,
+      "wx": 3,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 4,
+      "y": 9,
+      "wx": 4,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 5,
+      "y": 9,
+      "wx": 5,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 6,
+      "y": 9,
+      "wx": 6,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 7,
+      "y": 9,
+      "wx": 7,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 9,
+      "y": 8,
+      "wx": 8,
+      "wy": 8,
+      "crowd": 0
+     },
+     {
+      "x": 8,
+      "y": 9,
+      "wx": 8,
+      "wy": 8,
+      "crowd": 0
+     }
+    ],
+    "alarmAngleDeg": 334.5
+   }
+  }
+ ]
+}

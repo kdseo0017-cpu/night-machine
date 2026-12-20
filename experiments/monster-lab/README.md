@@ -102,3 +102,123 @@ Lever down at the alarm, no entry, 300 runs per point.
 - `experiments.ts` — the five experiments; writes `results/e1.json` … `e5.json`.
 - `plot.py` — charts; `--labels file.json --out dir` redraws them with another label set.
 - `charts/` — English charts; `results/` — raw numbers behind every chart and statement above.
+
+---
+
+# Round 2 — grid, crowd push, 8-direction crowds, otter fire
+
+Round 1 above stays as it was. Round 2 is a new, separate model (`lab2.ts`) because the director decided many rules on 2026-12-20 that round 1 could not hold: one-tile monsters on a grid, strikes only from the four facing tiles, crowd push, 8-direction movement with one shared flow field, otters shooting from firing steps, moving shots, and the 30-s alarm measured in walking cost. Like round 1, **nothing here is a rule, a spec or config**, and nothing touches `src/` (the lab only imports `src/core/rng.ts`). The mortar is left out on purpose (its placement is still being decided); turret kinds are data (`TurretKind` in `lab2.ts`) so round 3 can add one.
+
+## Run (round 2)
+
+```bash
+node experiments/monster-lab/experiments2.ts          # all groups → results/r2_*.json (about 4 min)
+node experiments/monster-lab/experiments2.ts a sens   # some groups (a, b, dir, scenes, sens)
+node experiments/monster-lab/experiments2.ts check    # determinism: re-run a subset, compare with the saved JSON
+python3 experiments/monster-lab/plot2.py              # charts/r2_*.png (needs matplotlib)
+npx tsc --noEmit -p experiments/monster-lab/tsconfig.json   # typecheck (covers round 1 and round 2)
+```
+
+Measured on the lab container: group a 84 s, b 108 s, dir 17 s, scenes 0.1 s, sens 40 s; about 4 min 10 s in all. Every point uses **100 seeds** (1000–1099).
+
+## What changed from round 1, and why
+
+| Round 1 | Round 2 | Why |
+|---|---|---|
+| Monsters walk on a ring and stack on a wall | Grid tiles; one monster stands in a tile; strikes only from the 4 facing tiles (straight wall: 1 spot, corner: 2) | Decided 2026-12-20 (strike spots) |
+| Extra monsters wait | Crowd push: up to 8 pushers in the 2 rows behind a striker; multiplier min(3, √crowd) | Decided 2026-12-20 (crowd push) |
+| Straight-line movement | 8 directions, no corner cutting, step cost 10 / 14, one flow field to the nearest place with room | Decided 2026-12-20 (walking directions) |
+| Spawn on a circle 90 tiles out | Spawn on the line exactly 30 s of walking away (walking cost 900) | Decided 2026-12-20 |
+| Machine 2 tiles/s, monsters 3 | Machine 1.5 tiles/s (monsters twice as fast) | Decided 2026-12-20 (speed) |
+| Repair 10 HP/s | 7.5 HP/s (0.75× one monster), one otter per wall tile | Decided 2026-12-20 (repair) |
+| Otters do not shoot | Otters shoot from firing steps over the wall they touch; moving-shot multiplier swept | Decided 2026-12-20 (firing steps, otter guns) |
+| Turrets see everything in range | Turrets need line of sight from their tile; walls block, wrecks do not | Decided (turret sight) |
+
+## Decided rules the model holds
+
+Taken from `docs/DECISIONS.md` on main (6b4ee07). Grid; one monster stands in a tile, walkers pass through each other but not through otters; strikes only from the four facing tiles; a monster hits only when next to its target; crowd push with the two rows behind (3, then 5), min(3, √crowd), the 3× cap per striker (so a corner can take 3× from each of its two sides — Claude's reading); nobody stands in line, each monster goes to the nearest place with room, a pusher steps up when a striker dies; 8-direction movement without corner cutting, 10 / 14 step costs at 3 tiles/s and 30 ticks/s; one shared flow field recomputed when places fill or free up or walls fall; per-monster seeded differences only in slower speed, start delay and the choice between equal steps; start line 30 s of walking away, spread around the alarm; machine 1.5 tiles/s; 5-s anchoring/departing; combat = lever down = turrets on, no repair; a chase is peacetime (repair works, turrets cannot fire); clinging monsters are dragged along and strike at full rate; repair 0.75× one monster, one otter per tile, repairing otters cannot shoot and shooting otters cannot repair; otters on firing steps see over the walls they touch only; no ammo; one moving-shot multiplier for monsters that do not move with the machine; turrets on walls, power only, sight from anywhere in their tile, a falling wall wrecks its turret, wrecks are passable; monsters inside go for the nearest otter.
+
+## Round-2 assumptions (all lab-only; `REF2` in `lab2.ts` unless named)
+
+| Value | Lab choice | Note |
+|---|---|---|
+| Deck | 9×9, outer ring = 32 wall tiles, interior 7×7 | as round 1 |
+| Wall | 300 HP (150 and 600 swept) | |
+| Base monster | 100 HP, 10 wall damage per hit, 1 hit per second | |
+| Swarm split | same total 600 HP in N = 6 / 12 / 24 / 48 monsters (100 / 50 / 25 / 12.5 HP). D1: every monster hits for 10. D2: damage scales with HP (10 / 5 / 2.5 / 1.25) | |
+| First hit | **1 s after taking a strike spot** (also after stepping up) | sensitivity: at once (`firstHitTicks`) |
+| Turrets | 4, on the corner walls; 10 damage/s expected (hit chance 0.8, 6.25 per hit, a shot every 0.5 s); range 10 | as round 1 |
+| Otter gun | 5 damage/s expected (hit chance 0.8, 6.25 per hit, a shot every 1 s); range 8 | 6.25 per hit kills every swarm size with no wasted damage (2 / 4 / 8 / 16 hits) |
+| Targeting | turrets and otters shoot the nearest monster they can see in range; ties by monster number | |
+| Sight test | a segment from any of 5 points of the shooter's tile (centre, 4 corners) to the target tile's centre; an intact wall blocks only if the segment passes through its inside (grazing a corner does not block) | otters use the same "anywhere in its own tile" rule as turrets (lab reading) |
+| Range, positions | centre to centre; a monster in mid-step counts as on the tile it is leaving | |
+| Firing steps | one in the middle of each face (4); the 3 otters take the step facing the alarm, then the 2 nearest (the side faces); the far face has no otter | catalog Q105 still open |
+| Otters at the start | already on their steps (or at work) at the alarm | 30 s is far more than the 4-s gear swap |
+| Alarm direction | uniform at random per seed (anchored and chase); `dir` group fixes it | |
+| Start line | tiles whose walking cost to the nearest strike spot is in [900, 914) (the first band at or past 30 s), within ±30° of the alarm direction seen from the deck centre; N distinct tiles drawn at random | |
+| Per-monster differences | speed 0–15% slower (uniform); start delay 0–2 s (whole ticks); equal-step choice from the `crowd` stream | |
+| Fan shape | row 1: 3 tiles one step behind the striker; row 2: 5 tiles two steps behind, centred on the line from the wall through the striker. Neighbouring strikers' fans overlap | decided start shape |
+| Shared fan tile | the monster pushes the striker with the smallest crowd, then the one for which the tile is more central, then the lower spot number | Claude's handling |
+| Step-up order | row 1 centre, row 1 sides, row 2 centre, then outward; the chosen pusher walks to the spot (1–2 steps), the spot is held for it, its first hit comes 1 s after arriving | Claude's handling |
+| Crowd details | pushers do not shuffle forward; when a striker's wall falls its pushers join another live fan their tile belongs to, or walk | |
+| No place reachable | the monster waits where it is ("waiting"); in a chase it keeps pace with the machine | |
+| P0 (baseline) | places are free strike spots only, anywhere around the machine: the earlier reading "the nearest wall with a free facing tile; wait when every spot is taken" | |
+| P2 | multiplier 1 + 0.25 × pushers, cap 3 (a full crowd reaches 3×) | |
+| After a breach | **base: a tile facing an otter (4 sides) is one more kind of place**, so monsters go inside only when that is nearer than the next wall's spot or fan. Sensitivity `goInside`: once a straight wall falls, every monster heads for the otters | not decided; round 1 used "everyone enters" |
+| Wrecked corner | does not connect outside and inside (its two inside neighbours are walls, and corners cannot be cut) | follows from decided rules |
+| Indoors | otters cannot be hurt; monsters next to an otter only count "otter-contact seconds"; turrets and otters shoot them | no indoor fight in this round |
+| Flow field | Dijkstra over passable tiles (otter tiles blocked); recomputed at the start of a tick when places changed, and on demand; monsters act in number order within a tick | |
+| Chase motion | the machine moves +x one tile every 20 ticks after the 5-s fold; in the machine's frame walking monsters slide back one tile; standing monsters (strikers, pushers, waiting) move with it; a walker the hull would run over is bumped along in front | |
+| Chase steering | monsters walk to where a place is now (no leading) | |
+| Moving shots | the multiplier applies to walking monsters outside; standing ones (clinging strikers, pushers keeping pace, waiting monsters) count as moving with the machine and are shot at full accuracy | lab reading of the director's "relative speed" idea |
+| Chase crew | all 3 repair, or all 3 shoot from their steps | |
+| Repair | 7.5 HP/s per otter, also in D2 (the base monster's 0.75×); each otter takes the weakest damaged wall no other otter has, re-checks every 1 s and switches only for a wall weaker by 10% of a wall; works from the inside tile (a corner from the diagonal inside tile); walks 3 tiles/s with simple 8-direction steps | |
+| Run ends | anchored: all monsters dead, cap 600 s. Chase: **stops at the first wrecked wall** (the breach lets monsters in — decided — and the indoor part is out of scope), cap 600 s | |
+
+## Results (`[measured]`, under the assumptions above)
+
+### Alarm to first contact
+- Anchored: median 31.3–31.5 s over all 7,200 anchored runs (10th–90th percentile 30.8–32.8 s). It sits a little above 30 s because the start delay (0–2 s) and slower speeds only add time. [measured]
+- Chase from an anchored start (5-s fold), alarm from behind / the side / ahead: 57–59 / 33–37 / 22–23 s. Random direction: 28–31 s. [measured]
+
+### A. Anchored fight (`r2_1_anchored_breach_share.png`, `r2_2_anchored_wreck_time.png`, `r2_4_raid_kills.png`)
+- **Share of raids with a wrecked wall, wall 300 HP, N = 6 / 12 / 24 / 48:** P0 2 / 0 / 0 / 0%; P1 (D1) 66 / 69 / 49 / 23%; P2 (D1) 35 / 41 / 25 / 11%; D2 under P1 or P2: only N = 6 breaches (66% / 35%), 0% from N = 12. [measured]
+- Wall 150 HP: P1 and P2 breach in 97–100% of raids under D1; P0 95 / 70 / 9 / 1%; D2 under P1 100 / 69 / 0 / 0%. Wall 600 HP: no breach in any run, any variant. [measured]
+- **When a wall does fall** (runs with a wreck only), P1 D1: 20 / 16 / 14 / 14 s after first contact at 300 HP; 10 / 8 / 8 / 8 s at 150 HP. P2 is up to 3 s slower. [measured]
+- **More monsters with the same total HP break walls less often, even under D1.** Small monsters die in 2–4 hits, often before or right after their first hit (which comes 1 s after they reach the wall). With the first hit at once (sensitivity, `r2_7_sensitivity.png`), D1 P1 at 300 HP breaches in 89 / 97 / 99 / 97% of raids, the first wall falling 17 / 12 / 10.5 / 8 s after contact: then more monsters do break walls faster. D2 stays at 0% from N = 12 either way. [measured]
+- **Corners fall first.** Among raids with a wreck, the first wrecked wall was a corner tile (4 of the 32 walls) in 97 / 86 / 51 / 22% of P1 D1 raids at 300 HP. Each corner holds a turret, so a breach usually costs a turret (0.6 turrets lost per raid at N = 6–12). A corner has two strike spots, each with its own crowd and its own 3× cap. [measured]
+- Raid length after contact (median), P1 D1 300 HP: 25 / 23 / 19 / 16 s; walls lost 0.67 / 0.72 / 0.50 / 0.23 per raid. Turrets make 85–96% of the kills; otters 4 / 8 / 12 / 15%. [measured]
+
+### Crowds (`r2_3_crowds.png`, scenes)
+- **Mean push multiplier per wall hit**, D1 300 HP, N = 6 / 12 / 24 / 48: P1 1.41 / 1.66 / 1.82 / 1.81; P2 1.31 / 1.53 / 1.66 / 1.63. The largest crowd in a median raid is 4 / 6 / 8 / 7; a full crowd of 9 (3×) appears in some raids from N = 12. Crowds stay small because neighbouring strikers on a straight wall share fan tiles (a straight wall full of strikers leaves about two fan tiles per striker) and because the shooters thin them. [measured]
+- **The lines are gone:** in all 7,200 anchored runs no monster ever stood waiting outside a place, in every variant including P0. In P0 the extra monsters walk around the machine to free spots instead: on average 14 monsters are walking at any moment after contact at N = 48 (P1: 7; P2: 7). [measured]
+- In the chase with push off (fans not used while moving), up to 13 monsters waited for a free spot at N = 48. [measured]
+
+### B. Chase (`r2_5_chase_wreck_time.png`, `r2_6_chase_shooting.png`)
+- **No setup held the hull.** Every one of the 6,400 chase runs wrecked a wall; none stalled, and the shooting crew never killed a whole raid. [measured]
+- **Seconds from contact to the first wreck** (median), D1, push on, N = 6 / 12 / 24 / 48: repair 26 / 21 / 16 / 14; shoot 18 / 16 / 13 / 11. Push off: repair 36 / 29 / 26 / 25; shoot 25 / 19 / 18 / 17. [measured]
+- D2 (weak monsters hit weakly), push on: repair 26 / 51 / 188 / 344 s; shoot 18 / 27 / 44 / 56 s. Push off: repair 36 / 91 / 167 / 434 s; shoot 25 / 34 / 63 / 122 s. At N = 48 one repairing otter almost balances a corner hit by two full crowds (2 × 3 × 1.25 = 7.5 HP/s), so walls fall only after several minutes. [measured]
+- **Repairing bought more time than shooting in every chase setup tested.** The shooting crew kills few monsters before the wreck (D1: 0.1 / 0.6 / 1.5 / 3.3), because each otter sees only through the one wall its step touches and most clinging crowds sit at corners. [measured]
+- **The moving-shot multiplier hardly matters here:** 0.5, 0.25 and 0.1 give median first-wreck times within 1 s of each other. Otters mostly shoot standing monsters (clinging strikers and pushers), which count as moving with the machine. [measured]
+- Clinging push on vs off: push on brings the first wreck 3–11 s sooner under D1. Most first wrecks in a chase are corners (73–100% in D1). [measured]
+- By direction (N = 24, push on, shoot ×0.25 / repair): behind 14 / 17 s, side 13 / 16 s, ahead 10 / 12 s after contact. Running mainly delays contact; once monsters cling, the hull breaks in about the same time. [measured]
+
+### After a breach (sensitivity, `r2_7_sensitivity.png`)
+- Base rule (nearest place): monsters almost never go inside. At 150 HP, where nearly every raid breaches and about 3 walls fall, a monster reached an otter in at most 1% of raids: the next wall's spot or fan is usually nearer than an otter. [measured]
+- `goInside` (everyone heads for the otters once a straight wall falls), 150 HP: a monster reaches an otter in 83–90% of raids, a median 12 / 8 / 3.5 / 2 s after the first wrecked wall (N = 6 / 12 / 24 / 48), and fewer walls fall (2.0 down to 1.4). At 300 HP breaches come late, so only 0–9% of raids get a monster to an otter. [measured]
+- A wrecked corner alone does not open the inside (no corner cutting), so monsters cannot enter through it. [measured, follows from the rules]
+
+### Determinism
+- `experiments2.ts check` re-ran 5 points (3 anchored, 2 chase) in a fresh process: identical to the saved JSON. The `dir`, `scenes` and `sens` files were regenerated in a separate process and compared byte for byte: identical. Adding later summary fields did not change any earlier value. [measured]
+
+## Claude's reading (not approved; the director decides)
+- **Push does what it was decided for.** No monster stands in line, crowds form at the nearest walls, and focused attacks come out on their own. But under these numbers the crowds rarely get near 3× (mean 1.4–1.9×), because fans overlap along a straight wall and the turrets thin them. The 3× cap mostly matters at corners.
+- **"More monsters break walls faster" does not happen by itself.** With the same total HP, more and weaker monsters breach less often, because each small one dies around its first hit. Two lab-only choices decide this: when the first hit lands (after 1 s or at once), and whether weak monsters keep the full wall damage (D1) or lose it with HP (D2). With "first hit at once" and D1, the director's principle shows clearly (first wreck 17 s → 8 s from 6 to 48 monsters). With D2, a swarm of weak monsters cannot hurt a 300-HP wall at all. Both are worth a decision before monster stats are tuned.
+- **Corners are the weak point** (two crowds, two 3× caps, and the turret on top). Whether that is wanted is a design question: it rewards guarding corners, but it also means the first breach usually costs a turret.
+- **Chases never stall,** with either crew, so the anti-stalling goal holds. Repairing beats shooting while running, and the size of the moving-shot multiplier barely matters under the lab's reading (standing clingers and pushers are shot at full accuracy). If shooting while running should matter, the questions are rather which monsters count as "moving with the machine" and how many walls each otter can see over.
+- **What monsters do after a breach changes the indoor danger completely** (about 1% vs 83–90% of breached raids reach an otter at 150 HP). The decided rules say monsters inside go for the nearest otter, but not whether monsters outside prefer the hole. This should be decided before the indoor-defense round.
+
+## Files (round 2)
+- `lab2.ts` — the grid raid model (`runRaid2(params, seed)`), reference assumptions `REF2`, turret kinds as data.
+- `experiments2.ts` — groups a (anchored), b (chase), dir (chase by direction), scenes, sens (sensitivity), and `check`; writes `results/r2_*.json`.
+- `plot2.py` — charts `charts/r2_1` … `r2_7` and the scene pictures `charts/r2_scene_n12.png`, `r2_scene_n24.png`, `r2_scene_n48.png` (P1, D1, wall 300, seed 1000, 5 s after first contact).
