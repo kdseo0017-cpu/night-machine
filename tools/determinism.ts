@@ -121,7 +121,10 @@ function script(seed: number, tick: number): GameCommand[] {
   return out;
 }
 
-/** Full map invariants and sample paths (run after every step that carried commands). */
+/**
+ * Full map invariants and sample paths. Run after every step that carried commands, except the steps in
+ * NO_READ_PHASES: their edits are checked together after the next step (which also carries commands).
+ */
 function mapChecks(world: World, seed: number): string[] {
   const map = world.state.map;
   const derived = sim.derived(world).map;
@@ -172,7 +175,7 @@ for (let i = 0; i < seeds; i++) {
 }
 console.log(
   failures === 0
-    ? `determinism: all ${seeds} seeds identical, invariants held on every step`
+    ? `determinism: all ${seeds} seeds identical, state and clock invariants held on every step, full map checks after every command step (batched at the no-read phases)`
     : `determinism: ${failures} failure(s)`,
 );
 process.exit(failures === 0 ? 0 : 1);

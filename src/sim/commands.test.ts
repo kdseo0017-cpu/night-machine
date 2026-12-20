@@ -29,7 +29,8 @@ function roomWorld(): World {
 const MALFORMED: [string, unknown, string][] = [
   ['drive without mode', { type: 'drive' }, 'badPayload'],
   ['drive with a number', { type: 'drive', mode: 1 }, 'badPayload'],
-  ['drive with an inherited key', { type: 'drive', mode: 'toString' }, 'unknown drive mode toString'],
+  ['drive with an inherited key', { type: 'drive', mode: 'toString' }, "unknown drive mode 'toString'"],
+  ['drive with an empty mode', { type: 'drive', mode: '' }, "unknown drive mode ''"],
   ['door.lock with a string', { type: 'door.lock', tile: DOOR, locked: 'yes' }, 'badPayload'],
   ['door.lock without locked', { type: 'door.lock', tile: DOOR }, 'badPayload'],
   ['door.lock with a string tile', { type: 'door.lock', tile: String(DOOR), locked: true }, 'badPayload'],
@@ -62,6 +63,7 @@ const MALFORMED: [string, unknown, string][] = [
   ['a command with a number type', { type: 3 }, 'unknown command'],
   ['an inherited type', { type: 'toString' }, 'unknown command'],
   ['an inherited type', { type: '__proto__' }, 'unknown command'],
+  ['a type without a prototype', { type: Object.create(null) }, 'unknown command'],
 ];
 
 describe('malformed commands', () => {
@@ -84,6 +86,12 @@ describe('malformed commands', () => {
     expect(checkMapState(world.state.map, cfg)).toEqual([]);
     expect(checkMapDerived(world.state.map, cfg, sim.derived(world).map)).toEqual([]);
     expect(loadWorld(saveWorld(world), cfg.version)).toEqual(world);
+  });
+
+  it("records an unknown command's type as a plain string in the event", () => {
+    const res = sim.step(roomWorld(), [null, { tile: 0 }, { type: 3 }, { type: 'nope' }, { type: Object.create(null) }] as never);
+    const named = res.events.flatMap((e) => (e.type === 'command.rejected' ? [e.command] : []));
+    expect(named).toEqual(['undefined', 'undefined', '3', 'nope', '[object Object]']);
   });
 
   it('a malformed command does not stop the commands after it', () => {

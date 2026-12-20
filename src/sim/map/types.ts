@@ -14,21 +14,23 @@
  *   tiles the crew may build on (`buildable`).
  *
  * Director answers 2026-12-20 (docs/DECISIONS.md, "2026-12-20 — base grid answers"):
- * - Tiles that are not buildable are off the machine: no mover may enter them (the MVP has no outdoor
- *   activity), and for room checks they are outside.
+ * - Tiles that are not buildable are off the machine: otters cannot enter them (the MVP has no outdoor
+ *   activity), and for room checks they are outside. Monster movement is decided separately; until then
+ *   the path grids block these tiles for every mode.
  * - A door is a room boundary whether it is open or closed (as in the old game).
  * - Movement the player orders directly may pass a locked door; only automatic movement may not.
  * - No roof system in the MVP: a room closed by intact walls and doors counts as roofed and indoors.
+ * - Every passable tile costs the same to cross for now (`MOVE_COST`). Whether doors or rubble slow
+ *   movers is decided with indoor-defense tuning.
+ * - Lock and open are independent (a locked door can stand open); locking is instant and remote.
+ * - Movement is 4-directional, and rooms connect through shared edges only: walls that touch only at
+ *   corners still close a room.
  *
  * Claude's readings (not stated by the director; listed in docs/OPEN_QUESTIONS.md):
  * - The frame border counts as outside too (as in the old game), so a room must be closed by walls or
  *   doors on its own.
  * - A wrecked door has no function, so its lock does nothing until it is repaired. The lock and open
  *   state are kept through the wreck and come back with the repair.
- * - Every passable tile costs the same to enter (`MOVE_COST`): no speed rules exist yet.
- * - Lock and open are independent (a locked door can stand open); locking is instant and remote.
- * - Movement is 4-directional, and rooms connect through edges only: walls that touch only at corners
- *   still close a room.
  */
 import type { TileIndex } from '../pathfinding/types';
 
@@ -86,7 +88,7 @@ export type PathMode = 'auto' | 'ordered';
 export const ROOM_BOUNDARY = -1;
 /** `MapDerived.roomOf` value of a tile that is connected to the outside. */
 export const ROOM_OUTSIDE = -2;
-/** Cost of entering any passable tile. No speed rules exist yet, so it is the unit. */
+/** Cost of entering any passable tile: one cost for all for now (director 2026-12-20, DECISIONS "2026-12-20 — base grid answers"). */
 export const MOVE_COST = 1;
 
 /**

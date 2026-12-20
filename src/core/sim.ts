@@ -4,6 +4,15 @@ import { bindRng, hashString } from './rng';
 import { canonicalJson } from './serialize';
 import type { CommandHandler, RunOver, Sim, SimDefinition, StepContext, StepResult, World } from './types';
 
+/**
+ * A rejected command's `type` field as a string, for the event. `String()` throws on an object without a
+ * prototype (`Object.create(null)`; JSON cannot make one, but code can), so objects use
+ * `Object.prototype.toString` instead.
+ */
+function typeName(type: unknown): string {
+  return typeof type === 'object' && type !== null ? Object.prototype.toString.call(type) : String(type);
+}
+
 export function configHash(config: GameConfig): string {
   return hashString(canonicalJson(config)).toString(16).padStart(8, '0');
 }
@@ -84,7 +93,7 @@ export function createSim(def: SimDefinition): Sim {
           : undefined;
       if (!handler) {
         result.rejected.push({ command: cmd, reason: 'unknown command' });
-        emit({ type: 'command.rejected', command: String(type) as CommandType, reason: 'unknown command' });
+        emit({ type: 'command.rejected', command: typeName(type), reason: 'unknown command' });
         continue;
       }
       const r = handler(ctx, cmd as never);

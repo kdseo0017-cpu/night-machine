@@ -87,7 +87,11 @@ export type CommandOf<T extends CommandType> = Extract<GameCommand, { type: T }>
 // ---------------------------------------------------------------------------------------------
 
 export type GameEventBody =
-  | { type: 'command.rejected'; command: CommandType; reason: string }
+  /**
+   * `command` is the rejected command's type: a `CommandType` when a handler rejected it, or, for an
+   * unknown command, its `type` field written as a string (e.g. 'nope', 'undefined', '3').
+   */
+  | { type: 'command.rejected'; command: string; reason: string }
   | { type: 'journey.zone'; zone: number }
   | { type: 'combat.changed'; on: boolean }
   | { type: 'run.over'; result: 'win' | 'lose'; reason: string };

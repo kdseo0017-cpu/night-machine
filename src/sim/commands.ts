@@ -40,7 +40,7 @@ function isKeyOf(table: object, v: unknown): v is string {
 export const handlers: CommandHandlers = {
   drive(ctx, cmd) {
     if (typeof cmd.mode !== 'string') return BAD_PAYLOAD;
-    if (!isKeyOf(ctx.config.journey.speeds, cmd.mode)) return { ok: false, reason: `unknown drive mode ${cmd.mode}` };
+    if (!isKeyOf(ctx.config.journey.speeds, cmd.mode)) return { ok: false, reason: `unknown drive mode '${cmd.mode}'` };
     ctx.state.journey.drive = cmd.mode;
     return { ok: true };
   },

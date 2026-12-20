@@ -1,6 +1,6 @@
 /**
  * Pure per-tile queries on the base grid. They read only the map and the building records (properties,
- * never ids) and never change anything. See ./types for the rules and Claude's readings.
+ * never ids) and never change anything. See ./types for the rules, the director's answers and Claude's readings.
  */
 import type { BuildingDef, GameConfig } from '../../config';
 import type { Building, MapState, PathMode, TileIndex } from './types';
