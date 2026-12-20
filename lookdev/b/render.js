@@ -436,7 +436,50 @@ function drawTurret(a, t, sc, v, P) {
 }
 
 // ---------- characters ----------
+// Comparison variant (sc.serious): a lean, grim otter read by silhouette - long body, long tail, small head, muted fur.
+function drawOtterSerious(a, o, sc, v, P) {
+  const S = v.S * 1.8, dpr = v.W / 1280;
+  const [x, y] = P(o.x, o.y);
+  const [fx, fy] = dirVec(o.facing);
+  const combat = o.outfit === 'combat';
+  const fur = '#3b2f26', furD = '#231b15', muz = '#77695a';
+  const ink = 'rgba(8,8,10,0.9)';
+  a.save(); a.lineJoin = 'round'; a.lineCap = 'round';
+  a.fillStyle = 'rgba(0,0,0,0.45)'; a.beginPath(); a.ellipse(x + 0.05 * S, y + 0.2 * S, 0.17 * S, 0.08 * S, 0, 0, 7); a.fill();
+  // long tapering tail
+  const tx = x - fx * 0.12 * S, ty = y + 0.12 * S - fy * 0.12 * S;
+  const ex = x - fx * 0.5 * S + 0.1 * S * (fx === 0 ? 1 : 0), ey = y + 0.34 * S - fy * 0.45 * S;
+  a.strokeStyle = ink; a.lineWidth = 0.13 * S; a.beginPath(); a.moveTo(tx, ty); a.quadraticCurveTo((tx + ex) / 2 + 0.06 * S, (ty + ey) / 2, ex, ey); a.stroke();
+  a.strokeStyle = furD; a.lineWidth = 0.1 * S; a.stroke();
+  a.lineWidth = 0.035 * S; a.beginPath(); a.moveTo((tx + ex) / 2 + 0.03 * S, (ty + ey) / 2); a.lineTo(ex, ey); a.stroke();
+  // long body
+  a.fillStyle = combat ? '#2b3437' : '#4a443a'; a.strokeStyle = ink; a.lineWidth = 0.025 * S;
+  a.beginPath(); a.ellipse(x, y + 0.03 * S, 0.14 * S, 0.23 * S, 0, 0, 7); a.fill(); a.stroke();
+  if (combat) {
+    a.fillStyle = '#1b2224'; a.fillRect(x - 0.13 * S, y - 0.08 * S, 0.26 * S, 0.14 * S);
+    a.strokeStyle = '#0d0f10'; a.lineWidth = 0.05 * S; a.lineCap = 'butt';
+    a.beginPath(); a.moveTo(x - fx * 0.05 * S + fy * 0.06 * S, y + 0.02 * S); a.lineTo(x + fx * 0.5 * S + fy * 0.06 * S, y + 0.02 * S + fy * 0.5 * S); a.stroke();
+    a.strokeStyle = '#3c4245'; a.lineWidth = 0.018 * S; a.stroke();
+  } else {
+    a.strokeStyle = '#2a251f'; a.lineWidth = 0.03 * S; a.beginPath(); a.moveTo(x - 0.09 * S, y - 0.14 * S); a.lineTo(x + 0.08 * S, y + 0.16 * S); a.stroke();
+  }
+  // small head, narrow muzzle, no cheeks
+  const hx = x + fx * 0.05 * S, hy = y - 0.24 * S + fy * 0.05 * S;
+  a.fillStyle = fur; a.strokeStyle = ink; a.lineWidth = 0.022 * S;
+  a.beginPath(); a.ellipse(hx, hy, 0.105 * S, 0.11 * S, 0, 0, 7); a.fill(); a.stroke();
+  if (combat) { a.fillStyle = '#20292b'; a.beginPath(); a.arc(hx, hy - 0.015 * S, 0.108 * S, Math.PI, Math.PI * 2); a.fill(); }
+  a.fillStyle = furD; a.beginPath(); a.arc(hx - 0.095 * S, hy - 0.045 * S, 0.02 * S, 0, 7); a.arc(hx + 0.095 * S, hy - 0.045 * S, 0.02 * S, 0, 7); a.fill();
+  if (o.facing !== 'n') {
+    a.fillStyle = muz; a.beginPath(); a.ellipse(hx + fx * 0.02 * S, hy + 0.045 * S, 0.042 * S, 0.03 * S, 0, 0, 7); a.fill();
+    a.fillStyle = '#0a0a0a'; a.fillRect(hx - 0.05 * S, hy - 0.012 * S, 0.03 * S, 0.008 * S); a.fillRect(hx + 0.02 * S, hy - 0.012 * S, 0.03 * S, 0.008 * S);
+    a.fillStyle = 'rgba(255,220,170,0.8)'; a.fillRect(hx - 0.042 * S, hy - 0.012 * S, 0.008 * S, 0.006 * S); a.fillRect(hx + 0.028 * S, hy - 0.012 * S, 0.008 * S, 0.006 * S);
+  }
+  a.restore();
+  void dpr;
+}
+
 function drawOtter(a, o, sc, v, P) {
+  if (sc.serious && o.act !== 'sleep') return drawOtterSerious(a, o, sc, v, P);
   const S = v.S * 1.8, dpr = v.W / 1280;
   let [x, y] = P(o.x, o.y);
   const [fx, fy] = dirVec(o.facing);

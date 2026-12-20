@@ -216,7 +216,7 @@ export async function render(canvas, sceneName, patch = {}) {
   // ---- characters ----
   for (const o of sc.otters) {
     const pose = o.act === 'sleep' ? 'sleep' : o.act;
-    const ot = M.makeOtter(o.outfit, pose);
+    const ot = M.makeOtter(o.outfit, pose, { serious: !!sc.serious });
     ot.position.set(o.x, DECK_Y + (o.act === 'sleep' ? 0.32 : 0), o.y);
     ot.rotation.y = o.act === 'sleep' ? -Math.PI / 2 : FACE[o.facing];
     ot.scale.setScalar(2.0); liftMaterials(ot, o.outfit === 'combat' ? 0.3 : 0.1);

@@ -618,20 +618,23 @@ const OTTER_POSES = {
   flee:  { lean: -0.3, aL: 2.7, aR: 2.9, lL: 0.07, lR: -0.07, tail: 0.7 },
 };
 
-export function makeOtter(outfit = 'work', pose = 'idle') {
+export function makeOtter(outfit = 'work', pose = 'idle', opts = {}) {
+  // opts.serious: a grim variant for comparison (leaner, taller, smaller head, muted colors)
+  const serious = !!opts.serious;
+  const K = serious ? { ...C, fur: 0x4a3a2e, furDark: 0x2c221a, furLight: 0x7d6f60, work: 0x5d5446, workDark: 0x3a342c, armor: 0x2a3436, armorLight: 0x3e4a4d, armorDark: 0x161c1e } : C;
   const g = new THREE.Group();
   const P = OTTER_POSES[pose] ?? OTTER_POSES.idle;
   const combat = outfit === 'combat';
   const root = new THREE.Group(); g.add(root);
-  const fur = M(C.fur, 0.9, 0), furDark = M(C.furDark, 0.9, 0), furLight = M(C.furLight, 0.9, 0);
-  const suit = combat ? M(C.armor, 0.5, 0.35) : M(C.work, 0.85, 0);
-  const suit2 = combat ? M(C.armorLight, 0.45, 0.4) : M(C.workDark, 0.85, 0);
+  const fur = M(K.fur, 0.9, 0), furDark = M(K.furDark, 0.9, 0), furLight = M(K.furLight, 0.9, 0);
+  const suit = combat ? M(K.armor, 0.5, 0.35) : M(K.work, 0.85, 0);
+  const suit2 = combat ? M(K.armorLight, 0.45, 0.4) : M(K.workDark, 0.85, 0);
   const emissive = [];
 
   // legs and feet (attached to root so a lean pivots at the hips)
   for (const [s, off] of [[-1, P.lL], [1, P.lR]]) {
     cyl(root, 0.05, 0.045, 0.09, 6, suit, off, 0.075, s * 0.065);
-    box(root, 0.1, 0.04, 0.075, combat ? M(C.armorDark, 0.6, 0.3) : furDark, off + 0.02, 0.02, s * 0.065);
+    box(root, 0.1, 0.04, 0.075, combat ? M(K.armorDark, 0.6, 0.3) : furDark, off + 0.02, 0.02, s * 0.065);
   }
   // tail: thick, tapering, dragging behind
   const tb = V(-0.09, 0.1, 0);
@@ -643,11 +646,11 @@ export function makeOtter(outfit = 'work', pose = 'idle') {
   if (combat) {
     box(body, 0.06, 0.12, 0.17, suit2, 0.105, 0.15, 0); // chest plate
     for (const s of [-1, 1]) box(body, 0.12, 0.05, 0.1, suit2, 0.0, 0.235, s * 0.135); // pauldrons
-    box(body, 0.08, 0.15, 0.16, M(C.armorDark, 0.6, 0.3), -0.135, 0.15, 0); // pack
+    box(body, 0.08, 0.15, 0.16, M(K.armorDark, 0.6, 0.3), -0.135, 0.15, 0); // pack
   } else {
-    ball(body, 0.128, 0.035, 0.143, M(C.belt, 0.9, 0.1), 0, 0.075, 0, 8, 4); // tool belt
+    ball(body, 0.128, 0.035, 0.143, M(K.belt, 0.9, 0.1), 0, 0.075, 0, 8, 4); // tool belt
     box(body, 0.03, 0.06, 0.08, suit2, 0.118, 0.15, 0.04); // chest pocket
-    box(body, 0.05, 0.08, 0.06, M(C.belt, 0.9, 0.1), -0.02, 0.07, -0.145); // pouch
+    box(body, 0.05, 0.08, 0.06, M(K.belt, 0.9, 0.1), -0.02, 0.07, -0.145); // pouch
     ball(body, 0.09, 0.03, 0.1, fur, 0.015, 0.25, 0, 8, 4); // fur ruff at the open collar
   }
   // head: big, round, ~45% of the height
@@ -655,9 +658,9 @@ export function makeOtter(outfit = 'work', pose = 'idle') {
   head.rotation.z = -P.lean * 0.7; // keep looking ahead while leaning
   ball(head, 0.125, 0.118, 0.13, fur, 0, 0, 0);
   ball(head, 0.07, 0.052, 0.085, furLight, 0.085, -0.035, 0, 8, 4); // muzzle
-  ball(head, 0.024, 0.02, 0.03, M(C.nose, 0.4, 0), 0.15, -0.015, 0, 6, 4); // nose
+  ball(head, 0.024, 0.02, 0.03, M(K.nose, 0.4, 0), 0.15, -0.015, 0, 6, 4); // nose
   if (combat) {
-    const helm = M(C.armor, 0.45, 0.4);
+    const helm = M(K.armor, 0.45, 0.4);
     const sh = new THREE.Mesh(G('helm', () => new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.58)), helm);
     sh.scale.set(0.142, 0.135, 0.147); sh.position.set(-0.005, 0.008, 0); head.add(sh);
     for (const s of [-1, 1]) { ball(head, 0.05, 0.05, 0.036, furDark, -0.015, 0.118, s * 0.118, 6, 4); ball(head, 0.026, 0.028, 0.02, furLight, -0.005, 0.12, s * 0.125, 6, 4); } // fur ears out through helmet slots
@@ -668,14 +671,14 @@ export function makeOtter(outfit = 'work', pose = 'idle') {
   } else {
     for (const s of [-1, 1]) {
       ball(head, 0.042, 0.042, 0.03, furDark, -0.01, 0.1, s * 0.098, 6, 4); // ears
-      ball(head, 0.02, 0.022, 0.012, M(C.nose, 0.3, 0), 0.105, 0.03, s * 0.062, 6, 4); // eyes
+      ball(head, 0.02, 0.022, 0.012, M(K.nose, 0.3, 0), 0.105, 0.03, s * 0.062, 6, 4); // eyes
     }
   }
   // arms: pivot at the shoulder, +angle swings forward
   const mkArm = (s, ang) => {
     const a = new THREE.Group(); a.position.set(0.02, 0.2, s * 0.135); a.rotation.z = ang; body.add(a);
     cyl(a, 0.038, 0.034, 0.1, 6, suit, 0, -0.05, 0);
-    ball(a, 0.04, 0.04, 0.04, combat ? M(C.armorDark, 0.6, 0.3) : furDark, 0, -0.12, 0, 6, 4);
+    ball(a, 0.04, 0.04, 0.04, combat ? M(K.armorDark, 0.6, 0.3) : furDark, 0, -0.12, 0, 6, 4);
     return a;
   };
   const armL = mkArm(-1, P.aL); mkArm(1, P.aR);
@@ -683,22 +686,27 @@ export function makeOtter(outfit = 'work', pose = 'idle') {
   // props
   if (combat && pose !== 'sleep') {
     const gun = new THREE.Group(); body.add(gun);
-    box(gun, 0.14, 0.05, 0.035, M(C.gun, 0.5, 0.5), 0, 0, 0);
-    box(gun, 0.26, 0.026, 0.026, M(C.gun, 0.45, 0.6), 0.19, 0.008, 0);
-    box(gun, 0.05, 0.07, 0.03, M(C.gun, 0.5, 0.5), -0.02, -0.05, 0);
-    box(gun, 0.05, 0.02, 0.02, M(C.steelLight, 0.4, 0.5), 0.04, 0.035, 0);
+    box(gun, 0.14, 0.05, 0.035, M(K.gun, 0.5, 0.5), 0, 0, 0);
+    box(gun, 0.26, 0.026, 0.026, M(K.gun, 0.45, 0.6), 0.19, 0.008, 0);
+    box(gun, 0.05, 0.07, 0.03, M(K.gun, 0.5, 0.5), -0.02, -0.05, 0);
+    box(gun, 0.05, 0.02, 0.02, M(K.steelLight, 0.4, 0.5), 0.04, 0.035, 0);
     if (pose === 'aim') { gun.position.set(0.17, 0.21, 0.07); gun.rotation.z = -P.lean; }
     else if (pose === 'run' || pose === 'flee') { gun.position.set(0.1, 0.13, 0.13); gun.rotation.set(0, 0.2, 0.5); }
     else { gun.position.set(0.13, 0.13, 0.05); gun.rotation.set(0, 0.5, -0.25); } // slung across the chest
   }
   if (pose === 'carry') {
-    box(body, 0.15, 0.13, 0.2, M(C.wood, 0.9, 0), 0.19, 0.15, 0);
-    box(body, 0.16, 0.02, 0.05, M(C.woodDark, 0.9, 0), 0.19, 0.22, 0);
+    box(body, 0.15, 0.13, 0.2, M(K.wood, 0.9, 0), 0.19, 0.15, 0);
+    box(body, 0.16, 0.02, 0.05, M(K.woodDark, 0.9, 0), 0.19, 0.22, 0);
   }
   if (pose === 'work' && !combat) { // wrench in the leading paw
-    const wr = box(armL, 0.03, 0.16, 0.03, M(C.steelLight, 0.4, 0.5), 0.02, -0.19, 0);
+    const wr = box(armL, 0.03, 0.16, 0.03, M(K.steelLight, 0.4, 0.5), 0.02, -0.19, 0);
     wr.rotation.z = 0.3;
-    box(armL, 0.06, 0.04, 0.04, M(C.steelLight, 0.4, 0.5), 0.045, -0.27, 0);
+    box(armL, 0.06, 0.04, 0.04, M(K.steelLight, 0.4, 0.5), 0.045, -0.27, 0);
+  }
+  if (serious) {
+    head.scale.setScalar(0.7); head.position.y += 0.05;
+    body.scale.set(0.82, 1.32, 0.82);
+    for (const c of root.children) if (c !== body) c.scale.y *= 1.35;
   }
   if (pose === 'sleep') { // on its back, head toward -x, tail toward +x
     root.rotation.z = Math.PI / 2;
