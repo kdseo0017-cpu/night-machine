@@ -17,6 +17,7 @@ import { Post } from './post.js';
 import { Actors, ghostTurret } from './actors.js';
 import { Pods } from './pods.js';
 import { Ruts } from './ruts.js';
+import { Modules } from './modules.js';
 import { Fx } from './fx.js';
 import { Beams } from './beams.js';
 import { Signs } from './signs.js';
@@ -47,6 +48,8 @@ export class View {
     this.actors = new Actors(this.scene, this.mats);
     this.pods = new Pods(this.scene, this.mats);
     this.ruts = new Ruts(this.scene);
+    this.modules = new Modules(this.scene, this.mats);
+    this.site = { x0: 0, x1: 0, z0: 0, z1: 0 };
     this.fx = new Fx(this.scene, quality);
     this.beams = new Beams(this.scene, quality);
     this.signs = new Signs(this.scene, ghostTurret());
@@ -115,10 +118,23 @@ export class View {
     }
     U.uCableFront.value = L.cable > 0 ? info.cable.min + (info.cable.max - info.cable.min + 0.5) * L.cable : -1e9;
 
-    this.ground.sync(list, info.bounds);
+    // the ground keeps its big rocks off the base and off a building site next to it
+    let bounds = info.bounds;
+    const site = list.ground.site;
+    if (site) {
+      bounds = this.site;
+      bounds.x0 = Math.min(info.bounds.x0, site.x); bounds.x1 = Math.max(info.bounds.x1, site.x + site.w);
+      bounds.z0 = Math.min(info.bounds.z0, site.y); bounds.z1 = Math.max(info.bounds.z1, site.y + site.h);
+    }
+    this.ground.sync(list, bounds);
     this.actors.sync(list, info, tier);
     this.pods.sync(list);
     this.ruts.sync(list);
+    this.modules.sync(list);
+    // Anchored, the hull stands a little higher on its jacks. [mock-up cheat] Instead of raising the hull and
+    // everything on it, the ground and what lies on it (ruts, pods, jack feet) go down by the same amount.
+    this.ground.sink(-this.pods.lift);
+    this.ruts.mesh.position.y = -this.pods.lift;
     this.fx.sync(list, info, tier);
     this.beams.sync(list, tier, this.rig.coneN);
     this.signs.sync(list, info, this.fx.lift);

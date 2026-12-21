@@ -231,6 +231,11 @@ export class WasteGround {
     for (const b of this.rocks) b.mesh.visible = on;
   }
 
+  sink(y) {
+    if (this.tile) this.tile.position.y = this.tufts.position.y = y;
+    for (const b of this.rocks) b.mesh.position.y = y;
+  }
+
   /** bounds: the hull's footprint; dir: the travel direction. Big rocks stay out of the lane the hull sweeps. */
   layout(bounds, ground, dir) {
     if (ground.life !== this.life) {

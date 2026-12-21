@@ -44,12 +44,12 @@ export class Ruts {
           vec2 w = vW + uOff; // fixed to the world
           float u = abs(vUv.x) + (noise(w * 2.3) - 0.5) * 0.035;
           // two troughs, one per belt, with soft shoulders
-          float trough = smoothstep(${(POD.wid / 2 + 0.02).toFixed(3)}, ${(POD.wid / 2 - 0.05).toFixed(3)}, u) * smoothstep(0.12, 0.19, u);
+          float trough = smoothstep(${(POD.wid / 2 + 0.02).toFixed(3)}, ${(POD.wid / 2 - 0.05).toFixed(3)}, u) * smoothstep(0.16, 0.23, u);
           // the prints of the plates, across the trough
-          float s = dot(w, uDir) / 0.289;
+          float s = dot(w, uDir) / 0.37;
           float lug = smoothstep(0.3, 0.46, abs(fract(s + (noise(w * 1.7) - 0.5) * 0.3) - 0.5));
           // the loose dirt pushed up beside each trough is a little lighter
-          float berm = smoothstep(0.1, 0.05, abs(u - ${(POD.wid / 2 + 0.07).toFixed(3)})) + 0.6 * smoothstep(0.07, 0.03, abs(u - 0.08));
+          float berm = smoothstep(0.1, 0.05, abs(u - ${(POD.wid / 2 + 0.07).toFixed(3)})) + 0.6 * smoothstep(0.08, 0.03, abs(u - 0.1));
           // weathering: old ruts break up and fade
           float age = max(vUv.y, 0.0) / ${LEN.toFixed(1)};
           float n = noise(w * 0.9) * 0.6 + noise(w * 3.1) * 0.4;
@@ -65,26 +65,37 @@ export class Ruts {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -2; // after the ground (-3), before everything that stands on it
     scene.add(this.mesh);
+    this.listRef = null;
     this.podsRef = null;
     this.dx = 1e9; this.dy = 1e9;
+    this.ox = 1e9; this.oy = 1e9;
     this.lines = [];
   }
 
   sync(list) {
     const M = list.machine, pods = M.pods, d = M.dir;
     this.material.uniforms.uOff.value.set(M.offset.x, M.offset.y);
-    if (pods === this.podsRef && d.x === this.dx && d.y === this.dy) return;
-    this.podsRef = pods; this.dx = d.x; this.dy = d.y;
+    // the ruts a standing machine has behind it stay where they are, even when a pod is taken away
+    const still = list === this.listRef && M.offset.x === this.ox && M.offset.y === this.oy;
+    this.ox = M.offset.x; this.oy = M.offset.y;
+    if (list === this.listRef && pods === this.podsRef && d.x === this.dx && d.y === this.dy) return;
+    this.listRef = list; this.podsRef = pods; this.dx = d.x; this.dy = d.y;
     this.material.uniforms.uDir.value.set(d.x, d.y);
-    // pods that follow one another share a rut: one strip per line, from the pod that leads it
-    const nx = -d.y, ny = d.x, lines = this.lines;
-    lines.length = 0;
+    // pods that follow one another share a rut: one strip per line, from the pod that leads it. A pod that has
+    // not driven yet (trail 0: it came with a module that was just attached) has no rut.
+    const nx = -d.y, ny = d.x, old = still ? this.lines : [], lines = [];
     for (const p of pods) {
+      if (p.trail === 0) continue;
       const across = p.cx * nx + p.cy * ny, along = p.cx * d.x + p.cy * d.y;
       const l = lines.find((q) => Math.abs(q.across - across) < 0.45);
       if (!l) lines.push({ across, lead: along, rear: along, x: p.cx, y: p.cy });
       else { if (along > l.lead) { l.lead = along; l.x = p.cx; l.y = p.cy; l.across = across; } l.rear = Math.min(l.rear, along); }
     }
+    for (const o of old) {
+      const l = lines.find((q) => Math.abs(q.across - o.across) < 0.45);
+      if (l) l.rear = Math.min(l.rear, o.rear); else lines.push(o);
+    }
+    this.lines = lines;
     // a strip runs from the leading pod of its line to LEN behind the last one; its age counts from the last one
     const P = this.pos.array, U = this.uv.array, y = GROUND_Y + 0.012, n = Math.min(MAX_LINES, lines.length);
     for (let i = 0; i < n; i++) {

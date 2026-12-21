@@ -35,6 +35,7 @@ export const shared = {
   uRoomB: { value: v4s(MAX_ROOM) }, // soft fill colour x level
   uGenCol: { value: new THREE.Vector3() },
   uSkyIn: { value: 1 }, // share of the sky light that reaches a room floor
+  uSpill: { value: 1 }, // how much of the rooms' light shows outside the hull (little under the sun)
   // for particles (they do not go through three.js lights)
   uAmbient: { value: new THREE.Vector3() },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -126,6 +127,7 @@ uniform vec4 uRoomA[${MAX_ROOM}];
 uniform vec4 uRoomB[${MAX_ROOM}];
 uniform vec3 uGenCol;
 uniform float uSkyIn;
+uniform float uSpill;
 #endif
 #if NM_GAZE == 1
 uniform int uGazeN;
@@ -192,7 +194,7 @@ const FRAG_LIGHT = /* glsl */ `
     vec2 nmD = nmRm.gb * 2.0 - 1.0;
     vec3 nmLw = vec3( nmD.x, sqrt( max( 0.0, 1.0 - dot( nmD, nmD ) ) ), nmD.y );
     nmL.direction = normalize( ( viewMatrix * vec4( nmLw, 0.0 ) ).xyz );
-    nmL.color = nmA.rgb * pow( nmRm.r * nmRm.r, nmA.a );
+    nmL.color = nmA.rgb * pow( nmRm.r * nmRm.r, nmA.a ) * mix( uSpill, 1.0, smoothstep( 0.0, 0.4, nmRm.a ) );
     RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     vec4 nmG = texture2D( uGenMap, ( vNmW.xz + nmNw.xz * 0.3 - uGenRect.xy ) * uGenRect.zw );
     nmD = nmG.gb * 2.0 - 1.0;
@@ -229,7 +231,7 @@ export function lit(mat, { room = true, vmat = true, heat = false, gaze = false 
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, take('uFlashN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay'));
     Object.assign(sh.uniforms, take('uGlowN'));
-    if (room) Object.assign(sh.uniforms, take('uRoomMap', 'uRoomId', 'uGenMap', 'uMapRect', 'uGenRect', 'uRoomA', 'uRoomB', 'uGenCol', 'uSkyIn'));
+    if (room) Object.assign(sh.uniforms, take('uRoomMap', 'uRoomId', 'uGenMap', 'uMapRect', 'uGenRect', 'uRoomA', 'uRoomB', 'uGenCol', 'uSkyIn', 'uSpill'));
     if (gaze) Object.assign(sh.uniforms, take('uGazeN', 'uGazeA', 'uGazeB', 'uGazeCol'));
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)

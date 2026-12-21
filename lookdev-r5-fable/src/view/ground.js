@@ -28,4 +28,10 @@ export class Ground {
     else g.layout(bounds, list.ground, list.machine.dir);
     g.update(list.machine.offset, list.camera);
   }
+
+  /** Lower (or raise) the whole ground by y tiles. */
+  sink(y) {
+    const g = this.themes[this.theme];
+    if (g) g.sink(y);
+  }
 }

@@ -13,6 +13,7 @@ export const TIER = {
     hemiSky: C('#c3ceda', 1.75), hemiGround: C('#8d867c', 0.75),
     sun: C('#fff0d8', 2.5), sunDir: [-0.58, 0.6, -0.55], // from the upper left of the screen, about 37 degrees up
     skyIn: 0.62, // rooms are open boxes: this share of the sky reaches their floor
+    spill: 0.4, // under the sun the rooms' light hardly shows outside the hull
     bloom: 0.5, ao: 0.62, vignette: 0.1,
     eyes: 1.4, lamp: 1.0, cone: 0, beam: 0, mote: 0,
   },
@@ -23,6 +24,7 @@ export const TIER = {
     hemiSky: C('#5a7fb5', 0.03), hemiGround: C('#20242c', 0.012),
     sun: null, sunDir: [0, 1, 0],
     skyIn: 1,
+    spill: 1,
     bloom: 0.85, ao: 0.6, vignette: 0.22,
     eyes: 2.6, lamp: 1.0, cone: 1, beam: 1, mote: 1,
   },
@@ -33,6 +35,7 @@ export const TIER = {
     hemiSky: C('#9fb0cc', 0.86), hemiGround: C('#565d6a', 0.22), // little light from below: rocks and steps keep dark flanks, so they show as they pass
     sun: null, sunDir: [0, 1, 0],
     skyIn: 0.3,
+    spill: 1,
     bloom: 0.8, ao: 0.6, vignette: 0.1,
     eyes: 0, lamp: 1.0, cone: 1, beam: 1, mote: 1,
   },

@@ -1,7 +1,7 @@
 // Scene scripts: example situations for the stage to play. Each returns the options of one simulation
 // (which map, what time of day, where the lever is, who attacks from where, what the crew is doing).
 // These are example values only: no rule lives here.
-import { BIG, SMALL } from './maps.js';
+import { BIG, START, START_TWO } from './maps.js';
 import { startFor } from './sim.js';
 import { tileAt } from '../core/tiles.js';
 
@@ -145,6 +145,14 @@ const CHORES = [
   { x: 6.5, y: 15.12, face: N, act: 'cook' },
 ];
 
+// The start map: both modules fit in the picture at the big base's tile size, attached or not.
+const START_CAMERA = { x: 12, y: 11.5 };
+const START_CHORES = [
+  { x: 8.5, y: 3.2, face: N, act: 'eat' },
+  { x: 7.5, y: 8.5, face: E, act: 'desk', walk: { a: { x: 7.5, y: 8.75, face: E }, b: { x: 3.3, y: 8.6, face: N }, go: 2.8, stay: 3.2, offset: 1.4 } },
+  { x: 8.5, y: 10.45, face: E, act: 'cook' },
+];
+
 export const SCENES = {
   day: { label: '낮 습격', make: (o) => raidBig({ tier: 'day', breachOn: false, count: o.count }) },
   night: { label: '밤 습격', make: (o) => raidBig({ tier: 'night', breachOn: o.breach, count: o.count }) },
@@ -182,23 +190,25 @@ export const SCENES = {
       attack: null, shooters: null, chores: CHORES, turrets: turretsOf(BIG, false), mortar: null, breach: null, racks: racksOf(BIG),
     }),
   },
-  small: {
-    label: '9×9 시작 갑판',
-    make: () => {
-      const map = SMALL, can = outside(map), taken = new Set();
-      const crowds = [crowd(taken, 9, 2, W, [3, 2], can), crowd(taken, 9, 6, W, [2, 2], can), crowd(taken, -1, 5, E, [2, 0], can)];
-      const steps = [[7, 3, E], [7, 5, E], [1, 4, W]];
-      const P = [1.25, 1.4, 1.3], hit = [[11.975, 0.26], [11.6, 0.13], [11.985, 0]];
-      return {
-        key: 'small', map, tier: 'night', lever: 'down', camera: { x: 7.5, y: 4.5 },
-        attack: {
-          crowds, roamers: 9, spare: [{ x: 9.5, y: 4.5, face: W }], roamerHp: 7,
-          lanes: [{ from: 'east', weight: 3, x: 15, y: 4.5, rx: 5, ry: 8, face: W }, { from: 'west', weight: 1, x: -6, y: 5, rx: 4, ry: 6, face: E }],
-        },
-        shooters: steps.map(([x, y, face], i) => ({ x, y, face, period: P[i], start: startFor(hit[i][0], P[i], hit[i][1]) })),
-        turrets: turretsOf(map, true), mortar: null, breach: null, racks: racksOf(map),
-      };
-    },
+  start: {
+    label: '1모듈 시작',
+    // The start of a game: one module, anchored on a thin-sun day, three otters in work clothes.
+    // &attach=1: a second module is assembled on the east side from 8 s to 11 s (modules attach only while anchored).
+    make: (o) => ({
+      key: 'start', map: START, tier: 'day', lever: 'up', camera: START_CAMERA, moving: false, anchored: true, headlights: false,
+      attach: o.attach ? { at: 8, time: 3, map: START_TWO, contact: { x: 12, y: 11 } } : null,
+      site: START_TWO.modules[1], // the ground keeps big rocks off the building site, attached or not
+      attack: null, shooters: null, chores: START_CHORES, turrets: turretsOf(START, false), mortar: null, breach: null, racks: racksOf(START),
+    }),
+  },
+  anchor: {
+    label: '정박',
+    // The start map drives, brakes to a stop at 9 s and anchors: 5 s later (14 s) the jacks are down and locked.
+    make: () => ({
+      key: 'anchor', map: START, tier: 'day', lever: 'up', camera: { x: 6, y: 7 }, moving: true, speed: MACHINE_SPEED, headlights: false,
+      anchor: { at: 9, time: 5 },
+      attack: null, shooters: null, chores: START_CHORES, turrets: turretsOf(START, false), mortar: null, breach: null, racks: racksOf(START),
+    }),
   },
   placeA: { label: '설치 ① 외벽', make: () => place(23, 11, 0) },
   placeB: { label: '설치 ② 바닥', make: () => place(18, 5, 0.4) },

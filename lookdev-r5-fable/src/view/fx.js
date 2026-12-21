@@ -16,6 +16,7 @@ import { shared, sharedUniforms, LIGHT_PARS, MAX_FLASH, MAX_CONE, lit } from './
 import { shardFaces, addFaces, Mesher, paint } from './geo.js';
 import { Batch, uploadRange } from './batch.js';
 import { hash2, rng } from '../core/rng.js';
+import { JACK_LANDS, jackX, jackZ } from './pods.js';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 const _c = new THREE.Color(), _v = [0, 0, 0];
@@ -422,13 +423,14 @@ export class Fx {
 
     // ---- while the machine drives: exhaust trailing back, dust rising behind every pod
     if (this.speed > 0.05) {
-      const sp = this.speed, px = -bz / sp, pz = bx / sp; // (px, pz): across the travel direction
+      // while it brakes the plumes thin out: the dust settles
+      const sp = this.speed, px = -bz / sp, pz = bx / sp, thin = Math.min(1, sp / 0.6); // (px, pz): across the travel direction
       for (let e = 0; e < info.exhausts.length; e++) {
         const ex = info.exhausts[e], N = 22, life = 3.6;
         for (let i = 0; i < N; i++) {
           const u = t / life + i / N + e * 0.37, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * N + i;
           const wob = (hash2(seed, e, 61) - 0.5) * 1.3 * k, s = 0.45 + k * 2.3;
-          this.smoke(ex.x + px * wob + bx * age * 0.8, 1.4 + k * 1.9, ex.z + 0.1 + pz * wob + bz * age * 0.8, s, SMOKE, 0.75 + hash2(seed, e, 62) * 0.5, 0.8 * Math.min(1, age / 0.12) * (1 - k) ** 1.1, seed, seed, 1);
+          this.smoke(ex.x + px * wob + bx * age * 0.8, 1.4 + k * 1.9, ex.z + 0.1 + pz * wob + bz * age * 0.8, s, SMOKE, 0.75 + hash2(seed, e, 62) * 0.5, 0.8 * thin * Math.min(1, age / 0.12) * (1 - k) ** 1.1, seed, seed, 1);
         }
       }
       const pods = list.machine.pods;
@@ -439,9 +441,24 @@ export class Fx {
           const j = (hash2(seed, e, 71) - 0.5) * (POD.wid + 0.3);
           // thrown up at the rear end of the pod; once in the air it stays with the world and falls behind
           const ex = pod.cx + (bx / sp) * (POD.len / 2 - 0.1) + px * j, ez = pod.cy + (bz / sp) * (POD.len / 2 - 0.1) + pz * j;
-          this.smoke(ex + bx * age * 0.9, GROUND_Y + 0.25 + k * 0.7, ez + bz * age * 0.9, s, DUST, 1, 0.52 * Math.min(1, age / 0.1) * (1 - k), seed, seed, 0.4);
+          this.smoke(ex + bx * age * 0.9, GROUND_Y + 0.25 + k * 0.7, ez + bz * age * 0.9, s, DUST, 1, 0.52 * thin * Math.min(1, age / 0.1) * (1 - k), seed, seed, 0.4);
           // and a thinner spray where the front of the belts bites the ground
-          if (i % 2 === 0) this.smoke(pod.cx - (bx / sp) * (POD.len / 2) + px * j * 1.3 + bx * age * 0.9, GROUND_Y + 0.2 + k * 0.5, pod.cy - (bz / sp) * (POD.len / 2) + pz * j * 1.3 + bz * age * 0.9, s * 0.7, DUST, 1, 0.3 * Math.min(1, age / 0.1) * (1 - k), seed + 5, seed + 5, 0.4);
+          if (i % 2 === 0) this.smoke(pod.cx - (bx / sp) * (POD.len / 2) + px * j * 1.3 + bx * age * 0.9, GROUND_Y + 0.2 + k * 0.5, pod.cy - (bz / sp) * (POD.len / 2) + pz * j * 1.3 + bz * age * 0.9, s * 0.7, DUST, 1, 0.3 * thin * Math.min(1, age / 0.1) * (1 - k), seed + 5, seed + 5, 0.4);
+        }
+      }
+    }
+    // ---- anchoring: where a jack's foot lands the soil is pressed dark and a ring of dust rolls out and settles
+    const anchor = list.machine.anchor;
+    if (anchor > 0) {
+      const pods = list.machine.pods;
+      for (let e = 0; e < pods.length; e++) {
+        const p = pods[e], ap = anchor * (p.k ?? 1);
+        if (ap < JACK_LANDS) continue;
+        const fx = jackX(p, 1), fz = jackZ(p), k = (ap - JACK_LANDS) / 0.24;
+        if (this.decal.n < this.decal.cap) this.decal.put(_m.compose(_p.set(fx, GROUND_Y + 0.03, fz), _q.identity(), _s.set(1.7, 1, 1.7)), _c.setRGB(0.38 * Math.min(1, k * 5), hash2(e, 4, 9), 0));
+        if (k < 1) for (let i = 0; i < 9; i++) {
+          const r = (i / 9) * TAU + hash2(i, e, 91) * 0.5, d = 0.42 + k * (0.75 + hash2(i, e, 92) * 0.5);
+          this.smoke(fx + Math.cos(r) * d, GROUND_Y + 0.12 + k * 0.3, fz + Math.sin(r) * d, 0.45 + k * 0.9, DUST, 1, 0.5 * (1 - k) ** 1.3 * Math.min(1, k * 8), r, i + e * 9, 0.4);
         }
       }
     }

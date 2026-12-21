@@ -26,17 +26,24 @@ const BIG_ROWS = [
   'T######################T',
 ];
 
-const SMALL_ROWS = [
-  'T#######T',
-  '#L......#',
-  '#.RRRR..#',
-  '#......s#',
-  '#s.GGG..#',
-  '#..GGG.s#',
-  '#..GGG..#',
-  '#.......#',
-  'T#######T',
+// [test value] The start of a game: ONE module of 12 x 12 tiles. Rooms: a bedroom (top right) and the big hall.
+const START_ROWS = [
+  'T##########T',
+  '#L...#.b.b.#',
+  '#....#.b.b.#',
+  '#s...#.....#',
+  '#....###D###',
+  '#...GGG....#',
+  '#s..GGG...s#',
+  '#...GGG....#',
+  '#..........#',
+  '#.RRRR..xx.#',
+  '#.....s..x.#',
+  'T##########T',
 ];
+// [test value] The second module: 12 x 12 tiles of open steel deck (the player builds the walls later). It hangs on
+// the first one's east side and touches it along exactly one tile edge: (11,11) of the first, (12,11) of the new one.
+const START_SECOND = { x: 12, y: 11, w: 12, h: 12 };
 
 /** Flood-fill room names over the inside tiles (doors separate rooms). */
 function rooms(rows, seeds) {
@@ -161,16 +168,28 @@ export const BIG = make(
   },
 );
 
-export const SMALL = make('small', SMALL_ROWS, [['deck', 1, 1]], {
-  modules: [{ x: 0, y: 0, w: 9, h: 9 }],
+const START_OPTS = {
   floorCables: [
-    [[4.5, 4.0], [4.5, 1.5], [4.5, 1.0]],
-    [[4.5, 7.0], [4.5, 8.0]],
+    [[4.5, 5.0], [4.5, 4.5], [5.0, 4.5]],
+    [[6.5, 8.0], [6.5, 8.5], [7.5, 8.5], [7.5, 11.0]],
   ],
-  trayEntries: [[4, 0], [4, 8]],
-  steps: [[7, 3], [7, 5], [1, 4]],
+  trayEntries: [[5, 4], [7, 11]],
+  steps: [[1, 3], [10, 6], [6, 10]],
   breachTile: null,
-});
+};
+const START_SEEDS = [['bedroom', 6, 1], ['hall', 1, 1]];
+
+export const START = make('start', START_ROWS, START_SEEDS, { ...START_OPTS, modules: [{ x: 0, y: 0, w: 12, h: 12 }] });
+
+/** The start map after the second module has been attached: its tiles are open deck that belongs to no room. */
+export const START_TWO = (() => {
+  const m = START_SECOND, rows = [];
+  for (let y = 0; y < m.y + m.h; y++) {
+    const own = (START_ROWS[y] || '').padEnd(m.x, ' ');
+    rows.push(own + (y >= m.y ? '.'.repeat(m.w) : ''));
+  }
+  return make('start2', rows, START_SEEDS, { ...START_OPTS, modules: [{ x: 0, y: 0, w: 12, h: 12 }, m] });
+})();
 
 /** A copy of the map with one wall tile knocked down to rubble. */
 export function withBreach(map, x, y) {

@@ -19,6 +19,8 @@ const GAIT_HZ = 3, GAIT_FREEZE = 0.36; // [mock-up values] monsters move in a fr
 const SHATTER = 0.09; // [mock-up value] a killed monster recoils for this long, then breaks into fragments and ash
 const TAU = Math.PI * 2;
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const smooth = (v) => { const t = clamp01(v); return t * t * (3 - 2 * t); };
+const BRAKE = 0.8; // seconds from full speed to a stop (and back)
 
 const turn = (from, to, max) => {
   let d = ((to - from + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -436,17 +438,37 @@ export function createSim(cfg, seed = 20261220) {
     s.step++;
     s.time = s.step * DT;
     // the machine: running while the lever is up, stopping when it goes down or when the script stalls it
-    const drive = cfg.moving && !down() && !(cfg.stall && s.time >= cfg.stall.at);
+    // anchoring (5 s by the rules): the script brakes early enough to stand still at anchor.at
+    const drive = cfg.moving && !down() && !(cfg.stall && s.time >= cfg.stall.at) && !(cfg.anchor && s.time >= cfg.anchor.at - BRAKE);
     const want = drive ? cfg.speed : 0;
-    s.speed += Math.max(-DT * (cfg.speed || 1) / 0.8, Math.min(DT * (cfg.speed || 1) / 0.8, want - s.speed));
+    s.speed += Math.max(-DT * (cfg.speed || 1) / BRAKE, Math.min(DT * (cfg.speed || 1) / BRAKE, want - s.speed));
     s.travel += s.speed * DT;
     s.offX += DIR.x * s.speed * DT;
     s.offY += DIR.y * s.speed * DT;
+    // a module that has been assembled becomes part of the map (its tiles, its place in the outline, its pods)
+    if (AT && s.map !== AT.map && s.time + 1e-9 >= AT.at + AT.time) s.map = AT.map;
     if (s.breachAt !== null && !s.breached && s.time + 1e-9 >= s.breachAt) breach();
     if (A) stepMonsters();
     stepShooters();
     if (cfg.gaze) stepGaze();
   }
+
+  // ------------------------------------------------------------------ anchoring and attaching a module
+  // anchor: 0 = free to drive, 1 = anchored. A scene is anchored from the start, or anchors at a scripted time.
+  const anchorNow = () => (cfg.anchored ? 1 : cfg.anchor ? clamp01((s.time - cfg.anchor.at) / cfg.anchor.time) : 0);
+  // While a module is assembled the outline changes: pods that are no longer under a convex corner tuck in under
+  // the hull early, the pods of the new corners roll out at the end. k: 0 = tucked in, 1 = in place.
+  const AT = cfg.attach || null;
+  const same = (a, b) => a.x === b.x && a.y === b.y;
+  const attachPods = AT ? [
+    ...cfg.map.pods.map((p) => ({ ...p, k: 1, stays: AT.map.pods.some((q) => same(p, q)) })),
+    ...AT.map.pods.filter((q) => !cfg.map.pods.some((p) => same(p, q))).map((p) => ({ ...p, k: 0, fresh: true, trail: 0 })),
+  ] : null;
+  const baseModules = cfg.map.modules.map((m) => ({ x: m.x, y: m.y, w: m.w, h: m.h, built: 1 }));
+  const newModule = AT ? { ...AT.map.modules[AT.map.modules.length - 1], built: 0, contact: AT.contact } : null;
+  const allModules = AT ? [...baseModules, newModule] : baseModules;
+  // pods that came with a new module have not driven yet: their ruts start where they were attached
+  const settledPods = AT ? AT.map.pods.map((p) => (cfg.map.pods.some((q) => same(p, q)) ? p : { ...p, trail: 0 })) : null;
 
   const preview = cfg.preview ? placementPreview(cfg.map, cfg.preview.x, cfg.preview.y, cfg.preview.range) : null;
 
@@ -465,9 +487,10 @@ export function createSim(cfg, seed = 20261220) {
     // modules: the rectangles the base is made of; `built` runs 0..1 while a new module is being assembled.
     machine: {
       moving: false, speed: 0, travel: 0, dir: { x: DIR.x, y: DIR.y }, offset: { x: 0, y: 0 }, grace: -1, graceTotal: cfg.stall ? cfg.stall.grace : 0,
-      anchor: cfg.anchored ? 1 : 0, pods: s.map.pods, modules: s.map.modules.map((m) => ({ x: m.x, y: m.y, w: m.w, h: m.h, built: 1 })),
+      anchor: cfg.anchored ? 1 : 0, pods: s.map.pods, modules: baseModules,
     },
-    ground: { theme: cfg.ground || 'waste', life: cfg.life ?? 1 },
+    // site: a rectangle of tiles the ground keeps free of big rocks besides the base itself (a building site)
+    ground: { theme: cfg.ground || 'waste', life: cfg.life ?? 1, site: cfg.site || null },
     camera: { x: cfg.camera.x, y: cfg.camera.y, tilt: 90 },
     otters: [], monsters: [], turrets: [], shots: [], shells: [], blasts: [], puffs: [], gaze: [],
     racks: cfg.racks.map((r) => ({ ...r, kits: cfg.shooters ? 0 : r.w })),
@@ -503,7 +526,20 @@ export function createSim(cfg, seed = 20261220) {
     list.machine.offset.x = s.offX;
     list.machine.offset.y = s.offY;
     list.machine.grace = graceLeft();
-    list.machine.pods = s.map.pods;
+    list.machine.anchor = anchorNow();
+    if (!AT) list.machine.pods = s.map.pods;
+    else {
+      // built: 0 = not started, 1 = done. From the first plate to the last pod it takes AT.time seconds.
+      const b = clamp01((t - AT.at) / AT.time);
+      newModule.built = b;
+      list.machine.modules = b > 0 ? allModules : baseModules;
+      if (b <= 0) list.machine.pods = cfg.map.pods;
+      else if (b >= 1) list.machine.pods = settledPods;
+      else {
+        for (const p of attachPods) p.k = p.fresh ? smooth((b - 0.76) / 0.22) : p.stays ? 1 : 1 - smooth((b - 0.02) / 0.2);
+        list.machine.pods = attachPods;
+      }
+    }
     list.hover = cfg.hover && t >= cfg.hover.from && t < cfg.hover.to ? list.hoverLever : null;
 
     let n = 0;

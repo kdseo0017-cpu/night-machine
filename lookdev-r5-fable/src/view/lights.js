@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { shared, MAX_FLASH, MAX_CONE, MAX_ROOM } from './lit.js';
 import { TIER, ROOM, GEN, LAMPS, FLASH } from './look.js';
-import { WALL_H, GROUND_Y, shellPos } from './dims.js';
+import { WALL_H, GROUND_Y, POD, shellPos } from './dims.js';
 
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _p = [0, 0, 0];
 
@@ -86,6 +86,7 @@ export class LightRig {
     } else shared.uSunCol.value.set(0, 0, 0);
     shared.uAmbient.value.set(tier.hemiSky.r, tier.hemiSky.g, tier.hemiSky.b);
     shared.uSkyIn.value = tier.skyIn;
+    shared.uSpill.value = tier.spill;
     shared.uTime.value = t;
 
     // ---- rooms: one colour and level per room, straight from the draw list
@@ -193,7 +194,7 @@ export class LightRig {
       for (const r of info.rooms) { const g = this.lampGlow[r.index]; _c.r += g.x; _c.g += g.y; _c.b += g.z; }
       const k = 2.4 / Math.max(1, info.rooms.length);
       const M = list.machine;
-      for (let i = 0; i < M.pods.length && i < 6; i++) { const p = M.pods[i]; this.flash(p.cx - p.sx * 0.8 - M.dir.x * 1.4, 1.2, p.cy - M.dir.y * 1.4, 6, _c, k); }
+      for (let i = 0; i < M.pods.length && i < 6; i++) { const p = M.pods[i]; this.flash(p.cx - p.sx * 0.9 - M.dir.x * (POD.len / 2 + 0.4), 1.2, p.cy - M.dir.y * (POD.len / 2 + 0.4), 6, _c, k); }
     }
     if (info.gen) this.flash(info.gen.x, 1.0, info.gen.z, 3.2, GEN.color, 1.6 * this.genGlow);
     shared.uFlashN.value = this.flashN;

@@ -82,7 +82,9 @@ export class LightMaps {
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const px = -MARGIN + (i + 0.5) / PX, pz = -MARGIN + (j + 0.5) / PX, tx = Math.floor(px), tz = Math.floor(pz);
       const c = tileAt(rows, tx, tz), k = j * W + i;
-      const out = c === ' ', wall = !out && isWallChar(c), own = out ? 0 : roomAt(tx, tz);
+      // open deck that belongs to no room (a module without walls) is lit like the ground: full sky, and the
+      // spill of the rooms next to it
+      const out = c === ' ' || (c === '.' && !roomAt(tx, tz)), wall = !out && isWallChar(c), own = out ? 0 : roomAt(tx, tz);
       share.fill(0);
       if (own) share[own] = 1;
       else if (!out) {
@@ -105,7 +107,8 @@ export class LightMaps {
         let near = 1e9, nx = 0, nz = 0;
         for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) {
           const ux = tx + a, uz = tz + b;
-          if (tileAt(rows, ux, uz) === ' ') continue;
+          const cc = tileAt(rows, ux, uz);
+          if (cc === ' ' || (cc === '.' && !roomAt(ux, uz))) continue;
           const qx = Math.max(ux, Math.min(px, ux + 1)), qz = Math.max(uz, Math.min(pz, uz + 1)), d = Math.hypot(qx - px, qz - pz);
           if (d < near) { near = d; nx = qx - px; nz = qz - pz; }
           const rr = roomAt(ux, uz);

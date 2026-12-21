@@ -3,7 +3,7 @@
 // when the map changes (map.key / map.rev), never per frame. No textures: colour and finish sit on the vertices.
 import * as THREE from 'three';
 import { Mesher, paint, tone, shardFaces, addFaces } from './geo.js';
-import { WALL_H, GROUND_Y, STEP_H, DOOR_H } from './dims.js';
+import { WALL_H, GROUND_Y, STEP_H, DOOR_H, POD } from './dims.js';
 import { PROPS, GROUPED, P, CH, glowBox } from './props.js';
 import { tileAt, isWall, isDoor, isDeck, isWallChar } from '../core/tiles.js';
 import { hash2, rng } from '../core/rng.js';
@@ -148,6 +148,12 @@ export function buildWorld(map, mats) {
   return { group, info, dispose: () => group.traverse((o) => o.geometry && o.geometry.dispose()) };
 }
 
+/** The paint of an open deck tile (the module kit lays the same plates while a module is being assembled). */
+export function deckPaint(x, y) {
+  const st = FLOOR.deck;
+  return tone(hash2(x, y, 1) < 0.5 ? st.a : st.b, 0.97 + hash2(x, y, 3) * 0.06);
+}
+
 // ---------------------------------------------------------------------------------------------------- pieces
 
 // Walls read as thick blocks even from straight above (round 5): wide dark joints between the blocks, and around
@@ -246,7 +252,8 @@ function hull(B, map, info) {
   };
   const pod = (x, z) => map.pods.some((p) => p.x === x && p.y === z);
   const beam = (r, z, zv) => {
-    const a = r.x0 + (pod(r.x0, zv) ? 0.8 : -0.15), b = r.x1 - (pod(r.x1, zv) ? 0.8 : -0.15);
+    const gap = POD.wid - POD.side + 0.06;
+    const a = r.x0 + (pod(r.x0, zv) ? gap : -0.15), b = r.x1 - (pod(r.x1, zv) ? gap : -0.15);
     if (b - a > 0.3) S.box((a + b) / 2, -0.05, z, b - a, 0.24, 0.3, P.steelD);
   };
   for (const r of runs(first)) beam(r, r.v - 0.15, r.v);
