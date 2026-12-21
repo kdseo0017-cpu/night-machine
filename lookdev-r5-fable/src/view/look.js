@@ -71,7 +71,7 @@ export const LAMPS = {
 };
 
 export const FLASH = {
-  muzzle: C('#ffd7a0'), blast: C('#ff9440'), ember: C('#ff5a1e'), shell: C('#ffb060'), tail: C('#ff3a1e'),
+  muzzle: C('#ffd7a0'), blast: C('#ff9440'), ember: C('#ff5a1e'), shell: C('#ffb060'), tail: C('#ff3a1e'), power: C('#ff8a3c'), spark: C('#cfe2ff'),
 };
 
 /** Ground-projected signs (ART_DIRECTION section 4): the tone of light thrown on the ground, never paint. */

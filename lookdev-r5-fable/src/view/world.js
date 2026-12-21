@@ -22,7 +22,7 @@ const FLOOR = {
   deck: { kind: 'plate', a: paint('#7b7c80', 0.5, 0.15), b: paint('#727377', 0.5, 0.15) },
 };
 const FLOOR_DEFAULT = FLOOR.deck;
-const WALL_IN = paint('#aaa7a0', 0.76), WALL_IN_SIDE = paint('#8a8781', 0.8);
+const WALL_IN = paint('#aaa7a0', 0.76), WALL_IN_SIDE = paint('#8a8781', 0.8), RUBBLE_FRESH = paint('#c2beb4', 0.85);
 const DOOR_LEAF = paint('#3f7f8c', 0.45, 0.2), COPPER_DARK = paint('#4a2c18', 0.5, 0.4);
 
 /** Blocks of equal letters: [{ c, x0, y0, w, h }]. Grouped letters grow into rectangles; others stay single tiles. */
@@ -49,6 +49,7 @@ export function buildWorld(map, mats) {
   const info = {
     gen: null, rooms: [], roomIndex: rows.map((r) => [...r].map(() => 0)), lamps: [], pylons: [], exhausts: [], headlamps: [],
     racks: [], lever: null, bounds: null, cable: { min: 0, max: 1 },
+    rubble: [], // breached wall tiles: where, which way is out, which room's light leaks through
   };
 
   // ------------------------------------------------------------------ rooms
@@ -98,6 +99,12 @@ export function buildWorld(map, mats) {
     } else if (c === '%') {
       B.F.box(x + 0.5, -0.03, y + 0.5, 0.97, 0.06, 0.97, tone(P.steelD, 0.8));
       rubble(B, x, y);
+      let ox = 0, oz = 0, lit = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (tileAt(rows, x + dx, y + dy) === ' ') { ox = dx; oz = dy; }
+        else if (info.roomIndex[y + dy] && info.roomIndex[y + dy][x + dx]) lit = info.roomIndex[y + dy][x + dx];
+      }
+      info.rubble.push({ x: x + 0.5, z: y + 0.5, ox, oz, room: lit });
     } else if (st.kind === 'plank') {
       for (const s of [0.25, 0.75]) B.F.box(x + s, -0.03, y + 0.5, 0.475, 0.06, 0.975, tone(hash2(x * 2 + (s > 0.5 ? 1 : 0), y, 5) < 0.5 ? st.a : st.b, 0.95 + h3 * 0.1));
     } else {
@@ -197,7 +204,8 @@ function rubble(B, x, y) {
     const s = near ? 0.12 + r() * 0.16 : 0.05 + r() * 0.08;
     const yb = px > x + 1 ? GROUND_Y : 0;
     const faces = shardFaces(r, s, s * (0.45 + r() * 0.4), s * (0.7 + r() * 0.5), 6, { depth: [0.45, 0.9] });
-    const k = 0.75 + r() * 0.4, pa = tone(r() < 0.25 ? P.wallCore : P.wallSide, k), ry = r() * 6.28, tilt = (r() - 0.5) * 0.7;
+    // fresh breaks are paler than the weathered faces
+    const pick = r(), k = 0.8 + r() * 0.4, pa = tone(pick < 0.2 ? P.wallCore : pick < 0.6 ? RUBBLE_FRESH : P.wallSide, k), ry = r() * 6.28, tilt = (r() - 0.5) * 0.7;
     S.at(px, yb + s * 0.35, pz, ry, () => addFaces(S, faces, pa), tilt, (r() - 0.5) * 0.7);
   }
   // stumps of the block at both ends, and bent bars

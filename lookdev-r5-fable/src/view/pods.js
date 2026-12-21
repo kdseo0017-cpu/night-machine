@@ -30,7 +30,7 @@ const PLATE_Y = TOP - 0.115, LOOP = 4 * RUN + 2 * Math.PI * ARC, PLATES = 19, PI
 const COVER = 1.15; // length of the armoured cover over the middle of the belts
 // Heavy machine paint (director, 2026-12-21: not yellow): gunmetal body, dark steel shoes with worn bars.
 const GUN = paint('#34373d', 0.55, 0.6), GUN_TOP = paint('#474b52', 0.5, 0.6), GUN_EDGE = paint('#5d626a', 0.45, 0.65);
-const SHOE = paint('#575c64', 0.5, 0.6), BAR = paint('#8a919a', 0.42, 0.65), BOLT = paint('#8d939b', 0.4, 0.7);
+const SHOE = paint('#62676f', 0.5, 0.6), BAR = paint('#989fa8', 0.42, 0.65), BOLT = paint('#8d939b', 0.4, 0.7);
 /** How far a pod slides in under the hull when it is tucked away (its k = 0). */
 const TUCK_X = POD.side + 0.1, TUCK_Z = POD.end + 0.08;
 

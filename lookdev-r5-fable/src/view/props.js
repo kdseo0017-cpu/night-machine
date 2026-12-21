@@ -227,7 +227,11 @@ function lever(B, x0, y0) {
   glowCyl(B, CH.LEVER_DOWN, cx + 0.18, 0.52, cz + 0.24, 0.06, 0.03, 8, P.gDown, P.glass, { bevel: 0.01 });
 }
 
-/** Gun rack 1 x 4: four open bays. The rifles and helmets in the bays come from the draw list. */
+/**
+ * Gun rack 1 x 4: four open bays. The rifles and helmets in the bays come from the draw list. Each bay is a shadow
+ * board: pale marks in the shape of a helmet and a rifle, and two pegs. Gear in place covers its marks; an empty bay
+ * shows them, so "the gear has been taken" reads without any text.
+ */
 function rack(B, x0, y0, w) {
   const cz = y0 + 0.5, S = B.S;
   S.box(x0 + w / 2, 0.07, cz, w - 0.04, 0.14, 0.86, P.steelD);
@@ -236,6 +240,13 @@ function rack(B, x0, y0, w) {
   for (let i = 0; i < w; i++) {
     S.box(x0 + 0.5 + i, 0.15, cz + 0.03, 0.74, 0.02, 0.64, tone(P.canvas, 0.6), { bevel: 0 });
     S.box(x0 + 0.5 + i, 0.885, cz - 0.36, 0.34, 0.012, 0.07, P.yellow, { bevel: 0 });
+    // the marks: a rifle's bar and a helmet's disc, painted on the bay floor
+    S.box(x0 + 0.5 + i + 0.13, 0.166, cz + 0.02, 0.075, 0.012, 0.6, P.cream, { bevel: 0 });
+    S.box(x0 + 0.5 + i + 0.13, 0.166, cz + 0.21, 0.13, 0.012, 0.14, P.cream, { bevel: 0 });
+    S.cyl(x0 + 0.5 + i - 0.14, 0.166, cz - 0.18, 0.135, 0.012, 10, P.cream, { bevel: 0 });
+    S.cyl(x0 + 0.5 + i - 0.14, 0.168, cz - 0.18, 0.085, 0.012, 10, tone(P.canvas, 0.6), { bevel: 0 });
+    // two pegs the rifle hangs on
+    for (const dz of [-0.16, 0.2]) S.cyl(x0 + 0.5 + i + 0.26, 0.2, cz + dz, 0.03, 0.08, 6, P.steelL);
   }
 }
 

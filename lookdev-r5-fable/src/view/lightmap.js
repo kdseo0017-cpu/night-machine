@@ -17,6 +17,7 @@ const PX = 8, MARGIN = 5, GEN_PX = 12, GEN_HALF = 10;
 // Round 5: the spill reaches farther, so that at night the ground, the ruts and the rocks sliding past the lit home
 // show the machine moving. It has to be gone before the margin ends.
 const SPILL = 1.2, SPILL_REACH = 4.7;
+const LEAK = 1.0, LEAK_REACH = 4.2; // light through a breached wall tile
 // Room light comes from the strips along the walls (world.js): every tile-long piece is one small source.
 // The strips of a room are trimmed so that the floor of every room gets the same mean light, whatever its size.
 const LAMP_REACH = 1.25, LAMP_H = 0.85, ROOM_MEAN = 0.42, WALL_TOP = 0.55;
@@ -104,11 +105,13 @@ export class LightMaps {
       if (out) {
         // outside the hull: a little of the rooms' light spills over the wall tops onto the tracks and the ground
         // close by, in the colour of the rooms behind that stretch of wall
-        let near = 1e9, nx = 0, nz = 0;
+        let near = 1e9, nx = 0, nz = 0, leak = 0;
         for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) {
           const ux = tx + a, uz = tz + b;
           const cc = tileAt(rows, ux, uz);
           if (cc === ' ' || (cc === '.' && !roomAt(ux, uz))) continue;
+          // a breach lets the room's light out at floor level: a pool of it lies on the ground before the hole
+          if (cc === '%') { const dc = Math.hypot(ux + 0.5 - px, uz + 0.5 - pz); leak = Math.max(leak, 1 - dc / LEAK_REACH); }
           const qx = Math.max(ux, Math.min(px, ux + 1)), qz = Math.max(uz, Math.min(pz, uz + 1)), d = Math.hypot(qx - px, qz - pz);
           if (d < near) { near = d; nx = qx - px; nz = qz - pz; }
           const rr = roomAt(ux, uz);
@@ -118,11 +121,14 @@ export class LightMaps {
           const win = 1 - near / SPILL_REACH, l = Math.hypot(nx, nz) || 1;
           e = SPILL * win * win * win; dx = (nx / l) * 0.75; dy = 0.66; dz = (nz / l) * 0.75;
         }
+        if (leak > 0) e = Math.max(e, LEAK * leak * leak);
       }
+      // a breached tile has no room of its own: like a wall top it takes the light of the strips next to it
+      const gap = c === '%';
       if (!out) for (const L of info.lamps) {
-        if (!wall && L.room !== own) continue;
+        if (!wall && !gap && L.room !== own) continue;
         const ddx = L.x - px, ddz = L.z - pz, d = Math.hypot(ddx, ddz);
-        if (d > (wall ? 1.6 : 7)) continue;
+        if (d > (wall ? 1.6 : gap ? 2.2 : 7)) continue;
         let w = fall(d) * gain[L.room];
         if (wall) w *= WALL_TOP; // wall tops catch a little of the rooms on both sides
         else if (!clear(L.x, L.z, px, pz)) w *= 0.28; // round a corner: only bounced light

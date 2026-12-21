@@ -11,7 +11,7 @@
 // Nothing here keeps state between frames: every sprite is a function of the ages in the draw list, so the
 // same list always gives the same picture. No object is created per frame.
 import * as THREE from 'three';
-import { GROUND_Y, WALL_H, POD, shellPos } from './dims.js';
+import { GROUND_Y, WALL_H, POD, shellPos, breachSpark, SPARK_TIME } from './dims.js';
 import { shared, sharedUniforms, LIGHT_PARS, MAX_FLASH, MAX_CONE, lit } from './lit.js';
 import { shardFaces, addFaces, Mesher, paint } from './geo.js';
 import { Batch, uploadRange } from './batch.js';
@@ -249,6 +249,8 @@ function shardGeometry() {
 const SMOKE = [0.3, 0.29, 0.28], DUST = [0.37, 0.33, 0.28], SOOT = [0.13, 0.125, 0.12];
 const DEBRIS_CAP = 384;
 
+const _spark = [0, 0, 0];
+
 export class Fx {
   constructor(scene, quality) {
     this.puffs = new Sprites(scene, 'puffs', puffMaterial(), 1280, 8);
@@ -460,6 +462,32 @@ export class Fx {
           const r = (i / 9) * TAU + hash2(i, e, 91) * 0.5, d = 0.42 + k * (0.75 + hash2(i, e, 92) * 0.5);
           this.smoke(fx + Math.cos(r) * d, GROUND_Y + 0.12 + k * 0.3, fz + Math.sin(r) * d, 0.45 + k * 0.9, DUST, 1, 0.5 * (1 - k) ** 1.3 * Math.min(1, k * 8), r, i + e * 9, 0.4);
         }
+      }
+    }
+    // ---- a breach keeps shedding dust: a thin haze drifts out of the hole and shows the light that leaks through it
+    for (let e = 0; e < info.rubble.length; e++) {
+      const b = info.rubble[e], life = 2.6, N = 7;
+      for (let i = 0; i < N; i++) {
+        const u = t / life + i / N + e * 0.4, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * N + i + e * 50;
+        const side = (hash2(seed, 3, 95) - 0.5) * 0.9;
+        this.smoke(b.x + b.ox * (0.2 + k * 1.5) - b.oz * side + bx * age * 0.5, 0.25 + k * 0.7, b.z + b.oz * (0.2 + k * 1.5) + b.ox * side + bz * age * 0.5,
+          0.6 + k * 1.3, DUST, 1, 0.34 * Math.sin(k * Math.PI), seed, seed, 0.5);
+      }
+    }
+    // ---- and the light strip it cut spits sparks from one of the broken wall ends
+    for (let e = 0; e < info.rubble.length; e++) {
+      if (!breachSpark(_spark, t, e)) continue;
+      const b = info.rubble[e], a = _spark[0], side = _spark[1], gain = _spark[2], cyc = Math.floor(t / 1.4 + 0.5 + e * 0.37);
+      const ex = b.x - b.oz * side * 0.48 - b.ox * 0.25, ez = b.z + b.ox * side * 0.48 - b.oz * 0.25, ey = WALL_H - 0.12;
+      if (a < 0.2) this.disc(ex, ey + 0.05, ez, 1.1 * gain * (1 - a / 0.2), 2.6, 3.4, 4.6);
+      for (let i = 0; i < 12; i++) {
+        const life = 0.22 + hash2(i, cyc, 98) * (SPARK_TIME - 0.22);
+        if (a > life) continue;
+        // thrown towards the hole and a little outward, then falling
+        const r = Math.atan2(b.ox * side * 0.6 + b.oz * 0.5, -b.oz * side * 0.6 + b.ox * 0.5) + (hash2(i, cyc, 99) - 0.5) * 2.4;
+        const v = 1.8 + hash2(i, cyc, 100) * 3.6, up = 0.8 + hash2(i, cyc, 101) * 2.6, a0 = Math.max(0, a - 0.07), k = (1 - a / life) * gain;
+        this.streak(ex + Math.cos(r) * v * a0, Math.max(0.02, ey + up * a0 - 9 * a0 * a0), ez + Math.sin(r) * v * a0,
+          ex + Math.cos(r) * v * a, Math.max(0.02, ey + up * a - 9 * a * a), ez + Math.sin(r) * v * a, 0.085, 4.2 * k, 5.4 * k, 7.4 * k);
       }
     }
     // ---- core haze: thin warm air over the heart

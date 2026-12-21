@@ -19,3 +19,16 @@ export function shellPos(out, sh, u, lift) {
   out[2] = sh.y0 + (sh.y1 - sh.y0) * u - arc * lift; // only the arc is shifted, so the path starts at the muzzle
   return out;
 }
+
+/**
+ * The cut light strip at a breach spits sparks now and then. Fills out = [age of the running burst, which broken wall
+ * end (-1 / +1), strength 0.6..1] and returns false between bursts. Shared by the sparks (fx) and their light (lights).
+ */
+export const SPARK_TIME = 0.5;
+export function breachSpark(out, time, e) {
+  const period = 1.4, u = time / period + 0.5 + e * 0.37, n = Math.floor(u), age = (u - n) * period;
+  if (age >= SPARK_TIME) return false;
+  const h = Math.abs(Math.sin(n * 12.9898 + e * 78.233) * 43758.5453) % 1;
+  out[0] = age; out[1] = h < 0.5 ? -1 : 1; out[2] = 0.6 + 0.4 * ((h * 7) % 1);
+  return true;
+}

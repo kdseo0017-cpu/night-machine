@@ -13,9 +13,9 @@
 import * as THREE from 'three';
 import { shared, MAX_FLASH, MAX_CONE, MAX_ROOM } from './lit.js';
 import { TIER, ROOM, GEN, LAMPS, FLASH } from './look.js';
-import { WALL_H, GROUND_Y, POD, shellPos } from './dims.js';
+import { WALL_H, GROUND_Y, POD, shellPos, breachSpark } from './dims.js';
 
-const _c = new THREE.Color(), _v = new THREE.Vector3(), _p = [0, 0, 0];
+const _c = new THREE.Color(), _v = new THREE.Vector3(), _p = [0, 0, 0], _spark = [0, 0, 0];
 
 export class LightRig {
   constructor(scene, quality) {
@@ -176,6 +176,8 @@ export class LightRig {
     for (const p of list.puffs) if (p.kind === 'breach' && p.age < 0.5) this.flash(p.x, 0.8, p.y, 6, FLASH.muzzle, 10 * (1 - p.age / 0.5));
     for (const tu of list.turrets) {
       const s = tu.sinceShot;
+      // a powered mortar sits in the small orange glow of its own power ring: round base and thick barrel stay readable in the dark
+      if (tu.on && tu.kind === 'mortar') this.flash(tu.x + 0.5, WALL_H + 1.25, tu.y + 0.5, 2.1, FLASH.power, 1.5);
       if (!tu.on || s < 0) continue;
       const ca = Math.cos(tu.aim), sa = Math.sin(tu.aim);
       if (tu.kind === 'mortar') { if (s < 0.16) this.flash(tu.x + 0.5 + ca * 0.4, WALL_H + 0.8, tu.y + 0.5 + sa * 0.4, 7, FLASH.muzzle, 30 * (1 - s / 0.16)); }
@@ -184,6 +186,12 @@ export class LightRig {
     for (const o of list.otters) {
       const s = o.sinceShot;
       if (o.outfit === 'combat' && s >= 0 && s < 0.08) this.flash(o.x + Math.cos(o.facing) * 0.85, o.h + 0.62, o.y + Math.sin(o.facing) * 0.85, 4.5, FLASH.muzzle, 7 * (1 - s / 0.08));
+    }
+    // the sparks of a cut light strip flicker on the rubble and the broken wall ends
+    for (let e = 0; e < info.rubble.length; e++) {
+      if (!breachSpark(_spark, t, e) || _spark[0] > 0.3) continue;
+      const b = info.rubble[e];
+      this.flash(b.x - b.oz * _spark[1] * 0.45, WALL_H + 0.5, b.z + b.ox * _spark[1] * 0.45, 3.6, FLASH.spark, 9 * _spark[2] * (1 - _spark[0] / 0.3));
     }
     this.flashN = this.glowN;
     // lights that only smoke and dust see (surfaces already get them from the light map or do not need them)
@@ -196,6 +204,8 @@ export class LightRig {
       const M = list.machine;
       for (let i = 0; i < M.pods.length && i < 6; i++) { const p = M.pods[i]; this.flash(p.cx - p.sx * 0.9 - M.dir.x * (POD.len / 2 + 0.4), 1.2, p.cy - M.dir.y * (POD.len / 2 + 0.4), 6, _c, k); }
     }
+    // the dust that hangs in a breach is lit by the room behind it
+    for (const b of info.rubble) if (b.room) { const g = this.lampGlow[b.room]; this.flash(b.x - b.ox * 0.6, 0.9, b.z - b.oz * 0.6, 4.5, _c.setRGB(g.x, g.y, g.z), 2.2); }
     if (info.gen) this.flash(info.gen.x, 1.0, info.gen.z, 3.2, GEN.color, 1.6 * this.genGlow);
     shared.uFlashN.value = this.flashN;
     shared.uGlowN.value = this.glowN;

@@ -315,28 +315,41 @@ function turretLens() {
   return b.geometry({ colors: false, mat: false, normals: false });
 }
 
-const M_GREEN = paint('#5d8a4f', 0.5, 0.1), M_DARK = paint('#31363c', 0.5, 0.4), M_BORE = paint([0.004, 0.004, 0.004], 1);
+const M_GREEN = paint('#5d8a4f', 0.5, 0.1), M_DARK = paint('#31363c', 0.5, 0.4), M_BORE = paint([0.004, 0.004, 0.004], 1), M_RIM = paint('#c9cfc0', 0.5, 0.3);
 
 function mortarBase() {
+  // a round turntable that fills its wall tile: from above the mortar is "the round one"
   const b = new Mesher();
-  b.cyl(0, 0.045, 0, 0.45, 0.09, 18, M_DARK, { top: tone(M_DARK, 1.3) });
-  b.cyl(0, 0.115, 0, 0.31, 0.06, 18, M_GREEN, { top: tone(M_GREEN, 0.85) });
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 + 0.5;
-    b.box(Math.cos(a) * 0.37, 0.115, Math.sin(a) * 0.37, 0.12, 0.06, 0.12, T_BODY);
+  b.cyl(0, 0.05, 0, 0.47, 0.1, 20, M_DARK, { top: tone(M_DARK, 1.35) });
+  b.cyl(0, 0.125, 0, 0.35, 0.07, 20, M_GREEN, { top: tone(M_GREEN, 0.85) });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.26;
+    b.cyl(Math.cos(a) * 0.41, 0.105, Math.sin(a) * 0.41, 0.035, 0.03, 6, T_LIGHT);
   }
   return b.geometry();
 }
 
+function mortarRing() {
+  // the power ring on the turntable: dark copper when off, glowing like the power lines when the lever is down
+  const b = new Mesher(), w = paint([1, 1, 1]), n = 24, r0 = 0.36, r1 = 0.425, y = 0.104;
+  for (let i = 0; i < n; i++) {
+    if (i % 6 === 5) continue; // four gaps: a dashed ring reads as "powered device", not as a lamp
+    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+    b.quad([Math.cos(a1) * r0, y, Math.sin(a1) * r0], [Math.cos(a1) * r1, y, Math.sin(a1) * r1], [Math.cos(a0) * r1, y, Math.sin(a0) * r1], [Math.cos(a0) * r0, y, Math.sin(a0) * r0], [0, 1, 0], w);
+  }
+  return b.geometry({ colors: false, mat: false, normals: false });
+}
+
 function mortarTube() {
-  // wide stub of a tube, tilted up; its black bore is what you see from above
+  // a short, very thick barrel tilted up: from above you look into its pale-rimmed black mouth
   const b = new Mesher();
-  b.at(0, 0.24, 0, 0, () => {
-    b.cyl(0.12, 0, 0, 0.21, 0.52, 16, M_GREEN, { axis: 'x', top: tone(M_GREEN, 0.7), bevel: 0.05 });
-    b.cyl(0.384, 0, 0, 0.14, 0.004, 14, M_BORE, { axis: 'x', bevel: 0 });
-    b.cyl(-0.05, 0, 0, 0.235, 0.09, 16, M_DARK, { axis: 'x', cap: false });
+  b.at(0, 0.27, 0, 0, () => {
+    b.cyl(0.13, 0, 0, 0.25, 0.6, 18, M_GREEN, { axis: 'x', top: M_RIM, bevel: 0.06 });
+    b.cyl(0.432, 0, 0, 0.16, 0.004, 16, M_BORE, { axis: 'x', bevel: 0 });
+    b.cyl(-0.08, 0, 0, 0.28, 0.13, 18, M_DARK, { axis: 'x', cap: false });
+    b.cyl(0.27, 0, 0, 0.265, 0.05, 18, M_DARK, { axis: 'x', cap: false });
   }, 0, 1.0);
-  b.box(-0.12, 0.21, 0, 0.18, 0.22, 0.52, M_DARK);
+  b.box(-0.15, 0.22, 0, 0.2, 0.26, 0.62, M_DARK);
   return b.geometry();
 }
 
@@ -354,6 +367,7 @@ const ARM_FUR = new THREE.Color().setRGB(FUR.c[0], FUR.c[1], FUR.c[2]);
 const ARM_ARMOR = new THREE.Color().setRGB(ARMOR.c[0], ARMOR.c[1], ARMOR.c[2]);
 const EYE = new THREE.Color().setRGB(1.0, 0.42, 0.14);
 const LENS = new THREE.Color().setRGB(1.0, 0.9, 0.7);
+const POWER = new THREE.Color().setRGB(1.0, 0.42, 0.1); // the orange of the power lines
 
 export class Actors {
   constructor(scene, mats) {
@@ -373,6 +387,7 @@ export class Actors {
       tHead: B('turretHead', turretHead().geometry(), S, 8, { cast: true }),
       tLens: B('turretLens', turretLens(), mats.unlit, 8, { receive: false }),
       moTube: B('mortarTube', mortarTube(), S, 4, { cast: true }),
+      moRing: B('mortarRing', mortarRing(), mats.unlit, 4, { receive: false }),
       lever: B('leverArm', leverArm(), S, 2),
       // parts that almost never change: refilled only when their key changes
       tBase: B('turretBase', turretBase().geometry(), S, 8),
@@ -382,7 +397,7 @@ export class Actors {
     };
     this.bodies = MONSTERS.map((V, i) => B(`monsterBody${i}`, monsterBody(V), S, 64, { cast: true }));
     for (const V of MONSTERS) for (const e of V.eyes) e[3] = roofHeight(V, e[0], e[1]) + 0.012;
-    this.live = ['otterWork', 'otterCombat', 'headBare', 'headHelmet', 'arm', 'tail', 'rifle', 'tool', 'claw', 'eyes', 'tHead', 'tLens', 'moTube'].map((k) => this.b[k]).concat(this.bodies);
+    this.live = ['otterWork', 'otterCombat', 'headBare', 'headHelmet', 'arm', 'tail', 'rifle', 'tool', 'claw', 'eyes', 'tHead', 'tLens', 'moTube', 'moRing'].map((k) => this.b[k]).concat(this.bodies);
     this.eyeGain = 2;
     this.monsters = 0;
     this.mapRef = null;
@@ -534,8 +549,10 @@ export class Actors {
   turret(tu) {
     const b = this.b, x = tu.x + 0.5, z = tu.y + 0.5, y = WALL_H + 0.02, s = tu.sinceShot;
     if (tu.kind === 'mortar') {
-      const kick = s >= 0 && s < 0.3 ? (1 - s / 0.3) * 0.07 : 0;
-      b.moTube.put(mat(_m, x - Math.cos(tu.aim) * kick, y + 0.07 - kick * 0.8, z - Math.sin(tu.aim) * kick, -tu.aim));
+      // recoil: the barrel is slammed back and down, then creeps forward again
+      const kick = s >= 0 && s < 0.55 ? (s < 0.05 ? s / 0.05 : (1 - (s - 0.05) / 0.5) ** 2) * 0.17 : 0;
+      b.moTube.put(mat(_m, x - Math.cos(tu.aim) * kick, y + 0.07 - kick * 0.45, z - Math.sin(tu.aim) * kick, -tu.aim));
+      b.moRing.put(mat(_m, x, y, z, 0), _eye.copy(POWER).multiplyScalar(tu.on ? 2.4 : 0.035));
       return;
     }
     const kick = s >= 0 && s < 0.09 ? (1 - s / 0.09) * 0.03 : 0;
