@@ -80,7 +80,6 @@ export class View {
       this.mapRef = list.map;
       this.mapRev = list.map.rev;
       this.maps.bake(list.map, this.world.info);
-      this.ground.layout(this.world.info.bounds, list.map.tracks);
     }
     const info = this.world.info, L = list.light, tier = (this.tier = TIER[L.tier]);
 
@@ -112,7 +111,7 @@ export class View {
     }
     U.uCableFront.value = L.cable > 0 ? info.cable.min + (info.cable.max - info.cable.min + 0.5) * L.cable : -1e9;
 
-    this.ground.update(list.machine.offset, list.camera);
+    this.ground.sync(list, info.bounds);
     this.actors.sync(list, info, tier);
     this.fx.sync(list, info, tier);
     this.beams.sync(list, tier, this.rig.coneN);

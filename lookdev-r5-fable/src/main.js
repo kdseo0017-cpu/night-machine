@@ -103,6 +103,10 @@ function buttons() {
   }
   if (opt.scene === 'dark') add('멈춤(유예 15초)', opt.stall, () => { opt.stall = !opt.stall; restart(); });
   gap();
+  // how much grass and moss the start terrain carries
+  ['풀 드묾', '풀 중간', '풀 많음'].forEach((label, i) => add(label, opt.life === i && opt.ground === 'waste', () => { opt.life = i; opt.ground = 'waste'; restart(); }));
+  add('4차 땅(균열)', opt.ground === 'crack', () => { opt.ground = opt.ground === 'crack' ? 'waste' : 'crack'; restart(); });
+  gap();
   add('기울기 75°', opt.tilt === 75, () => { opt.tilt = opt.tilt === 75 ? 90 : 75; address(); buttons(); });
   add('숫자 표시', opt.fps, () => { opt.fps = !opt.fps; address(); buttons(); });
   add('다시 시작', false, restart);
