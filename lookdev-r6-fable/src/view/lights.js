@@ -279,8 +279,7 @@ export class LightRig {
       s.intensity = d.intensity * k;
       s.angle = d.angle;
       s.penumbra = d.penumbra;
-      s.distance = c.reach;
-      s.shadow.camera.far = c.reach;
+      s.distance = c.reach; // three.js takes the far plane of the shadow camera from this (setting it here by hand would leave its projection stale)
       _v.set(c.tx - c.x, c.ty - c.y, c.tz - c.z).normalize();
       shared.uConeApex.value[i].set(c.x, c.y, c.z, c.reach);
       shared.uConeAxis.value[i].set(_v.x, _v.y, _v.z, Math.cos(d.angle));
@@ -337,7 +336,6 @@ export class LightRig {
         B.target.updateMatrixWorld();
         B.color.setRGB(q.r, q.g, q.b);
         B.distance = q.reach;
-        B.shadow.camera.far = q.reach;
       }
     }
     // lights that only smoke and dust see (surfaces already get them from the light map or do not need them)

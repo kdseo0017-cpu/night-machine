@@ -7,13 +7,15 @@
 //     mean relative luminance of its pixels (sRGB -> linear, 0.2126 R + 0.7152 G + 0.0722 B; 0 = black, 1 = white).
 //   - A TRANSITION of a cell is a rise or fall of 0.1 or more (10 % of full white) from its last turning point,
 //     where the darker of the two values is below 0.8. A FLASH is a pair of opposing transitions.
-//   - Size: WCAG lets small flashes pass. Its reference is 25 % of a 10-degree field, which it gives as a block of
-//     341x256 pixels on its reference screen. Here: a WINDOW of 8x6 cells (320x240 pixels of the full picture),
-//     slid over the whole picture; a transition is LARGE when 12 or more cells of one window (25 %) make the same
-//     transition within 0.1 s of each other.
-//   - Result per run: the largest number of large flashes in any one second ("large", the number WCAG limits to 3),
-//     and the largest number of flashes of any single cell in any one second ("cell", for information: a small
-//     muzzle flame may flicker and still pass).
+//   - Size: WCAG lets small flashes pass: the flashing area must be more than 25 % of a 10-degree field of view. It
+//     gives that FIELD as a block of 341x256 pixels on its reference screen (1024x768), so the limit is a quarter of
+//     such a block. Here: a WINDOW of 8x6 cells (320x240 pixels of the 1920x1080 picture, a little smaller than
+//     WCAG's block and applied to a larger picture, so stricter), slid over the whole picture. An area is LARGE
+//     when 12 or more cells of one window (25 %) flash.
+//   - Result per run: "large" = for every window and every second, the number of flashes that at least 12 of the
+//     window's cells each made in that second; the largest of these is reported (WCAG's limit is 3). The cells need
+//     not change in the same frames. "cell" = the most flashes of any single cell in one second (for information:
+//     a small muzzle flame may flicker and still pass).
 //   - Every picture's structure numbers are read too: the run's largest draw calls, triangles, lights ("most").
 //   - Red flashes are counted the same way on the saturated-red measure of WCAG (R / (R + G + B) >= 0.8,
 //     change of (R - G - B) x 320 > 20), on cell means.
@@ -40,10 +42,10 @@ const STEP = 0.1, DARK = 0.8, NEAR = 0.1; // luminance step, ceiling of the dark
 
 const weapons = [
   ['weapon=mlrs', 0, 9], ['weapon=mlrs&ripple=0.1', 0, 8], ['weapon=mlrs&aim=focus', 0, 9], ['weapon=thermo', 1, 9], ['weapon=thermo&core=white', 1, 9],
-  ['weapon=rail', 0, 6], ['weapon=rail&rail=2', 0, 6], ['weapon=beam', 0, 9], ['weapon=rotary', 0, 7], ['weapon=basic', 0, 6], ['weapon=mortar', 0, 7], ['weapon=all', 0, 10],
+  ['weapon=rail', 0, 6], ['weapon=rail&rail=2', 0, 6], ['weapon=beam', 0, 9], ['weapon=rotary', 0, 7], ['weapon=basic', 0, 6], ['weapon=mortar', 0, 7], ['weapon=all', 0, 10], ['weapon=all', 10, 20], ['weapon=thermo', 22, 27],
 ];
 const events = [
-  ['scene=range&weapon=basic&event=grandA', 2, 13], ['scene=dark&event=grandA', 2, 13],
+  ['scene=range&weapon=all&event=grandA', 2, 13], ['scene=range&weapon=basic&event=grandA', 2, 13], ['scene=dark&event=grandA', 2, 13],
   ['scene=range&weapon=basic&event=grandB', 2, 11], ['scene=dark&event=grandB', 2, 11],
   ['scene=range&weapon=basic&event=horror', 1, 9], ['scene=range&weapon=basic&event=horror', 12, 22], ['scene=dark&event=horror', 10, 20],
 ];
@@ -102,51 +104,46 @@ function transitions(series, step, ok) {
   return out;
 }
 
-/** Most flashes (pairs of opposing transitions) in any one second of a list of [frame, direction]. */
-function flashesPerSecond(list) {
-  // merge runs of the same direction, then slide one second over the alternating transitions
-  const alt = [];
-  for (const [f, d] of list) if (!alt.length || alt[alt.length - 1][1] !== d) alt.push([f, d]);
-  let best = 0;
-  for (let i = 0, j = 0; i < alt.length; i++) {
-    while (alt[i][0] - alt[j][0] >= FPS) j++;
-    best = Math.max(best, i - j + 1);
-  }
-  return best / 2;
-}
-
+/**
+ * Counts flashes of one measure (luminance or saturated red).
+ *   cell   the most flashes any single cell made in one second
+ *   large  the most flashes a LARGE AREA made in one second: for every window and every second, each cell's own
+ *          flashes in that second are counted, and the window's figure is the count that at least LARGE of its
+ *          cells reach. The cells do not have to rise and fall in the same frames (a blast rises everywhere at once
+ *          but fades cell by cell), so this errs on the strict side.
+ *   share  the largest part of a window that made the same transition within NEAR seconds (for information)
+ */
 function analyse(frames, key, step, ok) {
-  const n = frames.length, cells = CW * CH, T = [];
+  const n = frames.length, cells = CW * CH, T = [], P = [];
+  const second = (c, f) => P[c][Math.min(n - 1, f + FPS)] - (f > 0 ? P[c][f - 1] : 0); // transitions of cell c in the second that starts at frame f (both ends count)
   let cellMax = 0;
   for (let c = 0; c < cells; c++) {
-    const tr = transitions(frames.map((f) => f[key][c]), step, ok);
-    T.push(tr);
-    const list = [];
-    for (let f = 0; f < n; f++) if (tr[f]) list.push([f, tr[f]]);
-    cellMax = Math.max(cellMax, flashesPerSecond(list));
+    const tr = transitions(frames.map((f) => f[key][c]), step, ok), sum = new Int32Array(n);
+    for (let f = 0, k = 0; f < n; f++) { if (tr[f]) k++; sum[f] = k; }
+    T.push(tr); P.push(sum);
+    for (let f = 0; f < n; f++) cellMax = Math.max(cellMax, second(c, f));
   }
-  // large transitions: per window, per frame, how many of its cells made the same transition within NEAR seconds
-  const near = Math.max(1, Math.round(NEAR * FPS));
+  const near = Math.max(1, Math.round(NEAR * FPS)) + 1, counts = new Int32Array(WIN_W * WIN_H);
   let largeMax = 0, at = null, biggest = 0;
   for (let wy = 0; wy + WIN_H <= CH; wy++) for (let wx = 0; wx + WIN_W <= CW; wx++) {
-    const list = [];
     for (let f = 0; f < n; f++) {
-      let up = 0, down = 0;
+      let up = 0, down = 0, k = 0;
       for (let y = 0; y < WIN_H; y++) for (let x = 0; x < WIN_W; x++) {
-        const tr = T[(wy + y) * CW + wx + x];
+        const c = (wy + y) * CW + wx + x, tr = T[c];
+        counts[k++] = second(c, f);
         let u = false, d = false;
         for (let g = Math.max(0, f - near + 1); g <= f; g++) { if (tr[g] > 0) u = true; else if (tr[g] < 0) d = true; }
         if (u) up++;
         if (d) down++;
       }
       biggest = Math.max(biggest, up, down);
-      if (up >= LARGE) list.push([f, 1]);
-      if (down >= LARGE) list.push([f, -1]);
+      counts.sort();
+      const v = counts[counts.length - LARGE]; // the LARGE-th highest: that many cells made at least this many transitions
+      if (v > largeMax) { largeMax = v; at = { x: wx * CELL * 4, y: (CH - wy - WIN_H) * CELL * 4, t: frames[f].t }; }
     }
-    const v = flashesPerSecond(list);
-    if (v > largeMax) { largeMax = v; at = { x: wx * CELL * 4, y: (CH - wy - WIN_H) * CELL * 4, t: frames[list[0][0]].t }; }
   }
-  return { large: largeMax, cell: cellMax, share: Math.round((biggest / (WIN_W * WIN_H)) * 100), at };
+  // two opposing transitions are one flash
+  return { large: largeMax / 2, cell: cellMax / 2, share: Math.round((biggest / (WIN_W * WIN_H)) * 100), at };
 }
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });

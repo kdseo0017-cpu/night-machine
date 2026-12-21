@@ -13,7 +13,7 @@ const DT = 1 / 60;
 
 /** [test values] When each event starts, and its beats, in seconds after the scene starts. */
 export const EVENT = {
-  grandA: { flash: 3.0, second: 0.55, silence: 4.5, frontSpeed: 24, azimuth: -2.62 /* direction to the light: it stands beyond the upper left of the picture */ },
+  grandA: { flash: 3.0, second: 0.55, silence: 4.5, frontSpeed: 24, dustLife: 3.4, glowEnd: 20, azimuth: -2.62 /* direction to the light: it stands beyond the upper left of the picture */ },
   grandB: { start: 2.5, flicker: 4.6, still: 9.0, gapMin: 0.36, gapMax: 0.95 },
   horror: { start: 2.0, rise: 3.0, speed: 4.5, radius: 260, azimuth: -0.62 /* direction the shadow comes from: the upper right */, hold: 40 },
 };
@@ -41,7 +41,7 @@ export function createEvents(cfg) {
     sky: 1, // multiplier on the light of the sky (sun and hemisphere)
     glow: 0, // cold light added to the sky (a night has no sky light to dim, so the event brings its own)
     far: { x: 0, y: 1, z: 0, level: 0, warm: 0 }, // a distant light beyond the screen: unit direction TO it, level 0..1, 0 = white flash .. 1 = orange afterglow
-    front: { x: 1, y: 0, pos: 0, level: 0 }, // a dust front: unit direction of travel (map coordinates), distance of the line from the camera along it
+    front: { x: 1, y: 0, pos: 0, level: 0, speed: 1, life: 1 }, // a dust front: unit direction of travel (map coordinates), distance of the line from the camera along it, its speed, and how long the dust it lifts hangs
     wind: { x: 0, y: 0 }, // how far smoke leans over, in tiles per tile of height
     air: 0, still: 0, // the clock the hanging dust runs on, and how still the air is (1 = it hangs)
     shade: { x: 1, y: 0, pos: 0, radius: 260, soft: 2.5, level: 0 }, // the edge of a vast shadow: direction of travel, where its edge is, how dark
@@ -80,7 +80,8 @@ export function createEvents(cfg) {
         // one hard flash, a weaker second one, then the far fireball glows on for seconds and climbs a little
         const p1 = Math.min(1, a / (safe ? 0.3 : 0.05)) * Math.exp(-Math.max(0, a - 0.05) / (safe ? 0.7 : 0.3));
         const b = a - A.second, p2 = b < 0 ? 0 : 0.42 * Math.min(1, b / (safe ? 0.3 : 0.06)) * Math.exp(-Math.max(0, b - 0.06) / (safe ? 0.7 : 0.3));
-        const after = 0.22 * Math.exp(-a / 14) * Math.min(1, a / 0.3);
+        // (it is out after glowEnd seconds: the far light and its shadow map are then switched off again)
+        const after = 0.22 * Math.exp(-a / 14) * Math.min(1, a / 0.3) * (1 - smooth((a - A.glowEnd + 6) / 6));
         const flash = (safe ? 0.4 : 1) * Math.max(p1, p2);
         E.far.level = flash + after;
         E.far.warm = after / Math.max(1e-6, flash + after);
@@ -90,7 +91,9 @@ export function createEvents(cfg) {
         const fx = -Math.cos(A.azimuth), fy = -Math.sin(A.azimuth), f = a - A.silence;
         E.front.x = fx; E.front.y = fy;
         E.front.pos = -reach + A.frontSpeed * f;
-        E.front.level = f >= 0 && E.front.pos < reach ? 1 : 0;
+        E.front.speed = A.frontSpeed; E.front.life = A.dustLife;
+        // the front stays "on" until the last dust it lifted has settled, not just until its line has left the picture
+        E.front.level = f >= 0 && E.front.pos < reach + A.frontSpeed * A.dustLife ? 1 : 0;
         const since = (E.front.pos + 0) / A.frontSpeed; // seconds since the front passed the middle of the picture
         const gust = since <= 0 ? 0 : (2.6 * Math.exp(-since / 2.2) + 0.35 * Math.exp(-since / 9)) * Math.min(1, since / 0.25);
         E.wind.x = fx * gust; E.wind.y = fy * gust;
@@ -102,7 +105,7 @@ export function createEvents(cfg) {
         const end = B.flicker, rest = 0.2; // the level the light settles on for the stillness
         const v = a < end ? flicker(a) : rest + (flicker(end) - rest) * (1 - smooth((a - end) / 0.5));
         const back = smooth((a - end - B.still) / 2.5); // and after the stillness everything is as before
-        if (night) E.glow = (v * 0.8) * (1 - back);
+        if (night) E.glow = (v * 0.8) * (1 - back) * smooth(a / 0.5); // a night has no sky light: the first one comes up softly
         else if (dark) E.sky = 1 + ((0.4 + 0.8 * v) - 1) * (1 - back);
         else E.sky = 1 + ((0.22 + 0.78 * v) - 1) * (1 - back);
       }

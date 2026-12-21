@@ -269,6 +269,7 @@ export class Fx {
     this.heatRange = { start: 0, count: 0 };
     this.debris = new Batch(scene, 'debris', sg, lit(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { room: true, vmat: false, heat: true }), DEBRIS_CAP, { cast: false });
     const n = quality === 'low' ? 1400 : 3000;
+    this.saidFull = { scorch: false, debris: false };
     this.motes = new THREE.Points(moteGeometry(n, 4242), moteMaterial());
     this.motes.name = 'motes';
     this.motes.frustumCulled = false;
@@ -289,10 +290,23 @@ export class Fx {
   }
 
   /** One fragment on a ballistic path with one bounce, then at rest. Everything follows from its seed and age. */
+  /** A scorch mark on the ground. When the pool is full the mark is left out, and the numbers say so once. */
+  mark(matrix, color) {
+    if (this.decal.n >= this.decal.cap) { this.full('scorch', this.decal.cap); return; }
+    this.decal.put(matrix, color);
+  }
+  full(name, cap) {
+    if (this.saidFull[name]) return;
+    this.saidFull[name] = true;
+    const msg = `pool "${name}" is full (${cap}): extra pieces are not drawn`;
+    Batch.warnings.push(msg);
+    console.warn(`[lookdev] ${msg}`);
+  }
+
   chunk(x0, y0, z0, floor, id, i, age, o) {
-    const h = (k) => hash2(i * 13 + k, id, 91);
-    const a = h(1) * TAU, v = o.v0 + h(2) * o.v1, up = o.u0 + h(3) * o.u1, g = 13;
-    const size = o.s0 + h(4) * h(4) * o.s1;
+    const j = i * 13;
+    const a = hash2(j + 1, id, 91) * TAU, v = o.v0 + hash2(j + 2, id, 91) * o.v1, up = o.u0 + hash2(j + 3, id, 91) * o.u1, g = 13;
+    const size = o.s0 + hash2(j + 4, id, 91) * hash2(j + 4, id, 91) * o.s1;
     const T1 = (up + Math.sqrt(up * up + 2 * g * Math.max(0, y0 - floor))) / g;
     let d, y, spinT;
     if (age < T1) { d = v * age; y = y0 + up * age - 0.5 * g * age * age; spinT = age; }
@@ -303,16 +317,16 @@ export class Fx {
     }
     const fade = Math.min(1, Math.max(0, (o.life - age) / 0.7));
     if (fade <= 0) return;
-    const spin = (h(5) - 0.5) * 22;
-    _e.set(spinT * spin, a + spinT * spin * 0.6, h(6) * TAU + spinT * spin * 0.8);
+    const spin = (hash2(j + 5, id, 91) - 0.5) * 22;
+    _e.set(spinT * spin, a + spinT * spin * 0.6, hash2(j + 6, id, 91) * TAU + spinT * spin * 0.8);
     _q.setFromEuler(_e);
-    const sq = 0.45 + h(7) * 0.7;
-    _m.compose(_p.set(x0 + Math.cos(a) * d, y + size * 0.3, z0 + Math.sin(a) * d), _q, _s.set(size * fade, size * sq * fade, size * (0.6 + h(8) * 0.7) * fade));
-    if (this.debris.n >= DEBRIS_CAP) return;
+    const sq = 0.45 + hash2(j + 7, id, 91) * 0.7;
+    _m.compose(_p.set(x0 + Math.cos(a) * d, y + size * 0.3, z0 + Math.sin(a) * d), _q, _s.set(size * fade, size * sq * fade, size * (0.6 + hash2(j + 8, id, 91) * 0.7) * fade));
+    if (this.debris.n >= DEBRIS_CAP) { this.full('debris', DEBRIS_CAP); return; }
     // hot fragments: embers that cool to ash in 0.4 - 0.8 s
-    const hot = h(9) < o.hot, cool = 0.4 + h(10) * 0.4;
+    const hot = hash2(j + 9, id, 91) < o.hot, cool = 0.4 + hash2(j + 10, id, 91) * 0.4;
     this.heat.array[this.debris.n] = hot ? Math.max(0, 1 - age / cool) : 0;
-    const k = o.k0 + h(11) * o.k1;
+    const k = o.k0 + hash2(j + 11, id, 91) * o.k1;
     this.debris.put(_m, _c.setRGB(o.col[0] * k, o.col[1] * k, o.col[2] * k));
   }
 
@@ -374,7 +388,7 @@ export class Fx {
       const a = b.age, id = b.id, gy = b.h;
       if (b.kind !== 'shell') continue;
       // the scorch stays
-      if (this.decal.n < this.decal.cap) this.decal.put(_m.compose(_p.set(b.x, gy + 0.07, b.y), _q.identity(), _s.set(3.6, 1, 3.3)), _c.setRGB(0.8 * Math.min(1, a / 0.08) * Math.max(0, 1 - a / 40), hash2(id, 3, 9), 0));
+      this.mark(_m.compose(_p.set(b.x, gy + 0.07, b.y), _q.identity(), _s.set(3.6, 1, 3.3)), _c.setRGB(0.8 * Math.min(1, a / 0.08) * Math.max(0, 1 - a / 40), hash2(id, 3, 9), 0));
       if (a < 0.14) { const k = 1 - a / 0.14; this.disc(b.x, gy + 0.7, b.y, 2.2 + a * 14, 9 * k, 7 * k, 4.5 * k); }
       if (a < 0.4) { const k = (1 - a / 0.4) ** 2; this.ring(b.x, gy + 0.3, b.y, 1.2 + a * 12, 1.6 * k, 0.9 * k, 0.4 * k); }
       if (a < 0.7) {
@@ -466,7 +480,7 @@ export class Fx {
         const p = pods[e], ap = anchor * (p.k ?? 1);
         if (ap < JACK_LANDS) continue;
         const fx = jackX(p, 1), fz = jackZ(p), k = (ap - JACK_LANDS) / 0.24;
-        if (this.decal.n < this.decal.cap) this.decal.put(_m.compose(_p.set(fx, GROUND_Y + 0.03, fz), _q.identity(), _s.set(1.7, 1, 1.7)), _c.setRGB(0.38 * Math.min(1, k * 5), hash2(e, 4, 9), 0));
+        this.mark(_m.compose(_p.set(fx, GROUND_Y + 0.03, fz), _q.identity(), _s.set(1.7, 1, 1.7)), _c.setRGB(0.38 * Math.min(1, k * 5), hash2(e, 4, 9), 0));
         if (k < 1) for (let i = 0; i < 9; i++) {
           const r = (i / 9) * TAU + hash2(i, e, 91) * 0.5, d = 0.42 + k * (0.75 + hash2(i, e, 92) * 0.5);
           this.smoke(fx + Math.cos(r) * d, GROUND_Y + 0.12 + k * 0.3, fz + Math.sin(r) * d, 0.45 + k * 0.9, DUST, 1, 0.5 * (1 - k) ** 1.3 * Math.min(1, k * 8), r, i + e * 9, 0.4);

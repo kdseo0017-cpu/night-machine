@@ -146,7 +146,8 @@ export class View {
     this.ruts.sync(list);
     this.modules.sync(list);
     this.weapons.sync(list);
-    this.burstInUse = list.weapons.some((w) => w.kind === 'beam' || w.kind === 'thermo');
+    this.burstInUse = false;
+    for (const w of list.weapons) if (w.kind === 'beam' || w.kind === 'thermo') this.burstInUse = true;
     this.farInUse = !!list.event && list.event.kind === 'grandA';
     // Anchored, the hull stands a little higher on its jacks. [mock-up cheat] Instead of raising the hull and
     // everything on it, the ground and what lies on it (ruts, pods, jack feet) go down by the same amount.

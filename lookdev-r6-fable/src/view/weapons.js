@@ -155,17 +155,14 @@ export class Weapons {
     this.melts = [0, 1, 2].map((i) => meltMesh(scene, i));
     this.domes = [0, 1].map((i) => domeMesh(scene, i));
     this.skirts = [0, 1].map((i) => skirtMesh(scene, i));
-    this.count = -1;
   }
 
   sync(list) {
     const b = this.b, W = list.weapons;
-    if (W.length !== this.count || list.map !== this.mapRef) {
-      this.count = W.length; this.mapRef = list.map;
-      b.mount.begin();
-      for (const w of W) b.mount.put(mat(_m, w.x + 0.5, MOUNT_Y, w.y + 0.5));
-      b.mount.end();
-    }
+    // (five instances at most: refilled every frame, so nothing of an earlier weapon choice can stay behind)
+    b.mount.begin();
+    for (const w of W) b.mount.put(mat(_m, w.x + 0.5, MOUNT_Y, w.y + 0.5));
+    b.mount.end();
     for (const x of this.live) x.begin();
     for (const w of W) {
       if (w.kind === 'mlrs') this.mlrs(w, list.time);
@@ -261,20 +258,19 @@ export class Weapons {
   casings(list) {
     for (const c of list.casings) {
       // thrown out to the right of the gun, tumbling, onto the wall top
-      const a = c.age, h = (k) => hash2(c.id, k, 401), sx = Math.sin(c.aim), sz = -Math.cos(c.aim), v = 1.1 + h(1) * 0.9, up = 2.0 + h(2) * 1.2;
+      const a = c.age, sx = Math.sin(c.aim), sz = -Math.cos(c.aim), v = 1.1 + hash2(c.id, 1, 401) * 0.9, up = 2.0 + hash2(c.id, 2, 401) * 1.2, side = hash2(c.id, 4, 401) - 0.5;
       const fall = MOUNT_Y + 0.4 + up * a - 6.5 * a * a, y = Math.max(MOUNT_Y + 0.03, fall), d = fall > MOUNT_Y + 0.03 ? v * a : v * ((up + Math.sqrt(up * up + 4 * 6.5 * 0.37)) / 13);
-      _e.set(a * 17 * (fall > MOUNT_Y + 0.03 ? 1 : 0), c.aim + h(3) * 3, a * 9 * (fall > MOUNT_Y + 0.03 ? 1 : 0));
+      _e.set(a * 17 * (fall > MOUNT_Y + 0.03 ? 1 : 0), c.aim + hash2(c.id, 3, 401) * 3, a * 9 * (fall > MOUNT_Y + 0.03 ? 1 : 0));
       const fade = Math.min(1, (ROTARY.casing - a) / 0.25);
-      this.b.rod.put(_m.compose(_p.set(c.x + sx * (0.2 + d) + Math.cos(c.aim) * (h(4) - 0.5) * 0.3, y, c.y + sz * (0.2 + d) + Math.sin(c.aim) * (h(4) - 0.5) * 0.3), _q.setFromEuler(_e), _s.set(0.1 * fade, 0.035 * fade, 0.035 * fade)), CASING);
+      this.b.rod.put(_m.compose(_p.set(c.x + sx * (0.2 + d) + Math.cos(c.aim) * side * 0.3, y, c.y + sz * (0.2 + d) + Math.sin(c.aim) * side * 0.3), _q.setFromEuler(_e), _s.set(0.1 * fade, 0.035 * fade, 0.035 * fade)), CASING);
     }
   }
 
-  /** The molten line a beam leaves: one ribbon per sweep. */
+  /** The molten line a beam leaves: one ribbon per sweep; when there are more lines than ribbons, the newest are kept. */
   burns(list) {
     let n = 0;
-    for (const b of list.burns) {
-      if (n >= this.melts.length) break;
-      const M = this.melts[n++], U = M.material.uniforms;
+    for (let i = list.burns.length - 1; i >= 0 && n < this.melts.length; i--) {
+      const b = list.burns[i], M = this.melts[n++], U = M.material.uniforms;
       M.visible = true;
       M.position.set(b.cx, GROUND_Y + 0.16, b.cy);
       U.uArc.value.set(b.a0, b.a1, b.r, b.dur);
@@ -286,9 +282,12 @@ export class Weapons {
 
   /** The dome of fire and the dust skirt of each thermobaric blast: one mesh each, at most two blasts at a time. */
   thermoBlasts(list) {
+    // the list is oldest first and a blast stays in it long after its dome is gone (its soot and scorch mark are
+    // still drawn): walk it from the newest, so the two meshes always go to the blasts that are burning now
     let n = 0;
-    for (const bl of list.blasts) {
-      if (bl.kind !== 'thermo' || n >= 2) continue;
+    for (let i = list.blasts.length - 1; i >= 0 && n < 2; i--) {
+      const bl = list.blasts[i];
+      if (bl.kind !== 'thermo') continue;
       const s = bl.age - THERMO.ignite, D = this.domes[n], K = this.skirts[n];
       n++;
       const shape = domeShape(s, !!list.safe);
@@ -628,7 +627,7 @@ function rocketFx(fx, r) {
 
 function rocketBlastFx(fx, b, safe) {
   const a = b.age, id = b.id, gy = b.h;
-  if (fx.decal.n < fx.decal.cap) fx.decal.put(_m.compose(_p.set(b.x, gy + 0.07, b.y), _q.identity(), _s.set(2.5, 1, 2.3)), _c.setRGB(0.72 * Math.min(1, a / 0.08) * Math.max(0, 1 - a / 16), hash2(id, 3, 9), 0));
+  fx.mark(_m.compose(_p.set(b.x, gy + 0.07, b.y), _q.identity(), _s.set(2.5, 1, 2.3)), _c.setRGB(0.72 * Math.min(1, a / 0.08) * Math.max(0, 1 - a / 16), hash2(id, 3, 9), 0));
   // a rocket's own flash is small and short; with flashes reduced it is softer still
   const fk = safe ? 0.45 : 1;
   if (a < 0.12) { const k = (1 - a / 0.12) * fk; fx.disc(b.x, gy + 0.5, b.y, 1.5 + a * 9, 7 * k, 5 * k, 2.6 * k); }
@@ -669,7 +668,7 @@ const THERMO_DEBRIS = { v0: 2.0, v1: 7.5, u0: 2.5, u1: 6.0, s0: 0.05, s1: 0.2, l
 function thermoBlastFx(fx, b, safe) {
   const a = b.age, id = b.id, gy = b.h, s = a - THERMO.ignite;
   // what stays: a wide scorch
-  if (s > 0 && fx.decal.n < fx.decal.cap) fx.decal.put(_m.compose(_p.set(b.x, gy + 0.08, b.y), _q.identity(), _s.set(THERMO.domeR * 2.3, 1, THERMO.domeR * 2.2)), _c.setRGB(0.82 * Math.min(1, s / 0.5) * Math.max(0, 1 - a / 50), hash2(id, 3, 9), 0));
+  if (s > 0) fx.mark(_m.compose(_p.set(b.x, gy + 0.08, b.y), _q.identity(), _s.set(THERMO.domeR * 2.3, 1, THERMO.domeR * 2.2)), _c.setRGB(0.82 * Math.min(1, s / 0.5) * Math.max(0, 1 - a / 50), hash2(id, 3, 9), 0));
   // 1. impact: a dull thud, the canister bursts
   if (a < 0.12) { const k = 1 - a / 0.12; fx.disc(b.x, gy + 0.4, b.y, 1.3 + a * 6, 3.2 * k, 2.4 * k, 1.5 * k); }
   if (a < 0.6) for (let i = 0; i < 8; i++) {
@@ -732,9 +731,10 @@ function railGunFx(fx, w, safe) {
 
 /** How bright a railgun line still is at `age`: a hard start, then an afterglow that is gone after RAIL.glow seconds. */
 export function railGlow(age, safe) {
-  if (age < 0 || age > RAIL.glow + 0.5) return 0;
+  if (age < 0 || age >= RAIL.glow) return 0;
+  const left = 1 - age / RAIL.glow;
   const hit = safe ? 0.45 * Math.min(1, age / 0.08) * Math.exp(-age / 0.2) : Math.exp(-age / 0.06);
-  return hit + 0.3 * Math.max(0, 1 - age / RAIL.glow) ** 1.5 + 0.04 * Math.max(0, 1 - age / (RAIL.glow + 0.5));
+  return (hit + 0.3 * left ** 1.5 + 0.04) * Math.min(1, left * 6);
 }
 function railFx(fx, r, safe) {
   const g = railGlow(r.age, safe), dx = r.x1 - r.x0, dz = r.y1 - r.y0, len = Math.hypot(dx, dz) || 1, nx = dx / len, nz = dz / len, dh = (r.h1 - r.h0) / len;

@@ -10,13 +10,11 @@ import { SKY_EVENT } from './look.js';
 import { hash2 } from '../core/rng.js';
 
 const CELL = 2.3; // one puff column per this many tiles of ground
-const LIFE = 3.4; // seconds a lifted puff hangs
-const SPEED = 24; // tiles per second (the same number as EVENT.grandA.frontSpeed; the view only needs it for ages)
 
 export function eventFx(fx, list, info, half) {
   const E = list.event;
   if (E.kind !== 'grandA' || E.front.level <= 0) return;
-  const F = E.front, cam = list.camera, B = info.bounds;
+  const F = E.front, cam = list.camera, B = info.bounds, LIFE = F.life, SPEED = F.speed; // seconds a lifted puff hangs, tiles per second
   // only the band the front has crossed in the last LIFE seconds holds dust: walk the cells of that band
   const reach = Math.hypot(half.x, half.y) + 4, band = LIFE * SPEED;
   const x0 = Math.floor((cam.x - half.x - 4) / CELL), x1 = Math.ceil((cam.x + half.x + 4) / CELL);
