@@ -246,7 +246,7 @@ function shardGeometry() {
 // ---------------------------------------------------------------------------------------------------- the effects
 
 const SMOKE = [0.3, 0.29, 0.28], DUST = [0.46, 0.42, 0.37], SOOT = [0.13, 0.125, 0.12];
-const DEBRIS_CAP = 256;
+const DEBRIS_CAP = 384;
 
 export class Fx {
   constructor(scene, quality) {
@@ -392,15 +392,16 @@ export class Fx {
 
     // ---- puffs from the stage: a breach, blows on the wall, a monster going down
     for (const p of list.puffs) {
-      const big = p.kind === 'breach', death = p.kind === 'death', life = big ? 2.8 : death ? 0.7 : 0.5;
+      const big = p.kind === 'breach', death = p.kind === 'death', life = big ? 2.8 : death ? 1.3 : 0.5;
       if (big && p.age < 40) for (let i = 0; i < 38; i++) this.chunk(p.x, 0.5, p.y, i % 3 ? 0 : -0.06, p.id, i, p.age, BREACH_DEBRIS);
-      if (death && p.age < 3) for (let i = 0; i < 5; i++) this.chunk(p.x, p.h + 0.2, p.y, p.h, p.id, i, p.age, DEATH_DEBRIS);
+      // a monster going down: a few angular fragments of its body, and black ash that only shows where light falls on it
+      if (death && p.age < DEATH_DEBRIS.life) for (let i = 0; i < 6; i++) this.chunk(p.x, p.h + 0.22, p.y, p.h, p.id, i, p.age, DEATH_DEBRIS);
       if (p.age > life) continue;
-      const n = big ? 18 : death ? 5 : 4, k = p.age / life;
+      const n = big ? 18 : death ? 7 : 4, k = p.age / life;
       for (let i = 0; i < n; i++) {
-        const r = hash2(i, p.id, 51) * TAU, d = hash2(i, p.id, 52) * (big ? 1.3 : 0.3);
-        const grow = (big ? 0.8 + k * 2.1 : 0.28 + k * 0.5) * (0.7 + hash2(i, p.id, 53) * 0.6), spread = Math.min(1, p.age / (big ? 0.7 : 0.15));
-        this.smoke(p.x + Math.cos(r) * d * spread, p.h + 0.3 + k * (big ? 1.6 : 0.4), p.y + Math.sin(r) * d * spread, grow, death ? SOOT : DUST, 0.8 + hash2(i, p.id, 54) * 0.4, 0.5 * (1 - k) ** 1.2 * Math.min(1, p.age / 0.06), r, i + p.id, 1);
+        const r = hash2(i, p.id, 51) * TAU, d = hash2(i, p.id, 52) * (big ? 1.3 : death ? 0.5 : 0.3);
+        const grow = (big ? 0.8 + k * 2.1 : death ? 0.34 + k * 0.75 : 0.28 + k * 0.5) * (0.7 + hash2(i, p.id, 53) * 0.6), spread = Math.min(1, p.age / (big ? 0.7 : 0.15));
+        this.smoke(p.x + Math.cos(r) * d * spread, p.h + 0.3 + k * (big ? 1.6 : death ? 0.25 : 0.4), p.y + Math.sin(r) * d * spread, grow, death ? ASH : DUST, 0.8 + hash2(i, p.id, 54) * 0.4, (death ? 0.7 : 0.5) * (1 - k) ** 1.2 * Math.min(1, p.age / 0.06), r, i + p.id, 1);
       }
     }
 
@@ -473,4 +474,6 @@ export class Fx {
 
 const BLAST_DEBRIS = { v0: 1.2, v1: 5.5, u0: 2.2, u1: 5.5, s0: 0.05, s1: 0.2, life: 9, hot: 0.4, col: [0.2, 0.19, 0.185], k0: 0.5, k1: 0.9 };
 const BREACH_DEBRIS = { v0: 0.4, v1: 2.6, u0: 1.2, u1: 3.4, s0: 0.07, s1: 0.22, life: 40, hot: 0, col: [0.26, 0.28, 0.3], k0: 0.6, k1: 0.9 };
-const DEATH_DEBRIS = { v0: 0.4, v1: 1.4, u0: 0.8, u1: 1.6, s0: 0.05, s1: 0.08, life: 3, hot: 0, col: [0.03, 0.032, 0.038], k0: 0.7, k1: 0.6 };
+// a monster breaks into a few angular pieces of its own stone: no fluids, nothing glows
+const DEATH_DEBRIS = { v0: 0.5, v1: 2.0, u0: 1.0, u1: 2.0, s0: 0.1, s1: 0.15, life: 4.5, hot: 0, col: [0.047, 0.043, 0.038], k0: 0.7, k1: 0.7 };
+const ASH = [0.05, 0.048, 0.045];

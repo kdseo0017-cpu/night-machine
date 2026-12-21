@@ -1,11 +1,11 @@
 // Everything that moves on its own: otters, monsters, turrets, the mortar, the lever arm, gear in the rack,
-// track treads. Each PART of a model (monster body, monster leg, otter head ...) is one instanced batch:
-// 200 monsters are 5 draw calls (three body shapes, legs, eyes), not 200. Poses are plain functions of the
+// track treads. Each PART of a model (monster body, monster claw, otter head ...) is one instanced batch:
+// 200 monsters are 6 draw calls (four body shapes, claws, eyes), not 200. Poses are plain functions of the
 // numbers in the draw list (act, phase, time since a shot); nothing is allocated per frame.
 //
 // Two grammars meet here (docs/ART_DIRECTION.md):
 //   otters, turrets, tools  round and chunky, clean colours, a little shine
-//   monsters                pointed broken shards, fully matte, near black; only the eyes give light
+//   monsters                lopsided lumps of broken stone with bent claws, fully matte; only the eyes give light
 import * as THREE from 'three';
 import { Mesher, paint, tone, shardFaces, addFaces } from './geo.js';
 import { Batch } from './batch.js';
@@ -129,52 +129,149 @@ function helmetOnly() {
   return b.geometry();
 }
 
-// ---- monsters: shards. Three body shapes are cut at random from boxes, so a crowd is not a row of clones.
-const M_TOP = paint('#30333a', 1), M_SIDE = paint('#1c1e23', 1), M_UNDER = paint('#0e0f12', 1), M_SPINE = paint('#3b3e46', 1);
-const facePaint = (nx, ny) => (ny > 0.55 ? M_TOP : ny > -0.15 ? M_SIDE : M_UNDER);
+// ---- monsters (round 5): they act like a swarm of insects but must not look like one. A body is a solid,
+// lopsided lump of broken slate and obsidian with three to five bent claws and thorns of different lengths; there
+// is no head-thorax-abdomen and no tidy row of six legs. Fully matte charcoal and dark brown. A few narrow ridge
+// facets are a little glassy (never wet), so a searchlight sweeping the crowd or a blast makes the whole crowd flash.
+const M_TOP = paint('#5d5953', 1), M_MID = paint('#46423c', 1), M_SIDE = paint('#2a2725', 1), M_UNDER = paint('#0f0e0d', 1), M_BROWN = paint('#57463a', 1);
+// the glassy ridges: dark like the rest until a light hits them at the right angle, then a broad dull flash
+const M_GLINT = paint('#8a8782', 0.5, 1);
+const TAU = Math.PI * 2;
 
-/** A pointed spike: an n-sided base around (x, y, z) and one apex. */
-function spike(b, x, y, z, radius, ax, ay, az, n, P, turn = 0) {
-  const base = [];
-  for (let i = 0; i < n; i++) { const a = turn + (i / n) * Math.PI * 2; base.push([x + Math.cos(a) * radius, y, z + Math.sin(a) * radius * 0.8]); }
-  const faces = [base];
-  for (let i = 0; i < n; i++) faces.push([base[i], base[(i + 1) % n], [ax, ay, az]]);
-  addFaces(b, faces, P);
-}
+/**
+ * The shapes of the basic monster. To add one, add an entry:
+ *   slabs   the broken pieces that fuse into the body: [x, z, turn, radius x, radius z, corners, rim height, peak height]
+ *   horns   bent thorns on the back: [base x y z, thickness, bend x y z, tip x y z]
+ *   claws   where the claws sit: yaw 0 = straight out to one side (+z), pi / 2 = forward, pi = the other side; s = length
+ *   eyes    [x, z, size]: they sit on the surface, the height is found from the body
+ * Everything must stay inside one tile: slabs within 0.32 of the middle, claw tips and horn tips within 0.5.
+ */
+const MONSTERS = [
+  { // a wide slab with a block riding one shoulder; two long claws on one side, a stub on the other, one dragging behind
+    seed: 11,
+    slabs: [[-0.03, 0.02, 0.3, 0.31, 0.24, 6, 0.15, 0.3], [0.13, -0.12, -0.5, 0.17, 0.15, 4, 0.24, 0.36]],
+    horns: [[-0.2, 0.26, 0.12, 0.09, -0.32, 0.4, 0.22, -0.44, 0.3, 0.3]],
+    claws: [{ x: 0.12, z: 0.12, yaw: 1.0, s: 1.0 }, { x: -0.04, z: 0.15, yaw: 0.1, s: 0.8 }, { x: 0.08, z: -0.16, yaw: 2.5, s: 0.6 }, { x: -0.16, z: -0.08, yaw: 3.9, s: 0.9 }],
+    eyes: [[0.21, -0.06, 1], [0.18, 0.08, 0.7]],
+  },
+  { // a tall broken wedge leaning on a low block; five claws: three crowded on one flank, two wide apart on the other
+    seed: 24,
+    slabs: [[0.02, -0.04, -0.2, 0.25, 0.22, 5, 0.2, 0.46], [-0.15, 0.1, 0.8, 0.18, 0.16, 5, 0.13, 0.22]],
+    horns: [[-0.08, 0.34, -0.14, 0.075, -0.18, 0.42, -0.28, -0.26, 0.3, -0.42]],
+    claws: [{ x: 0.13, z: 0.1, yaw: 1.2, s: 0.7 }, { x: 0.0, z: 0.14, yaw: 0.5, s: 1.0 }, { x: -0.12, z: 0.14, yaw: -0.3, s: 0.6 }, { x: 0.1, z: -0.13, yaw: 1.9, s: 1.0 }, { x: -0.1, z: -0.13, yaw: 3.6, s: 0.75 }],
+    eyes: [[0.2, -0.1, 0.9], [0.22, 0.03, 0.8]],
+  },
+  { // a long low shard on three claws: one huge in front, two short behind; a thorn sweeping back off the tail
+    seed: 37,
+    slabs: [[0.03, 0.0, 0.15, 0.33, 0.21, 6, 0.13, 0.24], [-0.14, -0.1, -0.9, 0.17, 0.15, 5, 0.17, 0.34]],
+    horns: [[-0.2, 0.26, -0.06, 0.085, -0.34, 0.38, -0.02, -0.46, 0.26, 0.12]],
+    claws: [{ x: 0.16, z: 0.05, yaw: 1.45, s: 1.0 }, { x: -0.1, z: 0.14, yaw: -0.5, s: 0.7 }, { x: -0.06, z: -0.15, yaw: 3.7, s: 0.8 }],
+    eyes: [[0.25, -0.07, 1.1], [0.22, 0.08, 0.6]],
+  },
+  { // two fused blocks, the tall one in front; four claws, the long pair on the same side
+    seed: 52,
+    slabs: [[-0.08, -0.03, 0.7, 0.25, 0.24, 5, 0.14, 0.26], [0.12, 0.08, -0.3, 0.19, 0.17, 5, 0.22, 0.44]],
+    horns: [[-0.14, 0.24, -0.14, 0.08, -0.24, 0.38, -0.26, -0.22, 0.28, -0.42]],
+    claws: [{ x: 0.11, z: -0.12, yaw: 2.2, s: 1.0 }, { x: -0.07, z: -0.15, yaw: 3.3, s: 0.95 }, { x: 0.16, z: 0.12, yaw: 0.9, s: 0.6 }, { x: -0.14, z: 0.12, yaw: -0.7, s: 0.8 }],
+    eyes: [[0.24, 0.12, 0.9], [0.26, -0.02, 0.75]],
+  },
+];
 
-function monsterBody(seed) {
-  const r = rng(seed), b = new Mesher();
-  // trunk: a long shard, heavy at the shoulders
-  b.at(-0.05, 0.2, 0, 0, () => addFaces(b, shardFaces(r, 0.29, 0.15, 0.2, 9, { depth: [0.5, 0.9] }), null, { paintFn: facePaint }));
-  // head: a wedge thrust forward and down
-  b.at(0.25, 0.16, 0, 0, () => addFaces(b, shardFaces(r, 0.18, 0.1, 0.15, 6, { depth: [0.45, 0.85] }), null, { paintFn: facePaint }), 0, -0.3);
-  spike(b, 0.36, 0.13, 0.07, 0.035, 0.47, 0.07, 0.05, 3, M_SPINE);
-  spike(b, 0.36, 0.13, -0.07, 0.035, 0.47, 0.07, -0.05, 3, M_SPINE);
-  // spines raked back along the spine
-  const n = 3 + (seed % 2);
+/**
+ * One broken piece of slate: a jagged rim, a ridge above it, slanted fracture planes between the two (so the top is
+ * never one flat face), a narrow chamfer under the rim (some of these are the glassy ridges) and a skirt to the ground.
+ * Returns its faces in model space; roof faces carry .roof, the glassy ones .glint.
+ */
+function slabFaces(r, [x, z, turn, rx, rz, n, edge, top]) {
+  const ct = Math.cos(turn), st = Math.sin(turn);
+  const P = (lx, y, lz) => [x + lx * ct - lz * st, y, z + lx * st + lz * ct];
+  const rim = [], sh = [], base = [];
   for (let i = 0; i < n; i++) {
-    const x = 0.12 - i * 0.13 + (r() - 0.5) * 0.04, z = (r() - 0.5) * 0.16, h = 0.16 + r() * 0.14;
-    spike(b, x, 0.28, z, 0.06 + r() * 0.03, x - 0.1 - r() * 0.1, 0.3 + h, z + (r() - 0.5) * 0.08, 3, M_SPINE, r() * 6);
+    const a = ((i + (r() - 0.5) * 0.55) / n) * TAU, k = 0.82 + r() * 0.28, e = edge * (0.75 + r() * 0.5);
+    const lx = Math.cos(a) * rx * k, lz = Math.sin(a) * rz * k, l = Math.hypot(lx, lz), ox = (lx / l) * 0.055, oz = (lz / l) * 0.055;
+    rim.push(P(lx, e, lz));
+    sh.push(P(lx + ox, Math.max(0.035, e - 0.055), lz + oz));
+    base.push(P(lx * 0.84, 0, lz * 0.84));
   }
+  // the ridge: two high points off the middle, one clearly higher than the other
+  const ra = r() * Math.PI, rl = Math.min(rx, rz) * (0.3 + r() * 0.3), ox = (r() - 0.5) * rx * 0.5, oz = (r() - 0.5) * rz * 0.5;
+  const A = P(ox - Math.cos(ra) * rl, top, oz - Math.sin(ra) * rl), B = P(ox + Math.cos(ra) * rl, top * (0.6 + r() * 0.25), oz + Math.sin(ra) * rl);
+  const near = rim.map((p) => (Math.hypot(p[0] - A[0], p[2] - A[2]) <= Math.hypot(p[0] - B[0], p[2] - B[2]) ? A : B));
+  const faces = [], roof = (f) => { f.roof = true; faces.push(f); };
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    if (near[i] === near[j]) roof([rim[i], rim[j], near[i]]);
+    else { roof([rim[i], rim[j], near[j]]); roof([rim[i], near[j], near[i]]); }
+    const chamfer = [rim[i], rim[j], sh[j], sh[i]];
+    chamfer.glint = r() < 0.5;
+    faces.push(chamfer, [sh[i], sh[j], base[j], base[i]]);
+  }
+  faces.push(base.slice());
+  return faces;
+}
+
+/** A bent thorn: a three-sided root, a thinner bend, a point. One flank is glassy. */
+function hornFaces(r, [x, y, z, rad, mx, my, mz, tx, ty, tz]) {
+  const t0 = r() * TAU;
+  const ring = (cx, cy, cz, rr, turn) => [0, 1, 2].map((i) => [cx + Math.cos(turn + (i * TAU) / 3) * rr, cy, cz + Math.sin(turn + (i * TAU) / 3) * rr]);
+  const a = ring(x, y - 0.08, z, rad * 1.15, t0), m = ring(mx, my, mz, rad * 0.55, t0 + 0.3), tip = [tx, ty, tz], faces = [];
+  for (let i = 0; i < 3; i++) {
+    const j = (i + 1) % 3, side = [a[i], a[j], m[j], m[i]], point = [m[i], m[j], tip];
+    side.glint = point.glint = i === 0;
+    faces.push(side, point);
+  }
+  return faces;
+}
+
+function monsterBody(V) {
+  const r = rng(V.seed), b = new Mesher();
+  // fracture faces: slanted tops in a few stone tones (some brown), darker flanks, near-black undersides
+  const facePaint = (nx, ny, nz, f) => {
+    if (f.glint) return M_GLINT;
+    if (ny < -0.15) return M_UNDER;
+    if (!f.roof) return ny > 0.45 ? M_MID : M_SIDE;
+    const u = r();
+    return tone(u < 0.28 ? M_BROWN : u < 0.6 ? M_MID : M_TOP, 0.85 + r() * 0.4);
+  };
+  V.roofs = [];
+  for (const S of V.slabs) {
+    const faces = slabFaces(r, S);
+    for (const f of faces) if (f.roof) V.roofs.push(f);
+    addFaces(b, faces, null, { paintFn: facePaint });
+  }
+  for (const H of V.horns) addFaces(b, hornFaces(r, H), null, { paintFn: (nx, ny, nz, f) => (f.glint ? M_GLINT : ny < -0.2 ? M_UNDER : ny > 0.4 ? M_TOP : M_SIDE) });
   return b.geometry();
 }
 
-function monsterLeg() {
-  // one leg reaching out to +z from its hip at the origin: a thigh up and out, then a blade down to a point
+/** Height of the body's top surface at (x, z): where an eye sits. */
+function roofHeight(V, x, z) {
+  let best = 0.1;
+  for (const [a, b, c] of V.roofs) {
+    const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    if (Math.abs(d) < 1e-9) continue;
+    const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d, w = 1 - u - v;
+    if (u < 0 || v < 0 || w < 0) continue;
+    best = Math.max(best, u * a[1] + v * b[1] + w * c[1]);
+  }
+  return best;
+}
+
+function monsterClaw() {
+  // one claw reaching out to +z from its root at the origin: a thick upper piece up to a knee, then a blade hooked
+  // down and sideways to a point on the ground. The body picks its place, direction and length.
   const b = new Mesher();
-  addFaces(b, [
-    [[-0.05, -0.03, 0], [0.05, -0.03, 0], [0.04, 0.04, 0], [-0.04, 0.04, 0]],
-    [[-0.05, -0.03, 0], [0.05, -0.03, 0], [0, 0.07, 0.2]], [[0.05, -0.03, 0], [0.04, 0.04, 0], [0, 0.07, 0.2]],
-    [[0.04, 0.04, 0], [-0.04, 0.04, 0], [0, 0.07, 0.2]], [[-0.04, 0.04, 0], [-0.05, -0.03, 0], [0, 0.07, 0.2]],
-  ], M_SIDE);
-  spike(b, 0, 0.08, 0.18, 0.045, 0, -0.15, 0.36, 3, M_TOP, 0.5);
+  const root = [[-0.11, -0.08, 0], [0.11, -0.08, 0], [0, 0.09, 0]], knee = [[-0.02, 0.05, 0.19], [0.12, 0.05, 0.18], [0.05, 0.16, 0.16]], tip = [-0.03, -0.17, 0.36];
+  const faces = [root.slice().reverse()];
+  for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; faces.push([root[i], root[j], knee[j], knee[i]]); }
+  addFaces(b, faces, null, { paintFn: (nx, ny) => (ny > 0.3 ? M_TOP : ny > -0.3 ? M_SIDE : M_UNDER) });
+  for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; b.tri(knee[i], knee[j], tip, i === 2 ? M_GLINT : i === 0 ? M_UNDER : M_MID); }
   return b.geometry();
 }
 
-function monsterEyes() {
-  // two faceted beads on the brow; unlit, so they are the only thing of a monster that shows outside the light
+function monsterEye() {
+  // one faceted bead; unlit, so the eyes are the only thing of a monster that shows outside the light
   const b = new Mesher(), w = paint([1, 1, 1]);
-  for (const s of [-1, 1]) b.ball(0.31, 0.28, s * 0.078, 0.052, 0.03, 0.034, w, { seg: 4, rings: 2 });
+  b.ball(0, 0, 0, 0.05, 0.03, 0.034, w, { seg: 4, rings: 2 });
   return b.geometry({ colors: false, mat: false, normals: false });
 }
 
@@ -280,11 +377,8 @@ export class Actors {
       tail: B('otterTail', otterTail(), S, 8),
       rifle: B('rifle', rifleGeo(), S, 16),
       tool: B('tool', toolGeo(), S, 4),
-      monster0: B('monsterBody0', monsterBody(11), S, 96, { cast: true }),
-      monster1: B('monsterBody1', monsterBody(24), S, 96, { cast: true }),
-      monster2: B('monsterBody2', monsterBody(37), S, 96, { cast: true }),
-      leg: B('monsterLeg', monsterLeg(), S, 1280),
-      eyes: B('monsterEyes', monsterEyes(), mats.unlit, 256, { receive: false, order: 3 }),
+      claw: B('monsterClaw', monsterClaw(), S, 1024),
+      eyes: B('monsterEyes', monsterEye(), mats.unlit, 640, { receive: false, order: 3 }),
       tHead: B('turretHead', turretHead().geometry(), S, 8, { cast: true }),
       tLens: B('turretLens', turretLens(), mats.unlit, 8, { receive: false }),
       moTube: B('mortarTube', mortarTube(), S, 4, { cast: true }),
@@ -296,7 +390,9 @@ export class Actors {
       rackHelmet: B('rackHelmet', helmetOnly(), S, 16),
       tread: B('tread', treadPlate(), S, 160),
     };
-    this.live = ['otterWork', 'otterCombat', 'headBare', 'headHelmet', 'arm', 'tail', 'rifle', 'tool', 'monster0', 'monster1', 'monster2', 'leg', 'eyes', 'tHead', 'tLens', 'moTube'].map((k) => this.b[k]);
+    this.bodies = MONSTERS.map((V, i) => B(`monsterBody${i}`, monsterBody(V), S, 64, { cast: true }));
+    for (const V of MONSTERS) for (const e of V.eyes) e[3] = roofHeight(V, e[0], e[1]) + 0.012;
+    this.live = ['otterWork', 'otterCombat', 'headBare', 'headHelmet', 'arm', 'tail', 'rifle', 'tool', 'claw', 'eyes', 'tHead', 'tLens', 'moTube'].map((k) => this.b[k]).concat(this.bodies);
     this.eyeGain = 2;
     this.monsters = 0;
     this.mapRef = null;
@@ -403,47 +499,58 @@ export class Actors {
   }
 
   monster(mo, time) {
-    const b = this.b, t = mo.phase, yaw = -mo.facing, S = mo.size;
-    let lunge = 0, rise = 0, flat = 1, gait = 0, speed = 0, rearUp = 0, sway = 0;
-    if (mo.act === 'walk') { gait = 1; speed = 11; }
-    else if (mo.act === 'strike') {
-      // wind up, slam into the wall, recover (mo.since = seconds since this strike began)
-      const s = mo.since;
-      if (s < 0.14) { lunge = -0.05 * (s / 0.14); rearUp = s / 0.14; }
-      else if (s < 0.22) { lunge = 0.13 * ((s - 0.14) / 0.08); rearUp = 1 - (s - 0.14) / 0.08; }
-      else if (s < 0.45) lunge = 0.13 * (1 - (s - 0.22) / 0.23);
+    const b = this.b, t = mo.phase, S = mo.size, kind = mo.id % MONSTERS.length, V = MONSTERS[kind];
+    // Stop-motion: the pose changes in steps and holds in between, never in a smooth swing. `cyc` counts the
+    // freeze-and-dart cycles of the walk (the stage moves the body the same way), `q` is a faster step for twitches.
+    const cyc = Math.floor(t * 3), q = Math.floor(t * 9), h = (k) => hash2(mo.id * 7 + k, q, 5);
+    let yaw = -mo.facing, pitch = 0, roll = 0, lunge = 0, rise = 0, gait = 0, rear = 0, jx = 0, jz = 0, squash = 1;
+    if (mo.act === 'walk') {
+      gait = 1;
+      if (mo.pause) pitch = -0.07; // crouched, frozen
+      else { yaw += (hash2(mo.id, cyc, 6) - 0.5) * 0.36; roll = (hash2(mo.id, cyc, 7) - 0.5) * 0.26; pitch = 0.09; rise = 0.025; } // thrown forward
     } else if (mo.act === 'push') {
-      // shoving the one in front: short quick scrabbles
-      gait = 0.5; speed = 16;
-      lunge = 0.03 + 0.03 * Math.sin(t * 7.3);
-      sway = Math.sin(t * 5.1) * 0.08;
-    } else if (mo.act === 'wait') { gait = 0.15; speed = 5; sway = Math.sin(t * 2.3) * 0.06; }
-    else if (mo.act === 'dying') {
-      const s = Math.min(1, mo.since / 0.45);
-      flat = 1 - s * 0.7;
-      rise = -0.02 * s;
+      // shoving the one in front: quick scrabbling snaps
+      gait = 0.6;
+      yaw += (h(1) - 0.5) * 0.4; roll = (h(2) - 0.5) * 0.2; lunge = 0.02 + 0.05 * h(3);
+    } else if (mo.act === 'wait') {
+      // stock-still, then a sudden twitch to a new angle
+      if (h(4) < 0.22) { yaw += (h(1) - 0.5) * 0.6; roll = (h(2) - 0.5) * 0.22; gait = 0.5; }
+    } else if (mo.act === 'strike') {
+      // rear back, slam into the wall, and shake against it (mo.since = seconds since this strike began)
+      const s = mo.since;
+      if (s < 0.14) { lunge = -0.06; rear = 1; pitch = 0.16; }
+      else if (s < 0.2) { lunge = 0.14; rear = -0.4; pitch = -0.1; }
+      else if (s < 0.42) {
+        const f = Math.floor(time * 30), k = 1 - (s - 0.2) / 0.22;
+        lunge = 0.13; rear = -0.4;
+        jx = (hash2(mo.id, f, 8) - 0.5) * 0.05 * k; jz = (hash2(mo.id, f, 9) - 0.5) * 0.05 * k; roll = (hash2(mo.id, f, 10) - 0.5) * 0.24 * k;
+      } else lunge = 0.04;
+    } else if (mo.act === 'dying') {
+      // one frame of recoil before it breaks apart (the fragments and the ash are drawn by the effects)
+      roll = (hash2(mo.id, 1, 11) - 0.5) * 0.8; squash = 0.8; rise = 0.05;
     }
-    // matte albedo only: a hit shows as a paler body, never as a glow
-    const k = (0.82 + hash2(mo.id, 7, 3) * 0.4) * (1 + mo.hit * 1.4);
-    _col.setRGB(k, k, k * (1 + hash2(mo.id, 9, 3) * 0.12));
+    // matte albedo only: a hit shows as a paler body, never as a glow; some are greyer, some browner
+    const k = (0.84 + hash2(mo.id, 7, 3) * 0.4) * (1 + mo.hit * 1.4), warm = (hash2(mo.id, 9, 3) - 0.4) * 0.22;
+    _col.setRGB(k * (1 + warm), k, k * (1 - warm));
     const fx = Math.cos(mo.facing), fz = Math.sin(mo.facing);
-    mat(_base, mo.x + fx * lunge, mo.h + rise + Math.abs(Math.sin(t * speed)) * 0.012 * gait, mo.y + fz * lunge, yaw + sway, 0, rearUp * 0.22, S, S * flat, S);
-    (mo.id % 3 === 0 ? b.monster0 : mo.id % 3 === 1 ? b.monster1 : b.monster2).put(_base, _col);
-    // six legs in two tripods
-    for (let i = 0; i < 6; i++) {
-      const side = i < 3 ? 1 : -1, j = i % 3;
-      const hipX = 0.16 - j * 0.17, spread = (1 - j) * 0.5;
-      const ph = t * speed + ((i + (i < 3 ? 0 : 1)) % 2) * Math.PI;
-      let swing = Math.sin(ph) * 0.38 * gait;
-      let lift = Math.max(0, Math.cos(ph)) * 0.25 * gait;
-      if (j === 0 && rearUp > 0) { lift += rearUp * 0.9; swing += rearUp * 0.3 * side; }
-      if (mo.act === 'dying') lift = -0.5 * (1 - flat);
-      const legYaw = side > 0 ? spread + swing : Math.PI - spread - swing;
-      b.leg.put(child(_m, _base, hipX, 0.15, side * 0.17, legYaw, -lift), _col);
+    mat(_base, mo.x + fx * lunge + jx, mo.h + rise, mo.y + fz * lunge + jz, yaw, roll, pitch, S, S * squash, S);
+    this.bodies[kind].put(_base, _col);
+    for (let i = 0; i < V.claws.length; i++) {
+      const c = V.claws[i], fwd = Math.cos(c.yaw), ahead = Math.sin(c.yaw) > 0.5;
+      let swing = 0, lift = 0;
+      if (gait > 0) {
+        // two sets take turns: one reaches while the other shoves; in the freeze every claw is planted
+        const reach = ((i + cyc) & 1) === 0;
+        if (mo.act === 'walk') { swing = (reach ? 0.42 : -0.3) * (mo.pause ? 0.6 : 1); lift = reach && !mo.pause ? 0.4 : 0; }
+        else { const up = hash2(mo.id * 5 + i, q, 12) < 0.4; swing = (up ? 0.35 : -0.2) * gait; lift = up ? 0.3 * gait : 0; }
+      }
+      if (rear !== 0 && ahead) { lift += rear * 0.9; swing += rear * 0.2; }
+      b.claw.put(child(_m, _base, c.x, 0.17 * c.s, c.z, c.yaw + swing * (fwd >= 0 ? 1 : -1), -lift, 0, c.s), _col);
     }
-    if (this.eyeGain > 0 && (mo.act !== 'dying' || mo.since < 0.2)) {
+    if (this.eyeGain > 0) {
       const g = this.eyeGain * (0.85 + 0.15 * Math.sin(time * 6 + mo.id * 1.7));
-      b.eyes.put(_base, _eye.copy(EYE).multiplyScalar(g));
+      _eye.copy(EYE).multiplyScalar(g);
+      for (const e of V.eyes) b.eyes.put(child(_m, _base, e[0], e[3], e[1], 0, 0, 0, e[2]), _eye);
     }
   }
 

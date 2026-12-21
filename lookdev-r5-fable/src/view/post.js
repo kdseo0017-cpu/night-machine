@@ -73,7 +73,8 @@ const finish = (taps) => /* glsl */ `
         float d2 = dot(v, v);
         occ += max(0.0, dot(n, v) - 0.03) / (d2 + 0.015) * (1.0 - smoothstep(0.25, 0.8, d2));
       }
-      float ao = clamp(1.0 - uAo * occ * (2.4 / float(${taps})), 0.0, 1.0);
+      // contact shade that saturates: it grounds things but never draws a black ring around them
+      float ao = 1.0 - 0.62 * (1.0 - exp(-uAo * occ * (3.2 / float(${taps}))));
       // emitters are not shadowed
       c *= mix(ao, 1.0, smoothstep(0.9, 2.5, lum));
     }

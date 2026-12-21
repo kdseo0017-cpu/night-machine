@@ -15,6 +15,8 @@ export const DT = 1 / 60;
 const FIRST_STRIKE = 0.3; // seconds between reaching a spot and the first blow (decision 2026-12-20)
 const ROOM_SWITCH = 2.0; // the rooms change from the farthest one toward the generator over about 2 s
 const CABLE_RUN = 1.5; // [mock-up value] the glow runs from the generator to the farthest turret in this time
+const GAIT_HZ = 3, GAIT_FREEZE = 0.36; // [mock-up values] monsters move in a freeze and a dart, three times a second
+const SHATTER = 0.09; // [mock-up value] a killed monster recoils for this long, then breaks into fragments and ash
 const TAU = Math.PI * 2;
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -87,7 +89,7 @@ export function createSim(cfg, seed = 20261220) {
       id: s.nextId++, role, slot, x, y, h: standHeight(s.map, x, y), face: Math.PI, act: 'walk',
       phase: R() * 10, since: 9, cool: 0, hp: role === 'roamer' ? A.roamerHp : 1e9, hit: 0,
       size: 0.84 + R() * 0.16, speed: 2.3 + R() * 0.9, wob: R() * TAU, period: 1.05 + R() * 0.45,
-      arrived: false, path: null, hold: 0, lane: null, homeSlot: null,
+      arrived: false, path: null, hold: 0, lane: null, homeSlot: null, pause: false,
     };
     s.monsters.push(m);
     return m;
@@ -178,17 +180,21 @@ export function createSim(cfg, seed = 20261220) {
       if (!m.arrived) {
         if (m.hold > 0) { m.hold -= DT; m.act = 'wait'; continue; }
         const dx = m.slot.x - m.x, dy = m.slot.y - m.y, d = Math.hypot(dx, dy);
-        const v = m.speed * (m.role === 'invader' ? 0.55 : A.drag && m.role === 'roamer' ? 0.35 : 1) * DT;
-        if (d <= v) arrive(m);
-        else {
+        // Stop-motion gait (round 5): a short freeze, then a dart, three times a second. The mean speed is the
+        // same as before; the body turns to its new heading in one snap at the start of each dart.
+        const dart = (m.phase * GAIT_HZ) % 1 >= GAIT_FREEZE;
+        const v = dart ? (m.speed * (m.role === 'invader' ? 0.55 : A.drag && m.role === 'roamer' ? 0.35 : 1) * DT) / (1 - GAIT_FREEZE) : 0;
+        m.act = 'walk';
+        if (dart && d <= v) arrive(m);
+        else if (dart) {
           const lat = Math.sin(m.phase * 1.9 + m.wob) * 0.5 * Math.min(1, d / 5) * DT;
           const ux = dx / d, uy = dy / d;
           m.x += ux * v - uy * lat;
           m.y += uy * v + ux * lat;
           // while the machine drives, everything outside also has to keep up with it
-          m.face = turn(m.face, Math.atan2((uy * v) / DT + DIR.y * drive, (ux * v) / DT + DIR.x * drive), 7 * DT);
-          m.act = 'walk';
+          if (m.pause) m.face = Math.atan2(uy * m.speed + DIR.y * drive, ux * m.speed + DIR.x * drive);
         }
+        m.pause = !dart;
       } else if (m.role === 'striker') {
         m.cool -= DT;
         if (m.act === 'strike') { m.since += DT; if (m.since > 0.5) m.act = 'wait'; }
@@ -204,7 +210,7 @@ export function createSim(cfg, seed = 20261220) {
     // the dead leave, and each one is replaced at once (off the screen), so the count never moves
     for (let i = s.monsters.length - 1; i >= 0; i--) {
       const m = s.monsters[i];
-      if (m.act === 'dying' && m.since > 0.55) {
+      if (m.act === 'dying' && m.since > SHATTER) {
         s.puffs.push({ id: s.nextId++, kind: 'death', x: m.x, y: m.y, h: m.h, t0: s.time });
         s.monsters.splice(i, 1);
         if (m.role !== 'roamer' && m.homeSlot) vacant.push({ role: m.role, slot: m.homeSlot });
@@ -502,7 +508,7 @@ export function createSim(cfg, seed = 20261220) {
     n = 0;
     for (const m of s.monsters) {
       const d = item('monsters', n++);
-      d.id = m.id; d.x = m.x; d.y = m.y; d.h = m.h; d.facing = m.face; d.act = s.speed > 0.1 && m.act === 'wait' ? 'walk' : m.act; d.phase = m.phase; d.since = m.since; d.size = m.size; d.hit = m.hit;
+      d.id = m.id; d.x = m.x; d.y = m.y; d.h = m.h; d.facing = m.face; d.act = s.speed > 0.1 && m.act === 'wait' ? 'walk' : m.act; d.phase = m.phase; d.since = m.since; d.size = m.size; d.hit = m.hit; d.pause = m.pause && d.act === 'walk' && !m.arrived;
     }
     fit('monsters', n);
     n = 0;
