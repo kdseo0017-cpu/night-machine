@@ -745,11 +745,16 @@ The director's answers after look-dev round 4, given after a conversation with a
 - **Leaning (ops and the outside assistant; not answered yet) — the machine never rotates.** Its grid stays fixed to the world's grid, and a change of direction is a crab-walk. The grid rules (one monster per tile, strikes from the four facing tiles, wall-top turrets, per-tile sight, the 8-direction flow field) all assume the two grids match.
   - Open: where a change of direction shows. (a) Only on the map screen, while the machine always runs forward on screen, as Factorio's space platforms do; (b) forward, with sideways crab steps inside the strip, to dodge rocks or pick where to anchor; (c) free 360° travel.
   - *Claude's handling:* the look-dev draw list carries a travel-direction value now, so the later options need no rework.
-- **Decided — the machine moves on corner track pods (ops' option A, director).** Chunky track units sit at the machine's corners and stick out a little past the outline. They replace the long side tracks used in look-dev so far.
+- **Decided — the machine moves on corner track pods (ops' option A, director).** Chunky track units sit at the machine's corners and stick out a little past the outline. They replace the long side tracks used in look-dev so far. *(Refined later the same day: the pods are half hidden under the hull; see the next point.)*
   - Real-world references: NASA's crawler-transporter (a tracked truck at each corner, levelled by jacks at the corners) and self-propelled modular transporters (identical modules coupled together, each axle steered through 360°).
   - Ops' note: from straight above, motion is sold by the world, not by the wheels: ground and rocks passing, ruts left behind, dust and exhaust trailing. The pods say what the machine is.
   - *Claude's handling (for testing):* pods sit on the exposed corners of the outline, and each leaves a pair of ruts. During the 5-s anchoring, hydraulic jacks at the corners press down and the hull lifts slightly.
   - Not chosen: outrigger legs, an air cushion, screw drums, hidden tracks with ground signals only, dragline-style walking shoes.
+- **Decided — the pods are half hidden (ops' option (a), director).** Seen from above in a locomotion test toy, pods sticking out on round mounts showed too much (director).
+  - Each pod sits mostly under a corner of the hull. About half a tile of track shows past the side, and a little past the front or back. There is no mount on the deck.
+  - Reason (from ops' proposal): when the lever goes down the machine stands still, so ruts and dust are gone; the pods must still show that the base is a vehicle in the scene the player watches most. Large exposed pods also crowded the turrets on the corner walls.
+  - Not chosen: (b) almost hidden, only a thin edge showing, like a car's tyres seen from above, with motion shown by ruts and dust alone; (c) unchanged, sticking out on round mounts.
+  - *Claude's reading:* after the MVP, during a diagonal crab-walk, a pod turning under the hull may show a little more at its ends.
 
 ### Ground and room lights
 - **Decided — the start terrain is not a dead waste (director).** The grey-brown waste carries sparse traces of hardy, post-apocalyptic life: low grass and moss. It stays in the hostile-world grammar (chunky, matte, very low saturation) and never outshines the base.
