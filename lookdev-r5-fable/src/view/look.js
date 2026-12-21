@@ -40,19 +40,21 @@ export const TIER = {
 
 export const ROOM = {
   warm: C('#ffb869'), // home light, full power
-  deep: C('#ff7f2e'), // the same bulbs starved of power: deeper amber
+  deep: C('#ff7f2e'), // the same strips starved of power: deeper amber
   emergency: C('#86a4cc'), // combat: cold blue-grey emergency light (draws no power)
-  warmLamp: 3.3, warmFill: 0.95,
-  emergencyLamp: 0.75, emergencyFill: 0.42,
-  dimFloor: 0.54, // lamp level left at home power 0 %; measured on the picture the rooms then keep about 37 % of their brightness
-  dimNarrow: 0.55, // how much the pool under a lamp tightens when starved (exponent 1 -> 1.55)
-  // per room accent: the colour of its lamps when warm (so farm, lab and kitchen read apart)
+  warmLamp: 3.7, warmFill: 0.95,
+  // emergency light is dim (round 5): narrow blue-grey pools along the walls, the middle of a room stays dark
+  emergencyLamp: 5.4, emergencyFill: 0.085, emergencyNarrow: 1.5,
+  stripWarm: 1.7, stripEmergency: 0.8, // how bright the strip itself glows
+  dimFloor: 0.64, // strip level left at home power 0 %; measured on the picture the rooms then keep about 37 % of their brightness
+  dimNarrow: 0.3, // how much the light tightens toward the walls when starved (exponent 1 -> 1.55)
+  // per room accent: the colour of its strips when warm (so farm, lab and kitchen read apart)
   accent: { field: C('#f3ffb0'), med: C('#b8f2ff'), supply: C('#ffd9a0') },
 };
 
 export const GEN = {
   color: C('#ff8b3a'),
-  run: 4.2, combat: 6.2, // light the heart throws on the hall: running / all output to defence
+  run: 4.2, combat: 4.2, // light the heart throws on the hall: running / all output to defence
   glowRun: 1.0, glowCombat: 1.5,
 };
 

@@ -8,7 +8,7 @@
 //   not even a zero multiplication, and its shadow map is not drawn.
 //
 //   everything else is not a three.js light at all:
-//     room lamps and the generator      -> the baked light map + one colour per room (lightmap.js)
+//     room light strips and the generator -> the baked light map + one colour per room (lightmap.js)
 //     muzzle flashes, blasts, the shell -> the shared light array (lit.js), also read by dust, smoke and beams
 import * as THREE from 'three';
 import { shared, MAX_FLASH, MAX_CONE, MAX_ROOM } from './lit.js';
@@ -95,14 +95,14 @@ export class LightRig {
     for (const r of info.rooms) {
       const st = L.rooms[r.name] || L.rooms.default;
       const warm = st.warm * dim, em = st.emergency;
-      // starved bulbs glow deeper: the colour sinks toward orange as the power drops
+      // starved strips glow deeper: the colour sinks toward orange as the power drops
       _c.copy(ROOM.deep).lerp(ROOM.accent[r.name] || ROOM.warm, 0.25 + 0.75 * home);
       const E = ROOM.emergency;
       shared.uRoomA.value[r.index].set(
         _c.r * ROOM.warmLamp * warm + E.r * ROOM.emergencyLamp * em,
         _c.g * ROOM.warmLamp * warm + E.g * ROOM.emergencyLamp * em,
         _c.b * ROOM.warmLamp * warm + E.b * ROOM.emergencyLamp * em,
-        1 + ROOM.dimNarrow * (1 - home) * st.warm,
+        1 + ROOM.dimNarrow * (1 - home) * st.warm + ROOM.emergencyNarrow * em,
       );
       shared.uRoomB.value[r.index].set(
         _c.r * ROOM.warmFill * warm + E.r * ROOM.emergencyFill * em,
@@ -110,7 +110,8 @@ export class LightRig {
         _c.b * ROOM.warmFill * warm + E.b * ROOM.emergencyFill * em,
         0,
       );
-      this.lampGlow[r.index].set(_c.r * 3.4 * warm + E.r * 1.5 * em, _c.g * 3.4 * warm + E.g * 1.5 * em, _c.b * 3.4 * warm + E.b * 1.5 * em);
+      const sw = ROOM.stripWarm * warm, se = ROOM.stripEmergency * em;
+      this.lampGlow[r.index].set(_c.r * sw + E.r * se, _c.g * sw + E.g * se, _c.b * sw + E.b * se);
       this.devGlow[r.index] = st.warm * (0.45 + 0.55 * home);
     }
     // the heart: steady, with a slow breath (no flicker)

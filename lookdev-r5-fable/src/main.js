@@ -1,6 +1,6 @@
 // The page: reads the address values, runs the stage in fixed steps, hands each draw list to the view.
 //
-//   ?scene=day|night|dark|lever|small|placeA|placeB|chase
+//   ?scene=day|night|peace|dark|lever|small|placeA|placeB|chase
 //   &breach=1     night raid: outer wall (23,9) is knocked down
 //   &t=12         frozen picture 12 s after the scene starts (without t the scene keeps moving)
 //   &count=200    raid with exactly 200 monsters (structure-number test)

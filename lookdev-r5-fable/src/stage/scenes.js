@@ -174,6 +174,14 @@ export const SCENES = {
       };
     },
   },
+  peace: {
+    label: '밤 평시',
+    // the same place and hour as the night raid, but nothing is coming: lever up, anchored, the crew at their chores
+    make: () => ({
+      key: 'peace', map: BIG, tier: 'night', lever: 'up', camera: { x: 17.2, y: 10 }, moving: false, headlights: false,
+      attack: null, shooters: null, chores: CHORES, turrets: turretsOf(BIG, false), mortar: null, breach: null, racks: racksOf(BIG),
+    }),
+  },
   small: {
     label: '9×9 시작 갑판',
     make: () => {

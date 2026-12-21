@@ -1,7 +1,7 @@
 // The room light map. Baked on the CPU once per tile map (never per frame): three small textures that tell
 // every surface how much lamp light reaches it and from where.
 //
-//   room  RGBA8, 8 texels per tile   r = light of the room's own lamps, gb = direction to them, a = how far inside
+//   room  RGBA8, 8 texels per tile   r = light of the room's own strips, gb = direction to them, a = how far inside
 //   id    RGBA8, 8 texels per tile   r, g = the two rooms a texel takes its light colour from, b = share of the
 //                                    second (floors have one room; walls and doors blend the rooms they part;
 //                                    three tiles around the hull get a little spill over the wall tops)
@@ -15,7 +15,9 @@ import { shared, MAX_ROOM } from './lit.js';
 
 const PX = 8, MARGIN = 3, GEN_PX = 12, GEN_HALF = 10;
 const SPILL = 1.2, SPILL_REACH = 2.9; // the spill has to be gone before the margin ends
-const LAMP_REACH = 1.7, LAMP_H = 1.7, LAMP_NORM = 1.5;
+// Room light comes from the strips along the walls (world.js): every tile-long piece is one small source.
+// The strips of a room are trimmed so that the floor of every room gets the same mean light, whatever its size.
+const LAMP_REACH = 1.25, LAMP_H = 0.85, ROOM_MEAN = 0.42, WALL_TOP = 0.55;
 const GEN_REACH = 2.5, GEN_H = 2.1;
 
 function dataTexture(data, w, h, format, filter) {
@@ -57,6 +59,23 @@ export class LightMaps {
       }
       return true;
     };
+    const fall = (d) => 1 / (1 + (d / LAMP_REACH) * (d / LAMP_REACH));
+    // how strong the strips of each room have to be: measured on four points of every floor tile
+    const gain = new Float32Array(MAX_ROOM).fill(1), sum = new Float32Array(MAX_ROOM), cnt = new Float32Array(MAX_ROOM);
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+      const own = info.roomIndex[y][x];
+      if (!own) continue;
+      for (const b of [0.25, 0.75]) for (const a of [0.25, 0.75]) {
+        let e = 0;
+        for (const L of info.lamps) {
+          if (L.room !== own) continue;
+          const d = Math.hypot(L.x - x - a, L.z - y - b);
+          if (d <= 7) e += fall(d) * (clear(L.x, L.z, x + a, y + b) ? 1 : 0.28);
+        }
+        sum[own] += e; cnt[own]++;
+      }
+    }
+    for (let q = 1; q < MAX_ROOM; q++) if (sum[q] > 0) gain[q] = (ROOM_MEAN * cnt[q]) / sum[q];
     const share = new Float32Array(MAX_ROOM);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const px = -MARGIN + (i + 0.5) / PX, pz = -MARGIN + (j + 0.5) / PX, tx = Math.floor(px), tz = Math.floor(pz);
@@ -95,19 +114,13 @@ export class LightMaps {
           e = SPILL * win * win; dx = (nx / l) * 0.75; dy = 0.66; dz = (nz / l) * 0.75;
         }
       }
-      for (const L of info.lamps) {
+      if (!out) for (const L of info.lamps) {
+        if (!wall && L.room !== own) continue;
         const ddx = L.x - px, ddz = L.z - pz, d = Math.hypot(ddx, ddz);
-        if (d > 9) continue;
-        let w = 1 / (1 + (d / LAMP_REACH) * (d / LAMP_REACH));
-        if (out) break;
-        if (wall) {
-          // wall tops catch a little of the rooms on both sides
-          if (d > 2.4) continue;
-          w *= 0.42;
-        } else {
-          if (L.room !== own) continue;
-          if (!clear(L.x, L.z, px, pz)) w *= 0.28; // round a corner: only bounced light
-        }
+        if (d > (wall ? 1.6 : 7)) continue;
+        let w = fall(d) * gain[L.room];
+        if (wall) w *= WALL_TOP; // wall tops catch a little of the rooms on both sides
+        else if (!clear(L.x, L.z, px, pz)) w *= 0.28; // round a corner: only bounced light
         const l = Math.hypot(ddx, LAMP_H, ddz);
         e += w; dx += (w * ddx) / l; dy += (w * LAMP_H) / l; dz += (w * ddz) / l;
       }
@@ -119,7 +132,7 @@ export class LightMaps {
       id[k * 4 + 2] = rb ? Math.round((255 * share[rb]) / (share[ra] + share[rb])) : 0;
       id[k * 4 + 3] = 255;
       const l = Math.hypot(dx, dy, dz) || 1;
-      room[k * 4] = Math.round(255 * Math.sqrt(Math.min(1, e / LAMP_NORM))); // square root: keeps the faint end smooth in 8 bits
+      room[k * 4] = Math.round(255 * Math.sqrt(Math.min(1, e))); // square root: keeps the faint end smooth in 8 bits
       room[k * 4 + 1] = Math.round(255 * ((dx / l) * 0.5 + 0.5));
       room[k * 4 + 2] = Math.round(255 * ((dz / l) * 0.5 + 0.5));
     }

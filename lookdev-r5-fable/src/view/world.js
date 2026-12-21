@@ -1,10 +1,10 @@
 // The static part of the world, built from the tile map in the draw list: deck, floors, walls, doors, steps,
-// furniture, lamps, tracks, power lines. It becomes THREE meshes (floor, solids, emitters) and is rebuilt only
+// furniture, room light strips, tracks, power lines. It becomes THREE meshes (floor, solids, emitters) and is rebuilt only
 // when the map changes (map.key / map.rev), never per frame. No textures: colour and finish sit on the vertices.
 import * as THREE from 'three';
 import { Mesher, paint, tone, shardFaces, addFaces } from './geo.js';
 import { WALL_H, GROUND_Y, TRACK_TOP, STEP_H, DOOR_H } from './dims.js';
-import { PROPS, GROUPED, P, CH, glowBox, glowBall } from './props.js';
+import { PROPS, GROUPED, P, CH, glowBox } from './props.js';
 import { tileAt, isWall, isDoor, isDeck, isWallChar } from '../core/tiles.js';
 import { hash2, rng } from '../core/rng.js';
 
@@ -124,7 +124,7 @@ export function buildWorld(map, mats) {
     if (b.c === 'L') info.lever = { x: b.x0 + 0.5, z: b.y0 + 0.5 };
   }
   if (info.gen) for (const r of info.rooms) r.dist = Math.hypot(r.cx - info.gen.x, r.cz - info.gen.z);
-  lamps(B, map, info);
+  strips(B, map, info);
   hull(B, map, info);
   for (const t of map.tracks) track(B, t, info);
   cables(B, map, info);
@@ -183,34 +183,22 @@ function rubble(B, x, y) {
   for (let i = 0; i < 3; i++) S.at(x + 0.3 + i * 0.2, 0.12, y + 0.15 + r() * 0.7, r() * 3, () => S.box(0, 0, 0, 0.4, 0.035, 0.035, P.orange, { bevel: 0.01, bottom: true }), 0, 0.5);
 }
 
-function lamps(B, map, info) {
-  // The lamps of a room: round globes on brackets off the walls. They are the visible source of the room
-  // light, and their places feed the light map.
-  const { rows } = map, S = B.S;
-  const put = (x, z, room, bx, bz) => {
-    S.box((x + bx) / 2, WALL_H + 0.05, (z + bz) / 2, Math.abs(x - bx) + 0.09, 0.07, Math.abs(z - bz) + 0.09, P.steelD);
-    S.cyl(x, WALL_H + 0.1, z, 0.1, 0.06, 10, P.steelD);
-    glowBall(B, CH.lamp(room), x, WALL_H + 0.2, z, 0.13, P.gOne);
-    info.lamps.push({ x, z, room });
-  };
-  for (const r of info.rooms) {
-    const narrow = r.x1 - r.x0 < 3, before = info.lamps.length, last = {};
-    for (let y = r.y0; y < r.y1; y++) for (let x = r.x0; x < r.x1; x++) {
-      if (info.roomIndex[y][x] !== r.index) continue;
-      if (narrow) {
-        // a corridor: lamps along its west wall, kept clear of the firing steps (an otter must not seem to wear one)
-        if (!isWall(rows, x - 1, y) || y - (last[x] ?? -9) < 3) continue;
-        let free = true;
-        for (const [sx, sy] of map.steps || []) if (Math.abs(sy - y) < 2 && Math.abs(sx - x) < 3) free = false;
-        if (free) { put(x + 0.2, y + 0.5, r.index, x - 0.3, y + 0.5); last[x] = y; }
-        continue;
-      }
-      else {
-        if (isWall(rows, x, y - 1) && (x - r.x0) % 3 === 1) put(x + 0.5, y + 0.22, r.index, x + 0.5, y - 0.3);
-        if (r.y1 - r.y0 >= 5 && isWall(rows, x, y + 1) && (x - r.x0) % 3 === 2) put(x + 0.5, y + 0.78, r.index, x + 0.5, y + 1.3);
-      }
+function strips(B, map, info) {
+  // Room light (round 5): a slim strip built into the top inner edge of the walls of every room. No bulbs and no
+  // fixtures: a room is a space closed by walls and doors, and its light is part of its walls. Open deck has none.
+  // Every tile-long piece is also one sample of the light map (info.lamps).
+  const { rows } = map;
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    const room = info.roomIndex[y][x];
+    if (!room) continue;
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      if (!isWall(rows, x + dx, y + dy)) continue;
+      const ex = x + 0.5 + dx * 0.5, ez = y + 0.5 + dy * 0.5, along = dy !== 0; // the wall's foot line; along = the strip runs left-right
+      // the housing: a dark lip under the strip, then the strip itself lying in it
+      B.S.box(ex - dx * 0.05, WALL_H - 0.2, ez - dy * 0.05, along ? 1 : 0.14, 0.05, along ? 0.14 : 1, P.steelD, { bevel: 0.015 });
+      glowBox(B, CH.lamp(room), ex - dx * 0.05, WALL_H - 0.15, ez - dy * 0.05, along ? 1 : 0.08, 0.05, along ? 0.08 : 1, P.gOne, P.lampOff, { bevel: 0.015 });
+      info.lamps.push({ x: ex - dx * 0.2, z: ez - dy * 0.2, room });
     }
-    if (info.lamps.length === before) put(r.cx, r.y0 + 0.22, r.index, r.cx, r.y0 - 0.3);
   }
 }
 
