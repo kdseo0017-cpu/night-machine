@@ -31,7 +31,7 @@ import { weaponLights } from './weapons.js';
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _p = [0, 0, 0], _spark = [0, 0, 0];
 const CANDIDATES = 48;
 /** The burst lamp: how wide it opens (radians from straight down) and how its light falls off with distance. */
-export const BURST = { angle: 1.43, penumbra: 0.5, decay: 1.25 };
+export const BURST = { angle: 1.44, penumbra: 0.1, decay: 1.25 };
 
 export class LightRig {
   constructor(scene, quality) {

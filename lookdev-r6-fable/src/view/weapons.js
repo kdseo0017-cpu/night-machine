@@ -11,7 +11,8 @@ import { Batch } from './batch.js';
 import { Mesher, paint, tone } from './geo.js';
 import { WALL_H, GROUND_Y } from './dims.js';
 import { ARMS } from './look.js';
-import { MLRS, rocketPos } from '../core/range.js';
+import { MLRS, THERMO, rocketPos, lobPos, ringRadius } from '../core/range.js';
+import { sharedUniforms } from './lit.js';
 import { hash2 } from '../core/rng.js';
 
 const _m = new THREE.Matrix4(), _l = new THREE.Matrix4(), _base = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
@@ -63,6 +64,20 @@ function mlrsPodGeo() {
   return b.geometry();
 }
 
+const TH_BODY = paint('#a9895a', 0.6, 0.1), TH_BAND = paint('#b5311f', 0.5, 0.1);
+function thermoTubeGeo() {
+  // one long fat tube tipped up, with a red band: from above a pale-rimmed black mouth twice the mortar's size
+  const b = new Mesher();
+  b.at(0, 0.3, 0, 0, () => {
+    b.cyl(0.12, 0, 0, 0.21, 0.92, 16, TH_BODY, { axis: 'x', top: R_MOUTH, bevel: 0.05 });
+    b.cyl(0.582, 0, 0, 0.145, 0.004, 14, W_BORE, { axis: 'x', bevel: 0 });
+    b.cyl(0.3, 0, 0, 0.225, 0.1, 16, TH_BAND, { axis: 'x', cap: false });
+    b.cyl(-0.3, 0, 0, 0.25, 0.16, 16, W_DARK, { axis: 'x', cap: false });
+  }, 0, 0.95);
+  b.box(-0.2, 0.2, 0, 0.26, 0.3, 0.5, W_DARK);
+  return b.geometry();
+}
+
 /** A unit rod along x (length 1, diameter 1), white: rockets and spent casings are scaled and tinted copies. */
 function rodGeo() {
   const b = new Mesher();
@@ -76,6 +91,7 @@ function lampGeo() {
   return b.geometry({ colors: false, mat: false, normals: false });
 }
 
+const SHELL_BODY = new THREE.Color().setRGB(0.5, 0.36, 0.2);
 const ROCKET_BODY = new THREE.Color().setRGB(0.62, 0.6, 0.52), ROCKET_NOSE = new THREE.Color().setRGB(0.75, 0.22, 0.1);
 
 export class Weapons {
@@ -85,10 +101,13 @@ export class Weapons {
     this.b = {
       mount: B('weaponMount', mountGeo(), S, 8),
       pod: B('rocketPod', mlrsPodGeo(), S, 2, { cast: true }),
+      tube: B('thermoTube', thermoTubeGeo(), S, 2, { cast: true }),
       rod: B('rods', rodGeo(), S, 96),
       lamp: B('weaponLamps', lampGeo(), mats.unlit, 96, { receive: false, order: 3 }),
     };
-    this.live = [this.b.pod, this.b.rod, this.b.lamp];
+    this.live = [this.b.pod, this.b.tube, this.b.rod, this.b.lamp];
+    this.domes = [0, 1].map((i) => domeMesh(scene, i));
+    this.skirts = [0, 1].map((i) => skirtMesh(scene, i));
     this.count = -1;
   }
 
@@ -103,8 +122,10 @@ export class Weapons {
     for (const x of this.live) x.begin();
     for (const w of W) {
       if (w.kind === 'mlrs') this.mlrs(w, list.time);
+      else if (w.kind === 'thermo') this.thermo(w, list.time);
     }
     this.rockets(list);
+    this.thermoBlasts(list);
     for (const x of this.live) x.end();
   }
 
@@ -135,6 +156,49 @@ export class Weapons {
     }
   }
 
+  thermo(w, time) {
+    const b = this.b, x = w.x + 0.5, z = w.y + 0.5, s = w.sinceShot;
+    const kick = s >= 0 && s < 0.7 ? (s < 0.05 ? s / 0.05 : (1 - (s - 0.05) / 0.65) ** 2) * 0.2 : 0;
+    b.tube.put(mat(_m, x - Math.cos(w.aim) * kick, MOUNT_Y + 0.07 - kick * 0.4, z - Math.sin(w.aim) * kick, -w.aim));
+    // ten lamps round the turntable count the ten seconds of loading
+    mat(_base, x, MOUNT_Y, z, -w.aim);
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI * 0.6 + (i / 10) * Math.PI * 1.6 - Math.PI * 0.4, lit = w.load * 10 - i;
+      const level = lit >= 1 ? 2.2 : lit > 0 ? 0.3 + 1.2 * lit : 0.035;
+      this.b.lamp.put(child(_m, _base, Math.cos(a) * 0.405, 0.108, Math.sin(a) * 0.405, -a, 0, 0, 0.06, 0.02, 0.1), _c.copy(ARMS.thermo).multiplyScalar(level));
+    }
+  }
+
+  /** The dome of fire and the dust skirt of each thermobaric blast: one mesh each, at most two blasts at a time. */
+  thermoBlasts(list) {
+    let n = 0;
+    for (const bl of list.blasts) {
+      if (bl.kind !== 'thermo' || n >= 2) continue;
+      const s = bl.age - THERMO.ignite, D = this.domes[n], K = this.skirts[n];
+      n++;
+      const shape = domeShape(s, !!list.safe);
+      D.visible = shape.fade > 0.003;
+      if (D.visible) {
+        D.position.set(bl.x, GROUND_Y + 0.05, bl.y);
+        D.scale.set(shape.r, shape.h, shape.r);
+        const U = D.material.uniforms;
+        U.uK.value.set(shape.level, bl.core === 'white' ? 1 : 0, bl.id * 0.37, shape.fade);
+        U.uSize.value.set(shape.r, shape.h);
+        U.uT.value = s;
+      }
+      const R = ringRadius(s), out = (R - THERMO.domeR) / (THERMO.ringTo - THERMO.domeR);
+      K.visible = s > 0 && out < 0.995;
+      if (K.visible) {
+        K.position.set(bl.x, GROUND_Y + 0.3, bl.y);
+        K.scale.setScalar(THERMO.ringTo + 1);
+        const U = K.material.uniforms, lv = Math.max(shape.level, 0.12), c = bl.core === 'white' ? ARMS.thermoCore : ARMS.thermo, k = lv * 2.6 / (1 + (R / 9) ** 2);
+        U.uRing.value.set(R, 1.6 + out * 3.4, (1 - out) ** 1.1, bl.id * 0.61);
+        U.uCol.value.set(0.4 * (0.55 * c.r + 0.3) * k + 0.012, 0.36 * (0.55 * c.g + 0.3) * k + 0.012, 0.3 * (0.55 * c.b + 0.3) * k + 0.012);
+      }
+    }
+    for (; n < 2; n++) { this.domes[n].visible = false; this.skirts[n].visible = false; }
+  }
+
   rockets(list) {
     const b = this.b;
     for (const r of list.rockets) {
@@ -145,6 +209,16 @@ export class Weapons {
       _a.set(_w[0] - _v[0], _w[1] - _v[1], _w[2] - _v[2]).normalize();
       _q.setFromUnitVectors(_X, _a);
       b.rod.put(_m.compose(_p.set(_v[0], _v[1], _v[2]), _q, _s.set(0.5, 0.1, 0.1)), ROCKET_BODY);
+    }
+    // the thermobaric round: a fat slow canister, lobbed high
+    for (const sh of list.shells) {
+      if (sh.kind !== 'thermo' || sh.age >= sh.flight) continue;
+      const u = sh.age / sh.flight;
+      lobPos(_v, sh, u, THERMO.muzzleH, THERMO.peak);
+      lobPos(_w, sh, Math.min(1, u + 0.02), THERMO.muzzleH, THERMO.peak);
+      _a.set(_w[0] - _v[0], _w[1] - _v[1], _w[2] - _v[2]).normalize();
+      _q.setFromUnitVectors(_X, _a);
+      b.rod.put(_m.compose(_p.set(_v[0], _v[1], _v[2]), _q, _s.set(0.62, 0.3, 0.3)), SHELL_BODY);
     }
   }
 }
@@ -175,6 +249,112 @@ function blastPath(out, w) {
 const jetY = (P, d) => P[1] + (WASH_Y - P[1]) * smooth(d / 0.9);
 const _path = [0, 0, 0, 0, 0, 0, 0];
 
+/**
+ * The dome of fire `s` seconds after the cloud catches: radius, height, how bright it burns (0..1) and how much of
+ * it is still there (0..1). With flashes reduced it comes up over a third of a second instead of a tenth and peaks lower.
+ */
+const _dome = { r: 0, h: 0, level: 0, fade: 0 };
+export function domeShape(s, safe) {
+  const D = _dome;
+  if (s < 0) { D.r = 0; D.h = 0; D.level = 0; D.fade = 0; return D; }
+  const late = s - THERMO.burn;
+  D.r = THERMO.domeR * (0.3 + 0.7 * smooth(s / 0.16)) * (1 + 0.05 * smooth(late / 1.2));
+  D.h = THERMO.domeH * smooth(s / 0.22) * (1 + 0.45 * smooth(late / 1.4));
+  D.level = (safe ? 0.55 * smooth(s / 0.4) : smooth(s / 0.1)) * (1 - 0.3 * clamp01(s / THERMO.burn)) * (1 - smooth(late / 1.0));
+  D.fade = 1 - smooth(late / 1.3);
+  return D;
+}
+
+const NOISE = /* glsl */ `
+float nmHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float nmNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(nmHash(i), nmHash(i + vec2(1.0, 0.0)), f.x), mix(nmHash(i + vec2(0.0, 1.0)), nmHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}`;
+
+/** The dome of fire: half an ellipsoid with a sharp bright shell at its outline and a murky, churning inside. */
+function domeMesh(scene, i) {
+  const g = new THREE.SphereGeometry(1, 56, 14, 0, TAU, 0, Math.PI / 2);
+  const m = new THREE.ShaderMaterial({
+    name: 'fireDome',
+    uniforms: { ...sharedUniforms('uCamFwd'), uK: { value: new THREE.Vector4() }, uSize: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 } },
+    vertexShader: /* glsl */ `
+      uniform vec2 uSize; uniform vec4 uK; uniform float uT;
+      varying vec3 vL; varying vec3 vN;
+      void main() {
+        vL = position;
+        vN = normalize(vec3(position.x / uSize.x, position.y / uSize.y, position.z / uSize.x));
+        // a fireball is not a clean bowl: its outline bulges and rolls
+        float ang = atan(position.z, position.x);
+        float bulge = 1.0 + 0.05 * sin(ang * 5.0 + uK.z * 9.0 + uT * 0.7) + 0.035 * sin(ang * 11.0 - uT * 1.3 + uK.z * 4.0) + 0.02 * sin(ang * 23.0 + uT * 2.1);
+        vec3 p = vec3(position.x * bulge, position.y * (1.0 + 0.08 * sin(ang * 3.0 + uT)), position.z * bulge);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uCamFwd; uniform vec4 uK; uniform float uT; // uK: level, white core, seed, how much is left
+      varying vec3 vL; varying vec3 vN;
+      ${NOISE}
+      void main() {
+        float rim = 1.0 - abs(dot(normalize(vN), -uCamFwd));
+        float rad = length(vL.xz);
+        vec2 q = vL.xz * 2.6 + uK.z * 7.0;
+        float n = nmNoise(q + vec2(uT * 0.55, -uT * 0.4)) * 0.55 + nmNoise(q * 2.7 - vec2(uT * 0.9, uT * 0.5)) * 0.3 + nmNoise(q * 6.1 + uT) * 0.15;
+        // the shell: where the dome meets the ground you look through the most fire. A bright band with a hard outer line.
+        float band = smoothstep(0.62, 0.97, rad + (n - 0.5) * 0.3);
+        float line = smoothstep(0.55, 0.92, rim + (n - 0.5) * 0.2);
+        // the inside: dull, rolling, darker where the soot gathers at the top
+        vec3 murk = mix(vec3(0.2, 0.045, 0.008), vec3(1.15, 0.33, 0.04), smoothstep(0.3, 0.75, n));
+        vec3 col = mix(murk, vec3(2.6, 0.95, 0.14), band);
+        col = mix(col, vec3(4.6, 3.0, 1.2), line);
+        // the white core option: the heart of the dome is white-hot and shows through
+        float heart = smoothstep(0.9, 0.15, rad + (n - 0.5) * 0.4);
+        col = mix(col, vec3(5.2, 4.9, 4.4), heart * uK.y * 0.9);
+        col += vec3(1.0, 0.75, 0.5) * line * uK.y;
+        // as it burns out it goes to dull red and breaks up in patches; the soot that climbs out of it takes over
+        float left = smoothstep(1.0 - uK.w - 0.02, 1.0 - uK.w + 0.3, n * 0.8 + 0.25 * (1.0 - rad) + 0.1);
+        float a = mix(0.86, 1.0, line) * left * smoothstep(0.0, 0.06, vL.y + 0.02);
+        col = mix(col * vec3(0.5, 0.14, 0.06), col, uK.x);
+        gl_FragColor = vec4(col * (0.2 + 0.8 * uK.x) * a, a * 0.9);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+  const o = new THREE.Mesh(g, m);
+  o.name = `fireDome${i}`; o.frustumCulled = false; o.renderOrder = 7; o.visible = false;
+  scene.add(o);
+  return o;
+}
+
+/** The dust skirt: dust on the ground pushed out in a ring by the pressure wave. Sharp outside, soft inside. */
+function skirtMesh(scene, i) {
+  const g = new THREE.RingGeometry(0.2, 1, 96, 1).rotateX(-Math.PI / 2);
+  const m = new THREE.ShaderMaterial({
+    name: 'dustSkirt',
+    uniforms: { uRing: { value: new THREE.Vector4() }, uCol: { value: new THREE.Vector3() } },
+    vertexShader: /* glsl */ `
+      varying vec2 vP;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz - modelMatrix[3].xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */ `
+      uniform vec4 uRing; uniform vec3 uCol; // uRing: radius, width, strength, seed
+      varying vec2 vP;
+      ${NOISE}
+      void main() {
+        float d = length(vP), ang = atan(vP.y, vP.x);
+        float n = nmNoise(vec2(ang * 7.0 + uRing.w, d * 0.5)) * 0.6 + nmNoise(vec2(ang * 19.0, d * 1.3 + uRing.w)) * 0.4;
+        float front = 1.0 - smoothstep(uRing.x - 0.16, uRing.x + 0.04, d + (n - 0.5) * 0.55);
+        float tail = smoothstep(uRing.x - uRing.y, uRing.x - 0.15, d);
+        float lip = smoothstep(uRing.x - 0.7, uRing.x - 0.1, d);
+        float streak = 0.35 + 0.65 * nmNoise(vec2(ang * 41.0 + uRing.w * 3.0, d * 0.25));
+        float a = front * tail * tail * (0.4 + 0.6 * n) * streak * uRing.z;
+        gl_FragColor = vec4(uCol * (0.6 + 1.7 * lip) * a, a * 0.62);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+  const o = new THREE.Mesh(g, m);
+  o.name = `dustSkirt${i}`; o.frustumCulled = false; o.renderOrder = 6; o.visible = false;
+  scene.add(o);
+  return o;
+}
+
 const SMOKE = [0.3, 0.29, 0.28], SOOT = [0.13, 0.125, 0.12], PALE = [0.46, 0.44, 0.42];
 const ROCKET_DEBRIS = { v0: 1.0, v1: 4.2, u0: 1.8, u1: 4.2, s0: 0.05, s1: 0.16, life: 7, hot: 0.5, col: [0.2, 0.19, 0.185], k0: 0.5, k1: 0.9 };
 
@@ -185,10 +365,17 @@ export function weaponFx(fx, list) {
   const t = list.time, safe = !!list.safe;
   for (const w of list.weapons) {
     if (w.kind === 'mlrs') mlrsFx(fx, w, t, safe);
+    else if (w.kind === 'thermo') thermoGunFx(fx, w);
+  }
+  for (const sh of list.shells) {
+    if (sh.kind !== 'thermo' || sh.age >= sh.flight) continue;
+    lobPos(_v, sh, sh.age / sh.flight, THERMO.muzzleH, THERMO.peak);
+    fx.disc(_v[0], _v[1], _v[2], 0.7, 2.6, 1.3, 0.4);
   }
   for (const r of list.rockets) rocketFx(fx, r);
   for (const b of list.blasts) {
     if (b.kind === 'rocket') rocketBlastFx(fx, b, safe);
+    else if (b.kind === 'thermo') thermoBlastFx(fx, b, safe);
   }
   // guided rockets: a thin ring on the ground marks who they are after
   for (const m of list.monsters) if (m.mark) fx.ring(m.x, m.h + 0.06, m.y, 1.5 + 0.08 * Math.sin(t * 5 + m.id), 1.5, 0.7, 0.2);
@@ -289,6 +476,75 @@ function rocketBlastFx(fx, b, safe) {
   if (a < ROCKET_DEBRIS.life) for (let i = 0; i < 12; i++) fx.chunk(b.x, gy + 0.22, b.y, gy, id, i, a, ROCKET_DEBRIS);
 }
 
+function thermoGunFx(fx, w) {
+  // one heavy thump: a short flame out of the tube and a ring of smoke rolling off the wall top
+  const s = w.sinceShot;
+  if (s < 0) return;
+  const ca = Math.cos(w.aim), sa = Math.sin(w.aim), mx = w.x + 0.5 + ca * 0.45, mz = w.y + 0.5 + sa * 0.45, my = THERMO.muzzleH;
+  if (s < 0.16) { const k = 1 - s / 0.16; fx.disc(mx, my + 0.2, mz, 2.0, 5 * k, 3.0 * k, 1.2 * k); fx.fire(mx + ca * 0.25, my + 0.35, mz + sa * 0.25, 0.8 + s * 3.5, 4 * k, 1.9 * k, 0.5 * k, 0.9 * k, s * 9, 3); }
+  if (s < 2.8) for (let i = 0; i < 9; i++) {
+    const a = s / 2.8, r = hash2(i, 11, 325) * TAU, d = 0.3 + a * (0.6 + hash2(i, 12, 325) * 0.8);
+    fx.smoke(mx + Math.cos(r) * d, my + 0.1 + a * 1.0, mz + Math.sin(r) * d, 0.6 + a * 1.5, SMOKE, 1, 0.5 * Math.min(1, s / 0.05) * (1 - a) ** 1.5, r + a, i + 0.5, 1);
+  }
+}
+
+const MIST = [0.66, 0.66, 0.63], DUSTC = [0.37, 0.33, 0.28];
+const THERMO_DEBRIS = { v0: 2.0, v1: 7.5, u0: 2.5, u1: 6.0, s0: 0.05, s1: 0.2, life: 9, hot: 0.75, col: [0.16, 0.15, 0.145], k0: 0.5, k1: 0.9 };
+
+/** The thermobaric round's four beats: impact, cloud, dome of fire, pressure ring (the dome and the skirt are meshes). */
+function thermoBlastFx(fx, b, safe) {
+  const a = b.age, id = b.id, gy = b.h, s = a - THERMO.ignite;
+  // what stays: a wide scorch
+  if (s > 0 && fx.decal.n < fx.decal.cap) fx.decal.put(_m.compose(_p.set(b.x, gy + 0.08, b.y), _q.identity(), _s.set(THERMO.domeR * 2.3, 1, THERMO.domeR * 2.2)), _c.setRGB(0.82 * Math.min(1, s / 0.5) * Math.max(0, 1 - a / 50), hash2(id, 3, 9), 0));
+  // 1. impact: a dull thud, the canister bursts
+  if (a < 0.12) { const k = 1 - a / 0.12; fx.disc(b.x, gy + 0.4, b.y, 1.3 + a * 6, 3.2 * k, 2.4 * k, 1.5 * k); }
+  if (a < 0.6) for (let i = 0; i < 8; i++) {
+    const r = hash2(i, id, 331) * TAU, k = a / 0.6, d = 0.3 + k * 1.2;
+    fx.smoke(b.x + Math.cos(r) * d, gy + 0.3 + k * 0.5, b.y + Math.sin(r) * d, 0.5 + k * 1.0, DUSTC, 1, 0.5 * (1 - k), r, i + id, 0.6);
+  }
+  // 2. the cloud: a pale mist of fuel rolls out low over the ground and thickens until it catches
+  if (a < THERMO.ignite + 0.14) {
+    const grow = 1 - (1 - clamp01(a / THERMO.ignite)) ** 2.2, gone = s > 0 ? 1 - s / 0.14 : 1;
+    for (let i = 0; i < 64; i++) {
+      const r = hash2(i, id, 341) * TAU + a * 0.25, d = Math.sqrt(hash2(i, id, 342)) * THERMO.cloudR * grow, h = hash2(i, id, 343);
+      fx.smoke(b.x + Math.cos(r) * d, gy + 0.45 + h * 1.5 * grow, b.y + Math.sin(r) * d, (1.2 + h * 1.4) * (0.4 + 0.6 * grow), MIST, 1, 0.26 * Math.min(1, a / 0.12) * gone, r, i + id, 1);
+    }
+  }
+  if (s < 0) return;
+  const shape = domeShape(s, safe), lv = shape.level, white = b.core === 'white' ? 1 : 0;
+  // 3. the dome of fire: the mesh gives the outline, these give it a boiling surface and a column that climbs out of it
+  if (shape.fade > 0.01) {
+    for (let i = 0; i < 26; i++) {
+      const c = s * 0.8 + hash2(i, id, 351), u = c - Math.floor(c), seed = Math.floor(c) * 26 + i;
+      const r = hash2(seed, id, 352) * TAU, d = Math.sqrt(hash2(seed, id, 353)) * shape.r * 0.86, top = shape.h * Math.sqrt(Math.max(0, 1 - (d / shape.r) ** 2));
+      const k = Math.sin(u * Math.PI) * shape.fade * (0.35 + 0.65 * lv), w = white * Math.max(0, 1 - d / (shape.r * 0.6));
+      fx.fire(b.x + Math.cos(r) * d, gy + top * (0.55 + 0.4 * u), b.y + Math.sin(r) * d, 1.5 + u * 1.6, (1.5 + 3.2 * w) * k, (0.42 + 3.6 * w) * k, (0.04 + 3.0 * w) * k, 0.6 * k, seed, seed);
+    }
+    if (s < 0.2) { const k = (1 - s / 0.2) * (safe ? 0.35 : 1); fx.disc(b.x, gy + 1.5, b.y, shape.r * 2.6, 3.4 * k, (1.8 + white) * k, (0.6 + 1.6 * white) * k); }
+  }
+  // sparks and hot fragments thrown out of the dome as it catches
+  if (s < 1.1) for (let i = 0; i < 30; i++) {
+    const r = hash2(i, id, 361) * TAU, v = 5 + hash2(i, id, 362) * 9, up = 3 + hash2(i, id, 363) * 6, life = 0.4 + hash2(i, id, 364) * 0.7;
+    if (s > life) continue;
+    const s0 = Math.max(0, s - 0.05), k = 1 - s / life, r0 = THERMO.domeR * 0.7;
+    fx.streak(b.x + Math.cos(r) * (r0 + v * s0), Math.max(gy, gy + 1 + up * s0 - 9 * s0 * s0), b.y + Math.sin(r) * (r0 + v * s0), b.x + Math.cos(r) * (r0 + v * s), Math.max(gy, gy + 1 + up * s - 9 * s * s), b.y + Math.sin(r) * (r0 + v * s), 0.09, 4 * k, 2 * k, 0.5 * k);
+  }
+  if (s < THERMO_DEBRIS.life) for (let i = 0; i < 36; i++) fx.chunk(b.x + Math.cos(i * 2.4) * THERMO.domeR * 0.6, gy + 0.5, b.y + Math.sin(i * 2.4) * THERMO.domeR * 0.6, gy, id, i, s, THERMO_DEBRIS);
+  // 4. the pressure ring: dust torn off the ground rides out on it (the flat skirt under it is a mesh)
+  const R = ringRadius(s), out = (R - THERMO.domeR) / (THERMO.ringTo - THERMO.domeR);
+  if (out < 0.99) for (let i = 0; i < 56; i++) {
+    const r = (i / 56) * TAU + hash2(i, id, 371) * 0.1, back = hash2(i, id, 372) * (0.3 + out * 2.2), d = R - back, k = (1 - out) ** 1.2;
+    fx.smoke(b.x + Math.cos(r) * d, gy + 0.35 + hash2(i, id, 373) * (0.5 + out * 0.9), b.y + Math.sin(r) * d, 1.0 + out * 1.5 + back * 0.3, DUSTC, 1.1, 0.5 * k * Math.min(1, s / 0.08), r * 3 + s, i + id, 0.5);
+  }
+  // afterwards: the dome goes to soot, and the soot climbs away
+  if (s > THERMO.burn * 0.6 && s < THERMO.burn + 5.5) for (let i = 0; i < 34; i++) {
+    const born = THERMO.burn * 0.6 + hash2(i, id, 381) * 1.6, age = s - born, life = 3.6;
+    if (age < 0 || age > life) continue;
+    const r = hash2(i, id, 382) * TAU, d = Math.sqrt(hash2(i, id, 383)) * THERMO.domeR * 0.8 * (1 - 0.25 * age / life), k = age / life;
+    fx.smoke(b.x + Math.cos(r) * d, gy + 1.2 + age * 1.1, b.y + Math.sin(r) * d, 1.8 + age * 0.9, SOOT, 0.8 + hash2(i, id, 384), 0.6 * Math.min(1, age / 0.4) * (1 - k) ** 1.3, r + k, i + id, 1);
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------- light
 
 /** What the weapons throw into the shared light array. `rig` is the light rig (see lights.js). */
@@ -297,6 +553,7 @@ export function weaponLights(rig, list) {
   for (const w of list.weapons) {
     // every test weapon stands in the small pale pool of its own work lamp, so it can be read in the dark
     rig.flash(w.x + 0.5, MOUNT_Y + 1.5, w.y + 0.5, 2.6, ARMS.rifle, 2.2);
+    if (w.kind === 'thermo' && w.sinceShot >= 0 && w.sinceShot < 0.18) rig.flash(w.x + 0.5 + Math.cos(w.aim) * 0.5, THERMO.muzzleH + 0.3, w.y + 0.5 + Math.sin(w.aim) * 0.5, 8, ARMS.thermo, rig.spike(34 * (1 - w.sinceShot / 0.18)));
     if (w.kind === 'mlrs') {
       const env = backblast(w.salvo, w.salvoLen, safe);
       if (env > 0) {
@@ -306,6 +563,27 @@ export function weaponLights(rig, list) {
         rig.flash(P[0] + P[3] * 0.9, P[1] + 0.5, P[2] + P[4] * 0.9, 6, ARMS.rocketCore, (safe ? 8 : 12) * env);
       }
     }
+  }
+  for (const sh of list.shells) {
+    if (sh.kind !== 'thermo' || sh.age >= sh.flight) continue;
+    lobPos(_v, sh, sh.age / sh.flight, THERMO.muzzleH, THERMO.peak);
+    rig.flash(_v[0], _v[1], _v[2], 4.5, ARMS.thermo, 4);
+  }
+  for (const b of list.blasts) {
+    if (b.kind !== 'thermo') continue;
+    const a = b.age, s = a - THERMO.ignite;
+    if (a < 0.2) rig.flash(b.x, b.h + 0.6, b.y, 6, ARMS.rifle, rig.spike(14 * (1 - a / 0.2)));
+    // the burster keeps a faint pale light inside the fuel mist, so the cloud can be seen spreading in the dark
+    if (s < 0) { rig.flash(b.x, b.h + 2.4, b.y, 14, ARMS.beam, 20 * Math.min(1, a / 0.15)); continue; }
+    const shape = domeShape(s, safe), c = _c.copy(ARMS.thermo);
+    if (b.core === 'white') c.lerp(ARMS.thermoCore, 0.62);
+    if (shape.level > 0.004) {
+      // the dome is a big light: the burst lamp throws the shadows of walls and monsters outward, the array light fills smoke and dust
+      rig.burst(b.x, b.h + 4.4, b.y, 34, c, (b.core === 'white' ? 330 : 270) * shape.level);
+      rig.flash(b.x, b.h + 2.4, b.y, 24, c, 34 * shape.level);
+    }
+    // what is left glows on for a few seconds
+    if (s < 6) rig.flash(b.x, b.h + 1.0, b.y, 9, ARMS.rocket, 4 * Math.min(1, s / 0.5) * (1 - s / 6) ** 2);
   }
   // rockets in flight: ONE light at their middle, however many are in the air
   let n = 0, x = 0, y = 0, z = 0;
