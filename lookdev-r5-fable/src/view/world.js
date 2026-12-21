@@ -88,7 +88,7 @@ export function buildWorld(map, mats) {
       if (w === 2) taken.add(`${x + 1},${y}`);
       if (d === 2) taken.add(`${x},${y + 1}`);
       const out = outer(x, y), k = 0.93 + h3 * 0.14, dh = (h1 - 0.5) * 0.05;
-      B.S.box(x + w / 2, (WALL_H + dh) / 2, y + d / 2, w - 0.05, WALL_H + dh, d - 0.05, tone(out ? P.wall : WALL_IN, k), { side: tone(out ? P.wallSide : WALL_IN_SIDE, k) });
+      wallBlock(B.S, x + JOINT / 2, y + JOINT / 2, x + w - JOINT / 2, y + d - JOINT / 2, WALL_H + dh, tone(out ? P.wall : WALL_IN, k), tone(out ? P.wallSide : WALL_IN_SIDE, k));
       continue;
     }
     const room = map.rooms[y][x], st = FLOOR[room] || FLOOR_DEFAULT;
@@ -149,6 +149,24 @@ export function buildWorld(map, mats) {
 }
 
 // ---------------------------------------------------------------------------------------------------- pieces
+
+// Walls read as thick blocks even from straight above (round 5): wide dark joints between the blocks, and around
+// every block's top a broad flat chamfer. The chamfer's four facets face four ways, so the sun, a room's strip or a
+// blast lights one side of the rim and leaves the other dark: that rim is what says "thick" without a side view.
+const JOINT = 0.07, CHAMFER = 0.11, CHAMFER_DROP = 0.085;
+
+function wallBlock(S, x0, z0, x1, z1, h, top, side) {
+  const c = CHAMFER, yb = h - CHAMFER_DROP, l = Math.hypot(c, CHAMFER_DROP), ny = c / l, nh = CHAMFER_DROP / l;
+  const rim = tone(top, 1.1), foot = tone(side, 0.5);
+  S.quad([x0 + c, h, z1 - c], [x1 - c, h, z1 - c], [x1 - c, h, z0 + c], [x0 + c, h, z0 + c], [0, 1, 0], top);
+  S.quad([x0, yb, z1], [x1, yb, z1], [x1 - c, h, z1 - c], [x0 + c, h, z1 - c], [0, ny, nh], rim);
+  S.quad([x1, yb, z0], [x0, yb, z0], [x0 + c, h, z0 + c], [x1 - c, h, z0 + c], [0, ny, -nh], rim);
+  S.quad([x1, yb, z1], [x1, yb, z0], [x1 - c, h, z0 + c], [x1 - c, h, z1 - c], [nh, ny, 0], rim);
+  S.quad([x0, yb, z0], [x0, yb, z1], [x0 + c, h, z1 - c], [x0 + c, h, z0 + c], [-nh, ny, 0], rim);
+  // the sides darken toward the foot (seen when the camera tilts)
+  const face = (ax, az, bx, bz, nx, nz) => S.q(S.v(ax, 0, az, nx, 0, nz, foot), S.v(bx, 0, bz, nx, 0, nz, foot), S.v(bx, yb, bz, nx, 0, nz, side), S.v(ax, yb, az, nx, 0, nz, side));
+  face(x0, z1, x1, z1, 0, 1); face(x1, z0, x0, z0, 0, -1); face(x1, z1, x1, z0, 1, 0); face(x0, z0, x0, z1, -1, 0);
+}
 
 function door(B, rows, x, y) {
   // A door in a wall that runs left-right blocks north-south movement, and the other way round.
