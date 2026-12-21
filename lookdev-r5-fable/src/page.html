@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Machine 룩 실험 5차 — 실시간 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #d8d4cc; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #ui { position: fixed; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 5px; max-width: calc(100vw - 20px); opacity: 0.35; transition: opacity 0.15s; }
+  #ui:hover { opacity: 1; }
+  #ui button { background: rgba(18, 18, 20, 0.85); color: #e6e0d4; border: 1px solid #4a463f; border-radius: 5px; padding: 5px 9px; font: inherit; cursor: pointer; }
+  #ui button.on { background: #a85a1c; border-color: #e58a35; color: #fff; }
+  #ui .gap { width: 10px; }
+  #hud { position: fixed; right: 10px; top: 10px; background: rgba(0, 0, 0, 0.6); padding: 6px 9px; border-radius: 5px; font: 12px/1.45 ui-monospace, monospace; white-space: pre; display: none; pointer-events: none; }
+  #err { position: fixed; left: 10px; bottom: 10px; color: #ff8a70; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+  body.fixed #ui { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"></div>
+<div id="hud"></div>
+<div id="err"></div>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>
