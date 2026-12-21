@@ -146,7 +146,7 @@ const CHORES = [
 ];
 
 export const SCENES = {
-  day: { label: '낮 습격', make: (o) => raidBig({ tier: 'day', breachOn: false, count: 0 }) },
+  day: { label: '낮 습격', make: (o) => raidBig({ tier: 'day', breachOn: false, count: o.count }) },
   night: { label: '밤 습격', make: (o) => raidBig({ tier: 'night', breachOn: o.breach, count: o.count }) },
   dark: {
     label: '암흑기 생활',

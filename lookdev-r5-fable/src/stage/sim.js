@@ -49,12 +49,15 @@ function prune(arr, drop) {
 export function createSim(cfg, seed = 20261220) {
   const R = rng(seed), RG = rng(seed ^ 0x9e3779b9); // one stream for the raid, one for the gaze
   const s = {
-    step: 0, time: 0, map: cfg.map, travel: 0, speed: cfg.moving ? cfg.speed : 0, nextId: 1,
+    step: 0, time: 0, map: cfg.map, travel: 0, offX: 0, offY: 0, speed: cfg.moving ? cfg.speed : 0, nextId: 1,
     monsters: [], otters: [], turrets: [], shots: [], shells: [], blasts: [], puffs: [],
     breachAt: cfg.breach && cfg.breach.on ? cfg.breach.at : null, breached: false, mortarK: 0,
     gaze: { phase: 0, interval: cfg.gaze ? cfg.gaze.first : 1e9, state: 'run', events: [] },
   };
   const A = cfg.attack;
+  // The travel direction: a unit vector in map coordinates (x right, y down). 0 degrees = the top of the screen,
+  // clockwise. The MVP only ever drives "up"; the value is here so that nothing has to change when it turns.
+  const DIR = { x: Math.sin(cfg.dir || 0), y: -Math.cos(cfg.dir || 0) };
   const taken = new Set(); // one monster per tile
   const key = (x, y) => `${Math.floor(x)},${Math.floor(y)}`;
 
@@ -183,7 +186,7 @@ export function createSim(cfg, seed = 20261220) {
           m.x += ux * v - uy * lat;
           m.y += uy * v + ux * lat;
           // while the machine drives, everything outside also has to keep up with it
-          m.face = turn(m.face, Math.atan2((uy * v) / DT - drive, (ux * v) / DT), 7 * DT);
+          m.face = turn(m.face, Math.atan2((uy * v) / DT + DIR.y * drive, (ux * v) / DT + DIR.x * drive), 7 * DT);
           m.act = 'walk';
         }
       } else if (m.role === 'striker') {
@@ -434,6 +437,8 @@ export function createSim(cfg, seed = 20261220) {
     const want = drive ? cfg.speed : 0;
     s.speed += Math.max(-DT * (cfg.speed || 1) / 0.8, Math.min(DT * (cfg.speed || 1) / 0.8, want - s.speed));
     s.travel += s.speed * DT;
+    s.offX += DIR.x * s.speed * DT;
+    s.offY += DIR.y * s.speed * DT;
     if (s.breachAt !== null && !s.breached && s.time + 1e-9 >= s.breachAt) breach();
     if (A) stepMonsters();
     stepShooters();
@@ -450,7 +455,10 @@ export function createSim(cfg, seed = 20261220) {
     time: 0, map: s.map,
     // light is looks only: which tier, where the lever is, how each room is lit, how much power the home gets
     light: { tier: cfg.tier, lever: 'up', leverPos: 0, leverLamp: { up: 0, down: 0 }, rooms: { default: { warm: 1, emergency: 0 } }, home: 1, power: 0, cable: 0, headlights: 0 },
-    machine: { moving: false, speed: 0, travel: 0, grace: -1, graceTotal: cfg.stall ? cfg.stall.grace : 0 },
+    // dir: travel direction (unit vector, map coordinates). offset: how far the machine has moved over the world;
+    // everything that belongs to the world (ground, rocks, ruts, settled dust) is drawn shifted by -offset.
+    machine: { moving: false, speed: 0, travel: 0, dir: { x: DIR.x, y: DIR.y }, offset: { x: 0, y: 0 }, grace: -1, graceTotal: cfg.stall ? cfg.stall.grace : 0 },
+    ground: { theme: cfg.ground || 'waste', life: cfg.life ?? 1 },
     camera: { x: cfg.camera.x, y: cfg.camera.y, tilt: 90 },
     otters: [], monsters: [], turrets: [], shots: [], shells: [], blasts: [], puffs: [], gaze: [],
     racks: cfg.racks.map((r) => ({ ...r, kits: cfg.shooters ? 0 : r.w })),
@@ -483,6 +491,8 @@ export function createSim(cfg, seed = 20261220) {
     list.machine.moving = s.speed > 0.01;
     list.machine.speed = s.speed;
     list.machine.travel = s.travel;
+    list.machine.offset.x = s.offX;
+    list.machine.offset.y = s.offY;
     list.machine.grace = graceLeft();
     list.hover = cfg.hover && t >= cfg.hover.from && t < cfg.hover.to ? list.hoverLever : null;
 

@@ -169,8 +169,9 @@ export class Ground {
     this.offset = 1e9;
   }
 
-  /** Slide the ground: travel is how far the machine has driven; zView is where the camera looks. */
-  update(travel, zView) {
+  /** Slide the ground: offset is how far the machine has moved over the world; camera is where the view looks. */
+  update(offset, camera) {
+    const travel = -offset.y, zView = camera.y; // this ground only repeats along z: sideways travel is not shown
     const s = ((travel % PERIOD) + PERIOD) % PERIOD;
     const n0 = Math.floor((zView - 20 - s) / PERIOD);
     const off = s + n0 * PERIOD;

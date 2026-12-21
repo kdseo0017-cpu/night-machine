@@ -10,6 +10,9 @@
 //   &fps=1        show frames per second and the structure numbers
 //   &ss=2         render at twice the resolution
 //   &q=low|high   quality: low = no MSAA, smaller shadow maps, fewer beam and contact-shadow samples
+//   &life=0|1|2   how much grass and moss the start terrain carries: sparse / medium / plenty (default 1)
+//   &ground=crack round 4's cracked bedrock instead of the start terrain (kept for comparison)
+//   &dir=45       travel direction in degrees, 0 = top of the screen, clockwise (a viewing check, not a game rule)
 //
 // Scenes switch without loading the page again: the stage is recreated, the view stays.
 import { View } from './view/view.js';
@@ -29,6 +32,9 @@ const opt = {
   fps: q.get('fps') === '1',
   ss: Math.min(3, Math.max(0.5, num('ss') || 1)),
   q: q.get('q') === 'low' ? 'low' : 'high',
+  life: [0, 1, 2].includes(num('life')) ? num('life') : 1,
+  ground: q.get('ground') === 'crack' ? 'crack' : 'waste',
+  dir: num('dir') === null ? 0 : ((num('dir') % 360) + 360) % 360,
 };
 
 const lookdev = (window.__lookdev = { ready: false, info: () => ({}) });
@@ -48,7 +54,10 @@ fit();
 
 let sim = null;
 function start() {
-  sim = createSim(SCENES[opt.scene].make({ breach: opt.breach, count: opt.count, home: opt.home === null ? undefined : opt.home / 100, stall: opt.stall }));
+  const cfg = SCENES[opt.scene].make({ breach: opt.breach, count: opt.count, home: opt.home === null ? undefined : opt.home / 100, stall: opt.stall });
+  // looks only: which ground, how much life on it, which way the machine travels
+  Object.assign(cfg, { ground: opt.ground, life: opt.life, dir: (opt.dir * Math.PI) / 180 });
+  sim = createSim(cfg);
   lookdev.sim = sim;
 }
 function draw() {
@@ -69,6 +78,9 @@ function address() {
   if (opt.fps) p.set('fps', '1');
   if (opt.ss !== 1) p.set('ss', String(opt.ss));
   if (opt.q !== 'high') p.set('q', opt.q);
+  if (opt.life !== 1) p.set('life', String(opt.life));
+  if (opt.ground !== 'waste') p.set('ground', opt.ground);
+  if (opt.dir) p.set('dir', String(opt.dir));
   history.replaceState(null, '', `?${p}`);
 }
 const RAIDS = new Set(['day', 'night']);
