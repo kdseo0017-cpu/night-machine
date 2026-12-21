@@ -608,6 +608,7 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
   - Reason (from ops' proposal): the "power %" display then explains slow turrets in one number, which a battery draining mid-raid would keep changing; the prototype was judged to hold too much. Within a raid the ratio changes only when turrets are wrecked.
   - Rejected for the MVP: (b) a battery that only the defense draws on while the lever is down; (c) v2.0's battery shared by home and defense.
   - To be looked at again after playing the MVP, if raids feel flat in power terms. The restart tool for a machine stalled in the dark era stays open.
+  - *(2026-12-21: spells and the battery both come after the MVP. After the director's re-evaluation, the leaning is that a battery arrives with spells. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)*
 
 ### What the generator burns
 - **Decided — the heart generator burns fuel ore mined by the drill (ops' option (a)).** The machine mines while anchored and burns fuel while running, so storing enough to run through the dark era becomes the survival plan. *(Clarified 2026-12-20: fuel burns only while the machine runs, at a steady rate per second of running; power while anchored costs no fuel. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
@@ -734,8 +735,8 @@ The director's answers after look-dev round 4, given after a conversation with a
   - A module has no set purpose. What it is for depends on how the player uses the space after it is attached.
   - This settles the 2026-12-19 leaning "each support (wheel) adds a square open steel deck block".
 - **Decided — an attached module belongs to the machine for good; joints never break (director).** Breakable joints would make the game too hardcore.
-- **Decided — the game starts with one module, and a second module becomes possible fairly early (director).** The director had first leaned toward two, since a 3 × 3 heart leaves one module cramped even at about 10 × 10. The size is balance work for later.
-- **Decided — a new module may touch the machine along as little as one tile of edge; corner-only (diagonal) contact does not count (ops' option (a), director).**
+- **Decided — the game starts with one module, and a second module becomes possible fairly early (director).** The director had first leaned toward two, since a 3 × 3 heart leaves one module cramped even at about 10 × 10. The size is balance work for later. *(Later the same day the director was weighing odd module sizes, with the start count following the size: 11 × 11 and one module, 9 × 9 and two, or 7 × 7 and two or three. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)*
+- **Decided — a new module may touch the machine along as little as one tile of edge; corner-only (diagonal) contact does not count (ops' option (a), director).** *(Extended later the same day: a new module may also overlap the deck already there. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)*
   - Ops' notes: one-tile necks are allowed, and outlines can turn jagged, adding wall faces for monsters to strike. That is the player's choice.
   - Not chosen: (b) a full side must meet; (c) half-offset snapping, as in brickwork (outside assistant).
 
@@ -796,6 +797,79 @@ The director's answers after look-dev round 4, given after a conversation with a
   - First priority: the start terrain, room light strips, night room brightness, softer searchlight cones, the new monster, corner track pods with ruts and passing rocks, and walls that read chunky from straight above.
   - Second priority: a one-module start scene with a second module attached by one tile, an anchoring scene with corner jacks, a stronger mortar, gear rack and breach, small fixes, and tilt comparison buttons.
   - *Claude's handling (for testing):* a searchlight with no target is off; the one-module scene uses a 12 × 12 module, a look-dev value only.
-- Still open: the director's view on a slight camera tilt (the outside assistant suggested 75–82°), and the frame-rate measurement.
+- Still open: the director's view on a slight camera tilt (the outside assistant suggested 75–82°), and the frame-rate measurement. *(Answered later the same day: a tilt of 80° comes first; the frame rate is to be measured later. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)*
+
+- Next in the combat-frame order: checking the v2.0 sight rules against the decisions so far.
+
+## 2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6
+
+The director's answers after a conversation with an outside assistant about the tone of the game, late-game firepower and the old game's spells, and after look-dev round 5. Ops judged that conversation; points from it are marked "outside assistant".
+
+### Tone of the game
+- **Decided — three lines for the tone of the game (ops' proposal; the third line rewritten by the director).**
+  1. The world outside is vast and indifferent.
+  2. Inside the base it is warm, and every action feels good in the hand.
+  3. As the base grows, daily raids turn into a satisfying sweep. Late-game tension comes from late-only threats, such as boss fights and the gate battles needed to reach the ending, with a big step up in difficulty (director).
+  - The director: daily raids losing their threat late in the game is a common weakness of the genre, but this game will not fight it by keeping late raids tiring on purpose. Ops' first wording of the third line, "barely hold on early, overwhelm in the mid and late game", was dropped as misleading.
+  - Ops' notes: this fits "risk and reward rise as the machine nears its destination". The MVP has no late game, so the third line guides the design after the MVP. Story and ending are parked (below), so only the shape of a gate battle is recorded here, not its content.
+
+### Spells and the battery
+- **Decided — spells and the battery both come after the MVP (director).** The old game's spell numbers are not carried over now.
+- The director's re-evaluation of "no battery", for after the MVP:
+  - The old game's cost skeleton (battery energy and cooldowns) can be brought over as it is.
+  - Spare power in peacetime gets a role.
+  - The added system is not complicated.
+  - Balance is easier than in the old game, where generators and batteries could be spammed; the old game even planned a leak in proportion to the charge to hold that in check.
+- **Leaning (ops, after the director's re-evaluation) — after the MVP, a battery arrives with spells, on the old game's skeleton of battery energy and cooldowns.**
+  - Reason (ops): the heart is the only generator and grows only through research and crafting, so a battery cannot raise income; it can only hold a capped income for later. Deck space on the modules also limits how many fit. A leak in proportion to the charge is probably not needed; that is to be judged in play.
+  - Spare peacetime power gets a choice: use it now, or store it for a fight. Fuel stays the journey's resource and power the fight's.
+- **Proposed (ops, not answered yet) — turrets never draw on the battery; it feeds spells only.** Turrets keep running on the generator's live output, so the "power %" display, the lever scene and "power is ammo" stay as decided. If turrets drew on it, more batteries would mean stronger turrets during a raid: the same spam in another form.
+
+### Story and ending
+- **Parked (director).** Story and ending elements, including the old game's relay and the supply of an immunity patch, are kept out of decisions for now. The work focuses on the MVP and on judging the fun. Ideas for the ending from the outside assistant and from ops are not recorded as decisions.
+
+### Modules
+- **Decided — a new module may also overlap the deck already there (director).** Square modules attach with high freedom: touching along as little as one tile of edge, as decided earlier, or overlapping. Once attached, a module is permanent. The director expects players to avoid strange shapes anyway, since they are bad for defense.
+  - *Claude's reading:* the director's "one edge touching" is the rule already decided, so corner-only contact still does not count. Overlapped tiles are simply one deck. The pods follow the convex corners of the joined outline, as round 5 already draws them.
+- **Open (the director is weighing it) — the module size.** Odd sizes keep the 3 × 3 heart centred and the module symmetric: 11 × 11 with a one-module start, 9 × 9 with a two-module start, or 7 × 7 with a two- or three-module start. The start count may follow the size.
+- The look-dev big base (24 × 19 tiles below the lever room's bump) is not built from modules. It is to be reworked some day, not now (director).
+  - Ops' check: none of the three sizes fits it without overlap. The nearest is six 9 × 9 modules, three across and two down (27 × 18).
+
+### Look-dev round 5 result
+- Round 5: branch `claude/lookdev-r5-fable`, commit cdc1fab.
+- Ops' check:
+  - All 26 stills re-rendered pixel-identical to the committed ones, with no outside requests and no page errors.
+  - Exactly 200 monsters with `count=200`, at night and by day.
+  - Night with 200 monsters: 74 draw calls, about 427,000 triangles, 6 scene lights (4 active) and 2 shadow lights, all within the limits.
+  - 93 button switches ran without a reload or an error. The root `npm ci && npm run check` passes.
+- Mid-work instruction from the director to Fable's entry's worker: the pods are about 3.4 tiles long and 1.5 wide, heavy gunmetal instead of yellow. About 0.5 tile shows past the side and 0.4 past the front or back. When ops asked whether the pods should show more, the director kept them as they are.
+- Values Fable's entry's worker set for testing, among others: night raid rooms at 7.8% of the day-peace room brightness (within the decided 6–8%), night peace rooms at 60%, and a module assembled over 3 s.
+- **Decided — the density of grass and moss stays as round 5 drew it (director).** No added design work.
+- **Decided — a camera tilt of 80° comes first (director).** Round 5's buttons compared 90°, 80° and 70°. Tilting lets the south wall hide a little of a room's bottom row (about 0.36 tile at 70°).
+- The frame rate on the director's low-end PC cannot be measured now. The director will report it later and judges it minor.
+- *Claude's handling:* the director's answer on "how a module is assembled" is recorded above as the attach rule. The assembly animation stays as round 5 drew it, a frame and then deck plates settling in a wave over 3 s *[Claude, for testing]*.
+- Still open: whether the monster's "spiky star" silhouette at the default zoom is all right.
+
+### Look-dev round 6: firing range
+- **Decided — look-dev round 6 is a firing range on round 5's night base (24 × 20, 200 monsters), built by Fable's entry's worker in the round-5 session (director).** Ops writes the brief and shows it to the director before it is sent.
+  - It tests, from the player's game camera, how weapon light and effects read and how they cost. These weapons are not MVP weapons; the MVP keeps the basic turret and the mortar, which stand in the test as a scale reference.
+  - The test has weapon buttons, slow motion and pause. The weapons sit on wall tops, one tile each, for testing only; the size of big weapons is open. Damage is a simple effects value, not a rule.
+- The director's effect notes (for testing, not rules):
+  - Rocket artillery (MLRS): 1 s to load each rocket (about 12 s for 12), then 12 rockets at 0.2 s intervals over 2.4 s, carpet-bombing a wide area; strongest against a swarm of 200. Later, aiming that concentrates fire where a rocket does not kill. The highlight is the backblast thrown out behind the launcher. Compare intervals of 0.1 s and 0.2 s.
+  - Thermobaric round: about 10 s to load, one shot. The highlight is impact, then a cloud, then a dome of fire, then a shockwave ring.
+  - Railgun: a shot every 1 s or every 2 s (compare both). Very strong against a single target, piercing in a straight line, drawn as a long blue-white line like a laser.
+  - Medium-calibre rotary cannon: the core of damage per second in the mid and late game; not a decisive weapon.
+  - The director is also drawn to an incandescent siege mortar and a heat-incinerating rotary gun, and above all wants a white beam that scorches the ground in a long sweep that lasts a while.
+- From the outside assistant, used as starting values only: the beam charges 8–10 s and sweeps 45–60° over 2–3 s, its shadows turning, leaving a molten line; the railgun's line glows on for 0.3–0.5 s; the rotary cannon spins up for 0.3 s, with an amber to yellow-white muzzle and a glowing barrel. The outside assistant merged the incandescent siege mortar into the thermobaric round and the heat-incinerating rotary gun into the beam. *Open:* whether the director keeps that merge.
+- Background events for two themes (look only; light still changes no rule):
+  - **Decided — grandeur works like thunder and lightning, in two versions (director).** A: a far flash, then a late shockwave and dust. B: irregular flickering brightness, like a variable star or a failing fluorescent tube, then stillness.
+  - Cosmic horror *[Claude, for testing]*: something too large and indifferent, never a ghost or other supernatural thing, for example a vast shadow crossing the ground very slowly while the outside goes dim and the base lights stay clear.
+- *Claude's handling (for testing):*
+  - Flash safety follows WCAG 2.3.1: nothing large flashes more than three times a second. The MLRS backblast is one continuous glow over the 2.4 s, each rocket's own flash and the rotary cannon's muzzle flash stay small, and version B's flicker changes whole-scene brightness no more than three times a second. A flash-reduction button is included.
+  - The beam sweeps a scripted arc on its own. Whether the player aims it is a rule question for after the MVP.
+  - The railgun's blue-white is the director's colour; round 6 checks that it does not read as the blue-grey emergency light.
+  - The director's reference photos are described in the brief in words and are not committed.
+- **Decided — look-dev keeps the recipe, not the photos (ops' proposal, director).** The scenes are deterministic, so stills come back from the code with the same URL and time. From round 6 on, a look-dev branch commits code and at most a few small JPEG comparison sheets, no full-size PNGs. The playable single-file build is kept outside the repository.
+  - Ops' measurement: GitHub reports the repository at about 450 MB, while `main` holds 1.5 MiB. The rest is PNGs on nine look-dev branches and the monster lab, and a default `git clone` fetches every branch. Cleaning up the old branches is to be asked after round 6.
 
 - Next in the combat-frame order: checking the v2.0 sight rules against the decisions so far.
