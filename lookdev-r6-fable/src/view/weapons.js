@@ -11,7 +11,7 @@ import { Batch } from './batch.js';
 import { Mesher, paint, tone } from './geo.js';
 import { WALL_H, GROUND_Y } from './dims.js';
 import { ARMS } from './look.js';
-import { MLRS, THERMO, rocketPos, lobPos, ringRadius } from '../core/range.js';
+import { MLRS, THERMO, RAIL, BEAM, ROTARY, rocketPos, lobPos, ringRadius } from '../core/range.js';
 import { sharedUniforms } from './lit.js';
 import { hash2 } from '../core/rng.js';
 
@@ -78,6 +78,47 @@ function thermoTubeGeo() {
   return b.geometry();
 }
 
+const RG_BODY = paint('#2a2f38', 0.45, 0.55), RG_RAIL = paint('#8f98a6', 0.3, 0.7), RG_COIL = paint('#b0703a', 0.4, 0.6);
+function railGunGeo() {
+  // two long bare rails on a dark breech block, capacitor drums on both flanks: the long thin one
+  const b = new Mesher();
+  b.box(-0.12, 0.34, 0, 0.5, 0.3, 0.46, RG_BODY, { top: tone(RG_BODY, 1.4) });
+  for (const s of [-1, 1]) {
+    b.box(0.36, 0.42, s * 0.085, 1.0, 0.07, 0.06, RG_RAIL, { bottom: true });
+    b.cyl(-0.14, 0.33, s * 0.3, 0.11, 0.34, 10, RG_COIL, { axis: 'x', capStart: true });
+  }
+  for (let i = 0; i < 3; i++) b.box(0.2 + i * 0.26, 0.41, 0, 0.05, 0.12, 0.26, RG_BODY, { bottom: true });
+  return b.geometry();
+}
+
+const BM_WHITE = paint('#d9dde2', 0.35, 0.2), BM_DARK = paint('#454b55', 0.45, 0.45);
+function beamHeadGeo() {
+  // a white housing with one big lens: the pale one
+  const b = new Mesher();
+  b.box(-0.06, 0.36, 0, 0.62, 0.34, 0.5, BM_WHITE, { top: tone(BM_WHITE, 1.1) });
+  b.cyl(0.3, 0.36, 0, 0.2, 0.14, 16, BM_DARK, { axis: 'x' });
+  b.box(-0.4, 0.34, 0, 0.12, 0.26, 0.6, BM_DARK);
+  for (const s of [-1, 1]) b.box(-0.06, 0.36, s * 0.28, 0.5, 0.2, 0.07, BM_DARK);
+  return b.geometry();
+}
+
+const RO_BODY = paint('#4a4f47', 0.5, 0.4), RO_BARREL = paint('#3a3d42', 0.4, 0.6), RO_BRASS = paint('#b8923f', 0.35, 0.7);
+function rotaryBodyGeo() {
+  const b = new Mesher();
+  b.box(-0.14, 0.34, 0, 0.44, 0.28, 0.36, RO_BODY, { top: tone(RO_BODY, 1.3) });
+  b.cyl(-0.16, 0.36, 0.3, 0.17, 0.2, 14, RO_BRASS, { axis: 'z' }); // the drum
+  b.box(0.1, 0.36, 0, 0.1, 0.24, 0.3, RO_BARREL);
+  return b.geometry();
+}
+function rotaryBarrelsGeo() {
+  // six barrels round one axis (x); the batch turns them
+  const b = new Mesher();
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; b.cyl(0.42, Math.cos(a) * 0.065, Math.sin(a) * 0.065, 0.026, 0.56, 6, RO_BARREL, { axis: 'x' }); }
+  b.cyl(0.3, 0, 0, 0.1, 0.03, 12, RO_BODY, { axis: 'x', capStart: true });
+  b.cyl(0.62, 0, 0, 0.1, 0.03, 12, RO_BODY, { axis: 'x', capStart: true });
+  return b.geometry();
+}
+
 /** A unit rod along x (length 1, diameter 1), white: rockets and spent casings are scaled and tinted copies. */
 function rodGeo() {
   const b = new Mesher();
@@ -91,6 +132,7 @@ function lampGeo() {
   return b.geometry({ colors: false, mat: false, normals: false });
 }
 
+const CASING = new THREE.Color().setRGB(0.85, 0.62, 0.22);
 const SHELL_BODY = new THREE.Color().setRGB(0.5, 0.36, 0.2);
 const ROCKET_BODY = new THREE.Color().setRGB(0.62, 0.6, 0.52), ROCKET_NOSE = new THREE.Color().setRGB(0.75, 0.22, 0.1);
 
@@ -102,10 +144,15 @@ export class Weapons {
       mount: B('weaponMount', mountGeo(), S, 8),
       pod: B('rocketPod', mlrsPodGeo(), S, 2, { cast: true }),
       tube: B('thermoTube', thermoTubeGeo(), S, 2, { cast: true }),
+      rail: B('railGun', railGunGeo(), S, 2, { cast: true }),
+      beam: B('beamHead', beamHeadGeo(), S, 2, { cast: true }),
+      rotary: B('rotaryBody', rotaryBodyGeo(), S, 2, { cast: true }),
+      barrels: B('rotaryBarrels', rotaryBarrelsGeo(), S, 2),
       rod: B('rods', rodGeo(), S, 96),
       lamp: B('weaponLamps', lampGeo(), mats.unlit, 96, { receive: false, order: 3 }),
     };
-    this.live = [this.b.pod, this.b.tube, this.b.rod, this.b.lamp];
+    this.live = [this.b.pod, this.b.tube, this.b.rail, this.b.beam, this.b.rotary, this.b.barrels, this.b.rod, this.b.lamp];
+    this.melts = [0, 1, 2].map((i) => meltMesh(scene, i));
     this.domes = [0, 1].map((i) => domeMesh(scene, i));
     this.skirts = [0, 1].map((i) => skirtMesh(scene, i));
     this.count = -1;
@@ -123,7 +170,12 @@ export class Weapons {
     for (const w of W) {
       if (w.kind === 'mlrs') this.mlrs(w, list.time);
       else if (w.kind === 'thermo') this.thermo(w, list.time);
+      else if (w.kind === 'rail') this.rail(w);
+      else if (w.kind === 'beam') this.beam(w);
+      else if (w.kind === 'rotary') this.rotary(w);
     }
+    this.casings(list);
+    this.burns(list);
     this.rockets(list);
     this.thermoBlasts(list);
     for (const x of this.live) x.end();
@@ -167,6 +219,69 @@ export class Weapons {
       const level = lit >= 1 ? 2.2 : lit > 0 ? 0.3 + 1.2 * lit : 0.035;
       this.b.lamp.put(child(_m, _base, Math.cos(a) * 0.405, 0.108, Math.sin(a) * 0.405, -a, 0, 0, 0.06, 0.02, 0.1), _c.copy(ARMS.thermo).multiplyScalar(level));
     }
+  }
+
+  rail(w) {
+    const x = w.x + 0.5, z = w.y + 0.5, s = w.sinceShot, kick = s >= 0 && s < 0.3 ? (s < 0.03 ? s / 0.03 : (1 - (s - 0.03) / 0.27) ** 2) * 0.12 : 0;
+    mat(_base, x - Math.cos(w.aim) * kick, MOUNT_Y, z - Math.sin(w.aim) * kick, -w.aim);
+    this.b.rail.put(_base);
+    // the charge runs up the gap between the rails; right after a shot the rails themselves glow and cool
+    const hot = s >= 0 && s < 0.5 ? (1 - s / 0.5) ** 2 : 0;
+    for (let i = 0; i < 6; i++) {
+      const lit = w.charge * 6 - i, level = (lit >= 1 ? 1.6 : lit > 0 ? 0.2 + 1.4 * lit : 0.04) + hot * 5;
+      this.lamp(_base, -0.06 + i * 0.16, 0.425, 0, 0.11, 0.03, 0.07, ARMS.rail, level);
+    }
+  }
+
+  beam(w) {
+    const x = w.x + 0.5, z = w.y + 0.5;
+    mat(_base, x, MOUNT_Y, z, -w.aim);
+    this.b.beam.put(_base);
+    // eight lamps on the roof fill while it charges; the lens brightens with them and burns white while it fires
+    for (let i = 0; i < 8; i++) {
+      const lit = w.charge * 8 - i, level = lit >= 1 ? 1.8 : lit > 0 ? 0.2 + 1.4 * lit : 0.04;
+      this.lamp(_base, -0.28 + (i % 4) * 0.13, 0.535, (i < 4 ? -1 : 1) * 0.09, 0.09, 0.02, 0.12, ARMS.beam, level);
+    }
+    this.lamp(_base, 0.375, 0.36, 0, 0.02, 0.3, 0.3, ARMS.beam, w.firing ? 2 + 10 * w.level : 0.05 + 1.6 * w.charge * w.charge);
+  }
+
+  rotary(w) {
+    const x = w.x + 0.5, z = w.y + 0.5, s = w.sinceShot, kick = w.firing && s >= 0 && s < 0.05 ? 0.012 : 0;
+    mat(_base, x - Math.cos(w.aim) * kick, MOUNT_Y, z - Math.sin(w.aim) * kick, -w.aim);
+    this.b.rotary.put(_base);
+    this.b.barrels.put(child(_m, _base, 0, 0.36, 0, 0, w.spin, 0));
+    // the barrels heat up: a sleeve round their front end glows from dull red to yellow
+    if (w.heat > 0.02) {
+      const h = w.heat;
+      _c.setRGB(1, 0.1 + 0.6 * h * h, 0.02 + 0.3 * h * h * h).multiplyScalar(0.3 + 5 * h * h);
+      this.b.lamp.put(child(_m, _base, 0.56, 0.36, 0, 0, 0, 0, 0.3, 0.19, 0.19), _c);
+    }
+  }
+
+  casings(list) {
+    for (const c of list.casings) {
+      // thrown out to the right of the gun, tumbling, onto the wall top
+      const a = c.age, h = (k) => hash2(c.id, k, 401), sx = Math.sin(c.aim), sz = -Math.cos(c.aim), v = 1.1 + h(1) * 0.9, up = 2.0 + h(2) * 1.2;
+      const fall = MOUNT_Y + 0.4 + up * a - 6.5 * a * a, y = Math.max(MOUNT_Y + 0.03, fall), d = fall > MOUNT_Y + 0.03 ? v * a : v * ((up + Math.sqrt(up * up + 4 * 6.5 * 0.37)) / 13);
+      _e.set(a * 17 * (fall > MOUNT_Y + 0.03 ? 1 : 0), c.aim + h(3) * 3, a * 9 * (fall > MOUNT_Y + 0.03 ? 1 : 0));
+      const fade = Math.min(1, (ROTARY.casing - a) / 0.25);
+      this.b.rod.put(_m.compose(_p.set(c.x + sx * (0.2 + d) + Math.cos(c.aim) * (h(4) - 0.5) * 0.3, y, c.y + sz * (0.2 + d) + Math.sin(c.aim) * (h(4) - 0.5) * 0.3), _q.setFromEuler(_e), _s.set(0.1 * fade, 0.035 * fade, 0.035 * fade)), CASING);
+    }
+  }
+
+  /** The molten line a beam leaves: one ribbon per sweep. */
+  burns(list) {
+    let n = 0;
+    for (const b of list.burns) {
+      if (n >= this.melts.length) break;
+      const M = this.melts[n++], U = M.material.uniforms;
+      M.visible = true;
+      M.position.set(b.cx, GROUND_Y + 0.16, b.cy);
+      U.uArc.value.set(b.a0, b.a1, b.r, b.dur);
+      U.uAge.value = b.age;
+      U.uSeed.value = b.id * 0.173;
+    }
+    for (; n < this.melts.length; n++) this.melts[n].visible = false;
   }
 
   /** The dome of fire and the dust skirt of each thermobaric blast: one mesh each, at most two blasts at a time. */
@@ -355,6 +470,57 @@ function skirtMesh(scene, i) {
   return o;
 }
 
+/**
+ * The molten line: a ribbon along the arc the hot spot swept. Every point knows when the spot passed it and cools
+ * from white-yellow through orange and dark red to ash; the ash stays as a dark scar for a while.
+ */
+function meltMesh(scene, i) {
+  const N = 96, pos = new Float32Array((N + 1) * 2 * 3), idx = [];
+  for (let k = 0; k <= N; k++) for (let s = 0; s < 2; s++) { const o = (k * 2 + s) * 3; pos[o] = k / N; pos[o + 1] = s * 2 - 1; pos[o + 2] = 0; }
+  for (let k = 0; k < N; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  const m = new THREE.ShaderMaterial({
+    name: 'moltenLine',
+    uniforms: { uArc: { value: new THREE.Vector4() }, uAge: { value: 0 }, uSeed: { value: 0 } },
+    vertexShader: /* glsl */ `
+      uniform vec4 uArc; // from angle, to angle, radius, seconds the sweep took
+      varying vec2 vQ;
+      void main() {
+        float a = mix(uArc.x, uArc.y, position.x), r = uArc.z + position.y * ${(BEAM.spot * 1.25).toFixed(3)};
+        vQ = position.xy;
+        gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(cos(a) * r, 0.0, sin(a) * r, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec4 uArc; uniform float uAge; uniform float uSeed;
+      varying vec2 vQ;
+      ${NOISE}
+      void main() {
+        float c = uAge - vQ.x * uArc.w; // seconds since the spot passed here
+        if (c < 0.0) discard;
+        float along = vQ.x * abs(uArc.y - uArc.x) * uArc.z;
+        float n = nmNoise(vec2(along * 1.7 + uSeed, vQ.y * 2.0)) * 0.6 + nmNoise(vec2(along * 5.3, vQ.y * 5.0 + uSeed)) * 0.4;
+        float w = abs(vQ.y) + (n - 0.5) * 0.35;
+        // the melt: a core that narrows as it cools
+        float heat = exp(-c / 2.6);
+        float core = smoothstep(0.62 * (0.35 + 0.65 * heat), 0.0, w);
+        vec3 bb = mix(vec3(1.0, 0.05, 0.0), vec3(1.0, 0.33, 0.04), smoothstep(0.08, 0.45, heat));
+        bb = mix(bb, vec3(1.0, 0.8, 0.5), smoothstep(0.5, 0.95, heat));
+        vec3 glow = bb * core * (9.0 * heat * heat + 0.5 * exp(-c / 6.0)) * (0.6 + 0.8 * n);
+        // the scar: scorched ground, widest right after, fading late
+        float scar = smoothstep(0.95, 0.25, w) * (1.0 - smoothstep(${(BEAM.cool - 3).toFixed(1)}, ${BEAM.cool.toFixed(1)}, c)) * 0.85;
+        gl_FragColor = vec4(glow + vec3(0.004) * scar, scar);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide,
+  });
+  const o = new THREE.Mesh(g, m);
+  o.name = `moltenLine${i}`; o.frustumCulled = false; o.renderOrder = 2; o.visible = false;
+  scene.add(o);
+  return o;
+}
+
 const SMOKE = [0.3, 0.29, 0.28], SOOT = [0.13, 0.125, 0.12], PALE = [0.46, 0.44, 0.42];
 const ROCKET_DEBRIS = { v0: 1.0, v1: 4.2, u0: 1.8, u1: 4.2, s0: 0.05, s1: 0.16, life: 7, hot: 0.5, col: [0.2, 0.19, 0.185], k0: 0.5, k1: 0.9 };
 
@@ -366,7 +532,14 @@ export function weaponFx(fx, list) {
   for (const w of list.weapons) {
     if (w.kind === 'mlrs') mlrsFx(fx, w, t, safe);
     else if (w.kind === 'thermo') thermoGunFx(fx, w);
+    else if (w.kind === 'rail') railGunFx(fx, w, safe);
+    else if (w.kind === 'beam') beamGunFx(fx, w, t);
+    else if (w.kind === 'rotary') rotaryFx(fx, w, t, safe);
   }
+  for (const r of list.rails) railFx(fx, r, safe);
+  for (const r of list.rays) rayFx(fx, r, t);
+  for (const b of list.burns) burnFx(fx, b, t);
+  for (const s of list.shots) if (s.kind === 'rotary') roundFx(fx, s);
   for (const sh of list.shells) {
     if (sh.kind !== 'thermo' || sh.age >= sh.flight) continue;
     lobPos(_v, sh, sh.age / sh.flight, THERMO.muzzleH, THERMO.peak);
@@ -545,6 +718,109 @@ function thermoBlastFx(fx, b, safe) {
   }
 }
 
+// ---- railgun
+function railGunFx(fx, w, safe) {
+  const ca = Math.cos(w.aim), sa = Math.sin(w.aim), mx = w.x + 0.5 + ca * RAIL.muzzleOut, mz = w.y + 0.5 + sa * RAIL.muzzleOut, s = w.sinceShot;
+  // while it charges a small cold glow grows between the rails
+  if (w.charge > 0.5) { const k = (w.charge - 0.5) * 2; fx.disc(w.x + 0.5 + ca * 0.3, RAIL.muzzleH, w.y + 0.5 + sa * 0.3, 0.5 + 0.3 * k, 0.5 * k, 0.8 * k, 1.6 * k); }
+  if (s < 0) return;
+  if (s < 0.1) { const k = (1 - s / 0.1) * (safe ? 0.5 : 1); fx.disc(mx, RAIL.muzzleH, mz, 1.6, 3.5 * k, 5 * k, 8 * k); fx.ring(mx + ca * 0.4, RAIL.muzzleH, mz + sa * 0.4, 0.8 + s * 14, 1.0 * k, 1.5 * k, 2.6 * k); }
+  // a thin wisp off the hot rails
+  if (s < 1.0) for (let i = 0; i < 4; i++) { const k = s / 1.0; fx.smoke(w.x + 0.5 + ca * (0.2 + i * 0.22), RAIL.muzzleH + 0.1 + k * 0.6, w.y + 0.5 + sa * (0.2 + i * 0.22), 0.3 + k * 0.6, PALE, 1, 0.3 * (1 - k), i + s, i + 7, 1); }
+}
+
+/** How bright a railgun line still is at `age`: a hard start, then an afterglow that is gone after RAIL.glow seconds. */
+export function railGlow(age, safe) {
+  if (age < 0 || age > RAIL.glow + 0.5) return 0;
+  const hit = safe ? 0.45 * Math.min(1, age / 0.08) * Math.exp(-age / 0.2) : Math.exp(-age / 0.06);
+  return hit + 0.3 * Math.max(0, 1 - age / RAIL.glow) ** 1.5 + 0.04 * Math.max(0, 1 - age / (RAIL.glow + 0.5));
+}
+function railFx(fx, r, safe) {
+  const g = railGlow(r.age, safe), dx = r.x1 - r.x0, dz = r.y1 - r.y0, len = Math.hypot(dx, dz) || 1, nx = dx / len, nz = dz / len, dh = (r.h1 - r.h0) / len;
+  if (g > 0.003) {
+    // the line itself: a white-hot thread inside a blue sheath
+    const wide = 0.5 + 0.9 * Math.exp(-r.age / 0.05);
+    fx.streak(r.x0, r.h0, r.y0, r.x1, r.h1, r.y1, 0.2 * wide, 7.5 * g, 8.5 * g, 10 * g, 4);
+    fx.streak(r.x0, r.h0, r.y0, r.x1, r.h1, r.y1, 0.75 * wide, 0.7 * g, 1.2 * g, 2.6 * g, 4);
+  }
+  // the air it tore: short bright slivers that drift off the line and die, and dust shaken up under it
+  if (r.age < 0.55) for (let i = 0; i < 26; i++) {
+    const d = (i + hash2(i, r.id, 411)) * (30 / 26), life = 0.2 + hash2(i, r.id, 412) * 0.35;
+    if (r.age > life) continue;
+    const k = (1 - r.age / life) * (safe ? 0.6 : 1), off = (hash2(i, r.id, 413) - 0.5) * 1.2 * r.age * 4, x = r.x0 + nx * d - nz * off, z = r.y0 + nz * d + nx * off, y = r.h0 + dh * d + (hash2(i, r.id, 414) - 0.3) * r.age * 2;
+    fx.streak(x, y, z, x + nx * 0.5, y, z + nz * 0.5, 0.06, 2.4 * k, 3.4 * k, 5.5 * k);
+  }
+  if (r.age < 1.5) for (let i = 0; i < 22; i++) {
+    const d = 1.5 + (i + hash2(i, r.id, 421)) * (28 / 22), k = r.age / 1.5, side = (hash2(i, r.id, 422) - 0.5) * (0.4 + k * 1.4);
+    fx.smoke(r.x0 + nx * d - nz * side, GROUND_Y + 0.25 + k * 0.6, r.y0 + nz * d + nx * side, 0.5 + k * 1.1, DUSTC, 1, 0.36 * Math.min(1, r.age / 0.06) * (1 - k) ** 1.3, i + r.id, i * 3 + r.id, 0.6);
+  }
+}
+
+// ---- white beam
+function beamGunFx(fx, w, t) {
+  const ca = Math.cos(w.aim), sa = Math.sin(w.aim), lx = w.x + 0.5 + ca * BEAM.emitterOut, lz = w.y + 0.5 + sa * BEAM.emitterOut;
+  // charging shows from far away: the lens gathers a glow that grows for the whole charge
+  if (!w.firing && w.charge > 0.02) { const k = w.charge * w.charge; fx.disc(lx, BEAM.emitterH, lz, 0.5 + 1.3 * k, 2.2 * k, 2.1 * k, 1.9 * k); if (w.charge > 0.8) fx.ring(lx, BEAM.emitterH, lz, 1.5 - (w.charge - 0.8) * 4, 0.7, 0.66, 0.6); }
+  if (w.firing) fx.disc(lx, BEAM.emitterH, lz, 1.6, 6 * w.level, 5.7 * w.level, 5.2 * w.level);
+}
+function rayFx(fx, r, t) {
+  const L = r.level;
+  // the beam: a white thread in a wide soft sheath
+  fx.streak(r.x0, r.h0, r.y0, r.x1, r.h1, r.y1, 0.24 * (0.4 + 0.6 * L), 8 * L, 7.6 * L, 6.9 * L, 4);
+  fx.streak(r.x0, r.h0, r.y0, r.x1, r.h1, r.y1, 0.95, 1.1 * L, 1.02 * L, 0.9 * L, 4);
+  // the hot spot: ground boiling under it
+  fx.disc(r.x1, r.h1 + 0.35, r.y1, 2.6, 7 * L, 6.6 * L, 5.8 * L);
+  fx.disc(r.x1, r.h1 + 0.3, r.y1, 5.5, 1.1 * L, 0.95 * L, 0.7 * L);
+  for (let i = 0; i < 14; i++) {
+    const c = t * 2.6 + i / 14, u = c - Math.floor(c), seed = Math.floor(c) * 14 + i, a = hash2(seed, 1, 431) * TAU, v = 2 + hash2(seed, 2, 431) * 5, up = 2.5 + hash2(seed, 3, 431) * 4, age = u * 0.38, a0 = Math.max(0, age - 0.05);
+    fx.streak(r.x1 + Math.cos(a) * v * a0, r.h1 + 0.15 + up * a0 - 9 * a0 * a0, r.y1 + Math.sin(a) * v * a0, r.x1 + Math.cos(a) * v * age, r.h1 + 0.15 + up * age - 9 * age * age, r.y1 + Math.sin(a) * v * age, 0.07, 5 * L * (1 - u), 3.6 * L * (1 - u), 1.6 * L * (1 - u));
+  }
+}
+/** Smoke and steam off the molten line: it rises from where the spot has been, thickest where it is freshest. */
+function burnFx(fx, b, t) {
+  const N = 30;
+  for (let i = 0; i < N; i++) {
+    const u = (i + 0.5) / N, c = b.age - u * b.dur; // seconds since the spot passed this point of the arc
+    if (c < 0 || c > 7) continue;
+    const a = b.a0 + (b.a1 - b.a0) * u, x = b.cx + Math.cos(a) * b.r, z = b.cy + Math.sin(a) * b.r;
+    const cyc = t / 2.2 + hash2(i, b.id, 441), p = cyc - Math.floor(cyc), seed = Math.floor(cyc) * N + i, k = Math.exp(-c / 2.5);
+    fx.smoke(x + (hash2(seed, 1, 442) - 0.5) * 0.5, GROUND_Y + 0.3 + p * 1.9, z + (hash2(seed, 2, 442) - 0.5) * 0.5, 0.45 + p * 1.2, PALE, 1, 0.42 * k * Math.sin(p * Math.PI), seed, seed, 0.8);
+  }
+}
+
+// ---- rotary cannon
+function rotaryFx(fx, w, t, safe) {
+  const ca = Math.cos(w.aim), sa = Math.sin(w.aim), mx = w.x + 0.5 + ca * (ROTARY.muzzleOut + 0.06), mz = w.y + 0.5 + sa * (ROTARY.muzzleOut + 0.06), my = ROTARY.muzzleH, s = w.sinceShot;
+  // twenty rounds a second would be a strobe if every shot flashed: the muzzle flame is ONE small flame that stays on
+  // while the gun fires, wavering a little; it pales from amber to yellow-white as the barrels heat
+  if (w.firing && s >= 0 && s < 0.12) {
+    const on = 1 - smooth((s - 0.06) / 0.06), wob = safe ? 1 : 0.9 + 0.1 * Math.sin(t * 9.1) + 0.06 * Math.sin(t * 14.3 + 2), h = w.heat;
+    fx.streak(mx - ca * 0.05, my, mz - sa * 0.05, mx + ca * 0.95 * wob, my, mz + sa * 0.95 * wob, 0.6, 4.6 * on, (2.9 + 1.2 * h) * on, (1.1 + 1.6 * h) * on, 2);
+    fx.disc(mx + ca * 0.2, my, mz + sa * 0.2, 0.8, 2.6 * on, (1.8 + 0.6 * h) * on, (0.7 + 0.9 * h) * on);
+  }
+  // gun smoke streams off the muzzle while it fires and hangs a moment after
+  for (let i = 0; i < 9; i++) {
+    const life = 1.2, c = t / life + i / 9, u = c - Math.floor(c), age = u * life;
+    const since = w.firing ? 0 : (s < 0 ? 9 : s);
+    if (since + 0.0 > 1.2 - age && !w.firing) continue;
+    if (!w.firing && s < 0) continue;
+    const d = 0.5 + age * 1.3;
+    fx.smoke(mx + ca * d + (hash2(i, 3, 451) - 0.5) * 0.3, my + 0.05 + u * 0.6, mz + sa * d + (hash2(i, 4, 451) - 0.5) * 0.3, 0.35 + u * 0.8, SMOKE, 1, 0.34 * (1 - u) * Math.min(1, w.rate * 2), i + Math.floor(c), i * 5, 1);
+  }
+}
+/** One round of the rotary cannon: every other one is a tracer; all of them kick up a small spark where they land. */
+function roundFx(fx, s) {
+  const life = 0.09, dx = s.x1 - s.x0, dy = s.h1 - s.h0, dz = s.y1 - s.y0, len = Math.hypot(dx, dy, dz) || 1;
+  if (s.age < life) {
+    if (!s.tracer) return;
+    const head = Math.min(1, s.age / life + 0.1), tail = Math.max(0, head - 2.4 / len);
+    fx.streak(s.x0 + dx * tail, s.h0 + dy * tail, s.y0 + dz * tail, s.x0 + dx * head, s.h0 + dy * head, s.y0 + dz * head, 0.13, 4.4, 2.7, 0.9);
+  } else if (s.age < life + 0.09) {
+    const k = 1 - (s.age - life) / 0.09;
+    fx.disc(s.x1, s.h1 + 0.08, s.y1, 0.4, 2.2 * k, 1.4 * k, 0.5 * k);
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------- light
 
 /** What the weapons throw into the shared light array. `rig` is the light rig (see lights.js). */
@@ -553,6 +829,18 @@ export function weaponLights(rig, list) {
   for (const w of list.weapons) {
     // every test weapon stands in the small pale pool of its own work lamp, so it can be read in the dark
     rig.flash(w.x + 0.5, MOUNT_Y + 1.5, w.y + 0.5, 2.6, ARMS.rifle, 2.2);
+    if (w.kind === 'rail') {
+      const s = w.sinceShot, ca = Math.cos(w.aim), sa = Math.sin(w.aim);
+      if (w.charge > 0.5) rig.flash(w.x + 0.5 + ca * 0.3, RAIL.muzzleH + 0.3, w.y + 0.5 + sa * 0.3, 3.5, ARMS.rail, 3 * (w.charge - 0.5) * 2);
+      if (s >= 0 && s < 0.15) rig.flash(w.x + 0.5 + ca * 0.9, RAIL.muzzleH + 0.2, w.y + 0.5 + sa * 0.9, 8, ARMS.rail, rig.spike(46 * (1 - s / 0.15)));
+    } else if (w.kind === 'beam') {
+      const ca = Math.cos(w.aim), sa = Math.sin(w.aim);
+      if (!w.firing && w.charge > 0.05) rig.flash(w.x + 0.5 + ca * 0.5, BEAM.emitterH + 0.3, w.y + 0.5 + sa * 0.5, 4.5, ARMS.beam, 5 * w.charge * w.charge);
+    } else if (w.kind === 'rotary') {
+      // the muzzle light stays on for the burst, like the flame (no flash per round)
+      const s = w.sinceShot;
+      if (w.firing && s >= 0 && s < 0.12) { const on = 1 - smooth((s - 0.06) / 0.06); rig.flash(w.x + 0.5 + Math.cos(w.aim) * 1.1, ROTARY.muzzleH + 0.25, w.y + 0.5 + Math.sin(w.aim) * 1.1, 6, w.heat > 0.6 ? ARMS.rotaryHot : ARMS.rotary, (safe ? 6 : 9) * on); }
+    }
     if (w.kind === 'thermo' && w.sinceShot >= 0 && w.sinceShot < 0.18) rig.flash(w.x + 0.5 + Math.cos(w.aim) * 0.5, THERMO.muzzleH + 0.3, w.y + 0.5 + Math.sin(w.aim) * 0.5, 8, ARMS.thermo, rig.spike(34 * (1 - w.sinceShot / 0.18)));
     if (w.kind === 'mlrs') {
       const env = backblast(w.salvo, w.salvoLen, safe);
@@ -584,6 +872,31 @@ export function weaponLights(rig, list) {
     }
     // what is left glows on for a few seconds
     if (s < 6) rig.flash(b.x, b.h + 1.0, b.y, 9, ARMS.rocket, 4 * Math.min(1, s / 0.5) * (1 - s / 6) ** 2);
+  }
+  // the railgun's line lights what it passes: three lights along the first stretch of it, gone with the afterglow
+  for (const r of list.rails) {
+    const g = railGlow(r.age, safe);
+    if (g < 0.004) continue;
+    const dx = r.x1 - r.x0, dz = r.y1 - r.y0, len = Math.hypot(dx, dz) || 1;
+    for (let i = 0; i < 3; i++) { const d = 4 + i * 8; rig.flash(r.x0 + (dx / len) * d, r.h0 + 0.5, r.y0 + (dz / len) * d, 10, ARMS.rail, 30 * g); }
+  }
+  // the white beam: its hot spot is a small sun close to the ground. It takes the burst lamp, so every monster and
+  // rock near it throws a shadow that turns as the spot moves; the array light fills smoke, dust and steam.
+  for (const r of list.rays) {
+    rig.burst(r.x1, GROUND_Y + 1.25, r.y1, 17, ARMS.beam, 62 * r.level);
+    rig.flash(r.x1, GROUND_Y + 0.9, r.y1, 9, ARMS.beam, 26 * r.level);
+    rig.flash(r.x0 + (r.x1 - r.x0) * 0.45, r.h0 + (r.h1 - r.h0) * 0.45 + 0.3, r.y0 + (r.y1 - r.y0) * 0.45, 5.5, ARMS.beam, 7 * r.level);
+  }
+  // the molten line glows on: ONE orange light where it is freshest
+  for (const b of list.burns) {
+    const u = clamp01(b.age / b.dur), a = b.a0 + (b.a1 - b.a0) * Math.max(0, u - 0.18), c = Math.max(0, b.age - b.dur), k = Math.exp(-c / 2.2);
+    if (k > 0.02) rig.flash(b.cx + Math.cos(a) * b.r, GROUND_Y + 0.7, b.cy + Math.sin(a) * b.r, 6.5, ARMS.rocket, 5 * k);
+  }
+  // the rotary cannon's rounds: ONE small light where the stream lands
+  {
+    let n = 0, x = 0, y = 0, z = 0;
+    for (const s of list.shots) if (s.kind === 'rotary' && s.age >= 0.09 && s.age < 0.2) { x += s.x1; y += s.h1; z += s.y1; n++; }
+    if (n) rig.flash(x / n, y / n + 0.5, z / n, 4.5, ARMS.rotary, safe ? 3 : 5);
   }
   // rockets in flight: ONE light at their middle, however many are in the air
   let n = 0, x = 0, y = 0, z = 0;

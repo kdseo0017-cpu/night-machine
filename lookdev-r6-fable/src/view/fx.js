@@ -145,14 +145,14 @@ function glowMaterial() {
     uniforms: sharedUniforms('uCamRight', 'uCamUp', 'uCamFwd'),
     vertexShader: /* glsl */ `
       attribute vec4 iA; // centre, length (or size)
-      attribute vec4 iB; // colour, shape: 0 soft disc, 1 streak, 2 muzzle flame, 3 ring
+      attribute vec4 iB; // colour, shape: 0 soft disc, 1 streak, 2 muzzle flame, 3 ring, 4 beam (a streak with hard ends)
       attribute vec4 iC; // axis (streak, flame), width
       ${CAM}
       varying vec2 vUv; varying vec4 vCol;
       void main() {
         vec2 q = position.xy;
         vec3 wp;
-        if (iB.a > 0.5 && iB.a < 2.5) {
+        if ((iB.a > 0.5 && iB.a < 2.5) || iB.a > 3.5) {
           vec3 ax = normalize(iC.xyz);
           vec3 side = cross(ax, uCamFwd);
           side = length(side) < 1e-4 ? uCamRight : normalize(side);
@@ -175,7 +175,8 @@ function glowMaterial() {
           float jets = smoothstep(0.1, 0.0, abs(x - 0.14 - abs(y) * 0.25)) * smoothstep(0.95, 0.2, abs(y));
           float root = exp(-((x - 0.1) * (x - 0.1) * 60.0 + y * y * 10.0));
           k = tongue * (1.6 - x) + jets * 0.9 + root * 2.0;
-        } else { float d = length(vUv); k = exp(-(d - 0.82) * (d - 0.82) * 180.0); }
+        } else if (s < 3.5) { float d = length(vUv); k = exp(-(d - 0.82) * (d - 0.82) * 180.0); }
+        else { float y = 1.0 - abs(vUv.y); k = y * y * y; }
         gl_FragColor = vec4(vCol.rgb * k, 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -341,6 +342,7 @@ export class Fx {
 
     // ---- tracers and where they land
     for (const s of list.shots) {
+      if (s.kind === 'rotary') continue; // the rotary cannon draws its own stream (weapons.js)
       const life = 0.07;
       const dx = s.x1 - s.x0, dy = s.h1 - s.h0, dz = s.y1 - s.y0, len = Math.hypot(dx, dy, dz) || 1, big = s.kind === 'turret';
       if (s.age < life) {
