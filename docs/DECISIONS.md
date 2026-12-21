@@ -4,7 +4,7 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 
 ## 2026-12-18 — concept
 - Target: PC first (Steam), English-speaking market.
-- The base is a moving machine (a tracked land vehicle). Its engine draws power. Generator at the heart; its output splits three ways: **engine / home / defense**.
+- The base is a moving machine (a tracked land vehicle). Its engine draws power. Generator at the heart; its output splits three ways: **engine / home / defense**. *(Refined 2026-12-21: the tracks are track pods at the machine's corners, not long side tracks. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
 - Endless-night tone. Outside the machine is always dangerous. No scheduled day/night combat. *(2026-12-19: the moon still turns once every 24 hours, so there is a day, but it stays dim and overcast, in line with the director's 12-18 concept of darkness and a weak day. See the 2026-12-19 dark era lore.)*
 - Raids are random, in the style of a storyteller that alternates tension and rest. **Every raid is announced by an alarm before contact.** (Surprise contact is deferred to later events.)
 - Real time with pause and orders. No direct character control.
@@ -108,7 +108,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — the MVP has no outdoor activity.**
   - Mining, farming and gathering all happen inside the machine.
   - Efficiency multipliers such as "moving gives 1.5×" are rejected.
-- **Decided — continuous terrain from the start.** It is computed from the seed and coordinates, and only changed tiles are saved. The MVP world is a long forward-only strip of limited width: flat ground with rock obstacles, and a color that shifts with distance.
+- **Decided — continuous terrain from the start.** It is computed from the seed and coordinates, and only changed tiles are saved. The MVP world is a long forward-only strip of limited width: flat ground with rock obstacles, and a color that shifts with distance. *(2026-12-21: the MVP still runs forward only; after the MVP the travel direction follows the destination on the map. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
 - **Decided — the drill mines endlessly while anchored (no depletion).** *(Refined 2026-12-20: otters work the drill and it draws power while it runs; in the MVP it mines one thing at a time, fuel ore or materials, as the player chooses. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 - **Decided — a simple dark era in the MVP.**
   - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)*
@@ -126,7 +126,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 ### Leaning (not final)
 - Otters carry personal arms. This is the director's preference and is still being discussed. *(Decided later the same day. See "2026-12-19 (later) — armed otters, turrets on their own, working title".)*
 - Moving turrets during combat is allowed. A turret is off while it moves; the trade is one turret's and one otter's firepower for strength where monsters gather.
-- Expansion: each support (wheel) adds a square open steel deck block (7×7 to 10×10). Building happens only on decks, and the machine grows only while anchored.
+- Expansion: each support (wheel) adds a square open steel deck block (7×7 to 10×10). Building happens only on decks, and the machine grows only while anchored. *(Decided 2026-12-21: the machine is built from identical square modules, open steel decks added from materials while anchored, and it starts with one. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
 - Separate domestic and combat screens.
 
 ### Open
@@ -261,7 +261,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — no roof system in the MVP.** A room closed by intact walls and doors counts as roofed and indoors. Revisit with heritage question 8 or climate control.
 - **Decided — a door closes 0.6 s after an otter passes** (inside the decided 0.5–0.8 s). The value goes into the config when otter movement is built.
 - **Decided — every passable tile costs the same to cross for now.** Whether doors or rubble slow movers is decided with indoor-defense tuning, when it starts to matter. (The old game used door ×0.7 and built floor ×1.1.)
-- **Decided — the starting layout and map size are decided with heritage question 6 (rooms and storage),** before the domestic systems and the 7-day gate need them. Until then, tests use the monster lab's 9×9 deck.
+- **Decided — the starting layout and map size are decided with heritage question 6 (rooms and storage),** before the domestic systems and the 7-day gate need them. Until then, tests use the monster lab's 9×9 deck. *(2026-12-21: the start is one module; the module's size is still open. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
 - **Decided — how monsters move on the grid is decided with monster behavior tuning.** *(Changed 2026-12-20: decided — 8 directions on the grid, with a flow field. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
 - **Decided — the four readings from the PR #1 review (MAP-R11 to MAP-R14).**
   - A door's lock and its open/closed state are independent.
@@ -316,12 +316,12 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Decided — the MVP monster fits inside one tile, about the size of an otter.** Its drawing matches its one-tile footprint in the simulation.
   - Reason (director): this monster will likely be the game's most basic enemy, so it starts small. A crowd of them reads as pressure, and larger monsters added later can stand clearly apart.
   - Medium and large monsters, with footprints larger than one tile, come later. Not in the MVP.
-- **Open — the monster's look.** The current insect-like design is a rough placeholder and may change. *(Changed 2026-12-20: `docs/ART_DIRECTION.md` sets the direction — sharp, irregular, angular dark polyhedra with small glowing points; the size stays one tile. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
+- **Open — the monster's look.** The current insect-like design is a rough placeholder and may change. *(Changed 2026-12-20: `docs/ART_DIRECTION.md` sets the direction — sharp, irregular, angular dark polyhedra with small glowing points; the size stays one tile. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)* *(Changed 2026-12-21: a physical, asymmetric, angular shard creature; ghost-like formless shapes are kept for later. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
 
 ### Light tiers
 - **Name — the light era** is every part of the cycle outside the dark era. It has day and night, since the moon turns once every 24 hours.
 - **Decided — three light tiers.** They set how each period looks; they change no game rule.
-  - Light era, day: dim, overcast natural light over a grey-brown waste. Rooms are lit in peacetime. *(Refined 2026-12-20: a thin sun — the sky stays overcast and dim, but a weak sun from one side gives soft shadows and light on bevelled edges. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
+  - Light era, day: dim, overcast natural light over a grey-brown waste. Rooms are lit in peacetime. *(Refined 2026-12-20: a thin sun — the sky stays overcast and dim, but a weak sun from one side gives soft shadows and light on bevelled edges. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)* *(Refined 2026-12-21: not a dead waste — sparse low grass and moss, traces of hardy life. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
   - Light era, night: a deep navy black, almost black, with a faint glow reflected from the parent planet. Searchlights and muzzle flashes reach far and sharp. During a raid (lever down), the rooms inside are dark and only the generator glows. *(Changed 2026-12-20: during a raid the rooms are on cold blue-grey emergency light, and the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed later on 2026-12-20: the parent planet's glow is almost invisible; outside is a clean, near-pure black. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
   - Dark era: pure black (#000000). Light is eaten by the dark a few tiles out. The machine is running with the lever up, so its rooms are lit and warm. *(Changed 2026-12-20: not pure black but a very dark matte grey, over which a "shallow gaze" now and then passes for an instant. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
   - Director's summary: "pure black + light that gets eaten + a warm base." *(Changed 2026-12-20: the dark era is now a very dark matte grey, not pure black; the eaten light and the warm base stay. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
@@ -597,7 +597,7 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
   - Reason (from ops' proposal): the colony clock is frozen during a raid, so a device left on would produce nothing and only slow the turrets. The lever rule stays one line.
   - Rejected: (b) switching off, in a set order, only as much as the defense needs; (c) a per-device "keep on in combat" switch.
   - The power cap's reason that "what is left on at home changes the defense's firepower" no longer holds. The defense's strength comes from the generator's upgrades against the number of turrets.
-- **Decided — the base does not black out in combat (director).** Peacetime rooms are lit warm yellow. When the lever goes down they change to cold blue-grey emergency light over the steel interior, and the heart generator and orange power lines glow, in the tone of Aliens: Dark Descent and Frostpunk.
+- **Decided — the base does not black out in combat (director).** Peacetime rooms are lit warm yellow. When the lever goes down they change to cold blue-grey emergency light over the steel interior, and the heart generator and orange power lines glow, in the tone of Aliens: Dark Descent and Frostpunk. *(Refined 2026-12-21: the emergency light is dim, in narrow blue-grey pools, about 6–8% of the day-peace room brightness. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
   - Reason (director): naval combat information centres use blue or blue-grey combat lighting to cut glare on screens and raise tension. Warm yellow turning to cold blue-grey steel with a burning orange heart and power lines is a sharp contrast, and it suits an old diesel-and-coal steel fortress.
   - This replaces "the rooms go dark" in hook 2, after a raid until the lever is raised, and in the night light tier.
   - *Claude's handling (for testing):* the rooms change one by one, from the farthest toward the heart, over about 2 s; turret power arrives at once, without waiting for the change; the emergency lights are for looks and draw no power.
@@ -655,7 +655,7 @@ Answers given after look-dev round 3 and question ⑥-6, and the director's art 
 - *Claude's reading (not stated by the director):*
   - This document sets how things look in look-dev and in the later art overhaul; the MVP game keeps minimal graphics.
   - The room-light dimming applies whenever home power is short, not only in the dark era; while the lever is down the rooms are on emergency light instead.
-  - The draft allowed a little wet shine at monster joints and eyes; the later "fully matte" wins, and only small glowing eyes stay.
+  - The draft allowed a little wet shine at monster joints and eyes; the later "fully matte" wins, and only small glowing eyes stay. *(Changed 2026-12-21: faint glints on a few sharp ridges are now allowed for monsters. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
 
 ### Night and dark-era looks
 - **Decided — light-era night: the parent planet's glow is almost invisible (director).** Outside is a clean, healthy, near-pure black, like a country night with no street lamps: no noise. Searchlights, muzzle flashes, explosions and lit dust stand out at full sharpness in it. Starting colour about #010204, down from #04070D.
@@ -677,7 +677,7 @@ Answers given after look-dev round 3 and question ⑥-6, and the director's art 
   - Ops' recommendations, not decided: drag selection of several otters in combat, and no single "everyone back" button (lab round 4); building starts by clicking the spot, with a hotkey.
 
 ### Look-dev round 4
-- **Decided — look-dev round 4 is built by Fable's entry's worker on its round-3 code, following `docs/ART_DIRECTION.md` (director).** Ops writes the brief and shows it to the director before it is sent.
+- **Decided — look-dev round 4 is built by Fable's entry's worker on its round-3 code, following `docs/ART_DIRECTION.md` (director).** Ops writes the brief and shows it to the director before it is sent. *(Result and round 5: See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
 
 - Next to ask: how the drill splits its output between fuel ore and materials; the restart tool (the auxiliary generator is still open). *(Answered 2026-12-20. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 
@@ -720,5 +720,77 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
 - Running out of fuel while running in the light era: the machine stops, anchors and mines; whether the 5-s anchoring burns fuel.
 - What generator upgrades raise (output, fuel efficiency).
 - The "power %" figures on screen for home and the drill.
+
+- Next in the combat-frame order: checking the v2.0 sight rules against the decisions so far.
+
+## 2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5
+
+The director's answers after look-dev round 4, given after a conversation with an outside assistant about the art and the machine's movement. Ops judged that conversation; points from it are marked "outside assistant".
+
+### Modules
+- **Decided — the machine is built from identical square modules (director).** A module is an open steel deck; it brings no walls. The player builds walls, doors and rooms on it, as before.
+  - New modules are built from materials while the machine is anchored, and attached to it.
+  - Every module has the same size. The size is open (balance); the director's sense was about 10 × 10.
+  - A module has no set purpose. What it is for depends on how the player uses the space after it is attached.
+  - This settles the 2026-12-19 leaning "each support (wheel) adds a square open steel deck block".
+- **Decided — an attached module belongs to the machine for good; joints never break (director).** Breakable joints would make the game too hardcore.
+- **Decided — the game starts with one module, and a second module becomes possible fairly early (director).** The director had first leaned toward two, since a 3 × 3 heart leaves one module cramped even at about 10 × 10. The size is balance work for later.
+- **Decided — a new module may touch the machine along as little as one tile of edge; corner-only (diagonal) contact does not count (ops' option (a), director).**
+  - Ops' notes: one-tile necks are allowed, and outlines can turn jagged, adding wall faces for monsters to strike. That is the player's choice.
+  - Not chosen: (b) a full side must meet; (c) half-offset snapping, as in brickwork (outside assistant).
+
+### Movement
+- **Decided — the MVP runs forward only (director).** The 2026-12-19 forward-only strip stays.
+- **Decided — after the MVP, the travel direction follows the destination on the map (director).**
+- **Leaning (ops and the outside assistant; not answered yet) — the machine never rotates.** Its grid stays fixed to the world's grid, and a change of direction is a crab-walk. The grid rules (one monster per tile, strikes from the four facing tiles, wall-top turrets, per-tile sight, the 8-direction flow field) all assume the two grids match.
+  - Open: where a change of direction shows. (a) Only on the map screen, while the machine always runs forward on screen, as Factorio's space platforms do; (b) forward, with sideways crab steps inside the strip, to dodge rocks or pick where to anchor; (c) free 360° travel.
+  - *Claude's handling:* the look-dev draw list carries a travel-direction value now, so the later options need no rework.
+- **Decided — the machine moves on corner track pods (ops' option A, director).** Chunky track units sit at the machine's corners and stick out a little past the outline. They replace the long side tracks used in look-dev so far.
+  - Real-world references: NASA's crawler-transporter (a tracked truck at each corner, levelled by jacks at the corners) and self-propelled modular transporters (identical modules coupled together, each axle steered through 360°).
+  - Ops' note: from straight above, motion is sold by the world, not by the wheels: ground and rocks passing, ruts left behind, dust and exhaust trailing. The pods say what the machine is.
+  - *Claude's handling (for testing):* pods sit on the exposed corners of the outline, and each leaves a pair of ruts. During the 5-s anchoring, hydraulic jacks at the corners press down and the hull lifts slightly.
+  - Not chosen: outrigger legs, an air cushion, screw drums, hidden tracks with ground signals only, dragline-style walking shoes.
+
+### Ground and room lights
+- **Decided — the start terrain is not a dead waste (director).** The grey-brown waste carries sparse traces of hardy, post-apocalyptic life: low grass and moss. It stays in the hostile-world grammar (chunky, matte, very low saturation) and never outshines the base.
+  - Ops' note: round 4's ground, neutral grey with a dark crack network, had drifted from the decided grey-brown. Its cracked rock is kept as a candidate for a later terrain theme.
+  - More terrain themes come after the look is frozen and ported (ops' recommendation, with the outside assistant).
+- **Decided — rooms light up by themselves; there are no placeable lamps (ops' recommendation, director).**
+  - The light is a strip along the top inner edge of each room's walls. It reads as built in, like a base load that comes with making a room (director).
+  - Reasons (from ops' proposal): darkness has no rule effect in the MVP, so placing lamps would be a chore with no choice in it; room lights that dim with home power work as a gauge only if every room is lit; the lever scene's room-by-room change needs every room lit.
+  - *Claude's reading:* a room is a space closed by walls and doors, as already decided, so open deck outside rooms gets no strip.
+  - Open: whether lighting draws base power per tile, as climate control did in the old mobile game. To be asked with the generator, fuel and power details.
+- **Decided — night raid rooms are dim: narrow blue-grey pools of emergency light, about 6–8% of the day-peace room brightness on average (ops' option (b), director).** Round 4 measured 13%, an even wash that did not read as combat when seen alone. The heart and the orange power lines stand out from the dark. Walls and key furniture stay readable where the pools reach, so "no black crush" still holds.
+
+### Monster look
+- **Decided — the basic monster is a physical, asymmetric, angular shard creature (director, accepting the outside assistant's proposal).**
+  - It behaves like an insect swarm: it beats on walls, clings to the running hull and bursts when hit. Its look comes from something foreign instead: a broken slate or obsidian body, asymmetric and spiky, with three to five bent spikes or claws of different lengths, and no tidy head, thorax, abdomen and six legs.
+  - It is matte charcoal and dark brown, with faint glints on only a few sharp ridges, so a searchlight or a blast makes a whole crowd flash at once. Small glowing eye points stay.
+  - Movement: jerky, stop-motion tics. It pauses, snaps to a new angle and darts, and its strikes against walls tremble.
+  - Death: it crumbles into a few angular fragments and a puff of black ash that takes the light. No body fluids.
+  - The size stays within one tile.
+  - Reasons (from the outside assistant): a solid body keeps the feel of walls being beaten and of mortar blasts; it keeps the two darks apart, since the light era's enemy can be shot and the dark era's cannot; it fits the hostile-world grammar; and opaque instances stay light for 200 monsters.
+  - Ghost-like formless shapes are kept for later: presences in the dark era, and a special mid- or late-game variant.
+  - This replaces the insect-like placeholder and relaxes "fully matte" for monsters, which may now show faint ridge glints.
+  - Open: where the monsters come from, native life or remnants of the parent planet's superintelligence. The answer tips the look toward shell and bone, or toward black mineral and artificial debris. *Claude's reading:* the slate and obsidian description leans mineral for now.
+
+### Look-dev round 4 result
+- Round 4: branch `claude/lookdev-r4-fable`, commit 3c4d198.
+- Ops' check:
+  - All 15 scenes re-rendered pixel-identical to the committed stills, with no outside requests.
+  - Exactly 200 monsters with `count=200`. At 200 monsters: 53 draw calls, 6 scene lights, 2 shadow lights.
+  - The root `npm run check` passes.
+- The director: far less of the generic AI look than before.
+  - The ground is too alien and grotesque for a start terrain.
+  - There are too many lamps, and they look placed.
+  - Peacetime and combat room light are hard to tell apart when each is seen alone, though clear side by side.
+- Frame rate on the director's low-end PC: not measured yet.
+
+### Look-dev round 5
+- **Decided — look-dev round 5 is built by Fable's entry's worker on the round-4 code, covering both the first- and second-priority lists (director).** Ops writes the brief and shows it to the director before it is sent.
+  - First priority: the start terrain, room light strips, night room brightness, softer searchlight cones, the new monster, corner track pods with ruts and passing rocks, and walls that read chunky from straight above.
+  - Second priority: a one-module start scene with a second module attached by one tile, an anchoring scene with corner jacks, a stronger mortar, gear rack and breach, small fixes, and tilt comparison buttons.
+  - *Claude's handling (for testing):* a searchlight with no target is off; the one-module scene uses a 12 × 12 module, a look-dev value only.
+- Still open: the director's view on a slight camera tilt (the outside assistant suggested 75–82°), and the frame-rate measurement.
 
 - Next in the combat-frame order: checking the v2.0 sight rules against the decisions so far.

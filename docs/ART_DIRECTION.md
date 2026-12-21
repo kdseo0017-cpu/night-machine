@@ -1,8 +1,9 @@
-# Art direction (v0.1, 2026-12-20)
+# Art direction (v0.2, 2026-12-21)
 
 The top-level visual grammar of Night Machine. Look-dev briefs and all later art work follow it.
 
 - The director wrote the draft with an outside assistant. v0.1 is that draft in English, with the director's answers of 2026-12-20 and Claude's edits. Claude's edits are marked *[Claude's edit]*; values Claude set for testing are marked *[Claude, for testing]*.
+- v0.2 (2026-12-21) adds the director's answers after look-dev round 4: traces of life on the start terrain, room light strips, dim emergency light, the basic monster's look and corner track pods. The matching entry in `docs/DECISIONS.md` is "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".
 - Game rules are decided in `docs/DECISIONS.md`. This document decides how things look. Where the two disagree, the rules win and this document is fixed.
 - *[Claude's reading]* This is the standard for look-dev and for the later art overhaul. The MVP game itself keeps minimal graphics ("2026-12-18 — concept" in `docs/DECISIONS.md`).
 - Reference pictures are in `docs/art/ref/` (section 7).
@@ -26,7 +27,7 @@ Every 3D object on screen belongs to one of two camps, without exception. Everyt
 - **Hostile world (waste and monsters):** sharply broken, angular bedrock and fracture faces, fully matte (very high roughness), deep shadow in the cracks, extremely low saturation.
 
 ### Settler camp (the whole base)
-- **Includes:** otters; indoor furniture such as beds, crops and crates; floor tiles; outer wall blocks; doors; tracks; the heart generator; power lines; basic turrets; the mortar; firing steps.
+- **Includes:** otters; indoor furniture such as beds, crops and crates; floor tiles; outer wall blocks; doors; corner track pods; room light strips; the heart generator; power lines; basic turrets; the mortar; firing steps.
 - **Shape:** simple, thick, rounded chunky polygons. Every right-angled edge carries a thick bevel (chamfer). Blunt, sturdy silhouettes, like toys or crafted miniatures.
 - **Bevel rule** (director, 2026-12-20): the bevel radius is one fixed size in world units, the same for every settler object, not a share of the object's size.
   - Radius 0.05–0.07 tile; start at 0.07 *[Claude, for testing]*: at about 36 pixels per tile on a 1080p screen, smaller bevels shrink below 2 pixels and their highlights blur or flicker.
@@ -36,16 +37,36 @@ Every 3D object on screen belongs to one of two camps, without exception. Everyt
 - **Surface:** clean colour fields with suppressed noise and large divisions of surface. No hairline cracks and no busy photo-real stains. Materials differ through roughness, metalness and the reflection on bevelled edges, not through pixel noise.
 - **Colour:** lively, clear colour fields: warm wood, vivid crop green, bedding colours, clean lab tiles, plus heavy but orderly steel, brass and the orange core.
 - **Role:** the one tidy, warm, man-made order to be protected in the dark and the hostile world.
+- **Corner track pods** (director, 2026-12-21): the machine moves on chunky track units at the corners of its outline, not on long side tracks. Each pod sticks out a little past the outline, on a round mount, with thick bevelled track plates that roll as the machine runs. While the machine anchors (5 s), hydraulic jacks at the corners press down and the hull lifts slightly *[Claude, for testing]*.
+- **Room light strips** (director, 2026-12-21): room light comes from a slim strip along the top inner edge of each room's walls, built in rather than placed. No lamp fixtures or bulbs are dotted over the rooms. The strip is warm in peacetime, dims with home power (3.4), and turns dim blue-grey when the lever goes down.
 - Reference: chunky bevelled wall blocks with clear joints, crates with a deep X cut, hydroponic crops in clustered beads, round otters (`r3_wip_day_preview.webp`). *[Claude's edit: the draft pointed to "the first image"; that picture is now in the repository and described here in words.]*
 
 ### Hostile world (environment and monsters)
-- **Includes:** the waste ground, rocks and craters, any outside terrain features and obstacles added later, every monster.
+- **Includes:** the waste ground, rocks and craters, low grass and moss, any outside terrain features and obstacles added later, every monster.
 - **Shape:** sharp, irregular, angular rough polygons. Sharp ridges, asymmetric fracture faces, crumpled polyhedra, pointed spikes and claws.
 - **Surface:** heavy, rough rock and chitin. Coarse relief and deep shading, a matte, dry feel (high roughness).
   - *[Claude's edit]* The draft allowed a little wet shine at monster joints and eyes. The director's later "fully matte" wins: no shine. Small glowing points (eyes) stay, because they are light, not surface shine.
+  - *(Changed 2026-12-21, director: monsters may show faint glints on a few sharp ridges, never wet shine. The ground stays fully matte.)*
 - **Colour:** extremely low saturation: neutral greys, dark browns, dark blue-greys. Ash-grey waste, obsidian and dark mud tones. The background never outshines the base's colours.
+  - Traces of hardy life (director, 2026-12-21): low grass and moss in desaturated olive and khaki, sparse, never brighter or more saturated than the base.
 - **Role:** the rough, alien wild and chaos that presses on the base and tries to eat into it.
 - *[Claude's edit]* This sets the direction of the monster's look, which `docs/DECISIONS.md` left open; the MVP monster stays one tile, about the size of an otter.
+
+### Start terrain (director, 2026-12-21)
+- Not a dead waste: a grey-brown waste with sparse traces of hardy, post-apocalyptic life, low grass and moss.
+- Grass and moss follow the hostile-world grammar: big chunky clumps and patches at the base's detail size, never fine photo-real blades; matte; desaturated.
+- Wide, shallow rock steps and sparse, big angular rocks. No network of dark cracks or outlines: it fights the wall joints and drowns the base.
+- Separate the ground from the base by warmth and value, not saturation: the steel is a cool, lighter grey; the ground a darker, warmer grey-brown.
+- The passing rocks are what tells the eye the machine is moving (3.2), so they must read clearly against the ground.
+- *[Claude's edit]* Round 4's cracked rock ground is kept as a candidate for a later terrain theme.
+
+### The basic monster (director, 2026-12-21)
+- A physical, asymmetric, angular shard creature. It acts like an insect swarm (beats on walls, clings to the hull, bursts when hit), but looks like something foreign.
+- Body: a broken slate or obsidian shape, asymmetric and spiky, with three to five bent spikes or claws of different lengths. No tidy head, thorax, abdomen and six legs.
+- Surface: matte charcoal and dark brown; faint glints on only a few sharp ridges, so a searchlight sweep or a blast makes a whole crowd flash at once. Small glowing eye points.
+- Motion: jerky, stop-motion tics: a pause, a snap to a new angle, a dart. Strikes against walls tremble.
+- Death: it crumbles into a few angular fragments and a puff of black ash that takes the light. No body fluids.
+- Solid, never translucent or ghostly. Ghost-like formless shapes are kept for later: dark-era presences and a special variant.
 
 **Unity check:** turrets, outer walls and tracks must not be pulled toward the waste's style (rough, dirty, photo-real). Outer walls and tracks are also built from big bevelled blocks and thick track plates, so they look like parts from the same diorama set as the beds, crops and otters.
 
@@ -63,6 +84,7 @@ What makes simple polygons read as a high-end miniature rather than budget low-p
 The four kinds of moving media below must not be drawn as plain transparent round sprites that ignore light (unlit). They react directly to the colour, direction and falloff of real-time lights: searchlights, muzzle flashes, explosion light, headlights and sunlight.
 
 - **Muzzle dust and gun smoke.** When a turret, an otter or the mortar fires, 3D volume puffs (low-poly cloud lumps or soft particles with spherical normals) burst in front of the muzzle and under the turret. At the moment of the muzzle flash (0.08–0.15 s) the inside of the smoke glows strongly orange and white-yellow by forward scattering. When the flash dies, the smoke takes only the faint light of nearby searchlights or emergency lights and scatters into the dark.
+- **Ruts and passing ground** (2026-12-21). From straight above, motion is sold by the world, not by the wheels. Each corner pod leaves a pair of ruts that stay in the ground and fall behind; rocks and grass patches pass by; dust and exhaust trail back.
 - **Swarm and track dust.** When the swarm closes in or beats on the walls, and when the machine runs (dark era, night chase), a low layer of dust hugs the ground. The key effect: almost invisible in the dark, but the dust that a searchlight cone or an explosion flash sweeps over rises up in full 3D brightness and wraps the monsters' silhouettes.
 - **Lit debris and cooling embers.** When a mortar shell lands or a wall is wrecked, angular 3D fragments fly in arcs and bounce on the ground. Each fragment has real face normals, so it flashes as it turns in the explosion light and searchlights. Hot fragments fade their glow over the first 0.4–0.8 s along black-body colours (white-yellow → orange → dark red → cooled ash grey).
 - **Exhaust smoke and core haze.** The exhaust smoke at the rear and the heat haze above the heart generator take rim light from room lights, headlights and explosions, so they keep their volume. *[Claude's edit: the draft said "the south exhaust"; directions here follow the machine (front, rear), not a test map.]*
@@ -81,6 +103,7 @@ The dark era's headlights and the night raid's searchlights are not drawn as fla
 **Light era, night (raids): healthy pitch black** (director, 2026-12-20).
 - Outside: near-pure black. The parent planet's glow is almost invisible (start about `#010204`). The darkness is clean and physical, like a country night with no street lamps: no noise, no grain. Inside that clean dark, searchlights, muzzle flashes, explosion light and lit dust burst out at full sharpness. Monsters outside a light show only as their small glowing eyes and the dust they raise into the light. Reference: the outside of `r3_wip_night_contrast.png`.
 - Inside, when the lever goes down: the rooms change from warm light to cold blue-grey CIC emergency light, with the heart generator and the orange power lines burning. No black crush: a room on emergency light must still show its walls, its layout and its key furniture silhouettes. *[Claude's edit: in the reference picture the west rooms are pure black; that part is not the target.]*
+- **The emergency light is dim** (director, 2026-12-21): narrow blue-grey pools from the room light strips, about 6–8% of the day-peace room brightness on average (round 4 had an even 13%). Room centres fall dark; the heart and the orange power lines stand out like veins. The layout and key furniture stay readable where the pools reach. Seen alone, one frame must read as combat at once.
 - The rooms change one by one, from the farthest toward the heart, over about 2 s *[Claude, for testing; recorded in `docs/DECISIONS.md`]*.
 - The drama: the complementary contrast of the cold steel CIC interior and the hot orange power lines, and the extreme light and shadow of the fight at the outer wall.
 
@@ -139,6 +162,9 @@ Signs that show play information in the world, such as the placement preview (wa
 - **No dead day or dead dark-era interior:** the day must not look dusk-dark, and the dark-era interior must not die grey like an abandoned warehouse.
 - **No noise at night, no TV static in the dark era:** the night is clean black; the dark era's strangeness is the passing sheen, not a noise filter. *[Claude's edit, from the director's answers.]*
 - **No 2D shortcuts:** no pre-drawn 2D pictures stuck on boards, and no shadows or light painted over in 2D.
+- **No lamp fixtures dotted over the rooms** (2026-12-21): room light comes from the built-in strips.
+- **No dead or busy start terrain** (2026-12-21): sparse traces of life, and no network of dark cracks.
+- **No tidy insects** (2026-12-21): the basic monster is an asymmetric shard creature, not a six-legged bug.
 
 ## 7. Reference pictures (`docs/art/ref/`)
 
