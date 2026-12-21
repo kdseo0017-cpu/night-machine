@@ -109,7 +109,7 @@ export class LightRig {
         _c.r * ROOM.warmFill * warm + E.r * ROOM.emergencyFill * em,
         _c.g * ROOM.warmFill * warm + E.g * ROOM.emergencyFill * em,
         _c.b * ROOM.warmFill * warm + E.b * ROOM.emergencyFill * em,
-        0,
+        1 - (1 - ROOM.emergencySpill) * em, // emergency strips sit low inside the walls: little of their light gets out
       );
       const sw = ROOM.stripWarm * warm, se = ROOM.stripEmergency * em;
       this.lampGlow[r.index].set(_c.r * sw + E.r * se, _c.g * sw + E.g * se, _c.b * sw + E.b * se);
@@ -205,7 +205,7 @@ export class LightRig {
       for (let i = 0; i < M.pods.length && i < 6; i++) { const p = M.pods[i]; this.flash(p.cx - p.sx * 0.9 - M.dir.x * (POD.len / 2 + 0.4), 1.2, p.cy - M.dir.y * (POD.len / 2 + 0.4), 6, _c, k); }
     }
     // the dust that hangs in a breach is lit by the room behind it
-    for (const b of info.rubble) if (b.room) { const g = this.lampGlow[b.room]; this.flash(b.x - b.ox * 0.6, 0.9, b.z - b.oz * 0.6, 4.5, _c.setRGB(g.x, g.y, g.z), 2.2); }
+    for (const b of info.rubble) if (b.room) { const g = this.lampGlow[b.room]; this.flash(b.x - b.ox * 0.6, 0.9, b.z - b.oz * 0.6, 4.5, _c.setRGB(g.x, g.y, g.z), 4.0); }
     if (info.gen) this.flash(info.gen.x, 1.0, info.gen.z, 3.2, GEN.color, 1.6 * this.genGlow);
     shared.uFlashN.value = this.flashN;
     shared.uGlowN.value = this.glowN;

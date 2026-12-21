@@ -32,7 +32,7 @@ export const TIER = {
   dark: {
     exposure: 1.0,
     floor: [0, 0, 0],
-    hemiSky: C('#9fb0cc', 0.86), hemiGround: C('#565d6a', 0.22), // little light from below: rocks and steps keep dark flanks, so they show as they pass
+    hemiSky: C('#98aed6', 1.0), hemiGround: C('#545d6e', 0.24), // little light from below: rocks and steps keep dark flanks, so they show as they pass
     sun: null, sunDir: [0, 1, 0],
     skyIn: 0.3,
     spill: 1,
@@ -47,8 +47,8 @@ export const ROOM = {
   emergency: C('#86a4cc'), // combat: cold blue-grey emergency light (draws no power)
   warmLamp: 3.7, warmFill: 0.95,
   // emergency light is dim (round 5): narrow blue-grey pools along the walls, the middle of a room stays dark
-  emergencyLamp: 5.4, emergencyFill: 0.085, emergencyNarrow: 1.5,
-  stripWarm: 1.7, stripEmergency: 0.8, // how bright the strip itself glows
+  emergencyLamp: 5.4, emergencyFill: 0.085, emergencyNarrow: 1.5, emergencySpill: 0.3,
+  stripWarm: 1.7, stripEmergency: 0.42, // how bright the strip itself glows (emergency: dim, so the orange power lines lead)
   dimFloor: 0.64, // strip level left at home power 0 %; measured on the picture the rooms then keep about 37 % of their brightness
   dimNarrow: 0.3, // how much the light tightens toward the walls when starved (exponent 1 -> 1.55)
   // per room accent: the colour of its strips when warm (so farm, lab and kitchen read apart)

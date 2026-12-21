@@ -32,7 +32,7 @@ export const shared = {
   uMapRect: { value: new THREE.Vector4(0, 0, 1, 1) }, // x0, z0, 1 / width, 1 / depth
   uGenRect: { value: new THREE.Vector4(0, 0, 1, 1) },
   uRoomA: { value: v4s(MAX_ROOM) }, // lamp colour x level, a = how much the pool is narrowed
-  uRoomB: { value: v4s(MAX_ROOM) }, // soft fill colour x level
+  uRoomB: { value: v4s(MAX_ROOM) }, // soft fill colour x level, a = how much of this room's light shows outside the hull
   uGenCol: { value: new THREE.Vector3() },
   uSkyIn: { value: 1 }, // share of the sky light that reaches a room floor
   uSpill: { value: 1 }, // how much of the rooms' light shows outside the hull (little under the sun)
@@ -194,7 +194,8 @@ const FRAG_LIGHT = /* glsl */ `
     vec2 nmD = nmRm.gb * 2.0 - 1.0;
     vec3 nmLw = vec3( nmD.x, sqrt( max( 0.0, 1.0 - dot( nmD, nmD ) ) ), nmD.y );
     nmL.direction = normalize( ( viewMatrix * vec4( nmLw, 0.0 ) ).xyz );
-    nmL.color = nmA.rgb * pow( nmRm.r * nmRm.r, nmA.a ) * mix( uSpill, 1.0, smoothstep( 0.0, 0.4, nmRm.a ) );
+    float nmSp = uSpill * mix( uRoomB[ nmRi ].a, uRoomB[ nmRj ].a, nmId.b );
+    nmL.color = nmA.rgb * pow( nmRm.r * nmRm.r, nmA.a ) * mix( nmSp, 1.0, smoothstep( 0.0, 0.4, nmRm.a ) );
     RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     vec4 nmG = texture2D( uGenMap, ( vNmW.xz + nmNw.xz * 0.3 - uGenRect.xy ) * uGenRect.zw );
     nmD = nmG.gb * 2.0 - 1.0;

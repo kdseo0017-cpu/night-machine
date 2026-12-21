@@ -1,6 +1,6 @@
 // Takes 1920x1080 screenshots of dist/index.html with headless Chromium (software WebGL: there is no GPU here).
 // usage: node tools/shoot.mjs "<query>=<file name>" ...     e.g.  "scene=night&t=12=night"
-//        node tools/shoot.mjs            (no arguments: the fifteen pictures of the brief)
+//        node tools/shoot.mjs            (no arguments: the twenty-six pictures of the brief)
 //        --out=<folder>   where the pictures go (default: screenshots/)
 //        --numbers=<file> also write the structure numbers of every picture as JSON
 //        --zoom=x,y,k     look at tile (x, y) k times closer (for checking models; not for the brief's pictures)
@@ -12,10 +12,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ALL = [
-  'scene=day&t=12=day', 'scene=night&t=12=night', 'scene=night&breach=1&t=12=night-breach', 'scene=night&count=200&t=12=night-200',
-  'scene=night&tilt=75&t=12=night-tilt75', 'scene=small&t=12=small', 'scene=placeA&t=12=placeA', 'scene=placeB&t=12=placeB',
+  'scene=day&t=12=day', 'scene=day&count=200&t=12=day-200', 'scene=night&t=12=night', 'scene=night&breach=1&t=12=night-breach',
+  'scene=night&count=200&t=12=night-200', 'scene=peace&t=12=peace', 'scene=placeA&t=12=placeA', 'scene=placeB&t=12=placeB',
   'scene=chase&t=12=chase', 'scene=dark&t=12=dark', 'scene=dark&home=40&t=12=dark-home40', 'scene=dark&stall=1&t=12=dark-stall',
-  'scene=lever&t=10.5=lever-before', 'scene=lever&t=12=lever-mid', 'scene=lever&t=14=lever-after',
+  'scene=dark&dir=45&t=12=dark-dir45', 'scene=lever&t=10.5=lever-before', 'scene=lever&t=12=lever-mid', 'scene=lever&t=14=lever-after',
+  'scene=day&life=0&t=12=life0', 'scene=day&life=1&t=12=life1', 'scene=day&life=2&t=12=life2', 'scene=day&ground=crack&t=12=ground-crack',
+  'scene=start&t=6=start', 'scene=start&attach=1&t=12=start-attach', 'scene=anchor&t=11.5=anchor-mid', 'scene=anchor&t=14.5=anchor-after',
+  'scene=night&tilt=80&t=12=night-tilt80', 'scene=night&tilt=70&t=12=night-tilt70',
 ];
 const flag = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || `--${name}=${fallback}`).slice(name.length + 3);
 const outDir = flag('out', resolve(root, 'screenshots'));
