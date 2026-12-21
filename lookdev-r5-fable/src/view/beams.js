@@ -2,7 +2,8 @@
 // One mesh, one draw call, up to four cones. Each cone is placed by the vertex shader straight from the shared
 // cone array (the same numbers that drive the real spot lamps), so the beam always starts at its lamp and
 // follows its target. The fragment shader walks the view ray through the cone and adds up the light the dust
-// in the air scatters back: it falls off with distance, fades softly at the cone's edge, and the dust drifts.
+// in the air scatters back: it falls off with distance, fades to nothing at the cone's edge, and the dust in it
+// flows on the wind and falls behind when the machine drives (in whatever direction it drives).
 import * as THREE from 'three';
 import { sharedUniforms, LIGHT_PARS, MAX_CONE } from './lit.js';
 import { GROUND_Y } from './dims.js';
@@ -27,7 +28,7 @@ export class Beams {
     const steps = quality === 'low' ? 6 : 10;
     this.material = new THREE.ShaderMaterial({
       name: 'beams',
-      uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uCamFwd', 'uTime'), uGain: { value: 1 }, uDrift: { value: 0 } },
+      uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uCamFwd', 'uTime'), uGain: { value: 1 }, uOff: { value: new THREE.Vector2() } },
       vertexShader: /* glsl */ `
         attribute float aCone;
         ${LIGHT_PARS}
@@ -45,7 +46,7 @@ export class Beams {
           gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uCamFwd; uniform float uTime; uniform float uGain; uniform float uDrift;
+        uniform vec3 uCamFwd; uniform float uTime; uniform float uGain; uniform vec2 uOff;
         ${LIGHT_PARS}
         varying vec3 vW; varying float vI;
         float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -72,11 +73,18 @@ export class Beams {
           if (t1 <= t0) discard;
           float dt = (t1 - t0) / float(${steps}), sum = 0.0;
           for (int k = 0; k < ${steps}; k++) {
-            vec3 p = vW + d * (t0 + (float(k) + 0.5) * dt), toL;
-            float att = nmConeAtt(p, i, toL);
-            // dust in the air: thicker near the ground, drifting slowly
-            vec3 q = p * vec3(0.55, 1.4, 0.55) + vec3(uTime * 0.05, -uTime * 0.02, uTime * 0.035 - uDrift * 0.55);
-            float dust = 0.55 + 0.9 * n3(q) * n3(q * 2.7 + 7.0);
+            vec3 p = vW + d * (t0 + (float(k) + 0.5) * dt);
+            // lit air, softer than the pool on the ground: brightest on the axis and fading to nothing at the
+            // edge (no rim to see), dying away with distance well before the lamp's reach, no hot spike at the lamp
+            vec3 v = p - apex;
+            float dl = max(length(v), 1e-3), cc = dot(v, ax) / dl;
+            float e = clamp((cc - uConeAxis[i].w) / (1.0 - uConeAxis[i].w), 0.0, 1.0);
+            float x = dl / uConeApex[i].w, win = clamp(1.0 - x * x * x, 0.0, 1.0);
+            float att = e * e * (3.0 - 2.0 * e) * win * win / max(pow(dl, uConeDecay), 0.7);
+            // dust in the air: it hangs in the world (so it falls behind a running machine), thicker near the
+            // ground, and drifts through the beam on the wind
+            vec3 q = (p + vec3(uOff.x, 0.0, uOff.y)) * vec3(0.55, 1.4, 0.55) + vec3(uTime * 0.22, -uTime * 0.04, uTime * 0.13);
+            float dust = 0.3 + 1.7 * n3(q) * n3(q * 2.7 + 7.0);
             sum += att * dust * (1.0 + 0.5 * smoothstep(1.2, ${GROUND_Y.toFixed(2)}, p.y));
           }
           gl_FragColor = vec4(uConeCol[i].rgb * sum * dt * uGain, 1.0);
@@ -92,7 +100,7 @@ export class Beams {
 
   sync(list, tier, coneN) {
     this.mesh.visible = coneN > 0 && tier.beam > 0;
-    this.material.uniforms.uGain.value = 0.045 * tier.beam;
-    this.material.uniforms.uDrift.value = list.machine.travel;
+    this.material.uniforms.uGain.value = 0.085 * tier.beam;
+    this.material.uniforms.uOff.value.set(list.machine.offset.x, list.machine.offset.y);
   }
 }

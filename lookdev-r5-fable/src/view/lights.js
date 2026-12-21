@@ -50,16 +50,16 @@ export class LightRig {
     this.lampGlow = Array.from({ length: MAX_ROOM }, () => new THREE.Vector3());
     this.devGlow = new Float32Array(MAX_ROOM);
     this.genGlow = 1;
-    this.cones = Array.from({ length: MAX_CONE }, () => ({ x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, reach: 1, def: null }));
+    this.cones = Array.from({ length: MAX_CONE }, () => ({ x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, reach: 1, level: 1, def: null }));
     this.coneN = 0;
     this.flashN = 0;
     this.glowN = 0;
   }
 
-  cone(x, y, z, tx, ty, tz, def) {
-    if (this.coneN >= MAX_CONE) return;
+  cone(x, y, z, tx, ty, tz, def, level) {
+    if (this.coneN >= MAX_CONE || level <= 0.01) return;
     const c = this.cones[this.coneN++];
-    c.x = x; c.y = y; c.z = z; c.tx = tx; c.ty = ty; c.tz = tz; c.def = def;
+    c.x = x; c.y = y; c.z = z; c.tx = tx; c.ty = ty; c.tz = tz; c.def = def; c.level = level;
     // a searchlight is focused on what it follows: its light ends a little behind the target
     c.reach = def.focus ? Math.min(def.range, Math.max(4, Math.hypot(tx - x, ty - y, tz - z) * def.focus + 1.5)) : def.range;
   }
@@ -127,14 +127,14 @@ export class LightRig {
         // firing turrets first: the first two cones are the ones that throw shadows
         if (!tu.on || tu.kind !== 'basic' || !tu.beam || tu.ghost || (pass === 0) !== !!tu.firing) continue;
         const ca = Math.cos(tu.aim), sa = Math.sin(tu.aim);
-        this.cone(tu.x + 0.5 + ca * 0.16 + sa * 0.27, WALL_H + 0.36, tu.y + 0.5 + sa * 0.16 - ca * 0.27, tu.beam.x, tu.beam.h, tu.beam.y, LAMPS.search);
+        this.cone(tu.x + 0.5 + ca * 0.16 + sa * 0.27, WALL_H + 0.36, tu.y + 0.5 + sa * 0.16 - ca * 0.27, tu.beam.x, tu.beam.h, tu.beam.y, LAMPS.search, tu.lamp);
       }
       if (L.headlights > 0.01) {
         const def = list.light.tier === 'dark' ? LAMPS.headDark : LAMPS.headNight;
         const mid = (info.bounds.x0 + info.bounds.x1) / 2;
         for (const h of info.headlamps) {
           const out = h.x < mid ? -1 : 1;
-          this.cone(h.x, 0.62, h.z - 0.05, h.x + out * 0.9, GROUND_Y, h.z - 5.2, def);
+          this.cone(h.x, 0.62, h.z - 0.05, h.x + out * 0.9, GROUND_Y, h.z - 5.2, def, L.headlights);
         }
       }
     }
@@ -144,7 +144,7 @@ export class LightRig {
       if (!on) { s.intensity = 0; continue; }
       const c = this.cones[i], d = c.def;
       // a searchlight that follows something close is turned down, so what it lights is always about as bright
-      const k = d.focus ? Math.min(1, Math.max(0.1, Math.pow((c.reach - 1.5) / d.focus / 7, LAMPS.decay))) : L.headlights;
+      const k = c.level * (d.focus ? Math.min(1, Math.max(0.1, Math.pow((c.reach - 1.5) / d.focus / 7, LAMPS.decay))) : 1);
       s.position.set(c.x, c.y, c.z);
       s.target.position.set(c.tx, c.ty, c.tz);
       s.target.updateMatrixWorld();

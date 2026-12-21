@@ -59,7 +59,8 @@ export const GEN = {
 };
 
 export const LAMPS = {
-  search: { color: C('#ffeccc'), intensity: 40, angle: 0.18, penumbra: 0.85, range: 16, focus: 1.4 },
+  // round 5: a soft cone (the edge fades over the whole half angle), a little wider and gentler
+  search: { color: C('#ffeccc'), intensity: 34, angle: 0.21, penumbra: 1, range: 16, focus: 1.4 },
   // headlights: at night they reach far; in the dark era the grey eats them after 3-4 tiles
   headNight: { color: C('#ffe6b8'), intensity: 26, angle: 0.4, penumbra: 0.9, range: 14 },
   headDark: { color: C('#ffdfae'), intensity: 11, angle: 0.44, penumbra: 0.9, range: 4.7 },

@@ -212,17 +212,17 @@ function moteGeometry(n, seed) {
 function moteMaterial() {
   return new THREE.ShaderMaterial({
     name: 'motes',
-    uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uTime', 'uPx'), uBox: { value: new THREE.Vector4() }, uDrift: { value: 0 }, uGain: { value: 1 } },
+    uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uTime', 'uPx'), uBox: { value: new THREE.Vector4() }, uOff: { value: new THREE.Vector2() }, uGain: { value: 1 } },
     vertexShader: /* glsl */ `
       attribute vec4 aSeed;
       uniform vec4 uBox; // x0, z0, width, depth
-      uniform float uTime; uniform float uDrift; uniform float uPx; uniform float uGain;
+      uniform float uTime; uniform vec2 uOff; uniform float uPx; uniform float uGain;
       ${LIGHT_PARS}
       varying vec3 vCol;
       void main() {
         // dust hanging in the air: it drifts slowly, and falls behind when the machine drives
         vec3 w = vec3(sin(uTime * 0.21 + aSeed.w * 6.28), sin(uTime * 0.17 + aSeed.x * 9.0), cos(uTime * 0.19 + aSeed.z * 5.0)) * 0.45;
-        vec3 p = vec3(uBox.x + fract(aSeed.x + w.x / uBox.z) * uBox.z, ${GROUND_Y.toFixed(2)} + 0.1 + aSeed.y * aSeed.y * 2.6 + w.y * 0.2, uBox.y + fract(aSeed.z + (w.z + uDrift) / uBox.w) * uBox.w);
+        vec3 p = vec3(uBox.x + fract(aSeed.x + (w.x - uOff.x) / uBox.z) * uBox.z, ${GROUND_Y.toFixed(2)} + 0.1 + aSeed.y * aSeed.y * 2.6 + w.y * 0.2, uBox.y + fract(aSeed.z + (w.z - uOff.y) / uBox.w) * uBox.w);
         vec3 L = vec3(0.0);
         for (int i = 0; i < ${MAX_CONE}; i++) { if (i >= uConeN) break; vec3 toL; L += uConeCol[i].rgb * nmConeAtt(p, i, toL); }
         for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uFlashN) break; L += uFlashCol[i] * nmFlashAtt(distance(uFlashPos[i].xyz, p), uFlashPos[i].w) * 0.5; }
@@ -452,7 +452,7 @@ export class Fx {
     const U = this.motes.material.uniforms;
     this.motes.visible = tier.mote > 0 && (shared.uConeN.value > 0 || shared.uFlashN.value > 0);
     U.uBox.value.set(list.camera.x - 30, list.camera.y - 19, 60, 38);
-    U.uDrift.value = list.machine.travel;
+    U.uOff.value.set(list.machine.offset.x, list.machine.offset.y);
     U.uGain.value = tier.mote;
   }
 

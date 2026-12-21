@@ -252,7 +252,7 @@ export function createSim(cfg, seed = 20261220) {
   for (const [i, t] of (cfg.turrets || []).entries()) {
     const cx = t.x + 0.5, cy = t.y + 0.5;
     s.turrets.push({
-      ...t, id: i, cx, cy, aim: t.home, target: null, firedAt: -9, beam: { x: 0, y: 0, h: GROUND_Y }, hasBeam: false, on: false,
+      ...t, id: i, cx, cy, aim: t.home, target: null, firedAt: -9, beam: { x: 0, y: 0, h: GROUND_Y }, hasBeam: false, lamp: 0, on: false,
       sched: t.kind === 'basic' && t.firing ? schedule(t.start, t.period, [0, 0.1, 0.2, 0.3, 0.4]) : null,
       arc: (m) => Math.cos(Math.atan2(m.y - cy, m.x - cx) - t.home) > 0.2 && Math.hypot(m.x - cx, m.y - cy) > 2.2,
     });
@@ -289,7 +289,7 @@ export function createSim(cfg, seed = 20261220) {
     for (const t of s.turrets) {
       t.on = combat && !t.off;
       t.hasBeam = false;
-      if (!t.on) continue;
+      if (!t.on) { t.lamp = 0; continue; }
       if (t.kind === 'mortar') {
         const M = cfg.mortar;
         if (!M) continue;
@@ -303,13 +303,8 @@ export function createSim(cfg, seed = 20261220) {
         }
         continue;
       }
-      t.hasBeam = true;
-      if (!t.firing) {
-        // switched on, nothing to shoot at: sweep slowly
-        t.aim = t.home + Math.sin(s.time * 0.45 + t.id * 2.1) * 0.55;
-        t.beam.x = t.cx + Math.cos(t.aim) * 6.5; t.beam.y = t.cy + Math.sin(t.aim) * 6.5;
-        continue;
-      }
+      // [ops test value, round 5] The searchlight stays off while no monster is in range; it comes on and follows
+      // when a target appears. Every switched-on turret watches its arc; only the scripted ones also shoot.
       if (!t.target || t.target.act === 'dying' || !s.monsters.includes(t.target) || Math.hypot(t.target.x - t.cx, t.target.y - t.cy) > 13) t.target = pickTarget(t.cx, t.cy, t.arc, 11.5, t.id + 5);
       if (t.target) {
         const want = Math.atan2(t.target.y - t.cy, t.target.x - t.cx);
@@ -318,15 +313,17 @@ export function createSim(cfg, seed = 20261220) {
         // (its pool lands a fixed few tiles out, so a close target does not shrink it to a dot)
         const d = Math.max(4.6, Math.hypot(t.target.x - t.cx, t.target.y - t.cy));
         t.beam.x = t.cx + Math.cos(t.aim) * d; t.beam.y = t.cy + Math.sin(t.aim) * d;
-        while (t.sched.next <= s.time + 1e-9) {
+        while (t.sched && t.sched.next <= s.time + 1e-9) {
           if (Math.abs(turn(t.aim, want, 9) - t.aim) < 0.15) { fire(t.cx, t.cy, WALL_H, t.target, t.sched.next, 'turret', 0.56, 0.3); t.firedAt = t.sched.next; }
           advance(t.sched);
         }
       } else {
         t.aim = turn(t.aim, t.home, 1.2 * DT);
-        t.beam.x = t.cx + Math.cos(t.aim) * 7; t.beam.y = t.cy + Math.sin(t.aim) * 7;
-        while (t.sched.next <= s.time + 1e-9) advance(t.sched);
+        while (t.sched && t.sched.next <= s.time + 1e-9) advance(t.sched);
       }
+      // the lamp comes up quickly and dies away a little slower, still pointing where it last looked
+      t.lamp = t.target ? Math.min(1, t.lamp + DT / 0.2) : Math.max(0, t.lamp - DT / 0.6);
+      t.hasBeam = t.lamp > 0.01;
     }
     // shells land
     for (const sh of s.shells) {
@@ -511,7 +508,7 @@ export function createSim(cfg, seed = 20261220) {
     n = 0;
     for (const u of s.turrets) {
       const d = item('turrets', n++);
-      d.x = u.x; d.y = u.y; d.kind = u.kind; d.on = u.on; d.aim = u.aim; d.firing = !!u.firing && u.on; d.sinceShot = u.firedAt < 0 ? -1 : t - u.firedAt; d.beam = u.hasBeam ? u.beam : null; d.ghost = false;
+      d.x = u.x; d.y = u.y; d.kind = u.kind; d.on = u.on; d.aim = u.aim; d.firing = !!u.firing && u.on; d.sinceShot = u.firedAt < 0 ? -1 : t - u.firedAt; d.beam = u.hasBeam ? u.beam : null; d.lamp = u.lamp; d.ghost = false;
     }
     fit('turrets', n);
     n = 0;
