@@ -74,6 +74,21 @@ export const FLASH = {
   muzzle: C('#ffd7a0'), blast: C('#ff9440'), ember: C('#ff5a1e'), shell: C('#ffb060'), tail: C('#ff3a1e'), power: C('#ff8a3c'), spark: C('#cfe2ff'),
 };
 
+/**
+ * [proposal, round 6] The colour order of weapon light. Light is looks only, but its colour says what kind of
+ * weapon speaks: the lighter the weapon the paler its amber, the heavier the deeper its orange, and the decisive
+ * weapons leave the orange family altogether (platinum white, and the railgun's blue-white, which is the director's).
+ */
+export const ARMS = {
+  rifle: C('#ffd7a0'), // otter guns and the basic turret: pale amber
+  rotary: C('#ffc070'), rotaryHot: C('#fff0c0'), // rotary cannon: amber running to yellow-white
+  mortar: C('#ff9440'), // mortar: deep orange
+  rocket: C('#ff6a2a'), rocketCore: C('#ffe2a0'), // rocket artillery: orange-red fire around a yellow-white core
+  thermo: C('#ff7a26'), thermoCore: C('#fff4e2'), // thermobaric: orange dome; the white core option is platinum
+  beam: C('#fff3e0'), // white beam: platinum, a little warm
+  rail: C('#bcd4ff'), railCore: C('#eef4ff'), // railgun: blue-white, clearly bluer and far brighter than the grey-blue emergency strips (#86a4cc)
+};
+
 /** Ground-projected signs (ART_DIRECTION section 4): the tone of light thrown on the ground, never paint. */
 export const SIGN = {
   range: C('#dff3ff', 0.9), hidden: C('#9fc4e0', 0.34), ok: C('#6dff9a', 0.8), blocked: C('#ff5a48', 0.85),

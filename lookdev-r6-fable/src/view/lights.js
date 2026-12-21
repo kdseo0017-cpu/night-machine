@@ -7,15 +7,31 @@
 //   A lamp that is off is made invisible, so three.js builds the shaders WITHOUT it: an off lamp costs nothing,
 //   not even a zero multiplication, and its shadow map is not drawn.
 //
+//   round 6 adds two more objects, both invisible (free) unless something uses them:
+//     1 "burst" lamp          a low, very wide spot lamp pointing straight down with ONE flat shadow map: the white
+//                             beam's hot spot or the thermobaric dome. It lights the ground all round like a point
+//                             light and throws the shadows of walls and monsters outward, at a sixth of the cost of
+//                             a point light's shadow cube.
+//     1 "far" light           the distant flash of a background event, with a shadow (events.js)
+//
 //   everything else is not a three.js light at all:
 //     room light strips and the generator -> the baked light map + one colour per room (lightmap.js)
 //     muzzle flashes, blasts, the shell -> the shared light array (lit.js), also read by dust, smoke and beams
+//
+//   The shared light array holds MAX_FLASH (12) lights. When more ask for a place, the strongest win: every light
+//   that reaches surfaces is first collected as a candidate with a score (brightness x reach), then the best
+//   twelve are written. Lights of one kind are merged by whoever asks (twelve rockets in flight are ONE light at
+//   their middle, the embers of a rocket carpet are ONE light), so a salvo cannot push the rest out.
 import * as THREE from 'three';
 import { shared, MAX_FLASH, MAX_CONE, MAX_ROOM } from './lit.js';
 import { TIER, ROOM, GEN, LAMPS, FLASH } from './look.js';
 import { WALL_H, GROUND_Y, POD, shellPos, breachSpark } from './dims.js';
+import { weaponLights } from './weapons.js';
 
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _p = [0, 0, 0], _spark = [0, 0, 0];
+const CANDIDATES = 48;
+/** The burst lamp: how wide it opens (radians from straight down) and how its light falls off with distance. */
+export const BURST = { angle: 1.43, penumbra: 0.5, decay: 1.25 };
 
 export class LightRig {
   constructor(scene, quality) {
@@ -45,7 +61,23 @@ export class LightRig {
       this.spots.push(s);
     }
     shared.uConeDecay.value = LAMPS.decay;
-    this.lights = [this.hemi, this.sun, ...this.spots];
+    const B = (this.burstLamp = new THREE.SpotLight(0xffffff, 0));
+    B.castShadow = true;
+    B.shadow.mapSize.set(1024, 1024);
+    B.shadow.camera.near = 0.25;
+    B.shadow.bias = -0.004;
+    B.shadow.normalBias = 0.03;
+    B.shadow.radius = 2.5;
+    B.angle = BURST.angle; B.penumbra = BURST.penumbra; B.decay = BURST.decay;
+    B.visible = false;
+    scene.add(B, B.target);
+    this.burstAsk = { x: 0, y: 0, z: 0, reach: 1, r: 0, g: 0, b: 0, k: 0 };
+    this.lights = [this.hemi, this.sun, ...this.spots, B];
+    this.cand = Array.from({ length: CANDIDATES }, () => ({ x: 0, y: 0, z: 0, reach: 0, r: 0, g: 0, b: 0, score: 0 }));
+    this.candN = 0;
+    this.picking = false;
+    this.asked = 0; // how many lights asked for a place in the array this frame
+    this.safe = false;
     // what the emitter meshes need to know (filled in apply)
     this.lampGlow = Array.from({ length: MAX_ROOM }, () => new THREE.Vector3());
     this.devGlow = new Float32Array(MAX_ROOM);
@@ -65,10 +97,49 @@ export class LightRig {
   }
 
   flash(x, y, z, reach, color, k) {
-    if (this.glowN >= MAX_FLASH || k <= 0.001) return;
+    if (k <= 0.001) return;
+    if (this.picking) {
+      // lights that reach surfaces: collected first, the strongest are kept (see pick)
+      this.asked++;
+      const score = k * Math.max(color.r, color.g, color.b) * reach;
+      let c;
+      if (this.candN < CANDIDATES) c = this.cand[this.candN++];
+      else {
+        c = this.cand[0];
+        for (let i = 1; i < CANDIDATES; i++) if (this.cand[i].score < c.score) c = this.cand[i];
+        if (c.score >= score) return;
+      }
+      c.x = x; c.y = y; c.z = z; c.reach = reach; c.r = color.r * k; c.g = color.g * k; c.b = color.b * k; c.score = score;
+      return;
+    }
+    if (this.glowN >= MAX_FLASH) return;
     shared.uFlashPos.value[this.glowN].set(x, y, z, reach);
     shared.uFlashCol.value[this.glowN].set(color.r * k, color.g * k, color.b * k);
     this.glowN++;
+  }
+
+  /** Write the strongest candidates into the shared array (selection in place: nothing is created). */
+  pick() {
+    const C = this.cand, n = Math.min(MAX_FLASH, this.candN);
+    for (let i = 0; i < n; i++) {
+      let best = i;
+      for (let j = i + 1; j < this.candN; j++) if (C[j].score > C[best].score) best = j;
+      const c = C[best]; C[best] = C[i]; C[i] = c;
+      shared.uFlashPos.value[i].set(c.x, c.y, c.z, c.reach);
+      shared.uFlashCol.value[i].set(c.r, c.g, c.b);
+    }
+    this.glowN = n;
+    this.picking = false;
+  }
+
+  /** A transient spike of light. With flashes reduced it is cut to a third, so the picture changes less. */
+  spike(k) { return this.safe ? k * 0.3 : k; }
+
+  /** Ask for the burst lamp: an all-round light close to the ground at (x, y, z). The strongest request of the frame gets it. */
+  burst(x, y, z, reach, color, k) {
+    const q = this.burstAsk;
+    if (k * reach <= q.k * q.reach) return;
+    q.x = x; q.y = y; q.z = z; q.reach = reach; q.r = color.r; q.g = color.g; q.b = color.b; q.k = k;
   }
 
   apply(list, info, half) {
@@ -171,10 +242,13 @@ export class LightRig {
 
     // ---- the shared light array: everything that flashes
     this.glowN = 0;
+    this.candN = 0; this.asked = 0; this.picking = true;
+    this.safe = !!list.safe;
+    this.burstAsk.k = 0;
     for (const b of list.blasts) {
       const a = b.age;
       if (b.kind !== 'shell') continue;
-      if (a < 1.8) this.flash(b.x, b.h + 0.9, b.y, 11, a < 0.5 ? FLASH.blast : FLASH.ember, 120 * Math.exp(-a / 0.2) + 6 * Math.max(0, 1 - a / 1.8) ** 2);
+      if (a < 1.8) this.flash(b.x, b.h + 0.9, b.y, 11, a < 0.5 ? FLASH.blast : FLASH.ember, this.spike(120 * Math.exp(-a / 0.2)) + 6 * Math.max(0, 1 - a / 1.8) ** 2);
     }
     for (const sh of list.shells) {
       if (sh.age >= sh.flight || sh.kind !== 'mortar') continue;
@@ -201,7 +275,23 @@ export class LightRig {
       const b = info.rubble[e];
       this.flash(b.x - b.oz * _spark[1] * 0.45, WALL_H + 0.5, b.z + b.ox * _spark[1] * 0.45, 3.6, FLASH.spark, 9 * _spark[2] * (1 - _spark[0] / 0.3));
     }
+    weaponLights(this, list);
+    this.pick();
     this.flashN = this.glowN;
+    // the burst lamp
+    {
+      const B = this.burstLamp, q = this.burstAsk;
+      B.visible = q.k > 0.01;
+      B.intensity = B.visible ? q.k : 0;
+      if (B.visible) {
+        B.position.set(q.x, q.y, q.z);
+        B.target.position.set(q.x, q.y - 1, q.z);
+        B.target.updateMatrixWorld();
+        B.color.setRGB(q.r, q.g, q.b);
+        B.distance = q.reach;
+        B.shadow.camera.far = q.reach;
+      }
+    }
     // lights that only smoke and dust see (surfaces already get them from the light map or do not need them)
     if (list.machine.speed > 0.05) {
       // exhaust smoke and the dust off the pods are rim-lit: red by the tail lamps, warm by the lit home

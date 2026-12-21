@@ -17,6 +17,7 @@ import { shardFaces, addFaces, Mesher, paint } from './geo.js';
 import { Batch, uploadRange } from './batch.js';
 import { hash2, rng } from '../core/rng.js';
 import { JACK_LANDS, jackX, jackZ } from './pods.js';
+import { weaponFx } from './weapons.js';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 const _c = new THREE.Color(), _v = [0, 0, 0];
@@ -247,15 +248,15 @@ function shardGeometry() {
 // ---------------------------------------------------------------------------------------------------- the effects
 
 const SMOKE = [0.3, 0.29, 0.28], DUST = [0.37, 0.33, 0.28], SOOT = [0.13, 0.125, 0.12];
-const DEBRIS_CAP = 384;
+const DEBRIS_CAP = 1024; // round 6: a rocket carpet breaks eighty monsters within two seconds
 
 const _spark = [0, 0, 0];
 
 export class Fx {
   constructor(scene, quality) {
-    this.puffs = new Sprites(scene, 'puffs', puffMaterial(), 1280, 8);
-    this.glow = new Sprites(scene, 'glows', glowMaterial(), 640, 10);
-    this.decal = new Batch(scene, 'scorch', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), decalMaterial(), 32, { receive: false, order: 1 });
+    this.puffs = new Sprites(scene, 'puffs', puffMaterial(), 3072, 8);
+    this.glow = new Sprites(scene, 'glows', glowMaterial(), 1024, 10);
+    this.decal = new Batch(scene, 'scorch', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), decalMaterial(), 96, { receive: false, order: 1 });
     const heat = new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS_CAP), 1);
     heat.setUsage(THREE.DynamicDrawUsage);
     const sg = shardGeometry();
@@ -498,6 +499,9 @@ export class Fx {
       const life = 4.5, u = t / life + i / 4, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * 4 + i;
       this.smoke(info.gen.x + (hash2(seed, 1, 81) - 0.5) * 0.9, 1.0 + k * 1.3, info.gen.z + (hash2(seed, 2, 81) - 0.5) * 0.9, 1.0 + k * 1.2, SMOKE, 1.2, 0.1 * Math.sin(k * Math.PI), seed, seed, 1);
     }
+
+    // ---- the test weapons of the firing range
+    weaponFx(this, list);
 
     P.end(); this.glow.end(); this.decal.end(); this.debris.end();
     if (this.debris.n) uploadRange(this.heat, this.heatRange, this.debris.n);

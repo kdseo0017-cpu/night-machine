@@ -589,7 +589,7 @@ export function createSim(cfg, seed = 20261220) {
     n = 0;
     for (const m of s.monsters) {
       const d = item('monsters', n++);
-      d.id = m.id; d.x = m.x; d.y = m.y; d.h = m.h; d.facing = m.face; d.act = s.speed > 0.1 && m.act === 'wait' ? 'walk' : m.act; d.phase = m.phase; d.since = m.since; d.size = m.size; d.hit = m.hit; d.pause = m.pause && d.act === 'walk' && !m.arrived; d.tough = m.tough;
+      d.id = m.id; d.x = m.x; d.y = m.y; d.h = m.h; d.facing = m.face; d.act = s.speed > 0.1 && m.act === 'wait' ? 'walk' : m.act; d.phase = m.phase; d.since = m.since; d.size = m.size; d.hit = m.hit; d.pause = m.pause && d.act === 'walk' && !m.arrived; d.tough = m.tough; d.mark = (m.claim || 0) > 0;
     }
     fit('monsters', n);
     n = 0;

@@ -287,8 +287,8 @@ export function createArsenal({ s, cfg, R, hurt, turn, DT }) {
     for (const w of W) {
       const d = item('weapons', n++);
       d.kind = w.kind; d.x = w.x; d.y = w.y; d.aim = w.aim; d.on = true; d.sinceShot = w.firedAt < 0 ? -1 : t - w.firedAt;
-      d.elev = 0; d.loaded = 0; d.feed = 0; d.salvo = -1; d.salvoLen = 0; d.ripple = 0; d.load = 0; d.charge = 0; d.level = 0; d.spin = 0; d.rate = 0; d.heat = 0; d.firing = false;
-      if (w.kind === 'mlrs') { d.elev = w.elev; d.loaded = w.loaded; d.feed = w.feed; d.salvo = t - w.salvoAt; d.salvoLen = MLRS.tubes * w.ripple; d.ripple = w.ripple; d.firing = w.phase === 'fire'; }
+      d.elev = 0; d.loaded = 0; d.fired = 0; d.feed = 0; d.salvo = -1; d.salvoLen = 0; d.ripple = 0; d.load = 0; d.charge = 0; d.level = 0; d.spin = 0; d.rate = 0; d.heat = 0; d.firing = false;
+      if (w.kind === 'mlrs') { d.elev = w.elev; d.loaded = w.loaded; d.fired = w.phase === 'fire' || w.phase === 'lower' ? w.fired : 0; d.feed = w.feed; d.salvo = t - w.salvoAt; d.salvoLen = MLRS.tubes * w.ripple; d.ripple = w.ripple; d.firing = w.phase === 'fire'; }
       else if (w.kind === 'thermo') d.load = w.load;
       else if (w.kind === 'rail') d.charge = w.charge;
       else if (w.kind === 'beam') { d.charge = w.charge; d.level = w.level; d.firing = w.firing; }

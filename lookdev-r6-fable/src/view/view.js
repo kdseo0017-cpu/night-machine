@@ -19,6 +19,7 @@ import { Pods } from './pods.js';
 import { Ruts } from './ruts.js';
 import { Modules } from './modules.js';
 import { Fx } from './fx.js';
+import { Weapons } from './weapons.js';
 import { Beams } from './beams.js';
 import { Signs } from './signs.js';
 import { Batch } from './batch.js';
@@ -50,6 +51,7 @@ export class View {
     this.ruts = new Ruts(this.scene);
     this.modules = new Modules(this.scene, this.mats);
     this.site = { x0: 0, x1: 0, z0: 0, z1: 0 };
+    this.weapons = new Weapons(this.scene, this.mats);
     this.fx = new Fx(this.scene, quality);
     this.beams = new Beams(this.scene, quality);
     this.signs = new Signs(this.scene, ghostTurret());
@@ -143,6 +145,8 @@ export class View {
     this.pods.sync(list);
     this.ruts.sync(list);
     this.modules.sync(list);
+    this.weapons.sync(list);
+    this.burstInUse = list.weapons.some((w) => w.kind === 'beam' || w.kind === 'thermo');
     // Anchored, the hull stands a little higher on its jacks. [mock-up cheat] Instead of raising the hull and
     // everything on it, the ground and what lies on it (ruts, pods, jack feet) go down by the same amount.
     this.ground.sink(-this.pods.lift);
@@ -177,10 +181,16 @@ export class View {
     this.scene.traverse((o) => { if (!o.isLight && !o.visible) { hidden.push(o); o.visible = true; } });
     // shaders differ by where they draw: build them for the picture buffer the scene really goes to, not for the window
     this.renderer.setRenderTarget(this.post.rt);
-    for (let n = 0; n <= spots.length; n++) {
-      for (let i = 0; i < spots.length; i++) spots[i].visible = i < n;
-      this.renderer.compile(this.scene, this.camera);
+    // the burst lamp (round 6) is one more light that may or may not be on: build the shaders with and without it
+    const burst = this.rig.burstLamp, burstWas = burst.visible;
+    for (let k = 0; k < (this.burstInUse ? 2 : 1); k++) {
+      burst.visible = k === 1;
+      for (let n = 0; n <= spots.length; n++) {
+        for (let i = 0; i < spots.length; i++) spots[i].visible = i < n;
+        this.renderer.compile(this.scene, this.camera);
+      }
     }
+    burst.visible = burstWas;
     this.renderer.setRenderTarget(null);
     for (const o of hidden) o.visible = false;
     for (let i = 0; i < spots.length; i++) spots[i].visible = was[i];
@@ -200,6 +210,7 @@ export class View {
       activeLights: c.activeLights,
       // extra: what the shared light array holds this frame, and anything that had to grow
       flashes: this.rig.flashN,
+      flashAsked: this.rig.asked,
       cones: this.rig.coneN,
       monsters: this.actors.monsters,
       msaa: this.post.samples,

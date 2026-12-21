@@ -14,7 +14,7 @@ export const MLRS = {
   muzzleH: WALL_H + 0.78, muzzleOut: 0.42,
   blast: 1.7, graze: 2.7, // full damage inside `blast` tiles, half out to `graze`
   smoke: 2.6, // how long a rocket's smoke trail hangs
-  back: 5.2, // length of the backblast behind the pod, in tiles
+  back: 6.2, // length of the backblast behind the pod, in tiles (the pod itself is 0.9 long)
 };
 /** Where a rocket is at share u of its flight: a low fast arc. A guided rocket bends toward (x2, y2) from share `bend` on. */
 export function rocketPos(out, r, u) {
