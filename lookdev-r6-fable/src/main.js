@@ -108,6 +108,8 @@ function draw() {
   view.sync(listNow());
   view.render();
 }
+// for tools (flashcheck): step the stage n times and draw the picture of that moment
+lookdev.advance = (n) => { for (let i = 0; i < n; i++) sim.step(); draw(); return sim.state.time; };
 
 // ---------------------------------------------------------------- buttons (hidden on frozen pictures)
 const ui = document.getElementById('ui'), hud = document.getElementById('hud');
@@ -116,7 +118,7 @@ function address() {
   p.set('scene', opt.scene);
   if (opt.breach) p.set('breach', '1');
   if (opt.count) p.set('count', String(opt.count));
-  if (opt.tilt !== 90) p.set('tilt', String(opt.tilt));
+  if (opt.tilt !== 80) p.set('tilt', String(opt.tilt));
   if (opt.home !== null) p.set('home', String(opt.home));
   if (opt.stall) p.set('stall', '1');
   if (opt.fps) p.set('fps', '1');

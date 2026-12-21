@@ -418,17 +418,18 @@ function domeMesh(scene, i) {
         float band = smoothstep(0.62, 0.97, rad + (n - 0.5) * 0.3);
         float line = smoothstep(0.55, 0.92, rim + (n - 0.5) * 0.2);
         // the inside: dull, rolling, darker where the soot gathers at the top
-        vec3 murk = mix(vec3(0.2, 0.045, 0.008), vec3(1.15, 0.33, 0.04), smoothstep(0.3, 0.75, n));
+        vec3 murk = mix(vec3(0.2, 0.07, 0.022), vec3(1.15, 0.4, 0.07), smoothstep(0.3, 0.75, n));
         vec3 col = mix(murk, vec3(2.6, 0.95, 0.14), band);
         col = mix(col, vec3(4.6, 3.0, 1.2), line);
         // the white core option: the heart of the dome is white-hot and shows through
         float heart = smoothstep(0.9, 0.15, rad + (n - 0.5) * 0.4);
         col = mix(col, vec3(5.2, 4.9, 4.4), heart * uK.y * 0.9);
         col += vec3(1.0, 0.75, 0.5) * line * uK.y;
-        // as it burns out it goes to dull red and breaks up in patches; the soot that climbs out of it takes over
+        // as it burns out it goes to dull orange-brown and breaks up in patches; the soot that climbs out of it takes over.
+        // (Not to pure red: a large patch flickering in saturated red is what WCAG counts as a red flash.)
         float left = smoothstep(1.0 - uK.w - 0.02, 1.0 - uK.w + 0.3, n * 0.8 + 0.25 * (1.0 - rad) + 0.1);
         float a = mix(0.86, 1.0, line) * left * smoothstep(0.0, 0.06, vL.y + 0.02);
-        col = mix(col * vec3(0.5, 0.14, 0.06), col, uK.x);
+        col = mix(col * vec3(0.5, 0.25, 0.12), col, uK.x);
         gl_FragColor = vec4(col * (0.2 + 0.8 * uK.x) * a, a * 0.9);
       }`,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
