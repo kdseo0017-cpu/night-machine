@@ -494,7 +494,7 @@ export class Actors {
     const b = this.b, t = mo.phase, S = mo.size, kind = mo.id % MONSTERS.length, V = MONSTERS[kind];
     // Stop-motion: the pose changes in steps and holds in between, never in a smooth swing. `cyc` counts the
     // freeze-and-dart cycles of the walk (the stage moves the body the same way), `q` is a faster step for twitches.
-    const cyc = Math.floor(t * 3), q = Math.floor(t * 9), h = (k) => hash2(mo.id * 7 + k, q, 5);
+    const cyc = Math.floor(t * 3), q = Math.floor(t * 9), hb = mo.id * 7;
     let yaw = -mo.facing, pitch = 0, roll = 0, lunge = 0, rise = 0, gait = 0, rear = 0, jx = 0, jz = 0, squash = 1;
     if (mo.act === 'walk') {
       gait = 1;
@@ -503,10 +503,10 @@ export class Actors {
     } else if (mo.act === 'push') {
       // shoving the one in front: quick scrabbling snaps
       gait = 0.6;
-      yaw += (h(1) - 0.5) * 0.4; roll = (h(2) - 0.5) * 0.2; lunge = 0.02 + 0.05 * h(3);
+      yaw += (hash2(hb + 1, q, 5) - 0.5) * 0.4; roll = (hash2(hb + 2, q, 5) - 0.5) * 0.2; lunge = 0.02 + 0.05 * hash2(hb + 3, q, 5);
     } else if (mo.act === 'wait') {
       // stock-still, then a sudden twitch to a new angle
-      if (h(4) < 0.22) { yaw += (h(1) - 0.5) * 0.6; roll = (h(2) - 0.5) * 0.22; gait = 0.5; }
+      if (hash2(hb + 4, q, 5) < 0.22) { yaw += (hash2(hb + 1, q, 5) - 0.5) * 0.6; roll = (hash2(hb + 2, q, 5) - 0.5) * 0.22; gait = 0.5; }
     } else if (mo.act === 'strike') {
       // rear back, slam into the wall, and shake against it (mo.since = seconds since this strike began)
       const s = mo.since;

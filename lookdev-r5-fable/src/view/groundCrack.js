@@ -60,8 +60,8 @@ export class CrackGround {
     this.triangles = 0;
   }
 
-  show(on) { for (const k of ['plates', 'rocks']) if (this[k]) this[k].visible = on; }
-  sink(y) { for (const k of ['plates', 'rocks']) if (this[k]) this[k].position.y = y; }
+  show(on) { if (this.plates) this.plates.visible = on; if (this.rocks) this.rocks.visible = on; }
+  sink(y) { if (this.plates) this.plates.position.y = y; if (this.rocks) this.rocks.position.y = y; }
 
   /** Build for a base standing between x0 and x1 (with its tracks): the lane it drives in stays free of rocks. */
   layout(bounds, tracks) {

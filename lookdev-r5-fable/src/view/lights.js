@@ -202,7 +202,7 @@ export class LightRig {
       for (const r of info.rooms) { const g = this.lampGlow[r.index]; _c.r += g.x; _c.g += g.y; _c.b += g.z; }
       const k = 2.4 / Math.max(1, info.rooms.length);
       const M = list.machine;
-      for (let i = 0; i < M.pods.length && i < 6; i++) { const p = M.pods[i]; this.flash(p.cx - p.sx * 0.9 - M.dir.x * (POD.len / 2 + 0.4), 1.2, p.cy - M.dir.y * (POD.len / 2 + 0.4), 6, _c, k); }
+      for (let i = 0; i < M.pods.length && i < 6; i++) { const p = M.pods[i]; if (p.gone) continue; this.flash(p.cx - p.sx * 0.9 - M.dir.x * (POD.len / 2 + 0.4), 1.2, p.cy - M.dir.y * (POD.len / 2 + 0.4), 6, _c, k); }
     }
     // the dust that hangs in a breach is lit by the room behind it
     for (const b of info.rubble) if (b.room) { const g = this.lampGlow[b.room]; this.flash(b.x - b.ox * 0.6, 0.9, b.z - b.oz * 0.6, 4.5, _c.setRGB(g.x, g.y, g.z), 4.0); }

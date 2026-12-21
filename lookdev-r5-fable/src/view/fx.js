@@ -438,6 +438,7 @@ export class Fx {
       const pods = list.machine.pods;
       for (let e = 0; e < pods.length; e++) {
         const pod = pods[e], N = 11, life = 1.9;
+        if (pod.gone) continue;
         for (let i = 0; i < N; i++) {
           const u = t / life + i / N + e * 0.21, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * N + i, s = 0.55 + k * 1.9;
           const j = (hash2(seed, e, 71) - 0.5) * (POD.wid + 0.3);

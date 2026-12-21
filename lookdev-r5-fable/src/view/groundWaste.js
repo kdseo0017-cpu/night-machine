@@ -257,8 +257,8 @@ export class WasteGround {
       this.last.x = 1e9;
     }
     const nx = -dir.y, nz = dir.x; // across the travel direction
-    let lo = 1e9, hi = -1e9;
-    for (const x of [bounds.x0, bounds.x1]) for (const z of [bounds.z0, bounds.z1]) { const v = x * nx + z * nz; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    const v0 = bounds.x0 * nx + bounds.z0 * nz, v1 = bounds.x1 * nx + bounds.z0 * nz, v2 = bounds.x0 * nx + bounds.z1 * nz, v3 = bounds.x1 * nx + bounds.z1 * nz;
+    const lo = Math.min(v0, v1, v2, v3), hi = Math.max(v0, v1, v2, v3);
     const ln = this.lane;
     if (nx !== ln.nx || nz !== ln.nz || lo !== ln.lo || hi !== ln.hi) { ln.nx = nx; ln.nz = nz; ln.lo = lo; ln.hi = hi; this.last.x = 1e9; }
   }

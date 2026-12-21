@@ -468,7 +468,11 @@ export function createSim(cfg, seed = 20261220) {
   const newModule = AT ? { ...AT.map.modules[AT.map.modules.length - 1], built: 0, contact: AT.contact } : null;
   const allModules = AT ? [...baseModules, newModule] : baseModules;
   // pods that came with a new module have not driven yet: their ruts start where they were attached
-  const settledPods = AT ? AT.map.pods.map((p) => (cfg.map.pods.some((q) => same(p, q)) ? p : { ...p, trail: 0 })) : null;
+  // A pod the new module swallowed stays in the list, tucked in for good (k 0, gone): the rut it left is still there.
+  const settledPods = AT ? [
+    ...AT.map.pods.map((p) => (cfg.map.pods.some((q) => same(p, q)) ? p : { ...p, trail: 0 })),
+    ...cfg.map.pods.filter((p) => !AT.map.pods.some((q) => same(p, q))).map((p) => ({ ...p, k: 0, gone: true })),
+  ] : null;
 
   const preview = cfg.preview ? placementPreview(cfg.map, cfg.preview.x, cfg.preview.y, cfg.preview.range) : null;
 

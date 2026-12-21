@@ -129,13 +129,13 @@ export class Pods {
     const M = list.machine, pods = M.pods, yaw = Math.atan2(-M.dir.x, -M.dir.y);
     // k: 1 = in place (the default), 0 = tucked in under the hull; it only moves while a module is being attached
     let sliding = false;
-    for (const p of pods) if ((p.k ?? 1) < 1) sliding = true;
+    for (const p of pods) { const k = p.k ?? 1; if (k > 0 && k < 1) sliding = true; }
     const moved = pods !== this.podsRef || yaw !== this.yaw || sliding || this.sliding;
     this.sliding = sliding;
     if (moved) {
       this.podsRef = pods; this.yaw = yaw;
       this.body.begin();
-      for (const p of pods) { const k = p.k ?? 1; this.body.put(mat(_m, p.cx - p.sx * TUCK_X * (1 - k), 0, p.cy - p.sy * TUCK_Z * (1 - k), yaw)); }
+      for (const p of pods) { if (p.gone) continue; const k = p.k ?? 1; this.body.put(mat(_m, p.cx - p.sx * TUCK_X * (1 - k), 0, p.cy - p.sy * TUCK_Z * (1 - k), yaw)); }
       this.body.end();
       this.plate.key = this.jack.key = null;
     }
@@ -144,6 +144,7 @@ export class Pods {
       this.plate.begin();
       const shift = ((M.travel % PITCH) + PITCH) % PITCH;
       for (const p of pods) {
+        if (p.gone) continue;
         const k = p.k ?? 1;
         mat(_base, p.cx - p.sx * TUCK_X * (1 - k), 0, p.cy - p.sy * TUCK_Z * (1 - k), yaw);
         for (let i = 0; i < PLATES; i++) {
@@ -161,9 +162,11 @@ export class Pods {
     // jacks: out and down while the machine anchors (a pod that is tucked in keeps its jack in)
     const a = M.anchor;
     this.lift = hullLift(a);
-    if (!this.jack.same(a)) {
+    const sameJacks = this.jack.same(a);
+    if (moved || !sameJacks) {
       this.jack.begin(); this.foot.begin();
       for (const p of pods) {
+        if (p.gone) continue; // swallowed by a new module: only its rut is left
         const ap = a * (p.k ?? 1), jx = jackX(p, jackOut(ap)), jz = jackZ(p);
         this.jack.put(mat(_m, jx, 0, jz, p.sx > 0 ? 0 : Math.PI));
         // the foot hangs under the arm's head and comes down on the ground (which the view lowers by the lift)

@@ -68,22 +68,17 @@ export class Ruts {
     this.listRef = null;
     this.podsRef = null;
     this.dx = 1e9; this.dy = 1e9;
-    this.ox = 1e9; this.oy = 1e9;
-    this.lines = [];
   }
 
   sync(list) {
     const M = list.machine, pods = M.pods, d = M.dir;
     this.material.uniforms.uOff.value.set(M.offset.x, M.offset.y);
-    // the ruts a standing machine has behind it stay where they are, even when a pod is taken away
-    const still = list === this.listRef && M.offset.x === this.ox && M.offset.y === this.oy;
-    this.ox = M.offset.x; this.oy = M.offset.y;
     if (list === this.listRef && pods === this.podsRef && d.x === this.dx && d.y === this.dy) return;
     this.listRef = list; this.podsRef = pods; this.dx = d.x; this.dy = d.y;
     this.material.uniforms.uDir.value.set(d.x, d.y);
     // pods that follow one another share a rut: one strip per line, from the pod that leads it. A pod that has
     // not driven yet (trail 0: it came with a module that was just attached) has no rut.
-    const nx = -d.y, ny = d.x, old = still ? this.lines : [], lines = [];
+    const nx = -d.y, ny = d.x, lines = [];
     for (const p of pods) {
       if (p.trail === 0) continue;
       const across = p.cx * nx + p.cy * ny, along = p.cx * d.x + p.cy * d.y;
@@ -91,11 +86,6 @@ export class Ruts {
       if (!l) lines.push({ across, lead: along, rear: along, x: p.cx, y: p.cy });
       else { if (along > l.lead) { l.lead = along; l.x = p.cx; l.y = p.cy; l.across = across; } l.rear = Math.min(l.rear, along); }
     }
-    for (const o of old) {
-      const l = lines.find((q) => Math.abs(q.across - o.across) < 0.45);
-      if (l) l.rear = Math.min(l.rear, o.rear); else lines.push(o);
-    }
-    this.lines = lines;
     // a strip runs from the leading pod of its line to LEN behind the last one; its age counts from the last one
     const P = this.pos.array, U = this.uv.array, y = GROUND_Y + 0.012, n = Math.min(MAX_LINES, lines.length);
     for (let i = 0; i < n; i++) {

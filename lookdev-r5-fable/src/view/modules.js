@@ -10,7 +10,7 @@ import { Mesher, paint } from './geo.js';
 import { Batch } from './batch.js';
 import { GROUND_Y } from './dims.js';
 import { P } from './props.js';
-import { deckPaint } from './world.js';
+import { deckColor } from './world.js';
 import { hash2 } from '../core/rng.js';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
@@ -53,8 +53,7 @@ export class Modules {
       const b = m.built;
       if (!(b > 0 && b < 1)) continue;
       const cx = m.contact ? m.contact.x : m.x, cy = m.contact ? m.contact.y : m.y;
-      let far = 1;
-      for (const x of [m.x, m.x + m.w - 1]) for (const y of [m.y, m.y + m.h - 1]) far = Math.max(far, Math.abs(x - cx) + Math.abs(y - cy));
+      const fx = Math.max(Math.abs(m.x - cx), Math.abs(m.x + m.w - 1 - cx)), fy = Math.max(Math.abs(m.y - cy), Math.abs(m.y + m.h - 1 - cy)), far = Math.max(1, fx + fy);
       for (let y = m.y; y < m.y + m.h; y++) for (let x = m.x; x < m.x + m.w; x++) {
         const d = (Math.abs(x - cx) + Math.abs(y - cy)) / far;
         // the frame cell swells into place
@@ -66,8 +65,7 @@ export class Modules {
         const start = PLATE_FROM + PLATE_SPAN * d + hash2(x, y, 31) * 0.025, u = clamp01((b - start) / PLATE_TIME);
         if (u <= 0) continue;
         const fall = (1 - u) * (1 - u), hot = 1 + 0.55 * (1 - clamp01((b - start - PLATE_TIME) / GLOW_TIME)) * (u >= 1 ? 1 : 0.4);
-        const c = deckPaint(x, y).c;
-        this.plate.put(_m.compose(_p.set(x + 0.5, fall * DROP, y + 0.5), _q.identity(), _s.set(1, 1, 1)), _c.setRGB(c[0] * hot, c[1] * hot, c[2] * hot));
+        this.plate.put(_m.compose(_p.set(x + 0.5, fall * DROP, y + 0.5), _q.identity(), _s.set(1, 1, 1)), deckColor(_c, x, y).multiplyScalar(hot));
       }
     }
     this.frame.end(); this.plate.end();

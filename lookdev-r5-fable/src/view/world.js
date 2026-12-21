@@ -156,9 +156,10 @@ export function buildWorld(map, mats) {
 }
 
 /** The paint of an open deck tile (the module kit lays the same plates while a module is being assembled). */
-export function deckPaint(x, y) {
-  const st = FLOOR.deck;
-  return tone(hash2(x, y, 1) < 0.5 ? st.a : st.b, 0.97 + hash2(x, y, 3) * 0.06);
+/** The colour of the open deck plate at (x, y), written into a THREE.Color (nothing is allocated: the plates of a module that is being attached are drawn every frame). */
+export function deckColor(out, x, y) {
+  const st = FLOOR.deck, c = (hash2(x, y, 1) < 0.5 ? st.a : st.b).c, k = 0.97 + hash2(x, y, 3) * 0.06;
+  return out.setRGB(c[0] * k, c[1] * k, c[2] * k);
 }
 
 // ---------------------------------------------------------------------------------------------------- pieces
@@ -259,13 +260,16 @@ function hull(B, map, info) {
     return out;
   };
   const pod = (x, z) => map.pods.some((p) => p.x === x && p.y === z);
-  const beam = (r, z, zv) => {
+  const beam = (r, z, zv, row) => {
+    // An end without a pod overhangs a little (where the hull goes on, a wall hides it), but it ends flush where
+    // the next tile is open deck (the edge of a module that has no walls yet), so it does not poke over the plates.
     const gap = POD.wid - POD.side + 0.06;
-    const a = r.x0 + (pod(r.x0, zv) ? gap : -0.15), b = r.x1 - (pod(r.x1, zv) ? gap : -0.15);
+    const open = (x) => isDeck(rows, x, row) && !isWall(rows, x, row);
+    const a = r.x0 + (pod(r.x0, zv) ? gap : open(r.x0 - 1) ? 0 : -0.15), b = r.x1 - (pod(r.x1, zv) ? gap : open(r.x1) ? 0 : -0.15);
     if (b - a > 0.3) S.box((a + b) / 2, -0.05, z, b - a, 0.24, 0.3, P.steelD);
   };
-  for (const r of runs(first)) beam(r, r.v - 0.15, r.v);
-  for (const r of runs(last)) beam(r, r.v + 0.15, r.v);
+  for (const r of runs(first)) beam(r, r.v - 0.15, r.v, r.v - 1);
+  for (const r of runs(last)) beam(r, r.v + 0.15, r.v, r.v);
   // The core module (the first one) carries the engine: two headlamps at its front, two exhaust stacks with
   // tail lamps at its rear.
   const m = map.modules[0], z1 = m.y + m.h;
