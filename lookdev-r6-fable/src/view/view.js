@@ -147,6 +147,7 @@ export class View {
     this.modules.sync(list);
     this.weapons.sync(list);
     this.burstInUse = list.weapons.some((w) => w.kind === 'beam' || w.kind === 'thermo');
+    this.farInUse = !!list.event && list.event.kind === 'grandA';
     // Anchored, the hull stands a little higher on its jacks. [mock-up cheat] Instead of raising the hull and
     // everything on it, the ground and what lies on it (ruts, pods, jack feet) go down by the same amount.
     this.ground.sink(-this.pods.lift);
@@ -183,14 +184,18 @@ export class View {
     this.renderer.setRenderTarget(this.post.rt);
     // the burst lamp (round 6) is one more light that may or may not be on: build the shaders with and without it
     const burst = this.rig.burstLamp, burstWas = burst.visible;
-    for (let k = 0; k < (this.burstInUse ? 2 : 1); k++) {
+    // ... and so is the far light of a background event
+    const far = this.rig.far, farWas = far.visible;
+    for (let f = 0; f < (this.farInUse ? 2 : 1); f++) for (let k = 0; k < (this.burstInUse ? 2 : 1); k++) {
       burst.visible = k === 1;
+      far.visible = f === 1;
       for (let n = 0; n <= spots.length; n++) {
         for (let i = 0; i < spots.length; i++) spots[i].visible = i < n;
         this.renderer.compile(this.scene, this.camera);
       }
     }
     burst.visible = burstWas;
+    far.visible = farWas;
     this.renderer.setRenderTarget(null);
     for (const o of hidden) o.visible = false;
     for (let i = 0; i < spots.length; i++) spots[i].visible = was[i];

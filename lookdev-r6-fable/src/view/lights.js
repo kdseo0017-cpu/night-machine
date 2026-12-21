@@ -24,7 +24,7 @@
 //   their middle, the embers of a rocket carpet are ONE light), so a salvo cannot push the rest out.
 import * as THREE from 'three';
 import { shared, MAX_FLASH, MAX_CONE, MAX_ROOM } from './lit.js';
-import { TIER, ROOM, GEN, LAMPS, FLASH } from './look.js';
+import { TIER, ROOM, GEN, LAMPS, FLASH, SKY_EVENT } from './look.js';
 import { WALL_H, GROUND_Y, POD, shellPos, breachSpark } from './dims.js';
 import { weaponLights } from './weapons.js';
 
@@ -72,7 +72,16 @@ export class LightRig {
     B.visible = false;
     scene.add(B, B.target);
     this.burstAsk = { x: 0, y: 0, z: 0, reach: 1, r: 0, g: 0, b: 0, k: 0 };
-    this.lights = [this.hemi, this.sun, ...this.spots, B];
+    // the far light of a background event: a flash from beyond the edge of the picture, low over the land
+    const F = (this.far = new THREE.DirectionalLight(0xffffff, 0));
+    F.castShadow = true;
+    F.shadow.mapSize.set(sz, sz);
+    F.shadow.bias = -0.0008;
+    F.shadow.normalBias = 0.04;
+    F.shadow.radius = 2.5;
+    F.visible = false;
+    scene.add(F, F.target);
+    this.lights = [this.hemi, this.sun, ...this.spots, B, F];
     this.cand = Array.from({ length: CANDIDATES }, () => ({ x: 0, y: 0, z: 0, reach: 0, r: 0, g: 0, b: 0, score: 0 }));
     this.candN = 0;
     this.picking = false;
@@ -144,11 +153,24 @@ export class LightRig {
 
   apply(list, info, half) {
     const tier = TIER[list.light.tier], L = list.light, t = list.time;
-    this.hemi.color.copy(tier.hemiSky);
-    this.hemi.groundColor.copy(tier.hemiGround);
+    // a background event changes the light of the SKY only: how much there is (sky), a cold light it adds to a
+    // night that has none (glow), a far flash, and the edge of a vast shadow (the mask is in lit.js)
+    const E = list.event, sky = E ? E.sky : 1, glow = E ? E.glow : 0, G = SKY_EVENT.glow;
+    let shade = 0;
+    if (E && E.shade.level > 0.001) {
+      const S = E.shade, cx = list.camera.x + S.x * (S.pos - S.radius), cz = list.camera.y + S.y * (S.pos - S.radius);
+      shared.uShadeA.value.set(cx, cz, S.radius, S.soft);
+      shared.uShadeK.value = S.level * SKY_EVENT.shade;
+      // smoke and dust are not masked one by one: they take the shade of the middle of the picture, spread wide
+      shade = S.level * SKY_EVENT.shade * (1 - Math.min(1, Math.max(0, (-S.pos + half.x) / (2 * half.x))));
+    } else shared.uShadeK.value = 0;
+    this.hemi.color.copy(tier.hemiSky).multiplyScalar(sky);
+    this.hemi.color.r += G.r * glow; this.hemi.color.g += G.g * glow; this.hemi.color.b += G.b * glow;
+    this.hemi.groundColor.copy(tier.hemiGround).multiplyScalar(sky);
+    this.hemi.groundColor.r += G.r * glow * 0.25; this.hemi.groundColor.g += G.g * glow * 0.25; this.hemi.groundColor.b += G.b * glow * 0.25;
     this.sun.visible = !!tier.sun;
     if (tier.sun) {
-      this.sun.color.copy(tier.sun);
+      this.sun.color.copy(tier.sun).multiplyScalar(sky);
       this.sun.target.position.set(list.camera.x, 0, list.camera.y);
       if (half.x !== this.sunHalf) {
         // the sun's shadow map covers the picture, however far out the camera stands
@@ -160,9 +182,35 @@ export class LightRig {
       this.sun.position.set(list.camera.x + tier.sunDir[0] * 70, tier.sunDir[1] * 70, list.camera.y + tier.sunDir[2] * 70);
       this.sun.target.updateMatrixWorld();
       shared.uSunDir.value.set(tier.sunDir[0], tier.sunDir[1], tier.sunDir[2]).normalize();
-      shared.uSunCol.value.set(tier.sun.r, tier.sun.g, tier.sun.b);
+      shared.uSunCol.value.set(tier.sun.r, tier.sun.g, tier.sun.b).multiplyScalar(sky * (1 - shade));
     } else shared.uSunCol.value.set(0, 0, 0);
-    shared.uAmbient.value.set(tier.hemiSky.r, tier.hemiSky.g, tier.hemiSky.b);
+    shared.uAmbient.value.set(this.hemi.color.r, this.hemi.color.g, this.hemi.color.b).multiplyScalar(1 - shade);
+    {
+      const F = this.far, on = !!E && E.far.level > 0.002;
+      F.visible = on;
+      F.intensity = on ? E.far.level * (tier.sun ? SKY_EVENT.farDay : list.light.tier === 'dark' ? SKY_EVENT.farDark : SKY_EVENT.farNight) : 0;
+      if (on) {
+        F.color.copy(SKY_EVENT.farWhite).lerp(SKY_EVENT.farWarm, E.far.warm);
+        if (half.x !== this.farHalf) {
+          // its shadow map covers the picture; the light stands low, so the box is wide and flat
+          this.farHalf = half.x;
+          const w = Math.hypot(half.x, half.y) * 1.06 + 3;
+          Object.assign(F.shadow.camera, { left: -w, right: w, top: w * 0.42 + 3, bottom: -w * 0.42 - 3, near: 1, far: 90 + w * 2 });
+          F.shadow.camera.updateProjectionMatrix();
+        }
+        const d = 90 + Math.hypot(half.x, half.y);
+        F.position.set(list.camera.x + E.far.x * d, E.far.y * d, list.camera.y + E.far.z * d);
+        F.target.position.set(list.camera.x, 0, list.camera.y);
+        F.target.updateMatrixWorld();
+        // smoke and dust: without a sun the far light takes the sun's place for them; with one it joins the sky light
+        if (!tier.sun) { shared.uSunDir.value.set(E.far.x, E.far.y, E.far.z); shared.uSunCol.value.set(F.color.r, F.color.g, F.color.b).multiplyScalar(F.intensity * 2.4); }
+        else { const A = shared.uAmbient.value, k = F.intensity * 0.5; A.x += F.color.r * k; A.y += F.color.g * k; A.z += F.color.b * k; }
+      }
+    }
+    // the air: smoke leans in a gust, dust hangs when the air is still (motes then show in the light of the sky)
+    shared.uWind.value.set(E ? E.wind.x : 0, E ? E.wind.y : 0);
+    shared.uAir.value = E ? E.air : t;
+    { const k = E ? E.still * SKY_EVENT.mote : 0, A = shared.uAmbient.value; shared.uMoteSky.value.set(A.x * k, A.y * k, A.z * k); }
     shared.uSkyIn.value = tier.skyIn;
     shared.uSpill.value = tier.spill;
     shared.uTime.value = t;

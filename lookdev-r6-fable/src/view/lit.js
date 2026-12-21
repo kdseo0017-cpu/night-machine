@@ -41,6 +41,13 @@ export const shared = {
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uSunCol: { value: new THREE.Vector3() },
   uTime: { value: 0 },
+  // background events (round 6): the edge of a vast shadow that takes the light of the sky away (not the base's own
+  // lights), the lean of smoke in a gust, the clock the hanging dust runs on, and sky light for the motes
+  uShadeA: { value: new THREE.Vector4(0, 0, 1, 1) }, // centre x, centre z of the shadow's disc, its radius, softness of its edge
+  uShadeK: { value: 0 }, // how dark (0 = no shadow: the sky is multiplied by exactly 1)
+  uWind: { value: new THREE.Vector2() }, // tiles of lean per tile of height
+  uAir: { value: 0 },
+  uMoteSky: { value: new THREE.Vector3() },
   // camera axes in world space (billboards, beams) and pixels per tile (point sizes)
   uCamRight: { value: new THREE.Vector3(1, 0, 0) },
   uCamUp: { value: new THREE.Vector3(0, 0, -1) },
@@ -129,6 +136,8 @@ uniform vec3 uGenCol;
 uniform float uSkyIn;
 uniform float uSpill;
 #endif
+uniform vec4 uShadeA;
+uniform float uShadeK;
 #if NM_GAZE == 1
 uniform int uGazeN;
 uniform vec4 uGazeA[4];
@@ -179,6 +188,7 @@ const FRAG_LIGHT = /* glsl */ `
 {
   IncidentLight nmL;
   nmL.visible = true;
+  irradiance *= nmSky; // under a vast shadow the sky gives less; the base's own lights below are untouched
   #if NM_ROOM == 1
   {
     vec3 nmNw = inverseTransformDirection( geometryNormal, viewMatrix );
@@ -221,6 +231,14 @@ const FRAG_LIGHT = /* glsl */ `
 }
 `;
 
+// The lights of the sky (hemisphere, sun, the far flash of an event) pass through the sky mask; lamps do not.
+const SKY_MARK = 'getDirectionalLightInfo( directionalLight, directLight );';
+if (!THREE.ShaderChunk.lights_fragment_begin.includes(SKY_MARK)) throw new Error('lit.js: three.js changed its directional light code; the sky mask needs a new hook');
+const SKY_LIGHTS = /* glsl */ `
+float nmSky = 1.0 - uShadeK * ( 1.0 - smoothstep( uShadeA.z - uShadeA.w, uShadeA.z + uShadeA.w, distance( vNmW.xz, uShadeA.xy ) ) );
+${THREE.ShaderChunk.lights_fragment_begin.replace(SKY_MARK, `${SKY_MARK}\n\t\tdirectLight.color *= nmSky;`)}
+`;
+
 /**
  * Turn a MeshStandardMaterial into a "lit" material of this renderer.
  *   room: reads the room light map (everything that can stand on the deck)
@@ -234,11 +252,13 @@ export function lit(mat, { room = true, vmat = true, heat = false, gaze = false 
     Object.assign(sh.uniforms, take('uGlowN'));
     if (room) Object.assign(sh.uniforms, take('uRoomMap', 'uRoomId', 'uGenMap', 'uMapRect', 'uGenRect', 'uRoomA', 'uRoomB', 'uGenCol', 'uSkyIn', 'uSpill'));
     if (gaze) Object.assign(sh.uniforms, take('uGazeN', 'uGazeA', 'uGazeB', 'uGazeCol'));
+    Object.assign(sh.uniforms, take('uShadeA', 'uShadeK'));
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+      .replace('#include <lights_fragment_begin>', SKY_LIGHTS)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${FRAG_MAT}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_HEAT}`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${FRAG_LIGHT}`);

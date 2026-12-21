@@ -67,9 +67,9 @@ export function createEvents(cfg) {
   };
 
   function at(t) {
+    if (!kind) return null;
     // the air clock: it runs with time and stops in a stillness (fixed steps, so the same t always gives the same value)
     while (clock + DT <= t + 1e-9) { air += DT * (1 - stillAt(clock)); clock += DT; }
-    if (!kind) return null;
     E.air = air; E.still = stillAt(t);
     E.sky = 1; E.glow = 0; E.far.level = 0; E.front.level = 0; E.wind.x = 0; E.wind.y = 0; E.shade.level = 0;
     const hx = 26.7 / (cfg.camera.zoom || 1), reach = hx * 1.35 + 6;
@@ -80,7 +80,7 @@ export function createEvents(cfg) {
         // one hard flash, a weaker second one, then the far fireball glows on for seconds and climbs a little
         const p1 = Math.min(1, a / (safe ? 0.3 : 0.05)) * Math.exp(-Math.max(0, a - 0.05) / (safe ? 0.7 : 0.3));
         const b = a - A.second, p2 = b < 0 ? 0 : 0.42 * Math.min(1, b / (safe ? 0.3 : 0.06)) * Math.exp(-Math.max(0, b - 0.06) / (safe ? 0.7 : 0.3));
-        const after = 0.05 * Math.exp(-a / 7) * Math.min(1, a / 0.3);
+        const after = 0.22 * Math.exp(-a / 14) * Math.min(1, a / 0.3);
         const flash = (safe ? 0.4 : 1) * Math.max(p1, p2);
         E.far.level = flash + after;
         E.far.warm = after / Math.max(1e-6, flash + after);
@@ -102,7 +102,7 @@ export function createEvents(cfg) {
         const end = B.flicker, rest = 0.2; // the level the light settles on for the stillness
         const v = a < end ? flicker(a) : rest + (flicker(end) - rest) * (1 - smooth((a - end) / 0.5));
         const back = smooth((a - end - B.still) / 2.5); // and after the stillness everything is as before
-        if (night) E.glow = (v * 0.55) * (1 - back);
+        if (night) E.glow = (v * 0.8) * (1 - back);
         else if (dark) E.sky = 1 + ((0.4 + 0.8 * v) - 1) * (1 - back);
         else E.sky = 1 + ((0.22 + 0.78 * v) - 1) * (1 - back);
       }
@@ -112,7 +112,7 @@ export function createEvents(cfg) {
       if (a >= 0) {
         // first the land takes a little cold light it never had (night only); then the edge of the shadow comes
         const up = smooth(a / H.rise), gone = smooth((a - H.rise - H.hold) / 6);
-        if (night) E.glow = 0.3 * up * (1 - gone);
+        if (night) E.glow = 0.85 * up * (1 - gone);
         const dx = -Math.cos(H.azimuth), dy = -Math.sin(H.azimuth);
         E.shade.x = dx; E.shade.y = dy;
         E.shade.pos = -reach + H.speed * Math.max(0, a - H.rise);

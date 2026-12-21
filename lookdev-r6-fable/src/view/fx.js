@@ -18,6 +18,7 @@ import { Batch, uploadRange } from './batch.js';
 import { hash2, rng } from '../core/rng.js';
 import { JACK_LANDS, jackX, jackZ } from './pods.js';
 import { weaponFx } from './weapons.js';
+import { eventFx } from './skyfx.js';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 const _c = new THREE.Color(), _v = [0, 0, 0];
@@ -82,13 +83,13 @@ float nmNoise(vec2 p) {
 function puffMaterial() {
   return new THREE.ShaderMaterial({
     name: 'puffs',
-    uniforms: sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd'),
+    uniforms: sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uWind'),
     vertexShader: /* glsl */ `
       attribute vec4 iA; // centre, size
       attribute vec4 iB; // albedo, opacity
       attribute vec4 iC; // turn, fire (1 = burning gas: emits), seed, forward scatter
       ${CAM}
-      uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
+      uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec2 uWind;
       ${LIGHT_PARS}
       varying vec2 vUv; varying vec4 vCol; varying vec3 vLight; varying vec2 vFx;
       void main() {
@@ -96,6 +97,8 @@ function puffMaterial() {
         float c = cos(iC.x), s = sin(iC.x);
         vec2 r = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
         vec3 centre = iA.xyz;
+        // a gust (background events) leans everything that hangs in the air: the higher, the further
+        centre.xz += uWind * max(centre.y - (${GROUND_Y.toFixed(2)}), 0.0);
         vec3 wp = centre + (uCamRight * r.x + uCamUp * r.y) * iA.w;
         // a soft ball: the normal leans out from the centre and toward the camera
         vec3 n = normalize(uCamRight * r.x * 1.7 + uCamUp * r.y * 1.7 - uCamFwd * 0.7);
@@ -215,18 +218,18 @@ function moteGeometry(n, seed) {
 function moteMaterial() {
   return new THREE.ShaderMaterial({
     name: 'motes',
-    uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uTime', 'uPx'), uBox: { value: new THREE.Vector4() }, uOff: { value: new THREE.Vector2() }, uGain: { value: 1 } },
+    uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uAir', 'uMoteSky', 'uPx'), uBox: { value: new THREE.Vector4() }, uOff: { value: new THREE.Vector2() }, uGain: { value: 1 } },
     vertexShader: /* glsl */ `
       attribute vec4 aSeed;
       uniform vec4 uBox; // x0, z0, width, depth
-      uniform float uTime; uniform vec2 uOff; uniform float uPx; uniform float uGain;
+      uniform float uAir; uniform vec3 uMoteSky; uniform vec2 uOff; uniform float uPx; uniform float uGain;
       ${LIGHT_PARS}
       varying vec3 vCol;
       void main() {
         // dust hanging in the air: it drifts slowly, and falls behind when the machine drives
-        vec3 w = vec3(sin(uTime * 0.21 + aSeed.w * 6.28), sin(uTime * 0.17 + aSeed.x * 9.0), cos(uTime * 0.19 + aSeed.z * 5.0)) * 0.45;
+        vec3 w = vec3(sin(uAir * 0.21 + aSeed.w * 6.28), sin(uAir * 0.17 + aSeed.x * 9.0), cos(uAir * 0.19 + aSeed.z * 5.0)) * 0.45;
         vec3 p = vec3(uBox.x + fract(aSeed.x + (w.x - uOff.x) / uBox.z) * uBox.z, ${GROUND_Y.toFixed(2)} + 0.1 + aSeed.y * aSeed.y * 2.6 + w.y * 0.2, uBox.y + fract(aSeed.z + (w.z - uOff.y) / uBox.w) * uBox.w);
-        vec3 L = vec3(0.0);
+        vec3 L = uMoteSky; // still air (background events): the dust hangs where it is and shows in the light of the sky
         for (int i = 0; i < ${MAX_CONE}; i++) { if (i >= uConeN) break; vec3 toL; L += uConeCol[i].rgb * nmConeAtt(p, i, toL); }
         for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uFlashN) break; L += uFlashCol[i] * nmFlashAtt(distance(uFlashPos[i].xyz, p), uFlashPos[i].w) * 0.5; }
         vCol = L * (0.05 + 0.1 * aSeed.w) * uGain;
@@ -504,16 +507,18 @@ export class Fx {
 
     // ---- the test weapons of the firing range
     weaponFx(this, list);
+    if (list.event) eventFx(this, list, info, half);
 
     P.end(); this.glow.end(); this.decal.end(); this.debris.end();
     if (this.debris.n) uploadRange(this.heat, this.heatRange, this.debris.n);
 
     // ---- motes
     const U = this.motes.material.uniforms;
-    this.motes.visible = tier.mote > 0 && (shared.uConeN.value > 0 || shared.uFlashN.value > 0);
+    const still = list.event ? list.event.still : 0;
+    this.motes.visible = (tier.mote > 0 && (shared.uConeN.value > 0 || shared.uFlashN.value > 0)) || still > 0.01;
     U.uBox.value.set(list.camera.x - half.x - 3, list.camera.y - half.y - 4, half.x * 2 + 6, half.y * 2 + 8);
     U.uOff.value.set(list.machine.offset.x, list.machine.offset.y);
-    U.uGain.value = tier.mote;
+    U.uGain.value = Math.max(tier.mote, still);
   }
 
   gun(x, y, z, facing, s, reach, size, seed) {
