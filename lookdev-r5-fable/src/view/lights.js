@@ -187,12 +187,13 @@ export class LightRig {
     this.flashN = this.glowN;
     // lights that only smoke and dust see (surfaces already get them from the light map or do not need them)
     if (list.machine.speed > 0.05) {
-      // exhaust smoke and the dust off the tracks are rim-lit: red by the tail lamps, warm by the lit home
+      // exhaust smoke and the dust off the pods are rim-lit: red by the tail lamps, warm by the lit home
       for (const e of info.exhausts) this.flash(e.x + 0.42, 0.7, e.z - 0.1, 4.5, FLASH.tail, 6);
       _c.setRGB(0, 0, 0);
       for (const r of info.rooms) { const g = this.lampGlow[r.index]; _c.r += g.x; _c.g += g.y; _c.b += g.z; }
-      const k = 1.1 / Math.max(1, info.rooms.length);
-      for (const tr of info.treads) this.flash(tr.cx + (tr.cx < (info.bounds.x0 + info.bounds.x1) / 2 ? 1.6 : -1.6), 1.3, tr.z1 - 0.6, 5.5, _c, k);
+      const k = 2.4 / Math.max(1, info.rooms.length);
+      const M = list.machine;
+      for (let i = 0; i < M.pods.length && i < 6; i++) { const p = M.pods[i]; this.flash(p.cx - p.sx * 0.8 - M.dir.x * 1.4, 1.2, p.cy - M.dir.y * 1.4, 6, _c, k); }
     }
     if (info.gen) this.flash(info.gen.x, 1.0, info.gen.z, 3.2, GEN.color, 1.6 * this.genGlow);
     shared.uFlashN.value = this.flashN;

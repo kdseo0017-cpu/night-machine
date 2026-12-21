@@ -5,6 +5,8 @@
 import { CrackGround } from './groundCrack.js';
 import { WasteGround } from './groundWaste.js';
 
+const NO_TRACKS = [];
+
 export class Ground {
   constructor(mats, scene) {
     this.mats = mats;
@@ -22,7 +24,7 @@ export class Ground {
       if (!this.themes[want]) this.themes[want] = want === 'crack' ? new CrackGround(this.mats, this.scene) : new WasteGround(this.mats, this.scene);
     }
     const g = this.themes[want];
-    if (want === 'crack') g.layout(bounds, list.map.tracks || []);
+    if (want === 'crack') g.layout(bounds, NO_TRACKS);
     else g.layout(bounds, list.ground, list.machine.dir);
     g.update(list.machine.offset, list.camera);
   }

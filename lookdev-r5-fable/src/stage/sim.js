@@ -460,7 +460,13 @@ export function createSim(cfg, seed = 20261220) {
     light: { tier: cfg.tier, lever: 'up', leverPos: 0, leverLamp: { up: 0, down: 0 }, rooms: { default: { warm: 1, emergency: 0 } }, home: 1, power: 0, cable: 0, headlights: 0 },
     // dir: travel direction (unit vector, map coordinates). offset: how far the machine has moved over the world;
     // everything that belongs to the world (ground, rocks, ruts, settled dust) is drawn shifted by -offset.
-    machine: { moving: false, speed: 0, travel: 0, dir: { x: DIR.x, y: DIR.y }, offset: { x: 0, y: 0 }, grace: -1, graceTotal: cfg.stall ? cfg.stall.grace : 0 },
+    // pods: the track pods under the convex corners of the outline (from the map's modules); travel: how far the
+    // belts have rolled. anchor: 0 = free to drive, 1 = anchored (jacks down); it takes 5 s to get from one to the other.
+    // modules: the rectangles the base is made of; `built` runs 0..1 while a new module is being assembled.
+    machine: {
+      moving: false, speed: 0, travel: 0, dir: { x: DIR.x, y: DIR.y }, offset: { x: 0, y: 0 }, grace: -1, graceTotal: cfg.stall ? cfg.stall.grace : 0,
+      anchor: cfg.anchored ? 1 : 0, pods: s.map.pods, modules: s.map.modules.map((m) => ({ x: m.x, y: m.y, w: m.w, h: m.h, built: 1 })),
+    },
     ground: { theme: cfg.ground || 'waste', life: cfg.life ?? 1 },
     camera: { x: cfg.camera.x, y: cfg.camera.y, tilt: 90 },
     otters: [], monsters: [], turrets: [], shots: [], shells: [], blasts: [], puffs: [], gaze: [],
@@ -497,6 +503,7 @@ export function createSim(cfg, seed = 20261220) {
     list.machine.offset.x = s.offX;
     list.machine.offset.y = s.offY;
     list.machine.grace = graceLeft();
+    list.machine.pods = s.map.pods;
     list.hover = cfg.hover && t >= cfg.hover.from && t < cfg.hover.to ? list.hoverLever : null;
 
     let n = 0;

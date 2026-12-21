@@ -4,7 +4,10 @@ import { tileAt } from './tiles.js';
 
 export const WALL_H = 1.0;
 export const GROUND_Y = -0.32; // the waste lies below the deck
-export const TRACK_TOP = -0.06; // top of the track treads (monsters stand on them to reach the wall)
+// Corner track pods (round 5) [test values]: one chunky track unit under every convex corner of the hull's outline.
+// len: along the travel direction; wid: across it; side / end: how much shows past the hull's side and past its
+// front or back edge; top: the top of the plates (just under the deck, so nothing of a pod stands on the deck).
+export const POD = { len: 2, wid: 1.2, side: 0.5, end: 0.4, top: -0.03 };
 export const STEP_H = 0.42; // firing step: lifts an otter's gun over the wall
 export const DOOR_H = 0.82;
 export const RUBBLE_H = 0.16;
@@ -16,6 +19,13 @@ export function standHeight(map, x, y) {
   if (c === 's') return STEP_H;
   if (c === '%') return RUBBLE_H;
   if (c !== ' ') return 0;
-  for (const t of map.tracks) if (x >= t.x0 && x < t.x1 && y >= t.y0 && y < t.y1) return TRACK_TOP;
+  // the part of a pod that shows past the hull: monsters climb on it to reach the wall
+  for (const p of map.pods) if (Math.abs(x - p.cx) < POD.wid / 2 && Math.abs(y - p.cy) < POD.len / 2) return POD.top;
   return GROUND_Y;
 }
+
+/**
+ * A pod for the convex corner (x, y) of the outline; (sx, sy) points away from the hull. (cx, cy) is the pod's
+ * centre: the point it swivels about. With the machine driving "up" the pod lies along y.
+ */
+export const podAt = (x, y, sx, sy) => ({ x, y, sx, sy, cx: x + sx * (POD.side - POD.wid / 2), cy: y + sy * (POD.end - POD.len / 2) });

@@ -30,7 +30,7 @@ export const TIER = {
   dark: {
     exposure: 1.0,
     floor: [0, 0, 0],
-    hemiSky: C('#a9b3c4', 0.8), hemiGround: C('#5b606a', 0.5),
+    hemiSky: C('#9fb0cc', 0.86), hemiGround: C('#565d6a', 0.22), // little light from below: rocks and steps keep dark flanks, so they show as they pass
     sun: null, sunDir: [0, 1, 0],
     skyIn: 0.3,
     bloom: 0.8, ao: 0.6, vignette: 0.1,

@@ -4,7 +4,7 @@
 //   room  RGBA8, 8 texels per tile   r = light of the room's own strips, gb = direction to them, a = how far inside
 //   id    RGBA8, 8 texels per tile   r, g = the two rooms a texel takes its light colour from, b = share of the
 //                                    second (floors have one room; walls and doors blend the rooms they part;
-//                                    three tiles around the hull get a little spill over the wall tops)
+//                                    a few tiles around the hull get a little spill over the wall tops)
 //   gen   RGBA8, 12 texels per tile  light of the generator with the shadows of walls and pylons, gb = direction
 //
 // Per frame only a handful of uniforms change (colour and level per room, the generator colour), so switching
@@ -13,8 +13,10 @@ import * as THREE from 'three';
 import { tileAt, isWall, isDoor, isWallChar } from '../core/tiles.js';
 import { shared, MAX_ROOM } from './lit.js';
 
-const PX = 8, MARGIN = 3, GEN_PX = 12, GEN_HALF = 10;
-const SPILL = 1.2, SPILL_REACH = 2.9; // the spill has to be gone before the margin ends
+const PX = 8, MARGIN = 5, GEN_PX = 12, GEN_HALF = 10;
+// Round 5: the spill reaches farther, so that at night the ground, the ruts and the rocks sliding past the lit home
+// show the machine moving. It has to be gone before the margin ends.
+const SPILL = 1.2, SPILL_REACH = 4.7;
 // Room light comes from the strips along the walls (world.js): every tile-long piece is one small source.
 // The strips of a room are trimmed so that the floor of every room gets the same mean light, whatever its size.
 const LAMP_REACH = 1.25, LAMP_H = 0.85, ROOM_MEAN = 0.42, WALL_TOP = 0.55;
@@ -101,7 +103,7 @@ export class LightMaps {
         // outside the hull: a little of the rooms' light spills over the wall tops onto the tracks and the ground
         // close by, in the colour of the rooms behind that stretch of wall
         let near = 1e9, nx = 0, nz = 0;
-        for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) {
+        for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) {
           const ux = tx + a, uz = tz + b;
           if (tileAt(rows, ux, uz) === ' ') continue;
           const qx = Math.max(ux, Math.min(px, ux + 1)), qz = Math.max(uz, Math.min(pz, uz + 1)), d = Math.hypot(qx - px, qz - pz);
@@ -111,7 +113,7 @@ export class LightMaps {
         }
         if (near < SPILL_REACH) {
           const win = 1 - near / SPILL_REACH, l = Math.hypot(nx, nz) || 1;
-          e = SPILL * win * win; dx = (nx / l) * 0.75; dy = 0.66; dz = (nz / l) * 0.75;
+          e = SPILL * win * win * win; dx = (nx / l) * 0.75; dy = 0.66; dz = (nz / l) * 0.75;
         }
       }
       if (!out) for (const L of info.lamps) {

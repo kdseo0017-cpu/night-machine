@@ -1,6 +1,7 @@
 // The tile maps of look-dev round 3 (the same maps both entries draw). x grows right, y grows down;
 // the top of the screen is the front of the machine. A map is plain data, ready to go into a draw list.
 import { tileAt, isWall, isInside, isDoor } from '../core/tiles.js';
+import { podAt } from '../core/layout.js';
 
 const BIG_ROWS = [
   '          #####         ',
@@ -91,6 +92,26 @@ function trays(rows, entries) {
   return [...seg.values()];
 }
 
+/**
+ * Where the track pods go: one at every convex corner of the outline of the modules (rectangles of tiles that
+ * touch along an edge). Concave corners and straight edges get none. A lattice point is a convex corner when
+ * exactly one of the four tiles around it belongs to a module.
+ */
+export function podsOf(modules) {
+  const cells = new Set();
+  for (const m of modules) for (let y = m.y; y < m.y + m.h; y++) for (let x = m.x; x < m.x + m.w; x++) cells.add(`${x},${y}`);
+  const has = (x, y) => cells.has(`${x},${y}`);
+  const out = [], seen = new Set();
+  for (const m of modules) for (const [vx, vy] of [[m.x, m.y], [m.x + m.w, m.y], [m.x, m.y + m.h], [m.x + m.w, m.y + m.h]]) {
+    if (seen.has(`${vx},${vy}`)) continue;
+    seen.add(`${vx},${vy}`);
+    const q = [has(vx - 1, vy - 1), has(vx, vy - 1), has(vx - 1, vy), has(vx, vy)];
+    if (q.filter(Boolean).length !== 1) continue;
+    out.push(podAt(vx, vy, q[0] || q[2] ? 1 : -1, q[0] || q[1] ? 1 : -1));
+  }
+  return out;
+}
+
 function make(key, sourceRows, roomSeeds, o) {
   const w = Math.max(...sourceRows.map((r) => r.length));
   const rows = sourceRows.map((r) => r.padEnd(w, ' '));
@@ -101,7 +122,9 @@ function make(key, sourceRows, roomSeeds, o) {
     h: rows.length,
     rows,
     rooms: rooms(rows, roomSeeds),
-    tracks: o.tracks,
+    // the modules the base is made of (rectangles of tiles); the first one is the core module with the engine
+    modules: o.modules,
+    pods: podsOf(o.modules),
     power: { floor: o.floorCables, tray: trays(rows, o.trayEntries) },
     steps: o.steps,
     breachTile: o.breachTile,
@@ -123,10 +146,9 @@ export const BIG = make(
     ['storage', 17, 14],
   ],
   {
-    tracks: [
-      { x0: -2, x1: 0, y0: 1, y1: 20 },
-      { x0: 24, x1: 26, y0: 1, y1: 20 },
-    ],
+    // [ops test value] the big base stands in for a grown base: its outline for the pods is the rectangle of rows
+    // 1-19; the lever room's one-row bump (row 0) is not counted, so it rides on four pods
+    modules: [{ x: 0, y: 1, w: 24, h: 19 }],
     // floor grooves: generator -> the wall above it, generator -> the mortar's wall
     floorCables: [
       [[13.5, 9.0], [13.5, 8.5], [14.0, 8.5]],
@@ -140,10 +162,7 @@ export const BIG = make(
 );
 
 export const SMALL = make('small', SMALL_ROWS, [['deck', 1, 1]], {
-  tracks: [
-    { x0: -2, x1: 0, y0: 0, y1: 9 },
-    { x0: 9, x1: 11, y0: 0, y1: 9 },
-  ],
+  modules: [{ x: 0, y: 0, w: 9, h: 9 }],
   floorCables: [
     [[4.5, 4.0], [4.5, 1.5], [4.5, 1.0]],
     [[4.5, 7.0], [4.5, 8.0]],

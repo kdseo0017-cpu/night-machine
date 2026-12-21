@@ -1,9 +1,9 @@
 // The static part of the world, built from the tile map in the draw list: deck, floors, walls, doors, steps,
-// furniture, room light strips, tracks, power lines. It becomes THREE meshes (floor, solids, emitters) and is rebuilt only
+// furniture, room light strips, hull, power lines. It becomes THREE meshes (floor, solids, emitters) and is rebuilt only
 // when the map changes (map.key / map.rev), never per frame. No textures: colour and finish sit on the vertices.
 import * as THREE from 'three';
 import { Mesher, paint, tone, shardFaces, addFaces } from './geo.js';
-import { WALL_H, GROUND_Y, TRACK_TOP, STEP_H, DOOR_H } from './dims.js';
+import { WALL_H, GROUND_Y, STEP_H, DOOR_H } from './dims.js';
 import { PROPS, GROUPED, P, CH, glowBox } from './props.js';
 import { tileAt, isWall, isDoor, isDeck, isWallChar } from '../core/tiles.js';
 import { hash2, rng } from '../core/rng.js';
@@ -48,7 +48,7 @@ export function buildWorld(map, mats) {
   const B = { F: new Mesher(), S: new Mesher(), E: new Mesher() };
   const info = {
     gen: null, rooms: [], roomIndex: rows.map((r) => [...r].map(() => 0)), lamps: [], pylons: [], exhausts: [], headlamps: [],
-    racks: [], lever: null, bounds: null, treads: [], cable: { min: 0, max: 1 },
+    racks: [], lever: null, bounds: null, cable: { min: 0, max: 1 },
   };
 
   // ------------------------------------------------------------------ rooms
@@ -126,7 +126,6 @@ export function buildWorld(map, mats) {
   if (info.gen) for (const r of info.rooms) r.dist = Math.hypot(r.cx - info.gen.x, r.cz - info.gen.z);
   strips(B, map, info);
   hull(B, map, info);
-  for (const t of map.tracks) track(B, t, info);
   cables(B, map, info);
 
   // ------------------------------------------------------------------ meshes
@@ -172,7 +171,7 @@ function rubble(B, x, y) {
     const near = i < 12, spread = near ? 0.4 : 1.0;
     const px = x + 0.5 + (r() - 0.5) * 2 * spread, pz = y + 0.5 + (r() - 0.5) * 2 * (near ? 0.42 : 0.62);
     const s = near ? 0.12 + r() * 0.16 : 0.05 + r() * 0.08;
-    const yb = px > x + 1 ? TRACK_TOP : 0;
+    const yb = px > x + 1 ? GROUND_Y : 0;
     const faces = shardFaces(r, s, s * (0.45 + r() * 0.4), s * (0.7 + r() * 0.5), 6, { depth: [0.45, 0.9] });
     const k = 0.75 + r() * 0.4, pa = tone(r() < 0.25 ? P.wallCore : P.wallSide, k), ry = r() * 6.28, tilt = (r() - 0.5) * 0.7;
     S.at(px, yb + s * 0.35, pz, ry, () => addFaces(S, faces, pa), tilt, (r() - 0.5) * 0.7);
@@ -210,40 +209,48 @@ function hull(B, map, info) {
     if (a < 0) continue;
     S.box((a + b) / 2, (GROUND_Y - 0.05) / 2, y + 0.5, b - a + 0.02, -GROUND_Y - 0.05, 1.0, P.hull, { bevel: 0 });
   }
-  const { x0, x1, z1 } = info.bounds;
-  // Front: bumper beam and two headlamps. Rear: bumper and two exhaust stacks with tail lamps.
-  let fa = -1, fb = -1, firstRow = 0;
-  for (let y = 0; y < map.h && fa < 0; y++) for (let x = 0; x < map.w; x++) if (isDeck(rows, x, y)) { if (fa < 0) { fa = x; firstRow = y; } fb = x + 1; }
-  const frontZ = (x) => { for (let y = 0; y < map.h; y++) if (isDeck(rows, Math.floor(x), y)) return y; return 0; };
-  const w = x1 - x0;
-  for (const fx of [x0 + w * 0.17, x1 - w * 0.17]) {
-    const fz = frontZ(fx);
+  // Bumper beams along the front and rear edges: one per stretch of columns that ends on the same row. A beam
+  // stops short of a corner that has a track pod under it, so the pod's nose shows.
+  const first = [], last = [];
+  for (let x = 0; x < map.w; x++) {
+    let a = -1, b = -1;
+    for (let y = 0; y < map.h; y++) if (isDeck(rows, x, y)) { if (a < 0) a = y; b = y + 1; }
+    first.push(a); last.push(b);
+  }
+  const runs = (arr) => {
+    const out = [];
+    for (let x = 0; x < arr.length; x++) {
+      if (arr[x] < 0) continue;
+      const o = out[out.length - 1];
+      if (o && o.v === arr[x] && o.x1 === x) o.x1 = x + 1; else out.push({ v: arr[x], x0: x, x1: x + 1 });
+    }
+    return out;
+  };
+  const pod = (x, z) => map.pods.some((p) => p.x === x && p.y === z);
+  const beam = (r, z, zv) => {
+    const a = r.x0 + (pod(r.x0, zv) ? 0.8 : -0.15), b = r.x1 - (pod(r.x1, zv) ? 0.8 : -0.15);
+    if (b - a > 0.3) S.box((a + b) / 2, -0.05, z, b - a, 0.24, 0.3, P.steelD);
+  };
+  for (const r of runs(first)) beam(r, r.v - 0.15, r.v);
+  for (const r of runs(last)) beam(r, r.v + 0.15, r.v);
+  // The core module (the first one) carries the engine: two headlamps at its front, two exhaust stacks with
+  // tail lamps at its rear.
+  const m = map.modules[0], z1 = m.y + m.h;
+  for (const fx of [m.x + m.w * 0.17, m.x + m.w * 0.83]) {
+    const fz = first[Math.floor(fx)];
     S.box(fx, 0.62, fz - 0.2, 0.56, 0.42, 0.4, P.yellow);
     S.box(fx, 0.86, fz - 0.2, 0.64, 0.07, 0.46, P.steelD);
     glowBox(B, CH.HEAD, fx, 0.62, fz - 0.41, 0.38, 0.24, 0.04, P.gHead, P.glass, { bevel: 0.01 });
     glowBox(B, CH.HEAD, fx, 0.9, fz - 0.34, 0.3, 0.016, 0.07, tone(P.gHead, 0.5), P.glass, { bevel: 0 });
     info.headlamps.push({ x: fx, z: fz - 0.43 });
   }
-  S.box((fa + fb) / 2, -0.05, firstRow - 0.15, fb - fa + 0.3, 0.24, 0.3, P.steelD);
-  S.box((x0 + x1) / 2, -0.05, z1 + 0.15, w + 0.3, 0.24, 0.3, P.steelD);
-  for (const ex of [x0 + w * 0.3, x1 - w * 0.3]) {
+  for (const ex of [m.x + m.w * 0.3, m.x + m.w * 0.7]) {
     S.cyl(ex, 0.55, z1 + 0.24, 0.17, 1.4, 12, P.iron, { top: P.black });
     S.cyl(ex, 1.2, z1 + 0.24, 0.2, 0.1, 12, P.orange, { cap: false });
     S.box(ex, 0.32, z1 + 0.12, 0.48, 0.54, 0.24, P.steelD);
     glowBox(B, CH.TAIL, ex + 0.42, 0.56, z1 + 0.04, 0.2, 0.05, 0.08, P.gTail, P.glass, { bevel: 0.015 });
     info.exhausts.push({ x: ex, z: z1 + 0.24 });
   }
-}
-
-function track(B, t, info) {
-  const w = t.x1 - t.x0, len = t.y1 - t.y0, cx = (t.x0 + t.x1) / 2, cz = (t.y0 + t.y1) / 2, S = B.S;
-  S.box(cx, (GROUND_Y + TRACK_TOP - 0.09) / 2, cz, w - 0.16, TRACK_TOP - 0.09 - GROUND_Y, len - 0.2, P.black, { bevel: 0 });
-  for (const s of [-1, 1]) S.cyl(cx, GROUND_Y + 0.13, cz + s * (len / 2 - 0.02), 0.2, w - 0.16, 12, P.iron, { axis: 'x' });
-  for (const s of [-1, 1]) {
-    S.box(cx + s * (w / 2 - 0.06), TRACK_TOP - 0.03, cz, 0.12, 0.14, len + 0.12, P.yellow);
-    for (let k = 0; k < len; k += 2) S.cyl(cx + s * (w / 2 - 0.06), TRACK_TOP + 0.055, t.y0 + 0.5 + k, 0.035, 0.03, 6, P.steelL);
-  }
-  info.treads.push({ cx, w: w - 0.28, z0: t.y0, z1: t.y1 });
 }
 
 function cables(B, map, info) {

@@ -11,7 +11,7 @@
 // Nothing here keeps state between frames: every sprite is a function of the ages in the draw list, so the
 // same list always gives the same picture. No object is created per frame.
 import * as THREE from 'three';
-import { GROUND_Y, WALL_H, shellPos } from './dims.js';
+import { GROUND_Y, WALL_H, POD, shellPos } from './dims.js';
 import { shared, sharedUniforms, LIGHT_PARS, MAX_FLASH, MAX_CONE, lit } from './lit.js';
 import { shardFaces, addFaces, Mesher, paint } from './geo.js';
 import { Batch, uploadRange } from './batch.js';
@@ -245,7 +245,7 @@ function shardGeometry() {
 
 // ---------------------------------------------------------------------------------------------------- the effects
 
-const SMOKE = [0.3, 0.29, 0.28], DUST = [0.46, 0.42, 0.37], SOOT = [0.13, 0.125, 0.12];
+const SMOKE = [0.3, 0.29, 0.28], DUST = [0.37, 0.33, 0.28], SOOT = [0.13, 0.125, 0.12];
 const DEBRIS_CAP = 384;
 
 export class Fx {
@@ -268,7 +268,7 @@ export class Fx {
     scene.add(this.motes);
     this.lift = 0;
     this.speed = 0;
-    this.drift = 0;
+    this.bx = 0; this.bz = 0;
   }
 
   smoke(x, y, z, size, col, k, alpha, turn, seed, scatter = 0.6) { this.puffs.put(x, y, z, size, col[0] * k, col[1] * k, col[2] * k, alpha, turn, 0, seed, scatter); }
@@ -313,6 +313,9 @@ export class Fx {
     // a straight-down camera cannot show height, so the shell's height is also drawn as a shift up the screen
     this.lift = SHELL_SCREEN_LIFT * Math.max(0, (Math.sin(tiltRad) - 0.9) / 0.1);
     this.speed = list.machine.speed;
+    // the world falls behind along -dir while the machine drives: smoke and dust that hang in the air go with it
+    const bx = -list.machine.dir.x * this.speed, bz = -list.machine.dir.y * this.speed;
+    this.bx = bx; this.bz = bz;
     P.begin(); this.glow.begin(); this.decal.begin(); this.debris.begin();
 
     // ---- guns: a sharp flame for 0.08 - 0.15 s, then smoke that the next flash lights from inside
@@ -384,7 +387,7 @@ export class Fx {
         // smoke: dark soot of its own colour, glowing only where the fire and the embers light it from below
         for (let i = 0; i < 13; i++) {
           const r = hash2(i, id, 41) * TAU, d = hash2(i, id, 42) * 1.3, k = a / 3.6, grow = 0.9 + k * 2.3;
-          this.smoke(b.x + Math.cos(r) * d * (0.5 + k), gy + 0.6 + k * 2.6, b.y + Math.sin(r) * d * (0.5 + k) + k * 0.3 + this.speed * a * 0.5, grow, SOOT, 0.8 + hash2(i, id, 43) * 0.8, 0.62 * Math.min(1, a / 0.12) * (1 - k) ** 1.3, r + k, i + id, 1);
+          this.smoke(b.x + Math.cos(r) * d * (0.5 + k) + bx * a * 0.5, gy + 0.6 + k * 2.6, b.y + Math.sin(r) * d * (0.5 + k) + k * 0.3 + bz * a * 0.5, grow, SOOT, 0.8 + hash2(i, id, 43) * 0.8, 0.62 * Math.min(1, a / 0.12) * (1 - k) ** 1.3, r + k, i + id, 1);
         }
       }
       if (a < 9) for (let i = 0; i < 44; i++) this.chunk(b.x, gy + 0.25, b.y, gy, id, i, a, BLAST_DEBRIS);
@@ -406,37 +409,39 @@ export class Fx {
     }
 
     // ---- the swarm raises dust: it has no light of its own, so it shows only where a cone or a blast reaches it
-    const back = this.speed; // while the machine drives, the ground (and the dust on it) falls behind
     for (const mo of list.monsters) {
       if (mo.act !== 'walk' && mo.act !== 'push') continue;
       const life = 0.9, n = mo.act === 'walk' ? 2 : 1;
       for (let i = 0; i < n; i++) {
         const u = t / life + hash2(mo.id, i, 61), age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * 7 + mo.id + i * 3;
         const v = mo.act === 'walk' ? 2.2 : 0.2;
-        this.smoke(mo.x - Math.cos(mo.facing) * (0.25 + v * age) + (hash2(seed, 1, 62) - 0.5) * 0.5, mo.h + 0.12 + k * 0.55, mo.y - Math.sin(mo.facing) * (0.25 + v * age) + (hash2(seed, 2, 62) - 0.5) * 0.5 + back * age,
+        this.smoke(mo.x - Math.cos(mo.facing) * (0.25 + v * age) + (hash2(seed, 1, 62) - 0.5) * 0.5 + bx * age, mo.h + 0.12 + k * 0.55, mo.y - Math.sin(mo.facing) * (0.25 + v * age) + (hash2(seed, 2, 62) - 0.5) * 0.5 + bz * age,
           0.4 + k * 0.9, DUST, 1, 0.34 * Math.min(1, age / 0.1) * (1 - k), seed, seed, 0.3);
       }
     }
 
-    // ---- while the machine drives: exhaust, dust off the tracks
+    // ---- while the machine drives: exhaust trailing back, dust rising behind every pod
     if (this.speed > 0.05) {
-      const sp = this.speed;
+      const sp = this.speed, px = -bz / sp, pz = bx / sp; // (px, pz): across the travel direction
       for (let e = 0; e < info.exhausts.length; e++) {
         const ex = info.exhausts[e], N = 22, life = 3.6;
         for (let i = 0; i < N; i++) {
           const u = t / life + i / N + e * 0.37, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * N + i;
           const wob = (hash2(seed, e, 61) - 0.5) * 1.3 * k, s = 0.45 + k * 2.3;
-          this.smoke(ex.x + wob, 1.4 + k * 1.9, ex.z + 0.1 + age * sp * 0.8, s, SMOKE, 0.75 + hash2(seed, e, 62) * 0.5, 0.8 * Math.min(1, age / 0.12) * (1 - k) ** 1.1, seed, seed, 1);
+          this.smoke(ex.x + px * wob + bx * age * 0.8, 1.4 + k * 1.9, ex.z + 0.1 + pz * wob + bz * age * 0.8, s, SMOKE, 0.75 + hash2(seed, e, 62) * 0.5, 0.8 * Math.min(1, age / 0.12) * (1 - k) ** 1.1, seed, seed, 1);
         }
       }
-      for (let e = 0; e < info.treads.length; e++) {
-        const tr = info.treads[e], N = 12, life = 1.6;
+      const pods = list.machine.pods;
+      for (let e = 0; e < pods.length; e++) {
+        const pod = pods[e], N = 11, life = 1.9;
         for (let i = 0; i < N; i++) {
-          const u = t / life + i / N + e * 0.21, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * N + i, s = 0.5 + k * 1.7;
-          const jx = (hash2(seed, e, 71) - 0.5) * (tr.w + 0.5);
-          // thrown back from the rear, and kicked up where the front of the track bites the ground
-          this.smoke(tr.cx + jx, GROUND_Y + 0.25 + k * 0.6, tr.z1 + 0.2 + age * sp * 0.9, s, DUST, 1, 0.55 * Math.min(1, age / 0.1) * (1 - k), seed, seed, 0.4);
-          this.smoke(tr.cx + jx * 1.6, GROUND_Y + 0.2 + k * 0.9, tr.z0 - 0.5 + age * sp * 0.9 - 0.6, s * 0.8, DUST, 1, 0.36 * Math.min(1, age / 0.1) * (1 - k), seed + 5, seed + 5, 0.4);
+          const u = t / life + i / N + e * 0.21, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * N + i, s = 0.55 + k * 1.9;
+          const j = (hash2(seed, e, 71) - 0.5) * (POD.wid + 0.3);
+          // thrown up at the rear end of the pod; once in the air it stays with the world and falls behind
+          const ex = pod.cx + (bx / sp) * (POD.len / 2 - 0.1) + px * j, ez = pod.cy + (bz / sp) * (POD.len / 2 - 0.1) + pz * j;
+          this.smoke(ex + bx * age * 0.9, GROUND_Y + 0.25 + k * 0.7, ez + bz * age * 0.9, s, DUST, 1, 0.52 * Math.min(1, age / 0.1) * (1 - k), seed, seed, 0.4);
+          // and a thinner spray where the front of the belts bites the ground
+          if (i % 2 === 0) this.smoke(pod.cx - (bx / sp) * (POD.len / 2) + px * j * 1.3 + bx * age * 0.9, GROUND_Y + 0.2 + k * 0.5, pod.cy - (bz / sp) * (POD.len / 2) + pz * j * 1.3 + bz * age * 0.9, s * 0.7, DUST, 1, 0.3 * Math.min(1, age / 0.1) * (1 - k), seed + 5, seed + 5, 0.4);
         }
       }
     }
@@ -467,7 +472,7 @@ export class Fx {
     // gun smoke: drifts on from the muzzle and thins out; the next flash shines through it
     if (s < 1.1) for (let i = 0; i < 3; i++) {
       const k = s / 1.1, d = 0.2 + i * 0.22 + s * (0.7 - i * 0.15);
-      this.smoke(mx + ca * d + (hash2(i, seed, 7) - 0.5) * 0.2, y + 0.05 + k * 0.5, mz + sa * d + (hash2(i, seed, 8) - 0.5) * 0.2 + this.speed * s * 0.6, (0.3 + k * 0.7) * size, SMOKE, 1, 0.42 * (1 - k) ** 1.4, seed + i, seed * 3 + i, 1);
+      this.smoke(mx + ca * d + (hash2(i, seed, 7) - 0.5) * 0.2 + this.bx * s * 0.6, y + 0.05 + k * 0.5, mz + sa * d + (hash2(i, seed, 8) - 0.5) * 0.2 + this.bz * s * 0.6, (0.3 + k * 0.7) * size, SMOKE, 1, 0.42 * (1 - k) ** 1.4, seed + i, seed * 3 + i, 1);
     }
   }
 }

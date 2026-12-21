@@ -163,6 +163,7 @@ export class CrackGround {
       o.frustumCulled = false;
       o.receiveShadow = true;
       o.castShadow = cast;
+      o.renderOrder = name === 'groundPlates' ? -3 : 0; // the ruts are laid over the plates, never over the rocks
       this.scene.add(o);
       return o;
     };

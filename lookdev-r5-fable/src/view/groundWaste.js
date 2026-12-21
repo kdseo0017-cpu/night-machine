@@ -23,7 +23,7 @@ const VIEW_X = 28.5, VIEW_Z = 20;
 // Everything stays below the level monsters stand on (GROUND_Y), like round 4's ground: marks on the ground
 // and feet are never buried by a rock step.
 const BASE = GROUND_Y - 0.17, TUFT_TOP = GROUND_Y + 0.2;
-const CELL = 5, ROCK_SHARE = 0.4, LANE_MARGIN = 3.6; // a big rock in two of every five 5 x 5 cells; the lane also keeps the crowd rows clear
+const CELL = 5, ROCK_SHARE = 0.4, LANE_MARGIN = 3.2; // a big rock in two of every five 5 x 5 cells; the lane also keeps the crowd rows clear
 const TAU = Math.PI * 2;
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
 
@@ -243,6 +243,7 @@ export class WasteGround {
         o.frustumCulled = false;
         o.receiveShadow = true;
         o.castShadow = cast;
+        o.renderOrder = -3; // the ground is drawn first: the ruts are laid over it before anything else is drawn
         this.scene.add(o);
         return o;
       };

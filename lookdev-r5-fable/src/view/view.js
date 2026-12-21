@@ -15,6 +15,8 @@ import { LightRig } from './lights.js';
 import { LightMaps } from './lightmap.js';
 import { Post } from './post.js';
 import { Actors, ghostTurret } from './actors.js';
+import { Pods } from './pods.js';
+import { Ruts } from './ruts.js';
 import { Fx } from './fx.js';
 import { Beams } from './beams.js';
 import { Signs } from './signs.js';
@@ -43,6 +45,8 @@ export class View {
     this.rig = new LightRig(this.scene, quality);
     this.maps = new LightMaps();
     this.actors = new Actors(this.scene, this.mats);
+    this.pods = new Pods(this.scene, this.mats);
+    this.ruts = new Ruts(this.scene);
     this.fx = new Fx(this.scene, quality);
     this.beams = new Beams(this.scene, quality);
     this.signs = new Signs(this.scene, ghostTurret());
@@ -113,6 +117,8 @@ export class View {
 
     this.ground.sync(list, info.bounds);
     this.actors.sync(list, info, tier);
+    this.pods.sync(list);
+    this.ruts.sync(list);
     this.fx.sync(list, info, tier);
     this.beams.sync(list, tier, this.rig.coneN);
     this.signs.sync(list, info, this.fx.lift);

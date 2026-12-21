@@ -1,5 +1,5 @@
-// Everything that moves on its own: otters, monsters, turrets, the mortar, the lever arm, gear in the rack,
-// track treads. Each PART of a model (monster body, monster claw, otter head ...) is one instanced batch:
+// Everything that moves on its own: otters, monsters, turrets, the mortar, the lever arm, gear in the rack
+// (the track pods are in pods.js). Each PART of a model (monster body, monster claw, otter head ...) is one instanced batch:
 // 200 monsters are 6 draw calls (four body shapes, claws, eyes), not 200. Poses are plain functions of the
 // numbers in the draw list (act, phase, time since a shot); nothing is allocated per frame.
 //
@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { Mesher, paint, tone, shardFaces, addFaces } from './geo.js';
 import { Batch } from './batch.js';
-import { WALL_H, TRACK_TOP } from './dims.js';
+import { WALL_H } from './dims.js';
 import { hash2, rng } from '../core/rng.js';
 
 const _m = new THREE.Matrix4(), _base = new THREE.Matrix4(), _head = new THREE.Matrix4(), _l = new THREE.Matrix4();
@@ -347,15 +347,6 @@ function leverArm() {
   return b.geometry();
 }
 
-function treadPlate() {
-  // one link of the track: a steel shoe with two grouser bars
-  const b = new Mesher(), c = paint('#5c6168', 0.5, 0.5);
-  b.box(0, 0.03, 0, 1, 0.06, 0.42, c, { bevel: 0.02 });
-  b.box(0, 0.085, -0.1, 0.96, 0.05, 0.08, tone(c, 1.5));
-  b.box(0, 0.085, 0.1, 0.96, 0.05, 0.08, tone(c, 1.35));
-  return b.geometry();
-}
-
 // ---------------------------------------------------------------------------------------------------- the actors
 
 const FUR_TINTS = [new THREE.Color(1, 1, 1), new THREE.Color(0.84, 0.78, 0.72), new THREE.Color(1.14, 1.0, 0.84), new THREE.Color(0.95, 0.86, 0.94)];
@@ -388,7 +379,6 @@ export class Actors {
       moBase: B('mortarBase', mortarBase(), S, 4),
       rackRifle: B('rackRifle', rifleGeo(), S, 16),
       rackHelmet: B('rackHelmet', helmetOnly(), S, 16),
-      tread: B('tread', treadPlate(), S, 160),
     };
     this.bodies = MONSTERS.map((V, i) => B(`monsterBody${i}`, monsterBody(V), S, 64, { cast: true }));
     for (const V of MONSTERS) for (const e of V.eyes) e[3] = roofHeight(V, e[0], e[1]) + 0.012;
@@ -408,7 +398,7 @@ export class Actors {
     if (list.map !== this.mapRef) {
       // a new map: the parts that are filled only on change have to be filled again
       this.mapRef = list.map;
-      b.tBase.key = b.lever.key = b.rackRifle.key = b.tread.key = null;
+      b.tBase.key = b.lever.key = b.rackRifle.key = null;
     }
     let tk = 1;
     for (const t of list.turrets) if (!t.ghost) { this.turret(t); tk = (tk * 31 + t.x * 7 + t.y * 3 + (t.kind === 'mortar' ? 1 : 0)) % 1000003; }
@@ -435,19 +425,6 @@ export class Actors {
         b.rackHelmet.put(mat(_m, r.x + 0.5 + i - 0.14, 0.17, r.y + 0.32, 0.4));
       }
       b.rackRifle.end(); b.rackHelmet.end();
-    }
-    // track treads: plates that slide along the track as the machine travels
-    if (!b.tread.same(list.machine.travel)) {
-      b.tread.begin();
-      const pitch = 0.5;
-      for (const tr of info.treads) {
-        const len = tr.z1 - tr.z0, n = Math.floor(len / pitch), step = len / n;
-        for (let k = 0; k < n; k++) {
-          const z = tr.z0 + ((((k * step + list.machine.travel) % len) + len) % len);
-          b.tread.put(mat(_m, tr.cx, TRACK_TOP - 0.1, z, 0, 0, 0, tr.w, 1, 1));
-        }
-      }
-      b.tread.end();
     }
   }
 
