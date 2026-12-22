@@ -3,6 +3,7 @@ import { Controls } from './controls';
 import { byId, Hud } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
+import { LookPainter } from './look/painter';
 import { Overlay } from './overlay';
 import type { Painter, Seen } from './painter';
 import type { StartId } from '../config';
@@ -71,10 +72,36 @@ function newSeed(): number {
 
 /** Whatever draws the game: see src/ui/painter.ts. */
 function makePainter(): Painter {
-  const made = new Stage(view, show);
+  let made: Painter | null = null;
+  if (options.painter === 'look') {
+    try {
+      made = new LookPainter(view, show, options.quality, onLost);
+    } catch (e) {
+      // No WebGL2 here: the plain painter takes over.
+      console.warn('The look cannot be drawn here', e);
+      view.replaceChildren();
+    }
+  }
+  made ??= new Stage(view, show);
   show.cues = made.cues;
   made.options(options);
   return made;
+}
+
+/** Puts another painter in place of the present one, in the middle of a game. */
+function changePainter(): void {
+  painter.dispose();
+  painter = makePainter();
+  fit();
+  painter.settle(session);
+}
+
+/** The graphics card has dropped the picture: it is built once more, then the plain painter takes over. */
+let losses = 0;
+function onLost(): void {
+  losses++;
+  if (losses > 1) options.painter = 'plain';
+  setTimeout(changePainter, 200);
 }
 
 /** `#seed=123` after the file name starts that run; `#dev` opens the developer mode (debug commands from the console). */
@@ -477,6 +504,14 @@ requestAnimationFrame(frame);
   },
   world: () => structuredClone(session.world),
   hash: () => hashWorld(session.world),
+  painter: () => ({ kind: painter.kind, ...painter.counts() }),
   // Debug commands work only in the developer mode.
-  ...(/[#&]dev(?:&|$)/.test(location.hash) ? { send: (command: GameCommand) => session.send(command) } : {}),
+  ...(/[#&]dev(?:&|$)/.test(location.hash)
+    ? {
+        send: (command: GameCommand) => session.send(command),
+        look: (view: number, x: number, y: number) => {
+          Object.assign(show.camera, { view, x: session.board().b.deck.x + x, y: session.board().b.deck.y + y });
+        },
+      }
+    : {}),
 };

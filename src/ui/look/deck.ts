@@ -1,0 +1,298 @@
+/**
+ * What the machine is built on, and what is laid into it: floor plates, hull and bumpers, headlamps and exhausts, the
+ * light strips along the walls, and the power lines from the heart to the turrets. A few meshes, built again only when
+ * the map changes.
+ */
+import * as THREE from 'three';
+import type { LeverScene } from '../lamps';
+import { GROUND_Y, POD, WALL_H } from './dims';
+import { glow, Mesher, paint, tone, type Paint } from './gl/geo';
+import { sharedUniforms, ZONES } from './gl/lit';
+import { materials } from './gl/materials';
+import { P } from './kit/parts';
+import type { Strip } from './lightmap';
+import { hash2 } from './noise';
+
+/** Glowing parts: the first channels are the light zones. */
+export const HEAD = ZONES;
+export const TAIL = ZONES + 1;
+const CHANNELS = ZONES + 2;
+const LINES = 24;
+
+const FLOOR = [paint('#827d77', 0.5, 0.15), paint('#79746e', 0.5, 0.15)] as const;
+const GROOVE = paint('#1a1b1e', 0.75);
+const COPPER = paint('#4a2c18', 0.5, 0.4);
+const WHITE = glow('#ffffff', 1);
+const LAMP_OFF = paint('#8c8a84', 0.35);
+
+export interface DeckPlan {
+  deck: { x: number; y: number; size: number };
+  /** A wall that stands, or a door: strips hang on walls only. */
+  wall: (x: number, y: number) => 'wall' | 'door' | 'wreck' | null;
+  scene: LeverScene;
+}
+
+function glowMaterial(chan: THREE.Vector3[]): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'deckGlow',
+    uniforms: { uChan: { value: chan } },
+    vertexColors: true,
+    vertexShader: /* glsl */ `
+      attribute float aChan;
+      uniform vec3 uChan[${CHANNELS}];
+      varying vec3 vCol;
+      void main() {
+        vCol = color * uChan[int(aChan + 0.5)];
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: 'varying vec3 vCol; void main() { gl_FragColor = vec4(vCol, 1.0); }',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+}
+
+function lineMaterial(filled: Float32Array, bright: Float32Array): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'powerLines',
+    uniforms: { ...sharedUniforms('uTime'), uFilled: { value: filled }, uBright: { value: bright }, uCol: { value: new THREE.Color('#ff7a1c').multiplyScalar(2.6) } },
+    vertexShader: /* glsl */ `
+      attribute vec3 aLine; // which line, tiles from the heart, side (-1 to 1)
+      uniform float uFilled[${LINES}]; uniform float uBright[${LINES}];
+      varying vec4 vL;
+      void main() {
+        int i = int(aLine.x + 0.5);
+        vL = vec4(uFilled[i] - aLine.y, aLine.y, uBright[i], aLine.z);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime; uniform vec3 uCol;
+      varying vec4 vL;
+      void main() {
+        // it fills from the heart outward with a hot head; beads keep running along it
+        float on = smoothstep(0.0, 0.25, vL.x);
+        if (on <= 0.0) discard;
+        float head = exp(-max(vL.x, 0.0) * 1.6);
+        float bead = pow(0.5 + 0.5 * sin(vL.y * 2.4 - uTime * 6.5), 6.0);
+        float core = 0.55 + 0.9 * (1.0 - vL.w * vL.w);
+        vec3 c = uCol * core * (0.62 + 0.7 * bead + 1.6 * head) + vec3(0.5, 0.35, 0.18) * core * (bead + head);
+        gl_FragColor = vec4(c * on * vL.z, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+}
+
+/** Collects a mesh whose vertices carry one more number: the channel they glow in. */
+class Glows {
+  readonly m = new Mesher();
+  readonly chan: number[] = [];
+  add(channel: number, fill: (m: Mesher) => void): void {
+    fill(this.m);
+    while (this.chan.length < this.m.vertexCount) this.chan.push(channel);
+  }
+}
+
+export class Deck {
+  /** One light per channel. */
+  readonly chan = Array.from({ length: CHANNELS }, () => new THREE.Vector3());
+  readonly headlamps: { x: number; z: number }[] = [];
+  readonly exhausts: { x: number; z: number }[] = [];
+  strips: Strip[] = [];
+  private readonly filled = new Float32Array(LINES);
+  private readonly bright = new Float32Array(LINES);
+  private readonly glowMat = glowMaterial(this.chan);
+  private readonly lineMat = lineMaterial(this.filled, this.bright);
+  private readonly root = new THREE.Group();
+  private lines: { tile: number; length: number }[] = [];
+
+  constructor(private readonly scene: THREE.Scene) {
+    scene.add(this.root);
+  }
+
+  private mesh(m: Mesher, material: THREE.Material, name: string, cast: boolean): THREE.Mesh {
+    const o = new THREE.Mesh(m.geometry(), material);
+    o.name = name;
+    o.castShadow = cast;
+    o.receiveShadow = true;
+    o.matrixAutoUpdate = false;
+    o.frustumCulled = false;
+    this.root.add(o);
+    return o;
+  }
+
+  build(plan: DeckPlan): void {
+    this.clear();
+    const { deck } = plan;
+    const floor = new Mesher();
+    const solids = new Mesher();
+    const glows = new Glows();
+    for (let y = 0; y < deck.size; y++) {
+      for (let x = 0; x < deck.size; x++) {
+        const at = plan.wall(deck.x + x, deck.y + y);
+        if (at === 'wall') continue;
+        const p = FLOOR[hash2(x, y, 1) < 0.5 ? 0 : 1] as Paint;
+        const px = deck.x + x + 0.5;
+        const pz = deck.y + y + 0.5;
+        floor.box(px, -0.03, pz, 0.97, 0.06, 0.97, tone(p, 0.97 + hash2(x, y, 3) * 0.06));
+        // A few plates carry a hatch or rivets, so that the floor is not one even grid.
+        const kind = hash2(x, y, 7);
+        if (kind < 0.12) floor.box(px, 0.002, pz, 0.56, 0.006, 0.56, tone(p, 0.86), { bevel: 0 });
+        else if (kind < 0.4) for (const [a, b] of [[-1, -1], [1, 1]] as const) floor.box(px + a * 0.38, 0.003, pz + b * 0.38, 0.05, 0.008, 0.05, tone(p, 0.72), { bevel: 0 });
+      }
+    }
+    this.hull(plan, solids, glows);
+    this.layStrips(plan, solids, glows);
+    this.layLines(plan, solids);
+    this.mesh(floor, materials().solid, 'floor', false);
+    this.mesh(solids, materials().solid, 'deckParts', true);
+    const g = this.mesh(glows.m, this.glowMat, 'deckGlow', false);
+    g.geometry.setAttribute('aChan', new THREE.Float32BufferAttribute(glows.chan, 1));
+    g.receiveShadow = false;
+    g.renderOrder = 3;
+  }
+
+  /** The machine drives toward +x: the front is on the right. */
+  private hull({ deck }: DeckPlan, S: Mesher, G: Glows): void {
+    const x1 = deck.x + deck.size;
+    const cz = deck.y + deck.size / 2;
+    const cx = deck.x + deck.size / 2;
+    S.box(cx, (GROUND_Y - 0.05) / 2 - 0.03, cz, deck.size + 0.02, -GROUND_Y - 0.06, deck.size + 0.02, P.hull, { bevel: 0 });
+    // Bumpers along the front and the rear, between the track pods.
+    const long = deck.size - 2 * (POD.wid - POD.side + 0.06);
+    S.box(x1 + 0.15, -0.05, cz, 0.3, 0.24, long, P.steelD);
+    S.box(deck.x - 0.15, -0.05, cz, 0.3, 0.24, long, P.steelD);
+    for (const s of [-1, 1]) S.box(cx, -0.06, cz + s * (deck.size / 2 + 0.05), deck.size - 2 * POD.len + 0.9, 0.16, 0.14, P.steelD);
+    this.headlamps.length = this.exhausts.length = 0;
+    for (const k of [-0.33, 0.33]) {
+      const z = cz + k * deck.size;
+      S.box(x1 + 0.2, 0.62, z, 0.4, 0.42, 0.56, P.yellow);
+      S.box(x1 + 0.2, 0.86, z, 0.46, 0.07, 0.64, P.steelD);
+      const lens = (m: Mesher): void => {
+        m.box(x1 + 0.41, 0.62, z, 0.04, 0.24, 0.38, glow('#fff1cc', 6), { bevel: 0.01 });
+        m.box(x1 + 0.34, 0.9, z, 0.07, 0.016, 0.3, glow('#fff1cc', 3), { bevel: 0 });
+      };
+      S.box(x1 + 0.41, 0.62, z, 0.03, 0.23, 0.37, P.glass);
+      G.add(HEAD, lens);
+      this.headlamps.push({ x: x1 + 0.45, z });
+    }
+    for (const k of [-0.2, 0.2]) {
+      const z = cz + k * deck.size;
+      const x = deck.x - 0.24;
+      S.cyl(x, 0.55, z, 0.17, 1.4, 12, P.iron, { top: P.black });
+      S.cyl(x, 1.2, z, 0.2, 0.1, 12, P.orange, { cap: false });
+      S.box(deck.x - 0.12, 0.32, z, 0.24, 0.54, 0.48, P.steelD);
+      S.box(deck.x - 0.04, 0.56, z + 0.42, 0.08, 0.05, 0.2, P.glass);
+      G.add(TAIL, (m) => m.box(deck.x - 0.05, 0.57, z + 0.42, 0.09, 0.05, 0.2, glow('#ff3a20', 3.5)));
+      this.exhausts.push({ x, z });
+    }
+  }
+
+  /**
+   * Room light: a slim strip built into the top inner edge of the walls. No bulbs and no fixtures: the light of a room
+   * is part of its walls. Each tile-long piece belongs to the zone of the lamp of the lever scene that is nearest.
+   */
+  private layStrips({ deck, wall, scene }: DeckPlan, S: Mesher, G: Glows): void {
+    this.strips = [];
+    const lamps = scene.lamps;
+    const zoneOf = (x: number, z: number): number => {
+      let best = 0;
+      let near = Infinity;
+      lamps.forEach((l, i) => {
+        const d = (l.x - x) ** 2 + (l.y - z) ** 2;
+        if (d < near) {
+          near = d;
+          best = i;
+        }
+      });
+      return Math.min(ZONES - 1, Math.floor((best / Math.max(1, lamps.length)) * ZONES));
+    };
+    for (let y = deck.y; y < deck.y + deck.size; y++) {
+      for (let x = deck.x; x < deck.x + deck.size; x++) {
+        if (wall(x, y) !== null) continue;
+        for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
+          if (wall(x + dx, y + dy) !== 'wall') continue;
+          const ex = x + 0.5 + dx * 0.45;
+          const ez = y + 0.5 + dy * 0.45;
+          const flat = dy !== 0;
+          const zone = zoneOf(ex, ez);
+          S.box(ex, WALL_H - 0.2, ez, flat ? 1 : 0.14, 0.05, flat ? 0.14 : 1, P.steelD, { bevel: 0.015 });
+          S.box(ex, WALL_H - 0.15, ez, flat ? 1 : 0.08, 0.05, flat ? 0.08 : 1, LAMP_OFF, { bevel: 0.015 });
+          G.add(zone, (m) => m.box(ex, WALL_H - 0.15, ez, flat ? 1 : 0.08, 0.05, flat ? 0.08 : 1, WHITE, { bevel: 0.015 }));
+          this.strips.push({ x: ex - dx * 0.15, z: ez - dy * 0.15, zone });
+        }
+      }
+    }
+  }
+
+  /** Power lines: a groove under cover plates on the floor, a tray over the walls. Dark copper without power. */
+  private layLines({ wall, scene }: DeckPlan, S: Mesher): void {
+    const pos: number[] = [];
+    const at: number[] = [];
+    const idx: number[] = [];
+    this.lines = scene.lines.slice(0, LINES).map((l) => ({ tile: l.tile, length: 0 }));
+    scene.lines.slice(0, LINES).forEach((line, n) => {
+      const count = line.points.length / 2;
+      let d = 0;
+      const high = (i: number): boolean => wall(Math.floor(line.points[2 * i] as number), Math.floor(line.points[2 * i + 1] as number)) === 'wall';
+      for (let i = 1; i < count; i++) {
+        const ax = line.points[2 * i - 2] as number;
+        const az = line.points[2 * i - 1] as number;
+        const bx = line.points[2 * i] as number;
+        const bz = line.points[2 * i + 1] as number;
+        const long = Math.hypot(bx - ax, bz - az);
+        if (long < 1e-6) continue;
+        const cx = (ax + bx) / 2;
+        const cz = (az + bz) / 2;
+        const top = wall(Math.floor(cx), Math.floor(cz)) === 'wall' || (high(i) && high(i - 1));
+        const y = top ? WALL_H + 0.02 : 0;
+        const turn = Math.atan2(-(bz - az), bx - ax);
+        const nx = (-(bz - az) / long) * 0.055;
+        const nz = ((bx - ax) / long) * 0.055;
+        S.at(cx, y, cz, turn, () => {
+          S.box(0, 0.004, 0, long + 0.02, 0.01, 0.24, GROOVE, { bevel: 0 });
+          S.box(0, 0.011, 0, long + 0.02, 0.008, 0.11, COPPER, { bevel: 0 });
+          if (top) for (const s of [-1, 1]) S.box(0, 0.025, s * 0.11, long + 0.02, 0.045, 0.04, P.steel, { bevel: 0 });
+          else if (i % 2 === 0) S.box(0, 0.024, 0, 0.15, 0.034, 0.32, tone(P.steel, 0.9 + hash2(i, n, 91) * 0.2));
+        });
+        const k = pos.length / 3;
+        const h = y + 0.018;
+        pos.push(ax + nx, h, az + nz, bx + nx, h, bz + nz, bx - nx, h, bz - nz, ax - nx, h, az - nz);
+        at.push(n, d, 1, n, d + long, 1, n, d + long, -1, n, d, -1);
+        idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+        d += long;
+      }
+      (this.lines[n] as { length: number }).length = d;
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('aLine', new THREE.Float32BufferAttribute(at, 3));
+    g.setIndex(idx);
+    const o = new THREE.Mesh(g, this.lineMat);
+    o.name = 'powerLines';
+    o.frustumCulled = false;
+    o.renderOrder = 3;
+    this.root.add(o);
+  }
+
+  /** How far the current has run along each line. A turret that is off gets only the standby trickle. */
+  current(scene: LeverScene, off: ReadonlySet<number>): void {
+    this.lines.forEach(({ tile, length }, i) => {
+      const line = scene.lines[i];
+      const k = line ? scene.current(line) : 0;
+      this.filled[i] = k <= 0 ? -1 : k * (length + 0.4);
+      this.bright[i] = off.has(tile) ? 0.35 : 1;
+    });
+  }
+
+  private clear(): void {
+    for (const o of [...this.root.children]) {
+      this.root.remove(o);
+      (o as THREE.Mesh).geometry.dispose();
+    }
+  }
+
+  dispose(): void {
+    this.clear();
+    this.glowMat.dispose();
+    this.lineMat.dispose();
+    this.scene.remove(this.root);
+  }
+}

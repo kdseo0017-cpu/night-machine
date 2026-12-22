@@ -46,7 +46,11 @@ export class Overlay {
     const px = 1 / show.camera.scale;
     const beat = 0.5 + 0.5 * Math.sin((performance.now() - this.start) / 160);
 
-    for (const j of b.jobs) this.plan(ctx, board, j, px, flat);
+    for (const j of b.jobs) {
+      painter.tiles(painter.heightAt(session, j.tile));
+      this.plan(ctx, board, j, px, flat);
+    }
+    painter.tiles();
     if (flat) {
       if (signs.fire) this.fieldOfFire(ctx, board, signs.fire.def, signs.fire.tile, px);
       if (signs.frame.length > 0) this.frame(ctx, d.width, signs.frame, px);
@@ -151,11 +155,13 @@ export class Overlay {
     }
     ctx.globalAlpha = 0.9;
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2 * px;
-    ctx.setLineDash([6 * px, 4 * px]);
-    ctx.strokeRect(x + 0.05, y + 0.05, w - 0.1, h - 0.1);
-    ctx.setLineDash([]);
-    if (j.kind === 'demolish') {
+    if (flat) {
+      ctx.lineWidth = 2 * px;
+      ctx.setLineDash([6 * px, 4 * px]);
+      ctx.strokeRect(x + 0.05, y + 0.05, w - 0.1, h - 0.1);
+      ctx.setLineDash([]);
+    }
+    if (flat && j.kind === 'demolish') {
       ctx.beginPath();
       ctx.moveTo(x + 0.25, y + 0.25);
       ctx.lineTo(x + w - 0.25, y + h - 0.25);

@@ -22,7 +22,7 @@ async function buildGame() {
     format: 'iife',
     platform: 'browser',
     target: 'es2022',
-    minify: false,
+    minify: true,
     write: false,
     legalComments: 'none',
   });

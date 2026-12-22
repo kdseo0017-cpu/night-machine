@@ -1,0 +1,311 @@
+/**
+ * How surfaces and particles get their light. Three sources, all cheap while they are off:
+ *
+ *   1. Real three.js lights: sky, sun, two searchlights that throw shadows, one low lamp for a blast (lights.ts).
+ *   2. The room light map (lightmap.ts), baked on the CPU when a wall changes. The strips along the walls are grouped
+ *      into eight zones, in the order in which the lever switches them; a texel knows how much light of each zone
+ *      reaches it and from where. The colour of each zone comes per frame from a small uniform array, so switching or
+ *      dimming a room costs nothing.
+ *   3. The shared light arrays: muzzle flashes, blasts, shells in flight (12 points) and all searchlights and
+ *      headlights (8 cones). Read by the opaque materials AND by dust, smoke and beams.
+ */
+import * as THREE from 'three';
+import { RELIEF_MAIN, RELIEF_PARS } from './relief';
+
+export const MAX_FLASH = 12;
+export const MAX_CONE = 8;
+export const ZONES = 8;
+
+const v4s = (n: number): THREE.Vector4[] => Array.from({ length: n }, () => new THREE.Vector4());
+const v3s = (n: number): THREE.Vector3[] => Array.from({ length: n }, () => new THREE.Vector3());
+
+/** One object per uniform, shared by reference between every material that reads it. */
+export const shared = {
+  /** Lights that reach surfaces and particles. */
+  uFlashN: { value: 0 },
+  /** uFlashN plus lights that only particles see (lamps that are already in the light map). */
+  uGlowN: { value: 0 },
+  /** xyz, reach */
+  uFlashPos: { value: v4s(MAX_FLASH) },
+  uFlashCol: { value: v3s(MAX_FLASH) },
+  uConeN: { value: 0 },
+  /** The first cones are real spot lamps with shadows; from this one on the surfaces read the array. */
+  uConeFrom: { value: 0 },
+  /** xyz, reach */
+  uConeApex: { value: v4s(MAX_CONE) },
+  /** Unit axis, cos(half angle) */
+  uConeAxis: { value: v4s(MAX_CONE) },
+  /** Colour x intensity, cos(inner angle) */
+  uConeCol: { value: v4s(MAX_CONE) },
+  uConeDecay: { value: 1.4 },
+  uZoneA: { value: null as THREE.Texture | null },
+  uZoneB: { value: null as THREE.Texture | null },
+  /** rg: direction to the lamps, b: how far inside the hull, a: light of the heart */
+  uZoneDir: { value: null as THREE.Texture | null },
+  /** x0, z0, 1 / width, 1 / depth of the maps, in tiles */
+  uMapRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+  /** Lamp colour x level, a = how much the pool is narrowed */
+  uLamp: { value: v4s(ZONES) },
+  /** Soft fill colour x level, a = how much of this zone's light shows outside the hull */
+  uFill: { value: v4s(ZONES) },
+  /** xz: middle of the heart, y: its light's height */
+  uHeart: { value: new THREE.Vector3() },
+  uHeartCol: { value: new THREE.Vector3() },
+  /** Share of the sky light that reaches a room's floor. */
+  uSkyIn: { value: 1 },
+  /** How much of the rooms' light shows outside the hull (little under the sun). */
+  uSpill: { value: 1 },
+  /** The dark era: middle and half size of the hull; how strongly the dark eats the light around it. */
+  uEat: { value: new THREE.Vector4(0, 0, 4.5, 0) },
+  uEatCol: { value: new THREE.Vector3() },
+  // for particles, which do not go through three.js lights
+  uAmbient: { value: new THREE.Vector3() },
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  uSunCol: { value: new THREE.Vector3() },
+  uTime: { value: 0 },
+  uRelief: { value: null as THREE.Texture | null },
+  /** World offset of the ground (x, z), strength, how far a shadow is followed. */
+  uReliefK: { value: new THREE.Vector4(0, 0, 0, 0.9) },
+  // camera axes in world space (billboards, beams) and pixels per tile (point sizes)
+  uCamRight: { value: new THREE.Vector3(1, 0, 0) },
+  uCamUp: { value: new THREE.Vector3(0, 0, -1) },
+  uCamFwd: { value: new THREE.Vector3(0, -1, 0) },
+  uPx: { value: 36 },
+  // the gaze of the dark era: up to four bands of sheen that slide over the ground
+  uGazeN: { value: 0 },
+  /** Centre x, centre z, radius, width of the core. */
+  uGazeA: { value: v4s(4) },
+  /** Middle angle, half span (radians), strength, offset of the second line. */
+  uGazeB: { value: v4s(4) },
+  uGazeCol: { value: new THREE.Vector3() },
+};
+
+export type SharedName = keyof typeof shared;
+export function sharedUniforms(...names: SharedName[]): Record<string, THREE.IUniform> {
+  return Object.fromEntries(names.map((n) => [n, shared[n]]));
+}
+
+/** GLSL shared by every shader that reads the light arrays. */
+export const LIGHT_PARS = /* glsl */ `
+uniform int uFlashN;
+uniform int uGlowN;
+uniform vec4 uFlashPos[${MAX_FLASH}];
+uniform vec3 uFlashCol[${MAX_FLASH}];
+uniform int uConeN;
+uniform vec4 uConeApex[${MAX_CONE}];
+uniform vec4 uConeAxis[${MAX_CONE}];
+uniform vec4 uConeCol[${MAX_CONE}];
+uniform float uConeDecay;
+float nmFlashAtt(float d, float reach) {
+  float w = clamp(1.0 - (d * d) / (reach * reach), 0.0, 1.0);
+  return w * w / (0.3 + d * d);
+}
+// the same falloff as the three.js spot lamps, so that particles and surfaces agree
+float nmConeAtt(vec3 p, int i, out vec3 toLight) {
+  vec3 v = p - uConeApex[i].xyz;
+  float d = max(length(v), 1e-3);
+  toLight = -v / d;
+  float c = dot(v, uConeAxis[i].xyz) / d;
+  float spot = smoothstep(uConeAxis[i].w, uConeCol[i].a, c);
+  float x = d / uConeApex[i].w;
+  float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);
+  return spot * win * win / max(pow(d, uConeDecay), 0.01);
+}
+`;
+
+const VERT_PARS = /* glsl */ `
+varying vec3 vNmW;
+#if NM_VMAT == 1
+attribute vec4 aMat;
+varying vec4 vNmMat;
+#endif
+#if NM_HEAT == 1
+attribute float iHeat;
+varying float vNmHeat;
+#endif
+`;
+const VERT_MAIN = /* glsl */ `
+{
+  vec4 nmWp = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+    nmWp = instanceMatrix * nmWp;
+  #endif
+  vNmW = ( modelMatrix * nmWp ).xyz;
+  #if NM_VMAT == 1
+    vNmMat = aMat;
+  #endif
+  #if NM_HEAT == 1
+    vNmHeat = iHeat;
+  #endif
+}
+`;
+const FRAG_PARS = /* glsl */ `
+varying vec3 vNmW;
+#if NM_VMAT == 1
+varying vec4 vNmMat;
+#endif
+#if NM_HEAT == 1
+varying float vNmHeat;
+#endif
+uniform sampler2D uZoneA;
+uniform sampler2D uZoneB;
+uniform sampler2D uZoneDir;
+uniform vec4 uMapRect;
+uniform vec4 uLamp[${ZONES}];
+uniform vec4 uFill[${ZONES}];
+uniform vec3 uHeart;
+uniform vec3 uHeartCol;
+uniform float uSkyIn;
+uniform float uSpill;
+uniform vec4 uEat;
+uniform vec3 uEatCol;
+uniform int uConeFrom;
+#if NM_GAZE == 1
+uniform int uGazeN;
+uniform vec4 uGazeA[4];
+uniform vec4 uGazeB[4];
+uniform vec3 uGazeCol;
+#endif
+${LIGHT_PARS}
+`;
+const FRAG_MAT = /* glsl */ `
+#if NM_VMAT == 1
+  roughnessFactor = vNmMat.x;
+  metalnessFactor = vNmMat.y;
+#endif
+`;
+const FRAG_HEAT = /* glsl */ `
+#if NM_HEAT == 1
+  {
+    // hot fragments cool along black-body colours: white-yellow, orange, dark red, nothing
+    float h = clamp( vNmHeat, 0.0, 1.0 );
+    vec3 bb = mix( vec3( 1.0, 0.07, 0.0 ), vec3( 1.0, 0.36, 0.05 ), smoothstep( 0.1, 0.5, h ) );
+    bb = mix( bb, vec3( 1.0, 0.86, 0.55 ), smoothstep( 0.55, 1.0, h ) );
+    totalEmissiveRadiance += bb * ( 9.0 * h * h );
+  }
+#endif
+#if NM_GAZE == 1
+  {
+    // A sheen, not a light: a long sharp curved band with a soft trailing side and a faint second line, like a
+    // highlight sliding over a thick sheet. It follows the facets of the rock.
+    vec3 nmGn = inverseTransformDirection( normal, viewMatrix );
+    for ( int i = 0; i < 4; i ++ ) {
+      if ( i >= uGazeN ) break;
+      vec2 nmGd = vNmW.xz - uGazeA[ i ].xy;
+      float nmGr = length( nmGd );
+      float nmGa = atan( nmGd.y, nmGd.x ) - uGazeB[ i ].x;
+      nmGa = abs( atan( sin( nmGa ), cos( nmGa ) ) );
+      float nmSpan = 1.0 - smoothstep( uGazeB[ i ].y * 0.45, uGazeB[ i ].y, nmGa );
+      float nmX = nmGr - uGazeA[ i ].z, nmW = uGazeA[ i ].w, nmG = uGazeB[ i ].w;
+      float nmBand = exp( - nmX * nmX / ( nmW * nmW ) )
+        + 0.16 * exp( - max( nmX, 0.0 ) / ( nmW * 14.0 ) ) * step( 0.0, nmX )
+        + 0.3 * exp( - ( nmX - nmG ) * ( nmX - nmG ) / ( nmW * nmW * 0.5 ) );
+      float nmFacet = clamp( 0.6 + dot( nmGn.xz, nmGd / max( nmGr, 1e-3 ) ) * 3.5, 0.15, 1.35 );
+      totalEmissiveRadiance += uGazeCol * ( uGazeB[ i ].z * nmSpan * nmBand * nmFacet );
+    }
+  }
+#endif
+`;
+const zones = (f: (i: number, tex: string, ch: string) => string): string => Array.from({ length: ZONES }, (_, i) => f(i, i < 4 ? 'nmZa' : 'nmZb', 'xyzw'[i % 4] as string)).join('\n    ');
+const FRAG_LIGHT = /* glsl */ `
+{
+  IncidentLight nmL;
+  nmL.visible = true;
+  {
+    vec3 nmNw = inverseTransformDirection( geometryNormal, viewMatrix );
+    vec2 nmUv = ( vNmW.xz + nmNw.xz * 0.3 - uMapRect.xy ) * uMapRect.zw;
+    vec4 nmZa = texture2D( uZoneA, nmUv ), nmZb = texture2D( uZoneB, nmUv ), nmZd = texture2D( uZoneDir, nmUv );
+    nmZa *= nmZa; nmZb *= nmZb; // stored as square roots: the faint end stays smooth in 8 bits
+    float nmE = dot( nmZa + nmZb, vec4( 1.0 ) ) + 1e-4;
+    vec3 nmLampC = vec3( 0.0 ), nmFillC = vec3( 0.0 );
+    float nmNarrow = 0.0, nmOut = 0.0;
+    ${zones((i, tex, ch) => `nmLampC += uLamp[ ${i} ].rgb * ${tex}.${ch}; nmFillC += uFill[ ${i} ].rgb * ${tex}.${ch}; nmNarrow += uLamp[ ${i} ].a * ${tex}.${ch}; nmOut += uFill[ ${i} ].a * ${tex}.${ch};`)}
+    nmFillC /= nmE; nmNarrow /= nmE; nmOut /= nmE;
+    // rooms are deep boxes: less sky reaches the floor than the wall tops; the soft fill keeps a dark room readable
+    float nmUp = clamp( vNmW.y, 0.0, 1.0 );
+    irradiance = irradiance * mix( 1.0, mix( uSkyIn, 1.0, nmUp * nmUp ), smoothstep( 0.3, 0.9, nmZd.b ) ) + nmFillC * nmZd.b;
+    vec2 nmD = nmZd.rg * 2.0 - 1.0;
+    vec3 nmLw = vec3( nmD.x, sqrt( max( 0.0, 1.0 - dot( nmD, nmD ) ) ), nmD.y );
+    nmL.direction = normalize( ( viewMatrix * vec4( nmLw, 0.0 ) ).xyz );
+    nmL.color = nmLampC * pow( min( nmE, 1.0 ), nmNarrow - 1.0 ) * mix( uSpill * nmOut, 1.0, smoothstep( 0.0, 0.4, nmZd.b ) );
+    RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    // the heart: one strong low light, with the shadows of the walls in the map
+    vec3 nmTo = uHeart - vNmW;
+    nmL.direction = normalize( ( viewMatrix * vec4( normalize( nmTo ), 0.0 ) ).xyz );
+    nmL.color = uHeartCol * nmZd.a * nmZd.a;
+    RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  }
+  for ( int i = 0; i < ${MAX_FLASH}; i ++ ) {
+    if ( i >= uFlashN ) break;
+    vec3 nmV = ( viewMatrix * vec4( uFlashPos[ i ].xyz, 1.0 ) ).xyz - geometryPosition;
+    float nmDist = length( nmV );
+    float nmAtt = nmFlashAtt( nmDist, uFlashPos[ i ].w );
+    if ( nmAtt > 0.0 ) {
+      nmL.direction = nmV / max( nmDist, 1e-4 );
+      nmL.color = uFlashCol[ i ] * nmAtt;
+      RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    }
+  }
+  for ( int i = 0; i < ${MAX_CONE}; i ++ ) {
+    if ( i < uConeFrom ) continue;
+    if ( i >= uConeN ) break;
+    vec3 nmToL;
+    float nmAtt = nmConeAtt( vNmW, i, nmToL );
+    if ( nmAtt > 0.001 ) {
+      nmL.direction = normalize( ( viewMatrix * vec4( nmToL, 0.0 ) ).xyz );
+      nmL.color = uConeCol[ i ].rgb * nmAtt;
+      RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    }
+  }
+  // no environment map: smooth and metal surfaces mirror the plain ambient light, so that they never die black
+  radiance += irradiance * RECIPROCAL_PI;
+}
+`;
+/** The dark eats colour and light a few tiles from the hull: what is left is matte graphite with a hint of shape. */
+const FRAG_EAT = /* glsl */ `
+if ( uEat.w > 0.0 ) {
+  vec2 nmQ = max( abs( vNmW.xz - uEat.xy ) - uEat.z, 0.0 );
+  float nmK = uEat.w * smoothstep( 0.8, 4.6, length( nmQ ) );
+  float nmLum = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) );
+  outgoingLight = mix( outgoingLight, uEatCol * ( 0.55 + 9.0 * min( nmLum, 0.12 ) ), nmK );
+}
+`;
+
+function hook(chunk: string, mark: string): string {
+  if (!chunk.includes(mark)) throw new Error(`three.js changed its light code; the relief needs a new hook at: ${mark}`);
+  return chunk.replace(mark, `${mark}\n#if NM_RELIEF == 1\n\t\tif ( directLight.visible ) directLight.color *= nmReliefShade( inverseTransformDirection( directLight.direction, viewMatrix ) );\n#endif\n`);
+}
+const LIGHTS = hook(hook(THREE.ShaderChunk.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );'), 'getSpotLightInfo( spotLight, geometryPosition, directLight );');
+
+export interface LitOptions {
+  /** Roughness and metalness come per vertex (attribute aMat) instead of from the material. */
+  vmat?: boolean;
+  /** Per-instance glow of hot debris (attribute iHeat). */
+  heat?: boolean;
+  /** Shows the sheen of the dark era. */
+  gaze?: boolean;
+  /** Carries the cracked relief of the ground. */
+  relief?: boolean;
+}
+
+/** Turns a MeshStandardMaterial into one that takes the light of this renderer. */
+export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false }: LitOptions = {}): T {
+  const bit = (on: boolean): number => (on ? 1 : 0);
+  const own = mat as { defines?: Record<string, unknown> };
+  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief) };
+  mat.userData.lit = true;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, shared);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}`)
+      .replace('#include <lights_fragment_begin>', LIGHTS)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${relief ? RELIEF_MAIN : ''}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${FRAG_MAT}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_HEAT}`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${FRAG_LIGHT}`)
+      .replace('#include <opaque_fragment>', `${FRAG_EAT}\n#include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => `nm:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}`;
+  return mat;
+}

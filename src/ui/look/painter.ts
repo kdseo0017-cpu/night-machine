@@ -1,0 +1,397 @@
+/**
+ * The look of the game: a three.js picture from a camera that leans back a little. It draws the same state as the plain
+ * painter and never changes it. Everything that moves is stamped into batches (world.ts), what is built is made again
+ * only when the map changes (deck.ts, lightmap.ts), light comes from lights.ts, and what happens in a fight from fx.ts.
+ */
+import * as THREE from 'three';
+import type { Board } from '../../sim/battle/battle';
+import { objectDef } from '../../sim/battle/derive';
+import { homePower } from '../../sim/battle/devices';
+import type { Ctx } from '../art';
+import { lampPoint } from '../fx';
+import { lookOf } from '../looks';
+import type { Cues, Painter, PainterCounts, PainterOptions, Quality, Seen } from '../painter';
+import type { Session } from '../session';
+import { anchorShare, type Show } from '../show';
+import type { Signs } from '../signs';
+import { Beams } from './beams';
+import { Deck, HEAD, TAIL } from './deck';
+import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
+import { LookFx } from './fx';
+import { shared } from './gl/lit';
+import { dropMaterials, materials } from './gl/materials';
+import { Post } from './gl/post';
+import { makeRelief } from './gl/relief';
+import { Ground } from './ground';
+import { kitOf } from './kit';
+import { PILLARS } from './kit/heart';
+import { LightMaps } from './lightmap';
+import { HEAD_AIM, LightRig } from './lights';
+import { lerp } from './noise';
+import { pick } from './pick';
+import { hullLift, Pods } from './pods';
+import { Ruts } from './ruts';
+import { GroundSigns } from './groundsigns';
+import { GAZE, GRAPHITE, HEART, LAMPS, tierAt, type LampDef } from './tiers';
+import { World } from './world';
+
+/** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
+const PIXELS: Record<Quality, number> = { high: 2_100_000, low: 1_100_000 };
+const EYE = 80;
+
+const head: LampDef = { ...LAMPS.headNight, color: LAMPS.headNight.color.clone() };
+
+export class LookPainter implements Painter {
+  readonly kind = 'look';
+  readonly marks: Ctx;
+  readonly cues: Cues;
+
+  private readonly glCanvas = document.createElement('canvas');
+  private readonly markCanvas = document.createElement('canvas');
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200);
+  private readonly half = { x: 1, y: 1 };
+  private readonly ground: Ground;
+  private readonly deck: Deck;
+  private readonly maps = new LightMaps();
+  private readonly pods: Pods;
+  private readonly ruts: Ruts;
+  private readonly world: World;
+  private readonly rig: LightRig;
+  private readonly beams: Beams;
+  private readonly signs: GroundSigns;
+  private readonly fx: LookFx;
+  private readonly post: Post;
+  private readonly relief: THREE.WebGLRenderTarget;
+  private calm = false;
+  private mapRev = -1;
+  private objectsRev = -1;
+  private zones: { warm: number; cold: number }[] = [];
+  private readonly frame = { calls: 0, triangles: 0 };
+
+  /** Throws when the browser has no WebGL2. */
+  constructor(
+    host: HTMLElement,
+    private readonly show: Show,
+    readonly quality: Quality,
+    /** The graphics card has dropped the picture. */
+    lost: () => void,
+  ) {
+    const marks = this.markCanvas.getContext('2d');
+    const gl = this.glCanvas.getContext('webgl2', { antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance' });
+    if (!marks || !gl) throw new Error('No WebGL2');
+    this.marks = marks;
+    const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas: this.glCanvas, context: gl, antialias: false, depth: false, stencil: false }));
+    renderer.setPixelRatio(1);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.info.autoReset = false;
+    renderer.setClearColor(0x000000, 1);
+    this.glCanvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      if (!this.gone) lost();
+    });
+    const { scene } = this;
+    this.camera.up.set(0, 0, -1);
+    const mats = materials();
+    this.ground = new Ground(scene, mats.ground);
+    this.deck = new Deck(scene);
+    this.pods = new Pods(scene);
+    this.ruts = new Ruts(scene);
+    this.world = new World(scene);
+    this.rig = new LightRig(scene, quality);
+    this.beams = new Beams(scene, quality);
+    this.signs = new GroundSigns(scene);
+    this.fx = new LookFx(scene, renderer, quality);
+    this.cues = this.fx.cues;
+    this.post = new Post(renderer, scene, this.camera, quality === 'high' ? 10 : 6);
+    this.relief = makeRelief(renderer, quality === 'high' ? 1024 : 512);
+    shared.uRelief.value = this.relief.texture;
+    host.append(this.glCanvas, this.markCanvas);
+    show.camera.lean(TILT);
+  }
+
+  options(o: PainterOptions): void {
+    this.calm = o.calmFlash;
+    this.fx.calm = o.calmFlash;
+    this.fx.noShake = o.noShake;
+  }
+
+  private size = { w: 0, h: 0 };
+  resize(width: number, height: number): void {
+    if (this.size.w === width && this.size.h === height) return;
+    this.size = { w: width, h: height };
+    this.markCanvas.width = width;
+    this.markCanvas.height = height;
+    const k = Math.min(1, Math.sqrt(PIXELS[this.quality] / Math.max(1, width * height)));
+    const w = Math.max(16, Math.round(width * k));
+    const h = Math.max(16, Math.round(height * k));
+    this.renderer.setSize(w, h, false);
+    this.post.resize(w, h, this.quality === 'high');
+  }
+
+  settle(session: Session): void {
+    this.fx.clear();
+    this.world.settle();
+    this.mapRev = -1;
+    void session;
+  }
+
+  // ---- the picture
+
+  draw(session: Session, signs: Signs, real: number): void {
+    const board = session.board();
+    const { show, scene } = this;
+    const { deck } = board.b;
+    const { camera: look } = show;
+    if (this.mapRev !== board.d.mapRev || this.objectsRev !== board.d.objectsRev) this.rebuild(board);
+    const dt = session.paused ? 0 : real;
+    this.fx.update(board, show, dt);
+    const tier = tierAt(show.daylight, show.gloom);
+    this.aim(dt === 0 ? [0, 0] : this.fx.shakeOffset());
+    look.width = this.size.w;
+    look.height = this.size.h;
+
+    const anchor = anchorShare(board);
+    const lift = hullLift(anchor);
+    const half = { x: this.half.x, y: this.half.y / look.flat };
+    const view = { x0: look.x - half.x, x1: look.x + half.x, y0: look.y - half.y - 0.5, y1: look.y + half.y + 0.5 };
+    const now = show.now;
+    const wide = deck.size / 2;
+
+    // Light: asked for by everything that shines, then written down.
+    const { rig, deck: base } = this;
+    rig.begin();
+    this.searchlights(board);
+    this.headlights(board, tier.beam);
+    this.deviceLight(board, now);
+    this.fx.light(rig, now);
+    const lamps = show.scene.lamps;
+    this.zones = Array.from({ length: 8 }, () => ({ warm: 0, cold: 0 }));
+    const of = new Array<number>(8).fill(0);
+    lamps.forEach((l, i) => {
+      const z = Math.min(7, Math.floor((i / Math.max(1, lamps.length)) * 8));
+      const g = show.scene.glow(l, this.calm);
+      const at = this.zones[z] as { warm: number; cold: number };
+      at.warm += g.warm;
+      at.cold += g.cold;
+      of[z] = (of[z] as number) + 1;
+    });
+    this.zones.forEach((z, i) => {
+      z.warm /= of[i] || 1;
+      z.cold /= of[i] || 1;
+    });
+    const { combat } = show.scene;
+    const home = homePower(board).share;
+    this.home += (home - this.home) * Math.min(1, real * 3);
+    const heart = lerp(HEART.glowRun, HEART.glowCombat, combat);
+    rig.apply(tier, look, half, this.zones, combat > 0.5 ? 1 : this.home, heart, now);
+    rig.strips.forEach((c, i) => (base.chan[i] as THREE.Vector3).set(c.r, c.g, c.b));
+    (base.chan[HEAD] as THREE.Vector3).setScalar(this.headLevel);
+    (base.chan[TAIL] as THREE.Vector3).setScalar(board.b.travel.phase === 'moving' ? 1 : 0.12);
+
+    shared.uEat.value.set(deck.x + wide, deck.y + wide, wide, show.gloom);
+    shared.uEatCol.value.set(GRAPHITE.r, GRAPHITE.g, GRAPHITE.b);
+    shared.uReliefK.value.set(show.ground, 0, 1, 0.9);
+    this.gaze(show.gloom, now, deck, half);
+
+    this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, calm: this.calm });
+    base.current(show.scene, show.off);
+    this.pods.update(show.ground, anchor, now);
+    this.ruts.update(show.ground, lift);
+    this.ground.update(show.ground, look, half, lift);
+    this.beams.update(tier.beam, show.ground);
+    this.signs.update(board, show, signs, now, session.world.clock.tick);
+    this.fx.draw(tier, lift);
+
+    this.renderer.info.reset();
+    this.post.render(tier, this.fx.clouds());
+    this.frame.calls = this.renderer.info.render.calls;
+    this.frame.triangles = this.renderer.info.render.triangles;
+    this.marks.setTransform(1, 0, 0, 1, 0, 0);
+    this.marks.globalCompositeOperation = 'source-over';
+    this.marks.globalAlpha = 1;
+    this.marks.clearRect(0, 0, this.size.w, this.size.h);
+    void scene;
+  }
+
+  private home = 1;
+
+  private rebuild(board: Board): void {
+    const { b, d, map, cfg, config } = board;
+    const { deck } = b;
+    this.mapRev = d.mapRev;
+    this.objectsRev = d.objectsRev;
+    const wall = (x: number, y: number): 'wall' | 'door' | 'wreck' | null => {
+      if (x < deck.x || y < deck.y || x >= deck.x + deck.size || y >= deck.y + deck.size) return null;
+      const base = map.base[String(y * d.width + x)];
+      if (!base) return null;
+      return base.wrecked ? 'wreck' : config.buildings[base.def]?.door === true ? 'door' : 'wall';
+    };
+    this.show.scene.refresh(board, this.show.grid);
+    this.deck.build({ deck, wall, scene: this.show.scene });
+    // Light is stopped by what stands, an open door included: the leaf slides, the room stays its own.
+    const blocks = new Uint8Array(d.width * d.height);
+    for (const key of Object.keys(map.base)) if (map.base[key]?.wrecked === false) blocks[Number(key)] = 1;
+    const heart = b.objects.find((o) => !objectDef(cfg, o).movable);
+    const at = this.show.scene.heart;
+    this.maps.bake({
+      deck,
+      grid: { width: d.width, height: d.height, blocks },
+      structure: (x, y) => {
+        const w = wall(x, y);
+        return w === null ? null : w === 'wreck' ? 'wreck' : 'stands';
+      },
+      strips: this.deck.strips,
+      heart: at,
+      pillars: heart ? [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: at.x + sx * PILLARS.at, z: at.y + sz * PILLARS.at, half: PILLARS.half }))) : [],
+    });
+    this.pods.layout(deck);
+    this.ruts.layout(this.pods.pods);
+  }
+
+  private aim([dx, dy]: readonly [number, number]): void {
+    const { camera, half } = this;
+    const look = this.show.camera;
+    const hy = look.view / 2;
+    const hx = (hy * this.size.w) / Math.max(1, this.size.h);
+    if (half.x !== hx || half.y !== hy) {
+      half.x = hx;
+      half.y = hy;
+      Object.assign(camera, { left: -hx, right: hx, top: hy, bottom: -hy });
+      camera.updateProjectionMatrix();
+    }
+    const x = look.x + dx;
+    const y = look.y + dy;
+    camera.position.set(x, look.flat * EYE, y + look.lift * EYE);
+    camera.lookAt(x, 0, y);
+    camera.updateMatrixWorld();
+    const e = camera.matrixWorld.elements;
+    shared.uCamRight.value.set(e[0] as number, e[1] as number, e[2] as number);
+    shared.uCamUp.value.set(e[4] as number, e[5] as number, e[6] as number);
+    shared.uCamFwd.value.set(-(e[8] as number), -(e[9] as number), -(e[10] as number));
+    shared.uPx.value = this.renderer.domElement.height / look.view;
+  }
+
+  private searchlights(board: Board): void {
+    const { map, d, cfg, b } = board;
+    const { show, rig } = this;
+    const { off, scene, grid } = show;
+    if (!b.leverDown) return;
+    for (const key of Object.keys(map.mount)) {
+      const mount = map.mount[key];
+      // A gun that fires at what others see has no searchlight of its own.
+      if (!mount || mount.wrecked || cfg.weapons[mount.def]?.fire !== 'line') continue;
+      const tile = Number(key);
+      if (off.has(tile)) continue;
+      const v = show.mountView(tile);
+      const level = v.kick > 0.6 && scene.beam(tile, true) < 1 ? 1 : scene.beam(tile, this.calm);
+      if (level <= 0 || Number.isNaN(v.angle)) continue;
+      const cx = (tile % d.width) + 0.5;
+      const cy = Math.floor(tile / d.width) + 0.5;
+      const ca = Math.cos(v.angle);
+      const sa = Math.sin(v.angle);
+      const aim = v.aim ?? { x: cx + ca * 7, y: cy + sa * 7 };
+      // The lamp sits beside the barrel; its light starts at the outer face of the wall.
+      const [lx, ly] = lampPoint(grid, tile, aim.x, aim.y);
+      const x = cx + ca * 0.16 + (lx - cx) * 0.2;
+      const y = cy + sa * 0.16 + (ly - cy) * 0.2;
+      rig.cone(tile, x, WALL_H + 0.36, y, aim.x, v.aim ? GROUND_Y + 0.25 : GROUND_Y, aim.y, LAMPS.search, level * (v.aim ? 1 : 0.42), v.aim ? 2 + Math.max(0, 1 - v.fired) : 1);
+    }
+  }
+
+  private headLevel = 0;
+  private headlights(board: Board, beam: number): void {
+    const { b } = board;
+    const { gloom, scene } = this.show;
+    const { phase } = b.travel;
+    // They burn while the machine is under way without daylight, and all through the dark era. A fight takes their power.
+    const want = beam * (phase === 'anchored' && gloom < 0.5 ? 0 : 1) * (1 - scene.combat);
+    this.headLevel += Math.max(-0.03, Math.min(0.03, want - this.headLevel));
+    if (this.headLevel <= 0.01) return;
+    head.color.copy(LAMPS.headNight.color).lerp(LAMPS.headDark.color, gloom);
+    for (const k of ['intensity', 'angle', 'penumbra', 'range'] as const) head[k] = lerp(LAMPS.headNight[k], LAMPS.headDark[k], gloom);
+    const mid = b.deck.y + b.deck.size / 2;
+    this.deck.headlamps.forEach((l, i) => {
+      this.rig.cone(-1 - i, l.x, 0.62, l.z, l.x + HEAD_AIM.ahead, HEAD_AIM.y, l.z + Math.sign(l.z - mid) * HEAD_AIM.out, head, this.headLevel, 0.5);
+    });
+  }
+
+  /** What shines by itself lights what stands around it. */
+  private deviceLight(board: Board, now: number): void {
+    const { b, d, cfg, map } = board;
+    const { rig, show } = this;
+    for (const o of b.objects) {
+      const { glow } = lookOf(o.def);
+      if (!glow || !show.working.has(o.id)) continue;
+      const def = objectDef(cfg, o);
+      const [w, h] = o.turned ? [def.h, def.w] : [def.w, def.h];
+      const flicker = 1 + 0.12 * Math.sin(now * 7 + o.id) + 0.06 * Math.sin(now * 17.3 + o.id);
+      _c.setRGB(glow.color[0] / 255, glow.color[1] / 255, glow.color[2] / 255, THREE.SRGBColorSpace);
+      rig.flash((o.tile % d.width) + w / 2, 0.9, Math.floor(o.tile / d.width) + h / 2, glow.reach * 1.1, _c, 2.2 * glow.strength * flicker);
+    }
+    for (const tile of show.off) {
+      if (map.mount[String(tile)]?.wrecked !== false) continue;
+      rig.flash((tile % d.width) + 0.5, WALL_H + 0.7, Math.floor(tile / d.width) + 0.5, 1.4, OFF, 0.7);
+    }
+  }
+
+  /** The dark era's shallow gaze: a sheen that passes over the ground now and then. */
+  private gaze(gloom: number, now: number, deck: { x: number; y: number; size: number }, half: { x: number; y: number }): void {
+    const on = gloom > 0.9;
+    shared.uGazeN.value = on ? 1 : 0;
+    if (!on) return;
+    const every = 26;
+    const turn = Math.floor(now / every);
+    const k = (now / every) % 1;
+    const a = (turn * 2.399) % (2 * Math.PI);
+    const far = half.x + 34;
+    const at = (k * 2 - 1) * far;
+    (shared.uGazeA.value[0] as THREE.Vector4).set(deck.x + deck.size / 2 + Math.cos(a) * (at - 40), deck.y + deck.size / 2 + Math.sin(a) * (at - 40), 40, 2.6);
+    (shared.uGazeB.value[0] as THREE.Vector4).set(a, 0.9, GAZE.strength * Math.sin(Math.PI * k), 1.6);
+    shared.uGazeCol.value.set(GAZE.color.r, GAZE.color.g, GAZE.color.b);
+  }
+
+  // ---- for the marks and the mouse
+
+  tiles(up = 0): void {
+    const { camera } = this.show;
+    const s = camera.scale;
+    this.marks.setTransform(s, 0, 0, s * camera.flat, camera.width / 2 - camera.x * s, camera.height / 2 - (camera.y * camera.flat + up * camera.lift) * s);
+  }
+
+  heightAt(session: Session, tile: number): number {
+    const board = session.board();
+    const { d, map, b, cfg } = board;
+    const mount = map.mount[String(tile)];
+    const base = map.base[String(tile)];
+    const floor = base ? (base.wrecked ? RUBBLE_H : kitOf(base.def).height) : 0;
+    if (mount) return floor + (mount.wrecked ? 0.2 : kitOf(mount.def).height * 0.6);
+    if (base) return floor;
+    const o = b.objects.find((q) => q.id === d.objectOn[tile]);
+    return o && objectDef(cfg, o) ? kitOf(o.def).height : 0;
+  }
+
+  see(session: Session, px: number, py: number): Seen {
+    return pick(session.board(), this.show.camera, px, py, this.world.otters);
+  }
+
+  counts(): PainterCounts {
+    const { info } = this.renderer;
+    return { drawCalls: this.frame.calls, triangles: this.frame.triangles, ...this.rig.count(), textures: info.memory.textures, geometries: info.memory.geometries, programs: info.programs?.length ?? 0, bakedMB: this.fx.bakedMB };
+  }
+
+  private gone = false;
+  dispose(): void {
+    this.gone = true;
+    for (const part of [this.ground, this.deck, this.maps, this.pods, this.ruts, this.world, this.rig, this.beams, this.signs, this.fx, this.post, this.relief]) part.dispose();
+    dropMaterials();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.glCanvas.remove();
+    this.markCanvas.remove();
+  }
+}
+const _c = new THREE.Color();
+const OFF = new THREE.Color('#ff2418');

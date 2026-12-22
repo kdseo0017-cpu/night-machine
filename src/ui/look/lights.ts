@@ -1,0 +1,312 @@
+/**
+ * The light rig. Real three.js lights, never more than six of which four throw shadows:
+ *
+ *   1 sky light            always on
+ *   1 sun, with a shadow   by day only
+ *   2 spot lamps, shadows  the searchlights that matter most
+ *   1 "burst" lamp, shadow a low, very wide lamp pointing straight down: a blast that throws the shadows of walls and
+ *                          monsters outward, at a sixth of the price of a point light
+ *
+ * A lamp that is off is invisible, so that three.js builds the shaders without it and it costs nothing. Everything else
+ * is no three.js light at all: the rooms and the heart come from the light map, and flashes, fires, glowing machines
+ * and the other searchlights from the shared arrays (gl/lit.ts), where the strongest twelve win a place.
+ */
+import * as THREE from 'three';
+import type { Quality } from '../painter';
+import { GROUND_Y } from './dims';
+import { MAX_CONE, MAX_FLASH, shared, ZONES } from './gl/lit';
+import { HEART, LAMPS, ROOM, SUN_DIR, type LampDef, type Tier } from './tiers';
+
+const SHADOW_SPOTS = 2;
+const CANDIDATES = 48;
+const BURST = { angle: 1.44, penumbra: 0.1, decay: 1.25 };
+const _c = new THREE.Color();
+const _v = new THREE.Vector3();
+
+interface Cone {
+  key: number;
+  x: number; y: number; z: number;
+  tx: number; ty: number; tz: number;
+  reach: number;
+  level: number;
+  /** How much its shadow matters. */
+  weight: number;
+  def: LampDef;
+}
+
+export class LightRig {
+  private readonly hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
+  private readonly sun = new THREE.DirectionalLight(0xffffff, 1);
+  private readonly spots: THREE.SpotLight[] = [];
+  private readonly burst = new THREE.SpotLight(0xffffff, 0);
+  private readonly cand = Array.from({ length: CANDIDATES }, () => ({ x: 0, y: 0, z: 0, reach: 0, r: 0, g: 0, b: 0, score: 0 }));
+  private candN = 0;
+  private glowN = 0;
+  private picking = false;
+  private readonly ask = { x: 0, y: 0, z: 0, reach: 1, color: new THREE.Color(), k: 0 };
+  private cones: Cone[] = [];
+  /** The searchlights that had the shadows in the last frame keep them while they shine. */
+  private shadowed: number[] = [];
+  private sunHalf = 0;
+  /** Brightness of the strips themselves, per zone. */
+  readonly strips = Array.from({ length: ZONES }, () => new THREE.Color());
+  private readonly all: THREE.Light[];
+
+  constructor(
+    private readonly scene: THREE.Scene,
+    quality: Quality,
+  ) {
+    const big = quality === 'low' ? 1024 : 2048;
+    const small = quality === 'low' ? 512 : 1024;
+    const { sun, burst } = this;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(big, big);
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.03;
+    sun.shadow.radius = 3;
+    scene.add(this.hemi, sun, sun.target);
+    for (let i = 0; i < SHADOW_SPOTS; i++) {
+      const s = new THREE.SpotLight(0xffffff, 0);
+      s.castShadow = true;
+      s.shadow.mapSize.set(small, small);
+      s.shadow.camera.near = 0.5;
+      s.shadow.bias = -0.003;
+      s.shadow.normalBias = 0.02;
+      s.shadow.radius = 2;
+      s.decay = LAMPS.decay;
+      s.visible = false;
+      scene.add(s, s.target);
+      this.spots.push(s);
+    }
+    shared.uConeDecay.value = LAMPS.decay;
+    burst.castShadow = true;
+    burst.shadow.mapSize.set(small, small);
+    burst.shadow.camera.near = 0.25;
+    burst.shadow.bias = -0.004;
+    burst.shadow.normalBias = 0.03;
+    burst.shadow.radius = 4;
+    burst.angle = BURST.angle;
+    burst.penumbra = BURST.penumbra;
+    burst.decay = BURST.decay;
+    burst.visible = false;
+    scene.add(burst, burst.target);
+    this.all = [this.hemi, sun, ...this.spots, burst];
+  }
+
+  // ---- asking for light, between begin and apply
+
+  begin(): void {
+    this.candN = 0;
+    this.glowN = 0;
+    this.picking = true;
+    this.cones = [];
+    this.ask.k = 0;
+  }
+
+  /** A point of light on surfaces and particles. The strongest win a place. */
+  flash(x: number, y: number, z: number, reach: number, color: THREE.Color, k: number): void {
+    if (k <= 0.001) return;
+    if (!this.picking) {
+      if (this.glowN >= MAX_FLASH) return;
+      (shared.uFlashPos.value[this.glowN] as THREE.Vector4).set(x, y, z, reach);
+      (shared.uFlashCol.value[this.glowN] as THREE.Vector3).set(color.r * k, color.g * k, color.b * k);
+      this.glowN++;
+      return;
+    }
+    const score = k * Math.max(color.r, color.g, color.b) * reach;
+    let c = this.cand[0] as (typeof this.cand)[number];
+    if (this.candN < CANDIDATES) c = this.cand[this.candN++] as typeof c;
+    else {
+      for (const q of this.cand) if (q.score < c.score) c = q;
+      if (c.score >= score) return;
+    }
+    c.x = x;
+    c.y = y;
+    c.z = z;
+    c.reach = reach;
+    c.r = color.r * k;
+    c.g = color.g * k;
+    c.b = color.b * k;
+    c.score = score;
+  }
+
+  /** An all-round light close to the ground that throws shadows. The strongest request of the frame gets the lamp. */
+  blast(x: number, y: number, z: number, reach: number, color: THREE.Color, k: number): void {
+    const q = this.ask;
+    if (k * reach <= q.k * q.reach) return;
+    q.x = x;
+    q.y = y;
+    q.z = z;
+    q.reach = reach;
+    q.color.copy(color);
+    q.k = k;
+  }
+
+  /** A searchlight or a headlight. `key` tells it from the others. */
+  cone(key: number, x: number, y: number, z: number, tx: number, ty: number, tz: number, def: LampDef, level: number, weight: number): void {
+    if (level <= 0.01) return;
+    // A searchlight is focused on what it follows: its light ends a little behind the target.
+    const far = Math.hypot(tx - x, ty - y, tz - z);
+    const reach = def.focus ? Math.min(def.range, Math.max(4, far * def.focus + 1.5)) : def.range;
+    this.cones.push({ key, x, y, z, tx, ty, tz, reach, level, weight, def });
+  }
+
+  // ---- writing it all down
+
+  /**
+   * `glow` = warm and cold light of each zone, `home` = share of the power the home gets, `drive` = how hard the heart
+   * burns. The zones' light is dimmed to a floor and sinks to a deeper amber when home is short of power.
+   */
+  apply(tier: Tier, camera: { x: number; y: number }, half: { x: number; y: number }, glow: readonly { warm: number; cold: number }[], home: number, heart: number, time: number): void {
+    const { hemi, sun } = this;
+    hemi.color.copy(tier.hemiSky);
+    hemi.groundColor.copy(tier.hemiGround);
+    const day = Math.max(tier.sun.r, tier.sun.g, tier.sun.b);
+    sun.visible = day > 0.01;
+    sun.color.copy(tier.sun);
+    if (sun.visible) {
+      const wide = Math.max(12, half.x);
+      if (Math.abs(wide - this.sunHalf) > 0.01) {
+        // The shadow map covers the picture, however far out the camera stands.
+        this.sunHalf = wide;
+        const w = Math.hypot(half.x, half.y) + 4;
+        Object.assign(sun.shadow.camera, { left: -w, right: w, top: w * 0.8, bottom: -w * 0.8, near: 1, far: 70 + w * 2 });
+        sun.shadow.camera.updateProjectionMatrix();
+      }
+      // Whole texels only: otherwise the edges of the shadows crawl while the camera moves.
+      const grid = (2 * this.sunHalf) / 1024;
+      const cx = Math.round(camera.x / grid) * grid;
+      const cz = Math.round(camera.y / grid) * grid;
+      const d = 40 + this.sunHalf;
+      sun.target.position.set(cx, 0, cz);
+      sun.position.set(cx + SUN_DIR.x * d, SUN_DIR.y * d, cz + SUN_DIR.z * d);
+      sun.target.updateMatrixWorld();
+    }
+    shared.uSunDir.value.copy(SUN_DIR);
+    shared.uSunCol.value.set(tier.sun.r, tier.sun.g, tier.sun.b);
+    shared.uAmbient.value.set(tier.hemiSky.r, tier.hemiSky.g, tier.hemiSky.b);
+    shared.uSkyIn.value = tier.skyIn;
+    shared.uSpill.value = tier.spill;
+    shared.uTime.value = time;
+
+    const dim = ROOM.dimFloor + (1 - ROOM.dimFloor) * home;
+    _c.copy(ROOM.deep).lerp(ROOM.warm, 0.25 + 0.75 * home);
+    const E = ROOM.emergency;
+    for (let i = 0; i < ZONES; i++) {
+      const g = glow[i] ?? { warm: 0, cold: 0 };
+      const warm = g.warm * dim;
+      const cold = g.cold;
+      const light = (kw: number, kc: number): [number, number, number] => [_c.r * kw * warm + E.r * kc * cold, _c.g * kw * warm + E.g * kc * cold, _c.b * kw * warm + E.b * kc * cold];
+      (shared.uLamp.value[i] as THREE.Vector4).set(...light(ROOM.warmLamp, ROOM.emergencyLamp), 1 + ROOM.dimNarrow * (1 - home) * g.warm + ROOM.emergencyNarrow * Math.min(1, cold));
+      (shared.uFill.value[i] as THREE.Vector4).set(...light(ROOM.warmFill, ROOM.emergencyFill), 1 - (1 - ROOM.emergencySpill) * Math.min(1, cold));
+      (this.strips[i] as THREE.Color).setRGB(...light(ROOM.stripWarm, ROOM.stripEmergency));
+    }
+    const breath = 1 + 0.035 * Math.sin(time * 2.1) + 0.015 * Math.sin(time * 5.3 + 1);
+    const k = HEART.light * heart * breath;
+    shared.uHeartCol.value.set(HEART.color.r * k, HEART.color.g * k, HEART.color.b * k);
+
+    this.applyCones();
+    this.pick();
+    const { burst, ask } = this;
+    burst.visible = ask.k > 0.01;
+    burst.intensity = burst.visible ? ask.k : 0;
+    if (burst.visible) {
+      burst.position.set(ask.x, ask.y, ask.z);
+      burst.target.position.set(ask.x, ask.y - 1, ask.z);
+      burst.target.updateMatrixWorld();
+      burst.color.copy(ask.color);
+      burst.distance = ask.reach;
+    }
+  }
+
+  private applyCones(): void {
+    // The ones that had a shadow keep it, so that shadows do not jump from lamp to lamp.
+    const rank = (c: Cone): number => c.weight + (this.shadowed.includes(c.key) ? 0.5 : 0);
+    this.cones.sort((p, q) => rank(q) - rank(p) || p.key - q.key);
+    const n = Math.min(MAX_CONE, this.cones.length);
+    this.shadowed = this.cones.slice(0, SHADOW_SPOTS).map((c) => c.key);
+    for (let i = 0; i < n; i++) {
+      const c = this.cones[i] as Cone;
+      const d = c.def;
+      // One that follows something close is turned down, so that what it lights is always about as bright.
+      const k = c.level * (d.focus ? Math.min(1, Math.max(0.1, ((c.reach - 1.5) / d.focus / 7) ** LAMPS.decay)) : 1);
+      _v.set(c.tx - c.x, c.ty - c.y, c.tz - c.z).normalize();
+      (shared.uConeApex.value[i] as THREE.Vector4).set(c.x, c.y, c.z, c.reach);
+      (shared.uConeAxis.value[i] as THREE.Vector4).set(_v.x, _v.y, _v.z, Math.cos(d.angle));
+      (shared.uConeCol.value[i] as THREE.Vector4).set(d.color.r * d.intensity * k, d.color.g * d.intensity * k, d.color.b * d.intensity * k, Math.cos(d.angle * (1 - d.penumbra)));
+      const s = this.spots[i];
+      if (!s) continue;
+      s.position.set(c.x, c.y, c.z);
+      s.target.position.set(c.tx, c.ty, c.tz);
+      s.target.updateMatrixWorld();
+      s.color.copy(d.color);
+      s.intensity = d.intensity * k;
+      s.angle = d.angle;
+      s.penumbra = d.penumbra;
+      s.distance = c.reach;
+    }
+    // Both lamps are there or neither, so that few kinds of shaders are needed.
+    this.spots.forEach((s, i) => {
+      s.visible = n > 0;
+      if (i >= n) s.intensity = 0;
+      s.shadow.autoUpdate = i < n;
+    });
+    shared.uConeN.value = n;
+    shared.uConeFrom.value = n > 0 ? SHADOW_SPOTS : 0;
+  }
+
+  private pick(): void {
+    const C = this.cand;
+    const n = Math.min(MAX_FLASH, this.candN);
+    for (let i = 0; i < n; i++) {
+      let best = i;
+      for (let j = i + 1; j < this.candN; j++) if ((C[j] as { score: number }).score > (C[best] as { score: number }).score) best = j;
+      const c = C[best] as (typeof C)[number];
+      C[best] = C[i] as typeof c;
+      C[i] = c;
+      (shared.uFlashPos.value[i] as THREE.Vector4).set(c.x, c.y, c.z, c.reach);
+      (shared.uFlashCol.value[i] as THREE.Vector3).set(c.r, c.g, c.b);
+    }
+    this.glowN = n;
+    this.picking = false;
+    shared.uFlashN.value = shared.uGlowN.value = n;
+  }
+
+  /** After `apply`: a light that only smoke and dust see, where the light map already lights the surfaces. */
+  glowOnly(x: number, y: number, z: number, reach: number, color: THREE.Color, k: number): void {
+    this.flash(x, y, z, reach, color, k);
+    shared.uGlowN.value = this.glowN;
+  }
+
+  get coneCount(): number {
+    return shared.uConeN.value;
+  }
+
+  count(): { lights: number; shadowLights: number } {
+    const on = this.all.filter((l) => l.visible && l.intensity > 0);
+    return { lights: on.length, shadowLights: on.filter((l) => l.castShadow).length };
+  }
+
+  /** Runs `each` once for every set of lamps that can be on together: their shaders are built ahead. */
+  warm(each: () => void): void {
+    const was = this.all.map((l) => l.visible);
+    for (const sun of [true, false]) for (const spots of [true, false]) for (const burst of [true, false]) {
+      this.sun.visible = sun;
+      for (const s of this.spots) s.visible = spots;
+      this.burst.visible = burst;
+      each();
+    }
+    this.all.forEach((l, i) => (l.visible = was[i] as boolean));
+  }
+
+  dispose(): void {
+    for (const l of this.all) {
+      this.scene.remove(l);
+      if (l instanceof THREE.SpotLight || l instanceof THREE.DirectionalLight) this.scene.remove(l.target);
+      l.dispose();
+    }
+  }
+}
+
+/** Where a headlamp's light meets the ground. */
+export const HEAD_AIM = { ahead: 5.2, out: 0.9, y: GROUND_Y };

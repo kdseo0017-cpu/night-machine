@@ -1,0 +1,369 @@
+/**
+ * Signs thrown on the world (docs/ART_DIRECTION.md, section 4): what is about to be placed, a field of fire, plans, the
+ * thing under the mouse, where a shell will land. They are light, not paint and not screen panels: additive, soft, below
+ * the level that blooms.
+ *
+ *   cells   one draw call for every tile of every sign
+ *   ghosts  things that are planned or carried, as holograms, from the same kit as the real ones
+ *   arcs    the paths of the mortar shells: dots that run toward where they land
+ */
+import * as THREE from 'three';
+import type { Board } from '../../sim/battle/battle';
+import { objectDef } from '../../sim/battle/derive';
+import { coverage, jobTiles } from '../../sim/battle/placement';
+import type { Show } from '../show';
+import type { Signs } from '../signs';
+import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
+import { sharedUniforms } from './gl/lit';
+import { kitOf } from './kit';
+import { rest, restState } from './kit/types';
+import { Stamper } from './stamp';
+import { SIGN } from './tiers';
+
+const ROOM = 2048;
+const ARCS = 8;
+const DOTS = 72;
+/** Kinds of cells. */
+const K = { range: 0, hidden: 1, ok: 2, blocked: 3, hover: 4, plan: 5, repair: 6, land: 7 } as const;
+/** Seconds after which a field of fire is worked out again: the ground may have moved. */
+const FIELD_AGE = 0.5;
+/** The camera hardly shows how high a shell flies, so its path is bent up the screen a little more. */
+export const SHELL_LIFT = 0.1;
+export const MUZZLE_H = WALL_H + 0.75;
+
+function cellMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'signCells',
+    uniforms: {
+      ...sharedUniforms('uTime'),
+      uCol: { value: [SIGN.range, SIGN.hidden, SIGN.ok, SIGN.blocked, SIGN.hover, SIGN.plan, SIGN.repair, SIGN.arc] },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 iA; // middle (x, height, z), kind
+      attribute vec4 iB; // is there an outline on the north, east, south, west side?
+      attribute vec4 iC; // inner corners: NE, SE, SW, NW
+      attribute vec4 iD; // half size x, z; how far along; 0
+      uniform vec3 uCol[8];
+      varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
+      void main() {
+        float grow = iA.w > 3.5 ? 0.1 : 0.0;
+        vec2 h = iD.xy + grow;
+        vec3 wp = vec3(iA.x + position.x * 2.0 * h.x, iA.y, iA.z + position.z * 2.0 * h.y);
+        vUv = position.xz * 2.0 * h; vW = wp.xz; vE = iB; vC = iC; vK = iA.w; vD = iD; vCol = uCol[int(iA.w + 0.5)];
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
+      void main() {
+        vec3 col;
+        if (vK < 0.5) {
+          // what can be shot at: a white edge along the outline, fading to nothing inward
+          float d = 9.0;
+          if (vE.x > 0.5) d = min(d, vUv.y + 0.5);
+          if (vE.y > 0.5) d = min(d, 0.5 - vUv.x);
+          if (vE.z > 0.5) d = min(d, 0.5 - vUv.y);
+          if (vE.w > 0.5) d = min(d, vUv.x + 0.5);
+          if (vC.x > 0.5) d = min(d, length(vUv - vec2(0.5, -0.5)));
+          if (vC.y > 0.5) d = min(d, length(vUv - vec2(0.5, 0.5)));
+          if (vC.z > 0.5) d = min(d, length(vUv - vec2(-0.5, 0.5)));
+          if (vC.w > 0.5) d = min(d, length(vUv - vec2(-0.5, -0.5)));
+          col = vCol * (0.045 + 1.0 - smoothstep(0.07, 0.15, d) + 0.6 * exp(-d * 2.1));
+        } else if (vK < 1.5) {
+          // in range but out of sight: thin hatching
+          float h = abs(fract((vW.x + vW.y) * 2.5) - 0.5) * 2.0;
+          col = vCol * (1.0 - smoothstep(0.16, 0.3, h));
+        } else {
+          // distance to the edge of the rounded rectangle, inside below 0
+          vec2 q = abs(vUv) - vD.xy + 0.08;
+          float r = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.08;
+          float rim = 1.0 - smoothstep(0.02, 0.06, abs(r + 0.05));
+          if (vK < 3.5) {
+            float cross = vK > 2.5 ? 1.0 - smoothstep(0.03, 0.08, min(abs(vUv.x - vUv.y), abs(vUv.x + vUv.y)) * 0.707) : 0.0;
+            col = vCol * (0.34 * step(r, 0.0) + rim + cross * step(r, -0.1) * 0.8);
+          } else if (vK < 4.5) {
+            col = vCol * ((1.0 - smoothstep(0.0, 0.035, abs(r))) + 0.3 * exp(-abs(r) * 14.0)) * (0.8 + 0.2 * sin(uTime * 4.0));
+          } else if (vK < 6.5) {
+            // a plan: a dashed outline and a faint fill
+            float dash = smoothstep(0.35, 0.5, abs(fract((vW.x + vW.y) * 2.0) - 0.5) * 2.0);
+            col = vCol * (0.13 * step(r, 0.0) + rim * dash);
+          } else {
+            // a shell is coming: brackets close in on the tiles it will hit
+            vec2 a = abs(vUv);
+            float close = mix(0.9, 0.0, vD.z), e = max(a.x, a.y) - (vD.x - 0.9 + close), corner = step(vD.x - 0.9 + close - 0.6, min(a.x, a.y));
+            float line = 1.0 - smoothstep(0.025, 0.07, abs(e));
+            float field = step(max(a.x, a.y), vD.x - 0.9);
+            col = vCol * (line * corner * (0.5 + 0.7 * vD.z) + field * (0.07 + 0.1 * vD.z));
+          }
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+  });
+}
+
+function arcMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'signArc',
+    uniforms: { ...sharedUniforms('uCamFwd', 'uTime'), uColor: { value: SIGN.arc } },
+    vertexShader: /* glsl */ `
+      attribute vec2 aT; // share of the path, side
+      attribute vec4 iFrom; // x, z, share flown, brightness
+      attribute vec2 iTo;
+      uniform vec3 uCamFwd;
+      varying vec2 vT; varying vec2 vS;
+      vec3 at(float u) {
+        float h0 = ${MUZZLE_H.toFixed(2)}, arc = 4.0 * ${SHELL_PEAK.toFixed(1)} * u * (1.0 - u);
+        return vec3(mix(iFrom.x, iTo.x, u), h0 + (${GROUND_Y.toFixed(2)} - h0) * u + arc, mix(iFrom.y, iTo.y, u) - arc * ${SHELL_LIFT.toFixed(2)});
+      }
+      void main() {
+        vec3 p = at(aT.x), dir = normalize(at(aT.x + 0.01) - at(aT.x - 0.01));
+        vec3 side = normalize(cross(dir, uCamFwd));
+        vT = aT; vS = iFrom.zw;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p + side * aT.y * 0.085, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor; uniform float uTime;
+      varying vec2 vT; varying vec2 vS;
+      void main() {
+        // dots that run toward the landing point; brighter where the shell has just been
+        float dash = 1.0 - smoothstep(0.2, 0.34, abs(fract(vT.x * 30.0 - uTime * 2.2) - 0.5));
+        float soft = 1.0 - vT.y * vT.y;
+        float trail = vT.x < vS.x ? 0.45 + 0.9 * exp(-(vS.x - vT.x) * 7.0) : 0.3;
+        float ends = smoothstep(0.0, 0.03, vT.x) * (1.0 - smoothstep(0.97, 1.0, vT.x));
+        gl_FragColor = vec4(uColor * dash * soft * trail * ends * vS.y, 1.0);
+      }`,
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+}
+
+function ghostMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'signGhost',
+    uniforms: sharedUniforms('uCamFwd', 'uTime'),
+    vertexShader: /* glsl */ `
+      varying vec3 vN; varying vec3 vP; varying vec3 vCol;
+      void main() {
+        vCol = instanceColor;
+        vN = normalize(mat3(instanceMatrix) * normal);
+        vec4 w = instanceMatrix * vec4(position, 1.0);
+        vP = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uCamFwd; uniform float uTime;
+      varying vec3 vN; varying vec3 vP; varying vec3 vCol;
+      void main() {
+        float rim = 1.0 - abs(dot(normalize(vN), uCamFwd));
+        float scan = 0.8 + 0.2 * sin(vP.y * 90.0 - uTime * 5.0);
+        gl_FragColor = vec4(vCol * (0.42 + 1.1 * rim * rim) * scan, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+}
+
+interface Field {
+  key: string;
+  at: number;
+  seen: Set<number>;
+  hidden: number[];
+}
+
+const NONE = [0, 0, 0, 0] as const;
+
+export class GroundSigns {
+  private readonly cells: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly attrs: THREE.InstancedBufferAttribute[];
+  private readonly arcs: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly from: THREE.InstancedBufferAttribute;
+  private readonly to: THREE.InstancedBufferAttribute;
+  private readonly ghostMat = ghostMaterial();
+  private readonly ghosts: Stamper;
+  private readonly state = restState();
+  private field: Field | null = null;
+  private n = 0;
+
+  constructor(private readonly scene: THREE.Scene) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, -0.5], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.attrs = ['iA', 'iB', 'iC', 'iD'].map((k) => {
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4);
+      g.setAttribute(k, a);
+      return a;
+    });
+    this.cells = new THREE.Mesh(g, cellMaterial());
+    this.cells.name = 'signCells';
+    this.cells.renderOrder = 6;
+
+    const t: number[] = [];
+    const idx: number[] = [];
+    for (let i = 0; i <= DOTS; i++) {
+      t.push(i / DOTS, -1, i / DOTS, 1);
+      if (i < DOTS) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const ag = new THREE.InstancedBufferGeometry();
+    ag.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((DOTS + 1) * 6), 3));
+    ag.setAttribute('aT', new THREE.Float32BufferAttribute(t, 2));
+    ag.setIndex(idx);
+    this.from = new THREE.InstancedBufferAttribute(new Float32Array(ARCS * 4), 4);
+    this.to = new THREE.InstancedBufferAttribute(new Float32Array(ARCS * 2), 2);
+    ag.setAttribute('iFrom', this.from);
+    ag.setAttribute('iTo', this.to);
+    this.arcs = new THREE.Mesh(ag, arcMaterial());
+    this.arcs.name = 'signArcs';
+    this.arcs.renderOrder = 11;
+    for (const m of [this.cells, this.arcs]) {
+      m.frustumCulled = false;
+      m.visible = false;
+      scene.add(m);
+    }
+    this.ghosts = new Stamper(scene, this.ghostMat);
+  }
+
+  private cell(kind: number, x: number, y: number, z: number, hx: number, hz: number, edges: readonly number[] = NONE, corners: readonly number[] = NONE, share = 0): void {
+    if (this.n >= ROOM) return;
+    const i = this.n++ * 4;
+    const [A, B, C, D] = this.attrs.map((a) => a.array) as [Float32Array, Float32Array, Float32Array, Float32Array];
+    A[i] = x;
+    A[i + 1] = y + 0.03;
+    A[i + 2] = z;
+    A[i + 3] = kind;
+    for (let k = 0; k < 4; k++) {
+      B[i + k] = edges[k] ?? 0;
+      C[i + k] = corners[k] ?? 0;
+    }
+    D[i] = hx;
+    D[i + 1] = hz;
+    D[i + 2] = share;
+  }
+
+  /** The height of what a sign on this tile lies on. */
+  private top(board: Board, tile: number, mounts: boolean): number {
+    const { d, map, b, cfg } = board;
+    if (d.deck[tile] !== 1) return GROUND_Y + (d.rock[tile] === 1 ? kitOf(cfg.rocks.def).height : 0);
+    const base = map.base[String(tile)];
+    if (base) return base.wrecked ? RUBBLE_H : WALL_H;
+    const o = mounts ? undefined : b.objects.find((q) => q.id === d.objectOn[tile]);
+    return o && objectDef(cfg, o).firingStep ? STEP_H : 0;
+  }
+
+  /** One rectangle around some tiles. */
+  private around(board: Board, kind: number, tiles: readonly number[], y: number): void {
+    const { width } = board.d;
+    const xs = tiles.map((t) => t % width);
+    const ys = tiles.map((t) => Math.floor(t / width));
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs) + 1;
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys) + 1;
+    this.cell(kind, (x0 + x1) / 2, y, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2);
+  }
+
+  update(board: Board, show: Show, signs: Signs, now: number, tick: number): void {
+    this.n = 0;
+    const { d, cfg, config } = board;
+    const { width } = d;
+    if (signs.fire) this.fieldOfFire(board, signs.fire.def, signs.fire.tile, now);
+    else this.field = null;
+    this.ghosts.begin();
+    const onWall = (def: string): boolean => config.buildings[def]?.layer === 'mount';
+    const ghost = (def: string, tiles: readonly number[], turned: boolean, color: THREE.Color, k: number): void => {
+      const o = cfg.objects[def];
+      const xs = tiles.map((t) => t % width);
+      const ys = tiles.map((t) => Math.floor(t / width));
+      const x = (Math.min(...xs) + Math.max(...xs) + 1) / 2;
+      const y = (Math.min(...ys) + Math.max(...ys) + 1) / 2;
+      const state = rest(this.state);
+      state.seed = 1;
+      const mount = onWall(def);
+      const out = Math.atan2(y - (board.b.deck.y + board.b.deck.size / 2), x - (board.b.deck.x + board.b.deck.size / 2));
+      this.ghosts.put(kitOf(def), { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : turned ? -Math.PI / 2 : 0, state, now, _c.copy(color).multiplyScalar(k));
+    };
+    for (const j of signs.plans) {
+      const tiles = jobTiles(board, j);
+      const kind = j.kind === 'demolish' ? K.blocked : j.kind === 'repair' ? K.repair : K.plan;
+      const first = tiles[0];
+      if (first === undefined) continue;
+      this.around(board, kind, tiles, this.top(board, first, onWall(j.def)));
+      if (j.kind === 'build' || j.kind === 'move') ghost(j.def, tiles, j.turned, SIGN.plan, 0.8);
+    }
+    if (signs.frame.length > 0) this.around(board, K.hover, signs.frame, this.frameHeight(board, signs.frame[0] as number));
+    const { preview, hover } = signs;
+    if (preview) {
+      const high = this.top(board, preview.tile, onWall(preview.def));
+      for (const t of preview.tiles) this.cell(preview.problem ? K.blocked : K.ok, (t % width) + 0.5, high, Math.floor(t / width) + 0.5, 0.48, 0.48);
+      ghost(preview.def, preview.tiles, preview.turned, preview.problem ? SIGN.blocked : SIGN.ok, 1);
+    } else if (hover) this.cell(hover.refused ? K.blocked : K.hover, (hover.tile % width) + 0.5, this.top(board, hover.tile, false), Math.floor(hover.tile / width) + 0.5, 0.46, 0.46);
+    this.ghosts.end();
+    this.shells(show, tick);
+    this.cells.geometry.instanceCount = this.n;
+    this.cells.visible = this.n > 0;
+    if (this.n > 0) {
+      for (const a of this.attrs) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, this.n * 4);
+        a.needsUpdate = true;
+      }
+    }
+  }
+
+  private frameHeight(board: Board, tile: number): number {
+    const { d, map, b, cfg } = board;
+    const base = map.base[String(tile)];
+    if (base) return base.wrecked ? RUBBLE_H : WALL_H;
+    const o = b.objects.find((q) => q.id === d.objectOn[tile]);
+    return o ? kitOf(o.def).height * (objectDef(cfg, o).firingStep ? 1 : 0.5) : 0;
+  }
+
+  private fieldOfFire(board: Board, def: string, tile: number, now: number): void {
+    const { d } = board;
+    const key = `${def} ${tile} ${d.mapRev} ${d.objectsRev}`;
+    let f = this.field;
+    if (!f || f.key !== key || Math.abs(now - f.at) > FIELD_AGE) {
+      const all = coverage(board, def, tile);
+      f = this.field = { key, at: now, seen: new Set(all.filter((c) => c.visible).map((c) => c.tile)), hidden: all.filter((c) => !c.visible).map((c) => c.tile) };
+    }
+    const { width } = d;
+    const has = (x: number, y: number): boolean => (f as Field).seen.has(y * width + x);
+    for (const t of f.seen) {
+      const x = t % width;
+      const y = Math.floor(t / width);
+      const n = has(x, y - 1) ? 0 : 1;
+      const e = has(x + 1, y) ? 0 : 1;
+      const s = has(x, y + 1) ? 0 : 1;
+      const w = has(x - 1, y) ? 0 : 1;
+      // An inner corner: both neighbours are seen, the tile across the corner is not.
+      const c = [!n && !e && !has(x + 1, y - 1) ? 1 : 0, !e && !s && !has(x + 1, y + 1) ? 1 : 0, !s && !w && !has(x - 1, y + 1) ? 1 : 0, !w && !n && !has(x - 1, y - 1) ? 1 : 0];
+      this.cell(K.range, x + 0.5, GROUND_Y, y + 0.5, 0.5, 0.5, [n, e, s, w], c);
+    }
+    for (const t of f.hidden) this.cell(K.hidden, (t % width) + 0.5, GROUND_Y, Math.floor(t / width) + 0.5, 0.5, 0.5);
+  }
+
+  private shells(show: Show, tick: number): void {
+    const n = Math.min(ARCS, show.shells.length);
+    const F = this.from.array as Float32Array;
+    const T = this.to.array as Float32Array;
+    for (let i = 0; i < n; i++) {
+      const s = show.shells[i] as Show['shells'][number];
+      const k = Math.max(0, Math.min(1, (tick - s.start) / Math.max(1, s.land - s.start)));
+      F.set([s.x0, s.y0, k, Math.min(1, k * 8)], i * 4);
+      T.set([s.x, s.y], i * 2);
+      this.cell(K.land, s.x, GROUND_Y, s.y, 2.4, 2.4, NONE, NONE, k);
+    }
+    this.arcs.geometry.instanceCount = n;
+    this.arcs.visible = n > 0;
+    this.from.needsUpdate = this.to.needsUpdate = true;
+  }
+
+  dispose(): void {
+    for (const m of [this.cells, this.arcs]) {
+      this.scene.remove(m);
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+    this.ghosts.dispose();
+    this.ghostMat.dispose();
+  }
+}
+const _c = new THREE.Color();
