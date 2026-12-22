@@ -23,8 +23,8 @@
  * - Every passable tile costs the same to cross for now (`MOVE_COST`). Whether doors or rubble slow
  *   movers is decided with indoor-defense tuning.
  * - Lock and open are independent (a locked door can stand open); locking is instant and remote.
- * - Movement is 4-directional, and rooms connect through shared edges only: walls that touch only at
- *   corners still close a room.
+ * - Rooms connect through shared edges only: walls that touch only at corners still close a room. Movement is
+ *   8-directional without corner cutting (changed later on 2026-12-20), so such walls close the way too.
  *
  * Claude's readings (not stated by the director; listed in docs/OPEN_QUESTIONS.md):
  * - The frame border counts as outside too (as in the old game), so a room must be closed by walls or
@@ -88,7 +88,7 @@ export type PathMode = 'auto' | 'ordered';
 export const ROOM_BOUNDARY = -1;
 /** `MapDerived.roomOf` value of a tile that is connected to the outside. */
 export const ROOM_OUTSIDE = -2;
-/** Cost of entering any passable tile: one cost for all for now (director 2026-12-20, DECISIONS "2026-12-20 — base grid answers"). */
+/** Cost factor of entering any passable tile (times the step's own cost): one cost for all for now (director 2026-12-20, DECISIONS "2026-12-20 — base grid answers"). */
 export const MOVE_COST = 1;
 
 /**

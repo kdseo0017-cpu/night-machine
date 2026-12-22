@@ -45,7 +45,7 @@ Some data is only a function of the state, costly to recompute and needed often:
 - **State** (`MapState`): width x height tiles; `buildable` (0/1 per tile) is the general input that stands in for the undecided expansion method; buildings by tile in two layers, `base` (walls, doors) and `mount` (turrets on walls); doors carry `{ open, locked }`; every building can be wrecked in place and repaired. Only `src/sim/map/edit.ts` changes it.
 - **Building records** (`config.buildings`) hold properties only: `layer`, `blocksMove`, `blocksSight`, `roomBoundary`, `door`, `mountable`. The rules in `tiles.ts` read those, never record ids.
 - **Derived** (`MapDerived`): one path grid per kind of mover (`auto` never crosses a locked door, `ordered` may), a uniform move cost, and room labels (boundary, outside, or a room key = the smallest tile index of the enclosed area; a tile is indoors iff its label is a room key).
-- **Pathfinding** is the old game's grid A* (fixed neighbour order and tie-breaking, several goals), ported as is. Each kind of mover gets its own grid; the search knows nothing about walls or doors.
+- **Pathfinding** is the old game's grid A* (fixed neighbour order and tie-breaking, several goals) with the decided diagonal steps: 8 directions, whole-number costs 10 / 14, no corner cutting. Each kind of mover gets its own grid; the search knows nothing about walls or doors.
 - Not built yet: the door auto-close timer and opening by passing (they come with moving units), monster movement (flow field), and any room types or bonuses.
 
 ## Engine boundary (enforced)

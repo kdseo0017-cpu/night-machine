@@ -15,8 +15,9 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   whether doors or rubble slow movers is decided with indoor-defense tuning.
 - **MAP-R11 to R14** approved: lock and open are independent (a locked door can stand open); locking is
   instant and remote (`door.lock` takes effect at once, no otter walks to the door); rooms connect
-  through shared edges only (walls touching only at corners still close a room); movers step in four
-  directions, with no diagonal moves.
+  through shared edges only (walls touching only at corners still close a room). MAP-R14 (four directions, no
+  diagonal moves) was replaced on 2026-12-20 by eight directions without corner cutting; the pathfinding
+  follows since 2026-12-22.
 
 ### Claude's readings (built this way, not approved yet)
 - **MAP-R2 Frame border.** Tiles on the edge of the map count as outside, as in the old game, so a room

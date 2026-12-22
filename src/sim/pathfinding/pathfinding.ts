@@ -1,15 +1,24 @@
 /**
- * Deterministic 4-direction A* pathfinding (headless). Rules PTH-01~05 and PTH-07, see ./types.
+ * Deterministic 8-direction A* pathfinding (headless). Rules PTH-01~05 and PTH-07, see ./types.
  *
  * Every function is pure: the input grid is only read, the search state (g/parent/closed/open) is local to
  * the call, and ties are broken explicitly (never via object key order).
  */
 
 import type { PathGrid, TileIndex } from './types';
+import { DIAGONAL_STEP, STRAIGHT_STEP } from './types';
 
-/** Fixed neighbour order (PTH-01): up, left, right, down. No diagonals. */
-const NEIGHBOUR_DX = [0, -1, 1, 0] as const;
-const NEIGHBOUR_DY = [-1, 0, 0, 1] as const;
+/** Fixed neighbour order (PTH-01): up, left, right, down, then up-left, up-right, down-left, down-right. */
+const NEIGHBOUR_DX = [0, -1, 1, 0, -1, 1, -1, 1] as const;
+const NEIGHBOUR_DY = [-1, 0, 0, 1, -1, -1, 1, 1] as const;
+
+/** Walking cost between two tiles on open ground: diagonal steps first, then straight ones (PTH-03). */
+function openGroundCost(dx: number, dy: number): number {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  const diagonal = Math.min(ax, ay);
+  return diagonal * DIAGONAL_STEP + (Math.max(ax, ay) - diagonal) * STRAIGHT_STEP;
+}
 
 /** One open-list entry. `h` and `tile` are kept only for the deterministic tie-break. */
 interface HeapNode {
@@ -79,57 +88,33 @@ function heapPop(heap: HeapNode[]): HeapNode | undefined {
 }
 
 /**
- * Manhattan distance (in tiles) from every tile to the nearest tile marked in `isGoal`.
- * Two raster passes compute the exact city-block distance transform in O(width * height).
+ * Open-ground walking cost from every tile to the nearest tile marked in `isGoal`.
+ * Two raster passes compute the exact 10/14 chamfer distance transform in O(width * height).
  */
 function goalDistanceField(width: number, height: number, isGoal: Uint8Array): Int32Array {
   const size = width * height;
-  const unreachable = width + height;
+  const unreachable = (width + height) * STRAIGHT_STEP;
   const distance = new Int32Array(size);
   for (let i = 0; i < size; i++) {
     distance[i] = isGoal[i] === 1 ? 0 : unreachable;
   }
-
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const tile = y * width + x;
-      let best = distance[tile] ?? unreachable;
-      if (x > 0) {
-        const candidate = (distance[tile - 1] ?? unreachable) + 1;
-        if (candidate < best) {
-          best = candidate;
-        }
-      }
-      if (y > 0) {
-        const candidate = (distance[tile - width] ?? unreachable) + 1;
-        if (candidate < best) {
-          best = candidate;
-        }
-      }
-      distance[tile] = best;
-    }
-  }
-
-  for (let y = height - 1; y >= 0; y--) {
-    for (let x = width - 1; x >= 0; x--) {
-      const tile = y * width + x;
-      let best = distance[tile] ?? unreachable;
-      if (x < width - 1) {
-        const candidate = (distance[tile + 1] ?? unreachable) + 1;
-        if (candidate < best) {
-          best = candidate;
-        }
-      }
-      if (y < height - 1) {
-        const candidate = (distance[tile + width] ?? unreachable) + 1;
-        if (candidate < best) {
-          best = candidate;
-        }
-      }
-      distance[tile] = best;
-    }
-  }
-
+  // Each pass relaxes a tile from the four neighbours already visited in that pass.
+  const relax = (x: number, y: number, side: -1 | 1): void => {
+    const tile = y * width + x;
+    let best = distance[tile] ?? unreachable;
+    const from = (nx: number, ny: number, cost: number): void => {
+      if (nx < 0 || nx >= width || ny < 0 || ny >= height) return;
+      const candidate = (distance[ny * width + nx] ?? unreachable) + cost;
+      if (candidate < best) best = candidate;
+    };
+    from(x + side, y, STRAIGHT_STEP);
+    from(x, y + side, STRAIGHT_STEP);
+    from(x - 1, y + side, DIAGONAL_STEP);
+    from(x + 1, y + side, DIAGONAL_STEP);
+    distance[tile] = best;
+  };
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) relax(x, y, -1);
+  for (let y = height - 1; y >= 0; y--) for (let x = width - 1; x >= 0; x--) relax(x, y, 1);
   return distance;
 }
 
@@ -150,7 +135,7 @@ function reconstructPath(parent: Int32Array, start: TileIndex, goal: TileIndex):
 }
 
 /**
- * Least-cost deterministic 4-direction A* to the cheapest of `goals` (PTH-01~05).
+ * Least-cost deterministic 8-direction A* to the cheapest of `goals` (PTH-01~05).
  * `findPath` delegates here so both entry points agree exactly.
  */
 export function findPathToAny(grid: PathGrid, start: TileIndex, goals: readonly TileIndex[]): readonly TileIndex[] {
@@ -203,7 +188,7 @@ export function findPathToAny(grid: PathGrid, start: TileIndex, goals: readonly 
   const scale = minCost;
 
   // PTH-03 few-goal shortcut: with 1~4 valid goals the full-grid distance field is skipped and h is the minimum
-  // Manhattan distance over those goals: the same integer distance, hence identical h, paths and ties.
+  // open-ground cost over those goals: the same integer distance, hence identical h, paths and ties.
   let heuristic: (tile: TileIndex) => number;
   if (validGoals.length <= 4) {
     const goalX = validGoals.map((goal) => goal % width);
@@ -213,7 +198,7 @@ export function findPathToAny(grid: PathGrid, start: TileIndex, goals: readonly 
       const y = (tile - x) / width;
       let best = Number.POSITIVE_INFINITY;
       for (let i = 0; i < goalX.length; i++) {
-        const candidate = Math.abs((goalX[i] ?? 0) - x) + Math.abs((goalY[i] ?? 0) - y);
+        const candidate = openGroundCost((goalX[i] ?? 0) - x, (goalY[i] ?? 0) - y);
         if (candidate < best) {
           best = candidate;
         }
@@ -254,8 +239,10 @@ export function findPathToAny(grid: PathGrid, start: TileIndex, goals: readonly 
     const baseG = g[tile] ?? Number.POSITIVE_INFINITY;
 
     for (let k = 0; k < NEIGHBOUR_DX.length; k++) {
-      const nx = x + (NEIGHBOUR_DX[k] ?? 0);
-      const ny = y + (NEIGHBOUR_DY[k] ?? 0);
+      const dx = NEIGHBOUR_DX[k] ?? 0;
+      const dy = NEIGHBOUR_DY[k] ?? 0;
+      const nx = x + dx;
+      const ny = y + dy;
       if (nx < 0 || nx >= width || ny < 0 || ny >= height) {
         continue;
       }
@@ -263,11 +250,16 @@ export function findPathToAny(grid: PathGrid, start: TileIndex, goals: readonly 
       if (!grid.passable[neighbour] || closed[neighbour] === 1) {
         continue;
       }
-      const stepCost = grid.moveCost[neighbour];
-      if (stepCost === undefined) {
+      const diagonal = dx !== 0 && dy !== 0;
+      // PTH-01: no corner cutting, so walls that touch only at a corner still close the way.
+      if (diagonal && (!grid.passable[tile + dx] || !grid.passable[tile + dy * width])) {
         continue;
       }
-      const tentativeG = baseG + stepCost;
+      const enterCost = grid.moveCost[neighbour];
+      if (enterCost === undefined) {
+        continue;
+      }
+      const tentativeG = baseG + enterCost * (diagonal ? DIAGONAL_STEP : STRAIGHT_STEP);
       // PTH-03: a parent changes only when g strictly decreases.
       if (tentativeG < (g[neighbour] ?? Number.POSITIVE_INFINITY)) {
         g[neighbour] = tentativeG;
@@ -281,7 +273,7 @@ export function findPathToAny(grid: PathGrid, start: TileIndex, goals: readonly 
   return [];
 }
 
-/** Least-cost 4-direction path to a single goal (PTH-01~04). Same result as findPathToAny with one goal. */
+/** Least-cost 8-direction path to a single goal (PTH-01~04). Same result as findPathToAny with one goal. */
 export function findPath(grid: PathGrid, start: TileIndex, goal: TileIndex): readonly TileIndex[] {
   return findPathToAny(grid, start, [goal]);
 }

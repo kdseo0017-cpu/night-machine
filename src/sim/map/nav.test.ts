@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig } from '../../config';
 import { findPath, findPathToAny } from '../pathfinding/pathfinding';
+import { DIAGONAL_STEP, STRAIGHT_STEP } from '../pathfinding/types';
 import { buildMapDerived, navGrid } from './derive';
 import { placeBuilding, repairTile, setDoorLocked, wreckTile } from './edit';
-import { checkPath, checkPathOptimal, ruleBlocksMove, shortestSteps } from './invariants';
+import { checkPath, checkPathOptimal, ruleBlocksMove, shortestCost } from './invariants';
 import { at, mapFrom, testRandom, tileOf } from './testHelpers';
 import { blocksMove } from './tiles';
 import type { MapState, PathMode } from './types';
@@ -165,11 +166,18 @@ describe('path invariants (the checks themselves)', () => {
     expect(checkPath(map, cfg, 1, [2], 'ordered')).toEqual([]);
   });
 
-  it('measure the shortest number of steps, or -1', () => {
-    expect(shortestSteps(map, cfg, 0, 4, 'ordered')).toBe(4);
-    expect(shortestSteps(map, cfg, 0, 4, 'auto')).toBe(-1);
-    expect(shortestSteps(map, cfg, 0, 0, 'auto')).toBe(0);
-    expect(shortestSteps(map, cfg, 0, 8, 'auto')).toBe(-1);
+  it('flag a cut corner: a diagonal step needs both side tiles open', () => {
+    expect(checkPath(map, cfg, 0, [1, 7], 'ordered')).toEqual(['path jumps from 1 to 7']); // 6 is a wall
+    expect(checkPath(map, cfg, 7, [11], 'ordered')).toEqual(['path jumps from 7 to 11']); // 6 is a wall
+    expect(checkPath(map, cfg, 12, [8], 'ordered').length).toBeGreaterThan(0); // 8 is off the machine
+  });
+
+  it('measure the least walking cost, or -1', () => {
+    expect(shortestCost(map, cfg, 0, 4, 'ordered')).toBe(4 * STRAIGHT_STEP);
+    expect(shortestCost(map, cfg, 0, 4, 'auto')).toBe(-1);
+    expect(shortestCost(map, cfg, 0, 0, 'auto')).toBe(0);
+    expect(shortestCost(map, cfg, 0, 8, 'auto')).toBe(-1);
+    expect(shortestCost(mapFrom(['..', '..']), cfg, 0, 3, 'auto')).toBe(DIAGONAL_STEP);
     expect(checkPathOptimal(map, cfg, 0, 4, [1, 2, 3, 4], 'ordered')).toEqual([]);
     expect(checkPathOptimal(map, cfg, 0, 3, [5, 10, 11, 12, 7, 2, 3], 'ordered')).toHaveLength(1);
   });

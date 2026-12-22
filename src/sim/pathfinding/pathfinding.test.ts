@@ -1,12 +1,14 @@
 /**
  * Ported from the old Pocket Rim repository (src/sim/pathfinding/pathfinding.test.ts at 77409c6): the tests
  * of the rules this game keeps (PTH-01~05, PTH-07, the minMoveCost shortcut and the frozen reference A*).
+ * Diagonal steps (director decision 2026-12-20) were added on 2026-12-22; the oracles follow.
  * Dropped with the parts not ported: regions (PTH-06/10/11), the flow field (PTH-08), one-way moves (PTH-09),
  * and the tests tied to the old generated map and world.
  */
 import { describe, expect, it } from 'vitest';
 import { findPath, findPathToAny } from './pathfinding';
 import type { PathGrid } from './types';
+import { DIAGONAL_STEP, STRAIGHT_STEP } from './types';
 
 // ---------------------------------------------------------------------------
 // Test helpers (no implementation logic)
@@ -36,47 +38,38 @@ function openGrid(width: number, height: number): PathGrid {
   return gridFrom(Array.from({ length: height }, () => '.'.repeat(width)));
 }
 
-/** Reference BFS step count on a grid (test oracle when every passable tile costs 1). */
-function bfsSteps(grid: PathGrid, start: number, goal: number): number {
-  const n = grid.width * grid.height;
-  const dist = new Array<number>(n).fill(-1);
-  const queue = [start];
-  dist[start] = 0;
-  for (let head = 0; head < queue.length; head++) {
-    const t = queue[head] as number;
-    if (t === goal) return dist[t] as number;
-    const x = t % grid.width;
-    const y = (t - x) / grid.width;
-    const nbrs = [
-      y > 0 ? t - grid.width : -1,
-      x > 0 ? t - 1 : -1,
-      x < grid.width - 1 ? t + 1 : -1,
-      y < grid.height - 1 ? t + grid.width : -1,
-    ];
-    for (const j of nbrs) {
-      if (j >= 0 && dist[j] === -1 && grid.passable[j] === true) {
-        dist[j] = (dist[t] as number) + 1;
-        queue.push(j);
-      }
-    }
+/** The legal steps from a tile with their costs, restated from PTH-01/02 (test oracle). */
+function legalSteps(grid: PathGrid, t: number): { to: number; cost: number }[] {
+  const x = t % grid.width;
+  const y = (t - x) / grid.width;
+  const open = (nx: number, ny: number): boolean =>
+    nx >= 0 && ny >= 0 && nx < grid.width && ny < grid.height && Boolean(grid.passable[ny * grid.width + nx]);
+  const out: { to: number; cost: number }[] = [];
+  for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    if (!open(x + dx, y + dy)) continue;
+    const diagonal = dx !== 0 && dy !== 0;
+    if (diagonal && !(open(x + dx, y) && open(x, y + dy))) continue;
+    const to = (y + dy) * grid.width + x + dx;
+    out.push({ to, cost: (diagonal ? DIAGONAL_STEP : STRAIGHT_STEP) * (grid.moveCost[to] ?? Number.NaN) });
   }
-  return -1;
+  return out;
 }
 
-function pathCost(grid: PathGrid, path: readonly number[]): number {
-  return path.reduce((sum, t) => sum + (grid.moveCost[t] ?? Number.NaN), 0);
+function pathCost(grid: PathGrid, start: number, path: readonly number[]): number {
+  let cost = 0;
+  let prev = start;
+  for (const t of path) {
+    cost += legalSteps(grid, prev).find((s) => s.to === t)?.cost ?? Number.NaN;
+    prev = t;
+  }
+  return cost;
 }
 
-/** Every step is one of the 4 neighbours and every entered tile is passable. */
+/** Every step is one of the 8 neighbours, enters a passable tile and cuts no corner. */
 function expectValidPath(grid: PathGrid, start: number, path: readonly number[]): void {
   let prev = start;
   for (const t of path) {
-    const px = prev % grid.width;
-    const py = (prev - px) / grid.width;
-    const x = t % grid.width;
-    const y = (t - x) / grid.width;
-    expect(Math.abs(px - x) + Math.abs(py - y)).toBe(1);
-    expect(grid.passable[t]).toBe(true);
+    expect(legalSteps(grid, prev).map((s) => s.to)).toContain(t);
     prev = t;
   }
 }
@@ -95,21 +88,9 @@ function dijkstraCost(grid: PathGrid, start: number, goal: number): number {
     if (best < 0) return Number.POSITIVE_INFINITY;
     if (best === goal) return dist[best] ?? Infinity;
     done[best] = true;
-    const x = best % grid.width;
-    const y = (best - x) / grid.width;
-    for (const [dx, dy] of [
-      [0, -1],
-      [-1, 0],
-      [1, 0],
-      [0, 1],
-    ] as const) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= grid.width || ny >= grid.height) continue;
-      const j = ny * grid.width + nx;
-      if (!grid.passable[j]) continue;
-      const nd = (dist[best] ?? 0) + (grid.moveCost[j] ?? 0);
-      if (nd < (dist[j] ?? Infinity)) dist[j] = nd;
+    for (const { to, cost } of legalSteps(grid, best)) {
+      const nd = (dist[best] ?? 0) + cost;
+      if (nd < (dist[to] ?? Infinity)) dist[to] = nd;
     }
   }
 }
@@ -139,9 +120,10 @@ function randomGrid(seed: number, width: number, height: number): PathGrid {
 
 // ---------------------------------------------------------------------------
 
-describe('PTH-01/03 deterministic 4-direction A*', () => {
-  it('PTH-03 tie-break f -> h -> index on an open grid: (0,0) -> (2,2) goes right first', () => {
-    expect(findPath(openGrid(5, 5), 0, 12)).toEqual([1, 2, 7, 12]);
+describe('PTH-01/03 deterministic 8-direction A*', () => {
+  it('PTH-01 walks straight across an open grid, diagonally', () => {
+    expect(findPath(openGrid(5, 5), 0, 12)).toEqual([6, 12]);
+    expect(findPath(openGrid(5, 5), 0, 4)).toEqual([1, 2, 3, 4]);
   });
 
   it('PTH-01 equal-cost detours prefer the upper route (up before down)', () => {
@@ -154,12 +136,16 @@ describe('PTH-01/03 deterministic 4-direction A*', () => {
     expect(findPath(grid, 0, 399)).toEqual(findPath(grid, 0, 399));
   });
 
-  it('PTH-01 never moves diagonally and never enters impassable tiles', () => {
+  it('PTH-01 never cuts a corner and never enters impassable tiles', () => {
     const grid = gridFrom(['..#....', '..#.##.', '..#..#.', '.....#.']);
     const path = findPath(grid, 0, 6);
     expect(path.length).toBeGreaterThan(0);
     expectValidPath(grid, 0, path);
     expect(path[path.length - 1]).toBe(6);
+    // Two walls that touch only at a corner close the way between them.
+    expect(findPath(gridFrom(['.#', '#.']), 0, 3)).toEqual([]);
+    // One blocked side tile is enough to forbid the diagonal.
+    expect(findPath(gridFrom(['.#', '..']), 0, 3)).toEqual([2, 3]);
   });
 });
 
@@ -167,15 +153,15 @@ describe('PTH-02/03 least-cost paths', () => {
   it('PTH-02 prefers cheaper tiles over the shorter expensive route', () => {
     const grid = gridFrom(['..2..', 'cc.cc']);
     const path = findPath(grid, 0, 4);
-    expect(path).toEqual([5, 6, 7, 8, 9, 4]);
-    expect(pathCost(grid, path)).toBe(4);
+    expect(path).toEqual([6, 7, 8, 4]);
+    expect(pathCost(grid, 0, path)).toBe(DIAGONAL_STEP * 0.5 + STRAIGHT_STEP + STRAIGHT_STEP * 0.5 + DIAGONAL_STEP);
   });
 
   it('PTH-02 the start tile is not charged and may be impassable', () => {
     const grid = gridFrom(['#..']);
     const path = findPath(grid, 0, 2);
     expect(path).toEqual([1, 2]);
-    expect(pathCost(grid, path)).toBe(2);
+    expect(pathCost(grid, 0, path)).toBe(2 * STRAIGHT_STEP);
   });
 
   it('PTH-03 returns an optimal path on random grids (matches Dijkstra)', () => {
@@ -190,7 +176,7 @@ describe('PTH-02/03 least-cost paths', () => {
       } else {
         expectValidPath(grid, start, path);
         expect(path[path.length - 1]).toBe(goal);
-        expect(pathCost(grid, path)).toBeCloseTo(best, 9);
+        expect(pathCost(grid, start, path)).toBeCloseTo(best, 9);
       }
     }
   });
@@ -198,9 +184,9 @@ describe('PTH-02/03 least-cost paths', () => {
   it('PTH-03 handles a 200x200 open grid corner to corner', () => {
     const grid = openGrid(200, 200);
     const path = findPath(grid, 0, 200 * 200 - 1);
-    expect(path.length).toBe(199 + 199);
+    expect(path.length).toBe(199);
     expectValidPath(grid, 0, path);
-    expect(path.length).toBe(bfsSteps(grid, 0, 200 * 200 - 1));
+    expect(pathCost(grid, 0, path)).toBe(199 * DIAGONAL_STEP);
   });
 });
 
@@ -233,6 +219,7 @@ describe('PTH-05 multiple goals', () => {
   it('PTH-05 picks the cheapest goal', () => {
     const grid = openGrid(9, 2);
     expect(findPathToAny(grid, 4, [0, 8, 13])).toEqual([13]);
+    expect(findPathToAny(grid, 4, [6, 12])).toEqual([12]); // one diagonal step (14) beats two straight ones (20)
   });
 
   it('PTH-05 start inside the goal set returns []', () => {
@@ -248,7 +235,7 @@ describe('PTH-05 multiple goals', () => {
 
   it('PTH-05 skips unreachable goals and reaches a reachable one', () => {
     const grid = gridFrom(['..#..', '..#..']);
-    expect(findPathToAny(grid, 0, [4, 6])).toEqual([1, 6]);
+    expect(findPathToAny(grid, 0, [4, 6])).toEqual([6]);
   });
 
   it('PTH-05 equals findPath for a single goal', () => {
@@ -288,7 +275,7 @@ describe('PTH-07 purity', () => {
 // ---------------------------------------------------------------------------
 
 /**
- * Reference A* (test oracle, a frozen transcription of PTH-01~05): h = (Manhattan distance to the nearest valid goal)
+ * Reference A* (test oracle, a transcription of PTH-01~05): h = (open-ground cost to the nearest valid goal)
  * × (min moveCost over passable tiles); the open list is scanned linearly for the smallest (f, h, tile); a parent
  * changes only when g strictly decreases. No heap, no distance field — independent of the implementation's shortcuts.
  */
@@ -310,7 +297,9 @@ function referencePathToAny(grid: PathGrid, start: number, goals: readonly numbe
     let d = Number.POSITIVE_INFINITY;
     for (const goal of valid) {
       const gx = goal % width;
-      d = Math.min(d, Math.abs(gx - x) + Math.abs((goal - gx) / width - y));
+      const ax = Math.abs(gx - x);
+      const ay = Math.abs((goal - gx) / width - y);
+      d = Math.min(d, STRAIGHT_STEP * (ax + ay) - (2 * STRAIGHT_STEP - DIAGONAL_STEP) * Math.min(ax, ay));
     }
     return d * minCost;
   };
@@ -337,15 +326,9 @@ function referencePathToAny(grid: PathGrid, start: number, goals: readonly numbe
       for (let c = node.tile; c !== start; c = parent[c] as number) path.push(c);
       return path.reverse();
     }
-    const x = node.tile % width;
-    const y = (node.tile - x) / width;
-    for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]] as const) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-      const n = ny * width + nx;
-      if (!grid.passable[n] || closed[n]) continue;
-      const tentative = (g[node.tile] as number) + (grid.moveCost[n] as number);
+    for (const { to: n, cost } of legalSteps(grid, node.tile)) {
+      if (closed[n]) continue;
+      const tentative = (g[node.tile] as number) + cost;
       if (tentative < (g[n] as number)) {
         g[n] = tentative;
         parent[n] = node.tile;

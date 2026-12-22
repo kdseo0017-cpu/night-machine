@@ -7,6 +7,7 @@
  */
 import type { BuildingDef, GameConfig } from '../../config';
 import { buildMapDerived, refreshMapDerived } from './derive';
+import { DIAGONAL_STEP, STRAIGHT_STEP } from '../pathfinding/types';
 import { blocksMove, blocksSight, isOutsideSeed, isRoomBoundary } from './tiles';
 import type { Building, MapDerived, MapState, PathMode, TileIndex } from './types';
 import { ROOM_BOUNDARY, ROOM_OUTSIDE } from './types';
@@ -215,9 +216,28 @@ export function checkMapDerived(map: MapState, config: GameConfig, derived: MapD
   return broken;
 }
 
+/** The steps a walker may take from `t` with their costs: 8 directions, no corner cutting (director 2026-12-20). */
+function stepsFrom(map: MapState, config: GameConfig, t: TileIndex, mode: PathMode): { to: TileIndex; cost: number }[] {
+  const out: { to: TileIndex; cost: number }[] = [];
+  const x = t % map.width;
+  const y = (t - x) / map.width;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if ((dx === 0 && dy === 0) || nx < 0 || ny < 0 || nx >= map.width || ny >= map.height) continue;
+      if (dx !== 0 && dy !== 0) {
+        if (ruleBlocksMove(map, config, y * map.width + nx, mode) || ruleBlocksMove(map, config, ny * map.width + x, mode)) continue;
+      }
+      out.push({ to: ny * map.width + nx, cost: dx !== 0 && dy !== 0 ? DIAGONAL_STEP : STRAIGHT_STEP });
+    }
+  }
+  return out;
+}
+
 /**
- * A path (tiles after `start`) moves one 4-neighbour step at a time and never enters a tile the rules close
- * to this mode: no wall, no off-machine tile, and for automatic movement no locked door.
+ * A path (tiles after `start`) moves one step at a time in 8 directions, never cuts a corner and never enters a
+ * tile the rules close to this mode: no wall, no off-machine tile, and for automatic movement no locked door.
  */
 export function checkPath(map: MapState, config: GameConfig, start: TileIndex, path: readonly TileIndex[], mode: PathMode): string[] {
   const broken: string[] = [];
@@ -227,7 +247,7 @@ export function checkPath(map: MapState, config: GameConfig, start: TileIndex, p
       broken.push(`path leaves the map at ${t}`);
       return broken;
     }
-    if (!neighbours(map, prev).includes(t)) broken.push(`path jumps from ${prev} to ${t}`);
+    if (!stepsFrom(map, config, prev, mode).some((s) => s.to === t)) broken.push(`path jumps from ${prev} to ${t}`);
     if (ruleBlocksMove(map, config, t, mode)) {
       const door = map.base[String(t)]?.door;
       const why = mode === 'auto' && door && door.locked && !map.base[String(t)]?.wrecked ? 'a locked door' : 'a blocked tile';
@@ -238,8 +258,20 @@ export function checkPath(map: MapState, config: GameConfig, start: TileIndex, p
   return broken;
 }
 
-/** Fewest steps from start to goal under the rules (every step costs the same); -1 if unreachable. */
-export function shortestSteps(map: MapState, config: GameConfig, start: TileIndex, goal: TileIndex, mode: PathMode): number {
+/** Walking cost of a path (straight steps 10, diagonal steps 14; every tile costs the same to cross). */
+export function pathCost(map: MapState, start: TileIndex, path: readonly TileIndex[]): number {
+  let cost = 0;
+  let prev = start;
+  for (const t of path) {
+    const straight = t % map.width === prev % map.width || Math.floor(t / map.width) === Math.floor(prev / map.width);
+    cost += straight ? STRAIGHT_STEP : DIAGONAL_STEP;
+    prev = t;
+  }
+  return cost;
+}
+
+/** Least walking cost from start to goal under the rules (a plain Bellman-Ford oracle); -1 if unreachable. */
+export function shortestCost(map: MapState, config: GameConfig, start: TileIndex, goal: TileIndex, mode: PathMode): number {
   if (!inRange(map, start) || !inRange(map, goal)) return -1;
   if (start === goal) return 0;
   if (ruleBlocksMove(map, config, goal, mode)) return -1;
@@ -247,18 +279,18 @@ export function shortestSteps(map: MapState, config: GameConfig, start: TileInde
   const queue = [start];
   for (let head = 0; head < queue.length; head++) {
     const t = queue[head] as TileIndex;
-    for (const m of neighbours(map, t)) {
-      if (dist.has(m) || ruleBlocksMove(map, config, m, mode)) continue;
-      const d = (dist.get(t) as number) + 1;
-      if (m === goal) return d;
-      dist.set(m, d);
-      queue.push(m);
+    for (const s of stepsFrom(map, config, t, mode)) {
+      if (ruleBlocksMove(map, config, s.to, mode)) continue;
+      const d = (dist.get(t) as number) + s.cost;
+      if (d >= (dist.get(s.to) ?? Number.POSITIVE_INFINITY)) continue;
+      dist.set(s.to, d);
+      queue.push(s.to);
     }
   }
-  return -1;
+  return dist.get(goal) ?? -1;
 }
 
-/** `path` is a valid path for `mode` and as short as possible ([] exactly when the goal cannot be reached). */
+/** `path` is a valid path for `mode` and as cheap as possible ([] exactly when the goal cannot be reached). */
 export function checkPathOptimal(
   map: MapState,
   config: GameConfig,
@@ -268,11 +300,11 @@ export function checkPathOptimal(
   mode: PathMode,
 ): string[] {
   const broken = checkPath(map, config, start, path, mode);
-  const best = shortestSteps(map, config, start, goal, mode);
+  const best = shortestCost(map, config, start, goal, mode);
   if (best <= 0) {
     if (path.length !== 0) broken.push(`${mode} path ${start}->${goal} has ${path.length} steps, expected none`);
-  } else if (path.length !== best) {
-    broken.push(`${mode} path ${start}->${goal} has ${path.length} steps, the shortest has ${best}`);
+  } else if (pathCost(map, start, path) !== best) {
+    broken.push(`${mode} path ${start}->${goal} costs ${pathCost(map, start, path)}, the shortest costs ${best}`);
   } else if (path[path.length - 1] !== goal) {
     broken.push(`${mode} path ${start}->${goal} ends at ${String(path[path.length - 1])}`);
   }
