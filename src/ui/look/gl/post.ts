@@ -180,6 +180,14 @@ export class Post {
   }
 
   /** `clouds` = what is laid over the picture, or null. */
+  /** Has the shaders built that this scene needs with the lamps that are on now, without drawing it. */
+  prepare(scene: THREE.Scene = this.scene): void {
+    if (!this.picture) return;
+    this.renderer.setRenderTarget(this.picture);
+    this.renderer.compile(scene, this.camera);
+    this.renderer.setRenderTarget(null);
+  }
+
   render(tier: Tier, clouds: THREE.Scene | null): void {
     const { renderer, scene, camera, picture, a, b } = this;
     if (!picture || !a || !b) return;

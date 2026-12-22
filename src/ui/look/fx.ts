@@ -189,6 +189,11 @@ export class LookFx {
     };
   }
 
+  /** Hands over what is drawn after everything else, to have its shaders built. */
+  prepare(build: (scene: THREE.Scene) => void): void {
+    build(this.over);
+  }
+
   // ---- what happens
 
   private aboard(x: number, y: number): boolean {

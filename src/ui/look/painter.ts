@@ -219,10 +219,22 @@ export class LookPainter implements Painter {
     this.card.after();
     this.frame.calls = this.renderer.info.render.calls;
     this.frame.triangles = this.renderer.info.render.triangles;
+    this.prepare();
     this.marks.setTransform(1, 0, 0, 1, 0, 0);
     this.marks.globalCompositeOperation = 'source-over';
     this.marks.globalAlpha = 1;
     this.marks.clearRect(0, 0, this.size.w, this.size.h);
+  }
+
+  private drawn = 0;
+  /**
+   * A shader is built for the lamps that are on. So that the first lever and the first blast do not make the picture
+   * stop, the first pictures build them for every set of lamps, one set at a time.
+   */
+  private prepare(): void {
+    const set = this.drawn++ / 5 - 1;
+    if (set === LightRig.SETS) this.fx.prepare((scene) => this.post.prepare(scene));
+    if (set >= 0 && set < LightRig.SETS && Number.isInteger(set)) this.rig.withSet(set, () => this.post.prepare());
   }
 
   private home = 1;

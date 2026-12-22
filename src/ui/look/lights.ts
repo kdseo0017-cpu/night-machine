@@ -296,15 +296,15 @@ export class LightRig {
     return { lights: on.length, shadowLights: on.filter((l) => l.castShadow).length };
   }
 
-  /** Runs `each` once for every set of lamps that can be on together: their shaders are built ahead. */
-  warm(each: () => void): void {
+  /** How many sets of lamps can be on together: sun, spot lamps and the lamp of a blast, each on or off. */
+  static readonly SETS = 8;
+  /** Runs `each` with one of these sets on, so that its shaders can be built ahead. */
+  withSet(set: number, each: () => void): void {
     const was = this.all.map((l) => l.visible);
-    for (const sun of [true, false]) for (const spots of [true, false]) for (const burst of [true, false]) {
-      this.sun.visible = sun;
-      for (const s of this.spots) s.visible = spots;
-      this.burst.visible = burst;
-      each();
-    }
+    this.sun.visible = (set & 1) !== 0;
+    for (const s of this.spots) s.visible = (set & 2) !== 0;
+    this.burst.visible = (set & 4) !== 0;
+    each();
     this.all.forEach((l, i) => (l.visible = was[i] as boolean));
   }
 

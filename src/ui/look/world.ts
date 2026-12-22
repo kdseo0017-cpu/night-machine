@@ -12,7 +12,7 @@ import type { Session } from '../session';
 import { GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import type { Dying } from './fx';
-import { CREW, goodsOf, kitOf } from './kit';
+import { CREW, goodsOf, ITEMS, KIT, kitOf } from './kit';
 import { rest, restState, type KitOptions, type Motion } from './kit/types';
 import { goods, LIE, otter, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
@@ -51,6 +51,7 @@ export class World {
 
   constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
+    this.stamper.prepare([CREW, ...Object.values(KIT), ...ITEMS]);
   }
 
   private shape(w: number, h: number, stage: number, variant: number): KitOptions {

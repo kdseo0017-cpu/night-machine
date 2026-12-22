@@ -43,6 +43,11 @@ export class Stamper {
     this.plain = hologram ? hologram() : null;
   }
 
+  /** Builds these models before they are needed: a raid must not begin with a hitch. */
+  prepare(things: readonly KitModule[]): void {
+    for (const t of things) if ('model' in t) this.copies(t);
+  }
+
   begin(): void {
     for (const b of this.batches.values()) b.begin();
     for (const m of this.models.values()) m.object.begin();

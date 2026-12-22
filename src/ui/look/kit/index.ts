@@ -19,6 +19,8 @@ export const KIT: Record<string, KitModule> = {
 
 const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel') };
 
+export const ITEMS: readonly KitThing[] = Object.values(GOODS);
+
 /** Everyone aboard. */
 export const CREW: KitThing = otter;
 
