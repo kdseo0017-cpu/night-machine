@@ -171,7 +171,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over). *(Refined 2026-12-22: if the machine still stands when the dark era begins, the game first pauses itself once. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
   - Reason: a misclick on "anchor" must not end the game at once.
   - A machine that stalls for lack of fuel or power also gets a tense last chance to restart while the dark closes in. *(Changed 2026-12-20: the MVP has no restart tool, so a machine out of fuel in the dark era is swallowed when the grace ends; the grace still covers a misclick on "anchor". See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
-- **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days".
+- **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days". *(2026-12-22: in the MVP they bring no new events and are the time for housework. See "2026-12-22 (addendum 6) — what happens during the dark era".)*
 
 ### Open
 - Warning length: 1 game hour (30 s at 1×) or 2 game hours (1 min). It is a config value. The run-and-hold gamble must last at least the warning length. *(Decided later the same day: 2 game hours. See the last entry.)*
@@ -710,7 +710,7 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
 
 ### Restart tool
 - **Decided — no restart tool in the MVP (ops' option (a)).** A machine that runs out of fuel in the dark era is swallowed when the 15-s grace ends. The grace still saves a misclick on "anchor". The director: dying looks like the right direction.
-  - Part of the same option: an early warning when the fuel left will not last the rest of the dark era. *Claude's handling:* the warning shows at the dark-era warning, and whenever such a shortfall appears later. *(Refined 2026-12-22: a quiet notice also comes one day before, and one line always shows the hours of fuel. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
+  - Part of the same option: an early warning when the fuel left will not last the rest of the dark era. *Claude's handling:* the warning shows at the dark-era warning, and whenever such a shortfall appears later. *(Refined 2026-12-22: a quiet notice also comes one day before, and one line always shows the hours of fuel. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)* *(2026-12-22: a shortfall that appears during the dark era also drops the speed to 1×. See "2026-12-22 (addendum 6) — what happens during the dark era".)*
   - Rejected: (b) a locked reserve tank opened with one button; (c) an auxiliary generator that an otter starts during the grace, burning building materials at a poor rate; (d) an emergency switch that lets the heart burn materials.
   - The 2026-12-19 picture of reviving an auxiliary generator as the dark closes in is not used in the MVP.
 
@@ -1304,7 +1304,7 @@ None of this touches the MVP, which stays one region with a run in one direction
 Values for the MVP; numbers marked *[for testing]* are starting values to tune by play. "Approved" means ops' or the outside assistant's proposal that the director accepted.
 
 ### How often
-- **Decided — an ordinary raid comes every two days on average (director),** 1 to 3 days apart *[for testing]*, the first on day 2. None starts in the dark era or during its warning.
+- **Decided — an ordinary raid comes every two days on average (director),** 1 to 3 days apart *[for testing]*, the first on day 2. None starts in the dark era or during its warning. *(Refined 2026-12-22: nor in the first 12 game hours after the dark era. See "2026-12-22 (addendum 6) — what happens during the dark era".)*
 
 ### The base signal
 - **Decided — raids follow a base signal made of three things: the generator's output, the number of modules and the number of active otters (director).**
@@ -1418,3 +1418,24 @@ The director asked for the old game's way of starting, which ops had first descr
 - *Claude's reading (shown to the director, no objection):* "the generator is upgraded by research and crafting" means that its components are crafted at the workbench; fitting them is construction work.
 
 - Next: what the otters and the player do during the two days of the dark era (24 minutes at 1×), then the order in which the whole MVP is built *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 6) — what happens during the dark era
+
+Numbers marked *[for testing]* are starting values to tune by play.
+
+### A time for housework
+- **Decided — in the MVP the dark era brings no new events; it is the time for housework (ops' option (a), director).** Outside, the crew piles up ore and food; in the dark it turns them into research, smelted goods, crafted goods, buildings and healed otters.
+  - Put off: breakdowns or choices that come up during the run (option (b)). They are added only if play shows that the two days are dull.
+- *Ops' count — what today's rules already do in those two days:*
+  - The drill stands still and no raid comes, so the otters' hands are free. The collector brings in 480 stone.
+  - At generator tier 1 the engine takes 300 of 500. With five freezer racks and six tiles of potato, 90 are left, less than a research bench and a smelter need together. What to run becomes the choice.
+  - Generator tier 2, 48 hours of research, takes two level 5 otters at two benches exactly two days of 12 working hours.
+
+### Speed, and how it ends
+*Claude's reading: the director's short answer accepts the proposals below, which were part of the same question; the director was told so.*
+- **Approved — fast forward works in the dark era.** The old game's speeds were 1, 3, 6 and 12 times; at 3× the 24 minutes take 8, at 6× they take 4 *[for testing]*.
+- **Approved — if fuel or food will not last to the end, the speed drops to 1× and the game says so,** whenever that becomes true.
+- **Approved — two game hours before the end the game announces the light,** and the speed drops to 1× when it comes. The player chooses where to anchor.
+- **Approved — no raid starts in the first 12 game hours of the light** *[for testing]*, so that the crew can dig shale again.
+
+- Next: the order in which the whole MVP is built *[ops' proposed order]*.
