@@ -119,12 +119,12 @@ The sheet lies in world coordinates, so a camera that pans or zooms only needs t
 
 ## 6. Weights
 
-Counted by `node tools/check.mjs weight`: once a second over every scene (the run: its first 14 s), at the usual camera distance.
+Counted by `node tools/check.mjs weight` once a second over every scene (the run: its first 14 s), and on every picture of the flash measurement; the higher number stands here.
 
 | | Most reached | Limit |
 |---|---|---|
-| Draw calls | 101 (it comes), 83 (the light returns), 70 (all others) | 300 |
-| Triangles | 0.86 million (it comes), 0.85 (the light returns), 0.68 (all others) | 1 million |
+| Draw calls | 102 (it comes), 83 (the light returns), 70 (all others) | 300 |
+| Triangles | 0.86 million (it comes), 0.86 (the light returns), 0.68 (all others) | 1 million |
 | Lights on at once | 4, of these 3 with shadow (low sun, two headlights); 3 and 2 without the sun | 16, 4 |
 | Baked pictures in graphics memory | 2.3 MB, low 0.6 MB | 256 MB, low 64 MB |
 | The page | 785 KB, of which 0.1 MB baked | 20 MB |
@@ -134,7 +134,22 @@ Counted by `node tools/check.mjs weight`: once a second over every scene (the ru
 
 ## 7. Flashing
 
-MEASURED_FLASH
+Measured frame by frame on the built page by `tools/flashcheck.mjs`, which follows WCAG 2.3.1 (three large flashes in a second at most; the target here is two). Two ways of counting run on the same pictures: A counts flashing places, B counts large areas that change at once. Red flashes are counted apart. The top of the tool explains both, and `--selftest` checks the meter on made-up pictures.
+
+Large flashes in the worst second:
+
+| Scene | A | B | Red, A | Red, B |
+|---|---|---|---|---|
+| 1 it comes, 0 – 15 s | 0.5 | 1 | 0.5 | 2 |
+| 2 the run, 6 – 16 s (one gaze) | 0 | 0 | 0 | 0 |
+| 3a the dark itself, 0 – 28 s | 0.5 | 0 | 1 | 0 |
+| 3b a host, 13 – 28 s (before that equal to 3a) | 0.5 | 0 | 0.5 | 0 |
+| 4 saved, 0 – 15 s | 1 | **2** | 1 | 2 |
+| 5 the light returns, 0 – 16 s | 1 | 1 | 0.5 | 2 |
+
+- The seconds with a count of 2 that the tool names all lie at **the seam of the loop** (fade out, fade in), which the game does not have.
+- The busy moments of scenes 1, 3a, 3b, 4 and 5 were also measured near (`zoom=1`), far (`zoom=0.6`) and with less flashing (`safe=1`): at most 0.5 large and 1 red.
+- Not measured: `q=low`, slow motion, the two ways that were not chosen, and the run beyond 16 s. The run repeats the same kinds of picture; its later gazes have the same strength.
 
 ## 8. Chosen by Claude, for testing
 
