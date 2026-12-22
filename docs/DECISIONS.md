@@ -717,7 +717,7 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
 ### To work out in more detail later (director)
 - How many drills. *(Decided 2026-12-22: several. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
 - Numbers: the generator's output, the engine's and the drill's draw, fuel per second of running, and what one otter mines per hour. *(Test values set 2026-12-22. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
-- Whether otters carry fuel ore to the heart, or the heart draws it from storage.
+- Whether otters carry fuel ore to the heart, or the heart draws it from storage. *(Decided 2026-12-22: otters carry it to the generator's own fuel store. See "2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store".)*
 - Running out of fuel while running in the light era: the machine stops, anchors and mines; whether the 5-s anchoring burns fuel.
 - What generator upgrades raise (output, fuel efficiency). *(Partly decided 2026-12-22: a higher tier allows more modules. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 - The "power %" figures on screen for home and the drill.
@@ -1016,7 +1016,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
 The director's answers on starting numbers, storage on the floor, and the otters' day. Numbers marked *[for testing]* are starting values to tune by play, not rules.
 
 ### Storage on racks and on the floor
-- **Decided — preparing for the first dark era takes about five racks of shale (director).** The harder of the options ops offered.
+- **Decided — preparing for the first dark era takes about five racks of shale (director).** The harder of the options ops offered. *(2026-12-22: the amount stays; 300 of the 480 now fit into the generator's own fuel store. See "2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store".)*
 - **Decided — one floor tile holds a volume of 25, the same for every item (director).** A rack tile holds 100, so the same goods take four times the room on the floor.
   - Reason (director): the point of a material rack is to store goods that do not spoil in less space. The limit goes by volume and covers all such goods, not only shale.
   - Ops' count: 480 shale fill five rack tiles or twenty floor tiles.
@@ -1439,3 +1439,41 @@ Numbers marked *[for testing]* are starting values to tune by play.
 - **Approved — no raid starts in the first 12 game hours of the light** *[for testing]*, so that the crew can dig shale again.
 
 - Next: the order in which the whole MVP is built *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store
+
+"Approved" means ops' proposal that the director accepted. Numbers marked *[for testing]* are starting values to tune by play.
+
+### The order
+- **Decided — the MVP is built in five playable builds, the big loop first (ops' option (a), director).** Each build is a game file the director plays on the PC, and the feedback shapes the next one.
+  1. Dig, hold out, run: the drill, storage, raids, the dark era.
+  2. The otters' day: hunger, sleep, mood, food, room bonuses.
+  3. Growth: refinery, workbench, research, second module, generator tier 2, skills.
+  4. People: the start screen, talents, wounds and care, distress signals.
+  5. Polish: saves, guidance, sound, difficulty, 30-day runs.
+  - Reason: digging, holding out and running from the dark is the frame of the game. If that is not fun, the rest cannot save it.
+  - Rejected: the otters' day first (option (b)).
+- **Proposed (ops, not answered yet) — the look-dev work enters the game after build 2,** when most of the furniture and devices on screen are settled.
+
+### Build 1
+- **Decided — what goes in (director):**
+  - The drill digs shale or ore, and otters carry it to racks. The smelter makes steel, which pays for turrets, racks and drills.
+  - Ordinary raids by the rules of addendum 2, also while the machine runs.
+  - Folding the anchor and running, stone from the collector, and the whole dark era with its line, warnings and departure.
+  - Otters work by day and sleep by night, without gauges for hunger or rest. Without sleep they would dig around the clock and fuel would be too easy.
+- *Claude's reading (shown to the director, who then approved going on):* the answer "let's go with it" covers the rest of the same proposal, all *[for testing]*:
+  - Left out: food, mood, research, components, the second module, skills and choosing the otters. The three otters work at the same speed.
+  - The mortar stays, for 58 steel in this build only, because saving up for it was fun. That is its price with the components counted as steel.
+  - It starts with a base that is not finished: outer walls, generator, beds, combat rack, one drill, the collector, three material racks and two turrets.
+  - A result screen comes after the first dark era, and play may go on. A second way to start is one day before the dark era.
+
+### The generator's fuel store
+- **Decided — the generator has a fuel store of its own that can be filled in advance, and otters carry the fuel to it (director).** Rejected: ops' proposal that the generator takes fuel straight from the racks.
+- **Decided — its numbers follow the old game's generator (approved)** *[for testing]*:
+  - It holds 300 shale: 30 hours of running with one module, 20 with two. The old store held 30 hours too.
+  - Otters refill it when it falls below half, and carry 75 at a time.
+  - Below 5 hours, refuelling goes before all other work, and one sleeping otter is woken for it.
+  - The line about the dark era shows the two apart, for example "generator 30 h + racks 10 h / 48 h".
+- *Ops' count:* a full store leaves 180 shale to carry during the first dark era, about three trips. The shale in racks then fills about two tiles instead of five; the 480 to dig stay the same. The director was told so and went on.
+
+- Next: build 1 is made; meanwhile, what goes into build 2, the otters' day *[ops' proposed order]*.
