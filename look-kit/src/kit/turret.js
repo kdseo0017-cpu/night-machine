@@ -1,0 +1,85 @@
+// The basic turret, 1 x 1, on a wall top.
+//   state: { x, z, y (default: the wall top), aim, wake: 0..1, mode: 'on' | 'nopower', since: seconds since its last shot
+//            (< 0 = none), shot: number of that shot (its two barrels take turns), hurt: 0 | 1 | 'wreck' }
+// aim is an angle on the map: 0 = +x (right), a quarter turn = +z (down the picture). wake 0 = asleep: barrels low, lamp
+// dim; 1 = ready. mouth(state, out) is where the flame comes out, eye(state, out) where the searchlight sits.
+import { Mesher, paint, tone, glowPaint } from './geo.js';
+import { Rig, RigSet } from './rig.js';
+import { P, blot, hurtAir, frac, smooth, shard } from './common.js';
+import { WALL_H } from '../view/dims.js';
+
+const BODY = paint('#e9ae22', 0.42, 0.08), BODY_L = tone(BODY, 1.12), STEEL = paint('#7c848e', 0.4, 0.4), DARK = paint('#363b42', 0.45, 0.4), LIGHT = paint('#b2b9c1', 0.32, 0.5);
+const LAMP = { c: [1, 1, 1], r: 0.3, m: 0, g: 1, t: 1 };
+
+function foot(m) {
+  m.cyl(0, 0.05, 0, 0.47, 0.1, 8, STEEL, { turn: Math.PI / 8, smooth: false, top: tone(STEEL, 1.1) });
+  m.cyl(0, 0.13, 0, 0.36, 0.07, 16, DARK);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; m.cyl(Math.cos(a) * 0.4, 0.115, Math.sin(a) * 0.4, 0.035, 0.035, 6, LIGHT); }
+}
+function whole() {
+  const m = new Mesher();
+  foot(m);
+  m.part('head', 0, 0.15, 0, () => {
+    m.box(-0.07, 0.32, 0, 0.56, 0.32, 0.54, BODY, { top: BODY_L });
+    m.box(-0.33, 0.33, 0, 0.14, 0.22, 0.4, DARK, { top: tone(DARK, 1.4) }); // the block at the back
+    m.box(-0.1, 0.487, 0.13, 0.26, 0.02, 0.12, DARK, { bevel: 0.008 }); // a hatch
+    for (const z of [-0.2, 0.2]) m.box(-0.07, 0.489, z * 1.12, 0.4, 0.016, 0.05, tone(BODY, 0.7), { bevel: 0 });
+    m.box(-0.33, 0.45, 0, 0.09, 0.05, 0.22, LAMP, { bevel: 0.02 }); // the status light
+  });
+  m.part('gun', 0.12, 0.32, 0, () => m.box(0.2, 0.32, 0, 0.2, 0.26, 0.46, DARK, { top: tone(DARK, 1.35) }), 'head');
+  for (const [n, z] of [['left', -0.115], ['right', 0.115]]) m.part(n, 0.3, 0.33, z, () => {
+    m.cyl(0.44, 0.33, z, 0.062, 0.36, 9, STEEL, { axis: 'x' });
+    m.cyl(0.6, 0.33, z, 0.085, 0.11, 9, DARK, { axis: 'x' });
+    m.cyl(0.658, 0.33, z, 0.04, 0.006, 8, P.black, { axis: 'x', bevel: 0 });
+  }, 'gun');
+  // the searchlight on its shoulder: a round drum with a warm lens in front and a slit of light on top
+  m.part('lamp', 0.02, 0.4, -0.35, () => {
+    m.box(0.02, 0.38, -0.35, 0.28, 0.22, 0.2, DARK, { top: tone(DARK, 1.35) });
+    m.box(0.165, 0.38, -0.35, 0.02, 0.16, 0.15, glowPaint('#fff0cc', 5.5, 2), { bevel: 0 });
+    m.box(0.09, 0.494, -0.35, 0.1, 0.012, 0.13, glowPaint('#fff0cc', 3, 2), { bevel: 0 });
+  }, 'head');
+  m.part('hurt', 0, 0, 0, () => { blot(m, 0.02, 0.488, -0.08, 0.2, 0.16, 3); blot(m, -0.24, 0.49, 0.2, 0.1, 0.1, 5); m.at(-0.22, 0.53, -0.2, 0.6, () => m.box(0, 0, 0, 0.28, 0.035, 0.2, BODY_L, { bevel: 0.01, bottom: true }), 0.25, 0.45); }, 'head');
+  return m;
+}
+function wreck() {
+  const m = new Mesher(), SOOT = paint('#2a2826', 0.95), BURNT = paint('#8a6a24', 0.8);
+  foot(m);
+  blot(m, 0.05, 0.176, 0, 0.42, 0.38, 2);
+  m.at(-0.1, 0.24, 0.05, 0.6, () => { m.box(0, 0, 0, 0.46, 0.26, 0.44, BURNT, { top: SOOT, bottom: true }); m.box(-0.12, 0.13, 0.05, 0.16, 0.05, 0.26, BURNT, { bevel: 0.01 }); }, 0.24, -0.3);
+  m.at(0.28, 0.22, -0.16, -0.7, () => { m.cyl(0, 0, 0, 0.055, 0.4, 8, SOOT, { axis: 'x' }); m.cyl(0.2, 0, 0, 0.075, 0.1, 8, SOOT, { axis: 'x' }); }, 0, -0.2);
+  m.at(0.2, 0.2, 0.32, 0.9, () => m.cyl(0, 0, 0, 0.055, 0.34, 8, DARK, { axis: 'x' }), 0, -0.12);
+  shard(m, -0.32, 0.1, -0.3, 0.12, 4, BURNT); shard(m, 0.36, 0.08, 0.1, 0.09, 5, STEEL); shard(m, -0.36, 0.08, 0.3, 0.08, 6, SOOT);
+  return m;
+}
+export function build({ cap = 12 } = {}) {
+  return new RigSet('turret', { whole: new Rig('turret', whole(), { cap, glows: 2, tints: 2 }), wreck: new Rig('turretWreck', wreck(), { cap: 4 }) });
+}
+const q = {};
+const place = (s) => { q.i = s.i; q.x = s.x; q.y = s.y ?? WALL_H; q.z = s.z; q.yaw = 0; q.scale = s.scale; return q; };
+export function pose(o, s, t) {
+  if (s.hurt === 'wreck') { const p = place(s); p.yaw = -(s.aim || 0); o.put('wreck', p).done(); return; }
+  const r = o.put('whole', place(s)), off = s.mode === 'nopower', w = off ? 0 : smooth(s.wake ?? 1), since = s.since ?? -1, seed = s.x * 1.7 + s.z;
+  // asleep: barrels low, head turned a little aside; waking: a short overshoot as it snaps up
+  const snap = Math.sin(Math.min(1, w) * Math.PI) * 0.12;
+  r.turn('head', 0, -(s.aim || 0) + (1 - w) * 0.25 * Math.sin(seed * 5));
+  r.turn('gun', 0, 0, (off ? -0.52 : -0.4) * (1 - w) + snap + (s.hurt ? -0.06 : 0));
+  const back = since >= 0 && since < 0.4 ? Math.exp(-since * 14) : 0, odd = (s.shot || 0) % 2;
+  r.move(odd ? 'left' : 'right', -0.15 * back).move('head', 0, 0, 0);
+  if (back > 0.02) r.turn('gun', 0, 0, 0.05 * back);
+  if (s.hurt) r.turn('head', 0.05, 0, -0.05).turn('left', 0, 0.16);
+  r.show('hurt', !!s.hurt);
+  if (off) r.tint(1, 1, 0.09, 0.05).glow(1, 2.6 + 0.9 * Math.sin(t * 3 + seed));
+  else if (s.hurt) r.tint(1, 1, 0.52, 0.07).glow(1, frac(t * 1.1 + seed) < 0.55 ? 3 : 0.3);
+  else r.tint(1, 0.3 + 0.7 * (1 - w), 1 - 0.25 * (1 - w), 0.4).glow(1, 0.35 + 1.5 * w);
+  r.glow(2, off ? 0 : 0.05 + 0.95 * w * w);
+  r.done();
+}
+const map = (s, fx, fz, out, y) => { const c = Math.cos(s.aim || 0), k = Math.sin(s.aim || 0); out[0] = s.x + c * fx - k * fz; out[1] = (s.y ?? WALL_H) + y; out[2] = s.z + k * fx + c * fz; return out; };
+export const mouth = (s, out = [0, 0, 0]) => map(s, 0.7, (s.shot || 0) % 2 ? -0.115 : 0.115, out, 0.33);
+export const eye = (s, out = [0, 0, 0]) => map(s, 0.2, -0.35, out, 0.38);
+const _m = [0, 0, 0];
+export function air(fx, s, t) {
+  if (s.hurt) { hurtAir(fx, s.x, (s.y ?? WALL_H) + 0.45, s.z, t, Math.round(s.x * 3 + s.z), s.hurt === 'wreck' ? 1.1 : 0.9); if (s.hurt === 'wreck') return; }
+  if ((s.since ?? -1) >= 0 && s.mode !== 'nopower') { mouth(s, _m); fx.gun(_m[0], _m[1], _m[2], s.aim || 0, s.since, 1.25, 20 + (s.shot || 0) % 97); }
+}
+export const states = [{ wake: 0, aim: -1.2 }, { wake: 0.5, aim: -1.2 }, { wake: 1, aim: -1.2 }, { wake: 1, aim: -0.6, since: 0.03, shot: 1 }, { mode: 'nopower', aim: -1.2 }, { wake: 1, hurt: 1, aim: -1.2 }, { hurt: 'wreck', aim: -1 }];

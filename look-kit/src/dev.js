@@ -11,15 +11,16 @@ const rows = Array.from({ length: H }, (_, y) => (y === 0 || y === H - 1 ? '#'.r
 const base = new Base(view, { rows, rooms: rows.map((r) => r.replace(/\./g, letter).replace(/#/g, '.')), names: { a: { floor: q.get('floor') || 'hall' } }, plain: true });
 const ids = (q.get('ids') || '').split(',').filter(Boolean), all = [];
 const T = num('t', 1.3), tier = { day: TIER.day, dusk: DUSK, night: TIER.night }[q.get('tier') || 'day'];
-let z = num('z0', 2.5);
+let z = num('z0', 2.2);
 for (const id of ids) {
   const [name, optText] = id.split(':'), M = KIT[name], gap = (M.gap || 1.6) * num('gap', 1);
   const list = M.states || [{}], opts = optText ? JSON.parse(decodeURIComponent(optText)) : {};
   const o = M.build({ cap: list.length, ...opts });
   view.scene.add(o);
-  const S = list.map((s, i) => ({ x: 2.5 + i * gap, z, yaw: num('yaw', 0), ...s }));
+  const per = num('per', 99);
+  const S = list.map((s, i) => ({ x: 2 + (M.size ? M.size[0] : 1) / 2 + (i % per) * gap, z: z + Math.floor(i / per) * num('row', 1.4) + ((M.size ? M.size[1] : 1) - 1) / 2, yaw: num('yaw', 0), ...s }));
   all.push({ M, o, S });
-  z += M.deep || 1.8;
+  z += M.deep || (M.size ? M.size[1] : 1) + 0.6;
 }
 if (q.has('ring')) {
   // both firing-step variants along the wall: a ring of steps with a gap here and there
