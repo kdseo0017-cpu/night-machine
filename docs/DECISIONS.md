@@ -168,10 +168,10 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - It is possible only in the short window before each dark era, not as a standing way to skip raids.
   - Turrets cannot fire while moving, so the walls take the damage, and wrecks cost 25% to fix.
   - No slowdown rule is added.
-- **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over).
+- **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over). *(Refined 2026-12-22: if the machine still stands when the dark era begins, the game first pauses itself once. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
   - Reason: a misclick on "anchor" must not end the game at once.
   - A machine that stalls for lack of fuel or power also gets a tense last chance to restart while the dark closes in. *(Changed 2026-12-20: the MVP has no restart tool, so a machine out of fuel in the dark era is swallowed when the grace ends; the grace still covers a misclick on "anchor". See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
-- **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days".
+- **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days". *(2026-12-22: in the MVP they bring no new events and are the time for housework. See "2026-12-22 (addendum 6) — what happens during the dark era".)*
 
 ### Open
 - Warning length: 1 game hour (30 s at 1×) or 2 game hours (1 min). It is a config value. The run-and-hold gamble must last at least the warning length. *(Decided later the same day: 2 game hours. See the last entry.)*
@@ -179,7 +179,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - An auxiliary generator is not a decided device yet; the director used it as an example of a restart tool. It belongs to the generator topic. *(2026-12-20: the heart generator is now decided as built into the machine; the auxiliary generator stays open. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)* *(Closed for the MVP 2026-12-20: no restart tool. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 
 ## 2026-12-19 (later) — dark era warning
-- **Decided — the dark era warning lasts 2 game hours (1 min at 1× speed).** It is a config value.
+- **Decided — the dark era warning lasts 2 game hours (1 min at 1× speed).** It is a config value. *(Refined 2026-12-22: it is the second of three steps, and it sets the game speed back to 1×. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
   - No new raids start during the warning, so the run-and-hold gamble must last at least 1 minute.
   - Reason: mood. The director had named 2 hours as the option "for atmosphere".
 
@@ -555,7 +555,7 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
   - Reasons (from ops' proposal): it shows "power is ammo" as it is; what is left on at home changes the defense's firepower, which gives the lever scene weight; to grow the defense the generator must grow, which fits the director's 2026-12-19 remark, in ops' notes, that home management matters only if power growth comes from it; and the mortar can be balanced by its power draw. *(Changed 2026-12-20: every home device now switches off when the lever goes down, so the second reason no longer holds; the defense's strength comes from the generator against the number of turrets. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
   - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken. *(Changed 2026-12-22: the screen shows how many turrets are on, and the standby draw. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
   - Rejected: (b) turrets switching off one by one in a set order, which leaves the walls of switched-off turrets bare; (c) no cap, with power only darkening the rooms, which would leave the mortar to be balanced by building cost alone. *(Changed 2026-12-22: turrets do switch off, those whose targets are farthest from the walls first. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
-- **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting.
+- **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting. *(2026-12-22: components are crafted, fitting them is construction work. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
   - Reason (from ops' proposal): the worry was that every player would put the generator room in the middle, so every base would set into one shape. Built in, its place is the same by design rather than by drift, and bases differ by what is built around it. It also makes the machine's heart easy to picture, like a tank's engine. The look-dev tile map already has it in the central hall.
   - Rejected: (b) one generator placed by the player, which would still end up in the middle; (c) several kinds built freely, as in v2.0.
   - The auxiliary generator (a restart tool) stays open. *(Closed for the MVP 2026-12-20: no restart tool. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
@@ -710,14 +710,14 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
 
 ### Restart tool
 - **Decided — no restart tool in the MVP (ops' option (a)).** A machine that runs out of fuel in the dark era is swallowed when the 15-s grace ends. The grace still saves a misclick on "anchor". The director: dying looks like the right direction.
-  - Part of the same option: an early warning when the fuel left will not last the rest of the dark era. *Claude's handling:* the warning shows at the dark-era warning, and whenever such a shortfall appears later.
+  - Part of the same option: an early warning when the fuel left will not last the rest of the dark era. *Claude's handling:* the warning shows at the dark-era warning, and whenever such a shortfall appears later. *(Refined 2026-12-22: a quiet notice also comes one day before, and one line always shows the hours of fuel. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)* *(2026-12-22: a shortfall that appears during the dark era also drops the speed to 1×. See "2026-12-22 (addendum 6) — what happens during the dark era".)*
   - Rejected: (b) a locked reserve tank opened with one button; (c) an auxiliary generator that an otter starts during the grace, burning building materials at a poor rate; (d) an emergency switch that lets the heart burn materials.
   - The 2026-12-19 picture of reviving an auxiliary generator as the dark closes in is not used in the MVP.
 
 ### To work out in more detail later (director)
 - How many drills. *(Decided 2026-12-22: several. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
 - Numbers: the generator's output, the engine's and the drill's draw, fuel per second of running, and what one otter mines per hour. *(Test values set 2026-12-22. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
-- Whether otters carry fuel ore to the heart, or the heart draws it from storage.
+- Whether otters carry fuel ore to the heart, or the heart draws it from storage. *(Decided 2026-12-22: otters carry it to the generator's own fuel store. See "2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store".)*
 - Running out of fuel while running in the light era: the machine stops, anchors and mines; whether the 5-s anchoring burns fuel.
 - What generator upgrades raise (output, fuel efficiency). *(Partly decided 2026-12-22: a higher tier allows more modules. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 - The "power %" figures on screen for home and the drill.
@@ -742,7 +742,7 @@ The director's answers after look-dev round 4, given after a conversation with a
 
 ### Movement
 - **Decided — the MVP runs forward only (director).** The 2026-12-19 forward-only strip stays.
-- **Decided — after the MVP, the travel direction follows the destination on the map (director).**
+- **Decided — after the MVP, the travel direction follows the destination on the map (director).** *(2026-12-22: the leaning is an open world made of zones that can be revisited. See "2026-12-22 (addendum) — generator tier 2, how the crew grows, the shape of the world after the MVP".)*
 - **Leaning (ops and the outside assistant; not answered yet) — the machine never rotates.** Its grid stays fixed to the world's grid, and a change of direction is a crab-walk. The grid rules (one monster per tile, strikes from the four facing tiles, wall-top turrets, per-tile sight, the 8-direction flow field) all assume the two grids match.
   - Open: where a change of direction shows. (a) Only on the map screen, while the machine always runs forward on screen, as Factorio's space platforms do; (b) forward, with sideways crab steps inside the strip, to dodge rocks or pick where to anchor; (c) free 360° travel.
   - *Claude's handling:* the look-dev draw list carries a travel-direction value now, so the later options need no rework.
@@ -977,7 +977,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
 
 ### Room bonuses
 - **Decided — bonuses for a research room, a sick room, a bedroom and a kitchen (director).**
-  - A sick room is recognised by medical beds, not ordinary beds; the kitchen likewise by its cooking devices. The bedroom is approved too.
+  - A sick room is recognised by medical beds, not ordinary beds; the kitchen likewise by its cooking devices. The bedroom is approved too. *(2026-12-22: medical beds need research. See "2026-12-22 (addendum 3) — research in the MVP; first draft of generator tier 3".)*
   - *Claude's reading:* there is no penalty for not dividing rooms.
 
 ### No ammo, again
@@ -990,7 +990,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - Grow rack → **wood fibre** (tier 1): beds and furniture. It is wood and cloth in one.
   - Drill → **ore** (tier 1) → smelter → **steel** (tier 2, the core material) → workbench → **components** (tier 2, for technical devices).
   - Drill → **shale** (tier 1; burns as it is, poorly) → refinery → **chemfuel** or **polymer** (tier 2).
-- **Decided — five separate devices: collector, drill, workbench, smelter and refinery (director).** They open step by step, and the refinery comes with the second module.
+- **Decided — five separate devices: collector, drill, workbench, smelter and refinery (director).** They open step by step, and the refinery comes with the second module. *(Refined 2026-12-22: only the refinery needs research; the other four can be built from the start. See "2026-12-22 (addendum 3) — research in the MVP; first draft of generator tier 3".)*
   - Rejected: merging them into three (drill, workbench, refinery).
 - **Decided — the fuel the drill mines is called shale (director).** This names what earlier entries call "fuel ore".
   - Rejected names: bitumen, crude, kerogen, carbon, coal.
@@ -1045,7 +1045,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
 The director's answers on starting numbers, storage on the floor, and the otters' day. Numbers marked *[for testing]* are starting values to tune by play, not rules.
 
 ### Storage on racks and on the floor
-- **Decided — preparing for the first dark era takes about five racks of shale (director).** The harder of the options ops offered.
+- **Decided — preparing for the first dark era takes about five racks of shale (director).** The harder of the options ops offered. *(2026-12-22: the amount stays; 300 of the 480 now fit into the generator's own fuel store. See "2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store".)*
 - **Decided — one floor tile holds a volume of 25, the same for every item (director).** A rack tile holds 100, so the same goods take four times the room on the floor.
   - Reason (director): the point of a material rack is to store goods that do not spoil in less space. The limit goes by volume and covers all such goods, not only shale.
   - Ops' count: 480 shale fill five rack tiles or twenty floor tiles.
@@ -1116,13 +1116,13 @@ The director's answers on cooking and usable items, after a conversation with an
   - It takes over the role of the old game's rampart pulse, without a battery.
   - Rejected: an incendiary grenade (area fire is a flame turret's job); a "concussion charge" with no real root (director); a frag-free blast grenade, which was the other option; a flare that lights up the dark, because light changes no rule.
 - **Decided — it is used only from a firing step,** not through a wall (approved).
-- **Decided — the player aims it directly,** also while paused; otters never use it on their own (approved).
+- **Decided — the player aims it directly,** also while paused; otters never use it on their own (approved). *(Refined 2026-12-22: it always fires exactly where the player aims, whatever the otter's skill. See "2026-12-22 (addendum 4) — choosing the first three otters, nine jobs, what the skills do".)*
 - **Decided — an otter takes one charge from the combat rack when putting on combat gear** (approved).
 - **Proposed (ops, test values):**
   - The cone reaches 3 tiles from the wall and is 5 tiles wide at its end.
   - Everything in it is pushed back 2 tiles together and stands still for 2 s, with almost no damage. The push and the 2 s are the old rampart pulse's values. Pushed monsters come back into the mortar's reach, whose minimum range is 3 tiles.
   - One charge costs 5 chemfuel. An otter may return to the rack for another during a fight, leaving its firing step empty.
-- *Ops' note:* chemfuel needs the refinery, which comes with the second module, so the launcher is a reward for the second module.
+- *Ops' note:* chemfuel needs the refinery, which comes with the second module, so the launcher is a reward for the second module. *(Changed 2026-12-22: the refinery and the launcher each need research. See "2026-12-22 (addendum 3) — research in the MVP; first draft of generator tier 3".)*
 
 ### Damage types: physical, thermal, electromagnetic
 - **Leaning (director) —** bring the old game's three types over. If they come, thermal and electromagnetic turrets come too. *(Decided later the same day for physical and thermal damage, with new formulas. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
@@ -1266,7 +1266,7 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
 - **Decided — the player can build several drills, and drills have no upgrades (director).** Each drill in use takes one otter and its own power, which limits their number; there is no cap per module (approved).
   - Growing demand is met by better miners and more otters (director). Drill research and similar devices are not needed now; a few may be taken up later for balance.
   - *Ops' count, with the old game's skill speeds:* the refined fuel for one dark era with six modules is 1120 shale. In 8 light days of 12 working hours, one level 9 and one level 5 miner bring in about 2500. Raids and running in the light era are not counted.
-- **Decided — mining is a skill of its own (director).** In the old game it was part of construction.
+- **Decided — mining is a skill of its own (director).** In the old game it was part of construction. *(2026-12-22: the miner is a job too. See "2026-12-22 (addendum 4) — choosing the first three otters, nine jobs, what the skills do".)*
 - **Decided — work speed by skill keeps the old game's table, with a higher floor (approved):** 0.5 at level 0 instead of 0.2, 1.0 at level 5, 1.64 at level 9, 2.12 at level 12 *[for testing]*. This holds for all work.
   - *Claude's reading:* a straight line from 0.5 to 1.0 between levels 0 and 5.
   - Reason: anyone can stand in for a hurt miner.
@@ -1292,3 +1292,217 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
   - Rejected: faint lines between the monsters.
 
 - Next: what the upgrade to generator tier 2 costs and when it comes, then how the crew grows *[ops' proposed order]*.
+
+## 2026-12-22 (addendum) — generator tier 2, how the crew grows, the shape of the world after the MVP
+
+Numbers marked *[for testing]* are starting values to tune by play. The director asked to keep the rules for regions and rescues open for now, so only what is marked "Decided" is settled.
+
+### Generator tier 2
+- **Decided — the upgrade to tier 2 comes right after the first dark era, around days 11–13 (director).** It costs 12 components, 60 steel and 48 hours of research *[for testing]*. No date blocks it: a player who puts everything into research can have it earlier.
+- **Proposed (ops, not answered one by one):**
+  - One otter works on the generator for about 6 hours, and power keeps flowing meanwhile. A raid only pauses the work, as it pauses all domestic work.
+  - While running, power goes to the engine first, then to freezer racks and potatoes, then to everything else.
+
+### How the crew grows
+- **Decided — new otters are found through distress signals, and a battle must be won to bring them in (director),** in the manner of some quests in RimWorld.
+- **Decided — for now that battle is fought from the base, after the otter has been picked up (director).** More ways to join are to be looked for later.
+- **Leaning (director) — the pace up to six otters stays as it is:** the old game's intervals, with the fourth otter on day 3 and the sixth around day 15 on average, about three hours at normal speed without the raids.
+- **Open — everything else about rescues.** Ideas so far (ops, outside assistant):
+  - The signal shows who it is, the distance, the monsters waiting and the time left.
+  - The first signal is near and small. No ordinary raid falls on the same day. No signals come in the dark era or on the day before it.
+  - A missed signal brings the next one sooner. Signals come again when the crew falls below eight.
+  - The rescued otter hides inside during the battle.
+  - The seventh otter comes around days 28–30 and the eighth around days 42–45.
+  - A wreck outside the base that must be held until the battle is won.
+
+### The world after the MVP
+None of this touches the MVP, which stays one region with a run in one direction. The director called the points below a feeling and an outline, not rules.
+- **Leaning (director) — a fairly long game.** Four regions of about 20 days each, 16 hours at normal speed, is a fair rough guess, but only a step on the way.
+- **Leaning (director) — in the end the world should feel like an open world made of zones of rising danger.** The base moves by a map and can come back to earlier zones.
+- **Leaning (director) — each region is recognised at a glance:** by its colours, the shape of its land, its mood and what the land does to play.
+- **Leaning (director) — difficulty has several sources.** Regions differ by their own traits and by which monsters appear. The size of raids is also affected by the base. *(Decided for ordinary raids 2026-12-22. See "2026-12-22 (addendum 2) — ordinary raids: how often, how large, the base signal, hidden difficulty".)*
+- **Later (director's ideas):** boss fights and quests, human-like enemies, getting off the machine to gather, and a living world, where what was built in a place is still there on coming back.
+  - *Ops' note:* the terrain already comes from a seed with only changed tiles saved, which suits this. Building on the ground outside, and otters working and fighting outside, need rules of their own.
+- *Ops' notes for later:* the ground of every region must keep the monsters easy to see; passages must be wide enough for the largest base.
+- The outside assistant's detailed drafts of four regions, gates and endings are not recorded as decisions. The ending stays parked.
+
+- Next: how often ordinary raids come and how large they are *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 2) — ordinary raids: how often, how large, the base signal, hidden difficulty
+
+Values for the MVP; numbers marked *[for testing]* are starting values to tune by play. "Approved" means ops' or the outside assistant's proposal that the director accepted.
+
+### How often
+- **Decided — an ordinary raid comes every two days on average (director),** 1 to 3 days apart *[for testing]*, the first on day 2. None starts in the dark era or during its warning. *(Refined 2026-12-22: nor in the first 12 game hours after the dark era. See "2026-12-22 (addendum 6) — what happens during the dark era".)*
+
+### The base signal
+- **Decided — raids follow a base signal made of three things: the generator's output, the number of modules and the number of active otters (director).**
+  - Stored goods never count. Turrets do not count either (director): the output already limits how many can fire, and counting mounted turrets would charge for those that stay idle and would keep both sides equally strong for ever.
+- **Decided — the signal builds up day by day, like pollution in Factorio, instead of being read straight from the generator (director).** This also puts some pressure on the player to grow.
+  - Each day adds output ÷ 25 + 3 per module + 2 per active otter, and 10% of what has built up fades. It starts at 30 and moves smoothly, not in one step a day *[for testing]* (approved).
+  - It counts the generator's full output, not the power in use, so nobody switches lights off to be left alone.
+  - Running or standing still makes no difference (director).
+  - A raid has signal ÷ 8 monsters *[for testing]*, before chance and the hidden adjustment. *Ops' count:* about 10 on day 2, 24 on day 8, 31 on day 12, 40 on day 15 and 52 on day 20 with normal growth. A base that stops growing at tier 1 with two modules and five otters levels off at 45.
+- **Decided — the player sees the signal as a measure of how far the base has grown, like colony wealth in RimWorld (director).** It makes raids roughly predictable, but it is not a display of raid strength.
+  - One number, with no daily gain or loss shown and no number of monsters beside it. *Claude's handling:* hovering names the three things it is made of and shows its course so far.
+
+### Hidden difficulty
+- **Decided — the game quietly adjusts ordinary raids to how the last ones went; it gets harder when the player holds well (director).** The screen never shows it.
+  - Values *[for testing]* (approved): 8% stronger after a raid with no wrecked wall, no wrecked turret and no otter down; 15% weaker after one in which an otter went down or a turret was wrecked; unchanged if only walls were wrecked. It stays between 0.8 and 1.3. Chance adds up to 15% either way.
+  - The upper limit keeps "daily raids turn into a satisfying sweep" true.
+- **Decided — rescue battles, bosses and gates neither use this formula nor change the hidden adjustment (director).** They are likely to get a formula of their own.
+
+### Notes for later
+- Balance: whether the hidden adjustment should ease when the base enters a new, harder zone.
+- If auxiliary power is ever added: whether it counts toward the signal.
+- Ideas (Claude, outside assistant): the signal gathers in the ground where the base stands, so that moving on leaves it behind; once there are several kinds of monsters, a raid's strength is a budget that buys them, and large raids come in waves.
+
+- Next: generator tier 3, then the research list, then how the first three otters are chosen *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 3) — research in the MVP; first draft of generator tier 3
+
+Numbers marked *[for testing]* are starting values to tune by play.
+
+### Research in the MVP
+- **Decided — the MVP starts with six research projects (ops' proposal, approved by the director).** Hours are for one otter at level 5 *[for testing]*.
+  - Refinery, 16 hours: opens chemfuel and polymer. It pairs with the second module.
+  - Mortar, 16 hours: the first answer to large crowds.
+  - Grow lights, 16 hours: potatoes, and with them luxury meals.
+  - Medical bed, 12 hours: hurt otters heal faster, and the sick room bonus becomes possible.
+  - Shockwave launcher, 24 hours: pushes a crowd off the wall. It comes after the refinery, because it uses chemfuel.
+  - Generator tier 2, 48 hours: output 900 and up to four modules.
+- **Decided — no other order is imposed (approved).** All six take 132 hours, about 11 days of work for one otter, so not everything fits before the first dark era. What to research first is meant to be the choice of each game.
+- **Decided — these can be built from the start (approved):** collector, drill, smelter, workbench, stove, research bench, basic turret, firing step and racks.
+  - *Claude's reading:* so can what needs no technology, such as walls, doors, beds and mushrooms.
+
+### Generator tier 3 (after the MVP)
+- **Proposed (ops, not answered yet) — right after the third dark era, around days 31–33:** 150 steel, 30 components, 30 polymer and 120 hours of research *[for testing]*.
+
+- Next: how the first three otters are chosen, then the dark-era warning and preparation screen, then the order in which the whole MVP is built *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 4) — choosing the first three otters, nine jobs, what the skills do
+
+The director asked for the old game's way of starting, which ops had first described wrongly. "Approved" means ops' or the outside assistant's proposal that the director accepted. Numbers marked *[for testing]* are starting values to tune by play.
+
+### The start screen
+- **Decided — the start screen works as in the old game (director).** Three otters are shown at once. The player may lock one of them and redraw the others as often as wished.
+  - Everything an otter has is shown: job, age, skills and talents. No talent is hidden for later.
+  - Rejected: ops' "pick three out of six".
+- **Decided — talents keep the old game's balance (approved)** *[for testing]*:
+  - None: learns at normal speed, up to level 6. Passion: twice as fast, up to level 9. Genius: four times as fast, up to level 12.
+  - In an ordinary job one talent is certain, and a genius comes 8% of the time. Further passions are possible in skills of level 2 and up.
+  - A raw talent always has two talents. One of them is a genius 30% of the time and both are 6% of the time.
+  - Experience per level follows the old game's last version, with no loss of unused skills.
+- **Decided — the drawback of a genius stays off the screen until it has an effect (outside assistant, approved).** The old game only reserved a place for it. It is to be designed together with personalities.
+
+### Nine jobs
+- **Decided — eight jobs and the raw talent, all equally likely (approved).** A job has a main skill at 4–6, a second skill at 2–4 and the others at 0–3 *[for testing]*.
+  - Builder: construction, then crafting.
+  - Technician: crafting, then research.
+  - Researcher: research, then medicine.
+  - Doctor: medicine, then shooting.
+  - Guard: shooting, then cooking.
+  - Cook: cooking, then farming.
+  - Farmer: farming, then mining (construction in the old game).
+  - Miner, new: mining, then construction.
+  - Raw talent: one skill at 1–2 and the others at 0–2, but with two talents.
+  - Reason: each of the eight skills is a main skill once and a second skill once.
+- **Open — the job titles on the cards.** If titles that do not fit this world are replaced, all of them are replaced together, not half (outside assistant). They are text only and can wait for the story.
+  - Proposed (ops, outside assistant): hunter → outer scout, forest ranger → border guard, poaching warden → convoy guard, camp keeper → outpost watchman, lumberjack → mushroom grower, orchard keeper → hydroponic grower, lodge keeper → supply cook. Miner titles: miner, excavator operator, blasting technician, quarry worker.
+
+### What the skills do
+- **Decided — (approved):**
+  - Crafting: workbench, smelter and refinery.
+  - Construction: building, repair and the generator's upgrades.
+  - Shooting: personal guns.
+  - Medicine: how fast an otter heals in a medical bed, and how fast bleeding is stopped.
+  - Mining, farming, cooking and research: what their names say. The collector needs no skill.
+- **Decided — the shockwave launcher always fires exactly where the player aims (outside assistant, approved).** The shooting skill may change only how strongly it pushes, never where the shot goes; by how much is open.
+  - *Ops' note:* the outside assistant also named a shorter cooldown, but the launcher has none. It is limited by its charges.
+- Note for later (outside assistant): crafting and mining carry much of the early game; see whether the first distress signals should favour those skills.
+
+- Next: the dark-era warning and preparation screen, then the order in which the whole MVP is built *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure
+
+"Approved" means ops' proposal that the director accepted. How the screen looks is settled when the UI is designed; this entry says what it tells the player.
+
+### One line that is always there
+- **Decided — one line always shows the time left until the dark era and how many hours the machine can run on its fuel (approved),** for example "Dark era in 3 days · fuel 31 / 48 hours".
+  - Hours, not pieces of shale: shale and chemfuel count together, and the hours drop at once when a module is added, so the player sees that the machine got heavier.
+- **Decided — opening it shows what is missing (approved):** the fuel still needed and when it will be full at the present rate, how many days the food lasts, and how many wall tiles are broken.
+
+### Warnings
+- **Decided — three steps (approved):**
+  1. One day before: a quiet notice, only if fuel or food falls short.
+  2. Two game hours before, the length already decided: the alarm sounds, a faster game speed drops to 1×, and a large "depart" button appears.
+  3. If the machine still stands when the dark era begins, the game pauses itself once and says that it must leave within 15 s. The grace runs when the player ends the pause.
+  - Reason: a moment of looking away must not end the game.
+
+### Departure
+- **Decided — the player departs by hand (ops' option (a), director).** Rejected: departing by itself.
+  - Reason: "dig a little longer or leave now" in the last minute is meant to be one of the tensest moments of the game.
+
+### Smaller points
+- *Claude's reading (shown to the director, no objection):* "the generator is upgraded by research and crafting" means that its components are crafted at the workbench; fitting them is construction work.
+
+- Next: what the otters and the player do during the two days of the dark era (24 minutes at 1×), then the order in which the whole MVP is built *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 6) — what happens during the dark era
+
+Numbers marked *[for testing]* are starting values to tune by play.
+
+### A time for housework
+- **Decided — in the MVP the dark era brings no new events; it is the time for housework (ops' option (a), director).** Outside, the crew piles up ore and food; in the dark it turns them into research, smelted goods, crafted goods, buildings and healed otters.
+  - Put off: breakdowns or choices that come up during the run (option (b)). They are added only if play shows that the two days are dull.
+- *Ops' count — what today's rules already do in those two days:*
+  - The drill stands still and no raid comes, so the otters' hands are free. The collector brings in 480 stone.
+  - At generator tier 1 the engine takes 300 of 500. With five freezer racks and six tiles of potato, 90 are left, less than a research bench and a smelter need together. What to run becomes the choice.
+  - Generator tier 2, 48 hours of research, takes two level 5 otters at two benches exactly two days of 12 working hours.
+
+### Speed, and how it ends
+*Claude's reading: the director's short answer accepts the proposals below, which were part of the same question; the director was told so.*
+- **Approved — fast forward works in the dark era.** The old game's speeds were 1, 3, 6 and 12 times; at 3× the 24 minutes take 8, at 6× they take 4 *[for testing]*.
+- **Approved — if fuel or food will not last to the end, the speed drops to 1× and the game says so,** whenever that becomes true.
+- **Approved — two game hours before the end the game announces the light,** and the speed drops to 1× when it comes. The player chooses where to anchor.
+- **Approved — no raid starts in the first 12 game hours of the light** *[for testing]*, so that the crew can dig shale again.
+
+- Next: the order in which the whole MVP is built *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store
+
+"Approved" means ops' proposal that the director accepted. Numbers marked *[for testing]* are starting values to tune by play.
+
+### The order
+- **Decided — the MVP is built in five playable builds, the big loop first (ops' option (a), director).** Each build is a game file the director plays on the PC, and the feedback shapes the next one.
+  1. Dig, hold out, run: the drill, storage, raids, the dark era.
+  2. The otters' day: hunger, sleep, mood, food, room bonuses.
+  3. Growth: refinery, workbench, research, second module, generator tier 2, skills.
+  4. People: the start screen, talents, wounds and care, distress signals.
+  5. Polish: saves, guidance, sound, difficulty, 30-day runs.
+  - Reason: digging, holding out and running from the dark is the frame of the game. If that is not fun, the rest cannot save it.
+  - Rejected: the otters' day first (option (b)).
+- **Proposed (ops, not answered yet) — the look-dev work enters the game after build 2,** when most of the furniture and devices on screen are settled.
+
+### Build 1
+- **Decided — what goes in (director):**
+  - The drill digs shale or ore, and otters carry it to racks. The smelter makes steel, which pays for turrets, racks and drills.
+  - Ordinary raids by the rules of addendum 2, also while the machine runs.
+  - Folding the anchor and running, stone from the collector, and the whole dark era with its line, warnings and departure.
+  - Otters work by day and sleep by night, without gauges for hunger or rest. Without sleep they would dig around the clock and fuel would be too easy.
+- *Claude's reading (shown to the director, who then approved going on):* the answer "let's go with it" covers the rest of the same proposal, all *[for testing]*:
+  - Left out: food, mood, research, components, the second module, skills and choosing the otters. The three otters work at the same speed.
+  - The mortar stays, for 58 steel in this build only, because saving up for it was fun. That is its price with the components counted as steel.
+  - It starts with a base that is not finished: outer walls, generator, beds, combat rack, one drill, the collector, three material racks and two turrets.
+  - A result screen comes after the first dark era, and play may go on. A second way to start is one day before the dark era.
+
+### The generator's fuel store
+- **Decided — the generator has a fuel store of its own that can be filled in advance, and otters carry the fuel to it (director).** Rejected: ops' proposal that the generator takes fuel straight from the racks.
+- **Decided — its numbers follow the old game's generator (approved)** *[for testing]*:
+  - It holds 300 shale: 30 hours of running with one module, 20 with two. The old store held 30 hours too.
+  - Otters refill it when it falls below half, and carry 75 at a time.
+  - Below 5 hours, refuelling goes before all other work, and one sleeping otter is woken for it.
+  - The line about the dark era shows the two apart, for example "generator 30 h + racks 10 h / 48 h".
+- *Ops' count:* a full store leaves 180 shale to carry during the first dark era, about three trips. The shale in racks then fills about two tiles instead of five; the 480 to dig stay the same. The director was told so and went on.
+
+- Next: build 1 is made; meanwhile, what goes into build 2, the otters' day *[ops' proposed order]*.
