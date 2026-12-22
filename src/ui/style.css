@@ -69,7 +69,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .swatch { display: inline-block; width: 12px; height: 12px; border: 2px solid; border-radius: 3px; vertical-align: -1px; margin-right: 3px; }
 .good .swatch { margin: 0; }
 
-#left { position: absolute; left: 12px; top: 58px; width: 204px; display: grid; gap: 8px; pointer-events: none !important; }
+#left { position: absolute; left: 12px; top: 58px; width: 204px; max-height: calc(100% - 70px); overflow-y: auto; scrollbar-width: none; display: grid; align-content: start; gap: 8px; pointer-events: none !important; }
 #left > * { pointer-events: auto; }
 #crew { display: grid; gap: 6px; }
 #crew .card { display: grid; grid-template-columns: 10px 1fr auto; gap: 2px 8px; align-items: center; padding: 6px 9px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }

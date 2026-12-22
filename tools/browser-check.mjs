@@ -70,7 +70,9 @@ const clickTile = async (x, y, button = 'left') => {
 };
 /** Clicks the middle of a button with the mouse, as a person would. */
 const press = async (selector) => {
-  const box = await page.locator(selector).boundingBox();
+  // A panel that is written anew at this very moment has no place for a blink.
+  let box = null;
+  for (let i = 0; i < 5 && !box; i++) box = await page.locator(selector).boundingBox();
   if (!box) return fail(`${selector} is not on screen`);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
   await page.mouse.down();
@@ -306,6 +308,8 @@ await page.keyboard.press('Escape');
 
 // Things are moved from their panel: click the thing, "move", then the place.
 expect((await page.locator('#work [data-id="move"]').count()) === 0, 'moving is no tool in the bar');
+// Paused: a rack is moved within seconds.
+await press('#pause');
 await clickTile(rack.x, rack.y);
 await wait(150);
 expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#info [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
@@ -326,6 +330,7 @@ await press('#info [data-move]');
 await clickTile(2, 6);
 await clickTile(2, 6, 'right');
 expect((await battle()).jobs.length === 0, 'the right button calls it off');
+await press('#pause');
 
 // A smelter is planned with the mouse, built, loaded, and gives steel.
 await tool('smelter');

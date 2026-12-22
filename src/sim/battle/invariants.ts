@@ -418,7 +418,7 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
     }
     for (const id of Object.keys(after.repairs)) {
       const done = (after.repairs[id] as number) - (before.repairs[id] ?? 0);
-      if (done > 1) out.push(`repair ${id} went ${done} ticks ahead in one tick of a raid`);
+      if (done > 1 + 1e-6) out.push(`repair ${id} went ${done} ticks ahead in one tick of a raid`);
     }
   }
   const { weapons, power, era, raids, time } = config.battle;

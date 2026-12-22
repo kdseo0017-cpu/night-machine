@@ -152,17 +152,20 @@ export class Stage {
     this.lampsChanged = b.leverDown ? 1000 : 0;
   }
 
+  /** Shows the whole machine: a taller one from further away. */
   centre(session: Session): void {
-    const { deck } = session.board().b;
-    this.camera.x = deck.x + deck.size / 2;
+    const { b, d } = session.board();
+    this.camera.x = d.box.x + d.box.w / 2;
     // A little above the middle, clear of the panel below.
-    this.camera.y = deck.y + deck.size / 2 + 0.25;
+    this.camera.y = d.box.y + d.box.h / 2 + 0.25;
+    this.camera.view = Math.max(this.camera.view, 20 + d.box.h - b.deck.size);
   }
 
   // ---- what happened
 
   handle(events: readonly GameEvent[], session: Session): void {
     if (events.length === 0) return;
+    if (events.some((e) => e.type === 'module.joined')) this.centre(session);
     const board = session.board();
     const { b, cfg, d } = board;
     const middle = (tile: number): Spot => ({ x: (tile % d.width) + 0.5, y: Math.floor(tile / d.width) + 0.5 });
