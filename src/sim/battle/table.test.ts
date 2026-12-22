@@ -443,6 +443,6 @@ describe('the second module', () => {
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
     t.run(t.seconds(15));
     expect(t.b.otters.every((o) => o.y >= t.b.deck.y)).toBe(true);
-    expect(jobWaits(board(t), t.b.jobs[0]!)).toBe('raid');
+    expect(jobWaits(board(t), t.b.jobs[0]!, t.world.clock)).toBe('raid');
   });
 });

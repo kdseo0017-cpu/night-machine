@@ -94,9 +94,13 @@ export function rackAt(g: Board, tile: TileIndex): DeckObject | undefined {
   return o && objectDef(g.cfg, o).rackVolume > 0 ? o : undefined;
 }
 
-/** Is somebody about to move or take down this object? */
+/**
+ * Is this object given up already? One that is to be taken down is, and so is a drill that is to be moved; everything
+ * else works at its old place until the move is done (docs/design/work-goods-building.md, 2.10 and 9.7).
+ */
 export function objectBusy(g: Board, o: DeckObject): boolean {
-  return g.b.jobs.some((j) => j.layer === 'object' && (j.from === o.id || (j.kind === 'demolish' && j.tile === o.tile)));
+  const mines = objectDef(g.cfg, o).device?.column === 'mining';
+  return g.b.jobs.some((j) => j.layer === 'object' && ((mines && j.from === o.id) || (j.kind === 'demolish' && j.tile === o.tile)));
 }
 
 /** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. */
@@ -268,6 +272,19 @@ export function putDown(g: Battle, around: TileIndex, goods: Goods, fresh: Recor
   for (const item of items()) put(heap, item, left[item] ?? 0);
 }
 
+/** Is there room for this much somewhere on the machine, so that no tile takes more than it holds? */
+export function fits(g: Board, item: string, amount: number): boolean {
+  const { x, y, w, h } = g.d.box;
+  let left = amount;
+  for (let ty = y; ty < y + h; ty++) {
+    for (let t = ty * g.d.width + x; t < ty * g.d.width + x + w; t++) {
+      left -= room(g, { at: 'tile', id: t }, item);
+      if (left <= 0) return true;
+    }
+  }
+  return false;
+}
+
 /** Gives up a meal. A piece that is in the paws already is put down; one at a table stays there. */
 export function leaveMeal(g: Battle, o: Otter): void {
   if (o.meal && o.meal.from < 0) putDown(g, at(g, o), { [o.meal.item]: 1 }, { [o.meal.item]: o.meal.fresh });
@@ -301,6 +318,15 @@ export function total(b: BattleState, item: string): number {
     if (o.meal && o.meal.from < 0 && o.meal.item === item) sum++;
   }
   return sum;
+}
+
+/** Why goods find no rack: `none` takes them, or all that do are `full`, mostly of `filler`. null = there is room. */
+export function rackLack(g: Board, item: string): { why: 'none' | 'full'; filler: string } | null {
+  const racks = g.b.objects.filter((o) => rackAt(g, o.tile) && o.accepts.includes(item));
+  if (racks.length === 0) return { why: 'none', filler: '' };
+  if (racks.some((o) => room(g, { at: 'tile', id: o.tile }, item) >= 1)) return null;
+  const volume = (x: string): number => racks.reduce((sum, o) => sum + amountOf(g.b.stock[String(o.tile)], x), 0) * (g.cfg.items[x]?.volume ?? 0);
+  return { why: 'full', filler: Object.keys(g.cfg.items).reduce((best, x) => (volume(x) > volume(best) ? x : best)) };
 }
 
 /** Racks touching each other and of the same kind, starting from one of them: they are set together. */

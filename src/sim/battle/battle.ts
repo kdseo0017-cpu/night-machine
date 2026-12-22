@@ -1,5 +1,5 @@
 /** What every battle rule works with in one tick: the state, its derived data and the numbers. */
-import type { BattleConfig, GameConfig, MonsterDef } from '../../config';
+import type { BattleConfig, Column, GameConfig, MonsterDef } from '../../config';
 import type { Sim, StepContext, World } from '../../core/types';
 import type { MapState, TileIndex } from '../map/types';
 import { STRAIGHT_STEP } from '../pathfinding/types';
@@ -105,4 +105,9 @@ export function touches(g: Board, who: Stride, tile: TileIndex): boolean {
 /** The otters still on their feet. */
 export function standingOtters(b: BattleState): Otter[] {
   return b.otters.filter((o) => !o.down);
+}
+
+/** Has every otter on its feet this column marked ✕ (docs/design/work-goods-building.md, 1.10)? */
+export function nobodyMay(g: Board, column: Column): boolean {
+  return g.b.otters.every((o) => o.down || o.marks[column] === 'never');
 }

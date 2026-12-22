@@ -7,9 +7,9 @@ import { COLUMNS, MARKS, type Column, type Mark } from '../../config';
 import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
 import { objectDef } from './derive';
-import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered } from './devices';
+import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls } from './food';
-import { amountOf, atHand, available, goodsAt, kindsIn, missing, rackAt, rankOf, room, supplied } from './goods';
+import { amountOf, atHand, available, freshAt, goodsAt, kindsIn, missing, rackAt, rankOf, room, supplied } from './goods';
 import { jobTakes, leaveWork, onHull, workable } from './jobs';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
@@ -47,27 +47,27 @@ function load(g: Board, item: string): number {
 
 /**
  * The nearest place from which to bring `need` pieces to `to`, and what else of it lies close to that place. At the
- * same distance the floor comes before a rack.
+ * same distance the floor comes before a rack. `oldest` = the least fresh comes before the nearest.
  */
-function gather(g: Board, reach: Reach, to: Place, item: string, need: number, may: (from: Place) => boolean): Trip | null {
+function gather(g: Board, reach: Reach, to: Place, item: string, need: number, may: (from: Place) => boolean, oldest = false): Trip | null {
   if (need < 1 || !approach(g, reach, placeTiles(g, to), anywhere)) return null;
   const { width } = g.d;
   const near = g.cfg.goods.gatherTiles;
-  const found: { from: Place; tile: TileIndex; amount: number; spot: Spot; rack: number }[] = [];
+  const found: { from: Place; tile: TileIndex; amount: number; spot: Spot; rack: number; fresh: number }[] = [];
   for (const from of sources(g)) {
     const amount = available(g, from, item);
     if (amount < 1 || !may(from)) continue;
     const tiles = placeTiles(g, from);
     const spot = approach(g, reach, tiles, anywhere);
-    if (spot) found.push({ from, tile: tiles[0] as TileIndex, amount, spot, rack: from.at === 'tile' && rackAt(g, from.id) ? 1 : 0 });
+    if (spot) found.push({ from, tile: tiles[0] as TileIndex, amount, spot, rack: from.at === 'tile' && rackAt(g, from.id) ? 1 : 0, fresh: oldest ? freshAt(g, from, item) : 1 });
   }
-  found.sort((p, q) => p.spot.cost - q.spot.cost || p.rack - q.rack || p.tile - q.tile);
+  found.sort((p, q) => p.fresh - q.fresh || p.spot.cost - q.spot.cost || p.rack - q.rack || p.tile - q.tile);
   const first = found[0];
   if (!first) return null;
   const far = (t: TileIndex): number => ((t % width) - (first.tile % width)) ** 2 + (Math.floor(t / width) - Math.floor(first.tile / width)) ** 2;
   const picks: Pick[] = [];
   let left = need;
-  for (const x of [first, ...found.filter((y) => y !== first && far(y.tile) <= near * near).sort((p, q) => far(p.tile) - far(q.tile) || p.tile - q.tile)]) {
+  for (const x of [first, ...found.filter((y) => y !== first && far(y.tile) <= near * near).sort((p, q) => p.fresh - q.fresh || far(p.tile) - far(q.tile) || p.tile - q.tile)]) {
     if (left <= 0) break;
     const amount = Math.min(left, x.amount);
     picks.push({ from: x.from, amount });
@@ -77,13 +77,13 @@ function gather(g: Board, reach: Reach, to: Place, item: string, need: number, m
 }
 
 /** A trip that brings `to` what it needs of an item. `any` = even the single pieces a device has just made. */
-function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, any: boolean): Trip | null {
+function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, any: boolean, oldest = false): Trip | null {
   const need = Math.min(most, room(g, to, item), load(g, item));
   const ready = (from: Place): boolean => {
     const o = from.at === 'object' ? g.d.objects.get(from.id) : undefined;
     return any || !o || lotReady(g, o, item) || available(g, from, item) >= need;
   };
-  return gather(g, reach, to, item, need, ready);
+  return gather(g, reach, to, item, need, ready, oldest);
 }
 
 /**
@@ -102,7 +102,7 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): T
   if (!def || !input) return null;
   // A dish takes just what is in it; a machine that runs on gets its tray filled.
   const most = def.recipes ? input.per - amountOf(device.holds, input.item) : FAR;
-  return fetch(g, reach, { at: 'object', id: device.id }, input.item, most, true);
+  return fetch(g, reach, { at: 'object', id: device.id }, input.item, most, true, def.recipes !== null);
 }
 
 /** Can the next piece be made with what lies in the device and what can be reached? */
@@ -265,8 +265,10 @@ function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = 
     if (!supplied(j)) {
       const short = shortOf(g, j);
       if (best && before((best as { score: number[] }).score, [hull, short, 0])) continue;
-      const trip = supply(g, reach, j);
-      if (trip) offer([hull, short, trip.spot.cost, j.tile, j.id], () => takeTrip(o, trip));
+      // The way to the plan counts, not the way to its goods (2.6).
+      const site = approach(g, reach, siteTiles(g, j), anywhere);
+      const trip = site && supply(g, reach, j);
+      if (trip) offer([hull, short, site.cost, j.tile, j.id], () => takeTrip(o, trip));
       continue;
     }
     if (j.otter >= 0 || !workable(g, j)) continue;
@@ -334,6 +336,8 @@ function atDevice(column: Column): (look: Look) => Take | null {
       begin(g, o);
       o.device = device.id;
       o.post = tile;
+      // What it needs is promised to it now, and it goes for it first (docs/design/power-research-craft-skills.md, 1.8).
+      if (readiness(g, device) === 'noInput') fetchFor(g, o, device);
     };
   };
 }

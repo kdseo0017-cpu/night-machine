@@ -670,6 +670,8 @@ export interface OtterPose {
   gear: boolean;
   down: boolean;
   asleep: boolean;
+  /** How it is (docs/design/raids-screen.md, 2.4.2). */
+  face: 'warning' | 'tired' | 'happy' | 'calm';
   /** Walking bob or work motion, in tiles. */
   bob: number;
   kick: number;
@@ -744,10 +746,47 @@ export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void
     ctx.lineTo(0.25, 0.05);
     ctx.stroke();
   } else {
-    disc(ctx, 0.255, -0.075 + pose.bob * 0.5, 0.025);
-    ctx.fill();
-    disc(ctx, 0.255, 0.075 + pose.bob * 0.5, 0.025);
-    ctx.fill();
+    const eyes = pose.bob * 0.5;
+    ctx.strokeStyle = '#201510';
+    ctx.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      const y = side * 0.075 + eyes;
+      if (pose.face === 'happy') {
+        // Laughing eyes and warm cheeks.
+        ctx.lineWidth = 0.026;
+        ctx.beginPath();
+        ctx.arc(0.235, y, 0.034, -1.1, 1.1);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,120,110,0.65)';
+        disc(ctx, 0.285, side * 0.112 + eyes, 0.026);
+        ctx.fill();
+      } else if (pose.face === 'tired') {
+        // Half closed, with shadows under them.
+        ctx.lineWidth = 0.024;
+        ctx.beginPath();
+        ctx.moveTo(0.255, y - 0.034);
+        ctx.lineTo(0.255, y + 0.034);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(70,60,120,0.55)';
+        disc(ctx, 0.285, y, 0.028);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#201510';
+        disc(ctx, 0.255, y, 0.025);
+        ctx.fill();
+        if (pose.face !== 'warning') continue;
+        // Brows drawn together, and a drop of sweat.
+        ctx.lineWidth = 0.024;
+        ctx.beginPath();
+        ctx.moveTo(0.225, side * 0.03 + eyes);
+        ctx.lineTo(0.2, side * 0.115 + eyes);
+        ctx.stroke();
+        if (side < 0) continue;
+        ctx.fillStyle = '#9fd8ff';
+        disc(ctx, 0.17, 0.15 + eyes, 0.032);
+        ctx.fill();
+      }
+    }
   }
   if (pose.load && !pose.down) {
     // Held in front with both arms.

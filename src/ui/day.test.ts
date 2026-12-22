@@ -89,10 +89,12 @@ describe('alarms', () => {
     const session = game();
     const board = session.board();
     const notes = new Notes();
-    const hear = (e: Record<string, unknown>): void => notes.hear({ tick: 0, ...e } as unknown as GameEvent, board);
+    const hear = (e: Record<string, unknown>): void => notes.hear({ tick: 0, ...e } as unknown as GameEvent, board, session.world.clock.colonyTick);
     expect(notes.chips(session, board)).toEqual([]);
     const [o, p] = board.b.otters;
     o!.down = true;
+    p!.told = ['mood', 'overwork'];
+    board.b.joined.push({ x: board.b.deck.x, y: board.b.deck.y - board.b.deck.size, closed: false });
     hear({ type: 'food.spoiled', item: 'mushroom', amount: 2 });
     hear({ type: 'food.spoiled', item: 'mushroom', amount: 3 });
     hear({ type: 'module.joined', before: 10, after: 6 });
@@ -100,11 +102,29 @@ describe('alarms', () => {
     const chips = notes.chips(session, board);
     expect(chips.map((c) => [c.id, c.closable])).toEqual([[`down.${o!.id}`, false], [`mood.${p!.id}`, true], ['module', true], ['spoiled', true]]);
     expect(chips[3]!.text).toBe(t('note.spoiled', { n: 5 }));
-    hear({ type: 'otter.notice', otter: o!.id, about: 'overwork' });
+    hear({ type: 'otter.notice', otter: p!.id, about: 'overwork' });
     expect(notes.chips(session, board).filter((c) => c.closable).length).toBe(3);
     notes.close('module');
     o!.down = false;
-    expect(notes.chips(session, board).every((c) => c.closable && c.id !== 'module')).toBe(true);
+    // The one that found no place comes up now.
+    expect(notes.chips(session, board).map((c) => c.id)).toEqual([`overwork.${p!.id}`, `mood.${p!.id}`, 'spoiled']);
+    // Gone with its cause, and after a day in any case.
+    p!.told = ['overwork'];
+    expect(notes.chips(session, board).map((c) => c.id)).toEqual([`overwork.${p!.id}`, 'spoiled']);
+    session.world.clock.colonyTick += 24 * session.hourTicks + 1;
+    expect(notes.chips(session, board)).toEqual([]);
+  });
+
+  it('the word about a new module goes when walls stand around it', () => {
+    const session = game();
+    const board = session.board();
+    const notes = new Notes();
+    const module = { x: board.b.deck.x, y: board.b.deck.y - board.b.deck.size, closed: false };
+    board.b.joined.push(module);
+    notes.hear({ type: 'module.joined', tick: 0, before: 10, after: 6 } as unknown as GameEvent, board, session.world.clock.colonyTick);
+    expect(notes.chips(session, board).map((c) => c.id)).toEqual(['module']);
+    module.closed = true;
+    expect(notes.chips(session, board)).toEqual([]);
   });
 });
 

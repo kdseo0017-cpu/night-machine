@@ -87,3 +87,23 @@ export function dutyOf(config: GameConfig, tick: number, o: Otter): Duty {
   if (hour >= time.bed || hour < time.wake) return 'sleep';
   return hour >= time.workFrom && hour < time.workTo ? 'work' : 'free';
 }
+
+/** May it take work from the table at this hour (docs/design/work-goods-building.md, 2.3)? */
+export function takesWork(config: GameConfig, b: BattleState, clock: Clock, o: Otter): boolean {
+  if (o.activity === 'cure') return false;
+  const duty = dutyOf(config, calendarTick(b, clock), o);
+  if (duty === 'work' || onVigil(config, b, clock)) return true;
+  // Its bedtime has begun and it is not sleepy yet.
+  return duty === 'sleep' && o.activity === 'normal' && o.rest >= config.battle.day.rest.bedtimeBelow && !o.sleepCut;
+}
+
+/** The hour at which the first of these otters takes work again; -1 = none of them does within a day. */
+export function workHour(config: GameConfig, tick: number, crew: readonly Otter[]): number {
+  const hour = hourTicks(config);
+  const { hoursPerDay } = config.battle.time;
+  const now = Math.floor(tick / hour);
+  for (let h = now + 1; h <= now + hoursPerDay; h++) {
+    if (crew.some((o) => o.activity !== 'cure' && dutyOf(config, h * hour, o) === 'work')) return h % hoursPerDay;
+  }
+  return -1;
+}

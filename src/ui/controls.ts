@@ -43,6 +43,8 @@ export class Controls {
   selected = -1;
   /** Tile of the thing whose panel is open, or -1. A turret or a firing step also shows its field of fire. */
   inspected = -1;
+  /** Has something been placed since the button went down? */
+  private stroke = false;
   /** Was the panel opened on bare floor? */
   private floor = false;
   /** The product whose number at the top was clicked, or ''. */
@@ -195,11 +197,29 @@ export class Controls {
     return (y + (across ? slide(dy) : dy < 0 ? -size : size)) * width + x + (across ? (dx < 0 ? -size : size) : slide(dx));
   }
 
-  /** Marks the tile under the mouse as the button is held down; what cannot take it is passed over. */
+  /** Does the tool in hand draw a stroke: crops, and everything that takes a single tile (docs/design/work-goods-building.md, 8.1)? */
+  draws(board: Board): boolean {
+    const { tool } = this;
+    if (tool.kind === 'crop') return true;
+    if (tool.kind !== 'build') return false;
+    const object = board.cfg.objects[tool.def];
+    return !object || (object.w === 1 && object.h === 1);
+  }
+
+  /** The button goes down: whatever is placed until it is let go is one stroke, and undone as one. */
+  startStroke(): void {
+    this.stroke = false;
+  }
+
+  /** Places the tool in hand on the tile under the mouse while the button is held down; what cannot take it is passed over. */
   paint(session: Session): void {
     const board = session.board();
-    if (this.tool.kind !== 'crop' || this.hover < 0 || cropProblem(board, this.hover)) return;
-    session.send({ type: 'crop.mark', tiles: [this.hover], def: this.tool.def });
+    const { tool, hover } = this;
+    const p = this.draws(board) ? this.preview(board) : null;
+    if (!p || p.problem) return;
+    if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [hover], def: tool.def, more: this.stroke });
+    else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: hover, turned: tool.turned, more: this.stroke });
+    this.stroke = true;
   }
 
   /** The player lets go of what they carry, or clicks with a tool in hand. */
@@ -217,6 +237,7 @@ export class Controls {
         if (!p) return;
         if (p.problem) return this.refuse(p.problem);
         // It stays in hand for the next one; plans may wait for their goods.
+        this.stroke = true;
         send({ type: 'build.place', def: tool.def, tile: hover, turned: tool.turned });
         return;
       }
@@ -235,6 +256,7 @@ export class Controls {
       case 'crop': {
         const p = this.preview(board);
         if (p?.problem) return this.refuse(p.problem);
+        this.stroke = true;
         return send({ type: 'crop.mark', tiles: [hover], def: tool.def });
       }
       case 'module': {

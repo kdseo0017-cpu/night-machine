@@ -214,9 +214,12 @@ function doorInWall(g: Board, def: string, tile: TileIndex): boolean {
   return base !== undefined && !base.wrecked && !g.map.mount[key] && buildings[base.def]?.blocksMove === true && buildings[def]?.blocksMove === false && !hasJob(g, tile);
 }
 
-/** Rubble of an inner wall or door: a plan may go on it, and clearing it is part of the work (docs/design/work-goods-building.md, 8.7). */
-function isRubble(g: Board, tile: TileIndex): boolean {
-  return g.map.base[String(tile)]?.wrecked === true && g.d.outer[tile] !== 1;
+/**
+ * Rubble of a wall or door: a plan may go on it, and clearing it is part of the work (docs/design/work-goods-building.md,
+ * 8.7). In the hull only for what closes it again: a door where a wall has fallen, or a wall for a door.
+ */
+function isRubble(g: Board, tile: TileIndex, closes: boolean): boolean {
+  return g.map.base[String(tile)]?.wrecked === true && (closes || g.d.outer[tile] !== 1);
 }
 
 /** What has to be cleared away before something new stands on these tiles: fallen turrets, walls and doors. */
@@ -240,10 +243,10 @@ export function raisesWreck(g: Board, def: string, tile: TileIndex): boolean {
 }
 
 /** Is there nothing on an inner deck tile, and no plan for it? */
-function floorProblem(g: Board, tile: TileIndex, except = -1, rubble = false): string | null {
+function floorProblem(g: Board, tile: TileIndex, except = -1, rubble = false, closes = false): string | null {
   if (!inBounds(g.map, tile) || g.d.deck[tile] !== 1) return 'notDeck';
   const object = g.d.objectOn[tile] as number;
-  if ((g.map.base[String(tile)] && !(rubble && isRubble(g, tile))) || g.b.crops[String(tile)] || (object >= 0 && object !== except) || hasJob(g, tile)) return 'occupied';
+  if ((g.map.base[String(tile)] && !(rubble && isRubble(g, tile, closes))) || g.b.crops[String(tile)] || (object >= 0 && object !== except) || hasJob(g, tile)) return 'occupied';
   return null;
 }
 
@@ -262,7 +265,7 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
   if (building?.layer === 'mount') problem = mountProblem(g, tile);
   else {
     const tiles = object ? footprint(object, tile, turned, g.d.width) : [tile];
-    problem = building && !g.b.raid && doorInWall(g, def, tile) ? null : (tiles.map((t) => floorProblem(g, t, -1, true)).find((p) => p !== null) ?? null);
+    problem = building && !g.b.raid && doorInWall(g, def, tile) ? null : (tiles.map((t) => floorProblem(g, t, -1, true, building?.layer === 'base')).find((p) => p !== null) ?? null);
     if (!problem && object && tiles.some((t) => onEdge(g, t))) problem = 'edge';
     if (!problem && object?.firingStep && outerNeighbours(g.d, tile).length === 0) problem = 'noOuterWall';
     if (!problem && (object ?? building)?.blocksMove) {

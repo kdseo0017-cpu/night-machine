@@ -4,10 +4,11 @@
  */
 import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
+import { assignCare } from './care';
 import { hourTicks, type Sky } from './calendar';
 import { objectDef } from './derive';
 import { homePower } from './devices';
-import { amountOf, available, change, keepsFor, kindsIn, lay, objectAt, room, spread, takeFrom, total } from './goods';
+import { amountOf, available, change, keepsFor, kindsIn, objectAt, putDown, room, spread, takeFrom, total } from './goods';
 import { nowTick, remember } from './needs';
 import type { DeckObject, Otter } from './types';
 import { FAR, approach, claimed, reachOf, offLimits } from './ways';
@@ -39,7 +40,7 @@ export interface FoundFood {
 }
 
 /** The piece `eater` would eat, fetched by `walker`: by its switch, then the least fresh, then the nearest. */
-export function chooseFood(g: Battle, walker: Otter, eater: Otter): FoundFood | null {
+export function chooseFood(g: Board, walker: Otter, eater: Otter): FoundFood | null {
   const diet = g.cfg.day.diets[eater.diet];
   const reach = reachOf(g, walker);
   const others = claimed(g, walker);
@@ -90,6 +91,9 @@ export function eat(g: Battle, o: Otter): void {
   if (meal.left > 0) return;
   takeFrom(g, meal.from, meal.item, 1);
   swallow(g, o, meal.item);
+  // Somebody who is down waits for one piece, not for a whole meal (docs/design/body-rooms-care.md, 4.5).
+  assignCare(g);
+  if (!o.meal) return;
   if (o.hunger >= g.cfg.day.hunger.enough || available(g, place, meal.item) < 0) done();
 }
 
@@ -146,14 +150,8 @@ export function tendCrop(g: Battle, tile: TileIndex, speed: number): boolean {
   crop.sown = !harvested;
   crop.grown = 0;
   if (harvested) {
-    let left = def.yield;
-    // On its own tile first, then where it fits.
-    for (const t of spread(g, tile)) {
-      const amount = Math.min(left, room(g, { at: 'tile', id: t }, def.item));
-      lay(g, t, def.item, amount, 1);
-      left -= amount;
-    }
-    if (left > 0) lay(g, tile, def.item, left, 1);
+    // On its own tile first, then where it fits, like everything that is put down.
+    putDown(g, tile, { [def.item]: def.yield });
     change(g.b.made, def.item, def.yield);
   }
   g.ctx.emit({ type: 'crop.done', tile, def: crop.def, harvested });
@@ -315,12 +313,14 @@ export function tellAboutFood(g: Battle, sky: Sky): void {
   if (days < food.crisisDays) foodTold.crisis = true;
   else if (days >= food.crisisOverDays) foodTold.crisis = false;
   if (!sky.dark && sky.toDark > g.cfg.era.noticeHours * hourTicks(g.config)) {
-    foodTold.short = false;
+    foodTold.short = '';
     return;
   }
   const { missing } = foodGap(g, sky);
-  if (missing > 0 && !foodTold.short) {
-    foodTold.short = true;
-    g.ctx.emit({ type: 'food.short' });
-  } else if (missing <= -g.cfg.era.shortAgainHours / g.cfg.time.hoursPerDay) foodTold.short = false;
+  // Told quietly the day before, and once more in the dark, where it slows the game (docs/design/raids-screen.md, 2.3).
+  const told = sky.dark ? 'dark' : 'soon';
+  if (missing > 0 && foodTold.short !== told) {
+    foodTold.short = told;
+    g.ctx.emit({ type: 'food.short', dark: sky.dark });
+  } else if (missing <= -g.cfg.era.shortAgainHours / g.cfg.time.hoursPerDay) foodTold.short = '';
 }

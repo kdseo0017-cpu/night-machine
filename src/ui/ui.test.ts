@@ -59,7 +59,11 @@ describe('texts', () => {
     const statuses = words('src/sim/battle/devices.ts', 'export type DeviceStatus =');
     const waits = words('src/sim/battle/jobs.ts', 'export function jobWaits');
     const phases = words('src/sim/battle/types.ts', '  phase:');
-    expect([statuses.length, waits.length, phases.length]).toEqual([11, 8, 4]);
+    const lacks = words('src/sim/battle/care.ts', 'export type CareLack =');
+    const causes = words('src/sim/types.ts', "type: 'otter.down'; otter: number; cause:");
+    expect([lacks.length, causes.length]).toEqual([9, 3]);
+    for (const key of [...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([12, 10, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 
@@ -68,6 +72,8 @@ describe('texts', () => {
     expect(t('bar.day', { n: 3 })).toBe('Day 3');
     setLang('ko');
     expect(t('bar.day', { n: 3 })).toBe('3일째');
+    // The particle follows the word before it.
+    expect([t('device.noRoom.full', { filler: '돌' }), t('device.noRoom.full', { filler: '셰일' }), t('device.noRoom.full', { filler: '원광' }), t('device.noRoom.full', { filler: '간편식' }), t('device.noRoom.full', { filler: '나사' })].map((x) => x.match(/(으로|로) 가득/)?.[1])).toEqual(['로', '로', '으로', '으로', '로']);
     expect(t('no.such.key')).toBe('no.such.key');
     expect(t('about.demolish', { share: 50, rubble: 25 })).not.toMatch(/%[가-힣]/);
   });

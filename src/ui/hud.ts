@@ -2,12 +2,14 @@
 import { battleConfig, type GameConfig, type Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
-import { fuelRate, full, hasFuel, homePower, readFuel } from '../sim/battle/devices';
+import { undoable } from '../sim/battle/commands';
+import { fuelNobody, fuelRate, full, hasFuel, homeLine, homePower, readFuel } from '../sim/battle/devices';
 import { amountOf, total } from '../sim/battle/goods';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { needsRepair, openRepairs, repairsToOrder, wreckPrice } from '../sim/battle/jobs';
 import { priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
+import { careLacks } from '../sim/battle/care';
 import { readPower, turretDraw } from '../sim/battle/power';
 import { signalGain } from '../sim/battle/raid';
 import { foodDays, foodGap } from '../sim/battle/food';
@@ -16,9 +18,9 @@ import type { Controls, Tool } from './controls';
 import { lang, t } from './i18n';
 import { DRAWERS, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
-import { foodClass, moodColor, productHtml, tableHtml } from './panels';
+import { foodClass, moodColor, moodStep, productHtml, tableHtml } from './panels';
 import type { Session } from './session';
-import { amounts, escape, goodsText, swatch } from './bits';
+import { amounts, escape, face, goodsText, swatch } from './bits';
 import { adviceText, clockText, doing, graceText, reasonValues, otterHtml, panelHtml, spanText, tileHtml } from './words';
 
 /** What the build panel offers, drawer by drawer. */
@@ -66,7 +68,7 @@ function show(e: HTMLElement, on: boolean): void {
   if (e.hidden === on) e.hidden = !on;
 }
 
-const TOOLS = ['demolish', 'repair', 'repairAll'] as const;
+const TOOLS = ['demolish', 'repair', 'repairAll', 'undo'] as const;
 
 /** The saves a lost run can go back to. */
 export type SaveId = 'last' | 'warning';
@@ -123,7 +125,7 @@ export class Hud {
     // These panels are written anew while the mouse button is down, so they act on the press itself.
     for (const id of ['info', 'crew', 'eraBox', 'guide', 'table', 'chips', 'bar']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-otter], [data-close], [data-move], [data-product], [data-chip]');
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-table], [data-otter], [data-close], [data-move], [data-product], [data-chip]');
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
         const { send, otter, close, move, product, chip, back } = button.dataset;
         if (e.button === 2) {
@@ -140,6 +142,7 @@ export class Hud {
         else if (close === 'eraBox') this.eraOpen = false;
         else if (close === 'table') this.actions.table(false);
         else if (move) this.controls.lift(this.current.board(), Number(move));
+        else if (button.dataset.table) this.actions.table(true);
         else if (send) this.current.send(JSON.parse(send));
         else if (otter && !this.current.playback) return this.controls.choose(this.current, Number(otter));
         this.clicked();
@@ -263,6 +266,7 @@ export class Hud {
     add(tabs, 'demolish', t('tool.demolish'), sign('✕'), () => this.controls.take({ kind: 'demolish' }));
     add(tabs, 'repair', t('tool.repair'), sign('✚'), () => this.controls.take({ kind: 'repair' }));
     add(tabs, 'repairAll', t('tool.repairAll'), sign('✚✚'), () => session.send({ type: 'repair.all' }));
+    add(tabs, 'undo', t('tool.undo'), sign('↶'), () => session.send({ type: 'order.undo' }));
     this.explained = '';
     fill(
       byId('goods'),
@@ -385,7 +389,7 @@ export class Hud {
     put(byId('powerName'), t(b.leverDown ? 'bar.standby' : 'bar.power'));
     put(byId('power'), `${b.leverDown ? standby : drawn} / ${output}`);
     flag(byId('powerBox'), 'on', b.leverDown);
-    flag(byId('powerBox'), 'short', b.leverDown ? standby >= output : home.share < 1);
+    flag(byId('powerBox'), 'short', b.leverDown ? standby >= output : homeLine(board).share < 1);
     const aiming = Object.values(b.aiming);
     const firing = aiming.filter((a) => a.onSince >= 0).length;
     show(byId('firingBox'), b.raid !== null && b.leverDown);
@@ -408,7 +412,7 @@ export class Hud {
       chips
         .map((c) => {
           const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined;
-          return `<span class="chip ${c.colour}"${opens ? ` data-chip="${c.id}"` : ''}>${escape(c.text)}${c.closable ? `<button data-close="note.${c.id}">✕</button>` : ''}</span>`;
+          return `<span class="chip ${c.colour}"${opens ? ` data-chip="${c.id}"` : ''}${c.ask ? ` data-ask="${c.ask}"` : ''}>${escape(c.text)}${c.closable ? `<button data-close="note.${c.id}">✕</button>` : ''}</span>`;
         })
         .join(''),
     );
@@ -426,7 +430,9 @@ export class Hud {
     put(byId('eraWhen'), sky.dark ? t('era.untilLight', { left: spanText(sky.toLight / perHour) }) : t('era.untilDark', { left: spanText(sky.toDark / perHour) }));
     // Rounded so that what is there never looks like more than it is.
     put(byId('eraFuel'), t('era.fuel', { have: Math.floor(have), need: Math.ceil(need) }));
-    put(byId('eraParts'), t('era.parts', { store: Math.floor(store), racks: Math.max(0, Math.floor(have) - Math.floor(store)) }));
+    const stuck = fuelNobody(board);
+    put(byId('eraParts'), stuck ? t('era.nobody') : t('era.parts', { store: Math.floor(store), racks: Math.max(0, Math.floor(have) - Math.floor(store)) }));
+    flag(byId('eraParts'), 'bad', stuck);
     const rate = board.config.tickRate;
     const seconds = (left: number): number => Math.ceil(left / rate);
     show(byId('eraCredit'), sky.dark);
@@ -546,11 +552,14 @@ export class Hud {
     }
     show(this.work.querySelector('.shelf') as HTMLElement, b.raid === null && this.drawer !== '');
     for (const [id, button] of this.workButtons) {
-      show(button, button.dataset.in ? this.drawer === button.dataset.in : b.raid === null || id !== 'demolish');
+      show(button, button.dataset.in ? this.drawer === button.dataset.in : b.raid === null || (id !== 'demolish' && id !== 'undo'));
       let cost: Goods = {};
       let on = tool.kind === id;
       let usable = !b.leverDown;
-      if (id === 'repairAll') {
+      if (id === 'undo') {
+        const { jobs, crops } = undoable(board);
+        usable = jobs.length + crops.length > 0;
+      } else if (id === 'repairAll') {
         cost = this.wreckCost(board);
         usable = usable && anyBroken(board);
       } else if (!(TOOLS as readonly string[]).includes(id)) {
@@ -589,6 +598,8 @@ export class Hud {
         const words = goodsText(cost);
         return `${t(words ? 'about.repairAll' : 'about.repairDents', { cost: words, times })}${lacks(this.short(board, cost).map((item) => t(`item.${item}`)).join(', '))}`;
       }
+      case 'undo':
+        return t('about.undo');
       case 'demolish':
         return t('about.demolish', { share: Math.round(cfg.work.demolishRefund * 100), rubble: Math.round(cfg.work.rubbleRefund * 100) });
       case 'module': {
@@ -611,12 +622,14 @@ export class Hud {
   private crewUpdate(session: Session, board: Board): void {
     const { b, cfg } = board;
     const cards = b.otters.map((o, i) => {
+      const step = moodStep(board, o.mood);
+      const lack = o.down ? careLacks(board, o)[0] : undefined;
       const share = o.down ? 0 : o.hp / cfg.otter.hp;
       const color = share > 0.5 ? 'var(--green)' : share > 0.25 ? '#ffd23e' : 'var(--red)';
       const arm = session.playback ? '' : `<button class="arm${o.armed ? ' on' : ''}" title="${escape(t('otter.armAbout'))}" data-send='${JSON.stringify({ type: 'otter.arm', otter: o.id, on: !o.armed })}'>${escape(t('otter.arm'))}</button>`;
       return `<div class="card${this.controls.selected === o.id ? ' picked' : ''}${o.down ? ' down' : ''}" data-otter="${o.id}" title="${escape(t('otter.select'))}">
-        <i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i><b>${escape(t(o.name))}<em class="mood" style="color:${moodColor(board, o.mood)}">${Math.round(o.mood)}</em></b>${arm}
-        <span>${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</span>
+        <i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i><b>${escape(t(o.name))}<em class="mood${step === 0 ? ' worst' : ''}" data-ask="mood" style="color:${moodColor(board, o.mood)}">${face(step)}${Math.round(o.mood)}</em></b>${arm}
+        <span>${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</span>${lack ? `<span class="lack">${escape(t(`patient.${lack}`))}</span>` : ''}
         <div class="hp"><u style="width:${Math.round(share * 100)}%;background:${color}"></u></div></div>`;
     });
     fill(this.crew, cards.join(''));
@@ -651,6 +664,21 @@ export class Hud {
     }
     x = Math.max(6, Math.min(innerWidth / k - w - 6, x));
     y = Math.max(6, Math.min(innerHeight / k - h - 6, y));
+    // Beside the panel it belongs to, not over its other rows.
+    const panel = !above && this.asked?.isConnected ? this.asked.closest<HTMLElement>('#info, #left, #table') : null;
+    if (panel && at) {
+      const box = panel.getBoundingClientRect();
+      if (panel.id === 'table') {
+        // Under the table, or above it when that has more room.
+        const under = box.bottom / k + 8;
+        y = under + h < innerHeight / k - 6 ? under : box.top / k - h - 8;
+      } else {
+        x = panel.id === 'info' ? box.left / k - w - 8 : box.right / k + 8;
+        y = at.top / k;
+      }
+    }
+    x = Math.max(6, Math.min(innerWidth / k - w - 6, x));
+    y = Math.max(6, Math.min(innerHeight / k - h - 6, y));
     // The line that says what to do now stays readable.
     const line = byId('banner').getBoundingClientRect();
     if (line.height > 0 && x < line.right / k && x + w > line.left / k && y < line.bottom / k && y + h > line.top / k) y = line.bottom / k + 6;
@@ -673,15 +701,18 @@ export class Hud {
     }
     if (what === 'power') {
       if (b.leverDown) return escape(t('bar.powerCombat', { share: Math.round(power.standbyShare * 100) }));
-      const { engine, cooling, demand, share } = homePower(board);
-      return `<b>${escape(t('bar.power'))}</b>${escape(t('bar.powerHome', { engine, cooling, demand }))}${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.round(share * 100) }))}</div>` : ''}`;
+      const { engine, cooling } = homePower(board);
+      const { share, draw, driving } = homeLine(board);
+      const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
+      // What is left once the machine drives says before the start what will slow down (docs/design/power-research-craft-skills.md, 2.12).
+      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', cfg.power.output)}${row('power.engine', engine)}${row('power.cooling', cooling)}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
     }
     if (what === 'food') {
       const { days, missing } = foodGap(board, session.sky);
       return `<b>${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>${escape(t(missing > 0 ? 'food.gap' : 'food.lasts', { days: days.toFixed(1), n: missing.toFixed(1) }))}`;
     }
     const { day } = cfg;
-    const values = { times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: String(day.overwork.bed).padStart(2, '0'), wake: String(day.overwork.wake).padStart(2, '0'), gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
+    const values = { own: day.cropLimit.perOtter, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: String(day.overwork.bed).padStart(2, '0'), wake: String(day.overwork.wake).padStart(2, '0'), gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
     return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${what}`, values));
   }
 
@@ -758,9 +789,9 @@ export class Hud {
 
 /** Is anything on the base damaged or wrecked? */
 function anyBroken(board: Board): boolean {
-  const { deck } = board.b;
-  for (let y = 0; y < deck.size; y++) {
-    for (let x = 0; x < deck.size; x++) if (needsRepair(board, (deck.y + y) * board.d.width + deck.x + x)) return true;
+  const { box, deck, width } = board.d;
+  for (let y = box.y; y < box.y + box.h; y++) {
+    for (let x = box.x; x < box.x + box.w; x++) if (deck[y * width + x] === 1 && needsRepair(board, y * width + x)) return true;
   }
   return false;
 }

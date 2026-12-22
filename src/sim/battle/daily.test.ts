@@ -190,8 +190,10 @@ describe('goods', () => {
     const before = { ...t.b.stock[String(rack.tile)] };
     expect(Object.keys(before)).not.toEqual([]);
     t.step({ type: 'object.move', object: rack.id, tile: t.at(5, 6), turned: false });
+    // It is in use until it stands at its new place, so only what was in it before is asked for.
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
-    expect(t.b.stock[String(t.at(5, 6))]).toEqual(before);
+    expect(t.b.stock[String(t.at(5, 6))]).toMatchObject(before);
+    expect(t.b.stock[String(rack.tile)]).toBeDefined();
     const total = have(t, 'stone');
     t.step({ type: 'demolish.order', tile: t.at(5, 6) });
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
@@ -302,7 +304,7 @@ describe('goods', () => {
     expect(eventsOf(events, 'job.done')).toHaveLength(1);
     // The rest goes to the big one, which says what it lacks.
     t.until(() => plan.got.steel === steel - B.structures.turret!.cost.steel!, t.seconds(40));
-    expect([jobWaits(board(t), plan), lacking(board(t), plan)]).toEqual(['noGoods', ['steel']]);
+    expect([jobWaits(board(t), plan, t.world.clock), lacking(board(t), plan)]).toEqual(['noGoods', ['steel']]);
     // New steel that is enough for neither goes to a later, cheaper plan first.
     t.step({ type: 'build.place', def: 'turret', tile: t.at(0, 3), turned: false });
     const small = t.b.jobs.at(-1)!;

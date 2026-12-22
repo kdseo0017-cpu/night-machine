@@ -9,6 +9,7 @@
 import type { PathMode, TileIndex } from '../map/types';
 import { advance, at, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
+import { calendarTick, hourTicks, skyAt } from './calendar';
 import { bedTile, carryAlong, fuelTrip, isCalled, runCare } from './care';
 import { eachDeckTile, isOuterTile, objectDef } from './derive';
 import { homePower, nextPiece, readiness } from './devices';
@@ -16,7 +17,7 @@ import { eat, tendCrop } from './food';
 import { addTo, available, change, freshAt, goodsAt, kindsIn, lay, leaveMeal, putDown, room, takeFrom } from './goods';
 import { fireOtterGun } from './guns';
 import { leaveWork, workable, workOn } from './jobs';
-import { decide, keepsAwake, mayWork } from './mind';
+import { decide, mayWork } from './mind';
 import { goDown, wake, weakness, workSpeed } from './needs';
 import { otterFloor, swapSpots } from './placement';
 import type { Haul, Otter } from './types';
@@ -171,7 +172,10 @@ export function interrupt(g: Battle, o: Otter): void {
 /** To an ordinary meal or to bed an otter strolls, unless there is something to hurry for. */
 function strolls(g: Battle, o: Otter): boolean {
   if (o.care || o.haul || !((o.meal && o.meal.left === 0) || o.bed >= 0)) return false;
-  return !g.b.raid && !keepsAwake(g) && o.activity !== 'overwork' && o.hunger >= g.cfg.day.hunger.low && o.rest > 0;
+  // Between the warning and the dark everybody hurries, whether the machine stands or drives.
+  const { toDark, dark } = skyAt(g.config, calendarTick(g.b, g.ctx.world.clock));
+  if (!dark && toDark <= g.cfg.era.warningHours * hourTicks(g.config)) return false;
+  return !g.b.raid && o.activity !== 'overwork' && o.hunger >= g.cfg.day.hunger.low && o.rest > 0;
 }
 
 /** Walks on to a tile. True when it is there; without a way it gives up what it was after. */
@@ -300,7 +304,15 @@ function doHaul(g: Battle, o: Otter, h: Haul): void {
   const next = h.picks[0];
   if (next) {
     const amount = Math.min(next.amount, available(g, next.from, h.item, h));
-    if (amount < 1) return letGo(g, o);
+    if (amount < 1) {
+      // This pile is gone: what is left of the trip still counts (docs/design/power-research-craft-skills.md, 1.9).
+      h.picks.shift();
+      h.amount -= next.amount;
+      const goal = h.picks[0]?.from ?? (o.carry ? h.to : null);
+      o.post = goal ? spotFor(g, o, goal) : -1;
+      if (o.post < 0) letGo(g, o);
+      return;
+    }
     const fresh = freshAt(g, next.from, h.item);
     if (next.from.at === 'tile') takeFrom(g, next.from.id, h.item, amount);
     else {

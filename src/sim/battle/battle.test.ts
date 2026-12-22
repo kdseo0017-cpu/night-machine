@@ -704,7 +704,11 @@ describe('otters', () => {
     t.step({ type: 'otter.arm', otter: id, on: true });
     expect(t.reason(send)).toBeNull();
     t.step({ type: 'otter.arm', otter: id, on: false });
-    expect([t.b.otters[0]!.order, t.reason(send)]).toEqual([-1, 'notArmed']);
+    expect(t.reason(send)).toBe('notArmed');
+    // The walk it is on is finished first, as when the lever goes up.
+    expect(t.b.otters[0]!.order).toBe(send.tile);
+    t.until(() => t.b.otters[0]!.order < 0, t.seconds(20));
+    expect([t.b.otters[0]!.x, t.b.otters[0]!.y]).toEqual([send.tile % t.world.state.map.width, Math.floor(send.tile / t.world.state.map.width)]);
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
     expect(t.reason(send)).toBe('notArmed');
     t.step({ type: 'lever.set', down: true });

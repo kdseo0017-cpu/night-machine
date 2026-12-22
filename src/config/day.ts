@@ -205,8 +205,8 @@ export interface DayConfig {
     /** Outside, monsters this near to an otter on the open part go for it. */
     noticeTiles: number;
   };
-  /** The same thing taken up again this soon after it was dropped, more often than `most` in `seconds`, is a fault (tests); so are more than `starts` new things. */
-  flutter: { againSeconds: number; seconds: number; most: number; starts: number };
+  /** The same thing taken up again this soon after it was dropped, more often than `most` in `seconds`, is a fault (tests); so are more than `starts` new things, the same two things begun `turns` times in turn within an hour and neither done, and `switches` changes of a device's power by the game within an hour, and an otter that nobody gets up within `upHours`. */
+  flutter: { againSeconds: number; seconds: number; most: number; starts: number; turns: number; switches: number; upHours: number };
 }
 
 export const dayNumbers: DayConfig = {
@@ -305,5 +305,5 @@ export const dayNumbers: DayConfig = {
   racks: { least: 25, waitSeconds: 1.5, sameSeconds: 6 },
   care: { bedSeconds: 8, floorSeconds: 32 },
   module: { cost: { steel: 60 }, buildSeconds: 60, most: 2, noticeTiles: 2 }, // price and number [director]; noticeTiles [Claude, for testing]
-  flutter: { againSeconds: 1, seconds: 10, most: 3, starts: 20 },
+  flutter: { againSeconds: 1, seconds: 10, most: 3, starts: 20, turns: 4, switches: 4, upHours: 80 },
 };

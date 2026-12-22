@@ -44,7 +44,8 @@ export function runDoors(g: Battle): void {
   const { b } = g;
   for (const key of Object.keys(b.doors)) {
     const tile = Number(key);
-    if ([...b.otters, ...b.monsters].some((who) => touches(g, who, tile))) {
+    // One that lies in the doorway does not keep it open (docs/design/body-rooms-care.md, 1.7).
+    if ([...b.otters.filter((o) => !o.down), ...b.monsters].some((who) => touches(g, who, tile))) {
       b.doors[key] = ticks(g.config, g.cfg.door.closeSeconds);
       continue;
     }

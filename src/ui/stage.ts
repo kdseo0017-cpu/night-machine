@@ -5,8 +5,9 @@
 import type { Board } from '../sim/battle/battle';
 import type { Goods } from '../config';
 import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
-import { deviceStatus, trayVolume } from '../sim/battle/devices';
+import { deviceStatus, homeLine, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
+import type { Otter } from '../sim/battle/types';
 import { fuelPlan } from '../sim/battle/era';
 import { isBound } from '../sim/battle/travel';
 import type { StrikePlace } from '../sim/battle/types';
@@ -79,6 +80,8 @@ interface Ghost {
 const GHOST_SECONDS = 3;
 /** How far light reaches from the machine in the dark era, in tiles. */
 const DARK_REACH = 4;
+/** What is left of the room lights when home power is all but gone. */
+const DIMMEST = 0.45;
 
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
 export type Play = (sound: SoundName, at?: Spot, power?: number) => void;
@@ -115,6 +118,8 @@ export class Stage {
   private ground = 0;
   /** Ids of the devices that work right now. */
   private working = new Set<number>();
+  /** The share of their power the machines get, for the room lights; it follows slowly. */
+  private homeShare = 1;
   private readonly fog: HTMLCanvasElement;
   private readonly foggy: Ctx;
 
@@ -289,13 +294,8 @@ export class Stage {
           if (o) {
             this.fx.dust(o.x + 0.5, o.y + 0.5, 5, 0.4, 1, 0.5);
             this.play('otterDown', { x: o.x + 0.5, y: o.y + 0.5 });
-            this.say('say.down', { name: o.name }, true);
+            this.say(`say.down.${e.cause}`, { name: o.name }, true);
           }
-          break;
-        }
-        case 'otter.up': {
-          const o = b.otters.find((x) => x.id === e.otter);
-          if (o) this.say('say.up', { name: o.name });
           break;
         }
         case 'otter.geared':
@@ -347,6 +347,10 @@ export class Stage {
           this.ghosts = e.swallowed.map((at, i) => ({ x: at.x + 0.5, y: at.y + 0.5, id: i, angle: i * 2.4, age: 0 }));
           this.say(e.swallowed.length > 0 ? 'say.darkTakes' : 'say.dark', {}, true);
           this.play('collapse');
+          break;
+        case 'food.short':
+          // Quiet the day before, when only the chip comes up; in the dark the game slows down for it.
+          if (e.dark) this.say('say.foodShort', {}, true);
           break;
         case 'era.short':
           this.play('refuse');
@@ -421,6 +425,7 @@ export class Stage {
     for (const g of this.ghosts) g.age += still ? 0 : real;
     this.ghosts = this.ghosts.filter((g) => g.age < GHOST_SECONDS);
     this.working = new Set(b.objects.filter((o) => objectDef(cfg, o).device && deviceStatus(board, o) === 'working').map((o) => o.id));
+    this.homeShare += (homeLine(board).share - this.homeShare) * Math.min(1, dt * 2);
     this.scene.refresh(board, this.grid);
     this.scene.update(still ? 0 : real);
     this.leverSounds();
@@ -717,6 +722,7 @@ export class Stage {
         gear: o.outfit === 'gear',
         down: o.down,
         asleep: lying,
+        face: faceOf(board, o),
         bob,
         kick: v.kick,
         hurt: v.hurt,
@@ -820,9 +826,11 @@ export class Stage {
     lit.beginPath();
     for (const m of modules) lit.rect(m.x, m.y, size, size);
     lit.clip();
+    // Room lights draw nothing, but they show how short home power is (docs/design/power-research-craft-skills.md, 2.10).
+    const full = DIMMEST + (1 - DIMMEST) * this.homeShare;
     for (const l of scene.lamps) {
       const { warm, cold } = scene.glow(l, fx.calmFlash);
-      if (warm > 0) pool(lit, l.warm, l.x, l.y, WARM_REACH, [255, 190, 124], 0.2 * warm);
+      if (warm > 0) pool(lit, l.warm, l.x, l.y, WARM_REACH, [255, 190, 124], 0.2 * warm * full);
       if (cold > 0) pool(lit, l.cold, l.x, l.y, COLD_REACH, [98, 124, 156], 0.25 * cold);
     }
     lit.restore();
@@ -1063,6 +1071,14 @@ interface Glow {
 }
 
 /** Daylight at an hour of the day: up between five and seven, down between eighteen and twenty. */
+/** The first that fits (docs/design/raids-screen.md, 2.4.2). */
+function faceOf({ cfg: { day } }: Board, o: Otter): 'warning' | 'tired' | 'happy' | 'calm' {
+  const lowest = day.mood.steps[1]?.from ?? 0;
+  if (o.mood < lowest || o.hunger === 0) return 'warning';
+  if (o.rest < day.rest.tired || o.exhaustion >= day.exhaustion.noticeFrom) return 'tired';
+  return o.mood > 50 ? 'happy' : 'calm';
+}
+
 function dayShare(hour: number): number {
   const k = Math.max(0, Math.min(1, (hour - 5) / 2, (20 - hour) / 2));
   return k * k * (3 - 2 * k);

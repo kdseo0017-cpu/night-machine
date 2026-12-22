@@ -12,7 +12,7 @@
  */
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
-import { calendarTick, dayTicks, onVigil, skyAt } from './calendar';
+import { calendarTick, dayTicks, onVigil, skyAt, takesWork } from './calendar';
 import { assignCare, endCare, findBed, fuelTrip, isCalled } from './care';
 import { eachDeckTile, objectDef } from './derive';
 import { fuelUrgent } from './devices';
@@ -33,11 +33,7 @@ export function keepsAwake(g: Battle): boolean {
 
 /** May it take work from the table at this hour? */
 export function mayWork(g: Battle, o: Otter): boolean {
-  if (o.activity === 'cure') return false;
-  const duty = dutyNow(g, o);
-  if (duty === 'work' || keepsAwake(g)) return true;
-  // Its bedtime has begun and it is not sleepy yet.
-  return duty === 'sleep' && o.activity === 'normal' && o.rest >= g.cfg.day.rest.bedtimeBelow && !o.sleepCut;
+  return takesWork(g.config, g.b, g.ctx.world.clock, o);
 }
 
 /** Has it work, or a load that has to go somewhere? */
@@ -71,7 +67,12 @@ function toTable(g: Battle, o: Otter): boolean {
   if (!mealDue(g, o)) return false;
   const food = chooseFood(g, o, o);
   if (!food) return false;
-  if (o.asleep) wake(g, o, true);
+  if (o.asleep) {
+    const { forced } = o;
+    wake(g, o, true);
+    // After the meal it goes back to bed, whatever the hour (docs/design/otters-day.md, 5.9).
+    if (forced) o.forced = o.sleepCut = true;
+  }
   drop(g, o);
   o.meal = { eater: o.id, item: food.item, from: food.from, left: 0, fresh: 1 };
   o.post = food.spot;
@@ -114,6 +115,7 @@ const ordinaryMeal = (g: Battle, o: Otter): boolean => toTable(g, o);
 function sleepy(g: Battle, o: Otter): boolean {
   if (o.activity === 'cure') return true;
   if (keepsAwake(g)) return false;
+  if (o.forced && o.sleepCut) return true;
   const { rest } = g.cfg.day;
   const duty = dutyNow(g, o);
   if (o.activity === 'overwork') return duty === 'sleep';
@@ -121,7 +123,7 @@ function sleepy(g: Battle, o: Otter): boolean {
   return o.rest <= rest.tired || (duty === 'sleep' && (o.rest < rest.bedtimeBelow || o.sleepCut));
 }
 
-const ordinarySleep = (g: Battle, o: Otter): boolean => sleepy(g, o) && toBed(g, o, false);
+const ordinarySleep = (g: Battle, o: Otter): boolean => sleepy(g, o) && toBed(g, o, o.forced && o.sleepCut);
 
 /** To bed, or down on the floor where it stands when there is none. */
 function toBed(g: Battle, o: Otter, forced: boolean): boolean {
@@ -237,7 +239,9 @@ function stirs(g: Battle, o: Otter): void {
 function stepAside(g: Battle, o: Otter): TileIndex {
   const busy = new Set(g.b.jobs.filter((j) => j.layer !== 'deck').flatMap((j) => jobTiles(g, j)));
   const here = at(g, o);
-  if (!busy.has(here) && otterFloor(g, here, 'ordered') && !offLimits(g, here)) return -1;
+  // Two that have nothing to do do not stand inside each other (docs/design/work-goods-building.md, 12.6).
+  const shared = g.b.otters.some((x) => x !== o && !x.down && x.cost === 0 && at(g, x) === here && (x.asleep || x.id < o.id));
+  if (!shared && !busy.has(here) && otterFloor(g, here, 'ordered') && !offLimits(g, here)) return -1;
   const others = claimed(g, o);
   return nearest(g, o, tilesWhere(g, (t) => g.d.outer[t] !== 1 && otterFloor(g, t, 'auto') && !busy.has(t) && !others.has(t) && !offLimits(g, t)));
 }
@@ -262,7 +266,9 @@ export function assignFuel(g: Battle): void {
   const { b, cfg } = g;
   if (g.ctx.state.combat || !fuelUrgent(g)) return;
   const able = b.otters.filter((o) => !o.down && !isCalled(g, o) && o.order < 0 && o.swapping === 0 && !fuelTrip(g, o));
-  const awake = able.filter((o) => !o.asleep && !o.care);
+  // One on rest cure is as good as asleep, even on its way to a meal (docs/design/body-rooms-care.md, 7.3).
+  const resting = (o: Otter): boolean => o.asleep || o.activity === 'cure';
+  const awake = able.filter((o) => !resting(o) && !o.care);
   const eats = (o: Otter): boolean => o.meal !== null && o.meal.left > 0;
   const tied = (o: Otter): boolean => o.carry !== null || eats(o) || isProtected(g, o);
   const never = (o: Otter): boolean => o.marks.hauling === 'never';
@@ -301,8 +307,8 @@ export function assignFuel(g: Battle): void {
   }
   const soon = skyAt(g.config, calendarTick(b, g.ctx.world.clock)).toDark <= dayTicks(g.config);
   if (!(b.fuel.ordered || b.travel.phase === 'moving' || soon) || b.otters.some((o) => fuelTrip(g, o))) return;
-  const last = (o: Otter): number => (o.forced || o.activity === 'cure' ? 1 : 0);
-  for (const o of able.filter((x) => x.asleep).sort((p, q) => last(p) - last(q) || q.rest - p.rest)) if (send([o])) return;
+  const last = (o: Otter): number => (o.forced || o.wornOut || o.activity === 'cure' ? 1 : 0);
+  for (const o of able.filter((x) => resting(x) && !x.care).sort((p, q) => last(p) - last(q) || q.rest - p.rest)) if (send([o])) return;
 }
 
 /** Lines 5 and 6 look around as often as an otter does. */

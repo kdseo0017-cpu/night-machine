@@ -10,7 +10,7 @@ import { cureOver, wake } from './needs';
 import { interrupt, outfitFor, putDownLoad } from './otters';
 import { columnOf } from './work';
 import { route } from './ways';
-import { cropProblem, otterFloor } from './placement';
+import { cancelProblem, cropProblem, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
 import { full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
@@ -39,6 +39,7 @@ type BattleCommand = Extract<
   | 'repair.order'
   | 'repair.all'
   | 'job.cancel'
+  | 'order.undo'
   | 'target.set'
   | 'device.power'
   | 'otter.mark'
@@ -63,6 +64,35 @@ function inBattle(ctx: StepContext, calm: boolean, rule: (g: Battle) => CommandR
   const g = openBattle(ctx);
   if (!g) return no('noBattle');
   return calm && g.b.raid ? no('raidActive') : rule(g);
+}
+
+/** An order that places something: undo takes its jobs back (docs/design/work-goods-building.md, 8.5). One that placed nothing changes nothing. */
+function placing(ctx: StepContext, calm: boolean, rule: (g: Battle) => CommandResult, more = false): CommandResult {
+  return inBattle(ctx, calm, (g) => {
+    const first = g.b.nextId;
+    const result = rule(g);
+    const jobs = g.b.jobs.filter((j) => j.id >= first).map((j) => j.id);
+    if (jobs.length > 0) g.b.batch = more ? { ...g.b.batch, jobs: [...g.b.batch.jobs, ...jobs] } : { jobs, crops: [] };
+    return result;
+  });
+}
+
+/** What undo would take back now: the last orders that are neither finished nor called off. */
+export function undoable(g: Board): { jobs: number[]; crops: number[] } {
+  const { batch, jobs, crops } = g.b;
+  return {
+    jobs: batch.jobs.filter((id) => jobs.some((j) => j.id === id && cancelProblem(g, j) === null)),
+    crops: batch.crops.filter((tile) => crops[String(tile)]?.sown === false),
+  };
+}
+
+function undo(g: Battle): CommandResult {
+  const { jobs, crops } = undoable(g);
+  if (jobs.length + crops.length === 0) return no('nothingToUndo');
+  for (const id of jobs) cancelJob(g, id);
+  if (crops.length > 0) clearCrops(g, crops);
+  g.b.batch = { jobs: [], crops: [] };
+  return OK;
 }
 
 /** Only an otter called to fight goes where the player clicks [director]: armed by hand, or by the lever. */
@@ -99,7 +129,8 @@ function armOtter(g: Battle, id: number, on: boolean): CommandResult {
   if (o.down) return no('otterDown');
   if (o.armed === on) return no('unchanged');
   o.armed = on;
-  o.order = -1;
+  // One that is released finishes the walk it was sent on, as when the lever goes up [director].
+  if (on || o.order === at(g, o)) o.order = -1;
   // With the lever down it wears its gear anyway.
   if (!g.b.leverDown) interrupt(g, o);
   return OK;
@@ -212,7 +243,12 @@ function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
     // It gets up as the one it was: rest cure leaves no memory of a good sleep.
     if (cure && o.asleep && !o.down) wake(g, o, true);
     o.activity = activity;
-    if (activity !== 'overwork') o.wornOut = false;
+    // It is told at once what overwork will do to one that is spent already.
+    if (activity === 'overwork' && o.exhaustion >= g.cfg.day.exhaustion.noticeFrom) o.told = o.told.filter((x) => x !== 'overwork');
+    if (activity !== 'overwork' && o.wornOut) {
+      o.wornOut = false;
+      if (o.rest > 0) o.forced = false;
+    }
     if (cure && !o.down) {
       if (o.bed >= 0 && !o.care) o.bed = -1;
       // Rest cure takes it off its work, but it brings a load to its place first.
@@ -223,10 +259,10 @@ function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
   return OK;
 }
 
-function markCrops(g: Battle, tiles: readonly number[], def: string): CommandResult {
+function markCrops(g: Battle, tiles: readonly number[], def: string, more: boolean): CommandResult {
   if (!Object.prototype.hasOwnProperty.call(g.cfg.day.crops, def)) return no('unknownDef');
   let why: string | null = null;
-  let done = false;
+  const done: number[] = [];
   for (const tile of tiles) {
     const problem = cropProblem(g, tile);
     if (problem) {
@@ -234,9 +270,10 @@ function markCrops(g: Battle, tiles: readonly number[], def: string): CommandRes
       continue;
     }
     g.b.crops[String(tile)] = { def, sown: false, grown: 0, work: 0 };
-    done = true;
+    done.push(tile);
   }
-  if (!done) return no(why ?? 'notDeck');
+  if (done.length === 0) return no(why ?? 'notDeck');
+  g.b.batch = { jobs: [], crops: more ? [...g.b.batch.crops, ...done] : done };
   g.b.objectsRev++;
   return OK;
 }
@@ -292,15 +329,15 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     });
   },
   'build.place': (ctx, cmd) =>
-    typeof cmd.def !== 'string' || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean' ? BAD : inBattle(ctx, true, (g) => orderBuild(g, cmd.def, cmd.tile, cmd.turned)),
-  'mount.move': (ctx, cmd) => (!isInt(cmd.from) || !isInt(cmd.to) ? BAD : inBattle(ctx, true, (g) => orderMountMove(g, cmd.from, cmd.to))),
+    typeof cmd.def !== 'string' || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean' ? BAD : placing(ctx, true, (g) => orderBuild(g, cmd.def, cmd.tile, cmd.turned), cmd.more === true),
+  'mount.move': (ctx, cmd) => (!isInt(cmd.from) || !isInt(cmd.to) ? BAD : placing(ctx, true, (g) => orderMountMove(g, cmd.from, cmd.to))),
   'object.move': (ctx, cmd) =>
     !isInt(cmd.object) || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean'
       ? BAD
-      : inBattle(ctx, true, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned)),
-  'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : inBattle(ctx, true, (g) => orderDemolish(g, cmd.tile))),
-  'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : inBattle(ctx, false, (g) => orderRepair(g, cmd.tile))),
-  'repair.all': (ctx) => inBattle(ctx, false, orderRepairAll),
+      : placing(ctx, true, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned)),
+  'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, true, (g) => orderDemolish(g, cmd.tile))),
+  'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, false, (g) => orderRepair(g, cmd.tile))),
+  'repair.all': (ctx) => placing(ctx, false, orderRepairAll),
   'target.set': (ctx, cmd) =>
     typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 0 || typeof cmd.noLimit !== 'boolean' ? BAD : inBattle(ctx, false, (g) => setTarget(g, cmd.item, cmd.amount, cmd.noLimit)),
   'device.power': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, false, (g) => switchDevice(g, cmd.object, cmd.on))),
@@ -316,9 +353,11 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
           const why = orderHelp(g, cmd.otter, cmd.patient);
           return why ? no(why) : OK;
         }),
-  'crop.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.def !== 'string' ? BAD : inBattle(ctx, false, (g) => markCrops(g, cmd.tiles, cmd.def))),
+  'crop.mark': (ctx, cmd) => 
+    !tilesOk(cmd.tiles) || typeof cmd.def !== 'string' || (cmd.more !== undefined && typeof cmd.more !== 'boolean') ? BAD : inBattle(ctx, false, (g) => markCrops(g, cmd.tiles, cmd.def, cmd.more === true)),
   'crop.clear': (ctx, cmd) => (!tilesOk(cmd.tiles) ? BAD : inBattle(ctx, false, (g) => clearCrops(g, cmd.tiles))),
   'crop.limit': (ctx, cmd) => (!isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, false, (g) => setCropLimit(g, cmd.amount))),
-  'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : inBattle(ctx, true, (g) => placeModule(g, cmd.tile))),
+  'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, true, (g) => placeModule(g, cmd.tile))),
+  'order.undo': (ctx) => inBattle(ctx, false, undo),
   'job.cancel': (ctx, cmd) => (!isInt(cmd.job) ? BAD : inBattle(ctx, false, (g) => cancelJob(g, cmd.job))),
 };

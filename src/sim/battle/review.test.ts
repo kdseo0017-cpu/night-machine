@@ -5,6 +5,7 @@ import { COLUMNS, type Column, type Mark } from '../../config';
 import type { Otter } from './types';
 import { readBattle } from './battle';
 import { cropGoal } from './food';
+import { room } from './goods';
 import { moduleTiles } from './placement';
 import { CORNERS, bench, disarm, eventsOf, give, have, objectOf, putBuilding, putObject, stageRaid, type Bench } from './testHelpers';
 
@@ -216,5 +217,33 @@ describe('the switches', () => {
     o.rest = 100;
     t.step({ type: 'otter.activity', otter: o.id, activity: 'normal' });
     expect(o.memories.map((m) => m.id)).not.toContain(D.sleep.good);
+  });
+});
+
+describe('a full machine', () => {
+  it('a harvest that finds the first module full goes to the second one, over no tile', () => {
+    const t = joined([...CORNERS.objects.filter((o) => o.def !== 'drill')]);
+    const [a] = t.b.otters as [Otter];
+    only(t, {});
+    // The door between the modules goes again, so the open module cannot be walked to.
+    t.world.state.map.base[String(t.at(4, 0))] = { ...t.world.state.map.base[String(t.at(3, 0))]! };
+    t.world.state.map.rev++;
+    const plot = t.at(6, 3);
+    t.step({ type: 'crop.mark', def: 'mushroom', tiles: [plot] });
+    const crop = t.b.crops[String(plot)]!;
+    Object.assign(crop, { sown: true, grown: D.crops.mushroom!.hours });
+    only(t, { growing: 'normal' }, [a]);
+    t.until(() => crop.work > 0, HOUR);
+    // While the otter reaps, everything else fills up: one mushroom's room is left on the tile.
+    for (let y = 1; y < 8; y++) {
+      for (let x = 1; x < 8; x++) {
+        const tile = t.at(x, y);
+        const free = room(readBattle(t.sim, t.world)!, { at: 'tile', id: tile }, 'stone');
+        if (free > 0) give(t, { tile }, 'stone', free);
+      }
+    }
+    t.until(() => !crop.sown, HOUR);
+    expect(t.b.stock[String(plot)]?.mushroom ?? 0).toBe(0);
+    expect(have(t, 'mushroom')).toBe(D.crops.mushroom!.yield);
   });
 });

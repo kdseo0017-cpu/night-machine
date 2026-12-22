@@ -80,11 +80,11 @@ export interface Reach {
   of(tile: TileIndex): number;
 }
 
-export function reachOf(g: Board, o: Otter): Reach {
+export function reachOf(g: Board, o: Otter, mode: PathMode = 'auto'): Reach {
   const { x, y, w, h } = g.d.box;
   const { width } = g.d;
   const cost = new Int32Array(w * h).fill(FAR);
-  const may = passes(g, o, 'auto');
+  const may = passes(g, o, mode);
   const known = new Int8Array(w * h);
   const open = (lx: number, ly: number): boolean => {
     if (lx < 0 || ly < 0 || lx >= w || ly >= h) return false;

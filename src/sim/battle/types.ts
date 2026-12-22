@@ -362,7 +362,7 @@ export interface BattleState {
   /** Last trip from rack to rack: of any kind, and by item. */
   shifted: { any: number; items: Record<string, number> };
   /** The word about food was given: for less than a day, and for not lasting to the light. */
-  foodTold: { crisis: boolean; short: boolean };
+  foodTold: { crisis: boolean; short: '' | 'soon' | 'dark' };
   /** Books: every piece that ever came to be, and every piece used up. What exists is the difference. */
   made: Goods;
   used: Goods;
@@ -409,6 +409,8 @@ export interface BattleState {
   /** What otters in combat gear do without an order of their own. */
   stance: 'post' | 'inside';
   jobs: Job[];
+  /** The last orders placed, for undo: ids of their jobs and tiles marked for crops. */
+  batch: { jobs: number[]; crops: TileIndex[] };
   shells: Shell[];
   /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
   aiming: Record<string, TurretAim>;

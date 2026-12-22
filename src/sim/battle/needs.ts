@@ -127,6 +127,7 @@ export function wake(g: Battle, o: Otter, cut: boolean): void {
   o.asleep = false;
   o.lookAt = g.tick;
   if (!lay) return;
+  o.forced = false;
   o.sleepCut = cut && dutyNow(g, o) === 'sleep';
   const { sleep, rooms } = g.cfg.day;
   let memory = '';
@@ -150,6 +151,7 @@ export function goDown(g: Battle, o: Otter): void {
   putDownLoad(g, o);
   if (o.care) endCare(g, o);
   if (!o.asleep) o.bed = -1;
+  else if (o.bed < 0) remember(g, o, g.cfg.day.sleep.floor);
   o.down = true;
   o.asleep = false;
   leaveMeal(g, o);
@@ -189,6 +191,11 @@ export function mayGetUp(g: Board, o: Otter): boolean {
 export function mend(g: Battle): void {
   for (const o of g.b.otters) {
     if (!o.down) continue;
+    // Its gear is back in the rack at once, wherever it lies (docs/design/body-rooms-care.md, 10.3).
+    if (o.outfit === 'gear' && !g.b.leverDown) {
+      o.outfit = 'work';
+      g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
+    }
     if (o.mending > 0 && !g.b.raid) {
       o.mending--;
       if (o.mending === 0) o.hp = g.cfg.otter.hp * g.cfg.otter.recoveredShare;
@@ -228,10 +235,11 @@ export function runNeeds(g: Battle): void {
 
     o.memories = o.memories.filter((m) => m.until > now);
     const duty = dutyOf(config, now, o);
-    if (duty !== 'sleep') o.sleepCut = false;
+    // Forced sleep that a meal has cut goes on by day as well.
+    if (duty !== 'sleep' && !o.forced) o.sleepCut = false;
     // Worn out: it went too far, or its short night did not bring it back.
     if (o.activity !== 'overwork') o.wornOut = false;
-    else if (o.exhaustion >= day.exhaustion.wornOutFrom || (o.asleep && duty !== 'sleep' && o.exhaustion >= day.exhaustion.restedBelow)) o.wornOut = true;
+    else if (o.exhaustion >= day.exhaustion.wornOutFrom || (duty !== 'sleep' && (o.asleep || dutyOf(config, now - 1, o) === 'sleep') && o.exhaustion >= day.exhaustion.restedBelow)) o.wornOut = true;
     else if (o.exhaustion < day.exhaustion.restedBelow) o.wornOut = false;
 
     if (o.activity === 'cure' && cureOver(o) && !o.down && !o.meal && !o.care && o.order < 0) endCure(g, o);

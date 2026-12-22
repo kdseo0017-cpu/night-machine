@@ -83,7 +83,7 @@ export type GameCommand =
    * Plan a building, a device, a rack or a firing step; otters carry what it costs to the site. Rejects: raidActive,
    * unknownDef, notBuildable, notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay.
    */
-  | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean }
+  | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean; /** One stroke of the mouse with the one before it. */ more?: boolean }
   /** Move a turret to another wall, free of charge. Rejects: raidActive, noMount, wrecked, jobHere, and as build.place. */
   | { type: 'mount.move'; from: TileIndex; to: TileIndex }
   /** Move a piece of furniture, with what is in it. Rejects: raidActive, noObject, notMovable, jobHere, occupied, notDeck, sealsWay, noSwapSpot. */
@@ -99,6 +99,8 @@ export type GameCommand =
   | { type: 'repair.all' }
   /** Give up a job; what was brought to it is put down around it. Rejects: noJob, sealsWay. */
   | { type: 'job.cancel'; job: number }
+  /** Takes back the last batch of orders placed, as far as it is not finished. */
+  | { type: 'order.undo' }
   /** Choose what a device makes. Rejects: noObject, unknownItem, unchanged. */
   | { type: 'device.make'; object: number; item: string }
   /** A device that stops when there is enough of its product: how much is enough. Rejects: noObject, unchanged. */
@@ -119,7 +121,8 @@ export type GameCommand =
   /** Send an otter to help one that is down: it carries it to a bed, past doors and monsters. Rejects: noOtter, otterDown, notDown, noBed, unreachable. */
   | { type: 'otter.help'; otter: number; patient: number }
   /** Mark tiles for a crop, those that can take it. Rejects: unknownDef, and as the first tile when none can: notDeck, occupied, edge. */
-  | { type: 'crop.mark'; tiles: TileIndex[]; def: string }
+  /** `more` = goes on with the stroke of the command before, so undo takes both back together. */
+  | { type: 'crop.mark'; tiles: TileIndex[]; def: string; more?: boolean }
   /** Give crop tiles up, with what grows on them. Rejects: noCrop. */
   | { type: 'crop.clear'; tiles: TileIndex[] }
   /** Raw crops wanted aboard; -1 = by the number of otters. Rejects: badAmount, unchanged. */
@@ -202,7 +205,7 @@ export type GameEventBody =
   | { type: 'otter.woke'; otter: number; memory: string }
   | { type: 'food.spoiled'; item: string; amount: number }
   /** Food will not last until the light. */
-  | { type: 'food.short' }
+  | { type: 'food.short'; dark: boolean }
   | { type: 'crop.done'; tile: TileIndex; def: string; harvested: boolean }
   /** A module was joined; hours of running on the fuel in the generator before and after. */
   | { type: 'module.joined'; before: number; after: number }

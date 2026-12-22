@@ -192,6 +192,8 @@ describe('the stove', () => {
     // The room does not change the dish, only the pace of the cook.
     expect(pieceTicks(board(k), device, 'fineMeal')).toBe(outside);
     const pace = (x: Bench): number => {
+      // Nobody takes the place over from somebody who only helps out.
+      for (const o of x.b.otters) o.marks.cooking = 'normal';
       const stove = objectOf(x, 'stove');
       x.until(() => stove.progress > 0, 2 * HOUR);
       x.run(5);

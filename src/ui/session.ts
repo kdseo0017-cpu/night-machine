@@ -158,7 +158,8 @@ export class Session {
       const now = this.tick();
       events.push(...now);
       if (this.playback) continue;
-      if (now.some((e) => SLOWS.has(e.type)) && this.speed > 1) {
+      // Food that will not last is told quietly the day before; only in the dark does it slow the game.
+      if (now.some((e) => SLOWS.has(e.type) && !(e.type === 'food.short' && !e.dark)) && this.speed > 1) {
         this.speed = 1;
         this.owed = Math.min(this.owed, 1);
       }

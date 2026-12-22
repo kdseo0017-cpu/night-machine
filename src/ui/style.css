@@ -256,21 +256,28 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .opens:hover { background: var(--over); }
 #foods { gap: 3px; }
 #foods .good b { min-width: 0; }
+.sign20 { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
+.toTable { padding: 3px 9px; font-size: 12.5px; border-color: var(--orange); }
+.choice .why { display: flex; flex: 1; }
+.choice .why button { flex: 1; pointer-events: none; }
 .warn { color: #ffd23e; }
 #chips { display: grid; gap: 5px; }
 #chips:empty { display: none; }
 .chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 10px; border-radius: 7px; line-height: 1.3; font-size: 13px; background: #2b2f34; border: 1px solid #59616b; pointer-events: auto; }
 .chip[data-chip] { cursor: pointer; }
 .chip.red { background: #5e1d16; border-color: var(--red); color: #ffe3de; }
-.chip.pale { background: #4a2a26; border-color: #e58d80; color: #ffd6cf; }
 .chip.yellow { background: #423716; border-color: #d9b13b; color: #ffeab0; }
 .chip.green { background: #17382a; border-color: #46a878; color: #c9f5dd; }
 .chip button { padding: 0 3px; font-size: 11px; line-height: 16px; background: transparent; border: 0; color: inherit; }
-#crew .mood { font-style: normal; font-size: 12.5px; margin-left: 7px; font-variant-numeric: tabular-nums; }
+#crew .mood { font-style: normal; font-size: 12.5px; margin-left: 7px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#crew .mood svg { width: 16px; height: 16px; margin-right: 3px; vertical-align: -3px; }
+#crew .mood.worst { animation: worst 1s infinite alternate ease-in-out; }
+@keyframes worst { to { opacity: 0.35; } }
+#crew .lack { color: #ff9d92; white-space: normal; }
 #openTable { width: 100%; background: var(--panel); }
 #openTable.on { background: #3a2c1b; }
 
-#info { width: 262px; overflow-y: auto; scrollbar-width: thin; }
+#info { width: 312px; overflow-y: auto; scrollbar-width: thin; }
 .why { font-size: 12.5px; }
 .why td { padding: 1px 6px 1px 0; border: 0; text-align: left; white-space: normal; }
 .why td:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
@@ -278,7 +285,8 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .choice { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 6px; }
 .choice .row { gap: 4px; }
 .target { display: grid; gap: 5px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px; background: #171c21; }
-.target .keep { display: flex; align-items: baseline; justify-content: space-between; }
+.target .keep { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; }
+.target .keep span { white-space: nowrap; }
 #info .target p { font-size: 12.5px; }
 
 #table { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); padding: 16px 20px; z-index: 7; background: rgba(15, 19, 24, 0.98); display: grid; gap: 10px; }
@@ -309,16 +317,16 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .save .go { padding: 7px 16px; }
 
 #bar .read { padding-right: 6px; white-space: nowrap; }
-#info { gap: 6px; max-height: calc(100% - 400px); }
+#info { gap: 6px; max-height: calc(100% - 392px); }
 #info .needs { display: grid; gap: 6px; }
 #info .needs .meter { grid-template-columns: 62px 1fr auto; align-items: center; }
 #info .needs .meter > div { grid-column: 2; grid-row: 1; }
 #info .needs .meter > em { grid-column: 3; min-width: 32px; text-align: right; }
 .choice .row button, #info .row button { padding: 3px 4px; }
 .target { padding: 6px 8px; }
-.target .steps { display: grid; grid-template-columns: repeat(2, auto) minmax(0, 1fr) repeat(2, auto) auto; gap: 3px; align-items: center; }
+.target .steps { display: grid; grid-template-columns: repeat(2, auto) minmax(38px, 1fr) repeat(2, auto) auto; gap: 3px; align-items: center; }
 .target .steps b { font-size: 18px; text-align: center; font-variant-numeric: tabular-nums; }
-.target .steps button { padding: 3px 6px; }
+.target .steps button { padding: 3px 5px; font-size: 12.5px; }
 @media (max-width: 1500px) {
   #goods { gap: 4px; }
   #goods .label { display: none; }

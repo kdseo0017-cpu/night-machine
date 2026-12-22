@@ -392,7 +392,15 @@ for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
 }
 
 addEventListener('keydown', (e) => {
-  if (!started) {
+  if (e.code === 'Escape' && !e.repeat) {
+    // The windows over the title close with it too.
+    if (!byId('fresh').hidden) return byId('freshNo').click();
+    if (!byId('loads').hidden) return byId('loadsBack').click();
+  }
+  if (!started) return;
+  if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey) && !e.repeat && !e.shiftKey) {
+    e.preventDefault();
+    session.send({ type: 'order.undo' });
     return;
   }
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -417,8 +425,7 @@ addEventListener('keydown', (e) => {
       controls.turnCarried();
       break;
     case 'Escape':
-      if (!byId('loads').hidden) byId('loadsBack').click();
-      else if (!byId('menu').hidden) closeMenu();
+      if (!byId('menu').hidden) closeMenu();
       else if (hud.tableOpen) openTable(false);
       else if (!controls.drop()) hud.shut();
       break;
@@ -454,7 +461,8 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.button !== 1) return;
   canvas.setPointerCapture(e.pointerId);
   const free = e.button === 0 && controls.tool.kind === 'hand' && !session.playback && !controls.otterAt(session, at.x, at.y);
-  const painting = e.button === 0 && controls.tool.kind === 'crop' && !session.playback;
+  const painting = e.button === 0 && controls.draws(session.board()) && !session.playback;
+  controls.startStroke();
   if (painting) controls.use(session, at.x, at.y);
   Object.assign(press, { painting, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(session.board(), controls.hover) : null });
 });
@@ -562,7 +570,7 @@ function frame(now: number): void {
   for (const e of events) {
     if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
     if (e.type === 'raid.stuck') console.error(`raid ${e.raid} got stuck and was ended`, JSON.stringify(e.monsters));
-    if (!session.playback) notes.hear(e, session.board());
+    if (!session.playback) notes.hear(e, session.board(), session.world.clock.colonyTick);
     react(e.type, e.type === 'era.light' ? e.survived : 0);
   }
   if (started && !session.playback) saveDue();

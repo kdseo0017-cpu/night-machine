@@ -78,6 +78,8 @@ export interface WeaponDef {
 
 /** Something that stands on deck tiles without being a wall: furniture, the rack, firing steps, the heart. */
 export interface DeckObjectDef {
+  /** Damage it takes before it is wrecked. Nothing strikes machines yet, so only the design's own number stands here; 0 = none is given. */
+  hp: number;
   /** Footprint in tiles before turning. */
   w: number;
   h: number;
@@ -322,6 +324,7 @@ const FURNITURE = {
   firingStep: false,
   gearRack: false,
   bed: false,
+  hp: 0,
   rackVolume: 0,
   coolDraw: 0,
   roomTag: '',
@@ -472,6 +475,7 @@ export const battleNumbers: BattleConfig = {
       buildable: true,
       cost: { steel: 36 }, // 30 steel and two components that count as 3
       buildSeconds: 30,
+      hp: 150, // docs/design/otters-day.md, 12.6
       roomTag: 'stove',
       device: {
         runs: 'always',

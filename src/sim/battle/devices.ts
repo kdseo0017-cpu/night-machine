@@ -4,17 +4,17 @@
  * (docs/design/power-research-craft-skills.md, 1 to 5).
  */
 import type { BattleConfig, DeviceDef } from '../../config';
-import { at, type Battle, type Board } from './battle';
+import { at, nobodyMay, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, hourTicks, skyAt } from './calendar';
 import { objectDef, roomAt } from './derive';
 import { wanted } from './food';
-import { amountOf, atHand, change, hauls, objectBusy, putDown, total } from './goods';
+import { amountOf, atHand, change, fits, hauls, objectBusy, putDown, total } from './goods';
 import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import type { DeckObject, Otter } from './types';
 
 /** Why a device works or stands still. */
-export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'notMoving' | 'beingMoved' | 'noInput' | 'noRoom' | 'enough' | 'noOtter' | 'noPower';
+export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'notMoving' | 'beingMoved' | 'noInput' | 'noRoom' | 'enough' | 'noOtter' | 'nobody' | 'noPower';
 
 /**
  * Volume of a kind that a device has made and nobody has fetched. Each kind has the tray to itself, so that ore without
@@ -77,6 +77,8 @@ export function readiness(g: Board, o: DeckObject): DeviceStatus {
   const next = nextPiece(g, o);
   if (next.why === 'enough') return 'enough';
   if (device.outVolume > 0 && device.outVolume - trayVolume(g.cfg, device, o) < (g.cfg.items[o.makes]?.volume ?? 0)) return 'noRoom';
+  // A dish is laid down at once, so there has to be a place for it somewhere.
+  if (device.recipes && next.item && !fits(g, next.item, 1)) return 'noRoom';
   const input = inputOf(device, next.item);
   return next.why === 'noInput' || (input && amountOf(o.holds, input.item) < input.per) ? 'noInput' : 'working';
 }
@@ -101,8 +103,9 @@ export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   const { device } = objectDef(g.cfg, o);
   if (!device || (status !== 'working' && status !== 'noInput')) return status;
   if (device.draw > 0 && !homePower(g, o).powered.has(o.id)) return 'noPower';
-  if (status === 'noInput') return nextPiece(g, o).why !== null ? 'noInput' : 'noOtter';
-  return device.crewed && !g.b.otters.some((x) => x.device === o.id && atWork(g, x)) ? 'noOtter' : 'working';
+  if (status === 'noInput' && nextPiece(g, o).why !== null) return 'noInput';
+  if (status === 'working' && (!device.crewed || g.b.otters.some((x) => x.device === o.id && atWork(g, x)))) return 'working';
+  return device.column !== '' && nobodyMay(g, device.column) ? 'nobody' : 'noOtter';
 }
 
 export interface HomePower {
@@ -155,6 +158,21 @@ export function homePower(g: Board, asking?: DeckObject): HomePower {
   out.share = out.demand === 0 ? (left > 0 ? 1 : 0) : Math.min(1, left / out.demand);
   for (const x of running) out.powered.add(x.id);
   return out;
+}
+
+/**
+ * The home power line (docs/design/power-research-craft-skills.md, 2.12): the share the machines get, those counted
+ * that go without, whether a freezer rack with food is off, and what is left for the machines while driving.
+ */
+export function homeLine(g: Board): { share: number; draw: number; warm: boolean; driving: number } {
+  const { cfg, b } = g;
+  const { cooled, cooling, engine, demand, powered } = homePower(g);
+  const off = b.leverDown ? [] : b.objects.filter((o) => !powered.has(o.id) && (objectDef(cfg, o).device?.draw ?? 0) > 0 && deviceStatus(g, o) === 'noPower');
+  const draw = off.reduce((sum, o) => sum + (objectDef(cfg, o).device?.draw ?? 0), demand);
+  const left = Math.max(0, cfg.power.output - engine - cooling);
+  const warm = b.objects.some((o) => objectDef(cfg, o).coolDraw > 0 && !cooled.has(o.id) && Object.values(b.stock[String(o.tile)] ?? {}).some((n) => n > 0));
+  const racks = b.objects.reduce((sum, o) => sum + objectDef(cfg, o).coolDraw, 0);
+  return { share: draw === 0 || b.leverDown ? 1 : Math.min(1, left / draw), draw, warm, driving: Math.max(0, cfg.power.output - cfg.travel.engineDraw - racks) };
 }
 
 /** One tick of every device that runs. */
@@ -288,6 +306,11 @@ export function updateFuelMarks(g: Battle): void {
 /** Is there fuel to fetch, or on its way? */
 export function fuelAtHand(g: Board): boolean {
   return fuelComing(g) > 0 || atHand(g, g.cfg.fuel.item) > 0;
+}
+
+/** Fuel is urgent while the machine runs, and everybody is called to fight (docs/design/work-goods-building.md, 3.8). */
+export function fuelNobody(g: Board): boolean {
+  return g.b.travel.phase === 'moving' && fuelUrgent(g) && g.b.otters.every((o) => o.down || g.b.leverDown || o.armed);
 }
 
 /**

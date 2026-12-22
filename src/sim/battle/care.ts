@@ -26,8 +26,8 @@ export interface FreeBed {
  * The bed for an otter, reached by `walker`. The healthy like a bedroom; a patient lies elsewhere if it can, since it
  * gains nothing there and would keep others from it.
  */
-export function findBed(g: Board, walker: Otter, patient: boolean): FreeBed | null {
-  const reach = reachOf(g, walker);
+export function findBed(g: Board, walker: Otter, patient: boolean, mode: PathMode = 'auto'): FreeBed | null {
+  const reach = reachOf(g, walker, mode);
   let best: { bed: DeckObject; tile: TileIndex; rank: number; cost: number } | null = null;
   for (const bed of g.b.objects) {
     const def = objectDef(g.cfg, bed);
@@ -42,10 +42,10 @@ export function findBed(g: Board, walker: Otter, patient: boolean): FreeBed | nu
 }
 
 /** The tile of its bed an otter is heading for, or -1 when the bed is gone. */
-export function bedTile(g: Board, walker: Otter, bedId: number): TileIndex {
+export function bedTile(g: Board, walker: Otter, bedId: number, mode: PathMode = 'auto'): TileIndex {
   const bed = g.d.objects.get(bedId);
   if (!bed) return -1;
-  return closest(reachOf(g, walker), footprint(objectDef(g.cfg, bed), bed.tile, bed.turned, g.d.width), () => true)?.tile ?? -1;
+  return closest(reachOf(g, walker, mode), footprint(objectDef(g.cfg, bed), bed.tile, bed.turned, g.d.width), () => true)?.tile ?? -1;
 }
 
 /** Ticks until one that was beaten down is on its feet: quicker in a bed. */
@@ -114,6 +114,39 @@ export function fuelTrip(g: Board, o: Otter): boolean {
   return to !== undefined && objectDef(g.cfg, to).fuelStore;
 }
 
+/** What keeps a patient from being helped, for its card (docs/design/body-rooms-care.md, 6.7, 6.8 and 18.3). Empty = nothing, or it is being helped. */
+export type CareLack = 'alone' | 'monsters' | 'gear' | 'locked' | 'noWay' | 'asleep' | 'noBed' | 'noFood' | 'nobody';
+
+export function careLacks(g: Board, patient: Otter): CareLack[] {
+  const { b, cfg } = g;
+  const bed = patient.bed < 0;
+  const food = patient.hunger < cfg.day.hunger.feedBelow;
+  if ((!bed && !food) || helperOf(g, patient)) return [];
+  const crew = b.otters.filter((o) => !o.down);
+  if (crew.length === 0) return ['alone'];
+  if (danger(g).has(at(g, patient))) return ['monsters'];
+  // Carrying is possible in combat gear while no raid is on, feeding never.
+  const dressed = crew.filter((o) => !isCalled(g, o) && o.outfit === 'work');
+  if (dressed.length === 0 && (food || b.raid)) return ['gear'];
+  const near = (food ? dressed : crew).filter((o) => reachOf(g, o).of(at(g, patient)) < FAR);
+  if (near.length === 0) return [Object.values(g.map.base).some((x) => x.door?.locked && !x.wrecked) ? 'locked' : 'noWay'];
+  if (near.every((o) => o.asleep && o.activity !== 'cure')) return ['asleep'];
+  const out: CareLack[] = [];
+  if (bed && !near.some((o) => findBed(g, o, true))) out.push('noBed');
+  if (food && !near.some((o) => chooseFood(g, o, patient))) out.push('noFood');
+  return out.length > 0 ? out : ['nobody'];
+}
+
+/** How far one that is down has come, 0 to 1: the one of its troubles that is further from its limit (18.1). */
+export function recovery(g: Board, o: Otter): number {
+  const { malnutrition, exhaustion } = g.cfg.day;
+  const all = [1];
+  if (o.malnutrition >= malnutrition.upBelow) all.push((1 - o.malnutrition) / (1 - malnutrition.upBelow));
+  if (o.exhaustion >= exhaustion.restedBelow) all.push((1 - o.exhaustion) / (1 - exhaustion.restedBelow));
+  if (o.hp <= 0) all.push(o.mending > 0 ? 1 - o.mending / mendTicks(g, o) : 0);
+  return Math.max(0, Math.min(...all));
+}
+
 /** Lets go of whatever an otter does, for something that comes before it. What it carries is put down. */
 function free(g: Battle, o: Otter): void {
   leaveWork(g, o);
@@ -125,34 +158,53 @@ function free(g: Battle, o: Otter): void {
   o.bed = -1;
 }
 
-/** Sends a helper to everybody who is down and needs one. Whoever has something in its paws brings it to its place first. */
+/**
+ * Sends a helper to everybody who is down and needs one: carrying comes before feeding (3.1), and within a step the
+ * patients come in crew order. Whoever has something in its paws brings it to its place first.
+ */
 export function assignCare(g: Battle): void {
   const { b, cfg } = g;
   if (g.ctx.state.combat) return;
-  for (const patient of b.otters) {
-    if (!patient.down || helperOf(g, patient)) continue;
-    if (patient.bed < 0 && b.objects.some((x) => objectDef(cfg, x).bed)) {
-      const helper = pickHelper(g, patient, 'carry');
-      if (helper && !busyHands(helper)) {
-        const found = findBed(g, helper, true);
-        if (found && carryWay(g, helper, patient, found.tile, false)) {
-          free(g, helper);
-          helper.bed = found.bed.id;
-          helper.care = { kind: 'carry', patient: patient.id, holding: false, ordered: false };
-          continue;
-        }
-      } else if (helper) continue;
+  const waiting = b.otters.filter((o) => o.down && !helperOf(g, o));
+  if (waiting.length === 0) return;
+  // For these a helper is on its way in a moment.
+  const promised = new Set<Otter>();
+  const beds = b.objects.some((x) => objectDef(cfg, x).bed);
+  for (const patient of waiting) {
+    if (patient.bed >= 0 || !beds) continue;
+    const helper = pickHelper(g, patient, 'carry');
+    if (!helper) continue;
+    if (busyHands(helper)) {
+      promised.add(patient);
+      continue;
     }
-    if (patient.hunger >= cfg.day.hunger.feedBelow) continue;
+    const found = findBed(g, helper, true);
+    if (!found || !carryWay(g, helper, patient, found.tile, false)) continue;
+    free(g, helper);
+    helper.bed = found.bed.id;
+    helper.care = { kind: 'carry', patient: patient.id, holding: false, ordered: false };
+  }
+  for (const patient of waiting) {
+    if (promised.has(patient) || helperOf(g, patient) || patient.hunger >= cfg.day.hunger.feedBelow) continue;
     const helper = pickHelper(g, patient, 'feed');
     if (!helper || busyHands(helper)) continue;
     const food = chooseFood(g, helper, patient);
-    if (!food) continue;
+    if (!food || !feedWay(g, helper, patient, food.spot)) continue;
     free(g, helper);
     helper.care = { kind: 'feed', patient: patient.id, holding: false, ordered: false };
     helper.meal = { eater: patient.id, item: food.item, from: food.from, left: 0, fresh: 1 };
     helper.post = food.spot;
   }
+}
+
+/** Is the way to the food and on to the patient free of monsters (4.7)? */
+function feedWay(g: Battle, helper: Otter, patient: Otter, food: TileIndex): boolean {
+  if (g.b.monsters.length === 0) return true;
+  const avoid = danger(g);
+  const there = at(g, patient);
+  if (avoid.has(there) || avoid.has(food) || route(g, helper, [food], 'auto', avoid) === null) return false;
+  const beside = FOUR.map(([dx, dy]) => there + dy * g.d.width + dx).filter((t) => !avoid.has(t));
+  return route(g, { ...helper, x: food % g.d.width, y: Math.floor(food / g.d.width) }, [there, ...beside], 'auto', avoid) !== null;
 }
 
 function busyHands(o: Otter): boolean {
@@ -175,7 +227,8 @@ export function orderHelp(g: Battle, id: number, patientId: number): string | nu
   if (o.down) return 'otterDown';
   if (!patient.down) return 'notDown';
   if (patient.bed >= 0) return 'inBed';
-  const found = findBed(g, o, true);
+  // An order goes through locked doors, there and back [director].
+  const found = findBed(g, o, true, 'ordered');
   if (!found) return 'noBed';
   if (!carryWay(g, o, patient, found.tile, true)) return 'unreachable';
   const before = helperOf(g, patient);
@@ -235,11 +288,11 @@ export function runCare(g: Battle, o: Otter): void {
       care.holding = true;
       patient.bed = -1;
     }
-    let tile = bedTile(g, o, o.bed);
+    let tile = bedTile(g, o, o.bed, mode);
     if (tile < 0) {
       // The bed is gone or cut off: another one, or the patient is laid down here.
       o.bed = -1;
-      const other = findBed(g, o, true);
+      const other = findBed(g, o, true, mode);
       if (!other) return endCare(g, o);
       o.bed = other.bed.id;
       tile = other.tile;
@@ -261,9 +314,11 @@ export function runCare(g: Battle, o: Otter): void {
     meal.from = -1;
     o.post = -1;
   }
+  if (avoid?.has(at(g, patient))) return endCare(g, o);
   const others = claimed(g, o);
   const beside = FOUR.map(([dx, dy]) => at(g, patient) + dy * g.d.width + dx).filter((t) => !others.has(t));
   if (!goTo([at(g, patient), ...beside])) return;
+  if (avoid?.has(at(g, o))) return endCare(g, o);
   halt(o);
   if (meal.left === 0) meal.left = ticks(g.config, g.cfg.day.hunger.biteSeconds);
   meal.left--;

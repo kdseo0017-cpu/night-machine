@@ -3,12 +3,13 @@
  * (src/sim/battle/work.ts) and is put down around it when the job is given up. Work is done only with the lever up, by
  * otters in work clothes; during a raid only repairs go on.
  */
-import type { CommandResult } from '../../core/types';
+import type { Clock, CommandResult } from '../../core/types';
 import { placeBuilding, removeBuilding, repairTile } from '../map/edit';
 import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import type { BattleConfig } from '../../config';
-import { edited, halt, ticks, touches, type Battle, type Board } from './battle';
+import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from './battle';
+import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
 import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, rubbleUnder, shutsIn } from './placement';
@@ -265,13 +266,22 @@ export function onHull(g: Board, j: Job): boolean {
 }
 
 /** Why nobody works on a job yet; null = somebody does, or could any moment. */
-export function jobWaits(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | 'nobody' | 'noGoods' | 'noWay' | null {
+export function jobWaits(g: Board, j: Job, clock: Clock): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | 'nobody' | 'noGoods' | 'noWay' | 'hours' | 'lever' | null {
   if (j.otter >= 0) return null;
+  // With the lever down nobody builds.
+  if (g.b.leverDown) return g.b.raid ? 'raid' : 'lever';
   const shut = jobShut(g, j);
   if (shut) return shut;
-  if (g.b.otters.every((o) => o.down || o.marks.construction === 'never')) return 'nobody';
+  if (nobodyMay(g, 'construction')) return 'nobody';
   if (lacking(g, j).length > 0) return 'noGoods';
-  return g.b.otters.some((o) => !o.down && approach(g, reachOf(g, o), siteTiles(g, j), () => true)) ? null : 'noWay';
+  if (!g.b.otters.some((o) => !o.down && approach(g, reachOf(g, o), siteTiles(g, j), () => true))) return 'noWay';
+  // What is lacking comes first: that the player can do something about.
+  return builders(g).some((o) => takesWork(g.config, g.b, clock, o) || (o.haul?.to.at === 'job' && o.haul.to.id === j.id)) ? null : 'hours';
+}
+
+/** The otters that may build. */
+export function builders(g: Board): Otter[] {
+  return g.b.otters.filter((o) => !o.down && o.marks.construction !== 'never');
 }
 
 /** Is something on the part of the deck that is still open, where nobody works during a raid? */
@@ -469,6 +479,12 @@ function changeObjects(g: Battle, j: Job): void {
       const cargo = lift(g, o.tile);
       if (Object.keys(cargo.goods).length > 0) b.stock[String(j.tile)] = cargo.goods;
       if (Object.keys(cargo.fresh).length > 0) b.fresh[String(j.tile)] = cargo.fresh;
+    }
+    // Whoever worked at it, or was on the way to it, looks for it again.
+    for (const x of b.otters) {
+      const picks = x.haul && [...x.haul.picks.map((p) => p.from), x.haul.to];
+      if (x.device === o.id || picks?.some((p) => p.at === 'object' && p.id === o.id)) leaveWork(g, x);
+      if (x.bed === o.id && !x.asleep && !x.down && !x.care) x.bed = -1;
     }
     o.tile = j.tile;
     o.turned = j.turned;
