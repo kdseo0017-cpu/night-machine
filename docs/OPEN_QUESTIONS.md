@@ -113,7 +113,7 @@ Third pass (2026-12-22):
 - **FP-R27 Hold time.** It runs from the moment a turret is switched on and is not renewed. After it, the turret stays on until a more urgent one needs its power. A turret that loses its target gives up its power at once.
 - **FP-R28 A shot at a dead target.** When another turret kills the target in the same tick, the turret takes the next one it sees at once; when there is none, its aiming starts over.
 - **FP-R29 A turret that is off.** Its searchlight goes out and its power line dims. Without a target it is not "off" and keeps its light.
-- **FP-R30 Standby when placing.** Turrets already planned count as built, so planning two in a row shows 0.4 → 0.5, then 0.5 → 0.6. Moving a turret changes nothing and shows nothing.
+- **FP-R30 Standby when placing.** Turrets already planned count as built, so planning two in a row shows 40 → 50, then 50 → 60. Moving a turret changes nothing and shows nothing.
 - **FP-R31 The power bar.** The standby draw against the output shows all the time, "turrets on" only in a raid with the lever down.
 - **FP-R32 Messages in a raid from the north.** While the arrow stands under the messages, only the newest one shows.
 - **FP-R33 Korean word for turret.** The screen now says 포탑 everywhere, as the director does; it said 터렛.

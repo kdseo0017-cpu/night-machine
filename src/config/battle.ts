@@ -31,7 +31,7 @@ export interface WeaponDef {
   /** Arc fire: every monster within this many tiles in x and in y of the landing tile is hit. */
   blast: number;
   flightSeconds: number;
-  /** Power drawn while firing, standby included, in basic turrets. 0 for hand guns. */
+  /** Power drawn while firing, standby included. A basic turret draws 100 [director], so that shares stay whole numbers. 0 for hand guns. */
   draw: number;
 }
 
@@ -134,7 +134,7 @@ export interface BattleConfig {
     zero: number;
   };
   power: {
-    /** Generator output in basic turrets, and what one upgrade adds. */
+    /** Generator output in the unit of `WeaponDef.draw`, and what one upgrade adds. */
     output: number;
     perLevel: number;
     maxLevel: number;
@@ -231,9 +231,9 @@ export const battleNumbers: BattleConfig = {
   },
   weapons: {
     // Lab BASIC3 [test].
-    turret: { fire: 'line', shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 1 },
+    turret: { fire: 'line', shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
     // [director 2026-12-20]
-    mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 2 },
+    mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // Lab OTTER_GUN [test].
     otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
   },
@@ -278,8 +278,8 @@ export const battleNumbers: BattleConfig = {
   push: { rows: [3, 5], cap: 3 }, // cap [director]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
-    output: 5, // [test]
-    perLevel: 2, // [test]
+    output: 500, // [test]
+    perLevel: 200, // [test]
     maxLevel: 5, // [test]
     upgradeCosts: [40, 50, 60, 70], // [test]
     standbyShare: 0.1, // [director 2026-12-22]

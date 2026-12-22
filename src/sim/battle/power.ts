@@ -7,20 +7,17 @@ import type { GameConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { GameState } from '../types';
 
-/** Power is added up in thousandths of a basic turret, as whole numbers. */
-const FINE = 1000;
-
 export interface PowerReading {
-  /** In basic turrets: what the generator gives, and what all working turrets draw without firing. */
+  /** What the generator gives, and what all working turrets draw without firing. */
   output: number;
   standby: number;
-  /** Thousandths of a basic turret left for firing. */
+  /** Left for firing. */
   spare: number;
 }
 
-/** What one turret of a kind draws, in thousandths of a basic turret: all the time, and on top of it to fire. */
+/** What one turret of a kind draws, in whole numbers: all the time, and on top of it to fire. */
 export function turretDraw(config: GameConfig, def: string): { standby: number; firing: number } {
-  const full = Math.round((config.battle.weapons[def]?.draw ?? 0) * FINE);
+  const full = config.battle.weapons[def]?.draw ?? 0;
   const standby = Math.round(full * config.battle.power.standbyShare);
   return { standby, firing: full - standby };
 }
@@ -30,13 +27,13 @@ export function readPower(state: GameState, config: GameConfig): PowerReading {
   const output = power.output + (state.battle?.powerLevel ?? 0) * power.perLevel;
   let standby = 0;
   for (const mount of Object.values(state.map.mount)) if (!mount.wrecked) standby += turretDraw(config, mount.def).standby;
-  return { output, standby: standby / FINE, spare: Math.max(0, Math.round(output * FINE) - standby) };
+  return { output, standby, spare: Math.max(0, output - standby) };
 }
 
 /** A turret with a target asks for power to fire. */
 export interface PowerClaim {
   tile: TileIndex;
-  /** Thousandths of a basic turret. */
+  /** What it needs on top of its standby. */
   firing: number;
   /** Still inside its hold time. */
   held: boolean;

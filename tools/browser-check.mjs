@@ -318,7 +318,7 @@ for (let raid = 0; raid < 5; raid++) {
       await page.mouse.move(p.x, p.y, { steps: 5 });
       await wait(250);
       await shot('8-preview-build');
-      expect(/대기 전력 [\d.]+ → [\d.]+ \/ 발전기 [\d.]+/.test(await page.textContent('#tip')), 'placing a turret shows its standby draw');
+      expect(/대기 전력 \d+ → \d+ \/ 발전기 \d+$/.test(await page.textContent('#tip')), 'placing a turret shows its standby draw');
     }
     const before = (await battle()).jobs.length;
     await clickTile(x, y);

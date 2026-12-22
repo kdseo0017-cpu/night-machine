@@ -25,7 +25,8 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect(B.push.rows).toEqual([3, 5]);
     expect(B.push.cap).toBe(3);
     expect([B.breach.certain, B.breach.zero]).toEqual([2, 10]);
-    expect(B.weapons.mortar).toMatchObject({ damage: 15, shotSeconds: 4, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 2 });
+    expect(B.weapons.mortar).toMatchObject({ damage: 15, shotSeconds: 4, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 });
+    expect(B.weapons.turret!.draw).toBe(100);
     expect([SHARD.speed, SHARD.windupSeconds, B.otter.speed, B.otter.swapSeconds]).toEqual([3, 0.3, 3, 4]);
     expect([B.work.repairRatio, B.work.wreckRepairShare, B.work.demolishRefund, B.work.rubbleRefund]).toEqual([0.75, 0.25, 0.5, 0.25]);
     expect(B.door.closeSeconds).toBe(0.6);
@@ -284,8 +285,9 @@ describe('turrets and power', () => {
     return key;
   };
   const share = B.power.standbyShare;
+  const UNIT = B.weapons.turret!.draw;
   /** Generator output that lets `n` of `all` basic turrets fire. */
-  const outputFor = (n: number, all: number): Partial<BattleConfig> => ({ rocks: { ...B.rocks, rings: [] }, power: { ...B.power, output: all * share + n * (1 - share) } });
+  const outputFor = (n: number, all: number): Partial<BattleConfig> => ({ rocks: { ...B.rocks, rings: [] }, power: { ...B.power, output: UNIT * (all * share + n * (1 - share)) } });
   /** Monsters that stand still and do not die. */
   const targets = (t: Bench, spots: [number, number][]): Monster[] => {
     const list = stageRaid(t, spots, 1e9);
@@ -308,7 +310,7 @@ describe('turrets and power', () => {
     t.b.powerLevel = 1;
     const now = readPower(t.world.state, t.config);
     expect(now.output).toBe(B.power.output + B.power.perLevel);
-    expect(now.spare / 1000).toBeCloseTo(now.output - now.standby, 9);
+    expect(now.spare).toBeCloseTo(now.output - now.standby, 9);
     t.world.state.map.mount[mortar]!.wrecked = true;
     expect(readPower(t.world.state, t.config).standby).toBeCloseTo(start * share, 9);
   });
@@ -343,7 +345,7 @@ describe('turrets and power', () => {
   });
 
   it('standby alone above the output leaves nothing to fire with', () => {
-    const t = bench(1, { power: { ...B.power, output: 3 * share } });
+    const t = bench(1, { power: { ...B.power, output: 3 * share * UNIT } });
     targets(t, [[4, -4]]);
     t.step({ type: 'lever.set', down: true });
     expect(eventsOf(t.run(t.seconds(5)), 'shot')).toEqual([]);

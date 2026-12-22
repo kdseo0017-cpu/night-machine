@@ -31,14 +31,14 @@ const EN = {
 
   'about.wall': 'Inside wall. Holds a turret.',
   'about.door': 'Otters pass; monsters have to break it.',
-  'about.turret': 'Goes on a wall. Shoots only what it sees itself. Range {range}.',
-  'about.mortar': 'Goes on a wall. Shells monsters anyone sees, from {min} to {range} tiles. Draws the power of {draw} turrets.',
+  'about.turret': 'Goes on a wall. Shoots only what it sees itself. Range {range}. Uses {draw} power to fire.',
+  'about.mortar': 'Goes on a wall. Shells monsters anyone sees, from {min} to {range} tiles. Uses {draw} power to fire.',
   'about.firingStep': 'Goes just inside an outer wall. An otter on it shoots over the wall.',
   'about.move': 'Move a turret or furniture. Click it, then its new place. R turns furniture.',
   'about.demolish': 'Take something down for {share}% of its price, rubble for {rubble}%. Click a plan to cancel it for the full price.',
   'about.repair': 'Repair one wall, door or turret. Between raids repairs go {times} times as fast as during one.',
   'about.repairAll': 'Repair everything. Raising wrecks costs materials ({cost}); dents cost only time. Between raids it goes {times} times as fast.',
-  'about.generator': 'Power for {n} more turrets, at once.',
+  'about.generator': '{n} more power, at once.',
   'about.generatorMax': 'The generator is at its highest level.',
 
   'tool.move': 'Move',
@@ -54,7 +54,7 @@ const EN = {
   'bar.standby': 'Standby',
   'bar.output': '/ Generator',
   'bar.turretsOn': 'Turrets on',
-  'bar.powerAbout': '1 = one firing turret. With the lever down each turret always draws {share}%, and the rest only to fire. If the power is short, turrets with a target near the walls fire and the others are off.',
+  'bar.powerAbout': 'With the lever down each turret always draws {share}%, and the rest only to fire. If the power is short, turrets with a target near the walls fire and the others are off.',
   'off.later': 'Off: the power left is not enough. Turrets with a target nearer the walls go first.',
   'off.standby': 'Off: standby leaves too little power to fire.',
 
@@ -205,14 +205,14 @@ const KO: Record<TextKey, string> = {
 
   'about.wall': '안쪽 벽입니다. 위에 포탑을 올릴 수 있습니다.',
   'about.door': '수달은 지나가고, 괴이는 부숴야 들어옵니다.',
-  'about.turret': '벽 위에 놓습니다. 자기가 보는 괴이만 쏩니다. 사거리 {range}칸.',
-  'about.mortar': '벽 위에 놓습니다. 누구든 보고 있는 괴이를 {min}~{range}칸에서 포격합니다. 전기는 기본 포탑 {draw}대 몫.',
+  'about.turret': '벽 위에 놓습니다. 자기가 보는 괴이만 쏩니다. 사거리 {range}칸. 쏠 때 전력 {draw}.',
+  'about.mortar': '벽 위에 놓습니다. 누구든 보고 있는 괴이를 {min}~{range}칸에서 포격합니다. 쏠 때 전력 {draw}.',
   'about.firingStep': '바깥벽 바로 안쪽에 놓습니다. 올라선 수달이 벽 너머를 쏩니다.',
   'about.move': '포탑이나 가구를 옮깁니다. 누르고, 옮길 곳을 누르세요. R 키로 가구를 돌립니다.',
   'about.demolish': '철거하면 값의 {share}%, 잔해를 치우면 {rubble}%를 돌려받습니다. 예정된 일을 누르면 취소되고 전부 돌려받습니다.',
   'about.repair': '벽, 문, 포탑 하나를 고칩니다. 습격이 없을 때는 습격 중보다 {times}배 빠릅니다.',
   'about.repairAll': '전부 고칩니다. 무너진 것을 세우는 데 자재 {cost}, 흠집은 시간만 듭니다. 습격이 없을 때는 {times}배 빠릅니다.',
-  'about.generator': '포탑 {n}대 몫의 전기가 바로 늘어납니다.',
+  'about.generator': '전력이 바로 {n} 늘어납니다.',
   'about.generatorMax': '발전기가 최고 단계입니다.',
 
   'tool.move': '옮기기',
@@ -228,7 +228,7 @@ const KO: Record<TextKey, string> = {
   'bar.standby': '대기 전력',
   'bar.output': '/ 발전기',
   'bar.turretsOn': '켜진 포탑',
-  'bar.powerAbout': '1 = 쏘는 기본 포탑 한 대 몫. 레버를 내리면 포탑마다 늘 {share}%를 쓰고, 쏠 때 나머지를 씁니다. 전기가 모자라면 벽에 가까운 괴이를 노리는 포탑만 쏘고 나머지는 꺼집니다.',
+  'bar.powerAbout': '레버를 내리면 포탑마다 늘 {share}%를 쓰고, 쏠 때 나머지를 씁니다. 전기가 모자라면 벽에 가까운 괴이를 노리는 포탑만 쏘고 나머지는 꺼집니다.',
   'off.later': '꺼짐: 남은 전기로는 모자랍니다. 벽에 더 가까운 괴이를 노리는 포탑이 먼저 받습니다.',
   'off.standby': '꺼짐: 대기 전력을 빼면 쏠 전기가 모자랍니다.',
 

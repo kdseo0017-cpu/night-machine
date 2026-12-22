@@ -162,8 +162,8 @@ export class Hud {
     put(byId('materials'), String(b.materials));
 
     const { output, standby } = readPower(session.world.state, session.sim.config);
-    put(byId('standby'), tenths(standby));
-    put(byId('output'), tenths(output));
+    put(byId('standby'), String(standby));
+    put(byId('output'), String(output));
     const powerBox = byId('powerBox');
     const about = t('bar.powerAbout', { share: Math.round(cfg.power.standbyShare * 100) });
     if (powerBox.title !== about) powerBox.title = byId('firingBox').title = about;
@@ -367,9 +367,9 @@ export class Hud {
   /** The standby draw before and after building one more turret; the ones already planned count as built. */
   private standbyWith(session: Session, board: Board, def: string): string {
     const { output, standby } = readPower(session.world.state, board.config);
-    const one = (id: string): number => turretDraw(board.config, id).standby / 1000;
+    const one = (id: string): number => turretDraw(board.config, id).standby;
     const from = board.b.jobs.reduce((sum, j) => sum + (j.kind === 'build' ? one(j.def) : 0), standby);
-    return t('tool.standby', { from: tenths(from), to: tenths(from + one(def)), output: tenths(output) });
+    return t('tool.standby', { from, to: from + one(def), output });
   }
 
   /** Why a turret that has a target is off. */
@@ -421,11 +421,6 @@ export class Hud {
       });
     }
   }
-}
-
-/** An amount of power with at most one digit after the point. */
-function tenths(x: number): string {
-  return String(Math.round(x * 10) / 10);
 }
 
 /** Is anything on the base damaged or wrecked? */
