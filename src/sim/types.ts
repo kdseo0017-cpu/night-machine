@@ -72,7 +72,7 @@ export type GameCommand =
    * spent. Rejects: unchanged, leverDown, noFuel.
    */
   | { type: 'travel.set'; moving: boolean }
-  /** Send an otter to a deck tile; it holds that tile. Rejects: noOtter, otterDown, notFloor, unreachable. */
+  /** Send an otter in combat gear, or about to put it on, to a deck tile; it holds that tile. Rejects: noOtter, otterDown, notArmed, notFloor, unreachable. */
   | { type: 'otter.move'; otter: number; tile: TileIndex }
   /** Combat gear for one otter whatever the lever; it does no other work. Rejects: noOtter, otterDown, unchanged. */
   | { type: 'otter.arm'; otter: number; on: boolean }
@@ -83,18 +83,18 @@ export type GameCommand =
    * unknownDef, notBuildable, notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay.
    */
   | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean }
-  /** Move a turret to another wall, free of charge. Rejects: raidActive, noMount, wrecked, and as build.place. */
+  /** Move a turret to another wall, free of charge. Rejects: raidActive, noMount, wrecked, jobHere, and as build.place. */
   | { type: 'mount.move'; from: TileIndex; to: TileIndex }
-  /** Move a piece of furniture, with what is in it. Rejects: raidActive, noObject, notMovable, occupied, notDeck, sealsWay, noSwapSpot. */
+  /** Move a piece of furniture, with what is in it. Rejects: raidActive, noObject, notMovable, jobHere, occupied, notDeck, sealsWay, noSwapSpot. */
   | { type: 'object.move'; object: number; tile: TileIndex; turned: boolean }
   /**
    * Demolish what is on top of the tile (turret, furniture, then inner wall or door), or clear its wreck.
-   * Rejects: raidActive, empty, occupied (another job), notBuildable, outerWall.
+   * Rejects: raidActive, empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
    */
   | { type: 'demolish.order'; tile: TileIndex }
-  /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, occupied. */
+  /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, repairOrdered, jobHere (another job). */
   | { type: 'repair.order'; tile: TileIndex }
-  /** Repair everything: wrecks, then partial damage. Rejects: notDamaged, occupied. */
+  /** Repair everything: wrecks, then partial damage. Rejects when there is nothing new to order: notDamaged, repairNoGoods (ordered wrecks wait for goods), allOrdered, jobHere. */
   | { type: 'repair.all' }
   /** Give up a job; what was brought to it is put down around it. Rejects: noJob, sealsWay. */
   | { type: 'job.cancel'; job: number }

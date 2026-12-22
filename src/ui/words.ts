@@ -4,9 +4,11 @@ import type { Board } from '../sim/battle/battle';
 import { dutyAt } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
 import { deviceStatus, hasFuel, readFuel, trayVolume } from '../sim/battle/devices';
-import { departLeft } from '../sim/battle/era';
+import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { kindsIn, lacking, missing, rackAt, rackGroup, volumeOf } from '../sim/battle/goods';
-import { jobWaits } from '../sim/battle/jobs';
+import { commandable } from '../sim/battle/commands';
+import { jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
+import { demolishTarget, jobTiles } from '../sim/battle/placement';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
@@ -59,12 +61,13 @@ export function spanText(hours: number): string {
 /** What an otter does right now. */
 export function doing(session: Session, board: Board, o: Otter): string {
   const { b } = board;
+  const ordered = (): string => t(o.y * board.d.width + o.x === o.order ? 'otter.ordered' : 'otter.walk');
   if (o.down) return t('otter.down');
   if (o.resting > 0) return t('otter.bed');
   if (o.swapping > 0) return t('otter.swap');
   if (o.asleep) return t('otter.sleep');
   if (o.outfit === 'gear') {
-    if (o.order >= 0) return t('otter.ordered');
+    if (o.order >= 0) return ordered();
     return t(!b.leverDown ? 'otter.guard' : b.stance === 'inside' ? 'otter.shelter' : 'otter.fight');
   }
   if (o.haul) {
@@ -83,7 +86,7 @@ export function doing(session: Session, board: Board, o: Otter): string {
     return t('otter.dig', { item: t(`item.${at?.makes ?? ''}`) });
   }
   if (o.carry) return t('otter.haul', { item: t(`item.${o.carry.item}`) });
-  if (o.order >= 0) return t('otter.ordered');
+  if (o.order >= 0) return ordered();
   const duty = dutyAt(board.config, b, session.world.clock);
   if (duty === 'work') return t('otter.nothing');
   return t(duty === 'sleep' ? 'otter.toBed' : 'otter.idle');
@@ -91,14 +94,40 @@ export function doing(session: Session, board: Board, o: Otter): string {
 
 /** The machine stands in the dark: the last moment to press Depart, not the end (docs/design/raids-screen.md, 1.6.6). */
 export function graceText(board: Board, paused: boolean): string {
-  const { era, travel } = board.b;
+  const { travel } = board.b;
+  const end = standLeft(board);
   const seconds = (left: number): { n: number } => ({ n: Math.ceil(left / board.config.tickRate) });
-  if ((travel.phase === 'folding' && travel.left < era.grace) || travel.phase === 'moving') return t('banner.leaving', seconds(travel.left));
-  if (travel.phase === 'folding') return t('banner.tooLate', seconds(era.grace));
-  if (!hasFuel(board)) return t('banner.noFuel', seconds(era.grace));
+  if ((travel.phase === 'folding' && travel.left < end) || travel.phase === 'moving') return t('banner.leaving', seconds(travel.left));
+  if (travel.phase === 'folding') return t('banner.tooLate', seconds(end));
+  if (!hasFuel(board)) return t('banner.noFuel', seconds(end));
   const left = departLeft(board);
-  if (left <= 0) return t('banner.tooLate', seconds(era.grace));
+  if (left <= 0) return t('banner.tooLate', seconds(end));
   return t(paused ? 'banner.paused' : 'banner.grace', seconds(left));
+}
+
+/** What to do about the coming dark, in one line; '' = nothing. `toDark` in seconds. */
+export function adviceText(board: Board, plan: FuelPlan, toDark: number): string {
+  const n = Math.ceil(plan.ticks / board.config.tickRate);
+  switch (plan.advice) {
+    case 'leave':
+      if (board.b.raid) return t('banner.warningRaid', { n: Math.ceil(toDark) });
+      return n > 0 ? t('banner.warning', { n }) : t('banner.warningLast');
+    case 'wait':
+      return t('banner.wait', { n });
+    case 'short':
+      return t('banner.digOn', { h: Math.max(1, Math.ceil(plan.need - plan.have)), n });
+    case 'anchor':
+      return t('banner.anchor');
+    default:
+      return '';
+  }
+}
+
+/** The numbers and goods that some refusals mention. */
+export function reasonValues(board: Board): Record<string, string | number> {
+  const open = openRepairs(board);
+  const goods = Object.keys(board.cfg.items).filter((item) => open.some((j) => lacking(board, j).includes(item)));
+  return { n: open.length, goods: goods.map((item) => t(`item.${item}`)).join(', ') };
 }
 
 /** Why a plan is not worked on, or how far it is. */
@@ -135,7 +164,7 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   const { b, cfg, d, map } = board;
   if (d.deck[hover] !== 1) return tool.kind === 'hand' ? '' : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
   const chosen = b.otters.find((o) => o.id === controls.selected);
-  if (chosen) {
+  if (chosen && commandable(board, chosen)) {
     const problem = controls.sendProblem(board);
     return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : escape(t('otter.sendTo', { name: t(chosen.name) }));
   }
@@ -166,8 +195,35 @@ function sender(command: GameCommand, text: string, on = false): string {
 /** Steps for how much stone is enough. */
 const LIMITS = [50, 100, 200, 300, 500];
 
-/** The panel about the thing that was clicked: what it does, how it is doing, and what can be set. */
-export function panelHtml(session: Session, board: Board, tile: number): string {
+/** The panel about an otter: what it does, how it is, what it wears, and its call to arms. */
+export function otterHtml(session: Session, board: Board, o: Otter): string {
+  const arm = o.down ? '' : `<div class="row">${sender({ type: 'otter.arm', otter: o.id, on: !o.armed }, escape(t('otter.arm')), o.armed)}</div>`;
+  const hint = o.down ? '' : `<p>${escape(t(commandable(board, o) ? 'otter.clickTile' : 'otter.armFirst'))}</p>`;
+  return `<b class="title">${escape(t(o.name))}</b><div>${escape(doing(session, board, o))}</div>${meter(t('otter.health'), o.down ? 0 : Math.ceil(o.hp), board.cfg.otter.hp, '#5dff9a')}
+    <div>${escape(t(`otter.outfit.${o.outfit}`))}</div>${hint}${arm}`;
+}
+
+/** What can be done with the thing on a tile: move it, take it down, repair it, or call off what is planned for it. */
+function actions(board: Board, tile: number, movable: boolean): string {
+  const { b } = board;
+  if (b.raid) return '';
+  const object = board.d.objectOn[tile] ?? -1;
+  const plan = b.jobs.find((j) => jobTiles(board, j).includes(tile) || j.from === (j.layer === 'object' ? object : tile));
+  if (plan) return `<div class="row do">${sender({ type: 'job.cancel', job: plan.id }, escape(t('panel.cancel', { plan: t(`plan.${plan.kind}`) })))}</div>`;
+  const buttons: string[] = [];
+  if (movable) buttons.push(`<button data-move="${tile}" title="${escape(t('about.move'))}">${escape(t('tool.move'))}</button>`);
+  if (typeof demolishTarget(board, tile) !== 'string') buttons.push(sender({ type: 'demolish.order', tile }, escape(t('tool.demolish'))));
+  if (needsRepair(board, tile)) buttons.push(sender({ type: 'repair.order', tile }, escape(t('tool.repair'))));
+  return buttons.length > 0 ? `<div class="row do">${buttons.join('')}</div>` : '';
+}
+
+/** The panel about the thing that was clicked: what it does, how it is doing, what can be set and done. */
+export function panelHtml(session: Session, board: Board, tile: number, movable: boolean): string {
+  const about = thingHtml(session, board, tile);
+  return about && about + actions(board, tile, movable);
+}
+
+function thingHtml(session: Session, board: Board, tile: number): string {
   const { b, cfg, d, map } = board;
   const key = String(tile);
   const mount = map.mount[key];

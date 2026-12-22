@@ -35,8 +35,8 @@ export function signsOf(board: Board, controls: Controls): Signs {
     fire = mount && !mount.wrecked ? { def: mount.def, tile: controls.inspected } : stepOn(controls.inspected);
   } else if (controls.selected >= 0 && controls.hover >= 0) fire = stepOn(controls.hover);
 
-  const hovers = !preview && controls.hover >= 0 && d.deck[controls.hover] === 1 && (controls.tool.kind !== 'hand' || controls.selected >= 0);
-  const hover = hovers ? { tile: controls.hover, refused: controls.tool.kind === 'demolish' || (controls.selected >= 0 && controls.sendProblem(board) !== null) } : null;
+  const hovers = !preview && controls.hover >= 0 && d.deck[controls.hover] === 1 && (controls.tool.kind !== 'hand' || controls.sends(board));
+  const hover = hovers ? { tile: controls.hover, refused: controls.tool.kind === 'demolish' || (controls.sends(board) && controls.sendProblem(board) !== null) } : null;
 
   let frame: readonly number[] = [];
   if (controls.inspected >= 0) {

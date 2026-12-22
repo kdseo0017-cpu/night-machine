@@ -4,7 +4,8 @@ import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { full, homePower, readFuel } from '../sim/battle/devices';
 import { total } from '../sim/battle/goods';
-import { needsRepair, wreckPrice } from '../sim/battle/jobs';
+import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
+import { needsRepair, openRepairs, wreckPrice } from '../sim/battle/jobs';
 import { priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { readPower, turretDraw } from '../sim/battle/power';
@@ -14,7 +15,7 @@ import type { Controls } from './controls';
 import { lang, t } from './i18n';
 import { OTTER_SCARVES } from './looks';
 import type { Session } from './session';
-import { amounts, clockText, doing, escape, goodsText, graceText, panelHtml, spanText, swatch, tileHtml } from './words';
+import { adviceText, amounts, clockText, doing, escape, goodsText, graceText, otterHtml, panelHtml, spanText, swatch, tileHtml } from './words';
 
 /** What the build panel offers: walls and doors, then things for the floor, then what goes on a wall. */
 function buildable(config: GameConfig): string[] {
@@ -25,8 +26,8 @@ function buildable(config: GameConfig): string[] {
 
 /** The numbers that fixed texts mention. */
 export function numbers({ battle }: GameConfig): Record<string, number> {
-  const { era, fuel, time } = battle;
-  return { light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, perHour: fuel.perHour, fuel: era.darkDays * time.hoursPerDay * fuel.perHour };
+  const { era, fuel } = battle;
+  return { light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, perHour: fuel.perHour, fuel: fuelGoal(battle) * fuel.perHour };
 }
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -53,7 +54,7 @@ function show(e: HTMLElement, on: boolean): void {
   if (e.hidden === on) e.hidden = !on;
 }
 
-const TOOLS = ['move', 'demolish', 'repair', 'repairAll'] as const;
+const TOOLS = ['demolish', 'repair', 'repairAll'] as const;
 
 export interface HudActions {
   /** When the save this run can go back to was made; null = there is none. */
@@ -96,13 +97,14 @@ export class Hud {
     // These panels are written anew while the mouse button is down, so they act on the press itself.
     for (const id of ['info', 'crew', 'eraBox', 'guide']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-otter], [data-close]');
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-otter], [data-close], [data-move]');
         if (!button || !this.current) return;
         e.preventDefault();
-        const { send, otter, close } = button.dataset;
-        if (close === 'info') this.controls.inspected = -1;
+        const { send, otter, close, move } = button.dataset;
+        if (close === 'info') this.controls.inspected = this.controls.selected = -1;
         else if (close === 'guide') this.guideOpen = false;
         else if (close === 'eraBox') this.eraOpen = false;
+        else if (move) this.controls.lift(this.current.board(), Number(move));
         else if (send) this.current.send(JSON.parse(send));
         else if (otter && !this.current.playback) return this.controls.choose(this.current, Number(otter));
         this.clicked();
@@ -181,7 +183,6 @@ export class Hud {
     const split = document.createElement('div');
     split.className = 'split';
     this.work.append(split);
-    add('move', t('tool.move'), sign('⇄'), () => this.controls.take({ kind: 'move' }));
     add('demolish', t('tool.demolish'), sign('✕'), () => this.controls.take({ kind: 'demolish' }));
     add('repair', t('tool.repair'), sign('✚'), () => this.controls.take({ kind: 'repair' }));
     add('repairAll', t('tool.repairAll'), sign('✚✚'), () => session.send({ type: 'repair.all' }));
@@ -207,7 +208,7 @@ export class Hud {
     }
 
     this.barUpdate(session, board);
-    this.eraUpdate(session, board);
+    this.eraUpdate(session, board, fuelPlan(board, session.sky));
     this.crewUpdate(session, board);
     this.guideUpdate(session, board, watching || over);
 
@@ -236,13 +237,13 @@ export class Hud {
     const drive = byId<HTMLButtonElement>('drive');
     const { phase, left } = b.travel;
     const sky = session.sky;
-    const warned = !sky.dark && sky.toDark <= cfg.era.warningHours * session.hourTicks;
+    const plan = fuelPlan(board, sky);
     const leaving = phase === 'moving' || phase === 'folding';
     show(drive, !watching && !over);
     put(byId('driveName'), t(leaving ? 'drive.anchor' : 'drive.go'));
     const wait = Math.ceil(left / board.config.tickRate);
     put(byId('driveHint'), t(`drive.${phase}`, { n: wait, fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds }));
-    flag(drive, 'urgent', !leaving && (warned || sky.dark));
+    flag(drive, 'urgent', !leaving && (plan.advice === 'leave' || sky.dark));
     flag(drive, 'moving', leaving);
     flag(drive, 'locked', b.raid !== null && b.leverDown && !leaving);
     const store = total({ stock: {}, objects: b.objects.filter((o) => objectDef(cfg, o).fuelStore), jobs: [], otters: [] }, cfg.fuel.item);
@@ -255,9 +256,13 @@ export class Hud {
     flag(fillUp, 'on', b.fuel.ordered);
     fillUp.disabled = watching || over || (full(board) && !b.fuel.ordered);
 
-    // The thing that was clicked.
+    // The otter or the thing that was clicked.
     const info = byId('info');
-    const html = this.controls.inspected >= 0 && !watching ? panelHtml(session, board, this.controls.inspected) : '';
+    const { inspected, selected } = this.controls;
+    const otter = b.otters.find((o) => o.id === selected);
+    let html = '';
+    if (!watching && otter) html = otterHtml(session, board, otter);
+    else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null);
     show(info, html !== '');
     if (html !== '') fill(info, `<button class="close" data-close="info">✕</button>${html}`);
 
@@ -297,18 +302,21 @@ export class Hud {
 
   // ---- the dark era
 
-  private eraUpdate(session: Session, board: Board): void {
+  private eraUpdate(session: Session, board: Board, plan: FuelPlan): void {
     const { b, cfg } = board;
     const { sky } = session;
     const perHour = session.hourTicks;
     const { store, elsewhere } = readFuel(board);
-    const have = store + elsewhere;
-    const need = sky.dark ? sky.toLight / perHour : cfg.era.darkDays * cfg.time.hoursPerDay;
+    const { have, need } = plan;
     const strip = byId('era');
     put(byId('eraWhen'), sky.dark ? t('era.untilLight', { left: spanText(sky.toLight / perHour) }) : t('era.untilDark', { left: spanText(sky.toDark / perHour) }));
     // Rounded so that what is there never looks like more than it is.
     put(byId('eraFuel'), t('era.fuel', { have: Math.floor(have), need: Math.ceil(need) }));
     put(byId('eraParts'), t('era.parts', { store: Math.floor(store), racks: Math.max(0, Math.floor(have) - Math.floor(store)) }));
+    const rate = board.config.tickRate;
+    const seconds = (left: number): number => Math.ceil(left / rate);
+    show(byId('eraCredit'), sky.dark);
+    if (sky.dark) put(byId('eraCredit'), b.era.grace >= 0 ? t('era.standing', { now: seconds(standLeft(board)), credit: seconds(b.era.credit) }) : t('era.credit', { credit: seconds(b.era.credit) }));
     const short = have < need;
     flag(strip, 'short', short);
     flag(strip, 'dark', sky.dark);
@@ -319,12 +327,10 @@ export class Hud {
     if (this.eraOpen) fill(box, `<button class="close" data-close="eraBox">✕</button>${this.eraWindow(session, board, have, need)}`);
 
     // One line that stays while something must be done now.
-    const rate = board.config.tickRate;
-    const leaving = b.travel.phase === 'moving' || b.travel.phase === 'folding';
     let line = '';
     if (session.world.over || session.playback) line = '';
     else if (b.era.grace >= 0) line = graceText(board, session.paused);
-    else if (!sky.dark && sky.toDark <= cfg.era.warningHours * perHour && !leaving) line = t(b.raid ? 'banner.warningRaid' : 'banner.warning', { n: Math.ceil(sky.toDark / rate) });
+    else if (plan.advice) line = adviceText(board, plan, sky.toDark / rate);
     else if (sky.dark && short) line = t('banner.short', { n: Math.max(1, Math.ceil(need - have)) });
     const banner = byId('banner');
     show(banner, line !== '');
@@ -345,7 +351,7 @@ export class Hud {
     ];
     return `<b>${escape(t('eraBox.title'))}</b>
       <table>${rows.map(([name, value, bad]) => `<tr><td>${escape(name)}</td><td class="${bad ? 'bad' : 'fine'}">${escape(value)}</td></tr>`).join('')}</table>
-      <p>${escape(t('eraBox.about', { days: era.darkDays, hours: era.darkDays * time.hoursPerDay, fuel: era.darkDays * time.hoursPerDay * fuel.perHour, grace: era.graceSeconds }))}</p>`;
+      <p>${escape(t('eraBox.about', { ...numbers(board.config), hours: era.darkDays * time.hoursPerDay }))}</p>`;
   }
 
   // ---- the first steps
@@ -357,7 +363,6 @@ export class Hud {
     const { b, cfg, map } = board;
     const count = (def: string): number => b.objects.filter((o) => o.def === def).length;
     const { store, elsewhere } = readFuel(board);
-    const need = cfg.era.darkDays * cfg.time.hoursPerDay;
     const later = (test: boolean): boolean => test || b.era.survived > 0;
     const { start } = cfg;
     // A base that is already built starts with what is left to do.
@@ -367,7 +372,7 @@ export class Hud {
       ['guide.smelter', later(count('smelter') > 0)],
       ['guide.turret', later(Object.keys(map.mount).length >= start.turrets.length + 2)],
       ['guide.rack', later(b.objects.filter((o) => objectDef(cfg, o).rackVolume > 0).length > start.objects.filter((o) => (cfg.objects[o.def]?.rackVolume ?? 0) > 0).length)],
-      ['guide.shale', later(b.era.dark || store + elsewhere >= need)],
+      ['guide.shale', later(b.era.dark || store + elsewhere >= fuelGoal(cfg))],
       ['guide.leave', later(b.era.dark && b.travel.phase === 'moving')],
     ];
     const steps = built ? all.slice(-2) : all;
@@ -377,7 +382,7 @@ export class Hud {
       show(guide, false);
       return;
     }
-    const values = { fuel: need * cfg.fuel.perHour, days: cfg.era.darkDays, grace: cfg.era.graceSeconds };
+    const values = numbers(board.config);
     fill(
       guide,
       `<button class="close" data-close="guide">✕</button><b>${escape(t('guide.title'))}</b><ol>${steps
@@ -415,7 +420,7 @@ export class Hud {
     for (const [id, button] of this.workButtons) {
       show(button, b.raid === null || id === 'repair' || id === 'repairAll');
       let cost: Goods = {};
-      let on = tool.kind === id || (tool.kind === 'carry' && tool.back === 'move' && id === 'move');
+      let on = tool.kind === id;
       let usable = !b.leverDown;
       if (id === 'repairAll') {
         cost = this.wreckCost(board);
@@ -424,7 +429,8 @@ export class Hud {
         cost = priceOf(board, id);
         on = tool.kind === 'build' && tool.def === id;
       }
-      fill(button.querySelector('em') as HTMLElement, amounts(cost));
+      const open = id === 'repairAll' ? openRepairs(board).length : 0;
+      fill(button.querySelector('em') as HTMLElement, `${open > 0 ? `${escape(t('tool.openRepairs', { n: open }))} ` : ''}${amounts(cost)}`);
       flag(button, 'on', on);
       flag(button, 'poor', this.poor(board, cost));
       button.disabled = !usable;
@@ -441,10 +447,10 @@ export class Hud {
       case 'repairAll': {
         if (!anyBroken(board)) return t('reason.notDamaged');
         const cost = goodsText(this.wreckCost(board));
+        const open = openRepairs(board).length;
+        if (open > 0 && !cost) return t('about.repairOpen', { n: open });
         return t(cost ? 'about.repairAll' : 'about.repairDents', { cost, times });
       }
-      case 'move':
-        return t('about.move');
       case 'demolish':
         return t('about.demolish', { share: Math.round(cfg.work.demolishRefund * 100), rubble: Math.round(cfg.work.rubbleRefund * 100) });
       default: {

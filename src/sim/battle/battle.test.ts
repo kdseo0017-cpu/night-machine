@@ -11,6 +11,7 @@ import { readBattle } from './battle';
 import { entryChance } from './breach';
 import { maySend } from './commands';
 import { checkBattle, checkPower } from './invariants';
+import { openRepairs } from './jobs';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, type PowerClaim } from './power';
 import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, stageRaid, supplies, type Bench } from './testHelpers';
@@ -680,6 +681,7 @@ describe('otters', () => {
     // The rubble of a corner is floor, but no way leads there: corners are not cut.
     t.step({ type: 'debug.wreck', tile: t.at(0, 0) });
     const { id } = t.b.otters[0]!;
+    t.step({ type: 'otter.arm', otter: id, on: true });
     const offered = new Map<number, string | null>();
     const board = readBattle(t.sim, t.world)!;
     for (let y = -1; y <= B.deck.size; y++) {
@@ -691,6 +693,24 @@ describe('otters', () => {
     expect(offered.get(t.at(0, 0))).toBe('unreachable');
     expect([...offered.values()]).toContain(null);
     for (const [tile, reason] of offered) expect([tile, t.reason({ type: 'otter.move', otter: id, tile })]).toEqual([tile, reason]);
+  });
+
+  it('goes where the player clicks only in combat gear: armed by hand or by the lever', () => {
+    const t = bench();
+    const { id } = t.b.otters[0]!;
+    const send = { type: 'otter.move', otter: id, tile: t.at(6, 6) } as const;
+    const may = (): unknown => maySend(readBattle(t.sim, t.world)!, id, send.tile);
+    expect(may()).toEqual({ ok: false, reason: 'notArmed' });
+    expect(t.reason(send)).toBe('notArmed');
+    expect(t.b.otters[0]!.order).toBe(-1);
+    t.step({ type: 'otter.arm', otter: id, on: true });
+    expect(t.reason(send)).toBeNull();
+    t.step({ type: 'otter.arm', otter: id, on: false });
+    expect([t.b.otters[0]!.order, t.reason(send)]).toEqual([-1, 'notArmed']);
+    stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
+    expect(t.reason(send)).toBe('notArmed');
+    t.step({ type: 'lever.set', down: true });
+    expect(t.reason(send)).toBeNull();
   });
 
   it('one that is down stays down until the raid ends, then comes back with part of its health', () => {
@@ -773,6 +793,7 @@ describe('nobody waits for good', () => {
     });
     for (const y of [1, 2, 3]) t.step({ type: 'build.place', def: 'wall', tile: t.at(1, y), turned: false });
     t.until(() => t.b.jobs.length === 0, t.seconds(120));
+    for (const o of t.b.otters) expect(t.reason({ type: 'otter.arm', otter: o.id, on: true })).toBeNull();
     for (const o of t.b.otters) expect(t.reason({ type: 'otter.move', otter: o.id, tile: t.at(3, 6) })).toBeNull();
   });
 
@@ -782,8 +803,10 @@ describe('nobody waits for good', () => {
     t.step({ type: 'build.place', def: 'wall', tile: t.at(7, 6), turned: false });
     t.until(() => t.b.jobs[0]!.done >= t.b.jobs[0]!.needed - 12, t.seconds(60));
     const far = t.b.otters.find((o) => o.id !== t.b.jobs[0]!.otter && o.x - t.b.deck.x < 7)!;
-    t.step({ type: 'otter.move', otter: far.id, tile: t.at(7, 6) });
+    t.step({ type: 'otter.arm', otter: far.id, on: true }, { type: 'otter.move', otter: far.id, tile: t.at(7, 6) });
     t.until(() => t.b.jobs.length === 0 && far.order < 0, t.seconds(20));
+    t.step({ type: 'otter.arm', otter: far.id, on: false });
+    t.until(() => far.outfit === 'work', t.seconds(20));
   });
 
   it('gear comes off on the spot when the rack is out of reach', () => {
@@ -822,6 +845,35 @@ describe('nobody waits for good', () => {
   });
 });
 
+describe('orders for repairs that change nothing say why', () => {
+  it('nothing damaged, all on order, waiting for goods, something else planned', () => {
+    const t = bench(1, NO_RACKS);
+    disarm(t);
+    const [dent, wreck] = [t.at(3, 0), t.at(5, 0)];
+    const all = { type: 'repair.all' } as const;
+    expect([t.reason(all), t.reason({ type: 'repair.order', tile: dent })]).toEqual(['notDamaged', 'notDamaged']);
+    t.b.damage[String(dent)] = 200;
+    t.step({ type: 'repair.order', tile: dent });
+    expect([t.reason(all), t.reason({ type: 'repair.order', tile: dent })]).toEqual(['allOrdered', 'repairOrdered']);
+    expect(openRepairs(readBattle(t.sim, t.world)!)).toHaveLength(1);
+    // Nothing is aboard for a wreck: it is ordered all the same, and asking again names the reason.
+    t.step({ type: 'debug.wreck', tile: wreck });
+    expect(t.reason(all)).toBeNull();
+    expect(t.reason(all)).toBe('repairNoGoods');
+    supplies(t);
+    expect(t.reason(all)).toBe('allOrdered');
+    t.until(() => t.b.jobs.length === 0, t.seconds(200));
+    // An inner wall that is about to be taken down is not repaired as well.
+    const inner = t.at(1, 3);
+    t.step({ type: 'build.place', def: 'wall', tile: inner, turned: false });
+    t.until(() => t.b.jobs.length === 0, t.seconds(60));
+    t.step({ type: 'demolish.order', tile: inner });
+    t.b.damage[String(inner)] = 1;
+    expect([t.reason(all), t.reason({ type: 'repair.order', tile: inner })]).toEqual(['jobHere', 'jobHere']);
+    expect(t.reason({ type: 'demolish.order', tile: inner })).toBe('demolishOrdered');
+  });
+});
+
 describe('doors', () => {
   it('one that fell while open closes again after its repair', () => {
     const t = bench();
@@ -830,7 +882,9 @@ describe('doors', () => {
     t.step({ type: 'build.place', def: 'door', tile: t.at(1, 3), turned: false });
     t.until(() => t.b.jobs.length === 0, t.seconds(60));
     const door = () => t.world.state.map.base[String(t.at(1, 3))]!;
-    t.step({ type: 'otter.move', otter: t.b.otters[0]!.id, tile: t.at(1, 4) }, { type: 'otter.move', otter: t.b.otters[1]!.id, tile: t.at(1, 2) });
+    const two = t.b.otters.slice(0, 2).map((o) => o.id);
+    t.step(...two.map((otter) => ({ type: 'otter.arm' as const, otter, on: true })));
+    t.step(...two.map((otter, i) => ({ type: 'otter.move' as const, otter, tile: t.at(1, i === 0 ? 4 : 2) })));
     t.until(() => door().door!.open, t.seconds(30));
     t.step({ type: 'debug.wreck', tile: t.at(1, 3) });
     t.step({ type: 'repair.order', tile: t.at(1, 3) });
