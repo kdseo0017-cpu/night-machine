@@ -230,13 +230,14 @@ function supply(g: Board, reach: Reach, j: Job): Trip | null {
 
 /**
  * Whose goods are brought first (docs/design/work-goods-building.md, 8.11): repairs, which cost a quarter of the price,
- * then the plans that what lies free is enough for, then the others. Otherwise a big plan would take every piece and
- * wait, while a small one could stand. `held` = a load in somebody's paws that could go there too.
+ * then the plans that what lies free is enough for, then the others by how many pieces they are short of. Otherwise a
+ * big plan would take every piece and wait, while a small one could stand. The lowest number comes first. `held` = a
+ * load in somebody's paws that could go there too.
  */
-function supplyTurn(g: Board, j: Job, held?: Load): 0 | 1 | 2 {
-  if (j.kind === 'repair') return 0;
+function supplyTurn(g: Board, j: Job, held?: Load): number {
+  if (j.kind === 'repair') return -1;
   const free = (item: string): number => atHand(g, item) + (held?.item === item ? held.amount : 0);
-  return kindsIn(g.cfg, j.cost).every((item) => room(g, { at: 'job', id: j.id }, item) <= free(item)) ? 1 : 2;
+  return kindsIn(g.cfg, j.cost).reduce((sum, item) => sum + Math.max(0, room(g, { at: 'job', id: j.id }, item) - free(item)), 0);
 }
 
 function refuel(g: Board, reach: Reach, urgent: boolean): Trip | null {
@@ -289,10 +290,11 @@ export function stow(g: Battle, o: Otter): boolean {
   const { carry } = o;
   if (!carry) return false;
   const reach = reachOf(g, o);
-  const jobs = g.b.jobs.filter((j) => jobTakes(g, j));
+  const jobs = g.b.jobs.filter((j) => jobTakes(g, j)).map((j) => ({ turn: supplyTurn(g, j, carry), place: { at: 'job', id: j.id } as Place }));
+  const turns = [...new Set(jobs.map((j) => j.turn))].sort((x, y) => x - y);
   const groups: Place[][] = [
     g.b.objects.filter((x) => objectDef(g.cfg, x).fuelStore && (g.b.fuel.filling || g.b.fuel.ordered)).map((x) => ({ at: 'object', id: x.id })),
-    ...[0, 1, 2].map((turn) => jobs.filter((j) => supplyTurn(g, j, carry) === turn).map((j): Place => ({ at: 'job', id: j.id }))),
+    ...turns.map((turn) => jobs.filter((j) => j.turn === turn).map((j) => j.place)),
     g.b.objects.filter((x) => objectDef(g.cfg, x).device?.takes).map((x) => ({ at: 'object', id: x.id })),
     g.b.objects.filter((x) => objectDef(g.cfg, x).rackVolume > 0).map((x) => ({ at: 'tile', id: x.tile })),
   ];
