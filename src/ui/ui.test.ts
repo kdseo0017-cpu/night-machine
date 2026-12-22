@@ -8,6 +8,7 @@ import { battleBot } from '../../tools/bots/battlebots';
 import { setLang, t, TEXTS } from './i18n';
 import { itemLook, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
+import { repairsToOrder } from '../sim/battle/jobs';
 import type { FuelPlan } from '../sim/battle/era';
 import { Controls } from './controls';
 import { adviceText, graceText, otterHtml, panelHtml, reasonValues } from './words';
@@ -173,16 +174,21 @@ describe('a session', () => {
     setLang('en');
     const board = new Session(start).board();
     const rate = board.config.tickRate;
-    const line = (advice: FuelPlan['advice'], ticks: number, raid = false): string => {
+    const line = (advice: FuelPlan['advice'], ticks: number, raid = false, leverDown = false): string => {
       board.b.raid = raid ? ({} as typeof board.b.raid) : null;
-      return adviceText(board, { have: 45, need: 48.2, advice, ticks }, 60);
+      board.b.leverDown = leverDown;
+      return adviceText(board, { have: 45, need: 48.2, needFor: 'last', advice, ticks }, 60);
     };
     expect(line('leave', 55 * rate)).toBe(t('banner.warning', { n: 55 }));
     expect(line('leave', 0)).toBe(t('banner.warningLast'));
     expect(line('leave', 55 * rate, true)).toBe(t('banner.warningRaid', { n: 60 }));
+    expect(line('leave', 55 * rate, true)).not.toMatch(/lever/i);
+    // The lever stops the clock: no hurry while it is down in a raid.
+    for (const advice of ['leave', 'wait', 'short'] as const) expect(line(advice, 55 * rate, true, true)).toBe('');
     expect(line('wait', 27 * rate)).toBe(t('banner.wait', { n: 27 }));
     expect(line('short', 50 * rate)).toBe(t('banner.digOn', { h: 4, n: 50 }));
     expect(line('anchor', 0)).toBe(t('banner.anchor'));
+    expect(line('anchorDig', 0)).toBe(t('banner.anchorDig'));
     expect(line(null, 0)).toBe('');
   });
 
@@ -352,6 +358,15 @@ describe('the mouse', () => {
     // What is on order can only be called off.
     expect(html(rack.tile)).toContain('job.cancel');
     expect(html(rack.tile)).not.toContain('data-move');
+    expect(html(rack.tile)).toContain(t('plan.away'));
+    // The new place opens a panel of its own that calls it off.
+    click(...to);
+    expect(controls.inspected).toBe(tile(...to));
+    for (const text of [t('thing.materialRack'), t('plan.move'), t('cancel.move'), 'job.cancel']) expect(html(tile(...to))).toContain(text);
+    session.send({ type: 'job.cancel', job: session.world.state.battle!.jobs[0]!.id });
+    session.frame(1 / 30);
+    controls.follow(session.board());
+    expect(controls.inspected).toBe(-1);
   });
 
   it('a refused repair counts what is open and names the goods that are missing', () => {
@@ -359,8 +374,11 @@ describe('the mouse', () => {
     const wall = board.b.deck.y * board.d.width + board.b.deck.x + 3;
     board.b.stock = {};
     session.send({ type: 'debug.wreck', tile: wall });
+    session.frame(1 / 30);
+    expect(repairsToOrder(session.board())).toMatchObject([{ layer: 'base', tile: wall, wrecked: true }]);
     session.send({ type: 'repair.all' });
     session.frame(1 / 30);
+    expect(repairsToOrder(session.board())).toEqual([]);
     expect(reasonValues(session.board())).toEqual({ n: 1, goods: t('item.stone') });
   });
 });

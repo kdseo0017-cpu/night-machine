@@ -1,7 +1,7 @@
 // Plays build 1 in a real browser with the real mouse, from the built file, and checks the screen on the way.
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [painter=both]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
-// SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About five minutes for each painter.
+// SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About eight minutes for the plain painter.
 //
 // `painter` is look, plain or both (one after the other). Here the look is drawn without a graphics card, a few pictures
 // a second at most, so between the screenshots it draws only now and then while the game and the panels run at full
@@ -9,11 +9,11 @@
 //
 // What it plays: the first minutes from the beginning (panels, orders, a smelter, saving, "continue"); a raid and a
 // chase on the last day before the dark era; the whole dark era into the light, with a record saved and watched; and
-// two lost runs, one with a save of its own to go back to and one without. Debug commands (developer mode, `#dev`) only
+// three lost runs: one that stood still, one out of fuel with two saves to go back to, and one without a save. Debug commands (developer mode, `#dev`) only
 // set the scenes up.
 //
 // Exits 1 on any console error (a stuck raid is one), a request for anything but the file itself, a panel over the base,
-// a refused or lost click, a word broken over two lines, an alarm that a long pause kills, a large raid without a
+// a refused or lost click, a word broken over two lines or running out of its button, an alarm that a long pause kills, a large raid without a
 // switched-off turret, two lines about the coming dark at once, a chase of 40 monsters below 55 frames a second (small
 // window; the large one is judged by the time our own code takes), a save that loads another world, is offered to a run
 // it does not belong to or is lost without a question, or a saved record that does not replay to the same world.
@@ -151,10 +151,41 @@ const wordsWhole = async (when) => {
       }
     }
     // Labels that cannot break must not run out of their buttons either.
-    for (const e of document.querySelectorAll('button')) if (e.offsetParent && e.scrollWidth > e.clientWidth + 1) out.push(`${e.textContent} (too wide)`);
+    for (const e of document.querySelectorAll('button')) {
+      const box = e.getBoundingClientRect();
+      if (box.width === 0) continue;
+      const inside = document.createRange();
+      inside.selectNodeContents(e);
+      if ([...inside.getClientRects()].some((r) => r.width > 0 && (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5))) out.push(`${e.textContent} (runs out of its button)`);
+    }
     return out;
   });
   expect(broken.length === 0, `${tag} ${when}: no broken words${broken.length ? ` (${broken})` : ''}`);
+};
+
+/** The note at the mouse leaves the line that says what to do readable. */
+const lineFree = async (when) => {
+  for (const what of ['signal', 'power', 'item.steel', 'era']) {
+    const box = await page.locator(`[data-ask="${what}"]`).first().boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await wait(200);
+    const over = await page.evaluate(() => {
+      const [a, z] = ['tip', 'banner'].map((id) => document.getElementById(id).getBoundingClientRect());
+      return a.width === 0 ? 'no note' : z.width > 0 && a.left < z.right && a.right > z.left && a.top < z.bottom && a.bottom > z.top ? 'covered' : '';
+    });
+    expect(over === '', `${tag} ${when}: the note about ${what} leaves the line free${over && ` (${over})`}`);
+  }
+};
+/** Korean to English and back, with a look at every button in each. */
+const bothLanguages = async (when) => {
+  for (const name of ['English', 'Korean']) {
+    await press('#options');
+    await press('#language');
+    await press('#options');
+    await wait(150);
+    await wordsWhole(`${when} in ${name}`);
+    if (name === 'English') await shot(`${when.replaceAll(' ', '-')}-english`);
+  }
 };
 
 /** Sets a scene up. */
@@ -189,7 +220,7 @@ const agree = async () => {
   await press('#freshYes');
   await wait(200);
 };
-const kept = () => page.evaluate(() => localStorage.getItem('night-machine-save'));
+const kept = (which = '') => page.evaluate((w) => localStorage.getItem(`night-machine-save${w}`), which);
 const open = async (button) => {
   await page.goto('about:blank');
   await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}&dev`);
@@ -238,11 +269,13 @@ await press('#language');
 await wait(200);
 expect((await text('#driveName')) === 'Depart', 'the language button switches to English');
 await shot('02-english');
-if (!(await page.isVisible('#menu'))) await press('#options');
+await wordsWhole('first minute in English');
+expect((await page.isVisible('#menu')) && (await paused()), 'the game waits while the options are open');
 await press('#language');
 await press('#mute');
 await press('#mute');
-if (await page.isVisible('#menu')) await press('#options');
+await press('#options');
+expect(!(await page.isVisible('#menu')) && !(await paused()), 'and goes on when they are closed');
 await press('#lever');
 expect(!(await battle()).leverDown, 'the lever stays locked without an alarm');
 await press('#pause');
@@ -304,6 +337,16 @@ await wordsWhole('rack panel with its actions');
 await press('#info [data-move]');
 await clickTile(2, 6);
 expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
+await clickTile(2, 6);
+expect((await page.isVisible('#info [data-send*="job.cancel"]')) && (await text('#info')).includes('여기로 옮길 예정'), 'a click on the planned place opens its panel');
+await shot('24-planned-place');
+await clickTile(rack.x, rack.y);
+expect((await text('#info')).includes('옮기기 취소') && !(await text('#info')).includes('여기로'), 'the old place offers to call the move off');
+await wordsWhole('a planned move');
+await press('#info [data-send*="job.cancel"]');
+expect((await battle()).jobs.length === 0, 'and does');
+await press('#info [data-move]');
+await clickTile(2, 6);
 await clickTile(2, 6, 'right');
 expect((await battle()).jobs.length === 0, 'the right button calls it off');
 
@@ -366,6 +409,7 @@ const firstHash = page.evaluate(() => new Promise((done) => {
 }));
 await press('#goOn');
 expect(JSON.stringify(await firstHash) === JSON.stringify(saved), `continue loads the same world (${saved})`);
+expect((await paused()) && (await text('#say')).includes('멈춘 채로'), 'a loaded game waits, and says so');
 
 // ---------------------------------------------------------------- one day before the dark era
 await open('#startLast');
@@ -376,9 +420,10 @@ await shot('05-full-racks');
 await debug({ type: 'debug.raid', count: 40 });
 await until('the alarm', (x) => x.state.battle.raid !== null, 3);
 await wait(400);
-await shot('06-alarm');
-// Longer than the whole alarm: it must still go on afterwards.
+// Longer than the whole alarm: it must still go on afterwards. The picture comes after the pause: without a graphics
+// card it takes longer than the alarm.
 await press('#pause');
+await shot('06-alarm');
 await wait(300);
 const before = await page.evaluate(() => globalThis.wails);
 await wait(13000);
@@ -445,12 +490,35 @@ await press('#work [data-id="repairAll"]');
 await wait(200);
 await press('#work [data-id="repairAll"]');
 await wait(150);
-expect(/이미 모두 수리 중|재료가 모자랍니다/.test(await text('#say')), `repair all twice gives the reason (${await text('#say')})`);
+expect(/이미 시켜 두었습니다|재료가 모자랍니다/.test(await text('#say')), `repair all twice gives the reason (${await text('#say')})`);
 expect(/남은 수리 \d+/.test(await text('#work [data-id="repairAll"]')), 'its button counts the open repairs');
 await shot('21-repair-all');
 await wordsWhole('repair all');
+// Repairs on order and new wrecks together, of two goods, and more than there is aboard: the widest this button gets.
+await press('#pause');
+for (const [x, y] of [[8, 8], [7, 8], [6, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8], [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 6], [8, 7]]) {
+  const tile = (deck.deck.y + y) * across + deck.deck.x + x;
+  if (!(await world()).state.map.base[tile].wrecked) await debug({ type: 'debug.wreck', tile });
+}
+await wait(300);
+expect(/^남은 수리 \d+\d*$/.test((await text('#work [data-id="repairAll"] em span')) ?? '') && (await page.locator('#work [data-id="repairAll"] .swatch').count()) === 2, `the button shows open repairs and two goods (${await text('#work [data-id="repairAll"]')})`);
+{
+  const box = await page.locator('#work [data-id="repairAll"]').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await wait(150);
+  expect(/모자란 재료: .*(돌|강철)/.test(await text('#tip')), `its note names what is missing (${await text('#tip')})`);
+  await shot('25-repairs-and-wrecks');
+}
+await bothLanguages('repairs and wrecks');
+await press('#work [data-id="repairAll"]');
+await wait(200);
+await wordsWhole('all repairs on order');
+expect((await text('#tip')).includes('이미 시켜 두었습니다') && (await text('#tip')).includes('모자란 재료'), `with all on order it still names what is missing (${await text('#tip')})`);
+await debug({ type: 'debug.goods', item: 'stone', amount: 150 });
+await debug({ type: 'debug.goods', item: 'steel', amount: 100 });
+await press('#pause');
 if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await press('#work [data-id="repairAll"]');
-await playOn('repairs done or waiting', (x) => x.state.battle.jobs.length === 0, 30);
+await playOn('repairs done or waiting', (x) => x.state.battle.jobs.length === 0, 60);
 
 // A chase: 40 monsters behind a moving machine, at full frame rate.
 await speed(1);
@@ -528,6 +596,9 @@ await wait(500);
 await shot('10-warning');
 await clear('the warning');
 await wordsWhole('the warning');
+await lineFree('the warning');
+await bothLanguages('the warning');
+expect((await kept('-warning')) !== null, 'the warning makes a save of its own');
 await press('#drive');
 await until('the machine moves', (x) => x.state.battle.travel.phase === 'moving', 12);
 await speed(12);
@@ -570,6 +641,7 @@ try {
 await press('#result [data-act="goOn"]');
 await wait(300);
 expect(!(await page.isVisible('#result')) && !(await paused()), 'the game goes on after it');
+expect((await text('#driveName')) === '정박' && (await text('#eraFuel')).endsWith('/ 50시간'), `driving in the light the line shows the ordinary goal (${await text('#eraFuel')})`);
 // The record opens in the game too.
 await page.setInputFiles('#file', file);
 await wait(400);
@@ -617,24 +689,76 @@ await wait(500);
 expect((await world()).over?.reason === 'battle.lose.swallowed' && (await page.isVisible('#result')), 'a machine that stands still is swallowed, and the result says so');
 await shot('15-swallowed');
 await wordsWhole('swallowed');
-expect((await text('#result h2')).includes('마지막 저장') && (await page.isVisible('#result [data-act="load"]')), 'a lost run offers its own save, and says from when it is');
+const offers = async () => (await page.locator('#result [data-act="load"]').allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
+expect((await offers()).join('|').match(/^암흑기 2시간 전 불러오기 8일째 22:\d\d\|마지막 저장 불러오기 8일째 07:\d\d$/) !== null, `a lost run offers both of its saves, and says from when they are (${await offers()})`);
+expect((await text('#result h2')).includes('너무 오래 멈춰'), 'and why it was lost');
 await press('#result [data-act="look"]');
 await press('#options');
 await press('#toTitle');
 expect((await kept()) === ownSave, 'going to the title after a loss leaves the save alone');
 await press('#goOn');
 await wait(300);
-expect((await world()).over === null && (await world()).clock.tick - savedTick < 200, 'it loads');
+expect((await world()).over === null && (await world()).clock.tick === savedTick && (await paused()), 'it loads, and waits');
+
+// ---------------------------------------------------------------- out of fuel
+await press('#pause');
+await debug({ type: 'device.make', object: (await find('drill')).id, item: 'ore' });
+await press('#drive');
+await until('the machine drives too early', (x) => x.state.battle.travel.phase === 'moving', 12);
+await wait(200);
+expect((await text('#banner')).includes('정박해서 셰일을 더 캐고'), `with far too little it says to anchor and dig (${await text('#banner')})`);
+await press('#era');
+await wait(150);
+const [, strip] = /\/ (\d+)시간/.exec(await text('#eraFuel'));
+const [, aboard, needed] = /(\d+) \/ (\d+)/.exec(await text('#eraBox'));
+expect(Math.ceil(needed / 10) === Number(strip) && (await text('#eraBox')).includes(`${needed - aboard}개`) && (await text('#eraBox')).includes(`셰일 ${needed}개`), `the line and its window agree (${strip} hours, ${aboard} / ${needed})`);
+expect(await page.evaluate(() => document.getElementById('eraBox').getBoundingClientRect().top >= document.getElementById('banner').getBoundingClientRect().bottom), 'and the window leaves the line free');
+await shot('26-anchor-and-dig');
+await wordsWhole('anchor and dig');
+await press('#era');
+await lineFree('anchor and dig');
+/** Drives at full speed whatever the lines say, and answers raids. */
+const driveOn = async (what, test, seconds) => {
+  for (const end = Date.now() + seconds * PATIENCE * 1000; Date.now() < end; await wait(100)) {
+    const x = await world();
+    if (test(x) || x.over) return x;
+    const b = x.state.battle;
+    if (b.raid && !b.leverDown) await press('#lever');
+    else if (!b.raid && b.travel.phase === 'anchored' && (x.state.battle.objects.find((o) => o.def === 'heart').holds.shale ?? 0) > 0) await press('#drive');
+    if (!(await page.locator('[data-speed="12"].on').count())) await speed(12);
+  }
+  fail(`timed out: ${what}`);
+  return world();
+};
+await driveOn('the dark', (x) => x.state.battle.era.dark && x.state.battle.travel.phase === 'moving', 120);
+await speed(1);
+await press('#drive');
+await wait(300);
+await press('#options');
+await press('#toTitle');
+const warned = await kept('-warning');
+expect((await kept()) === warned && warned !== ownSave, 'to the title while standing in the dark: the save of the warning stays, not the last seconds');
+await press('#goOn');
+expect((await world()).clock.tick === JSON.parse(warned).log.endTick && (await paused()), 'it loads the moment of the warning');
+w = await driveOn('the fuel runs out', () => false, 200);
+await wait(500);
+expect(w.over?.reason === 'battle.lose.swallowed' && (await text('#result h2')).includes('연료가 떨어져'), `a loss for want of fuel says so (${await text('#result h2')})`);
+expect(/^마지막 저장 불러오기 9일째 06:00\|암흑기 2시간 전 불러오기 8일째 22:\d\d$/.test((await offers()).join('|')), `the save from before the dark is still there (${await offers()})`);
+await shot('27-out-of-fuel');
+await wordsWhole('out of fuel');
+await press('#result [data-save="warning"]');
+expect((await world()).clock.tick === JSON.parse(warned).log.endTick && (await paused()) && !(await page.isVisible('#result')), 'and loads');
+const lastKept = await kept();
 
 // ---------------------------------------------------------------- lost with a save of another run
 await open('#startLast');
-expect((await kept()) === ownSave, 'the old save stays until the new run is saved');
+expect((await kept()) === lastKept, 'the old save stays until the new run is saved');
 await debug({ type: 'debug.raid', count: 150 });
 await until('the alarm of the last raid', (x) => x.state.battle.raid !== null, 3);
 for (const end = Date.now() + 90000 * PATIENCE; Date.now() < end && !(await world()).over; await wait(100)) if (!(await page.locator('[data-speed="12"].on').count())) await speed(12);
 await wait(400);
 expect((await world()).over?.reason === 'battle.lose.allDown' && (await page.isVisible('#result')), 'the base falls when nobody pulls the lever');
-expect(!(await text('#result h2')).includes('마지막 저장') && !(await page.isVisible('#result [data-act="load"]')), 'a save of another run is not offered');
+expect(!(await page.isVisible('#result [data-act="load"]')), 'a save of another run is not offered');
 await shot('17-lost-without-save');
 await wordsWhole('lost without a save');
 await press('#result [data-act="same"]');

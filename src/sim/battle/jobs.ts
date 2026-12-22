@@ -172,6 +172,15 @@ function repairAt(g: Battle, tile: TileIndex, parts: readonly Repair[]): boolean
   return ordered;
 }
 
+/** What "repair all" would order now: everything broken that nothing is planned for. */
+export function repairsToOrder(g: Board): { layer: 'base' | 'mount'; tile: TileIndex; def: string; wrecked: boolean }[] {
+  return (['base', 'mount'] as const).flatMap((layer) =>
+    Object.entries(g.map[layer])
+      .map(([key, x]) => ({ layer, tile: Number(key), def: x.def, wrecked: x.wrecked }))
+      .filter((x) => (x.wrecked || (layer === 'base' && (g.b.damage[String(x.tile)] ?? 0) > 0)) && !g.b.jobs.some((j) => j.tile === x.tile && j.layer === layer)),
+  );
+}
+
 export function needsRepair(g: Board, tile: TileIndex): boolean {
   const key = String(tile);
   return g.map.base[key]?.wrecked === true || g.map.mount[key]?.wrecked === true || (g.b.damage[key] ?? 0) > 0;

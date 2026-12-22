@@ -253,7 +253,8 @@ const each = (seconds - 1) / JOBS;
 const parts = await Promise.all(browsers.map(async (browser, k) => {
   const from = FROM + each * k, n = Math.round((each + 1) * FPS_B);
   const page = await open(browser, slot);
-  await page.evaluate(() => { document.getElementById('goOn').click(); nightMachine.film(0); });
+  // a loaded game waits for the player: let it go on
+  await page.evaluate(() => { document.getElementById('goOn').click(); document.getElementById('pause').click(); nightMachine.film(0); });
   await page.waitForFunction(() => { nightMachine.film(0); return nightMachine.painter().bakedMB > 20; }, null, { timeout: 120000, polling: 300 });
   // the way there goes by unseen; the last second of it is drawn, so that what still burns is there
   await page.evaluate(([from, lever]) => { for (let i = 0; i < Math.round(from * 30); i++) { if (lever >= 0 && Math.round(lever * 30) === i) nightMachine.send({ type: 'lever.set', down: true }); nightMachine.film(1 / 30, i < from * 30 - 10); } }, [from, lever]);
