@@ -86,10 +86,13 @@ function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, an
   return gather(g, reach, to, item, need, ready);
 }
 
-/** A trip for fuel, or null when there is none to fetch or the store is full. */
+/**
+ * A trip for fuel, or null when there is none to fetch or the store is full. Single pieces are taken off a drill only
+ * once the dark is here: before that its digger would leave it after every piece.
+ */
 export function findFuelTrip(g: Board, o: Otter): Trip | null {
   const heart = heartOf(g);
-  return heart ? fetch(g, reachOf(g, o), { at: 'object', id: heart.id }, g.cfg.fuel.item, FAR, fuelUrgent(g)) : null;
+  return heart ? fetch(g, reachOf(g, o), { at: 'object', id: heart.id }, g.cfg.fuel.item, FAR, g.b.era.dark && fuelUrgent(g)) : null;
 }
 
 /** Sends a worker for what its device lacks. False when there is none within reach. */

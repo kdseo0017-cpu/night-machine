@@ -1,6 +1,6 @@
 /**
- * Balance runs: bots play build 1 headless, to the end of the first dark era.
- *   node dist/tools/selfplay.mjs [games=100] [bots=sensible,noShale,turrets,digger] [firstSeed=1] [start=beginning]
+ * Balance runs: bots play the game headless, to the end of the first dark era.
+ *   node dist/tools/selfplay.mjs [games=100] [bots=sensible,noCook,noShale,overwork] [firstSeed=1] [start=beginning]
  *   Any argument `path=value` changes a number of the battle config for the run, e.g. raids.signal.perMonster=6.
  *   `all` instead of a list of bots runs every bot of tools/bots/battlebots.ts; start is `beginning` or `lastDay`.
  *   With `days=25` the bots play on to that day, and the report says how many are alive at the end of each day.
@@ -17,9 +17,14 @@ import { writeFileSync } from 'node:fs';
 import { START_CONFIGS, type GameConfig, type StartId } from '../src/config';
 import { Recorder, hashWorld } from '../src/core';
 import { createGameSim } from '../src/sim';
-import { calendarTick, hourTicks, skyAt } from '../src/sim/battle/calendar';
+import { calendarTick, dutyOf, hourTicks, skyAt } from '../src/sim/battle/calendar';
+import { readBattle } from '../src/sim/battle/battle';
+import { readFuel } from '../src/sim/battle/devices';
+import { foodDays } from '../src/sim/battle/food';
 import { StuckWatch, checkFaults } from '../src/sim/battle/invariants';
 import { total } from '../src/sim/battle/goods';
+import { hasWork } from '../src/sim/battle/mind';
+
 import type { RaidRecord } from '../src/sim/battle/types';
 import { BOTS, battleBot, type BotName } from './bots/battlebots';
 
@@ -34,6 +39,33 @@ interface Warning {
   mortars: number;
   drills: number;
   wrecks: number;
+  /** Hours of running on all fuel aboard, and days of food. */
+  hours: number;
+  food: number;
+}
+
+/** How the otters fared: sums over otter-hours, looked at a few times an hour outside raids. */
+interface Life {
+  looks: number;
+  /** Looks in working hours at otters that are not down, and at those of them with nothing to do. */
+  work: number;
+  idle: number;
+  hunger: number;
+  starving: number;
+  malnutrition: number;
+  exhaustion: number;
+  wornOut: number;
+  mood: number;
+  /** Looks at each step of mood, from the lowest. */
+  steps: number[];
+  /** Days of food at each look, and looks at less than a day of it. */
+  food: number;
+  short: number;
+  downs: Record<string, number>;
+  meals: Record<string, number>;
+  spoiled: number;
+  worstMalnutrition: number;
+  worstExhaustion: number;
 }
 
 interface Game {
@@ -49,6 +81,10 @@ interface Game {
   /** Hours the machine could still have run when the light came. */
   fuelLeft: number;
   records: RaidRecord[];
+  life: Life;
+  /** Day the second module was joined and closed, 0 = never. */
+  joined: number;
+  closed: number;
   /** What the checks of every run found. */
   faults: string[];
   seconds: number;
@@ -63,14 +99,55 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   if (!b) throw new Error('no battle');
   const count = (def: string): number => Object.values(world.state.map.mount).filter((m) => m.def === def && !m.wrecked).length;
   let warning: Warning | null = null;
+  const stores = (): { hours: number; food: number } => {
+    const g = readBattle(sim, world);
+    const fuel = g && readFuel(g);
+    return { hours: fuel ? fuel.store + fuel.elsewhere : 0, food: g ? foodDays(g) : 0 };
+  };
   const day = config.battle.time.hoursPerDay * hourTicks(config);
   // Raids stop the calendar, so the real clock may take a little longer.
   const limit = Math.max(12, 1.5 * LAST_DAY) * day;
   const over = (): boolean => (LAST_DAY > 0 ? calendarTick(b, world.clock) >= LAST_DAY * day : b.era.survived > 0);
   const watch = new StuckWatch(config);
+  const { day: rules } = config.battle;
+  const life: Life = { looks: 0, work: 0, idle: 0, hunger: 0, starving: 0, malnutrition: 0, exhaustion: 0, wornOut: 0, mood: 0, steps: rules.mood.steps.map(() => 0), food: 0, short: 0, downs: {}, meals: {}, spoiled: 0, worstMalnutrition: 0, worstExhaustion: 0 };
+  const every = Math.round(hourTicks(config) / 6);
+  let joined = 0;
+  let closed = 0;
+  const look = (): void => {
+    const g = readBattle(sim, world);
+    if (!g || b.raid || b.leverDown) return;
+    const food = foodDays(g);
+    for (const o of b.otters) {
+      life.looks++;
+      life.hunger += o.hunger;
+      life.starving += o.hunger === 0 ? 1 : 0;
+      life.malnutrition += o.malnutrition;
+      life.exhaustion += o.exhaustion;
+      life.wornOut += o.exhaustion >= rules.exhaustion.wornOutFrom ? 1 : 0;
+      life.mood += o.mood;
+      const step = rules.mood.steps.reduce((at, x, i) => (o.mood >= x.from ? i : at), 0);
+      life.steps[step] = (life.steps[step] ?? 0) + 1;
+      life.food += food;
+      life.short += food < 1 ? 1 : 0;
+      life.worstMalnutrition = Math.max(life.worstMalnutrition, o.malnutrition);
+      life.worstExhaustion = Math.max(life.worstExhaustion, o.exhaustion);
+      if (o.down || dutyOf(config, calendarTick(b, world.clock), o) !== 'work') continue;
+      life.work++;
+      life.idle += hasWork(o) || o.meal || o.care || o.bed >= 0 || o.asleep ? 0 : 1;
+    }
+  };
   const faults = new Set<string>();
   while (!world.over && !over() && world.clock.tick < limit) {
     const { events } = sim.step(world, act(world));
+    if (world.clock.tick % every === 0) look();
+    for (const e of events) {
+      if (e.type === 'otter.down') life.downs[e.cause] = (life.downs[e.cause] ?? 0) + 1;
+      else if (e.type === 'otter.ate') life.meals[e.item] = (life.meals[e.item] ?? 0) + 1;
+      else if (e.type === 'food.spoiled') life.spoiled += e.amount;
+      else if (e.type === 'module.joined') joined = skyAt(config, calendarTick(b, world.clock)).day;
+      else if (e.type === 'module.closed') closed = skyAt(config, calendarTick(b, world.clock)).day;
+    }
     for (const fault of [...checkFaults(events), ...watch.check(world)]) faults.add(fault);
     if (!events.some((e) => e.type === 'era.warning')) continue;
     warning = {
@@ -80,6 +157,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       mortars: count('mortar'),
       drills: b.objects.filter((o) => o.def === 'drill').length,
       wrecks: Object.values(world.state.map.base).filter((x) => x.wrecked).length,
+      ...stores(),
     };
   }
   return {
@@ -91,8 +169,11 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     warning,
     dug: b.dug,
     spentSteel: b.used.steel ?? 0,
-    fuelLeft: total(b, 'shale') / config.battle.fuel.perHour,
+    fuelLeft: stores().hours,
     records: b.records,
+    life,
+    joined,
+    closed,
     faults: [...faults],
     seconds: (performance.now() - from) / 1000,
   };
@@ -119,10 +200,23 @@ function report(bot: BotName, games: Game[]): void {
   for (const g of games) for (const fault of g.faults) console.log(`  FAULT seed ${g.seed}: ${fault}`);
   const w = games.flatMap((g) => (g.warning ? [g.warning] : []));
   if (w.length > 0) {
-    console.log(`  at the warning     ${w.length} games: shale ${spread(w.map((x) => x.shale))}, steel ${spread(w.map((x) => x.steel))}, turrets ${mean(w.map((x) => x.turrets)).toFixed(1)}, mortars ${mean(w.map((x) => x.mortars)).toFixed(1)}, drills ${mean(w.map((x) => x.drills)).toFixed(1)}, broken walls ${mean(w.map((x) => x.wrecks)).toFixed(1)}`);
+    console.log(`  at the warning     ${w.length} games: shale ${spread(w.map((x) => x.shale))} = ${spread(w.map((x) => x.hours))} hours, food for ${mean(w.map((x) => x.food)).toFixed(1)} days (least ${Math.min(...w.map((x) => x.food)).toFixed(1)}), steel ${spread(w.map((x) => x.steel))}, turrets ${mean(w.map((x) => x.turrets)).toFixed(1)}, mortars ${mean(w.map((x) => x.mortars)).toFixed(1)}, drills ${mean(w.map((x) => x.drills)).toFixed(1)}, broken walls ${mean(w.map((x) => x.wrecks)).toFixed(1)}`);
   }
   if (lived.length > 0) console.log(`  fuel at the light  ${spread(lived.map((g) => g.fuelLeft))} hours`);
   console.log(`  dug                shale ${mean(games.map((g) => g.dug.shale ?? 0)).toFixed(0)}, ore ${mean(games.map((g) => g.dug.ore ?? 0)).toFixed(0)}; steel used ${mean(games.map((g) => g.spentSteel)).toFixed(0)}`);
+  const sum = (of: (x: Life) => number): number => games.reduce((n, g) => n + of(g.life), 0);
+  const share = (of: (x: Life) => number, all: (x: Life) => number = (x) => x.looks): string => `${((100 * sum(of)) / Math.max(1, sum(all))).toFixed(1)}%`;
+  const average = (of: (x: Life) => number): string => (sum(of) / Math.max(1, sum((x) => x.looks))).toFixed(1);
+  const counts = (of: (x: Life) => Record<string, number>): string => [...new Set(games.flatMap((g) => Object.keys(of(g.life))))].map((k) => `${k} ${(sum((x) => of(x)[k] ?? 0) / games.length).toFixed(1)}`).join(', ');
+  console.log(`  working hours      nothing to do ${share((x) => x.idle, (x) => x.work)}`);
+  console.log(`  hunger             mean ${average((x) => x.hunger)}, at 0 ${share((x) => x.starving)} of the time; malnutrition mean ${share((x) => x.malnutrition)}, worst ${spread(games.map((g) => 100 * g.life.worstMalnutrition))}%`);
+  console.log(`  exhaustion         mean ${share((x) => x.exhaustion)}, worst ${spread(games.map((g) => 100 * g.life.worstExhaustion))}%, worn out ${share((x) => x.wornOut)} of the time`);
+  console.log(`  mood               mean ${average((x) => x.mood)}; from listless to thrilled ${(games[0]?.life.steps ?? []).map((_, i) => share((x) => x.steps[i] ?? 0)).join(', ')}`);
+  console.log(`  food               ${average((x) => x.food)} days on average, under one day ${share((x) => x.short)} of the time; eaten a game: ${counts((x) => x.meals)}; spoiled ${(sum((x) => x.spoiled) / games.length).toFixed(1)}`);
+  console.log(`  down a game        ${counts((x) => x.downs) || 'nobody'}`);
+  const joined = games.filter((g) => g.joined > 0);
+  const closed = games.filter((g) => g.closed > 0);
+  console.log(`  second module      joined in ${percent(joined.length / games.length)} of the games on day ${spread(joined.map((g) => g.joined))}, closed in ${percent(closed.length / games.length)} on day ${spread(closed.map((g) => g.closed))}`);
   const days = [...new Set(games.flatMap((g) => g.records.map((r) => r.day)))].sort((a, b) => a - b);
   for (const day of days) {
     const rs = games.flatMap((g) => g.records.filter((r) => r.day === day));
@@ -174,7 +268,7 @@ interface Task {
 async function main(): Promise<void> {
   if (args[0] === 'record') return record(args[1] as BotName, Number(args[2]), args[3] ?? '', args[4]);
   const games = Number(args[0] ?? 100);
-  const list = args[1] ?? 'sensible,noShale,turrets,digger';
+  const list = args[1] ?? 'sensible,noCook,noShale,overwork';
   const first = Number(args[2] ?? 1);
   const start = args[3];
   configOf(start);

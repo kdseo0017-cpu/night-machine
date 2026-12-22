@@ -58,18 +58,19 @@ export function shutModules(g: Battle): void {
   for (const [index, m] of b.joined.entries()) {
     if (m.closed) continue;
     const then = { ...b, joined: b.joined.map((x) => (x === m ? { ...x, closed: true } : x)) };
-    const { size } = b.deck;
-    let whole = true;
+    const last = b.deck.size - 1;
     // The rim of the hull as it would be: every tile of it needs a wall or door that stands.
-    for (const part of [{ x: b.deck.x, y: b.deck.y }, ...then.joined.filter((x) => x.closed)]) {
-      for (let y = part.y; y < part.y + size; y++) {
-        for (let x = part.x; x < part.x + size; x++) {
-          const t = y * map.width + x;
-          if (isOuterTile(then, map.width, t) && map.base[String(t)]?.wrecked !== false) whole = false;
+    const gap = (part: { x: number; y: number }): boolean => {
+      for (let y = 0; y <= last; y++) {
+        for (let x = 0; x <= last; x += y === 0 || y === last ? 1 : last) {
+          const t = (part.y + y) * map.width + part.x + x;
+          if (map.base[String(t)]?.wrecked !== false && isOuterTile(then, map.width, t)) return true;
         }
       }
-    }
-    if (!whole) continue;
+      return false;
+    };
+    // The new part first: the first gap is the answer.
+    if ([m, ...then.joined.filter((x) => x.closed), b.deck].some(gap)) continue;
     m.closed = true;
     b.objectsRev++;
     g.ctx.emit({ type: 'module.closed', index });

@@ -92,6 +92,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 3. `[build 1]` Several otters may carry at once. Each takes at most what still fits after counting what is on its way.
 4. `[tuned]` Ordinary refuelling is hauling work, but it comes before all other hauling.
    *Changed from the old game: there distance decided. Three devices put out goods without end, so the nearer tray would always win until fuel is urgent.*
+   *Added in build 2 [Claude, for testing]: single pieces are taken off a drill that is running only once the dark is here. Before that they wait for a load of 25, urgent or not; otherwise the digger left the drill after every single piece.*
 5. `[tuned]` **Who goes when fuel is urgent.** The first group that has anybody who can reach fuel sends the one with the shortest way to it:
    1. awake, without a job or at a device or a plan (their progress stays);
    2. awake, carrying goods, cooking or eating, once the hands are empty, the dish is done or the piece is eaten;
