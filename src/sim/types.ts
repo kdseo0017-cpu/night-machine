@@ -9,10 +9,10 @@
  * FOUNDATION STATE (2026-12-18): a demo journey and the combat flag that drives the clock freeze.
  * 2026-12-19: the base grid (src/sim/map): tiles, walls, doors, turrets, wrecks; path grids and rooms
  * are derived data.
- * 2026-12-22: the first playable (src/sim/battle): five raids on a finished base.
+ * 2026-12-22: build 1 (src/sim/battle): goods and devices, raids by the base signal, driving, the dark era.
  */
 import type { BattleDerived } from './battle/derive';
-import type { BattleState, JobKind } from './battle/types';
+import type { BattleState, JobKind, Travel } from './battle/types';
 import type { BuildingLayer, MapDerived, MapState, TileIndex } from './map/types';
 
 export type DriveMode = 'stop' | 'cruise' | 'flank';
@@ -33,7 +33,7 @@ export interface GameState {
   combat: boolean;
   /** The base grid. Empty (0 x 0) until a map is made. */
   map: MapState;
-  /** The first playable's battle; null in the 'foundation' scenario. */
+  /** Build 1's base, raids and journey through the dark; null in the 'foundation' scenario. */
   battle: BattleState | null;
 }
 
@@ -60,39 +60,57 @@ export type GameCommand =
    * sending the opposite of the current state). Rejects: outOfBounds, noDoor, wrecked.
    */
   | { type: 'door.lock'; tile: TileIndex; locked: boolean }
-  // --- The first playable. All of these reject with `noBattle` outside the battle scenario; inside it, `drive` and the
-  // debug commands except debug.wreck reject with `inBattle`.
-  /** Sound the next raid's alarm. Rejects: raidActive, leverDown, noMoreRaids. */
-  | { type: 'raid.call' }
-  /** Pull the lever. Down is possible only while a raid is active. Rejects: leverLocked, unchanged. */
+  // --- Build 1. All of these reject with `noBattle` outside the battle scenario; inside it, `drive` and the debug
+  // commands except debug.wreck, debug.raid and debug.goods reject with `inBattle`.
+  /**
+   * Pull the lever. Down is possible only while a raid is active; while the machine moves it anchors first, and the
+   * turrets come on once the anchor holds. Rejects: leverLocked, unchanged.
+   */
   | { type: 'lever.set'; down: boolean }
+  /**
+   * Depart (fold the anchor, then drive) or anchor. Changing one's mind half way takes back only the time already
+   * spent. Rejects: unchanged, leverDown, noFuel.
+   */
+  | { type: 'travel.set'; moving: boolean }
   /** Send an otter to a deck tile; it holds that tile. Rejects: noOtter, otterDown, notFloor, unreachable. */
   | { type: 'otter.move'; otter: number; tile: TileIndex }
+  /** Combat gear for one otter whatever the lever; it does no other work. Rejects: noOtter, otterDown, unchanged. */
+  | { type: 'otter.arm'; otter: number; on: boolean }
   /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */
   | { type: 'crew.stance'; stance: 'post' | 'inside' }
   /**
-   * Order a building or a firing step; the price is paid at once. Rejects: raidActive, unknownDef, notBuildable,
-   * notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay, noMaterials.
+   * Plan a building, a device, a rack or a firing step; otters carry what it costs to the site. Rejects: raidActive,
+   * unknownDef, notBuildable, notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay.
    */
-  | { type: 'build.place'; def: string; tile: TileIndex }
+  | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean }
   /** Move a turret to another wall, free of charge. Rejects: raidActive, noMount, wrecked, and as build.place. */
   | { type: 'mount.move'; from: TileIndex; to: TileIndex }
-  /** Move a piece of furniture. Rejects: raidActive, noObject, notMovable, occupied, notDeck, sealsWay, noSwapSpot. */
+  /** Move a piece of furniture, with what is in it. Rejects: raidActive, noObject, notMovable, occupied, notDeck, sealsWay, noSwapSpot. */
   | { type: 'object.move'; object: number; tile: TileIndex; turned: boolean }
   /**
-   * Demolish what is on top of the tile (turret, step, then inner wall or door), or clear its wreck.
+   * Demolish what is on top of the tile (turret, furniture, then inner wall or door), or clear its wreck.
    * Rejects: raidActive, empty, occupied (another job), notBuildable, outerWall.
    */
   | { type: 'demolish.order'; tile: TileIndex }
-  /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, occupied, noMaterials. */
+  /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, occupied. */
   | { type: 'repair.order'; tile: TileIndex }
-  /** Repair everything: wrecks as far as the materials reach, then partial damage. Rejects: notDamaged, noMaterials, occupied. */
+  /** Repair everything: wrecks, then partial damage. Rejects: notDamaged, occupied. */
   | { type: 'repair.all' }
-  /** Give up a job; what it cost comes back in full. Rejects: noJob. */
+  /** Give up a job; what was brought to it is put down around it. Rejects: noJob, sealsWay. */
   | { type: 'job.cancel'; job: number }
-  /** One generator level for materials, at once. Rejects: raidActive, maxLevel, noMaterials. */
-  | { type: 'generator.upgrade' }
-  /** Debug only: force the combat flag (used by tests and the dev panel until real raids exist). */
+  /** Choose what a device makes. Rejects: noObject, unknownItem, unchanged. */
+  | { type: 'device.make'; object: number; item: string }
+  /** A device that stops when there is enough of its product: how much is enough. Rejects: noObject, unchanged. */
+  | { type: 'device.limit'; object: number; amount: number }
+  /** Let a rack, and every rack touching it, take an item or not. Rejects: noRack, unknownItem. */
+  | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean }
+  /** Fill the generator's store now, before any other work, or stop doing so. Rejects: unchanged, storeFull. */
+  | { type: 'fuel.fill'; on: boolean }
+  /** Debug only: a raid now, with `count` monsters (0 = as many as the signal calls for). Rejects: raidActive, leverDown, quietTime. */
+  | { type: 'debug.raid'; count: number }
+  /** Debug only: put goods into the racks. Rejects: unknownItem. */
+  | { type: 'debug.goods'; item: string; amount: number }
+  /** Debug only: force the combat flag (used by tests). */
   | { type: 'debug.combat'; on: boolean }
   /**
    * Debug only: replace the map with an empty width x height grid whose buildable tiles are `buildable`
@@ -135,7 +153,7 @@ export type GameEventBody =
   | { type: 'raid.alarm'; raid: number; dirX: number; dirY: number }
   /** The first monster reached a wall. */
   | { type: 'raid.contact'; raid: number }
-  | { type: 'raid.cleared'; raid: number; reward: number }
+  | { type: 'raid.cleared'; raid: number }
   | { type: 'lever.changed'; down: boolean }
   /** A line shot. `shooter` = the mount's tile, or the otter's id for the otters' gun. */
   | { type: 'shot'; weapon: string; shooter: number; fromX: number; fromY: number; target: number; x: number; y: number; hit: boolean }
@@ -152,7 +170,27 @@ export type GameEventBody =
   | { type: 'otter.down'; otter: number }
   | { type: 'otter.geared'; otter: number; outfit: 'work' | 'gear' }
   | { type: 'job.done'; kind: JobKind; tile: TileIndex }
-  | { type: 'power.level'; level: number }
+  /** A device finished a piece. */
+  | { type: 'device.made'; object: number; item: string }
+  /** An otter picked up (`put` false) or put down goods. */
+  | { type: 'goods.moved'; otter: number; item: string; amount: number; put: boolean }
+  | { type: 'travel.changed'; phase: Travel['phase'] }
+  /** The store ran dry while the machine was moving. */
+  | { type: 'fuel.empty' }
+  /** Hour of the clock at which otters wake; the screen saves here. */
+  | { type: 'day.dawn'; day: number }
+  /** A day before the dark: the fuel at hand will not do. */
+  | { type: 'era.notice' }
+  /** Two hours before the dark: the alarm. */
+  | { type: 'era.warning' }
+  | { type: 'era.dark'; standing: boolean; swallowed: { x: number; y: number }[] }
+  /** The machine stands still in the dark: `ticks` until it is swallowed. */
+  | { type: 'era.grace'; ticks: number }
+  /** In the dark: what fuel there is will not last to the light. */
+  | { type: 'era.short' }
+  /** Two hours before the light. */
+  | { type: 'era.lightSoon' }
+  | { type: 'era.light'; survived: number }
   | { type: 'run.over'; result: 'win' | 'lose'; reason: string };
 
 /**

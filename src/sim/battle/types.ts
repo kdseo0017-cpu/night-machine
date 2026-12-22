@@ -1,14 +1,45 @@
 /**
- * State of the first playable: one battle of five raids on a finished one-module base.
+ * State of build 1 (dig, hold out, run): one module with its otters, goods and devices, the ground passing under
+ * it, the raids and the dark era.
  *
  * Rules come from docs/DECISIONS.md (monster behaviour, crowd push, first strike, breach entry, sight, lever,
- * turret power, repair and refunds); readings of Claude's are listed in docs/OPEN_QUESTIONS.md ("First playable").
+ * turret power, repair and refunds); readings of Claude's are listed in docs/OPEN_QUESTIONS.md ("First playable", "Build 1").
  * Everything here is plain JSON data. Lists keep their order; nothing iterates over an object whose key order
  * could differ after a save (objects keyed by tile index always iterate in ascending order).
  */
+import type { Goods } from '../../config';
 import type { TileIndex } from '../map/types';
 
-/** A piece of furniture, a firing step, the rack or the heart. Its record is `config.battle.objects[def]`. */
+export type { Goods };
+
+/** Where goods can lie or go: a deck tile (floor or rack), a deck object (a device, the heart), or the site of a job. */
+export interface Place {
+  at: 'tile' | 'object' | 'job';
+  /** Tile, object id or job id. */
+  id: number;
+}
+
+export interface Load {
+  item: string;
+  amount: number;
+}
+
+/**
+ * One trip of an otter. It is the reservation too: the goods stay promised at `from` until they are picked up, and
+ * the room stays promised at `to` until they are put down. Picked up = the otter carries them (`Otter.carry`).
+ */
+export interface Haul extends Load {
+  /** Where the rest of it still has to be picked up, in this order; empty once the otter has everything. */
+  picks: Pick[];
+  to: Place;
+}
+
+export interface Pick {
+  from: Place;
+  amount: number;
+}
+
+/** A piece of furniture, a device, a rack, a firing step or the heart. Its record is `config.battle.objects[def]`. */
 export interface DeckObject {
   id: number;
   def: string;
@@ -16,6 +47,16 @@ export interface DeckObject {
   tile: TileIndex;
   /** Turned by 90 degrees (width and height swapped). */
   turned: boolean;
+  /** Racks: the items it takes. */
+  accepts: string[];
+  /** Devices: what it makes now ('' for everything else). */
+  makes: string;
+  /** Devices: thousandths of a tick at full power worked on the next piece. */
+  progress: number;
+  /** Devices that stop when there is enough of what they make: how much that is; -1 = they never stop for it. */
+  limit: number;
+  /** Devices and the heart: goods inside, both what waits to be used and what was made. */
+  holds: Goods;
 }
 
 /**
@@ -98,6 +139,15 @@ export interface Otter extends Stride {
   post: TileIndex;
   /** The job it works on, or -1. */
   job: number;
+  /** Id of the device it stands at to work it, or -1. */
+  device: number;
+  /** Ticks it still stays at that device before it looks for other work. */
+  stint: number;
+  haul: Haul | null;
+  carry: Load | null;
+  asleep: boolean;
+  /** Told to wear combat gear whatever the lever. */
+  armed: boolean;
   /** Ticks until its gun is ready. */
   reload: number;
 }
@@ -116,8 +166,9 @@ export interface Job {
   turned: boolean;
   /** move: the tile of the mount to bring here, or the id of the object; -1 otherwise. */
   from: number;
-  /** Materials paid, given back in full when the job is cancelled. */
-  paid: number;
+  /** Goods it needs, and those already brought. The work starts when all are there. */
+  cost: Goods;
+  got: Goods;
   /**
    * Ticks of work done and needed (a wreck's are counted at the speed of a raid; between raids `done` grows
    * faster). A partial repair works on the damage itself and leaves `needed` 0.
@@ -146,6 +197,8 @@ export interface Shell {
 
 /** What happened in one raid, kept for the result screen. */
 export interface RaidRecord {
+  /** Day of the calendar on which it came. */
+  day: number;
   count: number;
   /** Kills by weapon id. */
   kills: Record<string, number>;
@@ -161,7 +214,7 @@ export interface RaidRecord {
 }
 
 export interface RaidState {
-  /** 0-based raid number. */
+  /** 0-based raid number, its place in `BattleState.records`. */
   index: number;
   /** The side the monsters come from: a whole-number direction vector (x right, y down). */
   dirX: number;
@@ -170,18 +223,58 @@ export interface RaidState {
   oldHoles: TileIndex[];
 }
 
+/** The machine's drive. It stands on fixed map tiles; the ground passes under it toward smaller x. */
+export interface Travel {
+  phase: 'anchored' | 'folding' | 'moving' | 'lowering';
+  /** Ticks left of folding or lowering, 0 otherwise. */
+  left: number;
+  /** Thousandths of a tile travelled since the start. */
+  gone: number;
+}
+
 export interface BattleState {
   /** The module on the map. */
   deck: { x: number; y: number; size: number };
-  /** Terrain records by tile (`config.battle.terrain`). Never changes during a battle. */
-  terrain: Record<string, string>;
   objects: DeckObject[];
   /** +1 whenever an object changes; derived data remembers the value it matches. */
   objectsRev: number;
   /** Damage taken by intact walls and doors, by tile; absent = none. */
   damage: Record<string, number>;
-  materials: number;
-  powerLevel: number;
+  /** Goods on the floor and in racks, by tile. */
+  stock: Record<string, Goods>;
+  /** Books: every piece that ever came to be, and every piece used up. What exists is the difference. */
+  made: Goods;
+  used: Goods;
+  /** Pieces dug by drills, for the result screen. */
+  dug: Goods;
+  fuel: {
+    /** Ticks run on the piece that burns now. */
+    burnt: number;
+    /** Below the refill mark; stays on until the store is full. */
+    filling: boolean;
+    /** The player asked for a full store now. */
+    ordered: boolean;
+  };
+  travel: Travel;
+  /** Calendar ticks (midnight before day 1 = 0) at which the run began; the colony clock adds to it. */
+  startTick: number;
+  era: {
+    /** Ticks left until the machine is swallowed, or -1 while it moves or it is light. */
+    grace: number;
+    /** The dark has begun and has not ended. */
+    dark: boolean;
+    /** The player was told that the fuel will not last, and there has not been clearly enough since. */
+    short: boolean;
+    /** Dark eras lived through. */
+    survived: number;
+  };
+  signal: number;
+  /** The signal at each dawn so far. */
+  signalLog: number[];
+  /** The hidden adjustment of raids. Never shown. */
+  adjust: number;
+  /** Calendar tick of the next alarm. */
+  nextRaid: number;
   leverDown: boolean;
   /** Set from the alarm until the last monster is dead. */
   raid: RaidState | null;

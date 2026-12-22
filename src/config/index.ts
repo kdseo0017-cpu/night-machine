@@ -5,12 +5,12 @@
  *
  * FOUNDATION STATE (2026-12-18): only engine-level settings and the demo journey exist. Game rules are
  * added layer by layer once the director answers the open questions (docs/OPEN_QUESTIONS.md).
- * 2026-12-22: the first playable's numbers live in ./battle.ts.
+ * 2026-12-22: the numbers of build 1 live in ./battle.ts.
  * 2026-12-19: building records for the base grid (walls, doors, turrets). Properties only, no numbers:
  * health, costs and work amounts are not decided yet.
  */
 
-import { battleNumbers, type BattleConfig } from './battle';
+import { battleNumbers, lastDay, type BattleConfig } from './battle';
 
 export type * from './battle';
 
@@ -37,8 +37,8 @@ export interface GameConfig {
   /** Bumped whenever the meaning of saved state changes. Stored in saves and command logs. */
   version: number;
   /**
-   * What a new run starts as. 'foundation' = the engine's demo journey with an empty map; 'battle' = the first
-   * playable (one battle of five raids). Part of the config hash, so a log never replays in the other scenario.
+   * What a new run starts as. 'foundation' = the engine's demo journey with an empty map; 'battle' = build 1
+   * (dig, hold out, run through the dark era). Part of the config hash, so a log never replays in the other scenario.
    */
   scenario: 'foundation' | 'battle';
   /** Simulation ticks per second of game time. Fixed; never derive it from the frame rate. */
@@ -64,7 +64,7 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  version: 4,
+  version: 5,
   scenario: 'foundation',
   tickRate: 30,
   journey: {
@@ -90,5 +90,13 @@ export const defaultConfig: GameConfig = {
   },
 };
 
-/** The first playable: one battle of five raids (director 2026-12-22). */
+/** Build 1, from the beginning (director 2026-12-22). */
 export const battleConfig: GameConfig = { ...defaultConfig, scenario: 'battle' };
+
+/** The two ways to start. The start is part of the config, so a record or a save always knows which one it was. */
+export const START_CONFIGS = {
+  beginning: battleConfig,
+  lastDay: { ...battleConfig, battle: { ...battleNumbers, start: lastDay } },
+} satisfies Record<string, GameConfig>;
+
+export type StartId = keyof typeof START_CONFIGS;
