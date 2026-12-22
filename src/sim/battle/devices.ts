@@ -4,14 +4,17 @@
  * (docs/design/power-research-craft-skills.md, 1 to 5).
  */
 import type { BattleConfig, DeviceDef } from '../../config';
+import type { TileIndex } from '../map/types';
 import { at, nobodyMay, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, hourTicks, skyAt } from './calendar';
-import { objectDef, roomAt } from './derive';
+import { footprint, objectDef, roomAt } from './derive';
 import { wanted } from './food';
-import { amountOf, atHand, change, fits, hauls, objectBusy, putDown, total } from './goods';
+import { amountOf, atHand, available, change, fits, hauls, lay, objectAt, objectBusy, putDown, room, total } from './goods';
 import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
+import { otterFloor } from './placement';
 import type { DeckObject, Otter } from './types';
+import { sidesOf } from './ways';
 
 /** Why a device works or stands still. */
 export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'notMoving' | 'beingMoved' | 'noInput' | 'noRoom' | 'enough' | 'noOtter' | 'nobody' | 'noPower';
@@ -39,16 +42,19 @@ export function inputOf(device: DeviceDef, makes: string): { item: string; per: 
   return device.recipes?.[makes] ?? device.takes;
 }
 
+/** Is what one piece takes in the device or lying free? */
+function hasInput(g: Board, o: DeckObject, device: DeviceDef, item: string): boolean {
+  const input = inputOf(device, item);
+  return !input || amountOf(o.holds, input.item) + atHand(g, input.item) >= input.per;
+}
+
 /**
  * What a device would make next: the piece that is begun or that somebody has set out to make, else the first of its
  * products that is wanted and for which everything is there. '' = nothing, and why.
  */
 export function nextPiece(g: Board, o: DeckObject): { item: string; why: 'enough' | 'noInput' | null } {
   const device = objectDef(g.cfg, o).device as DeviceDef;
-  const there = (item: string): boolean => {
-    const input = inputOf(device, item);
-    return !input || amountOf(o.holds, input.item) + atHand(g, input.item) >= input.per;
-  };
+  const there = (item: string): boolean => hasInput(g, o, device, item);
   if (o.progress > 0) return { item: o.makes, why: there(o.makes) ? null : 'noInput' };
   if (!device.recipes) return wanted(g, o.makes) ? { item: o.makes, why: there(o.makes) ? null : 'noInput' } : { item: '', why: 'enough' };
   if (crewOf(g, o)) return { item: o.makes, why: there(o.makes) ? null : 'noInput' };
@@ -94,18 +100,38 @@ export function placeOffered(g: Board, o: DeckObject): boolean {
 export function lotReady(g: Board, o: DeckObject, item: string): boolean {
   const { device } = objectDef(g.cfg, o);
   if (!device) return true;
-  if (item !== o.makes || trayVolume(g.cfg, device, o) >= g.cfg.goods.lotVolume) return true;
-  return device.crewed ? !crewOf(g, o) : readiness(g, o) !== 'working';
+  return item !== o.makes || trayVolume(g.cfg, device, o) >= g.cfg.goods.lotVolume || !runsOn(g, o);
 }
 
+/** Is a device at work, or its otter only away for a moment? */
+function runsOn(g: Board, o: DeckObject): boolean {
+  return objectDef(g.cfg, o).device?.crewed ? crewOf(g, o) !== undefined : readiness(g, o) === 'working';
+}
+
+/** The tiles that touch a device with a whole side. */
+function besideOf(g: Board, o: DeckObject): TileIndex[] {
+  return sidesOf(g, footprint(objectDef(g.cfg, o), o.tile, o.turned, g.d.width));
+}
+
+/** What stands before everything else that could be said of a device. */
+const FIRST: ReadonlySet<DeviceStatus> = new Set(['leverDown', 'off', 'notAnchored', 'notMoving', 'beingMoved']);
+
+/**
+ * The one thing a device says about itself, the first that fits (docs/design/raids-screen.md, 1.9.7): nothing to make it
+ * from, enough of it, no room, nobody at it, no power. That it lacks power comes before an empty place: without power
+ * nobody would sit down, and the player would look for the wrong thing.
+ */
 export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   const status = readiness(g, o);
   const { device } = objectDef(g.cfg, o);
-  if (!device || (status !== 'working' && status !== 'noInput')) return status;
+  if (!device || FIRST.has(status)) return status;
+  if (!device.makes.some((item) => (device.recipes !== null || item === o.makes) && hasInput(g, o, device, item))) return 'noInput';
+  if (status === 'enough' || status === 'noRoom') return status;
+  if (nextPiece(g, o).why === 'noInput') return 'noInput';
+  const there = !device.crewed || g.b.otters.some((x) => x.device === o.id && atWork(g, x));
+  if (!there && device.column !== '' && nobodyMay(g, device.column)) return 'nobody';
   if (device.draw > 0 && !homePower(g, o).powered.has(o.id)) return 'noPower';
-  if (status === 'noInput' && nextPiece(g, o).why !== null) return 'noInput';
-  if (status === 'working' && (!device.crewed || g.b.otters.some((x) => x.device === o.id && atWork(g, x)))) return 'working';
-  return device.column !== '' && nobodyMay(g, device.column) ? 'nobody' : 'noOtter';
+  return there && status === 'working' ? 'working' : 'noOtter';
 }
 
 export interface HomePower {
@@ -175,6 +201,41 @@ export function homeLine(g: Board): { share: number; draw: number; warm: boolean
   return { share: draw === 0 || b.leverDown ? 1 : Math.min(1, left / draw), draw, warm, driving: Math.max(0, cfg.power.output - cfg.travel.engineDraw - racks) };
 }
 
+/**
+ * Puts what a device has made on the floor beside it: in lots while it runs, all of it once its otter has left or it
+ * stands still (docs/design/power-research-craft-skills.md, 1.10). From there it is hauling. A lot goes on one tile, so
+ * that nobody has to pick up crumbs; only a tray that is full fills up what little room is left, and when that is gone
+ * too, the device stops. Floor that plans, doors, beds or steps need is no room (./goods.ts, `tileVolume`).
+ */
+function putOut(g: Battle, o: DeckObject, device: DeviceDef): void {
+  if (device.outVolume === 0 || !device.makes.some((item) => amountOf(o.holds, item) > 0)) return;
+  const sides = besideOf(g, o);
+  // One that has let go in the last tick may take the same place again without leaving it (docs/design/work-goods-building.md, 2.8).
+  if (device.crewed && !crewOf(g, o) && g.b.otters.some((x) => x.lookAt === g.tick - 1 && x.device < 0 && !x.down && x.cost === 0 && sides.includes(at(g, x)))) return;
+  let floor: TileIndex[] | null = null;
+  for (const item of device.makes) {
+    // What somebody is on the way to fetch out of the tray stays there.
+    let left = available(g, { at: 'object', id: o.id }, item);
+    if (left < 1 || !lotReady(g, o, item)) continue;
+    const volume = g.cfg.items[item]?.volume ?? 1;
+    const lot = Math.floor(g.cfg.goods.lotVolume / volume);
+    const beside = (floor ??= sides.filter((t) => otterFloor(g, t, 'auto') && !objectAt(g, t)));
+    const holds = (tile: TileIndex): number => room(g, { at: 'tile', id: tile }, item);
+    const put = (tile: TileIndex, amount: number): void => {
+      if (amount < 1) return;
+      change(o.holds, item, -amount);
+      lay(g, tile, item, amount, 1);
+      left -= amount;
+    };
+    for (const tile of beside) if (left >= lot && holds(tile) >= lot) put(tile, lot);
+    const full = device.outVolume - trayVolume(g.cfg, device, o, item) < volume;
+    if (item === o.makes && runsOn(g, o) && !full) continue;
+    const whole = beside.find((t) => holds(t) >= left);
+    if (whole !== undefined) put(whole, left);
+    else for (const tile of beside) put(tile, Math.min(left, holds(tile)));
+  }
+}
+
 /** One tick of every device that runs. */
 export function runDevices(g: Battle): void {
   const { b, cfg } = g;
@@ -182,6 +243,7 @@ export function runDevices(g: Battle): void {
   for (const o of b.objects) {
     const { device } = objectDef(cfg, o);
     if (!device) continue;
+    putOut(g, o, device);
     const worker = device.crewed ? b.otters.find((x) => x.device === o.id && atWork(g, x)) : undefined;
     if ((device.crewed && !worker) || readiness(g, o) !== 'working') continue;
     if (device.draw > 0) {

@@ -205,7 +205,7 @@ export interface DayConfig {
     /** Outside, monsters this near to an otter on the open part go for it. */
     noticeTiles: number;
   };
-  /** The same thing taken up again this soon after it was dropped, more often than `most` in `seconds`, is a fault (tests); so are more than `starts` new things, the same two things begun `turns` times in turn within an hour and neither done, and `switches` changes of a device's power by the game within an hour, and an otter that nobody gets up within `upHours`. */
+  /** The same thing taken up again this soon after it was dropped, more often than `most` in `seconds`, is a fault (tests); so are more than `starts` new things, the same two things begun `turns` times in turn within an hour and neither done, and `switches` changes of a device's power by the game within an hour, or places taken there by the same otter without a piece finished, and an otter that nobody gets up within `upHours`. */
   flutter: { againSeconds: number; seconds: number; most: number; starts: number; turns: number; switches: number; upHours: number };
 }
 

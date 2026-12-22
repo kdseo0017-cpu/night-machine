@@ -19,7 +19,7 @@ import { Recorder, hashWorld } from '../src/core';
 import { createGameSim } from '../src/sim';
 import { calendarTick, dutyOf, hourTicks, skyAt } from '../src/sim/battle/calendar';
 import { readBattle } from '../src/sim/battle/battle';
-import { readFuel } from '../src/sim/battle/devices';
+import { deviceStatus, readFuel } from '../src/sim/battle/devices';
 import { foodDays } from '../src/sim/battle/food';
 import { StuckWatch, checkFaults } from '../src/sim/battle/invariants';
 import { total } from '../src/sim/battle/goods';
@@ -50,6 +50,11 @@ interface Life {
   /** Looks in working hours at otters that are not down, and at those of them with nothing to do. */
   work: number;
   idle: number;
+  /** Looks in working hours at otters that carry goods to a rack, and that work at a drill. */
+  hauling: number;
+  digging: number;
+  /** Looks at a drill in the hours of the day shift, by what it says. */
+  drill: Record<string, number>;
   hunger: number;
   starving: number;
   malnutrition: number;
@@ -110,7 +115,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const over = (): boolean => (LAST_DAY > 0 ? calendarTick(b, world.clock) >= LAST_DAY * day : b.era.survived > 0);
   const watch = new StuckWatch(config);
   const { day: rules } = config.battle;
-  const life: Life = { looks: 0, work: 0, idle: 0, hunger: 0, starving: 0, malnutrition: 0, exhaustion: 0, wornOut: 0, mood: 0, steps: rules.mood.steps.map(() => 0), food: 0, short: 0, downs: {}, meals: {}, spoiled: 0, worstMalnutrition: 0, worstExhaustion: 0 };
+  const life: Life = { looks: 0, work: 0, idle: 0, hauling: 0, digging: 0, drill: {}, hunger: 0, starving: 0, malnutrition: 0, exhaustion: 0, wornOut: 0, mood: 0, steps: rules.mood.steps.map(() => 0), food: 0, short: 0, downs: {}, meals: {}, spoiled: 0, worstMalnutrition: 0, worstExhaustion: 0 };
   const every = Math.round(hourTicks(config) / 6);
   let joined = 0;
   let closed = 0;
@@ -118,6 +123,14 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     const g = readBattle(sim, world);
     if (!g || b.raid || b.leverDown) return;
     const food = foodDays(g);
+    const drills = b.objects.filter((o) => config.battle.objects[o.def]?.device?.column === 'mining');
+    const { hour } = skyAt(config, calendarTick(b, world.clock));
+    if (hour >= config.battle.time.workFrom && hour < config.battle.time.workTo && b.travel.phase === 'anchored') {
+      for (const x of drills) {
+        const status = deviceStatus(g, x);
+        life.drill[status] = (life.drill[status] ?? 0) + 1;
+      }
+    }
     for (const o of b.otters) {
       life.looks++;
       life.hunger += o.hunger;
@@ -134,6 +147,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       life.worstExhaustion = Math.max(life.worstExhaustion, o.exhaustion);
       if (o.down || dutyOf(config, calendarTick(b, world.clock), o) !== 'work') continue;
       life.work++;
+      life.hauling += o.haul?.to.at === 'tile' ? 1 : 0;
+      life.digging += drills.some((x) => x.id === o.device) ? 1 : 0;
       life.idle += hasWork(o) || o.meal || o.care || o.bed >= 0 || o.asleep ? 0 : 1;
     }
   };
@@ -180,6 +195,14 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
 }
 
 const mean = (xs: number[]): number => (xs.length === 0 ? 0 : xs.reduce((a, x) => a + x, 0) / xs.length);
+/** Where the true share lies with 95% certainty when `hits` of `n` came out (Wilson). */
+const interval = (hits: number, n: number): [number, number] => {
+  const z = 1.96;
+  const p = hits / n;
+  const middle = p + (z * z) / (2 * n);
+  const wide = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
+  return [(middle - wide) / (1 + (z * z) / n), (middle + wide) / (1 + (z * z) / n)];
+};
 const percent = (x: number): string => `${(100 * x).toFixed(0)}%`;
 const spread = (xs: number[]): string => {
   const s = [...xs].sort((a, b) => a - b);
@@ -208,7 +231,11 @@ function report(bot: BotName, games: Game[]): void {
   const share = (of: (x: Life) => number, all: (x: Life) => number = (x) => x.looks): string => `${((100 * sum(of)) / Math.max(1, sum(all))).toFixed(1)}%`;
   const average = (of: (x: Life) => number): string => (sum(of) / Math.max(1, sum((x) => x.looks))).toFixed(1);
   const counts = (of: (x: Life) => Record<string, number>): string => [...new Set(games.flatMap((g) => Object.keys(of(g.life))))].map((k) => `${k} ${(sum((x) => of(x)[k] ?? 0) / games.length).toFixed(1)}`).join(', ');
-  console.log(`  working hours      nothing to do ${share((x) => x.idle, (x) => x.work)}`);
+  console.log(`  working hours      nothing to do ${share((x) => x.idle, (x) => x.work)}, carrying to racks ${share((x) => x.hauling, (x) => x.work)}, at a drill ${share((x) => x.digging, (x) => x.work)}`);
+  const drill = (x: Life): number => Object.values(x.drill).reduce((n, k) => n + k, 0);
+  console.log(`  drills by day      ${[...new Set(games.flatMap((g) => Object.keys(g.life.drill)))].sort().map((k) => `${k} ${share((x) => x.drill[k] ?? 0, drill)}`).join(', ')}`);
+  const lives = games.reduce((n, g) => n + g.day, 0);
+  console.log(`  dug a day          ${Object.keys(games[0]?.dug ?? {}).sort().map((k) => `${k} ${(games.reduce((n, g) => n + (g.dug[k] ?? 0), 0) / lives).toFixed(1)}`).join(', ')}`);
   console.log(`  hunger             mean ${average((x) => x.hunger)}, at 0 ${share((x) => x.starving)} of the time; malnutrition mean ${share((x) => x.malnutrition)}, worst ${spread(games.map((g) => 100 * g.life.worstMalnutrition))}%`);
   console.log(`  exhaustion         mean ${share((x) => x.exhaustion)}, worst ${spread(games.map((g) => 100 * g.life.worstExhaustion))}%, worn out ${share((x) => x.wornOut)} of the time`);
   console.log(`  mood               mean ${average((x) => x.mood)}; from listless to thrilled ${(games[0]?.life.steps ?? []).map((_, i) => share((x) => x.steps[i] ?? 0)).join(', ')}`);
@@ -217,6 +244,13 @@ function report(bot: BotName, games: Game[]): void {
   const joined = games.filter((g) => g.joined > 0);
   const closed = games.filter((g) => g.closed > 0);
   console.log(`  second module      joined in ${percent(joined.length / games.length)} of the games on day ${spread(joined.map((g) => g.joined))}, closed in ${percent(closed.length / games.length)} on day ${spread(closed.map((g) => g.closed))}`);
+  if (LAST_DAY > 0) {
+    const [low, high] = interval(games.filter((g) => !g.reason).length, games.length);
+    console.log(`  alive at the end   ${games.filter((g) => !g.reason).length} of ${games.length}, 95% sure between ${percent(low)} and ${percent(high)}`);
+  }
+  const all = games.flatMap((g) => g.records);
+  const each = (of: (r: RaidRecord) => number): string => mean(all.map(of)).toFixed(2);
+  console.log(`  lost a raid        walls ${each((r) => r.wallsWrecked)}, turrets ${each((r) => r.turretsWrecked)}, otters down ${each((r) => r.downed.length)} (${all.length} raids, ${(all.length / games.length).toFixed(1)} a game)`);
   const days = [...new Set(games.flatMap((g) => g.records.map((r) => r.day)))].sort((a, b) => a - b);
   for (const day of days) {
     const rs = games.flatMap((g) => g.records.filter((r) => r.day === day));

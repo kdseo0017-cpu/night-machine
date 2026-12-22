@@ -1,7 +1,7 @@
 /**
  * Work for the otters: building, repairing, demolishing and moving. What a job costs is carried to its site
  * (src/sim/battle/work.ts) and is put down around it when the job is given up. Work is done only with the lever up, by
- * otters in work clothes; during a raid only repairs go on.
+ * otters in work clothes. Plans can be made at any time.
  */
 import type { Clock, CommandResult } from '../../core/types';
 import { placeBuilding, removeBuilding, repairTile } from '../map/edit';
@@ -269,8 +269,8 @@ export function onHull(g: Board, j: Job): boolean {
 export function jobWaits(g: Board, j: Job, clock: Clock): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | 'nobody' | 'noGoods' | 'noWay' | 'hours' | 'lever' | null {
   if (j.otter >= 0) return null;
   // With the lever down nobody builds.
-  if (g.b.leverDown) return g.b.raid ? 'raid' : 'lever';
   const shut = jobShut(g, j);
+  if (g.b.leverDown) return shut === 'raid' ? 'raid' : 'lever';
   if (shut) return shut;
   if (nobodyMay(g, 'construction')) return 'nobody';
   if (lacking(g, j).length > 0) return 'noGoods';
@@ -292,7 +292,8 @@ function lies(g: Board, j: Job): 'open' | 'inside' {
 /** What keeps everybody from a job at this time, goods aside. */
 function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | null {
   const { b, map } = g;
-  if (b.raid && (j.layer === 'deck' || lies(g, j) === 'open' || replaces(g, j))) return 'raid';
+  // Turrets move between raids only [director].
+  if (b.raid && (j.layer === 'deck' || lies(g, j) === 'open' || replaces(g, j) || (j.layer === 'mount' && j.kind === 'move'))) return 'raid';
   if (j.layer === 'deck') return b.travel.phase !== 'anchored' ? 'notAnchored' : rockNear(g, j.tile) ? 'rock' : null;
   // A turret goes up only on a standing wall.
   if (j.layer === 'mount' && j.kind !== 'demolish' && map.base[String(j.tile)]?.wrecked !== false) return 'baseWrecked';

@@ -11,7 +11,7 @@ import { readBattle } from './battle';
 import { entryChance } from './breach';
 import { maySend } from './commands';
 import { checkBattle, checkPower } from './invariants';
-import { openRepairs } from './jobs';
+import { jobWaits, openRepairs } from './jobs';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, type PowerClaim } from './power';
 import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, stageRaid, supplies, type Bench, fell } from './testHelpers';
@@ -627,7 +627,28 @@ describe('work between raids', () => {
     expect(t.reason({ type: 'build.place', def: 'door', tile: t.at(2, 1), turned: false })).toBe(null);
   });
 
-  it('moves turrets and furniture free of charge, between raids only', () => {
+  it('takes plans during a raid, and works on them once the lever is up; turrets move after it', () => {
+    const t = bench();
+    supplies(t);
+    // It stands outside and never comes.
+    stageRaid(t, [[4, -40]], 1e6);
+    t.b.monsters[0]!.wake = 1e9;
+    t.b.raid!.lively = 1e9;
+    t.step({ type: 'lever.set', down: true });
+    const tile = t.at(6, 6);
+    t.step({ type: 'build.place', def: 'wall', tile, turned: false }, { type: 'mount.move', from: t.at(0, 0), to: t.at(4, 0) });
+    const waits = (): (string | null)[] => t.b.jobs.map((j) => jobWaits(readBattle(t.sim, t.world)!, j, t.world.clock));
+    t.run(t.seconds(10));
+    expect(waits()).toEqual(['lever', 'raid']);
+    expect(t.b.jobs.every((j) => j.done === 0 && j.otter < 0)).toBe(true);
+    t.step({ type: 'lever.set', down: false });
+    t.until(() => t.world.state.map.base[String(tile)] !== undefined, t.seconds(120));
+    expect([t.b.raid !== null, waits()]).toEqual([true, ['raid']]);
+    t.step({ type: 'order.undo' });
+    expect(t.b.jobs).toEqual([]);
+  });
+
+  it('moves turrets and furniture free of charge', () => {
     const t = bench();
     t.step({ type: 'mount.move', from: t.at(0, 0), to: t.at(4, 0) });
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
@@ -639,10 +660,6 @@ describe('work between raids', () => {
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
     expect([bed.tile, bed.turned]).toEqual([t.at(6, 6), true]);
     expect(t.b.used).toEqual({});
-    t.step({ type: 'debug.raid', count: 0 });
-    expect(t.reason({ type: 'mount.move', from: t.at(4, 0), to: t.at(0, 0) })).toBe('raidActive');
-    expect(t.reason({ type: 'object.move', object: bed.id, tile: t.at(2, 2), turned: true })).toBe('raidActive');
-    expect(t.reason({ type: 'build.place', def: 'wall', tile: t.at(1, 1), turned: false })).toBe('raidActive');
   });
 
 });

@@ -1,8 +1,11 @@
 /** Work that never got anywhere, found by the second review of build 2. */
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS, type Column } from '../../config';
-import { bench, CORNERS, free, give, have, objectOf, type Bench } from './testHelpers';
-import type { Otter } from './types';
+import { StuckWatch } from './invariants';
+import { bench, CORNERS, fell, free, give, have, objectOf, putBuilding, store, type Bench } from './testHelpers';
+import type { DeckObject, Otter } from './types';
+import { deviceStatus } from './devices';
+import { readBattle } from './battle';
 
 const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
@@ -61,4 +64,96 @@ describe('a plan beside a machine', () => {
       });
     }
   }
+});
+
+describe('the watch for work that gets nowhere', () => {
+  /** The faults it reports when these otters take their places at the stove in turn; -1 = nobody. */
+  const report = (turns: readonly number[], finish = false): string[] => {
+    const { t } = room('stove', 0, false);
+    const stove = objectOf(t, 'stove');
+    const watch = new StuckWatch(t.config);
+    const out: string[] = [];
+    for (const who of turns) {
+      for (const o of t.b.otters) o.device = -1;
+      const cook = t.b.otters[who];
+      if (cook) cook.device = stove.id;
+      stove.progress = 10;
+      t.world.clock.tick += 400;
+      t.world.clock.colonyTick += 40;
+      out.push(...watch.check(t.world));
+      if (cook && finish) stove.progress = 0;
+      if (finish) out.push(...watch.check(t.world));
+    }
+    return out.filter((x) => x.includes('took its place'));
+  };
+  const often = B.day.flutter.switches;
+
+  it('reports one that sits down again and again and finishes nothing', () => {
+    expect(report(Array.from({ length: often }, () => [0, -1]).flat())).toHaveLength(1);
+    expect(report(Array.from({ length: often }, () => [0, -1]).flat(), true)).toEqual([]);
+  });
+
+  it('says nothing when one cook takes over from another', () => {
+    expect(report([0, 1, 0, 1, 2, 1].slice(0, 2 * often - 2))).toEqual([]);
+  });
+});
+
+describe('the lever', () => {
+  it('stops one that feeds at once, in the middle of a step too', () => {
+    const t = bench(1, { era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: { preservedMeal: 6 } } });
+    const [helper, patient] = t.b.otters as [Otter, Otter];
+    for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = 'never';
+    helper.marks.care = 'normal';
+    fell(t, patient);
+    Object.assign(patient, { bed: t.b.objects.find((o) => o.def === 'bed')!.id, hunger: 10 });
+    t.until(() => helper.care?.kind === 'feed' && helper.cost > 0, HOUR);
+    t.step({ type: 'debug.raid', count: 1 }, { type: 'lever.set', down: true });
+    expect([helper.care, helper.meal]).toEqual([null, null]);
+  });
+});
+
+describe('what a machine makes', () => {
+  const { outVolume } = B.objects.drill!.device!;
+  const { lotVolume, floorVolume } = B.goods;
+  /** One miner that digs shale, and nobody who carries. */
+  const digging = (over: { hour?: number } = {}): { t: Bench; drill: DeckObject; miner: Otter; beside: number[] } => {
+    const t = bench(1, { era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, ...over } });
+    for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = 'never';
+    const miner = t.b.otters[0] as Otter;
+    miner.marks.mining = 'normal';
+    miner.hunger = 100;
+    const drill = objectOf(t, 'drill');
+    const { width } = t.world.state.map;
+    const own = [drill.tile, drill.tile + width];
+    return { t, drill, miner, beside: own.flatMap((x) => [x - 1, x + 1, x - width, x + width]).filter((x) => !own.includes(x)) };
+  };
+  const lying = (t: Bench): [number, number][] => Object.entries(t.b.stock).filter(([, x]) => x.shale).map(([tile, x]) => [Number(tile), x.shale!]);
+
+  it('goes on the floor beside it in lots while it runs, and all of it when its otter leaves', () => {
+    const { t, drill, miner, beside } = digging();
+    t.until(() => lying(t).length > 0, 4 * HOUR);
+    expect(lying(t).map(([, n]) => n)).toEqual([lotVolume]);
+    expect(miner.device).toBe(drill.id);
+    t.until(() => lying(t).length > 1, 4 * HOUR);
+    for (const [tile, n] of lying(t)) expect([beside.includes(tile), n]).toEqual([true, lotVolume]);
+    t.until(() => (drill.holds.shale ?? 0) > 3, HOUR);
+    t.step({ type: 'otter.mark', otter: miner.id, column: 'mining', mark: 'never' });
+    t.run(2);
+    expect(drill.holds.shale ?? 0).toBe(0);
+    expect(lying(t).reduce((sum, [, n]) => sum + n, 0)).toBe(have(t, 'shale') - store(t));
+  });
+
+  it('never lies where a plan is, in a doorway or on a bed, and stops the machine only when floor and tray are full', () => {
+    const { t, drill } = digging();
+    const plan = t.at(6, 6);
+    t.step({ type: 'build.place', def: 'materialRack', tile: plan, turned: false });
+    putBuilding(t, 'door', 6, 3);
+    // Left of it stands the generator, on the right a firing step: one tile is free.
+    const free = t.at(7, 5);
+    const status = (): string => deviceStatus(readBattle(t.sim, t.world)!, drill);
+    t.until(() => status() === 'noRoom', 24 * HOUR);
+    expect(t.b.stock[String(plan)]).toBeUndefined();
+    expect(t.b.stock[String(t.at(6, 3))]).toBeUndefined();
+    expect([t.b.stock[String(free)]?.shale, drill.holds.shale]).toEqual([floorVolume, outVolume]);
+  });
 });

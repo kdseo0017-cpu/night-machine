@@ -7,6 +7,7 @@ import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
 import { crowdTiles, footprint, isEdgeTile, isOuterTile, objectDef, onDeck } from './derive';
+import { flood } from './placement';
 import { rockAt } from './terrain';
 import type { BattleState, Goods, Place, Stride, TurretAim, Otter } from './types';
 
@@ -480,10 +481,13 @@ export class StuckWatch {
   private readonly habits = new Map<number, { doing: string; dropped: Map<string, number>; again: number[]; starts: number[] }>();
   /** What an otter began in the last hour and gave up again with nothing done, oldest first. */
   private readonly vain = new Map<number, { what: string; tick: number; from: string; done: boolean; list: { what: string; tick: number }[] }>();
-  /** How long an otter has been down although somebody could help it. */
+  /** Seconds an otter has been down although somebody could help it. */
   private readonly helpless = new Map<number, number>();
+  private colony = -1;
+  /** The device each otter has its place at, and the places it took in the last hour without finishing anything. */
+  private readonly seated = new Map<number, { device: number; lever: boolean; progress: number; made: boolean; vain: { device: number; tick: number }[] }>();
   /** Whether the game gives a device its power, and when that changed last. */
-  private readonly switched = new Map<number, { on: boolean; by: string; cold: number; ticks: number[] }>();
+  private readonly switched = new Map<number, { on: boolean; by: string; was: string; cold: number; ticks: number[] }>();
 
   constructor(
     private readonly config: GameConfig,
@@ -506,7 +510,7 @@ export class StuckWatch {
       else if (world.clock.colonyTick - last.tick > this.limit * this.config.tickRate) out.push(`otter ${o.id} is stuck: ${mark}`);
     }
     if (!b.leverDown) for (const o of b.otters) out.push(...this.flutter(o, world.clock.tick), ...this.toAndFro(o, world));
-    out.push(...this.flicker(world), ...this.leftLying(world));
+    out.push(...this.flicker(world), ...this.seats(world), ...this.leftLying(world));
     // A monster that has nothing to do chooses again after a while, and then has something a moment later.
     const { idleSeconds } = this.config.battle.raids;
     for (const m of b.monsters) {
@@ -520,21 +524,29 @@ export class StuckWatch {
     return out;
   }
 
-  /** With food, an open way and somebody to help, everybody is up again in time (docs/design/body-rooms-care.md, 19.6). */
+  /**
+   * With food, an open way and somebody to help, everybody is up again in time (docs/design/body-rooms-care.md, 19.6).
+   * The way is looked at once a second for each patient: only what a wall or a locked door parts from it is no help.
+   */
   private leftLying(world: World): string[] {
     const b = world.state.battle as BattleState;
     const { day, time } = this.config.battle;
-    const food = Object.values(b.stock).some((pile) => Object.keys(pile).some((item) => day.items[item]));
-    const open = !Object.values(world.state.map.base).some((x) => x.door?.locked);
-    const help = !b.leverDown && b.otters.some((o) => !o.down && o.outfit === 'work' && !o.armed && o.marks.care !== 'never');
+    const { tickRate } = this.config;
+    for (const id of [...this.helpless.keys()]) if (!b.otters.some((o) => o.id === id && o.down)) this.helpless.delete(id);
+    if (world.clock.tick % tickRate !== 0 || b.leverDown || !b.otters.some((o) => o.down)) return [];
+    const { width } = world.state.map;
+    const shut = closedTiles(world, this.config);
+    const helpers = b.otters.filter((o) => !o.down && o.outfit === 'work' && !o.armed && o.marks.care !== 'never');
+    const food = Object.keys(b.stock).filter((key) => Object.keys(b.stock[key] ?? {}).some((item) => day.items[item])).map(Number);
     const out: string[] = [];
     for (const o of b.otters) {
-      if (!o.down) this.helpless.delete(o.id);
-      else if (food && open && help) {
-        const ticks = (this.helpless.get(o.id) ?? 0) + 1;
-        this.helpless.set(o.id, ticks);
-        if (ticks > day.flutter.upHours * time.hourSeconds * this.config.tickRate) out.push(`otter ${o.id} has been down for more than ${day.flutter.upHours} hours`);
-      }
+      if (!o.down) continue;
+      const near = flood(width, [o.y * width + o.x], (t) => onDeck(b, width, t) && !shut.has(t));
+      const fed = food.some((t) => [t, t - 1, t + 1, t - width, t + width].some((n) => near.has(n)));
+      if (!fed || !helpers.some((x) => near.has(x.y * width + x.x))) continue;
+      const seconds = (this.helpless.get(o.id) ?? 0) + 1;
+      this.helpless.set(o.id, seconds);
+      if (seconds > day.flutter.upHours * time.hourSeconds) out.push(`otter ${o.id} has been down for more than ${day.flutter.upHours} hours`);
     }
     return out;
   }
@@ -567,31 +579,58 @@ export class StuckWatch {
 
   /**
    * The game does not switch a device on and off again and again (docs/design/raids-screen.md, 2.6.2). A change that comes
-   * with one of the lever or the engine is the player's.
+   * with one of the lever, the engine or the racks themselves is the player's; the rack feels it one tick of the
+   * colony clock later, which stands still in a raid.
    */
   private flicker(world: World): string[] {
     const b = world.state.battle as BattleState;
     const { battle, tickRate } = this.config;
-    const by = `${b.leverDown} ${b.travel.phase === 'moving'}`;
+    const racks = b.objects.filter((o) => objectDef(battle, o).coolDraw > 0);
+    const by = `${b.leverDown} ${b.travel.phase === 'moving'} ${racks.map((o) => `${o.id}@${o.tile}`).join()}`;
     const { clock } = world;
+    if (clock.colonyTick === this.colony) return [];
+    this.colony = clock.colonyTick;
     const out: string[] = [];
-    for (const o of b.objects) {
-      const { coolDraw, device } = objectDef(battle, o);
-      const dish = device?.recipes != null;
-      if (coolDraw === 0 && !dish) continue;
-      const before = this.switched.get(o.id) ?? { on: false, by: '', cold: o.cold, ticks: [] };
-      // A freezer rack shows it by getting colder; a dish that has been begun by somebody who cooks it.
-      const on = dish ? b.otters.some((x) => x.device === o.id && x.since >= 0) : o.cold >= before.cold && o.cold > 0;
-      const now = { on, by, cold: o.cold, ticks: before.ticks.filter((x) => x > clock.colonyTick - battle.time.hourSeconds * tickRate) };
+    for (const o of racks) {
+      const before = this.switched.get(o.id) ?? { on: false, by: '', was: '', cold: o.cold, ticks: [] };
+      // A freezer rack shows it by getting colder.
+      const on = o.cold >= before.cold && o.cold > 0;
+      const now = { on, by, was: before.by, cold: o.cold, ticks: before.ticks.filter((x) => x > clock.colonyTick - battle.time.hourSeconds * tickRate) };
       this.switched.set(o.id, now);
-      if (before.by !== by || before.on === on || (dish && (!o.on || o.progress === 0))) continue;
-      // A cook that sits down again at once, for the next dish, never stopped.
-      if (dish && on && clock.colonyTick - (now.ticks[now.ticks.length - 1] ?? -1e9) < tickRate) {
-        now.ticks.pop();
-        continue;
-      }
+      if (before.by !== by || before.was !== by || before.on === on) continue;
       now.ticks.push(clock.colonyTick);
       if (now.ticks.length >= battle.day.flutter.switches) out.push(`${o.def} ${o.id} was switched ${now.ticks.length} times in an hour`);
+    }
+    return out;
+  }
+
+  /**
+   * The same for a device that is worked by an otter: the same one takes its place there again and again within an hour
+   * and gets up each time without one piece finished. Another one taking over is no fault, nor is a change of the lever.
+   */
+  private seats(world: World): string[] {
+    const b = world.state.battle as BattleState;
+    const { battle, tickRate } = this.config;
+    const now = world.clock.colonyTick;
+    const out: string[] = [];
+    for (const o of b.otters) {
+      const seat = this.seated.get(o.id) ?? { device: -1, lever: b.leverDown, progress: 0, made: false, vain: [] };
+      this.seated.set(o.id, seat);
+      // A finished piece takes the progress back to the start; its worker may get up in the same moment.
+      const held = b.objects.find((x) => x.id === seat.device);
+      if (held && held.progress < seat.progress) seat.made = true;
+      if (o.device === seat.device) {
+        if (held) seat.progress = held.progress;
+        continue;
+      }
+      const device = b.objects.find((x) => x.id === o.device);
+      const taken = b.otters.some((x) => x !== o && x.device === seat.device);
+      if (seat.made) seat.vain = [];
+      else if (seat.device >= 0 && !taken && seat.lever === b.leverDown) seat.vain.push({ device: seat.device, tick: now });
+      seat.vain = seat.vain.filter((x) => x.tick > now - battle.time.hourSeconds * tickRate);
+      const times = seat.vain.filter((x) => x.device === seat.device).length;
+      if (times >= battle.day.flutter.switches) out.push(`otter ${o.id} took its place at device ${seat.device} ${times} times in an hour and finished nothing`);
+      Object.assign(seat, { device: o.device, lever: b.leverDown, progress: device?.progress ?? 0, made: false });
     }
     return out;
   }
@@ -616,4 +655,16 @@ export class StuckWatch {
     if (habit.starts.length > starts) out.push(`otter ${o.id} began ${habit.starts.length} things in ${seconds} s, now ${doing}`);
     return out;
   }
+}
+
+/** Tiles nobody walks on by itself: walls, locked doors, and furniture that is in the way. */
+function closedTiles(world: World, config: GameConfig): Set<TileIndex> {
+  const { map, battle } = world.state;
+  const out = new Set<TileIndex>();
+  for (const [key, base] of Object.entries(map.base)) if (!base.wrecked && (config.buildings[base.def]?.blocksMove || base.door?.locked)) out.add(Number(key));
+  for (const o of battle?.objects ?? []) {
+    const def = objectDef(config.battle, o);
+    if (def.blocksMove) for (const t of footprint(def, o.tile, o.turned, map.width)) out.add(t);
+  }
+  return out;
 }

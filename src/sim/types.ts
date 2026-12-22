@@ -80,17 +80,17 @@ export type GameCommand =
   /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */
   | { type: 'crew.stance'; stance: 'post' | 'inside' }
   /**
-   * Plan a building, a device, a rack or a firing step; otters carry what it costs to the site. Rejects: raidActive,
+   * Plan a building, a device, a rack or a firing step; otters carry what it costs to the site. Rejects:
    * unknownDef, notBuildable, notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay.
    */
   | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean; /** One stroke of the mouse with the one before it. */ more?: boolean }
-  /** Move a turret to another wall, free of charge. Rejects: raidActive, noMount, wrecked, jobHere, and as build.place. */
+  /** Move a turret to another wall, free of charge. Rejects: noMount, wrecked, jobHere, and as build.place. */
   | { type: 'mount.move'; from: TileIndex; to: TileIndex }
-  /** Move a piece of furniture, with what is in it. Rejects: raidActive, noObject, notMovable, jobHere, occupied, notDeck, sealsWay, noSwapSpot. */
+  /** Move a piece of furniture, with what is in it. Rejects: noObject, notMovable, jobHere, occupied, notDeck, sealsWay, noSwapSpot. */
   | { type: 'object.move'; object: number; tile: TileIndex; turned: boolean }
   /**
    * Demolish what is on top of the tile (turret, furniture, then inner wall or door), or clear its wreck.
-   * Rejects: raidActive, empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
+   * Rejects: empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
    */
   | { type: 'demolish.order'; tile: TileIndex }
   /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, repairOrdered, jobHere (another job). */

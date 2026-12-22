@@ -63,8 +63,11 @@ describe('the work table', () => {
     t.until(() => drill.holds.shale === undefined, t.seconds(20));
   });
 
-  it('nobody hauls: the trays fill and the drill stops, but urgent fuel is still carried', () => {
+  it('nobody hauls: floor and tray fill and the drill stops, but urgent fuel is still carried', () => {
     const t = bench(1, withStart({ hour: 7, fuel: B.fuel.capacity, goods: { shale: 150 } }));
+    // The floor beside the drill is taken.
+    const drill = objectOf(t, 'drill');
+    for (const [x, y] of [[7, 5], [6, 3], [6, 6]] as const) give(t, { tile: t.at(x, y) }, 'shale', B.goods.floorVolume);
     for (const o of t.b.otters) t.step({ type: 'otter.mark', otter: o.id, column: 'hauling', mark: 'never' });
     t.until(() => statusOf(t, objectOf(t, 'drill').id) === 'noRoom', 10 * HOUR);
     objectOf(t, 'heart').holds.shale = B.fuel.urgentHours * B.fuel.perHour - 5;

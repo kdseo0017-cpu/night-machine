@@ -254,7 +254,7 @@ export function priceOf(g: Board, def: string): Goods {
   return own(g.cfg.structures, def)?.cost ?? own(g.cfg.objects, def)?.cost ?? {};
 }
 
-/** `build.place`: every check but the lever and the raid. */
+/** `build.place`: every check. */
 export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boolean): string | null {
   const building = own(g.config.buildings, def);
   const object = own(g.cfg.objects, def);
@@ -265,7 +265,7 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
   if (building?.layer === 'mount') problem = mountProblem(g, tile);
   else {
     const tiles = object ? footprint(object, tile, turned, g.d.width) : [tile];
-    problem = building && !g.b.raid && doorInWall(g, def, tile) ? null : (tiles.map((t) => floorProblem(g, t, -1, true, building?.layer === 'base')).find((p) => p !== null) ?? null);
+    problem = building && doorInWall(g, def, tile) ? null : (tiles.map((t) => floorProblem(g, t, -1, true, building?.layer === 'base')).find((p) => p !== null) ?? null);
     if (!problem && object && tiles.some((t) => onEdge(g, t))) problem = 'edge';
     if (!problem && object?.firingStep && outerNeighbours(g.d, tile).length === 0) problem = 'noOuterWall';
     if (!problem && (object ?? building)?.blocksMove) {

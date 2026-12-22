@@ -12,6 +12,7 @@
  * - noCook: the same, but its stock targets for both meals are 0 from the start.
  * - noShale: the same, but it never digs shale.
  * - overwork: the same, with every otter on overwork all the time.
+ * - oneModule: the same, but it never buys the second module; everything else on its list follows at once.
  * - twoDrills: the sensible one with a second drill early on (for reference).
  * - turrets: a smelter, and every other piece of steel goes into turrets; it turns to shale on the last day and a half.
  * - digger: digs shale all the time and builds nothing.
@@ -24,7 +25,7 @@ import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import { total } from '../../src/sim/battle/goods';
 import type { GameCommand } from '../../src/sim/types';
 
-export type BotName = 'sensible' | 'noCook' | 'noShale' | 'overwork' | 'twoDrills' | 'turrets' | 'digger' | 'idle';
+export type BotName = 'sensible' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'twoDrills' | 'turrets' | 'digger' | 'idle';
 
 type Buy = 'smelter' | 'drill' | 'materialRack' | 'turret' | 'mortar' | 'module';
 
@@ -47,6 +48,7 @@ const PLANS: Record<BotName, Plan | null> = {
   sensible: { buys: SENSIBLE, shale: 500, spareDays: 1 },
   noCook: { buys: SENSIBLE, shale: 500, spareDays: 1, noMeals: true },
   overwork: { buys: SENSIBLE, shale: 500, spareDays: 1, overwork: true },
+  oneModule: { buys: SENSIBLE.filter((x) => x !== 'module'), shale: 500, spareDays: 1 },
   twoDrills: { buys: ['smelter', 'turret', 'drill', ...SENSIBLE.slice(2)], shale: 500, spareDays: 1 },
   noShale: { buys: SENSIBLE, shale: 0, spareDays: 0 },
   turrets: { buys: ['smelter', 'turret'], more: true, shale: 500, spareDays: -2 },

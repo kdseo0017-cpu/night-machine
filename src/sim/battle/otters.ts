@@ -10,7 +10,7 @@ import type { PathMode, TileIndex } from '../map/types';
 import { advance, at, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
 import { calendarTick, hourTicks, skyAt } from './calendar';
-import { bedTile, carryAlong, fuelTrip, isCalled, runCare } from './care';
+import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare } from './care';
 import { eachDeckTile, isOuterTile, objectDef } from './derive';
 import { homePower, nextPiece, readiness } from './devices';
 import { eat, tendCrop } from './food';
@@ -147,12 +147,13 @@ export function putDownLoad(g: Battle, o: Otter): void {
 
 /** An alarm, the lever, or a word to the crew: this otter drops everything and thinks again. Carrying a patient is finished first. */
 export function interrupt(g: Battle, o: Otter): void {
+  const called = isCalled(g, o);
   if (o.care) {
-    // Feeding is broken off by a call to fight (./mind.ts); a release lets it go on.
+    // Feeding is broken off by a call to fight; a release lets it go on.
+    if (called && o.care.kind === 'feed') endCare(g, o);
     o.swapping = 0;
     return;
   }
-  const called = isCalled(g, o);
   // A release does not cut a meal short.
   if (!called && o.meal) return;
   leaveWork(g, o);

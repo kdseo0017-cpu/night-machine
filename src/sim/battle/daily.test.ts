@@ -58,6 +58,8 @@ describe('devices', () => {
     expect(statusOf(t, collector.id)).toBe('notMoving');
     expect(statusOf(t, smelter)).toBe('noInput');
     for (const r of racks(t)) r.accepts = [];
+    // The floor beside it is full as well.
+    for (const x of [5, 6, 7]) for (const y of [3, 4, 5, 6]) if (t.b.objects.every((o) => o.tile !== t.at(x, y))) give(t, { tile: t.at(x, y) }, 'shale', B.goods.floorVolume);
     give(t, { object: drill.id }, 'shale', drillDef.outVolume);
     t.step();
     expect(statusOf(t, drill.id)).toBe('noRoom');
