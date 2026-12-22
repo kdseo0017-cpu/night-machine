@@ -540,8 +540,8 @@ function step(real: number, now: number, blind = false): void {
   show.camera.keepNear(b.deck.x + b.deck.size / 2, b.deck.y + b.deck.size / 2, 26);
   controls.follow(session.board());
   show.update(session, real);
-  if (blind) return;
   drawn.unseen += real;
+  if (blind) return;
   if (now - drawn.at >= rare) {
     const signs = signsOf(session.board(), controls);
     painter.draw(session, signs, drawn.unseen);
