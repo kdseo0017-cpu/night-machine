@@ -1,9 +1,10 @@
-// Plays a whole battle in a real browser with the real mouse, from the built file, and checks the screen on the way.
+// Plays both starts in a real browser with the real mouse, from the built file, and checks the screen on the way.
 //   node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=7]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // Fails on any console error, any request that is not the file itself, a panel over the base, a refused or lost click,
-// a word broken over two lines, an alarm that a long pause kills, or a saved record that does not replay to the same
-// world. About five minutes: the battle runs at 3x.
+// a word broken over two lines, an alarm that a long pause kills, a raid without a switched-off turret, a chase of 40
+// monsters below 55 frames a second, a save slot that loads another world, or a saved record that does not replay to the
+// same world. About five minutes. Debug commands (developer mode, `#dev`) only set the scenes up.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -14,7 +15,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const [width, height] = [Number(process.argv[2] ?? 1280), Number(process.argv[3] ?? 720)];
 const out = resolve(process.argv[4] ?? join(root, 'dist', 'shots'));
-const seed = Number(process.argv[5] ?? 7);
+const seed = Number(process.argv[5] ?? 8);
 mkdirSync(out, { recursive: true });
 
 const problems = [];
@@ -83,7 +84,7 @@ const clear = async (when) => {
   const z = await page.evaluate(([x, y]) => globalThis.nightMachine.screenOf(x, y), [deck.x + deck.size, deck.y + deck.size]);
   const covering = await page.evaluate(
     ([l, t, r, b]) =>
-      ['bar', 'crew', 'work', 'orders', 'call', 'lever', 'say', 'replay']
+      ['bar', 'crew', 'guide', 'era', 'banner', 'work', 'orders', 'drive', 'fuel', 'lever', 'info', 'say', 'replay']
         .filter((id) => {
           const q = document.getElementById(id).getBoundingClientRect();
           return q.width > 0 && q.height > 0 && q.left < r && q.right > l && q.top < b && q.bottom > t;
@@ -114,258 +115,355 @@ const wordsWhole = async (when) => {
   expect(broken.length === 0, `${tag} ${when}: no broken words${broken.length ? ` (${broken})` : ''}`);
 };
 
-await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}`);
-await wait(400);
-await shot('0-start');
-await wordsWhole('start page');
+/** Sets a scene up. */
+const debug = (command) => page.evaluate((c) => globalThis.nightMachine.send(c), command);
+const hash = () => page.evaluate(() => globalThis.nightMachine.hash());
+const speed = (n) => press(`[data-speed="${n}"]`);
+const text = (selector) => page.textContent(selector);
+const paused = () => page.evaluate(() => document.getElementById('pause').classList.contains('on'));
+/** Deck place of the first object of a kind, or the object itself. */
+const find = async (def) => {
+  const w = await world();
+  const b = w.state.battle;
+  const o = b.objects.find((x) => x.def === def);
+  return o && { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y };
+};
+/** Plays on at full speed until something is so, answering every raid with the lever. */
+const playOn = async (what, test, seconds) => {
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(100)) {
+    const w = await world();
+    if (test(w) || w.over) return w;
+    const b = w.state.battle;
+    if (b.raid && !b.leverDown) await press('#lever');
+    if (!b.raid && b.leverDown) await press('#lever');
+    if (!(await page.locator('[data-speed="12"].on').count())) await speed(12);
+  }
+  fail(`timed out: ${what}`);
+  return world();
+};
+const open = async (button) => {
+  await page.goto('about:blank');
+  await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}&dev`);
+  await wait(400);
+  if (button) await press(button);
+  await wait(200);
+};
+
+// ---------------------------------------------------------------- from the beginning
+await open('');
+await shot('00-title');
+await wordsWhole('title');
+expect(!(await page.isVisible('#goOn')), 'nothing to continue at first');
 await press('#start');
-await clear('between raids');
-await shot('1-before-lever');
-await wordsWhole('between raids');
-for (const id of ['mortar', 'demolish', 'repair', 'repairAll']) {
+await wait(1500);
+await clear('first minute');
+await wordsWhole('first minute');
+await shot('01-first-minute');
+expect((await text('#eraWhen')).startsWith('암흑기까지') && (await page.isVisible('#era')), 'the line about the dark era is there');
+for (const id of ['mortar', 'drill', 'smelter', 'materialRack', 'demolish', 'repair', 'repairAll']) {
   const box = await page.locator(`#work [data-id="${id}"]`).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await wait(80);
+  await wait(120);
   await wordsWhole(`explanation of ${id}`);
 }
-await shot('1c-explanation');
-expect((await page.textContent('#tip')).includes('수리할 것이 없습니다'), 'with nothing broken, repair all says so');
+expect((await text('#tip')).includes('수리할 것이 없습니다'), 'with nothing broken, repair all says so');
+for (const what of ['signal', 'power', 'item.shale', 'fuel']) {
+  const box = await page.locator(`[data-ask="${what}"]`).boundingBox();
+  await page.mouse.move(box.x + 12, box.y + box.height / 2);
+  await wait(150);
+  expect(await page.isVisible('#tip'), `${what} explains itself`);
+  await wordsWhole(`explanation of ${what}`);
+}
+await press('#era');
+expect(await page.isVisible('#eraBox'), 'a click on the line opens what is missing');
+await wordsWhole('dark era window');
+await press('#era');
 
-// The parts of the screen that are not the battle: options, language, sound, pause, lever lock.
+// Options, language, sound, pause, lever lock.
 await press('#options');
+await wordsWhole('options');
 await press('#language');
-expect((await page.textContent('#callRaid')).includes('Call raid'), 'the language button switches to English');
-await shot('1b-english');
-await press('#options');
+await wait(200);
+expect((await text('#driveName')) === 'Depart', 'the language button switches to English');
+await shot('02-english');
 if (!(await page.isVisible('#menu'))) await press('#options');
 await press('#language');
-await press('#options');
+await press('#mute');
+await press('#mute');
 if (await page.isVisible('#menu')) await press('#options');
-await press('#mute');
-await press('#mute');
 await press('#lever');
 expect(!(await battle()).leverDown, 'the lever stays locked without an alarm');
 await press('#pause');
 const held = (await world()).clock.tick;
 await wait(300);
 expect((await world()).clock.tick === held, 'pause stops the clock');
-// An order given while paused counts.
-await press('#work [data-id="generator"]');
-expect((await battle()).powerLevel === 1, 'an order works while paused');
-// One click on "New battle" only asks.
-await press('#options');
-await wordsWhole('options');
-await press('#restart');
-expect((await battle()).powerLevel === 1, 'one click on New battle keeps the running one');
-await wordsWhole('options, asking');
-await press('#options');
+
+// The drill says what it does; orders given while paused count.
+const drill = await find('drill');
+await clickTile(drill.x, drill.y);
+expect(await page.isVisible('#info'), 'a click on the drill opens its panel');
+await wordsWhole('drill panel');
+await press('#info [data-send*="ore"]');
+expect((await find('drill')).makes === 'ore', 'the drill is set to ore, while paused');
 await press('#pause');
-await press('[data-speed="3"]');
+const rack = await find('materialRack');
+await clickTile(rack.x, rack.y);
+await wordsWhole('rack panel');
+await press('#info [data-send*="shale"]');
+const { objects: racks } = await battle();
+expect(racks.filter((o) => o.def === 'materialRack').every((o) => !o.accepts.includes('shale')), 'touching racks change what they take together');
+await press('#info [data-send*="shale"]');
+const collector = await find('collector');
+await clickTile(collector.x, collector.y);
+await wordsWhole('collector panel');
+expect((await text('#info')).includes('달려야 일합니다'), 'the collector says why it stands still');
+await press('#info [data-send*="200"]');
+expect((await find('collector')).limit === 200, 'the stock limit for stone changes');
+await clear('with a panel open');
+await page.keyboard.press('Escape');
 
-/** Where new turrets go, in order; the raid's own sides get theirs first in a real game. */
-const spots = [[4, 0], [8, 4], [4, 8], [0, 4], [2, 0], [8, 2], [6, 8], [0, 6]];
-let used = 0;
-const battlePrice = Object.fromEntries(await Promise.all(['turret', 'mortar'].map(async (id) => [id, Number(await page.textContent(`#work [data-id="${id}"] em`))])));
-const taken = { wall: false, corner: false, mortar: false, off: false };
+// An otter goes where it is sent.
+await press('#crew .card >> nth=0');
+expect((await page.locator('#crew .card.picked').count()) === 1, 'a card picks its otter');
+await clickTile(5, 7);
+await until('the otter is on its way', (x) => x.state.battle.otters[0].order >= 0, 3);
+await page.keyboard.press('Escape');
 
-for (let raid = 0; raid < 5; raid++) {
-  await wait(300);
-  await press('#callRaid');
-  let w = await until(`alarm ${raid + 1}`, (x) => x.state.battle.raid !== null || x.over, 5);
-  if (raid === 0) {
-    await shot('2-alarm');
-    // Longer than the whole alarm: it must still go on afterwards.
-    await press('#pause');
-    await wait(300);
-    const before = await page.evaluate(() => globalThis.wails);
-    await wait(13000);
-    const during = await page.evaluate(() => globalThis.wails);
-    await press('#pause');
-    await wait(1500);
-    const after = await page.evaluate(() => globalThis.wails);
-    expect(before > 0 && during === before && after > during, `a long pause holds the alarm and does not kill it (${before}, ${during}, ${after} wails)`);
-  }
-  await press('#lever');
-  expect((await battle()).leverDown, `raid ${raid + 1}: the lever is down`);
-  if (raid === 0) {
-    await press('[data-speed="1"]');
-    await wait(350);
-    await shot('3-lever-changing');
-    await wait(2200);
-    await clear('during a raid');
-    await shot('4-after-lever');
-    await press('[data-speed="3"]');
-  }
-  if (raid === 1) {
-    // Send an otter by hand, call everyone back, and to the steps again.
-    await until('everyone in combat gear', (x) => x.state.battle.otters.every((o) => o.outfit === 'gear' && o.cost === 0), 15);
-    const [o] = (await battle()).otters;
-    const { deck } = await battle();
-    await clickTile(o.x - deck.x, o.y - deck.y);
-    await clickTile(1, 1);
-    expect((await battle()).otters[0].order >= 0, 'a click sends the selected otter to a tile');
-    await page.keyboard.press('Escape');
-    await press('#inside');
-    expect((await battle()).stance === 'inside', 'everyone falls back inside');
-    await press('#post');
-    expect((await battle()).stance === 'post', 'everyone returns to the steps');
-  }
-  w = await until(`contact ${raid + 1}`, (x) => (x.state.battle.records[raid]?.contactTick ?? -1) >= 0 || x.over, 40);
-  if (raid === 0) await shot('5-first-contact');
-  if (raid >= 2 && !taken.off) {
-    // A turret with a target but no power: the red light on the map, and the reason at the mouse.
-    const off = (x) => Object.entries(x.state.battle.aiming).filter(([, a]) => a.onSince < 0);
-    for (const end = Date.now() + 15000; Date.now() < end && !taken.off; await wait(60)) {
-      if (off(await world()).length === 0) continue;
-      await press('#pause');
-      const now = await world();
-      const [first] = off(now);
-      if (first) {
-        taken.off = true;
-        const { width: w0 } = now.state.map;
-        const { deck } = now.state.battle;
-        const p = await at((Number(first[0]) % w0) - deck.x, Math.floor(Number(first[0]) / w0) - deck.y);
-        await page.mouse.move(p.x, p.y, { steps: 3 });
-        await wait(150);
-        expect((await page.textContent('#tip')).includes('꺼짐'), 'a turret that is off says why');
-        const all = Object.values(now.state.battle.aiming);
-        expect((await page.textContent('#turretsOn')) === `${all.length - off(now).length} / ${all.length}`, 'the bar counts the turrets that are on');
-        await shot('11-turret-off');
-        await wordsWhole('a turret that is off');
-      }
-      await press('#pause');
-    }
-  }
-  if (raid === 4) {
-    await until('a crowd at the walls', (x) => x.over || x.state.battle.places.reduce((n, p) => n + 1 + p.pushers.length, 0) >= 25, 20);
-    await shot('10-raid5');
-  }
-  const walls = w.state.battle.records[raid]?.wallsWrecked ?? 0;
-  w = await until(
-    `raid ${raid + 1} over`,
-    (x) => {
-      const r = x.state.battle.records[raid];
-      return x.over || !x.state.battle.raid || (!taken.wall && r.wallsWrecked > walls);
-    },
-    120,
-  );
-  if (!taken.wall && w.state.battle.raid && !w.over) {
-    taken.wall = true;
-    await shot('6-wall-falls');
-    await wait(700);
-    await shot('6b-close-fight');
-    w = await until(`raid ${raid + 1} over`, (x) => x.over || !x.state.battle.raid, 120);
-  }
-  if (w.over) break;
-  expect(w.state.battle.records[raid].clearTick >= 0, `raid ${raid + 1} beaten`);
-  await wait(200);
-  await press('#lever');
-  expect(!(await battle()).leverDown, `raid ${raid + 1}: the lever is up again`);
+// A smelter is planned with the mouse, built, loaded, and gives steel.
+await press('#work [data-id="smelter"]');
+const place = await at(6, 2);
+await page.mouse.move(place.x, place.y, { steps: 5 });
+await wait(200);
+await shot('03-preview');
+await clickTile(6, 2);
+expect((await battle()).jobs.some((j) => j.def === 'smelter'), 'a smelter is planned');
+await page.keyboard.press('Escape');
+// A turret is carried to another wall, and the plan is cancelled.
+const from = await at(8, 0);
+const to = await at(8, 3);
+await page.mouse.move(from.x, from.y);
+await page.mouse.down();
+await page.mouse.move(to.x, to.y, { steps: 8 });
+await wait(150);
+await page.mouse.up();
+await wait(150);
+expect((await battle()).jobs.some((j) => j.kind === 'move'), 'dragging a turret plans its move');
+await clickTile(8, 3, 'right');
+expect(!(await battle()).jobs.some((j) => j.kind === 'move'), 'the right button cancels the plan');
+await press('#work [data-id="turret"]');
+const wall = await at(4, 0);
+await page.mouse.move(wall.x, wall.y, { steps: 5 });
+await wait(250);
+expect(/대기 전력 \d+ → \d+ \/ 발전기 \d+$/.test(await text('#tip')), 'placing a turret shows its standby draw');
+await page.keyboard.press('Escape');
+await speed(6);
+await until('the smelter stands', (x) => x.state.battle.objects.some((o) => o.def === 'smelter'), 60);
+const w1 = await playOn('the first steel', (x) => x.state.battle.objects.some((o) => o.def === 'smelter' && (o.work > 0 || (o.holds.steel ?? 0) > 0)), 60);
+expect(!w1.over, 'the smelter works');
+await wait(200);
+await shot('04-smelter');
 
-  if (!taken.corner) {
-    // The rubble of a corner looks like floor, but no way leads there: it must not be offered.
-    const b = await battle();
-    const { map } = (await world()).state;
-    const last = b.deck.size - 1;
-    const corner = [[0, 0], [last, 0], [0, last], [last, last]].find(([x, y]) => {
-      const fallen = (cx, cy) => map.base[String((b.deck.y + cy) * map.width + b.deck.x + cx)]?.wrecked === true;
-      return fallen(x, y) && !fallen(x === 0 ? 1 : last - 1, y) && !fallen(x, y === 0 ? 1 : last - 1);
-    });
-    if (corner) {
-      taken.corner = true;
-      await press('#crew button >> nth=0');
-      const p = await at(...corner);
-      await page.mouse.move(p.x, p.y, { steps: 4 });
-      await wait(150);
-      expect((await page.locator('#tip .bad').count()) === 1, 'a tile no way leads to is not offered to an otter');
-      await shot('7b-unreachable');
-      await page.keyboard.press('Escape');
-    }
-  }
-  if (raid === 2) await shot('7c-racks');
-  if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await press('#work [data-id="repairAll"]');
-  if (raid === 0) {
-    // Carry a turret to another wall with the mouse, and bring it back. One under repair stays put.
-    await until('repairs done', (x) => x.state.battle.jobs.length === 0, 60);
-    const from = await at(8, 0);
-    const to = await at(8, 3);
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(to.x, to.y, { steps: 8 });
-    await wait(150);
-    await shot('7-preview-move');
-    await page.mouse.up();
-    await wait(150);
-    expect((await battle()).jobs.some((j) => j.kind === 'move'), 'dragging a turret plans its move');
-    await clickTile(8, 3, 'right');
-    expect(!(await battle()).jobs.some((j) => j.kind === 'move'), 'the right button cancels the plan');
-  }
-  for (;;) {
-    const b = await battle();
-    // Like the saver bot: nothing before the first mortar.
-    const def = taken.mortar ? 'turret' : 'mortar';
-    if (b.materials < battlePrice[def] || used >= spots.length) break;
-    if (used % 2 === 1 && b.powerLevel < 3 && b.materials >= 80) {
-      const level = b.powerLevel;
-      await press('#work [data-id="generator"]');
-      if ((await battle()).powerLevel === level) break;
-      if ((await battle()).materials < 60) break;
-    }
-    const [x, y] = spots[used++];
-    await press(`#work [data-id="${def}"]`);
-    if (used === 1) {
-      const p = await at(x, y);
-      await page.mouse.move(p.x, p.y, { steps: 5 });
-      await wait(250);
-      await shot('8-preview-build');
-      expect(/대기 전력 \d+ → \d+ \/ 발전기 \d+$/.test(await page.textContent('#tip')), 'placing a turret shows its standby draw');
-    }
-    const before = (await battle()).jobs.length;
-    await clickTile(x, y);
-    if ((await battle()).jobs.length <= before) console.log(`note: no ${def} at ${x},${y}`);
-    else if (def === 'mortar') taken.mortar = true;
-    await page.keyboard.press('Escape');
-  }
-  await until('work done', (x) => x.state.battle.jobs.length === 0 && x.state.battle.otters.every((o) => o.resting === 0), 100);
-}
-
-if (!taken.off) console.log('note: no turret was off for want of power');
-const end = await until('the end', (x) => x.over !== null, 30);
+// The save slot: by button, and the same world after "continue".
+await press('#pause');
+await press('#options');
+await press('#saveNow');
+expect((await text('#say')).includes('저장'), 'saving says so');
+const saved = [await hash(), (await world()).clock.tick];
+await press('#pause');
 await wait(500);
-expect(await page.isVisible('#result'), `the result screen shows (${end.over?.result})`);
-await shot('9-result');
+await open('');
+expect(await page.isVisible('#goOn'), 'the title offers to continue');
+await wordsWhole('title with a save');
+const firstHash = page.evaluate(() => new Promise((done) => {
+  // The first world after the click, before a tick has passed.
+  document.getElementById('goOn').addEventListener('click', () => done([globalThis.nightMachine.hash(), globalThis.nightMachine.world().clock.tick]));
+}));
+await press('#goOn');
+expect(JSON.stringify(await firstHash) === JSON.stringify(saved), `continue loads the same world (${saved})`);
+
+// ---------------------------------------------------------------- one day before the dark era
+await open('#startLast');
+await wait(1200);
+await clear('the last day');
+await wordsWhole('the last day');
+await shot('05-full-racks');
+await debug({ type: 'debug.raid', count: 40 });
+await until('the alarm', (x) => x.state.battle.raid !== null, 3);
+await wait(400);
+await shot('06-alarm');
+// Longer than the whole alarm: it must still go on afterwards.
+await press('#pause');
+await wait(300);
+const before = await page.evaluate(() => globalThis.wails);
+await wait(13000);
+const during = await page.evaluate(() => globalThis.wails);
+await press('#pause');
+await wait(1500);
+const after = await page.evaluate(() => globalThis.wails);
+expect(before > 0 && during === before && after > during, `a long pause holds the alarm and does not kill it (${before}, ${during}, ${after} wails)`);
+await press('#lever');
+expect((await battle()).leverDown, 'the lever is down');
+await wait(2500);
+await clear('during a raid');
+await wordsWhole('during a raid');
+await until('everyone in combat gear', (x) => x.state.battle.otters.every((o) => o.outfit === 'gear'), 20);
+await press('#inside');
+expect((await battle()).stance === 'inside', 'everyone falls back inside');
+await press('#post');
+expect((await battle()).stance === 'post', 'everyone returns to the steps');
+await speed(3);
+await until('contact', (x) => (x.state.battle.records[0]?.contactTick ?? -1) >= 0 || x.over, 40);
+await speed(1);
+await wait(1500);
+await shot('07-raid');
+// A turret with a target but no power: the red light on the map, and the reason at the mouse. There must be one.
+let off = false;
+for (const end = Date.now() + 25000; Date.now() < end && !off; await wait(60)) {
+  const none = (x) => Object.entries(x.state.battle.aiming).filter(([, a]) => a.onSince < 0);
+  if (none(await world()).length === 0) continue;
+  await press('#pause');
+  const now = await world();
+  const [first] = none(now);
+  if (first) {
+    off = true;
+    const { width: w0 } = now.state.map;
+    const { deck } = now.state.battle;
+    const p = await at((Number(first[0]) % w0) - deck.x, Math.floor(Number(first[0]) / w0) - deck.y);
+    await page.mouse.move(p.x, p.y, { steps: 3 });
+    await wait(200);
+    expect((await text('#tip')).includes('꺼짐'), 'a turret that is off says why');
+    const all = Object.values(now.state.battle.aiming);
+    expect((await text('#turretsOn')) === `${all.length - none(now).length} / ${all.length}`, 'the bar counts the turrets that are on');
+    await shot('08-turret-off');
+    await wordsWhole('a turret that is off');
+  }
+  await press('#pause');
+}
+expect(off, 'a raid of 40 leaves a turret without power');
+let w = await playOn('the raid is over', (x) => !x.state.battle.raid, 90);
+expect(!w.over && w.state.battle.records[0].clearTick >= 0, 'the raid is beaten');
+await wait(200);
+if ((await battle()).leverDown) await press('#lever');
+expect(!(await battle()).leverDown, 'the lever is up again');
+if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await press('#work [data-id="repairAll"]');
+await playOn('repairs done or waiting', (x) => x.state.battle.jobs.length === 0, 30);
+
+// A chase: 40 monsters behind a moving machine, at full frame rate.
+await speed(1);
+await press('#drive');
+await until('the machine moves', (x) => x.state.battle.travel.phase === 'moving', 12);
+await debug({ type: 'debug.raid', count: 40 });
+await until('the alarm on the move', (x) => x.state.battle.raid !== null, 3);
+const raids = (await battle()).records.length;
+await speed(3);
+await until('the chase has caught up', (x) => (x.state.battle.records[raids - 1]?.contactTick ?? -1) >= 0 || x.over, 60);
+await speed(1);
+await wait(1500);
+await shot('09-chase');
+const frames = await page.evaluate(
+  () =>
+    new Promise((done) => {
+      const gaps = [];
+      let last = performance.now();
+      const step = (now) => {
+        gaps.push(now - last);
+        last = now;
+        if (gaps.length < 300) requestAnimationFrame(step);
+        else done({ fps: (1000 * gaps.length) / gaps.reduce((a, b) => a + b, 0), slow: gaps.filter((g) => g > 34).length });
+      };
+      requestAnimationFrame(step);
+    }),
+);
+const crowd = Object.keys((await battle()).monsters ?? {}).length;
+expect(frames.fps >= 55, `${frames.fps.toFixed(1)} frames a second with ${crowd} monsters in a chase (${frames.slow} of 300 frames late)`);
+await clear('a chase');
+await wordsWhole('a chase');
+// Anchor by the lever, and end it.
+await press('#lever');
+await playOn('the chase is over', (x) => !x.state.battle.raid, 90);
+
+// The dark era, with fuel enough this time.
+await debug({ type: 'debug.goods', item: 'shale', amount: 250 });
+const urgent = () => page.locator('#drive.urgent').count();
+/** Plays to the two-hour warning before the dark. */
+const toWarning = async () => {
+  for (const end = Date.now() + 150000; Date.now() < end && !(await urgent()); await wait(60)) {
+    const b = await battle();
+    if ((b.raid !== null) !== b.leverDown) await press('#lever');
+    if (b.travel.phase === 'moving') await press('#drive');
+    if (!(await page.locator('[data-speed="12"].on').count()) && !(await urgent())) await speed(12);
+  }
+  expect((await urgent()) > 0, 'the warning comes before the dark');
+  await wait(300);
+  expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the warning sets normal speed');
+};
+await toWarning();
+await wait(500);
+await shot('10-warning');
+await clear('the warning');
+await wordsWhole('the warning');
+await press('#drive');
+await until('the machine moves', (x) => x.state.battle.travel.phase === 'moving', 12);
+await speed(12);
+await until('the dark', (x) => x.state.battle.era.dark, 30);
+expect(!(await paused()), 'no pause when the machine is on its way');
+await speed(1);
+await wait(4000);
+await shot('11-dark-era');
+await clear('the dark era');
+await wordsWhole('the dark era');
+await press('#drive');
+await until('the grace runs', (x) => x.state.battle.era.grace >= 0, 10);
+expect((await text('#banner')).includes('삼켜집니다'), 'standing still in the dark warns with seconds');
+await shot('12-grace');
+await press('#drive');
+await until('moving again', (x) => x.state.battle.travel.phase === 'moving' && x.state.battle.era.grace < 0, 15);
+w = await playOn('the light', (x) => x.state.battle.era.survived > 0, 200);
+await wait(500);
+expect(!w.over && (await page.isVisible('#result')), 'the first dark era ends with a result screen');
+expect(await paused(), 'the game waits behind it');
+await shot('13-result');
 await wordsWhole('result');
 const [download] = await Promise.all([page.waitForEvent('download'), press('#result [data-act="save"]')]);
 const file = join(out, `${tag}-record.json`);
 await download.saveAs(file);
 try {
-  const text = execFileSync(process.execPath, [join(root, 'dist', 'tools', 'replay.mjs'), file], { encoding: 'utf8' });
-  console.log(text.trim());
-  expect(text.includes('same as recorded'), 'the saved record replays to the same world');
+  const said = execFileSync(process.execPath, [join(root, 'dist', 'tools', 'replay.mjs'), file], { encoding: 'utf8' });
+  console.log(said.trim().split('\n').slice(-3).join('\n'));
+  expect(said.includes('same as recorded'), 'the saved record replays to the same world');
 } catch (e) {
   fail(`replay: ${e.stdout ?? e.message}`);
 }
-// The same battle again, from the result: every button acts on the new battle.
-await press('#result [data-act="same"]');
-expect((await world()).meta.seed === seed && (await battle()).records.length === 0, 'the same battle starts again');
-await press('#work [data-id="generator"]');
-expect((await battle()).powerLevel === 1, 'work buttons act on the new battle');
-await press('#crew button >> nth=0');
-expect(await page.locator('#crew button.picked').count() === 1, 'otter cards act on the new battle');
-await clickTile(5, 6);
-await until('the otter is on its way', (x) => x.state.battle.otters[0].order >= 0 || x.state.battle.otters[0].cost > 0, 3);
-await press('#callRaid');
-await until('the next alarm', (x) => x.state.battle.raid !== null, 3);
+await press('#result [data-act="goOn"]');
+await wait(300);
+expect(!(await page.isVisible('#result')) && !(await paused()), 'the game goes on after it');
 // The record opens in the game too.
 await page.setInputFiles('#file', file);
 await wait(400);
 await press('#nextRaid');
 await wait(300);
 expect(await page.isVisible('#replay'), 'a record opens for watching');
-// The same battle once more: its buttons work on the new battle.
 await press('#leaveReplay');
-await press('#work [data-id="generator"]');
-expect((await battle()).powerLevel === 1, 'buttons work after leaving a record');
+expect(await page.isVisible('#intro'), 'leaving a record goes back to the title');
+
+// ---------------------------------------------------------------- swallowed
+await press('#startLast');
+await toWarning();
+await speed(12);
+await until('the automatic pause', (x) => x.state.battle.era.dark, 30);
+await wait(300);
+expect(await paused(), 'the dark finds the machine standing: one automatic pause');
+await shot('14-automatic-pause');
+await press('#pause');
+await until('swallowed', (x) => x.over !== null, 25);
+await wait(500);
+expect((await world()).over?.reason === 'battle.lose.swallowed' && (await page.isVisible('#result')), 'a machine that stands still is swallowed, and the result says so');
+await shot('15-swallowed');
+await wordsWhole('swallowed');
+await press('#result [data-act="same"]');
+expect((await world()).meta.seed === seed && (await battle()).records.length === 0, 'the same start begins again');
+await press('#drive');
+expect((await battle()).travel.phase === 'folding', 'the buttons act on the new run');
 await browser.close();
 console.log(problems.length === 0 ? `browser ${tag}: all good` : `browser ${tag}: ${problems.length} problem(s)`);
 process.exit(problems.length === 0 ? 0 : 1);

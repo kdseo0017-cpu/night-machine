@@ -66,12 +66,12 @@ export function goodsAt(g: Board, place: Place): Goods | undefined {
 }
 
 /** Pieces on their way to a place, or promised from it. */
-function promised(g: Board, place: Place, item: string, way: 'from' | 'to', except?: Haul): number {
+function promised(g: Board, place: Place, item: string, way: 'out' | 'in', except?: Haul): number {
   let sum = 0;
   for (const o of g.b.otters) {
     const h = o.haul;
     if (!h || h === except || h.item !== item) continue;
-    if (way === 'to') sum += samePlace(h.to, place) ? h.amount : 0;
+    if (way === 'in') sum += samePlace(h.to, place) ? h.amount : 0;
     else for (const p of h.picks) if (samePlace(p.from, place)) sum += p.amount;
   }
   return sum;
@@ -84,7 +84,7 @@ export function available(g: Board, place: Place, item: string, except?: Haul): 
     const o = g.d.objects.get(place.id);
     if (!o || objectDef(g.cfg, o).fuelStore || objectDef(g.cfg, o).device?.takes?.item === item) return 0;
   }
-  return amountOf(goodsAt(g, place), item) - promised(g, place, item, 'from', except);
+  return amountOf(goodsAt(g, place), item) - promised(g, place, item, 'out', except);
 }
 
 /** Volume still free on a tile, whatever the rack accepts. */
@@ -115,7 +115,7 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     if (rack && (!rack.accepts.includes(item) || objectBusy(g, rack))) return 0;
     return Math.max(0, Math.floor(freeVolume(g, place.id, except) / volume));
   }
-  const coming = promised(g, place, item, 'to', except);
+  const coming = promised(g, place, item, 'in', except);
   if (place.at === 'job') {
     const j = g.b.jobs.find((x) => x.id === place.id);
     return j ? Math.max(0, missing(j, item) - coming) : 0;

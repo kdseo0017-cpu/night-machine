@@ -356,14 +356,17 @@ export class Hud {
     const need = cfg.era.darkDays * cfg.time.hoursPerDay;
     const later = (test: boolean): boolean => test || b.era.survived > 0;
     const { start } = cfg;
-    const steps: [string, boolean][] = [
+    // A base that is already built starts with what is left to do.
+    const built = session.start === 'lastDay';
+    const all: [string, boolean][] = [
       ['guide.ore', later((b.dug.ore ?? 0) > 0 || b.objects.some((o) => o.makes === 'ore'))],
       ['guide.smelter', later(count('smelter') > 0)],
-      ['guide.turret', later(Object.keys(map.mount).length >= start.turrets.length + (session.start === 'beginning' ? 2 : 0))],
+      ['guide.turret', later(Object.keys(map.mount).length >= start.turrets.length + 2)],
       ['guide.rack', later(b.objects.filter((o) => objectDef(cfg, o).rackVolume > 0).length > start.objects.filter((o) => (cfg.objects[o.def]?.rackVolume ?? 0) > 0).length)],
       ['guide.shale', later(b.era.dark || store + elsewhere >= need)],
       ['guide.leave', later(b.era.dark && b.travel.phase === 'moving')],
     ];
+    const steps = built ? all.slice(-2) : all;
     const next = steps.findIndex(([, done]) => !done);
     const values = { fuel: need * cfg.fuel.perHour, days: cfg.era.darkDays, grace: cfg.era.graceSeconds };
     fill(
