@@ -168,7 +168,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - It is possible only in the short window before each dark era, not as a standing way to skip raids.
   - Turrets cannot fire while moving, so the walls take the damage, and wrecks cost 25% to fix.
   - No slowdown rule is added.
-- **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over).
+- **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over). *(Refined 2026-12-22: if the machine still stands when the dark era begins, the game first pauses itself once. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
   - Reason: a misclick on "anchor" must not end the game at once.
   - A machine that stalls for lack of fuel or power also gets a tense last chance to restart while the dark closes in. *(Changed 2026-12-20: the MVP has no restart tool, so a machine out of fuel in the dark era is swallowed when the grace ends; the grace still covers a misclick on "anchor". See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 - **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days".
@@ -179,7 +179,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - An auxiliary generator is not a decided device yet; the director used it as an example of a restart tool. It belongs to the generator topic. *(2026-12-20: the heart generator is now decided as built into the machine; the auxiliary generator stays open. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)* *(Closed for the MVP 2026-12-20: no restart tool. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 
 ## 2026-12-19 (later) — dark era warning
-- **Decided — the dark era warning lasts 2 game hours (1 min at 1× speed).** It is a config value.
+- **Decided — the dark era warning lasts 2 game hours (1 min at 1× speed).** It is a config value. *(Refined 2026-12-22: it is the second of three steps, and it sets the game speed back to 1×. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
   - No new raids start during the warning, so the run-and-hold gamble must last at least 1 minute.
   - Reason: mood. The director had named 2 hours as the option "for atmosphere".
 
@@ -555,7 +555,7 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
   - Reasons (from ops' proposal): it shows "power is ammo" as it is; what is left on at home changes the defense's firepower, which gives the lever scene weight; to grow the defense the generator must grow, which fits the director's 2026-12-19 remark, in ops' notes, that home management matters only if power growth comes from it; and the mortar can be balanced by its power draw. *(Changed 2026-12-20: every home device now switches off when the lever goes down, so the second reason no longer holds; the defense's strength comes from the generator against the number of turrets. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
   - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken. *(Changed 2026-12-22: the screen shows how many turrets are on, and the standby draw. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
   - Rejected: (b) turrets switching off one by one in a set order, which leaves the walls of switched-off turrets bare; (c) no cap, with power only darkening the rooms, which would leave the mortar to be balanced by building cost alone. *(Changed 2026-12-22: turrets do switch off, those whose targets are farthest from the walls first. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
-- **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting.
+- **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting. *(2026-12-22: components are crafted, fitting them is construction work. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
   - Reason (from ops' proposal): the worry was that every player would put the generator room in the middle, so every base would set into one shape. Built in, its place is the same by design rather than by drift, and bases differ by what is built around it. It also makes the machine's heart easy to picture, like a tank's engine. The look-dev tile map already has it in the central hall.
   - Rejected: (b) one generator placed by the player, which would still end up in the middle; (c) several kinds built freely, as in v2.0.
   - The auxiliary generator (a restart tool) stays open. *(Closed for the MVP 2026-12-20: no restart tool. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
@@ -710,7 +710,7 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
 
 ### Restart tool
 - **Decided — no restart tool in the MVP (ops' option (a)).** A machine that runs out of fuel in the dark era is swallowed when the 15-s grace ends. The grace still saves a misclick on "anchor". The director: dying looks like the right direction.
-  - Part of the same option: an early warning when the fuel left will not last the rest of the dark era. *Claude's handling:* the warning shows at the dark-era warning, and whenever such a shortfall appears later.
+  - Part of the same option: an early warning when the fuel left will not last the rest of the dark era. *Claude's handling:* the warning shows at the dark-era warning, and whenever such a shortfall appears later. *(Refined 2026-12-22: a quiet notice also comes one day before, and one line always shows the hours of fuel. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
   - Rejected: (b) a locked reserve tank opened with one button; (c) an auxiliary generator that an otter starts during the grace, burning building materials at a poor rate; (d) an emergency switch that lets the heart burn materials.
   - The 2026-12-19 picture of reviving an auxiliary generator as the dark closes in is not used in the MVP.
 
@@ -1393,3 +1393,28 @@ The director asked for the old game's way of starting, which ops had first descr
 - Note for later (outside assistant): crafting and mining carry much of the early game; see whether the first distress signals should favour those skills.
 
 - Next: the dark-era warning and preparation screen, then the order in which the whole MVP is built *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure
+
+"Approved" means ops' proposal that the director accepted. How the screen looks is settled when the UI is designed; this entry says what it tells the player.
+
+### One line that is always there
+- **Decided — one line always shows the time left until the dark era and how many hours the machine can run on its fuel (approved),** for example "Dark era in 3 days · fuel 31 / 48 hours".
+  - Hours, not pieces of shale: shale and chemfuel count together, and the hours drop at once when a module is added, so the player sees that the machine got heavier.
+- **Decided — opening it shows what is missing (approved):** the fuel still needed and when it will be full at the present rate, how many days the food lasts, and how many wall tiles are broken.
+
+### Warnings
+- **Decided — three steps (approved):**
+  1. One day before: a quiet notice, only if fuel or food falls short.
+  2. Two game hours before, the length already decided: the alarm sounds, a faster game speed drops to 1×, and a large "depart" button appears.
+  3. If the machine still stands when the dark era begins, the game pauses itself once and says that it must leave within 15 s. The grace runs when the player ends the pause.
+  - Reason: a moment of looking away must not end the game.
+
+### Departure
+- **Decided — the player departs by hand (ops' option (a), director).** Rejected: departing by itself.
+  - Reason: "dig a little longer or leave now" in the last minute is meant to be one of the tensest moments of the game.
+
+### Smaller points
+- *Claude's reading (shown to the director, no objection):* "the generator is upgraded by research and crafting" means that its components are crafted at the workbench; fitting them is construction work.
+
+- Next: what the otters and the player do during the two days of the dark era (24 minutes at 1×), then the order in which the whole MVP is built *[ops' proposed order]*.
