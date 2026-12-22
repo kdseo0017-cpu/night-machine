@@ -1,0 +1,18 @@
+{
+  "name": "night-machine-look-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Look kit: every model and motion the MVP needs, in the look of look-dev round 7. Not part of the game build.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --dev",
+    "shoot": "node tools/shoot.mjs",
+    "check": "node tools/check.mjs",
+    "flash": "node tools/flashcheck.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  }
+}
