@@ -849,7 +849,7 @@ export function weaponLights(rig, list) {
       if (env > 0) {
         // the backblast is one steady light for the whole salvo (a slow, shallow waver; none with flashes reduced)
         const P = blastPath(_path, w), waver = safe ? 1 : 1 + 0.05 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 11.9 + 1);
-        rig.flash(P[5], WASH_Y + 1.0, P[6], 11, ARMS.rocketFire, (safe ? 26 : 40) * env * waver);
+        rig.flash(P[5], WASH_Y + 1.0, P[6], 11, ARMS.rocketLight, (safe ? 26 : 40) * env * waver);
         rig.flash(P[0] + P[3] * 0.9, P[1] + 0.5, P[2] + P[4] * 0.9, 6, ARMS.rocketCore, (safe ? 8 : 12) * env);
       }
     }
@@ -908,14 +908,14 @@ export function weaponLights(rig, list) {
     rocketPos(_v, r, r.age / r.flight);
     x += _v[0]; y += _v[1]; z += _v[2]; n++;
   }
-  if (n) rig.flash(x / n, y / n, z / n, 8, ARMS.rocketFire, 8 * Math.sqrt(n));
+  if (n) rig.flash(x / n, y / n, z / n, 8, ARMS.rocketLight, 8 * Math.sqrt(n));
   // rocket blasts: the newest ones flash on their own; all their embers together are ONE light
   let sum = 0; x = 0; z = 0;
   for (const b of list.blasts) {
     if (b.kind !== 'rocket') continue;
     const a = b.age;
-    if (a < 0.3) rig.flash(b.x, b.h + 0.8, b.y, 7.5, ARMS.rocketFire, rig.spike(70 * Math.exp(-a / 0.07)));
+    if (a < 0.4) rig.flash(b.x, b.h + 0.8, b.y, 6, ARMS.rocketLight, rig.spike(24 * Math.exp(-a / 0.1))); // small and soft: four of them land in a second
     if (a < 2.4) { const k = (1 - a / 2.4) ** 2 * Math.min(1, a / (safe ? 0.3 : 0.08)); sum += k; x += b.x * k; z += b.y * k; }
   }
-  if (sum > 0.01) rig.flash(x / sum, GROUND_Y + 1.6, z / sum, 13, ARMS.rocketFire, 5.5 * Math.pow(sum, 0.75));
+  if (sum > 0.01) rig.flash(x / sum, GROUND_Y + 1.6, z / sum, 13, ARMS.rocketLight, 5.5 * Math.pow(sum, 0.75));
 }
