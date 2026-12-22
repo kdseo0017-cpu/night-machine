@@ -819,7 +819,7 @@ The director's answers after a conversation with an outside assistant about the 
   - The old game's cost skeleton (battery energy and cooldowns) can be brought over as it is.
   - Spare power in peacetime gets a role.
   - The added system is not complicated.
-  - Balance is easier than in the old game, where generators and batteries could be spammed; the old game even planned a leak in proportion to the charge to hold that in check.
+  - Balance is easier than in the old game, where generators and batteries could be spammed; the old game even planned a leak in proportion to the charge to hold that in check. *(Corrected 2026-12-22: the leak was not only planned, the old game had it. See "2026-12-22 (addendum 9) — two switches per otter, five holes in build 2, how old rules are carried over".)*
 - **Leaning (ops, after the director's re-evaluation) — after the MVP, a battery arrives with spells, on the old game's skeleton of battery energy and cooldowns.** *(Decided 2026-12-22. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
   - Reason (ops): the heart is the only generator and grows only through research and crafting, so a battery cannot raise income; it can only hold a capped income for later. Deck space on the modules also limits how many fit. A leak in proportion to the charge is probably not needed; that is to be judged in play.
   - Spare peacetime power gets a choice: use it now, or store it for a fight. Fuel stays the journey's resource and power the fight's.
@@ -1057,11 +1057,11 @@ The director's answers on starting numbers, storage on the floor, and the otters
 - **Decided — otters sleep together at night by default, and the player can switch single otters to a night shift (ops' option (a), director).**
 - **Decided — hunger by kind of work, crop growth, free time and mood are tuned from the old game's values (director).** The director shaped those with great care.
 - Old values taken over *[for testing]*:
-  - Day: up at 6, work from 7, no new work from 19 (a job under way is finished), bed at 22. Night shift: sleep 10–18, work 19–7.
+  - Day: up at 6, work from 7, no new work from 19 (a job under way is finished), bed at 22. Night shift: sleep 10–18, work 19–7. *(Refined 2026-12-22: when otters lie down and get up in detail, and where the night shift hours come from. See "2026-12-22 (addendum 9) — two switches per otter, five holes in build 2, how old rules are carried over".)*
   - Hunger runs from 100 to 0 in 16 game hours of light work (6.25 per hour). Factors: sleep 0.45, rest and eating 0.70, light work 1.00, heavy work 1.35 (mining, building, repair, farming, hauling). An otter eats at 25 or below. A cooked meal gives 80, raw food 30.
   - Rest runs from 100 to 0 in 20 hours. A bed fills it in 8 hours; the floor is 0.7 times as good.
   - Mood starts at 50. In five steps it changes work speed from 0.70 to 1.15 and fire rate from 0.80 to 1.15.
-  - Mood gains: luxury meal +20, victory +12, own bedroom +10, fine meal +5, good sleep +5. Mood losses: exhausted −12, starving −10, an otter down −8, slept on the floor −4.
+  - Mood gains: luxury meal +20, victory +12, own bedroom +10, fine meal +5, good sleep +5. Mood losses: exhausted −12, starving −10, an otter down −8, slept on the floor −4. *(2026-12-22: hungry −4, raw food −4 and malnutrition −8 / −14 join them. See "2026-12-22 (addendum 8) — what goes into build 2, starving as in the old game, look-dev round 7 closes".)*
 - There is no recreation gauge, as in the old game's final version *[Claude, for testing]*.
 - Ops' note: a game hour is 30 s here and was 37.5 s in the old game, while work runs in real seconds. An otter therefore gets about 80% as much done in a day, so the same numbers feel a little tighter.
 
@@ -1429,7 +1429,7 @@ The director asked for the old game's way of starting, which ops had first descr
 "Approved" means ops' proposal that the director accepted. How the screen looks is settled when the UI is designed; this entry says what it tells the player.
 
 ### One line that is always there
-- **Decided — one line always shows the time left until the dark era and how many hours the machine can run on its fuel (approved),** for example "Dark era in 3 days · fuel 31 / 48 hours".
+- **Decided — one line always shows the time left until the dark era and how many hours the machine can run on its fuel (approved),** for example "Dark era in 3 days · fuel 31 / 48 hours". *(Refined 2026-12-22: the fuel in the generator and in the racks is shown apart. See "2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store".)*
   - Hours, not pieces of shale: shale and chemfuel count together, and the hours drop at once when a module is added, so the player sees that the machine got heavier.
 - **Decided — opening it shows what is missing (approved):** the fuel still needed and when it will be full at the present rate, how many days the food lasts, and how many wall tiles are broken.
 
@@ -1478,7 +1478,7 @@ Numbers marked *[for testing]* are starting values to tune by play.
 - **Decided — the MVP is built in five playable builds, the big loop first (ops' option (a), director).** Each build is a game file the director plays on the PC, and the feedback shapes the next one.
   1. Dig, hold out, run: the drill, storage, raids, the dark era.
   2. The otters' day: hunger, sleep, mood, food, room bonuses.
-  3. Growth: refinery, workbench, research, second module, generator tier 2, skills.
+  3. Growth: refinery, workbench, research, second module, generator tier 2, skills. *(Changed later the same day: the second module moves to build 2. See "2026-12-22 (addendum 8) — what goes into build 2, starving as in the old game, look-dev round 7 closes".)*
   4. People: the start screen, talents, wounds and care, distress signals.
   5. Polish: saves, guidance, sound, difficulty, 30-day runs.
   - Reason: digging, holding out and running from the dark is the frame of the game. If that is not fun, the rest cannot save it.
@@ -1507,3 +1507,62 @@ Numbers marked *[for testing]* are starting values to tune by play.
 - *Ops' count:* a full store leaves 180 shale to carry during the first dark era, about three trips. The shale in racks then fills about two tiles instead of five; the 480 to dig stay the same. The director was told so and went on.
 
 - Next: build 1 is made; meanwhile, what goes into build 2, the otters' day *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 8) — what goes into build 2, starving as in the old game, look-dev round 7 closes
+
+"Approved" means ops' proposal that the director accepted. Numbers marked *[for testing]* are starting values to tune by play.
+
+### Build 2: the otters' day
+- **Decided — what goes in (approved):** hunger, tiredness, mood, the night shift, mushrooms, a stove with simple and fine meals, freezer racks, and the bonuses for a bedroom of one's own and for a kitchen. *(Refined 2026-12-22: start food, sleep, otters that are down, combat gear and the work table. See "2026-12-22 (addendum 9) — two switches per otter, five holes in build 2, how old rules are carried over".)*
+  - Put off: potatoes and luxury meals to build 3, with research; fiberwood to build 4, when new otters need beds.
+  - There are no components yet, so a freezer rack costs 13 steel in this build only: 10 steel and one component counted as steel *[for testing]*.
+  - *Ops' count:* an otter on heavy work eats about 1.8 meals a day, so three need 5 to 6. That is about three tiles of mushrooms for simple meals and six for fine ones.
+- **Decided — the second module moves from build 3 to build 2 (director).** One module has no room for a bedroom and a kitchen of their own, so the bonuses could hardly be tried without it. The deck costs 60 steel, as decided.
+
+### Starving
+- **Decided — starving works as in the old game; its rules and values were thought through with great care and are taken over almost as they are (director).** What follows is the old game's last version, read again from its specification and settings:
+  - Hunger alone does no harm. Below 15 an otter is hungry (mood −4); at 0 it starves (mood −10) and malnutrition starts to build up.
+  - Malnutrition fills in 72 hours at hunger 0. It fades over 120 hours once the otter eats, and the otter then burns food 1.25 times as fast. One meal does not wipe it out.
+  - From 15% (about 11 hours at hunger 0) work and walking are 10% slower; from 40% (about 29 hours) 25% slower and mood −8; from 70% (about 50 hours) 50% slower and mood −14.
+  - At 100% the otter goes down. It does not die. Another otter feeds it in bed whenever its hunger is below 50, and it gets up when malnutrition is below 70%, about a day and a half later.
+  - A sleeping otter wakes to eat only when its hunger is at 0, or below 15 with malnutrition at 40% or more, and only if there is food. Then it goes back to bed.
+  - What it eats: a fine meal, then a simple meal, then raw mushrooms (30 instead of 80, and mood −4 for a day). While somebody is cooking, nobody falls back on raw food. With no food at all it goes on working.
+- **Decided — very low mood slows an otter down and does nothing worse (approved),** as in the old game's last version, which had dropped mental breaks.
+- *Ops' note:* all of this runs on the colony clock, so nobody starves during a raid. When every otter is down the game is lost, whatever the cause.
+- **Proposed (ops, not answered yet) — the old game's two switches per otter.** Food: normal or sparing (one meal in 23 hours), with luxury added in build 3. Activity: normal, overwork (4 hours of sleep, 20 of work, until exhaustion reaches 85%) or rest cure (stays in bed and returns to normal by itself). *(Decided 2026-12-22: both come in build 2. See "2026-12-22 (addendum 9) — two switches per otter, five holes in build 2, how old rules are carried over".)*
+
+### Look-dev round 7
+- **Decided — the late smoke of the big blast goes back to being heavy and black (director).** It still keeps clear of the base. An independent review passed the rest of the round.
+- Measured on the director's notebook, on its integrated graphics at 1707 × 769: 60 frames on average and 59 in the slowest 1% with everything on, 11.8 ms on the graphics chip. The director sees no worry about speed for now.
+
+- Next: the two switches, then what the player sees of an otter's day, then build 3 *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 9) — two switches per otter, five holes in build 2, how old rules are carried over
+
+"Approved" means ops' proposal that the director accepted. Numbers marked *[for testing]* are starting values to tune by play.
+
+### Two switches per otter
+- **Decided — both old switches come in build 2 (director).** Food: normal or sparing; luxury joins in build 3. Activity: normal, overwork or rest cure. The night shift stays a setting of its own.
+
+### Five holes in build 2
+- **Decided — for the five points below the old game's system is used as it is unless it has a big flaw in the present game; what the old game does not answer goes by ops' recommendation (director).** Read again from the old game by ops:
+  1. Start food: 15 preserved meals, 80 each. They never spoil and are eaten after simple meals and before raw food. *Ops' count:* with the otters' own hunger that lasts about 3.5 days for three on heavy work; the first mushrooms come after 3.
+  2. Sleep: an otter lies down at rest 25 or below in free time and below 75 at bedtime, rest 0 forces sleep, it sleeps to 100, and of its own needs only a critical meal wakes it. Added: a sleeper whose bedtime is not over stays in bed until 6, because by the old rules alone otters drift to sleeping from 19 to 2. The night shift is the same, moved by 12 hours.
+  3. An otter that is down: urgent bleeding, carrying to a bed, feeding below 50, treatment, in this order, with the old choice of helper. Carrying and feeding come in build 2, bleeding and treatment in build 4. Added: with no free bed it is fed where it lies.
+  4. Combat gear and hunger: an otter called to fight does not eat or sleep by itself. When it is released, a meal, sleep, care or move order under way is finished before the gear goes back. Added: when a raid is over and the lever is still down, the screen says so and offers to raise it.
+  5. Work table: the old one, with ★ ○ ▽ ✕; mark, then column, then distance. It comes in build 2; build 1 keeps a fixed order.
+- **Decided — mining stands in the table where RimWorld has it, right after growing (director).** The columns: care, cooking, construction, growing, mining, crafting, hauling, research. *Claude's reading:* the drill is mining; smelter, refinery and workbench are crafting; fuel is hauling, but urgent fuel stands above the table.
+
+### How old rules are carried over
+- **Decided — an independent check first looks for the trouble each old rule would cause in the present game and grades it fatal, medium or weak. Medium and weak trouble is tuned without asking and the rule is carried over; only fatal trouble goes to the director, who tunes it (director).**
+- **The first round of that is done.** It found no fatal trouble. About 395 rules stand as they were; 90 were tuned, 68 of them medium and 22 weak. They are in `docs/design/`, one document per field, and every tuned rule says there what changed and why.
+  - All numbers in them are *[for testing]* unless this log fixes them. Where they and this log disagree, this log stands.
+  - Two parts are drafts only and wait for the rules of rescues: new otters (section 13 of `power-research-craft-skills.md`) and rescue fights (section 4.1 of `raids-screen.md`).
+  - *Ops' note:* the rules were checked by reading, by small scripts and in a small model without a map. Nothing of build 2 or later has been built or played.
+- The old game's rules, numbers and limits are collected by field in a handbook in the old game's repository (`docs/handbook/`, in Korean). An old rule is looked up there first, not remembered.
+
+### Corrections of earlier lines
+- The old game did not only plan the battery leak, it had one: 2% per hour, also when switched off.
+- The night shift hours (sleep 10–18, work 19–7) come from an earlier version of the old game; its last version had dropped the night shift. They stay as starting values *[for testing]*.
+
+- Next: the director plays build 1.
