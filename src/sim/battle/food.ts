@@ -10,7 +10,7 @@ import { homePower } from './devices';
 import { amountOf, available, change, keepsFor, kindsIn, lay, objectAt, room, spread, takeFrom, total } from './goods';
 import { nowTick, remember } from './needs';
 import type { DeckObject, Otter } from './types';
-import { FAR, approach, claimed, reachOf } from './ways';
+import { FAR, approach, claimed, reachOf, offLimits } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // Eating
@@ -49,7 +49,7 @@ export function chooseFood(g: Battle, walker: Otter, eater: Otter): FoundFood | 
     const keeps = keepsFor(g.cfg, item) !== null;
     const found = Object.keys(g.b.stock)
       .map(Number)
-      .filter((t) => available(g, { at: 'tile', id: t }, item) >= 1)
+      .filter((t) => available(g, { at: 'tile', id: t }, item) >= 1 && !offLimits(g, t))
       .map((t) => ({ t, fresh: keeps ? (g.b.fresh[String(t)]?.[item] ?? 1) : 1, far: Math.abs((t % width) - walker.x) + Math.abs(Math.floor(t / width) - walker.y) }))
       .sort((p, q) => p.fresh - q.fresh || p.far - q.far || p.t - q.t);
     for (const { t } of found) {
@@ -123,7 +123,9 @@ export function cropCalls(g: Board, tile: TileIndex): boolean {
   if (!crop.sown) return true;
   if (!isRipe(g, tile)) return false;
   if (crop.work > 0) return true;
-  if (onHand(g, def.item) >= cropGoal(g)) return false;
+  // What others are about to harvest counts as well.
+  const coming = g.b.otters.reduce((sum, o) => sum + (o.plot >= 0 && o.plot !== tile && isRipe(g, o.plot) ? (g.cfg.day.crops[g.b.crops[String(o.plot)]?.def ?? '']?.yield ?? 0) : 0), 0);
+  if (onHand(g, def.item) + coming >= cropGoal(g)) return false;
   let fits = 0;
   for (const t of spread(g, tile)) {
     fits += room(g, { at: 'tile', id: t }, def.item);
@@ -214,10 +216,14 @@ export function runFood(g: Battle): void {
  * brought to a building site are spoken for.
  */
 export function stockOf(g: Board, item: string): number {
-  let sum = total(g.b, item);
-  for (const j of g.b.jobs) sum -= amountOf(j.got, item);
+  let sum = finished(g, item);
   for (const o of g.b.objects) if (o.makes === item && underWay(g, o)) sum++;
   return sum;
+}
+
+/** The finished pieces among them. */
+function finished(g: Board, item: string): number {
+  return total(g.b, item) - g.b.jobs.reduce((sum, j) => sum + amountOf(j.got, item), 0);
 }
 
 /** Is a piece begun, or has somebody set out to make one? */
@@ -258,15 +264,17 @@ export function wanted(g: Board, item: string): boolean {
   return target.noLimit || (!target.resting && stockOf(g, item) < target.amount);
 }
 
-/** Work stops at the target and starts again below a share of it [director]. */
+/**
+ * Work stops at the target and starts again below a share of it [director]. The target is reached by finished pieces
+ * only: a dish that is given up before it is begun does not count.
+ */
 export function runTargets(g: Battle): void {
   for (const item of Object.keys(g.b.targets)) {
     const t = g.b.targets[item];
     if (!t) continue;
-    const stock = stockOf(g, item);
     if (t.noLimit) t.resting = false;
-    else if (stock >= t.amount) t.resting = true;
-    else if (stock < restartAt(g, t.amount)) t.resting = false;
+    else if (finished(g, item) >= t.amount) t.resting = true;
+    else if (stockOf(g, item) < restartAt(g, t.amount)) t.resting = false;
   }
 }
 

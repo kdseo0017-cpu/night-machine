@@ -10,7 +10,7 @@ import type { Battle, Board } from './battle';
 import { FOUR, isOuterTile } from './derive';
 import { fuelTicks, readFuel } from './devices';
 import { orderModule } from './jobs';
-import { moduleTiles } from './placement';
+import { moduleTiles, rockNear } from './placement';
 
 /** Why no module can be joined with its top-left tile here, or null. */
 export function moduleProblem(g: Board, tile: TileIndex): string | null {
@@ -19,17 +19,11 @@ export function moduleProblem(g: Board, tile: TileIndex): string | null {
   if (b.jobs.some((j) => j.layer === 'deck')) return 'occupied';
   if (1 + b.joined.length >= g.cfg.day.module.most) return 'tier';
   if (b.travel.phase !== 'anchored') return 'notAnchored';
-  const x = tile % d.width;
-  const y = Math.floor(tile / d.width);
-  if (!inBounds(map, tile) || x + size > d.width || y + size > d.height) return 'noJoint';
+  if (!inBounds(map, tile) || (tile % d.width) + size > d.width || Math.floor(tile / d.width) + size > d.height) return 'noJoint';
   const tiles = moduleTiles(g, tile);
   if (!tiles.some((t) => FOUR.some(([dx, dy]) => d.deck[t + dy * d.width + dx] === 1))) return 'noJoint';
   if (tiles.some((t) => d.deck[t] === 1)) return 'overlap';
-  const { clearance } = g.cfg.rocks;
-  for (let ty = Math.max(0, y - clearance); ty < Math.min(d.height, y + size + clearance); ty++) {
-    for (let tx = Math.max(0, x - clearance); tx < Math.min(d.width, x + size + clearance); tx++) if (d.rock[ty * d.width + tx] === 1) return 'rock';
-  }
-  return null;
+  return rockNear(g, tile) ? 'rock' : null;
 }
 
 export function placeModule(g: Battle, tile: TileIndex): CommandResult {

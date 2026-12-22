@@ -430,9 +430,30 @@ expect((await marks()).mining !== digs, 'a click changes a mark');
 await page.click('#table tr:nth-child(2) td:nth-child(6) button', { button: 'right' });
 await wait(150);
 expect((await marks()).mining === digs, 'the right button changes it back');
+// The last row sets everybody at once.
+await press('#table tr.all td:nth-child(4) button');
+expect((await battle()).otters.every((o) => o.diet !== 'normal'), 'one button sets a switch for everybody');
+await press('#table tr.all td:nth-child(4) button');
 await page.keyboard.press('Escape');
 await wait(150);
 expect(!(await page.isVisible('#table')) && !(await paused()), 'closed, the clock goes on');
+// A window that opens over a paused game keeps it paused, whatever is pressed; and the table does not open over the options.
+await press('#pause');
+await page.keyboard.press('t');
+await page.keyboard.press(' ');
+await page.keyboard.press('2');
+await wait(200);
+expect((await page.isVisible('#table')) && (await paused()), 'neither space nor a speed starts the clock behind the table');
+await page.keyboard.press('t');
+await wait(150);
+expect(await paused(), 'closed, the game is paused as before');
+await press('#options');
+await page.keyboard.press('t');
+expect(!(await page.isVisible('#table')), 'no table over the options');
+await page.keyboard.press(' ');
+await wait(150);
+expect(!(await page.isVisible('#menu')) && !(await paused()), 'space closes the options and lets the game go on');
+await speed(1);
 
 // An otter's switches.
 await press('#crew .card >> nth=1');
@@ -781,7 +802,7 @@ expect((await text('#result h2')).includes('너무 오래 멈춰'), 'and why it 
 await press('#result [data-act="look"]');
 await press('#options');
 await press('#toTitle');
-expect((await kept()) === ownSave, 'going to the title after a loss leaves the save alone');
+expect((await kept()) === ownSave && (await kept('-left')) === null, 'going to the title after a loss saves nothing');
 await press('#introLoads');
 await shot('37-saves-title');
 await wordsWhole('the saves over the title');
@@ -841,6 +862,24 @@ expect((await world()).clock.tick === JSON.parse(warned).log.endTick && (await p
 
 // ---------------------------------------------------------------- lost with a save of another run
 if (plays('lost')) {
+// A browser that is full: the way to the title says so once.
+await open('#startLast');
+await page.evaluate(() => {
+  globalThis.keepItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = () => {
+    throw new DOMException('full', 'QuotaExceededError');
+  };
+});
+await press('#options');
+await press('#toTitle');
+await wait(200);
+expect(!(await page.isVisible('#intro')) && (await text('#say')).includes('저장 없이'), 'a save that fails on the way to the title says so');
+await shot('38-not-saved');
+await press('#toTitle');
+expect(await page.isVisible('#intro'), 'and the next press leaves');
+await page.evaluate(() => {
+  Storage.prototype.setItem = globalThis.keepItem;
+});
 await open('#startLast');
 await press('#options');
 await press('#saveNow');

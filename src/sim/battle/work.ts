@@ -95,14 +95,26 @@ export function findFuelTrip(g: Board, o: Otter): Trip | null {
   return heart ? fetch(g, reachOf(g, o), { at: 'object', id: heart.id }, g.cfg.fuel.item, FAR, g.b.era.dark && fuelUrgent(g)) : null;
 }
 
-/** Sends a worker for what its device lacks. False when there is none within reach. */
-export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
+/** A trip for what a device lacks to make a piece, or null when there is none within reach. */
+function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): Trip | null {
   const def = objectDef(g.cfg, device).device;
-  const input = def && inputOf(def, device.makes);
-  if (!def || !input) return false;
+  const input = def && inputOf(def, makes);
+  if (!def || !input) return null;
   // A dish takes just what is in it; a machine that runs on gets its tray filled.
   const most = def.recipes ? input.per - amountOf(device.holds, input.item) : FAR;
-  const trip = fetch(g, reachOf(g, o), { at: 'object', id: device.id }, input.item, most, true);
+  return fetch(g, reach, { at: 'object', id: device.id }, input.item, most, true);
+}
+
+/** Can the next piece be made with what lies in the device and what can be reached? */
+function fedWithin(g: Board, reach: Reach, device: DeckObject, makes: string): boolean {
+  const def = objectDef(g.cfg, device).device;
+  const input = def && inputOf(def, makes);
+  return !input || amountOf(device.holds, input.item) >= input.per || inputTrip(g, reach, device, makes) !== null;
+}
+
+/** Sends a worker for what its device lacks. False when there is none within reach. */
+export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
+  const trip = inputTrip(g, reachOf(g, o), device, device.makes);
   if (!trip) return false;
   o.since = -1;
   takeTrip(o, trip);
@@ -305,17 +317,19 @@ function atDevice(column: Column): (look: Look) => Take | null {
       const spot = closest(reach, sides, (t) => stand(t) || (sitter?.post === t && !closingTiles(g).has(t)));
       if (!spot) continue;
       const score = [sitter ? 1 : 0, spot.cost, device.tile];
-      if (!best || before(score, best.score)) best = { score, device, tile: spot.tile, sitter };
+      // What lies behind a locked door makes no work: the otter goes on to its other columns.
+      if ((!best || before(score, best.score)) && fedWithin(g, reach, device, nextPiece(g, device).item)) best = { score, device, tile: spot.tile, sitter };
     }
     if (!best) return null;
     const { device, tile, sitter } = best;
     return () => {
+      // The dish that somebody has set out to make stays the same.
+      const next = nextPiece(g, device);
       if (sitter) {
         leaveWork(g, sitter);
         putDownLoad(g, sitter);
         sitter.lookAt = g.tick;
       }
-      const next = nextPiece(g, device);
       if (objectDef(g.cfg, device).device?.recipes) device.makes = next.item;
       begin(g, o);
       o.device = device.id;

@@ -127,21 +127,44 @@ export interface Spot {
 /** How far away one may stand from what one reaches for. */
 const ARMS = 2;
 
+/** A wall or a door that stands: nobody reaches through it. */
+function solid(g: Board, tile: TileIndex): boolean {
+  return g.map.base[String(tile)]?.wrecked === false;
+}
+
+/** Is the way of the arms free of walls and doors? */
+function armsReach(g: Board, from: TileIndex, to: TileIndex): boolean {
+  const { width } = g.d;
+  const dx = (to % width) - (from % width);
+  const dy = Math.floor(to / width) - Math.floor(from / width);
+  const [sx, sy] = [Math.sign(dx), Math.sign(dy)];
+  if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1) return dx === 0 || dy === 0 || !solid(g, from + dx) || !solid(g, from + dy * width);
+  // Two tiles away: over one of the tiles between them.
+  const over = [from + sy * width + sx, ...(Math.abs(dx) === 2 && Math.abs(dy) < 2 ? [from + sx] : []), ...(Math.abs(dy) === 2 && Math.abs(dx) < 2 ? [from + sy * width] : [])];
+  return over.some((t) => !solid(g, t) && armsReach(g, from, t) && armsReach(g, t, to));
+}
+
+/** Work on walls and doors, planned ones too, and on a new module beyond them: a corner is built past its neighbours. */
+function onWalls(g: Board, tile: TileIndex): boolean {
+  return g.d.deck[tile] !== 1 || g.map.base[String(tile)] !== undefined || g.b.jobs.some((j) => j.tile === tile && j.layer !== 'object');
+}
+
 /**
  * Where to stand to reach any of `tiles`: on one of them or next to it, or one tile farther when furniture or other
- * plans take all of those.
+ * plans take all of those. Nobody takes goods through a wall.
  */
 export function approach(g: Board, reach: Reach, tiles: readonly TileIndex[], stand: (t: TileIndex) => boolean): Spot | null {
   const { width } = g.d;
   for (let ring = 1; ring <= ARMS; ring++) {
     let best: Spot | null = null;
     for (const t of tiles) {
+      const free = onWalls(g, t);
       for (let dy = -ring; dy <= ring; dy++) {
         for (let dx = -ring; dx <= ring; dx++) {
           const tile = t + dy * width + dx;
           const cost = reach.of(tile);
           if (cost >= FAR || !stand(tile)) continue;
-          if (!best || cost < best.cost || (cost === best.cost && tile < best.tile)) best = { tile, cost };
+          if ((!best || cost < best.cost || (cost === best.cost && tile < best.tile)) && (free || armsReach(g, tile, t))) best = { tile, cost };
         }
       }
     }

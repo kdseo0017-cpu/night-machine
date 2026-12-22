@@ -4,7 +4,7 @@ import type { CommandType } from '../types';
 import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, orderRepairAll } from './jobs';
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
-import { orderHelp } from './care';
+import { fuelTrip, orderHelp } from './care';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
 import { interrupt, outfitFor, putDownLoad } from './otters';
@@ -12,7 +12,7 @@ import { columnOf } from './work';
 import { route } from './ways';
 import { cropProblem, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
-import { fuelUrgent, full, heartOf } from './devices';
+import { full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
@@ -181,7 +181,7 @@ function markOtter(g: Battle, id: number, column: Column, mark: Mark): CommandRe
   if (!MARKS.includes(mark)) return no('unknownMark');
   o.marks[column] = mark;
   // Never means now, even with goods in its paws. Fuel and care are above the table.
-  if (mark === 'never' && column !== 'care' && columnOf(g, o) === column && !(o.haul && fuelUrgent(g))) {
+  if (mark === 'never' && column !== 'care' && columnOf(g, o) === column && !fuelTrip(g, o)) {
     leaveWork(g, o);
     putDownLoad(g, o);
     o.lookAt = g.tick;
@@ -209,11 +209,12 @@ function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
   for (const o of able) {
     if (o.activity === activity) continue;
     const cure = o.activity === 'cure' || activity === 'cure';
+    // It gets up as the one it was: rest cure leaves no memory of a good sleep.
+    if (cure && o.asleep && !o.down) wake(g, o, true);
     o.activity = activity;
     if (activity !== 'overwork') o.wornOut = false;
     if (cure && !o.down) {
-      if (o.asleep) wake(g, o, true);
-      else if (o.bed >= 0 && !o.care) o.bed = -1;
+      if (o.bed >= 0 && !o.care) o.bed = -1;
       // Rest cure takes it off its work, but it brings a load to its place first.
       if (activity === 'cure' && !o.haul && !o.care) leaveWork(g, o);
       o.lookAt = g.tick;

@@ -2,7 +2,7 @@
 import { battleConfig, type GameConfig, type Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
-import { full, hasFuel, homePower, readFuel } from '../sim/battle/devices';
+import { fuelRate, full, hasFuel, homePower, readFuel } from '../sim/battle/devices';
 import { amountOf, total } from '../sim/battle/goods';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { needsRepair, openRepairs, repairsToOrder, wreckPrice } from '../sim/battle/jobs';
@@ -35,10 +35,11 @@ function nameOf(config: GameConfig, def: string): string {
   return t(config.battle.day.crops[def] ? 'thing.crop' : `thing.${def}`);
 }
 
-/** The numbers that fixed texts mention. */
-export function numbers({ battle }: GameConfig): Record<string, number> {
+/** The numbers that fixed texts mention. More modules burn more. */
+export function numbers({ battle }: GameConfig, board?: Board): Record<string, number> {
   const { era, fuel, day } = battle;
-  return { size: battle.deck.size, module: fuel.perModule, food: day.food.greenDays, light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, perHour: fuel.perHour, fuel: fuelGoal(battle) * fuel.perHour };
+  const perHour = board ? fuelRate(board) : fuel.perHour;
+  return { size: battle.deck.size, module: fuel.perModule, food: day.food.greenDays, light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, perHour, fuel: fuelGoal(battle) * perHour };
 }
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -453,21 +454,24 @@ export class Hud {
   private eraWindow(session: Session, board: Board, { have, need, needFor }: FuelPlan): string {
     const { b, cfg } = board;
     const { fuel, time, era, objects } = cfg;
+    const perHour = fuelRate(board);
     // Whole pieces, as the bar counts them. The tiny slack takes back what dividing by the hour may have lost.
-    const aboard = Math.floor(have * fuel.perHour + 1e-6);
-    const needed = Math.ceil(need * fuel.perHour - 1e-6);
+    const aboard = Math.floor(have * perHour + 1e-6);
+    const needed = Math.ceil(need * perHour - 1e-6);
     const pieces = Math.max(0, needed - aboard);
+    const gap = foodGap(board, session.sky);
     const digging = b.objects.filter((o) => objects[o.def]?.device?.crewed && o.makes === fuel.item);
     const aDay = digging.reduce((sum, o) => sum + (objects[o.def]?.device?.perHour ?? 0), 0) * (time.workTo - time.workFrom) * homePower(board).share;
     const rows: [string, string, boolean][] = [
       [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
       [t('eraBox.when'), pieces === 0 ? '–' : aDay > 0 && !session.sky.dark ? t('eraBox.inDays', { n: Math.max(0.1, pieces / aDay).toFixed(1) }) : t('eraBox.notDigging'), pieces > 0 && (aDay <= 0 || (pieces / aDay) * time.hoursPerDay * session.hourTicks > session.sky.toDark)],
+      [t('eraBox.food'), t('eraBox.days', { have: foodDays(board).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],
       [t('eraBox.walls'), String(brokenWalls(board)), brokenWalls(board) > 0],
     ];
     return `<b>${escape(t('eraBox.title'))}</b>
       <table>${rows.map(([name, value, bad]) => `<tr><td>${escape(name)}</td><td class="${bad ? 'bad' : 'fine'}">${escape(value)}</td></tr>`).join('')}</table>
-      <p>${escape(`${t(`eraBox.${needFor}`, { fuel: needed, before: era.warningHours })} ${t('eraBox.about', { ...numbers(board.config), hours: era.darkDays * time.hoursPerDay })}`)}</p>`;
+      <p>${escape(`${t(`eraBox.${needFor}`, { fuel: needed, before: era.warningHours })} ${t('eraBox.about', { ...numbers(board.config, board), hours: era.darkDays * time.hoursPerDay })}`)}</p>`;
   }
 
   // ---- the first steps
@@ -499,7 +503,7 @@ export class Hud {
       show(guide, false);
       return;
     }
-    const values = numbers(board.config);
+    const values = numbers(board.config, board);
     fill(
       guide,
       `<button class="close" data-close="guide">✕</button><b>${escape(t('guide.title'))}</b><ol>${steps
@@ -656,7 +660,7 @@ export class Hud {
   private askedHtml(session: Session, board: Board, what: string): string {
     const { b, cfg } = board;
     const { raids, power } = cfg;
-    if (what.startsWith('item.')) return `<b>${escape(t(what))}</b>${escape(t(`${what}.about`, numbers(board.config)))}`;
+    if (what.startsWith('item.')) return `<b>${escape(t(what))}</b>${escape(t(`${what}.about`, numbers(board.config, board)))}`;
     if (what.startsWith('about.')) return escape(this.about(board, what.slice(6)));
     if (what === 'signal') {
       const log = [...b.signalLog.slice(-9), Math.round(b.signal)];

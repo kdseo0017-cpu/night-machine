@@ -59,7 +59,7 @@ describe('texts', () => {
     const statuses = words('src/sim/battle/devices.ts', 'export type DeviceStatus =');
     const waits = words('src/sim/battle/jobs.ts', 'export function jobWaits');
     const phases = words('src/sim/battle/types.ts', '  phase:');
-    expect([statuses.length, waits.length, phases.length]).toEqual([11, 7, 4]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([11, 8, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 

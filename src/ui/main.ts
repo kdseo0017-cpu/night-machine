@@ -95,7 +95,7 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   notes.clear();
   due = null;
   hud.tableOpen = false;
-  held = false;
+  held = null;
   controls.reset();
   stage.settle(session);
   stage.centre(session);
@@ -105,21 +105,20 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
 
 // ---- windows that cover the base stop the clock, and give it back as it was
 
-let held = false;
+let held: { paused: boolean } | null = null;
 
 function hold(): void {
-  if (held || session.paused) return;
-  held = true;
+  held ??= { paused: session.paused };
   session.paused = true;
 }
 
 function letGo(): void {
-  if (held) session.paused = false;
-  held = false;
+  if (held) session.paused = held.paused;
+  held = null;
 }
 
 function openTable(on: boolean): void {
-  if (on === hud.tableOpen) return;
+  if (on === hud.tableOpen || (on && !(byId('menu').hidden && byId('loads').hidden))) return;
   hud.tableOpen = on;
   if (on) hold();
   else letGo();
@@ -180,6 +179,9 @@ function ownSaves(): { id: SaveId; sky: Sky; file: SlotFile }[] {
 function sinking(): boolean {
   return session.sky.dark && session.board().b.travel.phase !== 'moving' && ownSaves().length > 0;
 }
+
+/** The save on the way to the title has failed: the next press leaves all the same. */
+let leaving = false;
 
 /** What to do once the player has agreed to lose the saved game. */
 let fresh: (() => void) | null = null;
@@ -289,7 +291,11 @@ const pullLever = (): void => {
 };
 const togglePause = (): void => {
   // Whoever lets the game go on is done with the options.
-  if (!byId('menu').hidden) return closeMenu();
+  if (!byId('menu').hidden) {
+    closeMenu();
+    session.paused = false;
+    return;
+  }
   if (held) return;
   session.paused = !session.paused;
 };
@@ -322,8 +328,13 @@ on('loadsBack', () => {
 });
 on('openTable', () => openTable(!hud.tableOpen));
 on('toTitle', () => {
-  // Nothing is lost on the way to the title. A run that is over is not saved, so its last save stays.
-  if (!sinking()) saves.write(session, 'own');
+  // Nothing is lost on the way to the title without a word. A run that is over is not saved, so its last save stays.
+  const keeps = !session.playback && !session.ended && !sinking();
+  if (keeps && !saves.write(session, 'left') && !leaving) {
+    leaving = true;
+    return say('say.notLeft', {}, true);
+  }
+  leaving = false;
   showTitle();
 });
 on('showGuide', () => {

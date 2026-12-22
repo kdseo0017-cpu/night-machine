@@ -1,17 +1,19 @@
 /**
- * The save slots of this browser: three that the game fills in turn at dawn, one it writes before each dark era, and
- * one for the player (docs/design/raids-screen.md, 5.1). Which one is the oldest is told by a number that grows with
+ * The save slots of this browser: three that the game fills in turn at dawn, one it writes before each dark era, one it
+ * writes on the way to the title, and one for the player, which nothing but the player's own button touches
+ * (docs/design/raids-screen.md, 5.1). Which one is the oldest is told by a number that grows with
  * every save, not by the computer's clock.
  */
 import type { Sky } from '../sim/battle/calendar';
-import { parseSlot, Session, type SlotFile } from './session';
+import { fromThisVersion, parseSlot, Session, type SlotFile } from './session';
 
 /** The slot of build 1 is the player's own. */
 const OWN = 'night-machine-save';
 const DAWN = ['night-machine-dawn-1', 'night-machine-dawn-2', 'night-machine-dawn-3'];
 const WARNING = 'night-machine-save-warning';
+const LEFT = 'night-machine-save-left';
 
-export type SaveKind = 'own' | 'dawn' | 'warning';
+export type SaveKind = 'own' | 'dawn' | 'warning' | 'left';
 
 export interface Kept {
   key: string;
@@ -22,7 +24,7 @@ export interface Kept {
   sky: Sky | null;
 }
 
-const PLACES: readonly { key: string; kind: SaveKind }[] = [{ key: OWN, kind: 'own' }, { key: WARNING, kind: 'warning' }, ...DAWN.map((key) => ({ key, kind: 'dawn' as const }))];
+const PLACES: readonly { key: string; kind: SaveKind }[] = [{ key: OWN, kind: 'own' }, { key: WARNING, kind: 'warning' }, { key: LEFT, kind: 'left' }, ...DAWN.map((key) => ({ key, kind: 'dawn' as const }))];
 
 export class Saves {
   private readonly known = new Map<string, Kept>();
@@ -42,7 +44,7 @@ export class Saves {
   write(session: Session, kind: SaveKind): boolean {
     if (session.playback || session.ended) return false;
     const all = this.list();
-    const key = kind === 'own' ? OWN : kind === 'warning' ? WARNING : this.nextDawn(all);
+    const key = kind === 'own' ? OWN : kind === 'warning' ? WARNING : kind === 'left' ? LEFT : this.nextDawn(all);
     const file = session.slot(Math.max(0, ...all.map((k) => k.file?.number ?? 0)) + 1);
     try {
       this.store().setItem(key, JSON.stringify(file));
@@ -79,7 +81,7 @@ export class Saves {
       const text = this.store().getItem(key);
       if (text !== null) {
         kept.file = parseSlot(text);
-        kept.state = kept.file ? 'good' : whole(text) ? 'old' : 'damaged';
+        kept.state = kept.file ? 'good' : fromElsewhere(text) ? 'old' : 'damaged';
         if (kept.file) kept.sky = new Session(kept.file).sky;
       }
     } catch {
@@ -90,11 +92,11 @@ export class Saves {
   }
 }
 
-/** Does the text look like a save that another version may have made? */
-function whole(text: string): boolean {
+/** Does the text look like a whole save that another version of the game has made? */
+function fromElsewhere(text: string): boolean {
   try {
-    const data = JSON.parse(text) as { format?: unknown; world?: unknown } | null;
-    return data?.format === 'night-machine-slot' && typeof data.world === 'string';
+    const data = JSON.parse(text) as { format?: unknown; world?: unknown; log?: unknown } | null;
+    return data?.format === 'night-machine-slot' && typeof data.world === 'string' && !fromThisVersion(data.log);
   } catch {
     return false;
   }

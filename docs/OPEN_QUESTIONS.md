@@ -79,6 +79,8 @@ Base:
 - **B2-R8 A second module** is noticed by monsters 2 tiles further out while it lies open. The rows ahead of the wider machine become free of rocks when the anchor folds, never while it stands.
 
 Otters:
+- **B2-R18 A plan on rubble** clears the rubble as part of its own work: it takes that much longer, and the share of the rubble comes back when it is done, not before (`docs/design/work-goods-building.md`, 8.7).
+- **B2-R19 Goods behind walls.** Nobody takes goods through a wall or a door, so a locked room keeps them. Work on walls themselves reaches past a corner.
 - **B2-R9 A meal cut short** stays on the otter's tile. So does what a cook had in its paws.
 - **B2-R10 The warning wakes** ordinary sleepers, not those on rest cure.
 - **B2-R11 Walls in a raid.** An otter leaves its other work at once for a broken outer wall. Dents are mended in a raid without an order.
@@ -88,7 +90,7 @@ Otters:
 
 Screen:
 - **B2-R15 Windows.** Table of work, stock targets, options and saves stop the clock while they are open; a panel beside the base does not. The bar for building has four drawers. Food stands in the top bar with the days it lasts, and leaves it during a fight on a narrow screen. Notices are small closable chips under the otters.
-- **B2-R16 Saves.** Three slots that dawns fill in turn, one written at the two-hour warning, and one of the player's own. "Continue" opens the newest. A run that is lost offers its last save and the one from before the dark.
+- **B2-R16 Saves.** Three slots that dawns fill in turn, one written at the two-hour warning, one on the way to the title, and one of the player's own, which only the player's button touches. "Continue" opens the newest. A run that is lost offers its last save and the one from before the dark.
 - **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns.
 
 **To ask:**

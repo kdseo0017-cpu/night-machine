@@ -80,7 +80,7 @@ function states(session: Session, board: Board): Chip[] {
   const { cooled } = homePower(board);
   const warm = racks.filter((o) => !cooled.has(o.id));
   if (!b.raid && b.leverDown) {
-    const worn = b.otters.filter((o) => !o.down && (o.hunger < cfg.day.hunger.low || o.rest < cfg.day.rest.low)).map((o) => t(o.name));
+    const worn = b.otters.filter((o) => !o.down && (o.hunger < cfg.day.hunger.low || o.rest === 0)).map((o) => t(o.name));
     add('lever', warm.length > 0 ? 'red' : 'yellow', worn.length > 0 ? t('chip.leverWorn', { names: worn.join(', ') }) : t('chip.lever'));
   }
   if (b.foodTold.crisis) add('crisis', 'red', t('chip.crisis', { n: Math.floor(10 * foodDays(board)) / 10 }), { product: cfg.day.food.plain });

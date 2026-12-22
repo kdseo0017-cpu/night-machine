@@ -11,7 +11,7 @@ import { leaveWork } from './jobs';
 import { wake } from './needs';
 import { putDownLoad } from './otters';
 import type { Care, DeckObject, Otter } from './types';
-import { FAR, claimed, closest, reachOf, route, stepAlong } from './ways';
+import { FAR, claimed, closest, reachOf, route, stepAlong, offLimits } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // Beds
@@ -31,7 +31,7 @@ export function findBed(g: Board, walker: Otter, patient: boolean): FreeBed | nu
   let best: { bed: DeckObject; tile: TileIndex; rank: number; cost: number } | null = null;
   for (const bed of g.b.objects) {
     const def = objectDef(g.cfg, bed);
-    if (!def.bed || objectBusy(g, bed) || g.b.otters.some((o) => o.bed === bed.id)) continue;
+    if (!def.bed || offLimits(g, bed.tile) || objectBusy(g, bed) || g.b.otters.some((o) => o.bed === bed.id)) continue;
     const spot = closest(reach, footprint(def, bed.tile, bed.turned, g.d.width), () => true);
     if (!spot) continue;
     const own = (g.cfg.day.rooms[roomAt(g.d, bed.tile)?.use ?? '']?.sleepMemory ?? '') !== '';

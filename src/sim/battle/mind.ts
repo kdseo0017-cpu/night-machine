@@ -194,6 +194,12 @@ export function decide(g: Battle, o: Otter): void {
     leaveWork(g, o);
     o.lookAt = g.tick;
   }
+  // In a raid whoever is on the open part goes inside [10.9].
+  const bed = g.d.objects.get(o.bed);
+  if (!o.care && !fuelTrip(g, o) && ((o.post >= 0 && offLimits(g, o.post)) || (bed && offLimits(g, bed.tile)))) {
+    drop(g, o);
+    o.lookAt = g.tick;
+  }
   // A trip for fuel, care and a meal are never cut by a need.
   if (o.care || o.meal || fuelTrip(g, o)) return;
   if (g.tick < o.lookAt) return;
@@ -214,6 +220,7 @@ export function decide(g: Battle, o: Otter): void {
 function stirs(g: Battle, o: Otter): void {
   if (g.tick < o.lookAt) return;
   o.lookAt = g.tick + g.cfg.otter.thinkTicks;
+  if (offLimits(g, at(g, o))) return wake(g, o, true);
   const cure = o.activity === 'cure';
   if (criticalMeal(g, o) || (cure && ordinaryMeal(g, o))) return;
   if (cure) return;

@@ -183,7 +183,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 4. `[old]` A plan closes no way, makes no room, draws no power and cannot be hit.
 5. `[old]` Undo takes back the last batch placed. What has been finished meanwhile stays. An order that placed nothing does not change what undo would take back.
 6. `[old]` Cancelling returns everything brought there, by rule 5.8. A click on any tile of a large plan cancels it whole.
-7. `[tuned]` **A plan on rubble is allowed.** Clearing the rubble comes first by itself and gives its 25 % back; cancelling the plan withdraws the clearing too, unless the player had ordered it before. The same building on its own wreck is not a new plan but an order to repair it.
+7. `[tuned]` **A plan on rubble is allowed.** Clearing the rubble comes first by itself and gives its 25 % back; cancelling the plan withdraws the clearing too, unless the player had ordered it before. The same building on its own wreck is not a new plan but an order to repair it. *(Build 2: the clearing is part of the plan's own work, and its 25 % comes when the plan is done [Claude, for testing].)*
    *Changed from the old game: there rubble gave nothing back and could not be raised again. Build 1 refuses such plans; the player would clear, wait and place by hand, which the old game had already found tiresome.*
 8. `[build 1]` No plan may cut the deck in two, shut off a bed or a device, or leave the combat rack without a free tile beside it. Other plans count as if they were built.
 

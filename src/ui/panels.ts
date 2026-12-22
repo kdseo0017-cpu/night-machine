@@ -6,7 +6,7 @@ import { findBed, helperOf, mendTicks } from '../sim/battle/care';
 import { roomAt } from '../sim/battle/derive';
 import { cropGoal, foodDays, isDish, plainOnly, restartAt, stockOf } from '../sim/battle/food';
 import { amountOf, kindsIn, total } from '../sim/battle/goods';
-import { moodGoal, moodReasons } from '../sim/battle/needs';
+import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
 import type { Otter } from '../sim/battle/types';
 import { escape, meter, sender, swatch } from './bits';
 import { t } from './i18n';
@@ -111,6 +111,19 @@ function step<T>(all: readonly T[], is: T, by: number): T {
   return all[(all.indexOf(is) + by + all.length) % all.length] as T;
 }
 
+/** A switch that a click turns on to its next setting. `–` = the otters differ, and the click sets them all to the first. */
+function swap<K extends 'shift' | 'diet' | 'activity'>(kind: K, all: readonly Otter[K][], crew: readonly Otter[], id: number): string {
+  const is = crew[0]?.[kind] as Otter[K];
+  const same = crew.every((o) => o[kind] === is);
+  const set = (by: number) => ({ type: `otter.${kind}`, otter: id, [kind]: same ? step(all, is, by) : all[0] }) as never;
+  return `<td>${sender(set(1), same ? escape(t(`${kind}.${is}`)) : '–', same && is !== all[0], { ...(same ? { ask: `${kind}.${is}` } : {}), back: set(-1) })}</td>`;
+}
+
+/** Rest cure is offered while there is something to cure. */
+function cures(crew: readonly Otter[]): Otter['activity'][] {
+  return ACTIVITIES.filter((a) => a !== 'cure' || crew.some((o) => o.activity === 'cure' || !cureOver(o)));
+}
+
 /** One window: who does what, and how readily. */
 export function tableHtml(board: Board): string {
   const head = COLUMNS.map((c) => `<th data-ask="column.${c}">${escape(t(`column.${c}`))}</th>`).join('');
@@ -120,15 +133,14 @@ export function tableHtml(board: Board): string {
       const set = (by: number) => ({ type: 'otter.mark', otter: o.id, column, mark: step(MARKS, is, by) }) as const;
       return `<td class="mark ${is}">${sender(set(1), MARK_SIGNS[is], false, { ask: `mark.${is}`, back: set(-1) })}</td>`;
     });
-    const swap = <T extends string>(kind: 'shift' | 'diet' | 'activity', all: readonly T[], is: T): string => {
-      const set = (by: number) => ({ type: `otter.${kind}`, otter: o.id, [kind]: step(all, is, by) }) as never;
-      return `<td>${sender(set(1), escape(t(`${kind}.${is}`)), is !== all[0], { ask: `${kind}.${is}`, back: set(-1) })}</td>`;
-    };
-    return `<tr><td class="who"><i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i>${escape(t(o.name))}</td>${cells.join('')}${swap('shift', SHIFTS, o.shift)}${swap('activity', ACTIVITIES.filter((a) => a !== 'cure' || o.activity === 'cure' || o.exhaustion > 0), o.activity)}${swap('diet', DIETS, o.diet)}</tr>`;
+    return `<tr><td class="who"><i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i>${escape(t(o.name))}</td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', DIETS, [o], o.id)}</tr>`;
   });
+  // One row that sets the switches of everybody.
+  const { otters } = board.b;
+  const all = `<tr class="all"><td class="who" colspan="${COLUMNS.length + 1}">${escape(t('table.all'))}</td>${swap('shift', SHIFTS, otters, -1)}${swap('activity', cures(otters), otters, -1)}${swap('diet', DIETS, otters, -1)}</tr>`;
   const legend = MARKS.map((m) => `<span><b class="mark ${m}">${MARK_SIGNS[m]}</b>${escape(t(`mark.${m}`))}</span>`).join('');
   return `<b class="title">${escape(t('table.title'))}</b>
-    <table class="jobs"><tr><th></th>${head}<th>${escape(t('shift.name'))}</th><th>${escape(t('activity.name'))}</th><th>${escape(t('diet.name'))}</th></tr>${rows.join('')}</table>
+    <table class="jobs"><tr><th></th>${head}<th>${escape(t('shift.name'))}</th><th>${escape(t('activity.name'))}</th><th>${escape(t('diet.name'))}</th></tr>${rows.join('')}${all}</table>
     <div class="legend">${legend}</div><p>${escape(t('table.about'))}</p>`;
 }
 

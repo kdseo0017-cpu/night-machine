@@ -2,7 +2,7 @@
 import type { Board } from '../sim/battle/battle';
 import { calendarTick, dutyOf } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
-import { deviceStatus, hasFuel, homePower, inputOf, readFuel, trayVolume } from '../sim/battle/devices';
+import { deviceStatus, fuelRate, hasFuel, homePower, inputOf, readFuel, trayVolume } from '../sim/battle/devices';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { atHand, kindsIn, lacking, missing, rackAt, rackGroup, room, volumeOf } from '../sim/battle/goods';
 import { commandable } from '../sim/battle/commands';
@@ -239,7 +239,7 @@ function thingHtml(session: Session, board: Board, tile: number): string {
     const def = objectDef(cfg, o);
     const { device } = def;
     const per = device?.takes?.per ?? 0;
-    const values = { n: device?.perHour ?? def.rackVolume, draw: device?.draw ?? def.coolDraw, per, hours: Math.round(cfg.fuel.capacity / cfg.fuel.perHour) };
+    const values = { n: device?.perHour ?? def.rackVolume, draw: device?.draw ?? def.coolDraw, per, hours: Math.round(cfg.fuel.capacity / fuelRate(board)) };
     // Machines and racks have much to set, so what it is for stands under the mouse on its name.
     const parts = device || def.rackVolume > 0 ? [`<b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>`] : [title(o.def), `<p>${escape(t(`about.${o.def}`, values))}</p>`];
     if (device) {

@@ -265,6 +265,13 @@ export function parseSlot(text: string | null): SlotFile | null {
   }
 }
 
+/** Was this log written under the rules and numbers of this version? */
+export function fromThisVersion(input: unknown): boolean {
+  const data = input as Partial<RecordFile> | null;
+  const start = data && typeof data.configHash === 'string' ? startOf(data.configHash) : undefined;
+  return start !== undefined && data?.version === SIMS[start].config.version;
+}
+
 function readRecord(input: unknown): RecordFile | null {
   const data = input as Partial<RecordFile> | null;
   const start = data && typeof data.configHash === 'string' ? startOf(data.configHash) : undefined;

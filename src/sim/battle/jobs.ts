@@ -11,7 +11,7 @@ import type { BattleConfig } from '../../config';
 import { edited, halt, ticks, touches, type Battle, type Board } from './battle';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, mountMoveProblem, objectMoveProblem, priceOf, shutsIn } from './placement';
+import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, rubbleUnder, shutsIn } from './placement';
 import { joinModule, shutModules } from './modules';
 import { wake } from './needs';
 import type { DeckObject, Goods, Job, Otter } from './types';
@@ -24,7 +24,10 @@ type NewJob = Pick<Job, 'kind' | 'layer' | 'tile' | 'def'> & Partial<Job>;
 
 function addJob(g: Battle, j: NewJob): void {
   const { b } = g;
-  b.jobs.push({ turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ });
+  const job: Job = { turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
+  // Rubble in the way is cleared as a part of the work.
+  if (job.kind === 'build' || job.kind === 'move') for (const x of rubbleUnder(g, job.layer, jobTiles(g, job))) job.needed += demolishTicks(g, x.def);
+  b.jobs.push(job);
 }
 
 /** An otter lets go of whatever it is doing: a job (what is done of it stays done), a device or a trip. It keeps what it carries. */
@@ -90,6 +93,7 @@ export function orderModule(g: Battle, tile: TileIndex): void {
 export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: boolean): CommandResult {
   const problem = buildProblem(g, def, tile, turned);
   if (problem) return no(problem);
+  if (raisesWreck(g, def, tile)) return orderRepair(g, tile);
   const layer = g.config.buildings[def]?.layer ?? 'object';
   addJob(g, { kind: 'build', layer, tile, def, turned: layer === 'object' && turned, cost: { ...priceOf(g, def) }, needed: buildTicks(g, def) });
   return OK;
@@ -162,6 +166,11 @@ function wreckTicks(g: Board, def: string): number {
   return hp > 0 ? Math.ceil((hp / repairPerSecond(g)) * g.config.tickRate) : buildTicks(g, def);
 }
 
+/** Is something planned for this layer of a tile, or furniture on its rubble? */
+function isPlanned(g: Board, tile: TileIndex, layer: Job['layer']): boolean {
+  return g.b.jobs.some((j) => (j.layer === layer && j.tile === tile) || (j.layer === 'object' && j.kind !== 'demolish' && jobTiles(g, j).includes(tile)));
+}
+
 function orderedRepair(g: Board, tile: TileIndex, layer: Job['layer']): boolean {
   return g.b.jobs.some((j) => j.tile === tile && j.layer === layer);
 }
@@ -176,7 +185,7 @@ function repairAt(g: Battle, tile: TileIndex, parts: readonly Repair[]): boolean
   for (const part of parts) {
     const layer = part === 'mount' ? 'mount' : 'base';
     const what = map[layer][key];
-    if (!what || g.b.jobs.some((j) => j.tile === tile && j.layer === layer)) continue;
+    if (!what || isPlanned(g, tile, layer)) continue;
     if (part === 'dents') {
       if (what.wrecked || (b.damage[key] ?? 0) <= 0) continue;
       addJob(g, { kind: 'repair', layer, tile, def: what.def });
@@ -196,7 +205,7 @@ export function repairsToOrder(g: Board): { layer: 'base' | 'mount'; tile: TileI
   return (['base', 'mount'] as const).flatMap((layer) =>
     Object.entries(g.map[layer])
       .map(([key, x]) => ({ layer, tile: Number(key), def: x.def, wrecked: x.wrecked }))
-      .filter((x) => (x.wrecked || (layer === 'base' && (g.b.damage[String(x.tile)] ?? 0) > 0)) && !g.b.jobs.some((j) => j.tile === x.tile && j.layer === layer)),
+      .filter((x) => (x.wrecked || (layer === 'base' && (g.b.damage[String(x.tile)] ?? 0) > 0)) && !isPlanned(g, x.tile, layer)),
   );
 }
 
@@ -256,7 +265,7 @@ export function onHull(g: Board, j: Job): boolean {
 }
 
 /** Why nobody works on a job yet; null = somebody does, or could any moment. */
-export function jobWaits(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchored' | 'inUse' | 'nobody' | 'noGoods' | 'noWay' | null {
+export function jobWaits(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | 'nobody' | 'noGoods' | 'noWay' | null {
   if (j.otter >= 0) return null;
   const shut = jobShut(g, j);
   if (shut) return shut;
@@ -271,10 +280,10 @@ function lies(g: Board, j: Job): 'open' | 'inside' {
 }
 
 /** What keeps everybody from a job at this time, goods aside. */
-function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchored' | 'inUse' | null {
+function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | null {
   const { b, map } = g;
   if (b.raid && (j.layer === 'deck' || lies(g, j) === 'open' || replaces(g, j))) return 'raid';
-  if (j.layer === 'deck') return b.travel.phase === 'anchored' ? null : 'notAnchored';
+  if (j.layer === 'deck') return b.travel.phase !== 'anchored' ? 'notAnchored' : rockNear(g, j.tile) ? 'rock' : null;
   // A turret goes up only on a standing wall.
   if (j.layer === 'mount' && j.kind !== 'demolish' && map.base[String(j.tile)]?.wrecked !== false) return 'baseWrecked';
   return j.layer === 'object' && objectInUse(g, j) ? (b.raid ? 'raid' : 'inUse') : null;
@@ -282,7 +291,7 @@ function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchored' | 'in
 
 /** A door that takes the place of a standing wall. */
 function replaces(g: Board, j: Job): boolean {
-  return j.kind === 'build' && j.layer === 'base' && g.map.base[String(j.tile)] !== undefined;
+  return j.kind === 'build' && j.layer === 'base' && g.map.base[String(j.tile)]?.wrecked === false;
 }
 
 /** A bed somebody lies in, or a combat rack somebody changes at or that a raid needs, stays where it is. */
@@ -326,8 +335,11 @@ function displaced(g: Board, j: Job): Pile {
     const o = j.layer === 'object' ? g.d.objects.get(g.d.objectOn[j.tile] as number) : undefined;
     if (o) back(o.holds, o.fresh);
     if (o && objectDef(g.cfg, o).rackVolume > 0) lying(j.tile);
-  } else if (j.kind !== 'repair' && (j.layer === 'base' || j.layer === 'object')) {
+  } else if (j.kind !== 'repair' && j.layer === 'mount') {
+    for (const x of rubbleUnder(g, j.layer, [j.tile])) back(refund(g, x.def, true));
+  } else if (j.kind !== 'repair' && j.layer !== 'deck') {
     if (replaces(g, j)) back(refund(g, g.map.base[String(j.tile)]?.def ?? '', false));
+    for (const x of rubbleUnder(g, j.layer, jobTiles(g, j))) back(refund(g, x.def, true));
     const moved = j.kind === 'move' ? g.d.objects.get(j.from) : undefined;
     const kept = moved && objectDef(g.cfg, moved).rackVolume > 0 ? moved.tile : -1;
     for (const t of jobTiles(g, j)) if (t !== kept) lying(t);
@@ -406,7 +418,13 @@ function complete(g: Battle, j: Job): Pile {
   // What a building gives back comes into being as goods.
   if (j.kind === 'demolish') addAll(b.made, refund(g, j.def, j.layer !== 'object' && (j.layer === 'mount' ? map.mount : map.base)[key]?.wrecked === true));
   if (replaces(g, j)) addAll(b.made, refund(g, map.base[key]?.def ?? '', false));
+  const rubble = j.kind === 'build' || j.kind === 'move' ? rubbleUnder(g, j.layer, jobTiles(g, j)) : [];
+  for (const x of rubble) addAll(b.made, refund(g, x.def, true));
   const pile = displaced(g, j);
+  for (const x of rubble) {
+    removeBuilding(map, derived, x.tile, x.layer);
+    if (x.layer === 'base') delete b.doors[String(x.tile)];
+  }
   if (j.layer === 'deck') joinModule(g, j.tile);
   else if (j.layer === 'object') changeObjects(g, j);
   else if (j.kind === 'build') {

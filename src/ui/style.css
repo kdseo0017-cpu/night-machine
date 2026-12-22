@@ -331,3 +331,5 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
   /* A raid needs the room for its own numbers. */
   #bar.fight #foods { display: none; }
 }
+.jobs .all td { border-top: 1px solid var(--line); padding-top: 6px; }
+.jobs .all .who { text-align: right; padding-right: 10px; color: var(--soft); }
