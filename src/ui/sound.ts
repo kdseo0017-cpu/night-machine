@@ -43,12 +43,16 @@ const GAP: Partial<Record<SoundName, number>> = {
   built: 0.08,
 };
 
+/** Seconds the alarm sounds when nobody pulls the lever, one wail each. */
+const WAILS = 12;
+
 export class Sound {
   private audio: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private hum: { gain: GainNode; filter: BiquadFilterNode } | null = null;
-  private alarm: { gain: GainNode; until: number; open: boolean } | null = null;
+  /** The alarm: wails still to come, when the next one is due, and the gate that silences it. */
+  private alarm: { gate: GainNode; left: number; next: number; open: boolean } | null = null;
   /** The lever scene's strength the hum was last set for. */
   private humAt = 0;
   private readonly last = new Map<SoundName, number>();
@@ -116,11 +120,21 @@ export class Sound {
     const { alarm } = this;
     if (!alarm) return;
     const open = alarmOn && !paused;
+    const now = audio.currentTime;
     if (open !== alarm.open) {
       alarm.open = open;
-      alarm.gain.gain.setTargetAtTime(open ? 1 : 0, audio.currentTime, 0.1);
+      alarm.gate.gain.cancelScheduledValues(now);
+      alarm.gate.gain.setTargetAtTime(open ? 1 : 0, now, open ? 0.01 : 0.1);
+      // The wails wait out a pause, however long it is, and go on where they stopped.
+      if (open) alarm.next = now;
     }
-    if (!alarmOn) this.alarm = null;
+    if (open && alarm.left > 0 && now > alarm.next - 0.1) {
+      const at = Math.max(now, alarm.next);
+      this.wail(alarm.gate, at);
+      alarm.left--;
+      alarm.next = at + 1;
+    }
+    if (!alarmOn || (alarm.left === 0 && now > alarm.next + 0.5)) this.alarm = null;
   }
 
   /** Nothing sounds while the page is out of sight. */
@@ -144,7 +158,7 @@ export class Sound {
     const wild = (spread: number): number => 1 + (Math.random() - 0.5) * spread;
     switch (name) {
       case 'alarm':
-        this.sirens(now);
+        this.sirens();
         break;
       case 'leverDown':
         // A heavy throw: the latch, the bar hitting home, the relays, the current rising.
@@ -257,37 +271,37 @@ export class Sound {
   }
 
   /** The alarm: a two-tone horn that sounds until the lever is down, or for at most twelve seconds. */
-  private sirens(now: number): void {
+  private sirens(): void {
     const { audio, master } = this;
-    if (!audio || !master) return;
-    if (this.alarm && this.alarm.until > now) return;
+    if (!audio || !master || this.alarm) return;
+    // `follow` sounds the wails and closes this one to silence the horn.
+    const gate = audio.createGain();
+    gate.connect(master);
+    this.alarm = { gate, left: WAILS, next: audio.currentTime, open: true };
+  }
+
+  /** One rise of the horn, a second long. */
+  private wail(out: AudioNode, at: number): void {
+    const { audio } = this;
+    if (!audio) return;
     const gain = audio.createGain();
     const filter = audio.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 1500;
     gain.gain.value = 0;
-    const until = now + 12;
     for (const detune of [0, 9]) {
       const o = audio.createOscillator();
       o.type = 'sawtooth';
       o.detune.value = detune;
-      for (let i = 0; i < 12; i++) {
-        o.frequency.setValueAtTime(311, now + i);
-        o.frequency.linearRampToValueAtTime(440, now + i + 0.5);
-        o.frequency.setValueAtTime(311, now + i + 0.98);
-      }
+      o.frequency.setValueAtTime(311, at);
+      o.frequency.linearRampToValueAtTime(440, at + 0.5);
       o.connect(filter);
-      o.start(now);
-      o.stop(until + 0.5);
+      o.start(at);
+      o.stop(at + 1.2);
     }
-    for (let i = 0; i < 12; i++) {
-      gain.gain.setTargetAtTime(0.13, now + i, 0.03);
-      gain.gain.setTargetAtTime(0.0, now + i + 0.62, 0.08);
-    }
-    // `follow` closes this one to silence the horn.
-    const gate = audio.createGain();
-    filter.connect(gain).connect(gate).connect(master);
-    this.alarm = { gain: gate, until, open: true };
+    gain.gain.setTargetAtTime(0.13, at, 0.03);
+    gain.gain.setTargetAtTime(0, at + 0.62, 0.08);
+    filter.connect(gain).connect(out);
   }
 
   private tone(out: AudioNode, at: number, type: OscillatorType, from: number, to: number, long: number, loud: number, cut = 0): void {

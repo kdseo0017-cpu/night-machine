@@ -91,13 +91,21 @@ export function wreckPrice(g: Board, def: string): number {
   return Math.ceil(priceOf(g, def) * g.cfg.work.wreckRepairShare - 1e-9);
 }
 
-/** Health one otter gives back per second: a share of what one basic monster takes. */
+/** Health one otter gives back per second while a raid is on: a share of what one basic monster takes. */
 export function repairPerSecond(g: Board): number {
   const def = g.cfg.monsters[g.cfg.raids[0]?.monster ?? ''];
   return def ? (def.wallDamage / def.strikeSeconds) * g.cfg.work.repairRatio : 0;
 }
 
-/** Ticks one otter needs to raise a wreck: its full health at the repair speed, or its building time if it has none. */
+/** How much of that repair work gets done in one tick: more of it while no raid is on (director 2026-12-22). */
+export function repairPace(g: Board): number {
+  return g.b.raid ? 1 : g.cfg.work.calmRepairFactor;
+}
+
+/**
+ * Work in a wreck, in ticks of one otter during a raid: its full health at the repair speed, or its building time
+ * if it has none. Between raids each tick counts for more, so what is done stays done when a raid starts or ends.
+ */
 function wreckTicks(g: Board, def: string): number {
   const hp = g.cfg.structures[def]?.hp ?? 0;
   return hp > 0 ? Math.ceil((hp / repairPerSecond(g)) * g.config.tickRate) : buildTicks(g, def);
@@ -207,7 +215,7 @@ export function workOn(g: Battle, j: Job): void {
   const { b } = g;
   if (j.kind === 'repair' && j.needed === 0) {
     const key = String(j.tile);
-    const left = (b.damage[key] ?? 0) - repairPerSecond(g) / g.config.tickRate;
+    const left = (b.damage[key] ?? 0) - (repairPerSecond(g) * repairPace(g)) / g.config.tickRate;
     if (left > 1e-9) {
       b.damage[key] = left;
       return;
@@ -216,7 +224,7 @@ export function workOn(g: Battle, j: Job): void {
     finish(g, j);
     return;
   }
-  if (j.done < j.needed) j.done++;
+  j.done = Math.min(j.needed, j.done + (j.kind === 'repair' ? repairPace(g) : 1));
   if (j.done < j.needed || !clear(g, j)) return;
   complete(g, j);
   finish(g, j);

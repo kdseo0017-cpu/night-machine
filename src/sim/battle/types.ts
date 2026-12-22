@@ -118,7 +118,10 @@ export interface Job {
   from: number;
   /** Materials paid, given back in full when the job is cancelled. */
   paid: number;
-  /** Ticks of work done and needed. A partial repair works on the damage itself and leaves `needed` 0. */
+  /**
+   * Ticks of work done and needed (a wreck's are counted at the speed of a raid; between raids `done` grows
+   * faster). A partial repair works on the damage itself and leaves `needed` 0.
+   */
   done: number;
   needed: number;
   otter: number;

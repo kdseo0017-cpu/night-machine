@@ -2,7 +2,8 @@
 //   node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=7]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // Fails on any console error, any request that is not the file itself, a panel over the base, a refused or lost click,
-// or a saved record that does not replay to the same world. About five minutes: the battle runs at 3x.
+// a word broken over two lines, an alarm that a long pause kills, or a saved record that does not replay to the same
+// world. About five minutes: the battle runs at 3x.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -27,6 +28,15 @@ const context = await browser.newContext({ viewport: { width, height }, deviceSc
 const page = await context.newPage();
 page.on('console', (m) => m.type() === 'error' && fail(`console: ${m.text()}`));
 page.on('pageerror', (e) => fail(`page: ${e.message}`));
+// Counts the wails of the alarm: the only sounds with an oscillator detuned by 9.
+await page.addInitScript(() => {
+  globalThis.wails = 0;
+  const start = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (...args) {
+    if (this.detune.value === 9) globalThis.wails++;
+    return start.apply(this, args);
+  };
+});
 context.on('request', (r) => !/^(file|blob|data):/.test(r.url()) && fail(`outside request: ${r.url()}`));
 
 const shot = (name) => page.screenshot({ path: join(out, `${tag}-${name}.png`) });
@@ -83,12 +93,42 @@ const clear = async (when) => {
   expect(covering.length === 0, `${tag} ${when}: nothing covers the base${covering.length ? ` (${covering})` : ''}`);
 };
 
+/** No word on screen may run over two lines, least of all a Korean one. */
+const wordsWhole = async (when) => {
+  const broken = await page.evaluate(() => {
+    const out = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (['SCRIPT', 'STYLE'].includes(n.parentElement.tagName)) continue;
+      for (const m of n.data.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        if (new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1) out.push(m[0]);
+      }
+    }
+    // Labels that cannot break must not run out of their buttons either.
+    for (const e of document.querySelectorAll('button')) if (e.offsetParent && e.scrollWidth > e.clientWidth + 1) out.push(`${e.textContent} (too wide)`);
+    return out;
+  });
+  expect(broken.length === 0, `${tag} ${when}: no broken words${broken.length ? ` (${broken})` : ''}`);
+};
+
 await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}`);
 await wait(400);
 await shot('0-start');
+await wordsWhole('start page');
 await press('#start');
 await clear('between raids');
 await shot('1-before-lever');
+await wordsWhole('between raids');
+for (const id of ['mortar', 'demolish', 'repair', 'repairAll']) {
+  const box = await page.locator(`#work [data-id="${id}"]`).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await wait(80);
+  await wordsWhole(`explanation of ${id}`);
+}
+await shot('1c-explanation');
 
 // The parts of the screen that are not the battle: options, language, sound, pause, lever lock.
 await press('#options');
@@ -111,19 +151,39 @@ expect((await world()).clock.tick === held, 'pause stops the clock');
 // An order given while paused counts.
 await press('#work [data-id="generator"]');
 expect((await battle()).powerLevel === 1, 'an order works while paused');
+// One click on "New battle" only asks.
+await press('#options');
+await wordsWhole('options');
+await press('#restart');
+expect((await battle()).powerLevel === 1, 'one click on New battle keeps the running one');
+await wordsWhole('options, asking');
+await press('#options');
 await press('#pause');
 await press('[data-speed="3"]');
 
 /** Where new turrets go, in order; the raid's own sides get theirs first in a real game. */
 const spots = [[4, 0], [8, 4], [4, 8], [0, 4], [2, 0], [8, 2], [6, 8], [0, 6]];
 let used = 0;
-const taken = { contact: false, wall: false };
+const battlePrice = Object.fromEntries(await Promise.all(['turret', 'mortar'].map(async (id) => [id, Number(await page.textContent(`#work [data-id="${id}"] em`))])));
+const taken = { wall: false, corner: false, mortar: false };
 
 for (let raid = 0; raid < 5; raid++) {
   await wait(300);
   await press('#callRaid');
   let w = await until(`alarm ${raid + 1}`, (x) => x.state.battle.raid !== null || x.over, 5);
-  if (raid === 0) await shot('2-alarm');
+  if (raid === 0) {
+    await shot('2-alarm');
+    // Longer than the whole alarm: it must still go on afterwards.
+    await press('#pause');
+    await wait(300);
+    const before = await page.evaluate(() => globalThis.wails);
+    await wait(13000);
+    const during = await page.evaluate(() => globalThis.wails);
+    await press('#pause');
+    await wait(1500);
+    const after = await page.evaluate(() => globalThis.wails);
+    expect(before > 0 && during === before && after > during, `a long pause holds the alarm and does not kill it (${before}, ${during}, ${after} wails)`);
+  }
   await press('#lever');
   expect((await battle()).leverDown, `raid ${raid + 1}: the lever is down`);
   if (raid === 0) {
@@ -151,6 +211,10 @@ for (let raid = 0; raid < 5; raid++) {
   }
   w = await until(`contact ${raid + 1}`, (x) => (x.state.battle.records[raid]?.contactTick ?? -1) >= 0 || x.over, 40);
   if (raid === 0) await shot('5-first-contact');
+  if (raid === 4) {
+    await until('a crowd at the walls', (x) => x.over || x.state.battle.places.reduce((n, p) => n + 1 + p.pushers.length, 0) >= 25, 20);
+    await shot('10-raid5');
+  }
   const walls = w.state.battle.records[raid]?.wallsWrecked ?? 0;
   w = await until(
     `raid ${raid + 1} over`,
@@ -173,6 +237,27 @@ for (let raid = 0; raid < 5; raid++) {
   await press('#lever');
   expect(!(await battle()).leverDown, `raid ${raid + 1}: the lever is up again`);
 
+  if (!taken.corner) {
+    // The rubble of a corner looks like floor, but no way leads there: it must not be offered.
+    const b = await battle();
+    const { map } = (await world()).state;
+    const last = b.deck.size - 1;
+    const corner = [[0, 0], [last, 0], [0, last], [last, last]].find(([x, y]) => {
+      const fallen = (cx, cy) => map.base[String((b.deck.y + cy) * map.width + b.deck.x + cx)]?.wrecked === true;
+      return fallen(x, y) && !fallen(x === 0 ? 1 : last - 1, y) && !fallen(x, y === 0 ? 1 : last - 1);
+    });
+    if (corner) {
+      taken.corner = true;
+      await press('#crew button >> nth=0');
+      const p = await at(...corner);
+      await page.mouse.move(p.x, p.y, { steps: 4 });
+      await wait(150);
+      expect((await page.locator('#tip .bad').count()) === 1, 'a tile no way leads to is not offered to an otter');
+      await shot('7b-unreachable');
+      await page.keyboard.press('Escape');
+    }
+  }
+  if (raid === 2) await shot('7c-racks');
   if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await press('#work [data-id="repairAll"]');
   if (raid === 0) {
     // Carry a turret to another wall with the mouse, and bring it back.
@@ -191,7 +276,9 @@ for (let raid = 0; raid < 5; raid++) {
   }
   for (;;) {
     const b = await battle();
-    if (b.materials < 60 || used >= spots.length) break;
+    // Like the saver bot: nothing before the first mortar.
+    const def = taken.mortar ? 'turret' : 'mortar';
+    if (b.materials < battlePrice[def] || used >= spots.length) break;
     if (used % 2 === 1 && b.powerLevel < 3 && b.materials >= 80) {
       const level = b.powerLevel;
       await press('#work [data-id="generator"]');
@@ -199,7 +286,7 @@ for (let raid = 0; raid < 5; raid++) {
       if ((await battle()).materials < 60) break;
     }
     const [x, y] = spots[used++];
-    await press('#work [data-id="turret"]');
+    await press(`#work [data-id="${def}"]`);
     if (used === 1) {
       const p = await at(x, y);
       await page.mouse.move(p.x, p.y, { steps: 5 });
@@ -208,7 +295,8 @@ for (let raid = 0; raid < 5; raid++) {
     }
     const before = (await battle()).jobs.length;
     await clickTile(x, y);
-    if ((await battle()).jobs.length <= before) console.log(`note: no turret at ${x},${y}`);
+    if ((await battle()).jobs.length <= before) console.log(`note: no ${def} at ${x},${y}`);
+    else if (def === 'mortar') taken.mortar = true;
     await page.keyboard.press('Escape');
   }
   await until('work done', (x) => x.state.battle.jobs.length === 0 && x.state.battle.otters.every((o) => o.resting === 0), 100);
@@ -218,6 +306,7 @@ const end = await until('the end', (x) => x.over !== null, 30);
 await wait(500);
 expect(await page.isVisible('#result'), `the result screen shows (${end.over?.result})`);
 await shot('9-result');
+await wordsWhole('result');
 const [download] = await Promise.all([page.waitForEvent('download'), press('#result [data-act="save"]')]);
 const file = join(out, `${tag}-record.json`);
 await download.saveAs(file);
@@ -228,12 +317,27 @@ try {
 } catch (e) {
   fail(`replay: ${e.stdout ?? e.message}`);
 }
+// The same battle again, from the result: every button acts on the new battle.
+await press('#result [data-act="same"]');
+expect((await world()).meta.seed === seed && (await battle()).records.length === 0, 'the same battle starts again');
+await press('#work [data-id="generator"]');
+expect((await battle()).powerLevel === 1, 'work buttons act on the new battle');
+await press('#crew button >> nth=0');
+expect(await page.locator('#crew button.picked').count() === 1, 'otter cards act on the new battle');
+await clickTile(5, 6);
+await until('the otter is on its way', (x) => x.state.battle.otters[0].order >= 0 || x.state.battle.otters[0].cost > 0, 3);
+await press('#callRaid');
+await until('the next alarm', (x) => x.state.battle.raid !== null, 3);
 // The record opens in the game too.
 await page.setInputFiles('#file', file);
 await wait(400);
 await press('#nextRaid');
 await wait(300);
 expect(await page.isVisible('#replay'), 'a record opens for watching');
+// The same battle once more: its buttons work on the new battle.
+await press('#leaveReplay');
+await press('#work [data-id="generator"]');
+expect((await battle()).powerLevel === 1, 'buttons work after leaving a record');
 await browser.close();
 console.log(problems.length === 0 ? `browser ${tag}: all good` : `browser ${tag}: ${problems.length} problem(s)`);
 process.exit(problems.length === 0 ? 0 : 1);

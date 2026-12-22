@@ -6,11 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
 import { Recorder, hashWorld, loadWorld, replay, saveWorld } from '../../core';
 import { createGameSim } from '..';
+import { readBattle } from './battle';
 import { entryChance } from './breach';
+import { maySend } from './commands';
 import { checkBattle } from './invariants';
 import { pushMultiplier } from './monsters';
 import { powerRatio } from './power';
-import { bench, disarm, eventsOf, stageRaid } from './testHelpers';
+import { NO_RACKS, bench, disarm, eventsOf, stageRaid } from './testHelpers';
 
 const B = battleConfig.battle;
 const SHARD = B.monsters.shard!;
@@ -333,19 +335,89 @@ describe('turrets and power', () => {
 });
 
 describe('work between raids', () => {
-  it('repairs partial damage without materials at 0.75x the damage of one monster', () => {
+  /** Health one otter gives back per second while a raid is on. */
+  const RAID_REPAIR = (SHARD.wallDamage / SHARD.strikeSeconds) * B.work.repairRatio;
+  /** A raid that never arrives, with nobody shooting. */
+  const farRaid = (t: ReturnType<typeof bench>): void => {
+    stageRaid(t, [[4, 40]], 1e6);
+    t.b.monsters[0]!.wake = 1e9;
+  };
+  const endRaid = (t: ReturnType<typeof bench>): void => {
+    t.b.monsters.length = 0;
+    t.step();
+    expect(t.b.raid).toBeNull();
+  };
+
+  it('repairs partial damage without materials, faster while no raid is on', () => {
+    for (const raid of [false, true]) {
+      const t = bench();
+      disarm(t);
+      const tile = String(t.at(4, 0));
+      t.b.damage[tile] = 200;
+      if (raid) farRaid(t);
+      t.step({ type: 'repair.order', tile: Number(tile) });
+      t.until(() => (t.b.damage[tile] ?? 0) < 200, t.seconds(10));
+      const before = t.b.damage[tile]!;
+      t.run(t.config.tickRate);
+      expect(before - t.b.damage[tile]!).toBeCloseTo(RAID_REPAIR * (raid ? 1 : B.work.calmRepairFactor), 6);
+      t.until(() => t.b.jobs.length === 0, t.seconds(40));
+      expect(t.b.damage[tile]).toBeUndefined();
+      expect(t.b.materials).toBe(B.start.materials);
+    }
+  });
+
+  it('raises a wrecked wall faster while no raid is on, and no faster than before during one', () => {
+    const slow = B.structures.wall!.hp / RAID_REPAIR;
+    for (const [raid, expected] of [[false, slow / B.work.calmRepairFactor], [true, slow]] as const) {
+      const t = bench();
+      disarm(t);
+      const tile = t.at(4, 0);
+      t.step({ type: 'debug.wreck', tile });
+      if (raid) farRaid(t);
+      t.step({ type: 'repair.order', tile });
+      t.until(() => t.b.jobs[0]!.done > 0, t.seconds(10));
+      const from = t.world.clock.tick;
+      t.until(() => t.b.jobs.length === 0, t.seconds(slow + 5));
+      expect((t.world.clock.tick - from) / t.config.tickRate).toBeCloseTo(expected, 0);
+    }
+  });
+
+  it('keeps what is done of a repair when a raid starts and when it ends', () => {
     const t = bench();
-    const tile = String(t.at(4, 0));
-    t.b.damage[tile] = 60;
-    t.step({ type: 'repair.order', tile: Number(tile) });
-    t.until(() => (t.b.damage[tile] ?? 0) < 60, t.seconds(10));
-    const before = t.b.damage[tile]!;
-    t.run(t.config.tickRate);
-    const perSecond = (SHARD.wallDamage / SHARD.strikeSeconds) * B.work.repairRatio;
-    expect(before - t.b.damage[tile]!).toBeCloseTo(perSecond, 6);
-    t.until(() => t.b.jobs.length === 0, t.seconds(20));
-    expect(t.b.damage[tile]).toBeUndefined();
-    expect(t.b.materials).toBe(B.start.materials);
+    disarm(t);
+    const wall = t.at(4, 0);
+    const dent = t.at(0, 4);
+    t.step({ type: 'debug.wreck', tile: wall });
+    t.b.damage[String(dent)] = 400;
+    t.step({ type: 'repair.all' });
+    const job = t.b.jobs.find((j) => j.tile === wall)!;
+    const { needed } = job;
+    t.until(() => job.done > needed / 4 && t.b.damage[String(dent)]! < 350, t.seconds(30));
+    let done = job.done;
+    let damage = t.b.damage[String(dent)]!;
+    /** Both go on from where they were, by no more than the given number of ticks of a raid's work. */
+    const goesOn = (most: number): void => {
+      expect(job.needed).toBe(needed);
+      expect(job.done).toBeGreaterThanOrEqual(done);
+      expect(job.done).toBeLessThanOrEqual(done + most);
+      const left = t.b.damage[String(dent)]!;
+      expect(left).toBeLessThanOrEqual(damage);
+      expect(left).toBeGreaterThanOrEqual(damage - (RAID_REPAIR * most) / t.config.tickRate - 1e-6);
+      [done, damage] = [job.done, left];
+    };
+    farRaid(t);
+    goesOn(B.work.calmRepairFactor);
+    t.run(t.seconds(2));
+    goesOn(t.seconds(2));
+    t.step({ type: 'lever.set', down: true });
+    t.run(t.seconds(3));
+    goesOn(0);
+    endRaid(t);
+    goesOn(0);
+    t.step({ type: 'lever.set', down: false });
+    t.until(() => t.b.jobs.length === 0, t.seconds(60));
+    expect(t.world.state.map.base[String(wall)]!.wrecked).toBe(false);
+    expect(t.b.damage).toEqual({});
   });
 
   it('fixing a wreck costs 25% rounded up; the wall comes first, then its turret', () => {
@@ -472,6 +544,41 @@ describe('work between raids', () => {
   });
 });
 
+describe('racks', () => {
+  const racks = B.start.objects.filter((o) => ['materialRack', 'freezerRack'].includes(o.def));
+
+  it('stand along the outer walls, off the steps and the free side of the gear rack', () => {
+    expect(racks.map((o) => o.def).sort()).toEqual(['freezerRack', 'materialRack', 'materialRack', 'materialRack']);
+    const last = B.deck.size - 2;
+    for (const r of racks) {
+      expect([B.objects[r.def]!.w, B.objects[r.def]!.h]).toEqual([1, 1]);
+      expect([r.x, r.y].some((v) => v === 1 || v === last)).toBe(true);
+    }
+    // One object per tile is an invariant, checked by the bench.
+    const t = bench();
+    t.step();
+    const gear = B.start.objects.find((o) => B.objects[o.def]!.gearRack)!;
+    for (const r of racks) expect(r.x >= gear.x && r.x < gear.x + B.objects[gear.def]!.w && Math.abs(r.y - gear.y) === 1).toBe(false);
+  });
+
+  it('are walked over, moved between raids only, and neither built nor taken down', () => {
+    const t = bench();
+    const rack = t.b.objects.find((o) => o.def === 'materialRack')!;
+    const [otter] = t.b.otters;
+    t.step({ type: 'otter.move', otter: otter!.id, tile: rack.tile });
+    t.until(() => otter!.y * t.world.state.map.width + otter!.x === rack.tile, t.seconds(20));
+    const draw = powerRatio(t.world.state, t.config).draw;
+    expect(draw).toBe(B.start.turrets.reduce((sum, m) => sum + B.weapons[m.def]!.draw, 0));
+    t.step({ type: 'object.move', object: rack.id, tile: t.at(7, 6), turned: false });
+    t.until(() => t.b.jobs.length === 0, t.seconds(30));
+    expect(rack.tile).toBe(t.at(7, 6));
+    expect(t.reason({ type: 'build.place', def: 'materialRack', tile: t.at(7, 5) })).toBe('notBuildable');
+    expect(t.reason({ type: 'demolish.order', tile: rack.tile })).toBe('notBuildable');
+    t.step({ type: 'raid.call' });
+    expect(t.reason({ type: 'object.move', object: rack.id, tile: t.at(7, 5), turned: false })).toBe('raidActive');
+  });
+});
+
 describe('otters', () => {
   it('take the free firing steps on the side of the raid by themselves, and hold a tile they are sent to', () => {
     const t = bench();
@@ -496,6 +603,25 @@ describe('otters', () => {
     expect(t.reason({ type: 'otter.move', otter: 999, tile: t.at(6, 6) })).toBe('noOtter');
     expect(t.reason({ type: 'otter.move', otter: t.b.otters[0]!.id, tile: t.at(4, 4) })).toBe('notFloor');
     expect(t.reason({ type: 'otter.move', otter: t.b.otters[0]!.id, tile: t.at(4, -2) })).toBe('notFloor');
+  });
+
+  it('the screen offers exactly the tiles an otter can be sent to', () => {
+    const t = bench();
+    disarm(t);
+    // The rubble of a corner is floor, but no way leads there: corners are not cut.
+    t.step({ type: 'debug.wreck', tile: t.at(0, 0) });
+    const { id } = t.b.otters[0]!;
+    const offered = new Map<number, string | null>();
+    const board = readBattle(t.sim, t.world)!;
+    for (let y = -1; y <= B.deck.size; y++) {
+      for (let x = -1; x <= B.deck.size; x++) {
+        const may = maySend(board, id, t.at(x, y));
+        offered.set(t.at(x, y), may.ok ? null : may.reason);
+      }
+    }
+    expect(offered.get(t.at(0, 0))).toBe('unreachable');
+    expect([...offered.values()]).toContain(null);
+    for (const [tile, reason] of offered) expect([tile, t.reason({ type: 'otter.move', otter: id, tile })]).toEqual([tile, reason]);
   });
 
   it('one that is down stays down until the raid ends, then comes back with part of its health', () => {
@@ -577,7 +703,7 @@ describe('nobody waits for good', () => {
   it('plans side by side are all finished: builders never stand on each other\'s tiles', () => {
     // Rows of three from the untouched start; before, eight such rows left two builders waiting for each other.
     for (const [x, y, dx, dy] of [[2, 6, 1, 0], [1, 5, 0, 1], [5, 6, 1, 0], [7, 5, 0, 1], [1, 1, 0, 1]] as const) {
-      const t = bench();
+      const t = bench(1, NO_RACKS);
       t.b.materials = 1000;
       for (let i = 0; i < 3; i++) t.reason({ type: 'build.place', def: 'door', tile: t.at(x + i * dx, y + i * dy) });
       expect(t.b.jobs.length).toBeGreaterThan(1);
@@ -586,7 +712,7 @@ describe('nobody waits for good', () => {
   });
 
   it('a wall is not finished while it would shut an otter in', () => {
-    const t = bench();
+    const t = bench(1, NO_RACKS);
     t.b.materials = 1000;
     t.b.otters.forEach((o, i) => {
       const [x, y] = [[1, 5], [7, 7], [6, 1]][i] as [number, number];
@@ -608,7 +734,7 @@ describe('nobody waits for good', () => {
   });
 
   it('gear comes off on the spot when the rack is out of reach', () => {
-    const t = bench();
+    const t = bench(1, NO_RACKS);
     t.b.materials = 1000;
     disarm(t);
     for (const x of [1, 7]) t.step({ type: 'build.place', def: 'door', tile: t.at(x, 3) });
@@ -672,7 +798,7 @@ describe('plans that depend on each other', () => {
   });
 
   it('a plan that others need cannot be cancelled before them', () => {
-    const t = bench();
+    const t = bench(1, NO_RACKS);
     t.b.materials = 1000;
     for (const x of [5, 6, 7]) t.step({ type: 'build.place', def: 'wall', tile: t.at(x, 1) });
     const [a, middle, c] = t.b.jobs.map((j) => j.id) as [number, number, number];

@@ -3,9 +3,10 @@
  * battle goes out as a command; the checks here only colour the preview and word the refusal early.
  */
 import type { Board } from '../sim/battle/battle';
+import { maySend } from '../sim/battle/commands';
 import { footprint, objectDef } from '../sim/battle/derive';
 import { needsRepair } from '../sim/battle/jobs';
-import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem, otterFloor, priceOf } from '../sim/battle/placement';
+import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem, priceOf } from '../sim/battle/placement';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
 import type { Session } from './session';
@@ -92,7 +93,8 @@ export class Controls {
 
   /** Why the selected otter cannot be sent to the tile under the mouse, or null. */
   sendProblem(board: Board): string | null {
-    return otterFloor(board, this.hover, 'ordered') ? null : 'notFloor';
+    const may = maySend(board, this.selected, this.hover);
+    return may.ok ? null : may.reason;
   }
 
   otterAt(session: Session, x: number, y: number): Otter | undefined {

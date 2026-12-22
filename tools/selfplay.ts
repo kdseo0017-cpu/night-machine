@@ -1,13 +1,13 @@
 /**
  * Balance runs: bots play whole battles headless.
- *   node dist/tools/selfplay.mjs [games=200] [bots=weak,normal] [firstSeed=1]
+ *   node dist/tools/selfplay.mjs [games=200] [bots=weak,normal,saver] [firstSeed=1]
  *   `all` instead of a list of bots runs every bot of tools/bots/battlebots.ts.
  *   node dist/tools/selfplay.mjs record <bot> <seed> <file.json>
  *   writes one game as a record, to watch in the game ("Open record") or with tools/replay.ts.
  *
- * Goals of the first playable (docs/OPEN_QUESTIONS.md, "First playable"): both bots beat the first raid in at
- * least 95% of the games; the normal bot beats all five in 45-60%, the weak one in at most 20%; a game takes 10
- * to 15 minutes at normal speed; putting everything into one thing does not beat mixing.
+ * Goals of the first playable (docs/OPEN_QUESTIONS.md, "First playable"): weak and normal beat the first raid in at
+ * least 95% of the games; the saver beats all five in 50-65%, the normal bot clearly less often, the weak one in at
+ * most 20%; a won game takes 10 to 15 minutes at normal speed; putting everything into one thing does not beat mixing.
  */
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -94,7 +94,7 @@ function record(bot: BotName, seed: number, file: string): void {
 async function main(): Promise<void> {
   if (process.argv[2] === 'record') return record(process.argv[3] as BotName, Number(process.argv[4]), process.argv[5] ?? '');
   const games = Number(process.argv[2] ?? 200);
-  const list = process.argv[3] ?? 'weak,normal';
+  const list = process.argv[3] ?? 'weak,normal,saver';
   const first = Number(process.argv[4] ?? 1);
   const bots = list === 'all' ? [...BOTS] : (list.split(',') as BotName[]);
   for (const bot of bots) if (!BOTS.includes(bot)) throw new Error(`unknown bot '${bot}' (${BOTS.join(', ')})`);

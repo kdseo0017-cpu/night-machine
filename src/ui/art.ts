@@ -320,8 +320,8 @@ export function drawMount(ctx: Ctx, x: number, y: number, look: Look, angle: num
   ctx.restore();
 }
 
-/** Furniture, the rack, steps and the heart. w and h are its size on the deck after turning. */
-export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look): void {
+/** Furniture, racks, steps and the heart. w and h are its size on the deck after turning; `full` 0-1 is what a shelf holds. */
+export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, full = 1): void {
   const p = 0.06;
   switch (look.shape) {
     case 'step': {
@@ -347,6 +347,10 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
         ctx.fillStyle = look.accent;
         ctx.fillRect(cx + 0.1, cy - 0.17, 0.07, 0.34);
       }
+      return;
+    }
+    case 'shelf': {
+      drawShelf(ctx, x, y, w, h, look, full);
       return;
     }
     case 'heart': {
@@ -420,6 +424,30 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
       }
     }
   }
+}
+
+/** Where the goods of a shelf stand, in tiles from its top-left corner, in the order they are filled. */
+const SHELF_PLACES = [0.18, 0.57].flatMap((py) => [0.11, 0.375, 0.64].map((px) => [px, py] as const));
+
+/** An open frame with two boards of goods. One that shines has frosted panes instead of crates, lit from inside. */
+function drawShelf(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, full: number): void {
+  shadow(ctx, x + 0.06, y + 0.08, w - 0.12, h - 0.16);
+  block(ctx, x + 0.06, y + 0.08, w - 0.12, h - 0.16, look.dark, look.light, look.dark, 0.06);
+  ctx.fillStyle = look.face;
+  for (const py of [0.08, 0.47, 0.84]) ctx.fillRect(x + 0.06, y + py * h, w - 0.12, 0.08);
+  const shown = Math.ceil(full * SHELF_PLACES.length - 1e-9);
+  SHELF_PLACES.slice(0, shown).forEach(([px, py], i) => {
+    const size = 0.25;
+    if (look.glow) {
+      ctx.fillStyle = look.accent;
+      round(ctx, x + px * w, y + py * h, size, size, 0.04);
+      ctx.fill();
+      return;
+    }
+    block(ctx, x + px * w, y + py * h, size, size, i % 3 === 1 ? look.face : look.accent, look.light, look.dark, 0.035);
+    ctx.fillStyle = look.dark;
+    ctx.fillRect(x + px * w + size * 0.42, y + py * h + 0.03, 0.03, size - 0.06);
+  });
 }
 
 // ---- the living

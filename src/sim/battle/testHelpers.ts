@@ -33,7 +33,7 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   const b = world.state.battle;
   if (!b) throw new Error('no battle state');
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
-    const broken = [...checkBattle(world, config), ...checkBattleStep(mark, world), ...checkStrikes(events, config)];
+    const broken = [...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkStrikes(events, config)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {
@@ -73,6 +73,17 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
     seconds: (s) => Math.round(s * config.tickRate),
   };
 }
+
+/** The start without its racks, for tests that build all over the floor. */
+export const NO_RACKS: Partial<BattleConfig> = {
+  start: {
+    ...battleConfig.battle.start,
+    objects: battleConfig.battle.start.objects.filter(({ def }) => {
+      const o = battleConfig.battle.objects[def];
+      return o?.blocksMove || o?.firingStep;
+    }),
+  },
+};
 
 /** Puts a raid on the table with exactly the given monsters (deck coordinates), all awake. */
 export function stageRaid(t: Bench, spots: [number, number][], hp?: number): Monster[] {

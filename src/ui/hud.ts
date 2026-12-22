@@ -244,9 +244,12 @@ export class Hud {
   private about(board: Board, id: string): string {
     const { cfg } = board;
     const weapon = cfg.weapons[id];
+    const times = cfg.work.calmRepairFactor;
     switch (id) {
+      case 'repair':
+        return t('about.repair', { times });
       case 'repairAll':
-        return t('about.repairAll', { cost: this.wreckCost(board) });
+        return t('about.repairAll', { cost: this.wreckCost(board), times });
       case 'generator':
         return upgradeCost(board.config, board.b.powerLevel) === null ? t('about.generatorMax') : t('about.generator', { n: cfg.power.perLevel });
       case 'demolish':

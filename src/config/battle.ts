@@ -153,8 +153,10 @@ export interface BattleConfig {
     bedSeconds: number;
   };
   work: {
-    /** Repair speed as a share of one monster's wall damage per second. */
+    /** Repair speed while a raid is on, as a share of one monster's wall damage per second. */
     repairRatio: number;
+    /** How many times as fast repairs of wrecks and dents go when no raid is on. */
+    calmRepairFactor: number;
     /** Share of the price to fix a wreck (rounded up). */
     wreckRepairShare: number;
     /** Share paid back for demolishing, and for clearing a wreck (rounded down). */
@@ -204,6 +206,12 @@ export const battleNumbers: BattleConfig = {
       { def: 'stove', x: 2, y: 5, turned: false },
       { def: 'researchBench', x: 6, y: 2, turned: false },
       { def: 'workbench', x: 6, y: 4, turned: false },
+      // Racks [director 2026-12-22]; their places are [test]: along the outer walls, off the corners, the steps
+      // and the free side of the gear rack.
+      { def: 'materialRack', x: 6, y: 1, turned: false },
+      { def: 'materialRack', x: 7, y: 2, turned: false },
+      { def: 'materialRack', x: 7, y: 3, turned: false },
+      { def: 'freezerRack', x: 1, y: 5, turned: false },
     ],
     otters: [
       { name: 'otter.name.0', x: 5, y: 1 },
@@ -233,6 +241,9 @@ export const battleNumbers: BattleConfig = {
     researchBench: { ...FURNITURE, w: 1, h: 2 },
     workbench: { ...FURNITURE, w: 1, h: 2 },
     stove: { ...FURNITURE, w: 1, h: 1 },
+    // Scenery for now: they store nothing and draw no power, and anyone walks over them [director 2026-12-22].
+    materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false },
+    freezerRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false },
   },
   terrain: {
     tallRock: { blocksMove: true, blocksSight: true },
@@ -256,13 +267,13 @@ export const battleNumbers: BattleConfig = {
     { monster: 'shard', count: 8, reward: 60 },
     { monster: 'shard', count: 14, reward: 80 },
     { monster: 'shard', count: 22, reward: 100 },
-    { monster: 'shard', count: 34, reward: 120 },
-    { monster: 'shard', count: 48, reward: 0 },
+    { monster: 'shard', count: 40, reward: 150 },
+    { monster: 'shard', count: 62, reward: 0 },
   ],
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
   push: { rows: [3, 5], cap: 3 }, // cap [director]
   breach: { certain: 2, zero: 10 }, // [director]
-  power: { output: 5, perLevel: 2, maxLevel: 5, upgradeCosts: [60, 80, 100, 120] }, // [test]
+  power: { output: 5, perLevel: 2, maxLevel: 5, upgradeCosts: [40, 50, 60, 70] }, // [test]
   otter: {
     hp: 100,
     speed: 3, // [director]
@@ -273,6 +284,7 @@ export const battleNumbers: BattleConfig = {
   },
   work: {
     repairRatio: 0.75, // [director]
+    calmRepairFactor: 4, // [test] faster repairs between raids [director 2026-12-22]
     wreckRepairShare: 0.25, // [director]
     demolishRefund: 0.5, // [director]
     rubbleRefund: 0.25, // [director]

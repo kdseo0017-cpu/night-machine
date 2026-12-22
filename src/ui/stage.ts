@@ -531,9 +531,16 @@ export class Stage {
       const base = map.base[key];
       if (base?.wrecked) drawRubble(ctx, Number(key) % d.width, Math.floor(Number(key) / d.width), Number(key), lookOf(base.def));
     }
+    let stock = b.materials;
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
-      drawObject(ctx, o.tile % d.width, Math.floor(o.tile / d.width), o.turned ? def.h : def.w, o.turned ? def.w : def.h, lookOf(o.def));
+      const look = lookOf(o.def);
+      let full = 1;
+      if (look.holds) {
+        full = Math.max(0, Math.min(1, stock / look.holds));
+        stock -= look.holds;
+      }
+      drawObject(ctx, o.tile % d.width, Math.floor(o.tile / d.width), o.turned ? def.h : def.w, o.turned ? def.w : def.h, look, full);
     }
     for (const key of Object.keys(map.base)) {
       const base = map.base[key];
@@ -627,6 +634,7 @@ export class Stage {
       if (cold > 0) pool(lit, l.cold, l.x, l.y, COLD_REACH, [98, 124, 156], 0.25 * cold);
     }
     lit.restore();
+    for (const g of glows(board)) pool(lit, lightRound(grid, g.x, g.y, g.reach, 40, -1, 1), g.x, g.y, g.reach, g.color, g.strength);
     const { heart } = scene;
     const pulse = 1 + 0.08 * Math.sin(this.now * 2.3);
     pool(lit, null, heart.x, heart.y, 2.6 + 0.9 * k, [255, 132, 44], (0.4 + 0.45 * k) * pulse);
@@ -724,6 +732,9 @@ export class Stage {
       }
     }
     ctx.globalAlpha = 1;
+
+    // Things with a light of their own, in any light around them.
+    for (const g of glows(board)) pool(ctx, null, g.x, g.y, g.reach * 0.6, g.color, g.strength * 0.7);
 
     // The heart burns.
     const { heart } = scene;
@@ -846,6 +857,26 @@ export class Stage {
     }
     ctx.globalAlpha = 1;
   }
+}
+
+interface Glow {
+  x: number;
+  y: number;
+  reach: number;
+  color: Rgb;
+  strength: number;
+}
+
+/** The furniture that shines by itself. */
+function glows(board: Board): Glow[] {
+  const { b, d, cfg } = board;
+  return b.objects.flatMap((o) => {
+    const { glow } = lookOf(o.def);
+    if (!glow) return [];
+    const def = objectDef(cfg, o);
+    const [w, h] = o.turned ? [def.h, def.w] : [def.w, def.h];
+    return [{ x: (o.tile % d.width) + w / 2, y: Math.floor(o.tile / d.width) + h / 2, ...glow }];
+  });
 }
 
 interface Beam {

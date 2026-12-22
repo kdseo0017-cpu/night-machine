@@ -51,6 +51,7 @@ describe('texts', () => {
     setLang('ko');
     expect(t('raid.call', { n: 3 })).toBe('3번째 습격 부르기');
     expect(t('no.such.key')).toBe('no.such.key');
+    expect(t('about.demolish', { share: 50, rubble: 25 })).not.toMatch(/%[가-힣]/);
   });
 });
 

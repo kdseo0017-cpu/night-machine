@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'stove' | 'bench' | 'table' | 'rock' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'stove' | 'bench' | 'table' | 'shelf' | 'rock' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -11,6 +11,10 @@ export interface Look {
   light: string;
   dark: string;
   accent: string;
+  /** Shelves: the materials that fill one of them to the eye. The first one fills up first. */
+  holds?: number;
+  /** A soft light of its own that the lever does not touch. */
+  glow?: { color: readonly [number, number, number]; reach: number; strength: number };
 }
 
 const LOOKS: Record<string, Look> = {
@@ -25,6 +29,8 @@ const LOOKS: Record<string, Look> = {
   stove: { shape: 'stove', face: '#b3573f', light: '#e08a6d', dark: '#5a2a1e', accent: '#ffb347' },
   researchBench: { shape: 'table', face: '#e4eef0', light: '#ffffff', dark: '#7e98a0', accent: '#5fd2d6' },
   workbench: { shape: 'bench', face: '#b98350', light: '#e6b684', dark: '#6a4524', accent: '#8f9aa3' },
+  materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c', holds: 80 },
+  freezerRack: { shape: 'shelf', face: '#7f98a6', light: '#c4d9e4', dark: '#2c3f4b', accent: '#6fb2e0', glow: { color: [80, 160, 255], reach: 1.8, strength: 0.55 } },
   tallRock: { shape: 'rock', face: '#7f786d', light: '#a49c8e', dark: '#4b463f', accent: '#5f594f' },
   shard: { shape: 'shard', face: '#38332f', light: '#8d857b', dark: '#1d1a18', accent: '#ff5a4c' },
 };

@@ -204,7 +204,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
     const broken = [
       ...checkClockStep(before, world.clock, battle.config.tickRate),
       ...checkBattle(world, battle.config),
-      ...checkBattleStep(mark, world),
+      ...checkBattleStep(mark, world, battleConfig),
       ...checkStrikes(events, battle.config),
     ];
     if (world.clock.tick % 900 === 0) {

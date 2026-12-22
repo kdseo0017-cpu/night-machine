@@ -104,7 +104,7 @@ export class LeverScene {
     const covered = new Set<number>();
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
-      if (def.blocksMove) for (const t of footprint(def, o.tile, o.turned, width)) covered.add(t);
+      if (!def.firingStep) for (const t of footprint(def, o.tile, o.turned, width)) covered.add(t);
     }
     this.lines = Object.keys(map.mount)
       .filter((key) => map.mount[key]?.wrecked === false && config.buildings[map.mount[key]?.def ?? '']?.layer === 'mount')

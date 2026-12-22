@@ -1,7 +1,7 @@
 /** Handlers of the battle's commands. Payload shapes first (`badPayload`), then the rules. */
 import type { CommandHandlers, CommandResult, StepContext } from '../../core/types';
 import type { CommandType } from '../types';
-import { at, edited, openBattle, type Battle } from './battle';
+import { at, edited, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveJob, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, orderRepairAll } from './jobs';
 import { outfitFor, route } from './otters';
 import { otterFloor } from './placement';
@@ -38,12 +38,19 @@ function inBattle(ctx: StepContext, calm: boolean, rule: (g: Battle) => CommandR
   return calm && g.b.raid ? no('raidActive') : rule(g);
 }
 
-function moveOtter(g: Battle, id: number, tile: number): CommandResult {
+/** Can the player send this otter to the tile? The screen asks the same before it offers it. */
+export function maySend(g: Board, id: number, tile: number): CommandResult {
   const o = g.b.otters.find((x) => x.id === id);
   if (!o) return no('noOtter');
   if (o.down) return no('otterDown');
   if (!inBounds(g.map, tile) || !otterFloor(g, tile, 'ordered')) return no('notFloor');
-  if (route(g, o, [tile], 'ordered') === null) return no('unreachable');
+  return route(g, o, [tile], 'ordered') === null ? no('unreachable') : OK;
+}
+
+function moveOtter(g: Battle, id: number, tile: number): CommandResult {
+  const may = maySend(g, id, tile);
+  const o = g.b.otters.find((x) => x.id === id);
+  if (!may.ok || !o) return may;
   leaveJob(g, o);
   if (o.outfit === outfitFor(g.b.leverDown)) o.post = -1;
   // Whoever was sent there before makes room.

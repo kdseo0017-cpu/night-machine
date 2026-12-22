@@ -71,7 +71,7 @@ Base and building:
 - **FP-R3 Limits on building.** Outer walls cannot be demolished. Walls and doors are built only on inner floor. Nothing may be placed so that it cuts the deck in two, shuts off a bed, or leaves the rack without a free tile beside it. Plans count as if they were already built, and fallen inner walls as if they stood. A plan that others were allowed because of cannot be cancelled before them.
 - **FP-R4 Paying.** A price is paid when the work is ordered and comes back in full when it is cancelled. A wall that falls cancels the work on it. Orders are taken with the lever down too; the work starts once it is up. Only the generator upgrade, which is instant, has to wait for the lever.
 - **FP-R5 Work.** One otter works on one job from a tile next to it, or from the nearest free one where furniture or other plans take all of those (walls behind the rack). What closes a tile is finished only once the tile is empty and no otter would be shut in. Moving a turret or furniture takes 2 s of work at the new place. A generator upgrade is instant.
-- **FP-R6 Repair speed.** Repairs keep the decided 0.75 × of one monster's damage between raids too, so raising one wrecked wall takes one otter about 67 s. The brief asked for generous work speed between raids; that was applied to building, moving and demolishing only. **To ask:** should repairs also go faster between raids?
+- **FP-R6 Repair speed.** Answered by the director on 2026-12-22: repairs go faster while no raid is on, and stay at the decided 0.75 × of one monster's damage during one. The factor is 4 *[test]* (`work.calmRepairFactor`): one otter raises a wrecked wall in about 17 s between raids, 67 s during one.
 - **FP-R7 Repair in a raid.** With the lever raised while a raid is still on, otters in work clothes do repairs only. With the lever down nobody repairs.
 
 Otters:
@@ -100,7 +100,15 @@ Screen:
 - **FP-R20 Records.** "Save record" writes the seed and the commands, and a hash that proves a replay matches. "Open record" plays it back on screen; `tools/replay.ts` replays it without one.
 - **FP-R21 Names.** The otters' names (Mori, Duna, Pebble; in Korean 모리, 두나, 조약돌) are placeholders.
 
+Second pass (2026-12-22):
+
+- **FP-R22 What counts as a repair.** The faster speed holds for every repair: dents, wrecked walls and doors, and wrecked turrets (1 s of work instead of 4). Building, moving and demolishing keep their speed. "No raid" ends with the alarm, not with the first contact. Work done is kept when the speed changes.
+- **FP-R23 Rack places.** Three material racks stand in the north-east (one on the north side, two on the east), the freezer rack beside the stove on the west side. All keep off the corners, since a firing step in a corner sees over two walls. A rack takes its tile like other furniture: to put a firing step there, the player moves the rack first.
+- **FP-R24 Rack looks.** One material rack looks full at 80 materials and the next one fills after it, so all three are full at 240. The freezer rack's glow does not change with the lever. Monsters walk over racks as otters do.
+- **FP-R25 Cheaper generator.** Generator levels cost 40 · 50 · 60 · 70 instead of 60 · 80 · 100 · 120, and raid 4 pays 150 instead of 120. With raid sizes alone, a plan without a mortar fell to about 2% where the mortar-saving one won 60%.
+
 ### Seen in the bot runs
-- Goals, set by ops in the brief and used by `tools/selfplay.ts`: both bots beat the first raid in at least 95% of the games; the normal bot beats all five in 45 to 60%, the weak one in at most 20%; a game takes 10 to 15 minutes at normal speed; putting everything into one thing does not beat mixing.
-- 200 games of the normal and the weak bot, 60 of the others: normal 57.5%, weak 0%, turrets only 20%, generator only 0%, mortars only 35%. The normal bot's games take 10.3 minutes on average, those of the weak one 8.0, since they end early.
-- A plan with one mortar among turrets and generator levels beats all five raids in about 95% of the games. The goal was set for the bot without a mortar, so a player who saves for one has it easier than planned.
+- Goals for the second pass, set by ops and used by `tools/selfplay.ts`: the bot that saves for one mortar beats all five raids in 50 to 65%; the normal bot, without a mortar, does clearly worse but is not hopeless; the weak one wins at most 20%; both old bots beat the first raid in at least 95%; a won game takes 10 to 15 minutes at normal speed; putting everything into one thing does not beat mixing.
+- 200 games each, all five raids beaten: saver 61%, mixed 56%, stepper (firing steps, then as the saver) 51%, mortarFirst 24%, normal 18.5%, mortars only 8.5%, weak, turrets only and generator only 0%. The first raid is beaten every time. On 200 other seeds: saver 61%, mixed 51%, stepper 46%, normal 18.5%, weak 0%.
+- **Missed: the length of a game.** A game the bots win takes 7.5 minutes on average, against 10.3 before. Faster repairs take away nearly three minutes, and larger raids give little back. The bots wait 20 s between raids and pull the lever after 2 s; a player who takes about a minute between raids is at 10 minutes. **To ask:** is a shorter game fine, or should something else fill the time?
+- Extra firing steps do not pay for the bots: the stepper wins less often than the saver. They fill three corners and two sides with steps before they save for the mortar, and never send an otter by hand.

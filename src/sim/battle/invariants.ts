@@ -122,6 +122,9 @@ export function checkBattle(world: World, config: GameConfig): string[] {
 
 export interface BattleMark {
   leverDown: boolean;
+  raid: boolean;
+  /** Work done on each repair of a wreck, by job id. */
+  repairs: Record<string, number>;
   damage: Record<string, number>;
   wrecks: string[];
   mountWrecks: string[];
@@ -135,6 +138,8 @@ export function markBattle(b: BattleState, world: World): BattleMark {
   const wrecks = Object.keys(base).filter((k) => base[k]?.wrecked);
   return {
     leverDown: b.leverDown,
+    raid: b.raid !== null,
+    repairs: Object.fromEntries(b.jobs.filter((j) => j.kind === 'repair' && j.needed > 0).map((j) => [String(j.id), j.done])),
     damage: { ...b.damage },
     wrecks,
     mountWrecks: Object.keys(mount).filter((k) => mount[k]?.wrecked),
@@ -150,12 +155,30 @@ export function checkStrikes(events: readonly GameEvent[], config: GameConfig): 
   return events.flatMap((e) => (e.type === 'wall.struck' && !(e.damage > 0 && e.damage <= most + 1e-9) ? [`a strike of ${e.damage} on tile ${e.tile}`] : []));
 }
 
-/** Nothing is repaired, built, moved or upgraded in a tick that starts and ends with the lever down. */
-export function checkBattleStep(before: BattleMark, world: World): string[] {
+/**
+ * In a tick that starts and ends in a raid, repairs go no faster than one otter's decided speed. In one that starts
+ * and ends with the lever down, nothing is repaired, built, moved or upgraded.
+ */
+export function checkBattleStep(before: BattleMark, world: World, config: GameConfig): string[] {
   const b = world.state.battle;
-  if (!b || !before.leverDown || !b.leverDown) return [];
+  if (!b) return [];
   const after = markBattle(b, world);
   const out: string[] = [];
+  if (before.raid && after.raid) {
+    const { monsters, raids, work } = config.battle;
+    const blow = monsters[raids[0]?.monster ?? ''];
+    const most = blow ? (work.repairRatio * blow.wallDamage) / blow.strikeSeconds / config.tickRate + 1e-9 : 0;
+    for (const key of Object.keys(before.damage)) {
+      if (world.state.map.base[key]?.wrecked !== false) continue;
+      const mended = (before.damage[key] as number) - (after.damage[key] ?? 0);
+      if (mended > most) out.push(`tile ${key} got ${mended} health back in one tick of a raid`);
+    }
+    for (const id of Object.keys(after.repairs)) {
+      const done = (after.repairs[id] as number) - (before.repairs[id] ?? 0);
+      if (done > 1) out.push(`repair ${id} went ${done} ticks ahead in one tick of a raid`);
+    }
+  }
+  if (!before.leverDown || !b.leverDown) return out;
   for (const key of Object.keys(before.damage)) {
     const wrecked = world.state.map.base[key]?.wrecked === true;
     if (!wrecked && (after.damage[key] ?? 0) < (before.damage[key] as number)) out.push(`tile ${key} was repaired in combat`);

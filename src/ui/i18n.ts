@@ -26,6 +26,8 @@ const EN = {
   'thing.stove': 'Stove',
   'thing.researchBench': 'Research bench',
   'thing.workbench': 'Workbench',
+  'thing.materialRack': 'Material rack',
+  'thing.freezerRack': 'Freezer rack',
 
   'about.wall': 'Inside wall. Holds a turret.',
   'about.door': 'Otters pass; monsters have to break it.',
@@ -34,8 +36,8 @@ const EN = {
   'about.firingStep': 'Goes just inside an outer wall. An otter on it shoots over the wall.',
   'about.move': 'Move a turret or furniture. Click it, then its new place. R turns furniture.',
   'about.demolish': 'Take something down for {share}% of its price, rubble for {rubble}%. Click a plan to cancel it for the full price.',
-  'about.repair': 'Repair one wall, door or turret.',
-  'about.repairAll': 'Repair everything. Raising wrecks costs materials ({cost}); dents cost only time.',
+  'about.repair': 'Repair one wall, door or turret. Between raids repairs go {times} times as fast as during one.',
+  'about.repairAll': 'Repair everything. Raising wrecks costs materials ({cost}); dents cost only time. Between raids it goes {times} times as fast.',
   'about.generator': 'Power for {n} more turrets, at once.',
   'about.generatorMax': 'The generator is at its highest level.',
 
@@ -192,6 +194,8 @@ const KO: Record<TextKey, string> = {
   'thing.stove': '화덕',
   'thing.researchBench': '연구대',
   'thing.workbench': '작업대',
+  'thing.materialRack': '자재 랙',
+  'thing.freezerRack': '냉동 랙',
 
   'about.wall': '안쪽 벽입니다. 위에 터렛을 올릴 수 있습니다.',
   'about.door': '수달은 지나가고, 괴이는 부숴야 들어옵니다.',
@@ -200,8 +204,8 @@ const KO: Record<TextKey, string> = {
   'about.firingStep': '바깥벽 바로 안쪽에 놓습니다. 올라선 수달이 벽 너머를 쏩니다.',
   'about.move': '터렛이나 가구를 옮깁니다. 누르고, 옮길 곳을 누르세요. R 키로 가구를 돌립니다.',
   'about.demolish': '철거하면 값의 {share}%, 잔해를 치우면 {rubble}%를 돌려받습니다. 예정된 일을 누르면 취소되고 전부 돌려받습니다.',
-  'about.repair': '벽, 문, 터렛 하나를 고칩니다.',
-  'about.repairAll': '전부 고칩니다. 무너진 것을 세우는 데 자재 {cost}, 흠집은 시간만 듭니다.',
+  'about.repair': '벽, 문, 터렛 하나를 고칩니다. 습격이 없을 때는 습격 중보다 {times}배 빠릅니다.',
+  'about.repairAll': '전부 고칩니다. 무너진 것을 세우는 데 자재 {cost}, 흠집은 시간만 듭니다. 습격이 없을 때는 {times}배 빠릅니다.',
   'about.generator': '터렛 {n}대 몫의 전기가 바로 늘어납니다.',
   'about.generatorMax': '발전기가 최고 단계입니다.',
 
@@ -348,5 +352,7 @@ export function t(key: string, values: Record<string, string | number> = {}): st
   const table: Record<string, string> = TEXTS[current];
   const text = table[key];
   if (text === undefined) return key;
-  return text.replace(/\{(\w+)\}/g, (all, name: string) => (name in values ? String(values[name]) : all));
+  const full = text.replace(/\{(\w+)\}/g, (all, name: string) => (name in values ? String(values[name]) : all));
+  // Browsers may break a line between a percent sign and the particle after it; the word joiner forbids it.
+  return full.replace(/%(?=[가-힣])/g, '%\u2060');
 }
