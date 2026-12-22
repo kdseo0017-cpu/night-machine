@@ -40,15 +40,17 @@ npm run check        # all of the above + build (this is what CI runs)
 - During the initial build-out the director allows commits straight to `main` with no pull requests (2026-12-18). Keep `npm run check` green before every push.
 - This repository is public. Never commit personal information, credentials, or private documents. Summarize ideas from private design notes in your own words; do not paste them.
 
-## Subagents
+## Main session and subagents
 
+- The main session (orchestrator) runs on Opus at effort `high` by default. The director may switch it to `xhigh` or `max` at any time; the guide is `xhigh` for long audits and `max` for extreme design work (director decision 2026-12-22).
+- Agent files name a model family (`sonnet`, `opus`), not a version, so they follow the newest release of that family.
 - Subagent effort is capped at `medium` by `CLAUDE_CODE_SUBAGENT_EFFORT` in `.claude/settings.json` (director decision 2026-12-19). Subagents without an `effort` field, and workflow agents, run at `medium` instead of inheriting the main session's level.
 - Exception: spawn the final review agent with effort `high` in the Agent call.
 - This applies only in single-repository sessions; multi-repository cloud sessions do not read a repository's settings `env`.
-- Project agents live in `.claude/agents/` (director decision 2026-12-19). Agents with an `effort` field keep their own value: the cap applies only to subagents without one.
-  - `explorer` (haiku): read-only code location index — files, symbols, references, signatures as `path:line` quotes. No doc comparison or design judgment.
-  - `implementer-core` (opus): core logic where several systems mesh (engine core, save/replay, cross-system logic), after contracts, config and failing tests are committed.
-  - `implementer` (sonnet): closed-scope work inside one system, after contracts, config and failing tests are committed; hands core logic back.
+- Project agents live in `.claude/agents/` (director decision 2026-12-19; models and efforts updated 2026-12-22). Agents with an `effort` field keep their own value: the cap applies only to subagents without one.
+  - `explorer` (sonnet, low): read-only code location index — files, symbols, references, signatures as `path:line` quotes. No doc comparison or design judgment.
+  - `implementer-core` (opus, medium): core logic where several systems mesh (engine core, save/replay, cross-system logic) and rendering-pipeline code, after contracts, config and failing tests are committed.
+  - `implementer` (sonnet, medium): closed-scope work inside one system, after contracts, config and failing tests are committed; hands core logic back.
   - Implementers never touch protected paths (docs, contracts, config, tests, tooling) and never change git state. Only the main session commits, after checking `git diff` against `HEAD` and running `npm run check`.
 
 ## Review

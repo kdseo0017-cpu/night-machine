@@ -2,7 +2,7 @@
 name: implementer
 description: Implements closed-scope general work inside one game system, only after the type contracts, config and failing tests are fixed and committed. Core logic (engine core, save/load, logic where several systems mesh) goes to implementer-core. Not for complex multi-file state machines, UI layout, graphics/visuals, or 1–2 file small fixes.
 model: sonnet
-effort: high
+effort: medium
 tools: Read, Edit, Write, Bash
 ---
 

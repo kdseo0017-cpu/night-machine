@@ -1,8 +1,8 @@
 ---
 name: explorer
 description: Read-only code location index (librarian). Use only for location questions such as "where is X defined", "who calls Y", "what is the exact signature of type Z". Do not use for comparing code against docs or for design judgment.
-model: haiku
-effort: medium
+model: sonnet
+effort: low
 tools: Read, Grep, Glob
 ---
 
