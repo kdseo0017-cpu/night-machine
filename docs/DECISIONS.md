@@ -719,7 +719,7 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
 - Numbers: the generator's output, the engine's and the drill's draw, fuel per second of running, and what one otter mines per hour.
 - Whether otters carry fuel ore to the heart, or the heart draws it from storage.
 - Running out of fuel while running in the light era: the machine stops, anchors and mines; whether the 5-s anchoring burns fuel.
-- What generator upgrades raise (output, fuel efficiency).
+- What generator upgrades raise (output, fuel efficiency). *(Partly decided 2026-12-22: a higher tier allows more modules. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 - The "power %" figures on screen for home and the drill.
 
 - Next in the combat-frame order: checking the v2.0 sight rules against the decisions so far.
@@ -820,10 +820,10 @@ The director's answers after a conversation with an outside assistant about the 
   - Spare power in peacetime gets a role.
   - The added system is not complicated.
   - Balance is easier than in the old game, where generators and batteries could be spammed; the old game even planned a leak in proportion to the charge to hold that in check.
-- **Leaning (ops, after the director's re-evaluation) — after the MVP, a battery arrives with spells, on the old game's skeleton of battery energy and cooldowns.**
+- **Leaning (ops, after the director's re-evaluation) — after the MVP, a battery arrives with spells, on the old game's skeleton of battery energy and cooldowns.** *(Decided 2026-12-22. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
   - Reason (ops): the heart is the only generator and grows only through research and crafting, so a battery cannot raise income; it can only hold a capped income for later. Deck space on the modules also limits how many fit. A leak in proportion to the charge is probably not needed; that is to be judged in play.
   - Spare peacetime power gets a choice: use it now, or store it for a fight. Fuel stays the journey's resource and power the fight's.
-- **Proposed (ops, not answered yet) — turrets never draw on the battery; it feeds spells only.** Turrets keep running on the generator's live output, so the "power %" display, the lever scene and "power is ammo" stay as decided. If turrets drew on it, more batteries would mean stronger turrets during a raid: the same spam in another form.
+- **Proposed (ops, not answered yet) — turrets never draw on the battery; it feeds spells only.** Turrets keep running on the generator's live output, so the "power %" display, the lever scene and "power is ammo" stay as decided. If turrets drew on it, more batteries would mean stronger turrets during a raid: the same spam in another form. *(Decided 2026-12-22 with one exception: a few top-tier turrets also spend stored energy with every shot. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 
 ### Story and ending
 - **Parked (director).** Story and ending elements, including the old game's relay and the supply of an immunity patch, are kept out of decisions for now. The work focuses on the MVP and on judging the fun. Ideas for the ending from the outside assistant and from ops are not recorded as decisions.
@@ -887,7 +887,7 @@ The director's answers to the sight questions, the module size and the plan for 
   - *Claude's reading:* ops' recommendation given with this option was accepted together with it: two walls that touch only at their corners leave no gap to see or shoot through.
 - **Decided — the bodies of otters and monsters never block sight or shots (ops' proposal, director).**
 - **Decided — sight has no distance limit; only weapon range limits a shot (ops' option (a), director).**
-- **Proposed (ops, not answered yet) — what to take from the v2.0 sight rules.**
+- **Proposed (ops, not answered yet) — what to take from the v2.0 sight rules.** *(Decided later the same day. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
   - Kept: walls block sight completely, no peeking around a wall from beside it, and no fog of war over hidden tiles.
   - Left out of the MVP: cover chance, hiding on top of walls, corner aiming and the advance after 6 s, smoke, radar, and allies blocking the line of fire.
   - Injuries that reduce sight are looked at with the heritage question on health.
@@ -899,7 +899,7 @@ The director's answers to the sight questions, the module size and the plan for 
   - *Claude's reading:* the first playable has only the tall kind, and few of them; low rocks come later.
   - Tall rocks block sight by their shape. Light itself still changes no rule.
 - **Leaning (ops) — the mortar keeps its shared-sight rule** ("2026-12-20 — mortar placement, aim and blast; placement preview"). It reaches over a tall rock to a monster that some other turret or otter can see. A monster nobody sees is not a target.
-- **Proposed (ops, not answered yet) — no tall rock stands within 3 tiles of the anchored machine** *[Claude, for testing]*, so that no blind spot sits right against the walls.
+- **Proposed (ops, not answered yet) — no tall rock stands within 3 tiles of the anchored machine** *[Claude, for testing]*, so that no blind spot sits right against the walls. *(Decided later the same day. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 
 ### Modules
 - **Decided — a module is 9 × 9 tiles, and the game starts with one (director).** This closes the open module size and answers part of heritage question 6; the starting layout, storage and room rules stay open there.
@@ -942,9 +942,9 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - *Claude's reading (shown to the director):* a rack starts by accepting everything that suits its kind; items are switched on and off by clicking the rack; touching racks of the same kind are set together.
 - **Proposed (ops, not answered yet):**
   - When racks are full, goods pile up on the floor, where food spoils. *(Decided later the same day: a floor tile holds a volume of 25, the same for every item. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)*
-  - Otters carry materials from racks for building, crafting, cooking and fixing wrecks.
-  - A freezer rack stays cold for 5 game hours without power.
-  - A rack never breaks a room bonus.
+  - Otters carry materials from racks for building, crafting, cooking and fixing wrecks. *(Decided later the same day. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
+  - A freezer rack stays cold for 5 game hours without power. *(Decided later the same day. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
+  - A rack never breaks a room bonus. *(Decided later the same day. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 
 ### Room bonuses
 - **Decided — bonuses for a research room, a sick room, a bedroom and a kitchen (director).**
@@ -979,7 +979,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - The collector works by itself, and the smelter runs by itself once loaded.
   - Stone looks like smooth matt pressed blocks, since rough texture is kept for the hostile world.
   - Chemfuel and polymer are for longer running, combat gear, medicine and advanced turrets, not for ammo.
-- **Open:** the Korean and English names of wood fibre; the starting numbers of every material; what each building costs. *(Later the same day: test values for the numbers and several costs were recorded; the names stay open. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)*
+- **Open:** the Korean and English names of wood fibre; the starting numbers of every material; what each building costs. *(Later the same day: test values for the numbers and several costs were recorded; the names stay open. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)* *(The names were decided later the same day. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 
 ### Repair
 - **Decided — repair during a raid stays as it is (director):** none with the lever down; with the lever up, otters in work clothes may repair, and the turrets are then off.
@@ -1036,7 +1036,7 @@ The director's answers on starting numbers, storage on the floor, and the otters
 - Ops' note: a game hour is 30 s here and was 37.5 s in the old game, while work runs in real seconds. An otter therefore gets about 80% as much done in a day, so the same numbers feel a little tighter.
 
 ### Crops
-- **Decided — the MVP has two crops: one basic crop without power and one better crop that needs power (director).**
+- **Decided — the MVP has two crops: one basic crop without power and one better crop that needs power (director).** *(Named later the same day: the basic crop is the mushroom, the better one the potato. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
   - The basic crop needs no power and grows anywhere on the deck, inside walls or not. It is not described as "growing in the dark", because rooms light up by themselves and the phrase would mislead (director).
   - The better crop yields 5 in 4 days and withers backwards during a power cut *[numbers from the old game's mushroom, for testing]*.
   - Reason for a single basic crop (director): the old game's two, 3 in 3 days and 2 in 2 days, are worth almost the same.
@@ -1051,18 +1051,18 @@ The director's answers on starting numbers, storage on the floor, and the otters
 ### Starting numbers for the materials
 Ops' proposals, recorded with the director's approval as test values; none of them is a rule. All *[for testing]*.
 - Volume: every material 1, ore 2.
-- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour.
+- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour. *(Changed later the same day: that is one module; every further module adds 5. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 - Running collects 10 stone per hour. One wall tile costs 10 stone.
 - Smelting: 2 ore make 1 steel. Crafting: 3 steel make 1 component.
 - Refining: 2 shale make 1 chemfuel, which runs the machine as far as 3 shale; 3 shale make 1 polymer.
-- Costs: smelter 30 steel; basic turret 20 steel; material rack 5 steel; freezer rack 10 steel and 1 component; mortar 40 steel and 6 components; the deck of a new module 100 steel.
+- Costs: smelter 30 steel; basic turret 20 steel; material rack 5 steel; freezer rack 10 steel and 1 component; mortar 40 steel and 6 components; the deck of a new module 100 steel. *(Changed later the same day: the deck of a new module costs 60 steel. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 - The game starts with 60 stone, 60 steel, 100 shale, 20 wood fibre and 4 components.
-- **Proposed (ops, not answered yet) — the second module is only just affordable right before the first dark era.** The alternative is day 4–5, with the deck at 60 steel.
+- **Proposed (ops, not answered yet) — the second module is only just affordable right before the first dark era.** The alternative is day 4–5, with the deck at 60 steel. *(Decided later the same day: the alternative, day 4–5 at 60 steel. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 - These numbers belong to the full game. The first playable keeps its own simpler prices.
 
 ### Still open
-- Whether an otter woken by the alarm in the middle of its sleep gets a penalty *(proposed by ops: the alarm wakes everyone)*.
-- The names of wood fibre and of both crops.
+- Whether an otter woken by the alarm in the middle of its sleep gets a penalty *(proposed by ops: the alarm wakes everyone)*. *(Decided later the same day: no separate penalty. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
+- The names of wood fibre and of both crops. *(Decided later the same day: fiberwood, mushroom and potato. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 
 - Next: cooking, then the otters' usable items *[ops' proposed order]*. *(Later the same day: both recorded. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
 
@@ -1189,3 +1189,42 @@ None of this is in the MVP. It sets the direction for the first steps after it. 
 - *Ops' note:* the baked dust fits only this place, this base and this camera. Before it can go into the game it must work for any base shape.
 
 - Next: the third pass of the first playable, the fixes to round 7, then the small open questions.
+
+## 2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use
+
+Numbers marked *[for testing]* are starting values to tune by play. "Approved" means ops' or the outside assistant's proposal that the director accepted.
+
+### Modules and the heart generator
+- **Decided — the heart generator's tier caps how many modules the machine can have (director).**
+  - 2 modules at tier 1, 4 at tier 2, 6 at tier 3 *[for testing]* (outside assistant's example, approved).
+  - At the cap the player cannot attach another deck, and the screen says that the generator must be upgraded. This way nobody builds a machine that cannot move when the dark era comes (outside assistant, approved).
+- **Decided — every module costs the same (director).** The deck costs 60 steel *[for testing]*, whichever module it is; it was 100.
+  - Rejected: prices that climb with each module (the outside assistant's table). The higher materials go into the generator's upgrades instead: components for tier 2, polymer for tier 3 (approved).
+- **Decided — the second module becomes affordable around day 4–5 (director),** well before the first dark era, so that the refinery can still help to prepare for it.
+
+### Fuel while running
+- **Decided — fuel use follows the number of modules: the first module counts as heavy, because it carries the generator, and every further module adds half as much (director).** This replaces ops' proposal of 15% more per module.
+  - With today's test value for one module that is 10 shale per game hour for the first and 5 for each further one *[for testing]*. A dark era of two days then takes 480 shale with one module, 720 with two, 960 with three, 1200 with four and 1680 with six.
+  - *Ops' count:* burned as chemfuel, those become 320, 480, 640, 800 and 1120 shale mined. A machine with two modules that refines everything needs as much shale as one with a single module that burns it raw.
+  - Building material still has no effect on weight. The engine's power draw does not grow with the modules (approved).
+
+### Battery (after the MVP)
+- **Decided — the battery stays where it was planned, after the MVP and together with spells (director).** For now it is the only auxiliary power device.
+- **Decided — turrets run on live power. Spells, and a few top-tier turrets that plainly need enormous power, also spend stored energy; such a turret uses live power plus a share of the battery with every shot (director).**
+  - *Ops' note:* ordinary turrets never draw on the battery, so more batteries do not make them stronger.
+
+### Racks
+- **Decided (ops' proposals, director):** otters carry materials from racks for building, crafting, cooking and fixing wrecks; a freezer rack stays cold for 5 game hours without power; a rack never breaks a room bonus.
+
+### Crops and names
+- **Decided — the names are mushroom (버섯), potato (감자) and fiberwood (섬유목) (director).** Fiberwood is what earlier entries call wood fibre. *Claude's choice:* the English word "fiberwood".
+- **Decided — the mushroom is the basic crop, which needs no power, and the potato the better crop, which needs power for its grow lights (outside assistant, approved).** Ops had them the wrong way round. Yields stay as they were: 6 in 3 days for the basic crop, 5 in 4 days for the better one.
+
+### Otters
+- **Decided — an otter woken by the alarm gets no separate penalty (ops' proposal, approved).** It already loses rest and the mood gain of a good sleep. The alarm wakes everyone.
+
+### Sight and rocks
+- **Decided — no tall rock stands within 3 tiles of the anchored machine** *[for testing]* (ops' proposal, approved), so that monsters are always seen before they reach a wall.
+- **Decided — what is taken from the v2.0 sight rules (ops' proposal, approved):** walls block sight completely, no peeking around a wall from beside it, and no fog of war. Left out of the MVP: cover chance, hiding on top of walls, corner aiming and the advance after 6 s, smoke, radar, and allies blocking the line of fire.
+
+- Next: how many drills, then the monster that answers electromagnetic weapons *[ops' proposed order]*.
