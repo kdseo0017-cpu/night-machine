@@ -65,6 +65,7 @@ export class LookPainter implements Painter {
   private readonly post: Post;
   private readonly relief: THREE.WebGLRenderTarget;
   private calm = false;
+  private board: Board | null = null;
   private mapRev = -1;
   private objectsRev = -1;
   private zones: { warm: number; cold: number }[] = [];
@@ -103,7 +104,7 @@ export class LookPainter implements Painter {
     this.rig = new LightRig(scene, quality);
     this.beams = new Beams(scene, quality);
     this.signs = new GroundSigns(scene);
-    this.fx = new LookFx(scene, renderer, quality);
+    this.fx = new LookFx(scene, renderer, quality, (x, y) => (this.board ? this.world.floorAt(this.board, x, y, 0) : 0), () => show.now);
     this.cues = this.fx.cues;
     this.post = new Post(renderer, scene, this.camera, quality === 'high' ? 10 : 6);
     this.relief = makeRelief(renderer, quality === 'high' ? 1024 : 512);
@@ -135,15 +136,17 @@ export class LookPainter implements Painter {
     this.fx.clear();
     this.world.settle();
     this.mapRev = -1;
-    void session;
+    this.board = session.board();
   }
 
   // ---- the picture
 
   draw(session: Session, signs: Signs, real: number): void {
     const board = session.board();
-    const { show, scene } = this;
+    this.board = board;
+    const { show } = this;
     const { deck } = board.b;
+    const tick = session.tickNow;
     const { camera: look } = show;
     if (this.mapRev !== board.d.mapRev || this.objectsRev !== board.d.objectsRev) this.rebuild(board);
     const dt = session.paused ? 0 : real;
@@ -166,7 +169,7 @@ export class LookPainter implements Painter {
     this.searchlights(board);
     this.headlights(board, tier.beam);
     this.deviceLight(board, now);
-    this.fx.light(rig, now);
+    this.fx.light(rig, show, tick);
     const lamps = show.scene.lamps;
     this.zones = Array.from({ length: 8 }, () => ({ warm: 0, cold: 0 }));
     const of = new Array<number>(8).fill(0);
@@ -202,8 +205,10 @@ export class LookPainter implements Painter {
     this.ruts.update(show.ground, lift);
     this.ground.update(show.ground, look, half, lift);
     this.beams.update(tier.beam, show.ground);
-    this.signs.update(board, show, signs, now, session.world.clock.tick);
-    this.fx.draw(tier, lift);
+    this.signs.update(board, show, signs, now, tick);
+    // The heart is in the light map; what floats around it needs it as a lamp.
+    rig.glowOnly(show.scene.heart.x, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
+    this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart }, rig);
 
     this.renderer.info.reset();
     this.post.render(tier, this.fx.clouds());
@@ -213,7 +218,6 @@ export class LookPainter implements Painter {
     this.marks.globalCompositeOperation = 'source-over';
     this.marks.globalAlpha = 1;
     this.marks.clearRect(0, 0, this.size.w, this.size.h);
-    void scene;
   }
 
   private home = 1;

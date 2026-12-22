@@ -109,6 +109,8 @@ export const CLOUD_FRAME = {
   uNear: { value: 1 },
   uFar: { value: 200 },
   uCamPos: { value: new THREE.Vector3() },
+  /** The picture without the clouds. */
+  tUnder: { value: null as THREE.Texture | null },
 };
 
 type Uniforms = Record<string, THREE.IUniform>;
@@ -190,6 +192,7 @@ export class Post {
       this.depthOf(this.ground, picture, ao);
       this.pass(this.ground, comp);
       CLOUD_FRAME.uDepth.value = picture.depthTexture;
+      CLOUD_FRAME.tUnder.value = picture.texture;
       CLOUD_FRAME.uScreen.value.set(this.w, this.h);
       CLOUD_FRAME.uNear.value = camera.near;
       CLOUD_FRAME.uFar.value = camera.far;

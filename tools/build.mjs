@@ -28,12 +28,16 @@ async function buildGame() {
   });
   const html = readFileSync(join(ui, 'index.html'), 'utf8');
   const css = readFileSync(join(ui, 'style.css'), 'utf8');
-  if (!html.includes('/*__CSS__*/') || !html.includes('/*__JS__*/')) {
-    throw new Error('build game: index.html must contain /*__CSS__*/ and /*__JS__*/ placeholders');
+  if (!['/*__CSS__*/', '/*__JS__*/', '<!--__BAKED__-->'].every((mark) => html.includes(mark))) {
+    throw new Error('build game: index.html must contain the placeholders /*__CSS__*/, /*__JS__*/ and <!--__BAKED__-->');
   }
   // Escape "</script" inside the bundle so it cannot close the inline script tag early.
   const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-  const out = html.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => code);
+  // Baked pictures travel inside the page as text; src/ui/look/gl/baked.ts unpacks them.
+  const dir = join(ui, 'look', 'baked');
+  const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort();
+  const texts = baked.map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`);
+  const out = html.replace('/*__CSS__*/', () => css).replace('<!--__BAKED__-->', () => texts.join('\n')).replace('/*__JS__*/', () => code);
   writeFileSync(join(root, 'dist', 'night-machine.html'), out);
   console.log(`built dist/night-machine.html ${(out.length / 1024).toFixed(0)} KB`);
 }

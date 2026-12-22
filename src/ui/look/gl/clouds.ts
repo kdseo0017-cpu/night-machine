@@ -1,0 +1,248 @@
+/**
+ * Draws the baked fire and smoke of a blast with the lights that are on right now.
+ *
+ * One rectangle per cloud, but not a flat board: every pixel knows how high the smoke under it stands, so it finds its
+ * own place in the world, asks every lamp, flash and searchlight how strongly and from which side they reach that place,
+ * and mixes the six baked light maps accordingly. What stands higher than the smoke is drawn in front of it, softly.
+ * Between two baked moments every pixel is carried along by the baked motion from both sides and then mixed.
+ */
+import * as THREE from 'three';
+import { TILT } from '../dims';
+import { smoothstep } from '../noise';
+import { moment, type At, type Bake, type Moment } from './baked';
+import { LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from './lit';
+import { CLOUD_FRAME } from './post';
+
+const A = (TILT * Math.PI) / 180;
+
+/** The colour of a glowing body (linear, luminance 1); h = 1 is white-hot. */
+const HEAT = /* glsl */ `
+vec3 nmHeat(float h) {
+  float T = 700.0 + 2350.0 * h;
+  vec3 c = exp(-14388.0 / (vec3(0.61, 0.545, 0.465) * T) + 14388.0 / (0.61 * T)) * vec3(1.0, 0.93, 0.95);
+  c.gb += c.r * vec2(0.055, 0.012); // glowing soot films as orange, not as signal red
+  return c / dot(c, vec3(0.2126, 0.7152, 0.0722));
+}`;
+
+/** Light that arrives at a point, sorted by the side it comes from: east (+x), west, above, below, south (+z), north. */
+const SIDES = /* glsl */ `
+vec3 nmE, nmW, nmS, nmN, nmA, nmB;
+void nmAdd(vec3 dir, vec3 col) {
+  vec3 q = dir * dir;
+  if (dir.x > 0.0) nmE += col * q.x; else nmW += col * q.x;
+  if (dir.y > 0.0) nmA += col * q.y; else nmB += col * q.y;
+  if (dir.z > 0.0) nmS += col * q.z; else nmN += col * q.z;
+}
+void nmGather(vec3 p) {
+  nmE = nmW = nmS = nmN = uAmbient * 0.4; nmA = uAmbient * 0.9; nmB = uAmbient * 0.15;
+  nmAdd(uSunDir, uSunCol);
+  for (int i = 0; i < ${MAX_FLASH}; i++) {
+    if (i >= uFlashN) break;
+    if (i == uOwn) continue; // the fire's own light on its own smoke is baked
+    vec3 v = uFlashPos[i].xyz - p; float d = max(length(v), 0.35);
+    nmAdd(v / d, uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w));
+  }
+  for (int i = 0; i < ${MAX_CONE}; i++) {
+    if (i >= uConeN) break;
+    vec3 toL; float a = nmConeAtt(p, i, toL);
+    nmAdd(toL, uConeCol[i].rgb * a);
+  }
+}`;
+
+const VERT = /* glsl */ `
+  uniform vec3 uOrigin; uniform vec4 uBox; uniform vec2 uScale; // box: x0, v0, width, height on the picture, in tiles of the bake
+  uniform vec3 uCamRight; uniform vec3 uCamUp;
+  varying vec2 vP;
+  void main() {
+    vP = uBox.xy + (position.xy + 0.5) * uBox.zw;
+    gl_Position = projectionMatrix * viewMatrix * vec4(uOrigin + (uCamRight * vP.x * uScale.y - uCamUp * vP.y) * uScale.x, 1.0);
+    gl_Position.z = 0.0;
+  }`;
+
+const FRAG = /* glsl */ `
+  precision highp sampler2DArray;
+  uniform sampler2DArray tA; uniform sampler2DArray tB; uniform sampler2DArray tAux; uniform sampler2DArray tHeat;
+  uniform vec4 uWinA; uniform vec4 uWinB; // window of each moment: centre, size, layer
+  uniform float uAspect; uniform vec2 uScale; // tiles per tile of the bake, -1 = mirrored
+  uniform float uToe; uniform vec4 uMix; // share of the second moment, seconds between the two, fire gain, heat shift
+  uniform vec3 uOrigin; uniform vec3 uSoot; uniform vec3 uPale; uniform float uFade; uniform float uInner; uniform float uAfter; uniform float uOutside;
+  uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform int uOwn; uniform vec4 uEat;
+  uniform sampler2D tUnder; uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform vec3 uCamPos; uniform vec3 uCamFwd;
+  ${LIGHT_PARS}
+  ${SIDES}
+  ${HEAT}
+  varying vec2 vP;
+  const float SN = ${Math.sin(A).toFixed(6)}, CS = ${Math.cos(A).toFixed(6)};
+  vec2 move(vec2 e) { vec2 v = e * 2.0 - 1.0; return v * abs(v) * 30.0; }
+  void read(vec4 win, vec2 p, float dt, out vec4 a, out vec4 b, out vec4 x, out vec2 h) {
+    vec2 sz = win.z * vec2(1.0, uAspect), uv = (p - win.xy) / sz + 0.5;
+    vec2 m = move(texture(tAux, vec3(uv, win.w)).xy);
+    uv = (p - m * dt - win.xy) / sz + 0.5;
+    vec3 q = vec3(uv, win.w);
+    a = texture(tA, q); b = texture(tB, q); x = texture(tAux, q); h = texture(tHeat, q).rg; h = vec2(h.r * 1.25, h.g * h.g * 4.0);
+    vec2 e = step(vec2(0.0), uv) * step(uv, vec2(1.0)); float in01 = e.x * e.y;
+    a *= in01; b *= in01;
+    // stored values -> light: the maps hold square roots, the fire a logarithm
+    a *= a; b.xy *= b.xy;
+    b.w = (exp2(b.w * 8.588715) - 1.0) / 6.0;
+  }
+  void main() {
+    vec2 p = vP; float f = uMix.x;
+    vec4 a0, b0, x0, a1, b1, x1; vec2 h0, h1;
+    read(uWinA, p, f * uMix.y + uAfter, a0, b0, x0, h0);
+    read(uWinB, p, (f - 1.0) * uMix.y, a1, b1, x1, h1);
+    vec4 A = mix(a0, a1, f), B = mix(b0, b1, f), X = mix(x0, x1, f);
+    float fire0 = b0.w * (1.0 - f), fire1 = b1.w * f, fire = fire0 + fire1;
+    float heat = (h0.x * fire0 + h1.x * fire1) / max(fire, 1e-5);
+    float alpha = B.z, dusty = mix(x0.w * b0.z, x1.w * b1.z, f) / max(alpha, 1e-3);
+    if (alpha < 0.002 && fire < 0.002) discard;
+    // where this bit of smoke is
+    float tall = X.z * 16.0;
+    vec3 P = uOrigin + vec3(p.x * uScale.y, tall, (p.y + tall * CS) / SN) * uScale.x;
+    tall *= uScale.x;
+    float near = dot(P - uCamPos, uCamFwd), scene = uNear + texture2D(uDepth, gl_FragCoord.xy / uScreen).r * (uFar - uNear);
+    float seen = smoothstep(-0.12, 0.3, (scene - near) / (tall + 0.15));
+    nmGather(P);
+    if (uScale.y < 0.0) { vec3 s = nmE; nmE = nmW; nmW = s; }
+    // light from below: what the ground under the smoke sends up, read from the finished picture
+    vec2 su = gl_FragCoord.xy / uScreen; vec3 un = vec3(0.0);
+    for (int i = 0; i < 4; i++) { float a = float(i) * 1.5708; un += min(texture2D(tUnder, su + vec2(cos(a), sin(a) * 1.7778) * 0.014).rgb, vec3(1.5)); }
+    nmB += un * (0.25 * 2.2);
+    vec3 lit = nmE * A.x + nmW * A.y + nmS * A.z + nmN * A.w + nmA * B.x + nmB * B.y;
+    vec3 c = mix(uSoot, uPale, clamp(dusty, 0.0, 1.0)) * lit * 0.31831;
+    float al = alpha, veil = smoothstep(0.004, 0.035, alpha); al *= veil; c *= veil; // the last steps of the stored numbers would show as thin outlines
+    // the fire gets the toe of a film: the hottest parts stay white, what the soot half hides falls back to orange and
+    // dark, so the billows keep their shape inside the glare
+    float show = fire * fire / (fire + uToe + 1e-4);
+    c += nmHeat(clamp(heat + uMix.w + clamp(0.05 * log2((fire + 0.02) / 4.0), -0.2, 0.06), 0.0, 1.05)) * show * uMix.z;
+    // the smoke lit from within: what the soot let through
+    c += nmHeat(clamp(heat * 0.92 + uMix.w, 0.3, 0.8)) * mix(h0.y, h1.y, f) * uInner * uMix.z * al * (0.25 + 1.5 * B.y / max(alpha, 0.05));
+    // nothing from outside hangs over the base
+    vec2 q = abs(P.xz - uEat.xy) - uEat.z;
+    float k = seen * uFade * mix(1.0, smoothstep(-0.05, 0.3, max(q.x, q.y)), uOutside);
+    gl_FragColor = vec4(c * k, al * k);
+  }`;
+
+/** Look numbers of a shell's blast. The fire is less than a quarter as wide as the big one of round 7, and much quicker. */
+export const BLAST = {
+  /** Tiles per tile of the simulation, how much faster it runs, and the simulation's second in which the fire starts. */
+  scale: 0.22, pace: 2.2, ignite: 0.9,
+  /** Brightness of the fire; how much its dim parts are held back, early and late. */
+  fire: 0.55, toe: [2.6, 0.25] as const, inner: 0.5,
+  /** Seconds after the fire at which the smoke starts to thin out, and how long that takes. */
+  thin: 0.8, over: 1.3,
+  /** With flashes reduced: a dim fire would turn deep red, so it burns yellower instead. */
+  calm: { fire: 0.17, shift: 0.14 },
+};
+
+export class Cloud {
+  private readonly U;
+  readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly at: At = { a: 0, b: 0, f: 0, dt: 1 };
+
+  constructor(scene: THREE.Scene, order: number, private readonly bake: Bake, kind?: Cloud) {
+    const own = <T>(value: T): { value: T } => ({ value });
+    this.U = {
+      ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uEat'),
+      ...CLOUD_FRAME,
+      tA: own(bake.stacks.a), tB: own(bake.stacks.b), tAux: own(bake.stacks.aux), tHeat: own(bake.stacks.heat),
+      uAspect: own(bake.aspect), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),
+      uOrigin: own(new THREE.Vector3()), uScale: own(new THREE.Vector2(1, 1)), uSoot: own(new THREE.Vector3(0.06, 0.056, 0.053)), uPale: own(new THREE.Vector3(0.29, 0.25, 0.2)),
+      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1),
+    };
+    const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    this.mesh = new THREE.Mesh(kind?.mesh.geometry ?? new THREE.PlaneGeometry(1, 1), material);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = order;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+  }
+
+  hide(): void {
+    this.mesh.visible = false;
+  }
+
+  /** The blast as it is `age` seconds after it began. `own` = place of its lamp in the shared lights; `seed` turns and sizes it. */
+  show(x: number, y: number, z: number, outside: boolean, age: number, seed: number, own: number, calm: boolean): boolean {
+    const { U } = this;
+    const { frames } = this.bake;
+    const s = age * BLAST.pace;
+    const fade = 1 - smoothstep(BLAST.thin, BLAST.thin + BLAST.over, age);
+    this.mesh.visible = fade > 0.003;
+    if (!this.mesh.visible) return false;
+    const t = s + BLAST.ignite;
+    const M = moment(this.at, frames, t);
+    const a = frames[M.a] as Moment;
+    const b = frames[M.b] as Moment;
+    U.uOrigin.value.set(x, y, z);
+    U.uOutside.value = outside ? 1 : 0;
+    U.uScale.value.set(BLAST.scale * (0.92 + 0.2 * seed), seed > 0.5 ? -1 : 1);
+    U.uWinA.value.set(a.cx, a.cv, a.size, M.a);
+    U.uWinB.value.set(b.cx, b.cv, b.size, M.b);
+    U.uMix.value.set(M.f, M.dt, BLAST.fire * (calm ? BLAST.calm.fire * smoothstep(0, 0.5, s) : 1) * evenness(this.bake, t), calm ? BLAST.calm.shift : 0);
+    const over = Math.max(0, t - (frames[frames.length - 1] as Moment).t);
+    U.uAfter.value = over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0;
+    U.uFade.value = fade;
+    U.uToe.value = BLAST.toe[0] + (BLAST.toe[1] - BLAST.toe[0]) * smoothstep(0.9, 2.6, s);
+    U.uInner.value = BLAST.inner * smoothstep(0.7, 1.9, s);
+    U.uOwn.value = own;
+    // The rectangle holds both windows.
+    const q = this.bake.aspect / 2;
+    const x0 = Math.min(a.cx - a.size / 2, b.cx - b.size / 2);
+    const x1 = Math.max(a.cx + a.size / 2, b.cx + b.size / 2);
+    const y0 = Math.min(a.cv - a.size * q, b.cv - b.size * q);
+    const y1 = Math.max(a.cv + a.size * q, b.cv + b.size * q);
+    U.uBox.value.set(x0, y0, x1 - x0, y1 - y0);
+    return true;
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
+const sides = (f: Moment): number => (f.power.slice(0, 5).reduce((n, v) => n + v, 0)) / 5;
+const evens = new WeakMap<Bake, number[]>();
+
+/**
+ * One flash, not two: in the simulation the last fuel burns half a second after the first and the light swells again.
+ * From its first peak on the fire may only lose brightness; this is by how much it is held back at simulation time t.
+ */
+function evenness(bake: Bake, t: number): number {
+  let E = evens.get(bake);
+  if (!E) {
+    const S = bake.frames.map(sides);
+    let peak = 0;
+    bake.frames.forEach((f, i) => {
+      if (f.t < BLAST.ignite + 0.2 && (S[i] as number) > (S[peak] as number)) peak = i;
+    });
+    let low = Infinity;
+    E = S.map((v, i) => {
+      if (i < peak || v <= 0) return 1;
+      low = Math.min(low, v);
+      return low / v;
+    });
+    evens.set(bake, E);
+  }
+  const M = moment(_at, bake.frames, t);
+  return (E[M.a] as number) * (1 - M.f) + (E[M.b] as number) * M.f;
+}
+const _at: At = { a: 0, b: 0, f: 0, dt: 1 };
+
+/** 0-1: how strongly the fire shines, `age` seconds after the blast began. */
+export function fireLight(bake: Bake, age: number): number {
+  const t = age * BLAST.pace + BLAST.ignite;
+  const { frames } = bake;
+  if (t >= (frames[frames.length - 1] as Moment).t) return 0;
+  const M = moment(_at, frames, t);
+  const v = sides(frames[M.a] as Moment) * (1 - M.f) + sides(frames[M.b] as Moment) * M.f;
+  return (v * evenness(bake, t)) / Math.max(1e-6, peakOf(bake));
+}
+const peaks = new WeakMap<Bake, number>();
+function peakOf(bake: Bake): number {
+  let p = peaks.get(bake);
+  if (p === undefined) peaks.set(bake, (p = Math.max(...bake.frames.map(sides))));
+  return p;
+}

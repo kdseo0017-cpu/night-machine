@@ -97,7 +97,8 @@ export const LAMPS = {
 };
 
 export const FLASH = {
-  muzzle: C('#ffd7a0'), blast: C('#ffb272'), shell: C('#ffb060'), tail: C('#ff3a1e'), power: C('#ff8a3c'), off: C('#ff2418'), spark: C('#cfe2ff'), work: C('#ffd08a'),
+  muzzle: C('#ffd7a0'), /** Paler than the flame: the lit smoke around it sends its light on, too. */
+  blast: C('#ffd3a0'), ember: C('#ffb272'), shell: C('#ffb060'), tail: C('#ff3a1e'), power: C('#ff8a3c'), off: C('#ff2418'), spark: C('#cfe2ff'), work: C('#ffd08a'),
 };
 
 /** Signs thrown on the ground: the tone of light, never paint. */

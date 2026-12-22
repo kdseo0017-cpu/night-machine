@@ -39,7 +39,7 @@ export class LightRig {
   private readonly sun = new THREE.DirectionalLight(0xffffff, 1);
   private readonly spots: THREE.SpotLight[] = [];
   private readonly burst = new THREE.SpotLight(0xffffff, 0);
-  private readonly cand = Array.from({ length: CANDIDATES }, () => ({ x: 0, y: 0, z: 0, reach: 0, r: 0, g: 0, b: 0, score: 0 }));
+  private readonly cand = Array.from({ length: CANDIDATES }, () => ({ x: 0, y: 0, z: 0, reach: 0, r: 0, g: 0, b: 0, score: 0, tag: 0 }));
   private candN = 0;
   private glowN = 0;
   private picking = false;
@@ -103,8 +103,8 @@ export class LightRig {
     this.ask.k = 0;
   }
 
-  /** A point of light on surfaces and particles. The strongest win a place. */
-  flash(x: number, y: number, z: number, reach: number, color: THREE.Color, k: number): void {
+  /** A point of light on surfaces and particles. The strongest win a place; who gives a `tag` can ask for it (`place`). */
+  flash(x: number, y: number, z: number, reach: number, color: THREE.Color, k: number, tag = 0): void {
     if (k <= 0.001) return;
     if (!this.picking) {
       if (this.glowN >= MAX_FLASH) return;
@@ -128,6 +128,7 @@ export class LightRig {
     c.g = color.g * k;
     c.b = color.b * k;
     c.score = score;
+    c.tag = tag;
   }
 
   /** An all-round light close to the ground that throws shadows. The strongest request of the frame gets the lamp. */
@@ -255,9 +256,16 @@ export class LightRig {
     shared.uConeFrom.value = n > 0 ? SHADOW_SPOTS : 0;
   }
 
+  /** After `apply`: which of the shared lights a tagged one has become, or -1. */
+  place(tag: number): number {
+    return this.tags.indexOf(tag);
+  }
+  private readonly tags: number[] = [];
+
   private pick(): void {
     const C = this.cand;
     const n = Math.min(MAX_FLASH, this.candN);
+    this.tags.length = 0;
     for (let i = 0; i < n; i++) {
       let best = i;
       for (let j = i + 1; j < this.candN; j++) if ((C[j] as { score: number }).score > (C[best] as { score: number }).score) best = j;
@@ -266,6 +274,7 @@ export class LightRig {
       C[i] = c;
       (shared.uFlashPos.value[i] as THREE.Vector4).set(c.x, c.y, c.z, c.reach);
       (shared.uFlashCol.value[i] as THREE.Vector3).set(c.r, c.g, c.b);
+      this.tags.push(c.tag);
     }
     this.glowN = n;
     this.picking = false;

@@ -1,0 +1,147 @@
+/** The brushes the effects are painted with: a puff, a flame, a disc of light, a streak, a tumbling fragment, a mark. */
+import * as THREE from 'three';
+import { Batch, uploadRange } from './gl/batch';
+import { addFaces, Mesher, paint, shardFaces, type Vec3 } from './gl/geo';
+import { lit } from './gl/lit';
+import { glowMaterial, puffMaterial, scorchMaterial, SHAPE, Sprites } from './gl/sprites';
+import { hash2, rng } from './noise';
+
+const TAU = 2 * Math.PI;
+const FRAGMENTS = 1024;
+const MARKS = 96;
+
+/** How a burst of fragments flies: speeds outward and upward (tiles/s), sizes, seconds, share of hot ones, colour, tones. */
+export interface Burst {
+  out: readonly [number, number];
+  up: readonly [number, number];
+  size: readonly [number, number];
+  life: number;
+  hot: number;
+  color: Vec3;
+  tone: readonly [number, number];
+  /** Radius they start in. */
+  from?: number;
+}
+
+export class Strokes {
+  private readonly puffs: Sprites;
+  private readonly glows: Sprites;
+  private readonly scorch: Batch;
+  private readonly fragments: Batch;
+  private readonly heat = new THREE.InstancedBufferAttribute(new Float32Array(FRAGMENTS), 1);
+  private readonly heatRange = { start: 0, count: 0 };
+  private readonly own: { dispose(): void }[];
+  /** Added to a puff's last number while what is painted comes from outside the base. */
+  private outside = 0;
+
+  constructor(scene: THREE.Scene) {
+    this.puffs = new Sprites(scene, 'puffs', puffMaterial(), 3072, 8);
+    this.glows = new Sprites(scene, 'glows', glowMaterial(), 1024, 10);
+    const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const dark = scorchMaterial();
+    this.scorch = new Batch(scene, 'scorch', flat, dark, MARKS, { receive: false, order: 1 });
+    const b = new Mesher();
+    addFaces(b, shardFaces(rng(77), 0.5, 0.36, 0.42, 7, { depth: [0.4, 0.9], keepBottom: false }), paint([1, 1, 1], 1));
+    const shard = b.geometry();
+    this.heat.setUsage(THREE.DynamicDrawUsage);
+    shard.setAttribute('iHeat', this.heat);
+    const stone = lit(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { vmat: false, heat: true });
+    this.fragments = new Batch(scene, 'fragments', shard, stone, FRAGMENTS, { cast: false });
+    this.own = [flat, dark, shard, stone];
+  }
+
+  begin(): void {
+    for (const p of [this.puffs, this.glows, this.scorch, this.fragments]) p.begin();
+  }
+  end(): void {
+    for (const p of [this.puffs, this.glows, this.scorch, this.fragments]) p.end();
+    if (this.fragments.count > 0) uploadRange(this.heat, this.heatRange, this.fragments.count);
+  }
+
+  /** What follows comes from outside: its smoke and dust stop at the base. */
+  from(outside: boolean): void {
+    this.outside = outside ? 2 : 0;
+  }
+
+  smoke(x: number, y: number, z: number, size: number, color: Vec3, k: number, alpha: number, turn: number, seed: number, through: number): void {
+    if (alpha > 0.004) this.puffs.put(x, y, z, size, color[0] * k, color[1] * k, color[2] * k, alpha, turn, 0, seed, through + this.outside);
+  }
+  fire(x: number, y: number, z: number, size: number, r: number, g: number, b: number, alpha: number, turn: number, seed: number): void {
+    this.puffs.put(x, y, z, size, r, g, b, alpha, turn, 1, seed, this.outside);
+  }
+  disc(x: number, y: number, z: number, size: number, r: number, g: number, b: number): void {
+    this.glows.put(x, y, z, size, r, g, b, SHAPE.disc, 0, 0, 0, 0);
+  }
+  streak(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, shape: number = SHAPE.streak): void {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const dz = bz - az;
+    const len = Math.hypot(dx, dy, dz) || 1e-4;
+    this.glows.put((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, len, r, g, b, shape, dx / len, dy / len, dz / len, width);
+  }
+
+  mark(x: number, y: number, z: number, size: number, dark: number, seed: number): void {
+    if (this.scorch.count >= MARKS || dark <= 0.01) return;
+    _m.compose(_p.set(x, y + 0.03, z), _q.identity(), _s.set(size, 1, size * 0.94));
+    this.scorch.put(_m, _c.setRGB(dark, seed, 0));
+  }
+
+  /** One spark, thrown and falling: the piece of its way it covers in a twentieth of a second. */
+  spark(x: number, y: number, z: number, turn: number, out: number, up: number, age: number, life: number, floor: number, width: number, r: number, g: number, b: number): void {
+    if (age > life) return;
+    const was = Math.max(0, age - 0.05);
+    const k = 1 - age / life;
+    const far = out * age * (1 - 0.4 * (age / life));
+    const near = out * was * (1 - 0.4 * (was / life));
+    const h = (t: number): number => Math.max(floor + 0.02, y + up * t - 9 * t * t);
+    this.streak(x + Math.cos(turn) * near, h(was), z + Math.sin(turn) * near, x + Math.cos(turn) * far, h(age), z + Math.sin(turn) * far, width, r * k, g * k, b * k);
+  }
+
+  /** One fragment on its way: thrown, one bounce, then at rest until it is gone. All of it follows from seed and age. */
+  fragment(x: number, y: number, z: number, floor: number, seed: number, i: number, age: number, o: Burst, toward?: { angle: number; spread: number }): void {
+    const left = Math.min(1, (o.life - age) / 0.7);
+    if (left <= 0 || age < 0 || this.fragments.count >= FRAGMENTS) return;
+    const h = (k: number): number => hash2(i * 13 + k, seed, 91);
+    const a = toward ? toward.angle + (h(1) - 0.5) * toward.spread : h(1) * TAU;
+    const v = o.out[0] + h(2) * (o.out[1] - o.out[0]);
+    const up = o.up[0] + h(3) * (o.up[1] - o.up[0]);
+    const g = 13;
+    const size = o.size[0] + h(4) * h(4) * (o.size[1] - o.size[0]);
+    const land = (up + Math.sqrt(up * up + 2 * g * Math.max(0, y - floor))) / g;
+    let d: number;
+    let py: number;
+    let spun: number;
+    if (age < land) {
+      d = v * age;
+      py = y + up * age - 0.5 * g * age * age;
+      spun = age;
+    } else {
+      const t = age - land;
+      const up2 = 0.32 * (g * land - up);
+      const rest = (2 * up2) / g;
+      d = v * land + v * 0.4 * Math.min(t, rest);
+      py = t < rest ? floor + up2 * t - 0.5 * g * t * t : floor;
+      spun = land + Math.min(t, rest) * 0.6;
+    }
+    const spin = (h(5) - 0.5) * 22 * spun;
+    _q.setFromEuler(_e.set(spin, a + spin * 0.6, h(6) * TAU + spin * 0.8));
+    const r = (o.from ?? 0) * Math.sqrt(h(12));
+    const b = h(13) * TAU;
+    _m.compose(_p.set(x + Math.cos(a) * d + Math.cos(b) * r, py + size * 0.3, z + Math.sin(a) * d + Math.sin(b) * r), _q, _s.set(size * left, size * (0.45 + h(7) * 0.7) * left, size * (0.6 + h(8) * 0.7) * left));
+    // Hot ones cool to ash within a second.
+    this.heat.array[this.fragments.count] = h(9) < o.hot ? Math.max(0, 1 - age / (0.4 + h(10) * 0.4)) : 0;
+    const k = o.tone[0] + h(11) * (o.tone[1] - o.tone[0]);
+    this.fragments.put(_m, _c.setRGB(o.color[0] * k, o.color[1] * k, o.color[2] * k));
+  }
+
+  dispose(): void {
+    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, ...this.own]) p.dispose();
+  }
+}
+
+const _m = new THREE.Matrix4();
+const _p = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _s = new THREE.Vector3();
+const _e = new THREE.Euler();
+const _c = new THREE.Color();

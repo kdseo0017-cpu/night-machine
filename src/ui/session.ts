@@ -192,6 +192,11 @@ export class Session {
     while (!this.ended && (this.battle.records.length === raids || this.world.clock.tick === first)) this.tick();
   }
 
+  /** The game's clock as the picture sees it, between the last two ticks. */
+  get tickNow(): number {
+    return this.world.clock.tick - 1 + Math.min(1, this.owed);
+  }
+
   /** Tiles driven so far, smoothly between two ticks. */
   get ground(): number {
     return (this.goneBefore + (this.gone - this.goneBefore) * Math.min(1, this.owed)) / 1000;

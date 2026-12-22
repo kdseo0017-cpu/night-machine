@@ -456,9 +456,19 @@ function react(type: GameEvent['type'], survived: number): void {
 
 let last = performance.now();
 let looked = 0;
+/** The test tools film the game picture by picture instead of letting it run. */
+let filming = false;
+
 function frame(now: number): void {
+  if (filming) return;
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
+  step(real, now);
+  requestAnimationFrame(frame);
+}
+
+/** One picture, `real` seconds after the last one. `blind` = the game goes on, but nothing is drawn. */
+function step(real: number, now: number, blind = false): void {
   fit();
   hud.fit();
   const events = started ? session.frame(real) : [];
@@ -472,6 +482,7 @@ function frame(now: number): void {
   show.camera.keepNear(b.deck.x + b.deck.size / 2, b.deck.y + b.deck.size / 2, 26);
   controls.follow(session.board());
   show.update(session, real);
+  if (blind) return;
   const signs = signsOf(session.board(), controls);
   painter.draw(session, signs, real);
   overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
@@ -486,7 +497,6 @@ function frame(now: number): void {
   const leaving = b.travel.phase === 'moving' || b.travel.phase === 'folding';
   const warned = !sky.dark && sky.toDark <= session.sim.config.battle.era.warningHours * session.hourTicks && !leaving;
   sound.follow(Math.max(show.scene.combat, leaving ? 0.45 : 0), (b.raid !== null && !b.leverDown) || (b.raid === null && warned), session.paused || !started);
-  requestAnimationFrame(frame);
 }
 
 fit();
@@ -511,6 +521,10 @@ requestAnimationFrame(frame);
         send: (command: GameCommand) => session.send(command),
         look: (view: number, x: number, y: number) => {
           Object.assign(show.camera, { view, x: session.board().b.deck.x + x, y: session.board().b.deck.y + y });
+        },
+        film: (real: number, blind = false) => {
+          filming = true;
+          step(real, performance.now(), blind);
         },
       }
     : {}),

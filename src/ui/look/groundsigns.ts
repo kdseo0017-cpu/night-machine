@@ -30,6 +30,11 @@ const FIELD_AGE = 0.5;
 /** The camera hardly shows how high a shell flies, so its path is bent up the screen a little more. */
 export const SHELL_LIFT = 0.1;
 export const MUZZLE_H = WALL_H + 0.75;
+/** Where a mortar shell is after a share of its flight: x, height, z. */
+export function shellAt(s: { x0: number; y0: number; x: number; y: number }, u: number): [number, number, number] {
+  const arc = 4 * SHELL_PEAK * u * (1 - u);
+  return [s.x0 + (s.x - s.x0) * u, MUZZLE_H + (GROUND_Y - MUZZLE_H) * u + arc, s.y0 + (s.y - s.y0) * u - arc * SHELL_LIFT];
+}
 
 function cellMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
