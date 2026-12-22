@@ -20,7 +20,7 @@ The photo, flash and check tools use `playwright`; the sheets and the packing of
 **The dark is one heavy, matte, folded sheet that is drawn over the land.** It has a hem that lies on the ground, a wave behind the hem, folds that gather where it is held back, and creases where it lies flat. What it takes shows for a moment as a shape under it, and is then pressed flat.
 
 - A machine that drives keeps a **hole** open in it. The faster it drives, the wider the hole.
-- A machine that stands loses the hole. **The gap between hull and hem is the grace that is left**, readable without a number.
+- A machine that stands loses the hole. **The gap between hull and hem shows the grace that is left**, without a number.
 - When the grace is over the hem climbs the wall and closes over the deck like an iris, over the heart last. The base stands under the sheet as a shape, room by room, then sinks. One sees what was lost, and why: it stood still.
 - The home's light catches the folds of the hem. The light of the sky does not reach behind it. The passing gaze is a line of light that slides over the bends of the sheet as over a bent clear foil.
 
@@ -42,7 +42,7 @@ Times are seconds of the scene. Scenes 1, 3, 4 and 5 start over through a short 
 |---|---|
 | 0 | The last light: a low sun from the right, long shadows toward the side the dark comes from. The anchors are being folded (5 s in all; the scene joins in after 1.7 s). Monsters are on their way |
 | 2.0 | The hem enters at the upper left. It travels 8 tiles a second and pushes a little dust before it |
-| 3.3 – 5.2 | Monsters stop, turn to it, crouch. It passes over them, the first at 3.3 s, the last at 5.2 s (the rule allows 3 s); each is a shape that jerks under the sheet for a moment and is flat 1.3 s later |
+| 3.3 – 5.2 | Monsters stop and turn to it. It passes over them, the first at 3.3 s, the last at 5.2 s (the rule gives 3 s, counted here from the first one caught); each is a shape that jerks under the sheet for a moment and is flat at most 1.5 s later |
 | 3.3 | The machine rolls |
 | 5 – 9 | It passes round the hull: a hole stays open. The headlights shrink from 14 to about 4 tiles |
 | 9 – 12 | The front leaves at the lower right. Only the warm rooms are left |
@@ -54,7 +54,7 @@ Times are seconds of the scene. Scenes 1, 3, 4 and 5 start over through a short 
 | Time | What happens |
 |---|---|
 | 1.2 | The fuel is out: headlights and tail lights die, the machine rolls to a stop (1.6 s) |
-| 2.8 – 17.8 | 15 s of standing. The hem creeps in, slowly and then faster. The sweeps come every 3 s, at the end every second, and closer. From second 2 to second 13 the rooms go out one by one, the farthest first. The crew walks to the heart |
+| 2.8 – 17.8 | 15 s of standing. The hem closes in, quickly at first and then ever more slowly, until it touches the hull (a third of the distance is left at half time). The sweeps come every 3 s, at the end every second, and closer. From second 2 to second 13 the rooms go out one by one, the farthest first. The crew walks to the heart |
 | 17.8 | The grace is over |
 | **3a** `lost` | The hem climbs the wall and closes in 3.4 s (with the host half a second later). The heart lights the folds round the last gap and dies with it |
 | **3b** `host` | From second 11.6 of standing many small cold eyes open all round and stay still for about two and a half seconds. Then they come in from every side, bodies under the sheet, and push the hem before them over the deck. The eyes shut |
@@ -143,7 +143,7 @@ MEASURED_FLASH
 - The hole at full speed: 5.0 tiles ahead, 3.1 beside, 2.7 behind. How it closes while standing: `(1 - share)^1.45`.
 - The order and times in which rooms go out (farthest from the heart first, seconds 2 to 13) and come back (from the inside out, within 2.5 s); the heart dies with the lid.
 - The crew walks to the heart when its room goes dark.
-- Monsters stop and crouch when the front is 5 to 9 tiles away; caught ones struggle for half a second.
+- Monsters stop and turn to the front when it is 5.5 to 8.5 tiles away; caught ones struggle for a moment under the sheet.
 - The host: about 900 pairs of eyes, open at second 11.6, coming at 14.2.
 - Rhythm of the gaze: every 20 – 40 s driving, 6 – 10 s slowing, 3 s down to 1 s standing. After the loss one last pass.
 - Rolling to a stop without fuel: 1.6 s. Colours and heights of the sun at the last light and at dawn.
