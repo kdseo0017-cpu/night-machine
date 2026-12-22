@@ -10,7 +10,7 @@
 //   texA   light from the east, west, south, north
 //   texB   light from above, light from below, coverage, fire
 //   aux    motion right, motion down, height, dust share (small)
-//   heat   the temperature of the fire (small)
+//   heat   the temperature of the fire, and its light that wanders about inside the smoke (small)
 import * as THREE from 'three';
 
 const VS = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -33,9 +33,9 @@ function bytes(b64) {
 
 /** The stacks a bake is unpacked into: which of its channels go where. */
 // (name, channels, size: 1 full, 2 half, 0 small)
-const FIRE = [['texA', [0, 1, 2, 3], 1], ['texB', [4, 5, 6, 7], 1], ['aux', [8, 9, 10, 11], 0], ['heat', [12], 0]];
+const FIRE = [['texA', [0, 1, 2, 3], 1], ['texB', [4, 5, 6, 7], 1], ['aux', [8, 9, 10, 11], 0], ['heat', [12, 13], 0]];
 // a dust front has no fire: light from above and coverage in one two-channel stack, the four sides at half size
-const DUST = [['texA', [0, 1, 2, 3], 2], ['texB', [4, 6], 1], ['aux', [8, 9, 10, 10], 0]];
+const DUST = [['texA', [0, 1, 2, 3], 2], ['texB', [4, 6], 1], ['aux', [8, 9, 10, 11], 0]];
 
 /**
  * Unpack one bake. Resolves to { frames, texA, texB, aux, heat, bytes, ... } once everything is on the graphics card.

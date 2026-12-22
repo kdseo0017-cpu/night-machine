@@ -22,6 +22,7 @@
 //   that reaches surfaces is first collected as a candidate with a score (brightness x reach), then the best
 //   twelve are written. Lights of one kind are merged by whoever asks (twelve rockets in flight are ONE light at
 //   their middle, the embers of a rocket carpet are ONE light), so a salvo cannot push the rest out.
+import { hash2 } from '../core/rng.js';
 import * as THREE from 'three';
 import { shared, MAX_FLASH, MAX_CONE, MAX_ROOM } from './lit.js';
 import { TIER, ROOM, GEN, LAMPS, FLASH, SKY_EVENT } from './look.js';
@@ -63,11 +64,11 @@ export class LightRig {
     shared.uConeDecay.value = LAMPS.decay;
     const B = (this.burstLamp = new THREE.SpotLight(0xffffff, 0));
     B.castShadow = true;
-    B.shadow.mapSize.set(1024, 1024);
+    B.shadow.mapSize.set(2048, 2048); // it opens very wide: with half of this its shadow on the floors inside showed the squares of the map
     B.shadow.camera.near = 0.25;
     B.shadow.bias = -0.004;
     B.shadow.normalBias = 0.03;
-    B.shadow.radius = 2.5;
+    B.shadow.radius = 4;
     B.angle = BURST.angle; B.penumbra = BURST.penumbra; B.decay = BURST.decay;
     B.visible = false;
     scene.add(B, B.target);
@@ -147,6 +148,9 @@ export class LightRig {
   /** A transient spike of light. With flashes reduced it is cut to a third, so the picture changes less. */
   spike(k) { return this.safe ? k * 0.3 : k; }
 
+  /** Round 7: how much of a small light standing at (x, y) is left to see beside the full fire (blast.js). */
+  beside(list, x, y) { return this.blast && list.stages && list.stages.fire ? this.blast.outshine(list, x, y) : 1; }
+
   /** Ask for the burst lamp: an all-round light close to the ground at (x, y, z). The strongest request of the frame gets it. */
   burst(x, y, z, reach, color, k) {
     const q = this.burstAsk;
@@ -194,7 +198,7 @@ export class LightRig {
       F.visible = on;
       F.intensity = on ? E.far.level * (tier.sun ? SKY_EVENT.farDay : list.light.tier === 'dark' ? SKY_EVENT.farDark : SKY_EVENT.farNight) : 0;
       if (on) {
-        F.color.copy(SKY_EVENT.farWhite).lerp(E.kind === 'blast' ? SKY_EVENT.farAmber : SKY_EVENT.farWarm, E.far.warm);
+        F.color.copy(SKY_EVENT.farWhite).lerp(E.kind === 'blast' ? (list.stages && list.stages.fire ? SKY_EVENT.farAmber7 : SKY_EVENT.farAmber) : SKY_EVENT.farWarm, E.far.warm);
         if (half.x !== this.farHalf) {
           // its shadow map covers the picture; the light stands low, so the box is wide and flat
           this.farHalf = half.x;
@@ -276,7 +280,7 @@ export class LightRig {
       if (!on) { s.intensity = 0; continue; }
       const c = this.cones[i], d = c.def;
       // a searchlight that follows something close is turned down, so what it lights is always about as bright
-      const k = c.level * (d.focus ? Math.min(1, Math.max(0.1, Math.pow((c.reach - 1.5) / d.focus / 7, LAMPS.decay))) : 1);
+      const k = this.beside(list, c.x, c.z) * c.level * (d.focus ? Math.min(1, Math.max(0.1, Math.pow((c.reach - 1.5) / d.focus / 7, LAMPS.decay))) : 1);
       s.position.set(c.x, c.y, c.z);
       s.target.position.set(c.tx, c.ty, c.tz);
       s.target.updateMatrixWorld();
@@ -300,6 +304,13 @@ export class LightRig {
     for (const b of list.blasts) {
       const a = b.age;
       if (b.kind !== 'shell') continue;
+      if (list.stages && list.stages.fire) { // round 7: two uneven flames instead of one lamp in the middle, so that the lit ground is no disc; it cools to orange, not to red
+        if (a < 1.5) for (let i = 0; i < 2; i++) {
+          const w = hash2(b.id, i, 81) * 6.28, d = 0.5 + 0.9 * hash2(b.id, i, 82) + a * 0.6;
+          this.flash(b.x + Math.cos(w) * d, b.h + (i ? 0.7 : 1.5), b.y + Math.sin(w) * d, i ? 8 : 12, FLASH.shell7, (i ? 0.4 : 0.6) * (this.spike(105 * Math.exp(-a / 0.2)) + 5 * Math.max(0, 1 - a / 1.5) ** 2));
+        }
+        continue;
+      }
       if (a < 1.8) this.flash(b.x, b.h + 0.9, b.y, 11, a < 0.5 ? FLASH.blast : FLASH.ember, this.spike(120 * Math.exp(-a / 0.2)) + 6 * Math.max(0, 1 - a / 1.8) ** 2);
     }
     for (const sh of list.shells) {
@@ -315,7 +326,7 @@ export class LightRig {
       if (!tu.on || s < 0) continue;
       const ca = Math.cos(tu.aim), sa = Math.sin(tu.aim);
       if (tu.kind === 'mortar') { if (s < 0.16) this.flash(tu.x + 0.5 + ca * 0.4, WALL_H + 0.8, tu.y + 0.5 + sa * 0.4, 7, FLASH.muzzle, 30 * (1 - s / 0.16)); }
-      else if (s < 0.09) this.flash(tu.x + 0.5 + ca * 0.75, WALL_H + 0.32, tu.y + 0.5 + sa * 0.75, 5.5, FLASH.muzzle, 11 * (1 - s / 0.09));
+      else if (s < 0.09) this.flash(tu.x + 0.5 + ca * 0.75, WALL_H + 0.32, tu.y + 0.5 + sa * 0.75, 5.5, FLASH.muzzle, this.beside(list, tu.x, tu.y) * 11 * (1 - s / 0.09));
     }
     for (const o of list.otters) {
       const s = o.sinceShot;

@@ -14,8 +14,8 @@
 static std::map<std::string, float> P = {
   {"cell", 0.15f}, {"pic", 640}, {"cycles", 4}, {"seed", 1}, {"from", 0}, {"end", 0}, {"gap", 0}, {"frames", 0},
   {"wind", 22}, {"hold", 0.28f}, {"rate", 14}, {"low", 0.55f}, {"pick", 5.0f}, {"least", 3.0f}, {"deck", 0.25f}, {"drag", 0.8f},
-  {"turb", 14}, {"spin", 0.35f}, {"sigma", 1.6f}, {"thin", 0.35f}, {"fall", 0.5f}, {"tall", 3.0f}, {"cap", 1.5f}, {"rough", 1}, {"kick", 34}, {"fine", 1.4f}, {"ahead", 0.22f}, {"loose", 0.45f}, {"big", 0.6f}, {"lee", 0.22f},
-  {"handAt", 6.15f}, {"handIn", 0.16f}, {"handSpeed", 0.6f}, {"sootSigma", 2.6f}, {"sootThin", 0.45f}, {"soot", 1},
+  {"turb", 14}, {"spin", 0.35f}, {"sigma", 1.6f}, {"thin", 0.35f}, {"fall", 0.5f}, {"tall", 3.0f}, {"cap", 1.5f}, {"rough", 1}, {"kick", 34}, {"fine", 1.4f}, {"ahead", 0.22f}, {"tail", 2.4f}, {"rest", 0.08f}, {"loose", 0.45f}, {"big", 0.6f}, {"lee", 0.22f},
+  {"handAt", 6.15f}, {"handIn", 0.16f}, {"handSpeed", 0.6f}, {"sootSigma", 1.55f}, {"sootThin", 0.45f}, {"soot", 1},
 };
 static float p(const char *k) { return P.at(k); }
 
@@ -40,7 +40,8 @@ int main(int argc, char **argv) {
   const float asp = far ? 9.f / 16.f : 1.f; const int PW = (int)p("pic"), PH = (int)lroundf(PW * asp);
   const float sw = far ? 91.f : 39.f, sh = sw * asp, cx = far ? 12.f : BX, cv = (far ? 8.5f : BZ) * SIN_T - 1.0f * COS_T;
   std::vector<float> at;
-  if (far) for (float t = p("from"); t < p("end"); t += p("gap")) at.push_back(t);
+  // closest together while the front crosses the picture
+  if (far) for (float t = p("from"); t < p("end"); t += p("gap") * (t < 6.1f ? 1.f : t < 8.6f ? 0.7f : 1.3f)) at.push_back(t);
   else { float step = p("gap"); for (float t = p("from"); t < p("end"); t += step, step = std::min(0.3f, step * 1.1f)) at.push_back(t); }
   if (p("frames") > 0) at.resize(std::min(at.size(), (size_t)p("frames")));
   fprintf(stderr, "grid %d x %d x %d, %zu pictures of %d x %d\n", d.nx, d.ny, d.nz, at.size(), PW, PH);
@@ -85,9 +86,9 @@ int main(int argc, char **argv) {
     } else for (int z = 0; z < mz; z++) for (int x = 0; x < mx; x++) {
       // the dust ring falls behind the pressure wave: it starts at the rim of the fireball and slows down
       size_t c = (size_t)z * mx + x; float X = g.X(x), Z = g.Z(z), a = X - BX, b = Z - BZ, r = sqrtf(a * a + b * b) + 1e-3f; dirX[c] = a / r; dirZ[c] = b / r;
-      const float R0 = 3, R1 = 10.5f, K = 3.0f; float R = r + p_rough * ((fbm(dirX[c] * 1.7f + 5, dirZ[c] * 1.7f, 3, seed + 5, 3) - 0.5f) * 5.f + (fbm(X * 0.6f, Z * 0.6f, 9, seed + 6, 2) - 0.5f) * 2.2f);
+      const float R0 = 3, R1 = 12.f, K = 2.7f; float R = r + p_rough * ((fbm(dirX[c] * 1.7f + 5, dirZ[c] * 1.7f, 3, seed + 5, 3) - 0.5f) * 5.f + (fbm(X * 0.6f, Z * 0.6f, 9, seed + 6, 2) - 0.5f) * 2.2f);
       float left = 1 - (R - R0) / R1; if (left < 0.02f) continue;
-      when[c] = IGN - logf(std::min(1.f, left)) / K; power[c] = std::min(1.f, R1 * K * std::min(1.f, left) / p("wind")) * smooth01((r - 2.f) / 2.f);
+      when[c] = IGN - logf(std::min(1.f, left)) / K; power[c] = std::min(1.f, R1 * K * std::min(1.f, left) / p("wind")) * smooth01((r - 2.f) / 2.f) * (0.45f + 1.1f * smooth01((fbm(dirX[c] * 1.3f + 9, dirZ[c] * 1.3f, r * 0.05f, seed + 9, 2) - 0.25f) * 2.f));
       for (float q = 0.02f; q < 1; q += 0.02f) { int i = (int)((BX + a * q - x0) / cell) + 1, j = (int)((BZ + b * q - z0) / cell) + 1; if (i > 0 && j > 0 && i < mx && j < mz && in[(size_t)j * mx + i]) { power[c] = 0; break; } }
     }
   }
@@ -95,6 +96,12 @@ int main(int argc, char **argv) {
   FILE *meta = fopen((out + "/meta.jsonl").c_str(), "w");
   float t = far ? 5.2f : IGN;
   bool handed = hand.empty();
+  // the old smoke thins from its rim inward, unevenly. (px, pv) = the place on the picture, from the blast. The page does
+  // the same to the blast's own picture until this one takes over (RAG in src/view/clouds.js): keep the two alike
+  auto rag = [](float px, float pv) {
+    float a = (px + 2.3f) / 11, b = (pv + 2) / 11.5f; if (a > 0) a *= 0.85f; const float q = atan2f(b, a);
+    return 1 - 0.94f * smooth01((sqrtf(a * a + b * b) + 0.1f * sinf(3 * q + 1) + 0.08f * sinf(5 * q + 2.6f) + 0.05f * sinf(9 * q + 0.7f) - 0.55f) / 0.5f);
+  };
   // the smoke that still hangs there: read from the blast's own grid, set down on this one
   auto takeOver = [&]() {
     FILE *f = fopen(hand.c_str(), "rb"); int n[3]; float o[4]; if (!f || fread(n, 4, 3, f) != 3 || fread(o, 4, 4, f) != 4) { fprintf(stderr, "cannot read %s\n", hand.c_str()); exit(1); }
@@ -108,36 +115,42 @@ int main(int argc, char **argv) {
         for (int i = 0; i < 5; i++) v[i] += Gas::tri(q[i].d, e, X, Y, Z);
       }
       const float m = 1.f / (ss * ss * ss), mv = m * p("handSpeed"); if (g.solid[c]) return;
-      S[c] = v[0] * m; D[c] = std::min(p("cap"), D[c] + v[1] * m * 0.5f); g.u[c] += v[2] * mv; g.v[c] += v[3] * mv; g.w[c] += v[4] * mv;
+      const float left = m * rag(g.X(x) - BX, (g.Z(z) - BZ) * SIN_T - (g.Y(y) - 0.5f) * COS_T); S[c] = left * (v[0] + 0.1f * v[1]); // its own dust has gone dark with it g.u[c] += v[2] * mv; g.v[c] += v[3] * mv; g.w[c] += v[4] * mv;
     });
     handed = true; fprintf(stderr, "took over the smoke at %.3f\n", t);
   };
   size_t shot = 0; double t0 = omp_get_wtime(); int steps = 0;
   while (shot < at.size()) {
     const float dt = std::min(std::min(1 / 50.f, 2.8f * cell / std::max(1.f, g.maxv)), at[shot] - t + 1e-6f);
+    // the unevenness of a front travels with it: billows, not streaks drawn along the wind
+    const float rideX = far ? 21 * FX * t : 0, rideZ = far ? 21 * FZ * t : 0;
     // ---- the wind behind the front: strong near the ground first, then the air coasts on and slows down
     const float U0 = p("wind"), hold = p("hold"), rate = p("rate"), tall = p("tall"), low = p("low");
 #pragma omp parallel for schedule(static)
     for (int z = 1; z <= d.nz; z++) for (int x = 1; x <= d.nx; x++) {
       const size_t m = (size_t)z * mx + x; const float X = g.X(x), Z = g.Z(z), s = t - when[m], k = power[m], dx = dirX[m], dz = dirZ[m]; if (s <= 0 || s > hold * 3 || k < 0.01f) continue;
-      float push = 1 - expf(-rate * dt * expf(-s / hold)), gust = U0 * k * (0.85f + 0.3f * fbm(X * 0.4f, Z * 0.4f, t * 1.5f, seed + 31, 3));
+      float push = 1 - expf(-rate * dt * expf(-s / hold)), gust = U0 * k * (0.85f + 0.3f * fbm((X - rideX) * 0.4f, (Z - rideZ) * 0.4f, t * 1.5f, seed + 31, 3));
       for (int y = 1; y <= d.ny; y++) {
         size_t c = d.id(x, y, z); if (g.solid[c]) continue; float Y = g.Y(y), w = far ? low + (1 - low) * smooth01(Y / tall) : expf(-Y / tall * 1.2f);
         g.u[c] += (gust * dx * w - g.u[c]) * push * w; g.w[c] += (gust * dz * w - g.w[c]) * push * w;
-        if (s < 0.12f && Y < 1.8f) g.v[c] += dt * p("kick") * k * (1 - Y / 1.8f) * (0.3f + 1.9f * powf(vnoise(X * 0.7f, Z * 0.7f, t * 4, seed + 8), 1.5f)); // the front kicks the ground up
+        if (s < 0.12f && Y < 1.8f) g.v[c] += dt * p("kick") * k * (1 - Y / 1.8f) * (0.3f + 1.9f * powf(vnoise((X - rideX) * 0.7f, (Z - rideZ) * 0.7f, t * 4, seed + 8), 1.5f)); // the front kicks the ground up
       }
       // dust leaves the ground at the foot of the front, a little more here than there; behind it the ground is swept bare
       size_t e = d.id(x, 2, z); if (g.solid[e]) continue; float q = sqrtf(g.u[e] * g.u[e] + g.w[e] * g.w[e]), ln = p("loose");
-      float loose = (1 - ln + 2 * ln * smooth01((fbm(X * 0.5f, Z * 0.5f, 3, seed + 77, 3) - 0.3f) * 2.5f)) * expf(-s / p("ahead")) + 0.12f * expf(-s / 0.8f);
+      float loose = (1 - ln + 2 * ln * smooth01((fbm((X - rideX) * 0.45f, (Z - rideZ) * 0.45f, 3 + t, seed + 77, 3) - 0.3f) * 2.5f)) * expf(-s / p("ahead")) + 0.04f * expf(-s / 0.8f);
       float a = std::max(0.f, q - p("least")) * 0.05f * p("pick") * dt * loose * k;
       for (int y = 1; y <= 3; y++) { size_t c = d.id(x, y, z); D[c] = std::min(p("cap"), D[c] + a * (y == 3 ? 0.5f : 1.f)); }
     }
     {
-      const float dr = expf(-p("drag") * dt), th = expf(-p("thin") * dt), so = expf(-p("sootThin") * dt * smooth01((t - 6.8f) / 0.8f)), fl = p("fall"), tb = p("turb") * dt;
+      const float dr = expf(-p("drag") * dt), th = expf(-p("thin") * dt), so = expf(-p("sootThin") * dt * smooth01((t - 6.8f) / 0.8f)), fl = p("fall"), tb = p("turb") * dt, rest = p("rest");
       g.each([&](int x, int y, int z, size_t c) {
-        g.u[c] *= dr; g.v[c] *= dr; g.w[c] *= dr; D[c] *= th; g.v[c] -= dt * fl * D[c]; const float soot = S.n ? S[c] : 0.f; if (S.n) S[c] *= so;
+        // still air above and around the box: without it the open edges feed on their own inflow
+        const float top3 = std::max(0.f, 1 - (d.ny - y + 0.5f) * cell / (far ? 3.f : 1.2f)), rim = std::max(0.f, 1 - std::min(std::min(x, d.nx + 1 - x), std::min(z, d.nz + 1 - z)) * cell / 3.f), hush = dr * expf(-dt * (14 * top3 * top3 + 2 * rim * rim));
+        g.u[c] *= hush; g.v[c] *= hush; g.w[c] *= hush; D[c] *= th; g.v[c] -= dt * fl * D[c];
+        if (far && D[c] > rest) { float q = t - when[(size_t)z * mx + x] - 0.12f; if (q > 0) D[c] = rest + (D[c] - rest) * expf(-p("tail") * dt * smooth01(q / 0.3f)); } // what the front lets go of falls out behind it
+        const float soot = S.n ? S[c] : 0.f; if (S.n) S[c] *= so;
         float m = std::min(1.f, D[c] * 2 + soot * 1.5f); if (m < 0.03f) return;
-        float X = g.X(x), Y = g.Y(y), Z = g.Z(z), sp2 = std::min(3.f, 0.22f * (fabsf(g.u[c]) + fabsf(g.v[c]) + fabsf(g.w[c])));
+        float X = g.X(x) - rideX, Y = g.Y(y), Z = g.Z(z) - rideZ, sp2 = std::min(3.f, 0.22f * (fabsf(g.u[c]) + fabsf(g.v[c]) + fabsf(g.w[c])));
         float k = tb * m * (0.4f + 2 * sp2) * expf(-0.3f * sp2 * sp2), q = p_fine, tt = t * 1.4f, b2 = p("big"), Q = 0.45f;
         g.u[c] += k * (fbm(X * q, Y * q + tt, Z * q, seed + 201, 3) - 0.5f) * 4; g.w[c] += k * (fbm(X * q + 40, Y * q - tt, Z * q, seed + 202, 3) - 0.5f) * 4; g.v[c] += k * (fbm(X * q, Y * q + 30, Z * q + tt, seed + 203, 3) - 0.47f) * 4;
         k *= b2; g.u[c] += k * (fbm(X * Q, Y * Q + tt, Z * Q, seed + 211, 2) - 0.5f) * 4; g.w[c] += k * (fbm(X * Q + 40, Y * Q - tt, Z * Q, seed + 212, 2) - 0.5f) * 4; g.v[c] += k * (fbm(X * Q, Y * Q + 30, Z * Q + tt, seed + 213, 2) - 0.45f) * 5;
@@ -148,11 +161,11 @@ int main(int argc, char **argv) {
       for (int y = 1; y <= 10 && y <= d.ny; y++) { for (int z = 1; z <= d.nz; z++) for (int x = 1; x <= 4; x++) { float s = t - when[(size_t)z * mx + x]; if (s > 0) D[d.id(x, y, z)] = 0.5f * expf(-s / 0.35f) * fbm(g.X(x) - t * 9, g.Z(z) * 0.6f, y * 0.4f, seed + 40, 3) * (1 - y / 11.f); }
         for (int z = 1; z <= 4; z++) for (int x = 1; x <= d.nx; x++) { float s = t - when[(size_t)z * mx + x]; if (s > 0) D[d.id(x, y, z)] = 0.5f * expf(-s / 0.35f) * fbm(g.X(x) * 0.6f, t * 9, y * 0.4f, seed + 41, 3) * (1 - y / 11.f); } }
     g.div.fill(0);
-    g.project((int)p("cycles"));
+    const float left = g.project((int)p("cycles"));
     g.trace(dt);
     g.advect(D, 0); if (S.n) g.advect(S, 0); g.advect(g.u, 1); g.advect(g.v, 2); g.advect(g.w, 3);
     t += dt; steps++;
-    if (steps % 20 == 0) fprintf(stderr, "t %.3f  dt %.4f  fastest %.1f  [%.0f s, %d steps]\n", t, dt, g.maxv, omp_get_wtime() - t0, steps);
+    if (steps % 20 == 0) fprintf(stderr, "t %.3f  dt %.4f  fastest %.1f  left %.1f  [%.0f s, %d steps]\n", t, dt, g.maxv, left, omp_get_wtime() - t0, steps);
     if (!handed && t >= p("handAt") - 0.01f) takeOver();
     if (t + 1e-5f < at[shot]) continue;
     g.walls();

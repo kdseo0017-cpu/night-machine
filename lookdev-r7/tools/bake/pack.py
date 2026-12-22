@@ -11,7 +11,7 @@ Encodings (decoded in src/view/baked.js):
   alpha        v
   fire         log2(1 + 6 v) / log2(1 + 6 * 64)
   aux A        motion x, motion down (sign(v) sqrt(|v| / 30) / 2 + 0.5), height / 16, dust share
-  aux B        heat / 1.25
+  aux B        heat / 1.25, light of the fire that wanders inside the smoke: sqrt(v / 4)
 """
 import io, json, os, sys
 import numpy as np
@@ -23,7 +23,7 @@ src, name = args[0], args[1]
 here = os.path.dirname(os.path.abspath(__file__))
 OUT = opt.get('out', os.path.join(here, '..', '..', 'baked')); os.makedirs(OUT, exist_ok=True)
 AUX, Q, COLS = int(opt.get('aux', 128)), int(opt.get('q', 58)), int(opt.get('cols', 4))
-FIRE_K, FIRE_MAX, MOVE, TALL, HOT = 6.0, 64.0, 30.0, 16.0, 1.25
+FIRE_K, FIRE_MAX, MOVE, TALL, HOT, GLOW = 6.0, 64.0, 30.0, 16.0, 1.25, 4.0
 
 frames = [json.loads(l) for l in open(os.path.join(src, 'meta.jsonl'))]
 # --warp=<seconds>: play the blast at another pace than it was computed. The first quarter second after the ignition
@@ -40,7 +40,7 @@ if 'warp' in opt:
         q = f['t'] - ign
         if q > 0: f['t'] = round(ign + float(np.interp(q, tq, tp)), 4); f['pace'] = pace(q)
 W, H = frames[0]['n'], frames[0].get('m', frames[0]['n'])
-nch = 13
+nch = 14
 PW = int(opt.get('pic', W)); PH = PW * H // W
 
 
@@ -81,7 +81,7 @@ for i, f in enumerate(frames):
     if DUST:
         wt = shrink(a[6], AUX, AH) + 1e-5; lo = lambda k, w0: spread(shrink(a[k] * (a[6] + 1e-5), AUX, AH) / wt, w0)
         enc = lambda v: np.sign(v) * np.sqrt(np.minimum(np.abs(v) / MOVE, 1)) * 0.5 + 0.5
-        put(8, i, enc(lo(10, wt))); put(9, i, enc(lo(11, wt))); put(10, i, lo(9, wt) / TALL); continue
+        put(8, i, enc(lo(10, wt))); put(9, i, enc(lo(11, wt))); put(10, i, lo(9, wt) / TALL); put(11, i, lo(12, wt)); continue
     fire = np.clip(shrink(a[7], PW, PH), 0, FIRE_MAX)
     put(7, i, np.log2(1 + FIRE_K * fire) / np.log2(1 + FIRE_K * FIRE_MAX))
     wt = shrink(a[6], AUX, AH) + 1e-5
@@ -92,7 +92,7 @@ for i, f in enumerate(frames):
     # what the fire sends straight up is exactly what this picture holds; the other sides keep their computed share of it
     up = float(a[7].sum()) * (f['size'] / W) ** 2; k = up / max(f['power'][4], 1e-3) if f['power'][4] > 0.01 else 0
     f['power'] = [round(v * k, 2) for v in f['power']]
-    put(12, i, spread(shrink(a[8] * a[7], AUX, AH) / ew, ew) / HOT)
+    put(12, i, spread(shrink(a[8] * a[7], AUX, AH) / ew, ew) / HOT); put(13, i, np.sqrt(np.clip(lo(13, wt) / GLOW, 0, 1)))
 
 total = 0
 index = {'name': name, 'w': PW, 'h': PH, 'aw': AUX, 'ah': AH, 'dust': int(DUST), 'cols': COLS, 'frames': [{k: v for k, v in f.items() if k not in ('i', 'n', 'm', 'pace')} for f in frames], 'pages': []}

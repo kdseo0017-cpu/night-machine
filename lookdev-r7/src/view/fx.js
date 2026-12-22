@@ -385,18 +385,19 @@ export class Fx {
 
     // ---- blasts
     for (const b of list.blasts) {
-      const a = b.age, id = b.id, gy = b.h;
+      const a = b.age, id = b.id, gy = b.h, r7 = !!(list.stages && list.stages.fire); // round 7: no even disc, no ring
       if (b.kind !== 'shell') continue;
       // the scorch stays
       this.mark(_m.compose(_p.set(b.x, gy + 0.07, b.y), _q.identity(), _s.set(3.6, 1, 3.3)), _c.setRGB(0.8 * Math.min(1, a / 0.08) * Math.max(0, 1 - a / 40), hash2(id, 3, 9), 0));
-      if (a < 0.14) { const k = 1 - a / 0.14; this.disc(b.x, gy + 0.7, b.y, 2.2 + a * 14, 9 * k, 7 * k, 4.5 * k); }
-      if (a < 0.4) { const k = (1 - a / 0.4) ** 2; this.ring(b.x, gy + 0.3, b.y, 1.2 + a * 12, 1.6 * k, 0.9 * k, 0.4 * k); }
+      if (a < 0.14 && r7) for (let i = 0; i < 5; i++) { const k = 1 - a / 0.14, w = hash2(id, i, 83) * TAU, d = hash2(id, i, 84) * (0.9 + a * 5); this.disc(b.x + Math.cos(w) * d, gy + 0.7, b.y + Math.sin(w) * d, 0.9 + hash2(id, i, 85) * 0.9 + a * 7, 5 * k, 3.6 * k, 2.1 * k); }
+      else if (a < 0.14) { const k = 1 - a / 0.14; this.disc(b.x, gy + 0.7, b.y, 2.2 + a * 14, 9 * k, 7 * k, 4.5 * k); }
+      if (a < 0.4 && !r7) { const k = (1 - a / 0.4) ** 2; this.ring(b.x, gy + 0.3, b.y, 1.2 + a * 12, 1.6 * k, 0.9 * k, 0.4 * k); }
       if (a < 0.7) {
         // the fireball: burning gas, it carries its own light
         for (let i = 0; i < 10; i++) {
           const r = hash2(i, id, 21) * TAU, d = (0.2 + hash2(i, id, 22) * 0.8) * Math.min(1, a / 0.18) * 1.2;
           const k = (1 - a / 0.7) ** 1.5, s = 0.5 + hash2(i, id, 23) * 0.55 + a * 1.3;
-          this.fire(b.x + Math.cos(r) * d, gy + 0.45 + a * 1.5, b.y + Math.sin(r) * d, s, 3.4 * k, (1.0 + hash2(i, id, 24) * 0.7) * k, 0.2 * k, 0.9 * k, r + a * 2, i);
+          this.fire(b.x + Math.cos(r) * d, gy + 0.45 + a * 1.5, b.y + Math.sin(r) * d, s, (r7 ? 2.8 : 3.4) * k, (r7 ? 1.4 + hash2(i, id, 24) * 0.5 : 1.0 + hash2(i, id, 24) * 0.7) * k, (r7 ? 0.45 : 0.2) * k, 0.9 * k, r + a * 2, i);
         }
       }
       if (a < 0.9) {
@@ -412,7 +413,7 @@ export class Fx {
         // smoke: dark soot of its own colour, glowing only where the fire and the embers light it from below
         for (let i = 0; i < 13; i++) {
           const r = hash2(i, id, 41) * TAU, d = hash2(i, id, 42) * 1.3, k = a / 3.6, grow = 0.9 + k * 2.3;
-          this.smoke(b.x + Math.cos(r) * d * (0.5 + k) + bx * a * 0.5, gy + 0.6 + k * 2.6, b.y + Math.sin(r) * d * (0.5 + k) + k * 0.3 + bz * a * 0.5, grow, SOOT, 0.8 + hash2(i, id, 43) * 0.8, 0.62 * Math.min(1, a / 0.12) * (1 - k) ** 1.3, r + k, i + id, 1);
+          this.smoke(b.x + Math.cos(r) * d * (0.5 + k) + bx * a * 0.5, gy + 0.6 + k * 2.6, b.y + Math.sin(r) * d * (0.5 + k) + k * 0.3 + bz * a * 0.5, r7 ? grow * (0.6 + 0.6 * hash2(i, id, 44)) : grow, SOOT, r7 ? 0.25 + 1.1 * hash2(i, id, 43) ** 2 : 0.8 + hash2(i, id, 43) * 0.8, 0.62 * Math.min(1, a / 0.12) * (1 - k) ** 1.3, r + k, i + id, 1);
         }
       }
       if (a < 9) for (let i = 0; i < 44; i++) this.chunk(b.x, gy + 0.25, b.y, gy, id, i, a, BLAST_DEBRIS);

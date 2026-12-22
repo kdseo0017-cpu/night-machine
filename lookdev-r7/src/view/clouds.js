@@ -15,6 +15,9 @@ import { GROUND_Y } from './dims.js';
 import { shared, sharedUniforms, LIGHT_PARS, MAX_FLASH, MAX_CONE } from './lit.js';
 import { moment } from './baked.js';
 
+// the base the bakes were made for (tiles: x, y from .. to): the big block and the bump on its north side
+const BASE_KEEP = [[0, 1, 24, 20], [10, 0, 15, 1.5]];
+
 const TILT = (80 * Math.PI) / 180; // the camera the bakes were made for
 
 export const CLOUD_FRAME = { uDepth: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) }, uNear: { value: 1 }, uFar: { value: 200 }, uCamPos: { value: new THREE.Vector3() }, tUnder: { value: null } };
@@ -43,7 +46,7 @@ void nmGather(vec3 p) {
   nmAdd(uKeyDir, uKeyCol);
   for (int i = 0; i < ${MAX_FLASH}; i++) {
     if (i >= uGlowN) break;
-    float own = i == uOwn ? uOwnK : 1.0; // the fire's own light on its own smoke is baked (0); a dust front gets what the lamp gives the ground
+    float own = i == uOwn ? uOwnK : uOthers; // the fire's own light on its own smoke is baked (0); a dust front gets what the lamp gives the ground
     if (own <= 0.0) continue;
     vec3 v = uFlashPos[i].xyz - p; float d = max(length(v), 0.35);
     nmAdd(v / d, uFlashCol[i] * own * nmFlashAtt(d, uFlashPos[i].w));
@@ -70,12 +73,11 @@ const FRAG = /* glsl */ `
   uniform sampler2DArray tA; uniform sampler2DArray tB; uniform sampler2DArray tAux; uniform sampler2DArray tHeat;
   uniform vec4 uWinA; uniform vec4 uWinB; // window of each moment: centre, size, layer
   uniform float uAspect; // height of the window / its width
-  uniform float uTime; uniform float uGrain; uniform float uSpread; uniform float uToe;
+  uniform float uTime; uniform float uGrain; uniform float uSpread; uniform vec4 uKeep; uniform vec4 uKeepB; uniform float uToe;
   uniform vec4 uMix; // share of the second moment, seconds between the two, fire gain, heat shift
   uniform vec3 uOrigin; uniform vec3 uSoot; uniform vec3 uPale; uniform float uFade; uniform float uDense;
-  uniform vec4 uShove; // the late shock front: direction (x, z), where its line is relative to the origin (tiles), its speed; speed 0 = none
-  uniform vec3 uShoveK; // how far it throws the smoke, how fast that eases, how quickly the smoke thins
-  uniform vec3 uAmbient; uniform vec3 uKeyDir; uniform vec3 uKeyCol; uniform int uOwn; uniform float uOwnK;
+  uniform float uRag; uniform float uInner; // how much of the fire's light that wanders inside the smoke is seen
+  uniform vec3 uAmbient; uniform vec3 uKeyDir; uniform vec3 uKeyCol; uniform int uOwn; uniform float uOwnK; uniform float uOthers;
   uniform float uAfter; // seconds past the last baked moment: the dust keeps coasting
   uniform sampler2D tUnder; uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform vec3 uCamPos; uniform vec3 uCamFwd;
   ${LIGHT_PARS}
@@ -86,16 +88,16 @@ const FRAG = /* glsl */ `
   vec2 move(vec2 e) { vec2 v = e * 2.0 - 1.0; return v * abs(v) * 30.0; }
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-  void read(vec4 win, vec2 p, float dt, out vec4 a, out vec4 b, out vec4 x, out float h) {
+  void read(vec4 win, vec2 p, float dt, out vec4 a, out vec4 b, out vec4 x, out vec2 h) {
     vec2 sz = win.z * vec2(1.0, uAspect), uv = (p - win.xy) / sz + 0.5;
     vec2 m = move(texture(tAux, vec3(uv, win.w)).xy);
     uv = (p - m * dt - win.xy) / sz + 0.5;
     vec3 q = vec3(uv, win.w);
     a = texture(tA, q); x = texture(tAux, q);
     #ifdef DUST
-    vec2 o = texture(tB, q).rg; b = vec4(o.r, o.r * 0.6, o.g, 0.0); x.w = 1.0; h = 0.0;
+    vec2 o = texture(tB, q).rg; b = vec4(o.r, o.r * 0.6, o.g, 0.0); h = vec2(0.0);
     #else
-    b = texture(tB, q); h = texture(tHeat, q).r * 1.25;
+    b = texture(tB, q); h = texture(tHeat, q).rg; h = vec2(h.r * 1.25, h.g * h.g * 4.0);
     #endif
     vec2 e = step(vec2(0.0), uv) * step(uv, vec2(1.0)); float in01 = e.x * e.y;
     a *= in01; b *= in01;
@@ -107,22 +109,12 @@ const FRAG = /* glsl */ `
   }
   void main() {
     vec2 p = vP; float thin = 1.0;
-    if (uShove.w > 0.0) {
-      // the front has reached this spot: what hung here is somewhere downwind now, the higher the farther
-      vec2 g = vec2(p.x, p.y / SN); float since = (uShove.z - dot(g, uShove.xy)) / uShove.w;
-      if (since > 0.0) {
-        float w = noise(g * 0.45 + 7.0) - 0.5, far = uShoveK.x * (1.0 - exp(-since / uShoveK.y)) * (1.0 + 0.9 * w);
-        vec2 d = uShove.xy * far + vec2(noise(g * 0.8 + 31.0) - 0.5, noise(g * 0.8 + 63.0) - 0.5) * 2.2 * min(1.0, since * 2.0);
-        p -= vec2(d.x, d.y * SN);
-        thin = exp(-since * uShoveK.z) * (1.0 - 0.5 * min(1.0, since * 3.0) * noise(g * 1.3 + vec2(since)));
-      }
-    }
-    vec4 a0, b0, x0, a1, b1, x1; float h0, h1, f = uMix.x;
+    vec4 a0, b0, x0, a1, b1, x1; vec2 h0, h1; float f = uMix.x;
     read(uWinA, p, f * uMix.y + uAfter, a0, b0, x0, h0);
     read(uWinB, p, (f - 1.0) * uMix.y, a1, b1, x1, h1);
     vec4 A = mix(a0, a1, f), B = mix(b0, b1, f), X = mix(x0, x1, f);
     float fire0 = b0.w * (1.0 - f), fire1 = b1.w * f, fire = fire0 + fire1;
-    float heat = (h0 * fire0 + h1 * fire1) / max(fire, 1e-5);
+    float heat = (h0.x * fire0 + h1.x * fire1) / max(fire, 1e-5);
     float alpha = B.z;
     #ifdef DUST
     // finer streaks than the bake can hold: a grain that rides along with the baked motion, two copies taking turns
@@ -149,13 +141,28 @@ const FRAG = /* glsl */ `
     nmB += un * (0.2 * 2.2);
     vec3 lit = nmE * A.x + nmW * A.y + nmS * A.z + nmN * A.w + nmA * B.x + nmB * B.y;
     vec3 c = mix(uSoot, uPale, clamp(X.w, 0.0, 1.0)) * lit * 0.31831;
+    #ifndef DUST
+    { // RAG: the old smoke thins from its rim inward, unevenly; the late front's bake goes on from there (tools/bake/front.cpp)
+      vec2 c0 = vec2((p.x + 2.3) / 11.0, (p.y + 2.0) / 11.5); c0.x *= c0.x > 0.0 ? 0.85 : 1.0; float q0 = atan(c0.y, c0.x);
+      thin *= 1.0 - uRag * smoothstep(0.55, 1.05, length(c0) + 0.1 * sin(3.0 * q0 + 1.0) + 0.08 * sin(5.0 * q0 + 2.6) + 0.05 * sin(9.0 * q0 + 0.7));
+    }
+    #endif
     float al = 1.0 - pow(max(1.0 - alpha, 0.0), uDense * thin); // thinner smoke: the same shape, less of it
     c *= alpha > 1e-4 ? al / alpha : 1.0;
+    float veil = smoothstep(0.004, 0.035, alpha); al *= veil; c *= veil; // the last steps of the stored numbers would show as thin outlines
     // on the picture the fire gets the toe of a film: the hottest parts stay white, what the soot half hides falls back
     // to orange and dark, so the billows keep their shape inside the glare
     float show = fire * fire / (fire + uToe + 1e-4);
     c += nmHeat(clamp(heat + uMix.w + clamp(0.05 * log2((fire + 0.02) / 4.0), -0.2, 0.06), 0.0, 1.05)) * show * uMix.z * thin;
-    float k = seen * uFade;
+    #ifndef DUST
+    // the smoke lit from within: what the soot let through, strongest where little of it lies in the way
+    float inner = mix(h0.y, h1.y, f);
+    c += nmHeat(clamp(heat * 0.92 + uMix.w, 0.3, 0.8)) * inner * uInner * uMix.z * al * (0.25 + 1.5 * B.y / max(alpha, 0.05));
+    #endif
+    // nothing hangs over the base (the bakes keep clear of it; this only takes away what the filtering smears across the edge)
+    vec2 g = uOrigin.xz + vec2(p.x, p.y / SN); vec2 q = max(uKeep.xy - g, g - uKeep.zw); float out01 = smoothstep(-0.05, 0.3, max(q.x, q.y));
+    q = max(uKeepB.xy - g, g - uKeepB.zw); out01 *= smoothstep(-0.05, 0.3, max(q.x, q.y));
+    float k = seen * uFade * out01;
     gl_FragColor = vec4(c * k, al * k);
   }`;
 
@@ -168,7 +175,7 @@ export class Cloud {
       tA: own(null), tB: own(null), tAux: own(null), tHeat: own(null),
       uAspect: own(1), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),
       uOrigin: own(new THREE.Vector3()), uSoot: own(new THREE.Vector3(0.062, 0.058, 0.055)), uPale: own(new THREE.Vector3(0.4, 0.36, 0.3)),
-      uFade: own(1), uDense: own(1), uAfter: own(0), uGrain: own(0.9), uToe: own(0), uSpread: own(0.01), uShove: own(new THREE.Vector4()), uShoveK: own(new THREE.Vector3(9, 0.6, 0.8)), uOwn: own(-1), uOwnK: own(0),
+      uFade: own(1), uDense: own(1), uAfter: own(0), uGrain: own(0.9), uToe: own(0), uSpread: own(0.01), uInner: own(0), uRag: own(0), uOthers: own(1), uKeep: own(new THREE.Vector4(...BASE_KEEP[0])), uKeepB: own(new THREE.Vector4(...BASE_KEEP[1])), uOwn: own(-1), uOwnK: own(0),
     };
     const m = new THREE.ShaderMaterial({ name, defines: dust ? { DUST: 1 } : {}, uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
@@ -184,7 +191,7 @@ export class Cloud {
   }
   hide() { this.mesh.visible = false; }
   /** Show the bake as it is `t` seconds after its start, standing at (x, z) on the ground. */
-  show(x, z, t, { fade = 1, gain = 1, shift = 0, dense = 1, reach = 0 } = {}) {
+  show(x, z, t, { fade = 1, gain = 1, shift = 0, dense = 1 } = {}) {
     const F = this.bake.frames, U = this.U, M = moment(this.at, this.bake, t);
     if (fade <= 0.002 || t < 0) { this.mesh.visible = false; return M; }
     const A = F[M.a], B = F[M.b];
@@ -195,11 +202,11 @@ export class Cloud {
     const over = Math.max(0, t - F[F.length - 1].t);
     U.uAfter.value = over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0;
     U.uFade.value = fade; U.uDense.value = dense;
-    // the rectangle holds both windows (and what a gust has thrown downwind)
+    // the rectangle holds both windows
     const q = this.bake.aspect / 2;
     U.uAspect.value = this.bake.aspect;
     const x0 = Math.min(A.cx - A.size / 2, B.cx - B.size / 2), x1 = Math.max(A.cx + A.size / 2, B.cx + B.size / 2), y0 = Math.min(A.cv - A.size * q, B.cv - B.size * q), y1 = Math.max(A.cv + A.size * q, B.cv + B.size * q);
-    U.uBox.value.set(x0 - reach, y0 - reach, x1 - x0 + 2 * reach, y1 - y0 + 2 * reach);
+    U.uBox.value.set(x0, y0, x1 - x0, y1 - y0);
     return M;
   }
 }

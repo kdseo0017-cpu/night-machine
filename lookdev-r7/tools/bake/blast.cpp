@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
   // the round lands at (0, 0) of this box, at (-9.5, 10.5) on the map
   const float cell = p("cell"), SX = 25.6f, SY = 15.8f, SZ = 25.6f;
   auto cells = [&](float s) { int n = (int)lroundf(s / cell); return (n + 15) / 16 * 16; };
-  Gas g(cells(SX), cells(SY), cells(SZ), cell, -SX / 2 + 0.6f, -SZ / 2 - 0.4f);
+  Gas g(cells(SX), cells(SY), cells(SZ), cell, -15.f, -SZ / 2 - 0.4f);
   const Dim &d = g.d;
   Field T(d.n), S(d.n), F(d.n), G(d.n), D(d.n), E(d.n), ext(d.n), hot(d.n), pale(d.n), open(d.n);
   Field *all[] = {&T, &S, &F, &G, &D, &E};

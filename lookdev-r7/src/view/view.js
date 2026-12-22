@@ -118,6 +118,7 @@ export class View {
       this.half.x = (cam.right - cam.left) / 2 / zoom;
       this.half.y = (cam.top - cam.bottom) / 2 / zoom;
     }
+    this.blast.eye = { on: !!(list.stages && list.stages.cam), curve: (hero, baked, safe) => this.shock.curve(hero, baked, safe) };
     this.shock.sync(list, this.blast.bakes ? this.blast.bakes.hero : null, list.camera, this.half, Math.sin(tilt));
     const cx = list.camera.x + this.shock.dx, cz = list.camera.y + this.shock.dz; // only the picture shakes, not the page around it
     cam.position.set(cx, Math.sin(tilt) * 80, cz + Math.cos(tilt) * 80);

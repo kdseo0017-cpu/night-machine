@@ -47,22 +47,22 @@ const HEIGHT = /* glsl */ `
     vec2 g = vUv * 16.0; // tiles
     vec2 w = vec2(fb(g * 0.5, 8.0), fb(g * 0.5 + 21.0, 8.0)) - 0.5, w2 = vec2(vn(g * 3.0, 48.0), vn(g * 3.0 + 19.0, 48.0)) - 0.5;
     float broad = fb(g * 0.25 + 5.0, 4.0), dry = smoothstep(0.52, 0.68, fb(g * 0.25 + 40.0, 4.0));
-    // plates about two and a half tiles across; the pieces a layer comes off in are nearly two
-    vec4 A = plates((g + w * 0.7 + w2 * 0.12) * 0.375, 6.0, 0.95), C = plates((g + w * 0.3 + w2 * 0.12) * 0.5625 + 0.4, 9.0, 1.0);
-    float jA = A.x / 0.375, open = smoothstep(0.38, 0.78, fb(g * 0.375 + 60.0, 6.0));
+    // plates about four tiles across; the pieces a layer comes off in are nearly three
+    vec4 A = plates((g + w * 0.9 + w2 * 0.12) * 0.25, 4.0, 0.95), C = plates((g + w * 0.3 + w2 * 0.12) * 0.375 + 0.4, 6.0, 1.0);
+    float jA = A.x / 0.25, open = smoothstep(0.38, 0.78, fb(g * 0.375 + 60.0, 6.0));
     float h = 0.0;
     h += (A.y - 0.5) * 0.03 * smoothstep(0.0, 0.25, jA);                                       // plates sit a little higher or lower
-    h -= mix(0.006, 0.1, open) * (1.0 - smoothstep(0.015, 0.03 + 0.09 * open, jA));            // the joints themselves
+    h -= mix(0.004, 0.09, open) * (1.0 - smoothstep(0.015, 0.03 + 0.09 * open, jA));            // the joints themselves
     // scarps: a layer has come off piece by piece, so its edge runs along the breaks between pieces, never in a curve
-    float s = fb((g + C.zw / 0.5625) * 0.375 + 80.0, 6.0) + (C.y - 0.5) * 0.05, edge = smoothstep(0.0, 0.02, C.x);
+    float s = fb((g + C.zw / 0.375) * 0.375 + 80.0, 6.0) + (C.y - 0.5) * 0.05, edge = smoothstep(0.0, 0.02, C.x);
     h += (0.03 * step(0.56, s) + 0.02 * step(0.66, s)) * mix(0.55, 1.0, edge);
     // gullies, dragged along one direction
     vec2 q = vec2(g.x * 0.25 + g.y * 0.25, g.y * 0.75 - g.x * 0.75); float u = abs(fb(q + w * 0.8, 1e4) - 0.5); // (this one is faded out toward the seam)
     vec2 e = min(vUv, 1.0 - vUv); float rim = smoothstep(0.0, 0.12, min(e.x, e.y));
-    h -= 0.05 * (1.0 - smoothstep(0.0, 0.13, u)) * rim * (1.0 - dry);
+    h -= 0.008 * (1.0 - smoothstep(0.0, 0.13, u)) * rim * (1.0 - dry);
     // gravel in drifts, most of it where the ground is low
     float drift = smoothstep(0.54, 0.7, fb(g * 0.5 + 120.0, 8.0) + (0.5 - broad) * 0.25);
-    h += 0.2 * stones(g * 3.0 + w2, 48.0, 0.2 * drift);
+    h += 0.2 * stones(g * 3.0 + w2, 48.0, 0.15 * drift);
     h += (broad - 0.5) * 0.06;
     gl_FragColor = vec4(clamp(0.5 + h / 0.4, 0.0, 1.0), 0.0, 0.0, 1.0);
   }`;

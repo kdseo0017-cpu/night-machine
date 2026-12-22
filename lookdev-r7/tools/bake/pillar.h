@@ -49,7 +49,7 @@ struct Pillar {
   float clear(const Gas &g, int x, int y, int z, float t) const {
     float q = dist(x, y, z); if (q > 3.4f) return 1;
     float X = g.X(x) + mx, Y = g.Y(y), Z = g.Z(z) + mz, n = 0.6f * fbm(X * 0.8f + t * 0.15f, Y * 0.6f - t * 0.35f, Z * 0.8f, seed + 60, 4) + 0.4f * fbm(X * 0.28f, Y * 0.1f, Z * 0.28f + t * 0.06f, seed + 61, 2), low = 1 - smooth01((Y - 0.9f) / 0.8f);
-    n = clampf((n - 0.28f) * 2.3f, 0, 1) * (1 - 0.5f * low); // below the top of the real wall the dust may lie right against it
+    n = clampf((n - 0.28f) * 2.3f, 0, 1) * (1 - 0.25f * low); // below the top of the real wall the dust may lie right against it
     return smooth01((q - 0.05f - 0.35f * n) / (0.3f + 2.4f * n));
   }
 };
