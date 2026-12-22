@@ -109,6 +109,7 @@ Raids and the dark:
 | sensible with two drills | 61% | mostly early raids | 500 shale, 233 steel |
 
 - The sensible bot arrives with fuel for 2 hours more than needed. From the second start it lives through in 81%.
+- It has the 480 shale together about 11 hours before the warning (middle half of the games: 10 to 11; 40 games), in the last morning. Its plan, dig ore first and shale last, sets that time.
 - Changed while tuning: monsters per signal (8 to 3.5), drill price (40 to 120 steel), signal at the second start (155 to 125).
 - All losses of the sensible bot are raids, none is the dark: it always digs enough. How tight the last day feels to a person is for play to show.
 
