@@ -1087,13 +1087,13 @@ The director's answers on cooking and usable items, after a conversation with an
   - It takes over the role of the old game's rampart pulse, without a battery.
   - Rejected: an incendiary grenade (area fire is a flame turret's job); a "concussion charge" with no real root (director); a frag-free blast grenade, which was the other option; a flare that lights up the dark, because light changes no rule.
 - **Decided — it is used only from a firing step,** not through a wall (approved).
-- **Decided — the player aims it directly,** also while paused; otters never use it on their own (approved).
+- **Decided — the player aims it directly,** also while paused; otters never use it on their own (approved). *(Refined 2026-12-22: it always fires exactly where the player aims, whatever the otter's skill. See "2026-12-22 (addendum 4) — choosing the first three otters, nine jobs, what the skills do".)*
 - **Decided — an otter takes one charge from the combat rack when putting on combat gear** (approved).
 - **Proposed (ops, test values):**
   - The cone reaches 3 tiles from the wall and is 5 tiles wide at its end.
   - Everything in it is pushed back 2 tiles together and stands still for 2 s, with almost no damage. The push and the 2 s are the old rampart pulse's values. Pushed monsters come back into the mortar's reach, whose minimum range is 3 tiles.
   - One charge costs 5 chemfuel. An otter may return to the rack for another during a fight, leaving its firing step empty.
-- *Ops' note:* chemfuel needs the refinery, which comes with the second module, so the launcher is a reward for the second module.
+- *Ops' note:* chemfuel needs the refinery, which comes with the second module, so the launcher is a reward for the second module. *(Changed 2026-12-22: the refinery and the launcher each need research. See "2026-12-22 (addendum 3) — research in the MVP; first draft of generator tier 3".)*
 
 ### Damage types: physical, thermal, electromagnetic
 - **Leaning (director) —** bring the old game's three types over. If they come, thermal and electromagnetic turrets come too. *(Decided later the same day for physical and thermal damage, with new formulas. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
@@ -1237,7 +1237,7 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
 - **Decided — the player can build several drills, and drills have no upgrades (director).** Each drill in use takes one otter and its own power, which limits their number; there is no cap per module (approved).
   - Growing demand is met by better miners and more otters (director). Drill research and similar devices are not needed now; a few may be taken up later for balance.
   - *Ops' count, with the old game's skill speeds:* the refined fuel for one dark era with six modules is 1120 shale. In 8 light days of 12 working hours, one level 9 and one level 5 miner bring in about 2500. Raids and running in the light era are not counted.
-- **Decided — mining is a skill of its own (director).** In the old game it was part of construction.
+- **Decided — mining is a skill of its own (director).** In the old game it was part of construction. *(2026-12-22: the miner is a job too. See "2026-12-22 (addendum 4) — choosing the first three otters, nine jobs, what the skills do".)*
 - **Decided — work speed by skill keeps the old game's table, with a higher floor (approved):** 0.5 at level 0 instead of 0.2, 1.0 at level 5, 1.64 at level 9, 2.12 at level 12 *[for testing]*. This holds for all work.
   - *Claude's reading:* a straight line from 0.5 to 1.0 between levels 0 and 5.
   - Reason: anyone can stand in for a hurt miner.
@@ -1350,3 +1350,46 @@ Numbers marked *[for testing]* are starting values to tune by play.
 - **Proposed (ops, not answered yet) — right after the third dark era, around days 31–33:** 150 steel, 30 components, 30 polymer and 120 hours of research *[for testing]*.
 
 - Next: how the first three otters are chosen, then the dark-era warning and preparation screen, then the order in which the whole MVP is built *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 4) — choosing the first three otters, nine jobs, what the skills do
+
+The director asked for the old game's way of starting, which ops had first described wrongly. "Approved" means ops' or the outside assistant's proposal that the director accepted. Numbers marked *[for testing]* are starting values to tune by play.
+
+### The start screen
+- **Decided — the start screen works as in the old game (director).** Three otters are shown at once. The player may lock one of them and redraw the others as often as wished.
+  - Everything an otter has is shown: job, age, skills and talents. No talent is hidden for later.
+  - Rejected: ops' "pick three out of six".
+- **Decided — talents keep the old game's balance (approved)** *[for testing]*:
+  - None: learns at normal speed, up to level 6. Passion: twice as fast, up to level 9. Genius: four times as fast, up to level 12.
+  - In an ordinary job one talent is certain, and a genius comes 8% of the time. Further passions are possible in skills of level 2 and up.
+  - A raw talent always has two talents. One of them is a genius 30% of the time and both are 6% of the time.
+  - Experience per level follows the old game's last version, with no loss of unused skills.
+- **Decided — the drawback of a genius stays off the screen until it has an effect (outside assistant, approved).** The old game only reserved a place for it. It is to be designed together with personalities.
+
+### Nine jobs
+- **Decided — eight jobs and the raw talent, all equally likely (approved).** A job has a main skill at 4–6, a second skill at 2–4 and the others at 0–3 *[for testing]*.
+  - Builder: construction, then crafting.
+  - Technician: crafting, then research.
+  - Researcher: research, then medicine.
+  - Doctor: medicine, then shooting.
+  - Guard: shooting, then cooking.
+  - Cook: cooking, then farming.
+  - Farmer: farming, then mining (construction in the old game).
+  - Miner, new: mining, then construction.
+  - Raw talent: one skill at 1–2 and the others at 0–2, but with two talents.
+  - Reason: each of the eight skills is a main skill once and a second skill once.
+- **Open — the job titles on the cards.** If titles that do not fit this world are replaced, all of them are replaced together, not half (outside assistant). They are text only and can wait for the story.
+  - Proposed (ops, outside assistant): hunter → outer scout, forest ranger → border guard, poaching warden → convoy guard, camp keeper → outpost watchman, lumberjack → mushroom grower, orchard keeper → hydroponic grower, lodge keeper → supply cook. Miner titles: miner, excavator operator, blasting technician, quarry worker.
+
+### What the skills do
+- **Decided — (approved):**
+  - Crafting: workbench, smelter and refinery.
+  - Construction: building, repair and the generator's upgrades.
+  - Shooting: personal guns.
+  - Medicine: how fast an otter heals in a medical bed, and how fast bleeding is stopped.
+  - Mining, farming, cooking and research: what their names say. The collector needs no skill.
+- **Decided — the shockwave launcher always fires exactly where the player aims (outside assistant, approved).** The shooting skill may change only how strongly it pushes, never where the shot goes; by how much is open.
+  - *Ops' note:* the outside assistant also named a shorter cooldown, but the launcher has none. It is limited by its charges.
+- Note for later (outside assistant): crafting and mining carry much of the early game; see whether the first distress signals should favour those skills.
+
+- Next: the dark-era warning and preparation screen, then the order in which the whole MVP is built *[ops' proposed order]*.
