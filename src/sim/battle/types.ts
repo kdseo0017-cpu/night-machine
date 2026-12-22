@@ -263,8 +263,10 @@ export interface BattleState {
   /** Calendar ticks (midnight before day 1 = 0) at which the run began; the colony clock adds to it. */
   startTick: number;
   era: {
-    /** Ticks left until the machine is swallowed, or -1 while it moves or it is light. */
+    /** Ticks left of this stretch of standing in the dark, or -1 while the machine moves or it is light. */
     grace: number;
+    /** Ticks left for all standing in this dark era; driving gives none back. 0 in the light. */
+    credit: number;
     /** The dark has begun and has not ended. */
     dark: boolean;
     /** The player was told that the fuel will not last, and there has not been clearly enough since. */

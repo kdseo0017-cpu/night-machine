@@ -156,8 +156,12 @@ export interface BattleConfig {
     /** Hours before the dark at which the quiet notice may come, and the alarm. */
     noticeHours: number;
     warningHours: number;
-    /** Seconds the machine may stand still in the dark. */
+    /** Seconds the machine may stand still in the dark in one stretch. */
     graceSeconds: number;
+    /** Seconds it may stand still in one dark era, all stretches together. */
+    creditSeconds: number;
+    /** With too little fuel whatever it does, the machine is told to leave this many seconds before the last moment. */
+    lastCallSeconds: number;
     /** The warning that fuel will not last may come again only after there were this many hours more than needed. */
     shortAgainHours: number;
   };
@@ -375,6 +379,8 @@ export const battleNumbers: BattleConfig = {
     noticeHours: 24, // [approved]
     warningHours: 2, // [director]
     graceSeconds: 15, // [director]
+    creditSeconds: 30, // [director]
+    lastCallSeconds: 10, // [Claude, for testing]
     shortAgainHours: 2, // [Claude, for testing]
   },
   // Volumes [approved, for testing].
