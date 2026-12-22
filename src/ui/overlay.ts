@@ -63,7 +63,7 @@ export class Overlay {
     painter.tiles();
     if (flat) this.placing(ctx, board, signs, px);
 
-    this.otterSigns(ctx, painter, session, board, controls, px);
+    this.otterSigns(ctx, session, board, controls, px);
     this.arrowBelowText = false;
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
   }
@@ -215,7 +215,7 @@ export class Overlay {
 
   // ---- otters
 
-  private otterSigns(ctx: Ctx, painter: Painter, session: Session, board: Board, controls: Controls, px: number): void {
+  private otterSigns(ctx: Ctx, session: Session, board: Board, controls: Controls, px: number): void {
     const { b, d, cfg, config } = board;
     b.otters.forEach((o, i) => {
       const at = session.spot('otter', o.id);

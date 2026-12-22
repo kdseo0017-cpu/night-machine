@@ -375,24 +375,3 @@ export function addFaces(mesher: Mesher, faces: readonly Face[], P: Paint, { map
   }
   return mesher;
 }
-
-/** Adds faces with a paint per corner: `paintAt` gets the corner, the face's normal and its number. */
-export function shadeFaces(mesher: Mesher, faces: readonly Face[], paintAt: (p: Vec3, n: Vec3, face: Face) => Paint): void {
-  const c: Vec3 = [0, 0, 0];
-  let count = 0;
-  for (const f of faces) for (const p of f) { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; count++; }
-  c[0] /= count; c[1] /= count; c[2] /= count;
-  for (const f of faces) {
-    let nx = 0, ny = 0, nz = 0, mx = 0, my = 0, mz = 0;
-    for (let i = 0; i < f.length; i++) {
-      const a = f[i] as Vec3, b = f[(i + 1) % f.length] as Vec3;
-      nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]);
-      mx += a[0]; my += a[1]; mz += a[2];
-    }
-    const l = f.length, outward = nx * (mx / l - c[0]) + ny * (my / l - c[1]) + nz * (mz / l - c[2]) >= 0;
-    const long = (Math.hypot(nx, ny, nz) || 1) * (outward ? 1 : -1), n: Vec3 = [nx / long, ny / long, nz / long];
-    const pts = outward ? f : [...f].reverse();
-    const ids = pts.map((p) => mesher.v(p[0], p[1], p[2], n[0], n[1], n[2], paintAt(p, n, f)));
-    for (let i = 1; i + 1 < ids.length; i++) mesher.t(ids[0] as number, ids[i] as number, ids[i + 1] as number);
-  }
-}

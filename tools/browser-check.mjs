@@ -98,6 +98,11 @@ const clickTile = async (x, y, button = 'left') => {
   await page.mouse.click(p.x, p.y, { button });
   await settled();
 };
+/** The first of these deck tiles with no otter near it. */
+const freeOf = async (tiles) => {
+  const { deck, otters } = await battle();
+  return tiles.find(([x, y]) => otters.every((o) => Math.hypot(o.x - deck.x - x - 0.5, o.y - deck.y - y - 0.5) > 1.1)) ?? tiles[0];
+};
 /** Clicks the middle of a button with the mouse, as a person would. */
 const press = async (selector) => {
   const box = await page.locator(selector).boundingBox();
@@ -345,10 +350,12 @@ await shot('20-rack-panel');
 await wordsWhole('rack panel with its actions');
 // In a pause, so that nobody has carried it over before the plan has been looked at.
 await press('#pause');
+// Where no otter stands: a click on one is about the otter.
+const spot = await freeOf([[2, 6], [1, 6], [2, 5], [1, 5], [4, 6]]);
 await press('#info [data-move]');
-await clickTile(2, 6);
+await clickTile(...spot);
 expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
-await clickTile(2, 6);
+await clickTile(...spot);
 expect((await page.isVisible('#info [data-send*="job.cancel"]')) && (await text('#info')).includes('여기로 옮길 예정'), 'a click on the planned place opens its panel');
 await shot('24-planned-place');
 await clickTile(rack.x, rack.y);
@@ -357,8 +364,8 @@ await wordsWhole('a planned move');
 await press('#info [data-send*="job.cancel"]');
 expect((await battle()).jobs.length === 0, 'and does');
 await press('#info [data-move]');
-await clickTile(2, 6);
-await clickTile(2, 6, 'right');
+await clickTile(...spot);
+await clickTile(...spot, 'right');
 expect((await battle()).jobs.length === 0, 'the right button calls it off');
 await press('#pause');
 
