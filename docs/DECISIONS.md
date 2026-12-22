@@ -112,7 +112,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — the drill mines endlessly while anchored (no depletion).** *(Refined 2026-12-20: otters work the drill and it draws power while it runs; in the MVP it mines one thing at a time, fuel ore or materials, as the player chooses. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22: what it mines is ore or shale, the new name for "fuel ore". See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
 - **Decided — a simple dark era in the MVP.**
   - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)*
-  - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor. *(Refined later the same day: the warning lasts 2 game hours and the grace is 15 s. See the later 2026-12-19 entries.)*
+  - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor. *(Refined later the same day: the warning lasts 2 game hours and the grace is 15 s. See the later 2026-12-19 entries.)* *(Changed 2026-12-22: one dark era now has 30 s of standing in all, at most 15 s at a stretch. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
   - No raids come during the dark era.
 
 ### Checks, language, tools
@@ -168,7 +168,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - It is possible only in the short window before each dark era, not as a standing way to skip raids.
   - Turrets cannot fire while moving, so the walls take the damage, and wrecks cost 25% to fix.
   - No slowdown rule is added.
-- **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over). *(Refined 2026-12-22: if the machine still stands when the dark era begins, the game first pauses itself once. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
+- **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over). *(Refined 2026-12-22: if the machine still stands when the dark era begins, the game first pauses itself once. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)* *(Changed 2026-12-22: one dark era now has 30 s of standing in all, at most 15 s at a stretch. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
   - Reason: a misclick on "anchor" must not end the game at once.
   - A machine that stalls for lack of fuel or power also gets a tense last chance to restart while the dark closes in. *(Changed 2026-12-20: the MVP has no restart tool, so a machine out of fuel in the dark era is swallowed when the grace ends; the grace still covers a misclick on "anchor". See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 - **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days". *(2026-12-22: in the MVP they bring no new events and are the time for housework. See "2026-12-22 (addendum 6) — what happens during the dark era".)*
@@ -520,7 +520,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - *Claude's handling:* in round 3, UI means the placement preview only, since the game's screen UI is not designed yet. Each entry adds one shot of the night raid with the camera tilted to about 75°, for the camera question below.
 - Open:
   - The camera angle. A camera tilted to about 70–75° shows wall sides and otters' faces without drawing tricks, but hides a little of the tiles just behind walls.
-  - Whether and when the winning build becomes the game's renderer. Until that is decided, "graphics stay minimal (playable frames only) until a later art overhaul" stands, and round 3 stays out of the game code. *(2026-12-20: graphics go forward with Fable's entry's worker, on that entry's code; when look-dev work enters the game code is still open, so the minimal-graphics rule stands. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
+  - Whether and when the winning build becomes the game's renderer. Until that is decided, "graphics stay minimal (playable frames only) until a later art overhaul" stands, and round 3 stays out of the game code. *(2026-12-20: graphics go forward with Fable's entry's worker, on that entry's code; when look-dev work enters the game code is still open, so the minimal-graphics rule stands. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)* *(Changed 2026-12-22: graphics work is speeded up now, on branches of its own, and none reaches main before the director has seen it. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
 
 ## 2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement
 
@@ -640,7 +640,7 @@ Answers given after look-dev round 3 and question ⑥-6, and the director's art 
 - An independent code review recommended Fable's entry as the renderer's skeleton, on conditions: no new objects each frame, a resizable view instead of a fixed resolution, no silent 260-monster cap. It also suggested taking over Astra's entry's lighter bloom, placement preview shader, and mortar arc and beam shaders.
 - **Decided — graphics work goes forward with Fable's entry's worker, building on Fable's entry's code (director).** *(Changed 2026-12-22: a Claude session at xhigh effort takes the work over. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
   - Reason (director): the long-term graphics worker has to be that one.
-  - When look-dev work enters the game code is still open. Until then "graphics stay minimal (playable frames only) until a later art overhaul" stands.
+  - When look-dev work enters the game code is still open. Until then "graphics stay minimal (playable frames only) until a later art overhaul" stands. *(Changed 2026-12-22: graphics work is speeded up now, on branches of its own, and none reaches main before the director has seen it. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
 
 ### Art direction
 - **Decided — `docs/ART_DIRECTION.md` is the top-level visual grammar (director).** Look-dev briefs and all later art work follow it. The director wrote the draft with an outside assistant; v0.1 is that draft in English with the answers below and Claude's marked edits.
@@ -709,7 +709,7 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
 - *Claude's reading (from the director's words that home devices and the drill "only slow down by the ratio" when they exceed the output):* whenever home devices and the drill get less power than they draw, all of them slow by the same ratio, as turrets do, whether anchored or running; room lights dim by that same ratio. In the MVP this takes the place of v2.0's load-shedding order (system catalog Q68). *(Changed 2026-12-22: freezer racks and potatoes get their power first; only drills and working devices slow down. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
 
 ### Restart tool
-- **Decided — no restart tool in the MVP (ops' option (a)).** A machine that runs out of fuel in the dark era is swallowed when the 15-s grace ends. The grace still saves a misclick on "anchor". The director: dying looks like the right direction.
+- **Decided — no restart tool in the MVP (ops' option (a)).** A machine that runs out of fuel in the dark era is swallowed when the 15-s grace ends. The grace still saves a misclick on "anchor". The director: dying looks like the right direction. *(Changed 2026-12-22: one dark era now has 30 s of standing in all, at most 15 s at a stretch. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
   - Part of the same option: an early warning when the fuel left will not last the rest of the dark era. *Claude's handling:* the warning shows at the dark-era warning, and whenever such a shortfall appears later. *(Refined 2026-12-22: a quiet notice also comes one day before, and one line always shows the hours of fuel. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)* *(2026-12-22: a shortfall that appears during the dark era also drops the speed to 1×. See "2026-12-22 (addendum 6) — what happens during the dark era".)*
   - Rejected: (b) a locked reserve tank opened with one button; (c) an auxiliary generator that an otter starts during the grace, burning building materials at a poor rate; (d) an emergency switch that lets the heart burn materials.
   - The 2026-12-19 picture of reviving an auxiliary generator as the dark closes in is not used in the MVP.
@@ -1343,7 +1343,7 @@ Values for the MVP; numbers marked *[for testing]* are starting values to tune b
   - Each day adds output ÷ 25 + 3 per module + 2 per active otter, and 10% of what has built up fades. It starts at 30 and moves smoothly, not in one step a day *[for testing]* (approved).
   - It counts the generator's full output, not the power in use, so nobody switches lights off to be left alone.
   - Running or standing still makes no difference (director).
-  - A raid has signal ÷ 8 monsters *[for testing]*, before chance and the hidden adjustment. *Ops' count:* about 10 on day 2, 24 on day 8, 31 on day 12, 40 on day 15 and 52 on day 20 with normal growth. A base that stops growing at tier 1 with two modules and five otters levels off at 45.
+  - A raid has signal ÷ 8 monsters *[for testing]*, before chance and the hidden adjustment. *Ops' count:* about 10 on day 2, 24 on day 8, 31 on day 12, 40 on day 15 and 52 on day 20 with normal growth. A base that stops growing at tier 1 with two modules and five otters levels off at 45. *(Changed 2026-12-22: a raid now has signal ÷ 5 monsters, for testing. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
 - **Decided — the player sees the signal as a measure of how far the base has grown, like colony wealth in RimWorld (director).** It makes raids roughly predictable, but it is not a display of raid strength.
   - One number, with no daily gain or loss shown and no number of monsters beside it. *Claude's handling:* hovering names the three things it is made of and shows its course so far.
 
@@ -1437,7 +1437,7 @@ The director asked for the old game's way of starting, which ops had first descr
 - **Decided — three steps (approved):**
   1. One day before: a quiet notice, only if fuel or food falls short.
   2. Two game hours before, the length already decided: the alarm sounds, a faster game speed drops to 1×, and a large "depart" button appears.
-  3. If the machine still stands when the dark era begins, the game pauses itself once and says that it must leave within 15 s. The grace runs when the player ends the pause.
+  3. If the machine still stands when the dark era begins, the game pauses itself once and says that it must leave within 15 s. The grace runs when the player ends the pause. *(Changed 2026-12-22: one dark era now has 30 s of standing in all, at most 15 s at a stretch. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
   - Reason: a moment of looking away must not end the game.
 
 ### Departure
@@ -1483,7 +1483,7 @@ Numbers marked *[for testing]* are starting values to tune by play.
   5. Polish: saves, guidance, sound, difficulty, 30-day runs.
   - Reason: digging, holding out and running from the dark is the frame of the game. If that is not fun, the rest cannot save it.
   - Rejected: the otters' day first (option (b)).
-- **Proposed (ops, not answered yet) — the look-dev work enters the game after build 2,** when most of the furniture and devices on screen are settled.
+- **Proposed (ops, not answered yet) — the look-dev work enters the game after build 2,** when most of the furniture and devices on screen are settled. *(Changed 2026-12-22: ops' proposal is replaced; graphics work is speeded up now, on branches of its own, and none reaches main before the director has seen it. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
 
 ### Build 1
 - **Decided — what goes in (director):**
@@ -1567,13 +1567,45 @@ Numbers marked *[for testing]* are starting values to tune by play.
 
 - Next: the director plays build 1.
 
-## 2026-12-22 (addendum 10) — after playing build 1
+## 2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead
 
-### Stopping in the dark
-- **Decided — one dark era gives a credit of 30 s of standing in all; 15 s in one stretch lose the run (director).** Driving does not refill the credit. This replaces the 15 s that were full again after every start.
-  - Reason: in a campaign this long, a rule that always kills for lack of material would be harsh. Rejected: ops' proposal of five minutes, as too long.
-  - *Direction, not for now:* later something that cannot be held off, such as an army of monsters, is to give the death a reason in the world.
+The director played build 1 for one whole dark-era cycle and answered ops' questions. "Approved" means ops' proposal that the director accepted. Numbers marked *[for testing]* are starting values to tune by play.
 
-### Clicking things and otters
-- **Decided — moving is not a tool in the bar (director).** A click on a thing shows what can be done with it: take down, move, and what that thing itself can do. After "move" the next click is the new place.
-- **Decided — an otter that is not armed is not sent about by clicking the ground (director).** A click on it opens a window about it. Only an armed one goes where the player clicks.
+### What the play showed
+- Six raids (14 to 29 monsters) were all beaten. The machine then ran dry at 23:24 in the dark and was swallowed about 4 s before the light returned.
+- *Ops' note:* the cause was build 1's own advice. It told the player to depart as soon as the warning came, almost two game hours early, and 17 shale were burned before the dark began. The advice, and the fuel amount it names, are being corrected in build 1.
+- *Ops' count from the record:* with three otters, 54–70% of the working day went without work, and one drill was manned half of the time.
+
+### The dark era
+- **Decided — one dark era has a standing credit of 30 s in all, and 15 s of standing at a stretch is the end (director).** It replaces a fresh 15 s at every stop, which let a player rest again and again. Ops had proposed 15 s that fill up again over about five minutes of driving; the director found that too long.
+- **Leaning (director) — why standing still kills gets a cause later:** something like a host of monsters nobody can withstand appears.
+
+### Raids
+- A raid has signal ÷ 5 monsters *[Claude, for testing]*. It was ÷ 8 on paper and ÷ 3.5 in the first version of build 1.
+
+### Stock targets
+- **Decided — the whole base has one target per product, shared by every machine that makes it (ops' recommendation, director).** It is not set machine by machine.
+- **Decided — "keep this many in stock" is the way to order; "do it N times" and "go on for ever" are left out unless there is a good reason for them (director).** The director hardly used them in RimWorld.
+- Three additions the director brought from an outside assistant, which ops judges sound. *Claude's reading:* they go in for testing.
+  - Work starts again at a share of the target, not at a fixed difference: 80% *[for testing]*, so 150 → 120 and 40 → 32.
+  - Raising the target starts work at once, without waiting for the restart line. An order by hand does the same.
+  - A "no limit" switch stands beside the number, for "turn all ore into steel".
+
+### Handling
+- **Decided — moving a thing is ordered in the window that opens when it is clicked, and is no longer a button of the bottom bar (director).** The screen stays close to no permanent buttons.
+- **Decided — an otter without combat gear is not moved by a left click (director).** Clicking it opens its panel. How single jobs are ordered by hand is open, see below.
+- **Decided — otters standing idle must be solved within the MVP (director).** How is open, see below.
+
+### Graphics
+- Look-dev round 7 closes: on the reference notebook it runs at 60 frames on average with everything on, 56 in the slowest 1%.
+- **Decided — the shockwave and the thermobaric blast are good enough for the MVP as they are (director).**
+- **Decided — graphics work is speeded up now (director).** *Claude's reading:* this replaces ops' proposal to bring the look into the game only after build 2. Four works start on branches of their own, and none reaches main before the director has seen it: the look in the real game (`claude/game-look`); a full kit of furniture, devices, otters and the basic monster (`claude/look-kit`); the moments of the dark era (`claude/lookdev-dark`); build 2 (`claude/build-2`).
+
+### Proposed (ops, not answered yet; the director reads them next)
+  1. Drill: automatic, shale only or ore only. Automatic digs whatever is further below its target, with ore counted as the steel it becomes. When fuel for the dark era is short: only warn (recommended), or dig shale first by itself.
+  2. Orders by hand: "let … do this first" in the window of a thing, and a right click with an otter selected.
+  3. Repair by itself without the "repair all" button, and a switch "rebuild what was destroyed".
+  4. No gauge for leisure. 19 to 22 becomes real free time, and about two hours of it give a little mood; overwork loses it.
+  5. Firing steps as a layer that runs along the inside of the outer wall. The director expects steps to line the whole wall anyway and wants that to look like the natural design. Both ways are drawn in `claude/look-kit`.
+
+- Next: the director's answers to the five points, then build 1 with its corrections is played again.
