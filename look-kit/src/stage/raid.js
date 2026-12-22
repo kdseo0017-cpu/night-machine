@@ -174,16 +174,17 @@ export class RaidScene extends Living {
     for (const m of this.dead) { if (m.since < GONE) props.put('monster', m); }
     for (const s of this.shots) fx.tracer(s.a, s.b, s.s, s.big);
     for (const s of this.shells) fx.burst(s.x, GROUND_Y, s.z, s.id, s.a);
-    // searchlights: the four guns nearest to something to shoot at
-    let lamps = 0;
-    for (const g of this.guns) if (g.id === 'turret' && g.wake > 0.3 && g.mode === 'on' && g.hurt !== 'wreck' && lamps < 4 && g.target) { const e = eye(g); view.lights.cone(e[0], e[1] + 0.3, e[2], g.target.x, GROUND_Y + 0.2, g.target.z, 'search', g.wake * 0.9); lamps++; }
+    // searchlights: four guns; each lights the way its gun looks, far out over the crowd, and sways a little.
+    // By day nobody would see them, and two of them throw shadows, so they stay off.
+    let lamps = this.o.day ? 4 : 0;
+    for (const g of this.guns) if (g.id === 'turret' && g.wake > 0.3 && g.mode === 'on' && g.hurt !== 'wreck' && lamps < 4 && g.target) { const e = eye(g); const a = g.aim + 0.1 * Math.sin(t * 0.9 + g.n * 2), d = 6.6 + 0.8 * Math.sin(t * 0.6 + g.n); view.lights.cone(e[0], e[1] + 0.3, e[2], e[0] + Math.cos(a) * d, GROUND_Y + 0.2, e[2] + Math.sin(a) * d, 'search', g.wake); lamps++; }
     // home light off, emergency light on: one room after another, the farthest first, the heart last
     const order = [...base.rooms].sort((a, b) => b.dist - a.dist);
     order.forEach((r, i) => { const at = PULL + 0.35 + (i / Math.max(1, order.length - 1)) * 1.65, off = smooth((t - at) / 0.28), back = smooth((t - UPAGAIN - 0.4 - (order.length - 1 - i) * 0.5) / 0.6); r.warm = Math.max(1 - off, back) * (r.name === 'bedroom' && t < PULL ? 0.2 : 1); r.emergency = off * (1 - back) * smooth((t - at - 0.1) / 0.5); });
     base.sync({ time: t, anchor: 1, cable: t < UPAGAIN ? clamp01((t - PULL - 0.2) / 1.6) : 0 });
     props.draw(fx, t);
     this.monsters = this.mon.length;
-    return { time: t, tier: TIER.night, home: 1, power: down, gen: 1, ground: true, pods: base.pods, lift: base.lift, bounds: base.bounds, offset: OFFSET, dir: UP, rooms: base.rooms };
+    return { time: t, tier: this.o.day ? TIER.day : TIER.night, home: 1, power: down, gen: 1, ground: true, pods: base.pods, lift: base.lift, bounds: base.bounds, offset: OFFSET, dir: UP, rooms: base.rooms };
   }
-  caption() { const t = this.t; return t < PULL ? '밤, 습격 직전' : t < 5 ? '레버 내림: 집이 어두워지고 포탑이 깸' : t < UPAGAIN ? `습격 중 · 괴물 ${this.mon.length}` : '레버 올림: 집이 돌아옴'; }
+  caption() { const t = this.t; return t < PULL ? `${this.o.day ? '낮' : '밤'}, 습격 직전` : t < 5 ? '레버 내림: 집이 어두워지고 포탑이 깸' : t < UPAGAIN ? `습격 중 · 괴물 ${this.mon.length}` : '레버 올림: 집이 돌아옴'; }
 }

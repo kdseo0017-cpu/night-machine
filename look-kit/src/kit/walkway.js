@@ -9,9 +9,9 @@ import { P } from './common.js';
 import { STEP_H } from '../view/dims.js';
 
 const KERB = 0.13, H = STEP_H;
-// the stone of the wall, a little darker and warmer, so that it clearly belongs to the wall and clearly lies lower
-const s = (k, r = 0.78) => { const c = lin('#9c9c9a'); return { c: [c[0] * k, c[1] * k, c[2] * k], r, m: 0, g: 0, t: 0 }; };
-const SLAB = s(1), SLAB_B = s(0.93), SIDE = s(0.7), FOOT = s(0.4), CAP = tone(P.steel, 1.05), CAP_SIDE = P.steelD;
+// the blocks of the outer wall, a shade darker, laid lower: same stone, same bevel, same black joints
+const s = (k, r = 0.78) => { const c = lin('#9ba1a8'); return { c: [c[0] * k, c[1] * k, c[2] * k], r, m: 0, g: 0, t: 0 }; };
+const SLAB = s(0.8), SLAB_B = s(0.75), SIDE = s(0.12), CAP = tone(P.steel, 0.8), CAP_SIDE = P.steelD;
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // e, s, w, n
 
 export function build({ cells = [[0, 0]], isWall = (x, y) => y < 0 } = {}) {
@@ -25,13 +25,13 @@ export function build({ cells = [[0, 0]], isWall = (x, y) => y < 0 } = {}) {
     const lim = [0.5, 0.5, 0.5, 0.5].map((v, i) => (stair[i] ? 0.5 - 0.3 : side[i] === 'open' ? 0.5 - 0.02 : 0.5));
     const x1 = -lim[2], x2 = lim[0], z1 = -lim[3], z2 = lim[1];
     m.at(x0, 0, z0, 0, () => {
-      m.box((x1 + x2) / 2, (H - 0.05) / 2, (z1 + z2) / 2, x2 - x1, H - 0.05, z2 - z1, SIDE, { bevel: 0, side: SIDE });
-      // two paving slabs a tile, across the run, joints in step with the joints of the wall
-      const horiz = along === 1 || along < 0, a0 = horiz ? x1 : z1, a1 = horiz ? x2 : z2, n = a1 - a0 > 0.8 ? 2 : 1;
+      m.box((x1 + x2) / 2, (H - 0.12) / 2, (z1 + z2) / 2, x2 - x1, H - 0.12, z2 - z1, SIDE, { bevel: 0, side: SIDE });
+      // one thick block a tile, joints in step with the joints of the wall
+      const horiz = along === 1 || along < 0, a0 = horiz ? x1 : z1, a1 = horiz ? x2 : z2, n = 1;
       const b0 = (horiz ? z1 : x1) + (side[horiz ? 3 : 2] === 'open' && !stair[horiz ? 3 : 2] ? KERB : 0), b1 = (horiz ? z2 : x2) - (side[horiz ? 1 : 0] === 'open' && !stair[horiz ? 1 : 0] ? KERB : 0);
       for (let i = 0; i < n; i++) {
-        const p0 = a0 + ((a1 - a0) * i) / n + 0.018, p1 = a0 + ((a1 - a0) * (i + 1)) / n - 0.018, c = (p0 + p1) / 2, w = p1 - p0, d = (b0 + b1) / 2, e = b1 - b0 - 0.03;
-        m.box(horiz ? c : d, H - 0.05, horiz ? d : c, horiz ? w : e, 0.1, horiz ? e : w, (cx + cy + i) % 2 ? SLAB : SLAB_B, { bevel: 0.03 });
+        const p0 = a0 + ((a1 - a0) * i) / n + 0.022, p1 = a0 + ((a1 - a0) * (i + 1)) / n - 0.022, c = (p0 + p1) / 2, w = p1 - p0, d = (b0 + b1) / 2, e = b1 - b0 - 0.03;
+        m.box(horiz ? c : d, H - 0.1, horiz ? d : c, horiz ? w : e, 0.2, horiz ? e : w, (cx + cy) % 2 ? SLAB : SLAB_B, { bevel: 0.06 });
       }
       for (let i = 0; i < 4; i++) {
         const [dx, dz] = DIRS[i], along2 = dx !== 0;
@@ -40,7 +40,6 @@ export function build({ cells = [[0, 0]], isWall = (x, y) => y < 0 } = {}) {
           const l0 = along2 ? z1 : x1, l1 = along2 ? z2 : x2, c = (l0 + l1) / 2, w = l1 - l0, k = lim[i] - KERB / 2 + 0.01;
           m.box(along2 ? dx * k : c, H - 0.03, along2 ? c : dz * k, along2 ? KERB : w - 0.012, 0.16, along2 ? w - 0.012 : KERB, CAP_SIDE, { top: CAP, bevel: 0.035 });
           for (const e of [l0 + 0.06, l1 - 0.06]) m.box(along2 ? dx * (lim[i] - 0.02) : e, (H - 0.1) / 2, along2 ? e : dz * (lim[i] - 0.02), along2 ? 0.1 : 0.12, H - 0.1, along2 ? 0.12 : 0.1, s(0.8), { bevel: 0.02 });
-          for (const e of [l0 + 0.14, l1 - 0.14]) m.box(along2 ? dx * k : e, H + 0.054, along2 ? e : dz * k, along2 ? 0.07 : 0.12, 0.012, along2 ? 0.12 : 0.07, P.yellow, { bevel: 0 });
         }
         if (stair[i]) {
           // two treads down to the deck, inside the tile

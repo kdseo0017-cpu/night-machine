@@ -2,6 +2,7 @@
 //   ?scene=show|home|raid|steps|drive   &thing=<menu entry of the showroom>   &light=day|dusk|night|alarm
 //   &t=12       frozen picture at second 12 (the page then has no buttons unless &ui=1)
 //   &step=a|b|both   firing steps: one layer, single pieces, half and half      &tier=2 heart generator of tier 2
+//   &night=1 (drive, steps)   &day=1 (attack)
 //   &zoom=2  &x=9 &y=4.5  &tilt=80   camera      &safe=1 less flashing      &ss=2 double resolution      &q=low
 import { View } from './view/view.js';
 import { HomeScene, StepScene } from './stage/living.js';
@@ -17,7 +18,7 @@ const q = new URLSearchParams(location.search), num = (k) => (q.has(k) && Number
 const SCENES = { show: ['1 전시실', ShowScene], home: ['2 살아 있는 기지', HomeScene], raid: ['3 습격', RaidScene], steps: ['4 발판 두 안', StepScene], drive: ['주행', DriveScene] };
 const opt = {
   scene: SCENES[q.get('scene')] ? q.get('scene') : 'home', thing: NAME[q.get('thing')] ? q.get('thing') : 'otterLooks', light: q.get('light') || 'day', step: ['a', 'b', 'both'].includes(q.get('step')) ? q.get('step') : null,
-  t: num('t'), tier: num('tier') === 2 ? 2 : 1, zoom: num('zoom'), x: num('x'), y: num('y'), tilt: num('tilt') ?? 80, safe: q.get('safe') === '1', ss: num('ss') || 1, q: q.get('q') === 'low' ? 'low' : 'high', night: q.get('night') === '1', slow: 1, numbers: q.get('numbers') === '1',
+  t: num('t'), tier: num('tier') === 2 ? 2 : 1, zoom: num('zoom'), x: num('x'), y: num('y'), tilt: num('tilt') ?? 80, safe: q.get('safe') === '1', ss: num('ss') || 1, q: q.get('q') === 'low' ? 'low' : 'high', night: q.get('night') === '1', day: q.get('day') === '1', slow: 1, numbers: q.get('numbers') === '1',
 };
 const frozen = opt.t !== null;
 window.addEventListener('error', (e) => { $('err').textContent = String(e.message); });
@@ -43,7 +44,7 @@ function frameCamera() {
 function open(id = opt.scene) {
   if (scene) scene.dispose();
   opt.scene = id;
-  scene = new SCENES[id][1](view, { step: opt.step || (id === 'steps' ? 'both' : 'a'), tier: opt.tier, night: opt.night, light: opt.light, thing: opt.thing });
+  scene = new SCENES[id][1](view, { step: opt.step || (id === 'steps' ? 'both' : 'a'), tier: opt.tier, night: opt.night, day: opt.day, light: opt.light, thing: opt.thing });
   clock = scene.start;
   frameCamera();
 }
@@ -83,7 +84,7 @@ function buttons() {
     gap();
   }
   if (opt.scene === 'home') { for (const [t, w] of [[6, '낮'], [30, '저녁'], [44, '밤']]) button(bar, `${w}으로`.replace('저녁으로', '저녁으로'), false, () => { clock = t; }); gap(); }
-  if (opt.scene === 'raid') { button(bar, '처음부터', false, () => { clock = 0; }); button(bar, '한창 싸울 때로', false, () => { clock = 14; }); gap(); }
+  if (opt.scene === 'raid') { button(bar, '처음부터', false, () => { clock = 0; }); button(bar, '한창 싸울 때로', false, () => { clock = 14; }); button(bar, opt.day ? '밤 습격으로' : '낮 습격으로', false, () => { opt.day = !opt.day; scene.o.day = opt.day; }); gap(); }
   if (opt.scene === 'drive') { button(bar, opt.night ? '낮으로' : '밤으로', false, () => { opt.night = !opt.night; scene.o.night = opt.night; }); gap(); }
   if (opt.scene === 'steps') {
     const set = (k) => () => { opt.step = k; scene.setStep(k); };
