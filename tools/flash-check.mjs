@@ -17,6 +17,7 @@
  * usage: node tools/build.mjs game && node tools/flash-check.mjs [monsters=60] [seconds=16] [--day] [--calm] [--from=0]
  *          the busy night raid of the speed measurement, with the mortar; --calm = flashes reduced; --day = at noon
  *        --slot=<file>   a saved game instead    --lever=<s>  pulls the lever after so many seconds
+ *        --speed=3       the game at 3, 6 or 12 times its speed
  *        --page=<file>   the built page (default dist/night-machine.html)
  *        --jobs=3        browsers side by side: the time is cut into parts that overlap by a second
  */
@@ -34,6 +35,7 @@ const CALM = args.includes('--calm');
 const HOUR = args.includes('--day') ? 12 : 21;
 const JOBS = +flag('jobs', 3);
 const FROM = +flag('from', 0);
+const SPEED = +flag('speed', 1);
 const PAGE = resolve(root, flag('page', 'dist/night-machine.html'));
 const FPS = 30, FPS_B = 60;
 const W = 480, H = 270, CELL = 10, CW = W / CELL, CH = H / CELL; // 48 x 27 cells
@@ -263,6 +265,8 @@ const parts = await Promise.all(browsers.map(async (browser, k) => {
   while (frames.length < n) {
     const at = from + frames.length / FPS_B;
     if (lever >= at && lever < at + 0.25) await page.evaluate(() => nightMachine.send({ type: 'lever.set', down: true }));
+    // The game drops to normal speed by itself at some moments: whoever wants it fast presses again.
+    if (SPEED > 1) await page.evaluate((x) => document.querySelector(`[data-speed="${x}"]`).click(), SPEED);
     const [w, h, more] = await page.evaluate(sample, [Math.min(15, n - frames.length), FINE, at]);
     if (w !== W || h !== H) throw new Error(`the canvas is ${w}x${h}, not ${W}x${H}`);
     frames.push(...more);
