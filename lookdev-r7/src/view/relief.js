@@ -22,13 +22,13 @@ const HEIGHT = /* glsl */ `
   float vn(vec2 p, float n) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(h1(mod(i, n)), h1(mod(i + vec2(1, 0), n)), f.x), mix(h1(mod(i + vec2(0, 1), n)), h1(mod(i + 1.0, n)), f.x), f.y); }
   float fb(vec2 p, float n) { return vn(p, n) * 0.55 + vn(p * 2.0 + 3.0, n * 2.0) * 0.28 + vn(p * 4.0 + 7.0, n * 4.0) * 0.17; }
-  // distance to the nearest joint between two plates (x), a number for the plate (y)
-  vec2 plates(vec2 p, float n, float keep) {
+  // distance to the nearest joint between two plates (x), a number for the plate (y), the way to its middle (z, w)
+  vec4 plates(vec2 p, float n, float keep) {
     vec2 i = floor(p), f = fract(p), mr = vec2(0.0), mg = vec2(0.0); float md = 9.0;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + 0.5 + (h2(mod(i + g, n)) - 0.5) * keep - f; float d = dot(r, r); if (d < md) { md = d; mr = r; mg = g; } }
     md = 9.0;
     for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 g = mg + vec2(x, y), r = g + 0.5 + (h2(mod(i + g, n)) - 0.5) * keep - f; vec2 q = r - mr; if (dot(q, q) > 1e-4) md = min(md, dot(0.5 * (mr + r), normalize(q))); }
-    return vec2(md, h1(mod(i + mg, n) + 11.0));
+    return vec4(md, h1(mod(i + mg, n) + 11.0), mr);
   }
   // one stone per cell at most: a flat-topped lump with straight sides
   float stones(vec2 p, float n, float share) {
@@ -46,20 +46,20 @@ const HEIGHT = /* glsl */ `
     vec2 w = vec2(fb(g * 0.5, 8.0), fb(g * 0.5 + 21.0, 8.0)) - 0.5, w2 = vec2(vn(g * 3.0, 48.0), vn(g * 3.0 + 19.0, 48.0)) - 0.5;
     float broad = fb(g * 0.25 + 5.0, 4.0), dry = smoothstep(0.52, 0.68, fb(g * 0.25 + 40.0, 4.0));
     // big plates about two and a half tiles across, small ones inside the dry patches
-    vec2 A = plates((g + w * 1.3 + w2 * 0.1) * 0.375, 6.0, 0.95), B = plates((g + w * 0.8 + w2 * 0.08) * 1.0, 16.0, 0.95);
+    vec4 A = plates((g + w * 0.7 + w2 * 0.12) * 0.375, 6.0, 0.95), B = plates((g + w * 0.4 + w2 * 0.1) * 1.0, 16.0, 0.95), C = plates((g + w * 0.3 + w2 * 0.12) * 1.5 + 0.4, 24.0, 1.0);
     float jA = A.x / 0.375, open = smoothstep(0.38, 0.78, fb(g * 0.375 + 60.0, 6.0));
     float h = 0.0;
     h += (A.y - 0.5) * 0.03 * smoothstep(0.0, 0.25, jA);                                       // plates sit a little higher or lower
     h -= mix(0.006, 0.1, open) * (1.0 - smoothstep(0.015, 0.03 + 0.09 * open, jA));            // the joints themselves
     h -= 0.035 * dry * (1.0 - smoothstep(0.012, 0.06, B.x)) * step(0.25, B.y);
     h += 0.018 * dry * (B.y - 0.5);
-    // scarps: the edge of a layer that came off
-    float s = fb(g * 0.375 + 80.0 + w2 * 0.1, 6.0) + w2.x * 0.05;
-    h += 0.05 * smoothstep(0.50, 0.515, s) + 0.035 * smoothstep(0.60, 0.61, s);
+    // scarps: a layer has come off piece by piece, so its edge runs along the breaks between pieces, never in a curve
+    float s = fb((g + C.zw / 1.5) * 0.375 + 80.0, 6.0) + (C.y - 0.5) * 0.05, edge = smoothstep(0.0, 0.035, C.x);
+    h += (0.045 * step(0.51, s) + 0.035 * step(0.6, s)) * mix(0.55, 1.0, edge) + (C.y - 0.5) * 0.012 * step(0.51, s);
     // gullies, dragged along one direction
     vec2 q = vec2(g.x * 0.25 + g.y * 0.25, g.y * 0.75 - g.x * 0.75); float u = abs(fb(q + w * 0.8, 1e4) - 0.5); // (this one is faded out toward the seam)
     vec2 e = min(vUv, 1.0 - vUv); float rim = smoothstep(0.0, 0.12, min(e.x, e.y));
-    h -= 0.045 * (1.0 - smoothstep(0.0, 0.07, u)) * rim * (1.0 - dry);
+    h -= 0.05 * (1.0 - smoothstep(0.0, 0.13, u)) * rim * (1.0 - dry);
     // gravel in drifts, most of it where the ground is low
     float drift = smoothstep(0.54, 0.7, fb(g * 0.5 + 120.0, 8.0) + (0.5 - broad) * 0.25);
     h += 0.26 * stones(g * 3.0 + w2, 48.0, 0.42 * drift) + 0.3 * stones(g * 1.5 + 3.0, 24.0, 0.34 * drift + 0.03) + 0.36 * stones(g * 0.8125 + 5.0, 13.0, 0.1 * drift + 0.03);

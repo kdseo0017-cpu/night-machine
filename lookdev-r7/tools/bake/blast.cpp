@@ -27,7 +27,7 @@ int main(int argc, char **argv) {
   for (int i = 2; i < argc; i++) { std::string s = argv[i]; size_t e = s.find('='); if (e == std::string::npos || !P.count(s.substr(0, e))) { fprintf(stderr, "unknown value %s\n", argv[i]); return 1; } P[s.substr(0, e)] = atof(s.c_str() + e + 1); }
   mkdir(out.c_str(), 0755);
   // the round lands at (0, 0); the west wall of the base stands from x = 9.5 on (world x = blast x + 9.5)
-  const float cell = p("cell"), SX = 23.04f, SY = 15.36f, SZ = 23.04f;
+  const float cell = p("cell"), SX = 25.6f, SY = 15.8f, SZ = 25.6f;
   auto cells = [&](float s) { int n = (int)lroundf(s / cell); return (n + 15) / 16 * 16; };
   Gas g(cells(SX), cells(SY), cells(SZ), cell, -SX / 2 + 0.6f, -SZ / 2 - 0.4f);
   const Dim &d = g.d;
@@ -148,6 +148,11 @@ int main(int argc, char **argv) {
         float X = g.X(x), Y = g.Y(y), Z = g.Z(z), sp2 = std::min(3.f, 0.25f * (fabsf(g.u[c]) + fabsf(g.v[c]) + fabsf(g.w[c])));
         float k = tb * m * (1 + 2 * sp2) * expf(-0.5f * sp2 * sp2), q = 1.15f, tt = t * 1.7f;
         g.u[c] += k * (fbm(X * q, Y * q + tt, Z * q, seed + 201, 4) - 0.5f) * 4; g.w[c] += k * (fbm(X * q + 40, Y * q - tt, Z * q, seed + 202, 4) - 0.5f) * 4; g.v[c] += k * (fbm(X * q, Y * q + 30, Z * q + tt, seed + 203, 4) - 0.5f) * 4;
+      });
+      // the sides of the box: smoke that gets there thins out softly instead of being cut off along a straight line
+      g.each([&](int x, int, int z, size_t c) {
+        float a = std::min(std::min(x, d.nx + 1 - x), std::min(z, d.nz + 1 - z)) * cell; if (a > 3.2f) return;
+        float k = expf(-6 * (1 - a / 3.2f) * (1 - a / 3.2f) * dt); S[c] *= k; D[c] *= k; T[c] *= k; G[c] *= k; F[c] *= k;
       });
       const float sp = p("spin") * 6;
       g.confine(dt, [&](size_t c) { float m = T[c] + 0.6f * S[c] + F[c] + D[c]; return sp * (m > 1 ? 1.f : m); });

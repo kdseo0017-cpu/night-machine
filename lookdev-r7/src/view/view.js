@@ -247,6 +247,7 @@ export class View {
       cones: this.rig.coneN,
       monsters: this.actors.monsters,
       msaa: this.post.samples,
+      bakedMB: this.blast.bakes ? Math.round(Object.values(this.blast.bakes).reduce((n, b) => n + b.bytes, 0) / 104857.6) / 10 : 0, // graphics memory of the baked pictures
       warnings: Batch.warnings.slice(),
     };
   }

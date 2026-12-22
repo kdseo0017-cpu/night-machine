@@ -562,15 +562,15 @@ function mlrsFx(fx, w, t, safe) {
     if (env > 0) {
       // the hot core of the jet: one hard bright tongue out of the pod's rear, inside a wider orange one
       fx.streak(P[0] - bx * 0.15, P[1], P[2] - bz * 0.15, P[0] + bx * 2.0, jetY(P, 2.0), P[2] + bz * 2.0, 0.36, 4.6 * env, 3.4 * env, 1.7 * env);
-      fx.streak(P[0], P[1], P[2], P[0] + bx * (JET + 0.9), WASH_Y, P[2] + bz * (JET + 0.9), 1.7, 1.5 * env, 0.55 * env, 0.1 * env);
+      fx.streak(P[0], P[1], P[2], P[0] + bx * (JET + 0.9), WASH_Y, P[2] + bz * (JET + 0.9), 1.7, 1.4 * env, 0.7 * env, 0.2 * env);
       fx.disc(P[0], P[1], P[2], 0.9, 5 * env, 3.8 * env, 2.0 * env);
-      fx.disc(sx, WASH_Y + 0.3, sz, 5.4, 1.0 * env, 0.36 * env, 0.08 * env);
+      fx.disc(sx, WASH_Y + 0.3, sz, 5.4, 0.95 * env, 0.46 * env, 0.14 * env);
       // the column: burning gas streaming straight back over the deck, widening as it goes
       const N1 = 22;
       for (let i = 0; i < N1; i++) {
         const c = t * 3.1 + i / N1, u = c - Math.floor(c), seed = Math.floor(c) * N1 + i, d = u * JET;
         const j = (hash2(seed, 1, 301) - 0.5) * 0.9 * u;
-        fx.fire(P[0] + bx * d + px * j, jetY(P, d) + 0.05 + u * 0.2, P[2] + bz * d + pz * j, 0.5 + u * 1.5, (3.4 - 0.6 * u) * env, (1.75 - 1.0 * u) * env, (0.55 - 0.45 * u) * env, 0.75 * env * Math.min(1, u * 9), seed, seed);
+        fx.fire(P[0] + bx * d + px * j, jetY(P, d) + 0.05 + u * 0.2, P[2] + bz * d + pz * j, 0.5 + u * 1.5, (3.4 - 0.6 * u) * env, (1.9 - 0.75 * u) * env, (0.6 - 0.35 * u) * env, 0.75 * env * Math.min(1, u * 9), seed, seed);
       }
       // at its end it has lost its speed and billows out: forward a little, and far out to both sides
       const N2 = 44, run = MLRS.back - JET;
@@ -579,7 +579,7 @@ function mlrsFx(fx, w, t, safe) {
         // a third rolls on straight back, the rest is thrown out to the two sides
         const h = hash2(seed, 3, 303), a = h < 0.34 ? (h / 0.34 - 0.5) * 0.9 : (h < 0.67 ? 1 : -1) * (0.75 + hash2(seed, 9, 303) * 0.95), d = 0.2 + u * run * (0.75 + 0.5 * hash2(seed, 4, 304));
         const dx = bx * Math.cos(a) - bz * Math.sin(a), dz = bz * Math.cos(a) + bx * Math.sin(a), k = (1 - u) ** 0.9 * env;
-        fx.fire(sx + dx * d, WASH_Y + 0.1 + u * 0.9, sz + dz * d, 1.0 + u * 2.0, 3.8 * k, (1.6 - 1.0 * u) * k, 0.3 * k * (1 - u), 0.85 * k * Math.min(1, u * 12), seed * 1.7, seed);
+        fx.fire(sx + dx * d, WASH_Y + 0.1 + u * 0.9, sz + dz * d, 1.0 + u * 2.0, 3.6 * k, (1.85 - 0.45 * u) * k, (0.5 - 0.2 * u) * k, 0.85 * k * Math.min(1, u * 12), seed * 1.7, seed);
       }
     }
     // smoke: every part of the salvo leaves smoke that rolls out over the deck, rises and thins
@@ -635,7 +635,7 @@ function rocketBlastFx(fx, b, safe) {
   if (a < 0.3) { const k = (1 - a / 0.3) ** 2 * fk; fx.ring(b.x, gy + 0.25, b.y, 0.9 + a * 8.5, 1.3 * k, 0.6 * k, 0.2 * k); }
   if (a < 0.55) for (let i = 0; i < 7; i++) {
     const r = hash2(i, id, 21) * TAU, d = (0.15 + hash2(i, id, 22) * 0.6) * Math.min(1, a / 0.14), k = (1 - a / 0.55) ** 1.5, s = 0.4 + hash2(i, id, 23) * 0.45 + a * 1.2;
-    fx.fire(b.x + Math.cos(r) * d, gy + 0.35 + a * 1.3, b.y + Math.sin(r) * d, s, 3.6 * k, (0.9 + hash2(i, id, 24) * 0.6) * k, 0.16 * k, 0.9 * k, r + a * 2, i);
+    fx.fire(b.x + Math.cos(r) * d, gy + 0.35 + a * 1.3, b.y + Math.sin(r) * d, s, 3.5 * k, (1.3 + hash2(i, id, 24) * 0.6) * k, 0.4 * k, 0.9 * k, r + a * 2, i);
   }
   if (a < 0.7) for (let i = 0; i < 12; i++) {
     const r = hash2(i, id, 31) * TAU, v = 2.5 + hash2(i, id, 32) * 5.5, up = 1.6 + hash2(i, id, 33) * 3.6, life = 0.25 + hash2(i, id, 34) * 0.45;
@@ -849,7 +849,7 @@ export function weaponLights(rig, list) {
       if (env > 0) {
         // the backblast is one steady light for the whole salvo (a slow, shallow waver; none with flashes reduced)
         const P = blastPath(_path, w), waver = safe ? 1 : 1 + 0.05 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 11.9 + 1);
-        rig.flash(P[5], WASH_Y + 1.0, P[6], 11, ARMS.rocket, (safe ? 26 : 40) * env * waver);
+        rig.flash(P[5], WASH_Y + 1.0, P[6], 11, ARMS.rocketFire, (safe ? 26 : 40) * env * waver);
         rig.flash(P[0] + P[3] * 0.9, P[1] + 0.5, P[2] + P[4] * 0.9, 6, ARMS.rocketCore, (safe ? 8 : 12) * env);
       }
     }
@@ -908,14 +908,14 @@ export function weaponLights(rig, list) {
     rocketPos(_v, r, r.age / r.flight);
     x += _v[0]; y += _v[1]; z += _v[2]; n++;
   }
-  if (n) rig.flash(x / n, y / n, z / n, 8, ARMS.rocket, 8 * Math.sqrt(n));
+  if (n) rig.flash(x / n, y / n, z / n, 8, ARMS.rocketFire, 8 * Math.sqrt(n));
   // rocket blasts: the newest ones flash on their own; all their embers together are ONE light
   let sum = 0; x = 0; z = 0;
   for (const b of list.blasts) {
     if (b.kind !== 'rocket') continue;
     const a = b.age;
-    if (a < 0.3) rig.flash(b.x, b.h + 0.8, b.y, 7.5, ARMS.rocket, rig.spike(70 * Math.exp(-a / 0.07)));
+    if (a < 0.3) rig.flash(b.x, b.h + 0.8, b.y, 7.5, ARMS.rocketFire, rig.spike(70 * Math.exp(-a / 0.07)));
     if (a < 2.4) { const k = (1 - a / 2.4) ** 2 * Math.min(1, a / (safe ? 0.3 : 0.08)); sum += k; x += b.x * k; z += b.y * k; }
   }
-  if (sum > 0.01) rig.flash(x / sum, GROUND_Y + 1.6, z / sum, 13, ARMS.rocket, 5.5 * Math.pow(sum, 0.75));
+  if (sum > 0.01) rig.flash(x / sum, GROUND_Y + 1.6, z / sum, 13, ARMS.rocketFire, 5.5 * Math.pow(sum, 0.75));
 }

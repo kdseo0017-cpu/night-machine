@@ -83,7 +83,7 @@ export const ARMS = {
   rifle: C('#ffd7a0'), // otter guns and the basic turret: pale amber
   rotary: C('#ffc070'), rotaryHot: C('#fff0c0'), // rotary cannon: amber running to yellow-white
   mortar: C('#ff9440'), // mortar: deep orange
-  rocket: C('#ff6a2a'), rocketCore: C('#ffe2a0'), // rocket artillery: orange-red fire around a yellow-white core
+  rocket: C('#ff6a2a'), rocketFire: C('#ff9a4c'), rocketCore: C('#ffe2a0'), // rocket artillery: orange fire around a yellow-white core (rocketFire, round 7: less red, for the red-flash rule)
   thermo: C('#ff7a26'), thermoCore: C('#fff4e2'), // thermobaric: orange dome; the white core option is platinum
   beam: C('#fff3e0'), // white beam: platinum, a little warm
   rail: C('#bcd4ff'), railCore: C('#eef4ff'), // railgun: blue-white, clearly bluer and far brighter than the grey-blue emergency strips (#86a4cc)

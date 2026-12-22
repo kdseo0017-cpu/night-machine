@@ -22,7 +22,7 @@ export const BIG = {
   fire: 0.55, toe: [2.6, 0.25], // brightness of the baked fire on the picture; how much its dim parts are held back, early and late (clouds.js)
   late: 2.2, // the eye opens as the fire dies: by this much more its last light counts (the picture of the fire does the same through its toe)
   pale: 0.12, lamp: 1.0, // the light it throws on everything else, from the same numbers
-  soot: [0.06, 0.056, 0.053], mist: [0.62, 0.61, 0.57], dust: [0.29, 0.25, 0.2],
+  soot: [0.06, 0.056, 0.053], mist: [0.42, 0.41, 0.375], mistDense: 0.4, dust: [0.29, 0.25, 0.2],
   // the dust fronts: how thick, how streaky, how long they take to go; how much of it sinks back, from when, over how
   // long; how much stronger the fire's lamp is for them than the plain flash the shared array holds
   near: { dense: 1, grain: 0.9, tail: 1.8, settle: 0.75, from: 2.3, over: 2.6, own: 3, pale: 1 }, far: { dense: 1.7, grain: 1.0, tail: 2.6, settle: 0.4, from: 8.2, over: 2.5, own: 0, pale: 1.3 },
@@ -58,7 +58,7 @@ export class BlastShow {
     const a = b.age, s = a - IGN;
     if (a < 0.2) rig.flash(b.x, GROUND_Y + 0.6, b.y, 6, _c.setRGB(1, 0.8, 0.5), rig.spike(16 * (1 - a / 0.2)));
     // the burster keeps a faint pale light inside the fuel mist, so it can be seen spreading in the dark
-    if (s < 0.05) rig.flash(b.x, GROUND_Y + 2.6, b.y, 13, _c.setRGB(1, 0.95, 0.88), 15 * smooth(a / 0.2) * (1 - smooth(s / 0.05)));
+    if (s < 0.09) rig.flash(b.x, GROUND_Y + 2.6, b.y, 13, _c.setRGB(1, 0.95, 0.88), 12 * smooth(a / 0.2) * (1 - smooth((s - 0.04) / 0.05)));
     if (!this.bakes || s <= 0) return;
     const L = fireLight(_l, this.bakes.hero, a), k = BIG.lamp * (1 + BIG.late * smooth((s - 1.1) / 1.5)) * (safe ? BIG.safe.lamp * smooth(s / BIG.safe.rise) : 1);
     if (L.up < 0.05) return;
@@ -75,7 +75,11 @@ export class BlastShow {
     if (a < 0.12) { const k = 1 - a / 0.12; fx.disc(b.x, gy + 0.4, b.y, 1.3 + a * 6, 3.2 * k, 2.4 * k, 1.5 * k); }
     if (s <= 0) return;
     fx.mark(_m.compose(_p.set(b.x, gy + 0.08, b.y), _q.identity(), _s.set(12.5, 1, 12)), _c.setRGB(0.8 * Math.min(1, s / 0.5) * Math.max(0, 1 - a / 50), hash2(id, 3, 9), 0));
-    if (s < DEBRIS.life) for (let i = 0; i < 48; i++) fx.chunk(b.x + Math.cos(i * 2.4) * 3, gy + 0.5, b.y + Math.sin(i * 2.4) * 3, gy, id, i, s, DEBRIS);
+    // stones: each sets off when the fire reaches it (so they come out of the fireball, not as a ring ahead of it)
+    for (let i = 0; i < 48; i++) {
+      const r = 0.6 + 2.6 * Math.sqrt(hash2(i, id, 71)), u = s - 0.05 - r * 0.02 - 0.05 * hash2(i, id, 72);
+      if (u > 0 && u < DEBRIS.life) fx.chunk(b.x + Math.cos(i * 2.4) * r, gy + 0.5, b.y + Math.sin(i * 2.4) * r, gy, id, i, u, DEBRIS);
+    }
   }
 
   /** The two dust fronts run by the clock of the script and lie on the map where they were computed. */
@@ -124,7 +128,7 @@ export class BlastShow {
       U.uOwn.value = view.rig.ownPick;
       U.uToe.value = BIG.toe[0] + (BIG.toe[1] - BIG.toe[0]) * smooth((s - 0.9) / 1.7);
       const gone = sinceFront(b.x, b.y, u); // seconds since the late front swept this place
-      C.show(b.x, b.y, Math.min(a, end), { fade, gain: BIG.fire * this.calm(s, safe), shift: safe ? BIG.safe.shift : 0, reach: gone > -0.5 ? 9 : 0 });
+      C.show(b.x, b.y, Math.min(a, end), { fade, gain: BIG.fire * this.calm(s, safe), shift: safe ? BIG.safe.shift : 0, reach: gone > -0.5 ? 9 : 0, dense: BIG.mistDense + (1 - BIG.mistDense) * smooth((s + 0.02) / 0.12) });
       this.any = this.any || C.mesh.visible;
       // its shade in the far light
       const f = F[C.at.a], B = f.balls, dim = fade * (gone > 0 ? Math.exp(-gone * 1.2) : 1), drift = gone > 0 ? 9 * (1 - Math.exp(-gone / 0.6)) : 0;
