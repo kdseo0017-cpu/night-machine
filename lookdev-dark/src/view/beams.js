@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { sharedUniforms, LIGHT_PARS, MAX_CONE } from './lit.js';
 import { GROUND_Y } from './dims.js';
+import { DK, DARK_SKY, DARK_PARS, DARK_FREE } from './darkfield.js';
 
 const SEG = 20;
 
@@ -27,8 +28,8 @@ export class Beams {
     g.setIndex(idx);
     const steps = quality === 'low' ? 6 : 10;
     this.material = new THREE.ShaderMaterial({
-      name: 'beams',
-      uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uCamFwd', 'uTime'), uGain: { value: 1 }, uOff: { value: new THREE.Vector2() } },
+      name: 'beams', defines: { NM_WAY: 0 },
+      uniforms: { ...DK, ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uCamFwd', 'uTime'), uGain: { value: 1 }, uOff: { value: new THREE.Vector2() } },
       vertexShader: /* glsl */ `
         attribute float aCone;
         ${LIGHT_PARS}
@@ -48,6 +49,9 @@ export class Beams {
       fragmentShader: /* glsl */ `
         uniform vec3 uCamFwd; uniform float uTime; uniform float uGain; uniform vec2 uOff;
         ${LIGHT_PARS}
+        ${DARK_SKY}
+        ${DARK_PARS}
+        ${DARK_FREE}
         varying vec3 vW; varying float vI;
         float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
         float n3(vec3 p) {
@@ -87,7 +91,9 @@ export class Beams {
             float dust = 0.3 + 1.7 * n3(q) * n3(q * 2.7 + 7.0);
             sum += att * dust * (1.0 + 0.5 * smoothstep(1.2, ${GROUND_Y.toFixed(2)}, p.y));
           }
-          gl_FragColor = vec4(uConeCol[i].rgb * sum * dt * uGain, 1.0);
+          // the dark swallows the beam where it begins
+          vec3 at = vW + d * mix(t0, t1, 0.6);
+          gl_FragColor = vec4(uConeCol[i].rgb * sum * dt * uGain * nmDkFree(at.xz, 0.9), 1.0);
         }`,
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
     });

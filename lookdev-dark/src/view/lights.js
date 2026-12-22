@@ -62,10 +62,10 @@ export class LightRig {
       if (w !== this.sunW) { this.sunW = w; Object.assign(S.shadow.camera, { left: -w, right: w, top: w * 0.62 + 6, bottom: -w * 0.62 - 6, near: 1, far: w * 2 + 80 }); S.shadow.camera.updateProjectionMatrix(); }
       S.target.position.set(list.camera.x, 0, list.camera.y); S.target.updateMatrixWorld();
       S.position.copy(S.target.position).addScaledVector(_v, w + 40);
-      shared.uSunDir.value.copy(_v); shared.uSunCol.value.set(S.color.r, S.color.g, S.color.b).multiplyScalar(1 - gone);
+      shared.uSunDir.value.copy(_v); shared.uSunCol.value.set(S.color.r, S.color.g, S.color.b);
     } else shared.uSunCol.value.set(0, 0, 0);
     shared.uKeyDir.value.copy(shared.uSunDir.value); shared.uKeyCol.value.copy(shared.uSunCol.value);
-    shared.uAmbient.value.set(mix(this.hemi.color.r, D.hemiSky.r, gone), mix(this.hemi.color.g, D.hemiSky.g, gone), mix(this.hemi.color.b, D.hemiSky.b, gone));
+    shared.uAmbient.value.set(this.hemi.color.r, this.hemi.color.g, this.hemi.color.b); // the puffs take the dark into account themselves
     shared.uAir.value = t; shared.uTime.value = t;
     shared.uSkyIn.value = this.now.skyIn; shared.uSpill.value = this.now.spill;
 

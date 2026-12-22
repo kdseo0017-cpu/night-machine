@@ -7,6 +7,7 @@ import { shared, sharedUniforms, LIGHT_PARS, MAX_FLASH, MAX_CONE } from './lit.j
 import { Batch, uploadRange } from './batch.js';
 import { hash2, rng } from '../core/rng.js';
 import { JACK_LANDS, jackX, jackZ } from './pods.js';
+import { DK, DARK_SKY, DARK_PARS, DARK_FREE, snagAt } from './darkfield.js';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const TAU = Math.PI * 2;
@@ -62,17 +63,20 @@ float nmNoise(vec2 p) {
   return mix(mix(nmHash(i), nmHash(i + vec2(1.0, 0.0)), f.x), mix(nmHash(i + vec2(0.0, 1.0)), nmHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }`;
 
-function puffMaterial() {
+function puffMaterial(cloud = false) {
   return new THREE.ShaderMaterial({
-    name: 'puffs',
-    uniforms: sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd'),
+    name: 'puffs', defines: { NM_WAY: 0, CLOUD: cloud ? 1 : 0 },
+    uniforms: { ...DK, ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd') },
     vertexShader: /* glsl */ `
       attribute vec4 iA; // centre, size
       attribute vec4 iB; // albedo, opacity
-      attribute vec4 iC; // turn, fire (1 = burning gas: emits), seed, forward scatter
+      attribute vec4 iC; // turn, how sharply the dark cuts it off, seed, forward scatter
       ${CAM}
       uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
       ${LIGHT_PARS}
+      ${DARK_SKY}
+      ${DARK_PARS}
+      ${DARK_FREE}
       varying vec2 vUv; varying vec4 vCol; varying vec3 vLight; varying vec2 vFx;
       void main() {
         vec2 q = position.xy;
@@ -82,8 +86,12 @@ function puffMaterial() {
         vec3 wp = centre + (uCamRight * r.x + uCamUp * r.y) * iA.w;
         // a soft ball: the normal leans out from the centre and toward the camera
         vec3 n = normalize(uCamRight * r.x * 1.7 + uCamUp * r.y * 1.7 - uCamFwd * 0.7);
-        vec3 L = uAmbient * (0.24 + 0.08 * n.y);
-        L += uSunCol * (0.3 + 0.7 * max(dot(n, uSunDir), 0.0)) * 0.3;
+        float gone = nmDkSky(centre.xz);
+        vec3 L = mix(uAmbient, uDkSky, gone) * (0.24 + 0.08 * n.y);
+        #if CLOUD == 1
+        L += uDkSky * (0.4 + 2.2 * max(dot(n, normalize(vec3(-0.6, 0.62, -0.5))), 0.0)); // the same last trace of light the sheet gets
+        #endif
+        L += uSunCol * ((0.3 + 0.7 * max(dot(n, uSunDir), 0.0)) * 0.3 * (1.0 - gone));
         for (int i = 0; i < ${MAX_FLASH}; i++) {
           if (i >= uGlowN) break;
           vec3 v = uFlashPos[i].xyz - centre;
@@ -103,7 +111,11 @@ function puffMaterial() {
         vLight = L;
         vUv = q;
         vCol = iB;
-        vFx = vec2(iC.y, iC.z);
+        // nothing that hangs in the air gets out into the dark
+        #if CLOUD == 0
+        vCol.a *= nmDkFree(centre.xz, 1.0 + iC.y);
+        #endif
+        vFx = vec2(0.0, iC.z);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -182,8 +194,9 @@ function moteMaterial() {
 const SMOKE = [0.3, 0.29, 0.28], DUST = [0.37, 0.33, 0.28];
 
 export class Fx {
-  constructor(scene, quality) {
-    this.puffs = new Sprites(scene, 'puffs', puffMaterial(), 768, 8);
+  constructor(scene, quality, way = 0) {
+    if (way === 2) this.cloud = new Sprites(scene, 'cloud', puffMaterial(true), 1600, 7); // a way that was tried
+    this.puffs = new Sprites(scene, 'puffs', puffMaterial(), 512, 8);
     this.decal = new Batch(scene, 'pressed', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), decalMaterial(), 16, { receive: false, order: 1 });
     this.motes = new THREE.Points(moteGeometry(quality === 'low' ? 1400 : 3000, 4242), moteMaterial());
     this.motes.name = 'motes'; this.motes.frustumCulled = false; this.motes.renderOrder = 9;
@@ -192,7 +205,8 @@ export class Fx {
 
   smoke(x, y, z, size, col, k, alpha, turn, seed, scatter = 0.6) { this.puffs.put(x, y, z, size, col[0] * k, col[1] * k, col[2] * k, alpha, turn, 0, seed, scatter); }
 
-  sync(list, info, now, half) {
+  /** hull: the outline of the base as the dark sees it (darkfield.js) */
+  sync(list, info, now, half, hull) {
     const t = list.time, M = list.machine, sp = M.speed;
     // the world falls behind while the machine drives: what hangs in the air goes with it
     const bx = -M.dir.x * sp, bz = -M.dir.y * sp;
@@ -230,6 +244,19 @@ export class Fx {
         this.smoke(fx + Math.cos(r) * d, GROUND_Y + 0.12 + k * 0.3, fz + Math.sin(r) * d, 0.45 + k * 0.9, DUST, 1, 0.5 * (1 - k) ** 1.3 * Math.min(1, k * 8), r, i + e * 9, 0.4);
       }
     }
+    // ---- the foot of the front: it pushes the dust of the land before it
+    const D = list.dark;
+    if (D && D.on && D.front.side > 0) {
+      const F = D.front, O = M.offset, gap = 0.75, off = (O.x * -F.z + O.y * F.x), first = Math.floor((off - 36) / gap);
+      for (let i = first; i < first + 72 / gap; i++) {
+        const c = i * gap - off, u = t / 1.05 + hash2(i, 3, 95), k = u - Math.floor(u), seed = Math.floor(u) * 7 + i;
+        const px = D.mid.x + F.x * F.pos - F.z * c, pz = D.mid.z + F.z * F.pos + F.x * c, edge = 1.6 - snagAt(px + O.x, pz + O.y) * 1.5;
+        const ahead = edge + 0.1 + 1.9 * k * (1.25 - 0.5 * k) + 0.5 * hash2(seed, 5, 95), x = px + F.x * ahead, z = pz + F.z * ahead;
+        if (hull.at(x, z) < D.hold.beside + 0.8) continue;
+        this.puffs.put(x, GROUND_Y + 0.25 + 0.7 * k, z, 0.9 + 2.0 * k, DUST[0], DUST[1], DUST[2], 0.85 * Math.min(1, k * 6) * (1 - k) ** 1.2 * (0.4 + 0.6 * hash2(seed, 6, 95)), seed, -0.7, seed, 0.4);
+      }
+    }
+    if (this.cloud) this.billow(list, hull, half);
     // ---- core haze: thin warm air over the heart
     if (info.gen && list.light.gen > 0.05) for (let i = 0; i < 4; i++) {
       const life = 4.5, u = t / life + i / 4, age = (u - Math.floor(u)) * life, k = age / life, seed = Math.floor(u) * 4 + i;
@@ -242,5 +269,27 @@ export class Fx {
     U.uBox.value.set(list.camera.x - half.x - 3, list.camera.y - half.y - 4, half.x * 2 + 6, half.y * 2 + 8);
     U.uOff.value.set(M.offset.x, M.offset.y);
     U.uGain.value = now.mote;
+  }
+
+  /** A way that was tried: the dark as a heavy cloud that rolls over the land (see README, "Three ways"). */
+  billow(list, hull, half) {
+    const D = list.dark, F = D.front, O = list.machine.offset, t = list.time, W = this.cloud;
+    W.begin();
+    const ball = (x, z, i, r) => { const k = hash2(i, r, 97), roll = t * (0.5 + 0.5 * k) + i; W.put(x + Math.cos(roll) * 0.35, GROUND_Y + 1.2 + k * 1.2, z + Math.sin(roll) * 0.35, 3.2 + 2.6 * k, 0.2, 0.21, 0.235, 0.8, roll * 0.4, 0, i * 3 + r, 0.3); };
+    if (F.side) {
+      const gap = 1.3, off = O.x * -F.z + O.y * F.x, first = Math.floor((off - 36) / gap);
+      for (let r = 6; r >= 0; r--) for (let i = first; i < first + 72 / gap; i++) {
+        const c = i * gap - off + (r % 2) * 0.6, a = F.pos + F.side * (1.0 - r * 1.3 - hash2(i, r, 98)), x = D.mid.x + F.x * a - F.z * c, z = D.mid.z + F.z * a + F.x * c;
+        if (hull.at(x, z) > D.hold.beside + 1.2) ball(x, z, i, r);
+      }
+    }
+    const w = list.map.w / 2, h = list.map.h / 2;
+    for (let r = 5; r >= 0; r--) for (let i = 0; i < 70; i++) {
+      // round the hull, and inward with the lid
+      const a = (i / 70) * TAU + r * 0.03, out = (D.hold.beside + 1.4 + r * 1.3) * (1 - D.lid) + D.lid * (r * 1.2 - 1), rim = Math.min(w / Math.max(1e-3, Math.abs(Math.cos(a))), h / Math.max(1e-3, Math.abs(Math.sin(a)))) * Math.max(0, 1 - D.lid * 1.1);
+      const x = D.mid.x + Math.cos(a) * (rim + out), z = D.mid.z + Math.sin(a) * (rim + out), s = F.side ? F.side * (F.pos - (x - D.mid.x) * F.x - (z - D.mid.z) * F.z) : 9;
+      if (s > 0) ball(x, z, i + 100, r);
+    }
+    W.end();
   }
 }

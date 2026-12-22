@@ -29,6 +29,7 @@ export function createDark(mid) {
     on: true, mid, front: { x: Math.cos(DARK.dir), z: Math.sin(DARK.dir), pos: 0, side: 0 },
     hold: { ahead: 0, beside: 0, behind: 0 }, wave: DARK.wave, rear: 0, scallop: 1, lid: 0, sink: 0,
     lumps: [], host: { open: 0, close: 0 },
+    surge: 0, // the home's light on the folds the moment the engine catches again (0..1)
     sky: 1, // how far the light of the sky is gone over the base (0..1): for smoke and dust, which are not lit place by place
   };
   let open = 1; // eased: how far the edge is kept off
@@ -54,6 +55,7 @@ export function createDark(mid) {
         H.open = clamp01((g.stood + Math.max(0, l) - DARK.eyes) / 1.5) * (1 - shut);
         H.close = clamp01((g.stood + Math.max(0, l) - DARK.come) / 4.4);
       }
+      D.surge = g.caught < 0 ? 0 : smooth(g.caught / 0.7) * (1 - smooth((g.caught - 1.1) / 1.8));
       const past = F.side === 0 ? 1 : smooth(((F.side * F.pos) + 10) / 20);
       D.sky = past;
       return D;

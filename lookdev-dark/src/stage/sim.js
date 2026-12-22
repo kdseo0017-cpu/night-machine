@@ -115,7 +115,7 @@ export function createSim(cfg, seed = 20261222) {
     if (G.phase < 1) return;
     G.phase -= 1;
     const k = state === 'stop' ? used() : 0, a = state === 'run' && s.time < 12 ? -0.35 : RG() * TAU;
-    if (state === 'stop') pass(a, 7.5 - 6.0 * k + RG() * 1.2, 1 + RG() * 5, 13 + RG() * 8, -(1.6 + RG() * 1.4), 3.0 + RG(), 0.1 + 0.05 * RG(), 1.1 + 0.6 * k);
+    if (state === 'stop') pass(a, 7.5 - 6.0 * k + RG() * 1.2, 1 + RG() * 5, 13 + RG() * 8, -(1.6 + RG() * 1.4), 3.0 + RG(), 0.1 + 0.05 * RG(), 1.2 + 0.9 * k);
     else pass(a, 7 + RG() * 3, 14 + RG() * 16, 24 + RG() * 10, (RG() < 0.5 ? -1 : 1) * (3.5 + RG() * 2), 6.0 + RG() * 1.6, 0.12 + RG() * 0.05, 1);
     G.interval = pause(state);
   }

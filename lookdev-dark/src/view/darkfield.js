@@ -32,6 +32,11 @@ export const DK = {
 };
 export const FOLD_L = 32, FOLD_S = 24, LIE_L = 32, SNAG_L = 64;
 
+/** For smoke, dust and beams: 1 where the land is free, 0 where the dark lies. Needs DARK_SKY and DARK_PARS. */
+export const DARK_FREE = /* glsl */ `
+float nmDkFree( vec2 p, float soft ) { return uDkOn < 0.5 ? 1.0 : 1.0 - smoothstep( - soft, soft * 0.5, nmDk( p ).s ); }
+`;
+
 /** How much of the sky is gone at a place (0..1): for every surface, from the line of the front alone. */
 export const DARK_SKY = /* glsl */ `
 uniform float uDkOn; uniform vec4 uDkFront; uniform vec4 uDkMid; uniform vec3 uDkSky; uniform vec3 uDkGnd;
@@ -47,7 +52,7 @@ uniform vec4 uDkHold; uniform vec4 uDkLip; uniform vec4 uDkDrive;
 uniform sampler2D uDkHull; uniform vec4 uDkHullR; uniform sampler2D uDkSnag; uniform sampler2D uDkUnder; uniform vec4 uDkUnderR;
 uniform sampler2D uDkFold; uniform sampler2D uDkLie; uniform vec4 uDkFoldK; uniform vec4 uDkLieK; uniform vec4 uDkWay;
 struct Dk { float s, wf, tent, hull; vec2 out2; }; // tiles behind the edge, share of the front (1) or the hull (0), height of what lies under, distance to the hull, the way out from it
-Dk nmDk( vec2 p ) {
+Dk nmDkAt( vec2 p ) {
   Dk d; vec2 w = p + uDkMid.zw;
   vec3 sn = texture2D( uDkSnag, w * ${(1 / SNAG_L).toFixed(6)} ).rgb;
   d.tent = texture2D( uDkUnder, ( p - uDkUnderR.xy ) * uDkUnderR.zw ).r;
@@ -65,22 +70,40 @@ Dk nmDk( vec2 p ) {
   d.s = mix( dH, dF, f ) - k * f * ( 1.0 - f ); d.wf = f;
   return d;
 }
+#if NM_WAY == 1
+// a way that was tried: slabs of slate. Every slab lies in one piece, before or behind the edge.
+vec2 nmHash2( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ); }
+vec4 nmSlab( vec2 p ) { // centre (x, z), distance to the crack, seed
+  vec2 w = ( p + uDkMid.zw ) / 2.4, i = floor( w ), best = vec2( 0.0 ); float a = 9.0, b = 9.0, seed = 0.0;
+  for ( int y = - 1; y <= 1; y ++ ) for ( int x = - 1; x <= 1; x ++ ) { vec2 c = i + vec2( float( x ), float( y ) ); c += 0.12 + 0.76 * nmHash2( c ); float l = length( w - c ); if ( l < a ) { b = a; a = l; best = c; seed = nmHash2( c + 7.0 ).x; } else b = min( b, l ); }
+  return vec4( best * 2.4 - uDkMid.zw, ( b - a ) * 1.2, seed );
+}
+Dk nmDk( vec2 p ) { vec4 c = nmSlab( p ); Dk d = nmDkAt( c.xy ), e = nmDkAt( p ); d.hull = e.hull; d.out2 = e.out2; d.tent = e.tent; return d; }
+#else
+#define nmDk nmDkAt
+#endif
 // the smooth shape: steep out of the hem, a rounded crest, a long back; and tents over whatever stands under it
 float nmDkBody( Dk d ) {
   float s = max( d.s, 0.0 ), H = mix( uDkLip.y, uDkLip.x, d.wf ), L = mix( 2.1, 4.2, d.wf ), x = s / L;
   float body = H * ( 1.0 - exp( - 2.6 * x ) ) * mix( 0.16, 1.0, exp( - x * x * 0.32 ) );
   float t = d.tent * ( 1.0 - uDkLip.w ) * min( 1.0, 0.35 + s * 0.9 ), hem = 0.07 * min( 1.0, s * 6.0 );
-  float k = 0.35, m = max( body - t + k, 0.0 ) , q = clamp( 0.5 + 0.5 * ( body - t ) / k, 0.0, 1.0 ); // the higher of the two, with a soft seam
-  return hem + mix( t, body, q ) + k * q * ( 1.0 - q );
+  return hem + body + 0.85 * t; // what is caught shows through the wave as well
 }
 // baked folds: x relief, yz slope in the picture's plane (x, z)
 vec3 nmDkFoldAt( float u, float s, vec2 along, vec2 inward, float size ) {
   vec3 f = texture2D( uDkFold, vec2( u / ( ${FOLD_L.toFixed(1)} * size ), clamp( s / ( ${FOLD_S.toFixed(1)} * size ), 0.003, 0.985 ) ) ).rgb * 2.0 - 1.0;
   f.yz = f.yz * abs( f.yz ) * uDkFoldK.yz;
-  f *= 1.0 - smoothstep( 0.45, 0.92, s / ( ${FOLD_S.toFixed(1)} * size ) ); // the folds run out before the picture ends
+  f *= 1.0 - smoothstep( 0.22, 0.72, s / ( ${FOLD_S.toFixed(1)} * size ) ); // the folds run out before the picture ends
   return vec3( f.x * uDkFoldK.x * size, along * f.y + inward * f.z );
 }
 vec3 nmDkFolds( Dk d, vec2 p ) {
+#if NM_WAY == 1
+  { vec4 c = nmSlab( p ); vec2 a = nmHash2( c.xy + uDkMid.zw ) - 0.5, way = mix( - d.out2, - uDkFront.xy * uDkFront.w, d.wf );
+    vec2 g = a * 0.35 - way * 1.5 * exp( - max( d.s, 0.0 ) * 0.35 ) * ( 0.4 + c.w ); float crack = smoothstep( 0.0, 0.16, c.z );
+    return vec3( dot( g, p - c.xy ) + 0.25 * c.w - 0.5 * ( 1.0 - crack ), g ); }
+#elif NM_WAY == 2
+  return vec3( 0.0 );
+#endif
   vec2 w = p + uDkMid.zw; vec3 r = vec3( 0.0 );
   float s = max( d.s, 0.0 );
   if ( d.wf > 0.02 ) {
@@ -104,9 +127,16 @@ vec3 nmDkFolds( Dk d, vec2 p ) {
 }
 `;
 
+let snagData = null;
+const SN = 384;
+/** The same numbers for the processor: how far the edge hangs back at a place of the world (tiles). */
+export function snagAt(x, z) {
+  const w = (v) => ((Math.floor((v * SN) / SNAG_L) % SN) + SN) % SN, k = (w(z) * SN + w(x)) * 4;
+  return (snagData[k] * 1.5 + snagData[k + 1] * 0.4 + snagData[k + 2] * 0.9) / 255;
+}
 /** The points that hold the edge back: r many tiles apart, g close together; b a slow swell. Repeats after 64 tiles. */
 export function snagTexture(hash2, fbm) {
-  const N = 384, a = new Uint8Array(N * N * 4), field = (x, z, cell, seed, reach) => {
+  const N = SN, a = (snagData = new Uint8Array(N * N * 4)), field = (x, z, cell, seed, reach) => {
     const n = SNAG_L / cell, i = Math.floor(x / cell), j = Math.floor(z / cell); let best = 0;
     for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
       const u = ((i + c) % n + n) % n, v = ((j + b) % n + n) % n;

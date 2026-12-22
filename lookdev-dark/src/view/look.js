@@ -9,7 +9,7 @@ export const SKY = {
   // the last light before the dark: a low, weak sun from the right, warm against a cold sky; it sinks while the edge comes
   dusk: {
     exposure: 1.0, floor: [0, 0, 0],
-    hemiSky: C('#8ba4d4', 0.8), hemiGround: C('#6c6a70', 0.26), sun: C('#ffcf9a', 3.0), sunDir: [0.86, 0.3, -0.36], // from the right of the screen, about 18 degrees up
+    hemiSky: C('#8ea6d4', 0.95), hemiGround: C('#6c6a70', 0.3), sun: C('#ffd8ac', 2.9), sunDir: [0.86, 0.3, -0.36], // from the right of the screen, about 18 degrees up
     late: { sky: 0.7, sun: 0.62 }, // what is left of both when the edge stands over the base
     skyIn: 0.5, spill: 0.75, bloom: 0.65, ao: 0.62, vignette: 0.14, eyes: 1.9, beam: 0.35, mote: 0.25,
   },
@@ -29,7 +29,7 @@ export const SKY = {
 };
 
 /** The sheet: its own grey, how much of the home's light its folds take, the light of the heart while the lid closes, the trace that shows its bends. */
-export const SHEET = { albedo: 1.25, home: 11, heart: 6, trace: 6.5, eye: C('#cfe0f5', 2.6) };
+export const SHEET = { albedo: 1.25, home: 11, heart: 6, trace: 8.5, eye: C('#c3d6ee', 1.35) };
 
 export const ROOM = {
   warm: C('#ffb869'), // home light, full power

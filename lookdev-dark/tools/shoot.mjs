@@ -27,7 +27,8 @@ const [W, H] = flag('size', '1920x1080').split('x').map(Number);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
 page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message/.test(m.text())) console.log('[page]', m.text().slice(0, 1500)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message, (e.stack || '').split('\n').slice(0, 4).join(' | ')));
+let broken = null; // a page that fails must not keep us waiting
+page.on('pageerror', (e) => { broken = e.message; console.log('[pageerror]', e.message, (e.stack || '').split('\n').slice(0, 4).join(' | ')); });
 const numbers = {};
 const [part, parts] = flag('part', '1/1').split('/').map(Number);
 for (const job of (jobs.length ? jobs : ALL).filter((_, i) => i % parts === part - 1)) {
@@ -35,7 +36,10 @@ for (const job of (jobs.length ? jobs : ALL).filter((_, i) => i % parts === part
   const query = job.slice(0, cut), name = job.slice(cut + 1);
   const t0 = Date.now();
   await page.goto(`${pathToFileURL(PAGE)}?${query}`);
-  await page.waitForFunction(() => window.__lookdev && window.__lookdev.ready === true, null, { timeout: 600000 });
+  for (const until = Date.now() + 120000; !(await page.evaluate(() => !!window.__lookdev && window.__lookdev.ready === true));) {
+    if (broken || Date.now() > until) { console.log(`${name}: ${broken || 'not ready after two minutes'}`); await browser.close(); process.exit(1); }
+    await page.waitForTimeout(60);
+  }
   if (zoom) {
     // look closer at one spot (for checking models): --zoom=x,y,scale in tiles
     await page.evaluate(([x, y, k]) => {

@@ -26,8 +26,8 @@ vec3 nmSheetPlace( vec2 q, out Dk d ) {
 `;
 
 export class Sheet {
-  constructor(scene, quality) {
-    this.scene = scene;
+  constructor(scene, quality, way = 0) {
+    this.scene = scene; this.way = way;
     const g = new THREE.BufferGeometry(), pos = new Float32Array((NX + 1) * (NZ + 1) * 3), idx = new Uint32Array(NX * NZ * 6);
     let n = 0;
     for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { pos[n++] = i / NX; pos[n++] = 0; pos[n++] = j / NZ; }
@@ -41,12 +41,13 @@ export class Sheet {
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     this.U = { uGrid: { value: new THREE.Vector4() }, uLift: { value: 0 }, uTone: { value: new THREE.Vector4(1, 1, 1, 1) } };
-    const all = { ...DK, ...this.U };
+    const all = { ...DK, ...this.U }, defines = { NM_WAY: way };
 
     // ---- the surface
     const m = new THREE.MeshStandardMaterial({ name: 'sheet', color: 0xffffff, roughness: 1, metalness: 0, side: THREE.DoubleSide });
     m.alphaToCoverage = true;
     lit(m, { room: true, vmat: false });
+    m.defines.NM_WAY = way;
     const before = m.onBeforeCompile;
     m.onBeforeCompile = (sh) => {
       before(sh);
@@ -127,7 +128,7 @@ export class Sheet {
     this.mesh.name = 'sheet'; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = true;
     this.mesh.renderOrder = -4; // first: what it hides is never drawn
     this.mesh.customDepthMaterial = new THREE.ShaderMaterial({
-      uniforms: all, side: THREE.DoubleSide,
+      uniforms: all, defines, side: THREE.DoubleSide,
       vertexShader: `${DARK_SKY}\n${DARK_PARS}\n${PLACE}\nvarying float vS; varying vec2 vHighPrecisionZW; void main() { Dk d; vec3 p = nmSheetPlace( position.xz, d ); vS = d.s; gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 ); vHighPrecisionZW = gl_Position.zw; }`,
       fragmentShader: '#include <packing>\nvarying float vS; varying vec2 vHighPrecisionZW; void main() { if ( vS < 0.0 ) discard; gl_FragColor = packDepthToRGBA( 0.5 * vHighPrecisionZW[ 0 ] / vHighPrecisionZW[ 1 ] + 0.5 ); }',
     });
@@ -135,7 +136,7 @@ export class Sheet {
 
     // ---- the shade under its edge
     this.hem = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      name: 'hem', uniforms: all, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
+      name: 'hem', uniforms: all, defines, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
       vertexShader: `${DARK_SKY}\n${DARK_PARS}\nuniform vec4 uGrid; uniform float uLift; varying vec2 vP; void main() { vP = uGrid.xy + position.xz * uGrid.zw; gl_Position = projectionMatrix * viewMatrix * vec4( vP.x, ${(GROUND_Y + 0.05).toFixed(3)} + uLift, vP.y, 1.0 ); }`,
       fragmentShader: `${DARK_SKY}\n${DARK_PARS}\nvarying vec2 vP; void main() { Dk d = nmDk( vP ); if ( d.s > 0.4 || d.s < - 4.5 || ( d.hull < 0.0 && uDkHold.w <= 0.0 ) ) discard;
         float H = mix( uDkLip.y, uDkLip.x, d.wf ), k = 0.75 * exp( d.s * 3.4 / ( 0.35 + H * 0.4 ) ) + 0.22 * exp( d.s * 1.2 / ( 0.3 + H * 0.4 ) );
@@ -172,12 +173,14 @@ export class Sheet {
     }
     // where body i stands: it waits in a ring round the hull, then goes for the heart, each in its own time
     const MOTION = /* glsl */ `
-      attribute vec4 iA; attribute vec4 iB; uniform vec4 uHost; uniform vec4 uHostAt; // how open the eyes are, how far they have come, time, reach of the ring; middle, half size of the hull
+      attribute vec4 iA; attribute vec4 iB; uniform vec4 uHost; uniform vec4 uHostAt; // how open the eyes are, how far they have come, time, how far the lid is closed; middle, half size of the hull
       vec3 hostAt() { // x, z and how high the body stands
         vec2 dir = vec2( cos( iA.x ), sin( iA.x ) );
         float rim = min( uHostAt.z / max( abs( dir.x ), 1e-3 ), uHostAt.w / max( abs( dir.y ), 1e-3 ) );
         float go = clamp( uHost.y * 1.55 - iA.y * 0.42 - iA.z * 0.13, 0.0, 1.0 ); go = go * go * ( 3.0 - 2.0 * go );
-        float r0 = rim + 1.0 + iA.y * uHost.w, r = mix( r0, rim * ( 0.06 + 0.5 * iB.y ), go );
+        float r0 = rim + 1.0 + iA.y * 19.0, r = mix( r0, rim * ( 0.06 + 0.5 * iB.y ), go );
+        // they push the edge before them: none gets ahead of it
+        r = max( r, rim * max( 0.0, 1.0 - uHost.w * 1.16 ) + 0.5 + 6.5 * iA.w * ( 1.0 - 0.75 * uHost.w ) );
         float w = sin( uHost.z * ( 3.0 + 3.0 * iB.x ) + iA.w * 40.0 ) * 0.02 * sin( go * 3.1416 );
         dir = vec2( cos( iA.x + w + ( iB.z - 0.5 ) * 0.5 * go ), sin( iA.x + w + ( iB.z - 0.5 ) * 0.5 * go ) );
         return vec3( uHostAt.xy + dir * r, 0.35 + 0.4 * iB.w + 0.25 * sin( go * 3.1416 ) );
@@ -194,7 +197,7 @@ export class Sheet {
     const eye = [], idx = [];
     for (const s of [-1, 1]) { const o = eye.length / 3; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) eye.push(x, y, s); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
     this.eyes = new THREE.Mesh(inst(eye, idx), new THREE.ShaderMaterial({
-      name: 'eyes', uniforms: { ...all, ...this.uHost, uCamRight: shared.uCamRight, uCamUp: shared.uCamUp, uEye: { value: new THREE.Vector4(1, 1, 1, 1) } }, transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+      name: 'eyes', defines: { NM_WAY: this.way }, uniforms: { ...all, ...this.uHost, uCamRight: shared.uCamRight, uCamUp: shared.uCamUp, uEye: { value: new THREE.Vector4(1, 1, 1, 1) } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
       vertexShader: `${DARK_SKY}\n${DARK_PARS}\n${MOTION}
         uniform float uLift; uniform vec3 uCamRight; uniform vec3 uCamUp; varying vec2 vQ; varying float vO; varying float vK;
         void main() {
@@ -203,8 +206,10 @@ export class Sheet {
           float open = clamp( uHost.x * 2.2 - iA.z * 0.9 - iA.w * 0.3, 0.0, 1.0 );
           float bl = fract( uHost.z * ( 0.11 + 0.13 * iB.x ) + iB.y ); open *= 1.0 - smoothstep( 0.03, 0.0, abs( bl - 0.5 ) );
           open *= smoothstep( - 0.3, 0.8, d.s );
-          vO = open; vK = 0.45 + 0.75 * iB.x * iB.x; vQ = position.xy;
-          float S = 0.075 + 0.085 * iB.w * iB.w, turn = ( iB.z - 0.5 ) * 1.1, gap = S * 2.1;
+          // where they crowd, most of them are behind the others
+          open *= 1.0 - smoothstep( 0.25, 0.6, uHost.y - 0.35 * iB.y ) * step( 0.36, iB.z );
+          vO = open; vK = 0.1 + 1.0 * iB.x * iB.x * iB.x; vQ = position.xy;
+          float S = 0.07 + 0.11 * iB.w * iB.w * iB.w, turn = ( iB.z - 0.5 ) * 1.1, gap = S * 2.1;
           vec2 e = vec2( position.z * gap + position.x * S * 1.25, position.y * S );
           e = vec2( e.x * cos( turn ) - e.y * sin( turn ), e.x * sin( turn ) + e.y * cos( turn ) );
           vec3 P = vec3( h.x, ${GROUND_Y.toFixed(3)} + uLift + y + 0.5, h.y ) + uCamRight * e.x + uCamUp * e.y;
@@ -233,7 +238,7 @@ export class Sheet {
     DK.uDkHold.value.set(H.ahead, H.beside, H.behind, D.lid);
     DK.uDkLip.value.set(D.wave, D.rear, D.scallop, D.sink);
     DK.uDkDrive.value.set(list.machine.dir.x, list.machine.dir.y, 0, 0);
-    this.U.uTone.value.set(look.albedo, look.home, look.heart, look.trace);
+    this.U.uTone.value.set(look.albedo, look.home * (1 + (list.safe ? 0.4 : 1.5) * D.surge), look.heart, look.trace * (1 + 0.35 * D.lid * (1 - 0.6 * D.sink))); // a little more of the trace while a shape stands under it: one has to see what was lost
     // the grid covers the view and is pinned to the ground
     const w = (half.x + 2.5) * 2, h = (half.y + 3) * 2, sx = w / NX, sz = h / NZ, snap = (v, o, s) => Math.round((v + o) / (2 * s)) * 2 * s - o;
     this.U.uGrid.value.set(snap(list.camera.x - w / 2, O.x, sx), snap(list.camera.y - h / 2, O.y, sz), w, h);
@@ -241,7 +246,7 @@ export class Sheet {
     const A = this.lumpA.array, n = Math.min(64, D.lumps.length);
     for (let i = 0; i < n; i++) { const l = D.lumps[i]; A[i * 4] = l.x; A[i * 4 + 1] = l.y; A[i * 4 + 2] = l.r; A[i * 4 + 3] = l.h; }
     this.lumps.geometry.instanceCount = n;
-    this.uHost.uHost.value.set(D.host.open, D.host.close, list.time, 19);
+    this.uHost.uHost.value.set(D.host.open, D.host.close, list.time, D.lid);
     this.uHost.uHostAt.value.set(D.mid.x, D.mid.z, list.map.w / 2, list.map.h / 2);
     const E = this.eyes.material.uniforms.uEye.value; E.set(look.eye.r, look.eye.g, look.eye.b, list.safe ? 0.6 : 1);
   }

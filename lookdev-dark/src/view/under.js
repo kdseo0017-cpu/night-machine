@@ -1,6 +1,6 @@
 // What lies under the sheet. Seen from straight above, everything the sheet can lie on (rocks, monsters caught by the
 // front, the walls of a swallowed base, the things that crawl beneath it) is drawn once more as nothing but its height,
-// small, into a picture of its own. Four quick passes then let every height hang out to its sides, less and less with the
+// small, into a picture of its own. Five quick passes then let every height hang out to its sides, less and less with the
 // distance: a sheet does not follow what it covers, it stretches from top to top. Any base and any ground work, nothing of
 // this is baked. The picture is pinned to the ground, so that shapes do not swim while the machine drives.
 import * as THREE from 'three';
@@ -31,12 +31,12 @@ export class Under {
       depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: { t: { value: null }, uT: { value: new THREE.Vector2(1 / this.w, 1 / this.h) }, uK: { value: new THREE.Vector3() } }, vertexShader: VS, depthTest: false, depthWrite: false,
-      // each step looks farther out and lets less through
-      fragmentShader: `uniform sampler2D t; uniform vec2 uT; uniform vec3 uK; varying vec2 vUv;
+      uniforms: { t: { value: null }, uT: { value: new THREE.Vector2(1 / this.w, 1 / this.h) }, uK: { value: new THREE.Vector4() } }, vertexShader: VS, depthTest: false, depthWrite: false,
+      // each step looks farther out, lets less through, and rounds what it finds a little more
+      fragmentShader: `uniform sampler2D t; uniform vec2 uT; uniform vec4 uK; varying vec2 vUv;
         void main() { float m = texture2D(t, vUv).r, s = 0.0;
           for (int i = 0; i < 8; i++) { float a = float(i) * 0.785398 + uK.z; float v = texture2D(t, vUv + vec2(cos(a), sin(a)) * uT * uK.x).r; m = max(m, v * uK.y); s += v; }
-          gl_FragColor = vec4(mix(m, s * 0.125, ${'0.18'}), 0.0, 0.0, 1.0); }`,
+          gl_FragColor = vec4(mix(m, s * 0.125, uK.w), 0.0, 0.0, 1.0); }`,
     }));
     this.quad.frustumCulled = false;
     this.qcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -62,9 +62,9 @@ export class Under {
     r.setClearColor(0x000000, 1); r.setRenderTarget(this.a); r.clear(true, false, false); r.render(scene, this.cam);
     scene.overrideMaterial = was; r.shadowMap.autoUpdate = auto; r.setClearColor(clear, alpha);
     const U = this.quad.material.uniforms; let from = this.a, to = this.b;
-    for (let i = 0; i < 4; i++) {
-      const step = this.tile * [0.14, 0.28, 0.5, 0.85][i];
-      U.t.value = from.texture; U.uK.value.set(step, [0.93, 0.87, 0.78, 0.66][i], i * 0.39);
+    for (let i = 0; i < 5; i++) {
+      const step = this.tile * [0.14, 0.28, 0.5, 0.85, 0.3][i];
+      U.t.value = from.texture; U.uK.value.set(step, [0.93, 0.87, 0.78, 0.66, 0][i], i * 0.39, [0.1, 0.2, 0.3, 0.4, 0.5][i]);
       r.setRenderTarget(to); r.render(this.quad, this.qcam);
       const s = from; from = to; to = s;
     }

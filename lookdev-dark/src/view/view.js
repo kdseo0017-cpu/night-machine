@@ -31,8 +31,9 @@ import { loadField } from './baked.js';
 import { hash2, fbm } from '../core/rng.js';
 
 export class View {
-  constructor(canvas, { ss = 1, quality = 'high' } = {}) {
+  constructor(canvas, { ss = 1, quality = 'high', way = 'sheet' } = {}) {
     this.ss = ss;
+    way = { plates: 1, cloud: 2 }[way] || 0; // the ways that were tried for the dark
     this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
@@ -50,11 +51,11 @@ export class View {
     this.actors = new Actors(this.scene, this.mats);
     this.pods = new Pods(this.scene, this.mats);
     this.ruts = new Ruts(this.scene);
-    this.fx = new Fx(this.scene, quality);
+    this.fx = new Fx(this.scene, quality, way);
     this.beams = new Beams(this.scene, quality);
     this.hull = new HullField();
     this.under = new Under(this.renderer, quality);
-    this.sheet = new Sheet(this.scene, quality);
+    this.sheet = new Sheet(this.scene, quality, way);
     this.sheet.addUnder(this.scene);
     DK.uDkSnag.value = snagTexture(hash2, fbm);
     // the sheet lies on these: the big rocks always, the base only when it is being swallowed
@@ -149,7 +150,7 @@ export class View {
     const lift = -this.pods.lift;
     this.ground.sink(lift);
     this.ruts.mesh.position.y = lift;
-    this.fx.sync(list, info, this.rig.now, this.half);
+    this.fx.sync(list, info, this.rig.now, this.half, this.hull);
     this.beams.sync(list, this.rig.now, this.rig.coneN);
 
     // the passing gaze
