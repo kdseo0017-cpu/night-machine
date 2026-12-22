@@ -1,10 +1,18 @@
-// Plays both starts in a real browser with the real mouse, from the built file, and checks the screen on the way.
-//   node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=7]
+// Plays build 1 in a real browser with the real mouse, from the built file, and checks the screen on the way.
+//   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
-// Fails on any console error, any request that is not the file itself, a panel over the base, a refused or lost click,
-// a word broken over two lines, an alarm that a long pause kills, a raid without a switched-off turret, a chase of 40
-// monsters below 55 frames a second (small window; the large one is judged by the time our own code takes), a save slot that loads another world, or a saved record that does not replay to the
-// same world. About five minutes. Debug commands (developer mode, `#dev`) only set the scenes up.
+// SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About five minutes.
+//
+// What it plays: the first minutes from the beginning (panels, orders, a smelter, saving, "continue"); a raid and a
+// chase on the last day before the dark era; the whole dark era into the light, with a record saved and watched; and
+// two lost runs, one with a save of its own to go back to and one without. Debug commands (developer mode, `#dev`) only
+// set the scenes up.
+//
+// Exits 1 on any console error (a stuck raid is one), a request for anything but the file itself, a panel over the base,
+// a refused or lost click, a word broken over two lines, an alarm that a long pause kills, a large raid without a
+// switched-off turret, two lines about the coming dark at once, a chase of 40 monsters below 55 frames a second (small
+// window; the large one is judged by the time our own code takes), a save that loads another world, is offered to a run
+// it does not belong to or is lost without a question, or a saved record that does not replay to the same world.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -141,12 +149,20 @@ const playOn = async (what, test, seconds) => {
   fail(`timed out: ${what}`);
   return world();
 };
+/** A new game asks first when there is a saved one. */
+const agree = async () => {
+  if (!(await page.isVisible('#fresh'))) return;
+  await press('#freshYes');
+  await wait(200);
+};
+const kept = () => page.evaluate(() => localStorage.getItem('night-machine-save'));
 const open = async (button) => {
   await page.goto('about:blank');
   await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}&dev`);
   await wait(400);
   if (button) await press(button);
   await wait(200);
+  await agree();
 };
 
 // ---------------------------------------------------------------- from the beginning
@@ -274,6 +290,14 @@ await wait(500);
 await open('');
 expect(await page.isVisible('#goOn'), 'the title offers to continue');
 await wordsWhole('title with a save');
+// Another new game does not take its place without a question.
+const first = await kept();
+await press('#start');
+expect((await page.isVisible('#fresh')) && (await page.isVisible('#intro')), 'a new game asks before it replaces the saved one');
+await shot('16-ask-first');
+await wordsWhole('the question before a new game');
+await press('#freshNo');
+expect(!(await page.isVisible('#fresh')) && (await page.isVisible('#intro')) && (await kept()) === first, 'back leaves the saved game alone');
 const firstHash = page.evaluate(() => new Promise((done) => {
   // The first world after the click, before a tick has passed.
   document.getElementById('goOn').addEventListener('click', () => done([globalThis.nightMachine.hash(), globalThis.nightMachine.world().clock.tick]));
@@ -343,7 +367,10 @@ expect(off, 'a raid of 40 leaves a turret without power');
 let w = await playOn('the raid is over', (x) => !x.state.battle.raid, 90);
 expect(!w.over && w.state.battle.records[0].clearTick >= 0, 'the raid is beaten');
 await wait(200);
-if ((await battle()).leverDown) await press('#lever');
+if ((await battle()).leverDown) {
+  expect(!(await page.locator('#drive.locked').count()), 'with the raid over, depart is not locked by the lever');
+  await press('#lever');
+}
 expect(!(await battle()).leverDown, 'the lever is up again');
 if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await press('#work [data-id="repairAll"]');
 await playOn('repairs done or waiting', (x) => x.state.battle.jobs.length === 0, 30);
@@ -408,6 +435,7 @@ const toWarning = async () => {
   expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the warning sets normal speed');
 };
 await toWarning();
+expect((await text('#banner')).includes('암흑기입니다') && !(await text('#say')).includes('암흑기입니다'), 'one line says that the dark is coming');
 await wait(500);
 await shot('10-warning');
 await clear('the warning');
@@ -422,9 +450,12 @@ await wait(4000);
 await shot('11-dark-era');
 await clear('the dark era');
 await wordsWhole('the dark era');
+await speed(12);
 await press('#drive');
-await until('the grace runs', (x) => x.state.battle.era.grace >= 0, 10);
-expect((await text('#banner')).includes('삼켜집니다'), 'standing still in the dark warns with seconds');
+const { state } = await until('the grace runs', (x) => x.state.battle.era.grace >= 0, 10);
+expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the grace sets normal speed');
+const said = Number(/(\d+)초 안에 출발/.exec(await text('#banner'))?.[1]);
+expect(said > 0 && said <= Math.ceil(state.battle.era.grace / 30) - 5, `standing still in the dark warns with the seconds left to depart (${said})`);
 await shot('12-grace');
 await press('#drive');
 await until('moving again', (x) => x.state.battle.travel.phase === 'moving' && x.state.battle.era.grace < 0, 15);
@@ -458,6 +489,12 @@ expect(await page.isVisible('#intro'), 'leaving a record goes back to the title'
 
 // ---------------------------------------------------------------- swallowed
 await press('#startLast');
+await agree();
+await press('#options');
+await press('#saveNow');
+await press('#options');
+const ownSave = await kept();
+const savedTick = JSON.parse(ownSave).log.endTick;
 await toWarning();
 await speed(12);
 await until('the automatic pause', (x) => x.state.battle.era.dark, 30);
@@ -470,7 +507,28 @@ await wait(500);
 expect((await world()).over?.reason === 'battle.lose.swallowed' && (await page.isVisible('#result')), 'a machine that stands still is swallowed, and the result says so');
 await shot('15-swallowed');
 await wordsWhole('swallowed');
+expect((await text('#result h2')).includes('마지막 저장') && (await page.isVisible('#result [data-act="load"]')), 'a lost run offers its own save, and says from when it is');
+await press('#result [data-act="look"]');
+await press('#options');
+await press('#toTitle');
+expect((await kept()) === ownSave, 'going to the title after a loss leaves the save alone');
+await press('#goOn');
+await wait(300);
+expect((await world()).over === null && (await world()).clock.tick - savedTick < 200, 'it loads');
+
+// ---------------------------------------------------------------- lost with a save of another run
+await open('#startLast');
+expect((await kept()) === ownSave, 'the old save stays until the new run is saved');
+await debug({ type: 'debug.raid', count: 150 });
+await until('the alarm of the last raid', (x) => x.state.battle.raid !== null, 3);
+for (const end = Date.now() + 90000; Date.now() < end && !(await world()).over; await wait(100)) if (!(await page.locator('[data-speed="12"].on').count())) await speed(12);
+await wait(400);
+expect((await world()).over?.reason === 'battle.lose.allDown' && (await page.isVisible('#result')), 'the base falls when nobody pulls the lever');
+expect(!(await text('#result h2')).includes('마지막 저장') && !(await page.isVisible('#result [data-act="load"]')), 'a save of another run is not offered');
+await shot('17-lost-without-save');
+await wordsWhole('lost without a save');
 await press('#result [data-act="same"]');
+await agree();
 expect((await world()).meta.seed === seed && (await battle()).records.length === 0, 'the same start begins again');
 await press('#drive');
 expect((await battle()).travel.phase === 'folding', 'the buttons act on the new run');
