@@ -42,7 +42,7 @@ const NIGHT: Tier = {
 const DARK: Tier = {
   exposure: 1, floor: [0, 0, 0],
   hemiSky: C('#98aed6', 1), hemiGround: C('#545d6e', 0.24), sun: C('#000000'),
-  skyIn: 0.3, spill: 1, bloom: 0.8, ao: 0.6, vignette: 0.1, eyes: 0, beam: 1,
+  skyIn: 0.3, spill: 1, bloom: 0.8, ao: 0.6, vignette: 0, eyes: 0, beam: 1,
 };
 /** From the upper left of the screen, about 37 degrees up. */
 export const SUN_DIR = new THREE.Vector3(-0.58, 0.6, -0.55).normalize();
@@ -100,18 +100,20 @@ export interface LampDef {
   range: number;
   /** How far behind its target the light ends, as a share of the way. */
   focus?: number;
+  /** How much of it the dust in the air throws back: a searchlight is strong, but must not hide its target in a haze. */
+  air: number;
 }
 export const LAMPS = {
-  search: { color: C('#ffeccc'), intensity: 125, angle: 0.21, penumbra: 1, range: 16, focus: 1.4 } as LampDef,
-  headNight: { color: C('#ffe6b8'), intensity: 26, angle: 0.4, penumbra: 0.9, range: 14 } as LampDef,
+  search: { color: C('#ffeccc'), intensity: 125, angle: 0.21, penumbra: 1, range: 16, focus: 1.4, air: 0.0075 } as LampDef,
+  headNight: { color: C('#ffe6b8'), intensity: 26, angle: 0.4, penumbra: 0.9, range: 14, air: 0.085 } as LampDef,
   /** In the dark era the grey eats the headlights after three to four tiles. */
-  headDark: { color: C('#ffdfae'), intensity: 11, angle: 0.44, penumbra: 0.9, range: 4.7 } as LampDef,
+  headDark: { color: C('#ffdfae'), intensity: 11, angle: 0.44, penumbra: 0.9, range: 4.7, air: 0.085 } as LampDef,
   decay: 1.4,
 };
 
-/** How a searchlight follows its gun: turn in radians a second, the rest eases; nearest aim (so that the crowd
+/** How a searchlight follows its gun: turn in radians a second (faster with the game, up to `fast` times), the rest eases (`power`: when the lamp gets or loses its power); nearest aim (so that the crowd
  * behind the first ones at the wall is lit, too) and aim at rest in tiles. [Claude, for testing] */
-export const SWING = { turn: 0.5, ease: 2.5, near: 3.2, idle: 7, dim: 0.42 };
+export const SWING = { turn: 0.5, fast: 4, ease: 2.5, power: 4, near: 3.2, idle: 7, dim: 0.42 };
 
 export const FLASH = {
   muzzle: C('#ffd7a0'), /** Paler than the flame: the lit smoke around it sends its light on, too. */
@@ -124,6 +126,27 @@ export const SIGN = {
   plan: C('#6fc4ff', 0.6), repair: C('#ffd23e', 0.7),
 };
 
-/** The matte graphite of the dark era (#0d0f13 to #14171c), and the colour of the sheen. */
-export const GRAPHITE = C('#14171c', 1);
-export const GAZE = { color: C('#9db4cf'), strength: 0.2 };
+/** The tone curve of the finish (gl/post.ts), backwards: the light that comes out on the screen as this colour. */
+function onScreen(hex: string): THREE.Color {
+  const into = new THREE.Matrix3(0.59719, 0.35458, 0.04823, 0.076, 0.90834, 0.01566, 0.0284, 0.13383, 0.83777).invert();
+  const out = new THREE.Matrix3(1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602).invert();
+  const c = C(hex);
+  const v = new THREE.Vector3(c.r, c.g, c.b).applyMatrix3(out);
+  const back = (y: number): number => {
+    const p = 0.0245786 - 0.432951 * y;
+    const q = 0.000090537 + 0.238081 * y;
+    const k = 1 - 0.983729 * y;
+    return (Math.sqrt(p * p + 4 * k * q) - p) / (2 * k);
+  };
+  v.set(back(v.x), back(v.y), back(v.z)).applyMatrix3(into).multiplyScalar(0.6);
+  return new THREE.Color(v.x, v.y, v.z);
+}
+/** The matte graphite of the dark era as the screen shows it, from its deepest to where the ground catches a hint of light. */
+export const GRAPHITE = { deep: onScreen('#0d0f13'), pale: onScreen('#14171c') };
+
+/** The sheen that passes over it. Seconds between two, and tiles from the hull. [Claude, for testing; the rhythm is ART_DIRECTION's] */
+export const GAZE = {
+  color: C('#9db4cf'), strength: 0.2,
+  every: { full: [20, 40], slow: [6, 10], stands: 6, last: 1.6 },
+  near: { full: 8, slow: 5.5, stands: 4.5, last: 1 },
+} as const;

@@ -237,6 +237,7 @@ export class LightRig {
       (shared.uConeApex.value[i] as THREE.Vector4).set(c.x, c.y, c.z, c.reach);
       (shared.uConeAxis.value[i] as THREE.Vector4).set(_v.x, _v.y, _v.z, Math.cos(angle));
       (shared.uConeCol.value[i] as THREE.Vector4).set(d.color.r * d.intensity * k, d.color.g * d.intensity * k, d.color.b * d.intensity * k, Math.cos(angle * (1 - d.penumbra)));
+      shared.uConeAir.value[i] = d.air;
       const s = this.spots[i];
       if (!s) continue;
       s.position.set(c.x, c.y, c.z);

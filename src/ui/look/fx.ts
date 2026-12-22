@@ -188,16 +188,21 @@ export class LookFx {
       made: (at) => this.add('made', at, 0, 1),
       woke: (at) => this.add('woke', at, 0, 1),
       drivesOff: () => this.jolt.hit('start', -1, 0),
-      anchored: (feet) => {
-        this.jolt.hit('anchor', 0, 1);
-        for (const at of feet) this.add('anchor', at, 0, 1);
-      },
+      // These jacks stand elsewhere and touch down before the machine holds: `land`.
+      anchored: () => {},
     };
   }
 
-  /** Hands over what is drawn after everything else, to have its shaders built. */
-  prepare(build: (scene: THREE.Scene) => void): void {
-    build(this.over);
+  /** The feet of the jacks touch the ground. */
+  land(feet: readonly Spot[]): void {
+    this.jolt.hit('anchor', 0, 1);
+    for (const at of feet) this.add('anchor', at, 0, 1);
+  }
+
+  /** Hands over what is drawn after everything else, to have its shaders built. False = the baked clouds are not there yet. */
+  prepare(build: (scene: THREE.Scene) => void): boolean {
+    if (this.clouds_.length > 0) build(this.over);
+    return this.clouds_.length > 0;
   }
 
   // ---- what happens

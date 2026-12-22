@@ -106,7 +106,8 @@ const LOCKED = new THREE.Color().setRGB(0.55, 1, 0.7);
 /** The phases of anchoring, from its progress (0 to 1): arms out, feet down, weight taken. */
 const jackOut = (a: number): number => smooth((a - 0.05) / 0.4);
 const jackDown = (a: number): number => smooth((a - 0.45) / 0.3);
-const LANDS = 0.75;
+/** When the feet touch the ground. */
+export const LANDS = 0.75;
 export const hullLift = (a: number): number => JACK.lift * smooth((a - LANDS) / 0.2);
 
 interface Pod {
@@ -147,6 +148,11 @@ export class Pods {
       const cz = side > 0 ? deck.y + deck.size : deck.y;
       this.pods.push({ cx, cz, front, side, x: cx + front * (POD.end - POD.len / 2), z: cz + side * (POD.side - POD.wid / 2) });
     }
+  }
+
+  /** Where the feet of the jacks stand once they are out. */
+  get feet(): { x: number; y: number }[] {
+    return this.pods.map((p) => ({ x: p.cx - p.front * JACK.along, y: p.cz + p.side * (JACK.reach - 0.2) }));
   }
 
   /** `driven` = tiles; `anchor` = 0 folded away to 1 holding. */

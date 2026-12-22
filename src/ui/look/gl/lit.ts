@@ -38,6 +38,8 @@ export const shared = {
   /** Colour x intensity, cos(inner angle) */
   uConeCol: { value: v4s(MAX_CONE) },
   uConeDecay: { value: 1.4 },
+  /** How much of each cone the dust in the air throws back. */
+  uConeAir: { value: new Array<number>(MAX_CONE).fill(0) },
   uZoneA: { value: null as THREE.Texture | null },
   uZoneB: { value: null as THREE.Texture | null },
   /** rg: direction to the lamps, b: how far inside the hull, a: light of the heart */
@@ -58,6 +60,7 @@ export const shared = {
   /** The dark era: middle and half size of the hull; how strongly the dark eats the light around it. */
   uEat: { value: new THREE.Vector4(0, 0, 4.5, 0) },
   uEatCol: { value: new THREE.Vector3() },
+  uEatPale: { value: new THREE.Vector3() },
   /**
    * A low cold light that only the hull and what is on it takes, never the ground outside: with the rooms on emergency
    * light the walls and the guns must still show. The way to it, and its colour; a = its share close to the floor.
@@ -202,6 +205,7 @@ uniform float uSkyIn;
 uniform float uSpill;
 uniform vec4 uEat;
 uniform vec3 uEatCol;
+uniform vec3 uEatPale;
 uniform int uConeFrom;
 #if NM_VMAT == 1
 uniform vec3 uKeepDir;
@@ -223,6 +227,7 @@ uniform int uGazeN;
 uniform vec4 uGazeA[4];
 uniform vec4 uGazeB[4];
 uniform vec3 uGazeCol;
+vec3 nmSheen = vec3( 0.0 );
 #endif
 ${LIGHT_PARS}
 `;
@@ -272,7 +277,7 @@ const FRAG_HEAT = /* glsl */ `
         + 0.16 * exp( - max( nmX, 0.0 ) / ( nmW * 14.0 ) ) * step( 0.0, nmX )
         + 0.3 * exp( - ( nmX - nmG ) * ( nmX - nmG ) / ( nmW * nmW * 0.5 ) );
       float nmFacet = clamp( 0.6 + dot( nmGn.xz, nmGd / max( nmGr, 1e-3 ) ) * 3.5, 0.15, 1.35 );
-      totalEmissiveRadiance += uGazeCol * ( uGazeB[ i ].z * nmSpan * nmBand * nmFacet );
+      nmSheen += uGazeCol * ( uGazeB[ i ].z * nmSpan * nmBand * nmFacet );
     }
   }
 #endif
@@ -348,8 +353,12 @@ if ( uEat.w > 0.0 ) {
   vec2 nmQ = max( abs( vNmW.xz - uEat.xy ) - uEat.z, 0.0 );
   float nmK = uEat.w * smoothstep( 0.8, 4.6, length( nmQ ) );
   float nmLum = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) );
-  outgoingLight = mix( outgoingLight, uEatCol * ( 0.55 + 9.0 * min( nmLum, 0.12 ) ), nmK );
+  outgoingLight = mix( outgoingLight, mix( uEatCol, uEatPale, smoothstep( 0.0, 0.05, nmLum ) ), nmK );
 }
+// the sheen lies on the dark, not under it
+#if NM_GAZE == 1
+outgoingLight += nmSheen;
+#endif
 `;
 
 function hook(chunk: string, mark: string): string {

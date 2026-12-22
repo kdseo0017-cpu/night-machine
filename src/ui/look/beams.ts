@@ -32,7 +32,7 @@ export class Beams {
     const steps = quality === 'low' ? 6 : 10;
     this.material = new THREE.ShaderMaterial({
       name: 'beams',
-      uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uCamFwd', 'uTime'), uGain: { value: 1 }, uOff: { value: new THREE.Vector2() } },
+      uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeAir', 'uCamFwd', 'uTime'), uGain: { value: 1 }, uOff: { value: new THREE.Vector2() } },
       vertexShader: /* glsl */ `
         attribute float aCone;
         ${LIGHT_PARS}
@@ -50,7 +50,7 @@ export class Beams {
           gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uCamFwd; uniform float uTime; uniform float uGain; uniform vec2 uOff;
+        uniform vec3 uCamFwd; uniform float uTime; uniform float uGain; uniform vec2 uOff; uniform float uConeAir[${MAX_CONE}];
         ${LIGHT_PARS}
         varying vec3 vW; varying float vI;
         float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -93,7 +93,7 @@ export class Beams {
             float dust = 0.3 + 1.7 * n3(q) * n3(q * 2.7 + 7.0);
             sum += att * dust * (1.0 + 0.5 * smoothstep(1.2, ${GROUND_Y.toFixed(2)}, p.y));
           }
-          gl_FragColor = vec4(uConeCol[i].rgb * sum * dt * uGain, 1.0);
+          gl_FragColor = vec4(uConeCol[i].rgb * sum * (dt * uGain * uConeAir[i]), 1.0);
         }`,
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
     });
@@ -107,7 +107,7 @@ export class Beams {
   /** `beam` = how much the lit air shows (nothing by day); `driven` keeps the dust in the world. */
   update(beam: number, driven: number): void {
     this.mesh.visible = shared.uConeN.value > 0 && beam > 0.01;
-    (this.material.uniforms.uGain as THREE.IUniform).value = 0.0075 * beam;
+    (this.material.uniforms.uGain as THREE.IUniform).value = beam;
     (this.material.uniforms.uOff as THREE.IUniform<THREE.Vector2>).value.set(driven, 0);
   }
 

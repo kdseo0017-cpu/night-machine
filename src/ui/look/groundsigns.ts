@@ -88,7 +88,7 @@ function cellMaterial(): THREE.ShaderMaterial {
           float rim = 1.0 - smoothstep(0.02, 0.06, abs(r + 0.05));
           if (vK < 3.5) {
             float cross = vK > 2.5 ? 1.0 - smoothstep(0.03, 0.08, min(abs(vUv.x - vUv.y), abs(vUv.x + vUv.y)) * 0.707) : 0.0;
-            col = vCol * (0.34 * step(r, 0.0) + rim + cross * step(r, -0.1) * 0.8);
+            col = vCol * (0.13 * step(r, 0.0) + rim + cross * step(r, -0.1) * 0.8);
           } else if (vK < 4.5) {
             col = vCol * ((1.0 - smoothstep(0.0, 0.035, abs(r))) + 0.3 * exp(-abs(r) * 14.0)) * (0.8 + 0.2 * sin(uTime * 4.0));
           } else if (vK < 6.5) {
@@ -175,8 +175,11 @@ function ghostMaterial(rig?: RigUniforms): THREE.ShaderMaterial {
       varying vec3 vN; varying vec3 vP; varying vec3 vCol;
       void main() {
         float rim = 1.0 - abs(dot(normalize(vN), uCamFwd));
-        float scan = 0.8 + 0.2 * sin(vP.y * 90.0 - uTime * 5.0);
-        gl_FragColor = vec4(vCol * (0.42 + 1.1 * rim * rim) * scan, 1.0);
+        // lit from the upper left, and brighter where the height jumps: from above, that is what shows the shape
+        float side = max(0.0, dot(normalize(vN), normalize(vec3(-0.7, 0.45, -0.55))));
+        float edge = smoothstep(0.02, 0.16, fwidth(vP.y));
+        float scan = 0.9 + 0.1 * sin(vP.y * 90.0 - uTime * 5.0);
+        gl_FragColor = vec4(vCol * (0.05 + 0.7 * side * side + 0.9 * rim * rim + 0.7 * edge) * scan, 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });

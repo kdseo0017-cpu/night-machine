@@ -6,6 +6,7 @@ import { Camera } from '../camera';
 import { Session } from '../session';
 import * as dims from './dims';
 import { GROUND_Y, TILT } from './dims';
+import { distance, pause } from './gaze';
 import { Jolt, JOLT } from './jolt';
 import { CREW, goodsOf, KIT, kitOf } from './kit';
 import { boxesOn, pick, type OtterBox } from './pick';
@@ -200,5 +201,24 @@ describe('the camera push', () => {
     j.hit('wall', 1, 0);
     j.update(0.15);
     expect(far(j, true)).toBeLessThan(0.03);
+  });
+});
+
+describe('the gaze of the dark', () => {
+  const between = (pace: { speed: number; left: number }): [number, number] => [pause(pace, 0), pause(pace, 1)];
+  it('is rare at full speed, every few seconds while the machine slows down, and more and more often while it stands', () => {
+    // The rhythm of docs/ART_DIRECTION.md, 3.4.
+    expect(between({ speed: 1, left: 1 })).toEqual([20, 40]);
+    const [from, to] = between({ speed: 0.01, left: 1 });
+    expect(from).toBeCloseTo(6, 0);
+    expect(to).toBeCloseTo(10, 0);
+    const standing = [1, 0.6, 0.3, 0].map((left) => pause({ speed: 0, left }, 0.5));
+    expect(standing).toEqual([...standing].sort((a, b) => b - a));
+    expect(standing[0]).toBeLessThanOrEqual(from);
+  });
+  it('closes in round the hull while the machine stands', () => {
+    const near = [{ speed: 1, left: 1 }, { speed: 0, left: 1 }, { speed: 0, left: 0.5 }, { speed: 0, left: 0 }].map((pace) => distance(pace, 0.5));
+    expect(near).toEqual([...near].sort((a, b) => b - a));
+    expect(near.at(-1)).toBeGreaterThan(0);
   });
 });

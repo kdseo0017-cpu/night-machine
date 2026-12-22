@@ -179,15 +179,46 @@ export class Post {
     return U;
   }
 
-  /** `clouds` = what is laid over the picture, or null. */
-  /** Has the shaders built that this scene needs with the lamps that are on now, without drawing it. */
+  /**
+   * Draws a scene once with everything in it switched on, where nobody sees it: the graphics card builds its shaders at
+   * the first use, and that takes long enough to be felt.
+   */
   prepare(scene: THREE.Scene = this.scene): void {
     if (!this.picture) return;
-    this.renderer.setRenderTarget(this.picture);
-    this.renderer.compile(scene, this.camera);
+    const hidden: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (o.visible || (o as THREE.Light).isLight) return;
+      o.visible = true;
+      hidden.push(o);
+    });
+    if (scene === this.scene) {
+      this.renderer.setRenderTarget(this.picture);
+      this.renderer.render(scene, this.camera);
+    } else this.lay(scene, this.picture, 0.5);
+    for (const o of hidden) o.visible = false;
     this.renderer.setRenderTarget(null);
   }
 
+  /** The picture with its contact shadows, and the clouds over it. */
+  private lay(clouds: THREE.Scene, picture: THREE.WebGLRenderTarget, ao: number): THREE.WebGLRenderTarget {
+    const { renderer, camera } = this;
+    const comp = (this.comp ??= target(this.w, this.h));
+    this.depthOf(this.ground, picture, ao);
+    this.pass(this.ground, comp);
+    CLOUD_FRAME.uDepth.value = picture.depthTexture;
+    CLOUD_FRAME.tUnder.value = picture.texture;
+    CLOUD_FRAME.uScreen.value.set(this.w, this.h);
+    CLOUD_FRAME.uNear.value = camera.near;
+    CLOUD_FRAME.uFar.value = camera.far;
+    CLOUD_FRAME.uCamPos.value.copy(camera.position);
+    renderer.autoClear = false;
+    renderer.setRenderTarget(comp);
+    renderer.render(clouds, camera);
+    renderer.autoClear = true;
+    return comp;
+  }
+
+  /** `clouds` = what is laid over the picture, or null. */
   render(tier: Tier, clouds: THREE.Scene | null): void {
     const { renderer, scene, camera, picture, a, b } = this;
     if (!picture || !a || !b) return;
@@ -196,20 +227,7 @@ export class Post {
     let from = picture;
     let ao = tier.ao;
     if (clouds) {
-      const comp = (this.comp ??= target(this.w, this.h));
-      this.depthOf(this.ground, picture, ao);
-      this.pass(this.ground, comp);
-      CLOUD_FRAME.uDepth.value = picture.depthTexture;
-      CLOUD_FRAME.tUnder.value = picture.texture;
-      CLOUD_FRAME.uScreen.value.set(this.w, this.h);
-      CLOUD_FRAME.uNear.value = camera.near;
-      CLOUD_FRAME.uFar.value = camera.far;
-      CLOUD_FRAME.uCamPos.value.copy(camera.position);
-      renderer.autoClear = false;
-      renderer.setRenderTarget(comp);
-      renderer.render(clouds, camera);
-      renderer.autoClear = true;
-      from = comp;
+      from = this.lay(clouds, picture, ao);
       ao = 0;
     }
     const step = this.blur.uniforms.uStep as THREE.IUniform<THREE.Vector2>;

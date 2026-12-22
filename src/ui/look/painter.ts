@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { homePower } from '../../sim/battle/devices';
+import { standLeft } from '../../sim/battle/era';
 import type { Ctx } from '../art';
 import { lampPoint } from '../fx';
 import { lookOf } from '../looks';
@@ -23,6 +24,7 @@ import { shared } from './gl/lit';
 import { dropMaterials, materials } from './gl/materials';
 import { Post } from './gl/post';
 import { makeRelief } from './gl/relief';
+import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
 import { kitOf } from './kit';
 import { LAMP_AT, PILLARS } from './kit/things';
@@ -30,10 +32,10 @@ import { LightMaps } from './lightmap';
 import { HEAD_AIM, LightRig } from './lights';
 import { lerp } from './noise';
 import { pick } from './pick';
-import { hullLift, Pods } from './pods';
+import { hullLift, LANDS, Pods } from './pods';
 import { Ruts } from './ruts';
 import { GroundSigns } from './groundsigns';
-import { GAZE, GRAPHITE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type LampDef } from './tiers';
+import { GRAPHITE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type LampDef } from './tiers';
 import { World } from './world';
 
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
@@ -141,6 +143,8 @@ export class LookPainter implements Painter {
     this.world.settle();
     this.mapRev = -1;
     this.board = session.board();
+    this.anchor = anchorShare(this.board);
+    this.going = this.board.b.travel.phase === 'moving' ? 1 : 0;
   }
 
   // ---- the picture
@@ -162,6 +166,8 @@ export class LookPainter implements Painter {
 
     const anchor = anchorShare(board);
     const lift = hullLift(anchor);
+    if (this.anchor < LANDS && anchor >= LANDS) this.fx.land(this.pods.feet);
+    this.anchor = anchor;
     const half = { x: this.half.x, y: this.half.y / look.flat };
     const view = { x0: look.x - half.x, x1: look.x + half.x, y0: look.y - half.y - 0.5, y1: look.y + half.y + 0.5 };
     const now = show.now;
@@ -170,7 +176,7 @@ export class LookPainter implements Painter {
     // Light: asked for by everything that shines, then written down.
     const { rig, deck: base } = this;
     rig.begin();
-    this.searchlights(board, dt);
+    this.searchlights(board, dt, session.speed);
     this.headlights(board, tier.beam);
     this.deviceLight(board, now, tier.sun.r);
     this.fx.light(rig, show, tick);
@@ -199,7 +205,8 @@ export class LookPainter implements Painter {
     (base.chan[TAIL] as THREE.Vector3).setScalar(board.b.travel.phase === 'moving' ? 1 : 0.12);
 
     shared.uEat.value.set(deck.x + wide, deck.y + wide, wide, show.gloom);
-    shared.uEatCol.value.set(GRAPHITE.r, GRAPHITE.g, GRAPHITE.b);
+    shared.uEatCol.value.setFromColor(GRAPHITE.deep);
+    shared.uEatPale.value.setFromColor(GRAPHITE.pale);
     shared.uReliefK.value.set(show.ground, 0, 1, 0.9);
     const day = show.daylight * (1 - show.gloom);
     const keep = KEEP.light * combat * (1 - day);
@@ -207,7 +214,7 @@ export class LookPainter implements Painter {
     shared.uKeepCol.value.set(KEEP.color.r * keep, KEEP.color.g * keep, KEEP.color.b * keep, KEEP.floor);
     const edge = lerp(SHARD.edgeNight, SHARD.edgeDay, day);
     shared.uShard.value.set(lerp(SHARD.night, SHARD.day, day), SHARD.edge.r * edge, SHARD.edge.g * edge, SHARD.edge.b * edge);
-    this.gaze(show.gloom, now, deck, half);
+    this.gaze.update(dt, show.gloom > 0.9, this.pace(board, session.speed, dt), deck, this.calm);
 
     this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, calm: this.calm, dying: this.fx.dying, lamps: this.lamps });
     base.current(show.scene, show.off);
@@ -234,17 +241,22 @@ export class LookPainter implements Painter {
   }
 
   private drawn = 0;
+  private readied = 0;
   /**
    * A shader is built for the lamps that are on. So that the first lever and the first blast do not make the picture
-   * stop, the first pictures build them for every set of lamps, one set at a time.
+   * stop, the first pictures (behind the title) build them for every set of lamps, one set at a time, and at last those
+   * of the clouds.
    */
   private prepare(): void {
-    const set = this.drawn++ / 5 - 1;
-    if (set === LightRig.SETS) this.fx.prepare((scene) => this.post.prepare(scene));
-    if (set >= 0 && set < LightRig.SETS && Number.isInteger(set)) this.rig.withSet(set, () => this.post.prepare());
+    if (this.readied > LightRig.SETS || this.drawn++ % 4 !== 3) return;
+    const set = this.readied;
+    if (set < LightRig.SETS) this.rig.withSet(set, () => this.post.prepare());
+    else if (!this.fx.prepare((scene) => this.post.prepare(scene))) return;
+    this.readied++;
   }
 
   private home = 1;
+  private anchor = 1;
 
   private rebuild(board: Board): void {
     const { b, d, map, cfg, config } = board;
@@ -306,9 +318,9 @@ export class LookPainter implements Painter {
    * Where each searchlight looks. The gun snaps to its next target; its lamp swings after it and stays lit on the way:
    * light that jumps from one monster to the next would flicker over the whole crowd.
    */
-  private readonly lamps = new Map<number, { angle: number; reach: number; level: number }>();
+  private readonly lamps = new Map<number, { angle: number; reach: number; level: number; power: number }>();
 
-  private searchlights(board: Board, dt: number): void {
+  private searchlights(board: Board, dt: number, speed: number): void {
     const { map, d, cfg, b } = board;
     const { show, rig } = this;
     const { off, scene, grid } = show;
@@ -321,7 +333,11 @@ export class LookPainter implements Painter {
       // A gun that fires at what others see has no searchlight of its own.
       if (!mount || mount.wrecked || cfg.weapons[mount.def]?.fire !== 'line') continue;
       const tile = Number(key);
-      if (off.has(tile)) continue;
+      // A lamp without power dies down, and wakes, over a moment: guns that take the power from each other must not flicker.
+      const fed = !off.has(tile);
+      let lamp = this.lamps.get(tile);
+      if (lamp) lamp.power += ((fed ? 1 : 0) - lamp.power) * Math.min(1, dt * SWING.power);
+      if (!fed && (lamp?.power ?? 0) < 0.03) continue;
       const v = show.mountView(tile);
       const level = v.kick > 0.6 && scene.beam(tile, true) < 1 ? 1 : scene.beam(tile, this.calm);
       if (level <= 0 || Number.isNaN(v.angle)) continue;
@@ -333,10 +349,10 @@ export class LookPainter implements Painter {
       const toward = v.aim ? Math.atan2(v.aim.y - cy, v.aim.x - cx) : v.angle;
       const far = v.aim ? Math.min(search.range, Math.max(SWING.near, Math.hypot(v.aim.x - cx, v.aim.y - cy))) : SWING.idle;
       const bright = v.aim ? 1 : SWING.dim;
-      let lamp = this.lamps.get(tile);
-      if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright }));
-      const ease = Math.min(1, dt * SWING.ease);
-      lamp.angle = turn(lamp.angle, toward, dt * SWING.turn);
+      if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright, power: 1 }));
+      const fast = Math.min(speed, SWING.fast);
+      const ease = Math.min(1, dt * SWING.ease * fast);
+      lamp.angle = turn(lamp.angle, toward, dt * SWING.turn * fast);
       lamp.reach += (far - lamp.reach) * ease;
       lamp.level += (bright - lamp.level) * ease;
       const aim = { x: cx + Math.cos(lamp.angle) * lamp.reach, y: cy + Math.sin(lamp.angle) * lamp.reach };
@@ -344,7 +360,7 @@ export class LookPainter implements Painter {
       const [lx, ly] = lampPoint(grid, tile, aim.x, aim.y);
       const x = cx + ca * LAMP_AT.ahead + sa * LAMP_AT.left + (lx - cx) * 0.1;
       const y = cy + sa * LAMP_AT.ahead - ca * LAMP_AT.left + (ly - cy) * 0.1;
-      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level, v.aim ? 2 + Math.max(0, 1 - v.fired) : 1);
+      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + Math.max(0, 1 - v.fired) : 1);
     }
   }
 
@@ -384,20 +400,14 @@ export class LookPainter implements Painter {
     }
   }
 
-  /** The dark era's shallow gaze: a sheen that passes over the ground now and then. */
-  private gaze(gloom: number, now: number, deck: { x: number; y: number; size: number }, half: { x: number; y: number }): void {
-    const on = gloom > 0.9;
-    shared.uGazeN.value = on ? 1 : 0;
-    if (!on) return;
-    const every = 26;
-    const turn = Math.floor(now / every);
-    const k = (now / every) % 1;
-    const a = (turn * 2.399) % (2 * Math.PI);
-    const far = half.x + 34;
-    const at = (k * 2 - 1) * far;
-    (shared.uGazeA.value[0] as THREE.Vector4).set(deck.x + deck.size / 2 + Math.cos(a) * (at - 40), deck.y + deck.size / 2 + Math.sin(a) * (at - 40), 40, 2.6);
-    (shared.uGazeB.value[0] as THREE.Vector4).set(a, 0.9, GAZE.strength * Math.sin(Math.PI * k), 1.6);
-    shared.uGazeCol.value.set(GAZE.color.r, GAZE.color.g, GAZE.color.b);
+  private readonly gaze = new Gaze();
+  private going = 0;
+  /** How the machine really moves, and how long it may still stand in the dark: that is what the gaze answers to. */
+  private pace(board: Board, speed: number, dt: number): Pace {
+    const { b, cfg, config } = board;
+    if (dt > 0) this.going += (Math.min(1, this.show.passed / (dt * speed * cfg.travel.speed)) - this.going) * Math.min(1, dt * 1.5);
+    const most = cfg.era.graceSeconds * config.tickRate;
+    return { speed: this.going < 0.03 ? 0 : this.going, left: b.era.grace < 0 ? 1 : Math.max(0, Math.min(1, standLeft(board) / most)) };
   }
 
   // ---- for the marks and the mouse
