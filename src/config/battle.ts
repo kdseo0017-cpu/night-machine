@@ -418,7 +418,7 @@ export const battleNumbers: BattleConfig = {
     warningHours: 2, // [director]
     graceSeconds: 15, // [director]
     creditSeconds: 30, // [director]
-    lastCallSeconds: 10, // [Claude, for testing]
+    lastCallSeconds: 5, // [Claude, for testing] pressing too late costs nothing: the dark stops the clock once
     shortAgainHours: 2, // [Claude, for testing]
   },
   // Volumes [approved, for testing].

@@ -9,7 +9,7 @@ import { parseSlot, Session, type SlotFile } from './session';
 /** The slot of build 1 is the player's own. */
 const OWN = 'night-machine-save';
 const DAWN = ['night-machine-dawn-1', 'night-machine-dawn-2', 'night-machine-dawn-3'];
-const WARNING = 'night-machine-warning';
+const WARNING = 'night-machine-save-warning';
 
 export type SaveKind = 'own' | 'dawn' | 'warning';
 

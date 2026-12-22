@@ -99,29 +99,34 @@ Raids and the dark:
 - **B1-R21 Monsters at dark.** They are gone from the simulation at once and do nothing more; the screen lets them fade for up to 3 s.
 - **B1-R22 The low-fuel warning** comes back only after fuel was 2 hours above what is needed. Shale being carried counts.
 - **B1-R23 Save slot.** It stays after a loss, and the result screen offers to load it, with day and hour, when it belongs to the lost run (same start, seed and orders up to then). "To the title" saves first, but not a run that is over. A new game asks once when there is a saved one, and then takes its place at its first save.
+  - One more save is made at the two-hour warning, in a place of its own *[Claude, for testing]*. After a loss both are offered, each with day and hour, because the save of a dawn in the dark may already be lost.
+  - A machine that stands in the dark is saved neither at dawn nor on the way to the title while there is an older save; on the way to the title the save of the warning takes its place when that is newer. The save button still saves any moment.
+  - A loaded game starts paused. The game also waits while the options are open.
 - **B1-R25 Idle monsters and stuck raids.** A monster that has done nothing for 6 s chooses again; one that stands by because every place at the walls is taken is not idle. After 30 s in which no monster walked, struck, pushed or lost health the raid ends as a fault: an event in the log, a line in the browser's console, and a failed test run. Monsters that are still to set out do not count as stuck.
-- **B1-R26 The last moment to depart.** The line in the dark counts down the seconds in which Depart from a full stop still saves the machine (15 - 5 = 10, or less when the credit is nearly used up), then says that it is too late. With an empty generator it says so instead.
+- **B1-R26 The last moment to depart.** The line in the dark counts down the seconds in which Depart from a full stop still saves the machine (15 - 5 = 10, or less when the credit is nearly used up), then says that it is too late. An anchor that is still going down needs only the way back that it has come, and the count knows it. With an empty generator it says so instead, and the result names the fuel.
 
 ### Changed after the director played it (2026-12-22)
 
 The director played the first version of build 1 with signal / 5, held all six raids and left the moment the two-hour warning came, with 491 shale. The goal on the screen said 480, which left out the two hours before the dark; the fuel ran out 36 minutes of game time before the light.
 
 - **B1-R27 The credit for stops [director].** One dark era allows 30 s of standing in all and 15 s in one stretch; whichever is used up first ends the run. Driving gives none of the 30 s back; the 15 s start anew once the machine really drives. Folding and lowering count as standing. The next dark era has a new credit. This settles the earlier question about a grace that could be reset for ever.
-- **B1-R28 The fuel to have [ops, for testing].** The goal is the dark era and the two hours before it: 50 hours, 500 shale. From the warning on, an anchored machine is measured against leaving at the last moment (48 hours and the time to fold), and one that drives, on any day, against the hours to the light if it never stopped.
+- **B1-R28 The fuel to have [ops, for testing].** The goal is the dark era and the two hours before it: 50 hours, 500 shale. From the warning on, an anchored machine is measured against leaving at the last moment (48 hours and the time to fold), and one that drives on the last day of light against the hours to the light if it never stopped. Before that day driving changes nothing: the goal stays 50 hours. The window behind the line names the same number in shale and says what it is for.
 - **B1-R29 When to leave [ops, for testing].** In the last two hours one line says what helps:
   - fuel enough for leaving now: depart now, with the seconds left to be rolling before the dark;
   - enough only for leaving later: depart in so many seconds, counted down to the moment from which it is enough;
-  - too little either way: dig on and depart before the last moment; in the last 10 s *[Claude, for testing]* it says to depart now.
-  - Driving in the last day of light with too little, although standing still would save enough: anchor, and depart again just before the dark.
+  - too little either way: dig on and depart before the last moment; in the last 5 s *[Claude, for testing; it was 10]* it says to depart now. Pressing later than that loses nothing: the game pauses itself once when the dark finds the machine standing.
+  - Driving in the last day of light with too little: anchor, and depart again just before the dark. When even that is not enough: anchor, dig, and depart just before the dark. The line ends 10 s before the dark, when there is no time left to stop and be rolling again.
+  - In a raid with the lever down the clock stands still, so there is no line and no red button. With the lever up it says how long there is and to depart.
   - Folding burns no fuel but is counted as if it did, which leaves 5 s to spare. The alarm still sounds from the warning on, as decided (addendum 5), but the button turns red only when it is right to leave.
+  - Followed to the letter over a grid of fuel, hour, digging or not, driving or not, with 1.5 s to react: a loss that leaving at the very last moment would have avoided remains only for a machine that ends up with 47.5 or 47.6 hours, one or two pieces of shale wide. It is swallowed as the light comes.
+  - Not covered: a machine that drives its fuel away earlier than the last day of light gets no line before that day begins.
   - Checked with the director's own game: loaded at the warning, it is lost by leaving at once and reaches the light by following the line.
-- **B1-R30 Moving a thing [director].** It is no tool in the bar any more. A click on a thing opens its panel, which offers to move it, take it down or repair it, or to call off what is planned for it. Dragging a thing with the mouse still works. Take-down and repair stay in the bar for many tiles *[ops, for testing]*.
+- **B1-R30 Moving a thing [director].** It is no tool in the bar any more. A click on a thing opens its panel, which offers to move it, take it down or repair it, or to call off what is planned for it. A click on a planned place opens the panel of the plan, which calls it off too. Dragging a thing with the mouse still works. Take-down and repair stay in the bar for many tiles *[ops, for testing]*.
 - **B1-R31 Sending otters [director].** Only an otter called to fight goes where the player clicks: armed by hand, or by the lever. A click on any other opens its panel. An order given before the lever goes up is still walked to its end.
-- **B1-R32 Repairs that are already on order.** "Repair all" and single repairs say why nothing new was ordered: nothing is damaged, all of it is on order (with the number left), or goods for the wrecks are missing. A take-down that is already on order says so too.
+- **B1-R32 Repairs that are already on order.** "Repair all" and single repairs say why nothing new was ordered: nothing is damaged, all of it is on order (with the number left), or goods for the wrecks are missing. The note at the button names the missing goods too, and the texts say "on order", not "being repaired". A take-down that is already on order says so too.
 
 **To ask:**
 - **Stops as a way to save fuel.** Standing burns nothing, so a machine that falls less than an hour short in the dark can live by using up its 30 s in two stops. Is that a welcome last resort that the screen should mention, or a hole?
-- **Fuel hours after the light.** While the machine drives far from the next dark era, the line compares the fuel with driving all the way there, for example 2 / 240 hours. True, but perhaps not useful before the last day.
 - **Later, noted from the same game:** stock targets for smelter and drill, the drill's switch between ore and shale, otters with nothing to do, orders to work on one thing now, whether "repair all" stays, the look of the firing steps.
 
 ### Seen in the bot runs (40 games each, to day 11, signal / 5)

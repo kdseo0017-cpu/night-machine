@@ -2,10 +2,10 @@
 import { battleConfig, type GameConfig, type Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
-import { full, homePower, readFuel } from '../sim/battle/devices';
+import { full, hasFuel, homePower, readFuel } from '../sim/battle/devices';
 import { amountOf, total } from '../sim/battle/goods';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
-import { needsRepair, openRepairs, wreckPrice } from '../sim/battle/jobs';
+import { needsRepair, openRepairs, repairsToOrder, wreckPrice } from '../sim/battle/jobs';
 import { priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { readPower, turretDraw } from '../sim/battle/power';
@@ -19,7 +19,7 @@ import type { Chip, Notes } from './notes';
 import { foodClass, moodColor, productHtml, tableHtml } from './panels';
 import type { Session } from './session';
 import { amounts, escape, goodsText, swatch } from './bits';
-import { adviceText, clockText, doing, graceText, otterHtml, panelHtml, spanText, tileHtml } from './words';
+import { adviceText, clockText, doing, graceText, reasonValues, otterHtml, panelHtml, spanText, tileHtml } from './words';
 
 /** What the build panel offers, drawer by drawer. */
 function drawers(config: GameConfig): { id: string; things: string[] }[] {
@@ -67,12 +67,15 @@ function show(e: HTMLElement, on: boolean): void {
 
 const TOOLS = ['demolish', 'repair', 'repairAll'] as const;
 
+/** The saves a lost run can go back to. */
+export type SaveId = 'last' | 'warning';
+
 export interface HudActions {
-  /** When the save this run can go back to was made; null = there is none. */
-  lastSave(): Sky | null;
   /** Moves the view to what an alarm is about. */
   show(chip: Chip): void;
-  load(): void;
+  /** Those that belong to this run, the newest first, and when they were made. */
+  saves(): { id: SaveId; sky: Sky }[];
+  load(id: SaveId): void;
   again(): void;
   same(): void;
   save(): void;
@@ -333,7 +336,7 @@ export class Hud {
     put(byId('driveName'), t(leaving ? 'drive.anchor' : 'drive.go'));
     const wait = Math.ceil(left / board.config.tickRate);
     put(byId('driveHint'), t(`drive.${phase}`, { n: wait, fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds }));
-    flag(drive, 'urgent', !leaving && (plan.advice === 'leave' || sky.dark));
+    flag(drive, 'urgent', !leaving && !(b.raid && b.leverDown) && (plan.advice === 'leave' || sky.dark));
     flag(drive, 'moving', leaving);
     flag(drive, 'locked', b.raid !== null && b.leverDown && !leaving);
     const store = amountOf(b.objects.find((o) => objectDef(cfg, o).fuelStore)?.holds, cfg.fuel.item);
@@ -433,7 +436,7 @@ export class Hud {
 
     const box = byId('eraBox');
     show(box, this.eraOpen);
-    if (this.eraOpen) fill(box, `<button class="close" data-close="eraBox">✕</button>${this.eraWindow(session, board, have, need)}`);
+    if (this.eraOpen) fill(box, `<button class="close" data-close="eraBox">✕</button>${this.eraWindow(session, board, plan)}`);
 
     // One line that stays while something must be done now.
     let line = '';
@@ -447,20 +450,24 @@ export class Hud {
   }
 
   /** What is missing for the dark era, and when it will be there at the present rate. */
-  private eraWindow(session: Session, board: Board, have: number, need: number): string {
+  private eraWindow(session: Session, board: Board, { have, need, needFor }: FuelPlan): string {
     const { b, cfg } = board;
     const { fuel, time, era, objects } = cfg;
-    const pieces = Math.max(0, Math.ceil((need - have) * fuel.perHour));
+    // Whole pieces, as the bar counts them. The tiny slack takes back what dividing by the hour may have lost.
+    const aboard = Math.floor(have * fuel.perHour + 1e-6);
+    const needed = Math.ceil(need * fuel.perHour - 1e-6);
+    const pieces = Math.max(0, needed - aboard);
     const digging = b.objects.filter((o) => objects[o.def]?.device?.crewed && o.makes === fuel.item);
     const aDay = digging.reduce((sum, o) => sum + (objects[o.def]?.device?.perHour ?? 0), 0) * (time.workTo - time.workFrom) * homePower(board).share;
     const rows: [string, string, boolean][] = [
+      [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
       [t('eraBox.when'), pieces === 0 ? '–' : aDay > 0 && !session.sky.dark ? t('eraBox.inDays', { n: Math.max(0.1, pieces / aDay).toFixed(1) }) : t('eraBox.notDigging'), pieces > 0 && (aDay <= 0 || (pieces / aDay) * time.hoursPerDay * session.hourTicks > session.sky.toDark)],
       [t('eraBox.walls'), String(brokenWalls(board)), brokenWalls(board) > 0],
     ];
     return `<b>${escape(t('eraBox.title'))}</b>
       <table>${rows.map(([name, value, bad]) => `<tr><td>${escape(name)}</td><td class="${bad ? 'bad' : 'fine'}">${escape(value)}</td></tr>`).join('')}</table>
-      <p>${escape(t('eraBox.about', { ...numbers(board.config), hours: era.darkDays * time.hoursPerDay }))}</p>`;
+      <p>${escape(`${t(`eraBox.${needFor}`, { fuel: needed, before: era.warningHours })} ${t('eraBox.about', { ...numbers(board.config), hours: era.darkDays * time.hoursPerDay })}`)}</p>`;
   }
 
   // ---- the first steps
@@ -503,23 +510,24 @@ export class Hud {
 
   // ---- work between raids
 
-  /** Goods to raise every wreck. */
+  /** Goods to raise every wreck that is not on order yet. */
   private wreckCost(board: Board): Goods {
-    const { map, b } = board;
     const cost: Goods = {};
-    for (const layer of ['base', 'mount'] as const) {
-      for (const [key, x] of Object.entries(map[layer])) {
-        if (!x.wrecked || b.jobs.some((j) => j.kind === 'repair' && j.layer === layer && j.tile === Number(key))) continue;
-        for (const [item, n] of Object.entries(wreckPrice(board, x.def))) cost[item] = (cost[item] ?? 0) + n;
-      }
+    for (const x of repairsToOrder(board)) {
+      if (!x.wrecked) continue;
+      for (const [item, n] of Object.entries(wreckPrice(board, x.def))) cost[item] = (cost[item] ?? 0) + n;
     }
     return cost;
   }
 
-  /** Is there enough aboard that no plan has a claim on? */
-  private poor(board: Board, cost: Goods): boolean {
+  /** The kinds of which there is less aboard than this, leaving out what other plans have a claim on. */
+  private short(board: Board, cost: Goods): string[] {
     const { b } = board;
-    return Object.keys(cost).some((item) => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0) < (cost[item] ?? 0));
+    return Object.keys(cost).filter((item) => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0) < (cost[item] ?? 0));
+  }
+
+  private poor(board: Board, cost: Goods): boolean {
+    return this.short(board, cost).length > 0;
   }
 
   private workUpdate(board: Board): void {
@@ -549,7 +557,9 @@ export class Hud {
         }
       }
       const open = id === 'repairAll' ? openRepairs(board).length : 0;
-      fill(button.querySelector('em') as HTMLElement, `${open > 0 ? `${escape(t('tool.openRepairs', { n: open }))} ` : ''}${amounts(cost)}`);
+      const goods = amounts(cost);
+      fill(button.querySelector('em') as HTMLElement, open > 0 ? `<span>${escape(t('tool.openRepairs', { n: open }))}</span>${goods}` : goods);
+      flag(button, 'two', open > 0 && goods !== '');
       flag(button, 'on', on);
       flag(button, 'poor', this.poor(board, cost));
       button.disabled = !usable;
@@ -565,10 +575,14 @@ export class Hud {
         return t('about.repair', { times });
       case 'repairAll': {
         if (!anyBroken(board)) return t('reason.notDamaged');
-        const cost = goodsText(this.wreckCost(board));
-        const open = openRepairs(board).length;
-        if (open > 0 && !cost) return t('about.repairOpen', { n: open });
-        return t(cost ? 'about.repairAll' : 'about.repairDents', { cost, times });
+        const lacks = (goods: string): string => (goods ? ` ${t('wait.noGoods', { goods })}` : '');
+        if (repairsToOrder(board).length === 0) {
+          const { n, goods } = reasonValues(board);
+          return n === 0 ? t('reason.jobHere') : `${t('about.repairOpen', { n: n ?? 0 })}${lacks(String(goods))}`;
+        }
+        const cost = this.wreckCost(board);
+        const words = goodsText(cost);
+        return `${t(words ? 'about.repairAll' : 'about.repairDents', { cost: words, times })}${lacks(this.short(board, cost).map((item) => t(`item.${item}`)).join(', '))}`;
       }
       case 'demolish':
         return t('about.demolish', { share: Math.round(cfg.work.demolishRefund * 100), rubble: Math.round(cfg.work.rubbleRefund * 100) });
@@ -632,6 +646,9 @@ export class Hud {
     }
     x = Math.max(6, Math.min(innerWidth / k - w - 6, x));
     y = Math.max(6, Math.min(innerHeight / k - h - 6, y));
+    // The line that says what to do now stays readable.
+    const line = byId('banner').getBoundingClientRect();
+    if (line.height > 0 && x < line.right / k && x + w > line.left / k && y < line.bottom / k && y + h > line.top / k) y = line.bottom / k + 6;
     this.tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
@@ -713,18 +730,22 @@ export class Hud {
       ['result.walls', sum((r) => r.wallsWrecked)],
     ];
     const rows = b.records.slice(-8).map((r) => cells([t('bar.day', { n: r.day }), r.count, kills(r), r.wallsWrecked, r.turretsWrecked, r.downed.length]));
-    const save = over ? this.actions.lastSave() : null;
+    const saves = over ? this.actions.saves() : [];
+    // What stopped the machine, when it was not the player.
+    const cause = kind === 'battle.lose.swallowed' && !hasFuel(board) ? `${kind}.fuel` : kind;
     const button = (act: string, key: string, go = false): string => `<button${go ? ' class="go"' : ''} data-act="${act}">${escape(t(key))}</button>`;
     panel.innerHTML = `<h1>${escape(t(over ? `result.${kind}` : 'result.survived'))}</h1>
-      <h2>${escape(t(over ? `result.${kind}.about` : 'result.survived.about'))}${save ? ` ${escape(t('result.lastSave', { day: save.day, clock: clockText(save.hour) }))}` : ''}</h2>
+      <h2>${escape(t(`result.${cause}.about`))}</h2>
       <div class="facts">${facts.map(([key, n]) => `<div><b>${escape(String(n))}</b><span>${escape(t(key))}</span></div>`).join('')}</div>
       ${rows.length > 0 ? `<table><tr>${cells(['result.raid', 'result.monsters', 'result.killed', 'result.walls', 'result.turrets', 'result.downed'].map((key) => t(key)), 'th')}</tr>${rows.map((r) => `<tr>${r}</tr>`).join('')}</table>` : ''}
-      <div class="row">${over ? (save ? button('load', 'result.load', true) : '') + button('same', 'result.same') + button('again', 'result.again', !save) : button('goOn', 'result.goOn', true) + button('again', 'result.again')}${button('save', 'menu.saveRecord')}${button('look', 'result.look')}</div>`;
+      ${saves.length > 0 ? `<div class="starts">${saves.map(({ id, sky }) => `<button class="go" data-act="load" data-save="${id}"><b>${escape(t(`result.load.${id}`, numbers(board.config)))}</b><span>${escape(t('intro.goOnAbout', { day: sky.day, clock: clockText(sky.hour) }))}</span></button>`).join('')}</div>` : ''}
+      <div class="row">${over ? button('same', 'result.same') + button('again', 'result.again', saves.length === 0) : button('goOn', 'result.goOn', true) + button('again', 'result.again')}${button('save', 'menu.saveRecord')}${button('look', 'result.look')}</div>`;
     for (const e of panel.querySelectorAll<HTMLElement>('[data-act]')) {
       e.addEventListener('click', () => {
         this.clicked();
         if (e.dataset.act === 'look') this.resultHidden = true;
-        else this.actions[e.dataset.act as 'load' | 'again' | 'same' | 'save' | 'goOn']();
+        else if (e.dataset.act === 'load') this.actions.load(e.dataset.save as SaveId);
+        else this.actions[e.dataset.act as 'again' | 'same' | 'save' | 'goOn']();
       });
     }
   }

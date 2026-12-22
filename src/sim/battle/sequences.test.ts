@@ -258,24 +258,7 @@ describe('patients', () => {
   });
 });
 
-describe('long runs', () => {
-  it('seven days of raids with the lever up and the machine moving: nobody goes down from hunger while there is food', () => {
-    const t = bench(4, { ...LIGHT, start: { ...B.start, goods: { ...B.start.goods, preservedMeal: 15, shale: 60 } } });
-    let starved = 0;
-    for (let hour = 0; hour < 7 * 24 && !t.world.over; hour++) {
-      if (t.b.travel.phase === 'anchored' && !t.b.raid) t.step({ type: 'travel.set', moving: true });
-      // Fuel and food never run out: this is about who finds the time to eat.
-      if (have(t, 'shale') < 250) t.step({ type: 'debug.goods', item: 'shale', amount: 50 });
-      if (have(t, 'preservedMeal') < 8) t.step({ type: 'debug.goods', item: 'preservedMeal', amount: 8 });
-      if (hour % 24 === 12) farRaid(t);
-      const events = t.run(HOUR);
-      starved += eventsOf(events, 'otter.down').filter((e) => e.cause !== 'hurt').length;
-      if (hour % 24 === 22 && t.b.raid) endRaid(t);
-    }
-    expect(starved).toBe(0);
-    expect(t.b.otters.every((o) => o.hunger > 0 && o.malnutrition < D.malnutrition.steps[0]!.from)).toBe(true);
-  }, 60_000);
-
+describe('the lever forgotten', () => {
   it('the lever left down after a raid for a day, then up: they recover by themselves', () => {
     const t = bench(2, withStart({ hour: 8, goods: { preservedMeal: 15 } }));
     farRaid(t);

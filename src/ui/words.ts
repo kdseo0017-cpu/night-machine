@@ -4,10 +4,10 @@ import { calendarTick, dutyOf } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
 import { deviceStatus, hasFuel, homePower, inputOf, readFuel, trayVolume } from '../sim/battle/devices';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
-import { kindsIn, lacking, missing, rackAt, rackGroup, volumeOf } from '../sim/battle/goods';
+import { atHand, kindsIn, lacking, missing, rackAt, rackGroup, room, volumeOf } from '../sim/battle/goods';
 import { commandable } from '../sim/battle/commands';
 import { jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
-import { demolishTarget, jobTiles } from '../sim/battle/placement';
+import { cancelProblem, demolishTarget, jobTiles } from '../sim/battle/placement';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
 import type { Controls } from './controls';
@@ -89,9 +89,12 @@ export function graceText(board: Board, paused: boolean): string {
 /** What to do about the coming dark, in one line; '' = nothing. `toDark` in seconds. */
 export function adviceText(board: Board, plan: FuelPlan, toDark: number): string {
   const n = Math.ceil(plan.ticks / board.config.tickRate);
+  const { raid, leverDown } = board.b;
+  // With the lever down the clock stands still, so there is no hurry.
+  if (raid && leverDown) return '';
   switch (plan.advice) {
     case 'leave':
-      if (board.b.raid) return t('banner.warningRaid', { n: Math.ceil(toDark) });
+      if (raid) return t('banner.warningRaid', { n: Math.ceil(toDark) });
       return n > 0 ? t('banner.warning', { n }) : t('banner.warningLast');
     case 'wait':
       return t('banner.wait', { n });
@@ -99,6 +102,8 @@ export function adviceText(board: Board, plan: FuelPlan, toDark: number): string
       return t('banner.digOn', { h: Math.max(1, Math.ceil(plan.need - plan.have)), n });
     case 'anchor':
       return t('banner.anchor');
+    case 'anchorDig':
+      return t('banner.anchorDig');
     default:
       return '';
   }
@@ -107,19 +112,20 @@ export function adviceText(board: Board, plan: FuelPlan, toDark: number): string
 /** The numbers and goods that some refusals mention. */
 export function reasonValues(board: Board): Record<string, string | number> {
   const open = openRepairs(board);
-  const goods = Object.keys(board.cfg.items).filter((item) => open.some((j) => lacking(board, j).includes(item)));
+  // All open repairs together: each of them alone may still find its goods.
+  const goods = Object.keys(board.cfg.items).filter((item) => open.reduce((sum, j) => sum + room(board, { at: 'job', id: j.id }, item), 0) > atHand(board, item));
   return { n: open.length, goods: goods.map((item) => t(`item.${item}`)).join(', ') };
 }
 
 /** Why a plan is not worked on, or how far it is. */
-function planText(board: Board, j: Job): string {
+function planText(board: Board, j: Job, tile: number): string {
   const wait = jobWaits(board, j);
   const names = lacking(board, j).map((item) => t(`item.${item}`)).join(', ');
   const toCome = kindsIn(board.cfg, j.cost)
     .filter((item) => missing(j, item) > 0)
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
     .join(', ');
-  const parts = [t(`plan.${j.kind}`)];
+  const parts = [t(jobTiles(board, j).includes(tile) ? `plan.${j.kind}` : 'plan.away')];
   if (wait) parts.push(`<span class="bad">${escape(t(`wait.${wait}`, { goods: names }))}</span>`);
   if (toCome) parts.push(escape(t('plan.goods', { goods: toCome })));
   return parts.map((p) => `<div>${p}</div>`).join('');
@@ -154,7 +160,7 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
     const problem = controls.sendProblem(board);
     return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : escape(t('otter.sendTo', { name: t(chosen.name) }));
   }
-  if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b>${planText(board, plan)}<span class="dim">${escape(t('plan.cancel'))}</span>`;
+  if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b>${planText(board, plan, hover)}<span class="dim">${escape(t('plan.cancel'))}</span>`;
   const key = String(hover);
   const mount = map.mount[key];
   const base = map.base[key];
@@ -189,13 +195,17 @@ export function otterHtml(session: Session, board: Board, o: Otter): string {
     ${needsHtml(session, board, o)}${hint}${arm}`;
 }
 
+/** What is planned for a tile, or for the object on it. */
+function planFor(board: Board, tile: number): Job | undefined {
+  const object = board.d.objectOn[tile] ?? -1;
+  return board.b.jobs.find((j) => jobTiles(board, j).includes(tile)) ?? board.b.jobs.find((j) => j.from >= 0 && j.from === (j.layer === 'object' ? object : tile));
+}
+
 /** What can be done with the thing on a tile: move it, take it down, repair it, or call off what is planned for it. */
 function actions(board: Board, tile: number, movable: boolean): string {
-  const { b } = board;
-  if (b.raid) return '';
-  const object = board.d.objectOn[tile] ?? -1;
-  const plan = b.jobs.find((j) => jobTiles(board, j).includes(tile) || j.from === (j.layer === 'object' ? object : tile));
-  if (plan) return `<div class="row do">${sender({ type: 'job.cancel', job: plan.id }, escape(t('panel.cancel', { plan: t(`plan.${plan.kind}`) })))}</div>`;
+  const plan = planFor(board, tile);
+  if (plan) return cancelProblem(board, plan) ? '' : `<div class="row do">${sender({ type: 'job.cancel', job: plan.id }, escape(t(`cancel.${plan.kind}`)))}</div>`;
+  if (board.b.raid) return '';
   const buttons: string[] = [];
   if (movable) buttons.push(`<button data-move="${tile}" title="${escape(t('about.move'))}">${escape(t('tool.move'))}</button>`);
   if (typeof demolishTarget(board, tile) !== 'string') buttons.push(sender({ type: 'demolish.order', tile }, escape(t('tool.demolish'))));
@@ -205,7 +215,10 @@ function actions(board: Board, tile: number, movable: boolean): string {
 
 /** The panel about the thing that was clicked: what it does, how it is doing, what can be set and done. */
 export function panelHtml(session: Session, board: Board, tile: number, movable: boolean): string {
-  const about = thingHtml(session, board, tile);
+  const plan = planFor(board, tile);
+  // What is to stand here comes before what stands here now.
+  const coming = plan && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
+  const about = (coming ? `<b class="title">${escape(t(`thing.${plan.def}`))}</b>` : thingHtml(session, board, tile)) + (plan ? planText(board, plan, tile) : '');
   return about && about + actions(board, tile, movable);
 }
 

@@ -43,6 +43,8 @@ export class Controls {
   selected = -1;
   /** Tile of the thing whose panel is open, or -1. A turret or a firing step also shows its field of fire. */
   inspected = -1;
+  /** Was the panel opened on bare floor? */
+  private floor = false;
   /** The product whose number at the top was clicked, or ''. */
   product = '';
 
@@ -93,7 +95,8 @@ export class Controls {
     if (board.b.raid && this.tool.kind !== 'hand' && !mending) this.tool = HAND;
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
-    if (this.inspected >= 0 && !hasPanel(board, this.inspected)) this.inspected = -1;
+    // The panel of a thing closes with the thing; bare floor has the panel of its room.
+    if (this.inspected >= 0 && !occupied(board, this.inspected) && !(this.floor && roomAt(board.d, this.inspected))) this.inspected = -1;
   }
 
   /** Picks an otter by its card: its panel opens. */
@@ -155,7 +158,7 @@ export class Controls {
   }
 
   planAt(board: Board, tile: number): Job | undefined {
-    return board.b.jobs.find((j) => jobTiles(board, j).includes(tile));
+    return planOn(board, tile);
   }
 
   /** The thing about to be placed at the mouse, or null. */
@@ -273,7 +276,8 @@ export class Controls {
       }
       return;
     }
-    const open = hasPanel(board, hover) && !samePanel(board, this.inspected, hover);
+    this.floor = !occupied(board, hover);
+    const open = (!this.floor || roomAt(board.d, hover) !== undefined) && !samePanel(board, this.inspected, hover);
     this.product = '';
     this.inspected = open ? hover : -1;
     if (open) this.clicked();
@@ -290,16 +294,21 @@ export class Controls {
   }
 }
 
-/** Is there something on this tile that a click tells about? */
-function hasPanel(board: Board, tile: number): boolean {
+/** Is there something on this tile, or planned there? */
+function occupied(board: Board, tile: number): boolean {
   const key = String(tile);
-  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || roomAt(board.d, tile) !== undefined;
+  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOn(board, tile) !== undefined;
 }
 
 function samePanel(board: Board, a: number, b: number): boolean {
   if (a < 0) return false;
   const object = board.d.objectOn[a] ?? -1;
-  const plain = (t: number): boolean => object < 0 && !board.map.base[String(t)] && !board.b.crops[String(t)] && (board.d.objectOn[t] ?? -1) < 0;
-  if (plain(a) && plain(b) && roomAt(board.d, a) === roomAt(board.d, b)) return true;
-  return a === b || (object >= 0 && object === board.d.objectOn[b]);
+  if (!occupied(board, a) && !occupied(board, b) && roomAt(board.d, a) === roomAt(board.d, b)) return true;
+  const plan = planOn(board, a);
+  return a === b || (object >= 0 && object === board.d.objectOn[b]) || (plan !== undefined && plan === planOn(board, b));
+}
+
+/** What is planned on a tile. */
+function planOn(board: Board, tile: number): Job | undefined {
+  return board.b.jobs.find((j) => jobTiles(board, j).includes(tile));
 }

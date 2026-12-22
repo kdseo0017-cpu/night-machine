@@ -1,12 +1,13 @@
 /** Ties the run, the picture, the sound, the panels and the mouse together. */
 import { Controls } from './controls';
-import { byId, Hud } from './hud';
+import { byId, Hud, type SaveId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { Overlay } from './overlay';
 import type { StartId } from '../config';
 import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
+import type { Sky } from '../sim/battle/calendar';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Sound } from './sound';
 import { Stage } from './stage';
@@ -44,10 +45,10 @@ const hud = new Hud(
   controls,
   notes,
   {
-    lastSave: () => saves.newest((file) => session.cameFrom(file))?.sky ?? null,
-    load: () => {
-      const kept = saves.newest((file) => session.cameFrom(file));
-      if (kept?.file) begin(kept.file);
+    saves: () => ownSaves().map(({ id, sky }) => ({ id, sky })),
+    load: (id) => {
+      const kept = ownSaves().find((x) => x.id === id);
+      if (kept) begin(kept.file);
     },
     show: ({ otter, tile }) => {
       const at = otter === undefined ? undefined : session.spot('otter', otter);
@@ -84,7 +85,10 @@ function seedFromAddress(): number | null {
 }
 
 function begin(from: NewRun | RecordFile | SlotFile): void {
+  closeMenu();
   session = new Session(from);
+  // A saved game waits until the player has seen where it stands.
+  session.paused = 'log' in from;
   hud.survived = false;
   hud.guideOpen = 'start' in from;
   hud.eraOpen = false;
@@ -95,8 +99,8 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   controls.reset();
   stage.settle(session);
   stage.centre(session);
-  closeMenu();
   if (session.playback) say('say.replay');
+  if (session.paused) say('say.loaded');
 }
 
 // ---- windows that cover the base stop the clock, and give it back as it was
@@ -162,6 +166,20 @@ byId('loadList').addEventListener('click', (e) => {
   open();
   begin(kept.file);
 });
+
+/** What a lost run can go back to: its last save, and the one from before the dark, the newer first. */
+function ownSaves(): { id: SaveId; sky: Sky; file: SlotFile }[] {
+  const own = saves.list().flatMap(({ file, sky, kind }) => (file && sky && session.cameFrom(file) ? [{ file, sky, id: kind === 'warning' ? ('warning' as const) : ('last' as const) }] : []));
+  return own.filter((x, i) => own.findIndex((y) => y.id === x.id) === i);
+}
+
+/**
+ * A machine that stands in the dark is swallowed within seconds, so the save on the way to the title does not keep that
+ * moment when there is an older one of the same run.
+ */
+function sinking(): boolean {
+  return session.sky.dark && session.board().b.travel.phase !== 'moving' && ownSaves().length > 0;
+}
 
 /** What to do once the player has agreed to lose the saved game. */
 let fresh: (() => void) | null = null;
@@ -246,8 +264,16 @@ const switchLanguage = (): void => {
   applyOptions();
   if (!started) showTitle();
 };
+/** The game waits while the options are open: they lie over the button to depart. */
+function openMenu(): void {
+  openTable(false);
+  byId('menu').hidden = false;
+  if (started) hold();
+}
 function closeMenu(): void {
+  if (byId('menu').hidden) return;
   byId('menu').hidden = true;
+  letGo();
 }
 /** The two ways to start, from the title. */
 const startNew = (start: StartId): void =>
@@ -262,10 +288,13 @@ const pullLever = (): void => {
   session.send({ type: 'lever.set', down: !b.leverDown });
 };
 const togglePause = (): void => {
+  // Whoever lets the game go on is done with the options.
+  if (!byId('menu').hidden) return closeMenu();
   if (held) return;
   session.paused = !session.paused;
 };
 const setSpeed = (speed: number): void => {
+  closeMenu();
   session.speed = speed;
   if (!held) session.paused = false;
 };
@@ -294,7 +323,7 @@ on('loadsBack', () => {
 on('openTable', () => openTable(!hud.tableOpen));
 on('toTitle', () => {
   // Nothing is lost on the way to the title. A run that is over is not saved, so its last save stays.
-  saves.write(session, 'own');
+  if (!sinking()) saves.write(session, 'own');
   showTitle();
 });
 on('showGuide', () => {
@@ -310,7 +339,7 @@ on('fillUp', () => session.send({ type: 'fuel.fill', on: !session.board().b.fuel
 on('introLanguage', switchLanguage);
 on('language', switchLanguage);
 on('pause', togglePause);
-on('options', () => (byId('menu').hidden ? (byId('menu').hidden = false) : closeMenu()));
+on('options', () => (byId('menu').hidden ? openMenu() : closeMenu()));
 on('mute', () => {
   options.muted = !options.muted;
   applyOptions();

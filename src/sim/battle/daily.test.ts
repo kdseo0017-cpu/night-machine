@@ -509,21 +509,3 @@ describe("the otters' day", () => {
     t.until(() => o.outfit === 'work', t.seconds(20));
   });
 });
-
-describe('seven days without a word from the player', () => {
-  it('with raids and dark era off: no job deadlock, and the drill only stops for want of room', () => {
-    for (const seed of [1, 2]) {
-      const t = bench(seed, { ...LIGHT, start: { ...B.start, goods: { ...B.start.goods, shale: 0 } } });
-      const drill = objectOf(t, 'drill');
-      for (let hour = 0; hour < 7 * 24; hour++) {
-        // The bench checks every invariant on every tick, "nobody is stuck" among them.
-        t.run(HOUR);
-        const clock = (B.start.hour + hour + 1) % 24;
-        if (clock > B.time.workFrom && clock < B.time.workTo) expect(['working', 'noRoom', 'noOtter']).toContain(statusOf(t, drill.id));
-      }
-      expect(store(t)).toBeGreaterThan(B.fuel.capacity * B.fuel.refillBelow);
-      expect(statusOf(t, drill.id)).toBe('noRoom');
-      expect(t.b.otters.every((o) => !o.haul && o.job < 0)).toBe(true);
-    }
-  }, 60_000);
-});

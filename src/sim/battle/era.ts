@@ -8,7 +8,7 @@ import { calendarTick, hourTicks, skyAt, type Sky } from './calendar';
 import { readFuel } from './devices';
 import { tellAboutFood } from './food';
 import { endRaid } from './raid';
-import { isBound } from './travel';
+import { foldTicks, isBound } from './travel';
 
 /** Everything that hangs on the time of day. Runs on the colony clock, which gives every moment exactly once. */
 export function runEra(g: Battle): void {
@@ -59,11 +59,18 @@ export function standLeft({ b }: Board): number {
 }
 
 /**
- * While the machine stands in the dark: ticks in which departing from a full stop still saves it; 0 = too late. The
- * screen counts these down, not the end of the grace (docs/design/raids-screen.md, 1.6.6).
+ * While the machine stands in the dark: ticks in which pressing depart still saves it; 0 = too late. The screen counts
+ * these down, not the end of the grace (docs/design/raids-screen.md, 1.6.6).
  */
 export function departLeft(g: Board): number {
-  return Math.max(0, standLeft(g) - ticks(g.config, g.cfg.travel.foldSeconds));
+  const stand = standLeft(g);
+  const { travel } = g.b;
+  const down = Math.max(0, stand - ticks(g.config, g.cfg.travel.foldSeconds));
+  if (travel.phase !== 'lowering' || down >= travel.left) return down;
+  // The anchor would reach the ground too late to come up again: until then every tick lengthens the way back.
+  let left = 0;
+  while (left < travel.left && stand - left > foldTicks({ ...g, b: { ...g.b, travel: { ...travel, left: travel.left - left } } })) left++;
+  return left;
 }
 
 /** Hours of driving to have aboard for the dark era: all of it, and the hours between the warning and its beginning. */
@@ -74,14 +81,20 @@ export function fuelGoal({ era, time }: Board['cfg']): number {
 export interface FuelPlan {
   /** Hours of driving aboard. */
   have: number;
-  /** Hours it takes to reach the light from here. */
+  /** Hours to have, and what they are for. */
   need: number;
   /**
-   * What to do about the coming dark, if anything: `leave` now; `wait` for `ticks`, since leaving now would use up fuel
-   * that is needed later; `short` = too little fuel even at the last moment, which is `ticks` away; `anchor` = the
-   * machine drives, and only standing still until shortly before the dark saves enough.
+   * `goal` = the dark era and the hours before it; `driving` = all the way to the light without a stop; `last` = from
+   * the last moment before the dark; `light` = the rest of the dark era.
    */
-  advice: 'leave' | 'wait' | 'short' | 'anchor' | null;
+  needFor: 'goal' | 'driving' | 'last' | 'light';
+  /**
+   * What to do about the coming dark, if anything: `leave` now; `wait` for `ticks`, since leaving now would use up fuel
+   * that is needed later; `short` = too little fuel even at the last moment, which is `ticks` away. While the machine
+   * drives: `anchor` = only standing still until shortly before the dark saves enough; `anchorDig` = not even that, so
+   * it must stand and dig.
+   */
+  advice: 'leave' | 'wait' | 'short' | 'anchor' | 'anchorDig' | null;
   ticks: number;
 }
 
@@ -95,20 +108,23 @@ export function fuelPlan(g: Board, sky: Sky): FuelPlan {
   const hour = hourTicks(config);
   const { store, elsewhere } = readFuel(g);
   const have = store + elsewhere;
-  if (sky.dark) return { have, need: sky.toLight / hour, advice: null, ticks: 0 };
+  if (sky.dark) return { have, need: sky.toLight / hour, needFor: 'light', advice: null, ticks: 0 };
   const fold = ticks(config, travel.foldSeconds);
   const dark = era.darkDays * cfg.time.hoursPerDay;
   const now = dark + sky.toDark / hour;
   const last = dark + fold / hour;
   if (isBound(b.travel, true)) {
-    const worth = sky.toDark <= era.noticeHours * hour && sky.toDark > ticks(config, travel.lowerSeconds) + fold;
-    return { have, need: now, advice: worth && have < now && have >= last ? 'anchor' : null, ticks: 0 };
+    // Far from the dark nobody means to drive all the way there.
+    if (sky.toDark > era.noticeHours * hour) return { have, need: fuelGoal(cfg), needFor: 'goal', advice: null, ticks: 0 };
+    // Later than this there is no time to stop and be rolling again. It is also later than the last call to leave.
+    const worth = sky.toDark > fold + Math.max(ticks(config, travel.lowerSeconds), ticks(config, era.lastCallSeconds));
+    return { have, need: now, needFor: 'driving', advice: !worth || have >= now ? null : have >= last ? 'anchor' : 'anchorDig', ticks: 0 };
   }
-  if (sky.toDark > era.warningHours * hour) return { have, need: fuelGoal(cfg), advice: null, ticks: 0 };
+  if (sky.toDark > era.warningHours * hour) return { have, need: fuelGoal(cfg), needFor: 'goal', advice: null, ticks: 0 };
   const left = Math.max(0, sky.toDark - fold);
-  if (have >= now || left === 0) return { have, need: last, advice: 'leave', ticks: left };
-  if (have >= last) return { have, need: last, advice: 'wait', ticks: Math.ceil((now - have) * hour) };
-  return { have, need: last, advice: left <= ticks(config, era.lastCallSeconds) ? 'leave' : 'short', ticks: left };
+  if (have >= now || left === 0) return { have, need: last, needFor: 'last', advice: 'leave', ticks: left };
+  if (have >= last) return { have, need: last, needFor: 'last', advice: 'wait', ticks: Math.ceil((now - have) * hour) };
+  return { have, need: last, needFor: 'last', advice: left <= ticks(config, era.lastCallSeconds) ? 'leave' : 'short', ticks: left };
 }
 
 /** The dark takes every monster, inside too. They are gone at once; the screen lets them fade. */

@@ -4,7 +4,7 @@
  * Monsters that hold on to the hull, push behind those that do, or are inside move along with the machine.
  */
 import type { CommandResult } from '../../core/types';
-import { halt, ticks, type Battle } from './battle';
+import { halt, ticks, type Battle, type Board } from './battle';
 import { layGround } from './derive';
 import { hasFuel } from './devices';
 import type { Monster, Travel } from './types';
@@ -18,14 +18,22 @@ export function setPhase(g: Battle, phase: Travel['phase'], left: number): void 
   g.ctx.emit({ type: 'travel.changed', phase });
 }
 
+/** Ticks from pressing depart to rolling. While the anchor is still going down, only the way it has come goes back. */
+export function foldTicks({ b: { travel }, cfg, config }: Board): number {
+  const fold = ticks(config, cfg.travel.foldSeconds);
+  const lower = ticks(config, cfg.travel.lowerSeconds);
+  return travel.phase === 'lowering' ? Math.max(1, Math.round((fold * (lower - travel.left)) / lower)) : fold;
+}
+
 /** Turns toward driving or toward the anchor. Half way there, going back takes as long as it took so far. */
 function turn(g: Battle, moving: boolean): void {
   const { travel } = g.b;
   const fold = ticks(g.config, g.cfg.travel.foldSeconds);
   const lower = ticks(g.config, g.cfg.travel.lowerSeconds);
-  if (moving) clearLane(g);
-  if (moving) setPhase(g, 'folding', travel.phase === 'lowering' ? Math.max(1, Math.round((fold * (lower - travel.left)) / lower)) : fold);
-  else setPhase(g, 'lowering', travel.phase === 'folding' ? Math.max(1, Math.round((lower * (fold - travel.left)) / fold)) : lower);
+  if (moving) {
+    clearLane(g);
+    setPhase(g, 'folding', foldTicks(g));
+  } else setPhase(g, 'lowering', travel.phase === 'folding' ? Math.max(1, Math.round((lower * (fold - travel.left)) / fold)) : lower);
 }
 
 /** The lane grows with the machine: from now on no rock stands in the way of a module joined since the last drive. */

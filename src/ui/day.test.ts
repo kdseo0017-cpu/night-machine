@@ -187,7 +187,7 @@ describe('save slots', () => {
     store.data.set('night-machine-dawn-2', JSON.stringify({ ...other, log: { ...other.log, version: 'other' } }));
     const saves = new Saves(() => store);
     const state = Object.fromEntries(saves.list().map((k) => [k.key, k.state]));
-    expect(state).toEqual({ 'night-machine-save': 'good', 'night-machine-warning': 'empty', 'night-machine-dawn-1': 'damaged', 'night-machine-dawn-2': 'old', 'night-machine-dawn-3': 'empty' });
+    expect(state).toEqual({ 'night-machine-save': 'good', 'night-machine-save-warning': 'empty', 'night-machine-dawn-1': 'damaged', 'night-machine-dawn-2': 'old', 'night-machine-dawn-3': 'empty' });
     // The next dawn takes a slot that holds nothing of use, never a good one.
     saves.write(session, 'dawn');
     expect(saves.list().find((k) => k.key === 'night-machine-dawn-1')!.state).toBe('good');
