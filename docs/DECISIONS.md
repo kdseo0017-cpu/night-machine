@@ -109,7 +109,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - Mining, farming and gathering all happen inside the machine.
   - Efficiency multipliers such as "moving gives 1.5×" are rejected.
 - **Decided — continuous terrain from the start.** It is computed from the seed and coordinates, and only changed tiles are saved. The MVP world is a long forward-only strip of limited width: flat ground with rock obstacles, and a color that shifts with distance. *(Refined 2026-12-22: rocks block movement and sight as two separate properties. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)* *(2026-12-21: the MVP still runs forward only; after the MVP the travel direction follows the destination on the map. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
-- **Decided — the drill mines endlessly while anchored (no depletion).** *(Refined 2026-12-20: otters work the drill and it draws power while it runs; in the MVP it mines one thing at a time, fuel ore or materials, as the player chooses. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
+- **Decided — the drill mines endlessly while anchored (no depletion).** *(Refined 2026-12-20: otters work the drill and it draws power while it runs; in the MVP it mines one thing at a time, fuel ore or materials, as the player chooses. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22: what it mines is ore or shale, the new name for "fuel ore". See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
 - **Decided — a simple dark era in the MVP.**
   - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)*
   - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor. *(Refined later the same day: the warning lasts 2 game hours and the grace is 15 s. See the later 2026-12-19 entries.)*
@@ -192,7 +192,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - *Note:* a Steam game called Night Machine already exists, so this title is for internal use, not public promotion.
 
 ## 2026-12-20 — monster lab round 1: repair, melee, breaches, dark era
-- **Decided — repair speed and limit.** One otter repairs at 0.75× one monster's wall damage, and only one otter works on a wall tile at a time. Peacetime repair uses the same speed.
+- **Decided — repair speed and limit.** One otter repairs at 0.75× one monster's wall damage, and only one otter works on a wall tile at a time. Peacetime repair uses the same speed. *(Changed 2026-12-22: repairs between raids become faster. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
   - Only this ratio is decided. The lab's absolute numbers (such as wall 300 HP and 10 damage/s) are not.
 - **Decided — melee.** A monster hits only when it is next to its target. *(Refined 2026-12-20: "next to" means one of the four facing tiles, never a diagonal one. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
   - Inside the machine, monsters stop to strike, as in RimWorld, with a short pause after each hit. So otters can fall back while fighting indoors.
@@ -261,7 +261,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — no roof system in the MVP.** A room closed by intact walls and doors counts as roofed and indoors. Revisit with heritage question 8 or climate control.
 - **Decided — a door closes 0.6 s after an otter passes** (inside the decided 0.5–0.8 s). The value goes into the config when otter movement is built.
 - **Decided — every passable tile costs the same to cross for now.** Whether doors or rubble slow movers is decided with indoor-defense tuning, when it starts to matter. (The old game used door ×0.7 and built floor ×1.1.)
-- **Decided — the starting layout and map size are decided with heritage question 6 (rooms and storage),** before the domestic systems and the 7-day gate need them. Until then, tests use the monster lab's 9×9 deck. *(2026-12-21: the start is one module; the module's size is still open. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)* *(2026-12-22: the module is 9 × 9; the starting layout is still open. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
+- **Decided — the starting layout and map size are decided with heritage question 6 (rooms and storage),** before the domestic systems and the 7-day gate need them. Until then, tests use the monster lab's 9×9 deck. *(2026-12-21: the start is one module; the module's size is still open. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)* *(2026-12-22: the module is 9 × 9; the starting layout is still open. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)* *(2026-12-22, later: the starting storage racks are decided. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
 - **Decided — how monsters move on the grid is decided with monster behavior tuning.** *(Changed 2026-12-20: decided — 8 directions on the grid, with a flow field. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
 - **Decided — the four readings from the PR #1 review (MAP-R11 to MAP-R14).**
   - A door's lock and its open/closed state are independent.
@@ -304,7 +304,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — swap spots are the 4 tiles along each long side of the rack; the end tiles are not used.** This was Claude's reading in the rack entry; the director approved it.
 
 ### Repair
-- **Decided — partly damaged buildings do not heal on their own.** Otters repair them without materials, as non-combat work, at the decided speed (0.75× one monster's wall damage, one otter per tile).
+- **Decided — partly damaged buildings do not heal on their own.** Otters repair them without materials, as non-combat work, at the decided speed (0.75× one monster's wall damage, one otter per tile). *(Changed 2026-12-22: repairs between raids become faster. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
   - The 2026-12-19 words "heal with time only, no materials" meant "no materials".
   - This was raised by system catalog v0.1, question Q82.
 
@@ -611,7 +611,7 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
   - *(2026-12-21: spells and the battery both come after the MVP. After the director's re-evaluation, the leaning is that a battery arrives with spells. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)*
 
 ### What the generator burns
-- **Decided — the heart generator burns fuel ore mined by the drill (ops' option (a)).** The machine mines while anchored and burns fuel while running, so storing enough to run through the dark era becomes the survival plan. *(Clarified 2026-12-20: fuel burns only while the machine runs, at a steady rate per second of running; power while anchored costs no fuel. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
+- **Decided — the heart generator burns fuel ore mined by the drill (ops' option (a)).** The machine mines while anchored and burns fuel while running, so storing enough to run through the dark era becomes the survival plan. *(Clarified 2026-12-20: fuel burns only while the machine runs, at a steady rate per second of running; power while anchored costs no fuel. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22: the fuel ore is now called shale. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
   - Reason (from ops' proposal): it ties the endless drill to the dark era that forces the machine to run, keeps "a machine that stalls for lack of fuel" possible, and leaves power growth to research and crafting upgrades, which are domestic work. The director sees room to grow the setting from it, and to tie it to domestic work.
   - Rejected: (b) farmed crops as bio-fuel, where food and fuel would compete for the same fields and could shake the 7-day no-intervention gate; (c) a fuel-free core, which would drop "out of fuel" and leave the drill mining materials only.
 - **Decided — fuel burns only on the colony clock.** While a raid is active and the clock is frozen, the generator burns nothing, so fighting costs no fuel: fuel is the journey's resource, power the fight's.
@@ -693,7 +693,7 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
   - Rejected: (b) fuel burns whenever the colony clock runs, by the power used, which would leave a base with no fuel dark even while anchored; (c) fuel burns only while running, but by the power the engine and home use.
 
 ### The drill: what it mines
-- **Decided — in the MVP the drill mines one thing at a time, fuel ore or materials, and the player can switch it at any time (ops' option (a)).** Here "materials" is one bundle; which materials there are is the system catalog's question Q12.
+- **Decided — in the MVP the drill mines one thing at a time, fuel ore or materials, and the player can switch it at any time (ops' option (a)).** Here "materials" is one bundle; which materials there are is the system catalog's question Q12. *(Changed 2026-12-22: fuel ore is now called shale, and the material the drill mines is ore; stone and wood fibre come from other sources. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
   - Reason (from ops' proposal): the drill never runs out, so the real budget is the time spent anchored, and spending it on fuel or on building becomes one visible choice between raids and dark eras.
   - Rejected for the MVP: (b) both at a fixed ratio, changed by upgrades.
 - **Decided — expansion plan (director): at the expansion stage, try output that depends on the ground (ops' option (c)).** Some ground holds more fuel ore and some more materials, found with a scanner, so where the machine stops matters.
@@ -905,7 +905,7 @@ The director's answers to the sight questions, the module size and the plan for 
 - **Decided — a module is 9 × 9 tiles, and the game starts with one (director).** This closes the open module size and answers part of heritage question 6; the starting layout, storage and room rules stay open there.
   - Rejected: 11 × 11. It is too big, it leaves less freedom of shape, and fitting three or four rooms into the first module goes against the design: the player must have a strong reason to add modules. 7 × 7 was not chosen.
   - Early on the player places only a research bench, a stove, beds and a workbench, with no separate rooms.
-  - Bonuses for separate rooms (research room, sick room, bedrooms, later one per otter, and kitchen) are the reason to expand from the early-to-mid game on.
+  - Bonuses for separate rooms (research room, sick room, bedrooms, later one per otter, and kitchen) are the reason to expand from the early-to-mid game on. *(2026-12-22, later: bonuses for the four rooms are decided. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
   - Ops' count: with outer walls all around and the 3 × 3 heart, one module leaves 40 tiles, and two joined along a full side leave 103.
 - **Decided — modules never overlap (director).** A new module attaches along at least one tile of edge; touching only at corners does not count. This replaces the overlap rule of 2026-12-21. Attached modules stay for good, as before.
 
@@ -943,3 +943,92 @@ The director's answers to the sight questions, the module size and the plan for 
   - **Decided (director):** repairs of wrecks and dents go faster while no raid is on; during a raid the repair rules and speed stay as they were. Raids 4 and 5 grow. The base starts with 3 material racks and 1 freezer rack along the inside of the outer walls: scenery for now, with no storage rule and no power draw; otters walk over them and they move between raids like other furniture.
   - *[Claude, for testing]* Repairs between raids are 4 times as fast. Raid sizes 8 · 14 · 22 · 40 · 62 (were 34 and 48 for the last two). Raid 4 pays 150 (was 120). Generator levels cost 40 · 50 · 60 · 70 (were 60 · 80 · 100 · 120). All other numbers above stand; these replace the ones listed there.
   - Result over 200 games each: the bot that saves for one mortar beats all five raids in 61%, the one that adds turrets and generator levels in turn in 18.5%, the one that only repairs in none. A won game takes about 7.5 minutes at normal speed, short of the 10 to 15 aimed for (`docs/OPEN_QUESTIONS.md`).
+
+- Next: the first playable's starting layout and raid strength, then rooms and storage (rest of heritage question 6), then the domestic systems *[ops' proposed order]*. *(2026-12-22, later: storage racks and room bonuses are decided. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
+
+## 2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable
+
+The director's answers on storage, rooms, materials and devices, and repair, and feedback after playing the first playable. Some points come from an outside assistant that the director consulted; they are marked "outside assistant".
+
+### Storage
+- **Decided — no central store (director).** Storage is 1 × 1 racks, dragged out in rows: material racks, which draw no power, and freezer racks, which draw power and stop spoiling. It was the old game's default, and the director likes it.
+- **Decided — the first 9 × 9 module starts with 2–3 material racks and 1–2 freezer racks along the wall (director).** The look goal: racks visibly fill up, and freezer racks glow blue.
+- **Decided — each rack tile has a total capacity, each item has a volume, and items mix in one rack (director).**
+  - Rejected: one kind of item per tile.
+  - Starting values, from the outside assistant *[for testing]*: capacity 100; materials 1–2; raw food 4; a cooked meal 10.
+- Advice from the outside assistant that the director passed on and ops agreed with:
+  - Freezer racks are for things that spoil, material racks for the rest.
+  - The screen shows how full a rack is and its top one or two items.
+  - Reservations are per rack, item and amount.
+- **Decided — the player chooses what each rack accepts (director).**
+  - *Claude's reading (shown to the director):* a rack starts by accepting everything that suits its kind; items are switched on and off by clicking the rack; touching racks of the same kind are set together.
+- **Proposed (ops, not answered yet):**
+  - When racks are full, goods pile up on the floor, where food spoils.
+  - Otters carry materials from racks for building, crafting, cooking and fixing wrecks.
+  - A freezer rack stays cold for 5 game hours without power.
+  - A rack never breaks a room bonus.
+
+### Room bonuses
+- **Decided — bonuses for a research room, a sick room, a bedroom and a kitchen (director).**
+  - A sick room is recognised by medical beds, not ordinary beds; the kitchen likewise by its cooking devices. The bedroom is approved too.
+  - *Claude's reading:* there is no penalty for not dividing rooms.
+
+### No ammo, again
+- **Decided — turrets and guns stay without ammo (director).** A passing mention of ammo the same day is to be ignored.
+
+### Materials and devices (MVP: tiers 1 and 2)
+- **Decided — supply differs per material, so that running and anchoring alternate (director).** Stone comes only while running; shale and ore only while anchored; wood fibre is grown indoors.
+- The chain:
+  - Running → collector → **stone** (tier 1): walls and floors, with no further processing. It takes the place of both wood and stone in the old game.
+  - Grow rack → **wood fibre** (tier 1): beds and furniture. It is wood and cloth in one.
+  - Drill → **ore** (tier 1) → smelter → **steel** (tier 2, the core material) → workbench → **components** (tier 2, for technical devices).
+  - Drill → **shale** (tier 1; burns as it is, poorly) → refinery → **chemfuel** or **polymer** (tier 2).
+- **Decided — five separate devices: collector, drill, workbench, smelter and refinery (director).** They open step by step, and the refinery comes with the second module.
+  - Rejected: merging them into three (drill, workbench, refinery).
+- **Decided — the fuel the drill mines is called shale (director).** This names what earlier entries call "fuel ore".
+  - Rejected names: bitumen, crude, kerogen, carbon, coal.
+- **Decided — the refinery makes one thing at a time, chemfuel or polymer, as the player chooses (director).**
+  - Rejected: both at once from every batch.
+- **Decided — ore has no direct use and must be smelted, while shale can be burned right away (director),** because the machine needs fuel to move from the start.
+- **Decided — materials do not differ in weight or in the power needed to move them (director).**
+  - Reason: it would be too complex, and it would put players off building with tier-1 materials early.
+- More materials come after the MVP. They go into the single content table, as `CLAUDE.md` already requires.
+- **Proposed (ops, shown to the director, not answered one by one):**
+  - The game starts with enough steel for one smelter, which makes it the natural first goal.
+  - Refining is a gain, never a must: chemfuel runs longer for the same rack space.
+  - The smelter runs on power only.
+  - The MVP has one raw metal, ore; scrap comes later.
+  - The collector works by itself, and the smelter runs by itself once loaded.
+  - Stone looks like smooth matt pressed blocks, since rough texture is kept for the hostile world.
+  - Chemfuel and polymer are for longer running, combat gear, medicine and advanced turrets, not for ammo.
+- **Open:** the Korean and English names of wood fibre; the starting numbers of every material; what each building costs.
+
+### Repair
+- **Decided — repair during a raid stays as it is (director):** none with the lever down; with the lever up, otters in work clothes may repair, and the turrets are then off.
+  - Ops had proposed forbidding repair in an anchored raid altogether; not taken.
+- **Decided — repairs between raids become faster (director).** *[Claude, for testing]* four times the raid speed, so one otter raises a wrecked wall in about 17 s instead of 67 s.
+  - This changes "Peacetime repair uses the same speed" of 2026-12-20.
+  - *Claude's reading:* the chase keeps the old speed.
+
+### Later: what otters are for in the late game (after the MVP)
+- **Leaning (director)** — when high-tier turrets far outgun otters, otters are the ones who use one-off, spell-like weapons (the old game's EMP pulse, an orbital beam that drains a large battery, a shield generator) and usable items at the right place and time.
+  - These would feel wrong without a worker, or as a turret firing on a timer.
+  - This is also why otters should not spend raids repairing walls.
+- **Proposed (ops):**
+  - Turrets are the steady fire, otters the decisive blow.
+  - Big devices need an otter to go to them and set them off.
+  - Items could be made of the new materials (chemfuel: incendiary; components: EMP; polymer: first-aid kit).
+  - One or two item slots per otter.
+
+### The first playable
+- Two builds were made from the same brief by mistake. **Decided — the one on branch `claude/practical-feynman-2l7vnb` (commit d293113) is the one that continues (director, after playing it).**
+- The director's feedback: "quite fun".
+  - Saving up for a mortar before the fourth raid by not building basic turrets was clearly fun.
+  - So was building firing steps so that all three otters can shoot wherever the raid comes from.
+- **Decided — the second pass (ops' proposal, approved by the director):**
+  - It keeps the mortar's price of 200 and the firing steps as they are.
+  - It makes raids 4 and 5 larger, because a mortar made the game too easy.
+  - It speeds up repairs between raids and shows the starting racks.
+  - It is merged to `main` only after an independent review and after the director has played it.
+
+- Next: starting numbers for the materials, then the otters' day (meals, sleep, work), then usable items *[ops' proposed order]*.
