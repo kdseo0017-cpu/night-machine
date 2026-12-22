@@ -230,7 +230,7 @@ export class LightRig {
       const c = this.cones[i] as Cone;
       const d = c.def;
       // One that follows something close is turned down, so that what it lights is always about as bright.
-      const k = c.level * (d.focus ? Math.min(1, Math.max(0.16, ((c.reach - 0.9) / d.focus / 7) ** LAMPS.decay)) : 1);
+      const k = c.level * (d.focus ? Math.min(1, Math.max(0.13, ((c.reach - 1.2) / d.focus / 7) ** LAMPS.decay)) : 1);
       // Close by it opens, so that it still covers a few of them.
       const angle = d.angle * (d.focus ? 1 + 1.1 * Math.min(1, Math.max(0, 1 - (c.reach - 4) / 8)) : 1);
       _v.set(c.tx - c.x, c.ty - c.y, c.tz - c.z).normalize();
