@@ -8,6 +8,7 @@ import { battleBot } from '../../tools/bots/battlebots';
 import { setLang, t, TEXTS } from './i18n';
 import { itemLook, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
+import { graceText } from './words';
 import { parseRecord, parseSlot, Session } from './session';
 
 function sources(dir: string): string[] {
@@ -125,6 +126,44 @@ describe('a session', () => {
     for (const bad of [null, '', '{}', JSON.stringify({ ...slot, world: '{}' }), JSON.stringify({ ...slot, log: { ...slot.log, endTick: 1 } })]) expect(parseSlot(bad)).toBeNull();
   });
 
+  it('knows whether a save is an earlier moment of the same run', () => {
+    const session = play(new Session(start), 20);
+    const slot = session.slot();
+    expect(session.cameFrom(slot)).toBe(true);
+    play(session, 20);
+    expect(session.cameFrom(slot)).toBe(true);
+    const loaded = new Session(slot);
+    expect(loaded.cameFrom(slot)).toBe(true);
+    // Not the future of a run, not another seed or start, and not the same start played differently.
+    expect(loaded.cameFrom(session.slot())).toBe(false);
+    for (const other of [{ ...start, seed: 9 }, { ...start, start: 'beginning' } as const, start]) {
+      const run = new Session(other);
+      run.send({ type: 'repair.all' });
+      for (let i = 0; i < 1000; i++) run.frame(0.1);
+      expect(run.cameFrom(slot)).toBe(false);
+    }
+  });
+
+  it('counts down to the last moment to depart, then says why it is over', () => {
+    setLang('en');
+    const session = new Session({ seed: 8, start: 'lastDay' });
+    const { b, cfg } = session.board();
+    const rate = session.sim.config.tickRate;
+    const line = (grace: number, travel: Partial<typeof b.travel> = {}): string => {
+      b.era.grace = grace * rate;
+      Object.assign(b.travel, { phase: 'anchored', left: 0 }, travel);
+      return graceText(session.board(), false);
+    };
+    const { graceSeconds } = cfg.era;
+    const { foldSeconds } = cfg.travel;
+    expect(line(graceSeconds)).toBe(t('banner.grace', { n: graceSeconds - foldSeconds }));
+    expect(line(foldSeconds)).toBe(t('banner.tooLate', { n: foldSeconds }));
+    expect(line(graceSeconds, { phase: 'folding', left: 2 * rate })).toBe(t('banner.leaving', { n: 2 }));
+    expect(line(1, { phase: 'folding', left: 2 * rate })).toBe(t('banner.tooLate', { n: 1 }));
+    b.objects.find((o) => cfg.objects[o.def]?.fuelStore)!.holds = {};
+    expect(line(graceSeconds)).toBe(t('banner.noFuel', { n: graceSeconds }));
+  });
+
   it('stands still while paused, but an order still counts at once', () => {
     const session = new Session(start);
     session.paused = true;
@@ -148,6 +187,31 @@ describe('a session', () => {
     for (let i = 0; i < 20; i++) session.frame(0.05);
     expect(session.speed).toBe(6);
     expect(session.paused).toBe(false);
+  });
+
+  it('drops once more at the first strike, and every time the machine stops in the dark', () => {
+    const session = new Session(start);
+    const slowed = (test: () => boolean): boolean => {
+      for (let i = 0; i < 4000 && !session.ended; i++) {
+        session.speed = 12;
+        session.frame(0.1);
+        if (test()) return session.speed === 1;
+      }
+      throw new Error('it never came');
+    };
+    const b = session.world.state.battle!;
+    session.send({ type: 'debug.raid', count: 1 });
+    expect(slowed(() => (b.records[0]?.contactTick ?? -1) >= 0)).toBe(true);
+    b.monsters.length = 0;
+    session.send({ type: 'travel.set', moving: true });
+    b.nextRaid = 1e9;
+    slowed(() => b.era.dark);
+    for (let i = 0; i < 2; i++) {
+      session.send({ type: 'travel.set', moving: false });
+      expect(slowed(() => b.era.grace >= 0)).toBe(true);
+      session.send({ type: 'travel.set', moving: true });
+      slowed(() => b.travel.phase === 'moving' && b.era.grace < 0);
+    }
   });
 
   it('pauses once when the dark finds the machine standing, and not again', () => {

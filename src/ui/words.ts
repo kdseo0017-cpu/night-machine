@@ -3,8 +3,9 @@ import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { dutyAt } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
-import { deviceStatus, readFuel, trayVolume } from '../sim/battle/devices';
-import { missing, rackAt, rackGroup, volumeOf } from '../sim/battle/goods';
+import { deviceStatus, hasFuel, readFuel, trayVolume } from '../sim/battle/devices';
+import { departLeft } from '../sim/battle/era';
+import { kindsIn, lacking, missing, rackAt, rackGroup, volumeOf } from '../sim/battle/goods';
 import { jobWaits } from '../sim/battle/jobs';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
@@ -88,16 +89,29 @@ export function doing(session: Session, board: Board, o: Otter): string {
   return t(duty === 'sleep' ? 'otter.toBed' : 'otter.idle');
 }
 
+/** The machine stands in the dark: the last moment to press Depart, not the end (docs/design/raids-screen.md, 1.6.6). */
+export function graceText(board: Board, paused: boolean): string {
+  const { era, travel } = board.b;
+  const seconds = (left: number): { n: number } => ({ n: Math.ceil(left / board.config.tickRate) });
+  if ((travel.phase === 'folding' && travel.left < era.grace) || travel.phase === 'moving') return t('banner.leaving', seconds(travel.left));
+  if (travel.phase === 'folding') return t('banner.tooLate', seconds(era.grace));
+  if (!hasFuel(board)) return t('banner.noFuel', seconds(era.grace));
+  const left = departLeft(board);
+  if (left <= 0) return t('banner.tooLate', seconds(era.grace));
+  return t(paused ? 'banner.paused' : 'banner.grace', seconds(left));
+}
+
 /** Why a plan is not worked on, or how far it is. */
 function planText(board: Board, j: Job): string {
   const wait = jobWaits(board, j);
-  const lacking = Object.keys(j.cost)
+  const names = lacking(board, j).map((item) => t(`item.${item}`)).join(', ');
+  const toCome = kindsIn(board.cfg, j.cost)
     .filter((item) => missing(j, item) > 0)
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
     .join(', ');
   const parts = [t(`plan.${j.kind}`)];
-  if (wait) parts.push(`<span class="bad">${escape(t(`wait.${wait}`))}</span>`);
-  if (lacking) parts.push(escape(t('plan.goods', { goods: lacking })));
+  if (wait) parts.push(`<span class="bad">${escape(t(`wait.${wait}`, { goods: names }))}</span>`);
+  if (toCome) parts.push(escape(t('plan.goods', { goods: toCome })));
   return parts.map((p) => `<div>${p}</div>`).join('');
 }
 

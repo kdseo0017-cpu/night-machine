@@ -6,6 +6,7 @@ import { full, homePower, readFuel } from '../sim/battle/devices';
 import { total } from '../sim/battle/goods';
 import { needsRepair, wreckPrice } from '../sim/battle/jobs';
 import { priceOf } from '../sim/battle/placement';
+import type { Sky } from '../sim/battle/calendar';
 import { readPower, turretDraw } from '../sim/battle/power';
 import { signalGain } from '../sim/battle/raid';
 import { drawIcon } from './art';
@@ -13,7 +14,7 @@ import type { Controls } from './controls';
 import { lang, t } from './i18n';
 import { OTTER_SCARVES } from './looks';
 import type { Session } from './session';
-import { amounts, clockText, doing, escape, goodsText, panelHtml, spanText, swatch, tileHtml } from './words';
+import { amounts, clockText, doing, escape, goodsText, graceText, panelHtml, spanText, swatch, tileHtml } from './words';
 
 /** What the build panel offers: walls and doors, then things for the floor, then what goes on a wall. */
 function buildable(config: GameConfig): string[] {
@@ -55,6 +56,9 @@ function show(e: HTMLElement, on: boolean): void {
 const TOOLS = ['move', 'demolish', 'repair', 'repairAll'] as const;
 
 export interface HudActions {
+  /** When the save this run can go back to was made; null = there is none. */
+  lastSave(): Sky | null;
+  load(): void;
   again(): void;
   same(): void;
   save(): void;
@@ -113,7 +117,7 @@ export class Hud {
     const scale = Math.max(1, Math.min(2, Math.min(innerHeight / 800, innerWidth / 1300)));
     if (scale === this.scale) return;
     this.scale = scale;
-    for (const id of ['hud', 'intro', 'result']) byId(id).style.zoom = String(scale);
+    for (const id of ['hud', 'intro', 'result', 'fresh']) byId(id).style.zoom = String(scale);
   }
 
   /** Puts every fixed text on screen in the current language. */
@@ -240,7 +244,7 @@ export class Hud {
     put(byId('driveHint'), t(`drive.${phase}`, { n: wait, fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds }));
     flag(drive, 'urgent', !leaving && (warned || sky.dark));
     flag(drive, 'moving', leaving);
-    flag(drive, 'locked', b.leverDown && !leaving);
+    flag(drive, 'locked', b.raid !== null && b.leverDown && !leaving);
     const store = total({ stock: {}, objects: b.objects.filter((o) => objectDef(cfg, o).fuelStore), jobs: [], otters: [] }, cfg.fuel.item);
     put(byId('storeText'), `${store} / ${cfg.fuel.capacity}`);
     const width = `${Math.round((100 * store) / cfg.fuel.capacity)}%`;
@@ -319,7 +323,7 @@ export class Hud {
     const leaving = b.travel.phase === 'moving' || b.travel.phase === 'folding';
     let line = '';
     if (session.world.over || session.playback) line = '';
-    else if (b.era.grace >= 0) line = t(leaving ? 'banner.leaving' : session.paused ? 'banner.paused' : 'banner.grace', { n: Math.ceil(b.era.grace / rate) });
+    else if (b.era.grace >= 0) line = graceText(board, session.paused);
     else if (!sky.dark && sky.toDark <= cfg.era.warningHours * perHour && !leaving) line = t(b.raid ? 'banner.warningRaid' : 'banner.warning', { n: Math.ceil(sky.toDark / rate) });
     else if (sky.dark && short) line = t('banner.short', { n: Math.max(1, Math.ceil(need - have)) });
     const banner = byId('banner');
@@ -567,17 +571,18 @@ export class Hud {
       ['result.walls', sum((r) => r.wallsWrecked)],
     ];
     const rows = b.records.slice(-8).map((r) => cells([t('bar.day', { n: r.day }), r.count, kills(r), r.wallsWrecked, r.turretsWrecked, r.downed.length]));
+    const save = over ? this.actions.lastSave() : null;
     const button = (act: string, key: string, go = false): string => `<button${go ? ' class="go"' : ''} data-act="${act}">${escape(t(key))}</button>`;
     panel.innerHTML = `<h1>${escape(t(over ? `result.${kind}` : 'result.survived'))}</h1>
-      <h2>${escape(t(over ? `result.${kind}.about` : 'result.survived.about'))}</h2>
+      <h2>${escape(t(over ? `result.${kind}.about` : 'result.survived.about'))}${save ? ` ${escape(t('result.lastSave', { day: save.day, clock: clockText(save.hour) }))}` : ''}</h2>
       <div class="facts">${facts.map(([key, n]) => `<div><b>${escape(String(n))}</b><span>${escape(t(key))}</span></div>`).join('')}</div>
       ${rows.length > 0 ? `<table><tr>${cells(['result.raid', 'result.monsters', 'result.killed', 'result.walls', 'result.turrets', 'result.downed'].map((key) => t(key)), 'th')}</tr>${rows.map((r) => `<tr>${r}</tr>`).join('')}</table>` : ''}
-      <div class="row">${over ? button('again', 'result.again', true) + button('same', 'result.same') : button('goOn', 'result.goOn', true) + button('again', 'result.again')}${button('save', 'menu.saveRecord')}${button('look', 'result.look')}</div>`;
+      <div class="row">${over ? (save ? button('load', 'result.load', true) : '') + button('same', 'result.same') + button('again', 'result.again', !save) : button('goOn', 'result.goOn', true) + button('again', 'result.again')}${button('save', 'menu.saveRecord')}${button('look', 'result.look')}</div>`;
     for (const e of panel.querySelectorAll<HTMLElement>('[data-act]')) {
       e.addEventListener('click', () => {
         this.clicked();
         if (e.dataset.act === 'look') this.resultHidden = true;
-        else this.actions[e.dataset.act as 'again' | 'same' | 'save' | 'goOn']();
+        else this.actions[e.dataset.act as 'load' | 'again' | 'same' | 'save' | 'goOn']();
       });
     }
   }

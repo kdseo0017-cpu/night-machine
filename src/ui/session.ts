@@ -50,8 +50,12 @@ interface Track extends Spot {
   slip: number;
 }
 
-/** At these moments a faster speed drops to 1x: once, so a player who speeds up again is not overruled. */
-const SLOWS: ReadonlySet<GameEvent['type']> = new Set(['raid.alarm', 'era.warning', 'era.short', 'era.light']);
+/**
+ * At these moments a faster speed drops to 1x, and nothing brings it back (docs/design/raids-screen.md, 1.6): the alarm,
+ * its first strike, the warning before the dark, every start of the grace, fuel that will not last, the light and the
+ * notice of it.
+ */
+const SLOWS: ReadonlySet<GameEvent['type']> = new Set(['raid.alarm', 'raid.contact', 'era.warning', 'era.grace', 'era.short', 'era.lightSoon', 'era.light']);
 
 /** Longest stretch of real time one frame may catch up on. */
 const MAX_FRAME = 0.1;
@@ -94,6 +98,16 @@ export class Session {
   /** What the save slot keeps. */
   slot(): SlotFile {
     return { format: 'night-machine-slot', world: saveWorld(this.world), log: structuredClone(this.recorder.log) };
+  }
+
+  /**
+   * Is this save an earlier moment of this very run? The same start and seed with the same orders up to then lead to the
+   * same world, so nothing has to be written down to tell runs apart.
+   */
+  cameFrom({ log }: SlotFile): boolean {
+    const mine = this.playback ?? this.recorder.log;
+    if (log.seed !== mine.seed || log.configHash !== mine.configHash || log.endTick > this.world.clock.tick) return false;
+    return JSON.stringify(log.entries) === JSON.stringify(mine.entries.filter((e) => e.tick < log.endTick));
   }
 
   /** Where the run stands on the calendar. */

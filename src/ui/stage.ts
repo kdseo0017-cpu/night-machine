@@ -7,6 +7,7 @@ import type { Goods } from '../config';
 import { objectDef } from '../sim/battle/derive';
 import { deviceStatus, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
+import { isBound } from '../sim/battle/travel';
 import type { StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { Baked, crackStage, disc, drawDoor, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, type Ctx } from './art';
@@ -330,7 +331,8 @@ export class Stage {
           break;
         case 'era.warning':
           this.play('alarm');
-          this.say('say.warning', { hours: cfg.era.warningHours }, true);
+          // A standing machine has the banner, which is more urgent and says what to do.
+          if (isBound(b.travel, true)) this.say('say.warning', { hours: cfg.era.warningHours }, true);
           break;
         case 'era.dark':
           this.ghosts = e.swallowed.map((at, i) => ({ x: at.x + 0.5, y: at.y + 0.5, id: i, angle: i * 2.4, age: 0 }));

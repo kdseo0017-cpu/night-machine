@@ -37,8 +37,16 @@ const overlay = new Overlay();
 const hud = new Hud(
   controls,
   {
-    again: () => begin({ seed: newSeed(), start: 'beginning' }),
-    same: () => begin({ seed: session.seed, start: session.start }),
+    lastSave: () => {
+      const kept = loadRun();
+      return kept && session.cameFrom(kept) ? new Session(kept).sky : null;
+    },
+    load: () => {
+      const kept = loadRun();
+      if (kept) begin(kept);
+    },
+    again: () => askFirst(() => begin({ seed: newSeed(), start: 'beginning' })),
+    same: () => askFirst(() => begin({ seed: session.seed, start: session.start })),
     save: saveRecord,
     goOn: () => {
       hud.survived = false;
@@ -95,6 +103,19 @@ function loadRun(): SlotFile | null {
   } catch {
     return null;
   }
+}
+
+/** What to do once the player has agreed to lose the saved game. */
+let fresh: (() => void) | null = null;
+
+/** A new game takes the place of the saved one at its first save, so it asks once before it starts. */
+function askFirst(start: () => void): void {
+  const kept = loadRun();
+  if (!kept) return start();
+  const { sky } = new Session(kept);
+  byId('freshAbout').textContent = t('fresh.about', { day: sky.day, clock: clockText(sky.hour) });
+  fresh = start;
+  byId('fresh').hidden = false;
 }
 
 /** What "continue" would open. */
@@ -170,10 +191,11 @@ function closeMenu(): void {
   byId('menu').hidden = true;
 }
 /** The two ways to start, from the title. */
-const startNew = (start: StartId): void => {
-  open();
-  begin({ seed: seedFromAddress() ?? newSeed(), start });
-};
+const startNew = (start: StartId): void =>
+  askFirst(() => {
+    open();
+    begin({ seed: seedFromAddress() ?? newSeed(), start });
+  });
 const pullLever = (): void => {
   const b = session.board().b;
   if (session.playback) return say('say.replay');
@@ -186,6 +208,12 @@ const togglePause = (): void => {
 
 on('start', () => startNew('beginning'));
 on('startLast', () => startNew('lastDay'));
+on('freshNo', () => (byId('fresh').hidden = true));
+on('freshYes', () => {
+  byId('fresh').hidden = true;
+  fresh?.();
+  fresh = null;
+});
 on('goOn', () => {
   if (!slot) return;
   open();
@@ -193,7 +221,7 @@ on('goOn', () => {
 });
 on('saveNow', () => say(saveRun() ? 'say.saved' : 'say.notSaved'));
 on('toTitle', () => {
-  // Nothing is lost on the way to the title.
+  // Nothing is lost on the way to the title. A run that is over is not saved, so its last save stays.
   saveRun();
   showTitle();
 });
@@ -399,6 +427,7 @@ function frame(now: number): void {
   stage.handle(events, session);
   for (const e of events) {
     if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
+    if (e.type === 'raid.stuck') console.error(`raid ${e.raid} got stuck and was ended`, JSON.stringify(e.monsters));
     react(e.type, e.type === 'era.light' ? e.survived : 0);
   }
   const { b } = session.board();
