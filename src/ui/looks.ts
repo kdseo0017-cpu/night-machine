@@ -94,3 +94,8 @@ export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
 
 /** Colours that tell the otters apart, in the order they appear. */
 export const OTTER_SCARVES = ['#ffd23e', '#5fd2a4', '#ff8fb0'] as const;
+
+/** Colour of an otter's health bar, by its share of full health (docs/design/raids-screen.md, 1.9.8). */
+export function healthColor(share: number): string {
+  return share < 0.3 ? '#ff5a4c' : share < 0.6 ? '#ffd23e' : '#5dff9a';
+}

@@ -358,6 +358,12 @@ function displaced(g: Board, j: Job): Pile {
   return out;
 }
 
+/** What taking down the thing on a tile gives back; the screen says it before the click. */
+export function demolishGives(g: Board, tile: TileIndex): Goods {
+  const target = demolishTarget(g, tile);
+  return typeof target === 'string' ? {} : refund(g, target.def, target.wrecked);
+}
+
 function refund(g: Board, def: string, wrecked: boolean): Goods {
   return shareOf(priceOf(g, def), wrecked ? g.cfg.work.rubbleRefund : g.cfg.work.demolishRefund, false);
 }

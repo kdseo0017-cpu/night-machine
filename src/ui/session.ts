@@ -2,6 +2,7 @@
  * One run on screen: turns real time into simulation ticks, sends the player's commands and records them, or plays
  * a record back. The only place in the UI that steps the world; nothing in the UI writes to it.
  */
+import { readDiary, write, type Entry } from './diary';
 import { START_CONFIGS, type StartId } from '../config';
 import { Recorder, hashWorld, loadWorld, saveWorld, type CommandLog } from '../core';
 import type { Sim, World } from '../core/types';
@@ -24,6 +25,8 @@ export interface SlotFile {
   log: CommandLog;
   /** Grows with every save: tells the newest from the oldest. */
   number: number;
+  /** What the log says; an older save has none. */
+  diary?: Entry[];
 }
 
 /** A fresh run. */
@@ -70,6 +73,8 @@ export class Session {
   readonly playback: RecordFile | null;
   speed = 1;
   paused = false;
+  /** What has happened in the last day. */
+  readonly diary: Entry[];
 
   private readonly recorder: Recorder;
   private queue: GameCommand[] = [];
@@ -86,6 +91,7 @@ export class Session {
     this.playback = 'entries' in from ? from : null;
     this.start = 'start' in from ? from.start : (startOf('log' in from ? from.log.configHash : from.configHash) ?? 'beginning');
     this.sim = SIMS[this.start];
+    this.diary = 'log' in from ? readDiary(structuredClone(from.diary)) : [];
     if ('log' in from) {
       this.world = loadWorld(from.world, this.sim.config.version);
       this.recorder = new Recorder(this.sim, this.world, from.log);
@@ -99,7 +105,7 @@ export class Session {
 
   /** What the save slot keeps. */
   slot(number = 0): SlotFile {
-    return { format: 'night-machine-slot', number, world: saveWorld(this.world), log: structuredClone(this.recorder.log) };
+    return { format: 'night-machine-slot', number, world: saveWorld(this.world), log: structuredClone(this.recorder.log), diary: structuredClone(this.diary) };
   }
 
   /**
@@ -183,6 +189,10 @@ export class Session {
     }
     const events = this.recorder.step(commands);
     this.track();
+    if (events.length > 0) {
+      const board = this.board();
+      for (const e of events) write(this.diary, e, board, this.world.clock.colonyTick, this.sky);
+    }
     return events;
   }
 
@@ -257,7 +267,7 @@ export function parseSlot(text: string | null): SlotFile | null {
     const log = readRecord(data.log);
     if (!log) return null;
     const { endHash: _, ...rest } = log;
-    const slot: SlotFile = { format: data.format, number: typeof data.number === 'number' ? data.number : 0, world: data.world, log: rest };
+    const slot: SlotFile = { format: data.format, number: typeof data.number === 'number' ? data.number : 0, world: data.world, log: rest, diary: readDiary(data.diary) };
     // It must open: a slot that is damaged is no slot.
     new Session(slot).board();
     return slot;

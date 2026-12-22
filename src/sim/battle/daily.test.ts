@@ -72,6 +72,31 @@ describe('devices', () => {
     expect(statusOf(t, collector.id)).toBe('leverDown');
   });
 
+  it('says one thing at a time, what is missing before the limit, the room, the crew and the power', () => {
+    const t = bench(1, LIGHT);
+    const smelter = putObject(t, 'smelter', 6, 2);
+    const o = t.b.objects.find((x) => x.id === smelter)!;
+    const no = (column: 'crafting' | 'hauling'): void => t.b.otters.forEach((x) => (x.marks[column] = 'never'));
+    const steel = t.b.targets.steel!;
+    // Everything is wrong at once; what is said first is put right first.
+    o.on = false;
+    Object.assign(steel, { amount: 0, noLimit: false });
+    no('crafting');
+    no('hauling');
+    t.step();
+    expect(statusOf(t, smelter)).toBe('off');
+    o.on = true;
+    expect(statusOf(t, smelter)).toBe('noInput');
+    give(t, { object: smelter }, 'ore', smelterDef.takes!.per);
+    t.step();
+    expect(statusOf(t, smelter)).toBe('enough');
+    Object.assign(steel, { amount: 500 });
+    t.step();
+    expect(statusOf(t, smelter)).toBe('nobody');
+    t.b.otters[0]!.marks.crafting = 'normal';
+    expect(['noOtter', 'working']).toContain(statusOf(t, smelter));
+  });
+
   it('the smelter turns ore into steel by itself once an otter has loaded it', () => {
     const t = bench(1, LIGHT);
     putObject(t, 'smelter', 6, 2);

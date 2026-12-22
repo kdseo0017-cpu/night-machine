@@ -6,7 +6,7 @@ import { coverage, jobTiles } from '../sim/battle/placement';
 import type { Job } from '../sim/battle/types';
 import { disc, drawCrop, drawDoor, drawMount, drawObject, drawWall, polygon, type Ctx } from './art';
 import type { Controls } from './controls';
-import { itemLook, lookOf, OTTER_SCARVES } from './looks';
+import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
 import { needMark, type NeedMark } from './panels';
 import type { Session } from './session';
 import type { Stage } from './stage';
@@ -290,9 +290,9 @@ export class Overlay {
         ctx.moveTo(x + 0.13, y - 0.55);
         ctx.lineTo(x - 0.13, y - 0.35);
         ctx.stroke();
-      } else if (o.hp < cfg.otter.hp || selected) {
+      } else if (o.hp < cfg.otter.hp || b.raid) {
         const share = o.hp / cfg.otter.hp;
-        bar(ctx, x - 0.36, y - 0.56, 0.72, share, share > 0.5 ? GOOD : share > 0.25 ? '#ffd23e' : BAD, px);
+        bar(ctx, x - 0.36, y - 0.56, 0.72, share, healthColor(share), px);
       }
       const need = needMark(o);
       if (need) needSign(ctx, x, y - 0.86, need);

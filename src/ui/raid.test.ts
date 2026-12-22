@@ -1,0 +1,278 @@
+/** The screen in a raid and around it: alarms, the log, planning, and what panels say before a click (docs/design/raids-screen.md, section 1). */
+import { describe, expect, it } from 'vitest';
+import { battleConfig } from '../config';
+import { total } from '../sim/battle/goods';
+import type { GameEvent } from '../sim/types';
+import { Camera } from './camera';
+import { Controls } from './controls';
+import { diaryHtml, readDiary } from './diary';
+import { setLang, t } from './i18n';
+import { healthColor } from './looks';
+import { Notes } from './notes';
+import { roomHtml } from './panels';
+import { parseSlot, Session } from './session';
+import { givesText, panelHtml, raidHtml, raidResultHtml } from './words';
+
+const B = battleConfig.battle;
+
+const game = (start: 'beginning' | 'lastDay' = 'beginning') => {
+  setLang('en');
+  const session = new Session({ seed: 8, start });
+  const board = session.board();
+  const at = (x: number, y: number): number => (board.b.deck.y + y) * board.d.width + board.b.deck.x + x;
+  /** Plays on until something is so. */
+  const until = (test: () => boolean, ticks = 60_000): void => {
+    for (let i = 0; i < ticks && !test(); i++) session.frame(1 / 30);
+    expect(test()).toBe(true);
+  };
+  const send = (command: Parameters<Session['send']>[0]): void => {
+    session.send(command);
+    session.frame(1 / 30);
+  };
+  return { session, board, at, until, send };
+};
+
+describe('alarms of a raid', () => {
+  it('tells no number before the first strike, then how many are left; the panel says since when', () => {
+    const { session, until, send } = game();
+    const notes = new Notes();
+    const chip = () => notes.chips(session, session.board()).find((c) => c.id === 'raid');
+    expect(chip()).toBeUndefined();
+    send({ type: 'debug.raid', count: 12 });
+    expect(chip()!.text).not.toMatch(/\d/);
+    expect(raidHtml(session, session.board())).not.toMatch(/\d/);
+    until(() => session.board().b.records[0]!.contactTick >= 0);
+    const { b } = session.board();
+    expect(chip()!.text).toContain(`${b.monsters.length} of 12`);
+    expect(raidHtml(session, session.board())).toContain('0:00');
+  });
+
+  it('with the lever down only words about the fight stand; the others come back afterwards', () => {
+    const { session, board, at } = game();
+    const notes = new Notes();
+    const ids = () => notes.chips(session, session.board()).map((c) => c.id);
+    const hear = (e: Record<string, unknown>): void => notes.hear({ tick: 0, ...e } as unknown as GameEvent, board, session.world.clock.colonyTick);
+    session.send({ type: 'debug.raid', count: 5 });
+    session.send({ type: 'debug.wreck', tile: at(4, 0) });
+    for (const e of session.frame(1 / 30)) hear(e);
+    const [o, p] = board.b.otters;
+    o!.down = true;
+    p!.hunger = 0;
+    hear({ type: 'food.spoiled', item: 'mushroom', amount: 2 });
+    const calm = ids();
+    for (const id of ['raid', `down.${o!.id}`, `starving.${p!.id}`, 'wall', 'spoiled']) expect(calm).toContain(id);
+    board.b.leverDown = true;
+    expect(ids()).toEqual(['raid', `down.${o!.id}`, 'wall']);
+    board.b.leverDown = false;
+    expect(ids()).toEqual(calm);
+  });
+
+  it('stands in the fixed order, whatever came first', () => {
+    const { session, board, at, send } = game();
+    const notes = new Notes();
+    send({ type: 'debug.wreck', tile: at(4, 0) });
+    board.b.leverDown = true;
+    board.b.otters[0]!.down = true;
+    board.b.otters[1]!.hunger = 0;
+    board.b.foodTold.crisis = true;
+    const ids = notes.chips(session, session.board()).map((c) => c.id.split('.')[0]);
+    const order = ['light', 'raid', 'down', 'lever', 'low', 'crisis', 'short', 'warm', 'power', 'starving', 'locked', 'rack', 'holes', 'stuck'];
+    expect(ids).toEqual(order.filter((id) => ids.includes(id)));
+    for (const id of ['down', 'lever', 'crisis', 'starving', 'holes']) expect(ids).toContain(id);
+  });
+
+  it('only the lever offers to act', () => {
+    const { session, board } = game();
+    board.b.leverDown = true;
+    expect(new Notes().chips(session, board).filter((c) => c.act).map((c) => [c.id, c.act])).toEqual([['lever', 'raise']]);
+  });
+
+  it('counts the walls that fell, and forgets them as they stand again', () => {
+    const { session, board, at } = game();
+    const notes = new Notes();
+    const wreck = (tile: number): void => {
+      session.send({ type: 'debug.wreck', tile });
+      for (const e of session.frame(1 / 30)) notes.hear(e, session.board(), session.world.clock.colonyTick);
+    };
+    const chip = () => notes.chips(session, session.board()).find((c) => c.id === 'wall');
+    session.send({ type: 'debug.raid', count: 1 });
+    session.frame(1 / 30);
+    wreck(at(3, 0));
+    expect(chip()!.text).toBe(t('note.wall'));
+    wreck(at(5, 0));
+    expect([chip()!.text, chip()!.tile]).toEqual([t('note.walls', { n: 2 }), at(5, 0)]);
+    // Closed, only what happens afterwards counts.
+    notes.close('wall');
+    expect(chip()).toBeUndefined();
+    wreck(at(2, 0));
+    expect(chip()!.text).toBe(t('note.wall'));
+    session.board().map.base[String(at(2, 0))]!.wrecked = false;
+    expect(chip()).toBeUndefined();
+    expect(board.b.raid).not.toBeNull();
+  });
+
+  it('the generator is nearly empty until there is clearly more', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const low = (): boolean => notes.chips(session, board).some((c) => c.id === 'low');
+    const heart = board.b.objects.find((o) => o.def === 'heart')!;
+    const hours = (n: number): void => void (heart.holds.shale = n * B.fuel.perHour);
+    board.b.travel.phase = 'moving';
+    hours(5);
+    expect(low()).toBe(false);
+    hours(4);
+    expect(low()).toBe(true);
+    hours(5);
+    expect(low()).toBe(true);
+    hours(6);
+    expect(low()).toBe(false);
+    hours(4);
+    board.b.travel.phase = 'anchored';
+    expect(low()).toBe(false);
+  });
+
+  it('says which otter cannot reach a gear rack', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const rack = () => notes.chips(session, session.board()).filter((c) => c.id.startsWith('rack.'));
+    expect(rack()).toEqual([]);
+    board.b.objects = board.b.objects.filter((o) => o.def !== 'gearRack');
+    expect(rack().map((c) => c.otter)).toEqual(board.b.otters.map((o) => o.id));
+  });
+});
+
+describe('after a raid', () => {
+  it('a note says what it cost, until the next alarm; the log has one line for all of it', () => {
+    const { session, until, send } = game('lastDay');
+    const notes = new Notes();
+    const step = (): void => {
+      for (const e of session.frame(1 / 30)) notes.hear(e, session.board(), session.world.clock.colonyTick);
+    };
+    session.send({ type: 'debug.raid', count: 6 });
+    step();
+    send({ type: 'lever.set', down: true });
+    for (let i = 0; i < 20_000 && session.board().b.raid; i++) step();
+    const board = session.board();
+    const [r] = board.b.records;
+    expect([board.b.raid, notes.result]).toEqual([null, 0]);
+    const kills = Object.values(r!.kills).reduce((x, y) => x + y, 0);
+    expect(raidResultHtml(board, 0)).toContain(`<td class="">${kills}</td>`);
+    const raids = session.diary.filter((e) => e.raid >= 0);
+    expect(raids.length).toBe(1);
+    const now = session.world.clock.colonyTick;
+    expect(diaryHtml(board, session.diary, now, String)).toContain(`Raid of 6: ${kills} killed`);
+    // It comes back with the save, and an older save has none.
+    const slot = session.slot(1);
+    expect(new Session(parseSlot(JSON.stringify(slot))!).diary).toEqual(session.diary);
+    const { diary: _, ...old } = slot;
+    expect(new Session(parseSlot(JSON.stringify(old))!).diary).toEqual([]);
+    expect(readDiary([{ key: 'nonsense' }, 3, null])).toEqual([]);
+    // A day later the page is empty.
+    expect(diaryHtml(board, session.diary, now + 25 * session.hourTicks, String)).toContain(t('log.empty'));
+    send({ type: 'lever.set', down: false });
+    session.send({ type: 'debug.raid', count: 1 });
+    until(() => {
+      step();
+      return session.board().b.raid !== null;
+    });
+    expect(notes.result).toBe(-1);
+  });
+});
+
+describe('planning in a raid', () => {
+  it('the tool stays in hand, plans are taken with the lever up and down, and undone', () => {
+    const { session, at, send } = game();
+    const refused: string[] = [];
+    const controls = new Controls((reason) => refused.push(reason), () => {});
+    controls.take({ kind: 'build', def: 'wall', turned: false });
+    send({ type: 'debug.raid', count: 1 });
+    const floor = [...Array(81).keys()].map((i) => at(i % 9, Math.floor(i / 9))).filter((tile) => ((controls.hover = tile), controls.preview(session.board())!.problem === null));
+    expect(floor.length).toBeGreaterThan(1);
+    for (const [i, down] of [false, true].entries()) {
+      if (down) send({ type: 'lever.set', down });
+      controls.follow(session.board());
+      expect(controls.tool.kind).toBe('build');
+      controls.hover = floor[i] as number;
+      controls.use(session, 0, 0);
+      session.frame(1 / 30);
+      expect([session.board().b.jobs.filter((j) => j.kind === 'build').length, refused]).toEqual([i + 1, []]);
+    }
+    send({ type: 'order.undo' });
+    expect(session.board().b.jobs.filter((j) => j.kind === 'build').length).toBe(1);
+  });
+});
+
+describe('what a panel says before the click', () => {
+  it('names the goods that taking down gives back, and they are the ones that come', () => {
+    const { session, board, until, send } = game();
+    const rack = board.b.objects.find((o) => o.def === 'materialRack')!;
+    const words = givesText(board, rack.tile);
+    const before = Object.fromEntries(Object.keys(B.items).map((item) => [item, board.b.made[item] ?? 0]));
+    send({ type: 'demolish.order', tile: rack.tile });
+    until(() => !session.board().b.objects.some((o) => o.id === rack.id));
+    const { b } = session.board();
+    const price = B.objects.materialRack!.cost;
+    for (const [item, n] of Object.entries(price)) {
+      const back = Math.floor(n * B.work.demolishRefund);
+      if (back > 0) expect(words).toContain(`${t(`item.${item}`)} ${back}`);
+      expect((b.made[item] ?? 0) - (before[item] ?? 0)).toBeGreaterThanOrEqual(back);
+      expect(total(b, item)).toBeGreaterThanOrEqual(back);
+    }
+  });
+
+  it('says why the last drill and an outer wall stay', () => {
+    const { session, board, at } = game();
+    const drill = board.b.objects.find((o) => o.def === 'drill')!;
+    expect(panelHtml(session, board, drill.tile, true)).toContain(t('reason.lastOne'));
+    expect(panelHtml(session, board, at(3, 0), false)).toContain(t('reason.outerWall'));
+  });
+
+  it('a stove without mushrooms also says that nobody may cook', () => {
+    const { session, board } = game();
+    const stove = board.b.objects.find((o) => o.def === 'stove')!;
+    board.b.stock = {};
+    stove.holds = {};
+    const html = (): string => panelHtml(session, board, stove.tile, true);
+    expect(html()).toContain('Stopped: no');
+    expect(html()).not.toContain(t('device.nobodyAlso'));
+    for (const o of board.b.otters) o.marks.cooking = 'never';
+    expect(html()).toContain('Stopped: no');
+    expect(html()).toContain(t('device.nobodyAlso'));
+    expect(html()).toContain('data-table');
+  });
+
+  it('names a wrecked wall by its side of the room, wherever in the room the click was', () => {
+    const { session, at, send } = game();
+    // The upper wall of the machine: above the room, also for a click far to its side.
+    send({ type: 'debug.wreck', tile: at(4, 0) });
+    const board = session.board();
+    const inside = [...Array(81).keys()].map((i) => at(i % 9, Math.floor(i / 9))).filter((tile) => roomHtml(board, tile).includes(t('room.open')));
+    expect(inside.length).toBeGreaterThan(5);
+    for (const tile of inside) expect(roomHtml(board, tile)).toContain(t('room.wreckWall', { side: t('side.above') }));
+  });
+
+  it('the health bar is yellow below 60% and red below 30%', () => {
+    expect([healthColor(0.6) === healthColor(1), healthColor(0.59) === healthColor(0.3), healthColor(0.29) === healthColor(0)]).toEqual([true, true, true]);
+    expect(new Set([1, 0.5, 0.1].map(healthColor)).size).toBe(3);
+  });
+});
+
+describe('the view', () => {
+  const camera = (): Camera => Object.assign(new Camera(), { width: 1280, height: 720, x: 50, y: 50 });
+
+  it('zooms around the point under the mouse', () => {
+    const c = camera();
+    const [x, y] = [c.tileX(300), c.tileY(200)];
+    c.zoom(1.2, 300, 200);
+    expect([c.view, c.tileX(300), c.tileY(200)]).toEqual([expect.closeTo(24), expect.closeTo(x), expect.closeTo(y)]);
+  });
+
+  it('stops two tiles beyond the edge of the map, and shows a small map in the middle', () => {
+    const c = camera();
+    [c.x, c.y] = [-500, 500];
+    c.keepOn(100, 90);
+    expect([c.tileX(0), c.tileY(720)]).toEqual([expect.closeTo(-2), expect.closeTo(92)]);
+    c.keepOn(20, 10);
+    expect([c.x, c.y]).toEqual([10, 5]);
+  });
+});

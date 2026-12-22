@@ -305,8 +305,11 @@ function layRooms(d: BattleDerived, map: MapState, b: BattleState, config: GameC
   });
 }
 
-/** What keeps a place from being a room of use, the one thing that comes first (docs/design/body-rooms-care.md, 9.12). */
-export type RoomLack = { why: 'bare' } | { why: 'beds'; n: number } | { why: 'thing'; tag: string; use: string } | { why: 'wreck'; tile: TileIndex };
+/**
+ * What keeps a place from being a room of use, the one thing that comes first (docs/design/body-rooms-care.md, 9.12).
+ * `from` = the tile of the place that lies against the wreck, so it says on which side of the place that is.
+ */
+export type RoomLack = { why: 'bare' } | { why: 'beds'; n: number } | { why: 'thing'; tag: string; use: string } | { why: 'wreck'; tile: TileIndex; from: TileIndex };
 
 export function roomLack(d: BattleDerived, map: MapState, config: GameConfig, tile: TileIndex): RoomLack | null {
   const room = roomAt(d, tile);
@@ -323,6 +326,7 @@ export function roomLack(d: BattleDerived, map: MapState, config: GameConfig, ti
   // Open: would it be closed if every wreck still stood?
   const seen = new Set([tile]);
   let wreck = -1;
+  let from = -1;
   for (const t of seen) {
     for (const [dx, dy] of FOUR) {
       const n = t + dy * d.width + dx;
@@ -330,11 +334,11 @@ export function roomLack(d: BattleDerived, map: MapState, config: GameConfig, ti
       const base = map.base[String(n)];
       const fuelStore = d.objects.get(d.objectOn[n] as number);
       if (base && config.buildings[base.def]?.roomBoundary) {
-        if (base.wrecked && (wreck < 0 || n < wreck)) wreck = n;
+        if (base.wrecked && (wreck < 0 || n < wreck)) [wreck, from] = [n, t];
       } else if (!fuelStore || !objectDef(config.battle, fuelStore).fuelStore) seen.add(n);
     }
   }
-  return wreck < 0 ? null : { why: 'wreck', tile: wreck };
+  return wreck < 0 ? null : { why: 'wreck', tile: wreck, from };
 }
 
 /** The room of a tile, or undefined. */

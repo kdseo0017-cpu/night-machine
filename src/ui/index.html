@@ -32,8 +32,9 @@
     <div id="say" aria-live="polite"></div>
   </div>
   <div id="eraBox" class="panel" hidden></div>
-  <aside id="left"><div id="crew"></div><button id="openTable" data-t="table.open"></button><div id="chips"></div><div id="guide" class="panel" hidden></div></aside>
+  <aside id="left"><div id="crew"></div><div id="windows"><button id="openTable" data-t="table.open"></button><button id="openLog" data-t="log.open"></button></div><div id="chips"></div><div id="guide" class="panel" hidden></div></aside>
   <div id="info" class="panel" hidden></div>
+  <div id="raidResult" class="panel" hidden></div>
   <div id="table" class="panel" hidden></div>
   <div id="menu" class="panel" hidden>
     <div class="row"><button id="saveNow" data-t="menu.saveNow"></button><button id="openLoads" data-t="menu.load"></button><button id="toTitle" data-t="menu.title"></button></div>
@@ -60,7 +61,7 @@
   <div id="right">
     <button id="drive"><b id="driveName"></b><span id="driveHint"></span></button>
     <div id="fuel" class="panel" data-ask="fuel"><span class="label" data-t="fuel.store"></span><b id="storeText"></b><div class="track"><u id="storeBar"></u></div><button id="fillUp"></button></div>
-    <button id="lever">
+    <button id="lever" data-ask="lever">
       <span class="slot"><span class="handle"><i></i></span></span>
       <span class="lamp"></span>
       <span class="name" data-t="lever.name"></span>

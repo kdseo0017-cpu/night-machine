@@ -51,6 +51,8 @@ export class Controls {
   private floor = false;
   /** The product whose number at the top was clicked, or ''. */
   product = '';
+  /** Is the panel of the raid open? */
+  raid = false;
 
   constructor(
     private readonly refuse: (reason: string) => void,
@@ -60,8 +62,7 @@ export class Controls {
   /** Closes every panel. */
   private close(): void {
     this.selected = -1;
-    this.inspected = -1;
-    this.product = '';
+    this.closePanel();
   }
 
   reset(): void {
@@ -82,10 +83,28 @@ export class Controls {
     this.close();
   }
 
-  /** Puts away whatever is in hand. False when there was nothing. */
-  drop(): boolean {
-    if (this.tool.kind === 'hand' && this.selected < 0 && this.inspected < 0 && this.product === '') return false;
-    this.reset();
+  /** Puts away the tool in hand, or what is being carried. False when there was nothing. */
+  putAway(): boolean {
+    if (this.tool.kind === 'hand') return false;
+    this.tool = HAND;
+    return true;
+  }
+
+  /** Is the panel of a thing, a product or the raid open? */
+  get panel(): boolean {
+    return this.inspected >= 0 || this.product !== '' || this.raid;
+  }
+
+  closePanel(): void {
+    this.inspected = -1;
+    this.product = '';
+    this.raid = false;
+  }
+
+  /** Lets go of the selected otter. False when there was none. */
+  leave(): boolean {
+    if (this.selected < 0) return false;
+    this.selected = -1;
     return true;
   }
 
@@ -93,10 +112,9 @@ export class Controls {
     if (this.tool.kind === 'build' || (this.tool.kind === 'carry' && this.tool.what === 'object')) this.tool = { ...this.tool, turned: !this.tool.turned };
   }
 
-  /** A raid begins: building tools go back in the box. */
+  /** What is gone cannot stay selected or open. The tool in hand stays, whatever happens. */
   follow(board: Board): void {
-    const mending = this.tool.kind === 'repair' && !board.b.leverDown;
-    if (board.b.raid && this.tool.kind !== 'hand' && !mending) this.tool = HAND;
+    if (!board.b.raid) this.raid = false;
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
     // The panel of a thing closes with the thing; bare floor has the panel of its room.
@@ -122,7 +140,7 @@ export class Controls {
   /** Takes the thing of the open panel in hand; the next click puts it down. */
   lift(board: Board, tile: number): void {
     const thing = this.liftable(board, tile);
-    if (!thing) return this.refuse(board.b.raid ? 'raidActive' : 'jobHere');
+    if (!thing) return this.refuse('jobHere');
     this.reset();
     this.tool = thing;
   }
@@ -151,7 +169,7 @@ export class Controls {
 
   /** What could be picked up on a tile: the turret first, then the furniture. */
   liftable(board: Board, tile: number): Tool | null {
-    if (board.b.raid || tile < 0) return null;
+    if (tile < 0) return null;
     const mount = board.map.mount[String(tile)];
     if (mount && !mount.wrecked && !this.planAt(board, tile)) return { kind: 'carry', what: 'mount', from: tile, def: mount.def, turned: false };
     const object = board.b.objects.find((o) => o.id === board.d.objectOn[tile]);
@@ -172,19 +190,19 @@ export class Controls {
     if (tool.kind === 'build') {
       const object = board.cfg.objects[tool.def];
       const tiles = object ? footprint(object, hover, tool.turned, board.d.width) : [hover];
-      return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: board.b.leverDown ? 'leverDown' : buildProblem(board, tool.def, hover, tool.turned) };
+      return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: buildProblem(board, tool.def, hover, tool.turned) };
     }
     if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, problem: cropProblem(board, hover) };
     if (tool.kind === 'module') {
       const tile = this.beside(board);
-      return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, problem: board.b.raid ? 'raidActive' : board.b.leverDown ? 'leverDown' : moduleProblem(board, tile) };
+      return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, problem: moduleProblem(board, tile) };
     }
     if (tool.kind !== 'carry') return null;
     const def = tool.what === 'object' ? board.cfg.objects[tool.def] : undefined;
     const tiles = def ? footprint(def, hover, tool.turned, board.d.width) : [hover];
     const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
     const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
-    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: board.b.leverDown ? 'leverDown' : home ? null : problem };
+    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
   }
 
   /** The place for a module nearest to the mouse that touches the machine: its top-left tile. */
@@ -320,14 +338,14 @@ export class Controls {
     if (open) this.clicked();
   }
 
-  /** The other mouse button: put things away, or cancel the plan under the mouse. */
-  back(session: Session): void {
-    if (this.drop()) return;
-    const plan = this.planAt(session.board(), this.hover);
-    if (plan) {
-      session.send({ type: 'job.cancel', job: plan.id });
-      this.clicked();
-    }
+  /** The other mouse button on a plan calls it off, unless a click would send an otter there. False when there was none. */
+  callOff(session: Session): boolean {
+    const board = session.board();
+    const plan = this.sends(board) ? undefined : this.planAt(board, this.hover);
+    if (!plan) return false;
+    session.send({ type: 'job.cancel', job: plan.id });
+    this.clicked();
+    return true;
   }
 }
 

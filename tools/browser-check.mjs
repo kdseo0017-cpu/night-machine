@@ -98,7 +98,7 @@ const clear = async (when) => {
   const z = await page.evaluate(([x, y]) => globalThis.nightMachine.screenOf(x, y), [deck.x + deck.size, deck.y + deck.size]);
   const covering = await page.evaluate(
     ([l, t, r, b]) =>
-      ['bar', 'crew', 'guide', 'era', 'banner', 'work', 'orders', 'drive', 'fuel', 'lever', 'info', 'say', 'replay']
+      ['bar', 'crew', 'guide', 'era', 'banner', 'work', 'orders', 'drive', 'fuel', 'lever', 'info', 'say', 'replay', 'raidResult']
         .filter((id) => {
           const q = document.getElementById(id).getBoundingClientRect();
           return q.width > 0 && q.height > 0 && q.left < r && q.right > l && q.top < b && q.bottom > t;
@@ -191,9 +191,15 @@ const bothLanguages = async (when) => {
 /** Sets a scene up. */
 const debug = (command) => page.evaluate((c) => globalThis.nightMachine.send(c), command);
 const hash = () => page.evaluate(() => globalThis.nightMachine.hash());
-const speed = (n) => press(`[data-speed="${n}"]`);
 const text = (selector) => page.textContent(selector);
 const paused = () => page.evaluate(() => document.getElementById('pause').classList.contains('on'));
+/** Sets a speed and lets the clock run: choosing a speed alone keeps a pause. */
+const speed = async (n) => {
+  await press(`[data-speed="${n}"]`);
+  if (await paused()) await press('#pause');
+};
+/** Does the clock run at full speed? */
+const fast = async () => (await page.locator('[data-speed="12"].on').count()) > 0 && !(await paused());
 /** Deck place of the first object of a kind, or the object itself. */
 const find = async (def) => {
   const w = await world();
@@ -215,7 +221,7 @@ const playOn = async (what, test, seconds) => {
     const b = w.state.battle;
     if (b.raid && !b.leverDown) await press('#lever');
     if (!b.raid && b.leverDown) await press('#lever');
-    if (!(await page.locator('[data-speed="12"].on').count())) await speed(12);
+    if (!(await fast())) await speed(12);
   }
   fail(`timed out: ${what}`);
   return world();
@@ -289,6 +295,52 @@ await press('#pause');
 const held = (await world()).clock.tick;
 await wait(300);
 expect((await world()).clock.tick === held, 'pause stops the clock');
+await press('[data-speed="3"]');
+await wait(200);
+expect((await paused()) && (await world()).clock.tick === held && (await page.locator('[data-speed="3"].on').count()) === 1, 'choosing a speed keeps the pause');
+await press('[data-speed="1"]');
+
+// The view: a notch of the wheel around the mouse, the right button and the space bar move it, a key brings it back.
+{
+  const corner = () => page.evaluate(() => { const a = globalThis.nightMachine.screenOf(0, 0); const z = globalThis.nightMachine.screenOf(1, 1); return { x: a.x, y: a.y, size: z.x - a.x }; });
+  const near = (a, b, by = 1) => Math.abs(a - b) <= by;
+  const home = await corner();
+  const p = await at(2, 6);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.wheel(0, -100);
+  await wait(100);
+  const closer = await corner();
+  expect(near(closer.size / home.size, 1.2, 0.01) && near((await at(2, 6)).x, p.x) && near((await at(2, 6)).y, p.y), `one notch zooms by 1.2 and keeps the place under the mouse (${(closer.size / home.size).toFixed(3)})`);
+  await page.mouse.wheel(0, 100);
+  await wait(100);
+  for (const [button, key] of [['right', ''], ['middle', ''], ['left', 'Space']]) {
+    const from = await corner();
+    if (key) await page.keyboard.down(key);
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down({ button });
+    await page.mouse.move(p.x + 60, p.y + 30, { steps: 5 });
+    await page.mouse.up({ button });
+    if (key) await page.keyboard.up(key);
+    await wait(100);
+    const to = await corner();
+    expect(near(to.x - from.x, 60, 2) && near(to.y - from.y, 30, 2) && (await paused()), `dragging with ${key || `the ${button} button`} moves the view (${Math.round(to.x - from.x)}, ${Math.round(to.y - from.y)})`);
+  }
+  // Far beyond the edge it stops.
+  await page.mouse.move(p.x, p.y);
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(width - 5, height - 5, { steps: 3 });
+    await page.mouse.up({ button: 'right' });
+    await page.mouse.move(p.x, p.y);
+  }
+  const edge = await corner();
+  expect(near(edge.x, 2 * edge.size, 2) && near(edge.y, 2 * edge.size, 2), 'the view stops two tiles beyond the edge of the map');
+  await shot('39-edge');
+  await page.keyboard.press('c');
+  await wait(150);
+  const back = await corner();
+  expect(near(back.x, home.x) && near(back.y, home.y), 'a key brings it back to the machine');
+}
 
 // The drill says what it does; orders given while paused count.
 const drill = await find('drill');
@@ -333,6 +385,23 @@ await until('the armed otter is on its way', (x) => x.state.battle.otters[0].ord
 await shot('19-armed-otter');
 await press('#info [data-send*="otter.arm"]');
 await page.keyboard.press('Escape');
+
+// Esc and the right button undo one step at a time: the tool, then what was opened last, then the otter.
+await press('#crew .card >> nth=0');
+await press('#era');
+await tool('wall');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.locator('#work button[data-id].on').count()) && (await page.isVisible('#eraBox')) && (await page.isVisible('[data-id="wall"]')), 'Esc first puts the tool away');
+await clickTile(4, 7, 'right');
+expect(!(await page.isVisible('[data-id="wall"]')) && (await page.isVisible('#eraBox')), 'then the right button shuts the drawer, which was opened last');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.isVisible('#eraBox')), 'then the window before it');
+await press('#crew .card >> nth=0');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.isVisible('#info')), 'and last the otter');
 
 // Things are moved from their panel: click the thing, "move", then the place.
 expect((await page.locator('#work [data-id="move"]').count()) === 0, 'moving is no tool in the bar');
@@ -638,6 +707,7 @@ await debug({ type: 'debug.raid', count: 40 });
 await until('the alarm', (x) => x.state.battle.raid !== null, 3);
 await wait(400);
 await shot('06-alarm');
+expect(/^습격: . 쪽에서$/.test(await text('[data-chip="raid"]')), `the alarm shows a direction and no number (${await text('[data-chip="raid"]')})`);
 // Longer than the whole alarm: it must still go on afterwards.
 await press('#pause');
 await wait(300);
@@ -653,6 +723,41 @@ expect((await battle()).leverDown, 'the lever is down');
 await wait(2500);
 await clear('during a raid');
 await wordsWhole('during a raid');
+// Plans can be made in the middle of it, and taken back by button or key.
+{
+  const plans = async () => (await battle()).jobs.filter((j) => j.kind === 'build').length;
+  const had = await plans();
+  const { map } = (await world()).state;
+  const b = await battle();
+  const open = [...Array(81).keys()].map((i) => [i % 9, Math.floor(i / 9)]).filter(([x, y]) => {
+    const tile = (b.deck.y + y) * map.width + b.deck.x + x;
+    return x > 0 && y > 0 && x < 8 && y < 8 && !map.base[tile] && !b.crops[tile];
+  });
+  await tool('wall');
+  let spot = null;
+  for (const [x, y] of open) {
+    const p = await at(x, y);
+    await page.mouse.move(p.x, p.y);
+    await wait(120);
+    if (!(await page.locator('#tip .bad:visible').count()) && !b.objects.some((o) => o.tile === (b.deck.y + y) * map.width + b.deck.x + x)) {
+      spot = [x, y];
+      break;
+    }
+  }
+  await clickTile(...spot);
+  expect((await plans()) === had + 1, 'a wall is planned with the lever down');
+  await clear('planning in a raid');
+  await wordsWhole('planning in a raid');
+  await shot('40-planning-in-a-raid');
+  await press('#work [data-id="undo"]');
+  expect((await plans()) === had, 'the button takes it back');
+  await clickTile(...spot);
+  await page.keyboard.press('Control+z');
+  await wait(150);
+  expect((await plans()) === had, 'and so does Ctrl+Z');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+}
 await until('everyone in combat gear', (x) => x.state.battle.otters.every((o) => o.outfit === 'gear'), 20);
 await press('#inside');
 expect((await battle()).stance === 'inside', 'everyone falls back inside');
@@ -663,6 +768,12 @@ await until('contact', (x) => (x.state.battle.records[0]?.contactTick ?? -1) >= 
 await speed(1);
 await wait(1500);
 await shot('07-raid');
+expect(/남은 적 \d+ \/ 40$/.test(await text('[data-chip="raid"]')), `from the first strike it counts (${await text('[data-chip="raid"]')})`);
+await press('[data-chip="raid"]');
+expect(/첫 공격 뒤 \d+:\d\d/.test(await text('#info')), 'its panel says how long the fight has lasted');
+await wordsWhole('the panel of a raid');
+await page.keyboard.press('Escape');
+await page.keyboard.press('c');
 // A turret with a target but no power: the red light on the map, and the reason at the mouse. There must be one.
 let off = false;
 for (const end = Date.now() + 25000; Date.now() < end && !off; await wait(60)) {
@@ -690,9 +801,24 @@ expect(off, 'a raid of 40 leaves a turret without power');
 const w = await playOn('the raid is over', (x) => !x.state.battle.raid, 90);
 expect(!w.over && w.state.battle.records[0].clearTick >= 0, 'the raid is beaten');
 await wait(200);
+const [record] = (await battle()).records;
+const killed = Object.values(record.kills).reduce((x, y) => x + y, 0);
+expect((await text('#raidResult')) === `✕습격 결과처치${killed}잃은 벽${record.wallsWrecked}잃은 포탑${record.turretsWrecked}쓰러진 수달${record.downed.length}` && !(await paused()), `a note says what it cost (${await text('#raidResult')})`);
+await wordsWhole('after a raid');
+await shot('41-after-a-raid');
+await page.keyboard.press('j');
+await wait(200);
+expect((await paused()) && (await text('#table')).includes(`습격 40마리: 처치 ${killed}`), 'the log has one line for it');
+await shot('42-log');
+await wordsWhole('the log');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.isVisible('#table')) && !(await paused()), 'Esc closes the log, and the game goes on');
+await press('#raidResult [data-close]');
+expect(!(await page.isVisible('#raidResult')), 'the note goes when it is closed');
 if ((await battle()).leverDown) {
   expect(!(await page.locator('#drive.locked').count()), 'with the raid over, depart is not locked by the lever');
-  await press('#lever');
+  await press('#chips .act');
 }
 expect(!(await battle()).leverDown, 'the lever is up again');
 // "Repair all" says what is under way instead of "something is here".
@@ -789,7 +915,7 @@ const toWarning = async () => {
     if (over) break;
     if ((b.raid !== null) !== b.leverDown) await press('#lever');
     if (b.travel.phase === 'moving') await press('#drive');
-    if (!(await page.locator('[data-speed="12"].on').count()) && !(await urgent())) await speed(12);
+    if (!(await fast()) && !(await urgent())) await speed(12);
   }
   expect((await urgent()) > 0, 'the warning comes before the dark');
   await wait(300);
@@ -939,7 +1065,7 @@ const driveOn = async (what, test, seconds) => {
     const b = x.state.battle;
     if (b.raid && !b.leverDown) await press('#lever');
     else if (!b.raid && b.travel.phase === 'anchored' && (x.state.battle.objects.find((o) => o.def === 'heart').holds.shale ?? 0) > 0) await press('#drive');
-    if (!(await page.locator('[data-speed="12"].on').count())) await speed(12);
+    if (!(await fast())) await speed(12);
   }
   fail(`timed out: ${what}`);
   return world();
@@ -992,7 +1118,7 @@ await open('#startLast');
 expect((await kept()) === lastKept, 'the old save stays until the new run is saved');
 await debug({ type: 'debug.raid', count: 150 });
 await until('the alarm of the last raid', (x) => x.state.battle.raid !== null, 3);
-for (const end = Date.now() + 90000; Date.now() < end && !(await world()).over; await wait(100)) if (!(await page.locator('[data-speed="12"].on').count())) await speed(12);
+for (const end = Date.now() + 90000; Date.now() < end && !(await world()).over; await wait(100)) if (!(await fast())) await speed(12);
 await wait(400);
 expect((await world()).over?.reason === 'battle.lose.allDown' && (await page.isVisible('#result')), 'the base falls when nobody pulls the lever');
 expect(!(await page.isVisible('#result [data-act="load"]')), 'a save of another run is not offered');

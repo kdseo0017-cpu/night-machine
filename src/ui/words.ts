@@ -7,11 +7,12 @@ import { isCalled, recovery } from '../sim/battle/care';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { atHand, kindsIn, lacking, missing, rackAt, rackGroup, rackLack, room, volumeOf } from '../sim/battle/goods';
 import { commandable } from '../sim/battle/commands';
-import { builders, jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
+import { builders, demolishGives, jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles } from '../sim/battle/placement';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
 import type { Controls } from './controls';
+import { killsOf } from './diary';
 import { t } from './i18n';
 import { itemLook } from './looks';
 import { cropHtml, freshText, needsHtml, roomHtml, targetHtml } from './panels';
@@ -160,7 +161,10 @@ function deviceLine(board: Board, o: DeckObject, button = false): string {
   const kind = status === 'working' ? 'fine' : status === 'enough' ? 'dim' : 'bad';
   const text = status === 'noRoom' ? noRoomText(board, makes) : t(target ? 'device.target' : `device.${status}`, values);
   const table = button && (status === 'nobody' || (status === 'noRoom' && !rackLack(board, makes) && nobodyMay(board, 'hauling')));
-  return `<div class="${kind}">${escape(text)}</div>${table ? toTable() : ''}`;
+  // One line of state, but that nobody may do the work is told as well: goods alone would not get it going.
+  const also = device && device.column !== '' && !['nobody', 'working', 'leverDown', 'off'].includes(status) && nobodyMay(board, device.column);
+  const nobody = also ? `<div class="bad">${escape(t('device.nobodyAlso'))}</div>` : '';
+  return `<div><div class="${kind}">${escape(text)}</div>${nobody}</div>${table || (button && also) ? toTable() : ''}`;
 }
 
 /** The note about the tile under the mouse. */
@@ -220,12 +224,41 @@ function planFor(board: Board, tile: number): Job | undefined {
 function actions(board: Board, tile: number, movable: boolean): string {
   const plan = planFor(board, tile);
   if (plan) return cancelProblem(board, plan) ? '' : `<div class="row do">${sender({ type: 'job.cancel', job: plan.id }, escape(t(`cancel.${plan.kind}`)))}</div>`;
-  if (board.b.raid) return '';
   const buttons: string[] = [];
   if (movable) buttons.push(`<button data-move="${tile}" title="${escape(t('about.move'))}">${escape(t('tool.move'))}</button>`);
-  if (typeof demolishTarget(board, tile) !== 'string') buttons.push(sender({ type: 'demolish.order', tile }, escape(t('tool.demolish'))));
+  const target = demolishTarget(board, tile);
+  if (typeof target !== 'string') buttons.push(sender({ type: 'demolish.order', tile }, escape(t('tool.demolish')), false, { ask: `gives.${tile}` }));
   if (needsRepair(board, tile)) buttons.push(sender({ type: 'repair.order', tile }, escape(t('tool.repair'))));
-  return buttons.length > 0 ? `<div class="row do">${buttons.join('')}</div>` : '';
+  // What cannot be taken down says why (docs/design/raids-screen.md, 1.9.6).
+  const why = typeof target === 'string' && target !== 'empty' ? `<p>${escape(t(`reason.${target}`))}</p>` : '';
+  return why + (buttons.length > 0 ? `<div class="row do">${buttons.join('')}</div>` : '');
+}
+
+/** What taking down the thing on a tile gives back. */
+export function givesText(board: Board, tile: number): string {
+  const goods = goodsText(demolishGives(board, tile));
+  return goods ? t('tool.gives', { goods }) : t('tool.givesNone');
+}
+
+/** The panel of the raid that is on: where it comes from, and from the first strike how many are left and how long it lasts. */
+export function raidHtml(session: Session, board: Board): string {
+  const { raid, records, monsters } = board.b;
+  const r = records[raid?.index ?? -1];
+  if (!r) return '';
+  const since = Math.floor((session.world.clock.tick - r.contactTick) / board.config.tickRate);
+  const body =
+    r.contactTick < 0
+      ? `<p>${escape(t('raid.coming'))}</p>`
+      : `<div>${escape(t('raid.left', { left: monsters.length, count: r.count }))}</div><div>${escape(t('raid.since', { m: Math.floor(since / 60), s: String(since % 60).padStart(2, '0') }))}</div>`;
+  return `<b class="title">${escape(t('result.raid'))}</b>${body}`;
+}
+
+/** The note after a raid: what it cost (docs/design/raids-screen.md, 1.10.5). */
+export function raidResultHtml(board: Board, raid: number): string {
+  const r = board.b.records[raid];
+  if (!r) return '';
+  const rows: [string, number][] = [['result.killed', killsOf(r)], ['result.walls', r.wallsWrecked], ['result.turrets', r.turretsWrecked], ['result.downed', r.downed.length]];
+  return `<button class="close" data-close="raidResult">✕</button><b>${escape(t('raid.result'))}</b><table>${rows.map(([key, n], i) => `<tr><td>${escape(t(key))}</td><td class="${i > 0 && n > 0 ? 'bad' : ''}">${n}</td></tr>`).join('')}</table>`;
 }
 
 /** The panel about the thing that was clicked: what it does, how it is doing, what can be set and done. */

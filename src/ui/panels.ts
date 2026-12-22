@@ -226,7 +226,7 @@ export function cropHtml(board: Board, tile: number): string {
   parts.push(crop.sown ? meter(line, percent(Math.min(1, crop.grown / def.hours)), 100, itemLook(def.item).face, '%') : `<div>${escape(line)}</div>`);
   if (nobodyMay(board, 'growing')) parts.push(`<div class="state"><div class="bad">${escape(t('crop.nobody'))}</div>${toTable()}</div>`);
   parts.push(cropLimitHtml(board, def.item));
-  if (!board.b.raid) parts.push(`<div class="row do">${sender({ type: 'crop.clear', tiles: [tile] }, escape(t('crop.clear')))}</div>`);
+  parts.push(`<div class="row do">${sender({ type: 'crop.clear', tiles: [tile] }, escape(t('crop.clear')))}</div>`);
   return parts.join('');
 }
 
@@ -242,7 +242,7 @@ function sideOf(board: Board, from: number, to: number): 'left' | 'right' | 'abo
 export function roomHtml(board: Board, tile: number): string {
   const room = roomAt(board.d, tile);
   const lack = roomLack(board.d, board.map, board.config, tile);
-  if (!room) return lack?.why === 'wreck' ? `<b class="title">${escape(t('room.open'))}</b><div class="bad">${escape(t(board.map.base[String(lack.tile)]?.door ? 'room.wreckDoor' : 'room.wreckWall', { side: t(`side.${sideOf(board, tile, lack.tile)}`) }))}</div><p>${escape(t('room.open.about'))}</p>` : '';
+  if (!room) return lack?.why === 'wreck' ? `<b class="title">${escape(t('room.open'))}</b><div class="bad">${escape(t(board.map.base[String(lack.tile)]?.door ? 'room.wreckDoor' : 'room.wreckWall', { side: t(`side.${sideOf(board, lack.from, lack.tile)}`) }))}</div><p>${escape(t('room.open.about'))}</p>` : '';
   const { rooms } = board.cfg.day;
   const def = rooms[room.use];
   const tags = [...new Set(room.has)].map((tag) => t(`tag.${tag}`)).join(', ');

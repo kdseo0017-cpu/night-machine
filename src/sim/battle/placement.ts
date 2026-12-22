@@ -76,6 +76,13 @@ export function flood(width: number, from: Iterable<TileIndex>, open: (t: TileIn
   return out;
 }
 
+/** Every tile from which an otter gets to a place where it can change its gear. Locked doors are shut. */
+export function rackReach(g: Board): Set<TileIndex> {
+  const open = (t: TileIndex): boolean => otterFloor(g, t, 'auto');
+  const spots = g.b.objects.filter((o) => objectDef(g.cfg, o).gearRack).flatMap((o) => swapSpots(g, o));
+  return flood(g.d.width, spots.filter(open), open);
+}
+
 /** Is another job already at work on this tile (or bringing something here)? */
 function hasJob(g: Board, tile: TileIndex): boolean {
   return g.b.jobs.some((j) => jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile));

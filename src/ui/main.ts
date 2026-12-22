@@ -1,6 +1,6 @@
 /** Ties the run, the picture, the sound, the panels and the mouse together. */
 import { Controls } from './controls';
-import { byId, Hud, type SaveId } from './hud';
+import { byId, Hud, type SaveId, type WindowId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { Overlay } from './overlay';
@@ -16,8 +16,10 @@ import { Saves, type SaveKind } from './saves';
 import { escape } from './bits';
 import { clockText, reasonValues } from './words';
 
-/** How far the mouse moves before a press becomes a drag, in pixels. */
-const DRAG = 6;
+/** How far the mouse moves before a press becomes a drag, in pixels (docs/design/raids-screen.md, 1.12.2). */
+const DRAG = 8;
+/** How much one notch of the wheel zooms (1.12.1). */
+const ZOOM = 1.2;
 /** The four speeds, by number key. */
 const SPEEDS = [1, 3, 6, 12];
 /** Seconds between two looks of the panels at the state. */
@@ -50,13 +52,15 @@ const hud = new Hud(
       const kept = ownSaves().find((x) => x.id === id);
       if (kept) begin(kept.file);
     },
-    show: ({ otter, tile }) => {
+    show: ({ otter, tile, spot }) => {
       const at = otter === undefined ? undefined : session.spot('otter', otter);
       const { width } = session.world.state.map;
       if (at) [stage.camera.x, stage.camera.y] = [at.x + 0.5, at.y + 0.5];
+      else if (spot) [stage.camera.x, stage.camera.y] = [spot.x, spot.y];
       else if (tile !== undefined) [stage.camera.x, stage.camera.y] = [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
     },
-    table: (on) => openTable(on),
+    window: (name) => openWindow(name),
+    closeMenu: () => closeMenu(),
     again: () => askFirst(() => begin({ seed: newSeed(), start: 'beginning' })),
     same: () => askFirst(() => begin({ seed: session.seed, start: session.start })),
     save: saveRecord,
@@ -94,7 +98,7 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   hud.eraOpen = false;
   notes.clear();
   due = null;
-  hud.tableOpen = false;
+  hud.window = '';
   held = null;
   controls.reset();
   stage.settle(session);
@@ -117,22 +121,32 @@ function letGo(): void {
   held = null;
 }
 
-function openTable(on: boolean): void {
-  if (on === hud.tableOpen || (on && !(byId('menu').hidden && byId('loads').hidden))) return;
-  hud.tableOpen = on;
-  if (on) hold();
+function openWindow(name: WindowId): void {
+  if (name === hud.window || (name !== '' && !(byId('menu').hidden && byId('loads').hidden))) return;
+  hud.window = name;
+  if (name !== '') hold();
   else letGo();
 }
+
+/** Opens a window, or closes it when it is open. */
+const switchWindow = (name: WindowId): void => openWindow(hud.window === name ? '' : name);
 
 // ---- saves
 
 /** An automatic save that waits for the end of a raid or of the grace. */
 let due: SaveKind | null = null;
 
+/** Saves the run; a save that fails leaves a word on the screen until one works. */
+function write(kind: SaveKind): boolean {
+  const ok = saves.write(session, kind);
+  notes.saved(ok, session.board(), session.world.clock.colonyTick);
+  return ok;
+}
+
 function saveDue(): void {
   const { b } = session.board();
   if (!due || b.raid || b.era.grace >= 0 || session.ended) return;
-  if (!saves.write(session, due)) say('say.notSaved', {}, true);
+  if (!write(due)) say('say.notSaved', {}, true);
   else if (due === 'dawn') say('say.savedDawn');
   due = null;
 }
@@ -268,7 +282,7 @@ const switchLanguage = (): void => {
 };
 /** The game waits while the options are open: they lie over the button to depart. */
 function openMenu(): void {
-  openTable(false);
+  openWindow('');
   byId('menu').hidden = false;
   if (started) hold();
 }
@@ -301,8 +315,8 @@ const togglePause = (): void => {
 };
 const setSpeed = (speed: number): void => {
   closeMenu();
+  // A pause stays a pause (docs/design/raids-screen.md, 1.7.1).
   session.speed = speed;
-  if (!held) session.paused = false;
 };
 
 on('start', () => startNew('beginning'));
@@ -318,7 +332,7 @@ on('goOn', () => {
   open();
   begin(slot);
 });
-on('saveNow', () => say(saves.write(session, 'own') ? 'say.saved' : 'say.notSaved'));
+on('saveNow', () => say(session.ended || session.playback ? 'say.notSaved' : write('own') ? 'say.saved' : 'say.notSaved'));
 on('openLoads', showLoads);
 on('introLoads', showLoads);
 on('loadsBack', () => {
@@ -326,11 +340,12 @@ on('loadsBack', () => {
   letGo();
   if (!started) showTitle();
 });
-on('openTable', () => openTable(!hud.tableOpen));
+on('openTable', () => switchWindow('table'));
+on('openLog', () => switchWindow('log'));
 on('toTitle', () => {
   // Nothing is lost on the way to the title without a word. A run that is over is not saved, so its last save stays.
   const keeps = !session.playback && !session.ended && !sinking();
-  if (keeps && !saves.write(session, 'left') && !leaving) {
+  if (keeps && !write('left') && !leaving) {
     leaving = true;
     return say('say.notLeft', {}, true);
   }
@@ -406,8 +421,9 @@ addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   switch (e.code) {
     case 'Space':
+      // Held down it moves the view; the pause comes when it is let go without that.
       e.preventDefault();
-      togglePause();
+      space = { held: true, used: false };
       break;
     case 'Digit1':
     case 'Digit2':
@@ -419,26 +435,39 @@ addEventListener('keydown', (e) => {
       pullLever();
       break;
     case 'KeyT':
-      if (!session.playback) openTable(!hud.tableOpen);
+      if (!session.playback) switchWindow('table');
+      break;
+    case 'KeyJ':
+      if (!session.playback) switchWindow('log');
+      break;
+    case 'KeyC':
+      stage.centre(session);
       break;
     case 'KeyR':
       controls.turnCarried();
       break;
     case 'Escape':
-      if (!byId('menu').hidden) closeMenu();
-      else if (hud.tableOpen) openTable(false);
-      else if (!controls.drop()) hud.shut();
+      hud.stepBack();
       break;
     default:
       return;
   }
 });
+addEventListener('keyup', (e) => {
+  if (e.code !== 'Space') return;
+  if (started && space.held && !space.used) togglePause();
+  space.held = false;
+});
+addEventListener('blur', () => (space.held = false));
 // A pressed button must not swallow the space bar afterwards.
 addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
 
 // ---- the mouse on the picture
 
-const press = { down: false, moved: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false, painting: false };
+/** The space bar: `used` = the view was dragged while it was down. */
+let space = { held: false, used: false };
+/** `button` = the one that is down, `pan` = it can only move the view. */
+const press = { down: false, moved: false, button: 0, pan: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false, painting: false };
 
 function pixelRatio(): number {
   return canvas.width / Math.max(1, canvas.clientWidth);
@@ -456,27 +485,33 @@ function point(e: { clientX: number; clientY: number }): { x: number; y: number 
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  closeMenu();
   const at = point(e);
-  if (e.button !== 0 && e.button !== 1) return;
+  if (e.button > 2 || press.down) return;
+  if (e.button === 0) closeMenu();
   canvas.setPointerCapture(e.pointerId);
-  const free = e.button === 0 && controls.tool.kind === 'hand' && !session.playback && !controls.otterAt(session, at.x, at.y);
-  const painting = e.button === 0 && controls.draws(session.board()) && !session.playback;
+  const board = session.board();
+  // The middle and the right button, and any with space held, only ever move the view (docs/design/raids-screen.md, 1.12.1).
+  const pan = e.button !== 0 || space.held;
+  // While an otter is being sent about, nothing is picked up by a drag.
+  const free = !pan && controls.tool.kind === 'hand' && !session.playback && !controls.otterAt(session, at.x, at.y) && !controls.sends(board);
+  const painting = !pan && controls.draws(board) && !session.playback;
   controls.startStroke(at.x, at.y);
   if (painting) controls.use(session, at.x, at.y);
-  Object.assign(press, { painting, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(session.board(), controls.hover) : null });
+  Object.assign(press, { painting, pan, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(board, controls.hover) : null });
 });
 canvas.addEventListener('pointermove', (e) => {
   mouse.over = true;
   if (press.down && !press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG) {
     press.moved = true;
+    if (space.held) space.used = true;
     if (press.lift) {
       controls.reset();
       controls.tool = press.lift;
       press.dragging = true;
     }
   }
-  if (press.down && press.moved && !press.dragging && !press.painting) {
+  // With a tool in hand the left button leaves the view where it is.
+  if (press.down && press.moved && !press.dragging && !press.painting && (press.pan || controls.tool.kind === 'hand')) {
     const k = pixelRatio() / stage.camera.scale;
     stage.camera.x -= (e.clientX - mouse.x) * k;
     stage.camera.y -= (e.clientY - mouse.y) * k;
@@ -485,10 +520,11 @@ canvas.addEventListener('pointermove', (e) => {
   if (press.down && press.painting) controls.paint(session, to.x, to.y);
 });
 canvas.addEventListener('pointerup', (e) => {
-  if (!press.down) return;
+  if (!press.down || e.button !== press.button) return;
   press.down = false;
   const at = point(e);
-  if (session.playback || e.button !== 0 || press.painting) return;
+  if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && controls.callOff(session));
+  if (session.playback || press.pan || press.painting) return;
   if (press.dragging) {
     controls.use(session, at.x, at.y);
     controls.reset();
@@ -502,17 +538,15 @@ canvas.addEventListener('pointerleave', () => {
   mouse.over = false;
   if (!press.down) controls.hover = -1;
 });
-canvas.addEventListener('contextmenu', (e) => {
-  e.preventDefault();
-  point(e);
-  if (!session.playback) controls.back(session);
-});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
     const k = pixelRatio();
-    stage.camera.zoom(Math.exp(Math.sign(e.deltaY) * Math.min(0.2, Math.abs(e.deltaY) * 0.0015)), e.clientX * k, e.clientY * k);
+    // A notch counts 100 here; a touchpad sends many small steps, which add up to the same.
+    const notches = e.deltaMode === 0 ? Math.max(-1, Math.min(1, e.deltaY / 100)) : Math.sign(e.deltaY);
+    stage.camera.zoom(ZOOM ** notches, e.clientX * k, e.clientY * k);
   },
   { passive: false },
 );
@@ -573,8 +607,8 @@ function frame(now: number): void {
     react(e.type, e.type === 'era.light' ? e.survived : 0);
   }
   if (started && !session.playback) saveDue();
-  const { b, d } = session.board();
-  stage.camera.keepNear(d.box.x + d.box.w / 2, d.box.y + d.box.h / 2, 26);
+  const { b } = session.board();
+  stage.camera.keepOn(session.world.state.map.width, session.world.state.map.height);
   controls.follow(session.board());
   stage.update(session, real);
   stage.draw(session);

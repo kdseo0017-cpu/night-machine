@@ -7,7 +7,7 @@ import { fuelNobody, fuelRate, full, hasFuel, homeLine, homePower, readFuel } fr
 import { amountOf, total } from '../sim/battle/goods';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { needsRepair, openRepairs, repairsToOrder, wreckPrice } from '../sim/battle/jobs';
-import { priceOf } from '../sim/battle/placement';
+import { demolishTarget, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { careLacks } from '../sim/battle/care';
 import { readPower, turretDraw } from '../sim/battle/power';
@@ -15,13 +15,14 @@ import { signalGain } from '../sim/battle/raid';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
 import type { Controls, Tool } from './controls';
+import { diaryHtml, killsOf } from './diary';
 import { lang, t } from './i18n';
-import { DRAWERS, OTTER_SCARVES } from './looks';
+import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
 import { foodClass, moodColor, moodStep, productHtml, tableHtml } from './panels';
 import type { Session } from './session';
 import { amounts, escape, face, goodsText, swatch } from './bits';
-import { adviceText, clockText, doing, graceText, reasonValues, otterHtml, panelHtml, spanText, tileHtml } from './words';
+import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, reasonValues, otterHtml, panelHtml, spanText, tileHtml } from './words';
 
 /** What the build panel offers, drawer by drawer. */
 function drawers(config: GameConfig): { id: string; things: string[] }[] {
@@ -70,6 +71,9 @@ function show(e: HTMLElement, on: boolean): void {
 
 const TOOLS = ['demolish', 'repair', 'repairAll', 'undo'] as const;
 
+/** The windows over the base: the table of work and the log. */
+export type WindowId = '' | 'table' | 'log';
+
 /** The saves a lost run can go back to. */
 export type SaveId = 'last' | 'warning';
 
@@ -84,8 +88,10 @@ export interface HudActions {
   save(): void;
   goOn(): void;
   title(): void;
-  /** Opens or closes the table of work, which stops the clock while it is open. */
-  table(on: boolean): void;
+  /** Opens one of the windows over the base, which stop the clock while they are open; '' = closes it. */
+  window(name: WindowId): void;
+  /** Closes the options. */
+  closeMenu(): void;
 }
 
 export class Hud {
@@ -98,7 +104,9 @@ export class Hud {
   private drawer = '';
   /** Where the mouse is on the panels. */
   private at = { x: -1, y: -1 };
-  tableOpen = false;
+  window: WindowId = '';
+  /** Every panel and window that is open, in the order in which they were opened. */
+  private opened: string[] = [];
   /** The build panel button under the mouse, for its explanation. */
   private explained = '';
   /** The element of the bars under the mouse that has an explanation. */
@@ -123,7 +131,7 @@ export class Hud {
       this.resultHidden = false;
     });
     // These panels are written anew while the mouse button is down, so they act on the press itself.
-    for (const id of ['info', 'crew', 'eraBox', 'guide', 'table', 'chips', 'bar']) {
+    for (const id of ['info', 'crew', 'eraBox', 'guide', 'table', 'chips', 'bar', 'raidResult']) {
       byId(id).addEventListener('pointerdown', (e) => {
         const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-table], [data-otter], [data-close], [data-move], [data-product], [data-chip]');
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
@@ -140,9 +148,10 @@ export class Hud {
         else if (close === 'info') this.controls.reset();
         else if (close === 'guide') this.guideOpen = false;
         else if (close === 'eraBox') this.eraOpen = false;
-        else if (close === 'table') this.actions.table(false);
+        else if (close === 'table') this.actions.window('');
+        else if (close === 'raidResult') this.notes.result = -1;
         else if (move) this.controls.lift(this.current.board(), Number(move));
-        else if (button.dataset.table) this.actions.table(true);
+        else if (button.dataset.table) this.actions.window('table');
         else if (send) this.current.send(JSON.parse(send));
         else if (otter && !this.current.playback) return this.controls.choose(this.current, Number(otter));
         this.clicked();
@@ -162,14 +171,45 @@ export class Hud {
     if (chip.otter !== undefined) this.controls.selected = chip.otter;
     else if (chip.tile !== undefined) this.controls.inspected = chip.tile;
     else if (chip.product) this.controls.product = chip.product;
+    else if (chip.raid) this.controls.raid = true;
     this.actions.show(chip);
   }
 
-  /** Shuts the open drawer. False when there was none. */
-  shut(): boolean {
-    const open = this.drawer !== '';
-    this.drawer = '';
-    return open;
+  /** Keeps the order in which panels and windows were opened. */
+  private lookAround(): void {
+    const open = [
+      ['menu', !byId('menu').hidden],
+      ['window', this.window !== ''],
+      ['era', this.eraOpen],
+      ['info', this.controls.panel],
+      ['drawer', this.drawer !== ''],
+    ].flatMap(([name, is]) => (is ? [name as string] : []));
+    this.opened = [...this.opened.filter((x) => open.includes(x)), ...open.filter((x) => !this.opened.includes(x))];
+  }
+
+  /**
+   * One step back (docs/design/raids-screen.md, 1.7.4): the tool in hand, then the panel or window opened last, then the
+   * selected otter. `first` = what comes right after the tool; it says whether there was something to do.
+   */
+  stepBack(first: () => boolean = () => false): void {
+    if (this.controls.putAway() || first()) return;
+    this.lookAround();
+    switch (this.opened.pop()) {
+      case 'menu':
+        return this.actions.closeMenu();
+      case 'window':
+        return this.actions.window('');
+      case 'era':
+        this.eraOpen = false;
+        return;
+      case 'info':
+        return this.controls.closePanel();
+      case 'drawer':
+        this.drawer = '';
+        return;
+      default:
+        this.controls.leave();
+    }
   }
 
   /** Panels keep their share of the screen on large windows. */
@@ -289,6 +329,7 @@ export class Hud {
 
   update(session: Session, mouse: { x: number; y: number; over: boolean }): void {
     this.current = session;
+    this.lookAround();
     const board = session.board();
     const { b, cfg } = board;
     const watching = session.playback !== null;
@@ -304,15 +345,19 @@ export class Hud {
     this.crewUpdate(session, board);
     this.chipsUpdate(session, board, watching || over);
     const table = byId('table');
-    show(table, this.tableOpen && !watching);
-    if (!table.hidden) fill(table, `<button class="close" data-close="table">✕</button>${tableHtml(board)}`);
-    flag(byId('openTable'), 'on', this.tableOpen);
-    show(byId('openTable'), !watching);
+    show(table, this.window !== '' && !watching);
+    if (!table.hidden) fill(table, `<button class="close" data-close="table">✕</button>${this.window === 'table' ? tableHtml(board) : diaryHtml(board, session.diary, session.world.clock.colonyTick, clockText)}`);
+    flag(byId('openTable'), 'on', this.window === 'table');
+    flag(byId('openLog'), 'on', this.window === 'log');
+    show(byId('windows'), !watching);
+    const note = byId('raidResult');
+    const result = watching || over || this.notes.result < 0 ? '' : raidResultHtml(board, this.notes.result);
+    show(note, result !== '');
+    if (result !== '') fill(note, result);
     this.guideUpdate(session, board, watching || over);
 
-    // Between raids: work. During one: orders. Watching a record: neither.
-    const mending = b.raid !== null && !b.leverDown && anyBroken(board);
-    show(this.work, (!b.raid || mending) && !watching && !over);
+    // Plans can be made at any time; in a fight the orders to the crew stand above them. Watching a record: neither.
+    show(this.work, !watching && !over);
     show(byId('orders'), b.raid !== null && b.leverDown && !watching && !over);
     show(byId('replay'), watching);
     if (watching) put(byId('replayText'), over ? t('say.replayEnd') : t('say.replay'));
@@ -359,7 +404,8 @@ export class Hud {
     const { inspected, selected } = this.controls;
     const otter = b.otters.find((o) => o.id === selected);
     let html = '';
-    if (!watching && this.controls.product) html = productHtml(board, this.controls.product);
+    if (!watching && this.controls.raid) html = raidHtml(session, board);
+    else if (!watching && this.controls.product) html = productHtml(board, this.controls.product);
     else if (!watching && otter) html = otterHtml(session, board, otter);
     else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null);
     show(info, html !== '');
@@ -400,7 +446,7 @@ export class Hud {
     flag(byId('pause'), 'on', session.paused);
     byId('pause').title = t(session.paused ? 'bar.resume' : 'bar.pause');
     put(byId('pause'), session.paused ? '▶' : '❚❚');
-    for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) flag(e, 'on', Number(e.dataset.speed) === session.speed && !session.paused);
+    for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) flag(e, 'on', Number(e.dataset.speed) === session.speed);
   }
 
   // ---- alarms
@@ -411,8 +457,9 @@ export class Hud {
       byId('chips'),
       chips
         .map((c) => {
-          const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined;
-          return `<span class="chip ${c.colour}"${opens ? ` data-chip="${c.id}"` : ''}${c.ask ? ` data-ask="${c.ask}"` : ''}>${escape(c.text)}${c.closable ? `<button data-close="note.${c.id}">✕</button>` : ''}</span>`;
+          const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined || c.raid;
+          const raise = c.act === 'raise' ? `<button class="act" data-send="${escape(JSON.stringify({ type: 'lever.set', down: false }))}">${escape(t('chip.raise'))}</button>` : '';
+          return `<span class="chip ${c.colour}"${opens ? ` data-chip="${c.id}"` : ''}${c.ask ? ` data-ask="${c.ask}"` : ''}><span>${escape(c.text).replace(/[←-↙]/, '<b class="arrow">$&</b>')}</span>${raise}${c.closable ? `<button data-close="note.${c.id}">✕</button>` : ''}</span>`;
         })
         .join(''),
     );
@@ -544,30 +591,25 @@ export class Hud {
   private workUpdate(board: Board): void {
     const { b } = board;
     const { tool } = this.controls;
-    // With the lever up in a raid, otters in work clothes still repair, and do nothing else.
-    flag(this.work, 'mending', b.raid !== null);
-    for (const [id, tab] of this.tabs) {
-      show(tab, b.raid === null);
-      flag(tab, 'on', this.drawer === id);
-    }
-    show(this.work.querySelector('.shelf') as HTMLElement, b.raid === null && this.drawer !== '');
+    for (const [id, tab] of this.tabs) flag(tab, 'on', this.drawer === id);
+    show(this.work.querySelector('.shelf') as HTMLElement, this.drawer !== '');
     for (const [id, button] of this.workButtons) {
-      show(button, button.dataset.in ? this.drawer === button.dataset.in : b.raid === null || (id !== 'demolish' && id !== 'undo'));
+      show(button, !button.dataset.in || this.drawer === button.dataset.in);
       let cost: Goods = {};
       let on = tool.kind === id;
-      let usable = !b.leverDown;
+      let usable = true;
       if (id === 'undo') {
         const { jobs, crops } = undoable(board);
         usable = jobs.length + crops.length > 0;
       } else if (id === 'repairAll') {
         cost = this.wreckCost(board);
-        usable = usable && anyBroken(board);
+        usable = anyBroken(board);
       } else if (!(TOOLS as readonly string[]).includes(id)) {
         cost = id === 'module' ? board.cfg.day.module.cost : priceOf(board, id);
         on = (tool.kind === 'build' || tool.kind === 'crop') && tool.def === id;
         if (id === 'module') {
           on = tool.kind === 'module';
-          usable = usable && 1 + b.joined.length < board.cfg.day.module.most;
+          usable = 1 + b.joined.length < board.cfg.day.module.most;
         }
       }
       const open = id === 'repairAll' ? openRepairs(board).length : 0;
@@ -625,7 +667,7 @@ export class Hud {
       const step = moodStep(board, o.mood);
       const lack = o.down ? careLacks(board, o)[0] : undefined;
       const share = o.down ? 0 : o.hp / cfg.otter.hp;
-      const color = share > 0.5 ? 'var(--green)' : share > 0.25 ? '#ffd23e' : 'var(--red)';
+      const color = healthColor(share);
       const arm = session.playback ? '' : `<button class="arm${o.armed ? ' on' : ''}" title="${escape(t('otter.armAbout'))}" data-send='${JSON.stringify({ type: 'otter.arm', otter: o.id, on: !o.armed })}'>${escape(t('otter.arm'))}</button>`;
       return `<div class="card${this.controls.selected === o.id ? ' picked' : ''}${o.down ? ' down' : ''}" data-otter="${o.id}" title="${escape(t('otter.select'))}">
         <i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i><b>${escape(t(o.name))}<em class="mood${step === 0 ? ' worst' : ''}" data-ask="mood" style="color:${moodColor(board, o.mood)}">${face(step)}${Math.round(o.mood)}</em></b>${arm}
@@ -692,6 +734,13 @@ export class Hud {
     const { b, cfg } = board;
     const { raids, power } = cfg;
     if (what.startsWith('item.')) return `<b>${escape(t(what))}</b>${escape(t(`${what}.about`, numbers(board.config, board)))}`;
+    if (what.startsWith('gives.')) return escape(givesText(board, Number(what.slice(6))));
+    if (what === 'lever') {
+      if (b.leverDown) return '';
+      // What pulling it costs, before the click (docs/design/raids-screen.md, 1.9.3).
+      const off = new Set(b.objects.filter((o) => objectDef(cfg, o).device || objectDef(cfg, o).coolDraw > 0).map((o) => t(`thing.${o.def}`)));
+      return `<b>${escape(t('lever.name'))}</b>${escape(t('lever.about', { things: [...off].join(', ') }))}`;
+    }
     if (what.startsWith('about.')) return escape(this.about(board, what.slice(6)));
     if (what === 'signal') {
       const log = [...b.signalLog.slice(-9), Math.round(b.signal)];
@@ -719,7 +768,12 @@ export class Hud {
   }
 
   private previewHtml(session: Session, board: Board): string | null {
-    const { tool } = this.controls;
+    const { tool, hover } = this.controls;
+    if (tool.kind === 'demolish') {
+      const target = hover < 0 || this.controls.planAt(board, hover) ? 'empty' : demolishTarget(board, hover);
+      if (target === 'empty') return null;
+      return typeof target === 'string' ? `<span class="bad">${escape(t(`reason.${target}`))}</span>` : `<b>${escape(t(`thing.${target.def}`))}</b>${escape(givesText(board, hover))}`;
+    }
     const preview = this.controls.preview(board);
     if (!preview) return null;
     const standby = tool.kind === 'build' && board.cfg.weapons[preview.def] ? `<div>${escape(this.standbyWith(session, board, preview.def))}</div>` : '';
@@ -758,16 +812,15 @@ export class Hud {
     const panel = cover.firstElementChild as HTMLElement;
     panel.className = `panel ${over ? over.result : 'win'}`;
     const cells = (list: (string | number)[], tag = 'td'): string => list.map((x) => `<${tag}>${escape(String(x))}</${tag}>`).join('');
-    const kills = (r: (typeof b.records)[number]): number => Object.values(r.kills).reduce((x, y) => x + y, 0);
     const sum = (of: (r: (typeof b.records)[number]) => number): number => b.records.reduce((a, r) => a + of(r), 0);
     const facts: [string, string | number][] = [
       ['result.days', Math.ceil(session.world.clock.colonyTick / (session.hourTicks * cfg.time.hoursPerDay))],
       ['result.raids', b.records.length],
-      ['result.killed', sum(kills)],
+      ['result.killed', sum(killsOf)],
       ['result.shale', b.dug[cfg.fuel.item] ?? 0],
       ['result.walls', sum((r) => r.wallsWrecked)],
     ];
-    const rows = b.records.slice(-8).map((r) => cells([t('bar.day', { n: r.day }), r.count, kills(r), r.wallsWrecked, r.turretsWrecked, r.downed.length]));
+    const rows = b.records.slice(-8).map((r) => cells([t('bar.day', { n: r.day }), r.count, killsOf(r), r.wallsWrecked, r.turretsWrecked, r.downed.length]));
     const saves = over ? this.actions.saves() : [];
     // What stopped the machine, when it was not the player.
     const cause = kind === 'battle.lose.swallowed' && !hasFuel(board) ? `${kind}.fuel` : kind;
