@@ -6,14 +6,14 @@ import type { Board } from '../sim/battle/battle';
 import { maySend } from '../sim/battle/commands';
 import { footprint, objectDef } from '../sim/battle/derive';
 import { needsRepair } from '../sim/battle/jobs';
-import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem, priceOf } from '../sim/battle/placement';
+import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem } from '../sim/battle/placement';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
 import type { Session } from './session';
 
 export type Tool =
   | { kind: 'hand' }
-  | { kind: 'build'; def: string }
+  | { kind: 'build'; def: string; turned: boolean }
   | { kind: 'move' }
   | { kind: 'demolish' }
   | { kind: 'repair' }
@@ -37,7 +37,7 @@ export class Controls {
   hover = -1;
   /** Id of the selected otter, or -1. */
   selected = -1;
-  /** Tile of the turret whose field of fire is shown, or -1. */
+  /** Tile of the thing whose panel is open, or -1. A turret or a firing step also shows its field of fire. */
   inspected = -1;
 
   constructor(
@@ -68,7 +68,7 @@ export class Controls {
   }
 
   turnCarried(): void {
-    if (this.tool.kind === 'carry' && this.tool.what === 'object') this.tool = { ...this.tool, turned: !this.tool.turned };
+    if (this.tool.kind === 'build' || (this.tool.kind === 'carry' && this.tool.what === 'object')) this.tool = { ...this.tool, turned: !this.tool.turned };
   }
 
   /** A raid begins: building tools go back in the box. */
@@ -77,7 +77,7 @@ export class Controls {
     if (board.b.raid && this.tool.kind !== 'hand' && !mending) this.tool = HAND;
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter || otter.down) this.selected = -1;
-    if (this.inspected >= 0 && board.map.mount[String(this.inspected)]?.wrecked !== false) this.inspected = -1;
+    if (this.inspected >= 0 && !hasPanel(board, this.inspected)) this.inspected = -1;
   }
 
   /** Picks an otter by its card. */
@@ -134,7 +134,9 @@ export class Controls {
     const { tool, hover } = this;
     if (hover < 0) return null;
     if (tool.kind === 'build') {
-      return { def: tool.def, tile: hover, tiles: [hover], turned: false, problem: board.b.leverDown ? 'leverDown' : buildProblem(board, tool.def, hover) };
+      const object = board.cfg.objects[tool.def];
+      const tiles = object ? footprint(object, hover, tool.turned, board.d.width) : [hover];
+      return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: board.b.leverDown ? 'leverDown' : buildProblem(board, tool.def, hover, tool.turned) };
     }
     if (tool.kind !== 'carry') return null;
     const def = tool.what === 'object' ? board.cfg.objects[tool.def] : undefined;
@@ -158,9 +160,8 @@ export class Controls {
         const p = this.preview(board);
         if (!p) return;
         if (p.problem) return this.refuse(p.problem);
-        send({ type: 'build.place', def: tool.def, tile: hover });
-        // Keep it in hand only while another one can be paid.
-        if (board.b.materials < 2 * priceOf(board, tool.def)) this.tool = HAND;
+        // It stays in hand for the next one; plans may wait for their goods.
+        send({ type: 'build.place', def: tool.def, tile: hover, turned: tool.turned });
         return;
       }
       case 'carry': {
@@ -211,8 +212,9 @@ export class Controls {
       }
       return;
     }
-    const mount = board.map.mount[String(hover)];
-    this.inspected = mount && !mount.wrecked && this.inspected !== hover ? hover : -1;
+    const open = hasPanel(board, hover) && !samePanel(board, this.inspected, hover);
+    this.inspected = open ? hover : -1;
+    if (open) this.clicked();
   }
 
   /** The other mouse button: put things away, or cancel the plan under the mouse. */
@@ -224,4 +226,16 @@ export class Controls {
       this.clicked();
     }
   }
+}
+
+/** Is there something on this tile that a click tells about? */
+function hasPanel(board: Board, tile: number): boolean {
+  const key = String(tile);
+  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0;
+}
+
+function samePanel(board: Board, a: number, b: number): boolean {
+  if (a < 0) return false;
+  const object = board.d.objectOn[a] ?? -1;
+  return a === b || (object >= 0 && object === board.d.objectOn[b]);
 }

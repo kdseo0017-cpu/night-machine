@@ -1,21 +1,31 @@
 /** The panels over the picture. They show the state and turn clicks into commands. */
-import type { GameConfig } from '../config';
+import { battleConfig, type GameConfig, type Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
+import { objectDef } from '../sim/battle/derive';
+import { full, homePower, readFuel } from '../sim/battle/devices';
+import { total } from '../sim/battle/goods';
 import { needsRepair, wreckPrice } from '../sim/battle/jobs';
-import { readPower, turretDraw, upgradeCost } from '../sim/battle/power';
 import { priceOf } from '../sim/battle/placement';
-import type { Otter } from '../sim/battle/types';
+import { readPower, turretDraw } from '../sim/battle/power';
+import { signalGain } from '../sim/battle/raid';
 import { drawIcon } from './art';
 import type { Controls } from './controls';
 import { lang, t } from './i18n';
 import { OTTER_SCARVES } from './looks';
 import type { Session } from './session';
+import { amounts, clockText, doing, escape, goodsText, panelHtml, spanText, swatch, tileHtml } from './words';
 
 /** What the build panel offers: walls and doors, then things for the floor, then what goes on a wall. */
 function buildable(config: GameConfig): string[] {
   const { structures, objects } = config.battle;
   const mounts = (on: boolean): string[] => Object.keys(structures).filter((id) => (config.buildings[id]?.layer === 'mount') === on);
   return [...mounts(false), ...Object.keys(objects).filter((id) => objects[id]?.buildable), ...mounts(true)];
+}
+
+/** The numbers that fixed texts mention. */
+export function numbers({ battle }: GameConfig): Record<string, number> {
+  const { era, fuel, time } = battle;
+  return { light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, perHour: fuel.perHour, fuel: era.darkDays * time.hoursPerDay * fuel.perHour };
 }
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -28,6 +38,12 @@ function put(e: HTMLElement, text: string): void {
   if (e.textContent !== text) e.textContent = text;
 }
 
+function fill(e: HTMLElement, html: string): void {
+  if (e.dataset.html === html) return;
+  e.innerHTML = html;
+  e.dataset.html = html;
+}
+
 function flag(e: HTMLElement, name: string, on: boolean): void {
   if (e.classList.contains(name) !== on) e.classList.toggle(name, on);
 }
@@ -36,8 +52,14 @@ function show(e: HTMLElement, on: boolean): void {
   if (e.hidden === on) e.hidden = !on;
 }
 
-function escape(text: string): string {
-  return text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const TOOLS = ['move', 'demolish', 'repair', 'repairAll'] as const;
+
+export interface HudActions {
+  again(): void;
+  same(): void;
+  save(): void;
+  goOn(): void;
+  title(): void;
 }
 
 export class Hud {
@@ -47,18 +69,43 @@ export class Hud {
   private workButtons = new Map<string, HTMLButtonElement>();
   /** The build panel button under the mouse, for its explanation. */
   private explained = '';
+  /** The element of the bars under the mouse that has an explanation. */
+  private asked: HTMLElement | null = null;
   private builtFor: Session | null = null;
-  private resultFor: Session | null = null;
+  private resultFor = '';
   private resultHidden = false;
   private scale = 1;
+  private current: Session | null = null;
+  guideOpen = true;
+  eraOpen = false;
+  /** The first dark era is over, and the player has not yet gone on. */
+  survived = false;
 
   constructor(
     private readonly controls: Controls,
-    private readonly actions: { again(): void; same(): void; save(): void },
+    private readonly actions: HudActions,
+    private readonly clicked: () => void,
   ) {
     byId('showResult').addEventListener('click', () => {
       this.resultHidden = false;
     });
+    // These panels are written anew while the mouse button is down, so they act on the press itself.
+    for (const id of ['info', 'crew', 'eraBox', 'guide']) {
+      byId(id).addEventListener('pointerdown', (e) => {
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-otter], [data-close]');
+        if (!button || !this.current) return;
+        e.preventDefault();
+        const { send, otter, close } = button.dataset;
+        if (close === 'info') this.controls.inspected = -1;
+        else if (close === 'guide') this.guideOpen = false;
+        else if (close === 'eraBox') this.eraOpen = false;
+        else if (send) this.current.send(JSON.parse(send));
+        else if (otter && !this.current.playback) return this.controls.choose(this.current, Number(otter));
+        this.clicked();
+      });
+    }
+    byId('hud').addEventListener('pointerover', (e) => (this.asked = (e.target as HTMLElement).closest<HTMLElement>('[data-ask]')));
+    byId('hud').addEventListener('pointerleave', () => (this.asked = null));
   }
 
   /** Panels keep their share of the screen on large windows. */
@@ -73,9 +120,9 @@ export class Hud {
   translate(): void {
     document.documentElement.lang = lang();
     document.title = t('app.title');
-    for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = t(e.dataset.t ?? '');
+    for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = t(e.dataset.t ?? '', numbers(battleConfig));
     this.builtFor = null;
-    this.resultFor = null;
+    this.resultFor = '';
   }
 
   say(text: string, urgent: boolean): void {
@@ -85,17 +132,17 @@ export class Hud {
     line.className = urgent ? 'urgent' : '';
     line.addEventListener('animationend', () => line.remove());
     box.append(line);
-    while (box.children.length > 3) box.firstElementChild?.remove();
+    while (box.children.length > 2) box.firstElementChild?.remove();
   }
 
   /** Where the first line of the messages ends, in pixels of the window. */
   get textBottom(): number {
-    return 98 * this.scale;
+    return byId('banner').hidden ? 130 * this.scale : 166 * this.scale;
   }
 
   /** Room for only one line of messages, the newest. */
   single(on: boolean): void {
-    flag(byId('say'), 'single', on);
+    flag(byId('say'), 'single', on || !byId('banner').hidden);
   }
 
   private buildPanel(session: Session): void {
@@ -125,7 +172,7 @@ export class Hud {
       canvas.width = canvas.height = 80;
       const object = config.battle.objects[def];
       drawIcon(canvas, def, object?.w ?? 1, object?.h ?? 1);
-      add(def, t(`thing.${def}`), canvas, () => this.controls.take({ kind: 'build', def }));
+      add(def, t(`thing.${def}`), canvas, () => this.controls.take({ kind: 'build', def, turned: false }));
     }
     const split = document.createElement('div');
     split.className = 'split';
@@ -134,53 +181,31 @@ export class Hud {
     add('demolish', t('tool.demolish'), sign('✕'), () => this.controls.take({ kind: 'demolish' }));
     add('repair', t('tool.repair'), sign('✚'), () => this.controls.take({ kind: 'repair' }));
     add('repairAll', t('tool.repairAll'), sign('✚✚'), () => session.send({ type: 'repair.all' }));
-    add('generator', t('tool.generator', { n: config.battle.power.perLevel }), sign('⚡'), () => session.send({ type: 'generator.upgrade' }));
     this.explained = '';
+    fill(
+      byId('goods'),
+      Object.keys(config.battle.items)
+        .map((item) => `<span class="good" data-ask="item.${item}">${swatch(item)}<span class="label">${escape(t(`item.${item}`))}</span><b data-item="${item}"></b></span>`)
+        .join(''),
+    );
   }
 
   update(session: Session, mouse: { x: number; y: number; over: boolean }): void {
+    this.current = session;
     const board = session.board();
     const { b, cfg } = board;
     const watching = session.playback !== null;
     const over = session.ended;
-
-    // The buttons act on the battle they were made for, so a new one gets new buttons.
+    // The buttons act on the run they were made for, so a new one gets new buttons.
     if (this.builtFor !== session) {
       this.buildPanel(session);
-      this.crewPanel(session);
       this.builtFor = session;
     }
 
-    // Raids: beaten, running, still to come.
-    const raids = byId('raids');
-    if (raids.children.length !== cfg.raids.length) raids.innerHTML = '<i></i>'.repeat(cfg.raids.length);
-    for (let i = 0; i < cfg.raids.length; i++) {
-      const e = raids.children[i] as HTMLElement;
-      flag(e, 'done', (b.records[i]?.clearTick ?? -1) >= 0);
-      flag(e, 'now', b.raid?.index === i);
-    }
-    put(byId('materials'), String(b.materials));
-
-    const { output, standby } = readPower(session.world.state, session.sim.config);
-    put(byId('standby'), String(standby));
-    put(byId('output'), String(output));
-    const powerBox = byId('powerBox');
-    const about = t('bar.powerAbout', { share: Math.round(cfg.power.standbyShare * 100) });
-    if (powerBox.title !== about) powerBox.title = byId('firingBox').title = about;
-    flag(powerBox, 'on', b.leverDown);
-    flag(powerBox, 'short', standby >= output);
-    const aiming = Object.values(b.aiming);
-    const firing = aiming.filter((a) => a.onSince >= 0).length;
-    show(byId('firingBox'), b.raid !== null && b.leverDown);
-    put(byId('turretsOn'), `${firing} / ${aiming.length}`);
-    flag(byId('firingBox'), 'short', firing < aiming.length);
-
-    const pause = byId('pause');
-    put(pause, session.paused ? t('bar.resume') : t('bar.pause'));
-    flag(pause, 'on', session.paused);
-    for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) flag(e, 'on', Number(e.dataset.speed) === session.speed);
-
-    this.crewUpdate(board);
+    this.barUpdate(session, board);
+    this.eraUpdate(session, board);
+    this.crewUpdate(session, board);
+    this.guideUpdate(session, board, watching || over);
 
     // Between raids: work. During one: orders. Watching a record: neither.
     const mending = b.raid !== null && !b.leverDown && anyBroken(board);
@@ -193,15 +218,6 @@ export class Hud {
     flag(byId('post'), 'on', b.stance === 'post');
     if (!this.work.hidden) this.workUpdate(board);
 
-    const next = b.records.length;
-    show(byId('call'), !b.raid && !watching && !over);
-    const call = byId<HTMLButtonElement>('callRaid');
-    put(call, t('raid.call', { n: next + 1 }));
-    call.disabled = b.leverDown;
-    const busy = b.jobs.length > 0 || b.otters.some((o) => o.resting > 0);
-    put(byId('callNote'), b.leverDown ? t('reason.leverDown') : busy ? t('raid.busy') : '');
-    call.title = t('raid.callAbout', { seconds: cfg.alarm.seconds });
-
     const lever = byId<HTMLButtonElement>('lever');
     const locked = !b.raid && !b.leverDown;
     flag(lever, 'locked', locked);
@@ -209,51 +225,197 @@ export class Hud {
     flag(lever, 'down', b.leverDown);
     flag(lever, 'raise', !b.raid && b.leverDown && !over);
     lever.setAttribute('aria-pressed', String(b.leverDown));
-    put(byId('leverHint'), t(locked ? 'lever.locked' : !b.leverDown ? 'lever.pull' : b.raid || over ? 'lever.on' : 'lever.raise'));
+    const waits = b.leverDown && b.travel.phase !== 'anchored';
+    put(byId('leverHint'), t(locked ? 'lever.locked' : !b.leverDown ? 'lever.pull' : waits ? 'lever.anchoring' : b.raid || over ? 'lever.on' : 'lever.raise'));
+
+    // Driving, and the generator's store.
+    const drive = byId<HTMLButtonElement>('drive');
+    const { phase, left } = b.travel;
+    const sky = session.sky;
+    const warned = !sky.dark && sky.toDark <= cfg.era.warningHours * session.hourTicks;
+    const leaving = phase === 'moving' || phase === 'folding';
+    show(drive, !watching && !over);
+    put(byId('driveName'), t(leaving ? 'drive.anchor' : 'drive.go'));
+    const wait = Math.ceil(left / board.config.tickRate);
+    put(byId('driveHint'), t(`drive.${phase}`, { n: wait, fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds }));
+    flag(drive, 'urgent', !leaving && (warned || sky.dark));
+    flag(drive, 'moving', leaving);
+    flag(drive, 'locked', b.leverDown && !leaving);
+    const store = total({ stock: {}, objects: b.objects.filter((o) => objectDef(cfg, o).fuelStore), jobs: [], otters: [] }, cfg.fuel.item);
+    put(byId('storeText'), `${store} / ${cfg.fuel.capacity}`);
+    const width = `${Math.round((100 * store) / cfg.fuel.capacity)}%`;
+    if (byId('storeBar').style.width !== width) byId('storeBar').style.width = width;
+    flag(byId('fuel'), 'low', store < cfg.fuel.capacity * cfg.fuel.refillBelow);
+    const fillUp = byId<HTMLButtonElement>('fillUp');
+    put(fillUp, t(b.fuel.ordered ? 'fuel.filling' : full(board) ? 'fuel.full' : 'fuel.fill'));
+    flag(fillUp, 'on', b.fuel.ordered);
+    fillUp.disabled = watching || over || (full(board) && !b.fuel.ordered);
+
+    // The thing that was clicked.
+    const info = byId('info');
+    const html = this.controls.inspected >= 0 && !watching ? panelHtml(session, board, this.controls.inspected) : '';
+    show(info, html !== '');
+    if (html !== '') fill(info, `<button class="close" data-close="info">✕</button>${html}`);
 
     this.tipUpdate(session, board, mouse);
     this.result(session, board);
   }
 
+  // ---- the bars
+
+  private barUpdate(session: Session, board: Board): void {
+    const { b, cfg } = board;
+    const { sky } = session;
+    put(byId('day'), t('bar.day', { n: sky.day }));
+    put(byId('clock'), clockText(sky.hour));
+    put(byId('skyName'), t(sky.dark ? 'bar.dark' : sky.hour >= cfg.time.wake && sky.hour < cfg.time.bed - 2 ? 'bar.daylight' : 'bar.night'));
+    for (const e of byId('goods').querySelectorAll<HTMLElement>('[data-item]')) put(e, String(total(b, e.dataset.item ?? '')));
+    put(byId('signal'), String(Math.round(b.signal)));
+
+    const { output, standby } = readPower(session.world.state, session.sim.config);
+    const home = homePower(board);
+    const drawn = home.engine + Math.min(home.demand, Math.max(0, output - home.engine));
+    put(byId('powerName'), t(b.leverDown ? 'bar.standby' : 'bar.power'));
+    put(byId('power'), `${b.leverDown ? standby : drawn} / ${output}`);
+    flag(byId('powerBox'), 'on', b.leverDown);
+    flag(byId('powerBox'), 'short', b.leverDown ? standby >= output : home.share < 1);
+    const aiming = Object.values(b.aiming);
+    const firing = aiming.filter((a) => a.onSince >= 0).length;
+    show(byId('firingBox'), b.raid !== null && b.leverDown);
+    put(byId('turretsOn'), `${firing} / ${aiming.length}`);
+    flag(byId('firingBox'), 'short', firing < aiming.length);
+
+    flag(byId('pause'), 'on', session.paused);
+    byId('pause').title = t(session.paused ? 'bar.resume' : 'bar.pause');
+    put(byId('pause'), session.paused ? '▶' : '❚❚');
+    for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) flag(e, 'on', Number(e.dataset.speed) === session.speed && !session.paused);
+  }
+
+  // ---- the dark era
+
+  private eraUpdate(session: Session, board: Board): void {
+    const { b, cfg } = board;
+    const { sky } = session;
+    const perHour = session.hourTicks;
+    const { store, elsewhere } = readFuel(board);
+    const have = store + elsewhere;
+    const need = sky.dark ? sky.toLight / perHour : cfg.era.darkDays * cfg.time.hoursPerDay;
+    const strip = byId('era');
+    put(byId('eraWhen'), sky.dark ? t('era.untilLight', { left: spanText(sky.toLight / perHour) }) : t('era.untilDark', { left: spanText(sky.toDark / perHour) }));
+    // Rounded so that what is there never looks like more than it is.
+    put(byId('eraFuel'), t('era.fuel', { have: Math.floor(have), need: Math.ceil(need) }));
+    put(byId('eraParts'), t('era.parts', { store: Math.floor(store), racks: Math.max(0, Math.floor(have) - Math.floor(store)) }));
+    const short = have < need;
+    flag(strip, 'short', short);
+    flag(strip, 'dark', sky.dark);
+    flag(strip, 'soon', short && (sky.dark || sky.toDark <= cfg.era.noticeHours * perHour));
+
+    const box = byId('eraBox');
+    show(box, this.eraOpen);
+    if (this.eraOpen) fill(box, `<button class="close" data-close="eraBox">✕</button>${this.eraWindow(session, board, have, need)}`);
+
+    // One line that stays while something must be done now.
+    const rate = board.config.tickRate;
+    const leaving = b.travel.phase === 'moving' || b.travel.phase === 'folding';
+    let line = '';
+    if (session.world.over || session.playback) line = '';
+    else if (b.era.grace >= 0) line = t(leaving ? 'banner.leaving' : session.paused ? 'banner.paused' : 'banner.grace', { n: Math.ceil(b.era.grace / rate) });
+    else if (!sky.dark && sky.toDark <= cfg.era.warningHours * perHour && !leaving) line = t(b.raid ? 'banner.warningRaid' : 'banner.warning', { n: Math.ceil(sky.toDark / rate) });
+    else if (sky.dark && short) line = t('banner.short', { n: Math.max(1, Math.ceil(need - have)) });
+    const banner = byId('banner');
+    show(banner, line !== '');
+    put(banner, line);
+  }
+
+  /** What is missing for the dark era, and when it will be there at the present rate. */
+  private eraWindow(session: Session, board: Board, have: number, need: number): string {
+    const { b, cfg } = board;
+    const { fuel, time, era, objects } = cfg;
+    const pieces = Math.max(0, Math.ceil((need - have) * fuel.perHour));
+    const digging = b.objects.filter((o) => objects[o.def]?.device?.crewed && o.makes === fuel.item);
+    const aDay = digging.reduce((sum, o) => sum + (objects[o.def]?.device?.perHour ?? 0), 0) * (time.workTo - time.workFrom) * homePower(board).share;
+    const rows: [string, string, boolean][] = [
+      [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
+      [t('eraBox.when'), pieces === 0 ? '–' : aDay > 0 && !session.sky.dark ? t('eraBox.inDays', { n: Math.max(0.1, pieces / aDay).toFixed(1) }) : t('eraBox.notDigging'), pieces > 0 && (aDay <= 0 || (pieces / aDay) * time.hoursPerDay * session.hourTicks > session.sky.toDark)],
+      [t('eraBox.walls'), String(brokenWalls(board)), brokenWalls(board) > 0],
+    ];
+    return `<b>${escape(t('eraBox.title'))}</b>
+      <table>${rows.map(([name, value, bad]) => `<tr><td>${escape(name)}</td><td class="${bad ? 'bad' : 'fine'}">${escape(value)}</td></tr>`).join('')}</table>
+      <p>${escape(t('eraBox.about', { days: era.darkDays, hours: era.darkDays * time.hoursPerDay, fuel: era.darkDays * time.hoursPerDay * fuel.perHour, grace: era.graceSeconds }))}</p>`;
+  }
+
+  // ---- the first steps
+
+  private guideUpdate(session: Session, board: Board, off: boolean): void {
+    const guide = byId('guide');
+    show(guide, this.guideOpen && !off && !board.b.leverDown);
+    if (guide.hidden) return;
+    const { b, cfg, map } = board;
+    const count = (def: string): number => b.objects.filter((o) => o.def === def).length;
+    const { store, elsewhere } = readFuel(board);
+    const need = cfg.era.darkDays * cfg.time.hoursPerDay;
+    const later = (test: boolean): boolean => test || b.era.survived > 0;
+    const { start } = cfg;
+    const steps: [string, boolean][] = [
+      ['guide.ore', later((b.dug.ore ?? 0) > 0 || b.objects.some((o) => o.makes === 'ore'))],
+      ['guide.smelter', later(count('smelter') > 0)],
+      ['guide.turret', later(Object.keys(map.mount).length >= start.turrets.length + (session.start === 'beginning' ? 2 : 0))],
+      ['guide.rack', later(b.objects.filter((o) => objectDef(cfg, o).rackVolume > 0).length > start.objects.filter((o) => (cfg.objects[o.def]?.rackVolume ?? 0) > 0).length)],
+      ['guide.shale', later(b.era.dark || store + elsewhere >= need)],
+      ['guide.leave', later(b.era.dark && b.travel.phase === 'moving')],
+    ];
+    const next = steps.findIndex(([, done]) => !done);
+    const values = { fuel: need * cfg.fuel.perHour, days: cfg.era.darkDays, grace: cfg.era.graceSeconds };
+    fill(
+      guide,
+      `<button class="close" data-close="guide">✕</button><b>${escape(t('guide.title'))}</b><ol>${steps
+        .map(([key, done], i) => `<li class="${done ? 'done' : i === next ? 'next' : ''}">${escape(t(key, values))}</li>`)
+        .join('')}</ol>`,
+    );
+  }
+
   // ---- work between raids
 
-  /** Materials to raise every wreck. */
-  private wreckCost(board: Board): number {
+  /** Goods to raise every wreck. */
+  private wreckCost(board: Board): Goods {
     const { map, b } = board;
-    let cost = 0;
+    const cost: Goods = {};
     for (const layer of ['base', 'mount'] as const) {
       for (const [key, x] of Object.entries(map[layer])) {
-        if (x.wrecked && !b.jobs.some((j) => j.kind === 'repair' && j.layer === layer && j.tile === Number(key))) cost += wreckPrice(board, x.def);
+        if (!x.wrecked || b.jobs.some((j) => j.kind === 'repair' && j.layer === layer && j.tile === Number(key))) continue;
+        for (const [item, n] of Object.entries(wreckPrice(board, x.def))) cost[item] = (cost[item] ?? 0) + n;
       }
     }
     return cost;
   }
 
+  /** Is there enough aboard that no plan has a claim on? */
+  private poor(board: Board, cost: Goods): boolean {
+    const { b } = board;
+    return Object.keys(cost).some((item) => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0) < (cost[item] ?? 0));
+  }
+
   private workUpdate(board: Board): void {
-    const { b, config } = board;
+    const { b } = board;
     const { tool } = this.controls;
     // With the lever up in a raid, otters in work clothes still repair, and do nothing else.
     flag(this.work, 'mending', b.raid !== null);
     for (const [id, button] of this.workButtons) {
       show(button, b.raid === null || id === 'repair' || id === 'repairAll');
-      let cost = 0;
+      let cost: Goods = {};
       let on = tool.kind === id || (tool.kind === 'carry' && tool.back === 'move' && id === 'move');
       let usable = !b.leverDown;
       if (id === 'repairAll') {
         cost = this.wreckCost(board);
         usable = usable && anyBroken(board);
-      } else if (id === 'generator') {
-        const price = upgradeCost(config, b.powerLevel);
-        cost = price ?? 0;
-        usable = usable && price !== null;
-      } else if (id !== 'move' && id !== 'demolish' && id !== 'repair') {
+      } else if (!(TOOLS as readonly string[]).includes(id)) {
         cost = priceOf(board, id);
         on = tool.kind === 'build' && tool.def === id;
       }
-      put(button.querySelector('em') as HTMLElement, cost > 0 ? String(cost) : '');
+      fill(button.querySelector('em') as HTMLElement, amounts(cost));
       flag(button, 'on', on);
-      flag(button, 'poor', id !== 'repairAll' && cost > b.materials);
-      button.disabled = !usable || (id === 'generator' && cost > b.materials);
+      flag(button, 'poor', this.poor(board, cost));
+      button.disabled = !usable;
     }
   }
 
@@ -264,104 +426,98 @@ export class Hud {
     switch (id) {
       case 'repair':
         return t('about.repair', { times });
-      case 'repairAll':
+      case 'repairAll': {
         if (!anyBroken(board)) return t('reason.notDamaged');
-        return t('about.repairAll', { cost: this.wreckCost(board), times });
-      case 'generator':
-        return upgradeCost(board.config, board.b.powerLevel) === null ? t('about.generatorMax') : t('about.generator', { n: cfg.power.perLevel });
+        const cost = goodsText(this.wreckCost(board));
+        return t(cost ? 'about.repairAll' : 'about.repairDents', { cost, times });
+      }
+      case 'move':
+        return t('about.move');
       case 'demolish':
         return t('about.demolish', { share: Math.round(cfg.work.demolishRefund * 100), rubble: Math.round(cfg.work.rubbleRefund * 100) });
-      default:
-        return t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : {});
+      default: {
+        const device = cfg.objects[id]?.device;
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { n: device?.perHour ?? cfg.objects[id]?.rackVolume ?? 0, draw: device?.draw ?? 0, per: device?.takes?.per ?? 0 });
+        return this.poor(board, priceOf(board, id)) ? `${text} ${t('about.poor')}` : text;
+      }
     }
   }
 
   // ---- the otters
 
-  private crewPanel(session: Session): void {
-    this.crew.textContent = '';
-    session.board().b.otters.forEach(({ id, name }, i) => {
-      const button = document.createElement('button');
-      button.title = t('otter.select');
-      button.innerHTML = `<i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i><b>${escape(t(name))}</b><span></span><div class="hp"><u></u></div>`;
-      button.addEventListener('click', () => {
-        if (session.playback) return;
-        this.controls.choose(session, id);
-      });
-      this.crew.append(button);
-    });
-  }
-
-  private crewUpdate(board: Board): void {
+  private crewUpdate(session: Session, board: Board): void {
     const { b, cfg } = board;
-    b.otters.forEach((o, i) => {
-      const card = this.crew.children[i] as HTMLElement | undefined;
-      if (!card) return;
-      put(card.querySelector('span') as HTMLElement, t(doing(o, b.raid !== null, b.stance)));
+    const cards = b.otters.map((o, i) => {
       const share = o.down ? 0 : o.hp / cfg.otter.hp;
-      const fill = card.querySelector('u') as HTMLElement;
-      const width = `${Math.round(share * 100)}%`;
-      if (fill.style.width !== width) fill.style.width = width;
       const color = share > 0.5 ? 'var(--green)' : share > 0.25 ? '#ffd23e' : 'var(--red)';
-      if (fill.style.background !== color) fill.style.background = color;
-      flag(card, 'picked', this.controls.selected === o.id);
-      flag(card, 'down', o.down);
+      const arm = session.playback ? '' : `<button class="arm${o.armed ? ' on' : ''}" title="${escape(t('otter.armAbout'))}" data-send='${JSON.stringify({ type: 'otter.arm', otter: o.id, on: !o.armed })}'>${escape(t('otter.arm'))}</button>`;
+      return `<div class="card${this.controls.selected === o.id ? ' picked' : ''}${o.down ? ' down' : ''}" data-otter="${o.id}" title="${escape(t('otter.select'))}">
+        <i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i><b>${escape(t(o.name))}</b>${arm}
+        <span>${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</span>
+        <div class="hp"><u style="width:${Math.round(share * 100)}%;background:${color}"></u></div></div>`;
     });
+    fill(this.crew, cards.join(''));
   }
 
   // ---- the note at the mouse
 
   private tipUpdate(session: Session, board: Board, mouse: { x: number; y: number; over: boolean }): void {
-    const html = this.explained !== '' && !this.work.hidden ? `<b>${escape(this.workButtons.get(this.explained)?.querySelector('span:not(.sign)')?.textContent ?? '')}</b>${escape(this.about(board, this.explained))}` : mouse.over ? this.tileTip(session, board) : '';
+    let html = '';
+    let above: DOMRect | undefined;
+    if (this.explained !== '' && !this.work.hidden) {
+      const button = this.workButtons.get(this.explained);
+      html = `<b>${escape(button?.querySelector('span:not(.sign)')?.textContent ?? '')}</b>${escape(this.about(board, this.explained))}`;
+      above = button?.getBoundingClientRect();
+    } else if (this.asked?.isConnected) html = this.askedHtml(session, board, this.asked.dataset.ask ?? '');
+    else if (mouse.over) html = this.previewHtml(session, board) ?? tileHtml(session, board, this.controls);
     show(this.tip, html !== '');
     if (html === '') return;
-    if (this.tip.dataset.html !== html) {
-      this.tip.innerHTML = html;
-      this.tip.dataset.html = html;
-    }
+    fill(this.tip, html);
     const w = this.tip.offsetWidth;
     const h = this.tip.offsetHeight;
     // Screen pixels to the panels' own, which grow with the window.
     const k = this.scale;
     let x = mouse.x / k + 18;
     let y = mouse.y / k + 20;
-    if (this.explained !== '') {
-      const r = this.workButtons.get(this.explained)?.getBoundingClientRect();
-      if (r) [x, y] = [(r.left + r.width / 2) / k - w / 2, r.top / k - h - 14];
+    const at = above ?? (this.asked?.isConnected ? this.asked.getBoundingClientRect() : undefined);
+    if (at) {
+      x = (at.left + at.width / 2) / k - w / 2;
+      y = at.top > innerHeight / 2 ? at.top / k - h - 14 : at.bottom / k + 8;
     }
     x = Math.max(6, Math.min(innerWidth / k - w - 6, x));
     y = Math.max(6, Math.min(innerHeight / k - h - 6, y));
     this.tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
-  private tileTip(session: Session, board: Board): string {
-    const { controls } = this;
-    const { hover, tool } = controls;
-    if (hover < 0 || session.playback) return '';
-    const bad = (reason: string): string => `<span class="bad">${escape(t(`reason.${reason}`))}</span>`;
-    const preview = controls.preview(board);
-    if (preview) {
-      const power = tool.kind === 'build' && board.cfg.weapons[preview.def] ? `<div>${escape(this.standbyWith(session, board, preview.def))}</div>` : '';
-      return (preview.problem ? bad(preview.problem) : '') + power;
+  /** The bars explain themselves. */
+  private askedHtml(session: Session, board: Board, what: string): string {
+    const { b, cfg } = board;
+    const { raids, power } = cfg;
+    if (what.startsWith('item.')) return `<b>${escape(t(what))}</b>${escape(t(`${what}.about`, numbers(board.config)))}`;
+    if (what === 'signal') {
+      const log = [...b.signalLog.slice(-9), Math.round(b.signal)];
+      const most = Math.max(...log, 1);
+      const gain = [power.output / raids.signal.outputPer, raids.signal.perModule, raids.signal.perOtter * b.otters.filter((o) => !o.down).length];
+      return `<b>${escape(t('bar.signal'))}</b>${escape(t('signal.about'))}
+        <ul><li>${escape(t('signal.output', { n: gain[0] ?? 0 }))}</li><li>${escape(t('signal.modules', { n: gain[1] ?? 0 }))}</li><li>${escape(t('signal.otters', { n: gain[2] ?? 0 }))}</li><li>${escape(t('signal.fades', { n: Math.round(raids.signal.fades * 100), gain: Math.round(signalGain(board.config, b)) }))}</li></ul>
+        <div class="course">${log.map((n) => `<i style="height:${Math.max(2, Math.round((34 * n) / most))}px"></i>`).join('')}</div><span class="dim">${escape(t('signal.course'))}</span>`;
     }
-    if (board.d.deck[hover] !== 1) return tool.kind === 'hand' ? '' : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
-    const plan = controls.planAt(board, hover);
-    if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b><span class="dim">${escape(t('plan.cancel'))}</span>`;
-    const chosen = board.b.otters.find((o) => o.id === controls.selected);
-    if (chosen) {
-      const problem = controls.sendProblem(board);
-      return problem ? bad(problem) : escape(t('otter.sendTo', { name: t(chosen.name) }));
+    if (what === 'power') {
+      if (b.leverDown) return escape(t('bar.powerCombat', { share: Math.round(power.standbyShare * 100) }));
+      const { engine, demand, share } = homePower(board);
+      return `<b>${escape(t('bar.power'))}</b>${escape(t('bar.powerHome', { engine, demand }))}${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.round(share * 100) }))}</div>` : ''}`;
     }
-    const key = String(hover);
-    const mount = board.map.mount[key];
-    const base = board.map.base[key];
-    const object = board.b.objects.find((o) => o.id === board.d.objectOn[hover]);
-    const names = [mount?.def, object?.def, base?.def].filter((x): x is string => x !== undefined).map((x) => t(`thing.${x}`));
-    if (names.length === 0) return '';
-    const hp = base && !base.wrecked ? (board.cfg.structures[base.def]?.hp ?? 0) : 0;
-    const left = hp - (board.b.damage[key] ?? 0);
-    const off = mount && (board.b.aiming[key]?.onSince ?? 0) < 0 ? `<div class="bad">${escape(this.whyOff(session, board, mount.def))}</div>` : '';
-    return `<b>${escape(names.join(' · '))}</b>${off}${hp > 0 ? `<span class="dim">${Math.ceil(left)} / ${hp}</span>` : ''}`;
+    return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${what}`));
+  }
+
+  private previewHtml(session: Session, board: Board): string | null {
+    const { tool } = this.controls;
+    const preview = this.controls.preview(board);
+    if (!preview) return null;
+    const standby = tool.kind === 'build' && board.cfg.weapons[preview.def] ? `<div>${escape(this.standbyWith(session, board, preview.def))}</div>` : '';
+    const def = board.cfg.objects[preview.def];
+    const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
+    return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : '') + standby + turns;
   }
 
   /** The standby draw before and after building one more turret; the ones already planned count as built. */
@@ -372,52 +528,48 @@ export class Hud {
     return t('tool.standby', { from, to: from + one(def), output });
   }
 
-  /** Why a turret that has a target is off. */
-  private whyOff(session: Session, board: Board, def: string): string {
-    const never = turretDraw(board.config, def).firing > readPower(session.world.state, board.config).spare;
-    return t(never ? 'off.standby' : 'off.later');
-  }
-
   // ---- the end
 
   private result(session: Session, board: Board): void {
     const cover = byId('result');
     const over = session.world.over;
-    if (!over) {
+    const kind = over ? over.reason : this.survived ? 'survived' : '';
+    if (kind === '') {
       show(cover, false);
       show(byId('showResult'), false);
       this.resultHidden = false;
-      this.resultFor = null;
+      this.resultFor = '';
       return;
     }
     show(cover, !this.resultHidden);
     show(byId('showResult'), this.resultHidden);
-    if (this.resultFor === session) return;
-    this.resultFor = session;
-    const { b, cfg, config } = board;
+    if (this.resultFor === kind) return;
+    this.resultFor = kind;
+    const { b, cfg } = board;
     const panel = cover.firstElementChild as HTMLElement;
-    panel.className = `panel ${over.result}`;
-    const weapons = Object.keys(cfg.weapons);
-    const seconds = (from: number, to: number): string => (from >= 0 && to >= from ? t('result.seconds', { n: Math.round((to - from) / config.tickRate) }) : '–');
+    panel.className = `panel ${over ? over.result : 'win'}`;
     const cells = (list: (string | number)[], tag = 'td'): string => list.map((x) => `<${tag}>${escape(String(x))}</${tag}>`).join('');
-    const end = session.world.clock.tick;
-    const rows = b.records.map((r, i) =>
-      cells([i + 1, r.count, ...weapons.map((w) => r.kills[w] ?? 0), r.wallsWrecked, r.turretsWrecked, r.downed.length, seconds(r.alarmTick, r.leverTick), seconds(r.contactTick, r.clearTick >= 0 ? r.clearTick : end)]),
-    );
+    const kills = (r: (typeof b.records)[number]): number => Object.values(r.kills).reduce((x, y) => x + y, 0);
     const sum = (of: (r: (typeof b.records)[number]) => number): number => b.records.reduce((a, r) => a + of(r), 0);
-    const total = cells([t('result.total'), sum((r) => r.count), ...weapons.map((w) => sum((r) => r.kills[w] ?? 0)), sum((r) => r.wallsWrecked), sum((r) => r.turretsWrecked), sum((r) => r.downed.length), '', '']);
-    const time = Math.round(session.world.clock.time);
-    panel.innerHTML = `<h1>${escape(t(`result.${over.result}`))}</h1>
-      <h2>${escape(t('result.time', { m: Math.floor(time / 60), s: time % 60 }))}</h2>
-      <table><tr>${cells([t('result.raid'), t('result.monsters'), ...weapons.map((w) => `${t(`result.${w}`)} ${t('result.kills')}`), t('result.walls'), t('result.turrets'), t('result.downed'), t('result.lever'), t('result.fight')], 'th')}</tr>
-      ${rows.map((r) => `<tr>${r}</tr>`).join('')}<tr class="sum">${total}</tr></table>
-      <div class="row"><button class="go" data-act="again">${escape(t('result.again'))}</button><button data-act="same">${escape(t('result.same'))}</button><button data-act="save">${escape(t('menu.save'))}</button><button data-act="look">${escape(t('result.look'))}</button></div>`;
+    const facts: [string, string | number][] = [
+      ['result.days', Math.ceil(session.world.clock.colonyTick / (session.hourTicks * cfg.time.hoursPerDay))],
+      ['result.raids', b.records.length],
+      ['result.killed', sum(kills)],
+      ['result.shale', b.dug[cfg.fuel.item] ?? 0],
+      ['result.walls', sum((r) => r.wallsWrecked)],
+    ];
+    const rows = b.records.slice(-8).map((r) => cells([t('bar.day', { n: r.day }), r.count, kills(r), r.wallsWrecked, r.turretsWrecked, r.downed.length]));
+    const button = (act: string, key: string, go = false): string => `<button${go ? ' class="go"' : ''} data-act="${act}">${escape(t(key))}</button>`;
+    panel.innerHTML = `<h1>${escape(t(over ? `result.${kind}` : 'result.survived'))}</h1>
+      <h2>${escape(t(over ? `result.${kind}.about` : 'result.survived.about'))}</h2>
+      <div class="facts">${facts.map(([key, n]) => `<div><b>${escape(String(n))}</b><span>${escape(t(key))}</span></div>`).join('')}</div>
+      ${rows.length > 0 ? `<table><tr>${cells(['result.raid', 'result.monsters', 'result.killed', 'result.walls', 'result.turrets', 'result.downed'].map((key) => t(key)), 'th')}</tr>${rows.map((r) => `<tr>${r}</tr>`).join('')}</table>` : ''}
+      <div class="row">${over ? button('again', 'result.again', true) + button('same', 'result.same') : button('goOn', 'result.goOn', true) + button('again', 'result.again')}${button('save', 'menu.saveRecord')}${button('look', 'result.look')}</div>`;
     for (const e of panel.querySelectorAll<HTMLElement>('[data-act]')) {
       e.addEventListener('click', () => {
-        if (e.dataset.act === 'again') this.actions.again();
-        else if (e.dataset.act === 'same') this.actions.same();
-        else if (e.dataset.act === 'save') this.actions.save();
-        else this.resultHidden = true;
+        this.clicked();
+        if (e.dataset.act === 'look') this.resultHidden = true;
+        else this.actions[e.dataset.act as 'again' | 'same' | 'save' | 'goOn']();
       });
     }
   }
@@ -432,12 +584,7 @@ function anyBroken(board: Board): boolean {
   return false;
 }
 
-function doing(o: Otter, raid: boolean, stance: 'post' | 'inside'): string {
-  if (o.down) return 'otter.down';
-  if (o.resting > 0) return 'otter.bed';
-  if (o.swapping > 0) return 'otter.swap';
-  if (o.cost > 0) return 'otter.walk';
-  if (o.job >= 0) return 'otter.work';
-  if (raid && o.outfit === 'gear') return o.order >= 0 ? 'otter.ordered' : stance === 'inside' ? 'otter.shelter' : 'otter.fight';
-  return 'otter.idle';
+function brokenWalls(board: Board): number {
+  return Object.values(board.map.base).filter((x) => x.wrecked).length;
 }
+

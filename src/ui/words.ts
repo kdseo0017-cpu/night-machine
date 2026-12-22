@@ -1,0 +1,213 @@
+/** What the panels say about a thing, an otter or a time: pure functions from the state to text and HTML. */
+import type { Goods } from '../config';
+import type { Board } from '../sim/battle/battle';
+import { dutyAt } from '../sim/battle/calendar';
+import { objectDef } from '../sim/battle/derive';
+import { deviceStatus, readFuel, trayVolume } from '../sim/battle/devices';
+import { missing, rackAt, rackGroup, volumeOf } from '../sim/battle/goods';
+import { jobWaits } from '../sim/battle/jobs';
+import { readPower, turretDraw } from '../sim/battle/power';
+import type { DeckObject, Job, Otter } from '../sim/battle/types';
+import type { GameCommand } from '../sim/types';
+import type { Controls } from './controls';
+import { t } from './i18n';
+import { itemLook } from './looks';
+import type { Session } from './session';
+
+export function escape(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/** A small square in the colour of an item. */
+export function swatch(item: string): string {
+  const { face, light, dark } = itemLook(item);
+  return `<i class="swatch" style="background:${face};border-color:${light} ${dark} ${dark} ${light}"></i>`;
+}
+
+/** Goods as pictures and numbers, for buttons. */
+export function amounts(goods: Goods): string {
+  return Object.entries(goods)
+    .filter(([, n]) => n > 0)
+    .map(([item, n]) => `${swatch(item)}${n}`)
+    .join(' ');
+}
+
+/** Goods in words: "steel 20, stone 5". */
+export function goodsText(goods: Goods | undefined): string {
+  return Object.entries(goods ?? {})
+    .filter(([, n]) => n > 0)
+    .map(([item, n]) => `${t(`item.${item}`)} ${n}`)
+    .join(', ');
+}
+
+export function clockText(hour: number): string {
+  // In steps of ten minutes, so that it does not flicker at high speed.
+  const minutes = Math.floor((hour % 1) * 6) * 10;
+  return `${String(Math.floor(hour)).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+/** A stretch of game time: days and hours, or minutes at the end. */
+export function spanText(hours: number): string {
+  if (!Number.isFinite(hours)) return '–';
+  const whole = Math.floor(hours);
+  if (whole >= 24) return t('span.days', { d: Math.floor(whole / 24), h: whole % 24 });
+  if (whole >= 1) return t('span.hours', { h: whole });
+  return t('span.minutes', { m: Math.max(0, Math.ceil(hours * 60)) });
+}
+
+/** What an otter does right now. */
+export function doing(session: Session, board: Board, o: Otter): string {
+  const { b } = board;
+  if (o.down) return t('otter.down');
+  if (o.resting > 0) return t('otter.bed');
+  if (o.swapping > 0) return t('otter.swap');
+  if (o.asleep) return t('otter.sleep');
+  if (o.outfit === 'gear') {
+    if (o.order >= 0) return t('otter.ordered');
+    return t(!b.leverDown ? 'otter.guard' : b.stance === 'inside' ? 'otter.shelter' : 'otter.fight');
+  }
+  if (o.haul) {
+    const item = t(`item.${o.haul.item}`);
+    const { to } = o.haul;
+    const target = to.at === 'object' ? b.objects.find((x) => x.id === to.id) : undefined;
+    if (to.at === 'job') return t('otter.supply', { item });
+    return t(target ? (objectDef(board.cfg, target).fuelStore ? 'otter.refuel' : 'otter.feed') : 'otter.haul', { item });
+  }
+  if (o.job >= 0) {
+    const j = b.jobs.find((x) => x.id === o.job);
+    return t(`otter.${j?.kind ?? 'build'}`);
+  }
+  if (o.device >= 0) {
+    const at = b.objects.find((x) => x.id === o.device);
+    return t('otter.dig', { item: t(`item.${at?.makes ?? ''}`) });
+  }
+  if (o.carry) return t('otter.haul', { item: t(`item.${o.carry.item}`) });
+  if (o.order >= 0) return t('otter.ordered');
+  const duty = dutyAt(board.config, b, session.world.clock);
+  if (duty === 'work') return t('otter.nothing');
+  return t(duty === 'sleep' ? 'otter.toBed' : 'otter.idle');
+}
+
+/** Why a plan is not worked on, or how far it is. */
+function planText(board: Board, j: Job): string {
+  const wait = jobWaits(board, j);
+  const lacking = Object.keys(j.cost)
+    .filter((item) => missing(j, item) > 0)
+    .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
+    .join(', ');
+  const parts = [t(`plan.${j.kind}`)];
+  if (wait) parts.push(`<span class="bad">${escape(t(`wait.${wait}`))}</span>`);
+  if (lacking) parts.push(escape(t('plan.goods', { goods: lacking })));
+  return parts.map((p) => `<div>${p}</div>`).join('');
+}
+
+/** Why a turret that has a target is off. */
+function whyOff(session: Session, board: Board, def: string): string {
+  const never = turretDraw(board.config, def).firing > readPower(session.world.state, board.config).spare;
+  return t(never ? 'off.standby' : 'off.later');
+}
+
+function deviceLine(board: Board, o: DeckObject): string {
+  const status = deviceStatus(board, o);
+  const { device } = objectDef(board.cfg, o);
+  const values = { item: t(`item.${device?.takes?.item ?? o.makes}`), n: o.limit };
+  return `<div class="${status === 'working' ? 'fine' : 'bad'}">${escape(t(`device.${status}`, values))}</div>`;
+}
+
+/** The note about the tile under the mouse. */
+export function tileHtml(session: Session, board: Board, controls: Controls): string {
+  const { hover, tool } = controls;
+  if (hover < 0 || session.playback) return '';
+  const { b, cfg, d, map } = board;
+  if (d.deck[hover] !== 1) return tool.kind === 'hand' ? '' : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
+  const chosen = b.otters.find((o) => o.id === controls.selected);
+  if (chosen) {
+    const problem = controls.sendProblem(board);
+    return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : escape(t('otter.sendTo', { name: t(chosen.name) }));
+  }
+  const plan = controls.planAt(board, hover);
+  if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b>${planText(board, plan)}<span class="dim">${escape(t('plan.cancel'))}</span>`;
+  const key = String(hover);
+  const mount = map.mount[key];
+  const base = map.base[key];
+  const object = b.objects.find((o) => o.id === d.objectOn[hover]);
+  const names = [mount?.def, object?.def, base?.def].filter((x): x is string => x !== undefined).map((x) => t(`thing.${x}`));
+  const goods = goodsText(b.stock[key]);
+  if (names.length === 0) return goods ? `<b>${escape(t('thing.floor'))}</b>${escape(goods)}` : '';
+  const hp = base && !base.wrecked ? (cfg.structures[base.def]?.hp ?? 0) : 0;
+  const lines: string[] = [];
+  if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked', { cost: '' }).trim())}</div>`);
+  if (mount && (b.aiming[key]?.onSince ?? 0) < 0) lines.push(`<div class="bad">${escape(whyOff(session, board, mount.def))}</div>`);
+  if (object && objectDef(cfg, object).device) lines.push(deviceLine(board, object));
+  if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);
+  if (object && objectDef(cfg, object).fuelStore) lines.push(`<div>${escape(t('fuel.hours', { n: Math.floor(readFuel(board).store) }))}</div>`);
+  if (hp > 0) lines.push(`<span class="dim">${Math.ceil(hp - (b.damage[key] ?? 0))} / ${hp}</span>`);
+  return `<b>${escape(names.join(' · '))}</b>${lines.join('')}`;
+}
+
+function sender(command: GameCommand, text: string, on = false): string {
+  return `<button class="${on ? 'on' : ''}" data-send="${escape(JSON.stringify(command))}">${text}</button>`;
+}
+
+/** Steps for how much stone is enough. */
+const LIMITS = [50, 100, 200, 300, 500];
+
+/** The panel about the thing that was clicked: what it does, how it is doing, and what can be set. */
+export function panelHtml(session: Session, board: Board, tile: number): string {
+  const { b, cfg, d, map } = board;
+  const key = String(tile);
+  const mount = map.mount[key];
+  const base = map.base[key];
+  const o = b.objects.find((x) => x.id === d.objectOn[tile]);
+  const title = (def: string): string => `<b class="title">${escape(t(`thing.${def}`))}</b>`;
+  if (mount) {
+    const weapon = cfg.weapons[mount.def];
+    const off = (b.aiming[key]?.onSince ?? 0) < 0 ? `<div class="bad">${escape(whyOff(session, board, mount.def))}</div>` : '';
+    const state = mount.wrecked ? `<div class="bad">${escape(t('thing.wrecked'))}</div>` : off || `<div class="dim">${escape(t(b.leverDown && b.travel.phase === 'anchored' ? 'turret.awake' : 'turret.asleep'))}</div>`;
+    return `${title(mount.def)}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0 }))}</p>${state}`;
+  }
+  if (o) {
+    const def = objectDef(cfg, o);
+    const { device } = def;
+    const parts = [title(o.def), `<p>${escape(t(`about.${o.def}`, { n: device?.perHour ?? def.rackVolume, draw: device?.draw ?? 0, per: device?.takes?.per ?? 0, hours: Math.round(cfg.fuel.capacity / cfg.fuel.perHour) }))}</p>`];
+    if (device) {
+      parts.push(deviceLine(board, o));
+      if (device.makes.length > 1) {
+        parts.push(`<div class="label">${escape(t('device.makes'))}</div><div class="row">${device.makes.map((item) => sender({ type: 'device.make', object: o.id, item }, `${swatch(item)}${escape(t(`item.${item}`))}`, o.makes === item)).join('')}</div>`);
+      }
+      if (device.takes) parts.push(meter(t('device.input', { item: t(`item.${device.takes.item}`) }), o.holds[device.takes.item] ?? 0, device.takes.room, itemLook(device.takes.item).face));
+      parts.push(meter(t('device.tray', { item: t(`item.${o.makes}`) }), trayVolume(cfg, device, o), device.outVolume, itemLook(o.makes).face));
+      if (o.limit >= 0) {
+        parts.push(`<div class="label">${escape(t('device.limit', { item: t(`item.${o.makes}`) }))}</div><div class="row">${LIMITS.map((n) => sender({ type: 'device.limit', object: o.id, amount: n }, String(n), o.limit === n)).join('')}</div>`);
+      }
+    }
+    if (def.rackVolume > 0 && rackAt(board, tile)) {
+      const goods = b.stock[key];
+      const group = rackGroup(board, tile);
+      parts.push(meter(t('rack.used'), volumeOf(cfg, goods), def.rackVolume, '#c9a066'), `<div>${escape(goodsText(goods) || t('rack.empty'))}</div>`);
+      parts.push(`<div class="label">${escape(t(group.length > 1 ? 'rack.acceptsAll' : 'rack.accepts', { n: group.length }))}</div><div class="accepts">`);
+      for (const item of Object.keys(cfg.items)) {
+        const on = o.accepts.includes(item);
+        parts.push(sender({ type: 'rack.accept', tile, item, on: !on }, `<i class="tick">${on ? '✓' : ''}</i>${swatch(item)}${escape(t(`item.${item}`))}`, on));
+      }
+      parts.push('</div>');
+    }
+    if (def.fuelStore) {
+      const { store, elsewhere } = readFuel(board);
+      parts.push(meter(t('fuel.store'), o.holds[cfg.fuel.item] ?? 0, cfg.fuel.capacity, '#ff9a2e'));
+      parts.push(`<div>${escape(t('fuel.hours', { n: Math.floor(store) }))} · ${escape(t('fuel.elsewhere', { n: Math.floor(elsewhere) }))}</div>`);
+    }
+    return parts.join('');
+  }
+  if (!base) return '';
+  const hp = cfg.structures[base.def]?.hp ?? 0;
+  const parts = [title(base.def)];
+  if (base.wrecked) parts.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
+  else parts.push(`<p>${escape(t(`about.${base.def}`))}</p>`, meter(t('thing.health'), Math.ceil(hp - (b.damage[key] ?? 0)), hp, '#5dff9a'));
+  if (base.door && !base.wrecked) parts.push(`<div class="row">${sender({ type: 'door.lock', tile, locked: !base.door.locked }, escape(t(base.door.locked ? 'door.unlock' : 'door.lock')), base.door.locked)}</div>`);
+  return parts.join('');
+}
+
+function meter(name: string, is: number, most: number, color: string): string {
+  return `<div class="meter"><span>${escape(name)}</span><em>${is} / ${most}</em><div><u style="width:${Math.min(100, Math.round((100 * is) / most))}%;background:${color}"></u></div></div>`;
+}

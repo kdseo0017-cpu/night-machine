@@ -3,13 +3,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
-import { hashWorld } from '../core';
-import { createGameSim } from '../sim';
+import { hashWorld, replay } from '../core';
 import { battleBot } from '../../tools/bots/battlebots';
 import { setLang, t, TEXTS } from './i18n';
-import { lookOf } from './looks';
+import { itemLook, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
-import { parseRecord, Session } from './session';
+import { parseRecord, parseSlot, Session } from './session';
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(join(dir, e.name)) : e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') ? [join(dir, e.name)] : []));
@@ -42,14 +41,29 @@ describe('texts', () => {
     for (const id of [...Object.keys(buildings), ...Object.keys(battle.objects)]) expect([id, `thing.${id}` in TEXTS.en]).toEqual([id, true]);
     const plain = lookOf('nothing');
     for (const id of [...Object.keys(buildings), ...Object.keys(battle.objects), ...Object.keys(battle.terrain), ...Object.keys(battle.monsters)]) expect([id, lookOf(id) === plain]).toEqual([id, false]);
-    for (const id of Object.keys(battle.weapons)) expect(`result.${id}` in TEXTS.en).toBe(true);
+    for (const id of Object.keys(battle.items)) expect([id, itemLook(id) === itemLook('nothing'), `item.${id}` in TEXTS.en, `item.${id}.about` in TEXTS.en]).toEqual([id, false, true, true]);
+    for (const id of [...Object.keys(battle.structures), ...Object.keys(battle.objects)]) expect([id, `about.${id}` in TEXTS.en]).toEqual([id, true]);
+  });
+
+  it('says why anything stands still', () => {
+    /** The words of a union type in the simulation. */
+    const words = (file: string, after: string): string[] => {
+      const text = readFileSync(file, 'utf8');
+      const from = text.indexOf(after);
+      return [...text.slice(from + after.length, text.indexOf('\n', from)).matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1] as string);
+    };
+    const statuses = words('src/sim/battle/devices.ts', 'export type DeviceStatus =');
+    const waits = words('src/sim/battle/jobs.ts', 'export function jobWaits');
+    const phases = words('src/sim/battle/types.ts', '  phase:');
+    expect([statuses.length, waits.length, phases.length]).toEqual([10, 4, 4]);
+    for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 
   it('fills blanks and leaves unknown keys readable', () => {
     setLang('en');
-    expect(t('raid.call', { n: 3 })).toBe('Call raid 3');
+    expect(t('bar.day', { n: 3 })).toBe('Day 3');
     setLang('ko');
-    expect(t('raid.call', { n: 3 })).toBe('3번째 습격 부르기');
+    expect(t('bar.day', { n: 3 })).toBe('3일째');
     expect(t('no.such.key')).toBe('no.such.key');
     expect(t('about.demolish', { share: 50, rubble: 25 })).not.toMatch(/%[가-힣]/);
   });
@@ -57,32 +71,32 @@ describe('texts', () => {
 
 describe('a session', () => {
   /** Plays a while the way the screen does: frames of uneven length at changing speed. */
-  function played(seconds: number): Session {
-    const session = new Session(5);
-    const act = battleBot('normal', battleConfig);
+  function play(session: Session, seconds: number): Session {
+    const act = battleBot('sensible', session.sim.config);
     let seen = -1;
     for (let time = 0, i = 0; time < seconds; i++) {
-      session.speed = 1 + (i % 3);
+      session.speed = [1, 3, 6, 12][i % 4] as number;
       if (session.world.clock.tick !== seen) {
         seen = session.world.clock.tick;
         for (const c of act(session.world)) session.send(c);
       }
-      const frame = 0.005 + (i % 7) * 0.004;
+      const frame = (0.3 + (i % 7) * 0.1) / 30 / session.speed;
       session.frame(frame);
       time += frame * session.speed;
     }
     return session;
   }
+  const start = { seed: 8, start: 'lastDay' } as const;
 
   it('records what the player did; watching the record ends in the same world', () => {
-    const session = played(150);
-    const text = JSON.stringify(session.record());
-    const record = parseRecord(text, session.sim);
+    const session = play(new Session(start), 700);
+    const record = parseRecord(JSON.stringify(session.record()));
     expect(record).not.toBeNull();
     if (!record) return;
     expect(record.entries.length).toBeGreaterThan(2);
     const watch = new Session(record);
-    watch.send({ type: 'raid.call' });
+    expect(watch.start).toBe('lastDay');
+    watch.send({ type: 'repair.all' });
     for (let i = 0; i < 20_000 && !watch.ended; i++) watch.frame(0.1);
     expect(watch.world.clock.tick).toBe(record.endTick);
     expect(hashWorld(watch.world)).toBe(record.endHash);
@@ -91,12 +105,32 @@ describe('a session', () => {
     expect(hashWorld(skipped.world)).toBe(record.endHash);
   });
 
+  it('comes back from the save slot with the same hash, and goes on the same way', () => {
+    const session = play(new Session(start), 90);
+    const slot = parseSlot(JSON.stringify(session.slot()));
+    expect(slot).not.toBeNull();
+    if (!slot) return;
+    const loaded = new Session(slot);
+    expect(loaded.start).toBe('lastDay');
+    expect(hashWorld(loaded.world)).toBe(hashWorld(session.world));
+    for (const s of [session, loaded]) {
+      s.speed = 12;
+      s.send({ type: 'lever.set', down: true });
+      for (let i = 0; i < 100; i++) s.frame(0.05);
+    }
+    expect(hashWorld(loaded.world)).toBe(hashWorld(session.world));
+    // Its record still tells the whole run.
+    const record = loaded.record();
+    expect(hashWorld(replay(loaded.sim, record))).toBe(record.endHash);
+    for (const bad of [null, '', '{}', JSON.stringify({ ...slot, world: '{}' }), JSON.stringify({ ...slot, log: { ...slot.log, endTick: 1 } })]) expect(parseSlot(bad)).toBeNull();
+  });
+
   it('stands still while paused, but an order still counts at once', () => {
-    const session = new Session(5);
+    const session = new Session(start);
     session.paused = true;
     for (let i = 0; i < 50; i++) session.frame(0.05);
     expect(session.world.clock.tick).toBe(0);
-    session.send({ type: 'raid.call' });
+    session.send({ type: 'debug.raid', count: 1 });
     session.frame(0.016);
     expect(session.world.clock.tick).toBe(1);
     expect(session.world.state.battle?.raid).not.toBeNull();
@@ -104,17 +138,52 @@ describe('a session', () => {
     expect(session.world.clock.tick).toBe(1);
   });
 
+  it('drops to normal speed at the alarm, once, and leaves a pause alone', () => {
+    const session = new Session(start);
+    session.speed = 12;
+    session.send({ type: 'debug.raid', count: 1 });
+    session.frame(0.1);
+    expect(session.speed).toBe(1);
+    session.speed = 6;
+    for (let i = 0; i < 20; i++) session.frame(0.05);
+    expect(session.speed).toBe(6);
+    expect(session.paused).toBe(false);
+  });
+
+  it('pauses once when the dark finds the machine standing, and not again', () => {
+    // The sensible bot's base would do; this one only answers its raids, which is enough on this seed.
+    const session = new Session(start);
+    for (let i = 0; i < 6000 && !session.paused && !session.ended; i++) {
+      session.speed = 12;
+      session.frame(0.1);
+      tidy(session);
+    }
+    expect(session.paused).toBe(true);
+    expect(session.world.state.battle?.era.dark).toBe(true);
+    const { tick } = session.world.clock;
+    session.paused = false;
+    session.send({ type: 'travel.set', moving: true });
+    for (let i = 0; i < 100; i++) session.frame(0.1);
+    expect(session.paused).toBe(false);
+    expect(session.world.clock.tick).toBeGreaterThan(tick);
+    expect(session.world.state.battle?.travel.phase).toBe('moving');
+  });
+  /** Answers the raids of the last day. */
+  function tidy(session: Session): void {
+    const b = session.world.state.battle;
+    if (b && b.leverDown !== (b.raid !== null)) session.send({ type: 'lever.set', down: b.raid !== null });
+  }
+
   it('refuses files that are not records of this version', () => {
-    const sim = createGameSim(battleConfig);
-    const good = new Session(5).record();
-    expect(parseRecord(JSON.stringify(good), sim)).not.toBeNull();
+    const good = new Session(start).record();
+    expect(parseRecord(JSON.stringify(good))).not.toBeNull();
     for (const bad of ['', 'null', '3', '[]', '{}', '{"format":"night-machine-log"}', JSON.stringify({ ...good, configHash: 'x' }), JSON.stringify({ ...good, entries: [{ tick: 3, commands: [] }, { tick: 3, commands: [] }] }), JSON.stringify({ ...good, entries: [{ tick: 1, commands: [null] }] }), JSON.stringify({ ...good, entries: [null] })]) {
-      expect([bad.slice(0, 40), parseRecord(bad, sim)]).toEqual([bad.slice(0, 40), null]);
+      expect([bad.slice(0, 40), parseRecord(bad)]).toEqual([bad.slice(0, 40), null]);
     }
   });
 
   it('keeps nothing personal in a record', () => {
-    expect(Object.keys(new Session(5).record()).sort()).toEqual(['configHash', 'endHash', 'endTick', 'entries', 'format', 'seed', 'version']);
+    expect(Object.keys(new Session(start).record()).sort()).toEqual(['configHash', 'endHash', 'endTick', 'entries', 'format', 'seed', 'version']);
   });
 });
 

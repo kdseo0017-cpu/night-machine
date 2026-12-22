@@ -3,10 +3,13 @@
  * It reads the world and never changes it. Light changes no rule: what turrets see is decided in src/sim.
  */
 import type { Board } from '../sim/battle/battle';
+import type { Goods } from '../config';
 import { objectDef } from '../sim/battle/derive';
+import { deviceStatus, trayVolume } from '../sim/battle/devices';
+import { rackAt } from '../sim/battle/goods';
 import type { StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
-import { crackStage, disc, drawDoor, drawFloor, drawGround, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, groundPattern, polygon, type Ctx } from './art';
+import { crackStage, disc, drawDoor, drawFloor, drawGear, drawGoods, drawGround, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, groundPattern, polygon, SHELF_PLACES, type Ctx } from './art';
 import { Camera } from './camera';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, LeverScene, WARM_REACH } from './lamps';
@@ -63,6 +66,18 @@ interface FlyingShell {
   land: number;
 }
 
+/** A monster the dark has taken: it fades within three seconds. */
+interface Ghost {
+  x: number;
+  y: number;
+  id: number;
+  angle: number;
+  age: number;
+}
+const GHOST_SECONDS = 3;
+/** How far light reaches from the machine in the dark era, in tiles. */
+const DARK_REACH = 4;
+
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
 export type Play = (sound: SoundName, at?: Spot, power?: number) => void;
 
@@ -76,7 +91,7 @@ export class Stage {
   private readonly ctx: Ctx;
   private readonly light: HTMLCanvasElement;
   private readonly lit: Ctx;
-  private readonly ground: CanvasPattern | null;
+  private readonly soil: CanvasPattern | null;
   private monsters = new Map<number, MonsterView>();
   private mounts = new Map<number, MountView>();
   private otters = new Map<number, OtterView>();
@@ -86,7 +101,18 @@ export class Stage {
   private wokenBefore = new Set<number>();
   private lampsChanged = 0;
   /** Tiles of the turrets that have a target but no power. */
-  private dark = new Set<number>();
+  private off = new Set<number>();
+  /** 0-1: how far the dark era has closed in. */
+  private gloom = 0;
+  /** 0-1: daylight. */
+  private daylight = 0;
+  private ghosts: Ghost[] = [];
+  /** Tiles driven, at the last frame. */
+  private ground = 0;
+  /** Ids of the devices that work right now. */
+  private working = new Set<number>();
+  private readonly fog: HTMLCanvasElement;
+  private readonly foggy: Ctx;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -96,10 +122,13 @@ export class Stage {
     const ctx = canvas.getContext('2d', { alpha: false });
     this.light = document.createElement('canvas');
     const lit = this.light.getContext('2d', { alpha: false });
-    if (!ctx || !lit) throw new Error('This browser cannot draw a 2D canvas');
+    this.fog = document.createElement('canvas');
+    const foggy = this.fog.getContext('2d');
+    if (!ctx || !lit || !foggy) throw new Error('This browser cannot draw a 2D canvas');
     this.ctx = ctx;
     this.lit = lit;
-    this.ground = groundPattern(ctx);
+    this.foggy = foggy;
+    this.soil = groundPattern(ctx);
   }
 
   /** Starts showing another battle, or another moment of it. */
@@ -112,6 +141,9 @@ export class Stage {
     this.otters.clear();
     this.wallHits.clear();
     this.shells = [];
+    this.ghosts = [];
+    this.ground = session.ground;
+    this.gloom = b.era.dark ? 1 : 0;
     this.scene.settle(b.leverDown);
     this.wokenBefore = new Set(b.leverDown ? Object.keys(board.map.mount).map(Number) : []);
     this.lampsChanged = b.leverDown ? 1000 : 0;
@@ -121,7 +153,7 @@ export class Stage {
     const { deck } = session.board().b;
     this.camera.x = deck.x + deck.size / 2;
     // A little above the middle, clear of the panel below.
-    this.camera.y = deck.y + deck.size / 2 + 0.6;
+    this.camera.y = deck.y + deck.size / 2 + 0.25;
   }
 
   // ---- what happened
@@ -210,7 +242,7 @@ export class Stage {
         case 'monster.died': {
           const m = this.monsters.get(e.id);
           const at = m ? { x: m.x, y: m.y } : { x: e.x + 0.5, y: e.y + 0.5 };
-          const look = lookOf(cfg.raids[0]?.monster ?? '');
+          const look = lookOf(cfg.raids.monster);
           this.fx.death(at.x, at.y, m ? Math.atan2(m.ky, m.kx) : 0, [look.face, look.dark, '#5f564e', look.light]);
           this.monsters.delete(e.id);
           this.play('death', at);
@@ -262,13 +294,59 @@ export class Stage {
           this.fx.dust((e.tile % d.width) + 0.5, Math.floor(e.tile / d.width) + 0.5, 4, 0.35, 0.9, 0.4);
           this.play('built', middle(e.tile));
           break;
-        case 'power.level':
-          this.fx.bigFlash(this.scene.heart.x, this.scene.heart.y, 5, 0.6, 0.8, [255, 140, 50]);
-          this.play('power');
-          break;
         case 'raid.cleared':
+          // The dark takes the monsters of a raid that is still on; its own message says so.
+          if (b.era.dark) break;
           this.play('cleared');
-          this.say(e.reward > 0 ? 'say.cleared' : 'say.clearedLast', { n: e.raid + 1, reward: e.reward });
+          this.say('say.cleared', { n: e.raid + 1 });
+          break;
+        case 'device.made': {
+          const o = b.objects.find((x) => x.id === e.object);
+          if (!o || !objectDef(cfg, o).device?.crewed || session.speed > 3) break;
+          const at = middle(o.tile);
+          this.fx.dust(at.x, at.y, 3, 0.3, 0.9, 0.4, '#8b8398');
+          this.fx.break(at.x, at.y, 2, 0.06, 1.6, ['#4a4f6b', '#8c8272']);
+          this.play('work', at);
+          break;
+        }
+        case 'travel.changed':
+          this.say(`say.${e.phase}`);
+          if (e.phase === 'moving') this.fx.shake(0.35);
+          if (e.phase === 'moving' || e.phase === 'folding') this.play(e.phase === 'moving' ? 'power' : 'leverUp');
+          else this.play(e.phase === 'anchored' ? 'leverDown' : 'leverUp');
+          if (e.phase === 'anchored') {
+            this.fx.shake(0.4);
+            for (const x of [b.deck.x - 0.8, b.deck.x + b.deck.size + 0.8]) for (const y of [b.deck.y - 0.8, b.deck.y + b.deck.size + 0.8]) this.fx.dust(x, y, 9, 0.6, 1.6, 0.6);
+          }
+          break;
+        case 'fuel.empty':
+          this.play('refuse');
+          this.say('say.fuelEmpty', {}, true);
+          break;
+        case 'era.notice':
+          this.play('gear');
+          this.say('say.notice');
+          break;
+        case 'era.warning':
+          this.play('alarm');
+          this.say('say.warning', { hours: cfg.era.warningHours }, true);
+          break;
+        case 'era.dark':
+          this.ghosts = e.swallowed.map((at, i) => ({ x: at.x + 0.5, y: at.y + 0.5, id: i, angle: i * 2.4, age: 0 }));
+          this.say(e.swallowed.length > 0 ? 'say.darkTakes' : 'say.dark', {}, true);
+          this.play('collapse');
+          break;
+        case 'era.short':
+          this.play('refuse');
+          this.say('say.short', {}, true);
+          break;
+        case 'era.lightSoon':
+          this.play('gear');
+          this.say('say.lightSoon', { hours: cfg.era.warningHours });
+          break;
+        case 'era.light':
+          this.play('win');
+          this.say('say.light');
           break;
         case 'run.over':
           this.play(e.result);
@@ -317,6 +395,20 @@ export class Stage {
     this.now += still ? 0 : real;
     this.grid = { width: d.width, height: d.height, blocks: d.sight };
     this.fx.update(dt, still ? 0 : real);
+    const { deck } = b;
+    const passed = session.ground - this.ground;
+    this.ground = session.ground;
+    if (passed !== 0) this.fx.drift(passed, (x, y) => x > deck.x && x < deck.x + deck.size && y > deck.y && y < deck.y + deck.size);
+    if (passed > 0) {
+      // Dust behind the tracks and under the bow.
+      for (const y of [deck.y - 0.1, deck.y + deck.size + 0.1]) if (Math.random() < passed * 2.2) this.fx.dust(deck.x + Math.random() * 1.2, y, 1, 0.5, 0.7, 0.4);
+    }
+    const near = (from: number, to: number): number => (from < to ? Math.min(to, from + real / 2) : Math.max(to, from - real / 2));
+    this.gloom = near(this.gloom, b.era.dark ? 1 : 0);
+    this.daylight = b.era.dark ? 0 : dayShare(session.sky.hour);
+    for (const g of this.ghosts) g.age += still ? 0 : real;
+    this.ghosts = this.ghosts.filter((g) => g.age < GHOST_SECONDS);
+    this.working = new Set(b.objects.filter((o) => objectDef(cfg, o).device && deviceStatus(board, o) === 'working').map((o) => o.id));
     this.scene.refresh(board, this.grid);
     this.scene.update(still ? 0 : real);
     this.leverSounds();
@@ -390,6 +482,9 @@ export class Stage {
       if (o.cost > 0) {
         want = Math.atan2(o.toY - o.y, o.toX - o.x);
         v.walked += dt;
+      } else if (o.device >= 0) {
+        const at = b.objects.find((x) => x.id === o.device);
+        if (at) want = Math.atan2(Math.floor(at.tile / d.width) - o.y, (at.tile % d.width) - o.x);
       } else if (o.job >= 0) {
         const j = b.jobs.find((x) => x.id === o.job);
         if (j) want = Math.atan2(Math.floor(j.tile / d.width) - o.y, (j.tile % d.width) - o.x);
@@ -470,7 +565,7 @@ export class Stage {
     const board = session.board();
     const { camera, ctx, canvas } = this;
     const { aiming } = board.b;
-    this.dark = new Set(Object.keys(aiming).filter((key) => (aiming[key]?.onSince ?? 0) < 0).map(Number));
+    this.off = new Set(Object.keys(aiming).filter((key) => (aiming[key]?.onSince ?? 0) < 0).map(Number));
     camera.width = canvas.width;
     camera.height = canvas.height;
     const [sx, sy] = session.paused ? [0, 0] : this.fx.shakeOffset(camera.scale);
@@ -484,6 +579,8 @@ export class Stage {
     ctx.globalCompositeOperation = 'multiply';
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.light, 0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'source-over';
+    if (this.gloom > 0) this.drawFog(board, sx, sy);
     ctx.globalCompositeOperation = 'lighter';
     this.tiles(ctx, 1, sx, sy);
     this.shine(session, board);
@@ -510,10 +607,11 @@ export class Stage {
     const { b, d, map, cfg, config } = board;
     const halfW = camera.width / camera.scale / 2 + 1;
     const halfH = camera.view / 2 + 1;
-    drawGround(ctx, this.ground, camera.x - halfW, camera.y - halfH, camera.x + halfW, camera.y + halfH);
+    drawGround(ctx, this.soil, camera.x - halfW, camera.y - halfH, camera.x + halfW, camera.y + halfH, this.ground);
     fx.drawMarks(ctx);
 
     const { deck } = b;
+    drawGear(ctx, deck.x, deck.y, deck.size, anchorShare(board), this.ground);
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ctx.fillRect(deck.x - 0.12, deck.y - 0.05, deck.size + 0.3, deck.size + 0.32);
     for (let y = 0; y < deck.size; y++) for (let x = 0; x < deck.size; x++) drawFloor(ctx, deck.x + x, deck.y + y);
@@ -531,17 +629,23 @@ export class Stage {
       const base = map.base[key];
       if (base?.wrecked) drawRubble(ctx, Number(key) % d.width, Math.floor(Number(key) / d.width), Number(key), lookOf(base.def));
     }
-    let stock = b.materials;
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
-      const look = lookOf(o.def);
-      let full = 1;
-      if (look.holds) {
-        full = Math.max(0, Math.min(1, stock / look.holds));
-        stock -= look.holds;
-      }
-      drawObject(ctx, o.tile % d.width, Math.floor(o.tile / d.width), o.turned ? def.h : def.w, o.turned ? def.w : def.h, look, full);
+      const { device } = def;
+      drawObject(ctx, o.tile % d.width, Math.floor(o.tile / d.width), o.turned ? def.h : def.w, o.turned ? def.w : def.h, lookOf(o.def), {
+        filled: def.rackVolume > 0 ? shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume) : [],
+        works: this.working.has(o.id),
+        now: this.now,
+        tray: device ? trayVolume(cfg, device, o) / device.outVolume : 0,
+        item: o.makes,
+      });
     }
+    // Goods that lie on the bare floor, and those brought to a site.
+    for (const key of Object.keys(b.stock)) {
+      const tile = Number(key);
+      if (!rackAt(board, tile)) this.heap(board, tile, b.stock[key]);
+    }
+    for (const j of b.jobs) this.heap(board, j.tile, j.got);
     for (const key of Object.keys(map.base)) {
       const base = map.base[key];
       if (!base || base.wrecked) continue;
@@ -556,34 +660,45 @@ export class Stage {
         drawDoor(ctx, x, y, lookOf(base.def), tile, stage, base.door?.open === true, upright, base.door?.locked === true);
       } else drawWall(ctx, x, y, lookOf(base.def), tile, stage);
     }
-    const rocks: [number, number, number, string][] = [];
-    for (const key of Object.keys(b.terrain)) {
-      const tile = Number(key);
-      const x = tile % d.width;
-      const y = Math.floor(tile / d.width);
-      if (this.visible(x, y, 2)) rocks.push([x, y, tile, b.terrain[key] as string]);
+    // The rocks lie where whole tiles put them; between two tiles the ground is already on its way.
+    const driven = Math.floor(b.travel.gone / 1000);
+    const ahead = driven - this.ground;
+    const rocks: [number, number, number][] = [];
+    for (let y = Math.max(0, Math.floor(camera.y - halfH - 1)); y < Math.min(d.height, camera.y + halfH + 1); y++) {
+      for (let x = Math.max(0, Math.floor(camera.x - halfW - 2)); x < Math.min(d.width, camera.x + halfW + 2); x++) {
+        // The same rock keeps its shape while it passes.
+        if (d.rock[y * d.width + x] === 1) rocks.push([x + ahead, y, (x + driven) * 1009 + y]);
+      }
     }
     for (const [x, y] of rocks) drawRockShadow(ctx, x, y);
-    for (const [x, y, tile, def] of rocks) drawRock(ctx, x, y, tile, lookOf(def));
+    for (const [x, y, seed] of rocks) drawRock(ctx, x, y, seed, lookOf(cfg.rocks.def));
 
     b.otters.forEach((o, i) => {
       const at = session.spot('otter', o.id);
       if (!at) return;
       const v = this.otterView(o.id);
-      const working = o.job >= 0 && o.cost === 0;
+      const working = (o.job >= 0 || o.device >= 0) && o.cost === 0;
       const bob = o.cost > 0 ? 0.035 * Math.sin(v.walked * 19) : working || o.swapping > 0 ? 0.03 * Math.sin(this.now * 17 + i) : 0;
-      const bed = o.resting > 0 ? b.objects.find((x) => objectDef(cfg, x).bed && d.objectOn[o.y * d.width + o.x] === x.id) : undefined;
+      const lying = o.resting > 0 || o.asleep;
+      const bed = lying ? b.objects.find((x) => objectDef(cfg, x).bed && d.objectOn[o.y * d.width + o.x] === x.id) : undefined;
       drawOtter(ctx, at.x + 0.5, at.y + 0.5, {
         angle: bed ? (bed.turned ? Math.PI : -Math.PI / 2) : v.angle,
         gear: o.outfit === 'gear',
         down: o.down,
-        asleep: o.resting > 0,
+        asleep: lying,
         bob,
         kick: v.kick,
         hurt: v.hurt,
         scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string,
+        load: o.carry ? { item: o.carry.item, share: (o.carry.amount * (cfg.items[o.carry.item]?.volume ?? 1)) / cfg.goods.carryVolume } : null,
       });
     });
+    for (const g of this.ghosts) {
+      const left = 1 - g.age / GHOST_SECONDS;
+      ctx.globalAlpha = left;
+      drawMonster(ctx, g.x, g.y, g.id, g.angle, 0.6 + 0.4 * left, 0, lookOf(cfg.raids.monster));
+      ctx.globalAlpha = 1;
+    }
     for (const m of b.monsters) {
       const v = this.monsters.get(m.id);
       if (v && this.visible(v.x, v.y, 1)) drawMonster(ctx, v.x, v.y, m.id, v.angle, 1, this.fx.calmFlash ? v.flash * 0.35 : v.flash, lookOf(m.def));
@@ -603,6 +718,49 @@ export class Stage {
     fx.drawLit(ctx);
   }
 
+  /** Goods on a tile: a heap for each item. */
+  private heap(board: Board, tile: number, goods: Goods | undefined): void {
+    if (!goods) return;
+    const { d, cfg } = board;
+    const items = Object.keys(goods);
+    items.forEach((item, i) => {
+      const share = Math.min(1, ((goods[item] ?? 0) * (cfg.items[item]?.volume ?? 1)) / cfg.goods.floorVolume);
+      const off = items.length > 1 ? 0.2 * Math.cos((i / items.length) * TAU) : 0;
+      const up = items.length > 1 ? 0.2 * Math.sin((i / items.length) * TAU) : 0;
+      drawGoods(this.ctx, (tile % d.width) + 0.5 + off, Math.floor(tile / d.width) + 0.5 + up, item, share, tile + i);
+    });
+  }
+
+  /** The dark era: a matte grey that eats the light a few tiles from the machine. */
+  private drawFog(board: Board, sx: number, sy: number): void {
+    const { fog, foggy, light, canvas, ctx } = this;
+    if (fog.width !== light.width || fog.height !== light.height) {
+      fog.width = light.width;
+      fog.height = light.height;
+    }
+    foggy.setTransform(1, 0, 0, 1, 0, 0);
+    foggy.clearRect(0, 0, fog.width, fog.height);
+    this.tiles(foggy, fog.width / canvas.width, sx, sy);
+    const { x, y, size } = board.b.deck;
+    const far = 60;
+    const steps = 12;
+    let before = 0;
+    for (let i = 0; i < steps; i++) {
+      const at = ((i + 1) / steps) ** 1.4 * this.gloom;
+      const out = 0.4 + ((DARK_REACH - 0.4) * i) / (steps - 1);
+      foggy.globalAlpha = (at - before) / Math.max(1e-6, 1 - before);
+      before = at;
+      foggy.fillStyle = mix([22, 25, 30], [13, 15, 19], i / (steps - 1));
+      foggy.beginPath();
+      foggy.rect(x - far, y - far, size + 2 * far, size + 2 * far);
+      foggy.roundRect(x - out, y - out, size + 2 * out, size + 2 * out, out + 0.6);
+      foggy.fill('evenodd');
+    }
+    foggy.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(fog, 0, 0, canvas.width, canvas.height);
+  }
+
   private drawLight(board: Board, sx: number, sy: number): void {
     const { camera, light, lit, scene, fx, grid } = this;
     const factor = Math.min(1, LIGHT_WIDTH / camera.width);
@@ -616,7 +774,9 @@ export class Stage {
     lit.setTransform(1, 0, 0, 1, 0, 0);
     lit.globalCompositeOperation = 'source-over';
     lit.globalAlpha = 1;
-    lit.fillStyle = mix([25, 27, 36], [5, 6, 10], k);
+    // Outside: day, night, or the last light around the machine in the dark era; a fight dims all of it.
+    const calm = blend(blend([25, 27, 36], [158, 150, 136], this.daylight), [92, 86, 78], this.gloom);
+    lit.fillStyle = mix(calm, blend([5, 6, 10], [44, 42, 42], this.daylight), k);
     lit.fillRect(0, 0, w, h);
     this.tiles(lit, factor, sx, sy);
     const { deck } = board.b;
@@ -634,7 +794,7 @@ export class Stage {
       if (cold > 0) pool(lit, l.cold, l.x, l.y, COLD_REACH, [98, 124, 156], 0.25 * cold);
     }
     lit.restore();
-    for (const g of glows(board)) pool(lit, lightRound(grid, g.x, g.y, g.reach, 40, -1, 1), g.x, g.y, g.reach, g.color, g.strength);
+    for (const g of glows(board, this.working)) pool(lit, lightRound(grid, g.x, g.y, g.reach, 40, -1, 1), g.x, g.y, g.reach, g.color, g.strength);
     const { heart } = scene;
     const pulse = 1 + 0.08 * Math.sin(this.now * 2.3);
     pool(lit, null, heart.x, heart.y, 2.6 + 0.9 * k, [255, 132, 44], (0.4 + 0.45 * k) * pulse);
@@ -683,7 +843,7 @@ export class Stage {
       // A gun that fires at what others see has no searchlight of its own.
       if (!mount || mount.wrecked || cfg.weapons[mount.def]?.fire !== 'line') continue;
       const tile = Number(key);
-      if (this.dark.has(tile)) continue;
+      if (this.off.has(tile)) continue;
       const v = this.mountView(tile);
       const strike = v.kick > 0.6 && this.scene.beam(tile, true) < 1 ? 1 : this.scene.beam(tile, this.fx.calmFlash);
       if (strike <= 0 || Number.isNaN(v.angle)) continue;
@@ -734,7 +894,7 @@ export class Stage {
     ctx.globalAlpha = 1;
 
     // Things with a light of their own, in any light around them.
-    for (const g of glows(board)) pool(ctx, null, g.x, g.y, g.reach * 0.6, g.color, g.strength * 0.7);
+    for (const g of glows(board, this.working)) pool(ctx, null, g.x, g.y, g.reach * 0.6, g.color, g.strength * 0.7);
 
     // The heart burns.
     const { heart } = scene;
@@ -757,7 +917,7 @@ export class Stage {
       const tile = Number(key);
       const awake = scene.awake(tile);
       if (awake <= 0) continue;
-      const dark = this.dark.has(tile);
+      const dark = this.off.has(tile);
       const v = this.mountView(tile);
       const x = (tile % d.width) + 0.5;
       const y = Math.floor(tile / d.width) + 0.5;
@@ -791,7 +951,7 @@ export class Stage {
     ctx.lineCap = 'butt';
     for (const line of scene.lines) {
       // Only the standby trickle reaches a turret that is off.
-      const bright = this.dark.has(line.tile) ? 0.4 : 1;
+      const bright = this.off.has(line.tile) ? 0.4 : 1;
       const filled = scene.current(line);
       if (filled <= 0) continue;
       const count = line.points.length / 2;
@@ -870,12 +1030,37 @@ interface Glow {
   strength: number;
 }
 
-/** The furniture that shines by itself. */
-function glows(board: Board): Glow[] {
+/** Daylight at an hour of the day: up between five and seven, down between eighteen and twenty. */
+function dayShare(hour: number): number {
+  const k = Math.max(0, Math.min(1, (hour - 5) / 2, (20 - hour) / 2));
+  return k * k * (3 - 2 * k);
+}
+
+/** 1 = the anchors hold, 0 = folded away. */
+function anchorShare({ b, cfg, config }: Board): number {
+  const { phase, left } = b.travel;
+  if (phase === 'folding') return Math.min(1, left / (cfg.travel.foldSeconds * config.tickRate));
+  if (phase === 'lowering') return Math.max(0, 1 - left / (cfg.travel.lowerSeconds * config.tickRate));
+  return phase === 'anchored' ? 1 : 0;
+}
+
+/** The item in each filled place of a rack: each item gets its share, and the smallest amount still shows. */
+function shelfPlaces(board: Board, goods: Goods | undefined, holds: number): string[] {
+  if (!goods) return [];
+  const places = SHELF_PLACES.length;
+  const parts = Object.keys(board.cfg.items)
+    .filter((item) => (goods[item] ?? 0) > 0)
+    .map((item) => ({ item, count: Math.max(1, Math.round((places * (goods[item] ?? 0) * (board.cfg.items[item]?.volume ?? 1)) / holds)) }));
+  while (parts.reduce((sum, p) => sum + p.count, 0) > places) parts.reduce((most, p) => (p.count > most.count ? p : most)).count--;
+  return parts.flatMap((p) => Array<string>(p.count).fill(p.item));
+}
+
+/** The devices that shine while they work. */
+function glows(board: Board, working: ReadonlySet<number>): Glow[] {
   const { b, d, cfg } = board;
   return b.objects.flatMap((o) => {
     const { glow } = lookOf(o.def);
-    if (!glow) return [];
+    if (!glow || !working.has(o.id)) return [];
     const def = objectDef(cfg, o);
     const [w, h] = o.turned ? [def.h, def.w] : [def.w, def.h];
     return [{ x: (o.tile % d.width) + w / 2, y: Math.floor(o.tile / d.width) + h / 2, ...glow }];
@@ -913,6 +1098,10 @@ function turn(from: number, to: number, step: number): number {
 }
 
 type Rgb = readonly [number, number, number];
+
+function blend(a: Rgb, b: Rgb, k: number): Rgb {
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
 
 function mix(a: Rgb, b: Rgb, k: number): string {
   const at = (i: 0 | 1 | 2): number => Math.round(a[i] + (b[i] - a[i]) * k);

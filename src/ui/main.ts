@@ -1,15 +1,24 @@
-/** The first playable: ties the battle, the picture, the sound, the panels and the mouse together. */
+/** Build 1: ties the run, the picture, the sound, the panels and the mouse together. */
 import { Controls } from './controls';
 import { byId, Hud } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { Overlay } from './overlay';
-import { parseRecord, Session, type RecordFile } from './session';
+import type { StartId } from '../config';
+import { hashWorld } from '../core';
+import type { GameCommand, GameEvent } from '../sim/types';
+import { parseRecord, parseSlot, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Sound } from './sound';
 import { Stage } from './stage';
+import { clockText } from './words';
 
 /** How far the mouse moves before a press becomes a drag, in pixels. */
 const DRAG = 6;
+const SLOT = 'night-machine-save';
+/** The four speeds, by number key. */
+const SPEEDS = [1, 3, 6, 12];
+/** Seconds between two looks of the panels at the state. */
+const PANELS = 0.08;
 
 const options = loadOptions();
 const sound = new Sound();
@@ -25,30 +34,83 @@ const refuse = (reason: string): void => {
 const stage = new Stage(canvas, (name, at, power) => sound.play(name, at, power), say);
 const controls = new Controls(refuse, () => sound.play('click'));
 const overlay = new Overlay();
-const hud = new Hud(controls, { again: () => begin(newSeed()), same: () => begin(session.seed), save: saveRecord });
+const hud = new Hud(
+  controls,
+  {
+    again: () => begin({ seed: newSeed(), start: 'beginning' }),
+    same: () => begin({ seed: session.seed, start: session.start }),
+    save: saveRecord,
+    goOn: () => {
+      hud.survived = false;
+      session.paused = false;
+    },
+    title: () => showTitle(),
+  },
+  () => sound.play('click'),
+);
 const mouse = { x: 0, y: 0, over: false };
 /** While the start page is up the base is only looked at. */
 let started = false;
-let session = new Session(seedFromAddress() ?? newSeed());
+let session = new Session({ seed: seedFromAddress() ?? newSeed(), start: 'beginning' });
 
 function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
 
-/** `#seed=123` after the file name starts that battle. */
+/** `#seed=123` after the file name starts that run; `#dev` opens the developer mode (debug commands from the console). */
 function seedFromAddress(): number | null {
   const found = /[#&]seed=(\d{1,10})(?:&|$)/.exec(location.hash);
   const seed = found ? Number(found[1]) : -1;
   return seed >= 0 && seed < 2 ** 32 ? seed : null;
 }
 
-function begin(from: number | RecordFile): void {
+function begin(from: NewRun | RecordFile | SlotFile): void {
   session = new Session(from);
+  hud.survived = false;
+  hud.guideOpen = 'start' in from;
+  hud.eraOpen = false;
   controls.reset();
   stage.settle(session);
   stage.centre(session);
   closeMenu();
   if (session.playback) say('say.replay');
+}
+
+// ---- the save slot
+
+/** Keeps the run in the browser. False when the browser refuses. */
+function saveRun(): boolean {
+  if (session.playback || session.ended) return false;
+  try {
+    localStorage.setItem(SLOT, JSON.stringify(session.slot()));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function loadRun(): SlotFile | null {
+  try {
+    return parseSlot(localStorage.getItem(SLOT));
+  } catch {
+    return null;
+  }
+}
+
+/** What "continue" would open. */
+let slot: SlotFile | null = null;
+
+function showTitle(): void {
+  started = false;
+  closeMenu();
+  slot = loadRun();
+  byId('goOn').hidden = slot === null;
+  if (slot) {
+    const { sky } = new Session(slot);
+    byId('goOnAbout').textContent = t('intro.goOnAbout', { day: sky.day, clock: clockText(sky.hour) });
+  }
+  byId('intro').hidden = false;
+  byId('hud').inert = true;
 }
 
 // ---- records
@@ -64,9 +126,9 @@ function saveRecord(): void {
 }
 
 async function openRecord(file: File): Promise<void> {
-  const record = parseRecord(await file.text(), session.sim);
+  const record = parseRecord(await file.text());
   if (!record) return say('say.badRecord', {}, true);
-  start();
+  open();
   begin(record);
 }
 
@@ -81,12 +143,11 @@ function applyOptions(): void {
   byId('calmFlash').classList.toggle('on', options.calmFlash);
   byId('noShake').classList.toggle('on', options.noShake);
   byId<HTMLInputElement>('volume').value = String(Math.round(options.volume * 100));
-  byId('mute').textContent = t(options.muted ? 'bar.unmute' : 'bar.mute');
   byId('mute').classList.toggle('on', options.muted);
   saveOptions(options);
 }
 
-function start(): void {
+function open(): void {
   started = true;
   byId('intro').hidden = true;
   byId('hud').inert = false;
@@ -103,18 +164,15 @@ function on(id: string, act: () => void): void {
 const switchLanguage = (): void => {
   options.lang = lang() === 'ko' ? 'en' : 'ko';
   applyOptions();
-  forgetRestart();
+  if (!started) showTitle();
 };
-/** The first click on "New battle" only asks. */
-let sure = false;
-const forgetRestart = (): void => {
-  sure = false;
-  byId('restart').textContent = t('menu.restart');
-  byId('restart').classList.remove('on');
-};
-const closeMenu = (): void => {
+function closeMenu(): void {
   byId('menu').hidden = true;
-  forgetRestart();
+}
+/** The two ways to start, from the title. */
+const startNew = (start: StartId): void => {
+  open();
+  begin({ seed: seedFromAddress() ?? newSeed(), start });
 };
 const pullLever = (): void => {
   const b = session.board().b;
@@ -126,7 +184,29 @@ const togglePause = (): void => {
   session.paused = !session.paused;
 };
 
-on('start', start);
+on('start', () => startNew('beginning'));
+on('startLast', () => startNew('lastDay'));
+on('goOn', () => {
+  if (!slot) return;
+  open();
+  begin(slot);
+});
+on('saveNow', () => say(saveRun() ? 'say.saved' : 'say.notSaved'));
+on('toTitle', () => {
+  // Nothing is lost on the way to the title.
+  saveRun();
+  showTitle();
+});
+on('showGuide', () => {
+  hud.guideOpen = true;
+  closeMenu();
+});
+on('era', () => (hud.eraOpen = !hud.eraOpen));
+on('drive', () => {
+  const { phase } = session.board().b.travel;
+  session.send({ type: 'travel.set', moving: phase === 'anchored' || phase === 'lowering' });
+});
+on('fillUp', () => session.send({ type: 'fuel.fill', on: !session.board().b.fuel.ordered }));
 on('introLanguage', switchLanguage);
 on('language', switchLanguage);
 on('pause', togglePause);
@@ -156,21 +236,11 @@ byId<HTMLInputElement>('file').addEventListener('change', () => {
   input.value = '';
   if (file) void openRecord(file);
 });
-on('restart', () => {
-  // A battle that is going on is not thrown away by one stray click.
-  const running = !session.playback && !session.ended && session.world.clock.tick > 0;
-  if (running && !sure) {
-    sure = true;
-    byId('restart').textContent = t('menu.restartSure');
-    byId('restart').classList.add('on');
-  } else begin(newSeed());
-});
-on('leaveReplay', () => begin(newSeed()));
+on('leaveReplay', () => showTitle());
 on('nextRaid', () => {
   session.skipToNextRaid();
   stage.settle(session);
 });
-on('callRaid', () => session.send({ type: 'raid.call' }));
 on('inside', () => session.send({ type: 'crew.stance', stance: 'inside' }));
 on('post', () => session.send({ type: 'crew.stance', stance: 'post' }));
 byId('lever').addEventListener('click', pullLever);
@@ -184,7 +254,6 @@ for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
 
 addEventListener('keydown', (e) => {
   if (!started) {
-    if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) start();
     return;
   }
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -196,7 +265,8 @@ addEventListener('keydown', (e) => {
     case 'Digit1':
     case 'Digit2':
     case 'Digit3':
-      session.speed = Number(e.code.slice(5));
+    case 'Digit4':
+      session.speed = SPEEDS[Number(e.code.slice(5)) - 1] ?? 1;
       session.paused = false;
       break;
     case 'KeyL':
@@ -308,7 +378,18 @@ function fit(): void {
 
 document.addEventListener('visibilitychange', () => sound.sleep(document.hidden));
 
+/** What the run itself asks of the screen, beyond the picture. */
+function react(type: GameEvent['type'], survived: number): void {
+  if (session.playback) return;
+  if (type === 'day.dawn') say(saveRun() ? 'say.savedDawn' : 'say.notSaved');
+  if (type === 'era.light' && survived === 1) {
+    hud.survived = true;
+    session.paused = true;
+  }
+}
+
 let last = performance.now();
+let looked = 0;
 function frame(now: number): void {
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
@@ -316,7 +397,10 @@ function frame(now: number): void {
   hud.fit();
   const events = started ? session.frame(real) : [];
   stage.handle(events, session);
-  for (const e of events) if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
+  for (const e of events) {
+    if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
+    react(e.type, e.type === 'era.light' ? e.survived : 0);
+  }
   const { b } = session.board();
   stage.camera.keepNear(b.deck.x + b.deck.size / 2, b.deck.y + b.deck.size / 2, 26);
   controls.follow(session.board());
@@ -324,9 +408,16 @@ function frame(now: number): void {
   stage.draw(session);
   overlay.draw(stage, session, controls, hud.textBottom * pixelRatio());
   hud.single(overlay.arrowBelowText);
-  hud.update(session, mouse);
+  if (now - looked >= 1000 * PANELS || events.length > 0) {
+    looked = now;
+    hud.update(session, mouse);
+  }
   sound.ear = { x: stage.camera.x, half: canvas.width / stage.camera.scale / 2 };
-  sound.follow(stage.scene.combat, b.raid !== null && !b.leverDown, session.paused);
+  // The alarm wails for a raid until the lever is down, and before the dark until the machine leaves.
+  const { sky } = session;
+  const leaving = b.travel.phase === 'moving' || b.travel.phase === 'folding';
+  const warned = !sky.dark && sky.toDark <= session.sim.config.battle.era.warningHours * session.hourTicks && !leaving;
+  sound.follow(Math.max(stage.scene.combat, leaving ? 0.45 : 0), (b.raid !== null && !b.leverDown) || (b.raid === null && warned), session.paused || !started);
   requestAnimationFrame(frame);
 }
 
@@ -334,6 +425,7 @@ fit();
 applyOptions();
 stage.settle(session);
 stage.centre(session);
+showTitle();
 requestAnimationFrame(frame);
 
 /** Read-only window for the browser test (tools/browser-check.mjs): where a tile is on screen, and the state. */
@@ -343,4 +435,7 @@ requestAnimationFrame(frame);
     return { x: stage.camera.screenX(x) / k, y: stage.camera.screenY(y) / k };
   },
   world: () => structuredClone(session.world),
+  hash: () => hashWorld(session.world),
+  // Debug commands work only in the developer mode.
+  ...(/[#&]dev(?:&|$)/.test(location.hash) ? { send: (command: GameCommand) => session.send(command) } : {}),
 };

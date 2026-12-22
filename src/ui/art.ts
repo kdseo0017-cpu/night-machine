@@ -1,6 +1,7 @@
 /** Shapes. Everything is drawn in tile units: the caller has scaled the canvas so that 1 is one tile. */
 import { scatter } from './noise';
-import { lookOf, type Look } from './looks';
+import { itemLook, lookOf, type Look } from './looks';
+
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -121,8 +122,13 @@ export function groundPattern(ctx: Ctx): CanvasPattern | null {
 }
 
 /** Fills the part of the world on screen with ground. */
-export function drawGround(ctx: Ctx, pattern: CanvasPattern | null, x0: number, y0: number, x1: number, y1: number): void {
+export function drawGround(ctx: Ctx, pattern: CanvasPattern | null, x0: number, y0: number, x1: number, y1: number, gone: number): void {
   ctx.save();
+  // `gone` = tiles the ground has passed toward smaller x.
+  const past = gone % GROUND_SIDE;
+  ctx.translate(-past, 0);
+  x0 += past;
+  x1 += past;
   ctx.scale(1 / GROUND_PX, 1 / GROUND_PX);
   ctx.fillStyle = pattern ?? '#756a5c';
   ctx.fillRect(x0 * GROUND_PX, y0 * GROUND_PX, (x1 - x0) * GROUND_PX, (y1 - y0) * GROUND_PX);
@@ -320,8 +326,20 @@ export function drawMount(ctx: Ctx, x: number, y: number, look: Look, angle: num
   ctx.restore();
 }
 
-/** Furniture, racks, steps and the heart. w and h are its size on the deck after turning; `full` 0-1 is what a shelf holds. */
-export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, full = 1): void {
+/** What a shelf or a device shows of its state. */
+export interface ObjectPose {
+  /** Shelves: the item in each of the places that are filled, in order. */
+  filled?: readonly string[];
+  /** Devices: works right now, and the picture's own time for its movement. */
+  works?: boolean;
+  now?: number;
+  /** Devices: share of the tray that is full, and what is in it. */
+  tray?: number;
+  item?: string;
+}
+
+/** Furniture, racks, steps, devices and the heart. w and h are its size on the deck after turning. */
+export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, pose: ObjectPose = {}): void {
   const p = 0.06;
   switch (look.shape) {
     case 'step': {
@@ -350,7 +368,7 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
       return;
     }
     case 'shelf': {
-      drawShelf(ctx, x, y, w, h, look, full);
+      drawShelf(ctx, x, y, w, h, look, pose.filled ?? []);
       return;
     }
     case 'heart': {
@@ -391,62 +409,166 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
       else ctx.fillRect(x + 0.7, y + 0.14, 0.14, 0.72);
       return;
     }
-    case 'stove': {
-      shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
-      block(ctx, x + p, y + p, w - 2 * p, h - 2 * p, look.face, look.light, look.dark, 0.1);
-      ctx.fillStyle = '#2a1713';
-      disc(ctx, x + 0.5, y + 0.5, 0.27);
-      ctx.fill();
-      ctx.fillStyle = look.accent;
-      disc(ctx, x + 0.5, y + 0.5, 0.15);
-      ctx.fill();
+    case 'drill':
+    case 'furnace':
+    case 'scoop': {
+      drawDevice(ctx, x, y, w, h, look, pose);
       return;
     }
     default: {
       shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
       block(ctx, x + p, y + p, w - 2 * p, h - 2 * p, look.face, look.light, look.dark);
       ctx.fillStyle = look.accent;
-      if (look.shape === 'bench') {
-        round(ctx, x + 0.2, y + 0.25, 0.32, 0.18, 0.04);
-        ctx.fill();
-        ctx.fillRect(x + w - 0.36, y + h - 0.6, 0.1, 0.36);
-        ctx.fillStyle = look.dark;
-        ctx.fillRect(x + w - 0.45, y + h - 0.66, 0.28, 0.1);
-      } else {
-        round(ctx, x + 0.2, y + 0.2, 0.42, 0.3, 0.05);
-        ctx.fill();
-        ctx.fillStyle = look.dark;
-        disc(ctx, x + w - 0.33, y + h - 0.36, 0.12);
-        ctx.fill();
-        ctx.fillStyle = '#9ff0c0';
-        disc(ctx, x + w - 0.33, y + h - 0.36, 0.07);
-        ctx.fill();
-      }
+      round(ctx, x + 0.2, y + 0.2, 0.42, 0.3, 0.05);
+      ctx.fill();
     }
   }
 }
 
-/** Where the goods of a shelf stand, in tiles from its top-left corner, in the order they are filled. */
-const SHELF_PLACES = [0.18, 0.57].flatMap((py) => [0.11, 0.375, 0.64].map((px) => [px, py] as const));
+/** A device: its body, the part that moves while it works, and a tray that shows what waits to be fetched. */
+function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, pose: ObjectPose): void {
+  const p = 0.05;
+  const time = pose.now ?? 0;
+  const shake = pose.works && look.shape === 'drill' ? 0.012 * Math.sin(time * 61) : 0;
+  shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
+  block(ctx, x + p + shake, y + p, w - 2 * p, h - 2 * p, look.face, look.light, look.dark, 0.09);
+  const cx = x + 0.5;
+  const cy = y + 0.5;
+  if (look.shape === 'drill') {
+    // The shaft in its collar: three blades that turn while it digs.
+    ctx.fillStyle = '#1b1510';
+    disc(ctx, cx, cy, 0.36);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(pose.works ? time * 9 : 0.4);
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate(TAU / 3);
+      ctx.fillStyle = look.accent;
+      polygon(ctx, [0, -0.07, 0.31, -0.13, 0.33, 0.03, 0, 0.09]);
+      ctx.fill();
+      ctx.fillStyle = '#7d8890';
+      polygon(ctx, [0.05, 0.05, 0.33, 0.03, 0.28, 0.13]);
+      ctx.fill();
+    }
+    ctx.fillStyle = look.dark;
+    disc(ctx, 0, 0, 0.1);
+    ctx.fill();
+    ctx.restore();
+  } else if (look.shape === 'furnace') {
+    ctx.fillStyle = look.dark;
+    round(ctx, x + 0.2, y + 0.18, 0.6, 0.52, 0.16);
+    ctx.fill();
+    const heat = pose.works ? 0.75 + 0.25 * Math.sin(time * 7.3) : 0.12;
+    ctx.globalAlpha = heat;
+    ctx.fillStyle = look.accent;
+    round(ctx, x + 0.27, y + 0.25, 0.46, 0.38, 0.12);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = look.dark;
+    for (const k of [0.38, 0.5, 0.62]) ctx.fillRect(x + k - 0.02, y + 0.24, 0.04, 0.4);
+  } else {
+    // A roller with teeth, turning as the ground passes.
+    ctx.fillStyle = '#1c2623';
+    round(ctx, x + 0.14, y + 0.14, 0.72, 0.42, 0.08);
+    ctx.fill();
+    const roll = pose.works ? (time * 1.8) % 0.18 : 0;
+    ctx.fillStyle = look.accent;
+    for (let k = roll; k < 0.68; k += 0.18) ctx.fillRect(x + 0.16 + k, y + 0.17, 0.07, 0.36);
+  }
+  // The tray: fills from left to right.
+  const wide = w >= h;
+  const tx = wide && w > 1 ? x + 1.14 : x + 0.16;
+  const ty = wide && w > 1 ? y + 0.22 : h > 1 ? y + 1.2 : y + 0.64;
+  const tw = 0.68;
+  const th = h > 1 || w > 1 ? 0.5 : 0.2;
+  ctx.fillStyle = '#17140f';
+  ctx.fillRect(tx, ty, tw, th);
+  const tray = Math.max(0, Math.min(1, pose.tray ?? 0));
+  if (tray > 0 && pose.item) {
+    const item = itemLook(pose.item);
+    ctx.fillStyle = item.face;
+    ctx.fillRect(tx + 0.03, ty + 0.03, (tw - 0.06) * tray, th - 0.06);
+    ctx.fillStyle = item.light;
+    ctx.fillRect(tx + 0.03, ty + 0.03, (tw - 0.06) * tray, 0.05);
+  }
+}
 
-/** An open frame with two boards of goods. One that shines has frosted panes instead of crates, lit from inside. */
-function drawShelf(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, full: number): void {
+/** A few lumps or bars of one item. `amount` 0-1 = how large the heap is. */
+export function drawGoods(ctx: Ctx, x: number, y: number, item: string, amount: number, seed: number): void {
+  const look = itemLook(item);
+  const rand = scatter(seed * 17 + 5);
+  const count = 1 + Math.round(5 * amount);
+  for (let i = 0; i < count; i++) {
+    const r = 0.1 + 0.05 * rand();
+    const a = rand() * TAU;
+    const far = i === 0 ? 0 : 0.1 + 0.13 * rand();
+    const cx = x + Math.cos(a) * far;
+    const cy = y + Math.sin(a) * far * 0.8;
+    ctx.fillStyle = look.dark;
+    polygon(ctx, [cx - r, cy + r * 0.2, cx - r * 0.5, cy - r * 0.8, cx + r * 0.6, cy - r * 0.8, cx + r, cy + r * 0.1, cx + r * 0.4, cy + r * 0.9, cx - r * 0.6, cy + r * 0.8]);
+    ctx.fill();
+    ctx.fillStyle = look.face;
+    polygon(ctx, [cx - r * 0.8, cy, cx - r * 0.4, cy - r * 0.7, cx + r * 0.5, cy - r * 0.7, cx + r * 0.8, cy, cx, cy + r * 0.5]);
+    ctx.fill();
+    ctx.fillStyle = look.light;
+    polygon(ctx, [cx - r * 0.5, cy - r * 0.2, cx - r * 0.3, cy - r * 0.62, cx + r * 0.3, cy - r * 0.62, cx, cy - r * 0.2]);
+    ctx.fill();
+  }
+}
+
+/**
+ * The running gear, below the deck: two tracks along its long sides, and an anchor at each corner. `anchor` 1 = the
+ * anchors are in the ground, 0 = folded away; `gone` = tiles driven, which turns the tracks.
+ */
+export function drawGear(ctx: Ctx, x: number, y: number, size: number, anchor: number, gone: number): void {
+  for (const ty of [y - 0.42, y + size - 0.1]) {
+    ctx.fillStyle = '#23272c';
+    round(ctx, x + 0.3, ty, size - 0.6, 0.52, 0.2);
+    ctx.fill();
+    ctx.fillStyle = '#4a525a';
+    const step = 0.5;
+    for (let k = step - ((gone % step) + step) % step; k < size - 0.7; k += step) ctx.fillRect(x + 0.32 + k, ty + 0.05, 0.2, 0.42);
+  }
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    const cx = sx < 0 ? x : x + size;
+    const cy = sy < 0 ? y : y + size;
+    const out = 0.15 + 0.75 * anchor;
+    ctx.strokeStyle = '#15181b';
+    ctx.lineWidth = 0.34;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + sx * out, cy + sy * out);
+    ctx.stroke();
+    ctx.strokeStyle = '#8b6a3a';
+    ctx.lineWidth = 0.2;
+    ctx.stroke();
+    if (anchor <= 0.05) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    disc(ctx, cx + sx * out + 0.05, cy + sy * out + 0.08, 0.3 * anchor);
+    ctx.fill();
+    ctx.fillStyle = '#3b424a';
+    disc(ctx, cx + sx * out, cy + sy * out, 0.28 * anchor);
+    ctx.fill();
+    ctx.fillStyle = '#c99a4e';
+    disc(ctx, cx + sx * out, cy + sy * out, 0.13 * anchor);
+    ctx.fill();
+  }
+}
+
+/** Where the goods of a shelf stand, in tiles from its top-left corner, in the order they are filled. */
+export const SHELF_PLACES = [0.18, 0.57].flatMap((py) => [0.11, 0.375, 0.64].map((px) => [px, py] as const));
+
+/** An open frame with two boards of goods, each place in the colour of what lies there. */
+function drawShelf(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, filled: readonly string[]): void {
   shadow(ctx, x + 0.06, y + 0.08, w - 0.12, h - 0.16);
   block(ctx, x + 0.06, y + 0.08, w - 0.12, h - 0.16, look.dark, look.light, look.dark, 0.06);
   ctx.fillStyle = look.face;
   for (const py of [0.08, 0.47, 0.84]) ctx.fillRect(x + 0.06, y + py * h, w - 0.12, 0.08);
-  const shown = Math.ceil(full * SHELF_PLACES.length - 1e-9);
-  SHELF_PLACES.slice(0, shown).forEach(([px, py], i) => {
-    const size = 0.25;
-    if (look.glow) {
-      ctx.fillStyle = look.accent;
-      round(ctx, x + px * w, y + py * h, size, size, 0.04);
-      ctx.fill();
-      return;
-    }
-    block(ctx, x + px * w, y + py * h, size, size, i % 3 === 1 ? look.face : look.accent, look.light, look.dark, 0.035);
-    ctx.fillStyle = look.dark;
-    ctx.fillRect(x + px * w + size * 0.42, y + py * h + 0.03, 0.03, size - 0.06);
+  SHELF_PLACES.slice(0, filled.length).forEach(([px, py], i) => {
+    const item = itemLook(filled[i] as string);
+    block(ctx, x + px * w, y + py * h, 0.26, 0.26, item.face, item.light, item.dark, 0.045);
   });
 }
 
@@ -463,6 +585,8 @@ export interface OtterPose {
   /** 0-1: just hurt. */
   hurt: number;
   scarf: string;
+  /** What it carries, and how much of a full load that is, 0-1. */
+  load: { item: string; share: number } | null;
 }
 
 /** An otter from above: a round body with a tail, a head and a scarf in its own colour. */
@@ -533,6 +657,13 @@ export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void
     ctx.fill();
     disc(ctx, 0.255, 0.075 + pose.bob * 0.5, 0.025);
     ctx.fill();
+  }
+  if (pose.load && !pose.down) {
+    // Held in front with both arms.
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    disc(ctx, 0.46, 0.05, 0.2);
+    ctx.fill();
+    drawGoods(ctx, 0.42, pose.bob * 0.5, pose.load.item, pose.load.share, 3);
   }
   if (pose.gear && !pose.down) {
     ctx.fillStyle = '#5d6d5a';
@@ -638,5 +769,5 @@ export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: n
   if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
   else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
   else if (look.shape === 'gun' || look.shape === 'tube') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
-  else drawObject(ctx, 0, 0, w, h, look);
+  else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, item: 'steel' });
 }

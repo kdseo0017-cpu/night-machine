@@ -1,18 +1,41 @@
 /**
- * One battle on screen: turns real time into simulation ticks, sends the player's commands and records them, or
- * plays a record back. The only place in the UI that steps the world; nothing in the UI writes to it.
+ * One run on screen: turns real time into simulation ticks, sends the player's commands and records them, or plays
+ * a record back. The only place in the UI that steps the world; nothing in the UI writes to it.
  */
-import { battleConfig } from '../config';
-import { Recorder, hashWorld, type CommandLog } from '../core';
+import { START_CONFIGS, type StartId } from '../config';
+import { Recorder, hashWorld, loadWorld, saveWorld, type CommandLog } from '../core';
 import type { Sim, World } from '../core/types';
 import { createGameSim } from '../sim';
 import { readBattle, type Board } from '../sim/battle/battle';
-import type { Stride } from '../sim/battle/types';
+import { calendarTick, hourTicks, skyAt, type Sky } from '../sim/battle/calendar';
+import { onGround } from '../sim/battle/travel';
+import type { BattleState, Monster, Stride } from '../sim/battle/types';
 import type { GameCommand, GameEvent } from '../sim/types';
 
 /** A record file: the command log, and the hash of the world it ends in, to prove that a replay matches. */
 export interface RecordFile extends CommandLog {
   endHash: string;
+}
+
+/** The save slot: the world, and the record that led to it, so that a loaded run can still be saved as a record. */
+export interface SlotFile {
+  format: 'night-machine-slot';
+  world: string;
+  log: CommandLog;
+}
+
+/** A fresh run. */
+export interface NewRun {
+  seed: number;
+  start: StartId;
+}
+
+/** One simulation for each way to start: they differ only in their config. */
+export const SIMS: Record<StartId, Sim> = { beginning: createGameSim(START_CONFIGS.beginning), lastDay: createGameSim(START_CONFIGS.lastDay) };
+const START_IDS = Object.keys(SIMS) as StartId[];
+
+export function startOf(configHash: string): StartId | undefined {
+  return START_IDS.find((id) => SIMS[id].configHash === configHash);
 }
 
 export interface Spot {
@@ -23,13 +46,19 @@ export interface Spot {
 interface Track extends Spot {
   px: number;
   py: number;
+  /** How far the ground has carried it past its tile: gone in a moment when it takes hold of the machine. */
+  slip: number;
 }
+
+/** At these moments a faster speed drops to 1x: once, so a player who speeds up again is not overruled. */
+const SLOWS: ReadonlySet<GameEvent['type']> = new Set(['raid.alarm', 'era.warning', 'era.short', 'era.light']);
 
 /** Longest stretch of real time one frame may catch up on. */
 const MAX_FRAME = 0.1;
 
 export class Session {
-  readonly sim: Sim = createGameSim(battleConfig);
+  readonly sim: Sim;
+  readonly start: StartId;
   readonly world: World;
   /** The record being watched, or null while the player plays. */
   readonly playback: RecordFile | null;
@@ -43,12 +72,43 @@ export class Session {
   private owed = 0;
   private readonly monsters = new Map<number, Track>();
   private readonly otters = new Map<number, Track>();
+  /** Thousandths of a tile driven, at the last two ticks. */
+  private gone = 0;
+  private goneBefore = 0;
 
-  constructor(start: number | RecordFile) {
-    this.playback = typeof start === 'number' ? null : start;
-    this.world = this.sim.createWorld(typeof start === 'number' ? start : start.seed);
-    this.recorder = new Recorder(this.sim, this.world);
+  constructor(from: NewRun | RecordFile | SlotFile) {
+    this.playback = 'entries' in from ? from : null;
+    this.start = 'start' in from ? from.start : (startOf('log' in from ? from.log.configHash : from.configHash) ?? 'beginning');
+    this.sim = SIMS[this.start];
+    if ('log' in from) {
+      this.world = loadWorld(from.world, this.sim.config.version);
+      this.recorder = new Recorder(this.sim, this.world, from.log);
+    } else {
+      this.world = this.sim.createWorld(from.seed);
+      this.recorder = new Recorder(this.sim, this.world);
+    }
     this.track();
+    this.goneBefore = this.gone;
+  }
+
+  /** What the save slot keeps. */
+  slot(): SlotFile {
+    return { format: 'night-machine-slot', world: saveWorld(this.world), log: structuredClone(this.recorder.log) };
+  }
+
+  /** Where the run stands on the calendar. */
+  get sky(): Sky {
+    return skyAt(this.sim.config, calendarTick(this.battle, this.world.clock));
+  }
+
+  get hourTicks(): number {
+    return hourTicks(this.sim.config);
+  }
+
+  private get battle(): BattleState {
+    const b = this.world.state.battle;
+    if (!b) throw new Error('no battle');
+    return b;
   }
 
   get seed(): number {
@@ -79,7 +139,18 @@ export class Session {
     else if (this.queue.length > 0) this.owed = Math.max(this.owed, 1);
     while (this.owed >= 1 && !this.ended) {
       this.owed -= 1;
-      events.push(...this.tick());
+      const now = this.tick();
+      events.push(...now);
+      if (this.playback) continue;
+      if (now.some((e) => SLOWS.has(e.type)) && this.speed > 1) {
+        this.speed = 1;
+        this.owed = Math.min(this.owed, 1);
+      }
+      // The dark has begun and the machine still stands: one pause, so that a moment of looking away does not end the game.
+      if (now.some((e) => e.type === 'era.dark' && e.standing)) {
+        this.paused = true;
+        this.owed = 0;
+      }
     }
     if (this.ended) this.owed = Math.min(this.owed, 1);
     return events;
@@ -98,14 +169,18 @@ export class Session {
     return events;
   }
 
-  /** Watching a record: skips to just before the next alarm. */
+  /** Watching a record: skips to the next alarm. */
   skipToNextRaid(): void {
     if (!this.playback) return;
-    const lead = 2 * this.sim.config.tickRate;
-    const now = this.world.clock.tick;
-    const next = this.playback.entries.find((e) => e.tick > now + lead + 1 && e.commands.some((c) => c.type === 'raid.call'));
-    const until = next ? next.tick - lead : this.playback.endTick;
-    while (this.world.clock.tick < until && !this.ended) this.tick();
+    // Raids come by themselves, so the way there is to play on without a picture.
+    const raids = this.battle.records.length;
+    const first = this.world.clock.tick;
+    while (!this.ended && (this.battle.records.length === raids || this.world.clock.tick === first)) this.tick();
+  }
+
+  /** Tiles driven so far, smoothly between two ticks. */
+  get ground(): number {
+    return (this.goneBefore + (this.gone - this.goneBefore) * Math.min(1, this.owed)) / 1000;
   }
 
   record(): RecordFile {
@@ -121,42 +196,69 @@ export class Session {
   }
 
   private track(): void {
-    const b = this.world.state.battle;
-    if (!b) return;
-    follow(this.monsters, b.monsters);
-    follow(this.otters, b.otters);
+    const { battle: b } = this;
+    const d = this.sim.derived(this.world).battle;
+    this.goneBefore = this.gone;
+    this.gone = b.travel.gone;
+    const part = (b.travel.gone % 1000) / 1000;
+    follow(this.monsters, b.monsters, (m) => (d && onGround({ b, d }, m as Monster) ? part : null));
+    follow(this.otters, b.otters, () => null);
   }
 }
 
-function follow(tracks: Map<number, Track>, movers: readonly (Stride & { id: number })[]): void {
+function follow<T extends Stride & { id: number }>(tracks: Map<number, Track>, movers: readonly T[], carried: (m: T) => number | null): void {
   const alive = new Set<number>();
   for (const m of movers) {
     alive.add(m.id);
     const k = m.cost > 0 ? m.progress / (m.cost * 1000) : 0;
-    const x = m.x + (m.toX - m.x) * k;
-    const y = m.y + (m.toY - m.y) * k;
     const old = tracks.get(m.id);
+    // Whoever takes hold of the machine glides the last bit instead of jumping.
+    const slip = carried(m) ?? (old && old.slip > 0.03 ? old.slip * 0.85 : 0);
+    const x = m.x + (m.toX - m.x) * k - slip;
+    const y = m.y + (m.toY - m.y) * k;
     // A jump of more than a tile is not a walk (an otter carried to bed).
     const near = old && Math.abs(old.x - x) <= 1 && Math.abs(old.y - y) <= 1;
-    tracks.set(m.id, { px: near ? old.x : x, py: near ? old.y : y, x, y });
+    tracks.set(m.id, { px: near ? old.x : x, py: near ? old.y : y, x, y, slip });
   }
   for (const id of tracks.keys()) if (!alive.has(id)) tracks.delete(id);
 }
 
 /** Reads a record file. Null when it is not a record this version can play. */
-export function parseRecord(text: string, sim: Sim): RecordFile | null {
+export function parseRecord(text: string): RecordFile | null {
   try {
-    const data = JSON.parse(text) as Partial<RecordFile> | null;
-    if (!data || data.format !== 'night-machine-log' || data.version !== sim.config.version || data.configHash !== sim.configHash) return null;
-    if (!Number.isInteger(data.seed) || !Number.isInteger(data.endTick) || !Array.isArray(data.entries)) return null;
-    let last = -1;
-    for (const e of data.entries) {
-      if (!Number.isInteger(e?.tick) || e.tick <= last || !Array.isArray(e.commands)) return null;
-      if (!e.commands.every((c) => typeof c === 'object' && c !== null)) return null;
-      last = e.tick;
-    }
-    return { ...(data as RecordFile), endHash: typeof data.endHash === 'string' ? data.endHash : '' };
+    return readRecord(JSON.parse(text));
   } catch {
     return null;
   }
+}
+
+/** Reads the save slot. Null when there is none, or none this version can go on with. */
+export function parseSlot(text: string | null): SlotFile | null {
+  try {
+    const data = JSON.parse(text ?? 'null') as Partial<SlotFile> | null;
+    if (data?.format !== 'night-machine-slot' || typeof data.world !== 'string') return null;
+    const log = readRecord(data.log);
+    if (!log) return null;
+    const { endHash: _, ...rest } = log;
+    const slot: SlotFile = { format: data.format, world: data.world, log: rest };
+    // It must open: a slot that is damaged is no slot.
+    new Session(slot).board();
+    return slot;
+  } catch {
+    return null;
+  }
+}
+
+function readRecord(input: unknown): RecordFile | null {
+  const data = input as Partial<RecordFile> | null;
+  const start = data && typeof data.configHash === 'string' ? startOf(data.configHash) : undefined;
+  if (!data || !start || data.format !== 'night-machine-log' || data.version !== SIMS[start].config.version) return null;
+  if (!Number.isInteger(data.seed) || !Number.isInteger(data.endTick) || !Array.isArray(data.entries)) return null;
+  let last = -1;
+  for (const e of data.entries) {
+    if (!Number.isInteger(e?.tick) || e.tick <= last || !Array.isArray(e.commands)) return null;
+    if (!e.commands.every((c) => typeof c === 'object' && c !== null)) return null;
+    last = e.tick;
+  }
+  return { ...(data as RecordFile), endHash: typeof data.endHash === 'string' ? data.endHash : '' };
 }

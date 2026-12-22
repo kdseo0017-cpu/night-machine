@@ -10,31 +10,41 @@
 <canvas id="view"></canvas>
 <div id="hud" inert>
   <header id="bar">
-    <div class="read"><span class="label" data-t="bar.raid"></span><span id="raids"></span></div>
-    <div class="read"><span class="label" data-t="bar.materials"></span><b id="materials"></b></div>
-    <div class="read" id="powerBox"><span class="label" data-t="bar.standby"></span><b id="standby"></b><span class="label" data-t="bar.output"></span><b id="output"></b></div>
+    <div class="read"><b id="day"></b><b id="clock"></b><span class="label" id="skyName"></span></div>
+    <div class="read" id="goods"></div>
+    <div class="read" data-ask="signal"><span class="label" data-t="bar.signal"></span><b id="signal"></b></div>
+    <div class="read" id="powerBox" data-ask="power"><span class="label" id="powerName"></span><b id="power"></b></div>
     <div class="read" id="firingBox" hidden><span class="label" data-t="bar.turretsOn"></span><b id="turretsOn"></b></div>
     <div class="gap"></div>
     <div class="keys" id="speeds">
       <button id="pause"></button>
       <button data-speed="1">1×</button>
-      <button data-speed="2">2×</button>
       <button data-speed="3">3×</button>
+      <button data-speed="6">6×</button>
+      <button data-speed="12">12×</button>
     </div>
-    <button id="mute"></button>
     <button id="options" data-t="bar.menu"></button>
   </header>
-  <aside id="crew"></aside>
-  <div id="say" aria-live="polite"></div>
+  <div id="top">
+    <button id="era" data-ask="era"><b id="eraWhen"></b><span id="eraFuel"></span><small id="eraParts"></small></button>
+    <div id="banner" hidden></div>
+    <div id="say" aria-live="polite"></div>
+  </div>
+  <div id="eraBox" class="panel" hidden></div>
+  <aside id="left"><div id="crew"></div><div id="guide" class="panel" hidden></div></aside>
+  <div id="info" class="panel" hidden></div>
   <div id="menu" class="panel" hidden>
+    <div class="row"><button id="saveNow" data-t="menu.saveNow"></button><button id="toTitle" data-t="menu.title"></button></div>
+    <p data-t="menu.saveAbout"></p>
+    <hr>
+    <button class="check" id="mute"><i></i><span data-t="menu.mute"></span></button>
+    <label class="slide"><span data-t="menu.volume"></span><input id="volume" type="range" min="0" max="100"></label>
     <button class="check" id="calmFlash"><i></i><span data-t="menu.calmFlash"></span></button>
     <button class="check" id="noShake"><i></i><span data-t="menu.noShake"></span></button>
-    <label class="slide"><span data-t="menu.volume"></span><input id="volume" type="range" min="0" max="100"></label>
+    <div class="row"><button id="showGuide" data-t="menu.guide"></button><button id="language" data-t="bar.language"></button></div>
     <hr>
-    <div class="row"><button id="save" data-t="menu.save"></button><button id="open" data-t="menu.open"></button></div>
+    <div class="row"><button id="save" data-t="menu.saveRecord"></button><button id="open" data-t="menu.open"></button></div>
     <p data-t="menu.recordAbout"></p>
-    <hr>
-    <div class="row"><button id="restart" data-t="menu.restart"></button><button id="language" data-t="bar.language"></button></div>
     <input id="file" type="file" accept=".json,application/json" hidden>
   </div>
   <footer>
@@ -45,13 +55,16 @@
     </div>
     <div id="replay"><span id="replayText"></span><button id="nextRaid" class="big" data-t="replay.next"></button><button id="leaveReplay" class="big" data-t="replay.leave"></button></div>
   </footer>
-  <div id="call"><button id="callRaid"></button><small id="callNote"></small></div>
-  <button id="lever">
-    <span class="slot"><span class="handle"><i></i></span></span>
-    <span class="lamp"></span>
-    <span class="name" data-t="lever.name"></span>
-    <span class="hint" id="leverHint"></span>
-  </button>
+  <div id="right">
+    <button id="drive"><b id="driveName"></b><span id="driveHint"></span></button>
+    <div id="fuel" class="panel" data-ask="fuel"><span class="label" data-t="fuel.store"></span><b id="storeText"></b><div class="track"><u id="storeBar"></u></div><button id="fillUp"></button></div>
+    <button id="lever">
+      <span class="slot"><span class="handle"><i></i></span></span>
+      <span class="lamp"></span>
+      <span class="name" data-t="lever.name"></span>
+      <span class="hint" id="leverHint"></span>
+    </button>
+  </div>
   <div id="tip" hidden></div>
   <button id="showResult" class="big" data-t="result.show" hidden></button>
 </div>
@@ -61,7 +74,12 @@
     <h2 data-t="app.stage"></h2>
     <ol><li data-t="intro.1"></li><li data-t="intro.2"></li><li data-t="intro.3"></li><li data-t="intro.4"></li></ol>
     <p data-t="intro.keys"></p>
-    <div class="row"><button id="start" class="go" data-t="intro.start"></button><button id="introLanguage" data-t="bar.language"></button></div>
+    <div class="starts">
+      <button id="goOn" class="go" hidden><b data-t="intro.goOn"></b><span id="goOnAbout"></span></button>
+      <button id="start" class="go"><b data-t="intro.beginning"></b><span data-t="intro.beginningAbout"></span></button>
+      <button id="startLast"><b data-t="intro.lastDay"></b><span data-t="intro.lastDayAbout"></span></button>
+    </div>
+    <div class="row small"><button id="introLanguage" data-t="bar.language"></button></div>
   </div>
 </div>
 <div id="result" class="cover" hidden><div class="panel"></div></div>

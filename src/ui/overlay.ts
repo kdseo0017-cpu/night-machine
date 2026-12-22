@@ -1,6 +1,7 @@
 /** Marks drawn over the lit picture: previews, plans, the field of fire, otter signs and the alarm's arrow. */
 import type { Board } from '../sim/battle/battle';
-import { objectDef } from '../sim/battle/derive';
+import { footprint, objectDef } from '../sim/battle/derive';
+import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { coverage, jobTiles } from '../sim/battle/placement';
 import type { Job } from '../sim/battle/types';
 import { disc, drawDoor, drawMount, drawObject, drawWall, polygon, type Ctx } from './art';
@@ -13,6 +14,8 @@ const TAU = 2 * Math.PI;
 const GOOD = '#5dff9a';
 const BAD = '#ff5a4c';
 const PLAN = '#7fd0ff';
+/** Reasons to stand still that something can be done about. */
+const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter']);
 
 interface Field {
   key: string;
@@ -49,13 +52,17 @@ export class Overlay {
       const isObject = cfg.objects[preview.def];
       if (cfg.weapons[preview.def] || isObject?.firingStep) [fireDef, fireTile] = [preview.def, preview.tile];
     } else if (controls.inspected >= 0) {
-      fireTile = controls.inspected;
-      fireDef = board.map.mount[String(fireTile)]?.def ?? '';
+      const mount = board.map.mount[String(controls.inspected)];
+      const step = b.objects.find((o) => o.id === d.objectOn[controls.inspected]);
+      if (mount && !mount.wrecked) [fireDef, fireTile] = [mount.def, controls.inspected];
+      else if (step && objectDef(cfg, step).firingStep) [fireDef, fireTile] = [step.def, step.tile];
     } else if (controls.selected >= 0 && controls.hover >= 0) {
       const step = b.objects.find((o) => o.id === d.objectOn[controls.hover]);
       if (step && objectDef(cfg, step).firingStep) [fireDef, fireTile] = [step.def, step.tile];
     }
     if (fireTile >= 0) this.fieldOfFire(ctx, board, fireDef, fireTile, px);
+    if (controls.inspected >= 0) this.frame(ctx, board, controls.inspected, px);
+    this.deviceSigns(ctx, board, px);
 
     if (preview) {
       const color = preview.problem ? BAD : GOOD;
@@ -87,6 +94,35 @@ export class Overlay {
     this.otterSigns(ctx, session, board, controls, px);
     this.arrowBelowText = false;
     if (b.raid) this.arrow(ctx, stage, session, board, beat, textBottom);
+  }
+
+  /** A frame around the thing whose panel is open. */
+  private frame(ctx: Ctx, board: Board, tile: number, px: number): void {
+    const { width } = board.d;
+    const o = board.b.objects.find((x) => x.id === board.d.objectOn[tile]);
+    const tiles = o ? footprint(objectDef(board.cfg, o), o.tile, o.turned, width) : [tile];
+    const xs = tiles.map((t) => t % width);
+    const ys = tiles.map((t) => Math.floor(t / width));
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2 * px;
+    ctx.strokeRect(Math.min(...xs) + px, Math.min(...ys) + px, Math.max(...xs) - Math.min(...xs) + 1 - 2 * px, Math.max(...ys) - Math.min(...ys) + 1 - 2 * px);
+  }
+
+  /** A lamp on every device: green while it works, yellow while it waits for something the player could change. */
+  private deviceSigns(ctx: Ctx, board: Board, px: number): void {
+    for (const o of board.b.objects) {
+      if (!objectDef(board.cfg, o).device) continue;
+      const status = deviceStatus(board, o);
+      const color = status === 'working' ? GOOD : NEEDS.has(status) ? '#ffd23e' : '#77848e';
+      const x = (o.tile % board.d.width) + 0.14;
+      const y = Math.floor(o.tile / board.d.width) + 0.14;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      disc(ctx, x, y, 0.11 + px);
+      ctx.fill();
+      ctx.fillStyle = color;
+      disc(ctx, x, y, 0.085);
+      ctx.fill();
+    }
   }
 
   // ---- plans

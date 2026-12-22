@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'stove' | 'bench' | 'table' | 'shelf' | 'rock' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'drill' | 'furnace' | 'scoop' | 'table' | 'shelf' | 'rock' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -11,9 +11,7 @@ export interface Look {
   light: string;
   dark: string;
   accent: string;
-  /** Shelves: the materials that fill one of them to the eye. The first one fills up first. */
-  holds?: number;
-  /** A soft light of its own that the lever does not touch. */
+  /** The light it gives while it works. */
   glow?: { color: readonly [number, number, number]; reach: number; strength: number };
 }
 
@@ -26,11 +24,10 @@ const LOOKS: Record<string, Look> = {
   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },
   heart: { shape: 'heart', face: '#7d868e', light: '#c3ccd3', dark: '#343b41', accent: '#ff8a1f' },
   bed: { shape: 'bed', face: '#7fb1c9', light: '#f4efe2', dark: '#8a623c', accent: '#5d93ad' },
-  stove: { shape: 'stove', face: '#b3573f', light: '#e08a6d', dark: '#5a2a1e', accent: '#ffb347' },
-  researchBench: { shape: 'table', face: '#e4eef0', light: '#ffffff', dark: '#7e98a0', accent: '#5fd2d6' },
-  workbench: { shape: 'bench', face: '#b98350', light: '#e6b684', dark: '#6a4524', accent: '#8f9aa3' },
-  materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c', holds: 80 },
-  freezerRack: { shape: 'shelf', face: '#7f98a6', light: '#c4d9e4', dark: '#2c3f4b', accent: '#6fb2e0', glow: { color: [80, 160, 255], reach: 1.8, strength: 0.55 } },
+  drill: { shape: 'drill', face: '#e08a2c', light: '#ffc07a', dark: '#6e3d0f', accent: '#cfd8de' },
+  smelter: { shape: 'furnace', face: '#8d5a4c', light: '#c99482', dark: '#43261f', accent: '#ff9a3a', glow: { color: [255, 130, 50], reach: 2.2, strength: 0.5 } },
+  collector: { shape: 'scoop', face: '#6f9a8b', light: '#a9d1c3', dark: '#2f4a41', accent: '#d8c9a8' },
+  materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c' },
   tallRock: { shape: 'rock', face: '#7f786d', light: '#a49c8e', dark: '#4b463f', accent: '#5f594f' },
   shard: { shape: 'shard', face: '#38332f', light: '#8d857b', dark: '#1d1a18', accent: '#ff5a4c' },
 };
@@ -39,6 +36,25 @@ const PLAIN: Look = { shape: 'table', face: '#999999', light: '#cccccc', dark: '
 
 export function lookOf(id: string): Look {
   return LOOKS[id] ?? PLAIN;
+}
+
+export interface ItemLook {
+  face: string;
+  light: string;
+  dark: string;
+}
+
+const ITEM_LOOKS: Record<string, ItemLook> = {
+  shale: { face: '#4a4f6b', light: '#8d93c0', dark: '#23263a' },
+  ore: { face: '#c2662f', light: '#f2a56b', dark: '#6b3413' },
+  stone: { face: '#b7b2a4', light: '#e6e2d6', dark: '#6d695e' },
+  steel: { face: '#a9d3e6', light: '#f0fbff', dark: '#4c7486' },
+};
+const PLAIN_ITEM: ItemLook = { face: '#999999', light: '#cccccc', dark: '#555555' };
+
+/** How a kind of goods is drawn, in racks, on the floor, in an otter's arms and in the panels. */
+export function itemLook(id: string): ItemLook {
+  return ITEM_LOOKS[id] ?? PLAIN_ITEM;
 }
 
 /** Colours that tell the otters apart, in the order they appear. */
