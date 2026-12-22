@@ -1,6 +1,6 @@
 /** Build 1: ties the run, the picture, the sound, the panels and the mouse together. */
 import { Controls } from './controls';
-import { byId, Hud } from './hud';
+import { byId, Hud, type SaveId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { Overlay } from './overlay';
@@ -15,6 +15,9 @@ import { clockText, reasonValues } from './words';
 /** How far the mouse moves before a press becomes a drag, in pixels. */
 const DRAG = 6;
 const SLOT = 'night-machine-save';
+/** One more save, made at the warning before the dark: the dawns in the dark may keep only a run that is already lost. */
+const WARNING_SLOT = 'night-machine-save-warning';
+const SLOTS: Record<SaveId, string> = { last: SLOT, warning: WARNING_SLOT };
 /** The four speeds, by number key. */
 const SPEEDS = [1, 3, 6, 12];
 /** Seconds between two looks of the panels at the state. */
@@ -37,12 +40,15 @@ const overlay = new Overlay();
 const hud = new Hud(
   controls,
   {
-    lastSave: () => {
-      const kept = loadRun();
-      return kept && session.cameFrom(kept) ? new Session(kept).sky : null;
+    saves: () => {
+      const own = (['last', 'warning'] as const).flatMap((id) => {
+        const kept = loadRun(id);
+        return kept && session.cameFrom(kept) ? [{ id, sky: new Session(kept).sky, tick: kept.log.endTick }] : [];
+      });
+      return own.filter((x, i) => own.findIndex((y) => y.tick === x.tick) === i).sort((x, y) => y.tick - x.tick);
     },
-    load: () => {
-      const kept = loadRun();
+    load: (id) => {
+      const kept = loadRun(id);
       if (kept) begin(kept);
     },
     again: () => askFirst(() => begin({ seed: newSeed(), start: 'beginning' })),
@@ -73,36 +79,47 @@ function seedFromAddress(): number | null {
 }
 
 function begin(from: NewRun | RecordFile | SlotFile): void {
+  closeMenu();
   session = new Session(from);
+  // A saved game waits until the player has seen where it stands.
+  session.paused = 'log' in from;
   hud.survived = false;
   hud.guideOpen = 'start' in from;
   hud.eraOpen = false;
   controls.reset();
   stage.settle(session);
   stage.centre(session);
-  closeMenu();
   if (session.playback) say('say.replay');
+  if (session.paused) say('say.loaded');
 }
 
 // ---- the save slot
 
 /** Keeps the run in the browser. False when the browser refuses. */
-function saveRun(): boolean {
+function saveRun(id: SaveId = 'last', what: SlotFile | null = null): boolean {
   if (session.playback || session.ended) return false;
   try {
-    localStorage.setItem(SLOT, JSON.stringify(session.slot()));
+    localStorage.setItem(SLOTS[id], JSON.stringify(what ?? session.slot()));
     return true;
   } catch {
     return false;
   }
 }
 
-function loadRun(): SlotFile | null {
+function loadRun(id: SaveId = 'last'): SlotFile | null {
   try {
-    return parseSlot(localStorage.getItem(SLOT));
+    return parseSlot(localStorage.getItem(SLOTS[id]));
   } catch {
     return null;
   }
+}
+
+/**
+ * A machine that stands in the dark is swallowed within seconds, so no save that the player did not ask for keeps that
+ * moment in the place of an older one.
+ */
+function sinking(): boolean {
+  return session.sky.dark && session.board().b.travel.phase !== 'moving' && loadRun() !== null;
 }
 
 /** What to do once the player has agreed to lose the saved game. */
@@ -120,6 +137,14 @@ function askFirst(start: () => void): void {
 
 /** What "continue" would open. */
 let slot: SlotFile | null = null;
+
+/** Nothing is lost on the way to the title. A run that is over is not saved, so its last save stays. */
+function saveOnLeaving(): void {
+  if (!sinking()) return void saveRun();
+  // The save of the warning serves instead, when it is this run's and newer than what is there.
+  const [last, warning] = [loadRun('last'), loadRun('warning')];
+  if (warning && session.cameFrom(warning) && !(last && session.cameFrom(last) && last.log.endTick >= warning.log.endTick)) saveRun('last', warning);
+}
 
 function showTitle(): void {
   started = false;
@@ -187,8 +212,17 @@ const switchLanguage = (): void => {
   applyOptions();
   if (!started) showTitle();
 };
+/** The game waits while the options are open: they lie over the button to depart. */
+let menuPaused = false;
+function openMenu(): void {
+  byId('menu').hidden = false;
+  menuPaused = !session.paused;
+  session.paused = true;
+}
 function closeMenu(): void {
   byId('menu').hidden = true;
+  if (menuPaused) session.paused = false;
+  menuPaused = false;
 }
 /** The two ways to start, from the title. */
 const startNew = (start: StartId): void =>
@@ -221,8 +255,7 @@ on('goOn', () => {
 });
 on('saveNow', () => say(saveRun() ? 'say.saved' : 'say.notSaved'));
 on('toTitle', () => {
-  // Nothing is lost on the way to the title. A run that is over is not saved, so its last save stays.
-  saveRun();
+  saveOnLeaving();
   showTitle();
 });
 on('showGuide', () => {
@@ -238,7 +271,7 @@ on('fillUp', () => session.send({ type: 'fuel.fill', on: !session.board().b.fuel
 on('introLanguage', switchLanguage);
 on('language', switchLanguage);
 on('pause', togglePause);
-on('options', () => (byId('menu').hidden ? (byId('menu').hidden = false) : closeMenu()));
+on('options', () => (byId('menu').hidden ? openMenu() : closeMenu()));
 on('mute', () => {
   options.muted = !options.muted;
   applyOptions();
@@ -409,7 +442,8 @@ document.addEventListener('visibilitychange', () => sound.sleep(document.hidden)
 /** What the run itself asks of the screen, beyond the picture. */
 function react(type: GameEvent['type'], survived: number): void {
   if (session.playback) return;
-  if (type === 'day.dawn') say(saveRun() ? 'say.savedDawn' : 'say.notSaved');
+  if (type === 'day.dawn' && !sinking()) say(saveRun() ? 'say.savedDawn' : 'say.notSaved');
+  if (type === 'era.warning') saveRun('warning');
   if (type === 'era.light' && survived === 1) {
     hud.survived = true;
     session.paused = true;
@@ -423,6 +457,8 @@ function frame(now: number): void {
   last = now;
   fit();
   hud.fit();
+  // Whoever lets the game go on is done with the options.
+  if (!byId('menu').hidden && !session.paused) closeMenu();
   const events = started ? session.frame(real) : [];
   stage.handle(events, session);
   for (const e of events) {

@@ -96,7 +96,9 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #era.soon { border-color: var(--red); }
 #era.dark { background: #1b1e23; border-color: #59616b; }
 #banner { padding: 7px 20px; border-radius: 8px; background: #5e1d16; border: 1px solid var(--red); color: #ffe3de; font-size: 16px; font-weight: 700; white-space: nowrap; }
-#eraBox { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); width: 380px; padding: 12px 16px; z-index: 6; background: rgba(15, 19, 24, 0.97); }
+#eraBox { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); width: 400px; padding: 12px 16px; z-index: 6; background: rgba(15, 19, 24, 0.97); }
+/* Below the line that says what to do now, not over it. */
+#hud:has(#banner:not([hidden])) #eraBox { top: 136px; }
 #eraBox p { margin: 9px 0 0; color: var(--soft); font-size: 13px; }
 #eraBox table { margin-top: 6px; }
 #eraBox td { padding: 5px 0; white-space: normal; }
@@ -143,6 +145,13 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 #work button canvas { width: 34px; height: 34px; }
 #work button .sign { font-size: 21px; line-height: 36px; }
 #work button em { font-style: normal; font-size: 12.5px; font-variant-numeric: tabular-nums; min-height: 15px; }
+/* The count of open repairs stands above the goods for more of them. */
+#work button em span { white-space: nowrap; color: var(--ink); }
+#work button.two { grid-template-rows: 22px 1fr auto; }
+#work button.two .sign { font-size: 17px; line-height: 22px; }
+#work button.two em { line-height: 14px; text-align: center; white-space: nowrap; }
+#work button.two em span { display: block; }
+#work button[data-id='repairAll'] { width: 92px; }
 #work button.poor em { color: var(--red); }
 #work button.poor { opacity: 0.6; }
 #work .split { width: 1px; background: var(--line); margin: 4px 3px; }
@@ -223,6 +232,7 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 .starts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 .starts button { display: grid; gap: 4px; padding: 13px 12px; white-space: normal; align-content: start; }
 .starts b { font-size: 17px; }
+#result .starts { margin-top: 18px; }
 .starts span { font-size: 12.5px; font-weight: 400; color: var(--soft); }
 .starts .go span { color: #f0c9c1; }
 .row.small > * { flex: 0 0 auto; }
@@ -238,4 +248,5 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 
 @media (max-width: 1120px) {
   #work button { width: 66px; }
+  #work button[data-id='repairAll'] { width: 88px; }
 }

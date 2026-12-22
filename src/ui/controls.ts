@@ -138,7 +138,7 @@ export class Controls {
   }
 
   planAt(board: Board, tile: number): Job | undefined {
-    return board.b.jobs.find((j) => jobTiles(board, j).includes(tile));
+    return planOn(board, tile);
   }
 
   /** The thing about to be placed at the mouse, or null. */
@@ -233,14 +233,20 @@ export class Controls {
   }
 }
 
-/** Is there something on this tile that a click tells about? */
+/** Is there something on this tile, or planned there, that a click tells about? */
 function hasPanel(board: Board, tile: number): boolean {
   const key = String(tile);
-  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0;
+  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || planOn(board, tile) !== undefined;
 }
 
 function samePanel(board: Board, a: number, b: number): boolean {
   if (a < 0) return false;
   const object = board.d.objectOn[a] ?? -1;
-  return a === b || (object >= 0 && object === board.d.objectOn[b]);
+  const plan = planOn(board, a);
+  return a === b || (object >= 0 && object === board.d.objectOn[b]) || (plan !== undefined && plan === planOn(board, b));
+}
+
+/** What is planned on a tile. */
+function planOn(board: Board, tile: number): Job | undefined {
+  return board.b.jobs.find((j) => jobTiles(board, j).includes(tile));
 }
