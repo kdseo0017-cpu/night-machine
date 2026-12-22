@@ -24,6 +24,8 @@ import { FLASH, HEART, type Tier } from './tiers';
 
 const TAU = 2 * Math.PI;
 const SMOKE: Vec3 = [0.3, 0.29, 0.28];
+/** What the engines blow out: sooty, darker than the ground by day. */
+const EXHAUST: Vec3 = [0.19, 0.172, 0.155];
 const DUST: Vec3 = [0.37, 0.33, 0.28];
 const SOOT: Vec3 = [0.13, 0.125, 0.12];
 const ASH: Vec3 = [0.05, 0.048, 0.045];
@@ -304,6 +306,7 @@ export class LookFx {
     for (const p of this.blasts) this.drawBlast(p, ground);
     for (const p of this.happenings) this.drawHappening(p, ground);
     this.swarmDust(show, ground);
+    if (tier.beam > 0) this.eyeGlow(show, ground, tier.eyes * tier.beam);
     this.machineDust(machine, ground);
     s.end();
     this.motes.update(view, -show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
@@ -497,6 +500,17 @@ export class LookFx {
     }
   }
 
+  /** A faint red halo around the eyes of every monster: in the dark it makes one creature of two points. */
+  private eyeGlow(show: Show, ground: number, eyes: number): void {
+    const { s } = this;
+    s.from(true);
+    let left = 220;
+    for (const m of show.monsters.values()) {
+      if (m.blink < 0 || left-- <= 0) continue;
+      s.disc(m.x + Math.cos(m.angle) * 0.2, ground + 0.45, m.y + Math.sin(m.angle) * 0.2, 0.55, 0.036 * eyes, 0.005 * eyes, 0.0015 * eyes);
+    }
+  }
+
   /** The swarm raises dust. It has no light of its own, so at night it shows only where a beam or a blast reaches it. */
   private swarmDust(show: Show, ground: number): void {
     const { s } = this;
@@ -536,7 +550,7 @@ export class LookFx {
         const u = now / life + i / 20 + n * 0.37;
         const k = u - Math.floor(u);
         const seed = Math.floor(u) * 20 + i;
-        s.smoke(e.x - speed * k * life * 0.8, 1 + k * 1.9, e.z + (hash2(seed, n, 61) - 0.5) * 1.3 * k, 0.45 + k * 2.3, SMOKE, 0.75 + hash2(seed, n, 62) * 0.5, 0.75 * thin * Math.min(1, k * 30) * (1 - k) ** 1.1, seed, seed, 1);
+        s.smoke(e.x - speed * k * life * 0.8, 1 + k * 1.9, e.z + (hash2(seed, n, 61) - 0.5) * 1.3 * k, 0.45 + k * 2.3, EXHAUST, 0.75 + hash2(seed, n, 62) * 0.5, 0.75 * thin * Math.min(1, k * 30) * (1 - k) ** 1.1, seed, seed, 1);
       }
     });
     machine.pods.forEach((p, n) => {

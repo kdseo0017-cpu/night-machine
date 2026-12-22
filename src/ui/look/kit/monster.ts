@@ -166,7 +166,8 @@ function claw(m: Mesher): void {
   for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; m.tri(knee[i] as Vec3, knee[j] as Vec3, tip, i === 2 ? M_GLINT : i === 0 ? M_UNDER : M_MID); }
 }
 
-const EYE = new THREE.Color().setRGB(1, 0.42, 0.14);
+/** Red points (docs/DECISIONS.md), so that a crowd at night is never taken for sparks. */
+const EYE = new THREE.Color().setRGB(1, 0.2, 0.05);
 /** One geometry for the claws of all shapes: they are drawn in one go. */
 let claws: THREE.Mesh | null = null;
 
@@ -188,7 +189,7 @@ export const shard: KitModule = {
     });
     lump.add(
       glowing('eyes', (m) => {
-        for (const [x, z, s] of V.eyes) m.ball(x, roofHeight(roofs, x, z) + 0.014, z, 0.055 * s, 0.034 * s, 0.04 * s, paint('#ffffff', 1), { seg: 5, rings: 3 });
+        for (const [x, z, s] of V.eyes) m.ball(x, roofHeight(roofs, x, z) + 0.014, z, 0.066 * s, 0.036 * s, 0.05 * s, paint('#ffffff', 1), { seg: 5, rings: 3 });
       }),
     );
     const object = group(lump);

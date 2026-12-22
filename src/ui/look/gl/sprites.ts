@@ -100,7 +100,8 @@ export function puffMaterial(): THREE.ShaderMaterial {
         vec3 wp = iA.xyz + (uCamRight * r.x + uCamUp * r.y) * iA.w;
         // a soft ball: the normal leans out from the centre and toward the camera
         vec3 n = normalize(uCamRight * r.x * 1.7 + uCamUp * r.y * 1.7 - uCamFwd * 0.7);
-        vec3 L = uAmbient * (0.24 + 0.08 * n.y) + uSunCol * (0.3 + 0.7 * max(dot(n, uSunDir), 0.0)) * 0.3;
+        // dust and smoke hang in the light of the whole sky: hardly any of its blue is left in them
+        vec3 L = mix(uAmbient, vec3(1.03, 1.0, 0.95) * dot(uAmbient, vec3(0.2126, 0.7152, 0.0722)), 0.85) * (0.24 + 0.08 * n.y) + uSunCol * (0.3 + 0.7 * max(dot(n, uSunDir), 0.0)) * 0.3;
         for (int i = 0; i < ${MAX_FLASH}; i++) {
           if (i >= uGlowN) break;
           vec3 v = uFlashPos[i].xyz - iA.xyz;
