@@ -65,7 +65,7 @@ paws, `muzzle()` = the end of its rifle, `burden(state, who)` = the otter it car
 ## Budget
 
 Largest values with 10 otters and 200 monsters over the whole attack (limit 200 calls, 700,000 triangles, shadow passes
-included): **148 draw calls, 603,000 triangles**, 5 lights of which 2 with shadows. The day: 85 calls, 400,000. Real frame rates
+included): **148 draw calls, 577,000 triangles**, 5 lights of which 2 with shadows. The day: 85 calls, 398,000. Real frame rates
 are not measured: there is no graphics card here. The page's "성능 재기" button measures them on the director's machine.
 
 ## Choices made here, not decided by the director  [Claude, for testing]
