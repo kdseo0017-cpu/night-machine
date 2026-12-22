@@ -105,6 +105,8 @@ export interface KitShape extends Kit {
 
 export interface KitThing extends Kit {
   readonly model: Model;
+  /** Of the hostile world's broken stone: it takes light in its own way (gl/lit.ts). */
+  readonly shard?: boolean;
   /** Puts the state into the model's words. Where it stands and which way it faces is already in them. */
   say(state: KitState, words: Words, options: KitOptions): void;
   /** Once, when the model has been built. */

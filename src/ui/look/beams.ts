@@ -85,6 +85,8 @@ export class Beams {
             float e = clamp((cc - uConeAxis[i].w) / (1.0 - uConeAxis[i].w), 0.0, 1.0);
             float x = dl / uConeApex[i].w, win = clamp(1.0 - x * x * x, 0.0, 1.0);
             float att = e * e * (3.0 - 2.0 * e) * win * win / max(pow(dl, uConeDecay), 0.7);
+            // it is thick close to the lamp and thin over the crowd: a veil there would hide the dark shards in it
+            att *= 0.3 + 0.7 / (1.0 + dl * dl * 0.12);
             // dust in the air: it hangs in the world (so it falls behind a running machine), thicker near the
             // ground, and drifts through the beam on the wind
             vec3 q = (p + vec3(uOff.x, 0.0, uOff.y)) * vec3(0.55, 1.4, 0.55) + vec3(uTime * 0.22, -uTime * 0.04, uTime * 0.13);
@@ -105,7 +107,7 @@ export class Beams {
   /** `beam` = how much the lit air shows (nothing by day); `driven` keeps the dust in the world. */
   update(beam: number, driven: number): void {
     this.mesh.visible = shared.uConeN.value > 0 && beam > 0.01;
-    (this.material.uniforms.uGain as THREE.IUniform).value = 0.085 * beam;
+    (this.material.uniforms.uGain as THREE.IUniform).value = 0.0075 * beam;
     (this.material.uniforms.uOff as THREE.IUniform<THREE.Vector2>).value.set(driven, 0);
   }
 

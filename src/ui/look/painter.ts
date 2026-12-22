@@ -33,7 +33,7 @@ import { pick } from './pick';
 import { hullLift, Pods } from './pods';
 import { Ruts } from './ruts';
 import { GroundSigns } from './groundsigns';
-import { GAZE, GRAPHITE, HEART, LAMPS, SWING, tierAt, type LampDef } from './tiers';
+import { GAZE, GRAPHITE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type LampDef } from './tiers';
 import { World } from './world';
 
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
@@ -172,7 +172,7 @@ export class LookPainter implements Painter {
     rig.begin();
     this.searchlights(board, dt);
     this.headlights(board, tier.beam);
-    this.deviceLight(board, now);
+    this.deviceLight(board, now, tier.sun.r);
     this.fx.light(rig, show, tick);
     const lamps = show.scene.lamps;
     this.zones = Array.from({ length: 8 }, () => ({ warm: 0, cold: 0 }));
@@ -201,6 +201,12 @@ export class LookPainter implements Painter {
     shared.uEat.value.set(deck.x + wide, deck.y + wide, wide, show.gloom);
     shared.uEatCol.value.set(GRAPHITE.r, GRAPHITE.g, GRAPHITE.b);
     shared.uReliefK.value.set(show.ground, 0, 1, 0.9);
+    const day = show.daylight * (1 - show.gloom);
+    const keep = KEEP.light * combat * (1 - day);
+    shared.uKeepDir.value.copy(KEEP.dir);
+    shared.uKeepCol.value.set(KEEP.color.r * keep, KEEP.color.g * keep, KEEP.color.b * keep, KEEP.floor);
+    const edge = lerp(SHARD.edgeNight, SHARD.edgeDay, day);
+    shared.uShard.value.set(lerp(SHARD.night, SHARD.day, day), SHARD.edge.r * edge, SHARD.edge.g * edge, SHARD.edge.b * edge);
     this.gaze(show.gloom, now, deck, half);
 
     this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, calm: this.calm, dying: this.fx.dying, lamps: this.lamps });
@@ -360,7 +366,7 @@ export class LookPainter implements Painter {
   }
 
   /** What shines by itself lights what stands around it. */
-  private deviceLight(board: Board, now: number): void {
+  private deviceLight(board: Board, now: number, sun: number): void {
     const { b, d, cfg, map } = board;
     const { rig, show } = this;
     for (const o of b.objects) {
@@ -374,7 +380,7 @@ export class LookPainter implements Painter {
     }
     for (const tile of show.off) {
       if (map.mount[String(tile)]?.wrecked !== false) continue;
-      rig.flash((tile % d.width) + 0.5, WALL_H + 0.7, Math.floor(tile / d.width) + 0.5, 1.4, OFF, 0.7);
+      rig.flash((tile % d.width) + 0.5, WALL_H + 0.7, Math.floor(tile / d.width) + 0.5, 1.4, OFF, 1.1 + 0.35 * sun);
     }
   }
 

@@ -58,6 +58,14 @@ export const shared = {
   /** The dark era: middle and half size of the hull; how strongly the dark eats the light around it. */
   uEat: { value: new THREE.Vector4(0, 0, 4.5, 0) },
   uEatCol: { value: new THREE.Vector3() },
+  /**
+   * A low cold light that only the hull and what is on it takes, never the ground outside: with the rooms on emergency
+   * light the walls and the guns must still show. The way to it, and its colour; a = its share close to the floor.
+   */
+  uKeepDir: { value: new THREE.Vector3(0, 1, 0) },
+  uKeepCol: { value: new THREE.Vector4() },
+  /** The monsters' stone: how much light it gives back; and the pale edge that tells it from the floor of a room. */
+  uShard: { value: new THREE.Vector4(1, 0, 0, 0) },
   // for particles, which do not go through three.js lights
   uAmbient: { value: new THREE.Vector3() },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -195,6 +203,21 @@ uniform float uSpill;
 uniform vec4 uEat;
 uniform vec3 uEatCol;
 uniform int uConeFrom;
+#if NM_VMAT == 1
+uniform vec3 uKeepDir;
+uniform vec4 uKeepCol;
+#endif
+#if NM_SHARD == 1
+uniform vec4 uShard;
+#endif
+#if NM_VMAT == 1
+// A searchlight that swings along the wall must not burn its top white: the lamp stands right on it.
+float nmOverWall() { return mix( 1.0, 0.07, smoothstep( 0.55, 0.9, vNmW.y ) ); }
+#else
+float nmOverWall() { return 1.0; }
+#endif
+// 1 on the hull, 0 a quarter of a tile beside it
+float nmAboard() { return 1.0 - smoothstep( 0.02, 0.25, length( max( abs( vNmW.xz - uEat.xy ) - uEat.z, 0.0 ) ) ); }
 #if NM_GAZE == 1
 uniform int uGazeN;
 uniform vec4 uGazeA[4];
@@ -208,10 +231,20 @@ const FRAG_MAT = /* glsl */ `
   roughnessFactor = vNmMat.x;
   metalnessFactor = vNmMat.y;
 #endif
+#if NM_SHARD == 1
+  diffuseColor.rgb *= mix( uShard.x, min( uShard.x, 0.3 ), nmAboard() );
+#endif
 `;
 const FRAG_HEAT = /* glsl */ `
 #if NM_RIG == 1
   totalEmissiveRadiance += vNmGlow;
+#endif
+#if NM_SHARD == 1
+  {
+    // faces that turn away from the eye catch a thin light: the outline of the thing
+    float nmRim = 1.0 - clamp( normal.z, 0.0, 1.0 );
+    totalEmissiveRadiance += uShard.yzw * nmRim * nmRim * nmAboard();
+  }
 #endif
 #if NM_HEAT == 1
   {
@@ -291,10 +324,20 @@ const FRAG_LIGHT = /* glsl */ `
     float nmAtt = nmConeAtt( vNmW, i, nmToL );
     if ( nmAtt > 0.001 ) {
       nmL.direction = normalize( ( viewMatrix * vec4( nmToL, 0.0 ) ).xyz );
-      nmL.color = uConeCol[ i ].rgb * nmAtt;
+      nmL.color = uConeCol[ i ].rgb * ( nmAtt * nmOverWall() );
       RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }
   }
+  #if NM_VMAT == 1
+    if ( uKeepCol.b > 0.0 ) {
+      float nmHigh = smoothstep( 0.12, 0.6, vNmW.y );
+      vec3 nmKeep = uKeepCol.rgb * ( nmAboard() * mix( uKeepCol.a, 1.0, nmHigh ) );
+      irradiance += nmKeep * 0.3;
+      nmL.direction = normalize( ( viewMatrix * vec4( uKeepDir, 0.0 ) ).xyz );
+      nmL.color = nmKeep;
+      RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    }
+  #endif
   // no environment map: smooth and metal surfaces mirror the plain ambient light, so that they never die black
   radiance += irradiance * RECIPROCAL_PI;
 }
@@ -313,7 +356,10 @@ function hook(chunk: string, mark: string): string {
   if (!chunk.includes(mark)) throw new Error(`three.js changed its light code; the relief needs a new hook at: ${mark}`);
   return chunk.replace(mark, `${mark}\n#if NM_RELIEF == 1\n\t\tif ( directLight.visible ) directLight.color *= nmReliefShade( inverseTransformDirection( directLight.direction, viewMatrix ) );\n#endif\n`);
 }
-const LIGHTS = hook(hook(THREE.ShaderChunk.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );'), 'getSpotLightInfo( spotLight, geometryPosition, directLight );');
+const SPOT = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
+const LIGHTS = hook(hook(THREE.ShaderChunk.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );'), SPOT)
+  // the narrow ones are searchlights and headlights; the wide one is a blast
+  .replace(SPOT, `${SPOT}\n\t\tif ( spotLight.coneCos > 0.5 ) directLight.color *= nmOverWall();`);
 
 export interface LitOptions {
   /** Roughness and metalness come per vertex (attribute aMat) instead of from the material. */
@@ -324,15 +370,17 @@ export interface LitOptions {
   gaze?: boolean;
   /** Carries the cracked relief of the ground. */
   relief?: boolean;
+  /** The broken stone of a monster. */
+  shard?: boolean;
   /** The uniforms of a model whose parts move. */
   rig?: Record<string, THREE.IUniform> | null;
 }
 
 /** Turns a MeshStandardMaterial into one that takes the light of this renderer. */
-export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false, rig = null }: LitOptions = {}): T {
+export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false, shard = false, rig = null }: LitOptions = {}): T {
   const bit = (on: boolean): number => (on ? 1 : 0);
   const own = mat as { defines?: Record<string, unknown> };
-  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_RIG: bit(rig !== null) };
+  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_SHARD: bit(shard), NM_RIG: bit(rig !== null) };
   mat.userData.lit = true;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, rig);
@@ -353,6 +401,6 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${FRAG_LIGHT}`)
       .replace('#include <opaque_fragment>', `${FRAG_EAT}\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `nm:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(rig !== null)}`;
+  mat.customProgramCacheKey = () => `nm:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}`;
   return mat;
 }

@@ -13,6 +13,7 @@ import { GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show 
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import type { Dying } from './fx';
 import { CREW, goodsOf, ITEMS, KIT, kitOf } from './kit';
+import { ochre } from './kit/things';
 import { rest, restState, type KitOptions, type Motion } from './kit/types';
 import { goods, LIE, otter, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
@@ -158,7 +159,7 @@ export class World {
       state.awake = scene.awake(tile);
       state.fired = v.fired;
       state.shots = v.shots;
-      state.off = show.off.has(tile);
+      state.off = !mount.wrecked && show.off.has(tile);
       state.lamp = light.lamps.get(tile)?.angle ?? NaN;
       stamper.put(kitOf(mount.def), this.shape(1, 1, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now);
     }
@@ -259,6 +260,7 @@ export class World {
     this.dropWalk();
     if (cells.length === 0) return;
     this.walk = buildModel(() => walkway.build({ cells, isWall }));
+    ochre(this.walk);
     walkway.pose(this.walk, { x: 0, z: 0 });
     this.scene.add(this.walk);
   }

@@ -1,4 +1,5 @@
 /** How the game's things read in the words of the models: one entry per thing. */
+import * as THREE from 'three';
 import {
   bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, goods, heart as heartModel, monster as monsterModel, mortar as mortarModel,
   otter as otterModel, rack, SHELF, smelter as smelterModel, step, turret as turretModel, wall as wallModel, type Rig, type Words,
@@ -7,6 +8,8 @@ import { STEP_H, WALL_H } from '../dims';
 import type { KitState, KitThing } from './types';
 
 const nothing = (): void => {};
+const _v = new THREE.Vector3();
+const _n = new THREE.Vector3();
 
 // ---- the wall and what stands on it
 
@@ -44,14 +47,41 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   if (Number.isNaN(s.lamp)) delete w.beam;
   else w.beam = s.lamp;
 };
-export const turret: KitThing = { height: 0.6, model: turretModel, say: gun };
+/** Without power the status light is a full red. The models let it burn so hot that it turns to pink on the screen. */
+const redLight = (rig: Rig, s: KitState): void => {
+  if (s.off) dimGlow(rig, 1, 0.42);
+};
+/** The status light, larger than in the models: it must be found from above at the usual zoom. */
+const bigLight = (up: number) => (rig: Rig): void => eachGlow(rig, 1, (v) => {
+  v.x = -0.33 + (v.x + 0.33) * 1.6;
+  v.y += up;
+  v.z *= 1.6;
+});
+export const turret: KitThing = { height: 0.6, model: turretModel, say: gun, made: bigLight(0.02), posed: redLight };
 /** Where the turret's searchlight sits, from its middle. */
 export const LAMP_AT = { ahead: 0.24, left: 0.35, up: 0.38 };
-export const mortar: KitThing = { height: 0.8, model: mortarModel, say: gun };
+export const mortar: KitThing = {
+  height: 0.8,
+  model: mortarModel,
+  say: gun,
+  // It sits low behind the tube.
+  made: bigLight(0.09),
+  posed: redLight,
+};
 
 // ---- on the deck
 
-export const firingStep: KitThing = { height: STEP_H, model: step, say: nothing };
+/** The ochre that the plain picture and the build bar give a firing step: grey steel is lost on the grey floor. [Claude, for testing] */
+const STEP_COLOR = new THREE.Color('#c4902f');
+export const ochre = (rig: Rig): void => {
+  const paint = rig.geometry.getAttribute('color');
+  for (let i = 0; i < paint.count; i++) {
+    // As light as it was, but no lighter than the ochre itself.
+    const k = Math.min(1, (0.2126 * paint.getX(i) + 0.7152 * paint.getY(i) + 0.0722 * paint.getZ(i)) / 0.2);
+    paint.setXYZ(i, STEP_COLOR.r * k, STEP_COLOR.g * k, STEP_COLOR.b * k);
+  }
+};
+export const firingStep: KitThing = { height: STEP_H, model: step, say: nothing, made: ochre };
 
 export const materialRack: KitThing = {
   height: 0.55,
@@ -148,6 +178,7 @@ export const WINDUP = 0.34;
 
 export const monster: KitThing = {
   height: 0.55,
+  shard: true,
   model: monsterModel,
   say(s, w) {
     w.kind = s.seed % monsterModel.KINDS;
@@ -158,7 +189,11 @@ export const monster: KitThing = {
     w.hit = s.struck;
   },
   // Red, as in the decision on the eyes; the models' own are amber.
-  made: (rig) => paintGlow(rig, 1, [2.4, 0.2, 0.05]),
+  made: (rig) => {
+    paintGlow(rig, 1, [2.4, 0.12, 0.04]);
+    // A little larger: at the usual zoom the models' eyes are two pixels wide.
+    eachGlow(rig, 1, (v, n) => v.addScaledVector(n, 0.016));
+  },
   posed: (rig, s) => dimGlow(rig, 1, s.eyes),
 };
 
@@ -167,6 +202,18 @@ function paintGlow(rig: Rig, channel: number, color: readonly [number, number, n
   const mat = rig.geometry.getAttribute('aMat');
   const paint = rig.geometry.getAttribute('color');
   for (let i = 0; i < mat.count; i++) if (Math.round(mat.getZ(i)) === channel) paint.setXYZ(i, ...color);
+}
+
+/** Moves the corners of what glows in one channel; `n` is the way each one faces. */
+function eachGlow(rig: Rig, channel: number, move: (v: THREE.Vector3, n: THREE.Vector3) => void): void {
+  const mat = rig.geometry.getAttribute('aMat');
+  const place = rig.geometry.getAttribute('position');
+  const face = rig.geometry.getAttribute('normal');
+  for (let i = 0; i < mat.count; i++) {
+    if (Math.round(mat.getZ(i)) !== channel) continue;
+    move(_v.fromBufferAttribute(place, i), _n.fromBufferAttribute(face, i));
+    place.setXYZ(i, _v.x, _v.y, _v.z);
+  }
 }
 
 function dimGlow(rig: Rig, channel: number, k: number): void {

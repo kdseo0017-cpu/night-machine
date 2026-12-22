@@ -77,6 +77,19 @@ export const ROOM = {
   dimFloor: 0.64, dimNarrow: 0.3,
 };
 
+/**
+ * While the lever is down a low cold light lies on the hull itself: on the tops of the walls, their damage and the guns,
+ * hardly on the floors, never on the ground outside. ART_DIRECTION: a room on emergency light must still show its walls.
+ * [Claude, for testing]
+ */
+export const KEEP = { color: C('#8fb0dc'), light: 0.72, floor: 0.12, dir: new THREE.Vector3(-0.62, 0.5, -0.6).normalize() };
+
+/**
+ * Monsters: their stone gives back less light than the ground they stand on, so that they stay dark shards in a
+ * searchlight. On the hull their edges catch a thin cold light, by night and by day. [Claude, for testing]
+ */
+export const SHARD = { night: 0.12, day: 0.7, edge: C('#a9c4e6'), edgeNight: 0.14, edgeDay: 0.55 };
+
 export const HEART = { color: C('#ff8b3a'), light: 4.2, height: 2.1, glowRun: 1, glowCombat: 1.5 };
 
 export interface LampDef {
@@ -89,7 +102,7 @@ export interface LampDef {
   focus?: number;
 }
 export const LAMPS = {
-  search: { color: C('#ffeccc'), intensity: 34, angle: 0.21, penumbra: 1, range: 16, focus: 1.4 } as LampDef,
+  search: { color: C('#ffeccc'), intensity: 125, angle: 0.21, penumbra: 1, range: 16, focus: 1.4 } as LampDef,
   headNight: { color: C('#ffe6b8'), intensity: 26, angle: 0.4, penumbra: 0.9, range: 14 } as LampDef,
   /** In the dark era the grey eats the headlights after three to four tiles. */
   headDark: { color: C('#ffdfae'), intensity: 11, angle: 0.44, penumbra: 0.9, range: 4.7 } as LampDef,
