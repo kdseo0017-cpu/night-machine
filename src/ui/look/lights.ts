@@ -230,11 +230,13 @@ export class LightRig {
       const c = this.cones[i] as Cone;
       const d = c.def;
       // One that follows something close is turned down, so that what it lights is always about as bright.
-      const k = c.level * (d.focus ? Math.min(1, Math.max(0.1, ((c.reach - 1.5) / d.focus / 7) ** LAMPS.decay)) : 1);
+      const k = c.level * (d.focus ? Math.min(1, Math.max(0.16, ((c.reach - 0.9) / d.focus / 7) ** LAMPS.decay)) : 1);
+      // Close by it opens, so that it still covers a few of them.
+      const angle = d.angle * (d.focus ? 1 + 1.1 * Math.min(1, Math.max(0, 1 - (c.reach - 4) / 8)) : 1);
       _v.set(c.tx - c.x, c.ty - c.y, c.tz - c.z).normalize();
       (shared.uConeApex.value[i] as THREE.Vector4).set(c.x, c.y, c.z, c.reach);
-      (shared.uConeAxis.value[i] as THREE.Vector4).set(_v.x, _v.y, _v.z, Math.cos(d.angle));
-      (shared.uConeCol.value[i] as THREE.Vector4).set(d.color.r * d.intensity * k, d.color.g * d.intensity * k, d.color.b * d.intensity * k, Math.cos(d.angle * (1 - d.penumbra)));
+      (shared.uConeAxis.value[i] as THREE.Vector4).set(_v.x, _v.y, _v.z, Math.cos(angle));
+      (shared.uConeCol.value[i] as THREE.Vector4).set(d.color.r * d.intensity * k, d.color.g * d.intensity * k, d.color.b * d.intensity * k, Math.cos(angle * (1 - d.penumbra)));
       const s = this.spots[i];
       if (!s) continue;
       s.position.set(c.x, c.y, c.z);
@@ -242,7 +244,7 @@ export class LightRig {
       s.target.updateMatrixWorld();
       s.color.copy(d.color);
       s.intensity = d.intensity * k;
-      s.angle = d.angle;
+      s.angle = angle;
       s.penumbra = d.penumbra;
       s.distance = c.reach;
     }
