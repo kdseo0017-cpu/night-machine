@@ -720,14 +720,14 @@ expect(/^남은 수리 \d+\d*$/.test((await text('#work [data-id="repairAll"] em
   const box = await page.locator('#work [data-id="repairAll"]').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await wait(150);
-  expect(/모자란 재료: .*(돌|강철)/.test(await text('#tip')), `its note names what is missing (${await text('#tip')})`);
+  expect(/재료가 모자랍니다: .*(돌|강철)/.test(await text('#tip')), `its note names what is missing (${await text('#tip')})`);
   await shot('25-repairs-and-wrecks');
 }
 await bothLanguages('repairs and wrecks');
 await tool('repairAll');
 await wait(200);
 await wordsWhole('all repairs on order');
-expect((await text('#tip')).includes('이미 시켜 두었습니다') && (await text('#tip')).includes('모자란 재료'), `with all on order it still names what is missing (${await text('#tip')})`);
+expect((await text('#tip')).includes('이미 시켜 두었습니다') && (await text('#tip')).includes('재료가 모자랍니다'), `with all on order it still names what is missing (${await text('#tip')})`);
 await debug({ type: 'debug.goods', item: 'stone', amount: 150 });
 await debug({ type: 'debug.goods', item: 'steel', amount: 100 });
 await press('#pause');

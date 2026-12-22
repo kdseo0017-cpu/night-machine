@@ -108,7 +108,7 @@ function states(session: Session, board: Board): Chip[] {
   if (b.foodTold.short) {
     const { missing } = foodGap(board, session.sky);
     // It stands until there are some hours of food more than needed, so it does not come and go at the limit.
-    add('short', 'red', missing > 0 ? t('chip.short', { n: (Math.ceil(10 * missing) / 10).toFixed(1) }) : t('chip.shortNearly'), { product: cfg.day.food.plain });
+    add('short', 'red', missing > 0 ? t('chip.short', { n: Math.ceil(10 * missing) / 10 }) : t('chip.shortNearly'), { product: cfg.day.food.plain });
   }
   if (warm.length > 0 && !(b.raid && b.leverDown)) {
     const rack = warm.reduce((p, q) => (q.cold < p.cold ? q : p));
