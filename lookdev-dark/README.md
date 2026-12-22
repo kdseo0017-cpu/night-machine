@@ -47,7 +47,7 @@ Times are seconds of the scene. Scenes 1, 3, 4 and 5 start over through a short 
 | 5 – 9 | It passes round the hull: a hole stays open. The headlights shrink from 14 to about 4 tiles |
 | 9 – 12 | The front leaves at the lower right. Only the warm rooms are left |
 
-**2. The run** (`run`, endless). Full speed. Ground, ruts and rocks appear at the front of the hole and go under at its back; rocks pass as bumps. The crew lives in amber rooms. A gaze passes after 7 s and then every 20 to 40 s; between two of them nothing outside moves but the land.
+**2. The run** (`run`, endless). Full speed. Ground, ruts and rocks appear at the front of the hole and go under at its back; rocks pass as bumps. The crew lives in amber rooms. A gaze passes after 7 s and then every 20 to 40 s; between two of them nothing outside moves but the land. Looked at again after 20 minutes of driving: the picture holds.
 
 **3. It stands still** (27 s)
 
@@ -113,13 +113,13 @@ Bake again: `tools/bake/bake.sh` (about 30 s on four cores; needs `g++` with Ope
 | fuel: engine running or not | headlights, exhaust, and here the order in which rooms go out |
 | light level per room, crew, monsters, anchor state | as in the earlier rounds |
 
-The standing credit of a whole dark era (30 s) is not shown: the hole only shows the stretch of the moment. If the credit left is shorter than 15 s, hand over that number as the allowed time and the picture is right again.
+The standing credit of a whole dark era (30 s) is not shown: the hole only shows the stretch of the moment. If the machine stops with less than 15 s of credit left, hand over what is left as the allowed time: the hole then closes faster and the picture is right again.
 
 The sheet lies in world coordinates, so a camera that pans or zooms only needs the usual view values. The gaze must follow speed and grace, never the fuel gauge (art direction 3.4).
 
 ## 6. Weights
 
-Counted by `node tools/check.mjs weight` over the whole of every scene at 1707 x 769, at the usual camera distance.
+Counted by `node tools/check.mjs weight`: once a second over every scene (the run: its first 14 s), at the usual camera distance.
 
 | | Most reached | Limit |
 |---|---|---|

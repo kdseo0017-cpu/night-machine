@@ -1,7 +1,7 @@
 // The last checks before a build is handed over, in a headless browser:
 //   same      the same address opened twice gives the same picture, and so does playing from the start to that moment
 //   buttons   every button of every scene pressed once: no error, nothing asked of the network
-//   measure   "성능 재기" runs through and shows its table (shortened here; software rendering says nothing about speed)
+//   measure   the speed measurement runs through and shows its table (shortened here; software rendering says nothing about speed)
 //   values    the baked numbers on the graphics card are the numbers in the files (needs python3 with Pillow)
 //   weight    the most draw calls, triangles, lights and script time of every scene, high and low quality
 // usage: node tools/check.mjs [same] [buttons] [measure] [values] [weight] [--page=dist/index.html]

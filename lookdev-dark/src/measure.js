@@ -1,4 +1,4 @@
-// "성능 재기": plays the heaviest eight seconds of every kind of scene one after the other and lays the numbers on the
+// The button that measures speed: plays the heaviest eight seconds of every kind of scene one after the other and lays the numbers on the
 // screen. Nothing is stored and nothing leaves the page.
 //
 //   average fps      pictures shown in the time / the time
