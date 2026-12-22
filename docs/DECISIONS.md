@@ -1031,7 +1031,7 @@ The director's answers on starting numbers, storage on the floor, and the otters
   - Hunger runs from 100 to 0 in 16 game hours of light work (6.25 per hour). Factors: sleep 0.45, rest and eating 0.70, light work 1.00, heavy work 1.35 (mining, building, repair, farming, hauling). An otter eats at 25 or below. A cooked meal gives 80, raw food 30.
   - Rest runs from 100 to 0 in 20 hours. A bed fills it in 8 hours; the floor is 0.7 times as good.
   - Mood starts at 50. In five steps it changes work speed from 0.70 to 1.15 and fire rate from 0.80 to 1.15.
-  - Mood gains: luxury meal +20, victory +12, own bedroom +10, fine meal +5, good sleep +5. Mood losses: exhausted −12, starving −10, an otter down −8, slept on the floor −4.
+  - Mood gains: luxury meal +20, victory +12, own bedroom +10, fine meal +5, good sleep +5. Mood losses: exhausted −12, starving −10, an otter down −8, slept on the floor −4. *(2026-12-22: hungry −4, raw food −4 and malnutrition −8 / −14 join them. See "2026-12-22 (addendum 8) — what goes into build 2, starving as in the old game, look-dev round 7 closes".)*
 - There is no recreation gauge, as in the old game's final version *[Claude, for testing]*.
 - Ops' note: a game hour is 30 s here and was 37.5 s in the old game, while work runs in real seconds. An otter therefore gets about 80% as much done in a day, so the same numbers feel a little tighter.
 
@@ -1399,7 +1399,7 @@ The director asked for the old game's way of starting, which ops had first descr
 "Approved" means ops' proposal that the director accepted. How the screen looks is settled when the UI is designed; this entry says what it tells the player.
 
 ### One line that is always there
-- **Decided — one line always shows the time left until the dark era and how many hours the machine can run on its fuel (approved),** for example "Dark era in 3 days · fuel 31 / 48 hours".
+- **Decided — one line always shows the time left until the dark era and how many hours the machine can run on its fuel (approved),** for example "Dark era in 3 days · fuel 31 / 48 hours". *(Refined 2026-12-22: the fuel in the generator and in the racks is shown apart. See "2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store".)*
   - Hours, not pieces of shale: shale and chemfuel count together, and the hours drop at once when a module is added, so the player sees that the machine got heavier.
 - **Decided — opening it shows what is missing (approved):** the fuel still needed and when it will be full at the present rate, how many days the food lasts, and how many wall tiles are broken.
 
@@ -1448,7 +1448,7 @@ Numbers marked *[for testing]* are starting values to tune by play.
 - **Decided — the MVP is built in five playable builds, the big loop first (ops' option (a), director).** Each build is a game file the director plays on the PC, and the feedback shapes the next one.
   1. Dig, hold out, run: the drill, storage, raids, the dark era.
   2. The otters' day: hunger, sleep, mood, food, room bonuses.
-  3. Growth: refinery, workbench, research, second module, generator tier 2, skills.
+  3. Growth: refinery, workbench, research, second module, generator tier 2, skills. *(Changed later the same day: the second module moves to build 2. See "2026-12-22 (addendum 8) — what goes into build 2, starving as in the old game, look-dev round 7 closes".)*
   4. People: the start screen, talents, wounds and care, distress signals.
   5. Polish: saves, guidance, sound, difficulty, 30-day runs.
   - Reason: digging, holding out and running from the dark is the frame of the game. If that is not fun, the rest cannot save it.
@@ -1477,3 +1477,32 @@ Numbers marked *[for testing]* are starting values to tune by play.
 - *Ops' count:* a full store leaves 180 shale to carry during the first dark era, about three trips. The shale in racks then fills about two tiles instead of five; the 480 to dig stay the same. The director was told so and went on.
 
 - Next: build 1 is made; meanwhile, what goes into build 2, the otters' day *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 8) — what goes into build 2, starving as in the old game, look-dev round 7 closes
+
+"Approved" means ops' proposal that the director accepted. Numbers marked *[for testing]* are starting values to tune by play.
+
+### Build 2: the otters' day
+- **Decided — what goes in (approved):** hunger, tiredness, mood, the night shift, mushrooms, a stove with simple and fine meals, freezer racks, and the bonuses for a bedroom of one's own and for a kitchen.
+  - Put off: potatoes and luxury meals to build 3, with research; fiberwood to build 4, when new otters need beds.
+  - There are no components yet, so a freezer rack costs 13 steel in this build only: 10 steel and one component counted as steel *[for testing]*.
+  - *Ops' count:* an otter on heavy work eats about 1.8 meals a day, so three need 5 to 6. That is about three tiles of mushrooms for simple meals and six for fine ones.
+- **Decided — the second module moves from build 3 to build 2 (director).** One module has no room for a bedroom and a kitchen of their own, so the bonuses could hardly be tried without it. The deck costs 60 steel, as decided.
+
+### Starving
+- **Decided — starving works as in the old game; its rules and values were thought through with great care and are taken over almost as they are (director).** What follows is the old game's last version, read again from its specification and settings:
+  - Hunger alone does no harm. Below 15 an otter is hungry (mood −4); at 0 it starves (mood −10) and malnutrition starts to build up.
+  - Malnutrition fills in 72 hours at hunger 0. It fades over 120 hours once the otter eats, and the otter then burns food 1.25 times as fast. One meal does not wipe it out.
+  - From 15% (about 11 hours at hunger 0) work and walking are 10% slower; from 40% (about 29 hours) 25% slower and mood −8; from 70% (about 50 hours) 50% slower and mood −14.
+  - At 100% the otter goes down. It does not die. Another otter feeds it in bed whenever its hunger is below 50, and it gets up when malnutrition is below 70%, about a day and a half later.
+  - A sleeping otter wakes to eat only when its hunger is at 0, or below 15 with malnutrition at 40% or more, and only if there is food. Then it goes back to bed.
+  - What it eats: a fine meal, then a simple meal, then raw mushrooms (30 instead of 80, and mood −4 for a day). While somebody is cooking, nobody falls back on raw food. With no food at all it goes on working.
+- **Decided — very low mood slows an otter down and does nothing worse (approved),** as in the old game's last version, which had dropped mental breaks.
+- *Ops' note:* all of this runs on the colony clock, so nobody starves during a raid. When every otter is down the game is lost, whatever the cause.
+- **Proposed (ops, not answered yet) — the old game's two switches per otter.** Food: normal or sparing (one meal in 23 hours), with luxury added in build 3. Activity: normal, overwork (4 hours of sleep, 20 of work, until exhaustion reaches 85%) or rest cure (stays in bed and returns to normal by itself).
+
+### Look-dev round 7
+- **Decided — the late smoke of the big blast goes back to being heavy and black (director).** It still keeps clear of the base. An independent review passed the rest of the round.
+- Measured on the director's notebook, on its integrated graphics at 1707 × 769: 60 frames on average and 59 in the slowest 1% with everything on, 11.8 ms on the graphics chip. The director sees no worry about speed for now.
+
+- Next: the two switches, then what the player sees of an otter's day, then build 3 *[ops' proposed order]*.
