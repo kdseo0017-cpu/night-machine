@@ -149,6 +149,11 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     const under = b.objects.find((x) => x.id === furniture.get(tileOf(o)));
     if (under && objectDef(cfg, under).blocksMove && !objectDef(cfg, under).bed) out.push(`otter ${o.id} is inside furniture`);
   }
+  // Whoever works a device makes one of its products there.
+  for (const o of b.objects) {
+    const device = objectDef(cfg, o).device;
+    if (device && !device.makes.includes(o.makes) && (o.progress > 0 || b.otters.some((x) => x.device === o.id))) out.push(`device ${o.id} works on nothing`);
+  }
   if (b.otters.every((o) => o.down) && !world.over) out.push('all otters are down and the battle goes on');
   return out;
 }

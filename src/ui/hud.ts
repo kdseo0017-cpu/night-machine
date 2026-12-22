@@ -373,7 +373,8 @@ export class Hud {
     put(byId('day'), t('bar.day', { n: sky.day }));
     put(byId('clock'), clockText(sky.hour));
     put(byId('skyName'), t(sky.dark ? 'bar.dark' : sky.hour >= cfg.time.wake && sky.hour < cfg.time.bed - 2 ? 'bar.daylight' : 'bar.night'));
-    put(byId('foodDays'), t('food.short', { n: Math.floor(foodDays(board)) }));
+    const left = foodDays(board);
+    put(byId('foodDays'), t('food.short', { n: left < 1 ? Math.floor(10 * left) / 10 : Math.floor(left) }));
     byId('foodDays').className = foodClass(board);
     for (const e of document.querySelectorAll<HTMLElement>('#bar [data-item]')) put(e, String(total(b, e.dataset.item ?? '')));
     put(byId('signal'), String(Math.round(b.signal)));

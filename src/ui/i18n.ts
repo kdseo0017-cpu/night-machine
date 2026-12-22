@@ -292,6 +292,7 @@ const EN = {
 
   'otter.walk': 'On the way',
   'otter.swap': 'Changing',
+  'otter.toGear': 'Getting its gear',
   'otter.fight': 'At the post',
   'otter.shelter': 'Fallen back',
   'otter.bed': 'In bed',
@@ -851,6 +852,7 @@ const KO: Record<TextKey, string> = {
 
   'otter.walk': '이동 중',
   'otter.swap': '환복 중',
+  'otter.toGear': '장비 가지러 가는 중',
   'otter.fight': '사격 위치',
   'otter.shelter': '안으로 물러남',
   'otter.bed': '침대에서 회복',

@@ -3,6 +3,7 @@ import type { Board } from '../sim/battle/battle';
 import { calendarTick, dutyOf } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
 import { deviceStatus, fuelRate, hasFuel, homePower, inputOf, readFuel, trayVolume } from '../sim/battle/devices';
+import { isCalled } from '../sim/battle/care';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { atHand, kindsIn, lacking, missing, rackAt, rackGroup, room, volumeOf } from '../sim/battle/goods';
 import { commandable } from '../sim/battle/commands';
@@ -43,6 +44,7 @@ export function doing(session: Session, board: Board, o: Otter): string {
     const patient = b.otters.find((x) => x.id === o.care?.patient);
     return t(`otter.care.${o.care.kind}`, { name: t(patient?.name ?? '') });
   }
+  if (o.outfit === 'work' && isCalled(board, o)) return t('otter.toGear');
   if (o.meal) return t(o.meal.left > 0 ? 'otter.eat' : 'otter.toMeal', { item: t(`item.${o.meal.item}`) });
   if (o.bed >= 0) return t('otter.toBed');
   if (o.outfit === 'gear') {
