@@ -550,11 +550,11 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
   - Its power draw is set in lab round 4. *(Decided 2026-12-20: two basic turrets' worth. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
 
 ### Generator
-- **Decided — power caps turret fire (ops' option (a)).** When the defense gets less power than its turrets draw, every turret fires more slowly by the same ratio: power available ÷ power drawn. *(2026-12-20, Claude's reading: the same ratio applies to home devices and the drill. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
+- **Decided — power caps turret fire (ops' option (a)).** When the defense gets less power than its turrets draw, every turret fires more slowly by the same ratio: power available ÷ power drawn. *(2026-12-20, Claude's reading: the same ratio applies to home devices and the drill. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22 for turrets: 10% standby, the rest only with a target, and turrets switch off instead of slowing. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
   - Example with made-up numbers: 100 power reaches the defense; four basic turrets draw 20 each and a mortar 40, 120 in all, so every turret fires at 83% of its speed.
   - Reasons (from ops' proposal): it shows "power is ammo" as it is; what is left on at home changes the defense's firepower, which gives the lever scene weight; to grow the defense the generator must grow, which fits the director's 2026-12-19 remark, in ops' notes, that home management matters only if power growth comes from it; and the mortar can be balanced by its power draw. *(Changed 2026-12-20: every home device now switches off when the lever goes down, so the second reason no longer holds; the defense's strength comes from the generator against the number of turrets. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
-  - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken.
-  - Rejected: (b) turrets switching off one by one in a set order, which leaves the walls of switched-off turrets bare; (c) no cap, with power only darkening the rooms, which would leave the mortar to be balanced by building cost alone.
+  - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken. *(Changed 2026-12-22: the screen shows how many turrets are on, and the standby draw. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
+  - Rejected: (b) turrets switching off one by one in a set order, which leaves the walls of switched-off turrets bare; (c) no cap, with power only darkening the rooms, which would leave the mortar to be balanced by building cost alone. *(Changed 2026-12-22: turrets do switch off, those whose targets are farthest from the walls first. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
 - **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting.
   - Reason (from ops' proposal): the worry was that every player would put the generator room in the middle, so every base would set into one shape. Built in, its place is the same by design rather than by drift, and bases differ by what is built around it. It also makes the machine's heart easy to picture, like a tank's engine. The look-dev tile map already has it in the central hall.
   - Rejected: (b) one generator placed by the player, which would still end up in the middle; (c) several kinds built freely, as in v2.0.
@@ -858,7 +858,7 @@ The director's answers after a conversation with an outside assistant about the 
   - Rocket artillery (MLRS): 1 s to load each rocket (about 12 s for 12), then 12 rockets at 0.2 s intervals over 2.4 s, carpet-bombing a wide area; strongest against a swarm of 200. Later, aiming that concentrates fire where a rocket does not kill. The highlight is the backblast thrown out behind the launcher. Compare intervals of 0.1 s and 0.2 s.
   - Thermobaric round: about 10 s to load, one shot. The highlight is impact, then a cloud, then a dome of fire, then a shockwave ring.
   - Railgun: a shot every 1 s or every 2 s (compare both). Very strong against a single target, piercing in a straight line, drawn as a long blue-white line like a laser.
-  - Medium-calibre rotary cannon: the core of damage per second in the mid and late game; not a decisive weapon.
+  - Medium-calibre rotary cannon: the core of damage per second in the mid and late game; not a decisive weapon. *(Changed 2026-12-22: the mid-game core is a 30 mm autocannon; a small-calibre rotary gun comes later. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
   - The director is also drawn to an incandescent siege mortar and a heat-incinerating rotary gun, and above all wants a white beam that scorches the ground in a long sweep that lasts a while.
 - From the outside assistant, used as starting values only: the beam charges 8–10 s and sweeps 45–60° over 2–3 s, its shadows turning, leaving a molten line; the railgun's line glows on for 0.3–0.5 s; the rotary cannon spins up for 0.3 s, with an amber to yellow-white muzzle and a glowing barrel. The outside assistant merged the incandescent siege mortar into the thermobaric round and the heat-incinerating rotary gun into the beam. *Open:* whether the director keeps that merge.
 - Background events for two themes (look only; light still changes no rule):
@@ -957,13 +957,13 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - Rejected: one kind of item per tile.
   - Starting values, from the outside assistant *[for testing]*: capacity 100; materials 1–2; raw food 4; a cooked meal 10.
 - Advice from the outside assistant that the director passed on and ops agreed with:
-  - Freezer racks are for things that spoil, material racks for the rest.
+  - Freezer racks are for things that spoil, material racks for the rest. *(Refined later the same day: both kinds follow the same rules; a freezer rack only adds power use and stops spoiling. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)*
   - The screen shows how full a rack is and its top one or two items.
   - Reservations are per rack, item and amount.
 - **Decided — the player chooses what each rack accepts (director).**
   - *Claude's reading (shown to the director):* a rack starts by accepting everything that suits its kind; items are switched on and off by clicking the rack; touching racks of the same kind are set together.
 - **Proposed (ops, not answered yet):**
-  - When racks are full, goods pile up on the floor, where food spoils.
+  - When racks are full, goods pile up on the floor, where food spoils. *(Decided later the same day: a floor tile holds a volume of 25, the same for every item. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)*
   - Otters carry materials from racks for building, crafting, cooking and fixing wrecks.
   - A freezer rack stays cold for 5 game hours without power.
   - A rack never breaks a room bonus.
@@ -1001,7 +1001,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - The collector works by itself, and the smelter runs by itself once loaded.
   - Stone looks like smooth matt pressed blocks, since rough texture is kept for the hostile world.
   - Chemfuel and polymer are for longer running, combat gear, medicine and advanced turrets, not for ammo.
-- **Open:** the Korean and English names of wood fibre; the starting numbers of every material; what each building costs.
+- **Open:** the Korean and English names of wood fibre; the starting numbers of every material; what each building costs. *(Later the same day: test values for the numbers and several costs were recorded; the names stay open. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)*
 
 ### Repair
 - **Decided — repair during a raid stays as it is (director):** none with the lever down; with the lever up, otters in work clothes may repair, and the turrets are then off.
@@ -1017,8 +1017,8 @@ The director's answers on storage, rooms, materials and devices, and repair, and
 - **Proposed (ops):**
   - Turrets are the steady fire, otters the decisive blow.
   - Big devices need an otter to go to them and set them off.
-  - Items could be made of the new materials (chemfuel: incendiary; components: EMP; polymer: first-aid kit).
-  - One or two item slots per otter.
+  - Items could be made of the new materials (chemfuel: incendiary; components: EMP; polymer: first-aid kit). *(Changed later the same day: no incendiary; the first item is a shockwave launcher that uses chemfuel. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
+  - One or two item slots per otter. *(Later the same day: one charge per otter to start with. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
 
 ### The first playable
 - Two builds were made from the same brief by mistake. **Decided — the one on branch `claude/practical-feynman-2l7vnb` (commit d293113) is the one that continues (director, after playing it).**
@@ -1031,4 +1031,183 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - It speeds up repairs between raids and shows the starting racks.
   - It is merged to `main` only after an independent review and after the director has played it.
 
-- Next: starting numbers for the materials, then the otters' day (meals, sleep, work), then usable items *[ops' proposed order]*.
+- Next: starting numbers for the materials, then the otters' day (meals, sleep, work), then usable items *[ops' proposed order]*. *(Later the same day: the numbers and most of the otters' day were recorded. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)*
+
+## 2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre
+
+The director's answers on starting numbers, storage on the floor, and the otters' day. Numbers marked *[for testing]* are starting values to tune by play, not rules.
+
+### Storage on racks and on the floor
+- **Decided — preparing for the first dark era takes about five racks of shale (director).** The harder of the options ops offered.
+- **Decided — one floor tile holds a volume of 25, the same for every item (director).** A rack tile holds 100, so the same goods take four times the room on the floor.
+  - Reason (director): the point of a material rack is to store goods that do not spoil in less space. The limit goes by volume and covers all such goods, not only shale.
+  - Ops' count: 480 shale fill five rack tiles or twenty floor tiles.
+- **Decided — a freezer rack follows the same rules as a material rack as far as possible (director).** It differs in two things only: it draws power, and what it holds does not spoil. Reason: easier to understand and to manage.
+  - *Claude's reading (shown to the director):* food may lie in a material rack or on the floor, but it spoils there.
+
+### The otters' day
+- **Decided — otters sleep together at night by default, and the player can switch single otters to a night shift (ops' option (a), director).**
+- **Decided — hunger by kind of work, crop growth, free time and mood are tuned from the old game's values (director).** The director shaped those with great care.
+- Old values taken over *[for testing]*:
+  - Day: up at 6, work from 7, no new work from 19 (a job under way is finished), bed at 22. Night shift: sleep 10–18, work 19–7.
+  - Hunger runs from 100 to 0 in 16 game hours of light work (6.25 per hour). Factors: sleep 0.45, rest and eating 0.70, light work 1.00, heavy work 1.35 (mining, building, repair, farming, hauling). An otter eats at 25 or below. A cooked meal gives 80, raw food 30.
+  - Rest runs from 100 to 0 in 20 hours. A bed fills it in 8 hours; the floor is 0.7 times as good.
+  - Mood starts at 50. In five steps it changes work speed from 0.70 to 1.15 and fire rate from 0.80 to 1.15.
+  - Mood gains: luxury meal +20, victory +12, own bedroom +10, fine meal +5, good sleep +5. Mood losses: exhausted −12, starving −10, an otter down −8, slept on the floor −4.
+- There is no recreation gauge, as in the old game's final version *[Claude, for testing]*.
+- Ops' note: a game hour is 30 s here and was 37.5 s in the old game, while work runs in real seconds. An otter therefore gets about 80% as much done in a day, so the same numbers feel a little tighter.
+
+### Crops
+- **Decided — the MVP has two crops: one basic crop without power and one better crop that needs power (director).**
+  - The basic crop needs no power and grows anywhere on the deck, inside walls or not. It is not described as "growing in the dark", because rooms light up by themselves and the phrase would mislead (director).
+  - The better crop yields 5 in 4 days and withers backwards during a power cut *[numbers from the old game's mushroom, for testing]*.
+  - Reason for a single basic crop (director): the old game's two, 3 in 3 days and 2 in 2 days, are worth almost the same.
+- **Later (director):** several basic crops with real trade-offs, such as fast with a low yield, slow with a high yield, or immune to certain disasters.
+- **Proposed (ops, not answered yet) — the basic crop yields 3 in 3 days,** rather than 2 in 2 days: the same yield per day with less planting and harvesting. *(Changed later the same day: 6 in 3 days, for testing. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
+- **Decided — wood fibre yields 10 per tile every 3 days (ops' proposal, director)** *[for testing]*. The old game had no growth value for it.
+
+### Cooking
+- **Open —** the old recipes ask for different ingredients (two kinds for a fine meal, three for a luxury meal), which two crops cannot supply. *(Decided later the same day. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
+- **Proposed (ops, not answered yet) — drop "different" and keep the counts:** simple meal 1 basic; fine meal 2 basic; luxury meal 2 basic and 1 better crop. The alternative is a simple meal of 1 basic and a fine meal of 1 basic and 1 better crop, with luxury meals later. *(Decided later the same day: the first option. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
+
+### Starting numbers for the materials
+Ops' proposals, recorded with the director's approval as test values; none of them is a rule. All *[for testing]*.
+- Volume: every material 1, ore 2.
+- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour.
+- Running collects 10 stone per hour. One wall tile costs 10 stone.
+- Smelting: 2 ore make 1 steel. Crafting: 3 steel make 1 component.
+- Refining: 2 shale make 1 chemfuel, which runs the machine as far as 3 shale; 3 shale make 1 polymer.
+- Costs: smelter 30 steel; basic turret 20 steel; material rack 5 steel; freezer rack 10 steel and 1 component; mortar 40 steel and 6 components; the deck of a new module 100 steel.
+- The game starts with 60 stone, 60 steel, 100 shale, 20 wood fibre and 4 components.
+- **Proposed (ops, not answered yet) — the second module is only just affordable right before the first dark era.** The alternative is day 4–5, with the deck at 60 steel.
+- These numbers belong to the full game. The first playable keeps its own simpler prices.
+
+### Still open
+- Whether an otter woken by the alarm in the middle of its sleep gets a penalty *(proposed by ops: the alarm wakes everyone)*.
+- The names of wood fibre and of both crops.
+
+- Next: cooking, then the otters' usable items *[ops' proposed order]*. *(Later the same day: both recorded. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
+
+## 2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types
+
+The director's answers on cooking and usable items, after a conversation with an outside assistant about weapons. Numbers marked *[for testing]* are starting values to tune by play, not rules.
+
+### Cooking and the basic crop
+- **Decided — only luxury meals need the better crop (ops' option (a), director).** Simple meal: 1 basic crop. Fine meal: 2 basic. Luxury meal: 2 basic and 1 better crop. The old rule that ingredients must differ is dropped.
+  - So a power cut costs the good meals, not the ordinary ones.
+- **Decided — the basic crop yields 6 per tile in 3 days** *[for testing]* (the outside assistant's point; recommended by ops, approved by the director).
+  - Reason: at 3 in 3 days, fine meals for three otters need about 11 tiles, too many for a first module with 40 free tiles. At 6 they need about 6. This departs from the old game's value because the base is much smaller.
+
+### Weapons: what fits the game
+- **Decided — our weapons are limited to ones with a root in reality (the director's idea; approved as a rule).** A weapon must exist, have been planned or researched, or be possible in theory; it need not have been in service. No fantasy elements such as poison or lightning towers.
+  - Ops' reasons: the strange belongs to the monsters, the real to our side, which keeps one tone. Variety comes from the shape of the attack (single shots, lobbed shells, saturation, a piercing line, a sweep, a short cone, stopping a whole crowd), not from elements.
+- **Proposed (ops) — three questions for a new weapon:** does its name tell what it does; does it have a real, planned or theoretical root; does its attack have a shape no other weapon has?
+
+### Usable items for otters
+- **Decided — an otter's usable item is a single decisive act that would not work as a turret,** because of balance, plausibility or the way it is used (the director's idea; approved as a rule).
+- **Decided — the MVP's first item is a shockwave launcher (director).** An otter fires a cone-shaped shockwave that pushes the crowd off the wall. The model is the vortex ring gun the US Army researched.
+  - It takes over the role of the old game's rampart pulse, without a battery.
+  - Rejected: an incendiary grenade (area fire is a flame turret's job); a "concussion charge" with no real root (director); a frag-free blast grenade, which was the other option; a flare that lights up the dark, because light changes no rule.
+- **Decided — it is used only from a firing step,** not through a wall (approved).
+- **Decided — the player aims it directly,** also while paused; otters never use it on their own (approved).
+- **Decided — an otter takes one charge from the combat rack when putting on combat gear** (approved).
+- **Proposed (ops, test values):**
+  - The cone reaches 3 tiles from the wall and is 5 tiles wide at its end.
+  - Everything in it is pushed back 2 tiles together and stands still for 2 s, with almost no damage. The push and the 2 s are the old rampart pulse's values. Pushed monsters come back into the mortar's reach, whose minimum range is 3 tiles.
+  - One charge costs 5 chemfuel. An otter may return to the rack for another during a fight, leaving its firing step empty.
+- *Ops' note:* chemfuel needs the refinery, which comes with the second module, so the launcher is a reward for the second module.
+
+### Damage types: physical, thermal, electromagnetic
+- **Leaning (director) —** bring the old game's three types over. If they come, thermal and electromagnetic turrets come too. *(Decided later the same day for physical and thermal damage, with new formulas. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
+- **Proposed (ops, not answered yet) — add each type as a pair, a new monster and the weapon that answers it:** *(Decided later the same day: the hard shell and the flame turret come first after the MVP. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
+  1. MVP: the one monster and physical turrets only; damage types do nothing yet.
+  2. Then thermal: a monster with a hard shell, and a flame turret that burns chemfuel. Heat softens the shell so that physical damage works, as in the old game. *(Corrected later the same day: the flame turret uses chemfuel only to build it; firing uses power alone. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
+  3. Then electromagnetic, together with the battery: monsters bound together by a signal *[Claude's idea]*, and a pulse emitter.
+- **Proposed (ops) — the pulse emitter** stands on a wall like a turret, draws on the battery, and is set off by the player as a cone in the direction it faces. It stops and disrupts; it does not push. It would replace the old game's free-aimed circular pulse.
+- *Ops' reading:* a railgun does physical damage, since it strikes with a metal slug.
+
+- Next: damage types and monster kinds, then the director's feedback on the second pass of the first playable *[ops' proposed order]*.
+
+## 2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work
+
+None of this is in the MVP. It sets the direction for the first steps after it. Numbers are starting values for testing.
+
+### Order after the MVP
+- **Decided — the first pair after the MVP is a monster with a hard shell and a flame turret (director).** Electromagnetic damage still comes later, with the battery.
+- **Decided — no field or hook for damage types goes into the MVP code (director).** They are added with this pair.
+
+### Flame turret
+- **Decided — it is an early-to-mid-game turret, and its range is never stretched to keep it useful later (the director's idea).** Later it keeps a few places where monsters gather, for example beside a wall that tends to break.
+- **Decided — range 4 tiles, and half the power of a basic turret** *[for testing]* (approved).
+  - Reasons (ops): it covers the ground closer than the mortar's 3-tile minimum range, and monsters pushed back 2 tiles by the shockwave launcher are still within its reach. The generator's output is shared by every turret, so one facing away from the raid would otherwise cost too much.
+- **Decided — chemfuel is spent only to build it; firing uses power alone (approved).** This keeps "turrets and guns stay without ammo".
+- *Ops' desk check:* two flame turrets on the side the raid came from cut the time to clear 50 bare and 8 shelled monsters from about 140 s to 48 s; on the far side they changed nothing. Moving them before a raid is the point of this turret.
+
+### 30 mm autocannon
+- **Decided — the first turret of the middle game is a 30 mm autocannon (director).** The small-calibre rotary gun, which bounces off shells like the basic turret, comes later as raw damage to pair with heat. *(This replaces the look test's "medium-calibre rotary cannon" as the mid-game core.)*
+- **Decided — a higher turret tier must be better in damage per unit of power and in range too, not only in damage (director).** Otherwise covering the walls with basic turrets stays the best answer in the middle and late game.
+- **Decided — 8 times the damage per second of a basic turret for 4 times its power (director), and a range of 15 tiles against its 10** *[range for testing]* (approved).
+- **Decided — light, fast shots (director).** Ops had recommended one heavy shot a second, which wastes about half its damage on small monsters and would keep basic turrets useful for longer.
+  - *[Claude, for testing]* 25 damage every 0.25 s with the basic turret's hit chance.
+  - *Ops' desk check, equal power:* 62 bare monsters took 22 s, against 42 s with the heavy shot and 53 s with basic turrets alone; with 50 bare and 8 shelled monsters it was 31, 50 and 132 s.
+  - *Ops' note:* basic turrets will therefore fade soon after the first autocannon. Its price and its 4 units of power are what hold it back, and raids after that point must grow to match.
+
+### Physical damage against a shell
+- **Decided — a weapon has penetration, a monster has a shell value, and a steep continuous curve compares them (director).** The old game's 100 / (100 + armour) is not used: it is so flat that softening the old heavy armour by 40% gave only about 1.2 times the damage.
+  - share of damage that gets through = 0.10 + 0.90 / (1 + (shell / penetration)³) *[for testing; the outside assistant's formula, checked by ops]*
+  - Penetration: basic turret and rotary gun 25, 30 mm autocannon 50, railgun 120. Shell: none 0, normal 45, thick 90 *[for testing]*.
+  - Cold normal shell: 23 / 62 / 95%. Cold thick shell: 12 / 23 / 73%.
+- **Decided — at least 10% always gets through (approved).** The colony clock stands still during a raid, so one monster that cannot be killed would lock the game.
+- **Decided — complicated formulas are fine as long as the director understands them and the player can feel what happens without knowing them (director).**
+- Left out for now (approved): shells that wear away with every hit, which would open them without heat; penetration that falls with distance, which the player cannot see; resistance values against heat and electromagnetic damage, which come with the first monster that needs them.
+
+### Heat
+- **Decided — every monster has a temperature, and fire only raises it (director).** Heat works differently from physical damage by design. Fire has no hit damage of its own: above a certain temperature the body burns and loses health.
+  - Bare small monsters heat up at once and burn to death. Shelled ones soften first.
+  - A monster needs three values: health, shell, and the heat it takes to warm it (its heat capacity).
+- **Decided — the hotter the shell, the softer it is, without a step (director).** This replaces the two states, cold and glowing, agreed earlier the same day.
+  - It softens smoothly between 400 and 800 degrees, by up to 75% *[for testing]*. A normal shell at full heat lets 92% of the basic turret's damage through, a thick one 62%.
+- **Decided — big monsters also cool more slowly (director).** Both warming and cooling are divided by the heat capacity. With cooling the same for all sizes, a steady flame that brought a small monster to 1000 degrees left one with 4 times the heat capacity at 500 and one with 12 times at 167, so elites never softened.
+- **Decided — the glow is the gauge (approved).** No bar: the whole shell brightens from orange to yellow as it heats, so that it is not mistaken for the red eye points. The glow shows the real temperature.
+- **Decided — late in the game only the thermobaric round heats shells; rocket artillery does physical damage (approved).** If both did, every late weapon would melt shells and the match-up would vanish.
+- *[Claude]* The formulas should use only plain arithmetic (no `Math.exp` or `Math.pow`), whose results do not differ between browsers.
+- Open: the temperature at which burning starts and how fast it hurts; the flame's strength; heat capacities.
+
+### Ideas for later
+- **Idea (director) — a monster that cools its surroundings,** after the MVP.
+- **Leaning — electromagnetic damage slows a monster more and more as it builds up, then stops it.** It does not lower accuracy, since our monsters only strike at close range *[ops' point]*. Details are set when it is added.
+
+- Next: the director's feedback on the second pass of the first playable, then the small open questions.
+
+## 2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result
+
+### Second pass of the first playable: feedback
+- The director won both recorded games and found the second pass clearly tenser and more fun. It took 13 min 48 s, inside the 10 to 15 minutes aimed for; the last raid wrecked 6 walls and 2 turrets and downed no otter.
+
+### Turret power
+- **Decided — every turret always draws 10% of its power as standby, and the other 90% only while it has a target (director).** A wrecked turret draws nothing. Until now every turret drew its full power whether or not it had a target.
+  - Reasons (director): with raids coming from one side, turrets facing away should not take firepower from the others; but with no standby at all, covering every wall with turrets would pay.
+  - Ops' test in the game's own engine (generator output 5 basic turrets, one raid of 40, 24 to 40 games each, when overloaded turrets still slowed down): with no standby, 8 / 16 / 32 turrets took 37 / 29 / 26 s to clear the raid after contact, better without end. With 10%, 8 / 12 / 16 took 38 / 35 / 36 s and 32 won only 8 games of 24. With 15%, 16 turrets already did worse than 8. At output 13, 32 turrets still paid with 10%.
+  - Rejected: slowing by the square of the ratio, with which one more firing turret weakens the whole defense; a minimum distance between turrets, and a cap per module or in total, which add rules to learn.
+- **Decided — when the turrets with a target need more power than is left, some switch off and the rest fire at full speed (director).** This replaces "every turret fires more slowly by the same ratio". It is for turrets only; home devices and the drill still slow down together.
+  - Reasons (director): a whole base firing slowly looks wrong, and some turrets would lose little by firing slowly.
+  - Ops' test, 40 games each with 5 to 32 turrets: both ways are about equally strong (8 turrets: 32 s slowed, 33 s switched; 12: 28 s both).
+- **Decided — which turrets stay on (approved):** first those whose target is closest to an outer wall. A turret that is switched on stays on for at least 1.5 s *[for testing]* while it has a target. When the next turret in line does not fit into the power left, a later one that fits is switched on.
+  - This answers the 2026-12-20 objection to switching off, bare walls: the wall under attack keeps its turrets.
+  - Left out for now: letting the player mark turrets to be supplied first.
+- **Decided — a turret aims for its full reload time before its first shot (approved).** Until now every turret fired the moment a target came into range, however little power it had, so many underpowered turrets could shoot at once.
+- **Decided — what the screen shows (approved):** how many turrets are on out of those with a target, and the standby draw, in place of "power %"; a red light on a turret that is switched off; the standby draw before and after when placing a turret.
+
+### Look: ground and smoke
+- **Decided — the ground of the start terrain keeps its cracked relief and turns brown (director),** so that the grey monsters stand out from it. The relief's joints as small as a monster are thinned out, and the brown is a little lighter than the first try (approved after a comparison of four pictures).
+  - This replaces "no network of dark cracks" in `docs/ART_DIRECTION.md`.
+- **Decided — smoke and dust from outside stop at the base (director).** The base counts as a wall of any height: smoke and dust hit the outer walls and spread along them or fade, and never drift over the rooms, though the real walls are low. The late shock's dust flows around the base too.
+  - *Claude's handling:* light, shaking and bending air still reach the inside.
+
+### Look-dev round 7
+- Branch `claude/lookdev-r7`, 6d0f3c2. Independent review: the baked fire and smoke are a clear step up; changes requested. Besides the ground and the smoke above: the fire swells twice, which a strict count reads as up to 4 large flashes in a second at the closest zoom, over the limit of 3; smoke at 3–4 s looks like a black cut-out; the late dust looks like standing streaks; the fireball at 1.7 s looks like petals.
+- *Ops' choice:* flashes are counted the strict way, since this is a safety limit.
+- Speed on the director's laptop, on its integrated graphics and in a 1707 × 769 window: 60 pictures a second on average with everything on, 59 in the slowest hundredth. This laptop is the reference from now on, not the old office-class PC measured earlier.
+- *Ops' note:* the baked dust fits only this place, this base and this camera. Before it can go into the game it must work for any base shape.
+
+- Next: the third pass of the first playable, the fixes to round 7, then the small open questions.

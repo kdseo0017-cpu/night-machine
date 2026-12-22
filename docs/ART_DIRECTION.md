@@ -1,9 +1,10 @@
-# Art direction (v0.2, 2026-12-21)
+# Art direction (v0.3, 2026-12-22)
 
 The top-level visual grammar of Night Machine. Look-dev briefs and all later art work follow it.
 
 - The director wrote the draft with an outside assistant. v0.1 is that draft in English, with the director's answers of 2026-12-20 and Claude's edits. Claude's edits are marked *[Claude's edit]*; values Claude set for testing are marked *[Claude, for testing]*.
 - v0.2 (2026-12-21) adds the director's answers after look-dev round 4: traces of life on the start terrain, room light strips, dim emergency light, the basic monster's look and corner track pods. The matching entry in `docs/DECISIONS.md` is "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".
+- v0.3 (2026-12-22) turns the start terrain brown with a cracked relief and stops outside smoke and dust at the base. The matching entry in `docs/DECISIONS.md` is "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".
 - Game rules are decided in `docs/DECISIONS.md`. This document decides how things look. Where the two disagree, the rules win and this document is fixed.
 - *[Claude's reading]* This is the standard for look-dev and for the later art overhaul. The MVP game itself keeps minimal graphics ("2026-12-18 — concept" in `docs/DECISIONS.md`).
 - Reference pictures are in `docs/art/ref/` (section 7).
@@ -53,10 +54,10 @@ Every 3D object on screen belongs to one of two camps, without exception. Everyt
 - *[Claude's edit]* This sets the direction of the monster's look, which `docs/DECISIONS.md` left open; the MVP monster stays one tile, about the size of an otter.
 
 ### Start terrain (director, 2026-12-21)
-- Not a dead waste: a grey-brown waste with sparse traces of hardy, post-apocalyptic life, low grass and moss.
+- Not a dead waste: a brown waste with sparse traces of hardy, post-apocalyptic life, low grass and moss.
 - Grass and moss follow the hostile-world grammar: big chunky clumps and patches at the base's detail size, never fine photo-real blades; matte; desaturated.
-- Wide, shallow rock steps and sparse, big angular rocks. No network of dark cracks or outlines: it fights the wall joints and drowns the base.
-- Separate the ground from the base by warmth and value, not saturation: the steel is a cool, lighter grey; the ground a darker, warmer grey-brown.
+- Wide, shallow rock steps, sparse, big angular rocks, and a cracked relief of big plates (director, 2026-12-22; this replaces "no network of dark cracks"). The relief shows only through light and shadow, never as drawn dark lines. Joints and pieces about the size of a monster stay few, so that a swarm never drowns in them.
+- Separate the ground from the base by warmth and value, not saturation: the steel is a cool, lighter grey; the ground a darker, warm brown. The brown also sets the ground apart from the grey monsters (director, 2026-12-22).
 - The passing rocks are what tells the eye the machine is moving (3.2), so they must read clearly against the ground.
 - *[Claude's edit]* Round 4's cracked rock ground is kept as a candidate for a later terrain theme.
 
@@ -88,6 +89,7 @@ The four kinds of moving media below must not be drawn as plain transparent roun
 - **Swarm and track dust.** When the swarm closes in or beats on the walls, and when the machine runs (dark era, night chase), a low layer of dust hugs the ground. The key effect: almost invisible in the dark, but the dust that a searchlight cone or an explosion flash sweeps over rises up in full 3D brightness and wraps the monsters' silhouettes.
 - **Lit debris and cooling embers.** When a mortar shell lands or a wall is wrecked, angular 3D fragments fly in arcs and bounce on the ground. Each fragment has real face normals, so it flashes as it turns in the explosion light and searchlights. Hot fragments fade their glow over the first 0.4–0.8 s along black-body colours (white-yellow → orange → dark red → cooled ash grey).
 - **Exhaust smoke and core haze.** The exhaust smoke at the rear and the heat haze above the heart generator take rim light from room lights, headlights and explosions, so they keep their volume. *[Claude's edit: the draft said "the south exhaust"; directions here follow the machine (front, rear), not a test map.]*
+- **Outside smoke and dust stop at the base** (director, 2026-12-22). The base counts as a wall of any height: smoke and dust from outside hit the outer walls and spread along them or fade, and never cover the rooms, the walls or the otters on them. They must not end in a hard cut line.
 
 ### 3.3 Volumetric beams
 The dark era's headlights and the night raid's searchlights are not drawn as flat, single-colour transparent triangles.
@@ -163,7 +165,7 @@ Signs that show play information in the world, such as the placement preview (wa
 - **No noise at night, no TV static in the dark era:** the night is clean black; the dark era's strangeness is the passing sheen, not a noise filter. *[Claude's edit, from the director's answers.]*
 - **No 2D shortcuts:** no pre-drawn 2D pictures stuck on boards, and no shadows or light painted over in 2D.
 - **No lamp fixtures dotted over the rooms** (2026-12-21): room light comes from the built-in strips.
-- **No dead or busy start terrain** (2026-12-21): sparse traces of life, and no network of dark cracks.
+- **No dead or busy start terrain** (2026-12-21, changed 2026-12-22): sparse traces of life, and no fine cracks in which monsters get lost.
 - **No tidy insects** (2026-12-21): the basic monster is an asymmetric shard creature, not a six-legged bug.
 
 ## 7. Reference pictures (`docs/art/ref/`)
