@@ -550,11 +550,11 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
   - Its power draw is set in lab round 4. *(Decided 2026-12-20: two basic turrets' worth. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
 
 ### Generator
-- **Decided — power caps turret fire (ops' option (a)).** When the defense gets less power than its turrets draw, every turret fires more slowly by the same ratio: power available ÷ power drawn. *(2026-12-20, Claude's reading: the same ratio applies to home devices and the drill. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
+- **Decided — power caps turret fire (ops' option (a)).** When the defense gets less power than its turrets draw, every turret fires more slowly by the same ratio: power available ÷ power drawn. *(2026-12-20, Claude's reading: the same ratio applies to home devices and the drill. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22 for turrets: 10% standby, the rest only with a target, and turrets switch off instead of slowing. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
   - Example with made-up numbers: 100 power reaches the defense; four basic turrets draw 20 each and a mortar 40, 120 in all, so every turret fires at 83% of its speed.
   - Reasons (from ops' proposal): it shows "power is ammo" as it is; what is left on at home changes the defense's firepower, which gives the lever scene weight; to grow the defense the generator must grow, which fits the director's 2026-12-19 remark, in ops' notes, that home management matters only if power growth comes from it; and the mortar can be balanced by its power draw. *(Changed 2026-12-20: every home device now switches off when the lever goes down, so the second reason no longer holds; the defense's strength comes from the generator against the number of turrets. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
-  - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken.
-  - Rejected: (b) turrets switching off one by one in a set order, which leaves the walls of switched-off turrets bare; (c) no cap, with power only darkening the rooms, which would leave the mortar to be balanced by building cost alone.
+  - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken. *(Changed 2026-12-22: the screen shows how many turrets are on, and the standby draw. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
+  - Rejected: (b) turrets switching off one by one in a set order, which leaves the walls of switched-off turrets bare; (c) no cap, with power only darkening the rooms, which would leave the mortar to be balanced by building cost alone. *(Changed 2026-12-22: turrets do switch off, those whose targets are farthest from the walls first. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
 - **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting.
   - Reason (from ops' proposal): the worry was that every player would put the generator room in the middle, so every base would set into one shape. Built in, its place is the same by design rather than by drift, and bases differ by what is built around it. It also makes the machine's heart easy to picture, like a tank's engine. The look-dev tile map already has it in the central hall.
   - Rejected: (b) one generator placed by the player, which would still end up in the middle; (c) several kinds built freely, as in v2.0.
@@ -1156,3 +1156,36 @@ None of this is in the MVP. It sets the direction for the first steps after it. 
 - **Leaning — electromagnetic damage slows a monster more and more as it builds up, then stops it.** It does not lower accuracy, since our monsters only strike at close range *[ops' point]*. Details are set when it is added.
 
 - Next: the director's feedback on the second pass of the first playable, then the small open questions.
+
+## 2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result
+
+### Second pass of the first playable: feedback
+- The director won both recorded games and found the second pass clearly tenser and more fun. It took 13 min 48 s, inside the 10 to 15 minutes aimed for; the last raid wrecked 6 walls and 2 turrets and downed no otter.
+
+### Turret power
+- **Decided — every turret always draws 10% of its power as standby, and the other 90% only while it has a target (director).** A wrecked turret draws nothing. Until now every turret drew its full power whether or not it had a target.
+  - Reasons (director): with raids coming from one side, turrets facing away should not take firepower from the others; but with no standby at all, covering every wall with turrets would pay.
+  - Ops' test in the game's own engine (generator output 5 basic turrets, one raid of 40, 24 to 40 games each, when overloaded turrets still slowed down): with no standby, 8 / 16 / 32 turrets took 37 / 29 / 26 s to clear the raid after contact, better without end. With 10%, 8 / 12 / 16 took 38 / 35 / 36 s and 32 won only 8 games of 24. With 15%, 16 turrets already did worse than 8. At output 13, 32 turrets still paid with 10%.
+  - Rejected: slowing by the square of the ratio, with which one more firing turret weakens the whole defense; a minimum distance between turrets, and a cap per module or in total, which add rules to learn.
+- **Decided — when the turrets with a target need more power than is left, some switch off and the rest fire at full speed (director).** This replaces "every turret fires more slowly by the same ratio". It is for turrets only; home devices and the drill still slow down together.
+  - Reasons (director): a whole base firing slowly looks wrong, and some turrets would lose little by firing slowly.
+  - Ops' test, 40 games each with 5 to 32 turrets: both ways are about equally strong (8 turrets: 32 s slowed, 33 s switched; 12: 28 s both).
+- **Decided — which turrets stay on (approved):** first those whose target is closest to an outer wall. A turret that is switched on stays on for at least 1.5 s *[for testing]* while it has a target. When the next turret in line does not fit into the power left, a later one that fits is switched on.
+  - This answers the 2026-12-20 objection to switching off, bare walls: the wall under attack keeps its turrets.
+  - Left out for now: letting the player mark turrets to be supplied first.
+- **Decided — a turret aims for its full reload time before its first shot (approved).** Until now every turret fired the moment a target came into range, however little power it had, so many underpowered turrets could shoot at once.
+- **Decided — what the screen shows (approved):** how many turrets are on out of those with a target, and the standby draw, in place of "power %"; a red light on a turret that is switched off; the standby draw before and after when placing a turret.
+
+### Look: ground and smoke
+- **Decided — the ground of the start terrain keeps its cracked relief and turns brown (director),** so that the grey monsters stand out from it. The relief's joints as small as a monster are thinned out, and the brown is a little lighter than the first try (approved after a comparison of four pictures).
+  - This replaces "no network of dark cracks" in `docs/ART_DIRECTION.md`.
+- **Decided — smoke and dust from outside stop at the base (director).** The base counts as a wall of any height: smoke and dust hit the outer walls and spread along them or fade, and never drift over the rooms, though the real walls are low. The late shock's dust flows around the base too.
+  - *Claude's handling:* light, shaking and bending air still reach the inside.
+
+### Look-dev round 7
+- Branch `claude/lookdev-r7`, 6d0f3c2. Independent review: the baked fire and smoke are a clear step up; changes requested. Besides the ground and the smoke above: the fire swells twice, which a strict count reads as up to 4 large flashes in a second at the closest zoom, over the limit of 3; smoke at 3–4 s looks like a black cut-out; the late dust looks like standing streaks; the fireball at 1.7 s looks like petals.
+- *Ops' choice:* flashes are counted the strict way, since this is a safety limit.
+- Speed on the director's laptop, on its integrated graphics and in a 1707 × 769 window: 60 pictures a second on average with everything on, 59 in the slowest hundredth. This laptop is the reference from now on, not the old office-class PC measured earlier.
+- *Ops' note:* the baked dust fits only this place, this base and this camera. Before it can go into the game it must work for any base shape.
+
+- Next: the third pass of the first playable, the fixes to round 7, then the small open questions.
