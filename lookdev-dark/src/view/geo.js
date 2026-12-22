@@ -366,17 +366,3 @@ export function addFaces(mesher, faces, P, { map = null, paintFn = null } = {}) 
   return mesher;
 }
 
-/** Positions only, from several meshers: the simplified shape that casts shadows. */
-export function shadowGeometry(meshers) {
-  const p = [], idx = [];
-  let off = 0;
-  for (const m of meshers) {
-    for (const v of m.p) p.push(v);
-    for (const i of m.idx) idx.push(i + off);
-    off += m.vertexCount;
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  g.setIndex(idx);
-  return g;
-}

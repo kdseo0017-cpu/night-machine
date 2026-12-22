@@ -48,11 +48,7 @@ export function glowCyl(B, ch, cx, cy, cz, r, h, seg, G, base = P.glass, o = {})
   B.E.extra = ch;
   B.E.cyl(cx, cy, cz, r, h, seg, G, o);
 }
-export function glowBall(B, ch, cx, cy, cz, r, G, base = P.lampOff, o = { seg: 10, rings: 6 }) {
-  B.S.ball(cx, cy, cz, r, r, r, base, o);
-  B.E.extra = ch;
-  B.E.ball(cx, cy, cz, r, r, r, G, o);
-}
+
 /** Run fn inside the same local frame on both meshers. */
 export function both(B, x, y, z, rotY, fn, rotX = 0, rotZ = 0) {
   B.S.at(x, y, z, rotY, () => B.E.at(x, y, z, rotY, fn, rotX, rotZ), rotX, rotZ);

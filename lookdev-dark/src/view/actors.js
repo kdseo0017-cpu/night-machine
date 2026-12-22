@@ -301,12 +301,6 @@ function turretHead(b = new Mesher()) {
   b.box(0.04, 0.35, -0.27, 0.22, 0.18, 0.16, T_DARK);
   return b;
 }
-/** The whole basic turret as one shape: the hologram shown while a turret is being placed. */
-export function ghostTurret() {
-  const b = turretBase();
-  b.at(0, 0.05, 0, 0, () => turretHead(b));
-  return b.geometry({ colors: false, mat: false });
-}
 
 function turretLens() {
   const b = new Mesher(), w = paint([1, 1, 1]);

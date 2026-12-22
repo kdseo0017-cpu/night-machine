@@ -116,7 +116,6 @@ function make(key, sourceRows, roomSeeds, o) {
     pods: podsOf(o.modules),
     power: { floor: o.floorCables, tray: trays(rows, o.trayEntries) },
     steps: o.steps,
-    breachTile: o.breachTile,
   };
 }
 
@@ -146,6 +145,5 @@ export const BIG = make(
     ],
     trayEntries: [[14, 8], [11, 13], [17, 10]],
     steps: [[22, 3], [22, 7], [22, 11], [22, 16]],
-    breachTile: [23, 9],
   },
 );

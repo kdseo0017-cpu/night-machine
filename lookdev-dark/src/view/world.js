@@ -155,13 +155,6 @@ export function buildWorld(map, mats) {
   return { group, info, dispose: () => group.traverse((o) => o.geometry && o.geometry.dispose()) };
 }
 
-/** The paint of an open deck tile (the module kit lays the same plates while a module is being assembled). */
-/** The colour of the open deck plate at (x, y), written into a THREE.Color (nothing is allocated: the plates of a module that is being attached are drawn every frame). */
-export function deckColor(out, x, y) {
-  const st = FLOOR.deck, c = (hash2(x, y, 1) < 0.5 ? st.a : st.b).c, k = 0.97 + hash2(x, y, 3) * 0.06;
-  return out.setRGB(c[0] * k, c[1] * k, c[2] * k);
-}
-
 // ---------------------------------------------------------------------------------------------------- pieces
 
 // Walls read as thick blocks even from straight above (round 5): wide dark joints between the blocks, and around

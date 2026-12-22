@@ -9,7 +9,7 @@ npm ci
 npm run build              # dist/index.html, one file: open it with a double click
 npm run shoot              # screenshots/*.png (not kept in the repository)
 python3 tools/sheets.py    # sheets/*.jpg
-npm run flash              # flash measurement (long: about 220 seconds of picture, frame by frame)
+npm run flash              # flash measurement (long: about 170 seconds of picture, frame by frame)
 npm run check              # same address = same picture, every button, no request, speed test runs, baked values, weights
 ```
 
@@ -119,7 +119,18 @@ The sheet lies in world coordinates, so a camera that pans or zooms only needs t
 
 ## 6. Weights
 
-MEASURED_WEIGHTS
+Counted by `node tools/check.mjs weight` over the whole of every scene at 1707 x 769, at the usual camera distance.
+
+| | Most reached | Limit |
+|---|---|---|
+| Draw calls | 101 (it comes), 83 (the light returns), 70 (all others) | 300 |
+| Triangles | 0.86 million (it comes), 0.85 (the light returns), 0.68 (all others) | 1 million |
+| Lights on at once | 4, of these 3 with shadow (low sun, two headlights); 3 and 2 without the sun | 16, 4 |
+| Baked pictures in graphics memory | 2.3 MB, low 0.6 MB | 256 MB, low 64 MB |
+| The page | 785 KB, of which 0.1 MB baked | 20 MB |
+| Script per picture | 0.1 to 0.7 ms on the machine that built this | |
+
+**The real speed is not measured.** The machine this was made on has no graphics card and draws in software. What can be said: with the same software renderer at 1707 x 769 one picture of "it comes" took 2.8 s, against 2.3 to 3.0 s for round 7's explosion, which needed 11.9 ms on the reference notebook's graphics chip; the run took 1.3 s and the host 1.0 s. Software weighs the parts of a picture differently from a chip, so this is a hint and not a result. The button for measuring speed is there to get the real numbers.
 
 ## 7. Flashing
 

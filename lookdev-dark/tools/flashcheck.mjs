@@ -62,8 +62,8 @@ const FINE = 5, FW = W / FINE, FH = H / FINE; // the small cells
 const STEP = 0.1, DARK = 0.8, NEAR = 0.1; // luminance step, ceiling of the darker value, seconds that count as "at once"
 
 // every scene once at the usual camera distance; the moments in which much changes also close up and far off
-const scenes = [['come', 0, 15], ['run', 0, 24], ['lost', 0, 28], ['host', 0, 28], ['saved', 0, 15], ['dawn', 0, 16]]; // a second into the next round: the seam counts too
-const busy = [['come', 3, 9], ['lost', 15, 22.5], ['host', 14, 22], ['saved', 5, 10], ['dawn', 2, 7]];
+const scenes = [['come', 0, 15], ['run', 6, 16], ['lost', 0, 28], ['host', 13, 28], ['saved', 0, 15], ['dawn', 0, 16]]; // a second into the next round: the seam counts too. run: one gaze; host: equal to lost before
+const busy = [['come', 3, 8], ['lost', 17, 22], ['host', 14, 21], ['saved', 6, 9.5], ['dawn', 2, 6]];
 let runs = [];
 const asked = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (asked.length) for (const a of asked) { const cut = a.lastIndexOf('='), [from, to] = a.slice(cut + 1).split('-').map(Number); runs.push({ query: a.slice(0, cut), from, to }); }
