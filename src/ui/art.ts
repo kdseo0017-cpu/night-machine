@@ -1,0 +1,614 @@
+/** Shapes. Everything is drawn in tile units: the caller has scaled the canvas so that 1 is one tile. */
+import { scatter } from './noise';
+import { lookOf, type Look } from './looks';
+
+export type Ctx = CanvasRenderingContext2D;
+
+const TAU = 2 * Math.PI;
+/** The one bevel of every settler object, in tiles (docs/ART_DIRECTION.md). */
+const BEVEL = 0.07;
+
+export function polygon(ctx: Ctx, points: readonly number[]): void {
+  ctx.beginPath();
+  for (let i = 0; i < points.length; i += 2) ctx.lineTo(points[i] as number, points[i + 1] as number);
+  ctx.closePath();
+}
+
+export function disc(ctx: Ctx, x: number, y: number, r: number): void {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+}
+
+function round(ctx: Ctx, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+}
+
+/** A block with thick bevelled edges: light from the top left. */
+function block(ctx: Ctx, x: number, y: number, w: number, h: number, face: string, light: string, dark: string, bevel = BEVEL): void {
+  const b = Math.min(bevel, 0.3 * Math.min(w, h));
+  round(ctx, x, y, w, h, b * 0.8);
+  ctx.fillStyle = dark;
+  ctx.fill();
+  ctx.fillStyle = light;
+  polygon(ctx, [x + b * 0.4, y + b * 0.4, x + w - b * 0.4, y + b * 0.4, x + w - b, y + b, x + b, y + b, x + b, y + h - b, x + b * 0.4, y + h - b * 0.4]);
+  ctx.fill();
+  ctx.fillStyle = face;
+  ctx.fillRect(x + b, y + b, w - 2 * b, h - 2 * b);
+}
+
+function shadow(ctx: Ctx, x: number, y: number, w: number, h: number): void {
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  round(ctx, x + 0.04, y + 0.07, w, h, 0.1);
+  ctx.fill();
+}
+
+// ---- ground and rocks
+
+/** Pixels per tile and side in tiles of the repeating ground picture. */
+const GROUND_PX = 48;
+const GROUND_SIDE = 20;
+
+export function groundPattern(ctx: Ctx): CanvasPattern | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = GROUND_PX * GROUND_SIDE;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.scale(GROUND_PX, GROUND_PX);
+  g.fillStyle = '#756a5c';
+  g.fillRect(0, 0, GROUND_SIDE, GROUND_SIDE);
+  const rand = scatter(77);
+  /** Draws at every wrap of the picture, so that its edges meet. */
+  const everywhere = (x: number, y: number, reach: number, draw: () => void): void => {
+    for (const dx of [-GROUND_SIDE, 0, GROUND_SIDE]) {
+      for (const dy of [-GROUND_SIDE, 0, GROUND_SIDE]) {
+        if (x + dx < -reach || y + dy < -reach || x + dx > GROUND_SIDE + reach || y + dy > GROUND_SIDE + reach) continue;
+        g.save();
+        g.translate(x + dx, y + dy);
+        draw();
+        g.restore();
+      }
+    }
+  };
+  const lump = (sides: number, r: number): number[] => {
+    const out: number[] = [];
+    const turn = rand() * TAU;
+    for (let i = 0; i < sides; i++) {
+      const a = turn + (i / sides) * TAU;
+      const far = r * (0.6 + 0.55 * rand());
+      out.push(Math.cos(a) * far, Math.sin(a) * far);
+    }
+    return out;
+  };
+  for (let i = 0; i < 90; i++) {
+    const shape = lump(7, 0.8 + rand() * 2.2);
+    const shade = ['#7d7263', '#6b6155', '#81776a', '#665d52'][Math.floor(rand() * 4)] as string;
+    everywhere(rand() * GROUND_SIDE, rand() * GROUND_SIDE, 4, () => {
+      g.globalAlpha = 0.5;
+      g.fillStyle = shade;
+      polygon(g, shape);
+      g.fill();
+    });
+  }
+  for (let i = 0; i < 46; i++) {
+    const tufts = Array.from({ length: 4 + Math.floor(rand() * 5) }, () => ({ x: (rand() - 0.5) * 1.3, y: (rand() - 0.5) * 1.1, shape: lump(5, 0.1 + rand() * 0.2), tone: rand() }));
+    everywhere(rand() * GROUND_SIDE, rand() * GROUND_SIDE, 2, () => {
+      for (const c of tufts) {
+        g.save();
+        g.translate(c.x, c.y);
+        g.fillStyle = c.tone < 0.5 ? '#6c6d4b' : '#797955';
+        polygon(g, c.shape);
+        g.fill();
+        g.restore();
+      }
+    });
+  }
+  for (let i = 0; i < 160; i++) {
+    const shape = lump(5, 0.05 + rand() * 0.09);
+    everywhere(rand() * GROUND_SIDE, rand() * GROUND_SIDE, 1, () => {
+      g.fillStyle = 'rgba(30,24,18,0.45)';
+      g.save();
+      g.translate(0.03, 0.04);
+      polygon(g, shape);
+      g.fill();
+      g.restore();
+      g.fillStyle = '#938979';
+      polygon(g, shape);
+      g.fill();
+    });
+  }
+  return ctx.createPattern(canvas, 'repeat');
+}
+
+/** Fills the part of the world on screen with ground. */
+export function drawGround(ctx: Ctx, pattern: CanvasPattern | null, x0: number, y0: number, x1: number, y1: number): void {
+  ctx.save();
+  ctx.scale(1 / GROUND_PX, 1 / GROUND_PX);
+  ctx.fillStyle = pattern ?? '#756a5c';
+  ctx.fillRect(x0 * GROUND_PX, y0 * GROUND_PX, (x1 - x0) * GROUND_PX, (y1 - y0) * GROUND_PX);
+  ctx.restore();
+}
+
+export function drawRockShadow(ctx: Ctx, x: number, y: number): void {
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  polygon(ctx, [x - 0.02, y + 0.1, x + 1.05, y + 0.02, x + 1.24, y + 0.6, x + 1.1, y + 1.25, x + 0.3, y + 1.2]);
+  ctx.fill();
+}
+
+/** One tile of tall rock: broken, angular, matte. It fills its tile, since the whole tile blocks. */
+export function drawRock(ctx: Ctx, x: number, y: number, seed: number, look: Look): void {
+  const rand = scatter(seed);
+  const rim: number[] = [];
+  for (const [cx, cy] of [[0, 0], [0.5, -0.03], [1, 0], [1.03, 0.5], [1, 1], [0.5, 1.03], [0, 1], [-0.03, 0.5]] as const) {
+    rim.push(x + cx + (rand() - 0.5) * 0.16, y + cy + (rand() - 0.5) * 0.16);
+  }
+  const px = x + 0.35 + rand() * 0.2;
+  const py = y + 0.3 + rand() * 0.2;
+  const shades = [look.light, look.light, look.face, look.dark, look.dark, look.accent, look.face, look.light];
+  for (let i = 0; i < 8; i++) {
+    const j = (i + 1) % 8;
+    ctx.fillStyle = shades[i] as string;
+    polygon(ctx, [rim[2 * i] as number, rim[2 * i + 1] as number, rim[2 * j] as number, rim[2 * j + 1] as number, px, py]);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(20,18,15,0.5)';
+  ctx.lineWidth = 0.025;
+  polygon(ctx, rim);
+  ctx.stroke();
+}
+
+// ---- the base
+
+export function drawFloor(ctx: Ctx, x: number, y: number): void {
+  ctx.fillStyle = (x + y) % 2 === 0 ? '#9b9488' : '#948d81';
+  ctx.fillRect(x, y, 1.01, 1.01);
+  ctx.fillStyle = 'rgba(255,255,255,0.13)';
+  ctx.fillRect(x + 0.03, y + 0.03, 0.94, 0.035);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(x, y + 0.965, 1, 0.035);
+  ctx.fillRect(x + 0.965, y, 0.035, 1);
+}
+
+/** Crack stage of a wall, 0 (whole) to 4 (about to fall). */
+export function crackStage(damage: number, hp: number): number {
+  const share = hp > 0 ? damage / hp : 0;
+  return share <= 0.02 ? 0 : share < 0.25 ? 1 : share < 0.5 ? 2 : share < 0.75 ? 3 : 4;
+}
+
+function drawCracks(ctx: Ctx, x: number, y: number, seed: number, stage: number): void {
+  const rand = scatter(seed * 7 + 3);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < stage * 2; i++) {
+    let a = rand() * TAU;
+    let px = x + 0.5 + Math.cos(a) * 0.46;
+    let py = y + 0.5 + Math.sin(a) * 0.46;
+    a += Math.PI + (rand() - 0.5) * 0.9;
+    const path: number[] = [px, py];
+    const joints = 2 + Math.floor(rand() * 3);
+    for (let k = 0; k < joints; k++) {
+      a += (rand() - 0.5) * 1.5;
+      const far = 0.1 + rand() * 0.13;
+      px = Math.max(x + 0.04, Math.min(x + 0.96, px + Math.cos(a) * far));
+      py = Math.max(y + 0.04, Math.min(y + 0.96, py + Math.sin(a) * far));
+      path.push(px, py);
+    }
+    ctx.beginPath();
+    for (let k = 0; k < path.length; k += 2) ctx.lineTo(path[k] as number, path[k + 1] as number);
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 0.05 + stage * 0.012;
+    ctx.stroke();
+    ctx.strokeStyle = '#15181b';
+    ctx.lineWidth = 0.028 + stage * 0.012;
+    ctx.stroke();
+  }
+  // Late stages lose pieces of their edge.
+  for (let i = 0; i < (stage - 2) * 3; i++) {
+    const a = rand() * TAU;
+    const r = 0.07 + rand() * 0.09;
+    const cx = x + 0.5 + Math.max(-0.5, Math.min(0.5, Math.cos(a) * 0.7));
+    const cy = y + 0.5 + Math.max(-0.5, Math.min(0.5, Math.sin(a) * 0.7));
+    ctx.fillStyle = '#20242a';
+    polygon(ctx, [cx - r, cy - r * 0.3, cx + r * 0.2, cy - r, cx + r, cy + r * 0.2, cx - r * 0.1, cy + r]);
+    ctx.fill();
+  }
+}
+
+export function drawWall(ctx: Ctx, x: number, y: number, look: Look, seed: number, stage: number): void {
+  block(ctx, x, y, 1, 1, look.face, look.light, look.dark, 0.11);
+  ctx.strokeStyle = look.accent;
+  ctx.lineWidth = 0.035;
+  ctx.strokeRect(x + 0.26, y + 0.26, 0.48, 0.48);
+  if (stage > 0) drawCracks(ctx, x, y, seed, stage);
+}
+
+export function drawDoor(ctx: Ctx, x: number, y: number, look: Look, seed: number, stage: number, open: boolean, upright: boolean, locked: boolean): void {
+  ctx.save();
+  ctx.translate(x + 0.5, y + 0.5);
+  if (upright) ctx.rotate(Math.PI / 2);
+  const slide = open ? 0.4 : 0;
+  ctx.fillStyle = '#4c5358';
+  ctx.fillRect(-0.5, -0.3, 1, 0.6);
+  block(ctx, -0.5 - slide, -0.24, 0.5, 0.48, look.face, look.light, look.dark);
+  block(ctx, slide, -0.24, 0.5, 0.48, look.face, look.light, look.dark);
+  ctx.fillStyle = '#59646d';
+  ctx.fillRect(-0.5, -0.34, 0.1, 0.68);
+  ctx.fillRect(0.4, -0.34, 0.1, 0.68);
+  if (locked) {
+    ctx.fillStyle = '#ff5a4c';
+    ctx.fillRect(-0.07, -0.07, 0.14, 0.14);
+  }
+  ctx.restore();
+  if (stage > 0) drawCracks(ctx, x, y, seed, stage);
+}
+
+/** What is left of a wall, a door or a turret: rubble anyone can walk over. */
+export function drawRubble(ctx: Ctx, x: number, y: number, seed: number, look: Look): void {
+  const rand = scatter(seed * 13 + 1);
+  ctx.fillStyle = 'rgba(20,18,16,0.55)';
+  ctx.beginPath();
+  ctx.ellipse(x + 0.5, y + 0.5, 0.56, 0.5, 0, 0, TAU);
+  ctx.fill();
+  for (let i = 0; i < 13; i++) {
+    const r = 0.06 + rand() * 0.13;
+    const cx = x + 0.08 + rand() * 0.84;
+    const cy = y + 0.08 + rand() * 0.84;
+    const a = rand() * TAU;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.fillStyle = look.dark;
+    polygon(ctx, [-r, -r * 0.6, r * 0.5, -r, r, r * 0.4, -r * 0.2, r]);
+    ctx.fill();
+    ctx.fillStyle = rand() < 0.5 ? look.face : look.accent;
+    polygon(ctx, [-r * 0.8, -r * 0.6, r * 0.4, -r * 0.9, r * 0.7, r * 0.2, -r * 0.3, r * 0.6]);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/** A gun or mortar on its wall. `raise` 0-1: folded down to fully awake. `kick` 0-1: recoil. */
+export function drawMount(ctx: Ctx, x: number, y: number, look: Look, angle: number, raise: number, kick: number): void {
+  ctx.save();
+  ctx.translate(x + 0.5, y + 0.5);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  disc(ctx, 0.05, 0.08, 0.42);
+  ctx.fill();
+  ctx.fillStyle = look.dark;
+  disc(ctx, 0, 0, 0.4);
+  ctx.fill();
+  ctx.fillStyle = '#7d878e';
+  disc(ctx, 0, 0, 0.33);
+  ctx.fill();
+  ctx.rotate(angle);
+  const out = 0.35 + 0.65 * raise;
+  if (look.shape === 'tube') {
+    const back = -kick * 0.16;
+    ctx.fillStyle = look.dark;
+    round(ctx, -0.34 + back, -0.28, 0.72, 0.56, 0.1);
+    ctx.fill();
+    ctx.fillStyle = look.face;
+    round(ctx, -0.3 + back, -0.24, 0.62, 0.48, 0.08);
+    ctx.fill();
+    ctx.fillStyle = look.light;
+    ctx.fillRect(-0.24 + back, -0.21, 0.5, 0.06);
+    ctx.fillStyle = look.dark;
+    disc(ctx, 0.12 * out + back, 0, 0.2);
+    ctx.fill();
+    ctx.fillStyle = '#0d0f0c';
+    disc(ctx, 0.12 * out + back, 0, 0.13);
+    ctx.fill();
+  } else {
+    const back = -kick * 0.17;
+    ctx.fillStyle = look.dark;
+    ctx.fillRect(0.05 + back, -0.13, 0.62 * out, 0.1);
+    ctx.fillRect(0.05 + back, 0.03, 0.62 * out, 0.1);
+    ctx.fillStyle = '#9aa5ac';
+    ctx.fillRect(0.05 + back, -0.13, 0.62 * out, 0.035);
+    ctx.fillRect(0.05 + back, 0.03, 0.62 * out, 0.035);
+    ctx.fillStyle = look.dark;
+    round(ctx, -0.3 + back * 0.5, -0.25, 0.54, 0.5, 0.12);
+    ctx.fill();
+    ctx.fillStyle = look.face;
+    round(ctx, -0.27 + back * 0.5, -0.22, 0.47, 0.42, 0.1);
+    ctx.fill();
+    ctx.fillStyle = look.light;
+    ctx.fillRect(-0.2 + back * 0.5, -0.19, 0.32, 0.05);
+  }
+  ctx.fillStyle = raise > 0.5 ? look.accent : '#5b4a3a';
+  ctx.fillRect(-0.22, -0.05, 0.13, 0.1);
+  ctx.restore();
+}
+
+/** Furniture, the rack, steps and the heart. w and h are its size on the deck after turning. */
+export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look): void {
+  const p = 0.06;
+  switch (look.shape) {
+    case 'step': {
+      shadow(ctx, x + 0.08, y + 0.08, 0.84, 0.84);
+      block(ctx, x + 0.08, y + 0.08, 0.84, 0.84, look.face, look.light, look.dark);
+      ctx.fillStyle = look.accent;
+      for (const k of [0.27, 0.46, 0.65]) ctx.fillRect(x + 0.2, y + k, 0.6, 0.07);
+      return;
+    }
+    case 'rack': {
+      shadow(ctx, x + p, y + 0.14, w - 2 * p, h - 0.28);
+      block(ctx, x + p, y + 0.14, w - 2 * p, h - 0.28, look.face, look.light, look.dark);
+      const long = Math.max(w, h);
+      for (let i = 0; i < long; i++) {
+        const cx = x + (w >= h ? i + 0.5 : 0.5);
+        const cy = y + (w >= h ? 0.5 : i + 0.5);
+        ctx.fillStyle = look.dark;
+        round(ctx, cx - 0.27, cy - 0.23, 0.54, 0.46, 0.1);
+        ctx.fill();
+        ctx.fillStyle = '#4b5a45';
+        disc(ctx, cx - 0.08, cy, 0.15);
+        ctx.fill();
+        ctx.fillStyle = look.accent;
+        ctx.fillRect(cx + 0.1, cy - 0.17, 0.07, 0.34);
+      }
+      return;
+    }
+    case 'heart': {
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      shadow(ctx, x + 0.05, y + 0.05, w - 0.1, h - 0.1);
+      block(ctx, x + 0.05, y + 0.05, w - 0.1, h - 0.1, look.face, look.light, look.dark, 0.12);
+      ctx.fillStyle = look.dark;
+      disc(ctx, cx, cy, w * 0.39);
+      ctx.fill();
+      ctx.fillStyle = '#a2abb2';
+      for (let i = 0; i < 8; i++) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((i / 8) * TAU + TAU / 16);
+        ctx.fillRect(w * 0.25, -0.13, w * 0.16, 0.26);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#5a2c10';
+      disc(ctx, cx, cy, w * 0.24);
+      ctx.fill();
+      return;
+    }
+    case 'bed': {
+      const upright = h >= w;
+      shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
+      block(ctx, x + p, y + p, w - 2 * p, h - 2 * p, look.dark, '#b98a5c', '#54381f');
+      ctx.fillStyle = look.light;
+      if (upright) round(ctx, x + 0.18, y + 0.16, 0.64, 0.42, 0.12);
+      else round(ctx, x + 0.16, y + 0.18, 0.42, 0.64, 0.12);
+      ctx.fill();
+      ctx.fillStyle = look.face;
+      if (upright) round(ctx, x + 0.14, y + 0.66, 0.72, h - 0.82, 0.12);
+      else round(ctx, x + 0.66, y + 0.14, w - 0.82, 0.72, 0.12);
+      ctx.fill();
+      ctx.fillStyle = look.accent;
+      if (upright) ctx.fillRect(x + 0.14, y + 0.7, 0.72, 0.14);
+      else ctx.fillRect(x + 0.7, y + 0.14, 0.14, 0.72);
+      return;
+    }
+    case 'stove': {
+      shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
+      block(ctx, x + p, y + p, w - 2 * p, h - 2 * p, look.face, look.light, look.dark, 0.1);
+      ctx.fillStyle = '#2a1713';
+      disc(ctx, x + 0.5, y + 0.5, 0.27);
+      ctx.fill();
+      ctx.fillStyle = look.accent;
+      disc(ctx, x + 0.5, y + 0.5, 0.15);
+      ctx.fill();
+      return;
+    }
+    default: {
+      shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
+      block(ctx, x + p, y + p, w - 2 * p, h - 2 * p, look.face, look.light, look.dark);
+      ctx.fillStyle = look.accent;
+      if (look.shape === 'bench') {
+        round(ctx, x + 0.2, y + 0.25, 0.32, 0.18, 0.04);
+        ctx.fill();
+        ctx.fillRect(x + w - 0.36, y + h - 0.6, 0.1, 0.36);
+        ctx.fillStyle = look.dark;
+        ctx.fillRect(x + w - 0.45, y + h - 0.66, 0.28, 0.1);
+      } else {
+        round(ctx, x + 0.2, y + 0.2, 0.42, 0.3, 0.05);
+        ctx.fill();
+        ctx.fillStyle = look.dark;
+        disc(ctx, x + w - 0.33, y + h - 0.36, 0.12);
+        ctx.fill();
+        ctx.fillStyle = '#9ff0c0';
+        disc(ctx, x + w - 0.33, y + h - 0.36, 0.07);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+// ---- the living
+
+export interface OtterPose {
+  angle: number;
+  gear: boolean;
+  down: boolean;
+  asleep: boolean;
+  /** Walking bob or work motion, in tiles. */
+  bob: number;
+  kick: number;
+  /** 0-1: just hurt. */
+  hurt: number;
+  scarf: string;
+}
+
+/** An otter from above: a round body with a tail, a head and a scarf in its own colour. */
+export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath();
+  ctx.ellipse(0.04, 0.09, 0.34, 0.28, 0, 0, TAU);
+  ctx.fill();
+  ctx.rotate(pose.angle + (pose.down ? 0.9 : 0));
+  const fur = pose.hurt > 0.4 ? '#ffd9c4' : '#9a6a43';
+  const pale = '#ecd3b0';
+  ctx.fillStyle = '#7b5233';
+  ctx.beginPath();
+  ctx.ellipse(-0.36, pose.bob * 1.4, 0.2, 0.085, pose.bob * 3, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = fur;
+  ctx.beginPath();
+  ctx.ellipse(-0.04, 0, 0.3, pose.down ? 0.19 : 0.235, 0, 0, TAU);
+  ctx.fill();
+  if (pose.gear) {
+    ctx.fillStyle = '#4a5866';
+    round(ctx, -0.25, -0.21, 0.36, 0.42, 0.12);
+    ctx.fill();
+    ctx.fillStyle = '#ff9a2e';
+    ctx.fillRect(-0.12, -0.2, 0.06, 0.4);
+  } else {
+    ctx.fillStyle = '#5f8f8a';
+    round(ctx, -0.22, -0.19, 0.3, 0.38, 0.11);
+    ctx.fill();
+  }
+  if (pose.gear && !pose.down) {
+    ctx.fillStyle = '#23292e';
+    ctx.fillRect(0.02 - pose.kick * 0.1, 0.1, 0.5, 0.075);
+    ctx.fillStyle = '#6d7880';
+    ctx.fillRect(0.02 - pose.kick * 0.1, 0.1, 0.22, 0.03);
+  }
+  ctx.fillStyle = pose.scarf;
+  ctx.beginPath();
+  ctx.ellipse(0.09, 0, 0.1, 0.185, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = fur;
+  disc(ctx, 0.2, pose.bob * 0.5, 0.165);
+  ctx.fill();
+  disc(ctx, 0.13, -0.14 + pose.bob * 0.5, 0.05);
+  ctx.fill();
+  disc(ctx, 0.13, 0.14 + pose.bob * 0.5, 0.05);
+  ctx.fill();
+  ctx.fillStyle = pale;
+  ctx.beginPath();
+  ctx.ellipse(0.3, pose.bob * 0.5, 0.075, 0.095, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#201510';
+  disc(ctx, 0.36, pose.bob * 0.5, 0.03);
+  ctx.fill();
+  if (pose.down || pose.asleep) {
+    ctx.strokeStyle = '#201510';
+    ctx.lineWidth = 0.025;
+    ctx.beginPath();
+    ctx.moveTo(0.23, -0.1);
+    ctx.lineTo(0.25, -0.05);
+    ctx.moveTo(0.23, 0.1);
+    ctx.lineTo(0.25, 0.05);
+    ctx.stroke();
+  } else {
+    disc(ctx, 0.255, -0.075 + pose.bob * 0.5, 0.025);
+    ctx.fill();
+    disc(ctx, 0.255, 0.075 + pose.bob * 0.5, 0.025);
+    ctx.fill();
+  }
+  if (pose.gear && !pose.down) {
+    ctx.fillStyle = '#5d6d5a';
+    ctx.beginPath();
+    ctx.arc(0.17, pose.bob * 0.5, 0.15, Math.PI / 2, -Math.PI / 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+interface Shard {
+  /** Facets: x, y pairs of a triangle and a shade 0-1. */
+  facets: { points: number[]; shade: number }[];
+  spikes: number[][];
+  ridge: number[];
+  eyes: [number, number][];
+}
+
+/** Broken slate bodies with three to five bent spikes, no two alike. */
+const SHARDS: Shard[] = Array.from({ length: 10 }, (_, v) => {
+  const rand = scatter(500 + v * 31);
+  const corners = 6 + Math.floor(rand() * 3);
+  const rim: [number, number][] = [];
+  for (let i = 0; i < corners; i++) {
+    const a = ((i + (rand() - 0.5) * 0.6) / corners) * TAU;
+    const r = 0.2 + rand() * 0.13;
+    rim.push([Math.cos(a) * r * 1.15, Math.sin(a) * r]);
+  }
+  const mx = (rand() - 0.5) * 0.12;
+  const my = (rand() - 0.5) * 0.12;
+  const facets = rim.map(([x, y], i) => {
+    const [nx, ny] = rim[(i + 1) % corners] as [number, number];
+    return { points: [x, y, nx, ny, mx, my], shade: rand() };
+  });
+  const spikes: number[][] = [];
+  const count = 3 + Math.floor(rand() * 3);
+  for (let i = 0; i < count; i++) {
+    // Most of them reach forward.
+    const a = (rand() - 0.5) * (i < 2 ? 1.5 : 4.6);
+    const long = 0.34 + rand() * 0.22;
+    const bend = (rand() - 0.5) * 0.7;
+    const wide = 0.055 + rand() * 0.04;
+    const [cx, cy] = [Math.cos(a), Math.sin(a)];
+    const kx = cx * long * 0.62 - cy * bend * 0.12;
+    const ky = cy * long * 0.62 + cx * bend * 0.12;
+    spikes.push([cx * 0.12 - cy * wide * 1.4, cy * 0.12 + cx * wide * 1.4, kx - cy * wide, ky + cx * wide, Math.cos(a + bend) * long, Math.sin(a + bend) * long, kx + cy * wide * 0.6, ky - cx * wide * 0.6, cx * 0.12 + cy * wide * 1.4, cy * 0.12 - cx * wide * 1.4]);
+  }
+  const gap = 0.05 + rand() * 0.03;
+  const front = 0.13 + rand() * 0.05;
+  return { facets, spikes, ridge: [rim[0], [mx, my], rim[2]].flatMap((p) => p as [number, number]), eyes: [[front, -gap], [front - rand() * 0.04, gap]] };
+});
+
+function shardOf(id: number): Shard {
+  return SHARDS[id % SHARDS.length] as Shard;
+}
+
+/** `flash` 0-1: just hit. */
+export function drawMonster(ctx: Ctx, x: number, y: number, id: number, angle: number, size: number, flash: number, look: Look): void {
+  const s = shardOf(id);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0.05, 0.1, 0.32 * size, 0.26 * size, 0, 0, TAU);
+  ctx.fill();
+  ctx.rotate(angle);
+  ctx.scale(size, size);
+  const white = flash > 0.35;
+  ctx.fillStyle = white ? '#fff1dc' : look.dark;
+  for (const p of s.spikes) {
+    polygon(ctx, p);
+    ctx.fill();
+  }
+  for (const f of s.facets) {
+    ctx.fillStyle = white ? '#ffffff' : f.shade < 0.4 ? look.face : f.shade < 0.75 ? '#4a433d' : '#5f564e';
+    polygon(ctx, f.points);
+    ctx.fill();
+  }
+  ctx.strokeStyle = white ? '#ffffff' : look.light;
+  ctx.lineWidth = 0.022;
+  ctx.beginPath();
+  for (let i = 0; i < s.ridge.length; i += 2) ctx.lineTo(s.ridge[i] as number, s.ridge[i + 1] as number);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Where the eyes of a monster are, for the pass that draws light on top. */
+export function eyesOf(id: number, x: number, y: number, angle: number, size: number): [number, number][] {
+  const c = Math.cos(angle) * size;
+  const k = Math.sin(angle) * size;
+  return shardOf(id).eyes.map(([ex, ey]) => [x + ex * c - ey * k, y + ex * k + ey * c]);
+}
+
+/** Draws a content id into a small square picture, for buttons. */
+export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: number): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const long = Math.max(w, h);
+  const look = lookOf(def);
+  ctx.setTransform(canvas.width / (long + 0.2), 0, 0, canvas.height / (long + 0.2), 0, 0);
+  ctx.clearRect(0, 0, long + 0.2, long + 0.2);
+  ctx.translate(0.1 + (long - w) / 2, 0.1 + (long - h) / 2);
+  if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
+  else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
+  else if (look.shape === 'gun' || look.shape === 'tube') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
+  else drawObject(ctx, 0, 0, w, h, look);
+}

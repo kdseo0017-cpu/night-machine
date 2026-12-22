@@ -1,0 +1,332 @@
+/** Marks drawn over the lit picture: previews, plans, the field of fire, otter signs and the alarm's arrow. */
+import type { Board } from '../sim/battle/battle';
+import { objectDef } from '../sim/battle/derive';
+import { coverage, jobTiles } from '../sim/battle/placement';
+import type { Job } from '../sim/battle/types';
+import { disc, drawDoor, drawMount, drawObject, drawWall, polygon, type Ctx } from './art';
+import type { Controls } from './controls';
+import { lookOf, OTTER_SCARVES } from './looks';
+import type { Session } from './session';
+import type { Stage } from './stage';
+
+const TAU = 2 * Math.PI;
+const GOOD = '#5dff9a';
+const BAD = '#ff5a4c';
+const PLAN = '#7fd0ff';
+
+interface Field {
+  key: string;
+  seen: Path2D;
+  hidden: Path2D;
+  edge: Path2D;
+}
+
+export class Overlay {
+  private field: Field | null = null;
+  private fieldAge = 0;
+  private hatch: CanvasPattern | null = null;
+  private readonly start = performance.now();
+
+  draw(stage: Stage, session: Session, controls: Controls): void {
+    const board = session.board();
+    const ctx = stage.canvas.getContext('2d');
+    if (!ctx) return;
+    stage.tiles(ctx);
+    const { b, d, cfg } = board;
+    const px = 1 / stage.camera.scale;
+    const beat = 0.5 + 0.5 * Math.sin((performance.now() - this.start) / 160);
+
+    for (const j of b.jobs) this.plan(ctx, board, j, px);
+
+    const preview = controls.preview(board);
+    let fireDef = '';
+    let fireTile = -1;
+    if (preview) {
+      const isObject = cfg.objects[preview.def];
+      if (cfg.weapons[preview.def] || isObject?.firingStep) [fireDef, fireTile] = [preview.def, preview.tile];
+    } else if (controls.inspected >= 0) {
+      fireTile = controls.inspected;
+      fireDef = board.map.mount[String(fireTile)]?.def ?? '';
+    } else if (controls.selected >= 0 && controls.hover >= 0) {
+      const step = b.objects.find((o) => o.id === d.objectOn[controls.hover]);
+      if (step && objectDef(cfg, step).firingStep) [fireDef, fireTile] = [step.def, step.tile];
+    }
+    if (fireTile >= 0) this.fieldOfFire(ctx, board, fireDef, fireTile, px);
+
+    if (preview) {
+      const color = preview.problem ? BAD : GOOD;
+      const x = preview.tile % d.width;
+      const y = Math.floor(preview.tile / d.width);
+      for (const t of preview.tiles) {
+        const tx = t % d.width;
+        const ty = Math.floor(t / d.width);
+        ctx.globalAlpha = 0.32;
+        ctx.fillStyle = color;
+        ctx.fillRect(tx, ty, 1, 1);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2 * px;
+        ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
+      }
+      ctx.globalAlpha = 0.8;
+      this.ghost(ctx, board, preview.def, x, y, preview.turned);
+      ctx.globalAlpha = 1;
+    } else if (controls.hover >= 0 && d.deck[controls.hover] === 1 && (controls.tool.kind !== 'hand' || controls.selected >= 0)) {
+      ctx.strokeStyle = controls.tool.kind === 'demolish' ? BAD : '#ffffff';
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 2 * px;
+      ctx.strokeRect((controls.hover % d.width) + px, Math.floor(controls.hover / d.width) + px, 1 - 2 * px, 1 - 2 * px);
+      ctx.globalAlpha = 1;
+    }
+
+    this.otterSigns(ctx, session, board, controls, px);
+    if (b.raid) this.arrow(ctx, stage, session, board, beat);
+  }
+
+  // ---- plans
+
+  private ghost(ctx: Ctx, board: Board, def: string, x: number, y: number, turned: boolean): void {
+    const look = lookOf(def);
+    const object = board.cfg.objects[def];
+    if (object) drawObject(ctx, x, y, turned ? object.h : object.w, turned ? object.w : object.h, look);
+    else if (board.config.buildings[def]?.layer === 'mount') drawMount(ctx, x, y, look, -Math.PI / 2, 1, 0);
+    else if (board.config.buildings[def]?.door) drawDoor(ctx, x, y, look, 1, 0, false, false, false);
+    else drawWall(ctx, x, y, look, 1, 0);
+  }
+
+  private plan(ctx: Ctx, board: Board, j: Job, px: number): void {
+    const { width } = board.d;
+    const tiles = jobTiles(board, j);
+    const x = j.tile % width;
+    const y = Math.floor(j.tile / width);
+    const xs = tiles.map((t) => t % width);
+    const ys = tiles.map((t) => Math.floor(t / width));
+    const w = Math.max(...xs) - x + 1;
+    const h = Math.max(...ys) - y + 1;
+    const color = j.kind === 'demolish' ? BAD : j.kind === 'repair' ? '#ffd23e' : PLAN;
+    if (j.kind === 'build' || j.kind === 'move') {
+      ctx.globalAlpha = 0.45;
+      this.ghost(ctx, board, j.def, x, y, j.turned);
+    }
+    if (j.kind === 'move') {
+      const from = j.layer === 'mount' ? j.from : (board.b.objects.find((o) => o.id === j.from)?.tile ?? j.tile);
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2 * px;
+      ctx.setLineDash([5 * px, 5 * px]);
+      ctx.beginPath();
+      ctx.moveTo((from % width) + 0.5, Math.floor(from / width) + 0.5);
+      ctx.lineTo(x + w / 2, y + h / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2 * px;
+    ctx.setLineDash([6 * px, 4 * px]);
+    ctx.strokeRect(x + 0.05, y + 0.05, w - 0.1, h - 0.1);
+    ctx.setLineDash([]);
+    if (j.kind === 'demolish') {
+      ctx.beginPath();
+      ctx.moveTo(x + 0.25, y + 0.25);
+      ctx.lineTo(x + w - 0.25, y + h - 0.25);
+      ctx.moveTo(x + w - 0.25, y + 0.25);
+      ctx.lineTo(x + 0.25, y + h - 0.25);
+      ctx.lineWidth = 3 * px;
+      ctx.stroke();
+    }
+    const base = board.map.base[String(j.tile)];
+    const hp = board.cfg.structures[base?.def ?? '']?.hp ?? 0;
+    const done = j.needed > 0 ? j.done / j.needed : hp > 0 ? 1 - (board.b.damage[String(j.tile)] ?? 0) / hp : 0;
+    if (j.otter >= 0 || done > 0) bar(ctx, x + 0.12, y + h - 0.2, w - 0.24, done, color, px);
+    ctx.globalAlpha = 1;
+  }
+
+  // ---- field of fire
+
+  private fieldOfFire(ctx: Ctx, board: Board, def: string, tile: number, px: number): void {
+    const { d } = board;
+    const key = `${def} ${tile} ${d.mapRev} ${d.objectsRev}`;
+    // Shared sight follows the otters, so it is worked out again now and then.
+    if (this.field?.key !== key || performance.now() - this.fieldAge > 700) {
+      this.field = outline(board, def, tile, key);
+      this.fieldAge = performance.now();
+    }
+    if (!this.hatch) this.hatch = hatching(ctx);
+    const { seen, hidden, edge } = this.field;
+    ctx.globalAlpha = 0.17;
+    ctx.fillStyle = '#dff1ff';
+    ctx.fill(seen);
+    ctx.globalAlpha = 0.55;
+    if (this.hatch) {
+      this.hatch.setTransform(new DOMMatrix().scale(px * 1.2));
+      ctx.fillStyle = this.hatch;
+      ctx.fill(hidden);
+    }
+    // A white edge that fades toward the inside.
+    ctx.save();
+    ctx.clip(seen);
+    ctx.strokeStyle = '#ffffff';
+    for (const [wide, strength] of [[0.9, 0.1], [0.5, 0.14], [0.2, 0.3]] as const) {
+      ctx.globalAlpha = strength;
+      ctx.lineWidth = wide;
+      ctx.stroke(edge);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5 * px;
+    ctx.stroke(edge);
+    ctx.globalAlpha = 1;
+  }
+
+  // ---- otters
+
+  private otterSigns(ctx: Ctx, session: Session, board: Board, controls: Controls, px: number): void {
+    const { b, d, cfg, config } = board;
+    b.otters.forEach((o, i) => {
+      const at = session.spot('otter', o.id);
+      if (!at) return;
+      const x = at.x + 0.5;
+      const y = at.y + 0.5;
+      const color = OTTER_SCARVES[i % OTTER_SCARVES.length] as string;
+      const selected = controls.selected === o.id;
+      if (selected) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5 * px;
+        disc(ctx, x, y, 0.5);
+        ctx.stroke();
+      }
+      if (o.order >= 0 && !o.down) {
+        const ox = (o.order % d.width) + 0.5;
+        const oy = Math.floor(o.order / d.width) + 0.5;
+        ctx.globalAlpha = 0.8;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5 * px;
+        ctx.setLineDash([4 * px, 4 * px]);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(ox, oy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        polygon(ctx, [ox - 0.12, oy + 0.3, ox - 0.12, oy - 0.3, ox + 0.26, oy - 0.14, ox - 0.05, oy + 0.02, ox - 0.05, oy + 0.3]);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      if (o.swapping > 0) {
+        const share = 1 - o.swapping / (cfg.otter.swapSeconds * config.tickRate);
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+        ctx.lineWidth = 5 * px;
+        disc(ctx, x, y, 0.46);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffb35c';
+        ctx.lineWidth = 3 * px;
+        ctx.beginPath();
+        ctx.arc(x, y, 0.46, -Math.PI / 2, -Math.PI / 2 + TAU * share);
+        ctx.stroke();
+      }
+      if (o.down) {
+        ctx.strokeStyle = BAD;
+        ctx.lineWidth = 2.5 * px;
+        ctx.beginPath();
+        ctx.moveTo(x - 0.13, y - 0.55);
+        ctx.lineTo(x + 0.13, y - 0.35);
+        ctx.moveTo(x + 0.13, y - 0.55);
+        ctx.lineTo(x - 0.13, y - 0.35);
+        ctx.stroke();
+      } else if (o.hp < cfg.otter.hp || selected) {
+        const share = o.hp / cfg.otter.hp;
+        bar(ctx, x - 0.36, y - 0.56, 0.72, share, share > 0.5 ? GOOD : share > 0.25 ? '#ffd23e' : BAD, px);
+      }
+    });
+  }
+
+  // ---- the alarm's arrow
+
+  private arrow(ctx: Ctx, stage: Stage, session: Session, board: Board, beat: number): void {
+    const { b } = board;
+    if (!b.raid) return;
+    const { camera } = stage;
+    // Its work is done once they are at the wall: it fades within a few seconds.
+    const contact = b.records[b.raid.index]?.contactTick ?? -1;
+    const strength = contact < 0 ? 1 : 1 - (session.world.clock.tick - contact) / (4 * board.config.tickRate);
+    if (strength <= 0) return;
+    const long = Math.hypot(b.raid.dirX, b.raid.dirY) || 1;
+    const dx = b.raid.dirX / long;
+    const dy = b.raid.dirY / long;
+    const midX = camera.screenX(b.deck.x + b.deck.size / 2);
+    const midY = camera.screenY(b.deck.y + b.deck.size / 2);
+    const unit = camera.height / 720;
+    // From the base toward the raid's side, but inside the part of the screen that no panel covers.
+    const left = 205 * unit;
+    const right = camera.width - 60 * unit;
+    const top = 104 * unit;
+    const bottom = camera.height - 150 * unit;
+    let far = camera.scale * 9.2;
+    if (dx > 0) far = Math.min(far, (right - midX) / dx);
+    if (dx < 0) far = Math.min(far, (left - midX) / dx);
+    if (dy > 0) far = Math.min(far, (bottom - midY) / dy);
+    if (dy < 0) far = Math.min(far, (top - midY) / dy);
+    far = Math.max(far, camera.scale * 2);
+    ctx.save();
+    ctx.setTransform(unit, 0, 0, unit, midX + dx * far, midY + dy * far);
+    // It points at the base, the way they come.
+    ctx.rotate(Math.atan2(-dy, -dx));
+    ctx.fillStyle = '#ff4a36';
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      ctx.globalAlpha = strength * (0.35 + 0.65 * Math.max(0, 1 - Math.abs(((beat * 2 + 2 - i) % 3) - 1)));
+      const x = i * 17 - 26;
+      polygon(ctx, [x, -24, x + 20, 0, x, 24, x + 9, 24, x + 29, 0, x + 9, -24]);
+      ctx.stroke();
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+}
+
+function bar(ctx: Ctx, x: number, y: number, w: number, share: number, color: string, px: number): void {
+  ctx.fillStyle = 'rgba(0,0,0,0.75)';
+  ctx.fillRect(x - px, y - px, w + 2 * px, 0.1 + 2 * px);
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w * Math.max(0, Math.min(1, share)), 0.1);
+}
+
+function hatching(ctx: Ctx): CanvasPattern | null {
+  const c = document.createElement('canvas');
+  c.width = c.height = 12;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.strokeStyle = 'rgba(255,255,255,0.55)';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  for (const o of [-12, 0, 12]) {
+    g.moveTo(o, 12);
+    g.lineTo(o + 12, 0);
+  }
+  g.stroke();
+  return ctx.createPattern(c, 'repeat');
+}
+
+function outline(board: Board, def: string, tile: number, key: string): Field {
+  const { width } = board.d;
+  const tiles = coverage(board, def, tile);
+  const seen = new Path2D();
+  const hidden = new Path2D();
+  const edge = new Path2D();
+  const open = new Set(tiles.filter((c) => c.visible).map((c) => c.tile));
+  for (const c of tiles) {
+    const x = c.tile % width;
+    const y = Math.floor(c.tile / width);
+    (c.visible ? seen : hidden).rect(x, y, 1, 1);
+    if (!c.visible) continue;
+    if (!open.has(c.tile - width)) edge.rect(x, y, 1, 0);
+    if (!open.has(c.tile + width)) edge.rect(x, y + 1, 1, 0);
+    if (!open.has(c.tile - 1)) edge.rect(x, y, 0, 1);
+    if (!open.has(c.tile + 1)) edge.rect(x + 1, y, 0, 1);
+  }
+  return { key, seen, hidden, edge };
+}

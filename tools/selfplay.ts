@@ -2,6 +2,8 @@
  * Balance runs: bots play whole battles headless.
  *   node dist/tools/selfplay.mjs [games=200] [bots=weak,normal] [firstSeed=1]
  *   `all` instead of a list of bots runs every bot of tools/bots/battlebots.ts.
+ *   node dist/tools/selfplay.mjs record <bot> <seed> <file.json>
+ *   writes one game as a record, to watch in the game ("Open record") or with tools/replay.ts.
  *
  * Goals of the first playable (docs/OPEN_QUESTIONS.md, "First playable"): both bots beat the first raid in at
  * least 95% of the games; the normal bot beats all five in 45-60%, the weak one in at most 20%; a game takes 10
@@ -9,7 +11,9 @@
  */
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { writeFileSync } from 'node:fs';
 import { battleConfig } from '../src/config';
+import { Recorder, hashWorld } from '../src/core';
 import { createGameSim } from '../src/sim';
 import type { RaidRecord } from '../src/sim/battle/types';
 import { BOTS, battleBot, type BotName } from './bots/battlebots';
@@ -76,7 +80,19 @@ function report(bot: BotName, games: Game[]): void {
   if (stuck.length > 0) console.log(`  STUCK after ${LIMIT_MINUTES} minutes: seeds ${stuck.map((g) => g.seed).join(', ')}`);
 }
 
+function record(bot: BotName, seed: number, file: string): void {
+  if (!BOTS.includes(bot) || !Number.isInteger(seed) || !file) throw new Error('record <bot> <seed> <file.json>');
+  const sim = createGameSim(battleConfig);
+  const world = sim.createWorld(seed);
+  const recorder = new Recorder(sim, world);
+  const act = battleBot(bot, battleConfig);
+  while (!world.over && world.clock.time < LIMIT_MINUTES * 60) recorder.step(act(world));
+  writeFileSync(file, JSON.stringify({ ...recorder.log, endHash: hashWorld(world) }));
+  console.log(`${bot} ${seed}: ${world.over?.result ?? 'not over'} after ${(world.clock.time / 60).toFixed(1)} minutes -> ${file}`);
+}
+
 async function main(): Promise<void> {
+  if (process.argv[2] === 'record') return record(process.argv[3] as BotName, Number(process.argv[4]), process.argv[5] ?? '');
   const games = Number(process.argv[2] ?? 200);
   const list = process.argv[3] ?? 'weak,normal';
   const first = Number(process.argv[4] ?? 1);

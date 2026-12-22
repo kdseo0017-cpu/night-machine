@@ -64,3 +64,47 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   and changes nothing. Numbers of the right type but the wrong value keep their old reasons (`badSize`,
   `outOfBounds`). A command that is not an object, or whose `type` is not a known command, is rejected as
   `unknown command`. Extra fields are ignored.
+
+## First playable (2026-12-22)
+
+### Claude's choices (built this way, not approved yet)
+
+Base and building:
+
+- **FP-R1 Start layout.** Three firing steps stand in the middle of their faces, the south one a tile off: the 1 × 4 gear rack does not fit beside a middle step inside a 9 × 9 module.
+- **FP-R2 What blocks.** Furniture blocks movement but not sight; the generator blocks both; firing steps block neither.
+- **FP-R3 Limits on building.** Outer walls cannot be demolished. Walls and doors are built only on inner floor. Nothing may be placed so that it cuts the deck in two, shuts off a bed, or leaves the rack without a free tile beside it. Plans count as if they were already built.
+- **FP-R4 Paying.** A price is paid when the work is ordered and comes back in full when it is cancelled. A wall that falls cancels the work on it.
+- **FP-R5 Work.** One otter works on one job from a tile next to it, or from two tiles away where furniture stands all around (walls behind the rack). Moving a turret or furniture takes 2 s of work at the new place. A generator upgrade is instant.
+- **FP-R6 Repair speed.** Repairs keep the decided 0.75 × of one monster's damage between raids too, so raising one wrecked wall takes one otter about 67 s. The brief asked for generous work speed between raids; that was applied to building, moving and demolishing only. **To ask:** should repairs also go faster between raids?
+- **FP-R7 Repair in a raid.** With the lever raised while a raid is still on, otters in work clothes do repairs only. With the lever down nobody repairs.
+
+Otters:
+
+- **FP-R8 Posts.** Without an order an otter in combat gear takes the free firing step nearest the raid's side. An order in a raid holds until the raid ends, the lever is raised, or a crew-wide button is pressed. Between raids an order is just a walk.
+- **FP-R9 Falling back.** "Everyone fall back inside" sends otters to tiles away from the outer walls, as far as possible from holes, or from the raid's side when there are none.
+- **FP-R10 Shooting.** Otters do not shoot while walking. The wide view from a step counts only while standing on it, and still counts when the outer wall in front is rubble. Range is measured from the otter's own tile.
+- **FP-R11 Recovery.** Otters still standing at the end of a raid are at full health. Those that were down are put to bed at once, get up after 8 s and have 60% health in the next raid.
+
+Monsters:
+
+- **FP-R12 Old holes.** For a hole that is already open when its raid starts, each monster draws its entry chance when it arrives at the walls.
+- **FP-R13 No room.** A monster outside that finds no free place at any wall goes in through an open hole, if there is one.
+
+Turrets and raids:
+
+- **FP-R14 Eyes.** Any working turret and any otter on its feet counts as eyes for the mortar.
+- **FP-R15 Raised lever.** Raising the lever in a raid freezes the turrets' reloading where it is.
+- **FP-R16 The end.** The battle is won the moment the last monster of the fifth raid dies.
+
+Screen:
+
+- **FP-R17 Pause.** An order given while paused takes effect at once: the battle moves on by one tick (1/30 s) for it.
+- **FP-R18 Searchlights.** One per basic turret. Without a target it sweeps dimly toward the raid's side. The mortar has none, since it fires at what others see.
+- **FP-R19 The arrow.** The alarm's arrow stays until a few seconds after the first contact.
+- **FP-R20 Records.** "Save record" writes the seed and the commands, and a hash that proves a replay matches. "Open record" plays it back on screen; `tools/replay.ts` replays it without one.
+- **FP-R21 Names.** The otters' names (Mori, Duna, Pebble; in Korean 모리, 두나, 조약) are placeholders.
+
+### Seen in the bot runs
+- A plan with one mortar among turrets and generator levels beats all five raids in about 95% of the games. The goal was set for the bot without a mortar, so a player who saves for one has it easier than planned.
+- Under the starting numbers the weak bot already lost every fifth raid. Its goal was at most 20%, so nothing was done about it.

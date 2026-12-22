@@ -1,0 +1,204 @@
+/**
+ * What the mouse means: the tool in hand, what is being carried, which otter is selected. Every change to the
+ * battle goes out as a command; the checks here only colour the preview and word the refusal early.
+ */
+import type { Board } from '../sim/battle/battle';
+import { footprint, objectDef } from '../sim/battle/derive';
+import { needsRepair } from '../sim/battle/jobs';
+import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem, priceOf } from '../sim/battle/placement';
+import type { Job, Otter } from '../sim/battle/types';
+import type { GameCommand } from '../sim/types';
+import type { Session } from './session';
+
+export type Tool =
+  | { kind: 'hand' }
+  | { kind: 'build'; def: string }
+  | { kind: 'move' }
+  | { kind: 'demolish' }
+  | { kind: 'repair' }
+  /** Carrying a turret (`from` = its tile) or furniture (`from` = its id) to a new place. */
+  | { kind: 'carry'; what: 'mount' | 'object'; from: number; def: string; turned: boolean; back: 'hand' | 'move' };
+
+const HAND: Tool = { kind: 'hand' };
+
+export interface Preview {
+  def: string;
+  tile: number;
+  tiles: number[];
+  turned: boolean;
+  /** Rejection reason, or null when it may go here. */
+  problem: string | null;
+}
+
+export class Controls {
+  tool: Tool = HAND;
+  /** Tile under the mouse, or -1. */
+  hover = -1;
+  /** Id of the selected otter, or -1. */
+  selected = -1;
+  /** Tile of the turret whose field of fire is shown, or -1. */
+  inspected = -1;
+
+  constructor(
+    private readonly refuse: (reason: string) => void,
+    private readonly clicked: () => void,
+  ) {}
+
+  reset(): void {
+    this.tool = HAND;
+    this.selected = -1;
+    this.inspected = -1;
+  }
+
+  take(tool: Tool): void {
+    const same = this.tool.kind === tool.kind && (tool.kind !== 'build' || (this.tool.kind === 'build' && this.tool.def === tool.def));
+    this.tool = same ? HAND : tool;
+    this.selected = -1;
+    this.inspected = -1;
+  }
+
+  /** Puts away whatever is in hand. False when there was nothing. */
+  drop(): boolean {
+    if (this.tool.kind === 'hand' && this.selected < 0 && this.inspected < 0) return false;
+    this.tool = this.tool.kind === 'carry' && this.tool.back === 'move' ? { kind: 'move' } : HAND;
+    this.selected = -1;
+    this.inspected = -1;
+    return true;
+  }
+
+  turnCarried(): void {
+    if (this.tool.kind === 'carry' && this.tool.what === 'object') this.tool = { ...this.tool, turned: !this.tool.turned };
+  }
+
+  /** A raid begins: building tools go back in the box. */
+  follow(board: Board): void {
+    if (board.b.raid && this.tool.kind !== 'hand') this.tool = HAND;
+    const otter = board.b.otters.find((o) => o.id === this.selected);
+    if (!otter || otter.down) this.selected = -1;
+    if (this.inspected >= 0 && board.map.mount[String(this.inspected)]?.wrecked !== false) this.inspected = -1;
+  }
+
+  otterAt(session: Session, x: number, y: number): Otter | undefined {
+    const { b } = session.board();
+    let best: Otter | undefined;
+    let near = 0.62;
+    for (const o of b.otters) {
+      const at = session.spot('otter', o.id);
+      if (!at) continue;
+      const far = Math.hypot(at.x + 0.5 - x, at.y + 0.5 - y);
+      if (far < near) {
+        near = far;
+        best = o;
+      }
+    }
+    return best;
+  }
+
+  /** What could be picked up on a tile: the turret first, then the furniture. */
+  liftable(board: Board, tile: number): Tool | null {
+    if (board.b.raid || tile < 0) return null;
+    const mount = board.map.mount[String(tile)];
+    if (mount && !mount.wrecked && !this.planAt(board, tile)) return { kind: 'carry', what: 'mount', from: tile, def: mount.def, turned: false, back: 'hand' };
+    const object = board.b.objects.find((o) => o.id === board.d.objectOn[tile]);
+    if (object && objectDef(board.cfg, object).movable && !board.b.jobs.some((j) => j.layer === 'object' && j.from === object.id)) {
+      return { kind: 'carry', what: 'object', from: object.id, def: object.def, turned: object.turned, back: 'hand' };
+    }
+    return null;
+  }
+
+  planAt(board: Board, tile: number): Job | undefined {
+    return board.b.jobs.find((j) => jobTiles(board, j).includes(tile));
+  }
+
+  /** The thing about to be placed at the mouse, or null. */
+  preview(board: Board): Preview | null {
+    const { tool, hover } = this;
+    if (hover < 0) return null;
+    if (tool.kind === 'build') {
+      return { def: tool.def, tile: hover, tiles: [hover], turned: false, problem: board.b.leverDown ? 'leverDown' : buildProblem(board, tool.def, hover) };
+    }
+    if (tool.kind !== 'carry') return null;
+    const def = tool.what === 'object' ? board.cfg.objects[tool.def] : undefined;
+    const tiles = def ? footprint(def, hover, tool.turned, board.d.width) : [hover];
+    const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
+    const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
+    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
+  }
+
+  /** The player lets go of what they carry, or clicks with a tool in hand. */
+  use(session: Session, x: number, y: number): void {
+    const board = session.board();
+    const { tool, hover } = this;
+    const send = (command: GameCommand): void => {
+      session.send(command);
+      this.clicked();
+    };
+    if (hover < 0) return;
+    switch (tool.kind) {
+      case 'build': {
+        const p = this.preview(board);
+        if (!p) return;
+        if (p.problem) return this.refuse(p.problem);
+        send({ type: 'build.place', def: tool.def, tile: hover });
+        // Keep it in hand only while another one can be paid.
+        if (board.b.materials < 2 * priceOf(board, tool.def)) this.tool = HAND;
+        return;
+      }
+      case 'carry': {
+        const p = this.preview(board);
+        if (!p) return;
+        if (p.problem) return this.refuse(p.problem);
+        const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
+        if (!home) {
+          if (tool.what === 'mount') send({ type: 'mount.move', from: tool.from, to: hover });
+          else send({ type: 'object.move', object: tool.from, tile: hover, turned: tool.turned });
+        }
+        this.tool = tool.back === 'move' ? { kind: 'move' } : HAND;
+        return;
+      }
+      case 'move': {
+        const thing = this.liftable(board, hover);
+        if (thing?.kind !== 'carry') return this.refuse(board.map.base[String(hover)] || board.d.objectOn[hover] !== -1 ? 'notMovable' : 'noObject');
+        this.tool = { ...thing, back: 'move' };
+        this.clicked();
+        return;
+      }
+      case 'demolish': {
+        const plan = this.planAt(board, hover);
+        if (plan) return send({ type: 'job.cancel', job: plan.id });
+        const target = demolishTarget(board, hover);
+        if (typeof target === 'string') return this.refuse(target);
+        return send({ type: 'demolish.order', tile: hover });
+      }
+      case 'repair':
+        if (!needsRepair(board, hover)) return this.refuse('notDamaged');
+        return send({ type: 'repair.order', tile: hover });
+      case 'hand':
+        break;
+    }
+    const otter = this.otterAt(session, x, y);
+    if (otter) {
+      if (otter.down) return this.refuse('otterDown');
+      this.selected = this.selected === otter.id ? -1 : otter.id;
+      this.inspected = -1;
+      return this.clicked();
+    }
+    if (this.selected >= 0) {
+      if (board.d.deck[hover] === 1) send({ type: 'otter.move', otter: this.selected, tile: hover });
+      else this.selected = -1;
+      return;
+    }
+    const mount = board.map.mount[String(hover)];
+    this.inspected = mount && !mount.wrecked && this.inspected !== hover ? hover : -1;
+  }
+
+  /** The other mouse button: put things away, or cancel the plan under the mouse. */
+  back(session: Session): void {
+    if (this.drop()) return;
+    const plan = this.planAt(session.board(), this.hover);
+    if (plan) {
+      session.send({ type: 'job.cancel', job: plan.id });
+      this.clicked();
+    }
+  }
+}

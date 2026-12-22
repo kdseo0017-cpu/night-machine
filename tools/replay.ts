@@ -1,0 +1,39 @@
+/**
+ * Plays a record saved in the game ("Save record") back without a screen:
+ *   node dist/tools/replay.mjs <record.json> [untilTick]
+ * Prints each raid as it went and says whether the replay ends in the very same world as the recorded battle.
+ * Exits 1 when it does not. To watch the battle, open the file in the game ("Open record").
+ */
+import { readFileSync } from 'node:fs';
+import { battleConfig } from '../src/config';
+import { hashWorld, replay, type CommandLog } from '../src/core';
+import { createGameSim } from '../src/sim';
+
+const file = process.argv[2];
+if (!file) {
+  console.error('usage: node dist/tools/replay.mjs <record.json> [untilTick]');
+  process.exit(2);
+}
+const log = JSON.parse(readFileSync(file, 'utf8')) as CommandLog & { endHash?: string };
+const until = process.argv[3] === undefined ? log.endTick : Number(process.argv[3]);
+const world = replay(createGameSim(battleConfig), log, until);
+const b = world.state.battle;
+const rate = battleConfig.tickRate;
+const clock = (tick: number): string => (tick < 0 ? '-' : `${Math.floor(tick / rate / 60)}:${String(Math.floor(tick / rate) % 60).padStart(2, '0')}`);
+
+console.log(`seed ${log.seed}, ${log.entries.reduce((n, e) => n + e.commands.length, 0)} commands, ${clock(until)} played, ${world.over ? world.over.result : 'not over'}`);
+for (const [i, r] of (b?.records ?? []).entries()) {
+  const kills = Object.entries(r.kills).map(([w, n]) => `${w} ${n}`).join(', ');
+  console.log(
+    `raid ${i + 1}: ${r.count} monsters; alarm ${clock(r.alarmTick)}, lever ${clock(r.leverTick)}, contact ${clock(r.contactTick)}, over ${clock(r.clearTick)}; ` +
+      `kills ${kills || 'none'}; walls broken ${r.wallsWrecked}, turrets lost ${r.turretsWrecked}, otters down ${r.downed.length}`,
+  );
+}
+if (b) console.log(`materials ${b.materials}, generator level ${b.powerLevel}`);
+const hash = hashWorld(world);
+if (until !== log.endTick || !log.endHash) console.log(`world ${hash}`);
+else if (hash === log.endHash) console.log(`world ${hash}: same as recorded`);
+else {
+  console.log(`world ${hash}: DIFFERENT from the recorded ${log.endHash}`);
+  process.exit(1);
+}

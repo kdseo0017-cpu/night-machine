@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Machine</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <header id="bar">
+    <div class="read"><span class="label" data-t="bar.raid"></span><span id="raids"></span></div>
+    <div class="read"><span class="label" data-t="bar.materials"></span><b id="materials"></b></div>
+    <div class="read" id="powerBox"><span class="label" data-t="bar.power"></span><b id="power"></b><small id="load"></small></div>
+    <div class="gap"></div>
+    <div class="keys" id="speeds">
+      <button id="pause"></button>
+      <button data-speed="1">1×</button>
+      <button data-speed="2">2×</button>
+      <button data-speed="3">3×</button>
+    </div>
+    <button id="mute"></button>
+    <button id="options" data-t="bar.menu"></button>
+  </header>
+  <aside id="crew"></aside>
+  <div id="say" aria-live="polite"></div>
+  <div id="menu" class="panel" hidden>
+    <button class="check" id="calmFlash"><i></i><span data-t="menu.calmFlash"></span></button>
+    <button class="check" id="noShake"><i></i><span data-t="menu.noShake"></span></button>
+    <label class="slide"><span data-t="menu.volume"></span><input id="volume" type="range" min="0" max="100"></label>
+    <hr>
+    <div class="row"><button id="save" data-t="menu.save"></button><button id="open" data-t="menu.open"></button></div>
+    <p data-t="menu.recordAbout"></p>
+    <hr>
+    <div class="row"><button id="restart" data-t="menu.restart"></button><button id="language" data-t="bar.language"></button></div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </div>
+  <footer>
+    <div id="work"></div>
+    <div id="orders">
+      <button id="inside" class="big" data-t="crew.inside"></button>
+      <button id="post" class="big" data-t="crew.post"></button>
+    </div>
+    <div id="replay"><span id="replayText"></span><button id="nextRaid" class="big" data-t="replay.next"></button></div>
+  </footer>
+  <div id="call"><button id="callRaid"></button><small id="callNote"></small></div>
+  <button id="lever">
+    <span class="slot"><span class="handle"><i></i></span></span>
+    <span class="lamp"></span>
+    <span class="name" data-t="lever.name"></span>
+    <span class="hint" id="leverHint"></span>
+  </button>
+  <div id="tip" hidden></div>
+  <button id="showResult" class="big" data-t="result.show" hidden></button>
+</div>
+<div id="intro" class="cover">
+  <div class="panel">
+    <h1 data-t="app.title"></h1>
+    <h2 data-t="app.stage"></h2>
+    <ol><li data-t="intro.1"></li><li data-t="intro.2"></li><li data-t="intro.3"></li><li data-t="intro.4"></li></ol>
+    <p data-t="intro.keys"></p>
+    <div class="row"><button id="start" class="go" data-t="intro.start"></button><button id="introLanguage" data-t="bar.language"></button></div>
+  </div>
+</div>
+<div id="result" class="cover" hidden><div class="panel"></div></div>
+<script>/*__JS__*/</script>
+</body>
+</html>

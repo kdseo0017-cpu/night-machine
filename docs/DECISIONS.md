@@ -923,3 +923,19 @@ The director's answers to the sight questions, the module size and the plan for 
   - The MVP and the first playable keep minimal graphics.
 
 - Next: the first playable's starting layout and raid strength, then rooms and storage (rest of heritage question 6), then the domestic systems *[ops' proposed order]*.
+
+## 2026-12-22 — the first playable: one battle of five raids
+
+- **Decided — the first playable starts with a finished base (director).** This build is for judging how combat feels. Starting from an empty deck comes with the domestic test and the commercial version.
+  - One 9 × 9 module with walls on its outer ring and the generator, 3 × 3, at its centre. The generator cannot be moved and monsters do not go for it.
+- **Decided — a battle is five raids, each larger than the last (director).** Beating the fifth wins. The player calls each raid with a button.
+- **Decided — when every otter is incapacitated, the battle is lost; otters never die (director).** An incapacitated otter stays down until that raid ends.
+- **Decided — a beaten raid pays materials, of one kind (director).** Between raids the player repairs and rearranges, and chooses between repairs, new turrets and generator upgrades. In this first build the generator is upgraded directly with materials.
+- **Decided — left out of the first build (director):** running, the dark era, new modules, farming, cooking, sleep, research, morale, spells, the battery and fuel. First aid is left out too.
+- **Decided — first-build limits (director):** turrets move only between raids; the alarm shows only an arrow toward the raid's side; one button calls everyone back inside; screen effects never flash big more than three times a second, and flashing and screen shake can be reduced.
+- *[Claude, for testing]* Numbers tuned with the bots of `tools/selfplay.ts` (rules unchanged). The full list is in `src/config/battle.ts`.
+  - Raid sizes 8 · 14 · 22 · 34 · 48 (ops' starting values were 6 · 10 · 16 · 26 · 40). Rewards 60 · 80 · 100 · 120; the start gives 60.
+  - Walls and doors have 500 health (lab: 300), monsters 50 (lab: 40). Monsters set off up to 8 s apart.
+  - Prices: wall 10, door 15, firing step 10, basic turret 60, mortar 200; generator levels 60 · 80 · 100 · 120. The generator feeds 5 basic turrets and 2 more per level.
+  - Result over 200 games each: the bot that repairs and adds turrets and generator levels in turn beats all five raids in 57.5%, the bot that only repairs in none; both beat the first raid every time. A game takes about 10 minutes at normal speed.
+- What Claude had to choose to build it is listed in `docs/OPEN_QUESTIONS.md`, "First playable".

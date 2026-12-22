@@ -46,13 +46,27 @@ Some data is only a function of the state, costly to recompute and needed often:
 - **Building records** (`config.buildings`) hold properties only: `layer`, `blocksMove`, `blocksSight`, `roomBoundary`, `door`, `mountable`. The rules in `tiles.ts` read those, never record ids.
 - **Derived** (`MapDerived`): one path grid per kind of mover (`auto` never crosses a locked door, `ordered` may), a uniform move cost, and room labels (boundary, outside, or a room key = the smallest tile index of the enclosed area; a tile is indoors iff its label is a room key).
 - **Pathfinding** is the old game's grid A* (fixed neighbour order and tie-breaking, several goals) with the decided diagonal steps: 8 directions, whole-number costs 10 / 14, no corner cutting. Each kind of mover gets its own grid; the search knows nothing about walls or doors.
-- Not built yet: the door auto-close timer and opening by passing (they come with moving units), monster movement (flow field), and any room types or bonuses.
+- Not built yet: any room types or bonuses. Doors opening and closing by themselves and monster movement live in the battle (next section).
+
+## The battle (`src/sim/battle`, the first playable)
+`config.scenario` picks what a world is: `'foundation'` (the engine's demo journey, `defaultConfig`) or `'battle'` (`battleConfig`). It is part of the config hash, so a log never replays in the other one. Battle commands are refused with `noBattle` outside a battle, and the map's debug commands with `inBattle` inside one, except `debug.wreck`.
+- **State** (`BattleState` in `types.ts`): plain lists of monsters, strike places, otters, jobs, shells and raid records. Walls, doors and turrets stay in the map; only their damage is kept here.
+- **One system** (`system.ts`) runs a tick in a fixed order: doors, monsters, landing shells, turrets, otters, end of the raid.
+- **Derived** (`derive.ts`, `BattleDerived`): who can walk and see where, the strike places around the machine, lookup tables of the monsters, sight already worked out, and two flow fields (`field.ts`): outside to the nearest place at a wall with room, inside to the nearest otter. The fields are recomputed only at the start of a tick, so a loaded battle walks the same way.
+- **Sight** (`sight.ts`) is exact whole-number arithmetic. Terrain keeps `blocksMove` and `blocksSight` apart.
+- **Placement** (`placement.ts`) holds the pure checks behind the building commands. The screen's green / red preview and field of fire use the same functions, so what it promises is what the command does.
+
+## The screen (`src/ui`)
+- `session.ts` is the only place that steps the world: it turns real time into ticks, sends and records the player's commands, or plays a record back. Everything else reads.
+- `stage.ts` draws the lit world, multiplies the light map over it (`rays.ts`, `lamps.ts`), then adds what shines by itself (`fx.ts`). Light, shake, particles and sound are looks only; they never reach the simulation. `Math.random` is allowed here for that reason.
+- `looks.ts` is the manifest from content ids to shapes and colours. There are no image or sound files: `art.ts` draws and `sound.ts` synthesizes everything.
+- `controls.ts` holds the tool in hand; `overlay.ts` draws previews and signs; `hud.ts` fills the panels; `i18n.ts` has every text in English and Korean.
 
 ## Engine boundary (enforced)
 The engine is `src/core`, `src/sim` and `src/config`. It must run in plain Node with no screen, so bots and agents can play thousands of headless days.
 - It imports only from those three folders: no DOM, no Node modules, no UI, no packages. A test scans the imports.
 - `tsconfig.engine.json` compiles it with the ES library only (no DOM, no Node types). Host APIs it may use are declared in `types/engine-host.d.ts` (today only `structuredClone`). `npm run typecheck` runs both configs.
-- The UI (`src/ui`, later) may import the engine; never the other way round.
+- The UI (`src/ui`) may import the engine; never the other way round.
 
 ## Input: commands only
 Every change from outside — a click, a hotkey, a bot, a debug tool — is a `GameCommand` sent to `step`. The UI never writes to the world. A run is fully described by (config, seed, command log), so any bug can be replayed exactly.
@@ -72,6 +86,10 @@ No player-visible text is written in code or in content records. The sim emits i
 - `src/sim/map/*.test.ts`, `src/sim/pathfinding/pathfinding.test.ts`: tile rules, edits and commands, room labels (including random edit sequences where partial updates must equal a full rebuild), paths on the base grid, and the invariant checks themselves. Maps are drawn as ASCII rows (`src/sim/map/testHelpers.ts`).
 - `src/sim/commands.test.ts`: malformed commands are rejected without throwing, leave the world exactly as a step with no command would, and keep it JSON-plain and saveable.
 - `tools/determinism.ts` (CI): several seeds × a scripted command set that builds and edits a map (including edits over several steps before one read of the derived data, and a `debug.map` mid-run); run twice, save/load mid-run, replay — all four hashes must match. The state and clock invariants are checked after every step, the full map checks after every step that carried commands, except the three no-read phases, whose edits are checked at the next read phase (602 for 600-601, 851 for 850).
+  - The battle gets the same four runs, with `tools/bots/monkey.ts` pressing every button, sensible or not (odd seeds start rich), saved and loaded every 15 s, and the battle invariants on every step.
+- `src/sim/battle/*.test.ts`: the rules of the battle, flow fields and sight. `src/ui/ui.test.ts`: every text exists in both languages, every refusal has words, records replay, pausing stands still.
+- `tools/selfplay.ts` (by hand): bots of `tools/bots/battlebots.ts` play whole battles; for balance, not pass / fail. `selfplay record <bot> <seed> <file>` writes a game as a record. `tools/replay.ts` replays a record and compares the end.
+- `tools/browser-check.mjs` (by hand, needs Playwright): a whole battle in a browser with the real mouse; fails on console errors, outside requests, panels over the base, or a saved record that does not replay.
 - `tools/mapbench.ts` (`npm run mapbench`, for the record): full build, paths and partial updates on a 200 x 200 map.
   - Record, 2026-12-19 (cloud container, 4 cores, Node 22; median / worst of 40 runs on 200 x 200): full build 3.9-7.3 ms / 14 ms (open map, 324 rooms, one huge room); path corner to corner 0.4 / 1.6 ms (398 steps), corner to a centre room through doors 0.2-0.4 / 4.2 ms (210 steps); one edit then a read: 0.001-0.06 / 0.7 ms for walls between rooms, outer walls, door locks, buildable tiles and walls near the frame; 1.0 / 3.8 ms for a wall in the middle of an open map (the outside is re-checked out to the frame); 6.8-8.5 / 14 ms for edits on the wall or inside of one 196 x 196 room (the whole room is relabelled, about the cost of a full build).
 
@@ -79,6 +97,7 @@ No player-visible text is written in code or in content records. The sim emits i
 Invariants are rules that must hold after every tick, whatever happens. They are a required test layer, separate from unit tests: they are what keeps long agent sessions from quietly breaking the foundations.
 - Engine invariants live in `src/core/invariants.ts` (today: tick +1 per step; the colony clock does not advance while frozen; seconds derive from ticks).
 - Map invariants live in `src/sim/map/invariants.ts`, which restates the rules independently of the implementation: the map state is well formed (no building off the machine, no door and turret on one tile, no intact turret on a wrecked wall, door state exactly on doors); the tile queries follow the movement, sight and room rules on every tile, and a wreck is always passable, see-through and no room boundary; derived data after partial updates equals a full rebuild and the plain restatement of the rules; a path never enters a wall or a tile off the machine, an automatic path never enters a locked door, and found paths are as short as possible. The determinism run checks the state every step and the rest after every step that carried commands (the map changes only through commands); at three script phases (600, 601, 850, repeating every 900 ticks) it skips the read on purpose, so edits from several steps reach one partial update, and checks them all at the next read phase (602 for 600-601, 851 for 850).
+- Battle invariants live in `src/sim/battle/invariants.ts`: `checkBattle` looks at one state (one monster per tile, a crowd's push at most 3 times, power ratio between 0 and 1, health and materials in range, nobody inside a wall, ...), `checkBattleStep` compares two neighbouring ones (nothing repaired, built or moved with the lever down).
 - Each game rule that can be stated as "always" gets an invariant next to it when the rule is added, checked every step in the headless runs. Candidates once the rules exist: no colonist is stuck in a deadlock (two jobs cancelling each other); headless runs of a reference base end with no deadlocks. Pass/fail thresholds that encode balance (crew size, days survived, starvation) are director decisions.
 
 ## Milestone checks
