@@ -18,6 +18,7 @@ import { Beams } from './beams';
 import { Deck, HEAD, TAIL } from './deck';
 import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
 import { LookFx } from './fx';
+import { CardClock } from './gl/clock';
 import { shared } from './gl/lit';
 import { dropMaterials, materials } from './gl/materials';
 import { Post } from './gl/post';
@@ -63,6 +64,7 @@ export class LookPainter implements Painter {
   private readonly signs: GroundSigns;
   private readonly fx: LookFx;
   private readonly post: Post;
+  private readonly card: CardClock;
   private readonly relief: THREE.WebGLRenderTarget;
   private calm = false;
   private board: Board | null = null;
@@ -84,6 +86,7 @@ export class LookPainter implements Painter {
     if (!marks || !gl) throw new Error('No WebGL2');
     this.marks = marks;
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas: this.glCanvas, context: gl, antialias: false, depth: false, stencil: false }));
+    this.card = new CardClock(gl);
     renderer.setPixelRatio(1);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -211,7 +214,9 @@ export class LookPainter implements Painter {
     this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart }, rig);
 
     this.renderer.info.reset();
+    this.card.before();
     this.post.render(tier, this.fx.clouds());
+    this.card.after();
     this.frame.calls = this.renderer.info.render.calls;
     this.frame.triangles = this.renderer.info.render.triangles;
     this.marks.setTransform(1, 0, 0, 1, 0, 0);
@@ -383,7 +388,10 @@ export class LookPainter implements Painter {
 
   counts(): PainterCounts {
     const { info } = this.renderer;
-    return { drawCalls: this.frame.calls, triangles: this.frame.triangles, ...this.rig.count(), textures: info.memory.textures, geometries: info.memory.geometries, programs: info.programs?.length ?? 0, bakedMB: this.fx.bakedMB };
+    return { drawCalls: this.frame.calls, triangles: this.frame.triangles, ...this.rig.count(), textures: info.memory.textures, geometries: info.memory.geometries, programs: info.programs?.length ?? 0, bakedMB: this.fx.bakedMB, cardMs: this.card.mean };
+  }
+  time(on: boolean): void {
+    this.card.on(on);
   }
 
   private gone = false;

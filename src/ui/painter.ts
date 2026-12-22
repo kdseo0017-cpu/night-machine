@@ -64,6 +64,8 @@ export interface PainterCounts {
   programs: number;
   /** Megabytes of baked pictures on the graphics card. */
   bakedMB: number;
+  /** The graphics card's own time per picture since `time(true)`, or null where the browser does not tell. */
+  cardMs: number | null;
 }
 
 export interface Painter {
@@ -83,6 +85,8 @@ export interface Painter {
   heightAt(session: Session, tile: number): number;
   see(session: Session, px: number, py: number): Seen;
   counts(): PainterCounts;
+  /** Starts or ends asking the graphics card for its time. */
+  time(on: boolean): void;
   /** Leaves the page and gives back what it took. */
   dispose(): void;
 }

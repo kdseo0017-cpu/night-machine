@@ -4,8 +4,9 @@ import { byId, Hud } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
+import { Measure } from './measure';
 import { Overlay } from './overlay';
-import type { Painter, Seen } from './painter';
+import type { Painter, PainterKind, Quality, Seen } from './painter';
 import type { StartId } from '../config';
 import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
@@ -71,17 +72,18 @@ function newSeed(): number {
 }
 
 /** Whatever draws the game: see src/ui/painter.ts. */
-function makePainter(): Painter {
+function makePainter(kind: PainterKind = options.painter, quality: Quality = options.quality): Painter {
   let made: Painter | null = null;
-  if (options.painter === 'look') {
+  if (kind === 'look') {
     try {
-      made = new LookPainter(view, show, options.quality, onLost);
+      made = new LookPainter(view, show, quality, onLost);
     } catch (e) {
       // No WebGL2 here: the plain painter takes over.
       console.warn('The look cannot be drawn here', e);
       view.replaceChildren();
     }
   }
+  byId('noLook').hidden = kind === 'plain' || made !== null;
   made ??= new Stage(view, show);
   show.cues = made.cues;
   made.options(options);
@@ -89,9 +91,9 @@ function makePainter(): Painter {
 }
 
 /** Puts another painter in place of the present one, in the middle of a game. */
-function changePainter(): void {
+function changePainter(kind?: PainterKind, quality?: Quality): void {
   painter.dispose();
-  painter = makePainter();
+  painter = makePainter(kind, quality);
   fit();
   painter.settle(session);
 }
@@ -101,8 +103,43 @@ let losses = 0;
 function onLost(): void {
   losses++;
   if (losses > 1) options.painter = 'plain';
-  setTimeout(changePainter, 200);
+  setTimeout(() => {
+    changePainter();
+    applyOptions();
+  }, 200);
 }
+
+/** The player's own game waits aside while the speed is measured. */
+let aside: { session: Session; paused: boolean; started: boolean; guide: boolean; view: number; x: number; y: number } | null = null;
+const measure = new Measure(
+  (kind, quality, from, tiles) => {
+    const { camera } = show;
+    aside ??= { session, paused: session.paused, started, guide: hud.guideOpen, view: camera.view, x: camera.x, y: camera.y };
+    open();
+    begin(from);
+    session.paused = false;
+    hud.guideOpen = false;
+    camera.view = tiles;
+    changePainter(kind, quality);
+    return painter;
+  },
+  () => {
+    if (!aside) return;
+    session = aside.session;
+    session.paused = true;
+    hud.guideOpen = aside.guide;
+    controls.reset();
+    show.settle(session);
+    changePainter();
+    Object.assign(show.camera, { view: aside.view, x: aside.x, y: aside.y });
+  },
+  () => {
+    if (!aside) return;
+    session.paused = aside.paused;
+    if (!aside.started) showTitle();
+    aside = null;
+  },
+);
 
 /** `#seed=123` after the file name starts that run; `#dev` opens the developer mode (debug commands from the console). */
 function seedFromAddress(): number | null {
@@ -204,6 +241,8 @@ function applyOptions(): void {
   byId('noShake').classList.toggle('on', options.noShake);
   byId<HTMLInputElement>('volume').value = String(Math.round(options.volume * 100));
   byId('mute').classList.toggle('on', options.muted);
+  byId('plain').classList.toggle('on', options.painter === 'plain');
+  byId('lowQuality').classList.toggle('on', options.quality === 'low');
   saveOptions(options);
 }
 
@@ -282,6 +321,21 @@ on('mute', () => {
   options.muted = !options.muted;
   applyOptions();
 });
+on('plain', () => {
+  options.painter = options.painter === 'plain' ? 'look' : 'plain';
+  losses = 0;
+  applyOptions();
+  changePainter();
+});
+on('lowQuality', () => {
+  options.quality = options.quality === 'low' ? 'high' : 'low';
+  applyOptions();
+  if (options.painter === 'look') changePainter();
+});
+on('measureSpeed', () => {
+  closeMenu();
+  measure.start();
+});
 on('calmFlash', () => {
   options.calmFlash = !options.calmFlash;
   applyOptions();
@@ -321,9 +375,7 @@ for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
 }
 
 addEventListener('keydown', (e) => {
-  if (!started) {
-    return;
-  }
+  if (!started || measure.on) return;
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   switch (e.code) {
     case 'Space':
@@ -446,7 +498,7 @@ document.addEventListener('visibilitychange', () => sound.sleep(document.hidden)
 
 /** What the run itself asks of the screen, beyond the picture. */
 function react(type: GameEvent['type'], survived: number): void {
-  if (session.playback) return;
+  if (session.playback || measure.on) return;
   if (type === 'day.dawn') say(saveRun() ? 'say.savedDawn' : 'say.notSaved');
   if (type === 'era.light' && survived === 1) {
     hud.survived = true;
@@ -461,9 +513,12 @@ let filming = false;
 
 function frame(now: number): void {
   if (filming) return;
-  const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  const before = last;
+  const real = Math.min(0.1, Math.max(0, (now - before) / 1000));
   last = now;
+  const began = performance.now();
   step(real, now);
+  measure.frame(now, before, performance.now() - began);
   requestAnimationFrame(frame);
 }
 

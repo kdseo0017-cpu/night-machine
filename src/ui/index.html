@@ -39,9 +39,13 @@
     <hr>
     <button class="check" id="mute"><i></i><span data-t="menu.mute"></span></button>
     <label class="slide"><span data-t="menu.volume"></span><input id="volume" type="range" min="0" max="100"></label>
+    <button class="check" id="plain"><i></i><span data-t="menu.plain"></span></button>
+    <button class="check" id="lowQuality"><i></i><span data-t="menu.lowQuality"></span></button>
+    <p id="noLook" data-t="menu.noLook" hidden></p>
     <button class="check" id="calmFlash"><i></i><span data-t="menu.calmFlash"></span></button>
     <button class="check" id="noShake"><i></i><span data-t="menu.noShake"></span></button>
     <div class="row"><button id="showGuide" data-t="menu.guide"></button><button id="language" data-t="bar.language"></button></div>
+    <button id="measureSpeed" data-t="menu.measure"></button>
     <hr>
     <div class="row"><button id="save" data-t="menu.saveRecord"></button><button id="open" data-t="menu.open"></button></div>
     <p data-t="menu.recordAbout"></p>
@@ -90,6 +94,7 @@
     <div class="row"><button id="freshNo" class="go" data-t="fresh.no"></button><button id="freshYes" data-t="fresh.yes"></button></div>
   </div>
 </div>
+<div id="measure" hidden><div></div></div>
 <!--__BAKED__-->
 <script>/*__JS__*/</script>
 </body>
