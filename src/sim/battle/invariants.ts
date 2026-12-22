@@ -201,7 +201,6 @@ function checkGoods(world: World, config: GameConfig): string[] {
       const most = def?.fuelStore && item === cfg.fuel.item ? cfg.fuel.capacity : takes?.item === item ? takes.room : recipes.some((x) => x.item === item) ? Math.max(...recipes.map((x) => (x.item === item ? x.per : 0))) : def?.device ? Math.floor(def.device.outVolume / volume(item)) : 0;
       if (n > most) out.push(`object ${o.id} holds or expects ${n} ${item} of ${most}`);
     }
-    if (def?.device && recipes.length === 0 && sum(o.holds) - (takes ? (o.holds[takes.item] ?? 0) * volume(takes.item) : 0) > def.device.outVolume) out.push(`the tray of ${o.id} runs over`);
   }
   for (const j of b.jobs) for (const item of Object.keys(cfg.items)) if ((j.got[item] ?? 0) + coming('job', j.id, item) > (j.cost[item] ?? 0)) out.push(`job ${j.id} gets too much ${item}`);
   for (const o of b.otters) {

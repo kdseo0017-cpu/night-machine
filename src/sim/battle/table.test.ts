@@ -73,6 +73,18 @@ describe('the work table', () => {
     t.until(() => store(t) > B.fuel.urgentHours * B.fuel.perHour, t.seconds(40));
   });
 
+  it('ore that has no place in a rack neither stops the drill from digging shale nor calls for every piece of it', () => {
+    const t = bench(1, withStart({ hour: 7, fuel: 60, goods: {} }));
+    const drill = objectOf(t, 'drill');
+    for (const o of t.b.objects) if (B.objects[o.def]!.rackVolume > 0) t.step({ type: 'rack.accept', tile: o.tile, item: 'ore', on: false });
+    give(t, { object: drill.id }, 'ore', Math.floor(B.objects.drill!.device!.outVolume / B.items.ore!.volume));
+    t.until(() => t.b.otters.some((o) => o.device === drill.id), t.seconds(20));
+    const events = t.run(3 * HOUR);
+    const trips = eventsOf(events, 'goods.moved').filter((e) => e.item === 'shale' && !e.put);
+    expect(have(t, 'shale')).toBeGreaterThan(B.goods.lotVolume);
+    for (const e of trips) expect(e.amount).toBeGreaterThanOrEqual(B.goods.lotVolume / 2);
+  });
+
   it('no new work after nineteen; what was dug until then is fetched in the morning', () => {
     const t = bench(1, withStart({ hour: 18.9 }));
     t.until(() => t.b.otters.some((o) => o.device >= 0 && o.cost === 0), t.seconds(10));

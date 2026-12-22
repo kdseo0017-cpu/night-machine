@@ -16,11 +16,12 @@ import type { DeckObject, Otter } from './types';
 /** Why a device works or stands still. */
 export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'notMoving' | 'beingMoved' | 'noInput' | 'noRoom' | 'enough' | 'noOtter' | 'noPower';
 
-/** Volume of what a device has made and nobody has fetched. */
-export function trayVolume(cfg: BattleConfig, device: DeviceDef, o: DeckObject): number {
-  let sum = 0;
-  for (const item of Object.keys(o.holds)) if (item !== device.takes?.item) sum += amountOf(o.holds, item) * (cfg.items[item]?.volume ?? 0);
-  return sum;
+/**
+ * Volume of a kind that a device has made and nobody has fetched. Each kind has the tray to itself, so that ore without
+ * a place in any rack does not keep the drill from digging shale.
+ */
+export function trayVolume(cfg: BattleConfig, device: DeviceDef, o: DeckObject, item = o.makes): number {
+  return item === device.takes?.item ? 0 : amountOf(o.holds, item) * (cfg.items[item]?.volume ?? 0);
 }
 
 /** The otter that holds the place at a device, on its way there included. */
@@ -87,11 +88,11 @@ export function placeOffered(g: Board, o: DeckObject): boolean {
   return homePower(g, o).powered.has(o.id);
 }
 
-/** May what a device has made be fetched? In lots while it runs, all of it once it stands still or its otter has left. */
-export function lotReady(g: Board, o: DeckObject): boolean {
+/** May this kind of what a device has made be fetched? In lots while it runs, all of it once it stands still or its otter has left. */
+export function lotReady(g: Board, o: DeckObject, item: string): boolean {
   const { device } = objectDef(g.cfg, o);
   if (!device) return true;
-  if (trayVolume(g.cfg, device, o) >= g.cfg.goods.lotVolume) return true;
+  if (item !== o.makes || trayVolume(g.cfg, device, o) >= g.cfg.goods.lotVolume) return true;
   return device.crewed ? !crewOf(g, o) : readiness(g, o) !== 'working';
 }
 

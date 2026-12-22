@@ -81,7 +81,7 @@ function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, an
   const need = Math.min(most, room(g, to, item), load(g, item));
   const ready = (from: Place): boolean => {
     const o = from.at === 'object' ? g.d.objects.get(from.id) : undefined;
-    return any || !o || lotReady(g, o) || available(g, from, item) >= need;
+    return any || !o || lotReady(g, o, item) || available(g, from, item) >= need;
   };
   return gather(g, reach, to, item, need, ready);
 }
@@ -137,14 +137,13 @@ function tidy(g: Battle, reach: Reach): Trip | null {
   const { racks } = g.cfg.day;
   const { shifted } = g.b;
   const fromRack = (p: Place): boolean => p.at === 'tile' && rackAt(g, p.id) !== undefined;
-  const loose = (p: Place): boolean => {
+  const loose = (p: Place, item: string): boolean => {
     if (p.at === 'tile') return true;
     const o = g.d.objects.get(p.id);
-    return o !== undefined && lotReady(g, o);
+    return o !== undefined && lotReady(g, o, item);
   };
   let best: Trip | null = null;
   for (const from of sources(g)) {
-    if (!loose(from)) continue;
     const tiles = placeTiles(g, from);
     const spot = approach(g, reach, tiles, anywhere);
     if (!spot || (best && spot.cost >= best.spot.cost)) continue;
@@ -152,7 +151,7 @@ function tidy(g: Battle, reach: Reach): Trip | null {
     if (shelf && g.tick - shifted.any < ticks(g.config, racks.waitSeconds)) continue;
     for (const item of kindsIn(g.cfg, goodsAt(g, from))) {
       const there = available(g, from, item);
-      if (there < 1) continue;
+      if (there < 1 || !loose(from, item)) continue;
       if (shelf && g.tick - (shifted.items[item] ?? -1e9) < ticks(g.config, racks.sameSeconds)) continue;
       const rank = worth(g, from, item);
       const to = rackFor(g, reach, item, Math.min(load(g, item), there), tiles[0] as TileIndex, rank);
@@ -160,7 +159,7 @@ function tidy(g: Battle, reach: Reach): Trip | null {
       const need = Math.min(room(g, to.place, item), load(g, item));
       if (shelf && Math.min(need, there) < there && Math.min(need, there) * (g.cfg.items[item]?.volume ?? 1) < racks.least) continue;
       // From racks one place at a time; the floor and trays are gathered.
-      const trip = gather(g, reach, to.place, item, need, (p) => (shelf ? p.at === 'tile' && p.id === from.id : !fromRack(p) && loose(p) && worth(g, p, item) < to.rank));
+      const trip = gather(g, reach, to.place, item, need, (p) => (shelf ? p.at === 'tile' && p.id === from.id : !fromRack(p) && loose(p, item) && worth(g, p, item) < to.rank));
       if (trip && (!best || trip.spot.cost < best.spot.cost)) best = trip;
     }
   }

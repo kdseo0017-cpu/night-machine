@@ -707,7 +707,9 @@ export class Stage {
       const bed = lying ? b.objects.find((x) => objectDef(cfg, x).bed && d.objectOn[o.y * d.width + o.x] === x.id) : undefined;
       // Whoever is carried lies across the arms of its helper.
       const held = o.down && b.otters.some((x) => x.care?.holding && x.care.patient === o.id);
-      drawOtter(ctx, at.x + 0.5, at.y + (held ? 0.12 : 0.5), {
+      // In a bed its head lies on the pillow, wherever it climbed in.
+      const [ox, oy] = bed && o.cost === 0 ? [bed.tile % d.width, Math.floor(bed.tile / d.width)] : [at.x, at.y];
+      drawOtter(ctx, ox + 0.5, oy + (held ? 0.12 : 0.5), {
         angle: bed ? (bed.turned ? Math.PI : -Math.PI / 2) : v.angle,
         gear: o.outfit === 'gear',
         down: o.down,
