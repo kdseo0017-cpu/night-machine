@@ -11,6 +11,7 @@ import { blocksSight } from '../map/tiles';
 import type { MapState, TileIndex } from '../map/types';
 import { computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
+import { eachRock } from './terrain';
 import type { BattleState, DeckObject, Monster } from './types';
 
 /** A tile outside from which an outer wall can be struck, with the tiles of the crowd behind the striker. */
@@ -24,6 +25,8 @@ export interface OuterPlace {
 }
 
 export interface BattleDerived {
+  /** The world's seed: the ground comes from it. */
+  seed: number;
   width: number;
   height: number;
   /** The `MapState.rev` and `BattleState.objectsRev` the data below matches. */
@@ -39,10 +42,14 @@ export interface BattleDerived {
   inWalk: Uint8Array;
   /** 1 = an intact wall or closed door. */
   breakable: Uint8Array;
+  /** 1 = a rock stands here, as the ground lies now. */
+  rock: Uint8Array;
   /** 1 = blocks sight. */
   sight: Uint8Array;
   /** Id of the object covering a tile, or -1. */
   objectOn: Int32Array;
+  /** Deck objects by id. */
+  objects: Map<number, DeckObject>;
   outerPlaces: OuterPlace[];
   placesAt: Map<TileIndex, OuterPlace[]>;
   fansAt: Map<TileIndex, OuterPlace[]>;
@@ -93,7 +100,7 @@ export const FOUR: readonly (readonly [number, number])[] = [
   [0, -1],
 ];
 
-export function buildBattleDerived(map: MapState, b: BattleState, config: GameConfig): BattleDerived {
+export function buildBattleDerived(map: MapState, b: BattleState, config: GameConfig, seed: number): BattleDerived {
   const { width, height } = map;
   const n = width * height;
   const deck = new Uint8Array(n);
@@ -106,24 +113,21 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
       outWalk[t] = 0;
     }
   }
-  const sight = new Uint8Array(n);
-  for (const key of Object.keys(b.terrain)) {
-    const def = config.battle.terrain[b.terrain[key] as string];
-    if (def?.blocksMove) outWalk[Number(key)] = 0;
-    if (def?.blocksSight) sight[Number(key)] = 1;
-  }
   const d: BattleDerived = {
+    seed,
     width,
     height,
     mapRev: -1,
     objectsRev: -1,
     deck,
     outWalk,
-    ground: outWalk.slice(),
-    inWalk: outWalk.slice(),
+    ground: new Uint8Array(n),
+    inWalk: new Uint8Array(n),
     breakable: new Uint8Array(n),
-    sight,
+    rock: new Uint8Array(n),
+    sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
+    objects: new Map(),
     outerPlaces: [],
     placesAt: new Map(),
     fansAt: new Map(),
@@ -139,6 +143,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     views: new Map(),
     viewStamp: 0,
   };
+  layGround(d, b, config);
   for (let t = 0; t < n; t++) {
     if (deck[t] !== 1 || !isOuterTile(b, width, t)) continue;
     for (const [dx, dy] of FOUR) {
@@ -183,6 +188,39 @@ function push<K, V>(into: Map<K, V[]>, key: K, value: V): void {
   else into.set(key, [value]);
 }
 
+/** Lays out the rocks around the machine as the ground lies now. Call it whenever the ground has moved on. */
+export function layGround(d: BattleDerived, b: BattleState, config: GameConfig): void {
+  const { width, height, outWalk, ground, sight, rock } = d;
+  const def = config.battle.terrain[config.battle.rocks.def];
+  for (let t = 0; t < rock.length; t++) {
+    if (rock[t] !== 1) continue;
+    rock[t] = 0;
+    if (d.deck[t] !== 1) sight[t] = 0;
+  }
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const t = y * width + x;
+      if (d.deck[t] === 1) continue;
+      const open = x > 0 && y > 0 && x < width - 1 && y < height - 1 ? 1 : 0;
+      outWalk[t] = open;
+      ground[t] = open;
+    }
+  }
+  eachRock(config.battle, d.seed, b, width, height, (x, y) => {
+    const t = y * width + x;
+    rock[t] = 1;
+    if (def?.blocksMove) {
+      outWalk[t] = 0;
+      ground[t] = 0;
+    }
+    if (def?.blocksSight) sight[t] = 1;
+  });
+  d.outStale = true;
+  d.inStale = true;
+  d.hull = null;
+  d.viewStamp++;
+}
+
 /** Brings passability, sight and object lookups up to date after an edit. */
 export function refresh(d: BattleDerived, map: MapState, b: BattleState, config: GameConfig): void {
   if (d.mapRev === map.rev && d.objectsRev === b.objectsRev) return;
@@ -204,7 +242,9 @@ export function refresh(d: BattleDerived, map: MapState, b: BattleState, config:
       d.objectOn[t] = -1;
     }
   }
+  d.objects.clear();
   for (const o of b.objects) {
+    d.objects.set(o.id, o);
     const def = objectDef(config.battle, o);
     for (const t of footprint(def, o.tile, o.turned, width)) {
       d.objectOn[t] = o.id;

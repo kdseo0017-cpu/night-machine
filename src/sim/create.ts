@@ -13,7 +13,7 @@ export const initialState: SimDefinition['initialState'] = (): GameState => ({
   battle: null,
 });
 
-/** The state the first playable starts in: a finished base, with rocks scattered from the seed. */
+/** The state build 1 starts in: the base of the config's start. */
 export const battleInitialState: SimDefinition['initialState'] = (ctx): GameState => ({
   ...initialState(ctx),
   ...setUpBattle(ctx.config, ctx.rng),
@@ -22,5 +22,5 @@ export const battleInitialState: SimDefinition['initialState'] = (ctx): GameStat
 /** Builds the derived data of a world from scratch (engine hook, see SimDefinition.derive). */
 export const deriveGame: SimDefinition['derive'] = (world, config) => ({
   map: buildMapDerived(world.state.map, config),
-  battle: world.state.battle ? buildBattleDerived(world.state.map, world.state.battle, config) : null,
+  battle: world.state.battle ? buildBattleDerived(world.state.map, world.state.battle, config, world.meta.seed) : null,
 });

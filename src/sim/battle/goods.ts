@@ -1,0 +1,222 @@
+/**
+ * Goods: where they lie, how much room is left, what is already promised to an otter, and the books. A trip under way
+ * (`Otter.haul`) is the reservation: `available` and `room` leave out what trips have been promised, so nothing is
+ * promised twice.
+ */
+import type { BattleConfig } from '../../config';
+import type { TileIndex } from '../map/types';
+import type { Battle, Board } from './battle';
+import { FOUR, isOuterTile, objectDef } from './derive';
+import { jobTiles, otterFloor } from './placement';
+import type { DeckObject, Goods, Haul, Job, Place } from './types';
+
+export function amountOf(goods: Goods | undefined, item: string): number {
+  return goods?.[item] ?? 0;
+}
+
+/** Adds (or with a negative number takes away) and leaves no zero entries. */
+export function change(goods: Goods, item: string, by: number): void {
+  const left = (goods[item] ?? 0) + by;
+  if (left === 0) delete goods[item];
+  else goods[item] = left;
+}
+
+export function volumeOf(cfg: BattleConfig, goods: Goods | undefined): number {
+  let sum = 0;
+  if (goods) for (const item of Object.keys(goods)) sum += (goods[item] ?? 0) * (cfg.items[item]?.volume ?? 0);
+  return sum;
+}
+
+export const samePlace = (p: Place, q: Place): boolean => p.at === q.at && p.id === q.id;
+
+export function hauls(g: Board): Haul[] {
+  const out: Haul[] = [];
+  for (const o of g.b.otters) if (o.haul) out.push(o.haul);
+  return out;
+}
+
+export function objectAt(g: Board, tile: TileIndex): DeckObject | undefined {
+  return g.d.objects.get(g.d.objectOn[tile] as number);
+}
+
+export function rackAt(g: Board, tile: TileIndex): DeckObject | undefined {
+  const o = objectAt(g, tile);
+  return o && objectDef(g.cfg, o).rackVolume > 0 ? o : undefined;
+}
+
+/** Is somebody about to move or take down this object? */
+export function objectBusy(g: Board, o: DeckObject): boolean {
+  return g.b.jobs.some((j) => j.layer === 'object' && (j.from === o.id || (j.kind === 'demolish' && j.tile === o.tile)));
+}
+
+/** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. */
+export function tileVolume(g: Board, tile: TileIndex): number {
+  if (g.d.deck[tile] !== 1 || isOuterTile(g.b, g.d.width, tile)) return 0;
+  const o = objectAt(g, tile);
+  if (o) return objectDef(g.cfg, o).rackVolume;
+  if (g.map.base[String(tile)] || g.b.jobs.some((j) => jobTiles(g, j).includes(tile))) return 0;
+  return g.cfg.goods.floorVolume;
+}
+
+/** Everything lying at a place. */
+export function goodsAt(g: Board, place: Place): Goods | undefined {
+  if (place.at === 'tile') return g.b.stock[String(place.id)];
+  if (place.at === 'object') return g.d.objects.get(place.id)?.holds;
+  return g.b.jobs.find((j) => j.id === place.id)?.got;
+}
+
+/** Pieces on their way to a place, or promised from it. */
+function promised(g: Board, place: Place, item: string, way: 'from' | 'to', except?: Haul): number {
+  let sum = 0;
+  for (const o of g.b.otters) {
+    const h = o.haul;
+    if (!h || h === except || h.item !== item) continue;
+    if (way === 'to') sum += samePlace(h.to, place) ? h.amount : 0;
+    else for (const p of h.picks) if (samePlace(p.from, place)) sum += p.amount;
+  }
+  return sum;
+}
+
+/** Pieces that can still be promised from a place: what lies on tiles, and what devices have made. */
+export function available(g: Board, place: Place, item: string, except?: Haul): number {
+  if (place.at === 'job') return 0;
+  if (place.at === 'object') {
+    const o = g.d.objects.get(place.id);
+    if (!o || objectDef(g.cfg, o).fuelStore || objectDef(g.cfg, o).device?.takes?.item === item) return 0;
+  }
+  return amountOf(goodsAt(g, place), item) - promised(g, place, item, 'from', except);
+}
+
+/** Volume still free on a tile, whatever the rack accepts. */
+export function freeVolume(g: Board, tile: TileIndex, except?: Haul): number {
+  let free = tileVolume(g, tile) - volumeOf(g.cfg, g.b.stock[String(tile)]);
+  for (const o of g.b.otters) {
+    const h = o.haul;
+    if (h && h !== except && h.to.at === 'tile' && h.to.id === tile) free -= h.amount * (g.cfg.items[h.item]?.volume ?? 0);
+  }
+  return free;
+}
+
+export function missing(j: Job, item: string): number {
+  return (j.cost[item] ?? 0) - (j.got[item] ?? 0);
+}
+
+/** Everything a job needs is there. */
+export function supplied(j: Job): boolean {
+  return Object.keys(j.cost).every((item) => missing(j, item) <= 0);
+}
+
+/** Pieces of an item that can still be promised to a place. */
+export function room(g: Board, place: Place, item: string, except?: Haul): number {
+  const volume = g.cfg.items[item]?.volume;
+  if (!volume) return 0;
+  if (place.at === 'tile') {
+    const rack = objectAt(g, place.id);
+    if (rack && (!rack.accepts.includes(item) || objectBusy(g, rack))) return 0;
+    return Math.max(0, Math.floor(freeVolume(g, place.id, except) / volume));
+  }
+  const coming = promised(g, place, item, 'to', except);
+  if (place.at === 'job') {
+    const j = g.b.jobs.find((x) => x.id === place.id);
+    return j ? Math.max(0, missing(j, item) - coming) : 0;
+  }
+  const o = g.d.objects.get(place.id);
+  if (!o) return 0;
+  const def = objectDef(g.cfg, o);
+  const most = def.fuelStore && item === g.cfg.fuel.item ? g.cfg.fuel.capacity : def.device?.takes?.item === item && !objectBusy(g, o) ? def.device.takes.room : 0;
+  return Math.max(0, most - amountOf(o.holds, item) - coming);
+}
+
+/** Is any of an item lying around that nobody has been promised? */
+export function atHand(g: Board, item: string): boolean {
+  return Object.keys(g.b.stock).some((t) => available(g, { at: 'tile', id: Number(t) }, item) > 0) || g.b.objects.some((o) => available(g, { at: 'object', id: o.id }, item) > 0);
+}
+
+/** Does the trip still make sense? */
+export function haulStands(g: Board, h: Haul): boolean {
+  return h.picks.every((p) => available(g, p.from, h.item, h) >= p.amount) && room(g, h.to, h.item, h) >= h.amount;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Putting down
+// ------------------------------------------------------------------------------------------------
+
+/** Inner tiles in the order in which goods spread from a tile: by the way there, over floor that can be walked. */
+export function spread(g: Board, around: TileIndex, without: readonly TileIndex[]): TileIndex[] {
+  const { width } = g.d;
+  const { x, y, size } = g.b.deck;
+  const inner = (t: TileIndex): boolean => g.d.deck[t] === 1 && !isOuterTile(g.b, width, t);
+  const floor = (t: TileIndex): boolean => inner(t) && !without.includes(t) && otterFloor(g, t, 'auto');
+  const cx = around % width;
+  const cy = Math.floor(around / width);
+  const far = (t: TileIndex): number => ((t % width) - cx) ** 2 + (Math.floor(t / width) - cy) ** 2;
+  let from = around;
+  if (!floor(from)) {
+    // From inside a wall or a machine: the floor nearest to it.
+    from = -1;
+    for (let ty = y; ty < y + size; ty++) for (let tx = x; tx < x + size; tx++) if (floor(ty * width + tx) && (from < 0 || far(ty * width + tx) < far(from))) from = ty * width + tx;
+    if (from < 0) return [];
+  }
+  const out = [from];
+  for (const t of out) for (const [dx, dy] of FOUR) if (floor(t + dy * width + dx) && !out.includes(t + dy * width + dx)) out.push(t + dy * width + dx);
+  return out;
+}
+
+/**
+ * Puts goods down around a tile. Goods never vanish: what one tile cannot take goes to the next, and only when every
+ * tile is full does the first floor tile take more than fits.
+ */
+export function putDown(g: Battle, around: TileIndex, goods: Goods, without: readonly TileIndex[] = []): void {
+  const left: Goods = { ...goods };
+  const items = (): string[] => Object.keys(g.cfg.items).filter((i) => (left[i] ?? 0) > 0);
+  if (items().length === 0) return;
+  const tiles = spread(g, around, without);
+  const put = (tile: TileIndex, item: string, amount: number): void => {
+    if (amount <= 0) return;
+    change((g.b.stock[String(tile)] ??= {}), item, amount);
+    change(left, item, -amount);
+  };
+  for (const tile of tiles) {
+    for (const item of items()) put(tile, item, Math.min(left[item] ?? 0, room(g, { at: 'tile', id: tile }, item)));
+    if (items().length === 0) return;
+  }
+  const heap = tiles.find((t) => tileVolume(g, t) > 0) ?? tiles[0] ?? around;
+  for (const item of items()) put(heap, item, left[item] ?? 0);
+}
+
+export function addAll(to: Goods, goods: Goods): void {
+  for (const item of Object.keys(goods)) change(to, item, goods[item] ?? 0);
+}
+
+/** Takes goods off a tile. */
+export function takeFrom(g: Battle, tile: TileIndex, item: string, amount: number): void {
+  const key = String(tile);
+  const stock = g.b.stock[key];
+  if (!stock) return;
+  change(stock, item, -amount);
+  if (Object.keys(stock).length === 0) delete g.b.stock[key];
+}
+
+/** Everything of an item on the machine, wherever it is. */
+export function total(b: { stock: Record<string, Goods>; objects: DeckObject[]; jobs: Job[]; otters: { carry: { item: string; amount: number } | null }[] }, item: string): number {
+  let sum = 0;
+  for (const key of Object.keys(b.stock)) sum += amountOf(b.stock[key], item);
+  for (const o of b.objects) sum += amountOf(o.holds, item);
+  for (const j of b.jobs) sum += amountOf(j.got, item);
+  for (const o of b.otters) if (o.carry?.item === item) sum += o.carry.amount;
+  return sum;
+}
+
+/** Racks touching each other, starting from one of them: they are set together. */
+export function rackGroup(g: Board, tile: TileIndex): DeckObject[] {
+  const out: DeckObject[] = [];
+  const start = rackAt(g, tile);
+  if (start) out.push(start);
+  for (const o of out) {
+    for (const by of [1, -1, g.d.width, -g.d.width]) {
+      const next = rackAt(g, o.tile + by);
+      if (next && !out.includes(next)) out.push(next);
+    }
+  }
+  return out;
+}

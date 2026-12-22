@@ -10,6 +10,7 @@ import type { TurretPower } from '../types';
 import { at, record, standingOtters, ticks, type Battle, type Board } from './battle';
 import { eyes, seen } from './derive';
 import { removeMonster } from './monsters';
+import { onGround } from './travel';
 import { givePower, readPower, turretDraw, type PowerClaim } from './power';
 import type { Monster, Otter } from './types';
 
@@ -41,7 +42,9 @@ function nearestTarget(g: Battle, x: number, y: number, weapon: WeaponDef, from:
 }
 
 function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster): void {
-  const hit = g.ctx.rng('combat').chance(weapon.hitChance);
+  // From the running machine, what does not move along with it is hit less often [director].
+  const slips = g.b.travel.phase === 'moving' && onGround(g, target);
+  const hit = g.ctx.rng('combat').chance(weapon.hitChance * (slips ? g.cfg.otter.movingHitShare : 1));
   g.ctx.emit({ type: 'shot', weapon: id, shooter, fromX: x, fromY: y, target: target.id, x: target.x, y: target.y, hit });
   if (hit) hurtMonster(g, target, weapon.damage, id);
 }
@@ -122,7 +125,7 @@ function toWalls(g: Board, x: number, y: number): number {
  */
 export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
-  if (!b.leverDown || b.monsters.length === 0) return;
+  if (!b.leverDown || b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
   let common: Monster[] | null = null;
   /** The nearest monster it sees, or for a mortar the tile it aims at. */
   const look = (weapon: WeaponDef, tile: TileIndex): Monster | { x: number; y: number } | null => {

@@ -7,7 +7,7 @@ import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { allEyes } from './guns';
 import { FOUR, eyes, footprint, isOuterTile, objectDef, outerNeighbours, seen } from './derive';
-import type { DeckObject, Job } from './types';
+import type { DeckObject, Goods, Job, Otter } from './types';
 
 function own<T>(table: Record<string, T>, id: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(table, id) ? table[id] : undefined;
@@ -109,7 +109,7 @@ function pieces(g: Board, layout: Layout): Set<TileIndex>[] {
   return out.sort((x, y) => y.size - x.size);
 }
 
-/** Would the deck fall into more pieces than now, a bed be shut off or the rack be unusable? */
+/** Would the deck fall into more pieces than now, a bed or device be shut off or the gear rack be unusable? */
 function layoutProblem(g: Board, layout: Layout): string | null {
   const { cfg, d } = g;
   const open = floorOf(g, layout);
@@ -117,11 +117,16 @@ function layoutProblem(g: Board, layout: Layout): string | null {
   for (const o of layout.objects) {
     const def = objectDef(cfg, o);
     if (def.gearRack && !swapSpots(g, o).some(open)) return 'noSwapSpot';
-    if (!def.bed) continue;
+    if (!def.bed && !def.device && !def.fuelStore) continue;
     const sides = footprint(def, o.tile, o.turned, d.width).flatMap((t) => FOUR.map(([dx, dy]) => t + dy * d.width + dx));
     if (!sides.some(open)) return 'sealsWay';
   }
   return null;
+}
+
+/** Stands in for an object that is not there yet. */
+function planned(def: string, tile: TileIndex, turned: boolean): DeckObject {
+  return { id: -1, def, tile, turned, accepts: [], makes: '', progress: 0, limit: -1, holds: {} };
 }
 
 /** The layout once every job on the list is done, or all but one. */
@@ -132,7 +137,11 @@ function plannedLayout(g: Board, without?: Job): Layout {
     const move = jobs.find((j) => j.kind === 'move' && j.layer === 'object' && j.from === o.id);
     return move ? { ...o, tile: move.tile, turned: move.turned } : o;
   });
-  for (const j of jobs) if (j.kind === 'build' && jobBlocks(g, j)) for (const t of jobTiles(g, j)) closed.add(t);
+  for (const j of jobs) {
+    if (j.kind !== 'build' || !jobBlocks(g, j)) continue;
+    if (j.layer === 'object') objects.push(planned(j.def, j.tile, j.turned));
+    else closed.add(j.tile);
+  }
   return { objects, closed };
 }
 
@@ -149,7 +158,15 @@ export function shutsIn(g: Board, j: Job): boolean {
   const main = [...(pieces(g, plannedLayout(g))[0] ?? [])].filter(walk);
   const now = flood(g.d.width, main, walk);
   const then = flood(g.d.width, main, (t) => walk(t) && !tiles.includes(t));
-  return g.b.otters.some((o) => !o.down && now.has(o.y * g.d.width + o.x) && !then.has(o.y * g.d.width + o.x));
+  // Whoever stands on the tiles themselves steps off them.
+  return g.b.otters.some((o) => !o.down && !tiles.includes(o.y * g.d.width + o.x) && now.has(o.y * g.d.width + o.x) && !then.has(o.y * g.d.width + o.x));
+}
+
+/** Is there a way for this otter to a tile next to one of these? */
+export function canReach(g: Board, o: Otter, tiles: readonly TileIndex[]): boolean {
+  const { width } = g.d;
+  const reached = flood(width, [o.y * width + o.x], (t) => otterFloor(g, t, 'auto'));
+  return tiles.some((t) => [-width - 1, -width, -width + 1, -1, 0, 1, width - 1, width, width + 1].some((by) => reached.has(t + by)));
 }
 
 /** Why a turret cannot stand on this tile's wall. */
@@ -170,30 +187,30 @@ function floorProblem(g: Board, tile: TileIndex, except = -1): string | null {
   return null;
 }
 
-export function priceOf(g: Board, def: string): number {
-  return own(g.cfg.structures, def)?.cost ?? own(g.cfg.objects, def)?.cost ?? 0;
+export function priceOf(g: Board, def: string): Goods {
+  return own(g.cfg.structures, def)?.cost ?? own(g.cfg.objects, def)?.cost ?? {};
 }
 
 /** `build.place`: every check but the lever and the raid. */
-export function buildProblem(g: Board, def: string, tile: TileIndex): string | null {
+export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boolean): string | null {
   const building = own(g.config.buildings, def);
   const object = own(g.cfg.objects, def);
-  const price = own(g.cfg.structures, def)?.cost ?? object?.cost;
-  if ((!building && !object) || price === undefined) return 'unknownDef';
+  if (!object && !(building && own(g.cfg.structures, def))) return 'unknownDef';
   if (object && !object.buildable) return 'notBuildable';
   let problem: string | null;
   if (building?.layer === 'mount') problem = mountProblem(g, tile);
   else {
-    const tiles = object ? footprint(object, tile, false, g.d.width) : [tile];
+    const tiles = object ? footprint(object, tile, turned, g.d.width) : [tile];
     problem = tiles.map((t) => floorProblem(g, t)).find((p) => p !== null) ?? null;
     if (!problem && object?.firingStep && outerNeighbours(g.d, g.b, tile).length === 0) problem = 'noOuterWall';
     if (!problem && (object ?? building)?.blocksMove) {
       const layout = plannedLayout(g);
-      for (const t of tiles) layout.closed.add(t);
+      if (object) layout.objects.push(planned(def, tile, turned));
+      else layout.closed.add(tile);
       problem = layoutProblem(g, layout) === null ? null : 'sealsWay';
     }
   }
-  return problem ?? (g.b.materials < price ? 'noMaterials' : null);
+  return problem;
 }
 
 export function mountMoveProblem(g: Board, from: TileIndex, to: TileIndex): string | null {

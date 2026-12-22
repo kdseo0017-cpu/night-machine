@@ -24,7 +24,7 @@ export function turretDraw(config: GameConfig, def: string): { standby: number; 
 
 export function readPower(state: GameState, config: GameConfig): PowerReading {
   const { power } = config.battle;
-  const output = power.output + (state.battle?.powerLevel ?? 0) * power.perLevel;
+  const { output } = power;
   let standby = 0;
   for (const mount of Object.values(state.map.mount)) if (!mount.wrecked) standby += turretDraw(config, mount.def).standby;
   return { output, standby, spare: Math.max(0, output - standby) };
@@ -52,11 +52,4 @@ export function givePower(spare: number, claims: PowerClaim[]): Set<TileIndex> {
     on.add(c.tile);
   }
   return on;
-}
-
-/** Materials the next generator level costs, or null at the top. */
-export function upgradeCost(config: GameConfig, level: number): number | null {
-  const { maxLevel, upgradeCosts } = config.battle.power;
-  if (level >= maxLevel) return null;
-  return upgradeCosts[Math.min(level, upgradeCosts.length - 1)] ?? 0;
 }
