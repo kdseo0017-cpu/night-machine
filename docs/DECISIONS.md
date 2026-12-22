@@ -935,13 +935,13 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - Rejected: one kind of item per tile.
   - Starting values, from the outside assistant *[for testing]*: capacity 100; materials 1–2; raw food 4; a cooked meal 10.
 - Advice from the outside assistant that the director passed on and ops agreed with:
-  - Freezer racks are for things that spoil, material racks for the rest.
+  - Freezer racks are for things that spoil, material racks for the rest. *(Refined later the same day: both kinds follow the same rules; a freezer rack only adds power use and stops spoiling. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)*
   - The screen shows how full a rack is and its top one or two items.
   - Reservations are per rack, item and amount.
 - **Decided — the player chooses what each rack accepts (director).**
   - *Claude's reading (shown to the director):* a rack starts by accepting everything that suits its kind; items are switched on and off by clicking the rack; touching racks of the same kind are set together.
 - **Proposed (ops, not answered yet):**
-  - When racks are full, goods pile up on the floor, where food spoils.
+  - When racks are full, goods pile up on the floor, where food spoils. *(Decided later the same day: a floor tile holds a volume of 25, the same for every item. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)*
   - Otters carry materials from racks for building, crafting, cooking and fixing wrecks.
   - A freezer rack stays cold for 5 game hours without power.
   - A rack never breaks a room bonus.
@@ -979,7 +979,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - The collector works by itself, and the smelter runs by itself once loaded.
   - Stone looks like smooth matt pressed blocks, since rough texture is kept for the hostile world.
   - Chemfuel and polymer are for longer running, combat gear, medicine and advanced turrets, not for ammo.
-- **Open:** the Korean and English names of wood fibre; the starting numbers of every material; what each building costs.
+- **Open:** the Korean and English names of wood fibre; the starting numbers of every material; what each building costs. *(Later the same day: test values for the numbers and several costs were recorded; the names stay open. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)*
 
 ### Repair
 - **Decided — repair during a raid stays as it is (director):** none with the lever down; with the lever up, otters in work clothes may repair, and the turrets are then off.
@@ -1009,4 +1009,59 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - It speeds up repairs between raids and shows the starting racks.
   - It is merged to `main` only after an independent review and after the director has played it.
 
-- Next: starting numbers for the materials, then the otters' day (meals, sleep, work), then usable items *[ops' proposed order]*.
+- Next: starting numbers for the materials, then the otters' day (meals, sleep, work), then usable items *[ops' proposed order]*. *(Later the same day: the numbers and most of the otters' day were recorded. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)*
+
+## 2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre
+
+The director's answers on starting numbers, storage on the floor, and the otters' day. Numbers marked *[for testing]* are starting values to tune by play, not rules.
+
+### Storage on racks and on the floor
+- **Decided — preparing for the first dark era takes about five racks of shale (director).** The harder of the options ops offered.
+- **Decided — one floor tile holds a volume of 25, the same for every item (director).** A rack tile holds 100, so the same goods take four times the room on the floor.
+  - Reason (director): the point of a material rack is to store goods that do not spoil in less space. The limit goes by volume and covers all such goods, not only shale.
+  - Ops' count: 480 shale fill five rack tiles or twenty floor tiles.
+- **Decided — a freezer rack follows the same rules as a material rack as far as possible (director).** It differs in two things only: it draws power, and what it holds does not spoil. Reason: easier to understand and to manage.
+  - *Claude's reading (shown to the director):* food may lie in a material rack or on the floor, but it spoils there.
+
+### The otters' day
+- **Decided — otters sleep together at night by default, and the player can switch single otters to a night shift (ops' option (a), director).**
+- **Decided — hunger by kind of work, crop growth, free time and mood are tuned from the old game's values (director).** The director shaped those with great care.
+- Old values taken over *[for testing]*:
+  - Day: up at 6, work from 7, no new work from 19 (a job under way is finished), bed at 22. Night shift: sleep 10–18, work 19–7.
+  - Hunger runs from 100 to 0 in 16 game hours of light work (6.25 per hour). Factors: sleep 0.45, rest and eating 0.70, light work 1.00, heavy work 1.35 (mining, building, repair, farming, hauling). An otter eats at 25 or below. A cooked meal gives 80, raw food 30.
+  - Rest runs from 100 to 0 in 20 hours. A bed fills it in 8 hours; the floor is 0.7 times as good.
+  - Mood starts at 50. In five steps it changes work speed from 0.70 to 1.15 and fire rate from 0.80 to 1.15.
+  - Mood gains: luxury meal +20, victory +12, own bedroom +10, fine meal +5, good sleep +5. Mood losses: exhausted −12, starving −10, an otter down −8, slept on the floor −4.
+- There is no recreation gauge, as in the old game's final version *[Claude, for testing]*.
+- Ops' note: a game hour is 30 s here and was 37.5 s in the old game, while work runs in real seconds. An otter therefore gets about 80% as much done in a day, so the same numbers feel a little tighter.
+
+### Crops
+- **Decided — the MVP has two crops: one basic crop without power and one better crop that needs power (director).**
+  - The basic crop needs no power and grows anywhere on the deck, inside walls or not. It is not described as "growing in the dark", because rooms light up by themselves and the phrase would mislead (director).
+  - The better crop yields 5 in 4 days and withers backwards during a power cut *[numbers from the old game's mushroom, for testing]*.
+  - Reason for a single basic crop (director): the old game's two, 3 in 3 days and 2 in 2 days, are worth almost the same.
+- **Later (director):** several basic crops with real trade-offs, such as fast with a low yield, slow with a high yield, or immune to certain disasters.
+- **Proposed (ops, not answered yet) — the basic crop yields 3 in 3 days,** rather than 2 in 2 days: the same yield per day with less planting and harvesting.
+- **Decided — wood fibre yields 10 per tile every 3 days (ops' proposal, director)** *[for testing]*. The old game had no growth value for it.
+
+### Cooking
+- **Open —** the old recipes ask for different ingredients (two kinds for a fine meal, three for a luxury meal), which two crops cannot supply.
+- **Proposed (ops, not answered yet) — drop "different" and keep the counts:** simple meal 1 basic; fine meal 2 basic; luxury meal 2 basic and 1 better crop. The alternative is a simple meal of 1 basic and a fine meal of 1 basic and 1 better crop, with luxury meals later.
+
+### Starting numbers for the materials
+Ops' proposals, recorded with the director's approval as test values; none of them is a rule. All *[for testing]*.
+- Volume: every material 1, ore 2.
+- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour.
+- Running collects 10 stone per hour. One wall tile costs 10 stone.
+- Smelting: 2 ore make 1 steel. Crafting: 3 steel make 1 component.
+- Refining: 2 shale make 1 chemfuel, which runs the machine as far as 3 shale; 3 shale make 1 polymer.
+- Costs: smelter 30 steel; basic turret 20 steel; material rack 5 steel; freezer rack 10 steel and 1 component; mortar 40 steel and 6 components; the deck of a new module 100 steel.
+- The game starts with 60 stone, 60 steel, 100 shale, 20 wood fibre and 4 components.
+- **Proposed (ops, not answered yet) — the second module is only just affordable right before the first dark era.** The alternative is day 4–5, with the deck at 60 steel.
+- These numbers belong to the full game. The first playable keeps its own simpler prices.
+
+### Still open
+- Whether an otter woken by the alarm in the middle of its sleep gets a penalty *(proposed by ops: the alarm wakes everyone)*.
+- The names of wood fibre and of both crops.
+
+- Next: cooking, then the otters' usable items *[ops' proposed order]*.
