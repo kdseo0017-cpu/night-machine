@@ -110,7 +110,7 @@ function report(bot: BotName, games: Game[]): void {
   const lived = games.filter((g) => g.survived);
   console.log(`\n${bot}: lives through the first dark era in ${percent(lived.length / games.length)} of ${games.length} games`);
   const why: Record<string, number> = {};
-  for (const g of games) if (!g.survived) why[`${g.reason} on day ${g.day}`] = (why[`${g.reason} on day ${g.day}`] ?? 0) + 1;
+  for (const g of games) if (g.reason) why[`${g.reason} on day ${g.day}`] = (why[`${g.reason} on day ${g.day}`] ?? 0) + 1;
   if (Object.keys(why).length > 0) console.log(`  lost               ${Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}: ${n}`).join(', ')}`);
   if (LAST_DAY > 0) {
     const alive = (day: number): number => games.filter((g) => !g.reason || g.day > day).length;
