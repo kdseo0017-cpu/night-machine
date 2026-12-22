@@ -68,21 +68,22 @@ Built from the director's decisions of 2026-12-22 up to addendum 7. Where this l
 
 Time and start:
 - **B1-R1 The first day.** A run starts on day 1 at 7:00. Dark begins at midnight, at the start of day 9. The first raid comes at a random hour of day 2.
-- **B1-R2 The alarm and the speed.** The alarm sets 1x once, when it sounds. A pause stays a pause, and a player who speeds up again is left alone. The same goes for the warning, the low-fuel warning and the light.
+- **B1-R2 The alarm and the speed.** The alarm sets 1x once, when it sounds, and so does the first strike of a raid. A pause stays a pause, and a player who speeds up again is left alone. The same goes for the warning, the low-fuel warning, the notice before the light, the light, and every start of the 15 s grace (`docs/design/raids-screen.md`, 1.6).
 - **B1-R3 The last two hours.** Between the warning and the dark, otters are awake and work, whatever the hour.
 - **B1-R4 The second start.** A finished base with 380 shale, 25 steel, 8 turrets and a mortar, signal 125, on day 8 at 7:00.
 - **B1-R5 Start places.** Beds stand side by side so that machines find room. An otter without a bed sleeps where it stands.
 
 Goods:
 - **B1-R6 Racks.** Every rack takes everything at first; a new one copies the rack it touches. Otters carry to racks only, never from rack to rack unless the rack no longer takes the item. A trip gathers from places up to 3 tiles apart.
-- **B1-R7 Overflow.** What does not fit spreads to the nearest tiles that can be reached. Only when every tile is full does a tile go over its limit; it is the one exception to the capacity rule.
+- **B1-R7 Overflow.** What does not fit spreads to the nearest tiles that can be reached, then to floor that cannot. Only when every tile is full does one bare floor tile go over its limit; it is the one exception to the capacity rule. A rack never holds more than fits, and nothing is put on a ruin. If there is no bare floor at all, the pile lies where a plan or a piece of furniture is. What a demolition frees may lie on the tile it frees.
 - **B1-R8 Prices.** Drill 120 steel (40 at first; the bots then won by building two at once), door 15 stone, firing step 10 stone.
 - **B1-R9 Building time.** Walls and doors take 16 s (2 s before), so that tearing a wall down and building it anew is never quicker than repairing it.
-- **B1-R10 Plans without goods.** A plan may be placed before its goods are there. It waits, is passed over by the otters and says why.
+- **B1-R10 Plans without goods.** A plan may be placed before its goods are there. It waits, is passed over by the otters and says why, with the names of the goods it lacks.
 - **B1-R11 Machines.** Trays hold 75 (drill, collector) and 50 (smelter); a smelter has room for 40 ore. A drill hands out what it dug in lots of 25, or when its otter leaves. The collector stops at 100 stone aboard, a limit the player can change. A moved rack or machine takes its contents along.
 
 Work:
 - **B1-R12 Order of work.** Urgent fuel, damaged walls, building, refuelling below half until full, loading the smelter, carrying, drill; within one kind the nearest. An otter leaves the drill after 2 hours and chooses again.
+- **B1-R24 Whose goods come first.** Rule 8.11 of `docs/design/work-goods-building.md`: plans that what lies free is enough for, the nearest first, then the others. Added by Claude: among the others the one short of the fewest pieces is first, so that a turret planned after a drill gets the next steel; repairs come before all, and steel is brought to a broken turret while the wall under it is still being repaired; otherwise a drill for 120 steel would take the last pieces.
 - **B1-R13 In a raid with the lever up** only repairs, the goods they need and refuelling go on.
 - **B1-R14 Arming one otter.** Beside the two buttons for everyone, each otter has its own combat stance; it ends with the raid.
 - **B1-R15 Waking for fuel.** Below 5 hours of fuel one sleeper is woken, only while the machine moves or the dark is less than a day away, and only when nobody else is free or already on the way.
@@ -93,25 +94,39 @@ Moving:
 - **B1-R18 Left behind.** A monster that the ground carries off the map comes back on from the edge. One that stands in front of the bow holds on.
 
 Raids and the dark:
-- **B1-R19 Monsters per signal.** Signal / 3.5 instead of the / 8 on paper: with 8 the bots never lost to a raid. **To ask:** is this the size of raid the director wants, or should the signal itself be larger?
-- **B1-R20 Quiet times.** A raid that would fall into the quiet time comes at a random hour of the day after it. A raid cut off by the dark still counts for the hidden adjustment. A raid with no room on its side takes another side.
+- **B1-R19 Monsters per signal.** Signal / 5 *[ops, for testing]*. On paper it was decided as / 8; with 8 the bots never lost to a raid, so Claude built / 3.5; 5 is ops' value between the two. **The director judges it by playing.**
+- **B1-R20 Quiet times.** A raid that would fall into the quiet time comes at a random hour of the day after it. A raid that the dark cuts off does not make the next one harder, but an otter down or a turret lost still makes it easier (1.2.4). A raid with no room on its side takes another side.
 - **B1-R21 Monsters at dark.** They are gone from the simulation at once and do nothing more; the screen lets them fade for up to 3 s.
 - **B1-R22 The low-fuel warning** comes back only after fuel was 2 hours above what is needed. Shale being carried counts.
-- **B1-R23 Save slot.** It stays after a loss, so the last dawn can be loaded again. "To the title" saves first.
+- **B1-R23 Save slot.** It stays after a loss, and the result screen offers to load it, with day and hour, when it belongs to the lost run (same start, seed and orders up to then). "To the title" saves first, but not a run that is over. A new game asks once when there is a saved one, and then takes its place at its first save.
+- **B1-R25 Idle monsters and stuck raids.** A monster that has done nothing for 6 s chooses again; one that stands by because every place at the walls is taken is not idle. After 30 s in which no monster walked, struck, pushed or lost health the raid ends as a fault: an event in the log, a line in the browser's console, and a failed test run. Monsters that are still to set out do not count as stuck.
+- **B1-R26 The last moment to depart.** The line in the dark counts down the seconds in which Depart from a full stop still saves the machine (15 - 5 = 10), then says that it is too late. With an empty generator it says so instead.
 
-### Seen in the bot runs (100 games each, to day 11)
-| Bot | Lives through the first dark era | Lost to | At the warning (middle value) |
+**To ask: the grace can be reset for ever.** The 15 s are full again after a single tick of driving. A player who folds the anchor (5 s), drives for a moment and lowers it again (5 s) can so stand still for most of the dark era and burn next to no fuel. Left as it is until the director decides; one way out is that the grace fills up again only as fast as the machine drives.
+
+### Seen in the bot runs (40 games each, to day 11, signal / 5)
+| Bot | Lives through the first dark era | Lost to | At the warning (average) |
 |---|---|---|---|
-| sensible | 76% | raids on days 4 to 8 | 500 shale, 77 steel, 8 turrets, 1 mortar |
-| never digs shale | 0% | dark 73, raids 27 | 100 shale, 278 steel |
-| only turrets | 0% | dark 63, raids 37 | 323 shale, 100 steel, 15 turrets |
-| only digs | 0% | raids on days 2 to 7 | does not get there |
-| sensible with two drills | 61% | mostly early raids | 500 shale, 233 steel |
+| sensible | 95% | raids on day 7 | 500 shale, 88 steel, 8 turrets, 1 mortar |
+| never digs shale | 0% | dark 38, raids 2 (games) | 100 shale, 290 steel |
+| only turrets | 0% | dark 40 | 328 shale, 109 steel, 15 turrets |
+| only digs | 0% | raids on days 2 to 8 | does not get there |
+| does nothing | 0% | raids on days 2 to 8 | does not get there |
+| sensible with two drills | 98% | one raid on day 2 | 500 shale, 248 steel |
 
-- The sensible bot arrives with fuel for 2 hours more than needed. From the second start it lives through in 81%.
-- It has the 480 shale together about 11 hours before the warning (middle half of the games: 10 to 11; 40 games), in the last morning. Its plan, dig ore first and shale last, sets that time.
-- Changed while tuning: monsters per signal (8 to 3.5), drill price (40 to 120 steel), signal at the second start (155 to 125).
+- **Above the goal.** The goal in `tools/selfplay.ts` is 60 to 80% for the sensible bot. With signal / 3.5 it was 76% of 100 games. Nothing was tuned to bring 95% back down; that waits for the director's playing.
+- The sensible bot arrives with fuel for 2 hours more than needed. From the second start it lives through in 40 of 40 games.
+- Changed while tuning: monsters per signal (8 to 3.5, then 5 by ops), drill price (40 to 120 steel), signal at the second start (155 to 125).
 - All losses of the sensible bot are raids, none is the dark: it always digs enough. How tight the last day feels to a person is for play to show.
+- **Playing on to day 25** (20 games each, for information only; build 1 has nothing new to build after the first dark era, and the bots were not taught to prepare for the second, on days 19 and 20):
+
+| Alive at the end of day | 8 | 11 | 12 | 14 | 16 | 18 | 19 | 20 | 21 | 22 | 23 | 25 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| sensible | 18 | 18 | 16 | 16 | 16 | 13 | 13 | 13 | 11 | 6 | 5 | 1 |
+| sensible with two drills | 20 | 20 | 18 | 17 | 13 | 11 | 11 | 1 | 0 | 0 | 0 | 0 |
+
+  The sensible bot falls to raids of 40 and more monsters after the second dark era. The one with two drills is swallowed on day 20 in 10 games; the other 10 fall to raids.
+- No game had a stuck raid or anyone standing idle.
 
 ## First playable (2026-12-22)
 
