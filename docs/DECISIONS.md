@@ -948,7 +948,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
 
 ### Room bonuses
 - **Decided — bonuses for a research room, a sick room, a bedroom and a kitchen (director).**
-  - A sick room is recognised by medical beds, not ordinary beds; the kitchen likewise by its cooking devices. The bedroom is approved too.
+  - A sick room is recognised by medical beds, not ordinary beds; the kitchen likewise by its cooking devices. The bedroom is approved too. *(2026-12-22: medical beds need research. See "2026-12-22 (addendum 3) — research in the MVP; first draft of generator tier 3".)*
   - *Claude's reading:* there is no penalty for not dividing rooms.
 
 ### No ammo, again
@@ -961,7 +961,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - Grow rack → **wood fibre** (tier 1): beds and furniture. It is wood and cloth in one.
   - Drill → **ore** (tier 1) → smelter → **steel** (tier 2, the core material) → workbench → **components** (tier 2, for technical devices).
   - Drill → **shale** (tier 1; burns as it is, poorly) → refinery → **chemfuel** or **polymer** (tier 2).
-- **Decided — five separate devices: collector, drill, workbench, smelter and refinery (director).** They open step by step, and the refinery comes with the second module.
+- **Decided — five separate devices: collector, drill, workbench, smelter and refinery (director).** They open step by step, and the refinery comes with the second module. *(Refined 2026-12-22: only the refinery needs research; the other four can be built from the start. See "2026-12-22 (addendum 3) — research in the MVP; first draft of generator tier 3".)*
   - Rejected: merging them into three (drill, workbench, refinery).
 - **Decided — the fuel the drill mines is called shale (director).** This names what earlier entries call "fuel ore".
   - Rejected names: bitumen, crude, kerogen, carbon, coal.
@@ -1329,3 +1329,24 @@ Values for the MVP; numbers marked *[for testing]* are starting values to tune b
 - Ideas (Claude, outside assistant): the signal gathers in the ground where the base stands, so that moving on leaves it behind; once there are several kinds of monsters, a raid's strength is a budget that buys them, and large raids come in waves.
 
 - Next: generator tier 3, then the research list, then how the first three otters are chosen *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 3) — research in the MVP; first draft of generator tier 3
+
+Numbers marked *[for testing]* are starting values to tune by play.
+
+### Research in the MVP
+- **Decided — the MVP starts with six research projects (ops' proposal, approved by the director).** Hours are for one otter at level 5 *[for testing]*.
+  - Refinery, 16 hours: opens chemfuel and polymer. It pairs with the second module.
+  - Mortar, 16 hours: the first answer to large crowds.
+  - Grow lights, 16 hours: potatoes, and with them luxury meals.
+  - Medical bed, 12 hours: hurt otters heal faster, and the sick room bonus becomes possible.
+  - Shockwave launcher, 24 hours: pushes a crowd off the wall. It comes after the refinery, because it uses chemfuel.
+  - Generator tier 2, 48 hours: output 900 and up to four modules.
+- **Decided — no other order is imposed (approved).** All six take 132 hours, about 11 days of work for one otter, so not everything fits before the first dark era. What to research first is meant to be the choice of each game.
+- **Decided — these can be built from the start (approved):** collector, drill, smelter, workbench, stove, research bench, basic turret, firing step and racks.
+  - *Claude's reading:* so can what needs no technology, such as walls, doors, beds and mushrooms.
+
+### Generator tier 3 (after the MVP)
+- **Proposed (ops, not answered yet) — right after the third dark era, around days 31–33:** 150 steel, 30 components, 30 polymer and 120 hours of research *[for testing]*.
+
+- Next: how the first three otters are chosen, then the dark-era warning and preparation screen, then the order in which the whole MVP is built *[ops' proposed order]*.
