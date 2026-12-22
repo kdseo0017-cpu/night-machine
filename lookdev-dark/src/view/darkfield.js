@@ -77,6 +77,7 @@ float nmDkBody( Dk d ) {
 vec3 nmDkFoldAt( float u, float s, vec2 along, vec2 inward, float size ) {
   vec3 f = texture2D( uDkFold, vec2( u / ( ${FOLD_L.toFixed(1)} * size ), clamp( s / ( ${FOLD_S.toFixed(1)} * size ), 0.003, 0.985 ) ) ).rgb * 2.0 - 1.0;
   f.yz = f.yz * abs( f.yz ) * uDkFoldK.yz;
+  f *= 1.0 - smoothstep( 0.45, 0.92, s / ( ${FOLD_S.toFixed(1)} * size ) ); // the folds run out before the picture ends
   return vec3( f.x * uDkFoldK.x * size, along * f.y + inward * f.z );
 }
 vec3 nmDkFolds( Dk d, vec2 p ) {
@@ -95,10 +96,10 @@ vec3 nmDkFolds( Dk d, vec2 p ) {
   }
   // far behind the edge the sheet lies on the land: long bends, sharp ridges
   float far = smoothstep( 1.0, 8.0, s ) * ( 1.0 - 0.5 * uDkHold.w );
-  vec3 l = texture2D( uDkLie, w * ${(1 / LIE_L).toFixed(6)} ).rgb * 2.0 - 1.0, l2 = texture2D( uDkLie, vec2( w.y, - w.x ) * ${(0.41 / LIE_L).toFixed(6)} + 0.3 ).rgb * 2.0 - 1.0;
+  vec3 l = texture2D( uDkLie, w * ${(1 / LIE_L).toFixed(6)} ).rgb * 2.0 - 1.0, l2 = texture2D( uDkLie, vec2( 0.7986 * w.x + 0.6018 * w.y, 0.7986 * w.y - 0.6018 * w.x ) * ${(0.41 / LIE_L).toFixed(6)} + 0.3 ).rgb * 2.0 - 1.0;
   l.yz = l.yz * abs( l.yz ) * uDkLieK.yz; l2.yz = l2.yz * abs( l2.yz ) * uDkLieK.yz;
   r *= 1.0 - 0.45 * far;
-  r += far * ( vec3( l.x * uDkLieK.x, l.yz ) * 0.45 + vec3( l2.x * uDkLieK.x * 2.4, - l2.z, l2.y ) * 0.55 );
+  r += far * ( vec3( l.x * uDkLieK.x, l.yz ) * 0.45 + vec3( l2.x * uDkLieK.x * 2.4, 0.7986 * l2.y - 0.6018 * l2.z, 0.6018 * l2.y + 0.7986 * l2.z ) * 0.55 );
   return r;
 }
 `;

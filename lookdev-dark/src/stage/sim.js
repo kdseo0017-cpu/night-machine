@@ -69,7 +69,7 @@ export function createSim(cfg, seed = 20261222) {
   // within 3 s and do no harm. They come for the machine, and stop when the edge is near.
   const F = dark.D.front;
   if (cfg.monsters) for (let i = 0; i < cfg.monsters; i++) {
-    const along = -31 + 15 * R(), across = (R() - 0.5) * 34 + 1;
+    const along = -36 + 13 * R(), across = (R() - 0.5) * 34 + 1;
     s.monsters.push({ id: i + 1, x: mid.x + F.x * along - F.z * across, y: mid.z + F.z * along + F.x * across, face: DARK.dir, act: 'walk', phase: R() * 10, size: 0.84 + R() * 0.22, speed: 2.1 + R() * 0.8, pause: false, froze: false, react: 5.5 + 3 * R() });
   }
   function stepMonsters() {
@@ -80,7 +80,9 @@ export function createSim(cfg, seed = 20261222) {
       if (ahead < m.react) { m.froze = true; m.act = 'wait'; m.pause = false; m.face = turn(m.face, DARK.dir + Math.PI, 7 * DT); }
       else {
         const dx = mid.x - m.x, dy = mid.z - m.y, d = Math.hypot(dx, dy), dart = (m.phase * GAIT_HZ) % 1 >= GAIT_FREEZE;
-        if (dart) { const v = (m.speed * DT) / (1 - GAIT_FREEZE); m.x += (dx / d) * v; m.y += (dy / d) * v; if (m.pause) m.face = Math.atan2(dy, dx); }
+        // none of them gets to the wall any more: the dark is faster
+        const near = Math.hypot(Math.max(0, Math.abs(dx) - map.w / 2), Math.max(0, Math.abs(dy) - map.h / 2)) < 4.6;
+        if (dart && !near) { const v = (m.speed * DT) / (1 - GAIT_FREEZE); m.x += (dx / d) * v; m.y += (dy / d) * v; if (m.pause) m.face = Math.atan2(dy, dx); }
         m.pause = !dart; m.act = 'walk';
       }
       if (m.froze) { m.x -= DIR.x * s.speed * DT; m.y -= DIR.y * s.speed * DT; } // it stands on the ground, the machine drives on

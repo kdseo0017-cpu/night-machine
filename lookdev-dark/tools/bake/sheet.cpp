@@ -37,7 +37,7 @@ int main(int argc, char **argv) {
   if (argc < 3) return 1;
   const bool lip = !strcmp(argv[1], "lip");
   std::map<std::string, float> P = {{"L", 32}, {"S", lip ? 24.f : 32.f}, {"d", 0.1f}, {"gather", lip ? 0.2f : 0.05f}, {"gatherS", lip ? 0.0f : 0.05f}, {"time", 5}, {"sub", 900}, {"g", 12}, {"bend", 4e-6f}, {"stretch", 0},
-    {"crest", 3.0f}, {"crestAt", 3.0f}, {"tail", 5.0f}, {"yield", 0.35f}, {"damp", 1.5f}, {"rub", 2.0f}, {"seed", 7}, {"px", 16}, {"hold", 0.6f}, {"rough", 0.25f}};
+    {"crest", 3.0f}, {"crestAt", 3.0f}, {"tail", 5.0f}, {"yield", 0.35f}, {"damp", 1.5f}, {"rub", 2.0f}, {"seed", 7}, {"px", 16}, {"hold", 0.6f}, {"rough", 0.25f}, {"vary", 0}};
   for (int i = 3; i < argc; i++) { std::string s = argv[i]; size_t e = s.find('='); if (e == std::string::npos || !P.count(s.substr(0, e))) { fprintf(stderr, "unknown value %s\n", argv[i]); return 1; } P[s.substr(0, e)] = atof(s.c_str() + e + 1); }
   rs = (uint32_t)P["seed"] * 7919 + 1;
   const float L = P["L"], S = P["S"], d = P["d"], CREST = P["crest"], AT = P["crestAt"], TAIL = P["tail"];
@@ -57,6 +57,8 @@ int main(int argc, char **argv) {
   struct Kind { int di, dj; float len; float comply; int col; bool bend; };
   std::vector<Kind> K = {{1, 0, d, 0, 2, false}, {0, 1, d, 0, 2, false}, {1, 1, d * 1.41421f, 2e-7f, 2, false}, {1, -1, d * 1.41421f, 2e-7f, 2, false}, {2, 0, 2 * d, P["bend"], 4, true}, {0, 2, 2 * d, P["bend"], 4, true}, {4, 0, 4 * d, P["bend"] * 4, 8, true}, {0, 4, 4 * d, P["bend"] * 4, 8, true}, {2, 2, 2.82843f * d, P["bend"] * 2, 4, true}, {2, -2, 2.82843f * d, P["bend"] * 2, 4, true}};
   std::vector<std::vector<float>> rest(K.size()); for (size_t k = 0; k < K.size(); k++) if (K[k].bend) rest[k].assign(p.size(), K[k].len);
+  // how much sheet there is along the hem changes from place to place: here it is bunched up, there it is drawn tight
+  std::vector<float> wide(nx); { double m = 0; for (int i = 0; i < nx; i++) { float u = (float)i / nx * cells; wide[i] = 1 + P["vary"] * (noise(u, 0.5f, 31, cells, 0) + 0.6f * noise(u * 2, 1.5f, 32, cells * 2, 0) - 0.8f); m += wide[i]; } for (float &f : wide) f *= nx / m; }
   const float dt = 1.f / P["sub"]; const int steps = (int)(P["time"] * P["sub"]);
   q = p;
   for (int st = 0; st < steps; st++) {
@@ -78,7 +80,7 @@ int main(int argc, char **argv) {
             int i2 = (i + c.di) % nx; V &A = p[(size_t)j * nx + i], &B = p[(size_t)j2 * nx + i2]; V e = B - A;
             if (i + c.di >= nx) e.x += L;
             if (py) { if (c.dj > 0 && j + c.dj >= ny) e.z += S; if (c.dj < 0 && j + c.dj < 0) e.z -= S; }
-            float len = sqrtf(dot(e, e)), r = c.bend ? rest[k][(size_t)j * nx + i] : c.len;
+            float len = sqrtf(dot(e, e)), r = c.bend ? rest[k][(size_t)j * nx + i] : c.dj ? c.len : c.len * wide[i];
             if (c.bend && len >= r) continue; // it only resists being folded, never being laid flat
             // a crease: bent past the limit, the sheet keeps part of the bend
             if (c.bend && len < r * (1 - P["yield"])) rest[k][(size_t)j * nx + i] = std::max(0.55f * c.len, r + (len / (1 - P["yield"]) - r) * 0.05f);

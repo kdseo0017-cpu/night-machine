@@ -52,9 +52,12 @@ export class Sheet {
       before(sh);
       Object.assign(sh.uniforms, all, { uGazeN: shared.uGazeN, uGazeA: shared.uGazeA, uGazeB: shared.uGazeB, uGazeCol: shared.uGazeCol });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${DARK_SKY}\n${DARK_PARS}\n${PLACE}`)
-        .replace('#include <begin_vertex>', 'Dk nmD0; vec3 transformed = nmSheetPlace( position.xz, nmD0 );');
+        .replace('#include <begin_vertex>', 'Dk nmD0; vec3 transformed = nmSheetPlace( position.xz, nmD0 );')
+        // it hides whatever is under it, also where a sharp rock would poke through between two corners of the grid: for the
+        // depth test the sheet counts as standing 0.9 tiles higher
+        .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z += projectionMatrix[ 2 ][ 2 ] * 0.9 * min( 1.0, max( nmD0.s, 0.0 ) * 2.0 );');
       const put = (at, code) => { if (!sh.fragmentShader.includes(at)) throw new Error(`sheet: the material has no ${at}`); sh.fragmentShader = sh.fragmentShader.replace(at, code); };
-      put(DARK_SKY, `${DARK_SKY}\n${DARK_PARS}\nuniform vec4 uTone; uniform int uGazeN; uniform vec4 uGazeA[4]; uniform vec4 uGazeB[4]; uniform vec3 uGazeCol;\nDk nmD; vec3 nmFold; vec3 nmShN;`);
+      put(DARK_SKY, `${DARK_SKY}\n${DARK_PARS}\nuniform vec4 uTone; uniform int uGazeN; uniform vec4 uGazeA[4]; uniform vec4 uGazeB[4]; uniform vec3 uGazeCol;\nDk nmD; vec3 nmFold; vec3 nmShN; vec2 nmSheen;`);
       put('#include <map_fragment>', /* glsl */ `
         nmD = nmDk( vNmW.xz );
         float nmAA = max( fwidth( nmD.s ), 1e-4 );
@@ -67,9 +70,10 @@ export class Sheet {
           vec2 g = vec2( hx - h0, hz - h0 ) / E + nmFold.yz * min( 1.0, 0.25 + nmD.s * 1.1 );
           float gl = length( g ); g *= min( 1.0, 3.5 / max( gl, 1e-4 ) );
           nmShN = normalize( vec3( - g.x, 1.0, - g.y ) );
+          nmSheen = - g / ( 1.0 + length( g ) );
           // what lies deep between two folds sees less of everything
           float deep = clamp( 0.72 + nmFold.x * 1.5, 0.34, 1.15 );
-          diffuseColor.rgb = vec3( 0.054, 0.057, 0.064 ) * uTone.x * deep;
+          diffuseColor.rgb = vec3( 0.054, 0.057, 0.064 ) * uTone.x * deep * mix( 1.7, 1.0, smoothstep( 0.0, 5.0, nmD.s ) );
         }`);
       put('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( ( viewMatrix * vec4( nmShN, 0.0 ) ).xyz );');
       put('#include <emissivemap_fragment>', /* glsl */ `
@@ -77,10 +81,13 @@ export class Sheet {
         // looked up where the bent surface would mirror it, so it jumps and tears at every ridge.
         for ( int i = 0; i < 4; i ++ ) {
           if ( i >= uGazeN ) break;
-          vec2 q = vNmW.xz + nmShN.xz * 2.6 - uGazeA[ i ].xy; float r = length( q ), a = atan( q.y, q.x ) - uGazeB[ i ].x;
+          vec2 q = vNmW.xz + nmSheen * 0.75 - uGazeA[ i ].xy; float r = length( q ), a = atan( q.y, q.x ) - uGazeB[ i ].x;
           a = abs( atan( sin( a ), cos( a ) ) );
           float span = 1.0 - smoothstep( uGazeB[ i ].y * 0.35, uGazeB[ i ].y, a ), x = r - uGazeA[ i ].z, w = uGazeA[ i ].w;
-          float band = exp( - x * x / ( w * w ) ) + 0.34 * exp( - ( x - uGazeB[ i ].w ) * ( x - uGazeB[ i ].w ) / ( w * w * 0.4 ) ) + 0.12 * exp( - abs( x ) / ( w * 9.0 ) );
+          float y2 = x - uGazeB[ i ].w;
+          // bright where a bend turns the right way, almost gone in the hollows
+          float face = clamp( dot( nmShN, normalize( vec3( q.x / max( r, 0.1 ) * 0.8, 1.0, q.y / max( r, 0.1 ) * 0.8 ) ) ), 0.0, 1.0 ); face *= face; face *= face;
+          float band = ( 1.05 * exp( - x * x / ( w * w ) ) + 0.3 * exp( - y2 * y2 / ( w * w * 0.4 ) ) + 0.16 * exp( - abs( x ) / ( w * 7.0 ) ) ) * ( 0.12 + 1.35 * face );
           totalEmissiveRadiance += uGazeCol * ( uGazeB[ i ].z * span * band * smoothstep( 0.0, 0.8, nmD.s ) );
         }`);
       // the light of the home on the folds that face it: over the wall tops it reaches the raised edge far better than the ground
@@ -89,15 +96,15 @@ export class Sheet {
           vec2 way = nmD.out2; float dist = max( nmD.hull, 0.0 );
           if ( dist < 9.0 && nmD.hull > -0.5 ) {
             vec3 c = vec3( 0.0 ); vec2 side = vec2( - way.y, way.x );
-            for ( int i = - 1; i <= 1; i ++ ) {
-              vec2 q = vNmW.xz - way * ( dist + 1.7 ) + side * ( float( i ) * ( 0.7 + 0.35 * dist ) );
+            for ( int i = - 3; i <= 3; i ++ ) {
+              vec2 q = vNmW.xz - way * ( dist + 1.7 ) + side * ( ( float( i ) + nmD.tent * 0.2 ) * ( 0.55 + 0.22 * dist ) );
               vec4 id = texture2D( uRoomId, ( q - uMapRect.xy ) * uMapRect.zw );
-              c += uRoomB[ int( id.r * 255.0 + 0.5 ) ].rgb * ( i == 0 ? 0.5 : 0.25 );
+              c += uRoomB[ int( id.r * 255.0 + 0.5 ) ].rgb * ( 4.0 - abs( float( i ) ) ) * 0.0625;
             }
             float up = clamp( ( vNmW.y + 0.3 ) * 0.9, 0.12, 1.0 );
             vec3 L = normalize( vec3( - way.x, 0.45, - way.y ) );
             nmL.direction = normalize( ( viewMatrix * vec4( L, 0.0 ) ).xyz );
-            nmL.color = c * uTone.y * up / ( 1.0 + dist * dist * 0.22 ) * smoothstep( 9.0, 5.0, dist );
+            nmL.color = c * uTone.y * up / ( 1.0 + dist * dist * 0.1 ) * smoothstep( 9.0, 5.0, dist );
             RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
           }
           // while the lid closes, what light is left in the heart falls on the folds round the last gap
@@ -131,7 +138,7 @@ export class Sheet {
       name: 'hem', uniforms: all, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
       vertexShader: `${DARK_SKY}\n${DARK_PARS}\nuniform vec4 uGrid; uniform float uLift; varying vec2 vP; void main() { vP = uGrid.xy + position.xz * uGrid.zw; gl_Position = projectionMatrix * viewMatrix * vec4( vP.x, ${(GROUND_Y + 0.05).toFixed(3)} + uLift, vP.y, 1.0 ); }`,
       fragmentShader: `${DARK_SKY}\n${DARK_PARS}\nvarying vec2 vP; void main() { Dk d = nmDk( vP ); if ( d.s > 0.4 || d.s < - 4.5 || ( d.hull < 0.0 && uDkHold.w <= 0.0 ) ) discard;
-        float H = mix( uDkLip.y, uDkLip.x, d.wf ), k = 0.72 * exp( d.s * 2.6 / ( 0.5 + H * 0.5 ) ) + 0.3 * exp( d.s * 0.7 / ( 0.3 + H * 0.4 ) );
+        float H = mix( uDkLip.y, uDkLip.x, d.wf ), k = 0.75 * exp( d.s * 3.4 / ( 0.35 + H * 0.4 ) ) + 0.22 * exp( d.s * 1.2 / ( 0.3 + H * 0.4 ) );
         gl_FragColor = vec4( vec3( 1.0 - clamp( k, 0.0, 0.9 ) ), 1.0 ); }`,
     }));
     this.hem.name = 'hem'; this.hem.frustumCulled = false; this.hem.renderOrder = 1;
