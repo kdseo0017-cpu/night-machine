@@ -22,7 +22,7 @@ const ALL = [
   // one stage off
   `${B}&fire=0&t=2.8=fire0`, `${B}&air=0&t=7.7=air0`, `${B}&cam=0&t=1.7=cam0`, `${B}&dirt=0&t=4.6=dirt0`,
   // flashes reduced
-  ...['1.7', '2.2', '4.6'].map((t) => `${B}&safe=1&t=${t}=safe-${t}`), `${B}&t=2.2=new-2.2`,
+  ...['1.7', '2.2', '5.0'].map((t) => `${B}&safe=1&t=${t}=safe-${t}`), `${B}&t=2.2=new-2.2`, `${B}&t=5.0=new-5.0`,
 ];
 const flag = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || `--${name}=${fallback}`).slice(name.length + 3);
 const outDir = flag('out', resolve(root, 'screenshots'));

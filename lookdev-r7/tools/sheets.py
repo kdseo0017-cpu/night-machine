@@ -12,7 +12,7 @@ SHEETS = {
     '2-round6-round7': (2, 800, [(f'{n}   {t} s', f'{k}-{t}', None) for t in ('1.7', '2.8', '4.6', '7.7') for n, k in (('round 6 way', 'old'), ('round 7', 'new'))]),
     '3-stages': (2, 800, [('1 baked fire: off', 'fire0', W), ('1 baked fire: on', 'new-2.8', W), ('2 bending air: off', 'air0', B), ('2 bending air: on', 'new-7.7', B),
                           ('3 exposure and glare: off', 'cam0', W), ('3 exposure and glare: on', 'new-1.7', W), ('4 relief of the ground: off', 'dirt0', G), ('4 relief of the ground: on', 'new-4.6', G)]),
-    '4-flash-reduction': (2, 800, [(f'{n}   {t} s', f'{k}-{t}', None) for t in ('1.7', '2.2', '4.6') for n, k in (('normal', 'new'), ('flashes reduced', 'safe'))]),
+    '4-flash-reduction': (2, 800, [(f'{n}   {t} s', f'{k}-{t}', None) for t in ('1.7', '2.2', '5.0') for n, k in (('normal', 'new'), ('flashes reduced', 'safe'))]),
 }
 os.makedirs(dst, exist_ok=True)
 for name, (cols, w, cells) in SHEETS.items():

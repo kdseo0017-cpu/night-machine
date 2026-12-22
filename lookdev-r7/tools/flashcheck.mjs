@@ -29,15 +29,19 @@
 //   - Whenever ANY cells that together make up a quarter of the window change in the same direction within 0.1 s, that
 //     is one LARGE CHANGE. The cells need not touch each other. The changes that made it up are used and never counted
 //     again; if another quarter follows, that is another large change.
-//   - Brightening and darkening count alike; one of each makes a flash. Reported: for every window and every second the
-//     smaller of the two numbers, in whatever order they came (so this, too, errs on the strict side).
+//   - Brightening and darkening count alike, and a flash is one of each. A single brightening of the whole window is
+//     several large changes in a row (quarter after quarter); without a darkening between them they are one side of one
+//     flash. Reported: for every window and every second the number of turns from brighter to darker and back, halved
+//     (3 turns = 1.5). "changes" = the plain number of large changes, for information.
 //
 // usage: node tools/flashcheck.mjs                 every weapon and every event, flashes reduced off and on
 //        node tools/flashcheck.mjs --round7        scene=blast: three camera distances, flashes reduced off and on
 //        node tools/flashcheck.mjs "<query>=<from>-<to>" ...   only these (seconds of stage time)
+//        node tools/flashcheck.mjs --selftest      method B on made-up pictures with known answers
 //        --chunk=1.5    seconds of stage time one page draws in one go (long runs are cut up and drawn side by side)
 //        --jobs=4       pages run side by side
 //        --out=<file>   where the table goes as JSON (default: screenshots/flash.json)
+//        --dump=<file>  also write every small cell of every picture there (32-bit numbers), to look into a bad result
 //        --page=<file>  the built page to measure (default: dist/index.html)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -148,9 +152,11 @@ function atOnce(frames, key, step, times) {
     };
     const U = events(up), D = events(down);
     for (const f of [...U, ...D]) {
-      const u = U.filter((g) => g >= f && g <= f + FPS_B).length, d = D.filter((g) => g >= f && g <= f + FPS_B).length, k = Math.min(u, d);
-      most = Math.max(most, u + d);
-      if (k > worst) { worst = k; at = { x: x * FINE * times * 4, y: (ch - y - wh) * FINE * times * 4, t: Math.round(frames[f].t * 100) / 100 }; }
+      const all = [...U.map((g) => [g, 1]), ...D.map((g) => [g, -1])].filter(([g]) => g >= f && g <= f + FPS_B).sort((a, b) => a[0] - b[0]);
+      let turns = 0, last = 0; for (const [, d] of all) if (d !== last) { turns++; last = d; }
+      const k = turns / 2;
+      most = Math.max(most, all.length);
+      if (k > worst) { worst = k; const T = (g) => Math.round(frames[g].t * 100) / 100, near1 = (g) => g >= f && g <= f + FPS_B; at = { up: U.filter(near1).map(T), down: D.filter(near1).map(T), x: x * FINE * times * 4, y: (ch - y - wh) * FINE * times * 4, t: Math.round(frames[f].t * 100) / 100 }; }
     }
   }
   return { large: worst, changes: most, at };
@@ -218,12 +224,33 @@ function analyse(frames, key, step, ok) {
   return { large: largeMax / 2, cell: cellMax / 2, share: Math.round((biggest / (WIN_W * WIN_H)) * 100), at };
 }
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
+if (process.argv.includes('--selftest')) {
+  // does the meter itself count right? made-up pictures of two seconds with a known answer
+  const film = (level) => Array.from({ length: 121 }, (_, f) => { const rgb = new Array(FW * FH * 3); for (let c = 0; c < FW * FH; c++) { const v = level(f / FPS_B, c % FW, Math.floor(c / FW)); for (let k = 0; k < 3; k++) rgb[c * 3 + k] = 1e5 * (Array.isArray(v) ? v[k] : v); } return { t: f / FPS_B, rgb }; });
+  const wave = (hz, lo, hi) => (t) => (Math.floor(t * hz * 2 + 1e-6) % 2 ? hi : lo), inside = (f, w, h) => (t, x, y) => (x >= 20 && x < 20 + w && y >= 20 && y < 20 + h ? f(t) : 0.05);
+  const cases = [
+    ['one flash, up at once, down slowly', film((t) => (t < 0.3 ? 0 : Math.max(0, 0.6 - 0.8 * (t - 0.3)))), 1, 0],
+    ['one flash that spreads over the picture within half a second', film((t, x) => (t > 0.3 + x / FW / 2 && t < 1.2 ? 0.6 : 0)), 1, 0],
+    ['four flashes a second', film(wave(4, 0.05, 0.4)), 4, 0], ['two flashes a second', film(wave(2, 0.05, 0.4)), 2, 0],
+    ['four a second, a tenth of a window', film(inside(wave(4, 0.05, 0.4), 6, 3)), 0, 0], ['four a second, a third of a window', film(inside(wave(4, 0.05, 0.4), 8, 8)), 4, 0],
+    ['four a second, too weak (0.08)', film(wave(4, 0.1, 0.18)), 0, 0], ['four a second, both sides above 0.8', film(wave(4, 0.82, 0.98)), 0, 0],
+    ['four red flashes a second, as bright as the grey between', film((t) => (wave(4, 0, 1)(t) ? [0.36, 0.006, 0.006] : [0.08, 0.08, 0.08])), 0, 4],
+  ];
+  let wrong = 0;
+  for (const [name, frames, want, wantRed] of cases) for (const times of [2, 1]) {
+    const m = measures(frames, times), got = atOnce(m, 'lum', STEP, times).large, red = atOnce(m, 'raw', 20, times).large, ok = Math.abs(got - want) <= 0.5 && Math.abs(red - wantRed) <= 0.5;
+    if (!ok) wrong++;
+    console.log(`${ok ? 'ok  ' : 'BAD '} ${name} (${times * FINE} px cells): ${got}/s, expected ${want}; red ${red}/s, expected ${wantRed}`);
+  }
+  process.exit(wrong ? 1 : 0);
+}
+const launch = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const results = new Array(runs.length), t0 = Date.now();
 // long runs are cut into pieces (a frozen picture equals the running one, so the pieces join without a seam)
 const pieces = [];
 runs.forEach((r, i) => { r.total = Math.round((r.to - r.from) * FPS_B); r.parts = []; for (let f = 0; f < r.total; f += Math.round(CHUNK * FPS_B)) { const p = { r, i, k: r.parts.length, at: f, n: Math.min(Math.round(CHUNK * FPS_B), r.total - f) }; r.parts.push(null); pieces.push(p); } });
 function judge(r, i) {
+  if (flag('dump', '')) writeFileSync(`${flag('dump', '')}-${i}.f32`, Buffer.from(new Float32Array(r.parts.flat().flatMap((f) => f.rgb)).buffer));
   const frames = r.parts.flat(), A = measures(frames, 2), F = measures(frames, 1), half = A.filter((_, f) => f % 2 === 0);
   const lum = analyse(half, 'lum', STEP, (dark) => dark < DARK), red = analyse(half, 'red', 20, () => true);
   const b = [atOnce(A, 'lum', STEP, 2), atOnce(F, 'lum', STEP, 1)], br = [atOnce(A, 'raw', 20, 2), atOnce(F, 'raw', 20, 1)], worse = (p) => (p[1].large > p[0].large ? p[1] : p[0]), B = worse(b), BR = worse(br);
@@ -236,6 +263,7 @@ function judge(r, i) {
 }
 let next = 0;
 async function worker() {
+  const browser = await launch(); // one browser each: the pages of one browser share a single drawing process
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   while (next < pieces.length) {
@@ -248,10 +276,9 @@ async function worker() {
     r.parts[p.k] = frames;
     if (r.parts.every(Boolean)) judge(r, p.i);
   }
-  await page.close();
+  await browser.close();
 }
 await Promise.all(Array.from({ length: Math.min(JOBS, pieces.length) }, worker));
-await browser.close();
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify({ method: { picture: [W, H], window: [WIN_W * CELL * 4, WIN_H * CELL * 4], step: STEP, darkBelow: DARK, A: { fps: FPS, cell: CELL * 4, share: LARGE / (WIN_W * WIN_H) }, B: { fps: FPS_B, cells: [CELL * 4, FINE * 4], share: 0.25, within: NEAR } }, results }, null, 2) + '\n');
 const worst = results.reduce((a, r) => Math.max(a, r.A.large, r.A.red, r.B.large, r.B.red), 0);

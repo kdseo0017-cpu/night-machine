@@ -204,16 +204,30 @@ export class Cloud {
   }
 }
 
+/**
+ * One flash, not two: in the simulation the last fuel burns half a second after the first and the light swells again.
+ * From its first peak on the fire may only lose brightness; `even` says for every moment by how much it is held back.
+ */
+export function evenOut(bake, ignite) {
+  const F = bake.frames, S = F.map((f) => (f.power[0] + f.power[1] + f.power[2] + f.power[3] + f.power[4]) / 5);
+  let peak = 0;
+  for (let i = 0; i < F.length; i++) if (F[i].t < ignite + 0.2 && S[i] > S[peak]) peak = i;
+  let low = Infinity;
+  F.forEach((f, i) => { f.even = 1; if (i >= peak && S[i] > 0) { low = Math.min(low, S[i]); f.even = low / S[i]; } });
+}
+
 /** The light a baked fire gives off at time t (candela-like: intensity toward each side), and from where. Writes into `o`. */
 export function fireLight(o, bake, t) {
   const F = bake.frames, n = F.length;
-  o.up = o.east = o.side = 0; o.x = o.z = 0; o.y = 1; o.heat = 0.6;
+  o.up = o.east = o.side = 0; o.x = o.z = 0; o.y = 1; o.heat = 0.6; o.even = 1;
   if (t < F[0].t || t > F[n - 1].t) return o;
   const M = moment(o.at || (o.at = { a: 0, b: 0, f: 0, dt: 1 }), bake, t), A = F[M.a], B = F[M.b], f = M.f, mix = (a, b) => a + (b - a) * f;
   o.up = mix(A.power[4], B.power[4]); o.east = mix(A.power[0], B.power[0]);
   o.side = mix((A.power[0] + A.power[1] + A.power[2] + A.power[3]) / 4, (B.power[0] + B.power[1] + B.power[2] + B.power[3]) / 4);
   const wa = A.power[4] * (1 - f), wb = B.power[4] * f, w = wa + wb;
   if (w > 1e-4) { o.x = (A.at[0] * wa + B.at[0] * wb) / w; o.y = (A.at[1] * wa + B.at[1] * wb) / w; o.z = (A.at[2] * wa + B.at[2] * wb) / w; o.heat = (A.heat * wa + B.heat * wb) / w; }
+  o.even = mix(A.even ?? 1, B.even ?? 1);
+  o.up *= o.even; o.east *= o.even; o.side *= o.even;
   return o;
 }
 

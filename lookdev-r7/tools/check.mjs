@@ -16,16 +16,17 @@ const PAGE = pathToFileURL(resolve(root, (process.argv.find((a) => a.startsWith(
 const BAKED = (process.argv.find((a) => a.startsWith('--baked=')) || '--baked=baked').slice(8);
 const CHANNELS = [{ texA: [0, 1, 2, 3], texB: [4, 5, 6, 7] }, { texA: [0, 1, 2, 3], texB: [4, 6] }]; // as in src/view/baked.js: fire, dust
 const want = process.argv.slice(2).filter((a) => !a.startsWith('--')), all = !want.length, does = (k) => all || want.includes(k);
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
+const launch = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 let bad = 0;
 const fail = (m) => { bad++; console.log('FAIL', m); };
 async function open(query, size = { width: 480, height: 270 }) {
-  const page = await browser.newPage({ viewport: size, deviceScaleFactor: 1 });
+  const browser = await launch(), page = await browser.newPage({ viewport: size, deviceScaleFactor: 1 }); // a browser of its own: pages of one browser share a single drawing process
   page.on('pageerror', (e) => fail(`page error: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') fail(`console error: ${m.text().slice(0, 300)}`); });
   page.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) fail(`asked the network: ${r.url().slice(0, 100)}`); });
   await page.goto(`${PAGE}?${query}`);
   await page.waitForFunction(() => window.__lookdev && window.__lookdev.ready === true, null, { timeout: 600000 });
+  page.close = () => browser.close();
   return page;
 }
 const shot = (page) => page.evaluate(() => { const L = window.__lookdev, gl = L.renderer.getContext(), a = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4); L.advance(0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, a); return Array.from(a); });
@@ -104,6 +105,5 @@ if (does('weight')) {
   }));
   for (const l of out) console.log(l);
 }
-await browser.close();
 console.log(bad ? `${bad} problem(s)` : 'all good');
 process.exitCode = bad ? 1 : 0;

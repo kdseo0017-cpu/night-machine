@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GROUND_Y } from './dims.js';
 import { shared, MAX_BALL } from './lit.js';
-import { Cloud, fireLight, heatColor, CLOUD_FRAME } from './clouds.js';
+import { Cloud, fireLight, evenOut, heatColor, CLOUD_FRAME } from './clouds.js';
 import { Embers } from './embers.js';
 import { hash2 } from '../core/rng.js';
 import { BLAST, FAR_DIR, sinceFront } from '../core/blast.js';
@@ -42,6 +42,7 @@ export class BlastShow {
   /** The bakes have arrived. */
   use(bakes) {
     this.bakes = bakes;
+    if (bakes.hero) evenOut(bakes.hero, IGN);
     this.embers = new Embers(this.scene, 7);
     this.near = bakes.near ? new Cloud(this.scene, 'nearDust', 1, true) : null;
     this.far = bakes.far ? new Cloud(this.scene, 'farDust', 6, true) : null;
@@ -128,7 +129,7 @@ export class BlastShow {
       U.uOwn.value = view.rig.ownPick;
       U.uToe.value = BIG.toe[0] + (BIG.toe[1] - BIG.toe[0]) * smooth((s - 0.9) / 1.7);
       const gone = sinceFront(b.x, b.y, u); // seconds since the late front swept this place
-      C.show(b.x, b.y, Math.min(a, end), { fade, gain: BIG.fire * this.calm(s, safe), shift: safe ? BIG.safe.shift : 0, reach: gone > -0.5 ? 9 : 0, dense: BIG.mistDense + (1 - BIG.mistDense) * smooth((s + 0.02) / 0.12) });
+      C.show(b.x, b.y, Math.min(a, end), { fade, gain: BIG.fire * this.calm(s, safe) * fireLight(_l, this.bakes.hero, a).even, shift: safe ? BIG.safe.shift : 0, reach: gone > -0.5 ? 9 : 0, dense: BIG.mistDense + (1 - BIG.mistDense) * smooth((s + 0.02) / 0.12) });
       this.any = this.any || C.mesh.visible;
       // its shade in the far light
       const f = F[C.at.a], B = f.balls, dim = fade * (gone > 0 ? Math.exp(-gone * 1.2) : 1), drift = gone > 0 ? 9 * (1 - Math.exp(-gone / 0.6)) : 0;
