@@ -21,7 +21,7 @@ import { decide, mayWork } from './mind';
 import { goDown, wake, weakness, workSpeed } from './needs';
 import { otterFloor, swapSpots } from './placement';
 import type { Haul, Otter } from './types';
-import { claimed, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
+import { claimed, closingTiles, mayStay, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
 import { fetchFor } from './work';
 
 // ------------------------------------------------------------------------------------------------
@@ -288,9 +288,11 @@ function workDevice(g: Battle, o: Otter): void {
   }
   if (status !== 'working') return letGo(g, o);
   const sides = sidesOf(g, placeTiles(g, { at: 'object', id: device.id }));
-  if (!sides.includes(at(g, o))) {
+  const shut = closingTiles(g);
+  if (!sides.includes(at(g, o)) || shut.has(at(g, o))) {
     // It has just brought something and stands wherever it put it down.
-    o.post = nearest(g, o, sides.filter((t) => otterFloor(g, t, 'auto') && !g.map.base[String(t)] && !claimed(g, o).has(t)));
+    const others = claimed(g, o);
+    o.post = nearest(g, o, sides.filter((t) => mayStay(g, t) && !shut.has(t) && !others.has(t)));
     if (o.post < 0) letGo(g, o);
     return;
   }

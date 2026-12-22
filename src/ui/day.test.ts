@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
 import type { GameEvent } from '../sim/types';
 import { escape } from './bits';
-import { Controls } from './controls';
+import { Controls, crossed } from './controls';
 import { setLang, t, TEXTS } from './i18n';
 import { DRAWERS } from './looks';
 import { Notes } from './notes';
@@ -137,6 +137,28 @@ describe('tools of the day', () => {
     return { session, controls, refused, board };
   };
 
+  it('draws on every tile the mouse crossed, however quick it was, and takes the stroke back as one', () => {
+    for (const [from, to] of [[[2.5, 6.5], [4.5, 6.5]], [[4.5, 6.5], [1.2, 2.9]], [[3.1, 3.9], [3.9, 3.1]], [[5, 5], [2, 5]], [[0.5, 0.5], [7.5, 7.5]]] as const) {
+      const tiles = [[Math.floor(from[0]), Math.floor(from[1])], ...crossed(from[0], from[1], to[0], to[1])] as [number, number][];
+      expect(tiles[tiles.length - 1]).toEqual([Math.floor(to[0]), Math.floor(to[1])]);
+      for (let i = 1; i < tiles.length; i++) expect(Math.abs(tiles[i]![0] - tiles[i - 1]![0]) + Math.abs(tiles[i]![1] - tiles[i - 1]![1])).toBe(1);
+    }
+    const { session, controls, board } = setup();
+    const { x, y } = board.b.deck;
+    const { width } = board.d;
+    const jobs = (): number[] => session.board().b.jobs.map((j) => j.tile).sort((a, b) => a - b);
+    controls.take({ kind: 'build', def: 'wall', turned: false });
+    controls.hover = (y + 6) * width + x + 3;
+    controls.startStroke(x + 3.5, y + 6.5);
+    controls.use(session, x + 3.5, y + 6.5);
+    controls.paint(session, x + 6.5, y + 6.5);
+    session.frame(1 / 30);
+    expect(jobs()).toEqual([3, 4, 5, 6].map((i) => (y + 6) * width + x + i));
+    session.send({ type: 'order.undo' });
+    session.frame(1 / 30);
+    expect(jobs()).toEqual([]);
+  });
+
   it('puts the module down where the preview is, for its steel', () => {
     const { session, controls, refused, board } = setup();
     session.send({ type: 'debug.goods', item: 'steel', amount: B.day.module.cost.steel! });
@@ -161,11 +183,12 @@ describe('tools of the day', () => {
     const before = Object.keys(board.b.crops).length;
     controls.take({ kind: 'crop', def: 'mushroom' });
     const { x, y } = board.b.deck;
+    controls.startStroke(x - 0.5, y + 6.5);
     let more = 0;
     for (let i = 0; i < board.b.deck.size; i++) {
       controls.hover = (y + 6) * board.d.width + x + i;
       if (controls.preview(session.board())?.problem === null) more++;
-      controls.paint(session);
+      controls.paint(session, x + i + 0.5, y + 6.5);
       session.frame(1 / 30);
     }
     expect(more).toBeGreaterThan(0);

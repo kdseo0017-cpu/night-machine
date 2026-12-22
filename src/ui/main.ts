@@ -462,7 +462,7 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   const free = e.button === 0 && controls.tool.kind === 'hand' && !session.playback && !controls.otterAt(session, at.x, at.y);
   const painting = e.button === 0 && controls.draws(session.board()) && !session.playback;
-  controls.startStroke();
+  controls.startStroke(at.x, at.y);
   if (painting) controls.use(session, at.x, at.y);
   Object.assign(press, { painting, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(session.board(), controls.hover) : null });
 });
@@ -481,9 +481,8 @@ canvas.addEventListener('pointermove', (e) => {
     stage.camera.x -= (e.clientX - mouse.x) * k;
     stage.camera.y -= (e.clientY - mouse.y) * k;
   }
-  const before = controls.hover;
-  point(e);
-  if (press.down && press.painting && controls.hover !== before) controls.paint(session);
+  const to = point(e);
+  if (press.down && press.painting) controls.paint(session, to.x, to.y);
 });
 canvas.addEventListener('pointerup', (e) => {
   if (!press.down) return;

@@ -45,6 +45,8 @@ export class Controls {
   inspected = -1;
   /** Has something been placed since the button went down? */
   private stroke = false;
+  /** Where the stroke has got to, in tiles. */
+  private drawn = { x: 0, y: 0 };
   /** Was the panel opened on bare floor? */
   private floor = false;
   /** The product whose number at the top was clicked, or ''. */
@@ -207,19 +209,32 @@ export class Controls {
   }
 
   /** The button goes down: whatever is placed until it is let go is one stroke, and undone as one. */
-  startStroke(): void {
+  startStroke(x: number, y: number): void {
     this.stroke = false;
+    this.drawn = { x, y };
   }
 
-  /** Places the tool in hand on the tile under the mouse while the button is held down; what cannot take it is passed over. */
-  paint(session: Session): void {
+  /**
+   * The mouse has moved to a place (in tiles) with the button held down: the tool goes on every tile it crossed on the
+   * way, however quick it was. What cannot take it is passed over.
+   */
+  paint(session: Session, x: number, y: number): void {
     const board = session.board();
-    const { tool, hover } = this;
-    const p = this.draws(board) ? this.preview(board) : null;
-    if (!p || p.problem) return;
-    if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [hover], def: tool.def, more: this.stroke });
-    else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: hover, turned: tool.turned, more: this.stroke });
-    this.stroke = true;
+    const from = this.drawn;
+    this.drawn = { x, y };
+    if (!this.draws(board)) return;
+    const { hover, tool } = this;
+    const { width, height } = session.world.state.map;
+    for (const [tx, ty] of crossed(from.x, from.y, x, y)) {
+      if (tx < 0 || ty < 0 || tx >= width || ty >= height) continue;
+      this.hover = ty * width + tx;
+      const p = this.preview(board);
+      if (!p || p.problem) continue;
+      if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [this.hover], def: tool.def, more: this.stroke });
+      else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: this.hover, turned: tool.turned, more: this.stroke });
+      this.stroke = true;
+    }
+    this.hover = hover;
   }
 
   /** The player lets go of what they carry, or clicks with a tool in hand. */
@@ -314,6 +329,29 @@ export class Controls {
       this.clicked();
     }
   }
+}
+
+/** Every tile a straight line runs through after the one it starts on. Each touches the one before with a whole side. */
+export function crossed(x0: number, y0: number, x1: number, y1: number): [number, number][] {
+  let [tx, ty] = [Math.floor(x0), Math.floor(y0)];
+  const [dx, dy] = [x1 - x0, y1 - y0];
+  const [sx, sy] = [Math.sign(dx), Math.sign(dy)];
+  /** How far along the line, from 0 to 1, the next column and the next row begin. */
+  let nextX = dx === 0 ? Infinity : (tx + (sx > 0 ? 1 : 0) - x0) / dx;
+  let nextY = dy === 0 ? Infinity : (ty + (sy > 0 ? 1 : 0) - y0) / dy;
+  const out: [number, number][] = [];
+  const [ex, ey] = [Math.floor(x1), Math.floor(y1)];
+  while (tx !== ex || ty !== ey) {
+    if (ty === ey || (tx !== ex && nextX < nextY)) {
+      tx += sx;
+      nextX += Math.abs(1 / dx);
+    } else {
+      ty += sy;
+      nextY += Math.abs(1 / dy);
+    }
+    out.push([tx, ty]);
+  }
+  return out;
 }
 
 /** Is this floor of a room, or of one that only a wreck keeps from being one? */

@@ -551,14 +551,15 @@ await page.keyboard.press('Escape');
   await press('#pause');
   await tool('wall');
   const plans = (await battle()).jobs.length;
-  const [from, to] = [await at(6, 5), await at(6, 7)];
+  const [from, to] = [await at(5, 6), await at(7, 6)];
   await page.mouse.move(from.x, from.y, { steps: 3 });
   await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 12 });
+  // In one jump, as a quick hand does it.
+  await page.mouse.move(to.x, to.y);
   await page.mouse.up();
   await wait(200);
   const drawn = (await battle()).jobs.length - plans;
-  expect(drawn >= 2, `walls are drawn with the button held down (${drawn})`);
+  expect(drawn === 3, `walls are drawn with the button held down, without gaps (${drawn} of 3)`);
   await shot('33-walls');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z');

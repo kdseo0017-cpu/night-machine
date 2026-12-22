@@ -184,9 +184,25 @@ export function placeTiles(g: Board, place: Place): TileIndex[] {
   return o ? footprint(objectDef(g.cfg, o), o.tile, o.turned, g.d.width) : [];
 }
 
-/** Where the otter goes to pick up or put down at a place, or -1. */
+/**
+ * Where the otter goes to pick up or put down at a place, or -1. One that brings its own machine what it needs goes
+ * where it can stay and work, not to a tile that a plan will close.
+ */
 export function spotFor(g: Board, o: Otter, place: Place): TileIndex {
-  return approach(g, reachOf(g, o), placeTiles(g, place), () => true)?.tile ?? -1;
+  const reach = reachOf(g, o);
+  const tiles = placeTiles(g, place);
+  if (place.at === 'object' && place.id === o.device) {
+    const shut = closingTiles(g);
+    const others = claimed(g, o);
+    const seat = closest(reach, sidesOf(g, tiles), (t) => mayStay(g, t) && !shut.has(t) && !others.has(t));
+    if (seat) return seat.tile;
+  }
+  return approach(g, reach, tiles, () => true)?.tile ?? -1;
+}
+
+/** Floor to stand and work on: no door, and open to otters that walk by themselves. */
+export function mayStay(g: Board, t: TileIndex): boolean {
+  return otterFloor(g, t, 'auto') && !g.map.base[String(t)];
 }
 
 /** Tiles beside a thing of several tiles, from which it is worked. */

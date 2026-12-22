@@ -206,8 +206,8 @@ export function decide(g: Battle, o: Otter): void {
   if (o.care || o.meal || fuelTrip(g, o)) return;
   if (g.tick < o.lookAt) return;
   o.lookAt = g.tick + g.cfg.otter.thinkTicks;
-  // What the player's plans will close is no place to go on working at.
-  if (o.post >= 0 && (o.job >= 0 || o.device >= 0) && closingTiles(g).has(o.post)) leaveWork(g, o);
+  // What the player's plans will close is no place to go on working at; to pick up or put down there takes only a moment.
+  if (o.post >= 0 && !o.haul && (o.job >= 0 || o.device >= 0) && closingTiles(g).has(o.post)) leaveWork(g, o);
   if (!hasWork(o)) {
     assignFuel(g);
     if (!o.haul) assignCare(g);
