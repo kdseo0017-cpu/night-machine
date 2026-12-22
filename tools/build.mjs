@@ -24,7 +24,7 @@ async function buildGame() {
     target: 'es2022',
     minify: true,
     write: false,
-    legalComments: 'none',
+    legalComments: 'eof', // the licence line of three.js stays in the page
   });
   const html = readFileSync(join(ui, 'index.html'), 'utf8');
   const css = readFileSync(join(ui, 'style.css'), 'utf8');
