@@ -1566,3 +1566,14 @@ Numbers marked *[for testing]* are starting values to tune by play.
 - The night shift hours (sleep 10–18, work 19–7) come from an earlier version of the old game; its last version had dropped the night shift. They stay as starting values *[for testing]*.
 
 - Next: the director plays build 1.
+
+## 2026-12-22 (addendum 10) — after playing build 1
+
+### Stopping in the dark
+- **Decided — one dark era gives a credit of 30 s of standing in all; 15 s in one stretch lose the run (director).** Driving does not refill the credit. This replaces the 15 s that were full again after every start.
+  - Reason: in a campaign this long, a rule that always kills for lack of material would be harsh. Rejected: ops' proposal of five minutes, as too long.
+  - *Direction, not for now:* later something that cannot be held off, such as an army of monsters, is to give the death a reason in the world.
+
+### Clicking things and otters
+- **Decided — moving is not a tool in the bar (director).** A click on a thing shows what can be done with it: take down, move, and what that thing itself can do. After "move" the next click is the new place.
+- **Decided — an otter that is not armed is not sent about by clicking the ground (director).** A click on it opens a window about it. Only an armed one goes where the player clicks.

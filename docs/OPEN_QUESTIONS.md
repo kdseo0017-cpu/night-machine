@@ -68,7 +68,7 @@ Built from the director's decisions of 2026-12-22 up to addendum 7. Where this l
 
 Time and start:
 - **B1-R1 The first day.** A run starts on day 1 at 7:00. Dark begins at midnight, at the start of day 9. The first raid comes at a random hour of day 2.
-- **B1-R2 The alarm and the speed.** The alarm sets 1x once, when it sounds, and so does the first strike of a raid. A pause stays a pause, and a player who speeds up again is left alone. The same goes for the warning, the low-fuel warning, the notice before the light, the light, and every start of the 15 s grace (`docs/design/raids-screen.md`, 1.6).
+- **B1-R2 The alarm and the speed.** The alarm sets 1x once, when it sounds, and so does the first strike of a raid. A pause stays a pause, and a player who speeds up again is left alone. The same goes for the warning, the low-fuel warning, the notice before the light, the light, and every start of a stop in the dark (`docs/design/raids-screen.md`, 1.6).
 - **B1-R3 The last two hours.** Between the warning and the dark, otters are awake and work, whatever the hour.
 - **B1-R4 The second start.** A finished base with 380 shale, 25 steel, 8 turrets and a mortar, signal 125, on day 8 at 7:00.
 - **B1-R5 Start places.** Beds stand side by side so that machines find room. An otter without a bed sleeps where it stands.
@@ -100,9 +100,29 @@ Raids and the dark:
 - **B1-R22 The low-fuel warning** comes back only after fuel was 2 hours above what is needed. Shale being carried counts.
 - **B1-R23 Save slot.** It stays after a loss, and the result screen offers to load it, with day and hour, when it belongs to the lost run (same start, seed and orders up to then). "To the title" saves first, but not a run that is over. A new game asks once when there is a saved one, and then takes its place at its first save.
 - **B1-R25 Idle monsters and stuck raids.** A monster that has done nothing for 6 s chooses again; one that stands by because every place at the walls is taken is not idle. After 30 s in which no monster walked, struck, pushed or lost health the raid ends as a fault: an event in the log, a line in the browser's console, and a failed test run. Monsters that are still to set out do not count as stuck.
-- **B1-R26 The last moment to depart.** The line in the dark counts down the seconds in which Depart from a full stop still saves the machine (15 - 5 = 10), then says that it is too late. With an empty generator it says so instead.
+- **B1-R26 The last moment to depart.** The line in the dark counts down the seconds in which Depart from a full stop still saves the machine (15 - 5 = 10, or less when the credit is nearly used up), then says that it is too late. With an empty generator it says so instead.
 
-**To ask: the grace can be reset for ever.** The 15 s are full again after a single tick of driving. A player who folds the anchor (5 s), drives for a moment and lowers it again (5 s) can so stand still for most of the dark era and burn next to no fuel. Left as it is until the director decides; one way out is that the grace fills up again only as fast as the machine drives.
+### Changed after the director played it (2026-12-22)
+
+The director played the first version of build 1 with signal / 5, held all six raids and left the moment the two-hour warning came, with 491 shale. The goal on the screen said 480, which left out the two hours before the dark; the fuel ran out 36 minutes of game time before the light.
+
+- **B1-R27 The credit for stops [director].** One dark era allows 30 s of standing in all and 15 s in one stretch; whichever is used up first ends the run. Driving gives none of the 30 s back; the 15 s start anew once the machine really drives. Folding and lowering count as standing. The next dark era has a new credit. This settles the earlier question about a grace that could be reset for ever.
+- **B1-R28 The fuel to have [ops, for testing].** The goal is the dark era and the two hours before it: 50 hours, 500 shale. From the warning on, an anchored machine is measured against leaving at the last moment (48 hours and the time to fold), and one that drives, on any day, against the hours to the light if it never stopped.
+- **B1-R29 When to leave [ops, for testing].** In the last two hours one line says what helps:
+  - fuel enough for leaving now: depart now, with the seconds left to be rolling before the dark;
+  - enough only for leaving later: depart in so many seconds, counted down to the moment from which it is enough;
+  - too little either way: dig on and depart before the last moment; in the last 10 s *[Claude, for testing]* it says to depart now.
+  - Driving in the last day of light with too little, although standing still would save enough: anchor, and depart again just before the dark.
+  - Folding burns no fuel but is counted as if it did, which leaves 5 s to spare. The alarm still sounds from the warning on, as decided (addendum 5), but the button turns red only when it is right to leave.
+  - Checked with the director's own game: loaded at the warning, it is lost by leaving at once and reaches the light by following the line.
+- **B1-R30 Moving a thing [director].** It is no tool in the bar any more. A click on a thing opens its panel, which offers to move it, take it down or repair it, or to call off what is planned for it. Dragging a thing with the mouse still works. Take-down and repair stay in the bar for many tiles *[ops, for testing]*.
+- **B1-R31 Sending otters [director].** Only an otter called to fight goes where the player clicks: armed by hand, or by the lever. A click on any other opens its panel. An order given before the lever goes up is still walked to its end.
+- **B1-R32 Repairs that are already on order.** "Repair all" and single repairs say why nothing new was ordered: nothing is damaged, all of it is on order (with the number left), or goods for the wrecks are missing. A take-down that is already on order says so too.
+
+**To ask:**
+- **Stops as a way to save fuel.** Standing burns nothing, so a machine that falls less than an hour short in the dark can live by using up its 30 s in two stops. Is that a welcome last resort that the screen should mention, or a hole?
+- **Fuel hours after the light.** While the machine drives far from the next dark era, the line compares the fuel with driving all the way there, for example 2 / 240 hours. True, but perhaps not useful before the last day.
+- **Later, noted from the same game:** stock targets for smelter and drill, the drill's switch between ore and shale, otters with nothing to do, orders to work on one thing now, whether "repair all" stays, the look of the firing steps.
 
 ### Seen in the bot runs (40 games each, to day 11, signal / 5)
 | Bot | Lives through the first dark era | Lost to | At the warning (average) |
@@ -115,7 +135,7 @@ Raids and the dark:
 | sensible with two drills | 98% | one raid on day 2 | 500 shale, 248 steel |
 
 - **Above the goal.** The goal in `tools/selfplay.ts` is 60 to 80% for the sensible bot. With signal / 3.5 it was 76% of 100 games. Nothing was tuned to bring 95% back down; that waits for the director's playing.
-- The sensible bot arrives with fuel for 2 hours more than needed. From the second start it lives through in 40 of 40 games.
+- The sensible bot digs 500 shale and leaves just before the dark, so it arrives with fuel for 2 hours. From the second start it lives through in 40 of 40 games.
 - Changed while tuning: monsters per signal (8 to 3.5, then 5 by ops), drill price (40 to 120 steel), signal at the second start (155 to 125).
 - All losses of the sensible bot are raids, none is the dark: it always digs enough. How tight the last day feels to a person is for play to show.
 - **Playing on to day 25** (20 games each, for information only; build 1 has nothing new to build after the first dark era, and the bots were not taught to prepare for the second, on days 19 and 20):
