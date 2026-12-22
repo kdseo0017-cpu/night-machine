@@ -22,7 +22,8 @@
   #list h2 { font-size: 12px; font-weight: 600; color: var(--dim); margin: 9px 2px 3px; }
   #list button { display: block; width: 100%; text-align: left; border-color: transparent; background: none; padding: 3px 8px; }
   #list button.on { background: var(--on); }
-  #say { position: fixed; left: 50%; top: 62px; transform: translateX(-50%); max-width: min(720px, calc(100vw - 430px)); text-align: center; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+  #say { position: fixed; left: 50%; top: 62px; transform: translateX(-50%); max-width: min(720px, calc(100vw - 430px)); text-align: center; pointer-events: none; padding: 6px 14px 7px; border-radius: 8px; background: rgba(20, 19, 18, 0.72); }
+  #say[hidden] { display: none; }
   #say b { font-size: 17px; }
   #say span { display: block; }
   #labels div { position: fixed; transform: translate(-50%, 0); pointer-events: none; background: rgba(14, 14, 16, 0.72); padding: 1px 7px; border-radius: 5px; font-size: 13px; white-space: nowrap; }

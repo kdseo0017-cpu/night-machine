@@ -107,7 +107,7 @@ function words() {
   list.forEach((a, i) => { const el = box.children[i], text = a.label; if (el.textContent !== text) el.textContent = text; el.style.left = `${innerWidth / 2 + (a.x - cam.x) * s}px`; el.style.top = `${innerHeight / 2 + (a.z + scene.set.d / 2 - 0.42 - cam.y) * s * tilt}px`; el.style.display = s < 22 ? 'none' : ''; });
   const line = show ? [scene.title, scene.note] : opt.scene === 'steps' ? ['발판 두 안', scene.step === 'both' ? '왼쪽 절반은 (가) 벽을 따라 한 층으로 이어진 발판, 오른쪽 절반은 (나) 칸마다 따로 놓는 발판입니다.' : ''] : ['', scene.caption ? scene.caption(clock) : ''];
   const text = line.join('|');
-  if (text !== sayText) { sayText = text; const say = $('say'); say.textContent = ''; if (line[0]) { const b = document.createElement('b'); b.textContent = line[0]; say.appendChild(b); } const p = document.createElement('span'); p.textContent = line[1]; say.appendChild(p); }
+  if (text !== sayText) { sayText = text; const say = $('say'); say.textContent = ''; say.hidden = !line[0] && !line[1]; if (line[0]) { const b = document.createElement('b'); b.textContent = line[0]; say.appendChild(b); } const p = document.createElement('span'); p.textContent = line[1]; say.appendChild(p); }
 }
 let hudAt = 0, frames = 0, cpu = 0;
 function numbers(now) {
