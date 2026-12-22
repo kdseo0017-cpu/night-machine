@@ -63,6 +63,7 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
 ## Build 2: the otters' day (2026-12-22)
 
 Built from `docs/design/` (parts marked Build 2) and the director's decisions up to addendum 10. No number of the design documents was changed.
+Every rule for build 2, whether it is in the game, different or left out, stands in `docs/RULES_BUILD2.md`.
 
 ### Claude's choices (built this way, not approved yet)
 
@@ -72,10 +73,10 @@ Stock targets:
 - **B2-R3 A tray for each kind.** Every kind of goods a machine makes has its tray to itself. Before, a few leftover pieces of ore in a drill set to shale counted as part of a full tray, and otters carried every single piece of shale away.
 
 Base:
-- **B2-R4 Start places** of the stove, the freezer rack and the four mushroom tiles; the second start has food as well.
-- **B2-R5 No beds for sale.** No document gives a price, so the three beds of the start can only be moved. Moving beds or the stove behind walls and a door is how a bedroom or a kitchen is made.
+- **B2-R4 Start places** of the stove, the freezer rack and the six mushroom tiles; the second start has food as well.
+- **B2-R5 No beds for sale.** New beds come in build 4 (`docs/design/body-rooms-care.md`, 8.7), so the three beds of the start can only be moved; they cannot be taken down either, because none could be bought back. Moving beds or the stove behind walls and a door is how a bedroom or a kitchen is made.
 - **B2-R6 Edge tiles.** Furniture and mushroom tiles do not go on the edge of a module, where walls and firing steps belong.
-- **B2-R7 The stove has no health.** The design gives it 150, but nothing in this build strikes machines, so the drill and the smelter have none either.
+- **B2-R7 Health of machines.** The stove has its 150 health (`docs/design/otters-day.md`, 12.6). No document gives one to the drill, the smelter and the collector, so they have none. Nothing in this build strikes machines.
 - **B2-R8 A second module** is noticed by monsters 2 tiles further out while it lies open. The rows ahead of the wider machine become free of rocks when the anchor folds, never while it stands.
 
 Otters:
@@ -89,8 +90,13 @@ Otters:
 - **B2-R14 Fuel in the dark.** Single pieces are taken from a running drill's tray only once the dark is here.
 
 Screen:
-- **B2-R15 Windows.** Table of work, stock targets, options and saves stop the clock while they are open; a panel beside the base does not. The bar for building has four drawers. Food stands in the top bar with the days it lasts, and leaves it during a fight on a narrow screen. Notices are small closable chips under the otters.
+- **B2-R15 Windows.** Table of work, stock targets, options and saves stop the clock while they are open; a panel beside the base does not. The bar for building has four drawers. Food stands in the top bar with the days it lasts, and leaves it during a fight on a narrow screen. Notices are small closable chips under the otters; they go with their cause, after 24 hours at the latest.
 - **B2-R16 Saves.** Three slots that dawns fill in turn, one written at the two-hour warning, one on the way to the title, and one of the player's own, which only the player's button touches. "Continue" opens the newest. A run that is lost offers its last save and the one from before the dark.
+- **B2-R20 Undo** takes back the last thing placed, one stroke of the mouse as one: button in the bar and Ctrl+Z. It goes back one step, not further. What is finished stays.
+- **B2-R21 Drawing with the mouse.** Everything that takes one tile is drawn with the button held down. With such a tool in hand the view moves with the middle button.
+- **B2-R22 Room lights** sink to 45% of their light as home power runs short.
+- **B2-R23 Home power** below 100% stands as a chip on the left, red while a freezer rack with food in it is without power. What each part draws, and what is left for machines while driving, opens under "Power" at the top.
+- **B2-R24 Faces.** An otter's eyes show how it is: warning, tired, happy or calm. "Happy" begins above a mood of 50.
 - **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns.
 
 **To ask:**
