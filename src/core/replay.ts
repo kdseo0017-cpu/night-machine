@@ -21,11 +21,16 @@ export interface CommandLog {
 export class Recorder {
   readonly log: CommandLog;
 
+  /** `log` = the record of the same run so far, when the world comes from a save. */
   constructor(
     private readonly sim: Sim,
     private readonly world: World,
+    log?: CommandLog,
   ) {
-    this.log = {
+    if (log && (log.endTick !== world.clock.tick || log.seed !== world.meta.seed || log.configHash !== world.meta.configHash)) {
+      throw new Error('This log is not the record of this world');
+    }
+    this.log = log ? structuredClone(log) : {
       format: 'night-machine-log',
       version: world.meta.version,
       configHash: world.meta.configHash,
@@ -33,7 +38,7 @@ export class Recorder {
       entries: [],
       endTick: world.clock.tick,
     };
-    if (world.clock.tick !== 0) throw new Error('Recorder must start on a fresh world (tick 0)');
+    if (!log && world.clock.tick !== 0) throw new Error('Recorder must start on a fresh world (tick 0)');
   }
 
   step(commands: readonly GameCommand[] = []): GameEvent[] {

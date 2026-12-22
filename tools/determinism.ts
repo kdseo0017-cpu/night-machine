@@ -10,23 +10,25 @@
  * derived data (partial updates = full rebuild = the rules restated), and sample paths in both modes
  * (valid and shortest).
  *
- * The first playable (`battleConfig`) goes through the same four runs with tools/bots/monkey.ts pressing every
- * button, against the battle invariants (src/sim/battle/invariants.ts) on every step. Odd seeds start rich, so
- * that building, moving and demolishing get their share.
+ * Build 1 goes through the same four runs with tools/bots/monkey.ts pressing every button, against the battle
+ * invariants (src/sim/battle/invariants.ts) on every step. Its hours are short, so that every run sees raids, drives
+ * through the whole dark era and comes out into the light; odd seeds start on the last day before it, with more
+ * turrets than the power is enough for. The check fails when no run went through a power shortage, a chase, a grace
+ * in the dark and the light after it, or when a command was never accepted.
  * Exits 1 on any mismatch or broken invariant.
  */
-import { battleConfig, defaultConfig, type GameConfig } from '../src/config';
+import { battleConfig, defaultConfig, START_CONFIGS, type GameConfig } from '../src/config';
 import { Recorder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } from '../src/core';
 import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
-import { checkBattle, checkBattleStep, checkPower, checkStrikes, markBattle } from '../src/sim/battle/invariants';
+import { checkBattle, checkBattleStep, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
 import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
 import { findPath } from '../src/sim/pathfinding/pathfinding';
 import type { GameCommand } from '../src/sim/types';
-import { monkey } from './bots/monkey';
+import { monkey, PRESSED } from './bots/monkey';
 
 const seeds = Number(process.argv[2] ?? 8);
 const ticks = Number(process.argv[3] ?? 5400);
@@ -185,26 +187,40 @@ for (let i = 0; i < seeds; i++) {
 
 // ---- the battle
 
-const richBattle: GameConfig = {
-  ...battleConfig,
-  battle: { ...battleConfig.battle, start: { ...battleConfig.battle.start, materials: 2000 } },
-};
+/** Hours of four seconds, otters that outlast the mischief, and a dark day that comes soon. */
+function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): GameConfig {
+  const { battle } = config;
+  return { ...config, battle: { ...battle, time: { ...battle.time, hourSeconds: 4 }, era: { ...battle.era, ...era }, otter: { ...battle.otter, hp: 20 * battle.otter.hp } } };
+}
+const QUICK = [quick(battleConfig, { lightDays: 1, darkDays: 1 }), quick(START_CONFIGS.lastDay, { darkDays: 1 })];
 const battleSeeds = Math.max(2, Math.ceil(seeds / 2));
+const battleTicks = Math.round((ticks * 5) / 3);
 const accepted = new Set<string>();
+/** What the runs went through. */
+const seen = { shortage: false, chase: false, grace: false, dark: false, light: false };
 
 function battleTo(battle: Sim, world: World, seed: number, until: number): World {
+  const watch = new StuckWatch(battle.config);
   while (world.clock.tick < until && !world.over) {
     const b = world.state.battle;
     if (!b) throw new Error('no battle');
     const before = { ...world.clock };
-    const mark = markBattle(b, world);
+    const mark = markBattle(b, world, battle.config);
     const commands = monkey(world, battle.config, seed);
     const { rejected, events } = battle.step(world, commands);
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
+    for (const e of events) {
+      if (e.type === 'turrets.power' && e.turrets.some((x) => x.power === 'off')) seen.shortage = true;
+      else if (e.type === 'era.dark') seen.dark = true;
+      else if (e.type === 'era.grace') seen.grace = true;
+      else if (e.type === 'era.light') seen.light = true;
+    }
+    if (b.travel.phase === 'moving' && b.monsters.length > 0) seen.chase = true;
     const broken = [
       ...checkClockStep(before, world.clock, battle.config.tickRate),
       ...checkBattle(world, battle.config),
-      ...checkBattleStep(mark, world, battleConfig),
+      ...checkBattleStep(mark, world, battle.config),
+      ...watch.check(world),
       ...checkStrikes(events, battle.config),
       ...checkPower(events, world, battle.config),
     ];
@@ -222,23 +238,29 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
 
 for (let i = 0; i < battleSeeds; i++) {
   const seed = 2000 + i * 7919;
-  const battle = createGameSim(i % 2 === 1 ? richBattle : battleConfig);
+  const battle = createGameSim(QUICK[i % 2] as GameConfig);
   const { version } = battle.config;
-  const a = hashWorld(battleTo(battle, battle.createWorld(seed), seed, ticks));
-  const b = hashWorld(battleTo(battle, battle.createWorld(seed), seed, ticks));
+  const a = hashWorld(battleTo(battle, battle.createWorld(seed), seed, battleTicks));
+  const b = hashWorld(battleTo(battle, battle.createWorld(seed), seed, battleTicks));
   // Saved and loaded every few seconds, so that a load falls into every kind of moment.
   let loaded = battle.createWorld(seed);
-  for (let t = 450; t < ticks + 450; t += 450) loaded = loadWorld(saveWorld(battleTo(battle, loaded, seed, Math.min(t, ticks))), version);
+  for (let t = 450; t < battleTicks + 450; t += 450) loaded = loadWorld(saveWorld(battleTo(battle, loaded, seed, Math.min(t, battleTicks))), version);
   const c = hashWorld(loaded);
   const recWorld = battle.createWorld(seed);
   const rec = new Recorder(battle, recWorld);
-  while (recWorld.clock.tick < ticks && !recWorld.over) rec.step(monkey(recWorld, battle.config, seed));
+  while (recWorld.clock.tick < battleTicks && !recWorld.over) rec.step(monkey(recWorld, battle.config, seed));
   const d = hashWorld(replay(battle, rec.log));
   const ok = a === b && a === c && a === d;
   if (!ok) failures++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} battle seed ${seed}: run ${a} rerun ${b} save/load ${c} replay ${d}`);
 }
 console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
+const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));
+const unpressed = PRESSED.filter((type) => !accepted.has(type));
+if (unseen.length + unpressed.length > 0) {
+  failures++;
+  console.log(`FAIL the battle runs never went through: ${[...unseen, ...unpressed].join(', ')}`);
+}
 
 console.log(
   failures === 0
