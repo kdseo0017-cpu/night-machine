@@ -36,14 +36,14 @@ function model() {
   });
   m.part('body', -0.02, 0.14, 0, () => {
     // ---- the body: a pear, wider below
-    m.ball(-0.04, 0.3, 0, 0.215, 0.245, 0.215, FUR, { seg: 14, rings: 8, paintFn: (nx, ny) => (nx > 0.6 && ny > -0.2 ? CREAM : FUR) });
+    m.ball(-0.04, 0.3, 0, 0.215, 0.245, 0.215, FUR, { seg: 10, rings: 5, paintFn: (nx, ny) => (nx > 0.6 && ny > -0.2 ? CREAM : FUR) });
   });
   // ---- the thick tail in two halves
   m.part('tail', -0.2, 0.2, 0, () => { m.tube([[-0.16, 0.2, 0, 0.098], [-0.28, 0.17, 0, 0.092], [-0.38, 0.15, 0, 0.078]], 8, FUR, { flatY: 0.8, paintFn: (i, up) => (up > 0 ? FUR : FUR_D) }); }, 'body');
   m.part('tail2', -0.38, 0.15, 0, () => { m.tube([[-0.36, 0.152, 0, 0.078], [-0.46, 0.14, 0, 0.066], [-0.55, 0.13, 0, 0.045]], 8, FUR_D, { flatY: 0.75 }); }, 'tail');
   // ---- work clothes: overalls with a bib and crossed straps
   m.part('work', 0, 0.3, 0, () => {
-    m.ball(-0.04, 0.27, 0, 0.236, 0.2, 0.232, DENIM, { seg: 14, rings: 7, paintFn: (nx, ny) => (ny < -0.1 ? DENIM_D : DENIM) });
+    m.ball(-0.04, 0.27, 0, 0.236, 0.2, 0.232, DENIM, { seg: 12, rings: 5, paintFn: (nx, ny) => (ny < -0.1 ? DENIM_D : DENIM) });
     m.box(-0.19, 0.44, 0, 0.1, 0.07, 0.24, DENIM_L, { bevel: 0.03 });
     for (const s of [-1, 1]) {
       m.at(-0.08, 0.515, s * 0.095, s * 0.16, () => m.box(0, 0, 0, 0.3, 0.045, 0.065, DENIM_D, { bevel: 0.015, bottom: true }));
@@ -52,26 +52,26 @@ function model() {
   }, 'body');
   // ---- combat gear: a green vest over everything, thick shoulders, a flat pack
   m.part('combat', -0.04, 0.32, 0, () => {
-    m.ball(-0.04, 0.29, 0, 0.25, 0.225, 0.245, ARMOR, { seg: 14, rings: 7, paintFn: (nx, ny) => (ny < 0 ? ARMOR_D : ARMOR) });
+    m.ball(-0.04, 0.29, 0, 0.25, 0.225, 0.245, ARMOR, { seg: 12, rings: 5, paintFn: (nx, ny) => (ny < 0 ? ARMOR_D : ARMOR) });
     m.box(-0.24, 0.36, 0, 0.14, 0.27, 0.29, ARMOR_D, { top: tone(ARMOR, 1.12), bevel: 0.045 });
     for (const s of [-1, 1]) m.ball(-0.01, 0.47, s * 0.2, 0.1, 0.07, 0.08, ARMOR, { seg: 9, rings: 4, paintFn: (nx, ny) => (ny > 0.3 ? tone(ARMOR, 1.2) : ARMOR_D) });
   }, 'body');
   // ---- the scarf: a thick ring round the neck, two tails over the back
   m.part('scarf', -0.02, 0.52, 0, () => {
-    const pts = []; for (let i = 0; i <= 12; i++) { const a = (i / 12) * TAU; pts.push([Math.cos(a) * 0.17 - 0.0, 0.525 + Math.cos(a) * -0.02, Math.sin(a) * 0.175, 0.072]); }
-    m.tube(pts, 7, SCARF, { cap: false, paintFn: (i, up) => (up > -0.1 ? SCARF : SCARF_D) });
+    const pts = []; for (let i = 0; i <= 10; i++) { const a = (i / 10) * TAU; pts.push([Math.cos(a) * 0.17 - 0.0, 0.525 + Math.cos(a) * -0.02, Math.sin(a) * 0.175, 0.072]); }
+    m.tube(pts, 6, SCARF, { cap: false, paintFn: (i, up) => (up > -0.1 ? SCARF : SCARF_D) });
     m.at(-0.24, 0.5, 0.05, 0.22, () => { m.box(-0.06, 0, 0, 0.27, 0.055, 0.115, SCARF, { bevel: 0.02, bottom: true }); m.box(-0.205, 0, 0, 0.035, 0.056, 0.116, SCARF_D, { bevel: 0.012, bottom: true }); }, 0, 0.35);
     m.at(-0.22, 0.51, -0.055, -0.28, () => m.box(-0.03, 0, 0, 0.19, 0.05, 0.1, SCARF_D, { bevel: 0.02, bottom: true }), 0, 0.3);
   }, 'body');
   // ---- arms: chubby, hanging; the paw is lighter
   for (const [n, s] of [['armL', -1], ['armR', 1]]) m.part(n, SHOULDER[0], SHOULDER[1], s * SHOULDER[2], () => {
     m.tube([[0.0, 0.43, s * 0.185, 0.07], [0.005, 0.32, s * 0.205, 0.066], [0.015, 0.23, s * 0.21, 0.06]], 8, FUR_L);
-    m.ball(0.02, 0.2, s * 0.21, 0.068, 0.06, 0.066, CREAM, { seg: 8, rings: 5, paintFn: () => FUR_D });
+    m.ball(0.02, 0.2, s * 0.21, 0.08, 0.066, 0.078, CREAM, { seg: 8, rings: 4 });
   }, 'body');
   // ---- the head: broad and flat, small round ears, a wide pale muzzle, a big nose
   const hx = 0.07, hy = 0.665;
   m.part('head', NECK[0], NECK[1], 0, () => {
-    m.ball(hx, hy, 0, 0.2, 0.158, 0.205, FUR, { seg: 16, rings: 8, paintFn: (nx, ny) => (ny < -0.35 ? CREAM : nx > 0.72 && ny < 0.3 ? CREAM : ny > 0.75 ? FUR_L : FUR) });
+    m.ball(hx, hy, 0, 0.2, 0.158, 0.205, FUR, { seg: 14, rings: 7, paintFn: (nx, ny) => (ny < -0.35 ? CREAM : nx > 0.72 && ny < 0.3 ? CREAM : ny > 0.75 ? FUR_L : FUR) });
     for (const s of [-1, 1]) {
       m.ball(hx + 0.145, hy - 0.035, s * 0.055, 0.092, 0.07, 0.082, CREAM, { seg: 9, rings: 5 });
       m.ball(hx - 0.06, hy + 0.075, s * 0.178, 0.05, 0.055, 0.045, FUR_D, { seg: 8, rings: 5 });
@@ -83,8 +83,9 @@ function model() {
   m.part('shut', hx + 0.1, hy + 0.095, 0, () => { for (const s of [-1, 1]) m.at(hx + 0.13, hy + 0.1, s * 0.1, 0, () => m.box(0, 0, 0, 0.025, 0.02, 0.085, EYE, { bevel: 0.005 }), 0, -0.7); }, 'head');
   m.part('helmet', hx, hy + 0.03, 0, () => {
     const d = tone(HELMET, 0.66), x = hx - 0.025, y = hy + 0.02;
-    m.ball(x, y, 0, 0.222, 0.19, 0.228, HELMET, { seg: 16, rings: 6, half: true, paintFn: (nx, ny, nz) => (Math.abs(nz) < 0.19 && nx < 0.85 ? SCARF : ny > 0.45 ? HELMET : d) });
-    m.cyl(x, y + 0.004, 0, 0.236, 0.036, 16, d, { cap: false });
+    m.ball(x, y, 0, 0.222, 0.19, 0.228, HELMET, { seg: 14, rings: 4, half: true });
+    m.ball(x - 0.004, y + 0.002, 0, 0.232, 0.212, 0.05, SCARF, { seg: 10, rings: 5, half: true });
+    m.cyl(x, y + 0.004, 0, 0.236, 0.04, 14, d, { cap: false });
     m.box(x + 0.205, y + 0.035, 0, 0.09, 0.04, 0.2, d, { bevel: 0.015 });
   }, 'head');
   // ---- the ten features
@@ -92,7 +93,7 @@ function model() {
   F('straw', () => { const S = paint('#ecc76a', 0.85); m.cyl(hx - 0.03, hy + 0.125, 0, 0.27, 0.028, 16, S, { bevel: 0.01 }); m.cyl(hx - 0.03, hy + 0.185, 0, 0.145, 0.11, 14, tone(S, 0.93), { r2: 0.125, top: tone(S, 1.08) }); m.cyl(hx - 0.03, hy + 0.152, 0, 0.15, 0.035, 14, SCARF, { cap: false }); });
   F('goggles', () => { for (const s of [-1, 1]) { m.cyl(hx + 0.03, hy + 0.165, s * 0.085, 0.078, 0.05, 12, P.steelD, { bevel: 0.012 }); m.cyl(hx + 0.03, hy + 0.193, s * 0.085, 0.052, 0.012, 10, paint('#5fe0f0', 0.15), { bevel: 0 }); } m.box(hx - 0.01, hy + 0.115, 0, 0.06, 0.06, 0.4, P.black, { bevel: 0.02 }); });
   F('blaze', () => { const W = paint('#f6efe2', 0.85); m.ball(hx + 0.02, hy + 0.035, 0, 0.192, 0.132, 0.062, W, { seg: 12, rings: 6 }); });
-  F('cap', () => { const C = paint('#d8d2c2', 0.75); m.ball(hx - 0.02, hy + 0.075, 0, 0.185, 0.115, 0.19, C, { seg: 14, rings: 4, half: true, paintFn: (nx, ny, nz) => (Math.abs(nz) < 0.35 ? SCARF : C) }); m.box(hx + 0.185, hy + 0.09, 0, 0.17, 0.028, 0.25, SCARF_D, { bevel: 0.012, bottom: true }); });
+  F('cap', () => { const C = paint('#d8d2c2', 0.75); m.ball(hx - 0.02, hy + 0.075, 0, 0.185, 0.115, 0.19, C, { seg: 12, rings: 4, half: true }); m.ball(hx - 0.02, hy + 0.077, 0, 0.192, 0.13, 0.07, SCARF, { seg: 10, rings: 4, half: true }); m.box(hx + 0.185, hy + 0.09, 0, 0.17, 0.028, 0.25, SCARF_D, { bevel: 0.012, bottom: true }); });
   F('flower', () => { const x = hx - 0.02, z = 0.13, y = hy + 0.15; for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; m.ball(x + Math.cos(a) * 0.058, y, z + Math.sin(a) * 0.058, 0.045, 0.022, 0.045, paint('#fff2f6', 0.6), { seg: 7, rings: 3 }); } m.ball(x, y + 0.015, z, 0.034, 0.025, 0.034, P.yellow, { seg: 7, rings: 3 }); });
   F('beanie', () => { m.ball(hx - 0.04, hy + 0.05, 0, 0.195, 0.17, 0.2, SCARF, { seg: 14, rings: 5, half: true, paintFn: (nx, ny) => (ny > 0.62 ? SCARF : SCARF_D) }); m.cyl(hx - 0.04, hy + 0.065, 0, 0.208, 0.055, 14, P.cream, { cap: false }); m.ball(hx - 0.05, hy + 0.235, 0, 0.065, 0.055, 0.065, P.cream, { seg: 8, rings: 5 }); });
   F('glasses', () => { for (const s of [-1, 1]) { const pts = []; for (let i = 0; i <= 10; i++) { const a = (i / 10) * TAU; pts.push([hx + 0.13 + Math.cos(a) * 0.05, hy + 0.115 - Math.cos(a) * 0.03, s * 0.1 + Math.sin(a) * 0.06, 0.014]); } m.tube(pts, 5, P.black, { cap: false }); m.box(hx + 0.02, hy + 0.105, s * 0.19, 0.2, 0.02, 0.02, P.black, { bevel: 0.004 }); } m.box(hx + 0.135, hy + 0.12, 0, 0.02, 0.02, 0.09, P.black, { bevel: 0.004 }); });
@@ -103,7 +104,7 @@ function model() {
   m.part('rifle', 0.1, 0.46, 0.1, () => m.at(0.2, 0.47, 0.1, 0, () => rifle(m)), 'body');
   const paw = [0.02, 0.19, 0.21];
   const tool = (name, fn) => m.part(name, paw[0], paw[1], paw[2], fn, 'armR');
-  tool('hammer', () => { m.box(paw[0] + 0.1, paw[1], paw[2], 0.3, 0.045, 0.045, HANDLE, { bevel: 0.012, bottom: true }); m.box(paw[0] + 0.25, paw[1] - 0.02, paw[2], 0.1, 0.19, 0.11, P.steelL, { bevel: 0.025, bottom: true }); });
+  tool('hammer', () => { m.box(paw[0] + 0.1, paw[1], paw[2], 0.3, 0.045, 0.045, HANDLE, { bevel: 0.012, bottom: true }); m.box(paw[0] + 0.25, paw[1] - 0.02, paw[2], 0.13, 0.25, 0.14, P.steelL, { bevel: 0.025, bottom: true }); });
   tool('spoon', () => { m.box(paw[0] + 0.08, paw[1] - 0.05, paw[2], 0.2, 0.026, 0.026, P.steelL, { bevel: 0.006, bottom: true }); m.ball(paw[0] + 0.2, paw[1] - 0.05, paw[2], 0.045, 0.02, 0.035, P.steelL, { seg: 7, rings: 3 }); });
   tool('ladle', () => { m.box(paw[0] + 0.02, paw[1] - 0.12, paw[2], 0.035, 0.3, 0.035, HANDLE, { bevel: 0.01, bottom: true }); });
   tool('trowel', () => { m.box(paw[0] + 0.05, paw[1] - 0.04, paw[2], 0.05, 0.12, 0.05, P.red, { bevel: 0.012, bottom: true }); m.box(paw[0] + 0.06, paw[1] - 0.15, paw[2], 0.03, 0.14, 0.09, P.steelL, { bevel: 0.01, bottom: true }); });
@@ -118,7 +119,7 @@ export function build({ cap = 12 } = {}) { return new Rig('otter', model(), { ca
 // ---------------------------------------------------------------------------------------------------- poses
 // A pose is a handful of numbers. Arms: swing (0 = hanging, a quarter turn = straight ahead, more = up), in (toward the
 // middle), out (away from the body). Everything is a function of time, so any moment can be drawn on its own.
-const REST = { up: 0, fwd: 0, lean: 0, roll: 0, twist: 0, sq: 0, hp: 0, hy: 0, hr: 0, ls: 0.12, li: 0, lo: 0.1, rs: 0.12, ri: 0, ro: 0.1, gl: 0, gr: 0, ty: 0, tz: 0, t2: 0, lie: 0, side: 0, shut: 0, tool: '' };
+const REST = { up: 0, fwd: 0, lean: 0, roll: 0, twist: 0, sq: 0, hp: 0, hy: 0, hr: 0, ls: 0.12, li: 0, lo: 0.1, rs: 0.12, ri: 0, ro: 0.1, gl: 0, gr: 0, ty: 0, tz: 0, t2: 0, lie: 0, side: 0, shut: 0, ar: 1, lr: 1, tool: '' };
 const blink = (t, n) => (frac(t * 0.27 + n * 0.37) < 0.035 ? 1 : 0);
 const A = {
   idle(p, t, n) {
@@ -131,16 +132,16 @@ const A = {
     p.gl = c * 1.0 * tired; p.gr = -c * 1.0 * tired; p.ls = 0.2 - c * 0.85 * tired; p.rs = 0.2 + c * 0.85 * tired; p.li = p.ri = 0.12;
     p.up = Math.abs(Math.cos(a)) * 0.045 * tired; p.roll = c * 0.1; p.twist = c * 0.13; p.hy = -c * 0.1; p.lean = -0.13; p.hp = 0.08; p.ty = -c * 0.34; p.t2 = -Math.sin(a - 0.9) * 0.4; p.shut = blink(t, n);
   },
-  carry(p, t, n, s) { A.walk(p, t, n, s); const q = Math.sin(t * 11 + n) * 0.03; p.ls = p.rs = 1.42 + q; p.li = -0.12; p.ri = 0.12; p.lo = p.ro = 0; p.lean = 0.07; p.hp = 0.12; },
+  carry(p, t, n, s) { A.walk(p, t, n, s); const q = Math.sin(t * 11 + n) * 0.03; p.ls = p.rs = 1.42 + q; p.li = -0.12; p.ri = 0.12; p.lo = p.ro = 0; p.lean = 0.07; p.hp = 0.12; p.ar = 1.3; },
   // at the drill's console: both paws on the handles, shaken through, now and then a pull at the lever
-  dig(p, t, n) { const v = Math.sin(t * 46) * 0.022, u = frac(t * 0.35 + n), k = u < 0.18 ? Math.sin((u / 0.18) * Math.PI) : 0; p.lean = -0.2 + v; p.fwd = 0.05; p.ls = 1.2 + v * 2; p.rs = 1.2 - v * 2 + k * 0.9; p.li = -0.1; p.ri = 0.1; p.up = Math.abs(v) * 0.4; p.hp = -0.1 + v; p.ty = 0.2 * Math.sin(t * 2 + n); p.t2 = 0.35 * Math.sin(t * 2 + n - 0.8); p.twist = -k * 0.25; p.shut = blink(t, n); },
+  dig(p, t, n) { const v = Math.sin(t * 46) * 0.022, u = frac(t * 0.35 + n), k = u < 0.18 ? Math.sin((u / 0.18) * Math.PI) : 0; p.lean = -0.1 + v; p.fwd = 0.0; p.ls = 1.4 + v * 2; p.rs = 1.4 - v * 2 + k * 0.7; p.li = 0.12; p.ri = -0.12; p.ar = 1.55 - k * 0.4; p.up = Math.abs(v) * 0.4; p.hp = -0.1 + v; p.ty = 0.2 * Math.sin(t * 2 + n); p.t2 = 0.35 * Math.sin(t * 2 + n - 0.8); p.twist = -k * 0.25; p.shut = blink(t, n); },
   // hammering: a slow lift, a hard blow, a small bounce
-  build(p, t, n) { const u = frac(t * 1.45 + n * 0.3), up = u < 0.55 ? smooth(u / 0.55) : Math.max(0, 1 - (u - 0.55) / 0.1), hit = u > 0.65 ? Math.exp(-(u - 0.65) * 16) : 0; p.rs = 0.95 + 1.9 * up + 0.2 * hit; p.ri = 0.2; p.ro = 0; p.ls = 1.05; p.li = -0.5; p.lean = -0.3 + 0.24 * up; p.twist = -0.2 * up + 0.12; p.up = -0.02 * hit; p.sq = -0.03 * hit; p.hp = -0.2 + 0.1 * up; p.hy = -0.12; p.gl = 0.35; p.gr = -0.35; p.ty = 0.3 * up; p.t2 = 0.3 * up; p.tool = 'hammer'; p.shut = hit > 0.5 ? 1 : 0; },
-  cook(p, t, n) { const a = t * 3.4 + n; p.rs = 1.3 + 0.2 * Math.sin(a); p.ri = 0.25 + 0.34 * Math.cos(a); p.ro = 0; p.ls = 1.05; p.li = -0.2; p.roll = 0.07 * Math.sin(t * 1.7 + n); p.twist = 0.1 * Math.cos(a); p.lean = -0.12; p.hr = 0.14 * Math.sin(t * 1.7 + n); p.hp = -0.12; p.ty = 0.55 * Math.sin(t * 1.7 + n); p.t2 = 0.5 * Math.sin(t * 1.7 + n - 0.8); p.tool = 'ladle'; p.shut = frac(t * 0.13 + n) < 0.3 ? 1 : 0; },
-  plant(p, t, n) { const a = Math.sin(t * 5.2 + n); p.up = -0.05; p.lean = -0.72; p.fwd = -0.1; p.hp = 0.28; p.rs = 1.25 + 0.45 * a; p.ri = 0.2; p.ls = 1.25 - 0.45 * a; p.li = -0.2; p.gl = 0.5; p.gr = -0.4; p.tz = 0.35; p.ty = 0.3 * a; p.t2 = 0.3 * a; p.twist = 0.1 * a; p.tool = 'trowel'; p.shut = blink(t, n); },
+  build(p, t, n) { const u = frac(t * 1.45 + n * 0.3), up = u < 0.55 ? smooth(u / 0.55) : Math.max(0, 1 - (u - 0.55) / 0.1), hit = u > 0.65 ? Math.exp(-(u - 0.65) * 16) : 0; p.rs = 1.25 + 1.75 * up + 0.2 * hit; p.ri = -0.05; p.ro = 0.05; p.ls = 1.35; p.li = -0.15; p.ar = 1.5; p.lean = -0.2 + 0.24 * up; p.twist = -0.2 * up + 0.12; p.up = -0.02 * hit; p.sq = -0.03 * hit; p.hp = -0.2 + 0.1 * up; p.hy = -0.12; p.gl = 0.35; p.gr = -0.35; p.ty = 0.3 * up; p.t2 = 0.3 * up; p.tool = 'hammer'; p.shut = hit > 0.5 ? 1 : 0; },
+  cook(p, t, n) { const a = t * 3.4 + n; p.rs = 1.4 + 0.2 * Math.sin(a); p.ri = 0.12 + 0.36 * Math.cos(a); p.ro = 0; p.ls = 1.35; p.li = 0.1; p.ar = 1.55; p.roll = 0.07 * Math.sin(t * 1.7 + n); p.twist = 0.1 * Math.cos(a); p.lean = -0.12; p.hr = 0.14 * Math.sin(t * 1.7 + n); p.hp = -0.12; p.ty = 0.55 * Math.sin(t * 1.7 + n); p.t2 = 0.5 * Math.sin(t * 1.7 + n - 0.8); p.tool = 'ladle'; p.shut = frac(t * 0.13 + n) < 0.3 ? 1 : 0; },
+  plant(p, t, n) { const a = Math.sin(t * 5.2 + n); p.up = -0.05; p.lean = -0.72; p.fwd = -0.1; p.hp = 0.28; p.rs = 1.75 + 0.45 * a; p.ri = -0.05; p.ls = 1.75 - 0.45 * a; p.li = 0.05; p.ar = 1.6; p.gl = 0.5; p.gr = -0.4; p.tz = 0.35; p.ty = 0.3 * a; p.t2 = 0.3 * a; p.twist = 0.1 * a; p.tool = 'trowel'; p.shut = blink(t, n); },
   // reaching down, a tug, holding it up with pride
-  harvest(p, t, n) { const u = frac(t * 0.45 + n * 0.21), dn = u < 0.45 ? smooth(u / 0.3) : 1 - smooth((u - 0.45) / 0.2), tug = u > 0.3 && u < 0.45 ? Math.sin(((u - 0.3) / 0.15) * Math.PI * 3) : 0; p.lean = -0.75 * dn + 0.08 * (1 - dn) + tug * 0.05; p.up = -0.05 * dn; p.rs = lerp(1.9, 1.3, dn); p.ls = lerp(1.9, 1.3, dn); p.ri = 0.3; p.li = -0.3; p.hp = 0.3 * dn + 0.15 * (1 - dn); p.gl = 0.35; p.gr = -0.35; p.ty = (1 - dn) * 0.5 * Math.sin(t * 9); p.t2 = p.ty; p.tz = 0.3 * dn; },
-  eat(p, t, n) { const u = frac(t * 0.55 + n * 0.3), up = u < 0.3 ? smooth(u / 0.3) : u < 0.5 ? 1 : 1 - smooth((u - 0.5) / 0.25), chew = u > 0.5 ? Math.sin(t * 17) * 0.05 : 0; p.ls = 1.3; p.li = -0.42; p.rs = 1.25 + 0.72 * up; p.ri = 0.5 + 0.35 * up; p.ro = 0; p.hp = -0.2 + 0.2 * up + chew; p.hr = chew; p.lean = 0.03; p.sq = chew * 0.2; p.ty = 0.35 * Math.sin(t * 2.2 + n); p.t2 = 0.35 * Math.sin(t * 2.2 + n - 0.7); p.tool = 'eat'; p.shut = up > 0.8 ? 1 : 0; },
+  harvest(p, t, n) { const u = frac(t * 0.45 + n * 0.21), dn = u < 0.45 ? smooth(u / 0.3) : 1 - smooth((u - 0.45) / 0.2), tug = u > 0.3 && u < 0.45 ? Math.sin(((u - 0.3) / 0.15) * Math.PI * 3) : 0; p.lean = -0.75 * dn + 0.08 * (1 - dn) + tug * 0.05; p.up = -0.05 * dn; p.rs = lerp(1.9, 1.75, dn); p.ls = lerp(1.9, 1.75, dn); p.ri = 0.1; p.li = -0.1; p.ar = 1.5; p.hp = 0.3 * dn + 0.15 * (1 - dn); p.gl = 0.35; p.gr = -0.35; p.ty = (1 - dn) * 0.5 * Math.sin(t * 9); p.t2 = p.ty; p.tz = 0.3 * dn; },
+  eat(p, t, n) { const u = frac(t * 0.55 + n * 0.3), up = u < 0.3 ? smooth(u / 0.3) : u < 0.5 ? 1 : 1 - smooth((u - 0.5) / 0.25), chew = u > 0.5 ? Math.sin(t * 17) * 0.05 : 0; p.ls = 1.4; p.li = -0.35; p.rs = 1.35 + 0.62 * up; p.ri = 0.25 + 0.45 * up; p.ro = 0; p.ar = 1.45 - 0.3 * up; p.hp = -0.2 + 0.2 * up + chew; p.hr = chew; p.lean = 0.03; p.sq = chew * 0.2; p.ty = 0.35 * Math.sin(t * 2.2 + n); p.t2 = 0.35 * Math.sin(t * 2.2 + n - 0.7); p.tool = 'eat'; p.shut = up > 0.8 ? 1 : 0; },
   // on its back, paws on its chest, as otters do
   sleep(p, t, n) { const b = Math.sin(t * 1.9 + n * 1.7); p.lie = 1; p.sq = b * 0.03; p.ls = p.rs = 1.25 + b * 0.05; p.li = -0.75; p.ri = 0.75; p.hp = 0.12; p.hy = 0.22 * Math.sin(n * 3); p.gl = p.gr = 0.2; p.shut = 1; },
   ready(p, t, n) { A.idle(p, t, n); p.rs = 0.9; p.ri = 0.55; p.ls = 1.15; p.li = -0.55; p.lean = -0.08; p.tool = 'rifle'; p.hy *= 0.6; },
@@ -153,12 +154,12 @@ const A = {
   // changing: the vest over the shoulders, the helmet down with both paws, the rifle last (k 0 -> 1)
   gear(p, t, n, s) { const k = clamp01(s.k ?? frac(t * 0.25)), w = Math.sin(t * 13); if (k < 0.45) { p.ls = 1.5 + 0.8 * Math.sin(k * 7) + w * 0.1; p.rs = 1.5 + 0.8 * Math.sin(k * 7) - w * 0.1; p.lo = p.ro = 0.35; p.twist = w * 0.16; p.lean = -0.1; p.hp = 0.1; } else if (k < 0.75) { const q = smooth((k - 0.45) / 0.25); p.ls = p.rs = 3.0 - 0.75 * q; p.li = -0.35; p.ri = 0.35; p.hp = -0.2 * q; p.sq = -0.03 * q; } else { p.rs = 0.9; p.ri = 0.55; p.ls = 1.15; p.li = -0.55; p.lean = 0.08; p.hp = 0.05; } p.gk = k; p.ty = w * 0.1; },
   // evening: sitting on the floor, legs out, leaning back, a warm mug
-  relax(p, t, n) { const b = Math.sin(t * 1.2 + n), sip = smooth(Math.sin(t * 0.55 + n * 2) * 3 - 2); p.up = -0.115; p.lean = 0.32; p.gl = p.gr = 1.45; p.rs = 1.15 + 0.75 * sip; p.ri = 0.45 + 0.3 * sip; p.ls = 0.55; p.li = -0.5; p.hp = 0.05 - 0.2 * sip; p.hr = 0.18 * Math.sin(t * 0.8 + n); p.ty = 0.7 + 0.35 * b; p.t2 = 0.6 + 0.35 * Math.sin(t * 1.2 + n - 0.8); p.sq = b * 0.02; p.tool = 'mug'; p.shut = frac(t * 0.11 + n * 0.3) < 0.45 ? 1 : 0; },
-  tired(p, t, n) { const y = smooth(Math.sin(t * 0.7 + n) * 3 - 1.9), b = Math.sin(t * 1.1 + n); p.lean = -0.2 + 0.3 * y; p.hp = -0.5 + 0.75 * y; p.hr = 0.12 * b; p.ls = 0.32 + 0.05 * b; p.rs = 0.32 + 1.7 * y; p.ri = 0.65 * y; p.roll = 0.06 * b; p.sq = -0.04 + 0.07 * y; p.ty = 0.1 * b; p.t2 = 0.1; p.tz = 0.12; p.shut = 1; },
+  relax(p, t, n) { const b = Math.sin(t * 1.2 + n), sip = smooth(Math.sin(t * 0.55 + n * 2) * 3 - 2); p.up = -0.115; p.lean = 0.42; p.gl = p.gr = 1.45; p.lr = 1.7; p.lo = 0.1; p.fwd = -0.05; p.rs = 1.15 + 0.75 * sip; p.ri = 0.45 + 0.3 * sip; p.ls = 0.55; p.li = -0.5; p.hp = 0.05 - 0.2 * sip; p.hr = 0.18 * Math.sin(t * 0.8 + n); p.ty = 0.7 + 0.35 * b; p.t2 = 0.6 + 0.35 * Math.sin(t * 1.2 + n - 0.8); p.sq = b * 0.02; p.tool = 'mug'; p.shut = frac(t * 0.11 + n * 0.3) < 0.45 ? 1 : 0; },
+  tired(p, t, n) { const y = smooth(Math.sin(t * 0.7 + n) * 3 - 1.9), b = Math.sin(t * 1.1 + n); p.lean = -0.2 + 0.3 * y; p.hp = -0.5 + 0.75 * y; p.hr = 0.12 * b; p.ls = 0.32 + 0.05 * b + 1.5 * y; p.rs = 0.32 + 1.5 * y; p.lo = p.ro = 0.1 + 0.95 * y; p.ar = 1 + 0.45 * y; p.roll = 0.06 * b; p.sq = -0.04 + 0.07 * y; p.ty = 0.1 * b; p.t2 = 0.1; p.tz = 0.12; p.shut = 1; },
   hungry(p, t, n) { const a = t * 3.2 + n; p.lean = -0.12; p.hp = -0.3; p.hr = 0.2 * Math.sin(t * 0.9 + n); p.ls = 0.95 + 0.14 * Math.sin(a); p.li = -1.0 + 0.2 * Math.cos(a); p.rs = 0.95 - 0.14 * Math.sin(a); p.ri = 1.0 + 0.2 * Math.cos(a); p.sq = -0.02 + 0.02 * Math.sin(a); p.ty = 0.2 * Math.sin(t + n); p.shut = blink(t, n); },
   // at a bench: leaning in, one paw at work, the head going from paper to screen
-  study(p, t, n) { const a = Math.sin(t * 7 + n), look = smooth(Math.sin(t * 0.8 + n) * 2) - 0.5; p.lean = -0.22; p.rs = 1.2 + 0.12 * a; p.ri = 0.35; p.ls = 1.15 - 0.1 * a; p.li = -0.25; p.hp = -0.18; p.hy = look * 0.8; p.ty = 0.35 * Math.sin(t * 1.4 + n); p.t2 = 0.35 * Math.sin(t * 1.4 + n - 0.7); p.shut = blink(t, n); },
-  reach(p, t, n) { const b = Math.sin(t * 2 + n); p.lean = -0.32; p.ls = p.rs = 1.5 + b * 0.04; p.li = -0.2; p.ri = 0.2; p.hp = 0.05; p.gl = 0.2; p.gr = -0.2; p.ty = 0.2 * b; p.shut = blink(t, n); },
+  study(p, t, n) { const a = Math.sin(t * 7 + n), look = smooth(Math.sin(t * 0.8 + n) * 2) - 0.5; p.lean = -0.22; p.rs = 1.4 + 0.14 * a; p.ri = 0.1 + 0.16 * a; p.ls = 1.4 - 0.1 * a; p.li = -0.05; p.ar = 1.5; p.hp = -0.1; p.hy = look * 0.8; p.ty = 0.35 * Math.sin(t * 1.4 + n); p.t2 = 0.35 * Math.sin(t * 1.4 + n - 0.7); p.shut = blink(t, n); },
+  reach(p, t, n) { const b = Math.sin(t * 2 + n); p.lean = -0.25; p.ls = p.rs = 1.55 + b * 0.04; p.li = -0.1; p.ri = 0.1; p.ar = 1.5; p.hp = 0.05; p.gl = 0.2; p.gr = -0.2; p.ty = 0.2 * b; p.shut = blink(t, n); },
 };
 const mk = (act, t, s) => { const p = { ...REST, kick: 0, over: 0, gk: -1 }; (A[act] || A.idle)(p, t, s.seed ?? (s.who || 0) * 1.37, s); if (s.mood === 'tired' && act !== 'sleep') { p.hp -= 0.28; p.lean -= 0.06; if (act === 'walk') p.shut = frac(t * 0.4) < 0.4 ? 1 : 0; } if (s.mood === 'hungry' && (act === 'walk' || act === 'idle')) { p.rs = 0.95; p.ri = 1.0; p.hp -= 0.18; } return p; };
 
@@ -167,20 +168,23 @@ function blended(s, t) {
   if (k < 1) { const q = mk(s.prev, t, s); for (const f in p) if (typeof p[f] === 'number' && f !== 'gk') p[f] = q[f] + (p[f] - q[f]) * k; if (k < 0.5) p.tool = q.tool; }
   return p;
 }
+/** All otters are drawn this much larger than they are modelled, so that they carry the picture at the game's distance. */
+const BIG = 1.12;
 const rs = {}, H = { p: null, s: null };
 export function pose(o, s, t) {
   const p = blended(s, t), L = LOOKS[(s.who || 0) % LOOKS.length], face = s.face || 0, ca = Math.cos(face), sa = Math.sin(face);
   // lying: it turns about its feet, so it is moved back by half its length to stay on its spot
-  const fx = p.fwd + p.lie * 0.4 + p.over * 0.0, fz = -p.side * 0.38;
-  rs.i = s.i; rs.scale = s.scale;
-  rs.x = s.x + ca * fx - sa * fz; rs.z = s.z + sa * fx + ca * fz; rs.y = (s.y || 0) + p.up + p.lie * 0.2 + p.side * 0.19 + p.over * 0.0;
+  const fx = (p.fwd + p.lie * 0.4) * BIG, fz = -p.side * 0.38 * BIG;
+  rs.i = s.i; rs.scale = (s.scale || 1) * BIG;
+  rs.x = s.x + ca * fx - sa * fz; rs.z = s.z + sa * fx + ca * fz; rs.y = (s.y || 0) + (p.up + p.lie * 0.2 + p.side * 0.19) * BIG;
   rs.yaw = -face; rs.roll = p.lie * Math.PI / 2; rs.pitch = p.side * 1.42;
   const r = o.put(rs);
   r.turn('body', p.roll, p.twist, p.lean).size('body', 1 - p.sq * 0.5, 1 + p.sq, 1 - p.sq * 0.5);
   if (p.over) r.turn('body', 0, 0, -p.over * 1.75);
   r.turn('head', p.hr, p.hy, p.hp);
   r.turn('armL', -p.lo, p.li, p.ls).turn('armR', p.ro, p.ri, p.rs);
-  r.turn('legL', 0, 0, p.gl).turn('legR', 0, 0, p.gr);
+  r.size('armL', 1, p.ar, 1).size('armR', 1, p.ar, 1);
+  r.turn('legL', 0, 0, p.gl).turn('legR', 0, 0, p.gr).size('legL', 1, p.lr, 1).size('legR', 1, p.lr, 1);
   r.turn('tail', 0, p.ty, p.tz - p.lie * 0.25).turn('tail2', 0, p.t2, p.tz * 0.6);
   // clothes, tools, face
   let vest = s.outfit === 'combat' ? 1 : 0, helm = vest, gun = vest && !['build', 'carry', 'haul', 'sleep'].includes(s.act) ? 1 : 0;
@@ -202,13 +206,13 @@ export function pose(o, s, t) {
 }
 /** Where goods lie in its paws: fills { x, y, z, yaw } (act 'carry' or 'reach'; anything held out in front). */
 export function hands(s, t, out = {}) {
-  const p = blended(s, t), f = s.face || 0, d = 0.33 + p.fwd - p.lean * 0.2;
-  out.x = s.x + Math.cos(f) * d; out.z = s.z + Math.sin(f) * d; out.y = (s.y || 0) + p.up + 0.4 - p.lean * 0.1; out.yaw = -f + Math.PI / 2;
+  const p = blended(s, t), f = s.face || 0, d = 0.43 + p.fwd - p.lean * 0.2;
+  out.x = s.x + Math.cos(f) * d; out.z = s.z + Math.sin(f) * d; out.y = (s.y || 0) + p.up + 0.44 - p.lean * 0.1; out.yaw = -f + Math.PI / 2;
   return out;
 }
-export function muzzle(s, out = [0, 0, 0]) { const f = s.face || 0, c = Math.cos(f), k = Math.sin(f); out[0] = s.x + c * 0.66 - k * 0.08; out[1] = (s.y || 0) + 0.52; out[2] = s.z + k * 0.66 + c * 0.08; return out; }
+export function muzzle(s, out = [0, 0, 0]) { const f = s.face || 0, c = Math.cos(f), k = Math.sin(f); out[0] = s.x + c * 0.74 - k * 0.09; out[1] = (s.y || 0) + 0.58; out[2] = s.z + k * 0.74 + c * 0.09; return out; }
 /** The otter that hangs over the shoulder of one that hauls. */
-export function burden(s, who) { const f = s.face || 0; return { x: s.x - Math.cos(f) * 0.06, y: (s.y || 0) + 0.42, z: s.z - Math.sin(f) * 0.06, face: f + Math.PI * 0.5, act: 'carried', who, outfit: 'combat', seed: who }; }
+export function burden(s, who) { const f = s.face || 0; return { x: s.x - Math.cos(f) * 0.06, y: (s.y || 0) + 0.47, z: s.z - Math.sin(f) * 0.06, face: f + Math.PI * 0.5, act: 'carried', who, outfit: 'combat', seed: who }; }
 const _m = [0, 0, 0];
 export function air(fx, s, t) {
   if (s.act === 'fire' && (s.since ?? -1) >= 0) { muzzle(s, _m); fx.gun(_m[0], _m[1], _m[2], s.face || 0, s.since, 0.85, (s.who || 0) + 1); }

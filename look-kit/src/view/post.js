@@ -63,16 +63,19 @@ const CONTACT = (taps) => /* glsl */ `    vec3 c = max(texture2D(tScene, vUv).rg
       vec3 dy = abs(py1.z - p.z) < abs(p.z - py0.z) ? py1 - p : p - py0;
       vec3 n = normalize(cross(dx, dy));
       float occ = 0.0;
-      for (int i = 0; i < ${taps}; i++) {
-        // fixed taps on a spiral (no per-pixel noise: the night has to stay clean)
-        float fi = float(i) + 0.5, r = sqrt(fi / float(${taps})) * 0.4, a = fi * 2.399963;
+      float all = uTaps * ${taps}.0;
+      for (int i = 0; i < ${taps * 3}; i++) {
+        if (float(i) >= all) break;
+        // fixed taps on a spiral (no per-pixel noise: the night has to stay clean); the outer ones weigh less, so that
+        // a tall thing does not leave a stack of its own outlines on the floor
+        float fi = float(i) + 0.5, q = fi / all, r = sqrt(q) * 0.42, a = fi * 2.399963;
         vec2 o = vec2(cos(a), sin(a)) * r;
         vec3 v = viewPos(vUv + o / uHalf * 0.5) - p;
         float d2 = dot(v, v);
-        occ += max(0.0, dot(n, v) - 0.03) / (d2 + 0.015) * (1.0 - smoothstep(0.25, 0.8, d2));
+        occ += max(0.0, dot(n, v) - 0.03) / (d2 + 0.015) * (1.0 - smoothstep(0.25, 0.8, d2)) * 1.9 * (1.0 - q);
       }
       // contact shade that saturates: it grounds things but never draws a black ring around them
-      float ao = 1.0 - 0.62 * (1.0 - exp(-uAo * occ * (3.2 / float(${taps}))));
+      float ao = 1.0 - 0.62 * (1.0 - exp(-uAo * occ * (3.2 / all)));
       // emitters are not shadowed
       c *= mix(ao, 1.0, smoothstep(0.9, 2.5, lum));
     }
@@ -81,7 +84,7 @@ const CONTACT = (taps) => /* glsl */ `    vec3 c = max(texture2D(tScene, vUv).rg
 const finish = (taps) => /* glsl */ `
   uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDepth;
   uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar;
-  uniform float uBloom; uniform float uAo; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
+  uniform float uBloom; uniform float uAo; uniform float uTaps; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
   varying vec2 vUv;
   vec3 viewPos(vec2 uv) {
     // orthographic camera: depth is linear, x and y follow the screen
@@ -107,7 +110,7 @@ export class Post {
     this.finish = mat(finish(quality === 'low' ? 6 : 12), {
       tScene: { value: null }, tBloom: { value: null }, tDepth: { value: null },
       uTexel: { value: new THREE.Vector2() }, uHalf: { value: new THREE.Vector2(1, 1) }, uNear: { value: 1 }, uFar: { value: 200 },
-      uBloom: { value: 0.5 }, uAo: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() },
+      uBloom: { value: 0.5 }, uAo: { value: 0.5 }, uTaps: { value: 1 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() },
     });
     this.passes = 4;
     this.samples = 0;
@@ -167,7 +170,7 @@ export class Post {
     F.uNear.value = cam.near;
     F.uFar.value = cam.far;
     F.uBloom.value = tier.bloom;
-    F.uAo.value = tier.ao;
+    F.uAo.value = tier.ao; F.uTaps.value = Math.min(3, Math.max(1, 7 / F.uHalf.value.y)); // more taps close up, where single ones could be told apart
     F.uVignette.value = tier.vignette;
     F.uExposure.value = tier.exposure;
     F.uFloor.value.set(tier.floor[0], tier.floor[1], tier.floor[2]);

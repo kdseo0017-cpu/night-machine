@@ -142,7 +142,7 @@ const RIG_COLOR = /* glsl */ `
   if ( nmG > 0 ) {
     vec4 nmLv = texelFetch( uRigTex, ivec2( nmA0 + ( nmG - 1 ) / 4, gl_InstanceID ), 0 );
     vNmGlow = color * nmTint * nmLv[ ( nmG - 1 ) - ( ( nmG - 1 ) / 4 ) * 4 ];
-    vColor.rgb = min( color, vec3( 1.0 ) ) * 0.16 + 0.02;
+    vColor.rgb = min( color, vec3( 1.0 ) ) * 0.07 + 0.014;
   }
   vColor.rgb *= nmTint;
 }

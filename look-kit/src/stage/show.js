@@ -101,7 +101,7 @@ export class ShowScene {
     this.note = NOTE[id] || ''; this.title = NAME[id];
   }
   /** The zoom at which all of it fits the picture nicely. */
-  fit(px, w, h) { return Math.min(4.2, (w * 0.9) / px / this.area.w, (h * 0.84) / px / (this.area.h + 0.6)); }
+  fit(px, w, h) { return Math.min(5.6, (w * 0.9) / px / this.area.w, (h * 0.84) / px / (this.area.h + 0.6)); }
   frame(t) {
     const { props, base, view } = this;
     props.begin();

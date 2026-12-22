@@ -30,7 +30,10 @@ const homeZoom = () => Math.min((innerWidth * 0.94) / view.px / 21.5, (innerHeig
 /** The distance of the game's usual camera: 27 pixels a tile on a 1080-line screen. */
 const GAME = 0.75;
 function frameCamera() {
-  if (scene instanceof ShowScene) cam = { x: 22, y: 13.25, zoom: scene.fit(view.px, innerWidth - (frozen ? 0 : 200), innerHeight - 60) };
+  if (scene instanceof ShowScene) { // beside the menu on the left, between the two rows of buttons
+    const menu = document.body.classList.contains('bare') ? 0 : 196, zoom = scene.fit(view.px, innerWidth - menu, innerHeight - (menu ? 110 : 0));
+    cam = { x: 22 - menu / 2 / (view.px * zoom), y: 13.15, zoom };
+  }
   else cam = { x: 9, y: 4.5, zoom: homeZoom() };
   if (scene instanceof RaidScene) cam.zoom *= 0.78; else if (scene instanceof DriveScene) { cam.zoom *= 0.8; cam.y = 6; }
   if (opt.zoom !== null) cam.zoom = opt.zoom;
@@ -53,6 +56,8 @@ function draw(t, dt) {
   scene.base.glow();
 }
 const kit = (window.__kit = { ready: false, info: () => ({ ...view.info(), monsters: scene?.monsters || 0 }), view, opt, get scene() { return scene; }, draw, open, set clock(v) { clock = v; }, get clock() { return clock; }, cam: () => cam,
+  /** For tools/show.mjs: one entry of the showroom, frozen at second t. */
+  show(thing, zoom, t) { opt.thing = thing; opt.zoom = zoom; scene.pick(thing); frameCamera(); draw(t, 0); draw(t, 0); clock = t; words(); },
   /** For tools/report.mjs: what one copy of every thing costs. */
   report: () => Object.keys(KIT).map((id) => { const o = KIT[id].build({ cap: 1 }), R = o instanceof RigSet ? Object.values(o.rigs) : [o], t = R.map((r) => r.tri); const out = { id, size: (KIT[id].size || [1, 1]).join(' x '), tri: Math.min(...t) === Math.max(...t) ? `${t[0]}` : `${Math.min(...t)} - ${Math.max(...t)}`, calls: R.length, parts: Math.max(...R.map((r) => r.bones.length)) }; o.dispose(); return out; }),
 });
@@ -115,9 +120,9 @@ canvas.addEventListener('pointerup', () => { drag = null; });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.zoom = Math.min(7, Math.max(0.5, cam.zoom * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
 
 function warm() { draw(clock, 0); view.warm(); }
+document.body.classList.toggle('bare', frozen && q.get('ui') !== '1');
 open();
 if (frozen) {
-  document.body.classList.toggle('bare', q.get('ui') !== '1');
   if (q.get('ui') === '1') buttons();
   draw(opt.t, 0); draw(opt.t, 0);
   clock = opt.t; words();

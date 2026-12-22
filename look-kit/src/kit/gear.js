@@ -7,8 +7,9 @@ export const GUN = paint('#26282c', 0.4, 0.5), GUN_L = paint('#626870', 0.35, 0.
 /** r: how big (0.17 fits an otter's head). */
 export function helmet(m, k = 1) {
   const dark = tone(HELMET, 0.68);
-  m.ball(0, 0, 0, 0.185 * k, 0.15 * k, 0.175 * k, HELMET, { seg: 14, rings: 5, half: true, paintFn: (nx, ny, nz) => (Math.abs(nz) < 0.17 && nx < 0.8 ? STRIPE : ny > 0.42 ? HELMET : dark) });
-  m.cyl(0, 0.002, 0, 0.197 * k, 0.032, 14, tone(HELMET, 0.55), { cap: false });
+  m.ball(0, 0, 0, 0.185 * k, 0.15 * k, 0.175 * k, HELMET, { seg: 11, rings: 4, half: true });
+  m.ball(-0.003 * k, 0, 0, 0.193 * k, 0.168 * k, 0.038 * k, STRIPE, { seg: 8, rings: 4, half: true });
+  m.cyl(0, 0.002, 0, 0.197 * k, 0.032, 11, tone(HELMET, 0.55), { cap: false });
   m.box(0.17 * k, 0.03, 0, 0.09, 0.04, 0.2 * k, dark, { bevel: 0.015 }); // the peak
 }
 export function vest(m) {

@@ -4,11 +4,12 @@
 import { Mesher, paint, tone, shardFaces, addFaces } from './geo.js';
 import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
+import { toadstool } from './crops.js';
 import { rng } from '../core/rng.js';
 
 const SHALE = paint('#3a4250', 0.75), SHALE_L = paint('#566173', 0.7), ORE = paint('#5a4640', 0.8), ORE_HOT = paint('#c9642a', 0.4, 0.55), STONE = paint('#b9bcbd', 0.82), STONE_D = paint('#9ea2a5', 0.82);
 const STEEL = paint('#a9c0dc', 0.28, 0.6), STEEL_D = paint('#7f95b4', 0.32, 0.55), CAP = paint('#ece0c4', 0.75), CAP_B = paint('#b98a5e', 0.8), STEM = paint('#f4eddb', 0.8);
-const POT = paint('#c99a4e', 0.85), POT_D = paint('#a97a38', 0.88), CANE = paint('#a9cf78', 0.65), CANE_D = paint('#6f9a48', 0.7), BAND = paint('#d9773a', 0.7);
+const POT = paint('#c99a4e', 0.85), POT_D = paint('#a97a38', 0.88), CANE = paint('#cdbb66', 0.6), CANE_D = paint('#93903f', 0.65), BAND = paint('#6f9f35', 0.7);
 const BOWL = paint('#8a5a34', 0.7), PLATE = paint('#f2efe6', 0.35), TRAY = paint('#8e2f45', 0.45), GOLD = paint('#e2b13c', 0.35, 0.5);
 const STEW = paint('#a86a35', 0.5), GREEN = paint('#5fae3c', 0.6), CARROT = paint('#ee7d28', 0.5), MEAT = paint('#a44a34', 0.55), BERRY = paint('#c9324a', 0.4), RICE = paint('#f7efd2', 0.7);
 const TIN = paint('#c4ccd2', 0.25, 0.7), LABEL = paint('#c8452f', 0.55), CHEM = paint('#ea6a1f', 0.38, 0.1), CHEM_D = paint('#8f2f14', 0.45, 0.1), POLY = paint('#9a6be0', 0.32), POLY_D = paint('#6a43b0', 0.36), TEALC = paint('#23a79c', 0.4, 0.1);
@@ -38,10 +39,7 @@ const M = {
     for (const s of [-1, 1]) m.box(0, 0.13, s * 0.09, 0.38, 0.085, 0.12, tone(STEEL, 1.1), { bevel: 0.03 });
   },
   mushrooms(m) {
-    for (const [x, z, s, h] of [[-0.1, -0.06, 0.125, 0.13], [0.11, -0.03, 0.11, 0.1], [0, 0.11, 0.12, 0.11], [-0.01, 0.0, 0.085, 0.2]]) {
-      m.cyl(x, h / 2, z, 0.045, h, 6, STEM);
-      m.ball(x, h - 0.01, z, s, s * 0.62, s, CAP, { seg: 9, rings: 3, half: true, paintFn: (nx, ny) => (ny > 0.86 ? CAP_B : CAP) });
-    }
+    for (const [x, z, s, h] of [[-0.1, -0.07, 0.125, 0.08], [0.11, -0.05, 0.11, 0.07], [0.01, 0.11, 0.125, 0.08]]) toadstool(m, x, 0, z, s, h, 3, 9);
   },
   potato(m) {
     for (const [x, z, y, a, s] of [[-0.1, 0.06, 0.07, 0.4, 1], [0.1, 0.08, 0.065, -0.5, 0.92], [0.0, -0.1, 0.07, 1.4, 1.04], [0.01, 0.02, 0.17, 0.2, 0.85]]) m.at(x, y, z, a, () => m.ball(0, 0, 0, 0.125 * s, 0.075 * s, 0.09 * s, POT, { seg: 9, rings: 5, paintFn: (nx, ny) => (ny < -0.1 ? POT_D : POT) }));

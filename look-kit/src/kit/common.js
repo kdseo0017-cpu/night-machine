@@ -24,16 +24,16 @@ export const frac = (v) => v - Math.floor(v);
  * The status lamp every device carries: glow channel 1, colour in tint 1. It says the same thing on every device:
  *   green steady = working, warm dim = idle, red slow pulse = no power, amber blink = damaged
  */
-export function lampOn(m, x, y, z, r = 0.075) {
+export function lampOn(m, x, y, z, r = 0.085) {
   m.cyl(x, y + 0.012, z, r + 0.03, 0.03, 10, P.black);
   m.ball(x, y + 0.026, z, r, r * 0.8, r, { c: [1, 1, 1], r: 0.3, m: 0, g: 1, t: 1 }, { seg: 10, rings: 3, half: true });
 }
 export function setLamp(r, s, t) {
   const mode = s.mode || 'idle', id = (s.x || 0) * 0.37 + (s.z || 0) * 0.61;
-  if (mode === 'nopower') { const k = 0.55 + 0.45 * Math.sin(t * 3 + id); r.tint(1, 1, 0.1, 0.06).glow(1, 3.4 * k); }
-  else if (s.hurt) r.tint(1, 1, 0.52, 0.07).glow(1, frac(t * 1.1 + id) < 0.55 ? 3 : 0.25);
-  else if (mode === 'work') r.tint(1, 0.22, 1, 0.38).glow(1, 1.9);
-  else r.tint(1, 1, 0.75, 0.45).glow(1, 0.55);
+  if (mode === 'nopower') { const k = 0.55 + 0.45 * Math.sin(t * 3 + id); r.tint(1, 1, 0.025, 0.015).glow(1, 1.9 * k); }
+  else if (s.hurt) r.tint(1, 1, 0.36, 0.015).glow(1, frac(t * 1.1 + id) < 0.55 ? 1.7 : 0.1);
+  else if (mode === 'work') r.tint(1, 0.04, 1, 0.16).glow(1, 0.85);
+  else r.tint(1, 1, 0.68, 0.32).glow(1, 0.3);
 }
 /** How alive a device is: 1 working, 0 standing. */
 export const running = (s) => ((s.mode || 'idle') === 'work' ? 1 : 0);

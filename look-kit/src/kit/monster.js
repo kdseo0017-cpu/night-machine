@@ -88,7 +88,7 @@ function body(V) {
     if (ny < -0.15) return UNDER;
     if (!f.roof) return ny > 0.45 ? MID : SIDE;
     const u = r();
-    return tone(u < 0.28 ? BROWN : u < 0.6 ? MID : TOP, 0.85 + r() * 0.4);
+    return tone(u < 0.14 ? BROWN : u < 0.5 ? MID : TOP, 0.92 + r() * 0.2);
   };
   m.part('body', 0, 0.12, 0, () => {});
   V.slabs.forEach((S, i) => m.part(`s${i}`, S[0], S[6] * 0.6, S[1], () => {
@@ -110,9 +110,9 @@ function body(V) {
   m.part('eyes', 0, 0.12, 0, () => { for (const [x, z, s] of V.eyes) m.ball(x, roofAt(x, z) + 0.012, z, 0.048 * s, 0.03, 0.034 * s, EYE, { seg: 4, rings: 2, smooth: false }); }, 's0');
   // the claws: an upper piece up to a knee, then a blade hooked down to a point on the ground
   V.claws.forEach(([x, z, dir, len, w], i) => {
-    const c = Math.cos(dir), s = Math.sin(dir), L = 0.235 * len, side = i % 2 ? 1 : -1;
+    const c = Math.cos(dir), s = Math.sin(dir), L = 0.262 * len, side = i % 2 ? 1 : -1;
     const at = (a, y, b) => [x + c * a - s * b, y, z + s * a + c * b]; // a = out, b = across
-    const root = [at(0, 0.09, -0.07 * w), at(0, 0.09, 0.07 * w), at(-0.02, 0.24, 0)], knee = [at(L * 0.62, KNEE, -0.05 * w), at(L * 0.66, KNEE, 0.05 * w), at(L * 0.6, KNEE + 0.12, 0.01 * side)], tip = at(L * 1.28, 0.0, 0.07 * side * w);
+    const root = [at(0, 0.09, -0.085 * w), at(0, 0.09, 0.085 * w), at(-0.02, 0.26, 0)], knee = [at(L * 0.6, KNEE, -0.066 * w), at(L * 0.64, KNEE, 0.066 * w), at(L * 0.58, KNEE + 0.14, 0.01 * side)], tip = at(L * 1.36, 0.0, 0.09 * side * w);
     const q = (nx, ny, nz, f) => (f.glint ? GLINT : ny > 0.35 ? TOP : ny > -0.2 ? MID : UNDER);
     m.part(`u${i}`, x, 0.17, z, () => { const F = []; for (let k = 0; k < 3; k++) { const j = (k + 1) % 3; F.push([root[k], root[j], knee[j], knee[k]]); } addFaces(m, F, null, { paintFn: q }); }, 'body');
     m.part(`l${i}`, knee[2][0], KNEE + 0.05, knee[2][2], () => { const F = [knee.slice()]; for (let k = 0; k < 3; k++) { const j = (k + 1) % 3, f = [knee[k], knee[j], tip]; f.glint = k === 1; F.push(f); } addFaces(m, F, null, { paintFn: q }); }, `u${i}`);

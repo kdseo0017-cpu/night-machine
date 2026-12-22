@@ -112,6 +112,8 @@ export class View {
     const offset = f.offset || { x: 0, y: 0 }, dir = f.dir || { x: 0, y: -1 };
     if (f.ground !== false) {
       this.ground.sync({ ground: { theme: 'waste', life: f.life ?? 1 }, machine: { dir, offset }, camera: f.camera }, f.bounds || { x0: 0, x1: 0, z0: 0, z1: 0 }, this.half);
+      const tufts = (this.tufts ||= {}); if (!tufts.o || !tufts.o.parent) tufts.o = this.scene.getObjectByName('wasteLife'); // stones and grass cast shadows only while the sun is up
+      if (tufts.o) tufts.o.castShadow = !!f.tier.sun;
       if (!shared.uRelief.value) shared.uRelief.value = makeRelief(this.renderer, this.quality === 'low' ? 512 : 1024);
       shared.uReliefK.value.set(offset.x, offset.y, 1, 0.9);
       this.ground.sink(-(f.lift || 0));

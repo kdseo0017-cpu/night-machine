@@ -63,13 +63,13 @@ function tier2() {
   m.cyl(0, 0.45, 0, 1.02, 0.8, 28, P.iron, { top: P.steelD });
   m.cyl(0, 0.87, 0, 1.07, 0.1, 28, P.steelL, { bevel: 0.03, top: P.steel });
   gauge(m, 0.97, 0.925);
-  // the core is open: a white heart inside, a turbine ring of eight blades turning over the fire
-  m.cyl(0, 0.9, 0, 0.84, 0.02, 28, GEN, { bevel: 0 });
-  m.cyl(0, 0.906, 0, 0.6, 0.02, 24, HOT, { bevel: 0 });
+  // the core is open: a white heart inside, a turbine ring of six blades turning over the fire
+  m.cyl(0, 0.915, 0, 0.84, 0.02, 28, GEN, { bevel: 0 });
+  m.cyl(0, 0.921, 0, 0.56, 0.02, 24, HOT, { bevel: 0 });
   m.cyl(0, 0.99, 0, 0.36, 0.16, 20, P.steelL, { bevel: 0.04 });
   m.cyl(0, 1.072, 0, 0.27, 0.02, 18, WHITE, { bevel: 0 });
   for (const a of [0, Math.PI / 2]) m.at(0, 1.1, 0, a, () => m.box(0, 0, 0, 0.62, 0.05, 0.08, P.steelD, { bevel: 0.02 }));
-  m.part('turbine', 0, 0.96, 0, () => { for (let i = 0; i < 8; i++) m.at(0, 0, 0, (i / 8) * TAU, () => m.at(0.6, 0.965, 0, 0.35, () => m.box(0, 0, 0, 0.46, 0.05, 0.13, P.steelD, { bevel: 0.02, top: P.steel, bottom: true }), 0.35)); });
+  m.part('turbine', 0, 0.96, 0, () => { for (let i = 0; i < 6; i++) m.at(0, 0, 0, (i / 6) * TAU, () => m.at(0.6, 0.975, 0, 0.35, () => m.box(0, 0, 0, 0.46, 0.05, 0.15, P.steelD, { bevel: 0.02, top: P.steel, bottom: true }), 0.35)); });
   for (const y of [0.22, 0.45, 0.66]) m.cyl(0, y, 0, 1.03, 0.055, 28, glowPaint('#ffa04a', 2.6, 2), { cap: false });
   hurtPart(m, 0.98);
   return m;

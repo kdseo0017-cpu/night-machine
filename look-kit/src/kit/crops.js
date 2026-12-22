@@ -6,26 +6,29 @@ import { Rig } from './rig.js';
 import { P, lampOn, setLamp, powered, blot, lerp, clamp01, shard, smooth } from './common.js';
 import { rng } from '../core/rng.js';
 
-const LOG = paint('#6b4a30', 0.9), MOSS = paint('#4d5a34', 0.95), CAP = paint('#efe2c6', 0.7), CAP_B = paint('#b7774a', 0.8), STEM = paint('#f7f0de', 0.8), THREAD = paint('#d8d0bd', 0.9);
+const LOG = paint('#3f3128', 0.95), MOSS = paint('#3f4a2c', 0.95), CORAL = paint('#d2553a', 0.55), RIM = paint('#f3e3c4', 0.75), STEM = paint('#f7f0de', 0.8), THREAD = paint('#d8d0bd', 0.9);
 const tray = (m, side, top, fill, h = 0.13) => {
   m.box(0, h / 2, 0, 0.92, h, 0.92, side, { top });
   m.box(0, h - 0.005, 0, 0.78, 0.03, 0.78, fill, { bevel: 0 });
 };
-const CAPS = [[-0.2, -0.2, 1], [0.19, -0.23, 0.82], [0.02, 0.02, 1.12], [-0.24, 0.17, 0.8], [0.23, 0.17, 1], [-0.02, 0.28, 0.72], [0.02, -0.3, 0.6]];
+const CAPS = [[-0.19, -0.2, 1.05], [0.2, -0.22, 0.86], [0.03, 0.03, 1.2], [-0.24, 0.17, 0.84], [0.24, 0.18, 1.02], [-0.02, 0.31, 0.7]];
 /** Size of cap i at growth g: they come one after another. */
 const capAt = (g, i) => { const k = clamp01((g - i * 0.035) / 0.8); return k <= 0 ? 0 : 0.16 + 0.84 * smooth(k); };
+/** One mushroom: a round coral cap with a pale rim and pale dots, on a stout stem. Used by the tile and by the goods. */
+export function toadstool(m, x, y, z, R, h, dots = 4, seg = 10) {
+  m.cyl(x, y + h / 2, z, R * 0.36, h, 7, STEM, { bevel: 0 });
+  m.cyl(x, y + h, z, R * 1.02, R * 0.2, seg, RIM, { bevel: R * 0.06 });
+  m.ball(x, y + h + R * 0.06, z, R * 0.97, R * 0.68, R * 0.97, CORAL, { seg, rings: 4, half: true });
+  for (let i = 0; i < dots; i++) { const a = i * 2.3 + x * 9 + 0.5, d = i ? 0.56 : 0.12, k = i ? 0.17 : 0.24; m.cyl(x + Math.cos(a) * R * d, y + h + R * (0.06 + 0.68 * Math.sqrt(1 - d * d)) - R * 0.02, z + Math.sin(a) * R * d, R * k, R * 0.1, 6, RIM, { bevel: R * 0.03 }); }
+}
 export const mushroom = {
   id: 'mushroom', size: [1, 1],
   build({ cap = 24 } = {}) {
     const m = new Mesher();
     tray(m, P.woodD, P.wood, LOG, 0.1);
-    m.part('threads', 0, 0, 0, () => { for (const [x, z, s, i] of [[-0.18, -0.16, 0.15, 1], [0.2, 0.1, 0.17, 2], [-0.12, 0.22, 0.12, 3], [0.16, -0.22, 0.1, 4]]) blot(m, x, 0.114, z, s, s * 0.8, i, THREAD); });
-    CAPS.forEach(([x, z, s], i) => m.part(`c${i}`, x, 0.1, z, () => {
-      const R = 0.155 * s;
-      m.cyl(x, 0.17, z, 0.05 * s, 0.15, 7, STEM);
-      m.lathe(x, 0.23, z, [[0.001, -0.015], [R * 0.95, -0.02], [R, 0.015], [R * 0.86, 0.06 * s], [R * 0.5, 0.095 * s], [0.001, 0.108 * s]], 11, CAP, { paintFn: (k) => (k >= 4 ? CAP_B : k >= 3 ? tone(CAP, 0.96) : CAP) });
-    }));
-    m.part('hurt', 0, 0, 0, () => { blot(m, 0.12, 0.118, 0.12, 0.3, 0.26, 4); m.at(0.46, 0.08, 0.1, 0.12, () => m.box(0, 0, 0, 0.09, 0.09, 0.5, P.wood, { bevel: 0.02, bottom: true }), 0, 0.4); shard(m, 0.1, 0.1, 0.2, 0.08, 5, CAP); shard(m, 0.24, 0.1, 0.05, 0.06, 6, CAP_B); });
+    m.part('threads', 0, 0, 0, () => { for (const [x, z, s, i] of [[-0.18, -0.16, 0.13, 1], [0.2, 0.1, 0.15, 2], [-0.12, 0.22, 0.1, 3], [0.16, -0.22, 0.09, 4]]) blot(m, x, 0.114, z, s, s * 0.8, i, THREAD); });
+    CAPS.forEach(([x, z, s], i) => m.part(`c${i}`, x, 0.1, z, () => toadstool(m, x, 0.1, z, 0.16 * s, 0.09 + 0.05 * s, 4)));
+    m.part('hurt', 0, 0, 0, () => { blot(m, 0.12, 0.118, 0.12, 0.3, 0.26, 4); m.at(0.46, 0.08, 0.1, 0.12, () => m.box(0, 0, 0, 0.09, 0.09, 0.5, P.wood, { bevel: 0.02, bottom: true }), 0, 0.4); shard(m, 0.1, 0.1, 0.2, 0.08, 5, CORAL); shard(m, 0.24, 0.1, 0.05, 0.06, 6, RIM); });
     return new Rig('mushroom', m, { cap });
   },
   pose(o, s) {
@@ -60,8 +63,8 @@ export const potato = {
     // the grow light along the back
     for (const s of [-1, 1]) m.box(s * 0.42, 0.42, -0.42, 0.07, 0.6, 0.08, P.steelD, { bevel: 0.02 });
     m.box(0, 0.74, -0.42, 0.92, 0.08, 0.13, P.steel, { bevel: 0.025 });
-    m.box(-0.05, 0.785, -0.42, 0.68, 0.02, 0.07, glowPaint('#ff86dc', 2.4, 2), { bevel: 0 });
-    m.box(0, 0.69, -0.36, 0.74, 0.03, 0.05, glowPaint('#ff86dc', 2.4, 2), { bevel: 0 });
+    m.box(-0.05, 0.785, -0.42, 0.68, 0.02, 0.07, glowPaint('#ff4fc4', 1.25, 2), { bevel: 0 });
+    m.box(0, 0.69, -0.36, 0.74, 0.03, 0.05, glowPaint('#ff4fc4', 1.25, 2), { bevel: 0 });
     lampOn(m, 0.39, 0.78, -0.42, 0.045);
     m.part('hurt', 0, 0, 0, () => { blot(m, 0.15, 0.33, 0.1, 0.26, 0.24, 4, P.black); m.at(-0.3, 0.8, -0.38, 0.5, () => m.box(0, 0, 0, 0.3, 0.04, 0.12, P.steel, { bevel: 0.01, bottom: true }), 0.4, 0.3); });
     return new Rig('potato', m, { cap, glows: 2, tints: 3 });
@@ -78,24 +81,26 @@ export const potato = {
   states: [{ grow: 0.05 }, { grow: 0.36 }, { grow: 0.68 }, { grow: 1 }, { grow: 1, mode: 'nopower' }, { grow: 1, hurt: 1 }],
 };
 
-const CANE = paint('#a8d070', 0.6), CANE_D = paint('#6fa045', 0.65), TIP = paint('#d5ec9c', 0.6), TUB = paint('#57707e', 0.6, 0.1);
-const CANES = [[-0.24, -0.22, 1], [0.02, -0.26, 0.9], [0.25, -0.2, 1.05], [-0.26, 0.05, 0.92], [0.0, 0.02, 1.1], [0.26, 0.07, 0.95], [-0.2, 0.28, 1], [0.05, 0.28, 0.88], [0.27, 0.3, 1]];
+const CANE = paint('#c3b265', 0.6), CANE_D = paint('#8d8a43', 0.65), CUT = paint('#f1e3b4', 0.7), BLADE = paint('#a5cf4e', 0.58), BLADE_D = paint('#7fae3c', 0.62), TUB = paint('#57707e', 0.6, 0.1);
+const CANES = [[-0.22, -0.2, 1], [0.21, -0.22, 0.92], [0.0, 0.02, 1.12], [-0.22, 0.22, 0.95], [0.22, 0.2, 1.04]];
 export const fiberwood = {
   id: 'fiberwood', size: [1, 1],
   build({ cap = 8 } = {}) {
     const m = new Mesher();
     tray(m, TUB, tone(TUB, 1.3), MOSS, 0.2);
     CANES.forEach(([x, z, s], i) => m.part(`k${i}`, x, 0.19, z, () => {
-      // stout ringed canes with a tuft of three blades on top
-      for (let q = 0; q < 3; q++) m.cyl(x, 0.19 + (q + 0.5) * 0.2 * s, z, 0.052 - q * 0.004, 0.19 * s, 7, q % 2 ? CANE_D : CANE, { bevel: 0.012 });
-      for (let b = 0; b < 3; b++) m.at(x, 0.19 + 0.62 * s, z, b * 2.094 + i, () => { m.tri([0, 0.02, -0.04], [0, 0.02, 0.04], [0.19, -0.02, 0], TIP); m.tri([0, 0.0, 0.04], [0, 0.0, -0.04], [0.19, -0.03, 0], CANE_D); });
+      // a stout ringed cane, cut flat at the top, with a collar of four broad round leaves under the cut
+      const H = 0.62 * s, y0 = 0.19;
+      for (let q = 0; q < 3; q++) m.cyl(x, y0 + ((q + 0.5) * H) / 3, z, 0.085 - q * 0.006, H / 3 - 0.012, 8, q % 2 ? CANE_D : CANE, { bevel: 0.016, top: CANE });
+      m.cyl(x, y0 + H + 0.002, z, 0.055, 0.016, 8, CUT, { bevel: 0 });
+      for (let b = 0; b < 4; b++) { const a = b * 1.571 + i * 0.7; m.at(x + Math.cos(a) * 0.145, y0 + H - 0.075 - (b % 2) * 0.05, z + Math.sin(a) * 0.145, -a, () => m.ball(0, 0, 0, 0.115 * s, 0.03, 0.066 * s, b % 2 ? BLADE_D : BLADE, { seg: 8, rings: 3 }), 0, -0.28); }
     }));
-    m.part('hurt', 0, 0, 0, () => { blot(m, -0.05, 0.215, 0.1, 0.3, 0.26, 7); for (const [z, a] of [[0.1, 0.4], [0.25, -0.2]]) m.at(-0.05, 0.27, z, a, () => m.cyl(0, 0, 0, 0.045, 0.56, 7, CANE_D, { axis: 'x' })); });
+    m.part('hurt', 0, 0, 0, () => { blot(m, -0.05, 0.215, 0.1, 0.3, 0.26, 7); for (const [z, a] of [[0.05, 0.5], [0.24, -0.25]]) m.at(-0.02, 0.28, z, a, () => { m.cyl(0, 0, 0, 0.07, 0.56, 8, CANE_D, { axis: 'x' }); m.cyl(0.285, 0, 0, 0.05, 0.012, 8, CUT, { axis: 'x', bevel: 0 }); }); });
     return new Rig('fiberwood', m, { cap });
   },
   pose(o, s, t) {
     const r = o.put(s), g = s.grow ?? 1;
-    CANES.forEach((_, i) => { const k = 0.12 + 0.88 * smooth(g * 1.2 - i * 0.025), w = 0.6 + 0.4 * k; r.size(`k${i}`, w, s.hurt && i > 2 && i < 8 ? 0.12 : k, w).turn(`k${i}`, Math.sin(t * 1.1 + i) * 0.035, 0, Math.cos(t * 0.9 + i * 1.7) * 0.035); });
+    CANES.forEach((_, i) => { const k = 0.2 + 0.8 * smooth(g * 1.2 - i * 0.04), w = 0.34 + 0.66 * k; r.size(`k${i}`, w, s.hurt && i > 1 ? 0.14 : k, w).turn(`k${i}`, Math.sin(t * 1.1 + i) * 0.04, 0, Math.cos(t * 0.9 + i * 1.7) * 0.04); });
     r.show('hurt', !!s.hurt).done();
   },
   states: [{ grow: 0 }, { grow: 1 / 3 }, { grow: 2 / 3 }, { grow: 1 }, { grow: 1, hurt: 1 }],
