@@ -126,7 +126,7 @@ export class Stage implements Painter {
   // ---- the picture
 
   draw(session: Session, _signs: unknown, real: number): void {
-    this.moveEffects(session, real);
+    this.moveEffects(session, Math.min(0.1, real));
     const board = session.board();
     const { ctx, canvas } = this;
     const { camera, gloom } = this.show;

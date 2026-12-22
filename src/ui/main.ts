@@ -544,7 +544,7 @@ function step(real: number, now: number, blind = false): void {
   drawn.unseen += real;
   if (now - drawn.at >= rare) {
     const signs = signsOf(session.board(), controls);
-    painter.draw(session, signs, Math.min(0.1, drawn.unseen));
+    painter.draw(session, signs, drawn.unseen);
     overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
     hud.single(overlay.arrowBelowText);
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
