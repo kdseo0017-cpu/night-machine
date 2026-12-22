@@ -97,7 +97,21 @@ Screen:
 - **The second module comes at a price.** Each further module raises the fuel for driving by half, so the dark era takes 750 shale instead of 500. Joined before the first dark era it cost every bot its run. Its walls take about 250 stone, more than the collector's limit of 100 lets aboard. Should the screen warn about the fuel before the steel is paid?
 - **Food around days 3 and 4.** Mushrooms take 72 hours, so the first meals are ready when the 15 preserved ones are nearly gone. It is enough, but a player who marks no more tiles sees the warning. Is that the pressure wanted?
 
-BOTS
+**Bots** (seeds 1 to 100 to the end of day 11, seeds 1 to 20 to the end of day 25; `npm run selfplay -- 100 sensible,noCook,noShale,overwork 1 days=11`):
+
+| | sensible | never cooks | never digs shale | overworks everybody |
+| --- | --- | --- | --- | --- |
+| Lives through the first dark era | 100 % | 100 % | 0 % (swallowed on day 9) | 99 % |
+| Nothing to do in working hours (build 1: 54-70 %) | 43 % | 47 % | 41 % | 35 % |
+| Hunger gauge, mean | 59 | 53 | 59 | 57 |
+| Exhaustion, mean / worst | 0 / 0 % | 0 / 0 % | 0 / 0 % | 34 / 86 % |
+| Mood, mean | 61 | 55 | 62 | 57 |
+| At the first warning: food / fuel | 3.2 days / 50 h | 1.7 days / 50 h | 3.5 days / 10 h | 3.3 days / 50 h |
+| Second module joined | day 11, 100 % | day 11, 100 % | never | day 11, 99 % |
+| Alive after day 25 | 16 of 20 | 16 of 20 | 0 of 20 | 3 of 20 |
+| Module closed with walls, 25-day games | day 12, 100 % | day 12, 100 % | never | day 17, 55 % |
+
+The bots join the module only after the first dark era (see "To ask"). In the 25-day games, leaving out the bot without shale, 20 of the 25 losses were raids between days 16 and 25 in which every otter went down; the other five were overworked runs swallowed by the second dark era.
 
 ## Build 1: dig, hold out, run (2026-12-22)
 

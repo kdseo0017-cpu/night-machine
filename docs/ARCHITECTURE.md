@@ -72,7 +72,7 @@ Some data is only a function of the state, costly to recompute and needed often:
 
 ## The screen (`src/ui`)
 - `session.ts` is the only place that steps the world: it turns real time into ticks, sends and records the player's commands, or plays a record back. It also sets normal speed and the one automatic pause, and makes a save: the world and its whole command log, so a continued run still gives a full record. Everything else reads.
-- `saves.ts` holds the slots in the browser's storage: one for the player, three that dawns fill in turn, one for the warning before a dark era.
+- `saves.ts` holds the slots in the browser's storage: one for the player, three that dawns fill in turn, one for the warning before a dark era, one for the way to the title.
 - `stage.ts` draws the lit world (ground, floor and walls are kept as finished pictures and only copied), multiplies the light map over it (`rays.ts`, `lamps.ts`), then adds what shines by itself (`fx.ts`). Light, shake, particles and sound are looks only; they never reach the simulation. `Math.random` is allowed here for that reason.
 - `looks.ts` is the manifest from content ids to shapes and colours, and to what a thing shows by itself: a glow, and what each item looks like. There are no image or sound files: `art.ts` draws and `sound.ts` synthesizes everything.
 - `controls.ts` holds the tool in hand; `overlay.ts` draws previews and signs; `hud.ts` fills the panels, `panels.ts` the table of work and the stock targets, `notes.ts` the notices; `words.ts` turns a thing, an otter or a time into text and HTML; `i18n.ts` has every text in English and Korean.
