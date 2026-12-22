@@ -60,6 +60,43 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   `outOfBounds`). A command that is not an object, or whose `type` is not a known command, is rejected as
   `unknown command`. Extra fields are ignored.
 
+## Build 2: the otters' day (2026-12-22)
+
+Built from `docs/design/` (parts marked Build 2) and the director's decisions up to addendum 10. No number of the design documents was changed.
+
+### Claude's choices (built this way, not approved yet)
+
+Stock targets:
+- **B2-R1 Starting targets.** Steel 150, fine meal 6, simple meal 3. The number goes up to 999 for steel and 99 for meals.
+- **B2-R2 What is not a target.** The limit for raw mushrooms (8 per otter) and the collector's limit for stone are limits of their own, without the 80% line. The design has the first; the second is from build 1.
+- **B2-R3 A tray for each kind.** Every kind of goods a machine makes has its tray to itself. Before, a few leftover pieces of ore in a drill set to shale counted as part of a full tray, and otters carried every single piece of shale away.
+
+Base:
+- **B2-R4 Start places** of the stove, the freezer rack and the four mushroom tiles; the second start has food as well.
+- **B2-R5 No beds for sale.** No document gives a price, so the three beds of the start can only be moved. Moving beds or the stove behind walls and a door is how a bedroom or a kitchen is made.
+- **B2-R6 Edge tiles.** Furniture and mushroom tiles do not go on the edge of a module, where walls and firing steps belong.
+- **B2-R7 The stove has no health.** The design gives it 150, but nothing in this build strikes machines, so the drill and the smelter have none either.
+- **B2-R8 A second module** is noticed by monsters 2 tiles further out while it lies open. The rows ahead of the wider machine become free of rocks when the anchor folds, never while it stands.
+
+Otters:
+- **B2-R9 A meal cut short** stays on the otter's tile. So does what a cook had in its paws.
+- **B2-R10 The warning wakes** ordinary sleepers, not those on rest cure.
+- **B2-R11 Walls in a raid.** An otter leaves its other work at once for a broken outer wall. Dents are mended in a raid without an order.
+- **B2-R12 A starving cook** with nothing but fallback food finishes its dish first, and eats that.
+- **B2-R13 Short errands.** What an otter does on its way reaches 2 tiles from the end of its trip.
+- **B2-R14 Fuel in the dark.** Single pieces are taken from a running drill's tray only once the dark is here.
+
+Screen:
+- **B2-R15 Windows.** Table of work, stock targets, options and saves stop the clock while they are open; a panel beside the base does not. The bar for building has four drawers. Food stands in the top bar with the days it lasts, and leaves it during a fight on a narrow screen. Notices are small closable chips under the otters.
+- **B2-R16 Saves.** Three slots that dawns fill in turn, one written at the two-hour warning, and one of the player's own. "Continue" opens the newest. A run that is lost offers its last save and the one from before the dark.
+- **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns.
+
+**To ask:**
+- **The second module comes at a price.** Each further module raises the fuel for driving by half, so the dark era takes 750 shale instead of 500. Joined before the first dark era it cost every bot its run. Its walls take about 250 stone, more than the collector's limit of 100 lets aboard. Should the screen warn about the fuel before the steel is paid?
+- **Food around days 3 and 4.** Mushrooms take 72 hours, so the first meals are ready when the 15 preserved ones are nearly gone. It is enough, but a player who marks no more tiles sees the warning. Is that the pressure wanted?
+
+BOTS
+
 ## Build 1: dig, hold out, run (2026-12-22)
 
 Built from the director's decisions of 2026-12-22 up to addendum 7. Where this list and "First playable" below differ, this one is what the code does (no generator upgrades, no materials for a won raid, prices in goods).
@@ -69,7 +106,7 @@ Built from the director's decisions of 2026-12-22 up to addendum 7. Where this l
 Time and start:
 - **B1-R1 The first day.** A run starts on day 1 at 7:00. Dark begins at midnight, at the start of day 9. The first raid comes at a random hour of day 2.
 - **B1-R2 The alarm and the speed.** The alarm sets 1x once, when it sounds, and so does the first strike of a raid. A pause stays a pause, and a player who speeds up again is left alone. The same goes for the warning, the low-fuel warning, the notice before the light, the light, and every start of a stop in the dark (`docs/design/raids-screen.md`, 1.6).
-- **B1-R3 The last two hours.** Between the warning and the dark, otters are awake and work, whatever the hour.
+- **B1-R3 The last two hours.** Between the warning and the dark, otters are awake and work, whatever the hour. *(Build 2: until the machine departs; on the move they sleep, `docs/design/otters-day.md`, 5.10.)*
 - **B1-R4 The second start.** A finished base with 380 shale, 25 steel, 8 turrets and a mortar, signal 125, on day 8 at 7:00.
 - **B1-R5 Start places.** Beds stand side by side so that machines find room. An otter without a bed sleeps where it stands.
 
@@ -98,7 +135,7 @@ Raids and the dark:
 - **B1-R20 Quiet times.** A raid that would fall into the quiet time comes at a random hour of the day after it. A raid that the dark cuts off does not make the next one harder, but an otter down or a turret lost still makes it easier (1.2.4). A raid with no room on its side takes another side.
 - **B1-R21 Monsters at dark.** They are gone from the simulation at once and do nothing more; the screen lets them fade for up to 3 s.
 - **B1-R22 The low-fuel warning** comes back only after fuel was 2 hours above what is needed. Shale being carried counts.
-- **B1-R23 Save slot.** It stays after a loss, and the result screen offers to load it, with day and hour, when it belongs to the lost run (same start, seed and orders up to then). "To the title" saves first, but not a run that is over. A new game asks once when there is a saved one, and then takes its place at its first save.
+- **B1-R23 Save slot.** *(Build 2 has five slots, see B2-R16.)* It stays after a loss, and the result screen offers to load it, with day and hour, when it belongs to the lost run (same start, seed and orders up to then). "To the title" saves first, but not a run that is over. A new game asks once when there is a saved one, and then takes its place at its first save.
   - One more save is made at the two-hour warning, in a place of its own *[Claude, for testing]*. After a loss both are offered, each with day and hour, because the save of a dawn in the dark may already be lost.
   - A machine that stands in the dark is saved neither at dawn nor on the way to the title while there is an older save; on the way to the title the save of the warning takes its place when that is newer. The save button still saves any moment.
   - A loaded game starts paused. The game also waits while the options are open.

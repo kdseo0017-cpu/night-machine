@@ -141,7 +141,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
    *Changed from build 1, where it runs by itself: the director later decided that smelting is crafting, that skill makes it faster and that it has its place in the work table. None of that means anything without an otter at it. The old game had no smelter.*
 2. `[tuned]` At speed 1.0 it makes **10 steel from 20 ore per game hour** *[for testing]*, in steps of 2 ore → 1 steel (3 s). Input tray 40 ore, output 50 steel, as in build 1. Skill changes the pace, never the amount.
    *Changed from build 1: twice its pace, because it now costs an otter's time. Steel for one basic turret then takes 4 hours of digging and 2 of smelting. An otter at level 0 still makes the 5 per hour of build 1.*
-3. The place is offered when it is switched on, has power (2.5), has room, and tray plus reachable ore come to at least 2. There is no order and no limit: ore has no other use, and smelting always makes room (4 volume become 1).
+3. The place is offered when it is switched on, has power (2.5), has room, and tray plus reachable ore come to at least 2. ~~There is no order and no limit.~~ *Replaced in build 2 (director, 2026-12-22, addendum 10): steel has one stock target for the whole base, 150 at the start [Claude, for testing], with a "no limit" switch; see `otters-day.md`, 12.10.*
 
 Price 30 steel, 1 × 2 tiles, as in build 1.
 

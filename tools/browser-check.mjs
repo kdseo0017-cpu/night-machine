@@ -605,7 +605,9 @@ await press('#pause');
 if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await tool('repairAll');
 await playOn('repairs done or waiting', (x) => x.state.battle.jobs.length === 0, 60);
 
-// A chase: 40 monsters behind a moving machine, at full frame rate.
+// A chase: 40 monsters behind a moving machine, at full frame rate. From the start of the day: no raid comes shortly
+// before the dark.
+await open('#startLast');
 await speed(1);
 await press('#drive');
 await until('the machine moves', (x) => x.state.battle.travel.phase === 'moving', 12);

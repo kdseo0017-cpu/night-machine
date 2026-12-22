@@ -283,9 +283,11 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 12.9 One otter per stove, one piece at a time. It reserves the ingredients, fetches them all, then cooks. It takes the least fresh first, then the nearest. The dish falls at its feet, fully fresh. Cooking never fails. (old)
 
-12.10 **Targets.** One number per dish for the whole base, 0 to 30, changed by 1. Default: fine 6, simple 3. (old)
+12.10 **Targets.** One number per dish for the whole base. Default: fine 6, simple 3. (old)
 
-12.11 Dishes are looked at in the order fine → simple. The first one whose count (racks, floor, hands and dishes in work) is below its target and whose ingredients are all there is made. Lowering a target does not stop a dish in work. (old)
+  *Build 2 (director, 2026-12-22, addendum 10): meals follow the common rule for stock targets. Each product has one target for the whole base; work stops at it and starts again below 80% of it, or at once when it is raised above the stock; a "no limit" switch stands beside the number. The number runs from 0 to 99 [Claude, for testing]. The old limit of 30 and the one-by-one refill are gone.*
+
+12.11 Dishes are looked at in the order fine → simple. The first one whose count (racks, floor, hands and dishes in work) is wanted by its target (12.10) and whose ingredients are all there is made. Lowering a target does not stop a dish in work. (old)
 
 12.12 **When food is short, only simple meals.** While all food on hand lasts less than 2 days (15.1), the stove makes simple meals only, until fine and simple meals together reach the two targets added up. The stove says why. (tuned)
 
