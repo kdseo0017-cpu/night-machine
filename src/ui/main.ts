@@ -4,7 +4,7 @@ import { byId, Hud } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
-import { Measure } from './measure';
+import { busyNight, Measure } from './measure';
 import { Overlay } from './overlay';
 import type { Painter, PainterKind, Quality, Seen } from './painter';
 import type { StartId } from '../config';
@@ -588,6 +588,7 @@ requestAnimationFrame(frame);
           rare = ms;
         },
         pictures: () => drawn.count,
+        busyNight,
         film: (real: number, blind = false) => {
           filming = true;
           step(real, performance.now(), blind);
