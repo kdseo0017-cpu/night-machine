@@ -384,6 +384,7 @@ export class Hud {
     const aiming = Object.values(b.aiming);
     const firing = aiming.filter((a) => a.onSince >= 0).length;
     show(byId('firingBox'), b.raid !== null && b.leverDown);
+    flag(byId('bar'), 'fight', b.raid !== null && b.leverDown);
     put(byId('turretsOn'), `${firing} / ${aiming.length}`);
     flag(byId('firingBox'), 'short', firing < aiming.length);
 

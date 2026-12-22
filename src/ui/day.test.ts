@@ -1,0 +1,201 @@
+/** What can be checked of the otters' day without a browser: panels, alarms, crop and module tools, save slots. */
+import { describe, expect, it } from 'vitest';
+import { battleConfig, COLUMNS } from '../config';
+import type { GameEvent } from '../sim/types';
+import { escape } from './bits';
+import { Controls } from './controls';
+import { setLang, t, TEXTS } from './i18n';
+import { DRAWERS } from './looks';
+import { Notes } from './notes';
+import { needMark, needsHtml, tableHtml, targetHtml } from './panels';
+import { Saves } from './saves';
+import { Session } from './session';
+
+const B = battleConfig.battle;
+
+/** A browser's storage, or one that refuses. */
+function storage(refuses = false) {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (refuses) throw new Error('full');
+      data.set(key, value);
+    },
+    removeItem: (key: string) => void data.delete(key),
+  };
+}
+
+const game = (): Session => {
+  setLang('en');
+  return new Session({ seed: 8, start: 'beginning' });
+};
+
+describe('panels of the day', () => {
+  it('words every column, mood, memory and switch', () => {
+    const { mood } = B.day;
+    const keys = [
+      ...COLUMNS.map((c) => `column.${c}`),
+      ...Object.keys(mood.memories).map((m) => `mood.${m}`),
+      ...['tired', 'exhausted', 'hungry', 'starving', 'down'].map((m) => `mood.${m}`),
+    ];
+    expect(keys.filter((k) => !(k in TEXTS.en))).toEqual([]);
+    // Everything that can be bought is in a drawer, once.
+    const things = DRAWERS.flatMap((d) => d.things);
+    expect(new Set(things).size).toBe(things.length);
+    const bought = [...Object.keys(B.structures), ...Object.keys(B.objects)].filter((id) => Object.keys(B.structures[id]?.cost ?? B.objects[id]?.cost ?? {}).length > 0);
+    expect(bought.filter((id) => !things.includes(id))).toEqual([]);
+  });
+
+  it('shows a need over the head only when it matters, and the worse one', () => {
+    const o = game().board().b.otters[0]!;
+    expect(needMark(o)).toBe(null);
+    Object.assign(o, { hunger: 10, rest: 50 });
+    expect(needMark(o)?.need).toBe('hunger');
+    Object.assign(o, { hunger: 10, rest: 0 });
+    expect(needMark(o)?.need).toBe('rest');
+    // A sleeper is seen to be asleep.
+    o.asleep = true;
+    expect(needMark(o)?.need).toBe('hunger');
+    o.down = true;
+    expect(needMark(o)).toBe(null);
+  });
+
+  it('the table has a button for every otter and column; the switches of an otter send its own number', () => {
+    const session = game();
+    const board = session.board();
+    const table = tableHtml(board);
+    for (const o of board.b.otters) for (const c of COLUMNS) expect(table.includes(escape(`"otter":${o.id},"column":"${c}"`))).toBe(true);
+    const o = board.b.otters[1]!;
+    const html = needsHtml(session, board, o);
+    for (const what of ['otter.activity', 'otter.diet', 'otter.shift']) expect(html.includes(escape(`${what}","otter":${o.id}`))).toBe(true);
+  });
+
+  it('a target panel shows the target and where work starts again', () => {
+    const session = game();
+    const html = targetHtml(session.board(), 'steel');
+    const { amount } = B.day.targets.steel!;
+    expect(html).toContain(String(amount));
+    expect(html).toContain(String(Math.ceil(amount * B.day.restartShare)));
+    session.send({ type: 'target.set', item: 'steel', amount, noLimit: true });
+    session.frame(1 / 30);
+    expect(targetHtml(session.board(), 'steel')).not.toContain(String(Math.ceil(amount * B.day.restartShare)));
+  });
+});
+
+describe('alarms', () => {
+  it('states cannot be closed and go by themselves; of events at most three stand, the worst first', () => {
+    const session = game();
+    const board = session.board();
+    const notes = new Notes();
+    const hear = (e: Record<string, unknown>): void => notes.hear({ tick: 0, ...e } as unknown as GameEvent, board);
+    expect(notes.chips(session, board)).toEqual([]);
+    const [o, p] = board.b.otters;
+    o!.down = true;
+    hear({ type: 'food.spoiled', item: 'mushroom', amount: 2 });
+    hear({ type: 'food.spoiled', item: 'mushroom', amount: 3 });
+    hear({ type: 'module.joined', before: 10, after: 6 });
+    hear({ type: 'otter.notice', otter: p!.id, about: 'mood' });
+    const chips = notes.chips(session, board);
+    expect(chips.map((c) => [c.id, c.closable])).toEqual([[`down.${o!.id}`, false], [`mood.${p!.id}`, true], ['module', true], ['spoiled', true]]);
+    expect(chips[3]!.text).toBe(t('note.spoiled', { n: 5 }));
+    hear({ type: 'otter.notice', otter: o!.id, about: 'overwork' });
+    expect(notes.chips(session, board).filter((c) => c.closable).length).toBe(3);
+    notes.close('module');
+    o!.down = false;
+    expect(notes.chips(session, board).every((c) => c.closable && c.id !== 'module')).toBe(true);
+  });
+});
+
+describe('tools of the day', () => {
+  const setup = () => {
+    const session = game();
+    const refused: string[] = [];
+    const controls = new Controls((reason) => refused.push(reason), () => {});
+    const board = session.board();
+    return { session, controls, refused, board };
+  };
+
+  it('puts the module down where the preview is, for its steel', () => {
+    const { session, controls, refused, board } = setup();
+    session.send({ type: 'debug.goods', item: 'steel', amount: B.day.module.cost.steel! });
+    session.frame(1 / 30);
+    controls.take({ kind: 'module' });
+    const { x, y, size } = board.b.deck;
+    // One of the four sides is free of rocks.
+    const middle = (size - 1) / 2;
+    const free = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => {
+      controls.hover = (y + middle + dy! * size) * board.d.width + x + middle + dx! * size;
+      return controls.preview(session.board())!.problem === null;
+    })!;
+    const place = (y + free[1]! * size) * board.d.width + x + free[0]! * size;
+    expect(controls.preview(session.board())!.tile).toBe(place);
+    controls.use(session, 0, 0);
+    session.frame(1 / 30);
+    expect([refused, session.board().b.jobs.map((j) => [j.layer, j.tile])]).toEqual([[], [['deck', place]]]);
+  });
+
+  it('marks floor for mushrooms as the mouse goes over it, and passes over what cannot take them', () => {
+    const { session, controls, board } = setup();
+    const before = Object.keys(board.b.crops).length;
+    controls.take({ kind: 'crop', def: 'mushroom' });
+    const { x, y } = board.b.deck;
+    let more = 0;
+    for (let i = 0; i < board.b.deck.size; i++) {
+      controls.hover = (y + 6) * board.d.width + x + i;
+      if (controls.preview(session.board())?.problem === null) more++;
+      controls.paint(session);
+      session.frame(1 / 30);
+    }
+    expect(more).toBeGreaterThan(0);
+    expect(Object.keys(session.board().b.crops).length).toBe(before + more);
+  });
+});
+
+describe('save slots', () => {
+  it('three dawns in turn, the warning and the own save in places of their own, the newest first', () => {
+    const store = storage();
+    const saves = new Saves(() => store);
+    const session = game();
+    expect(saves.newest()).toBe(null);
+    const days: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      session.frame(1 / 30);
+      expect(saves.write(session, 'dawn')).toBe(true);
+      days.push(saves.newest()!.key);
+    }
+    expect(new Set(days.slice(0, 3)).size).toBe(3);
+    expect(days[3]).toBe(days[0]);
+    saves.write(session, 'warning');
+    saves.write(session, 'own');
+    expect(saves.list().map((k) => k.kind)).toEqual(['own', 'warning', 'dawn', 'dawn', 'dawn']);
+    expect(store.data.size).toBe(5);
+    // Another look at the same storage finds the same.
+    const again = new Saves(() => store);
+    expect(again.list().map((k) => [k.key, k.state])).toEqual(saves.list().map((k) => [k.key, 'good']));
+    again.remove(again.newest()!.key);
+    expect(again.newest()!.kind).toBe('warning');
+  });
+
+  it('a damaged save, one of another version, and a browser that refuses leave the rest alone', () => {
+    const store = storage();
+    const session = game();
+    new Saves(() => store).write(session, 'own');
+    store.data.set('night-machine-dawn-1', '{"half a sa');
+    const other = JSON.parse(store.data.get('night-machine-save')!) as { log: object };
+    store.data.set('night-machine-dawn-2', JSON.stringify({ ...other, log: { ...other.log, version: 'other' } }));
+    const saves = new Saves(() => store);
+    const state = Object.fromEntries(saves.list().map((k) => [k.key, k.state]));
+    expect(state).toEqual({ 'night-machine-save': 'good', 'night-machine-warning': 'empty', 'night-machine-dawn-1': 'damaged', 'night-machine-dawn-2': 'old', 'night-machine-dawn-3': 'empty' });
+    // The next dawn takes a slot that holds nothing of use, never a good one.
+    saves.write(session, 'dawn');
+    expect(saves.list().find((k) => k.key === 'night-machine-dawn-1')!.state).toBe('good');
+    const full = new Saves(() => storage(true));
+    expect(full.write(session, 'dawn')).toBe(false);
+    const closed = new Saves(() => {
+      throw new Error('no access');
+    });
+    expect([closed.write(session, 'own'), closed.newest(), closed.list().every((k) => k.state === 'closed')]).toEqual([false, null, true]);
+  });
+});

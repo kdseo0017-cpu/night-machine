@@ -227,8 +227,8 @@ function thingHtml(session: Session, board: Board, tile: number): string {
     const { device } = def;
     const per = device?.takes?.per ?? 0;
     const values = { n: device?.perHour ?? def.rackVolume, draw: device?.draw ?? def.coolDraw, per, hours: Math.round(cfg.fuel.capacity / cfg.fuel.perHour) };
-    // A machine has much to set, so what it is for stands under the mouse on its name.
-    const parts = device ? [`<b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>`] : [title(o.def), `<p>${escape(t(`about.${o.def}`, values))}</p>`];
+    // Machines and racks have much to set, so what it is for stands under the mouse on its name.
+    const parts = device || def.rackVolume > 0 ? [`<b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>`] : [title(o.def), `<p>${escape(t(`about.${o.def}`, values))}</p>`];
     if (device) {
       const power = device.draw > 0 ? sender({ type: 'device.power', object: o.id, on: !o.on }, escape(t(o.on ? 'device.turnOff' : 'device.turnOn')), !o.on) : '';
       parts.push(`<div class="state">${deviceLine(board, o)}${power}</div>`);

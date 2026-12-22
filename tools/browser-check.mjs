@@ -1,10 +1,12 @@
-// Plays build 1 in a real browser with the real mouse, from the built file, and checks the screen on the way.
-//   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8]
+// Plays the game in a real browser with the real mouse, from the built file, and checks the screen on the way.
+//   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
-// SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About five minutes.
+// SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About five minutes; the parts
+// (first, day, raid, dark, lost) do not depend on each other and can run one by one.
 //
 // What it plays: the first minutes from the beginning (panels, orders, a smelter, saving, "continue"); a raid and a
-// chase on the last day before the dark era; the whole dark era into the light, with a record saved and watched; and
+// chase on the last day before the dark era; the otters' day (their state, the work table, stock targets, mushroom
+// tiles, a room, the second module, the save slots); the whole dark era into the light, with a record saved and watched; and
 // two lost runs, one with a save of its own to go back to and one without. Debug commands (developer mode, `#dev`) only
 // set the scenes up.
 //
@@ -24,6 +26,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const [width, height] = [Number(process.argv[2] ?? 1280), Number(process.argv[3] ?? 720)];
 const out = resolve(process.argv[4] ?? join(root, 'dist', 'shots'));
 const seed = Number(process.argv[5] ?? 8);
+const part = process.argv[6] ?? '';
+const plays = (name) => part === '' || part === name;
 mkdirSync(out, { recursive: true });
 
 const problems = [];
@@ -136,6 +140,12 @@ const find = async (def) => {
   const o = b.objects.find((x) => x.def === def);
   return o && { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y };
 };
+/** Takes a tool of the build panel in hand, from whatever drawer it is in. */
+const tool = async (id) => {
+  const drawer = await page.evaluate((x) => document.querySelector(`#work [data-id="${x}"]`)?.dataset.in, id);
+  if (drawer && !(await page.isVisible(`#work [data-id="${id}"]`))) await press(`[data-drawer="${drawer}"]`);
+  await press(`#work [data-id="${id}"]`);
+};
 /** Plays on at full speed until something is so, answering every raid with the lever. */
 const playOn = async (what, test, seconds) => {
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(100)) {
@@ -166,6 +176,7 @@ const open = async (button) => {
 };
 
 // ---------------------------------------------------------------- from the beginning
+if (plays('first')) {
 await open('');
 await shot('00-title');
 await wordsWhole('title');
@@ -177,6 +188,8 @@ await wordsWhole('first minute');
 await shot('01-first-minute');
 expect((await text('#eraWhen')).startsWith('암흑기까지') && (await page.isVisible('#era')), 'the line about the dark era is there');
 for (const id of ['mortar', 'drill', 'smelter', 'materialRack', 'demolish', 'repair', 'repairAll']) {
+  const drawer = await page.evaluate((x) => document.querySelector(`#work [data-id="${x}"]`)?.dataset.in, id);
+  if (drawer && !(await page.isVisible(`#work [data-id="${id}"]`))) await press(`[data-drawer="${drawer}"]`);
   const box = await page.locator(`#work [data-id="${id}"]`).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await wait(120);
@@ -272,12 +285,13 @@ await clickTile(2, 6, 'right');
 expect((await battle()).jobs.length === 0, 'the right button calls it off');
 
 // A smelter is planned with the mouse, built, loaded, and gives steel.
-await press('#work [data-id="smelter"]');
-const place = await at(6, 2);
+await tool('smelter');
+const place = await at(5, 6);
+await page.keyboard.press('r');
 await page.mouse.move(place.x, place.y, { steps: 5 });
 await wait(200);
 await shot('03-preview');
-await clickTile(6, 2);
+await clickTile(5, 6);
 expect((await battle()).jobs.some((j) => j.def === 'smelter'), 'a smelter is planned');
 await page.keyboard.press('Escape');
 // A turret is carried to another wall, and the plan is cancelled.
@@ -292,7 +306,7 @@ await wait(150);
 expect((await battle()).jobs.some((j) => j.kind === 'move'), 'dragging a turret plans its move');
 await clickTile(8, 3, 'right');
 expect(!(await battle()).jobs.some((j) => j.kind === 'move'), 'the right button cancels the plan');
-await press('#work [data-id="turret"]');
+await tool('turret');
 const wall = await at(4, 0);
 await page.mouse.move(wall.x, wall.y, { steps: 5 });
 await wait(250);
@@ -300,7 +314,7 @@ expect(/대기 전력 \d+ → \d+ \/ 발전기 \d+$/.test(await text('#tip')), '
 await page.keyboard.press('Escape');
 await speed(6);
 await until('the smelter stands', (x) => x.state.battle.objects.some((o) => o.def === 'smelter'), 60);
-const w1 = await playOn('the first steel', (x) => x.state.battle.objects.some((o) => o.def === 'smelter' && (o.work > 0 || (o.holds.steel ?? 0) > 0)), 60);
+const w1 = await playOn('the first steel', (x) => x.state.battle.objects.some((o) => o.def === 'smelter' && (o.progress > 0 || (o.holds.steel ?? 0) > 0)), 60);
 expect(!w1.over, 'the smelter works');
 await wait(200);
 await shot('04-smelter');
@@ -330,8 +344,116 @@ const firstHash = page.evaluate(() => new Promise((done) => {
 }));
 await press('#goOn');
 expect(JSON.stringify(await firstHash) === JSON.stringify(saved), `continue loads the same world (${saved})`);
+}
+
+// ---------------------------------------------------------------- the otters' day
+if (plays('day')) {
+await open('#start');
+await wait(600);
+expect((await text('#foodDays')) === '2일치', 'the bar says how long the food lasts');
+await press('#pause');
+await press('#foods [data-product="fineMeal"]');
+await shot('30-food');
+await wordsWhole('the food panel');
+const target = async (item) => (await battle()).targets[item];
+const meals = (await target('fineMeal')).amount;
+await press('#info [data-send*="target.set"] >> nth=2');
+expect((await target('fineMeal')).amount === meals + 1, 'one more fine meal is wanted, while paused');
+const stove = await find('stove');
+await page.keyboard.press('Escape');
+await clickTile(stove.x, stove.y);
+expect((await page.locator('#info .target').count()) === 2 && (await text('#info')).includes(`${meals + 1}`), 'the stove shows the same target');
+await shot('31-stove');
+await wordsWhole('the stove panel');
+await clear('the stove panel');
+await page.keyboard.press('Escape');
+await press('#pause');
+
+// The table of work stops the clock and gives it back.
+await press('#openTable');
+expect((await page.isVisible('#table')) && (await paused()), 'the table of work opens, and the clock waits');
+await shot('32-table');
+await wordsWhole('the table of work');
+const marks = async () => (await battle()).otters[0].marks;
+const digs = (await marks()).mining;
+await press('#table tr:nth-child(2) td:nth-child(6) button');
+expect((await marks()).mining !== digs, 'a click changes a mark');
+await page.click('#table tr:nth-child(2) td:nth-child(6) button', { button: 'right' });
+await wait(150);
+expect((await marks()).mining === digs, 'the right button changes it back');
+await page.keyboard.press('Escape');
+expect(!(await page.isVisible('#table')) && !(await paused()), 'closed, the clock goes on');
+
+// An otter's switches.
+await press('#crew .card >> nth=1');
+await press('#info [data-send*="overwork"]');
+expect((await battle()).otters[1].activity === 'overwork', 'an otter is set to overwork');
+expect((await text('#tip')).includes('탈진'), 'and what that costs stands under the mouse');
+await shot('33-otter');
+await wordsWhole('the otter panel');
+await press('#info [data-send*="otter.activity"] >> nth=0');
+await page.keyboard.press('Escape');
+
+// Mushroom tiles are painted with the button held down.
+const crops = Object.keys((await battle()).crops).length;
+await tool('mushroom');
+const [left, right] = [await at(3, 6), await at(4, 6)];
+await page.mouse.move(left.x, left.y, { steps: 3 });
+await page.mouse.down();
+await page.mouse.move(right.x, right.y, { steps: 8 });
+await page.mouse.up();
+await wait(200);
+expect(Object.keys((await battle()).crops).length === crops + 2, 'two mushroom tiles in one stroke');
+await page.keyboard.press('Escape');
+await clickTile(4, 6);
+await wordsWhole('a mushroom tile');
+await press('#info [data-send*="crop.clear"]');
+expect(Object.keys((await battle()).crops).length === crops + 1, 'one is given up');
+await clickTile(6, 6);
+expect((await text('#info')).startsWith('✕방'), 'a click on the floor tells about the room');
+await wordsWhole('a room');
+await page.keyboard.press('Escape');
+
+// The second module: preview, plan, deck.
+await debug({ type: 'debug.goods', item: 'steel', amount: 60 });
+await tool('module');
+const beside = await at(12, 4);
+await page.mouse.move(beside.x, beside.y, { steps: 5 });
+await wait(200);
+expect(/\d+ → \d+시간/.test(await text('#tip')), 'the module says what it costs in fuel');
+await shot('34-module');
+await wordsWhole('placing the module');
+const { deck: old } = await battle();
+if (!(await page.locator('#tip .bad').count())) {
+  await page.mouse.click(beside.x, beside.y);
+  await wait(200);
+  expect((await battle()).jobs.some((j) => j.layer === 'deck'), 'the module is planned');
+  await page.keyboard.press('Escape');
+  const joined = await playOn('the module is joined', (x) => x.state.battle.joined.length === 1, 90);
+  expect(joined.state.battle.joined[0].x === old.x + old.size, 'it stands where the mouse was');
+  await wait(500);
+  expect((await text('#chips')).includes('모듈'), 'a note tells about it');
+  await speed(1);
+  await shot('35-joined');
+  await wordsWhole('the joined module');
+}
+
+// Dawn after dawn, three slots in turn.
+const slots = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('night-machine-dawn')).length);
+await playOn('the second morning', (x) => x.clock.colonyTick > 24 * 900 + 100, 90);
+await wait(300);
+expect((await slots()) >= 1, 'the game has saved itself at dawn');
+await press('#options');
+await press('#openLoads');
+await shot('36-saves');
+await wordsWhole('the saves');
+await press('#loadList [data-load]');
+await wait(300);
+expect(!(await page.isVisible('#loads')) && !(await paused()), 'a save opens from the list');
+}
 
 // ---------------------------------------------------------------- one day before the dark era
+if (plays('raid')) {
 await open('#startLast');
 await wait(1200);
 await clear('the last day');
@@ -390,7 +512,7 @@ for (const end = Date.now() + 25000; Date.now() < end && !off; await wait(60)) {
   await press('#pause');
 }
 expect(off, 'a raid of 40 leaves a turret without power');
-let w = await playOn('the raid is over', (x) => !x.state.battle.raid, 90);
+const w = await playOn('the raid is over', (x) => !x.state.battle.raid, 90);
 expect(!w.over && w.state.battle.records[0].clearTick >= 0, 'the raid is beaten');
 await wait(200);
 if ((await battle()).leverDown) {
@@ -404,15 +526,15 @@ const across = (await world()).state.map.width;
 await debug({ type: 'debug.wreck', tile: (deck.deck.y + 4) * across + deck.deck.x });
 await debug({ type: 'debug.wreck', tile: (deck.deck.y + 5) * across + deck.deck.x });
 await wait(300);
-await press('#work [data-id="repairAll"]');
+await tool('repairAll');
 await wait(200);
-await press('#work [data-id="repairAll"]');
+await tool('repairAll');
 await wait(150);
 expect(/이미 모두 수리 중|재료가 모자랍니다/.test(await text('#say')), `repair all twice gives the reason (${await text('#say')})`);
 expect(/남은 수리 \d+/.test(await text('#work [data-id="repairAll"]')), 'its button counts the open repairs');
 await shot('21-repair-all');
 await wordsWhole('repair all');
-if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await press('#work [data-id="repairAll"]');
+if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await tool('repairAll');
 await playOn('repairs done or waiting', (x) => x.state.battle.jobs.length === 0, 30);
 
 // A chase: 40 monsters behind a moving machine, at full frame rate.
@@ -456,10 +578,9 @@ await wordsWhole('a chase');
 await press('#lever');
 await until('the turrets wake', (x) => x.state.battle.travel.phase === 'anchored', 15);
 expect((await battle()).leverDown, 'pulling the lever on the move anchors first');
+}
 
-// ---------------------------------------------------------------- the dark era, with fuel enough this time
-await open('#startLast');
-await debug({ type: 'debug.goods', item: 'shale', amount: 150 });
+/** Is the line about leaving there? */
 const urgent = async () => ((await page.isVisible('#banner')) ? 1 : 0);
 /** Plays to the two-hour warning before the dark. */
 const toWarning = async () => {
@@ -474,6 +595,11 @@ const toWarning = async () => {
   await wait(300);
   expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the warning sets normal speed');
 };
+
+// ---------------------------------------------------------------- the dark era, with fuel enough this time
+if (plays('dark')) {
+await open('#startLast');
+await debug({ type: 'debug.goods', item: 'shale', amount: 150 });
 await toWarning();
 expect((await text('#banner')).includes('지금 출발하세요') && !(await text('#say')).includes('암흑기입니다'), 'with fuel enough one line says to leave');
 await wait(500);
@@ -503,7 +629,7 @@ await wordsWhole('the grace');
 await clear('the grace');
 await press('#drive');
 await until('moving again', (x) => x.state.battle.travel.phase === 'moving' && x.state.battle.era.grace < 0, 15);
-w = await playOn('the light', (x) => x.state.battle.era.survived > 0, 200);
+const w = await playOn('the light', (x) => x.state.battle.era.survived > 0, 200);
 await wait(500);
 expect(!w.over && (await page.isVisible('#result')), 'the first dark era ends with a result screen');
 expect(await paused(), 'the game waits behind it');
@@ -530,10 +656,11 @@ await wait(300);
 expect(await page.isVisible('#replay'), 'a record opens for watching');
 await press('#leaveReplay');
 expect(await page.isVisible('#intro'), 'leaving a record goes back to the title');
+}
 
 // ---------------------------------------------------------------- swallowed
-await press('#startLast');
-await agree();
+if (plays('lost')) {
+await open('#startLast');
 await press('#options');
 await press('#saveNow');
 await press('#options');
@@ -576,7 +703,10 @@ await press('#toTitle');
 expect((await kept()) === ownSave, 'going to the title after a loss leaves the save alone');
 await press('#goOn');
 await wait(300);
-expect((await world()).over === null && (await world()).clock.tick - savedTick < 200, 'it loads');
+// The save of the warning is newer than the player's own; "continue" takes the newest of the run.
+const newest = await page.evaluate(() => Math.max(...['night-machine-save', 'night-machine-warning'].map((k) => JSON.parse(localStorage.getItem(k) ?? '{"log":{"endTick":-1}}').log.endTick)));
+const tick = (await world()).clock.tick;
+expect((await world()).over === null && newest >= savedTick && tick >= newest && tick - newest < 200, 'it loads the newest save');
 
 // ---------------------------------------------------------------- lost with a save of another run
 await open('#startLast');
@@ -594,6 +724,7 @@ await agree();
 expect((await world()).meta.seed === seed && (await battle()).records.length === 0, 'the same start begins again');
 await press('#drive');
 expect((await battle()).travel.phase === 'folding', 'the buttons act on the new run');
+}
 await browser.close();
 console.log(problems.length === 0 ? `browser ${tag}: all good` : `browser ${tag}: ${problems.length} problem(s)`);
 process.exit(problems.length === 0 ? 0 : 1);
