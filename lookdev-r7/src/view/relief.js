@@ -1,10 +1,12 @@
 // Round 7, stage 4: the relief of the outside ground. Not a photograph and not a pattern of grains: a height field
 // written as code, made once on the graphics card when the page starts (nothing is downloaded or stored).
 //
-//   cracks   the ground dried and broke into plates; deep joints between big plates, finer ones inside some of them
-//   scarps   layers of the crust have come off here and there and left low steps with broken edges
+// Everything the size of a monster (about one tile) is left out or kept faint, so a crowd still stands out against it.
+//
+//   cracks   the ground dried and broke into big plates with deep joints between them
+//   scarps   layers of the crust have come off here and there and left low, wide steps with broken edges
 //   gullies  shallow grooves that water and wind have dragged out
-//   gravel   angular stones in drifts, never spread evenly
+//   gravel   small angular stones in a few drifts, never spread evenly
 //
 // The field is 16 x 16 tiles and repeats; the shader reads it twice at different scales so the repeat does not show.
 // Heights are in tiles. Only lamps make it visible: it bends the light on a surface that stays completely matte.
@@ -45,24 +47,22 @@ const HEIGHT = /* glsl */ `
     vec2 g = vUv * 16.0; // tiles
     vec2 w = vec2(fb(g * 0.5, 8.0), fb(g * 0.5 + 21.0, 8.0)) - 0.5, w2 = vec2(vn(g * 3.0, 48.0), vn(g * 3.0 + 19.0, 48.0)) - 0.5;
     float broad = fb(g * 0.25 + 5.0, 4.0), dry = smoothstep(0.52, 0.68, fb(g * 0.25 + 40.0, 4.0));
-    // big plates about two and a half tiles across, small ones inside the dry patches
-    vec4 A = plates((g + w * 0.7 + w2 * 0.12) * 0.375, 6.0, 0.95), B = plates((g + w * 0.4 + w2 * 0.1) * 1.0, 16.0, 0.95), C = plates((g + w * 0.3 + w2 * 0.12) * 1.5 + 0.4, 24.0, 1.0);
+    // plates about two and a half tiles across; the pieces a layer comes off in are nearly two
+    vec4 A = plates((g + w * 0.7 + w2 * 0.12) * 0.375, 6.0, 0.95), C = plates((g + w * 0.3 + w2 * 0.12) * 0.5625 + 0.4, 9.0, 1.0);
     float jA = A.x / 0.375, open = smoothstep(0.38, 0.78, fb(g * 0.375 + 60.0, 6.0));
     float h = 0.0;
     h += (A.y - 0.5) * 0.03 * smoothstep(0.0, 0.25, jA);                                       // plates sit a little higher or lower
     h -= mix(0.006, 0.1, open) * (1.0 - smoothstep(0.015, 0.03 + 0.09 * open, jA));            // the joints themselves
-    h -= 0.035 * dry * (1.0 - smoothstep(0.012, 0.06, B.x)) * step(0.25, B.y);
-    h += 0.018 * dry * (B.y - 0.5);
     // scarps: a layer has come off piece by piece, so its edge runs along the breaks between pieces, never in a curve
-    float s = fb((g + C.zw / 1.5) * 0.375 + 80.0, 6.0) + (C.y - 0.5) * 0.05, edge = smoothstep(0.0, 0.035, C.x);
-    h += (0.045 * step(0.51, s) + 0.035 * step(0.6, s)) * mix(0.55, 1.0, edge) + (C.y - 0.5) * 0.012 * step(0.51, s);
+    float s = fb((g + C.zw / 0.5625) * 0.375 + 80.0, 6.0) + (C.y - 0.5) * 0.05, edge = smoothstep(0.0, 0.02, C.x);
+    h += (0.03 * step(0.56, s) + 0.02 * step(0.66, s)) * mix(0.55, 1.0, edge);
     // gullies, dragged along one direction
     vec2 q = vec2(g.x * 0.25 + g.y * 0.25, g.y * 0.75 - g.x * 0.75); float u = abs(fb(q + w * 0.8, 1e4) - 0.5); // (this one is faded out toward the seam)
     vec2 e = min(vUv, 1.0 - vUv); float rim = smoothstep(0.0, 0.12, min(e.x, e.y));
     h -= 0.05 * (1.0 - smoothstep(0.0, 0.13, u)) * rim * (1.0 - dry);
     // gravel in drifts, most of it where the ground is low
     float drift = smoothstep(0.54, 0.7, fb(g * 0.5 + 120.0, 8.0) + (0.5 - broad) * 0.25);
-    h += 0.26 * stones(g * 3.0 + w2, 48.0, 0.42 * drift) + 0.3 * stones(g * 1.5 + 3.0, 24.0, 0.34 * drift + 0.03) + 0.36 * stones(g * 0.8125 + 5.0, 13.0, 0.1 * drift + 0.03);
+    h += 0.2 * stones(g * 3.0 + w2, 48.0, 0.2 * drift);
     h += (broad - 0.5) * 0.06;
     gl_FragColor = vec4(clamp(0.5 + h / 0.4, 0.0, 1.0), 0.0, 0.0, 1.0);
   }`;
@@ -122,7 +122,8 @@ export const RELIEF_MAIN = /* glsl */ `
 if ( uReliefK.z > 0.0 ) {
   nmRn = inverseTransformDirection( normal, viewMatrix );
   // grass keeps its own shape; earth, stone and (half) moss carry the relief
-  nmRa = smoothstep( 0.55, 0.64, vColor.b / max( vColor.r, 1e-4 ) );
+  // (told apart by colour: earth and rock are brown, green / red well below 0.8; grass and moss are near 1, straw 0.86)
+  nmRa = max( smoothstep( 0.55, 0.64, vColor.b / max( vColor.r, 1e-4 ) ), 1.0 - smoothstep( 0.72, 0.84, vColor.g / max( vColor.r, 1e-4 ) ) );
   nmRa *= 1.0 - 0.6 * smoothstep( ${GROUND_Y.toFixed(3)}, ${(GROUND_Y + 0.15).toFixed(3)}, vNmW.y ); // standing rocks are harder than the crust: finer marks
   if ( nmRa > 0.0 ) {
     vec3 an = abs( nmRn ), Ua, Va; bool top = an.y > 0.5; vec3 wp = vNmW; wp.xz += uReliefK.xy;

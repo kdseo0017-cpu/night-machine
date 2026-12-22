@@ -9,6 +9,7 @@
 //                    fire throws on the smoke around it (a diffusion solve)
 //   heat             the temperature that radiance has on average (the page turns it into a colour)
 //   height, motion   mean height of what is seen and how it moves on the picture (for depth and for blending frames)
+//   glow             light of the fire that wanders about inside the smoke and leaves it here (spread wide, so a small picture will do)
 //   dust             how much of what is seen is dust or mist rather than soot
 #pragma once
 #include "fluid.h"
@@ -21,14 +22,14 @@ enum { EAST, WEST, SOUTH, NORTH, ABOVE, BELOW }; // where the light comes FROM
 inline float glowOf(float t) { return t < 0.18f ? 0.f : expf(8.5f * (1 - 1 / t)); }
 
 struct Shot { // one picture, channel by channel
-  int w, h; std::vector<float> c[13]; // 0-5 lights, 6 alpha, 7 fire, 8 heat, 9 height, 10 motion x, 11 motion down, 12 dust share
+  int w, h; std::vector<float> c[14]; // 0-5 lights, 6 alpha, 7 fire, 8 heat, 9 height, 10 motion x, 11 motion down, 12 dust share, 13 glow
   Shot(int W, int H) : w(W), h(H) { for (auto &v : c) v.assign((size_t)W * H, 0.f); }
 };
 
 struct Lighter {
   const Gas &g; const Dim &d;
-  Field J[6], hard[6], phi, eps;
-  Lighter(const Gas &G) : g(G), d(G.d) { for (auto &f : J) f.alloc(d.n); for (auto &f : hard) f.alloc(d.n); phi.alloc(d.n); eps.alloc(d.n); }
+  Field J[6], hard[6], phi, wide, eps;
+  Lighter(const Gas &G) : g(G), d(G.d) { for (auto &f : J) f.alloc(d.n); for (auto &f : hard) f.alloc(d.n); phi.alloc(d.n); wide.alloc(d.n); eps.alloc(d.n); }
 
   /** Light from one side: `ext` is extinction per tile. Adds weight x light into J; keeps the hard share if asked. */
   void sweep(int dir, const Field &ext, float scale, float spread, float weight, bool first) {
@@ -39,7 +40,7 @@ struct Lighter {
     std::vector<float> cur((size_t)(a + 2) * (b + 2), 1.f), nxt(cur);
     const float beta = std::min(0.2f, spread * g.h), k = scale * g.h;
     const int W = b + 2; Field &out = J[dir];
-    const uint8_t *so = g.solid.empty() ? nullptr : g.solid.data();
+    
     for (int s = 0; s < n; s++) {
       long base = (up ? 1 + s : n - s) * sn;
 #pragma omp parallel
@@ -49,7 +50,7 @@ struct Lighter {
           float *q = &cur[(size_t)i * W]; size_t c0 = base + i * sa;
           for (int j = 1; j <= b; j++) {
             size_t c = c0 + j * sb;
-            float t = expf(-k * ext[c]); if (so && so[c]) t = 0;
+            float t = expf(-k * ext[c]);
             float mid = q[j] * sqrtf(t);
             out[c] = first ? weight * mid : out[c] + weight * mid;
             if (first) hard[dir][c] = mid;
@@ -73,7 +74,7 @@ struct Lighter {
   /** ext: extinction per tile of everything; T: temperature; glowExt: extinction of the part that can glow. */
   void prepare(const Field &ext, const Field *T, const Field *glowExt, float fireGain, float sootAlbedo) {
     for (int k = 0; k < 6; k++) { sweep(k, ext, 1.0f, 1.2f, 0.62f, true); sweep(k, ext, 0.28f, 2.4f, 0.38f, false); }
-    if (!T) { eps.fill(0); phi.fill(0); return; }
+    if (!T) { eps.fill(0); phi.fill(0); wide.fill(0); return; }
 #pragma omp parallel for schedule(static)
     for (size_t i = 0; i < d.n; i++) eps[i] = fireGain * (*glowExt)[i] * glowOf((*T)[i]);
     // the glow inside the smoke: light spreads by diffusion, solved on a grid four times coarser
@@ -86,17 +87,26 @@ struct Lighter {
       const float n = 1.f / (q * q * q); size_t i = c.id(x, y, z);
       e[i] = se * n; sx *= n; D[i] = 1 / (3 * (sx + 0.35f)); sa[i] = (1 - sootAlbedo) * sx * 0.55f + 0.02f;
     }
-    for (int it = 0; it < 90; it++) {
+    // twice: as the soot takes its share, and once more with little loss, for the light that leaks through the whole cloud
+    for (int pass = 0; pass < 2; pass++) {
+      if (pass) {
+        p.fill(0);
 #pragma omp parallel for schedule(static)
-      for (int y = 1; y <= c.ny; y++) for (int z = 1; z <= c.nz; z++) for (int x = 1; x <= c.nx; x++) {
-        size_t i = c.id(x, y, z); float s = 0, w = 0;
-        for (long o : {1L, -1L, (long)c.sz, -(long)c.sz, (long)c.sy, -(long)c.sy}) { float k = 0.5f * (D[i] + (D[i + o] > 0 ? D[i + o] : D[i])) / (H * H); s += k * p[i + o]; w += k; }
-        r[i] = (s + e[i]) / (w + sa[i]);
+        for (size_t i = 0; i < c.n; i++) { sa[i] = 0.02f + (sa[i] - 0.02f) * 0.22f; D[i] = std::min(D[i] * 1.6f, 0.9f); }
       }
-      p.swap(r);
-      for (int z = 0; z < c.nz + 2; z++) for (int x = 0; x < c.nx + 2; x++) p[c.id(x, 0, z)] = p[c.id(x, 1, z)] * 0.5f; // the ground gives a little back
+      for (int it = 0; it < (pass ? 140 : 90); it++) {
+#pragma omp parallel for schedule(static)
+        for (int y = 1; y <= c.ny; y++) for (int z = 1; z <= c.nz; z++) for (int x = 1; x <= c.nx; x++) {
+          size_t i = c.id(x, y, z); float s = 0, w = 0;
+          for (long o : {1L, -1L, (long)c.sz, -(long)c.sz, (long)c.sy, -(long)c.sy}) { float k = 0.5f * (D[i] + (D[i + o] > 0 ? D[i + o] : D[i])) / (H * H); s += k * p[i + o]; w += k; }
+          r[i] = (s + e[i]) / (w + sa[i]);
+        }
+        p.swap(r);
+        for (int z = 0; z < c.nz + 2; z++) for (int x = 0; x < c.nx + 2; x++) p[c.id(x, 0, z)] = p[c.id(x, 1, z)] * 0.5f; // the ground gives a little back
+      }
+      Field &to = pass ? wide : phi;
+      g_each([&](int x, int y, int z, size_t i) { to[i] = Gas::tri(p.d, c, (x - 0.5f) / q + 0.5f, (y - 0.5f) / q + 0.5f, (z - 0.5f) / q + 0.5f); });
     }
-    g_each([&](int x, int y, int z, size_t i) { phi[i] = Gas::tri(p.d, c, (x - 0.5f) / q + 0.5f, (y - 0.5f) / q + 0.5f, (z - 0.5f) / q + 0.5f); });
   }
   template <class F> void g_each(F fn) {
 #pragma omp parallel for schedule(static)
@@ -110,7 +120,7 @@ struct Lighter {
 #pragma omp parallel for schedule(dynamic, 4)
     for (int py = 0; py < o.h; py++) for (int px = 0; px < o.w; px++) {
       float X = cx + ((px + 0.5f) / o.w - 0.5f) * sw, V = cv + ((py + 0.5f) / o.h - 0.5f) * sh;
-      float fx = (X - g.ox) * ih + 0.5f, tr = 1, acc[13] = {0}, wsum = 0, hsum = 0, tsum = 0;
+      float fx = (X - g.ox) * ih + 0.5f, tr = 1, acc[14] = {0}, wsum = 0, hsum = 0, tsum = 0;
       if (fx < 0 || fx > d.nx + 1) continue;
       int i = std::min((int)fx, d.nx); float a = fx - i;
       const float seg = g.h / SIN_T / ss;
@@ -129,7 +139,7 @@ struct Lighter {
           float mean = tau > 1e-4f ? tr * (1 - t) / tau : tr;
           float em = mean * S(eps) * seg, sc = ds * sootAlbedo * S(phi);
           float te = S(*T);
-          acc[7] += em + sc; tsum += em * te + sc * 0.62f; hsum += em + sc;
+          acc[7] += em + sc; tsum += em * te + sc * 0.62f; hsum += em + sc; acc[13] += ds * S(wide);
         }
         acc[9] += ds * Yw; acc[10] += ds * 0.5f * (S(g.u) + S(g.u));
         acc[11] += ds * (S(g.w) * SIN_T - S(g.v) * COS_T);
@@ -141,7 +151,7 @@ struct Lighter {
       for (int q = 0; q < 6; q++) o.c[q][p] = acc[q];
       o.c[6][p] = 1 - tr; o.c[7][p] = acc[7]; o.c[8][p] = hsum > 1e-6f ? tsum / hsum : 0;
       float iw = wsum > 1e-4f ? 1 / wsum : 0;
-      o.c[9][p] = acc[9] * iw; o.c[10][p] = acc[10] * iw; o.c[11][p] = acc[11] * iw; o.c[12][p] = acc[12] * iw;
+      o.c[9][p] = acc[9] * iw; o.c[10][p] = acc[10] * iw; o.c[11][p] = acc[11] * iw; o.c[12][p] = acc[12] * iw; o.c[13][p] = acc[13] * iw;
     }
   }
 };

@@ -6,8 +6,11 @@
 //   after         the skin of the fireball loses its heat to the night and turns to soot, the inside stays hot;
 //                 it rises, rolls over and tears open, and the cracks show the fire inside
 //
-// usage: blast <out folder> [cell=0.08] [name=value ...]
-#include "light.h"
+// The base is a wall without an upper end (director, 2026-12-22): see pillar.h. Whatever hangs in the air at the moment
+// `hand` is written to <out folder>/hand.bin, for the late shock front to blow away (front.cpp far).
+//
+// usage: blast <out folder> <base.txt> [cell=0.08] [name=value ...]
+#include "pillar.h"
 #include <map>
 #include <sys/stat.h>
 
@@ -18,25 +21,30 @@ static std::map<std::string, float> P = {
   {"rich", 1.0f}, {"soot", 1.5f}, {"slowSoot", 1.6f},
   {"buoy", 10}, {"weight", 0.35f}, {"cool", 2.6f}, {"mix", 0.10f}, {"skin", 7.0f}, {"spin", 0.32f}, {"push", 1.0f},
   {"sigma", 5.0f}, {"mistSigma", 0.75f}, {"dustSigma", 2.2f}, {"thin", 0.12f}, {"thinLate", 0.0f}, {"drag", 0.35f},
-  {"lift", 0.9f}, {"release", 9}, {"coolLate", 5}, {"hold", 0.3f}, {"coolT", 0.45f}, {"leak", 0.75f}, {"cap", 1.35f}, {"slump", 6.0f}, {"fire", 9.0f}, {"albedo", 0.32f}, {"frames", 0}, {"every", 1}, {"skip", 0}, {"turb", 6.0f}, {"patchy", 0.55f}, {"calm", 5.5f}, {"calmOver", 8.0f}, {"calmK", 2.0f},
+  {"lift", 0.9f}, {"release", 9}, {"coolLate", 5}, {"hold", 0.3f}, {"coolT", 0.45f}, {"leak", 0.75f}, {"cap", 1.35f}, {"slump", 6.0f}, {"fire", 9.0f}, {"albedo", 0.32f}, {"frames", 0}, {"every", 1}, {"skip", 0}, {"turb", 6.0f}, {"patchy", 0.55f}, {"wide", 0.8f}, {"offX", 0}, {"offZ", 0}, {"sigmaLate", 2.6f}, {"soft", 0.35f}, {"hand", 0}, {"breeze", -1.0f}, {"calm", 5.5f}, {"calmOver", 8.0f}, {"calmK", 2.0f},
 };
 static float p(const char *k) { return P.at(k); }
 
+/** Everything that still hangs in the air, for front.cpp: size of the grid, cell, origin, then soot, dust and the flow, cell by cell. */
+static void handOver(const Gas &g, const Field &S, const Field &D, const Pillar &, float t, const char *file) {
+  FILE *f = fopen(file, "wb"); const Dim &d = g.d; int n[3] = {d.nx, d.ny, d.nz}; float o[4] = {g.h, g.ox, g.oz, t}; fwrite(n, 4, 3, f); fwrite(o, 4, 4, f);
+  for (const Field *q : {&S, &D, &g.u, &g.v, &g.w}) fwrite(q->d, 4, d.n, f);
+  fclose(f); fprintf(stderr, "handed over at %.3f\n", t);
+}
+
 int main(int argc, char **argv) {
   std::string out = argv[1];
-  for (int i = 2; i < argc; i++) { std::string s = argv[i]; size_t e = s.find('='); if (e == std::string::npos || !P.count(s.substr(0, e))) { fprintf(stderr, "unknown value %s\n", argv[i]); return 1; } P[s.substr(0, e)] = atof(s.c_str() + e + 1); }
+  for (int i = 3; i < argc; i++) { std::string s = argv[i]; size_t e = s.find('='); if (e == std::string::npos || !P.count(s.substr(0, e))) { fprintf(stderr, "unknown value %s\n", argv[i]); return 1; } P[s.substr(0, e)] = atof(s.c_str() + e + 1); }
   mkdir(out.c_str(), 0755);
-  // the round lands at (0, 0); the west wall of the base stands from x = 9.5 on (world x = blast x + 9.5)
+  // the round lands at (0, 0) of this box, at (-9.5, 10.5) on the map
   const float cell = p("cell"), SX = 25.6f, SY = 15.8f, SZ = 25.6f;
   auto cells = [&](float s) { int n = (int)lroundf(s / cell); return (n + 15) / 16 * 16; };
   Gas g(cells(SX), cells(SY), cells(SZ), cell, -SX / 2 + 0.6f, -SZ / 2 - 0.4f);
   const Dim &d = g.d;
   Field T(d.n), S(d.n), F(d.n), G(d.n), D(d.n), E(d.n), ext(d.n), hot(d.n), pale(d.n), open(d.n);
   Field *all[] = {&T, &S, &F, &G, &D, &E};
-  // solid: the outer wall of the base (one tile thick, 1.32 tiles above the ground) and the deck behind it
-  g.solid.assign(d.n, 0);
-  g.each([&](int x, int y, int z, size_t c) { float X = g.X(x), Y = g.Y(y); if ((X > 9.5f && X < 10.5f && Y < 1.32f) || (X >= 10.5f && Y < 0.32f)) g.solid[c] = 1; });
-  g.mg.setMask(g.solid);
+  Pillar base(argv[2], g, -9.5f, 10.5f, (int)p("seed") * 977 + 500);
+  base.solidify(g);
   const int seed = (int)p("seed") * 977;
   const float IGN = p("ignite");
 
@@ -51,6 +59,7 @@ int main(int argc, char **argv) {
 
   Lighter L(g);
   FILE *meta = fopen((out + "/meta.jsonl").c_str(), "w");
+  bool handed = false;
   float t = 0; size_t shot = 0; double t0 = omp_get_wtime(); int steps = 0;
   while (shot < at.size()) {
     const float dt = std::min(std::min(1 / 40.f, 2.6f * cell / std::max(1.f, g.maxv)), at[shot] - t + 1e-6f), s = t - IGN;
@@ -79,11 +88,11 @@ int main(int argc, char **argv) {
       for (int y = 1; y <= d.ny; y++) for (int z = 1; z <= d.nz; z++) for (int x = 1; x <= d.nx; x++) {
         size_t c = d.id(x, y, z);
         float f = F[c], gs = G[c]; if (f < 1e-4f && gs < 1e-4f) continue;
-        float X = g.X(x), Z = g.Z(z), rr = sqrtf(X * X + Z * Z);
+        float X = g.X(x), Z = g.Z(z), rr = sqrtf((X - p("offX")) * (X - p("offX")) + (Z - p("offZ")) * (Z - p("offZ")));
         bool lit = rr < front * (0.55f + 0.9f * fbm(X * 0.8f, Z * 0.8f, 3, seed + 9, 3)) || T[c] > 0.3f;
         if (lit && f > 1e-4f) {
           // most of the mist goes at once; the rich part turns into slow-burning gas
-          float b = std::min(f, (0.25f + f) * kb * dt), q = p("fast") * (1 + p("patchy") * 2 * (fbm(X * 0.8f, g.Y(y) * 0.8f, Z * 0.8f, seed + 55, 3) - 0.5f));
+          float b = std::min(f, (0.25f + f) * kb * dt), q = p("fast") * (1 + p("patchy") * 2 * (fbm(X * p("wide"), g.Y(y) * p("wide"), Z * p("wide"), seed + 55, 3) - 0.5f));
           F[c] = f - b; T[c] = std::min(p("cap"), T[c] + b * q * p("heat")); S[c] += b * p("soot") * 0.5f;
           G[c] += b * (1 - q) * p("rich") * 2; E[c] += p("expand") * b; burnt += b;
         }
@@ -130,7 +139,10 @@ int main(int argc, char **argv) {
         size_t c = d.id(x, y, z), b = c - d.sy; float h = 0.5f * (T[c] + T[b]), m = 0.5f * (S[c] + S[b]);
         g.v[c] += dt * (B * (1 - 0.85f * smooth01((g.Y(y) - calm) / over)) * h / (0.35f + h) * 1.35f - Wt * m - p("slump") * 0.5f * (F[c] + F[b]) * (s < 0 ? 1.f : 0.f));
       }
-      if (dr < 1) g.each([&](int, int, int, size_t c) { g.u[c] *= dr; g.v[c] *= dr; g.w[c] *= dr; });
+      // the night air drifts slowly from the base toward the west, more of it higher up: the cloud leans away from the wall
+      // and only its outer billows come to rest against it
+      const float br = p("breeze") * smooth01((s - 0.6f) / 1.4f);
+      if (dr < 1) g.each([&](int, int y, int, size_t c) { float b = br * smooth01((g.Y(y) - 0.5f) / 4.f); g.u[c] = b + (g.u[c] - b) * dr; g.v[c] *= dr; g.w[c] *= dr; });
       // the night air lies in layers: from `calm` up it holds the smoke back more and more, so the cloud comes to rest
       // and rolls over by itself, well below the lid of the box (against the lid it would go flat like a board)
       g.each([&](int, int y, int, size_t c) { float k = smooth01((g.Y(y) - calm) / over); if (k > 0 && g.v[c] > 0) g.v[c] *= expf(-calmK * k * dt); });
@@ -159,18 +171,22 @@ int main(int argc, char **argv) {
     }
     g.project((int)p("cycles"));
     g.trace(dt);
-    for (Field *f : all) g.advect(*f, 0);
+    { // the longer the smoke hangs the more it bleeds into the air: the sharpening of the transport step fades out
+      const float corr = 1 - (1 - p("soft")) * smooth01((s - 0.9f) / 1.6f);
+      for (Field *f : all) g.advect(*f, 0, f == &T || f == &G ? 1.f : corr);
+    }
     // the three velocity parts move together: keep the old ones until all are done (advect swaps in place, the path is fixed)
     g.advect(g.u, 1); g.advect(g.v, 2); g.advect(g.w, 3);
     t += dt; steps++;
     if (steps % 20 == 0) fprintf(stderr, "t %.3f  dt %.4f  fastest %.1f  [%.0f s, %d steps]\n", t, dt, g.maxv, omp_get_wtime() - t0, steps);
+    if (p("hand") > 0 && t >= p("hand") && !handed) { handed = true; handOver(g, S, D, base, t, (out + "/hand.bin").c_str()); }
     if (t + 1e-5f < at[shot]) continue;
 
     // ---- the picture
     g.walls();
-    const float sg = p("sigma"), ms = p("mistSigma"), ds = p("dustSigma");
-#pragma omp parallel for schedule(static)
-    for (size_t c = 0; c < d.n; c++) { float so = sg * S[c], a = ms * F[c], b = ds * D[c]; hot[c] = so + 0.6f * G[c] * T[c]; pale[c] = a + b; ext[c] = so + a + b + 0.2f * G[c]; }
+    // smoke that has been stirred for a while covers less: the same soot, spread finer
+    const float sg = p("sigma") + (p("sigmaLate") - p("sigma")) * smooth01((s - 1.f) / 2.2f), ms = p("mistSigma"), ds = p("dustSigma");
+    g.each([&](int x, int y, int z, size_t c) { float k = base.clear(g, x, y, z, t), so = k * sg * S[c], a = k * ms * F[c], b = k * ds * D[c]; hot[c] = so + k * 0.6f * G[c] * T[c]; pale[c] = a + b; ext[c] = so + a + b + k * 0.2f * G[c]; });
     const bool fire = s > 0;
     L.prepare(ext, fire ? &T : nullptr, &hot, p("fire"), p("albedo"));
     // the window: just big enough for what there is, so small moments get all the pixels

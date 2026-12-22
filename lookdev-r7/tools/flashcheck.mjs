@@ -24,15 +24,17 @@
 // METHOD B (round 7): how often does a large area change at once?
 //   - 60 pictures per second, with cells of 10x10 AND of 5x5 pixels (the worse of the two counts).
 //   - A cell CHANGES when its luminance has moved by 0.1 or more from its last turning point and the darker of the two
-//     values is below 0.8. For red: (R - G - B) x 320 has moved by more than 20 and at least one end of the change is
-//     saturated red (R / (R + G + B) >= 0.8).
+//     values is below 0.8. For red: (R - G - B) x 320 has moved by more than 20 and the cell was saturated red
+//     (R / (R + G + B) >= 0.8) at ANY moment of that swing, from one turning point to the next, not only at its ends.
 //   - Whenever ANY cells that together make up a quarter of the window change in the same direction within 0.1 s, that
 //     is one LARGE CHANGE. The cells need not touch each other. The changes that made it up are used and never counted
 //     again; if another quarter follows, that is another large change.
-//   - Brightening and darkening count alike, and a flash is one of each. A single brightening of the whole window is
-//     several large changes in a row (quarter after quarter); without a darkening between them they are one side of one
-//     flash. Reported: for every window and every second the number of turns from brighter to darker and back, halved
-//     (3 turns = 1.5). "changes" = the plain number of large changes, for information.
+//   - Brightening and darkening count alike, and a flash is one of each. Large changes in the same direction are NOT
+//     joined into one, however close they follow each other: another quarter of the window is another change, so
+//     lights that go off one after the other in different places of a window all count.
+//   - Reported as "large": for every window and every second, the number of pairs (one brightening and one darkening
+//     each, whatever their order). "one-sided" = the larger of the two numbers, for information: one brightening of a
+//     whole window can be three or four large changes, quarter after quarter, before anything darkens again.
 //
 // usage: node tools/flashcheck.mjs                 every weapon and every event, flashes reduced off and on
 //        node tools/flashcheck.mjs --round7        scene=blast: three camera distances, flashes reduced off and on
@@ -42,6 +44,7 @@
 //        --jobs=4       pages run side by side
 //        --out=<file>   where the table goes as JSON (default: screenshots/flash.json)
 //        --dump=<file>  also write every small cell of every picture there (32-bit numbers), to look into a bad result
+//        --judge=<file> count method B again on such a file
 //        --page=<file>  the built page to measure (default: dist/index.html)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -127,8 +130,9 @@ function atOnce(frames, key, step, times) {
   const cw = FW / times, ch = FH / times, ww = (WIN_W * CELL) / (FINE * times), wh = (WIN_H * CELL) / (FINE * times), need = Math.ceil((ww * wh) / 4), n = frames.length;
   // every change of every cell: [frame, +1 / -1]
   const C = Array.from({ length: cw * ch }, (_, c) => {
+    if (key !== 'lum') return redChanges(frames, c, step);
     const out = []; let lo = 0, hi = 0, dir = 0; // frames of the turning points
-    const v = (f) => frames[f][key][c], good = (a, b) => (key === 'lum' ? Math.min(v(a), v(b)) < DARK : frames[a].sat[c] || frames[b].sat[c]), far = (d) => (key === 'lum' ? d >= step : d > step);
+    const v = (f) => frames[f].lum[c], good = (a, b) => Math.min(v(a), v(b)) < DARK, far = (d) => d >= step;
     for (let f = 1; f < n; f++) {
       if (dir <= 0) { if (v(f) < v(lo)) lo = f; if (far(v(f) - v(lo)) && good(lo, f)) { out.push([f, 1]); dir = 1; hi = f; continue; } }
       if (dir >= 0) { if (v(f) > v(hi)) hi = f; if (far(v(hi) - v(f)) && good(f, hi)) { out.push([f, -1]); dir = -1; lo = f; continue; } }
@@ -152,14 +156,31 @@ function atOnce(frames, key, step, times) {
     };
     const U = events(up), D = events(down);
     for (const f of [...U, ...D]) {
-      const all = [...U.map((g) => [g, 1]), ...D.map((g) => [g, -1])].filter(([g]) => g >= f && g <= f + FPS_B).sort((a, b) => a[0] - b[0]);
-      let turns = 0, last = 0; for (const [, d] of all) if (d !== last) { turns++; last = d; }
-      const k = turns / 2;
-      most = Math.max(most, all.length);
-      if (k > worst) { worst = k; const T = (g) => Math.round(frames[g].t * 100) / 100, near1 = (g) => g >= f && g <= f + FPS_B; at = { up: U.filter(near1).map(T), down: D.filter(near1).map(T), x: x * FINE * times * 4, y: (ch - y - wh) * FINE * times * 4, t: Math.round(frames[f].t * 100) / 100 }; }
+      const inside = (l) => l.reduce((a, g) => a + (g >= f && g < f + FPS_B ? 1 : 0), 0), u = inside(U), d = inside(D), k = Math.min(u, d);
+      most = Math.max(most, u, d);
+      if (k > worst) { worst = k; const T = (g) => Math.round(frames[g].t * 100) / 100, near1 = (g) => g >= f && g < f + FPS_B; at = { up: U.filter(near1).map(T), down: D.filter(near1).map(T), x: x * FINE * times * 4, y: (ch - y - wh) * FINE * times * 4, t: Math.round(frames[f].t * 100) / 100 }; }
     }
   }
-  return { large: worst, changes: most, at };
+  return { large: worst, most, at };
+}
+
+/** The red changes of one cell: every swing of the red measure of more than `step` during which the cell was saturated red at any moment. */
+function redChanges(frames, c, step) {
+  const n = frames.length, v = (f) => frames[f].raw[c], turn = [0]; let lo = 0, hi = 0, dir = 0;
+  for (let f = 1; f < n; f++) { // the turning points of all swings, red or not
+    if (v(f) < v(lo)) lo = f;
+    if (v(f) > v(hi)) hi = f;
+    if (dir <= 0 && v(f) - v(lo) > step) { if (dir < 0 || lo > 0) turn.push(lo); dir = 1; hi = f; }
+    else if (dir >= 0 && v(hi) - v(f) > step) { if (dir > 0 || hi > 0) turn.push(hi); dir = -1; lo = f; }
+    if (dir > 0 && hi === f) lo = f; else if (dir < 0 && lo === f) hi = f;
+  }
+  turn.push(n - 1);
+  const out = [];
+  for (let i = 0; i + 1 < turn.length; i++) {
+    let red = false;
+    for (let f = turn[i]; f <= turn[i + 1]; f++) { if (frames[f].sat[c]) red = true; if (red && Math.abs(v(f) - v(turn[i])) > step) { out.push([f, Math.sign(v(f) - v(turn[i]))]); break; } }
+  }
+  return out;
 }
 
 /** Transitions of one series: +1 / -1 at the frame where the value has moved `step` from its last turning point. */
@@ -224,6 +245,12 @@ function analyse(frames, key, step, ok) {
   return { large: largeMax / 2, cell: cellMax / 2, share: Math.round((biggest / (WIN_W * WIN_H)) * 100), at };
 }
 
+if (flag('judge', '')) { // count again on pictures written by --dump (one file)
+  const { readFileSync } = await import('node:fs'), b = readFileSync(flag('judge', '')), a = new Float32Array(b.buffer, b.byteOffset, b.length / 4), size = FW * FH * 3, frames = [];
+  for (let f = 0; f * size < a.length; f++) frames.push({ t: f / FPS_B, rgb: a.subarray(f * size, (f + 1) * size) });
+  for (const [key, step] of [['lum', STEP], ['raw', 20]]) for (const times of [2, 1]) console.log(key, times * FINE, 'px', JSON.stringify(atOnce(measures(frames, times), key, step, times)));
+  process.exit(0);
+}
 if (process.argv.includes('--selftest')) {
   // does the meter itself count right? made-up pictures of two seconds with a known answer
   const film = (level) => Array.from({ length: 121 }, (_, f) => { const rgb = new Array(FW * FH * 3); for (let c = 0; c < FW * FH; c++) { const v = level(f / FPS_B, c % FW, Math.floor(c / FW)); for (let k = 0; k < 3; k++) rgb[c * 3 + k] = 1e5 * (Array.isArray(v) ? v[k] : v); } return { t: f / FPS_B, rgb }; });
@@ -234,11 +261,14 @@ if (process.argv.includes('--selftest')) {
     ['four flashes a second', film(wave(4, 0.05, 0.4)), 4, 0], ['two flashes a second', film(wave(2, 0.05, 0.4)), 2, 0],
     ['four a second, a tenth of a window', film(inside(wave(4, 0.05, 0.4), 6, 3)), 0, 0], ['four a second, a third of a window', film(inside(wave(4, 0.05, 0.4), 8, 8)), 4, 0],
     ['four a second, too weak (0.08)', film(wave(4, 0.1, 0.18)), 0, 0], ['four a second, both sides above 0.8', film(wave(4, 0.82, 0.98)), 0, 0],
+    ['four places of one window flash one after the other', film((t, x, y) => { const k = Math.floor(t / 0.24), q = (x >= 24 ? 1 : 0) + (y >= 18 ? 2 : 0); return x >= 16 && x < 32 && y >= 12 && y < 24 && q === k % 4 && t % 0.24 < 0.12 ? 0.5 : 0.05; }), 4, 0],
+    ['one window lights up quarter by quarter and goes dark the same way', film((t, x, y) => { const q = (x >= 24 ? 1 : 0) + (y >= 18 ? 2 : 0); return x >= 16 && x < 32 && y >= 12 && y < 24 && t > 0.1 + 0.11 * q && t < 0.6 + 0.11 * q ? 0.5 : 0.05; }), 4, 0],
+    ['four orange flashes a second that pass through red on the way up', film((t) => { const p = (t * 4) % 1; return p < 0.4 ? [0.05, 0.05, 0.05] : p < 0.5 ? [0.3, 0.02, 0.01] : [0.6, 0.3, 0.1]; }), 4, 4],
     ['four red flashes a second, as bright as the grey between', film((t) => (wave(4, 0, 1)(t) ? [0.36, 0.006, 0.006] : [0.08, 0.08, 0.08])), 0, 4],
   ];
   let wrong = 0;
   for (const [name, frames, want, wantRed] of cases) for (const times of [2, 1]) {
-    const m = measures(frames, times), got = atOnce(m, 'lum', STEP, times).large, red = atOnce(m, 'raw', 20, times).large, ok = Math.abs(got - want) <= 0.5 && Math.abs(red - wantRed) <= 0.5;
+    const m = measures(frames, times), got = atOnce(m, 'lum', STEP, times).large, red = atOnce(m, 'raw', 20, times).large, ok = got === want && red === wantRed;
     if (!ok) wrong++;
     console.log(`${ok ? 'ok  ' : 'BAD '} ${name} (${times * FINE} px cells): ${got}/s, expected ${want}; red ${red}/s, expected ${wantRed}`);
   }
@@ -257,8 +287,8 @@ function judge(r, i) {
   // the busiest picture of the run (most triangles), and the most each number reached
   const busy = frames.reduce((a, f) => (f.info[1] > a.info[1] ? f : a)), most = [0, 1, 2, 3, 4].map((k) => frames.reduce((a, f) => Math.max(a, f.info[k]), 0));
   const busiest = { t: Math.round(busy.t * 100) / 100, drawCalls: busy.info[0], triangles: busy.info[1], max: { drawCalls: most[0], triangles: most[1], activeLights: most[2], shadowLights: most[3], lightsAsked: most[4] } };
-  results[i] = { query: r.query, from: r.from, to: r.to, A: { large: lum.large, cell: lum.cell, share: lum.share, where: lum.at, red: red.large, redCell: red.cell }, B: { large: B.large, changes: B.changes, where: B.at, red: BR.large, redChanges: BR.changes, redWhere: BR.at, cells10: b[0].large, cells5: b[1].large }, busiest };
-  console.log(`${r.query}  ${r.from}-${r.to}s\n   A  large ${lum.large}/s (cell ${lum.cell}/s, biggest change ${lum.share}% of a window)  red ${red.large}/s (cell ${red.cell})  ${JSON.stringify(lum.at)}\n   B  large ${B.large}/s (${B.changes} changes; 10 px ${b[0].large}, 5 px ${b[1].large})  red ${BR.large}/s (${BR.changes} changes)  ${JSON.stringify(B.at)} ${JSON.stringify(BR.at)}\n   most: ${most[0]} calls, ${most[1]} triangles, ${most[2]} lights on, ${most[3]} with shadow, ${most[4]} asked for the array  [${((Date.now() - t0) / 1000).toFixed(0)}s]`);
+  results[i] = { query: r.query, from: r.from, to: r.to, A: { large: lum.large, cell: lum.cell, share: lum.share, where: lum.at, red: red.large, redCell: red.cell }, B: { large: B.large, oneSided: B.most, where: B.at, red: BR.large, redOneSided: BR.most, redWhere: BR.at, cells10: b[0].large, cells5: b[1].large }, busiest };
+  console.log(`${r.query}  ${r.from}-${r.to}s\n   A  large ${lum.large}/s (cell ${lum.cell}/s, biggest change ${lum.share}% of a window)  red ${red.large}/s (cell ${red.cell})  ${JSON.stringify(lum.at)}\n   B  large ${B.large}/s (one-sided ${B.most}; 10 px ${b[0].large}, 5 px ${b[1].large})  red ${BR.large}/s (one-sided ${BR.most})  ${JSON.stringify(B.at)} ${JSON.stringify(BR.at)}\n   most: ${most[0]} calls, ${most[1]} triangles, ${most[2]} lights on, ${most[3]} with shadow, ${most[4]} asked for the array  [${((Date.now() - t0) / 1000).toFixed(0)}s]`);
   r.parts = null;
 }
 let next = 0;

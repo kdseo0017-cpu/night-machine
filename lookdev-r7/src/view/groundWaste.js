@@ -28,10 +28,11 @@ const CELL = 5, ROCK_SHARE = 0.4, LANE_MARGIN = 3.2; // a big rock in two of eve
 const TAU = Math.PI * 2;
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
 
-// linear albedo. The ground is a darker, warmer grey-brown than the base's cool light steel; grass and moss are
-// dull olive and khaki, a little lighter than the dirt but never brighter or more saturated than the base.
-const DIRT = [lin('#675f55'), lin('#736a5e'), lin('#59534b')]; // mid, sandy, dark
-const ROCK = lin('#746d64'), ROCK_RIM = lin('#676058');
+// linear albedo. The ground is BROWN earth (director, 2026-12-22): warm against the base's cool steel and against the
+// charcoal monsters, which drowned in the earlier grey. Grass
+// and moss are dull olive and khaki, never brighter or more saturated than the base.
+const DIRT = [lin('#94704c'), lin('#a57f57'), lin('#805f41')]; // mid, sandy, dark
+const ROCK = lin('#967a5c'), ROCK_RIM = lin('#866b50');
 const MOSS = [lin('#62644c'), lin('#6c6b53'), lin('#5a5d48')];
 const GRASS = [lin('#727453'), lin('#7d7a59'), lin('#6a6d4e')], STRAW = lin('#918766');
 /** How much life one 64 x 64 tile carries at each density: clusters, lone tufts, lone moss patches. [ops test values] */
