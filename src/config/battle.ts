@@ -272,7 +272,7 @@ export const battleNumbers: BattleConfig = {
     { monster: 'shard', count: 14, reward: 80 },
     { monster: 'shard', count: 22, reward: 100 },
     { monster: 'shard', count: 40, reward: 150 },
-    { monster: 'shard', count: 62, reward: 0 },
+    { monster: 'shard', count: 60, reward: 0 },
   ],
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
   push: { rows: [3, 5], cap: 3 }, // cap [director]

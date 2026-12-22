@@ -215,7 +215,7 @@ for (let raid = 0; raid < 5; raid++) {
   if (raid >= 2 && !taken.off) {
     // A turret with a target but no power: the red light on the map, and the reason at the mouse.
     const off = (x) => Object.entries(x.state.battle.aiming).filter(([, a]) => a.onSince < 0);
-    for (const end = Date.now() + 6000; Date.now() < end && !taken.off; await wait(60)) {
+    for (const end = Date.now() + 15000; Date.now() < end && !taken.off; await wait(60)) {
       if (off(await world()).length === 0) continue;
       await press('#pause');
       const now = await world();
@@ -285,7 +285,8 @@ for (let raid = 0; raid < 5; raid++) {
   if (raid === 2) await shot('7c-racks');
   if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await press('#work [data-id="repairAll"]');
   if (raid === 0) {
-    // Carry a turret to another wall with the mouse, and bring it back.
+    // Carry a turret to another wall with the mouse, and bring it back. One under repair stays put.
+    await until('repairs done', (x) => x.state.battle.jobs.length === 0, 60);
     const from = await at(8, 0);
     const to = await at(8, 3);
     await page.mouse.move(from.x, from.y);

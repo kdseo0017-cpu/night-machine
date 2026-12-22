@@ -89,7 +89,7 @@ Monsters:
 Turrets and raids:
 
 - **FP-R14 Eyes.** Any working turret and any otter on its feet counts as eyes for the mortar.
-- **FP-R15 Raised lever.** Raising the lever in a raid freezes the turrets' reloading where it is.
+- **FP-R15 Raised lever.** Raising the lever in a raid switches every turret off and clears its aim: with the lever down again, each aims for its full reload time first. (Changed in the third pass; the reloading used to freeze.)
 - **FP-R16 The end.** The battle is won the moment the last monster of the fifth raid dies.
 
 Screen:
@@ -107,8 +107,22 @@ Second pass (2026-12-22):
 - **FP-R24 Rack looks.** One material rack looks full at 80 materials and the next one fills after it, so all three are full at 240. The freezer rack's glow does not change with the lever. Monsters walk over racks as otters do.
 - **FP-R25 Cheaper generator.** Generator levels cost 40 · 50 · 60 · 70 instead of 60 · 80 · 100 · 120, and raid 4 pays 150 instead of 120. With raid sizes alone, a plan without a mortar fell to about 2% where the mortar-saving one won 60%.
 
+Third pass (2026-12-22):
+
+- **FP-R26 How near a target is.** Counted in tiles from the target to the line of the outer walls, fallen ones included. A monster inside counts as 0, the most urgent. For a mortar it is the tile it aims at.
+- **FP-R27 Hold time.** It runs from the moment a turret is switched on and is not renewed. After it, the turret stays on until a more urgent one needs its power. A turret that loses its target gives up its power at once.
+- **FP-R28 A shot at a dead target.** When another turret kills the target in the same tick, the turret takes the next one it sees at once; when there is none, its aiming starts over.
+- **FP-R29 A turret that is off.** Its searchlight goes out and its power line dims. Without a target it is not "off" and keeps its light.
+- **FP-R30 Standby when placing.** Turrets already planned count as built, so planning two in a row shows 0.4 → 0.5, then 0.5 → 0.6. Moving a turret changes nothing and shows nothing.
+- **FP-R31 The power bar.** The standby draw against the output shows all the time, "turrets on" only in a raid with the lever down.
+- **FP-R32 Messages in a raid from the north.** While the arrow stands under the messages, only the newest one shows.
+- **FP-R33 Korean word for turret.** The screen now says 포탑 everywhere, as the director does; it said 터렛.
+
 ### Seen in the bot runs
-- Goals for the second pass, set by ops and used by `tools/selfplay.ts`: the bot that saves for one mortar beats all five raids in 50 to 65%; the normal bot, without a mortar, does clearly worse but is not hopeless; the weak one wins at most 20%; both old bots beat the first raid in at least 95%; a won game takes 10 to 15 minutes at normal speed; putting everything into one thing does not beat mixing.
+- Goals since the second pass, set by ops and used by `tools/selfplay.ts`: the bot that saves for one mortar beats all five raids in 50 to 65%; the normal bot, without a mortar, does clearly worse but is not hopeless; the weak one wins at most 20%; both old bots beat the first raid in at least 95%; a won game takes 10 to 15 minutes at normal speed; putting everything into one thing does not beat mixing.
 - 200 games each, all five raids beaten: saver 61%, mixed 56%, stepper (firing steps, then as the saver) 51%, mortarFirst 24%, normal 18.5%, mortars only 8.5%, weak, turrets only and generator only 0%. The first raid is beaten every time. On 200 other seeds: saver 61%, mixed 51%, stepper 46%, normal 18.5%, weak 0%.
 - **Missed: the length of a game.** A game the bots win takes 7.5 minutes on average, against 10.3 before. Faster repairs take away nearly three minutes, and larger raids give little back. The bots wait 20 s between raids and pull the lever after 2 s; a player who takes about a minute between raids is at 10 minutes. **To ask:** is a shorter game fine, or should something else fill the time?
+- **Third pass** (raid 5 with 60 monsters, bots unchanged), 200 games each, all five raids beaten: saver 62.5%, mixed 53%, stepper 49%, mortarFirst 27.5%, normal 19.5%, mortars only 1.5%, turrets only 1% (on every wall), weak and generator only 0%. The first raid is beaten every time. On 200 other seeds: saver 66%, normal 15%, weak 0%. One monster more or less in raid 5 moves the saver by several points: with 61 it wins 56% of 400 games.
+- How often a turret was off for want of power, at least once in the raid, 40 games each: saver 27, 23 and 12 games in raids 3, 4 and 5; normal in none. The normal bot buys more generator than its turrets use. The bots were not taught the new rule.
+- Working out every turret's target each tick costs little: 62 monsters against 8 turrets and a mortar take 0.08 ms a tick instead of 0.03, 22 turrets and 10 mortars 0.28 instead of 0.04. A tick is 33 ms long.
 - Extra firing steps do not pay for the bots: the stepper wins less often than the saver. They fill three corners and two sides with steps before they save for the mortar, and never send an otter by hand.
