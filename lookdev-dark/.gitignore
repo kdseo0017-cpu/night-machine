@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.tmp/
+screenshots/
+tools/bake/sheet
+tools/bake/*.bin
+__pycache__/

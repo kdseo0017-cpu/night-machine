@@ -1,0 +1,18 @@
+{
+  "name": "night-machine-lookdev-dark",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Look-dev of the dark era (it comes, it swallows, the light returns): real-time 3D mock-up (draw list -> three.js scene). Not part of the game build.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --dev",
+    "shoot": "node tools/shoot.mjs",
+    "flash": "node tools/flashcheck.mjs",
+    "check": "node tools/check.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  }
+}
