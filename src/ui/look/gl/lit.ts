@@ -123,6 +123,38 @@ varying vec4 vNmMat;
 attribute float iHeat;
 varying float vNmHeat;
 #endif
+#if NM_RIG == 1
+varying vec3 vNmGlow;
+#endif
+`;
+/** The models' moving parts (models/kit/rig.js): every copy has one row in a small table; three texels are one part's matrix. */
+export const RIG_PARS = /* glsl */ `
+attribute float aBone;
+uniform highp sampler2D uRigTex;
+uniform vec2 uRigAt; // the row's first glow level, its first tint
+vec4 nmR0, nmR1, nmR2;
+void nmRigFetch() {
+  int b = int( aBone + 0.5 ) * 3;
+  nmR0 = texelFetch( uRigTex, ivec2( b, gl_InstanceID ), 0 );
+  nmR1 = texelFetch( uRigTex, ivec2( b + 1, gl_InstanceID ), 0 );
+  nmR2 = texelFetch( uRigTex, ivec2( b + 2, gl_InstanceID ), 0 );
+}
+`;
+export const RIG_MOVE = /* glsl */ `{ vec4 nmP = vec4( position, 1.0 ); transformed = vec3( dot( nmR0, nmP ), dot( nmR1, nmP ), dot( nmR2, nmP ) ); }`;
+export const RIG_NORMAL = /* glsl */ `nmRigFetch(); objectNormal = vec3( dot( nmR0.xyz, objectNormal ), dot( nmR1.xyz, objectNormal ), dot( nmR2.xyz, objectNormal ) );`;
+const RIG_COLOR = /* glsl */ `
+{
+  // a glowing vertex is dark glass plus its colour times the level of its channel; a tinted one takes its thing's colour
+  int nmG = int( aMat.z + 0.5 ), nmT = int( aMat.w + 0.5 ), nmA0 = int( uRigAt.x + 0.5 ), nmA1 = int( uRigAt.y + 0.5 );
+  vec3 nmTint = texelFetch( uRigTex, ivec2( nmA1 + nmT, gl_InstanceID ), 0 ).rgb;
+  vNmGlow = vec3( 0.0 );
+  if ( nmG > 0 ) {
+    vec4 nmLv = texelFetch( uRigTex, ivec2( nmA0 + ( nmG - 1 ) / 4, gl_InstanceID ), 0 );
+    vNmGlow = color * nmTint * nmLv[ ( nmG - 1 ) - ( ( nmG - 1 ) / 4 ) * 4 ];
+    vColor.rgb = min( color, vec3( 1.0 ) ) * 0.07 + 0.014;
+  }
+  vColor.rgb *= nmTint;
+}
 `;
 const VERT_MAIN = /* glsl */ `
 {
@@ -146,6 +178,9 @@ varying vec4 vNmMat;
 #endif
 #if NM_HEAT == 1
 varying float vNmHeat;
+#endif
+#if NM_RIG == 1
+varying vec3 vNmGlow;
 #endif
 uniform sampler2D uZoneA;
 uniform sampler2D uZoneB;
@@ -175,6 +210,9 @@ const FRAG_MAT = /* glsl */ `
 #endif
 `;
 const FRAG_HEAT = /* glsl */ `
+#if NM_RIG == 1
+  totalEmissiveRadiance += vNmGlow;
+#endif
 #if NM_HEAT == 1
   {
     // hot fragments cool along black-body colours: white-yellow, orange, dark red, nothing
@@ -286,16 +324,25 @@ export interface LitOptions {
   gaze?: boolean;
   /** Carries the cracked relief of the ground. */
   relief?: boolean;
+  /** The uniforms of a model whose parts move. */
+  rig?: Record<string, THREE.IUniform> | null;
 }
 
 /** Turns a MeshStandardMaterial into one that takes the light of this renderer. */
-export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false }: LitOptions = {}): T {
+export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false, rig = null }: LitOptions = {}): T {
   const bit = (on: boolean): number => (on ? 1 : 0);
   const own = mat as { defines?: Record<string, unknown> };
-  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief) };
+  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_RIG: bit(rig !== null) };
   mat.userData.lit = true;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, shared);
+    Object.assign(sh.uniforms, shared, rig);
+    if (rig) {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>\n${RIG_PARS}`)
+        .replace('#include <color_vertex>', `#include <color_vertex>\n${RIG_COLOR}`)
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${RIG_NORMAL}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n${RIG_MOVE}`);
+    }
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}`)
@@ -306,6 +353,6 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${FRAG_LIGHT}`)
       .replace('#include <opaque_fragment>', `${FRAG_EAT}\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `nm:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}`;
+  mat.customProgramCacheKey = () => `nm:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(rig !== null)}`;
   return mat;
 }

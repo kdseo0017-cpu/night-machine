@@ -10,6 +10,7 @@ import type { Board } from '../../sim/battle/battle';
 import type { Cues, Quality } from '../painter';
 import type { Spot } from '../session';
 import type { Show } from '../show';
+import { monster } from './models';
 import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
 import { loadBake, type Bake } from './gl/baked';
 import { Cloud, fireLight } from './gl/clouds';
@@ -85,6 +86,15 @@ interface Blast {
   outside: boolean;
 }
 
+/** A monster that falls apart. */
+export interface Dying {
+  id: number;
+  def: string;
+  x: number;
+  y: number;
+  age: number;
+}
+
 /** What the effects need to know of the machine. */
 export interface Rig {
   exhausts: readonly { x: number; z: number }[];
@@ -106,6 +116,8 @@ export class LookFx {
   private board: Board | null = null;
 
   private happenings: Happening[] = [];
+  /** Whoever draws the monsters draws these, too. */
+  dying: Dying[] = [];
   private shots: Shot[] = [];
   private thumps: Thump[] = [];
   private blasts: Blast[] = [];
@@ -155,7 +167,10 @@ export class LookFx {
         if (this.blasts.length > 12) this.blasts.shift();
         this.shake(0.42);
       },
-      monsterDied: (_id, _def, at, angle) => this.add('death', at, angle, 1),
+      monsterDied: (id, def, at, angle) => {
+        this.add('death', at, angle, 1);
+        this.dying.push({ id, def, x: at.x, y: at.y, age: 0 });
+      },
       wallStruck: (at, dx, dy, crowd) => this.add('strike', at, Math.atan2(-dy, -dx), crowd),
       wrecked: (at) => {
         this.add('wreck', at, 0, 1);
@@ -222,6 +237,7 @@ export class LookFx {
 
   clear(): void {
     this.happenings = [];
+    this.dying = [];
     this.shots = [];
     this.thumps = [];
     this.blasts = [];
@@ -235,14 +251,16 @@ export class LookFx {
     this.now += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.5);
     if (dt <= 0) return;
-    for (const list of [this.happenings, this.shots, this.thumps, this.blasts] as const) for (const p of list) p.age += dt;
+    for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.blasts] as const) for (const p of list) p.age += dt;
     this.happenings = this.happenings.filter((p) => p.age < LIFE[p.kind]);
+    this.dying = this.dying.filter((p) => p.age < monster.GONE);
     this.shots = this.shots.filter((p) => p.age < 1.2);
     this.thumps = this.thumps.filter((p) => p.age < 2.4);
     this.blasts = this.blasts.filter((p) => p.age < 40);
     // The ground takes along what lies on it.
     if (show.passed !== 0) {
       for (const p of this.happenings) if (p.outside) p.x -= show.passed;
+      for (const p of this.dying) if (!this.aboard(p.x, p.y)) p.x -= show.passed;
       for (const p of this.blasts) if (p.outside) p.x -= show.passed;
       for (const p of this.shots) p.x1 -= show.passed;
     }

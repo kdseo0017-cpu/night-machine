@@ -1,0 +1,74 @@
+import type * as THREE from 'three';
+
+/** The state of one copy in a model's own words: see the head of its file in kit/. */
+export interface Words {
+  x: number;
+  y: number;
+  z: number;
+  [word: string]: unknown;
+}
+export interface RigUniforms {
+  uRigTex: { value: THREE.Texture | null };
+  /** Where a copy's row has its first glow level and its first colour. */
+  uRigAt: { value: THREE.Vector2 };
+}
+/** One thing: all its copies are one instanced draw call, each with a row of part matrices, glow levels and colours. */
+export class Rig extends THREE.InstancedMesh {
+  readonly bones: readonly { name: string }[];
+  readonly uniforms: RigUniforms;
+  readonly tints: number;
+  /** Texels per row. */
+  readonly width: number;
+  /** The rows. */
+  data: Float32Array;
+  tex: THREE.DataTexture;
+  /** The copy that was posed last, and the matrices of its parts, twelve numbers each. */
+  at: number;
+  readonly mat: Float32Array;
+  begin(): this;
+  end(): this;
+  put(s: object): Rig;
+}
+/** Several rigs behind one object. */
+export class RigSet extends THREE.Group {
+  readonly rigs: Record<string, Rig>;
+  begin(): this;
+  end(): this;
+  put(key: string | number, s: object): Rig;
+  dispose(): void;
+}
+export interface Model {
+  build(options?: { cap?: number }): Rig | RigSet;
+  pose(object: Rig | RigSet, state: Words, time: number): void;
+}
+/** x, y, z, yaw */
+type Place = readonly [number, number, number, number];
+
+export const kitMaterial: { make(rig: RigUniforms): THREE.Material };
+export const wall: Model;
+export const door: Model;
+export const walkway: {
+  build(options: { cells: readonly (readonly [number, number])[]; isWall(x: number, y: number): boolean }): Rig;
+  pose(object: Rig, state: { x: number; z: number }): void;
+};
+export const step: Model;
+export const goods: Model & { KINDS: readonly string[]; shown(volume: number): number; rackSpot(i: number, base: number): Place; floorSpot(i: number, one?: boolean): Place };
+export const rack: Model;
+export const SHELF: number;
+export const combatRack: Model;
+export const drill: Model;
+export const smelter: Model;
+export const collector: Model;
+export const bed: Model;
+export const LIE: { x: number; y: number; z: number };
+export const heart: Model;
+export const turret: Model;
+export const mortar: Model;
+export const otter: Model & {
+  LOOKS: { scarf: readonly number[]; fur: readonly number[]; feature: string }[];
+  /** Where goods lie in its paws. */
+  hands(state: Words, time: number, out: { x: number; y: number; z: number; yaw: number }): { x: number; y: number; z: number; yaw: number };
+};
+/** GONE = seconds until a dead one has fallen to nothing. */
+export const monster: Model & { GONE: number; KINDS: number };
+export const modelDims: Record<'WALL_H' | 'GROUND_Y' | 'STEP_H' | 'DOOR_H' | 'RUBBLE_H', number>;

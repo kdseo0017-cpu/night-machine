@@ -1,0 +1,28 @@
+// The kit's register: every thing under its id. A module has build(options) and pose(object, state, time); most also
+// have states (worth showing), size [w, h] in tiles, air(fx, state, time) for smoke and sparks, and spots to stand on.
+import * as wall from './wall.js';
+import * as door from './door.js';
+import * as deck from './deck.js';
+import * as pod from './pod.js';
+import * as anchor from './anchor.js';
+import * as collector from './collector.js';
+import * as walkway from './walkway.js';
+import * as step from './step.js';
+import * as goods from './goods.js';
+import { rack, freezer } from './racks.js';
+import * as combatRack from './combatrack.js';
+import * as drill from './drill.js';
+import * as smelter from './smelter.js';
+import * as stove from './kitchen.js';
+import { bed, hospital } from './beds.js';
+import { mushroom, potato, fiberwood } from './crops.js';
+import { workbench, research } from './benches.js';
+import * as refinery from './refinery.js';
+import * as heart from './heart.js';
+import * as lever from './lever.js';
+import * as turret from './turret.js';
+import * as mortar from './mortar.js';
+import * as otter from './otter.js';
+import * as monster from './monster.js';
+
+export const KIT = { wall, door, deck, pod, anchor, collector, walkway, step, goods, rack, freezer, combatRack, drill, smelter, stove, bed, hospital, mushroom, potato, fiberwood, workbench, research, refinery, heart, lever, turret, mortar, otter, monster };

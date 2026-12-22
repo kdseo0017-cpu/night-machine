@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { addFaces, lin, Mesher, paint, shardFaces, type Vec3 } from '../gl/geo';
 import { materials } from '../gl/materials';
 import { rng, type Rng } from '../noise';
-import { group, nothing } from './parts';
-import type { KitModule } from './types';
+import type { KitShape } from './types';
 
 const ROCK = lin('#9a8064');
 const matte = (k: number, warm = 0): ReturnType<typeof paint> => paint([ROCK[0] * k * (1 + warm), ROCK[1] * k, ROCK[2] * k * (1 - warm)] as Vec3, 1, 0);
@@ -15,8 +14,8 @@ function block(m: Mesher, r: Rng, x: number, z: number, hx: number, hy: number, 
   m.at(x, hy * 0.86, z, turn, () => addFaces(m, faces, matte(1), { paintFn: (_x, ny) => matte((ny > 0.75 ? 1.18 : ny > 0.35 ? 0.98 : ny > -0.1 ? 0.66 : 0.4) * (0.94 + r() * 0.12), warm) }), (r() - 0.5) * 0.24, (r() - 0.5) * 0.24);
 }
 
-export const tallRock: KitModule = {
-  height: 1.05,
+export const tallRock: KitShape = {
+  height: 1.12,
   variants: 5,
   build({ variant }) {
     const r = rng(700 + variant * 31);
@@ -27,7 +26,6 @@ export const tallRock: KitModule = {
     const mesh = new THREE.Mesh(m.geometry(), materials().rock);
     mesh.name = 'rock';
     mesh.castShadow = mesh.receiveShadow = true;
-    return group(mesh);
+    return mesh;
   },
-  pose: nothing,
 };

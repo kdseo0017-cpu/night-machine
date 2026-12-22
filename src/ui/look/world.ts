@@ -5,25 +5,30 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
+import type { Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { OTTER_SCARVES } from '../looks';
 import type { Session } from '../session';
-import { GHOST_SECONDS, otterPicture, shelfPlaces, type Show } from '../show';
+import { GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
+import type { Dying } from './fx';
 import { CREW, goodsOf, kitOf } from './kit';
-import { BED_TOP } from './kit/furniture';
-import { HEAP } from './kit/goods';
-import { part } from './kit/parts';
-import { rest, restState, type KitOptions } from './kit/types';
+import { rest, restState, type KitOptions, type Motion } from './kit/types';
+import { goods, LIE, otter, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
 import type { OtterBox } from './pick';
-import { Stamper } from './stamp';
+import { buildModel, Stamper } from './stamp';
 
 const TAU = 2 * Math.PI;
-const SCARVES = OTTER_SCARVES.map((c) => new THREE.Color(c));
+const SCARVES = OTTER_SCARVES.map((c) => new THREE.Color(c).toArray());
 const ONE: KitOptions = { w: 1, h: 1, stage: 0, variant: 0 };
+/** An otter takes this long to go over from one motion into the next. */
+const CHANGE = 0.22;
+/** Tiles of walking for each second on the way, for the pace of the feet. */
+const STRIDE = 2.4;
+/** Of goods in an otter's paws, and how high one bundle lies on the other. */
+const LOAD = { size: 0.95, high: 0.19 };
 const _c = new THREE.Color();
-const _m = new THREE.Matrix4();
 
 export interface WorldLight {
   /** How much the eyes of monsters glow. */
@@ -33,6 +38,8 @@ export interface WorldLight {
   /** Share of the power the home gets. */
   home: number;
   calm: boolean;
+  /** Those that fall apart. */
+  dying: readonly Dying[];
 }
 
 export class World {
@@ -42,7 +49,7 @@ export class World {
   private readonly state = restState();
   private readonly option: KitOptions = { ...ONE };
 
-  constructor(scene: THREE.Scene) {
+  constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
   }
 
@@ -90,34 +97,43 @@ export class World {
     const { b, d, map, cfg, config } = board;
     const { stamper, state } = this;
     const { now, scene, wallHits } = show;
+    const joined = new Set<number>();
+    const whole = (tile: number, def: string): boolean => {
+      const base = map.base[String(tile)];
+      return base !== undefined && base.def === def && !base.wrecked && crackStage(b.damage[String(tile)] ?? 0, cfg.structures[def]?.hp ?? 0) === 0 && !joined.has(tile);
+    };
     for (const key of Object.keys(map.base)) {
       const base = map.base[key];
-      if (!base) continue;
       const tile = Number(key);
+      if (!base || joined.has(tile)) continue;
       const x = (tile % d.width) + 0.5;
       const y = Math.floor(tile / d.width) + 0.5;
       const stage = base.wrecked ? 5 : crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0);
       rest(state);
-      let jx = 0;
-      let jy = 0;
-      const hit = base.wrecked ? undefined : wallHits.get(tile);
-      if (hit) {
-        // Just struck, it shakes.
-        const jolt = 0.045 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60);
-        jx = hit.dx * jolt;
-        jy = hit.dy * jolt;
-      }
-      const door = config.buildings[base.def]?.door === true;
       let yaw = 0;
-      if (door) {
+      let hit = base.wrecked ? undefined : wallHits.get(tile);
+      if (config.buildings[base.def]?.door === true) {
         // Its leaves slide along the wall it stands in.
         const upright = map.base[String(tile - d.width)] !== undefined || map.base[String(tile + d.width)] !== undefined;
         yaw = upright ? Math.PI / 2 : 0;
-        state.open = this.swing(tile, base.door?.open === true ? 1 : 0, show.dt);
-        state.locked = base.door?.locked === true;
-      } else yaw = Math.floor(hash2(tile, 3, 5) * 4) * (Math.PI / 2);
-      const k = 0.94 + hash2(tile, 1, 9) * 0.12;
-      stamper.put(kitOf(base.def), this.shape(1, 1, stage, Math.floor(hash2(tile, 2, 7) * 3)), x + jx, 0, y + jy, yaw, state, now, _c.setRGB(k, k, k));
+        state.open = this.slide(tile * 2, base.door?.open === true ? 1 : 0, show.dt);
+        state.locked = this.slide(tile * 2 + 1, base.door?.locked === true ? 1 : 0, show.dt);
+      } else {
+        state.shade = 0.93 + hash2(tile, 1, 9) * 0.14;
+        state.seed = Math.floor(hash2(tile, 3, 5) * 4);
+        state.inner = this.sheltered(board, tile);
+        // Two whole neighbours are often one long block.
+        const other = stage === 0 && hash2(tile, 4, 6) < 0.45 ? [tile + 1, tile + d.width].find((t, i) => (i === 1 || (tile + 1) % d.width !== 0) && whole(t, base.def) && this.sheltered(board, t) === state.inner) : undefined;
+        if (other !== undefined) {
+          joined.add(other);
+          state.long = true;
+          yaw = other === tile + 1 ? 0 : Math.PI / 2;
+          hit ??= wallHits.get(other);
+        }
+      }
+      // Just struck, it shakes.
+      const jolt = hit ? 0.045 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60) : 0;
+      stamper.put(kitOf(base.def), this.shape(1, 1, stage, 0), x + (hit?.dx ?? 0) * jolt, 0, y + (hit?.dy ?? 0) * jolt, yaw, state, now);
     }
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
@@ -129,20 +145,25 @@ export class World {
       const v = show.mountView(tile);
       rest(state);
       state.awake = scene.awake(tile);
-      state.kick = v.kick;
       state.fired = v.fired;
+      state.shots = v.shots;
       state.off = show.off.has(tile);
-      state.lamp = state.off ? 0 : scene.beam(tile, light.calm);
       stamper.put(kitOf(mount.def), this.shape(1, 1, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now);
     }
   }
 
-  private readonly doors = new Map<number, number>();
-  /** A door slides; it does not jump. */
-  private swing(tile: number, to: number, dt: number): number {
-    const from = this.doors.get(tile) ?? to;
+  /** No open ground beside this tile, not even across a corner. */
+  private sheltered({ d }: Board, tile: number): boolean {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (d.deck[tile + dy * d.width + dx] !== 1) return false;
+    return true;
+  }
+
+  private readonly slides = new Map<number, number>();
+  /** A door slides, and so does its bolt; they do not jump. */
+  private slide(key: number, to: number, dt: number): number {
+    const from = this.slides.get(key) ?? to;
     const at = to > from ? Math.min(to, from + dt * 5) : Math.max(to, from - dt * 5);
-    this.doors.set(tile, at);
+    this.slides.set(key, at);
     return at;
   }
 
@@ -151,68 +172,94 @@ export class World {
     const { stamper, state } = this;
     const { now } = show;
     const bare = b.otters.filter((o) => o.outfit !== 'gear').length;
+    const steps: number[] = [];
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
+      if (def.firingStep) {
+        steps.push(o.tile);
+        continue;
+      }
       const w = o.turned ? def.h : def.w;
       const h = o.turned ? def.w : def.h;
       const x = (o.tile % d.width) + w / 2;
       const y = Math.floor(o.tile / d.width) + h / 2;
       const kit = kitOf(o.def);
+      const { device } = def;
       rest(state);
       state.seed = o.id;
-      state.works = show.working.has(o.id) ? (def.device && def.device.draw > 0 ? 0.3 + 0.7 * light.home : 1) : 0;
+      state.works = show.working.has(o.id);
+      if (device) {
+        state.off = device.draw > 0 && light.home < 0.25;
+        state.tray = Math.min(1, trayVolume(cfg, device, o) / device.outVolume);
+        state.makes = o.makes;
+      }
       if (def.fuelStore) {
         state.fuel = Math.min(1, (readFuel(board).store * cfg.fuel.perHour) / cfg.fuel.capacity);
         state.drive = light.combat;
       }
-      state.gear = bare;
+      state.sets = bare;
+      state.used = def.bed && b.otters.some((q) => (q.resting > 0 || q.asleep) && d.objectOn[q.y * d.width + q.x] === o.id);
       const yaw = o.turned ? -Math.PI / 2 : 0;
-      stamper.put(kit, this.shape(def.w, def.h, 0, o.id % 4), x, 0, y, yaw, state, now);
+      stamper.put(kit, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
       if (kit.shelves && def.rackVolume > 0) {
         shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume, kit.shelves.length).forEach((item, i) => {
           const at = kit.shelves?.[i];
-          if (at) this.piece(item, x + at[0], at[1], y + at[2], o.tile + i, 1.02, now);
+          if (at) this.bundle(item, x + at[0], at[1], y + at[2], at[3], now);
         });
       }
-      if (kit.tray && def.device) {
-        const share = trayVolume(cfg, def.device, o) / def.device.outVolume;
+      if (kit.tray && state.tray > 0) {
         const [tx, ty, tz] = kit.tray;
         // A turned thing has its front to the left.
         const [ax, az] = o.turned ? [-tz, tx] : [tx, tz];
-        if (share > 0) this.heap(o.makes, share, x + ax, ty, y + az, o.id, 0.72, now);
+        const n = goods.shown(state.tray * (device?.outVolume ?? 0));
+        for (let i = 0; i < n; i++) this.bundle(o.makes, x + ax, ty + i * LOAD.high, y + az, i * 0.3 - yaw, now, 0.85);
       }
     }
+    this.steps(board, steps);
     // Goods that lie on the bare floor, and those brought to a site.
     for (const key of Object.keys(b.stock)) if (!rackAt(board, Number(key))) this.pile(board, Number(key), b.stock[key], now);
     for (const j of b.jobs) this.pile(board, j.tile, j.got, now);
   }
 
-  private pile(board: Board, tile: number, goods: Goods | undefined, now: number): void {
-    if (!goods) return;
+  private walk: Rig | null = null;
+  private walkKey = '';
+  /** The firing steps are one layer along the inside of the wall; it is laid anew when one comes or goes. */
+  private steps(board: Board, tiles: readonly number[]): void {
+    const { d, map } = board;
+    const isWall = (x: number, y: number): boolean => map.base[String(y * d.width + x)] !== undefined;
+    const cells = tiles.map((t) => [t % d.width, Math.floor(t / d.width)] as const);
+    const key = cells.map(([x, y]) => `${x},${y},${[isWall(x + 1, y), isWall(x, y + 1), isWall(x - 1, y), isWall(x, y - 1)].map(Number).join('')}`).join(' ');
+    if (key === this.walkKey) return;
+    this.walkKey = key;
+    this.dropWalk();
+    if (cells.length === 0) return;
+    this.walk = buildModel(() => walkway.build({ cells, isWall }));
+    walkway.pose(this.walk, { x: 0, z: 0 });
+    this.scene.add(this.walk);
+  }
+  private dropWalk(): void {
+    this.walk?.removeFromParent();
+    this.walk?.dispose();
+    this.walk = null;
+  }
+
+  private pile(board: Board, tile: number, stock: Goods | undefined, now: number): void {
+    if (!stock) return;
     const { d, cfg } = board;
-    const items = Object.keys(goods).filter((item) => (goods[item] ?? 0) > 0);
     const x = (tile % d.width) + 0.5;
     const y = Math.floor(tile / d.width) + 0.5;
-    items.forEach((item, i) => {
-      const share = Math.min(1, ((goods[item] ?? 0) * (cfg.items[item]?.volume ?? 1)) / cfg.goods.floorVolume);
-      const off = items.length > 1 ? 0.22 : 0;
-      this.heap(item, share, x + off * Math.cos((i / items.length) * TAU), this.floorAt(board, x, y, 0), y + off * Math.sin((i / items.length) * TAU), tile + i, items.length > 1 ? 0.8 : 1.15, now);
+    const floor = this.floorAt(board, x, y, 0);
+    const bundles = Object.keys(stock).flatMap((item) => Array<string>(goods.shown((stock[item] ?? 0) * (cfg.items[item]?.volume ?? 1))).fill(item));
+    bundles.slice(0, 8).forEach((item, i) => {
+      const at = goods.floorSpot(i, bundles.length === 1);
+      this.bundle(item, x + at[0], floor + at[1], y + at[2], at[3], now);
     });
   }
 
-  private heap(item: string, share: number, x: number, y: number, z: number, seed: number, size: number, now: number): void {
-    const n = Math.max(1, Math.round(share * HEAP.length));
-    for (let i = 0; i < n; i++) {
-      const at = HEAP[i] as (typeof HEAP)[number];
-      this.piece(item, x + at[0] * size, y + at[1] * size, z + at[2] * size, seed * 7 + i, size, now);
-    }
+  private bundle(item: string, x: number, y: number, z: number, yaw: number, now: number, size = 1): void {
+    this.stamper.put(goodsOf(item), ONE, x, y, z, -yaw, rest(this.piece), now, undefined, size);
   }
-
-  private piece(item: string, x: number, y: number, z: number, seed: number, size: number, now: number): void {
-    const a = hash2(seed, 5, 21) * TAU;
-    _m.makeRotationY(a).scale(_v.setScalar(size)).setPosition(x, y, z);
-    this.stamper.putAt(goodsOf(item), this.shape(1, 1, 0, Math.floor(hash2(seed, 6, 21) * 3)), _m, rest(this.state), now);
-  }
+  private readonly piece = restState();
 
   private rocks(board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number): void {
     const { d, b, cfg } = board;
@@ -233,9 +280,31 @@ export class World {
     }
   }
 
+  /** What each otter does, what it did before, and when it changed. */
+  private readonly motions = new Map<number, { now: Motion; before: Motion; at: number }>();
+  private readonly hold = { x: 0, y: 0, z: 0, yaw: 0 };
+
+  private motion(board: Board, o: Otter, p: OtterPicture, struck: number, aims: boolean): Motion {
+    const { b } = board;
+    if (p.down) return 'down';
+    if (p.lying) return 'sleep';
+    if (struck < 0.25) return 'hit';
+    if (p.load) return p.walking ? 'carry' : 'reach';
+    if (p.walking) return 'walk';
+    if (p.swapping) return 'gear';
+    if (o.device >= 0) {
+      const at = b.objects.find((q) => q.id === o.device);
+      return (at && kitOf(at.def).serve) ?? 'reach';
+    }
+    if (p.working) return 'build';
+    if (p.gear && b.raid !== null) return aims ? 'fire' : 'ready';
+    return 'idle';
+  }
+
   private crew(session: Session, board: Board, show: Show, sunk: number): void {
-    const { b, d, cfg } = board;
+    const { b, d, cfg, config } = board;
     const { stamper, state } = this;
+    const { now } = show;
     this.otters = [];
     b.otters.forEach((o, i) => {
       const p = otterPicture(session, board, show, o);
@@ -244,74 +313,107 @@ export class World {
       rest(state);
       state.seed = i;
       state.geared = p.gear;
-      state.walked = v.walked;
-      state.kick = v.kick;
+      state.walked = v.walked * STRIDE;
       state.fired = v.fired;
-      state.asleep = p.asleep;
-      state.loaded = p.load !== null && !p.down;
-      state.aiming = p.gear && b.raid !== null && !p.walking && !p.working;
-      state.scarf = SCARVES[i % SCARVES.length] as THREE.Color;
-      state.act = p.down ? 'down' : p.lying ? 'lie' : p.walking ? 'walk' : p.swapping ? 'swap' : p.working ? 'work' : 'stand';
-      let { x, y } = p;
-      let floor = this.softFloor(board, x, y, sunk);
-      if (p.lying) {
-        const bed = b.objects.find((q) => objectDef(cfg, q).bed && d.objectOn[o.y * d.width + o.x] === q.id);
-        if (bed) {
-          const def = objectDef(cfg, bed);
-          x = (bed.tile % d.width) + (bed.turned ? def.h : def.w) / 2;
-          y = Math.floor(bed.tile / d.width) + (bed.turned ? def.w : def.h) / 2;
-          floor = BED_TOP;
-        }
+      state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;
+      state.scarf = SCARVES[i % SCARVES.length] ?? null;
+      state.motion = this.motion(board, o, p, state.struck, v.aim !== null);
+      let m = this.motions.get(o.id);
+      if (!m || m.at > now) this.motions.set(o.id, (m = { now: state.motion, before: state.motion, at: now - 1 }));
+      if (m.now !== state.motion) {
+        m.before = m.now;
+        m.now = state.motion;
+        m.at = now;
       }
-      // Struck, it goes pale for a moment.
-      const pale = 1 + 1.1 * v.hurt;
-      const object = stamper.put(CREW, this.shape(1, 1, 0, 0), x, floor, y, p.angle, state, show.now, _c.setRGB(pale, pale * (1 - 0.25 * v.hurt), pale * (1 - 0.3 * v.hurt)));
-      if (state.loaded && p.load) {
-        const n = Math.max(1, Math.round(p.load.share * 4));
-        const hold = part(object, 'load').matrixWorld;
+      state.before = m.before;
+      // Whoever lies down or falls does not slide there.
+      state.mix = state.motion === 'sleep' || m.before === 'sleep' ? 1 : Math.min(1, (now - m.at) / CHANGE);
+      if (o.swapping > 0) {
+        const done = 1 - o.swapping / (cfg.otter.swapSeconds * config.tickRate);
+        // Into the gear, or out of it.
+        state.done = p.gear ? 1 - done : done;
+      }
+      let { x, y, angle } = p;
+      let floor = this.softFloor(board, x, y, sunk);
+      const bed = p.lying ? b.objects.find((q) => objectDef(cfg, q).bed && d.objectOn[o.y * d.width + o.x] === q.id) : undefined;
+      if (bed) {
+        const def = objectDef(cfg, bed);
+        x = (bed.tile % d.width) + (bed.turned ? def.h : def.w) / 2;
+        y = Math.floor(bed.tile / d.width) + (bed.turned ? def.w : def.h) / 2;
+        floor = LIE.y;
+        // It faces its feet.
+        angle += Math.PI;
+      }
+      stamper.put(CREW, ONE, x, floor, y, angle, state, now);
+      if (p.load && !p.down && !p.lying) {
+        const words: Words = { x, y: floor, z: y, face: angle };
+        CREW.say(state, words, ONE);
+        const at = otter.hands(words, now, this.hold);
+        const n = goods.shown(p.load.share * cfg.goods.carryVolume);
+        const item = p.load.item;
         for (let k = 0; k < n; k++) {
-          _m.makeTranslation(k % 2 ? 0.05 : -0.03, k * 0.075, k % 2 ? 0.06 : -0.05).premultiply(hold);
-          stamper.putAt(goodsOf(p.load.item), this.shape(1, 1, 0, k % 3), _m, state, show.now);
+          // Two side by side, the rest on top of them.
+          const side = n > 1 ? (k % 2 ? 0.13 : -0.13) : 0;
+          this.bundle(item, at.x + Math.sin(-angle) * side, at.y + Math.floor(k / 2) * LOAD.high * 0.8, at.z + Math.cos(angle) * side, at.yaw + k * 0.2, now, n > 1 ? LOAD.size * 0.8 : LOAD.size);
         }
       }
       this.otters.push({ id: o.id, at: { x, y }, floor, lying: p.lying || p.down });
     });
   }
 
+  /** Where the monsters looked last: a dead one falls apart as it stood. */
+  private readonly faces = new Map<number, number>();
+
   private monsters(board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number, light: WorldLight): void {
     const { b, cfg } = board;
     const { stamper, state } = this;
     const seen = (x: number, y: number): boolean => x > view.x0 - 1 && x < view.x1 + 1 && y > view.y0 - 1 && y < view.y1 + 1.5;
+    const drives = b.travel.phase === 'moving';
     for (const m of b.monsters) {
       const v = show.monsters.get(m.id);
       if (!v || !seen(v.x, v.y)) continue;
       rest(state);
       state.seed = m.id;
-      state.act = v.act;
-      state.walked = v.walked;
-      state.beat = v.beat;
+      state.motion = v.act === 'stand' ? 'idle' : v.act === 'push' && drives ? 'cling' : v.act;
+      state.speed = cfg.monsters[m.def]?.speed ?? 0;
+      state.left = v.left;
+      state.every = v.every || 1;
+      state.struck = v.flash > 0 ? ((1 - v.flash) / 9) * (light.calm ? 2 : 1) + (light.calm ? 0.12 : 0) : 1000;
       state.eyes = v.blink < 0 ? 0 : light.eyes;
-      // A hit shows as a paler body, never as a glow; some are greyer, some browner.
-      const k = (0.84 + hash2(m.id, 7, 3) * 0.4) * (1 + v.flash * (light.calm ? 0.5 : 1.5));
-      const warm = (hash2(m.id, 9, 3) - 0.4) * 0.22;
-      stamper.put(kitOf(m.def), this.shape(1, 1, 0, m.id % 4), v.x, this.softFloor(board, v.x, v.y, sunk), v.y, v.angle, state, show.now, _c.setRGB(k * (1 + warm), k, k * (1 - warm)));
+      this.faces.set(m.id, v.want);
+      // The model throws itself into the strike; the show has done so for the plain picture.
+      const x = v.x - v.thrown[0];
+      const y = v.y - v.thrown[1];
+      stamper.put(kitOf(m.def), ONE, x, this.softFloor(board, x, y, sunk), y, v.want, state, show.now);
     }
+    for (const g of light.dying) {
+      if (!seen(g.x, g.y)) continue;
+      rest(state);
+      state.seed = g.id;
+      state.motion = 'die';
+      state.since = g.age;
+      state.eyes = light.eyes;
+      stamper.put(kitOf(g.def), ONE, g.x, this.softFloor(board, g.x, g.y, sunk), g.y, this.faces.get(g.id) ?? 0, state, show.now);
+    }
+    if (this.faces.size > 600) for (const id of this.faces.keys()) if (!show.monsters.has(id) && !light.dying.some((g) => g.id === id)) this.faces.delete(id);
     for (const g of show.ghosts) {
       const left = 1 - g.age / GHOST_SECONDS;
       rest(state);
       state.seed = g.id;
       state.eyes = light.eyes * left * left;
       // The dark takes them: they sink and go out.
-      stamper.put(kitOf(cfg.raids.monster), this.shape(1, 1, 0, g.id % 4), g.x, GROUND_Y - sunk - 0.45 * (1 - left), g.y, g.angle, state, 0, _c.setRGB(left, left, left));
+      stamper.put(kitOf(cfg.raids.monster), ONE, g.x, GROUND_Y - sunk - 0.6 * (1 - left), g.y, g.angle, state, 0, undefined, 0.6 + 0.4 * left);
     }
   }
 
   settle(): void {
-    this.doors.clear();
+    this.slides.clear();
+    this.motions.clear();
+    this.faces.clear();
   }
 
   dispose(): void {
+    this.dropWalk();
     this.stamper.dispose();
   }
 }
-const _v = new THREE.Vector3();

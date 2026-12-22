@@ -1,11 +1,23 @@
 /**
- * The contract of the kit: one small module per thing, found by its def id in index.ts. A module knows nothing of the
- * rules: it builds a shape and poses it from a few plain numbers, so that a better model can take its place at any time.
+ * The contract of the kit: one entry per thing, found by its def id in index.ts. An entry knows nothing of the rules: it
+ * takes a few plain numbers and says how the thing looks with them, so that a better model can take its place at any time.
+ *
+ * There are two sorts. A KitShape is built here, once per set of options, and posed copy by copy. A KitThing stands for a
+ * model from ../models, which draws all its copies at once and has words of its own for its state.
  */
 import type * as THREE from 'three';
 import type { Vec3 } from '../gl/geo';
+import type { Model, Rig, Words } from '../models';
 
-/** What a shape is built from. One shape is built per set of options and drawn again and again. */
+/** What a body does. Otters and monsters share the list; each knows the part that is its own. */
+export type Motion =
+  | 'idle' | 'walk'
+  // otters
+  | 'carry' | 'build' | 'dig' | 'reach' | 'ready' | 'fire' | 'hit' | 'gear' | 'sleep' | 'down'
+  // monsters; `cling` = pressed against a hull that drives
+  | 'strike' | 'push' | 'cling' | 'die';
+
+/** What a shape is built from. */
 export interface KitOptions {
   /** Size in tiles, not turned. */
   w: number;
@@ -16,81 +28,100 @@ export interface KitOptions {
   variant: number;
 }
 
-/** Everything a pose may depend on. Whoever draws fills in what applies; the rest stays at rest. */
+/** Everything a look may depend on. Whoever draws fills in what applies; the rest stays at rest. */
 export interface KitState {
-  /** Devices: 0-1, at work. Speed of moving parts follows the power they get. */
-  works: number;
-  /** Doors: 0 = shut, 1 = open. */
-  open: number;
-  locked: boolean;
-  /** Guns: 0 = folded, 1 = awake. */
-  awake: number;
-  /** Guns and otters: 1 at the shot, then falling to 0. */
-  kick: number;
-  /** Seconds since the last shot. */
-  fired: number;
-  /** Guns: wants power and gets none. */
+  /** A number of its own, for motion that must not run in step with the others. */
+  seed: number;
+  /** Devices: at work; or without the power it wants (guns, too). */
+  works: boolean;
   off: boolean;
-  /** Guns: brightness of the searchlight, 0-1. */
-  lamp: number;
+  /** Devices: how full the tray is, 0-1, and of what. */
+  tray: number;
+  makes: string;
+  /** Doors: 0 = shut, 1 = open; 0 = unlocked, 1 = locked. */
+  open: number;
+  locked: number;
+  /** Walls: two tiles in one block; no ground beside it; how bright its stone is. */
+  long: boolean;
+  inner: boolean;
+  shade: number;
+  /** Guns: 0 = folded, 1 = awake. Seconds since the last shot (otters, too), and how many there were. */
+  awake: number;
+  fired: number;
+  shots: number;
   /** The heart: share of its fuel store, and how hard it burns (0 = home, 1 = battle). */
   fuel: number;
   drive: number;
   /** Combat rack: sets that hang in it. */
-  gear: number;
-  /** Monsters and otters: what the body does. */
-  act: 'stand' | 'walk' | 'strike' | 'push' | 'work' | 'swap' | 'lie' | 'down';
-  /** Seconds it has walked. */
+  sets: number;
+  /** Beds: somebody lies in it. */
+  used: boolean;
+  /** What the body does, what it did before, and how far it has gone over from the one to the other, 0-1. */
+  motion: Motion;
+  before: Motion;
+  mix: number;
+  /** Seconds since a blow or a bullet struck it. */
+  struck: number;
+  /** Tiles it has walked; tiles a second. */
   walked: number;
-  /** Monsters: how far it has thrown itself into a strike; below 0 it draws back. */
-  beat: number;
+  speed: number;
+  /** Seconds since the motion began (dying), and how far it has got, 0-1 (changing clothes). */
+  since: number;
+  done: number;
+  /** Strikers: seconds until the blow lands, and between two blows. */
+  left: number;
+  every: number;
   /** Monsters: how much the eyes glow. */
   eyes: number;
-  /** A number of its own, for motion that must not run in step with the others. */
-  seed: number;
-  /** Otters. */
+  /** Otters: in combat gear; the colour of the scarf. */
   geared: boolean;
-  asleep: boolean;
-  aiming: boolean;
-  loaded: boolean;
-  /** Colour of the scarf. */
-  scarf: THREE.Color | null;
+  scarf: readonly number[] | null;
 }
 
-export interface KitModule {
+interface Kit {
   /** How high it stands over what it stands on: the mouse hits it up to there. */
   readonly height: number;
+  /** Where goods stand in it, from its middle: x, y, z, yaw. */
+  readonly shelves?: readonly (readonly [number, number, number, number])[];
+  /** Where the things it has made lie, from its middle, if the shape itself does not show them. */
+  readonly tray?: Vec3;
+  /** What an otter does that works at it. */
+  readonly serve?: Motion;
+}
+
+export interface KitShape extends Kit {
   /** How many shapes there are to choose from. */
   readonly variants?: number;
-  /** Damaged and wrecked shapes exist. */
-  readonly breaks?: boolean;
-  /** Where goods stand in it, from its middle. */
-  readonly shelves?: readonly Vec3[];
-  /** Where the things it has made lie, from its middle. */
-  readonly tray?: Vec3;
   /**
    * The shape, facing +x if it has a front, its middle at the origin, standing on y = 0. A mesh throws a shadow if its
    * `castShadow` is set; `userData.tint` (a THREE.Color) colours one mesh, and is the brightness of a glowing one.
    */
   build(options: KitOptions): THREE.Object3D;
   /** Moves the parts. It must depend on nothing but its arguments: one object is posed for every copy in turn. */
-  pose(object: THREE.Object3D, state: KitState, time: number): void;
+  pose?(object: THREE.Object3D, state: KitState, time: number): void;
 }
 
-export function restState(): KitState {
-  return {
-    works: 0, open: 0, locked: false, awake: 1, kick: 0, fired: 1000, off: false, lamp: 0, fuel: 1, drive: 0, gear: 0,
-    act: 'stand', walked: 0, beat: 0, eyes: 1, seed: 0, geared: false, asleep: false, aiming: false, loaded: false, scarf: null,
-  };
+export interface KitThing extends Kit {
+  readonly model: Model;
+  /** Puts the state into the model's words. Where it stands and which way it faces is already in them. */
+  say(state: KitState, words: Words, options: KitOptions): void;
+  /** Once, when the model has been built. */
+  made?(rig: Rig): void;
+  /** After every pose, for what the model has no word for. */
+  posed?(rig: Rig, state: KitState): void;
 }
+
+export type KitModule = KitShape | KitThing;
 
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
-  s.works = s.open = s.kick = s.lamp = s.drive = s.gear = s.walked = s.beat = s.seed = 0;
-  s.awake = s.fuel = s.eyes = 1;
-  s.fired = 1000;
-  s.act = 'stand';
-  s.locked = s.off = s.geared = s.asleep = s.aiming = s.loaded = false;
+  s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.sets = s.walked = s.speed = s.since = s.done = 0;
+  s.shade = s.awake = s.fuel = s.mix = s.every = s.eyes = 1;
+  s.works = s.off = s.long = s.inner = s.used = s.geared = false;
+  s.fired = s.struck = s.left = 1000;
+  s.motion = s.before = 'idle';
+  s.makes = '';
   s.scarf = null;
   return s;
 }
+export const restState = (): KitState => rest({} as KitState);

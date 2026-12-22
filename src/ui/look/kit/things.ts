@@ -1,0 +1,174 @@
+/** How the game's things read in the words of the models: one entry per thing. */
+import {
+  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, goods, heart as heartModel, monster as monsterModel, mortar as mortarModel,
+  otter as otterModel, rack, SHELF, smelter as smelterModel, step, turret as turretModel, wall as wallModel, type Rig, type Words,
+} from '../models';
+import { STEP_H, WALL_H } from '../dims';
+import type { KitState, KitThing } from './types';
+
+const nothing = (): void => {};
+
+// ---- the wall and what stands on it
+
+/** Four stages of cracks in the game, three in the models. */
+const HURT = [0, 1, 2, 2, 3, 'wreck'] as const;
+
+export const wall: KitThing = {
+  height: WALL_H,
+  model: wallModel,
+  say(s, w, { stage }) {
+    w.hurt = HURT[stage] ?? 0;
+    w.long = s.long;
+    w.inner = s.inner;
+    w.shade = s.shade;
+    w.turn = s.seed;
+  },
+};
+
+export const door: KitThing = {
+  height: 0.95,
+  model: doorModel,
+  say(s, w, { stage }) {
+    w.hurt = HURT[stage] ?? 0;
+    w.open = s.open;
+    w.lock = s.locked;
+  },
+};
+
+const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
+  w.mode = s.off ? 'nopower' : 'on';
+  w.wake = s.awake;
+  w.since = s.fired;
+  w.shot = s.shots;
+  w.hurt = stage === 5 ? 'wreck' : 0;
+};
+export const turret: KitThing = { height: 0.6, model: turretModel, say: gun };
+/** Where the turret's searchlight sits, from its middle. */
+export const LAMP_AT = { ahead: 0.24, left: 0.35, up: 0.38 };
+export const mortar: KitThing = { height: 0.8, model: mortarModel, say: gun };
+
+// ---- on the deck
+
+export const firingStep: KitThing = { height: STEP_H, model: step, say: nothing };
+
+export const materialRack: KitThing = {
+  height: 0.55,
+  model: rack,
+  shelves: Array.from({ length: 8 }, (_, i) => goods.rackSpot(i, SHELF)),
+  say: nothing,
+};
+
+export const gearRack: KitThing = {
+  height: 0.95,
+  model: combatRack,
+  say(s, w) {
+    w.sets = s.sets;
+  },
+};
+
+export const bed: KitThing = {
+  height: 0.5,
+  model: bedModel,
+  say(s, w) {
+    w.used = s.used;
+  },
+};
+
+/** The four posts of the heart, for the shadows of its light. */
+export const PILLARS = { at: 1.12, half: 0.21 };
+export const heart: KitThing = {
+  height: 1.05,
+  model: heartModel,
+  say(s, w) {
+    w.fuel = s.fuel;
+    w.burn = 0.9 + 0.4 * s.drive;
+  },
+};
+
+const device = (s: KitState, w: Words): void => {
+  w.mode = s.works ? 'work' : s.off ? 'nopower' : 'idle';
+  w.fill = s.tray;
+};
+
+/** What comes up looks like shale, unless it is one of these. */
+const RED: Record<string, boolean> = { ore: true };
+export const drill: KitThing = {
+  height: 0.75,
+  model: drillModel,
+  serve: 'dig',
+  say(s, w) {
+    device(s, w);
+    w.ore = RED[s.makes] === true;
+  },
+};
+/** Its bars lie on the cold moulds. */
+export const smelter: KitThing = { height: 1, model: smelterModel, tray: [-0.05, 0.3, 0.62], serve: 'reach', say: device };
+export const collector: KitThing = { height: 0.72, model: collectorModel, serve: 'reach', say: device };
+
+// ---- goods
+
+export const goodsKit = (kind: string): KitThing => ({
+  height: 0.3,
+  model: goods,
+  say(_s, w) {
+    w.kind = kind;
+  },
+});
+
+// ---- those who move
+
+/** Which of the ten looks of the models the otters take, one after another. */
+const FACES = [1, 2, 7, 3, 5, 8, 4, 0, 6, 9];
+
+export const otter: KitThing = {
+  height: 0.95,
+  model: otterModel,
+  say(s, w) {
+    const who = FACES[s.seed % FACES.length] as number;
+    // The scarf has the colour that the lists of the game give this otter.
+    const look = otterModel.LOOKS[who];
+    if (look && s.scarf) look.scarf = s.scarf;
+    w.who = who;
+    w.seed = s.seed * 1.37;
+    w.act = s.motion;
+    w.prev = s.before;
+    w.mix = s.mix;
+    w.step = s.walked;
+    w.outfit = s.geared ? 'combat' : 'work';
+    w.k = s.done;
+    // The kick of the rifle, or how long ago it was struck.
+    w.since = s.motion === 'hit' ? s.struck : s.fired;
+  },
+};
+
+/** Seconds a striker takes from drawing back to the blow. */
+export const WINDUP = 0.34;
+
+export const monster: KitThing = {
+  height: 0.55,
+  model: monsterModel,
+  say(s, w) {
+    w.kind = s.seed % monsterModel.KINDS;
+    w.seed = s.seed;
+    w.act = s.motion === 'idle' ? 'wait' : s.motion;
+    w.speed = s.speed;
+    w.since = s.motion === 'strike' ? (((WINDUP - s.left) % s.every) + s.every) % s.every : s.since;
+    w.hit = s.struck;
+  },
+  // Red, as in the decision on the eyes; the models' own are amber.
+  made: (rig) => paintGlow(rig, 1, [2.4, 0.2, 0.05]),
+  posed: (rig, s) => dimGlow(rig, 1, s.eyes),
+};
+
+/** Gives everything that glows in one channel another colour. */
+function paintGlow(rig: Rig, channel: number, color: readonly [number, number, number]): void {
+  const mat = rig.geometry.getAttribute('aMat');
+  const paint = rig.geometry.getAttribute('color');
+  for (let i = 0; i < mat.count; i++) if (Math.round(mat.getZ(i)) === channel) paint.setXYZ(i, ...color);
+}
+
+function dimGlow(rig: Rig, channel: number, k: number): void {
+  const at = (rig.at * rig.width + rig.uniforms.uRigAt.value.x) * 4 + channel - 1;
+  rig.data[at] = (rig.data[at] ?? 0) * k;
+  rig.tex.needsUpdate = true;
+}

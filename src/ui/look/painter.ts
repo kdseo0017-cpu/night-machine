@@ -25,7 +25,7 @@ import { Post } from './gl/post';
 import { makeRelief } from './gl/relief';
 import { Ground } from './ground';
 import { kitOf } from './kit';
-import { PILLARS } from './kit/heart';
+import { LAMP_AT, PILLARS } from './kit/things';
 import { LightMaps } from './lightmap';
 import { HEAD_AIM, LightRig } from './lights';
 import { lerp } from './noise';
@@ -202,7 +202,7 @@ export class LookPainter implements Painter {
     shared.uReliefK.value.set(show.ground, 0, 1, 0.9);
     this.gaze(show.gloom, now, deck, half);
 
-    this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, calm: this.calm });
+    this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, calm: this.calm, dying: this.fx.dying });
     base.current(show.scene, show.off);
     this.pods.update(show.ground, anchor, now);
     this.ruts.update(show.ground, lift);
@@ -302,11 +302,11 @@ export class LookPainter implements Painter {
       const ca = Math.cos(v.angle);
       const sa = Math.sin(v.angle);
       const aim = v.aim ?? { x: cx + ca * 7, y: cy + sa * 7 };
-      // The lamp sits beside the barrel; its light starts at the outer face of the wall.
+      // The lamp sits beside the barrels; its light starts at the outer face of the wall.
       const [lx, ly] = lampPoint(grid, tile, aim.x, aim.y);
-      const x = cx + ca * 0.16 + (lx - cx) * 0.2;
-      const y = cy + sa * 0.16 + (ly - cy) * 0.2;
-      rig.cone(tile, x, WALL_H + 0.36, y, aim.x, v.aim ? GROUND_Y + 0.25 : GROUND_Y, aim.y, LAMPS.search, level * (v.aim ? 1 : 0.42), v.aim ? 2 + Math.max(0, 1 - v.fired) : 1);
+      const x = cx + ca * LAMP_AT.ahead + sa * LAMP_AT.left + (lx - cx) * 0.1;
+      const y = cy + sa * LAMP_AT.ahead - ca * LAMP_AT.left + (ly - cy) * 0.1;
+      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, v.aim ? GROUND_Y + 0.25 : GROUND_Y, aim.y, LAMPS.search, level * (v.aim ? 1 : 0.42), v.aim ? 2 + Math.max(0, 1 - v.fired) : 1);
     }
   }
 

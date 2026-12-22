@@ -4,10 +4,12 @@ import { START_CONFIGS } from '../../config';
 import { objectDef } from '../../sim/battle/derive';
 import { Camera } from '../camera';
 import { Session } from '../session';
+import * as dims from './dims';
 import { GROUND_Y, TILT } from './dims';
-import { goodsOf, KIT, CREW } from './kit';
+import { CREW, goodsOf, KIT, kitOf } from './kit';
 import { boxesOn, pick, type OtterBox } from './pick';
-import { restState, type KitModule, type KitState } from './kit/types';
+import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
+import { modelDims, RigSet, type Rig, type Words } from './models';
 
 const cfg = START_CONFIGS.lastDay.battle;
 
@@ -20,27 +22,78 @@ describe('the kit', () => {
     expect(ids.filter((id) => !(id in KIT))).toEqual([]);
   });
 
-  it.each(all)('%s builds and poses in every shape', (id, kit) => {
+  /** The box round everything a copy shows, its parts moved to where the pose has put them. */
+  const boxOf = (rig: Rig): THREE.Box3 => {
+    const box = new THREE.Box3();
+    const at = rig.geometry.getAttribute('position');
+    const bone = rig.geometry.getAttribute('aBone');
+    const place = new THREE.Matrix4();
+    rig.getMatrixAt(rig.at, place);
+    const p = new THREE.Vector3();
+    for (let i = 0; i < at.count; i++) {
+      const m = rig.mat.subarray(bone.getX(i) * 12, bone.getX(i) * 12 + 12) as unknown as number[];
+      // Hidden parts are shrunk to nothing.
+      if (m.slice(0, 3).every((v) => v === 0)) continue;
+      const row = (k: number): number => (m[k] as number) * at.getX(i) + (m[k + 1] as number) * at.getY(i) + (m[k + 2] as number) * at.getZ(i) + (m[k + 3] as number);
+      box.expandByPoint(p.set(row(0), row(4), row(8)).applyMatrix4(place));
+    }
+    return box;
+  };
+  /** Builds a thing, poses one copy in the middle, and measures it. */
+  const measure = (kit: KitModule, o: KitOptions, state: KitState): THREE.Box3 => {
+    if (!('model' in kit)) return new THREE.Box3().setFromObject(kit.build(o));
+    const object = kit.model.build({ cap: 1 });
+    const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0 };
+    kit.say(state, words, o);
+    kit.model.pose(object, words, 1.7);
+    const rig = object instanceof RigSet ? (Object.values(object.rigs).find((r) => r.count > 0) as Rig) : object;
+    kit.posed?.(rig, state);
+    return boxOf(rig);
+  };
+
+  it.each(all)('%s keeps to its tiles and to the height the mouse goes by', (id, kit) => {
     const complain = vi.spyOn(console, 'error');
     const { w, h } = sizes[id] ?? { w: 1, h: 1 };
-    for (let variant = 0; variant < (kit.variants ?? 1); variant++) {
-      for (const stage of kit.breaks ? [0, 1, 2, 3, 4, 5] : [0]) {
-        const o = kit.build({ w, h, stage, variant });
-        const states: Partial<KitState>[] = [{}, { works: 1, awake: 0, off: true, open: 1, loaded: true, geared: true }, ...(['walk', 'strike', 'push', 'work', 'swap', 'lie', 'down'] as const).map((act) => ({ act, asleep: act === 'lie', beat: 0.5, walked: 1.3 }))];
-        for (const s of states) {
-          kit.pose(o, { ...restState(), ...s }, 1.7);
-          o.updateMatrixWorld(true);
-          const box = new THREE.Box3().setFromObject(o);
-          expect(box.isEmpty()).toBe(false);
-          // A thing keeps to its own tiles (a little more for barrels and swinging arms) and to the height the mouse goes by.
-          expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(w / 2 + 0.45);
-          expect(Math.max(-box.min.z, box.max.z)).toBeLessThan(h / 2 + 0.45);
-          for (const v of [box.min.x, box.max.y, box.max.z]) expect(Number.isFinite(v)).toBe(true);
-        }
-      }
+    const variants = 'variants' in kit ? (kit.variants ?? 1) : 1;
+    for (let variant = 0; variant < variants; variant++) for (const stage of [0, 1, 2, 3, 4, 5]) {
+      const box = measure(kit, { w, h, stage, variant }, restState());
+      // A little more for barrels and doors that hang in their hinges.
+      expect(Math.max(-box.min.x, box.max.x), 'x').toBeLessThan(w / 2 + 0.42);
+      expect(Math.max(-box.min.z, box.max.z), 'z').toBeLessThan(h / 2 + 0.42);
+      if (stage < 5) expect(Math.abs(box.max.y - kit.height), `height ${box.max.y}`).toBeLessThan(0.16);
     }
     expect(complain.mock.calls).toEqual([]);
     complain.mockRestore();
+  });
+
+  const motions: [string, KitModule, Motion[]][] = [
+    ['otter', CREW, ['idle', 'walk', 'carry', 'build', 'dig', 'reach', 'ready', 'fire', 'hit', 'gear', 'sleep', 'down']],
+    ['shard', kitOf('shard'), ['idle', 'walk', 'strike', 'push', 'cling', 'die']],
+  ];
+  it.each(motions)('%s moves in every way it has, close to its place', (_id, kit, all) => {
+    for (const motion of all) for (const geared of [false, true]) {
+      const box = measure(kit, { w: 1, h: 1, stage: 0, variant: 0 }, { ...restState(), motion, geared, seed: 3, since: 0.4, left: 0.2, walked: 1.3, speed: 3, done: 0.5 });
+      expect(Number.isFinite(box.max.y + box.min.x + box.max.z), motion).toBe(true);
+      expect(Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z), motion).toBeLessThan(1.5);
+    }
+  });
+
+  it('a striker reaches out just when its blow lands', () => {
+    const kit = kitOf('shard') as KitThing;
+    const since = (left: number): number => {
+      const words: Words = { x: 0, y: 0, z: 0 };
+      kit.say({ ...restState(), motion: 'strike', left, every: 1 }, words, { w: 1, h: 1, stage: 0, variant: 0 });
+      return words.since as number;
+    };
+    // The model rears up for 0.3 seconds and comes down in the next 0.055.
+    expect(since(0)).toBeGreaterThan(0.3);
+    expect(since(0)).toBeLessThan(0.355);
+    expect(since(0.5)).toBeGreaterThan(since(0));
+    expect(since(1)).toBeCloseTo(since(0), 6);
+  });
+
+  it('the models are as high as the rest of the picture takes them for', () => {
+    for (const k of ['WALL_H', 'GROUND_Y', 'STEP_H', 'DOOR_H', 'RUBBLE_H'] as const) expect(modelDims[k]).toBe(dims[k]);
   });
 });
 

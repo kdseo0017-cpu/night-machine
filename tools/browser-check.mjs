@@ -1,7 +1,11 @@
 // Plays build 1 in a real browser with the real mouse, from the built file, and checks the screen on the way.
-//   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8]
+//   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [painter=both]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
-// SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About five minutes.
+// SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About five minutes for each painter.
+//
+// `painter` is look, plain or both (one after the other). Here the look is drawn without a graphics card, a few pictures
+// a second at most, so between the screenshots it draws only now and then while the game and the panels run at full
+// rate. Its speed is not judged here; the "measure speed" button in the settings does that on a real machine.
 //
 // What it plays: the first minutes from the beginning (panels, orders, a smelter, saving, "continue"); a raid and a
 // chase on the last day before the dark era; the whole dark era into the light, with a record saved and watched; and
@@ -13,8 +17,8 @@
 // switched-off turret, two lines about the coming dark at once, a chase of 40 monsters below 55 frames a second (small
 // window; the large one is judged by the time our own code takes), a save that loads another world, is offered to a run
 // it does not belong to or is lost without a question, or a saved record that does not replay to the same world.
-import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +28,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const [width, height] = [Number(process.argv[2] ?? 1280), Number(process.argv[3] ?? 720)];
 const out = resolve(process.argv[4] ?? join(root, 'dist', 'shots'));
 const seed = Number(process.argv[5] ?? 8);
+const painter = process.argv[6] ?? 'both';
+if (painter === 'both') {
+  const runs = ['plain', 'look'].map((one) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), String(width), String(height), out, String(seed), one], { stdio: 'inherit' }).status);
+  process.exit(runs.every((status) => status === 0) ? 0 : 1);
+}
+const look = painter === 'look';
+/** Milliseconds between two pictures of the look, apart from screenshots. */
+const RARE = look ? 1500 : 0;
+/** The game stands still while a picture is drawn, and one takes a second here: everything needs longer by the clock. */
+const PATIENCE = look ? 6 : 1;
 mkdirSync(out, { recursive: true });
 
 const problems = [];
@@ -31,12 +45,15 @@ const fail = (text) => {
   problems.push(text);
   console.log(`FAIL ${text}`);
 };
-const tag = `${width}x${height}`;
+const tag = `${painter}-${width}x${height}`;
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(process.env.SHOT_SCALE ?? 1), acceptDownloads: true });
 const page = await context.newPage();
 page.on('console', (m) => m.type() === 'error' && fail(`console: ${m.text()}`));
 page.on('pageerror', (e) => fail(`page: ${e.message}`));
+await page.addInitScript((kind) => {
+  if (location.protocol === 'file:' && !localStorage.getItem('night-machine-options')) localStorage.setItem('night-machine-options', JSON.stringify({ painter: kind }));
+}, painter);
 // Counts the wails of the alarm: the only sounds with an oscillator detuned by 9.
 await page.addInitScript(() => {
   globalThis.wails = 0;
@@ -48,10 +65,27 @@ await page.addInitScript(() => {
 });
 context.on('request', (r) => !/^(file|blob|data):/.test(r.url()) && fail(`outside request: ${r.url()}`));
 
-const shot = (name) => page.screenshot({ path: join(out, `${tag}-${name}.png`) });
+/** Lets the look draw every picture for a while, or only now and then. */
+const rare = (ms) => page.evaluate((n) => globalThis.nightMachine.rare(n), ms);
+/** Waits for pictures drawn from now on. */
+const fresh = async (count) => {
+  const from = await page.evaluate(() => globalThis.nightMachine.pictures());
+  await page.waitForFunction((n) => globalThis.nightMachine.pictures() >= n, from + count, { polling: 30, timeout: 60000 });
+};
+const shot = async (name) => {
+  if (look) await rare(0);
+  if (look) await fresh(2);
+  await page.screenshot({ path: join(out, `${tag}-${name}.png`) });
+  if (look) await rare(RARE);
+};
 const world = () => page.evaluate(() => globalThis.nightMachine.world());
 const battle = async () => (await world()).state.battle;
 const wait = (ms) => page.waitForTimeout(ms);
+/** After a click: long enough for the panels to have looked at the state again, even while a slow picture is drawn. */
+const settled = async () => {
+  await wait(120);
+  if (look) await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
+};
 /** Middle of a deck tile on screen. */
 const at = async (x, y) => {
   const b = await battle();
@@ -62,7 +96,7 @@ const clickTile = async (x, y, button = 'left') => {
   await page.mouse.move(p.x, p.y, { steps: 4 });
   await wait(60);
   await page.mouse.click(p.x, p.y, { button });
-  await wait(120);
+  await settled();
 };
 /** Clicks the middle of a button with the mouse, as a person would. */
 const press = async (selector) => {
@@ -72,11 +106,11 @@ const press = async (selector) => {
   await page.mouse.down();
   await wait(40);
   await page.mouse.up();
-  await wait(120);
+  await settled();
 };
 const expect = (ok, text) => (ok ? console.log(`ok   ${text}`) : fail(text));
 const until = async (what, test, seconds) => {
-  const end = Date.now() + seconds * 1000;
+  const end = Date.now() + seconds * PATIENCE * 1000;
   while (Date.now() < end) {
     const w = await world();
     if (test(w)) return w;
@@ -138,7 +172,7 @@ const find = async (def) => {
 };
 /** Plays on at full speed until something is so, answering every raid with the lever. */
 const playOn = async (what, test, seconds) => {
-  for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(100)) {
+  for (const end = Date.now() + seconds * PATIENCE * 1000; Date.now() < end; await wait(100)) {
     const w = await world();
     if (test(w) || w.over) return w;
     const b = w.state.battle;
@@ -159,7 +193,9 @@ const kept = () => page.evaluate(() => localStorage.getItem('night-machine-save'
 const open = async (button) => {
   await page.goto('about:blank');
   await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}&dev`);
+  if (look) await rare(RARE);
   await wait(400);
+  expect((await page.evaluate(() => globalThis.nightMachine.painter())).kind === painter, `the ${painter} painter draws`);
   if (button) await press(button);
   await wait(200);
   await agree();
@@ -309,7 +345,7 @@ await shot('04-smelter');
 await press('#pause');
 await press('#options');
 await press('#saveNow');
-expect((await text('#say')).includes('저장'), 'saving says so');
+expect((await text('#say')).includes('저장했습니다') && (await kept()) !== null, 'saving says so, and the save is there');
 const saved = [await hash(), (await world()).clock.tick];
 await press('#pause');
 await wait(500);
@@ -349,6 +385,7 @@ await wait(13000);
 const during = await page.evaluate(() => globalThis.wails);
 await press('#pause');
 await wait(1500);
+for (let i = 0; look && i < 20 && (await page.evaluate(() => globalThis.wails)) <= during; i++) await wait(500);
 const after = await page.evaluate(() => globalThis.wails);
 expect(before > 0 && during === before && after > during, `a long pause holds the alarm and does not kill it (${before}, ${during}, ${after} wails)`);
 await press('#lever');
@@ -427,30 +464,41 @@ await until('the chase has caught up', (x) => (x.state.battle.records[raids - 1]
 await speed(1);
 await wait(1500);
 await shot('09-chase');
+if (look) await rare(0);
+/** Pictures looked at: the look is slow without a graphics card. */
+const many = look ? 24 : 300;
 const cdp = await context.newCDPSession(page);
 await cdp.send('Performance.enable');
 const scripted = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration').value;
 const scriptBefore = await scripted();
 const frames = await page.evaluate(
-  () =>
+  (many) =>
     new Promise((done) => {
       const gaps = [];
       let last = performance.now();
       const step = (now) => {
         gaps.push(now - last);
         last = now;
-        if (gaps.length < 300) requestAnimationFrame(step);
+        if (gaps.length < many) requestAnimationFrame(step);
         else done({ fps: (1000 * gaps.length) / gaps.reduce((a, b) => a + b, 0), slow: gaps.filter((g) => g > 34).length });
       };
       requestAnimationFrame(step);
     }),
+  many,
 );
-const own = (1000 * ((await scripted()) - scriptBefore)) / 300;
+const own = (1000 * ((await scripted()) - scriptBefore)) / many;
+const load = await page.evaluate(() => globalThis.nightMachine.painter());
+if (look) await rare(RARE);
 const crowd = (await battle()).monsters.length;
 // This browser paints without a graphics card, so only the small window can hold the full rate; the large one must
 // leave most of a frame (16.7 ms) to the painting.
 const large = width * height > 1280 * 800;
-expect(crowd > 20 && own < 8 && (large || frames.fps >= 55), `chase with ${crowd} monsters: ${frames.fps.toFixed(1)} frames a second, ${own.toFixed(1)} ms of our own work a frame, ${frames.slow} of 300 frames late`);
+if (look) {
+  console.log(`     ${JSON.stringify(load)}`);
+  expect(load.drawCalls <= 300 && load.triangles <= 1e6 && load.lights <= 16 && load.shadowLights <= 4 && load.bakedMB <= 256, 'the look stays inside its limits');
+}
+// The script time of the look is measured on a machine that also paints in software, so it is only written down.
+expect(crowd > 20 && (look || (own < 8 && (large || frames.fps >= 55))), `chase with ${crowd} monsters: ${frames.fps.toFixed(1)} frames a second, ${own.toFixed(1)} ms of our own work a frame, ${frames.slow} of ${many} frames late`);
 await clear('a chase');
 await wordsWhole('a chase');
 await press('#lever');
@@ -594,6 +642,22 @@ await agree();
 expect((await world()).meta.seed === seed && (await battle()).records.length === 0, 'the same start begins again');
 await press('#drive');
 expect((await battle()).travel.phase === 'folding', 'the buttons act on the new run');
+// ---------------------------------------------------------------- the record of the dark era once more
+// Watched to its end, picture after picture, it is the same world whichever painter draws it.
+await open('');
+await page.setInputFiles('#file', file);
+await wait(400);
+const record = JSON.parse(readFileSync(file, 'utf8'));
+await speed(12);
+await page.evaluate(async (end) => {
+  const game = globalThis.nightMachine;
+  for (let i = 0; i < 20000 && (i % 20 !== 0 || game.world().clock.tick < end); i++) {
+    game.film(0.1, i % 60 !== 0);
+    if (i % 60 === 0) await new Promise((done) => setTimeout(done));
+  }
+}, record.endTick);
+const watched = [await hash(), (await world()).clock.tick];
+expect(watched[0] === record.endHash && watched[1] === record.endTick, `watched to its end the record gives the recorded world (${watched})`);
 await browser.close();
 console.log(problems.length === 0 ? `browser ${tag}: all good` : `browser ${tag}: ${problems.length} problem(s)`);
 process.exit(problems.length === 0 ? 0 : 1);

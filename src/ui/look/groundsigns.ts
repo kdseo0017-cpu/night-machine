@@ -14,9 +14,10 @@ import { coverage, jobTiles } from '../../sim/battle/placement';
 import type { Show } from '../show';
 import type { Signs } from '../signs';
 import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
-import { sharedUniforms } from './gl/lit';
+import { RIG_MOVE, RIG_NORMAL, RIG_PARS, sharedUniforms } from './gl/lit';
 import { kitOf } from './kit';
 import { rest, restState } from './kit/types';
+import type { RigUniforms } from './models';
 import { Stamper } from './stamp';
 import { SIGN } from './tiers';
 
@@ -142,16 +143,28 @@ function arcMaterial(): THREE.ShaderMaterial {
   });
 }
 
-function ghostMaterial(): THREE.ShaderMaterial {
+/** Things that are planned stand there as light. `rig` = the uniforms of a model whose parts move. */
+function ghostMaterial(rig?: RigUniforms): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'signGhost',
-    uniforms: sharedUniforms('uCamFwd', 'uTime'),
+    defines: { NM_RIG: rig ? 1 : 0 },
+    uniforms: { ...sharedUniforms('uCamFwd', 'uTime'), ...rig },
     vertexShader: /* glsl */ `
       varying vec3 vN; varying vec3 vP; varying vec3 vCol;
+      #if NM_RIG == 1
+      ${RIG_PARS}
+      #endif
       void main() {
-        vCol = instanceColor;
-        vN = normalize(mat3(instanceMatrix) * normal);
-        vec4 w = instanceMatrix * vec4(position, 1.0);
+        vec3 objectNormal = normal, transformed = position;
+        #if NM_RIG == 1
+          ${RIG_NORMAL}
+          ${RIG_MOVE}
+          vCol = texelFetch( uRigTex, ivec2( int( uRigAt.y + 0.5 ), gl_InstanceID ), 0 ).rgb;
+        #else
+          vCol = instanceColor;
+        #endif
+        vN = normalize(mat3(instanceMatrix) * objectNormal + 1e-5);
+        vec4 w = instanceMatrix * vec4(transformed, 1.0);
         vP = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
@@ -182,7 +195,6 @@ export class GroundSigns {
   private readonly arcs: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly from: THREE.InstancedBufferAttribute;
   private readonly to: THREE.InstancedBufferAttribute;
-  private readonly ghostMat = ghostMaterial();
   private readonly ghosts: Stamper;
   private readonly state = restState();
   private field: Field | null = null;
@@ -223,7 +235,7 @@ export class GroundSigns {
       m.visible = false;
       scene.add(m);
     }
-    this.ghosts = new Stamper(scene, this.ghostMat);
+    this.ghosts = new Stamper(scene, ghostMaterial);
   }
 
   private cell(kind: number, x: number, y: number, z: number, hx: number, hz: number, edges: readonly number[] = NONE, corners: readonly number[] = NONE, share = 0): void {
@@ -368,7 +380,6 @@ export class GroundSigns {
       m.material.dispose();
     }
     this.ghosts.dispose();
-    this.ghostMat.dispose();
   }
 }
 const _c = new THREE.Color();

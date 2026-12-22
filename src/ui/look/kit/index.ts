@@ -2,18 +2,9 @@
  * The one table of what things look like, by def id. To give a thing a better model, change its line here: nothing else
  * knows how a thing is built. Its flat likeness for the plain painter is in ../../looks.ts.
  */
-import { collector, drill, smelter } from './devices';
-import { door } from './door';
-import { bed, firingStep, gearRack, materialRack } from './furniture';
-import { GOODS, PLAIN_GOODS } from './goods';
-import { heart } from './heart';
-import { shard } from './monster';
-import { mortar } from './mortar';
-import { otter } from './otter';
 import { tallRock } from './rock';
-import { turret } from './turret';
-import type { KitModule } from './types';
-import { wall } from './wall';
+import { bed, collector, door, drill, firingStep, gearRack, goodsKit, heart, materialRack, monster, mortar, otter, smelter, turret, wall } from './things';
+import type { KitModule, KitThing } from './types';
 
 export const KIT: Record<string, KitModule> = {
   // structures
@@ -23,12 +14,14 @@ export const KIT: Record<string, KitModule> = {
   // objects on the deck
   firingStep, gearRack, heart, bed, drill, smelter, collector, materialRack,
   // outside
-  tallRock, shard,
+  tallRock, shard: monster,
 };
 
+const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel') };
+
 /** Everyone aboard. */
-export const CREW: KitModule = otter;
+export const CREW: KitThing = otter;
 
 /** An id without a line of its own still shows as something. */
 export const kitOf = (def: string): KitModule => KIT[def] ?? materialRack;
-export const goodsOf = (item: string): KitModule => GOODS[item] ?? PLAIN_GOODS;
+export const goodsOf = (item: string): KitThing => GOODS[item] ?? (GOODS.stone as KitThing);

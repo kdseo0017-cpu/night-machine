@@ -510,6 +510,9 @@ let last = performance.now();
 let looked = 0;
 /** The test tools film the game picture by picture instead of letting it run. */
 let filming = false;
+/** A test without a graphics card draws the picture only this often (milliseconds); the game and the panels go on. */
+let rare = 0;
+let drawn = { count: 0, at: -1e9, unseen: 0 };
 
 function frame(now: number): void {
   if (filming) return;
@@ -538,10 +541,14 @@ function step(real: number, now: number, blind = false): void {
   controls.follow(session.board());
   show.update(session, real);
   if (blind) return;
-  const signs = signsOf(session.board(), controls);
-  painter.draw(session, signs, real);
-  overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
-  hud.single(overlay.arrowBelowText);
+  drawn.unseen += real;
+  if (now - drawn.at >= rare) {
+    const signs = signsOf(session.board(), controls);
+    painter.draw(session, signs, Math.min(0.1, drawn.unseen));
+    overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
+    hud.single(overlay.arrowBelowText);
+    drawn = { count: drawn.count + 1, at: now, unseen: 0 };
+  }
   if (now - looked >= 1000 * PANELS || events.length > 0) {
     looked = now;
     hud.update(session, mouse);
@@ -577,6 +584,10 @@ requestAnimationFrame(frame);
         look: (view: number, x: number, y: number) => {
           Object.assign(show.camera, { view, x: session.board().b.deck.x + x, y: session.board().b.deck.y + y });
         },
+        rare: (ms: number) => {
+          rare = ms;
+        },
+        pictures: () => drawn.count,
         film: (real: number, blind = false) => {
           filming = true;
           step(real, performance.now(), blind);

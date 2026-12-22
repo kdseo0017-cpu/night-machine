@@ -37,6 +37,13 @@ export interface MonsterView {
   /** Seconds it has been on its way: turns its steps. */
   walked: number;
   act: 'stand' | 'walk' | 'strike' | 'push';
+  /** Where it wants to go or strike, without the tics of `angle`. */
+  want: number;
+  /** How far the strike has thrown it, in tiles: part of x and y. */
+  thrown: readonly [number, number];
+  /** Seconds until its blow lands, and between two blows; 0 between = it does not strike. */
+  left: number;
+  every: number;
 }
 
 export interface MountView {
@@ -44,6 +51,8 @@ export interface MountView {
   kick: number;
   /** Seconds since it fired. */
   fired: number;
+  /** How often it has fired. */
+  shots: number;
   /** Monster it fired at last. */
   target: number;
   /** Where the target was last seen. */
@@ -185,6 +194,7 @@ export class Show {
             m.angle = angle;
             m.kick = 1;
             m.fired = 0;
+            m.shots++;
             m.target = e.target;
             m.aim = to;
             m.held = 0.8;
@@ -206,6 +216,7 @@ export class Show {
           m.angle = Math.atan2(to.y - from.y, to.x - from.x);
           m.kick = 1;
           m.fired = 0;
+          m.shots++;
           this.shells.push({ x0: from.x, y0: from.y, x: to.x, y: to.y, start: e.tick, land: e.land });
           this.cues?.shellFired(from, to);
           this.play('mortar', from);
@@ -343,7 +354,7 @@ export class Show {
   private monsterView(id: number, at: Spot): MonsterView {
     let v = this.monsters.get(id);
     if (!v) {
-      v = { x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand' };
+      v = { x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0 };
       this.monsters.set(id, v);
     }
     return v;
@@ -352,7 +363,7 @@ export class Show {
   mountView(tile: number): MountView {
     let v = this.mounts.get(tile);
     if (!v) {
-      v = { angle: NaN, kick: 0, fired: 1000, target: -1, aim: null, held: 0 };
+      v = { angle: NaN, kick: 0, fired: 1000, shots: 0, target: -1, aim: null, held: 0 };
       this.mounts.set(tile, v);
     }
     return v;
@@ -412,6 +423,9 @@ export class Show {
       v.flash = Math.max(0, v.flash - dt * 9);
       v.beat = 0;
       v.act = m.cost > 0 ? 'walk' : 'stand';
+      v.every = 0;
+      let throwX = 0;
+      let throwY = 0;
       if (m.cost > 0) v.walked += dt;
       if (place && def && (m.role === 'strike' || m.role === 'push')) {
         const wx = (place.wall % d.width) - (place.tile % d.width);
@@ -424,8 +438,12 @@ export class Show {
         const lean = row === 0 ? 0.08 : 0.12;
         const strain = row === 0 ? 0 : 0.022 * Math.sin(this.now * 31 + m.id * 2.1);
         const far = lean + beat * (row === 0 ? 0.24 : 0.15);
+        v.left = (place.due - tick) / config.tickRate + row * 0.055;
+        v.every = def.strikeSeconds;
         ox = wx * far + wy * strain;
         oy = wy * far + wx * strain;
+        throwX = ox - wx * lean;
+        throwY = oy - wy * lean;
         want = Math.atan2(wy, wx);
       } else if (m.role === 'otter' && def) {
         const o = b.otters.find((x) => x.id === m.target);
@@ -434,8 +452,12 @@ export class Show {
           const beat = heave((m.due - tick) / config.tickRate, def.strikeSeconds, 0);
           v.beat = beat;
           v.act = 'strike';
+          v.left = (m.due - tick) / config.tickRate;
+          v.every = def.strikeSeconds;
           ox = Math.cos(a) * (0.1 + beat * 0.25);
           oy = Math.sin(a) * (0.1 + beat * 0.25);
+          throwX = Math.cos(a) * beat * 0.25;
+          throwY = Math.sin(a) * beat * 0.25;
           want = a;
         }
       } else if (m.cost > 0) {
@@ -443,6 +465,8 @@ export class Show {
       }
       v.x = at.x + 0.5 + ox + v.kx;
       v.y = at.y + 0.5 + oy + v.ky;
+      v.thrown = [throwX, throwY];
+      v.want = want;
       v.blink -= dt;
       if (v.blink < -0.12) v.blink = 1 + Math.random() * 5;
       // Stop-motion tics: it holds an angle, then snaps to the next.
