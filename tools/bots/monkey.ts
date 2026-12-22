@@ -65,7 +65,7 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   const sky = skyAt(config, calendarTick(b, world.clock));
   // The backbone: big raids keep coming, the lever mostly follows them, and the machine mostly runs from the dark.
   if (!b.raid && b.leverDown && rng.chance(0.05)) out.push({ type: 'lever.set', down: false });
-  if (!b.raid && !b.leverDown && !sky.quiet && rng.chance(b.travel.phase === 'moving' ? 0.006 : 0.0006)) out.push({ type: 'debug.raid', count: rng.pick([0, 10, 40]) });
+  if (!b.raid && !b.leverDown && !sky.quiet && rng.chance(b.travel.phase === 'moving' ? 0.03 : 0.0006)) out.push({ type: 'debug.raid', count: rng.pick([0, 10, 40]) });
   if (b.raid && !b.leverDown && rng.chance(0.02)) out.push({ type: 'lever.set', down: true });
   if (sky.dark && b.travel.phase !== 'moving' && rng.chance(0.03)) out.push({ type: 'travel.set', moving: true });
   if (!sky.dark && b.travel.phase === 'moving' && rng.chance(0.004)) out.push({ type: 'travel.set', moving: false });

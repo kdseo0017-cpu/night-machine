@@ -273,7 +273,8 @@ function checkHeaps(before: Record<string, number>, planned: readonly TileIndex[
           const rack = b.objects.find((o) => o.tile === t && (racks.get(t) ?? 0) > 0);
           const covered = b.objects.some((o) => o !== rack && footprint(objectDef(cfg, o), o.tile, o.turned, width).includes(t));
           if (base[String(t)] || covered || b.jobs.some((j) => j.tile === t || j.layer === 'object') || (rack && !rack.accepts.includes(item))) continue;
-          if ((now[String(t)] ?? 0) + (cfg.items[item]?.volume ?? 0) <= most(String(t))) return true;
+          // Nor does room count that somebody made in this tick by carrying things away.
+          if (Math.max(now[String(t)] ?? 0, before[String(t)] ?? 0) + (cfg.items[item]?.volume ?? 0) <= most(String(t))) return true;
         }
       }
       return false;
@@ -584,6 +585,11 @@ export class StuckWatch {
       const now = { on, by, cold: o.cold, ticks: before.ticks.filter((x) => x > clock.colonyTick - battle.time.hourSeconds * tickRate) };
       this.switched.set(o.id, now);
       if (before.by !== by || before.on === on || (dish && (!o.on || o.progress === 0))) continue;
+      // A cook that sits down again at once, for the next dish, never stopped.
+      if (dish && on && clock.colonyTick - (now.ticks[now.ticks.length - 1] ?? -1e9) < tickRate) {
+        now.ticks.pop();
+        continue;
+      }
       now.ticks.push(clock.colonyTick);
       if (now.ticks.length >= battle.day.flutter.switches) out.push(`${o.def} ${o.id} was switched ${now.ticks.length} times in an hour`);
     }

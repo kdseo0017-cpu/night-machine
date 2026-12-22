@@ -96,7 +96,7 @@ function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null
     (o) => !o.asleep && !cure(o) && o.marks.care === 'normal',
     (o) => !o.asleep && !cure(o) && o.marks.care === 'helping',
     (o) => cure(o) && o.marks.care !== 'never',
-    (o) => !o.asleep && !cure(o) && o.marks.care === 'never',
+    (o) => !o.asleep && o.marks.care === 'never',
   ];
   const free = b.otters.filter(can);
   for (const spent of [false, true]) {
