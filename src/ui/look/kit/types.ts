@@ -107,6 +107,8 @@ export interface KitThing extends Kit {
   readonly model: Model;
   /** Of the hostile world's broken stone: it takes light in its own way (gl/lit.ts). */
   readonly shard?: boolean;
+  /** Dark paint is lost on emergency light: how many times the usual share of the hull's cold light it takes. */
+  readonly keep?: number;
   /** Puts the state into the model's words. Where it stands and which way it faces is already in them. */
   say(state: KitState, words: Words, options: KitOptions): void;
   /** Once, when the model has been built. */

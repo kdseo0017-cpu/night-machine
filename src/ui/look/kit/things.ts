@@ -31,6 +31,7 @@ export const wall: KitThing = {
 export const door: KitThing = {
   height: 0.95,
   model: doorModel,
+  keep: 2.6,
   say(s, w, { stage }) {
     w.hurt = HURT[stage] ?? 0;
     w.open = s.open;

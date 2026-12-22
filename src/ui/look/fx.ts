@@ -45,6 +45,8 @@ const BIG_FLASHES = 2;
 const NEIGHBOUR = 6;
 /** Seconds between two shots there that light it fully. */
 const QUIET = 0.6;
+/** Seconds between two flames of one gun. At normal speed a gun is slower than this; a fast game would make a strobe of it. */
+const FLAME_REST = 0.4;
 const CLOUDS = 5;
 /** Look numbers of the blast's lamps. [Claude, for testing: fitted to a mortar shell] */
 const LAMP = { burst: 52, flash: 26, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
@@ -76,12 +78,16 @@ interface Shot {
   hit: boolean;
   /** 0-1: how much of its light falls on the ground around it. */
   light: number;
+  /** The gun's last flame is not long gone: only the bullet shows. */
+  echo: boolean;
 }
 interface Thump {
   x: number;
   y: number;
   angle: number;
   age: number;
+  /** 0-1: how bright. */
+  k: number;
 }
 interface Blast {
   x: number;
@@ -134,6 +140,8 @@ export class LookFx {
   private bigFlashes: number[] = [];
   /** Tiles per second the ground passes, smoothed. */
   private speed = 0;
+  /** How many times its normal speed the game runs at. What would flash far more often then flashes less. */
+  rush = 1;
   private anySeen = false;
 
   constructor(
@@ -165,7 +173,7 @@ export class LookFx {
       },
       shot: (from, to, byHand, hit) => this.shoot(from, to, byHand, hit),
       shellFired: (from, to) => {
-        this.thumps.push({ x: from.x, y: from.y, angle: Math.atan2(to.y - from.y, to.x - from.x), age: 0 });
+        this.thumps.push({ x: from.x, y: from.y, angle: Math.atan2(to.y - from.y, to.x - from.x), age: 0, k: this.rush > 3 ? 0.04 : this.rush === 1 && this.bigFlash() ? 1 : LAMP.weak });
         this.jolt.hit('mortar', from.x - to.x, from.y - to.y);
       },
       shellLanded: (at) => {
@@ -226,10 +234,11 @@ export class LookFx {
     const reach = byHand ? 0.72 : 0.62;
     // Guns side by side fire out of step, each twice a second. One shot lights the ground; the next ones stay small.
     const lit = this.shots.some((p) => p.light === 1 && p.age < QUIET && Math.hypot(p.x0 - from.x, p.y0 - from.y) < NEIGHBOUR);
+    const echo = this.shots.some((p) => !p.echo && p.age < FLAME_REST && Math.hypot(p.x0 - from.x, p.y0 - from.y) < 0.9);
     this.shots.push({
       x0: from.x + Math.cos(angle) * reach, y0: from.y + Math.sin(angle) * reach, h0: byHand ? Math.min(STEP_H, Math.max(0, this.floorAt(from.x, from.y))) + 0.62 : WALL_H + 0.33,
       x1: to.x + Math.cos(angle) * far - Math.sin(angle) * off, y1: to.y + Math.sin(angle) * far + Math.cos(angle) * off, h1: GROUND_Y + (hit ? 0.36 + hash2(seed, 3, 3) * 0.2 : 0.03),
-      age: 0, seed, angle, byHand, hit, light: lit ? 0.3 : 1,
+      age: 0, seed, angle, byHand, hit, light: echo ? 0 : lit || this.rush > 3 ? 0.3 : 1, echo,
     });
     if (this.shots.length > 90) this.shots.shift();
   }
@@ -238,7 +247,7 @@ export class LookFx {
   private bigFlash(): boolean {
     const now = this.time();
     this.bigFlashes = this.bigFlashes.filter((at) => now - at < 1);
-    if (this.bigFlashes.length >= BIG_FLASHES) return false;
+    if (this.bigFlashes.length >= (this.rush > 6 ? 0 : this.rush > 3 ? 1 : BIG_FLASHES)) return false;
     this.bigFlashes.push(now);
     return true;
   }
@@ -272,7 +281,7 @@ export class LookFx {
     for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.blasts] as const) for (const p of list) p.age += dt;
     this.happenings = this.happenings.filter((p) => p.age < LIFE[p.kind]);
     this.dying = this.dying.filter((p) => p.age < monster.GONE);
-    this.shots = this.shots.filter((p) => p.age < 1.2);
+    this.shots = this.shots.filter((p) => p.age < (p.echo ? 0.07 : 1.2));
     this.thumps = this.thumps.filter((p) => p.age < 2.4);
     this.blasts = this.blasts.filter((p) => p.age < 40);
     // The ground takes along what lies on it.
@@ -293,14 +302,14 @@ export class LookFx {
     const spike = calm ? LAMP.calm : 1;
     for (const p of this.shots) {
       const life = p.byHand ? 0.08 : 0.09;
-      if (p.age < life) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, p.byHand ? 4.5 : 5.5, FLASH.muzzle, (p.byHand ? 7 : 10) * p.light * (1 - p.age / life) * (calm ? 0.5 : 1));
+      if (p.age < life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, p.byHand ? 4.5 : 5.5, FLASH.muzzle, (p.byHand ? 7 : 10) * p.light * (1 - p.age / life) * (calm ? 0.5 : 1));
     }
-    for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * 0.4, WALL_H + 0.8, p.y + Math.sin(p.angle) * 0.4, 7, FLASH.muzzle, 30 * (1 - p.age / 0.16) * spike);
+    for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * 0.4, WALL_H + 0.8, p.y + Math.sin(p.angle) * 0.4, 7, FLASH.muzzle, 30 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
       // The lamp lives as long as the baked fire burns; without a bake it follows a plain curve.
       const fire = this.bake ? fireLight(this.bake, p.age) : Math.exp(-p.age / 0.2);
-      const up = calm ? smoothstep(0, 0.35, p.age) * LAMP.calm : p.k;
+      const up = calm ? smoothstep(0, 0.35, p.age) * LAMP.calm * p.k : p.k;
       const k = up * fire * Math.exp(-p.age / 0.5);
       _c.copy(FLASH.blast).lerp(FLASH.ember, smoothstep(0.35, 1, p.age));
       const floor = p.outside ? GROUND_Y : 0;
@@ -319,7 +328,8 @@ export class LookFx {
     }
     for (const s of show.shells) {
       const [x, y, z] = shellAt(s, flown(s, tick));
-      rig.flash(x, y, z, 4.5, FLASH.shell, 7);
+      // A shell that is over in a blink would throw a flash along its way.
+      rig.flash(x, y, z, 4.5, FLASH.shell, 7 / this.rush ** 2);
     }
   }
 
@@ -353,7 +363,7 @@ export class LookFx {
     // The latest blasts get the clouds; an older one has thinned out by then.
     this.blasts.slice(-CLOUDS).forEach((p, i) => {
       const cloud = this.clouds_[i];
-      if (cloud?.show(p.x, p.outside ? ground : 0, p.y, p.outside, p.age, hash2(p.seed, 5, 1), rig.place(p.seed), this.calm)) this.anySeen = true;
+      if (cloud?.show(p.x, p.outside ? ground : 0, p.y, p.outside, p.age, hash2(p.seed, 5, 1), rig.place(p.seed), this.calm || p.k < 1)) this.anySeen = true;
     });
   }
 
@@ -365,13 +375,13 @@ export class LookFx {
     const size = p.byHand ? 0.9 : 1.35;
     const calm = this.calm ? 0.45 : 1;
     s.from(false);
-    if (a < 0.09) {
+    if (a < 0.09 && !p.echo) {
       const k = (1 - a / 0.09) * calm * (0.6 + 0.4 * p.light);
       const long = size * (0.68 + 0.32 * p.light);
       s.streak(p.x0 - ca * 0.08, p.h0, p.y0 - sa * 0.08, p.x0 + ca * long, p.h0, p.y0 + sa * long, long * 0.85, 5 * k, 3.3 * k, 1.5 * k, SHAPE.flame);
     }
     // Smoke drifts on from the muzzle and thins out; the next flash shines through it.
-    if (a < 1.1) for (let i = 0; i < 3; i++) {
+    if (a < 1.1 && !p.echo) for (let i = 0; i < 3; i++) {
       const k = a / 1.1;
       const d = 0.2 + i * 0.22 + a * (0.7 - i * 0.15);
       s.smoke(p.x0 + ca * d + (hash2(i, p.seed, 7) - 0.5) * 0.2, p.h0 + 0.05 + k * 0.5, p.y0 + sa * d + (hash2(i, p.seed, 8) - 0.5) * 0.2, (0.3 + k * 0.7) * size, SMOKE, 1, 0.42 * (1 - k) ** 1.4, p.seed + i, p.seed * 3 + i, 1);
@@ -408,7 +418,7 @@ export class LookFx {
     const y = WALL_H + 0.75;
     s.from(false);
     if (a < 0.15) {
-      const k = (1 - a / 0.15) * (this.calm ? 0.45 : 1);
+      const k = (1 - a / 0.15) * (this.calm ? 0.45 : 1) * p.k;
       s.disc(x, y + 0.2, z, 1.7, 5 * k, 3.2 * k, 1.5 * k);
       s.fire(x + Math.cos(p.angle) * 0.2, y + 0.3, z + Math.sin(p.angle) * 0.2, 0.7 + a * 3, 4 * k, 2 * k, 0.6 * k, 0.9 * k, a * 9, 3);
     }

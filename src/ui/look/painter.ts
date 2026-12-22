@@ -158,6 +158,7 @@ export class LookPainter implements Painter {
     const { camera: look } = show;
     if (this.mapRev !== board.d.mapRev || this.objectsRev !== board.d.objectsRev) this.rebuild(board);
     const dt = session.paused ? 0 : real;
+    this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
     const tier = tierAt(show.daylight, show.gloom);
     this.aim(dt === 0 ? [0, 0] : this.fx.shakeOffset());
@@ -348,7 +349,9 @@ export class LookPainter implements Painter {
       const { search } = LAMPS;
       const toward = v.aim ? Math.atan2(v.aim.y - cy, v.aim.x - cx) : v.angle;
       const far = v.aim ? Math.min(search.range, Math.max(SWING.near, Math.hypot(v.aim.x - cx, v.aim.y - cy))) : SWING.idle;
-      const bright = v.aim ? 1 : SWING.dim;
+      // On the hull there is light already: at full strength the lamp would only burn out what lies there.
+      const aboard = v.aim && v.aim.x > b.deck.x && v.aim.y > b.deck.y && v.aim.x < b.deck.x + b.deck.size && v.aim.y < b.deck.y + b.deck.size;
+      const bright = aboard ? SWING.aboard : v.aim ? 1 : SWING.dim;
       if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright, power: 1 }));
       const fast = Math.min(speed, SWING.fast);
       const ease = Math.min(1, dt * SWING.ease * fast);

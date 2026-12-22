@@ -18,8 +18,7 @@ interface Copies {
 const WHITE = new THREE.Color(1, 1, 1);
 const _tint = new THREE.Color();
 
-const litRig = (rig: RigUniforms, shard = false): THREE.Material => lit(new THREE.MeshStandardMaterial({ name: 'model', vertexColors: true, roughness: 0.6, metalness: 0 }), { shard, rig: { ...rig } });
-const shardRig = (rig: RigUniforms): THREE.Material => litRig(rig, true);
+const litRig = (rig: RigUniforms, { shard = false, keep = 1 }: { shard?: boolean; keep?: number } = {}): THREE.Material => lit(new THREE.MeshStandardMaterial({ name: 'model', vertexColors: true, roughness: 0.6, metalness: 0 }), { shard, keep, rig: { ...rig } });
 
 /** Builds a model with this renderer's light, or with a material of the caller's. */
 export function buildModel<T>(build: () => T, material: (rig: RigUniforms) => THREE.Material = (rig) => litRig(rig)): T {
@@ -92,7 +91,7 @@ export class Stamper {
   private copies(thing: KitThing): Copies {
     let c = this.models.get(thing.model);
     if (c) return c;
-    const object = buildModel(() => thing.model.build(), this.hologram ?? (thing.shard ? shardRig : undefined));
+    const object = buildModel(() => thing.model.build(), this.hologram ?? ((rig) => litRig(rig, thing)));
     const made: Copies = { object, last: object instanceof RigSet ? null : object };
     c = made;
     const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
