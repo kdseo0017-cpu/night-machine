@@ -7,7 +7,7 @@ import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkPower, chec
 import { makeObject } from './jobs';
 import { amountOf, change, total } from './goods';
 import { makeMonster } from './monsters';
-import type { BattleState, Monster } from './types';
+import type { BattleState, Monster, Otter } from './types';
 
 export interface Bench {
   sim: Sim;
@@ -33,6 +33,7 @@ export const CORNERS: StartDef = {
   ...battleConfig.battle.start,
   doors: [],
   turrets: [[0, 0], [8, 0], [0, 8], [8, 8]].map(([x, y]) => ({ def: 'turret', x: x as number, y: y as number })),
+  crops: [],
   // Its own places, so that the start can change without a test in the way.
   objects: [
     { def: 'heart', x: 3, y: 3, turned: false },
@@ -152,6 +153,23 @@ export function putObject(t: Bench, def: string, x: number, y: number, turned = 
   t.b.objects.push(makeObject(t.config.battle, id, def, t.at(x, y), turned));
   t.b.objectsRev++;
   return id;
+}
+
+/** An otter without anything to do, as the state has it. */
+export function free(t: Bench, o: Otter): void {
+  for (const j of t.b.jobs) if (j.otter === o.id) j.otter = -1;
+  Object.assign(o, { job: -1, device: -1, plot: -1, since: -1, haul: null, meal: null, care: null, bed: -1, asleep: false, order: -1, post: -1, swapping: 0, toX: o.x, toY: o.y, cost: 0, progress: 0, lookAt: 0 });
+}
+
+/** Lays an otter down where it stands. */
+export function fell(t: Bench, o: Otter): void {
+  free(t, o);
+  Object.assign(o, { hp: 0, down: true, armed: false });
+}
+
+/** The same gauge for the whole crew. */
+export function setAll(t: Bench, values: Partial<Otter>): void {
+  for (const o of t.b.otters) Object.assign(o, values);
 }
 
 /** Fuel in the generator. */

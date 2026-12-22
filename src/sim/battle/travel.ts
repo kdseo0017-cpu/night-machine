@@ -23,8 +23,18 @@ function turn(g: Battle, moving: boolean): void {
   const { travel } = g.b;
   const fold = ticks(g.config, g.cfg.travel.foldSeconds);
   const lower = ticks(g.config, g.cfg.travel.lowerSeconds);
+  if (moving) clearLane(g);
   if (moving) setPhase(g, 'folding', travel.phase === 'lowering' ? Math.max(1, Math.round((fold * (lower - travel.left)) / lower)) : fold);
   else setPhase(g, 'lowering', travel.phase === 'folding' ? Math.max(1, Math.round((lower * (fold - travel.left)) / fold)) : lower);
+}
+
+/** The lane grows with the machine: from now on no rock stands in the way of a module joined since the last drive. */
+function clearLane(g: Battle): void {
+  const { b, d } = g;
+  const to = { from: Math.min(b.lane.from, d.box.y), to: Math.max(b.lane.to, d.box.y + d.box.h) };
+  if (to.from === b.lane.from && to.to === b.lane.to) return;
+  b.lane = to;
+  layGround(d, b, g.config);
 }
 
 /** Does the machine drive, or is it about to (`moving`)? Or does it stand, or is about to? */

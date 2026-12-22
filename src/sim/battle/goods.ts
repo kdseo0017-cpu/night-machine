@@ -6,9 +6,9 @@
 import type { BattleConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { Battle, Board } from './battle';
-import { FOUR, isOuterTile, objectDef } from './derive';
+import { FOUR, eachDeckTile, objectDef } from './derive';
 import { jobTiles, otterFloor } from './placement';
-import type { DeckObject, Goods, Haul, Job, Place } from './types';
+import type { BattleState, DeckObject, Goods, Haul, Job, Place } from './types';
 
 export function amountOf(goods: Goods | undefined, item: string): number {
   return goods?.[item] ?? 0;
@@ -19,6 +19,48 @@ export function change(goods: Goods, item: string, by: number): void {
   const left = (goods[item] ?? 0) + by;
   if (left === 0) delete goods[item];
   else goods[item] = left;
+}
+
+/** Hours until an item is spoilt, or null when it never spoils. */
+export function keepsFor(cfg: BattleConfig, item: string): number | null {
+  return cfg.day.items[item]?.keeps ?? null;
+}
+
+/** Goods without a place, with the freshness of the food among them. */
+export interface Pile {
+  goods: Goods;
+  fresh: Record<string, number>;
+}
+
+/** Adds goods to a pile. Food put together takes the average freshness by pieces. */
+export function addTo(pile: Pile, cfg: BattleConfig, item: string, amount: number, fresh: number): void {
+  const had = amountOf(pile.goods, item);
+  change(pile.goods, item, amount);
+  if (keepsFor(cfg, item) !== null && had + amount > 0) pile.fresh[item] = had === 0 ? fresh : (had * (pile.fresh[item] ?? 1) + amount * fresh) / (had + amount);
+}
+
+/** Puts goods on a tile. */
+export function lay(g: Board, tile: TileIndex, item: string, amount: number, fresh: number): void {
+  if (amount <= 0) return;
+  const key = String(tile);
+  const pile: Pile = { goods: (g.b.stock[key] ??= {}), fresh: g.b.fresh[key] ?? {} };
+  addTo(pile, g.cfg, item, amount, fresh);
+  if (Object.keys(pile.fresh).length > 0) g.b.fresh[key] = pile.fresh;
+}
+
+/** Freshness of what lies at a place: 1 for everything that never spoils. */
+export function freshAt(g: Board, place: Place, item: string): number {
+  if (place.at === 'tile') return g.b.fresh[String(place.id)]?.[item] ?? 1;
+  return place.at === 'object' ? (g.d.objects.get(place.id)?.fresh[item] ?? 1) : 1;
+}
+
+/** Everything on a tile, taken off it. */
+export function lift(g: Board, tile: TileIndex): Pile {
+  const key = String(tile);
+  const pile: Pile = { goods: g.b.stock[key] ?? {}, fresh: g.b.fresh[key] ?? {} };
+  delete g.b.stock[key];
+  delete g.b.fresh[key];
+  return pile;
 }
 
 export function volumeOf(cfg: BattleConfig, goods: Goods | undefined): number {
@@ -59,7 +101,7 @@ export function objectBusy(g: Board, o: DeckObject): boolean {
 
 /** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. */
 export function tileVolume(g: Board, tile: TileIndex): number {
-  if (g.d.deck[tile] !== 1 || isOuterTile(g.b, g.d.width, tile)) return 0;
+  if (g.d.deck[tile] !== 1 || g.d.outer[tile] === 1 || g.d.edge[tile] === 1) return 0;
   const o = objectAt(g, tile);
   if (o) return objectDef(g.cfg, o).rackVolume;
   if (g.map.base[String(tile)] || g.b.jobs.some((j) => jobTiles(g, j).includes(tile))) return 0;
@@ -82,6 +124,7 @@ function promised(g: Board, place: Place, item: string, way: 'out' | 'in', excep
     if (way === 'in') sum += samePlace(h.to, place) ? h.amount : 0;
     else for (const p of h.picks) if (samePlace(p.from, place)) sum += p.amount;
   }
+  if (way === 'out' && place.at === 'tile') for (const o of g.b.otters) if (o.meal && o.meal.from === place.id && o.meal.item === item) sum++;
   return sum;
 }
 
@@ -135,6 +178,13 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 
+/** How good a place is for an item (docs/design/work-goods-building.md, 5.4): it only ever moves to a better one. */
+export function rankOf(g: Board, tile: TileIndex, item: string): number {
+  const rack = rackAt(g, tile);
+  if (!rack?.accepts.includes(item)) return 0;
+  return keepsFor(g.cfg, item) !== null && objectDef(g.cfg, rack).coolDraw > 0 ? 2 : 1;
+}
+
 /** Pieces of an item that lie around and that nobody has been promised. */
 export function atHand(g: Board, item: string): number {
   let sum = 0;
@@ -163,8 +213,7 @@ export function haulStands(g: Board, h: Haul): boolean {
 /** Inner tiles in the order in which goods spread from a tile: by the way there, over floor that can be walked. */
 export function spread(g: Board, around: TileIndex, without: readonly TileIndex[] = []): TileIndex[] {
   const { width } = g.d;
-  const { x, y, size } = g.b.deck;
-  const inner = (t: TileIndex): boolean => g.d.deck[t] === 1 && !isOuterTile(g.b, width, t);
+  const inner = (t: TileIndex): boolean => g.d.deck[t] === 1 && g.d.outer[t] !== 1 && g.d.edge[t] !== 1;
   const floor = (t: TileIndex): boolean => inner(t) && !without.includes(t) && otterFloor(g, t, 'auto');
   const cx = around % width;
   const cy = Math.floor(around / width);
@@ -173,7 +222,9 @@ export function spread(g: Board, around: TileIndex, without: readonly TileIndex[
   if (!floor(from)) {
     // From inside a wall or a machine: the floor nearest to it.
     from = -1;
-    for (let ty = y; ty < y + size; ty++) for (let tx = x; tx < x + size; tx++) if (floor(ty * width + tx) && (from < 0 || far(ty * width + tx) < far(from))) from = ty * width + tx;
+    eachDeckTile(g.d, (t) => {
+      if (floor(t) && (from < 0 || far(t) < far(from))) from = t;
+    });
     if (from < 0) return [];
   }
   const out = [from];
@@ -184,9 +235,10 @@ export function spread(g: Board, around: TileIndex, without: readonly TileIndex[
 /** Every inner tile, the nearest to a tile first. */
 function innerTiles(g: Board, around: TileIndex): TileIndex[] {
   const { width } = g.d;
-  const { x, y, size } = g.b.deck;
   const out: TileIndex[] = [];
-  for (let ty = y + 1; ty < y + size - 1; ty++) for (let tx = x + 1; tx < x + size - 1; tx++) if (g.d.deck[ty * width + tx] === 1) out.push(ty * width + tx);
+  eachDeckTile(g.d, (t) => {
+    if (g.d.outer[t] !== 1 && g.d.edge[t] !== 1) out.push(t);
+  });
   const far = (t: TileIndex): number => ((t % width) - (around % width)) ** 2 + (Math.floor(t / width) - Math.floor(around / width)) ** 2;
   return out.sort((p, q) => far(p) - far(q) || p - q);
 }
@@ -196,7 +248,7 @@ function innerTiles(g: Board, around: TileIndex): TileIndex[] {
  * walk, then anywhere on the machine. Only when every tile is full does the first bare floor tile take more than fits;
  * a rack never does. Without any bare floor the pile lies where a plan or a piece of furniture is, never on a ruin.
  */
-export function putDown(g: Battle, around: TileIndex, goods: Goods): void {
+export function putDown(g: Battle, around: TileIndex, goods: Goods, fresh: Record<string, number> = {}): void {
   const left: Goods = { ...goods };
   const items = (): string[] => kindsIn(g.cfg, left);
   if (items().length === 0) return;
@@ -204,7 +256,7 @@ export function putDown(g: Battle, around: TileIndex, goods: Goods): void {
   const tiles = [...reached, ...innerTiles(g, around).filter((t) => !reached.includes(t))];
   const put = (tile: TileIndex, item: string, amount: number): void => {
     if (amount <= 0) return;
-    change((g.b.stock[String(tile)] ??= {}), item, amount);
+    lay(g, tile, item, amount, fresh[item] ?? 1);
     change(left, item, -amount);
   };
   for (const tile of tiles) {
@@ -226,20 +278,26 @@ export function takeFrom(g: Battle, tile: TileIndex, item: string, amount: numbe
   const stock = g.b.stock[key];
   if (!stock) return;
   change(stock, item, -amount);
+  const fresh = g.b.fresh[key];
+  if (fresh && !stock[item]) delete fresh[item];
+  if (fresh && Object.keys(fresh).length === 0) delete g.b.fresh[key];
   if (Object.keys(stock).length === 0) delete g.b.stock[key];
 }
 
 /** Everything of an item on the machine, wherever it is. */
-export function total(b: { stock: Record<string, Goods>; objects: DeckObject[]; jobs: Job[]; otters: { carry: { item: string; amount: number } | null }[] }, item: string): number {
+export function total(b: BattleState, item: string): number {
   let sum = 0;
   for (const key of Object.keys(b.stock)) sum += amountOf(b.stock[key], item);
   for (const o of b.objects) sum += amountOf(o.holds, item);
   for (const j of b.jobs) sum += amountOf(j.got, item);
-  for (const o of b.otters) if (o.carry?.item === item) sum += o.carry.amount;
+  for (const o of b.otters) {
+    if (o.carry?.item === item) sum += o.carry.amount;
+    if (o.meal && o.meal.from < 0 && o.meal.item === item) sum++;
+  }
   return sum;
 }
 
-/** Racks touching each other, starting from one of them: they are set together. */
+/** Racks touching each other and of the same kind, starting from one of them: they are set together. */
 export function rackGroup(g: Board, tile: TileIndex): DeckObject[] {
   const out: DeckObject[] = [];
   const start = rackAt(g, tile);
@@ -247,7 +305,7 @@ export function rackGroup(g: Board, tile: TileIndex): DeckObject[] {
   for (const o of out) {
     for (const by of [1, -1, g.d.width, -g.d.width]) {
       const next = rackAt(g, o.tile + by);
-      if (next && !out.includes(next)) out.push(next);
+      if (next && next.def === o.def && !out.includes(next)) out.push(next);
     }
   }
   return out;

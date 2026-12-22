@@ -319,8 +319,15 @@ function standBy(g: Battle, m: Monster): void {
   m.did = g.tick;
 }
 
+/** Is an otter on the open part of the deck close by? Behind the hull nobody is seen. */
+function seesPrey(g: Battle, m: Monster): boolean {
+  const near = g.cfg.day.module.noticeTiles;
+  return standingOtters(g.b).some((o) => g.d.inside[at(g, o)] !== 1 && Math.max(Math.abs(o.x - m.x), Math.abs(o.y - m.y)) <= near);
+}
+
 /** An outside monster between two steps. */
 function decideOutside(g: Battle, m: Monster): void {
+  if (seesPrey(g, m)) return goIn(g, m);
   if (claim(g, m)) {
     if (m.rollOnArrival && rollForOldHoles(g, m)) goIn(g, m);
     return;
@@ -347,6 +354,11 @@ function decideOutside(g: Battle, m: Monster): void {
 function decideInside(g: Battle, m: Monster): void {
   const { d } = g;
   const tile = at(g, m);
+  // It was after somebody on the open part who is gone, and there is no hole to go in by.
+  if (g.b.joined.length > 0 && d.inside[tile] !== 1 && !seesPrey(g, m) && openHoles(g).length === 0) {
+    m.inside = false;
+    return halt(m);
+  }
   if ((d.standing[tile] as number) < 0) {
     const o = standingOtters(g.b).find((x) => Math.abs(x.x - m.x) + Math.abs(x.y - m.y) === 1);
     if (o) {
@@ -502,7 +514,7 @@ function act(g: Battle, m: Monster): void {
 /** A monster with nothing to do forgets its place, its way and its target. One that is not aboard also looks at the walls again. */
 function chooseAgain(g: Battle, m: Monster): void {
   leavePlace(g, m);
-  if (g.d.deck[at(g, m)] !== 1) m.inside = false;
+  if (g.d.inside[at(g, m)] !== 1) m.inside = false;
 }
 
 /** One tick of every monster, in list order. */

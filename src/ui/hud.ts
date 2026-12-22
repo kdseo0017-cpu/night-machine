@@ -3,7 +3,7 @@ import { battleConfig, type GameConfig, type Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { full, homePower, readFuel } from '../sim/battle/devices';
-import { total } from '../sim/battle/goods';
+import { amountOf, total } from '../sim/battle/goods';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { needsRepair, openRepairs, wreckPrice } from '../sim/battle/jobs';
 import { priceOf } from '../sim/battle/placement';
@@ -246,7 +246,7 @@ export class Hud {
     flag(drive, 'urgent', !leaving && (plan.advice === 'leave' || sky.dark));
     flag(drive, 'moving', leaving);
     flag(drive, 'locked', b.raid !== null && b.leverDown && !leaving);
-    const store = total({ stock: {}, objects: b.objects.filter((o) => objectDef(cfg, o).fuelStore), jobs: [], otters: [] }, cfg.fuel.item);
+    const store = amountOf(b.objects.find((o) => objectDef(cfg, o).fuelStore)?.holds, cfg.fuel.item);
     put(byId('storeText'), `${store} / ${cfg.fuel.capacity}`);
     const width = `${Math.round((100 * store) / cfg.fuel.capacity)}%`;
     if (byId('storeBar').style.width !== width) byId('storeBar').style.width = width;

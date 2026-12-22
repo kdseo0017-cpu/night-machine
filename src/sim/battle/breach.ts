@@ -6,7 +6,6 @@ import type { GameConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import { STRAIGHT_STEP } from '../pathfinding/types';
 import { at, type Battle } from './battle';
-import { isOuterTile } from './derive';
 import { NO_BREAKING, UNREACHABLE, computeField, costAt, stepOffsets } from './field';
 import { goIn } from './monsters';
 import type { Monster } from './types';
@@ -22,7 +21,7 @@ export function entryChance(config: GameConfig, cost: number): number {
 
 /** Does this fallen outer tile lead from the outside onto the deck? Corners cannot be cut. */
 export function opensWayIn(g: Battle, hole: TileIndex): boolean {
-  const { ground, deck, width } = g.d;
+  const { ground, inside: hull, outer, width } = g.d;
   if (ground[hole] !== 1) return false;
   let out = false;
   let inside = false;
@@ -30,8 +29,8 @@ export function opensWayIn(g: Battle, hole: TileIndex): boolean {
     const n = hole + s.offset;
     if (ground[n] !== 1) continue;
     if (s.dx !== 0 && s.dy !== 0 && (ground[hole + s.dx] !== 1 || ground[n - s.dx] !== 1)) continue;
-    if (deck[n] !== 1) out = true;
-    else if (!isOuterTile(g.b, width, n)) inside = true;
+    if (hull[n] !== 1) out = true;
+    else if (outer[n] !== 1) inside = true;
   }
   return out && inside;
 }
@@ -41,7 +40,7 @@ export function openHoles(g: Battle): TileIndex[] {
   const out: TileIndex[] = [];
   for (const key of Object.keys(g.map.base)) {
     const t = Number(key);
-    if (g.map.base[key]?.wrecked && isOuterTile(g.b, g.d.width, t) && opensWayIn(g, t)) out.push(t);
+    if (g.map.base[key]?.wrecked && g.d.outer[t] === 1 && opensWayIn(g, t)) out.push(t);
   }
   return out;
 }

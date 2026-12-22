@@ -9,6 +9,8 @@
  * Everything not tagged [director] may be tuned freely; rules may not.
  */
 
+import { dayNumbers, type Column, type DayConfig } from './day';
+
 /** Amounts of goods by item id. Only what is there: no zero entries in the state. */
 export type Goods = Record<string, number>;
 
@@ -24,12 +26,20 @@ export interface DeviceDef {
   runs: 'anchored' | 'moving' | 'always';
   /** It works only while an otter stands at it. */
   crewed: boolean;
+  /** The otter at it works hard; otherwise lightly. */
+  heavy: boolean;
   /** Power drawn while it works. */
   draw: number;
   /** What it can make; the player chooses when there is more than one. The first is the start setting. */
   makes: string[];
-  /** Pieces made in a game hour at full power. */
+  /** Pieces made in a game hour at full power and speed 1. */
   perHour: number;
+  /** Products made differently from `perHour` and `takes`: what one piece takes and how many seconds of work. */
+  recipes: Record<string, { item: string; per: number; seconds: number }> | null;
+  /** The table's column whose otters work at it; '' = it runs by itself. */
+  column: Column | '';
+  /** A piece past half is finished before the place is given up to somebody else. */
+  keepsHalf: boolean;
   /** What it uses up: `per` pieces of `item` for each piece made; it holds up to `room` pieces. Null = nothing. */
   takes: { item: string; per: number; room: number } | null;
   /** Room for what it has made; it stops when the next piece does not fit. */
@@ -87,6 +97,12 @@ export interface DeckObjectDef {
   bed: boolean;
   /** Goods it holds as a storage rack; 0 = it is no rack. */
   rackVolume: number;
+  /** A rack that keeps food from spoiling while it is cold: the power it draws for that all the time; 0 = none does. */
+  coolDraw: number;
+  /** What it counts as when the use of a room is worked out; '' = it does not count. */
+  roomTag: string;
+  /** The machine must keep at least one of them. */
+  needed: boolean;
   /** The heart: it holds the machine's fuel. */
   fuelStore: boolean;
   device: DeviceDef | null;
@@ -121,6 +137,8 @@ export interface StartDef {
   turrets: { def: string; x: number; y: number }[];
   objects: { def: string; x: number; y: number; turned: boolean }[];
   otters: { name: string; x: number; y: number }[];
+  /** Tiles marked for a crop, still empty. */
+  crops: { def: string; x: number; y: number }[];
   /** Put into the racks, in rack order. */
   goods: Goods;
   /** In the generator's store. */
@@ -132,12 +150,14 @@ export interface StartDef {
 
 export interface BattleConfig {
   deck: {
-    /** Side of the one square module. */
+    /** Side of a square module. */
     size: number;
     /** Open ground kept around the module on the map (must exceed the walking distance of the alarm). */
     margin: number;
   };
   start: StartDef;
+  /** Build 2: needs, mood, food, the work table, rooms, the second module. */
+  day: DayConfig;
   time: {
     /** Seconds of play in one game hour. */
     hourSeconds: number;
@@ -180,6 +200,8 @@ export interface BattleConfig {
     item: string;
     capacity: number;
     perHour: number;
+    /** What each module after the first adds to it. */
+    perModule: number;
     /** Otters start filling up below this share of the store. */
     refillBelow: number;
     /** Below this many hours, refuelling comes before all other work and wakes an otter. */
@@ -270,8 +292,6 @@ export interface BattleConfig {
     swapSeconds: number;
     /** Share of full health with which an otter that was down enters the next raid. */
     recoveredShare: number;
-    /** Time in bed after a raid before a downed otter gets up. */
-    bedSeconds: number;
   };
   work: {
     /** Repair speed while a raid is on, as a share of one monster's wall damage per second. */
@@ -283,8 +303,11 @@ export interface BattleConfig {
     /** Share paid back for demolishing, and for clearing a wreck (rounded down). */
     demolishRefund: number;
     rubbleRefund: number;
-    demolishSeconds: number;
-    moveSeconds: number;
+    /** Taking down and moving take this share of the building time, and at least so many seconds. */
+    demolishShare: number;
+    demolishLeast: number;
+    moveShare: number;
+    moveLeast: number;
   };
   door: { closeSeconds: number };
 }
@@ -300,6 +323,9 @@ const FURNITURE = {
   gearRack: false,
   bed: false,
   rackVolume: 0,
+  coolDraw: 0,
+  roomTag: '',
+  needed: false,
   fuelStore: false,
   device: null,
 } satisfies Omit<DeckObjectDef, 'w' | 'h'>;
@@ -330,13 +356,24 @@ export const beginning: StartDef = {
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 7, y: 1, turned: false },
     { def: 'materialRack', x: 7, y: 2, turned: false },
+    { def: 'stove', x: 5, y: 2, turned: true },
+    { def: 'freezerRack', x: 4, y: 2, turned: false },
   ],
   otters: [
     { name: 'otter.name.0', x: 5, y: 1 },
     { name: 'otter.name.1', x: 7, y: 5 },
     { name: 'otter.name.2', x: 3, y: 6 },
   ],
-  goods: { stone: 60, steel: 60 }, // [approved, for testing]
+  // Six empty tiles that can be walked on [approved]; the places are [Claude, for testing].
+  crops: [
+    { def: 'mushroom', x: 1, y: 3 },
+    { def: 'mushroom', x: 2, y: 3 },
+    { def: 'mushroom', x: 2, y: 4 },
+    { def: 'mushroom', x: 1, y: 5 },
+    { def: 'mushroom', x: 2, y: 5 },
+    { def: 'mushroom', x: 1, y: 6 },
+  ],
+  goods: { stone: 60, steel: 60, preservedMeal: 15 }, // [approved, for testing]; the meals [director]
   fuel: 100, // [approved, for testing]
   signal: 30, // [approved, for testing]
   firstRaid: { from: 24, to: 48 }, // on day 2 [director]; the hour is a matter of chance [Claude, for testing]
@@ -359,10 +396,10 @@ export const lastDay: StartDef = {
   ],
   objects: [
     ...beginning.objects,
-    { def: 'smelter', x: 6, y: 2, turned: false },
+    { def: 'smelter', x: 5, y: 6, turned: true },
     { def: 'materialRack', x: 7, y: 3, turned: false },
   ],
-  goods: { shale: 180, ore: 20, stone: 60, steel: 25 },
+  goods: { shale: 180, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2 },
   fuel: 200,
   signal: 125, // a little below what the rule gives by then: the base has had its losses
   firstRaid: { from: 178, to: 186 },
@@ -371,6 +408,7 @@ export const lastDay: StartDef = {
 export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
   start: beginning,
+  day: dayNumbers,
   time: { hourSeconds: 30, hoursPerDay: 24, wake: 6, workFrom: 7, workTo: 19, bed: 22 }, // [approved, for testing]
   era: {
     on: true,
@@ -389,6 +427,10 @@ export const battleNumbers: BattleConfig = {
     ore: { volume: 2 },
     stone: { volume: 1 },
     steel: { volume: 1 },
+    fineMeal: { volume: 10 },
+    simpleMeal: { volume: 10 },
+    preservedMeal: { volume: 5 },
+    mushroom: { volume: 4 },
   },
   goods: {
     floorVolume: 25, // [approved, for testing]
@@ -396,7 +438,7 @@ export const battleNumbers: BattleConfig = {
     lotVolume: 25, // [Claude, for testing]
     gatherTiles: 3, // [Claude, for testing]
   },
-  fuel: { item: 'shale', capacity: 300, perHour: 10, refillBelow: 0.5, urgentHours: 5 }, // [approved, for testing]
+  fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* [director] */, refillBelow: 0.5, urgentHours: 5 }, // [approved, for testing]
   travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, engineDraw: 300 /* [approved, for testing] */ },
   structures: {
     // Building takes long enough that tearing a wall down and building it anew is never quicker than repairing it.
@@ -417,10 +459,35 @@ export const battleNumbers: BattleConfig = {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
     firingStep: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 2, firingStep: true }, // price [Claude, for testing]
     // Beds, racks and steps are walked over; machines are in the way [Claude, for testing].
-    gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, gearRack: true },
-    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, bed: true },
+    gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildSeconds: 6, gearRack: true, needed: true },
+    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildSeconds: 20, bed: true, roomTag: 'bed' },
     // Anyone walks over it. Price and volume [approved, for testing].
-    materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 5 }, buildSeconds: 2, rackVolume: 100 },
+    materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 5 }, buildSeconds: 6, rackVolume: 100 },
+    // 10 steel and a component that counts as 3 [director]; draw [director, for testing].
+    freezerRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 13 }, buildSeconds: 12, rackVolume: 100, coolDraw: 10 },
+    stove: {
+      ...FURNITURE,
+      w: 1,
+      h: 2,
+      buildable: true,
+      cost: { steel: 36 }, // 30 steel and two components that count as 3
+      buildSeconds: 30,
+      roomTag: 'stove',
+      device: {
+        runs: 'always',
+        crewed: true,
+        heavy: false,
+        column: 'cooking',
+        keepsHalf: true,
+        draw: 50, // [director, for testing]
+        makes: ['fineMeal', 'simpleMeal'], // looked at in this order
+        perHour: 0,
+        recipes: { fineMeal: { item: 'mushroom', per: 2, seconds: 18 }, simpleMeal: { item: 'mushroom', per: 1, seconds: 12 } }, // [director]
+        takes: { item: 'mushroom', per: 1, room: 2 },
+        outVolume: 0, // the dish falls at the cook's feet
+        stockLimit: null,
+      },
+    },
     drill: {
       ...FURNITURE,
       w: 1, // size, price and tray [Claude, for testing]
@@ -428,7 +495,9 @@ export const battleNumbers: BattleConfig = {
       buildable: true,
       cost: { steel: 120 },
       buildSeconds: 6,
-      device: { runs: 'anchored', crewed: true, draw: 150, makes: ['shale', 'ore'], perHour: 10, takes: null, outVolume: 75, stockLimit: null }, // draw and pace [approved, for testing]
+      needed: true,
+      roomTag: 'drill',
+      device: { runs: 'anchored', crewed: true, heavy: true, column: 'mining', keepsHalf: false, recipes: null, draw: 150, makes: ['shale', 'ore'], perHour: 10, takes: null, outVolume: 75, stockLimit: null }, // draw and pace [approved, for testing]
     },
     smelter: {
       ...FURNITURE,
@@ -437,13 +506,16 @@ export const battleNumbers: BattleConfig = {
       buildable: true,
       cost: { steel: 30 }, // [approved, for testing]
       buildSeconds: 6,
-      device: { runs: 'always', crewed: false, draw: 100, makes: ['steel'], perHour: 5 /* 10 ore an hour [Claude, for testing] */, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, stockLimit: null },
+      needed: true,
+      roomTag: 'smelter',
+      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], perHour: 10, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, stockLimit: null },
     },
     collector: {
       ...FURNITURE,
       w: 1,
       h: 1,
-      device: { runs: 'moving', crewed: false, draw: 0, makes: ['stone'], perHour: 10 /* [approved, for testing] */, takes: null, outVolume: 75, stockLimit: 100 /* [Claude, for testing] */ },
+      roomTag: 'collector',
+      device: { runs: 'moving', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 0, makes: ['stone'], perHour: 10 /* [approved, for testing] */, takes: null, outVolume: 75, stockLimit: 100 /* [Claude, for testing] */ },
     },
   },
   terrain: {
@@ -488,7 +560,6 @@ export const battleNumbers: BattleConfig = {
     stintHours: 2, // [Claude, for testing]
     swapSeconds: 4, // [director]
     recoveredShare: 0.6, // [test]
-    bedSeconds: 8, // [test]
   },
   work: {
     repairRatio: 0.75, // [director]
@@ -496,8 +567,10 @@ export const battleNumbers: BattleConfig = {
     wreckRepairShare: 0.25, // [director]
     demolishRefund: 0.5, // [director]
     rubbleRefund: 0.25, // [director]
-    demolishSeconds: 1, // [test]
-    moveSeconds: 2, // [test]
+    demolishShare: 0.5,
+    demolishLeast: 1,
+    moveShare: 0.5,
+    moveLeast: 2, // [for testing]
   },
   door: { closeSeconds: 0.6 }, // [director]
 };

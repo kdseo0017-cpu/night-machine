@@ -10,15 +10,16 @@ import { STRAIGHT_STEP, DIAGONAL_STEP } from '../pathfinding/types';
 import { at, halt, monsterDef, paceOf, record, ticks, type Battle } from './battle';
 import { openHoles } from './breach';
 import { calendarTick, dayTicks, skyAt } from './calendar';
-import { FOUR, footprint, hullField, objectDef } from './derive';
+import { hullField } from './derive';
 import { hasFuel } from './devices';
 import { covers, costAt } from './field';
 import { makeMonster, removeMonster } from './monsters';
 import { repairDents } from './jobs';
-import { interrupt, outfitFor, rethink } from './otters';
-import { otterFloor } from './placement';
+import { remember, shareMood, wake } from './needs';
+import { interrupt } from './otters';
+import { mendTicks } from './care';
 import { anchorNow, setTravel } from './travel';
-import type { BattleState, Otter, RaidState } from './types';
+import type { BattleState, RaidState } from './types';
 
 const OK: CommandResult = { ok: true };
 const no = (reason: string): CommandResult => ({ ok: false, reason });
@@ -49,8 +50,8 @@ function startTiles(g: Battle, raid: RaidState, speed: number): TileIndex[] {
   const field = hullField(d);
   const from = Math.round(alarm.seconds * speed * STRAIGHT_STEP);
   // Doubled coordinates, so that the middle of the machine is a whole number for any deck size.
-  const midX = 2 * g.b.deck.x + g.b.deck.size - 1;
-  const midY = 2 * g.b.deck.y + g.b.deck.size - 1;
+  const midX = 2 * d.box.x + d.box.w - 1;
+  const midY = 2 * d.box.y + d.box.h - 1;
   const dir2 = raid.dirX * raid.dirX + raid.dirY * raid.dirY;
   const line: TileIndex[] = [];
   const side: TileIndex[] = [];
@@ -74,7 +75,7 @@ function startTiles(g: Battle, raid: RaidState, speed: number): TileIndex[] {
 /** What the base signal gains in a day: full output, modules, otters on their feet. Stored goods and turrets never count. */
 export function signalGain(config: GameConfig, b: BattleState): number {
   const { signal } = config.battle.raids;
-  return config.battle.power.output / signal.outputPer + signal.perModule + signal.perOtter * b.otters.filter((o) => !o.down).length;
+  return config.battle.power.output / signal.outputPer + signal.perModule * (1 + b.joined.length) + signal.perOtter * b.otters.filter((o) => !o.down).length;
 }
 
 /** The signal builds up and fades a little every tick of the colony clock. */
@@ -153,7 +154,9 @@ function startRaid(g: Battle, count: number): boolean {
     m.rollOnArrival = raid.oldHoles.length > 0;
     b.monsters.push(m);
   }
-  rethink(g);
+  // Everybody gets up but those on rest cure, who would lie down again at once. Work goes on until the lever goes down.
+  for (const o of b.otters) if (!o.down && o.asleep && (o.activity !== 'cure' || b.leverDown)) wake(g, o, true);
+  if (b.leverDown) for (const o of b.otters) if (!o.down) interrupt(g, o);
   ctx.emit({ type: 'raid.alarm', raid: index, dirX: raid.dirX, dirY: raid.dirY });
   updateCombat(g);
   return true;
@@ -173,7 +176,7 @@ export function setLever(g: Battle, down: boolean): CommandResult {
     // Whoever holds a tile is free again; whoever is still on its way there goes on.
     for (const o of b.otters) if (o.order === at(g, o)) o.order = -1;
   }
-  for (const o of b.otters) if (!o.down && !(o.asleep && o.outfit === outfitFor(o, down))) interrupt(g, o);
+  for (const o of b.otters) if (!o.down && (down || !o.asleep)) interrupt(g, o);
   g.ctx.emit({ type: 'lever.changed', down });
   updateCombat(g);
   return OK;
@@ -223,7 +226,7 @@ function adjustRaids(g: Battle, killed: boolean): void {
   g.b.adjust = Math.min(adjust.max, Math.max(adjust.min, g.b.adjust * factor));
 }
 
-/** The last monster is gone, `killed` or not: the hidden adjustment moves, and the wounded are carried to bed. */
+/** The last monster is gone, `killed` or not: the hidden adjustment moves, everybody is proud, and the beaten begin to mend. */
 export function endRaid(g: Battle, killed: boolean): void {
   const { b, cfg, config, ctx } = g;
   if (!b.raid) return;
@@ -245,43 +248,14 @@ export function endRaid(g: Battle, killed: boolean): void {
       o.hp = cfg.otter.hp;
       continue;
     }
-    o.down = false;
-    o.hp = cfg.otter.hp * cfg.otter.recoveredShare;
-    o.resting = ticks(config, cfg.otter.bedSeconds);
-    carryToBed(g, o);
+    if (o.hp <= 0) o.mending = mendTicks(g, o);
   }
+  shareMood(g, cfg.day.mood.memories.victory?.mood ?? 0);
+  for (const o of b.otters) remember(g, o, 'victory');
   repairDents(g);
   // The next one is counted from the end of this one.
   b.nextRaid = nextAlarm(config, ctx.rng('raids'), calendarTick(b, ctx.world.clock));
   g.d.inStale = true;
   ctx.emit({ type: 'raid.cleared', raid: index });
   updateCombat(g);
-}
-
-/** Lays an otter on the first free bed it can get up from again; without one it rests where it fell. */
-function carryToBed(g: Battle, o: Otter): void {
-  const bed = freeBeds(g, o)[0];
-  if (bed) lieDown(g, o, bed.tile);
-}
-
-/** Free beds: a tile of each to lie on, and the floor beside it to get in from. */
-export function freeBeds(g: Battle, o: Otter): { tile: TileIndex; sides: TileIndex[] }[] {
-  const { b, cfg, d } = g;
-  const out: { tile: TileIndex; sides: TileIndex[] }[] = [];
-  for (const bed of b.objects) {
-    const def = objectDef(cfg, bed);
-    if (!def.bed) continue;
-    const tiles = footprint(def, bed.tile, bed.turned, d.width);
-    if (b.otters.some((x) => x !== o && tiles.includes(at(g, x)))) continue;
-    const sidesOf = (t: TileIndex): TileIndex[] => FOUR.map(([dx, dy]) => t + dy * d.width + dx).filter((n) => otterFloor(g, n, 'auto'));
-    const tile = tiles.find((t) => sidesOf(t).length > 0);
-    if (tile !== undefined) out.push({ tile, sides: sidesOf(tile) });
-  }
-  return out;
-}
-
-export function lieDown(g: Battle, o: Otter, tile: TileIndex): void {
-  o.x = tile % g.d.width;
-  o.y = Math.floor(tile / g.d.width);
-  halt(o);
 }

@@ -3,10 +3,16 @@ import type { CommandHandlers, CommandResult, StepContext } from '../../core/typ
 import type { CommandType } from '../types';
 import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, orderRepairAll } from './jobs';
-import { interrupt, outfitFor, route } from './otters';
-import { otterFloor } from './placement';
+import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
+import { orderHelp } from './care';
+import { placeModule } from './modules';
+import { cureOver, wake } from './needs';
+import { interrupt, outfitFor, putDownLoad } from './otters';
+import { columnOf } from './work';
+import { route } from './ways';
+import { cropProblem, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
-import { full, heartOf } from './devices';
+import { fuelUrgent, full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
@@ -33,6 +39,17 @@ type BattleCommand = Extract<
   | 'repair.order'
   | 'repair.all'
   | 'job.cancel'
+  | 'target.set'
+  | 'device.power'
+  | 'otter.mark'
+  | 'otter.shift'
+  | 'otter.diet'
+  | 'otter.activity'
+  | 'otter.help'
+  | 'crop.mark'
+  | 'crop.clear'
+  | 'crop.limit'
+  | 'module.place'
 >;
 
 const OK: CommandResult = { ok: true };
@@ -67,8 +84,7 @@ function moveOtter(g: Battle, id: number, tile: number): CommandResult {
   const may = maySend(g, id, tile);
   const o = g.b.otters.find((x) => x.id === id);
   if (!may.ok || !o) return may;
-  leaveWork(g, o);
-  o.asleep = false;
+  interrupt(g, o);
   if (o.outfit === outfitFor(o, g.b.leverDown)) o.post = -1;
   // Whoever was sent there before makes room.
   for (const x of g.b.otters) if (x.order === tile) x.order = -1;
@@ -136,6 +152,117 @@ function giveGoods(g: Battle, item: string, amount: number): CommandResult {
   return OK;
 }
 
+function setTarget(g: Battle, item: string, amount: number, noLimit: boolean): CommandResult {
+  const target = Object.prototype.hasOwnProperty.call(g.b.targets, item) ? g.b.targets[item] : undefined;
+  const def = g.cfg.day.targets[item];
+  if (!target || !def) return no('unknownItem');
+  if (amount > def.most) return BAD;
+  if (target.amount === amount && target.noLimit === noLimit) return no('unchanged');
+  // Raising it starts work at once, without waiting for the restart line [director].
+  if (amount > target.amount) target.resting = false;
+  target.amount = amount;
+  target.noLimit = noLimit;
+  return OK;
+}
+
+function switchDevice(g: Battle, id: number, on: boolean): CommandResult {
+  const o = g.d.objects.get(id);
+  const device = o && objectDef(g.cfg, o).device;
+  if (!o || !device || device.draw <= 0) return no('noObject');
+  if (o.on === on) return no('unchanged');
+  o.on = on;
+  return OK;
+}
+
+function markOtter(g: Battle, id: number, column: Column, mark: Mark): CommandResult {
+  const o = g.b.otters.find((x) => x.id === id);
+  if (!o) return no('noOtter');
+  if (!COLUMNS.includes(column)) return no('unknownColumn');
+  if (!MARKS.includes(mark)) return no('unknownMark');
+  o.marks[column] = mark;
+  // Never means now, even with goods in its paws. Fuel and care are above the table.
+  if (mark === 'never' && column !== 'care' && columnOf(g, o) === column && !(o.haul && fuelUrgent(g))) {
+    leaveWork(g, o);
+    putDownLoad(g, o);
+    o.lookAt = g.tick;
+  }
+  return OK;
+}
+
+/** One otter, or with -1 all of them. */
+function crew(g: Battle, id: number): Otter[] {
+  return id === -1 ? g.b.otters : g.b.otters.filter((o) => o.id === id);
+}
+
+function setFor(g: Battle, id: number, change: (o: Otter) => void): CommandResult {
+  const chosen = crew(g, id);
+  if (chosen.length === 0) return no('noOtter');
+  for (const o of chosen) change(o);
+  return OK;
+}
+
+function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
+  const chosen = crew(g, id);
+  if (chosen.length === 0) return no('noOtter');
+  const able = chosen.filter((o) => activity !== 'cure' || !cureOver(o));
+  if (able.length === 0) return no('nothingToCure');
+  for (const o of able) {
+    if (o.activity === activity) continue;
+    const cure = o.activity === 'cure' || activity === 'cure';
+    o.activity = activity;
+    if (activity !== 'overwork') o.wornOut = false;
+    if (cure && !o.down) {
+      if (o.asleep) wake(g, o, true);
+      else if (o.bed >= 0 && !o.care) o.bed = -1;
+      // Rest cure takes it off its work, but it brings a load to its place first.
+      if (activity === 'cure' && !o.haul && !o.care) leaveWork(g, o);
+      o.lookAt = g.tick;
+    }
+  }
+  return OK;
+}
+
+function markCrops(g: Battle, tiles: readonly number[], def: string): CommandResult {
+  if (!Object.prototype.hasOwnProperty.call(g.cfg.day.crops, def)) return no('unknownDef');
+  let why: string | null = null;
+  let done = false;
+  for (const tile of tiles) {
+    const problem = cropProblem(g, tile);
+    if (problem) {
+      why ??= problem;
+      continue;
+    }
+    g.b.crops[String(tile)] = { def, sown: false, grown: 0, work: 0 };
+    done = true;
+  }
+  if (!done) return no(why ?? 'notDeck');
+  g.b.objectsRev++;
+  return OK;
+}
+
+function clearCrops(g: Battle, tiles: readonly number[]): CommandResult {
+  const there = tiles.filter((t) => g.b.crops[String(t)]);
+  if (there.length === 0) return no('noCrop');
+  for (const t of there) {
+    delete g.b.crops[String(t)];
+    for (const o of g.b.otters) if (o.plot === t) leaveWork(g, o);
+  }
+  g.b.objectsRev++;
+  return OK;
+}
+
+function setCropLimit(g: Battle, amount: number): CommandResult {
+  if (amount > g.cfg.day.cropLimit.most) return no('badAmount');
+  if (g.b.cropLimit === amount) return no('unchanged');
+  g.b.cropLimit = amount;
+  return OK;
+}
+
+const SHIFTS: readonly Shift[] = ['day', 'night'];
+const DIETS: readonly Diet[] = ['normal', 'sparing'];
+const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
+const tilesOk = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= 1000 && v.every(isInt);
+
 /** The most monsters a debug raid may have: a guard against commands no machine could run. */
 const MOST_MONSTERS = 500;
 
@@ -173,5 +300,24 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : inBattle(ctx, true, (g) => orderDemolish(g, cmd.tile))),
   'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : inBattle(ctx, false, (g) => orderRepair(g, cmd.tile))),
   'repair.all': (ctx) => inBattle(ctx, false, orderRepairAll),
+  'target.set': (ctx, cmd) =>
+    typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 0 || typeof cmd.noLimit !== 'boolean' ? BAD : inBattle(ctx, false, (g) => setTarget(g, cmd.item, cmd.amount, cmd.noLimit)),
+  'device.power': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, false, (g) => switchDevice(g, cmd.object, cmd.on))),
+  'otter.mark': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, false, (g) => markOtter(g, cmd.otter, cmd.column, cmd.mark))),
+  'otter.shift': (ctx, cmd) =>
+    !isInt(cmd.otter) || !SHIFTS.includes(cmd.shift) ? BAD : inBattle(ctx, false, (g) => setFor(g, cmd.otter, (o) => (o.shift = cmd.shift))),
+  'otter.diet': (ctx, cmd) => (!isInt(cmd.otter) || !DIETS.includes(cmd.diet) ? BAD : inBattle(ctx, false, (g) => setFor(g, cmd.otter, (o) => (o.diet = cmd.diet)))),
+  'otter.activity': (ctx, cmd) => (!isInt(cmd.otter) || !ACTIVITIES.includes(cmd.activity) ? BAD : inBattle(ctx, false, (g) => setActivity(g, cmd.otter, cmd.activity))),
+  'otter.help': (ctx, cmd) =>
+    !isInt(cmd.otter) || !isInt(cmd.patient)
+      ? BAD
+      : inBattle(ctx, false, (g) => {
+          const why = orderHelp(g, cmd.otter, cmd.patient);
+          return why ? no(why) : OK;
+        }),
+  'crop.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.def !== 'string' ? BAD : inBattle(ctx, false, (g) => markCrops(g, cmd.tiles, cmd.def))),
+  'crop.clear': (ctx, cmd) => (!tilesOk(cmd.tiles) ? BAD : inBattle(ctx, false, (g) => clearCrops(g, cmd.tiles))),
+  'crop.limit': (ctx, cmd) => (!isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, false, (g) => setCropLimit(g, cmd.amount))),
+  'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : inBattle(ctx, true, (g) => placeModule(g, cmd.tile))),
   'job.cancel': (ctx, cmd) => (!isInt(cmd.job) ? BAD : inBattle(ctx, false, (g) => cancelJob(g, cmd.job))),
 };

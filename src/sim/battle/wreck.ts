@@ -3,7 +3,6 @@ import { setDoorOpen, wreckTile } from '../map/edit';
 import type { EditResult, TileIndex } from '../map/types';
 import { edited, record, ticks, touches, type Battle } from './battle';
 import { breach, opensWayIn } from './breach';
-import { isOuterTile } from './derive';
 import { dropJobsAt } from './jobs';
 import { releasePlaces } from './monsters';
 
@@ -27,7 +26,7 @@ export function wreck(g: Battle, tile: TileIndex): EditResult {
   }
   g.ctx.emit({ type: 'structure.wrecked', tile, mount: lostTurret ? mount.def : '' });
   releasePlaces(g, tile);
-  if (b.raid && isOuterTile(b, g.d.width, tile) && opensWayIn(g, tile)) breach(g, tile);
+  if (b.raid && g.d.outer[tile] === 1 && opensWayIn(g, tile)) breach(g, tile);
   return result;
 }
 

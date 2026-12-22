@@ -1,0 +1,314 @@
+/**
+ * Food: what an otter eats and when, crops, spoiling and cold, the stock targets, and how long the food lasts
+ * (docs/design/otters-day.md, 7, 8, 12 and 15; DECISIONS 2026-12-22, addendum 10 for the targets).
+ */
+import type { TileIndex } from '../map/types';
+import { ticks, type Battle, type Board } from './battle';
+import { hourTicks, type Sky } from './calendar';
+import { objectDef } from './derive';
+import { homePower } from './devices';
+import { amountOf, available, change, keepsFor, kindsIn, lay, objectAt, room, spread, takeFrom, total } from './goods';
+import { nowTick, remember } from './needs';
+import type { DeckObject, Otter } from './types';
+import { FAR, approach, claimed, reachOf } from './ways';
+
+// ------------------------------------------------------------------------------------------------
+// Eating
+// ------------------------------------------------------------------------------------------------
+
+/** Does its food switch let it start a meal? Holds for the critical meal too. */
+export function mealDue(g: Battle, o: Otter): boolean {
+  const diet = g.cfg.day.diets[o.diet];
+  return o.hunger <= diet.startAt && (o.lastMeal < 0 || diet.gapHours === 0 || nowTick(g) - o.lastMeal >= diet.gapHours * hourTicks(g.config));
+}
+
+/** Is a dish on its way? Then nobody falls back on what is only eaten in need. A stove that gets too little power does not count. */
+export function someoneCooks(g: Board): boolean {
+  const { powered } = homePower(g);
+  return g.b.otters.some((o) => {
+    const stove = g.d.objects.get(o.device);
+    return stove !== undefined && objectDef(g.cfg, stove).device?.recipes != null && (powered.has(stove.id) || o.since < 0) && !g.b.leverDown;
+  });
+}
+
+export interface FoundFood {
+  item: string;
+  from: TileIndex;
+  /** Where to stand for it. */
+  spot: TileIndex;
+}
+
+/** The piece `eater` would eat, fetched by `walker`: by its switch, then the least fresh, then the nearest. */
+export function chooseFood(g: Battle, walker: Otter, eater: Otter): FoundFood | null {
+  const diet = g.cfg.day.diets[eater.diet];
+  const reach = reachOf(g, walker);
+  const others = claimed(g, walker);
+  const groups = diet.fallback.length > 0 && !someoneCooks(g) ? [...diet.eats, ...diet.fallback] : diet.eats;
+  const { width } = g.d;
+  for (const item of groups) {
+    const keeps = keepsFor(g.cfg, item) !== null;
+    const found = Object.keys(g.b.stock)
+      .map(Number)
+      .filter((t) => available(g, { at: 'tile', id: t }, item) >= 1)
+      .map((t) => ({ t, fresh: keeps ? (g.b.fresh[String(t)]?.[item] ?? 1) : 1, far: Math.abs((t % width) - walker.x) + Math.abs(Math.floor(t / width) - walker.y) }))
+      .sort((p, q) => p.fresh - q.fresh || p.far - q.far || p.t - q.t);
+    for (const { t } of found) {
+      if (reach.of(t) < FAR && !others.has(t)) return { item, from: t, spot: t };
+      const spot = approach(g, reach, [t], (x) => !others.has(x));
+      if (spot) return { item, from: t, spot: spot.tile };
+    }
+  }
+  return null;
+}
+
+/** An otter has finished a piece. */
+export function swallow(g: Battle, eater: Otter, item: string): void {
+  const food = g.cfg.day.items[item];
+  if (!food) return;
+  eater.hunger = Math.min(100, eater.hunger + food.nutrition);
+  change(g.b.used, item, 1);
+  if (food.memory) remember(g, eater, food.memory);
+  g.ctx.emit({ type: 'otter.ate', otter: eater.id, item });
+}
+
+/** One tick at the table: there is none, it eats where the food lies. A meal cut short leaves the whole piece there. */
+export function eat(g: Battle, o: Otter): void {
+  const { meal } = o;
+  if (!meal) return;
+  const place = { at: 'tile', id: meal.from } as const;
+  const done = (): void => {
+    o.meal = null;
+    o.post = -1;
+    o.lookAt = g.tick;
+  };
+  if (amountOf(g.b.stock[String(meal.from)], meal.item) < 1) return done();
+  if (meal.left === 0) {
+    if (nowTick(g) - o.lastMeal > hourTicks(g.config) || o.lastMeal < 0) o.lastMeal = nowTick(g);
+    meal.left = ticks(g.config, g.cfg.day.hunger.biteSeconds);
+  }
+  meal.left--;
+  if (meal.left > 0) return;
+  takeFrom(g, meal.from, meal.item, 1);
+  swallow(g, o, meal.item);
+  if (o.hunger >= g.cfg.day.hunger.enough || available(g, place, meal.item) < 0) done();
+}
+
+// ------------------------------------------------------------------------------------------------
+// Crops
+// ------------------------------------------------------------------------------------------------
+
+/** Raw crops that are wanted: the player's number, or so many for each otter. */
+export function cropGoal(g: Board): number {
+  return g.b.cropLimit >= 0 ? g.b.cropLimit : g.cfg.day.cropLimit.perOtter * g.b.otters.length;
+}
+
+export function isRipe(g: Board, tile: TileIndex): boolean {
+  const crop = g.b.crops[String(tile)];
+  return crop !== undefined && crop.sown && crop.grown >= (g.cfg.day.crops[crop.def]?.hours ?? 0);
+}
+
+/** Pieces on racks, on the floor and in paws. */
+export function onHand(g: Board, item: string): number {
+  let sum = 0;
+  for (const key of Object.keys(g.b.stock)) sum += amountOf(g.b.stock[key], item);
+  for (const o of g.b.otters) if (o.carry?.item === item) sum += o.carry.amount;
+  return sum;
+}
+
+/** Is there something to do on a crop tile: sow, or harvest while more is wanted and finds room? */
+export function cropCalls(g: Board, tile: TileIndex): boolean {
+  const crop = g.b.crops[String(tile)];
+  const def = crop && g.cfg.day.crops[crop.def];
+  if (!crop || !def) return false;
+  if (!crop.sown) return true;
+  if (!isRipe(g, tile)) return false;
+  if (crop.work > 0) return true;
+  if (onHand(g, def.item) >= cropGoal(g)) return false;
+  let fits = 0;
+  for (const t of spread(g, tile)) {
+    fits += room(g, { at: 'tile', id: t }, def.item);
+    if (fits >= def.yield) return true;
+  }
+  return false;
+}
+
+/** One tick of sowing or harvesting. True when the tile is done. */
+export function tendCrop(g: Battle, tile: TileIndex, speed: number): boolean {
+  const crop = g.b.crops[String(tile)];
+  const def = crop && g.cfg.day.crops[crop.def];
+  if (!crop || !def) return true;
+  crop.work += speed;
+  if (crop.work < ticks(g.config, crop.sown ? def.harvestSeconds : def.sowSeconds)) return false;
+  crop.work = 0;
+  const harvested = crop.sown;
+  crop.sown = !harvested;
+  crop.grown = 0;
+  if (harvested) {
+    let left = def.yield;
+    // On its own tile first, then where it fits.
+    for (const t of spread(g, tile)) {
+      const amount = Math.min(left, room(g, { at: 'tile', id: t }, def.item));
+      lay(g, t, def.item, amount, 1);
+      left -= amount;
+    }
+    if (left > 0) lay(g, tile, def.item, left, 1);
+    change(g.b.made, def.item, def.yield);
+  }
+  g.ctx.emit({ type: 'crop.done', tile, def: crop.def, harvested });
+  return true;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Cold, spoiling and growing, on the colony clock
+// ------------------------------------------------------------------------------------------------
+
+function isCold(o: DeckObject | undefined): boolean {
+  return o !== undefined && o.cold > 0;
+}
+
+export function runFood(g: Battle): void {
+  const { b, cfg, config } = g;
+  const hour = hourTicks(config);
+  const { freezer } = cfg.day;
+  let cooled: Set<number> | null = null;
+  for (const o of b.objects) {
+    if (objectDef(cfg, o).coolDraw === 0) continue;
+    cooled ??= homePower(g).cooled;
+    const next = o.cold + (cooled.has(o.id) ? 1 / freezer.coldHours : -1 / freezer.warmHours) / hour;
+    o.cold = next < 1e-9 ? 0 : Math.min(1, next);
+  }
+  if (nowTick(g) % hour !== 0) return;
+  for (const key of Object.keys(b.crops)) {
+    const crop = b.crops[key];
+    const def = crop && cfg.day.crops[crop.def];
+    if (crop?.sown && def && crop.grown < def.hours) crop.grown++;
+  }
+  const lost: Record<string, number> = {};
+  for (const key of Object.keys(b.fresh)) {
+    if (isCold(objectAt(g, Number(key)))) continue;
+    const fresh = b.fresh[key] as Record<string, number>;
+    for (const item of kindsIn(cfg, b.stock[key])) {
+      const keeps = keepsFor(cfg, item);
+      if (keeps === null) continue;
+      const left = (fresh[item] ?? 1) - 1 / keeps;
+      if (left > 1e-9) {
+        fresh[item] = left;
+        continue;
+      }
+      const amount = amountOf(b.stock[key], item);
+      takeFrom(g, Number(key), item, amount);
+      change(b.used, item, amount);
+      lost[item] = (lost[item] ?? 0) + amount;
+      for (const o of b.otters) if (o.meal?.from === Number(key) && o.meal.item === item) o.meal = null;
+    }
+  }
+  for (const item of Object.keys(lost)) g.ctx.emit({ type: 'food.spoiled', item, amount: lost[item] ?? 0 });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Targets
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * What counts against a stock target: racks, floor, paws, what lies in the machines and the pieces being made. Goods
+ * brought to a building site are spoken for.
+ */
+export function stockOf(g: Board, item: string): number {
+  let sum = total(g.b, item);
+  for (const j of g.b.jobs) sum -= amountOf(j.got, item);
+  for (const o of g.b.objects) if (o.makes === item && underWay(g, o)) sum++;
+  return sum;
+}
+
+/** Is a piece begun, or has somebody set out to make one? */
+export function underWay(g: Board, o: DeckObject): boolean {
+  if (o.progress > 0) return true;
+  return objectDef(g.cfg, o).device?.recipes != null && g.b.otters.some((x) => x.device === o.id);
+}
+
+/** Stock below which work starts again. */
+export function restartAt(g: Board, amount: number): number {
+  return Math.ceil(amount * g.cfg.day.restartShare - 1e-9);
+}
+
+/** The dishes of the stoves, in the order in which they are looked at. */
+function dishes(g: Board): string[] {
+  return Object.values(g.cfg.objects).find((def) => def.device?.recipes)?.device?.makes ?? [];
+}
+
+/** While food is short only the plain dish is made, until there is as much of all dishes together as is wanted. */
+export function plainOnly(g: Board): boolean {
+  return foodDays(g) < g.cfg.day.food.shortDays;
+}
+
+/** Should another piece of a product be started? */
+export function wanted(g: Board, item: string): boolean {
+  const target = g.b.targets[item];
+  if (!target) return true;
+  const all = dishes(g);
+  if (all.includes(item) && plainOnly(g)) {
+    if (item !== g.cfg.day.food.plain) return false;
+    if (all.some((x) => g.b.targets[x]?.noLimit)) return true;
+    return all.reduce((sum, x) => sum + stockOf(g, x), 0) < all.reduce((sum, x) => sum + (g.b.targets[x]?.amount ?? 0), 0);
+  }
+  return target.noLimit || (!target.resting && stockOf(g, item) < target.amount);
+}
+
+/** Work stops at the target and starts again below a share of it [director]. */
+export function runTargets(g: Battle): void {
+  for (const item of Object.keys(g.b.targets)) {
+    const t = g.b.targets[item];
+    if (!t) continue;
+    const stock = stockOf(g, item);
+    if (t.noLimit) t.resting = false;
+    else if (stock >= t.amount) t.resting = true;
+    else if (stock < restartAt(g, t.amount)) t.resting = false;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------
+// How long it lasts
+// ------------------------------------------------------------------------------------------------
+
+function nutritionLying(g: Board): number {
+  let sum = 0;
+  for (const key of Object.keys(g.b.stock)) for (const item of kindsIn(g.cfg, g.b.stock[key])) sum += amountOf(g.b.stock[key], item) * (g.cfg.day.items[item]?.nutrition ?? 0);
+  return sum;
+}
+
+/** Days the food on racks and floor lasts. */
+export function foodDays(g: Board): number {
+  return nutritionLying(g) / (g.b.otters.length * g.cfg.day.food.perDay);
+}
+
+/** Days until the light comes back, and how many days of food are missing for them (0 or less = it lasts). Crops that ripen in time count. */
+export function foodGap(g: Board, sky: Sky): { days: number; missing: number } {
+  const { cfg } = g;
+  const hour = hourTicks(g.config);
+  const hours = sky.dark ? sky.toLight / hour : sky.toDark / hour + cfg.era.darkDays * cfg.time.hoursPerDay;
+  let food = nutritionLying(g);
+  for (const crop of Object.values(g.b.crops)) {
+    const def = cfg.day.crops[crop.def];
+    if (def && crop.sown && def.hours - crop.grown <= hours) food += def.yield * (cfg.day.items[def.item]?.nutrition ?? 0);
+  }
+  const days = hours / cfg.time.hoursPerDay;
+  return { days, missing: days - food / (g.b.otters.length * cfg.day.food.perDay) };
+}
+
+/** The two words about food: less than a day of it, and not enough until the light. */
+export function tellAboutFood(g: Battle, sky: Sky): void {
+  const { food } = g.cfg.day;
+  const { foodTold } = g.b;
+  const days = foodDays(g);
+  if (days < food.crisisDays) foodTold.crisis = true;
+  else if (days >= food.crisisOverDays) foodTold.crisis = false;
+  if (!sky.dark && sky.toDark > g.cfg.era.noticeHours * hourTicks(g.config)) {
+    foodTold.short = false;
+    return;
+  }
+  const { missing } = foodGap(g, sky);
+  if (missing > 0 && !foodTold.short) {
+    foodTold.short = true;
+    g.ctx.emit({ type: 'food.short' });
+  } else if (missing <= -g.cfg.era.shortAgainHours / g.cfg.time.hoursPerDay) foodTold.short = false;
+}

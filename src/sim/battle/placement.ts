@@ -6,7 +6,7 @@ import type { PathMode, TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { allEyes } from './guns';
-import { FOUR, eyes, footprint, isOuterTile, objectDef, outerNeighbours, seen } from './derive';
+import { FOUR, eachDeckTile, eyes, footprint, objectDef, outerNeighbours, seen } from './derive';
 import type { DeckObject, Goods, Job, Otter } from './types';
 
 function own<T>(table: Record<string, T>, id: string): T | undefined {
@@ -15,9 +15,21 @@ function own<T>(table: Record<string, T>, id: string): T | undefined {
 
 /** Tiles a job works on. */
 export function jobTiles(g: Board, j: Job): TileIndex[] {
+  if (j.layer === 'deck') return moduleTiles(g, j.tile);
   if (j.layer !== 'object') return [j.tile];
   const def = own(g.cfg.objects, j.def);
   return def ? footprint(def, j.tile, j.turned, g.d.width) : [j.tile];
+}
+
+export function moduleTiles(g: Board, tile: TileIndex): TileIndex[] {
+  const { size } = g.b.deck;
+  return Array.from({ length: size * size }, (_, i) => tile + Math.floor(i / size) * g.d.width + (i % size));
+}
+
+/** The tiles beside which an otter stands to work on a job. A module is worked on from the deck at the joint. */
+export function siteTiles(g: Board, j: Job): TileIndex[] {
+  if (j.layer !== 'deck') return jobTiles(g, j);
+  return moduleTiles(g, j.tile).flatMap((t) => FOUR.map(([dx, dy]) => t + dy * g.d.width + dx)).filter((t) => g.d.deck[t] === 1);
 }
 
 /** Will finishing this job close its tiles to walkers? */
@@ -29,7 +41,8 @@ export function jobBlocks(g: Board, j: Job): boolean {
 
 /** Must its tiles be empty when this job is finished? Doors and walls close, and so does furniture. */
 export function jobCloses(g: Board, j: Job): boolean {
-  return j.kind !== 'demolish' && (j.layer === 'base' || jobBlocks(g, j));
+  if (j.kind === 'demolish' || j.layer === 'deck') return false;
+  return j.layer === 'base' || jobBlocks(g, j);
 }
 
 /** May an otter walk here? Closed doors open for it; automatic walks avoid locked ones. */
@@ -82,14 +95,14 @@ interface Layout {
 
 /** Is an inner tile floor in this layout? A fallen wall counts as standing: its repair needs no further leave. */
 function floorOf(g: Board, layout: Layout): (t: TileIndex) => boolean {
-  const { b, cfg, config, d, map } = g;
+  const { cfg, config, d, map } = g;
   const shut = new Set(layout.closed);
   for (const o of layout.objects) {
     const def = objectDef(cfg, o);
     if (def.blocksMove) for (const t of footprint(def, o.tile, o.turned, d.width)) shut.add(t);
   }
   return (t) => {
-    if (d.deck[t] !== 1 || isOuterTile(b, d.width, t) || shut.has(t)) return false;
+    if (d.deck[t] !== 1 || d.outer[t] === 1 || d.edge[t] === 1 || shut.has(t)) return false;
     const base = map.base[String(t)];
     return !base || config.buildings[base.def]?.blocksMove !== true;
   };
@@ -100,12 +113,12 @@ function pieces(g: Board, layout: Layout): Set<TileIndex>[] {
   const open = floorOf(g, layout);
   const seenBefore = new Set<TileIndex>();
   const out: Set<TileIndex>[] = [];
-  for (let t = 0; t < g.d.deck.length; t++) {
-    if (g.d.deck[t] !== 1 || seenBefore.has(t) || !open(t)) continue;
+  eachDeckTile(g.d, (t) => {
+    if (seenBefore.has(t) || !open(t)) return;
     const piece = flood(g.d.width, [t], open);
     for (const x of piece) seenBefore.add(x);
     out.push(piece);
-  }
+  });
   return out.sort((x, y) => y.size - x.size);
 }
 
@@ -126,7 +139,7 @@ function layoutProblem(g: Board, layout: Layout): string | null {
 
 /** Stands in for an object that is not there yet. */
 function planned(def: string, tile: TileIndex, turned: boolean): DeckObject {
-  return { id: -1, def, tile, turned, accepts: [], makes: '', progress: 0, limit: -1, holds: {} };
+  return { id: -1, def, tile, turned, accepts: [], makes: '', progress: 0, limit: -1, holds: {}, fresh: {}, on: true, cold: 0 };
 }
 
 /** The layout once every job on the list is done, or all but one. */
@@ -147,7 +160,7 @@ function plannedLayout(g: Board, without?: Job): Layout {
 
 /** Why a plan has to stay: something else was allowed only because of it. */
 export function cancelProblem(g: Board, j: Job): string | null {
-  return j.layer === 'mount' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
+  return j.layer === 'mount' || j.layer === 'deck' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
 }
 
 /** Would finishing this job shut an otter away from the rest of the deck? */
@@ -179,11 +192,29 @@ function mountProblem(g: Board, tile: TileIndex): string | null {
   return base.wrecked ? 'baseWrecked' : null;
 }
 
+/** Rims are for walls and doors: nothing else stands there, or grows. */
+function onEdge(g: Board, tile: TileIndex): boolean {
+  return g.d.outer[tile] === 1 || g.d.edge[tile] === 1;
+}
+
+/** Why a tile cannot be marked for a crop. Goods may lie on it. */
+export function cropProblem(g: Board, tile: TileIndex): string | null {
+  return floorProblem(g, tile) ?? (onEdge(g, tile) ? 'edge' : null);
+}
+
+/** A door may be ordered on a standing wall, which stands until the door is done (docs/design/work-goods-building.md, 10.10). */
+function doorInWall(g: Board, def: string, tile: TileIndex): boolean {
+  const { buildings } = g.config;
+  const key = String(tile);
+  const base = inBounds(g.map, tile) && g.d.deck[tile] === 1 ? g.map.base[key] : undefined;
+  return base !== undefined && !base.wrecked && !g.map.mount[key] && buildings[base.def]?.blocksMove === true && buildings[def]?.blocksMove === false && !hasJob(g, tile);
+}
+
 /** Is there nothing on an inner deck tile, and no plan for it? */
 function floorProblem(g: Board, tile: TileIndex, except = -1): string | null {
   if (!inBounds(g.map, tile) || g.d.deck[tile] !== 1) return 'notDeck';
   const object = g.d.objectOn[tile] as number;
-  if (g.map.base[String(tile)] || (object >= 0 && object !== except) || hasJob(g, tile)) return 'occupied';
+  if (g.map.base[String(tile)] || g.b.crops[String(tile)] || (object >= 0 && object !== except) || hasJob(g, tile)) return 'occupied';
   return null;
 }
 
@@ -201,8 +232,9 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
   if (building?.layer === 'mount') problem = mountProblem(g, tile);
   else {
     const tiles = object ? footprint(object, tile, turned, g.d.width) : [tile];
-    problem = tiles.map((t) => floorProblem(g, t)).find((p) => p !== null) ?? null;
-    if (!problem && object?.firingStep && outerNeighbours(g.d, g.b, tile).length === 0) problem = 'noOuterWall';
+    problem = building && !g.b.raid && doorInWall(g, def, tile) ? null : (tiles.map((t) => floorProblem(g, t)).find((p) => p !== null) ?? null);
+    if (!problem && object && tiles.some((t) => onEdge(g, t))) problem = 'edge';
+    if (!problem && object?.firingStep && outerNeighbours(g.d, tile).length === 0) problem = 'noOuterWall';
     if (!problem && (object ?? building)?.blocksMove) {
       const layout = plannedLayout(g);
       if (object) layout.objects.push(planned(def, tile, turned));
@@ -230,8 +262,9 @@ export function objectMoveProblem(g: Board, id: number, tile: TileIndex, turned:
   for (const t of footprint(def, tile, turned, g.d.width)) {
     const problem = floorProblem(g, t, id);
     if (problem) return problem;
+    if (onEdge(g, t)) return 'edge';
   }
-  if (def.firingStep && outerNeighbours(g.d, g.b, tile).length === 0) return 'noOuterWall';
+  if (def.firingStep && outerNeighbours(g.d, tile).length === 0) return 'noOuterWall';
   const layout = plannedLayout(g);
   layout.objects = layout.objects.map((x) => (x.id === id ? { ...x, tile, turned } : x));
   return layoutProblem(g, layout);
@@ -256,9 +289,13 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
   if (hasJob(g, tile) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
   if (mount) return { layer: 'mount', def: mount.def, tile, wrecked: mount.wrecked };
   if (object) {
-    return objectDef(g.cfg, object).buildable ? { layer: 'object', def: object.def, tile: object.tile, wrecked: false } : 'notBuildable';
+    const def = objectDef(g.cfg, object);
+    if (!def.buildable) return 'notBuildable';
+    const leaving = (x: DeckObject): boolean => g.b.jobs.some((j) => j.kind === 'demolish' && j.layer === 'object' && j.tile === x.tile);
+    if (def.needed && !g.b.objects.some((x) => x !== object && x.def === object.def && !leaving(x))) return 'lastOne';
+    return { layer: 'object', def: object.def, tile: object.tile, wrecked: false };
   }
-  if (isOuterTile(g.b, g.d.width, tile)) return 'outerWall';
+  if (g.d.outer[tile] === 1) return 'outerWall';
   return base ? { layer: 'base', def: base.def, tile, wrecked: base.wrecked } : 'empty';
 }
 
@@ -277,7 +314,7 @@ export function coverage(g: Board, def: string, tile: TileIndex): CoveredTile[] 
   const weapon = own(g.cfg.weapons, step ? g.cfg.otter.weapon : def);
   if (!weapon || !inBounds(g.map, tile)) return [];
   const { d } = g;
-  const from = step ? [tile, ...outerNeighbours(d, g.b, tile)] : eyes(d, g.b, g.cfg, tile);
+  const from = step ? [tile, ...outerNeighbours(d, tile)] : eyes(d, g.b, g.cfg, tile);
   if (weapon.fire === 'arc') from.push(...allEyes(g));
   const x = tile % d.width;
   const y = Math.floor(tile / d.width);

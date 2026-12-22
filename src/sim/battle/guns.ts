@@ -8,7 +8,7 @@ import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
 import { at, record, standingOtters, ticks, type Battle, type Board } from './battle';
-import { eyes, seen } from './derive';
+import { eyes, modulesOf, seen } from './derive';
 import { removeMonster } from './monsters';
 import { onGround } from './travel';
 import { givePower, readPower, turretDraw, type PowerClaim } from './power';
@@ -83,8 +83,8 @@ function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, targets: r
   const hits = new Map<TileIndex, number>();
   for (const m of targets) around(m, (_x, _y, tile) => hits.set(tile, (hits.get(tile) ?? 0) + 1));
   // Doubled coordinates of the middle, so that it stays a whole number for any deck size.
-  const midX = 2 * g.b.deck.x + g.b.deck.size - 1;
-  const midY = 2 * g.b.deck.y + g.b.deck.size - 1;
+  const midX = 2 * g.d.box.x + g.d.box.w - 1;
+  const midY = 2 * g.d.box.y + g.d.box.h - 1;
   let best: { x: number; y: number; hits: number; middle: number; tile: TileIndex } | null = null;
   for (const m of near) {
     around(m, (cx, cy, tile) => {
@@ -111,12 +111,17 @@ export function landShells(g: Battle): void {
   }
 }
 
-/** Squared distance in whole tiles from a tile to the outer walls; 0 on them and inside. */
+/** Squared distance in whole tiles from a tile to the hull; 0 on it and inside. */
 function toWalls(g: Board, x: number, y: number): number {
-  const { deck } = g.b;
-  const dx = Math.max(deck.x - x, 0, x - (deck.x + deck.size - 1));
-  const dy = Math.max(deck.y - y, 0, y - (deck.y + deck.size - 1));
-  return dx * dx + dy * dy;
+  const { size } = g.b.deck;
+  let best = Number.POSITIVE_INFINITY;
+  for (const m of modulesOf(g.b)) {
+    if (!m.closed) continue;
+    const dx = Math.max(m.x - x, 0, x - (m.x + size - 1));
+    const dy = Math.max(m.y - y, 0, y - (m.y + size - 1));
+    best = Math.min(best, dx * dx + dy * dy);
+  }
+  return best;
 }
 
 /**

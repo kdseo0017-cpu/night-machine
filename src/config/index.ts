@@ -13,6 +13,8 @@
 import { battleNumbers, lastDay, type BattleConfig } from './battle';
 
 export type * from './battle';
+export { COLUMNS, MARKS } from './day';
+export type * from './day';
 
 /**
  * A building content record. Systems read these properties, never the record's id. The rules apply only
@@ -64,7 +66,7 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  version: 5,
+  version: 6,
   scenario: 'foundation',
   tickRate: 30,
   journey: {

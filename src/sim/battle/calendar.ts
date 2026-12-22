@@ -4,7 +4,7 @@
  */
 import type { GameConfig } from '../../config';
 import type { Clock } from '../../core/types';
-import type { BattleState } from './types';
+import type { BattleState, Otter } from './types';
 
 export function hourTicks(config: GameConfig): number {
   return Math.round(config.battle.time.hourSeconds * config.tickRate);
@@ -62,17 +62,28 @@ export function skyAt(config: GameConfig, tick: number): Sky {
   return out;
 }
 
-export type Duty = 'work' | 'free' | 'sleep' | 'alarm';
+/** Ordinary sleep is off and work goes on at any hour: a raid with the lever up, and the time between the warning and the dark while the machine stands. */
+export function onVigil(config: GameConfig, b: BattleState, clock: Clock): boolean {
+  if (b.raid) return !b.leverDown;
+  if (b.travel.phase === 'moving' || b.travel.phase === 'folding') return false;
+  const { toDark, dark } = skyAt(config, calendarTick(b, clock));
+  return !dark && toDark <= config.battle.era.warningHours * hourTicks(config);
+}
 
-/**
- * What otters do at this time. A raid keeps everyone up; so does the warning before the dark, in which work goes on
- * whatever the hour.
- */
-export function dutyAt(config: GameConfig, b: BattleState, clock: Clock): Duty {
-  if (b.raid) return 'alarm';
-  const { time, era } = config.battle;
-  const sky = skyAt(config, calendarTick(b, clock));
-  if (!sky.dark && sky.toDark <= era.warningHours * hourTicks(config)) return 'work';
-  if (sky.hour >= time.bed || sky.hour < time.wake) return 'sleep';
-  return sky.hour >= time.workFrom && sky.hour < time.workTo ? 'work' : 'free';
+export type Duty = 'work' | 'free' | 'sleep';
+
+/** Hour of an otter's own day: the night shift lives the same day some hours later [director]. */
+export function ownHour(config: GameConfig, tick: number, o: Otter): number {
+  const { time, day } = config.battle;
+  const hour = (tick % dayTicks(config)) / hourTicks(config);
+  return o.shift === 'night' ? (hour - day.nightShift + time.hoursPerDay) % time.hoursPerDay : hour;
+}
+
+/** What the clock tells one otter to do. On overwork there is no free time. */
+export function dutyOf(config: GameConfig, tick: number, o: Otter): Duty {
+  const { time, day } = config.battle;
+  const hour = ownHour(config, tick, o);
+  if (o.activity === 'overwork') return hour >= day.overwork.bed && hour < day.overwork.wake ? 'sleep' : 'work';
+  if (hour >= time.bed || hour < time.wake) return 'sleep';
+  return hour >= time.workFrom && hour < time.workTo ? 'work' : 'free';
 }

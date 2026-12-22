@@ -6,6 +6,7 @@ import type { Battle, Board } from './battle';
 import { ticks } from './battle';
 import { calendarTick, hourTicks, skyAt, type Sky } from './calendar';
 import { readFuel } from './devices';
+import { tellAboutFood } from './food';
 import { endRaid } from './raid';
 import { isBound } from './travel';
 
@@ -20,6 +21,7 @@ export function runEra(g: Battle): void {
     ctx.emit({ type: 'day.dawn', day: sky.day });
   }
   if (!cfg.era.on) return;
+  tellAboutFood(g, sky);
   const { store, elsewhere } = readFuel(g);
   if (sky.toDark === cfg.era.noticeHours * hour && store + elsewhere < fuelGoal(cfg)) ctx.emit({ type: 'era.notice' });
   if (sky.toDark === cfg.era.warningHours * hour) ctx.emit({ type: 'era.warning' });

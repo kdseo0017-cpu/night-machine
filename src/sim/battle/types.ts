@@ -7,7 +7,7 @@
  * Everything here is plain JSON data. Lists keep their order; nothing iterates over an object whose key order
  * could differ after a save (objects keyed by tile index always iterate in ascending order).
  */
-import type { Goods } from '../../config';
+import type { Activity, Column, Diet, Goods, Mark, Shift } from '../../config';
 import type { TileIndex } from '../map/types';
 
 export type { Goods };
@@ -22,6 +22,68 @@ export interface Place {
 export interface Load {
   item: string;
   amount: number;
+}
+
+/** What an otter has in its paws. */
+export interface Carried extends Load {
+  /** Freshness of food, 1 = just made; 1 for everything that never spoils. */
+  fresh: number;
+}
+
+/** One piece of food on its way into somebody: the otter's own mouth, or that of one who is down. It is the reservation of the piece too. */
+export interface Meal {
+  eater: number;
+  item: string;
+  /** Tile it lies on, or -1 once it is in the paws. */
+  from: TileIndex;
+  /** Ticks of eating left, 0 = not begun. */
+  left: number;
+  /** Freshness of the piece in the paws. */
+  fresh: number;
+}
+
+/** Help for an otter that is down: a bed, or food (the food itself is `Otter.meal`). */
+export interface Care {
+  kind: 'carry' | 'feed';
+  patient: number;
+  /** The patient is in its arms. */
+  holding: boolean;
+  /** Told by the player: past locked doors and monsters. */
+  ordered: boolean;
+}
+
+export interface Memory {
+  id: string;
+  /** Calendar tick at which it is over. */
+  until: number;
+  /** How many times it counts. */
+  count: number;
+}
+
+/** A tile marked for a crop. */
+export interface Crop {
+  def: string;
+  sown: boolean;
+  /** Hours it has grown. */
+  grown: number;
+  /** Ticks of work done on sowing or harvesting it. */
+  work: number;
+}
+
+/** How much of a product the base keeps in stock. */
+export interface Target {
+  amount: number;
+  noLimit: boolean;
+  /** The target was reached, and the stock has not yet fallen below the share at which work starts again. */
+  resting: boolean;
+}
+
+/** A module joined to the first one. */
+export interface Joined {
+  x: number;
+  y: number;
+  /** Walls and doors have closed it all around once: from then on it is part of the inside. */
+  closed: boolean;
 }
 
 /**
@@ -57,6 +119,12 @@ export interface DeckObject {
   limit: number;
   /** Devices and the heart: goods inside, both what waits to be used and what was made. */
   holds: Goods;
+  /** Devices: freshness of the food inside, by item. */
+  fresh: Record<string, number>;
+  /** Devices: switched on by the player. */
+  on: boolean;
+  /** Freezer racks: 1 = fully cold, 0 = warm. */
+  cold: number;
 }
 
 /**
@@ -128,26 +196,59 @@ export interface Otter extends Stride {
   /** String key. */
   name: string;
   hp: number;
-  /** Incapacitated until the raid ends. Otters never die (director 2026-12-22). */
+  /** Lying helpless. Otters never die (director 2026-12-22). */
   down: boolean;
   outfit: 'work' | 'gear';
   /** Ticks left of the change of clothes in progress, 0 = none. */
   swapping: number;
-  /** Ticks left in bed. */
-  resting: number;
+  /** Beaten down in a raid that is over: ticks until it has part of its health back. */
+  mending: number;
   /** Tile the player sent it to, or -1. */
   order: TileIndex;
   /** Tile it chose by itself (firing step, shelter, rack spot), or -1. */
   post: TileIndex;
   /** The job it works on, or -1. */
   job: number;
-  /** Id of the device it stands at to work it, or -1. */
+  /** Id of the device whose place it holds, or -1. With a `haul` it is fetching what that device needs. */
   device: number;
-  /** Ticks it still stays at that device before it looks for other work. */
+  /** Crop tile it works on, or -1. */
+  plot: TileIndex;
+  /** Tick at which it sat down at its device; -1 = not yet. */
+  since: number;
+  /** Ticks of work it may still do at one thing before it chooses again. */
   stint: number;
   haul: Haul | null;
-  carry: Load | null;
+  carry: Carried | null;
+  meal: Meal | null;
+  care: Care | null;
+  /** It lies in bed, or on the floor when `bed` is -1. */
   asleep: boolean;
+  /** Object id of the bed it lies in or is on its way to, or -1. */
+  bed: number;
+  /** It lay down because it could not go on: no warning and no free hour gets it up. */
+  forced: boolean;
+  /** Its sleep was cut in its own bedtime: it goes back when it can. */
+  sleepCut: boolean;
+  /** Tick from which it looks for something to do again. */
+  lookAt: number;
+  /** Gauges, 0 to 100. */
+  hunger: number;
+  rest: number;
+  mood: number;
+  /** 0 to 1. */
+  malnutrition: number;
+  exhaustion: number;
+  /** Overwork went too far: it has to sleep it off. */
+  wornOut: boolean;
+  memories: Memory[];
+  /** Calendar tick at which its last meal began, or -1. */
+  lastMeal: number;
+  shift: Shift;
+  diet: Diet;
+  activity: Activity;
+  marks: Record<Column, Mark>;
+  /** Notices that have been given and are not ready again yet. */
+  told: string[];
   /** Told to wear combat gear whatever the lever. */
   armed: boolean;
   /** Ticks until its gun is ready. */
@@ -156,12 +257,12 @@ export interface Otter extends Stride {
 
 export type JobKind = 'build' | 'repair' | 'demolish' | 'move';
 
-/** Work for the otters: done only with the lever up, by an otter in work clothes standing next to it. */
+/** Ordered work: done only with the lever up, by an otter in work clothes standing next to it. */
 export interface Job {
   id: number;
   kind: JobKind;
-  /** What it works on. 'object' = a deck object (or the tile where one goes). */
-  layer: 'base' | 'mount' | 'object';
+  /** What it works on. 'object' = a deck object (or the tile where one goes); 'deck' = a new module. */
+  layer: 'base' | 'mount' | 'object' | 'deck';
   tile: TileIndex;
   /** build: the record to build. */
   def: string;
@@ -237,8 +338,12 @@ export interface Travel {
 }
 
 export interface BattleState {
-  /** The module on the map. */
+  /** The first module on the map, and the side of every module. */
   deck: { x: number; y: number; size: number };
+  /** The modules joined to it. */
+  joined: Joined[];
+  /** Rows of the map free of rocks, from the first to the one after the last. They follow the machine's width when it folds its anchor. */
+  lane: { from: number; to: number };
   objects: DeckObject[];
   /** +1 whenever an object changes; derived data remembers the value it matches. */
   objectsRev: number;
@@ -246,6 +351,18 @@ export interface BattleState {
   damage: Record<string, number>;
   /** Goods on the floor and in racks, by tile. */
   stock: Record<string, Goods>;
+  /** Freshness of the food among them, by tile and item: 1 = just made. */
+  fresh: Record<string, Record<string, number>>;
+  /** Tiles marked for crops. */
+  crops: Record<string, Crop>;
+  /** Raw crops wanted aboard; -1 = by the number of otters. */
+  cropLimit: number;
+  /** Stock targets by product. */
+  targets: Record<string, Target>;
+  /** Last trip from rack to rack: of any kind, and by item. */
+  shifted: { any: number; items: Record<string, number> };
+  /** The word about food was given: for less than a day, and for not lasting to the light. */
+  foodTold: { crisis: boolean; short: boolean };
   /** Books: every piece that ever came to be, and every piece used up. What exists is the difference. */
   made: Goods;
   used: Goods;

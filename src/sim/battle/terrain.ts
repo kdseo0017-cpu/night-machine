@@ -31,7 +31,7 @@ export function rocksOfSquare(cfg: BattleConfig, seed: number, squareX: number, 
 
 /** The lane the machine drives along, and the clearance beside it. */
 export function inLane(cfg: BattleConfig, b: BattleState, y: number): boolean {
-  return y >= b.deck.y - cfg.rocks.clearance && y < b.deck.y + b.deck.size + cfg.rocks.clearance;
+  return y >= b.lane.from - cfg.rocks.clearance && y < b.lane.to + cfg.rocks.clearance;
 }
 
 /** Calls `visit` for every rock on the map as the ground lies now. */

@@ -689,7 +689,7 @@ export class Stage {
       const v = this.otterView(o.id);
       const working = (o.job >= 0 || o.device >= 0) && o.cost === 0;
       const bob = o.cost > 0 ? 0.035 * Math.sin(v.walked * 19) : working || o.swapping > 0 ? 0.03 * Math.sin(this.now * 17 + i) : 0;
-      const lying = o.resting > 0 || o.asleep;
+      const lying = o.asleep || (o.down && o.bed >= 0);
       const bed = lying ? b.objects.find((x) => objectDef(cfg, x).bed && d.objectOn[o.y * d.width + o.x] === x.id) : undefined;
       drawOtter(ctx, at.x + 0.5, at.y + 0.5, {
         angle: bed ? (bed.turned ? Math.PI : -Math.PI / 2) : v.angle,

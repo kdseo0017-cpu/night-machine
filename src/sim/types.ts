@@ -13,6 +13,7 @@
  */
 import type { BattleDerived } from './battle/derive';
 import type { BattleState, JobKind, MonsterRole, Travel } from './battle/types';
+import type { Activity, Column, Diet, Mark, Shift } from '../config';
 import type { BuildingLayer, MapDerived, MapState, TileIndex } from './map/types';
 
 export type DriveMode = 'stop' | 'cruise' | 'flank';
@@ -102,6 +103,29 @@ export type GameCommand =
   | { type: 'device.make'; object: number; item: string }
   /** A device that stops when there is enough of its product: how much is enough. Rejects: noObject, unchanged. */
   | { type: 'device.limit'; object: number; amount: number }
+  /**
+   * Keep this much of a product in stock, on the whole base; `noLimit` = without end. Raising it starts work at once.
+   * Rejects: unknownItem, unchanged.
+   */
+  | { type: 'target.set'; item: string; amount: number; noLimit: boolean }
+  /** Switch a device on or off. Rejects: noObject (also for what draws no power). */
+  | { type: 'device.power'; object: number; on: boolean }
+  /** One otter's mark in one column of the work table. Rejects: noOtter, unknownColumn, unknownMark. */
+  | { type: 'otter.mark'; otter: number; column: Column; mark: Mark }
+  /** Its settings, for one otter or (-1) for all. Rejects: noOtter, nothingToCure. */
+  | { type: 'otter.shift'; otter: number; shift: Shift }
+  | { type: 'otter.diet'; otter: number; diet: Diet }
+  | { type: 'otter.activity'; otter: number; activity: Activity }
+  /** Send an otter to help one that is down: it carries it to a bed, past doors and monsters. Rejects: noOtter, otterDown, notDown, noBed, unreachable. */
+  | { type: 'otter.help'; otter: number; patient: number }
+  /** Mark tiles for a crop, those that can take it. Rejects: unknownDef, and as the first tile when none can: notDeck, occupied, edge. */
+  | { type: 'crop.mark'; tiles: TileIndex[]; def: string }
+  /** Give crop tiles up, with what grows on them. Rejects: noCrop. */
+  | { type: 'crop.clear'; tiles: TileIndex[] }
+  /** Raw crops wanted aboard; -1 = by the number of otters. Rejects: badAmount, unchanged. */
+  | { type: 'crop.limit'; amount: number }
+  /** Join a module whose top-left tile this is. Rejects: tier, notAnchored, noJoint, overlap, rock, occupied (one is being joined). */
+  | { type: 'module.place'; tile: TileIndex }
   /** Let a rack, and every rack touching it, take an item or not. Rejects: noRack, unknownItem. */
   | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean }
   /** Fill the generator's store now, before any other work, or stop doing so. Rejects: unchanged, storeFull. */
@@ -169,7 +193,21 @@ export type GameEventBody =
   /** A wall fell and opened a way in; `entered` of the `outside` monsters go for it. */
   | { type: 'breach'; tile: TileIndex; entered: number; outside: number }
   | { type: 'otter.struck'; otter: number; damage: number }
-  | { type: 'otter.down'; otter: number }
+  | { type: 'otter.down'; otter: number; cause: 'starved' | 'hurt' | 'collapsed' }
+  | { type: 'otter.up'; otter: number }
+  /** A word about one otter: very low mood, close to exhaustion, or hungry or tired in its own combat stance. */
+  | { type: 'otter.notice'; otter: number; about: 'mood' | 'overwork' | 'hungry' | 'tired' }
+  | { type: 'otter.ate'; otter: number; item: string }
+  /** It got up: in a bed or not, and the memory it took along ('' = none). */
+  | { type: 'otter.woke'; otter: number; memory: string }
+  | { type: 'food.spoiled'; item: string; amount: number }
+  /** Food will not last until the light. */
+  | { type: 'food.short' }
+  | { type: 'crop.done'; tile: TileIndex; def: string; harvested: boolean }
+  /** A module was joined; hours of running on the fuel in the generator before and after. */
+  | { type: 'module.joined'; before: number; after: number }
+  /** Walls and doors have closed it. */
+  | { type: 'module.closed'; index: number }
   | { type: 'otter.geared'; otter: number; outfit: 'work' | 'gear' }
   | { type: 'job.done'; kind: JobKind; tile: TileIndex }
   /** A device finished a piece. */

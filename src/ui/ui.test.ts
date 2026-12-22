@@ -58,7 +58,7 @@ describe('texts', () => {
     const statuses = words('src/sim/battle/devices.ts', 'export type DeviceStatus =');
     const waits = words('src/sim/battle/jobs.ts', 'export function jobWaits');
     const phases = words('src/sim/battle/types.ts', '  phase:');
-    expect([statuses.length, waits.length, phases.length]).toEqual([10, 4, 4]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([11, 7, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 
@@ -311,7 +311,7 @@ describe('the mouse', () => {
       controls.follow(session.board());
     };
     const free = (): [number, number] => {
-      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
+      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && !board.b.crops[String(tile(x, y))] && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
       throw new Error('no free tile');
     };
     return { session, controls, refused, board, tile, click, free };
@@ -339,7 +339,9 @@ describe('the mouse', () => {
     const rack = board.b.objects.find((x) => x.def === 'materialRack')!;
     const heart = board.b.objects.find((x) => x.def === 'heart')!;
     const html = (at: number): string => panelHtml(session, board, at, controls.liftable(board, at) !== null);
-    for (const x of [drill, rack]) for (const what of ['data-move', 'demolish.order']) expect(html(x.tile)).toContain(what);
+    for (const what of ['data-move', 'demolish.order']) expect(html(rack.tile)).toContain(what);
+    // The machine keeps its last drill, which can still be moved.
+    expect([html(drill.tile).includes('data-move'), html(drill.tile).includes('demolish.order')]).toEqual([true, false]);
     for (const what of ['data-move', 'demolish.order']) expect(html(heart.tile)).not.toContain(what);
     controls.lift(board, rack.tile);
     expect(controls.tool).toMatchObject({ kind: 'carry', from: rack.id });

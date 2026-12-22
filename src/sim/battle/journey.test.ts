@@ -35,7 +35,7 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect([B.era.lightDays, B.era.darkDays, B.era.warningHours, B.era.noticeHours]).toEqual([8, 2, 2, 24]);
     expect(B.raids).toMatchObject({ gapDays: { from: 1, to: 3 }, quietHours: 12, chance: 0.15, signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1 } });
     expect(B.raids.adjust).toEqual({ stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 });
-    expect([B.start.signal, B.start.fuel, B.start.goods, B.otter.movingHitShare]).toEqual([30, 100, { stone: 60, steel: 60 }, 0.5]);
+    expect([B.start.signal, B.start.fuel, B.start.goods, B.otter.movingHitShare]).toEqual([30, 100, { stone: 60, steel: 60, preservedMeal: 15 }, 0.5]);
   });
 });
 

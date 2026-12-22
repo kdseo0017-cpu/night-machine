@@ -1,15 +1,24 @@
 /** The base a run starts with. */
-import type { GameConfig } from '../../config';
+import { COLUMNS, type BattleConfig, type Column, type GameConfig, type Mark } from '../../config';
 import type { Rng } from '../../core/rng';
 import { emptyMap, placeBuilding, resetMap } from '../map/edit';
 import type { MapState, TileIndex } from '../map/types';
 import { hourTicks } from './calendar';
+import { keepsFor } from './goods';
 import { makeObject } from './jobs';
 import type { BattleState, Goods } from './types';
 
 /** Throws on a start layout the map refuses: a mistake in the config, never a player's doing. */
 function must(result: { ok: true } | { ok: false; reason: string }): void {
   if (!result.ok) throw new Error(`battle start: ${result.reason}`);
+}
+
+/** Ticks: no wait of any rule reaches this far back. */
+const LONG_AGO = 1e6;
+
+function startMarks(cfg: BattleConfig, index: number): Record<Column, Mark> {
+  const { marks, rest } = cfg.day.table;
+  return Object.fromEntries(COLUMNS.map((c) => [c, marks[index]?.[c] ?? rest])) as Record<Column, Mark>;
 }
 
 export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): { map: MapState; battle: BattleState } {
@@ -37,6 +46,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
   const count = (item: string, amount: number): void => {
     if (amount > 0) made[item] = (made[item] ?? 0) + amount;
   };
+  const fresh: Record<string, Record<string, number>> = {};
   let racks = objects.filter((o) => (cfg.objects[o.def]?.rackVolume ?? 0) > 0);
   const free = new Map(racks.map((o) => [o, cfg.objects[o.def]?.rackVolume ?? 0]));
   for (const item of Object.keys(start.goods)) {
@@ -44,9 +54,11 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
     let left = start.goods[item] ?? 0;
     count(item, left);
     for (const o of racks) {
+      if (!o.accepts.includes(item)) continue;
       const amount = Math.min(left, Math.floor((free.get(o) ?? 0) / volume));
       if (amount <= 0) continue;
       (stock[String(o.tile)] ??= {})[item] = amount;
+      if (keepsFor(cfg, item) !== null) (fresh[String(o.tile)] ??= {})[item] = 1;
       free.set(o, (free.get(o) ?? 0) - amount * volume);
       left -= amount;
     }
@@ -60,10 +72,18 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
   const hour = hourTicks(config);
   const battle: BattleState = {
     deck: { x: margin, y: margin, size },
+    joined: [],
+    lane: { from: margin, to: margin + size },
     objects,
     objectsRev: 0,
     damage: {},
     stock,
+    fresh,
+    crops: Object.fromEntries(start.crops.map((c) => [String(at(c.x, c.y)), { def: c.def, sown: false, grown: 0, work: 0 }])),
+    cropLimit: -1,
+    targets: Object.fromEntries(Object.entries(cfg.day.targets).map(([item, t]) => [item, { amount: t.amount, noLimit: false, resting: false }])),
+    shifted: { any: -LONG_AGO, items: {} },
+    foodTold: { crisis: false, short: false },
     made,
     used: {},
     dug: {},
@@ -80,22 +100,43 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
     records: [],
     monsters: [],
     places: [],
-    otters: start.otters.map((o) => ({
+    otters: start.otters.map((o, index) => ({
       id: nextId++,
       name: o.name,
       hp: cfg.otter.hp,
       down: false,
       outfit: 'work',
       swapping: 0,
-      resting: 0,
+      mending: 0,
       order: -1,
       post: -1,
       job: -1,
       device: -1,
+      plot: -1,
+      since: -1,
       stint: 0,
       haul: null,
       carry: null,
+      meal: null,
+      care: null,
       asleep: false,
+      bed: -1,
+      forced: false,
+      sleepCut: false,
+      lookAt: 0,
+      hunger: 100,
+      rest: 100,
+      mood: cfg.day.mood.start,
+      malnutrition: 0,
+      exhaustion: 0,
+      wornOut: false,
+      memories: [],
+      lastMeal: -1,
+      shift: 'day',
+      diet: 'normal',
+      activity: 'normal',
+      marks: startMarks(cfg, index),
+      told: [],
       armed: false,
       reload: 0,
       x: margin + o.x,

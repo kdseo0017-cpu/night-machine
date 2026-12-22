@@ -1,7 +1,7 @@
 /** What the panels say about a thing, an otter or a time: pure functions from the state to text and HTML. */
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
-import { dutyAt } from '../sim/battle/calendar';
+import { calendarTick, dutyOf } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
 import { deviceStatus, hasFuel, readFuel, trayVolume } from '../sim/battle/devices';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
@@ -63,7 +63,6 @@ export function doing(session: Session, board: Board, o: Otter): string {
   const { b } = board;
   const ordered = (): string => t(o.y * board.d.width + o.x === o.order ? 'otter.ordered' : 'otter.walk');
   if (o.down) return t('otter.down');
-  if (o.resting > 0) return t('otter.bed');
   if (o.swapping > 0) return t('otter.swap');
   if (o.asleep) return t('otter.sleep');
   if (o.outfit === 'gear') {
@@ -87,7 +86,7 @@ export function doing(session: Session, board: Board, o: Otter): string {
   }
   if (o.carry) return t('otter.haul', { item: t(`item.${o.carry.item}`) });
   if (o.order >= 0) return ordered();
-  const duty = dutyAt(board.config, b, session.world.clock);
+  const duty = dutyOf(board.config, calendarTick(b, session.world.clock), o);
   if (duty === 'work') return t('otter.nothing');
   return t(duty === 'sleep' ? 'otter.toBed' : 'otter.idle');
 }

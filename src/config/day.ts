@@ -1,0 +1,309 @@
+/**
+ * Numbers and content records of build 2, "the otters' day" (docs/design/otters-day.md, body-rooms-care.md and
+ * work-goods-building.md, which name the source of every number). Tags as in ./battle.ts; without a tag a number is a
+ * starting value of those documents [for testing].
+ */
+
+/** Columns of the work table, in the order in which they are looked at [director]. */
+export const COLUMNS = ['care', 'cooking', 'construction', 'growing', 'mining', 'crafting', 'hauling', 'research'] as const;
+export type Column = (typeof COLUMNS)[number];
+
+/** first = ★, normal = ○, helping = ▽, never = ✕; in this order a click runs through them. */
+export const MARKS = ['first', 'normal', 'helping', 'never'] as const;
+export type Mark = (typeof MARKS)[number];
+
+/** How hard an otter works: what multiplies its hunger. */
+export type Effort = 'sleep' | 'rest' | 'light' | 'heavy';
+
+export type Diet = 'normal' | 'sparing';
+export type Activity = 'normal' | 'overwork' | 'cure';
+export type Shift = 'day' | 'night';
+
+export interface FoodDef {
+  nutrition: number;
+  /** Hours until it is spoilt; null = it keeps for ever. */
+  keeps: number | null;
+  /** Memory an otter gets when it has finished a piece, or null. */
+  memory: string | null;
+}
+
+export interface DietDef {
+  /** A meal may start at this hunger or below, */
+  startAt: number;
+  /** and at least this many hours after the start of the last one. */
+  gapHours: number;
+  /** What it eats, the best first. */
+  eats: string[];
+  /** Eaten only when nothing of that is there, and never while somebody cooks. */
+  fallback: string[];
+}
+
+export interface CropDef {
+  item: string;
+  hours: number;
+  yield: number;
+  sowSeconds: number;
+  harvestSeconds: number;
+}
+
+/** A use a room can have: only things with this tag count in it, and nothing else that counts may stand there. */
+export interface RoomDef {
+  tag: string;
+  least: number;
+  /** 0 = any number. */
+  most: number;
+  /** Work of `tag` devices in it is this much faster. */
+  workFactor: number;
+  /** Memory of a good sleep in it, or '' for the ordinary one. */
+  sleepMemory: string;
+}
+
+export interface MoodStep {
+  from: number;
+  /** String key ending. */
+  name: string;
+  work: number;
+  fireRate: number;
+  /** Added to the hit chance. */
+  hit: number;
+}
+
+export interface MemoryDef {
+  mood: number;
+  hours: number;
+  /** Memories it takes the place of. */
+  replaces: string[];
+}
+
+export interface TargetDef {
+  /** What a run starts with. */
+  amount: number;
+  most: number;
+}
+
+export interface DayConfig {
+  hunger: {
+    /** Points an hour at light work. */
+    perHour: number;
+    effort: Record<Effort, number>;
+    /** Below this an otter is hungry. */
+    low: number;
+    /** It eats another piece while it is below this. */
+    enough: number;
+    /** While malnutrition fades, hunger falls this much faster. */
+    recoveryFactor: number;
+    /** Below this one that is down is fed. */
+    feedBelow: number;
+    biteSeconds: number;
+  };
+  malnutrition: {
+    /** Hours from 0 to 1 at hunger 0, and back. */
+    fillHours: number;
+    fadeHours: number;
+    /** From this share on: work and walking are slower, mood lower. */
+    steps: { from: number; slower: number; mood: number }[];
+    /** From here on hunger below `low` cuts everything off. */
+    critical: number;
+    upBelow: number;
+  };
+  rest: {
+    perHour: number;
+    bedPerHour: number;
+    floorPerHour: number;
+    low: number;
+    /** To bed: at any free hour at this or below, in its bedtime below `bedtimeBelow`. */
+    tired: number;
+    bedtimeBelow: number;
+  };
+  exhaustion: {
+    fillHours: number;
+    /** Hours from 1 to 0: on its feet or asleep, and lying on rest cure or down. */
+    fadeHours: number;
+    cureHours: number;
+    wornOutFrom: number;
+    /** Slept off, and up again after going down, below this. */
+    restedBelow: number;
+    /** The word that it is overworking comes here, and is ready again below the second. */
+    noticeFrom: number;
+    noticeAgain: number;
+  };
+  overwork: { bed: number; wake: number; /** It gets up with at least this much rest. */ upRest: number };
+  /** The night shift is the same day, this many hours later. */
+  nightShift: number;
+  diets: Record<Diet, DietDef>;
+  mood: {
+    start: number;
+    upPerHour: number;
+    downPerHour: number;
+    /** Colony ticks between two steps of the drift. */
+    stepTicks: number;
+    steps: MoodStep[];
+    memories: Record<string, MemoryDef>;
+    /** Held as long as they are true. */
+    tired: number;
+    exhausted: number;
+    hungry: number;
+    starving: number;
+    /** For each otter that is down, at most `downMost` of them. */
+    down: number;
+    downMost: number;
+    /** A kill point for every such share of the raid. */
+    killShare: number;
+    killMost: number;
+    /** The word about a very low mood, and when it is ready again. */
+    low: number;
+    lowAgain: number;
+  };
+  food: {
+    /** Nutrition one otter needs a day. */
+    perDay: number;
+    /** Below this many days only the first of `plain` is cooked. */
+    shortDays: number;
+    crisisDays: number;
+    crisisOverDays: number;
+    greenDays: number;
+    /** The dish that is cooked while food is short. */
+    plain: string;
+  };
+  items: Record<string, FoodDef>;
+  crops: Record<string, CropDef>;
+  /** Raw crops that are wanted, for each otter; the player can set a number of his own up to `most`. */
+  cropLimit: { perOtter: number; most: number };
+  rooms: Record<string, RoomDef>;
+  sleep: { good: string; floor: string };
+  freezer: { warmHours: number; coldHours: number };
+  /** Below this share of the power it asks for, a device counts as having none. */
+  leastShare: number;
+  /** One stock target per product for the whole base [director]. */
+  targets: Record<string, TargetDef>;
+  /** Work starts again below this share of the target [director, for testing]. */
+  restartShare: number;
+  table: {
+    /** Marks of the first otters, by place in the list. */
+    marks: Partial<Record<Column, Mark>>[];
+    rest: Mark;
+  };
+  /** To an ordinary meal or to bed an otter strolls at this share of its pace. */
+  stroll: number;
+  racks: {
+    /** From rack to rack only at least this volume, or all of a kind, */
+    least: number;
+    /** and only this long after the last such move of any kind, and of the same kind. */
+    waitSeconds: number;
+    sameSeconds: number;
+  };
+  care: {
+    /** An otter beaten down in a raid: seconds until it can get up, in a bed and on the floor. */
+    bedSeconds: number;
+    floorSeconds: number;
+  };
+  module: {
+    cost: Record<string, number>;
+    buildSeconds: number;
+    /** Modules the generator can carry. */
+    most: number;
+    /** Outside, monsters this near to an otter on the open part go for it. */
+    noticeTiles: number;
+  };
+  /** The same thing taken up again this soon after it was dropped, more often than `most` in `seconds`, is a fault (tests). */
+  flutter: { againSeconds: number; seconds: number; most: number };
+}
+
+export const dayNumbers: DayConfig = {
+  hunger: {
+    perHour: 6.25, // [director]
+    effort: { sleep: 0.45, rest: 0.7, light: 1, heavy: 1.35 }, // [director]
+    low: 15,
+    enough: 80,
+    recoveryFactor: 1.25, // [director]
+    feedBelow: 50,
+    biteSeconds: 7.5,
+  },
+  malnutrition: {
+    fillHours: 72, // [director]
+    fadeHours: 120, // [director]
+    steps: [
+      { from: 0.15, slower: 0.1, mood: 0 },
+      { from: 0.4, slower: 0.25, mood: -8 },
+      { from: 0.7, slower: 0.5, mood: -14 },
+    ], // [director]
+    critical: 0.4,
+    upBelow: 0.7,
+  },
+  rest: { perHour: 5, bedPerHour: 12.5, floorPerHour: 8.75, low: 15, tired: 25, bedtimeBelow: 75 }, // [director]
+  exhaustion: { fillHours: 12, fadeHours: 72, cureHours: 12, wornOutFrom: 0.85, restedBelow: 0.5, noticeFrom: 0.5, noticeAgain: 0.4 },
+  overwork: { bed: 0, wake: 4, upRest: 25 }, // [director]
+  nightShift: 12, // [director]
+  diets: {
+    normal: { startAt: 25, gapHours: 0, eats: ['fineMeal', 'simpleMeal'], fallback: ['preservedMeal', 'mushroom'] },
+    sparing: { startAt: 20, gapHours: 23, eats: ['simpleMeal', 'fineMeal', 'preservedMeal', 'mushroom'], fallback: [] },
+  },
+  mood: {
+    start: 50,
+    upPerHour: 12,
+    downPerHour: 8,
+    stepTicks: 60,
+    steps: [
+      { from: 0, name: 'listless', work: 0.7, fireRate: 0.8, hit: -0.08 },
+      { from: 20, name: 'gloomy', work: 0.85, fireRate: 0.9, hit: 0 },
+      { from: 40, name: 'calm', work: 1, fireRate: 1, hit: 0 },
+      { from: 60, name: 'lively', work: 1.08, fireRate: 1.08, hit: 0 },
+      { from: 80, name: 'thrilled', work: 1.15, fireRate: 1.15, hit: 0.05 },
+    ], // [director]
+    memories: {
+      goodSleep: { mood: 5, hours: 18, replaces: ['bedroomSleep'] },
+      bedroomSleep: { mood: 10, hours: 18, replaces: ['goodSleep'] },
+      floorSleep: { mood: -4, hours: 18, replaces: [] },
+      fineMeal: { mood: 5, hours: 24, replaces: [] },
+      rawFood: { mood: -4, hours: 24, replaces: [] },
+      kills: { mood: 1, hours: 5, replaces: [] },
+      victory: { mood: 12, hours: 24, replaces: ['kills'] },
+    },
+    tired: -4,
+    exhausted: -12,
+    hungry: -4,
+    starving: -10,
+    down: -8,
+    downMost: 2,
+    killShare: 0.2,
+    killMost: 5,
+    low: 20,
+    lowAgain: 25,
+  },
+  food: { perDay: 150, shortDays: 2, crisisDays: 1, crisisOverDays: 1.2, greenDays: 3, plain: 'simpleMeal' },
+  items: {
+    fineMeal: { nutrition: 80, keeps: 72, memory: 'fineMeal' },
+    simpleMeal: { nutrition: 80, keeps: 72, memory: null },
+    preservedMeal: { nutrition: 80, keeps: null, memory: null },
+    mushroom: { nutrition: 30, keeps: 480, memory: 'rawFood' },
+  }, // nutrition [director]
+  crops: { mushroom: { item: 'mushroom', hours: 72, yield: 6, sowSeconds: 10, harvestSeconds: 10 } }, // [director]
+  cropLimit: { perOtter: 8, most: 200 },
+  rooms: {
+    bedroom: { tag: 'bed', least: 1, most: 1, workFactor: 1, sleepMemory: 'bedroomSleep' },
+    kitchen: { tag: 'stove', least: 1, most: 0, workFactor: 1.3, sleepMemory: '' },
+  },
+  sleep: { good: 'goodSleep', floor: 'floorSleep' },
+  freezer: { warmHours: 5, coldHours: 1 }, // 5 h [director]
+  leastShare: 0.25,
+  targets: {
+    // Starting values [Claude, for testing].
+    steel: { amount: 150, most: 999 },
+    fineMeal: { amount: 6, most: 99 },
+    simpleMeal: { amount: 3, most: 99 },
+  },
+  restartShare: 0.8, // [director, for testing]
+  table: {
+    marks: [
+      { mining: 'first', construction: 'normal', hauling: 'normal' },
+      { crafting: 'first', construction: 'normal', hauling: 'normal' },
+      { cooking: 'first', growing: 'normal', hauling: 'normal' },
+    ],
+    rest: 'helping',
+  },
+  stroll: 0.8,
+  racks: { least: 25, waitSeconds: 1.5, sameSeconds: 6 },
+  care: { bedSeconds: 8, floorSeconds: 32 },
+  module: { cost: { steel: 60 }, buildSeconds: 60, most: 2, noticeTiles: 2 }, // price and number [director]; noticeTiles [Claude, for testing]
+  flutter: { againSeconds: 1, seconds: 10, most: 3 },
+};

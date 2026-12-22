@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'drill' | 'furnace' | 'scoop' | 'table' | 'shelf' | 'rock' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'drill' | 'furnace' | 'scoop' | 'table' | 'shelf' | 'stove' | 'rock' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -28,6 +28,8 @@ const LOOKS: Record<string, Look> = {
   smelter: { shape: 'furnace', face: '#8d5a4c', light: '#c99482', dark: '#43261f', accent: '#ff9a3a', glow: { color: [255, 130, 50], reach: 2.2, strength: 0.5 } },
   collector: { shape: 'scoop', face: '#6f9a8b', light: '#a9d1c3', dark: '#2f4a41', accent: '#d8c9a8' },
   materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c' },
+  freezerRack: { shape: 'shelf', face: '#7fa9c4', light: '#d6efff', dark: '#2b4152', accent: '#bfe8ff' },
+  stove: { shape: 'stove', face: '#8a8f96', light: '#d5dade', dark: '#3a3f45', accent: '#ff8a3a', glow: { color: [255, 160, 80], reach: 1.8, strength: 0.4 } },
   tallRock: { shape: 'rock', face: '#7f786d', light: '#a49c8e', dark: '#4b463f', accent: '#5f594f' },
   shard: { shape: 'shard', face: '#38332f', light: '#8d857b', dark: '#1d1a18', accent: '#ff5a4c' },
 };
@@ -49,6 +51,10 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   ore: { face: '#c2662f', light: '#f2a56b', dark: '#6b3413' },
   stone: { face: '#b7b2a4', light: '#e6e2d6', dark: '#6d695e' },
   steel: { face: '#a9d3e6', light: '#f0fbff', dark: '#4c7486' },
+  mushroom: { face: '#c9a2d8', light: '#f3ddfb', dark: '#6b4a78' },
+  fineMeal: { face: '#ffb84a', light: '#ffe7a8', dark: '#8a5414' },
+  simpleMeal: { face: '#d8c48a', light: '#f6ebc6', dark: '#7a683a' },
+  preservedMeal: { face: '#8fae6a', light: '#d3e6b6', dark: '#4a5f33' },
 };
 const PLAIN_ITEM: ItemLook = { face: '#999999', light: '#cccccc', dark: '#555555' };
 

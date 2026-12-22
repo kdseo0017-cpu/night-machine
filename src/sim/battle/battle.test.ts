@@ -14,7 +14,7 @@ import { checkBattle, checkPower } from './invariants';
 import { openRepairs } from './jobs';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, type PowerClaim } from './power';
-import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, stageRaid, supplies, type Bench } from './testHelpers';
+import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, stageRaid, supplies, type Bench, fell } from './testHelpers';
 import type { Monster } from './types';
 
 const B = battleConfig.battle;
@@ -483,7 +483,6 @@ describe('work between raids', () => {
       const tile = String(t.at(4, 0));
       t.b.damage[tile] = 200;
       if (raid) farRaid(t);
-      t.step({ type: 'repair.order', tile: Number(tile) });
       t.until(() => (t.b.damage[tile] ?? 0) < 200, t.seconds(10));
       const before = t.b.damage[tile]!;
       t.run(t.config.tickRate);
@@ -570,7 +569,6 @@ describe('work between raids', () => {
     t.b.damage[tile] = 60;
     stageRaid(t, [[4, 40]], 1e6);
     t.b.monsters[0]!.wake = 1e9;
-    t.step({ type: 'repair.order', tile: Number(tile) });
     t.until(() => t.b.damage[tile]! < 60, t.seconds(10));
     t.step({ type: 'lever.set', down: true });
     const frozen = t.b.damage[tile];
@@ -719,19 +717,18 @@ describe('otters', () => {
     stageRaid(t, [[4, 40]], 1e6);
     t.b.monsters[0]!.wake = 1e9;
     const o = t.b.otters[0]!;
-    o.hp = 0;
-    o.down = true;
+    fell(t, o);
     t.b.otters[1]!.hp = 5;
     t.run(t.seconds(20));
     expect(o.down).toBe(true);
     t.b.monsters.length = 0;
     t.step();
-    expect(o.down).toBe(false);
-    expect(o.hp).toBe(B.otter.hp * B.otter.recoveredShare);
-    expect(o.resting).toBeGreaterThan(0);
     expect(t.b.otters[1]!.hp).toBe(B.otter.hp);
-    t.run(t.seconds(B.otter.bedSeconds) + 1);
-    expect(o.resting).toBe(0);
+    // Nobody is put to bed by magic any more: it mends where it lies until it is carried, and quicker in a bed.
+    expect(o.down).toBe(true);
+    expect(o.mending).toBeGreaterThan(0);
+    t.until(() => !o.down, t.seconds(B.day.care.floorSeconds));
+    expect(o.hp).toBe(B.otter.hp * B.otter.recoveredShare);
   });
 });
 

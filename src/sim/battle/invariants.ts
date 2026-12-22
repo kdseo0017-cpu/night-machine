@@ -6,7 +6,7 @@ import type { BattleConfig, GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
-import { crowdTiles, footprint, isOuterTile, objectDef } from './derive';
+import { crowdTiles, footprint, isEdgeTile, isOuterTile, objectDef, onDeck } from './derive';
 import { rockAt } from './terrain';
 import type { BattleState, Goods, Place, Stride, TurretAim } from './types';
 
@@ -30,7 +30,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     for (const t of footprint(def, o.tile, o.turned, width)) {
       if (furniture.has(t)) out.push(`objects ${furniture.get(t)} and ${o.id} share tile ${t}`);
       furniture.set(t, o.id);
-      if (map.base[String(t)] || isOuterTile(b, width, t)) out.push(`object ${o.id} stands on a wall tile ${t}`);
+      if (map.base[String(t)] || !isFloor(b, width, t)) out.push(`object ${o.id} stands on a wall tile ${t}`);
       if (def.blocksMove) closed.add(t);
     }
   }
@@ -123,17 +123,28 @@ export function checkBattle(world: World, config: GameConfig): string[] {
 
   // Otters stay on the deck and never lose more than their health.
   for (const o of b.otters) {
-    const x = o.x - b.deck.x;
-    const y = o.y - b.deck.y;
-    if (x < 0 || y < 0 || x >= b.deck.size || y >= b.deck.size) out.push(`otter ${o.id} is off the machine`);
-    if (!(o.hp >= 0 && o.hp <= cfg.otter.hp) || o.down !== (o.hp === 0)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
+    const { malnutrition, exhaustion, hunger, rest, mood } = o;
+    if (!onDeck(b, width, tileOf(o))) out.push(`otter ${o.id} is off the machine`);
+    if (!(o.hp >= 0 && o.hp <= cfg.otter.hp) || (o.hp === 0 && !o.down)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
+    if ([hunger, rest, mood].some((n) => !(n >= 0 && n <= 100)) || [malnutrition, exhaustion].some((n) => !(n >= 0 && n <= 1))) out.push(`otter ${o.id} has a gauge past its end: ${[hunger, rest, mood, malnutrition, exhaustion].join()}`);
+    // Down as long as anything that fells it holds, and not a tick longer.
+    if (!o.down && (malnutrition >= 1 || exhaustion >= 1)) out.push(`otter ${o.id} stands with malnutrition ${malnutrition} and exhaustion ${exhaustion}`);
+    if (o.down && o.hp > 0 && malnutrition < cfg.day.malnutrition.upBelow && exhaustion < cfg.day.exhaustion.restedBelow && !b.leverDown) out.push(`otter ${o.id} is down for nothing`);
+    if (o.down && (o.asleep || o.haul || o.carry || o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.meal || o.care || o.order >= 0)) out.push(`otter ${o.id} is down and busy`);
     if (o.job >= 0 && !b.jobs.some((j) => j.id === o.job && j.otter === o.id)) out.push(`otter ${o.id} works on nothing`);
     if (o.job >= 0 && o.outfit !== 'work') out.push(`otter ${o.id} works in combat gear`);
     if (o.device >= 0 && (b.leverDown || o.outfit !== 'work')) out.push(`otter ${o.id} digs in combat gear`);
-    // With the lever up again, urgent fuel comes before handing back the gear.
-    if (o.haul && (b.leverDown || (o.outfit !== 'work' && o.haul.item !== cfg.fuel.item))) out.push(`otter ${o.id} carries goods in combat gear`);
-    if (Number(o.job >= 0) + Number(o.haul !== null) + Number(o.device >= 0) > 1) out.push(`otter ${o.id} does two things at once`);
-    if (o.asleep && (b.raid || o.down || o.job >= 0 || o.device >= 0)) out.push(`otter ${o.id} sleeps at the wrong time`);
+    // One that was released and is sent for urgent fuel takes its gear off first, where it stands.
+    if (o.haul && (b.leverDown || (o.outfit !== 'work' && !(o.haul.item === cfg.fuel.item && o.swapping > 0)))) out.push(`otter ${o.id} carries goods in combat gear`);
+    if ([o.job >= 0, o.haul !== null || o.device >= 0, o.plot >= 0, o.meal !== null && !o.care, o.care !== null, o.asleep].filter(Boolean).length > 1) out.push(`otter ${o.id} does two things at once`);
+    if (o.job >= 0 && o.haul) out.push(`otter ${o.id} works and carries`);
+    if ((o.meal || o.asleep || o.care?.kind === 'feed') && (b.leverDown || o.armed)) out.push(`otter ${o.id} is called to fight and eats, sleeps or feeds`);
+    if (o.bed >= 0 && !b.objects.some((x) => x.id === o.bed && objectDef(cfg, x).bed)) out.push(`otter ${o.id} lies in a bed that is gone`);
+    if (o.bed >= 0 && b.otters.some((x) => x !== o && x.bed === o.bed)) out.push(`two otters share bed ${o.bed}`);
+    if (o.care && b.otters.some((x) => x !== o && x.care?.patient === o.care?.patient)) out.push(`two otters help otter ${o.care.patient}`);
+    if (o.plot >= 0 && (!b.crops[String(o.plot)] || b.otters.some((x) => x !== o && x.plot === o.plot))) out.push(`otter ${o.id} works a tile that is no crop, or not its own`);
+    if (o.wornOut && o.activity !== 'overwork') out.push(`otter ${o.id} is worn out without overwork`);
+    if (o.asleep && o.outfit !== 'work') out.push(`otter ${o.id} sleeps in combat gear`);
     if (o.device >= 0 && b.otters.some((x) => x !== o && x.device === o.device)) out.push(`two otters work device ${o.device}`);
     const under = b.objects.find((x) => x.id === furniture.get(tileOf(o)));
     if (under && objectDef(cfg, under).blocksMove && !objectDef(cfg, under).bed) out.push(`otter ${o.id} is inside furniture`);
@@ -155,6 +166,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
     ...b.objects.map((o) => o.holds),
     ...b.jobs.map((j) => j.got),
     ...b.otters.flatMap((o) => (o.carry ? [{ [o.carry.item]: o.carry.amount }] : [])),
+    ...b.otters.flatMap((o) => (o.meal && o.meal.from < 0 ? [{ [o.meal.item]: 1 }] : [])),
   ];
   const seen: Goods = {};
   for (const goods of holders()) {
@@ -175,9 +187,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
   const tiles = new Set([...Object.keys(b.stock), ...trips.flatMap((h) => (h.to.at === 'tile' ? [String(h.to.id)] : []))]);
   for (const key of tiles) {
     const tile = Number(key);
-    const x = (tile % width) - b.deck.x;
-    const y = Math.floor(tile / width) - b.deck.y;
-    if (x < 1 || y < 1 || x > b.deck.size - 2 || y > b.deck.size - 2 || world.state.map.base[key]) out.push(`goods lie at ${key}, which is no floor`);
+    if (!isFloor(b, width, tile) || world.state.map.base[key]) out.push(`goods lie at ${key}, which is no floor`);
     // A rack never holds more than fits; the floor only in need (`checkBattleStep`).
     const most = racks.get(tile) || 0;
     if (most > 0 && sum(b.stock[key]) > most) out.push(`the rack at ${key} holds ${sum(b.stock[key])} of ${most}`);
@@ -185,12 +195,13 @@ function checkGoods(world: World, config: GameConfig): string[] {
   for (const o of b.objects) {
     const def = cfg.objects[o.def];
     const takes = def?.device?.takes;
+    const recipes = Object.values(def?.device?.recipes ?? {});
     for (const item of Object.keys(cfg.items)) {
       const n = (o.holds[item] ?? 0) + coming('object', o.id, item);
-      const most = def?.fuelStore && item === cfg.fuel.item ? cfg.fuel.capacity : takes?.item === item ? takes.room : def?.device ? Math.floor(def.device.outVolume / volume(item)) : 0;
+      const most = def?.fuelStore && item === cfg.fuel.item ? cfg.fuel.capacity : takes?.item === item ? takes.room : recipes.some((x) => x.item === item) ? Math.max(...recipes.map((x) => (x.item === item ? x.per : 0))) : def?.device ? Math.floor(def.device.outVolume / volume(item)) : 0;
       if (n > most) out.push(`object ${o.id} holds or expects ${n} ${item} of ${most}`);
     }
-    if (def?.device && sum(o.holds) - (takes ? (o.holds[takes.item] ?? 0) * volume(takes.item) : 0) > def.device.outVolume) out.push(`the tray of ${o.id} runs over`);
+    if (def?.device && recipes.length === 0 && sum(o.holds) - (takes ? (o.holds[takes.item] ?? 0) * volume(takes.item) : 0) > def.device.outVolume) out.push(`the tray of ${o.id} runs over`);
   }
   for (const j of b.jobs) for (const item of Object.keys(cfg.items)) if ((j.got[item] ?? 0) + coming('job', j.id, item) > (j.cost[item] ?? 0)) out.push(`job ${j.id} gets too much ${item}`);
   for (const o of b.otters) {
@@ -198,13 +209,29 @@ function checkGoods(world: World, config: GameConfig): string[] {
     const still = (o.haul?.picks ?? []).reduce((n, p) => n + p.amount, 0);
     if (o.haul && (o.carry && o.carry.item !== o.haul.item ? 0 : (o.carry?.amount ?? 0)) + still < o.haul.amount) out.push(`otter ${o.id} brings what it does not carry`);
   }
+  // Food: what lies there has a freshness, above 0 and at most 1, and nothing else has one.
+  const keeps = (item: string): boolean => (cfg.day.items[item]?.keeps ?? null) !== null;
+  for (const key of new Set([...Object.keys(b.fresh), ...Object.keys(b.stock)])) {
+    for (const item of new Set([...Object.keys(b.fresh[key] ?? {}), ...Object.keys(b.stock[key] ?? {})])) {
+      const fresh = b.fresh[key]?.[item];
+      const lies = (b.stock[key]?.[item] ?? 0) > 0 && keeps(item);
+      if (lies !== (fresh !== undefined) || (fresh !== undefined && !(fresh > 0 && fresh <= 1 + 1e-9))) out.push(`${item} at ${key} has the freshness ${fresh}`);
+    }
+  }
+  const eaten: Record<string, number> = {};
+  for (const o of b.otters) if (o.meal && o.meal.from >= 0) eaten[`${o.meal.from}:${o.meal.item}`] = (eaten[`${o.meal.from}:${o.meal.item}`] ?? 0) + 1;
   const picks = trips.flatMap((h) => h.picks.map((p) => ({ ...p, item: h.item })));
   for (const { from, item } of picks) {
     const there = from.at === 'tile' ? b.stock[String(from.id)] : b.objects.find((o) => o.id === from.id)?.holds;
-    const promised = picks.reduce((n, q) => n + (q.from.at === from.at && q.from.id === from.id && q.item === item ? q.amount : 0), 0);
+    const promised = picks.reduce((n, q) => n + (q.from.at === from.at && q.from.id === from.id && q.item === item ? q.amount : 0), from.at === 'tile' ? (eaten[`${from.id}:${item}`] ?? 0) : 0);
     if (promised > (there?.[item] ?? 0)) out.push(`${promised} ${item} promised from ${from.at} ${from.id}, which has ${there?.[item] ?? 0}`);
   }
   return out;
+}
+
+/** Floor on which goods and furniture can stand: no part of the hull, nor the rim of a module that is still open. */
+function isFloor(b: BattleState, width: number, tile: TileIndex): boolean {
+  return onDeck(b, width, tile) && !isOuterTile(b, width, tile) && !isEdgeTile(b, width, tile);
 }
 
 function rackVolumes(b: BattleState, cfg: BattleConfig): Map<TileIndex, number> {
@@ -234,9 +261,10 @@ function checkHeaps(before: Record<string, number>, world: World, config: GameCo
     if ((now[key] as number) <= most(key) || (now[key] as number) <= (before[key] ?? 0)) continue;
     const { width, base } = world.state.map;
     const roomFor = (item: string): boolean => {
-      for (let y = 1; y < b.deck.size - 1; y++) {
-        for (let x = 1; x < b.deck.size - 1; x++) {
-          const t = (b.deck.y + y) * width + b.deck.x + x;
+      for (const m of [b.deck, ...b.joined]) {
+        for (let i = 0; i < b.deck.size * b.deck.size; i++) {
+          const t = (m.y + Math.floor(i / b.deck.size)) * width + m.x + (i % b.deck.size);
+          if (!isFloor(b, width, t)) continue;
           const rack = b.objects.find((o) => o.tile === t && (racks.get(t) ?? 0) > 0);
           const covered = b.objects.some((o) => o !== rack && footprint(objectDef(cfg, o), o.tile, o.turned, width).includes(t));
           if (base[String(t)] || covered || b.jobs.some((j) => j.tile === t || j.layer === 'object') || (rack && !rack.accepts.includes(item))) continue;
@@ -259,11 +287,18 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if ((phase === 'anchored' || phase === 'moving') !== (left === 0) || left < 0) out.push(`the machine is ${phase} with ${left} ticks left`);
   if (!Number.isInteger(gone) || gone < 0) out.push(`${gone} travelled`);
   if (b.leverDown && (phase === 'moving' || phase === 'folding')) out.push('the lever is down and the machine drives');
-  const perPiece = (cfg.time.hourSeconds * config.tickRate) / cfg.fuel.perHour;
+  const perPiece = Math.round((cfg.time.hourSeconds * config.tickRate) / (cfg.fuel.perHour + cfg.fuel.perModule * b.joined.length));
   if (!(b.fuel.burnt >= 0 && b.fuel.burnt < perPiece)) out.push(`${b.fuel.burnt} ticks burnt on one piece`);
 
-  const drawn = Object.entries(homeDraw(b, config)).reduce((sum, [, n]) => sum + n, 0);
-  if (drawn > cfg.power.output + 1e-6) out.push(`the engine and the devices draw ${drawn} of ${cfg.power.output}`);
+  // Modules: no more than the generator carries, side by side and never one on the other.
+  if (1 + b.joined.length > cfg.day.module.most) out.push(`${1 + b.joined.length} modules`);
+  for (const [i, m] of b.joined.entries()) {
+    const apart = [b.deck, ...b.joined.slice(0, i)].map((p) => [Math.abs(p.x - m.x), Math.abs(p.y - m.y)] as const);
+    if (apart.some(([x, y]) => x < b.deck.size && y < b.deck.size)) out.push(`module ${i} lies on another`);
+    if (!apart.some(([x, y]) => (x === b.deck.size && y < b.deck.size) || (y === b.deck.size && x < b.deck.size))) out.push(`module ${i} touches nothing`);
+  }
+  for (const key of Object.keys(b.crops)) if (!isFloor(b, world.state.map.width, Number(key))) out.push(`a crop at ${key}, which is no floor`);
+  for (const item of Object.keys(b.targets)) if (b.targets[item]?.noLimit && b.targets[item]?.resting && world.clock.colonyTick === 0) out.push(`${item} rests without a limit`);
 
   const hour = cfg.time.hourSeconds * config.tickRate;
   const cycle = (cfg.era.lightDays + cfg.era.darkDays) * cfg.time.hoursPerDay * hour;
@@ -276,19 +311,6 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if (!b.era.dark && b.era.credit !== 0) out.push(`${b.era.credit} ticks of credit in the light`);
   if (!(b.signal > 0) || b.adjust < cfg.raids.adjust.min || b.adjust > cfg.raids.adjust.max) out.push(`signal ${b.signal}, adjustment ${b.adjust}`);
   return out;
-}
-
-/** What the engine and the devices get now, worked out from the rules alone. */
-function homeDraw(b: BattleState, config: GameConfig): { engine: number; devices: number } {
-  const cfg = config.battle;
-  if (b.leverDown) return { engine: 0, devices: 0 };
-  const engine = b.travel.phase === 'moving' ? cfg.travel.engineDraw : 0;
-  const asked = b.objects.reduce((sum, o) => {
-    const device = cfg.objects[o.def]?.device;
-    const manned = !device?.crewed || b.otters.some((x) => x.device === o.id);
-    return sum + (device && manned ? device.draw : 0);
-  }, 0);
-  return { engine, devices: Math.min(asked, Math.max(0, cfg.power.output - engine)) };
 }
 
 /**
@@ -333,6 +355,8 @@ export interface BattleMark {
   colonyTick: number;
   records: number;
   loads: Record<string, number>;
+  /** Which joined modules are closed. */
+  closed: boolean[];
   /** What is left for standing in this dark era; -1 in the light. */
   credit: number;
 }
@@ -348,6 +372,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     damage: { ...b.damage },
     wrecks,
     mountWrecks: Object.keys(mount).filter((k) => mount[k]?.wrecked),
+    closed: b.joined.map((m) => m.closed),
     aiming: Object.fromEntries(Object.entries(b.aiming).map(([k, v]) => [k, { ...v }])),
     phase: b.travel.phase,
     colonyTick: world.clock.colonyTick,
@@ -375,6 +400,7 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   if (!b) return [];
   const after = markBattle(b, world, config);
   const out = checkHeaps(before.loads, world, config);
+  if (before.closed.some((closed, i) => closed && b.joined[i]?.closed !== true)) out.push('a closed module is open again');
   // Standing in the dark uses the credit up tick by tick; nothing gives any back.
   if (before.credit >= 0 && after.credit >= 0 && (after.credit > before.credit || after.credit < before.credit - 1)) out.push(`the credit went from ${before.credit} to ${after.credit}`);
   if (after.phase === 'moving' && before.phase === 'moving' && before.credit >= 0 && after.credit >= 0 && after.credit !== before.credit) out.push('driving used the credit');
@@ -444,11 +470,11 @@ export class StuckWatch {
     if (!b) return [];
     const out: string[] = [];
     for (const o of b.otters) {
-      const busy = !o.down && !b.leverDown && (o.job >= 0 || o.haul !== null || o.device >= 0);
+      const busy = !o.down && !o.asleep && !b.leverDown && (o.job >= 0 || o.haul !== null || o.device >= 0 || o.plot >= 0 || o.meal !== null || o.care !== null || o.bed >= 0);
       const j = b.jobs.find((x) => x.id === o.job);
       const device = b.objects.find((x) => x.id === o.device);
       const mark = busy
-        ? [o.x, o.y, o.job, o.device, o.haul?.item, o.haul?.picks.length, o.haul?.to.id, o.carry?.amount, j?.done, b.damage[String(j?.tile)], device?.progress, JSON.stringify(device?.holds)].join()
+        ? [o.x, o.y, o.job, o.device, o.haul?.item, o.haul?.picks.length, o.haul?.to.id, o.carry?.amount, j?.done, b.damage[String(j?.tile)], device?.progress, JSON.stringify(device?.holds), o.swapping, o.plot, b.crops[String(o.plot)]?.work, o.meal?.left, o.care?.patient, o.care?.holding, o.bed].join()
         : 'free';
       const last = this.since.get(o.id);
       if (!last || last.mark !== mark || !busy) this.since.set(o.id, { tick: world.clock.colonyTick, mark });

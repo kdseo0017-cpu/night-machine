@@ -12,7 +12,7 @@ import type { MapState, TileIndex } from '../map/types';
 import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
 import { eachRock } from './terrain';
-import type { BattleState, DeckObject, Monster } from './types';
+import type { BattleState, DeckObject, Joined, Monster } from './types';
 
 /** A tile outside from which an outer wall can be struck, with the tiles of the crowd behind the striker. */
 export interface OuterPlace {
@@ -32,9 +32,22 @@ export interface BattleDerived {
   /** The `MapState.rev` and `BattleState.objectsRev` the data below matches. */
   mapRev: number;
   objectsRev: number;
-  /** 1 = a tile of the module. */
+  /** The modules the data below was laid out for (`shapeOf`). */
+  shape: string;
+  /** The smallest rectangle of the map around all modules. */
+  box: Box;
+  /** 1 = a tile of a module. */
   deck: Uint8Array;
-  /** 1 = ground outside the machine that monsters walk on. */
+  /** 1 = a tile of the closed part: the first module, and others once walls have closed them. */
+  inside: Uint8Array;
+  /** 1 = a tile of the hull: on the rim of the closed part. */
+  outer: Uint8Array;
+  /** 1 = a tile on the rim of the whole deck. */
+  edge: Uint8Array;
+  /** The rooms of the closed-in part, and by tile the place of its room in that list (-1 = none). */
+  rooms: Room[];
+  roomOn: Int32Array;
+  /** 1 = where monsters walk that have not broken in: the ground, and the open part of the deck. */
   outWalk: Uint8Array;
   /** 1 = a monster can stand here (otters ignored): outside ground, floor, rubble, open doors. */
   ground: Uint8Array;
@@ -76,6 +89,62 @@ export interface BattleDerived {
   viewStamp: number;
 }
 
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** An area closed in by walls and doors. The heart counts as a wall. */
+export interface Room {
+  tiles: TileIndex[];
+  /** Tags of what counts in it. */
+  has: string[];
+  /** Its use (`DayConfig.rooms`), or ''. */
+  use: string;
+}
+
+/** Every module, the first one first. */
+export function modulesOf(b: BattleState): Joined[] {
+  return [{ x: b.deck.x, y: b.deck.y, closed: true }, ...b.joined];
+}
+
+function covered(modules: readonly Joined[], size: number, x: number, y: number): boolean {
+  return modules.some((m) => x >= m.x && y >= m.y && x < m.x + size && y < m.y + size);
+}
+
+function onRim(b: BattleState, modules: readonly Joined[], width: number, tile: TileIndex): boolean {
+  const x = tile % width;
+  const y = Math.floor(tile / width);
+  return covered(modules, b.deck.size, x, y) && FOUR.some(([dx, dy]) => !covered(modules, b.deck.size, x + dx, y + dy));
+}
+
+export function onDeck(b: BattleState, width: number, tile: TileIndex): boolean {
+  return covered(modulesOf(b), b.deck.size, tile % width, Math.floor(tile / width));
+}
+
+/** Is the tile in the closed part? The other modules lie open until walls and doors have closed them. */
+export function isInside(b: BattleState, width: number, tile: TileIndex): boolean {
+  return covered(modulesOf(b).filter((m) => m.closed), b.deck.size, tile % width, Math.floor(tile / width));
+}
+
+/** Is the tile on the rim of the whole deck? */
+export function isEdgeTile(b: BattleState, width: number, tile: TileIndex): boolean {
+  return onRim(b, modulesOf(b), width, tile);
+}
+
+function shapeOf(b: BattleState): string {
+  return modulesOf(b).map((m) => `${m.x},${m.y},${m.closed}`).join(';');
+}
+
+export function boxOf(b: BattleState): Box {
+  const all = modulesOf(b);
+  const x = Math.min(...all.map((m) => m.x));
+  const y = Math.min(...all.map((m) => m.y));
+  return { x, y, w: Math.max(...all.map((m) => m.x)) + b.deck.size - x, h: Math.max(...all.map((m) => m.y)) + b.deck.size - y };
+}
+
 export function objectDef(config: BattleConfig, o: DeckObject): DeckObjectDef {
   return config.objects[o.def] as DeckObjectDef;
 }
@@ -89,12 +158,9 @@ export function footprint(def: DeckObjectDef, tile: TileIndex, turned: boolean, 
   return out;
 }
 
-/** Is the tile on the outer edge of the module, where the outer walls stand? */
+/** Is the tile part of the hull: on the rim of the closed part, where the outer walls stand? */
 export function isOuterTile(b: BattleState, width: number, tile: TileIndex): boolean {
-  const x = (tile % width) - b.deck.x;
-  const y = Math.floor(tile / width) - b.deck.y;
-  const last = b.deck.size - 1;
-  return x >= 0 && y >= 0 && x <= last && y <= last && (x === 0 || y === 0 || x === last || y === last);
+  return onRim(b, modulesOf(b).filter((m) => m.closed), width, tile);
 }
 
 export const FOUR: readonly (readonly [number, number])[] = [
@@ -107,24 +173,21 @@ export const FOUR: readonly (readonly [number, number])[] = [
 export function buildBattleDerived(map: MapState, b: BattleState, config: GameConfig, seed: number): BattleDerived {
   const { width, height } = map;
   const n = width * height;
-  const deck = new Uint8Array(n);
-  const outWalk = new Uint8Array(n);
-  for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) outWalk[y * width + x] = 1;
-  for (let y = 0; y < b.deck.size; y++) {
-    for (let x = 0; x < b.deck.size; x++) {
-      const t = (b.deck.y + y) * width + b.deck.x + x;
-      deck[t] = 1;
-      outWalk[t] = 0;
-    }
-  }
   const d: BattleDerived = {
     seed,
     width,
     height,
     mapRev: -1,
     objectsRev: -1,
-    deck,
-    outWalk,
+    shape: '',
+    box: boxOf(b),
+    deck: new Uint8Array(n),
+    inside: new Uint8Array(n),
+    outer: new Uint8Array(n),
+    edge: new Uint8Array(n),
+    rooms: [],
+    roomOn: new Int32Array(n).fill(-1),
+    outWalk: new Uint8Array(n),
     ground: new Uint8Array(n),
     inWalk: new Uint8Array(n),
     breakable: new Uint8Array(n),
@@ -149,26 +212,102 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     views: new Map(),
     viewStamp: 0,
   };
+  refresh(d, map, b, config);
+  indexMonsters(d, b);
+  return d;
+}
+
+/** Lays out the modules, after one was joined or closed. */
+function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
+  d.shape = shapeOf(b);
+  d.box = boxOf(b);
+  const all = modulesOf(b);
+  const closed = all.filter((m) => m.closed);
+  const { width } = d;
+  for (const m of all) {
+    for (let y = m.y; y < m.y + b.deck.size; y++) {
+      for (let x = m.x; x < m.x + b.deck.size; x++) {
+        const t = y * width + x;
+        d.deck[t] = 1;
+        d.rock[t] = 0;
+        d.inside[t] = m.closed ? 1 : 0;
+        if (m.closed) d.outWalk[t] = 0;
+        d.outer[t] = onRim(b, closed, width, t) ? 1 : 0;
+        d.edge[t] = onRim(b, all, width, t) ? 1 : 0;
+      }
+    }
+  }
   layGround(d, b, config);
-  for (let t = 0; t < n; t++) {
-    if (deck[t] !== 1 || !isOuterTile(b, width, t)) continue;
+}
+
+/** Where walls can be struck from: outside the hull, and around every wall on the open part. */
+function layPlaces(d: BattleDerived, map: MapState, b: BattleState, config: GameConfig): void {
+  d.outerPlaces = [];
+  d.placesAt.clear();
+  d.fansAt.clear();
+  const { width, outWalk } = d;
+  eachDeckTile(d, (t) => {
+    if (d.outer[t] !== 1 && (d.inside[t] === 1 || !map.base[String(t)])) return;
     for (const [dx, dy] of FOUR) {
       const tile = t + dy * width + dx;
       if (outWalk[tile] !== 1) continue;
-      const place: OuterPlace = {
-        id: placeId(tile, t),
-        tile,
-        wall: t,
-        fan: crowdTiles(config.battle.push.rows, tile, t, width, (x) => outWalk[x] === 1),
-      };
+      const place: OuterPlace = { id: placeId(tile, t), tile, wall: t, fan: crowdTiles(config.battle.push.rows, tile, t, width, (x) => outWalk[x] === 1) };
       d.outerPlaces.push(place);
       push(d.placesAt, tile, place);
       for (const f of place.fan) push(d.fansAt, f, place);
     }
-  }
-  refresh(d, map, b, config);
-  indexMonsters(d, b);
-  return d;
+  });
+}
+
+/** Every deck tile in ascending order. */
+export function eachDeckTile(d: { deck: Uint8Array; box: Box; width: number }, visit: (t: TileIndex) => void): void {
+  const { x, y, w, h } = d.box;
+  for (let ty = y; ty < y + h; ty++) for (let t = ty * d.width + x; t < ty * d.width + x + w; t++) if (d.deck[t] === 1) visit(t);
+}
+
+/** Finds the rooms and what they are used for (docs/design/body-rooms-care.md, 9). */
+function layRooms(d: BattleDerived, map: MapState, b: BattleState, config: GameConfig): void {
+  const { width } = d;
+  const wall = (t: TileIndex): boolean => {
+    const base = map.base[String(t)];
+    if (base && !base.wrecked && config.buildings[base.def]?.roomBoundary) return true;
+    const o = d.objects.get(d.objectOn[t] as number);
+    return o !== undefined && objectDef(config.battle, o).fuelStore;
+  };
+  d.rooms = [];
+  d.roomOn.fill(-1);
+  const seenBefore = new Set<TileIndex>();
+  eachDeckTile(d, (start) => {
+    if (seenBefore.has(start) || wall(start)) return;
+    const tiles = [start];
+    seenBefore.add(start);
+    let open = false;
+    for (const t of tiles) {
+      for (const [dx, dy] of FOUR) {
+        const n = t + dy * width + dx;
+        if (d.deck[n] !== 1) open = true;
+        else if (!seenBefore.has(n) && !wall(n)) {
+          seenBefore.add(n);
+          tiles.push(n);
+        }
+      }
+    }
+    if (open) return;
+    const room: Room = { tiles, has: [], use: '' };
+    for (const o of b.objects) if (tiles.includes(o.tile)) room.has.push(objectDef(config.battle, o).roomTag);
+    for (const key of Object.keys(b.crops)) if (tiles.includes(Number(key))) room.has.push('crop');
+    room.has = room.has.filter((tag) => tag !== '');
+    for (const [use, r] of Object.entries(config.battle.day.rooms)) {
+      if (room.has.length >= r.least && (r.most === 0 || room.has.length <= r.most) && room.has.every((tag) => tag === r.tag)) room.use = use;
+    }
+    for (const t of tiles) d.roomOn[t] = d.rooms.length;
+    d.rooms.push(room);
+  });
+}
+
+/** The room of a tile, or undefined. */
+export function roomAt(d: BattleDerived, tile: TileIndex): Room | undefined {
+  return d.rooms[d.roomOn[tile] as number];
 }
 
 export function placeId(tile: TileIndex, wall: TileIndex): string {
@@ -236,18 +375,17 @@ export function refresh(d: BattleDerived, map: MapState, b: BattleState, config:
   d.inStale = true;
   d.viewStamp++;
   const { width } = d;
-  for (let y = 0; y < b.deck.size; y++) {
-    for (let x = 0; x < b.deck.size; x++) {
-      const t = (b.deck.y + y) * width + b.deck.x + x;
-      const base = map.base[String(t)];
-      const record = base ? config.buildings[base.def] : undefined;
-      const shut = base !== undefined && record !== undefined && !base.wrecked && (record.blocksMove || (base.door !== null && !base.door.open));
-      d.ground[t] = shut ? 0 : 1;
-      d.breakable[t] = shut ? 1 : 0;
-      d.sight[t] = blocksSight(map, config, t) ? 1 : 0;
-      d.objectOn[t] = -1;
-    }
-  }
+  const reshaped = d.shape !== shapeOf(b);
+  if (reshaped) layDeck(d, b, config);
+  eachDeckTile(d, (t) => {
+    const base = map.base[String(t)];
+    const record = base ? config.buildings[base.def] : undefined;
+    const shut = base !== undefined && record !== undefined && !base.wrecked && (record.blocksMove || (base.door !== null && !base.door.open));
+    d.ground[t] = shut ? 0 : 1;
+    d.breakable[t] = shut ? 1 : 0;
+    d.sight[t] = blocksSight(map, config, t) ? 1 : 0;
+    d.objectOn[t] = -1;
+  });
   d.objects.clear();
   for (const o of b.objects) {
     d.objects.set(o.id, o);
@@ -258,6 +396,11 @@ export function refresh(d: BattleDerived, map: MapState, b: BattleState, config:
       if (def.blocksSight) d.sight[t] = 1;
     }
   }
+  const open = b.joined.some((m) => !m.closed);
+  if (open) eachDeckTile(d, (t) => (d.outWalk[t] = d.inside[t] === 1 ? 0 : (d.ground[t] as number)));
+  if (open) d.hull = null;
+  if (reshaped || open) layPlaces(d, map, b, config);
+  layRooms(d, map, b, config);
 }
 
 /** Rebuilds the monster tables from the state. */
@@ -307,10 +450,10 @@ export function eyes(d: BattleDerived, b: BattleState, config: BattleConfig, til
   const id = d.objectOn[tile] as number;
   const o = id >= 0 ? b.objects.find((x) => x.id === id) : undefined;
   if (!o || !objectDef(config, o).firingStep) return [tile];
-  return [tile, ...outerNeighbours(d, b, tile)];
+  return [tile, ...outerNeighbours(d, tile)];
 }
 
-/** Outer wall tiles that share an edge with `tile`. */
-export function outerNeighbours(d: BattleDerived, b: BattleState, tile: TileIndex): TileIndex[] {
-  return FOUR.map(([dx, dy]) => tile + dy * d.width + dx).filter((t) => isOuterTile(b, d.width, t));
+/** Outer wall tiles that share an edge with `tile`; on the open part, the tiles where they will stand. */
+export function outerNeighbours(d: BattleDerived, tile: TileIndex): TileIndex[] {
+  return FOUR.map(([dx, dy]) => tile + dy * d.width + dx).filter((t) => d.outer[t] === 1 || (d.edge[t] === 1 && d.inside[tile] !== 1));
 }
