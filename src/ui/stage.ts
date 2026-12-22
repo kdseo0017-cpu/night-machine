@@ -7,6 +7,7 @@ import type { Goods } from '../config';
 import { objectDef } from '../sim/battle/derive';
 import { deviceStatus, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
+import { fuelPlan } from '../sim/battle/era';
 import { isBound } from '../sim/battle/travel';
 import type { StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
@@ -332,7 +333,7 @@ export class Stage {
         case 'era.warning':
           this.play('alarm');
           // A standing machine has the banner, which is more urgent and says what to do.
-          if (isBound(b.travel, true)) this.say('say.warning', { hours: cfg.era.warningHours }, true);
+          if (isBound(b.travel, true) && fuelPlan(session.board(), session.sky).advice === null) this.say('say.warning', { hours: cfg.era.warningHours }, true);
           break;
         case 'era.dark':
           this.ghosts = e.swallowed.map((at, i) => ({ x: at.x + 0.5, y: at.y + 0.5, id: i, angle: i * 2.4, age: 0 }));

@@ -3,7 +3,7 @@
  * battle goes out as a command; the checks here only colour the preview and word the refusal early.
  */
 import type { Board } from '../sim/battle/battle';
-import { maySend } from '../sim/battle/commands';
+import { commandable, maySend } from '../sim/battle/commands';
 import { footprint, objectDef } from '../sim/battle/derive';
 import { needsRepair } from '../sim/battle/jobs';
 import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem } from '../sim/battle/placement';
@@ -14,11 +14,10 @@ import type { Session } from './session';
 export type Tool =
   | { kind: 'hand' }
   | { kind: 'build'; def: string; turned: boolean }
-  | { kind: 'move' }
   | { kind: 'demolish' }
   | { kind: 'repair' }
   /** Carrying a turret (`from` = its tile) or furniture (`from` = its id) to a new place. */
-  | { kind: 'carry'; what: 'mount' | 'object'; from: number; def: string; turned: boolean; back: 'hand' | 'move' };
+  | { kind: 'carry'; what: 'mount' | 'object'; from: number; def: string; turned: boolean };
 
 const HAND: Tool = { kind: 'hand' };
 
@@ -61,7 +60,7 @@ export class Controls {
   /** Puts away whatever is in hand. False when there was nothing. */
   drop(): boolean {
     if (this.tool.kind === 'hand' && this.selected < 0 && this.inspected < 0) return false;
-    this.tool = this.tool.kind === 'carry' && this.tool.back === 'move' ? { kind: 'move' } : HAND;
+    this.tool = HAND;
     this.selected = -1;
     this.inspected = -1;
     return true;
@@ -76,19 +75,32 @@ export class Controls {
     const mending = this.tool.kind === 'repair' && !board.b.leverDown;
     if (board.b.raid && this.tool.kind !== 'hand' && !mending) this.tool = HAND;
     const otter = board.b.otters.find((o) => o.id === this.selected);
-    if (!otter || otter.down) this.selected = -1;
+    if (!otter) this.selected = -1;
     if (this.inspected >= 0 && !hasPanel(board, this.inspected)) this.inspected = -1;
   }
 
-  /** Picks an otter by its card. */
+  /** Picks an otter by its card: its panel opens. */
   choose(session: Session, id: number): void {
     const otter = session.board().b.otters.find((o) => o.id === id);
     if (!otter) return;
-    if (otter.down) return this.refuse('otterDown');
     const same = this.selected === id;
     this.reset();
     if (!same) this.selected = id;
     this.clicked();
+  }
+
+  /** Does a click on a tile send the selected otter there? Only one that is called to fight [director]. */
+  sends(board: Board): boolean {
+    const otter = board.b.otters.find((o) => o.id === this.selected);
+    return otter !== undefined && commandable(board, otter);
+  }
+
+  /** Takes the thing of the open panel in hand; the next click puts it down. */
+  lift(board: Board, tile: number): void {
+    const thing = this.liftable(board, tile);
+    if (!thing) return this.refuse(board.b.raid ? 'raidActive' : 'jobHere');
+    this.reset();
+    this.tool = thing;
   }
 
   /** Why the selected otter cannot be sent to the tile under the mouse, or null. */
@@ -117,10 +129,10 @@ export class Controls {
   liftable(board: Board, tile: number): Tool | null {
     if (board.b.raid || tile < 0) return null;
     const mount = board.map.mount[String(tile)];
-    if (mount && !mount.wrecked && !this.planAt(board, tile)) return { kind: 'carry', what: 'mount', from: tile, def: mount.def, turned: false, back: 'hand' };
+    if (mount && !mount.wrecked && !this.planAt(board, tile)) return { kind: 'carry', what: 'mount', from: tile, def: mount.def, turned: false };
     const object = board.b.objects.find((o) => o.id === board.d.objectOn[tile]);
     if (object && objectDef(board.cfg, object).movable && !board.b.jobs.some((j) => j.layer === 'object' && j.from === object.id)) {
-      return { kind: 'carry', what: 'object', from: object.id, def: object.def, turned: object.turned, back: 'hand' };
+      return { kind: 'carry', what: 'object', from: object.id, def: object.def, turned: object.turned };
     }
     return null;
   }
@@ -173,14 +185,7 @@ export class Controls {
           if (tool.what === 'mount') send({ type: 'mount.move', from: tool.from, to: hover });
           else send({ type: 'object.move', object: tool.from, tile: hover, turned: tool.turned });
         }
-        this.tool = tool.back === 'move' ? { kind: 'move' } : HAND;
-        return;
-      }
-      case 'move': {
-        const thing = this.liftable(board, hover);
-        if (thing?.kind !== 'carry') return this.refuse(board.map.base[String(hover)] || board.d.objectOn[hover] !== -1 ? 'notMovable' : 'noObject');
-        this.tool = { ...thing, back: 'move' };
-        this.clicked();
+        this.tool = HAND;
         return;
       }
       case 'demolish': {
@@ -198,11 +203,11 @@ export class Controls {
     }
     const otter = this.otterAt(session, x, y);
     if (otter) {
-      if (otter.down) return this.refuse('otterDown');
       this.selected = this.selected === otter.id ? -1 : otter.id;
       this.inspected = -1;
       return this.clicked();
     }
+    if (this.selected >= 0 && !this.sends(board)) this.selected = -1;
     if (this.selected >= 0) {
       if (board.d.deck[hover] !== 1) this.selected = -1;
       else {
