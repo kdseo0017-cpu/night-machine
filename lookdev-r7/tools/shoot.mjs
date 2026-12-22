@@ -16,7 +16,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const B = 'scene=blast', OFF = `${B}&fire=0&air=0&cam=0&dirt=0`;
 const ALL = [
   // the ten seconds
-  ...['0.6', '1.0', '1.42', '1.5', '1.7', '2.2', '3.5', '4.55', '6.5', '7.5', '8.2', '9.5'].map((t) => `${B}&t=${t}=flow-${t}`),
+  ...['0.6', '1.42', '1.5', '1.7', '2.2', '3.5', '4.55', '5.2', '6.2', '6.9', '7.5', '8.2'].map((t) => `${B}&t=${t}=flow-${t}`),
   // the round 6 way and round 7 at the same moments
   ...['1.7', '2.8', '4.6', '7.7'].flatMap((t) => [`${OFF}&t=${t}=old-${t}`, `${B}&t=${t}=new-${t}`]),
   // one stage off
