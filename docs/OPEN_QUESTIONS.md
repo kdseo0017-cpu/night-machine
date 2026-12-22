@@ -93,10 +93,15 @@ Screen:
 - **B2-R15 Windows.** Table of work, stock targets, options and saves stop the clock while they are open; a panel beside the base does not. The bar for building has four drawers. Food stands in the top bar with the days it lasts, and leaves it during a fight on a narrow screen. Notices are small closable chips under the otters; they go with their cause, after 24 hours at the latest.
 - **B2-R16 Saves.** Three slots that dawns fill in turn, one written at the two-hour warning, one on the way to the title, and one of the player's own, which only the player's button touches. "Continue" opens the newest. A run that is lost offers its last save and the one from before the dark.
 - **B2-R20 Undo** takes back the last thing placed, one stroke of the mouse as one: button in the bar and Ctrl+Z. It goes back one step, not further. What is finished stays.
-- **B2-R21 Drawing with the mouse.** Everything that takes one tile is drawn with the button held down. With such a tool in hand the view moves with the middle button.
+- **B2-R21 Drawing with the mouse.** Everything that takes one tile is drawn with the button held down. With such a tool in hand the view moves with the middle or the right button, or with the space bar held down.
 - **B2-R22 Room lights** sink to 45% of their light as home power runs short.
 - **B2-R23 Home power** below 100% stands as a chip on the left, red while a freezer rack with food in it is without power. What each part draws, and what is left for machines while driving, opens under "Power" at the top.
 - **B2-R24 Faces.** An otter's eyes show how it is: warning, tired, happy or calm. "Happy" begins above a mood of 50.
+- **B2-R25 Products on the floor [Claude, for testing].** "Beside the machine" are the tiles that touch it with a whole side; diagonal ones do not count. Only bare floor takes products: no racks, no place an otter needs to reach a machine, a bed or a gear rack, no tile that a plan will close. A lot of 25 lies on one tile. The tray fills only when no tile has room for a whole lot. When the otter leaves or the machine stops, what is left is put down as well.
+- **B2-R26 Alarms [Claude, for testing].** A nearly empty generator: below 5 hours, until there are 6. After a raid the lasting word about broken outer walls takes the place of the notice that they fell. An otter with no way to anything is told of once, as locked in.
+- **B2-R27 Log [Claude, for testing].** Opened with J or its button; it stops the clock like every window. Spoiled food of the same hour is one line. It is written by the screen, so it is no part of the world or of a record.
+- **B2-R28 Keys and mouse [Claude, for testing].** C brings the view back to the machine. The space bar pauses when it is let go, unless the view was dragged with it.
+- **B2-R29 The build bar in a raid [Claude, for testing].** It stays, with the two orders for everybody above it.
 - **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns.
 
 **To ask:**
@@ -138,12 +143,12 @@ Goods:
 - **B1-R8 Prices.** Drill 120 steel (40 at first; the bots then won by building two at once), door 15 stone, firing step 10 stone.
 - **B1-R9 Building time.** Walls and doors take 16 s (2 s before), so that tearing a wall down and building it anew is never quicker than repairing it.
 - **B1-R10 Plans without goods.** A plan may be placed before its goods are there. It waits, is passed over by the otters and says why, with the names of the goods it lacks.
-- **B1-R11 Machines.** Trays hold 75 (drill, collector) and 50 (smelter); a smelter has room for 40 ore. A drill hands out what it dug in lots of 25, or when its otter leaves. The collector stops at 100 stone aboard, a limit the player can change. A moved rack or machine takes its contents along.
+- **B1-R11 Machines.** Trays hold 75 (drill, collector) and 50 (smelter); a smelter has room for 40 ore. *(Build 2: machines lay what they make on the floor beside them, see B2-R25.)* The collector stops at 100 stone aboard, a limit the player can change. A moved rack or machine takes its contents along.
 
 Work:
 - **B1-R12 Order of work.** Urgent fuel, damaged walls, building, refuelling below half until full, loading the smelter, carrying, drill; within one kind the nearest. An otter leaves the drill after 2 hours and chooses again.
 - **B1-R24 Whose goods come first.** Rule 8.11 of `docs/design/work-goods-building.md`: plans that what lies free is enough for, the nearest first, then the others. Added by Claude: among the others the one short of the fewest pieces is first, so that a turret planned after a drill gets the next steel; repairs come before all, and steel is brought to a broken turret while the wall under it is still being repaired; otherwise a drill for 120 steel would take the last pieces.
-- **B1-R13 In a raid with the lever up** only repairs, the goods they need and refuelling go on.
+- **B1-R13 In a raid with the lever up** work goes on, broken outer walls first; plans can be made at any time in a raid and are worked on once the lever is up (`docs/design/work-goods-building.md`, 8.16). Turrets are moved between raids only [director].
 - **B1-R14 Arming one otter.** Beside the two buttons for everyone, each otter has its own combat stance; it ends with the raid.
 - **B1-R15 Waking for fuel.** Below 5 hours of fuel one sleeper is woken, only while the machine moves or the dark is less than a day away, and only when nobody else is free or already on the way.
 

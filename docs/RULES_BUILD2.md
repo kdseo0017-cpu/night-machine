@@ -8,14 +8,12 @@ Every rule marked for build 2 in the five documents of `docs/design/`, checked a
 - **later**: the document itself puts it in a later build.
 
 Numbers are those of the documents. A row with several numbers means every one of them. "Fixed" marks what the first
-version of build 2 had missed. `B1-R…` and `B2-R…` are entries of `docs/OPEN_QUESTIONS.md`.
+version of build 2 had missed. "Second pass" marks what followed after the second review. `B1-R…` and `B2-R…` are entries of `docs/OPEN_QUESTIONS.md`.
 
 ## What is still different or left out
 
 | Rule | What the document wants | What the game does | Why |
 |---|---|---|---|
-| work 2.10, 6.2, 18.1, 18.16; power 1.10 | a machine puts its products on the floor beside it, in lots of 25 | they stay in its tray until somebody fetches them; a full tray stops it | B1-R11, B2-R3. It would change how much is dug, so it is the director's to decide |
-| work 8.16; raids-screen 1.10.4 | with the lever up, new plans during a raid | plans already made are built; new ones are refused | as build 1 was approved and tested; the director's to decide |
 | work 8.7 (part) | a plan may be put where clearing is already ordered | the clearing has to be called off first | small; rubble without an order takes plans |
 | work 8.20 | a finished door pushes nobody | an otter on the tile steps aside | else a door would wait for as long as somebody works there |
 | work 9.5 | only the listed things cannot be taken down | beds and the collector cannot either | neither can be bought back yet (B2-R5) |
@@ -23,8 +21,10 @@ version of build 2 had missed. `B1-R…` and `B2-R…` are entries of `docs/OPEN
 | body 9.5 (part) | plans do not count for a room | a tile marked for mushrooms counts before it is sown | the mark costs nothing and is there at once |
 | body 19.9 | a check: one use for each room, one bed in a bedroom | no check of its own | the room is worked out from exactly this, so it cannot be otherwise |
 | power 3.4 | an order of refusals for the switch of a machine | one reason for both cases | the screen can send neither |
-| power 16.2; raids-screen 1.5.3 | the line after a raid has a button "Raise" | the line stands on the left; the large lever lights up with "Raise the lever" | one place for the lever |
 | raids-screen 2.6.1 | a check: nobody collapses from hunger with food in reach | checked in the seven days of driving, only reported in the bot games | a bot game may lock doors or call everybody to arms for days |
+
+| raids-screen 1.8.1, first and fifth place of the order | the seconds to the dark, the grace and "fuel will not last" are chips of the stack | they stand in the line and the banner at the top of the screen | the same facts are not told twice; the director approved one line for the time and the fuel (`docs/DECISIONS.md`, 2026-12-22, addendum 5) |
+| raids-screen 1.9.7 (part) | "no otter at it" before "no power" | "no power" first, unless nobody may do the work | without power nobody sits down, so the reason would never be seen `[Claude, for testing]` |
 
 Nothing marked for build 2 is left out altogether.
 
@@ -106,14 +106,14 @@ Nothing marked for build 2 is left out altogether.
 | 1.10 | "nobody may do this work", with the way to the table | in (fixed) for machines, plans, hauling and mushrooms |
 | 2.1–2.5, 2.7–2.9, 2.11–2.13 | choosing work | in |
 | 2.6 | distance counts to the job, not to its goods | in (fixed) |
-| 2.10 | leaving the drill | in, but nothing is put on the floor: see above |
+| 2.10 | leaving the drill | in (second pass): what is left goes on the floor |
 | 2.14 | what waits says why, "work starts at 7" too | in (fixed) |
 | 3.1–3.7, 3.9 | fuel | in |
 | 3.8 | the fuel line says that nobody can refuel in combat gear | in (fixed) |
 | 4.1–4.10, 5.1–5.8, 5.10–5.12 | reservations, racks | in |
 | 5.9 | without room a machine stops and says so, the stove too | in (fixed); what fills the racks is named |
 | 6.1, 6.3–6.7 | hauling | in |
-| 6.2 | lots of 25 | in, but fetched from the tray: see above |
+| 6.2 | lots of 25 | in (second pass) |
 | 7.1–7.10 | repair | in |
 | 8.1 | drawing with the mouse, tile by tile | in (fixed) |
 | 8.2, 8.4, 8.6, 8.8–8.10, 8.12–8.15, 8.17–8.19, 8.21 | plans | in |
@@ -121,7 +121,8 @@ Nothing marked for build 2 is left out altogether.
 | 8.5 | undo of the last batch | in (fixed) |
 | 8.7 | plans on rubble, a fallen outer wall too | in (fixed), but see above |
 | 8.11 | the nearest plan first | in (fixed) |
-| 8.16, 8.20 | | different, see above |
+| 8.16 | plans during a raid | in (second pass) |
+| 8.20 | | different, see above |
 | 9.1–9.4, 9.6, 9.8–9.11 | taking down, moving | in |
 | 9.5 | what stays | different, see above |
 | 9.7 | a thing works at its old place until the move is finished | in (fixed) |
@@ -132,8 +133,8 @@ Nothing marked for build 2 is left out altogether.
 | 12.3 | full pace between the warning and the dark | in (fixed) |
 | 12.6 | no two stop on the same tile | in (fixed) |
 | 13.1–13.9 | orders | in; only otters in combat gear take them (addendum 10) |
-| 14 | changes to build 1, start, saves | in, but 8.7 and 8.16 as above |
-| 18.1, 18.16 | | different as 2.10 |
+| 14 | changes to build 1, start, saves | in, but 8.7 as above |
+| 18.1, 18.16 | full floor, full tray | in (second pass) |
 | 18.2, 18.4–18.8, 18.10–18.12, 18.14, 18.15, 18.17, 18.18 | awkward cases | in |
 | 18.3, 18.9, 18.13 | nobody hauls; stove moved while cooking; wreck ordered in the evening | in (fixed) |
 | 19 | the old machines | in; research later |
@@ -145,7 +146,7 @@ Nothing marked for build 2 is left out altogether.
 | 1.1–1.7, 1.11, 1.12 | working at a machine | in |
 | 1.8 | what is needed is reserved the moment the work is chosen | in (fixed) |
 | 1.9 | when a pile is gone it brings what is left | in (fixed) |
-| 1.10 | products beside the machine | different, see above |
+| 1.10 | products beside the machine | in (second pass) |
 | 2.1–2.9, 2.11, 2.13 | home power, cold | in |
 | 2.10 | room lights dim when power is short | in (fixed) |
 | 2.12 | home power in percent, with its list and what is left while driving | in (fixed) |
@@ -153,7 +154,7 @@ Nothing marked for build 2 is left out altogether.
 | 3.4 | order of refusals | different, see above |
 | 4.1, 4.2, 5.1–5.3 | fuel, smelter | in |
 | 16.1, 16.4 | awkward cases | in |
-| 16.2 | raid over, lever still down | different: no button in the line, see above |
+| 16.2 | raid over, lever still down | in (second pass: with the button) |
 | 16.3 | the list shows before the start what is left | in (fixed) |
 | 16.5–16.10 and the rest | research, workbench, components, refinery, skills | later |
 
@@ -177,23 +178,25 @@ Nothing marked for build 2 is left out altogether.
 | 1.6.5 | the notice one day before the dark does not slow the game | in (fixed) |
 | 1.12.4 | walls are drawn with the mouse | in (fixed) |
 
-### Rules marked for build 1 that the game does not follow
+### Rules marked for build 1
 
-Found on the way. They are not part of build 2 and were left as they are.
+The first pass found 14 of them that the game did not follow. All were brought in after the second review. None
+contradicts a later decision of the director; what comes near one is noted.
 
-| Rule | What is missing |
+| Rule | What the game does now |
 |---|---|
-| 1.7.1 | choosing a speed ends the pause |
-| 1.7.4 | Esc puts away tool, panel and selection in one step |
-| 1.8.1, tables of 1.8 | no lasting alarms for a raid, the coming light, an empty generator, broken walls, a combat rack out of reach, a stopped drill |
-| 1.8.3 | a click on the lever's notice does nothing |
-| 1.8.7 | food and mood notices stay during a fight |
-| 1.8.8 | no log |
-| 1.9.3 | taking down names a share, not the goods; nothing says what stops with the lever |
-| 1.9.6 | the last drill has no button for taking it down, and does not say why |
-| 1.9.7 | another order of reasons for a machine that stands still |
-| 1.9.8 | the health bar changes colour at 50% and 25%, not at 60% and 30% |
-| 1.10.2 | no count of monsters left, no time since the first strike |
-| 1.10.4 | no planning during a raid |
-| 1.2.5, 1.10.5 | no note with the result of a raid |
-| 1.12.1–1.12.3 | smaller steps of zoom, no dragging with the right button, a click may move 6 pixels, no key back to the machine |
+| 1.2.5, 1.10.5 | a small note after every raid: kills, walls, turrets and otters lost. It goes when it is closed or the next alarm sounds |
+| 1.5.3 | the line about the lever has the button "Raise" |
+| 1.7.1 | choosing a speed keeps the pause |
+| 1.7.4 | Esc and a right click undo one step: the tool, the panel or window opened last, the selected otter. A right click on a plan still calls the plan off, before any panel closes |
+| 1.8.1, tables of 1.8 | alarms for the raid, the coming light, a nearly empty generator, broken walls, a gear rack out of reach and a stopped drill; notices for walls and turrets lost, a dry generator and a failed save; all in the fixed order. For the dark see the first table |
+| 1.8.3 | a click on any alarm shows the place and opens what it is about |
+| 1.8.7 | with the lever down in a raid only the alarms about the fight stand |
+| 1.8.8 | a log of the last 24 hours (J), at most 200 lines, a raid as one line. It is kept with the save |
+| 1.9.3 | taking down names the goods that come back; the lever names what it stops |
+| 1.9.6 | what cannot be taken down says why |
+| 1.9.7 | one line of state in the order of the document, with one exception: see the first table. That nobody may do the work is told beside "missing", "enough" and "no room" |
+| 1.9.8 | the bar over an otter shows when it is hurt or a raid is on, yellow below 60%, red below 30% |
+| 1.10.2 | from the first strike the alarm counts the monsters left; its panel shows the time since then |
+| 1.10.4 | plans can be made, moved and undone in a raid; work on them begins when the lever is up. Turrets still move between raids only (`docs/DECISIONS.md`) |
+| 1.12.1–1.12.3 | a notch zooms by 1.2; the middle and the right button, or the space bar held down, move the view; 8 pixels are still a click; the view stops 2 tiles beyond the map; C brings it back to the machine |
