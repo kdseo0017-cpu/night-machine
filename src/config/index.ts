@@ -5,9 +5,14 @@
  *
  * FOUNDATION STATE (2026-12-18): only engine-level settings and the demo journey exist. Game rules are
  * added layer by layer once the director answers the open questions (docs/OPEN_QUESTIONS.md).
+ * 2026-12-22: the first playable's numbers live in ./battle.ts.
  * 2026-12-19: building records for the base grid (walls, doors, turrets). Properties only, no numbers:
  * health, costs and work amounts are not decided yet.
  */
+
+import { battleNumbers, type BattleConfig } from './battle';
+
+export type * from './battle';
 
 /**
  * A building content record. Systems read these properties, never the record's id. The rules apply only
@@ -31,6 +36,11 @@ export interface BuildingDef {
 export interface GameConfig {
   /** Bumped whenever the meaning of saved state changes. Stored in saves and command logs. */
   version: number;
+  /**
+   * What a new run starts as. 'foundation' = the engine's demo journey with an empty map; 'battle' = the first
+   * playable (one battle of five raids). Part of the config hash, so a log never replays in the other scenario.
+   */
+  scenario: 'foundation' | 'battle';
   /** Simulation ticks per second of game time. Fixed; never derive it from the frame rate. */
   tickRate: number;
   journey: {
@@ -43,6 +53,7 @@ export interface GameConfig {
   };
   /** Building content by id. */
   buildings: Record<string, BuildingDef>;
+  battle: BattleConfig;
   map: {
     /**
      * Largest width and largest height `debug.map` accepts (a guard against commands that would need
@@ -53,7 +64,8 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  version: 2,
+  version: 3,
+  scenario: 'foundation',
   tickRate: 30,
   journey: {
     length: 600,
@@ -68,9 +80,15 @@ export const defaultConfig: GameConfig = {
     door: { layer: 'base', blocksMove: false, blocksSight: true, roomBoundary: true, door: true, mountable: false },
     // Sits on a wall; the wall under it already blocks movement and sight.
     turret: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
+    // Every turret kind stands on walls only (director 2026-12-20).
+    mortar: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
   },
+  battle: battleNumbers,
   map: {
     // Claude's choice (docs/OPEN_QUESTIONS.md, CMD-R1): 5x the side of the 200 x 200 benchmark map.
     maxSide: 1000,
   },
 };
+
+/** The first playable: one battle of five raids (director 2026-12-22). */
+export const battleConfig: GameConfig = { ...defaultConfig, scenario: 'battle' };

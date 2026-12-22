@@ -9,7 +9,10 @@
  * FOUNDATION STATE (2026-12-18): a demo journey and the combat flag that drives the clock freeze.
  * 2026-12-19: the base grid (src/sim/map): tiles, walls, doors, turrets, wrecks; path grids and rooms
  * are derived data.
+ * 2026-12-22: the first playable (src/sim/battle): five raids on a finished base.
  */
+import type { BattleDerived } from './battle/derive';
+import type { BattleState, JobKind } from './battle/types';
 import type { BuildingLayer, MapDerived, MapState, TileIndex } from './map/types';
 
 export type DriveMode = 'stop' | 'cruise' | 'flank';
@@ -28,8 +31,10 @@ export interface GameState {
    * movement, power, bleeding) keep running. Director decision 2026-12-18.
    */
   combat: boolean;
-  /** The base grid. Empty (0 x 0) until a map is made; the starting layout is not decided yet. */
+  /** The base grid. Empty (0 x 0) until a map is made. */
   map: MapState;
+  /** The first playable's battle; null in the 'foundation' scenario. */
+  battle: BattleState | null;
 }
 
 /**
@@ -38,6 +43,7 @@ export interface GameState {
  */
 export interface GameDerived {
   map: MapDerived;
+  battle: BattleDerived | null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -54,6 +60,37 @@ export type GameCommand =
    * sending the opposite of the current state). Rejects: outOfBounds, noDoor, wrecked.
    */
   | { type: 'door.lock'; tile: TileIndex; locked: boolean }
+  // --- The first playable. All of these reject with `noBattle` outside the battle scenario.
+  /** Sound the next raid's alarm. Rejects: raidActive, leverDown, noMoreRaids. */
+  | { type: 'raid.call' }
+  /** Pull the lever. Down is possible only while a raid is active. Rejects: leverLocked, unchanged. */
+  | { type: 'lever.set'; down: boolean }
+  /** Send an otter to a deck tile; it holds that tile. Rejects: noOtter, otterDown, notFloor, unreachable. */
+  | { type: 'otter.move'; otter: number; tile: TileIndex }
+  /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */
+  | { type: 'crew.stance'; stance: 'post' | 'inside' }
+  /**
+   * Order a building or a firing step; the price is paid at once. Rejects: raidActive, unknownDef, notBuildable,
+   * notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay, noMaterials.
+   */
+  | { type: 'build.place'; def: string; tile: TileIndex }
+  /** Move a turret to another wall, free of charge. Rejects: raidActive, noMount, wrecked, and as build.place. */
+  | { type: 'mount.move'; from: TileIndex; to: TileIndex }
+  /** Move a piece of furniture. Rejects: raidActive, noObject, notMovable, occupied, notDeck, sealsWay, noSwapSpot. */
+  | { type: 'object.move'; object: number; tile: TileIndex; turned: boolean }
+  /**
+   * Demolish what is on top of the tile (turret, step, then inner wall or door), or clear its wreck.
+   * Rejects: raidActive, empty, occupied (another job), notBuildable, outerWall.
+   */
+  | { type: 'demolish.order'; tile: TileIndex }
+  /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, occupied, noMaterials. */
+  | { type: 'repair.order'; tile: TileIndex }
+  /** Repair everything: wrecks as far as the materials reach, then partial damage. Rejects: notDamaged. */
+  | { type: 'repair.all' }
+  /** Give up a job; what it cost comes back in full. Rejects: noJob. */
+  | { type: 'job.cancel'; job: number }
+  /** One generator level for materials, at once. Rejects: raidActive, maxLevel, noMaterials. */
+  | { type: 'generator.upgrade' }
   /** Debug only: force the combat flag (used by tests and the dev panel until real raids exist). */
   | { type: 'debug.combat'; on: boolean }
   /**
@@ -94,6 +131,25 @@ export type GameEventBody =
   | { type: 'command.rejected'; command: string; reason: string }
   | { type: 'journey.zone'; zone: number }
   | { type: 'combat.changed'; on: boolean }
+  | { type: 'raid.alarm'; raid: number; dirX: number; dirY: number }
+  /** The first monster reached a wall. */
+  | { type: 'raid.contact'; raid: number }
+  | { type: 'raid.cleared'; raid: number; reward: number }
+  | { type: 'lever.changed'; down: boolean }
+  /** A line shot. `shooter` = the mount's tile, or the otter's id for the otters' gun. */
+  | { type: 'shot'; weapon: string; shooter: number; fromX: number; fromY: number; target: number; x: number; y: number; hit: boolean }
+  | { type: 'shell.fired'; tile: TileIndex; x: number; y: number; land: number }
+  | { type: 'shell.landed'; x: number; y: number; hits: number }
+  | { type: 'monster.died'; id: number; x: number; y: number; weapon: string }
+  | { type: 'wall.struck'; tile: TileIndex; from: TileIndex; crowd: number; damage: number }
+  | { type: 'structure.wrecked'; tile: TileIndex; mount: string }
+  /** A wall fell and opened a way in; `entered` of the `outside` monsters go for it. */
+  | { type: 'breach'; tile: TileIndex; entered: number; outside: number }
+  | { type: 'otter.struck'; otter: number; damage: number }
+  | { type: 'otter.down'; otter: number }
+  | { type: 'otter.geared'; otter: number; outfit: 'work' | 'gear' }
+  | { type: 'job.done'; kind: JobKind; tile: TileIndex }
+  | { type: 'power.level'; level: number }
   | { type: 'run.over'; result: 'win' | 'lose'; reason: string };
 
 export type GameEvent = GameEventBody & { tick: number };
