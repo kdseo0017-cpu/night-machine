@@ -249,12 +249,10 @@ function complete(g: Battle, j: Job): void {
   else if (j.kind === 'move') {
     removeBuilding(map, derived, j.from, 'mount');
     placeBuilding(map, config, derived, j.tile, j.def);
-    delete b.reload[String(j.from)];
   } else {
     const wrecked = (j.layer === 'mount' ? map.mount[key] : map.base[key])?.wrecked === true;
     refund(g, j.def, wrecked);
     removeBuilding(map, derived, j.tile, j.layer);
-    delete b.reload[key];
     if (j.layer === 'base') {
       delete b.damage[key];
       delete b.doors[key];

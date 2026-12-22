@@ -16,7 +16,7 @@ export function wreck(g: Battle, tile: TileIndex): EditResult {
   const result = wreckTile(map, g.ctx.derived.map, tile);
   if (!result.ok) return result;
   delete b.damage[key];
-  delete b.reload[key];
+  delete b.aiming[key];
   delete b.doors[key];
   dropJobsAt(g, tile);
   edited(g);

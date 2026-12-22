@@ -5,10 +5,9 @@
 import type { GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
-import type { GameEvent } from '../types';
+import type { GameEvent, TurretPower } from '../types';
 import { crowdTiles, footprint, isOuterTile, objectDef } from './derive';
-import { powerRatio } from './power';
-import type { BattleState, Stride } from './types';
+import type { BattleState, Stride, TurretAim } from './types';
 
 export function checkBattle(world: World, config: GameConfig): string[] {
   const { state } = world;
@@ -75,11 +74,25 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (crowd > crowdMax) out.push(`a crowd of ${crowd} at ${p.id}`);
   }
 
-  // Power, materials, lever. The turrets together never use more than the generator gives.
-  const { ratio } = powerRatio(state, config);
-  const drawn = Object.values(map.mount).reduce((sum, m) => sum + (m.wrecked ? 0 : (cfg.weapons[m.def]?.draw ?? 0)), 0);
-  const given = cfg.power.output + b.powerLevel * cfg.power.perLevel;
-  if (!(ratio >= 0 && ratio <= 1000) || (ratio * drawn) / 1000 > given) out.push(`power ratio ${ratio} for ${drawn} of ${given}`);
+  // Power, materials, lever. The turrets together never get more than the generator gives, unless standing by alone
+  // takes more; then none of them fires.
+  const given = generatorOutput(b, config);
+  const standby = Object.values(map.mount).reduce((sum, m) => sum + (m.wrecked ? 0 : (cfg.weapons[m.def]?.draw ?? 0) * cfg.power.standbyShare), 0);
+  let firing = 0;
+  for (const key of Object.keys(b.aiming)) {
+    const aim = b.aiming[key] as TurretAim;
+    const mount = map.mount[key];
+    const weapon = mount && !mount.wrecked ? cfg.weapons[mount.def] : undefined;
+    if (!weapon) {
+      out.push(`tile ${key} aims without a working turret`);
+      continue;
+    }
+    if (!state.combat) out.push(`turret ${key} aims outside combat`);
+    if (!(aim.reload >= 1 && aim.reload <= weapon.shotSeconds * config.tickRate + 1)) out.push(`turret ${key} has ${aim.reload} ticks to its shot`);
+    if (aim.onSince >= world.clock.tick) out.push(`turret ${key} is switched on in the future`);
+    if (aim.onSince >= 0) firing += weapon.draw * (1 - cfg.power.standbyShare);
+  }
+  if (firing > 0 && standby + firing > given + 1e-6) out.push(`turrets get ${standby + firing} of ${given}`);
   if (b.powerLevel < 0 || b.powerLevel > cfg.power.maxLevel) out.push(`generator level ${b.powerLevel}`);
   if (!Number.isInteger(b.materials) || b.materials < 0) out.push(`materials ${b.materials}`);
   if (state.combat !== (b.leverDown && b.raid !== null)) out.push(`combat is ${state.combat} with the lever ${b.leverDown ? 'down' : 'up'}`);
@@ -117,6 +130,37 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (under && objectDef(cfg, under).blocksMove && !objectDef(cfg, under).bed) out.push(`otter ${o.id} is inside furniture`);
   }
   if (b.otters.every((o) => o.down) && !world.over) out.push('all otters are down and the battle goes on');
+  return out;
+}
+
+function generatorOutput(b: BattleState, config: GameConfig): number {
+  return config.battle.power.output + b.powerLevel * config.battle.power.perLevel;
+}
+
+/**
+ * What a tick did with the power, from its events: only a turret that is on fires, and none is freshly switched on
+ * while one with a target nearer the walls stays off although its power was there when its turn came.
+ */
+export function checkPower(events: readonly GameEvent[], world: World, config: GameConfig): string[] {
+  const b = world.state.battle;
+  if (!b) return [];
+  const { mount } = world.state.map;
+  const { weapons, power, otter } = config.battle;
+  const out: string[] = [];
+  const draw = (tile: TileIndex): number => weapons[mount[String(tile)]?.def ?? '']?.draw ?? 0;
+  for (const e of events) {
+    const shooter = e.type === 'shot' && e.weapon !== otter.weapon ? e.shooter : e.type === 'shell.fired' ? e.tile : -1;
+    if (shooter >= 0 && (b.aiming[String(shooter)]?.onSince ?? 0) < 0) out.push(`turret ${shooter} fired without power`);
+    if (e.type !== 'turrets.power') continue;
+    const standby = Object.keys(mount).reduce((sum, key) => sum + (mount[key]?.wrecked ? 0 : draw(Number(key)) * power.standbyShare), 0);
+    const more = (p: TurretPower, q: TurretPower): boolean => p.away < q.away || (p.away === q.away && p.tile < q.tile);
+    const need = (list: TurretPower[]): number => list.reduce((sum, x) => sum + draw(x.tile) * (1 - power.standbyShare), 0);
+    for (const off of e.turrets.filter((x) => x.power === 'off')) {
+      if (!e.turrets.some((x) => x.power === 'fresh' && more(off, x))) continue;
+      const before = e.turrets.filter((x) => x.power === 'held' || (x.power !== 'off' && more(x, off)));
+      if (standby + need(before) + need([off]) <= generatorOutput(b, config) + 1e-6) out.push(`turret ${off.tile} was passed over`);
+    }
+  }
   return out;
 }
 

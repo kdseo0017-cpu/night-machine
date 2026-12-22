@@ -105,7 +105,10 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   b.leverDown = down;
   const r = record(g);
   if (down && r && r.leverTick < 0) r.leverTick = g.tick;
-  if (!down) for (const o of b.otters) o.order = -1;
+  if (!down) {
+    b.aiming = {};
+    for (const o of b.otters) o.order = -1;
+  }
   rethink(g);
   g.ctx.emit({ type: 'lever.changed', down });
   updateCombat(g);
@@ -124,6 +127,7 @@ export function endRaidIfCleared(g: Battle): void {
   b.raid = null;
   b.places = [];
   b.shells = [];
+  b.aiming = {};
   b.stance = 'post';
   for (const o of b.otters) {
     if (!o.down) {

@@ -322,7 +322,8 @@ function frame(now: number): void {
   controls.follow(session.board());
   stage.update(session, real);
   stage.draw(session);
-  overlay.draw(stage, session, controls);
+  overlay.draw(stage, session, controls, hud.textBottom * pixelRatio());
+  hud.single(overlay.arrowBelowText);
   hud.update(session, mouse);
   sound.ear = { x: stage.camera.x, half: canvas.width / stage.camera.scale / 2 };
   sound.follow(stage.scene.combat, b.raid !== null && !b.leverDown, session.paused);

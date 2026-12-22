@@ -3,16 +3,17 @@
  * "decided numbers".
  */
 import { describe, expect, it } from 'vitest';
-import { battleConfig } from '../../config';
+import { battleConfig, type BattleConfig } from '../../config';
 import { Recorder, hashWorld, loadWorld, replay, saveWorld } from '../../core';
 import { createGameSim } from '..';
 import { readBattle } from './battle';
 import { entryChance } from './breach';
 import { maySend } from './commands';
-import { checkBattle } from './invariants';
+import { checkBattle, checkPower } from './invariants';
 import { pushMultiplier } from './monsters';
-import { powerRatio } from './power';
-import { NO_RACKS, bench, disarm, eventsOf, stageRaid } from './testHelpers';
+import { givePower, readPower, type PowerClaim } from './power';
+import { NO_RACKS, bench, disarm, eventsOf, stageRaid, type Bench } from './testHelpers';
+import type { Monster } from './types';
 
 const B = battleConfig.battle;
 const SHARD = B.monsters.shard!;
@@ -28,6 +29,7 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect([SHARD.speed, SHARD.windupSeconds, B.otter.speed, B.otter.swapSeconds]).toEqual([3, 0.3, 3, 4]);
     expect([B.work.repairRatio, B.work.wreckRepairShare, B.work.demolishRefund, B.work.rubbleRefund]).toEqual([0.75, 0.25, 0.5, 0.25]);
     expect(B.door.closeSeconds).toBe(0.6);
+    expect(B.power.standbyShare).toBe(0.1);
     expect(B.raids).toHaveLength(5);
     expect(B.structures.door!.hp).toBe(B.structures.wall!.hp);
   });
@@ -122,7 +124,7 @@ describe('alarm and lever', () => {
     }
   });
 
-  it('with the lever up nothing shoots; with it down the turrets fire at once and the otters after changing', () => {
+  it('with the lever up nothing shoots; with it down the turrets fire within a second and the otters after changing', () => {
     const up = bench();
     stageRaid(up, [[4, -4]], 1e6);
     expect(eventsOf(up.run(up.seconds(8)), 'shot')).toEqual([]);
@@ -275,47 +277,162 @@ describe('through the hole', () => {
 });
 
 describe('turrets and power', () => {
-  it('the ratio is output / draw, at most 1, and wrecked turrets draw nothing', () => {
+  const put = (t: Bench, def: string, x: number, y: number): string => {
+    const key = String(t.at(x, y));
+    t.world.state.map.mount[key] = { def, wrecked: false, door: null };
+    t.world.state.map.rev++;
+    return key;
+  };
+  const share = B.power.standbyShare;
+  /** Generator output that lets `n` of `all` basic turrets fire. */
+  const outputFor = (n: number, all: number): Partial<BattleConfig> => ({ rocks: { ...B.rocks, rings: [] }, power: { ...B.power, output: all * share + n * (1 - share) } });
+  /** Monsters that stand still and do not die. */
+  const targets = (t: Bench, spots: [number, number][]): Monster[] => {
+    const list = stageRaid(t, spots, 1e9);
+    for (const m of list) m.wake = 1e9;
+    t.step({ type: 'crew.stance', stance: 'inside' });
+    return list;
+  };
+  const move = (t: Bench, m: Monster, x: number, y: number): void => {
+    m.x = m.toX = t.b.deck.x + x;
+    m.y = m.toY = t.b.deck.y + y;
+  };
+  const isOn = (t: Bench, key: string): boolean | undefined => (t.b.aiming[key] ? t.b.aiming[key].onSince >= 0 : undefined);
+
+  it('every working turret draws its standby share; a wrecked one draws nothing', () => {
     const t = bench();
-    expect(powerRatio(t.world.state, t.config)).toEqual({ output: B.power.output, draw: 4, ratio: 1000 });
-    const mount = (x: number, y: number, def: string): void => {
-      t.world.state.map.mount[String(t.at(x, y))] = { def, wrecked: false, door: null };
-    };
-    mount(2, 0, 'mortar');
-    mount(4, 0, 'mortar');
-    expect(powerRatio(t.world.state, t.config)).toMatchObject({ draw: 8, ratio: Math.floor((B.power.output * 1000) / 8) });
+    const start = B.start.turrets.reduce((sum, m) => sum + B.weapons[m.def]!.draw, 0);
+    expect(readPower(t.world.state, t.config)).toMatchObject({ output: B.power.output, standby: start * share });
+    const mortar = put(t, 'mortar', 2, 0);
+    expect(readPower(t.world.state, t.config).standby).toBeCloseTo((start + B.weapons.mortar!.draw) * share, 9);
     t.b.powerLevel = 1;
-    expect(powerRatio(t.world.state, t.config).output).toBe(B.power.output + B.power.perLevel);
-    t.world.state.map.mount[String(t.at(2, 0))]!.wrecked = true;
-    expect(powerRatio(t.world.state, t.config).draw).toBe(6);
+    const now = readPower(t.world.state, t.config);
+    expect(now.output).toBe(B.power.output + B.power.perLevel);
+    expect(now.spare / 1000).toBeCloseTo(now.output - now.standby, 9);
+    t.world.state.map.mount[mortar]!.wrecked = true;
+    expect(readPower(t.world.state, t.config).standby).toBeCloseTo(start * share, 9);
   });
 
-  it('short power slows every turret by the same ratio', () => {
-    const shots = (output: number): number => {
-      const t = bench(1, { power: { ...B.power, output } });
-      stageRaid(t, [[4, -3]], 1e9);
+  it('power goes down the line: held ones first, then the nearest to the walls, then by tile; what does not fit is skipped', () => {
+    const claim = (tile: number, firing: number, away: number, held = false): PowerClaim => ({ tile, firing, away, held });
+    const given = (spare: number, ...claims: PowerClaim[]): number[] => [...givePower(spare, claims)];
+    expect(given(2, claim(1, 1, 9), claim(2, 1, 4), claim(3, 1, 1))).toEqual([3, 2]);
+    expect(given(1, claim(7, 1, 4), claim(5, 1, 4))).toEqual([5]);
+    expect(given(2, claim(1, 1, 25, true), claim(2, 1, 0), claim(3, 1, 1))).toEqual([1, 2]);
+    expect(given(2, claim(1, 1, 1), claim(2, 2, 2), claim(3, 1, 3))).toEqual([1, 3]);
+    expect(given(0, claim(1, 1, 0))).toEqual([]);
+  });
+
+  it('what is on fires at full speed, what is off not at all, and a turret without a target is neither', () => {
+    const shots = (n: number): Record<string, number> => {
+      const t = bench(1, outputFor(n, 4));
+      targets(t, [[4, -4]]); // the two northern corners see it, the southern ones do not
       t.step({ type: 'lever.set', down: true });
-      return eventsOf(t.run(t.seconds(30)), 'shot').filter((e) => e.weapon === 'turret').length;
+      const out: Record<string, number> = {};
+      for (const e of eventsOf(t.run(t.seconds(20)), 'shot')) if (e.weapon === 'turret') out[e.shooter] = (out[e.shooter] ?? 0) + 1;
+      expect(Object.keys(t.b.aiming)).toEqual([String(t.at(0, 0)), String(t.at(8, 0))]);
+      expect(Object.values(t.b.aiming).filter((a) => a.onSince >= 0)).toHaveLength(n);
+      return out;
     };
-    const full = shots(4);
-    expect(shots(400)).toBe(full);
-    expect(shots(2) / full).toBeCloseTo(0.5, 1);
-    expect(shots(3) / full).toBeCloseTo(0.75, 1);
+    const full = Object.values(shots(2));
+    expect(full).toHaveLength(2);
+    expect(full[0]).toBe(full[1]);
+    expect(full[0]).toBeGreaterThanOrEqual(Math.floor(20 / B.weapons.turret!.shotSeconds) - 1);
+    expect(Object.values(shots(1))).toEqual([full[0]]);
+    expect(shots(0)).toEqual({});
+  });
+
+  it('standby alone above the output leaves nothing to fire with', () => {
+    const t = bench(1, { power: { ...B.power, output: 3 * share } });
+    targets(t, [[4, -4]]);
+    t.step({ type: 'lever.set', down: true });
+    expect(eventsOf(t.run(t.seconds(5)), 'shot')).toEqual([]);
+    expect(isOn(t, String(t.at(0, 0)))).toBe(false);
+  });
+
+  it('a new target means aiming for the whole reload time; losing all targets starts that over', () => {
+    for (const def of ['turret', 'mortar']) {
+      const t = bench(1, { rocks: { ...B.rocks, rings: [] } });
+      disarm(t);
+      const key = put(t, def, 4, 0);
+      const full = t.seconds(B.weapons[def]!.shotSeconds);
+      const [m] = targets(t, [[4, -5]]);
+      t.step({ type: 'lever.set', down: true });
+      const from = t.world.clock.tick - 1;
+      const fired = (): number => {
+        const e = t.until(() => t.b.aiming[key]?.reload === full, full + 1).find((x) => x.type === 'shot' || x.type === 'shell.fired');
+        return e!.tick;
+      };
+      expect(t.b.aiming[key]).toEqual({ reload: full, onSince: from });
+      t.step();
+      expect(fired() - from).toBe(full);
+      t.run(Math.floor(full / 2));
+      move(t, m!, 4, -40);
+      t.step();
+      expect(t.b.aiming).toEqual({});
+      move(t, m!, 4, -5);
+      const again = t.world.clock.tick;
+      t.step();
+      t.step();
+      expect(fired() - again).toBe(full);
+    }
+  });
+
+  it('a turret switched on keeps its power for the hold time, then the more urgent one gets it; off stops its aiming', () => {
+    const t = bench(1, outputFor(1, 2));
+    disarm(t);
+    const north = put(t, 'turret', 4, 0);
+    const south = put(t, 'turret', 4, 8);
+    const [far, near] = targets(t, [[4, -6], [4, 30]]);
+    t.step({ type: 'lever.set', down: true });
+    const from = t.world.clock.tick - 1;
+    expect([isOn(t, north), isOn(t, south)]).toEqual([true, undefined]);
+    move(t, near!, 4, 11);
+    t.step();
+    expect([isOn(t, north), isOn(t, south)]).toEqual([true, false]);
+    const waiting = t.b.aiming[south]!.reload;
+    t.until(() => isOn(t, south) === true, t.seconds(5));
+    expect(t.world.clock.tick - 1 - from).toBe(t.seconds(B.power.holdSeconds));
+    expect(t.b.aiming[south]!.reload).toBe(waiting);
+    expect(isOn(t, north)).toBe(false);
+    const left = t.b.aiming[north]!.reload;
+    t.run(t.seconds(3));
+    expect(t.b.aiming[north]!.reload).toBe(left);
+    // Without a target it gives the power up at once, hold or not.
+    move(t, near!, 4, 30);
+    t.step();
+    expect([isOn(t, north), isOn(t, south)]).toEqual([true, undefined]);
+    expect(far!.hp).toBeGreaterThan(0);
+  });
+
+  it('raising the lever switches every turret off and clears its aim', () => {
+    const t = bench();
+    targets(t, [[4, -4]]);
+    t.step({ type: 'lever.set', down: true });
+    expect(Object.keys(t.b.aiming).length).toBeGreaterThan(0);
+    t.step({ type: 'lever.set', down: false });
+    expect(t.b.aiming).toEqual({});
+  });
+
+  it('the checks notice power given twice and a turret passed over', () => {
+    const t = bench(1, outputFor(1, 4));
+    targets(t, [[4, -4]]);
+    t.step({ type: 'lever.set', down: true });
+    const [a, b] = [t.at(0, 0), t.at(8, 0)];
+    expect(checkPower([{ type: 'turrets.power', tick: 0, turrets: [{ tile: a, away: 16, power: 'off' }, { tile: b, away: 25, power: 'fresh' }] }], t.world, t.config)).toHaveLength(1);
+    for (const aim of Object.values(t.b.aiming)) aim.onSince = 0;
+    expect(checkBattle(t.world, t.config).join()).toContain('turrets get');
   });
 
   it('a basic turret fires only at what it sees itself; the mortar at what anyone sees', () => {
     const t = bench(1, { rocks: { ...B.rocks, rings: [] } });
-    const put = (def: string, x: number, y: number): void => {
-      t.world.state.map.mount[String(t.at(x, y))] = { def, wrecked: false, door: null };
-      t.world.state.map.rev++;
-    };
     disarm(t);
-    put('mortar', 4, 8); // sees south and the inside only
+    put(t, 'mortar', 4, 8); // sees south and the inside only
     const [m] = stageRaid(t, [[4, -5]], 1e6);
     m!.wake = 1e9; // stands still
     t.step({ type: 'crew.stance', stance: 'inside' }, { type: 'lever.set', down: true });
     expect(eventsOf(t.run(t.seconds(20)), 'shell.fired')).toEqual([]);
-    put('turret', 4, 0); // now somebody sees the north side
+    put(t, 'turret', 4, 0); // now somebody sees the north side
     const events = t.run(t.seconds(10));
     expect(eventsOf(events, 'shell.fired').length).toBeGreaterThan(0);
     expect(eventsOf(events, 'shell.landed')[0]!.hits).toBe(1);
@@ -567,8 +684,7 @@ describe('racks', () => {
     const [otter] = t.b.otters;
     t.step({ type: 'otter.move', otter: otter!.id, tile: rack.tile });
     t.until(() => otter!.y * t.world.state.map.width + otter!.x === rack.tile, t.seconds(20));
-    const draw = powerRatio(t.world.state, t.config).draw;
-    expect(draw).toBe(B.start.turrets.reduce((sum, m) => sum + B.weapons[m.def]!.draw, 0));
+    expect(readPower(t.world.state, t.config).standby).toBeCloseTo(B.start.turrets.reduce((sum, m) => sum + B.weapons[m.def]!.draw, 0) * B.power.standbyShare, 9);
     t.step({ type: 'object.move', object: rack.id, tile: t.at(7, 6), turned: false });
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
     expect(rack.tile).toBe(t.at(7, 6));

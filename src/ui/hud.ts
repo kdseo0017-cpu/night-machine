@@ -2,7 +2,7 @@
 import type { GameConfig } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { needsRepair, wreckPrice } from '../sim/battle/jobs';
-import { powerRatio, upgradeCost } from '../sim/battle/power';
+import { readPower, turretDraw, upgradeCost } from '../sim/battle/power';
 import { priceOf } from '../sim/battle/placement';
 import type { Otter } from '../sim/battle/types';
 import { drawIcon } from './art';
@@ -88,6 +88,16 @@ export class Hud {
     while (box.children.length > 3) box.firstElementChild?.remove();
   }
 
+  /** Where the first line of the messages ends, in pixels of the window. */
+  get textBottom(): number {
+    return 98 * this.scale;
+  }
+
+  /** Room for only one line of messages, the newest. */
+  single(on: boolean): void {
+    flag(byId('say'), 'single', on);
+  }
+
   private buildPanel(session: Session): void {
     const { config } = session.sim;
     this.work.textContent = '';
@@ -151,13 +161,19 @@ export class Hud {
     }
     put(byId('materials'), String(b.materials));
 
-    const { output, draw, ratio } = powerRatio(session.world.state, session.sim.config);
-    put(byId('power'), `${Math.floor(ratio / 10)}%`);
-    put(byId('load'), `${draw} / ${output}`);
+    const { output, standby } = readPower(session.world.state, session.sim.config);
+    put(byId('standby'), tenths(standby));
+    put(byId('output'), tenths(output));
     const powerBox = byId('powerBox');
-    powerBox.title = t('bar.powerAbout', { draw, output });
-    flag(powerBox, 'short', ratio < 1000);
-    flag(powerBox, 'full', ratio === 1000 && b.leverDown);
+    const about = t('bar.powerAbout', { share: Math.round(cfg.power.standbyShare * 100) });
+    if (powerBox.title !== about) powerBox.title = byId('firingBox').title = about;
+    flag(powerBox, 'on', b.leverDown);
+    flag(powerBox, 'short', standby >= output);
+    const aiming = Object.values(b.aiming);
+    const firing = aiming.filter((a) => a.onSince >= 0).length;
+    show(byId('firingBox'), b.raid !== null && b.leverDown);
+    put(byId('turretsOn'), `${firing} / ${aiming.length}`);
+    flag(byId('firingBox'), 'short', firing < aiming.length);
 
     const pause = byId('pause');
     put(pause, session.paused ? t('bar.resume') : t('bar.pause'));
@@ -249,6 +265,7 @@ export class Hud {
       case 'repair':
         return t('about.repair', { times });
       case 'repairAll':
+        if (!anyBroken(board)) return t('reason.notDamaged');
         return t('about.repairAll', { cost: this.wreckCost(board), times });
       case 'generator':
         return upgradeCost(board.config, board.b.powerLevel) === null ? t('about.generatorMax') : t('about.generator', { n: cfg.power.perLevel });
@@ -323,7 +340,10 @@ export class Hud {
     if (hover < 0 || session.playback) return '';
     const bad = (reason: string): string => `<span class="bad">${escape(t(`reason.${reason}`))}</span>`;
     const preview = controls.preview(board);
-    if (preview) return preview.problem ? bad(preview.problem) : '';
+    if (preview) {
+      const power = tool.kind === 'build' && board.cfg.weapons[preview.def] ? `<div>${escape(this.standbyWith(session, board, preview.def))}</div>` : '';
+      return (preview.problem ? bad(preview.problem) : '') + power;
+    }
     if (board.d.deck[hover] !== 1) return tool.kind === 'hand' ? '' : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
     const plan = controls.planAt(board, hover);
     if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b><span class="dim">${escape(t('plan.cancel'))}</span>`;
@@ -340,7 +360,22 @@ export class Hud {
     if (names.length === 0) return '';
     const hp = base && !base.wrecked ? (board.cfg.structures[base.def]?.hp ?? 0) : 0;
     const left = hp - (board.b.damage[key] ?? 0);
-    return `<b>${escape(names.join(' · '))}</b>${hp > 0 ? `<span class="dim">${Math.ceil(left)} / ${hp}</span>` : ''}`;
+    const off = mount && (board.b.aiming[key]?.onSince ?? 0) < 0 ? `<div class="bad">${escape(this.whyOff(session, board, mount.def))}</div>` : '';
+    return `<b>${escape(names.join(' · '))}</b>${off}${hp > 0 ? `<span class="dim">${Math.ceil(left)} / ${hp}</span>` : ''}`;
+  }
+
+  /** The standby draw before and after building one more turret; the ones already planned count as built. */
+  private standbyWith(session: Session, board: Board, def: string): string {
+    const { output, standby } = readPower(session.world.state, board.config);
+    const one = (id: string): number => turretDraw(board.config, id).standby / 1000;
+    const from = board.b.jobs.reduce((sum, j) => sum + (j.kind === 'build' ? one(j.def) : 0), standby);
+    return t('tool.standby', { from: tenths(from), to: tenths(from + one(def)), output: tenths(output) });
+  }
+
+  /** Why a turret that has a target is off. */
+  private whyOff(session: Session, board: Board, def: string): string {
+    const never = turretDraw(board.config, def).firing > readPower(session.world.state, board.config).spare;
+    return t(never ? 'off.standby' : 'off.later');
   }
 
   // ---- the end
@@ -386,6 +421,11 @@ export class Hud {
       });
     }
   }
+}
+
+/** An amount of power with at most one digit after the point. */
+function tenths(x: number): string {
+  return String(Math.round(x * 10) / 10);
 }
 
 /** Is anything on the base damaged or wrecked? */

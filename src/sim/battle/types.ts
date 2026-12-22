@@ -2,7 +2,7 @@
  * State of the first playable: one battle of five raids on a finished one-module base.
  *
  * Rules come from docs/DECISIONS.md (monster behaviour, crowd push, first strike, breach entry, sight, lever,
- * power cap, repair and refunds); readings of Claude's are listed in docs/OPEN_QUESTIONS.md ("First playable").
+ * turret power, repair and refunds); readings of Claude's are listed in docs/OPEN_QUESTIONS.md ("First playable").
  * Everything here is plain JSON data. Lists keep their order; nothing iterates over an object whose key order
  * could differ after a save (objects keyed by tile index always iterate in ascending order).
  */
@@ -127,6 +127,14 @@ export interface Job {
   otter: number;
 }
 
+/** A turret that has a target. It aims, fires and reloads only while it is on. */
+export interface TurretAim {
+  /** Ticks with power until its next shot. */
+  reload: number;
+  /** Tick at which it was switched on, or -1 while it is off for want of power. */
+  onSince: number;
+}
+
 export interface Shell {
   /** Mount id that fired it. */
   weapon: string;
@@ -186,8 +194,8 @@ export interface BattleState {
   stance: 'post' | 'inside';
   jobs: Job[];
   shells: Shell[];
-  /** Turret reload left, in thousandths of a tick, by tile; absent = ready. */
-  reload: Record<string, number>;
+  /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
+  aiming: Record<string, TurretAim>;
   /** Ticks until an open door closes, by tile. */
   doors: Record<string, number>;
   /** Next id for monsters, objects and jobs. */

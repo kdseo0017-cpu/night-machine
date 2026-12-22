@@ -3,7 +3,7 @@ import { battleConfig, type BattleConfig, type GameConfig } from '../../config';
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
-import { checkBattle, checkBattleStep, checkStrikes, markBattle, type BattleMark } from './invariants';
+import { checkBattle, checkBattleStep, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeMonster } from './monsters';
 import type { BattleState, Monster } from './types';
 
@@ -33,7 +33,7 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   const b = world.state.battle;
   if (!b) throw new Error('no battle state');
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
-    const broken = [...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkStrikes(events, config)];
+    const broken = [...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {

@@ -31,7 +31,7 @@ export interface WeaponDef {
   /** Arc fire: every monster within this many tiles in x and in y of the landing tile is hit. */
   blast: number;
   flightSeconds: number;
-  /** Power drawn, in basic turrets. 0 for hand guns. */
+  /** Power drawn while firing, standby included, in basic turrets. 0 for hand guns. */
   draw: number;
 }
 
@@ -140,6 +140,10 @@ export interface BattleConfig {
     maxLevel: number;
     /** Materials for each level (the last value repeats). */
     upgradeCosts: number[];
+    /** Share of its `draw` a turret takes all the time with the lever down; it needs the rest only to fire. */
+    standbyShare: number;
+    /** A turret that is switched on keeps its power at least this long while it has a target. */
+    holdSeconds: number;
   };
   otter: {
     hp: number;
@@ -241,7 +245,7 @@ export const battleNumbers: BattleConfig = {
     researchBench: { ...FURNITURE, w: 1, h: 2 },
     workbench: { ...FURNITURE, w: 1, h: 2 },
     stove: { ...FURNITURE, w: 1, h: 1 },
-    // Scenery for now: they store nothing and draw no power, and anyone walks over them [director 2026-12-22].
+    // Scenery for now: they store nothing and draw no power, and anyone walks over them [test].
     materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false },
     freezerRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false },
   },
@@ -273,7 +277,14 @@ export const battleNumbers: BattleConfig = {
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
   push: { rows: [3, 5], cap: 3 }, // cap [director]
   breach: { certain: 2, zero: 10 }, // [director]
-  power: { output: 5, perLevel: 2, maxLevel: 5, upgradeCosts: [40, 50, 60, 70] }, // [test]
+  power: {
+    output: 5, // [test]
+    perLevel: 2, // [test]
+    maxLevel: 5, // [test]
+    upgradeCosts: [40, 50, 60, 70], // [test]
+    standbyShare: 0.1, // [director 2026-12-22]
+    holdSeconds: 1.5, // [test]
+  },
   otter: {
     hp: 100,
     speed: 3, // [director]

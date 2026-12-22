@@ -139,6 +139,8 @@ export type GameEventBody =
   | { type: 'lever.changed'; down: boolean }
   /** A line shot. `shooter` = the mount's tile, or the otter's id for the otters' gun. */
   | { type: 'shot'; weapon: string; shooter: number; fromX: number; fromY: number; target: number; x: number; y: number; hit: boolean }
+  /** A turret was switched on or off: every turret with a target, the most urgent first. */
+  | { type: 'turrets.power'; turrets: TurretPower[] }
   | { type: 'shell.fired'; tile: TileIndex; x: number; y: number; land: number }
   | { type: 'shell.landed'; x: number; y: number; hits: number }
   | { type: 'monster.died'; id: number; x: number; y: number; weapon: string }
@@ -152,5 +154,16 @@ export type GameEventBody =
   | { type: 'job.done'; kind: JobKind; tile: TileIndex }
   | { type: 'power.level'; level: number }
   | { type: 'run.over'; result: 'win' | 'lose'; reason: string };
+
+/**
+ * How a turret with a target came out when the power was given away. held = still inside its hold time, kept = on
+ * before and past it, fresh = switched on now, off = no power for it.
+ */
+export interface TurretPower {
+  tile: TileIndex;
+  /** Squared distance in tiles from its target to the outer walls, 0 inside. */
+  away: number;
+  power: 'held' | 'kept' | 'fresh' | 'off';
+}
 
 export type GameEvent = GameEventBody & { tick: number };

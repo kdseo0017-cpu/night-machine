@@ -27,7 +27,11 @@ export class Overlay {
   private hatch: CanvasPattern | null = null;
   private readonly start = performance.now();
 
-  draw(stage: Stage, session: Session, controls: Controls): void {
+  /** The arrow stands under the messages at the top of the screen. */
+  arrowBelowText = false;
+
+  /** `textBottom` = where the first line of the messages at the top ends, in pixels of the canvas. */
+  draw(stage: Stage, session: Session, controls: Controls, textBottom: number): void {
     const board = session.board();
     const ctx = stage.canvas.getContext('2d');
     if (!ctx) return;
@@ -81,7 +85,8 @@ export class Overlay {
     }
 
     this.otterSigns(ctx, session, board, controls, px);
-    if (b.raid) this.arrow(ctx, stage, session, board, beat);
+    this.arrowBelowText = false;
+    if (b.raid) this.arrow(ctx, stage, session, board, beat, textBottom);
   }
 
   // ---- plans
@@ -245,7 +250,7 @@ export class Overlay {
 
   // ---- the alarm's arrow
 
-  private arrow(ctx: Ctx, stage: Stage, session: Session, board: Board, beat: number): void {
+  private arrow(ctx: Ctx, stage: Stage, session: Session, board: Board, beat: number, textBottom: number): void {
     const { b } = board;
     if (!b.raid) return;
     const { camera } = stage;
@@ -262,7 +267,8 @@ export class Overlay {
     // From the base toward the raid's side, but inside the part of the screen that no panel covers.
     const left = 205 * unit;
     const right = camera.width - 60 * unit;
-    const top = 104 * unit;
+    // Half an arrow below the messages.
+    const top = textBottom + 32 * unit;
     const bottom = camera.height - 150 * unit;
     let far = camera.scale * 9.2;
     if (dx > 0) far = Math.min(far, (right - midX) / dx);
@@ -270,6 +276,8 @@ export class Overlay {
     if (dy > 0) far = Math.min(far, (bottom - midY) / dy);
     if (dy < 0) far = Math.min(far, (top - midY) / dy);
     far = Math.max(far, camera.scale * 2);
+    // Messages run to about this far from the middle of the screen.
+    this.arrowBelowText = dy < 0 && Math.abs(midX + dx * far - camera.width / 2) < 230 * unit;
     ctx.save();
     ctx.setTransform(unit, 0, 0, unit, midX + dx * far, midY + dy * far);
     // It points at the base, the way they come.

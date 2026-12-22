@@ -58,8 +58,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #raids i { width: 15px; height: 15px; border-radius: 4px; border: 1px solid #55616b; }
 #raids i.done { background: #6f7f8b; }
 #raids i.now { background: var(--red); border-color: var(--red); }
-#powerBox.short b { color: var(--red); }
-#powerBox.full b { color: var(--orange); }
+#powerBox.on b { color: var(--orange); }
+#powerBox.short #standby, #firingBox.short b { color: var(--red); }
 .gap { flex: 1; }
 .keys { display: flex; gap: 4px; }
 #pause { min-width: 82px; }
@@ -75,6 +75,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 
 #say { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); display: grid; gap: 5px; justify-items: center; pointer-events: none !important; }
 #say div { padding: 6px 16px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); font-size: 16px; white-space: nowrap; animation: say 3.2s forwards; }
+/* While the alarm's arrow stands right under the messages there is room for one. */
+#say.single > :not(:last-child) { display: none; }
 #say div.urgent { border-color: var(--red); color: #ffc9c2; }
 @keyframes say { 0% { opacity: 0; transform: translateY(-6px); } 6%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 

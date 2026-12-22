@@ -62,7 +62,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
     stance: 'post',
     jobs: [],
     shells: [],
-    reload: {},
+    aiming: {},
     doors: {},
     nextId: 0,
   };

@@ -4,7 +4,6 @@
  */
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
-import { powerRatio } from '../sim/battle/power';
 import type { StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { crackStage, disc, drawDoor, drawFloor, drawGround, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, groundPattern, polygon, type Ctx } from './art';
@@ -86,8 +85,8 @@ export class Stage {
   private grid: Grid = { width: 0, height: 0, blocks: new Uint8Array() };
   private wokenBefore = new Set<number>();
   private lampsChanged = 0;
-  /** Power ratio in thousandths. */
-  private ratio = 1000;
+  /** Tiles of the turrets that have a target but no power. */
+  private dark = new Set<number>();
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -470,7 +469,8 @@ export class Stage {
   draw(session: Session): void {
     const board = session.board();
     const { camera, ctx, canvas } = this;
-    this.ratio = powerRatio(session.world.state, board.config).ratio;
+    const { aiming } = board.b;
+    this.dark = new Set(Object.keys(aiming).filter((key) => (aiming[key]?.onSince ?? 0) < 0).map(Number));
     camera.width = canvas.width;
     camera.height = canvas.height;
     const [sx, sy] = session.paused ? [0, 0] : this.fx.shakeOffset(camera.scale);
@@ -678,12 +678,12 @@ export class Stage {
     const { map, d, cfg, b } = board;
     const out: Beam[] = [];
     if (!b.leverDown) return out;
-    const { ratio } = this;
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
       // A gun that fires at what others see has no searchlight of its own.
       if (!mount || mount.wrecked || cfg.weapons[mount.def]?.fire !== 'line') continue;
       const tile = Number(key);
+      if (this.dark.has(tile)) continue;
       const v = this.mountView(tile);
       const strike = v.kick > 0.6 && this.scene.beam(tile, true) < 1 ? 1 : this.scene.beam(tile, this.fx.calmFlash);
       if (strike <= 0 || Number.isNaN(v.angle)) continue;
@@ -702,7 +702,7 @@ export class Stage {
         angle,
         reach,
         fan: lightFan(this.grid, x, y, angle - half, angle + half, reach, 60, tile),
-        power: strike * (v.aim ? 1 : 0.42) * (0.45 + (0.55 * ratio) / 1000),
+        power: strike * (v.aim ? 1 : 0.42),
       });
     }
     return out;
@@ -757,13 +757,15 @@ export class Stage {
       const tile = Number(key);
       const awake = scene.awake(tile);
       if (awake <= 0) continue;
+      const dark = this.dark.has(tile);
       const v = this.mountView(tile);
       const x = (tile % d.width) + 0.5;
       const y = Math.floor(tile / d.width) + 0.5;
       ctx.globalAlpha = awake * 0.9;
-      ctx.fillStyle = '#ff9a2e';
-      disc(ctx, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, 0.085);
+      ctx.fillStyle = dark ? '#ff2a1c' : '#ff9a2e';
+      disc(ctx, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, dark ? 0.13 : 0.085);
       ctx.fill();
+      if (dark) pool(ctx, null, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, 0.42, [255, 42, 28], 0.6);
     }
 
     // Outside the light a monster is only the glint of its eyes.
@@ -786,9 +788,10 @@ export class Stage {
 
   private drawCurrent(): void {
     const { ctx, scene } = this;
-    const bright = 0.45 + (0.55 * this.ratio) / 1000;
     ctx.lineCap = 'butt';
     for (const line of scene.lines) {
+      // Only the standby trickle reaches a turret that is off.
+      const bright = this.dark.has(line.tile) ? 0.4 : 1;
       const filled = scene.current(line);
       if (filled <= 0) continue;
       const count = line.points.length / 2;

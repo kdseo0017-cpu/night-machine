@@ -129,6 +129,7 @@ for (const id of ['mortar', 'demolish', 'repair', 'repairAll']) {
   await wordsWhole(`explanation of ${id}`);
 }
 await shot('1c-explanation');
+expect((await page.textContent('#tip')).includes('수리할 것이 없습니다'), 'with nothing broken, repair all says so');
 
 // The parts of the screen that are not the battle: options, language, sound, pause, lever lock.
 await press('#options');
@@ -165,7 +166,7 @@ await press('[data-speed="3"]');
 const spots = [[4, 0], [8, 4], [4, 8], [0, 4], [2, 0], [8, 2], [6, 8], [0, 6]];
 let used = 0;
 const battlePrice = Object.fromEntries(await Promise.all(['turret', 'mortar'].map(async (id) => [id, Number(await page.textContent(`#work [data-id="${id}"] em`))])));
-const taken = { wall: false, corner: false, mortar: false };
+const taken = { wall: false, corner: false, mortar: false, off: false };
 
 for (let raid = 0; raid < 5; raid++) {
   await wait(300);
@@ -211,6 +212,30 @@ for (let raid = 0; raid < 5; raid++) {
   }
   w = await until(`contact ${raid + 1}`, (x) => (x.state.battle.records[raid]?.contactTick ?? -1) >= 0 || x.over, 40);
   if (raid === 0) await shot('5-first-contact');
+  if (raid >= 2 && !taken.off) {
+    // A turret with a target but no power: the red light on the map, and the reason at the mouse.
+    const off = (x) => Object.entries(x.state.battle.aiming).filter(([, a]) => a.onSince < 0);
+    for (const end = Date.now() + 6000; Date.now() < end && !taken.off; await wait(60)) {
+      if (off(await world()).length === 0) continue;
+      await press('#pause');
+      const now = await world();
+      const [first] = off(now);
+      if (first) {
+        taken.off = true;
+        const { width: w0 } = now.state.map;
+        const { deck } = now.state.battle;
+        const p = await at((Number(first[0]) % w0) - deck.x, Math.floor(Number(first[0]) / w0) - deck.y);
+        await page.mouse.move(p.x, p.y, { steps: 3 });
+        await wait(150);
+        expect((await page.textContent('#tip')).includes('꺼짐'), 'a turret that is off says why');
+        const all = Object.values(now.state.battle.aiming);
+        expect((await page.textContent('#turretsOn')) === `${all.length - off(now).length} / ${all.length}`, 'the bar counts the turrets that are on');
+        await shot('11-turret-off');
+        await wordsWhole('a turret that is off');
+      }
+      await press('#pause');
+    }
+  }
   if (raid === 4) {
     await until('a crowd at the walls', (x) => x.over || x.state.battle.places.reduce((n, p) => n + 1 + p.pushers.length, 0) >= 25, 20);
     await shot('10-raid5');
@@ -292,6 +317,7 @@ for (let raid = 0; raid < 5; raid++) {
       await page.mouse.move(p.x, p.y, { steps: 5 });
       await wait(250);
       await shot('8-preview-build');
+      expect(/대기 전력 [\d.]+ → [\d.]+ \/ 발전기 [\d.]+/.test(await page.textContent('#tip')), 'placing a turret shows its standby draw');
     }
     const before = (await battle()).jobs.length;
     await clickTile(x, y);
@@ -302,6 +328,7 @@ for (let raid = 0; raid < 5; raid++) {
   await until('work done', (x) => x.state.battle.jobs.length === 0 && x.state.battle.otters.every((o) => o.resting === 0), 100);
 }
 
+if (!taken.off) console.log('note: no turret was off for want of power');
 const end = await until('the end', (x) => x.over !== null, 30);
 await wait(500);
 expect(await page.isVisible('#result'), `the result screen shows (${end.over?.result})`);

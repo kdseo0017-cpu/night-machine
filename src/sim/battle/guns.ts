@@ -6,10 +6,11 @@
  */
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
+import type { TurretPower } from '../types';
 import { at, record, standingOtters, ticks, type Battle, type Board } from './battle';
 import { eyes, seen } from './derive';
 import { removeMonster } from './monsters';
-import { powerRatio } from './power';
+import { givePower, readPower, turretDraw, type PowerClaim } from './power';
 import type { Monster, Otter } from './types';
 
 function squared(ax: number, ay: number, bx: number, by: number): number {
@@ -58,35 +59,36 @@ function otterEyes(g: Board, o: Otter): TileIndex[] {
   return o.cost > 0 ? [at(g, o)] : eyes(g.d, g.b, g.cfg, at(g, o));
 }
 
-/** Where a shell hits the most monsters somebody sees; ties go to the tile nearest the middle of the machine. */
-function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number): { x: number; y: number } | null {
-  const reach = weapon.range + 2 * weapon.blast;
-  const near = g.b.monsters.filter((m) => squared(m.x, m.y, x, y) <= reach * reach);
-  if (near.length === 0) return null;
+/** The monsters any turret or otter sees. */
+function spotted(g: Battle): Monster[] {
   const from = allEyes(g);
-  const targets = near.filter((m) => from.some((t) => seen(g.d, t, at(g, m))));
+  return g.b.monsters.filter((m) => from.some((t) => seen(g.d, t, at(g, m))));
+}
+
+/** Where a shell hits the most of `targets`; ties go to the tile nearest the middle of the machine. */
+function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, targets: readonly Monster[]): { x: number; y: number } | null {
   const inRange = (d2: number): boolean => d2 >= weapon.minRange * weapon.minRange && d2 <= weapon.range * weapon.range;
+  const around = (m: Monster, visit: (cx: number, cy: number, tile: TileIndex) => void): void => {
+    for (let cy = m.y - weapon.blast; cy <= m.y + weapon.blast; cy++) {
+      for (let cx = m.x - weapon.blast; cx <= m.x + weapon.blast; cx++) visit(cx, cy, cy * g.d.width + cx);
+    }
+  };
+  const near = targets.filter((m) => inRange(squared(m.x, m.y, x, y)));
+  if (near.length === 0) return null;
+  /** Monsters a shell on a tile would hit. */
+  const hits = new Map<TileIndex, number>();
+  for (const m of targets) around(m, (_x, _y, tile) => hits.set(tile, (hits.get(tile) ?? 0) + 1));
   // Doubled coordinates of the middle, so that it stays a whole number for any deck size.
   const midX = 2 * g.b.deck.x + g.b.deck.size - 1;
   const midY = 2 * g.b.deck.y + g.b.deck.size - 1;
-  const tried = new Set<TileIndex>();
   let best: { x: number; y: number; hits: number; middle: number; tile: TileIndex } | null = null;
-  for (const m of targets) {
-    if (!inRange(squared(m.x, m.y, x, y))) continue;
-    for (let cy = m.y - weapon.blast; cy <= m.y + weapon.blast; cy++) {
-      for (let cx = m.x - weapon.blast; cx <= m.x + weapon.blast; cx++) {
-        const tile = cy * g.d.width + cx;
-        if (tried.has(tile)) continue;
-        tried.add(tile);
-        if (!inRange(squared(cx, cy, x, y))) continue;
-        let hits = 0;
-        for (const o of targets) if (Math.abs(o.x - cx) <= weapon.blast && Math.abs(o.y - cy) <= weapon.blast) hits++;
-        const middle = squared(2 * cx, 2 * cy, midX, midY);
-        if (!best || hits > best.hits || (hits === best.hits && (middle < best.middle || (middle === best.middle && tile < best.tile)))) {
-          best = { x: cx, y: cy, hits, middle, tile };
-        }
-      }
-    }
+  for (const m of near) {
+    around(m, (cx, cy, tile) => {
+      const n = hits.get(tile) ?? 0;
+      if ((best && n < best.hits) || !inRange(squared(cx, cy, x, y))) return;
+      const middle = squared(2 * cx, 2 * cy, midX, midY);
+      if (!best || n > best.hits || middle < best.middle || (middle === best.middle && tile < best.tile)) best = { x: cx, y: cy, hits: n, middle, tile };
+    });
   }
   return best;
 }
@@ -105,40 +107,85 @@ export function landShells(g: Battle): void {
   }
 }
 
-/** Every turret with power, in tile order. Reloads run in thousandths of a tick, slowed by the power ratio. */
+/** Squared distance in whole tiles from a tile to the outer walls; 0 on them and inside. */
+function toWalls(g: Board, x: number, y: number): number {
+  const { deck } = g.b;
+  const dx = Math.max(deck.x - x, 0, x - (deck.x + deck.size - 1));
+  const dy = Math.max(deck.y - y, 0, y - (deck.y + deck.size - 1));
+  return dx * dx + dy * dy;
+}
+
+/**
+ * Every working turret, with the lever down: each looks for a target, the power goes to the most urgent ones
+ * (power.ts), and those that are on aim and fire, in tile order. A turret that had no target aims for its whole
+ * reload time first; losing all targets starts that over.
+ */
 export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
-  if (!b.leverDown) return;
-  const { ratio } = powerRatio(ctx.state, g.config);
+  if (!b.leverDown || b.monsters.length === 0) return;
+  let common: Monster[] | null = null;
+  /** The nearest monster it sees, or for a mortar the tile it aims at. */
+  const look = (weapon: WeaponDef, tile: TileIndex): Monster | { x: number; y: number } | null => {
+    const x = tile % g.d.width;
+    const y = Math.floor(tile / g.d.width);
+    return weapon.fire === 'arc' ? aimShell(g, weapon, x, y, (common ??= spotted(g))) : nearestTarget(g, x, y, weapon, [tile]);
+  };
+
+  const hold = ticks(g.config, cfg.power.holdSeconds);
+  const claims: PowerClaim[] = [];
   for (const key of Object.keys(map.mount)) {
     const mount = map.mount[key];
     const weapon = mount && !mount.wrecked ? cfg.weapons[mount.def] : undefined;
     if (!mount || !weapon) continue;
-    const left = (b.reload[key] ?? 0) - (b.reload[key] === undefined ? 0 : ratio);
-    if (left > 0) {
-      b.reload[key] = left;
-      continue;
-    }
-    // What the last tick of the reload had to spare counts for the next one.
-    const next = ticks(g.config, weapon.shotSeconds) * 1000 + left;
     const tile = Number(key);
-    const x = tile % g.d.width;
-    const y = Math.floor(tile / g.d.width);
-    if (weapon.fire === 'arc') {
-      const spot = aimShell(g, weapon, x, y);
-      if (spot) {
-        const land = g.tick + ticks(g.config, weapon.flightSeconds);
-        b.shells.push({ weapon: mount.def, land, x: spot.x, y: spot.y });
-        ctx.emit({ type: 'shell.fired', tile, x: spot.x, y: spot.y, land });
-        b.reload[key] = next;
-      } else delete b.reload[key];
+    const target = look(weapon, tile);
+    if (!target) {
+      delete b.aiming[key];
       continue;
     }
-    const target = nearestTarget(g, x, y, weapon, [tile]);
-    if (target) {
-      fireLine(g, mount.def, weapon, tile, x, y, target);
-      b.reload[key] = next;
-    } else delete b.reload[key];
+    const since = b.aiming[key]?.onSince ?? -1;
+    claims.push({ tile, firing: turretDraw(g.config, mount.def).firing, held: since >= 0 && g.tick - since < hold, away: toWalls(g, target.x, target.y) });
+  }
+  if (claims.length === 0) return;
+
+  const on = givePower(readPower(ctx.state, g.config).spare, claims);
+  let changed = false;
+  const report = claims.map(({ tile, held, away }): TurretPower => {
+    const key = String(tile);
+    const full = ticks(g.config, cfg.weapons[map.mount[key]?.def ?? '']?.shotSeconds ?? 0);
+    const aim = (b.aiming[key] ??= { reload: full, onSince: -1 });
+    const was = aim.onSince >= 0;
+    const is = on.has(tile);
+    if (was !== is) {
+      changed = true;
+      aim.onSince = is ? g.tick : -1;
+    }
+    return { tile, away, power: !is ? 'off' : !was ? 'fresh' : held ? 'held' : 'kept' };
+  });
+  if (changed) ctx.emit({ type: 'turrets.power', turrets: report });
+
+  for (const key of Object.keys(b.aiming)) {
+    const aim = b.aiming[key];
+    // Power that comes on now works from the next tick.
+    if (!aim || aim.onSince < 0 || aim.onSince === g.tick || --aim.reload > 0) continue;
+    const def = map.mount[key]?.def ?? '';
+    const weapon = cfg.weapons[def];
+    if (!weapon) continue;
+    // Another turret may have killed its target in this very tick.
+    common = null;
+    const tile = Number(key);
+    const target = look(weapon, tile);
+    if (!target) {
+      delete b.aiming[key];
+      continue;
+    }
+    aim.reload = ticks(g.config, weapon.shotSeconds);
+    if ('id' in target) fireLine(g, def, weapon, tile, tile % g.d.width, Math.floor(tile / g.d.width), target);
+    else {
+      const land = g.tick + ticks(g.config, weapon.flightSeconds);
+      b.shells.push({ weapon: def, land, x: target.x, y: target.y });
+      ctx.emit({ type: 'shell.fired', tile, x: target.x, y: target.y, land });
+    }
   }
 }
 
