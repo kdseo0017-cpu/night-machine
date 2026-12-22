@@ -1291,10 +1291,41 @@ None of this touches the MVP, which stays one region with a run in one direction
 - **Leaning (director) — a fairly long game.** Four regions of about 20 days each, 16 hours at normal speed, is a fair rough guess, but only a step on the way.
 - **Leaning (director) — in the end the world should feel like an open world made of zones of rising danger.** The base moves by a map and can come back to earlier zones.
 - **Leaning (director) — each region is recognised at a glance:** by its colours, the shape of its land, its mood and what the land does to play.
-- **Leaning (director) — difficulty has several sources.** Regions differ by their own traits and by which monsters appear. The size of raids is also affected by the base.
+- **Leaning (director) — difficulty has several sources.** Regions differ by their own traits and by which monsters appear. The size of raids is also affected by the base. *(Decided for ordinary raids 2026-12-22. See "2026-12-22 (addendum 2) — ordinary raids: how often, how large, the base signal, hidden difficulty".)*
 - **Later (director's ideas):** boss fights and quests, human-like enemies, getting off the machine to gather, and a living world, where what was built in a place is still there on coming back.
   - *Ops' note:* the terrain already comes from a seed with only changed tiles saved, which suits this. Building on the ground outside, and otters working and fighting outside, need rules of their own.
 - *Ops' notes for later:* the ground of every region must keep the monsters easy to see; passages must be wide enough for the largest base.
 - The outside assistant's detailed drafts of four regions, gates and endings are not recorded as decisions. The ending stays parked.
 
 - Next: how often ordinary raids come and how large they are *[ops' proposed order]*.
+
+## 2026-12-22 (addendum 2) — ordinary raids: how often, how large, the base signal, hidden difficulty
+
+Values for the MVP; numbers marked *[for testing]* are starting values to tune by play. "Approved" means ops' or the outside assistant's proposal that the director accepted.
+
+### How often
+- **Decided — an ordinary raid comes every two days on average (director),** 1 to 3 days apart *[for testing]*, the first on day 2. None starts in the dark era or during its warning.
+
+### The base signal
+- **Decided — raids follow a base signal made of three things: the generator's output, the number of modules and the number of active otters (director).**
+  - Stored goods never count. Turrets do not count either (director): the output already limits how many can fire, and counting mounted turrets would charge for those that stay idle and would keep both sides equally strong for ever.
+- **Decided — the signal builds up day by day, like pollution in Factorio, instead of being read straight from the generator (director).** This also puts some pressure on the player to grow.
+  - Each day adds output ÷ 25 + 3 per module + 2 per active otter, and 10% of what has built up fades. It starts at 30 and moves smoothly, not in one step a day *[for testing]* (approved).
+  - It counts the generator's full output, not the power in use, so nobody switches lights off to be left alone.
+  - Running or standing still makes no difference (director).
+  - A raid has signal ÷ 8 monsters *[for testing]*, before chance and the hidden adjustment. *Ops' count:* about 10 on day 2, 24 on day 8, 31 on day 12, 40 on day 15 and 52 on day 20 with normal growth. A base that stops growing at tier 1 with two modules and five otters levels off at 45.
+- **Decided — the player sees the signal as a measure of how far the base has grown, like colony wealth in RimWorld (director).** It makes raids roughly predictable, but it is not a display of raid strength.
+  - One number, with no daily gain or loss shown and no number of monsters beside it. *Claude's handling:* hovering names the three things it is made of and shows its course so far.
+
+### Hidden difficulty
+- **Decided — the game quietly adjusts ordinary raids to how the last ones went; it gets harder when the player holds well (director).** The screen never shows it.
+  - Values *[for testing]* (approved): 8% stronger after a raid with no wrecked wall, no wrecked turret and no otter down; 15% weaker after one in which an otter went down or a turret was wrecked; unchanged if only walls were wrecked. It stays between 0.8 and 1.3. Chance adds up to 15% either way.
+  - The upper limit keeps "daily raids turn into a satisfying sweep" true.
+- **Decided — rescue battles, bosses and gates neither use this formula nor change the hidden adjustment (director).** They are likely to get a formula of their own.
+
+### Notes for later
+- Balance: whether the hidden adjustment should ease when the base enters a new, harder zone.
+- If auxiliary power is ever added: whether it counts toward the signal.
+- Ideas (Claude, outside assistant): the signal gathers in the ground where the base stands, so that moving on leaves it behind; once there are several kinds of monsters, a raid's strength is a budget that buys them, and large raids come in waves.
+
+- Next: generator tier 3, then the research list, then how the first three otters are chosen *[ops' proposed order]*.
