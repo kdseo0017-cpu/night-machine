@@ -108,7 +108,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — the MVP has no outdoor activity.**
   - Mining, farming and gathering all happen inside the machine.
   - Efficiency multipliers such as "moving gives 1.5×" are rejected.
-- **Decided — continuous terrain from the start.** It is computed from the seed and coordinates, and only changed tiles are saved. The MVP world is a long forward-only strip of limited width: flat ground with rock obstacles, and a color that shifts with distance. *(2026-12-21: the MVP still runs forward only; after the MVP the travel direction follows the destination on the map. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
+- **Decided — continuous terrain from the start.** It is computed from the seed and coordinates, and only changed tiles are saved. The MVP world is a long forward-only strip of limited width: flat ground with rock obstacles, and a color that shifts with distance. *(Refined 2026-12-22: rocks block movement and sight as two separate properties. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)* *(2026-12-21: the MVP still runs forward only; after the MVP the travel direction follows the destination on the map. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
 - **Decided — the drill mines endlessly while anchored (no depletion).** *(Refined 2026-12-20: otters work the drill and it draws power while it runs; in the MVP it mines one thing at a time, fuel ore or materials, as the player chooses. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 - **Decided — a simple dark era in the MVP.**
   - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)*
@@ -261,7 +261,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — no roof system in the MVP.** A room closed by intact walls and doors counts as roofed and indoors. Revisit with heritage question 8 or climate control.
 - **Decided — a door closes 0.6 s after an otter passes** (inside the decided 0.5–0.8 s). The value goes into the config when otter movement is built.
 - **Decided — every passable tile costs the same to cross for now.** Whether doors or rubble slow movers is decided with indoor-defense tuning, when it starts to matter. (The old game used door ×0.7 and built floor ×1.1.)
-- **Decided — the starting layout and map size are decided with heritage question 6 (rooms and storage),** before the domestic systems and the 7-day gate need them. Until then, tests use the monster lab's 9×9 deck. *(2026-12-21: the start is one module; the module's size is still open. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
+- **Decided — the starting layout and map size are decided with heritage question 6 (rooms and storage),** before the domestic systems and the 7-day gate need them. Until then, tests use the monster lab's 9×9 deck. *(2026-12-21: the start is one module; the module's size is still open. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)* *(2026-12-22: the module is 9 × 9; the starting layout is still open. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
 - **Decided — how monsters move on the grid is decided with monster behavior tuning.** *(Changed 2026-12-20: decided — 8 directions on the grid, with a flow field. See "2026-12-20 — walking directions, otter gun ammo, darkness".)*
 - **Decided — the four readings from the PR #1 review (MAP-R11 to MAP-R14).**
   - A door's lock and its open/closed state are independent.
@@ -346,7 +346,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 
 ### Firing steps
 - **Decided — otters shoot over the outer walls from firing steps.**
-  - A firing step is a 1×1 step built on a tile just inside an outer wall. Only an otter standing on it sees and shoots over the outer walls it touches; walls farther away still block sight. A step in an inside corner touches two outer walls.
+  - A firing step is a 1×1 step built on a tile just inside an outer wall. Only an otter standing on it sees and shoots over the outer walls it touches; walls farther away still block sight. A step in an inside corner touches two outer walls. *(Refined 2026-12-22: it sees as widely as a turret on top of that wall. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
   - Steps may stand inside function rooms. The director saw no need for a rule against it (12-19).
   - Rejected: shooting only through doors and breaches; shooting from any tile next to an outer wall; a hatch set into the wall (the "slits" in the 12-20 open list).
   - Reasons (from ops' proposal): shots leave straight through the outer wall instead of crossing the rooms; an otter on a step stays behind the wall, out of reach of the monsters striking it; where to put steps, and how much room space to give up for them, becomes a design choice; and the sight rule gets only one exception.
@@ -638,7 +638,7 @@ Answers given after look-dev round 3 and question ⑥-6, and the director's art 
   - *Claude's reading of the code:* Fable's entry keeps all 16 lights and 4 shadow-casting lights in every pixel's math, even when dark, so that shaders never recompile, and draws at a fixed 1920 × 1080 with 4× multisampling and a many-pass bloom. Astra's entry draws at the window's size and builds only each scene's lights.
   - An independent code review estimated from the code that Fable's entry would be lighter on low-end machines; the measurement showed the opposite.
 - An independent code review recommended Fable's entry as the renderer's skeleton, on conditions: no new objects each frame, a resizable view instead of a fixed resolution, no silent 260-monster cap. It also suggested taking over Astra's entry's lighter bloom, placement preview shader, and mortar arc and beam shaders.
-- **Decided — graphics work goes forward with Fable's entry's worker, building on Fable's entry's code (director).**
+- **Decided — graphics work goes forward with Fable's entry's worker, building on Fable's entry's code (director).** *(Changed 2026-12-22: a Claude session at xhigh effort takes the work over. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
   - Reason (director): the long-term graphics worker has to be that one.
   - When look-dev work enters the game code is still open. Until then "graphics stay minimal (playable frames only) until a later art overhaul" stands.
 
@@ -731,12 +731,12 @@ The director's answers after look-dev round 4, given after a conversation with a
 ### Modules
 - **Decided — the machine is built from identical square modules (director).** A module is an open steel deck; it brings no walls. The player builds walls, doors and rooms on it, as before.
   - New modules are built from materials while the machine is anchored, and attached to it.
-  - Every module has the same size. The size is open (balance); the director's sense was about 10 × 10.
+  - Every module has the same size. The size is open (balance); the director's sense was about 10 × 10. *(Decided 2026-12-22: 9 × 9. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
   - A module has no set purpose. What it is for depends on how the player uses the space after it is attached.
   - This settles the 2026-12-19 leaning "each support (wheel) adds a square open steel deck block".
 - **Decided — an attached module belongs to the machine for good; joints never break (director).** Breakable joints would make the game too hardcore.
-- **Decided — the game starts with one module, and a second module becomes possible fairly early (director).** The director had first leaned toward two, since a 3 × 3 heart leaves one module cramped even at about 10 × 10. The size is balance work for later. *(Later the same day the director was weighing odd module sizes, with the start count following the size: 11 × 11 and one module, 9 × 9 and two, or 7 × 7 and two or three. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)*
-- **Decided — a new module may touch the machine along as little as one tile of edge; corner-only (diagonal) contact does not count (ops' option (a), director).** *(Extended later the same day: a new module may also overlap the deck already there. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)*
+- **Decided — the game starts with one module, and a second module becomes possible fairly early (director).** The director had first leaned toward two, since a 3 × 3 heart leaves one module cramped even at about 10 × 10. The size is balance work for later. *(Later the same day the director was weighing odd module sizes, with the start count following the size: 11 × 11 and one module, 9 × 9 and two, or 7 × 7 and two or three. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)* *(Decided 2026-12-22: 9 × 9, starting with one. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
+- **Decided — a new module may touch the machine along as little as one tile of edge; corner-only (diagonal) contact does not count (ops' option (a), director).** *(Extended later the same day: a new module may also overlap the deck already there. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)* *(Changed 2026-12-22: that extension is withdrawn; modules never overlap. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
   - Ops' notes: one-tile necks are allowed, and outlines can turn jagged, adding wall faces for monsters to strike. That is the player's choice.
   - Not chosen: (b) a full side must meet; (c) half-offset snapping, as in brickwork (outside assistant).
 
@@ -829,9 +829,9 @@ The director's answers after a conversation with an outside assistant about the 
 - **Parked (director).** Story and ending elements, including the old game's relay and the supply of an immunity patch, are kept out of decisions for now. The work focuses on the MVP and on judging the fun. Ideas for the ending from the outside assistant and from ops are not recorded as decisions.
 
 ### Modules
-- **Decided — a new module may also overlap the deck already there (director).** Square modules attach with high freedom: touching along as little as one tile of edge, as decided earlier, or overlapping. Once attached, a module is permanent. The director expects players to avoid strange shapes anyway, since they are bad for defense.
-  - *Claude's reading:* the director's "one edge touching" is the rule already decided, so corner-only contact still does not count. Overlapped tiles are simply one deck. The pods follow the convex corners of the joined outline, as round 5 already draws them.
-- **Open (the director is weighing it) — the module size.** Odd sizes keep the 3 × 3 heart centred and the module symmetric: 11 × 11 with a one-module start, 9 × 9 with a two-module start, or 7 × 7 with a two- or three-module start. The start count may follow the size.
+- **Decided — a new module may also overlap the deck already there (director).** Square modules attach with high freedom: touching along as little as one tile of edge, as decided earlier, or overlapping. Once attached, a module is permanent. The director expects players to avoid strange shapes anyway, since they are bad for defense. *(Changed 2026-12-22: withdrawn; modules never overlap. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
+  - *Claude's reading:* the director's "one edge touching" is the rule already decided, so corner-only contact still does not count. Overlapped tiles are simply one deck. *(Changed 2026-12-22: there is no overlap. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)* The pods follow the convex corners of the joined outline, as round 5 already draws them.
+- **Open (the director is weighing it) — the module size.** Odd sizes keep the 3 × 3 heart centred and the module symmetric: 11 × 11 with a one-module start, 9 × 9 with a two-module start, or 7 × 7 with a two- or three-module start. The start count may follow the size. *(Decided 2026-12-22: 9 × 9, starting with one module. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
 - The look-dev big base (24 × 19 tiles below the lever room's bump) is not built from modules. It is to be reworked some day, not now (director).
   - Ops' check: none of the three sizes fits it without overlap. The nearest is six 9 × 9 modules, three across and two down (27 × 18).
 
@@ -872,4 +872,54 @@ The director's answers after a conversation with an outside assistant about the 
 - **Decided — look-dev keeps the recipe, not the photos (ops' proposal, director).** The scenes are deterministic, so stills come back from the code with the same URL and time. From round 6 on, a look-dev branch commits code and at most a few small JPEG comparison sheets, no full-size PNGs. The playable single-file build is kept outside the repository.
   - Ops' measurement: GitHub reports the repository at about 450 MB, while `main` holds 1.5 MiB. The rest is PNGs on nine look-dev branches and the monster lab, and a default `git clone` fetches every branch. Cleaning up the old branches is to be asked after round 6.
 
-- Next in the combat-frame order: checking the v2.0 sight rules against the decisions so far.
+- Next in the combat-frame order: checking the v2.0 sight rules against the decisions so far. *(Done 2026-12-22, except what to take from v2.0, which waits for an answer. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
+
+## 2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker
+
+The director's answers to the sight questions, the module size and the plan for a first build to play, and after look-dev round 6.
+
+### Sight
+- **Decided — an otter on a firing step sees as if it stood on top of the outer wall the step touches (director).** It sees over that wall as widely as a turret on it would. A step in an inside corner touches two outer walls and sees over both. Walls farther away still block sight.
+  - Rejected: a window one tile wide, seeing only through the wall tile in front of the step. The director: it would feel bad in real play.
+  - Lab comparison (lab values, not rules): on the 9 × 9 deck with four corner turrets and three otters, steps in the middle of the walls gave the otters 5–20% of the kills with the one-tile window and 20–28% with the wide view, and walls broke less often with the wide view.
+  - Ops' note: the otter now sees as widely as a turret and uses no power, so range and firepower have to keep the two apart.
+- **Decided — how sight is computed (ops' option (a), director).** Lines run from five points of the shooter's tile, its centre and its four corners, to the centre of the target's tile. The target is seen if any one line is clear.
+  - *Claude's reading:* ops' recommendation given with this option was accepted together with it: two walls that touch only at their corners leave no gap to see or shoot through.
+- **Decided — the bodies of otters and monsters never block sight or shots (ops' proposal, director).**
+- **Decided — sight has no distance limit; only weapon range limits a shot (ops' option (a), director).**
+- **Proposed (ops, not answered yet) — what to take from the v2.0 sight rules.**
+  - Kept: walls block sight completely, no peeking around a wall from beside it, and no fog of war over hidden tiles.
+  - Left out of the MVP: cover chance, hiding on top of walls, corner aiming and the advance after 6 s, smoke, radar, and allies blocking the line of fire.
+  - Injuries that reduce sight are looked at with the heritage question on health.
+
+### Rocks outside
+- **Decided — rocks outside carry two separate properties from the start: whether they block movement and whether they block sight (director).**
+  - In the long run there are two tiers: low rocks, which block movement only, and tall rock walls, which block movement, sight and light.
+  - Reasons (director): explosion flashes and searchlights are cut off sharply, which adds realism, and the mortar gains tactical value.
+  - *Claude's reading:* the first playable has only the tall kind, and few of them; low rocks come later.
+  - Tall rocks block sight by their shape. Light itself still changes no rule.
+- **Leaning (ops) — the mortar keeps its shared-sight rule** ("2026-12-20 — mortar placement, aim and blast; placement preview"). It reaches over a tall rock to a monster that some other turret or otter can see. A monster nobody sees is not a target.
+- **Proposed (ops, not answered yet) — no tall rock stands within 3 tiles of the anchored machine** *[Claude, for testing]*, so that no blind spot sits right against the walls.
+
+### Modules
+- **Decided — a module is 9 × 9 tiles, and the game starts with one (director).** This closes the open module size and answers part of heritage question 6; the starting layout, storage and room rules stay open there.
+  - Rejected: 11 × 11. It is too big, it leaves less freedom of shape, and fitting three or four rooms into the first module goes against the design: the player must have a strong reason to add modules. 7 × 7 was not chosen.
+  - Early on the player places only a research bench, a stove, beds and a workbench, with no separate rooms.
+  - Bonuses for separate rooms (research room, sick room, bedrooms, later one per otter, and kitchen) are the reason to expand from the early-to-mid game on.
+  - Ops' count: with outer walls all around and the 3 × 3 heart, one module leaves 40 tiles, and two joined along a full side leave 103.
+- **Decided — modules never overlap (director).** A new module attaches along at least one tile of edge; touching only at corners does not count. This replaces the overlap rule of 2026-12-21. Attached modules stay for good, as before.
+
+### First playable
+- **Decided — the first build the director plays on the PC is one battle (ops' option (a), director).** Walls, turrets, firing steps, the alarm, the lever, a raid and the repair after it, with minimal graphics.
+  - The domestic systems are layered on in later builds.
+  - Rejected: (b) the domestic systems in the same first build, because much is still undecided and the first play would come later.
+  - The director wants to keep making the rules concrete, play on the PC, and steer development with that feedback.
+  - *Claude's reading:* this is a step toward the MVP, not the MVP. The MVP still needs both hooks ("2026-12-18 — concept").
+
+### Look-dev: goal, worker and round 7
+- **Decided — the look goal is fully realistic light (director):** screen shake, shock on the surroundings, bursts of light and fire that look as if a real physics engine drove them. The director accepts that building an engine of our own would be inefficient, and still wants the quality pushed up.
+- **Decided — 3D, graphics and shader work is done by a Claude session at xhigh effort from now on (director).** It takes over from Fable's entry's worker.
+- **Decided — look-dev round 7 is one scene of about ten seconds (ops' proposal, director).** A thermobaric round goes off, and after a far flash a shockwave sweeps over the base. The base stays a clean toy miniature, as `docs/ART_DIRECTION.md` says; only light, fire and shock become realistic. Ops writes the brief and shows it to the director before it is sent.
+  - The MVP and the first playable keep minimal graphics.
+
+- Next: the first playable's starting layout and raid strength, then rooms and storage (rest of heritage question 6), then the domestic systems *[ops' proposed order]*.
