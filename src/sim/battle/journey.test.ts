@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig, type BattleConfig, type GameConfig } from '../../config';
 import { bindRng } from '../../core/rng';
 import { readBattle } from './battle';
-import { dayTicks, hourTicks, skyAt } from './calendar';
-import { departLeft } from './era';
+import { calendarTick, dayTicks, hourTicks, skyAt } from './calendar';
+import { departLeft, fuelGoal, fuelPlan, standLeft, type FuelPlan } from './era';
 import { breakCost } from './monsters';
 import { STRAIGHT_STEP } from '../pathfinding/types';
 import { nextAlarm, signalGain } from './raid';
@@ -31,7 +31,7 @@ const at = (hour: number, over: Partial<BattleConfig> = {}): Bench => {
 
 describe('decided numbers (docs/DECISIONS.md)', () => {
   it('are pinned here and nowhere else', () => {
-    expect([B.travel.speed, B.travel.foldSeconds, B.travel.lowerSeconds, B.era.graceSeconds]).toEqual([1.5, 5, 5, 15]);
+    expect([B.travel.speed, B.travel.foldSeconds, B.travel.lowerSeconds, B.era.graceSeconds, B.era.creditSeconds]).toEqual([1.5, 5, 5, 15, 30]);
     expect([B.era.lightDays, B.era.darkDays, B.era.warningHours, B.era.noticeHours]).toEqual([8, 2, 2, 24]);
     expect(B.raids).toMatchObject({ gapDays: { from: 1, to: 3 }, quietHours: 12, chance: 0.15, signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1 } });
     expect(B.raids.adjust).toEqual({ stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 });
@@ -403,6 +403,111 @@ describe('the dark era', () => {
     expect(late.b.era.grace).toBe(-1);
     late.step({ type: 'travel.set', moving: false });
     late.until(() => late.world.over !== null, late.seconds(B.era.graceSeconds) + 2);
+  });
+
+  it('gives one dark era a credit for all standing, which driving does not refill', () => {
+    const { graceSeconds, creditSeconds } = B.era;
+    const t = at(DARK - 1);
+    drive(t);
+    setHour(t, DARK);
+    t.step();
+    const { era } = t.b;
+    const stop = (extra: number): void => {
+      t.step({ type: 'travel.set', moving: false });
+      t.run(t.seconds(B.travel.lowerSeconds + extra));
+      t.step({ type: 'travel.set', moving: true });
+      t.until(() => t.b.travel.phase === 'moving' && era.grace < 0, t.seconds(B.travel.foldSeconds) + 2);
+    };
+    expect(era.credit).toBe(t.seconds(creditSeconds));
+    stop(2);
+    const left = era.credit;
+    expect(Math.abs(left - t.seconds(creditSeconds - B.travel.lowerSeconds - 2 - B.travel.foldSeconds))).toBeLessThan(5);
+    t.run(t.seconds(20));
+    expect(era.credit).toBe(left);
+    // A new stretch has its own limit again, until less than that is left of the credit.
+    stop(2);
+    const last = era.credit;
+    expect(last).toBeLessThan(t.seconds(graceSeconds));
+    const events = t.step({ type: 'travel.set', moving: false });
+    events.push(...t.step());
+    expect(era.grace).toBeGreaterThan(last);
+    expect(eventsOf(events, 'era.grace')[0]!.ticks).toBe(last);
+    expect(standLeft(readBattle(t.sim, t.world)!)).toBe(era.credit);
+    t.until(() => t.world.over !== null, last + 2);
+    expect(t.world.over!.reason).toBe('battle.lose.swallowed');
+  });
+
+  it('gives the next dark era a new credit', () => {
+    const t = at(DARK + 1);
+    t.b.travel.phase = 'moving';
+    t.step();
+    t.b.era.credit = 5;
+    setHour(t, LIGHT);
+    t.step();
+    expect(t.b.era.credit).toBe(0);
+    setHour(t, LIGHT + B.era.lightDays * 24);
+    t.step();
+    expect(t.b.era.credit).toBe(t.seconds(B.era.creditSeconds));
+  });
+
+  describe('fuel for the way to the light', () => {
+    const DRIVE = B.era.darkDays * 24;
+    const fold = B.travel.foldSeconds / B.time.hourSeconds;
+    /** A machine with so many hours of fuel, the store full and the rest in racks, and nobody digging more. */
+    const withFuel = (hours: number, hour: number): Bench => {
+      const pieces = Math.round(hours * B.fuel.perHour);
+      const store = Math.min(B.fuel.capacity, pieces);
+      const objects = CORNERS.objects.filter((o) => o.def !== 'drill');
+      const extra = [[1, 5], [2, 5], [2, 6], [3, 6]].map(([x, y]) => ({ def: 'materialRack', x: x!, y: y!, turned: false }));
+      const t = at(hour, { start: { ...CORNERS, objects: [...objects, ...extra], fuel: store, goods: { shale: pieces - store } } });
+      return t;
+    };
+    const plan = (t: Bench): FuelPlan => fuelPlan(readBattle(t.sim, t.world)!, skyAt(t.config, calendarTick(t.b, t.world.clock)));
+
+    it('asks for the hours between the warning and the dark too', () => {
+      expect(fuelGoal(B)).toBe(DRIVE + B.era.warningHours);
+      const t = withFuel(DRIVE, DARK - 30);
+      expect(plan(t)).toMatchObject({ need: fuelGoal(B), advice: null });
+    });
+
+    it('never says to leave when that uses up what is needed later: it counts to the moment that is early enough', () => {
+      const t = withFuel(DRIVE + 1.1, DARK - B.era.warningHours);
+      t.step();
+      const first = plan(t);
+      expect(first.advice).toBe('wait');
+      expect(first.need).toBeCloseTo(DRIVE + fold);
+      t.run(first.ticks - 2);
+      expect(plan(t).advice).toBe('wait');
+      t.run(3);
+      expect(plan(t).advice).toBe('leave');
+      t.step({ type: 'travel.set', moving: true });
+      t.until(() => t.b.era.survived > 0 || t.world.over !== null, (DRIVE + 3) * HOUR);
+      expect(t.world.over).toBeNull();
+    }, 60_000);
+
+    it('leaving at the first warning with the same fuel is what loses the run', () => {
+      const t = withFuel(DRIVE + 1.1, DARK - B.era.warningHours);
+      t.step({ type: 'travel.set', moving: true });
+      expect(plan(t).need).toBeCloseTo(DRIVE + B.era.warningHours, 1);
+      expect(plan(t).advice).toBe('anchor');
+      // Taking the advice: standing still until the last moment.
+      t.step({ type: 'travel.set', moving: false });
+      t.until(() => plan(t).advice === 'leave', B.era.warningHours * HOUR);
+      t.step({ type: 'travel.set', moving: true });
+      t.until(() => t.b.era.survived > 0 || t.world.over !== null, (DRIVE + 3) * HOUR);
+      expect(t.world.over).toBeNull();
+    }, 60_000);
+
+    it('with enough aboard it says to leave at once; with too little, to dig until shortly before', () => {
+      const full = withFuel(fuelGoal(B) + 0.2, DARK - B.era.warningHours);
+      full.step();
+      expect(plan(full)).toMatchObject({ advice: 'leave', ticks: B.era.warningHours * HOUR - full.seconds(B.travel.foldSeconds) - 1 });
+      const poor = withFuel(DRIVE - 5, DARK - B.era.warningHours);
+      poor.step();
+      expect(plan(poor).advice).toBe('short');
+      poor.run(plan(poor).ticks - poor.seconds(B.era.lastCallSeconds) + 1);
+      expect(plan(poor).advice).toBe('leave');
+    });
   });
 
   it('a machine out of fuel is swallowed too', () => {

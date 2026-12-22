@@ -70,7 +70,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
     fuel: { burnt: 0, filling: false, ordered: false },
     travel: { phase: 'anchored', left: 0, gone: 0 },
     startTick: start.hour * hour,
-    era: { grace: -1, dark: false, short: false, survived: 0 },
+    era: { grace: -1, credit: 0, dark: false, short: false, survived: 0 },
     signal: start.signal,
     signalLog: [],
     adjust: 1,

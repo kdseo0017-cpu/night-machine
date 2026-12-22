@@ -217,7 +217,7 @@ export function mountMoveProblem(g: Board, from: TileIndex, to: TileIndex): stri
   const mount = own(g.map.mount, String(from));
   if (!mount) return 'noMount';
   if (mount.wrecked) return 'wrecked';
-  if (hasJob(g, from)) return 'occupied';
+  if (hasJob(g, from)) return 'jobHere';
   return mountProblem(g, to);
 }
 
@@ -226,7 +226,7 @@ export function objectMoveProblem(g: Board, id: number, tile: TileIndex, turned:
   if (!o) return 'noObject';
   const def = objectDef(g.cfg, o);
   if (!def.movable) return 'notMovable';
-  if (g.b.jobs.some((j) => j.layer === 'object' && (j.from === id || (j.kind === 'demolish' && j.tile === o.tile)))) return 'occupied';
+  if (g.b.jobs.some((j) => j.layer === 'object' && (j.from === id || (j.kind === 'demolish' && j.tile === o.tile)))) return 'jobHere';
   for (const t of footprint(def, tile, turned, g.d.width)) {
     const problem = floorProblem(g, t, id);
     if (problem) return problem;
@@ -252,7 +252,8 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
   const base = g.map.base[key];
   const object = g.b.objects.find((o) => o.id === g.d.objectOn[tile]);
   if (!mount && !base && !object) return 'empty';
-  if (hasJob(g, tile) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'occupied';
+  if (g.b.jobs.some((j) => j.kind === 'demolish' && jobTiles(g, j).includes(tile))) return 'demolishOrdered';
+  if (hasJob(g, tile) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
   if (mount) return { layer: 'mount', def: mount.def, tile, wrecked: mount.wrecked };
   if (object) {
     return objectDef(g.cfg, object).buildable ? { layer: 'object', def: object.def, tile: object.tile, wrecked: false } : 'notBuildable';

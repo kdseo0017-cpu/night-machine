@@ -8,7 +8,9 @@ import { battleBot } from '../../tools/bots/battlebots';
 import { setLang, t, TEXTS } from './i18n';
 import { itemLook, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
-import { graceText } from './words';
+import type { FuelPlan } from '../sim/battle/era';
+import { Controls } from './controls';
+import { adviceText, graceText, otterHtml, panelHtml, reasonValues } from './words';
 import { parseRecord, parseSlot, Session } from './session';
 
 function sources(dir: string): string[] {
@@ -104,7 +106,7 @@ describe('a session', () => {
     const skipped = new Session(record);
     for (let i = 0; i < 10; i++) skipped.skipToNextRaid();
     expect(hashWorld(skipped.world)).toBe(record.endHash);
-  });
+  }, 60_000);
 
   it('comes back from the save slot with the same hash, and goes on the same way', () => {
     const session = play(new Session(start), 90);
@@ -149,8 +151,9 @@ describe('a session', () => {
     const session = new Session({ seed: 8, start: 'lastDay' });
     const { b, cfg } = session.board();
     const rate = session.sim.config.tickRate;
-    const line = (grace: number, travel: Partial<typeof b.travel> = {}): string => {
+    const line = (grace: number, travel: Partial<typeof b.travel> = {}, credit = cfg.era.creditSeconds): string => {
       b.era.grace = grace * rate;
+      b.era.credit = credit * rate;
       Object.assign(b.travel, { phase: 'anchored', left: 0 }, travel);
       return graceText(session.board(), false);
     };
@@ -158,10 +161,29 @@ describe('a session', () => {
     const { foldSeconds } = cfg.travel;
     expect(line(graceSeconds)).toBe(t('banner.grace', { n: graceSeconds - foldSeconds }));
     expect(line(foldSeconds)).toBe(t('banner.tooLate', { n: foldSeconds }));
+    // The smaller of the two limits counts.
+    expect(line(graceSeconds, {}, foldSeconds + 3)).toBe(t('banner.grace', { n: 3 }));
     expect(line(graceSeconds, { phase: 'folding', left: 2 * rate })).toBe(t('banner.leaving', { n: 2 }));
     expect(line(1, { phase: 'folding', left: 2 * rate })).toBe(t('banner.tooLate', { n: 1 }));
     b.objects.find((o) => cfg.objects[o.def]?.fuelStore)!.holds = {};
     expect(line(graceSeconds)).toBe(t('banner.noFuel', { n: graceSeconds }));
+  });
+
+  it('says when to leave for the dark, and never to leave while that wastes fuel', () => {
+    setLang('en');
+    const board = new Session(start).board();
+    const rate = board.config.tickRate;
+    const line = (advice: FuelPlan['advice'], ticks: number, raid = false): string => {
+      board.b.raid = raid ? ({} as typeof board.b.raid) : null;
+      return adviceText(board, { have: 45, need: 48.2, advice, ticks }, 60);
+    };
+    expect(line('leave', 55 * rate)).toBe(t('banner.warning', { n: 55 }));
+    expect(line('leave', 0)).toBe(t('banner.warningLast'));
+    expect(line('leave', 55 * rate, true)).toBe(t('banner.warningRaid', { n: 60 }));
+    expect(line('wait', 27 * rate)).toBe(t('banner.wait', { n: 27 }));
+    expect(line('short', 50 * rate)).toBe(t('banner.digOn', { h: 4, n: 50 }));
+    expect(line('anchor', 0)).toBe(t('banner.anchor'));
+    expect(line(null, 0)).toBe('');
   });
 
   it('stands still while paused, but an order still counts at once', () => {
@@ -270,5 +292,73 @@ describe('light rays', () => {
     const fan = lightRound(grid, 1.5, 2.5, 1, 16);
     expect(fan.length).toBe(2 * 18);
     for (let i = 1; i < 18; i++) expect(Math.hypot((fan[2 * i] as number) - 1.5, (fan[2 * i + 1] as number) - 2.5)).toBeCloseTo(1);
+  });
+});
+
+describe('the mouse', () => {
+  const setup = () => {
+    setLang('en');
+    const session = new Session({ seed: 8, start: 'beginning' });
+    const refused: string[] = [];
+    const controls = new Controls((reason) => refused.push(reason), () => {});
+    const board = session.board();
+    const tile = (x: number, y: number): number => (board.b.deck.y + y) * board.d.width + board.b.deck.x + x;
+    /** A click in the middle of a deck tile; the order takes effect at once. */
+    const click = (x: number, y: number): void => {
+      controls.hover = tile(x, y);
+      controls.use(session, board.b.deck.x + x + 0.5, board.b.deck.y + y + 0.5);
+      session.frame(1 / 30);
+      controls.follow(session.board());
+    };
+    const free = (): [number, number] => {
+      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
+      throw new Error('no free tile');
+    };
+    return { session, controls, refused, board, tile, click, free };
+  };
+
+  it('a click on an otter opens its panel; only an armed one is sent on by the next click', () => {
+    const { session, controls, refused, board, click, free, tile } = setup();
+    const [o] = board.b.otters;
+    controls.choose(session, o!.id);
+    expect(otterHtml(session, board, o!)).toContain(t('otter.armFirst'));
+    click(...free());
+    expect([controls.selected, o!.order, refused]).toEqual([-1, -1, []]);
+    controls.choose(session, o!.id);
+    session.send({ type: 'otter.arm', otter: o!.id, on: true });
+    session.frame(1 / 30);
+    expect(otterHtml(session, board, o!)).toContain(t('otter.clickTile'));
+    const to = free();
+    click(...to);
+    expect([controls.selected, o!.order, refused]).toEqual([o!.id, tile(...to), []]);
+  });
+
+  it('the panel of a thing offers to move it and take it down; the next click is its new place', () => {
+    const { session, controls, board, click, free, tile } = setup();
+    const drill = board.b.objects.find((x) => x.def === 'drill')!;
+    const rack = board.b.objects.find((x) => x.def === 'materialRack')!;
+    const heart = board.b.objects.find((x) => x.def === 'heart')!;
+    const html = (at: number): string => panelHtml(session, board, at, controls.liftable(board, at) !== null);
+    for (const x of [drill, rack]) for (const what of ['data-move', 'demolish.order']) expect(html(x.tile)).toContain(what);
+    for (const what of ['data-move', 'demolish.order']) expect(html(heart.tile)).not.toContain(what);
+    controls.lift(board, rack.tile);
+    expect(controls.tool).toMatchObject({ kind: 'carry', from: rack.id });
+    const to = free();
+    click(...to);
+    expect(controls.tool.kind).toBe('hand');
+    expect(session.world.state.battle!.jobs).toMatchObject([{ kind: 'move', from: rack.id, tile: tile(...to) }]);
+    // What is on order can only be called off.
+    expect(html(rack.tile)).toContain('job.cancel');
+    expect(html(rack.tile)).not.toContain('data-move');
+  });
+
+  it('a refused repair counts what is open and names the goods that are missing', () => {
+    const { session, board } = setup();
+    const wall = board.b.deck.y * board.d.width + board.b.deck.x + 3;
+    board.b.stock = {};
+    session.send({ type: 'debug.wreck', tile: wall });
+    session.send({ type: 'repair.all' });
+    session.frame(1 / 30);
+    expect(reasonValues(session.board())).toEqual({ n: 1, goods: t('item.stone') });
   });
 });

@@ -82,8 +82,8 @@ export class Overlay {
       ctx.globalAlpha = 0.8;
       this.ghost(ctx, board, preview.def, x, y, preview.turned);
       ctx.globalAlpha = 1;
-    } else if (controls.hover >= 0 && d.deck[controls.hover] === 1 && (controls.tool.kind !== 'hand' || controls.selected >= 0)) {
-      const refused = controls.tool.kind === 'demolish' || (controls.selected >= 0 && controls.sendProblem(board) !== null);
+    } else if (controls.hover >= 0 && d.deck[controls.hover] === 1 && (controls.tool.kind !== 'hand' || controls.sends(board))) {
+      const refused = controls.tool.kind === 'demolish' || (controls.sends(board) && controls.sendProblem(board) !== null);
       ctx.strokeStyle = refused ? BAD : '#ffffff';
       ctx.globalAlpha = 0.85;
       ctx.lineWidth = 2 * px;

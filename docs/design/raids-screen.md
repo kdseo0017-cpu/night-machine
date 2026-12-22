@@ -420,7 +420,7 @@ Rules to take out again when the thing itself is decided.
 
 ## Where build 1 differed from this on 2026-12-22
 
-Seen by reading its code while it was still being made. Points 1 to 4 and the check for a stuck raid were brought in line with this document when build 1 was finished; the overload guard (1.7.5) was not and waits for build 2.
+Seen by reading its code while it was still being made. Points 1 to 4 and the check for a stuck raid were brought in line with this document when build 1 was finished; the overload guard (1.7.5) was not and waits for build 2. The director then changed the grace: 15 s in one stretch and 30 s in one dark era (`docs/OPEN_QUESTIONS.md`, B1-R27).
 
 1. The hidden adjustment also rises when the dark takes a raid that did no damage (1.2.4).
 2. A later grace does not lower the speed (1.6.3), nor does the first strike (1.6.2). The countdown shows the end of the grace, not the last moment to depart (1.6.6).

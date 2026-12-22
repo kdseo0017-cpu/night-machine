@@ -10,7 +10,7 @@ import type { GameCommand, GameEvent } from '../sim/types';
 import { parseRecord, parseSlot, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Sound } from './sound';
 import { Stage } from './stage';
-import { clockText } from './words';
+import { clockText, reasonValues } from './words';
 
 /** How far the mouse moves before a press becomes a drag, in pixels. */
 const DRAG = 6;
@@ -28,7 +28,7 @@ const say = (key: string, values: Record<string, string | number> = {}, urgent =
   hud.say(t(key, words), urgent);
 };
 const refuse = (reason: string): void => {
-  say(`reason.${reason}`);
+  hud.say(t(`reason.${reason}`, reasonValues(session.board())), false);
   sound.play('refuse');
 };
 const stage = new Stage(canvas, (name, at, power) => sound.play(name, at, power), say);

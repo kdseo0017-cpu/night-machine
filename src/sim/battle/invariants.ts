@@ -272,7 +272,8 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if (world.clock.colonyTick > 0 && b.era.dark !== dark) out.push(`the dark era is ${b.era.dark ? 'on' : 'off'} at the wrong time`);
   if (b.era.dark && (b.raid || b.monsters.length > 0)) out.push('monsters in the dark era');
   if (b.era.grace >= 0 && !b.era.dark) out.push('a grace in the light');
-  if (b.era.grace === 0 && !world.over) out.push('the grace is over and the machine still stands');
+  if ((b.era.grace === 0 || (b.era.dark && b.era.credit <= 0)) && !world.over) out.push('the grace is over and the machine still stands');
+  if (!b.era.dark && b.era.credit !== 0) out.push(`${b.era.credit} ticks of credit in the light`);
   if (!(b.signal > 0) || b.adjust < cfg.raids.adjust.min || b.adjust > cfg.raids.adjust.max) out.push(`signal ${b.signal}, adjustment ${b.adjust}`);
   return out;
 }
@@ -332,6 +333,8 @@ export interface BattleMark {
   colonyTick: number;
   records: number;
   loads: Record<string, number>;
+  /** What is left for standing in this dark era; -1 in the light. */
+  credit: number;
 }
 
 /** What the next tick is compared with (`checkBattleStep`). */
@@ -349,6 +352,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     phase: b.travel.phase,
     colonyTick: world.clock.colonyTick,
     records: b.records.length,
+    credit: b.era.dark ? b.era.credit : -1,
     loads: tileLoads(b, config.battle),
     buildings: JSON.stringify([Object.keys(base), Object.keys(mount), b.objects.map((o) => [o.id, o.tile, o.turned])]),
   };
@@ -371,6 +375,9 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   if (!b) return [];
   const after = markBattle(b, world, config);
   const out = checkHeaps(before.loads, world, config);
+  // Standing in the dark uses the credit up tick by tick; nothing gives any back.
+  if (before.credit >= 0 && after.credit >= 0 && (after.credit > before.credit || after.credit < before.credit - 1)) out.push(`the credit went from ${before.credit} to ${after.credit}`);
+  if (after.phase === 'moving' && before.phase === 'moving' && before.credit >= 0 && after.credit >= 0 && after.credit !== before.credit) out.push('driving used the credit');
   if (before.raid && after.raid) {
     const { monsters, raids, work } = config.battle;
     const blow = monsters[raids.monster];

@@ -182,7 +182,7 @@ for (const id of ['mortar', 'drill', 'smelter', 'materialRack', 'demolish', 'rep
   await wait(120);
   await wordsWhole(`explanation of ${id}`);
 }
-expect((await text('#tip')).includes('수리할 것이 없습니다'), 'with nothing broken, repair all says so');
+expect((await text('#tip')).includes('망가진 것이 없습니다'), 'with nothing broken, repair all says so');
 for (const what of ['signal', 'power', 'item.shale', 'fuel']) {
   const box = await page.locator(`[data-ask="${what}"]`).boundingBox();
   await page.mouse.move(box.x + 12, box.y + box.height / 2);
@@ -238,12 +238,38 @@ expect((await find('collector')).limit === 200, 'the stock limit for stone chang
 await clear('with a panel open');
 await page.keyboard.press('Escape');
 
-// An otter goes where it is sent.
+// A click on an otter tells about it. Only an armed one goes where it is sent.
+const order = async () => (await battle()).otters[0].order;
 await press('#crew .card >> nth=0');
-expect((await page.locator('#crew .card.picked').count()) === 1, 'a card picks its otter');
+expect((await page.locator('#crew .card.picked').count()) === 1 && (await text('#info')).includes('모리'), 'a card opens the panel of its otter');
+await shot('18-otter');
+await wordsWhole('otter panel');
 await clickTile(5, 7);
-await until('the otter is on its way', (x) => x.state.battle.otters[0].order >= 0, 3);
+await wait(300);
+expect((await order()) === -1, 'an otter that is not armed is not sent about');
 await page.keyboard.press('Escape');
+await press('#crew .card >> nth=0');
+await press('#info [data-send*="otter.arm"]');
+await wait(200);
+await wordsWhole('armed otter panel');
+await clickTile(5, 7);
+await until('the armed otter is on its way', (x) => x.state.battle.otters[0].order >= 0, 3);
+await shot('19-armed-otter');
+await press('#info [data-send*="otter.arm"]');
+await page.keyboard.press('Escape');
+
+// Things are moved from their panel: click the thing, "move", then the place.
+expect((await page.locator('#work [data-id="move"]').count()) === 0, 'moving is no tool in the bar');
+await clickTile(rack.x, rack.y);
+await wait(150);
+expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#info [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
+await shot('20-rack-panel');
+await wordsWhole('rack panel with its actions');
+await press('#info [data-move]');
+await clickTile(2, 6);
+expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
+await clickTile(2, 6, 'right');
+expect((await battle()).jobs.length === 0, 'the right button calls it off');
 
 // A smelter is planned with the mouse, built, loaded, and gives steel.
 await press('#work [data-id="smelter"]');
@@ -372,6 +398,20 @@ if ((await battle()).leverDown) {
   await press('#lever');
 }
 expect(!(await battle()).leverDown, 'the lever is up again');
+// "Repair all" says what is under way instead of "something is here".
+const deck = await battle();
+const across = (await world()).state.map.width;
+await debug({ type: 'debug.wreck', tile: (deck.deck.y + 4) * across + deck.deck.x });
+await debug({ type: 'debug.wreck', tile: (deck.deck.y + 5) * across + deck.deck.x });
+await wait(300);
+await press('#work [data-id="repairAll"]');
+await wait(200);
+await press('#work [data-id="repairAll"]');
+await wait(150);
+expect(/이미 모두 수리 중|재료가 모자랍니다/.test(await text('#say')), `repair all twice gives the reason (${await text('#say')})`);
+expect(/남은 수리 \d+/.test(await text('#work [data-id="repairAll"]')), 'its button counts the open repairs');
+await shot('21-repair-all');
+await wordsWhole('repair all');
 if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await press('#work [data-id="repairAll"]');
 await playOn('repairs done or waiting', (x) => x.state.battle.jobs.length === 0, 30);
 
@@ -420,7 +460,7 @@ expect((await battle()).leverDown, 'pulling the lever on the move anchors first'
 // ---------------------------------------------------------------- the dark era, with fuel enough this time
 await open('#startLast');
 await debug({ type: 'debug.goods', item: 'shale', amount: 150 });
-const urgent = () => page.locator('#drive.urgent').count();
+const urgent = async () => ((await page.isVisible('#banner')) ? 1 : 0);
 /** Plays to the two-hour warning before the dark. */
 const toWarning = async () => {
   for (const end = Date.now() + 150000; Date.now() < end && !(await urgent()); await wait(60)) {
@@ -435,7 +475,7 @@ const toWarning = async () => {
   expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the warning sets normal speed');
 };
 await toWarning();
-expect((await text('#banner')).includes('암흑기입니다') && !(await text('#say')).includes('암흑기입니다'), 'one line says that the dark is coming');
+expect((await text('#banner')).includes('지금 출발하세요') && !(await text('#say')).includes('암흑기입니다'), 'with fuel enough one line says to leave');
 await wait(500);
 await shot('10-warning');
 await clear('the warning');
@@ -447,6 +487,7 @@ await until('the dark', (x) => x.state.battle.era.dark, 30);
 expect(!(await paused()), 'no pause when the machine is on its way');
 await speed(1);
 await wait(4000);
+expect((await text('#eraCredit')).includes('30초'), 'in the dark the line shows what is left for stops');
 await shot('11-dark-era');
 await clear('the dark era');
 await wordsWhole('the dark era');
@@ -456,7 +497,10 @@ const { state } = await until('the grace runs', (x) => x.state.battle.era.grace 
 expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the grace sets normal speed');
 const said = Number(/(\d+)초 안에 출발/.exec(await text('#banner'))?.[1]);
 expect(said > 0 && said <= Math.ceil(state.battle.era.grace / 30) - 5, `standing still in the dark warns with the seconds left to depart (${said})`);
+expect(/이번 멈춤 \d+초 · 전체 여유 \d+초/.test(await text('#eraCredit')), 'both limits show while it stands');
 await shot('12-grace');
+await wordsWhole('the grace');
+await clear('the grace');
 await press('#drive');
 await until('moving again', (x) => x.state.battle.travel.phase === 'moving' && x.state.battle.era.grace < 0, 15);
 w = await playOn('the light', (x) => x.state.battle.era.survived > 0, 200);
@@ -495,7 +539,25 @@ await press('#saveNow');
 await press('#options');
 const ownSave = await kept();
 const savedTick = JSON.parse(ownSave).log.endTick;
+// Enough for the dark, but not for leaving two hours before it.
+const fuelAboard = (await text('#goods [data-item="shale"]')) * 1;
+await debug({ type: 'device.make', object: (await find('drill')).id, item: 'ore' });
+await debug({ type: 'debug.goods', item: 'shale', amount: 490 - fuelAboard });
 await toWarning();
+expect(/지금 떠나면 연료가 모자랍니다\. \d+초 뒤에/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `it does not say to leave while that wastes fuel (${await text('#banner')})`);
+await shot('22-wait');
+await clear('the wait');
+await wordsWhole('the wait');
+await press('#drive');
+await until('the machine drives too early', (x) => x.state.battle.travel.phase === 'moving', 12);
+await wait(200);
+expect((await text('#banner')).includes('정박했다가'), 'on the way too early it says to anchor again');
+await shot('23-anchor-again');
+await wordsWhole('anchor again');
+await press('#drive');
+await until('it is time', (x) => x.state.battle.travel.phase === 'anchored', 12);
+for (const end = Date.now() + 40000; Date.now() < end && !(await page.locator('#drive.urgent').count()); ) await wait(100);
+expect((await text('#banner')).includes('지금 출발하세요'), 'then it says to leave');
 await speed(12);
 await until('the automatic pause', (x) => x.state.battle.era.dark, 30);
 await wait(300);
