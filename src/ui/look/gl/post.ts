@@ -181,10 +181,13 @@ export class Post {
 
   /**
    * Draws a scene once with everything in it switched on, where nobody sees it: the graphics card builds its shaders at
-   * the first use, and that takes long enough to be felt.
+   * the first use, and that takes long enough to be felt. A few pixels are enough for that.
    */
   prepare(scene: THREE.Scene = this.scene): void {
-    if (!this.picture) return;
+    const { picture } = this;
+    if (!picture) return;
+    const comp = (this.comp ??= target(this.w, this.h));
+    for (const t of [picture, comp]) t.viewport.set(0, 0, 8, 8);
     const hidden: THREE.Object3D[] = [];
     scene.traverse((o) => {
       if (o.visible || (o as THREE.Light).isLight) return;
@@ -192,10 +195,11 @@ export class Post {
       hidden.push(o);
     });
     if (scene === this.scene) {
-      this.renderer.setRenderTarget(this.picture);
+      this.renderer.setRenderTarget(picture);
       this.renderer.render(scene, this.camera);
-    } else this.lay(scene, this.picture, 0.5);
+    } else this.lay(scene, picture, 0.5);
     for (const o of hidden) o.visible = false;
+    for (const t of [picture, comp]) t.viewport.set(0, 0, this.w, this.h);
     this.renderer.setRenderTarget(null);
   }
 
