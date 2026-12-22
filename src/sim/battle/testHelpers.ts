@@ -1,9 +1,11 @@
 /** Helpers for the battle tests. Not game code. */
-import { battleConfig, type BattleConfig, type GameConfig } from '../../config';
+import { battleConfig, type BattleConfig, type GameConfig, type StartDef } from '../../config';
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
-import { checkBattle, checkBattleStep, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
+import { StuckWatch, checkBattle, checkBattleStep, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
+import { makeObject } from './jobs';
+import { amountOf, change, total } from './goods';
 import { makeMonster } from './monsters';
 import type { BattleState, Monster } from './types';
 
@@ -26,18 +28,45 @@ export interface Bench {
   seconds(s: number): number;
 }
 
+/** The beginning with a turret on every corner and no door in the outer walls: the same from all sides. */
+export const CORNERS: StartDef = {
+  ...battleConfig.battle.start,
+  doors: [],
+  turrets: [[0, 0], [8, 0], [0, 8], [8, 8]].map(([x, y]) => ({ def: 'turret', x: x as number, y: y as number })),
+  // Its own places, so that the start can change without a test in the way.
+  objects: [
+    { def: 'heart', x: 3, y: 3, turned: false },
+    { def: 'firingStep', x: 4, y: 1, turned: false },
+    { def: 'firingStep', x: 7, y: 4, turned: false },
+    { def: 'firingStep', x: 5, y: 7, turned: false },
+    { def: 'firingStep', x: 1, y: 4, turned: false },
+    { def: 'gearRack', x: 1, y: 7, turned: false },
+    { def: 'bed', x: 2, y: 2, turned: true },
+    { def: 'bed', x: 4, y: 2, turned: true },
+    { def: 'bed', x: 2, y: 3, turned: false },
+    { def: 'drill', x: 6, y: 4, turned: false },
+    { def: 'collector', x: 7, y: 7, turned: false },
+    { def: 'materialRack', x: 6, y: 1, turned: false },
+    { def: 'materialRack', x: 7, y: 1, turned: false },
+    { def: 'materialRack', x: 7, y: 2, turned: false },
+  ],
+};
+
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
-  const config: GameConfig = { ...battleConfig, battle: { ...battleConfig.battle, ...over } };
+  // Raids come only when a test calls them.
+  const quiet = { ...battleConfig.battle, start: CORNERS, raids: { ...battleConfig.battle.raids, on: false } };
+  const config: GameConfig = { ...battleConfig, battle: { ...quiet, ...over } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
   const b = world.state.battle;
   if (!b) throw new Error('no battle state');
+  const stuck = new StuckWatch(config);
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
-    const broken = [...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config)];
+    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {
-    const mark = markBattle(b, world);
+    const mark = markBattle(b, world, config);
     const r = sim.step(world, commands);
     if (r.rejected.length > 0) throw new Error(`rejected: ${r.rejected.map((x) => `${x.command.type} ${x.reason}`).join(', ')}`);
     guard(mark, r.events);
@@ -65,7 +94,7 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
     },
     until,
     reason: (command) => {
-      const mark = markBattle(b, world);
+      const mark = markBattle(b, world, config);
       const r = sim.step(world, [command]);
       guard(mark, r.events);
       return r.rejected[0]?.reason ?? null;
@@ -74,29 +103,66 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   };
 }
 
-/** The start without its racks, for tests that build all over the floor. */
+/** The start without its racks and devices, for tests that build all over the floor. */
 export const NO_RACKS: Partial<BattleConfig> = {
   start: {
-    ...battleConfig.battle.start,
-    objects: battleConfig.battle.start.objects.filter(({ def }) => {
+    ...CORNERS,
+    objects: CORNERS.objects.filter(({ def }) => {
       const o = battleConfig.battle.objects[def];
-      return o?.blocksMove || o?.firingStep;
+      return !o?.device && !o?.rackVolume;
     }),
+    goods: {},
   },
 };
 
 /** Puts a raid on the table with exactly the given monsters (deck coordinates), all awake. */
 export function stageRaid(t: Bench, spots: [number, number][], hp?: number): Monster[] {
-  t.step({ type: 'raid.call' });
+  t.step({ type: 'debug.raid', count: 1 });
   t.b.monsters.length = 0;
   for (const [x, y] of spots) {
-    const m = makeMonster(t.config, t.b.nextId++, t.config.battle.raids[0]!.monster, t.b.deck.x + x, t.b.deck.y + y);
+    const m = makeMonster(t.config, t.b.nextId++, t.config.battle.raids.monster, t.b.deck.x + x, t.b.deck.y + y);
     if (hp !== undefined) m.hp = hp;
     t.b.monsters.push(m);
   }
-  t.b.records[0]!.count = spots.length;
+  t.b.records.at(-1)!.count = spots.length;
   t.sim.dropDerived(t.world);
   return t.b.monsters.slice();
+}
+
+/** Puts goods straight into a place of the state (a deck tile, or an object), and into the books. */
+export function give(t: Bench, where: { tile: number } | { object: number }, item: string, amount: number): void {
+  const goods = 'tile' in where ? (t.b.stock[String(where.tile)] ??= {}) : t.b.objects.find((o) => o.id === where.object)!.holds;
+  change(goods, item, amount);
+  change(t.b.made, item, amount);
+}
+
+/** Stone and steel for whatever a test builds. */
+export function supplies(t: Bench): void {
+  t.step({ type: 'debug.goods', item: 'stone', amount: 75 }, { type: 'debug.goods', item: 'steel', amount: 75 });
+}
+
+/** Pieces of an item on the machine. */
+export function have(t: Bench, item: string): number {
+  return total(t.b, item);
+}
+
+/** Puts a finished object on the deck. */
+export function putObject(t: Bench, def: string, x: number, y: number, turned = false): number {
+  const id = t.b.nextId++;
+  t.b.objects.push(makeObject(t.config.battle, id, def, t.at(x, y), turned));
+  t.b.objectsRev++;
+  return id;
+}
+
+/** Fuel in the generator. */
+export function store(t: Bench): number {
+  return amountOf(t.b.objects.find((o) => t.config.battle.objects[o.def]!.fuelStore)!.holds, t.config.battle.fuel.item);
+}
+
+/** Sets the calendar so that it is this hour now (0 = midnight before day 1). */
+export function setHour(t: Bench, hour: number): void {
+  const perHour = t.config.battle.time.hourSeconds * t.config.tickRate;
+  t.b.startTick = Math.round(hour * perHour) - t.world.clock.colonyTick;
 }
 
 /** Takes every turret and otter out of the fight, so monsters can work undisturbed. */

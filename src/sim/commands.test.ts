@@ -117,18 +117,24 @@ describe('battle commands', () => {
 
   /** Every battle command once, well formed. */
   const PLAIN: GameCommand[] = [
-    { type: 'raid.call' },
+    { type: 'debug.raid', count: 0 },
+    { type: 'debug.goods', item: 'steel', amount: 1 },
+    { type: 'travel.set', moving: true },
+    { type: 'otter.arm', otter: 1, on: true },
+    { type: 'device.make', object: 1, item: 'ore' },
+    { type: 'rack.accept', tile: 0, item: 'ore', on: false },
+    { type: 'device.limit', object: 1, amount: 5 },
+    { type: 'fuel.fill', on: true },
     { type: 'lever.set', down: true },
     { type: 'otter.move', otter: 1, tile: 0 },
     { type: 'crew.stance', stance: 'inside' },
-    { type: 'build.place', def: 'wall', tile: 0 },
+    { type: 'build.place', def: 'wall', tile: 0, turned: false },
     { type: 'mount.move', from: 0, to: 1 },
     { type: 'object.move', object: 1, tile: 0, turned: false },
     { type: 'demolish.order', tile: 0 },
     { type: 'repair.order', tile: 0 },
     { type: 'repair.all' },
     { type: 'job.cancel', job: 1 },
-    { type: 'generator.upgrade' },
   ];
 
   it.each(PLAIN.map((c) => [c.type, c] as const))('%s needs a battle', (_type, command) => {
@@ -143,13 +149,13 @@ describe('battle commands', () => {
       for (const field of Object.keys(command)) {
         if (field === 'type') continue;
         for (const value of BROKEN) {
-          if (field === 'def' && value === 'x') continue; // a string is well formed there, just unknown
+          if ((field === 'def' || field === 'item') && value === 'x') continue; // a string is well formed there, just unknown
           const world = battle.createWorld(3);
-          const before = hashWorld(world);
+          const untouched = battle.createWorld(3);
+          battle.step(untouched, []);
           const { rejected } = battle.step(world, [{ ...command, [field]: value } as GameCommand]);
           expect([field, value, rejected[0]?.reason]).toEqual([field, value, 'badPayload']);
-          world.clock = battle.createWorld(3).clock;
-          expect(hashWorld(world)).toBe(before);
+          expect(hashWorld(world)).toBe(hashWorld(untouched));
         }
       }
     },

@@ -1,0 +1,382 @@
+/** Driving, the calendar, when raids come and how large, and the dark era. Expected values come from the config. */
+import { describe, expect, it } from 'vitest';
+import { battleConfig, type BattleConfig, type GameConfig } from '../../config';
+import { bindRng } from '../../core/rng';
+import { readBattle } from './battle';
+import { dayTicks, hourTicks, skyAt } from './calendar';
+import { nextAlarm, signalGain } from './raid';
+import { CORNERS, bench, disarm, eventsOf, setHour, stageRaid, store, type Bench } from './testHelpers';
+import { onGround } from './travel';
+
+const B = battleConfig.battle;
+const HOUR = hourTicks(battleConfig);
+const DAY = dayTicks(battleConfig);
+const DARK = B.era.lightDays * B.time.hoursPerDay;
+const LIGHT = DARK + B.era.darkDays * B.time.hoursPerDay;
+const RAIDS: Partial<BattleConfig> = { raids: B.raids };
+
+const drive = (t: Bench): void => {
+  t.step({ type: 'travel.set', moving: true });
+  t.until(() => t.b.travel.phase === 'moving', t.seconds(B.travel.foldSeconds) + 2);
+};
+/** A bench just before an hour of the calendar, with enough fuel to drive. */
+const at = (hour: number, over: Partial<BattleConfig> = {}): Bench => {
+  const t = bench(1, { start: { ...CORNERS, fuel: B.fuel.capacity }, ...over });
+  setHour(t, hour);
+  return t;
+};
+
+describe('decided numbers (docs/DECISIONS.md)', () => {
+  it('are pinned here and nowhere else', () => {
+    expect([B.travel.speed, B.travel.foldSeconds, B.travel.lowerSeconds, B.era.graceSeconds]).toEqual([1.5, 5, 5, 15]);
+    expect([B.era.lightDays, B.era.darkDays, B.era.warningHours, B.era.noticeHours]).toEqual([8, 2, 2, 24]);
+    expect(B.raids).toMatchObject({ gapDays: { from: 1, to: 3 }, quietHours: 12, chance: 0.15, signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1 } });
+    expect(B.raids.adjust).toEqual({ stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 });
+    expect([B.start.signal, B.start.fuel, B.start.goods, B.otter.movingHitShare]).toEqual([30, 100, { stone: 60, steel: 60 }, 0.5]);
+  });
+});
+
+describe('driving', () => {
+  it('folds, drives and lowers in the decided times; the ground passes at the decided speed', () => {
+    const t = bench();
+    const events = t.step({ type: 'travel.set', moving: true });
+    events.push(...t.until(() => t.b.travel.phase === 'moving', t.seconds(10)));
+    const [folding, moving] = eventsOf(events, 'travel.changed');
+    expect([folding!.phase, moving!.phase]).toEqual(['folding', 'moving']);
+    expect(moving!.tick - folding!.tick).toBe(t.seconds(B.travel.foldSeconds) - 1);
+    const from = t.b.travel.gone;
+    t.run(t.seconds(10));
+    expect((t.b.travel.gone - from) / 1000).toBeCloseTo(10 * B.travel.speed, 6);
+    expect(t.reason({ type: 'travel.set', moving: true })).toBe('unchanged');
+    t.step({ type: 'travel.set', moving: false });
+    t.run(t.seconds(B.travel.lowerSeconds));
+    expect(t.b.travel.phase).toBe('anchored');
+  });
+
+  it('a change of mind takes back only the time already spent', () => {
+    const t = bench();
+    t.step({ type: 'travel.set', moving: true });
+    t.run(t.seconds(1) - 1);
+    t.step({ type: 'travel.set', moving: false });
+    t.run(t.seconds(1) + 1);
+    expect(t.b.travel).toEqual({ phase: 'anchored', left: 0, gone: 0 });
+  });
+
+  it('needs fuel and a raised lever; an empty store lowers the anchor', () => {
+    const dry = bench(1, { start: { ...CORNERS, fuel: 0 } });
+    expect(dry.reason({ type: 'travel.set', moving: true })).toBe('noFuel');
+    const t = bench(1, { start: { ...CORNERS, fuel: 1, goods: {} } });
+    drive(t);
+    const events = t.until(() => t.b.travel.phase === 'anchored', HOUR);
+    expect(eventsOf(events, 'fuel.empty')).toHaveLength(1);
+    expect(t.b.used).toEqual({ shale: 1 });
+    expect(store(t)).toBe(0);
+    stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
+    t.step({ type: 'lever.set', down: true });
+    expect(t.reason({ type: 'travel.set', moving: true })).toBe('leverDown');
+  });
+
+  it('the ground is the same wherever it is seen from: what lies ahead arrives tile by tile', () => {
+    const t = bench(7);
+    drive(t);
+    const rock = (): number[] => {
+      const d = readBattle(t.sim, t.world)!.d;
+      return [...d.rock.keys()].filter((i) => d.rock[i] === 1);
+    };
+    const before = new Set(rock());
+    const gone = Math.floor(t.b.travel.gone / 1000);
+    t.until(() => Math.floor(t.b.travel.gone / 1000) === gone + 5, t.seconds(5));
+    const { width } = t.world.state.map;
+    const after = new Set(rock());
+    for (const i of before) if (i % width >= 5) expect(after.has(i - 5)).toBe(true);
+    t.sim.dropDerived(t.world);
+    expect(new Set(rock())).toEqual(after);
+  });
+
+  it('pulling the lever anchors first; the turrets fire once the anchor holds', () => {
+    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    drive(t);
+    stageRaid(t, [[4, -3]], 1e6);
+    const pulled = t.world.clock.tick;
+    const events = [...t.step({ type: 'lever.set', down: true }), ...t.run(t.seconds(B.travel.lowerSeconds + 2))];
+    const first = eventsOf(events, 'shot').find((e) => e.weapon === 'turret')!;
+    expect(first.tick - pulled).toBeGreaterThanOrEqual(t.seconds(B.travel.lowerSeconds) - 1);
+    expect(t.b.travel.phase).toBe('anchored');
+    expect(t.world.clock.frozen).toBe(true);
+  });
+});
+
+describe('a chase', () => {
+  it('monsters catch the running machine from every side, hold on and are dragged along', () => {
+    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    disarm(t);
+    drive(t);
+    const all = stageRaid(t, [[4, -20], [4, 28], [-20, 4], [28, 4]], 1e6);
+    t.until(() => all.every((m) => m.role === 'strike'), t.seconds(25));
+    const where = all.map((m) => [m.x, m.y]);
+    const gone = t.b.travel.gone;
+    const hits = eventsOf(t.run(t.seconds(5)), 'wall.struck');
+    expect(t.b.travel.gone).toBeGreaterThan(gone);
+    expect(all.map((m) => [m.x, m.y])).toEqual(where);
+    expect(hits.length).toBeGreaterThanOrEqual(4 * 4);
+  });
+
+  it('whoever is on its feet outside falls behind by what the machine drives', () => {
+    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    drive(t);
+    const [m] = stageRaid(t, [[4, -30]], 1e6);
+    m!.wake = 1e9;
+    const { x } = m!;
+    const gone = Math.floor(t.b.travel.gone / 1000);
+    expect(onGround(readBattle(t.sim, t.world)!, m!)).toBe(true);
+    t.run(t.seconds(10));
+    expect(x - m!.x).toBe(Math.floor(t.b.travel.gone / 1000) - gone);
+  });
+
+  it('otters mend at the pace of a raid, and through a breach monsters come in', () => {
+    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    disarm(t);
+    drive(t);
+    const [m] = stageRaid(t, [[4, -1]], 1e6);
+    t.until(() => m!.role === 'strike', t.seconds(3));
+    const tile = String(t.at(0, 4));
+    t.b.damage[tile] = 200;
+    t.step({ type: 'repair.order', tile: Number(tile) });
+    t.until(() => t.b.damage[tile]! < 200, t.seconds(10));
+    const before = t.b.damage[tile]!;
+    t.run(t.config.tickRate);
+    const shard = B.monsters.shard!;
+    expect(before - t.b.damage[tile]!).toBeCloseTo((shard.wallDamage / shard.strikeSeconds) * B.work.repairRatio, 6);
+    t.step({ type: 'debug.wreck', tile: t.at(m!.x - t.b.deck.x, 0) });
+    t.until(() => m!.inside, t.seconds(2));
+    t.until(() => m!.role === 'otter', t.seconds(20));
+  });
+
+  it('from the running machine, monsters that do not move with it are hit half as often', () => {
+    const rate = (attached: boolean): number => {
+      const t = bench(1, { rocks: { ...B.rocks, chance: 0 }, era: { ...B.era, on: false }, start: { ...CORNERS, fuel: B.fuel.capacity }, monsters: { shard: { ...B.monsters.shard!, wallDamage: 1e-3 } } });
+      disarm(t);
+      for (const o of t.b.otters) t.step({ type: 'otter.arm', otter: o.id, on: true });
+      t.run(t.seconds(12));
+      drive(t);
+      const spots: [number, number][] = [[4, -1], [9, 4], [5, 9], [-1, 4]];
+      const list = stageRaid(t, spots, 1e6);
+      const events: ReturnType<Bench['run']> = [];
+      for (let i = 0; i < t.seconds(600); i++) {
+        for (const [k, m] of list.entries()) {
+          if (attached) continue;
+          // Kept on its feet two tiles from the wall.
+          m.wake = 1e9;
+          const [x, y] = spots[k]!;
+          m.x = m.toX = t.b.deck.x + x;
+          m.y = m.toY = t.b.deck.y + y;
+        }
+        events.push(...t.step());
+      }
+      const shots = eventsOf(events, 'shot');
+      expect(shots.length).toBeGreaterThan(300);
+      return shots.filter((e) => e.hit).length / shots.length;
+    };
+    const chance = B.weapons.otterGun!.hitChance;
+    expect(Math.abs(rate(true) - chance)).toBeLessThan(0.06);
+    expect(Math.abs(rate(false) - chance * B.otter.movingHitShare)).toBeLessThan(0.06);
+  }, 60_000);
+});
+
+describe('when raids come', () => {
+  it('the first on day 2, then one to three days apart, never in the quiet time', () => {
+    const gaps: number[] = [];
+    for (let seed = 1; seed <= 40; seed++) {
+      const t = bench(seed, RAIDS);
+      expect(skyAt(battleConfig, t.b.nextRaid).day).toBe(2);
+      const rng = bindRng({}, seed, 'test');
+      let now = t.b.nextRaid;
+      for (let k = 0; k < 20; k++) {
+        const next = nextAlarm(battleConfig, rng, now);
+        const sky = skyAt(battleConfig, next);
+        expect(sky.quiet).toBe(false);
+        expect(sky.dark).toBe(false);
+        const free = skyAt(battleConfig, now + 3 * DAY);
+        if (!free.quiet && !free.dark && free.day < B.era.lightDays) gaps.push(next - now);
+        now = next;
+      }
+    }
+    for (const gap of gaps) {
+      expect(gap).toBeGreaterThanOrEqual(B.raids.gapDays.from * DAY);
+      expect(gap).toBeLessThanOrEqual(B.raids.gapDays.to * DAY);
+    }
+    const mean = gaps.reduce((sum, x) => sum + x, 0) / gaps.length / DAY;
+    expect(mean).toBeGreaterThan(1.8);
+    expect(mean).toBeLessThan(2.2);
+  });
+
+  it('quiet time runs from the warning to twelve hours after the light, and not before the first dark era', () => {
+    const quiet = (hour: number): boolean => skyAt(battleConfig, hour * HOUR).quiet;
+    expect([quiet(1), quiet(DARK - B.era.warningHours - 0.1), quiet(DARK - B.era.warningHours)]).toEqual([false, false, true]);
+    expect([quiet(LIGHT - 1), quiet(LIGHT + B.raids.quietHours - 0.1), quiet(LIGHT + B.raids.quietHours)]).toEqual([true, true, false]);
+    const t = at(DARK - 1);
+    expect(t.reason({ type: 'debug.raid', count: 0 })).toBe('quietTime');
+  });
+
+  it('the signal gains what output, module and otters give and loses its share, a little every tick', () => {
+    const t = bench();
+    const gain = signalGain(t.config, t.b);
+    expect(gain).toBe(B.power.output / B.raids.signal.outputPer + B.raids.signal.perModule + B.raids.signal.perOtter * 3);
+    const { fades } = B.raids.signal;
+    const level = gain / fades;
+    t.run(12 * HOUR);
+    expect(t.b.signal).toBeCloseTo(level - (level - B.start.signal) * Math.exp(-fades / 2), 1);
+  });
+
+  it('brings as many monsters as the signal, the hidden adjustment and chance say', () => {
+    const sizes: number[] = [];
+    for (let seed = 1; seed <= 60; seed++) {
+      const t = bench(seed);
+      t.b.signal = 160;
+      t.b.adjust = 1.2;
+      t.step({ type: 'debug.raid', count: 0 });
+      sizes.push(t.b.monsters.length);
+    }
+    const middle = (160 / B.raids.signal.perMonster) * 1.2;
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(Math.floor(middle * (1 - B.raids.chance)));
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(Math.ceil(middle * (1 + B.raids.chance)));
+    expect(new Set(sizes).size).toBeGreaterThan(3);
+  });
+
+  it('the hidden adjustment follows how the base held out, within its limits', () => {
+    const { adjust } = B.raids;
+    const after = (from: number, spoil: (t: Bench) => void): number => {
+      const t = bench();
+      t.b.adjust = from;
+      t.step({ type: 'debug.raid', count: 1 });
+      spoil(t);
+      t.b.monsters.length = 0;
+      t.step();
+      return t.b.adjust;
+    };
+    expect(after(1, () => undefined)).toBe(adjust.stronger);
+    expect(after(1, (t) => t.step({ type: 'debug.wreck', tile: t.at(4, 0) }))).toBe(1);
+    expect(after(1, (t) => t.step({ type: 'debug.wreck', tile: t.at(0, 0) }))).toBe(adjust.weaker);
+    expect(after(adjust.max, () => undefined)).toBe(adjust.max);
+    expect(after(adjust.min, (t) => t.step({ type: 'debug.wreck', tile: t.at(0, 0) }))).toBe(adjust.min);
+  });
+
+  it('ordinary raids come by themselves', () => {
+    const t = bench(3, { ...RAIDS, start: { ...CORNERS, firstRaid: { from: 8, to: 9 } } });
+    const events = t.until(() => t.b.raid !== null, 3 * HOUR);
+    expect(eventsOf(events, 'raid.alarm')).toHaveLength(1);
+    t.b.monsters.length = 0;
+    t.step();
+    expect(t.b.nextRaid).toBeGreaterThanOrEqual(t.b.startTick + t.world.clock.colonyTick + B.raids.gapDays.from * DAY - 1);
+  });
+});
+
+describe('the dark era', () => {
+  it('warns two hours before, keeps everyone up and at work, and a day before if fuel is short', () => {
+    const t = at(DARK - B.era.noticeHours);
+    expect(eventsOf(t.step(), 'era.notice')).toHaveLength(1);
+    const rich = at(DARK - B.era.noticeHours, { start: { ...CORNERS, fuel: B.fuel.capacity, goods: { shale: 200 } } });
+    expect(eventsOf(rich.step(), 'era.notice')).toHaveLength(0);
+    setHour(t, DARK - B.era.warningHours);
+    expect(eventsOf(t.step(), 'era.warning')).toHaveLength(1);
+    t.run(HOUR);
+    expect(t.b.otters.some((o) => o.asleep)).toBe(false);
+    expect(t.b.otters.some((o) => o.device >= 0)).toBe(true);
+  });
+
+  it('takes every monster at once, inside too, and they do no more harm', () => {
+    const t = at(DARK - 1);
+    setHour(t, DARK - 3);
+    disarm(t);
+    const [, inside] = stageRaid(t, [[4, -1], [4, 6]], 1e6);
+    inside!.inside = true;
+    t.run(20);
+    setHour(t, DARK);
+    const events = [...t.step(), ...t.run(t.seconds(4))];
+    expect(eventsOf(events, 'era.dark')[0]).toMatchObject({ standing: true });
+    expect(eventsOf(events, 'era.dark')[0]!.swallowed).toHaveLength(2);
+    expect(t.b.monsters).toEqual([]);
+    expect(t.b.raid).toBeNull();
+    expect(eventsOf(events.slice(1), 'wall.struck')).toEqual([]);
+    expect(eventsOf(events.slice(1), 'otter.struck')).toEqual([]);
+  });
+
+  it('swallows a machine that stands still for the grace, at the start or later', () => {
+    const t = at(DARK);
+    const from = t.world.clock.tick;
+    t.until(() => t.world.over !== null, t.seconds(B.era.graceSeconds) + 2);
+    expect(t.world.over).toEqual({ result: 'lose', reason: 'battle.lose.swallowed' });
+    expect(t.world.clock.tick - from).toBe(t.seconds(B.era.graceSeconds) + 1);
+
+    const late = at(DARK - 1);
+    drive(late);
+    setHour(late, DARK + 5);
+    late.run(t.seconds(30));
+    late.step({ type: 'travel.set', moving: false });
+    late.run(late.seconds(5));
+    expect(late.b.era.grace).toBeGreaterThan(0);
+    late.step({ type: 'travel.set', moving: true });
+    late.run(late.seconds(B.travel.foldSeconds) + 1);
+    expect(late.b.era.grace).toBe(-1);
+    late.step({ type: 'travel.set', moving: false });
+    late.until(() => late.world.over !== null, late.seconds(B.era.graceSeconds) + 2);
+  });
+
+  it('a machine out of fuel is swallowed too', () => {
+    const t = at(DARK - 1, { start: { ...CORNERS, fuel: 12, goods: {} } });
+    drive(t);
+    setHour(t, DARK);
+    const events = t.until(() => t.world.over !== null, 3 * HOUR);
+    expect(eventsOf(events, 'era.short')).toHaveLength(1);
+    expect(eventsOf(events, 'fuel.empty')).toHaveLength(1);
+  });
+
+  it('says that fuel is short once, and again only after there was clearly enough', () => {
+    const t = at(DARK - 1, { start: { ...CORNERS, fuel: B.fuel.capacity, goods: { shale: 100 } } });
+    drive(t);
+    setHour(t, DARK + 1);
+    const said = (steps: number): number => eventsOf(t.run(steps), 'era.short').length;
+    expect(said(60)).toBe(1);
+    const heart = t.b.objects.find((o) => o.def === 'heart')!;
+    const add = (pieces: number): void => {
+      heart.holds.shale = (heart.holds.shale ?? 0) + pieces;
+      t.b.made.shale = (t.b.made.shale ?? 0) + pieces;
+    };
+    // Just enough, then one piece short again: no second word.
+    const need = (LIGHT - DARK - 1) * B.fuel.perHour;
+    heart.holds.shale = 200;
+    t.b.used.shale = t.b.made.shale! - 200;
+    t.b.stock = {};
+    t.b.used.stone = t.b.made.stone!;
+    t.b.used.steel = t.b.made.steel!;
+    for (const o of t.b.otters) Object.assign(o, { carry: null, haul: null });
+    expect(said(5)).toBe(0);
+    t.config.battle.fuel.capacity = 1000;
+    add(need - 200 + 5);
+    expect(said(5)).toBe(0);
+    add(-10);
+    expect(said(5)).toBe(0);
+    add(10 + B.era.shortAgainHours * B.fuel.perHour);
+    expect(said(5)).toBe(0);
+    add(-10 - B.era.shortAgainHours * B.fuel.perHour);
+    expect(said(5)).toBe(1);
+  });
+
+  it('ends in the light: announced two hours before, counted, and the run goes on', () => {
+    const t = at(DARK + 1);
+    t.b.travel.phase = 'moving';
+    setHour(t, LIGHT - B.era.warningHours);
+    expect(eventsOf(t.step(), 'era.lightSoon')).toHaveLength(1);
+    setHour(t, LIGHT);
+    expect(eventsOf(t.step(), 'era.light')).toEqual([{ type: 'era.light', survived: 1, tick: t.world.clock.tick - 1 }]);
+    t.step({ type: 'travel.set', moving: false });
+    t.run(t.seconds(B.era.graceSeconds) * 2);
+    expect(t.world.over).toBeNull();
+    expect(t.b.era.survived).toBe(1);
+  });
+
+  it('never comes when it is switched off', () => {
+    const config: GameConfig = { ...battleConfig, battle: { ...B, era: { ...B.era, on: false } } };
+    expect(skyAt(config, DARK * HOUR).dark).toBe(false);
+  });
+});
