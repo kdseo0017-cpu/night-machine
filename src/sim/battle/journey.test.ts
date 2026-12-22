@@ -370,6 +370,34 @@ describe('the dark era', () => {
     }
   });
 
+  it('counts a half lowered anchor by the way it has to come back', () => {
+    const lower = B.travel.lowerSeconds;
+    // Seconds of lowering behind it, and seconds it may still stand.
+    for (const [down, stand] of [[1, 14], [1, 5], [2, 4], [3, 4.5], [1, 1.5], [lower + 1, 8]] as const) {
+      const scene = (): { t: Bench; left: () => number } => {
+        const t = at(DARK - 1);
+        drive(t);
+        setHour(t, DARK);
+        t.step();
+        t.step({ type: 'travel.set', moving: false });
+        t.run(t.seconds(down));
+        t.b.era.credit = t.seconds(stand);
+        return { t, left: () => departLeft(readBattle(t.sim, t.world)!) };
+      };
+      const first = scene().left();
+      expect(first).toBeGreaterThan(0);
+      // It is a true count: pressed in its last tick it saves the machine, one tick later it does not.
+      for (const late of [0, 1]) {
+        const { t, left } = scene();
+        t.run(first - 1 + late);
+        expect(left()).toBe(1 - late);
+        t.step({ type: 'travel.set', moving: true });
+        t.run(t.seconds(B.travel.foldSeconds) + 1);
+        expect([down, stand, t.world.over?.reason ?? t.b.travel.phase]).toEqual([down, stand, late ? 'battle.lose.swallowed' : 'moving']);
+      }
+    }
+  });
+
   it('one press on depart raises the lever that a raid left down, and folds the anchor', () => {
     const t = at(DARK - 3);
     const all = stageRaid(t, [[4, 40]], 1e6);
@@ -454,10 +482,10 @@ describe('the dark era', () => {
     const DRIVE = B.era.darkDays * 24;
     const fold = B.travel.foldSeconds / B.time.hourSeconds;
     /** A machine with so many hours of fuel, the store full and the rest in racks, and nobody digging more. */
-    const withFuel = (hours: number, hour: number): Bench => {
+    const withFuel = (hours: number, hour: number, digs = false): Bench => {
       const pieces = Math.round(hours * B.fuel.perHour);
       const store = Math.min(B.fuel.capacity, pieces);
-      const objects = CORNERS.objects.filter((o) => o.def !== 'drill');
+      const objects = CORNERS.objects.filter((o) => digs || o.def !== 'drill');
       const extra = [[1, 5], [2, 5], [2, 6], [3, 6]].map(([x, y]) => ({ def: 'materialRack', x: x!, y: y!, turned: false }));
       const t = at(hour, { start: { ...CORNERS, objects: [...objects, ...extra], fuel: store, goods: { shale: pieces - store } } });
       return t;
@@ -497,6 +525,39 @@ describe('the dark era', () => {
       t.until(() => t.b.era.survived > 0 || t.world.over !== null, (DRIVE + 3) * HOUR);
       expect(t.world.over).toBeNull();
     }, 60_000);
+
+    it('on the last day a machine that drives with too little is told to anchor and dig, and that saves it', () => {
+      const driving = (hours: number, hour: number, digs = false): Bench => {
+        const t = withFuel(hours, hour, digs);
+        drive(t);
+        return t;
+      };
+      const short = driving(37, DARK - 17);
+      expect(plan(short)).toMatchObject({ advice: 'anchorDig', needFor: 'driving' });
+      expect(plan(short).need).toBeCloseTo(DRIVE + 17, 0);
+      expect(plan(driving(DRIVE + 5, DARK - 17)).advice).toBe('anchor');
+      expect(plan(driving(DRIVE + 17.5, DARK - 17)).advice).toBeNull();
+      // Far from the dark nobody drives all the way there: the ordinary goal.
+      expect(plan(driving(16, DARK - B.era.noticeHours - 10))).toMatchObject({ need: fuelGoal(B), needFor: 'goal', advice: null });
+
+      const t = driving(DRIVE - 1, DARK - B.era.warningHours, true);
+      expect(plan(t).advice).toBe('anchorDig');
+      t.step({ type: 'travel.set', moving: false });
+      t.until(() => plan(t).advice === 'leave', B.era.warningHours * HOUR);
+      t.step({ type: 'travel.set', moving: true });
+      t.until(() => t.b.era.survived > 0 || t.world.over !== null, (DRIVE + 3) * HOUR);
+      expect(t.world.over).toBeNull();
+    }, 60_000);
+
+    it('after the last call it does not send the machine back to its anchor', () => {
+      const t = withFuel(DRIVE - 5, DARK - 0.7);
+      t.until(() => plan(t).advice === 'leave', HOUR);
+      t.step({ type: 'travel.set', moving: true });
+      while (!t.b.era.dark) {
+        expect(plan(t).advice).toBeNull();
+        t.step();
+      }
+    });
 
     it('with enough aboard it says to leave at once; with too little, to dig until shortly before', () => {
       const full = withFuel(fuelGoal(B) + 0.2, DARK - B.era.warningHours);
