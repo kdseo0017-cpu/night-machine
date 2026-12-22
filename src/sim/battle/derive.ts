@@ -9,7 +9,7 @@
 import type { BattleConfig, DeckObjectDef, GameConfig } from '../../config';
 import { blocksSight } from '../map/tiles';
 import type { MapState, TileIndex } from '../map/types';
-import { computeField, createField, type FlowField } from './field';
+import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
 import { eachRock } from './terrain';
 import type { BattleState, DeckObject, Monster } from './types';
@@ -60,9 +60,13 @@ export interface BattleDerived {
   /** Cost to the nearest place with room at an outer wall. */
   outField: FlowField;
   outStale: boolean;
+  /** How many free places the last search for places at the walls started from. */
+  outGoals: number;
   /** Cost to the nearest tile next to an otter. */
   inField: FlowField;
   inStale: boolean;
+  /** The same for free tiles beside otters. */
+  inGoals: number;
   /** For one-off distances (holes). */
   scratch: FlowField;
   /** Walking cost from the edge of the machine outward; made when the first raid needs it. */
@@ -136,8 +140,10 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     byId: new Map(),
     outField: createField(width, height),
     outStale: true,
+    outGoals: 0,
     inField: createField(width, height),
     inStale: true,
+    inGoals: 0,
     scratch: createField(width, height),
     hull: null,
     views: new Map(),
@@ -275,7 +281,7 @@ export function occupy(d: BattleDerived, tile: TileIndex, id: number): void {
 export function hullField(d: BattleDerived): FlowField {
   if (!d.hull) {
     d.hull = createField(d.width, d.height);
-    computeField(d.hull, { walk: d.outWalk, breakable: null, breakCost: 0, goals: d.outerPlaces.map((p) => p.tile), needs: null });
+    computeField(d.hull, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: d.outerPlaces.map((p) => p.tile), needs: null });
   }
   return d.hull;
 }

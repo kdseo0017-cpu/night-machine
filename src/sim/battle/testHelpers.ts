@@ -3,7 +3,7 @@ import { battleConfig, type BattleConfig, type GameConfig, type StartDef } from 
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
-import { StuckWatch, checkBattle, checkBattleStep, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
+import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
 import { amountOf, change, total } from './goods';
 import { makeMonster } from './monsters';
@@ -62,7 +62,7 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   if (!b) throw new Error('no battle state');
   const stuck = new StuckWatch(config);
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
-    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config)];
+    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkStrikes(events, config), ...checkPower(events, world, config)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {

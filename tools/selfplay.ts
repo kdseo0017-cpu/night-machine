@@ -3,6 +3,8 @@
  *   node dist/tools/selfplay.mjs [games=100] [bots=sensible,noShale,turrets,digger] [firstSeed=1] [start=beginning]
  *   Any argument `path=value` changes a number of the battle config for the run, e.g. raids.signal.perMonster=6.
  *   `all` instead of a list of bots runs every bot of tools/bots/battlebots.ts; start is `beginning` or `lastDay`.
+ *   With `days=25` the bots play on to that day, and the report says how many are alive at the end of each day.
+ *   Exits 1 when a raid got stuck or an otter or a monster stood idle in any game.
  *   node dist/tools/selfplay.mjs record <bot> <seed> <file.json> [start]
  *   writes one game as a record, to watch in the game ("Open record") or with tools/replay.ts.
  *
@@ -16,9 +18,13 @@ import { START_CONFIGS, type GameConfig, type StartId } from '../src/config';
 import { Recorder, hashWorld } from '../src/core';
 import { createGameSim } from '../src/sim';
 import { calendarTick, hourTicks, skyAt } from '../src/sim/battle/calendar';
+import { StuckWatch, checkFaults } from '../src/sim/battle/invariants';
 import { total } from '../src/sim/battle/goods';
 import type { RaidRecord } from '../src/sim/battle/types';
 import { BOTS, battleBot, type BotName } from './bots/battlebots';
+
+/** Play on to the end of this day; 0 = only through the first dark era. */
+const LAST_DAY = Number(process.argv.find((a) => a.startsWith('days='))?.slice(5) ?? 0);
 
 /** What was aboard when the warning came. */
 interface Warning {
@@ -43,6 +49,8 @@ interface Game {
   /** Hours the machine could still have run when the light came. */
   fuelLeft: number;
   records: RaidRecord[];
+  /** What the checks of every run found. */
+  faults: string[];
   seconds: number;
 }
 
@@ -55,10 +63,15 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   if (!b) throw new Error('no battle');
   const count = (def: string): number => Object.values(world.state.map.mount).filter((m) => m.def === def && !m.wrecked).length;
   let warning: Warning | null = null;
-  // Twelve days on the real clock are more than any game needs, raids included.
-  const limit = 12 * 24 * hourTicks(config);
-  while (!world.over && b.era.survived === 0 && world.clock.tick < limit) {
+  const day = config.battle.time.hoursPerDay * hourTicks(config);
+  // Raids stop the calendar, so the real clock may take a little longer.
+  const limit = Math.max(12, 1.5 * LAST_DAY) * day;
+  const over = (): boolean => (LAST_DAY > 0 ? calendarTick(b, world.clock) >= LAST_DAY * day : b.era.survived > 0);
+  const watch = new StuckWatch(config);
+  const faults = new Set<string>();
+  while (!world.over && !over() && world.clock.tick < limit) {
     const { events } = sim.step(world, act(world));
+    for (const fault of [...checkFaults(events), ...watch.check(world)]) faults.add(fault);
     if (!events.some((e) => e.type === 'era.warning')) continue;
     warning = {
       shale: total(b, 'shale'),
@@ -80,6 +93,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     spentSteel: b.used.steel ?? 0,
     fuelLeft: total(b, 'shale') / config.battle.fuel.perHour,
     records: b.records,
+    faults: [...faults],
     seconds: (performance.now() - from) / 1000,
   };
 }
@@ -98,6 +112,11 @@ function report(bot: BotName, games: Game[]): void {
   const why: Record<string, number> = {};
   for (const g of games) if (!g.survived) why[`${g.reason} on day ${g.day}`] = (why[`${g.reason} on day ${g.day}`] ?? 0) + 1;
   if (Object.keys(why).length > 0) console.log(`  lost               ${Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}: ${n}`).join(', ')}`);
+  if (LAST_DAY > 0) {
+    const alive = (day: number): number => games.filter((g) => !g.reason || g.day > day).length;
+    console.log(`  alive after day    ${Array.from({ length: LAST_DAY }, (_, i) => `${i + 1}: ${alive(i + 1)}`).join(', ')}`);
+  }
+  for (const g of games) for (const fault of g.faults) console.log(`  FAULT seed ${g.seed}: ${fault}`);
   const w = games.flatMap((g) => (g.warning ? [g.warning] : []));
   if (w.length > 0) {
     console.log(`  at the warning     ${w.length} games: shale ${spread(w.map((x) => x.shale))}, steel ${spread(w.map((x) => x.steel))}, turrets ${mean(w.map((x) => x.turrets)).toFixed(1)}, mortars ${mean(w.map((x) => x.mortars)).toFixed(1)}, drills ${mean(w.map((x) => x.drills)).toFixed(1)}, broken walls ${mean(w.map((x) => x.wrecks)).toFixed(1)}`);
@@ -116,7 +135,7 @@ function report(bot: BotName, games: Game[]): void {
 }
 
 const args = process.argv.slice(2).filter((a) => !a.includes('='));
-const changes = process.argv.slice(2).filter((a) => a.includes('='));
+const changes = process.argv.slice(2).filter((a) => a.includes('=') && !a.startsWith('days='));
 
 function configOf(start: string | undefined): GameConfig {
   const found = START_CONFIGS[(start ?? 'beginning') as StartId];
@@ -176,6 +195,7 @@ async function main(): Promise<void> {
     }),
   );
   if (done.length !== queue.length) throw new Error(`${queue.length - done.length} games did not finish`);
+  if (done.some((g) => g.faults.length > 0)) process.exitCode = 1;
   for (const bot of bots) report(bot, done.filter((g) => g.bot === bot).sort((a, b) => a.seed - b.seed));
 }
 

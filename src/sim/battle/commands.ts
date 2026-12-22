@@ -5,11 +5,10 @@ import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, orderRepairAll } from './jobs';
 import { interrupt, outfitFor, route } from './otters';
 import { otterFloor } from './placement';
-import { callRaid, setLever } from './raid';
+import { callRaid, orderTravel, setLever } from './raid';
 import { full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
-import { setTravel } from './travel';
 import { recheckHauls } from './jobs';
 import { inBounds } from '../map/tiles';
 
@@ -136,7 +135,7 @@ const MOST_MONSTERS = 500;
 export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'debug.raid': (ctx, cmd) => (!isInt(cmd.count) || cmd.count < 0 || cmd.count > MOST_MONSTERS ? BAD : inBattle(ctx, false, (g) => callRaid(g, cmd.count))),
   'debug.goods': (ctx, cmd) => (typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 1 ? BAD : inBattle(ctx, false, (g) => giveGoods(g, cmd.item, cmd.amount))),
-  'travel.set': (ctx, cmd) => (typeof cmd.moving !== 'boolean' ? BAD : inBattle(ctx, false, (g) => setTravel(g, cmd.moving))),
+  'travel.set': (ctx, cmd) => (typeof cmd.moving !== 'boolean' ? BAD : inBattle(ctx, false, (g) => orderTravel(g, cmd.moving))),
   'otter.arm': (ctx, cmd) => (!isInt(cmd.otter) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, false, (g) => armOtter(g, cmd.otter, cmd.on))),
   'device.make': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.item !== 'string' ? BAD : inBattle(ctx, false, (g) => chooseMake(g, cmd.object, cmd.item))),
   'device.limit': (ctx, cmd) => (!isInt(cmd.object) || !isInt(cmd.amount) || cmd.amount < 0 ? BAD : inBattle(ctx, false, (g) => setLimit(g, cmd.object, cmd.amount))),

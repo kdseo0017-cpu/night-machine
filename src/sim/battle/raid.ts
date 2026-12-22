@@ -11,12 +11,13 @@ import { at, halt, monsterDef, paceOf, record, ticks, type Battle } from './batt
 import { openHoles } from './breach';
 import { calendarTick, dayTicks, skyAt } from './calendar';
 import { FOUR, footprint, hullField, objectDef } from './derive';
+import { hasFuel } from './devices';
 import { covers, costAt } from './field';
-import { makeMonster } from './monsters';
+import { makeMonster, removeMonster } from './monsters';
 import { repairDents } from './jobs';
 import { interrupt, outfitFor, rethink } from './otters';
 import { otterFloor } from './placement';
-import { anchorNow } from './travel';
+import { anchorNow, setTravel } from './travel';
 import type { BattleState, Otter, RaidState } from './types';
 
 const OK: CommandResult = { ok: true };
@@ -120,7 +121,7 @@ function startRaid(g: Battle, count: number): boolean {
   const { b, cfg, config, ctx } = g;
   const kind = cfg.monsters[cfg.raids.monster] as MonsterDef;
   const index = b.records.length;
-  const raid: RaidState = { index, ...drawDirection(g), oldHoles: openHoles(g) };
+  const raid: RaidState = { index, ...drawDirection(g), oldHoles: openHoles(g), lively: g.tick };
   let tiles = startTiles(g, raid, kind.speed);
   for (let turn = 0; turn < 3 && tiles.length === 0; turn++) {
     [raid.dirX, raid.dirY] = [-raid.dirY, raid.dirX];
@@ -178,28 +179,58 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   return OK;
 }
 
-export function endRaidIfCleared(g: Battle): void {
-  if (g.b.raid && g.b.monsters.length === 0 && !g.ctx.world.over) endRaid(g);
+/**
+ * The player departs or anchors. With the lever still down after a raid, departing raises it in the same press; during a
+ * raid it does not (docs/design/raids-screen.md, 1.5.4).
+ */
+export function orderTravel(g: Battle, moving: boolean): CommandResult {
+  if (moving && g.b.leverDown && !g.b.raid && hasFuel(g)) setLever(g, false);
+  return setTravel(g, moving);
 }
 
-/** The hidden adjustment follows how the base held out. The screen never shows it [director]. */
-function adjustRaids(g: Battle): void {
+export function endRaidIfCleared(g: Battle): void {
+  if (g.b.raid && g.b.monsters.length === 0 && !g.ctx.world.over) endRaid(g, true);
+}
+
+/**
+ * Safety net: for a long time no monster has walked, struck, pushed or lost health. The raid ends, and the event is a
+ * fault that no test run may show. Monsters that are still to set out are not stuck.
+ */
+export function endStuckRaid(g: Battle): void {
+  const { b, cfg, config, ctx } = g;
+  if (!b.raid || b.monsters.length === 0 || ctx.world.over) return;
+  for (const m of b.monsters) {
+    const moved = !m.waiting && m.did === g.tick;
+    if (moved || g.tick + 1 < m.wake) b.raid.lively = g.tick;
+  }
+  if (g.tick - b.raid.lively < ticks(config, cfg.raids.stuckSeconds)) return;
+  const left = b.monsters.slice();
+  ctx.emit({ type: 'raid.stuck', raid: b.raid.index, monsters: left.map((m) => ({ id: m.id, x: m.x, y: m.y, role: m.role })) });
+  for (const m of left) removeMonster(g, m);
+  endRaid(g, false);
+}
+
+/**
+ * The hidden adjustment follows how the base held out; harder raids only after one whose last monster was killed. The
+ * screen never shows it [director].
+ */
+function adjustRaids(g: Battle, killed: boolean): void {
   const { adjust } = g.cfg.raids;
   const r = record(g);
   if (!r) return;
   const hurt = r.downed.length > 0 || r.turretsWrecked > 0;
-  const factor = hurt ? adjust.weaker : r.wallsWrecked === 0 ? adjust.stronger : 1;
+  const factor = hurt ? adjust.weaker : killed && r.wallsWrecked === 0 ? adjust.stronger : 1;
   g.b.adjust = Math.min(adjust.max, Math.max(adjust.min, g.b.adjust * factor));
 }
 
-/** The last monster is gone: the hidden adjustment moves, and the wounded are carried to bed. */
-export function endRaid(g: Battle): void {
+/** The last monster is gone, `killed` or not: the hidden adjustment moves, and the wounded are carried to bed. */
+export function endRaid(g: Battle, killed: boolean): void {
   const { b, cfg, config, ctx } = g;
   if (!b.raid) return;
   const { index } = b.raid;
   const r = record(g);
   if (r) r.clearTick = g.tick;
-  adjustRaids(g);
+  adjustRaids(g, killed);
   b.raid = null;
   b.places = [];
   b.shells = [];

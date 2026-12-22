@@ -4,6 +4,9 @@ import { battleConfig, type BattleConfig, type GameConfig } from '../../config';
 import { bindRng } from '../../core/rng';
 import { readBattle } from './battle';
 import { dayTicks, hourTicks, skyAt } from './calendar';
+import { departLeft } from './era';
+import { breakCost } from './monsters';
+import { STRAIGHT_STEP } from '../pathfinding/types';
 import { nextAlarm, signalGain } from './raid';
 import { CORNERS, bench, disarm, eventsOf, setHour, stageRaid, store, type Bench } from './testHelpers';
 import { onGround } from './travel';
@@ -271,6 +274,46 @@ describe('when raids come', () => {
   });
 });
 
+describe('monsters without anything to do', () => {
+  /** Steps without the watch of the bench: these runs show faults on purpose. */
+  const plain = (t: Bench, ticks: number) => Array.from({ length: ticks }, () => t.sim.step(t.world, []).events).flat();
+
+  it('choose again after a while', () => {
+    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    disarm(t);
+    const [m] = stageRaid(t, [[4, -3]], 1e6);
+    t.until(() => m!.role === 'strike', t.seconds(5));
+    // Something went wrong: its next strike never comes.
+    t.b.places[0]!.due = 1e9;
+    expect(eventsOf(t.run(t.seconds(B.raids.idleSeconds) - 2), 'wall.struck')).toEqual([]);
+    expect(eventsOf(t.run(t.seconds(2)), 'wall.struck').length).toBeGreaterThan(0);
+  });
+
+  it('a raid in which nothing happens any more ends, as a fault, and does not make the next one harder', () => {
+    const t = bench();
+    disarm(t);
+    const [m] = stageRaid(t, [[4, 40]], 1e6);
+    m!.pace = 0;
+    const events = plain(t, t.seconds(B.raids.stuckSeconds) + 1);
+    expect(eventsOf(events, 'raid.stuck')).toMatchObject([{ raid: 0, monsters: [{ id: m!.id }] }]);
+    expect(eventsOf(events, 'raid.cleared')).toHaveLength(1);
+    expect([t.b.raid, t.b.monsters, t.b.adjust]).toEqual([null, [], 1]);
+  });
+
+  it('a way through a wall costs the walk a monster could make while a full crowd breaks it, by the full health of that wall', () => {
+    const shard = B.monsters.shard!;
+    const { wall } = B.structures;
+    const thin = { ...B.structures, door: { ...B.structures.door!, hp: 300 } };
+    const t = bench(1, { structures: thin, start: { ...CORNERS, doors: [{ def: 'door', x: 4, y: 8 }] } });
+    stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
+    t.b.damage[String(t.at(0, 4))] = 100;
+    const tiles = (hp: number): number => 1 + (hp * shard.strikeSeconds * shard.speed) / (shard.wallDamage * B.push.cap);
+    const g = readBattle(t.sim, t.world)!;
+    expect(breakCost(g, t.at(0, 4)) / STRAIGHT_STEP).toBeCloseTo(tiles(wall!.hp), 6);
+    expect(breakCost(g, t.at(4, 8)) / STRAIGHT_STEP).toBeCloseTo(tiles(300), 6);
+  });
+});
+
 describe('the dark era', () => {
   it('warns two hours before, keeps everyone up and at work, and a day before if fuel is short', () => {
     const t = at(DARK - B.era.noticeHours);
@@ -299,6 +342,46 @@ describe('the dark era', () => {
     expect(t.b.raid).toBeNull();
     expect(eventsOf(events.slice(1), 'wall.struck')).toEqual([]);
     expect(eventsOf(events.slice(1), 'otter.struck')).toEqual([]);
+  });
+
+  it('taking a raid does not make the next one harder, but its losses still make it easier', () => {
+    for (const spoil of [false, true]) {
+      const t = at(DARK - 1);
+      setHour(t, DARK - 3);
+      disarm(t);
+      stageRaid(t, [[4, 40]], 1e6);
+      if (spoil) t.b.records.at(-1)!.turretsWrecked = 1;
+      setHour(t, DARK);
+      t.step();
+      expect(t.b.adjust).toBe(spoil ? B.raids.adjust.weaker : 1);
+    }
+  });
+
+  it('the last moment to depart is the one the screen counts down to', () => {
+    for (const late of [0, 1]) {
+      const t = at(DARK);
+      const left = (): number => departLeft(readBattle(t.sim, t.world)!);
+      t.step();
+      expect(left()).toBe(t.seconds(B.era.graceSeconds - B.travel.foldSeconds));
+      t.until(() => left() === 1 - late, t.seconds(B.era.graceSeconds));
+      t.step({ type: 'travel.set', moving: true });
+      t.run(t.seconds(B.travel.foldSeconds) + 1);
+      expect(t.world.over?.reason ?? t.b.travel.phase).toBe(late ? 'battle.lose.swallowed' : 'moving');
+    }
+  });
+
+  it('one press on depart raises the lever that a raid left down, and folds the anchor', () => {
+    const t = at(DARK - 3);
+    const all = stageRaid(t, [[4, 40]], 1e6);
+    all[0]!.wake = 1e9;
+    t.step({ type: 'lever.set', down: true });
+    expect(t.reason({ type: 'travel.set', moving: true })).toBe('leverDown');
+    setHour(t, DARK);
+    t.b.monsters.length = 0;
+    t.step();
+    expect([t.b.raid, t.b.leverDown]).toEqual([null, true]);
+    t.step({ type: 'travel.set', moving: true });
+    expect([t.b.leverDown, t.b.travel.phase]).toEqual([false, 'folding']);
   });
 
   it('swallows a machine that stands still for the grace, at the start or later', () => {

@@ -27,14 +27,14 @@ function turn(g: Battle, moving: boolean): void {
   else setPhase(g, 'lowering', travel.phase === 'folding' ? Math.max(1, Math.round((lower * (fold - travel.left)) / fold)) : lower);
 }
 
-export function isBound(g: Battle, moving: boolean): boolean {
-  const { phase } = g.b.travel;
+/** Does the machine drive, or is it about to (`moving`)? Or does it stand, or is about to? */
+export function isBound({ phase }: Travel, moving: boolean): boolean {
   return (phase === 'moving' || phase === 'folding') === moving;
 }
 
 /** The player departs or anchors. */
 export function setTravel(g: Battle, moving: boolean): CommandResult {
-  if (isBound(g, moving)) return no('unchanged');
+  if (isBound(g.b.travel, moving)) return no('unchanged');
   if (moving && g.b.leverDown) return no('leverDown');
   if (moving && !hasFuel(g)) return no('noFuel');
   turn(g, moving);
@@ -43,7 +43,7 @@ export function setTravel(g: Battle, moving: boolean): CommandResult {
 
 /** The machine is to stand: the lever went down, or the fuel ran out. */
 export function anchorNow(g: Battle): void {
-  if (isBound(g, true)) turn(g, false);
+  if (isBound(g.b.travel, true)) turn(g, false);
 }
 
 /** One tick of folding, driving or lowering, on the real clock. */

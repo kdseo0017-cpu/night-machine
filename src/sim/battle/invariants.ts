@@ -415,8 +415,10 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   return out;
 }
 
-/** Seconds after which an idle monster is reported. */
-const MONSTER_IDLE = 6;
+/** Faults that the game mends by itself, and that no test run may show. */
+export function checkFaults(events: readonly GameEvent[]): string[] {
+  return events.flatMap((e) => (e.type === 'raid.stuck' ? [`raid ${e.raid} got stuck with ${JSON.stringify(e.monsters)}`] : []));
+}
 
 /**
  * Nobody is stuck: an otter that has a job, a trip or a drill gets somewhere with it. Feed it every world in turn; it
@@ -445,13 +447,15 @@ export class StuckWatch {
       if (!last || last.mark !== mark || !busy) this.since.set(o.id, { tick: world.clock.colonyTick, mark });
       else if (world.clock.colonyTick - last.tick > this.limit * this.config.tickRate) out.push(`otter ${o.id} is stuck: ${mark}`);
     }
-    // A monster that has nothing to do has found something within a few seconds.
+    // A monster that has nothing to do chooses again after a while, and then has something a moment later.
+    const { idleSeconds } = this.config.battle.raids;
     for (const m of b.monsters) {
-      const idle = m.role === 'walk' && m.cost === 0 && world.clock.tick > m.wake;
+      // Late starters and those that stand by because every place is taken are not idle.
+      const idle = m.role === 'walk' && m.cost === 0 && (m.did > 0 || world.clock.tick > m.wake) && !(m.waiting && m.did === world.clock.tick - 1);
       const mark = idle ? `${m.x},${m.y}` : 'busy';
       const last = this.since.get(m.id);
       if (!last || last.mark !== mark || !idle) this.since.set(m.id, { tick: world.clock.tick, mark });
-      else if (world.clock.tick - last.tick > MONSTER_IDLE * this.config.tickRate) out.push(`monster ${m.id} has had nothing to do for ${MONSTER_IDLE} s at ${mark}`);
+      else if (world.clock.tick - last.tick > (idleSeconds + 1) * this.config.tickRate) out.push(`monster ${m.id} has had nothing to do for more than ${idleSeconds} s at ${mark}`);
     }
     return out;
   }

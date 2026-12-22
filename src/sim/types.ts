@@ -12,7 +12,7 @@
  * 2026-12-22: build 1 (src/sim/battle): goods and devices, raids by the base signal, driving, the dark era.
  */
 import type { BattleDerived } from './battle/derive';
-import type { BattleState, JobKind, Travel } from './battle/types';
+import type { BattleState, JobKind, MonsterRole, Travel } from './battle/types';
 import type { BuildingLayer, MapDerived, MapState, TileIndex } from './map/types';
 
 export type DriveMode = 'stop' | 'cruise' | 'flank';
@@ -154,6 +154,8 @@ export type GameEventBody =
   /** The first monster reached a wall. */
   | { type: 'raid.contact'; raid: number }
   | { type: 'raid.cleared'; raid: number }
+  /** A fault: nothing moved in this raid any more, and it was ended with these monsters left. */
+  | { type: 'raid.stuck'; raid: number; monsters: { id: number; x: number; y: number; role: MonsterRole }[] }
   | { type: 'lever.changed'; down: boolean }
   /** A line shot. `shooter` = the mount's tile, or the otter's id for the otters' gun. */
   | { type: 'shot'; weapon: string; shooter: number; fromX: number; fromY: number; target: number; x: number; y: number; hit: boolean }

@@ -5,7 +5,7 @@ import { runMonsters } from './monsters';
 import { runOtters } from './otters';
 import { burnFuel, runDevices, updateFuelMarks } from './devices';
 import { runEra } from './era';
-import { endRaidIfCleared, runRaidClock, runSignal } from './raid';
+import { endRaidIfCleared, endStuckRaid, runRaidClock, runSignal } from './raid';
 import { anchorNow, runTravel } from './travel';
 import { runDoors } from './wreck';
 
@@ -45,6 +45,7 @@ export const battleSystem: System = {
     landShells(g);
     runTurrets(g);
     runOtters(g);
+    endStuckRaid(g);
     endRaidIfCleared(g);
   },
 };

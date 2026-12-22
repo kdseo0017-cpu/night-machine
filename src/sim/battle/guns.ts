@@ -20,6 +20,7 @@ function squared(ax: number, ay: number, bx: number, by: number): number {
 
 function hurtMonster(g: Battle, m: Monster, damage: number, weapon: string): void {
   m.hp -= damage;
+  if (g.b.raid) g.b.raid.lively = g.tick;
   if (m.hp > 1e-9) return;
   const r = record(g);
   if (r) r.kills[weapon] = (r.kills[weapon] ?? 0) + 1;

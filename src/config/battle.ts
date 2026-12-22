@@ -219,6 +219,10 @@ export interface BattleConfig {
     adjust: { stronger: number; weaker: number; min: number; max: number };
     /** Chance adds or takes up to this share. */
     chance: number;
+    /** A monster that has done nothing for this long forgets what it was after and chooses again. */
+    idleSeconds: number;
+    /** No monster has done anything for this long: the raid is stuck. It ends, and that is a fault. */
+    stuckSeconds: number;
   };
   alarm: {
     /** Walking time from the alarm to the first contact. */
@@ -458,6 +462,8 @@ export const battleNumbers: BattleConfig = {
     signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1, perMonster: 5 /* [ops, for testing]: 8 on paper, 3.5 was tuned with the bots */ }, // [approved, for testing]
     adjust: { stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 }, // [approved, for testing]
     chance: 0.15, // [approved, for testing]
+    idleSeconds: 6, // [approved, for testing]
+    stuckSeconds: 30, // [approved, for testing]
   },
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
   push: { rows: [3, 5], cap: 3 }, // cap [director]

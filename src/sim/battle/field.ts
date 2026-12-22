@@ -26,15 +26,18 @@ export interface FlowField {
   buckets: TileIndex[][];
 }
 
+/** For fields in which nothing can be broken. */
+export const NO_BREAKING = (): number => 0;
+
 export interface FieldInput {
   /** 1 = walkable. */
   walk: Uint8Array;
   /**
-   * 1 = not walkable, but a monster can break through it (a wall or closed door) at `breakCost`; only by a
-   * straight step. Null = nothing can be broken.
+   * 1 = not walkable, but a monster can break through it (a wall or closed door) at the `breakCost` of its tile; only
+   * by a straight step. Null = nothing can be broken.
    */
   breakable: Uint8Array | null;
-  breakCost: number;
+  breakCost: (tile: TileIndex) => number;
   goals: readonly TileIndex[];
   /** Tiles whose cost the caller will read; null = settle everything. */
   needs: readonly TileIndex[] | null;
@@ -109,6 +112,7 @@ export function computeField(f: FlowField, input: FieldInput): void {
       settled[u] = version;
       if (needs !== null && wanted.delete(u) && wanted.size === 0) stopAt = c + DIAGONAL_STEP;
       const uWalk = walk[u] === 1;
+      const through = uWalk ? 0 : breakCost(u);
       for (const s of steps) {
         const n = u + s.offset;
         const nWalk = walk[n] === 1;
@@ -116,7 +120,7 @@ export function computeField(f: FlowField, input: FieldInput): void {
         if (!nWalk && !(breakable !== null && !diagonal && breakable[n] === 1)) continue;
         if (diagonal && (!uWalk || walk[u + s.dx] !== 1 || walk[n - s.dx] !== 1)) continue;
         // Walking from n into u: breaking u open takes a monster's time, everything else its step.
-        const next = c + (uWalk ? s.cost : breakCost);
+        const next = c + (uWalk ? s.cost : through);
         if (next >= (cost[n] as number)) continue;
         if (cost[n] === UNREACHABLE) touched.push(n);
         cost[n] = next;

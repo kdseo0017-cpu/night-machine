@@ -2,7 +2,7 @@
  * The dark era (docs/DECISIONS.md, 2026-12-22, addenda 5 and 6): its warnings, the monsters it takes, the grace while
  * the machine stands still, and the light. The screen reacts to the events; nothing here waits for it.
  */
-import type { Battle } from './battle';
+import type { Battle, Board } from './battle';
 import { ticks } from './battle';
 import { calendarTick, hourTicks, skyAt } from './calendar';
 import { readFuel } from './devices';
@@ -46,6 +46,14 @@ export function runEra(g: Battle): void {
   if (b.era.grace <= 0) ctx.end('lose', 'battle.lose.swallowed');
 }
 
+/**
+ * While the machine stands in the dark: ticks in which departing from a full stop still saves it; 0 = too late. The
+ * screen counts these down, not the end of the grace (docs/design/raids-screen.md, 1.6.6).
+ */
+export function departLeft(g: Board): number {
+  return Math.max(0, g.b.era.grace - ticks(g.config, g.cfg.travel.foldSeconds));
+}
+
 /** The dark takes every monster, inside too. They are gone at once; the screen lets them fade. */
 function startDark(g: Battle): void {
   const { b, d } = g;
@@ -56,7 +64,7 @@ function startDark(g: Battle): void {
   d.byId.clear();
   for (const t of d.stood) d.standing[t] = -1;
   d.stood.length = 0;
-  endRaid(g);
+  endRaid(g, false);
   g.ctx.emit({ type: 'era.dark', standing: b.travel.phase !== 'moving', swallowed });
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIAGONAL_STEP, STRAIGHT_STEP } from '../pathfinding/types';
-import { UNREACHABLE, computeField, costAt, covers, createField } from './field';
+import { NO_BREAKING, UNREACHABLE, computeField, costAt, covers, createField } from './field';
 
 /** '#' closed, '+' breakable, '*' goal, anything else open. The frame is closed, as on the real map. */
 function make(rows: string[]) {
@@ -14,7 +14,7 @@ function make(rows: string[]) {
 describe('flow field', () => {
   it('costs 10 straight and 14 diagonal, and never cuts a corner', () => {
     const m = make(['######', '#*   #', '# #  #', '#    #', '######']);
-    computeField(m.field, { walk: m.walk, breakable: null, breakCost: 0, goals: m.goals, needs: null });
+    computeField(m.field, { walk: m.walk, breakable: null, breakCost: NO_BREAKING, goals: m.goals, needs: null });
     const at = (x: number, y: number): number => costAt(m.field, y * m.width + x);
     expect(at(1, 1)).toBe(0);
     expect(at(1, 3)).toBe(2 * STRAIGHT_STEP);
@@ -25,19 +25,19 @@ describe('flow field', () => {
 
   it('goes through a breakable tile straight on, at the price of breaking it', () => {
     const m = make(['#####', '#*  #', '#+++#', '#   #', '#####']);
-    computeField(m.field, { walk: m.walk, breakable: m.breakable, breakCost: 500, goals: m.goals, needs: null });
+    computeField(m.field, { walk: m.walk, breakable: m.breakable, breakCost: () => 500, goals: m.goals, needs: null });
     expect(costAt(m.field, 3 * m.width + 1)).toBe(500 + STRAIGHT_STEP);
-    computeField(m.field, { walk: m.walk, breakable: null, breakCost: 500, goals: m.goals, needs: null });
+    computeField(m.field, { walk: m.walk, breakable: null, breakCost: () => 500, goals: m.goals, needs: null });
     expect(costAt(m.field, 3 * m.width + 1)).toBe(UNREACHABLE);
   });
 
   it('an early stop changes which tiles are known, never their cost', () => {
     const rows = ['##########', '#*       #', '#  ##    #', '#   #    #', '#        #', '##########'];
     const full = make(rows);
-    computeField(full.field, { walk: full.walk, breakable: null, breakCost: 0, goals: full.goals, needs: null });
+    computeField(full.field, { walk: full.walk, breakable: null, breakCost: NO_BREAKING, goals: full.goals, needs: null });
     const part = make(rows);
     const need = 1 * part.width + 3;
-    computeField(part.field, { walk: part.walk, breakable: null, breakCost: 0, goals: part.goals, needs: [need] });
+    computeField(part.field, { walk: part.walk, breakable: null, breakCost: NO_BREAKING, goals: part.goals, needs: [need] });
     expect(covers(part.field, need)).toBe(true);
     expect(covers(part.field, 4 * part.width + 8)).toBe(false);
     let known = 0;

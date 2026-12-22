@@ -7,7 +7,7 @@ import type { TileIndex } from '../map/types';
 import { STRAIGHT_STEP } from '../pathfinding/types';
 import { at, type Battle } from './battle';
 import { isOuterTile } from './derive';
-import { UNREACHABLE, computeField, costAt, stepOffsets } from './field';
+import { NO_BREAKING, UNREACHABLE, computeField, costAt, stepOffsets } from './field';
 import { goIn } from './monsters';
 import type { Monster } from './types';
 
@@ -50,7 +50,7 @@ export function openHoles(g: Battle): TileIndex[] {
 function distancesToHole(g: Battle, hole: TileIndex, from: TileIndex[]): (tile: TileIndex) => number {
   const { outWalk, scratch } = g.d;
   outWalk[hole] = 1;
-  computeField(scratch, { walk: outWalk, breakable: null, breakCost: 0, goals: [hole], needs: from });
+  computeField(scratch, { walk: outWalk, breakable: null, breakCost: NO_BREAKING, goals: [hole], needs: from });
   outWalk[hole] = 0;
   return (tile) => costAt(scratch, tile);
 }

@@ -104,6 +104,8 @@ export interface Monster extends Stride {
   target: number;
   /** No way to go right now. */
   waiting: boolean;
+  /** Tick on which it last walked, struck, pushed, or stood by because every place was taken. */
+  did: number;
   /** Has not yet rolled for the holes that were already open when its raid started. */
   rollOnArrival: boolean;
 }
@@ -221,6 +223,8 @@ export interface RaidState {
   dirY: number;
   /** Holes that stood open at the alarm: monsters look at these when they arrive, not when a wall falls. */
   oldHoles: TileIndex[];
+  /** Tick on which a monster last walked, struck, pushed or lost health. */
+  lively: number;
 }
 
 /** The machine's drive. It stands on fixed map tiles; the ground passes under it toward smaller x. */

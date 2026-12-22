@@ -16,10 +16,11 @@ import {
   stride,
   ticks,
   type Battle,
+  type Board,
 } from './battle';
 import { openHoles, rollForOldHoles } from './breach';
 import { FOUR, crowdTiles, occupy, placeId } from './derive';
-import { UNREACHABLE, computeField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
+import { NO_BREAKING, UNREACHABLE, computeField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
 import { hurtOtter } from './otters';
 import type { Monster, StrikePlace } from './types';
 import { wreck } from './wreck';
@@ -49,6 +50,7 @@ export function makeMonster(config: GameConfig, id: number, def: string, x: numb
     inside: false,
     target: -1,
     waiting: false,
+    did: 0,
     rollOnArrival: false,
   };
 }
@@ -219,14 +221,17 @@ function claim(g: Battle, m: Monster): boolean {
 // Walking
 // ------------------------------------------------------------------------------------------------
 
-/** Cost of breaking a wall open, so that monsters inside weigh it against a longer way round. */
-function breakCost(g: Battle): number {
+/**
+ * Cost of a way through a wall or a closed door, against which monsters inside weigh a longer way round: the step, and
+ * the walk they could make while a full crowd breaks it. It counts the full health, never what is left; otherwise the
+ * whole crowd would turn round at every strike.
+ */
+export function breakCost(g: Board, tile: TileIndex): number {
   const m = g.b.monsters[0];
   const def = m ? monsterDef(g.cfg, m) : undefined;
-  if (!def) return 0;
-  let hp = 0;
-  for (const s of Object.values(g.cfg.structures)) hp = Math.max(hp, s.hp);
-  const seconds = Math.ceil(hp / def.wallDamage) * def.strikeSeconds + def.windupSeconds;
+  const hp = g.cfg.structures[g.map.base[String(tile)]?.def ?? '']?.hp ?? 0;
+  if (!def) return STRAIGHT_STEP;
+  const seconds = (hp * def.strikeSeconds) / (def.wallDamage * g.cfg.push.cap);
   return STRAIGHT_STEP + Math.round(seconds * def.speed * STRAIGHT_STEP);
 }
 
@@ -244,7 +249,8 @@ function refreshOutField(g: Battle): void {
     if (d.breakable[outer.wall] !== 1) continue;
     for (const t of taken.has(outer.id) ? outer.fan : [outer.tile]) if ((d.standing[t] as number) < 0) goals.push(t);
   }
-  computeField(d.outField, { walk: d.outWalk, breakable: null, breakCost: 0, goals, needs });
+  computeField(d.outField, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals, needs });
+  d.outGoals = goals.length;
   d.outStale = false;
 }
 
@@ -263,23 +269,24 @@ function refreshInField(g: Battle): void {
       if (d.inWalk[t] === 1 && (d.standing[t] as number) < 0) goals.push(t);
     }
   }
-  computeField(d.inField, { walk: d.inWalk, breakable: d.breakable, breakCost: breakCost(g), goals, needs });
+  computeField(d.inField, { walk: d.inWalk, breakable: d.breakable, breakCost: (t) => breakCost(g, t), goals, needs });
+  d.inGoals = goals.length;
   d.inStale = false;
 }
 
 /** The best next steps by the field: `wall` is set when the way leads through something to break. */
-function bestSteps(g: Battle, field: FlowField, walk: Uint8Array, tile: TileIndex, breaking: number): { cost: number; steps: Step[] } {
+function bestSteps(g: Battle, field: FlowField, walk: Uint8Array, tile: TileIndex, breaking: boolean): { cost: number; steps: Step[] } {
   let best = UNREACHABLE;
   let steps: Step[] = [];
   for (const s of stepOffsets(g.d.width)) {
     const n = tile + s.offset;
     const diagonal = s.dx !== 0 && s.dy !== 0;
     const open = walk[n] === 1;
-    if (!open && (breaking === 0 || diagonal || g.d.breakable[n] !== 1)) continue;
+    if (!open && (!breaking || diagonal || g.d.breakable[n] !== 1)) continue;
     if (diagonal && (walk[tile + s.dx] !== 1 || walk[n - s.dx] !== 1)) continue;
     const there = costAt(field, n);
     if (there === UNREACHABLE) continue;
-    const cost = there + (open ? s.cost : breaking);
+    const cost = there + (open ? s.cost : breakCost(g, n));
     if (cost > best) continue;
     if (cost < best) {
       best = cost;
@@ -306,6 +313,12 @@ function wait(m: Monster): void {
   halt(m);
 }
 
+/** Every place it could take is taken: it stands by for the next one that falls free, which is not idleness. */
+function standBy(g: Battle, m: Monster): void {
+  wait(m);
+  m.did = g.tick;
+}
+
 /** An outside monster between two steps. */
 function decideOutside(g: Battle, m: Monster): void {
   if (claim(g, m)) {
@@ -317,12 +330,13 @@ function decideOutside(g: Battle, m: Monster): void {
   if (here === UNREACHABLE) {
     // No place with room at any wall: whoever can goes in.
     if (openHoles(g).length > 0) goIn(g, m);
+    else if (g.d.outGoals === 0) standBy(g, m);
     else wait(m);
     return;
   }
   // Somebody took this place in the same tick; the field is fresh again on the next one.
   if (here === 0) return halt(m);
-  const { steps } = bestSteps(g, g.d.outField, g.d.outWalk, tile, 0);
+  const { steps } = bestSteps(g, g.d.outField, g.d.outWalk, tile, false);
   if (steps.length === 0) return wait(m);
   m.waiting = false;
   const s = pick(g, steps);
@@ -346,8 +360,8 @@ function decideInside(g: Battle, m: Monster): void {
       return;
     }
   }
-  const { steps } = bestSteps(g, d.inField, d.inWalk, tile, breakCost(g));
-  if (steps.length === 0) return wait(m);
+  const { steps } = bestSteps(g, d.inField, d.inWalk, tile, true);
+  if (steps.length === 0) return d.inGoals === 0 ? standBy(g, m) : wait(m);
   if (costAt(d.inField, tile) === 0) return halt(m);
   const s = pick(g, steps);
   if (s.wall < 0) {
@@ -364,7 +378,7 @@ function breakThrough(g: Battle, m: Monster, tile: TileIndex, wall: TileIndex): 
   const place = placeOf(g, placeId(tile, wall));
   if (!place) {
     if ((d.standing[tile] as number) < 0) takePlace(g, m, tile, wall);
-    else wait(m);
+    else standBy(g, m);
     return;
   }
   const fan = crowdTiles(g.cfg.push.rows, tile, wall, d.width, () => true);
@@ -382,7 +396,7 @@ function breakThrough(g: Battle, m: Monster, tile: TileIndex, wall: TileIndex): 
     stale(g);
     return;
   }
-  wait(m);
+  standBy(g, m);
 }
 
 /** The next step straight toward a tile close by, over ground only; undefined = something stands in between. */
@@ -431,6 +445,10 @@ function strikeWall(g: Battle, m: Monster, place: StrikePlace): void {
   const crowd = crowdOf(g, place);
   const damage = Math.min(hp - taken, def.wallDamage * pushMultiplier(g.config, crowd));
   b.damage[key] = taken + damage;
+  for (const id of [m.id, ...place.pushers]) {
+    const other = g.d.byId.get(id);
+    if (other?.role === 'strike' || other?.role === 'push') other.did = g.tick;
+  }
   ctx.emit({ type: 'wall.struck', tile: place.wall, from: place.tile, crowd, damage });
   if (hp - (taken + damage) <= DONE) wreck(g, place.wall);
 }
@@ -450,12 +468,14 @@ function act(g: Battle, m: Monster): void {
     if (g.tick < m.due) return;
     const def = monsterDef(g.cfg, m);
     m.due = g.tick + ticks(g.config, def.strikeSeconds);
+    m.did = g.tick;
     if (hurtOtter(g, o, def.otterDamage)) {
       for (const other of g.b.monsters) if (other.role === 'otter' && other.target === o.id) setWalking(g, other);
     }
     return;
   }
   if (m.role === 'push') return;
+  if (m.cost > 0 && m.pace > 0) m.did = g.tick;
   if (!advance(m, m.pace)) return;
   if (m.role === 'walk') {
     if (m.inside) decideInside(g, m);
@@ -479,12 +499,23 @@ function act(g: Battle, m: Monster): void {
   if (g.tick >= place.due) strikeWall(g, m, place);
 }
 
+/** A monster with nothing to do forgets its place, its way and its target. One that is not aboard also looks at the walls again. */
+function chooseAgain(g: Battle, m: Monster): void {
+  leavePlace(g, m);
+  if (g.d.deck[at(g, m)] !== 1) m.inside = false;
+}
+
 /** One tick of every monster, in list order. */
 export function runMonsters(g: Battle): void {
+  const { b, cfg, config } = g;
   refreshOutField(g);
   refreshInField(g);
-  for (const m of g.b.monsters.slice()) {
+  const patience = ticks(config, cfg.raids.idleSeconds);
+  for (const m of b.monsters.slice()) {
     if (g.ctx.world.over) return;
-    if (g.tick >= m.wake) act(g, m);
+    if (g.tick < m.wake) continue;
+    act(g, m);
+    const idle = g.tick - Math.max(m.did, m.wake);
+    if (idle > 0 && idle % patience === 0) chooseAgain(g, m);
   }
 }
