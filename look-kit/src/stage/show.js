@@ -68,7 +68,7 @@ export function itemsOf(id) {
   if (id === 'monster') return { w: 1.6, d: 2.1, per: 3, items: Array.from({ length: KINDS }, (_, i) => [`몸 ${i + 1}`, (P, x, z) => P.put('monster', { kind: i, act: 'wait', seed: i + 1, x, z, face: 1.1 })]) };
   if (id === 'monsterMoves') {
     const wall = (P, x, z) => { for (let i = -1; i <= 1; i++) P.put('wall', { x: x + i, z: z - 1, seed: i, hurt: 0 }); };
-    return { w: 3.6, d: 3, per: 3, items: [
+    return { w: 3.6, d: 4, per: 3, fixed: 1, items: [
       ['툭툭 끊기는 걸음', (P, x, z, t) => { for (let i = 0; i < 2; i++) { const c = circle(x, z, t + i * 1.6, 2, 0.95); P.put('monster', { kind: i, act: 'walk', seed: i + 3, speed: 2, ...c }); } }],
       ['벽 치기', (P, x, z) => { wall(P, x, z); P.put('monster', { kind: 5, act: 'strike', seed: 4, x: x - 0.4, z: z - 0.05, face: -PI / 2 }); P.put('monster', { kind: 1, act: 'strike', seed: 9, x: x + 0.6, z: z - 0.05, face: -PI / 2 }); }],
       ['떼로 밀기', (P, x, z) => { wall(P, x, z); for (let i = 0; i < 9; i++) P.put('monster', { kind: i % KINDS, act: i < 3 ? 'strike' : 'push', seed: i + 20, x: x - 0.85 + (i % 3) * 0.85, z: z - 0.05 + Math.floor(i / 3) * 0.68, face: -PI / 2 }); }],
