@@ -702,11 +702,11 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
 - **Decided — otters work the drill, and it draws power while it runs (option (b), like RimWorld's deep drill; director).**
   - Ops had recommended (a), otters without power, to avoid a loop of "no fuel, so no drill, so no fuel". The director pointed out that the fuel rule above already rules that loop out: while anchored the generator supplies power with no fuel, and if home devices and the drill together draw more than its output, they only slow down.
   - The director also noted that a drill drawing no power would leave the generator's output idle whenever the machine anchors.
-  - **Leaning (director) — the drill draws power only while it runs, at about an engine's level.** The generator's load then hands over: engine and home while running, drill and home while anchored.
-  - **Leaning (director) — drill upgrades mine faster and draw more power.** The generator must then grow to run the drill, fields and research at full speed while anchored, not only to add turrets.
+  - **Leaning (director) — the drill draws power only while it runs, at about an engine's level.** The generator's load then hands over: engine and home while running, drill and home while anchored. *(Decided 2026-12-22: a drill draws half an engine's power, and there may be several. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
+  - **Leaning (director) — drill upgrades mine faster and draw more power.** The generator must then grow to run the drill, fields and research at full speed while anchored, not only to add turrets. *(Changed 2026-12-22: drills have no upgrades. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
   - "The engine takes 50–60% of the output" was the director's example, not a value.
-  - Open: how many drills — one built into the machine (ops' suggestion, not decided) or several built by the player.
-- *Claude's reading (from the director's words that home devices and the drill "only slow down by the ratio" when they exceed the output):* whenever home devices and the drill get less power than they draw, all of them slow by the same ratio, as turrets do, whether anchored or running; room lights dim by that same ratio. In the MVP this takes the place of v2.0's load-shedding order (system catalog Q68).
+  - Open: how many drills — one built into the machine (ops' suggestion, not decided) or several built by the player. *(Decided 2026-12-22: the player builds several. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
+- *Claude's reading (from the director's words that home devices and the drill "only slow down by the ratio" when they exceed the output):* whenever home devices and the drill get less power than they draw, all of them slow by the same ratio, as turrets do, whether anchored or running; room lights dim by that same ratio. In the MVP this takes the place of v2.0's load-shedding order (system catalog Q68). *(Changed 2026-12-22: freezer racks and potatoes get their power first; only drills and working devices slow down. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
 
 ### Restart tool
 - **Decided — no restart tool in the MVP (ops' option (a)).** A machine that runs out of fuel in the dark era is swallowed when the 15-s grace ends. The grace still saves a misclick on "anchor". The director: dying looks like the right direction.
@@ -715,8 +715,8 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
   - The 2026-12-19 picture of reviving an auxiliary generator as the dark closes in is not used in the MVP.
 
 ### To work out in more detail later (director)
-- How many drills.
-- Numbers: the generator's output, the engine's and the drill's draw, fuel per second of running, and what one otter mines per hour.
+- How many drills. *(Decided 2026-12-22: several. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
+- Numbers: the generator's output, the engine's and the drill's draw, fuel per second of running, and what one otter mines per hour. *(Test values set 2026-12-22. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
 - Whether otters carry fuel ore to the heart, or the heart draws it from storage.
 - Running out of fuel while running in the light era: the machine stops, anchors and mines; whether the 5-s anchoring burns fuel.
 - What generator upgrades raise (output, fuel efficiency). *(Partly decided 2026-12-22: a higher tier allows more modules. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
@@ -1100,7 +1100,7 @@ The director's answers on cooking and usable items, after a conversation with an
 - **Proposed (ops, not answered yet) — add each type as a pair, a new monster and the weapon that answers it:** *(Decided later the same day: the hard shell and the flame turret come first after the MVP. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
   1. MVP: the one monster and physical turrets only; damage types do nothing yet.
   2. Then thermal: a monster with a hard shell, and a flame turret that burns chemfuel. Heat softens the shell so that physical damage works, as in the old game. *(Corrected later the same day: the flame turret uses chemfuel only to build it; firing uses power alone. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
-  3. Then electromagnetic, together with the battery: monsters bound together by a signal *[Claude's idea]*, and a pulse emitter.
+  3. Then electromagnetic, together with the battery: monsters bound together by a signal *[Claude's idea]*, and a pulse emitter. *(Decided later the same day: the signal monster. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
 - **Proposed (ops) — the pulse emitter** stands on a wall like a turret, draws on the battery, and is set off by the player as a cone in the direction it faces. It stops and disrupts; it does not push. It would replace the old game's free-aimed circular pulse.
 - *Ops' reading:* a railgun does physical damage, since it strikes with a metal slug.
 
@@ -1228,3 +1228,38 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
 - **Decided — what is taken from the v2.0 sight rules (ops' proposal, approved):** walls block sight completely, no peeking around a wall from beside it, and no fog of war. Left out of the MVP: cover chance, hiding on top of walls, corner aiming and the advance after 6 s, smoke, radar, and allies blocking the line of fire.
 
 - Next: how many drills, then the monster that answers electromagnetic weapons *[ops' proposed order]*.
+
+## 2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster
+
+Numbers marked *[for testing]* are starting values to tune by play. "Approved" means ops' or the outside assistant's proposal that the director accepted.
+
+### Drills and work skills
+- **Decided — the player can build several drills, and drills have no upgrades (director).** Each drill in use takes one otter and its own power, which limits their number; there is no cap per module (approved).
+  - Growing demand is met by better miners and more otters (director). Drill research and similar devices are not needed now; a few may be taken up later for balance.
+  - *Ops' count, with the old game's skill speeds:* the refined fuel for one dark era with six modules is 1120 shale. In 8 light days of 12 working hours, one level 9 and one level 5 miner bring in about 2500. Raids and running in the light era are not counted.
+- **Decided — mining is a skill of its own (director).** In the old game it was part of construction.
+- **Decided — work speed by skill keeps the old game's table, with a higher floor (approved):** 0.5 at level 0 instead of 0.2, 1.0 at level 5, 1.64 at level 9, 2.12 at level 12 *[for testing]*. This holds for all work.
+  - *Claude's reading:* a straight line from 0.5 to 1.0 between levels 0 and 5.
+  - Reason: anyone can stand in for a hurt miner.
+- **Decided — skill makes refining faster but never changes how much comes out (director).**
+
+### Power numbers
+- **Decided — power is counted in large whole numbers (director): a basic turret draws 100.** The old game had to multiply all its power numbers by 10 midway. Earlier entries that count in basic turrets are multiplied by 100.
+- All *[for testing]* (approved):
+  - Generator output: 500 at tier 1, 900 at tier 2, 1300 at tier 3. If 1300 proves too little in play, it is raised.
+  - Engine 300 while running, whatever the number of modules. Drill 150.
+  - Smelter and refinery 100 each; stove, workbench and research bench 50 each. These five draw only while they work.
+  - Freezer rack 10; one tile of potato 10; both all the time.
+  - Turrets: flame 50, basic 100, mortar 200, 30 mm 400, of which 10% is standby.
+- **Decided — when home needs more than there is, freezer racks and potatoes get their power first, and only the drills and the working devices slow down (outside assistant, approved).** This changes "all of them slow by the same ratio".
+
+### The signal monster (after the MVP)
+- **Decided — electromagnetic weapons get their pair: a signal monster (Claude's idea, approved).** It follows behind the swarm and makes the monsters within 6 tiles run 1.3 times as fast and strike walls 1.5 times as fast. Stopping or killing it ends that at once. About one in 15 monsters *[for testing]*.
+- **Decided — it shows without drawn lines (director; staging by the outside assistant and Claude, approved):**
+  - The plates on its back open and it gives a low roar. At the first roar the swarm turns its heads toward the base together, once.
+  - Every 2 s a ripple of bending air runs out to 6 tiles, and gravel jumps where it passes.
+  - The eyes of the monsters it strengthens light up in the same beat, and they run low. The eyes carry the effect at night, since dust and air show only in light.
+  - When it is stopped, the ripple collapses inward, the eyes fall out of step and the monsters stumble once. No static noise.
+  - Rejected: faint lines between the monsters.
+
+- Next: what the upgrade to generator tier 2 costs and when it comes, then how the crew grows *[ops' proposed order]*.
