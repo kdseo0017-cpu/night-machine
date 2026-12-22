@@ -23,13 +23,13 @@ export const SKY = {
   // the dark era: matte graphite outside, never grey fog, never a black hole
   dark: {
     exposure: 1.0, floor: [0, 0, 0],
-    hemiSky: C('#b4bfd2', 0.2), hemiGround: C('#5d6470', 0.07), sun: null, sunDir: [0, 1, 0], late: { sky: 1, sun: 1 },
+    hemiSky: C('#bcc3cf', 0.2), hemiGround: C('#62666e', 0.07), sun: null, sunDir: [0, 1, 0], late: { sky: 1, sun: 1 },
     skyIn: 0.55, spill: 1, bloom: 0.8, ao: 0.6, vignette: 0.12, eyes: 0, beam: 1, mote: 1,
   },
 };
 
 /** The sheet: its own grey, how much of the home's light its folds take, the light of the heart while the lid closes, the trace that shows its bends. */
-export const SHEET = { albedo: 1.25, home: 11, heart: 6, trace: 8.5, eye: C('#c3d6ee', 1.35) };
+export const SHEET = { albedo: 1.25, home: 11, heart: 6, trace: 9.5, eye: C('#c3d6ee', 1.35) };
 
 export const ROOM = {
   warm: C('#ffb869'), // home light, full power

@@ -74,7 +74,7 @@ export class Sheet {
           nmSheen = - g / ( 1.0 + length( g ) );
           // what lies deep between two folds sees less of everything
           float deep = clamp( 0.72 + nmFold.x * 1.5, 0.34, 1.15 );
-          diffuseColor.rgb = vec3( 0.054, 0.057, 0.064 ) * uTone.x * deep * mix( 1.7, 1.0, smoothstep( 0.0, 5.0, nmD.s ) );
+          diffuseColor.rgb = vec3( 0.055, 0.0575, 0.062 ) * uTone.x * deep * mix( 1.7, 1.0, smoothstep( 0.0, 5.0, nmD.s ) );
         }`);
       put('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( ( viewMatrix * vec4( nmShN, 0.0 ) ).xyz );');
       put('#include <emissivemap_fragment>', /* glsl */ `
@@ -82,13 +82,13 @@ export class Sheet {
         // looked up where the bent surface would mirror it, so it jumps and tears at every ridge.
         for ( int i = 0; i < 4; i ++ ) {
           if ( i >= uGazeN ) break;
-          vec2 q = vNmW.xz + nmSheen * 0.75 - uGazeA[ i ].xy; float r = length( q ), a = atan( q.y, q.x ) - uGazeB[ i ].x;
+          vec2 q = vNmW.xz + nmSheen * 0.5 - uGazeA[ i ].xy; float r = length( q ), a = atan( q.y, q.x ) - uGazeB[ i ].x;
           a = abs( atan( sin( a ), cos( a ) ) );
           float span = 1.0 - smoothstep( uGazeB[ i ].y * 0.35, uGazeB[ i ].y, a ), x = r - uGazeA[ i ].z, w = uGazeA[ i ].w;
           float y2 = x - uGazeB[ i ].w;
           // bright where a bend turns the right way, almost gone in the hollows
           float face = clamp( dot( nmShN, normalize( vec3( q.x / max( r, 0.1 ) * 0.8, 1.0, q.y / max( r, 0.1 ) * 0.8 ) ) ), 0.0, 1.0 ); face *= face; face *= face;
-          float band = ( 1.05 * exp( - x * x / ( w * w ) ) + 0.3 * exp( - y2 * y2 / ( w * w * 0.4 ) ) + 0.16 * exp( - abs( x ) / ( w * 7.0 ) ) ) * ( 0.12 + 1.35 * face );
+          float band = ( 0.8 * exp( - x * x / ( w * w * 1.7 ) ) + 0.3 * exp( - y2 * y2 / ( w * w * 0.4 ) ) + 0.2 * exp( - abs( x ) / ( w * 7.0 ) ) ) * ( 0.12 + 1.35 * face );
           totalEmissiveRadiance += uGazeCol * ( uGazeB[ i ].z * span * band * smoothstep( 0.0, 0.8, nmD.s ) );
         }`);
       // the light of the home on the folds that face it: over the wall tops it reaches the raised edge far better than the ground

@@ -87,7 +87,7 @@ float nmDkBody( Dk d ) {
   float s = max( d.s, 0.0 ), H = mix( uDkLip.y, uDkLip.x, d.wf ), L = mix( 2.1, 4.2, d.wf ), x = s / L;
   float body = H * ( 1.0 - exp( - 2.6 * x ) ) * mix( 0.16, 1.0, exp( - x * x * 0.32 ) );
   float t = d.tent * ( 1.0 - uDkLip.w ) * min( 1.0, 0.35 + s * 0.9 ), hem = 0.07 * min( 1.0, s * 6.0 );
-  return hem + body + 0.85 * t; // what is caught shows through the wave as well
+  return hem + body + ( 1.1 + 0.8 * uDkHold.w * smoothstep( 2.5, 0.5, d.hull ) ) * t; // what is caught shows through the wave as well
 }
 // baked folds: x relief, yz slope in the picture's plane (x, z)
 vec3 nmDkFoldAt( float u, float s, vec2 along, vec2 inward, float size ) {

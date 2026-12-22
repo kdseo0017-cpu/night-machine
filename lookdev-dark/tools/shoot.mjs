@@ -14,8 +14,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const T = { come: [0.8, 3, 4.6, 6, 7.2, 8.4, 10, 12.5], run: [4, 9, 30], lost: [6, 11, 15.5, 18.6, 20, 21.2, 22.4, 25], host: [15, 16.6, 18, 19.4, 20.6, 22], saved: [2, 6, 7, 7.8, 9, 12], dawn: [1, 4, 5.6, 7.5, 10, 13] };
-const ALL = Object.entries(T).flatMap(([k, v]) => v.map((t) => `scene=${k}&t=${t}=${k}-${String(t).padStart(4, '0')}`));
+const T = { come: [1.2, 2.6, 3.6, 4.6, 6, 7.4, 9, 11.5], run: [4, 9.5, 33, 64], lost: [1, 5, 9, 13.5, 17.4, 18.9, 20.4, 22], host: [14.6, 16, 17.6, 18.7, 19.4, 20.2, 21, 23], saved: [2, 6.5, 7.6, 8.2, 9.5, 12], dawn: [1, 2.4, 3.6, 4.6, 5.8, 7.4, 9.5, 13] };
+const ALL = [
+  ...Object.entries(T).flatMap(([k, v]) => v.map((t) => `scene=${k}&t=${t}=${k}-${t}`)),
+  // the three ways that were tried, at the same three moments
+  ...['plates', 'cloud', 'sheet'].flatMap((w) => [['come', 6], ['run', 3], ['lost', 19.3]].map(([k, t]) => `scene=${k}&t=${t}&way=${w}=way-${w}-${k}`)),
+  // flashing reduced
+  ...[['run', 9.5], ['host', 17.6], ['saved', 8.2]].map(([k, t]) => `scene=${k}&t=${t}&safe=1=safe-${k}-${t}`),
+];
 const flag = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || `--${name}=${fallback}`).slice(name.length + 3);
 const outDir = flag('out', resolve(root, 'screenshots'));
 const numbersFile = flag('numbers', '');
