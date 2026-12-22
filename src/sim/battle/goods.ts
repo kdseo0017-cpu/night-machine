@@ -27,6 +27,14 @@ export function volumeOf(cfg: BattleConfig, goods: Goods | undefined): number {
   return sum;
 }
 
+/**
+ * The kinds in a pile, in the config's order. Never walk the keys of a pile itself where the order matters: they stand
+ * in the order in which the goods came, and a saved game has them sorted by name.
+ */
+export function kindsIn(cfg: BattleConfig, goods: Goods | undefined): string[] {
+  return goods ? Object.keys(cfg.items).filter((item) => (goods[item] ?? 0) !== 0) : [];
+}
+
 export const samePlace = (p: Place, q: Place): boolean => p.at === q.at && p.id === q.id;
 
 export function hauls(g: Board): Haul[] {
@@ -127,9 +135,20 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 
-/** Is any of an item lying around that nobody has been promised? */
-export function atHand(g: Board, item: string): boolean {
-  return Object.keys(g.b.stock).some((t) => available(g, { at: 'tile', id: Number(t) }, item) > 0) || g.b.objects.some((o) => available(g, { at: 'object', id: o.id }, item) > 0);
+/** Pieces of an item that lie around and that nobody has been promised. */
+export function atHand(g: Board, item: string): number {
+  let sum = 0;
+  for (const t of Object.keys(g.b.stock)) sum += available(g, { at: 'tile', id: Number(t) }, item);
+  for (const o of g.b.objects) sum += available(g, { at: 'object', id: o.id }, item);
+  return sum;
+}
+
+/** The kinds a job still lacks beyond what is on its way to it and what lies free. */
+export function lacking(g: Board, j: Job): string[] {
+  return Object.keys(g.cfg.items).filter((item) => {
+    const need = room(g, { at: 'job', id: j.id }, item);
+    return need > 0 && need > atHand(g, item);
+  });
 }
 
 /** Does the trip still make sense? */
@@ -142,7 +161,7 @@ export function haulStands(g: Board, h: Haul): boolean {
 // ------------------------------------------------------------------------------------------------
 
 /** Inner tiles in the order in which goods spread from a tile: by the way there, over floor that can be walked. */
-export function spread(g: Board, around: TileIndex, without: readonly TileIndex[]): TileIndex[] {
+export function spread(g: Board, around: TileIndex, without: readonly TileIndex[] = []): TileIndex[] {
   const { width } = g.d;
   const { x, y, size } = g.b.deck;
   const inner = (t: TileIndex): boolean => g.d.deck[t] === 1 && !isOuterTile(g.b, width, t);
@@ -162,15 +181,27 @@ export function spread(g: Board, around: TileIndex, without: readonly TileIndex[
   return out;
 }
 
+/** Every inner tile, the nearest to a tile first. */
+function innerTiles(g: Board, around: TileIndex): TileIndex[] {
+  const { width } = g.d;
+  const { x, y, size } = g.b.deck;
+  const out: TileIndex[] = [];
+  for (let ty = y + 1; ty < y + size - 1; ty++) for (let tx = x + 1; tx < x + size - 1; tx++) if (g.d.deck[ty * width + tx] === 1) out.push(ty * width + tx);
+  const far = (t: TileIndex): number => ((t % width) - (around % width)) ** 2 + (Math.floor(t / width) - Math.floor(around / width)) ** 2;
+  return out.sort((p, q) => far(p) - far(q) || p - q);
+}
+
 /**
- * Puts goods down around a tile. Goods never vanish: what one tile cannot take goes to the next, and only when every
- * tile is full does the first floor tile take more than fits.
+ * Puts goods down around a tile. Goods never vanish: what one tile cannot take goes to the next, first where one can
+ * walk, then anywhere on the machine. Only when every tile is full does the first bare floor tile take more than fits;
+ * a rack never does. Without any bare floor the pile lies where a plan or a piece of furniture is, never on a ruin.
  */
-export function putDown(g: Battle, around: TileIndex, goods: Goods, without: readonly TileIndex[] = []): void {
+export function putDown(g: Battle, around: TileIndex, goods: Goods): void {
   const left: Goods = { ...goods };
-  const items = (): string[] => Object.keys(g.cfg.items).filter((i) => (left[i] ?? 0) > 0);
+  const items = (): string[] => kindsIn(g.cfg, left);
   if (items().length === 0) return;
-  const tiles = spread(g, around, without);
+  const reached = spread(g, around);
+  const tiles = [...reached, ...innerTiles(g, around).filter((t) => !reached.includes(t))];
   const put = (tile: TileIndex, item: string, amount: number): void => {
     if (amount <= 0) return;
     change((g.b.stock[String(tile)] ??= {}), item, amount);
@@ -180,7 +211,8 @@ export function putDown(g: Battle, around: TileIndex, goods: Goods, without: rea
     for (const item of items()) put(tile, item, Math.min(left[item] ?? 0, room(g, { at: 'tile', id: tile }, item)));
     if (items().length === 0) return;
   }
-  const heap = tiles.find((t) => tileVolume(g, t) > 0) ?? tiles[0] ?? around;
+  const loose = tiles.filter((t) => !rackAt(g, t) && !g.map.base[String(t)]);
+  const heap = loose.find((t) => tileVolume(g, t) > 0) ?? loose.find((t) => !objectAt(g, t)) ?? loose[0] ?? around;
   for (const item of items()) put(heap, item, left[item] ?? 0);
 }
 

@@ -10,7 +10,7 @@ import type { TileIndex } from '../map/types';
 import type { BattleConfig } from '../../config';
 import { edited, halt, ticks, touches, type Battle, type Board } from './battle';
 import { isOuterTile, objectDef } from './derive';
-import { addAll, atHand, change, haulStands, missing, objectBusy, putDown, rackAt, spread, supplied } from './goods';
+import { addAll, change, haulStands, lacking, objectBusy, putDown, rackAt, spread, supplied } from './goods';
 import { buildProblem, canReach, cancelProblem, demolishTarget, jobCloses, jobTiles, mountMoveProblem, objectMoveProblem, priceOf, shutsIn } from './placement';
 import type { DeckObject, Goods, Job, Otter } from './types';
 
@@ -223,15 +223,18 @@ export function jobWaits(g: Board, j: Job): 'raid' | 'baseWrecked' | 'noGoods' |
   if (j.otter >= 0) return null;
   if (g.b.raid && j.kind !== 'repair') return 'raid';
   if (!jobOpen(g, j)) return 'baseWrecked';
-  const { items } = g.cfg;
-  const coming = (item: string): number => g.b.otters.reduce((n, o) => n + (o.haul?.item === item && o.haul.to.at === 'job' && o.haul.to.id === j.id ? o.haul.amount : 0), 0);
-  for (const item of Object.keys(items)) if (missing(j, item) > coming(item) && !atHand(g, item)) return 'noGoods';
+  if (lacking(g, j).length > 0) return 'noGoods';
   return g.b.otters.some((o) => !o.down && canReach(g, o, jobTiles(g, j))) ? null : 'noWay';
 }
 
-/** May otters see to it at this time? During a raid only repairs go on. */
+/** May goods be brought to it at this time? During a raid only repairs go on. */
+export function jobTakes(g: Board, j: Job): boolean {
+  return !g.b.raid || j.kind === 'repair';
+}
+
+/** May otters work on it at this time? */
 export function jobOpen(g: Board, j: Job): boolean {
-  if (g.b.raid && j.kind !== 'repair') return false;
+  if (!jobTakes(g, j)) return false;
   // A turret goes up only on a standing wall.
   return j.layer !== 'mount' || j.kind === 'demolish' || g.map.base[String(j.tile)]?.wrecked === false;
 }
@@ -298,34 +301,35 @@ export function workOn(g: Battle, j: Job): void {
       return;
     }
     delete b.damage[key];
-    finish(g, j);
+    finish(g, j, {});
     return;
   }
   j.done = Math.min(j.needed, j.done + (j.kind === 'repair' ? repairPace(g) : 1));
   if (j.done < j.needed || !clear(g, j)) return;
-  complete(g, j);
-  finish(g, j);
+  finish(g, j, complete(g, j));
+}
+
+/** The job is off the list before its goods are put down, so that the tile it took up counts as floor again. */
+function finish(g: Battle, j: Job, goods: Goods): void {
+  g.ctx.emit({ type: 'job.done', kind: j.kind, tile: j.tile });
+  removeJob(g, j);
+  putDown(g, j.tile, goods);
   recheckHauls(g);
 }
 
-function finish(g: Battle, j: Job): void {
-  g.ctx.emit({ type: 'job.done', kind: j.kind, tile: j.tile });
-  removeJob(g, j);
-}
-
-function complete(g: Battle, j: Job): void {
+/** Makes the job's change to the base. Returns the goods that have to go somewhere else now. */
+function complete(g: Battle, j: Job): Goods {
   const { b, config, map } = g;
   const derived = g.ctx.derived.map;
   const key = String(j.tile);
   addAll(b.used, j.got);
   j.got = {};
   j.cost = {};
+  const goods = displaced(g, j);
   if (j.layer === 'object') changeObjects(g, j);
   else if (j.kind === 'build') {
-    const goods = displaced(g, j);
-    delete b.stock[key];
+    if (j.layer === 'base') delete b.stock[key];
     placeBuilding(map, config, derived, j.tile, j.def);
-    putDown(g, j.tile, goods, [j.tile]);
   } else if (j.kind === 'repair') {
     repairTile(map, derived, j.tile);
     // A door that fell while it stood open comes back open, and closes like any other.
@@ -334,7 +338,6 @@ function complete(g: Battle, j: Job): void {
     removeBuilding(map, derived, j.from, 'mount');
     placeBuilding(map, config, derived, j.tile, j.def);
   } else {
-    const goods = displaced(g, j);
     removeBuilding(map, derived, j.tile, j.layer);
     if (j.layer === 'base') {
       delete b.damage[key];
@@ -342,14 +345,13 @@ function complete(g: Battle, j: Job): void {
     }
     // What a building gives back comes into being as goods.
     addAll(b.made, goods);
-    putDown(g, j.tile, goods, [j.tile]);
   }
   edited(g);
+  return goods;
 }
 
 function changeObjects(g: Battle, j: Job): void {
   const { b, cfg } = g;
-  const goods = displaced(g, j);
   const tiles = jobTiles(g, j);
   const loose = (): void => {
     for (const t of tiles) delete b.stock[String(t)];
@@ -377,8 +379,6 @@ function changeObjects(g: Battle, j: Job): void {
     b.objects = b.objects.filter((o) => o.tile !== j.tile);
   }
   b.objectsRev++;
-  edited(g);
-  putDown(g, j.tile, goods, tiles);
 }
 
 /** A deck object as it is when it is new. */

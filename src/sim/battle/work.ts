@@ -14,11 +14,11 @@ import { at, ticks, type Battle, type Board } from './battle';
 import { dutyAt, type Duty } from './calendar';
 import { FOUR, footprint, objectDef } from './derive';
 import { fuelUrgent, heartOf, lotReady, readiness } from './devices';
-import { amountOf, available, goodsAt, missing, rackAt, room, supplied } from './goods';
-import { jobOpen, jobRank, leaveWork, workable } from './jobs';
+import { amountOf, atHand, available, goodsAt, kindsIn, missing, rackAt, room, supplied } from './goods';
+import { jobRank, jobTakes, leaveWork, workable } from './jobs';
 import { putDownLoad } from './otters';
 import { jobCloses, jobTiles, otterFloor } from './placement';
-import type { Haul, Job, Otter, Pick, Place } from './types';
+import type { Haul, Job, Load, Otter, Pick, Place } from './types';
 
 const FAR = 0x3fffffff;
 
@@ -220,12 +220,23 @@ function rackFor(g: Board, item: string, near: TileIndex): Place | null {
 /** What a job is still waiting for, from the nearest place that has it. */
 function supply(g: Board, reach: Reach, j: Job): Trip | null {
   let best: Trip | null = null;
-  for (const item of Object.keys(j.cost)) {
+  for (const item of kindsIn(g.cfg, j.cost)) {
     if (missing(j, item) <= 0) continue;
     const trip = fetch(g, reach, { at: 'job', id: j.id }, item, 1);
     if (trip && (!best || trip.spot.cost < best.spot.cost)) best = trip;
   }
   return best;
+}
+
+/**
+ * Whose goods are brought first (docs/design/work-goods-building.md, 8.11): repairs, which cost a quarter of the price,
+ * then the plans that what lies free is enough for, then the others. Otherwise a big plan would take every piece and
+ * wait, while a small one could stand. `held` = a load in somebody's paws that could go there too.
+ */
+function supplyTurn(g: Board, j: Job, held?: Load): 0 | 1 | 2 {
+  if (j.kind === 'repair') return 0;
+  const free = (item: string): number => atHand(g, item) + (held?.item === item ? held.amount : 0);
+  return kindsIn(g.cfg, j.cost).every((item) => room(g, { at: 'job', id: j.id }, item) <= free(item)) ? 1 : 2;
 }
 
 function refuel(g: Board, reach: Reach, urgent: boolean): Trip | null {
@@ -262,7 +273,7 @@ function tidy(g: Board, reach: Reach): Trip | null {
     const tiles = placeTiles(g, from);
     const spot = approach(g, reach, tiles, anywhere);
     if (!spot || (best && spot.cost >= best.spot.cost)) continue;
-    for (const item of Object.keys(goodsAt(g, from) ?? {})) {
+    for (const item of kindsIn(g.cfg, goodsAt(g, from))) {
       if (available(g, from, item) < 1 || !misplaced(g, from, item)) continue;
       const to = rackFor(g, item, tiles[0] as TileIndex);
       if (!to) continue;
@@ -278,9 +289,10 @@ export function stow(g: Battle, o: Otter): boolean {
   const { carry } = o;
   if (!carry) return false;
   const reach = reachOf(g, o);
+  const jobs = g.b.jobs.filter((j) => jobTakes(g, j));
   const groups: Place[][] = [
     g.b.objects.filter((x) => objectDef(g.cfg, x).fuelStore && (g.b.fuel.filling || g.b.fuel.ordered)).map((x) => ({ at: 'object', id: x.id })),
-    g.b.jobs.filter((j) => jobOpen(g, j)).map((j) => ({ at: 'job', id: j.id })),
+    ...[0, 1, 2].map((turn) => jobs.filter((j) => supplyTurn(g, j, carry) === turn).map((j): Place => ({ at: 'job', id: j.id }))),
     g.b.objects.filter((x) => objectDef(g.cfg, x).device?.takes).map((x) => ({ at: 'object', id: x.id })),
     g.b.objects.filter((x) => objectDef(g.cfg, x).rackVolume > 0).map((x) => ({ at: 'tile', id: x.tile })),
   ];
@@ -325,15 +337,20 @@ function find(g: Battle, o: Otter, duty: Duty, carrying: boolean): Find | null {
   const others = claimed(g, o);
   const closing = closingTiles(g);
   const stand = (t: TileIndex): boolean => !others.has(t) && !closing.has(t) && !g.map.base[String(t)];
-  const jobs = b.jobs.filter((j) => jobOpen(g, j));
+  const jobs = b.jobs.filter((j) => jobTakes(g, j));
   const jobOfRank = (rank: number): Find | null => {
     let best: { job: Job; spot: Spot } | null = null;
     let trip: Trip | null = null;
+    let turn = 0;
     for (const j of jobs) {
       if (jobRank(j) !== rank) continue;
       if (!supplied(j)) {
+        const mine = supplyTurn(g, j);
+        if (trip && mine > turn) continue;
         const t = supply(g, reach, j);
-        if (t && (!trip || t.spot.cost < trip.spot.cost)) trip = t;
+        if (!t || (trip && mine === turn && t.spot.cost >= trip.spot.cost)) continue;
+        trip = t;
+        turn = mine;
         continue;
       }
       if (j.otter >= 0 || !workable(g, j)) continue;

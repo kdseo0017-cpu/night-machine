@@ -15,6 +15,7 @@
  * through the whole dark era and comes out into the light; odd seeds start on the last day before it, with more
  * turrets than the power is enough for. The check fails when no run went through a power shortage, a chase, a grace
  * in the dark and the light after it, or when a command was never accepted.
+ * Then a save in the middle of a day, with mixed racks switched off, goes on beside the game it was made from.
  * Exits 1 on any mismatch or broken invariant.
  */
 import { battleConfig, defaultConfig, START_CONFIGS, type GameConfig } from '../src/config';
@@ -22,7 +23,7 @@ import { Recorder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } fro
 import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
-import { checkBattle, checkBattleStep, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
+import { checkBattle, checkBattleStep, checkFaults, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
 import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
@@ -221,6 +222,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       ...checkBattle(world, battle.config),
       ...checkBattleStep(mark, world, battle.config),
       ...watch.check(world),
+      ...checkFaults(events),
       ...checkStrikes(events, battle.config),
       ...checkPower(events, world, battle.config),
     ];
@@ -254,6 +256,39 @@ for (let i = 0; i < battleSeeds; i++) {
   if (!ok) failures++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} battle seed ${seed}: run ${a} rerun ${b} save/load ${c} replay ${d}`);
 }
+/**
+ * A save in the middle of a day, with racks holding several kinds of goods and then told not to take these any more. The game goes on
+ * beside its loaded copy with the same commands, and the two are compared every second: goods must be carried away in
+ * the same order, however they came to lie in the rack.
+ */
+function mixedRacks(seed: number): boolean {
+  const battle = createGameSim(START_CONFIGS.lastDay);
+  const { tickRate, version, battle: numbers } = battle.config;
+  const world = battle.createWorld(seed);
+  const b = world.state.battle;
+  if (!b) throw new Error('no battle');
+  const at = (x: number, y: number): TileIndex => (b.deck.y + y) * world.state.map.width + b.deck.x + x;
+  battle.step(world, [
+    // Out of reach of the others, which are set together.
+    { type: 'build.place', def: 'materialRack', tile: at(1, 5), turned: false },
+  ]);
+  for (let i = 0; i < 60 * tickRate && b.jobs.length > 0; i++) battle.step(world, []);
+  const mixed = b.objects.filter((o) => (numbers.objects[o.def]?.rackVolume ?? 0) > 0 && Object.keys(b.stock[String(o.tile)] ?? {}).length > 1);
+  if (b.jobs.length > 0 || mixed.length === 0) throw new Error(`seed ${seed}: no rack with several kinds of goods`);
+  const copy = loadWorld(saveWorld(world), version);
+  const off = mixed.flatMap((o) => Object.keys(b.stock[String(o.tile)] ?? {}).map((item): GameCommand => ({ type: 'rack.accept', tile: o.tile, item, on: false })));
+  for (let i = 0; i < 90 * tickRate; i++) {
+    battle.step(world, i === 0 ? off : []);
+    battle.step(copy, i === 0 ? off : []);
+    if (i % tickRate !== 0 || hashWorld(world) === hashWorld(copy)) continue;
+    console.log(`FAIL mixed racks, seed ${seed}: the loaded game goes its own way ${i} ticks after the load`);
+    return false;
+  }
+  console.log(`ok   mixed racks, seed ${seed}: game and loaded copy agree for 90 s`);
+  return true;
+}
+for (let i = 0; i < battleSeeds; i++) if (!mixedRacks(3000 + i * 7919)) failures++;
+
 console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
 const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));
 const unpressed = PRESSED.filter((type) => !accepted.has(type));

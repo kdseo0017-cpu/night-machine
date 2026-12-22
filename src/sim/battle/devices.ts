@@ -167,7 +167,7 @@ export function updateFuelMarks(g: Battle): void {
 export function fuelAtHand(g: Board): boolean {
   const { item } = g.cfg.fuel;
   if (hauls(g).some((h) => h.item === item)) return true;
-  return atHand(g, item);
+  return atHand(g, item) > 0;
 }
 
 /** Refuelling comes before everything else: the player said so, or the machine would soon stand still. */

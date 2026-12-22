@@ -226,7 +226,7 @@ export function objectMoveProblem(g: Board, id: number, tile: TileIndex, turned:
   if (!o) return 'noObject';
   const def = objectDef(g.cfg, o);
   if (!def.movable) return 'notMovable';
-  if (g.b.jobs.some((j) => j.layer === 'object' && j.from === id)) return 'occupied';
+  if (g.b.jobs.some((j) => j.layer === 'object' && (j.from === id || (j.kind === 'demolish' && j.tile === o.tile)))) return 'occupied';
   for (const t of footprint(def, tile, turned, g.d.width)) {
     const problem = floorProblem(g, t, id);
     if (problem) return problem;

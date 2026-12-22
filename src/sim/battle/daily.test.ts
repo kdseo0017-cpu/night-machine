@@ -1,10 +1,14 @@
 /** The base from day to day: goods, racks, devices, fuel, and the otters' hours. Expected values come from the config. */
 import { describe, expect, it } from 'vitest';
 import { battleConfig, type BattleConfig } from '../../config';
+import { hashWorld, loadWorld, saveWorld } from '../../core';
+import type { GameCommand } from '../types';
 import { readBattle } from './battle';
 import { deviceStatus, homePower, readFuel } from './devices';
-import { rackGroup } from './goods';
+import { lacking, rackGroup, volumeOf } from './goods';
+import { jobWaits } from './jobs';
 import { CORNERS, NO_RACKS, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench } from './testHelpers';
+import { placeTiles } from './work';
 
 const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
@@ -224,6 +228,84 @@ describe('goods', () => {
     expect(have(t, 'stone')).toBe(B.start.goods.stone! + 2400);
     expect(Object.keys(t.b.stock).some((k) => !racks(t).some((r) => r.tile === Number(k)) && volume(k) > B.goods.floorVolume)).toBe(true);
     t.run(t.seconds(20));
+  });
+
+  it('racks never hold more than fits, however much there is; the pile lies on bare floor', () => {
+    const t = bench(1, LIGHT);
+    t.step({ type: 'debug.goods', item: 'ore', amount: 2000 });
+    const heaps = Object.keys(t.b.stock).filter((k) => volumeOf(B, t.b.stock[k]) > B.goods.floorVolume && !racks(t).some((r) => r.tile === Number(k)));
+    expect(heaps).toHaveLength(1);
+    expect(t.b.objects.some((o) => placeTiles(board(t), { at: 'object', id: o.id }).includes(Number(heaps[0])))).toBe(false);
+    for (const r of racks(t)) expect(volumeOf(B, t.b.stock[String(r.tile)])).toBeLessThanOrEqual(B.objects.materialRack!.rackVolume);
+  });
+
+  it('on a full machine, what was in a rack that is taken down lies where it stood', () => {
+    const t = bench(1, LIGHT);
+    const { tile } = racks(t)[2]!;
+    t.step({ type: 'debug.goods', item: 'stone', amount: 2000 }, { type: 'demolish.order', tile });
+    t.until(() => t.b.jobs.length === 0, t.seconds(40));
+    expect(volumeOf(B, t.b.stock[String(tile)])).toBeGreaterThanOrEqual(B.goods.floorVolume);
+  });
+
+  it('what is about to be taken down cannot be moved, nor the other way round', () => {
+    const t = bench(1, LIGHT);
+    const [rack, other] = racks(t);
+    t.step({ type: 'demolish.order', tile: rack!.tile });
+    expect(t.reason({ type: 'object.move', object: rack!.id, tile: t.at(2, 6), turned: false })).toBe('occupied');
+    t.step({ type: 'object.move', object: other!.id, tile: t.at(2, 6), turned: false });
+    expect(t.reason({ type: 'demolish.order', tile: other!.tile })).toBe('occupied');
+  });
+
+  it('nothing is put down on the ruin of an inner wall', () => {
+    const t = bench(1, NO_RACKS);
+    supplies(t);
+    const tile = t.at(6, 5);
+    t.step({ type: 'build.place', def: 'wall', tile, turned: false });
+    t.until(() => t.b.jobs.length === 0, t.seconds(60));
+    t.step({ type: 'debug.wreck', tile });
+    t.step({ type: 'debug.goods', item: 'stone', amount: 3000 });
+    expect(t.b.stock[String(tile)]).toBeUndefined();
+  });
+
+  it('are carried away in the same order after loading a save', () => {
+    const t = bench(1, LIGHT);
+    const [first] = racks(t);
+    // Not in alphabetical order, as a save has them.
+    t.b.stock[String(first!.tile)] = {};
+    t.b.made = { [B.fuel.item]: B.start.fuel };
+    for (const k of Object.keys(t.b.stock)) if (k !== String(first!.tile)) delete t.b.stock[k];
+    for (const item of ['steel', 'stone', 'shale', 'ore']) give(t, { tile: first!.tile }, item, 10);
+    putObject(t, 'materialRack', 2, 6);
+    const twin = loadWorld(saveWorld(t.world), t.config.version);
+    const off = Object.keys(B.items).map((item): GameCommand => ({ type: 'rack.accept', tile: first!.tile, item, on: false }));
+    for (let i = 0; i < t.seconds(40); i++) {
+      t.step(...(i === 0 ? off : []));
+      t.sim.step(twin, i === 0 ? off : []);
+      if (i % t.config.tickRate === 0) expect(hashWorld(twin)).toBe(hashWorld(t.world));
+    }
+    expect(t.b.stock[String(first!.tile)]).toBeUndefined();
+  });
+
+  it('go to a plan they are enough for, not to a big one that has to wait anyway', () => {
+    const { steel = 0 } = B.start.goods;
+    const drill = B.objects.drill!.cost.steel!;
+    expect(steel).toBeLessThan(drill);
+    const t = bench(1, LIGHT);
+    // The drill stands nearer to the racks and is ordered first.
+    t.step({ type: 'build.place', def: 'drill', tile: t.at(6, 2), turned: false });
+    t.step({ type: 'build.place', def: 'turret', tile: t.at(0, 4), turned: false });
+    const plan = t.b.jobs[0]!;
+    const events = t.until(() => t.world.state.map.mount[String(t.at(0, 4))] !== undefined, t.seconds(40));
+    expect(eventsOf(events, 'job.done')).toHaveLength(1);
+    // The rest goes to the big one, which says what it lacks.
+    t.until(() => plan.got.steel === steel - B.structures.turret!.cost.steel!, t.seconds(40));
+    expect([jobWaits(board(t), plan), lacking(board(t), plan)]).toEqual(['noGoods', ['steel']]);
+    // A broken turret comes before it too, even while the wall under it is still being repaired.
+    t.step({ type: 'debug.wreck', tile: t.at(8, 8) }, { type: 'repair.order', tile: t.at(8, 8) });
+    const fix = t.b.jobs.find((j) => j.kind === 'repair' && j.layer === 'mount')!;
+    t.step({ type: 'debug.goods', item: 'steel', amount: fix.cost.steel! });
+    t.until(() => !t.b.jobs.includes(fix), t.seconds(40));
+    expect(t.world.state.map.mount[String(t.at(8, 8))]!.wrecked).toBe(false);
   });
 
   it('one trip gathers from several nearby places', () => {
