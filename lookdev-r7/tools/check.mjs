@@ -98,7 +98,7 @@ if (does('weight')) {
     const page = await open(`scene=blast&${q}`, { width: 480, height: 270 }), most = {};
     for (let t = 0; t < 10; t += 0.5) {
       const i = await page.evaluate(() => { window.__lookdev.advance(30); return window.__lookdev.info(); });
-      for (const k of ['drawCalls', 'triangles', 'postPasses', 'activeLights', 'shadowLights', 'textures', 'enemies', 'bakedMB']) most[k] = Math.max(most[k] || 0, i[k] || 0);
+      for (const k of ['drawCalls', 'triangles', 'postPasses', 'activeLights', 'shadowLights', 'textures', 'monsters', 'bakedMB']) most[k] = Math.max(most[k] || 0, i[k] || 0);
     }
     await page.close();
     return `${name}: ${JSON.stringify(most)}`;

@@ -26,7 +26,7 @@ export const BIG = {
   // the dust fronts: how thick, how streaky, how long they take to go; how much of it sinks back, from when, over how
   // long; how much stronger the fire's lamp is for them than the plain flash the shared array holds
   near: { dense: 1, grain: 0.9, tail: 1.8, settle: 0.75, from: 2.3, over: 2.6, own: 3, pale: 1 }, far: { dense: 1.7, grain: 1.0, tail: 2.6, settle: 0.4, from: 8.2, over: 2.5, own: 0, pale: 1.3 },
-  safe: { fire: 0.32, lamp: 0.3, rise: 0.5, shift: -0.14 },
+  safe: { fire: 0.32, lamp: 0.3, rise: 0.5, shift: -0.05 },
 };
 const PALE = new THREE.Color(1.25, 0.95, 0.62);
 const DEBRIS = { v0: 3.0, v1: 10, u0: 3.5, u1: 8.0, s0: 0.05, s1: 0.2, life: 9, hot: 0.8, col: [0.16, 0.15, 0.145], k0: 0.5, k1: 0.9 };
