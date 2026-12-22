@@ -51,9 +51,6 @@ const context = await browser.newContext({ viewport: { width, height }, deviceSc
 const page = await context.newPage();
 page.on('console', (m) => m.type() === 'error' && fail(`console: ${m.text()}`));
 page.on('pageerror', (e) => fail(`page: ${e.message}`));
-await page.addInitScript((kind) => {
-  if (location.protocol === 'file:' && !localStorage.getItem('night-machine-options')) localStorage.setItem('night-machine-options', JSON.stringify({ painter: kind }));
-}, painter);
 // Counts the wails of the alarm: the only sounds with an oscillator detuned by 9.
 await page.addInitScript(() => {
   globalThis.wails = 0;
@@ -226,18 +223,16 @@ const agree = async () => {
   await wait(200);
 };
 const kept = (which = '') => page.evaluate((w) => localStorage.getItem(`night-machine-save${w}`), which);
-/** The names of the saves that this page finds in the browser. */
-const saves = () => page.evaluate(() => (location.protocol === 'file:' ? Object.keys(localStorage).filter((k) => k.startsWith('night-machine-save')).sort().join() : ''));
+const visit = async () => {
+  await page.goto('about:blank');
+  await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}&dev`);
+};
+// The painter is chosen in the options of the browser, once the page is there: written before the page's own script runs,
+// it can make this Chromium open the file with a second, empty storage, and the saves seem to be gone.
+await visit();
+await page.evaluate((kind) => localStorage.setItem('night-machine-options', JSON.stringify({ painter: kind })), painter);
 const open = async (button) => {
-  // This Chromium now and then shows a page of a file opened anew a storage without what was just written to it (an empty
-  // page does it, too), and has it again the next time. Nothing of the game deletes a save, so that is looked up again.
-  const had = await saves();
-  for (let i = 0; i < 8 && (i === 0 || (await saves()) !== had); i++) {
-    await wait(i * 200);
-    await page.goto('about:blank');
-    await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}&dev`);
-  }
-  if ((await saves()) !== had) fail(`the saves are gone (${had})`);
+  await visit();
   if (look) await rare(RARE);
   await wait(400);
   expect((await page.evaluate(() => globalThis.nightMachine.painter())).kind === painter, `the ${painter} painter draws`);

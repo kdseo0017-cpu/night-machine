@@ -192,7 +192,7 @@ const EN = {
   'off.later': 'Off: the power left is not enough. Turrets with a target nearer the walls go first.',
   'off.standby': 'Off: standby leaves too little power to fire.',
 
-  'menu.plain': 'Simple picture (for slow computers)',
+  'menu.plain': 'Simple picture (slow computers)',
   'menu.lowQuality': 'Lower picture quality',
   'menu.joinSteps': 'Draw firing steps as one piece',
   'menu.noLook': 'This browser cannot draw the full picture, so the simple one is shown.',
