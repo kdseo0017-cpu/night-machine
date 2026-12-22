@@ -1,4 +1,47 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Night Machine</title>
-<style>html,body{margin:0;height:100%;background:#0b0c0e;overflow:hidden}#c{display:block;width:100vw;height:100vh}</style></head>
-<body><canvas id="c"></canvas><script>/*__BUNDLE__*/</script></body></html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Machine 룩 키트</title>
+<style>
+  :root { --bg: rgba(20, 20, 23, 0.86); --line: #45423c; --ink: #ebe5d8; --dim: #a49d90; --on: #b8621d; --edge: #ef9a48; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font: 14px/1.45 system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; cursor: grab; }
+  button { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 6px 11px; font: inherit; cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: var(--edge); }
+  button:focus-visible { outline: 2px solid var(--edge); outline-offset: 2px; }
+  button.on { background: var(--on); border-color: var(--edge); color: #fff; }
+  #tabs { position: fixed; left: 12px; right: 12px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+  #tabs button { font-weight: 600; padding: 8px 14px; pointer-events: auto; }
+  #bar { position: fixed; left: 12px; right: 12px; bottom: 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; pointer-events: none; }
+  #bar button { pointer-events: auto; }
+  #bar .gap { width: 8px; }
+  #list { position: fixed; left: 12px; top: 62px; bottom: 60px; width: 178px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px 10px; display: none; scrollbar-width: thin; }
+  #list h2 { font-size: 12px; font-weight: 600; color: var(--dim); margin: 9px 2px 3px; }
+  #list button { display: block; width: 100%; text-align: left; border-color: transparent; background: none; padding: 3px 8px; }
+  #list button.on { background: var(--on); }
+  #say { position: fixed; left: 50%; top: 62px; transform: translateX(-50%); max-width: min(720px, calc(100vw - 430px)); text-align: center; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+  #say b { font-size: 17px; }
+  #say span { display: block; }
+  #labels div { position: fixed; transform: translate(-50%, 0); pointer-events: none; background: rgba(14, 14, 16, 0.72); padding: 1px 7px; border-radius: 5px; font-size: 13px; white-space: nowrap; }
+  #hud { position: fixed; right: 12px; top: 62px; background: rgba(0, 0, 0, 0.66); padding: 7px 10px; border-radius: 6px; font: 12px/1.5 ui-monospace, monospace; white-space: pre; display: none; pointer-events: none; }
+  #err { position: fixed; left: 12px; bottom: 60px; color: #ff9a80; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+  #measure { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: calc(100vw - 40px); background: rgba(10, 10, 12, 0.94); border: 1px solid var(--edge); padding: 16px 20px; border-radius: 10px; font: 15px/1.6 ui-monospace, 'D2Coding', monospace; white-space: pre-wrap; display: none; cursor: pointer; }
+  body.bare #tabs, body.bare #bar, body.bare #list, body.bare #say { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="tabs"></div>
+<div id="list"></div>
+<div id="say"></div>
+<div id="bar"></div>
+<div id="hud"></div>
+<div id="measure"></div>
+<div id="err"></div>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>

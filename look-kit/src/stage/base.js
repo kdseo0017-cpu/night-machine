@@ -73,7 +73,7 @@ export class Base {
       const r = this.rooms.find((q) => q.letter === plan.rooms[y][x]);
       if (r) { info.roomIndex[y][x] = r.index; r.sx += x + 0.5; r.sz += y + 0.5; r.n++; }
       const c = rows[y][x];
-      if (c === '.') this.tiles.push({ x: x + 0.5, z: y + 0.5, room: r ? r.name : 'deck' });
+      if (c === '.') { const f = plan.floors?.[y]?.[x], n = f && plan.names[f]; this.tiles.push({ x: x + 0.5, z: y + 0.5, room: n ? n.floor : r ? r.name : 'deck' }); }
     }
     for (const r of this.rooms) { r.x = r.sx / r.n; r.z = r.sz / r.n; r.dist = plan.heart ? Math.hypot(r.x - plan.heart.x, r.z - plan.heart.z) : 0; }
     if (plan.heart) for (const sx of [-1, 1]) for (const sz of [-1, 1]) info.pylons.push({ x: plan.heart.x + sx * 1.12, z: plan.heart.z + sz * 1.12, r: 0.2 });

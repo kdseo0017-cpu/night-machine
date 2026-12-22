@@ -6,7 +6,7 @@
 //     hit     seconds since a bullet struck it (any act): it flinches and flashes pale
 //     speed   tiles per second along `face`: walking happens in darts, this is how far apart they are
 //   A dead one falls apart by itself within GONE seconds; air() adds its dust and splinters. Then do not draw it any more.
-import { Mesher, paint, tone, glowPaint, addFaces } from './geo.js';
+import { Mesher, paint, tone, addFaces } from './geo.js';
 import { Rig, RigSet } from './rig.js';
 import { clamp01, smooth, frac, TAU } from './common.js';
 import { rng, hash2 } from '../core/rng.js';
@@ -14,7 +14,7 @@ import { CRUMBLE_DEBRIS, ASH_COL } from '../view/fx.js';
 
 const TOP = paint('#615d57', 1), MID = paint('#47433d', 1), SIDE = paint('#2a2725', 1), UNDER = paint('#100f0e', 1), BROWN = paint('#5b483a', 1);
 // a few narrow ridges answer a searchlight with a broad dull flash; never wet
-const GLINT = paint('#8a8782', 0.5, 1), EYE = glowPaint([1, 0.42, 0.14], 3.4, 1);
+const GLINT = paint('#8a8782', 0.5, 1), EYE = { c: [2.6, 1.05, 0.34], r: 0.3, m: 0, g: 1, t: 0 };
 export const GONE = 1.7;
 
 /**
