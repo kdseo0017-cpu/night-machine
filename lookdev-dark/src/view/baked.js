@@ -31,5 +31,5 @@ export async function loadField(renderer, name, quality) {
   renderer.setRenderTarget(rt); renderer.render(quad, cam); renderer.setRenderTarget(null);
   for (const u of Object.values(U)) { u.value.dispose(); u.value.image.close(); }
   quad.material.dispose(); quad.geometry.dispose();
-  return { texture: rt.texture, height: index.height, slope: index.slope, bytes: Math.round((w * h * 4 * 4) / 3) };
+  return { target: rt, texture: rt.texture, height: index.height, slope: index.slope, bytes: Math.round((w * h * 4 * 4) / 3) };
 }

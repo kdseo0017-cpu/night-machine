@@ -1,7 +1,7 @@
 // Counts flashes the way WCAG 2.3.1 ("three flashes or below threshold") defines them, on the real pictures.
 // Two ways of counting run on the same pictures, and a scene passes only when both stay within the limit.
 //
-// METHOD A (round 6): how often does each cell flash, and do enough cells of one window flash that often?
+// METHOD A: how often does each cell flash, and do enough cells of one window flash that often?
 //   - The page is run frame by frame at a fixed rate (method A: 30 pictures per second of stage time), drawn at
 //     480x270 (the same framing as 1920x1080, a quarter of the size), and every picture is read back.
 //   - The picture is cut into CELLS of 10x10 pixels (40x40 pixels of the 1920x1080 picture). A cell's value is the
@@ -21,7 +21,7 @@
 //   - Red flashes are counted the same way on the saturated-red measure of WCAG (R / (R + G + B) >= 0.8,
 //     change of (R - G - B) x 320 > 20), on cell means.
 //
-// METHOD B (round 7): how often does a large area change at once?
+// METHOD B: how often does a large area change at once?
 //   - 60 pictures per second, with cells of 10x10 AND of 5x5 pixels (the worse of the two counts).
 //   - A cell CHANGES when its luminance has moved by 0.1 or more from its last turning point and the darker of the two
 //     values is below 0.8. For red: (R - G - B) x 320 has moved by more than 20 and the cell was saturated red
@@ -36,8 +36,8 @@
 //     each, whatever their order). "one-sided" = the larger of the two numbers, for information: one brightening of a
 //     whole window can be three or four large changes, quarter after quarter, before anything darkens again.
 //
-// usage: node tools/flashcheck.mjs                 every weapon and every event, flashes reduced off and on
-//        node tools/flashcheck.mjs --round7        scene=blast: three camera distances, flashes reduced off and on
+// usage: node tools/flashcheck.mjs                 every scene whole, and its busy moments near, far and with less flashing
+//        node tools/flashcheck.mjs --usual         only every scene whole;  --busy: only the busy moments
 //        node tools/flashcheck.mjs "<query>=<from>-<to>" ...   only these (seconds of stage time)
 //        node tools/flashcheck.mjs --selftest      method B on made-up pictures with known answers
 //        --chunk=1.5    seconds of stage time one page draws in one go (long runs are cut up and drawn side by side)
@@ -61,29 +61,21 @@ const WIN_W = 8, WIN_H = 6, LARGE = 12; // window in cells, cells that make a tr
 const FINE = 5, FW = W / FINE, FH = H / FINE; // the small cells
 const STEP = 0.1, DARK = 0.8, NEAR = 0.1; // luminance step, ceiling of the darker value, seconds that count as "at once"
 
-const weapons = [
-  ['weapon=mlrs', 0, 9], ['weapon=mlrs&ripple=0.1', 0, 8], ['weapon=mlrs&aim=focus', 0, 9], ['weapon=thermo', 1, 9], ['weapon=thermo&core=white', 1, 9],
-  ['weapon=rail', 0, 6], ['weapon=rail&rail=2', 0, 6], ['weapon=beam', 0, 9], ['weapon=rotary', 0, 7], ['weapon=basic', 0, 6], ['weapon=mortar', 0, 7], ['weapon=all', 0, 10], ['weapon=all', 10, 20], ['weapon=thermo', 22, 27],
-];
-const events = [
-  ['scene=range&weapon=all&event=grandA', 2, 13], ['scene=range&weapon=basic&event=grandA', 2, 13], ['scene=dark&event=grandA', 2, 13],
-  ['scene=range&weapon=basic&event=grandB', 2, 11], ['scene=dark&event=grandB', 2, 11],
-  ['scene=range&weapon=basic&event=horror', 1, 9], ['scene=range&weapon=basic&event=horror', 12, 22], ['scene=dark&event=horror', 10, 20],
-];
-const blast = [];
-for (const safe of ['', '&safe=1']) for (const zoom of ['&zoom=0.6', '', '&zoom=1']) blast.push([`scene=blast${zoom}${safe}`, 0, 12.4]); // ten seconds, the seam, and the next blast
+// every scene once at the usual camera distance; the moments in which much changes also close up and far off
+const scenes = [['come', 0, 15], ['run', 0, 24], ['lost', 0, 28], ['host', 0, 28], ['saved', 0, 15], ['dawn', 0, 16]]; // a second into the next round: the seam counts too
+const busy = [['come', 3, 9], ['lost', 15, 22.5], ['host', 14, 22], ['saved', 5, 10], ['dawn', 2, 7]];
 let runs = [];
 const asked = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (asked.length) for (const a of asked) { const cut = a.lastIndexOf('='), [from, to] = a.slice(cut + 1).split('-').map(Number); runs.push({ query: a.slice(0, cut), from, to }); }
-else if (process.argv.includes('--round7')) for (const [query, from, to] of blast) runs.push({ query, from, to });
-else for (const safe of [0, 1]) {
-  for (const [q, from, to] of weapons) runs.push({ query: `scene=range&${q}${safe ? '&safe=1' : ''}`, from, to });
-  for (const [q, from, to] of events) runs.push({ query: `${q}${safe ? '&safe=1' : ''}`, from, to });
+else {
+  const add = (k, q, a, b) => runs.push({ query: `scene=${k}${q}`, from: a, to: b });
+  if (!process.argv.includes('--busy')) for (const [k, a, b] of scenes) add(k, '', a, b);
+  if (!process.argv.includes('--usual')) for (const [k, a, b] of busy) for (const q of ['&zoom=1', '&zoom=0.6', '&safe=1']) add(k, q, a, b);
 }
 
 /** In the page: advance, draw, read the picture back, return the mean linear colour of every small cell of n pictures. */
 function sample([n, steps, cell]) {
-  const L = window.__lookdev, gl = L.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+  const L = window.__lookdev, gl = L.view.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
   const S = (window.__fc ||= { px: new Uint8Array(w * h * 4), lin: Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) });
   const cw = Math.floor(w / cell), ch = Math.floor(h / cell), out = [], k = 1e5 / (cell * cell);
   for (let f = 0; f < n; f++) {
@@ -101,7 +93,7 @@ function sample([n, steps, cell]) {
       rgb[o] = Math.round(r * k); rgb[o + 1] = Math.round(g * k); rgb[o + 2] = Math.round(b * k);
     }
     const I = L.info();
-    out.push({ t, rgb, info: [I.drawCalls, I.triangles, I.activeLights, I.shadowLights, I.flashAsked] });
+    out.push({ t, rgb, info: [I.drawCalls, I.triangles, I.activeLights, I.shadowLights] });
   }
   return out;
 }
@@ -285,10 +277,10 @@ function judge(r, i) {
   const lum = analyse(half, 'lum', STEP, (dark) => dark < DARK), red = analyse(half, 'red', 20, () => true);
   const b = [atOnce(A, 'lum', STEP, 2), atOnce(F, 'lum', STEP, 1)], br = [atOnce(A, 'raw', 20, 2), atOnce(F, 'raw', 20, 1)], worse = (p) => (p[1].large > p[0].large ? p[1] : p[0]), B = worse(b), BR = worse(br);
   // the busiest picture of the run (most triangles), and the most each number reached
-  const busy = frames.reduce((a, f) => (f.info[1] > a.info[1] ? f : a)), most = [0, 1, 2, 3, 4].map((k) => frames.reduce((a, f) => Math.max(a, f.info[k]), 0));
-  const busiest = { t: Math.round(busy.t * 100) / 100, drawCalls: busy.info[0], triangles: busy.info[1], max: { drawCalls: most[0], triangles: most[1], activeLights: most[2], shadowLights: most[3], lightsAsked: most[4] } };
+  const busy = frames.reduce((a, f) => (f.info[1] > a.info[1] ? f : a)), most = [0, 1, 2, 3].map((k) => frames.reduce((a, f) => Math.max(a, f.info[k]), 0));
+  const busiest = { t: Math.round(busy.t * 100) / 100, drawCalls: busy.info[0], triangles: busy.info[1], max: { drawCalls: most[0], triangles: most[1], activeLights: most[2], shadowLights: most[3] } };
   results[i] = { query: r.query, from: r.from, to: r.to, A: { large: lum.large, cell: lum.cell, share: lum.share, where: lum.at, red: red.large, redCell: red.cell }, B: { large: B.large, oneSided: B.most, where: B.at, red: BR.large, redOneSided: BR.most, redWhere: BR.at, cells10: b[0].large, cells5: b[1].large }, busiest };
-  console.log(`${r.query}  ${r.from}-${r.to}s\n   A  large ${lum.large}/s (cell ${lum.cell}/s, biggest change ${lum.share}% of a window)  red ${red.large}/s (cell ${red.cell})  ${JSON.stringify(lum.at)}\n   B  large ${B.large}/s (one-sided ${B.most}; 10 px ${b[0].large}, 5 px ${b[1].large})  red ${BR.large}/s (one-sided ${BR.most})  ${JSON.stringify(B.at)} ${JSON.stringify(BR.at)}\n   most: ${most[0]} calls, ${most[1]} triangles, ${most[2]} lights on, ${most[3]} with shadow, ${most[4]} asked for the array  [${((Date.now() - t0) / 1000).toFixed(0)}s]`);
+  console.log(`${r.query}  ${r.from}-${r.to}s\n   A  large ${lum.large}/s (cell ${lum.cell}/s, biggest change ${lum.share}% of a window)  red ${red.large}/s (cell ${red.cell})  ${JSON.stringify(lum.at)}\n   B  large ${B.large}/s (one-sided ${B.most}; 10 px ${b[0].large}, 5 px ${b[1].large})  red ${BR.large}/s (one-sided ${BR.most})  ${JSON.stringify(B.at)} ${JSON.stringify(BR.at)}\n   most: ${most[0]} calls, ${most[1]} triangles, ${most[2]} lights on, ${most[3]} with shadow  [${((Date.now() - t0) / 1000).toFixed(0)}s]`);
   r.parts = null;
 }
 let next = 0;

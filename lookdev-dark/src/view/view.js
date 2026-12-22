@@ -71,6 +71,7 @@ export class View {
     this.half = { x: 27, y: 15 }; // half the picture, in tiles, at the current zoom
     this.covered = (x, y) => this.reach(x, y) > 0.25;
     this.bakedBytes = 0;
+    this.fields = {};
   }
 
   /** w, h: the size of the picture in CSS pixels. The frame of 53.3 x 30 tiles always fits inside it. */
@@ -93,7 +94,7 @@ export class View {
     return (this.loaded ||= (async () => {
       for (const [name, u, k] of [['lip', DK.uDkFold, DK.uDkFoldK], ['lie', DK.uDkLie, DK.uDkLieK]]) {
         const f = await loadField(this.renderer, name, this.quality);
-        u.value = f.texture; k.value.set(f.height, f.slope, f.slope, 0); this.bakedBytes += f.bytes;
+        this.fields[name] = f; u.value = f.texture; k.value.set(f.height, f.slope, f.slope, 0); this.bakedBytes += f.bytes;
       }
     })());
   }
