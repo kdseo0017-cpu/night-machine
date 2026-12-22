@@ -127,16 +127,16 @@ describe('alarm and lever', () => {
 
     const t = bench();
     stageRaid(t, [[4, -4]], 1e6);
-    t.step({ type: 'lever.set', down: true });
-    const events = t.run(t.seconds(20));
+    const pulled = t.world.clock.tick;
+    const events = [...t.step({ type: 'lever.set', down: true }), ...t.run(t.seconds(20))];
     const turret = eventsOf(events, 'shot').filter((e) => e.weapon === 'turret');
     const otter = eventsOf(events, 'shot').filter((e) => e.weapon === B.otter.weapon);
-    expect(turret[0]!.tick - events[0]!.tick).toBeLessThan(t.seconds(1));
+    expect(turret[0]!.tick - pulled).toBeLessThan(t.seconds(1));
     expect(otter.length).toBeGreaterThan(0);
     const geared = eventsOf(events, 'otter.geared');
     expect(geared.map((e) => e.outfit)).toEqual(['gear', 'gear', 'gear']);
     expect(otter[0]!.tick).toBeGreaterThan(geared[0]!.tick);
-    expect(geared[0]!.tick - events[0]!.tick).toBeGreaterThanOrEqual(t.seconds(B.otter.swapSeconds) - 1);
+    expect(geared[0]!.tick - pulled).toBeGreaterThanOrEqual(t.seconds(B.otter.swapSeconds) - 1);
   });
 });
 
@@ -158,7 +158,7 @@ describe('monsters at the walls', () => {
   });
 
   it('strikes only from the four facing tiles, one monster per tile, and crowds push', () => {
-    const t = bench(3);
+    const t = bench(3, { rocks: { ...B.rocks, rings: [] } });
     disarm(t);
     const spots: [number, number][] = [];
     for (let k = 0; k < 20; k++) spots.push([1 + (k % 7), -4 - Math.floor(k / 7)]);

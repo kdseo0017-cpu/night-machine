@@ -1,0 +1,83 @@
+/**
+ * Who goes in through a hole (director 2026-12-20): when a wall falls and opens a way in, every monster still
+ * outside rolls once, with a chance that depends on its walking distance to the hole. The others keep at it.
+ */
+import type { GameConfig } from '../../config';
+import type { TileIndex } from '../map/types';
+import { STRAIGHT_STEP } from '../pathfinding/types';
+import { at, type Battle } from './battle';
+import { isOuterTile } from './derive';
+import { UNREACHABLE, computeField, costAt, stepOffsets } from './field';
+import { goIn } from './monsters';
+import type { Monster } from './types';
+
+/** Chance to go in from `cost` walking-cost units (10 per tile) away. */
+export function entryChance(config: GameConfig, cost: number): number {
+  const { certain, zero } = config.battle.breach;
+  const tiles = cost / STRAIGHT_STEP;
+  if (tiles <= certain) return 1;
+  if (tiles >= zero) return 0;
+  return (zero - tiles) / (zero - certain);
+}
+
+/** Does this fallen outer tile lead from the outside onto the deck? Corners cannot be cut. */
+export function opensWayIn(g: Battle, hole: TileIndex): boolean {
+  const { ground, deck, width } = g.d;
+  if (ground[hole] !== 1) return false;
+  let out = false;
+  let inside = false;
+  for (const s of stepOffsets(width)) {
+    const n = hole + s.offset;
+    if (ground[n] !== 1) continue;
+    if (s.dx !== 0 && s.dy !== 0 && (ground[hole + s.dx] !== 1 || ground[n - s.dx] !== 1)) continue;
+    if (deck[n] !== 1) out = true;
+    else if (!isOuterTile(g.b, width, n)) inside = true;
+  }
+  return out && inside;
+}
+
+/** Fallen outer tiles that lead in right now, in tile order. */
+export function openHoles(g: Battle): TileIndex[] {
+  const out: TileIndex[] = [];
+  for (const key of Object.keys(g.map.base)) {
+    const t = Number(key);
+    if (g.map.base[key]?.wrecked && isOuterTile(g.b, g.d.width, t) && opensWayIn(g, t)) out.push(t);
+  }
+  return out;
+}
+
+/** Walking costs over outside ground from the given tiles to the hole. */
+function distancesToHole(g: Battle, hole: TileIndex, from: TileIndex[]): (tile: TileIndex) => number {
+  const { outWalk, scratch } = g.d;
+  outWalk[hole] = 1;
+  computeField(scratch, { walk: outWalk, breakable: null, breakCost: 0, goals: [hole], needs: from });
+  outWalk[hole] = 0;
+  return (tile) => costAt(scratch, tile);
+}
+
+function rolls(g: Battle, cost: number): boolean {
+  const roll = g.ctx.rng('breach').next();
+  return roll < entryChance(g.config, cost >= UNREACHABLE ? Number.POSITIVE_INFINITY : cost);
+}
+
+/** A wall just fell and opened a way in. */
+export function breach(g: Battle, hole: TileIndex): void {
+  const outside = g.b.monsters.filter((m) => !m.inside);
+  const cost = distancesToHole(g, hole, outside.map((m) => at(g, m)));
+  let entered = 0;
+  for (const m of outside) {
+    if (!rolls(g, cost(at(g, m)))) continue;
+    goIn(g, m);
+    entered++;
+  }
+  g.ctx.emit({ type: 'breach', tile: hole, entered, outside: outside.length });
+}
+
+/** A monster that set out while holes already stood open looks at them once, when it reaches the walls. */
+export function rollForOldHoles(g: Battle, m: Monster): boolean {
+  m.rollOnArrival = false;
+  for (const hole of openHoles(g)) {
+    if (rolls(g, distancesToHole(g, hole, [at(g, m)])(at(g, m)))) return true;
+  }
+  return false;
+}

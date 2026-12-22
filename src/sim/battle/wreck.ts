@@ -1,0 +1,61 @@
+/** Walls and doors falling, and doors opening and closing. */
+import { setDoorOpen, wreckTile } from '../map/edit';
+import type { EditResult, TileIndex } from '../map/types';
+import { edited, record, ticks, touches, type Battle } from './battle';
+import { breach, opensWayIn } from './breach';
+import { isOuterTile } from './derive';
+import { dropJobsAt } from './jobs';
+import { releasePlaces } from './monsters';
+
+/** Wrecks the wall or door on a tile; the turret on it falls with it. */
+export function wreck(g: Battle, tile: TileIndex): EditResult {
+  const { b, map } = g;
+  const key = String(tile);
+  const mount = map.mount[key];
+  const lostTurret = mount !== undefined && !mount.wrecked;
+  const result = wreckTile(map, g.ctx.derived.map, tile);
+  if (!result.ok) return result;
+  delete b.damage[key];
+  delete b.reload[key];
+  delete b.doors[key];
+  dropJobsAt(g, tile);
+  edited(g);
+  const r = record(g);
+  if (r) {
+    r.wallsWrecked++;
+    if (lostTurret) r.turretsWrecked++;
+  }
+  g.ctx.emit({ type: 'structure.wrecked', tile, mount: lostTurret ? mount.def : '' });
+  releasePlaces(g, tile);
+  if (b.raid && isOuterTile(b, g.d.width, tile) && opensWayIn(g, tile)) breach(g, tile);
+  return result;
+}
+
+/** Opens a closed door for an otter; monsters striking it lose their target. */
+export function openDoor(g: Battle, tile: TileIndex): void {
+  const door = g.map.base[String(tile)]?.door;
+  if (!door || door.open || !setDoorOpen(g.map, g.ctx.derived.map, tile, true).ok) return;
+  g.b.doors[String(tile)] = ticks(g.config, g.cfg.door.closeSeconds);
+  edited(g);
+  releasePlaces(g, tile);
+}
+
+/** Open doors close a moment after the doorway is clear. */
+export function runDoors(g: Battle): void {
+  const { b } = g;
+  for (const key of Object.keys(b.doors)) {
+    const tile = Number(key);
+    if ([...b.otters, ...b.monsters].some((who) => touches(g, who, tile))) {
+      b.doors[key] = ticks(g.config, g.cfg.door.closeSeconds);
+      continue;
+    }
+    const left = (b.doors[key] as number) - 1;
+    if (left > 0) {
+      b.doors[key] = left;
+      continue;
+    }
+    delete b.doors[key];
+    setDoorOpen(g.map, g.ctx.derived.map, tile, false);
+    edited(g);
+  }
+}

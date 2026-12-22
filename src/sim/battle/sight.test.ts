@@ -52,9 +52,7 @@ describe('sight: five points of the shooter to the centre of the target (directo
       '  #      ',
       '         ',
     ]);
-    expect(view).toEqual(['ooooooooo', 'oo@#####.', 'oo#......', 'oo#......', 'ooo......'].map((r, y) => (y === 4 ? view[4]! : r)));
-    expect(view[4]!.slice(0, 2)).toBe('oo');
-    expect(view[4]!.slice(4)).toBe('.....');
+    expect(view).toEqual(['ooooooooo', 'oo@#####.', 'oo#......', 'oo#......', 'oo.......']);
   });
 
   it('is the same in all four directions', () => {

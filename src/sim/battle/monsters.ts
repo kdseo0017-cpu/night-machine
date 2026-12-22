@@ -1,0 +1,478 @@
+/**
+ * Monsters: walking by flow field, strike places and the crowd that pushes, going in for the otters.
+ * Ported from the monster lab's fourth round, following docs/DECISIONS.md where the two differ.
+ */
+import type { GameConfig } from '../../config';
+import type { TileIndex } from '../map/types';
+import { STRAIGHT_STEP } from '../pathfinding/types';
+import {
+  advance,
+  at,
+  halt,
+  monsterDef,
+  paceOf,
+  record,
+  standingOtters,
+  stride,
+  ticks,
+  type Battle,
+} from './battle';
+import { openHoles, rollForOldHoles } from './breach';
+import { FOUR, crowdTiles, occupy, placeId } from './derive';
+import { UNREACHABLE, computeField, costAt, covers, stepOffsets, type FlowField } from './field';
+import { hurtOtter } from './otters';
+import type { Monster, StrikePlace } from './types';
+import { wreck } from './wreck';
+
+const DONE = 1e-9;
+
+export function makeMonster(config: GameConfig, id: number, def: string, x: number, y: number): Monster {
+  const record = config.battle.monsters[def];
+  if (!record) throw new Error(`unknown monster ${def}`);
+  return {
+    id,
+    def,
+    hp: record.hp,
+    x,
+    y,
+    toX: x,
+    toY: y,
+    cost: 0,
+    progress: 0,
+    role: 'walk',
+    pace: paceOf(config, record.speed),
+    wake: 0,
+    place: '',
+    slot: -1,
+    crowdTile: -1,
+    due: 0,
+    inside: false,
+    target: -1,
+    waiting: false,
+    rollOnArrival: false,
+  };
+}
+
+/** How much harder a striker hits with a crowd of `crowd` monsters, itself included. */
+export function pushMultiplier(config: GameConfig, crowd: number): number {
+  return Math.min(config.battle.push.cap, Math.sqrt(crowd));
+}
+
+/** Monsters that count for the push: the striker and everyone standing behind it. */
+export function crowdOf(g: Battle, place: StrikePlace): number {
+  let n = 1;
+  for (const id of place.pushers) if (g.d.byId.get(id)?.role === 'push') n++;
+  return n;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Changing roles
+// ------------------------------------------------------------------------------------------------
+
+function placeOf(g: Battle, id: string): StrikePlace | undefined {
+  return g.b.places.find((p) => p.id === id);
+}
+
+function stale(g: Battle): void {
+  g.d.outStale = true;
+  g.d.inStale = true;
+}
+
+/** Forgets place, crowd and target; the monster looks for something to do from the next tick on. */
+function setWalking(g: Battle, m: Monster): void {
+  if (m.role === 'strike' || m.role === 'push' || m.role === 'otter') g.d.standing[at(g, m)] = -1;
+  if (m.role === 'toCrowd') g.d.standing[m.crowdTile] = -1;
+  m.role = 'walk';
+  m.place = '';
+  m.slot = -1;
+  m.crowdTile = -1;
+  m.target = -1;
+  m.waiting = false;
+  m.wake = Math.max(m.wake, g.tick + 1);
+  halt(m);
+  stale(g);
+}
+
+function removePlace(g: Battle, place: StrikePlace): void {
+  g.b.places.splice(g.b.places.indexOf(place), 1);
+}
+
+/** The striker is gone: the nearest pusher takes over the place and its running clock. */
+function stepUp(g: Battle, place: StrikePlace): void {
+  let next: Monster | undefined;
+  for (const id of place.pushers) {
+    const m = g.d.byId.get(id);
+    if (m?.role === 'push' && (!next || m.slot < next.slot)) next = m;
+  }
+  stale(g);
+  if (!next) {
+    removePlace(g, place);
+    for (const id of place.pushers) {
+      const m = g.d.byId.get(id);
+      if (m) setWalking(g, m);
+    }
+    return;
+  }
+  place.pushers.splice(place.pushers.indexOf(next.id), 1);
+  place.striker = next.id;
+  g.d.standing[at(g, next)] = -1;
+  next.role = 'stepUp';
+  next.slot = -1;
+  halt(next);
+}
+
+/** Takes a monster out of its place or crowd (it dies, or leaves for a hole). */
+function leavePlace(g: Battle, m: Monster): void {
+  const place = m.place === '' ? undefined : placeOf(g, m.place);
+  setWalking(g, m);
+  if (!place) return;
+  if (place.striker === m.id) stepUp(g, place);
+  else place.pushers.splice(place.pushers.indexOf(m.id), 1);
+}
+
+/** The monster goes in for the otters. */
+export function goIn(g: Battle, m: Monster): void {
+  leavePlace(g, m);
+  m.inside = true;
+  m.rollOnArrival = false;
+}
+
+export function removeMonster(g: Battle, m: Monster): void {
+  leavePlace(g, m);
+  g.d.byId.delete(m.id);
+  g.b.monsters.splice(g.b.monsters.indexOf(m), 1);
+}
+
+/** The wall or door is no longer in the way: everyone at it moves on, outside pushers to a crowd next door if they can. */
+export function releasePlaces(g: Battle, wall: TileIndex): void {
+  for (const place of g.b.places.filter((p) => p.wall === wall)) {
+    removePlace(g, place);
+    const striker = g.d.byId.get(place.striker);
+    if (striker) setWalking(g, striker);
+    for (const id of place.pushers) {
+      const m = g.d.byId.get(id);
+      if (!m) continue;
+      const pushing = m.role === 'push';
+      setWalking(g, m);
+      if (pushing && !m.inside) joinCrowd(g, m, at(g, m));
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Taking places
+// ------------------------------------------------------------------------------------------------
+
+function takePlace(g: Battle, m: Monster, tile: TileIndex, wall: TileIndex): void {
+  const def = monsterDef(g.cfg, m);
+  const id = placeId(tile, wall);
+  g.b.places.push({ id, tile, wall, striker: m.id, pushers: [], due: g.tick + ticks(g.config, def.windupSeconds) });
+  m.role = 'strike';
+  m.place = id;
+  m.waiting = false;
+  halt(m);
+  occupy(g.d, tile, m.id);
+  stale(g);
+  const r = record(g);
+  if (r && r.contactTick < 0) {
+    r.contactTick = g.tick;
+    g.ctx.emit({ type: 'raid.contact', raid: g.b.raid?.index ?? 0 });
+  }
+}
+
+/** Joins the smallest crowd that has a place on this tile. */
+function joinCrowd(g: Battle, m: Monster, tile: TileIndex): boolean {
+  if ((g.d.standing[tile] as number) >= 0) return false;
+  let best: { place: StrikePlace; slot: number } | undefined;
+  for (const outer of g.d.fansAt.get(tile) ?? []) {
+    const place = placeOf(g, outer.id);
+    if (!place) continue;
+    const slot = outer.fan.indexOf(tile);
+    const fewer = best ? place.pushers.length - best.place.pushers.length || slot - best.slot : -1;
+    if (fewer < 0) best = { place, slot };
+  }
+  if (!best) return false;
+  m.role = 'push';
+  m.place = best.place.id;
+  m.slot = best.slot;
+  m.waiting = false;
+  halt(m);
+  best.place.pushers.push(m.id);
+  occupy(g.d, tile, m.id);
+  stale(g);
+  return true;
+}
+
+/** An outside monster takes what its tile offers: a free strike place, else room in a crowd. */
+function claim(g: Battle, m: Monster): boolean {
+  const tile = at(g, m);
+  if ((g.d.standing[tile] as number) >= 0) return false;
+  for (const outer of g.d.placesAt.get(tile) ?? []) {
+    if (g.d.breakable[outer.wall] !== 1 || placeOf(g, outer.id)) continue;
+    takePlace(g, m, tile, outer.wall);
+    return true;
+  }
+  return joinCrowd(g, m, tile);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Walking
+// ------------------------------------------------------------------------------------------------
+
+/** Cost of breaking a wall open, so that monsters inside weigh it against a longer way round. */
+function breakCost(g: Battle): number {
+  const m = g.b.monsters[0];
+  const def = m ? monsterDef(g.cfg, m) : undefined;
+  if (!def) return 0;
+  let hp = 0;
+  for (const s of Object.values(g.cfg.structures)) hp = Math.max(hp, s.hp);
+  const seconds = Math.ceil(hp / def.wallDamage) * def.strikeSeconds + def.windupSeconds;
+  return STRAIGHT_STEP + Math.round(seconds * def.speed * STRAIGHT_STEP);
+}
+
+function refreshOutField(g: Battle): void {
+  const { b, d } = g;
+  const needs: TileIndex[] = [];
+  for (const m of b.monsters) {
+    if (m.role === 'walk' && !m.inside) needs.push(at(g, m), m.toY * d.width + m.toX);
+  }
+  if (needs.length === 0) return;
+  if (!d.outStale && needs.every((t) => covers(d.outField, t))) return;
+  const taken = new Set(b.places.map((p) => p.id));
+  const goals: TileIndex[] = [];
+  for (const outer of d.outerPlaces) {
+    if (d.breakable[outer.wall] !== 1) continue;
+    for (const t of taken.has(outer.id) ? outer.fan : [outer.tile]) if ((d.standing[t] as number) < 0) goals.push(t);
+  }
+  computeField(d.outField, { walk: d.outWalk, breakable: null, breakCost: 0, goals, needs });
+  d.outStale = false;
+}
+
+function refreshInField(g: Battle): void {
+  const { b, d } = g;
+  const needs: TileIndex[] = [];
+  for (const m of b.monsters) if (m.role === 'walk' && m.inside) needs.push(at(g, m), m.toY * d.width + m.toX);
+  if (needs.length === 0) return;
+  if (!d.inStale && needs.every((t) => covers(d.inField, t))) return;
+  d.inWalk.set(d.ground);
+  const goals: TileIndex[] = [];
+  for (const o of standingOtters(b)) d.inWalk[at(g, o)] = 0;
+  for (const o of standingOtters(b)) {
+    for (const [dx, dy] of FOUR) {
+      const t = at(g, o) + dy * d.width + dx;
+      if (d.inWalk[t] === 1 && (d.standing[t] as number) < 0) goals.push(t);
+    }
+  }
+  computeField(d.inField, { walk: d.inWalk, breakable: d.breakable, breakCost: breakCost(g), goals, needs });
+  d.inStale = false;
+}
+
+/** The best next steps by the field: `wall` is set when the way leads through something to break. */
+function bestSteps(g: Battle, field: FlowField, walk: Uint8Array, tile: TileIndex, breaking: number): { cost: number; steps: Step[] } {
+  let best = UNREACHABLE;
+  let steps: Step[] = [];
+  for (const s of stepOffsets(g.d.width)) {
+    const n = tile + s.offset;
+    const diagonal = s.dx !== 0 && s.dy !== 0;
+    const open = walk[n] === 1;
+    if (!open && (breaking === 0 || diagonal || g.d.breakable[n] !== 1)) continue;
+    if (diagonal && (walk[tile + s.dx] !== 1 || walk[n - s.dx] !== 1)) continue;
+    const there = costAt(field, n);
+    if (there === UNREACHABLE) continue;
+    const cost = there + (open ? s.cost : breaking);
+    if (cost > best) continue;
+    if (cost < best) {
+      best = cost;
+      steps = [];
+    }
+    steps.push({ dx: s.dx, dy: s.dy, cost: s.cost, wall: open ? -1 : n });
+  }
+  return { cost: best, steps };
+}
+
+interface Step {
+  dx: number;
+  dy: number;
+  cost: number;
+  wall: TileIndex;
+}
+
+function pick(g: Battle, steps: Step[]): Step {
+  return steps.length === 1 ? (steps[0] as Step) : g.ctx.rng('crowd').pick(steps);
+}
+
+function wait(m: Monster): void {
+  m.waiting = true;
+  halt(m);
+}
+
+/** An outside monster between two steps. */
+function decideOutside(g: Battle, m: Monster): void {
+  if (claim(g, m)) {
+    if (m.rollOnArrival && rollForOldHoles(g, m)) goIn(g, m);
+    return;
+  }
+  const tile = at(g, m);
+  const here = costAt(g.d.outField, tile);
+  if (here === UNREACHABLE) {
+    // No place with room at any wall: whoever can goes in.
+    if (openHoles(g).length > 0) goIn(g, m);
+    else wait(m);
+    return;
+  }
+  // Somebody took this place in the same tick; the field is fresh again on the next one.
+  if (here === 0) return halt(m);
+  const { steps } = bestSteps(g, g.d.outField, g.d.outWalk, tile, 0);
+  if (steps.length === 0) return wait(m);
+  m.waiting = false;
+  const s = pick(g, steps);
+  stride(m, s.dx, s.dy, s.cost);
+}
+
+/** A monster heading for the otters, between two steps. */
+function decideInside(g: Battle, m: Monster): void {
+  const { d } = g;
+  const tile = at(g, m);
+  if ((d.standing[tile] as number) < 0) {
+    const o = standingOtters(g.b).find((x) => Math.abs(x.x - m.x) + Math.abs(x.y - m.y) === 1);
+    if (o) {
+      m.role = 'otter';
+      m.target = o.id;
+      m.waiting = false;
+      m.due = g.tick + ticks(g.config, monsterDef(g.cfg, m).windupSeconds);
+      halt(m);
+      occupy(d, tile, m.id);
+      stale(g);
+      return;
+    }
+  }
+  const { steps } = bestSteps(g, d.inField, d.inWalk, tile, breakCost(g));
+  if (steps.length === 0) return wait(m);
+  if (costAt(d.inField, tile) === 0) return halt(m);
+  const s = pick(g, steps);
+  if (s.wall < 0) {
+    m.waiting = false;
+    stride(m, s.dx, s.dy, s.cost);
+    return;
+  }
+  breakThrough(g, m, tile, s.wall);
+}
+
+/** Something to break stands in the way: strike it from here, or join the crowd behind whoever does. */
+function breakThrough(g: Battle, m: Monster, tile: TileIndex, wall: TileIndex): void {
+  const { d } = g;
+  const place = placeOf(g, placeId(tile, wall));
+  if (!place) {
+    if ((d.standing[tile] as number) < 0) takePlace(g, m, tile, wall);
+    else wait(m);
+    return;
+  }
+  const fan = crowdTiles(g.cfg.push.rows, tile, wall, d.width, () => true);
+  for (let slot = 0; slot < fan.length; slot++) {
+    const t = fan[slot] as TileIndex;
+    if (d.inWalk[t] !== 1 || (d.standing[t] as number) >= 0) continue;
+    halt(m);
+    m.place = place.id;
+    m.slot = slot;
+    m.waiting = false;
+    m.role = t === tile ? 'push' : 'toCrowd';
+    m.crowdTile = t === tile ? -1 : t;
+    place.pushers.push(m.id);
+    occupy(d, t, m.id);
+    stale(g);
+    return;
+  }
+  wait(m);
+}
+
+/** One step straight toward a tile close by, over ground only. */
+function stepToward(g: Battle, m: Monster, goal: TileIndex): void {
+  const { ground, width } = g.d;
+  const tile = at(g, m);
+  const dx = Math.sign((goal % width) - m.x);
+  const dy = Math.sign(Math.floor(goal / width) - m.y);
+  const side = dx !== 0 && ground[tile + dx] === 1;
+  const down = dy !== 0 && ground[tile + dy * width] === 1;
+  const steps = stepOffsets(width);
+  const go = (x: number, y: number): void => {
+    const s = steps.find((k) => k.dx === x && k.dy === y);
+    if (s) stride(m, x, y, s.cost);
+  };
+  if (side && down && ground[tile + dy * width + dx] === 1) go(dx, dy);
+  else if (side) go(dx, 0);
+  else if (down) go(0, dy);
+  else halt(m);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Striking
+// ------------------------------------------------------------------------------------------------
+
+function strikeWall(g: Battle, m: Monster, place: StrikePlace): void {
+  const { b, cfg, ctx } = g;
+  const def = monsterDef(cfg, m);
+  place.due = g.tick + ticks(g.config, def.strikeSeconds);
+  const key = String(place.wall);
+  const base = g.map.base[key];
+  const hp = base ? (cfg.structures[base.def]?.hp ?? 0) : 0;
+  const taken = b.damage[key] ?? 0;
+  const crowd = crowdOf(g, place);
+  const damage = Math.min(hp - taken, def.wallDamage * pushMultiplier(g.config, crowd));
+  b.damage[key] = taken + damage;
+  ctx.emit({ type: 'wall.struck', tile: place.wall, from: place.tile, crowd, damage });
+  if (hp - (taken + damage) <= DONE) wreck(g, place.wall);
+}
+
+function act(g: Battle, m: Monster): void {
+  if (m.role === 'strike') {
+    const place = placeOf(g, m.place);
+    if (place && g.tick >= place.due) strikeWall(g, m, place);
+    return;
+  }
+  if (m.role === 'otter') {
+    const o = g.b.otters.find((x) => x.id === m.target);
+    if (!o || o.down || Math.abs(o.x - m.x) + Math.abs(o.y - m.y) !== 1) {
+      setWalking(g, m);
+      return;
+    }
+    if (g.tick < m.due) return;
+    const def = monsterDef(g.cfg, m);
+    m.due = g.tick + ticks(g.config, def.strikeSeconds);
+    if (hurtOtter(g, o, def.otterDamage)) {
+      for (const other of g.b.monsters) if (other.role === 'otter' && other.target === o.id) setWalking(g, other);
+    }
+    return;
+  }
+  if (m.role === 'push') return;
+  if (!advance(m, m.pace)) return;
+  if (m.role === 'walk') {
+    if (m.inside) decideInside(g, m);
+    else decideOutside(g, m);
+    return;
+  }
+  const place = placeOf(g, m.place);
+  if (!place) return setWalking(g, m);
+  if (m.role === 'toCrowd') {
+    if (at(g, m) !== m.crowdTile) return stepToward(g, m, m.crowdTile);
+    m.role = 'push';
+    m.crowdTile = -1;
+    halt(m);
+    return;
+  }
+  // Stepping up.
+  if (at(g, m) !== place.tile) return stepToward(g, m, place.tile);
+  m.role = 'strike';
+  halt(m);
+  occupy(g.d, place.tile, m.id);
+  if (g.tick >= place.due) strikeWall(g, m, place);
+}
+
+/** One tick of every monster, in list order. */
+export function runMonsters(g: Battle): void {
+  refreshOutField(g);
+  refreshInField(g);
+  for (const m of g.b.monsters.slice()) {
+    if (g.ctx.world.over) return;
+    if (g.tick >= m.wake) act(g, m);
+  }
+}
