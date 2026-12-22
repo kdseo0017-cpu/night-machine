@@ -36,8 +36,7 @@
 //     each, whatever their order). "one-sided" = the larger of the two numbers, for information: one brightening of a
 //     whole window can be three or four large changes, quarter after quarter, before anything darkens again.
 //
-// usage: node tools/flashcheck.mjs                 every weapon and every event, flashes reduced off and on
-//        node tools/flashcheck.mjs --round7        scene=blast: three camera distances, flashes reduced off and on
+// usage: node tools/flashcheck.mjs                 all scenes, the attack also with flashes reduced
 //        node tools/flashcheck.mjs "<query>=<from>-<to>" ...   only these (seconds of stage time)
 //        node tools/flashcheck.mjs --selftest      method B on made-up pictures with known answers
 //        --chunk=1.5    seconds of stage time one page draws in one go (long runs are cut up and drawn side by side)
@@ -61,29 +60,16 @@ const WIN_W = 8, WIN_H = 6, LARGE = 12; // window in cells, cells that make a tr
 const FINE = 5, FW = W / FINE, FH = H / FINE; // the small cells
 const STEP = 0.1, DARK = 0.8, NEAR = 0.1; // luminance step, ceiling of the darker value, seconds that count as "at once"
 
-const weapons = [
-  ['weapon=mlrs', 0, 9], ['weapon=mlrs&ripple=0.1', 0, 8], ['weapon=mlrs&aim=focus', 0, 9], ['weapon=thermo', 1, 9], ['weapon=thermo&core=white', 1, 9],
-  ['weapon=rail', 0, 6], ['weapon=rail&rail=2', 0, 6], ['weapon=beam', 0, 9], ['weapon=rotary', 0, 7], ['weapon=basic', 0, 6], ['weapon=mortar', 0, 7], ['weapon=all', 0, 10], ['weapon=all', 10, 20], ['weapon=thermo', 22, 27],
-];
-const events = [
-  ['scene=range&weapon=all&event=grandA', 2, 13], ['scene=range&weapon=basic&event=grandA', 2, 13], ['scene=dark&event=grandA', 2, 13],
-  ['scene=range&weapon=basic&event=grandB', 2, 11], ['scene=dark&event=grandB', 2, 11],
-  ['scene=range&weapon=basic&event=horror', 1, 9], ['scene=range&weapon=basic&event=horror', 12, 22], ['scene=dark&event=horror', 10, 20],
-];
-const blast = [];
-for (const safe of ['', '&safe=1']) for (const zoom of ['&zoom=0.6', '', '&zoom=1']) blast.push([`scene=blast${zoom}${safe}`, 0, 12.4]); // ten seconds, the seam, and the next blast
+// the whole attack, the lever going down and up, the wrecks; the day; the drive by night; every state of the guns
+const scenes = [['scene=raid', 0, 47.5], ['scene=home', 0, 59.5], ['scene=drive&night=1', 0, 29.5], ['scene=show&thing=turret&light=night', 0, 5], ['scene=show&thing=mortar&light=night', 0, 5]];
 let runs = [];
 const asked = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (asked.length) for (const a of asked) { const cut = a.lastIndexOf('='), [from, to] = a.slice(cut + 1).split('-').map(Number); runs.push({ query: a.slice(0, cut), from, to }); }
-else if (process.argv.includes('--round7')) for (const [query, from, to] of blast) runs.push({ query, from, to });
-else for (const safe of [0, 1]) {
-  for (const [q, from, to] of weapons) runs.push({ query: `scene=range&${q}${safe ? '&safe=1' : ''}`, from, to });
-  for (const [q, from, to] of events) runs.push({ query: `${q}${safe ? '&safe=1' : ''}`, from, to });
-}
+else for (const safe of [0, 1]) for (const [q, from, to] of scenes) if (!safe || q.includes('raid')) runs.push({ query: `${q}${safe ? '&safe=1' : ''}`, from, to });
 
 /** In the page: advance, draw, read the picture back, return the mean linear colour of every small cell of n pictures. */
 function sample([n, steps, cell]) {
-  const L = window.__lookdev, gl = L.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+  const L = window.__kit, gl = L.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
   const S = (window.__fc ||= { px: new Uint8Array(w * h * 4), lin: Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) });
   const cw = Math.floor(w / cell), ch = Math.floor(h / cell), out = [], k = 1e5 / (cell * cell);
   for (let f = 0; f < n; f++) {
@@ -299,7 +285,7 @@ async function worker() {
   while (next < pieces.length) {
     const p = pieces[next++], r = p.r;
     await page.goto(`${pathToFileURL(PAGE)}?${r.query}&t=${(r.from + p.at / FPS_B).toFixed(4)}`, { timeout: 600000 });
-    await page.waitForFunction(() => window.__lookdev && window.__lookdev.ready === true, null, { timeout: 600000 });
+    await page.waitForFunction(() => window.__kit && window.__kit.ready === true, null, { timeout: 600000 });
     await page.evaluate(() => { window.__fc = null; });
     const frames = [];
     while (frames.length < p.n) { const m = frames.length ? Math.min(15, p.n - frames.length) : 1; frames.push(...(await page.evaluate(sample, [m, frames.length ? 1 : 0, FINE]))); } // the first picture is the frozen one itself

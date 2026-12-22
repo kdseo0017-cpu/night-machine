@@ -56,6 +56,9 @@ function draw(t, dt) {
   scene.base.glow();
 }
 const kit = (window.__kit = { ready: false, info: () => ({ ...view.info(), monsters: scene?.monsters || 0 }), view, opt, get scene() { return scene; }, draw, open, set clock(v) { clock = v; }, get clock() { return clock; }, cam: () => cam,
+  renderer: view.renderer,
+  /** For the tools: go on by n sixtieths of a second and draw; gives the new time. */
+  advance(n) { clock += n / 60; if (scene.length && clock >= scene.length) clock -= scene.length; draw(clock, n / 60); return clock; },
   /** For tools/show.mjs: one entry of the showroom, frozen at second t. */
   show(thing, zoom, t) { opt.thing = thing; opt.zoom = zoom; scene.pick(thing); frameCamera(); draw(t, 0); draw(t, 0); clock = t; words(); },
   /** For tools/report.mjs: what one copy of every thing costs. */

@@ -75,8 +75,8 @@ const gear = (i) => { const [x, z, f] = gearSpot(i); return [7.5 + z, 4 - x, f -
 const bedSpot = (i) => [10.5 + i, 3 - LIE.z, N, { y: LIE.y, from: [10.5 + i, 1.62] }];
 export const SPOTS = {
   drill: [8.32, 7.5, W], heap: [8.5, 5.75, S], rack1: [3.5, 1.68, S], rack2: [4.5, 1.68, S], rack3: [5.5, 1.68, S], fuelW: [2.62, 4.5, E], fuelE: [6.36, 4.6, W],
-  bench: [3, 6.68, S], research: [5, 6.68, S], stove: [10.7, 6.65, S], freezer: [12.5, 6.62, S], smelt: [9.5, 5.62, S], refine: [2.5, 4.32, N], lever: [7.5, 5.72, S],
-  mush1: [2.5, 4.72, S], mush2: [3.32, 6.45, W], mush3: [6.5, 3.34, N], potato: [10.5, 6.38, N], fiber: [11.5, 6.38, N], fix: [1.45, 3.4, W],
+  bench: [3.45, 6.68, S], research: [5, 6.68, S], stove: [10.7, 6.65, S], freezer: [12.5, 6.62, S], smelt: [9.5, 5.62, S], refine: [2.5, 4.32, N], lever: [7.5, 5.72, S],
+  mush1: [2.5, 4.72, S], mush2: [3.34, 5.72, W], mush3: [6.5, 3.34, N], potato: [10.5, 6.38, N], fiber: [11.5, 6.38, N], fix: [1.45, 3.4, W],
   eat0: [10.35, 6.3, 0.6], eat1: [11.35, 6.35, 2.4], eat2: [12.45, 6.35, 3.6], eat3: [12.5, 5.45, 2.2], eat4: [9.4, 5.45, 0.5], eat5: [8.45, 4.9, 1.2], eat6: [8.4, 3.7, 1.9], eat7: [6.4, 6.4, -2.2], eat8: [8.5, 2.6, 1.6],
   hearth0: [6.4, 3.6, W], hearth1: [6.42, 4.9, W + 0.1], hearth2: [2.95, 6.32, N + 0.4], hearth3: [3.95, 6.32, N], hearth4: [6.1, 6.32, N - 0.5], hearth5: [2.6, 4.4, E],
   watch1: [1.5, 2.6, W], watch2: [6.5, 1.5, N], watch3: [15.5, 1.5, N], visit: [14.5, 5.62, S],
