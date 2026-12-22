@@ -119,11 +119,14 @@ export class World {
         state.open = this.slide(tile * 2, base.door?.open === true ? 1 : 0, show.dt);
         state.locked = this.slide(tile * 2 + 1, base.door?.locked === true ? 1 : 0, show.dt);
       } else {
-        state.shade = 0.93 + hash2(tile, 1, 9) * 0.14;
-        state.seed = Math.floor(hash2(tile, 3, 5) * 4);
+        const tx = tile % d.width;
+        const ty = Math.floor(tile / d.width);
+        state.shade = 0.93 + hash2(tx, ty, 3) * 0.14;
+        // Broken blocks lie turned, never like the one beside them.
+        state.seed = (tx + ty + 2 * Math.floor(hash2(tx, ty, 8) * 2)) % 4;
         state.inner = this.sheltered(board, tile);
         // Two whole neighbours are often one long block.
-        const other = stage === 0 && hash2(tile, 4, 6) < 0.45 ? [tile + 1, tile + d.width].find((t, i) => (i === 1 || (tile + 1) % d.width !== 0) && whole(t, base.def) && this.sheltered(board, t) === state.inner) : undefined;
+        const other = stage === 0 && hash2(tx, ty, 4) < 0.45 ? [tile + 1, tile + d.width].find((t, i) => (i === 1 || (tile + 1) % d.width !== 0) && whole(t, base.def) && this.sheltered(board, t) === state.inner) : undefined;
         if (other !== undefined) {
           joined.add(other);
           state.long = true;

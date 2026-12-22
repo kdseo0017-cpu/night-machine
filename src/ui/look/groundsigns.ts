@@ -42,6 +42,7 @@ function cellMaterial(): THREE.ShaderMaterial {
     name: 'signCells',
     uniforms: {
       ...sharedUniforms('uTime'),
+      uSignK: { value: 1 },
       uCol: { value: [SIGN.range, SIGN.hidden, SIGN.ok, SIGN.blocked, SIGN.hover, SIGN.plan, SIGN.repair, SIGN.arc] },
     },
     vertexShader: /* glsl */ `
@@ -60,6 +61,7 @@ function cellMaterial(): THREE.ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       uniform float uTime;
+      uniform float uSignK;
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
         vec3 col;
@@ -74,7 +76,7 @@ function cellMaterial(): THREE.ShaderMaterial {
           if (vC.y > 0.5) d = min(d, length(vUv - vec2(0.5, 0.5)));
           if (vC.z > 0.5) d = min(d, length(vUv - vec2(-0.5, 0.5)));
           if (vC.w > 0.5) d = min(d, length(vUv - vec2(-0.5, -0.5)));
-          col = vCol * (0.045 + 1.0 - smoothstep(0.07, 0.15, d) + 0.6 * exp(-d * 2.1));
+          col = vCol * (0.035 + 1.0 - smoothstep(0.04, 0.09, d) + 0.32 * exp(-d * 2.6));
         } else if (vK < 1.5) {
           // in range but out of sight: thin hatching
           float h = abs(fract((vW.x + vW.y) * 2.5) - 0.5) * 2.0;
@@ -99,10 +101,10 @@ function cellMaterial(): THREE.ShaderMaterial {
             float close = mix(0.9, 0.0, vD.z), e = max(a.x, a.y) - (vD.x - 0.9 + close), corner = step(vD.x - 0.9 + close - 0.6, min(a.x, a.y));
             float line = 1.0 - smoothstep(0.025, 0.07, abs(e));
             float field = step(max(a.x, a.y), vD.x - 0.9);
-            col = vCol * (line * corner * (0.5 + 0.7 * vD.z) + field * (0.07 + 0.1 * vD.z));
+            col = vCol * (line * corner * (0.5 + 0.7 * vD.z) + field * (0.03 + 0.06 * vD.z));
           }
         }
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col * uSignK, 1.0);
       }`,
     transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
   });
@@ -279,6 +281,8 @@ export class GroundSigns {
 
   update(board: Board, show: Show, signs: Signs, now: number, tick: number): void {
     this.n = 0;
+    // The signs are light on top of the picture: on ground that lies in the sun they need less to be seen.
+    (this.cells.material.uniforms.uSignK as THREE.IUniform).value = 1 - 0.38 * show.daylight;
     const { d, cfg, config } = board;
     const { width } = d;
     if (signs.fire) this.fieldOfFire(board, signs.fire.def, signs.fire.tile, now);
