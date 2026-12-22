@@ -5,9 +5,11 @@ import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
 import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
-import { amountOf, change, total } from './goods';
+import { readBattle } from './battle';
+import { amountOf, change, lay, total } from './goods';
+import { placeBuilding } from '../map/edit';
 import { makeMonster } from './monsters';
-import type { BattleState, Monster, Otter } from './types';
+import type { BattleState, DeckObject, Monster, Otter } from './types';
 
 export interface Bench {
   sim: Sim;
@@ -132,8 +134,8 @@ export function stageRaid(t: Bench, spots: [number, number][], hp?: number): Mon
 
 /** Puts goods straight into a place of the state (a deck tile, or an object), and into the books. */
 export function give(t: Bench, where: { tile: number } | { object: number }, item: string, amount: number): void {
-  const goods = 'tile' in where ? (t.b.stock[String(where.tile)] ??= {}) : t.b.objects.find((o) => o.id === where.object)!.holds;
-  change(goods, item, amount);
+  if ('tile' in where) lay(readBattle(t.sim, t.world)!, where.tile, item, amount, 1);
+  else change(t.b.objects.find((o) => o.id === where.object)!.holds, item, amount);
   change(t.b.made, item, amount);
 }
 
@@ -147,12 +149,24 @@ export function have(t: Bench, item: string): number {
   return total(t.b, item);
 }
 
+/** Puts a finished wall, door or turret on the deck. */
+export function putBuilding(t: Bench, def: string, x: number, y: number): void {
+  const r = placeBuilding(t.world.state.map, t.config, null, t.at(x, y), def);
+  if (!r.ok) throw new Error(`no ${def} at ${x}, ${y}: ${r.reason}`);
+  t.sim.dropDerived(t.world);
+}
+
 /** Puts a finished object on the deck. */
 export function putObject(t: Bench, def: string, x: number, y: number, turned = false): number {
   const id = t.b.nextId++;
   t.b.objects.push(makeObject(t.config.battle, id, def, t.at(x, y), turned));
   t.b.objectsRev++;
   return id;
+}
+
+/** The first object of a kind. */
+export function objectOf(t: Bench, def: string): DeckObject {
+  return t.b.objects.find((o) => o.def === def)!;
 }
 
 /** An otter without anything to do, as the state has it. */

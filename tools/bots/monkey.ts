@@ -1,14 +1,15 @@
 /**
- * Presses every button of build 1, sensibly and not. A pure function of the world, the seed and the tick, so two
+ * Presses every button of the game, sensibly and not. A pure function of the world, the seed and the tick, so two
  * runs, a loaded save and a replay all get the same commands. Used by tools/determinism.ts.
  */
 import { bindRng, type Rng } from '../../src/core/rng';
 import type { World } from '../../src/core';
 import type { GameConfig } from '../../src/config';
+import { COLUMNS, MARKS } from '../../src/config/day';
 import { calendarTick, skyAt, type Sky } from '../../src/sim/battle/calendar';
 import type { CommandType, GameCommand } from '../../src/sim/types';
 
-/** The commands of build 1: each must be accepted at least once in the runs. */
+/** The commands of the game: each must be accepted at least once in the runs. */
 export const PRESSED = [
   'door.lock',
   'lever.set',
@@ -27,6 +28,17 @@ export const PRESSED = [
   'device.limit',
   'rack.accept',
   'fuel.fill',
+  'target.set',
+  'device.power',
+  'otter.mark',
+  'otter.shift',
+  'otter.diet',
+  'otter.activity',
+  'otter.help',
+  'crop.mark',
+  'crop.clear',
+  'crop.limit',
+  'module.place',
   'debug.raid',
   'debug.goods',
   'debug.wreck',
@@ -43,13 +55,36 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   // An inner door early on.
   if (tick === 1) return [{ type: 'build.place', def: 'door', tile: (b.deck.y + 6) * width + b.deck.x + 3, turned: false }];
   if (tick < 200) return [];
+  // A second module as soon as there is a place for it, and steel for it now and then.
+  if (tick === 200) return [{ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'debug.goods', item: 'stone', amount: 75 }];
+  if (b.joined.length === 0 && !b.jobs.some((j) => j.layer === 'deck') && b.travel.phase === 'anchored' && rng.chance(0.02)) {
+    const [dx, dy] = rng.pick([[0, -1], [1, 0], [0, 1], [-1, 0]] as const);
+    out.push({ type: 'module.place', tile: (b.deck.y + dy * b.deck.size + rng.int(-3, 3) * dx * dx) * width + b.deck.x + dx * b.deck.size + rng.int(-3, 3) * dy * dy });
+  }
   const sky = skyAt(config, calendarTick(b, world.clock));
   // The backbone: big raids keep coming, the lever mostly follows them, and the machine mostly runs from the dark.
   if (!b.raid && b.leverDown && rng.chance(0.05)) out.push({ type: 'lever.set', down: false });
-  if (!b.raid && !b.leverDown && !sky.quiet && rng.chance(0.0006)) out.push({ type: 'debug.raid', count: rng.pick([0, 10, 40]) });
+  if (!b.raid && !b.leverDown && !sky.quiet && rng.chance(b.travel.phase === 'moving' ? 0.002 : 0.0006)) out.push({ type: 'debug.raid', count: rng.pick([0, 10, 40]) });
   if (b.raid && !b.leverDown && rng.chance(0.02)) out.push({ type: 'lever.set', down: true });
   if (sky.dark && b.travel.phase !== 'moving' && rng.chance(0.03)) out.push({ type: 'travel.set', moving: true });
   if (!sky.dark && b.travel.phase === 'moving' && rng.chance(0.004)) out.push({ type: 'travel.set', moving: false });
+  // The new part gets its walls, with a door through the old hull.
+  const open = b.joined.find((m) => !m.closed);
+  if (open && rng.chance(0.05)) {
+    const { size } = b.deck;
+    const along = rng.int(0, size - 1);
+    const [x, y] = rng.pick([[along, 0], [along, size - 1], [0, along], [size - 1, along]] as const);
+    const inHull = open.x + x >= b.deck.x && open.y + y >= b.deck.y && open.x + x < b.deck.x + size && open.y + y < b.deck.y + size;
+    if (!inHull) out.push({ type: 'build.place', def: 'wall', tile: (open.y + y) * width + open.x + x, turned: false });
+    if (rng.chance(0.3)) out.push({ type: 'debug.goods', item: 'stone', amount: 60 });
+    const doors = Object.keys(world.state.map.base).filter((k) => {
+      const [tx, ty] = [Number(k) % width, Math.floor(Number(k) / width)];
+      return [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => tx + dx! >= open.x && ty + dy! >= open.y && tx + dx! < open.x + size && ty + dy! < open.y + size);
+    });
+    if (doors.length > 0 && rng.chance(0.2)) out.push({ type: 'build.place', def: 'door', tile: Number(rng.pick(doors)), turned: false });
+  }
+  const patient = b.otters.find((o) => o.down);
+  if (patient && rng.chance(0.01)) out.push({ type: 'otter.help', otter: rng.pick(b.otters).id, patient: patient.id });
   if (rng.chance(0.002)) out.push({ type: 'debug.goods', item: rng.pick(Object.keys(config.battle.items)), amount: rng.int(1, 60) });
   if (rng.chance(b.raid ? 0.03 : 0.1)) out.push(anything(world, config, sky, rng));
   const doors = Object.keys(world.state.map.base).filter((k) => world.state.map.base[k]?.door);
@@ -60,8 +95,14 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
 function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCommand {
   const { map, battle: b } = world.state;
   if (!b) return { type: 'repair.all' };
-  const { items, objects } = config.battle;
-  const deckTile = (): number => (b.deck.y + rng.int(0, b.deck.size - 1)) * map.width + b.deck.x + rng.int(0, b.deck.size - 1);
+  const { items, objects, day } = config.battle;
+  /** The first module, or one that was joined. */
+  const part = (): { x: number; y: number } => (b.joined.length > 0 && rng.chance(0.4) ? rng.pick(b.joined) : b.deck);
+  const deckTile = (): number => {
+    const { x, y } = part();
+    return (y + rng.int(0, b.deck.size - 1)) * map.width + x + rng.int(0, b.deck.size - 1);
+  };
+  const someone = (): number => (rng.chance(0.1) ? -1 : rng.pick(b.otters).id);
   const tile = (): number => (rng.chance(0.95) ? deckTile() : rng.int(-5, map.width * map.height + 5));
   const innerTile = (): number => (b.deck.y + rng.int(1, b.deck.size - 2)) * map.width + b.deck.x + rng.int(1, b.deck.size - 2);
   const mounts = Object.keys(map.mount).map(Number);
@@ -79,18 +120,32 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'otter.arm', otter: rng.pick(b.otters).id, on: rng.chance(0.3) }),
     () => ({ type: 'crew.stance', stance: rng.pick(['post', 'inside'] as const) }),
     () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'nothing']), tile: tile(), turned }),
-    () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'drill']), tile: innerTile(), turned }),
+    () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'drill', 'stove', 'freezerRack']), tile: innerTile(), turned }),
     () => ({ type: 'build.place', def: rng.pick(['turret', 'mortar']), tile: Number(rng.pick(Object.keys(map.base))), turned }),
     () => ({ type: 'mount.move', from: rng.chance(0.9) && mounts.length > 0 ? rng.pick(mounts) : tile(), to: tile() }),
     () => ({ type: 'object.move', object: rng.pick(b.objects).id, tile: tile(), turned }),
     () => ({ type: 'demolish.order', tile: mounts.length > 0 && rng.chance(0.3) ? rng.pick(mounts) : tile() }),
     () => ({ type: 'repair.order', tile: broken.length > 0 && rng.chance(0.7) ? Number(rng.pick(broken)) : tile() }),
     () => ({ type: 'repair.all' }),
-    () => ({ type: 'job.cancel', job: b.jobs.length > 0 && rng.chance(0.6) ? rng.pick(b.jobs).id : -1 }),
+    () => {
+      const job = b.jobs.length > 0 && rng.chance(0.6) ? rng.pick(b.jobs) : undefined;
+      return { type: 'job.cancel', job: job && (job.layer !== 'deck' || rng.chance(0.1)) ? job.id : -1 };
+    },
     () => ({ type: 'device.make', object: rng.pick(devices.length > 0 ? devices : b.objects).id, item: item() }),
     () => ({ type: 'device.limit', object: rng.pick(devices.length > 0 ? devices : b.objects).id, amount: rng.int(0, 200) }),
     () => ({ type: 'rack.accept', tile: rng.chance(0.9) && racks.length > 0 ? rng.pick(racks).tile : tile(), item: item(), on: rng.chance(0.7) }),
     () => ({ type: 'door.lock', tile: tile(), locked: rng.chance(0.5) }),
+    () => ({ type: 'target.set', item: rng.pick([...Object.keys(day.targets), 'shale']), amount: rng.int(0, 60), noLimit: rng.chance(0.2) }),
+    () => ({ type: 'device.power', object: rng.pick(devices.length > 0 ? devices : b.objects).id, on: rng.chance(0.7) }),
+    () => ({ type: 'otter.mark', otter: rng.pick(b.otters).id, column: rng.pick(COLUMNS), mark: rng.pick(MARKS) }),
+    () => ({ type: 'otter.shift', otter: someone(), shift: rng.pick(['day', 'night'] as const) }),
+    () => ({ type: 'otter.diet', otter: someone(), diet: rng.pick(['normal', 'sparing'] as const) }),
+    () => ({ type: 'otter.activity', otter: someone(), activity: rng.pick(['normal', 'overwork', 'cure'] as const) }),
+    () => ({ type: 'otter.help', otter: rng.pick(b.otters).id, patient: (b.otters.find((o) => o.down) ?? rng.pick(b.otters)).id }),
+    () => ({ type: 'crop.mark', tiles: Array.from({ length: rng.int(1, 4) }, tile), def: 'mushroom' }),
+    () => ({ type: 'crop.clear', tiles: [Number(rng.pick(Object.keys(b.crops).length > 0 ? Object.keys(b.crops) : ['0']))] }),
+    () => ({ type: 'crop.limit', amount: rng.int(-1, 60) }),
+    () => ({ type: 'module.place', tile: tile() }),
     () => ({ type: 'debug.wreck', tile: tile() }),
     () => ({ type: 'debug.build', tile: tile(), def: Object.keys(config.buildings)[0] ?? '' }),
   ];

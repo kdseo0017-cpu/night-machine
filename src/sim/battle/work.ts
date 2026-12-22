@@ -50,7 +50,7 @@ function load(g: Board, item: string): number {
  * same distance the floor comes before a rack.
  */
 function gather(g: Board, reach: Reach, to: Place, item: string, need: number, may: (from: Place) => boolean): Trip | null {
-  if (need < 1) return null;
+  if (need < 1 || !approach(g, reach, placeTiles(g, to), anywhere)) return null;
   const { width } = g.d;
   const near = g.cfg.goods.gatherTiles;
   const found: { from: Place; tile: TileIndex; amount: number; spot: Spot; rack: number }[] = [];
@@ -107,7 +107,7 @@ export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
 }
 
 /** The place for goods: the best rank above `rank`, then with its like, then the nearest to where they lie. */
-function rackFor(g: Board, item: string, amount: number, near: TileIndex, rank: number): { place: Place; rank: number } | null {
+function rackFor(g: Board, reach: Reach, item: string, amount: number, near: TileIndex, rank: number): { place: Place; rank: number } | null {
   const { width } = g.d;
   let best: { place: Place; rank: number; like: number; far: number } | null = null;
   for (const o of g.b.objects) {
@@ -118,6 +118,7 @@ function rackFor(g: Board, item: string, amount: number, near: TileIndex, rank: 
     if (fits < 1) continue;
     const like = amountOf(g.b.stock[String(o.tile)], item) > 0 && fits >= amount ? 0 : 1;
     const far = ((o.tile % width) - (near % width)) ** 2 + (Math.floor(o.tile / width) - Math.floor(near / width)) ** 2;
+    if (!approach(g, reach, [o.tile], anywhere)) continue;
     if (!best || mine > best.rank || (mine === best.rank && (like < best.like || (like === best.like && (far < best.far || (far === best.far && o.tile < best.place.id)))))) best = { place, rank: mine, like, far };
   }
   return best;
@@ -151,7 +152,7 @@ function tidy(g: Battle, reach: Reach): Trip | null {
       if (there < 1) continue;
       if (shelf && g.tick - (shifted.items[item] ?? -1e9) < ticks(g.config, racks.sameSeconds)) continue;
       const rank = worth(g, from, item);
-      const to = rackFor(g, item, Math.min(load(g, item), there), tiles[0] as TileIndex, rank);
+      const to = rackFor(g, reach, item, Math.min(load(g, item), there), tiles[0] as TileIndex, rank);
       if (!to) continue;
       const need = Math.min(room(g, to.place, item), load(g, item));
       if (shelf && Math.min(need, there) < there && Math.min(need, there) * (g.cfg.items[item]?.volume ?? 1) < racks.least) continue;

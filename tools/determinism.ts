@@ -191,14 +191,25 @@ for (let i = 0; i < seeds; i++) {
 /** Hours of four seconds, otters that outlast the mischief, and a dark day that comes soon. */
 function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): GameConfig {
   const { battle } = config;
-  return { ...config, battle: { ...battle, time: { ...battle.time, hourSeconds: 4 }, era: { ...battle.era, ...era }, otter: { ...battle.otter, hp: 20 * battle.otter.hp } } };
+  const { day } = battle;
+  return {
+    ...config,
+    battle: {
+      ...battle,
+      time: { ...battle.time, hourSeconds: 4 },
+      era: { ...battle.era, ...era },
+      otter: { ...battle.otter, hp: 20 * battle.otter.hp },
+      // They collapse soon and are up again soon, so that every run sees care.
+      day: { ...day, malnutrition: { ...day.malnutrition, fillHours: 12, fadeHours: 6 }, exhaustion: { ...day.exhaustion, fillHours: 6, cureHours: 6 }, module: { ...day.module, buildSeconds: 6 } },
+    },
+  };
 }
 const QUICK = [quick(battleConfig, { lightDays: 1, darkDays: 1 }), quick(START_CONFIGS.lastDay, { darkDays: 1 })];
 const battleSeeds = Math.max(2, Math.ceil(seeds / 2));
 const battleTicks = Math.round((ticks * 5) / 3);
 const accepted = new Set<string>();
 /** What the runs went through. */
-const seen = { shortage: false, chase: false, grace: false, dark: false, light: false };
+const seen = { shortage: false, chase: false, grace: false, dark: false, light: false, module: false, down: false, up: false };
 
 function battleTo(battle: Sim, world: World, seed: number, until: number): World {
   const watch = new StuckWatch(battle.config);
@@ -215,6 +226,9 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       else if (e.type === 'era.dark') seen.dark = true;
       else if (e.type === 'era.grace') seen.grace = true;
       else if (e.type === 'era.light') seen.light = true;
+      else if (e.type === 'module.closed') seen.module = true;
+      else if (e.type === 'otter.down') seen.down = true;
+      else if (e.type === 'otter.up') seen.up = true;
     }
     if (b.travel.phase === 'moving' && b.monsters.length > 0) seen.chase = true;
     const broken = [

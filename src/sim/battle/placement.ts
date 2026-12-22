@@ -175,13 +175,6 @@ export function shutsIn(g: Board, j: Job): boolean {
   return g.b.otters.some((o) => !o.down && !tiles.includes(o.y * g.d.width + o.x) && now.has(o.y * g.d.width + o.x) && !then.has(o.y * g.d.width + o.x));
 }
 
-/** Is there a way for this otter to a tile next to one of these? */
-export function canReach(g: Board, o: Otter, tiles: readonly TileIndex[]): boolean {
-  const { width } = g.d;
-  const reached = flood(width, [o.y * width + o.x], (t) => otterFloor(g, t, 'auto'));
-  return tiles.some((t) => [-width - 1, -width, -width + 1, -1, 0, 1, width - 1, width, width + 1].some((by) => reached.has(t + by)));
-}
-
 /** Why a turret cannot stand on this tile's wall. */
 function mountProblem(g: Board, tile: TileIndex): string | null {
   if (!inBounds(g.map, tile) || g.d.deck[tile] !== 1) return 'notDeck';

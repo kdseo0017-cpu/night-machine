@@ -124,13 +124,16 @@ export interface Spot {
   cost: number;
 }
 
+/** How far away one may stand from what one reaches for. */
+const ARMS = 2;
+
 /**
- * Where to stand to reach any of `tiles`: on one of them or next to it, or as near as may be when furniture or other
+ * Where to stand to reach any of `tiles`: on one of them or next to it, or one tile farther when furniture or other
  * plans take all of those.
  */
 export function approach(g: Board, reach: Reach, tiles: readonly TileIndex[], stand: (t: TileIndex) => boolean): Spot | null {
   const { width } = g.d;
-  for (let ring = 1; ring < g.b.deck.size; ring++) {
+  for (let ring = 1; ring <= ARMS; ring++) {
     let best: Spot | null = null;
     for (const t of tiles) {
       for (let dy = -ring; dy <= ring; dy++) {

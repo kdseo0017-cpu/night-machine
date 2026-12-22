@@ -222,7 +222,8 @@ export function fuelRate(g: Board): number {
   return g.cfg.fuel.perHour + g.cfg.fuel.perModule * g.b.joined.length;
 }
 
-function fuelTicks(g: Board): number {
+/** Colony ticks the running machine takes for one piece of fuel. */
+export function fuelTicks(g: Board): number {
   return Math.round(hourTicks(g.config) / fuelRate(g));
 }
 

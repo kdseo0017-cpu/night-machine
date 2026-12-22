@@ -6,6 +6,7 @@
 import type { Effort, MoodStep } from '../../config';
 import { at, halt, record, standingOtters, type Battle, type Board } from './battle';
 import { calendarTick, dutyOf, hourTicks, type Duty } from './calendar';
+import { endCare } from './care';
 import { objectDef, roomAt } from './derive';
 import { leaveWork } from './jobs';
 import { putDownLoad } from './otters';
@@ -146,11 +147,11 @@ export function goDown(g: Battle, o: Otter): void {
   const cause = o.malnutrition >= 1 ? 'starved' : o.hp <= 0 ? 'hurt' : 'collapsed';
   leaveWork(g, o);
   putDownLoad(g, o);
+  if (o.care) endCare(g, o);
   if (!o.asleep) o.bed = -1;
   o.down = true;
   o.asleep = false;
   o.meal = null;
-  o.care = null;
   o.armed = false;
   o.order = -1;
   o.post = -1;
@@ -168,13 +169,7 @@ export function goDown(g: Battle, o: Otter): void {
 function getUp(g: Battle, o: Otter): void {
   const { mood } = g.cfg.day;
   // Those who carry or feed it are done.
-  for (const x of g.b.otters) {
-    if (x.care?.patient !== o.id) continue;
-    x.care = null;
-    x.post = -1;
-    x.bed = -1;
-    x.lookAt = g.tick;
-  }
+  for (const x of g.b.otters) if (x.care?.patient === o.id) endCare(g, x);
   o.down = false;
   o.bed = -1;
   o.lookAt = g.tick;
@@ -265,6 +260,7 @@ export function cureOver(o: Otter): boolean {
 
 /** Rest cure turns itself off. At night the otter stays in bed, and what follows is ordinary sleep. */
 function endCure(g: Battle, o: Otter): void {
-  o.activity = 'normal';
+  // By day it gets up, and no good sleep comes from a cure.
   if (o.asleep && dutyNow(g, o) !== 'sleep') wake(g, o, false);
+  o.activity = 'normal';
 }

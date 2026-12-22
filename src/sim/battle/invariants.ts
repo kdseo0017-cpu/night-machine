@@ -8,7 +8,7 @@ import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
 import { crowdTiles, footprint, isEdgeTile, isOuterTile, objectDef, onDeck } from './derive';
 import { rockAt } from './terrain';
-import type { BattleState, Goods, Place, Stride, TurretAim } from './types';
+import type { BattleState, Goods, Place, Stride, TurretAim, Otter } from './types';
 
 export function checkBattle(world: World, config: GameConfig): string[] {
   const { state } = world;
@@ -459,6 +459,8 @@ export function checkFaults(events: readonly GameEvent[]): string[] {
  */
 export class StuckWatch {
   private readonly since = new Map<number, { tick: number; mark: string }>();
+  /** What an otter was after last, when it dropped what, and when it took something up again too soon. */
+  private readonly habits = new Map<number, { doing: string; dropped: Map<string, number>; again: number[]; starts: number[] }>();
 
   constructor(
     private readonly config: GameConfig,
@@ -480,6 +482,7 @@ export class StuckWatch {
       if (!last || last.mark !== mark || !busy) this.since.set(o.id, { tick: world.clock.colonyTick, mark });
       else if (world.clock.colonyTick - last.tick > this.limit * this.config.tickRate) out.push(`otter ${o.id} is stuck: ${mark}`);
     }
+    if (!b.leverDown) for (const o of b.otters) out.push(...this.flutter(o, world.clock.tick));
     // A monster that has nothing to do chooses again after a while, and then has something a moment later.
     const { idleSeconds } = this.config.battle.raids;
     for (const m of b.monsters) {
@@ -490,6 +493,27 @@ export class StuckWatch {
       if (!last || last.mark !== mark || !idle) this.since.set(m.id, { tick: world.clock.tick, mark });
       else if (world.clock.tick - last.tick > (idleSeconds + 1) * this.config.tickRate) out.push(`monster ${m.id} has had nothing to do for more than ${idleSeconds} s at ${mark}`);
     }
+    return out;
+  }
+
+  /** Going to and fro: the same thing taken up again a moment after it was dropped, or one new thing after the other. */
+  private flutter(o: Otter, tick: number): string[] {
+    const { tickRate, battle } = this.config;
+    const { againSeconds, seconds, most, starts } = battle.day.flutter;
+    const habit = this.habits.get(o.id) ?? { doing: '', dropped: new Map<string, number>(), again: [], starts: [] };
+    this.habits.set(o.id, habit);
+    const doing = [o.job >= 0 && `job ${o.job}`, o.device >= 0 && `device ${o.device}`, o.plot >= 0 && `plot ${o.plot}`, o.care && `care of ${o.care.patient}`, o.meal && `meal at ${o.meal.from}`, o.bed >= 0 && `bed ${o.bed}`, o.haul && `${o.haul.item} to ${o.haul.to.at} ${o.haul.to.id}`].filter(Boolean).join();
+    if (doing === habit.doing) return [];
+    if (habit.doing !== '') habit.dropped.set(habit.doing, tick);
+    habit.doing = doing;
+    if (doing === '') return [];
+    const recent = (list: number[]): number[] => [...list.filter((x) => x > tick - seconds * tickRate), tick];
+    habit.starts = recent(habit.starts);
+    // Trips follow each other quickly when things lie close together.
+    if (!o.haul && tick - (habit.dropped.get(doing) ?? -1e9) < againSeconds * tickRate) habit.again = recent(habit.again);
+    const out: string[] = [];
+    if (habit.again.length > most) out.push(`otter ${o.id} takes up ${doing} again and again`);
+    if (habit.starts.length > starts) out.push(`otter ${o.id} began ${habit.starts.length} things in ${seconds} s, now ${doing}`);
     return out;
   }
 }

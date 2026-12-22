@@ -8,7 +8,7 @@ import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import type { Battle, Board } from './battle';
 import { FOUR, isOuterTile } from './derive';
-import { readFuel } from './devices';
+import { fuelTicks, readFuel } from './devices';
 import { orderModule } from './jobs';
 import { moduleTiles } from './placement';
 
@@ -43,9 +43,12 @@ export function placeModule(g: Battle, tile: TileIndex): CommandResult {
 export function joinModule(g: Battle, tile: TileIndex): void {
   const { b, d, map } = g;
   const before = readFuel(g).store;
+  const piece = fuelTicks(g);
   setBuildable(map, g.ctx.derived.map, moduleTiles(g, tile), true);
   b.joined.push({ x: tile % d.width, y: Math.floor(tile / d.width), closed: false });
   b.objectsRev++;
+  // What is left of the piece in the fire stays the same share of it.
+  b.fuel.burnt = Math.floor((b.fuel.burnt * fuelTicks(g)) / piece);
   g.ctx.emit({ type: 'module.joined', before, after: readFuel(g).store });
 }
 

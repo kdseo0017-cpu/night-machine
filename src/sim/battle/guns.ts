@@ -12,7 +12,8 @@ import { eyes, modulesOf, seen } from './derive';
 import { removeMonster } from './monsters';
 import { onGround } from './travel';
 import { givePower, readPower, turretDraw, type PowerClaim } from './power';
-import type { Monster, Otter } from './types';
+import { moodStep, remember, shareMood } from './needs';
+import type { Monster, Otter, RaidRecord } from './types';
 
 function squared(ax: number, ay: number, bx: number, by: number): number {
   return (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
@@ -26,6 +27,18 @@ function hurtMonster(g: Battle, m: Monster, damage: number, weapon: string): voi
   if (r) r.kills[weapon] = (r.kills[weapon] ?? 0) + 1;
   g.ctx.emit({ type: 'monster.died', id: m.id, x: m.x, y: m.y, weapon });
   removeMonster(g, m);
+  if (r && g.b.raid && g.b.monsters.length > 0) cheer(g, r);
+}
+
+/** Everybody is glad each time another share of the raid is dead, whoever killed. The last kill belongs to the victory. */
+function cheer(g: Battle, r: RaidRecord): void {
+  const { killShare, killMost, memories } = g.cfg.day.mood;
+  const dead = Object.values(r.kills).reduce((sum, n) => sum + n, 0);
+  const parts = (n: number): number => Math.min(killMost, Math.floor(n / (killShare * r.count) + 1e-9));
+  const more = parts(dead) - parts(dead - 1);
+  if (more <= 0) return;
+  shareMood(g, more * (memories.kills?.mood ?? 0));
+  for (const o of g.b.otters) for (let i = 0; i < more; i++) remember(g, o, 'kills', true, killMost);
 }
 
 /** The nearest monster in range that is seen from one of the given tiles; range counts from (x, y). */
@@ -42,10 +55,10 @@ function nearestTarget(g: Battle, x: number, y: number, weapon: WeaponDef, from:
   return best;
 }
 
-function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster): void {
+function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster, better = 0): void {
   // From the running machine, what does not move along with it is hit less often [director].
   const slips = g.b.travel.phase === 'moving' && onGround(g, target);
-  const hit = g.ctx.rng('combat').chance(weapon.hitChance * (slips ? g.cfg.otter.movingHitShare : 1));
+  const hit = g.ctx.rng('combat').chance(Math.min(1, Math.max(0, (weapon.hitChance + better) * (slips ? g.cfg.otter.movingHitShare : 1))));
   g.ctx.emit({ type: 'shot', weapon: id, shooter, fromX: x, fromY: y, target: target.id, x: target.x, y: target.y, hit });
   if (hit) hurtMonster(g, target, weapon.damage, id);
 }
@@ -205,6 +218,7 @@ export function fireOtterGun(g: Battle, o: Otter): void {
   if (!weapon || g.b.monsters.length === 0) return;
   const target = nearestTarget(g, o.x, o.y, weapon, otterEyes(g, o));
   if (!target) return;
-  o.reload = ticks(g.config, weapon.shotSeconds);
-  fireLine(g, id, weapon, o.id, o.x, o.y, target);
+  const { fireRate, hit } = moodStep(g, o);
+  o.reload = Math.max(1, ticks(g.config, weapon.shotSeconds / fireRate));
+  fireLine(g, id, weapon, o.id, o.x, o.y, target, hit);
 }

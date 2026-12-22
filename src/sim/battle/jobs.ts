@@ -11,10 +11,11 @@ import type { BattleConfig } from '../../config';
 import { edited, halt, ticks, touches, type Battle, type Board } from './battle';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
-import { buildProblem, canReach, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, mountMoveProblem, objectMoveProblem, priceOf, shutsIn } from './placement';
+import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, mountMoveProblem, objectMoveProblem, priceOf, shutsIn } from './placement';
 import { joinModule, shutModules } from './modules';
 import { wake } from './needs';
 import type { DeckObject, Goods, Job, Otter } from './types';
+import { approach, reachOf } from './ways';
 
 const OK: CommandResult = { ok: true };
 const no = (reason: string): CommandResult => ({ ok: false, reason });
@@ -252,7 +253,7 @@ export function jobWaits(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchore
   if (shut) return shut;
   if (g.b.otters.every((o) => o.down || o.marks.construction === 'never')) return 'nobody';
   if (lacking(g, j).length > 0) return 'noGoods';
-  return g.b.otters.some((o) => !o.down && canReach(g, o, siteTiles(g, j))) ? null : 'noWay';
+  return g.b.otters.some((o) => !o.down && approach(g, reachOf(g, o), siteTiles(g, j), () => true)) ? null : 'noWay';
 }
 
 /** Is something on the part of the deck that is still open, where nobody works during a raid? */
