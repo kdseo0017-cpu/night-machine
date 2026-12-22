@@ -40,6 +40,12 @@ const refuse = (reason: string): void => {
   sound.play('refuse');
 };
 const show = new Show((name, at, power) => sound.play(name, at, power), say);
+/** When the graphics card dropped the picture; after some quiet minutes it is forgotten. [Claude, for testing] */
+let lostAt: number[] = [];
+const FORGET = 5 * 60_000;
+/** Dropped twice: the plain painter draws until the player asks for the full picture again. What the options say stays. */
+let givenUp = false;
+const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
 let painter: Painter = makePainter();
 const controls = new Controls(refuse, () => sound.play('click'));
 const overlay = new Overlay();
@@ -78,7 +84,7 @@ function newSeed(): number {
 }
 
 /** Whatever draws the game: see src/ui/painter.ts. */
-function makePainter(kind: PainterKind = options.painter, quality: Quality = options.quality): Painter {
+function makePainter(kind: PainterKind = chosen(), quality: Quality = options.quality): Painter {
   let made: Painter | null = null;
   if (kind === 'look') {
     try {
@@ -90,6 +96,7 @@ function makePainter(kind: PainterKind = options.painter, quality: Quality = opt
     }
   }
   byId('noLook').hidden = kind === 'plain' || made !== null;
+  byId('lookLost').hidden = !givenUp;
   made ??= new Stage(view, show);
   show.cues = made.cues;
   made.options(options);
@@ -105,13 +112,14 @@ function changePainter(kind?: PainterKind, quality?: Quality): void {
 }
 
 /** The graphics card has dropped the picture: it is built once more, then the plain painter takes over. */
-let losses = 0;
 function onLost(): void {
-  losses++;
-  if (losses > 1) options.painter = 'plain';
+  const now = performance.now();
+  lostAt = [...lostAt.filter((at) => now - at < FORGET), now];
+  givenUp ||= lostAt.length > 1;
   setTimeout(() => {
     changePainter();
     applyOptions();
+    if (givenUp) say('say.lookLost', {}, true);
   }, 200);
 }
 
@@ -266,7 +274,7 @@ function applyOptions(): void {
   byId('noShake').classList.toggle('on', options.noShake);
   byId<HTMLInputElement>('volume').value = String(Math.round(options.volume * 100));
   byId('mute').classList.toggle('on', options.muted);
-  byId('plain').classList.toggle('on', options.painter === 'plain');
+  byId('plain').classList.toggle('on', chosen() === 'plain');
   byId('lowQuality').classList.toggle('on', options.quality === 'low');
   byId('joinSteps').classList.toggle('on', options.joinSteps);
   saveOptions(options);
@@ -356,15 +364,16 @@ on('mute', () => {
   applyOptions();
 });
 on('plain', () => {
-  options.painter = options.painter === 'plain' ? 'look' : 'plain';
-  losses = 0;
+  options.painter = chosen() === 'plain' ? 'look' : 'plain';
+  givenUp = false;
+  lostAt = [];
   applyOptions();
   changePainter();
 });
 on('lowQuality', () => {
   options.quality = options.quality === 'low' ? 'high' : 'low';
   applyOptions();
-  if (options.painter === 'look') changePainter();
+  if (chosen() === 'look') changePainter();
 });
 on('joinSteps', () => {
   options.joinSteps = !options.joinSteps;

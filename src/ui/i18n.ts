@@ -196,6 +196,7 @@ const EN = {
   'menu.lowQuality': 'Lower picture quality',
   'menu.joinSteps': 'Draw firing steps as one piece',
   'menu.noLook': 'This browser cannot draw the full picture, so the simple one is shown.',
+  'menu.lookLost': 'The graphics card dropped the picture twice, so the simple one is shown for now. Click “Simple picture” to try the full one again.',
   'menu.measure': 'Measure speed (50 seconds)',
   'menu.calmFlash': 'Reduce flashing',
   'menu.noShake': 'No screen shake',
@@ -288,6 +289,7 @@ const EN = {
   'say.light': 'Light. The machine may anchor again',
   'say.saved': 'Saved',
   'say.loaded': 'Loaded, and paused. Space goes on',
+  'say.lookLost': 'The graphics card dropped the picture: the simple one for now. The options bring the full one back',
   'say.savedDawn': 'Dawn · saved',
   'say.notSaved': 'Could not save in this browser',
 
@@ -581,6 +583,7 @@ const KO: Record<TextKey, string> = {
   'menu.lowQuality': '그림 품질 낮추기',
   'menu.joinSteps': '발판 이어 그리기',
   'menu.noLook': '이 브라우저에서는 새 화면을 그릴 수 없어 단순한 화면으로 보여 줍니다.',
+  'menu.lookLost': '그래픽 장치가 두 번 끊겨 지금은 단순한 화면입니다. ‘단순한 화면’을 누르면 새 화면을 다시 시도합니다.',
   'menu.measure': '속도 재기 (50초)',
   'menu.calmFlash': '번쩍임 줄이기',
   'menu.noShake': '화면 흔들림 끄기',
@@ -673,6 +676,7 @@ const KO: Record<TextKey, string> = {
   'say.light': '빛이 왔습니다. 이제 정박해도 됩니다',
   'say.saved': '저장했습니다',
   'say.loaded': '멈춘 채로 불러왔습니다. 스페이스로 계속',
+  'say.lookLost': '그래픽 장치가 끊겨 단순한 화면으로 바꿨습니다. 설정에서 되돌릴 수 있습니다',
   'say.savedDawn': '새벽 · 저장했습니다',
   'say.notSaved': '이 브라우저에 저장하지 못했습니다',
 

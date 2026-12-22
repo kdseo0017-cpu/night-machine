@@ -521,6 +521,9 @@ export class Hud {
     // The line that says what to do now stays readable.
     const line = byId('banner').getBoundingClientRect();
     if (line.height > 0 && x < line.right / k && x + w > line.left / k && y < line.bottom / k && y + h > line.top / k) y = line.bottom / k + 6;
+    // Nor does it lie over the open options: it steps aside.
+    const menu = byId('menu').getBoundingClientRect();
+    if (menu.height > 0 && x + w > menu.left / k && y + h > menu.top / k && y < menu.bottom / k) x = Math.max(6, menu.left / k - w - 8);
     this.tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 

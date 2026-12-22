@@ -129,7 +129,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #say div.urgent { border-color: var(--red); color: #ffc9c2; }
 @keyframes say { 0% { opacity: 0; transform: translateY(-6px); } 6%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
-#menu { position: absolute; top: 54px; right: 12px; width: 292px; padding: 12px; display: grid; gap: 8px; z-index: 5; }
+#menu { position: absolute; top: 54px; right: 12px; width: 292px; max-height: calc(100% - 66px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px; display: grid; gap: 8px; z-index: 5; }
 #menu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
 #menu p { margin: 0; color: var(--soft); font-size: 12px; }
 .row { display: flex; gap: 8px; }
