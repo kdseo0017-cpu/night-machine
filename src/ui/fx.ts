@@ -47,6 +47,26 @@ interface Spark {
   life: number;
 }
 
+/** A ball of fire: shines, swells and cools from white over orange to a dull red. */
+interface Fire {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  age: number;
+  life: number;
+}
+
+/** The thin ring of pressure that runs away from a blast. */
+interface Ring {
+  x: number;
+  y: number;
+  r: number;
+  age: number;
+  life: number;
+}
+
 interface Tracer {
   x0: number;
   y0: number;
@@ -102,6 +122,8 @@ export class Effects {
   puffs: Puff[] = [];
   chips: Chip[] = [];
   sparks: Spark[] = [];
+  fires: Fire[] = [];
+  rings: Ring[] = [];
   tracers: Tracer[] = [];
   flashes: Flash[] = [];
   marks: Mark[] = [];
@@ -115,6 +137,8 @@ export class Effects {
     this.puffs = [];
     this.chips = [];
     this.sparks = [];
+    this.fires = [];
+    this.rings = [];
     this.tracers = [];
     this.flashes = [];
     this.marks = [];
@@ -129,6 +153,8 @@ export class Effects {
     this.puffs = keep(this.puffs, dt);
     this.chips = keep(this.chips, dt);
     this.sparks = keep(this.sparks, dt);
+    this.fires = keep(this.fires, dt);
+    this.rings = keep(this.rings, dt);
     this.tracers = keep(this.tracers, dt);
     this.flashes = keep(this.flashes, dt);
     const drag = Math.exp(-3.2 * dt);
@@ -152,6 +178,12 @@ export class Effects {
       c.x += c.vx * dt;
       c.y += c.vy * dt;
       c.angle += c.spin * dt;
+    }
+    for (const f of this.fires) {
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.vx *= Math.exp(-7 * dt);
+      f.vy *= Math.exp(-7 * dt);
     }
     for (const s of this.sparks) {
       s.x += s.vx * dt;
@@ -261,8 +293,15 @@ export class Effects {
 
   explosion(x: number, y: number, r: number): void {
     this.bigFlash(x, y, r * 4.6, 1.25, 0.42);
-    this.shake(0.34);
-    this.spray(x, y, 0, TAU, 30, 15);
+    this.shake(0.42);
+    this.rings.push({ x, y, r: r * 1.7, age: 0, life: 0.3 });
+    this.fires.push({ x, y, vx: 0, vy: 0, size: r * 0.95, age: 0, life: 0.34 });
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + between(-0.3, 0.3);
+      const v = between(3, 7);
+      this.fires.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, size: r * between(0.32, 0.55), age: 0, life: between(0.38, 0.62) });
+    }
+    this.spray(x, y, 0, TAU, 34, 17);
     this.break(x, y, 14, 0.12, 5.4, ['#5b5248', '#7a6f61', '#3b362f'], 0.8);
     this.dust(x, y, 16, 0.95, 3.6, 0.62, '#8f8578');
     this.dust(x, y, 7, 0.6, 1.2, 0.7, '#4a4440');
@@ -329,6 +368,25 @@ export class Effects {
 
   /** Everything that shines by itself; the caller has set additive blending. */
   drawShining(ctx: Ctx): void {
+    const calm = this.calmFlash ? 0.4 : 1;
+    for (const f of this.fires) {
+      const k = f.age / f.life;
+      const size = f.size * (0.45 + 0.75 * Math.sqrt(k));
+      for (const [color, share] of [['#fff0c0', 1 - k * 2.6], ['#ff8f2e', 1 - Math.abs(k - 0.3) * 1.7], ['#8f2a10', 1 - Math.abs(k - 0.65) * 2.4]] as const) {
+        if (share <= 0) continue;
+        ctx.globalAlpha = share * calm * (1 - k * 0.5);
+        ctx.drawImage(this.sprite(color), f.x - size, f.y - size, size * 2, size * 2);
+      }
+    }
+    for (const w of this.rings) {
+      const k = w.age / w.life;
+      ctx.globalAlpha = (1 - k) * 0.5 * calm;
+      ctx.strokeStyle = '#ffd9a0';
+      ctx.lineWidth = 0.16 * (1 - k) + 0.02;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, w.r * (0.25 + 0.75 * Math.sqrt(k)), 0, TAU);
+      ctx.stroke();
+    }
     for (const c of this.chips) {
       if (c.age >= c.hot) continue;
       const k = c.age / c.hot;
