@@ -64,7 +64,7 @@ export class LightRig {
     shared.uConeDecay.value = LAMPS.decay;
     const B = (this.burstLamp = new THREE.SpotLight(0xffffff, 0));
     B.castShadow = true;
-    B.shadow.mapSize.set(2048, 2048); // it opens very wide: with half of this its shadow on the floors inside showed the squares of the map
+    B.shadow.mapSize.set(sz, sz); // it opens very wide: with half of this its shadow on the floors inside showed the squares of the map (q=low puts up with that)
     B.shadow.camera.near = 0.25;
     B.shadow.bias = -0.004;
     B.shadow.normalBias = 0.03;

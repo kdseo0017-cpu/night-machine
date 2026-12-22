@@ -68,6 +68,17 @@ inline float smooth01(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (
 inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 
 // ---------------------------------------------------------------------------------------------------- multigrid
+/** Pockets of air shut in between solids have no pressure of their own (the solver would run away in them): fill whatever the open air at the top does not reach. */
+template <class Is, class Make> void shut(const Dim &d, Is solid, Make fill) {
+  std::vector<uint8_t> air(d.n, 0); std::vector<size_t> todo;
+  auto go = [&](int x, int y, int z) { if (x < 1 || y < 1 || z < 1 || x > d.nx || y > d.ny || z > d.nz) return; const size_t c = d.id(x, y, z); if (!air[c] && !solid(c)) { air[c] = 1; todo.push_back(c); } };
+  for (int z = 1; z <= d.nz; z++) for (int x = 1; x <= d.nx; x++) go(x, d.ny, z);
+  while (!todo.empty()) {
+    const size_t c = todo.back(); todo.pop_back(); const int y = (int)(c / d.sy), z = (int)((c % d.sy) / d.sz), x = (int)(c % d.sz);
+    go(x + 1, y, z); go(x - 1, y, z); go(x, y + 1, z); go(x, y - 1, z); go(x, y, z + 1); go(x, y, z - 1);
+  }
+  for (int y = 1; y <= d.ny; y++) for (int z = 1; z <= d.nz; z++) for (int x = 1; x <= d.nx; x++) { const size_t c = d.id(x, y, z); if (!air[c] && !solid(c)) fill(c); }
+}
 struct Level { Dim d; float h; Field p, q, b, m; };
 struct Multigrid {
   std::vector<Level> L;
@@ -96,6 +107,7 @@ struct Multigrid {
           l.m[c] = s >= 4 ? 1.f : 0.f;
         }
       }
+      if (!solid.empty()) shut(d, [&](size_t c) { return l.m[c] == 0; }, [&](size_t c) { l.m[c] = 0; }); // the coarse grids close gaps the fine one has open
     }
   }
   static void smooth(Level &l, int n) {

@@ -30,9 +30,10 @@ export const BIG = {
   // long; how much stronger the fire's lamp is for them than the plain flash the shared array holds; how pale they are, early and late
   near: { dense: 1.7, grain: 0.7, tail: 1.1, settle: 0.75, from: 2.4, over: 2.4, own: 4.5, pale: 2.3, late: 1.3 }, far: { dense: 1.8, grain: 0.3, tail: 2.6, settle: 0.3, from: 8.6, over: 2.5, own: 0, pale: 2.1, late: 2.1 },
   drown: 0.7, // how much of the searchlights and the turrets' muzzle flashes is lost beside the full fire
+  shade: 12, // the most the smoke's shade in the far light weighs: with the full weight of the black smoke the ground beside it went as black as the smoke itself, and it seemed to lean on the wall
   muzzle: 0.4, // how much of the muzzle flashes the dust shows: a whole bank of it lit up at every shot
   inner: 0.5, // how much of the fire's light that wanders inside the smoke is seen
-  hand: { from: 6.17, over: 0.2 }, // script seconds: the late front's bake has taken the smoke over (tools/bake/front.cpp, handAt)
+  hand: { from: 6.38, over: 0.14 }, // script seconds: the late front's bake has the whole smoke now (it comes in over this one until 6.37: handAt in tools/bake/front.cpp), so what lies under it can go without the ground showing through
   safe: { fire: 0.17, lamp: 0.2, rise: 0.6, shift: 0.14, pale: 0.85 }, // flashes reduced: a dim fire would turn deep red, so it burns yellower instead
 };
 const PALE = new THREE.Color(1.25, 0.95, 0.62);
@@ -175,7 +176,8 @@ export class BlastShow {
       const b = list.blasts[i], a = b.age, s = a - IGN, u = a + BLAST.land; // u: seconds of the script this blast belongs to
       if (b.kind !== 'thermo' || a > end + 3) continue;
       const C = this.hero[n++], U = C.U, front = u - BLAST.front.at;
-      // the late front carries the smoke away round the base: from then on it is drawn with the front's own dust
+      // the late front carries the smoke away round the base: from then on it is drawn with the front's own dust.
+      // First the new picture covers the old one, then the old one goes: two half-clear layers would let the lit ground through
       const fade = 1 - smooth((u - BIG.hand.from) / BIG.hand.over);
       // the newest blast owns the embers; those of the last one lie on until the next ignition
       if (s > 0 && s < BLAST.period && !this.embers.mesh.visible) this.embers.show(b.x, b.y, s, _front.set(FAR_DIR.x, FAR_DIR.y, BLAST.front.x * FAR_DIR.x + BLAST.front.y * FAR_DIR.y + BLAST.front.speed * front, u > BLAST.far ? BLAST.front.speed : 0), safe ? 0.5 : 1);
@@ -185,15 +187,15 @@ export class BlastShow {
       U.uOwn.value = view.rig.ownPick;
       U.uToe.value = BIG.toe[0] + (BIG.toe[1] - BIG.toe[0]) * smooth((s - 0.9) / 1.7);
       U.uInner.value = BIG.inner * smooth((s - 0.7) / 1.2);
-      U.uRag.value = 0.94 * smooth((u - 4.7) / 1.5);
       const gone = sinceFront(b.x, b.y, u); // seconds since the late front swept this place
       C.show(b.x, b.y, Math.min(a, end), { fade, gain: BIG.fire * this.calm(s, safe) * fireLight(_l, this.bakes.hero, a).even, shift: safe ? BIG.safe.shift : 0, dense: BIG.mistDense + (1 - BIG.mistDense) * smooth((s + 0.02) / 0.12) });
       this.any = this.any || C.mesh.visible;
       // its shade in the far light
       const f = F[C.at.a], B = f.balls, dim = (gone > 0 ? Math.exp(-gone * 1.2) : 1), drift = gone > 0 ? 9 * (1 - Math.exp(-gone / 0.6)) : 0;
       if (shared.uBallN.value === 0 && dim > 0.02) {
-        const m = Math.min(MAX_BALL, B.length);
-        for (let j = 0; j < m; j++) { shared.uBallP.value[j].set(b.x + B[j][0] + FAR_DIR.x * drift, GROUND_Y + B[j][1], b.y + B[j][2] + FAR_DIR.y * drift, B[j][3]); shared.uBallK.value[j] = B[j][4] * dim; }
+        const m = Math.min(MAX_BALL, B.length); let sum = 1e-6; for (const q of B) sum += q[4];
+        const most = dim * Math.min(1, BIG.shade / sum);
+        for (let j = 0; j < m; j++) { shared.uBallP.value[j].set(b.x + B[j][0] + FAR_DIR.x * drift, GROUND_Y + B[j][1], b.y + B[j][2] + FAR_DIR.y * drift, B[j][3]); shared.uBallK.value[j] = B[j][4] * most; }
         shared.uBallN.value = m;
       }
     }

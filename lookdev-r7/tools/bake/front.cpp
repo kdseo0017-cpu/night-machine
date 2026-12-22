@@ -15,7 +15,7 @@ static std::map<std::string, float> P = {
   {"cell", 0.15f}, {"pic", 640}, {"cycles", 4}, {"seed", 1}, {"from", 0}, {"end", 0}, {"gap", 0}, {"frames", 0},
   {"wind", 22}, {"hold", 0.28f}, {"rate", 14}, {"low", 0.55f}, {"pick", 5.0f}, {"least", 3.0f}, {"deck", 0.25f}, {"drag", 0.8f},
   {"turb", 14}, {"spin", 0.35f}, {"sigma", 1.6f}, {"thin", 0.35f}, {"fall", 0.5f}, {"tall", 3.0f}, {"cap", 1.5f}, {"rough", 1}, {"kick", 34}, {"fine", 1.4f}, {"ahead", 0.22f}, {"tail", 2.4f}, {"rest", 0.08f}, {"loose", 0.45f}, {"big", 0.6f}, {"lee", 0.22f},
-  {"handAt", 6.15f}, {"handIn", 0.16f}, {"handSpeed", 0.6f}, {"sootSigma", 1.55f}, {"sootThin", 0.45f}, {"soot", 1},
+  {"handAt", 6.35f}, {"handSpeed", 0.6f}, {"sootThin", 1.2f}, {"sootAway", 2.0f},
 };
 static float p(const char *k) { return P.at(k); }
 
@@ -96,12 +96,6 @@ int main(int argc, char **argv) {
   FILE *meta = fopen((out + "/meta.jsonl").c_str(), "w");
   float t = far ? 5.2f : IGN;
   bool handed = hand.empty();
-  // the old smoke thins from its rim inward, unevenly. (px, pv) = the place on the picture, from the blast. The page does
-  // the same to the blast's own picture until this one takes over (RAG in src/view/clouds.js): keep the two alike
-  auto rag = [](float px, float pv) {
-    float a = (px + 2.3f) / 11, b = (pv + 2) / 11.5f; if (a > 0) a *= 0.85f; const float q = atan2f(b, a);
-    return 1 - 0.94f * smooth01((sqrtf(a * a + b * b) + 0.1f * sinf(3 * q + 1) + 0.08f * sinf(5 * q + 2.6f) + 0.05f * sinf(9 * q + 0.7f) - 0.55f) / 0.5f);
-  };
   // the smoke that still hangs there: read from the blast's own grid, set down on this one
   auto takeOver = [&]() {
     FILE *f = fopen(hand.c_str(), "rb"); int n[3]; float o[4]; if (!f || fread(n, 4, 3, f) != 3 || fread(o, 4, 4, f) != 4) { fprintf(stderr, "cannot read %s\n", hand.c_str()); exit(1); }
@@ -115,7 +109,8 @@ int main(int argc, char **argv) {
         for (int i = 0; i < 5; i++) v[i] += Gas::tri(q[i].d, e, X, Y, Z);
       }
       const float m = 1.f / (ss * ss * ss), mv = m * p("handSpeed"); if (g.solid[c]) return;
-      const float left = m * rag(g.X(x) - BX, (g.Z(z) - BZ) * SIN_T - (g.Y(y) - 0.5f) * COS_T); S[c] = left * (v[0] + 0.1f * v[1]); // its own dust has gone dark with it g.u[c] += v[2] * mv; g.v[c] += v[3] * mv; g.w[c] += v[4] * mv;
+      S[c] = m * (v[0] + 0.1f * v[1]); // its own dust has gone dark with it
+      g.u[c] += v[2] * mv; g.v[c] += v[3] * mv; g.w[c] += v[4] * mv;
     });
     handed = true; fprintf(stderr, "took over the smoke at %.3f\n", t);
   };
@@ -142,13 +137,14 @@ int main(int argc, char **argv) {
       for (int y = 1; y <= 3; y++) { size_t c = d.id(x, y, z); D[c] = std::min(p("cap"), D[c] + a * (y == 3 ? 0.5f : 1.f)); }
     }
     {
-      const float dr = expf(-p("drag") * dt), th = expf(-p("thin") * dt), so = expf(-p("sootThin") * dt * smooth01((t - 6.8f) / 0.8f)), fl = p("fall"), tb = p("turb") * dt, rest = p("rest");
+      const float dr = expf(-p("drag") * dt), th = expf(-p("thin") * dt), soThin = p("sootThin") * smooth01((t - 6.9f) / 0.8f), soAway = p("sootAway"), fl = p("fall"), tb = p("turb") * dt, rest = p("rest");
       g.each([&](int x, int y, int z, size_t c) {
         // still air above and around the box: without it the open edges feed on their own inflow
         const float top3 = std::max(0.f, 1 - (d.ny - y + 0.5f) * cell / (far ? 3.f : 1.2f)), rim = std::max(0.f, 1 - std::min(std::min(x, d.nx + 1 - x), std::min(z, d.nz + 1 - z)) * cell / 3.f), hush = dr * expf(-dt * (14 * top3 * top3 + 2 * rim * rim));
         g.u[c] *= hush; g.v[c] *= hush; g.w[c] *= hush; D[c] *= th; g.v[c] -= dt * fl * D[c];
         if (far && D[c] > rest) { float q = t - when[(size_t)z * mx + x] - 0.12f; if (q > 0) D[c] = rest + (D[c] - rest) * expf(-p("tail") * dt * smooth01(q / 0.3f)); } // what the front lets go of falls out behind it
-        const float soot = S.n ? S[c] : 0.f; if (S.n) S[c] *= so;
+        const float soot = S.n ? S[c] : 0.f;
+        if (soot > 0) { const float rx = g.X(x) - BX, rz = g.Z(z) - BZ; S[c] *= expf(-dt * (soThin + soAway * smooth01((sqrtf(rx * rx + rz * rz) - 9.f) / 4.f))); } // it goes to pieces when the wind has it, faster the farther it is blown from where the blast was
         float m = std::min(1.f, D[c] * 2 + soot * 1.5f); if (m < 0.03f) return;
         float X = g.X(x) - rideX, Y = g.Y(y), Z = g.Z(z) - rideZ, sp2 = std::min(3.f, 0.22f * (fabsf(g.u[c]) + fabsf(g.v[c]) + fabsf(g.w[c])));
         float k = tb * m * (0.4f + 2 * sp2) * expf(-0.3f * sp2 * sp2), q = p_fine, tt = t * 1.4f, b2 = p("big"), Q = 0.45f;
@@ -169,11 +165,11 @@ int main(int argc, char **argv) {
     if (!handed && t >= p("handAt") - 0.01f) takeOver();
     if (t + 1e-5f < at[shot]) continue;
     g.walls();
-    const float sg = p("sigma"), ssg = p("sootSigma") * smooth01((t - p("handAt")) / p("handIn"));
+    const float sg = p("sigma");
     g.each([&](int x, int y, int z, size_t c) { // the picture's rim fades to nothing, and nothing hangs over the base
       if (g.solid[c]) { ext[c] = pale[c] = 0; return; }
       float a = std::min(std::min(g.X(x) - x0, x1 - g.X(x)), std::min(g.Z(z) - z0, z1 - g.Z(z))), k = smooth01((a - 0.5f) / 2.f) * base.clear(g, x, y, z, t);
-      pale[c] = k * sg * D[c]; ext[c] = pale[c] + (S.n ? k * ssg * S[c] : 0.f); });
+      pale[c] = k * sg * D[c]; ext[c] = pale[c] + (S.n ? k * heavySoot(S[c], 0, 1) : 0.f); });
     L.prepare(ext, nullptr, nullptr, 0, 0.3f);
     Shot pic(PW, PH);
     L.shoot(pic, cx, cv, sw, sh, ext, nullptr, &pale, 0.3f);

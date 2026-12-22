@@ -2,3 +2,6 @@ node_modules/
 dist/
 .tmp/
 screenshots/
+tools/bake/blast
+tools/bake/front
+tools/bake/base.txt

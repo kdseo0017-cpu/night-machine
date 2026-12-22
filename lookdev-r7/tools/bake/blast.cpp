@@ -10,6 +10,8 @@
 // `hand` is written to <out folder>/hand.bin, for the late shock front to blow away (front.cpp far).
 //
 // usage: blast <out folder> <base.txt> [cell=0.08] [name=value ...]
+//   keep=<seconds>  from then on the state of the air is written beside every picture (large)
+//   again=1         only take the pictures again from the kept states, for trying other light values without computing the air anew
 #include "pillar.h"
 #include <map>
 #include <sys/stat.h>
@@ -21,14 +23,19 @@ static std::map<std::string, float> P = {
   {"rich", 1.0f}, {"soot", 1.5f}, {"slowSoot", 1.6f},
   {"buoy", 10}, {"weight", 0.35f}, {"cool", 2.6f}, {"mix", 0.10f}, {"skin", 7.0f}, {"spin", 0.32f}, {"push", 1.0f},
   {"sigma", 5.0f}, {"mistSigma", 0.75f}, {"dustSigma", 2.2f}, {"thin", 0.12f}, {"thinLate", 0.0f}, {"drag", 0.35f},
-  {"lift", 0.9f}, {"release", 9}, {"coolLate", 5}, {"hold", 0.3f}, {"coolT", 0.45f}, {"leak", 0.75f}, {"cap", 1.35f}, {"slump", 6.0f}, {"fire", 9.0f}, {"albedo", 0.32f}, {"frames", 0}, {"every", 1}, {"skip", 0}, {"turb", 6.0f}, {"patchy", 0.55f}, {"wide", 0.8f}, {"offX", 0}, {"offZ", 0}, {"sigmaLate", 2.6f}, {"soft", 0.35f}, {"hand", 0}, {"breeze", -1.0f}, {"calm", 5.5f}, {"calmOver", 8.0f}, {"calmK", 2.0f},
+  {"lift", 0.9f}, {"release", 9}, {"coolLate", 5}, {"hold", 0.3f}, {"coolT", 0.45f}, {"leak", 0.75f}, {"cap", 1.35f}, {"slump", 6.0f}, {"fire", 9.0f}, {"albedo", 0.32f}, {"frames", 0}, {"every", 1}, {"skip", 0}, {"turb", 6.0f}, {"patchy", 0.55f}, {"wide", 0.8f}, {"offX", 0}, {"offZ", 0}, {"sigmaLate", 2.6f}, {"heavyFrom", 3.62f}, {"heavyOver", 0.4f}, {"middle", 0.09f}, {"blurFrom", 4.35f}, {"blurOver", 0.7f}, {"soft", 0.35f}, {"hand", 0}, {"keep", 0}, {"again", 0}, {"breeze", -1.0f}, {"calm", 5.5f}, {"calmOver", 8.0f}, {"calmK", 2.0f},
 };
 static float p(const char *k) { return P.at(k); }
 
 /** Everything that still hangs in the air, for front.cpp: size of the grid, cell, origin, then soot, dust and the flow, cell by cell. */
-static void handOver(const Gas &g, const Field &S, const Field &D, const Pillar &, float t, const char *file) {
+/** The last of the fire leaves its middle nearly empty of soot; with the heavy smoke round it the lit ground would show there like through a hole. A little smoke fills it. */
+static float middle(const Gas &g, int x, int y, int z) {
+  const float X = (g.X(x) + 2.4f) / 1.2f, Z = g.Z(z) + 0.4f, Y = g.Y(y) / 1.6f, r = sqrtf(X * X + Y * Y + Z * Z); return r > 5 ? 0 : p("middle") * smooth01((5 - r) / 2.5f);
+}
+static void handOver(const Gas &g, const Field &soot, const Field &D, const Pillar &base, float t, const char *file) {
+  Field S(g.d.n); const_cast<Gas &>(g).each([&](int x, int y, int z, size_t c) { S[c] = (soot[c] + middle(g, x, y, z)) * base.rim(g, x, y, z); }); // the same uneven end as in the pictures
   FILE *f = fopen(file, "wb"); const Dim &d = g.d; int n[3] = {d.nx, d.ny, d.nz}; float o[4] = {g.h, g.ox, g.oz, t}; fwrite(n, 4, 3, f); fwrite(o, 4, 4, f);
-  for (const Field *q : {&S, &D, &g.u, &g.v, &g.w}) fwrite(q->d, 4, d.n, f);
+  for (const Field *q : {(const Field *)&S, &D, &g.u, &g.v, &g.w}) fwrite(q->d, 4, d.n, f);
   fclose(f); fprintf(stderr, "handed over at %.3f\n", t);
 }
 
@@ -61,7 +68,14 @@ int main(int argc, char **argv) {
   FILE *meta = fopen((out + "/meta.jsonl").c_str(), "w");
   bool handed = false;
   float t = 0; size_t shot = 0; double t0 = omp_get_wtime(); int steps = 0;
+  const bool again = p("again") > 0; Field *whole[] = {&S, &D, &T, &G, &F, &g.u, &g.v, &g.w};
+  auto state = [&](const char *mode) {
+    char n[64]; snprintf(n, sizeof n, "/s%03zu.bin", shot); FILE *f = fopen((out + n).c_str(), mode); if (!f) return false;
+    for (Field *q : whole) if ((*mode == 'r' ? fread(q->d, 4, d.n, f) : fwrite(q->d, 4, d.n, f)) != d.n) { fprintf(stderr, "state %zu is broken\n", shot); exit(1); }
+    fclose(f); return true;
+  };
   while (shot < at.size()) {
+    if (again) { if (!state("rb")) { shot++; continue; } t = at[shot]; } else {
     const float dt = std::min(std::min(1 / 40.f, 2.6f * cell / std::max(1.f, g.maxv)), at[shot] - t + 1e-6f), s = t - IGN;
     // ---- sources and chemistry
     const float R0 = p("mistR"), V0 = p("spray");
@@ -181,12 +195,22 @@ int main(int argc, char **argv) {
     if (steps % 20 == 0) fprintf(stderr, "t %.3f  dt %.4f  fastest %.1f  [%.0f s, %d steps]\n", t, dt, g.maxv, omp_get_wtime() - t0, steps);
     if (p("hand") > 0 && t >= p("hand") && !handed) { handed = true; handOver(g, S, D, base, t, (out + "/hand.bin").c_str()); }
     if (t + 1e-5f < at[shot]) continue;
+    if (p("keep") > 0 && at[shot] >= p("keep")) state("wb");
+    }
 
     // ---- the picture
+    const float s = at[shot] - IGN;
     g.walls();
-    // smoke that has been stirred for a while covers less: the same soot, spread finer
-    const float sg = p("sigma") + (p("sigmaLate") - p("sigma")) * smooth01((s - 1.f) / 2.2f), ms = p("mistSigma"), ds = p("dustSigma");
-    g.each([&](int x, int y, int z, size_t c) { float k = base.clear(g, x, y, z, t), so = k * sg * S[c], a = k * ms * F[c], b = k * ds * D[c]; hot[c] = so + k * 0.6f * G[c] * T[c]; pale[c] = a + b; ext[c] = so + a + b + k * 0.2f * G[c]; });
+    // while the fire burns inside, stirred smoke covers less and lets its light out; when the fire is gone it hangs there heavy and black
+    const float sg = p("sigma") + (p("sigmaLate") - p("sigma")) * smooth01((s - 1.f) / 2.2f), hv = smooth01((s - p("heavyFrom")) / p("heavyOver")), ms = p("mistSigma"), ds = p("dustSigma");
+    // at the end the smoke blurs, as much as it will be blurred on the coarser grid of the late front that takes it over: seen at once, it would jump
+    const float blur = smooth01((s - p("blurFrom")) / p("blurOver")); Field soft;
+    if (blur > 0) {
+      soft.alloc(d.n); Field next(d.n); memcpy(soft.d, S.d, 4 * d.n);
+      for (int i = 0; i < 6; i++) for (int o : {1, d.sz, d.sy}) { g.each([&](int, int, int, size_t c) { next[c] = soft[c] + 0.25f * blur * (soft[c - o] - 2 * soft[c] + soft[c + o]); }); soft.swap(next); }
+    }
+    const Field &so_ = blur > 0 ? soft : S;
+    g.each([&](int x, int y, int z, size_t c) { float k = base.clear(g, x, y, z, t) * base.rim(g, x, y, z), so = k * heavySoot(so_[c] + hv * middle(g, x, y, z), sg, hv), a = k * ms * F[c], b = k * ds * D[c]; hot[c] = so + k * 0.6f * G[c] * T[c]; pale[c] = a + b; ext[c] = so + a + b + k * 0.2f * G[c]; });
     const bool fire = s > 0;
     L.prepare(ext, fire ? &T : nullptr, &hot, p("fire"), p("albedo"));
     // the window: just big enough for what there is, so small moments get all the pixels

@@ -76,7 +76,7 @@ const FRAG = /* glsl */ `
   uniform float uTime; uniform float uGrain; uniform float uSpread; uniform vec4 uKeep; uniform vec4 uKeepB; uniform float uToe;
   uniform vec4 uMix; // share of the second moment, seconds between the two, fire gain, heat shift
   uniform vec3 uOrigin; uniform vec3 uSoot; uniform vec3 uPale; uniform float uFade; uniform float uDense;
-  uniform float uRag; uniform float uInner; // how much of the fire's light that wanders inside the smoke is seen
+  uniform float uInner; // how much of the fire's light that wanders inside the smoke is seen
   uniform vec3 uAmbient; uniform vec3 uKeyDir; uniform vec3 uKeyCol; uniform int uOwn; uniform float uOwnK; uniform float uOthers;
   uniform float uAfter; // seconds past the last baked moment: the dust keeps coasting
   uniform sampler2D tUnder; uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform vec3 uCamPos; uniform vec3 uCamFwd;
@@ -115,7 +115,7 @@ const FRAG = /* glsl */ `
     vec4 A = mix(a0, a1, f), B = mix(b0, b1, f), X = mix(x0, x1, f);
     float fire0 = b0.w * (1.0 - f), fire1 = b1.w * f, fire = fire0 + fire1;
     float heat = (h0.x * fire0 + h1.x * fire1) / max(fire, 1e-5);
-    float alpha = B.z;
+    float alpha = B.z, dusty = mix(x0.w * b0.z, x1.w * b1.z, f) / max(alpha, 1e-3); // the share of pale dust, weighed by how much each of the two pictures holds here
     #ifdef DUST
     // finer streaks than the bake can hold: a grain that rides along with the baked motion, two copies taking turns
     {
@@ -140,13 +140,7 @@ const FRAG = /* glsl */ `
     for (int i = 0; i < 5; i++) { float a = float(i) * 1.2566; un += min(texture2D(tUnder, su + vec2(cos(a), sin(a) * 1.7778) * uSpread).rgb, vec3(1.5)); }
     nmB += un * (0.2 * 2.2);
     vec3 lit = nmE * A.x + nmW * A.y + nmS * A.z + nmN * A.w + nmA * B.x + nmB * B.y;
-    vec3 c = mix(uSoot, uPale, clamp(X.w, 0.0, 1.0)) * lit * 0.31831;
-    #ifndef DUST
-    { // RAG: the old smoke thins from its rim inward, unevenly; the late front's bake goes on from there (tools/bake/front.cpp)
-      vec2 c0 = vec2((p.x + 2.3) / 11.0, (p.y + 2.0) / 11.5); c0.x *= c0.x > 0.0 ? 0.85 : 1.0; float q0 = atan(c0.y, c0.x);
-      thin *= 1.0 - uRag * smoothstep(0.55, 1.05, length(c0) + 0.1 * sin(3.0 * q0 + 1.0) + 0.08 * sin(5.0 * q0 + 2.6) + 0.05 * sin(9.0 * q0 + 0.7));
-    }
-    #endif
+    vec3 c = mix(uSoot, uPale, clamp(dusty, 0.0, 1.0)) * lit * 0.31831;
     float al = 1.0 - pow(max(1.0 - alpha, 0.0), uDense * thin); // thinner smoke: the same shape, less of it
     c *= alpha > 1e-4 ? al / alpha : 1.0;
     float veil = smoothstep(0.004, 0.035, alpha); al *= veil; c *= veil; // the last steps of the stored numbers would show as thin outlines
@@ -175,7 +169,7 @@ export class Cloud {
       tA: own(null), tB: own(null), tAux: own(null), tHeat: own(null),
       uAspect: own(1), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),
       uOrigin: own(new THREE.Vector3()), uSoot: own(new THREE.Vector3(0.062, 0.058, 0.055)), uPale: own(new THREE.Vector3(0.4, 0.36, 0.3)),
-      uFade: own(1), uDense: own(1), uAfter: own(0), uGrain: own(0.9), uToe: own(0), uSpread: own(0.01), uInner: own(0), uRag: own(0), uOthers: own(1), uKeep: own(new THREE.Vector4(...BASE_KEEP[0])), uKeepB: own(new THREE.Vector4(...BASE_KEEP[1])), uOwn: own(-1), uOwnK: own(0),
+      uFade: own(1), uDense: own(1), uAfter: own(0), uGrain: own(0.9), uToe: own(0), uSpread: own(0.01), uInner: own(0), uOthers: own(1), uKeep: own(new THREE.Vector4(...BASE_KEEP[0])), uKeepB: own(new THREE.Vector4(...BASE_KEEP[1])), uOwn: own(-1), uOwnK: own(0),
     };
     const m = new THREE.ShaderMaterial({ name, defines: dust ? { DUST: 1 } : {}, uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
