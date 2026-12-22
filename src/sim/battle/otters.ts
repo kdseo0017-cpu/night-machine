@@ -13,7 +13,7 @@ import { bedTile, carryAlong, fuelTrip, isCalled, runCare } from './care';
 import { eachDeckTile, isOuterTile, objectDef } from './derive';
 import { homePower, nextPiece, readiness } from './devices';
 import { eat, tendCrop } from './food';
-import { addTo, available, change, freshAt, goodsAt, kindsIn, lay, putDown, room, takeFrom } from './goods';
+import { addTo, available, change, freshAt, goodsAt, kindsIn, lay, leaveMeal, putDown, room, takeFrom } from './goods';
 import { fireOtterGun } from './guns';
 import { leaveWork, workable, workOn } from './jobs';
 import { decide, keepsAwake, mayWork } from './mind';
@@ -155,7 +155,7 @@ export function interrupt(g: Battle, o: Otter): void {
   // A release does not cut a meal short.
   if (!called && o.meal) return;
   leaveWork(g, o);
-  o.meal = null;
+  leaveMeal(g, o);
   o.post = -1;
   o.swapping = 0;
   if (o.asleep) wake(g, o, true);
@@ -185,7 +185,7 @@ function reach(g: Battle, o: Otter, goal: TileIndex, mode: PathMode = 'auto'): b
   // The way is blocked: somebody else may have more luck with it, and this one looks for something else.
   halt(o);
   leaveWork(g, o);
-  o.meal = null;
+  leaveMeal(g, o);
   o.bed = -1;
   o.post = -1;
   return false;

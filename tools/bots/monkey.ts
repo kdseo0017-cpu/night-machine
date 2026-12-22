@@ -64,7 +64,7 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   const sky = skyAt(config, calendarTick(b, world.clock));
   // The backbone: big raids keep coming, the lever mostly follows them, and the machine mostly runs from the dark.
   if (!b.raid && b.leverDown && rng.chance(0.05)) out.push({ type: 'lever.set', down: false });
-  if (!b.raid && !b.leverDown && !sky.quiet && rng.chance(b.travel.phase === 'moving' ? 0.002 : 0.0006)) out.push({ type: 'debug.raid', count: rng.pick([0, 10, 40]) });
+  if (!b.raid && !b.leverDown && !sky.quiet && rng.chance(b.travel.phase === 'moving' ? 0.006 : 0.0006)) out.push({ type: 'debug.raid', count: rng.pick([0, 10, 40]) });
   if (b.raid && !b.leverDown && rng.chance(0.02)) out.push({ type: 'lever.set', down: true });
   if (sky.dark && b.travel.phase !== 'moving' && rng.chance(0.03)) out.push({ type: 'travel.set', moving: true });
   if (!sky.dark && b.travel.phase === 'moving' && rng.chance(0.004)) out.push({ type: 'travel.set', moving: false });
@@ -122,7 +122,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'nothing']), tile: tile(), turned }),
     () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'drill', 'stove', 'freezerRack']), tile: innerTile(), turned }),
     () => ({ type: 'build.place', def: rng.pick(['turret', 'mortar']), tile: Number(rng.pick(Object.keys(map.base))), turned }),
-    () => ({ type: 'mount.move', from: rng.chance(0.9) && mounts.length > 0 ? rng.pick(mounts) : tile(), to: tile() }),
+    () => ({ type: 'mount.move', from: rng.chance(0.9) && mounts.length > 0 ? rng.pick(mounts) : tile(), to: rng.chance(0.8) ? Number(rng.pick(Object.keys(map.base))) : tile() }),
     () => ({ type: 'object.move', object: rng.pick(b.objects).id, tile: tile(), turned }),
     () => ({ type: 'demolish.order', tile: mounts.length > 0 && rng.chance(0.3) ? rng.pick(mounts) : tile() }),
     () => ({ type: 'repair.order', tile: broken.length > 0 && rng.chance(0.7) ? Number(rng.pick(broken)) : tile() }),

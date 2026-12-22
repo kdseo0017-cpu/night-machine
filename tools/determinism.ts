@@ -198,6 +198,7 @@ function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): G
       ...battle,
       time: { ...battle.time, hourSeconds: 4 },
       era: { ...battle.era, ...era },
+      structures: Object.fromEntries(Object.entries(battle.structures).map(([id, x]) => [id, { ...x, buildSeconds: x.buildSeconds / 8 }])),
       otter: { ...battle.otter, hp: 20 * battle.otter.hp },
       // They collapse soon and are up again soon, so that every run sees care.
       day: { ...day, malnutrition: { ...day.malnutrition, fillHours: 12, fadeHours: 6 }, exhaustion: { ...day.exhaustion, fillHours: 6, cureHours: 6 }, module: { ...day.module, buildSeconds: 6 } },
@@ -226,7 +227,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       else if (e.type === 'era.dark') seen.dark = true;
       else if (e.type === 'era.grace') seen.grace = true;
       else if (e.type === 'era.light') seen.light = true;
-      else if (e.type === 'module.closed') seen.module = true;
+      else if (e.type === 'module.joined') seen.module = true;
       else if (e.type === 'otter.down') seen.down = true;
       else if (e.type === 'otter.up') seen.up = true;
     }

@@ -5,10 +5,10 @@
  */
 import type { BattleConfig } from '../../config';
 import type { TileIndex } from '../map/types';
-import type { Battle, Board } from './battle';
+import { at, type Battle, type Board } from './battle';
 import { FOUR, eachDeckTile, objectDef } from './derive';
 import { jobTiles, otterFloor } from './placement';
-import type { BattleState, DeckObject, Goods, Haul, Job, Place } from './types';
+import type { BattleState, DeckObject, Goods, Haul, Job, Otter, Place } from './types';
 
 export function amountOf(goods: Goods | undefined, item: string): number {
   return goods?.[item] ?? 0;
@@ -266,6 +266,12 @@ export function putDown(g: Battle, around: TileIndex, goods: Goods, fresh: Recor
   const loose = tiles.filter((t) => !rackAt(g, t) && !g.map.base[String(t)]);
   const heap = loose.find((t) => tileVolume(g, t) > 0) ?? loose.find((t) => !objectAt(g, t)) ?? loose[0] ?? around;
   for (const item of items()) put(heap, item, left[item] ?? 0);
+}
+
+/** Gives up a meal. A piece that is in the paws already is put down; one at a table stays there. */
+export function leaveMeal(g: Battle, o: Otter): void {
+  if (o.meal && o.meal.from < 0) putDown(g, at(g, o), { [o.meal.item]: 1 }, { [o.meal.item]: o.meal.fresh });
+  o.meal = null;
 }
 
 export function addAll(to: Goods, goods: Goods): void {

@@ -250,7 +250,7 @@ function tileLoads(b: BattleState, cfg: BattleConfig): Record<string, number> {
 }
 
 /** Goods never vanish, so the floor may take more than fits: but only once every other tile is full. */
-function checkHeaps(before: Record<string, number>, world: World, config: GameConfig): string[] {
+function checkHeaps(before: Record<string, number>, planned: readonly TileIndex[], world: World, config: GameConfig): string[] {
   const b = world.state.battle as BattleState;
   const cfg = config.battle;
   const now = tileLoads(b, cfg);
@@ -264,7 +264,8 @@ function checkHeaps(before: Record<string, number>, world: World, config: GameCo
       for (const m of [b.deck, ...b.joined]) {
         for (let i = 0; i < b.deck.size * b.deck.size; i++) {
           const t = (m.y + Math.floor(i / b.deck.size)) * width + m.x + (i % b.deck.size);
-          if (!isFloor(b, width, t)) continue;
+          // A plan given up in this very tick may have freed its tile after the goods were put down.
+          if (!isFloor(b, width, t) || planned.includes(t)) continue;
           const rack = b.objects.find((o) => o.tile === t && (racks.get(t) ?? 0) > 0);
           const covered = b.objects.some((o) => o !== rack && footprint(objectDef(cfg, o), o.tile, o.turned, width).includes(t));
           if (base[String(t)] || covered || b.jobs.some((j) => j.tile === t || j.layer === 'object') || (rack && !rack.accepts.includes(item))) continue;
@@ -355,6 +356,8 @@ export interface BattleMark {
   colonyTick: number;
   records: number;
   loads: Record<string, number>;
+  /** Tiles that plans are for. */
+  planned: TileIndex[];
   /** Which joined modules are closed. */
   closed: boolean[];
   /** What is left for standing in this dark era; -1 in the light. */
@@ -379,6 +382,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     records: b.records.length,
     credit: b.era.dark ? b.era.credit : -1,
     loads: tileLoads(b, config.battle),
+    planned: b.jobs.map((j) => j.tile),
     buildings: JSON.stringify([Object.keys(base), Object.keys(mount), b.objects.map((o) => [o.id, o.tile, o.turned])]),
   };
 }
@@ -399,7 +403,7 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   const b = world.state.battle;
   if (!b) return [];
   const after = markBattle(b, world, config);
-  const out = checkHeaps(before.loads, world, config);
+  const out = checkHeaps(before.loads, before.planned, world, config);
   if (before.closed.some((closed, i) => closed && b.joined[i]?.closed !== true)) out.push('a closed module is open again');
   // Standing in the dark uses the credit up tick by tick; nothing gives any back.
   if (before.credit >= 0 && after.credit >= 0 && (after.credit > before.credit || after.credit < before.credit - 1)) out.push(`the credit went from ${before.credit} to ${after.credit}`);
@@ -502,7 +506,7 @@ export class StuckWatch {
     const { againSeconds, seconds, most, starts } = battle.day.flutter;
     const habit = this.habits.get(o.id) ?? { doing: '', dropped: new Map<string, number>(), again: [], starts: [] };
     this.habits.set(o.id, habit);
-    const doing = [o.job >= 0 && `job ${o.job}`, o.device >= 0 && `device ${o.device}`, o.plot >= 0 && `plot ${o.plot}`, o.care && `care of ${o.care.patient}`, o.meal && `meal at ${o.meal.from}`, o.bed >= 0 && `bed ${o.bed}`, o.haul && `${o.haul.item} to ${o.haul.to.at} ${o.haul.to.id}`].filter(Boolean).join();
+    const doing = [o.job >= 0 && `job ${o.job}`, o.device >= 0 && `device ${o.device}`, o.plot >= 0 && `plot ${o.plot}`, o.care && `care of ${o.care.patient}`, o.meal && `meal at ${o.meal.from}`, o.bed >= 0 && `bed ${o.bed}`, o.haul && o.device < 0 && `${o.haul.item} to ${o.haul.to.at} ${o.haul.to.id}`].filter(Boolean).join();
     if (doing === habit.doing) return [];
     if (habit.doing !== '') habit.dropped.set(habit.doing, tick);
     habit.doing = doing;

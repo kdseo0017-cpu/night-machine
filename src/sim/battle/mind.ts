@@ -17,7 +17,7 @@ import { assignCare, endCare, findBed, fuelTrip, isCalled } from './care';
 import { eachDeckTile, objectDef } from './derive';
 import { fuelUrgent } from './devices';
 import { chooseFood, mealDue } from './food';
-import { amountOf, haulStands } from './goods';
+import { amountOf, haulStands, leaveMeal } from './goods';
 import { leaveWork, onHull } from './jobs';
 import { dutyNow, wake } from './needs';
 import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
@@ -58,7 +58,7 @@ function isProtected(g: Board, o: Otter): boolean {
 function drop(g: Battle, o: Otter): void {
   leaveWork(g, o);
   putDownLoad(g, o);
-  o.meal = null;
+  leaveMeal(g, o);
   o.bed = -1;
   o.post = -1;
 }

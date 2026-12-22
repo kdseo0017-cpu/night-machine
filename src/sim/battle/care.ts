@@ -6,9 +6,10 @@ import type { PathMode, TileIndex } from '../map/types';
 import { at, halt, ticks, type Battle, type Board } from './battle';
 import { FOUR, footprint, objectDef, roomAt } from './derive';
 import { chooseFood, swallow } from './food';
-import { objectBusy, putDown, takeFrom } from './goods';
+import { leaveMeal, objectBusy, takeFrom } from './goods';
 import { leaveWork } from './jobs';
 import { wake } from './needs';
+import { putDownLoad } from './otters';
 import type { Care, DeckObject, Otter } from './types';
 import { FAR, claimed, closest, reachOf, route, stepAlong } from './ways';
 
@@ -116,7 +117,9 @@ export function fuelTrip(g: Board, o: Otter): boolean {
 /** Lets go of whatever an otter does, for something that comes before it. What it carries is put down. */
 function free(g: Battle, o: Otter): void {
   leaveWork(g, o);
-  o.meal = null;
+  putDownLoad(g, o);
+  if (o.care) endCare(g, o);
+  leaveMeal(g, o);
   o.post = -1;
   if (o.asleep) wake(g, o, true);
   o.bed = -1;
@@ -190,9 +193,8 @@ export function orderHelp(g: Battle, id: number, patientId: number): string | nu
 
 /** The care ends or is broken off: the patient lies where it is, and food in the paws is put down. */
 export function endCare(g: Battle, o: Otter): void {
-  if (o.meal && o.meal.from < 0) putDown(g, at(g, o), { [o.meal.item]: 1 }, { [o.meal.item]: o.meal.fresh });
+  leaveMeal(g, o);
   o.care = null;
-  o.meal = null;
   o.bed = -1;
   o.post = -1;
   o.lookAt = g.tick;

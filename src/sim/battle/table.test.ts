@@ -6,6 +6,7 @@ import { readBattle } from './battle';
 import { roomAt } from './derive';
 import { deviceStatus, homePower, readFuel } from './devices';
 import { foodDays, plainOnly, restartAt, stockOf } from './food';
+import { checkBattle } from './invariants';
 import { jobWaits } from './jobs';
 import { bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, putBuilding, putObject, setAll, stageRaid, store, type Bench } from './testHelpers';
 import type { Otter } from './types';
@@ -333,6 +334,27 @@ describe('care', () => {
       t.run(HOUR);
       expect(t.b.otters.filter((o) => o.asleep && !o.down)).toHaveLength(shift === 'day' ? 2 : 1);
       expect(patient.bed >= 0).toBe(shift === 'night');
+    }
+  });
+
+  it('a piece in the paws of a helper is not lost when the patient gets up or the helper is called away', () => {
+    for (const how of ['up', 'order'] as const) {
+      const t = bench(1, withStart({ hour: 8, goods: { simpleMeal: 5 } }));
+      const [helper, other, patient] = t.b.otters as [Otter, Otter, Otter];
+      free(t, patient);
+      Object.assign(patient, { exhaustion: 1, rest: 0, hunger: D.hunger.feedBelow - 1, lastMeal: 0 });
+      t.until(() => t.b.otters.some((o) => o.care?.kind === 'feed' && (o.meal?.from ?? 0) < 0), t.seconds(60));
+      const feeder = [helper, other].find((o) => o.care)!;
+      if (how === 'up') patient.exhaustion = 0;
+      else {
+        const next = feeder === helper ? other : helper;
+        free(t, next);
+        Object.assign(next, { exhaustion: 1, rest: 0 });
+        t.step();
+        t.step({ type: 'otter.help', otter: feeder.id, patient: next.id });
+      }
+      t.until(() => feeder.meal === null || feeder.meal.from >= 0, t.seconds(5));
+      expect(checkBattle(t.world, t.config)).toEqual([]);
     }
   });
 

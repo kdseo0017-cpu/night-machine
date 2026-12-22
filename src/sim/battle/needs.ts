@@ -8,6 +8,7 @@ import { at, halt, record, standingOtters, type Battle, type Board } from './bat
 import { calendarTick, dutyOf, hourTicks, type Duty } from './calendar';
 import { endCare } from './care';
 import { objectDef, roomAt } from './derive';
+import { leaveMeal } from './goods';
 import { leaveWork } from './jobs';
 import { putDownLoad } from './otters';
 import type { Otter } from './types';
@@ -151,7 +152,7 @@ export function goDown(g: Battle, o: Otter): void {
   if (!o.asleep) o.bed = -1;
   o.down = true;
   o.asleep = false;
-  o.meal = null;
+  leaveMeal(g, o);
   o.armed = false;
   o.order = -1;
   o.post = -1;
