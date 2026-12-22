@@ -155,6 +155,8 @@ export interface RaidState {
   /** The side the monsters come from: a whole-number direction vector (x right, y down). */
   dirX: number;
   dirY: number;
+  /** Holes that stood open at the alarm: monsters look at these when they arrive, not when a wall falls. */
+  oldHoles: TileIndex[];
 }
 
 export interface BattleState {

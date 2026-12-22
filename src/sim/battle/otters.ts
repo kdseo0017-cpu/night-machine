@@ -4,7 +4,8 @@
  *
  * Goals, first match wins: the rack while its clothes do not match the lever; the tile the player sent it to;
  * in combat gear a free firing step on the raid's side (or, on "fall back", a tile away from the walls); in work
- * clothes the nearest job.
+ * clothes the nearest job. Gear comes only from the rack, but it can be taken off anywhere when the rack is out of
+ * reach; an otter that cannot get gear stays unarmed and keeps away from the walls.
  */
 import type { PathMode, TileIndex } from '../map/types';
 import { findPathToAny } from '../pathfinding/pathfinding';
@@ -15,21 +16,13 @@ import { isOuterTile, objectDef } from './derive';
 import { stepOffsets } from './field';
 import { fireOtterGun } from './guns';
 import { jobRank, leaveJob, workOn, workable } from './jobs';
-import { jobTiles, swapSpots } from './placement';
+import { flood, jobCloses, jobTiles, otterFloor, swapSpots } from './placement';
 import type { Job, Otter } from './types';
 import { openDoor } from './wreck';
 
 // ------------------------------------------------------------------------------------------------
 // Walking on the deck
 // ------------------------------------------------------------------------------------------------
-
-/** May an otter walk here? Closed doors open for it; automatic walks avoid locked ones. */
-export function otterFloor(g: Board, tile: TileIndex, mode: PathMode): boolean {
-  if (g.d.deck[tile] !== 1) return false;
-  const door = g.map.base[String(tile)]?.wrecked === false ? g.map.base[String(tile)]?.door : null;
-  if (door) return mode === 'ordered' || !door.locked;
-  return g.d.ground[tile] === 1;
-}
 
 /** The deck as a small grid of its own, for routes; standing monsters are in the way. */
 function deckGrid(g: Board, mode: PathMode): PathGrid {
@@ -90,10 +83,13 @@ function claimed(g: Board, o: Otter): Set<TileIndex> {
   return out;
 }
 
+function rackSpots(g: Board): TileIndex[] {
+  return g.b.objects.filter((x) => objectDef(g.cfg, x).gearRack).flatMap((x) => swapSpots(g, x));
+}
+
 function pickSwapSpot(g: Battle, o: Otter): TileIndex {
   const others = claimed(g, o);
-  const spots = g.b.objects.filter((x) => objectDef(g.cfg, x).gearRack).flatMap((x) => swapSpots(g, x));
-  return nearest(g, o, spots.filter((t) => otterFloor(g, t, 'auto') && !others.has(t)));
+  return nearest(g, o, rackSpots(g).filter((t) => otterFloor(g, t, 'auto') && !others.has(t)));
 }
 
 /** How far a tile lies toward the raid, as seen from the middle of the deck. */
@@ -137,19 +133,24 @@ function pickShelter(g: Battle, o: Otter): TileIndex {
   return spots.find((t) => route(g, o, [t], 'auto') !== null) ?? -1;
 }
 
-/** Tiles an otter can work on a job from: next to it, or one tile farther when furniture stands all around it. */
-function workTiles(g: Board, j: Job): TileIndex[] {
+/** Tiles that plans will close: nobody stops there to work, or two builders could wait for each other for good. */
+function closingTiles(g: Board): Set<TileIndex> {
+  return new Set(g.b.jobs.filter((j) => jobCloses(g, j)).flatMap((j) => jobTiles(g, j)));
+}
+
+/** Tiles to work on a job from: next to it, or as near as may be when furniture or other plans take all of those. */
+function workTiles(g: Board, j: Job, stand: (t: TileIndex) => boolean): TileIndex[] {
   const { width } = g.d;
   const tiles = jobTiles(g, j);
-  const ring = (reach: number): TileIndex[] => {
+  for (let reach = 1; reach < g.b.deck.size; reach++) {
     const out = new Set<TileIndex>();
     for (const t of tiles) {
       for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) out.add(t + dy * width + dx);
     }
-    return [...out].filter((t) => !tiles.includes(t) && otterFloor(g, t, 'auto') && !g.map.base[String(t)]).sort((p, q) => p - q);
-  };
-  const near = ring(1);
-  return near.length > 0 ? near : ring(2);
+    const free = [...out].filter((t) => !tiles.includes(t) && stand(t)).sort((p, q) => p - q);
+    if (free.length > 0) return free;
+  }
+  return [];
 }
 
 /** Takes the nearest job of the most pressing kind. */
@@ -157,11 +158,14 @@ function takeJob(g: Battle, o: Otter): boolean {
   const open = g.b.jobs.filter((j) => j.otter < 0 && workable(g, j));
   if (open.length === 0) return false;
   const others = claimed(g, o);
+  const closing = closingTiles(g);
+  const reached = flood(g.d.width, [at(g, o)], (t) => otterFloor(g, t, 'auto') && (g.d.standing[t] as number) < 0);
+  const stand = (t: TileIndex): boolean => reached.has(t) && !closing.has(t) && !g.map.base[String(t)] && otterFloor(g, t, 'auto');
   for (const rank of [0, 1, 2]) {
     const from = new Map<TileIndex, Job>();
     for (const j of open) {
       if (jobRank(j) !== rank) continue;
-      for (const t of workTiles(g, j)) if (!others.has(t) && !from.has(t)) from.set(t, j);
+      for (const t of workTiles(g, j, stand)) if (!others.has(t) && !from.has(t)) from.set(t, j);
     }
     const tile = nearest(g, o, [...from.keys()]);
     const j = from.get(tile);
@@ -189,21 +193,28 @@ function stepAside(g: Battle, o: Otter): TileIndex {
 /** Where the otter wants to stand now, or -1 to stay. Sets its post and job. */
 function chooseGoal(g: Battle, o: Otter): TileIndex {
   const { b } = g;
-  if (o.outfit !== outfitFor(b.leverDown)) {
+  const change = o.outfit !== outfitFor(b.leverDown);
+  if (change) {
     if (o.post < 0) o.post = pickSwapSpot(g, o);
-    return o.post;
+    if (o.post >= 0) return o.post;
+    if (o.outfit === 'gear') return at(g, o);
   }
+  // Something was built where it was sent, or on the only way there. In a raid monsters may still clear the way.
+  if (o.order >= 0 && (!otterFloor(g, o.order, 'ordered') || (!b.raid && route(g, o, [o.order], 'ordered') === null))) o.order = -1;
   if (o.order >= 0) {
     // Between raids an order is just a walk; during one the otter holds the tile.
     if (b.raid || at(g, o) !== o.order) return o.order;
     o.order = -1;
   }
+  if (change) return b.raid ? pickShelter(g, o) : -1;
   if (o.outfit === 'gear') {
     if (o.post >= 0 && b.otters.some((x) => x !== o && x.order === o.post)) o.post = -1;
     if (o.post < 0 && b.raid) o.post = b.stance === 'post' ? pickStep(g, o) : -1;
     if (o.post < 0 && b.raid) o.post = pickShelter(g, o);
     return o.post;
   }
+  // Something was planned where it stands: work on from elsewhere.
+  if (o.job >= 0 && closingTiles(g).has(o.post)) leaveJob(g, o);
   if (o.job < 0 && !takeJob(g, o)) {
     if (o.post === at(g, o)) o.post = -1;
     if (o.post < 0) o.post = stepAside(g, o);
@@ -244,13 +255,14 @@ function runOtter(g: Battle, o: Otter): void {
   if (goal >= 0 && goal !== at(g, o)) {
     stepAlong(g, o, goal, goal === o.order ? 'ordered' : 'auto');
     if (o.cost > 0) return;
-    // The way to its job is blocked: somebody else may have more luck.
+    // The way is blocked: somebody else may have more luck with the job, and this one looks for another place.
     leaveJob(g, o);
+    o.post = -1;
   }
   halt(o);
 
   if (o.outfit !== outfitFor(b.leverDown)) {
-    if (goal !== at(g, o)) return;
+    if (goal !== at(g, o) || (o.outfit === 'work' && !rackSpots(g).includes(goal))) return;
     if (o.swapping === 0) o.swapping = ticks(g.config, cfg.otter.swapSeconds);
     o.swapping--;
     if (o.swapping > 0) return;

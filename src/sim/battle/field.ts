@@ -53,8 +53,15 @@ export function createField(width: number, height: number): FlowField {
   };
 }
 
+export interface StepOffset {
+  offset: number;
+  dx: number;
+  dy: number;
+  cost: number;
+}
+
 /** The 8 steps as index offsets, straight ones first; walkers pick among equal steps in this order. */
-export function stepOffsets(width: number): readonly { offset: number; dx: number; dy: number; cost: number }[] {
+export function stepOffsets(width: number): readonly StepOffset[] {
   const all = [
     [1, 0],
     [-1, 0],

@@ -62,7 +62,10 @@ function rolls(g: Battle, cost: number): boolean {
 
 /** A wall just fell and opened a way in. */
 export function breach(g: Battle, hole: TileIndex): void {
+  const { raid } = g.b;
   const outside = g.b.monsters.filter((m) => !m.inside);
+  // Everybody rolls for it now, so nobody does again on arrival.
+  if (raid) raid.oldHoles = raid.oldHoles.filter((t) => t !== hole);
   const cost = distancesToHole(g, hole, outside.map((m) => at(g, m)));
   let entered = 0;
   for (const m of outside) {
@@ -73,10 +76,12 @@ export function breach(g: Battle, hole: TileIndex): void {
   g.ctx.emit({ type: 'breach', tile: hole, entered, outside: outside.length });
 }
 
-/** A monster that set out while holes already stood open looks at them once, when it reaches the walls. */
+/** A monster that set out while holes already stood open looks at those once, when it reaches the walls. */
 export function rollForOldHoles(g: Battle, m: Monster): boolean {
   m.rollOnArrival = false;
+  const old = g.b.raid?.oldHoles ?? [];
   for (const hole of openHoles(g)) {
+    if (!old.includes(hole)) continue;
     if (rolls(g, distancesToHole(g, hole, [at(g, m)])(at(g, m)))) return true;
   }
   return false;

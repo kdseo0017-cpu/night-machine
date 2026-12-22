@@ -5,8 +5,7 @@
 import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef } from '../sim/battle/derive';
 import { needsRepair } from '../sim/battle/jobs';
-import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem, priceOf } from '../sim/battle/placement';
-import { otterFloor } from '../sim/battle/otters';
+import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem, otterFloor, priceOf } from '../sim/battle/placement';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
 import type { Session } from './session';

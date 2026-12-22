@@ -3,7 +3,7 @@ import { battleConfig, type BattleConfig, type GameConfig } from '../../config';
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
-import { checkBattle } from './invariants';
+import { checkBattle, checkBattleStep, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeMonster } from './monsters';
 import type { BattleState, Monster } from './types';
 
@@ -32,14 +32,15 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   const world = sim.createWorld(seed);
   const b = world.state.battle;
   if (!b) throw new Error('no battle state');
-  const guard = (): void => {
-    const broken = checkBattle(world, config);
+  const guard = (mark: BattleMark, events: GameEvent[]): void => {
+    const broken = [...checkBattle(world, config), ...checkBattleStep(mark, world), ...checkStrikes(events, config)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {
+    const mark = markBattle(b, world);
     const r = sim.step(world, commands);
     if (r.rejected.length > 0) throw new Error(`rejected: ${r.rejected.map((x) => `${x.command.type} ${x.reason}`).join(', ')}`);
-    guard();
+    guard(mark, r.events);
     return r.events;
   };
   const until = (done: () => boolean, limit: number): GameEvent[] => {
@@ -64,8 +65,9 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
     },
     until,
     reason: (command) => {
+      const mark = markBattle(b, world);
       const r = sim.step(world, [command]);
-      guard();
+      guard(mark, r.events);
       return r.rejected[0]?.reason ?? null;
     },
     seconds: (s) => Math.round(s * config.tickRate),

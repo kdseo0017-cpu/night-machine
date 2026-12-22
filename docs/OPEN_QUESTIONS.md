@@ -34,8 +34,8 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
 - **MAP-R10 New doors.** A newly built door starts closed and unlocked.
 
 ### Notes for later work
-- **Door close delay (Q2).** When otter movement is built, the decided 0.6 s door close delay goes into
-  the config (`docs/DECISIONS.md`, "2026-12-20 — base grid answers"). Today no door closes by itself.
+- **Door close delay (Q2).** Built with the battle: `config.battle.door.closeSeconds`, run by
+  `src/sim/battle/wreck.ts`. In the foundation scenario, which has no moving units, no door closes by itself.
 - **Test layout (Q4).** Until the starting layout and map size are decided (heritage question 6), tests
   that need a starting base use the monster lab's 9×9 deck (`docs/DECISIONS.md`, "2026-12-20 — base grid
   answers"). No current test needs one.
@@ -44,14 +44,9 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   (temperature, room type, bonuses) must not be stored under these keys; it needs its own stable id or
   must be recomputed from the tiles. Places: `roomOf` in `src/sim/map/derive.ts` and its doc in
   `src/sim/map/types.ts`; `isEnclosed` / `roomLabels` in `derive.ts`.
-- **Monster pathing needs its own mode.** Today a door is passable for every mover, and the path modes
-  are only `'auto'` and `'ordered'`. Monsters must be blocked by closed doors, so they need a third mode
-  (or a flow field; how monsters move, including whether they may cross tiles off the machine, which
-  MAP-R1 leaves open, is decided with monster behavior tuning). Places that would change: `PathMode` in `src/sim/map/types.ts`;
-  `blocksMove` in `src/sim/map/tiles.ts`; the `passableAuto` / `passableOrdered` arrays in `MapDerived`
-  (`types.ts`) and their full and partial builds and `navGrid` in `derive.ts`; `ruleBlocksMove`,
-  `checkTileRules`, `checkMapDerived` and `checkPath` in `src/sim/map/invariants.ts`; the probes in
-  `tools/determinism.ts`.
+- **Monster pathing.** Answered by the battle: monsters do not use the map's path modes. They follow flow
+  fields over the battle's own ground (`src/sim/battle/derive.ts`), where closed doors are walls. The map's
+  modes stay `'auto'` and `'ordered'`, for otters.
 
 ## Commands (2026-12-20)
 
@@ -73,9 +68,9 @@ Base and building:
 
 - **FP-R1 Start layout.** Three firing steps stand in the middle of their faces, the south one a tile off: the 1 × 4 gear rack does not fit beside a middle step inside a 9 × 9 module.
 - **FP-R2 What blocks.** Furniture blocks movement but not sight; the generator blocks both; firing steps block neither.
-- **FP-R3 Limits on building.** Outer walls cannot be demolished. Walls and doors are built only on inner floor. Nothing may be placed so that it cuts the deck in two, shuts off a bed, or leaves the rack without a free tile beside it. Plans count as if they were already built.
-- **FP-R4 Paying.** A price is paid when the work is ordered and comes back in full when it is cancelled. A wall that falls cancels the work on it.
-- **FP-R5 Work.** One otter works on one job from a tile next to it, or from two tiles away where furniture stands all around (walls behind the rack). Moving a turret or furniture takes 2 s of work at the new place. A generator upgrade is instant.
+- **FP-R3 Limits on building.** Outer walls cannot be demolished. Walls and doors are built only on inner floor. Nothing may be placed so that it cuts the deck in two, shuts off a bed, or leaves the rack without a free tile beside it. Plans count as if they were already built, and fallen inner walls as if they stood. A plan that others were allowed because of cannot be cancelled before them.
+- **FP-R4 Paying.** A price is paid when the work is ordered and comes back in full when it is cancelled. A wall that falls cancels the work on it. Orders are taken with the lever down too; the work starts once it is up. Only the generator upgrade, which is instant, has to wait for the lever.
+- **FP-R5 Work.** One otter works on one job from a tile next to it, or from the nearest free one where furniture or other plans take all of those (walls behind the rack). What closes a tile is finished only once the tile is empty and no otter would be shut in. Moving a turret or furniture takes 2 s of work at the new place. A generator upgrade is instant.
 - **FP-R6 Repair speed.** Repairs keep the decided 0.75 × of one monster's damage between raids too, so raising one wrecked wall takes one otter about 67 s. The brief asked for generous work speed between raids; that was applied to building, moving and demolishing only. **To ask:** should repairs also go faster between raids?
 - **FP-R7 Repair in a raid.** With the lever raised while a raid is still on, otters in work clothes do repairs only. With the lever down nobody repairs.
 
@@ -88,7 +83,7 @@ Otters:
 
 Monsters:
 
-- **FP-R12 Old holes.** For a hole that is already open when its raid starts, each monster draws its entry chance when it arrives at the walls.
+- **FP-R12 Old holes.** For a hole that is already open when its raid starts, each monster draws its entry chance once, when it arrives at the walls. Holes that open during the raid are drawn for when they open, as decided.
 - **FP-R13 No room.** A monster outside that finds no free place at any wall goes in through an open hole, if there is one.
 
 Turrets and raids:
@@ -106,5 +101,6 @@ Screen:
 - **FP-R21 Names.** The otters' names (Mori, Duna, Pebble; in Korean 모리, 두나, 조약돌) are placeholders.
 
 ### Seen in the bot runs
+- Goals, set by ops in the brief and used by `tools/selfplay.ts`: both bots beat the first raid in at least 95% of the games; the normal bot beats all five in 45 to 60%, the weak one in at most 20%; a game takes 10 to 15 minutes at normal speed; putting everything into one thing does not beat mixing.
+- 200 games of the normal and the weak bot, 60 of the others: normal 57.5%, weak 0%, turrets only 20%, generator only 0%, mortars only 35%. The normal bot's games take 10.3 minutes on average, those of the weak one 8.0, since they end early.
 - A plan with one mortar among turrets and generator levels beats all five raids in about 95% of the games. The goal was set for the bot without a mortar, so a player who saves for one has it easier than planned.
-- Under the starting numbers the weak bot already lost every fifth raid. Its goal was at most 20%, so nothing was done about it.

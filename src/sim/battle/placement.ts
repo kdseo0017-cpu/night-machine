@@ -2,7 +2,7 @@
  * Where things may be built, moved to and stood on. Pure checks shared by the command handlers and the UI's
  * green / red preview: null = allowed, otherwise the rejection reason of the command.
  */
-import type { TileIndex } from '../map/types';
+import type { PathMode, TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { allEyes } from './guns';
@@ -25,6 +25,31 @@ export function jobBlocks(g: Board, j: Job): boolean {
   if (j.kind === 'demolish') return false;
   if (j.layer === 'base') return g.config.buildings[j.def]?.blocksMove === true;
   return j.layer === 'object' && own(g.cfg.objects, j.def)?.blocksMove === true;
+}
+
+/** Must its tiles be empty when this job is finished? Doors and walls close, and so does furniture. */
+export function jobCloses(g: Board, j: Job): boolean {
+  return j.kind !== 'demolish' && (j.layer === 'base' || jobBlocks(g, j));
+}
+
+/** May an otter walk here? Closed doors open for it; automatic walks avoid locked ones. */
+export function otterFloor(g: Board, tile: TileIndex, mode: PathMode): boolean {
+  if (g.d.deck[tile] !== 1) return false;
+  const door = g.map.base[String(tile)]?.wrecked === false ? g.map.base[String(tile)]?.door : null;
+  if (door) return mode === 'ordered' || !door.locked;
+  return g.d.ground[tile] === 1;
+}
+
+/** The given tiles and every open one that hangs together with them. Diagonal steps need both sides free, so four sides will do. */
+export function flood(width: number, from: Iterable<TileIndex>, open: (t: TileIndex) => boolean): Set<TileIndex> {
+  const out = new Set(from);
+  for (const t of out) {
+    for (const [dx, dy] of FOUR) {
+      const n = t + dy * width + dx;
+      if (!out.has(n) && open(n)) out.add(n);
+    }
+  }
+  return out;
 }
 
 /** Is another job already at work on this tile (or bringing something here)? */
@@ -55,29 +80,40 @@ interface Layout {
   closed: Set<TileIndex>;
 }
 
-/** Would the deck still be one piece, every bed reachable and the rack usable? */
-function layoutProblem(g: Board, layout: Layout): string | null {
+/** Is an inner tile floor in this layout? A fallen wall counts as standing: its repair needs no further leave. */
+function floorOf(g: Board, layout: Layout): (t: TileIndex) => boolean {
   const { b, cfg, config, d, map } = g;
   const shut = new Set(layout.closed);
   for (const o of layout.objects) {
     const def = objectDef(cfg, o);
     if (def.blocksMove) for (const t of footprint(def, o.tile, o.turned, d.width)) shut.add(t);
   }
-  const open = (t: TileIndex): boolean => {
+  return (t) => {
     if (d.deck[t] !== 1 || isOuterTile(b, d.width, t) || shut.has(t)) return false;
     const base = map.base[String(t)];
-    return !base || base.wrecked || config.buildings[base.def]?.blocksMove !== true;
+    return !base || config.buildings[base.def]?.blocksMove !== true;
   };
-  const floor: TileIndex[] = [];
-  for (let t = 0; t < d.deck.length; t++) if (d.deck[t] === 1 && open(t)) floor.push(t);
-  const reached = new Set<TileIndex>(floor.slice(0, 1));
-  for (const t of reached) {
-    for (const [dx, dy] of FOUR) {
-      const n = t + dy * d.width + dx;
-      if (open(n)) reached.add(n);
-    }
+}
+
+/** The separate pieces of a layout's floor, the largest first. */
+function pieces(g: Board, layout: Layout): Set<TileIndex>[] {
+  const open = floorOf(g, layout);
+  const seenBefore = new Set<TileIndex>();
+  const out: Set<TileIndex>[] = [];
+  for (let t = 0; t < g.d.deck.length; t++) {
+    if (g.d.deck[t] !== 1 || seenBefore.has(t) || !open(t)) continue;
+    const piece = flood(g.d.width, [t], open);
+    for (const x of piece) seenBefore.add(x);
+    out.push(piece);
   }
-  if (reached.size < floor.length) return 'sealsWay';
+  return out.sort((x, y) => y.size - x.size);
+}
+
+/** Would the deck fall into more pieces than now, a bed be shut off or the rack be unusable? */
+function layoutProblem(g: Board, layout: Layout): string | null {
+  const { cfg, d } = g;
+  const open = floorOf(g, layout);
+  if (pieces(g, layout).length > Math.max(1, pieces(g, plannedLayout(g)).length)) return 'sealsWay';
   for (const o of layout.objects) {
     const def = objectDef(cfg, o);
     if (def.gearRack && !swapSpots(g, o).some(open)) return 'noSwapSpot';
@@ -88,15 +124,32 @@ function layoutProblem(g: Board, layout: Layout): string | null {
   return null;
 }
 
-/** The layout once every job on the list is done. */
-function plannedLayout(g: Board): Layout {
+/** The layout once every job on the list is done, or all but one. */
+function plannedLayout(g: Board, without?: Job): Layout {
   const closed = new Set<TileIndex>();
+  const jobs = g.b.jobs.filter((j) => j !== without);
   const objects = g.b.objects.map((o) => {
-    const move = g.b.jobs.find((j) => j.kind === 'move' && j.layer === 'object' && j.from === o.id);
+    const move = jobs.find((j) => j.kind === 'move' && j.layer === 'object' && j.from === o.id);
     return move ? { ...o, tile: move.tile, turned: move.turned } : o;
   });
-  for (const j of g.b.jobs) if (j.kind === 'build' && jobBlocks(g, j)) for (const t of jobTiles(g, j)) closed.add(t);
+  for (const j of jobs) if (j.kind === 'build' && jobBlocks(g, j)) for (const t of jobTiles(g, j)) closed.add(t);
   return { objects, closed };
+}
+
+/** Why a plan has to stay: something else was allowed only because of it. */
+export function cancelProblem(g: Board, j: Job): string | null {
+  return j.layer === 'mount' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
+}
+
+/** Would finishing this job shut an otter away from the rest of the deck? */
+export function shutsIn(g: Board, j: Job): boolean {
+  if (!jobBlocks(g, j)) return false;
+  const tiles = jobTiles(g, j);
+  const walk = (t: TileIndex): boolean => otterFloor(g, t, 'ordered');
+  const main = [...(pieces(g, plannedLayout(g))[0] ?? [])].filter(walk);
+  const now = flood(g.d.width, main, walk);
+  const then = flood(g.d.width, main, (t) => walk(t) && !tiles.includes(t));
+  return g.b.otters.some((o) => !o.down && now.has(o.y * g.d.width + o.x) && !then.has(o.y * g.d.width + o.x));
 }
 
 /** Why a turret cannot stand on this tile's wall. */

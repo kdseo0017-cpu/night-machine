@@ -5,8 +5,8 @@
 import type { GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
+import type { GameEvent } from '../types';
 import { crowdTiles, footprint, isOuterTile, objectDef } from './derive';
-import { pushMultiplier } from './monsters';
 import { powerRatio } from './power';
 import type { BattleState, Stride } from './types';
 
@@ -72,13 +72,15 @@ export function checkBattle(world: World, config: GameConfig): string[] {
       else if (m.role === 'push' && !fan.includes(tileOf(m))) out.push(`pusher ${id} stands outside the crowd of ${p.id}`);
     }
     const crowd = 1 + p.pushers.length;
-    const push = pushMultiplier(config, crowd);
-    if (crowd > crowdMax || push < 1 || push > cfg.push.cap) out.push(`a crowd of ${crowd} pushes ${push}x at ${p.id}`);
+    if (crowd > crowdMax) out.push(`a crowd of ${crowd} at ${p.id}`);
   }
 
-  // Power, materials, lever.
+  // Power, materials, lever. The turrets together never use more than the generator gives.
   const { ratio } = powerRatio(state, config);
-  if (!(ratio >= 0 && ratio <= 1000)) out.push(`power ratio ${ratio}`);
+  const drawn = Object.values(map.mount).reduce((sum, m) => sum + (m.wrecked ? 0 : (cfg.weapons[m.def]?.draw ?? 0)), 0);
+  const given = cfg.power.output + b.powerLevel * cfg.power.perLevel;
+  if (!(ratio >= 0 && ratio <= 1000) || (ratio * drawn) / 1000 > given) out.push(`power ratio ${ratio} for ${drawn} of ${given}`);
+  if (b.powerLevel < 0 || b.powerLevel > cfg.power.maxLevel) out.push(`generator level ${b.powerLevel}`);
   if (!Number.isInteger(b.materials) || b.materials < 0) out.push(`materials ${b.materials}`);
   if (state.combat !== (b.leverDown && b.raid !== null)) out.push(`combat is ${state.combat} with the lever ${b.leverDown ? 'down' : 'up'}`);
   if (!b.raid && b.monsters.length > 0) out.push('monsters without a raid');
@@ -95,6 +97,12 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     const hp = base ? (cfg.structures[base.def]?.hp ?? 0) : 0;
     const taken = b.damage[key] as number;
     if (!base || base.wrecked || !(taken > 0) || taken >= hp) out.push(`tile ${key} carries ${taken} damage`);
+  }
+
+  // A door that stands open is about to close.
+  for (const key of Object.keys(map.base)) {
+    const base = map.base[key];
+    if (base?.door && !base.wrecked && base.door.open !== key in b.doors) out.push(`door ${key} is ${base.door.open ? 'open for good' : 'closing while closed'}`);
   }
 
   // Otters stay on the deck and never lose more than their health.
@@ -116,7 +124,9 @@ export interface BattleMark {
   leverDown: boolean;
   damage: Record<string, number>;
   wrecks: string[];
+  mountWrecks: string[];
   buildings: string;
+  powerLevel: number;
 }
 
 /** What the next tick is compared with (`checkBattleStep`). */
@@ -127,11 +137,20 @@ export function markBattle(b: BattleState, world: World): BattleMark {
     leverDown: b.leverDown,
     damage: { ...b.damage },
     wrecks,
+    mountWrecks: Object.keys(mount).filter((k) => mount[k]?.wrecked),
+    powerLevel: b.powerLevel,
     buildings: JSON.stringify([Object.keys(base), Object.keys(mount), b.objects.map((o) => [o.id, o.tile, o.turned])]),
   };
 }
 
-/** Nothing is repaired, built or moved in a tick that starts and ends with the lever down. */
+/** Damage of one strike on a wall: never more than the decided most a crowd can add. */
+export function checkStrikes(events: readonly GameEvent[], config: GameConfig): string[] {
+  const { monsters, push } = config.battle;
+  const most = Math.max(...Object.values(monsters).map((m) => m.wallDamage)) * push.cap;
+  return events.flatMap((e) => (e.type === 'wall.struck' && !(e.damage > 0 && e.damage <= most + 1e-9) ? [`a strike of ${e.damage} on tile ${e.tile}`] : []));
+}
+
+/** Nothing is repaired, built, moved or upgraded in a tick that starts and ends with the lever down. */
 export function checkBattleStep(before: BattleMark, world: World): string[] {
   const b = world.state.battle;
   if (!b || !before.leverDown || !b.leverDown) return [];
@@ -142,7 +161,9 @@ export function checkBattleStep(before: BattleMark, world: World): string[] {
     if (!wrecked && (after.damage[key] ?? 0) < (before.damage[key] as number)) out.push(`tile ${key} was repaired in combat`);
   }
   for (const key of before.wrecks) if (!after.wrecks.includes(key)) out.push(`wreck ${key} was fixed in combat`);
+  for (const key of before.mountWrecks) if (!after.mountWrecks.includes(key)) out.push(`turret ${key} was fixed in combat`);
   if (after.buildings !== before.buildings) out.push('something was built or moved in combat');
+  if (after.powerLevel !== before.powerLevel) out.push('the generator was upgraded in combat');
   return out;
 }
 

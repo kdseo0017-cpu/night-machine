@@ -20,7 +20,7 @@ import { Recorder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } fro
 import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
-import { checkBattle, checkBattleStep, markBattle } from '../src/sim/battle/invariants';
+import { checkBattle, checkBattleStep, checkStrikes, markBattle } from '../src/sim/battle/invariants';
 import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
@@ -199,12 +199,13 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
     const before = { ...world.clock };
     const mark = markBattle(b, world);
     const commands = monkey(world, battle.config, seed);
-    const { rejected } = battle.step(world, commands);
+    const { rejected, events } = battle.step(world, commands);
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
     const broken = [
       ...checkClockStep(before, world.clock, battle.config.tickRate),
       ...checkBattle(world, battle.config),
       ...checkBattleStep(mark, world),
+      ...checkStrikes(events, battle.config),
     ];
     if (world.clock.tick % 900 === 0) {
       const { map } = world.state;

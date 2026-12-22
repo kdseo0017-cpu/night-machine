@@ -19,7 +19,7 @@ import {
 } from './battle';
 import { openHoles, rollForOldHoles } from './breach';
 import { FOUR, crowdTiles, occupy, placeId } from './derive';
-import { UNREACHABLE, computeField, costAt, covers, stepOffsets, type FlowField } from './field';
+import { UNREACHABLE, computeField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
 import { hurtOtter } from './otters';
 import type { Monster, StrikePlace } from './types';
 import { wreck } from './wreck';
@@ -370,7 +370,7 @@ function breakThrough(g: Battle, m: Monster, tile: TileIndex, wall: TileIndex): 
   const fan = crowdTiles(g.cfg.push.rows, tile, wall, d.width, () => true);
   for (let slot = 0; slot < fan.length; slot++) {
     const t = fan[slot] as TileIndex;
-    if (d.inWalk[t] !== 1 || (d.standing[t] as number) >= 0) continue;
+    if (d.inWalk[t] !== 1 || (d.standing[t] as number) >= 0 || !walksStraight(g, tile, t) || !walksStraight(g, t, tile)) continue;
     halt(m);
     m.place = place.id;
     m.slot = slot;
@@ -385,23 +385,35 @@ function breakThrough(g: Battle, m: Monster, tile: TileIndex, wall: TileIndex): 
   wait(m);
 }
 
-/** One step straight toward a tile close by, over ground only. */
-function stepToward(g: Battle, m: Monster, goal: TileIndex): void {
+/** The next step straight toward a tile close by, over ground only; undefined = something stands in between. */
+function straightStep(g: Battle, tile: TileIndex, goal: TileIndex): StepOffset | undefined {
   const { ground, width } = g.d;
-  const tile = at(g, m);
-  const dx = Math.sign((goal % width) - m.x);
-  const dy = Math.sign(Math.floor(goal / width) - m.y);
+  const dx = Math.sign((goal % width) - (tile % width));
+  const dy = Math.sign(Math.floor(goal / width) - Math.floor(tile / width));
   const side = dx !== 0 && ground[tile + dx] === 1;
   const down = dy !== 0 && ground[tile + dy * width] === 1;
-  const steps = stepOffsets(width);
-  const go = (x: number, y: number): void => {
-    const s = steps.find((k) => k.dx === x && k.dy === y);
-    if (s) stride(m, x, y, s.cost);
-  };
-  if (side && down && ground[tile + dy * width + dx] === 1) go(dx, dy);
-  else if (side) go(dx, 0);
-  else if (down) go(0, dy);
-  else halt(m);
+  const both = side && down && ground[tile + dy * width + dx] === 1;
+  if (!side && !down) return undefined;
+  const [x, y] = both ? [dx, dy] : side ? [dx, 0] : [0, dy];
+  return stepOffsets(width).find((s) => s.dx === x && s.dy === y);
+}
+
+/** Does walking straight at it arrive? Without this a crowd inside would also line up behind the next wall. */
+function walksStraight(g: Battle, from: TileIndex, goal: TileIndex): boolean {
+  let tile = from;
+  while (tile !== goal) {
+    const step = straightStep(g, tile, goal);
+    if (!step) return false;
+    tile += step.offset;
+  }
+  return true;
+}
+
+/** Walks to its tile of a crowd, or up to the wall. When something closed in between, it looks for something else. */
+function stepToward(g: Battle, m: Monster, goal: TileIndex): void {
+  const step = straightStep(g, at(g, m), goal);
+  if (step) stride(m, step.dx, step.dy, step.cost);
+  else leavePlace(g, m);
 }
 
 // ------------------------------------------------------------------------------------------------

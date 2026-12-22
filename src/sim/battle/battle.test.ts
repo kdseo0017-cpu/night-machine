@@ -241,6 +241,20 @@ describe('through the hole', () => {
     t.until(() => m!.inside, t.seconds(4));
   });
 
+  it('each monster rolls once per hole: an old hole gives no second chance at a new one', () => {
+    const t = bench();
+    disarm(t);
+    t.step({ type: 'debug.wreck', tile: t.at(6, 8) });
+    const far = stageRaid(t, Array.from({ length: 40 }, (_, i) => [i - 16, -16] as [number, number]), 1e6);
+    for (const m of far) m.rollOnArrival = true;
+    // Everybody is more than 10 tiles away: nobody goes in now, and the old hole is far from where they arrive.
+    const [fell] = eventsOf(t.step({ type: 'debug.wreck', tile: t.at(4, 0) }), 'breach');
+    expect(fell).toMatchObject({ entered: 0 });
+    expect(t.b.raid!.oldHoles).toEqual([t.at(6, 8)]);
+    t.until(() => far.every((m) => m.place !== '' || m.inside || m.waiting), t.seconds(20));
+    expect(far.filter((m) => m.inside)).toEqual([]);
+  });
+
   it('monsters inside go for the nearest standing otter and never for one that is down', () => {
     const t = bench();
     disarm(t);
@@ -432,6 +446,18 @@ describe('work between raids', () => {
     expect(t.reason({ type: 'generator.upgrade' })).toBe('raidActive');
   });
 
+  it('leaves the generator alone until the lever is up', () => {
+    const t = bench();
+    t.b.materials = 1000;
+    stageRaid(t, [[4, 40]]);
+    t.step({ type: 'lever.set', down: true });
+    t.b.monsters.length = 0;
+    t.step();
+    expect(t.reason({ type: 'generator.upgrade' })).toBe('leverDown');
+    t.step({ type: 'lever.set', down: false });
+    expect(t.reason({ type: 'generator.upgrade' })).toBeNull();
+  });
+
   it('strengthens the generator for materials, up to the top level', () => {
     const t = bench();
     t.b.materials = 10000;
@@ -544,5 +570,116 @@ describe('the whole battle', () => {
     const rec = new Recorder(sim, world);
     rec.step([{ type: 'raid.call' }]);
     expect(() => replay(createGameSim(), rec.log)).toThrow(/config/);
+  });
+});
+
+describe('nobody waits for good', () => {
+  it('plans side by side are all finished: builders never stand on each other\'s tiles', () => {
+    // Rows of three from the untouched start; before, eight such rows left two builders waiting for each other.
+    for (const [x, y, dx, dy] of [[2, 6, 1, 0], [1, 5, 0, 1], [5, 6, 1, 0], [7, 5, 0, 1], [1, 1, 0, 1]] as const) {
+      const t = bench();
+      t.b.materials = 1000;
+      for (let i = 0; i < 3; i++) t.reason({ type: 'build.place', def: 'door', tile: t.at(x + i * dx, y + i * dy) });
+      expect(t.b.jobs.length).toBeGreaterThan(1);
+      t.until(() => t.b.jobs.length === 0, t.seconds(120));
+    }
+  });
+
+  it('a wall is not finished while it would shut an otter in', () => {
+    const t = bench();
+    t.b.materials = 1000;
+    t.b.otters.forEach((o, i) => {
+      const [x, y] = [[1, 5], [7, 7], [6, 1]][i] as [number, number];
+      Object.assign(o, { x: t.b.deck.x + x, y: t.b.deck.y + y, toX: t.b.deck.x + x, toY: t.b.deck.y + y });
+    });
+    for (const x of [5, 6, 7]) t.step({ type: 'build.place', def: 'wall', tile: t.at(x, 1) });
+    t.until(() => t.b.jobs.length === 0, t.seconds(120));
+    for (const o of t.b.otters) expect(t.reason({ type: 'otter.move', otter: o.id, tile: t.at(3, 7) })).not.toBe('unreachable');
+  });
+
+  it('an order to a tile that gets built on is dropped, and the otter works again', () => {
+    const t = bench();
+    t.b.materials = 1000;
+    t.step({ type: 'build.place', def: 'wall', tile: t.at(7, 6) });
+    t.until(() => t.b.jobs[0]!.done >= t.b.jobs[0]!.needed - 12, t.seconds(60));
+    const far = t.b.otters.find((o) => o.id !== t.b.jobs[0]!.otter && o.x - t.b.deck.x < 5)!;
+    t.step({ type: 'otter.move', otter: far.id, tile: t.at(7, 6) });
+    t.until(() => t.b.jobs.length === 0 && far.order < 0, t.seconds(20));
+  });
+
+  it('gear comes off on the spot when the rack is out of reach', () => {
+    const t = bench();
+    t.b.materials = 1000;
+    disarm(t);
+    for (const x of [1, 7]) t.step({ type: 'build.place', def: 'door', tile: t.at(x, 3) });
+    t.until(() => t.b.jobs.length === 0, t.seconds(60));
+    stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
+    Object.assign(t.b.raid!, { dirX: 0, dirY: -1000 });
+    t.step({ type: 'lever.set', down: true });
+    t.run(t.seconds(16));
+    t.step(...[1, 7].map((x) => ({ type: 'door.lock' as const, tile: t.at(x, 3), locked: true })));
+    t.b.monsters.length = 0;
+    t.step();
+    t.step({ type: 'lever.set', down: false });
+    t.until(() => t.b.otters.every((o) => o.outfit === 'work'), t.seconds(20));
+  });
+
+  it('an otter whose place at the rack gets built on goes to another one', () => {
+    const t = bench();
+    t.b.materials = 1000;
+    disarm(t);
+    stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
+    t.step({ type: 'lever.set', down: true });
+    t.run(t.seconds(16));
+    t.b.monsters.length = 0;
+    t.step();
+    t.step({ type: 'lever.set', down: false });
+    t.step();
+    const [o] = t.b.otters;
+    // As if the wall had just been finished: the tile is taken without anybody being told.
+    t.world.state.map.base[String(o!.post)] = { def: 'wall', wrecked: false, door: null };
+    t.world.state.map.rev++;
+    t.until(() => t.b.otters.every((x) => x.outfit === 'work'), t.seconds(30));
+  });
+});
+
+describe('doors', () => {
+  it('one that fell while open closes again after its repair', () => {
+    const t = bench();
+    t.b.materials = 1000;
+    disarm(t);
+    t.step({ type: 'build.place', def: 'door', tile: t.at(1, 3) });
+    t.until(() => t.b.jobs.length === 0, t.seconds(60));
+    const door = () => t.world.state.map.base[String(t.at(1, 3))]!;
+    t.step({ type: 'otter.move', otter: t.b.otters[0]!.id, tile: t.at(1, 4) }, { type: 'otter.move', otter: t.b.otters[1]!.id, tile: t.at(1, 2) });
+    t.until(() => door().door!.open, t.seconds(30));
+    t.step({ type: 'debug.wreck', tile: t.at(1, 3) });
+    t.step({ type: 'repair.order', tile: t.at(1, 3) });
+    t.until(() => t.b.jobs.length === 0, t.seconds(200));
+    t.until(() => !door().door!.open, t.seconds(5));
+  });
+});
+
+describe('plans that depend on each other', () => {
+  it('a fallen inner wall counts as standing, so raising it cannot cut the deck in two', () => {
+    const t = bench();
+    t.b.materials = 1000;
+    t.step({ type: 'build.place', def: 'wall', tile: t.at(1, 2) });
+    t.until(() => t.b.jobs.length === 0, t.seconds(60));
+    expect(t.reason({ type: 'build.place', def: 'wall', tile: t.at(1, 6) })).toBe('sealsWay');
+    t.step({ type: 'debug.wreck', tile: t.at(1, 2) });
+    expect(t.reason({ type: 'build.place', def: 'wall', tile: t.at(1, 6) })).toBe('sealsWay');
+  });
+
+  it('a plan that others need cannot be cancelled before them', () => {
+    const t = bench();
+    t.b.materials = 1000;
+    for (const x of [5, 6, 7]) t.step({ type: 'build.place', def: 'wall', tile: t.at(x, 1) });
+    const [a, middle, c] = t.b.jobs.map((j) => j.id) as [number, number, number];
+    expect(t.reason({ type: 'job.cancel', job: middle })).toBe('sealsWay');
+    t.step({ type: 'job.cancel', job: c });
+    t.step({ type: 'job.cancel', job: middle });
+    t.step({ type: 'job.cancel', job: a });
+    expect(t.b.materials).toBe(1000);
   });
 });

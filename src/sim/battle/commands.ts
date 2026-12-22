@@ -3,7 +3,8 @@ import type { CommandHandlers, CommandResult, StepContext } from '../../core/typ
 import type { CommandType } from '../types';
 import { at, edited, openBattle, type Battle } from './battle';
 import { cancelJob, leaveJob, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, orderRepairAll } from './jobs';
-import { otterFloor, outfitFor, route } from './otters';
+import { outfitFor, route } from './otters';
+import { otterFloor } from './placement';
 import { upgradeCost } from './power';
 import { callRaid, setLever } from './raid';
 import { inBounds } from '../map/tiles';
@@ -81,6 +82,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'job.cancel': (ctx, cmd) => (!isInt(cmd.job) ? BAD : inBattle(ctx, false, (g) => cancelJob(g, cmd.job))),
   'generator.upgrade': (ctx) =>
     inBattle(ctx, true, (g) => {
+      if (g.b.leverDown) return no('leverDown');
       const cost = upgradeCost(g.config, g.b.powerLevel);
       if (cost === null) return no('maxLevel');
       if (g.b.materials < cost) return no('noMaterials');

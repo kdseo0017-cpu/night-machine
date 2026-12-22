@@ -9,7 +9,7 @@ import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import { edited, ticks, touches, type Battle, type Board } from './battle';
 import { isOuterTile } from './derive';
-import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem, priceOf } from './placement';
+import { buildProblem, cancelProblem, demolishTarget, jobCloses, jobTiles, mountMoveProblem, objectMoveProblem, priceOf, shutsIn } from './placement';
 import type { DeckObject, Job, Otter } from './types';
 
 const OK: CommandResult = { ok: true };
@@ -171,6 +171,8 @@ export function orderRepairAll(g: Battle): CommandResult {
 export function cancelJob(g: Battle, id: number): CommandResult {
   const j = g.b.jobs.find((x) => x.id === id);
   if (!j) return no('noJob');
+  const problem = cancelProblem(g, j);
+  if (problem) return no(problem);
   cancel(g, j);
   return OK;
 }
@@ -193,7 +195,14 @@ export function workable(g: Board, j: Job): boolean {
   return j.layer !== 'mount' || j.kind === 'demolish' || g.map.base[String(j.tile)]?.wrecked === false;
 }
 
-/** One tick of work by the otter standing next to it. */
+/** Nobody is walled in: what closes a tile is finished only once the tile is clear and nobody is cut off by it. */
+function clear(g: Battle, j: Job): boolean {
+  if (!jobCloses(g, j)) return true;
+  const { otters, monsters } = g.b;
+  return !jobTiles(g, j).some((t) => [...otters, ...monsters].some((who) => touches(g, who, t))) && !shutsIn(g, j);
+}
+
+/** One tick of work by an otter standing near it. */
 export function workOn(g: Battle, j: Job): void {
   const { b } = g;
   if (j.kind === 'repair' && j.needed === 0) {
@@ -208,8 +217,7 @@ export function workOn(g: Battle, j: Job): void {
     return;
   }
   if (j.done < j.needed) j.done++;
-  // Nobody is walled in: the last touch waits until the tiles are clear.
-  if (j.done < j.needed || jobTiles(g, j).some((t) => [...b.otters, ...b.monsters].some((who) => touches(g, who, t)))) return;
+  if (j.done < j.needed || !clear(g, j)) return;
   complete(g, j);
   finish(g, j);
 }
@@ -225,7 +233,11 @@ function complete(g: Battle, j: Job): void {
   const key = String(j.tile);
   if (j.layer === 'object') changeObjects(g, j);
   else if (j.kind === 'build') placeBuilding(map, config, derived, j.tile, j.def);
-  else if (j.kind === 'repair') repairTile(map, derived, j.tile);
+  else if (j.kind === 'repair') {
+    repairTile(map, derived, j.tile);
+    // A door that fell while it stood open comes back open, and closes like any other.
+    if (j.layer === 'base' && map.base[key]?.door?.open) b.doors[key] = ticks(config, g.cfg.door.closeSeconds);
+  }
   else if (j.kind === 'move') {
     removeBuilding(map, derived, j.from, 'mount');
     placeBuilding(map, config, derived, j.tile, j.def);

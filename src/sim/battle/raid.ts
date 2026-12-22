@@ -7,7 +7,8 @@ import { openHoles } from './breach';
 import { FOUR, footprint, hullField, objectDef } from './derive';
 import { covers, costAt } from './field';
 import { makeMonster } from './monsters';
-import { otterFloor, rethink } from './otters';
+import { rethink } from './otters';
+import { otterFloor } from './placement';
 import type { Otter, RaidState } from './types';
 
 const OK: CommandResult = { ok: true };
@@ -66,7 +67,7 @@ export function callRaid(g: Battle): CommandResult {
   const def = cfg.raids[index];
   const kind = def ? cfg.monsters[def.monster] : undefined;
   if (!def || !kind) return no('noMoreRaids');
-  const raid: RaidState = { index, ...drawDirection(g) };
+  const raid: RaidState = { index, ...drawDirection(g), oldHoles: openHoles(g) };
   b.raid = raid;
   b.stance = 'post';
   for (const o of b.otters) o.order = -1;
@@ -83,13 +84,12 @@ export function callRaid(g: Battle): CommandResult {
   });
   const rng = ctx.rng('spawn');
   const starts = rng.shuffled(startTiles(g, raid, kind.speed));
-  const holes = openHoles(g).length > 0;
   for (let i = 0; i < def.count; i++) {
     const t = starts[i % starts.length] as TileIndex;
     const m = makeMonster(config, b.nextId++, def.monster, t % g.d.width, Math.floor(t / g.d.width));
     m.wake = g.tick + rng.int(0, ticks(config, cfg.alarm.startDelayMaxSeconds));
     m.pace = paceOf(config, monsterDef(cfg, m).speed * (1 - rng.range(0, kind.slowMax)));
-    m.rollOnArrival = holes;
+    m.rollOnArrival = raid.oldHoles.length > 0;
     b.monsters.push(m);
   }
   ctx.emit({ type: 'raid.alarm', raid: index, dirX: raid.dirX, dirY: raid.dirY });
