@@ -386,17 +386,19 @@ const large = width * height > 1280 * 800;
 expect(crowd > 20 && own < 8 && (large || frames.fps >= 55), `chase with ${crowd} monsters: ${frames.fps.toFixed(1)} frames a second, ${own.toFixed(1)} ms of our own work a frame, ${frames.slow} of 300 frames late`);
 await clear('a chase');
 await wordsWhole('a chase');
-// Anchor by the lever, and end it.
 await press('#lever');
-await playOn('the chase is over', (x) => !x.state.battle.raid, 90);
+await until('the turrets wake', (x) => x.state.battle.travel.phase === 'anchored', 15);
+expect((await battle()).leverDown, 'pulling the lever on the move anchors first');
 
-// The dark era, with fuel enough this time.
-await debug({ type: 'debug.goods', item: 'shale', amount: 250 });
+// ---------------------------------------------------------------- the dark era, with fuel enough this time
+await open('#startLast');
+await debug({ type: 'debug.goods', item: 'shale', amount: 150 });
 const urgent = () => page.locator('#drive.urgent').count();
 /** Plays to the two-hour warning before the dark. */
 const toWarning = async () => {
   for (const end = Date.now() + 150000; Date.now() < end && !(await urgent()); await wait(60)) {
-    const b = await battle();
+    const { over, state: { battle: b } } = await world();
+    if (over) break;
     if ((b.raid !== null) !== b.leverDown) await press('#lever');
     if (b.travel.phase === 'moving') await press('#drive');
     if (!(await page.locator('[data-speed="12"].on').count()) && !(await urgent())) await speed(12);

@@ -368,6 +368,11 @@ export class Hud {
     ];
     const steps = built ? all.slice(-2) : all;
     const next = steps.findIndex(([, done]) => !done);
+    if (next < 0) {
+      this.guideOpen = false;
+      show(guide, false);
+      return;
+    }
     const values = { fuel: need * cfg.fuel.perHour, days: cfg.era.darkDays, grace: cfg.era.graceSeconds };
     fill(
       guide,

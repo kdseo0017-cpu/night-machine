@@ -49,7 +49,7 @@ export function clockText(hour: number): string {
 /** A stretch of game time: days and hours, or minutes at the end. */
 export function spanText(hours: number): string {
   if (!Number.isFinite(hours)) return '–';
-  const whole = Math.floor(hours);
+  const whole = hours >= 1 ? Math.round(hours) : 0;
   if (whole >= 24) return t('span.days', { d: Math.floor(whole / 24), h: whole % 24 });
   if (whole >= 1) return t('span.hours', { h: whole });
   return t('span.minutes', { m: Math.max(0, Math.ceil(hours * 60)) });
