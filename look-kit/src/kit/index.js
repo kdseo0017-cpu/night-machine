@@ -23,5 +23,6 @@ import * as lever from './lever.js';
 import * as turret from './turret.js';
 import * as mortar from './mortar.js';
 import * as otter from './otter.js';
+import * as monster from './monster.js';
 
-export const KIT = { wall, door, deck, pod, anchor, collector, walkway, step, goods, rack, freezer, combatRack, drill, smelter, stove, bed, hospital, mushroom, potato, fiberwood, workbench, research, refinery, heart, lever, turret, mortar, otter };
+export const KIT = { wall, door, deck, pod, anchor, collector, walkway, step, goods, rack, freezer, combatRack, drill, smelter, stove, bed, hospital, mushroom, potato, fiberwood, workbench, research, refinery, heart, lever, turret, mortar, otter, monster };

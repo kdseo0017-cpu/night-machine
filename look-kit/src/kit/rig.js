@@ -14,6 +14,7 @@ export const kitMaterial = {
   make: (rig, room) => lit(new THREE.MeshStandardMaterial({ name: 'kit', vertexColors: true, roughness: 0.6, metalness: 0 }), { room, vmat: true, rig }),
 };
 
+const R = new Float64Array(9), L = new Float64Array(12), ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
 function depthMaterial(uniforms) {
@@ -114,15 +115,16 @@ export class Rig extends THREE.InstancedMesh {
     const { bones, loc, mat, row } = this, nb = bones.length;
     for (let i = 0; i < nb; i++) {
       const b = bones[i], l = i * 9, o = i * 12, sx = loc[l + 6], sy = loc[l + 7], sz = loc[l + 8];
-      let r;
       if (loc[l] || loc[l + 1] || loc[l + 2]) {
         const a = Math.cos(loc[l]), B = Math.sin(loc[l]), c = Math.cos(loc[l + 1]), d = Math.sin(loc[l + 1]), e = Math.cos(loc[l + 2]), f = Math.sin(loc[l + 2]);
         const ce = c * e, cf = c * f, de = d * e, df = d * f;
-        r = [ce + df * B, de * B - cf, a * d, a * f, a * e, -B, cf * B - de, df + ce * B, a * c];
-      } else r = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-      const L = [r[0] * sx, r[1] * sy, r[2] * sz, 0, r[3] * sx, r[4] * sy, r[5] * sz, 0, r[6] * sx, r[7] * sy, r[8] * sz, 0];
-      const px = [b.x, b.y, b.z];
-      for (let q = 0; q < 3; q++) L[q * 4 + 3] = px[q] + loc[l + 3 + q] - (L[q * 4] * b.x + L[q * 4 + 1] * b.y + L[q * 4 + 2] * b.z);
+        R[0] = ce + df * B; R[1] = de * B - cf; R[2] = a * d; R[3] = a * f; R[4] = a * e; R[5] = -B; R[6] = cf * B - de; R[7] = df + ce * B; R[8] = a * c;
+      } else R.set(ID);
+      for (let q = 0; q < 3; q++) {
+        const h = q * 4, g = q * 3;
+        L[h] = R[g] * sx; L[h + 1] = R[g + 1] * sy; L[h + 2] = R[g + 2] * sz;
+        L[h + 3] = (q === 0 ? b.x : q === 1 ? b.y : b.z) + loc[l + 3 + q] - (L[h] * b.x + L[h + 1] * b.y + L[h + 2] * b.z);
+      }
       const p = b.parent;
       if (p <= 0 && !this.baseMoves()) { for (let q = 0; q < 12; q++) mat[o + q] = L[q]; continue; }
       if (p < 0) { for (let q = 0; q < 12; q++) mat[o + q] = L[q]; continue; }
