@@ -212,10 +212,10 @@ export const battleNumbers: BattleConfig = {
     ],
   },
   structures: {
-    wall: { hp: 300, cost: 10, buildSeconds: 2 }, // [test] hp: lab REF4
-    door: { hp: 300, cost: 15, buildSeconds: 2 }, // a door is as strong as a wall [director]
+    wall: { hp: 500, cost: 10, buildSeconds: 2 }, // [test] tuned with the bots (lab REF4: 300)
+    door: { hp: 500, cost: 15, buildSeconds: 2 }, // a door is as strong as a wall [director]
     turret: { hp: 0, cost: 60, buildSeconds: 4 }, // [test]
-    mortar: { hp: 0, cost: 120, buildSeconds: 6 }, // [test]
+    mortar: { hp: 0, cost: 200, buildSeconds: 6 }, // [test] tuned: below this, mortars alone beat every mix
   },
   weapons: {
     // Lab BASIC3 [test].
@@ -249,16 +249,17 @@ export const battleNumbers: BattleConfig = {
     maxTiles: 4,
   },
   monsters: {
-    shard: { hp: 40, speed: 3, slowMax: 0.15, wallDamage: 10, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
+    shard: { hp: 50, speed: 3, slowMax: 0.15, wallDamage: 10, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
   },
+  // [test] tuned with the bots of tools/selfplay.ts (the brief's first guess: 6, 10, 16, 26, 40).
   raids: [
-    { monster: 'shard', count: 6, reward: 60 },
-    { monster: 'shard', count: 10, reward: 80 },
-    { monster: 'shard', count: 16, reward: 100 },
-    { monster: 'shard', count: 26, reward: 120 },
-    { monster: 'shard', count: 40, reward: 0 },
+    { monster: 'shard', count: 8, reward: 60 },
+    { monster: 'shard', count: 14, reward: 80 },
+    { monster: 'shard', count: 22, reward: 100 },
+    { monster: 'shard', count: 34, reward: 120 },
+    { monster: 'shard', count: 48, reward: 0 },
   ],
-  alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 2 },
+  alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
   push: { rows: [3, 5], cap: 3 }, // cap [director]
   breach: { certain: 2, zero: 10 }, // [director]
   power: { output: 5, perLevel: 2, maxLevel: 5, upgradeCosts: [60, 80, 100, 120] }, // [test]
