@@ -13,7 +13,7 @@ export const FLOOR = {
   bedroom: ['plank', '#a97c53', '#9c7049'], control: ['plate', '#5e6c7b', '#566473'], sick: ['plate', '#a3c9ca', '#93bcbe'],
   corridor: ['plate', '#5a6068', '#52585f'], farm: ['plate', '#80704f', '#77684b'], hall: ['plate', '#827d77', '#79746e'],
   workshop: ['plate', '#67778b', '#5f6f83'], kitchen: ['checker', '#dac9a6', '#bb6b4c'], storage: ['plate', '#737869', '#6a6f62'],
-  research: ['plate', '#7f8fa6', '#76869d'], deck: ['plate', '#7b7c80', '#727377'],
+  research: ['plate', '#7f8fa6', '#76869d'], show: ['plate', '#a9a8a4', '#a4a39f'], deck: ['plate', '#7b7c80', '#727377'],
 };
 const COL = Object.fromEntries(Object.entries(FLOOR).map(([k, v]) => [k, [v[0], lin(v[1]), lin(v[2])]]));
 

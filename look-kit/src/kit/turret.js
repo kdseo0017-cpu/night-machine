@@ -62,9 +62,10 @@ export function pose(o, s, t) {
   // asleep: barrels low, head turned a little aside; waking: a short overshoot as it snaps up
   const snap = Math.sin(Math.min(1, w) * Math.PI) * 0.12;
   r.turn('head', 0, -(s.aim || 0) + (1 - w) * 0.25 * Math.sin(seed * 5));
-  r.turn('gun', 0, 0, (off ? -0.52 : -0.4) * (1 - w) + snap + (s.hurt ? -0.06 : 0));
+  r.turn('gun', 0, 0, (off ? -0.62 : -0.5) * (1 - w) + snap + (s.hurt ? -0.06 : 0));
   const back = since >= 0 && since < 0.4 ? Math.exp(-since * 14) : 0, odd = (s.shot || 0) % 2;
-  r.move(odd ? 'left' : 'right', -0.15 * back).move('head', 0, 0, 0);
+  for (const [n, k] of [['left', odd ? 1 : 0], ['right', odd ? 0 : 1]]) r.move(n, -0.17 * (1 - w) - 0.15 * back * k); // asleep they are pulled in
+  r.move('head', 0, 0, 0);
   if (back > 0.02) r.turn('gun', 0, 0, 0.05 * back);
   if (s.hurt) r.turn('head', 0.05, 0, -0.05).turn('left', 0, 0.16);
   r.show('hurt', !!s.hurt);

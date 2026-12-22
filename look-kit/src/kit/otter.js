@@ -155,13 +155,23 @@ const A = {
   gear(p, t, n, s) { const k = clamp01(s.k ?? frac(t * 0.25)), w = Math.sin(t * 13); if (k < 0.45) { p.ls = 1.5 + 0.8 * Math.sin(k * 7) + w * 0.1; p.rs = 1.5 + 0.8 * Math.sin(k * 7) - w * 0.1; p.lo = p.ro = 0.35; p.twist = w * 0.16; p.lean = -0.1; p.hp = 0.1; } else if (k < 0.75) { const q = smooth((k - 0.45) / 0.25); p.ls = p.rs = 3.0 - 0.75 * q; p.li = -0.35; p.ri = 0.35; p.hp = -0.2 * q; p.sq = -0.03 * q; } else { p.rs = 0.9; p.ri = 0.55; p.ls = 1.15; p.li = -0.55; p.lean = 0.08; p.hp = 0.05; } p.gk = k; p.ty = w * 0.1; },
   // evening: sitting on the floor, legs out, leaning back, a warm mug
   relax(p, t, n) { const b = Math.sin(t * 1.2 + n), sip = smooth(Math.sin(t * 0.55 + n * 2) * 3 - 2); p.up = -0.115; p.lean = 0.42; p.gl = p.gr = 1.45; p.lr = 1.7; p.lo = 0.1; p.fwd = -0.05; p.rs = 1.15 + 0.75 * sip; p.ri = 0.45 + 0.3 * sip; p.ls = 0.55; p.li = -0.5; p.hp = 0.05 - 0.2 * sip; p.hr = 0.18 * Math.sin(t * 0.8 + n); p.ty = 0.7 + 0.35 * b; p.t2 = 0.6 + 0.35 * Math.sin(t * 1.2 + n - 0.8); p.sq = b * 0.02; p.tool = 'mug'; p.shut = frac(t * 0.11 + n * 0.3) < 0.45 ? 1 : 0; },
-  tired(p, t, n) { const y = smooth(Math.sin(t * 0.7 + n) * 3 - 1.9), b = Math.sin(t * 1.1 + n); p.lean = -0.2 + 0.3 * y; p.hp = -0.5 + 0.75 * y; p.hr = 0.12 * b; p.ls = 0.32 + 0.05 * b + 1.5 * y; p.rs = 0.32 + 1.5 * y; p.lo = p.ro = 0.1 + 0.95 * y; p.ar = 1 + 0.45 * y; p.roll = 0.06 * b; p.sq = -0.04 + 0.07 * y; p.ty = 0.1 * b; p.t2 = 0.1; p.tz = 0.12; p.shut = 1; },
-  hungry(p, t, n) { const a = t * 3.2 + n; p.lean = -0.12; p.hp = -0.3; p.hr = 0.2 * Math.sin(t * 0.9 + n); p.ls = 0.95 + 0.14 * Math.sin(a); p.li = -1.0 + 0.2 * Math.cos(a); p.rs = 0.95 - 0.14 * Math.sin(a); p.ri = 1.0 + 0.2 * Math.cos(a); p.sq = -0.02 + 0.02 * Math.sin(a); p.ty = 0.2 * Math.sin(t + n); p.shut = blink(t, n); },
+  // tired: it hangs forward from the hips, arms dangling, sinks, catches itself with a start; now and then a long yawn
+  tired(p, t, n) {
+    const u = frac(t / 9 + n * 0.31), y = u > 0.74 ? smooth((u - 0.74) / 0.07) * (1 - smooth((u - 0.92) / 0.08)) : 0, d = frac(t / 2.9 + n), nod = (d < 0.86 ? smooth(d / 0.86) : 1 - (d - 0.86) / 0.14) * (1 - y), b = Math.sin(t * 1.1 + n);
+    p.lean = -0.3 - 0.16 * nod + 0.52 * y; p.hp = -0.5 - 0.22 * nod + 1.0 * y; p.hr = 0.14 * b; p.roll = 0.1 * b; p.fwd = -0.07 - 0.05 * nod + 0.07 * y;
+    p.ls = 0.42 + 0.14 * nod + 0.08 * b + 2.1 * y; p.rs = 0.42 + 0.14 * nod - 0.08 * b + 2.1 * y; p.lo = p.ro = 0.02 + 0.75 * y; p.ar = 1.12 + 0.35 * y; p.sq = -0.05 + 0.09 * y; p.ty = 0.1 * b; p.t2 = 0.1; p.tz = 0.12; p.shut = 1;
+  },
+  // hungry: it leans back, looks down at its belly and rubs it with both paws
+  hungry(p, t, n) {
+    const a = t * 3.4 + n;
+    p.lean = 0.34; p.fwd = -0.03; p.hp = -0.16; p.hr = 0.3 * Math.sin(t * 0.9 + n); p.ls = 0.82 + 0.16 * Math.sin(a); p.li = -0.85 + 0.22 * Math.cos(a); p.rs = 0.82 - 0.16 * Math.sin(a); p.ri = 0.85 + 0.22 * Math.cos(a); p.ar = 1.08;
+    p.gl = p.gr = 0.3; p.lr = 1.15; p.sq = -0.03 + 0.02 * Math.sin(a); p.ty = 0.2 * Math.sin(t + n); p.tz = 0.1; p.shut = blink(t, n);
+  },
   // at a bench: leaning in, one paw at work, the head going from paper to screen
   study(p, t, n) { const a = Math.sin(t * 7 + n), look = smooth(Math.sin(t * 0.8 + n) * 2) - 0.5; p.lean = -0.22; p.rs = 1.4 + 0.14 * a; p.ri = 0.1 + 0.16 * a; p.ls = 1.4 - 0.1 * a; p.li = -0.05; p.ar = 1.5; p.hp = -0.1; p.hy = look * 0.8; p.ty = 0.35 * Math.sin(t * 1.4 + n); p.t2 = 0.35 * Math.sin(t * 1.4 + n - 0.7); p.shut = blink(t, n); },
   reach(p, t, n) { const b = Math.sin(t * 2 + n); p.lean = -0.25; p.ls = p.rs = 1.55 + b * 0.04; p.li = -0.1; p.ri = 0.1; p.ar = 1.5; p.hp = 0.05; p.gl = 0.2; p.gr = -0.2; p.ty = 0.2 * b; p.shut = blink(t, n); },
 };
-const mk = (act, t, s) => { const p = { ...REST, kick: 0, over: 0, gk: -1 }; (A[act] || A.idle)(p, t, s.seed ?? (s.who || 0) * 1.37, s); if (s.mood === 'tired' && act !== 'sleep') { p.hp -= 0.28; p.lean -= 0.06; if (act === 'walk') p.shut = frac(t * 0.4) < 0.4 ? 1 : 0; } if (s.mood === 'hungry' && (act === 'walk' || act === 'idle')) { p.rs = 0.95; p.ri = 1.0; p.hp -= 0.18; } return p; };
+const mk = (act, t, s) => { const p = { ...REST, kick: 0, over: 0, gk: -1 }; (A[act] || A.idle)(p, t, s.seed ?? (s.who || 0) * 1.37, s); if (s.mood === 'tired' && act !== 'sleep') { p.hp -= 0.34; p.lean -= 0.1; if (act === 'walk') { p.lean -= 0.14; p.fwd -= 0.06; p.ls = 0.5 + 0.2 * p.gl; p.rs = 0.5 + 0.2 * p.gr; p.li = p.ri = 0; p.roll *= 1.8; p.shut = frac(t * 0.4) < 0.5 ? 1 : 0; } } if (s.mood === 'hungry' && (act === 'walk' || act === 'idle')) { p.lean = 0.16; p.hp = -0.1; p.ls = 0.85; p.li = -0.85; p.rs = 0.85 + 0.12 * Math.sin(t * 3.4); p.ri = 0.85; } return p; };
 
 function blended(s, t) {
   const p = mk(s.act || 'idle', t, s), k = s.prev && s.prev !== s.act ? smooth(s.mix ?? 1) : 1;

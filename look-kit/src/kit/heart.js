@@ -89,7 +89,7 @@ export function pose(o, s, t) {
   const r = o.put(s.tier || 1, s), burn = s.burn ?? 1, fuel = clamp01(s.fuel ?? 1), breath = 1 + 0.035 * Math.sin(t * 2.1) + 0.015 * Math.sin(t * 5.3 + 1);
   r.glow(2, burn * breath * (s.hurt ? 0.85 + 0.15 * Math.sin(t * 17) * Math.sin(t * 5.1) : 1));
   const low = fuel < 0.18;
-  for (let i = 0; i < SEG; i++) { const k = clamp01(fuel * SEG - i); r.glow(3 + i, k > 0 ? (low ? 2.2 * (0.6 + 0.4 * Math.sin(t * 3)) : 1.5) * (0.25 + 0.75 * k) : low && i === 0 ? 1 : 0); }
+  for (let i = 0; i < SEG; i++) { const k = clamp01(fuel * SEG - i); r.glow(3 + i, k > 0 ? (low ? 2.6 * (0.6 + 0.4 * Math.sin(t * 3)) : 1.5) * (0.25 + 0.75 * k) : low && i === 0 ? 1 : 0); }
   if (low) r.tint(1, 1, 0.12, 0.05); else r.tint(1, 1, 0.68, 0.25);
   for (let k = 0; k < 4; k++) { const f = clamp01(fuel * 1.25 - (k % 2) * 0.12); r.size(`fuel${k}`, 1, 0.15 + f, 1).move(`fuel${k}`, 0, -0.1 * (1 - f), 0).show(`fuel${k}`, f > 0.05); }
   if ((s.tier || 1) === 2) r.turn('turbine', 0, -t * 1.6 * burn);
