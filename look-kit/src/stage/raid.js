@@ -45,7 +45,7 @@ export class RaidScene extends Living {
   constructor(view, o) { super(view, o); this.length = LEN; this.start = 0; this.agents = LEGS.map((l, i) => new Agent(i, l, spots, this.ways, 0)); this.reset(); }
   reset() {
     this.r = rng(77); this.t = 0; this.mon = []; this.files = FILES.map(() => []); this.dead = []; this.shots = []; this.shells = []; this.id = 0; this.killed = 0;
-    for (const g of this.guns) Object.assign(g, { aim: g.rest, wake: 0, since: -1, shot: 0, next: 0, mode: 'on', hurt: 0, target: null });
+    for (const g of this.guns) Object.assign(g, { aim: g.rest, beam: g.rest, wake: 0, since: -1, shot: 0, next: 0, mode: 'on', hurt: 0, target: null });
     this.aim = LEGS.map(() => ({ next: 0, since: 9, target: null, face: null }));
     for (let i = 0; i < 200; i++) this.spawn(9 + this.r() * 15);
     for (const [x, y] of DAMAGE) this.base.hurt(x, y, 0);
@@ -96,6 +96,9 @@ export class RaidScene extends Living {
       const want = g.target && !dead ? Math.atan2(g.target.z - g.z, g.target.x - g.x) : off ? g.aim : g.rest;
       let q = want - g.aim; while (q > PI) q -= 2 * PI; while (q < -PI) q += 2 * PI;
       g.aim += Math.max(-7 * DT, Math.min(7 * DT, q));
+      // the searchlight follows by itself and slowly: beams that jump with every new target would flicker over the crowd
+      let b = g.aim - g.beam; while (b > PI) b -= 2 * PI; while (b < -PI) b += 2 * PI;
+      if (!dead) g.beam += Math.max(-0.45 * DT, Math.min(0.45 * DT, b));
       if (dead || g.wake < 0.98 || !g.target || Math.abs(q) > 0.12 || t < g.next) continue;
       if (big) {
         if (Math.hypot(g.target.x - g.x, g.target.z - g.z) < 2.4) { g.target = null; continue; }
@@ -174,10 +177,10 @@ export class RaidScene extends Living {
     for (const m of this.dead) { if (m.since < GONE) props.put('monster', m); }
     for (const s of this.shots) fx.tracer(s.a, s.b, s.s, s.big);
     for (const s of this.shells) fx.burst(s.x, GROUND_Y, s.z, s.id, s.a);
-    // searchlights: four guns; each lights the way its gun looks, far out over the crowd, and sways a little.
+    // searchlights: four guns; each lights the side its gun guards, far out over the crowd, and stays lit while the gun is awake.
     // By day nobody would see them, and two of them throw shadows, so they stay off.
     let lamps = this.o.day ? 4 : 0;
-    for (const g of this.guns) if (g.id === 'turret' && g.wake > 0.3 && g.mode === 'on' && g.hurt !== 'wreck' && lamps < 4 && g.target) { const e = eye(g); const a = g.aim + 0.1 * Math.sin(t * 0.9 + g.n * 2), d = 6.6 + 0.8 * Math.sin(t * 0.6 + g.n); view.lights.cone(e[0], e[1] + 0.3, e[2], e[0] + Math.cos(a) * d, GROUND_Y + 0.2, e[2] + Math.sin(a) * d, 'search', g.wake); lamps++; }
+    for (const g of this.guns) if (g.id === 'turret' && g.wake > 0.02 && g.mode === 'on' && g.hurt !== 'wreck' && lamps < 4) { const e = eye(g); const a = g.beam, d = 7; view.lights.cone(e[0], e[1] + 0.3, e[2], e[0] + Math.cos(a) * d, GROUND_Y + 0.2, e[2] + Math.sin(a) * d, 'search', g.wake); lamps++; }
     // home light off, emergency light on: one room after another, the farthest first, the heart last
     const order = [...base.rooms].sort((a, b) => b.dist - a.dist);
     order.forEach((r, i) => { const at = PULL + 0.35 + (i / Math.max(1, order.length - 1)) * 1.65, off = smooth((t - at) / 0.28), back = smooth((t - UPAGAIN - 0.4 - (order.length - 1 - i) * 0.5) / 0.6); r.warm = Math.max(1 - off, back) * (r.name === 'bedroom' && t < PULL ? 0.2 : 1); r.emergency = off * (1 - back) * smooth((t - at - 0.1) / 0.5); });

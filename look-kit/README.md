@@ -54,7 +54,7 @@ for (const d of list) KIT.drill.air?.(fx, d, time);  // optional smoke, sparks, 
 | `mushroom`, `potato`, `fiberwood` | 1 x 1 | `grow` 0..1 (stages 0, 1/3, 2/3, 1); potato: `mode`, `wither` 0..1 | 1,799, 1,769, 1,857 | 1 each |
 | `heart` | 3 x 3 | `tier` 1, 2; `burn` 0..1.3, `fuel` 0..1 (ten lights and the shale in four bunkers) | 2,341, 3,075 | 1 |
 | `lever` | 1 x 1 | `down` 0..1 | 314 | 1 |
-| `turret`, `mortar` | 1 x 1 | `aim`, `wake` 0..1, `mode` 'on', 'nopower', `since` last shot, `shot` number, `hurt` 0, 1, 'wreck'; `mouth()`, `eye()` | 858, 794 | 1 + 1 for wrecks |
+| `turret`, `mortar` | 1 x 1 | `aim`, `beam` (turret: where the searchlight looks; turn it slowly, at most ~0.5 rad/s, or a crowd flickers), `wake` 0..1, `mode` 'on', 'nopower', `since` last shot, `shot` number, `hurt` 0, 1, 'wreck'; `mouth()`, `eye()` | 858, 794 | 1 + 1 for wrecks |
 | `otter` | 1 | `act` (below), `prev` + `mix` to blend, `who` 0..9, `outfit` 'work', 'combat', `since`, `k`, `mood` 'tired', 'hungry', `step` | 5,568 | 1 for all |
 | `monster` | 1 | `kind` 0..5, `act` 'walk', 'push', 'strike', 'cling', 'wait', 'die', `since`, `hit`, `speed`, `seed`, `scale` | 131 - 147 | 1 per body, 6 |
 
