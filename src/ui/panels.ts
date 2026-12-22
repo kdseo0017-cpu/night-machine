@@ -1,0 +1,228 @@
+/** The panels of the otters' day: an otter's state, the table of work, stock targets, food, crops and rooms. */
+import { COLUMNS, MARKS, type Activity, type Diet, type Mark, type Shift } from '../config';
+import type { Board } from '../sim/battle/battle';
+import { calendarTick, hourTicks } from '../sim/battle/calendar';
+import { findBed, helperOf, mendTicks } from '../sim/battle/care';
+import { roomAt } from '../sim/battle/derive';
+import { cropGoal, foodDays, isDish, plainOnly, restartAt, stockOf } from '../sim/battle/food';
+import { amountOf, kindsIn, total } from '../sim/battle/goods';
+import { moodGoal, moodReasons } from '../sim/battle/needs';
+import type { Otter } from '../sim/battle/types';
+import { escape, meter, sender, swatch } from './bits';
+import { t } from './i18n';
+import { itemLook, MOOD_COLORS, OTTER_SCARVES } from './looks';
+import type { Session } from './session';
+
+const SHIFTS: readonly Shift[] = ['day', 'night'];
+const DIETS: readonly Diet[] = ['normal', 'sparing'];
+const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
+export const MARK_SIGNS: Record<Mark, string> = { first: '★', normal: '○', helping: '▽', never: '✕' };
+
+/** The colour of a mood: one for each of its steps. */
+export function moodColor(board: Board, mood: number): string {
+  const step = board.cfg.day.mood.steps.filter((s) => mood >= s.from).length - 1;
+  return MOOD_COLORS[Math.max(0, step)] ?? '#ffffff';
+}
+
+export interface NeedMark {
+  need: 'hunger' | 'rest';
+  /** 0-1. */
+  strength: number;
+}
+
+/** The most urgent need of an otter, when it is urgent (docs/design/raids-screen.md, 2.4.3). */
+export function needMark(o: Otter): NeedMark | null {
+  if (o.down) return null;
+  const hunger = 1 - o.hunger / 15;
+  const rest = o.asleep ? 0 : 1 - o.rest / 10;
+  if (hunger <= 0 && rest <= 0) return null;
+  return hunger >= rest ? { need: 'hunger', strength: hunger } : { need: 'rest', strength: rest };
+}
+
+const percent = (share: number): number => Math.round(100 * share);
+
+/** Hours a worn-out otter still has to sleep. */
+function sleepLeft(board: Board, o: Otter): number {
+  const { exhaustion } = board.cfg.day;
+  return Math.max(1, Math.ceil((o.exhaustion - exhaustion.restedBelow) * exhaustion.fadeHours));
+}
+
+function moodHtml(session: Session, board: Board, o: Otter): string {
+  const now = calendarTick(board.b, session.world.clock);
+  const goal = Math.round(moodGoal(board, o));
+  const mood = Math.round(o.mood);
+  const rows = moodReasons(board, o)
+    .filter((r) => r.mood !== 0)
+    .map((r) => {
+      const hours = r.until < 0 ? '' : t('span.hours', { h: Math.max(1, Math.ceil((r.until - now) / hourTicks(board.config))) });
+      return `<tr><td class="${r.mood > 0 ? 'fine' : 'bad'}">${r.mood > 0 ? '+' : '−'}${Math.abs(r.mood)}</td><td>${escape(t(`mood.${r.id}`))}</td><td class="dim">${escape(hours)}</td></tr>`;
+    });
+  const arrow = goal > mood ? '↗' : goal < mood ? '↘' : '';
+  const color = moodColor(board, o.mood);
+  return `<div class="meter" data-ask="mood"><span>${escape(t('otter.mood'))}</span><em style="color:${color}">${mood}${arrow === '' ? '' : ` ${arrow} ${goal}`}</em><div><u style="width:${mood}%;background:${color}"></u></div></div>
+    ${rows.length > 0 ? `<table class="why">${rows.join('')}</table>` : ''}`;
+}
+
+/** Why an otter that is down is not up yet, and who sees to it. */
+function patientHtml(board: Board, o: Otter): string {
+  const { malnutrition, exhaustion } = board.cfg.day;
+  const lines: string[] = [];
+  if (board.b.raid && o.hp <= 0) lines.push(t('patient.raid'));
+  else if (o.mending > 0) lines.push(t('patient.mending', { n: percent(1 - o.mending / mendTicks(board, o)) }));
+  if (o.malnutrition >= malnutrition.upBelow) lines.push(t('patient.malnourished', { n: percent(o.malnutrition), below: percent(malnutrition.upBelow) }));
+  if (o.exhaustion >= exhaustion.restedBelow) lines.push(t('patient.exhausted', { n: percent(o.exhaustion), below: percent(exhaustion.restedBelow) }));
+  const helper = helperOf(board, o);
+  if (helper?.care) lines.push(t(`patient.${helper.care.kind}`, { name: t(helper.name) }));
+  else if (o.bed < 0) {
+    const others = board.b.otters.filter((x) => !x.down);
+    const first = others[0];
+    lines.push(t(!first ? 'patient.alone' : !findBed(board, first, true) ? 'patient.noBed' : 'patient.nobody'));
+  }
+  const send = helper || o.bed >= 0 ? '' : board.b.otters.filter((x) => !x.down).map((x) => sender({ type: 'otter.help', otter: x.id, patient: o.id }, escape(t('patient.send', { name: t(x.name) })))).join('');
+  return `<div class="bad">${lines.map((line) => `<div>${escape(line)}</div>`).join('')}</div>${send ? `<div class="row">${send}</div>` : ''}`;
+}
+
+/** A row of settings of which one is chosen. What it costs stands under the mouse, before the click. */
+function choice<T extends string>(kind: 'shift' | 'diet' | 'activity', all: readonly T[], is: T, o: Otter): string {
+  const buttons = all.map((x) => sender({ type: `otter.${kind}`, otter: o.id, [kind]: x } as never, escape(t(`${kind}.${x}`)), x === is, { ask: `${kind}.${x}` }));
+  return `<div class="choice"><span class="label">${escape(t(`${kind}.name`))}</span><div class="row">${buttons.join('')}</div></div>`;
+}
+
+/** Everything about an otter's state: mood and why, needs, and its switches. */
+export function needsHtml(session: Session, board: Board, o: Otter): string {
+  const parts: string[] = [];
+  if (o.down) parts.push(patientHtml(board, o));
+  parts.push(moodHtml(session, board, o));
+  const gauge = (name: string, value: number, low: boolean): string => meter(t(name), Math.round(value), 100, low ? '#ff5a4c' : '#9fc4d8');
+  const { hunger, rest, malnutrition } = board.cfg.day;
+  parts.push(gauge('otter.hunger', o.hunger, o.hunger < hunger.low), gauge('otter.rest', o.rest, o.rest < rest.low));
+  if (o.exhaustion > 0.005) parts.push(meter(t('otter.exhaustion'), percent(o.exhaustion), 100, '#d8763a', '%'));
+  if (o.malnutrition > 0.005) parts.push(meter(t('otter.malnutrition'), percent(o.malnutrition), 100, o.malnutrition >= malnutrition.critical ? '#ff5a4c' : '#d8763a', '%'));
+  if (o.wornOut) parts.push(`<div class="bad">${escape(t('otter.wornOut', { n: sleepLeft(board, o) }))}</div>`);
+  parts.push(choice('activity', ACTIVITIES, o.activity, o), choice('diet', DIETS, o.diet, o), choice('shift', SHIFTS, o.shift, o));
+  return `<div class="needs">${parts.join('')}</div>`;
+}
+
+// ------------------------------------------------------------------------------------------------
+// The table of work
+// ------------------------------------------------------------------------------------------------
+
+function step<T>(all: readonly T[], is: T, by: number): T {
+  return all[(all.indexOf(is) + by + all.length) % all.length] as T;
+}
+
+/** One window: who does what, and how readily. */
+export function tableHtml(board: Board): string {
+  const head = COLUMNS.map((c) => `<th data-ask="column.${c}">${escape(t(`column.${c}`))}</th>`).join('');
+  const rows = board.b.otters.map((o, i) => {
+    const cells = COLUMNS.map((column) => {
+      const is = o.marks[column];
+      const set = (by: number) => ({ type: 'otter.mark', otter: o.id, column, mark: step(MARKS, is, by) }) as const;
+      return `<td class="mark ${is}">${sender(set(1), MARK_SIGNS[is], false, { ask: `mark.${is}`, back: set(-1) })}</td>`;
+    });
+    const swap = <T extends string>(kind: 'shift' | 'diet' | 'activity', all: readonly T[], is: T): string => {
+      const set = (by: number) => ({ type: `otter.${kind}`, otter: o.id, [kind]: step(all, is, by) }) as never;
+      return `<td>${sender(set(1), escape(t(`${kind}.${is}`)), is !== all[0], { ask: `${kind}.${is}`, back: set(-1) })}</td>`;
+    };
+    return `<tr><td class="who"><i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i>${escape(t(o.name))}</td>${cells.join('')}${swap('shift', SHIFTS, o.shift)}${swap('activity', ACTIVITIES.filter((a) => a !== 'cure' || o.activity === 'cure' || o.exhaustion > 0), o.activity)}${swap('diet', DIETS, o.diet)}</tr>`;
+  });
+  const legend = MARKS.map((m) => `<span><b class="mark ${m}">${MARK_SIGNS[m]}</b>${escape(t(`mark.${m}`))}</span>`).join('');
+  return `<b class="title">${escape(t('table.title'))}</b>
+    <table class="jobs"><tr><th></th>${head}<th>${escape(t('shift.name'))}</th><th>${escape(t('activity.name'))}</th><th>${escape(t('diet.name'))}</th></tr>${rows.join('')}</table>
+    <div class="legend">${legend}</div><p>${escape(t('table.about'))}</p>`;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Stock targets and food
+// ------------------------------------------------------------------------------------------------
+
+/** How much of a product the base keeps in stock. The same block for every machine that makes it and for its number at the top. */
+export function targetHtml(board: Board, item: string): string {
+  const target = board.b.targets[item];
+  const most = board.cfg.day.targets[item]?.most ?? 0;
+  if (!target) return '';
+  const { amount, noLimit } = target;
+  const steps = most > 100 ? [-50, -10, 10, 50] : [-5, -1, 1, 5];
+  const to = (by: number): number => Math.max(0, Math.min(most, amount + by));
+  const [less, more] = [steps.slice(0, 2), steps.slice(2)].map((half) => half.map((by) => sender({ type: 'target.set', item, amount: to(by), noLimit: false }, by > 0 ? `+${by}` : `−${-by}`, false, { off: noLimit || to(by) === amount })).join(''));
+  const stock = stockOf(board, item);
+  const lines = noLimit
+    ? [t('target.noLimitAbout')]
+    : [t(restartAt(board, amount) < amount ? 'target.about' : 'target.keeps', { n: amount, again: restartAt(board, amount) }), ...(target.resting && !(isDish(board, item) && plainOnly(board)) ? [t('target.resting')] : [])];
+  if (isDish(board, item) && plainOnly(board)) lines.push(t('target.plainOnly', { n: board.cfg.day.food.shortDays }));
+  return `<div class="target"><div class="keep"><span>${swatch(item)}${escape(t('target.title', { item: t(`item.${item}`) }))}</span><span class="dim">${escape(t('target.stock', { n: stock }))}</span></div>
+    <div class="steps">${less}<b>${noLimit ? '∞' : amount}</b>${more}${sender({ type: 'target.set', item, amount, noLimit: !noLimit }, escape(t('target.noLimit')), noLimit)}</div>
+    <p>${lines.map(escape).join('<br>')}</p></div>`;
+}
+
+/** The panel behind a number at the top of the screen. */
+export function productHtml(board: Board, item: string): string {
+  if (!board.cfg.day.items[item]) return `<b class="title">${swatch(item)}${escape(t(`item.${item}`))}</b>${targetHtml(board, item)}`;
+  const { b, cfg } = board;
+  const foods = kindsIn(cfg, Object.fromEntries(Object.keys(cfg.day.items).map((x) => [x, 1])));
+  const rows = foods.map((x) => `<tr><td>${swatch(x)}${escape(t(`item.${x}`))}</td><td>${total(b, x)}</td></tr>`);
+  return `<b class="title">${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>
+    <table class="why">${rows.join('')}</table>${b.targets[item] ? targetHtml(board, item) : cropLimitHtml(board, item)}`;
+}
+
+/** Colour of the days of food: green, yellow, red. */
+export function foodClass(board: Board): string {
+  const { greenDays, crisisDays } = board.cfg.day.food;
+  const days = foodDays(board);
+  return days >= greenDays ? 'fine' : days >= crisisDays ? 'warn' : 'bad';
+}
+
+// ------------------------------------------------------------------------------------------------
+// Crops and rooms
+// ------------------------------------------------------------------------------------------------
+
+function cropLimitHtml(board: Board, item: string): string {
+  const own = board.cfg.day.cropLimit.perOtter * board.b.otters.length;
+  const { cropLimit } = board.b;
+  const amounts = [own / 2, own, own * 2, own * 4];
+  return `<div class="label">${escape(t('crop.limit', { item: t(`item.${item}`), n: cropGoal(board) }))}</div><div class="row">${amounts
+    .map((n) => sender({ type: 'crop.limit', amount: n === own ? -1 : n }, String(n), cropGoal(board) === n && (n !== own || cropLimit === -1), {}))
+    .join('')}</div>`;
+}
+
+export function cropHtml(board: Board, tile: number): string {
+  const crop = board.b.crops[String(tile)];
+  const def = board.cfg.day.crops[crop?.def ?? ''];
+  if (!crop || !def) return '';
+  const item = t(`item.${def.item}`);
+  const left = def.hours - crop.grown;
+  const ripe = crop.sown && left <= 0;
+  const full = total(board.b, def.item) >= cropGoal(board);
+  const line = !crop.sown ? t('crop.bare') : !ripe ? t('crop.grows', { n: Math.ceil(left) }) : t(full ? 'crop.enough' : 'crop.ripe', { n: def.yield });
+  const parts = [`<b class="title">${escape(t('thing.crop'))}</b><p>${escape(t('about.crop', { item, hours: def.hours, n: def.yield }))}</p>`];
+  parts.push(crop.sown ? meter(line, percent(Math.min(1, crop.grown / def.hours)), 100, itemLook(def.item).face, '%') : `<div>${escape(line)}</div>`);
+  parts.push(cropLimitHtml(board, def.item));
+  if (!board.b.raid) parts.push(`<div class="row do">${sender({ type: 'crop.clear', tiles: [tile] }, escape(t('crop.clear')))}</div>`);
+  return parts.join('');
+}
+
+/** What a room is used for, or what spoils it. */
+export function roomHtml(board: Board, tile: number): string {
+  const room = roomAt(board.d, tile);
+  if (!room) return '';
+  const { rooms } = board.cfg.day;
+  const def = rooms[room.use];
+  const tags = [...new Set(room.has)].map((tag) => t(`tag.${tag}`)).join(', ');
+  const parts = [`<b class="title">${escape(t(`room.${room.use || 'plain'}`))}</b>`];
+  if (def) parts.push(`<p>${escape(t(`room.${room.use}.about`, { more: percent(def.workFactor - 1), mood: board.cfg.day.mood.memories[def.sleepMemory]?.mood ?? 0 }))}</p>`);
+  else {
+    parts.push(`<p>${escape(t('room.plain.about'))}</p>`);
+    if (tags) parts.push(`<div class="dim">${escape(t('room.has', { things: tags }))}</div>`);
+  }
+  return parts.join('');
+}
+
+/** Goods on a tile that spoil, with the hours they are still good for. */
+export function freshText(board: Board, tile: number): string {
+  const { b, cfg } = board;
+  const key = String(tile);
+  return kindsIn(cfg, b.stock[key])
+    .filter((item) => cfg.day.items[item]?.keeps != null && amountOf(b.stock[key], item) > 0)
+    .map((item) => `${t(`item.${item}`)} ${t('span.hours', { h: Math.max(1, Math.floor((b.fresh[key]?.[item] ?? 1) * (cfg.day.items[item]?.keeps ?? 0))) })}`)
+    .join(', ');
+}

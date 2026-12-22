@@ -1,6 +1,6 @@
 /** Shapes. Everything is drawn in tile units: the caller has scaled the canvas so that 1 is one tile. */
 import { scatter } from './noise';
-import { itemLook, lookOf, type Look } from './looks';
+import { itemLook, lookOf, type ItemLook, type Look } from './looks';
 
 
 export type Ctx = CanvasRenderingContext2D;
@@ -451,7 +451,8 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
     }
     case 'drill':
     case 'furnace':
-    case 'scoop': {
+    case 'scoop':
+    case 'stove': {
       drawDevice(ctx, x, y, w, h, look, pose);
       return;
     }
@@ -507,6 +508,28 @@ function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: 
     ctx.globalAlpha = 1;
     ctx.fillStyle = look.dark;
     for (const k of [0.38, 0.5, 0.62]) ctx.fillRect(x + k - 0.02, y + 0.24, 0.04, 0.4);
+  } else if (look.shape === 'stove') {
+    // A pot over the fire, and steam while something cooks.
+    ctx.fillStyle = pose.works ? look.accent : '#2a2e33';
+    ctx.globalAlpha = pose.works ? 0.75 + 0.25 * Math.sin(time * 9) : 1;
+    disc(ctx, cx, cy, 0.34);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = look.dark;
+    disc(ctx, cx, cy, 0.27);
+    ctx.fill();
+    ctx.fillRect(cx - 0.38, cy - 0.04, 0.76, 0.08);
+    ctx.fillStyle = pose.works && pose.item ? itemLook(pose.item).face : '#5b636b';
+    disc(ctx, cx, cy, 0.2);
+    ctx.fill();
+    for (let i = 0; pose.works && i < 3; i++) {
+      const up = (time * 0.5 + i / 3) % 1;
+      ctx.globalAlpha = 0.35 * (1 - up);
+      ctx.fillStyle = '#ffffff';
+      disc(ctx, cx + 0.12 * Math.sin(time * 2 + i * 2.1), cy - 0.5 * up, 0.06 + 0.08 * up);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   } else {
     // A roller with teeth, turning as the ground passes.
     ctx.fillStyle = '#1c2623';
@@ -531,6 +554,34 @@ function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: 
     ctx.fillRect(tx + 0.03, ty + 0.03, (tw - 0.06) * tray, th - 0.06);
     ctx.fillStyle = item.light;
     ctx.fillRect(tx + 0.03, ty + 0.03, (tw - 0.06) * tray, 0.05);
+  }
+}
+
+/** A bed of earth. `grown` 0-1 = how far the crop is, -1 = not sown yet. Ripe caps have a bright rim. */
+export function drawCrop(ctx: Ctx, x: number, y: number, seed: number, grown: number, item: ItemLook): void {
+  ctx.fillStyle = '#2b2119';
+  round(ctx, x + 0.05, y + 0.05, 0.9, 0.9, 0.1);
+  ctx.fill();
+  ctx.strokeStyle = '#5a4633';
+  ctx.lineWidth = 0.05;
+  ctx.stroke();
+  ctx.fillStyle = '#3f3125';
+  for (const k of [0.2, 0.44, 0.68]) ctx.fillRect(x + 0.14, y + k, 0.72, 0.12);
+  if (grown < 0) return;
+  const rand = scatter(seed * 31 + 7);
+  for (let i = 0; i < 6; i++) {
+    const cx = x + 0.24 + 0.26 * (i % 3) + (rand() - 0.5) * 0.1;
+    const cy = y + 0.32 + 0.36 * Math.floor(i / 3) + (rand() - 0.5) * 0.08;
+    const r = 0.035 + 0.095 * grown;
+    ctx.fillStyle = item.dark;
+    disc(ctx, cx, cy + r * 0.35, r * 1.05);
+    ctx.fill();
+    ctx.fillStyle = item.face;
+    disc(ctx, cx, cy, r);
+    ctx.fill();
+    ctx.fillStyle = item.light;
+    disc(ctx, cx - r * 0.25, cy - r * 0.3, r * (grown >= 1 ? 0.55 : 0.3));
+    ctx.fill();
   }
 }
 
@@ -809,5 +860,6 @@ export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: n
   if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
   else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
   else if (look.shape === 'gun' || look.shape === 'tube') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
+  else if (look.shape === 'crop') drawCrop(ctx, 0, 0, 3, 1, itemLook(def));
   else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, item: 'steel' });
 }

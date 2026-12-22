@@ -4,18 +4,18 @@
  */
 import type { Board } from '../sim/battle/battle';
 import type { Goods } from '../config';
-import { objectDef } from '../sim/battle/derive';
+import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
 import { deviceStatus, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
 import { fuelPlan } from '../sim/battle/era';
 import { isBound } from '../sim/battle/travel';
 import type { StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
-import { Baked, crackStage, disc, drawDoor, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, type Ctx } from './art';
+import { Baked, crackStage, disc, drawCrop, drawDoor, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, type Ctx } from './art';
 import { Camera } from './camera';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, LeverScene, WARM_REACH } from './lamps';
-import { lookOf, OTTER_SCARVES } from './looks';
+import { itemLook, lookOf, OTTER_SCARVES } from './looks';
 import { lightFan, lightRound, type Grid } from './rays';
 import type { Session, Spot } from './session';
 import type { SoundName } from './sound';
@@ -290,6 +290,11 @@ export class Stage {
           }
           break;
         }
+        case 'otter.up': {
+          const o = b.otters.find((x) => x.id === e.otter);
+          if (o) this.say('say.up', { name: o.name });
+          break;
+        }
         case 'otter.geared':
           this.play('gear');
           break;
@@ -319,7 +324,7 @@ export class Stage {
           else this.play(e.phase === 'anchored' ? 'leverDown' : 'leverUp');
           if (e.phase === 'anchored') {
             this.fx.shake(0.4);
-            for (const x of [b.deck.x - 0.8, b.deck.x + b.deck.size + 0.8]) for (const y of [b.deck.y - 0.8, b.deck.y + b.deck.size + 0.8]) this.fx.dust(x, y, 9, 0.6, 1.6, 0.6);
+            for (const x of [d.box.x - 0.8, d.box.x + d.box.w + 0.8]) for (const y of [d.box.y - 0.8, d.box.y + d.box.h + 0.8]) this.fx.dust(x, y, 9, 0.6, 1.6, 0.6);
           }
           break;
         case 'fuel.empty':
@@ -402,10 +407,10 @@ export class Stage {
     const { deck } = b;
     const passed = session.ground - this.ground;
     this.ground = session.ground;
-    if (passed !== 0) this.fx.drift(passed, (x, y) => x > deck.x && x < deck.x + deck.size && y > deck.y && y < deck.y + deck.size);
+    if (passed !== 0) this.fx.drift(passed, (x, y) => modulesOf(b).some((m) => x > m.x && x < m.x + deck.size && y > m.y && y < m.y + deck.size));
     if (passed > 0) {
       // Dust behind the tracks and under the bow.
-      for (const y of [deck.y - 0.1, deck.y + deck.size + 0.1]) if (Math.random() < passed * 2.2) this.fx.dust(deck.x + Math.random() * 1.2, y, 1, 0.5, 0.7, 0.4);
+      for (const m of modulesOf(b)) for (const y of [m.y - 0.1, m.y + deck.size + 0.1]) if (Math.random() < passed * 2.2) this.fx.dust(m.x + Math.random() * 1.2, y, 1, 0.5, 0.7, 0.4);
     }
     const near = (from: number, to: number): number => (from < to ? Math.min(to, from + real / 2) : Math.max(to, from - real / 2));
     this.gloom = near(this.gloom, b.era.dark ? 1 : 0);
@@ -615,9 +620,12 @@ export class Stage {
     fx.drawMarks(ctx);
 
     const { deck } = b;
-    drawGear(ctx, deck.x, deck.y, deck.size, anchorShare(board), this.ground);
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.fillRect(deck.x - 0.12, deck.y - 0.05, deck.size + 0.3, deck.size + 0.32);
+    const modules = modulesOf(b);
+    for (const m of modules) {
+      drawGear(ctx, m.x, m.y, deck.size, anchorShare(board), this.ground);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillRect(m.x - 0.12, m.y - 0.05, deck.size + 0.3, deck.size + 0.32);
+    }
     const walls = Object.entries(map.base).map(([key, base]) => {
       const tile = Number(key);
       return { tile, base, look: lookOf(base.def), stage: crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0), door: config.buildings[base.def]?.door === true };
@@ -631,9 +639,10 @@ export class Stage {
         drawDoor(g, x, y, look, tile, stage, base.door?.open === true, upright, base.door?.locked === true);
       } else drawWall(g, x, y, look, tile, stage);
     };
-    const key = [deck.x, deck.y, scene.lines.map((l) => l.points.length + ':' + l.tile), walls.map((w) => [w.tile, w.base.def, w.base.wrecked, w.stage, w.base.door?.open, w.base.door?.locked])].join();
-    this.baked.draw(ctx, key, deck.x, deck.y, deck.size, deck.size, 1, (g) => {
-      for (let y = 0; y < deck.size; y++) for (let x = 0; x < deck.size; x++) drawFloor(g, deck.x + x, deck.y + y);
+    const { box } = d;
+    const key = [d.shape, scene.lines.map((l) => l.points.length + ':' + l.tile), walls.map((w) => [w.tile, w.base.def, w.base.wrecked, w.stage, w.base.door?.open, w.base.door?.locked])].join();
+    this.baked.draw(ctx, key, box.x, box.y, box.w, box.h, 1, (g) => {
+      eachDeckTile(d, (t) => drawFloor(g, t % d.width, Math.floor(t / d.width)));
       g.lineCap = 'round';
       for (const line of scene.lines) {
         for (const [color, wide] of [['#3a3f44', 0.17], ['#6a5a45', 0.07]] as const) {
@@ -646,6 +655,11 @@ export class Stage {
       }
       for (const w of walls) wall(g, w);
     });
+    for (const key of Object.keys(b.crops)) {
+      const crop = b.crops[key];
+      const def = cfg.day.crops[crop?.def ?? ''];
+      if (crop && def) drawCrop(ctx, Number(key) % d.width, Math.floor(Number(key) / d.width), Number(key), crop.sown ? Math.min(1, crop.grown / def.hours) : -1, itemLook(def.item));
+    }
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
       const { device } = def;
@@ -687,11 +701,13 @@ export class Stage {
       const at = session.spot('otter', o.id);
       if (!at) return;
       const v = this.otterView(o.id);
-      const working = (o.job >= 0 || o.device >= 0) && o.cost === 0;
+      const working = (o.job >= 0 || o.plot >= 0 || (o.device >= 0 && !o.haul)) && o.cost === 0;
       const bob = o.cost > 0 ? 0.035 * Math.sin(v.walked * 19) : working || o.swapping > 0 ? 0.03 * Math.sin(this.now * 17 + i) : 0;
       const lying = o.asleep || (o.down && o.bed >= 0);
       const bed = lying ? b.objects.find((x) => objectDef(cfg, x).bed && d.objectOn[o.y * d.width + o.x] === x.id) : undefined;
-      drawOtter(ctx, at.x + 0.5, at.y + 0.5, {
+      // Whoever is carried lies across the arms of its helper.
+      const held = o.down && b.otters.some((x) => x.care?.holding && x.care.patient === o.id);
+      drawOtter(ctx, at.x + 0.5, at.y + (held ? 0.12 : 0.5), {
         angle: bed ? (bed.turned ? Math.PI : -Math.PI / 2) : v.angle,
         gear: o.outfit === 'gear',
         down: o.down,
@@ -751,7 +767,7 @@ export class Stage {
     foggy.setTransform(1, 0, 0, 1, 0, 0);
     foggy.clearRect(0, 0, fog.width, fog.height);
     this.tiles(foggy, fog.width / canvas.width, sx, sy);
-    const { x, y, size } = board.b.deck;
+    const { x, y, w, h } = board.d.box;
     const far = 60;
     const steps = 12;
     let before = 0;
@@ -762,8 +778,8 @@ export class Stage {
       before = at;
       foggy.fillStyle = mix([22, 25, 30], [13, 15, 19], i / (steps - 1));
       foggy.beginPath();
-      foggy.rect(x - far, y - far, size + 2 * far, size + 2 * far);
-      foggy.roundRect(x - out, y - out, size + 2 * out, size + 2 * out, out + 0.6);
+      foggy.rect(x - far, y - far, w + 2 * far, h + 2 * far);
+      foggy.roundRect(x - out, y - out, w + 2 * out, h + 2 * out, out + 0.6);
       foggy.fill('evenodd');
     }
     foggy.globalAlpha = 1;
@@ -789,14 +805,15 @@ export class Stage {
     lit.fillStyle = mix(calm, blend([5, 6, 10], [44, 42, 42], this.daylight), k);
     lit.fillRect(0, 0, w, h);
     this.tiles(lit, factor, sx, sy);
-    const { deck } = board.b;
+    const { size } = board.b.deck;
+    const modules = modulesOf(board.b);
     lit.fillStyle = mix([112, 92, 70], [23, 28, 37], k);
-    lit.fillRect(deck.x, deck.y, deck.size, deck.size);
+    for (const m of modules) lit.fillRect(m.x, m.y, size, size);
     lit.globalCompositeOperation = 'lighter';
 
     lit.save();
     lit.beginPath();
-    lit.rect(deck.x, deck.y, deck.size, deck.size);
+    for (const m of modules) lit.rect(m.x, m.y, size, size);
     lit.clip();
     for (const l of scene.lamps) {
       const { warm, cold } = scene.glow(l, fx.calmFlash);

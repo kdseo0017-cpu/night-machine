@@ -3,7 +3,7 @@
  * how awake each turret is. Looks only: the simulation gives turrets their power the instant the lever moves.
  */
 import type { Board } from '../sim/battle/battle';
-import { FOUR, footprint, objectDef } from '../sim/battle/derive';
+import { eachDeckTile, FOUR, footprint, objectDef } from '../sim/battle/derive';
 import { lightRound, type Grid } from './rays';
 
 export interface Lamp {
@@ -73,16 +73,14 @@ export class LeverScene {
       this.heart = { x: (heart.tile % width) + def.w / 2, y: Math.floor(heart.tile / width) + def.h / 2, reach: def.w / 2 };
     }
     const spots: { x: number; y: number }[] = [];
-    for (let y = 0; y < b.deck.size; y++) {
-      for (let x = 0; x < b.deck.size; x++) {
-        const t = (b.deck.y + y) * width + b.deck.x + x;
-        const wall = map.base[String(t)];
-        if (wall || d.sight[t] === 1) continue;
-        // The strip runs along the top inner edge of a room's walls; every other tile stands for it.
-        const side = FOUR.find(([dx, dy]) => map.base[String(t + dy * width + dx)] !== undefined);
-        if (side && (x + y) % 2 === 0) spots.push({ x: b.deck.x + x + 0.5 + side[0] * 0.38, y: b.deck.y + y + 0.5 + side[1] * 0.38 });
-      }
-    }
+    eachDeckTile(d, (t) => {
+      const x = t % width;
+      const y = Math.floor(t / width);
+      if (map.base[String(t)] || d.sight[t] === 1) return;
+      // The strip runs along the top inner edge of a room's walls; every other tile stands for it.
+      const side = FOUR.find(([dx, dy]) => map.base[String(t + dy * width + dx)] !== undefined);
+      if (side && (x + y - b.deck.x - b.deck.y) % 2 === 0) spots.push({ x: x + 0.5 + side[0] * 0.38, y: y + 0.5 + side[1] * 0.38 });
+    });
     if (heart) {
       const { x, y, reach } = this.heart;
       for (const [sx, sy] of FOUR) spots.push({ x: x + sx * (reach + 0.12), y: y + sy * (reach + 0.12) });

@@ -1,4 +1,4 @@
-/** Build 1: ties the run, the picture, the sound, the panels and the mouse together. */
+/** Ties the run, the picture, the sound, the panels and the mouse together. */
 import { Controls } from './controls';
 import { byId, Hud } from './hud';
 import { lang, setLang, t } from './i18n';
@@ -7,18 +7,22 @@ import { Overlay } from './overlay';
 import type { StartId } from '../config';
 import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
-import { parseRecord, parseSlot, Session, type NewRun, type RecordFile, type SlotFile } from './session';
+import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Sound } from './sound';
 import { Stage } from './stage';
+import { Notes } from './notes';
+import { Saves, type SaveKind } from './saves';
+import { escape } from './bits';
 import { clockText, reasonValues } from './words';
 
 /** How far the mouse moves before a press becomes a drag, in pixels. */
 const DRAG = 6;
-const SLOT = 'night-machine-save';
 /** The four speeds, by number key. */
 const SPEEDS = [1, 3, 6, 12];
 /** Seconds between two looks of the panels at the state. */
 const PANELS = 0.08;
+/** A frame whose ticks take longer than this, three times in a row, costs one step of speed (docs/design/raids-screen.md, 1.7.5) [for testing]. */
+const SLOW_FRAME = { ms: 8, frames: 3 };
 
 const options = loadOptions();
 const sound = new Sound();
@@ -34,17 +38,24 @@ const refuse = (reason: string): void => {
 const stage = new Stage(canvas, (name, at, power) => sound.play(name, at, power), say);
 const controls = new Controls(refuse, () => sound.play('click'));
 const overlay = new Overlay();
+const notes = new Notes();
+const saves = new Saves();
 const hud = new Hud(
   controls,
+  notes,
   {
-    lastSave: () => {
-      const kept = loadRun();
-      return kept && session.cameFrom(kept) ? new Session(kept).sky : null;
-    },
+    lastSave: () => saves.newest((file) => session.cameFrom(file))?.sky ?? null,
     load: () => {
-      const kept = loadRun();
-      if (kept) begin(kept);
+      const kept = saves.newest((file) => session.cameFrom(file));
+      if (kept?.file) begin(kept.file);
     },
+    show: ({ otter, tile }) => {
+      const at = otter === undefined ? undefined : session.spot('otter', otter);
+      const { width } = session.world.state.map;
+      if (at) [stage.camera.x, stage.camera.y] = [at.x + 0.5, at.y + 0.5];
+      else if (tile !== undefined) [stage.camera.x, stage.camera.y] = [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
+    },
+    table: (on) => openTable(on),
     again: () => askFirst(() => begin({ seed: newSeed(), start: 'beginning' })),
     same: () => askFirst(() => begin({ seed: session.seed, start: session.start })),
     save: saveRecord,
@@ -77,6 +88,10 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   hud.survived = false;
   hud.guideOpen = 'start' in from;
   hud.eraOpen = false;
+  notes.clear();
+  due = null;
+  hud.tableOpen = false;
+  held = false;
   controls.reset();
   stage.settle(session);
   stage.centre(session);
@@ -84,35 +99,77 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   if (session.playback) say('say.replay');
 }
 
-// ---- the save slot
+// ---- windows that cover the base stop the clock, and give it back as it was
 
-/** Keeps the run in the browser. False when the browser refuses. */
-function saveRun(): boolean {
-  if (session.playback || session.ended) return false;
-  try {
-    localStorage.setItem(SLOT, JSON.stringify(session.slot()));
-    return true;
-  } catch {
-    return false;
-  }
+let held = false;
+
+function hold(): void {
+  if (held || session.paused) return;
+  held = true;
+  session.paused = true;
 }
 
-function loadRun(): SlotFile | null {
-  try {
-    return parseSlot(localStorage.getItem(SLOT));
-  } catch {
-    return null;
-  }
+function letGo(): void {
+  if (held) session.paused = false;
+  held = false;
 }
+
+function openTable(on: boolean): void {
+  if (on === hud.tableOpen) return;
+  hud.tableOpen = on;
+  if (on) hold();
+  else letGo();
+}
+
+// ---- saves
+
+/** An automatic save that waits for the end of a raid or of the grace. */
+let due: SaveKind | null = null;
+
+function saveDue(): void {
+  const { b } = session.board();
+  if (!due || b.raid || b.era.grace >= 0 || session.ended) return;
+  if (!saves.write(session, due)) say('say.notSaved', {}, true);
+  else if (due === 'dawn') say('say.savedDawn');
+  due = null;
+}
+
+/** The list of saves: over the title or over a run. */
+function showLoads(): void {
+  closeMenu();
+  if (started) hold();
+  const rows = saves.list().filter((k) => k.state !== 'empty');
+  byId('loadList').innerHTML = rows
+    .map((k) => {
+      const when = k.sky ? t('intro.goOnAbout', { day: k.sky.day, clock: clockText(k.sky.hour) }) : t(`loads.${k.state}`);
+      const button = k.file ? `<button class="go" data-load="${k.key}">${escape(t('loads.open'))}</button>` : k.state === 'closed' ? '' : `<button data-drop="${k.key}">${escape(t('loads.drop'))}</button>`;
+      return `<div class="save"><span>${escape(t(`loads.${k.kind}`))}</span><b>${escape(when)}</b>${button}</div>`;
+    })
+    .join('') || `<p>${escape(t('loads.none'))}</p>`;
+  byId('loads').hidden = false;
+}
+
+byId('loadList').addEventListener('click', (e) => {
+  const { load, drop } = (e.target as HTMLElement).closest<HTMLElement>('[data-load], [data-drop]')?.dataset ?? {};
+  if (drop) {
+    saves.remove(drop);
+    showLoads();
+  }
+  const kept = saves.list().find((k) => k.key === load);
+  if (!kept?.file) return;
+  sound.play('click');
+  byId('loads').hidden = true;
+  open();
+  begin(kept.file);
+});
 
 /** What to do once the player has agreed to lose the saved game. */
 let fresh: (() => void) | null = null;
 
 /** A new game takes the place of the saved one at its first save, so it asks once before it starts. */
 function askFirst(start: () => void): void {
-  const kept = loadRun();
-  if (!kept) return start();
-  const { sky } = new Session(kept);
+  const { sky } = saves.newest() ?? {};
+  if (!sky) return start();
   byId('freshAbout').textContent = t('fresh.about', { day: sky.day, clock: clockText(sky.hour) });
   fresh = start;
   byId('fresh').hidden = false;
@@ -124,10 +181,12 @@ let slot: SlotFile | null = null;
 function showTitle(): void {
   started = false;
   closeMenu();
-  slot = loadRun();
+  const kept = saves.newest();
+  slot = kept?.file ?? null;
   byId('goOn').hidden = slot === null;
-  if (slot) {
-    const { sky } = new Session(slot);
+  byId('introLoads').hidden = saves.list().every((k) => k.state === 'empty');
+  if (kept?.sky) {
+    const { sky } = kept;
     byId('goOnAbout').textContent = t('intro.goOnAbout', { day: sky.day, clock: clockText(sky.hour) });
   }
   byId('intro').hidden = false;
@@ -203,7 +262,12 @@ const pullLever = (): void => {
   session.send({ type: 'lever.set', down: !b.leverDown });
 };
 const togglePause = (): void => {
+  if (held) return;
   session.paused = !session.paused;
+};
+const setSpeed = (speed: number): void => {
+  session.speed = speed;
+  if (!held) session.paused = false;
 };
 
 on('start', () => startNew('beginning'));
@@ -219,10 +283,18 @@ on('goOn', () => {
   open();
   begin(slot);
 });
-on('saveNow', () => say(saveRun() ? 'say.saved' : 'say.notSaved'));
+on('saveNow', () => say(saves.write(session, 'own') ? 'say.saved' : 'say.notSaved'));
+on('openLoads', showLoads);
+on('introLoads', showLoads);
+on('loadsBack', () => {
+  byId('loads').hidden = true;
+  letGo();
+  if (!started) showTitle();
+});
+on('openTable', () => openTable(!hud.tableOpen));
 on('toTitle', () => {
   // Nothing is lost on the way to the title. A run that is over is not saved, so its last save stays.
-  saveRun();
+  saves.write(session, 'own');
   showTitle();
 });
 on('showGuide', () => {
@@ -274,8 +346,7 @@ on('post', () => session.send({ type: 'crew.stance', stance: 'post' }));
 byId('lever').addEventListener('click', pullLever);
 for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
   e.addEventListener('click', () => {
-    session.speed = Number(e.dataset.speed);
-    session.paused = false;
+    setSpeed(Number(e.dataset.speed));
     sound.play('click');
   });
 }
@@ -294,18 +365,22 @@ addEventListener('keydown', (e) => {
     case 'Digit2':
     case 'Digit3':
     case 'Digit4':
-      session.speed = SPEEDS[Number(e.code.slice(5)) - 1] ?? 1;
-      session.paused = false;
+      setSpeed(SPEEDS[Number(e.code.slice(5)) - 1] ?? 1);
       break;
     case 'KeyL':
       pullLever();
+      break;
+    case 'KeyT':
+      if (!session.playback) openTable(!hud.tableOpen);
       break;
     case 'KeyR':
       controls.turnCarried();
       break;
     case 'Escape':
-      if (!byId('menu').hidden) closeMenu();
-      else controls.drop();
+      if (!byId('loads').hidden) byId('loadsBack').click();
+      else if (!byId('menu').hidden) closeMenu();
+      else if (hud.tableOpen) openTable(false);
+      else if (!controls.drop()) hud.shut();
       break;
     default:
       return;
@@ -316,7 +391,7 @@ addEventListener('pointerup', () => (document.activeElement as HTMLElement | nul
 
 // ---- the mouse on the picture
 
-const press = { down: false, moved: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false };
+const press = { down: false, moved: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false, painting: false };
 
 function pixelRatio(): number {
   return canvas.width / Math.max(1, canvas.clientWidth);
@@ -339,7 +414,9 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.button !== 1) return;
   canvas.setPointerCapture(e.pointerId);
   const free = e.button === 0 && controls.tool.kind === 'hand' && !session.playback && !controls.otterAt(session, at.x, at.y);
-  Object.assign(press, { down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(session.board(), controls.hover) : null });
+  const painting = e.button === 0 && controls.tool.kind === 'crop' && !session.playback;
+  if (painting) controls.use(session, at.x, at.y);
+  Object.assign(press, { painting, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(session.board(), controls.hover) : null });
 });
 canvas.addEventListener('pointermove', (e) => {
   mouse.over = true;
@@ -351,18 +428,20 @@ canvas.addEventListener('pointermove', (e) => {
       press.dragging = true;
     }
   }
-  if (press.down && press.moved && !press.dragging) {
+  if (press.down && press.moved && !press.dragging && !press.painting) {
     const k = pixelRatio() / stage.camera.scale;
     stage.camera.x -= (e.clientX - mouse.x) * k;
     stage.camera.y -= (e.clientY - mouse.y) * k;
   }
+  const before = controls.hover;
   point(e);
+  if (press.down && press.painting && controls.hover !== before) controls.paint(session);
 });
 canvas.addEventListener('pointerup', (e) => {
   if (!press.down) return;
   press.down = false;
   const at = point(e);
-  if (session.playback || e.button !== 0) return;
+  if (session.playback || e.button !== 0 || press.painting) return;
   if (press.dragging) {
     controls.use(session, at.x, at.y);
     controls.reset();
@@ -409,11 +488,24 @@ document.addEventListener('visibilitychange', () => sound.sleep(document.hidden)
 /** What the run itself asks of the screen, beyond the picture. */
 function react(type: GameEvent['type'], survived: number): void {
   if (session.playback) return;
-  if (type === 'day.dawn') say(saveRun() ? 'say.savedDawn' : 'say.notSaved');
+  if (type === 'day.dawn') due = 'dawn';
+  if (type === 'era.warning') due = 'warning';
   if (type === 'era.light' && survived === 1) {
     hud.survived = true;
     session.paused = true;
   }
+}
+
+/** Frames in a row whose ticks took too long. */
+let slow = 0;
+/** Too much for this computer: one step of speed less, and a word about it. */
+function guard(ms: number): void {
+  slow = ms > SLOW_FRAME.ms && !session.paused ? slow + 1 : 0;
+  const lower = SPEEDS.filter((x) => x < session.speed).pop();
+  if (slow < SLOW_FRAME.frames || lower === undefined) return;
+  slow = 0;
+  session.speed = lower;
+  say('say.tooFast', { n: lower });
 }
 
 let last = performance.now();
@@ -423,15 +515,19 @@ function frame(now: number): void {
   last = now;
   fit();
   hud.fit();
+  const before = performance.now();
   const events = started ? session.frame(real) : [];
+  guard(performance.now() - before);
   stage.handle(events, session);
   for (const e of events) {
     if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
     if (e.type === 'raid.stuck') console.error(`raid ${e.raid} got stuck and was ended`, JSON.stringify(e.monsters));
+    if (!session.playback) notes.hear(e, session.board());
     react(e.type, e.type === 'era.light' ? e.survived : 0);
   }
-  const { b } = session.board();
-  stage.camera.keepNear(b.deck.x + b.deck.size / 2, b.deck.y + b.deck.size / 2, 26);
+  if (started && !session.playback) saveDue();
+  const { b, d } = session.board();
+  stage.camera.keepNear(d.box.x + d.box.w / 2, d.box.y + d.box.h / 2, 26);
   controls.follow(session.board());
   stage.update(session, real);
   stage.draw(session);

@@ -10,24 +10,35 @@ import { priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { readPower, turretDraw } from '../sim/battle/power';
 import { signalGain } from '../sim/battle/raid';
+import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
-import type { Controls } from './controls';
+import type { Controls, Tool } from './controls';
 import { lang, t } from './i18n';
-import { OTTER_SCARVES } from './looks';
+import { DRAWERS, OTTER_SCARVES } from './looks';
+import type { Chip, Notes } from './notes';
+import { foodClass, moodColor, productHtml, tableHtml } from './panels';
 import type { Session } from './session';
-import { adviceText, amounts, clockText, doing, escape, goodsText, graceText, otterHtml, panelHtml, spanText, swatch, tileHtml } from './words';
+import { amounts, escape, goodsText, swatch } from './bits';
+import { adviceText, clockText, doing, graceText, otterHtml, panelHtml, spanText, tileHtml } from './words';
 
-/** What the build panel offers: walls and doors, then things for the floor, then what goes on a wall. */
-function buildable(config: GameConfig): string[] {
-  const { structures, objects } = config.battle;
-  const mounts = (on: boolean): string[] => Object.keys(structures).filter((id) => (config.buildings[id]?.layer === 'mount') === on);
-  return [...mounts(false), ...Object.keys(objects).filter((id) => objects[id]?.buildable), ...mounts(true)];
+/** What the build panel offers, drawer by drawer. */
+function drawers(config: GameConfig): { id: string; things: string[] }[] {
+  const { structures, objects, day } = config.battle;
+  const all = [...Object.keys(structures), ...Object.keys(objects).filter((id) => objects[id]?.buildable), ...Object.keys(day.crops), 'module'];
+  const placed = DRAWERS.map(({ id, things }) => ({ id, things: things.filter((x) => all.includes(x)) }));
+  placed[placed.length - 1]?.things.push(...all.filter((x) => !DRAWERS.some((g) => g.things.includes(x))));
+  return placed;
+}
+
+/** What a thing on the build panel is called: a crop is a bed of earth there. */
+function nameOf(config: GameConfig, def: string): string {
+  return t(config.battle.day.crops[def] ? 'thing.crop' : `thing.${def}`);
 }
 
 /** The numbers that fixed texts mention. */
 export function numbers({ battle }: GameConfig): Record<string, number> {
-  const { era, fuel } = battle;
-  return { light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, perHour: fuel.perHour, fuel: fuelGoal(battle) * fuel.perHour };
+  const { era, fuel, day } = battle;
+  return { size: battle.deck.size, module: fuel.perModule, food: day.food.greenDays, light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, perHour: fuel.perHour, fuel: fuelGoal(battle) * fuel.perHour };
 }
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -59,12 +70,16 @@ const TOOLS = ['demolish', 'repair', 'repairAll'] as const;
 export interface HudActions {
   /** When the save this run can go back to was made; null = there is none. */
   lastSave(): Sky | null;
+  /** Moves the view to what an alarm is about. */
+  show(chip: Chip): void;
   load(): void;
   again(): void;
   same(): void;
   save(): void;
   goOn(): void;
   title(): void;
+  /** Opens or closes the table of work, which stops the clock while it is open. */
+  table(on: boolean): void;
 }
 
 export class Hud {
@@ -72,6 +87,12 @@ export class Hud {
   private readonly crew = byId('crew');
   private readonly tip = byId('tip');
   private workButtons = new Map<string, HTMLButtonElement>();
+  private tabs = new Map<string, HTMLButtonElement>();
+  /** The open drawer of the build panel, or ''. */
+  private drawer = '';
+  /** Where the mouse is on the panels. */
+  private at = { x: -1, y: -1 };
+  tableOpen = false;
   /** The build panel button under the mouse, for its explanation. */
   private explained = '';
   /** The element of the bars under the mouse that has an explanation. */
@@ -88,6 +109,7 @@ export class Hud {
 
   constructor(
     private readonly controls: Controls,
+    private readonly notes: Notes,
     private readonly actions: HudActions,
     private readonly clicked: () => void,
   ) {
@@ -95,23 +117,52 @@ export class Hud {
       this.resultHidden = false;
     });
     // These panels are written anew while the mouse button is down, so they act on the press itself.
-    for (const id of ['info', 'crew', 'eraBox', 'guide']) {
+    for (const id of ['info', 'crew', 'eraBox', 'guide', 'table', 'chips', 'bar']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-otter], [data-close], [data-move]');
-        if (!button || !this.current) return;
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-otter], [data-close], [data-move], [data-product], [data-chip]');
+        if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
+        const { send, otter, close, move, product, chip, back } = button.dataset;
+        if (e.button === 2) {
+          if (back) this.current.send(JSON.parse(back));
+          return back ? this.clicked() : undefined;
+        }
+        if (e.button !== 0) return;
         e.preventDefault();
-        const { send, otter, close, move } = button.dataset;
-        if (close === 'info') this.controls.inspected = this.controls.selected = -1;
+        if (close?.startsWith('note.')) this.notes.close(close.slice(5));
+        else if (chip) this.follow(this.current, chip);
+        else if (product) this.controls.look(product);
+        else if (close === 'info') this.controls.reset();
         else if (close === 'guide') this.guideOpen = false;
         else if (close === 'eraBox') this.eraOpen = false;
+        else if (close === 'table') this.actions.table(false);
         else if (move) this.controls.lift(this.current.board(), Number(move));
         else if (send) this.current.send(JSON.parse(send));
         else if (otter && !this.current.playback) return this.controls.choose(this.current, Number(otter));
         this.clicked();
       });
     }
+    byId('hud').addEventListener('contextmenu', (e) => e.preventDefault());
+    byId('hud').addEventListener('pointermove', (e) => (this.at = { x: e.clientX, y: e.clientY }));
     byId('hud').addEventListener('pointerover', (e) => (this.asked = (e.target as HTMLElement).closest<HTMLElement>('[data-ask]')));
     byId('hud').addEventListener('pointerleave', () => (this.asked = null));
+  }
+
+  /** A click on an alarm shows the place and opens what it is about. */
+  private follow(session: Session, id: string): void {
+    const chip = this.notes.chips(session, session.board()).find((c) => c.id === id);
+    if (!chip) return;
+    this.controls.reset();
+    if (chip.otter !== undefined) this.controls.selected = chip.otter;
+    else if (chip.tile !== undefined) this.controls.inspected = chip.tile;
+    else if (chip.product) this.controls.product = chip.product;
+    this.actions.show(chip);
+  }
+
+  /** Shuts the open drawer. False when there was none. */
+  shut(): boolean {
+    const open = this.drawer !== '';
+    this.drawer = '';
+    return open;
   }
 
   /** Panels keep their share of the screen on large windows. */
@@ -155,7 +206,14 @@ export class Hud {
     const { config } = session.sim;
     this.work.textContent = '';
     this.workButtons.clear();
-    const add = (id: string, label: string, icon: HTMLElement, act: () => void): void => {
+    this.tabs.clear();
+    this.drawer = '';
+    const shelf = document.createElement('div');
+    shelf.className = 'shelf';
+    const tabs = document.createElement('div');
+    tabs.className = 'tabs';
+    this.work.append(shelf, tabs);
+    const add = (into: HTMLElement, id: string, label: string, icon: HTMLElement, act: () => void): HTMLButtonElement => {
       const button = document.createElement('button');
       button.dataset.id = id;
       const name = document.createElement('span');
@@ -164,8 +222,9 @@ export class Hud {
       button.addEventListener('click', act);
       button.addEventListener('pointerenter', () => (this.explained = id));
       button.addEventListener('pointerleave', () => (this.explained = this.explained === id ? '' : this.explained));
-      this.work.append(button);
+      into.append(button);
       this.workButtons.set(id, button);
+      return button;
     };
     const sign = (text: string): HTMLElement => {
       const e = document.createElement('span');
@@ -173,25 +232,50 @@ export class Hud {
       e.textContent = text;
       return e;
     };
-    for (const def of buildable(config)) {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 80;
-      const object = config.battle.objects[def];
-      drawIcon(canvas, def, object?.w ?? 1, object?.h ?? 1);
-      add(def, t(`thing.${def}`), canvas, () => this.controls.take({ kind: 'build', def, turned: false }));
+    for (const { id, things } of drawers(config)) {
+      const tab = document.createElement('button');
+      tab.dataset.drawer = id;
+      tab.textContent = t(`drawer.${id}`);
+      tab.addEventListener('click', () => {
+        this.controls.reset();
+        this.drawer = this.drawer === id ? '' : id;
+        this.explained = '';
+        this.clicked();
+      });
+      tabs.append(tab);
+      this.tabs.set(id, tab);
+      for (const def of things) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 80;
+        const object = config.battle.objects[def];
+        drawIcon(canvas, def, object?.w ?? 1, object?.h ?? 1);
+        const tool: Tool = def === 'module' ? { kind: 'module' } : config.battle.day.crops[def] ? { kind: 'crop', def } : { kind: 'build', def, turned: false };
+        add(shelf, def, nameOf(config, def), canvas, () => this.controls.take(tool)).dataset.in = id;
+      }
     }
     const split = document.createElement('div');
     split.className = 'split';
-    this.work.append(split);
-    add('demolish', t('tool.demolish'), sign('✕'), () => this.controls.take({ kind: 'demolish' }));
-    add('repair', t('tool.repair'), sign('✚'), () => this.controls.take({ kind: 'repair' }));
-    add('repairAll', t('tool.repairAll'), sign('✚✚'), () => session.send({ type: 'repair.all' }));
+    tabs.append(split);
+    add(tabs, 'demolish', t('tool.demolish'), sign('✕'), () => this.controls.take({ kind: 'demolish' }));
+    add(tabs, 'repair', t('tool.repair'), sign('✚'), () => this.controls.take({ kind: 'repair' }));
+    add(tabs, 'repairAll', t('tool.repairAll'), sign('✚✚'), () => session.send({ type: 'repair.all' }));
     this.explained = '';
     fill(
       byId('goods'),
       Object.keys(config.battle.items)
-        .map((item) => `<span class="good" data-ask="item.${item}">${swatch(item)}<span class="label">${escape(t(`item.${item}`))}</span><b data-item="${item}"></b></span>`)
+        .filter((item) => !config.battle.day.items[item])
+        .map((item) => {
+          const opens = config.battle.day.targets[item] ? ` data-product="${item}"` : '';
+          return `<span class="good${opens ? ' opens' : ''}" data-ask="item.${item}"${opens}>${swatch(item)}<span class="label">${escape(t(`item.${item}`))}</span><b data-item="${item}"></b></span>`;
+        })
         .join(''),
+    );
+    fill(
+      byId('foods'),
+      `<span class="good opens" data-ask="food" data-product="${config.battle.day.food.plain}"><span class="label">${escape(t('food.title'))}</span><b id="foodDays"></b></span>${Object.keys(config.battle.items)
+        .filter((item) => config.battle.day.items[item])
+        .map((item) => `<span class="good opens" data-ask="item.${item}" data-product="${item}">${swatch(item)}<b data-item="${item}"></b></span>`)
+        .join('')}`,
     );
   }
 
@@ -210,6 +294,12 @@ export class Hud {
     this.barUpdate(session, board);
     this.eraUpdate(session, board, fuelPlan(board, session.sky));
     this.crewUpdate(session, board);
+    this.chipsUpdate(session, board, watching || over);
+    const table = byId('table');
+    show(table, this.tableOpen && !watching);
+    if (!table.hidden) fill(table, `<button class="close" data-close="table">✕</button>${tableHtml(board)}`);
+    flag(byId('openTable'), 'on', this.tableOpen);
+    show(byId('openTable'), !watching);
     this.guideUpdate(session, board, watching || over);
 
     // Between raids: work. During one: orders. Watching a record: neither.
@@ -261,7 +351,8 @@ export class Hud {
     const { inspected, selected } = this.controls;
     const otter = b.otters.find((o) => o.id === selected);
     let html = '';
-    if (!watching && otter) html = otterHtml(session, board, otter);
+    if (!watching && this.controls.product) html = productHtml(board, this.controls.product);
+    else if (!watching && otter) html = otterHtml(session, board, otter);
     else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null);
     show(info, html !== '');
     if (html !== '') fill(info, `<button class="close" data-close="info">✕</button>${html}`);
@@ -278,12 +369,14 @@ export class Hud {
     put(byId('day'), t('bar.day', { n: sky.day }));
     put(byId('clock'), clockText(sky.hour));
     put(byId('skyName'), t(sky.dark ? 'bar.dark' : sky.hour >= cfg.time.wake && sky.hour < cfg.time.bed - 2 ? 'bar.daylight' : 'bar.night'));
-    for (const e of byId('goods').querySelectorAll<HTMLElement>('[data-item]')) put(e, String(total(b, e.dataset.item ?? '')));
+    put(byId('foodDays'), t('food.short', { n: Math.floor(foodDays(board)) }));
+    byId('foodDays').className = foodClass(board);
+    for (const e of document.querySelectorAll<HTMLElement>('#bar [data-item]')) put(e, String(total(b, e.dataset.item ?? '')));
     put(byId('signal'), String(Math.round(b.signal)));
 
     const { output, standby } = readPower(session.world.state, session.sim.config);
     const home = homePower(board);
-    const drawn = home.engine + Math.min(home.demand, Math.max(0, output - home.engine));
+    const drawn = home.engine + home.cooling + Math.min(home.demand, Math.max(0, output - home.engine - home.cooling));
     put(byId('powerName'), t(b.leverDown ? 'bar.standby' : 'bar.power'));
     put(byId('power'), `${b.leverDown ? standby : drawn} / ${output}`);
     flag(byId('powerBox'), 'on', b.leverDown);
@@ -298,6 +391,21 @@ export class Hud {
     byId('pause').title = t(session.paused ? 'bar.resume' : 'bar.pause');
     put(byId('pause'), session.paused ? '▶' : '❚❚');
     for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) flag(e, 'on', Number(e.dataset.speed) === session.speed && !session.paused);
+  }
+
+  // ---- alarms
+
+  private chipsUpdate(session: Session, board: Board, off: boolean): void {
+    const chips = off ? [] : this.notes.chips(session, board);
+    fill(
+      byId('chips'),
+      chips
+        .map((c) => {
+          const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined;
+          return `<span class="chip ${c.colour}"${opens ? ` data-chip="${c.id}"` : ''}>${escape(c.text)}${c.closable ? `<button data-close="note.${c.id}">✕</button>` : ''}</span>`;
+        })
+        .join(''),
+    );
   }
 
   // ---- the dark era
@@ -371,6 +479,7 @@ export class Hud {
       ['guide.ore', later((b.dug.ore ?? 0) > 0 || b.objects.some((o) => o.makes === 'ore'))],
       ['guide.smelter', later(count('smelter') > 0)],
       ['guide.turret', later(Object.keys(map.mount).length >= start.turrets.length + 2)],
+      ['guide.food', later(Object.keys(b.crops).length > start.crops.length)],
       ['guide.rack', later(b.objects.filter((o) => objectDef(cfg, o).rackVolume > 0).length > start.objects.filter((o) => (cfg.objects[o.def]?.rackVolume ?? 0) > 0).length)],
       ['guide.shale', later(b.era.dark || store + elsewhere >= fuelGoal(cfg))],
       ['guide.leave', later(b.era.dark && b.travel.phase === 'moving')],
@@ -417,8 +526,13 @@ export class Hud {
     const { tool } = this.controls;
     // With the lever up in a raid, otters in work clothes still repair, and do nothing else.
     flag(this.work, 'mending', b.raid !== null);
+    for (const [id, tab] of this.tabs) {
+      show(tab, b.raid === null);
+      flag(tab, 'on', this.drawer === id);
+    }
+    show(this.work.querySelector('.shelf') as HTMLElement, b.raid === null && this.drawer !== '');
     for (const [id, button] of this.workButtons) {
-      show(button, b.raid === null || id === 'repair' || id === 'repairAll');
+      show(button, button.dataset.in ? this.drawer === button.dataset.in : b.raid === null || id !== 'demolish');
       let cost: Goods = {};
       let on = tool.kind === id;
       let usable = !b.leverDown;
@@ -426,8 +540,12 @@ export class Hud {
         cost = this.wreckCost(board);
         usable = usable && anyBroken(board);
       } else if (!(TOOLS as readonly string[]).includes(id)) {
-        cost = priceOf(board, id);
-        on = tool.kind === 'build' && tool.def === id;
+        cost = id === 'module' ? board.cfg.day.module.cost : priceOf(board, id);
+        on = (tool.kind === 'build' || tool.kind === 'crop') && tool.def === id;
+        if (id === 'module') {
+          on = tool.kind === 'module';
+          usable = usable && 1 + b.joined.length < board.cfg.day.module.most;
+        }
       }
       const open = id === 'repairAll' ? openRepairs(board).length : 0;
       fill(button.querySelector('em') as HTMLElement, `${open > 0 ? `${escape(t('tool.openRepairs', { n: open }))} ` : ''}${amounts(cost)}`);
@@ -453,9 +571,16 @@ export class Hud {
       }
       case 'demolish':
         return t('about.demolish', { share: Math.round(cfg.work.demolishRefund * 100), rubble: Math.round(cfg.work.rubbleRefund * 100) });
+      case 'module': {
+        const { store } = readFuel(board);
+        const rate = cfg.fuel.perHour + cfg.fuel.perModule * board.b.joined.length;
+        return t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
+      }
       default: {
+        const crop = cfg.day.crops[id];
+        if (crop) return t('about.crop', { item: t(`item.${crop.item}`), hours: crop.hours, n: crop.yield });
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { n: device?.perHour ?? cfg.objects[id]?.rackVolume ?? 0, draw: device?.draw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { n: device?.perHour ?? cfg.objects[id]?.rackVolume ?? 0, draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         return this.poor(board, priceOf(board, id)) ? `${text} ${t('about.poor')}` : text;
       }
     }
@@ -470,7 +595,7 @@ export class Hud {
       const color = share > 0.5 ? 'var(--green)' : share > 0.25 ? '#ffd23e' : 'var(--red)';
       const arm = session.playback ? '' : `<button class="arm${o.armed ? ' on' : ''}" title="${escape(t('otter.armAbout'))}" data-send='${JSON.stringify({ type: 'otter.arm', otter: o.id, on: !o.armed })}'>${escape(t('otter.arm'))}</button>`;
       return `<div class="card${this.controls.selected === o.id ? ' picked' : ''}${o.down ? ' down' : ''}" data-otter="${o.id}" title="${escape(t('otter.select'))}">
-        <i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i><b>${escape(t(o.name))}</b>${arm}
+        <i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i><b>${escape(t(o.name))}<em class="mood" style="color:${moodColor(board, o.mood)}">${Math.round(o.mood)}</em></b>${arm}
         <span>${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</span>
         <div class="hp"><u style="width:${Math.round(share * 100)}%;background:${color}"></u></div></div>`;
     });
@@ -480,6 +605,8 @@ export class Hud {
   // ---- the note at the mouse
 
   private tipUpdate(session: Session, board: Board, mouse: { x: number; y: number; over: boolean }): void {
+    // A panel that was written anew under a resting mouse keeps its explanation.
+    if (this.asked && !this.asked.isConnected) this.asked = document.elementFromPoint(this.at.x, this.at.y)?.closest<HTMLElement>('[data-ask]') ?? null;
     let html = '';
     let above: DOMRect | undefined;
     if (this.explained !== '' && !this.work.hidden) {
@@ -512,6 +639,7 @@ export class Hud {
     const { b, cfg } = board;
     const { raids, power } = cfg;
     if (what.startsWith('item.')) return `<b>${escape(t(what))}</b>${escape(t(`${what}.about`, numbers(board.config)))}`;
+    if (what.startsWith('about.')) return escape(this.about(board, what.slice(6)));
     if (what === 'signal') {
       const log = [...b.signalLog.slice(-9), Math.round(b.signal)];
       const most = Math.max(...log, 1);
@@ -522,10 +650,16 @@ export class Hud {
     }
     if (what === 'power') {
       if (b.leverDown) return escape(t('bar.powerCombat', { share: Math.round(power.standbyShare * 100) }));
-      const { engine, demand, share } = homePower(board);
-      return `<b>${escape(t('bar.power'))}</b>${escape(t('bar.powerHome', { engine, demand }))}${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.round(share * 100) }))}</div>` : ''}`;
+      const { engine, cooling, demand, share } = homePower(board);
+      return `<b>${escape(t('bar.power'))}</b>${escape(t('bar.powerHome', { engine, cooling, demand }))}${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.round(share * 100) }))}</div>` : ''}`;
     }
-    return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${what}`));
+    if (what === 'food') {
+      const { days, missing } = foodGap(board, session.sky);
+      return `<b>${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>${escape(t(missing > 0 ? 'food.gap' : 'food.lasts', { days: days.toFixed(1), n: missing.toFixed(1) }))}`;
+    }
+    const { day } = cfg;
+    const values = { times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: String(day.overwork.bed).padStart(2, '0'), wake: String(day.overwork.wake).padStart(2, '0'), gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
+    return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${what}`, values));
   }
 
   private previewHtml(session: Session, board: Board): string | null {
@@ -534,6 +668,7 @@ export class Hud {
     if (!preview) return null;
     const standby = tool.kind === 'build' && board.cfg.weapons[preview.def] ? `<div>${escape(this.standbyWith(session, board, preview.def))}</div>` : '';
     const def = board.cfg.objects[preview.def];
+    if (tool.kind === 'module') return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : escape(this.about(board, 'module')));
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
     return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : '') + standby + turns;
   }

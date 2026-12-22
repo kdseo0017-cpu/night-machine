@@ -1,9 +1,8 @@
 /** What the panels say about a thing, an otter or a time: pure functions from the state to text and HTML. */
-import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { calendarTick, dutyOf } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
-import { deviceStatus, hasFuel, readFuel, trayVolume } from '../sim/battle/devices';
+import { deviceStatus, hasFuel, homePower, inputOf, readFuel, trayVolume } from '../sim/battle/devices';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { kindsIn, lacking, missing, rackAt, rackGroup, volumeOf } from '../sim/battle/goods';
 import { commandable } from '../sim/battle/commands';
@@ -11,37 +10,12 @@ import { jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
 import { demolishTarget, jobTiles } from '../sim/battle/placement';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
-import type { GameCommand } from '../sim/types';
 import type { Controls } from './controls';
 import { t } from './i18n';
 import { itemLook } from './looks';
+import { cropHtml, freshText, needsHtml, roomHtml, targetHtml } from './panels';
+import { escape, goodsText, meter, sender, swatch } from './bits';
 import type { Session } from './session';
-
-export function escape(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
-/** A small square in the colour of an item. */
-export function swatch(item: string): string {
-  const { face, light, dark } = itemLook(item);
-  return `<i class="swatch" style="background:${face};border-color:${light} ${dark} ${dark} ${light}"></i>`;
-}
-
-/** Goods as pictures and numbers, for buttons. */
-export function amounts(goods: Goods): string {
-  return Object.entries(goods)
-    .filter(([, n]) => n > 0)
-    .map(([item, n]) => `${swatch(item)}${n}`)
-    .join(' ');
-}
-
-/** Goods in words: "steel 20, stone 5". */
-export function goodsText(goods: Goods | undefined): string {
-  return Object.entries(goods ?? {})
-    .filter(([, n]) => n > 0)
-    .map(([item, n]) => `${t(`item.${item}`)} ${n}`)
-    .join(', ');
-}
 
 export function clockText(hour: number): string {
   // In steps of ten minutes, so that it does not flicker at high speed.
@@ -64,7 +38,13 @@ export function doing(session: Session, board: Board, o: Otter): string {
   const ordered = (): string => t(o.y * board.d.width + o.x === o.order ? 'otter.ordered' : 'otter.walk');
   if (o.down) return t('otter.down');
   if (o.swapping > 0) return t('otter.swap');
-  if (o.asleep) return t('otter.sleep');
+  if (o.asleep) return t(o.activity === 'cure' ? 'otter.cure' : 'otter.sleep');
+  if (o.care) {
+    const patient = b.otters.find((x) => x.id === o.care?.patient);
+    return t(`otter.care.${o.care.kind}`, { name: t(patient?.name ?? '') });
+  }
+  if (o.meal) return t(o.meal.left > 0 ? 'otter.eat' : 'otter.toMeal', { item: t(`item.${o.meal.item}`) });
+  if (o.bed >= 0) return t('otter.toBed');
   if (o.outfit === 'gear') {
     if (o.order >= 0) return ordered();
     return t(!b.leverDown ? 'otter.guard' : b.stance === 'inside' ? 'otter.shelter' : 'otter.fight');
@@ -82,12 +62,14 @@ export function doing(session: Session, board: Board, o: Otter): string {
   }
   if (o.device >= 0) {
     const at = b.objects.find((x) => x.id === o.device);
-    return t('otter.dig', { item: t(`item.${at?.makes ?? ''}`) });
+    const column = at && objectDef(board.cfg, at).device?.column;
+    return t(column === 'cooking' ? 'otter.cook' : column === 'crafting' ? 'otter.craft' : 'otter.dig', { item: t(`item.${at?.makes ?? ''}`) });
   }
+  if (o.plot >= 0) return t(b.crops[String(o.plot)]?.sown ? 'otter.harvest' : 'otter.sow');
   if (o.carry) return t('otter.haul', { item: t(`item.${o.carry.item}`) });
   if (o.order >= 0) return ordered();
   const duty = dutyOf(board.config, calendarTick(b, session.world.clock), o);
-  if (duty === 'work') return t('otter.nothing');
+  if (duty === 'work') return t(o.activity === 'cure' ? 'otter.idle' : 'otter.nothing');
   return t(duty === 'sleep' ? 'otter.toBed' : 'otter.idle');
 }
 
@@ -152,8 +134,12 @@ function whyOff(session: Session, board: Board, def: string): string {
 function deviceLine(board: Board, o: DeckObject): string {
   const status = deviceStatus(board, o);
   const { device } = objectDef(board.cfg, o);
-  const values = { item: t(`item.${device?.takes?.item ?? o.makes}`), n: o.limit };
-  return `<div class="${status === 'working' ? 'fine' : 'bad'}">${escape(t(`device.${status}`, values))}</div>`;
+  const makes = o.makes || (device?.makes[0] ?? '');
+  const input = device && inputOf(device, makes);
+  const target = device?.stockLimit === null && status === 'enough';
+  const values = { item: t(`item.${input?.item ?? makes}`), n: target ? (board.b.targets[makes]?.amount ?? 0) : o.limit };
+  const kind = status === 'working' ? 'fine' : status === 'enough' ? 'dim' : 'bad';
+  return `<div class="${kind}">${escape(t(target ? 'device.target' : `device.${status}`, values))}</div>`;
 }
 
 /** The note about the tile under the mouse. */
@@ -161,13 +147,13 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   const { hover, tool } = controls;
   if (hover < 0 || session.playback) return '';
   const { b, cfg, d, map } = board;
-  if (d.deck[hover] !== 1) return tool.kind === 'hand' ? '' : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
+  const plan = controls.planAt(board, hover);
+  if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? '' : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
   const chosen = b.otters.find((o) => o.id === controls.selected);
   if (chosen && commandable(board, chosen)) {
     const problem = controls.sendProblem(board);
     return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : escape(t('otter.sendTo', { name: t(chosen.name) }));
   }
-  const plan = controls.planAt(board, hover);
   if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b>${planText(board, plan)}<span class="dim">${escape(t('plan.cancel'))}</span>`;
   const key = String(hover);
   const mount = map.mount[key];
@@ -175,7 +161,12 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   const object = b.objects.find((o) => o.id === d.objectOn[hover]);
   const names = [mount?.def, object?.def, base?.def].filter((x): x is string => x !== undefined).map((x) => t(`thing.${x}`));
   const goods = goodsText(b.stock[key]);
-  if (names.length === 0) return goods ? `<b>${escape(t('thing.floor'))}</b>${escape(goods)}` : '';
+  const crop = b.crops[key];
+  if (names.length === 0) {
+    const grown = cfg.day.crops[crop?.def ?? ''];
+    const about = crop && grown ? `<b>${escape(t('thing.crop'))}</b><div>${escape(!crop.sown ? t('crop.bare') : crop.grown >= grown.hours ? t('crop.ripe', { n: grown.yield }) : t('crop.grows', { n: Math.ceil(grown.hours - crop.grown) }))}</div>` : '';
+    return about + (goods ? `<b>${escape(t('thing.floor'))}</b>${escape(goods)}` : '');
+  }
   const hp = base && !base.wrecked ? (cfg.structures[base.def]?.hp ?? 0) : 0;
   const lines: string[] = [];
   if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked', { cost: '' }).trim())}</div>`);
@@ -187,19 +178,15 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   return `<b>${escape(names.join(' · '))}</b>${lines.join('')}`;
 }
 
-function sender(command: GameCommand, text: string, on = false): string {
-  return `<button class="${on ? 'on' : ''}" data-send="${escape(JSON.stringify(command))}">${text}</button>`;
-}
-
 /** Steps for how much stone is enough. */
 const LIMITS = [50, 100, 200, 300, 500];
 
 /** The panel about an otter: what it does, how it is, what it wears, and its call to arms. */
 export function otterHtml(session: Session, board: Board, o: Otter): string {
-  const arm = o.down ? '' : `<div class="row">${sender({ type: 'otter.arm', otter: o.id, on: !o.armed }, escape(t('otter.arm')), o.armed)}</div>`;
-  const hint = o.down ? '' : `<p>${escape(t(commandable(board, o) ? 'otter.clickTile' : 'otter.armFirst'))}</p>`;
-  return `<b class="title">${escape(t(o.name))}</b><div>${escape(doing(session, board, o))}</div>${meter(t('otter.health'), o.down ? 0 : Math.ceil(o.hp), board.cfg.otter.hp, '#5dff9a')}
-    <div>${escape(t(`otter.outfit.${o.outfit}`))}</div>${hint}${arm}`;
+  const arm = o.down ? '' : `<div class="row do">${sender({ type: 'otter.arm', otter: o.id, on: !o.armed }, escape(t('otter.arm')), o.armed, { ask: 'arm' })}</div>`;
+  const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
+  return `<b class="title">${escape(t(o.name))}</b><div>${escape(doing(session, board, o))}</div>${o.hp < board.cfg.otter.hp ? meter(t('otter.health'), Math.max(0, Math.ceil(o.hp)), board.cfg.otter.hp, '#5dff9a') : ''}
+    ${needsHtml(session, board, o)}${hint}${arm}`;
 }
 
 /** What can be done with the thing on a tile: move it, take it down, repair it, or call off what is planned for it. */
@@ -238,17 +225,29 @@ function thingHtml(session: Session, board: Board, tile: number): string {
   if (o) {
     const def = objectDef(cfg, o);
     const { device } = def;
-    const parts = [title(o.def), `<p>${escape(t(`about.${o.def}`, { n: device?.perHour ?? def.rackVolume, draw: device?.draw ?? 0, per: device?.takes?.per ?? 0, hours: Math.round(cfg.fuel.capacity / cfg.fuel.perHour) }))}</p>`];
+    const per = device?.takes?.per ?? 0;
+    const values = { n: device?.perHour ?? def.rackVolume, draw: device?.draw ?? def.coolDraw, per, hours: Math.round(cfg.fuel.capacity / cfg.fuel.perHour) };
+    // A machine has much to set, so what it is for stands under the mouse on its name.
+    const parts = device ? [`<b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>`] : [title(o.def), `<p>${escape(t(`about.${o.def}`, values))}</p>`];
     if (device) {
-      parts.push(deviceLine(board, o));
-      if (device.makes.length > 1) {
+      const power = device.draw > 0 ? sender({ type: 'device.power', object: o.id, on: !o.on }, escape(t(o.on ? 'device.turnOff' : 'device.turnOn')), !o.on) : '';
+      parts.push(`<div class="state">${deviceLine(board, o)}${power}</div>`);
+      if (device.makes.length > 1 && !device.recipes) {
         parts.push(`<div class="label">${escape(t('device.makes'))}</div><div class="row">${device.makes.map((item) => sender({ type: 'device.make', object: o.id, item }, `${swatch(item)}${escape(t(`item.${item}`))}`, o.makes === item)).join('')}</div>`);
       }
-      if (device.takes) parts.push(meter(t('device.input', { item: t(`item.${device.takes.item}`) }), o.holds[device.takes.item] ?? 0, device.takes.room, itemLook(device.takes.item).face));
-      parts.push(meter(t('device.tray', { item: t(`item.${o.makes}`) }), trayVolume(cfg, device, o), device.outVolume, itemLook(o.makes).face));
+      if (device.takes && !device.recipes) parts.push(meter(t('device.input', { item: t(`item.${device.takes.item}`) }), o.holds[device.takes.item] ?? 0, device.takes.room, itemLook(device.takes.item).face));
+      if (!device.recipes) parts.push(meter(t('device.tray', { item: t(`item.${o.makes}`) }), trayVolume(cfg, device, o), device.outVolume, itemLook(o.makes).face));
+      for (const item of device.makes) parts.push(targetHtml(board, item));
       if (o.limit >= 0) {
         parts.push(`<div class="label">${escape(t('device.limit', { item: t(`item.${o.makes}`) }))}</div><div class="row">${LIMITS.map((n) => sender({ type: 'device.limit', object: o.id, amount: n }, String(n), o.limit === n)).join('')}</div>`);
       }
+    }
+    if (def.coolDraw > 0) {
+      const cooled = homePower(board).cooled.has(o.id);
+      const left = o.cold * cfg.day.freezer.warmHours;
+      const fresh = freshText(board, tile);
+      parts.push(`<div class="${cooled ? 'fine' : 'bad'}">${escape(cooled ? t('freezer.cold') : o.cold > 0 ? t('freezer.left', { n: left.toFixed(1) }) : t('freezer.warm'))}</div>`);
+      if (o.cold === 0 && fresh) parts.push(`<div class="dim">${escape(t('rack.fresh', { goods: fresh }))}</div>`);
     }
     if (def.rackVolume > 0 && rackAt(board, tile)) {
       const goods = b.stock[key];
@@ -268,15 +267,16 @@ function thingHtml(session: Session, board: Board, tile: number): string {
     }
     return parts.join('');
   }
-  if (!base) return '';
+  if (!base) {
+    const goods = goodsText(b.stock[key]);
+    const fresh = freshText(board, tile);
+    const lying = goods ? `<div class="label">${escape(t('thing.floor'))}</div><div>${escape(goods)}</div>${fresh ? `<div class="dim">${escape(t('rack.fresh', { goods: fresh }))}</div>` : ''}` : '';
+    return (cropHtml(board, tile) || roomHtml(board, tile)) + lying;
+  }
   const hp = cfg.structures[base.def]?.hp ?? 0;
   const parts = [title(base.def)];
   if (base.wrecked) parts.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
   else parts.push(`<p>${escape(t(`about.${base.def}`))}</p>`, meter(t('thing.health'), Math.ceil(hp - (b.damage[key] ?? 0)), hp, '#5dff9a'));
   if (base.door && !base.wrecked) parts.push(`<div class="row">${sender({ type: 'door.lock', tile, locked: !base.door.locked }, escape(t(base.door.locked ? 'door.unlock' : 'door.lock')), base.door.locked)}</div>`);
   return parts.join('');
-}
-
-function meter(name: string, is: number, most: number, color: string): string {
-  return `<div class="meter"><span>${escape(name)}</span><em>${is} / ${most}</em><div><u style="width:${Math.min(100, Math.round((100 * is) / most))}%;background:${color}"></u></div></div>`;
 }

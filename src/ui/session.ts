@@ -22,6 +22,8 @@ export interface SlotFile {
   format: 'night-machine-slot';
   world: string;
   log: CommandLog;
+  /** Grows with every save: tells the newest from the oldest. */
+  number: number;
 }
 
 /** A fresh run. */
@@ -52,10 +54,10 @@ interface Track extends Spot {
 
 /**
  * At these moments a faster speed drops to 1x, and nothing brings it back (docs/design/raids-screen.md, 1.6): the alarm,
- * its first strike, the warning before the dark, every start of the grace, fuel that will not last, the light and the
+ * its first strike, food that will not last until the light, the warning before the dark, every start of the grace, fuel that will not last, the light and the
  * notice of it.
  */
-const SLOWS: ReadonlySet<GameEvent['type']> = new Set(['raid.alarm', 'raid.contact', 'era.warning', 'era.grace', 'era.short', 'era.lightSoon', 'era.light']);
+const SLOWS: ReadonlySet<GameEvent['type']> = new Set(['raid.alarm', 'raid.contact', 'food.short', 'era.warning', 'era.grace', 'era.short', 'era.lightSoon', 'era.light']);
 
 /** Longest stretch of real time one frame may catch up on. */
 const MAX_FRAME = 0.1;
@@ -96,8 +98,8 @@ export class Session {
   }
 
   /** What the save slot keeps. */
-  slot(): SlotFile {
-    return { format: 'night-machine-slot', world: saveWorld(this.world), log: structuredClone(this.recorder.log) };
+  slot(number = 0): SlotFile {
+    return { format: 'night-machine-slot', number, world: saveWorld(this.world), log: structuredClone(this.recorder.log) };
   }
 
   /**
@@ -254,7 +256,7 @@ export function parseSlot(text: string | null): SlotFile | null {
     const log = readRecord(data.log);
     if (!log) return null;
     const { endHash: _, ...rest } = log;
-    const slot: SlotFile = { format: data.format, world: data.world, log: rest };
+    const slot: SlotFile = { format: data.format, number: typeof data.number === 'number' ? data.number : 0, world: data.world, log: rest };
     // It must open: a slot that is damaged is no slot.
     new Session(slot).board();
     return slot;

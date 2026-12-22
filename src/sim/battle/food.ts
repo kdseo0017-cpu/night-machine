@@ -236,6 +236,10 @@ function dishes(g: Board): string[] {
   return Object.values(g.cfg.objects).find((def) => def.device?.recipes)?.device?.makes ?? [];
 }
 
+export function isDish(g: Board, item: string): boolean {
+  return dishes(g).includes(item);
+}
+
 /** While food is short only the plain dish is made, until there is as much of all dishes together as is wanted. */
 export function plainOnly(g: Board): boolean {
   return foodDays(g) < g.cfg.day.food.shortDays;

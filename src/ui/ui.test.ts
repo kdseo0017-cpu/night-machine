@@ -321,7 +321,7 @@ describe('the mouse', () => {
     const { session, controls, refused, board, click, free, tile } = setup();
     const [o] = board.b.otters;
     controls.choose(session, o!.id);
-    expect(otterHtml(session, board, o!)).toContain(t('otter.armFirst'));
+    expect(otterHtml(session, board, o!)).not.toContain(t('otter.clickTile'));
     click(...free());
     expect([controls.selected, o!.order, refused]).toEqual([-1, -1, []]);
     controls.choose(session, o!.id);

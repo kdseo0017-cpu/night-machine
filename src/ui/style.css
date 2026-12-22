@@ -239,3 +239,78 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 @media (max-width: 1120px) {
   #work button { width: 66px; }
 }
+
+/* ---- the otters' day */
+.opens { cursor: pointer; border-radius: 5px; padding: 3px 5px; }
+.opens:hover { background: var(--over); }
+#foods { gap: 3px; }
+#foods .good b { min-width: 0; }
+.warn { color: #ffd23e; }
+#chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 620px; pointer-events: none !important; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 12px; font-size: 13px; background: #2b2f34; border: 1px solid #59616b; pointer-events: auto; }
+.chip[data-chip] { cursor: pointer; }
+.chip.red { background: #5e1d16; border-color: var(--red); color: #ffe3de; }
+.chip.pale { background: #4a2a26; border-color: #e58d80; color: #ffd6cf; }
+.chip.yellow { background: #423716; border-color: #d9b13b; color: #ffeab0; }
+.chip.green { background: #17382a; border-color: #46a878; color: #c9f5dd; }
+.chip button { padding: 0 3px; font-size: 11px; line-height: 16px; background: transparent; border: 0; color: inherit; }
+#crew .mood { font-style: normal; font-size: 12.5px; margin-left: 7px; font-variant-numeric: tabular-nums; }
+#openTable { width: 100%; background: var(--panel); }
+#openTable.on { background: #3a2c1b; }
+
+#info { width: 262px; overflow-y: auto; scrollbar-width: thin; }
+.why { font-size: 12.5px; }
+.why td { padding: 1px 6px 1px 0; border: 0; text-align: left; white-space: normal; }
+.why td:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
+.why .bad, .why .fine { width: 30px; font-variant-numeric: tabular-nums; }
+.choice { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 6px; }
+.choice .row { gap: 4px; }
+.target { display: grid; gap: 5px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px; background: #171c21; }
+.target .keep { display: flex; align-items: baseline; justify-content: space-between; }
+#info .target p { font-size: 12.5px; }
+
+#table { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); padding: 16px 20px; z-index: 7; background: rgba(15, 19, 24, 0.98); display: grid; gap: 10px; }
+#table .title { font-size: 18px; }
+#table p { margin: 0; color: var(--soft); font-size: 13px; max-width: 700px; }
+.jobs th, .jobs td { padding: 4px 5px; text-align: center; border-bottom: 1px solid #232b33; }
+.jobs th:first-child, .jobs td:first-child { padding-right: 14px; }
+.jobs button { min-width: 44px; padding: 7px 8px; }
+.jobs .who i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.mark button, b.mark { font-size: 17px; line-height: 1.2; }
+.mark.first button, b.mark.first { color: #ffc845; }
+.mark.normal button, b.mark.normal { color: #dfe8ed; }
+.mark.helping button, b.mark.helping { color: #7f8d97; }
+.mark.never button, b.mark.never { color: #a04b42; }
+.legend { display: flex; gap: 18px; color: var(--soft); font-size: 13px; }
+.legend b { margin-right: 6px; }
+
+#work { display: grid; gap: 6px; }
+#work .shelf, #work .tabs { display: flex; justify-content: center; gap: 5px; }
+#work .tabs > button { width: auto; height: 38px; min-width: 62px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }
+#work .tabs > button .sign { font-size: 15px; line-height: 1; }
+#work .tabs > button em { min-height: 0; }
+#work .tabs > button em:empty { display: none; }
+
+#loadList { display: grid; gap: 7px; margin-top: 14px; min-width: 430px; }
+.save { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 14px; padding: 8px 12px; background: #1c2329; border-radius: 8px; }
+.save span { color: var(--soft); }
+.save .go { padding: 7px 16px; }
+
+#bar .read { padding-right: 6px; white-space: nowrap; }
+#info { gap: 6px; max-height: calc(100% - 400px); }
+#info .needs { display: grid; gap: 6px; }
+#info .needs .meter { grid-template-columns: 62px 1fr auto; align-items: center; }
+#info .needs .meter > div { grid-column: 2; grid-row: 1; }
+#info .needs .meter > em { grid-column: 3; min-width: 32px; text-align: right; }
+.choice .row button, #info .row button { padding: 3px 4px; }
+.target { padding: 6px 8px; }
+.target .steps { display: grid; grid-template-columns: repeat(2, auto) 1fr repeat(2, auto) auto; gap: 4px; align-items: center; }
+.target .steps b { font-size: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.target .steps button { padding: 3px 7px; }
+@media (max-width: 1500px) {
+  #goods { gap: 4px; }
+  #goods .label { display: none; }
+}
+.state { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.state button { padding: 3px 10px; }
+#info > * { min-width: 0; }

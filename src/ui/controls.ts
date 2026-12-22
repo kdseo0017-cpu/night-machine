@@ -4,9 +4,10 @@
  */
 import type { Board } from '../sim/battle/battle';
 import { commandable, maySend } from '../sim/battle/commands';
-import { footprint, objectDef } from '../sim/battle/derive';
+import { footprint, objectDef, roomAt } from '../sim/battle/derive';
 import { needsRepair } from '../sim/battle/jobs';
-import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem } from '../sim/battle/placement';
+import { moduleProblem } from '../sim/battle/modules';
+import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem } from '../sim/battle/placement';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
 import type { Session } from './session';
@@ -16,6 +17,10 @@ export type Tool =
   | { kind: 'build'; def: string; turned: boolean }
   | { kind: 'demolish' }
   | { kind: 'repair' }
+  /** Marking floor for a crop, tile by tile. */
+  | { kind: 'crop'; def: string }
+  /** Choosing where the next module goes. */
+  | { kind: 'module' }
   /** Carrying a turret (`from` = its tile) or furniture (`from` = its id) to a new place. */
   | { kind: 'carry'; what: 'mount' | 'object'; from: number; def: string; turned: boolean };
 
@@ -38,31 +43,43 @@ export class Controls {
   selected = -1;
   /** Tile of the thing whose panel is open, or -1. A turret or a firing step also shows its field of fire. */
   inspected = -1;
+  /** The product whose number at the top was clicked, or ''. */
+  product = '';
 
   constructor(
     private readonly refuse: (reason: string) => void,
     private readonly clicked: () => void,
   ) {}
 
-  reset(): void {
-    this.tool = HAND;
+  /** Closes every panel. */
+  private close(): void {
     this.selected = -1;
     this.inspected = -1;
+    this.product = '';
+  }
+
+  reset(): void {
+    this.tool = HAND;
+    this.close();
+  }
+
+  /** Opens the panel of a product, or closes it. */
+  look(product: string): void {
+    const same = this.product === product;
+    this.reset();
+    if (!same) this.product = product;
   }
 
   take(tool: Tool): void {
     const same = this.tool.kind === tool.kind && (tool.kind !== 'build' || (this.tool.kind === 'build' && this.tool.def === tool.def));
     this.tool = same ? HAND : tool;
-    this.selected = -1;
-    this.inspected = -1;
+    this.close();
   }
 
   /** Puts away whatever is in hand. False when there was nothing. */
   drop(): boolean {
-    if (this.tool.kind === 'hand' && this.selected < 0 && this.inspected < 0) return false;
-    this.tool = HAND;
-    this.selected = -1;
-    this.inspected = -1;
+    if (this.tool.kind === 'hand' && this.selected < 0 && this.inspected < 0 && this.product === '') return false;
+    this.reset();
     return true;
   }
 
@@ -150,12 +167,36 @@ export class Controls {
       const tiles = object ? footprint(object, hover, tool.turned, board.d.width) : [hover];
       return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: board.b.leverDown ? 'leverDown' : buildProblem(board, tool.def, hover, tool.turned) };
     }
+    if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, problem: cropProblem(board, hover) };
+    if (tool.kind === 'module') {
+      const tile = this.beside(board);
+      return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, problem: board.b.raid ? 'raidActive' : board.b.leverDown ? 'leverDown' : moduleProblem(board, tile) };
+    }
     if (tool.kind !== 'carry') return null;
     const def = tool.what === 'object' ? board.cfg.objects[tool.def] : undefined;
     const tiles = def ? footprint(def, hover, tool.turned, board.d.width) : [hover];
     const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
     const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
     return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: board.b.leverDown ? 'leverDown' : home ? null : problem };
+  }
+
+  /** The place for a module nearest to the mouse that touches the machine: its top-left tile. */
+  private beside(board: Board): number {
+    const { width } = board.d;
+    const { x, y, size } = board.b.deck;
+    const half = Math.floor(size / 2);
+    const dx = (this.hover % width) - half - x;
+    const dy = Math.floor(this.hover / width) - half - y;
+    const slide = (by: number): number => Math.max(1 - size, Math.min(size - 1, Math.abs(by) <= 2 ? 0 : by));
+    const across = Math.abs(dx) >= Math.abs(dy);
+    return (y + (across ? slide(dy) : dy < 0 ? -size : size)) * width + x + (across ? (dx < 0 ? -size : size) : slide(dx));
+  }
+
+  /** Marks the tile under the mouse as the button is held down; what cannot take it is passed over. */
+  paint(session: Session): void {
+    const board = session.board();
+    if (this.tool.kind !== 'crop' || this.hover < 0 || cropProblem(board, this.hover)) return;
+    session.send({ type: 'crop.mark', tiles: [this.hover], def: this.tool.def });
   }
 
   /** The player lets go of what they carry, or clicks with a tool in hand. */
@@ -188,9 +229,23 @@ export class Controls {
         this.tool = HAND;
         return;
       }
+      case 'crop': {
+        const p = this.preview(board);
+        if (p?.problem) return this.refuse(p.problem);
+        return send({ type: 'crop.mark', tiles: [hover], def: tool.def });
+      }
+      case 'module': {
+        const p = this.preview(board);
+        if (!p) return;
+        if (p.problem) return this.refuse(p.problem);
+        send({ type: 'module.place', tile: p.tile });
+        this.tool = HAND;
+        return;
+      }
       case 'demolish': {
         const plan = this.planAt(board, hover);
         if (plan) return send({ type: 'job.cancel', job: plan.id });
+        if (board.b.crops[String(hover)]) return send({ type: 'crop.clear', tiles: [hover] });
         const target = demolishTarget(board, hover);
         if (typeof target === 'string') return this.refuse(target);
         return send({ type: 'demolish.order', tile: hover });
@@ -203,8 +258,9 @@ export class Controls {
     }
     const otter = this.otterAt(session, x, y);
     if (otter) {
-      this.selected = this.selected === otter.id ? -1 : otter.id;
-      this.inspected = -1;
+      const same = this.selected === otter.id;
+      this.close();
+      if (!same) this.selected = otter.id;
       return this.clicked();
     }
     if (this.selected >= 0 && !this.sends(board)) this.selected = -1;
@@ -218,6 +274,7 @@ export class Controls {
       return;
     }
     const open = hasPanel(board, hover) && !samePanel(board, this.inspected, hover);
+    this.product = '';
     this.inspected = open ? hover : -1;
     if (open) this.clicked();
   }
@@ -236,11 +293,13 @@ export class Controls {
 /** Is there something on this tile that a click tells about? */
 function hasPanel(board: Board, tile: number): boolean {
   const key = String(tile);
-  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0;
+  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || roomAt(board.d, tile) !== undefined;
 }
 
 function samePanel(board: Board, a: number, b: number): boolean {
   if (a < 0) return false;
   const object = board.d.objectOn[a] ?? -1;
+  const plain = (t: number): boolean => object < 0 && !board.map.base[String(t)] && !board.b.crops[String(t)] && (board.d.objectOn[t] ?? -1) < 0;
+  if (plain(a) && plain(b) && roomAt(board.d, a) === roomAt(board.d, b)) return true;
   return a === b || (object >= 0 && object === board.d.objectOn[b]);
 }

@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'drill' | 'furnace' | 'scoop' | 'table' | 'shelf' | 'stove' | 'rock' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'drill' | 'furnace' | 'scoop' | 'table' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -30,6 +30,8 @@ const LOOKS: Record<string, Look> = {
   materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c' },
   freezerRack: { shape: 'shelf', face: '#7fa9c4', light: '#d6efff', dark: '#2b4152', accent: '#bfe8ff' },
   stove: { shape: 'stove', face: '#8a8f96', light: '#d5dade', dark: '#3a3f45', accent: '#ff8a3a', glow: { color: [255, 160, 80], reach: 1.8, strength: 0.4 } },
+  mushroom: { shape: 'crop', face: '#c9a2d8', light: '#f3ddfb', dark: '#6b4a78', accent: '#5a4633' },
+  module: { shape: 'deck', face: '#6d7780', light: '#aab6bf', dark: '#343b41', accent: '#ff9a2e' },
   tallRock: { shape: 'rock', face: '#7f786d', light: '#a49c8e', dark: '#4b463f', accent: '#5f594f' },
   shard: { shape: 'shard', face: '#38332f', light: '#8d857b', dark: '#1d1a18', accent: '#ff5a4c' },
 };
@@ -62,6 +64,17 @@ const PLAIN_ITEM: ItemLook = { face: '#999999', light: '#cccccc', dark: '#555555
 export function itemLook(id: string): ItemLook {
   return ITEM_LOOKS[id] ?? PLAIN_ITEM;
 }
+
+/** One colour for each step of the mood, the lowest first (docs/design/raids-screen.md, 2.4.1). */
+export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845'] as const;
+
+/** The build panel: what stands in which drawer. Whatever is missing here comes last. */
+export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
+  { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'firingStep', 'gearRack'] },
+  { id: 'living', things: ['bed', 'stove', 'mushroom', 'freezerRack'] },
+  { id: 'work', things: ['drill', 'smelter', 'collector', 'materialRack'] },
+  { id: 'module', things: ['module'] },
+];
 
 /** Colours that tell the otters apart, in the order they appear. */
 export const OTTER_SCARVES = ['#ffd23e', '#5fd2a4', '#ff8fb0'] as const;
