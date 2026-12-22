@@ -742,7 +742,7 @@ The director's answers after look-dev round 4, given after a conversation with a
 
 ### Movement
 - **Decided — the MVP runs forward only (director).** The 2026-12-19 forward-only strip stays.
-- **Decided — after the MVP, the travel direction follows the destination on the map (director).**
+- **Decided — after the MVP, the travel direction follows the destination on the map (director).** *(2026-12-22: the leaning is an open world made of zones that can be revisited. See "2026-12-22 (addendum) — generator tier 2, how the crew grows, the shape of the world after the MVP".)*
 - **Leaning (ops and the outside assistant; not answered yet) — the machine never rotates.** Its grid stays fixed to the world's grid, and a change of direction is a crab-walk. The grid rules (one monster per tile, strikes from the four facing tiles, wall-top turrets, per-tile sight, the 8-direction flow field) all assume the two grids match.
   - Open: where a change of direction shows. (a) Only on the map screen, while the machine always runs forward on screen, as Factorio's space platforms do; (b) forward, with sideways crab steps inside the strip, to dodge rocks or pick where to anchor; (c) free 360° travel.
   - *Claude's handling:* the look-dev draw list carries a travel-direction value now, so the later options need no rework.
@@ -1263,3 +1263,38 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
   - Rejected: faint lines between the monsters.
 
 - Next: what the upgrade to generator tier 2 costs and when it comes, then how the crew grows *[ops' proposed order]*.
+
+## 2026-12-22 (addendum) — generator tier 2, how the crew grows, the shape of the world after the MVP
+
+Numbers marked *[for testing]* are starting values to tune by play. The director asked to keep the rules for regions and rescues open for now, so only what is marked "Decided" is settled.
+
+### Generator tier 2
+- **Decided — the upgrade to tier 2 comes right after the first dark era, around days 11–13 (director).** It costs 12 components, 60 steel and 48 hours of research *[for testing]*. No date blocks it: a player who puts everything into research can have it earlier.
+- **Proposed (ops, not answered one by one):**
+  - One otter works on the generator for about 6 hours, and power keeps flowing meanwhile. A raid only pauses the work, as it pauses all domestic work.
+  - While running, power goes to the engine first, then to freezer racks and potatoes, then to everything else.
+
+### How the crew grows
+- **Decided — new otters are found through distress signals, and a battle must be won to bring them in (director),** in the manner of some quests in RimWorld.
+- **Decided — for now that battle is fought from the base, after the otter has been picked up (director).** More ways to join are to be looked for later.
+- **Leaning (director) — the pace up to six otters stays as it is:** the old game's intervals, with the fourth otter on day 3 and the sixth around day 15 on average, about three hours at normal speed without the raids.
+- **Open — everything else about rescues.** Ideas so far (ops, outside assistant):
+  - The signal shows who it is, the distance, the monsters waiting and the time left.
+  - The first signal is near and small. No ordinary raid falls on the same day. No signals come in the dark era or on the day before it.
+  - A missed signal brings the next one sooner. Signals come again when the crew falls below eight.
+  - The rescued otter hides inside during the battle.
+  - The seventh otter comes around days 28–30 and the eighth around days 42–45.
+  - A wreck outside the base that must be held until the battle is won.
+
+### The world after the MVP
+None of this touches the MVP, which stays one region with a run in one direction. The director called the points below a feeling and an outline, not rules.
+- **Leaning (director) — a fairly long game.** Four regions of about 20 days each, 16 hours at normal speed, is a fair rough guess, but only a step on the way.
+- **Leaning (director) — in the end the world should feel like an open world made of zones of rising danger.** The base moves by a map and can come back to earlier zones.
+- **Leaning (director) — each region is recognised at a glance:** by its colours, the shape of its land, its mood and what the land does to play.
+- **Leaning (director) — difficulty has several sources.** Regions differ by their own traits and by which monsters appear. The size of raids is also affected by the base.
+- **Later (director's ideas):** boss fights and quests, human-like enemies, getting off the machine to gather, and a living world, where what was built in a place is still there on coming back.
+  - *Ops' note:* the terrain already comes from a seed with only changed tiles saved, which suits this. Building on the ground outside, and otters working and fighting outside, need rules of their own.
+- *Ops' notes for later:* the ground of every region must keep the monsters easy to see; passages must be wide enough for the largest base.
+- The outside assistant's detailed drafts of four regions, gates and endings are not recorded as decisions. The ending stays parked.
+
+- Next: how often ordinary raids come and how large they are *[ops' proposed order]*.
