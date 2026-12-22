@@ -858,7 +858,7 @@ The director's answers after a conversation with an outside assistant about the 
   - Rocket artillery (MLRS): 1 s to load each rocket (about 12 s for 12), then 12 rockets at 0.2 s intervals over 2.4 s, carpet-bombing a wide area; strongest against a swarm of 200. Later, aiming that concentrates fire where a rocket does not kill. The highlight is the backblast thrown out behind the launcher. Compare intervals of 0.1 s and 0.2 s.
   - Thermobaric round: about 10 s to load, one shot. The highlight is impact, then a cloud, then a dome of fire, then a shockwave ring.
   - Railgun: a shot every 1 s or every 2 s (compare both). Very strong against a single target, piercing in a straight line, drawn as a long blue-white line like a laser.
-  - Medium-calibre rotary cannon: the core of damage per second in the mid and late game; not a decisive weapon.
+  - Medium-calibre rotary cannon: the core of damage per second in the mid and late game; not a decisive weapon. *(Changed 2026-12-22: the mid-game core is a 30 mm autocannon; a small-calibre rotary gun comes later. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
   - The director is also drawn to an incandescent siege mortar and a heat-incinerating rotary gun, and above all wants a white beam that scorches the ground in a long sweep that lasts a while.
 - From the outside assistant, used as starting values only: the beam charges 8–10 s and sweeps 45–60° over 2–3 s, its shadows turning, leaving a molten line; the railgun's line glows on for 0.3–0.5 s; the rotary cannon spins up for 0.3 s, with an amber to yellow-white muzzle and a glowing barrel. The outside assistant merged the incandescent siege mortar into the thermobaric round and the heat-incinerating rotary gun into the beam. *Open:* whether the director keeps that merge.
 - Background events for two themes (look only; light still changes no rule):
@@ -1096,12 +1096,63 @@ The director's answers on cooking and usable items, after a conversation with an
 - *Ops' note:* chemfuel needs the refinery, which comes with the second module, so the launcher is a reward for the second module.
 
 ### Damage types: physical, thermal, electromagnetic
-- **Leaning (director) —** bring the old game's three types over. If they come, thermal and electromagnetic turrets come too.
-- **Proposed (ops, not answered yet) — add each type as a pair, a new monster and the weapon that answers it:**
+- **Leaning (director) —** bring the old game's three types over. If they come, thermal and electromagnetic turrets come too. *(Decided later the same day for physical and thermal damage, with new formulas. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
+- **Proposed (ops, not answered yet) — add each type as a pair, a new monster and the weapon that answers it:** *(Decided later the same day: the hard shell and the flame turret come first after the MVP. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
   1. MVP: the one monster and physical turrets only; damage types do nothing yet.
-  2. Then thermal: a monster with a hard shell, and a flame turret that burns chemfuel. Heat softens the shell so that physical damage works, as in the old game.
+  2. Then thermal: a monster with a hard shell, and a flame turret that burns chemfuel. Heat softens the shell so that physical damage works, as in the old game. *(Corrected later the same day: the flame turret uses chemfuel only to build it; firing uses power alone. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
   3. Then electromagnetic, together with the battery: monsters bound together by a signal *[Claude's idea]*, and a pulse emitter.
 - **Proposed (ops) — the pulse emitter** stands on a wall like a turret, draws on the battery, and is set off by the player as a cone in the direction it faces. It stops and disrupts; it does not push. It would replace the old game's free-aimed circular pulse.
 - *Ops' reading:* a railgun does physical damage, since it strikes with a metal slug.
 
 - Next: damage types and monster kinds, then the director's feedback on the second pass of the first playable *[ops' proposed order]*.
+
+## 2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work
+
+None of this is in the MVP. It sets the direction for the first steps after it. Numbers are starting values for testing.
+
+### Order after the MVP
+- **Decided — the first pair after the MVP is a monster with a hard shell and a flame turret (director).** Electromagnetic damage still comes later, with the battery.
+- **Decided — no field or hook for damage types goes into the MVP code (director).** They are added with this pair.
+
+### Flame turret
+- **Decided — it is an early-to-mid-game turret, and its range is never stretched to keep it useful later (the director's idea).** Later it keeps a few places where monsters gather, for example beside a wall that tends to break.
+- **Decided — range 4 tiles, and half the power of a basic turret** *[for testing]* (approved).
+  - Reasons (ops): it covers the ground closer than the mortar's 3-tile minimum range, and monsters pushed back 2 tiles by the shockwave launcher are still within its reach. The generator's output is shared by every turret, so one facing away from the raid would otherwise cost too much.
+- **Decided — chemfuel is spent only to build it; firing uses power alone (approved).** This keeps "turrets and guns stay without ammo".
+- *Ops' desk check:* two flame turrets on the side the raid came from cut the time to clear 50 bare and 8 shelled monsters from about 140 s to 48 s; on the far side they changed nothing. Moving them before a raid is the point of this turret.
+
+### 30 mm autocannon
+- **Decided — the first turret of the middle game is a 30 mm autocannon (director).** The small-calibre rotary gun, which bounces off shells like the basic turret, comes later as raw damage to pair with heat. *(This replaces the look test's "medium-calibre rotary cannon" as the mid-game core.)*
+- **Decided — a higher turret tier must be better in damage per unit of power and in range too, not only in damage (director).** Otherwise covering the walls with basic turrets stays the best answer in the middle and late game.
+- **Decided — 8 times the damage per second of a basic turret for 4 times its power (director), and a range of 15 tiles against its 10** *[range for testing]* (approved).
+- **Decided — light, fast shots (director).** Ops had recommended one heavy shot a second, which wastes about half its damage on small monsters and would keep basic turrets useful for longer.
+  - *[Claude, for testing]* 25 damage every 0.25 s with the basic turret's hit chance.
+  - *Ops' desk check, equal power:* 62 bare monsters took 22 s, against 42 s with the heavy shot and 53 s with basic turrets alone; with 50 bare and 8 shelled monsters it was 31, 50 and 132 s.
+  - *Ops' note:* basic turrets will therefore fade soon after the first autocannon. Its price and its 4 units of power are what hold it back, and raids after that point must grow to match.
+
+### Physical damage against a shell
+- **Decided — a weapon has penetration, a monster has a shell value, and a steep continuous curve compares them (director).** The old game's 100 / (100 + armour) is not used: it is so flat that softening the old heavy armour by 40% gave only about 1.2 times the damage.
+  - share of damage that gets through = 0.10 + 0.90 / (1 + (shell / penetration)³) *[for testing; the outside assistant's formula, checked by ops]*
+  - Penetration: basic turret and rotary gun 25, 30 mm autocannon 50, railgun 120. Shell: none 0, normal 45, thick 90 *[for testing]*.
+  - Cold normal shell: 23 / 62 / 95%. Cold thick shell: 12 / 23 / 73%.
+- **Decided — at least 10% always gets through (approved).** The colony clock stands still during a raid, so one monster that cannot be killed would lock the game.
+- **Decided — complicated formulas are fine as long as the director understands them and the player can feel what happens without knowing them (director).**
+- Left out for now (approved): shells that wear away with every hit, which would open them without heat; penetration that falls with distance, which the player cannot see; resistance values against heat and electromagnetic damage, which come with the first monster that needs them.
+
+### Heat
+- **Decided — every monster has a temperature, and fire only raises it (director).** Heat works differently from physical damage by design. Fire has no hit damage of its own: above a certain temperature the body burns and loses health.
+  - Bare small monsters heat up at once and burn to death. Shelled ones soften first.
+  - A monster needs three values: health, shell, and the heat it takes to warm it (its heat capacity).
+- **Decided — the hotter the shell, the softer it is, without a step (director).** This replaces the two states, cold and glowing, agreed earlier the same day.
+  - It softens smoothly between 400 and 800 degrees, by up to 75% *[for testing]*. A normal shell at full heat lets 92% of the basic turret's damage through, a thick one 62%.
+- **Decided — big monsters also cool more slowly (director).** Both warming and cooling are divided by the heat capacity. With cooling the same for all sizes, a steady flame that brought a small monster to 1000 degrees left one with 4 times the heat capacity at 500 and one with 12 times at 167, so elites never softened.
+- **Decided — the glow is the gauge (approved).** No bar: the whole shell brightens from orange to yellow as it heats, so that it is not mistaken for the red eye points. The glow shows the real temperature.
+- **Decided — late in the game only the thermobaric round heats shells; rocket artillery does physical damage (approved).** If both did, every late weapon would melt shells and the match-up would vanish.
+- *[Claude]* The formulas should use only plain arithmetic (no `Math.exp` or `Math.pow`), whose results do not differ between browsers.
+- Open: the temperature at which burning starts and how fast it hurts; the flame's strength; heat capacities.
+
+### Ideas for later
+- **Idea (director) — a monster that cools its surroundings,** after the MVP.
+- **Leaning — electromagnetic damage slows a monster more and more as it builds up, then stops it.** It does not lower accuracy, since our monsters only strike at close range *[ops' point]*. Details are set when it is added.
+
+- Next: the director's feedback on the second pass of the first playable, then the small open questions.
