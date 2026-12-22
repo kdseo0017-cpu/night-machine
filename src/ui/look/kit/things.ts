@@ -41,6 +41,8 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   w.since = s.fired;
   w.shot = s.shots;
   w.hurt = stage === 5 ? 'wreck' : 0;
+  if (Number.isNaN(s.lamp)) delete w.beam;
+  else w.beam = s.lamp;
 };
 export const turret: KitThing = { height: 0.6, model: turretModel, say: gun };
 /** Where the turret's searchlight sits, from its middle. */

@@ -12,7 +12,7 @@ import { lampPoint } from '../fx';
 import { lookOf } from '../looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Quality, Seen } from '../painter';
 import type { Session } from '../session';
-import { anchorShare, type Show } from '../show';
+import { anchorShare, turn, type Show } from '../show';
 import type { Signs } from '../signs';
 import { Beams } from './beams';
 import { Deck, HEAD, TAIL } from './deck';
@@ -33,7 +33,7 @@ import { pick } from './pick';
 import { hullLift, Pods } from './pods';
 import { Ruts } from './ruts';
 import { GroundSigns } from './groundsigns';
-import { GAZE, GRAPHITE, HEART, LAMPS, tierAt, type LampDef } from './tiers';
+import { GAZE, GRAPHITE, HEART, LAMPS, SWING, tierAt, type LampDef } from './tiers';
 import { World } from './world';
 
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
@@ -169,7 +169,7 @@ export class LookPainter implements Painter {
     // Light: asked for by everything that shines, then written down.
     const { rig, deck: base } = this;
     rig.begin();
-    this.searchlights(board);
+    this.searchlights(board, dt);
     this.headlights(board, tier.beam);
     this.deviceLight(board, now);
     this.fx.light(rig, show, tick);
@@ -202,7 +202,7 @@ export class LookPainter implements Painter {
     shared.uReliefK.value.set(show.ground, 0, 1, 0.9);
     this.gaze(show.gloom, now, deck, half);
 
-    this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, calm: this.calm, dying: this.fx.dying });
+    this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, calm: this.calm, dying: this.fx.dying, lamps: this.lamps });
     base.current(show.scene, show.off);
     this.pods.update(show.ground, anchor, now);
     this.ruts.update(show.ground, lift);
@@ -295,11 +295,20 @@ export class LookPainter implements Painter {
     shared.uPx.value = this.renderer.domElement.height / look.view;
   }
 
-  private searchlights(board: Board): void {
+  /**
+   * Where each searchlight looks. The gun snaps to its next target; its lamp swings after it and stays lit on the way:
+   * light that jumps from one monster to the next would flicker over the whole crowd.
+   */
+  private readonly lamps = new Map<number, { angle: number; reach: number; level: number }>();
+
+  private searchlights(board: Board, dt: number): void {
     const { map, d, cfg, b } = board;
     const { show, rig } = this;
     const { off, scene, grid } = show;
-    if (!b.leverDown) return;
+    if (!b.leverDown) {
+      this.lamps.clear();
+      return;
+    }
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
       // A gun that fires at what others see has no searchlight of its own.
@@ -313,12 +322,22 @@ export class LookPainter implements Painter {
       const cy = Math.floor(tile / d.width) + 0.5;
       const ca = Math.cos(v.angle);
       const sa = Math.sin(v.angle);
-      const aim = v.aim ?? { x: cx + ca * 7, y: cy + sa * 7 };
+      const { search } = LAMPS;
+      const toward = v.aim ? Math.atan2(v.aim.y - cy, v.aim.x - cx) : v.angle;
+      const far = v.aim ? Math.min(search.range, Math.max(SWING.near, Math.hypot(v.aim.x - cx, v.aim.y - cy))) : SWING.idle;
+      const bright = v.aim ? 1 : SWING.dim;
+      let lamp = this.lamps.get(tile);
+      if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright }));
+      const ease = Math.min(1, dt * SWING.ease);
+      lamp.angle = turn(lamp.angle, toward, dt * SWING.turn);
+      lamp.reach += (far - lamp.reach) * ease;
+      lamp.level += (bright - lamp.level) * ease;
+      const aim = { x: cx + Math.cos(lamp.angle) * lamp.reach, y: cy + Math.sin(lamp.angle) * lamp.reach };
       // The lamp sits beside the barrels; its light starts at the outer face of the wall.
       const [lx, ly] = lampPoint(grid, tile, aim.x, aim.y);
       const x = cx + ca * LAMP_AT.ahead + sa * LAMP_AT.left + (lx - cx) * 0.1;
       const y = cy + sa * LAMP_AT.ahead - ca * LAMP_AT.left + (ly - cy) * 0.1;
-      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, v.aim ? GROUND_Y + 0.25 : GROUND_Y, aim.y, LAMPS.search, level * (v.aim ? 1 : 0.42), v.aim ? 2 + Math.max(0, 1 - v.fired) : 1);
+      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level, v.aim ? 2 + Math.max(0, 1 - v.fired) : 1);
     }
   }
 

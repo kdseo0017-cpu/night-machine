@@ -405,7 +405,7 @@ await wait(1500);
 await shot('07-raid');
 // A turret with a target but no power: the red light on the map, and the reason at the mouse. There must be one.
 let off = false;
-for (const end = Date.now() + 25000; Date.now() < end && !off; await wait(60)) {
+for (const end = Date.now() + 25000 * PATIENCE; Date.now() < end && !off; await wait(60)) {
   const none = (x) => Object.entries(x.state.battle.aiming).filter(([, a]) => a.onSince < 0);
   if (none(await world()).length === 0) continue;
   await press('#pause');
@@ -511,7 +511,7 @@ await debug({ type: 'debug.goods', item: 'shale', amount: 150 });
 const urgent = async () => ((await page.isVisible('#banner')) ? 1 : 0);
 /** Plays to the two-hour warning before the dark. */
 const toWarning = async () => {
-  for (const end = Date.now() + 150000; Date.now() < end && !(await urgent()); await wait(60)) {
+  for (const end = Date.now() + 150000 * PATIENCE; Date.now() < end && !(await urgent()); await wait(60)) {
     const { over, state: { battle: b } } = await world();
     if (over) break;
     if ((b.raid !== null) !== b.leverDown) await press('#lever');
@@ -604,7 +604,7 @@ await shot('23-anchor-again');
 await wordsWhole('anchor again');
 await press('#drive');
 await until('it is time', (x) => x.state.battle.travel.phase === 'anchored', 12);
-for (const end = Date.now() + 40000; Date.now() < end && !(await page.locator('#drive.urgent').count()); ) await wait(100);
+for (const end = Date.now() + 40000 * PATIENCE; Date.now() < end && !(await page.locator('#drive.urgent').count()); ) await wait(100);
 expect((await text('#banner')).includes('지금 출발하세요'), 'then it says to leave');
 await speed(12);
 await until('the automatic pause', (x) => x.state.battle.era.dark, 30);
@@ -631,7 +631,7 @@ await open('#startLast');
 expect((await kept()) === ownSave, 'the old save stays until the new run is saved');
 await debug({ type: 'debug.raid', count: 150 });
 await until('the alarm of the last raid', (x) => x.state.battle.raid !== null, 3);
-for (const end = Date.now() + 90000; Date.now() < end && !(await world()).over; await wait(100)) if (!(await page.locator('[data-speed="12"].on').count())) await speed(12);
+for (const end = Date.now() + 90000 * PATIENCE; Date.now() < end && !(await world()).over; await wait(100)) if (!(await page.locator('[data-speed="12"].on').count())) await speed(12);
 await wait(400);
 expect((await world()).over?.reason === 'battle.lose.allDown' && (await page.isVisible('#result')), 'the base falls when nobody pulls the lever');
 expect(!(await text('#result h2')).includes('마지막 저장') && !(await page.isVisible('#result [data-act="load"]')), 'a save of another run is not offered');

@@ -45,6 +45,8 @@ export interface KitState {
   long: boolean;
   inner: boolean;
   shade: number;
+  /** Which way a gun's searchlight looks; NaN = where the gun does. */
+  lamp: number;
   /** Guns: 0 = folded, 1 = awake. Seconds since the last shot (otters, too), and how many there were. */
   awake: number;
   fired: number;
@@ -120,6 +122,7 @@ export function rest(s: KitState): KitState {
   s.works = s.off = s.long = s.inner = s.used = s.geared = false;
   s.fired = s.struck = s.left = 1000;
   s.motion = s.before = 'idle';
+  s.lamp = NaN;
   s.makes = '';
   s.scarf = null;
   return s;

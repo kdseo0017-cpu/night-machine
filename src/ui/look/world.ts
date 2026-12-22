@@ -40,6 +40,8 @@ export interface WorldLight {
   calm: boolean;
   /** Those that fall apart. */
   dying: readonly Dying[];
+  /** Which way the searchlight on this tile looks. */
+  lamps: ReadonlyMap<number, { angle: number }>;
 }
 
 export class World {
@@ -152,6 +154,7 @@ export class World {
       state.fired = v.fired;
       state.shots = v.shots;
       state.off = show.off.has(tile);
+      state.lamp = light.lamps.get(tile)?.angle ?? NaN;
       stamper.put(kitOf(mount.def), this.shape(1, 1, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now);
     }
   }

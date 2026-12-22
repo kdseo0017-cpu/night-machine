@@ -96,6 +96,9 @@ export const LAMPS = {
   decay: 1.4,
 };
 
+/** How a searchlight follows its gun: turn in radians a second, the rest eases; nearest aim and aim at rest in tiles. [Claude, for testing] */
+export const SWING = { turn: 2.6, ease: 3.5, near: 1.6, idle: 7, dim: 0.42 };
+
 export const FLASH = {
   muzzle: C('#ffd7a0'), /** Paler than the flame: the lit smoke around it sends its light on, too. */
   blast: C('#ffd3a0'), ember: C('#ffb272'), shell: C('#ffb060'), tail: C('#ff3a1e'), power: C('#ff8a3c'), off: C('#ff2418'), spark: C('#cfe2ff'), work: C('#ffd08a'),

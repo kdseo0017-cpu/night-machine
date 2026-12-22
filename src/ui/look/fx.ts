@@ -40,6 +40,10 @@ const BODY: Burst = { out: [0.3, 1.9], up: [0.6, 2.2], size: [0.1, 0.3], life: 4
 
 /** Flashes that light a large part of the screen: this many in any second, the rest only glow. (Limit 3, goal 2.) */
 const BIG_FLASHES = 2;
+/** Guns closer together than this light the same ground. [Claude, for testing] */
+const NEIGHBOUR = 6;
+/** Seconds between two shots there that light it fully. */
+const QUIET = 0.6;
 const CLOUDS = 5;
 /** Look numbers of the blast's lamps. [Claude, for testing: fitted to a mortar shell] */
 const LAMP = { burst: 52, flash: 26, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
@@ -69,6 +73,8 @@ interface Shot {
   angle: number;
   byHand: boolean;
   hit: boolean;
+  /** 0-1: how much of its light falls on the ground around it. */
+  light: number;
 }
 interface Thump {
   x: number;
@@ -213,10 +219,12 @@ export class LookFx {
     const far = hit ? 0 : 0.6 + hash2(seed, 1, 3) * 1.4;
     const off = hit ? 0 : (hash2(seed, 2, 3) - 0.5) * 1.2;
     const reach = byHand ? 0.72 : 0.62;
+    // Guns side by side fire out of step, each twice a second. One shot lights the ground; the next ones stay small.
+    const lit = this.shots.some((p) => p.light === 1 && p.age < QUIET && Math.hypot(p.x0 - from.x, p.y0 - from.y) < NEIGHBOUR);
     this.shots.push({
       x0: from.x + Math.cos(angle) * reach, y0: from.y + Math.sin(angle) * reach, h0: byHand ? Math.min(STEP_H, Math.max(0, this.floorAt(from.x, from.y))) + 0.62 : WALL_H + 0.33,
       x1: to.x + Math.cos(angle) * far - Math.sin(angle) * off, y1: to.y + Math.sin(angle) * far + Math.cos(angle) * off, h1: GROUND_Y + (hit ? 0.36 + hash2(seed, 3, 3) * 0.2 : 0.03),
-      age: 0, seed, angle, byHand, hit,
+      age: 0, seed, angle, byHand, hit, light: lit ? 0.3 : 1,
     });
     if (this.shots.length > 90) this.shots.shift();
   }
@@ -280,7 +288,7 @@ export class LookFx {
     const spike = calm ? LAMP.calm : 1;
     for (const p of this.shots) {
       const life = p.byHand ? 0.08 : 0.09;
-      if (p.age < life) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, p.byHand ? 4.5 : 5.5, FLASH.muzzle, (p.byHand ? 7 : 11) * (1 - p.age / life) * (calm ? 0.5 : 1));
+      if (p.age < life) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, p.byHand ? 4.5 : 5.5, FLASH.muzzle, (p.byHand ? 7 : 10) * p.light * (1 - p.age / life) * (calm ? 0.5 : 1));
     }
     for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * 0.4, WALL_H + 0.8, p.y + Math.sin(p.angle) * 0.4, 7, FLASH.muzzle, 30 * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
@@ -353,8 +361,9 @@ export class LookFx {
     const calm = this.calm ? 0.45 : 1;
     s.from(false);
     if (a < 0.09) {
-      const k = (1 - a / 0.09) * calm;
-      s.streak(p.x0 - ca * 0.08, p.h0, p.y0 - sa * 0.08, p.x0 + ca * size, p.h0, p.y0 + sa * size, size * 0.85, 5 * k, 3.3 * k, 1.5 * k, SHAPE.flame);
+      const k = (1 - a / 0.09) * calm * (0.6 + 0.4 * p.light);
+      const long = size * (0.68 + 0.32 * p.light);
+      s.streak(p.x0 - ca * 0.08, p.h0, p.y0 - sa * 0.08, p.x0 + ca * long, p.h0, p.y0 + sa * long, long * 0.85, 5 * k, 3.3 * k, 1.5 * k, SHAPE.flame);
     }
     // Smoke drifts on from the muzzle and thins out; the next flash shines through it.
     if (a < 1.1) for (let i = 0; i < 3; i++) {

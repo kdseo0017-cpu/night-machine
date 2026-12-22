@@ -1,6 +1,8 @@
 // The basic turret, 1 x 1, on a wall top.
 //   state: { x, z, y (default: the wall top), aim, wake: 0..1, mode: 'on' | 'nopower', since: seconds since its last shot
 //            (< 0 = none), shot: number of that shot (its two barrels take turns), hurt: 0 | 1 | 'wreck' }
+// beam (optional): where its searchlight looks, else it looks where the gun does. Turn it slowly and keep it lit from
+// one target to the next: beams that jump with every new target flicker over the crowd (measured: 8 large flashes a second).
 // aim is an angle on the map: 0 = +x (right), a quarter turn = +z (down the picture). wake 0 = asleep: barrels low, lamp
 // dim; 1 = ready. mouth(state, out) is where the flame comes out, eye(state, out) where the searchlight sits.
 import { Mesher, paint, tone, glowPaint } from './geo.js';
@@ -73,6 +75,7 @@ export function pose(o, s, t) {
   else if (s.hurt) r.tint(1, 1, 0.52, 0.07).glow(1, frac(t * 1.1 + seed) < 0.55 ? 3 : 0.3);
   else r.tint(1, 0.3 + 0.7 * (1 - w), 1 - 0.25 * (1 - w), 0.4).glow(1, 0.35 + 1.5 * w);
   r.glow(2, off ? 0 : 0.05 + 0.95 * w * w);
+  if (s.beam !== undefined) r.turn('lamp', 0, (s.aim || 0) - s.beam); // the searchlight turns on its own
   r.done();
 }
 const map = (s, fx, fz, out, y) => { const c = Math.cos(s.aim || 0), k = Math.sin(s.aim || 0); out[0] = s.x + c * fx - k * fz; out[1] = (s.y ?? WALL_H) + y; out[2] = s.z + k * fx + c * fz; return out; };
