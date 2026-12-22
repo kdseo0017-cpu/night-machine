@@ -4,7 +4,7 @@
  */
 import type { Board } from '../sim/battle/battle';
 import { commandable, maySend } from '../sim/battle/commands';
-import { footprint, objectDef, roomAt } from '../sim/battle/derive';
+import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
 import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem } from '../sim/battle/placement';
@@ -98,7 +98,7 @@ export class Controls {
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
     // The panel of a thing closes with the thing; bare floor has the panel of its room.
-    if (this.inspected >= 0 && !occupied(board, this.inspected) && !(this.floor && roomAt(board.d, this.inspected))) this.inspected = -1;
+    if (this.inspected >= 0 && !occupied(board, this.inspected) && !(this.floor && tellsOfRoom(board, this.inspected))) this.inspected = -1;
   }
 
   /** Picks an otter by its card: its panel opens. */
@@ -299,7 +299,7 @@ export class Controls {
       return;
     }
     this.floor = !occupied(board, hover);
-    const open = (!this.floor || roomAt(board.d, hover) !== undefined) && !samePanel(board, this.inspected, hover);
+    const open = (!this.floor || tellsOfRoom(board, hover)) && !samePanel(board, this.inspected, hover);
     this.product = '';
     this.inspected = open ? hover : -1;
     if (open) this.clicked();
@@ -314,6 +314,11 @@ export class Controls {
       this.clicked();
     }
   }
+}
+
+/** Is this floor of a room, or of one that only a wreck keeps from being one? */
+function tellsOfRoom(board: Board, tile: number): boolean {
+  return roomAt(board.d, tile) !== undefined || roomLack(board.d, board.map, board.config, tile)?.why === 'wreck';
 }
 
 /** Is there something on this tile, or planned there? */

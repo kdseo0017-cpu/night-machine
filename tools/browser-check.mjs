@@ -135,17 +135,45 @@ const wordsWhole = async (when) => {
   expect(broken.length === 0, `${tag} ${when}: no broken words${broken.length ? ` (${broken})` : ''}`);
 };
 
-/** The note at the mouse leaves the line that says what to do readable. */
+/** Everything in the open panel can be read: no number or word broken, cut off, or under another, and the last line shows. */
+const panelWhole = async (when) => {
+  const bad = await page.evaluate(() => {
+    const out = [];
+    const info = document.getElementById('info');
+    const frame = info.getBoundingClientRect();
+    if (frame.width === 0) return ['no panel'];
+    if (info.scrollHeight > info.clientHeight + 1) out.push(`${info.scrollHeight - info.clientHeight} px of it are out of sight`);
+    const parts = [];
+    const walker = document.createTreeWalker(info, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const q of range.getClientRects()) if (q.width > 0.5 && n.data.trim()) parts.push({ q, n, text: n.data.trim() });
+      const own = n.parentElement.getBoundingClientRect();
+      for (const { q, n: of } of parts) if (of === n && (q.left < own.left - 1 || q.right > own.right + 1 || q.right > frame.right - 4 || q.left < frame.left + 4)) out.push(`"${n.data.trim()}" runs out`);
+    }
+    for (const row of info.querySelectorAll('.target .steps > *')) if (new Set([...row.childNodes].flatMap((c) => { const g = document.createRange(); g.selectNodeContents(c); return [...g.getClientRects()].map((q) => Math.round(q.top)); })).size > 1) out.push(`"${row.textContent}" is broken over lines`);
+    parts.forEach((a, i) => {
+      for (const b of parts.slice(i + 1)) {
+        if (a.n !== b.n && Math.min(a.q.right, b.q.right) - Math.max(a.q.left, b.q.left) > 1.5 && Math.min(a.q.bottom, b.q.bottom) - Math.max(a.q.top, b.q.top) > 5) out.push(`"${a.text}" and "${b.text}" lie over each other`);
+      }
+    });
+    return [...new Set(out)];
+  });
+  expect(bad.length === 0, `${tag} ${when}: the panel can be read${bad.length ? ` (${bad.join('; ')})` : ''}`);
+};
+
+/** The note at the mouse leaves the lines about the dark and about what to do readable. */
 const lineFree = async (when) => {
   for (const what of ['signal', 'power', 'item.steel', 'era']) {
     const box = await page.locator(`[data-ask="${what}"]`).first().boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await wait(200);
     const over = await page.evaluate(() => {
-      const [a, z] = ['tip', 'banner'].map((id) => document.getElementById(id).getBoundingClientRect());
-      return a.width === 0 ? 'no note' : z.width > 0 && a.left < z.right && a.right > z.left && a.top < z.bottom && a.bottom > z.top ? 'covered' : '';
+      const [a, ...lines] = ['tip', 'era', 'banner'].map((id) => document.getElementById(id).getBoundingClientRect());
+      return a.width === 0 ? 'no note' : lines.some((z) => z.width > 0 && a.left < z.right && a.right > z.left && a.top < z.bottom && a.bottom > z.top) ? 'covered' : '';
     });
-    expect(over === '', `${tag} ${when}: the note about ${what} leaves the line free${over && ` (${over})`}`);
+    expect(over === '', `${tag} ${when}: the note about ${what} leaves the lines free${over && ` (${over})`}`);
   }
 };
 /** Korean to English and back, with a look at every button in each. */
@@ -414,7 +442,30 @@ await clickTile(stove.x, stove.y);
 expect((await page.locator('#info .target').count()) === 2 && (await text('#info')).includes(`${meals + 1}`), 'the stove shows the same target');
 await shot('31-stove');
 await wordsWhole('the stove panel');
+await panelWhole('the stove panel');
 await clear('the stove panel');
+// Every target, small, large and without a limit, wherever it can be set, in both languages.
+const places = [['stove', async () => clickTile(stove.x, stove.y)], ...['steel', 'fineMeal', 'simpleMeal', 'mushroom'].map((item) => [item, async () => press(`#bar [data-ask="item.${item}"]`)])];
+const asBefore = (await battle()).targets;
+for (const language of ['Korean', 'English']) {
+  for (const [where, show] of places) {
+    await page.keyboard.press('Escape');
+    await show();
+    for (const [amount, noLimit] of [[0, false], [150, false], [1000, false], [10, true]]) {
+      for (const item of Object.keys(asBefore)) await debug({ type: 'target.set', item, amount: Math.min(amount, item === 'steel' ? 1000 : 50), noLimit });
+      await debug({ type: 'crop.limit', amount: Math.min(200, amount) });
+      await wait(150);
+      await panelWhole(`${where}, target ${noLimit ? 'without limit' : amount}, in ${language}`);
+      if (amount === 150) await shot(`31-target-${where}-${language}`);
+    }
+  }
+  await press('#options');
+  await press('#language');
+  await press('#options');
+}
+for (const [item, { amount, noLimit }] of Object.entries(asBefore)) await debug({ type: 'target.set', item, amount, noLimit });
+await debug({ type: 'crop.limit', amount: -1 });
+expect((await page.locator('#foods svg').count()) === 4 && (await page.locator('#crew .mood svg').count()) === 3, 'food and mood carry signs that need no explanation');
 await page.keyboard.press('Escape');
 await press('#pause');
 
@@ -461,6 +512,16 @@ await press('#info [data-send*="overwork"]');
 expect((await battle()).otters[1].activity === 'overwork', 'an otter is set to overwork');
 expect((await text('#tip')).includes('탈진'), 'and what that costs stands under the mouse');
 await shot('33-otter');
+await panelWhole('the otter panel');
+for (const what of ['activity.normal', 'activity.overwork', 'diet.sparing', 'shift.night']) {
+  await page.hover(`#info [data-ask="${what}"]`);
+  await wait(200);
+  const over = await page.evaluate(() => {
+    const [a, z] = ['tip', 'info'].map((id) => document.getElementById(id).getBoundingClientRect());
+    return a.width === 0 || (a.left < z.right && a.right > z.left && a.top < z.bottom && a.bottom > z.top);
+  });
+  expect(!over, `${tag}: the note about ${what} covers no row of the panel`);
+}
 await wordsWhole('the otter panel');
 await press('#info [data-send*="otter.activity"] >> nth=0');
 await page.keyboard.press('Escape');
@@ -476,6 +537,35 @@ await page.mouse.up();
 await wait(200);
 expect(Object.keys((await battle()).crops).length === crops + 2, 'two mushroom tiles in one stroke');
 await page.keyboard.press('Escape');
+// The whole stroke goes with one step back; a wall is drawn the same way.
+await press('#work [data-id="undo"]');
+expect(Object.keys((await battle()).crops).length === crops, 'one step back takes the whole stroke');
+await tool('mushroom');
+await page.mouse.move(left.x, left.y, { steps: 3 });
+await page.mouse.down();
+await page.mouse.move(right.x, right.y, { steps: 8 });
+await page.mouse.up();
+await wait(200);
+await page.keyboard.press('Escape');
+{
+  await press('#pause');
+  await tool('wall');
+  const plans = (await battle()).jobs.length;
+  const [from, to] = [await at(6, 5), await at(6, 7)];
+  await page.mouse.move(from.x, from.y, { steps: 3 });
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.mouse.up();
+  await wait(200);
+  const drawn = (await battle()).jobs.length - plans;
+  expect(drawn >= 2, `walls are drawn with the button held down (${drawn})`);
+  await shot('33-walls');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  await wait(200);
+  expect((await battle()).jobs.length === plans, 'and Ctrl+Z takes them back');
+  await press('#pause');
+}
 await clickTile(4, 6);
 await wordsWhole('a mushroom tile');
 await press('#info [data-send*="crop.clear"]');
@@ -518,9 +608,22 @@ await press('#options');
 await press('#openLoads');
 await shot('36-saves');
 await wordsWhole('the saves');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.isVisible('#loads')), 'Esc closes the list of saves');
+await press('#options');
+await press('#openLoads');
 await press('#loadList [data-load]');
 await wait(300);
 expect(!(await page.isVisible('#loads')) && (await paused()), 'a save opens from the list, and waits');
+await press('#options');
+await press('#toTitle');
+await wait(300);
+await press('#introLoads');
+expect(await page.isVisible('#loads'), 'the title opens the list too');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.isVisible('#loads')) && (await page.isVisible('#intro')), 'and Esc closes it there');
 }
 
 // ---------------------------------------------------------------- one day before the dark era

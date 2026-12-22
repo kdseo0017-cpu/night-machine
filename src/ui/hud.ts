@@ -378,7 +378,7 @@ export class Hud {
     put(byId('clock'), clockText(sky.hour));
     put(byId('skyName'), t(sky.dark ? 'bar.dark' : sky.hour >= cfg.time.wake && sky.hour < cfg.time.bed - 2 ? 'bar.daylight' : 'bar.night'));
     const left = foodDays(board);
-    put(byId('foodDays'), t('food.short', { n: left < 1 ? Math.floor(10 * left) / 10 : Math.floor(left) }));
+    put(byId('foodDays'), t('food.short', { n: Math.floor(left) }));
     byId('foodDays').className = foodClass(board);
     for (const e of document.querySelectorAll<HTMLElement>('#bar [data-item]')) put(e, String(total(b, e.dataset.item ?? '')));
     put(byId('signal'), String(Math.round(b.signal)));
@@ -679,9 +679,11 @@ export class Hud {
     }
     x = Math.max(6, Math.min(innerWidth / k - w - 6, x));
     y = Math.max(6, Math.min(innerHeight / k - h - 6, y));
-    // The line that says what to do now stays readable.
-    const line = byId('banner').getBoundingClientRect();
-    if (line.height > 0 && x < line.right / k && x + w > line.left / k && y < line.bottom / k && y + h > line.top / k) y = line.bottom / k + 6;
+    // The lines about the dark and about what to do now stay readable.
+    for (const id of ['era', 'banner']) {
+      const line = byId(id).getBoundingClientRect();
+      if (line.height > 0 && x < line.right / k && x + w > line.left / k && y < line.bottom / k && y + h > line.top / k) y = line.bottom / k + 6;
+    }
     this.tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
@@ -712,7 +714,7 @@ export class Hud {
       return `<b>${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>${escape(t(missing > 0 ? 'food.gap' : 'food.lasts', { days: days.toFixed(1), n: missing.toFixed(1) }))}`;
     }
     const { day } = cfg;
-    const values = { own: day.cropLimit.perOtter, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: String(day.overwork.bed).padStart(2, '0'), wake: String(day.overwork.wake).padStart(2, '0'), gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
+    const values = { own: day.cropLimit.perOtter, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: day.overwork.bed, wake: day.overwork.wake, gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
     return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${what}`, values));
   }
 

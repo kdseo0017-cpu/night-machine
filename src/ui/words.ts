@@ -206,7 +206,7 @@ const LIMITS = [50, 100, 200, 300, 500];
 export function otterHtml(session: Session, board: Board, o: Otter): string {
   const arm = o.down ? '' : `<div class="row do">${sender({ type: 'otter.arm', otter: o.id, on: !o.armed }, escape(t('otter.arm')), o.armed, { ask: 'arm' })}</div>`;
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
-  return `<b class="title">${escape(t(o.name))}</b><div>${escape(doing(session, board, o))}</div>${o.hp < board.cfg.otter.hp ? meter(t('otter.health'), Math.max(0, Math.ceil(o.hp)), board.cfg.otter.hp, '#5dff9a') : ''}
+  return `<b class="title">${escape(t(o.name))}</b><div>${escape(doing(session, board, o))}</div>
     ${needsHtml(session, board, o)}${hint}${arm}`;
 }
 

@@ -102,6 +102,7 @@ function choice<T extends string>(kind: 'shift' | 'diet' | 'activity', all: read
 export function needsHtml(session: Session, board: Board, o: Otter): string {
   const parts: string[] = [];
   if (o.down) parts.push(patientHtml(board, o));
+  if (o.hp < board.cfg.otter.hp) parts.push(meter(t('otter.health'), Math.max(0, Math.ceil(o.hp)), board.cfg.otter.hp, '#5dff9a'));
   parts.push(moodHtml(session, board, o));
   const gauge = (name: string, value: number, low: boolean): string => meter(t(name), Math.round(value), 100, low ? '#ff5a4c' : '#9fc4d8');
   const { hunger, rest, malnutrition } = board.cfg.day;

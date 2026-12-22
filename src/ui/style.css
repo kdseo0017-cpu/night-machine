@@ -256,8 +256,9 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .opens:hover { background: var(--over); }
 #foods { gap: 3px; }
 #foods .good b { min-width: 0; }
-.sign20 { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
-.toTable { padding: 3px 9px; font-size: 12.5px; border-color: var(--orange); }
+.sign20 { width: 18px; height: 18px; flex: none; vertical-align: -4px; margin-right: 4px; }
+.good .sign20 { margin: 0; }
+.toTable { flex: none; margin-left: 8px; padding: 3px 9px; font-size: 12.5px; border-color: var(--orange); }
 .choice .why { display: flex; flex: 1; }
 .choice .why button { flex: 1; pointer-events: none; }
 .warn { color: #ffd23e; }
@@ -306,7 +307,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 
 #work { display: grid; gap: 6px; }
 #work .shelf, #work .tabs { display: flex; justify-content: center; gap: 5px; }
-#work .tabs > button { width: auto; height: 38px; min-width: 62px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }
+#work .tabs > button { width: auto; height: 38px; min-width: 56px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }
 #work .tabs > button .sign { font-size: 15px; line-height: 1; }
 #work .tabs > button em { min-height: 0; }
 #work .tabs > button em:empty { display: none; }
@@ -341,3 +342,10 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 }
 .jobs .all td { border-top: 1px solid var(--line); padding-top: 6px; }
 .jobs .all .who { text-align: right; padding-right: 10px; color: var(--soft); }
+@media (max-width: 1500px) {
+  /* It keeps clear of the column on the left. */
+  #work .tabs > button { min-width: 48px; padding: 0 8px; font-size: 13.5px; }
+}
+#work [data-id='undo'] .sign { font-size: 20px; }
+#tip .list td { padding: 1px 0; border: 0; white-space: normal; }
+#tip .list { margin: 3px 0; }
