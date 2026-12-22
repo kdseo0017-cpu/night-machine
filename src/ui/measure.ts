@@ -42,8 +42,8 @@ interface Row {
   card: number | null;
 }
 
-/** A night raid at the moment it reaches the walls, with all power on the turrets. */
-export function busyNight(monsters: number): SlotFile {
+/** A raid at the moment it reaches the walls, with all power on the turrets: by night, or at another hour. */
+export function busyNight(monsters: number, hour = 21): SlotFile {
   const s = new Session({ seed: 8, start: 'lastDay' });
   const run = (seconds: number, until: () => boolean = () => false): void => {
     for (let i = 0; i < seconds * 10 && !until(); i++) {
@@ -54,7 +54,7 @@ export function busyNight(monsters: number): SlotFile {
       s.frame(0.1);
     }
   };
-  run(30 * 24, () => s.sky.hour >= 21 && s.board().b.raid === null);
+  run(30 * 24, () => s.sky.hour >= hour && s.sky.hour < hour + 1 && s.board().b.raid === null);
   s.send({ type: 'debug.raid', count: monsters });
   run(1);
   s.send({ type: 'crew.stance', stance: 'post' });

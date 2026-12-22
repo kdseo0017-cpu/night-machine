@@ -6,6 +6,7 @@ import { Camera } from '../camera';
 import { Session } from '../session';
 import * as dims from './dims';
 import { GROUND_Y, TILT } from './dims';
+import { Jolt, JOLT } from './jolt';
 import { CREW, goodsOf, KIT, kitOf } from './kit';
 import { boxesOn, pick, type OtterBox } from './pick';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
@@ -161,5 +162,43 @@ describe('picking in the leaning picture', () => {
     // Close behind the lower wall, its feet are hidden by the wall's top.
     const low = [{ id: 7, at: { x: b.deck.x + 3.5, y: b.deck.y + 7.9 }, floor: 0, lying: false }];
     expect(hit(b.deck.x + 3.5, b.deck.y + 8.05, 1, low)).toEqual([b.deck.x + 3, b.deck.y + 8, -1]);
+  });
+});
+
+describe('the camera push', () => {
+  const far = (j: Jolt, calm = false): number => Math.hypot(...j.offset(calm));
+
+  it('never leaves its limit, however much falls down at once', () => {
+    const j = new Jolt();
+    let most = 0;
+    for (let i = 0; i < 600; i++) {
+      if (i < 300 && i % 3 === 0) j.hit(i % 2 ? 'wall' : 'blast', Math.cos(i), Math.sin(i));
+      j.update(1 / 60);
+      most = Math.max(most, far(j));
+    }
+    expect(most).toBeGreaterThan(0.05);
+    expect(most).toBeLessThanOrEqual(JOLT.most);
+  });
+
+  it('is one slow push that is over after about a second', () => {
+    const j = new Jolt();
+    j.hit('wall', 1, 0);
+    const way: number[] = [];
+    for (let i = 0; i < 90; i++) {
+      j.update(1 / 60);
+      way.push(j.offset(true)[0] / JOLT.calm);
+    }
+    expect(Math.max(...way)).toBeCloseTo(JOLT.push.wall, 2);
+    expect(Math.max(...way.slice(66).map(Math.abs))).toBeLessThan(0.02);
+    // Two turns are one there-and-back; three of these in a second would be the limit for flashing.
+    const turns = way.filter((x, i) => i > 1 && Math.abs(x) > 0.005 && (x - (way[i - 1] as number)) * ((way[i - 1] as number) - (way[i - 2] as number)) < 0);
+    expect(turns.length).toBeLessThanOrEqual(3);
+  });
+
+  it('is nearly gone with reduced flashing', () => {
+    const j = new Jolt();
+    j.hit('wall', 1, 0);
+    j.update(0.15);
+    expect(far(j, true)).toBeLessThan(0.03);
   });
 });

@@ -18,6 +18,7 @@ import type { Vec3 } from './gl/geo';
 import { shared } from './gl/lit';
 import { Motes, SHAPE } from './gl/sprites';
 import { shellAt } from './groundsigns';
+import { Jolt, type Blow } from './jolt';
 import type { LightRig } from './lights';
 import { hash2, smoothstep } from './noise';
 import { Strokes, type Burst } from './strokes';
@@ -128,8 +129,7 @@ export class LookFx {
   private thumps: Thump[] = [];
   private blasts: Blast[] = [];
   private seeds = 1;
-  /** 0-1; the shake grows with its square. */
-  private trauma = 0;
+  private readonly jolt = new Jolt();
   private now = 0;
   private bigFlashes: number[] = [];
   /** Tiles per second the ground passes, smoothed. */
@@ -160,18 +160,18 @@ export class LookFx {
       clear: () => this.clear(),
       leverPulled: (down, heart) => {
         if (!down) return;
-        this.shake(0.42);
+        this.jolt.hit('lever', 0, 1);
         this.add('lever', heart, 0, 1);
       },
       shot: (from, to, byHand, hit) => this.shoot(from, to, byHand, hit),
       shellFired: (from, to) => {
         this.thumps.push({ x: from.x, y: from.y, angle: Math.atan2(to.y - from.y, to.x - from.x), age: 0 });
-        this.shake(0.12);
+        this.jolt.hit('mortar', from.x - to.x, from.y - to.y);
       },
       shellLanded: (at) => {
         this.blasts.push({ x: at.x, y: at.y, age: 0, seed: this.seeds++, k: this.bigFlash() ? 1 : LAMP.weak, outside: !this.aboard(at.x, at.y) });
         if (this.blasts.length > 12) this.blasts.shift();
-        this.shake(0.42);
+        this.knock('blast', at);
       },
       monsterDied: (id, def, at, angle) => {
         this.add('death', at, angle, 1);
@@ -180,16 +180,16 @@ export class LookFx {
       wallStruck: (at, dx, dy, crowd) => this.add('strike', at, Math.atan2(-dy, -dx), crowd),
       wrecked: (at) => {
         this.add('wreck', at, 0, 1);
-        this.shake(0.75);
+        this.knock('wall', at);
       },
       otterFell: (at) => this.add('fell', at, 0, 1),
       built: (at) => this.add('built', at, 0, 1),
       worked: (at, from) => this.add('work', { x: at.x + (from.x - at.x) * 0.4, y: at.y + (from.y - at.y) * 0.4 }, Math.atan2(from.y - at.y, from.x - at.x), 1),
       made: (at) => this.add('made', at, 0, 1),
       woke: (at) => this.add('woke', at, 0, 1),
-      drivesOff: () => this.shake(0.35),
+      drivesOff: () => this.jolt.hit('start', -1, 0),
       anchored: (feet) => {
-        this.shake(0.4);
+        this.jolt.hit('anchor', 0, 1);
         for (const at of feet) this.add('anchor', at, 0, 1);
       },
     };
@@ -238,14 +238,14 @@ export class LookFx {
     return true;
   }
 
-  private shake(amount: number): void {
-    if (!this.noShake) this.trauma = Math.min(1, this.trauma + amount);
+  /** Pushes the camera away from where it happened. */
+  private knock(blow: Blow, at: Spot): void {
+    const { deck } = this.board?.b ?? {};
+    if (deck) this.jolt.hit(blow, deck.x + deck.size / 2 - at.x, deck.y + deck.size / 2 - at.y);
   }
   /** How far the camera is knocked, in tiles. */
   shakeOffset(): readonly [number, number] {
-    if (this.noShake || this.trauma <= 0) return [0, 0];
-    const far = this.trauma * this.trauma * 0.3;
-    return [Math.sin(this.now * 71) * far, Math.cos(this.now * 83 + 1) * far];
+    return this.noShake ? [0, 0] : this.jolt.offset(this.calm);
   }
 
   clear(): void {
@@ -254,7 +254,7 @@ export class LookFx {
     this.shots = [];
     this.thumps = [];
     this.blasts = [];
-    this.trauma = 0;
+    this.jolt.rest();
     this.speed = 0;
   }
 
@@ -262,7 +262,7 @@ export class LookFx {
   update(board: Board, show: Show, dt: number): void {
     this.board = board;
     this.now += dt;
-    this.trauma = Math.max(0, this.trauma - dt * 1.5);
+    this.jolt.update(dt);
     if (dt <= 0) return;
     for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.blasts] as const) for (const p of list) p.age += dt;
     this.happenings = this.happenings.filter((p) => p.age < LIFE[p.kind]);

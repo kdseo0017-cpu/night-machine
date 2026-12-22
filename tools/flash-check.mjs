@@ -14,8 +14,8 @@
  *
  * Red flashes are counted apart in both: R / (R + G + B) >= 0.8, and (R - G - B) x 320 moves by more than 20.
  *
- * usage: node tools/build.mjs game && node tools/flash-check.mjs [monsters=60] [seconds=16] [--calm] [--from=0]
- *          the busy night raid of the speed measurement, with the mortar; --calm = flashes reduced
+ * usage: node tools/build.mjs game && node tools/flash-check.mjs [monsters=60] [seconds=16] [--day] [--calm] [--from=0]
+ *          the busy night raid of the speed measurement, with the mortar; --calm = flashes reduced; --day = at noon
  *        --slot=<file>   a saved game instead    --lever=<s>  pulls the lever after so many seconds
  *        --page=<file>   the built page (default dist/night-machine.html)
  *        --jobs=3        browsers side by side: the time is cut into parts that overlap by a second
@@ -31,6 +31,7 @@ const args = process.argv.slice(2);
 const flag = (name, fallback) => (args.find((a) => a.startsWith(`--${name}=`)) ?? `--${name}=${fallback}`).slice(name.length + 3);
 const [monsters = 60, seconds = 16] = args.filter((a) => !a.startsWith('--')).map(Number);
 const CALM = args.includes('--calm');
+const HOUR = args.includes('--day') ? 12 : 21;
 const JOBS = +flag('jobs', 3);
 const FROM = +flag('from', 0);
 const PAGE = resolve(root, flag('page', 'dist/night-machine.html'));
@@ -245,7 +246,7 @@ let slot;
 if (flag('slot', '')) slot = readFileSync(resolve(flag('slot', '')), 'utf8');
 else {
   const page = await open(browsers[0], null);
-  slot = await page.evaluate((n) => JSON.stringify(nightMachine.busyNight(n)), monsters);
+  slot = await page.evaluate(([n, hour]) => JSON.stringify(nightMachine.busyNight(n, hour)), [monsters, HOUR]);
   await page.close();
 }
 const lever = +flag('lever', -1);
