@@ -60,7 +60,8 @@ export type GameCommand =
    * sending the opposite of the current state). Rejects: outOfBounds, noDoor, wrecked.
    */
   | { type: 'door.lock'; tile: TileIndex; locked: boolean }
-  // --- The first playable. All of these reject with `noBattle` outside the battle scenario.
+  // --- The first playable. All of these reject with `noBattle` outside the battle scenario; inside it, `drive` and the
+  // debug commands except debug.wreck reject with `inBattle`.
   /** Sound the next raid's alarm. Rejects: raidActive, leverDown, noMoreRaids. */
   | { type: 'raid.call' }
   /** Pull the lever. Down is possible only while a raid is active. Rejects: leverLocked, unchanged. */
@@ -85,7 +86,7 @@ export type GameCommand =
   | { type: 'demolish.order'; tile: TileIndex }
   /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, occupied, noMaterials. */
   | { type: 'repair.order'; tile: TileIndex }
-  /** Repair everything: wrecks as far as the materials reach, then partial damage. Rejects: notDamaged. */
+  /** Repair everything: wrecks as far as the materials reach, then partial damage. Rejects: notDamaged, noMaterials, occupied. */
   | { type: 'repair.all' }
   /** Give up a job; what it cost comes back in full. Rejects: noJob. */
   | { type: 'job.cancel'; job: number }

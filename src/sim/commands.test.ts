@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultConfig } from '../config';
+import { battleConfig, defaultConfig } from '../config';
 import { hashWorld, loadWorld, saveWorld } from '../core';
 import type { World } from '../core/types';
 import { createGameSim } from '.';
@@ -109,5 +109,62 @@ describe('malformed commands', () => {
     const res = sim.step(world, [{ type: 'debug.map', width: cfg.map.maxSide, height: 1, buildable: [0] }]);
     expect(res.rejected).toEqual([]);
     expect(world.state.map.width).toBe(cfg.map.maxSide);
+  });
+});
+
+describe('battle commands', () => {
+  const battle = createGameSim(battleConfig);
+
+  /** Every battle command once, well formed. */
+  const PLAIN: GameCommand[] = [
+    { type: 'raid.call' },
+    { type: 'lever.set', down: true },
+    { type: 'otter.move', otter: 1, tile: 0 },
+    { type: 'crew.stance', stance: 'inside' },
+    { type: 'build.place', def: 'wall', tile: 0 },
+    { type: 'mount.move', from: 0, to: 1 },
+    { type: 'object.move', object: 1, tile: 0, turned: false },
+    { type: 'demolish.order', tile: 0 },
+    { type: 'repair.order', tile: 0 },
+    { type: 'repair.all' },
+    { type: 'job.cancel', job: 1 },
+    { type: 'generator.upgrade' },
+  ];
+
+  it.each(PLAIN.map((c) => [c.type, c] as const))('%s needs a battle', (_type, command) => {
+    const world = sim.createWorld(3);
+    expect(sim.step(world, [command]).rejected[0]?.reason).toBe('noBattle');
+  });
+
+  const BROKEN: unknown[] = [undefined, null, 'x', [0], {}, 1.5, Number.NaN];
+  it.each(PLAIN.filter((c) => Object.keys(c).length > 1).map((c) => [c.type, c] as const))(
+    '%s rejects a missing or malformed field and changes nothing',
+    (_type, command) => {
+      for (const field of Object.keys(command)) {
+        if (field === 'type') continue;
+        for (const value of BROKEN) {
+          if (field === 'def' && value === 'x') continue; // a string is well formed there, just unknown
+          const world = battle.createWorld(3);
+          const before = hashWorld(world);
+          const { rejected } = battle.step(world, [{ ...command, [field]: value } as GameCommand]);
+          expect([field, value, rejected[0]?.reason]).toEqual([field, value, 'badPayload']);
+          world.clock = battle.createWorld(3).clock;
+          expect(hashWorld(world)).toBe(before);
+        }
+      }
+    },
+  );
+
+  it.each([
+    { type: 'debug.combat', on: true },
+    { type: 'debug.map', width: 3, height: 3, buildable: [] },
+    { type: 'debug.buildable', tiles: [0], on: true },
+    { type: 'debug.build', tile: 0, def: 'wall' },
+    { type: 'debug.remove', tile: 0, layer: 'base' },
+    { type: 'debug.repair', tile: 0 },
+    { type: 'debug.door', tile: 0, open: true },
+    { type: 'drive', mode: 'stop' },
+  ] as GameCommand[])('$type is refused in a battle, whose books it would break', (command) => {
+    expect(battle.step(battle.createWorld(3), [command]).rejected[0]?.reason).toBe('inBattle');
   });
 });

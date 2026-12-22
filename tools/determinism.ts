@@ -8,17 +8,25 @@
  * commands, so after the steps that carried commands the full map invariants run too (a few scripted
  * phases skip the read so that edits from several steps, and a mid-run debug.map, pile up before one read): tile rules,
  * derived data (partial updates = full rebuild = the rules restated), and sample paths in both modes
- * (valid and shortest). Exits 1 on any mismatch or broken invariant.
+ * (valid and shortest).
+ *
+ * The first playable (`battleConfig`) goes through the same four runs with tools/bots/monkey.ts pressing every
+ * button, against the battle invariants (src/sim/battle/invariants.ts) on every step. Odd seeds start rich, so
+ * that building, moving and demolishing get their share.
+ * Exits 1 on any mismatch or broken invariant.
  */
-import { defaultConfig } from '../src/config';
+import { battleConfig, defaultConfig, type GameConfig } from '../src/config';
 import { Recorder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } from '../src/core';
 import type { World } from '../src/core';
+import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
+import { checkBattle, checkBattleStep, markBattle } from '../src/sim/battle/invariants';
 import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
 import { findPath } from '../src/sim/pathfinding/pathfinding';
 import type { GameCommand } from '../src/sim/types';
+import { monkey } from './bots/monkey';
 
 const seeds = Number(process.argv[2] ?? 8);
 const ticks = Number(process.argv[3] ?? 5400);
@@ -174,9 +182,65 @@ for (let i = 0; i < seeds; i++) {
   if (!ok) failures++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} seed ${seed}: run ${a} rerun ${b} save/load ${c} replay ${d}`);
 }
+
+// ---- the battle
+
+const richBattle: GameConfig = {
+  ...battleConfig,
+  battle: { ...battleConfig.battle, start: { ...battleConfig.battle.start, materials: 2000 } },
+};
+const battleSeeds = Math.max(2, Math.ceil(seeds / 2));
+const accepted = new Set<string>();
+
+function battleTo(battle: Sim, world: World, seed: number, until: number): World {
+  while (world.clock.tick < until && !world.over) {
+    const b = world.state.battle;
+    if (!b) throw new Error('no battle');
+    const before = { ...world.clock };
+    const mark = markBattle(b, world);
+    const commands = monkey(world, battle.config, seed);
+    const { rejected } = battle.step(world, commands);
+    for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
+    const broken = [
+      ...checkClockStep(before, world.clock, battle.config.tickRate),
+      ...checkBattle(world, battle.config),
+      ...checkBattleStep(mark, world),
+    ];
+    if (world.clock.tick % 900 === 0) {
+      const { map } = world.state;
+      broken.push(...checkMapState(map, battle.config), ...checkMapDerived(map, battle.config, battle.derived(world).map));
+    }
+    if (broken.length > 0) {
+      failures++;
+      console.log(`FAIL battle seed ${seed} tick ${before.tick}: ${broken.join('; ')}`);
+    }
+  }
+  return world;
+}
+
+for (let i = 0; i < battleSeeds; i++) {
+  const seed = 2000 + i * 7919;
+  const battle = createGameSim(i % 2 === 1 ? richBattle : battleConfig);
+  const { version } = battle.config;
+  const a = hashWorld(battleTo(battle, battle.createWorld(seed), seed, ticks));
+  const b = hashWorld(battleTo(battle, battle.createWorld(seed), seed, ticks));
+  // Saved and loaded every few seconds, so that a load falls into every kind of moment.
+  let loaded = battle.createWorld(seed);
+  for (let t = 450; t < ticks + 450; t += 450) loaded = loadWorld(saveWorld(battleTo(battle, loaded, seed, Math.min(t, ticks))), version);
+  const c = hashWorld(loaded);
+  const recWorld = battle.createWorld(seed);
+  const rec = new Recorder(battle, recWorld);
+  while (recWorld.clock.tick < ticks && !recWorld.over) rec.step(monkey(recWorld, battle.config, seed));
+  const d = hashWorld(replay(battle, rec.log));
+  const ok = a === b && a === c && a === d;
+  if (!ok) failures++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} battle seed ${seed}: run ${a} rerun ${b} save/load ${c} replay ${d}`);
+}
+console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
+
 console.log(
   failures === 0
-    ? `determinism: all ${seeds} seeds identical, state and clock invariants held on every step, full map checks after every command step (batched at the no-read phases)`
+    ? `determinism: all ${seeds} + ${battleSeeds} battle seeds identical, state and clock invariants held on every step, full map checks after every command step (batched at the no-read phases)`
     : `determinism: ${failures} failure(s)`,
 );
 process.exit(failures === 0 ? 0 : 1);
