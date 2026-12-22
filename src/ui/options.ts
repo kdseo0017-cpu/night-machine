@@ -11,12 +11,14 @@ export interface Options {
   volume: number;
   painter: PainterKind;
   quality: Quality;
+  /** Firing steps side by side are drawn as one layer. Changes the picture only. */
+  joinSteps: boolean;
 }
 
 const KEY = 'night-machine-options';
 
 export function loadOptions(): Options {
-  const out: Options = { lang: 'ko', calmFlash: false, noShake: false, muted: false, volume: 0.7, painter: 'look', quality: 'high' };
+  const out: Options = { lang: 'ko', calmFlash: false, noShake: false, muted: false, volume: 0.7, painter: 'look', quality: 'high', joinSteps: false };
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (typeof saved !== 'object' || saved === null) return out;
@@ -28,6 +30,7 @@ export function loadOptions(): Options {
     if (typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1) out.volume = s.volume;
     if (s.painter === 'look' || s.painter === 'plain') out.painter = s.painter;
     if (s.quality === 'high' || s.quality === 'low') out.quality = s.quality;
+    if (typeof s.joinSteps === 'boolean') out.joinSteps = s.joinSteps;
   } catch {
     // No storage (some browsers refuse it for files): the defaults do.
   }

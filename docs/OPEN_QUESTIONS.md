@@ -228,7 +228,7 @@ The look of round 7 is approved (`docs/DECISIONS.md`); these are the places wher
 
 Light:
 
-- **LK-R1 Searchlights follow slowly.** A light swings after its gun at 1.5 radians a second, never aims nearer than 3.2 tiles and opens a little close by, so that the crowd at the wall is lit and does not flicker.
+- **LK-R1 Searchlights follow slowly.** A light swings after its gun at 0.5 radians a second, apart from the barrel, never aims nearer than 3.2 tiles and opens a little close by, so that the crowd at the wall is lit and does not flicker.
 - **LK-R2 Headlights.** On while the machine is not anchored and there is no daylight, and all through the dark era; off in a raid.
 - **LK-R3 Home power.** While all power is on the turrets, the lamps on the devices at home are red.
 - **LK-R4 Eyes.** Monsters in the dark show red eyes with a faint glow, so that a raid outside the lights can be counted.
@@ -242,7 +242,7 @@ Battle:
 Shapes and signs:
 
 - **LK-R8 Walls** in a row are drawn as long blocks. Damage and wrecks stay with their own tile.
-- **LK-R9 Firing steps** next to each other are drawn as one layer.
+- **LK-R9 Firing steps** are drawn as single pieces with their back to the wall. A setting draws those side by side as one layer; it changes the picture only. The director has not chosen between the two yet.
 - **LK-R10 Racks** show a bundle for every 12.5 of volume, so a full rack looks full with any goods.
 - **LK-R11 Signs** (sight, arc, places) are thrown light and 38% weaker by day than at night.
 - **LK-R12 Otters** wear the scarf colour of their card on the left.

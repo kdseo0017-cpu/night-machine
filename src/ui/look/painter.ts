@@ -120,6 +120,7 @@ export class LookPainter implements Painter {
     this.calm = o.calmFlash;
     this.fx.calm = o.calmFlash;
     this.fx.noShake = o.noShake;
+    this.world.joinSteps = o.joinSteps;
   }
 
   private size = { w: 0, h: 0 };

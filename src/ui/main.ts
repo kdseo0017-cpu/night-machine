@@ -268,6 +268,7 @@ function applyOptions(): void {
   byId('mute').classList.toggle('on', options.muted);
   byId('plain').classList.toggle('on', options.painter === 'plain');
   byId('lowQuality').classList.toggle('on', options.quality === 'low');
+  byId('joinSteps').classList.toggle('on', options.joinSteps);
   saveOptions(options);
 }
 
@@ -364,6 +365,10 @@ on('lowQuality', () => {
   options.quality = options.quality === 'low' ? 'high' : 'low';
   applyOptions();
   if (options.painter === 'look') changePainter();
+});
+on('joinSteps', () => {
+  options.joinSteps = !options.joinSteps;
+  applyOptions();
 });
 on('measureSpeed', () => {
   closeMenu();

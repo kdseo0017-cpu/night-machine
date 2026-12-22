@@ -5,7 +5,7 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
-import type { Otter } from '../../sim/battle/types';
+import type { DeckObject, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { OTTER_SCARVES } from '../looks';
 import type { Session } from '../session';
@@ -44,10 +44,15 @@ export interface WorldLight {
   lamps: ReadonlyMap<number, { angle: number }>;
 }
 
+/** Where a firing step looks for its wall, and how it is turned then. */
+const BACKS = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]] as const;
+
 export class World {
   readonly stamper: Stamper;
   /** Where the otters were drawn: the mouse asks. */
   otters: OtterBox[] = [];
+  /** Firing steps side by side are one layer instead of a piece each. */
+  joinSteps = false;
   private readonly state = restState();
   private readonly option: KitOptions = { ...ONE };
 
@@ -183,7 +188,8 @@ export class World {
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
       if (def.firingStep) {
-        steps.push(o.tile);
+        if (this.joinSteps) steps.push(o.tile);
+        else this.step(board, o, now);
         continue;
       }
       const w = o.turned ? def.h : def.w;
@@ -230,6 +236,18 @@ export class World {
 
   private walk: Rig | null = null;
   private walkKey = '';
+  /** A firing step by itself: its back to the wall it looks over. */
+  private step(board: Board, o: DeckObject, now: number): void {
+    const { d, map } = board;
+    const { state } = this;
+    const x = o.tile % d.width;
+    const y = Math.floor(o.tile / d.width);
+    const back = BACKS.find(([dx, dy]) => map.base[String((y + dy) * d.width + x + dx)] !== undefined);
+    rest(state);
+    state.seed = o.id;
+    this.stamper.put(kitOf(o.def), this.shape(1, 1, 0, 0), x + 0.5, 0, y + 0.5, back?.[2] ?? 0, state, now);
+  }
+
   /** The firing steps are one layer along the inside of the wall; it is laid anew when one comes or goes. */
   private steps(board: Board, tiles: readonly number[]): void {
     const { d, map } = board;

@@ -51,6 +51,7 @@ export interface PainterOptions {
   calmFlash: boolean;
   noShake: boolean;
   quality: Quality;
+  joinSteps: boolean;
 }
 
 /** Counts of the last frame, for the tests and the speed measurement. */

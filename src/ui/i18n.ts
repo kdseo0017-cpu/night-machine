@@ -194,6 +194,7 @@ const EN = {
 
   'menu.plain': 'Simple picture (for slow computers)',
   'menu.lowQuality': 'Lower picture quality',
+  'menu.joinSteps': 'Draw firing steps as one piece',
   'menu.noLook': 'This browser cannot draw the full picture, so the simple one is shown.',
   'menu.measure': 'Measure speed (50 seconds)',
   'menu.calmFlash': 'Reduce flashing',
@@ -578,6 +579,7 @@ const KO: Record<TextKey, string> = {
 
   'menu.plain': '단순한 화면 (느린 컴퓨터용)',
   'menu.lowQuality': '그림 품질 낮추기',
+  'menu.joinSteps': '발판 이어 그리기',
   'menu.noLook': '이 브라우저에서는 새 화면을 그릴 수 없어 단순한 화면으로 보여 줍니다.',
   'menu.measure': '속도 재기 (50초)',
   'menu.calmFlash': '번쩍임 줄이기',
