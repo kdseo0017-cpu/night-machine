@@ -7,6 +7,8 @@
 //   grandB   a variable star, or a failing fluorescent tube: the light of the outside flickers irregularly
 //            (never more than three changes a second), then a long stillness in which the dust hangs
 //   horror   something far too large passes: its shadow crosses the ground very slowly
+import { BLAST, FAR_DIR } from '../core/blast.js';
+
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (v) => { const t = clamp01(v); return t * t * (3 - 2 * t); };
 const DT = 1 / 60;
@@ -73,7 +75,29 @@ export function createEvents(cfg) {
     E.air = air; E.still = stillAt(t);
     E.sky = 1; E.glow = 0; E.far.level = 0; E.front.level = 0; E.wind.x = 0; E.wind.y = 0; E.shade.level = 0;
     const hx = 26.7 / (cfg.camera.zoom || 1), reach = hx * 1.35 + 6;
-    if (kind === 'grandA') {
+    if (kind === 'blast') {
+      // round 7: one far flash in every turn of the script, and the shock front that follows it. Smooth on purpose:
+      // up once, down once. What is left of the last turn (its dust) is still there when the next one starts.
+      const n = Math.floor(t / BLAST.period + 1e-9), u = t - n * BLAST.period, a = u - BLAST.far;
+      E.age = a; E.turn = n; E.clock = u;
+      if (a >= 0) {
+        const rise = safe ? smooth(a / 0.55) : smooth(a / 0.09), flash = (safe ? 0.3 : 0.92) * rise * Math.exp(-Math.max(0, a - 0.12) / (safe ? 1.0 : 0.62));
+        const after = (safe ? 0.42 : 0.6) * smooth(a / 0.9) * Math.exp(-a / 6) * (1 - smooth((a - 3.6) / 1.8)); // what burns behind the horizon: it lights the late front from the side
+        E.far.level = flash + after;
+        E.far.warm = after / Math.max(1e-6, flash + after);
+        const elev = (9 + 8 * (1 - Math.exp(-a / 2.5))) * (Math.PI / 180);
+        E.far.x = -FAR_DIR.x * Math.cos(elev); E.far.z = -FAR_DIR.y * Math.cos(elev); E.far.y = Math.sin(elev);
+      }
+      // the front: this turn's, or the one of the last turn while its dust still hangs
+      const cam = cfg.camera, corner = (BLAST.front.x - cam.x) * FAR_DIR.x + (BLAST.front.y - cam.y) * FAR_DIR.y;
+      const f = u >= BLAST.far ? u : n > 0 ? u + BLAST.period : -1, LIFE = 3.4;
+      E.front.x = FAR_DIR.x; E.front.y = FAR_DIR.y; E.front.speed = BLAST.front.speed; E.front.life = LIFE;
+      E.front.pos = corner + BLAST.front.speed * (f - BLAST.front.at);
+      E.front.level = f >= 0 && E.front.pos > -reach && E.front.pos < reach + BLAST.front.speed * LIFE ? 1 : 0;
+      const since = f - BLAST.front.at;
+      const gust = f < 0 || since <= 0 ? 0 : (2.6 * Math.exp(-since / 1.6)) * Math.min(1, since / 0.25);
+      E.wind.x = FAR_DIR.x * gust; E.wind.y = FAR_DIR.y * gust;
+    } else if (kind === 'grandA') {
       const A = EVENT.grandA, a = t - A.flash;
       E.age = a;
       if (a >= 0) {

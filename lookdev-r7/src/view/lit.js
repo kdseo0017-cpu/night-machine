@@ -9,8 +9,9 @@
 //      searchlight / headlight cones (up to 4). One set of uniforms, read by the opaque materials AND by the
 //      dust, smoke, mote and beam shaders. The loops run only over the lights that are on.
 import * as THREE from 'three';
+import { RELIEF_PARS, RELIEF_MAIN } from './relief.js';
 
-export const MAX_FLASH = 12, MAX_CONE = 4, MAX_ROOM = 16;
+export const MAX_FLASH = 12, MAX_CONE = 4, MAX_ROOM = 16, MAX_BALL = 10;
 
 const v4s = (n) => Array.from({ length: n }, () => new THREE.Vector4());
 const v3s = (n) => Array.from({ length: n }, () => new THREE.Vector3());
@@ -41,6 +42,16 @@ export const shared = {
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uSunCol: { value: new THREE.Vector3() },
   uTime: { value: 0 },
+  // round 7: the one strong directional light of the moment (sun, or the far flash) in the same units as the lamps,
+  // for the baked clouds; and where the big smoke hangs, as a few soft balls that dim that light behind them
+  uKeyDir: { value: new THREE.Vector3(0, 1, 0) },
+  uKeyCol: { value: new THREE.Vector3() },
+  uRelief: { value: null }, uReliefK: { value: new THREE.Vector4(0, 0, 0, 1) }, // the relief of the outside ground (relief.js)
+  uGustA: { value: new THREE.Vector4(0, 0, 0, 0) }, // the near wave: centre (x, z), how far it has run, strength (what it does to grass)
+  uGustB: { value: new THREE.Vector4(1, 0, 0, 0) }, // the late front: direction (x, z), its line, strength
+  uBallN: { value: 0 },
+  uBallP: { value: v4s(MAX_BALL) }, // xyz, radius
+  uBallK: { value: new Float32Array(MAX_BALL) }, // extinction at the middle, per tile
   // background events (round 6): the edge of a vast shadow that takes the light of the sky away (not the base's own
   // lights), the lean of smoke in a gust, the clock the hanging dust runs on, and sky light for the motes
   uShadeA: { value: new THREE.Vector4(0, 0, 1, 1) }, // centre x, centre z of the shadow's disc, its radius, softness of its edge
@@ -92,6 +103,9 @@ float nmConeAtt(vec3 p, int i, out vec3 toLight) {
 
 const VERT_PARS = /* glsl */ `
 varying vec3 vNmW;
+#if NM_BEND == 1
+uniform vec4 uGustA; uniform vec4 uGustB; uniform float uGrassFoot;
+#endif
 #if NM_VMAT == 1
 attribute vec4 aMat;
 varying vec4 vNmMat;
@@ -108,6 +122,19 @@ const VERT_MAIN = /* glsl */ `
     nmWp = instanceMatrix * nmWp;
   #endif
   vNmW = ( modelMatrix * nmWp ).xyz;
+  #if NM_BEND == 1
+  // grass leans away from a shock front and springs back; stones (they are greyer) stand still
+  if ( uGustA.w + uGustB.w > 0.0 && color.b < color.r * 0.6 ) {
+    float tip = max( 0.0, transformed.y - uGrassFoot ), each = fract( sin( dot( floor( vNmW.xz * 1.5 ), vec2( 12.98, 78.23 ) ) ) * 437.58 );
+    vec2 v = vNmW.xz - uGustA.xy; float r = max( length( v ), 0.1 ), q = ( uGustA.z - r ) / 27.0;
+    vec2 lean = vec2( 0.0 );
+    if ( q > 0.0 ) lean += v / r * uGustA.w * min( 1.0, 9.0 / r ) * ( 1.0 - exp( - q * 40.0 ) ) * exp( - q / 0.35 ) * ( 1.0 + 0.5 * sin( q * 23.0 + each * 6.0 ) );
+    q = ( uGustB.z - dot( vNmW.xz, uGustB.xy ) ) / 24.0;
+    if ( q > 0.0 ) lean += uGustB.xy * uGustB.w * ( 1.0 - exp( - q * 14.0 ) ) * exp( - q / 0.9 ) * ( 0.8 + 0.35 * sin( q * 17.0 + each * 6.0 ) );
+    vec3 by = vec3( lean.x * tip, - dot( lean, lean ) * tip * 0.18, lean.y * tip );
+    vNmW += by; gl_Position = projectionMatrix * ( viewMatrix * vec4( vNmW, 1.0 ) );
+  }
+  #endif
   #if NM_VMAT == 1
     vNmMat = aMat;
   #endif
@@ -138,6 +165,21 @@ uniform float uSpill;
 #endif
 uniform vec4 uShadeA;
 uniform float uShadeK;
+uniform int uBallN;
+uniform vec4 uBallP[${MAX_BALL}];
+uniform float uBallK[${MAX_BALL}];
+uniform vec3 uKeyDir;
+// how much light gets through the smoke on its way from the direction uKeyDir to the point p
+float nmSmokeShade( vec3 p ) {
+  float tau = 0.0;
+  for ( int i = 0; i < ${MAX_BALL}; i ++ ) {
+    if ( i >= uBallN ) break;
+    vec3 v = uBallP[ i ].xyz - p; float r = uBallP[ i ].w, a = dot( v, uKeyDir );
+    float d2 = max( dot( v, v ) - a * a, 0.0 ) / ( r * r );
+    tau += uBallK[ i ] * r * 2.5066 * exp( - 0.5 * d2 ) * smoothstep( - 1.2, 1.2, a / r );
+  }
+  return exp( - tau );
+}
 #if NM_GAZE == 1
 uniform int uGazeN;
 uniform vec4 uGazeA[4];
@@ -234,9 +276,12 @@ const FRAG_LIGHT = /* glsl */ `
 // The lights of the sky (hemisphere, sun, the far flash of an event) pass through the sky mask; lamps do not.
 const SKY_MARK = 'getDirectionalLightInfo( directionalLight, directLight );';
 if (!THREE.ShaderChunk.lights_fragment_begin.includes(SKY_MARK)) throw new Error('lit.js: three.js changed its directional light code; the sky mask needs a new hook');
+const SPOT_MARK = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
+if (!THREE.ShaderChunk.lights_fragment_begin.includes(SPOT_MARK)) throw new Error('lit.js: three.js changed its spot light code; the relief needs a new hook');
+const SELF = '\n#if NM_RELIEF == 1\n\t\tif ( directLight.visible ) directLight.color *= nmReliefShade( inverseTransformDirection( directLight.direction, viewMatrix ) );\n#endif\n';
 const SKY_LIGHTS = /* glsl */ `
 float nmSky = 1.0 - uShadeK * ( 1.0 - smoothstep( uShadeA.z - uShadeA.w, uShadeA.z + uShadeA.w, distance( vNmW.xz, uShadeA.xy ) ) );
-${THREE.ShaderChunk.lights_fragment_begin.replace(SKY_MARK, `${SKY_MARK}\n\t\tdirectLight.color *= nmSky;`)}
+${THREE.ShaderChunk.lights_fragment_begin.replace(SKY_MARK, `${SKY_MARK}\n\t\tdirectLight.color *= nmSky;\n\t\tif ( uBallN > 0 ) directLight.color *= nmSmokeShade( vNmW );${SELF}`).replace(SPOT_MARK, `${SPOT_MARK}${SELF}`)}
 `;
 
 /**
@@ -245,25 +290,28 @@ ${THREE.ShaderChunk.lights_fragment_begin.replace(SKY_MARK, `${SKY_MARK}\n\t\tdi
  *   vmat: roughness and metalness come per vertex (attribute aMat) instead of from the material
  *   heat: per-instance glow of hot debris (attribute iHeat)
  */
-export function lit(mat, { room = true, vmat = true, heat = false, gaze = false } = {}) {
-  mat.defines = { ...(mat.defines || {}), NM_ROOM: room ? 1 : 0, NM_VMAT: vmat ? 1 : 0, NM_HEAT: heat ? 1 : 0, NM_GAZE: gaze ? 1 : 0 };
+export function lit(mat, { room = true, vmat = true, heat = false, gaze = false, relief = false, bend = null } = {}) {
+  mat.defines = { ...(mat.defines || {}), NM_ROOM: room ? 1 : 0, NM_VMAT: vmat ? 1 : 0, NM_HEAT: heat ? 1 : 0, NM_GAZE: gaze ? 1 : 0, NM_RELIEF: relief ? 1 : 0, NM_BEND: bend !== null ? 1 : 0 };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, take('uFlashN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay'));
     Object.assign(sh.uniforms, take('uGlowN'));
     if (room) Object.assign(sh.uniforms, take('uRoomMap', 'uRoomId', 'uGenMap', 'uMapRect', 'uGenRect', 'uRoomA', 'uRoomB', 'uGenCol', 'uSkyIn', 'uSpill'));
     if (gaze) Object.assign(sh.uniforms, take('uGazeN', 'uGazeA', 'uGazeB', 'uGazeCol'));
-    Object.assign(sh.uniforms, take('uShadeA', 'uShadeK'));
+    Object.assign(sh.uniforms, take('uShadeA', 'uShadeK', 'uBallN', 'uBallP', 'uBallK', 'uKeyDir'));
+    if (relief) Object.assign(sh.uniforms, take('uRelief', 'uReliefK'));
+    if (bend !== null) Object.assign(sh.uniforms, take('uGustA', 'uGustB'), { uGrassFoot: { value: bend } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}`)
       .replace('#include <lights_fragment_begin>', SKY_LIGHTS)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${relief ? RELIEF_MAIN : ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${FRAG_MAT}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_HEAT}`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${FRAG_LIGHT}`);
   };
-  mat.customProgramCacheKey = () => `nm:${room ? 1 : 0}${vmat ? 1 : 0}${heat ? 1 : 0}${gaze ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `nm:${room ? 1 : 0}${vmat ? 1 : 0}${heat ? 1 : 0}${gaze ? 1 : 0}${relief ? 1 : 0}${bend !== null ? 1 : 0}`;
   return mat;
 }
 

@@ -282,6 +282,7 @@ export class Weapons {
 
   /** The dome of fire and the dust skirt of each thermobaric blast: one mesh each, at most two blasts at a time. */
   thermoBlasts(list) {
+    if (list.stages && list.stages.fire) { for (let i = 0; i < 2; i++) this.domes[i].visible = this.skirts[i].visible = false; return; } // round 7: baked (blast.js)
     // the list is oldest first and a blast stays in it long after its dome is gone (its soot and scorch mark are
     // still drawn): walk it from the newest, so the two meshes always go to the blasts that are burning now
     let n = 0;
@@ -548,7 +549,7 @@ export function weaponFx(fx, list) {
   for (const r of list.rockets) rocketFx(fx, r);
   for (const b of list.blasts) {
     if (b.kind === 'rocket') rocketBlastFx(fx, b, safe);
-    else if (b.kind === 'thermo') thermoBlastFx(fx, b, safe);
+    else if (b.kind === 'thermo') { if (list.stages && list.stages.fire) fx.blast.trail(fx, b, safe); else thermoBlastFx(fx, b, safe); }
   }
   // guided rockets: a thin ring on the ground marks who they are after
   for (const m of list.monsters) if (m.mark) fx.ring(m.x, m.h + 0.06, m.y, 1.5 + 0.08 * Math.sin(t * 5 + m.id), 1.5, 0.7, 0.2);
@@ -860,6 +861,7 @@ export function weaponLights(rig, list) {
   }
   for (const b of list.blasts) {
     if (b.kind !== 'thermo') continue;
+    if (list.stages && list.stages.fire) { rig.blast.lights(rig, b, safe); continue; }
     const a = b.age, s = a - THERMO.ignite;
     if (a < 0.2) rig.flash(b.x, b.h + 0.6, b.y, 6, ARMS.rifle, rig.spike(14 * (1 - a / 0.2)));
     // the burster keeps a faint pale light inside the fuel mist, so the cloud can be seen spreading in the dark

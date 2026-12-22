@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Night Machine 룩 실험 6차 — 사격장</title>
+<title>Night Machine 룩 실험 7차 — 진짜처럼 터지는 10초</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; color: #d8d4cc; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
@@ -16,6 +16,7 @@
   #ui .note { align-self: center; color: #b8b2a6; padding: 0 2px 0 0; min-width: 4.2em; }
   #hud { position: fixed; right: 10px; top: 10px; background: rgba(0, 0, 0, 0.6); padding: 6px 9px; border-radius: 5px; font: 12px/1.45 ui-monospace, monospace; white-space: pre; display: none; pointer-events: none; }
   #err { position: fixed; left: 10px; bottom: 10px; color: #ff8a70; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+  #measure { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100vw - 40px); background: rgba(10, 10, 12, 0.92); border: 1px solid #e58a35; padding: 14px 18px; border-radius: 8px; font: 15px/1.6 ui-monospace, 'D2Coding', monospace; white-space: pre-wrap; display: none; cursor: pointer; }
   body.fixed #ui { display: none; }
 </style>
 </head>
@@ -23,7 +24,9 @@
 <canvas id="c"></canvas>
 <div id="ui"></div>
 <div id="hud"></div>
+<div id="measure"></div>
 <div id="err"></div>
+<!--__BAKED__-->
 <script>/*__BUNDLE__*/</script>
 </body>
 </html>

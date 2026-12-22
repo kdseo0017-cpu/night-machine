@@ -244,7 +244,7 @@ export class WasteGround {
       for (const k of ['tile', 'tufts']) if (this[k]) { this.scene.remove(this[k]); this[k].geometry.dispose(); this[k].dispose(); }
       const T = buildTile(this.life);
       const make = (mesher, name, cast) => {
-        const o = new THREE.InstancedMesh(mesher.geometry({ mat: false }), this.mats.ground, COLS * ROWS);
+        const o = new THREE.InstancedMesh(mesher.geometry({ mat: false }), cast ? this.mats.grass : this.mats.ground, COLS * ROWS);
         o.name = name;
         o.frustumCulled = false;
         o.receiveShadow = true;

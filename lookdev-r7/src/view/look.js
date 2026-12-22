@@ -100,7 +100,7 @@ export const GAZE = { color: C('#9db4cf'), strength: 0.2 };
 /** Background events (round 6): how the numbers of events.js become light. */
 export const SKY_EVENT = {
   glow: C('#8ea3cc', 1.0), // the cold light an event adds to a night sky, at level 1
-  farWhite: C('#f4f7ff'), farWarm: C('#ffa35a'), // the far flash, and the fireball that glows on after it
+  farWhite: C('#f4f7ff'), farWarm: C('#ffa35a'), farAmber: C('#ffbd7d'), // the far flash, and the fireball that glows on after it
   farNight: 7.5, farDark: 6, farDay: 4.5, // intensity of the far light at level 1
   shade: 0.9, // how much of the sky's light the vast shadow takes
   mote: 5, // how much of the sky's light the hanging dust shows when the air is still

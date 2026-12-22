@@ -9,10 +9,12 @@
 import * as THREE from 'three';
 import { lit, sharedUniforms } from './lit.js';
 import { CH } from './props.js';
+import { GROUND_Y } from './dims.js';
 
 export function makeMaterials() {
   const solid = lit(new THREE.MeshStandardMaterial({ name: 'solid', vertexColors: true, roughness: 0.6, metalness: 0 }), { room: true, vmat: true });
-  const ground = lit(new THREE.MeshStandardMaterial({ name: 'ground', vertexColors: true, roughness: 1, metalness: 0 }), { room: true, vmat: false, gaze: true });
+  const ground = lit(new THREE.MeshStandardMaterial({ name: 'ground', vertexColors: true, roughness: 1, metalness: 0 }), { room: true, vmat: false, gaze: true, relief: true });
+  const grass = lit(new THREE.MeshStandardMaterial({ name: 'grass', vertexColors: true, roughness: 1, metalness: 0 }), { room: true, vmat: false, gaze: true, relief: true, bend: GROUND_Y - 0.17 });
   const chan = Array.from({ length: CH.COUNT }, () => new THREE.Vector3());
   const emit = new THREE.ShaderMaterial({
     name: 'emit',
@@ -47,5 +49,5 @@ export function makeMaterials() {
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   const unlit = new THREE.MeshBasicMaterial({ name: 'unlit', toneMapped: false });
-  return { solid, ground, emit, unlit, chan };
+  return { solid, ground, grass, emit, unlit, chan };
 }

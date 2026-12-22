@@ -27,6 +27,10 @@ import { shared } from './lit.js';
 import { TIER, GAZE } from './look.js';
 import { CH } from './props.js';
 import { FRAME_W, FRAME_H } from './dims.js';
+import { BlastShow, CLOUD_FRAME } from './blast.js';
+import { makeRelief } from './relief.js';
+import { Shock } from './shock.js';
+import { loadBake, hasBake } from './baked.js';
 
 export class View {
   constructor(canvas, { ss = 1, quality = 'high' } = {}) {
@@ -55,7 +59,10 @@ export class View {
     this.fx = new Fx(this.scene, quality);
     this.beams = new Beams(this.scene, quality);
     this.signs = new Signs(this.scene, ghostTurret());
-    this.post = new Post(this.renderer, this.scene, this.camera, quality);
+    this.shock = new Shock(); // round 7: bent air, shake, exposure
+    this.post = new Post(this.renderer, this.scene, this.camera, quality, this.shock.U);
+    this.blast = this.rig.blast = this.fx.blast = new BlastShow(); // round 7
+    this.show = { scene: null, frame: CLOUD_FRAME, exposure: 1, wide: 0 };
     this.world = null;
     this.mapRef = null;
     this.mapRev = -1;
@@ -84,6 +91,11 @@ export class View {
     this.post.resize(pw, ph, this.quality !== 'low' && this.ss <= 1);
   }
 
+  /** Round 7: get the baked fire and smoke onto the graphics card (once; scene=blast waits for it). */
+  loadBakes() {
+    return (this.bakesReady ||= (async () => { const all = {}; for (const k of ['hero', 'near', 'far']) if (hasBake(k)) all[k] = await loadBake(this.renderer, k, this.quality); this.blast.use(all); })());
+  }
+
   sync(list) {
     if (list.map !== this.mapRef || list.map.rev !== this.mapRev) {
       if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); }
@@ -106,8 +118,10 @@ export class View {
       this.half.x = (cam.right - cam.left) / 2 / zoom;
       this.half.y = (cam.top - cam.bottom) / 2 / zoom;
     }
-    cam.position.set(list.camera.x, Math.sin(tilt) * 80, list.camera.y + Math.cos(tilt) * 80);
-    cam.lookAt(list.camera.x, 0, list.camera.y);
+    this.shock.sync(list, this.blast.bakes ? this.blast.bakes.hero : null, list.camera, this.half, Math.sin(tilt));
+    const cx = list.camera.x + this.shock.dx, cz = list.camera.y + this.shock.dz; // only the picture shakes, not the page around it
+    cam.position.set(cx, Math.sin(tilt) * 80, cz + Math.cos(tilt) * 80);
+    cam.lookAt(cx, 0, cz);
     cam.updateMatrixWorld();
     const e = cam.matrixWorld.elements;
     shared.uCamRight.value.set(e[0], e[1], e[2]);
@@ -141,19 +155,24 @@ export class View {
       bounds.z0 = Math.min(info.bounds.z0, site.y); bounds.z1 = Math.max(info.bounds.z1, site.y + site.h);
     }
     this.ground.sync(list, bounds, this.half);
-    this.actors.sync(list, info, tier);
+    if (list.stages && list.stages.dirt && !shared.uRelief.value) shared.uRelief.value = makeRelief(this.renderer, this.quality === 'low' ? 512 : 1024);
+    // the relief lies fixed in the world: it slides under the machine with the ground
+    shared.uReliefK.value.set(list.machine.offset.x, list.machine.offset.y, list.stages && list.stages.dirt ? 1 : 0, 0.9);
+    this.actors.sync(list, info, tier, this.shock);
     this.pods.sync(list);
     this.ruts.sync(list);
     this.modules.sync(list);
     this.weapons.sync(list);
     this.burstInUse = false;
     for (const w of list.weapons) if (w.kind === 'beam' || w.kind === 'thermo') this.burstInUse = true;
-    this.farInUse = !!list.event && list.event.kind === 'grandA';
+    this.farInUse = !!list.event && (list.event.kind === 'grandA' || list.event.kind === 'blast');
     // Anchored, the hull stands a little higher on its jacks. [mock-up cheat] Instead of raising the hull and
     // everything on it, the ground and what lies on it (ruts, pods, jack feet) go down by the same amount.
     this.ground.sink(-this.pods.lift);
     this.ruts.mesh.position.y = -this.pods.lift;
     this.fx.sync(list, info, tier, this.half);
+    this.blast.sync(list, this);
+    this.stages = list.stages || null;
     this.beams.sync(list, tier, this.rig.coneN);
     this.signs.sync(list, info, this.fx.lift);
 
@@ -170,7 +189,13 @@ export class View {
 
   render() {
     this.renderer.info.reset();
-    this.post.render(this.tier);
+    const S = this.stages;
+    if (S && (S.fire || S.air || S.cam)) {
+      this.show.exposure = this.shock.exposure;
+      this.show.wide = S.cam ? 0.11 : 0;
+      this.show.scene = S.fire && this.blast.any ? this.blast.scene : null;
+      this.post.render7(this.tier, this.show);
+    } else this.post.render(this.tier);
     const r = this.renderer.info.render;
     this.frame.drawCalls = r.calls;
     this.frame.triangles = r.triangles;
@@ -196,6 +221,8 @@ export class View {
       }
     }
     burst.visible = burstWas;
+    // the clouds and embers laid over the picture (round 7)
+    if (this.blast.bakes) this.renderer.compile(this.blast.scene, this.camera);
     far.visible = farWas;
     this.renderer.setRenderTarget(null);
     for (const o of hidden) o.visible = false;

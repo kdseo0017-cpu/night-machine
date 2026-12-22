@@ -4,6 +4,7 @@
 import { BIG, START, START_TWO } from './maps.js';
 import { startFor } from './sim.js';
 import { tileAt } from '../core/tiles.js';
+import { BLAST } from '../core/blast.js';
 
 const W = Math.PI, N = -Math.PI / 2, S = Math.PI / 2, E = 0;
 const MACHINE_SPEED = 1.5; // tiles per second (monsters walk 3)
@@ -225,6 +226,20 @@ function range(o) {
   };
 }
 
+/** Round 7: the firing range at night with nothing but its corner turrets, its crew and its mortar, and one scripted blast every ten seconds. */
+function blast(o) {
+  const cfg = range({ ...o, weapon: 'thermo', sky: 'night' });
+  const P = [1.25, 1.4, 1.3, 1.35];
+  return {
+    ...cfg, key: 'blast', event: 'blast',
+    shooters: BIG.steps.map(([x, y], i) => ({ x, y, face: E, period: P[i], start: 0.4 + i * 0.31 })),
+    turrets: cfg.turrets.map((t) => (t.kind === 'mortar' ? { ...t, off: false } : { ...t, firing: true })),
+    // the mortar speaks on the side away from the blast, in the gaps of the script (one shell every 5 s)
+    mortar: { targets: [[27.5, 13.5], [26.5, 6.5]], first: 2.4, period: 5, flight: 1 },
+    arsenal: { ...cfg.arsenal, thermoTargets: [[BLAST.x, BLAST.y]], first: { ...cfg.arsenal.first, thermo: BLAST.land - 1.5 } },
+  };
+}
+
 const CHORES = [
   { x: 3.5, y: 17.08, face: N, act: 'eat' },
   { x: 2.6, y: 10.5, face: N, act: 'water', walk: { a: { x: 2.6, y: 10.5, face: N }, b: { x: 6.3, y: 10.5, face: S }, go: 2.6, stay: 3.4, offset: 4.6 } },
@@ -298,6 +313,7 @@ export const SCENES = {
     }),
   },
   range: { label: '사격장', make: (o) => range(o) },
+  blast: { label: '폭발 10초', make: (o) => blast(o) },
   placeA: { label: '설치 ① 외벽', make: () => place(23, 11, 0) },
   placeB: { label: '설치 ② 바닥', make: () => place(18, 5, 0.4) },
   chase: {

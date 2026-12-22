@@ -1,5 +1,9 @@
 // The page: reads the address values, runs the stage in fixed steps, hands each draw list to the view.
 //
+//   ?scene=blast      round 7: one perfected blast, ten seconds, over and over (the default of this folder)
+//   &fire=0 &air=0 &cam=0 &shake=0 &dirt=0   switch one stage of round 7 off: baked fire and smoke, bending air,
+//                     shake and exposure, the shake alone, relief of the outside ground (all off = the round 6 way)
+//
 //   ?scene=day|night|peace|dark|lever|start|anchor|range|placeA|placeB|chase   (small = start)
 //
 //   the firing range (round 6), ?scene=range:
@@ -35,12 +39,14 @@ import { View } from './view/view.js';
 import { SCENES, WEAPON_KINDS } from './stage/scenes.js';
 import { EVENT_KINDS } from './stage/events.js';
 import { createSim, DT } from './stage/sim.js';
+import { Measure } from './measure.js';
 import { MAX_FLASH } from './view/lit.js';
 
 const q = new URLSearchParams(location.search);
 const num = (k) => (q.has(k) && q.get(k) !== '' && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null);
 const opt = {
-  scene: q.get('scene') === 'small' ? 'start' : SCENES[q.get('scene')] ? q.get('scene') : 'night',
+  scene: q.get('scene') === 'small' ? 'start' : SCENES[q.get('scene')] ? q.get('scene') : 'blast',
+  fire: q.get('fire') !== '0', air: q.get('air') !== '0', cam: q.get('cam') !== '0', shake: q.get('shake') !== '0', dirt: q.get('dirt') !== '0',
   breach: q.get('breach') === '1',
   count: num('count') || 0,
   tilt: Math.min(90, Math.max(35, num('tilt') || 80)),
@@ -92,16 +98,19 @@ function start() {
     weapon: opt.weapon, ripple: opt.ripple, aim: opt.aim, core: opt.core, rail: opt.rail, sweep: opt.sweep, charge: opt.charge, sky: opt.sky,
   });
   // looks only: which ground, how much life on it, which way the machine travels, how close the camera is, a background event
-  Object.assign(cfg, { ground: opt.ground, life: opt.life, dir: (opt.dir * Math.PI) / 180, event: EVENT_SCENES.has(opt.scene) ? opt.event : null, safe: opt.safe });
+  Object.assign(cfg, { ground: opt.ground, life: opt.life, dir: (opt.dir * Math.PI) / 180, event: EVENT_SCENES.has(opt.scene) ? opt.event : cfg.event || null, safe: opt.safe });
   if (opt.zoom !== null) cfg.camera = { ...cfg.camera, zoom: opt.zoom };
   sim = createSim(cfg);
   lookdev.sim = sim;
   // live only: a scripted attach starts at 8 s; skip the wait so the button shows it at once
   if (opt.t === null && cfg.attach) for (let i = 0, n = Math.round((cfg.attach.at - 0.6) / DT); i < n; i++) sim.step();
 }
+const stages = { fire: true, air: true, cam: true, shake: true, dirt: true };
 function listNow() {
+  for (const k in stages) stages[k] = opt[k] && !(k === 'shake' && !opt.cam);
   const list = sim.drawList(opt.tilt);
   list.safe = opt.safe;
+  list.stages = opt.scene === 'blast' ? stages : null;
   return list;
 }
 function draw() {
@@ -140,11 +149,30 @@ function address() {
   }
   if (opt.zoom !== null) p.set('zoom', String(opt.zoom));
   if (opt.event && EVENT_SCENES.has(opt.scene)) p.set('event', opt.event);
+  if (opt.scene === 'blast') for (const k of ['fire', 'air', 'cam', 'shake', 'dirt']) if (!opt[k]) p.set(k, '0');
   if (opt.safe) p.set('safe', '1');
   if (opt.slow !== 1) p.set('slow', String(opt.slow));
   history.replaceState(null, '', `?${p}`);
 }
+// ---------------------------------------------------------------- how fast it runs, stage by stage
+const box = document.getElementById('measure'), measure = new Measure(view.renderer, box);
+lookdev.measure = measure;
+box.onclick = () => { if (!measure.on) box.style.display = 'none'; };
+async function measureNow() {
+  if (measure.on) return;
+  const keys = Object.keys(stages), was = { slow: opt.slow, ...Object.fromEntries(keys.map((k) => [k, opt[k]])) };
+  if (opt.scene !== 'blast') { opt.scene = 'blast'; opt.zoom = null; }
+  opt.slow = 1; paused = false;
+  await view.loadBakes();
+  measure.start(
+    (flags) => { for (const k of keys) opt[k] = !!flags[k]; },
+    (again) => { start(); if (!again) warmUp(); },
+    () => { Object.assign(opt, was); address(); buttons(); });
+  folded = true;
+  buttons();
+}
 const RAIDS = new Set(['day', 'night']);
+let folded = opt.scene === 'blast'; // the panel starts folded where it would cover the base
 function buttons() {
   ui.textContent = '';
   const add = (label, on, fn) => {
@@ -158,6 +186,13 @@ function buttons() {
   const row = () => { const s = document.createElement('span'); s.className = 'row'; ui.appendChild(s); };
   const note = (text) => { const s = document.createElement('span'); s.className = 'note'; s.textContent = text; ui.appendChild(s); };
   const W = opt.weapon, has = (k) => opt.scene === 'range' && (W === k || W === 'all');
+  add(folded ? '☰ 조작 버튼 펼치기' : '✕ 접기', false, () => { folded = !folded; buttons(); });
+  if (folded) {
+    add('점멸 줄이기', opt.safe, () => { opt.safe = !opt.safe; sim.setSafe(opt.safe); address(); buttons(); });
+    add('성능 재기 (50초)', measure.on, measureNow);
+    return;
+  }
+  row();
   for (const [id, sc] of Object.entries(SCENES)) add(sc.label, id === opt.scene, () => { opt.scene = id; opt.breach = false; opt.stall = false; opt.home = null; opt.attach = false; opt.zoom = null; restart(); });
   gap();
   if (opt.scene === 'night') add('벽 1칸 파손', sim.breached, () => { opt.breach = !sim.breached; sim.setBreach(opt.breach); address(); buttons(); });
@@ -167,6 +202,18 @@ function buttons() {
   }
   if (opt.scene === 'dark') add('멈춤(유예 15초)', opt.stall, () => { opt.stall = !opt.stall; restart(); });
   if (opt.scene === 'start') add('2번째 모듈 붙이기 (1칸 접촉)', opt.attach, () => { opt.attach = !opt.attach; restart(); });
+  if (opt.scene === 'blast') {
+    row(); note('7차 단계');
+    const flip = (k) => () => { opt[k] = !opt[k]; address(); buttons(); };
+    add('① 구운 불·연기', opt.fire, flip('fire'));
+    add('② 휘는 공기', opt.air, flip('air'));
+    add('③ 흔들림·노출', opt.cam, flip('cam'));
+    add('흔들림만', opt.cam && opt.shake, flip('shake'));
+    add('④ 바깥 땅 요철', opt.dirt, flip('dirt'));
+    gap();
+    const on = opt.fire || opt.air || opt.cam || opt.dirt;
+    add(on ? '전부 끄기 (6차 방식)' : '전부 켜기', false, () => { for (const k of ['fire', 'air', 'cam', 'shake', 'dirt']) opt[k] = !on; address(); buttons(); });
+  }
   if (opt.scene === 'range') {
     // ---- the firing range: which weapon, and under each weapon its comparison buttons
     row(); note('무기');
@@ -203,7 +250,7 @@ function buttons() {
   add('4차 땅(균열)', opt.ground === 'crack', () => { opt.ground = opt.ground === 'crack' ? 'waste' : 'crack'; restart(); });
   gap();
   for (const deg of [80, 90]) add(`기울기 ${deg}°`, opt.tilt === deg, () => { opt.tilt = deg; address(); buttons(); });
-  const zoomNow = opt.zoom ?? (opt.scene === 'range' ? 0.75 : 1);
+  const zoomNow = opt.zoom ?? (opt.scene === 'range' || opt.scene === 'blast' ? 0.75 : 1);
   for (const [label, z] of [['가까이', 1], ['보통', 0.75], ['멀리', 0.6]]) add(`카메라 ${label}`, zoomNow === z, () => { opt.zoom = z; restart(); });
   gap();
   add('느린 재생 0.25배', opt.slow !== 1, () => { opt.slow = opt.slow === 1 ? 0.25 : 1; address(); buttons(); });
@@ -211,9 +258,11 @@ function buttons() {
   add('점멸 줄이기', opt.safe, () => { opt.safe = !opt.safe; sim.setSafe(opt.safe); address(); buttons(); });
   gap();
   add('숫자 표시', opt.fps, () => { opt.fps = !opt.fps; address(); buttons(); });
+  add('성능 재기 (50초)', measure.on, measureNow);
   add('다시 시작', false, restart);
 }
-function restart() {
+async function restart() {
+  if (opt.scene === 'blast') await view.loadBakes();
   start();
   address();
   buttons();
@@ -239,6 +288,8 @@ function showNumbers(fps) {
     (i.warnings.length ? `\n! ${i.warnings.join('\n! ')}` : '');
 }
 
+async function run() {
+if (opt.scene === 'blast') await view.loadBakes(); // the picture is not "ready" before the baked fire is on the card
 start();
 if (opt.t !== null) {
   // frozen picture: advance the stage to exactly t, draw once
@@ -257,11 +308,14 @@ if (opt.t !== null) {
   const loop = (now) => {
     // slow motion and pause only change how fast the stage is stepped; the picture at a given t is the same
     acc += paused ? 0 : Math.min(0.1, (now - last) / 1000) * opt.slow;
+    const before = last;
     last = now;
     let n = 0;
     while (acc >= DT && n < 6) { sim.step(); acc -= DT; n++; }
     if (n === 6) acc = 0;
+    measure.before();
     draw();
+    measure.after(now, before);
     frames++;
     if (now - since >= 500) { fps = (frames * 1000) / (now - since); frames = 0; since = now; showNumbers(fps); }
     lookdev.ready = true;
@@ -269,3 +323,5 @@ if (opt.t !== null) {
   };
   requestAnimationFrame(loop);
 }
+}
+run().catch((e) => { errBox.textContent = String(e && e.message); throw e; });

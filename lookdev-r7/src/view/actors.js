@@ -403,7 +403,8 @@ export class Actors {
     this.mapRef = null;
   }
 
-  sync(list, info, tier) {
+  sync(list, info, tier, shock) {
+    this.shock = shock; // round 7: who the shock fronts are passing right now (looks only)
     const b = this.b;
     this.eyeGain = tier.eyes;
     for (const x of this.live) x.begin();
@@ -479,7 +480,9 @@ export class Actors {
       lYaw = 0.2; lPitch = 0.15; rYaw = -0.2; rPitch = 0.15;
       lean = 0.1;
     }
-    mat(_base, o.x - Math.cos(o.facing) * kick, o.h + bob, o.y - Math.sin(o.facing) * kick, yaw, 0, lean, S);
+    const F = this.shock.flinch(o.x, o.y);
+    if (F.k > 0) { bob -= 0.05 * F.k; lean += 0.22 * F.k; headPitch += 0.35 * F.k; tailYaw += 0.8 * F.k * Math.sin(t * 40); } // ducks
+    mat(_base, o.x - Math.cos(o.facing) * kick + F.x * 0.1, o.h + bob, o.y - Math.sin(o.facing) * kick + F.z * 0.1, yaw, 0, lean, S);
     (combat ? b.otterCombat : b.otterWork).put(_base, tint);
     (combat ? b.headHelmet : b.headBare).put(child(_m, _base, 0.1, 0.57, 0, headYaw, 0, -headPitch, 1.14), tint);
     const armCol = combat ? ARM_ARMOR : _col.copy(ARM_FUR).multiply(tint);
@@ -525,6 +528,8 @@ export class Actors {
     const k = (0.84 + hash2(mo.id, 7, 3) * 0.4) * (1 + mo.hit * 1.4), warm = (hash2(mo.id, 9, 3) - 0.4) * 0.22;
     _col.setRGB(k * (1 + warm), k, k * (1 - warm));
     const fx = Math.cos(mo.facing), fz = Math.sin(mo.facing);
+    const F = this.shock.flinch(mo.x, mo.y);
+    if (F.k > 0) { jx += F.x * 0.3; jz += F.z * 0.3; squash *= 1 - 0.28 * F.k; roll += (hash2(mo.id, 3, 12) - 0.5) * 0.7 * F.k; pitch += 0.12 * F.k; } // pressed down and shoved
     mat(_base, mo.x + fx * lunge + jx, mo.h + rise, mo.y + fz * lunge + jz, yaw, roll, pitch, S, S * squash, S);
     this.bodies[kind].put(_base, _col);
     for (let i = 0; i < V.claws.length; i++) {

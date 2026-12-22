@@ -2,7 +2,7 @@
 // (no other file is loaded at run time).
 // usage: node tools/build.mjs [--dev] [--entry=src/other.js --out=dist/other.html]
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,7 +20,11 @@ const result = await build({
   legalComments: 'none',
 });
 const js = result.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
-const html = readFileSync(resolve(root, 'src/page.html'), 'utf8').replace('/*__BUNDLE__*/', () => js);
+// the baked fire and smoke (tools/bake) travel inside the page as text, so that it opens from a file with no server
+const dir = resolve(root, arg('baked', 'baked')), names = existsSync(dir) ? readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort() : [];
+let size = 0;
+const baked = names.map((f) => { const d = readFileSync(resolve(dir, f)); size += d.length; return `<script type="text/plain" id="bake:${f}">${f.endsWith('.json') ? d.toString('utf8') : d.toString('base64')}</script>`; }).join('\n');
+const html = readFileSync(resolve(root, 'src/page.html'), 'utf8').replace('<!--__BAKED__-->', () => baked).replace('/*__BUNDLE__*/', () => js);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, html);
-console.log(`${out} written (${(html.length / 1024).toFixed(0)} KiB)`);
+console.log(`${out} written (${(html.length / 1024).toFixed(0)} KiB, of which baked pictures ${(size / 1048576).toFixed(2)} MiB before text encoding)`);

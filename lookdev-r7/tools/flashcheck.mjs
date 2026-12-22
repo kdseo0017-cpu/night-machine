@@ -1,7 +1,8 @@
 // Counts flashes the way WCAG 2.3.1 ("three flashes or below threshold") defines them, on the real pictures.
+// Two ways of counting run on the same pictures, and a scene passes only when both stay within the limit.
 //
-// How it measures
-//   - The page is run frame by frame at a fixed rate (default 30 pictures per second of stage time), drawn at
+// METHOD A (round 6): how often does each cell flash, and do enough cells of one window flash that often?
+//   - The page is run frame by frame at a fixed rate (method A: 30 pictures per second of stage time), drawn at
 //     480x270 (the same framing as 1920x1080, a quarter of the size), and every picture is read back.
 //   - The picture is cut into CELLS of 10x10 pixels (40x40 pixels of the 1920x1080 picture). A cell's value is the
 //     mean relative luminance of its pixels (sRGB -> linear, 0.2126 R + 0.7152 G + 0.0722 B; 0 = black, 1 = white).
@@ -20,9 +21,21 @@
 //   - Red flashes are counted the same way on the saturated-red measure of WCAG (R / (R + G + B) >= 0.8,
 //     change of (R - G - B) x 320 > 20), on cell means.
 //
+// METHOD B (round 7): how often does a large area change at once?
+//   - 60 pictures per second, with cells of 10x10 AND of 5x5 pixels (the worse of the two counts).
+//   - A cell CHANGES when its luminance has moved by 0.1 or more from its last turning point and the darker of the two
+//     values is below 0.8. For red: (R - G - B) x 320 has moved by more than 20 and at least one end of the change is
+//     saturated red (R / (R + G + B) >= 0.8).
+//   - Whenever ANY cells that together make up a quarter of the window change in the same direction within 0.1 s, that
+//     is one LARGE CHANGE. The cells need not touch each other. The changes that made it up are used and never counted
+//     again; if another quarter follows, that is another large change.
+//   - Brightening and darkening count alike; one of each makes a flash. Reported: for every window and every second the
+//     smaller of the two numbers, in whatever order they came (so this, too, errs on the strict side).
+//
 // usage: node tools/flashcheck.mjs                 every weapon and every event, flashes reduced off and on
+//        node tools/flashcheck.mjs --round7        scene=blast: three camera distances, flashes reduced off and on
 //        node tools/flashcheck.mjs "<query>=<from>-<to>" ...   only these (seconds of stage time)
-//        --fps=60       sample every stage step instead of every other one
+//        --chunk=1.5    seconds of stage time one page draws in one go (long runs are cut up and drawn side by side)
 //        --jobs=4       pages run side by side
 //        --out=<file>   where the table goes as JSON (default: screenshots/flash.json)
 //        --page=<file>  the built page to measure (default: dist/index.html)
@@ -34,10 +47,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const flag = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || `--${name}=${fallback}`).slice(name.length + 3);
-const FPS = +flag('fps', 30), JOBS = +flag('jobs', 4), OUT = flag('out', resolve(root, 'screenshots/flash.json'));
+const FPS = 30, FPS_B = 60, CHUNK = +flag('chunk', 1.5), JOBS = +flag('jobs', 4), OUT = flag('out', resolve(root, 'screenshots/flash.json'));
 const PAGE = resolve(root, flag('page', 'dist/index.html'));
 const W = 480, H = 270, CELL = 10, CW = W / CELL, CH = H / CELL; // 48 x 27 cells
 const WIN_W = 8, WIN_H = 6, LARGE = 12; // window in cells, cells that make a transition large
+const FINE = 5, FW = W / FINE, FH = H / FINE; // the small cells
 const STEP = 0.1, DARK = 0.8, NEAR = 0.1; // luminance step, ceiling of the darker value, seconds that count as "at once"
 
 const weapons = [
@@ -49,39 +63,97 @@ const events = [
   ['scene=range&weapon=basic&event=grandB', 2, 11], ['scene=dark&event=grandB', 2, 11],
   ['scene=range&weapon=basic&event=horror', 1, 9], ['scene=range&weapon=basic&event=horror', 12, 22], ['scene=dark&event=horror', 10, 20],
 ];
+const blast = [];
+for (const safe of ['', '&safe=1']) for (const zoom of ['&zoom=0.6', '', '&zoom=1']) blast.push([`scene=blast${zoom}${safe}`, 0, 12.4]); // ten seconds, the seam, and the next blast
 let runs = [];
 const asked = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (asked.length) for (const a of asked) { const cut = a.lastIndexOf('='), [from, to] = a.slice(cut + 1).split('-').map(Number); runs.push({ query: a.slice(0, cut), from, to }); }
+else if (process.argv.includes('--round7')) for (const [query, from, to] of blast) runs.push({ query, from, to });
 else for (const safe of [0, 1]) {
   for (const [q, from, to] of weapons) runs.push({ query: `scene=range&${q}${safe ? '&safe=1' : ''}`, from, to });
   for (const [q, from, to] of events) runs.push({ query: `${q}${safe ? '&safe=1' : ''}`, from, to });
 }
 
-/** In the page: advance, draw, read the picture back, return the cell means (luminance, red measure) of n pictures. */
+/** In the page: advance, draw, read the picture back, return the mean linear colour of every small cell of n pictures. */
 function sample([n, steps, cell]) {
   const L = window.__lookdev, gl = L.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
   const S = (window.__fc ||= { px: new Uint8Array(w * h * 4), lin: Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) });
-  const cw = Math.floor(w / cell), ch = Math.floor(h / cell), out = [];
+  const cw = Math.floor(w / cell), ch = Math.floor(h / cell), out = [], k = 1e5 / (cell * cell);
   for (let f = 0; f < n; f++) {
     const t = L.advance(steps);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, S.px);
-    const lum = new Array(cw * ch), red = new Array(cw * ch);
+    const rgb = new Array(cw * ch * 3);
     for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
       let r = 0, g = 0, b = 0;
       for (let y = 0; y < cell; y++) {
         let i = ((cy * cell + y) * w + cx * cell) * 4;
         for (let x = 0; x < cell; x++, i += 4) { r += S.lin[S.px[i]]; g += S.lin[S.px[i + 1]]; b += S.lin[S.px[i + 2]]; }
       }
-      const k = 1 / (cell * cell);
-      r *= k; g *= k; b *= k;
-      lum[cy * cw + cx] = Math.round((0.2126 * r + 0.7152 * g + 0.0722 * b) * 1e4) / 1e4;
-      red[cy * cw + cx] = r / (r + g + b + 1e-6) >= 0.8 ? Math.round(Math.max(0, r - g - b) * 320 * 10) / 10 : 0;
+      const o = (cy * cw + cx) * 3;
+      rgb[o] = Math.round(r * k); rgb[o + 1] = Math.round(g * k); rgb[o + 2] = Math.round(b * k);
     }
     const I = L.info();
-    out.push({ t, lum, red, info: [I.drawCalls, I.triangles, I.activeLights, I.shadowLights, I.flashAsked] });
+    out.push({ t, rgb, info: [I.drawCalls, I.triangles, I.activeLights, I.shadowLights, I.flashAsked] });
   }
   return out;
+}
+
+/** The measures of one cell size from the small cells: luminance, the red measure, and whether the red is saturated. */
+function measures(frames, times) {
+  const cw = FW / times, ch = FH / times;
+  return frames.map((f) => {
+    const lum = new Float32Array(cw * ch), red = new Float32Array(cw * ch), raw = new Float32Array(cw * ch), sat = new Uint8Array(cw * ch);
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      let r = 0, g = 0, b = 0;
+      for (let j = 0; j < times; j++) for (let i = 0; i < times; i++) { const o = ((y * times + j) * FW + x * times + i) * 3; r += f.rgb[o]; g += f.rgb[o + 1]; b += f.rgb[o + 2]; }
+      const k = 1e-5 / (times * times), c = y * cw + x;
+      r *= k; g *= k; b *= k;
+      lum[c] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      sat[c] = r / (r + g + b + 1e-6) >= 0.8 ? 1 : 0;
+      raw[c] = Math.max(0, r - g - b) * 320;
+      red[c] = sat[c] ? raw[c] : 0;
+    }
+    return { t: f.t, lum, red, raw, sat };
+  });
+}
+
+/** METHOD B. frames: measures at 60 pictures a second; times: how many small cells a cell is wide. */
+function atOnce(frames, key, step, times) {
+  const cw = FW / times, ch = FH / times, ww = (WIN_W * CELL) / (FINE * times), wh = (WIN_H * CELL) / (FINE * times), need = Math.ceil((ww * wh) / 4), n = frames.length;
+  // every change of every cell: [frame, +1 / -1]
+  const C = Array.from({ length: cw * ch }, (_, c) => {
+    const out = []; let lo = 0, hi = 0, dir = 0; // frames of the turning points
+    const v = (f) => frames[f][key][c], good = (a, b) => (key === 'lum' ? Math.min(v(a), v(b)) < DARK : frames[a].sat[c] || frames[b].sat[c]), far = (d) => (key === 'lum' ? d >= step : d > step);
+    for (let f = 1; f < n; f++) {
+      if (dir <= 0) { if (v(f) < v(lo)) lo = f; if (far(v(f) - v(lo)) && good(lo, f)) { out.push([f, 1]); dir = 1; hi = f; continue; } }
+      if (dir >= 0) { if (v(f) > v(hi)) hi = f; if (far(v(hi) - v(f)) && good(f, hi)) { out.push([f, -1]); dir = -1; lo = f; continue; } }
+    }
+    return out;
+  });
+  const near = Math.round(NEAR * FPS_B);
+  let worst = 0, at = null, most = 0;
+  for (let y = 0; y + wh <= ch; y++) for (let x = 0; x + ww <= cw; x++) {
+    const up = new Int16Array(n), down = new Int16Array(n); let any = 0;
+    for (let j = 0; j < wh; j++) for (let i = 0; i < ww; i++) for (const [f, d] of C[(y + j) * cw + x + i]) { (d > 0 ? up : down)[f]++; any++; }
+    if (any < 2 * need) continue;
+    const events = (count) => { // how many large changes, and when
+      const out = []; let from = 0, sum = 0;
+      for (let f = 0; f < n; f++) {
+        sum += count[f];
+        while (from < f - near) sum -= count[from++];
+        if (sum >= need) { out.push(f); sum = 0; from = f + 1; } // used up
+      }
+      return out;
+    };
+    const U = events(up), D = events(down);
+    for (const f of [...U, ...D]) {
+      const u = U.filter((g) => g >= f && g <= f + FPS_B).length, d = D.filter((g) => g >= f && g <= f + FPS_B).length, k = Math.min(u, d);
+      most = Math.max(most, u + d);
+      if (k > worst) { worst = k; at = { x: x * FINE * times * 4, y: (ch - y - wh) * FINE * times * 4, t: Math.round(frames[f].t * 100) / 100 }; }
+    }
+  }
+  return { large: worst, changes: most, at };
 }
 
 /** Transitions of one series: +1 / -1 at the frame where the value has moved `step` from its last turning point. */
@@ -147,32 +219,41 @@ function analyse(frames, key, step, ok) {
 }
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
-const results = new Array(runs.length);
+const results = new Array(runs.length), t0 = Date.now();
+// long runs are cut into pieces (a frozen picture equals the running one, so the pieces join without a seam)
+const pieces = [];
+runs.forEach((r, i) => { r.total = Math.round((r.to - r.from) * FPS_B); r.parts = []; for (let f = 0; f < r.total; f += Math.round(CHUNK * FPS_B)) { const p = { r, i, k: r.parts.length, at: f, n: Math.min(Math.round(CHUNK * FPS_B), r.total - f) }; r.parts.push(null); pieces.push(p); } });
+function judge(r, i) {
+  const frames = r.parts.flat(), A = measures(frames, 2), F = measures(frames, 1), half = A.filter((_, f) => f % 2 === 0);
+  const lum = analyse(half, 'lum', STEP, (dark) => dark < DARK), red = analyse(half, 'red', 20, () => true);
+  const b = [atOnce(A, 'lum', STEP, 2), atOnce(F, 'lum', STEP, 1)], br = [atOnce(A, 'raw', 20, 2), atOnce(F, 'raw', 20, 1)], worse = (p) => (p[1].large > p[0].large ? p[1] : p[0]), B = worse(b), BR = worse(br);
+  // the busiest picture of the run (most triangles), and the most each number reached
+  const busy = frames.reduce((a, f) => (f.info[1] > a.info[1] ? f : a)), most = [0, 1, 2, 3, 4].map((k) => frames.reduce((a, f) => Math.max(a, f.info[k]), 0));
+  const busiest = { t: Math.round(busy.t * 100) / 100, drawCalls: busy.info[0], triangles: busy.info[1], max: { drawCalls: most[0], triangles: most[1], activeLights: most[2], shadowLights: most[3], lightsAsked: most[4] } };
+  results[i] = { query: r.query, from: r.from, to: r.to, A: { large: lum.large, cell: lum.cell, share: lum.share, where: lum.at, red: red.large, redCell: red.cell }, B: { large: B.large, changes: B.changes, where: B.at, red: BR.large, redChanges: BR.changes, redWhere: BR.at, cells10: b[0].large, cells5: b[1].large }, busiest };
+  console.log(`${r.query}  ${r.from}-${r.to}s\n   A  large ${lum.large}/s (cell ${lum.cell}/s, biggest change ${lum.share}% of a window)  red ${red.large}/s (cell ${red.cell})  ${JSON.stringify(lum.at)}\n   B  large ${B.large}/s (${B.changes} changes; 10 px ${b[0].large}, 5 px ${b[1].large})  red ${BR.large}/s (${BR.changes} changes)  ${JSON.stringify(B.at)} ${JSON.stringify(BR.at)}\n   most: ${most[0]} calls, ${most[1]} triangles, ${most[2]} lights on, ${most[3]} with shadow, ${most[4]} asked for the array  [${((Date.now() - t0) / 1000).toFixed(0)}s]`);
+  r.parts = null;
+}
 let next = 0;
 async function worker() {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-  for (;;) {
-    const i = next++;
-    if (i >= runs.length) break;
-    const r = runs[i], t0 = Date.now();
-    await page.goto(`${pathToFileURL(PAGE)}?${r.query}&t=${r.from}`, { timeout: 600000 });
+  while (next < pieces.length) {
+    const p = pieces[next++], r = p.r;
+    await page.goto(`${pathToFileURL(PAGE)}?${r.query}&t=${(r.from + p.at / FPS_B).toFixed(4)}`, { timeout: 600000 });
     await page.waitForFunction(() => window.__lookdev && window.__lookdev.ready === true, null, { timeout: 600000 });
-    const frames = [], total = Math.round((r.to - r.from) * FPS);
-    while (frames.length < total) frames.push(...(await page.evaluate(sample, [Math.min(15, total - frames.length), Math.round(60 / FPS), CELL])));
-    const lum = analyse(frames, 'lum', STEP, (dark) => dark < DARK), red = analyse(frames, 'red', 20, () => true);
-    // the busiest picture of the run (most triangles), and the most each number reached
-    const busy = frames.reduce((a, f) => (f.info[1] > a.info[1] ? f : a)), most = [0, 1, 2, 3, 4].map((k) => frames.reduce((a, f) => Math.max(a, f.info[k]), 0));
-    const busiest = { t: Math.round(busy.t * 100) / 100, drawCalls: busy.info[0], triangles: busy.info[1], max: { drawCalls: most[0], triangles: most[1], activeLights: most[2], shadowLights: most[3], lightsAsked: most[4] } };
-    results[i] = { query: r.query, from: r.from, to: r.to, large: lum.large, cell: lum.cell, share: lum.share, where: lum.at, redLarge: red.large, redCell: red.cell, busiest };
-    console.log(`${r.query}  ${r.from}-${r.to}s  large ${lum.large}/s  cell ${lum.cell}/s  biggest change ${lum.share}% of a window  red ${red.large}/s (cell ${red.cell})  most: ${most[0]} calls, ${most[1]} triangles, ${most[2]} lights on, ${most[3]} with shadow, ${most[4]} asked for the array  [${((Date.now() - t0) / 1000).toFixed(0)}s]`);
+    await page.evaluate(() => { window.__fc = null; });
+    const frames = [];
+    while (frames.length < p.n) { const m = frames.length ? Math.min(15, p.n - frames.length) : 1; frames.push(...(await page.evaluate(sample, [m, frames.length ? 1 : 0, FINE]))); } // the first picture is the frozen one itself
+    r.parts[p.k] = frames;
+    if (r.parts.every(Boolean)) judge(r, p.i);
   }
   await page.close();
 }
-await Promise.all(Array.from({ length: Math.min(JOBS, runs.length) }, worker));
+await Promise.all(Array.from({ length: Math.min(JOBS, pieces.length) }, worker));
 await browser.close();
 mkdirSync(dirname(OUT), { recursive: true });
-writeFileSync(OUT, JSON.stringify({ method: { fps: FPS, picture: [W, H], cell: CELL * 4, window: [WIN_W * CELL * 4, WIN_H * CELL * 4], largeShare: LARGE / (WIN_W * WIN_H), step: STEP, darkBelow: DARK }, results }, null, 2) + '\n');
-const worst = results.reduce((a, r) => Math.max(a, r.large, r.redLarge), 0);
+writeFileSync(OUT, JSON.stringify({ method: { picture: [W, H], window: [WIN_W * CELL * 4, WIN_H * CELL * 4], step: STEP, darkBelow: DARK, A: { fps: FPS, cell: CELL * 4, share: LARGE / (WIN_W * WIN_H) }, B: { fps: FPS_B, cells: [CELL * 4, FINE * 4], share: 0.25, within: NEAR } }, results }, null, 2) + '\n');
+const worst = results.reduce((a, r) => Math.max(a, r.A.large, r.A.red, r.B.large, r.B.red), 0);
 console.log(`worst: ${worst} large flashes in a second (WCAG 2.3.1 allows 3)`);
 process.exitCode = worst > 3 ? 1 : 0;

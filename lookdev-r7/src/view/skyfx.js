@@ -13,7 +13,8 @@ const CELL = 2.3; // one puff column per this many tiles of ground
 
 export function eventFx(fx, list, info, half) {
   const E = list.event;
-  if (E.kind !== 'grandA' || E.front.level <= 0) return;
+  if ((E.kind !== 'grandA' && E.kind !== 'blast') || E.front.level <= 0) return;
+  if (E.kind === 'blast' && list.stages && list.stages.fire) return; // round 7 draws a baked front instead
   const F = E.front, cam = list.camera, B = info.bounds, LIFE = F.life, SPEED = F.speed; // seconds a lifted puff hangs, tiles per second
   // only the band the front has crossed in the last LIFE seconds holds dust: walk the cells of that band
   const reach = Math.hypot(half.x, half.y) + 4, band = LIFE * SPEED;

@@ -82,9 +82,10 @@ export class LightRig {
     F.visible = false;
     scene.add(F, F.target);
     this.lights = [this.hemi, this.sun, ...this.spots, B, F];
-    this.cand = Array.from({ length: CANDIDATES }, () => ({ x: 0, y: 0, z: 0, reach: 0, r: 0, g: 0, b: 0, score: 0 }));
+    this.cand = Array.from({ length: CANDIDATES }, () => ({ x: 0, y: 0, z: 0, reach: 0, r: 0, g: 0, b: 0, score: 0, own: false }));
     this.candN = 0;
     this.picking = false;
+    this.ownPick = -1; // where in the array the big fire's own light ended up (its own smoke must not take it twice)
     this.asked = 0; // how many lights asked for a place in the array this frame
     this.safe = false;
     // what the emitter meshes need to know (filled in apply)
@@ -105,7 +106,7 @@ export class LightRig {
     c.reach = def.focus ? Math.min(def.range, Math.max(4, Math.hypot(tx - x, ty - y, tz - z) * def.focus + 1.5)) : def.range;
   }
 
-  flash(x, y, z, reach, color, k) {
+  flash(x, y, z, reach, color, k, own = false) {
     if (k <= 0.001) return;
     if (this.picking) {
       // lights that reach surfaces: collected first, the strongest are kept (see pick)
@@ -118,7 +119,7 @@ export class LightRig {
         for (let i = 1; i < CANDIDATES; i++) if (this.cand[i].score < c.score) c = this.cand[i];
         if (c.score >= score) return;
       }
-      c.x = x; c.y = y; c.z = z; c.reach = reach; c.r = color.r * k; c.g = color.g * k; c.b = color.b * k; c.score = score;
+      c.x = x; c.y = y; c.z = z; c.reach = reach; c.r = color.r * k; c.g = color.g * k; c.b = color.b * k; c.score = score; c.own = own;
       return;
     }
     if (this.glowN >= MAX_FLASH) return;
@@ -130,12 +131,14 @@ export class LightRig {
   /** Write the strongest candidates into the shared array (selection in place: nothing is created). */
   pick() {
     const C = this.cand, n = Math.min(MAX_FLASH, this.candN);
+    this.ownPick = -1;
     for (let i = 0; i < n; i++) {
       let best = i;
       for (let j = i + 1; j < this.candN; j++) if (C[j].score > C[best].score) best = j;
       const c = C[best]; C[best] = C[i]; C[i] = c;
       shared.uFlashPos.value[i].set(c.x, c.y, c.z, c.reach);
       shared.uFlashCol.value[i].set(c.r, c.g, c.b);
+      if (c.own) this.ownPick = i;
     }
     this.glowN = n;
     this.picking = false;
@@ -184,13 +187,14 @@ export class LightRig {
       shared.uSunDir.value.set(tier.sunDir[0], tier.sunDir[1], tier.sunDir[2]).normalize();
       shared.uSunCol.value.set(tier.sun.r, tier.sun.g, tier.sun.b).multiplyScalar(sky * (1 - shade));
     } else shared.uSunCol.value.set(0, 0, 0);
+    shared.uKeyDir.value.copy(shared.uSunDir.value); shared.uKeyCol.value.copy(shared.uSunCol.value);
     shared.uAmbient.value.set(this.hemi.color.r, this.hemi.color.g, this.hemi.color.b).multiplyScalar(1 - shade);
     {
       const F = this.far, on = !!E && E.far.level > 0.002;
       F.visible = on;
       F.intensity = on ? E.far.level * (tier.sun ? SKY_EVENT.farDay : list.light.tier === 'dark' ? SKY_EVENT.farDark : SKY_EVENT.farNight) : 0;
       if (on) {
-        F.color.copy(SKY_EVENT.farWhite).lerp(SKY_EVENT.farWarm, E.far.warm);
+        F.color.copy(SKY_EVENT.farWhite).lerp(E.kind === 'blast' ? SKY_EVENT.farAmber : SKY_EVENT.farWarm, E.far.warm);
         if (half.x !== this.farHalf) {
           // its shadow map covers the picture; the light stands low, so the box is wide and flat
           this.farHalf = half.x;
@@ -203,7 +207,8 @@ export class LightRig {
         F.target.position.set(list.camera.x, 0, list.camera.y);
         F.target.updateMatrixWorld();
         // smoke and dust: without a sun the far light takes the sun's place for them; with one it joins the sky light
-        if (!tier.sun) { shared.uSunDir.value.set(E.far.x, E.far.y, E.far.z); shared.uSunCol.value.set(F.color.r, F.color.g, F.color.b).multiplyScalar(F.intensity * 2.4); }
+        if (!tier.sun) { shared.uKeyDir.value.set(E.far.x, E.far.y, E.far.z); shared.uKeyCol.value.set(F.color.r, F.color.g, F.color.b).multiplyScalar(F.intensity); }
+        if (!tier.sun) { shared.uSunDir.value.set(E.far.x, E.far.y, E.far.z); shared.uSunCol.value.set(F.color.r, F.color.g, F.color.b).multiplyScalar(F.intensity * (E.kind === 'blast' && list.stages && list.stages.fire ? 0.8 : 2.4)); }
         else { const A = shared.uAmbient.value, k = F.intensity * 0.5; A.x += F.color.r * k; A.y += F.color.g * k; A.z += F.color.b * k; }
       }
     }

@@ -8,7 +8,8 @@
     "build": "node tools/build.mjs",
     "dev": "node tools/build.mjs --dev",
     "shoot": "node tools/shoot.mjs",
-    "flash": "node tools/flashcheck.mjs"
+    "flash": "node tools/flashcheck.mjs --round7",
+    "check": "node tools/check.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
