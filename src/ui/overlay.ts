@@ -1,21 +1,21 @@
 /** Marks drawn over the lit picture: previews, plans, the field of fire, otter signs and the alarm's arrow. */
 import type { Board } from '../sim/battle/battle';
-import { footprint, objectDef } from '../sim/battle/derive';
-import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
+import { objectDef } from '../sim/battle/derive';
 import { coverage, jobTiles } from '../sim/battle/placement';
 import type { Job } from '../sim/battle/types';
 import { disc, drawDoor, drawMount, drawObject, drawWall, polygon, type Ctx } from './art';
 import type { Controls } from './controls';
 import { lookOf, OTTER_SCARVES } from './looks';
 import type { Session } from './session';
-import type { Stage } from './stage';
+import type { Painter } from './painter';
+import type { Show } from './show';
+import { deviceLamp, planShare, type Signs } from './signs';
 
 const TAU = 2 * Math.PI;
 const GOOD = '#5dff9a';
 const BAD = '#ff5a4c';
 const PLAN = '#7fd0ff';
-/** Reasons to stand still that something can be done about. */
-const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter']);
+const LAMPS = { works: GOOD, needs: '#ffd23e', rests: '#77848e' } as const;
 
 interface Field {
   key: string;
@@ -33,37 +33,39 @@ export class Overlay {
   /** The arrow stands under the messages at the top of the screen. */
   arrowBelowText = false;
 
-  /** `textBottom` = where the first line of the messages at the top ends, in pixels of the canvas. */
-  draw(stage: Stage, session: Session, controls: Controls, textBottom: number): void {
+  /**
+   * `textBottom` = where the first line of the messages at the top ends, in pixels of the canvas. A painter that throws
+   * its own signs on the ground gets only what floats over things: lamps, bars, flags and the arrow.
+   */
+  draw(painter: Painter, show: Show, session: Session, signs: Signs, controls: Controls, textBottom: number): void {
     const board = session.board();
-    const ctx = stage.canvas.getContext('2d');
-    if (!ctx) return;
-    stage.tiles(ctx);
+    const ctx = painter.marks;
+    const flat = painter.kind === 'plain';
+    painter.tiles();
     const { b, d, cfg } = board;
-    const px = 1 / stage.camera.scale;
+    const px = 1 / show.camera.scale;
     const beat = 0.5 + 0.5 * Math.sin((performance.now() - this.start) / 160);
 
-    for (const j of b.jobs) this.plan(ctx, board, j, px);
-
-    const preview = controls.preview(board);
-    let fireDef = '';
-    let fireTile = -1;
-    if (preview) {
-      const isObject = cfg.objects[preview.def];
-      if (cfg.weapons[preview.def] || isObject?.firingStep) [fireDef, fireTile] = [preview.def, preview.tile];
-    } else if (controls.inspected >= 0) {
-      const mount = board.map.mount[String(controls.inspected)];
-      const step = b.objects.find((o) => o.id === d.objectOn[controls.inspected]);
-      if (mount && !mount.wrecked) [fireDef, fireTile] = [mount.def, controls.inspected];
-      else if (step && objectDef(cfg, step).firingStep) [fireDef, fireTile] = [step.def, step.tile];
-    } else if (controls.selected >= 0 && controls.hover >= 0) {
-      const step = b.objects.find((o) => o.id === d.objectOn[controls.hover]);
-      if (step && objectDef(cfg, step).firingStep) [fireDef, fireTile] = [step.def, step.tile];
+    for (const j of b.jobs) this.plan(ctx, board, j, px, flat);
+    if (flat) {
+      if (signs.fire) this.fieldOfFire(ctx, board, signs.fire.def, signs.fire.tile, px);
+      if (signs.frame.length > 0) this.frame(ctx, d.width, signs.frame, px);
     }
-    if (fireTile >= 0) this.fieldOfFire(ctx, board, fireDef, fireTile, px);
-    if (controls.inspected >= 0) this.frame(ctx, board, controls.inspected, px);
-    this.deviceSigns(ctx, board, px);
+    for (const o of b.objects) {
+      if (!objectDef(cfg, o).device) continue;
+      painter.tiles(painter.heightAt(session, o.tile));
+      this.deviceSign(ctx, (o.tile % d.width) + 0.14, Math.floor(o.tile / d.width) + 0.14, LAMPS[deviceLamp(board, o)], px);
+    }
+    painter.tiles();
+    if (flat) this.placing(ctx, board, signs, px);
 
+    this.otterSigns(ctx, painter, session, board, controls, px);
+    this.arrowBelowText = false;
+    if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
+  }
+
+  private placing(ctx: Ctx, board: Board, { preview, hover }: Signs, px: number): void {
+    const { d } = board;
     if (preview) {
       const color = preview.problem ? BAD : GOOD;
       const x = preview.tile % d.width;
@@ -82,25 +84,17 @@ export class Overlay {
       ctx.globalAlpha = 0.8;
       this.ghost(ctx, board, preview.def, x, y, preview.turned);
       ctx.globalAlpha = 1;
-    } else if (controls.hover >= 0 && d.deck[controls.hover] === 1 && (controls.tool.kind !== 'hand' || controls.selected >= 0)) {
-      const refused = controls.tool.kind === 'demolish' || (controls.selected >= 0 && controls.sendProblem(board) !== null);
-      ctx.strokeStyle = refused ? BAD : '#ffffff';
+    } else if (hover) {
+      ctx.strokeStyle = hover.refused ? BAD : '#ffffff';
       ctx.globalAlpha = 0.85;
       ctx.lineWidth = 2 * px;
-      ctx.strokeRect((controls.hover % d.width) + px, Math.floor(controls.hover / d.width) + px, 1 - 2 * px, 1 - 2 * px);
+      ctx.strokeRect((hover.tile % d.width) + px, Math.floor(hover.tile / d.width) + px, 1 - 2 * px, 1 - 2 * px);
       ctx.globalAlpha = 1;
     }
-
-    this.otterSigns(ctx, session, board, controls, px);
-    this.arrowBelowText = false;
-    if (b.raid) this.arrow(ctx, stage, session, board, beat, textBottom);
   }
 
   /** A frame around the thing whose panel is open. */
-  private frame(ctx: Ctx, board: Board, tile: number, px: number): void {
-    const { width } = board.d;
-    const o = board.b.objects.find((x) => x.id === board.d.objectOn[tile]);
-    const tiles = o ? footprint(objectDef(board.cfg, o), o.tile, o.turned, width) : [tile];
+  private frame(ctx: Ctx, width: number, tiles: readonly number[], px: number): void {
     const xs = tiles.map((t) => t % width);
     const ys = tiles.map((t) => Math.floor(t / width));
     ctx.strokeStyle = '#ffffff';
@@ -109,20 +103,13 @@ export class Overlay {
   }
 
   /** A lamp on every device: green while it works, yellow while it waits for something the player could change. */
-  private deviceSigns(ctx: Ctx, board: Board, px: number): void {
-    for (const o of board.b.objects) {
-      if (!objectDef(board.cfg, o).device) continue;
-      const status = deviceStatus(board, o);
-      const color = status === 'working' ? GOOD : NEEDS.has(status) ? '#ffd23e' : '#77848e';
-      const x = (o.tile % board.d.width) + 0.14;
-      const y = Math.floor(o.tile / board.d.width) + 0.14;
-      ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      disc(ctx, x, y, 0.11 + px);
-      ctx.fill();
-      ctx.fillStyle = color;
-      disc(ctx, x, y, 0.085);
-      ctx.fill();
-    }
+  private deviceSign(ctx: Ctx, x: number, y: number, color: string, px: number): void {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    disc(ctx, x, y, 0.11 + px);
+    ctx.fill();
+    ctx.fillStyle = color;
+    disc(ctx, x, y, 0.085);
+    ctx.fill();
   }
 
   // ---- plans
@@ -136,7 +123,7 @@ export class Overlay {
     else drawWall(ctx, x, y, look, 1, 0);
   }
 
-  private plan(ctx: Ctx, board: Board, j: Job, px: number): void {
+  private plan(ctx: Ctx, board: Board, j: Job, px: number, flat: boolean): void {
     const { width } = board.d;
     const tiles = jobTiles(board, j);
     const x = j.tile % width;
@@ -146,7 +133,7 @@ export class Overlay {
     const w = Math.max(...xs) - x + 1;
     const h = Math.max(...ys) - y + 1;
     const color = j.kind === 'demolish' ? BAD : j.kind === 'repair' ? '#ffd23e' : PLAN;
-    if (j.kind === 'build' || j.kind === 'move') {
+    if (flat && (j.kind === 'build' || j.kind === 'move')) {
       ctx.globalAlpha = 0.45;
       this.ghost(ctx, board, j.def, x, y, j.turned);
     }
@@ -177,9 +164,7 @@ export class Overlay {
       ctx.lineWidth = 3 * px;
       ctx.stroke();
     }
-    const base = board.map.base[String(j.tile)];
-    const hp = board.cfg.structures[base?.def ?? '']?.hp ?? 0;
-    const done = j.needed > 0 ? j.done / j.needed : hp > 0 ? 1 - (board.b.damage[String(j.tile)] ?? 0) / hp : 0;
+    const done = planShare(board, j);
     if (j.otter >= 0 || done > 0) bar(ctx, x + 0.12, y + h - 0.2, w - 0.24, done, color, px);
     ctx.globalAlpha = 1;
   }
@@ -224,7 +209,7 @@ export class Overlay {
 
   // ---- otters
 
-  private otterSigns(ctx: Ctx, session: Session, board: Board, controls: Controls, px: number): void {
+  private otterSigns(ctx: Ctx, painter: Painter, session: Session, board: Board, controls: Controls, px: number): void {
     const { b, d, cfg, config } = board;
     b.otters.forEach((o, i) => {
       const at = session.spot('otter', o.id);
@@ -286,10 +271,9 @@ export class Overlay {
 
   // ---- the alarm's arrow
 
-  private arrow(ctx: Ctx, stage: Stage, session: Session, board: Board, beat: number, textBottom: number): void {
+  private arrow(ctx: Ctx, { camera }: Show, session: Session, board: Board, beat: number, textBottom: number): void {
     const { b } = board;
     if (!b.raid) return;
-    const { camera } = stage;
     // Its work is done once they are at the wall: it fades within a few seconds.
     const contact = b.records[b.raid.index]?.contactTick ?? -1;
     const strength = contact < 0 ? 1 : 1 - (session.world.clock.tick - contact) / (4 * board.config.tickRate);

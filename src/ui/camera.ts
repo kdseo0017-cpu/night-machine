@@ -1,15 +1,24 @@
-/** What part of the map the screen shows. Positions are in tiles; a tile (x, y) covers x to x + 1. */
+/**
+ * What part of the map the screen shows. Positions are in tiles; a tile (x, y) covers x to x + 1. The plain picture
+ * looks straight down; the look leans back a little, so that a thing's height moves it up the screen.
+ */
 export class Camera {
-  /** Middle of the screen, in tiles. */
+  /** Middle of the screen, in tiles, on the ground. */
   x = 0;
   y = 0;
-  /** Tiles from top to bottom. */
+  /** Tiles from left to right that fit in the screen's height: the zoom. */
   view = 20;
   width = 1;
   height = 1;
-  /** Shake, in pixels. */
-  shakeX = 0;
-  shakeY = 0;
+  /** Sine and cosine of the camera's angle over the ground: 1 and 0 = straight down. */
+  flat = 1;
+  lift = 0;
+
+  /** Sets the angle over the ground, in degrees. */
+  lean(degrees: number): void {
+    this.flat = degrees === 90 ? 1 : Math.sin((degrees * Math.PI) / 180);
+    this.lift = degrees === 90 ? 0 : Math.cos((degrees * Math.PI) / 180);
+  }
 
   /** Pixels per tile. */
   get scale(): number {
@@ -20,16 +29,24 @@ export class Camera {
     return (x - this.x) * this.scale + this.width / 2;
   }
 
-  screenY(y: number): number {
-    return (y - this.y) * this.scale + this.height / 2;
+  /** `up` = how high the point is over the deck, in tiles. */
+  screenY(y: number, up = 0): number {
+    return ((y - this.y) * this.flat - up * this.lift) * this.scale + this.height / 2;
   }
 
   tileX(px: number): number {
     return (px - this.width / 2) / this.scale + this.x;
   }
 
-  tileY(py: number): number {
-    return (py - this.height / 2) / this.scale + this.y;
+  /** The place at height `up` that this pixel shows. */
+  tileY(py: number, up = 0): number {
+    return ((py - this.height / 2) / this.scale + up * this.lift) / this.flat + this.y;
+  }
+
+  /** Moves the picture with the mouse, in pixels. */
+  pan(dx: number, dy: number): void {
+    this.x -= dx / this.scale;
+    this.y -= dy / this.scale / this.flat;
   }
 
   /** Zooms around a point of the screen. */

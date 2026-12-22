@@ -4,10 +4,13 @@ import { byId, Hud } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { Overlay } from './overlay';
+import type { Painter, Seen } from './painter';
 import type { StartId } from '../config';
 import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { parseRecord, parseSlot, Session, type NewRun, type RecordFile, type SlotFile } from './session';
+import { Show } from './show';
+import { signsOf } from './signs';
 import { Sound } from './sound';
 import { Stage } from './stage';
 import { clockText } from './words';
@@ -22,7 +25,7 @@ const PANELS = 0.08;
 
 const options = loadOptions();
 const sound = new Sound();
-const canvas = byId<HTMLCanvasElement>('view');
+const view = byId('view');
 const say = (key: string, values: Record<string, string | number> = {}, urgent = false): void => {
   const words = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === 'string' ? t(v) : v]));
   hud.say(t(key, words), urgent);
@@ -31,7 +34,8 @@ const refuse = (reason: string): void => {
   say(`reason.${reason}`);
   sound.play('refuse');
 };
-const stage = new Stage(canvas, (name, at, power) => sound.play(name, at, power), say);
+const show = new Show((name, at, power) => sound.play(name, at, power), say);
+let painter: Painter = makePainter();
 const controls = new Controls(refuse, () => sound.play('click'));
 const overlay = new Overlay();
 const hud = new Hud(
@@ -65,6 +69,14 @@ function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
 
+/** Whatever draws the game: see src/ui/painter.ts. */
+function makePainter(): Painter {
+  const made = new Stage(view, show);
+  show.cues = made.cues;
+  made.options(options);
+  return made;
+}
+
 /** `#seed=123` after the file name starts that run; `#dev` opens the developer mode (debug commands from the console). */
 function seedFromAddress(): number | null {
   const found = /[#&]seed=(\d{1,10})(?:&|$)/.exec(location.hash);
@@ -78,8 +90,9 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   hud.guideOpen = 'start' in from;
   hud.eraOpen = false;
   controls.reset();
-  stage.settle(session);
-  stage.centre(session);
+  show.settle(session);
+  painter.settle(session);
+  show.centre(session);
   closeMenu();
   if (session.playback) say('say.replay');
 }
@@ -158,8 +171,7 @@ async function openRecord(file: File): Promise<void> {
 function applyOptions(): void {
   setLang(options.lang);
   hud.translate();
-  stage.fx.calmFlash = options.calmFlash;
-  stage.fx.noShake = options.noShake;
+  painter.options(options);
   sound.setVolume(options.volume, options.muted);
   byId('calmFlash').classList.toggle('on', options.calmFlash);
   byId('noShake').classList.toggle('on', options.noShake);
@@ -267,7 +279,8 @@ byId<HTMLInputElement>('file').addEventListener('change', () => {
 on('leaveReplay', () => showTitle());
 on('nextRaid', () => {
   session.skipToNextRaid();
-  stage.settle(session);
+  show.settle(session);
+  painter.settle(session);
 });
 on('inside', () => session.send({ type: 'crew.stance', stance: 'inside' }));
 on('post', () => session.send({ type: 'crew.stance', stance: 'post' }));
@@ -318,30 +331,30 @@ addEventListener('pointerup', () => (document.activeElement as HTMLElement | nul
 
 const press = { down: false, moved: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false };
 
+/** Pixels of the picture per pixel of the page. */
 function pixelRatio(): number {
-  return canvas.width / Math.max(1, canvas.clientWidth);
+  return show.camera.width / Math.max(1, innerWidth);
 }
 
-function point(e: { clientX: number; clientY: number }): { x: number; y: number } {
+function point(e: { clientX: number; clientY: number }): Seen {
   const k = pixelRatio();
   mouse.x = e.clientX;
   mouse.y = e.clientY;
-  const x = stage.camera.tileX(e.clientX * k);
-  const y = stage.camera.tileY(e.clientY * k);
+  const seen = painter.see(session, e.clientX * k, e.clientY * k);
   const { width, height } = session.world.state.map;
-  controls.hover = x >= 0 && y >= 0 && x < width && y < height ? Math.floor(y) * width + Math.floor(x) : -1;
-  return { x, y };
+  controls.hover = seen.x >= 0 && seen.y >= 0 && seen.x < width && seen.y < height ? Math.floor(seen.y) * width + Math.floor(seen.x) : -1;
+  return seen;
 }
 
-canvas.addEventListener('pointerdown', (e) => {
+view.addEventListener('pointerdown', (e) => {
   closeMenu();
   const at = point(e);
   if (e.button !== 0 && e.button !== 1) return;
-  canvas.setPointerCapture(e.pointerId);
-  const free = e.button === 0 && controls.tool.kind === 'hand' && !session.playback && !controls.otterAt(session, at.x, at.y);
+  view.setPointerCapture(e.pointerId);
+  const free = e.button === 0 && controls.tool.kind === 'hand' && !session.playback && at.otter < 0;
   Object.assign(press, { down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(session.board(), controls.hover) : null });
 });
-canvas.addEventListener('pointermove', (e) => {
+view.addEventListener('pointermove', (e) => {
   mouse.over = true;
   if (press.down && !press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG) {
     press.moved = true;
@@ -352,41 +365,40 @@ canvas.addEventListener('pointermove', (e) => {
     }
   }
   if (press.down && press.moved && !press.dragging) {
-    const k = pixelRatio() / stage.camera.scale;
-    stage.camera.x -= (e.clientX - mouse.x) * k;
-    stage.camera.y -= (e.clientY - mouse.y) * k;
+    const k = pixelRatio();
+    show.camera.pan((e.clientX - mouse.x) * k, (e.clientY - mouse.y) * k);
   }
   point(e);
 });
-canvas.addEventListener('pointerup', (e) => {
+view.addEventListener('pointerup', (e) => {
   if (!press.down) return;
   press.down = false;
   const at = point(e);
   if (session.playback || e.button !== 0) return;
   if (press.dragging) {
-    controls.use(session, at.x, at.y);
+    controls.use(session, at);
     controls.reset();
-  } else if (!press.moved) controls.use(session, at.x, at.y);
+  } else if (!press.moved) controls.use(session, at);
 });
-canvas.addEventListener('pointercancel', () => {
+view.addEventListener('pointercancel', () => {
   press.down = false;
   if (press.dragging) controls.reset();
 });
-canvas.addEventListener('pointerleave', () => {
+view.addEventListener('pointerleave', () => {
   mouse.over = false;
   if (!press.down) controls.hover = -1;
 });
-canvas.addEventListener('contextmenu', (e) => {
+view.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   point(e);
   if (!session.playback) controls.back(session);
 });
-canvas.addEventListener(
+view.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
     const k = pixelRatio();
-    stage.camera.zoom(Math.exp(Math.sign(e.deltaY) * Math.min(0.2, Math.abs(e.deltaY) * 0.0015)), e.clientX * k, e.clientY * k);
+    show.camera.zoom(Math.exp(Math.sign(e.deltaY) * Math.min(0.2, Math.abs(e.deltaY) * 0.0015)), e.clientX * k, e.clientY * k);
   },
   { passive: false },
 );
@@ -398,10 +410,9 @@ function fit(): void {
   const ratio = Math.min(devicePixelRatio || 1, Math.sqrt(3_700_000 / Math.max(1, innerWidth * innerHeight)));
   const w = Math.round(innerWidth * ratio);
   const h = Math.round(innerHeight * ratio);
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-  }
+  show.camera.width = w;
+  show.camera.height = h;
+  painter.resize(w, h);
 }
 
 document.addEventListener('visibilitychange', () => sound.sleep(document.hidden));
@@ -424,36 +435,37 @@ function frame(now: number): void {
   fit();
   hud.fit();
   const events = started ? session.frame(real) : [];
-  stage.handle(events, session);
+  show.handle(events, session);
   for (const e of events) {
     if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
     if (e.type === 'raid.stuck') console.error(`raid ${e.raid} got stuck and was ended`, JSON.stringify(e.monsters));
     react(e.type, e.type === 'era.light' ? e.survived : 0);
   }
   const { b } = session.board();
-  stage.camera.keepNear(b.deck.x + b.deck.size / 2, b.deck.y + b.deck.size / 2, 26);
+  show.camera.keepNear(b.deck.x + b.deck.size / 2, b.deck.y + b.deck.size / 2, 26);
   controls.follow(session.board());
-  stage.update(session, real);
-  stage.draw(session);
-  overlay.draw(stage, session, controls, hud.textBottom * pixelRatio());
+  show.update(session, real);
+  const signs = signsOf(session.board(), controls);
+  painter.draw(session, signs, real);
+  overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
   hud.single(overlay.arrowBelowText);
   if (now - looked >= 1000 * PANELS || events.length > 0) {
     looked = now;
     hud.update(session, mouse);
   }
-  sound.ear = { x: stage.camera.x, half: canvas.width / stage.camera.scale / 2 };
+  sound.ear = { x: show.camera.x, half: show.camera.width / show.camera.scale / 2 };
   // The alarm wails for a raid until the lever is down, and before the dark until the machine leaves.
   const { sky } = session;
   const leaving = b.travel.phase === 'moving' || b.travel.phase === 'folding';
   const warned = !sky.dark && sky.toDark <= session.sim.config.battle.era.warningHours * session.hourTicks && !leaving;
-  sound.follow(Math.max(stage.scene.combat, leaving ? 0.45 : 0), (b.raid !== null && !b.leverDown) || (b.raid === null && warned), session.paused || !started);
+  sound.follow(Math.max(show.scene.combat, leaving ? 0.45 : 0), (b.raid !== null && !b.leverDown) || (b.raid === null && warned), session.paused || !started);
   requestAnimationFrame(frame);
 }
 
 fit();
 applyOptions();
-stage.settle(session);
-stage.centre(session);
+show.settle(session);
+show.centre(session);
 showTitle();
 requestAnimationFrame(frame);
 
@@ -461,7 +473,7 @@ requestAnimationFrame(frame);
 (globalThis as Record<string, unknown>).nightMachine = {
   screenOf: (x: number, y: number) => {
     const k = pixelRatio();
-    return { x: stage.camera.screenX(x) / k, y: stage.camera.screenY(y) / k };
+    return { x: show.camera.screenX(x) / k, y: show.camera.screenY(y) / k };
   },
   world: () => structuredClone(session.world),
   hash: () => hashWorld(session.world),

@@ -1,5 +1,6 @@
 /** The player's own settings. Kept in the browser when it allows that; never part of a record. */
 import type { Lang } from './i18n';
+import type { PainterKind, Quality } from './painter';
 
 export interface Options {
   lang: Lang;
@@ -8,12 +9,14 @@ export interface Options {
   muted: boolean;
   /** 0-1 */
   volume: number;
+  painter: PainterKind;
+  quality: Quality;
 }
 
 const KEY = 'night-machine-options';
 
 export function loadOptions(): Options {
-  const out: Options = { lang: 'ko', calmFlash: false, noShake: false, muted: false, volume: 0.7 };
+  const out: Options = { lang: 'ko', calmFlash: false, noShake: false, muted: false, volume: 0.7, painter: 'look', quality: 'high' };
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (typeof saved !== 'object' || saved === null) return out;
@@ -23,6 +26,8 @@ export function loadOptions(): Options {
     if (typeof s.noShake === 'boolean') out.noShake = s.noShake;
     if (typeof s.muted === 'boolean') out.muted = s.muted;
     if (typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1) out.volume = s.volume;
+    if (s.painter === 'look' || s.painter === 'plain') out.painter = s.painter;
+    if (s.quality === 'high' || s.quality === 'low') out.quality = s.quality;
   } catch {
     // No storage (some browsers refuse it for files): the defaults do.
   }

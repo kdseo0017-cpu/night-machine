@@ -1,0 +1,88 @@
+/**
+ * The one door between the game and whatever draws it. The state goes in (Session, Show, Signs), the things that
+ * happen go in as cues, and out come the camera's mapping and what the mouse points at. The panels, the controls and
+ * the tests never know which painter is at work. A painter reads the world and never changes it.
+ */
+import type { Ctx } from './art';
+import type { Session, Spot } from './session';
+import type { Signs } from './signs';
+
+export type PainterKind = 'look' | 'plain';
+export type Quality = 'high' | 'low';
+
+/** What a painter makes of the things that happen. Places are in tiles. */
+export interface Cues {
+  /** Another battle, or another moment of it: nothing of before is left. */
+  clear(): void;
+  leverPulled(down: boolean, heart: Spot): void;
+  /** A straight shot, by an otter or a turret. */
+  shot(from: Spot, to: Spot, byHand: boolean, hit: boolean): void;
+  shellFired(from: Spot, to: Spot): void;
+  shellLanded(at: Spot): void;
+  /** `angle` = which way the last hits pushed it. */
+  monsterDied(id: number, def: string, at: Spot, angle: number): void;
+  /** Struck at `at`, toward (dx, dy). `crowd` = how many strike and push. */
+  wallStruck(at: Spot, dx: number, dy: number, crowd: number): void;
+  wrecked(at: Spot, def: string): void;
+  otterFell(at: Spot): void;
+  /** A site is finished. */
+  built(at: Spot): void;
+  /** An otter works on the site at `at`, standing at `from`. */
+  worked(at: Spot, from: Spot): void;
+  /** A device that an otter serves has made a piece. */
+  made(at: Spot): void;
+  /** The current has reached a turret. */
+  woke(at: Spot): void;
+  drivesOff(): void;
+  /** The anchors have struck the ground, at these places. */
+  anchored(feet: readonly Spot[]): void;
+}
+
+/** What is under a pixel, as it is seen. */
+export interface Seen {
+  /** The place on the map, in tiles: of the thing that is seen there, not of the ground behind it. */
+  x: number;
+  y: number;
+  /** Id of an otter, or -1. */
+  otter: number;
+}
+
+export interface PainterOptions {
+  calmFlash: boolean;
+  noShake: boolean;
+  quality: Quality;
+}
+
+/** Counts of the last frame, for the tests and the speed measurement. */
+export interface PainterCounts {
+  drawCalls: number;
+  triangles: number;
+  lights: number;
+  shadowLights: number;
+  textures: number;
+  geometries: number;
+  programs: number;
+  /** Megabytes of baked pictures on the graphics card. */
+  bakedMB: number;
+}
+
+export interface Painter {
+  readonly kind: PainterKind;
+  readonly cues: Cues;
+  /** The canvas the marks over the picture are drawn on. */
+  readonly marks: Ctx;
+  options(o: PainterOptions): void;
+  /** The size of the picture in pixels of the screen. */
+  resize(width: number, height: number): void;
+  settle(session: Session): void;
+  /** Draws one frame. `real` = seconds since the last one. */
+  draw(session: Session, signs: Signs, real: number): void;
+  /** Makes one unit of the marks' canvas one tile, at a height over the deck. */
+  tiles(up?: number): void;
+  /** How high the marks of a thing on this tile have to be drawn. */
+  heightAt(session: Session, tile: number): number;
+  see(session: Session, px: number, py: number): Seen;
+  counts(): PainterCounts;
+  /** Leaves the page and gives back what it took. */
+  dispose(): void;
+}

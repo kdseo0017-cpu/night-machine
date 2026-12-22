@@ -7,8 +7,9 @@ import { maySend } from '../sim/battle/commands';
 import { footprint, objectDef } from '../sim/battle/derive';
 import { needsRepair } from '../sim/battle/jobs';
 import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem } from '../sim/battle/placement';
-import type { Job, Otter } from '../sim/battle/types';
+import type { Job } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
+import type { Seen } from './painter';
 import type { Session } from './session';
 
 export type Tool =
@@ -97,22 +98,6 @@ export class Controls {
     return may.ok ? null : may.reason;
   }
 
-  otterAt(session: Session, x: number, y: number): Otter | undefined {
-    const { b } = session.board();
-    let best: Otter | undefined;
-    let near = 0.62;
-    for (const o of b.otters) {
-      const at = session.spot('otter', o.id);
-      if (!at) continue;
-      const far = Math.hypot(at.x + 0.5 - x, at.y + 0.5 - y);
-      if (far < near) {
-        near = far;
-        best = o;
-      }
-    }
-    return best;
-  }
-
   /** What could be picked up on a tile: the turret first, then the furniture. */
   liftable(board: Board, tile: number): Tool | null {
     if (board.b.raid || tile < 0) return null;
@@ -147,7 +132,7 @@ export class Controls {
   }
 
   /** The player lets go of what they carry, or clicks with a tool in hand. */
-  use(session: Session, x: number, y: number): void {
+  use(session: Session, seen: Seen): void {
     const board = session.board();
     const { tool, hover } = this;
     const send = (command: GameCommand): void => {
@@ -196,7 +181,7 @@ export class Controls {
       case 'hand':
         break;
     }
-    const otter = this.otterAt(session, x, y);
+    const otter = board.b.otters.find((o) => o.id === seen.otter);
     if (otter) {
       if (otter.down) return this.refuse('otterDown');
       this.selected = this.selected === otter.id ? -1 : otter.id;

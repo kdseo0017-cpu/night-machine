@@ -20,7 +20,8 @@ body {
   -webkit-user-select: none;
 }
 [hidden] { display: none !important; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#view { position: fixed; inset: 0; touch-action: none; }
+#view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud > *, #hud footer > * { pointer-events: auto; }
 button {
