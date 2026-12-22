@@ -455,7 +455,7 @@ export const battleNumbers: BattleConfig = {
     monster: 'shard',
     gapDays: { from: 1, to: 3 }, // two on average [director]; the spread [approved, for testing]
     quietHours: 12, // [approved, for testing]
-    signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1, perMonster: 3.5 /* [Claude, for testing]: 8 on paper, tuned with the bots */ }, // [approved, for testing]
+    signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1, perMonster: 5 /* [ops, for testing]: 8 on paper, 3.5 was tuned with the bots */ }, // [approved, for testing]
     adjust: { stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 }, // [approved, for testing]
     chance: 0.15, // [approved, for testing]
   },
