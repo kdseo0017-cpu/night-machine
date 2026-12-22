@@ -219,3 +219,35 @@ Third pass (2026-12-22):
 - How often a turret was off for want of power, at least once in the raid, 40 games each: saver 27, 23 and 12 games in raids 3, 4 and 5; normal in none. The normal bot buys more generator than its turrets use. The bots were not taught the new rule.
 - Working out every turret's target each tick costs little: 62 monsters against 8 turrets and a mortar take 0.08 ms a tick instead of 0.03, 22 turrets and 10 mortars 0.28 instead of 0.04. A tick is 33 ms long.
 - Extra firing steps do not pay for the bots: the stepper wins less often than the saver. They fill three corners and two sides with steps before they save for the mortar, and never send an otter by hand.
+
+## The look in the game (2026-12-22)
+
+The look of round 7 is approved (`docs/DECISIONS.md`); these are the places where the real game needed something the round did not show.
+
+### Claude's choices (built this way, not approved yet)
+
+Light:
+
+- **LK-R1 Searchlights follow slowly.** A light swings after its gun at 1.5 radians a second, never aims nearer than 3.2 tiles and opens a little close by, so that the crowd at the wall is lit and does not flicker.
+- **LK-R2 Headlights.** On while the machine is not anchored and there is no daylight, and all through the dark era; off in a raid.
+- **LK-R3 Home power.** While all power is on the turrets, the lamps on the devices at home are red.
+- **LK-R4 Eyes.** Monsters in the dark show red eyes with a faint glow, so that a raid outside the lights can be counted.
+
+Battle:
+
+- **LK-R5 The mortar's blast** is the baked fire of round 7 at a size that fits a shell. Two blasts in any second light the ground fully, the rest only glow; guns closer than 6 tiles to each other light it fully once in 0.6 seconds.
+- **LK-R6 The shell's path** bends up the screen a little. Seen from this high it would otherwise be a straight line.
+- **LK-R7 Exhaust.** The machine leaves sooty smoke behind it while it drives.
+
+Shapes and signs:
+
+- **LK-R8 Walls** in a row are drawn as long blocks. Damage and wrecks stay with their own tile.
+- **LK-R9 Firing steps** next to each other are drawn as one layer.
+- **LK-R10 Racks** show a bundle for every 12.5 of volume, so a full rack looks full with any goods.
+- **LK-R11 Signs** (sight, arc, places) are thrown light and 38% weaker by day than at night.
+- **LK-R12 Otters** wear the scarf colour of their card on the left.
+
+Speed:
+
+- **LK-R13 Pixels.** The 3D picture has at most 2.1 million pixels in high quality and 1.1 million in low, and is stretched to the window beyond that. Panels and text stay sharp.
+- **LK-R14 Measure speed** plays ten seconds five times: the plain drawing, low, high, high from far away (60 monsters each), and high with 200.

@@ -221,9 +221,18 @@ const agree = async () => {
   await wait(200);
 };
 const kept = (which = '') => page.evaluate((w) => localStorage.getItem(`night-machine-save${w}`), which);
+/** The names of the saves that this page finds in the browser. */
+const saves = () => page.evaluate(() => (location.protocol === 'file:' ? Object.keys(localStorage).filter((k) => k.startsWith('night-machine-save')).sort().join() : ''));
 const open = async (button) => {
-  await page.goto('about:blank');
-  await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}&dev`);
+  // This Chromium now and then shows a page of a file opened anew a storage without what was just written to it (an empty
+  // page does it, too), and has it again the next time. Nothing of the game deletes a save, so that is looked up again.
+  const had = await saves();
+  for (let i = 0; i < 8 && (i === 0 || (await saves()) !== had); i++) {
+    await wait(i * 200);
+    await page.goto('about:blank');
+    await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}&dev`);
+  }
+  if ((await saves()) !== had) fail(`the saves are gone (${had})`);
   if (look) await rare(RARE);
   await wait(400);
   expect((await page.evaluate(() => globalThis.nightMachine.painter())).kind === painter, `the ${painter} painter draws`);
@@ -334,6 +343,8 @@ await wait(150);
 expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#info [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
 await shot('20-rack-panel');
 await wordsWhole('rack panel with its actions');
+// In a pause, so that nobody has carried it over before the plan has been looked at.
+await press('#pause');
 await press('#info [data-move]');
 await clickTile(2, 6);
 expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
@@ -349,6 +360,7 @@ await press('#info [data-move]');
 await clickTile(2, 6);
 await clickTile(2, 6, 'right');
 expect((await battle()).jobs.length === 0, 'the right button calls it off');
+await press('#pause');
 
 // A smelter is planned with the mouse, built, loaded, and gives steel.
 await press('#work [data-id="smelter"]');
