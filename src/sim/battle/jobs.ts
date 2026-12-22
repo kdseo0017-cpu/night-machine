@@ -179,7 +179,12 @@ export function needsRepair(g: Board, tile: TileIndex): boolean {
 
 export function orderRepair(g: Battle, tile: TileIndex): CommandResult {
   if (!inBounds(g.map, tile) || !needsRepair(g, tile)) return no('notDamaged');
-  return repairAt(g, tile, ['base', 'mount', 'dents']) ? OK : no('occupied');
+  if (repairAt(g, tile, ['base', 'mount', 'dents'])) return OK;
+  return no(openRepairs(g).some((j) => j.tile === tile) ? 'repairOrdered' : 'jobHere');
+}
+
+export function openRepairs(g: Board): Job[] {
+  return g.b.jobs.filter((j) => j.kind === 'repair');
 }
 
 /** After a raid whatever is damaged but still stands is repaired without a word; wrecks cost goods and wait for an order. */
@@ -197,7 +202,11 @@ export function orderRepairAll(g: Battle): CommandResult {
   if (broken.length === 0) return no('notDamaged');
   let ordered = false;
   for (const part of ['base', 'mount', 'dents'] as const) for (const t of broken) if (repairAt(g, t, [part])) ordered = true;
-  return ordered ? OK : no('occupied');
+  if (ordered) return OK;
+  // Nothing new to order: everything is under way, or the wrecks wait for goods, or something else is planned there.
+  const open = openRepairs(g);
+  if (open.some((j) => lacking(g, j).length > 0)) return no('repairNoGoods');
+  return no(open.length > 0 ? 'allOrdered' : 'jobHere');
 }
 
 export function cancelJob(g: Battle, id: number): CommandResult {

@@ -10,6 +10,7 @@ import { full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
+import type { Otter } from './types';
 import { inBounds } from '../map/tiles';
 
 type BattleCommand = Extract<
@@ -47,11 +48,17 @@ function inBattle(ctx: StepContext, calm: boolean, rule: (g: Battle) => CommandR
   return calm && g.b.raid ? no('raidActive') : rule(g);
 }
 
+/** Only an otter called to fight goes where the player clicks [director]: armed by hand, or by the lever. */
+export function commandable(g: Board, o: Otter): boolean {
+  return !o.down && outfitFor(o, g.b.leverDown) === 'gear';
+}
+
 /** Can the player send this otter to the tile? The screen asks the same before it offers it. */
 export function maySend(g: Board, id: number, tile: number): CommandResult {
   const o = g.b.otters.find((x) => x.id === id);
   if (!o) return no('noOtter');
   if (o.down) return no('otterDown');
+  if (!commandable(g, o)) return no('notArmed');
   if (!inBounds(g.map, tile) || !otterFloor(g, tile, 'ordered')) return no('notFloor');
   return route(g, o, [tile], 'ordered') === null ? no('unreachable') : OK;
 }

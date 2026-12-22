@@ -251,9 +251,10 @@ describe('goods', () => {
     const t = bench(1, LIGHT);
     const [rack, other] = racks(t);
     t.step({ type: 'demolish.order', tile: rack!.tile });
-    expect(t.reason({ type: 'object.move', object: rack!.id, tile: t.at(2, 6), turned: false })).toBe('occupied');
+    expect(t.reason({ type: 'object.move', object: rack!.id, tile: t.at(2, 6), turned: false })).toBe('jobHere');
+    expect(t.reason({ type: 'demolish.order', tile: rack!.tile })).toBe('demolishOrdered');
     t.step({ type: 'object.move', object: other!.id, tile: t.at(2, 6), turned: false });
-    expect(t.reason({ type: 'demolish.order', tile: other!.tile })).toBe('occupied');
+    expect(t.reason({ type: 'demolish.order', tile: other!.tile })).toBe('jobHere');
   });
 
   it('nothing is put down on the ruin of an inner wall', () => {
@@ -389,7 +390,7 @@ describe('fuel', () => {
     t.b.monsters.length = 0;
     t.step();
     const walker = t.b.otters[0]!;
-    t.step({ type: 'lever.set', down: false }, { type: 'otter.move', otter: walker.id, tile: t.at(1, 2) });
+    t.step({ type: 'otter.move', otter: walker.id, tile: t.at(1, 2) }, { type: 'lever.set', down: false });
     t.until(() => t.b.otters.some((o) => o.outfit === 'gear' && o.haul?.item === 'shale'), t.seconds(2));
     t.until(() => walker.x === t.b.deck.x + 1 && walker.y === t.b.deck.y + 2, t.seconds(20));
     expect(walker.outfit).toBe('gear');
