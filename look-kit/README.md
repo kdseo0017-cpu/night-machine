@@ -1,7 +1,7 @@
 # Look kit: everything that stands, walks and crawls in the base
 
 Models and motions for the MVP in the look of look-dev round 7, made in code (no textures, fonts, sounds or packs from
-elsewhere). `src/kit/` is the part meant for the game; the rest is the stage and the director's page.
+elsewhere). `src/kit/` is the part meant for the game; the rest is the stage and the director's page. Pictures: `sheets/`.
 
 ```bash
 npm ci
