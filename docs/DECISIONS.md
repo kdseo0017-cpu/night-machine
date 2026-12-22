@@ -995,8 +995,8 @@ The director's answers on storage, rooms, materials and devices, and repair, and
 - **Proposed (ops):**
   - Turrets are the steady fire, otters the decisive blow.
   - Big devices need an otter to go to them and set them off.
-  - Items could be made of the new materials (chemfuel: incendiary; components: EMP; polymer: first-aid kit).
-  - One or two item slots per otter.
+  - Items could be made of the new materials (chemfuel: incendiary; components: EMP; polymer: first-aid kit). *(Changed later the same day: no incendiary; the first item is a shockwave launcher that uses chemfuel. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
+  - One or two item slots per otter. *(Later the same day: one charge per otter to start with. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
 
 ### The first playable
 - Two builds were made from the same brief by mistake. **Decided — the one on branch `claude/practical-feynman-2l7vnb` (commit d293113) is the one that continues (director, after playing it).**
@@ -1041,12 +1041,12 @@ The director's answers on starting numbers, storage on the floor, and the otters
   - The better crop yields 5 in 4 days and withers backwards during a power cut *[numbers from the old game's mushroom, for testing]*.
   - Reason for a single basic crop (director): the old game's two, 3 in 3 days and 2 in 2 days, are worth almost the same.
 - **Later (director):** several basic crops with real trade-offs, such as fast with a low yield, slow with a high yield, or immune to certain disasters.
-- **Proposed (ops, not answered yet) — the basic crop yields 3 in 3 days,** rather than 2 in 2 days: the same yield per day with less planting and harvesting.
+- **Proposed (ops, not answered yet) — the basic crop yields 3 in 3 days,** rather than 2 in 2 days: the same yield per day with less planting and harvesting. *(Changed later the same day: 6 in 3 days, for testing. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
 - **Decided — wood fibre yields 10 per tile every 3 days (ops' proposal, director)** *[for testing]*. The old game had no growth value for it.
 
 ### Cooking
-- **Open —** the old recipes ask for different ingredients (two kinds for a fine meal, three for a luxury meal), which two crops cannot supply.
-- **Proposed (ops, not answered yet) — drop "different" and keep the counts:** simple meal 1 basic; fine meal 2 basic; luxury meal 2 basic and 1 better crop. The alternative is a simple meal of 1 basic and a fine meal of 1 basic and 1 better crop, with luxury meals later.
+- **Open —** the old recipes ask for different ingredients (two kinds for a fine meal, three for a luxury meal), which two crops cannot supply. *(Decided later the same day. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
+- **Proposed (ops, not answered yet) — drop "different" and keep the counts:** simple meal 1 basic; fine meal 2 basic; luxury meal 2 basic and 1 better crop. The alternative is a simple meal of 1 basic and a fine meal of 1 basic and 1 better crop, with luxury meals later. *(Decided later the same day: the first option. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
 
 ### Starting numbers for the materials
 Ops' proposals, recorded with the director's approval as test values; none of them is a rule. All *[for testing]*.
@@ -1064,4 +1064,44 @@ Ops' proposals, recorded with the director's approval as test values; none of th
 - Whether an otter woken by the alarm in the middle of its sleep gets a penalty *(proposed by ops: the alarm wakes everyone)*.
 - The names of wood fibre and of both crops.
 
-- Next: cooking, then the otters' usable items *[ops' proposed order]*.
+- Next: cooking, then the otters' usable items *[ops' proposed order]*. *(Later the same day: both recorded. See "2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types".)*
+
+## 2026-12-22 (night) — cooking, basic crop yield, weapon realism, the otters' first usable item, damage types
+
+The director's answers on cooking and usable items, after a conversation with an outside assistant about weapons. Numbers marked *[for testing]* are starting values to tune by play, not rules.
+
+### Cooking and the basic crop
+- **Decided — only luxury meals need the better crop (ops' option (a), director).** Simple meal: 1 basic crop. Fine meal: 2 basic. Luxury meal: 2 basic and 1 better crop. The old rule that ingredients must differ is dropped.
+  - So a power cut costs the good meals, not the ordinary ones.
+- **Decided — the basic crop yields 6 per tile in 3 days** *[for testing]* (the outside assistant's point; recommended by ops, approved by the director).
+  - Reason: at 3 in 3 days, fine meals for three otters need about 11 tiles, too many for a first module with 40 free tiles. At 6 they need about 6. This departs from the old game's value because the base is much smaller.
+
+### Weapons: what fits the game
+- **Decided — our weapons are limited to ones with a root in reality (the director's idea; approved as a rule).** A weapon must exist, have been planned or researched, or be possible in theory; it need not have been in service. No fantasy elements such as poison or lightning towers.
+  - Ops' reasons: the strange belongs to the monsters, the real to our side, which keeps one tone. Variety comes from the shape of the attack (single shots, lobbed shells, saturation, a piercing line, a sweep, a short cone, stopping a whole crowd), not from elements.
+- **Proposed (ops) — three questions for a new weapon:** does its name tell what it does; does it have a real, planned or theoretical root; does its attack have a shape no other weapon has?
+
+### Usable items for otters
+- **Decided — an otter's usable item is a single decisive act that would not work as a turret,** because of balance, plausibility or the way it is used (the director's idea; approved as a rule).
+- **Decided — the MVP's first item is a shockwave launcher (director).** An otter fires a cone-shaped shockwave that pushes the crowd off the wall. The model is the vortex ring gun the US Army researched.
+  - It takes over the role of the old game's rampart pulse, without a battery.
+  - Rejected: an incendiary grenade (area fire is a flame turret's job); a "concussion charge" with no real root (director); a frag-free blast grenade, which was the other option; a flare that lights up the dark, because light changes no rule.
+- **Decided — it is used only from a firing step,** not through a wall (approved).
+- **Decided — the player aims it directly,** also while paused; otters never use it on their own (approved).
+- **Decided — an otter takes one charge from the combat rack when putting on combat gear** (approved).
+- **Proposed (ops, test values):**
+  - The cone reaches 3 tiles from the wall and is 5 tiles wide at its end.
+  - Everything in it is pushed back 2 tiles together and stands still for 2 s, with almost no damage. The push and the 2 s are the old rampart pulse's values. Pushed monsters come back into the mortar's reach, whose minimum range is 3 tiles.
+  - One charge costs 5 chemfuel. An otter may return to the rack for another during a fight, leaving its firing step empty.
+- *Ops' note:* chemfuel needs the refinery, which comes with the second module, so the launcher is a reward for the second module.
+
+### Damage types: physical, thermal, electromagnetic
+- **Leaning (director) —** bring the old game's three types over. If they come, thermal and electromagnetic turrets come too.
+- **Proposed (ops, not answered yet) — add each type as a pair, a new monster and the weapon that answers it:**
+  1. MVP: the one monster and physical turrets only; damage types do nothing yet.
+  2. Then thermal: a monster with a hard shell, and a flame turret that burns chemfuel. Heat softens the shell so that physical damage works, as in the old game.
+  3. Then electromagnetic, together with the battery: monsters bound together by a signal *[Claude's idea]*, and a pulse emitter.
+- **Proposed (ops) — the pulse emitter** stands on a wall like a turret, draws on the battery, and is set off by the player as a cone in the direction it faces. It stops and disrupts; it does not push. It would replace the old game's free-aimed circular pulse.
+- *Ops' reading:* a railgun does physical damage, since it strikes with a metal slug.
+
+- Next: damage types and monster kinds, then the director's feedback on the second pass of the first playable *[ops' proposed order]*.
