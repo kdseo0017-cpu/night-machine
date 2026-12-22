@@ -103,7 +103,7 @@ Screen:
 - **FP-R18 Searchlights.** One per basic turret. Without a target it sweeps dimly toward the raid's side. The mortar has none, since it fires at what others see.
 - **FP-R19 The arrow.** The alarm's arrow stays until a few seconds after the first contact.
 - **FP-R20 Records.** "Save record" writes the seed and the commands, and a hash that proves a replay matches. "Open record" plays it back on screen; `tools/replay.ts` replays it without one.
-- **FP-R21 Names.** The otters' names (Mori, Duna, Pebble; in Korean 모리, 두나, 조약) are placeholders.
+- **FP-R21 Names.** The otters' names (Mori, Duna, Pebble; in Korean 모리, 두나, 조약돌) are placeholders.
 
 ### Seen in the bot runs
 - A plan with one mortar among turrets and generator levels beats all five raids in about 95% of the games. The goal was set for the bot without a mortar, so a player who saves for one has it easier than planned.

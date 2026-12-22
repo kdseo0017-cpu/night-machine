@@ -8,7 +8,7 @@
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="hud">
+<div id="hud" inert>
   <header id="bar">
     <div class="read"><span class="label" data-t="bar.raid"></span><span id="raids"></span></div>
     <div class="read"><span class="label" data-t="bar.materials"></span><b id="materials"></b></div>
@@ -42,7 +42,7 @@
       <button id="inside" class="big" data-t="crew.inside"></button>
       <button id="post" class="big" data-t="crew.post"></button>
     </div>
-    <div id="replay"><span id="replayText"></span><button id="nextRaid" class="big" data-t="replay.next"></button></div>
+    <div id="replay"><span id="replayText"></span><button id="nextRaid" class="big" data-t="replay.next"></button><button id="leaveReplay" class="big" data-t="replay.leave"></button></div>
   </footer>
   <div id="call"><button id="callRaid"></button><small id="callNote"></small></div>
   <button id="lever">

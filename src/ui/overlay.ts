@@ -72,7 +72,8 @@ export class Overlay {
       this.ghost(ctx, board, preview.def, x, y, preview.turned);
       ctx.globalAlpha = 1;
     } else if (controls.hover >= 0 && d.deck[controls.hover] === 1 && (controls.tool.kind !== 'hand' || controls.selected >= 0)) {
-      ctx.strokeStyle = controls.tool.kind === 'demolish' ? BAD : '#ffffff';
+      const refused = controls.tool.kind === 'demolish' || (controls.selected >= 0 && controls.sendProblem(board) !== null);
+      ctx.strokeStyle = refused ? BAD : '#ffffff';
       ctx.globalAlpha = 0.85;
       ctx.lineWidth = 2 * px;
       ctx.strokeRect((controls.hover % d.width) + px, Math.floor(controls.hover / d.width) + px, 1 - 2 * px, 1 - 2 * px);

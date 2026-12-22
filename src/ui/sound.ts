@@ -48,7 +48,9 @@ export class Sound {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private hum: { gain: GainNode; filter: BiquadFilterNode } | null = null;
-  private alarm: { gain: GainNode; until: number } | null = null;
+  private alarm: { gain: GainNode; until: number; open: boolean } | null = null;
+  /** The lever scene's strength the hum was last set for. */
+  private humAt = 0;
   private readonly last = new Map<SoundName, number>();
   private volume = 0.7;
   private muted = false;
@@ -101,16 +103,30 @@ export class Sound {
     if (this.audio && this.master) this.master.gain.setTargetAtTime(muted ? 0 : volume * volume * 1.1, this.audio.currentTime, 0.03);
   }
 
-  /** Follows the state: the hum with the lever, and the alarm until the lever is down. */
-  follow(combat: number, alarmOn: boolean): void {
+  /** Follows the state: the hum with the lever, and the alarm until the lever is down; a pause only holds it. */
+  follow(combat: number, alarmOn: boolean, paused: boolean): void {
     const { audio, hum } = this;
     if (!audio || !hum) return;
-    hum.gain.gain.setTargetAtTime(0.045 + 0.07 * combat, audio.currentTime, 0.4);
-    hum.filter.frequency.setTargetAtTime(120 + 260 * combat, audio.currentTime, 0.6);
-    if (this.alarm && !alarmOn) {
-      this.alarm.gain.gain.setTargetAtTime(0, audio.currentTime, 0.12);
-      this.alarm = null;
+    // Called on every frame: only real changes reach the audio graph.
+    if (Math.abs(combat - this.humAt) > 0.01) {
+      this.humAt = combat;
+      hum.gain.gain.setTargetAtTime(0.045 + 0.07 * combat, audio.currentTime, 0.4);
+      hum.filter.frequency.setTargetAtTime(120 + 260 * combat, audio.currentTime, 0.6);
     }
+    const { alarm } = this;
+    if (!alarm) return;
+    const open = alarmOn && !paused;
+    if (open !== alarm.open) {
+      alarm.open = open;
+      alarm.gain.gain.setTargetAtTime(open ? 1 : 0, audio.currentTime, 0.1);
+    }
+    if (!alarmOn) this.alarm = null;
+  }
+
+  /** Nothing sounds while the page is out of sight. */
+  sleep(asleep: boolean): void {
+    if (asleep) void this.audio?.suspend();
+    else void this.audio?.resume();
   }
 
   play(name: SoundName, at?: Spot, power = 1): void {
@@ -271,7 +287,7 @@ export class Sound {
     // `follow` closes this one to silence the horn.
     const gate = audio.createGain();
     filter.connect(gain).connect(gate).connect(master);
-    this.alarm = { gain: gate, until };
+    this.alarm = { gain: gate, until, open: true };
   }
 
   private tone(out: AudioNode, at: number, type: OscillatorType, from: number, to: number, long: number, loud: number, cut = 0): void {

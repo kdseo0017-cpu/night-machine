@@ -6,6 +6,7 @@ import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef } from '../sim/battle/derive';
 import { needsRepair } from '../sim/battle/jobs';
 import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem, priceOf } from '../sim/battle/placement';
+import { otterFloor } from '../sim/battle/otters';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
 import type { Session } from './session';
@@ -72,10 +73,27 @@ export class Controls {
 
   /** A raid begins: building tools go back in the box. */
   follow(board: Board): void {
-    if (board.b.raid && this.tool.kind !== 'hand') this.tool = HAND;
+    const mending = this.tool.kind === 'repair' && !board.b.leverDown;
+    if (board.b.raid && this.tool.kind !== 'hand' && !mending) this.tool = HAND;
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter || otter.down) this.selected = -1;
     if (this.inspected >= 0 && board.map.mount[String(this.inspected)]?.wrecked !== false) this.inspected = -1;
+  }
+
+  /** Picks an otter by its card. */
+  choose(session: Session, id: number): void {
+    const otter = session.board().b.otters.find((o) => o.id === id);
+    if (!otter) return;
+    if (otter.down) return this.refuse('otterDown');
+    const same = this.selected === id;
+    this.reset();
+    if (!same) this.selected = id;
+    this.clicked();
+  }
+
+  /** Why the selected otter cannot be sent to the tile under the mouse, or null. */
+  sendProblem(board: Board): string | null {
+    return otterFloor(board, this.hover, 'ordered') ? null : 'notFloor';
   }
 
   otterAt(session: Session, x: number, y: number): Otter | undefined {
@@ -122,7 +140,7 @@ export class Controls {
     const tiles = def ? footprint(def, hover, tool.turned, board.d.width) : [hover];
     const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
     const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
-    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
+    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: board.b.leverDown ? 'leverDown' : home ? null : problem };
   }
 
   /** The player lets go of what they carry, or clicks with a tool in hand. */
@@ -184,8 +202,12 @@ export class Controls {
       return this.clicked();
     }
     if (this.selected >= 0) {
-      if (board.d.deck[hover] === 1) send({ type: 'otter.move', otter: this.selected, tile: hover });
-      else this.selected = -1;
+      if (board.d.deck[hover] !== 1) this.selected = -1;
+      else {
+        const problem = this.sendProblem(board);
+        if (problem) return this.refuse(problem);
+        send({ type: 'otter.move', otter: this.selected, tile: hover });
+      }
       return;
     }
     const mount = board.map.mount[String(hover)];

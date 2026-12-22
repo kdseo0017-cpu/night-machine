@@ -37,8 +37,9 @@ function newSeed(): number {
 
 /** `#seed=123` after the file name starts that battle. */
 function seedFromAddress(): number | null {
-  const found = /[#&]seed=(\d{1,9})(?:&|$)/.exec(location.hash);
-  return found ? Number(found[1]) : null;
+  const found = /[#&]seed=(\d{1,10})(?:&|$)/.exec(location.hash);
+  const seed = found ? Number(found[1]) : -1;
+  return seed >= 0 && seed < 2 ** 32 ? seed : null;
 }
 
 function begin(from: number | RecordFile): void {
@@ -46,7 +47,7 @@ function begin(from: number | RecordFile): void {
   controls.reset();
   stage.settle(session);
   stage.centre(session);
-  byId('menu').hidden = true;
+  closeMenu();
   if (session.playback) say('say.replay');
 }
 
@@ -88,6 +89,7 @@ function applyOptions(): void {
 function start(): void {
   started = true;
   byId('intro').hidden = true;
+  byId('hud').inert = false;
   sound.start();
 }
 
@@ -101,10 +103,22 @@ function on(id: string, act: () => void): void {
 const switchLanguage = (): void => {
   options.lang = lang() === 'ko' ? 'en' : 'ko';
   applyOptions();
+  forgetRestart();
+};
+/** The first click on "New battle" only asks. */
+let sure = false;
+const forgetRestart = (): void => {
+  sure = false;
+  byId('restart').textContent = t('menu.restart');
+  byId('restart').classList.remove('on');
+};
+const closeMenu = (): void => {
+  byId('menu').hidden = true;
+  forgetRestart();
 };
 const pullLever = (): void => {
   const b = session.board().b;
-  if (session.playback) return;
+  if (session.playback) return say('say.replay');
   if (!b.raid && !b.leverDown) return refuse('leverLocked');
   session.send({ type: 'lever.set', down: !b.leverDown });
 };
@@ -116,7 +130,7 @@ on('start', start);
 on('introLanguage', switchLanguage);
 on('language', switchLanguage);
 on('pause', togglePause);
-on('options', () => (byId('menu').hidden = !byId('menu').hidden));
+on('options', () => (byId('menu').hidden ? (byId('menu').hidden = false) : closeMenu()));
 on('mute', () => {
   options.muted = !options.muted;
   applyOptions();
@@ -142,7 +156,16 @@ byId<HTMLInputElement>('file').addEventListener('change', () => {
   input.value = '';
   if (file) void openRecord(file);
 });
-on('restart', () => begin(newSeed()));
+on('restart', () => {
+  // A battle that is going on is not thrown away by one stray click.
+  const running = !session.playback && !session.ended && session.world.clock.tick > 0;
+  if (running && !sure) {
+    sure = true;
+    byId('restart').textContent = t('menu.restartSure');
+    byId('restart').classList.add('on');
+  } else begin(newSeed());
+});
+on('leaveReplay', () => begin(newSeed()));
 on('nextRaid', () => {
   session.skipToNextRaid();
   stage.settle(session);
@@ -161,7 +184,7 @@ for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
 
 addEventListener('keydown', (e) => {
   if (!started) {
-    if (e.key === 'Enter') start();
+    if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) start();
     return;
   }
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -183,7 +206,7 @@ addEventListener('keydown', (e) => {
       controls.turnCarried();
       break;
     case 'Escape':
-      if (!byId('menu').hidden) byId('menu').hidden = true;
+      if (!byId('menu').hidden) closeMenu();
       else controls.drop();
       break;
     default:
@@ -213,7 +236,7 @@ function point(e: { clientX: number; clientY: number }): { x: number; y: number 
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  byId('menu').hidden = true;
+  closeMenu();
   const at = point(e);
   if (e.button !== 0 && e.button !== 1) return;
   canvas.setPointerCapture(e.pointerId);
@@ -247,7 +270,10 @@ canvas.addEventListener('pointerup', (e) => {
     controls.reset();
   } else if (!press.moved) controls.use(session, at.x, at.y);
 });
-canvas.addEventListener('pointercancel', () => (press.down = false));
+canvas.addEventListener('pointercancel', () => {
+  press.down = false;
+  if (press.dragging) controls.reset();
+});
 canvas.addEventListener('pointerleave', () => {
   mouse.over = false;
   if (!press.down) controls.hover = -1;
@@ -280,6 +306,8 @@ function fit(): void {
   }
 }
 
+document.addEventListener('visibilitychange', () => sound.sleep(document.hidden));
+
 let last = performance.now();
 function frame(now: number): void {
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -297,7 +325,7 @@ function frame(now: number): void {
   overlay.draw(stage, session, controls);
   hud.update(session, mouse);
   sound.ear = { x: stage.camera.x, half: canvas.width / stage.camera.scale / 2 };
-  sound.follow(stage.scene.combat, b.raid !== null && !b.leverDown && !session.paused);
+  sound.follow(stage.scene.combat, b.raid !== null && !b.leverDown, session.paused);
   requestAnimationFrame(frame);
 }
 

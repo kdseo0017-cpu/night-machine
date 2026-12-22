@@ -473,7 +473,7 @@ export class Stage {
     this.ratio = powerRatio(session.world.state, board.config).ratio;
     camera.width = canvas.width;
     camera.height = canvas.height;
-    const [sx, sy] = this.fx.shakeOffset(camera.scale);
+    const [sx, sy] = session.paused ? [0, 0] : this.fx.shakeOffset(camera.scale);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
@@ -579,7 +579,7 @@ export class Stage {
     });
     for (const m of b.monsters) {
       const v = this.monsters.get(m.id);
-      if (v && this.visible(v.x, v.y, 1)) drawMonster(ctx, v.x, v.y, m.id, v.angle, 1, v.flash, lookOf(m.def));
+      if (v && this.visible(v.x, v.y, 1)) drawMonster(ctx, v.x, v.y, m.id, v.angle, 1, this.fx.calmFlash ? v.flash * 0.35 : v.flash, lookOf(m.def));
     }
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];

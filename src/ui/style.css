@@ -14,6 +14,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #05060a; }
 body {
   color: var(--ink);
   font: 14px/1.4 Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -96,6 +98,7 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 #work button.poor em { color: var(--red); }
 #work button.poor { opacity: 0.6; }
 #work .split { width: 1px; background: var(--line); margin: 4px 3px; }
+#work.mending .split { display: none; }
 #orders { display: flex; gap: 8px; }
 .big { font-size: 15px; padding: 11px 18px; background: rgba(35, 43, 51, 0.94); }
 #replay { display: flex; gap: 12px; align-items: center; padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
@@ -145,7 +148,7 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 #tip b { display: block; }
 #tip .bad { color: #ff9d92; }
 #tip .dim { color: var(--soft); }
-#showResult { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); }
+#showResult { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); }
 
 .cover { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(4, 5, 9, 0.62); z-index: 10; }
 .cover .panel { padding: 26px 32px; max-width: min(860px, 94vw); max-height: 94vh; overflow: auto; background: rgba(15, 19, 24, 0.95); }

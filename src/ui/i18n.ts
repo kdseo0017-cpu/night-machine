@@ -33,7 +33,7 @@ const EN = {
   'about.mortar': 'Goes on a wall. Shells monsters anyone sees, from {min} to {range} tiles. Draws the power of {draw} turrets.',
   'about.firingStep': 'Goes just inside an outer wall. An otter on it shoots over the wall.',
   'about.move': 'Move a turret or furniture. Click it, then its new place. R turns furniture.',
-  'about.demolish': 'Take something down for half its price. Click a plan to cancel it for the full price.',
+  'about.demolish': 'Take something down for {share}% of its price, rubble for {rubble}%. Click a plan to cancel it for the full price.',
   'about.repair': 'Repair one wall, door or turret.',
   'about.repairAll': 'Repair everything. Raising wrecks costs materials ({cost}); dents cost only time.',
   'about.generator': 'Power for {n} more turrets, at once.',
@@ -49,7 +49,7 @@ const EN = {
   'bar.raid': 'Raid',
   'bar.materials': 'Materials',
   'bar.power': 'Power',
-  'bar.powerAbout': 'Turrets draw {draw} of {output}. Below 100% every turret slows down alike.',
+  'bar.powerAbout': 'Turrets draw {draw} of {output}. When that is too much, every turret slows down alike.',
   'bar.pause': 'Pause',
   'bar.resume': 'Resume',
   'bar.sound': 'Sound',
@@ -64,7 +64,8 @@ const EN = {
   'menu.save': 'Save record',
   'menu.open': 'Open record',
   'menu.restart': 'New battle',
-  'menu.recordAbout': 'A record holds the seed and your commands, nothing about you. Open it to watch the same battle again.',
+  'menu.restartSure': 'Drop this battle?',
+  'menu.recordAbout': 'A record holds the seed and your commands, nothing about you. Opening one ends this battle and shows that one again.',
 
   'lever.name': 'Combat lever',
   'lever.locked': 'Locked until the alarm',
@@ -102,6 +103,7 @@ const EN = {
   'say.badRecord': 'This file cannot be played: it is not a record of this version.',
 
   'replay.next': 'To the next raid',
+  'replay.leave': 'Stop watching',
 
   'plan.cancel': 'Right click: cancel, price back',
 
@@ -177,7 +179,7 @@ const KO: Record<TextKey, string> = {
 
   'otter.name.0': '모리',
   'otter.name.1': '두나',
-  'otter.name.2': '조약',
+  'otter.name.2': '조약돌',
 
   'thing.wall': '벽',
   'thing.door': '문',
@@ -197,7 +199,7 @@ const KO: Record<TextKey, string> = {
   'about.mortar': '벽 위에 놓습니다. 누구든 보고 있는 괴이를 {min}~{range}칸에서 포격합니다. 전기는 터렛 {draw}대 몫.',
   'about.firingStep': '바깥벽 바로 안쪽에 놓습니다. 올라선 수달이 벽 너머를 쏩니다.',
   'about.move': '터렛이나 가구를 옮깁니다. 누르고, 옮길 곳을 누르세요. R 키로 가구를 돌립니다.',
-  'about.demolish': '철거하면 값의 절반을 돌려받습니다. 예정된 일을 누르면 취소되고 전부 돌려받습니다.',
+  'about.demolish': '철거하면 값의 {share}%, 잔해를 치우면 {rubble}%를 돌려받습니다. 예정된 일을 누르면 취소되고 전부 돌려받습니다.',
   'about.repair': '벽, 문, 터렛 하나를 고칩니다.',
   'about.repairAll': '전부 고칩니다. 무너진 것을 세우는 데 자재 {cost}, 흠집은 시간만 듭니다.',
   'about.generator': '터렛 {n}대 몫의 전기가 바로 늘어납니다.',
@@ -213,7 +215,7 @@ const KO: Record<TextKey, string> = {
   'bar.raid': '습격',
   'bar.materials': '자재',
   'bar.power': '전력',
-  'bar.powerAbout': '터렛이 {output} 가운데 {draw}을 씁니다. 100% 아래면 모든 터렛이 같은 비율로 느려집니다.',
+  'bar.powerAbout': '발전량 {output} 중 {draw} 사용. 발전량이 모자라면 모든 터렛이 같은 비율로 느려집니다.',
   'bar.pause': '일시정지',
   'bar.resume': '계속',
   'bar.sound': '소리',
@@ -228,7 +230,8 @@ const KO: Record<TextKey, string> = {
   'menu.save': '기록 저장',
   'menu.open': '기록 열기',
   'menu.restart': '새 판',
-  'menu.recordAbout': '기록에는 판 번호와 누른 명령만 들어가고 개인 정보는 없습니다. 열면 같은 전투를 다시 봅니다.',
+  'menu.restartSure': '이 판을 접을까요?',
+  'menu.recordAbout': '기록에는 판 번호와 누른 명령만 들어가고 개인 정보는 없습니다. 열면 지금 판을 접고 그 전투를 다시 봅니다.',
 
   'lever.name': '전투 레버',
   'lever.locked': '경보가 울려야 풀립니다',
@@ -237,7 +240,7 @@ const KO: Record<TextKey, string> = {
   'lever.raise': '레버를 올리세요',
 
   'raid.call': '{n}번째 습격 부르기',
-  'raid.callAbout': '바로 경보가 울립니다. 약 {seconds}초 뒤에 부딪칩니다.',
+  'raid.callAbout': '바로 경보가 울립니다. 약 {seconds}초 뒤 괴이가 벽에 닿습니다.',
   'raid.busy': '수달들이 아직 일하고 있습니다',
   'crew.inside': '모두 안으로 물러나기',
   'crew.post': '모두 발판으로',
@@ -266,6 +269,7 @@ const KO: Record<TextKey, string> = {
   'say.badRecord': '열 수 없는 파일입니다. 이 버전의 기록이 아닙니다.',
 
   'replay.next': '다음 습격으로',
+  'replay.leave': '그만 보기',
 
   'plan.cancel': '오른쪽 클릭: 취소하고 값 돌려받기',
 
@@ -297,7 +301,7 @@ const KO: Record<TextKey, string> = {
   'reason.leverDown': '먼저 레버를 올리세요',
   'reason.leverUp': '먼저 레버를 내리세요',
   'reason.leverLocked': '경보가 울려야 레버가 풀립니다',
-  'reason.unchanged': '이미 그렇습니다',
+  'reason.unchanged': '이미 그 상태입니다',
   'reason.noMoreRaids': '남은 습격이 없습니다',
   'reason.noOtter': '없는 수달입니다',
   'reason.otterDown': '습격이 끝날 때까지 행동불능입니다',

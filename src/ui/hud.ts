@@ -1,4 +1,5 @@
 /** The panels over the picture. They show the state and turn clicks into commands. */
+import type { GameConfig } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { needsRepair, wreckPrice } from '../sim/battle/jobs';
 import { powerRatio, upgradeCost } from '../sim/battle/power';
@@ -10,8 +11,12 @@ import { lang, t } from './i18n';
 import { OTTER_SCARVES } from './looks';
 import type { Session } from './session';
 
-/** What the build panel offers, in order. */
-const BUILDABLE = ['wall', 'door', 'firingStep', 'turret', 'mortar'] as const;
+/** What the build panel offers: walls and doors, then things for the floor, then what goes on a wall. */
+function buildable(config: GameConfig): string[] {
+  const { structures, objects } = config.battle;
+  const mounts = (on: boolean): string[] => Object.keys(structures).filter((id) => (config.buildings[id]?.layer === 'mount') === on);
+  return [...mounts(false), ...Object.keys(objects).filter((id) => objects[id]?.buildable), ...mounts(true)];
+}
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const e = document.getElementById(id);
@@ -42,7 +47,7 @@ export class Hud {
   private workButtons = new Map<string, HTMLButtonElement>();
   /** The build panel button under the mouse, for its explanation. */
   private explained = '';
-  private builtFor = '';
+  private builtFor: Session | null = null;
   private resultFor: Session | null = null;
   private resultHidden = false;
   private scale = 1;
@@ -69,7 +74,7 @@ export class Hud {
     document.documentElement.lang = lang();
     document.title = t('app.title');
     for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = t(e.dataset.t ?? '');
-    this.builtFor = '';
+    this.builtFor = null;
     this.resultFor = null;
   }
 
@@ -105,7 +110,7 @@ export class Hud {
       e.textContent = text;
       return e;
     };
-    for (const def of BUILDABLE) {
+    for (const def of buildable(config)) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 80;
       const object = config.battle.objects[def];
@@ -129,10 +134,11 @@ export class Hud {
     const watching = session.playback !== null;
     const over = session.ended;
 
-    if (this.builtFor !== `${lang()} ${session.seed}`) {
+    // The buttons act on the battle they were made for, so a new one gets new buttons.
+    if (this.builtFor !== session) {
       this.buildPanel(session);
-      this.crewPanel(board);
-      this.builtFor = `${lang()} ${session.seed}`;
+      this.crewPanel(session);
+      this.builtFor = session;
     }
 
     // Raids: beaten, running, still to come.
@@ -161,13 +167,15 @@ export class Hud {
     this.crewUpdate(board);
 
     // Between raids: work. During one: orders. Watching a record: neither.
-    show(this.work, !b.raid && !watching && !over);
+    const mending = b.raid !== null && !b.leverDown && anyBroken(board);
+    show(this.work, (!b.raid || mending) && !watching && !over);
     show(byId('orders'), b.raid !== null && b.leverDown && !watching && !over);
     show(byId('replay'), watching);
     if (watching) put(byId('replayText'), over ? t('say.replayEnd') : t('say.replay'));
+    byId<HTMLButtonElement>('nextRaid').disabled = over;
     flag(byId('inside'), 'on', b.stance === 'inside');
     flag(byId('post'), 'on', b.stance === 'post');
-    if (!b.raid) this.workUpdate(board);
+    if (!this.work.hidden) this.workUpdate(board);
 
     const next = b.records.length;
     show(byId('call'), !b.raid && !watching && !over);
@@ -208,18 +216,16 @@ export class Hud {
   private workUpdate(board: Board): void {
     const { b, config } = board;
     const { tool } = this.controls;
+    // With the lever up in a raid, otters in work clothes still repair, and do nothing else.
+    flag(this.work, 'mending', b.raid !== null);
     for (const [id, button] of this.workButtons) {
+      show(button, b.raid === null || id === 'repair' || id === 'repairAll');
       let cost = 0;
       let on = tool.kind === id || (tool.kind === 'carry' && tool.back === 'move' && id === 'move');
       let usable = !b.leverDown;
       if (id === 'repairAll') {
         cost = this.wreckCost(board);
-        const { width } = board.d;
-        let any = false;
-        for (let y = 0; y < b.deck.size && !any; y++) {
-          for (let x = 0; x < b.deck.size && !any; x++) any = needsRepair(board, (b.deck.y + y) * width + b.deck.x + x);
-        }
-        usable = usable && any;
+        usable = usable && anyBroken(board);
       } else if (id === 'generator') {
         const price = upgradeCost(config, b.powerLevel);
         cost = price ?? 0;
@@ -243,6 +249,8 @@ export class Hud {
         return t('about.repairAll', { cost: this.wreckCost(board) });
       case 'generator':
         return upgradeCost(board.config, board.b.powerLevel) === null ? t('about.generatorMax') : t('about.generator', { n: cfg.power.perLevel });
+      case 'demolish':
+        return t('about.demolish', { share: Math.round(cfg.work.demolishRefund * 100), rubble: Math.round(cfg.work.rubbleRefund * 100) });
       default:
         return t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : {});
     }
@@ -250,16 +258,15 @@ export class Hud {
 
   // ---- the otters
 
-  private crewPanel(board: Board): void {
+  private crewPanel(session: Session): void {
     this.crew.textContent = '';
-    board.b.otters.forEach((o, i) => {
+    session.board().b.otters.forEach(({ id, name }, i) => {
       const button = document.createElement('button');
       button.title = t('otter.select');
-      button.innerHTML = `<i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i><b>${escape(t(o.name))}</b><span></span><div class="hp"><u></u></div>`;
+      button.innerHTML = `<i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i><b>${escape(t(name))}</b><span></span><div class="hp"><u></u></div>`;
       button.addEventListener('click', () => {
-        if (o.down) return;
-        this.controls.take({ kind: 'hand' });
-        this.controls.selected = o.id;
+        if (session.playback) return;
+        this.controls.choose(session, id);
       });
       this.crew.append(button);
     });
@@ -318,7 +325,10 @@ export class Hud {
     const plan = controls.planAt(board, hover);
     if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b><span class="dim">${escape(t('plan.cancel'))}</span>`;
     const chosen = board.b.otters.find((o) => o.id === controls.selected);
-    if (chosen) return escape(t('otter.sendTo', { name: t(chosen.name) }));
+    if (chosen) {
+      const problem = controls.sendProblem(board);
+      return problem ? bad(problem) : escape(t('otter.sendTo', { name: t(chosen.name) }));
+    }
     const key = String(hover);
     const mount = board.map.mount[key];
     const base = board.map.base[key];
@@ -343,7 +353,7 @@ export class Hud {
       return;
     }
     show(cover, !this.resultHidden);
-    show(byId('showResult'), this.resultHidden && session.playback === null);
+    show(byId('showResult'), this.resultHidden);
     if (this.resultFor === session) return;
     this.resultFor = session;
     const { b, cfg, config } = board;
@@ -373,6 +383,15 @@ export class Hud {
       });
     }
   }
+}
+
+/** Is anything on the base damaged or wrecked? */
+function anyBroken(board: Board): boolean {
+  const { deck } = board.b;
+  for (let y = 0; y < deck.size; y++) {
+    for (let x = 0; x < deck.size; x++) if (needsRepair(board, (deck.y + y) * board.d.width + deck.x + x)) return true;
+  }
+  return false;
 }
 
 function doing(o: Otter, raid: boolean, stance: 'post' | 'inside'): string {
