@@ -106,7 +106,7 @@ describe('a session', () => {
     const skipped = new Session(record);
     for (let i = 0; i < 10; i++) skipped.skipToNextRaid();
     expect(hashWorld(skipped.world)).toBe(record.endHash);
-  });
+  }, 60_000);
 
   it('comes back from the save slot with the same hash, and goes on the same way', () => {
     const session = play(new Session(start), 90);

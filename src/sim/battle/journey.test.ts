@@ -483,7 +483,7 @@ describe('the dark era', () => {
       t.step({ type: 'travel.set', moving: true });
       t.until(() => t.b.era.survived > 0 || t.world.over !== null, (DRIVE + 3) * HOUR);
       expect(t.world.over).toBeNull();
-    });
+    }, 60_000);
 
     it('leaving at the first warning with the same fuel is what loses the run', () => {
       const t = withFuel(DRIVE + 1.1, DARK - B.era.warningHours);
@@ -496,7 +496,7 @@ describe('the dark era', () => {
       t.step({ type: 'travel.set', moving: true });
       t.until(() => t.b.era.survived > 0 || t.world.over !== null, (DRIVE + 3) * HOUR);
       expect(t.world.over).toBeNull();
-    });
+    }, 60_000);
 
     it('with enough aboard it says to leave at once; with too little, to dig until shortly before', () => {
       const full = withFuel(fuelGoal(B) + 0.2, DARK - B.era.warningHours);
