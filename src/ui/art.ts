@@ -50,11 +50,10 @@ function shadow(ctx: Ctx, x: number, y: number, w: number, h: number): void {
 const GROUND_PX = 48;
 const GROUND_SIDE = 20;
 
-export function groundPattern(ctx: Ctx): CanvasPattern | null {
+function groundTile(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = GROUND_PX * GROUND_SIDE;
-  const g = canvas.getContext('2d');
-  if (!g) return null;
+  const g = canvas.getContext('2d') as Ctx;
   g.scale(GROUND_PX, GROUND_PX);
   g.fillStyle = '#756a5c';
   g.fillRect(0, 0, GROUND_SIDE, GROUND_SIDE);
@@ -118,21 +117,62 @@ export function groundPattern(ctx: Ctx): CanvasPattern | null {
       g.fill();
     });
   }
-  return ctx.createPattern(canvas, 'repeat');
+  return canvas;
 }
 
-/** Fills the part of the world on screen with ground. */
-export function drawGround(ctx: Ctx, pattern: CanvasPattern | null, x0: number, y0: number, x1: number, y1: number, gone: number): void {
-  ctx.save();
-  // `gone` = tiles the ground has passed toward smaller x.
-  const past = gone % GROUND_SIDE;
-  ctx.translate(-past, 0);
-  x0 += past;
-  x1 += past;
-  ctx.scale(1 / GROUND_PX, 1 / GROUND_PX);
-  ctx.fillStyle = pattern ?? '#756a5c';
-  ctx.fillRect(x0 * GROUND_PX, y0 * GROUND_PX, (x1 - x0) * GROUND_PX, (y1 - y0) * GROUND_PX);
-  ctx.restore();
+/** The ground at the size it has on screen, so that a frame only copies pixels. */
+export class Ground {
+  private readonly source = groundTile();
+  private readonly scaled = document.createElement('canvas');
+  private pattern: CanvasPattern | null = null;
+  private scale = 0;
+
+  /** Fills the canvas; its transform makes one unit a tile. `gone` = tiles the ground has passed toward smaller x. */
+  draw(ctx: Ctx, gone: number): void {
+    const { a: scale, e, f } = ctx.getTransform();
+    const { width, height } = ctx.canvas;
+    const side = Math.max(1, Math.round(GROUND_SIDE * scale));
+    if (scale !== this.scale) {
+      this.scale = scale;
+      this.scaled.width = this.scaled.height = side;
+      const g = this.scaled.getContext('2d') as Ctx;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(this.source, 0, 0, side, side);
+      this.pattern = ctx.createPattern(this.scaled, 'repeat');
+    }
+    const left = Math.round(e - (gone % GROUND_SIDE) * scale) % side;
+    const top = Math.round(f) % side;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, left, top);
+    ctx.fillStyle = this.pattern ?? '#756a5c';
+    ctx.fillRect(-left, -top, width, height);
+    ctx.restore();
+  }
+}
+
+/** A picture that is drawn once and copied until its key or its size on screen changes. */
+export class Baked {
+  private readonly canvas = document.createElement('canvas');
+  private key = '';
+
+  /** `paint` draws in tiles around (x, y), `w` × `h` tiles with `edge` tiles to spare on each side. */
+  draw(ctx: Ctx, key: string, x: number, y: number, w: number, h: number, edge: number, paint: (g: Ctx) => void): void {
+    const { a: scale, e, f } = ctx.getTransform();
+    const full = `${key}|${scale}`;
+    const { canvas } = this;
+    if (full !== this.key) {
+      this.key = full;
+      canvas.width = Math.ceil((w + 2 * edge) * scale);
+      canvas.height = Math.ceil((h + 2 * edge) * scale);
+      const g = canvas.getContext('2d') as Ctx;
+      g.setTransform(scale, 0, 0, scale, (edge - x) * scale, (edge - y) * scale);
+      paint(g);
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(canvas, Math.round(e + (x - edge) * scale), Math.round(f + (y - edge) * scale));
+    ctx.restore();
+  }
 }
 
 export function drawRockShadow(ctx: Ctx, x: number, y: number): void {

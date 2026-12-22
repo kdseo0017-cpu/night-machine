@@ -60,6 +60,58 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   `outOfBounds`). A command that is not an object, or whose `type` is not a known command, is rejected as
   `unknown command`. Extra fields are ignored.
 
+## Build 1: dig, hold out, run (2026-12-22)
+
+Built from the director's decisions of 2026-12-22 up to addendum 7. Where this list and "First playable" below differ, this one is what the code does (no generator upgrades, no materials for a won raid, prices in goods).
+
+### Claude's choices (built this way, not approved yet)
+
+Time and start:
+- **B1-R1 The first day.** A run starts on day 1 at 7:00. Dark begins at midnight, at the start of day 9. The first raid comes at a random hour of day 2.
+- **B1-R2 The alarm and the speed.** The alarm sets 1x once, when it sounds. A pause stays a pause, and a player who speeds up again is left alone. The same goes for the warning, the low-fuel warning and the light.
+- **B1-R3 The last two hours.** Between the warning and the dark, otters are awake and work, whatever the hour.
+- **B1-R4 The second start.** A finished base with 380 shale, 25 steel, 8 turrets and a mortar, signal 125, on day 8 at 7:00.
+- **B1-R5 Start places.** Beds stand side by side so that machines find room. An otter without a bed sleeps where it stands.
+
+Goods:
+- **B1-R6 Racks.** Every rack takes everything at first; a new one copies the rack it touches. Otters carry to racks only, never from rack to rack unless the rack no longer takes the item. A trip gathers from places up to 3 tiles apart.
+- **B1-R7 Overflow.** What does not fit spreads to the nearest tiles that can be reached. Only when every tile is full does a tile go over its limit; it is the one exception to the capacity rule.
+- **B1-R8 Prices.** Drill 120 steel (40 at first; the bots then won by building two at once), door 15 stone, firing step 10 stone.
+- **B1-R9 Building time.** Walls and doors take 16 s (2 s before), so that tearing a wall down and building it anew is never quicker than repairing it.
+- **B1-R10 Plans without goods.** A plan may be placed before its goods are there. It waits, is passed over by the otters and says why.
+- **B1-R11 Machines.** Trays hold 75 (drill, collector) and 50 (smelter); a smelter has room for 40 ore. A drill hands out what it dug in lots of 25, or when its otter leaves. The collector stops at 100 stone aboard, a limit the player can change. A moved rack or machine takes its contents along.
+
+Work:
+- **B1-R12 Order of work.** Urgent fuel, damaged walls, building, refuelling below half until full, loading the smelter, carrying, drill; within one kind the nearest. An otter leaves the drill after 2 hours and chooses again.
+- **B1-R13 In a raid with the lever up** only repairs, the goods they need and refuelling go on.
+- **B1-R14 Arming one otter.** Beside the two buttons for everyone, each otter has its own combat stance; it ends with the raid.
+- **B1-R15 Waking for fuel.** Below 5 hours of fuel one sleeper is woken, only while the machine moves or the dark is less than a day away, and only when nobody else is free or already on the way.
+
+Moving:
+- **B1-R16 The lane.** The rows of the machine and 3 tiles on either side never hold rocks.
+- **B1-R17 Turning back.** Unfolding a half-folded anchor takes only the time spent so far, and the other way round.
+- **B1-R18 Left behind.** A monster that the ground carries off the map comes back on from the edge. One that stands in front of the bow holds on.
+
+Raids and the dark:
+- **B1-R19 Monsters per signal.** Signal / 3.5 instead of the / 8 on paper: with 8 the bots never lost to a raid. **To ask:** is this the size of raid the director wants, or should the signal itself be larger?
+- **B1-R20 Quiet times.** A raid that would fall into the quiet time comes at a random hour of the day after it. A raid cut off by the dark still counts for the hidden adjustment. A raid with no room on its side takes another side.
+- **B1-R21 Monsters at dark.** They are gone from the simulation at once and do nothing more; the screen lets them fade for up to 3 s.
+- **B1-R22 The low-fuel warning** comes back only after fuel was 2 hours above what is needed. Shale being carried counts.
+- **B1-R23 Save slot.** It stays after a loss, so the last dawn can be loaded again. "To the title" saves first.
+
+### Seen in the bot runs (100 games each, to day 11)
+| Bot | Lives through the first dark era | Lost to | At the warning (middle value) |
+|---|---|---|---|
+| sensible | 76% | raids on days 4 to 8 | 500 shale, 77 steel, 8 turrets, 1 mortar |
+| never digs shale | 0% | dark 73, raids 27 | 100 shale, 278 steel |
+| only turrets | 0% | dark 63, raids 37 | 323 shale, 100 steel, 15 turrets |
+| only digs | 0% | raids on days 2 to 7 | does not get there |
+| sensible with two drills | 61% | mostly early raids | 500 shale, 233 steel |
+
+- The sensible bot arrives with fuel for 2 hours more than needed. From the second start it lives through in 81%.
+- Changed while tuning: monsters per signal (8 to 3.5), drill price (40 to 120 steel), signal at the second start (155 to 125).
+- All losses of the sensible bot are raids, none is the dark: it always digs enough. How tight the last day feels to a person is for play to show.
+
 ## First playable (2026-12-22)
 
 ### Claude's choices (built this way, not approved yet)
@@ -122,7 +174,7 @@ Third pass (2026-12-22):
 - Goals since the second pass, set by ops and used by `tools/selfplay.ts`: the bot that saves for one mortar beats all five raids in 50 to 65%; the normal bot, without a mortar, does clearly worse but is not hopeless; the weak one wins at most 20%; both old bots beat the first raid in at least 95%; a won game takes 10 to 15 minutes at normal speed; putting everything into one thing does not beat mixing.
 - 200 games each, all five raids beaten: saver 61%, mixed 56%, stepper (firing steps, then as the saver) 51%, mortarFirst 24%, normal 18.5%, mortars only 8.5%, weak, turrets only and generator only 0%. The first raid is beaten every time. On 200 other seeds: saver 61%, mixed 51%, stepper 46%, normal 18.5%, weak 0%.
 - **Missed: the length of a game.** A game the bots win takes 7.5 minutes on average, against 10.3 before. Faster repairs take away nearly three minutes, and larger raids give little back. The bots wait 20 s between raids and pull the lever after 2 s; a player who takes about a minute between raids is at 10 minutes. **To ask:** is a shorter game fine, or should something else fill the time?
-- **Third pass** (raid 5 with 60 monsters, bots unchanged), 200 games each, all five raids beaten: saver 62.5%, mixed 53%, stepper 49%, mortarFirst 27.5%, normal 19.5%, mortars only 1.5%, turrets only 1% (on every wall), weak and generator only 0%. The first raid is beaten every time. On 200 other seeds: saver 66%, normal 15%, weak 0%. One monster more or less in raid 5 moves the saver by several points: with 61 it wins 56% of 400 games.
+- **Third pass** (raid 5 with 60 monsters, bots unchanged), 200 games each, all five raids beaten: saver 62.5%, mixed 53%, stepper 49%, mortarFirst 27.5%, normal 19.5%, mortars only 1.5%, turrets only 1% (it fills the 12 wall places on the bots' list and then stops), weak and generator only 0%. The first raid is beaten every time. On 200 other seeds: saver 66%, normal 15%, weak 0%. One monster more or less in raid 5 moves the saver by several points: with 61 it wins 56% of 400 games.
 - How often a turret was off for want of power, at least once in the raid, 40 games each: saver 27, 23 and 12 games in raids 3, 4 and 5; normal in none. The normal bot buys more generator than its turrets use. The bots were not taught the new rule.
 - Working out every turret's target each tick costs little: 62 monsters against 8 turrets and a mortar take 0.08 ms a tick instead of 0.03, 22 turrets and 10 mortars 0.28 instead of 0.04. A tick is 33 ms long.
 - Extra firing steps do not pay for the bots: the stepper wins less often than the saver. They fill three corners and two sides with steps before they save for the mortar, and never send an otter by hand.

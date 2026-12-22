@@ -9,7 +9,7 @@ import { deviceStatus, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
 import type { StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
-import { crackStage, disc, drawDoor, drawFloor, drawGear, drawGoods, drawGround, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, groundPattern, polygon, SHELF_PLACES, type Ctx } from './art';
+import { Baked, crackStage, disc, drawDoor, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, type Ctx } from './art';
 import { Camera } from './camera';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, LeverScene, WARM_REACH } from './lamps';
@@ -20,7 +20,7 @@ import type { SoundName } from './sound';
 
 const TAU = 2 * Math.PI;
 /** Widest light map in pixels: light is soft, so it needs no more. */
-const LIGHT_WIDTH = 640;
+const LIGHT_WIDTH = 480;
 const BEAM_REACH = 14;
 /** A beam is drawn as fans of these widths on top of each other, so that its edge is soft. */
 const BEAM_LAYERS = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.44, 0.36, 0.28].map((share) => [share, 0.115] as const);
@@ -91,7 +91,9 @@ export class Stage {
   private readonly ctx: Ctx;
   private readonly light: HTMLCanvasElement;
   private readonly lit: Ctx;
-  private readonly soil: CanvasPattern | null;
+  private readonly soil = new Ground();
+  /** Floor, lines and walls: they rarely change. */
+  private readonly baked = new Baked();
   private monsters = new Map<number, MonsterView>();
   private mounts = new Map<number, MountView>();
   private otters = new Map<number, OtterView>();
@@ -128,7 +130,6 @@ export class Stage {
     this.ctx = ctx;
     this.lit = lit;
     this.foggy = foggy;
-    this.soil = groundPattern(ctx);
   }
 
   /** Starts showing another battle, or another moment of it. */
@@ -607,28 +608,41 @@ export class Stage {
     const { b, d, map, cfg, config } = board;
     const halfW = camera.width / camera.scale / 2 + 1;
     const halfH = camera.view / 2 + 1;
-    drawGround(ctx, this.soil, camera.x - halfW, camera.y - halfH, camera.x + halfW, camera.y + halfH, this.ground);
+    this.soil.draw(ctx, this.ground);
     fx.drawMarks(ctx);
 
     const { deck } = b;
     drawGear(ctx, deck.x, deck.y, deck.size, anchorShare(board), this.ground);
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ctx.fillRect(deck.x - 0.12, deck.y - 0.05, deck.size + 0.3, deck.size + 0.32);
-    for (let y = 0; y < deck.size; y++) for (let x = 0; x < deck.size; x++) drawFloor(ctx, deck.x + x, deck.y + y);
-    ctx.lineCap = 'round';
-    for (const line of scene.lines) {
-      for (const [color, wide] of [['#3a3f44', 0.17], ['#6a5a45', 0.07]] as const) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = wide;
-        ctx.beginPath();
-        for (let i = 0; i < line.points.length; i += 2) ctx.lineTo(line.points[i] as number, line.points[i + 1] as number);
-        ctx.stroke();
+    const walls = Object.entries(map.base).map(([key, base]) => {
+      const tile = Number(key);
+      return { tile, base, look: lookOf(base.def), stage: crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0), door: config.buildings[base.def]?.door === true };
+    });
+    const wall = (g: Ctx, { tile, base, look, stage, door }: (typeof walls)[number], dx = 0, dy = 0): void => {
+      const x = (tile % d.width) + dx;
+      const y = Math.floor(tile / d.width) + dy;
+      if (base.wrecked) drawRubble(g, x, y, tile, look);
+      else if (door) {
+        const upright = map.base[String(tile - d.width)] !== undefined || map.base[String(tile + d.width)] !== undefined;
+        drawDoor(g, x, y, look, tile, stage, base.door?.open === true, upright, base.door?.locked === true);
+      } else drawWall(g, x, y, look, tile, stage);
+    };
+    const key = [deck.x, deck.y, scene.lines.map((l) => l.points.length + ':' + l.tile), walls.map((w) => [w.tile, w.base.def, w.base.wrecked, w.stage, w.base.door?.open, w.base.door?.locked])].join();
+    this.baked.draw(ctx, key, deck.x, deck.y, deck.size, deck.size, 1, (g) => {
+      for (let y = 0; y < deck.size; y++) for (let x = 0; x < deck.size; x++) drawFloor(g, deck.x + x, deck.y + y);
+      g.lineCap = 'round';
+      for (const line of scene.lines) {
+        for (const [color, wide] of [['#3a3f44', 0.17], ['#6a5a45', 0.07]] as const) {
+          g.strokeStyle = color;
+          g.lineWidth = wide;
+          g.beginPath();
+          for (let i = 0; i < line.points.length; i += 2) g.lineTo(line.points[i] as number, line.points[i + 1] as number);
+          g.stroke();
+        }
       }
-    }
-    for (const key of Object.keys(map.base)) {
-      const base = map.base[key];
-      if (base?.wrecked) drawRubble(ctx, Number(key) % d.width, Math.floor(Number(key) / d.width), Number(key), lookOf(base.def));
-    }
+      for (const w of walls) wall(g, w);
+    });
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
       const { device } = def;
@@ -646,19 +660,12 @@ export class Stage {
       if (!rackAt(board, tile)) this.heap(board, tile, b.stock[key]);
     }
     for (const j of b.jobs) this.heap(board, j.tile, j.got);
-    for (const key of Object.keys(map.base)) {
-      const base = map.base[key];
-      if (!base || base.wrecked) continue;
-      const tile = Number(key);
-      const hit = this.wallHits.get(tile);
-      const jolt = hit ? 0.035 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60) : 0;
-      const x = (tile % d.width) + (hit ? hit.dx * jolt : 0);
-      const y = Math.floor(tile / d.width) + (hit ? hit.dy * jolt : 0);
-      const stage = crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0);
-      if (config.buildings[base.def]?.door) {
-        const upright = map.base[String(tile - d.width)] !== undefined || map.base[String(tile + d.width)] !== undefined;
-        drawDoor(ctx, x, y, lookOf(base.def), tile, stage, base.door?.open === true, upright, base.door?.locked === true);
-      } else drawWall(ctx, x, y, lookOf(base.def), tile, stage);
+    // Walls that were just struck shake over their picture.
+    for (const w of walls) {
+      const hit = this.wallHits.get(w.tile);
+      if (!hit || w.base.wrecked) continue;
+      const jolt = 0.035 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60);
+      wall(ctx, w, hit.dx * jolt, hit.dy * jolt);
     }
     // The rocks lie where whole tiles put them; between two tiles the ground is already on its way.
     const driven = Math.floor(b.travel.gone / 1000);
