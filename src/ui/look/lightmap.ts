@@ -1,6 +1,7 @@
 /**
- * The room light, baked on the CPU when a wall changes (never per frame): which share of each zone's light reaches a
- * place, and from where. A zone is a group of light strips that the lever switches together (deck.ts).
+ * The room light, baked on the CPU when a wall changes: which share of each zone's light reaches a place, and from where.
+ * That takes too long for one picture, so it is done row by row over several, and the old light stays until the new one
+ * is ready. A zone is a group of light strips that the lever switches together (deck.ts).
  *
  *   zoneA, zoneB  4 texels per tile, one channel per zone: the square root of its light there
  *   dir           8 texels per tile: rg = the way to the lamps, b = how far inside the hull, a = light of the heart
@@ -111,21 +112,48 @@ export class LightMaps {
   private textures: THREE.DataTexture[] = [];
 
   private last = '';
+  private box = '';
+  private work: Generator<void, void> | null = null;
+  /** What the deck has become while the light under way was worked out. */
+  private next: LightPlan | null = null;
 
+  /** Begins the light of this plan. A deck of another shape has it at once: the old light does not reach its new part. */
   bake(plan: LightPlan): void {
+    const { hull, strips, structure, heart: h } = plan;
+    const { box } = hull;
+    const shape = `${box.x},${box.y},${h.x},${h.y},${hull.parts.map((p) => `${p.x},${p.y}`).join(';')}`;
+    // Most of what is built or moved on the deck stops no light.
+    let key = shape;
+    for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++) key += structure(x, y)?.[0] ?? '-';
+    for (const l of [...strips, ...plan.edge]) key += l.zone;
+    if (key === this.last) return;
+    this.last = key;
+    if (shape !== this.box) {
+      this.work = this.rows(plan);
+      this.next = null;
+      this.go(Infinity);
+    } else if (this.work) this.next = plan;
+    else this.work = this.rows(plan);
+    this.box = shape;
+  }
+
+  /** Goes on with it for so many milliseconds. */
+  go(ms: number): void {
+    const end = performance.now() + ms;
+    while (this.work && performance.now() < end) {
+      if (!this.work.next().done) continue;
+      this.work = this.next && this.rows(this.next);
+      this.next = null;
+    }
+  }
+
+  private *rows(plan: LightPlan): Generator<void, void> {
     const { hull, grid, strips, structure, heart: h } = plan;
     const { box, has } = hull;
     const nx = box.w + 2 * MARGIN;
     const ny = box.h + 2 * MARGIN;
     const x0 = box.x - MARGIN;
     const z0 = box.y - MARGIN;
-    // Most of what is built or moved on the deck stops no light.
-    let key = `${box.x},${box.y},${h.x},${h.y},${hull.parts.map((p) => `${p.x},${p.y}`).join(';')}`;
-    for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++) key += structure(x, y)?.[0] ?? '-';
-    for (const l of [...strips, ...plan.edge]) key += l.zone;
-    if (key === this.last) return;
-    this.last = key;
-
     const at = plan.rooms;
     const room = (x: number, y: number): number => (has(x, y) ? (at[(y - box.y) * box.w + x - box.x] as number) : 0);
     const stood = (x: number, y: number): boolean => structure(x, y) === 'stands';
@@ -165,6 +193,7 @@ export class LightMaps {
     let sum = 0;
     let count = 0;
     for (let j = 0; j < H; j++) {
+      yield;
       for (let i = 0; i < W; i++) {
         const px = x0 + (i + 0.5) / LAMP_PX;
         const pz = z0 + (j + 0.5) / LAMP_PX;
@@ -262,6 +291,7 @@ export class LightMaps {
     const inside = new Float32Array(DW * DH);
     const from = Array.from({ length: 6 }, (_, i) => [h.x + Math.cos(i * 1.047 + 0.3) * 0.5, h.y + Math.sin(i * 1.047 + 0.3) * 0.5] as const);
     for (let j = 0; j < DH; j++) {
+      yield;
       for (let i = 0; i < DW; i++) {
         const px = x0 + (i + 0.5) / DIR_PX;
         const pz = z0 + (j + 0.5) / DIR_PX;
@@ -321,7 +351,8 @@ export class LightMaps {
 
   dispose(): void {
     this.drop();
-    this.last = '';
+    this.work = this.next = null;
+    this.last = this.box = '';
   }
 }
 

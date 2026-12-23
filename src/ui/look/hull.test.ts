@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Deck } from './deck';
 import { bare, leaves, makeHull, rectsOf, SIDES, type Part } from './hull';
-import { rooms } from './lightmap';
+import { shared } from './gl/lit';
+import { LightMaps, rooms, type LightPlan } from './lightmap';
 import { Pods } from './pods';
 
 const part = (x: number, y: number, closed = true): Part => ({ x, y, closed });
@@ -115,5 +116,33 @@ describe('the light at the walls and on a bare deck', () => {
     expect(lay(one, ring).edge).toEqual([]);
     expect(lay(row, ring).edge).toHaveLength(9);
     expect(lay(row, both).edge).toEqual([]);
+  });
+
+  it('is worked out over several pictures, and the newest walls count in the end', () => {
+    const plan = (wall: (x: number, y: number) => boolean): LightPlan => {
+      const grid = { width: 50, height: 50, blocks: new Uint8Array(2500) };
+      for (let i = 0; i < 2500; i++) if (row.has(i % 50, Math.floor(i / 50)) && wall(i % 50, Math.floor(i / 50))) grid.blocks[i] = 1;
+      const structure: LightPlan['structure'] = (x, y) => (grid.blocks[y * 50 + x] ? 'stands' : null);
+      const place = { hull: row, grid, structure };
+      return { ...place, rooms: rooms(place), strips: lay(row, wall).strips, edge: [], heart: { x: 14.5, y: 24.5 }, pillars: [] };
+    };
+    const now = () => shared.uZoneA.value as THREE.DataTexture;
+    const data = () => [...(now().image.data as Uint8Array)];
+    const maps = new LightMaps();
+    maps.bake(plan(both));
+    const whole = data();
+    maps.dispose();
+    // The first light is there at once, the next one when it is ready.
+    maps.bake(plan(ring));
+    const first = now();
+    const broken = plan((x, y) => ring(x, y) && y !== 24);
+    maps.bake(broken);
+    maps.go(0);
+    expect(now()).toBe(first);
+    maps.bake(plan(both));
+    maps.go(Infinity);
+    expect(now()).not.toBe(first);
+    expect(data()).toEqual(whole);
+    maps.dispose();
   });
 });

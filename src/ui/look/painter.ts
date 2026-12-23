@@ -43,6 +43,8 @@ import { World } from './world';
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
 const PIXELS: Record<Quality, number> = { high: 2_100_000, low: 1_100_000 };
 const EYE = 80;
+/** Milliseconds of a picture for the light of the rooms, while a new wall changes it. */
+const BAKE_MS = 4;
 
 const { head: HEADS, keep: KEPT } = scheme.light;
 const head: LampDef = { ...HEADS.night, color: HEADS.night.color.clone() };
@@ -146,6 +148,7 @@ export class LookPainter implements Painter {
     this.fx.clear();
     this.post.forget();
     this.world.settle();
+    this.maps.dispose();
     this.mapRev = -1;
     this.board = session.board();
     this.anchor = anchorShare(this.board);
@@ -162,6 +165,8 @@ export class LookPainter implements Painter {
     const tick = session.tickNow;
     const { camera: look } = show;
     if (this.mapRev !== board.d.mapRev || this.objectsRev !== board.d.objectsRev) this.rebuild(board);
+    // Where pictures are slow anyway, one more slow one is better than old light for a second.
+    this.maps.go(real > 1 / 20 ? Infinity : BAKE_MS);
     const dt = session.paused ? 0 : real;
     this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
