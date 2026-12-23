@@ -494,7 +494,9 @@ if ((await battle()).leverDown) {
   await press('#lever');
 }
 expect(!(await battle()).leverDown, 'the lever is up again');
-// "Repair all" says what is under way instead of "something is here".
+// "Repair all" says what is under way instead of "something is here". The game waits meanwhile: it still runs at 12x, and
+// with slow pictures the otters had finished every repair before the second click.
+await press('#pause');
 const deck = await battle();
 const across = (await world()).state.map.width;
 await debug({ type: 'debug.wreck', tile: (deck.deck.y + 4) * across + deck.deck.x });
@@ -509,7 +511,6 @@ expect(/남은 수리 \d+/.test(await text('#work [data-id="repairAll"]')), 'its
 await shot('21-repair-all');
 await wordsWhole('repair all');
 // Repairs on order and new wrecks together, of two goods, and more than there is aboard: the widest this button gets.
-await press('#pause');
 for (const [x, y] of [[8, 8], [7, 8], [6, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8], [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 6], [8, 7]]) {
   const tile = (deck.deck.y + y) * across + deck.deck.x + x;
   if (!(await world()).state.map.base[tile].wrecked) await debug({ type: 'debug.wreck', tile });
