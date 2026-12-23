@@ -54,6 +54,7 @@ const ROOM = [
   { def: 'gearRack', x: 2, y: 7, turned: false },
   { def: 'collector', x: 6, y: 4, turned: false },
   { def: 'smelter', x: 6, y: 6, turned: false },
+  // On their two tiles beside the generator.
   { def: 'bed', x: 2, y: 2, turned: false },
   { def: 'bed', x: 2, y: 5, turned: false },
   { def: 'materialRack', x: 4, y: 2, turned: false },
@@ -67,6 +68,9 @@ const SCARCE = 0.4;
 export const WAVE = { reach: 3, wide: 5, push: 2, still: 2 };
 /** Seconds between two waves of one launcher. In the game the charges set the pace; here one wants to see it again. */
 const WAVE_PAUSE = 6;
+
+/** What the look from before asks for, and the rules have since named another way: every stone outside was a rock. */
+const OLD_WORDS = { rocks: { def: 'rock' } };
 
 let made = 0;
 
@@ -93,12 +97,14 @@ export class Arena {
       ...battleConfig,
       battle: {
         ...battle,
+        ...OLD_WORDS,
         era: { ...battle.era, on: false },
         raids: { ...battle.raids, on: false, stuckSeconds: PLENTY },
         structures: { ...battle.structures, wall: { ...battle.structures.wall, hp: 1e9 }, door: { ...battle.structures.door, hp: 1e9 } } as typeof battle.structures,
         power: { ...battle.power, output: PLENTY },
         start: {
           ...battle.start,
+          crops: [],
           turrets: [...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y }))],
           objects: [...ROOM, ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
           otters: (plan.steps.length > 0 ? plan.steps : ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),
@@ -180,13 +186,14 @@ export class Arena {
     for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) this.spawn(11 + this.chance() * 4);
     // Nobody tires of it.
     for (const o of b.otters) {
-      o.hp = this.config.battle.otter.hp;
+      Object.assign(o, { hp: this.config.battle.otter.hp, hunger: 100, rest: 100, mood: 50 });
       if (this.launchers.includes(o.id)) o.reload = 1000;
     }
     const { deck } = b;
-    const { width } = session.board().d;
+    const { d } = session.board();
+    if (!this.launching) Object.assign(d, { rock: d.land.map((kind) => (kind > 0 ? 1 : 0)) });
     for (const [x, y] of this.plan.lamps) {
-      const aim = b.aiming[String((deck.y + y) * width + deck.x + x)];
+      const aim = b.aiming[String((deck.y + y) * d.width + deck.x + x)];
       if (aim) aim.reload = 1000;
     }
     const events = session.frame(seconds).filter((e) => e.type !== 'raid.alarm');

@@ -171,7 +171,8 @@ function step(real: number, blind = false): void {
   show.handle(events, session);
   if (side === now) for (const wave of arena.waves) show.wave(wave);
   const { width, height } = session.board().d;
-  show.camera.keepOn(width, height);
+  // The one from before had no such edge: it borrows this one.
+  now.show.camera.keepOn.call(show.camera, width, height);
   show.update(session, passed);
   unseen += passed;
   if (!blind) {
