@@ -29,6 +29,8 @@ const CHANGE = 0.22;
 const STRIDE = 2.4;
 /** Of goods in an otter's paws, and how high one bundle lies on the other. */
 const LOAD = { size: 0.95, high: 0.19 };
+/** How deep a monster digs into what it climbs over, in tiles. */
+const CLAWS = 0.12;
 const _c = new THREE.Color();
 
 export interface WorldLight {
@@ -71,8 +73,11 @@ export class World {
     return o;
   }
 
-  /** Height of what something stands on at a place. `sunk` = how far the ground lies below its usual level. */
-  floorAt(board: Board, x: number, y: number, sunk: number): number {
+  /**
+   * Height of what something stands on at a place. `sunk` = how far the ground lies below its usual level; `climbs` =
+   * it goes over what stands on the deck, as monsters do: between the goods of a full rack nobody would find them.
+   */
+  floorAt(board: Board, x: number, y: number, sunk: number, climbs = false): number {
     const { d, map, b } = board;
     const tx = Math.floor(x);
     const ty = Math.floor(y);
@@ -82,13 +87,16 @@ export class World {
     if (map.base[String(tile)]?.wrecked) return RUBBLE_H;
     const id = d.objectOn[tile] ?? -1;
     const o = id >= 0 ? b.objects.find((q) => q.id === id) : undefined;
-    return o && objectDef(board.cfg, o).firingStep ? STEP_H : 0;
+    if (!o) return 0;
+    if (climbs) return kitOf(o.def).height - CLAWS;
+    return objectDef(board.cfg, o).firingStep ? STEP_H : 0;
   }
 
   /** The same, without a jump at the edges. */
-  private softFloor(board: Board, x: number, y: number, sunk: number): number {
+  private softFloor(board: Board, x: number, y: number, sunk: number, climbs = false): number {
     const r = 0.24;
-    return (this.floorAt(board, x - r, y - r, sunk) + this.floorAt(board, x + r, y - r, sunk) + this.floorAt(board, x - r, y + r, sunk) + this.floorAt(board, x + r, y + r, sunk)) / 4;
+    const at = (dx: number, dy: number): number => this.floorAt(board, x + dx, y + dy, sunk, climbs);
+    return (at(-r, -r) + at(r, -r) + at(-r, r) + at(r, r)) / 4;
   }
 
   draw(session: Session, board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number, light: WorldLight): void {
@@ -388,6 +396,8 @@ export class World {
     });
   }
 
+  /** How high the monsters on the hull stand. */
+  readonly aboard = new Map<number, number>();
   /** Where the monsters looked last: a dead one falls apart as it stood. */
   private readonly faces = new Map<number, number>();
 
@@ -396,6 +406,7 @@ export class World {
     const { stamper, state } = this;
     const seen = (x: number, y: number): boolean => x > view.x0 - 1 && x < view.x1 + 1 && y > view.y0 - 1 && y < view.y1 + 1.5;
     const drives = b.travel.phase === 'moving';
+    this.aboard.clear();
     for (const m of b.monsters) {
       const v = show.monsters.get(m.id);
       if (!v || !seen(v.x, v.y)) continue;
@@ -411,7 +422,9 @@ export class World {
       // The model throws itself into the strike; the show has done so for the plain picture.
       const x = v.x - v.thrown[0];
       const y = v.y - v.thrown[1];
-      stamper.put(kitOf(m.def), ONE, x, this.softFloor(board, x, y, sunk), y, v.want, state, show.now);
+      const floor = this.softFloor(board, x, y, sunk, true);
+      if (board.d.deck[Math.floor(y) * board.d.width + Math.floor(x)] === 1) this.aboard.set(m.id, floor);
+      stamper.put(kitOf(m.def), ONE, x, floor, y, v.want, state, show.now);
     }
     for (const g of light.dying) {
       if (!seen(g.x, g.y)) continue;
@@ -420,7 +433,7 @@ export class World {
       state.motion = 'die';
       state.since = g.age;
       state.eyes = light.eyes;
-      stamper.put(kitOf(g.def), ONE, g.x, this.softFloor(board, g.x, g.y, sunk), g.y, this.faces.get(g.id) ?? 0, state, show.now);
+      stamper.put(kitOf(g.def), ONE, g.x, this.softFloor(board, g.x, g.y, sunk, true), g.y, this.faces.get(g.id) ?? 0, state, show.now);
     }
     if (this.faces.size > 600) for (const id of this.faces.keys()) if (!show.monsters.has(id) && !light.dying.some((g) => g.id === id)) this.faces.delete(id);
     for (const g of show.ghosts) {

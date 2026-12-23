@@ -120,6 +120,13 @@ export const FLASH = {
   blast: C('#ffd3a0'), ember: C('#ffb272'), shell: C('#ffb060'), tail: C('#ff3a1e'), power: C('#ff8a3c'), off: C('#ff2418'), spark: C('#cfe2ff'), work: C('#ffd08a'),
 };
 
+/**
+ * A fast game would blink: at twelve times its speed a dark crowd crosses a stretch of pale sand many times a second.
+ * Above normal speed the picture flows like a long exposure instead: seconds of it for every step of speed above
+ * normal, and how many times that with "reduce flashing". [Claude, for testing: measured with tools/flash-check.mjs]
+ */
+export const FLOW = { each: 0.01, calm: 2.5 };
+
 /** Signs thrown on the ground: the tone of light, never paint. */
 export const SIGN = {
   range: C('#dff3ff', 0.9), hidden: C('#9fc4e0', 0.34), ok: C('#6dff9a', 0.8), blocked: C('#ff5a48', 0.85), arc: C('#ffb168', 0.9), hover: C('#fff1c8', 0.95),

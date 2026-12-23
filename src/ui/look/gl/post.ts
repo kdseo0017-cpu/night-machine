@@ -8,6 +8,9 @@
  *
  * While baked fire or smoke is in the picture, the scene goes through one more full-size pass first, so that the clouds
  * can be laid over it with the depth buffer at hand.
+ *
+ * In a fast game every picture flows out of the ones before it, like a long exposure: a crowd that races over pale sand
+ * would blink otherwise. The last pass then keeps its picture in linear light, and one more pass shows it.
  */
 import * as THREE from 'three';
 import type { Tier } from '../tiers';
@@ -44,13 +47,23 @@ const TONE = /* glsl */ `  vec3 fit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.0
   }
   vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`;
-const FINAL = /* glsl */ `    vec2 d = (vUv - 0.5) * vec2(1.0, 0.72);
-    c *= mix(1.0, 1.0 - uVignette, smoothstep(0.25, 0.75, length(d)));
-    c = toSrgb(aces(c * uExposure));
+const SCREEN = /* glsl */ `    c = toSrgb(c);
     // the black of the night: a clean floor, and a dither that only touches pixels that carry a signal
     float sig = max(c.r, max(c.g, c.b));
     c += (hash(gl_FragCoord.xy) - 0.5) / 255.0 * smoothstep(1.5 / 255.0, 6.0 / 255.0, sig);
     gl_FragColor = vec4(max(c, uFloor), 1.0);
+`;
+const FINAL = /* glsl */ `    vec2 d = (vUv - 0.5) * vec2(1.0, 0.72);
+    c *= mix(1.0, 1.0 - uVignette, smoothstep(0.25, 0.75, length(d)));
+    c = aces(c * uExposure);
+#ifdef FLOW
+    // where this place was in the last picture: the camera may have moved
+    vec2 was = vUv * uWas.xy + uWas.zw;
+    vec3 last = texture2D(tLast, was).rgb;
+    bool good = dot(last, vec3(1.0)) < 4.0 && was.x >= 0.0 && was.y >= 0.0 && was.x <= 1.0 && was.y <= 1.0;
+    gl_FragColor = vec4(good ? mix(last, c, uFresh) : c, 1.0);
+#else
+${SCREEN}#endif
 `;
 const CONTACT = (taps: number): string => /* glsl */ `    vec3 c = max(texture2D(tScene, vUv).rgb, 0.0);
     float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -83,6 +96,9 @@ const finish = (taps: number): string => /* glsl */ `
   uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDepth;
   uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar;
   uniform float uBloom; uniform float uAo; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
+#ifdef FLOW
+  uniform sampler2D tLast; uniform vec4 uWas; uniform float uFresh;
+#endif
   varying vec2 vUv;
   vec3 viewPos(vec2 uv) {
     // orthographic camera: depth is linear, x and y follow the screen
@@ -92,6 +108,13 @@ ${TONE}
   void main() {
 ${CONTACT(taps)}    c += texture2D(tBloom, vUv).rgb * uBloom;
 ${FINAL}  }`;
+
+const SHOW = /* glsl */ `
+  uniform sampler2D tScene; uniform vec3 uFloor; varying vec2 vUv;
+${TONE}
+  void main() {
+    vec3 c = clamp(texture2D(tScene, vUv).rgb, 0.0, 1.0);
+${SCREEN}  }`;
 
 const ground = (taps: number): string => /* glsl */ `
   uniform sampler2D tScene; uniform sampler2D tDepth; uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar; uniform float uAo;
@@ -118,17 +141,27 @@ type Uniforms = Record<string, THREE.IUniform>;
 const target = (w: number, h: number): THREE.WebGLRenderTarget =>
   new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
+
 export class Post {
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(2, 2));
   private readonly bright: THREE.ShaderMaterial;
   private readonly blur: THREE.ShaderMaterial;
   private readonly finish: THREE.ShaderMaterial;
+  private readonly flowing: THREE.ShaderMaterial;
+  private readonly show: THREE.ShaderMaterial;
   private readonly ground: THREE.ShaderMaterial;
   picture: THREE.WebGLRenderTarget | null = null;
   private comp: THREE.WebGLRenderTarget | null = null;
   private a: THREE.WebGLRenderTarget | null = null;
   private b: THREE.WebGLRenderTarget | null = null;
+  /** The picture before this one, and the one that is drawn next; only while the game runs fast. */
+  private last: THREE.WebGLRenderTarget | null = null;
+  private next: THREE.WebGLRenderTarget | null = null;
+  /** What the camera saw in the last picture: its middle and half its size. Null = there is no last picture. */
+  private was: { x: number; y: number; hx: number; hy: number } | null = null;
   private w = 0;
   private h = 0;
 
@@ -143,7 +176,11 @@ export class Post {
     const depth = (): Uniforms => ({ tScene: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uHalf: { value: new THREE.Vector2(1, 1) }, uNear: { value: 1 }, uFar: { value: 200 }, uAo: { value: 0.5 } });
     this.bright = mat(BRIGHT, { tScene: { value: null }, uTexel: { value: new THREE.Vector2() } });
     this.blur = mat(BLUR, { tIn: { value: null }, uStep: { value: new THREE.Vector2() } });
-    this.finish = mat(finish(taps), { ...depth(), tBloom: { value: null }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
+    const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
+    this.finish = mat(finish(taps), end());
+    this.flowing = mat(finish(taps), { ...end(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 } });
+    this.flowing.defines = { FLOW: 1 };
+    this.show = mat(SHOW, { tScene: { value: null }, uFloor: { value: new THREE.Vector3() } });
     this.ground = mat(ground(taps), depth());
   }
 
@@ -158,7 +195,7 @@ export class Post {
     const qh = Math.max(2, Math.round(h / 4));
     this.a = target(qw, qh);
     this.b = target(qw, qh);
-    for (const m of [this.bright, this.finish, this.ground]) (m.uniforms.uTexel as THREE.IUniform<THREE.Vector2>).value.set(1 / w, 1 / h);
+    for (const m of [this.bright, this.finish, this.flowing, this.ground]) (m.uniforms.uTexel as THREE.IUniform<THREE.Vector2>).value.set(1 / w, 1 / h);
   }
 
   private pass(material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null): void {
@@ -222,8 +259,13 @@ export class Post {
     return comp;
   }
 
-  /** `clouds` = what is laid over the picture, or null. */
-  render(tier: Tier, clouds: THREE.Scene | null): void {
+  /** The next picture starts anew: the last one shows another place. */
+  forget(): void {
+    this.was = null;
+  }
+
+  /** `clouds` = what is laid over the picture, or null; `fresh` = the share of this picture in what is shown, the rest is what was shown before. */
+  render(tier: Tier, clouds: THREE.Scene | null, fresh = 1): void {
     const { renderer, scene, camera, picture, a, b } = this;
     if (!picture || !a || !b) return;
     renderer.setRenderTarget(picture);
@@ -244,25 +286,55 @@ export class Post {
     input.value = b.texture;
     step.value.set(0, 1 / a.height);
     this.pass(this.blur, a);
-    const F = this.depthOf(this.finish, picture, ao);
+    const flows = fresh < 1;
+    const F = this.depthOf(flows ? this.flowing : this.finish, picture, ao);
     (F.tScene as THREE.IUniform).value = from.texture;
     (F.tBloom as THREE.IUniform).value = a.texture;
     (F.uBloom as THREE.IUniform).value = tier.bloom;
     (F.uVignette as THREE.IUniform).value = tier.vignette;
     (F.uExposure as THREE.IUniform).value = tier.exposure;
     (F.uFloor as THREE.IUniform<THREE.Vector3>).value.set(tier.floor[0], tier.floor[1], tier.floor[2]);
-    this.pass(this.finish, null);
+    if (!flows) {
+      this.was = null;
+      this.pass(this.finish, null);
+      return;
+    }
+    this.flow(F, fresh);
+    const S = this.show.uniforms;
+    (S.tScene as THREE.IUniform).value = this.last?.texture;
+    (S.uFloor as THREE.IUniform<THREE.Vector3>).value.set(tier.floor[0], tier.floor[1], tier.floor[2]);
+    this.pass(this.show, null);
+  }
+
+  private flow(F: Uniforms, fresh: number): void {
+    const { camera } = this;
+    const last = (this.last ??= target(this.w, this.h));
+    const next = (this.next ??= target(this.w, this.h));
+    _right.setFromMatrixColumn(camera.matrixWorld, 0);
+    _up.setFromMatrixColumn(camera.matrixWorld, 1);
+    const at = { x: _right.dot(camera.position), y: _up.dot(camera.position), hx: (camera.right - camera.left) / 2, hy: (camera.top - camera.bottom) / 2 };
+    const was = this.was ?? at;
+    const kx = at.hx / was.hx;
+    const ky = at.hy / was.hy;
+    (F.uWas as THREE.IUniform<THREE.Vector4>).value.set(kx, ky, (at.x - was.x) / (2 * was.hx) + (1 - kx) / 2, (at.y - was.y) / (2 * was.hy) + (1 - ky) / 2);
+    (F.tLast as THREE.IUniform).value = last.texture;
+    (F.uFresh as THREE.IUniform).value = this.was ? fresh : 1;
+    this.pass(this.flowing, next);
+    this.was = at;
+    this.last = next;
+    this.next = last;
   }
 
   private freeTargets(): void {
     this.picture?.depthTexture?.dispose();
-    for (const t of [this.picture, this.comp, this.a, this.b]) t?.dispose();
-    this.picture = this.comp = this.a = this.b = null;
+    for (const t of [this.picture, this.comp, this.a, this.b, this.last, this.next]) t?.dispose();
+    this.picture = this.comp = this.a = this.b = this.last = this.next = null;
+    this.was = null;
   }
 
   dispose(): void {
     this.freeTargets();
-    for (const m of [this.bright, this.blur, this.finish, this.ground]) m.dispose();
+    for (const m of [this.bright, this.blur, this.finish, this.flowing, this.show, this.ground]) m.dispose();
     this.quad.geometry.dispose();
   }
 }

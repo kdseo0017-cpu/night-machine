@@ -48,6 +48,8 @@ const QUIET = 0.6;
 /** Seconds between two flames of one gun. At normal speed a gun is slower than this; a fast game would make a strobe of it. */
 const FLAME_REST = 0.4;
 const CLOUDS = 5;
+/** The red around the eyes of a monster on the hull. [Claude, for testing] */
+const ABOARD_EYES = 0.32;
 /** Look numbers of the blast's lamps. [Claude, for testing: fitted to a mortar shell] */
 const LAMP = { burst: 52, flash: 26, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
 
@@ -113,6 +115,8 @@ export interface Rig {
   exhausts: readonly { x: number; z: number }[];
   pods: readonly { x: number; z: number }[];
   heart: { x: number; y: number };
+  /** How high each monster on the hull stands, by id. */
+  aboard: ReadonlyMap<number, number>;
 }
 
 export class LookFx {
@@ -259,7 +263,8 @@ export class LookFx {
   }
   /** How far the camera is knocked, in tiles. */
   shakeOffset(): readonly [number, number] {
-    return this.noShake ? [0, 0] : this.jolt.offset(this.calm);
+    // In a fast game one blow comes on the heels of the other: that is a rattle, not a push.
+    return this.noShake || this.rush > 3 ? [0, 0] : this.jolt.offset(this.calm);
   }
 
   clear(): void {
@@ -352,7 +357,7 @@ export class LookFx {
     for (const p of this.blasts) this.drawBlast(p, ground);
     for (const p of this.happenings) this.drawHappening(p, ground);
     this.swarmDust(show, ground);
-    if (tier.beam > 0) this.eyeGlow(show, ground, tier.eyes * tier.beam);
+    this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
     this.machineDust(machine, ground);
     s.end();
     this.motes.update(view, -show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
@@ -547,14 +552,22 @@ export class LookFx {
     }
   }
 
-  /** A faint red halo around the eyes of every monster: in the dark it makes one creature of two points. */
-  private eyeGlow(show: Show, ground: number, eyes: number): void {
+  /**
+   * A faint red halo around the eyes of every monster: in the dark it makes one creature of two points. On the hull it
+   * is stronger, and there by day, too: they must be found among the goods and the devices.
+   */
+  private eyeGlow(show: Show, ground: number, eyes: number, aboard: ReadonlyMap<number, number>): void {
     const { s } = this;
-    s.from(true);
     let left = 220;
-    for (const m of show.monsters.values()) {
+    for (const [id, m] of show.monsters) {
       if (m.blink < 0 || left-- <= 0) continue;
-      s.disc(m.x + Math.cos(m.angle) * 0.2, ground + 0.45, m.y + Math.sin(m.angle) * 0.2, 0.55, 0.036 * eyes, 0.005 * eyes, 0.0015 * eyes);
+      const floor = aboard.get(id);
+      s.from(floor === undefined);
+      if (floor !== undefined) {
+        s.disc(m.x + Math.cos(m.want) * 0.22, floor + 0.62, m.y + Math.sin(m.want) * 0.22, 0.5, ABOARD_EYES, ABOARD_EYES * 0.07, ABOARD_EYES * 0.03);
+        continue;
+      }
+      if (eyes > 0) s.disc(m.x + Math.cos(m.want) * 0.2, ground + 0.45, m.y + Math.sin(m.want) * 0.2, 0.55, 0.036 * eyes, 0.005 * eyes, 0.0015 * eyes);
     }
   }
 

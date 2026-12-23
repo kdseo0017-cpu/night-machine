@@ -35,7 +35,7 @@ import { pick } from './pick';
 import { hullLift, LANDS, Pods } from './pods';
 import { Ruts } from './ruts';
 import { GroundSigns } from './groundsigns';
-import { GRAPHITE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type LampDef } from './tiers';
+import { FLOW, GRAPHITE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type LampDef } from './tiers';
 import { World } from './world';
 
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
@@ -140,6 +140,7 @@ export class LookPainter implements Painter {
 
   settle(session: Session): void {
     this.fx.clear();
+    this.post.forget();
     this.world.settle();
     this.mapRev = -1;
     this.board = session.board();
@@ -226,11 +227,11 @@ export class LookPainter implements Painter {
     this.signs.update(board, show, signs, now, tick);
     // The heart is in the light map; what floats around it needs it as a lamp.
     rig.glowOnly(show.scene.heart.x, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
-    this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart }, rig);
+    this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, aboard: this.world.aboard }, rig);
 
     this.renderer.info.reset();
     this.card.before();
-    this.post.render(tier, this.fx.clouds());
+    this.post.render(tier, this.fx.clouds(), this.fresh(session.speed, real));
     this.card.after();
     this.frame.calls = this.renderer.info.render.calls;
     this.frame.triangles = this.renderer.info.render.triangles;
@@ -239,6 +240,15 @@ export class LookPainter implements Painter {
     this.marks.globalCompositeOperation = 'source-over';
     this.marks.globalAlpha = 1;
     this.marks.clearRect(0, 0, this.size.w, this.size.h);
+  }
+
+  /** Seconds the picture takes to flow into the next. */
+  private flow = 0;
+  /** The share of this picture in what is shown: all of it at normal speed. */
+  private fresh(speed: number, real: number): number {
+    // Back at normal speed it clears up within a moment, not at once.
+    this.flow = Math.max((speed - 1) * FLOW.each * (this.calm ? FLOW.calm : 1), this.flow - real);
+    return this.flow > 0 ? 1 - Math.exp(-real / this.flow) : 1;
   }
 
   private drawn = 0;
