@@ -6,7 +6,7 @@ import type { BattleConfig, GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
-import { crowdTiles, footprint, isEdgeTile, isOuterTile, objectDef, onDeck } from './derive';
+import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, onDeck } from './derive';
 import { flood } from './placement';
 import { rockAt } from './terrain';
 import type { BattleState, Goods, Place, Stride, TurretAim, Otter } from './types';
@@ -475,6 +475,11 @@ export function checkFaults(events: readonly GameEvent[]): string[] {
  * Nobody is stuck: an otter that has a job, a trip or a drill gets somewhere with it. Feed it every world in turn; it
  * complains once an otter has gone on for `limit` seconds without moving, carrying, or getting on with its work.
  */
+const EIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
+
+/** No place at a wall stays free for longer while somebody of a crowd could step up to it. */
+export const HOLE_SECONDS = 2;
+
 export class StuckWatch {
   private readonly since = new Map<number, { tick: number; mark: string }>();
   /** What an otter was after last, when it dropped what, and when it took something up again too soon. */
@@ -510,6 +515,13 @@ export class StuckWatch {
       if (b.objects.some((o) => objectDef(cfg, o).blocksMove && footprint(objectDef(cfg, o), o.tile, o.turned, width).includes(t))) return true;
       return b.otters.some((o) => !o.down && o.y * width + o.x === t) || (!onDeck(b, width, t) && rockAt(cfg, meta.seed, b, t % width, Math.floor(t / width)));
     };
+    const stepped = new Set(b.places.map((p) => p.tile));
+    /** Ground outside the hull that a monster can stand on, or the open part of the deck. */
+    const clear = (t: TileIndex): boolean => !isInside(b, width, t) && !blocked(t);
+    const isWall = (t: TileIndex): boolean => {
+      const base = onDeck(b, width, t) ? map.base[String(t)] : undefined;
+      return base !== undefined && !base.wrecked && !base.door?.open;
+    };
     const open = new Set<string>();
     const out: string[] = [];
     for (const p of b.places) {
@@ -518,7 +530,19 @@ export class StuckWatch {
       for (const id of p.pushers) {
         const m = b.monsters.find((x) => x.id === id);
         const front = m ? m.y * width + m.x - back : -1;
-        if (m?.role !== 'push' || !fan.includes(front) || taken.has(front) || blocked(front)) continue;
+        if (m?.role !== 'push') continue;
+        // A free place at any wall within one step of a pusher outside.
+        for (const [dx, dy] of m.inside ? [] : EIGHT) {
+          const t = (m.y + dy) * width + m.x + dx;
+          if (taken.has(t) || stepped.has(t) || !clear(t) || (dx !== 0 && dy !== 0 && (!clear(m.y * width + m.x + dx) || !clear((m.y + dy) * width + m.x)))) continue;
+          if (![1, -1, width, -width].some((o) => isWall(t + o))) continue;
+          const key = `hole ${t}`;
+          open.add(key);
+          const since = this.gaps.get(key) ?? world.clock.tick;
+          this.gaps.set(key, since);
+          if (world.clock.tick - since > HOLE_SECONDS * this.config.tickRate) out.push(`the place ${t} at a wall stays free beside ${id}, which pushes at ${p.id}`);
+        }
+        if (!fan.includes(front) || taken.has(front) || blocked(front)) continue;
         const key = `${p.id} ${front}`;
         open.add(key);
         const since = this.gaps.get(key) ?? world.clock.tick;

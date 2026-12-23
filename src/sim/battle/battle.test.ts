@@ -193,9 +193,10 @@ describe('monsters at the walls', () => {
   it('a pusher that steps up takes over the clock of the place', () => {
     const t = bench();
     disarm(t);
-    stageRaid(t, [[4, -1], [4, -2]], 1e6);
-    t.until(() => t.b.places.length === 1 && t.b.places[0]!.pushers.length === 1, t.seconds(3));
-    const place = t.b.places[0]!;
+    // Strikers on both sides, so that the one behind has no place of its own to go to.
+    stageRaid(t, [[3, -1], [4, -1], [5, -1], [4, -2]], 1e6);
+    t.until(() => t.b.places.length === 3 && t.b.places.some((p) => p.pushers.length === 1), t.seconds(3));
+    const place = t.b.places.find((p) => p.pushers.length === 1)!;
     const last = eventsOf(t.until(() => false || place.due > t.world.clock.tick + t.seconds(SHARD.strikeSeconds) - 2, t.seconds(3)), 'wall.struck');
     expect(last.length).toBeGreaterThan(0);
     const due = place.due;
@@ -204,7 +205,7 @@ describe('monsters at the walls', () => {
     // A shell on the striker kills it; the pusher behind survives with its huge health.
     t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: striker.x, y: striker.y });
     t.step();
-    const next = eventsOf(t.run(t.seconds(SHARD.strikeSeconds) + 1), 'wall.struck');
+    const next = eventsOf(t.run(t.seconds(SHARD.strikeSeconds) + 1), 'wall.struck').filter((e) => e.from === place.tile);
     expect(next[0]!.tick).toBe(due);
   });
 
