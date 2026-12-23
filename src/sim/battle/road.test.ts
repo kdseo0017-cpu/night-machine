@@ -76,12 +76,12 @@ describe('fuel and food behind a wall', () => {
       give(t, { tile: t.at(x, y) }, 'shale', 95);
     }
     const all = have(t, 'shale');
-    setHour(t, DARK - B.era.noticeHours - 6);
-    t.run(5 * HOUR);
+    setHour(t, DARK - B.era.noticeHours - 1.1);
+    t.run(HOUR);
     expect(beyond(board(t), 'shale').amount).toBeGreaterThan(250);
-    t.run(20 * HOUR);
+    const left = (item: string): number => beyond(board(t), item).amount * B.items[item]!.volume;
+    t.until(() => t.world.clock.tick % 30 === 0 && ['shale', 'preservedMeal'].every((item) => left(item) < B.day.racks.least), 6 * HOUR);
     const g = board(t);
-    for (const item of ['shale', 'preservedMeal']) expect([item, beyond(g, item).amount * B.items[item]!.volume < B.day.racks.least]).toEqual([item, true]);
     expect(have(t, 'shale')).toBeGreaterThanOrEqual(all);
     // It drives through the dark on it, as the reading says.
     expect(readFuel(g).store + readFuel(g).elsewhere).toBeGreaterThan(50);
