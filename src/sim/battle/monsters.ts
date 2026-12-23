@@ -19,7 +19,7 @@ import {
   type Board,
 } from './battle';
 import { openHoles, rollForOldHoles } from './breach';
-import { FOUR, crowdTiles, occupy, placeId } from './derive';
+import { FOUR, crowdTiles, occupy, placeId, rowOf } from './derive';
 import { NO_BREAKING, UNREACHABLE, computeField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
 import { hurtOtter } from './otters';
 import type { Monster, StrikePlace } from './types';
@@ -182,9 +182,14 @@ function takePlace(g: Battle, m: Monster, tile: TileIndex, wall: TileIndex): voi
   }
 }
 
+/** Does nobody stand on the tile, or step up to it to strike from there? */
+function vacant(g: Battle, tile: TileIndex): boolean {
+  return (g.d.standing[tile] as number) < 0 && !g.b.places.some((p) => p.tile === tile && g.d.byId.get(p.striker)?.role === 'stepUp');
+}
+
 /** Joins the smallest crowd that has a place on this tile. */
 function joinCrowd(g: Battle, m: Monster, tile: TileIndex): boolean {
-  if ((g.d.standing[tile] as number) >= 0) return false;
+  if (!vacant(g, tile)) return false;
   let best: { place: StrikePlace; slot: number } | undefined;
   for (const outer of g.d.fansAt.get(tile) ?? []) {
     const place = placeOf(g, outer.id);
@@ -208,7 +213,7 @@ function joinCrowd(g: Battle, m: Monster, tile: TileIndex): boolean {
 /** An outside monster takes what its tile offers: a free strike place, else room in a crowd. */
 function claim(g: Battle, m: Monster): boolean {
   const tile = at(g, m);
-  if ((g.d.standing[tile] as number) >= 0) return false;
+  if (!vacant(g, tile)) return false;
   for (const outer of g.d.placesAt.get(tile) ?? []) {
     if (g.d.breakable[outer.wall] !== 1 || placeOf(g, outer.id)) continue;
     takePlace(g, m, tile, outer.wall);
@@ -319,8 +324,15 @@ function standBy(g: Battle, m: Monster): void {
   m.did = g.tick;
 }
 
+/** Is an otter on the open part of the deck close by? Behind the hull nobody is seen. */
+function seesPrey(g: Battle, m: Monster): boolean {
+  const near = g.cfg.day.module.noticeTiles;
+  return standingOtters(g.b).some((o) => g.d.inside[at(g, o)] !== 1 && Math.max(Math.abs(o.x - m.x), Math.abs(o.y - m.y)) <= near);
+}
+
 /** An outside monster between two steps. */
 function decideOutside(g: Battle, m: Monster): void {
+  if (seesPrey(g, m)) return goIn(g, m);
   if (claim(g, m)) {
     if (m.rollOnArrival && rollForOldHoles(g, m)) goIn(g, m);
     return;
@@ -347,6 +359,11 @@ function decideOutside(g: Battle, m: Monster): void {
 function decideInside(g: Battle, m: Monster): void {
   const { d } = g;
   const tile = at(g, m);
+  // The door it was heading for is shut, or whoever it was after on the open part is gone, and there is no hole to go in by.
+  if (d.inside[tile] !== 1 && !seesPrey(g, m) && openHoles(g).length === 0) {
+    m.inside = false;
+    return halt(m);
+  }
   if ((d.standing[tile] as number) < 0) {
     const o = standingOtters(g.b).find((x) => Math.abs(x.x - m.x) + Math.abs(x.y - m.y) === 1);
     if (o) {
@@ -430,6 +447,66 @@ function stepToward(g: Battle, m: Monster, goal: TileIndex): void {
   else leavePlace(g, m);
 }
 
+/**
+ * A pusher outside with a free place at a wall within one step takes it and strikes from there, also when it pushed at
+ * another wall: no gap stays open in front of a crowd (director). One right behind the place goes before one beside it.
+ */
+function takeHole(g: Battle, m: Monster): boolean {
+  const { b, d } = g;
+  const tile = at(g, m);
+  for (const s of stepOffsets(d.width)) {
+    const t = tile + s.offset;
+    if (d.outWalk[t] !== 1 || !vacant(g, t) || !walksStraight(g, tile, t)) continue;
+    const outer = (d.placesAt.get(t) ?? []).find((p) => d.breakable[p.wall] === 1 && !placeOf(g, p.id));
+    if (!outer) continue;
+    const behind = (x: Monster): boolean => at(g, x) - t === t - outer.wall;
+    if (!behind(m) && b.monsters.some((x) => x.role === 'push' && behind(x))) continue;
+    leavePlace(g, m);
+    const walk = Math.ceil((s.cost * 1000) / m.pace);
+    b.places.push({ id: outer.id, tile: t, wall: outer.wall, striker: m.id, pushers: [], due: g.tick + walk + ticks(g.config, monsterDef(g.cfg, m).windupSeconds) });
+    m.role = 'stepUp';
+    m.place = outer.id;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * A crowd closes up: a pusher takes a free place of its crowd nearer the wall when it is the nearest that can walk
+ * straight there, and leaves its own to the next. It only ever comes nearer, so nobody goes to and fro.
+ */
+function closeUp(g: Battle, m: Monster): void {
+  const { b, d, cfg } = g;
+  // Each looks in its own time, so that a crowd shoves forward one by one.
+  const every = ticks(g.config, cfg.push.closeUpSeconds);
+  if ((g.tick + m.id * 7) % every !== 0) return;
+  // One that has made up its mind to go in still pushes outside until it has found a way.
+  if (d.inside[at(g, m)] !== 1 && takeHole(g, m)) return;
+  const place = placeOf(g, m.place);
+  if (!place) return;
+  const { width } = d;
+  const tile = at(g, m);
+  const row = rowOf(place, tile, width);
+  // `inWalk` is only brought up to date for monsters that walk inside: read here, it would differ in a loaded game.
+  const open = (t: TileIndex): boolean => (m.inside ? d.ground[t] === 1 && !standingOtters(b).some((o) => at(g, o) === t) : d.outWalk[t] === 1);
+  const fan = m.inside ? crowdTiles(cfg.push.rows, place.tile, place.wall, width, () => true) : (d.outerPlaces.find((p) => p.id === place.id)?.fan ?? []);
+  const far = (from: TileIndex, to: TileIndex): number => ((from % width) - (to % width)) ** 2 + (Math.floor(from / width) - Math.floor(to / width)) ** 2;
+  for (let slot = 0; slot < fan.length; slot++) {
+    const t = fan[slot] as TileIndex;
+    const there = rowOf(place, t, width);
+    if (there >= row || !open(t) || !vacant(g, t) || !walksStraight(g, tile, t)) continue;
+    const nearer = b.monsters.some((x) => x !== m && x.role === 'push' && x.place === place.id && rowOf(place, at(g, x), width) > there && far(at(g, x), t) < far(tile, t) && walksStraight(g, at(g, x), t));
+    if (nearer) continue;
+    d.standing[tile] = -1;
+    m.role = 'toCrowd';
+    m.slot = slot;
+    m.crowdTile = t;
+    occupy(d, t, m.id);
+    stale(g);
+    return;
+  }
+}
+
 // ------------------------------------------------------------------------------------------------
 // Striking
 // ------------------------------------------------------------------------------------------------
@@ -474,7 +551,7 @@ function act(g: Battle, m: Monster): void {
     }
     return;
   }
-  if (m.role === 'push') return;
+  if (m.role === 'push') return closeUp(g, m);
   if (m.cost > 0 && m.pace > 0) m.did = g.tick;
   if (!advance(m, m.pace)) return;
   if (m.role === 'walk') {
@@ -502,7 +579,7 @@ function act(g: Battle, m: Monster): void {
 /** A monster with nothing to do forgets its place, its way and its target. One that is not aboard also looks at the walls again. */
 function chooseAgain(g: Battle, m: Monster): void {
   leavePlace(g, m);
-  if (g.d.deck[at(g, m)] !== 1) m.inside = false;
+  if (g.d.inside[at(g, m)] !== 1) m.inside = false;
 }
 
 /** One tick of every monster, in list order. */

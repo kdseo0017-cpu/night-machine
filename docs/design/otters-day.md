@@ -1,5 +1,7 @@
 # The otters' day — old rules carried over
 
+*(Changed 2026-12-23, director: there is no drill on the deck any more. Stone and ore are dug outside by hand, and a rig on the hull pumps shale. Where this document says drill, see `docs/DECISIONS.md`, "mining goes outside", and `docs/OPEN_QUESTIONS.md`, B2-R46 and B2-R47.)*
+
 This document carries the old game's rules for hunger, sleep, mood, the daily schedule, food and cooking over to the new game, by the director's order of 2026-12-22: the old rules are used almost as they are; each was first checked for the trouble it would cause here; medium and weak trouble was tuned and is marked; fatal trouble would go to the director.
 
 **Open for the director:** nothing. No old rule in this field turned out to be fatal. The one closest to it, overwork, is cured by two numbers (rules 3.4 and 6.3–6.4).
@@ -111,6 +113,7 @@ Its neighbours in the same series: work, goods and building; raids and screen; p
 5.2 **Night shift** (decided), switched per otter: the same day moved by 12 hours. Bedtime 10:00–18:00, free 18:00–19:00, work 19:00–7:00, free 7:00–10:00. Wherever this document names an hour, the night shift reads it 12 hours later.
 
 5.3 From 19:00 to 22:00 an otter takes no new job, and from 6:00 to 7:00 it eats and gets ready. What is finished, what stops at 19:00 and what is taken at any hour stands in the work document (2.3, 2.8, 2.9). (old; tuned for the hour from 6 to 7)
+    - An otter that has had two hours of the evening to itself keeps a small good memory of it: mood +3 for 24 hours *[for testing]*. A meal in between is part of the evening; work, a raid and the hours before the dark are not. On overwork there is no evening. There is no gauge for it. (decided 2026-12-23; the size for testing)
 
   *Changed from the old game: there otters took work from 6:00, because the director decided "work from 7".*
 
@@ -283,9 +286,11 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 12.9 One otter per stove, one piece at a time. It reserves the ingredients, fetches them all, then cooks. It takes the least fresh first, then the nearest. The dish falls at its feet, fully fresh. Cooking never fails. (old)
 
-12.10 **Targets.** One number per dish for the whole base, 0 to 30, changed by 1. Default: fine 6, simple 3. (old)
+12.10 **Targets.** One number per dish for the whole base. Default: fine 6, simple 3. (old)
 
-12.11 Dishes are looked at in the order fine → simple. The first one whose count (racks, floor, hands and dishes in work) is below its target and whose ingredients are all there is made. Lowering a target does not stop a dish in work. (old)
+  *Build 2 (director, 2026-12-22, addendum 10): meals follow the common rule for stock targets. Each product has one target for the whole base; work stops at it and starts again below 80% of it, or at once when it is raised above the stock; a "no limit" switch stands beside the number. The number runs from 0 to 99 [Claude, for testing]. The old limit of 30 and the one-by-one refill are gone.*
+
+12.11 Dishes are looked at in the order fine → simple. The first one whose count (racks, floor, hands and dishes in work) is wanted by its target (12.10) and whose ingredients are all there is made. Lowering a target does not stop a dish in work. (old)
 
 12.12 **When food is short, only simple meals.** While all food on hand lasts less than 2 days (15.1), the stove makes simple meals only, until fine and simple meals together reach the two targets added up. The stove says why. (tuned)
 

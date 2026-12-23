@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
+import { itemLook } from '../looks';
 import type { Cues, Quality } from '../painter';
 import type { Spot } from '../session';
 import { flight, type Show, waveFront } from '../show';
@@ -16,7 +17,7 @@ import { HEART_EYE } from './kit/things';
 import { loadBake, type Bake } from './gl/baked';
 import { Bend } from './gl/bend';
 import { Cloud, fireLight } from './gl/clouds';
-import type { Vec3 } from './gl/geo';
+import { lin, type Vec3 } from './gl/geo';
 import { shared } from './gl/lit';
 import { Motes, SHAPE } from './gl/sprites';
 import { shellAt } from './groundsigns';
@@ -53,6 +54,8 @@ const BODY: Burst = { out: [0.4, 2.1], up: [0.8, 2.4], size: [0.14, 0.34], life:
 const THROWN: Burst = { ...BODY, out: [1.6, 4.2], up: [2, 4.6] };
 /** What a bullet knocks off one that lives. */
 const SPLINTERS: Burst = { out: [0.8, 2.6], up: [1, 2.6], size: [0.05, 0.13], life: 0.9, hot: 0, color: [0.1, 0.094, 0.088], tone: [0.7, 1.6] };
+/** What is left of a rock that was dug out falls apart in the colour of its goods. [Claude, for testing] */
+const CRUMBS: Burst = { out: [0.3, 1.8], up: [0.8, 2.6], size: [0.07, 0.24], life: 2.4, hot: 0, color: DUST, tone: [0.6, 1.3], from: 0.4 };
 const PIECES = 7;
 
 /**
@@ -111,9 +114,9 @@ const ABOARD_EYES = 0.18;
 /** Look numbers of the blast's lamps. [Claude, for testing: fitted to a mortar shell] */
 const LAMP = { burst: 44, flash: 22, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
 
-type Kind = 'death' | 'strike' | 'wreck' | 'fell' | 'built' | 'made' | 'work' | 'woke' | 'anchor' | 'lever';
+type Kind = 'death' | 'strike' | 'wreck' | 'fell' | 'built' | 'made' | 'work' | 'woke' | 'anchor' | 'lever' | 'dig' | 'dug';
 /** Seconds each kind is remembered. */
-const LIFE: Record<Kind, number> = { death: 4.5, strike: 2.5, wreck: 26, fell: 1.2, built: 1.2, made: 2, work: 0.5, woke: 0.8, anchor: 2, lever: 1.4 };
+const LIFE: Record<Kind, number> = { death: 4.5, strike: 2.5, wreck: 26, fell: 1.2, built: 1.2, made: 2, work: 0.5, woke: 0.8, anchor: 2, lever: 1.4, dig: 0.6, dug: 2.4 };
 
 interface Happening {
   kind: Kind;
@@ -127,6 +130,8 @@ interface Happening {
   angle: number;
   power: number;
   outside: boolean;
+  /** Its own colour, where the kind has none. */
+  color?: Vec3;
 }
 /** Which way a thrown one flies, how strongly (0-1). */
 interface Throw {
@@ -302,6 +307,8 @@ export class LookFx {
       otterFell: (at) => this.add('fell', at, 0, 1),
       built: (at) => this.add('built', at, 0, 1),
       worked: (at, from) => this.add('work', { x: at.x + (from.x - at.x) * 0.4, y: at.y + (from.y - at.y) * 0.4 }, Math.atan2(from.y - at.y, from.x - at.x), 1),
+      digs: (at, from) => this.add('dig', { x: at.x + (from.x - at.x) * 0.45, y: at.y + (from.y - at.y) * 0.45 }, Math.atan2(from.y - at.y, from.x - at.x), 1),
+      dugOut: (at, item) => this.add('dug', at, 0, 1, 0, lin(itemLook(item).face)),
       made: (at) => this.add('made', at, 0, 1),
       woke: (at) => this.add('woke', at, 0, 1),
       drivesOff: () => this.jolt.hit('start', -1, 0),
@@ -325,12 +332,12 @@ export class LookFx {
   // ---- what happens
 
   private aboard(x: number, y: number): boolean {
-    const deck = this.board?.b.deck;
-    return deck !== undefined && x >= deck.x && y >= deck.y && x < deck.x + deck.size && y < deck.y + deck.size;
+    const d = this.board?.d;
+    return d !== undefined && d.deck[Math.floor(y) * d.width + Math.floor(x)] === 1;
   }
 
-  private add(kind: Kind, at: Spot, angle: number, power: number, age = 0): void {
-    this.happenings.push({ kind, x: at.x, y: at.y, h: this.floorAt(at.x, at.y), age, seed: this.seeds++, angle, power, outside: !this.aboard(at.x, at.y) });
+  private add(kind: Kind, at: Spot, angle: number, power: number, age = 0, color?: Vec3): void {
+    this.happenings.push({ kind, x: at.x, y: at.y, h: this.floorAt(at.x, at.y), age, seed: this.seeds++, angle, power, outside: !this.aboard(at.x, at.y), ...(color ? { color } : {}) });
     if (this.happenings.length > 240) this.happenings.shift();
   }
 
@@ -368,8 +375,8 @@ export class LookFx {
 
   /** Pushes the camera away from where it happened. */
   private knock(blow: Blow, at: Spot): void {
-    const { deck } = this.board?.b ?? {};
-    if (deck) this.jolt.hit(blow, deck.x + deck.size / 2 - at.x, deck.y + deck.size / 2 - at.y);
+    const { box } = this.board?.d ?? {};
+    if (box) this.jolt.hit(blow, box.x + box.w / 2 - at.x, box.y + box.h / 2 - at.y);
   }
   /** How far the camera is knocked, in tiles. */
   shakeOffset(): readonly [number, number] {
@@ -731,6 +738,16 @@ export class LookFx {
       case 'work':
         for (let i = 0; i < 4; i++) s.spark(p.x, p.h + 0.4, p.y, p.angle + (hash2(i, p.seed, 61) - 0.5) * 3, 1 + hash2(i, p.seed, 62) * 2.2, 1.2 + hash2(i, p.seed, 63), a, 0.3 + hash2(i, p.seed, 64) * 0.2, p.h, 0.045, 3, 2, 0.8);
         break;
+      case 'dig':
+        this.cloud(p, 2, 0.6, 0.18, 0.18, 0.35, 0.25, DUST, 0.4);
+        for (let i = 0; i < 2; i++) s.fragment(p.x, floor + 0.3, p.y, floor, p.seed, i, a, CHIPS, { angle: p.angle, spread: 1.6 });
+        break;
+      case 'dug': {
+        const pieces: Burst = { ...CRUMBS, color: p.color ?? DUST };
+        for (let i = 0; i < 14; i++) s.fragment(p.x, floor + 0.3, p.y, floor, p.seed, i, a, pieces);
+        this.cloud(p, 8, 1.4, 0.5, 0.45, 1, 0.5, DUST, 0.5);
+        break;
+      }
       case 'made':
         this.cloud(p, 3, 0.9, 0.35, 0.3, 0.6, 0.5, DUST, 0.35);
         for (let i = 0; i < 3; i++) s.fragment(p.x, p.h + 0.5, p.y, p.h, p.seed, i, a, ORE_CHIPS);

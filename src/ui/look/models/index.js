@@ -8,7 +8,6 @@ export * as goods from './kit/goods.js';
 export * as rack from './kit/rack.js';
 export * as freezer from './kit/freezer.js';
 export * as combatRack from './kit/combatrack.js';
-export * as drill from './kit/drill.js';
 export * as rig from './kit/derrick.js';
 export * as handdrill from './kit/handdrill.js';
 export * as vein from './kit/vein.js';

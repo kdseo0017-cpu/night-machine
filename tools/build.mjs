@@ -2,7 +2,6 @@
 //   node tools/build.mjs          -> game + tools
 //   node tools/build.mjs game     -> dist/night-machine.html (one self-contained file)
 //   node tools/build.mjs tools    -> dist/tools/<name>.mjs for every tools/<name>.ts CLI
-//   node tools/build.mjs outside  -> dist/outside.html (by hand: the mining outside, to look at)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -83,7 +82,6 @@ async function buildTools() {
 
 if (target === 'game') await buildGame();
 else if (target === 'range') await buildRange();
-else if (target === 'outside') await buildPage({ entry: join(root, 'tools', 'range', 'outside.ts'), page: join(root, 'tools', 'range', 'outside.html'), out: 'outside.html' });
 else if (target === 'all') {
   if (existsSync(join(root, 'src', 'ui', 'main.ts'))) await buildGame();
   else console.log('skip game: src/ui/main.ts does not exist yet');

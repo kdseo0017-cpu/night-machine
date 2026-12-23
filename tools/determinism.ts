@@ -28,6 +28,7 @@ import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
 import { findPath } from '../src/sim/pathfinding/pathfinding';
+import type { BattleState } from '../src/sim/battle/types';
 import type { GameCommand } from '../src/sim/types';
 import { monkey, PRESSED } from './bots/monkey';
 
@@ -191,14 +192,26 @@ for (let i = 0; i < seeds; i++) {
 /** Hours of four seconds, otters that outlast the mischief, and a dark day that comes soon. */
 function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): GameConfig {
   const { battle } = config;
-  return { ...config, battle: { ...battle, time: { ...battle.time, hourSeconds: 4 }, era: { ...battle.era, ...era }, otter: { ...battle.otter, hp: 20 * battle.otter.hp } } };
+  const { day } = battle;
+  return {
+    ...config,
+    battle: {
+      ...battle,
+      time: { ...battle.time, hourSeconds: 4 },
+      era: { ...battle.era, ...era },
+      structures: Object.fromEntries(Object.entries(battle.structures).map(([id, x]) => [id, { ...x, buildSeconds: x.buildSeconds / 8 }])),
+      otter: { ...battle.otter, hp: 20 * battle.otter.hp },
+      // They collapse soon and are up again soon, so that every run sees care.
+      day: { ...day, malnutrition: { ...day.malnutrition, fillHours: 12, fadeHours: 6 }, exhaustion: { ...day.exhaustion, fillHours: 6, cureHours: 6 }, module: { ...day.module, buildSeconds: 6, wallShare: 0 } },
+    },
+  };
 }
 const QUICK = [quick(battleConfig, { lightDays: 1, darkDays: 1 }), quick(START_CONFIGS.lastDay, { darkDays: 1 })];
-const battleSeeds = Math.max(2, Math.ceil(seeds / 2));
+const battleSeeds = Math.max(2, Math.ceil(seeds * 0.75));
 const battleTicks = Math.round((ticks * 5) / 3);
 const accepted = new Set<string>();
 /** What the runs went through. */
-const seen = { shortage: false, chase: false, grace: false, dark: false, light: false };
+const seen = { shortage: false, chase: false, grace: false, dark: false, light: false, down: false, up: false };
 
 function battleTo(battle: Sim, world: World, seed: number, until: number): World {
   const watch = new StuckWatch(battle.config);
@@ -215,6 +228,8 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       else if (e.type === 'era.dark') seen.dark = true;
       else if (e.type === 'era.grace') seen.grace = true;
       else if (e.type === 'era.light') seen.light = true;
+      else if (e.type === 'otter.down') seen.down = true;
+      else if (e.type === 'otter.up') seen.up = true;
     }
     if (b.travel.phase === 'moving' && b.monsters.length > 0) seen.chase = true;
     const broken = [
@@ -288,6 +303,49 @@ function mixedRacks(seed: number): boolean {
   return true;
 }
 for (let i = 0; i < battleSeeds; i++) if (!mixedRacks(3000 + i * 7919)) failures++;
+
+/**
+ * A second module, planned, paid for and joined for certain: the runs above join one only when luck has it. The game
+ * is saved and loaded every second, and compared with one that is not.
+ */
+function secondModule(seed: number): boolean {
+  const battle = createGameSim({ ...battleConfig, battle: { ...battleConfig.battle, raids: { ...battleConfig.battle.raids, on: false } } });
+  const { tickRate, version, battle: numbers } = battle.config;
+  const world = battle.createWorld(seed);
+  let copy = loadWorld(saveWorld(world), version);
+  const fail = (why: string): boolean => {
+    console.log(`FAIL second module, seed ${seed}: ${why}`);
+    return false;
+  };
+  const places = (w: World): GameCommand[] => {
+    const { deck } = w.state.battle as BattleState;
+    const at = (x: number, y: number): TileIndex => (deck.y + y) * w.state.map.width + deck.x + x;
+    return [at(0, -deck.size), at(0, deck.size), at(deck.size, 0), at(-deck.size, 0)].map((tile) => ({ type: 'module.place', tile }));
+  };
+  const limit = 5 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
+  for (let i = 0; i < limit; i++) {
+    const b = world.state.battle as BattleState;
+    // Goods come as fast as they are used up; the first place that is free is taken, the others are refused.
+    const plan = b.jobs.find((j) => j.layer === 'deck');
+    const goods = i % (10 * tickRate) !== 0 || !plan ? [] : Object.keys(plan.cost).filter((item) => (plan.got[item] ?? 0) < (plan.cost[item] ?? 0) && !Object.values(b.stock).some((x) => (x[item] ?? 0) > 0)).map((item): GameCommand => ({ type: 'debug.goods', item, amount: 25 }));
+    const commands = i === 0 ? places(world) : goods;
+    const mark = markBattle(b, world, battle.config);
+    battle.step(world, commands);
+    battle.step(copy, commands);
+    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (i % tickRate === 0) {
+      if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+      copy = loadWorld(saveWorld(copy), version);
+    }
+    if (b.joined.length > 0) {
+      console.log(`ok   second module, seed ${seed}: joined after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+      return true;
+    }
+  }
+  return fail('never joined');
+}
+for (let i = 0; i < 2; i++) if (!secondModule(4000 + i * 7919)) failures++;
 
 console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
 const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));

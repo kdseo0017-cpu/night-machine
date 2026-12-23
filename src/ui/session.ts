@@ -2,6 +2,7 @@
  * One run on screen: turns real time into simulation ticks, sends the player's commands and records them, or plays
  * a record back. The only place in the UI that steps the world; nothing in the UI writes to it.
  */
+import { readDiary, write, type Entry } from './diary';
 import { START_CONFIGS, type StartId } from '../config';
 import { Recorder, hashWorld, loadWorld, saveWorld, type CommandLog } from '../core';
 import type { Sim, World } from '../core/types';
@@ -22,6 +23,10 @@ export interface SlotFile {
   format: 'night-machine-slot';
   world: string;
   log: CommandLog;
+  /** Grows with every save: tells the newest from the oldest. */
+  number: number;
+  /** What the log says; an older save has none. */
+  diary?: Entry[];
 }
 
 /** A fresh run. */
@@ -52,10 +57,10 @@ interface Track extends Spot {
 
 /**
  * At these moments a faster speed drops to 1x, and nothing brings it back (docs/design/raids-screen.md, 1.6): the alarm,
- * its first strike, the warning before the dark, every start of the grace, fuel that will not last, the light and the
+ * its first strike, food that will not last until the light, the warning before the dark, every start of the grace, fuel that will not last, the light and the
  * notice of it.
  */
-const SLOWS: ReadonlySet<GameEvent['type']> = new Set(['raid.alarm', 'raid.contact', 'era.warning', 'era.grace', 'era.short', 'era.lightSoon', 'era.light']);
+const SLOWS: ReadonlySet<GameEvent['type']> = new Set(['raid.alarm', 'raid.contact', 'food.short', 'era.warning', 'era.grace', 'era.short', 'era.lightSoon', 'era.light']);
 
 /** Longest stretch of real time one frame may catch up on. */
 const MAX_FRAME = 0.1;
@@ -68,6 +73,8 @@ export class Session {
   readonly playback: RecordFile | null;
   speed = 1;
   paused = false;
+  /** What has happened in the last day. */
+  readonly diary: Entry[];
 
   private readonly recorder: Recorder;
   private queue: GameCommand[] = [];
@@ -84,6 +91,7 @@ export class Session {
     this.playback = 'entries' in from ? from : null;
     this.start = 'start' in from ? from.start : (startOf('log' in from ? from.log.configHash : from.configHash) ?? 'beginning');
     this.sim = SIMS[this.start];
+    this.diary = 'log' in from ? readDiary(structuredClone(from.diary)) : [];
     if ('log' in from) {
       this.world = loadWorld(from.world, this.sim.config.version);
       this.recorder = new Recorder(this.sim, this.world, from.log);
@@ -96,8 +104,8 @@ export class Session {
   }
 
   /** What the save slot keeps. */
-  slot(): SlotFile {
-    return { format: 'night-machine-slot', world: saveWorld(this.world), log: structuredClone(this.recorder.log) };
+  slot(number = 0): SlotFile {
+    return { format: 'night-machine-slot', number, world: saveWorld(this.world), log: structuredClone(this.recorder.log), diary: structuredClone(this.diary) };
   }
 
   /**
@@ -156,7 +164,8 @@ export class Session {
       const now = this.tick();
       events.push(...now);
       if (this.playback) continue;
-      if (now.some((e) => SLOWS.has(e.type)) && this.speed > 1) {
+      // Food that will not last is told quietly the day before; only in the dark does it slow the game.
+      if (now.some((e) => SLOWS.has(e.type) && !(e.type === 'food.short' && !e.dark)) && this.speed > 1) {
         this.speed = 1;
         this.owed = Math.min(this.owed, 1);
       }
@@ -165,6 +174,11 @@ export class Session {
         this.paused = true;
         this.owed = 0;
       }
+    }
+    // A lost run stands still, and nothing sets it going again (docs/design/raids-screen.md, 1.11).
+    if (this.world.over && !this.playback && !this.paused) {
+      this.speed = 1;
+      this.paused = true;
     }
     if (this.ended) this.owed = Math.min(this.owed, 1);
     return events;
@@ -180,6 +194,10 @@ export class Session {
     }
     const events = this.recorder.step(commands);
     this.track();
+    if (events.length > 0) {
+      const board = this.board();
+      for (const e of events) write(this.diary, e, board, this.world.clock.colonyTick, this.sky);
+    }
     return events;
   }
 
@@ -259,13 +277,20 @@ export function parseSlot(text: string | null): SlotFile | null {
     const log = readRecord(data.log);
     if (!log) return null;
     const { endHash: _, ...rest } = log;
-    const slot: SlotFile = { format: data.format, world: data.world, log: rest };
+    const slot: SlotFile = { format: data.format, number: typeof data.number === 'number' ? data.number : 0, world: data.world, log: rest, diary: readDiary(data.diary) };
     // It must open: a slot that is damaged is no slot.
     new Session(slot).board();
     return slot;
   } catch {
     return null;
   }
+}
+
+/** Was this log written under the rules and numbers of this version? */
+export function fromThisVersion(input: unknown): boolean {
+  const data = input as Partial<RecordFile> | null;
+  const start = data && typeof data.configHash === 'string' ? startOf(data.configHash) : undefined;
+  return start !== undefined && data?.version === SIMS[start].config.version;
 }
 
 function readRecord(input: unknown): RecordFile | null {

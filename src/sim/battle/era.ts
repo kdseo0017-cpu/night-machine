@@ -6,6 +6,7 @@ import type { Battle, Board } from './battle';
 import { ticks } from './battle';
 import { calendarTick, hourTicks, skyAt, type Sky } from './calendar';
 import { readFuel } from './devices';
+import { tellAboutFood } from './food';
 import { endRaid } from './raid';
 import { foldTicks, isBound } from './travel';
 
@@ -20,6 +21,7 @@ export function runEra(g: Battle): void {
     ctx.emit({ type: 'day.dawn', day: sky.day });
   }
   if (!cfg.era.on) return;
+  tellAboutFood(g, sky);
   const { store, elsewhere } = readFuel(g);
   if (sky.toDark === cfg.era.noticeHours * hour && store + elsewhere < fuelGoal(cfg)) ctx.emit({ type: 'era.notice' });
   if (sky.toDark === cfg.era.warningHours * hour) ctx.emit({ type: 'era.warning' });
@@ -74,6 +76,18 @@ export function departLeft(g: Board): number {
 /** Hours of driving to have aboard for the dark era: all of it, and the hours between the warning and its beginning. */
 export function fuelGoal({ era, time }: Board['cfg']): number {
   return era.darkDays * time.hoursPerDay + era.warningHours;
+}
+
+/**
+ * Will the fuel aboard not last until the light (docs/design/raids-screen.md, 1.8)? Looked at in the dark, and from a day
+ * before it, whether the machine drives or stands. `told` = it did not when last looked at: then it takes some hours more.
+ */
+export function fuelFallsShort(g: Board, sky: Sky, told: boolean): boolean {
+  const { era, time } = g.cfg;
+  if (sky.dark) return g.b.era.short;
+  if (!era.on || sky.toDark > era.noticeHours * hourTicks(g.config)) return false;
+  const { store, elsewhere } = readFuel(g);
+  return store + elsewhere < era.darkDays * time.hoursPerDay + (told ? era.shortAgainHours : 0);
 }
 
 export interface FuelPlan {

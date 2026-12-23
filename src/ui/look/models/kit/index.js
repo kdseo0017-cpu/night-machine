@@ -12,7 +12,6 @@ import * as goods from './goods.js';
 import * as rack from './rack.js';
 import * as freezer from './freezer.js';
 import * as combatRack from './combatrack.js';
-import * as drill from './drill.js';
 import * as rig from './derrick.js';
 import * as handdrill from './handdrill.js';
 import * as vein from './vein.js';
@@ -33,4 +32,4 @@ import * as mortar from './mortar.js';
 import * as otter from './otter.js';
 import * as monster from './monster.js';
 
-export const KIT = { wall, door, deck, pod, anchor, collector, walkway, step, goods, rack, freezer, combatRack, drill, rig, handdrill, vein, smelter, stove, bed, hospital, mushroom, potato, fiberwood, workbench, research, refinery, heart, lever, turret, mortar, otter, monster };
+export const KIT = { wall, door, deck, pod, anchor, collector, walkway, step, goods, rack, freezer, combatRack, rig, handdrill, vein, smelter, stove, bed, hospital, mushroom, potato, fiberwood, workbench, research, refinery, heart, lever, turret, mortar, otter, monster };

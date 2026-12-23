@@ -2,11 +2,19 @@
 import type { CommandHandlers, CommandResult, StepContext } from '../../core/types';
 import type { CommandType } from '../types';
 import { at, openBattle, type Battle, type Board } from './battle';
-import { cancelJob, leaveWork, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, orderRepairAll } from './jobs';
-import { interrupt, outfitFor, route } from './otters';
-import { otterFloor } from './placement';
+import { cancelJob, leaveWork, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
+import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
+import { fuelTrip, orderHelp } from './care';
+import { orderErrand } from './errands';
+import { placeModule } from './modules';
+import { cureOver, wake } from './needs';
+import { interrupt, outfitFor, putDownLoad } from './otters';
+import { markDig } from './outside';
+import { columnOf, columnOfErrand } from './work';
+import { route } from './ways';
+import { cancelProblem, cropProblem, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
-import { full, heartOf } from './devices';
+import { fuelAtHand, full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
@@ -31,8 +39,22 @@ type BattleCommand = Extract<
   | 'object.move'
   | 'demolish.order'
   | 'repair.order'
-  | 'repair.all'
+  | 'rebuild.set'
   | 'job.cancel'
+  | 'order.undo'
+  | 'target.set'
+  | 'device.power'
+  | 'otter.mark'
+  | 'otter.shift'
+  | 'otter.diet'
+  | 'otter.activity'
+  | 'otter.do'
+  | 'otter.help'
+  | 'crop.mark'
+  | 'dig.mark'
+  | 'crop.clear'
+  | 'crop.limit'
+  | 'module.place'
 >;
 
 const OK: CommandResult = { ok: true };
@@ -41,11 +63,43 @@ const BAD = no('badPayload');
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 
-/** Runs a rule on the open battle. `calm` = refused while a raid is on. */
-function inBattle(ctx: StepContext, calm: boolean, rule: (g: Battle) => CommandResult): CommandResult {
+/** Runs a rule on the open battle. */
+function inBattle(ctx: StepContext, rule: (g: Battle) => CommandResult): CommandResult {
   const g = openBattle(ctx);
   if (!g) return no('noBattle');
-  return calm && g.b.raid ? no('raidActive') : rule(g);
+  return rule(g);
+}
+
+/**
+ * An order that places something: undo takes its jobs back (docs/design/work-goods-building.md, 8.5). One that placed
+ * nothing changes nothing. A raid does not stand in the way: the plan is worked on once the lever is up (docs/design/raids-screen.md, 1.10.4).
+ */
+function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = false): CommandResult {
+  return inBattle(ctx, (g) => {
+    const first = g.b.nextId;
+    const result = rule(g);
+    const jobs = g.b.jobs.filter((j) => j.id >= first).map((j) => j.id);
+    if (jobs.length > 0) g.b.batch = more ? { ...g.b.batch, jobs: [...g.b.batch.jobs, ...jobs] } : { jobs, crops: [] };
+    return result;
+  });
+}
+
+/** What undo would take back now: the last orders that are neither finished nor called off. */
+export function undoable(g: Board): { jobs: number[]; crops: number[] } {
+  const { batch, jobs, crops } = g.b;
+  return {
+    jobs: batch.jobs.filter((id) => jobs.some((j) => j.id === id && cancelProblem(g, j) === null)),
+    crops: batch.crops.filter((tile) => crops[String(tile)]?.sown === false),
+  };
+}
+
+function undo(g: Battle): CommandResult {
+  const { jobs, crops } = undoable(g);
+  if (jobs.length + crops.length === 0) return no('nothingToUndo');
+  for (const id of jobs) cancelJob(g, id);
+  if (crops.length > 0) clearCrops(g, crops);
+  g.b.batch = { jobs: [], crops: [] };
+  return OK;
 }
 
 /** Only an otter called to fight goes where the player clicks [director]: armed by hand, or by the lever. */
@@ -67,13 +121,11 @@ function moveOtter(g: Battle, id: number, tile: number): CommandResult {
   const may = maySend(g, id, tile);
   const o = g.b.otters.find((x) => x.id === id);
   if (!may.ok || !o) return may;
-  leaveWork(g, o);
-  o.asleep = false;
+  interrupt(g, o);
   if (o.outfit === outfitFor(o, g.b.leverDown)) o.post = -1;
   // Whoever was sent there before makes room.
   for (const x of g.b.otters) if (x.order === tile) x.order = -1;
   o.order = tile;
-  if (at(g, o) === tile && !g.b.raid) o.order = -1;
   return OK;
 }
 
@@ -83,7 +135,8 @@ function armOtter(g: Battle, id: number, on: boolean): CommandResult {
   if (o.down) return no('otterDown');
   if (o.armed === on) return no('unchanged');
   o.armed = on;
-  o.order = -1;
+  // One that is released finishes the walk it was sent on, as when the lever goes up [director].
+  if (on || o.order === at(g, o)) o.order = -1;
   // With the lever down it wears its gear anyway.
   if (!g.b.leverDown) interrupt(g, o);
   return OK;
@@ -114,7 +167,7 @@ function setRacks(g: Battle, tile: number, item: string, on: boolean): CommandRe
   if (!inBounds(g.map, tile) || !rackAt(g, tile)) return no('noRack');
   const items = Object.keys(g.cfg.items);
   if (!items.includes(item)) return no('unknownItem');
-  for (const o of rackGroup(g, tile)) o.accepts = items.filter((i) => (i === item ? on : o.accepts.includes(i)));
+  for (const o of rackGroup(g, tile, true)) o.accepts = items.filter((i) => (i === item ? on : o.accepts.includes(i)));
   recheckHauls(g);
   return OK;
 }
@@ -123,6 +176,7 @@ function fillUp(g: Battle, on: boolean): CommandResult {
   const { fuel } = g.b;
   if (fuel.ordered === on) return no('unchanged');
   if (on && full(g)) return no('storeFull');
+  if (on && !fuelAtHand(g)) return no('noFuelToFetch');
   fuel.ordered = on;
   return OK;
 }
@@ -136,24 +190,146 @@ function giveGoods(g: Battle, item: string, amount: number): CommandResult {
   return OK;
 }
 
+function setTarget(g: Battle, item: string, amount: number, noLimit: boolean): CommandResult {
+  const target = Object.prototype.hasOwnProperty.call(g.b.targets, item) ? g.b.targets[item] : undefined;
+  const def = g.cfg.day.targets[item];
+  if (!target || !def) return no('unknownItem');
+  if (amount > def.most) return BAD;
+  if (target.amount === amount && target.noLimit === noLimit) return no('unchanged');
+  // Raising it starts work at once, without waiting for the restart line [director].
+  if (amount > target.amount) target.resting = false;
+  target.amount = amount;
+  target.noLimit = noLimit;
+  return OK;
+}
+
+function switchDevice(g: Battle, id: number, on: boolean): CommandResult {
+  const o = g.d.objects.get(id);
+  const device = o && objectDef(g.cfg, o).device;
+  if (!o || !device || device.draw <= 0) return no('noObject');
+  if (o.on === on) return no('unchanged');
+  o.on = on;
+  return OK;
+}
+
+function markOtter(g: Battle, id: number, column: Column, mark: Mark): CommandResult {
+  const o = g.b.otters.find((x) => x.id === id);
+  if (!o) return no('noOtter');
+  if (!COLUMNS.includes(column)) return no('unknownColumn');
+  if (!MARKS.includes(mark)) return no('unknownMark');
+  o.marks[column] = mark;
+  // Never means now, even with goods in its paws, and for an order by hand that waits for the end of a meal. Fuel and
+  // care are above the table.
+  if (mark === 'never' && columnOfErrand(g, o.errand) === column) o.errand = null;
+  if (mark === 'never' && column !== 'care' && columnOf(g, o) === column && !fuelTrip(g, o)) {
+    o.errand = null;
+    leaveWork(g, o);
+    putDownLoad(g, o);
+    o.lookAt = g.tick;
+  }
+  return OK;
+}
+
+/** One otter, or with -1 all of them. */
+function crew(g: Battle, id: number): Otter[] {
+  return id === -1 ? g.b.otters : g.b.otters.filter((o) => o.id === id);
+}
+
+function setFor(g: Battle, id: number, change: (o: Otter) => void): CommandResult {
+  const chosen = crew(g, id);
+  if (chosen.length === 0) return no('noOtter');
+  for (const o of chosen) change(o);
+  return OK;
+}
+
+function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
+  const chosen = crew(g, id);
+  if (chosen.length === 0) return no('noOtter');
+  const able = chosen.filter((o) => activity !== 'cure' || !cureOver(o));
+  if (able.length === 0) return no('nothingToCure');
+  for (const o of able) {
+    if (o.activity === activity) continue;
+    const cure = o.activity === 'cure' || activity === 'cure';
+    // It gets up as the one it was: rest cure leaves no memory of a good sleep.
+    if (cure && o.asleep && !o.down) wake(g, o, true);
+    o.activity = activity;
+    // It is told at once what overwork will do to one that is spent already.
+    if (activity === 'overwork' && o.exhaustion >= g.cfg.day.exhaustion.noticeFrom) o.told = o.told.filter((x) => x !== 'overwork');
+    if (activity !== 'overwork' && o.wornOut) {
+      o.wornOut = false;
+      if (o.rest > 0) o.forced = false;
+    }
+    if (activity === 'cure') o.errand = null;
+    if (cure && !o.down) {
+      if (o.bed >= 0 && !o.care) o.bed = -1;
+      // Rest cure takes it off its work, but it brings a load to its place first.
+      if (activity === 'cure' && !o.haul && !o.care) leaveWork(g, o);
+      o.lookAt = g.tick;
+    }
+  }
+  return OK;
+}
+
+function markCrops(g: Battle, tiles: readonly number[], def: string, more: boolean): CommandResult {
+  if (!Object.prototype.hasOwnProperty.call(g.cfg.day.crops, def)) return no('unknownDef');
+  let why: string | null = null;
+  const done: number[] = [];
+  for (const tile of tiles) {
+    const problem = cropProblem(g, tile);
+    if (problem) {
+      why ??= problem;
+      continue;
+    }
+    g.b.crops[String(tile)] = { def, sown: false, grown: 0, work: 0 };
+    done.push(tile);
+  }
+  if (done.length === 0) return no(why ?? 'notDeck');
+  g.b.batch = { jobs: [], crops: more ? [...g.b.batch.crops, ...done] : done };
+  g.b.objectsRev++;
+  return OK;
+}
+
+function clearCrops(g: Battle, tiles: readonly number[]): CommandResult {
+  const there = tiles.filter((t) => g.b.crops[String(t)]);
+  if (there.length === 0) return no('noCrop');
+  for (const t of there) {
+    delete g.b.crops[String(t)];
+    for (const o of g.b.otters) if (o.plot === t) leaveWork(g, o);
+  }
+  g.b.objectsRev++;
+  return OK;
+}
+
+function setCropLimit(g: Battle, amount: number): CommandResult {
+  if (amount > g.cfg.day.cropLimit.most) return no('badAmount');
+  if (g.b.cropLimit === amount) return no('unchanged');
+  g.b.cropLimit = amount;
+  return OK;
+}
+
+const SHIFTS: readonly Shift[] = ['day', 'night'];
+const DIETS: readonly Diet[] = ['normal', 'sparing'];
+const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
+const tilesOk = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= 1000 && v.every(isInt);
+
 /** The most monsters a debug raid may have: a guard against commands no machine could run. */
 const MOST_MONSTERS = 500;
 
 export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
-  'debug.raid': (ctx, cmd) => (!isInt(cmd.count) || cmd.count < 0 || cmd.count > MOST_MONSTERS ? BAD : inBattle(ctx, false, (g) => callRaid(g, cmd.count))),
-  'debug.goods': (ctx, cmd) => (typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 1 ? BAD : inBattle(ctx, false, (g) => giveGoods(g, cmd.item, cmd.amount))),
-  'travel.set': (ctx, cmd) => (typeof cmd.moving !== 'boolean' ? BAD : inBattle(ctx, false, (g) => orderTravel(g, cmd.moving))),
-  'otter.arm': (ctx, cmd) => (!isInt(cmd.otter) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, false, (g) => armOtter(g, cmd.otter, cmd.on))),
-  'device.make': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.item !== 'string' ? BAD : inBattle(ctx, false, (g) => chooseMake(g, cmd.object, cmd.item))),
-  'device.limit': (ctx, cmd) => (!isInt(cmd.object) || !isInt(cmd.amount) || cmd.amount < 0 ? BAD : inBattle(ctx, false, (g) => setLimit(g, cmd.object, cmd.amount))),
+  'debug.raid': (ctx, cmd) => (!isInt(cmd.count) || cmd.count < 0 || cmd.count > MOST_MONSTERS ? BAD : inBattle(ctx, (g) => callRaid(g, cmd.count))),
+  'debug.goods': (ctx, cmd) => (typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 1 ? BAD : inBattle(ctx, (g) => giveGoods(g, cmd.item, cmd.amount))),
+  'travel.set': (ctx, cmd) => (typeof cmd.moving !== 'boolean' ? BAD : inBattle(ctx, (g) => orderTravel(g, cmd.moving))),
+  'otter.arm': (ctx, cmd) => (!isInt(cmd.otter) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => armOtter(g, cmd.otter, cmd.on))),
+  'device.make': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.item !== 'string' ? BAD : inBattle(ctx, (g) => chooseMake(g, cmd.object, cmd.item))),
+  'device.limit': (ctx, cmd) => (!isInt(cmd.object) || !isInt(cmd.amount) || cmd.amount < 0 ? BAD : inBattle(ctx, (g) => setLimit(g, cmd.object, cmd.amount))),
   'rack.accept': (ctx, cmd) =>
-    !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, false, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on)),
-  'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, false, (g) => fillUp(g, cmd.on))),
-  'lever.set': (ctx, cmd) => (typeof cmd.down !== 'boolean' ? BAD : inBattle(ctx, false, (g) => setLever(g, cmd.down))),
-  'otter.move': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, false, (g) => moveOtter(g, cmd.otter, cmd.tile))),
+    !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on)),
+  'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => fillUp(g, cmd.on))),
+  'lever.set': (ctx, cmd) => (typeof cmd.down !== 'boolean' ? BAD : inBattle(ctx, (g) => setLever(g, cmd.down))),
+  'otter.move': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, (g) => moveOtter(g, cmd.otter, cmd.tile))),
   'crew.stance'(ctx, cmd) {
     if (cmd.stance !== 'post' && cmd.stance !== 'inside') return BAD;
-    return inBattle(ctx, false, (g) => {
+    return inBattle(ctx, (g) => {
       g.b.stance = cmd.stance;
       for (const o of g.b.otters) {
         o.order = -1;
@@ -164,14 +340,37 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     });
   },
   'build.place': (ctx, cmd) =>
-    typeof cmd.def !== 'string' || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean' ? BAD : inBattle(ctx, true, (g) => orderBuild(g, cmd.def, cmd.tile, cmd.turned)),
-  'mount.move': (ctx, cmd) => (!isInt(cmd.from) || !isInt(cmd.to) ? BAD : inBattle(ctx, true, (g) => orderMountMove(g, cmd.from, cmd.to))),
+    typeof cmd.def !== 'string' || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean' ? BAD : placing(ctx, (g) => orderBuild(g, cmd.def, cmd.tile, cmd.turned), cmd.more === true),
+  'mount.move': (ctx, cmd) => (!isInt(cmd.from) || !isInt(cmd.to) ? BAD : placing(ctx, (g) => orderMountMove(g, cmd.from, cmd.to))),
   'object.move': (ctx, cmd) =>
     !isInt(cmd.object) || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean'
       ? BAD
-      : inBattle(ctx, true, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned)),
-  'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : inBattle(ctx, true, (g) => orderDemolish(g, cmd.tile))),
-  'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : inBattle(ctx, false, (g) => orderRepair(g, cmd.tile))),
-  'repair.all': (ctx) => inBattle(ctx, false, orderRepairAll),
-  'job.cancel': (ctx, cmd) => (!isInt(cmd.job) ? BAD : inBattle(ctx, false, (g) => cancelJob(g, cmd.job))),
+      : placing(ctx, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned)),
+  'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderDemolish(g, cmd.tile))),
+  'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderRepair(g, cmd.tile))),
+  'rebuild.set': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRebuild(g, cmd.on))),
+  'target.set': (ctx, cmd) =>
+    typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 0 || typeof cmd.noLimit !== 'boolean' ? BAD : inBattle(ctx, (g) => setTarget(g, cmd.item, cmd.amount, cmd.noLimit)),
+  'device.power': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchDevice(g, cmd.object, cmd.on))),
+  'otter.mark': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => markOtter(g, cmd.otter, cmd.column, cmd.mark))),
+  'otter.shift': (ctx, cmd) =>
+    !isInt(cmd.otter) || !SHIFTS.includes(cmd.shift) ? BAD : inBattle(ctx, (g) => setFor(g, cmd.otter, (o) => (o.shift = cmd.shift))),
+  'otter.diet': (ctx, cmd) => (!isInt(cmd.otter) || !DIETS.includes(cmd.diet) ? BAD : inBattle(ctx, (g) => setFor(g, cmd.otter, (o) => (o.diet = cmd.diet)))),
+  'otter.activity': (ctx, cmd) => (!isInt(cmd.otter) || !ACTIVITIES.includes(cmd.activity) ? BAD : inBattle(ctx, (g) => setActivity(g, cmd.otter, cmd.activity))),
+  'otter.do': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, (g) => orderErrand(g, cmd.otter, cmd.tile))),
+  'otter.help': (ctx, cmd) =>
+    !isInt(cmd.otter) || !isInt(cmd.patient)
+      ? BAD
+      : inBattle(ctx, (g) => {
+          const why = orderHelp(g, cmd.otter, cmd.patient);
+          return why ? no(why) : OK;
+        }),
+  'crop.mark': (ctx, cmd) => 
+    !tilesOk(cmd.tiles) || typeof cmd.def !== 'string' || (cmd.more !== undefined && typeof cmd.more !== 'boolean') ? BAD : inBattle(ctx, (g) => markCrops(g, cmd.tiles, cmd.def, cmd.more === true)),
+  'dig.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => markDig(g, cmd.tiles, cmd.on))),
+  'crop.clear': (ctx, cmd) => (!tilesOk(cmd.tiles) ? BAD : inBattle(ctx, (g) => clearCrops(g, cmd.tiles))),
+  'crop.limit': (ctx, cmd) => (!isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.amount))),
+  'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => placeModule(g, cmd.tile))),
+  'order.undo': (ctx) => inBattle(ctx, undo),
+  'job.cancel': (ctx, cmd) => (!isInt(cmd.job) ? BAD : inBattle(ctx, (g) => cancelJob(g, cmd.job))),
 };

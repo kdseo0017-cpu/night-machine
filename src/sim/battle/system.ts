@@ -5,6 +5,11 @@ import { runMonsters } from './monsters';
 import { runOtters } from './otters';
 import { burnFuel, runDevices, updateFuelMarks } from './devices';
 import { runEra } from './era';
+import { runFood, runTargets } from './food';
+import { orderRepairs } from './jobs';
+import { assignHelp } from './mind';
+import { shutModules } from './modules';
+import { mend, runNeeds } from './needs';
 import { endRaidIfCleared, endStuckRaid, runRaidClock, runSignal } from './raid';
 import { anchorNow, runTravel } from './travel';
 import { runDoors } from './wreck';
@@ -21,6 +26,10 @@ export const colonySystem: System = {
       anchorNow(g);
     }
     runDevices(g);
+    runTargets(g);
+    runFood(g);
+    runNeeds(g);
+    if (ctx.world.over) return;
     updateFuelMarks(g);
     runSignal(g);
     runEra(g);
@@ -44,7 +53,13 @@ export const battleSystem: System = {
     if (ctx.world.over) return;
     landShells(g);
     runTurrets(g);
+    mend(g);
+    // Repairs need no word, in a raid neither.
+    if (!g.b.leverDown) orderRepairs(g);
+    assignHelp(g);
     runOtters(g);
+    if (ctx.world.over) return;
+    shutModules(g);
     endStuckRaid(g);
     endRaidIfCleared(g);
   },

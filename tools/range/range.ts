@@ -170,8 +170,8 @@ function step(real: number, blind = false): void {
   const events: GameEvent[] = arena.frame(passed);
   show.handle(events, session);
   if (side === now) for (const wave of arena.waves) show.wave(wave);
-  const { deck } = session.board().b;
-  show.camera.keepNear(deck.x + deck.size / 2, deck.y + deck.size / 2, 26);
+  const { width, height } = session.board().d;
+  show.camera.keepOn(width, height);
   show.update(session, passed);
   unseen += passed;
   if (!blind) {

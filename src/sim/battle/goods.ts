@@ -5,10 +5,11 @@
  */
 import type { BattleConfig } from '../../config';
 import type { TileIndex } from '../map/types';
-import type { Battle, Board } from './battle';
-import { FOUR, isOuterTile, objectDef } from './derive';
+import { at, type Battle, type Board } from './battle';
+import { FOUR, eachDeckTile, objectDef } from './derive';
 import { jobTiles, otterFloor } from './placement';
-import type { DeckObject, Goods, Haul, Job, Place } from './types';
+import { canGoOut } from './ways';
+import type { BattleState, DeckObject, Goods, Haul, Job, Otter, Place } from './types';
 
 export function amountOf(goods: Goods | undefined, item: string): number {
   return goods?.[item] ?? 0;
@@ -19,6 +20,48 @@ export function change(goods: Goods, item: string, by: number): void {
   const left = (goods[item] ?? 0) + by;
   if (left === 0) delete goods[item];
   else goods[item] = left;
+}
+
+/** Hours until an item is spoilt, or null when it never spoils. */
+export function keepsFor(cfg: BattleConfig, item: string): number | null {
+  return cfg.day.items[item]?.keeps ?? null;
+}
+
+/** Goods without a place, with the freshness of the food among them. */
+export interface Pile {
+  goods: Goods;
+  fresh: Record<string, number>;
+}
+
+/** Adds goods to a pile. Food put together takes the average freshness by pieces. */
+export function addTo(pile: Pile, cfg: BattleConfig, item: string, amount: number, fresh: number): void {
+  const had = amountOf(pile.goods, item);
+  change(pile.goods, item, amount);
+  if (keepsFor(cfg, item) !== null && had + amount > 0) pile.fresh[item] = had === 0 ? fresh : (had * (pile.fresh[item] ?? 1) + amount * fresh) / (had + amount);
+}
+
+/** Puts goods on a tile. */
+export function lay(g: Board, tile: TileIndex, item: string, amount: number, fresh: number): void {
+  if (amount <= 0) return;
+  const key = String(tile);
+  const pile: Pile = { goods: (g.b.stock[key] ??= {}), fresh: g.b.fresh[key] ?? {} };
+  addTo(pile, g.cfg, item, amount, fresh);
+  if (Object.keys(pile.fresh).length > 0) g.b.fresh[key] = pile.fresh;
+}
+
+/** Freshness of what lies at a place: 1 for everything that never spoils. */
+export function freshAt(g: Board, place: Place, item: string): number {
+  if (place.at === 'tile') return g.b.fresh[String(place.id)]?.[item] ?? 1;
+  return place.at === 'object' ? (g.d.objects.get(place.id)?.fresh[item] ?? 1) : 1;
+}
+
+/** Everything on a tile, taken off it. */
+export function lift(g: Board, tile: TileIndex): Pile {
+  const key = String(tile);
+  const pile: Pile = { goods: g.b.stock[key] ?? {}, fresh: g.b.fresh[key] ?? {} };
+  delete g.b.stock[key];
+  delete g.b.fresh[key];
+  return pile;
 }
 
 export function volumeOf(cfg: BattleConfig, goods: Goods | undefined): number {
@@ -52,17 +95,20 @@ export function rackAt(g: Board, tile: TileIndex): DeckObject | undefined {
   return o && objectDef(g.cfg, o).rackVolume > 0 ? o : undefined;
 }
 
-/** Is somebody about to move or take down this object? */
+/**
+ * Is this object given up already? One that is to be taken down is; everything else works at its old place until a move
+ * is done (docs/design/work-goods-building.md, 2.10 and 9.7).
+ */
 export function objectBusy(g: Board, o: DeckObject): boolean {
-  return g.b.jobs.some((j) => j.layer === 'object' && (j.from === o.id || (j.kind === 'demolish' && j.tile === o.tile)));
+  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile);
 }
 
 /** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. */
 export function tileVolume(g: Board, tile: TileIndex): number {
-  if (g.d.deck[tile] !== 1 || isOuterTile(g.b, g.d.width, tile)) return 0;
+  if (g.d.deck[tile] !== 1 || g.d.outer[tile] === 1 || g.d.edge[tile] === 1) return 0;
   const o = objectAt(g, tile);
   if (o) return objectDef(g.cfg, o).rackVolume;
-  if (g.map.base[String(tile)] || g.b.jobs.some((j) => jobTiles(g, j).includes(tile))) return 0;
+  if (g.map.base[String(tile)] || g.b.jobs.some((j) => j.layer !== 'deck' && jobTiles(g, j).includes(tile))) return 0;
   return g.cfg.goods.floorVolume;
 }
 
@@ -82,15 +128,19 @@ function promised(g: Board, place: Place, item: string, way: 'out' | 'in', excep
     if (way === 'in') sum += samePlace(h.to, place) ? h.amount : 0;
     else for (const p of h.picks) if (samePlace(p.from, place)) sum += p.amount;
   }
+  if (way === 'out' && place.at === 'tile') for (const o of g.b.otters) if (o.meal && o.meal.from === place.id && o.meal.item === item) sum++;
   return sum;
 }
 
 /** Pieces that can still be promised from a place: what lies on tiles, and what devices have made. */
 export function available(g: Board, place: Place, item: string, except?: Haul): number {
   if (place.at === 'job') return 0;
+  // What lies outside is fetched only at a time for going out.
+  if (place.at === 'tile' && g.d.deck[place.id] !== 1 && !canGoOut(g)) return 0;
   if (place.at === 'object') {
     const o = g.d.objects.get(place.id);
-    if (!o || objectDef(g.cfg, o).fuelStore || objectDef(g.cfg, o).device?.takes?.item === item) return 0;
+    // What hangs outside the hull brings its goods in by itself.
+    if (!o || objectDef(g.cfg, o).hullFoot > 0 || objectDef(g.cfg, o).fuelStore || objectDef(g.cfg, o).device?.takes?.item === item) return 0;
   }
   return amountOf(goodsAt(g, place), item) - promised(g, place, item, 'out', except);
 }
@@ -135,6 +185,13 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 
+/** How good a place is for an item (docs/design/work-goods-building.md, 5.4): it only ever moves to a better one. */
+export function rankOf(g: Board, tile: TileIndex, item: string): number {
+  const rack = rackAt(g, tile);
+  if (!rack?.accepts.includes(item)) return 0;
+  return keepsFor(g.cfg, item) !== null && objectDef(g.cfg, rack).coolDraw > 0 ? 2 : 1;
+}
+
 /** Pieces of an item that lie around and that nobody has been promised. */
 export function atHand(g: Board, item: string): number {
   let sum = 0;
@@ -161,10 +218,9 @@ export function haulStands(g: Board, h: Haul): boolean {
 // ------------------------------------------------------------------------------------------------
 
 /** Inner tiles in the order in which goods spread from a tile: by the way there, over floor that can be walked. */
-export function spread(g: Board, around: TileIndex, without: readonly TileIndex[] = []): TileIndex[] {
+export function spread(g: Board, around: TileIndex, without: readonly TileIndex[] = [], most = Infinity, fits: (t: TileIndex) => boolean = () => true): TileIndex[] {
   const { width } = g.d;
-  const { x, y, size } = g.b.deck;
-  const inner = (t: TileIndex): boolean => g.d.deck[t] === 1 && !isOuterTile(g.b, width, t);
+  const inner = (t: TileIndex): boolean => g.d.deck[t] === 1 && g.d.outer[t] !== 1 && g.d.edge[t] !== 1;
   const floor = (t: TileIndex): boolean => inner(t) && !without.includes(t) && otterFloor(g, t, 'auto');
   const cx = around % width;
   const cy = Math.floor(around / width);
@@ -173,20 +229,31 @@ export function spread(g: Board, around: TileIndex, without: readonly TileIndex[
   if (!floor(from)) {
     // From inside a wall or a machine: the floor nearest to it.
     from = -1;
-    for (let ty = y; ty < y + size; ty++) for (let tx = x; tx < x + size; tx++) if (floor(ty * width + tx) && (from < 0 || far(ty * width + tx) < far(from))) from = ty * width + tx;
+    eachDeckTile(g.d, (t) => {
+      if (floor(t) && (from < 0 || far(t) < far(from))) from = t;
+    });
     if (from < 0) return [];
   }
-  const out = [from];
-  for (const t of out) for (const [dx, dy] of FOUR) if (floor(t + dy * width + dx) && !out.includes(t + dy * width + dx)) out.push(t + dy * width + dx);
+  const seen = [from];
+  const out: TileIndex[] = [];
+  for (const t of seen) {
+    if (fits(t)) out.push(t);
+    if (out.length >= most) break;
+    for (const [dx, dy] of FOUR) {
+      const next = t + dy * width + dx;
+      if (!seen.includes(next) && floor(next)) seen.push(next);
+    }
+  }
   return out;
 }
 
 /** Every inner tile, the nearest to a tile first. */
 function innerTiles(g: Board, around: TileIndex): TileIndex[] {
   const { width } = g.d;
-  const { x, y, size } = g.b.deck;
   const out: TileIndex[] = [];
-  for (let ty = y + 1; ty < y + size - 1; ty++) for (let tx = x + 1; tx < x + size - 1; tx++) if (g.d.deck[ty * width + tx] === 1) out.push(ty * width + tx);
+  eachDeckTile(g.d, (t) => {
+    if (g.d.outer[t] !== 1 && g.d.edge[t] !== 1) out.push(t);
+  });
   const far = (t: TileIndex): number => ((t % width) - (around % width)) ** 2 + (Math.floor(t / width) - Math.floor(around / width)) ** 2;
   return out.sort((p, q) => far(p) - far(q) || p - q);
 }
@@ -196,7 +263,7 @@ function innerTiles(g: Board, around: TileIndex): TileIndex[] {
  * walk, then anywhere on the machine. Only when every tile is full does the first bare floor tile take more than fits;
  * a rack never does. Without any bare floor the pile lies where a plan or a piece of furniture is, never on a ruin.
  */
-export function putDown(g: Battle, around: TileIndex, goods: Goods): void {
+export function putDown(g: Battle, around: TileIndex, goods: Goods, fresh: Record<string, number> = {}): void {
   const left: Goods = { ...goods };
   const items = (): string[] => kindsIn(g.cfg, left);
   if (items().length === 0) return;
@@ -204,7 +271,7 @@ export function putDown(g: Battle, around: TileIndex, goods: Goods): void {
   const tiles = [...reached, ...innerTiles(g, around).filter((t) => !reached.includes(t))];
   const put = (tile: TileIndex, item: string, amount: number): void => {
     if (amount <= 0) return;
-    change((g.b.stock[String(tile)] ??= {}), item, amount);
+    lay(g, tile, item, amount, fresh[item] ?? 1);
     change(left, item, -amount);
   };
   for (const tile of tiles) {
@@ -214,6 +281,25 @@ export function putDown(g: Battle, around: TileIndex, goods: Goods): void {
   const loose = tiles.filter((t) => !rackAt(g, t) && !g.map.base[String(t)]);
   const heap = loose.find((t) => tileVolume(g, t) > 0) ?? loose.find((t) => !objectAt(g, t)) ?? loose[0] ?? around;
   for (const item of items()) put(heap, item, left[item] ?? 0);
+}
+
+/** Is there room for this much somewhere on the machine, so that no tile takes more than it holds? */
+export function fits(g: Board, item: string, amount: number): boolean {
+  const { x, y, w, h } = g.d.box;
+  let left = amount;
+  for (let ty = y; ty < y + h; ty++) {
+    for (let t = ty * g.d.width + x; t < ty * g.d.width + x + w; t++) {
+      left -= room(g, { at: 'tile', id: t }, item);
+      if (left <= 0) return true;
+    }
+  }
+  return false;
+}
+
+/** Gives up a meal. A piece that is in the paws already is put down; one at a table stays there. */
+export function leaveMeal(g: Battle, o: Otter): void {
+  if (o.meal && o.meal.from < 0) putDown(g, at(g, o), { [o.meal.item]: 1 }, { [o.meal.item]: o.meal.fresh });
+  o.meal = null;
 }
 
 export function addAll(to: Goods, goods: Goods): void {
@@ -226,28 +312,46 @@ export function takeFrom(g: Battle, tile: TileIndex, item: string, amount: numbe
   const stock = g.b.stock[key];
   if (!stock) return;
   change(stock, item, -amount);
+  const fresh = g.b.fresh[key];
+  if (fresh && !stock[item]) delete fresh[item];
+  if (fresh && Object.keys(fresh).length === 0) delete g.b.fresh[key];
   if (Object.keys(stock).length === 0) delete g.b.stock[key];
 }
 
 /** Everything of an item on the machine, wherever it is. */
-export function total(b: { stock: Record<string, Goods>; objects: DeckObject[]; jobs: Job[]; otters: { carry: { item: string; amount: number } | null }[] }, item: string): number {
+export function total(b: BattleState, item: string): number {
   let sum = 0;
   for (const key of Object.keys(b.stock)) sum += amountOf(b.stock[key], item);
   for (const o of b.objects) sum += amountOf(o.holds, item);
   for (const j of b.jobs) sum += amountOf(j.got, item);
-  for (const o of b.otters) if (o.carry?.item === item) sum += o.carry.amount;
+  for (const o of b.otters) {
+    if (o.carry?.item === item) sum += o.carry.amount;
+    if (o.meal && o.meal.from < 0 && o.meal.item === item) sum++;
+  }
   return sum;
 }
 
-/** Racks touching each other, starting from one of them: they are set together. */
-export function rackGroup(g: Board, tile: TileIndex): DeckObject[] {
+/** Why goods find no rack: `none` takes them, or all that do are `full`, mostly of `filler`. null = there is room. */
+export function rackLack(g: Board, item: string): { why: 'none' | 'full'; filler: string } | null {
+  const racks = g.b.objects.filter((o) => rackAt(g, o.tile) && o.accepts.includes(item));
+  if (racks.length === 0) return { why: 'none', filler: '' };
+  if (racks.some((o) => room(g, { at: 'tile', id: o.tile }, item) >= 1)) return null;
+  const volume = (x: string): number => racks.reduce((sum, o) => sum + amountOf(g.b.stock[String(o.tile)], x), 0) * (g.cfg.items[x]?.volume ?? 0);
+  return { why: 'full', filler: Object.keys(g.cfg.items).reduce((best, x) => (volume(x) > volume(best) ? x : best)) };
+}
+
+/**
+ * Racks touching each other, through chains, starting from one of them: they are opened as one block. `alike` = only
+ * those of the same kind, which are set together.
+ */
+export function rackGroup(g: Board, tile: TileIndex, alike = false): DeckObject[] {
   const out: DeckObject[] = [];
   const start = rackAt(g, tile);
   if (start) out.push(start);
   for (const o of out) {
     for (const by of [1, -1, g.d.width, -g.d.width]) {
       const next = rackAt(g, o.tile + by);
-      if (next && !out.includes(next)) out.push(next);
+      if (next && (!alike || next.def === o.def) && !out.includes(next)) out.push(next);
     }
   }
   return out;

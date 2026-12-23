@@ -12,9 +12,9 @@
   <header id="bar">
     <div class="read"><b id="day"></b><b id="clock"></b><span class="label" id="skyName"></span></div>
     <div class="read" id="goods"></div>
+    <div class="read" id="foods"></div>
     <div class="read" data-ask="signal"><span class="label" data-t="bar.signal"></span><b id="signal"></b></div>
-    <div class="read" id="powerBox" data-ask="power"><span class="label" id="powerName"></span><b id="power"></b></div>
-    <div class="read" id="firingBox" hidden><span class="label" data-t="bar.turretsOn"></span><b id="turretsOn"></b></div>
+    <div class="read" id="powerBox" data-ask="power"><span class="label" data-t="bar.power"></span><b id="power"></b></div>
     <div class="gap"></div>
     <div class="keys" id="speeds">
       <button id="pause"></button>
@@ -31,10 +31,12 @@
     <div id="say" aria-live="polite"></div>
   </div>
   <div id="eraBox" class="panel" hidden></div>
-  <aside id="left"><div id="crew"></div><div id="guide" class="panel" hidden></div></aside>
+  <aside id="left"><div id="crew"></div><div id="windows"><button id="openTable" data-t="table.open"></button><button id="openLog" data-t="log.open"></button></div><div id="chips"></div><div id="guide" class="panel" hidden></div></aside>
   <div id="info" class="panel" hidden></div>
+  <div id="raidResult" class="panel" hidden></div>
+  <div id="table" class="panel" hidden></div>
   <div id="menu" class="panel" hidden>
-    <div class="row"><button id="saveNow" data-t="menu.saveNow"></button><button id="toTitle" data-t="menu.title"></button></div>
+    <div class="row"><button id="saveNow" data-t="menu.saveNow"></button><button id="openLoads" data-t="menu.load"></button><button id="toTitle" data-t="menu.title"></button></div>
     <p data-t="menu.saveAbout"></p>
     <hr>
     <button class="check" id="mute"><i></i><span data-t="menu.mute"></span></button>
@@ -64,7 +66,7 @@
   <div id="right">
     <button id="drive"><b id="driveName"></b><span id="driveHint"></span></button>
     <div id="fuel" class="panel" data-ask="fuel"><span class="label" data-t="fuel.store"></span><b id="storeText"></b><div class="track"><u id="storeBar"></u></div><button id="fillUp"></button></div>
-    <button id="lever">
+    <button id="lever" data-ask="lever">
       <span class="slot"><span class="handle"><i></i></span></span>
       <span class="lamp"></span>
       <span class="name" data-t="lever.name"></span>
@@ -78,17 +80,24 @@
   <div class="panel">
     <h1 data-t="app.title"></h1>
     <h2 data-t="app.stage"></h2>
-    <ol><li data-t="intro.1"></li><li data-t="intro.2"></li><li data-t="intro.3"></li><li data-t="intro.4"></li></ol>
+    <ol><li data-t="intro.1"></li><li data-t="intro.2"></li><li data-t="intro.3"></li><li data-t="intro.4"></li><li data-t="intro.5"></li></ol>
     <p data-t="intro.keys"></p>
     <div class="starts">
       <button id="goOn" class="go" hidden><b data-t="intro.goOn"></b><span id="goOnAbout"></span></button>
       <button id="start" class="go"><b data-t="intro.beginning"></b><span data-t="intro.beginningAbout"></span></button>
       <button id="startLast"><b data-t="intro.lastDay"></b><span data-t="intro.lastDayAbout"></span></button>
     </div>
-    <div class="row small"><button id="introLanguage" data-t="bar.language"></button></div>
+    <div class="row small"><button id="introLoads" data-t="menu.load"></button><button id="introLanguage" data-t="bar.language"></button></div>
   </div>
 </div>
 <div id="result" class="cover" hidden><div class="panel"></div></div>
+<div id="loads" class="cover" hidden>
+  <div class="panel">
+    <h1 data-t="loads.title"></h1>
+    <div id="loadList"></div>
+    <div class="row"><button id="loadsBack" data-t="fresh.no"></button></div>
+  </div>
+</div>
 <div id="fresh" class="cover" hidden>
   <div class="panel">
     <h1 data-t="fresh.title"></h1>

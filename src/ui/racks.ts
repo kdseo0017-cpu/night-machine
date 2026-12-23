@@ -5,7 +5,7 @@
  */
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
-import type { DeckObject, Goods, Otter } from '../sim/battle/types';
+import type { DeckObject, Otter } from '../sim/battle/types';
 
 /** Seconds that a lid takes to open and to shut, and until the next one of a group follows; and how long it stays open after the last otter [director: about half a second]. The rest is [Claude, for testing]. */
 export const LID = { opens: 0.75, shuts: 0.5, next: 0.07, hold: 0.5 };
@@ -42,8 +42,6 @@ function reachesInto({ d }: Board, o: Otter): number {
   return at === 'tile' && near ? (d.objectOn[id] ?? -1) : -1;
 }
 
-const amount = (goods: Goods | undefined): number => Object.values(goods ?? {}).reduce((sum, n) => sum + n, 0);
-
 export interface Lid {
   /** 0 = shut, 1 = open. */
   open: number;
@@ -53,18 +51,17 @@ export interface Lid {
   asked: boolean;
   wait: number;
   steps: number;
-  /** An otter uses it, or did just now; seconds since the last one; what lay in it then. */
+  /** An otter uses it, or did just now; seconds since the last one. */
   busy: boolean;
   since: number;
-  holds: number;
 }
-const SHUT: Readonly<Lid> = { open: 0, opened: -1, asked: false, wait: 0, steps: 0, busy: false, since: 0, holds: 0 };
+const SHUT: Readonly<Lid> = { open: 0, opened: -1, asked: false, wait: 0, steps: 0, busy: false, since: 0 };
 
 export class Lids {
   /** Id of the rack that the player has clicked, or -1. */
   clicked = -1;
-  /** Goods have changed hands since the last update. */
-  moved = false;
+  /** The tiles where goods have changed hands since the last update. */
+  readonly moved = new Set<number>();
   private lids = new Map<number, Lid>();
 
   of(id: number): Readonly<Lid> {
@@ -79,8 +76,7 @@ export class Lids {
     const lids = new Map<number, Lid>();
     for (const o of b.objects) {
       if (!isRack(board, o)) continue;
-      const holds = amount(b.stock[String(o.tile)]);
-      const lid = this.lids.get(o.id) ?? { ...SHUT, holds };
+      const lid = this.lids.get(o.id) ?? { ...SHUT };
       lids.set(o.id, lid);
       const asked = group.has(o.id);
       if (asked !== lid.asked) {
@@ -88,11 +84,10 @@ export class Lids {
         lid.steps = group.get(o.id) ?? lid.steps;
         lid.wait = lid.steps * LID.next;
       } else lid.wait = Math.max(0, lid.wait - real);
-      if (used.has(o.id) || (this.moved && holds !== lid.holds)) {
+      if (used.has(o.id) || this.moved.has(o.tile)) {
         lid.busy = true;
         lid.since = 0;
       } else lid.since += real;
-      lid.holds = holds;
       // For an otter it opens all the way before it shuts, and stays open while one follows the other.
       if (lid.busy && lid.open === 1 && lid.since >= LID.hold) lid.busy = false;
       const up = lid.busy || (lid.wait > 0 ? !lid.asked : lid.asked);
@@ -101,13 +96,13 @@ export class Lids {
       lid.open = up ? Math.min(1, lid.open + real / LID.opens) : Math.max(0, lid.open - real / LID.shuts);
     }
     this.lids = lids;
-    this.moved = false;
+    this.moved.clear();
   }
 
   /** Another world, or another moment of it. */
   settle(): void {
     this.lids.clear();
     this.clicked = -1;
-    this.moved = false;
+    this.moved.clear();
   }
 }

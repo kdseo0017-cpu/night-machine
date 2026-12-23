@@ -1,0 +1,378 @@
+/**
+ * What an otter does next. This is the one list of who comes first (docs/design/work-goods-building.md, 13.8), and no
+ * rule outside this file and ./care.ts takes an otter off what it is doing:
+ *
+ *   1 down                      6 carry, feed (./care.ts)       11 giving the gear back
+ *   2 called to fight           7 critical meal                 12 ordinary meal
+ *   3 an order of the player    8 forced sleep                  13 ordinary sleep, rest cure
+ *   5 urgent fuel               9 warning meal                  14 the table (./work.ts)
+ *                              10 an order by hand, then outer walls in a raid
+ *
+ * Fuel and care choose one otter for each case; whoever is not chosen goes on down the list.
+ */
+import type { TileIndex } from '../map/types';
+import { at, type Battle, type Board } from './battle';
+import { calendarTick, dayTicks, onVigil, skyAt, takesWork } from './calendar';
+import { assignCare, callIn, endCare, findBed, fuelTrip, isCalled } from './care';
+import { eachDeckTile, objectDef } from './derive';
+import { fuelAtHand, fuelUrgent } from './devices';
+import { chooseFood, mealDue } from './food';
+import { amountOf, haulStands, leaveMeal } from './goods';
+import { leaveWork, onHull } from './jobs';
+import { dutyNow, wake } from './needs';
+import { homeSpot, isOutside } from './outside';
+import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
+import { jobTiles, otterFloor } from './placement';
+import type { Otter } from './types';
+import { canGoOut, claimed, closingTiles, nearest, offLimits } from './ways';
+import { findErrand, findFuelTrip, findHoleWork, findWallWork, findWork, stow, takeTrip } from './work';
+
+/** Ordinary sleep is off and all work goes on. */
+export function keepsAwake(g: Battle): boolean {
+  return onVigil(g.config, g.b, g.ctx.world.clock);
+}
+
+/** May it take work from the table at this hour? */
+export function mayWork(g: Battle, o: Otter): boolean {
+  return takesWork(g.config, g.b, g.ctx.world.clock, o);
+}
+
+/** Has it work, or a load that has to go somewhere? */
+export function hasWork(o: Otter): boolean {
+  return o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.dig !== null || o.haul !== null || o.carry !== null;
+}
+
+/** What the ordinary needs wait for: a load in its paws, and a dish that has been begun. */
+function isProtected(g: Board, o: Otter): boolean {
+  if (o.carry) return true;
+  const device = g.d.objects.get(o.device);
+  const recipes = device && objectDef(g.cfg, device).device?.recipes;
+  if (!device || !recipes) return false;
+  return device.progress > 0 || Object.values(recipes).some((r) => amountOf(device.holds, r.item) > 0);
+}
+
+/** Leaves whatever it was after, for something that comes before it. What it carries falls at its feet, but not outside. */
+function drop(g: Battle, o: Otter): void {
+  leaveWork(g, o);
+  putDownLoad(g, o);
+  leaveMeal(g, o);
+  o.bed = -1;
+  o.post = -1;
+}
+
+// ------------------------------------------------------------------------------------------------
+// The lines. Each one says whether the otter is busy with it now, starting it if need be.
+// ------------------------------------------------------------------------------------------------
+
+function toTable(g: Battle, o: Otter): boolean {
+  if (!mealDue(g, o)) return false;
+  const food = chooseFood(g, o, o);
+  if (!food) return false;
+  if (o.asleep) {
+    const { forced } = o;
+    wake(g, o, true);
+    // After the meal it goes back to bed, whatever the hour (docs/design/otters-day.md, 5.9).
+    if (forced) o.forced = o.sleepCut = true;
+  }
+  drop(g, o);
+  o.meal = { eater: o.id, item: food.item, from: food.from, left: 0, fresh: 1 };
+  o.post = food.spot;
+  return true;
+}
+
+const criticalMeal = (g: Battle, o: Otter): boolean => {
+  const { hunger, malnutrition } = g.cfg.day;
+  return (o.hunger === 0 || (o.malnutrition >= malnutrition.critical && o.hunger < hunger.low)) && toTable(g, o);
+};
+
+const forcedSleep = (g: Battle, o: Otter): boolean => (o.wornOut || (o.rest === 0 && o.activity !== 'overwork')) && toBed(g, o, true);
+
+const warningMeal = (g: Battle, o: Otter): boolean => o.hunger < g.cfg.day.hunger.low && toTable(g, o);
+
+/** What the player has told it to do first [director 2026-12-23]. Ordinary hunger, sleep and free time wait for it. */
+const errand = (g: Battle, o: Otter): boolean => {
+  const to = o.errand;
+  if (!to || o.outfit !== 'work') return false;
+  const coming = (x: Otter): boolean => to.at === 'job' && x.haul?.to.at === 'job' && x.haul.to.id === to.id;
+  if (coming(o) || (to.at === 'job' ? o.job : o.device) === to.id) return true;
+  const take = findErrand(g, o, to);
+  if (take) {
+    drop(g, o);
+    take();
+    return true;
+  }
+  // Somebody else is on the way with the last of what it needs.
+  if (g.b.otters.some(coming)) {
+    if (hasWork(o)) drop(g, o);
+    return true;
+  }
+  o.errand = null;
+  return false;
+};
+
+const outerWalls = (g: Battle, o: Otter): boolean => {
+  if (!g.b.raid || g.b.leverDown || o.outfit !== 'work' || o.activity === 'cure' || o.marks.construction === 'never') return false;
+  const job = g.b.jobs.find((j) => j.id === (o.job >= 0 ? o.job : o.haul?.to.at === 'job' ? o.haul.to.id : -1));
+  if (job && onHull(g, job)) return true;
+  const take = findWallWork(g, o);
+  if (!take) return false;
+  drop(g, o);
+  take();
+  return true;
+};
+
+const gearBack = (g: Battle, o: Otter): boolean => {
+  if (o.outfit !== 'gear') return false;
+  if (o.post >= 0) return true;
+  const spot = o.activity === 'cure' ? -1 : pickSwapSpot(g, o);
+  drop(g, o);
+  if (spot < 0) startSwap(g, o);
+  else o.post = spot;
+  return true;
+};
+
+const ordinaryMeal = (g: Battle, o: Otter): boolean => toTable(g, o);
+
+/** Does its day send it to bed now? */
+function sleepy(g: Battle, o: Otter): boolean {
+  if (o.activity === 'cure') return true;
+  if (keepsAwake(g)) return false;
+  if (o.forced && o.sleepCut) return true;
+  const { rest } = g.cfg.day;
+  const duty = dutyNow(g, o);
+  if (o.activity === 'overwork') return duty === 'sleep';
+  if (duty === 'work') return false;
+  return o.rest <= rest.tired || (duty === 'sleep' && (o.rest < rest.bedtimeBelow || o.sleepCut));
+}
+
+const ordinarySleep = (g: Battle, o: Otter): boolean => sleepy(g, o) && toBed(g, o, o.forced && o.sleepCut);
+
+/** To bed, or down on the floor where it stands when there is none. */
+function toBed(g: Battle, o: Otter, forced: boolean): boolean {
+  if (o.bed >= 0) return true;
+  drop(g, o);
+  o.forced = forced;
+  if (o.outfit === 'gear') {
+    startSwap(g, o);
+    return true;
+  }
+  const found = findBed(g, o, o.activity === 'cure');
+  if (found) {
+    o.bed = found.bed.id;
+    return true;
+  }
+  const spot = floorSpot(g, o);
+  if (spot < 0 && isOutside(g, o)) return false;
+  if (spot < 0 || spot === at(g, o)) lieDown(g, o);
+  else o.post = spot;
+  return true;
+}
+
+/** Bare floor to lie on: here, or as near as can be. */
+function floorSpot(g: Battle, o: Otter): TileIndex {
+  const others = claimed(g, o);
+  const closing = closingTiles(g);
+  const good = (t: TileIndex): boolean => {
+    const under = g.d.objects.get(g.d.objectOn[t] as number);
+    return otterFloor(g, t, 'auto') && !g.map.base[String(t)] && !others.has(t) && !closing.has(t) && !offLimits(g, t) && !(under && objectDef(g.cfg, under).bed);
+  };
+  if (good(at(g, o))) return at(g, o);
+  return nearest(g, o, tilesWhere(g, good));
+}
+
+const theTable = (g: Battle, o: Otter): boolean => {
+  if (o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.dig || o.haul) return true;
+  if (o.carry && !stow(g, o)) putDownLoad(g, o);
+  if (o.haul) return true;
+  if (mayWork(g, o)) return findWork(g, o);
+  // Free time is free, but for a hole in the outer wall [director 2026-12-23].
+  if (dutyNow(g, o) !== 'free' || o.activity === 'cure') return false;
+  const take = findHoleWork(g, o);
+  take?.();
+  return take !== null;
+};
+
+// ------------------------------------------------------------------------------------------------
+// Outside
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * What brings an otter in before its load is full [director 2026-12-23]: nobody may be outside now, its day of work is
+ * over, it is hungry or tired, or the player has something else for it. The same as in the lines above, so that it does not go out
+ * again at once.
+ */
+function comesIn(g: Battle, o: Otter): boolean {
+  if (!canGoOut(g) || !mayWork(g, o) || o.errand || o.wornOut || (o.rest === 0 && o.activity !== 'overwork') || sleepy(g, o)) return true;
+  return mealDue(g, o) && chooseFood(g, o, o) !== null;
+}
+
+/** On its way in with a load: to where it is needed, to a rack, or else just behind the hull. */
+function bringIn(g: Battle, o: Otter): void {
+  if (o.haul || stow(g, o)) return;
+  o.post = homeSpot(g, o);
+}
+
+interface Line {
+  id: string;
+  /** Waits for a load in the paws and for a dish that has been begun. */
+  waits: boolean;
+  take(g: Battle, o: Otter): boolean;
+}
+
+/** Lines 7 to 14, from the top. Lines 1 to 6 are asked in `decide`, in every tick. */
+const LINES: readonly Line[] = [
+  { id: 'criticalMeal', waits: false, take: criticalMeal },
+  { id: 'forcedSleep', waits: false, take: forcedSleep },
+  { id: 'warningMeal', waits: false, take: warningMeal },
+  { id: 'errand', waits: false, take: errand },
+  { id: 'outerWalls', waits: false, take: outerWalls },
+  { id: 'gearBack', waits: true, take: gearBack },
+  { id: 'ordinaryMeal', waits: true, take: ordinaryMeal },
+  { id: 'ordinarySleep', waits: true, take: ordinarySleep },
+  { id: 'theTable', waits: false, take: theTable },
+];
+
+/** Settles what an otter that stands on a tile does with this tick. */
+export function decide(g: Battle, o: Otter): void {
+  if (o.asleep) return stirs(g, o);
+  // An alarm: whoever is on the way out to one that is down turns round. One that is carried comes in with its helper.
+  if (o.care && !o.care.holding && g.b.raid && (isOutside(g, o) || g.b.otters.some((x) => x.id === o.care?.patient && isOutside(g, x)))) endCare(g, o);
+  // Line 2: one that carries a patient lays it down first; feeding is broken off.
+  if (isCalled(g, o)) {
+    if (o.care?.kind === 'feed') endCare(g, o);
+    return;
+  }
+  if (o.swapping > 0 || o.order >= 0) return;
+  if (o.haul && !haulStands(g, o.haul)) {
+    leaveWork(g, o);
+    o.lookAt = g.tick;
+  }
+  // In a raid whoever is on the open part goes inside [10.9].
+  const bed = g.d.objects.get(o.bed);
+  if (!o.care && !fuelTrip(g, o) && ((o.post >= 0 && offLimits(g, o.post)) || (bed && offLimits(g, bed.tile)))) {
+    drop(g, o);
+    o.lookAt = g.tick;
+  }
+  // A trip for fuel, care and a meal are never cut by a need.
+  if (o.care || o.meal || fuelTrip(g, o)) return;
+  if (g.tick < o.lookAt) return;
+  o.lookAt = g.tick + g.cfg.otter.thinkTicks;
+  // What the player's plans will close is no place to go on working at; to pick up or put down there takes only a moment.
+  if (o.post >= 0 && !o.haul && (o.job >= 0 || o.device >= 0) && closingTiles(g).has(o.post)) leaveWork(g, o);
+  if (o.dig && comesIn(g, o)) leaveWork(g, o);
+  // A load from outside is brought in before anything else.
+  if (o.carry && !o.dig && isOutside(g, o)) return bringIn(g, o);
+  if (!hasWork(o)) {
+    assignFuel(g);
+    if (!o.haul) assignCare(g);
+    if (o.haul || o.care) return;
+  }
+  const safe = isProtected(g, o);
+  for (const line of LINES) if (!(line.waits && safe) && line.take(g, o)) return;
+  if (o.post < 0) o.post = stepAside(g, o);
+}
+
+/** What gets a sleeper up. The alarm, the lever, orders and trips for fuel do it by themselves. */
+function stirs(g: Battle, o: Otter): void {
+  if (g.tick < o.lookAt) return;
+  o.lookAt = g.tick + g.cfg.otter.thinkTicks;
+  if (offLimits(g, at(g, o))) return wake(g, o, true);
+  const cure = o.activity === 'cure';
+  if (criticalMeal(g, o) || (cure && ordinaryMeal(g, o))) return;
+  if (cure) return;
+  const { overwork, exhaustion } = g.cfg.day;
+  const over = dutyNow(g, o) !== 'sleep';
+  const vigil = keepsAwake(g);
+  if (vigil && !o.forced) return wake(g, o, true);
+  if (o.activity === 'overwork') {
+    if ((over || vigil) && o.rest >= overwork.upRest && o.exhaustion < exhaustion.restedBelow) wake(g, o, false);
+  } else if (o.rest === 100 && (over || vigil)) wake(g, o, false);
+}
+
+/** An idle otter in the way of a job makes room, and nobody stays on the open part in a raid or on the edge of a bed. */
+function stepAside(g: Battle, o: Otter): TileIndex {
+  const busy = new Set(g.b.jobs.filter((j) => j.layer !== 'deck').flatMap((j) => jobTiles(g, j)));
+  const here = at(g, o);
+  // Two that have nothing to do do not stand inside each other (docs/design/work-goods-building.md, 12.6).
+  const shared = g.b.otters.some((x) => x !== o && !x.down && x.cost === 0 && at(g, x) === here && (x.asleep || x.id < o.id));
+  if (!shared && !busy.has(here) && otterFloor(g, here, 'ordered') && !offLimits(g, here)) return -1;
+  const others = claimed(g, o);
+  return nearest(g, o, tilesWhere(g, (t) => g.d.outer[t] !== 1 && otterFloor(g, t, 'auto') && !busy.has(t) && !others.has(t) && !offLimits(g, t)));
+}
+
+function tilesWhere(g: Battle, good: (t: TileIndex) => boolean): TileIndex[] {
+  const out: TileIndex[] = [];
+  eachDeckTile(g.d, (t) => {
+    if (good(t)) out.push(t);
+  });
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Line 5: urgent fuel
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * Fuel is about to run out, or the player wants the store full: one otter after the other is sent, the nearest of the
+ * first group that has anybody (3.5). Nobody is woken unless nobody else can go and the machine needs it (3.6).
+ */
+export function assignFuel(g: Battle): void {
+  const { b, cfg } = g;
+  if (g.ctx.state.combat || !fuelUrgent(g)) return;
+  const able = b.otters.filter((o) => !o.down && !isCalled(g, o) && o.order < 0 && o.swapping === 0 && !fuelTrip(g, o));
+  // One on rest cure is as good as asleep, even on its way to a meal (docs/design/body-rooms-care.md, 7.3).
+  const resting = (o: Otter): boolean => o.asleep || o.activity === 'cure';
+  const awake = able.filter((o) => !resting(o) && !o.care);
+  const eats = (o: Otter): boolean => o.meal !== null && o.meal.left > 0;
+  const tied = (o: Otter): boolean => o.carry !== null || eats(o) || isProtected(g, o);
+  const never = (o: Otter): boolean => o.marks.hauling === 'never';
+  const spent = (o: Otter): boolean => o.hunger === 0 || o.rest === 0 || o.errand !== null;
+  /** Sends the one with the shortest way to fuel. True when the group has anybody who can go, now or in a moment. */
+  const send = (group: readonly Otter[]): boolean => {
+    let best: { o: Otter; trip: NonNullable<ReturnType<typeof findFuelTrip>> } | null = null;
+    let waits = false;
+    for (const o of group) {
+      const trip = findFuelTrip(g, o);
+      if (!trip) continue;
+      if (tied(o)) waits = true;
+      else if (!best || trip.spot.cost < best.trip.spot.cost) best = { o, trip };
+    }
+    if (!best) {
+      // Those that dig come in for it.
+      if (waits && fuelAtHand(g)) for (const o of group) if (o.dig) callIn(g, o);
+      return waits;
+    }
+    const { o, trip } = best;
+    if (o.asleep) wake(g, o, true);
+    drop(g, o);
+    takeTrip(o, trip);
+    // One that was released but still wears its gear takes it off where it stands.
+    if (o.outfit === 'gear') startSwap(g, o);
+    return true;
+  };
+  for (const tired of [false, true]) {
+    const group = awake.filter((o) => spent(o) === tired);
+    if (send(group.filter((o) => !never(o) && !tied(o))) || send(group.filter((o) => !never(o) && tied(o))) || send(group.filter(never))) return;
+  }
+  const store = amountOf(b.objects.find((x) => objectDef(cfg, x).fuelStore)?.holds, cfg.fuel.item);
+  // The dark is about to take the machine: even one that carries a patient lays it down.
+  if (b.era.grace >= 0 && store === 0) {
+    const helper = able.find((o) => o.care && !o.asleep && findFuelTrip(g, o));
+    if (helper) {
+      endCare(g, helper);
+      if (send([helper])) return;
+    }
+  }
+  const soon = skyAt(g.config, calendarTick(b, g.ctx.world.clock)).toDark <= dayTicks(g.config);
+  if (!(b.fuel.ordered || b.travel.phase === 'moving' || soon) || b.otters.some((o) => fuelTrip(g, o))) return;
+  const last = (o: Otter): number => (o.forced || o.wornOut || o.activity === 'cure' ? 1 : 0);
+  for (const o of able.filter((x) => resting(x) && !x.care).sort((p, q) => last(p) - last(q) || q.rest - p.rest)) if (send([o])) return;
+}
+
+/** Lines 5 and 6 look around as often as an otter does. */
+export function assignHelp(g: Battle): void {
+  if (g.tick % g.cfg.otter.thinkTicks !== 0) return;
+  assignFuel(g);
+  assignCare(g);
+}
+

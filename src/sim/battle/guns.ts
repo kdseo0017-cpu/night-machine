@@ -8,11 +8,12 @@ import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
 import { at, record, standingOtters, ticks, type Battle, type Board } from './battle';
-import { eyes, seen } from './derive';
+import { eyes, modulesOf, seen } from './derive';
 import { removeMonster } from './monsters';
 import { onGround } from './travel';
 import { givePower, readPower, turretDraw, type PowerClaim } from './power';
-import type { Monster, Otter } from './types';
+import { moodStep, remember, shareMood } from './needs';
+import type { Monster, Otter, RaidRecord } from './types';
 
 function squared(ax: number, ay: number, bx: number, by: number): number {
   return (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
@@ -26,6 +27,18 @@ function hurtMonster(g: Battle, m: Monster, damage: number, weapon: string): voi
   if (r) r.kills[weapon] = (r.kills[weapon] ?? 0) + 1;
   g.ctx.emit({ type: 'monster.died', id: m.id, x: m.x, y: m.y, weapon });
   removeMonster(g, m);
+  if (r && g.b.raid && g.b.monsters.length > 0) cheer(g, r);
+}
+
+/** Everybody is glad each time another share of the raid is dead, whoever killed. The last kill belongs to the victory. */
+function cheer(g: Battle, r: RaidRecord): void {
+  const { killShare, killMost, memories } = g.cfg.day.mood;
+  const dead = Object.values(r.kills).reduce((sum, n) => sum + n, 0);
+  const parts = (n: number): number => Math.min(killMost, Math.floor(n / (killShare * r.count) + 1e-9));
+  const more = parts(dead) - parts(dead - 1);
+  if (more <= 0) return;
+  shareMood(g, more * (memories.kills?.mood ?? 0));
+  for (const o of g.b.otters) for (let i = 0; i < more; i++) remember(g, o, 'kills', true, killMost);
 }
 
 /** The nearest monster in range that is seen from one of the given tiles; range counts from (x, y). */
@@ -42,10 +55,10 @@ function nearestTarget(g: Battle, x: number, y: number, weapon: WeaponDef, from:
   return best;
 }
 
-function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster): void {
+function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster, better = 0): void {
   // From the running machine, what does not move along with it is hit less often [director].
   const slips = g.b.travel.phase === 'moving' && onGround(g, target);
-  const hit = g.ctx.rng('combat').chance(weapon.hitChance * (slips ? g.cfg.otter.movingHitShare : 1));
+  const hit = g.ctx.rng('combat').chance(Math.min(1, Math.max(0, (weapon.hitChance + better) * (slips ? g.cfg.otter.movingHitShare : 1))));
   g.ctx.emit({ type: 'shot', weapon: id, shooter, fromX: x, fromY: y, target: target.id, x: target.x, y: target.y, hit });
   if (hit) hurtMonster(g, target, weapon.damage, id);
 }
@@ -83,8 +96,8 @@ function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, targets: r
   const hits = new Map<TileIndex, number>();
   for (const m of targets) around(m, (_x, _y, tile) => hits.set(tile, (hits.get(tile) ?? 0) + 1));
   // Doubled coordinates of the middle, so that it stays a whole number for any deck size.
-  const midX = 2 * g.b.deck.x + g.b.deck.size - 1;
-  const midY = 2 * g.b.deck.y + g.b.deck.size - 1;
+  const midX = 2 * g.d.box.x + g.d.box.w - 1;
+  const midY = 2 * g.d.box.y + g.d.box.h - 1;
   let best: { x: number; y: number; hits: number; middle: number; tile: TileIndex } | null = null;
   for (const m of near) {
     around(m, (cx, cy, tile) => {
@@ -111,12 +124,17 @@ export function landShells(g: Battle): void {
   }
 }
 
-/** Squared distance in whole tiles from a tile to the outer walls; 0 on them and inside. */
+/** Squared distance in whole tiles from a tile to the hull; 0 on it and inside. */
 function toWalls(g: Board, x: number, y: number): number {
-  const { deck } = g.b;
-  const dx = Math.max(deck.x - x, 0, x - (deck.x + deck.size - 1));
-  const dy = Math.max(deck.y - y, 0, y - (deck.y + deck.size - 1));
-  return dx * dx + dy * dy;
+  const { size } = g.b.deck;
+  let best = Number.POSITIVE_INFINITY;
+  for (const m of modulesOf(g.b)) {
+    if (!m.closed) continue;
+    const dx = Math.max(m.x - x, 0, x - (m.x + size - 1));
+    const dy = Math.max(m.y - y, 0, y - (m.y + size - 1));
+    best = Math.min(best, dx * dx + dy * dy);
+  }
+  return best;
 }
 
 /**
@@ -200,6 +218,7 @@ export function fireOtterGun(g: Battle, o: Otter): void {
   if (!weapon || g.b.monsters.length === 0) return;
   const target = nearestTarget(g, o.x, o.y, weapon, otterEyes(g, o));
   if (!target) return;
-  o.reload = ticks(g.config, weapon.shotSeconds);
-  fireLine(g, id, weapon, o.id, o.x, o.y, target);
+  const { fireRate, hit } = moodStep(g, o);
+  o.reload = Math.max(1, ticks(g.config, weapon.shotSeconds / fireRate));
+  fireLine(g, id, weapon, o.id, o.x, o.y, target, hit);
 }

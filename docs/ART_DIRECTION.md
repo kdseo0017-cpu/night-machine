@@ -1,10 +1,13 @@
-# Art direction (v0.3, 2026-12-22)
+# Art direction (v0.6, 2026-12-23)
 
 The top-level visual grammar of Night Machine. Look-dev briefs and all later art work follow it.
 
 - The director wrote the draft with an outside assistant. v0.1 is that draft in English, with the director's answers of 2026-12-20 and Claude's edits. Claude's edits are marked *[Claude's edit]*; values Claude set for testing are marked *[Claude, for testing]*.
 - v0.2 (2026-12-21) adds the director's answers after look-dev round 4: traces of life on the start terrain, room light strips, dim emergency light, the basic monster's look and corner track pods. The matching entry in `docs/DECISIONS.md` is "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".
 - v0.3 (2026-12-22) turns the start terrain brown with a cracked relief and stops outside smoke and dust at the base. The matching entry in `docs/DECISIONS.md` is "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".
+- v0.4 (2026-12-23) adds section 8, the director's eye, and loosens the dim emergency light. The matching entry in `docs/DECISIONS.md` is "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".
+- v0.5 (2026-12-23) adds points 9 to 11 to section 8: the colours inside the base, one colour for things of one kind, and every object chosen by the director. The matching entry in `docs/DECISIONS.md` is "2026-12-23 (addendum 13) — the colours of the base, every object chosen by the director".
+- v0.6 (2026-12-23) adds to section 8 what the director has said about single objects. The matching entry in `docs/DECISIONS.md` is "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".
 - Game rules are decided in `docs/DECISIONS.md`. This document decides how things look. Where the two disagree, the rules win and this document is fixed.
 - *[Claude's reading]* This is the standard for look-dev and for the later art overhaul. The MVP game itself keeps minimal graphics ("2026-12-18 — concept" in `docs/DECISIONS.md`).
 - Reference pictures are in `docs/art/ref/` (section 7).
@@ -24,7 +27,7 @@ Every 3D object on screen belongs to one of two camps, without exception. Everyt
 
 **Detail size is shared; form and material are opposite** (director, 2026-12-20). Both camps are built from big, chunky units of detail, with no fine photo noise, so the screen reads as one diorama. But the hostile world must not drift into cute, smooth low-poly (as in Astroneer); its form and material turn the other way:
 
-- **Settler camp:** rounded bevels, clean fields of colour, moderate reflection, lively saturation.
+- **Settler camp:** rounded bevels, clean fields of colour, moderate reflection, lively saturation. *(Changed 2026-12-23: section 8 goes before this.)*
 - **Hostile world (waste and monsters):** sharply broken, angular bedrock and fracture faces, fully matte (very high roughness), deep shadow in the cracks, extremely low saturation.
 
 ### Settler camp (the whole base)
@@ -39,7 +42,7 @@ Every 3D object on screen belongs to one of two camps, without exception. Everyt
 - **Colour:** lively, clear colour fields: warm wood, vivid crop green, bedding colours, clean lab tiles, plus heavy but orderly steel, brass and the orange core.
 - **Role:** the one tidy, warm, man-made order to be protected in the dark and the hostile world.
 - **Corner track pods** (director, 2026-12-21): the machine moves on chunky track units at the corners of its outline, not on long side tracks. Each pod sits half hidden under a corner of the hull (director, 2026-12-21): about half a tile of thick bevelled track plates shows past the side, and a little past the front or back, rolling as the machine runs. There is no mount on the deck, so the corners stay clear for the wall turrets. The pods are heavy gunmetal, not yellow, about 3.4 tiles long and 1.5 wide (director, during look-dev round 5). While the machine anchors (5 s), hydraulic jacks at the corners press down and the hull lifts slightly *[Claude, for testing]*.
-- **Room light strips** (director, 2026-12-21): room light comes from a slim strip along the top inner edge of each room's walls, built in rather than placed. No lamp fixtures or bulbs are dotted over the rooms. The strip is warm in peacetime, dims with home power (3.4), and turns dim blue-grey when the lever goes down.
+- **Room light strips** (director, 2026-12-21): room light comes from a slim strip along the top inner edge of each room's walls, built in rather than placed. No lamp fixtures or bulbs are dotted over the rooms. The strip is warm in peacetime, dims with home power (3.4), and turns dim blue-grey when the lever goes down. *(Changed 2026-12-23: brighter and less blue-grey, see section 8.)*
 - Reference: chunky bevelled wall blocks with clear joints, crates with a deep X cut, hydroponic crops in clustered beads, round otters (`r3_wip_day_preview.webp`). *[Claude's edit: the draft pointed to "the first image"; that picture is now in the repository and described here in words.]*
 
 ### Hostile world (environment and monsters)
@@ -78,7 +81,7 @@ The main battleground of look-dev round 4 is relentless detail in everything to 
 ### 3.1 Edge catch on bevels and PBR response
 What makes simple polygons read as a high-end miniature rather than budget low-poly is the highlight caught on thick bevelled edges.
 
-- On outer wall blocks, turret barrels, tracks and metal furniture, the edges must catch a sharp specular rim that follows the light's direction and colour (searchlight white-yellow, explosion orange, emergency blue-grey). Design the roughness and metalness contrast precisely for this.
+- On outer wall blocks, turret barrels, tracks and metal furniture, the edges must catch a sharp specular rim that follows the light's direction and colour (searchlight white-yellow, explosion orange, emergency blue-grey). Design the roughness and metalness contrast precisely for this. *(Changed 2026-12-23: brighter and less blue-grey, see section 8.)*
 - Every object has contact shadow (ground AO) underneath so it never looks like it floats.
 
 ### 3.2 Dust, smoke and debris that react to light (lit VFX; no unlit shortcuts)
@@ -104,10 +107,10 @@ The dark era's headlights and the night raid's searchlights are not drawn as fla
 
 **Light era, night (raids): healthy pitch black** (director, 2026-12-20).
 - Outside: near-pure black. The parent planet's glow is almost invisible (start about `#010204`). The darkness is clean and physical, like a country night with no street lamps: no noise, no grain. Inside that clean dark, searchlights, muzzle flashes, explosion light and lit dust burst out at full sharpness. Monsters outside a light show only as their small glowing eyes and the dust they raise into the light. Reference: the outside of `r3_wip_night_contrast.png`.
-- Inside, when the lever goes down: the rooms change from warm light to cold blue-grey CIC emergency light, with the heart generator and the orange power lines burning. No black crush: a room on emergency light must still show its walls, its layout and its key furniture silhouettes. *[Claude's edit: in the reference picture the west rooms are pure black; that part is not the target.]*
-- **The emergency light is dim** (director, 2026-12-21): narrow blue-grey pools from the room light strips, about 6–8% of the day-peace room brightness on average (round 4 had an even 13%). Room centres fall dark; the heart and the orange power lines stand out like veins. The layout and key furniture stay readable where the pools reach. Seen alone, one frame must read as combat at once.
+- Inside, when the lever goes down: the rooms change from warm light to cold blue-grey CIC emergency light, with the heart generator and the orange power lines burning. No black crush: a room on emergency light must still show its walls, its layout and its key furniture silhouettes. *[Claude's edit: in the reference picture the west rooms are pure black; that part is not the target.]* *(Changed 2026-12-23: brighter and less blue-grey, see section 8.)* *(Section 8 goes before this line.)*
+- **The emergency light is dim** (director, 2026-12-21): narrow blue-grey pools from the room light strips, about 6–8% of the day-peace room brightness on average (round 4 had an even 13%). Room centres fall dark; the heart and the orange power lines stand out like veins. The layout and key furniture stay readable where the pools reach. Seen alone, one frame must read as combat at once. *(Changed 2026-12-23, director: the inside must not look dead in a fight; brighter and less blue-grey. The amount is open. See section 8.)*
 - The rooms change one by one, from the farthest toward the heart, over about 2 s *[Claude, for testing; recorded in `docs/DECISIONS.md`]*.
-- The drama: the complementary contrast of the cold steel CIC interior and the hot orange power lines, and the extreme light and shadow of the fight at the outer wall.
+- The drama: the complementary contrast of the cold steel CIC interior and the hot orange power lines, and the extreme light and shadow of the fight at the outer wall. *(Changed 2026-12-23: brighter and less blue-grey, see section 8.)* *(Section 8 goes before this line.)*
 
 **Dark era (running, domestic life): a darkness that is watched** (director, 2026-12-20).
 - The feel: the machine has entered the sphere of influence of something. Now and then, for an instant, a shallow gaze passes over it: a lower level of awareness than a gaze. It is not TV static or any noise filter.
@@ -160,7 +163,7 @@ Signs that show play information in the world, such as the placement preview (wa
 - **No mixed styles:** do not lay busy photo-real noise textures on the base's floors, outer walls or turrets and then set chunky furniture on top. The settler camp is clean, heavy chunky grammar from floor to turret.
 - **No cute smooth low-poly outside:** the waste and the monsters share the base's detail size, never its smooth roundness. *[Claude's edit, from the director's answer.]*
 - **No unlit dust or smoke:** 2D smoke or dust sprites that ignore light and float pale and alone in the dark are banned. With no light they are dark; with light they come alive.
-- **No black crush in night rooms:** even a room whose lights are off must show its layout and key furniture silhouettes under the cold blue-grey CIC emergency light.
+- **No black crush in night rooms:** even a room whose lights are off must show its layout and key furniture silhouettes under the cold blue-grey CIC emergency light. *(Changed 2026-12-23: brighter and less blue-grey, see section 8.)*
 - **No dead day or dead dark-era interior:** the day must not look dusk-dark, and the dark-era interior must not die grey like an abandoned warehouse.
 - **No noise at night, no TV static in the dark era:** the night is clean black; the dark era's strangeness is the passing sheen, not a noise filter. *[Claude's edit, from the director's answers.]*
 - **No 2D shortcuts:** no pre-drawn 2D pictures stuck on boards, and no shadows or light painted over in 2D.
@@ -175,3 +178,41 @@ All three are work-in-progress pictures from Fable's entry in look-dev round 3 (
 - `r3_wip_day_preview.webp`: peacetime with the placement preview. The chunky settler look: bevelled wall blocks with clear joints, crates with a deep X, clustered crops, round otters, the stepped white edge of the preview fading inward.
 - `r3_wip_night_contrast.png`: a night raid with the lever down. The director's favourite: the light and contrast this document asks for, and the night outside it wants (near-pure black, lit only by real lights). Its west rooms are blacker than allowed; rooms must stay readable under emergency light (3.4).
 - `r3_wip_night_dim.webp`: the same frame with more base light. Kept for comparison: the director preferred the high-contrast version.
+
+## 8. Restraint: the director's eye (2026-12-23)
+
+This section holds what the director has said about pictures of the game. It is the measure for every check of a picture. Where sections 1 to 3 ask for more light, detail or colour than this section allows, this section wins *[Claude's reading]*. The verdicts are in `docs/DECISIONS.md`, "2026-12-23 (addendum 11)".
+
+**Too much, in the director's words**
+1. **Colours that clash inside the base.** This is the first thing to look for. Many complementary colours side by side are unpleasant to look at, and more so on a small base where everything stands close together.
+2. **Strong light around the base** in the dark era.
+3. **A generator that shines strongly** on a small base (a little too much).
+
+**Too plain**
+4. **A base that looks dead in a fight:** dark and blue-grey all over. Even in a raid the inside stays alive.
+
+**Good, keep**
+5. The calm day of look-dev round 5: large, quiet floors, few things in each room, a neutral wall around them.
+   *[Claude's reading of why it is good; the director only said that it is.]*
+6. The blast of look-dev round 7: heavy, with black smoke. It may be large and loud, because it is short.
+7. The brown ground with its cracked relief.
+8. Smoke and dust from outside that stop at the base.
+
+**Decided from the pictures that followed (director, 2026-12-23)**
+9. The inside of the base uses the earlier colours at about half strength (scheme c).
+10. Things of exactly the same kind have the same colour. No six beds in six colours.
+11. The shape and colours of every object are chosen by the director, one object after the other. What an earlier model looks like is not a decision.
+
+**How to work with it** *[Claude, from the above]*
+- Before adding a colour to the base, take one away. The smaller the base, the fewer colours.
+- Strong colour is kept for what lives or needs attention: otters, crops, status lights, the core.
+- Headlights and searchlights read as two different lights. Nothing glows evenly around the hull.
+- When in doubt between more and less, choose less, but never so little that the inside of the base looks dead.
+- A check names what breaks a numbered point above. "It could have more" is not a finding, unless something cannot be seen that the player needs.
+
+### What the director has said about single objects
+- Things whose content will change with upgrades are closed: nothing of the gear is seen on the combat rack.
+- Things of one use look like one family: all grow racks share the stepped shelf; the freezer is the material rack in white, with power.
+- Beds were found too finished: less processed, as if made by hand in an apocalypse; RimWorld is the reference.
+- Known things from real life go before inventions: real generators for the generator, a road case and a bin with compartments for the racks.
+- The basic turret has one barrel and carries its searchlight on the other side.

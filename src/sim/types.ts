@@ -13,6 +13,7 @@
  */
 import type { BattleDerived } from './battle/derive';
 import type { BattleState, JobKind, MonsterRole, Travel } from './battle/types';
+import type { Activity, Column, Diet, Mark, Shift } from '../config';
 import type { BuildingLayer, MapDerived, MapState, TileIndex } from './map/types';
 
 export type DriveMode = 'stop' | 'cruise' | 'flank';
@@ -69,7 +70,7 @@ export type GameCommand =
   | { type: 'lever.set'; down: boolean }
   /**
    * Depart (fold the anchor, then drive) or anchor. Changing one's mind half way takes back only the time already
-   * spent. Rejects: unchanged, leverDown, noFuel.
+   * spent. With somebody outside the anchors wait for the last one to be aboard. Rejects: unchanged, leverDown, noFuel.
    */
   | { type: 'travel.set'; moving: boolean }
   /** Send an otter in combat gear, or about to put it on, to a deck tile; it holds that tile. Rejects: noOtter, otterDown, notArmed, notFloor, unreachable. */
@@ -79,29 +80,62 @@ export type GameCommand =
   /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */
   | { type: 'crew.stance'; stance: 'post' | 'inside' }
   /**
-   * Plan a building, a device, a rack or a firing step; otters carry what it costs to the site. Rejects: raidActive,
+   * Plan a building, a device, a rack or a firing step; otters carry what it costs to the site. Rejects:
    * unknownDef, notBuildable, notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay.
    */
-  | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean }
-  /** Move a turret to another wall, free of charge. Rejects: raidActive, noMount, wrecked, jobHere, and as build.place. */
+  | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean; /** One stroke of the mouse with the one before it. */ more?: boolean }
+  /** Move a turret to another wall, free of charge. Rejects: noMount, wrecked, jobHere, and as build.place. */
   | { type: 'mount.move'; from: TileIndex; to: TileIndex }
-  /** Move a piece of furniture, with what is in it. Rejects: raidActive, noObject, notMovable, jobHere, occupied, notDeck, sealsWay, noSwapSpot. */
+  /** Move a piece of furniture, with what is in it. Rejects: noObject, notMovable, jobHere, occupied, notDeck, sealsWay, noSwapSpot. */
   | { type: 'object.move'; object: number; tile: TileIndex; turned: boolean }
   /**
    * Demolish what is on top of the tile (turret, furniture, then inner wall or door), or clear its wreck.
-   * Rejects: raidActive, empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
+   * Rejects: empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
    */
   | { type: 'demolish.order'; tile: TileIndex }
   /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, repairOrdered, jobHere (another job). */
   | { type: 'repair.order'; tile: TileIndex }
-  /** Repair everything: wrecks, then partial damage. Rejects when there is nothing new to order: notDamaged, repairNoGoods (ordered wrecks wait for goods), allOrdered, jobHere. */
-  | { type: 'repair.all' }
+  /** Are wrecks raised again without an order? Off also calls off those nobody has begun with. Rejects: unchanged. */
+  | { type: 'rebuild.set'; on: boolean }
   /** Give up a job; what was brought to it is put down around it. Rejects: noJob, sealsWay. */
   | { type: 'job.cancel'; job: number }
+  /** Takes back the last batch of orders placed, as far as it is not finished. */
+  | { type: 'order.undo' }
   /** Choose what a device makes. Rejects: noObject, unknownItem, unchanged. */
   | { type: 'device.make'; object: number; item: string }
   /** A device that stops when there is enough of its product: how much is enough. Rejects: noObject, unchanged. */
   | { type: 'device.limit'; object: number; amount: number }
+  /**
+   * Keep this much of a product in stock, on the whole base; `noLimit` = without end. Raising it starts work at once.
+   * Rejects: unknownItem, unchanged.
+   */
+  | { type: 'target.set'; item: string; amount: number; noLimit: boolean }
+  /** Switch a device on or off. Rejects: noObject (also for what draws no power). */
+  | { type: 'device.power'; object: number; on: boolean }
+  /** One otter's mark in one column of the work table. Rejects: noOtter, unknownColumn, unknownMark. */
+  | { type: 'otter.mark'; otter: number; column: Column; mark: Mark }
+  /** Its settings, for one otter or (-1) for all. Rejects: noOtter, nothingToCure. */
+  | { type: 'otter.shift'; otter: number; shift: Shift }
+  | { type: 'otter.diet'; otter: number; diet: Diet }
+  | { type: 'otter.activity'; otter: number; activity: Activity }
+  /** Send an otter to help one that is down: it carries it to a bed, past doors and monsters. Rejects: noOtter, otterDown, notDown, noBed, unreachable. */
+  /** This otter does what is on the tile first: a plan, a repair, a stint at a machine. */
+  | { type: 'otter.do'; otter: number; tile: number }
+  | { type: 'otter.help'; otter: number; patient: number }
+  /** Mark tiles for a crop, those that can take it. Rejects: unknownDef, and as the first tile when none can: notDeck, occupied, edge. */
+  /** `more` = goes on with the stroke of the command before, so undo takes both back together. */
+  | { type: 'crop.mark'; tiles: TileIndex[]; def: string; more?: boolean }
+  /**
+   * Mark rocks and veins outside for digging, or take the marks off. Of many tiles those count that can be marked.
+   * Rejects: noRock, tooFar, unchanged, notAnchored (marking while the machine drives or is about to).
+   */
+  | { type: 'dig.mark'; tiles: TileIndex[]; on: boolean }
+  /** Give crop tiles up, with what grows on them. Rejects: noCrop. */
+  | { type: 'crop.clear'; tiles: TileIndex[] }
+  /** Raw crops wanted aboard; -1 = by the number of otters. Rejects: badAmount, unchanged. */
+  | { type: 'crop.limit'; amount: number }
+  /** Join a module whose top-left tile this is. Rejects: tier, notAnchored, noJoint, overlap, rock, occupied (one is being joined). */
+  | { type: 'module.place'; tile: TileIndex }
   /** Let a rack, and every rack touching it, take an item or not. Rejects: noRack, unknownItem. */
   | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean }
   /** Fill the generator's store now, before any other work, or stop doing so. Rejects: unchanged, storeFull. */
@@ -169,14 +203,32 @@ export type GameEventBody =
   /** A wall fell and opened a way in; `entered` of the `outside` monsters go for it. */
   | { type: 'breach'; tile: TileIndex; entered: number; outside: number }
   | { type: 'otter.struck'; otter: number; damage: number }
-  | { type: 'otter.down'; otter: number }
+  | { type: 'otter.down'; otter: number; cause: 'starved' | 'hurt' | 'collapsed' }
+  | { type: 'otter.up'; otter: number }
+  /** A word about one otter: very low mood, close to exhaustion, or hungry or tired in its own combat stance. */
+  | { type: 'otter.notice'; otter: number; about: 'mood' | 'overwork' | 'hungry' | 'tired' }
+  | { type: 'otter.ate'; otter: number; item: string }
+  /** It got up: in a bed or not, and the memory it took along ('' = none). */
+  | { type: 'otter.woke'; otter: number; memory: string }
+  | { type: 'food.spoiled'; item: string; amount: number }
+  /** Food will not last until the light. */
+  | { type: 'food.short'; dark: boolean }
+  | { type: 'crop.done'; tile: TileIndex; def: string; harvested: boolean }
+  /** A module was joined; hours of running on the fuel in the generator before and after. */
+  | { type: 'module.joined'; before: number; after: number }
+  /** Walls and doors have closed it. */
+  | { type: 'module.closed'; index: number }
   | { type: 'otter.geared'; otter: number; outfit: 'work' | 'gear' }
   | { type: 'job.done'; kind: JobKind; tile: TileIndex }
   /** A device finished a piece. */
   | { type: 'device.made'; object: number; item: string }
-  /** An otter picked up (`put` false) or put down goods. */
-  | { type: 'goods.moved'; otter: number; item: string; amount: number; put: boolean }
+  /** An otter picked up (`put` false) or put down goods. `tile` = the rack or floor tile, -1 for a tray, a store or a plan. */
+  | { type: 'goods.moved'; otter: number; item: string; amount: number; put: boolean; tile: TileIndex }
   | { type: 'travel.changed'; phase: Travel['phase'] }
+  /** Depart was pressed with somebody outside: everybody is called in, and the anchors wait; or that is over. */
+  | { type: 'travel.leaving'; on: boolean }
+  /** A rock or vein has been dug out. */
+  | { type: 'land.dug'; tile: TileIndex; item: string }
   /** The store ran dry while the machine was moving. */
   | { type: 'fuel.empty' }
   /** Hour of the clock at which otters wake; the screen saves here. */

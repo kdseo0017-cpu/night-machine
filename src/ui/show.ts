@@ -6,15 +6,16 @@
  */
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
-import { objectDef, seen } from '../sim/battle/derive';
-import { deviceStatus } from '../sim/battle/devices';
+import { FOUR, modulesOf, objectDef, seen } from '../sim/battle/derive';
+import { deviceStatus, homeLine, paceHere } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
 import { isBound } from '../sim/battle/travel';
 import type { Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { Camera } from './camera';
-import { LeverScene } from './lamps';
+import { DIMMEST, LeverScene } from './lamps';
 import type { Cues } from './painter';
+import { bedUnder, faceOf } from './panels';
 import { Lids } from './racks';
 import type { Grid } from './rays';
 import type { Session, Spot } from './session';
@@ -163,6 +164,8 @@ export interface Ghost {
   age: number;
 }
 export const GHOST_SECONDS = 3;
+/** Strokes of the rig's beam in a second of slow pumping. [Claude, for testing] */
+export const STROKES = 0.45;
 
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
 export type Play = (sound: SoundName, at?: Spot, power?: number, seconds?: number) => void;
@@ -192,6 +195,10 @@ export class Show {
   passed = 0;
   /** Seconds of the battle that passed since the last frame: 0 while it is paused. */
   dt = 0;
+  /** The share of their power the machines get; it follows slowly. */
+  private homeShare = 1;
+  /** How far the beam of the rig has gone, in strokes: on bare ground `STROKES` a second. */
+  strokes = 0;
   /** Ids of the devices that work right now. */
   working = new Set<number>();
   /** How far the racks stand open, and which one the player has clicked. */
@@ -229,17 +236,25 @@ export class Show {
     this.lampsChanged = b.leverDown ? 1000 : 0;
   }
 
+  /** Shows the whole machine: a taller one from further away. */
   centre(session: Session): void {
-    const { deck } = session.board().b;
-    this.camera.x = deck.x + deck.size / 2;
+    const { b, d } = session.board();
+    this.camera.x = d.box.x + d.box.w / 2;
     // A little above the middle, clear of the panel below.
-    this.camera.y = deck.y + deck.size / 2 + 0.25;
+    this.camera.y = d.box.y + d.box.h / 2 + 0.25;
+    this.camera.view = Math.max(this.camera.view, 20 + d.box.h - b.deck.size);
+  }
+
+  /** How bright the room lights are: they draw nothing, but they show how short home power is (docs/design/power-research-craft-skills.md, 2.10). */
+  get roomLight(): number {
+    return DIMMEST + (1 - DIMMEST) * this.homeShare;
   }
 
   // ---- what happened
 
   handle(events: readonly GameEvent[], session: Session): void {
     if (events.length === 0) return;
+    if (events.some((e) => e.type === 'module.joined')) this.centre(session);
     const board = session.board();
     const { b, cfg, d } = board;
     const middle = (tile: number): Spot => ({ x: (tile % d.width) + 0.5, y: Math.floor(tile / d.width) + 0.5 });
@@ -358,7 +373,7 @@ export class Show {
           this.say('say.breach', {}, true);
           break;
         case 'goods.moved':
-          this.lids.moved = true;
+          if (e.tile >= 0) this.lids.moved.add(e.tile);
           break;
         case 'otter.struck': {
           this.otterView(e.otter).hurt = 1;
@@ -371,12 +386,16 @@ export class Show {
           if (o) {
             this.cues?.otterFell({ x: o.x + 0.5, y: o.y + 0.5 });
             this.play('otterDown', { x: o.x + 0.5, y: o.y + 0.5 });
-            this.say('say.down', { name: o.name }, true);
+            this.say(`say.down.${e.cause}`, { name: o.name }, true);
           }
           break;
         }
         case 'otter.geared':
           this.play('gear');
+          break;
+        case 'land.dug':
+          this.cues?.dugOut(middle(e.tile), e.item);
+          this.play('collapse', middle(e.tile));
           break;
         case 'job.done':
           this.cues?.built(middle(e.tile));
@@ -401,7 +420,7 @@ export class Show {
           if (e.phase === 'moving') this.cues?.drivesOff();
           if (e.phase === 'moving' || e.phase === 'folding') this.play(e.phase === 'moving' ? 'power' : 'leverUp');
           else this.play(e.phase === 'anchored' ? 'leverDown' : 'leverUp');
-          if (e.phase === 'anchored') this.cues?.anchored([b.deck.x - 0.8, b.deck.x + b.deck.size + 0.8].flatMap((x) => [b.deck.y - 0.8, b.deck.y + b.deck.size + 0.8].map((y) => ({ x, y }))));
+          if (e.phase === 'anchored') this.cues?.anchored([d.box.x - 0.8, d.box.x + d.box.w + 0.8].flatMap((x) => [d.box.y - 0.8, d.box.y + d.box.h + 0.8].map((y) => ({ x, y }))));
           break;
         case 'fuel.empty':
           this.play('refuse');
@@ -420,6 +439,10 @@ export class Show {
           this.ghosts = e.swallowed.map((at, i) => ({ x: at.x + 0.5, y: at.y + 0.5, id: i, angle: i * 2.4, age: 0 }));
           this.say(e.swallowed.length > 0 ? 'say.darkTakes' : 'say.dark', {}, true);
           this.play('collapse');
+          break;
+        case 'food.short':
+          // Quiet the day before, when only the chip comes up; in the dark the game slows down for it.
+          if (e.dark) this.say('say.foodShort', {}, true);
           break;
         case 'era.short':
           this.play('refuse');
@@ -517,6 +540,8 @@ export class Show {
       this.play('fall', s, 1, (s.land - tick) / config.tickRate / Math.max(1, session.speed));
     }
     this.working = new Set(b.objects.filter((o) => objectDef(cfg, o).device && deviceStatus(board, o) === 'working').map((o) => o.id));
+    this.homeShare += (homeLine(board).share - this.homeShare) * Math.min(1, dt * 2);
+    this.nod(board, still ? 0 : real);
     this.lids.update(board, real);
     this.scene.refresh(board, this.grid);
     this.scene.update(still ? 0 : real);
@@ -647,16 +672,27 @@ export class Show {
           this.cues?.worked(site, { x: o.x + 0.5, y: o.y + 0.5 });
           this.play('work', site);
         }
+      } else if (o.dig && o.cost === 0) {
+        const rock = { x: (o.dig.tile % d.width) + 0.5, y: Math.floor(o.dig.tile / d.width) + 0.5 };
+        want = Math.atan2(rock.y - o.y - 0.5, rock.x - o.x - 0.5);
+        if (Math.random() < dt * 5) this.cues?.digs(rock, { x: o.x + 0.5, y: o.y + 0.5 });
       } else if (v.aimed > 0) want = v.aim;
       else if (this.launchers.has(o.id) && b.raid) want = this.launchers.get(o.id) as number;
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
       if (want !== null && !o.down) v.angle = turn(v.angle, want, dt * 12);
     }
   }
+
+  /** What hangs on the hull works the faster the more there is under it. */
+  private nod(board: Board, real: number): void {
+    for (const o of board.b.objects) {
+      const { hullFoot, device } = objectDef(board.cfg, o);
+      if (hullFoot > 0 && device && this.working.has(o.id)) this.strokes += (real * STROKES * paceHere(board, device, o.makes) * this.homeShare) / device.perHour;
+    }
+  }
+
   private aimMounts(board: Board, dt: number, real: number): void {
     const { b, d, map, cfg } = board;
-    const midX = b.deck.x + b.deck.size / 2;
-    const midY = b.deck.y + b.deck.size / 2;
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
       if (!mount || mount.wrecked) continue;
@@ -666,7 +702,7 @@ export class Show {
       const arc = weapon?.fire === 'arc';
       const x = (tile % d.width) + 0.5;
       const y = Math.floor(tile / d.width) + 0.5;
-      const out = Math.atan2(y - midY, x - midX);
+      const out = awayFrom(board, x, y);
       if (Number.isNaN(v.angle)) v.angle = out;
       v.fired += dt;
       v.kick = Math.max(0, v.kick - dt * (arc ? 2.5 : 9));
@@ -705,10 +741,8 @@ export class Show {
       if (b.leverDown && b.raid && v.held < 0) {
         // No target: it sweeps toward the raid's side, but never back over the base.
         const side = Math.atan2(b.raid.dirY, b.raid.dirX);
-        const atX = (tile % d.width) - b.deck.x;
-        const atY = Math.floor(tile / d.width) - b.deck.y;
-        const last = b.deck.size - 1;
-        const corner = (atX === 0 || atX === last) && (atY === 0 || atY === last);
+        // On a corner of the deck two sides are open.
+        const corner = FOUR.filter(([dx, dy]) => d.deck[tile + dy * d.width + dx] !== 1).length > 1;
         const reach = corner ? 1.7 : 0.9;
         const off = Math.max(-reach, Math.min(reach, wrap(side - out)));
         v.angle = turn(v.angle, out + off + 0.42 * Math.sin(this.now * 0.55 + tile), dt * 2.4);
@@ -824,6 +858,13 @@ function heave(left: number, every: number, late: number): number {
 /** One step from a value toward another, no farther. */
 const toward = (from: number, to: number, step: number): number => (from < to ? Math.min(to, from + step) : Math.max(to, from - step));
 
+/** The way out from a place on the deck, as an angle: from the middle of the module it belongs to. */
+export function awayFrom({ b }: Board, x: number, y: number): number {
+  const { size } = b.deck;
+  const m = modulesOf(b).find((q) => x >= q.x && y >= q.y && x < q.x + size && y < q.y + size) ?? b.deck;
+  return Math.atan2(y - m.y - size / 2, x - m.x - size / 2);
+}
+
 export function wrap(a: number): number {
   return a - TAU * Math.round(a / TAU);
 }
@@ -846,6 +887,11 @@ export interface OtterPicture {
   walking: boolean;
   working: boolean;
   swapping: boolean;
+  /** Digs at a rock. */
+  digs: boolean;
+  /** Lies across the arms of whoever carries it. */
+  held: boolean;
+  face: ReturnType<typeof faceOf>;
   load: { item: string; share: number } | null;
 }
 
@@ -853,19 +899,22 @@ export function otterPicture(session: Session, board: Board, show: Show, o: Otte
   const at = session.spot('otter', o.id);
   if (!at) return null;
   const { b, cfg, d } = board;
-  const lying = o.resting > 0 || o.asleep;
-  const bed = lying ? b.objects.find((x) => objectDef(cfg, x).bed && d.objectOn[o.y * d.width + o.x] === x.id) : undefined;
+  const bed = bedUnder(board, o);
+  const digs = o.dig !== null && o.cost === 0 && !o.down;
   return {
-    x: at.x + 0.5,
-    y: at.y + 0.5,
+    x: (bed ? bed.tile % d.width : at.x) + 0.5,
+    y: (bed ? Math.floor(bed.tile / d.width) : at.y) + 0.5,
     angle: bed ? (bed.turned ? Math.PI : -Math.PI / 2) : show.otterView(o.id).angle,
     gear: o.outfit === 'gear',
     down: o.down,
-    lying,
+    lying: o.asleep || (o.down && o.bed >= 0),
     asleep: o.asleep,
     walking: o.cost > 0,
-    working: (o.job >= 0 || o.device >= 0) && o.cost === 0,
+    working: (o.job >= 0 || o.plot >= 0 || (o.device >= 0 && !o.haul) || o.dig !== null) && o.cost === 0,
     swapping: o.swapping > 0,
+    digs,
+    held: o.down && b.otters.some((x) => x.care?.holding && x.care.patient === o.id),
+    face: faceOf(board, o),
     load: o.carry ? { item: o.carry.item, share: (o.carry.amount * (cfg.items[o.carry.item]?.volume ?? 1)) / cfg.goods.carryVolume } : null,
   };
 }

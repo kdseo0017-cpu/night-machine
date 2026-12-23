@@ -18,7 +18,7 @@ import { LAMPS, tierAt } from './tiers';
 import { GUN, Show, waveFront } from '../show';
 import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
-import { APART, handdrill, rock } from './kit/things';
+import { APART, handdrill } from './kit/things';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
 import { combatRack, modelDims, otter as otterModel, RigSet, type Rig, type Words } from './models';
 import { boxBefore } from './world';
@@ -26,9 +26,9 @@ import { boxBefore } from './world';
 const cfg = START_CONFIGS.lastDay.battle;
 
 describe('the kit', () => {
-  // What the rules here do not know yet.
-  const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, refinery: { w: 1, h: 2 }, rig: { w: 4, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])) };
-  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['rock', rock], ['handdrill', handdrill], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)])];
+  // What the rules do not know yet, and the rig, which takes no tile.
+  const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, refinery: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), rig: { w: 4, h: 2 } };
+  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['handdrill', handdrill], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)])];
 
   it('has a model for everything the game can put on the map', () => {
     const ids = [...Object.keys(cfg.structures), ...Object.keys(cfg.objects), ...Object.keys(cfg.monsters), ...Object.keys(cfg.terrain)];
@@ -193,7 +193,7 @@ describe('picking in the leaning picture', () => {
   /** The tile that a point in space is seen as. */
   const hit = (x: number, y: number, up: number, otters: OtterBox[] = []): [number, number, number] => {
     const seen = pick(board, camera, camera.screenX(x), camera.screenY(y, up), otters);
-    return [Math.floor(seen.x), Math.floor(seen.y), seen.otter];
+    return [Math.floor(seen.x), Math.floor(seen.y), seen.otters[0] ?? -1];
   };
   const tiles = (keys: string[]): [number, number, string][] => keys.map((k) => [Number(k) % d.width, Math.floor(Number(k) / d.width), k]);
 
@@ -221,15 +221,16 @@ describe('picking in the leaning picture', () => {
   });
 
   it('finds the ground, and the rocks in front of it', () => {
-    camera.view = 30;
+    camera.view = 60;
     let rocks = 0;
-    for (let y = b.deck.y - 9; y < b.deck.y + 18; y++) for (let x = b.deck.x - 14; x < b.deck.x + 22; x++) {
+    const hung = b.objects.filter((o) => objectDef(battle, o).hullFoot > 0).map((o) => ({ x: o.tile % d.width, y: Math.floor(o.tile / d.width) }));
+    for (let y = b.deck.y - 20; y < b.deck.y + 28; y++) for (let x = b.deck.x - 22; x < b.deck.x + 30; x++) {
       const t = y * d.width + x;
       if (d.deck[t] === 1) continue;
-      if (d.rock[t] === 1) {
+      if (d.land[t] !== 0) {
         rocks++;
         expect(hit(x + 0.5, y + 0.5, (boxesOn(board, x, y)[0]?.top ?? 0) - 1e-6)).toEqual([x, y, -1]);
-      } else if (boxesOn(board, x, y + 1).length === 0) expect(hit(x + 0.5, y + 0.5, GROUND_Y)).toEqual([x, y, -1]);
+      } else if (boxesOn(board, x, y + 1).length === 0 && !hung.some((h) => Math.hypot(x - h.x, y - h.y) < 3)) expect(hit(x + 0.5, y + 0.5, GROUND_Y)).toEqual([x, y, -1]);
     }
     expect(rocks).toBeGreaterThan(0);
   });

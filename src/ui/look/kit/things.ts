@@ -1,7 +1,7 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, fiberwood as fiberwoodModel, freezer, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
+  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, fiberwood as fiberwoodModel, freezer, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
   monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, vein as veinModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
@@ -166,17 +166,6 @@ const device = (s: KitState, w: Words): void => {
   w.fill = s.tray;
 };
 
-/** What comes up looks like shale, unless it is one of these. */
-const RED: Record<string, boolean> = { ore: true };
-export const drill: KitThing = {
-  height: 0.75,
-  model: drillModel,
-  serve: 'dig',
-  say(s, w) {
-    device(s, w);
-    w.ore = RED[s.makes] === true;
-  },
-};
 /** The smelter, the refinery and the collector stand in one steel cabinet; what they make lies in the tray in front. */
 export const smelter: KitThing = {
   height: 0.77,
@@ -299,8 +288,8 @@ export const field = lies('shale', 0.05);
 
 // ---- goods
 
-export const goodsKit = (kind: string): KitThing => ({
-  height: 0.3,
+export const goodsKit = (kind: string, height = 0.3): KitThing => ({
+  height,
   model: goods,
   say(_s, w) {
     w.kind = kind;

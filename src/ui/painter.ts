@@ -34,6 +34,10 @@ export interface Cues {
   built(at: Spot): void;
   /** An otter works on the site at `at`, standing at `from`. */
   worked(at: Spot, from: Spot): void;
+  /** An otter digs at the rock at `at`, standing at `from`. */
+  digs(at: Spot, from: Spot): void;
+  /** A rock or a vein of this item is dug out. */
+  dugOut(at: Spot, item: string): void;
   /** A device that an otter serves has made a piece. */
   made(at: Spot): void;
   /** The current has reached a turret. */
@@ -48,8 +52,8 @@ export interface Seen {
   /** The place on the map, in tiles: of the thing that is seen there, not of the ground behind it. */
   x: number;
   y: number;
-  /** Id of an otter, or -1. */
-  otter: number;
+  /** Ids of the otters seen there, the topmost first. */
+  otters: readonly number[];
 }
 
 export interface PainterOptions {

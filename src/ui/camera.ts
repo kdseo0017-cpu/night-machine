@@ -1,3 +1,12 @@
+/** Tiles the view may go beyond the edge of the map (docs/design/raids-screen.md, 1.12.3). */
+const BEYOND = 2;
+
+function held(at: number, seen: number, map: number): number {
+  const least = seen / 2 - BEYOND;
+  const most = map + BEYOND - seen / 2;
+  return least > most ? map / 2 : Math.max(least, Math.min(most, at));
+}
+
 /**
  * What part of the map the screen shows. Positions are in tiles; a tile (x, y) covers x to x + 1. The plain picture
  * looks straight down; the look leans back a little, so that a thing's height moves it up the screen.
@@ -58,8 +67,9 @@ export class Camera {
     this.y += y - this.tileY(py);
   }
 
-  keepNear(x: number, y: number, reach: number): void {
-    this.x = Math.max(x - reach, Math.min(x + reach, this.x));
-    this.y = Math.max(y - reach, Math.min(y + reach, this.y));
+  /** Stops the view a little beyond the edge of the map; a map smaller than the screen stands in the middle. */
+  keepOn(width: number, height: number): void {
+    this.x = held(this.x, this.width / this.scale, width);
+    this.y = held(this.y, this.view, height);
   }
 }

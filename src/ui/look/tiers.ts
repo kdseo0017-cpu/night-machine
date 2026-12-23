@@ -125,7 +125,7 @@ export const FLASH = {
 /** Signs thrown on the ground: the tone of light, never paint. */
 export const SIGN = {
   range: C('#dff3ff', 0.9), hidden: C('#9fc4e0', 0.34), ok: C('#6dff9a', 0.8), blocked: C('#ff5a48', 0.85), arc: C('#ffb168', 0.9), hover: C('#fff1c8', 0.95),
-  plan: C('#6fc4ff', 0.6), repair: C('#ffd23e', 0.7),
+  plan: C('#6fc4ff', 0.6), repair: C('#ffd23e', 0.7), room: C('#c8e1ff', 0.5),
 };
 
 /** The tone curve of the finish (gl/post.ts), backwards: the light that comes out on the screen as this colour. */

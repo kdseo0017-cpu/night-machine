@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'drill' | 'furnace' | 'scoop' | 'table' | 'shelf' | 'rock' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'scoop' | 'table' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -24,11 +24,17 @@ const LOOKS: Record<string, Look> = {
   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },
   heart: { shape: 'heart', face: '#7d868e', light: '#c3ccd3', dark: '#343b41', accent: '#ff8a1f' },
   bed: { shape: 'bed', face: '#7fb1c9', light: '#f4efe2', dark: '#8a623c', accent: '#5d93ad' },
-  drill: { shape: 'drill', face: '#e08a2c', light: '#ffc07a', dark: '#6e3d0f', accent: '#cfd8de' },
+  rig: { shape: 'derrick', face: '#e08a2c', light: '#ffc07a', dark: '#6e3d0f', accent: '#cfd8de' },
   smelter: { shape: 'furnace', face: '#8d5a4c', light: '#c99482', dark: '#43261f', accent: '#ff9a3a', glow: { color: [255, 130, 50], reach: 2.2, strength: 0.5 } },
   collector: { shape: 'scoop', face: '#6f9a8b', light: '#a9d1c3', dark: '#2f4a41', accent: '#d8c9a8' },
   materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c' },
+  freezerRack: { shape: 'shelf', face: '#7fa9c4', light: '#d6efff', dark: '#2b4152', accent: '#bfe8ff' },
+  stove: { shape: 'stove', face: '#8a8f96', light: '#d5dade', dark: '#3a3f45', accent: '#ff8a3a', glow: { color: [255, 160, 80], reach: 1.8, strength: 0.4 } },
+  mushroom: { shape: 'crop', face: '#c9a2d8', light: '#f3ddfb', dark: '#6b4a78', accent: '#5a4633' },
+  module: { shape: 'deck', face: '#6d7780', light: '#aab6bf', dark: '#343b41', accent: '#ff9a2e' },
   tallRock: { shape: 'rock', face: '#7f786d', light: '#a49c8e', dark: '#4b463f', accent: '#5f594f' },
+  oreVein: { shape: 'vein', face: '#6f5d50', light: '#94806f', dark: '#40342c', accent: '#e0793a' },
+  field: { shape: 'field', face: '#2a2b38', light: '#4a4c62', dark: '#1c1d27', accent: '#5d6080' },
   shard: { shape: 'shard', face: '#38332f', light: '#8d857b', dark: '#1d1a18', accent: '#ff5a4c' },
 };
 
@@ -49,6 +55,10 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   ore: { face: '#c2662f', light: '#f2a56b', dark: '#6b3413' },
   stone: { face: '#b7b2a4', light: '#e6e2d6', dark: '#6d695e' },
   steel: { face: '#a9d3e6', light: '#f0fbff', dark: '#4c7486' },
+  mushroom: { face: '#c9a2d8', light: '#f3ddfb', dark: '#6b4a78' },
+  fineMeal: { face: '#ffb84a', light: '#ffe7a8', dark: '#8a5414' },
+  simpleMeal: { face: '#d8c48a', light: '#f6ebc6', dark: '#7a683a' },
+  preservedMeal: { face: '#8fae6a', light: '#d3e6b6', dark: '#4a5f33' },
 };
 const PLAIN_ITEM: ItemLook = { face: '#999999', light: '#cccccc', dark: '#555555' };
 
@@ -57,5 +67,37 @@ export function itemLook(id: string): ItemLook {
   return ITEM_LOOKS[id] ?? PLAIN_ITEM;
 }
 
+/** The sign of a food, on a field of 20 by 20: raw, a fine dish under its cover, a bowl, a tin. Everything else is a square of its colour. */
+const FOOD_SIGNS: Record<string, (look: ItemLook) => string> = {
+  mushroom: ({ face, dark }) => `<path d="M7.5 9h5l.8 7.2a1.5 1.5 0 0 1-1.5 1.8H8.2a1.5 1.5 0 0 1-1.5-1.8z" fill="#efe3d0"/><path d="M1.5 10.5C1.5 5.5 5.3 2.2 10 2.2s8.5 3.3 8.5 8.3c0 .8-17 .8-17 0z" fill="${face}" stroke="${dark}"/><circle cx="7" cy="6.7" r="1.3" fill="#fff"/><circle cx="12.5" cy="7.5" r="1.1" fill="#fff"/>`,
+  fineMeal: ({ face, dark }) => `<path d="M3 13.5a7 7 0 0 1 14 0z" fill="${face}" stroke="${dark}"/><circle cx="10" cy="5" r="1.5" fill="${face}" stroke="${dark}"/><path d="M1.5 15.7h17" stroke="#fff2cf" stroke-width="2.2" stroke-linecap="round"/><path d="M6 11.5a4.2 4.2 0 0 1 2.7-2.8" stroke="#fff" fill="none" stroke-linecap="round"/>`,
+  simpleMeal: ({ face, dark }) => `<path d="M2 10h16a8 7.5 0 0 1-16 0z" fill="${face}" stroke="${dark}"/><path d="M7 7.5c-1.2-1.7 1.2-2.3 0-4.3M12 7.5c-1.2-1.7 1.2-2.3 0-4.3" stroke="#dfe8ed" fill="none" stroke-width="1.3" stroke-linecap="round"/>`,
+  preservedMeal: ({ face, dark }) => `<path d="M4 4.5v11.2c0 1.3 2.7 2.3 6 2.3s6-1 6-2.3V4.5z" fill="#b9c4cb" stroke="#56616a"/><path d="M4 8.2c0 1.2 2.7 2.2 6 2.2s6-1 6-2.2v5c0 1.2-2.7 2.2-6 2.2s-6-1-6-2.2z" fill="${face}" stroke="${dark}"/><ellipse cx="10" cy="4.5" rx="6" ry="2.3" fill="#e3eaee" stroke="#56616a"/>`,
+};
+
+/** The drawing of an item's sign as SVG, or '' when it has none. */
+export function itemSign(id: string): string {
+  return FOOD_SIGNS[id]?.(itemLook(id)) ?? '';
+}
+
+/** Mouths for the steps of the mood, the lowest first, in the same field. */
+export const MOOD_MOUTHS = ['M5.8 15c1.4-2.8 7-2.8 8.4 0', 'M6.2 14.3c1.5-1.5 6.1-1.5 7.6 0', 'M6.5 13.5h7', 'M6 12.7c1.5 1.8 6.5 1.8 8 0', 'M5.5 12c1.2 3.9 7.8 3.9 9 0z'] as const;
+
+/** One colour for each step of the mood, the lowest first (docs/design/raids-screen.md, 2.4.1). */
+export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845'] as const;
+
+/** The build panel: what stands in which drawer. Whatever is missing here comes last. */
+export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
+  { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'firingStep', 'gearRack'] },
+  { id: 'living', things: ['bed', 'stove', 'mushroom', 'freezerRack'] },
+  { id: 'work', things: ['smelter', 'collector', 'materialRack'] },
+  { id: 'module', things: ['module'] },
+];
+
 /** Colours that tell the otters apart, in the order they appear: in the look each goes with a face of its own (look/kit/things.ts). */
 export const OTTER_SCARVES = ['#f2b52a', '#3fae58', '#f07fae', '#3e8fe0', '#f27a2c', '#e9e4d6', '#9a5fd0', '#e0402f', '#20b5ac', '#8db52e'] as const;
+
+/** Colour of an otter's health bar, by its share of full health (docs/design/raids-screen.md, 1.9.8). */
+export function healthColor(share: number): string {
+  return share < 0.3 ? '#ff5a4c' : share < 0.6 ? '#ffd23e' : '#5dff9a';
+}

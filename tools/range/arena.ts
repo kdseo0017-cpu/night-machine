@@ -52,7 +52,7 @@ function planOf({ weapon, count }: Order): Plan {
 const ROOM = [
   { def: 'heart', x: 3, y: 3, turned: false },
   { def: 'gearRack', x: 2, y: 7, turned: false },
-  { def: 'drill', x: 6, y: 4, turned: false },
+  { def: 'collector', x: 6, y: 4, turned: false },
   { def: 'smelter', x: 6, y: 6, turned: false },
   { def: 'bed', x: 2, y: 2, turned: false },
   { def: 'bed', x: 2, y: 5, turned: false },
@@ -95,7 +95,6 @@ export class Arena {
         ...battle,
         era: { ...battle.era, on: false },
         raids: { ...battle.raids, on: false, stuckSeconds: PLENTY },
-        rocks: { ...battle.rocks, chance: 0.45 },
         structures: { ...battle.structures, wall: { ...battle.structures.wall, hp: 1e9 }, door: { ...battle.structures.door, hp: 1e9 } } as typeof battle.structures,
         power: { ...battle.power, output: PLENTY },
         start: {
@@ -150,7 +149,7 @@ export class Arena {
       const x = deck.x + mid + (side === 'n' ? along : side === 'e' ? away : -away);
       const y = deck.y + mid + (side === 'n' ? -away : along);
       const tile = y * d.width + x;
-      if (d.rock[tile] === 1 || d.deck[tile] === 1) continue;
+      if (d.land[tile] !== 0 || d.deck[tile] === 1) continue;
       this.spawned++;
       const m = makeMonster(this.config, b.nextId++, this.config.battle.raids.monster, x, y);
       m.pace = Math.round(m.pace * (0.85 + this.chance() * 0.15));
@@ -239,7 +238,7 @@ export class Arena {
     for (const m of hit) {
       this.free(m);
       let far = WAVE.push;
-      while (far > 0 && d.rock[(m.y + dy * far) * d.width + m.x + dx * far] === 1) far--;
+      while (far > 0 && d.land[(m.y + dy * far) * d.width + m.x + dx * far] !== 0) far--;
       m.x = m.toX = m.x + dx * far;
       m.y = m.toY = m.y + dy * far;
       m.wake = this.session.world.clock.tick + Math.round(WAVE.still * this.config.tickRate);

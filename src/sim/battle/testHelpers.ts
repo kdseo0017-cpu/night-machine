@@ -1,13 +1,15 @@
 /** Helpers for the battle tests. Not game code. */
-import { battleConfig, type BattleConfig, type GameConfig, type StartDef } from '../../config';
+import { battleConfig, type BattleConfig, type DeckObjectDef, type GameConfig, type StartDef } from '../../config';
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
 import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
-import { amountOf, change, total } from './goods';
+import { readBattle } from './battle';
+import { amountOf, change, lay, total } from './goods';
+import { placeBuilding } from '../map/edit';
 import { makeMonster } from './monsters';
-import type { BattleState, Monster } from './types';
+import type { BattleState, DeckObject, Monster, Otter } from './types';
 
 export interface Bench {
   sim: Sim;
@@ -33,6 +35,7 @@ export const CORNERS: StartDef = {
   ...battleConfig.battle.start,
   doors: [],
   turrets: [[0, 0], [8, 0], [0, 8], [8, 8]].map(([x, y]) => ({ def: 'turret', x: x as number, y: y as number })),
+  crops: [],
   // Its own places, so that the start can change without a test in the way.
   objects: [
     { def: 'heart', x: 3, y: 3, turned: false },
@@ -44,7 +47,7 @@ export const CORNERS: StartDef = {
     { def: 'bed', x: 2, y: 2, turned: true },
     { def: 'bed', x: 4, y: 2, turned: true },
     { def: 'bed', x: 2, y: 3, turned: false },
-    { def: 'drill', x: 6, y: 4, turned: false },
+    { def: 'mill', x: 6, y: 4, turned: false },
     { def: 'collector', x: 7, y: 7, turned: false },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 7, y: 1, turned: false },
@@ -52,10 +55,29 @@ export const CORNERS: StartDef = {
   ],
 };
 
+const B = battleConfig.battle;
+
+/**
+ * A machine only the tests have: it needs nothing, an otter works it, and it can make several things. On it they look at
+ * what all such machines have in common. Its work is in a column of its own, which the first otter has marked first.
+ */
+export const MILL: DeckObjectDef = {
+  ...B.objects.smelter!,
+  h: 1,
+  cost: { steel: 40 },
+  roomTag: 'mill',
+  device: { ...B.objects.smelter!.device!, runs: 'anchored', heavy: true, column: 'research', draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 15, pace: { stone: 2 }, takes: null, outVolume: 75 },
+};
+
+/** Ground with nothing on it. */
+export const BARE: Pick<BattleConfig, 'land'> = { land: { ...B.land, scatter: [], least: { ...B.land.least, groups: [] } } };
+
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   // Raids come only when a test calls them.
-  const quiet = { ...battleConfig.battle, start: CORNERS, raids: { ...battleConfig.battle.raids, on: false } };
-  const config: GameConfig = { ...battleConfig, battle: { ...quiet, ...over } };
+  const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...over };
+  const { table } = all.day;
+  const marks = table.marks.map((m, i) => (i === 0 && m.mining ? { ...m, research: m.mining } : m));
+  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects }, day: { ...all.day, table: { ...table, marks } } } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
   const b = world.state.battle;
@@ -108,8 +130,8 @@ export const NO_RACKS: Partial<BattleConfig> = {
   start: {
     ...CORNERS,
     objects: CORNERS.objects.filter(({ def }) => {
-      const o = battleConfig.battle.objects[def];
-      return !o?.device && !o?.rackVolume;
+      const o = B.objects[def];
+      return def !== 'mill' && !o?.device && !o?.rackVolume;
     }),
     goods: {},
   },
@@ -131,8 +153,8 @@ export function stageRaid(t: Bench, spots: [number, number][], hp?: number): Mon
 
 /** Puts goods straight into a place of the state (a deck tile, or an object), and into the books. */
 export function give(t: Bench, where: { tile: number } | { object: number }, item: string, amount: number): void {
-  const goods = 'tile' in where ? (t.b.stock[String(where.tile)] ??= {}) : t.b.objects.find((o) => o.id === where.object)!.holds;
-  change(goods, item, amount);
+  if ('tile' in where) lay(readBattle(t.sim, t.world)!, where.tile, item, amount, 1);
+  else change(t.b.objects.find((o) => o.id === where.object)!.holds, item, amount);
   change(t.b.made, item, amount);
 }
 
@@ -146,12 +168,41 @@ export function have(t: Bench, item: string): number {
   return total(t.b, item);
 }
 
+/** Puts a finished wall, door or turret on the deck. */
+export function putBuilding(t: Bench, def: string, x: number, y: number): void {
+  const r = placeBuilding(t.world.state.map, t.config, null, t.at(x, y), def);
+  if (!r.ok) throw new Error(`no ${def} at ${x}, ${y}: ${r.reason}`);
+  t.sim.dropDerived(t.world);
+}
+
 /** Puts a finished object on the deck. */
 export function putObject(t: Bench, def: string, x: number, y: number, turned = false): number {
   const id = t.b.nextId++;
   t.b.objects.push(makeObject(t.config.battle, id, def, t.at(x, y), turned));
   t.b.objectsRev++;
   return id;
+}
+
+/** The first object of a kind. */
+export function objectOf(t: Bench, def: string): DeckObject {
+  return t.b.objects.find((o) => o.def === def)!;
+}
+
+/** An otter without anything to do, as the state has it. */
+export function free(t: Bench, o: Otter): void {
+  for (const j of t.b.jobs) if (j.otter === o.id) j.otter = -1;
+  Object.assign(o, { job: -1, device: -1, dig: null, plot: -1, since: -1, haul: null, meal: null, care: null, bed: -1, asleep: false, order: -1, post: -1, swapping: 0, toX: o.x, toY: o.y, cost: 0, progress: 0, lookAt: 0 });
+}
+
+/** Lays an otter down where it stands. */
+export function fell(t: Bench, o: Otter): void {
+  free(t, o);
+  Object.assign(o, { hp: 0, down: true, armed: false });
+}
+
+/** The same gauge for the whole crew. */
+export function setAll(t: Bench, values: Partial<Otter>): void {
+  for (const o of t.b.otters) Object.assign(o, values);
 }
 
 /** Fuel in the generator. */

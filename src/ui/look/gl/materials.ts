@@ -14,7 +14,6 @@ export interface Materials {
   solid: THREE.MeshStandardMaterial;
   hot: THREE.MeshStandardMaterial;
   ground: THREE.MeshStandardMaterial;
-  rock: THREE.MeshStandardMaterial;
   glow: THREE.MeshBasicMaterial;
 }
 
@@ -25,7 +24,6 @@ export function materials(): Materials {
     solid: lit(new THREE.MeshStandardMaterial({ name: 'solid', vertexColors: true, roughness: 0.6, metalness: 0 })),
     hot: lit(new THREE.MeshStandardMaterial({ name: 'hot', vertexColors: true, roughness: 1, metalness: 0 }), { heat: true }),
     ground: lit(new THREE.MeshStandardMaterial({ name: 'ground', vertexColors: true, roughness: 1, metalness: 0 }), { vmat: false, gaze: true, relief: true }),
-    rock: lit(new THREE.MeshStandardMaterial({ name: 'rock', vertexColors: true, roughness: 1, metalness: 0 }), { vmat: false, gaze: true }),
     glow: new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true, toneMapped: false }),
   };
   return made;

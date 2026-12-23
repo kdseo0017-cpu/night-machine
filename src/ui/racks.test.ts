@@ -19,7 +19,7 @@ function start() {
   const put = (tile: number): void => {
     const goods = (board.b.stock[String(tile)] ??= {});
     goods.stone = (goods.stone ?? 0) + 1;
-    lids.moved = true;
+    lids.moved.add(tile);
   };
   for (const o of board.b.otters) o.haul = null;
   return { board, racks, lids, run, put, open: () => racks.map((r) => lids.of(r.id).open) };
@@ -29,13 +29,12 @@ describe('racks with a lid', () => {
   it('a click opens the rack and all that touch it, one after the other, and a second click shuts them', () => {
     const { board, racks, lids, run, open } = start();
     const { width } = board.d;
-    // One that stands apart stays shut.
-    const [far, ...group] = [...racks].sort((p, q) => p.tile - q.tile);
-    if (!far || group.length < 3) throw new Error('the base has too few racks');
-    board.d.objectOn[far.tile] = -1;
-    far.tile = board.b.deck.y * width + board.b.deck.x;
-    board.d.objectOn[far.tile] = far.id;
-    const last = group[group.length - 1]!;
+    const beside = (p: number, q: number): boolean => Math.abs((p % width) - (q % width)) + Math.abs(Math.floor(p / width) - Math.floor(q / width)) === 1;
+    // A row with an end, and one that stands apart and stays shut.
+    const apart = racks.filter((r) => !racks.some((q) => beside(r.tile, q.tile)));
+    const group = racks.filter((r) => !apart.includes(r));
+    const last = group.find((r) => group.filter((q) => beside(r.tile, q.tile)).length === 1);
+    if (!last || apart.length === 0 || group.length < 3) throw new Error('the base has too few racks');
     const touching = racksTouching(board, last.id);
     expect(touching[0]).toEqual({ rack: last, steps: 0 });
     expect(touching.map(({ rack }) => rack.id).sort()).toEqual(group.map((r) => r.id).sort());
@@ -44,7 +43,7 @@ describe('racks with a lid', () => {
     const steps = new Map(touching.map(({ rack, steps }) => [rack.id, steps]));
     for (const r of group) expect(lids.of(r.id).open > 0, `${steps.get(r.id)}`).toBe((steps.get(r.id) ?? 9) <= 1);
     run(LID.opens + LID.next * racks.length);
-    expect(open()).toEqual(racks.map((r) => (r === far ? 0 : 1)));
+    expect(open()).toEqual(racks.map((r) => (apart.includes(r) ? 0 : 1)));
     lids.clicked = -1;
     run(LID.shuts + LID.next * racks.length);
     expect(open()).toEqual(racks.map(() => 0));

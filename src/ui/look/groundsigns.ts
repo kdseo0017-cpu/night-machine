@@ -9,9 +9,11 @@
  */
 import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
+import { rackAt } from '../../sim/battle/goods';
+import { hungBefore, outward } from '../../sim/battle/rig';
 import { objectDef } from '../../sim/battle/derive';
 import { coverage, jobTiles } from '../../sim/battle/placement';
-import type { Show } from '../show';
+import { awayFrom, type Show } from '../show';
 import type { Signs } from '../signs';
 import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
 import { RIG_MOVE, RIG_NORMAL, RIG_PARS, sharedUniforms } from './gl/lit';
@@ -25,7 +27,7 @@ const ROOM = 2048;
 const ARCS = 8;
 const DOTS = 72;
 /** Kinds of cells. */
-const K = { range: 0, hidden: 1, ok: 2, blocked: 3, hover: 4, plan: 5, repair: 6, land: 7 } as const;
+const K = { range: 0, hidden: 1, ok: 2, blocked: 3, hover: 4, plan: 5, repair: 6, land: 7, room: 8, group: 9 } as const;
 /** Seconds after which a field of fire is worked out again: the ground may have moved. */
 const FIELD_AGE = 0.5;
 /** The camera hardly shows how high a shell flies, so its path is bent up the screen a little more. */
@@ -43,17 +45,17 @@ function cellMaterial(): THREE.ShaderMaterial {
     uniforms: {
       ...sharedUniforms('uTime'),
       uSignK: { value: 1 },
-      uCol: { value: [SIGN.range, SIGN.hidden, SIGN.ok, SIGN.blocked, SIGN.hover, SIGN.plan, SIGN.repair, SIGN.arc] },
+      uCol: { value: [SIGN.range, SIGN.hidden, SIGN.ok, SIGN.blocked, SIGN.hover, SIGN.plan, SIGN.repair, SIGN.arc, SIGN.room, SIGN.hover] },
     },
     vertexShader: /* glsl */ `
       attribute vec4 iA; // middle (x, height, z), kind
       attribute vec4 iB; // is there an outline on the north, east, south, west side?
       attribute vec4 iC; // inner corners: NE, SE, SW, NW
       attribute vec4 iD; // half size x, z; how far along; 0
-      uniform vec3 uCol[8];
+      uniform vec3 uCol[10];
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
-        float grow = iA.w > 3.5 ? 0.1 : 0.0;
+        float grow = iA.w > 3.5 && iA.w < 7.5 ? 0.1 : 0.0;
         vec2 h = iD.xy + grow;
         vec3 wp = vec3(iA.x + position.x * 2.0 * h.x, iA.y, iA.z + position.z * 2.0 * h.y);
         vUv = position.xz * 2.0 * h; vW = wp.xz; vE = iB; vC = iC; vK = iA.w; vD = iD; vCol = uCol[int(iA.w + 0.5)];
@@ -65,8 +67,9 @@ function cellMaterial(): THREE.ShaderMaterial {
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
         vec3 col;
-        if (vK < 0.5) {
-          // what can be shot at: a white edge along the outline, fading to nothing inward
+        if (vK < 0.5 || vK > 7.5) {
+          // what can be shot at: a white edge along the outline, fading to nothing inward; a room the same with a tint,
+          // things that are open as one only the edge
           float d = 9.0;
           if (vE.x > 0.5) d = min(d, vUv.y + 0.5);
           if (vE.y > 0.5) d = min(d, 0.5 - vUv.x);
@@ -76,7 +79,10 @@ function cellMaterial(): THREE.ShaderMaterial {
           if (vC.y > 0.5) d = min(d, length(vUv - vec2(0.5, 0.5)));
           if (vC.z > 0.5) d = min(d, length(vUv - vec2(-0.5, 0.5)));
           if (vC.w > 0.5) d = min(d, length(vUv - vec2(-0.5, -0.5)));
-          col = vCol * (0.035 + 1.0 - smoothstep(0.04, 0.09, d) + 0.32 * exp(-d * 2.6));
+          float line = 1.0 - smoothstep(0.04, 0.09, d);
+          if (vK < 0.5) col = vCol * (0.035 + line + 0.32 * exp(-d * 2.6));
+          else if (vK < 8.5) col = vCol * (0.16 + 0.7 * line);
+          else col = vCol * line * (0.8 + 0.2 * sin(uTime * 4.0));
         } else if (vK < 1.5) {
           // in range but out of sight: thin hatching
           float h = abs(fract((vW.x + vW.y) * 2.5) - 0.5) * 2.0;
@@ -192,6 +198,8 @@ interface Field {
   hidden: number[];
 }
 
+/** No thing takes up more tiles than the heart. */
+const MANY = 9;
 const NONE = [0, 0, 0, 0] as const;
 
 export class GroundSigns {
@@ -263,11 +271,17 @@ export class GroundSigns {
   /** The height of what a sign on this tile lies on. */
   private top(board: Board, tile: number, mounts: boolean): number {
     const { d, map, b, cfg } = board;
-    if (d.deck[tile] !== 1) return GROUND_Y + (d.rock[tile] === 1 ? kitOf(cfg.rocks.def).height : 0);
+    if (d.deck[tile] !== 1) return GROUND_Y + this.standing(board, tile);
     const base = map.base[String(tile)];
     if (base) return base.wrecked ? RUBBLE_H : WALL_H;
     const o = mounts ? undefined : b.objects.find((q) => q.id === d.objectOn[tile]);
     return o && objectDef(cfg, o).firingStep ? STEP_H : 0;
+  }
+
+  /** How high the rock or the vein on a tile outside is. */
+  private standing({ d, cfg }: Board, tile: number): number {
+    const kind = d.land[tile] ?? 0;
+    return kind > 0 ? kitOf(Object.keys(cfg.terrain)[kind - 1] as string).height : 0;
   }
 
   /** One rectangle around some tiles. */
@@ -301,7 +315,7 @@ export class GroundSigns {
       const state = rest(this.state);
       state.seed = 1;
       const mount = onWall(def);
-      const out = Math.atan2(y - (board.b.deck.y + board.b.deck.size / 2), x - (board.b.deck.x + board.b.deck.size / 2));
+      const out = awayFrom(board, x, y);
       this.ghosts.put(kitOf(def), { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : turned ? -Math.PI / 2 : 0, state, now, _c.copy(color).multiplyScalar(k));
     };
     for (const j of signs.plans) {
@@ -310,15 +324,33 @@ export class GroundSigns {
       const first = tiles[0];
       if (first === undefined) continue;
       this.around(board, kind, tiles, this.top(board, first, onWall(j.def)));
-      if (j.kind === 'build' || j.kind === 'move') ghost(j.def, tiles, j.turned, SIGN.plan, 0.8);
+      if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck') ghost(j.def, tiles, j.turned, SIGN.plan, 0.8);
     }
-    if (signs.frame.length > 0) this.around(board, K.hover, signs.frame, this.frameHeight(board, signs.frame[0] as number));
+    this.area(K.room, new Set(signs.room), width, 0);
+    const [framed] = signs.frame;
+    if (framed !== undefined) {
+      const rig = hungBefore(board, framed);
+      const side = rig && outward(board, rig.tile);
+      // What hangs on the hull is as wide as it is deep, and stands before its tile.
+      if (side) this.cell(K.hover, (framed % width) + 0.5 + side[0] * 0.5, GROUND_Y, Math.floor(framed / width) + 0.5 + side[1] * 0.5, 1, 1);
+      else if (rackAt(board, framed) && signs.frame.length > 1) this.area(K.group, new Set(signs.frame), width, this.frameHeight(board, framed));
+      else this.around(board, K.hover, signs.frame, this.frameHeight(board, framed));
+    }
     const { preview, hover } = signs;
     if (preview) {
       const high = this.top(board, preview.tile, onWall(preview.def));
-      for (const t of preview.tiles) this.cell(preview.problem ? K.blocked : K.ok, (t % width) + 0.5, high, Math.floor(t / width) + 0.5, 0.48, 0.48);
-      ghost(preview.def, preview.tiles, preview.turned, preview.problem ? SIGN.blocked : SIGN.ok, 1);
+      // A whole module is one large plate.
+      const plate = preview.tiles.length > MANY;
+      if (plate) this.around(board, preview.problem ? K.blocked : K.ok, preview.tiles, 0);
+      else for (const t of preview.tiles) this.cell(preview.problem ? K.blocked : K.ok, (t % width) + 0.5, high, Math.floor(t / width) + 0.5, 0.48, 0.48);
+      if (!plate) ghost(preview.def, preview.tiles, preview.turned, preview.problem ? SIGN.blocked : SIGN.ok, 1);
     } else if (hover) this.cell(hover.refused ? K.blocked : K.hover, (hover.tile % width) + 0.5, this.top(board, hover.tile, false), Math.floor(hover.tile / width) + 0.5, 0.46, 0.46);
+    const { marking } = signs;
+    if (marking) {
+      for (const t of marking.tiles) this.cell(marking.on ? K.repair : K.blocked, (t % width) + 0.5, GROUND_Y + this.standing(board, t), Math.floor(t / width) + 0.5, 0.46, 0.46);
+      const { box } = marking;
+      if (box) this.cell(marking.on ? K.repair : K.blocked, box.x + box.w / 2, GROUND_Y, box.y + box.h / 2, box.w / 2, box.h / 2);
+    }
     this.ghosts.end();
     this.shells(show, tick);
     this.cells.geometry.instanceCount = this.n;
@@ -349,8 +381,14 @@ export class GroundSigns {
       f = this.field = { key, at: now, seen: new Set(all.filter((c) => c.visible).map((c) => c.tile)), hidden: all.filter((c) => !c.visible).map((c) => c.tile) };
     }
     const { width } = d;
-    const has = (x: number, y: number): boolean => (f as Field).seen.has(y * width + x);
-    for (const t of f.seen) {
+    this.area(K.range, f.seen, width, GROUND_Y);
+    for (const t of f.hidden) this.cell(K.hidden, (t % width) + 0.5, GROUND_Y, Math.floor(t / width) + 0.5, 0.5, 0.5);
+  }
+
+  /** Tiles as one area with a line along its outline. */
+  private area(kind: number, tiles: ReadonlySet<number>, width: number, level: number): void {
+    const has = (x: number, y: number): boolean => tiles.has(y * width + x);
+    for (const t of tiles) {
       const x = t % width;
       const y = Math.floor(t / width);
       const n = has(x, y - 1) ? 0 : 1;
@@ -359,9 +397,8 @@ export class GroundSigns {
       const w = has(x - 1, y) ? 0 : 1;
       // An inner corner: both neighbours are seen, the tile across the corner is not.
       const c = [!n && !e && !has(x + 1, y - 1) ? 1 : 0, !e && !s && !has(x + 1, y + 1) ? 1 : 0, !s && !w && !has(x - 1, y + 1) ? 1 : 0, !w && !n && !has(x - 1, y - 1) ? 1 : 0];
-      this.cell(K.range, x + 0.5, GROUND_Y, y + 0.5, 0.5, 0.5, [n, e, s, w], c);
+      this.cell(kind, x + 0.5, level, y + 0.5, 0.5, 0.5, [n, e, s, w], c);
     }
-    for (const t of f.hidden) this.cell(K.hidden, (t % width) + 0.5, GROUND_Y, Math.floor(t / width) + 0.5, 0.5, 0.5);
   }
 
   private shells(show: Show, tick: number): void {

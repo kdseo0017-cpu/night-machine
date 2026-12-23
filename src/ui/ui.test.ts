@@ -8,10 +8,12 @@ import { battleBot } from '../../tools/bots/battlebots';
 import { setLang, t, TEXTS } from './i18n';
 import { itemLook, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
-import { repairsToOrder } from '../sim/battle/jobs';
+import type { Board } from '../sim/battle/battle';
+import { footprint, objectDef } from '../sim/battle/derive';
+import type { DeckObject, Otter } from '../sim/battle/types';
 import type { FuelPlan } from '../sim/battle/era';
 import { Controls } from './controls';
-import { adviceText, graceText, otterHtml, panelHtml, reasonValues } from './words';
+import { adviceText, graceText, otterHtml, panelHtml } from './words';
 import { parseRecord, parseSlot, Session } from './session';
 
 function sources(dir: string): string[] {
@@ -30,8 +32,8 @@ describe('texts', () => {
     for (const file of sources('src/sim')) {
       for (const found of readFileSync(file, 'utf8').matchAll(/(?:no|reject)\('([a-zA-Z]+)'\)|reason: '([a-zA-Z]+)'/g)) reasons.add((found[1] ?? found[2]) as string);
     }
-    for (const found of readFileSync('src/sim/battle/placement.ts', 'utf8').matchAll(/(?:return|\?|:|[^=]=) '([a-z][a-zA-Z]+)'/g)) {
-      if (!['mount', 'base', 'object', 'auto', 'ordered'].includes(found[1] as string)) reasons.add(found[1] as string);
+    for (const found of ['placement', 'errands'].map((x) => readFileSync(`src/sim/battle/${x}.ts`, 'utf8')).join().matchAll(/(?:return|\?|:|[^=]=) '([a-z][a-zA-Z]+)'/g)) {
+      if (!['mount', 'base', 'object', 'auto', 'ordered', 'job', 'repair', 'raid'].includes(found[1] as string)) reasons.add(found[1] as string);
     }
     expect(reasons.size).toBeGreaterThan(20);
     const foundation = ['badSize', 'mountAttached', 'alreadyWrecked', 'notWrecked'];
@@ -59,7 +61,11 @@ describe('texts', () => {
     const statuses = words('src/sim/battle/devices.ts', 'export type DeviceStatus =');
     const waits = words('src/sim/battle/jobs.ts', 'export function jobWaits');
     const phases = words('src/sim/battle/types.ts', '  phase:');
-    expect([statuses.length, waits.length, phases.length]).toEqual([10, 4, 4]);
+    const lacks = words('src/sim/battle/care.ts', 'export type CareLack =');
+    const causes = words('src/sim/types.ts', "type: 'otter.down'; otter: number; cause:");
+    expect([lacks.length, causes.length]).toEqual([9, 3]);
+    for (const key of [...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([12, 10, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 
@@ -68,6 +74,8 @@ describe('texts', () => {
     expect(t('bar.day', { n: 3 })).toBe('Day 3');
     setLang('ko');
     expect(t('bar.day', { n: 3 })).toBe('3일째');
+    // The particle follows the word before it.
+    expect([t('device.noRoom.full', { filler: '돌' }), t('device.noRoom.full', { filler: '셰일' }), t('device.noRoom.full', { filler: '원광' }), t('device.noRoom.full', { filler: '간편식' }), t('device.noRoom.full', { filler: '나사' })].map((x) => x.match(/(으로|로) 가득/)?.[1])).toEqual(['로', '로', '으로', '으로', '로']);
     expect(t('no.such.key')).toBe('no.such.key');
     expect(t('about.demolish', { share: 50, rubble: 25 })).not.toMatch(/%[가-힣]/);
   });
@@ -100,7 +108,7 @@ describe('a session', () => {
     expect(record.entries.length).toBeGreaterThan(2);
     const watch = new Session(record);
     expect(watch.start).toBe('lastDay');
-    watch.send({ type: 'repair.all' });
+    watch.send({ type: 'rebuild.set', on: false });
     for (let i = 0; i < 20_000 && !watch.ended; i++) watch.frame(0.1);
     expect(watch.world.clock.tick).toBe(record.endTick);
     expect(hashWorld(watch.world)).toBe(record.endHash);
@@ -141,7 +149,7 @@ describe('a session', () => {
     expect(loaded.cameFrom(session.slot())).toBe(false);
     for (const other of [{ ...start, seed: 9 }, { ...start, start: 'beginning' } as const, start]) {
       const run = new Session(other);
-      run.send({ type: 'repair.all' });
+      run.send({ type: 'rebuild.set', on: false });
       for (let i = 0; i < 1000; i++) run.frame(0.1);
       expect(run.cameFrom(slot)).toBe(false);
     }
@@ -313,13 +321,12 @@ describe('the mouse', () => {
     const click = (x: number, y: number): void => {
       controls.hover = tile(x, y);
       const at = { x: board.b.deck.x + x + 0.5, y: board.b.deck.y + y + 0.5 };
-      const otter = board.b.otters.find((o) => Math.hypot(o.x + 0.5 - at.x, o.y + 0.5 - at.y) < 0.62);
-      controls.use(session, { ...at, otter: otter?.id ?? -1 });
+      controls.use(session, at.x, at.y);
       session.frame(1 / 30);
       controls.follow(session.board());
     };
     const free = (): [number, number] => {
-      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
+      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && !board.b.crops[String(tile(x, y))] && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
       throw new Error('no free tile');
     };
     return { session, controls, refused, board, tile, click, free };
@@ -329,7 +336,7 @@ describe('the mouse', () => {
     const { session, controls, refused, board, click, free, tile } = setup();
     const [o] = board.b.otters;
     controls.choose(session, o!.id);
-    expect(otterHtml(session, board, o!)).toContain(t('otter.armFirst'));
+    expect(otterHtml(session, board, o!)).not.toContain(t('otter.clickTile'));
     click(...free());
     expect([controls.selected, o!.order, refused]).toEqual([-1, -1, []]);
     controls.choose(session, o!.id);
@@ -341,13 +348,51 @@ describe('the mouse', () => {
     expect([controls.selected, o!.order, refused]).toEqual([o!.id, tile(...to), []]);
   });
 
+  it('the other button sends the selected otter to do one thing first, before it calls off a plan or closes anything', () => {
+    const { session, controls, board, click, free, tile, refused } = setup();
+    session.world.state.battle!.otters.forEach((o) => (o.marks.construction = 'never'));
+    const [o] = board.b.otters as [Otter];
+    const to = free();
+    session.send({ type: 'build.place', def: 'materialRack', tile: tile(...to), turned: false });
+    session.frame(1 / 30);
+    const [plan] = board.b.jobs;
+    controls.choose(session, o.id);
+    controls.hover = tile(...to);
+    expect(controls.orders(session.board())).toBe(true);
+    // With nothing to build it from it says so, and the plan stays.
+    for (const key of Object.keys(board.b.stock)) board.b.stock[key] = {};
+    expect(controls.order(session)).toBe(true);
+    session.frame(1 / 30);
+    expect([refused, board.b.jobs.length, o.errand]).toEqual([['noGoods'], 1, null]);
+    session.send({ type: 'debug.goods', item: 'steel', amount: 75 });
+    session.send({ type: 'debug.goods', item: 'stone', amount: 75 });
+    session.frame(1 / 30);
+    expect(controls.order(session)).toBe(true);
+    session.frame(1 / 30);
+    expect([o.errand, controls.selected]).toEqual([{ at: 'job', id: plan!.id }, o.id]);
+    // On a wall that is whole it means nothing, and the click is free for what it has always done.
+    controls.hover = tile(0, 2);
+    expect([controls.order(session), controls.callOff(session)]).toEqual([false, false]);
+    // The window of the plan offers the same to another otter that was selected, and nobody else.
+    const other = board.b.otters[1]!;
+    controls.choose(session, other.id);
+    const name = t('otter.first', { name: t(other.name) });
+    const html = (): string => panelHtml(session, session.board(), controls.inspected, false, controls.asker);
+    click(...to);
+    expect(controls.asker).toBe(other.id);
+    expect(html()).toContain(name);
+    controls.closePanel();
+    click(...to);
+    expect(controls.asker).toBe(-1);
+    expect(html()).not.toContain('otter.do');
+  });
+
   it('the panel of a thing offers to move it and take it down; the next click is its new place', () => {
     const { session, controls, board, click, free, tile } = setup();
-    const drill = board.b.objects.find((x) => x.def === 'drill')!;
     const rack = board.b.objects.find((x) => x.def === 'materialRack')!;
     const heart = board.b.objects.find((x) => x.def === 'heart')!;
     const html = (at: number): string => panelHtml(session, board, at, controls.liftable(board, at) !== null);
-    for (const x of [drill, rack]) for (const what of ['data-move', 'demolish.order']) expect(html(x.tile)).toContain(what);
+    for (const what of ['data-move', 'demolish.order']) expect(html(rack.tile)).toContain(what);
     for (const what of ['data-move', 'demolish.order']) expect(html(heart.tile)).not.toContain(what);
     controls.lift(board, rack.tile);
     expect(controls.tool).toMatchObject({ kind: 'carry', from: rack.id });
@@ -369,16 +414,60 @@ describe('the mouse', () => {
     expect(controls.inspected).toBe(-1);
   });
 
-  it('a refused repair counts what is open and names the goods that are missing', () => {
-    const { session, board } = setup();
-    const wall = board.b.deck.y * board.d.width + board.b.deck.x + 3;
-    board.b.stock = {};
-    session.send({ type: 'debug.wreck', tile: wall });
+  /** The first otter asleep in a bed, having climbed in at its foot. */
+  const sleeper = (board: Board): { o: Otter; bed: DeckObject; tiles: number[] } => {
+    const [o] = board.b.otters as [Otter];
+    const bed = board.b.objects.find((x) => objectDef(board.cfg, x).bed)!;
+    const tiles = footprint(objectDef(board.cfg, bed), bed.tile, bed.turned, board.d.width);
+    const foot = tiles.at(-1)!;
+    const [x, y] = [foot % board.d.width, Math.floor(foot / board.d.width)];
+    Object.assign(o, { asleep: true, bed: bed.id, x, y, toX: x, toY: y, cost: 0 });
+    for (const other of board.b.otters.slice(1)) Object.assign(other, { x: x + 4, toX: x + 4, y: y + 3, toY: y + 3, cost: 0 });
+    return { o, bed, tiles };
+  };
+
+  it('a lying otter is picked anywhere on its body; further clicks go down to the bed, the floor, and back up', () => {
+    const { session, controls, board } = setup();
+    const { o, tiles } = sleeper(board);
+    expect(tiles).toHaveLength(2);
+    const { width } = board.d;
+    const at = (tile: number): [number, number] => [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
+    const shown = () => (controls.selected >= 0 ? `otter ${controls.selected}` : controls.inspected < 0 ? '' : controls.floor ? 'floor' : `thing ${board.d.objectOn[controls.inspected]}`);
+    for (const tile of tiles) {
+      controls.reset();
+      controls.hover = tile;
+      const seen = [1, 2, 3, 4].map(() => (controls.use(session, ...at(tile)), shown()));
+      expect(seen).toEqual([`otter ${o.id}`, `thing ${board.d.objectOn[tile]}`, 'floor', `otter ${o.id}`]);
+    }
+    // Somewhere else the count begins at the top again.
+    const rack = board.b.objects.find((x) => x.def === 'materialRack')!;
+    controls.hover = rack.tile;
+    controls.use(session, ...at(rack.tile));
+    expect(shown()).toBe(`thing ${rack.id}`);
+  });
+
+  it('a bed with an otter in it is dragged only once it is picked itself, anything else at once', () => {
+    const { session, controls, board } = setup();
+    const { tiles } = sleeper(board);
+    const { width } = board.d;
+    const drags = (tile: number): boolean => {
+      controls.hover = tile;
+      return controls.lifts(session, (tile % width) + 0.5, Math.floor(tile / width) + 0.5);
+    };
+    expect(drags(board.b.objects.find((x) => x.def === 'materialRack')!.tile)).toBe(true);
+    for (const tile of tiles) expect(drags(tile)).toBe(false);
+    controls.inspected = tiles[0]!;
+    for (const tile of tiles) expect(drags(tile)).toBe(true);
+  });
+
+  it('one called to fight is still sent wherever nobody is, also onto furniture', () => {
+    const { session, controls, board, click } = setup();
+    const o = board.b.otters.at(-1)!;
+    session.send({ type: 'otter.arm', otter: o.id, on: true });
     session.frame(1 / 30);
-    expect(repairsToOrder(session.board())).toMatchObject([{ layer: 'base', tile: wall, wrecked: true }]);
-    session.send({ type: 'repair.all' });
-    session.frame(1 / 30);
-    expect(repairsToOrder(session.board())).toEqual([]);
-    expect(reasonValues(session.board())).toEqual({ n: 1, goods: t('item.stone') });
+    controls.choose(session, o.id);
+    const step = board.b.objects.find((x) => x.def === 'materialRack')!;
+    click((step.tile % board.d.width) - board.b.deck.x, Math.floor(step.tile / board.d.width) - board.b.deck.y);
+    expect([controls.selected, controls.inspected, o.order]).toEqual([o.id, -1, step.tile]);
   });
 });

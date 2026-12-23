@@ -1,12 +1,8 @@
-/**
- * The mining outside: the rig on the hull, what the otters dig in, and the drill in their paws. The rules here know none
- * of it yet, so nothing in the game puts a `Yard` together. The only one so far is that of the test page
- * (tools/range/outside.ts), which gives it to `LookPainter.yard`.
- */
+/** What is outside the hull: the rig that hangs on it, what the otters dig in, and the drill in their paws. */
 import * as THREE from 'three';
 import { Batch } from './gl/batch';
-import { CREW } from './kit';
-import { APART, field, handdrill, oreVein, rig, rock } from './kit/things';
+import { CREW, kitOf } from './kit';
+import { APART, handdrill, rig } from './kit/things';
 import { rest, restState, type Joins, type KitModule, type KitOptions } from './kit/types';
 import type { LightRig } from './lights';
 import { hash2 } from './noise';
@@ -26,10 +22,9 @@ export interface RigAt {
   works: boolean;
   off: boolean;
 }
-export type GroundKind = 'rock' | 'ore' | 'shale';
 /** One tile of what lies outside. */
 export interface GroundTile {
-  kind: GroundKind;
+  def: string;
   /** Its tile now, and its column on the endless ground: the same piece keeps its shape while it passes. */
   x: number;
   y: number;
@@ -40,26 +35,6 @@ export interface GroundTile {
   /** The player wants it dug. */
   marked: boolean;
 }
-/** An otter outside. Its tool is on its back while it walks, and in its paws while it digs. */
-export interface Digger {
-  /** Its place among the otters: they do not all look alike. */
-  who: number;
-  x: number;
-  y: number;
-  face: number;
-  digs: boolean;
-  /** Tiles it has walked so far; null = it stands. */
-  walked: number | null;
-  /** What it carries home. */
-  load: string | null;
-}
-export interface Yard {
-  rig: RigAt | null;
-  ground: readonly GroundTile[];
-  diggers: readonly Digger[];
-}
-
-const KINDS: Record<GroundKind, KitModule> = { rock, ore: oreVein, shale: field };
 /** An otter digs so far from the middle of the rock: a quarter of a tile further than the next tile, or its drill would vanish in the stone. */
 const REACH = 1.25;
 /** Where one stands that digs at `at` from the tile `from` (middles), and how it looks. */
@@ -128,7 +103,11 @@ export class Outside {
     this.marks = new Batch(scene, 'marks', corners(), this.ink, 32, { receive: false, order: 11 });
   }
 
+  private readonly rigs: RigAt[] = [];
+  private readonly diggers: { x: number; y: number }[] = [];
+
   begin(daylight: number): void {
+    this.rigs.length = this.diggers.length = 0;
     this.marks.begin();
     this.ink.opacity = MARK.night + (MARK.day - MARK.night) * daylight;
   }
@@ -138,6 +117,7 @@ export class Outside {
 
   /** The rig on the hull. */
   rig(at: RigAt, now: number): void {
+    this.rigs.push(at);
     const s = rest(this.state);
     s.lowered = at.down;
     s.pumped = at.pumped;
@@ -155,7 +135,7 @@ export class Outside {
     s.joins = tile.joins;
     const x = tile.x + 0.5 + ahead;
     const y = tile.y + 0.5;
-    this.stamper.put(KINDS[tile.kind], ONE, x, level, y, 0, s, 0);
+    this.stamper.put(kitOf(tile.def), ONE, x, level, y, 0, s, 0);
     if (tile.marked) this.marks.put(_m.makeTranslation(x, level + MARK.up, y));
   }
 
@@ -169,17 +149,17 @@ export class Outside {
     const place = digs ? inPaws(otter, face) : onBack(otter);
     const { x, y, z, yaw, pitch, roll } = place;
     this.stamper.put(handdrill, ONE, x, y, z, -yaw, s, now, undefined, 1, pitch, roll);
+    if (digs) this.diggers.push({ x, y: z });
     if (digs) this.airs.push({ of: handdrill, words: { x, y, z, yaw, dig: true } });
   }
 
-  /** The weak lamps of a yard. Before the light is written down. */
-  lamps(light: LightRig, yard: Yard, daylight: number): void {
+  /** The weak lamps, before the light is written down: they hang where the rigs and the diggers of the last picture were. */
+  lamps(light: LightRig, daylight: number): void {
     if (daylight > LAMP.day) return;
     const k = LAMP.k * (1 - daylight);
     const { rig: of, digger } = LAMP;
-    for (const d of yard.diggers) if (d.digs) light.flash(d.x, digger.up, d.y, digger.reach, LAMP.color, k);
-    const at = yard.rig;
-    if (at && at.down === 1) light.flash(at.x + Math.cos(at.out) * of.ahead, of.up, at.y + Math.sin(at.out) * of.ahead, of.reach, LAMP.color, k);
+    for (const d of this.diggers) light.flash(d.x, digger.up, d.y, digger.reach, LAMP.color, k);
+    for (const at of this.rigs) if (at.down === 1 && !at.off) light.flash(at.x + Math.cos(at.out) * of.ahead, of.up, at.y + Math.sin(at.out) * of.ahead, of.reach, LAMP.color, k);
   }
 
   dispose(): void {

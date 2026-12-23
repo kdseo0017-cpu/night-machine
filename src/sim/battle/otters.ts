@@ -1,97 +1,72 @@
 /**
- * Otters: their day, changing clothes at the rack with the lever, manning firing steps, falling back, carrying and
- * working. An otter does one thing at a time: walk to its goal, or, once there, change, shoot, work, pick up, put
- * down or sleep.
+ * What an otter does with its next tick, once ./mind.ts has decided what that is: it walks to its goal, or, once there,
+ * changes, shoots, works, picks up, puts down, eats, helps or lies down. One thing at a time.
  *
- * Goals, first match wins: the rack while its clothes do not match the lever; the tile the player sent it to; in
- * combat gear a free firing step on the raid's side (or, on "fall back", a tile away from the walls); in work clothes
- * bed at night, else the most pressing work (work.ts). Gear comes only from the rack, but it can be taken off anywhere
- * when the rack is out of reach; an otter that cannot get gear stays unarmed and keeps away from the walls.
+ * An otter that is called to fight goes for the rack, then for the tile the player sent it to, then for a free firing
+ * step on the raid's side (or, on "fall back", a tile away from the walls). Gear comes only from the rack, but it can be
+ * taken off anywhere; an otter that cannot get gear stays unarmed and keeps away from the walls.
  */
 import type { PathMode, TileIndex } from '../map/types';
-import { findPathToAny } from '../pathfinding/pathfinding';
-import type { PathGrid } from '../pathfinding/types';
-import { advance, at, halt, paceOf, record, standingOtters, stride, ticks, type Battle, type Board } from './battle';
+import { advance, at, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
-import { isOuterTile, objectDef } from './derive';
-import { stepOffsets } from './field';
-import { fuelUrgent, readiness } from './devices';
 import { calendarTick, hourTicks, skyAt } from './calendar';
-import { addAll, available, change, goodsAt, haulStands, putDown, room, takeFrom } from './goods';
+import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare } from './care';
+import { eachDeckTile, isOuterTile, objectDef } from './derive';
+import { homePower, nextPiece, readiness } from './devices';
+import { eat, tendCrop } from './food';
+import { addTo, available, change, freshAt, goodsAt, kindsIn, lay, leaveMeal, putDown, room, takeFrom } from './goods';
 import { fireOtterGun } from './guns';
-import { leaveWork, workOn, workable } from './jobs';
-import { jobTiles, otterFloor, swapSpots } from './placement';
-import { freeBeds, lieDown } from './raid';
-import type { Goods, Haul, Otter } from './types';
-import { claimed, closingTiles, dutyNow, findFuelTrip, findWork, spotFor } from './work';
-import { openDoor } from './wreck';
+import { leaveWork, workable, workOn } from './jobs';
+import { decide, mayWork } from './mind';
+import { goDown, wake, weakness, workSpeed } from './needs';
+import { digOn, homeSpot, isOutside } from './outside';
+import { otterFloor, swapSpots } from './placement';
+import type { Haul, Otter } from './types';
+import { claimed, closingTiles, mayStay, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
+import { fetchFor } from './work';
 
 // ------------------------------------------------------------------------------------------------
-// Walking on the deck
+// Combat gear
 // ------------------------------------------------------------------------------------------------
 
-/** The deck as a small grid of its own, for routes; standing monsters are in the way. */
-function deckGrid(g: Board, mode: PathMode): PathGrid {
-  const { x, y, size } = g.b.deck;
-  const passable = new Uint8Array(size * size);
-  for (let i = 0; i < passable.length; i++) {
-    const t = (y + Math.floor(i / size)) * g.d.width + x + (i % size);
-    passable[i] = otterFloor(g, t, mode) && (g.d.standing[t] as number) < 0 ? 1 : 0;
-  }
-  return { width: size, height: size, passable, moveCost: new Uint8Array(size * size).fill(1), minMoveCost: 1 };
+/** Combat gear while the lever is down, or when the player says so for one otter. */
+export function outfitFor(o: Otter, leverDown: boolean): Otter['outfit'] {
+  return leverDown || o.armed ? 'gear' : 'work';
 }
-
-function toLocal(g: Board, tile: TileIndex): number {
-  const { x, y, size } = g.b.deck;
-  return (Math.floor(tile / g.d.width) - y) * size + (tile % g.d.width) - x;
-}
-
-function toMap(g: Board, local: number): TileIndex {
-  const { x, y, size } = g.b.deck;
-  return (y + Math.floor(local / size)) * g.d.width + x + (local % size);
-}
-
-/** Way to the nearest of the goals, or null. Empty = already there. */
-export function route(g: Board, o: Otter, goals: readonly TileIndex[], mode: PathMode): TileIndex[] | null {
-  if (goals.includes(at(g, o))) return [];
-  const path = findPathToAny(deckGrid(g, mode), toLocal(g, at(g, o)), goals.map((t) => toLocal(g, t)));
-  return path.length === 0 ? null : path.map((t) => toMap(g, t));
-}
-
-/** The nearest of the goals it can reach (one it stands on counts), or -1. */
-function nearest(g: Board, o: Otter, goals: readonly TileIndex[]): TileIndex {
-  const path = goals.length === 0 ? null : route(g, o, goals, 'auto');
-  if (path === null) return -1;
-  return path.length === 0 ? at(g, o) : (path[path.length - 1] as TileIndex);
-}
-
-function stepAlong(g: Battle, o: Otter, goal: TileIndex, mode: PathMode): void {
-  const next = route(g, o, [goal], mode)?.[0];
-  const step = next === undefined ? undefined : stepOffsets(g.d.width).find((s) => at(g, o) + s.offset === next);
-  if (next === undefined || !step) return halt(o);
-  openDoor(g, next);
-  stride(o, step.dx, step.dy, step.cost);
-}
-
-// ------------------------------------------------------------------------------------------------
-// Choosing a goal
-// ------------------------------------------------------------------------------------------------
 
 function rackSpots(g: Board): TileIndex[] {
   return g.b.objects.filter((x) => objectDef(g.cfg, x).gearRack).flatMap((x) => swapSpots(g, x));
 }
 
-function pickSwapSpot(g: Battle, o: Otter): TileIndex {
+/** The nearest free tile at a combat rack, or -1. */
+export function pickSwapSpot(g: Battle, o: Otter): TileIndex {
   const others = claimed(g, o);
   return nearest(g, o, rackSpots(g).filter((t) => otterFloor(g, t, 'auto') && !others.has(t)));
 }
 
+/** Begins to change where it stands. */
+export function startSwap(g: Battle, o: Otter): void {
+  halt(o);
+  o.swapping = ticks(g.config, g.cfg.otter.swapSeconds);
+}
+
+function swap(g: Battle, o: Otter): void {
+  o.swapping--;
+  if (o.swapping > 0) return;
+  o.outfit = o.outfit === 'gear' ? 'work' : 'gear';
+  // An urgent trip for fuel was given to it before it changed.
+  if (!o.haul) o.post = -1;
+  o.lookAt = g.tick;
+  g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
+}
+
 /** How far a tile lies toward the raid, as seen from the middle of the deck. */
 function towardRaid(g: Board, tile: TileIndex): number {
-  const { deck, raid } = g.b;
+  const { raid } = g.b;
+  const { x, y, w, h } = g.d.box;
   if (!raid) return 0;
-  const dx = 2 * ((tile % g.d.width) - deck.x) - (deck.size - 1);
-  const dy = 2 * (Math.floor(tile / g.d.width) - deck.y) - (deck.size - 1);
+  const dx = 2 * ((tile % g.d.width) - x) - (w - 1);
+  const dy = 2 * (Math.floor(tile / g.d.width) - y) - (h - 1);
   return dx * raid.dirX + dy * raid.dirY;
 }
 
@@ -107,189 +82,240 @@ function pickStep(g: Battle, o: Otter): TileIndex {
 
 /** A tile away from the outer walls: far from the holes, or from the raid's side while there is none. */
 function pickShelter(g: Battle, o: Otter): TileIndex {
-  const { b, d } = g;
+  const { d } = g;
   const others = claimed(g, o);
-  const holes = openHoles(g);
+  // A door that stands open for a moment is no reason to stay away from it.
+  const holes = openHoles(g).filter((t) => g.map.base[String(t)]?.wrecked);
   const xy = (t: TileIndex): [number, number] => [t % d.width, Math.floor(t / d.width)];
   const safety = (t: TileIndex): number => {
     if (holes.length === 0) return -towardRaid(g, t);
     const [x, y] = xy(t);
     return Math.min(...holes.map((h) => (xy(h)[0] - x) ** 2 + (xy(h)[1] - y) ** 2));
   };
+  const beside = (t: TileIndex): boolean => [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => d.outer[t + dy * d.width + dx] === 1));
   const spots: TileIndex[] = [];
-  for (let y = 2; y < b.deck.size - 2; y++) {
-    for (let x = 2; x < b.deck.size - 2; x++) {
-      const t = (b.deck.y + y) * d.width + b.deck.x + x;
-      if (otterFloor(g, t, 'auto') && !g.map.base[String(t)] && !others.has(t)) spots.push(t);
-    }
-  }
+  eachDeckTile(d, (t) => {
+    if (d.inside[t] === 1 && !beside(t) && otterFloor(g, t, 'auto') && !g.map.base[String(t)] && !others.has(t)) spots.push(t);
+  });
   spots.sort((p, q) => safety(q) - safety(p) || p - q);
   return spots.find((t) => route(g, o, [t], 'auto') !== null) ?? -1;
 }
 
-/** An idle otter in the way of a job makes room, and one that has rested gets out of bed. */
-function stepAside(g: Battle, o: Otter): TileIndex {
-  const busy = new Set(g.b.jobs.flatMap((j) => jobTiles(g, j)));
-  if (!busy.has(at(g, o)) && otterFloor(g, at(g, o), 'ordered')) return -1;
-  const others = claimed(g, o);
-  const free: TileIndex[] = [];
-  for (let t = 0; t < g.d.deck.length; t++) {
-    if (g.d.deck[t] === 1 && !isOuterTile(g.b, g.d.width, t) && otterFloor(g, t, 'auto') && !busy.has(t) && !others.has(t)) free.push(t);
+/** One that is called to fight. */
+function fight(g: Battle, o: Otter): void {
+  const { b } = g;
+  // Outside nobody fights: it runs in first, with its load [director 2026-12-23].
+  if (isOutside(g, o)) {
+    const home = homeSpot(g, o);
+    if (home < 0) return halt(o);
+    return stepAlong(g, o, home, 'auto');
   }
-  return nearest(g, o, free);
-}
-
-/** Where the otter wants to stand now, or -1 to stay. Sets its post and job. */
-function chooseGoal(g: Battle, o: Otter): TileIndex {
-  const { b, cfg } = g;
-  const swap = o.outfit !== outfitFor(o, b.leverDown);
-  // Handing back the gear waits for a walk the player ordered and for fuel the machine needs now.
-  if (swap && o.outfit === 'gear') {
-    if (o.haul && !haulStands(g, o.haul)) leaveWork(g, o);
-    if (o.haul) return o.post;
-    if (o.order === at(g, o) && !b.raid) o.order = -1;
-    if (o.order >= 0 && o.order !== at(g, o) && route(g, o, [o.order], 'ordered') !== null) return o.order;
-    if ((g.tick + o.id) % cfg.otter.thinkTicks === 0 && findFuelTrip(g, o)) return o.post;
-  }
-  if (swap) {
+  putDownLoad(g, o);
+  const unarmed = o.outfit !== 'gear';
+  let goal: TileIndex = -1;
+  if (unarmed) {
     if (o.post < 0) o.post = pickSwapSpot(g, o);
-    if (o.post >= 0) return o.post;
-    if (o.outfit === 'gear') return at(g, o);
+    goal = o.post;
   }
   // Something was built where it was sent, or on the only way there. In a raid monsters may still clear the way.
   if (o.order >= 0 && (!otterFloor(g, o.order, 'ordered') || (!b.raid && route(g, o, [o.order], 'ordered') === null))) o.order = -1;
-  if (o.order >= 0) {
-    // Between raids an order is just a walk; during one the otter holds the tile.
-    if (b.raid || at(g, o) !== o.order) return o.order;
-    o.order = -1;
+  if (goal < 0 && o.order >= 0) {
+    // In combat gear it stays where it was sent (docs/design/work-goods-building.md, 13.5).
+    goal = o.order;
   }
-  if (swap) return b.raid ? pickShelter(g, o) : -1;
-  if (o.outfit === 'gear') {
+  if (goal < 0 && b.raid) {
     if (o.post >= 0 && b.otters.some((x) => x !== o && x.order === o.post)) o.post = -1;
-    if (o.post < 0 && b.raid) o.post = b.stance === 'post' ? pickStep(g, o) : -1;
-    if (o.post < 0 && b.raid) o.post = pickShelter(g, o);
-    return o.post;
+    if (o.post < 0 && !unarmed && b.stance === 'post') o.post = pickStep(g, o);
+    if (o.post < 0) goal = pickShelter(g, o);
+    if (o.post < 0 && !unarmed) o.post = goal;
+    if (goal < 0) goal = o.post;
   }
-  const duty = dutyNow(g);
-  // What no longer makes sense is dropped: a plan where it stands, a trip that lost its goal, a drill after hours.
-  if (o.job >= 0 && closingTiles(g).has(o.post)) leaveWork(g, o);
-  if (o.haul && !haulStands(g, o.haul)) leaveWork(g, o);
-  // Digging has no end of its own: after a while the otter looks for whatever is most pressing by then.
-  if (o.device >= 0 && at(g, o) === o.post && --o.stint <= 0) leaveWork(g, o);
-  const device = o.device >= 0 ? g.d.objects.get(o.device) : undefined;
-  if (o.device >= 0 && (duty !== 'work' || !device || readiness(g, device) !== 'working' || closingTiles(g).has(o.post))) leaveWork(g, o);
-
-  const idle = o.job < 0 && !o.haul && o.device < 0;
-  // Whoever stands at a drill looks up less often than those who have nothing to do.
-  const look = (g.tick + o.id) % (cfg.otter.thinkTicks * (idle ? 1 : 6)) === 0;
-  if ((idle || o.device >= 0) && look && findWork(g, o, duty)) return o.post;
-  if (!idle) return o.post;
-  if (duty === 'sleep') {
-    if (o.post < 0 || o.post === at(g, o)) {
-      const others = claimed(g, o);
-      const sides = freeBeds(g, o).flatMap((bed) => bed.sides).filter((t) => !others.has(t));
-      o.post = nearest(g, o, sides);
-    }
-    return o.post;
+  if (goal >= 0 && goal !== at(g, o)) {
+    stepAlong(g, o, goal, goal === o.order ? 'ordered' : 'auto');
+    if (o.cost > 0) return;
+    o.post = -1;
   }
-  if (o.post === at(g, o)) o.post = -1;
-  if (o.post < 0) o.post = stepAside(g, o);
-  return o.post;
+  halt(o);
+  if (!unarmed) {
+    if (o.reload === 0) fireOtterGun(g, o);
+  } else if (rackSpots(g).includes(at(g, o)) && o.post === at(g, o)) startSwap(g, o);
 }
 
-/** Combat gear while the lever is down, or when the player says so for one otter. */
-export function outfitFor(o: Otter, leverDown: boolean): Otter['outfit'] {
-  return leverDown || o.armed ? 'gear' : 'work';
-}
+// ------------------------------------------------------------------------------------------------
+// Letting go
+// ------------------------------------------------------------------------------------------------
 
-/** An otter puts what it carries down around it. */
+/** An otter puts what it carries down around it. Outside it keeps it, and brings it in. */
 export function putDownLoad(g: Battle, o: Otter): void {
-  if (!o.carry) return;
-  const { item, amount } = o.carry;
+  if (!o.carry || isOutside(g, o)) return;
+  const { item, amount, fresh } = o.carry;
   o.carry = null;
-  putDown(g, at(g, o), { [item]: amount });
+  putDown(g, at(g, o), { [item]: amount }, { [item]: fresh });
 }
 
-/** An alarm, the lever, or a word to the crew: this otter drops everything and thinks again. */
+/** An alarm, the lever, or a word to the crew: this otter drops everything and thinks again. Carrying a patient is finished first. */
 export function interrupt(g: Battle, o: Otter): void {
+  const called = isCalled(g, o);
+  if (called) o.errand = null;
+  // A change of clothes that has begun is finished, unless the other clothes are wanted now (docs/design/work-goods-building.md, 13.7).
+  if (o.outfit === outfitFor(o, g.b.leverDown)) o.swapping = 0;
+  if (o.care) {
+    // Feeding is broken off by a call to fight; a release lets it go on.
+    if (called && o.care.kind === 'feed') endCare(g, o);
+    return;
+  }
+  // A release does not cut a meal short.
+  if (!called && o.meal) return;
   leaveWork(g, o);
+  leaveMeal(g, o);
   o.post = -1;
-  o.swapping = 0;
-  o.asleep = false;
-  if (outfitFor(o, g.b.leverDown) === 'gear') putDownLoad(g, o);
-}
-
-export function rethink(g: Battle): void {
-  for (const o of g.b.otters) if (!o.down) interrupt(g, o);
+  if (o.asleep) wake(g, o, true);
+  o.bed = -1;
+  o.lookAt = g.tick;
+  if (called) putDownLoad(g, o);
 }
 
 // ------------------------------------------------------------------------------------------------
 // One tick
 // ------------------------------------------------------------------------------------------------
 
-function runOtter(g: Battle, o: Otter): void {
-  const { b, cfg } = g;
-  if (o.reload > 0) o.reload--;
-  if (o.resting > 0) {
-    o.resting--;
-    return;
-  }
-  if (o.asleep) {
-    if (dutyNow(g) === 'sleep' && !o.haul && o.outfit === outfitFor(o, b.leverDown)) return;
-    o.asleep = false;
-  }
-  const before = at(g, o);
-  const free = advance(o, paceOf(g.config, cfg.otter.speed));
-  if (at(g, o) !== before) g.d.inStale = true;
-  if (!free) return;
-
-  const goal = chooseGoal(g, o);
-  if (goal >= 0 && goal !== at(g, o)) {
-    stepAlong(g, o, goal, goal === o.order ? 'ordered' : 'auto');
-    if (o.cost > 0) return;
-    // The way is blocked: somebody else may have more luck with the job, and this one looks for another place.
-    leaveWork(g, o);
-    o.post = -1;
-  }
-  halt(o);
-
-  if (o.outfit !== outfitFor(o, b.leverDown)) {
-    if (o.outfit === 'gear' && o.haul) return doHaul(g, o, o.haul);
-    if (goal !== at(g, o) || (o.outfit === 'work' && !rackSpots(g).includes(goal))) return;
-    if (o.swapping === 0) o.swapping = ticks(g.config, cfg.otter.swapSeconds);
-    o.swapping--;
-    if (o.swapping > 0) return;
-    o.outfit = outfitFor(o, b.leverDown);
-    o.post = -1;
-    g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
-    return;
-  }
-  if (o.outfit === 'gear') {
-    if (o.reload === 0) fireOtterGun(g, o);
-    return;
-  }
-  if (o.haul) return doHaul(g, o, o.haul);
-  if (o.device >= 0) return;
-  if (o.job >= 0) {
-    const job = b.jobs.find((j) => j.id === o.job);
-    if (job && workable(g, job)) workOn(g, job);
-    else leaveWork(g, o);
-    return;
-  }
-  if (dutyNow(g) === 'sleep') goToSleep(g, o, goal);
+/** To an ordinary meal or to bed an otter strolls, unless there is something to hurry for. */
+function strolls(g: Battle, o: Otter): boolean {
+  if (o.care || o.haul || !((o.meal && o.meal.left === 0) || o.bed >= 0)) return false;
+  // Between the warning and the dark everybody hurries, whether the machine stands or drives.
+  const { toDark, dark } = skyAt(g.config, calendarTick(g.b, g.ctx.world.clock));
+  if (!dark && toDark <= g.cfg.era.warningHours * hourTicks(g.config)) return false;
+  return !g.b.raid && o.activity !== 'overwork' && o.hunger >= g.cfg.day.hunger.low && o.rest > 0;
 }
 
-/** Lies down in the bed it has walked to, or where it stands when there is none. */
-function goToSleep(g: Battle, o: Otter, goal: TileIndex): void {
-  const bed = goal < 0 ? undefined : freeBeds(g, o).find((x) => x.sides.includes(at(g, o)));
-  if (goal >= 0 && !bed) {
-    o.post = -1;
+/** Walks on to a tile. True when it is there; without a way it gives up what it was after. */
+function reach(g: Battle, o: Otter, goal: TileIndex, mode: PathMode = 'auto'): boolean {
+  if (goal === at(g, o)) {
+    halt(o);
+    return true;
+  }
+  if (goal >= 0) stepAlong(g, o, goal, mode);
+  if (goal >= 0 && o.cost > 0) return false;
+  // The way is blocked: somebody else may have more luck with it, and this one looks for something else.
+  halt(o);
+  leaveWork(g, o);
+  leaveMeal(g, o);
+  o.bed = -1;
+  o.post = -1;
+  return false;
+}
+
+function runOtter(g: Battle, o: Otter): void {
+  if (o.reload > 0) o.reload--;
+  if (o.asleep) {
+    decide(g, o);
+    if (o.asleep) return;
+  }
+  const before = at(g, o);
+  const pace = paceOf(g.config, g.cfg.otter.speed * (1 - weakness(g, o)) * (strolls(g, o) ? g.cfg.day.stroll : 1));
+  const free = advance(o, pace);
+  if (at(g, o) !== before) g.d.inStale = true;
+  carryAlong(g, o);
+  if (!free) return;
+  decide(g, o);
+  if (o.asleep) return halt(o);
+  if (o.swapping > 0) return swap(g, o);
+  if (o.care) return runCare(g, o);
+  if (isCalled(g, o)) return fight(g, o);
+  if (o.order >= 0) {
+    if (reach(g, o, o.order, 'ordered') || o.cost === 0) o.order = -1;
     return;
   }
-  putDownLoad(g, o);
-  if (bed) lieDown(g, o, bed.tile);
-  o.post = -1;
+  if (o.haul) {
+    if (reach(g, o, o.post)) doHaul(g, o, o.haul);
+    return;
+  }
+  if (o.meal) {
+    if (reach(g, o, o.post)) eat(g, o);
+    return;
+  }
+  if (o.device >= 0) {
+    if (reach(g, o, o.post)) workDevice(g, o);
+    return;
+  }
+  if (o.job >= 0) {
+    if (!reach(g, o, o.post)) return;
+    const job = g.b.jobs.find((j) => j.id === o.job);
+    if (!job || !workable(g, job)) return letGo(g, o);
+    workOn(g, job, workSpeed(g, o));
+    if (o.job >= 0) spend(g, o);
+    return;
+  }
+  if (o.dig) {
+    if (reach(g, o, o.post)) digOn(g, o);
+    return;
+  }
+  if (o.plot >= 0) {
+    if (reach(g, o, o.post) && tendCrop(g, o.plot, workSpeed(g, o))) letGo(g, o);
+    return;
+  }
+  if (o.bed >= 0) {
+    const tile = bedTile(g, o, o.bed);
+    if (tile < 0) {
+      o.bed = -1;
+      o.lookAt = g.tick;
+    } else if (reach(g, o, tile)) lieDown(g, o);
+    return;
+  }
+  if (o.post >= 0 && reach(g, o, o.post)) {
+    // At the combat rack, to give the gear back; or it only made room.
+    if (o.outfit === 'gear') startSwap(g, o);
+    o.post = -1;
+  } else if (o.post < 0) halt(o);
+}
+
+export function lieDown(g: Battle, o: Otter): void {
+  halt(o);
   o.asleep = true;
+  o.post = -1;
+  o.lookAt = g.tick;
+}
+
+/** Done with it, or it makes no sense any more: it looks for the next thing at once. */
+function letGo(g: Battle, o: Otter): void {
+  leaveWork(g, o);
+  o.lookAt = g.tick;
+}
+
+/** After two hours at one thing an otter chooses again; what is best for it still, it goes on with. */
+function spend(g: Battle, o: Otter): void {
+  o.stint--;
+  if (o.stint > 0) return;
+  // A stint at a machine is all the player asked for; a plan is worked on until it is done.
+  if (o.errand?.at === 'object' && o.errand.id === o.device) o.errand = null;
+  letGo(g, o);
+}
+
+/** At its place at a device: it brings what is missing, sits down, or leaves when the device stands still. */
+function workDevice(g: Battle, o: Otter): void {
+  const device = g.d.objects.get(o.device);
+  const def = device && objectDef(g.cfg, device).device;
+  if (!device || !def) return letGo(g, o);
+  const status = readiness(g, device);
+  // Work without an end stops with the working day; a dish is finished.
+  if (!def.recipes && !o.errand && !mayWork(g, o)) return letGo(g, o);
+  if (status === 'noInput' && nextPiece(g, device).why === null) {
+    if (!fetchFor(g, o, device)) letGo(g, o);
+    return;
+  }
+  if (status !== 'working') return letGo(g, o);
+  const sides = sidesOf(g, placeTiles(g, { at: 'object', id: device.id }));
+  const shut = closingTiles(g);
+  if (!sides.includes(at(g, o)) || shut.has(at(g, o))) {
+    // It has just brought something and stands wherever it put it down.
+    const others = claimed(g, o);
+    o.post = nearest(g, o, sides.filter((t) => mayStay(g, t) && !shut.has(t) && !others.has(t)));
+    if (o.post < 0) letGo(g, o);
+    return;
+  }
+  if (o.since < 0) o.since = g.tick;
+  if (def.draw > 0 && !homePower(g, device).powered.has(device.id)) return letGo(g, o);
+  spend(g, o);
 }
 
 /** At the place: picks up what was promised and goes on to the next place, or puts down what fits. */
@@ -297,48 +323,50 @@ function doHaul(g: Battle, o: Otter, h: Haul): void {
   const next = h.picks[0];
   if (next) {
     const amount = Math.min(next.amount, available(g, next.from, h.item, h));
-    if (amount < next.amount) return leaveWork(g, o);
+    if (amount < 1) {
+      // This pile is gone: what is left of the trip still counts (docs/design/power-research-craft-skills.md, 1.9).
+      h.picks.shift();
+      h.amount -= next.amount;
+      const goal = h.picks[0]?.from ?? (o.carry ? h.to : null);
+      o.post = goal ? spotFor(g, o, goal) : -1;
+      if (o.post < 0) letGo(g, o);
+      return;
+    }
+    const fresh = freshAt(g, next.from, h.item);
     if (next.from.at === 'tile') takeFrom(g, next.from.id, h.item, amount);
-    else change(goodsAt(g, next.from) as Goods, h.item, -amount);
-    o.carry = { item: h.item, amount: (o.carry?.amount ?? 0) + amount };
+    else {
+      const from = goodsAt(g, next.from);
+      if (from) change(from, h.item, -amount);
+    }
+    const had = o.carry?.amount ?? 0;
+    o.carry = { item: h.item, amount: had + amount, fresh: ((o.carry?.fresh ?? 0) * had + fresh * amount) / (had + amount) };
+    h.amount -= next.amount - amount;
     h.picks.shift();
-    g.ctx.emit({ type: 'goods.moved', otter: o.id, item: h.item, amount, put: false });
+    g.ctx.emit({ type: 'goods.moved', otter: o.id, item: h.item, amount, put: false, tile: next.from.at === 'tile' ? next.from.id : -1 });
     o.post = spotFor(g, o, h.picks[0]?.from ?? h.to);
-    if (o.post < 0) leaveWork(g, o);
+    if (o.post < 0) letGo(g, o);
     return;
   }
-  if (!o.carry) return leaveWork(g, o);
+  if (!o.carry) return letGo(g, o);
+  const { fresh } = o.carry;
   const amount = Math.min(o.carry.amount, h.amount, room(g, h.to, h.item, h));
-  if (amount < 1) return leaveWork(g, o);
-  const to = h.to.at === 'tile' ? (g.b.stock[String(h.to.id)] ??= {}) : (goodsAt(g, h.to) as Goods);
-  addAll(to, { [h.item]: amount });
-  o.carry = o.carry.amount > amount ? { item: h.item, amount: o.carry.amount - amount } : null;
-  leaveWork(g, o);
-  g.ctx.emit({ type: 'goods.moved', otter: o.id, item: h.item, amount, put: true });
-  if (o.outfit === 'work') findWork(g, o, dutyNow(g));
-  else putDownLoad(g, o);
-}
-
-/**
- * Fuel is about to run out while the machine drives, or shortly before the dark, and nobody is up to see to it: one
- * sleeper gets up for a trip and goes back to bed.
- */
-function wakeForFuel(g: Battle): void {
-  const { b, cfg } = g;
-  const day = cfg.time.hoursPerDay * hourTicks(g.config);
-  const needed = b.fuel.ordered || b.travel.phase === 'moving' || skyAt(g.config, calendarTick(b, g.ctx.world.clock)).toDark < day;
-  if (!needed || !fuelUrgent(g)) return;
-  const bringing = (o: Otter): boolean => o.haul?.item === cfg.fuel.item;
-  const free = (o: Otter): boolean => !o.down && !o.asleep && o.resting === 0 && o.job < 0 && !o.haul && o.device < 0;
-  if (b.otters.some((o) => bringing(o) || free(o))) return;
-  for (const o of b.otters) if (o.asleep && findWork(g, o, 'sleep')) {
-    o.asleep = false;
-    return;
+  if (amount < 1) return letGo(g, o);
+  if (h.to.at === 'tile') lay(g, h.to.id, h.item, amount, fresh);
+  else {
+    const object = h.to.at === 'object' ? g.d.objects.get(h.to.id) : undefined;
+    const to = goodsAt(g, h.to);
+    if (to) addTo({ goods: to, fresh: object?.fresh ?? {} }, g.cfg, h.item, amount, fresh);
   }
+  o.carry = o.carry.amount > amount ? { ...o.carry, amount: o.carry.amount - amount } : null;
+  g.ctx.emit({ type: 'goods.moved', otter: o.id, item: h.item, amount, put: true, tile: h.to.at === 'tile' ? h.to.id : -1 });
+  if (o.device < 0) return letGo(g, o);
+  // The worker has brought what its device needs; anything too much goes back.
+  putDownLoad(g, o);
+  o.haul = null;
+  o.post = at(g, o);
 }
 
 export function runOtters(g: Battle): void {
-  if ((g.tick & 15) === 0 && dutyNow(g) === 'sleep') wakeForFuel(g);
   for (const o of g.b.otters) if (!o.down) runOtter(g, o);
 }
 
@@ -347,19 +375,7 @@ export function hurtOtter(g: Battle, o: Otter, damage: number): boolean {
   o.hp = Math.max(0, o.hp - damage);
   g.ctx.emit({ type: 'otter.struck', otter: o.id, damage });
   if (o.hp > 0) return false;
-  leaveWork(g, o);
-  putDownLoad(g, o);
-  o.down = true;
-  o.asleep = false;
-  o.armed = false;
-  o.order = -1;
-  o.post = -1;
-  o.swapping = 0;
-  o.resting = 0;
-  halt(o);
-  record(g)?.downed.push(o.id);
-  g.d.inStale = true;
-  g.ctx.emit({ type: 'otter.down', otter: o.id });
-  if (standingOtters(g.b).length === 0) g.ctx.end('lose', 'battle.lose.allDown');
+  goDown(g, o);
   return true;
 }
+

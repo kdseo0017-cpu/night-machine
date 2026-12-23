@@ -1,49 +1,92 @@
-/** Which signs lie on the map right now: the preview of what is carried, a field of fire, the tile under the mouse. */
+/** Which signs lie on the map right now: the preview of what is carried, a field of fire, the tile under the mouse, marks to dig. */
 import type { Board } from '../sim/battle/battle';
-import { footprint, objectDef } from '../sim/battle/derive';
+import { footprint, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
+import { rackAt, rackGroup } from '../sim/battle/goods';
 import type { Job } from '../sim/battle/types';
 import type { Controls, Preview } from './controls';
 
 /** Reasons to stand still that something can be done about. */
 const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter']);
 
+/** What a press on a rock or a vein would mark, or the area that is being drawn over them. */
+export interface Marking {
+  /** The rocks and veins it takes in. */
+  tiles: readonly number[];
+  /** False = their marks come off. */
+  on: boolean;
+  /** The area under way, in tiles: its first column and row, how wide and how high; null = none is drawn. */
+  box: { x: number; y: number; w: number; h: number } | null;
+}
+
 export interface Signs {
   preview: Preview | null;
   /** The field of fire of this weapon or step, as if it stood on `tile`. */
   fire: { def: string; tile: number } | null;
   hover: { tile: number; refused: boolean } | null;
-  /** The tiles of the thing whose panel is open. */
+  /** The tiles of the thing whose panel is open; racks that touch are open as one. */
   frame: readonly number[];
+  /** The tiles of the room whose panel is open. */
+  room: readonly number[];
+  marking: Marking | null;
   plans: readonly Job[];
 }
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], plans: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], marking: null, plans: [] };
 
-export function signsOf(board: Board, controls: Controls): Signs {
+/** `watching` = a record is played: nothing can be ordered. */
+export function signsOf(board: Board, controls: Controls, watching = false): Signs {
   const { b, d, cfg, map } = board;
+  const { inspected, hover: at } = controls;
   const preview = controls.preview(board);
+  const objectOn = (tile: number): Board['b']['objects'][number] | undefined => b.objects.find((x) => x.id === d.objectOn[tile]);
   const stepOn = (tile: number): { def: string; tile: number } | null => {
-    const o = b.objects.find((x) => x.id === d.objectOn[tile]);
+    const o = objectOn(tile);
     return o && objectDef(cfg, o).firingStep ? { def: o.def, tile: o.tile } : null;
   };
   let fire: Signs['fire'] = null;
   if (preview) {
     if (cfg.weapons[preview.def] || cfg.objects[preview.def]?.firingStep) fire = { def: preview.def, tile: preview.tile };
-  } else if (controls.inspected >= 0) {
-    const mount = map.mount[String(controls.inspected)];
-    fire = mount && !mount.wrecked ? { def: mount.def, tile: controls.inspected } : stepOn(controls.inspected);
-  } else if (controls.selected >= 0 && controls.hover >= 0) fire = stepOn(controls.hover);
+  } else if (inspected >= 0 && !controls.floor) {
+    const mount = map.mount[String(inspected)];
+    fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected } : stepOn(inspected);
+  } else if (controls.selected >= 0 && at >= 0) fire = stepOn(at);
 
-  const hovers = !preview && controls.hover >= 0 && d.deck[controls.hover] === 1 && (controls.tool.kind !== 'hand' || controls.sends(board));
-  const hover = hovers ? { tile: controls.hover, refused: controls.tool.kind === 'demolish' || (controls.sends(board) && controls.sendProblem(board) !== null) } : null;
+  const hovers = !preview && at >= 0 && d.deck[at] === 1 && (controls.tool.kind !== 'hand' || controls.sends(board));
+  const hover = hovers ? { tile: at, refused: controls.tool.kind === 'demolish' || (controls.sends(board) && controls.sendProblem(board) !== null) } : null;
 
   let frame: readonly number[] = [];
-  if (controls.inspected >= 0) {
-    const o = b.objects.find((x) => x.id === d.objectOn[controls.inspected]);
-    frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [controls.inspected];
+  let room: readonly number[] = [];
+  if (inspected >= 0) {
+    const o = objectOn(inspected);
+    const key = String(inspected);
+    const around = !controls.floor && (o || map.base[key] || b.crops[key]) ? undefined : roomAt(d, inspected);
+    if (around) room = around.tiles;
+    else if (rackAt(board, inspected)) frame = rackGroup(board, inspected).map((r) => r.tile);
+    else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [inspected];
   }
-  return { preview, fire, hover, frame, plans: b.jobs };
+  return { preview, fire, hover, frame, room, marking: watching ? null : markingOf(board, controls), plans: b.jobs };
+}
+
+function markingOf(board: Board, controls: Controls): Marking | null {
+  const { marking, hover } = controls;
+  if (!marking && (controls.tool.kind !== 'hand' || board.b.travel.phase !== 'anchored')) return null;
+  const { width } = board.d;
+  let box: Marking['box'] = null;
+  if (marking?.box && hover >= 0) {
+    const [ax, ay, bx, by] = [marking.from % width, Math.floor(marking.from / width), hover % width, Math.floor(hover / width)];
+    box = { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(ax - bx) + 1, h: Math.abs(ay - by) + 1 };
+  }
+  const tiles = controls.toMark(board);
+  return tiles.length > 0 || box ? { tiles, on: marking?.on ?? true, box } : null;
+}
+
+/** The sides of some tiles where none of the others lies: for each, the tile and which side (0 north, 1 east, 2 south, 3 west). */
+export function borderOf(tiles: readonly number[], width: number): [tile: number, side: 0 | 1 | 2 | 3][] {
+  const all = new Set(tiles);
+  const out: [number, 0 | 1 | 2 | 3][] = [];
+  for (const t of tiles) [-width, 1, width, -1].forEach((by, side) => !all.has(t + by) && out.push([t, side as 0 | 1 | 2 | 3]));
+  return out;
 }
 
 /** The lamp on a device: green while it works, yellow while it waits for something the player could change. */

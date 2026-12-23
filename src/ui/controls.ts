@@ -4,12 +4,17 @@
  */
 import type { Board } from '../sim/battle/battle';
 import { commandable, maySend } from '../sim/battle/commands';
-import { footprint, objectDef } from '../sim/battle/derive';
+import { FOUR, footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
+import { inDigReach, isMarked, patchOf } from '../sim/battle/outside';
+import { hungBefore } from '../sim/battle/rig';
+import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
-import { buildProblem, demolishTarget, jobTiles, mountMoveProblem, objectMoveProblem } from '../sim/battle/placement';
+import { moduleProblem } from '../sim/battle/modules';
+import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, yields } from '../sim/battle/placement';
+import { powerGauge, type PowerGauge } from '../sim/battle/power';
 import type { Job } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
-import type { Seen } from './painter';
+import { ottersAt } from './panels';
 import type { Session } from './session';
 
 export type Tool =
@@ -17,6 +22,10 @@ export type Tool =
   | { kind: 'build'; def: string; turned: boolean }
   | { kind: 'demolish' }
   | { kind: 'repair' }
+  /** Marking floor for a crop, tile by tile. */
+  | { kind: 'crop'; def: string }
+  /** Choosing where the next module goes. */
+  | { kind: 'module' }
   /** Carrying a turret (`from` = its tile) or furniture (`from` = its id) to a new place. */
   | { kind: 'carry'; what: 'mount' | 'object'; from: number; def: string; turned: boolean };
 
@@ -31,6 +40,9 @@ export interface Preview {
   problem: string | null;
 }
 
+/** One of the things that lie over each other at a place. */
+type Pile = { kind: 'otter'; id: number } | { kind: 'thing' | 'floor' };
+
 export class Controls {
   tool: Tool = HAND;
   /** Tile under the mouse, or -1. */
@@ -39,31 +51,78 @@ export class Controls {
   selected = -1;
   /** Tile of the thing whose panel is open, or -1. A turret or a firing step also shows its field of fire. */
   inspected = -1;
+  /** The otter that was selected when the panel was opened, or -1: the panel offers to send it there. */
+  asker = -1;
+  /** Has something been placed since the button went down? */
+  private stroke = false;
+  /** Where the stroke under way has put something last, or -1. */
+  private placed = -1;
+  /** Tiles this stroke has taken already: the orders for them may still be on their way. */
+  private readonly laid = new Set<number>();
+  /** Where the stroke has got to, in tiles. */
+  private drawn = { x: 0, y: 0 };
+  /** Digging is being marked from this tile on, or the marks taken off; null = it is not. */
+  marking: { from: number; on: boolean; box: boolean } | null = null;
+  /** Does the open panel tell of the floor, whatever stands on it? */
+  floor = false;
+  /** The product whose number at the top was clicked, or ''. */
+  product = '';
+  /** Is the panel of the raid open? */
+  raid = false;
 
   constructor(
     private readonly refuse: (reason: string) => void,
     private readonly clicked: () => void,
   ) {}
 
+  /** Closes every panel. */
+  private close(): void {
+    this.selected = -1;
+    this.closePanel();
+  }
+
   reset(): void {
     this.tool = HAND;
-    this.selected = -1;
-    this.inspected = -1;
+    this.close();
+  }
+
+  /** Opens the panel of a product, or closes it. */
+  look(product: string): void {
+    const same = this.product === product;
+    this.reset();
+    if (!same) this.product = product;
   }
 
   take(tool: Tool): void {
     const same = this.tool.kind === tool.kind && (tool.kind !== 'build' || (this.tool.kind === 'build' && this.tool.def === tool.def));
     this.tool = same ? HAND : tool;
-    this.selected = -1;
-    this.inspected = -1;
+    this.close();
   }
 
-  /** Puts away whatever is in hand. False when there was nothing. */
-  drop(): boolean {
-    if (this.tool.kind === 'hand' && this.selected < 0 && this.inspected < 0) return false;
+  /** Puts away the tool in hand, or what is being carried. False when there was nothing. */
+  putAway(): boolean {
+    if (this.tool.kind === 'hand') return false;
     this.tool = HAND;
-    this.selected = -1;
+    return true;
+  }
+
+  /** Is the panel of a thing, a product or the raid open? */
+  get panel(): boolean {
+    return this.inspected >= 0 || this.product !== '' || this.raid;
+  }
+
+  closePanel(): void {
+    this.asker = -1;
     this.inspected = -1;
+    this.floor = false;
+    this.product = '';
+    this.raid = false;
+  }
+
+  /** Lets go of the selected otter. False when there was none. */
+  leave(): boolean {
+    if (this.selected < 0) return false;
+    this.selected = -1;
     return true;
   }
 
@@ -71,13 +130,17 @@ export class Controls {
     if (this.tool.kind === 'build' || (this.tool.kind === 'carry' && this.tool.what === 'object')) this.tool = { ...this.tool, turned: !this.tool.turned };
   }
 
-  /** A raid begins: building tools go back in the box. */
+  /** What is gone cannot stay selected or open. The tool in hand stays, whatever happens. */
   follow(board: Board): void {
-    const mending = this.tool.kind === 'repair' && !board.b.leverDown;
-    if (board.b.raid && this.tool.kind !== 'hand' && !mending) this.tool = HAND;
+    if (!board.b.raid) this.raid = false;
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
-    if (this.inspected >= 0 && !hasPanel(board, this.inspected)) this.inspected = -1;
+    if (this.inspected < 0) this.asker = -1;
+    // The panel of a thing closes with the thing; bare floor has the panel of its room.
+    if (this.inspected >= 0 && !(this.floor ? tellsOfRoom(board, this.inspected) : occupied(board, this.inspected))) {
+      this.inspected = -1;
+      this.floor = false;
+    }
   }
 
   /** Picks an otter by its card: its panel opens. */
@@ -99,7 +162,7 @@ export class Controls {
   /** Takes the thing of the open panel in hand; the next click puts it down. */
   lift(board: Board, tile: number): void {
     const thing = this.liftable(board, tile);
-    if (!thing) return this.refuse(board.b.raid ? 'raidActive' : 'jobHere');
+    if (!thing) return this.refuse('jobHere');
     this.reset();
     this.tool = thing;
   }
@@ -110,9 +173,36 @@ export class Controls {
     return may.ok ? null : may.reason;
   }
 
+  /** What lies one over the other at a place, from the top: otters, the thing on the tile under the mouse, the floor of its room. */
+  private pile(session: Session, otters: readonly number[]): Pile[] {
+    const board = session.board();
+    const { hover } = this;
+    const out: Pile[] = otters.map((id) => ({ kind: 'otter', id }));
+    if (occupied(board, hover)) out.push({ kind: 'thing' });
+    if (tellsOfRoom(board, hover)) out.push({ kind: 'floor' });
+    return out;
+  }
+
+  /** Is this what is picked now? */
+  private picked(board: Board, p: Pile): boolean {
+    if (p.kind === 'otter') return this.selected === p.id;
+    if (this.selected >= 0 || this.inspected < 0 || this.floor !== (p.kind === 'floor')) return false;
+    return p.kind === 'floor' ? roomAt(board.d, this.inspected) === roomAt(board.d, this.hover) : samePanel(board, this.inspected, this.hover);
+  }
+
+  /**
+   * Does a drag from here take up the thing on the tile? Not from under an otter, unless the thing itself is picked.
+   * `otters` = those that are seen at this place, the topmost first: the painter knows, from the plain map it follows
+   * from where they stand.
+   */
+  lifts(session: Session, x: number, y: number, otters: readonly number[] = ottersAt(session, x, y)): boolean {
+    const pile = this.pile(session, otters);
+    return pile[0]?.kind !== 'otter' || pile.some((p) => p.kind === 'thing' && this.picked(session.board(), p));
+  }
+
   /** What could be picked up on a tile: the turret first, then the furniture. */
   liftable(board: Board, tile: number): Tool | null {
-    if (board.b.raid || tile < 0) return null;
+    if (tile < 0) return null;
     const mount = board.map.mount[String(tile)];
     if (mount && !mount.wrecked && !this.planAt(board, tile)) return { kind: 'carry', what: 'mount', from: tile, def: mount.def, turned: false };
     const object = board.b.objects.find((o) => o.id === board.d.objectOn[tile]);
@@ -132,19 +222,148 @@ export class Controls {
     if (hover < 0) return null;
     if (tool.kind === 'build') {
       const object = board.cfg.objects[tool.def];
-      const tiles = object ? footprint(object, hover, tool.turned, board.d.width) : [hover];
-      return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: board.b.leverDown ? 'leverDown' : buildProblem(board, tool.def, hover, tool.turned) };
+      const tile = object?.firingStep ? this.behindWall(board, tool.def) : hover;
+      const tiles = object ? footprint(object, tile, tool.turned, board.d.width) : [tile];
+      return { def: tool.def, tile, tiles, turned: tool.turned, problem: buildProblem(board, tool.def, tile, tool.turned) };
+    }
+    if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, problem: cropProblem(board, hover) };
+    if (tool.kind === 'module') {
+      const tile = this.beside(board);
+      return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, problem: moduleProblem(board, tile) };
     }
     if (tool.kind !== 'carry') return null;
     const def = tool.what === 'object' ? board.cfg.objects[tool.def] : undefined;
     const tiles = def ? footprint(def, hover, tool.turned, board.d.width) : [hover];
     const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
     const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
-    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: board.b.leverDown ? 'leverDown' : home ? null : problem };
+    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
   }
 
-  /** The player lets go of what they carry, or clicks with a tool in hand. */
-  use(session: Session, seen: Seen): void {
+  /** Where a firing step goes while the mouse is on the outer wall itself: the floor right behind it. */
+  private behindWall(board: Board, def: string): number {
+    const { hover } = this;
+    if (board.d.outer[hover] !== 1) return hover;
+    const floor = FOUR.map(([dx, dy]) => hover + dy * board.d.width + dx).filter((t) => board.d.deck[t] === 1 && board.d.outer[t] !== 1);
+    return floor.find((t) => buildProblem(board, def, t, false) === null) ?? floor[0] ?? hover;
+  }
+
+  /**
+   * The power bar for the turret in hand, while it is held over a place that can take it. As long as the button that
+   * placed one is down the bar speaks of that one; then it is gone until the next place, so that no turret seems to
+   * cost what the next one would.
+   */
+  gauge(session: Session): PowerGauge | null {
+    const { tool, placed } = this;
+    const { config } = session.sim;
+    if (tool.kind !== 'build' || !config.battle.weapons[tool.def]) return null;
+    const board = session.board();
+    if (placed >= 0) return powerGauge(session.world.state, config, tool.def, planOn(board, placed) !== undefined);
+    const preview = this.preview(board);
+    return preview && !preview.problem ? powerGauge(session.world.state, config, tool.def) : null;
+  }
+
+  /** The place for a module nearest to the mouse that touches the machine: its top-left tile. */
+  private beside(board: Board): number {
+    const { width } = board.d;
+    const { x, y, size } = board.b.deck;
+    const half = Math.floor(size / 2);
+    const dx = (this.hover % width) - half - x;
+    const dy = Math.floor(this.hover / width) - half - y;
+    const slide = (by: number): number => Math.max(1 - size, Math.min(size - 1, Math.abs(by) <= 2 ? 0 : by));
+    const across = Math.abs(dx) >= Math.abs(dy);
+    return (y + (across ? slide(dy) : dy < 0 ? -size : size)) * width + x + (across ? (dx < 0 ? -size : size) : slide(dx));
+  }
+
+  /** Does the tool in hand draw a stroke: crops, and everything that takes a single tile (docs/design/work-goods-building.md, 8.1)? */
+  draws(board: Board): boolean {
+    const { tool } = this;
+    if (tool.kind === 'crop') return true;
+    if (tool.kind !== 'build') return false;
+    const object = board.cfg.objects[tool.def];
+    return !object || (object.w === 1 && object.h === 1);
+  }
+
+  /**
+   * The button goes down on a rock or a vein: dragging marks what lies in the area, a click all that hangs together; on
+   * something marked it takes the marks off [director 2026-12-23]. False = nothing to mark here, the press means what it
+   * always does.
+   */
+  startMarking(board: Board): boolean {
+    const { phase } = board.b.travel;
+    if (this.tool.kind !== 'hand' || this.hover < 0 || board.d.land[this.hover] === 0 || (phase !== 'anchored' && phase !== 'lowering')) return false;
+    this.marking = { from: this.hover, on: !isMarked(board, this.hover), box: false };
+    return true;
+  }
+
+  /** The rocks and veins the marking under way takes in: with none under way, those a click here would. */
+  toMark(board: Board): number[] {
+    const { marking, hover } = this;
+    const { d } = board;
+    const from = marking?.from ?? hover;
+    if (from < 0) return [];
+    const on = marking?.on ?? !isMarked(board, from);
+    let tiles: number[] = [];
+    if (marking?.box) {
+      if (hover < 0) return [];
+      const [x0, x1] = [from % d.width, hover % d.width].sort((p, q) => p - q) as [number, number];
+      const [y0, y1] = [Math.floor(from / d.width), Math.floor(hover / d.width)].sort((p, q) => p - q) as [number, number];
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles.push(y * d.width + x);
+    } else tiles = patchOf(board, from);
+    return tiles.filter((t) => d.land[t] !== 0 && isMarked(board, t) !== on && (!on || inDigReach(board, t)));
+  }
+
+  /** The button is let go. What is selected or open stays so. */
+  endMarking(session: Session): void {
+    const { marking } = this;
+    if (!marking) return;
+    const tiles = this.toMark(session.board());
+    this.marking = null;
+    // With nothing to mark, the tile itself says why.
+    session.send({ type: 'dig.mark', tiles: tiles.length > 0 ? tiles : [marking.from], on: marking.on });
+    this.clicked();
+  }
+
+  /** The button goes down: whatever is placed until it is let go is one stroke, and undone as one. */
+  startStroke(x: number, y: number): void {
+    this.stroke = false;
+    this.laid.clear();
+    this.placed = -1;
+    this.drawn = { x, y };
+  }
+
+  /** The button is let go. */
+  endStroke(): void {
+    this.placed = -1;
+    this.marking = null;
+  }
+
+  /**
+   * The mouse has moved to a place (in tiles) with the button held down: the tool goes on every tile it crossed on the
+   * way, however quick it was. What cannot take it is passed over.
+   */
+  paint(session: Session, x: number, y: number): void {
+    const board = session.board();
+    const from = this.drawn;
+    this.drawn = { x, y };
+    if (!this.draws(board)) return;
+    const { hover, tool } = this;
+    const { width, height } = session.world.state.map;
+    for (const [tx, ty] of crossed(from.x, from.y, x, y)) {
+      if (tx < 0 || ty < 0 || tx >= width || ty >= height) continue;
+      this.hover = ty * width + tx;
+      const p = this.preview(board);
+      if (!p || p.problem || this.laid.has(p.tile)) continue;
+      if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [this.hover], def: tool.def, more: this.stroke });
+      else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned, more: this.stroke });
+      this.stroke = true;
+      this.placed = p.tile;
+      this.laid.add(p.tile);
+    }
+    this.hover = hover;
+  }
+
+  /** The player lets go of what they carry, or clicks with a tool in hand. `otters` as in `lifts`. */
+  use(session: Session, x: number, y: number, otters: readonly number[] = ottersAt(session, x, y)): void {
     const board = session.board();
     const { tool, hover } = this;
     const send = (command: GameCommand): void => {
@@ -158,7 +377,10 @@ export class Controls {
         if (!p) return;
         if (p.problem) return this.refuse(p.problem);
         // It stays in hand for the next one; plans may wait for their goods.
-        send({ type: 'build.place', def: tool.def, tile: hover, turned: tool.turned });
+        this.stroke = true;
+        this.placed = p.tile;
+        this.laid.add(p.tile);
+        send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned });
         return;
       }
       case 'carry': {
@@ -173,9 +395,25 @@ export class Controls {
         this.tool = HAND;
         return;
       }
+      case 'crop': {
+        const p = this.preview(board);
+        if (p?.problem) return this.refuse(p.problem);
+        this.stroke = true;
+        return send({ type: 'crop.mark', tiles: [hover], def: tool.def });
+      }
+      case 'module': {
+        const p = this.preview(board);
+        if (!p) return;
+        if (p.problem) return this.refuse(p.problem);
+        send({ type: 'module.place', tile: p.tile });
+        this.tool = HAND;
+        return;
+      }
       case 'demolish': {
         const plan = this.planAt(board, hover);
-        if (plan) return send({ type: 'job.cancel', job: plan.id });
+        // A wreck always has its repair on order: the tool clears it all the same, where it can be cleared.
+        if (plan && !(yields(plan) && typeof demolishTarget(board, hover) !== 'string')) return send({ type: 'job.cancel', job: plan.id });
+        if (board.b.crops[String(hover)]) return send({ type: 'crop.clear', tiles: [hover] });
         const target = demolishTarget(board, hover);
         if (typeof target === 'string') return this.refuse(target);
         return send({ type: 'demolish.order', tile: hover });
@@ -186,14 +424,9 @@ export class Controls {
       case 'hand':
         break;
     }
-    const otter = board.b.otters.find((o) => o.id === seen.otter);
-    if (otter) {
-      this.selected = this.selected === otter.id ? -1 : otter.id;
-      this.inspected = -1;
-      return this.clicked();
-    }
-    if (this.selected >= 0 && !this.sends(board)) this.selected = -1;
-    if (this.selected >= 0) {
+    const pile = this.pile(session, otters);
+    // One that is called to fight goes where nobody is, whatever stands there.
+    if (this.sends(board) && pile[0]?.kind !== 'otter') {
       if (board.d.deck[hover] !== 1) this.selected = -1;
       else {
         const problem = this.sendProblem(board);
@@ -202,26 +435,84 @@ export class Controls {
       }
       return;
     }
-    const open = hasPanel(board, hover) && !samePanel(board, this.inspected, hover);
-    this.inspected = open ? hover : -1;
-    if (open) this.clicked();
+    // Another click on the same place goes one further down, and from the floor back to the top.
+    const now = pile.findIndex((p) => this.picked(board, p));
+    const next = now === 0 && pile.length === 1 ? undefined : pile[(now + 1) % pile.length];
+    // From one thing to the next it stays the same otter that is meant.
+    const asker = this.selected >= 0 ? this.selected : this.asker;
+    this.close();
+    if (!next) return;
+    if (next.kind === 'otter') this.selected = next.id;
+    else {
+      this.inspected = hover;
+      this.floor = next.kind === 'floor';
+      this.asker = asker;
+    }
+    this.clicked();
   }
 
-  /** The other mouse button: put things away, or cancel the plan under the mouse. */
-  back(session: Session): void {
-    if (this.drop()) return;
-    const plan = this.planAt(session.board(), this.hover);
-    if (plan) {
-      session.send({ type: 'job.cancel', job: plan.id });
+  /** Would the other mouse button send the selected otter to do what is under the mouse? */
+  orders(board: Board): boolean {
+    const otter = board.b.otters.find((o) => o.id === this.selected);
+    return otter !== undefined && this.hover >= 0 && takesErrand(board, otter, this.hover);
+  }
+
+  /** The other mouse button with an otter selected: it does this one thing first. False when that can mean nothing here. */
+  order(session: Session): boolean {
+    const board = session.board();
+    if (!this.orders(board)) return false;
+    const problem = errandProblem(board, this.selected, this.hover);
+    if (problem) this.refuse(problem);
+    else {
+      session.send({ type: 'otter.do', otter: this.selected, tile: this.hover });
       this.clicked();
     }
+    return true;
+  }
+
+  /** The other mouse button on a plan calls it off, unless a click would send an otter there. False when there was none. */
+  callOff(session: Session): boolean {
+    const board = session.board();
+    const plan = this.sends(board) ? undefined : this.planAt(board, this.hover);
+    if (!plan) return false;
+    session.send({ type: 'job.cancel', job: plan.id });
+    this.clicked();
+    return true;
   }
 }
 
-/** Is there something on this tile, or planned there, that a click tells about? */
-function hasPanel(board: Board, tile: number): boolean {
+/** Every tile a straight line runs through after the one it starts on. Each touches the one before with a whole side. */
+export function crossed(x0: number, y0: number, x1: number, y1: number): [number, number][] {
+  let [tx, ty] = [Math.floor(x0), Math.floor(y0)];
+  const [dx, dy] = [x1 - x0, y1 - y0];
+  const [sx, sy] = [Math.sign(dx), Math.sign(dy)];
+  /** How far along the line, from 0 to 1, the next column and the next row begin. */
+  let nextX = dx === 0 ? Infinity : (tx + (sx > 0 ? 1 : 0) - x0) / dx;
+  let nextY = dy === 0 ? Infinity : (ty + (sy > 0 ? 1 : 0) - y0) / dy;
+  const out: [number, number][] = [];
+  const [ex, ey] = [Math.floor(x1), Math.floor(y1)];
+  while (tx !== ex || ty !== ey) {
+    if (ty === ey || (tx !== ex && nextX < nextY)) {
+      tx += sx;
+      nextX += Math.abs(1 / dx);
+    } else {
+      ty += sy;
+      nextY += Math.abs(1 / dy);
+    }
+    out.push([tx, ty]);
+  }
+  return out;
+}
+
+/** Is this floor of a room, or of one that only a wreck keeps from being one? */
+function tellsOfRoom(board: Board, tile: number): boolean {
+  return roomAt(board.d, tile) !== undefined || roomLack(board.d, board.map, board.config, tile)?.why === 'wreck';
+}
+
+/** Is there something on this tile, or planned there? */
+function occupied(board: Board, tile: number): boolean {
   const key = String(tile);
-  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || planOn(board, tile) !== undefined;
+  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOn(board, tile) !== undefined || hungBefore(board, tile) !== undefined;
 }
 
 function samePanel(board: Board, a: number, b: number): boolean {

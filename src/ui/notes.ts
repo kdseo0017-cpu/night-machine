@@ -1,0 +1,271 @@
+/** All alarms: chips for what is true now, and a few for what has happened (docs/design/raids-screen.md, 1.8 and 2.5). */
+import type { Column } from '../config';
+import type { Board } from '../sim/battle/battle';
+import { hourTicks } from '../sim/battle/calendar';
+import { FOUR, footprint, objectDef } from '../sim/battle/derive';
+import { deviceStatus, hasFuel, homeLine, homePower, readFuel } from '../sim/battle/devices';
+import { fuelFallsShort } from '../sim/battle/era';
+import { foodDays, foodGap } from '../sim/battle/food';
+import { volumeOf } from '../sim/battle/goods';
+import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
+import { homeSpot, inDigReach, isOutside, markedTiles } from '../sim/battle/outside';
+import { canGoOut, offDeck } from '../sim/battle/ways';
+import type { DeckObject, Otter } from '../sim/battle/types';
+import type { GameEvent } from '../sim/types';
+import { t } from './i18n';
+import type { Session } from './session';
+
+type Colour = 'red' | 'yellow' | 'green';
+
+export interface Chip {
+  id: string;
+  colour: Colour;
+  text: string;
+  /** What a click selects: an otter, or a tile. */
+  otter?: number;
+  tile?: number;
+  product?: string;
+  /** What it explains under the mouse. */
+  ask?: string;
+  /** A place that is no tile of the base, in tiles. */
+  spot?: { x: number; y: number };
+  /** Opens the panel of the raid. */
+  raid?: boolean;
+  /** The one thing it offers to do. */
+  act?: 'raise';
+  /** Something that happened: it can be closed. */
+  closable: boolean;
+}
+
+const RANK: Record<Colour, number> = { red: 0, yellow: 1, green: 2 };
+const MOST_EVENTS = 3;
+/** Hours of the colony clock after which a word about something that happened goes by itself. */
+const NOTE_HOURS = 24;
+/** Hours of fuel in the generator below which it is nearly empty, and from which it no longer is [for testing]. */
+const NEARLY_EMPTY = { on: 5, off: 6 };
+/** Working hours a machine for heavy work stands without room before a word about it. */
+const STUCK_HOURS = 1;
+/** While the lever is down in a raid only these stand (docs/design/raids-screen.md, 1.8.7). */
+const IN_BATTLE = /^(light|raid|down\..*|rack\..*|wall|turret)$/;
+const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+
+interface Note extends Chip {
+  count: number;
+  amount: number;
+  /** Growing with every event. */
+  at: number;
+  /** The last tick on the colony clock it stands. */
+  until: number;
+  /** Does what it tells of still hold? */
+  holds(board: Board): boolean;
+}
+
+export class Notes {
+  /** All that stand, the most urgent first; the screen shows the first few. */
+  private events: Note[] = [];
+  private stamp = 0;
+  /** What fell since the last word about it was closed. */
+  private fallen: Record<'wall' | 'turret', number[]> = { wall: [], turret: [] };
+  /** The generator was nearly empty when last looked at. */
+  private low = false;
+  /** The fuel would not last until the light when last looked at. */
+  private lacking = false;
+  /** Since when, on the colony clock, a machine has had no room for what it makes. */
+  private stuck = new Map<number, number>();
+  private unsaved = false;
+  /** The raid whose result stands on the screen, or -1. */
+  result = -1;
+
+  clear(): void {
+    this.events = [];
+    this.fallen = { wall: [], turret: [] };
+    this.low = false;
+    this.lacking = false;
+    this.stuck.clear();
+    this.unsaved = false;
+    this.result = -1;
+  }
+
+  /** A save has worked, or not. */
+  saved(ok: boolean, board: Board, now: number): void {
+    this.unsaved = !ok;
+    if (!ok) this.add({ id: 'unsaved', colour: 'yellow', text: t('say.notSaved') }, now, board, () => this.unsaved);
+  }
+
+  close(id: string): void {
+    if (id === 'wall' || id === 'turret') this.fallen[id] = [];
+    this.events = this.events.filter((n) => n.id !== id);
+  }
+
+  /** Takes in what happened at this tick of the colony clock. */
+  hear(e: GameEvent, board: Board, now: number): void {
+    const otter = 'otter' in e ? board.b.otters.find((o) => o.id === e.otter) : undefined;
+    const name = otter ? t(otter.name) : '';
+    if (e.type === 'raid.alarm') this.result = -1;
+    else if (e.type === 'raid.cleared') this.result = e.raid;
+    else if (e.type === 'structure.wrecked') {
+      this.fell('wall', e.tile, board, now);
+      if (e.mount !== '') this.fell('turret', e.tile, board, now);
+    } else if (e.type === 'fuel.empty') this.add({ id: 'dry', colour: 'red', text: t('note.dry'), tile: heartTile(board) }, now, board, (is) => !hasFuel(is));
+    else if (e.type === 'otter.notice' && otter) this.add({ id: `${e.about}.${otter.id}`, colour: 'yellow', text: t(`note.${e.about}`, { name }), otter: otter.id }, now, board, (is) => is.b.otters.some((o) => o.id === otter.id && !o.down && o.told.includes(e.about)));
+    else if (e.type === 'food.spoiled') {
+      const amount = (this.events.find((n) => n.id === 'spoiled')?.amount ?? 0) + e.amount;
+      this.add({ id: 'spoiled', colour: 'green', text: t('note.spoiled', { n: amount }), product: board.cfg.day.food.plain }, now, board, () => true, e.amount);
+    } else if (e.type === 'module.joined') this.add({ id: 'module', colour: 'green', text: t('note.joined', { before: Math.floor(e.before), after: Math.floor(e.after) }), tile: middle(board) }, now, board, () => true);
+    else if (e.type === 'module.closed') this.add({ id: 'module', colour: 'green', text: t('note.closed'), tile: middle(board) }, now, board, () => true);
+  }
+
+  /** One word for all that fell, until each of them stands again. */
+  private fell(id: 'wall' | 'turret', tile: number, board: Board, now: number): void {
+    const wrecked = (is: Board, at: number): boolean => (id === 'wall' ? is.map.base : is.map.mount)[String(at)]?.wrecked === true;
+    // With the raid over, the word about broken outer walls takes the place of this one.
+    const holds = (is: Board): boolean => this.fallen[id].some((at) => wrecked(is, at) && (id === 'turret' || is.b.raid !== null || is.d.outer[at] !== 1));
+    this.fallen[id] = [...this.fallen[id].filter((at) => at !== tile && wrecked(board, at)), tile];
+    const n = this.fallen[id].length;
+    this.add({ id, colour: 'red', text: n > 1 ? t(`note.${id}s`, { n }) : t(`note.${id}`), tile }, now, board, holds);
+  }
+
+  private add(note: Omit<Chip, 'closable'>, now: number, board: Board, holds: (board: Board) => boolean, amount = 0): void {
+    const old = this.events.find((n) => n.id === note.id);
+    const next: Note = { ...note, closable: true, count: (old?.count ?? 0) + 1, amount: (old?.amount ?? 0) + amount, at: ++this.stamp, holds, until: now + NOTE_HOURS * hourTicks(board.config) };
+    this.events = [next, ...this.events.filter((n) => n !== old)].sort((p, q) => RANK[p.colour] - RANK[q.colour] || q.at - p.at);
+  }
+
+  /** Every chip that stands now, in the fixed order. */
+  chips(session: Session, board: Board): Chip[] {
+    // Gone with their cause, and after a day in any case (docs/design/raids-screen.md, 1.8.6).
+    const now = session.world.clock.colonyTick;
+    this.events = this.events.filter((n) => now <= n.until && n.holds(board));
+    const fight = board.b.raid !== null && board.b.leverDown;
+    const shown = <T extends Chip>(all: T[]): T[] => (fight ? all.filter((c) => IN_BATTLE.test(c.id)) : all);
+    return [...shown(this.states(session, board)), ...shown(this.events).slice(0, MOST_EVENTS)];
+  }
+
+  /** Hours in the generator are few, and it runs or soon has to. */
+  private nearlyEmpty({ b, cfg }: Board, store: number, toDark: number, hour: number): boolean {
+    const matters = b.travel.phase === 'moving' || toDark < cfg.era.noticeHours * hour;
+    this.low = matters && store < (this.low ? NEARLY_EMPTY.off : NEARLY_EMPTY.on);
+    return this.low;
+  }
+
+  /** Will the fuel not last until the light? The line at the top of the screen asks here too. */
+  fuelShort(session: Session, board: Board): boolean {
+    this.lacking = fuelFallsShort(board, session.sky, this.lacking);
+    return this.lacking;
+  }
+
+  /** Machines for heavy work that have had no room for an hour of the working day. */
+  private noRoom(session: Session, board: Board): DeckObject[] {
+    const { b, cfg } = board;
+    const now = session.world.clock.colonyTick;
+    const { hour } = session.sky;
+    const heavy = b.objects.filter((o) => objectDef(cfg, o).device?.heavy);
+    for (const o of heavy) {
+      if (hour < cfg.time.workFrom || hour >= cfg.time.workTo || deviceStatus(board, o) !== 'noRoom') this.stuck.delete(o.id);
+      else if (!this.stuck.has(o.id)) this.stuck.set(o.id, now);
+    }
+    return heavy.filter((o) => now - (this.stuck.get(o.id) ?? now) >= STUCK_HOURS * session.hourTicks);
+  }
+
+  /**
+   * What is true now, in the fixed order of docs/design/raids-screen.md, 1.8.1: the dark era, the raid, otters down, the
+   * lever, fuel, food, cold racks and power, the otters, the rest. What to do about the dark itself stands in the line at
+   * the top of the screen.
+   */
+  private states(session: Session, board: Board): Chip[] {
+    const { b, cfg, config } = board;
+    const { sky, hourTicks: hour } = session;
+    const heart = heartTile(board);
+    const out: Chip[] = [];
+    const add = (id: string, colour: Colour, text: string, where: Omit<Chip, 'id' | 'colour' | 'text' | 'closable'> = {}): void => void out.push({ id, colour, text, closable: false, ...where });
+    if (sky.dark && sky.toLight <= cfg.era.warningHours * hour) add('light', 'green', t('chip.light', { n: Math.ceil(sky.toLight / config.tickRate) }), { tile: heart });
+    if (b.raid) {
+      const { dirX, dirY, index } = b.raid;
+      const arrow = ARROWS[(Math.round((4 * Math.atan2(dirY, dirX)) / Math.PI) + 8) % 8] as string;
+      const { x, y, w, h } = board.d.box;
+      const far = Math.hypot(dirX, dirY) || 1;
+      const record = b.records[index];
+      const text = record && record.contactTick >= 0 ? t('chip.raidLeft', { arrow, left: b.monsters.length, count: record.count }) : t('chip.raid', { arrow });
+      add('raid', 'red', text, { raid: true, spot: { x: x + w / 2 + (dirX / far) * (w / 2), y: y + h / 2 + (dirY / far) * (h / 2) } });
+    }
+    for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t('chip.down', { name: t(o.name) }), { otter: o.id });
+
+    const racks = b.objects.filter((o) => objectDef(cfg, o).coolDraw > 0 && volumeOf(cfg, b.stock[String(o.tile)]) > 0);
+    const { cooled } = homePower(board);
+    const warm = racks.filter((o) => !cooled.has(o.id));
+    if (!b.raid && b.leverDown) {
+      const worn = b.otters.filter((o) => !o.down && (o.hunger < cfg.day.hunger.low || o.rest === 0)).map((o) => t(o.name));
+      add('lever', warm.length > 0 ? 'red' : 'yellow', worn.length > 0 ? t('chip.leverWorn', { names: worn.join(', ') }) : t('chip.lever'), { tile: heart, act: 'raise' });
+    }
+    if (this.nearlyEmpty(board, readFuel(board).store, sky.dark ? 0 : sky.toDark, hour)) add('low', 'yellow', t('chip.low', { n: Math.floor(readFuel(board).store) }), { tile: heart });
+    if (b.foodTold.crisis) add('crisis', 'red', t('chip.crisis', { n: Math.floor(10 * foodDays(board)) / 10 }), { product: cfg.day.food.plain });
+    if (b.foodTold.short) {
+      const { missing } = foodGap(board, sky);
+      // It stands until there are some hours of food more than needed, so it does not come and go at the limit.
+      add('short', 'red', missing > 0 ? t('chip.short', { n: Math.ceil(10 * missing) / 10 }) : t('chip.shortNearly'), { product: cfg.day.food.plain });
+    }
+    if (warm.length > 0) {
+      const rack = warm.reduce((p, q) => (q.cold < p.cold ? q : p));
+      add('warm', 'red', rack.cold > 0 ? t('chip.warm', { n: (rack.cold * cfg.day.freezer.warmHours).toFixed(1) }) : t('chip.warmNow'), { tile: rack.tile });
+    }
+    const line = homeLine(board);
+    if (line.share < 1) add('power', line.warm ? 'red' : 'yellow', t('chip.power', { n: Math.floor(100 * line.share) }), { ask: 'power', tile: heart });
+    for (const o of b.otters) if (!o.down && o.hunger === 0) add(`starving.${o.id}`, 'red', t('chip.starving', { name: t(o.name) }), { otter: o.id });
+    const reach = rackReach(board);
+    for (const o of b.otters) {
+      if (lockedIn(board, o)) add(`locked.${o.id}`, 'yellow', t('chip.locked', { name: t(o.name) }), { otter: o.id });
+      else if (!o.down && (isOutside(board, o) ? homeSpot(board, o) < 0 : !reach.has(o.y * board.d.width + o.x))) add(`rack.${o.id}`, b.raid ? 'red' : 'yellow', t('chip.rack', { name: t(o.name) }), { otter: o.id });
+    }
+    if (!b.raid) {
+      const holes = Object.keys(board.map.base).map(Number).filter((tile) => board.d.outer[tile] === 1 && board.map.base[String(tile)]?.wrecked);
+      if (holes.length > 0) add('holes', 'yellow', t('chip.holes', { n: holes.length }), { tile: holes[0] });
+    }
+    for (const o of this.noRoom(session, board)) add(`stuck.${o.id}`, 'yellow', t('chip.stuck', { name: t(`thing.${o.def}`) }), { tile: o.tile });
+    return out;
+  }
+}
+
+/** The generator, where the lever and all power come from. */
+function heartTile(board: Board): number | undefined {
+  return board.b.objects.find((o) => objectDef(board.cfg, o).fuelStore)?.tile;
+}
+
+/** The middle of the newest module. */
+function middle(board: Board): number {
+  const { joined, deck } = board.b;
+  const at = joined[joined.length - 1] ?? deck;
+  const half = Math.floor(deck.size / 2);
+  return (at.y + half) * board.d.width + at.x + half;
+}
+
+/**
+ * Do locked doors alone keep it from every bed, or from all food, or from all the work it may do
+ * (docs/design/work-goods-building.md, 12.7)? What is nowhere aboard is not behind a door.
+ */
+function lockedIn(board: Board, o: Otter): boolean {
+  const { b, cfg, d, map } = board;
+  const here = o.y * d.width + o.x;
+  // Whoever is outside always gets in (src/sim/battle/ways.ts).
+  if (o.down || isOutside(board, o) || (o.order >= 0 && o.order !== here) || b.raid || !Object.values(map.base).some((x) => x.door?.locked && !x.wrecked)) return false;
+  const does = (column: Column): boolean => o.marks[column] !== 'never';
+  const dug = does('mining') && canGoOut(board) ? markedTiles(board) : [];
+  const reach = (mode: 'auto' | 'ordered') => {
+    const ground = (tile: number): boolean => dug.length > 0 && offDeck(board, tile) && d.outWalk[tile] === 1 && inDigReach(board, tile);
+    const tiles = flood(d.width, [here], (tile) => otterFloor(board, tile, mode) || ground(tile));
+    return (tile: number): boolean => tiles.has(tile) || FOUR.some(([dx, dy]) => tiles.has(tile + dy * d.width + dx));
+  };
+  const [shut, open] = [reach('auto'), reach('ordered')];
+  const cut = (places: number[]): boolean => places.some(open) && !places.some(shut);
+  const things = (is: (x: DeckObject) => boolean): number[] => b.objects.filter(is).flatMap((x) => footprint(objectDef(cfg, x), x.tile, x.turned, d.width));
+  const food = Object.keys(b.stock).filter((key) => Object.keys(cfg.day.items).some((item) => (b.stock[key]?.[item] ?? 0) > 0));
+  const work = [
+    ...dug,
+    ...things((x) => {
+      const def = objectDef(cfg, x);
+      return (def.device !== null && def.device.column !== '' && does(def.device.column)) || (def.rackVolume > 0 && does('hauling'));
+    }),
+    ...(does('construction') ? b.jobs.flatMap((j) => jobTiles(board, j)) : []),
+    ...(does('growing') ? Object.keys(b.crops).map(Number) : []),
+  ];
+  return cut(things((x) => objectDef(cfg, x).bed)) || cut(food.map(Number)) || cut(work);
+}

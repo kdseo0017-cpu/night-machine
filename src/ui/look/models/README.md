@@ -46,13 +46,3 @@ drawn; what else each of them needs:
   tiles with `state.grow` (0 to 1) and for potatoes `state.wither` and `state.off`.
 - Racks at a click: `show.lids.clicked` = the id of the rack, or -1. All that touch it open with it; the list of goods is
   for `racksTouching` in `../../racks.ts`, which names the same racks.
-- The mining outside is in `../outside.ts`: somebody fills a `Yard` for each picture (`World.yard`), or calls one function
-  for each thing. `node tools/build.mjs outside` makes a page with all of it.
-  - The rig (`rig`, def id `rig`): the middle of its place on the edge of the hull and the way out, how far it is let down
-    (as the anchors are), `pumped`, which grows by its pace each second, whether it works and whether it has power.
-  - Rock, ore, shale (`ground`, def ids `tallRock`, `oreVein`, `field`): the tile, its column on the endless ground, the
-    share that is left, its eight neighbours (`joinsOf`), whether it is marked. `tallRock` still has the shape of before in
-    `../kit/index.ts`; `rock` in `../kit/things.ts` takes its place, and `../kit/rock.ts` goes.
-  - An otter that digs: put it where `digsFrom` says, draw it at the time `steady`, then call `tool`; `tool` also hangs the
-    drill on the back of one that walks. All this is in `World.mining`.
-  - `lamps`: the weak lamps at night over the rig and over everyone who digs.

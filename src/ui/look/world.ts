@@ -3,15 +3,18 @@ import * as THREE from 'three';
 import type { Goods } from '../../config';
 import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
-import { readFuel, trayVolume } from '../../sim/battle/devices';
+import { deviceStatus, readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
+import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
 import { swapSpots } from '../../sim/battle/placement';
+import { hungOn } from '../../sim/battle/rig';
 import type { DeckObject, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { OTTER_SCARVES } from '../looks';
 import type { Lids } from '../racks';
 import type { Session } from '../session';
-import { GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
+import { bedUnder } from '../panels';
+import { anchorShare, GHOST_SECONDS, otterPicture, shelfPlaces, STROKES, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
 import { CREW, goodsOf, ITEMS, KIT, kitOf } from './kit';
@@ -19,7 +22,7 @@ import { ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
-import { Outside, steady, type Yard } from './outside';
+import { digsFrom, joinsOf, Outside, steady } from './outside';
 import { dye, heartShare } from './scheme';
 import type { OtterBox } from './pick';
 import { buildModel, Stamper } from './stamp';
@@ -75,8 +78,6 @@ export class World {
   otters: OtterBox[] = [];
   /** What rises from things in this picture: from freezers that were opened, from hand drills. */
   readonly airs: { of: KitModule; words: Words }[] = [];
-  /** The mining outside, where somebody knows of it. */
-  yard: Yard | null = null;
   readonly outside: Outside;
   /** Firing steps side by side are one layer instead of a piece each. */
   joinSteps = false;
@@ -132,12 +133,12 @@ export class World {
     this.lids = show.lids;
     this.airs.length = 0;
     stamper.begin();
+    this.outside.begin(show.daylight);
     this.structures(board, show, light);
     this.furniture(board, show, light);
-    this.rocks(board, show, view, sunk);
+    this.ground(board, show, view, sunk);
+    this.rigs(board, show);
     this.crew(session, board, show, sunk);
-    this.outside.begin(show.daylight);
-    if (this.yard) this.mining(this.yard, show.now, sunk);
     this.outside.end();
     this.monsters(board, show, view, sunk, light);
     stamper.end();
@@ -231,6 +232,7 @@ export class World {
     const pulled = this.slide(LEVER.slide, b.leverDown ? 1 : 0, show.dt, 1 / LEVER.seconds);
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
+      if (def.hullFoot > 0) continue;
       if (def.firingStep) {
         if (this.joinSteps) steps.push(o.tile);
         else this.step(board, o, now);
@@ -265,7 +267,7 @@ export class World {
         state.joins = this.joins(board, o);
         if (kit.air && lid.opened >= 0) this.airs.push({ of: kit, words: { x, y: 0, z: y, opened: lid.opened, warm: state.warm } });
       }
-      state.used = def.bed && b.otters.some((q) => (q.resting > 0 || q.asleep) && d.objectOn[q.y * d.width + q.x] === o.id);
+      state.used = def.bed && b.otters.some((q) => bedUnder(board, q)?.id === o.id);
       // A turned thing has its front to the right, and what lies in it turns with it.
       const yaw = (o.turned ? -Math.PI / 2 : 0) + (kit.wide && def.w < def.h ? Math.PI / 2 : 0);
       const across = (px: number, pz: number): number => x + (o.turned ? pz : px);
@@ -367,22 +369,38 @@ export class World {
   }
   private readonly piece = restState();
 
-  private rocks(board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number): void {
+  /** What lies outside: rocks, veins and fields of shale. */
+  private ground(board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number): void {
     const { d, b, cfg } = board;
-    const kit = kitOf(cfg.rocks.def);
-    // The rocks lie where whole tiles put them; between two tiles the ground is already on its way.
+    const { width } = d;
+    const kinds = Object.keys(cfg.terrain);
+    // It lies where whole tiles put it; between two tiles the ground is already on its way.
     const driven = Math.floor(b.travel.gone / 1000);
     const ahead = driven - show.ground;
-    rest(this.state);
+    const level = GROUND_Y - sunk;
     for (let y = Math.max(0, Math.floor(view.y0 - 1)); y < Math.min(d.height, view.y1 + 2); y++) {
-      for (let x = Math.max(0, Math.floor(view.x0 - 2)); x < Math.min(d.width, view.x1 + 2); x++) {
-        if (d.rock[y * d.width + x] !== 1) continue;
-        // The same rock keeps its shape while it passes.
-        const id = x + driven;
-        const k = 0.88 + hash2(id, y, 75) * 0.24;
-        const warm = (hash2(id, y, 76) - 0.5) * 0.08;
-        this.stamper.put(kit, this.shape(1, 1, 0, Math.floor(hash2(id, y, 79) * 5)), x + ahead + 0.5, GROUND_Y - sunk - 0.03, y + 0.5, hash2(id, y, 77) * TAU, this.state, 0, _c.setRGB(k * (1 + warm), k, k * (1 - warm)));
+      for (let x = Math.max(0, Math.floor(view.x0 - 2)); x < Math.min(width, view.x1 + 2); x++) {
+        const tile = y * width + x;
+        const land = d.land[tile] as number;
+        // The same piece keeps its shape while it passes.
+        const at = { x, y, column: x + driven };
+        if (land > 0) {
+          const def = kinds[land - 1] as string;
+          const left = leftIn(board, tile) / (cfg.terrain[def]?.amount || 1);
+          this.outside.ground({ ...at, def, left, joins: joinsOf((dx, dy) => d.land[tile + dy * width + dx] === land), marked: isMarked(board, tile) }, level, ahead);
+        }
+        if (d.field[tile] === 1 && d.deck[tile] !== 1) this.outside.ground({ ...at, def: 'field', left: 1, joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
       }
+    }
+  }
+
+  /** What hangs on the hull. */
+  private rigs(board: Board, show: Show): void {
+    const { width } = board.d;
+    for (const { o, side: [dx, dy] } of hungOn(board)) {
+      const status = deviceStatus(board, o);
+      const [x, y] = [(o.tile % width) + 0.5 + dx * 0.5, Math.floor(o.tile / width) + 0.5 + dy * 0.5];
+      this.outside.rig({ x, y, out: Math.atan2(dy, dx), down: anchorShare(board), pumped: show.strokes / STROKES, works: show.working.has(o.id), off: status === 'off' || status === 'noPower' }, show.now);
     }
   }
 
@@ -395,6 +413,7 @@ export class World {
     if (p.down) return 'down';
     if (p.lying) return 'sleep';
     if (struck < 0.25) return 'hit';
+    if (p.digs) return 'dig';
     if (p.load) return p.walking ? 'carry' : 'reach';
     if (p.walking) return 'walk';
     if (p.swapping) return 'gear';
@@ -442,7 +461,7 @@ export class World {
       }
       let { x, y, angle } = p;
       let floor = this.softFloor(board, x, y, sunk);
-      const bed = p.lying ? b.objects.find((q) => objectDef(cfg, q).bed && d.objectOn[o.y * d.width + o.x] === q.id) : undefined;
+      const bed = bedUnder(board, o);
       if (bed) {
         const def = objectDef(cfg, bed);
         x = (bed.tile % d.width) + (bed.turned ? def.h : def.w) / 2;
@@ -451,8 +470,15 @@ export class World {
         // It faces its feet.
         angle += Math.PI;
       }
-      stamper.put(CREW, ONE, x, floor, y, angle, state, now);
-      if (p.load && !p.down && !p.lying) this.load(p.load.item, goods.shown(p.load.share * cfg.goods.carryVolume), x, floor, y, angle, now);
+      if (p.digs && o.dig) {
+        // It steps back from the rock a little, or its drill would vanish in the stone.
+        const from = digsFrom({ x, y }, { x: (o.dig.tile % d.width) + 0.5, y: Math.floor(o.dig.tile / d.width) + 0.5 });
+        x += (from.x - x) * state.mix;
+        y += (from.y - y) * state.mix;
+      }
+      stamper.put(CREW, ONE, x, floor, y, angle, state, p.digs ? steady(now, i) : now);
+      if (isOutside(board, o) && !p.down && !p.lying) this.outside.tool(angle, p.digs, now);
+      if (p.load && !p.down && !p.lying && !p.digs) this.load(p.load.item, goods.shown(p.load.share * cfg.goods.carryVolume), x, floor, y, angle, now);
       this.otters.push({ id: o.id, at: { x, y }, floor, lying: p.lying || p.down });
     });
   }
@@ -466,24 +492,6 @@ export class World {
       // Two side by side, the rest on top of them.
       const side = n > 1 ? (k % 2 ? 0.13 : -0.13) : 0;
       this.bundle(item, at.x + Math.sin(-angle) * side, at.y + Math.floor(k / 2) * LOAD.high * 0.8, at.z + Math.cos(angle) * side, at.yaw + k * 0.2, now, n > 1 ? LOAD.size * 0.8 : LOAD.size);
-    }
-  }
-
-  /** Everything outside that a yard tells of. */
-  private mining(yard: Yard, now: number, sunk: number): void {
-    const { outside, stamper, state } = this;
-    const level = GROUND_Y - sunk;
-    for (const tile of yard.ground) outside.ground(tile, level);
-    if (yard.rig) outside.rig(yard.rig, now);
-    for (const o of yard.diggers) {
-      rest(state);
-      state.seed = o.who;
-      state.scarf = SCARVES[o.who % SCARVES.length] ?? null;
-      state.motion = o.digs ? 'dig' : o.load ? 'carry' : o.walked === null ? 'idle' : 'walk';
-      state.walked = (o.walked ?? 0) * STRIDE;
-      stamper.put(CREW, ONE, o.x, level, o.y, o.face, state, o.digs ? steady(now, o.who) : now);
-      outside.tool(o.face, o.digs, now);
-      if (o.load) this.load(o.load, 1, o.x, level, o.y, o.face, now);
     }
   }
 

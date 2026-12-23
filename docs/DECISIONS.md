@@ -13,7 +13,7 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 - Long campaign with an ending.
 - The MVP focuses on the core with minimal graphics, to judge the *feel*. It must contain both hooks:
   1. crew members visibly working through a fixed job order (climate control, farming, workbench, research bench, bedrooms);
-  2. the lever scene: home power floods into the defenses and the rooms go dark one by one. *(Changed 2026-12-20: the rooms do not black out; they change from warm light to cold blue-grey emergency light while the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
+  2. the lever scene: home power floods into the defenses and the rooms go dark one by one. *(Changed 2026-12-20: the rooms do not black out; they change from warm light to cold blue-grey emergency light while the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
 - Repository in English; conversations with the director in Korean.
 - Process: foundations are specified first; game rules are found by prototype iteration; only validated rules become short specs with locked tests. The game must be playable and balanceable by AI agents, headless.
 - Graphics stay minimal (playable frames only) until a later art overhaul.
@@ -141,7 +141,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — the colony clock freezes only while the lever is down and a raid is active.** A raid is active from its alarm until the last monster dies. Lowering the lever cannot buy free time.
 - **Decided — the lever is locked until a raid's alarm sounds.** At the alarm it lights up and can be pulled.
 - **Decided — after the raid, the player raises the lever by hand.**
-  - Until then the machine is still in combat: no repair or construction, and the rooms stay dark. The colony clock runs again, though. *(Changed 2026-12-20: the rooms stay on cold blue-grey emergency light, not dark. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
+  - Until then the machine is still in combat: no repair or construction, and the rooms stay dark. The colony clock runs again, though. *(Changed 2026-12-20: the rooms stay on cold blue-grey emergency light, not dark. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
   - Once raised after the raid, the lever locks again.
 - *Claude's reading (not stated by the director):* during a raid the lever can be raised and lowered freely. While it is raised the machine is in peacetime and the colony clock runs.
 - **Decided — anchoring and departing each take 5 s.**
@@ -273,7 +273,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Monster behavior
 - **Decided — outside monsters strike the nearest wall.** Doors count as walls for this (a door has the same health as a wall). *(Refined 2026-12-20: the nearest wall with a free facing tile; when every spot is taken, the other monsters wait behind. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)* *(Changed later on 2026-12-20: the nearest place with room, a free facing tile or a place in a crowd behind a striker; nobody waits in line. See "2026-12-20 — crowd push, MVP turrets".)*
-- **Decided — monsters that got inside go for the nearest otter,** breaking closed doors and walls in the way. *(Refined 2026-12-20: which monsters go in when a wall falls is a distance-based chance. See "2026-12-20 — first strike and step-up; who goes in through a breach".)*
+- **Decided — monsters that got inside go for the nearest otter,** breaking closed doors and walls in the way. *(Refined 2026-12-20: which monsters go in when a wall falls is a distance-based chance. See "2026-12-20 — first strike and step-up; who goes in through a breach".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
 - *Claude's reading (not stated by the director):* a lock does not stop monsters; only a closed door does, and they break it. Locks only steer otters' automatic movement.
 - **Open — whether a monster can strike a wall from a diagonal tile.** This decides whether one or up to three monsters can hit one wall tile at once (the lab let monsters stack). To be asked before the lab rerun with otter fire. *(Changed 2026-12-20: decided — no. One monster stands in a tile and strikes only from the four facing tiles. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
 
@@ -322,7 +322,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Name — the light era** is every part of the cycle outside the dark era. It has day and night, since the moon turns once every 24 hours.
 - **Decided — three light tiers.** They set how each period looks; they change no game rule.
   - Light era, day: dim, overcast natural light over a grey-brown waste. Rooms are lit in peacetime. *(Refined 2026-12-20: a thin sun — the sky stays overcast and dim, but a weak sun from one side gives soft shadows and light on bevelled edges. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)* *(Refined 2026-12-21: not a dead waste — sparse low grass and moss, traces of hardy life. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
-  - Light era, night: a deep navy black, almost black, with a faint glow reflected from the parent planet. Searchlights and muzzle flashes reach far and sharp. During a raid (lever down), the rooms inside are dark and only the generator glows. *(Changed 2026-12-20: during a raid the rooms are on cold blue-grey emergency light, and the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed later on 2026-12-20: the parent planet's glow is almost invisible; outside is a clean, near-pure black. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
+  - Light era, night: a deep navy black, almost black, with a faint glow reflected from the parent planet. Searchlights and muzzle flashes reach far and sharp. During a raid (lever down), the rooms inside are dark and only the generator glows. *(Changed 2026-12-20: during a raid the rooms are on cold blue-grey emergency light, and the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed later on 2026-12-20: the parent planet's glow is almost invisible; outside is a clean, near-pure black. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
   - Dark era: pure black (#000000). Light is eaten by the dark a few tiles out. The machine is running with the lever up, so its rooms are lit and warm. *(Changed 2026-12-20: not pure black but a very dark matte grey, over which a "shallow gaze" now and then passes for an instant. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
   - Director's summary: "pure black + light that gets eaten + a warm base." *(Changed 2026-12-20: the dark era is now a very dark matte grey, not pure black; the eaten light and the warm base stay. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
   - Source: a conversation the director had with Gemini; the director agreed to its three-tier setting.
@@ -386,7 +386,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Ties between equally good steps are broken in a fixed order and by the seed. The existing determinism check over 8 seeds catches drift.
 - **Decided — fully free movement is not used.** Movement that is not tied to tiles (positions with decimals, monsters steering around and pushing each other) risks replays that drift between computers, needs collision handling, and clashes with "one monster stands in a tile".
 - **Decided — three tricks make crowds move naturally.**
-  - A flow field: every tile holds the walking cost to the nearest free strike spot, computed once, and each monster steps toward lower numbers, like water running downhill. Hundreds of monsters cost one computation. When a spot fills, the field changes and the crowd splits toward the next spots. Monsters inside use a field toward the nearest otter. *(Changed 2026-12-20: the field leads to the nearest place with room, a free facing tile or a place in a crowd. See "2026-12-20 — crowd push, MVP turrets".)*
+  - A flow field: every tile holds the walking cost to the nearest free strike spot, computed once, and each monster steps toward lower numbers, like water running downhill. Hundreds of monsters cost one computation. When a spot fills, the field changes and the crowd splits toward the next spots. Monsters inside use a field toward the nearest otter. *(Changed 2026-12-20: the field leads to the nearest place with room, a free facing tile or a place in a crowd. See "2026-12-20 — crowd push, MVP turrets".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - Small seeded differences per monster: speed, start time, and the choice between equally good steps. Crowds spread like a wave instead of moving as one body, and replays stay the same.
   - Smoothing in the drawing only: the path between tiles is drawn as a curve, with a slight body sway. The simulation is not affected.
 - **Decided — otters use the same 8 directions.** There are only a few otters, so they need no flow field; the current pathfinding gains diagonal steps. This changes the 12-20 reading MAP-R14 ("movement has 4 directions, no diagonals").
@@ -490,7 +490,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Distance is walking distance, the cost monsters already walk by, measured when the wall falls.
   - Each monster outside rolls once per hole, so a second fallen wall means a new roll. Monsters already inside do not roll.
   - Monsters that stay carry on as before: a striker keeps striking its wall, a pusher keeps its place, and a walker still goes to the nearest place with room outside.
-  - Monsters that go in follow the rule for monsters inside: they go for the nearest otter, breaking closed doors and walls in the way.
+  - Monsters that go in follow the rule for monsters inside: they go for the nearest otter, breaking closed doors and walls in the way. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - A fallen corner tile alone opens no way in, since corners cannot be cut, so it is not a hole for this rule.
   - The rule is the same whether the machine is anchored or running.
 
@@ -553,14 +553,14 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
 - **Decided — power caps turret fire (ops' option (a)).** When the defense gets less power than its turrets draw, every turret fires more slowly by the same ratio: power available ÷ power drawn. *(2026-12-20, Claude's reading: the same ratio applies to home devices and the drill. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22 for turrets: 10% standby, the rest only with a target, and turrets switch off instead of slowing. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
   - Example with made-up numbers: 100 power reaches the defense; four basic turrets draw 20 each and a mortar 40, 120 in all, so every turret fires at 83% of its speed.
   - Reasons (from ops' proposal): it shows "power is ammo" as it is; what is left on at home changes the defense's firepower, which gives the lever scene weight; to grow the defense the generator must grow, which fits the director's 2026-12-19 remark, in ops' notes, that home management matters only if power growth comes from it; and the mortar can be balanced by its power draw. *(Changed 2026-12-20: every home device now switches off when the lever goes down, so the second reason no longer holds; the defense's strength comes from the generator against the number of turrets. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
-  - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken. *(Changed 2026-12-22: the screen shows how many turrets are on, and the standby draw. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
+  - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken. *(Changed 2026-12-22: the screen shows how many turrets are on, and the standby draw. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - Rejected: (b) turrets switching off one by one in a set order, which leaves the walls of switched-off turrets bare; (c) no cap, with power only darkening the rooms, which would leave the mortar to be balanced by building cost alone. *(Changed 2026-12-22: turrets do switch off, those whose targets are farthest from the walls first. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
 - **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting. *(2026-12-22: components are crafted, fitting them is construction work. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
   - Reason (from ops' proposal): the worry was that every player would put the generator room in the middle, so every base would set into one shape. Built in, its place is the same by design rather than by drift, and bases differ by what is built around it. It also makes the machine's heart easy to picture, like a tank's engine. The look-dev tile map already has it in the central hall.
   - Rejected: (b) one generator placed by the player, which would still end up in the middle; (c) several kinds built freely, as in v2.0.
   - The auxiliary generator (a restart tool) stays open. *(Closed for the MVP 2026-12-20: no restart tool. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 - *Claude's reading (not stated by the director):*
-  - Monsters that get inside go for the nearest otter (2026-12-20), so the generator is not struck in combat, and losing it is not a defeat condition.
+  - Monsters that get inside go for the nearest otter (2026-12-20), so the generator is not struck in combat, and losing it is not a defeat condition. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - The second decision also answers the system catalog's question on generator kinds (Q71): one heart plus research and crafting upgrades.
 - Next to ask: what switches off at home when the lever goes down, the battery, and what the generator burns. *(Answered 2026-12-20. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
 
@@ -597,7 +597,7 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
   - Reason (from ops' proposal): the colony clock is frozen during a raid, so a device left on would produce nothing and only slow the turrets. The lever rule stays one line.
   - Rejected: (b) switching off, in a set order, only as much as the defense needs; (c) a per-device "keep on in combat" switch.
   - The power cap's reason that "what is left on at home changes the defense's firepower" no longer holds. The defense's strength comes from the generator's upgrades against the number of turrets.
-- **Decided — the base does not black out in combat (director).** Peacetime rooms are lit warm yellow. When the lever goes down they change to cold blue-grey emergency light over the steel interior, and the heart generator and orange power lines glow, in the tone of Aliens: Dark Descent and Frostpunk. *(Refined 2026-12-21: the emergency light is dim, in narrow blue-grey pools, about 6–8% of the day-peace room brightness. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
+- **Decided — the base does not black out in combat (director).** Peacetime rooms are lit warm yellow. When the lever goes down they change to cold blue-grey emergency light over the steel interior, and the heart generator and orange power lines glow, in the tone of Aliens: Dark Descent and Frostpunk. *(Refined 2026-12-21: the emergency light is dim, in narrow blue-grey pools, about 6–8% of the day-peace room brightness. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
   - Reason (director): naval combat information centres use blue or blue-grey combat lighting to cut glare on screens and raise tension. Warm yellow turning to cold blue-grey steel with a burning orange heart and power lines is a sharp contrast, and it suits an old diesel-and-coal steel fortress.
   - This replaces "the rooms go dark" in hook 2, after a raid until the lever is raised, and in the night light tier.
   - *Claude's handling (for testing):* the rooms change one by one, from the farthest toward the heart, over about 2 s; turret power arrives at once, without waiting for the change; the emergency lights are for looks and draw no power.
@@ -644,7 +644,7 @@ Answers given after look-dev round 3 and question ⑥-6, and the director's art 
 
 ### Art direction
 - **Decided — `docs/ART_DIRECTION.md` is the top-level visual grammar (director).** Look-dev briefs and all later art work follow it. The director wrote the draft with an outside assistant; v0.1 is that draft in English with the answers below and Claude's marked edits.
-  - Settler camp (otters, furniture, floors, outer walls, doors, tracks, heart generator, power lines, turrets, mortar, firing steps): simple, rounded chunky low-poly in one tone, with clean colour fields and lively saturation. Hostile world (waste, rocks, monsters, later terrain features): sharp, broken, angular, matte, extremely low saturation.
+  - Settler camp (otters, furniture, floors, outer walls, doors, tracks, heart generator, power lines, turrets, mortar, firing steps): simple, rounded chunky low-poly in one tone, with clean colour fields and lively saturation. Hostile world (waste, rocks, monsters, later terrain features): sharp, broken, angular, matte, extremely low saturation. *(Decided 2026-12-23: see "2026-12-23 (addendum 13) — the colours of the base, every object chosen by the director".)*
   - Everything to do with light (beams, flashes, explosions, and dust, smoke and debris that react to light) gets extreme detail.
 - Answers to ops' questions on the draft (director):
   - Day: a thin sun — overcast and dim, with a weak directional sun (ops' option (c)).
@@ -671,9 +671,9 @@ Answers given after look-dev round 3 and question ⑥-6, and the director's art 
   - Ops' notes, not decided: monitors show near-black differently, so the two darks must be told apart mainly by the sheen and by how the headlights sink into the grey; a brightness calibration screen and a "reduce effects" setting will be needed for release.
 
 ### Screen UI (leaning)
-- **Leaning (the director approved ops' handling) — the default screen has almost no permanent UI.** The player acts by clicking objects in the base, such as the lever, the gear rack and the otters, and a small popover opens beside the object; numbers appear on hover or when they matter.
+- **Leaning (the director approved ops' handling) — the default screen has almost no permanent UI.** The player acts by clicking objects in the base, such as the lever, the gear rack and the otters, and a small popover opens beside the object; numbers appear on hover or when they matter. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - The MVP uses plain popovers, the cheapest way. Look-dev round 4 draws no screen UI, except one shot of the lever's hover outline in the projected-light tone.
-  - Still to be placed when the UI is designed: the pause and speed state, the raid alarm, the dark-era warning, the distance to the destination, and the turret power ratio.
+  - Still to be placed when the UI is designed: the pause and speed state, the raid alarm, the dark-era warning, the distance to the destination, and the turret power ratio. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - *Claude's reading:* showing the power ratio only when it is below 100% still fits "the ratio is shown on screen".
   - Ops' recommendations, not decided: drag selection of several otters in combat, and no single "everyone back" button (lab round 4); building starts by clicking the spot, with a hotkey.
 
@@ -766,7 +766,7 @@ The director's answers after look-dev round 4, given after a conversation with a
   - Reasons (from ops' proposal): darkness has no rule effect in the MVP, so placing lamps would be a chore with no choice in it; room lights that dim with home power work as a gauge only if every room is lit; the lever scene's room-by-room change needs every room lit.
   - *Claude's reading:* a room is a space closed by walls and doors, as already decided, so open deck outside rooms gets no strip.
   - Open: whether lighting draws base power per tile, as climate control did in the old mobile game. To be asked with the generator, fuel and power details.
-- **Decided — night raid rooms are dim: narrow blue-grey pools of emergency light, about 6–8% of the day-peace room brightness on average (ops' option (b), director).** Round 4 measured 13%, an even wash that did not read as combat when seen alone. The heart and the orange power lines stand out from the dark. Walls and key furniture stay readable where the pools reach, so "no black crush" still holds.
+- **Decided — night raid rooms are dim: narrow blue-grey pools of emergency light, about 6–8% of the day-peace room brightness on average (ops' option (b), director).** Round 4 measured 13%, an even wash that did not read as combat when seen alone. The heart and the orange power lines stand out from the dark. Walls and key furniture stay readable where the pools reach, so "no black crush" still holds. *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
 
 ### Monster look
 - **Decided — the basic monster is a physical, asymmetric, angular shard creature (director, accepting the outside assistant's proposal).**
@@ -843,7 +843,7 @@ The director's answers after a conversation with an outside assistant about the 
   - Night with 200 monsters: 74 draw calls, about 427,000 triangles, 6 scene lights (4 active) and 2 shadow lights, all within the limits.
   - 93 button switches ran without a reload or an error. The root `npm ci && npm run check` passes.
 - Mid-work instruction from the director to Fable's entry's worker: the pods are about 3.4 tiles long and 1.5 wide, heavy gunmetal instead of yellow. About 0.5 tile shows past the side and 0.4 past the front or back. When ops asked whether the pods should show more, the director kept them as they are.
-- Values Fable's entry's worker set for testing, among others: night raid rooms at 7.8% of the day-peace room brightness (within the decided 6–8%), night peace rooms at 60%, and a module assembled over 3 s.
+- Values Fable's entry's worker set for testing, among others: night raid rooms at 7.8% of the day-peace room brightness (within the decided 6–8%), night peace rooms at 60%, and a module assembled over 3 s. *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
 - **Decided — the density of grass and moss stays as round 5 drew it (director).** No added design work.
 - **Decided — a camera tilt of 80° comes first (director).** Round 5's buttons compared 90°, 80° and 70°. Tilting lets the south wall hide a little of a room's bottom row (about 0.36 tile at 70°).
 - The frame rate on the director's low-end PC cannot be measured now. The director will report it later and judges it minor.
@@ -985,9 +985,9 @@ The director's answers on storage, rooms, materials and devices, and repair, and
 - **Decided — turrets and guns stay without ammo (director).** A passing mention of ammo the same day is to be ignored.
 
 ### Materials and devices (MVP: tiers 1 and 2)
-- **Decided — supply differs per material, so that running and anchoring alternate (director).** Stone comes only while running; shale and ore only while anchored; wood fibre is grown indoors.
+- **Decided — supply differs per material, so that running and anchoring alternate (director).** Stone comes only while running; shale and ore only while anchored; wood fibre is grown indoors. *(Changed 2026-12-23, as a trial: the drill digs stone too. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
 - The chain:
-  - Running → collector → **stone** (tier 1): walls and floors, with no further processing. It takes the place of both wood and stone in the old game.
+  - Running → collector → **stone** (tier 1): walls and floors, with no further processing. It takes the place of both wood and stone in the old game. *(Changed 2026-12-23, as a trial: the drill digs stone too; what the collector picks up stays as an extra. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
   - Grow rack → **wood fibre** (tier 1): beds and furniture. It is wood and cloth in one.
   - Drill → **ore** (tier 1) → smelter → **steel** (tier 2, the core material) → workbench → **components** (tier 2, for technical devices).
   - Drill → **shale** (tier 1; burns as it is, poorly) → refinery → **chemfuel** or **polymer** (tier 2).
@@ -1081,11 +1081,11 @@ The director's answers on starting numbers, storage on the floor, and the otters
 ### Starting numbers for the materials
 Ops' proposals, recorded with the director's approval as test values; none of them is a rule. All *[for testing]*.
 - Volume: every material 1, ore 2.
-- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour. *(Changed later the same day: that is one module; every further module adds 5. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
+- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour. *(Changed later the same day: that is one module; every further module adds 5. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)* *(Changed 2026-12-23, as a trial: one otter on the drill digs 15 an hour, and smelting takes twice as long. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
 - Running collects 10 stone per hour. One wall tile costs 10 stone.
 - Smelting: 2 ore make 1 steel. Crafting: 3 steel make 1 component.
 - Refining: 2 shale make 1 chemfuel, which runs the machine as far as 3 shale; 3 shale make 1 polymer.
-- Costs: smelter 30 steel; basic turret 20 steel; material rack 5 steel; freezer rack 10 steel and 1 component; mortar 40 steel and 6 components; the deck of a new module 100 steel. *(Changed later the same day: the deck of a new module costs 60 steel. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
+- Costs: smelter 30 steel; basic turret 20 steel; material rack 5 steel; freezer rack 10 steel and 1 component; mortar 40 steel and 6 components; the deck of a new module 100 steel. *(Changed later the same day: the deck of a new module costs 60 steel. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)* *(Changed 2026-12-23, as a trial: the second module comes with its outer walls, for 60 steel and 250 stone. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
 - The game starts with 60 stone, 60 steel, 100 shale, 20 wood fibre and 4 components.
 - **Proposed (ops, not answered yet) — the second module is only just affordable right before the first dark era.** The alternative is day 4–5, with the deck at 60 steel. *(Decided later the same day: the alternative, day 4–5 at 60 steel. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 - These numbers belong to the full game. The first playable keeps its own simpler prices.
@@ -1204,7 +1204,7 @@ None of this is in the MVP. It sets the direction for the first steps after it. 
   - This answers the 2026-12-20 objection to switching off, bare walls: the wall under attack keeps its turrets.
   - Left out for now: letting the player mark turrets to be supplied first.
 - **Decided — a turret aims for its full reload time before its first shot (approved).** Until now every turret fired the moment a target came into range, however little power it had, so many underpowered turrets could shoot at once.
-- **Decided — what the screen shows (approved):** how many turrets are on out of those with a target, and the standby draw, in place of "power %"; a red light on a turret that is switched off; the standby draw before and after when placing a turret.
+- **Decided — what the screen shows (approved):** how many turrets are on out of those with a target, and the standby draw, in place of "power %"; a red light on a turret that is switched off; the standby draw before and after when placing a turret. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
 
 ### Look: ground and smoke
 - **Decided — the ground of the start terrain keeps its cracked relief and turns brown (director),** so that the grey monsters stand out from it. The relief's joints as small as a monster are thinned out, and the brown is a little lighter than the first try (approved after a comparison of four pictures).
@@ -1228,7 +1228,7 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
 - **Decided — the heart generator's tier caps how many modules the machine can have (director).**
   - 2 modules at tier 1, 4 at tier 2, 6 at tier 3 *[for testing]* (outside assistant's example, approved).
   - At the cap the player cannot attach another deck, and the screen says that the generator must be upgraded. This way nobody builds a machine that cannot move when the dark era comes (outside assistant, approved).
-- **Decided — every module costs the same (director).** The deck costs 60 steel *[for testing]*, whichever module it is; it was 100.
+- **Decided — every module costs the same (director).** The deck costs 60 steel *[for testing]*, whichever module it is; it was 100. *(Changed 2026-12-23, as a trial: the second module comes with its outer walls, for 60 steel and 250 stone. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
   - Rejected: prices that climb with each module (the outside assistant's table). The higher materials go into the generator's upgrades instead: components for tier 2, polymer for tier 3 (approved).
 - **Decided — the second module becomes affordable around day 4–5 (director),** well before the first dark era, so that the refinery can still help to prepare for it.
 
@@ -1517,7 +1517,7 @@ Numbers marked *[for testing]* are starting values to tune by play.
   - Put off: potatoes and luxury meals to build 3, with research; fiberwood to build 4, when new otters need beds.
   - There are no components yet, so a freezer rack costs 13 steel in this build only: 10 steel and one component counted as steel *[for testing]*.
   - *Ops' count:* an otter on heavy work eats about 1.8 meals a day, so three need 5 to 6. That is about three tiles of mushrooms for simple meals and six for fine ones.
-- **Decided — the second module moves from build 3 to build 2 (director).** One module has no room for a bedroom and a kitchen of their own, so the bonuses could hardly be tried without it. The deck costs 60 steel, as decided.
+- **Decided — the second module moves from build 3 to build 2 (director).** One module has no room for a bedroom and a kitchen of their own, so the bonuses could hardly be tried without it. The deck costs 60 steel, as decided. *(Changed 2026-12-23, as a trial: the second module comes with its outer walls, for 60 steel and 250 stone. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
 
 ### Starving
 - **Decided — starving works as in the old game; its rules and values were thought through with great care and are taken over almost as they are (director).** What follows is the old game's last version, read again from its specification and settings:
@@ -1609,3 +1609,110 @@ The director played build 1 for one whole dark-era cycle and answered ops' quest
   5. Firing steps as a layer that runs along the inside of the outer wall. The director expects steps to line the whole wall anyway and wants that to look like the natural design. Both ways are drawn in `claude/look-kit`.
 
 - Next: the director's answers to the five points, then build 1 with its corrections is played again.
+
+## 2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures
+
+### Eight pictures, judged by the director
+The director looked at eight pictures without being told where they came from or what had been changed in them, and gave each a verdict. Pictures of the game are from `claude/game-look`.
+
+- The game at night, in a raid: a little too much. The light of the generator is rather strong, perhaps because the base is small. The rest is fine.
+- Look-dev round 5, day: good. (The blast in it is an old one.)
+- The game in the dark era: too much. The light around the base is too strong.
+- The game by day: too much. The colours inside the base clash; many are complementary pairs. Perhaps because the base is small and everything stands close together.
+- The blast of look-dev round 7, four moments: good.
+- The game by day with only the ground made calmer and darker: still too much, for the same colours inside the base.
+- Look-dev round 5, night raid: too plain. Even in a fight the inside must not be so dark and blue-grey that it looks dead. The director's own earlier instruction caused this, and it is to be corrected.
+- The full kit of furniture (`claude/look-kit`) by day: far too much, for the same colours inside the base.
+
+### What follows
+- **Decided — the colours inside the base are what is overdone (director).** *Claude's reading:* the brown ground stays as it is; calming it did not help.
+- **Decided — in a fight the inside of the base stays alive: brighter and less blue-grey than now (director).** This changes the dim emergency light of 2026-12-21. How bright is open until the director has seen pictures.
+- **Decided — two kinds of light outside are told apart (director):** the light around the base, like the headlights of a car, and the searchlights that light what the turrets shoot at. *Claude's reading:* the even orange glow around the hull in the dark era is what was too strong. The director wants to add settings for this later; which ones is open.
+- *Claude's reading:* on a small base the light of the generator is turned down.
+- The blast of look-dev round 7 stays as it is.
+- **Next — three ways to calm the colours inside the base, drawn on the same base by day, in a night raid and in the dark era (ops' proposal, director).** Nothing goes into the game before the director has chosen. *(Decided 2026-12-23: see "2026-12-23 (addendum 13) — the colours of the base, every object chosen by the director".)*
+  - (a) Furniture in one family of tones, with colour only on small parts; strong colour is kept for otters, crops and status lights (ops' recommendation).
+  - (b) One colour for each area.
+  - (c) Today's colours, paler all over.
+
+### Who checks the pictures
+- Two outside eyes judged the same eight pictures twice, without the director's verdicts. Fable agreed with the director on 2 of 8 both times and changed its mind on 5 when the order was turned round. Neon gave the same answers both times and agreed on 1 of 8.
+- **Decided — no model decides alone whether a picture is good; the director's eye is the standard (ops' conclusion, director).**
+- **Decided — Fable guards the pictures while the director is away (director).** It gets the director's taste as written down in `docs/ART_DIRECTION.md`, section 8, and keeps the maker from drifting away from it. It does not judge by a taste of its own.
+- **Decided — Neon is not used for pictures, because the director would have to carry every message by hand (director).** It stays the independent reviewer of rules and code.
+- *Ops' handling:* the maker works, Fable sees only pictures and section 8, and names at most three breaks of it, one of them something to take away. The maker fixes each or says why not. At most two rounds; then the director chooses. Every earlier version is kept.
+
+## 2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text
+
+### The screen
+- **Decided — no text or figures are added to the screen to explain a rule (director).** The usual screen stays empty. A thing is shown where and when the player deals with it, and rather as a shape than as a sentence. Whoever proposes a line of text for the screen proposes the picture instead.
+- **Decided — standby power and the turrets that could fire are shown only while a turret is being placed (director).** This changes "what the screen shows" of 2026-12-22: the figure at the top during a raid goes.
+- **The bar beside the cursor (outside assistant's design, brought by the director; ops judges it sound, for testing).** It replaces the line "Standby 140 → 150 of 500".
+  - Its length is the output of the generator. From the left, hatched and dark: what all turrets draw standing by, planned ones included. The rest: blocks of what one basic turret needs to fire.
+  - When one more turret costs a block, that last block is shown breaking, and a short low click sounds once.
+  - Stronger turrets later take several blocks of the same bar.
+  - *Ops' count:* 14 basic turrets leave exactly 4 blocks, 15 leave 3.
+- In a raid the turrets themselves tell it, without text. The red light on a turret that is switched off is decided already (2026-12-22). *Proposed (outside assistant), for the look work:* the lines to firing turrets are bright and those to switched-off turrets dark, and a short relay click. *Ops' view:* the light does not blink fast; half a wall of blinking lights would tire the eye.
+
+### A crowd at the wall
+- The director saw gaps in a crowd that nobody fills when monsters in it die. It is a fault: monsters behind a gap never moved again. **Decided — those behind close up toward the wall (director).** The push and its cap of 3x stay.
+
+### Monsters aboard, for build 4
+- **Decided — monsters aboard can break furniture and machines from build 4 on (director).** Until then all of them go for the otters.
+- The director asked for a look at related games first. In RimWorld, Dwarf Fortress and Valheim a person within reach comes before a thing; players dislike monsters that ignore somebody next to them, stand idle, or fall for a bait.
+- **Decided — most chase the otters; a few go for things first and turn on an otter when they see one (director).** How many is tuned in build 4.
+- *Claude's reading: the director's answer also covers the rest of the proposal, for testing.*
+  - An otter within reach: the nearest one is chased. A thing is struck only when it is in the way.
+  - An otter that hides behind a door: those that saw it beat on that door, the others turn to things nearby.
+  - No otter within reach: the nearest things, then the doors toward the otters. Nobody stands idle.
+  - A target is changed only when an otter comes into sight, the monster is hit, the target is gone, or a way opens or closes.
+
+## 2026-12-23 (addendum 13) — the colours of the base, every object chosen by the director
+
+### The colours inside the base
+- **Decided — scheme c: today's colours at about half strength (director).** Chosen from three schemes drawn in the game: a) one tone for all furniture, b) one tone for each area, c) today's colours, paler.
+- **Decided — things of exactly the same kind have the same colour (director).** Six beds in six colours, and hospital beds in different colours, are not wanted. This is put right when each object is worked out.
+  - *Claude's reading:* otters keep their different scarves, because the scarf is how they are told apart.
+- The same pictures carried these changes, drawn after the verdicts of addendum 11 *[for testing]*: a weaker generator on a small base; no glow around the hull in the dark era, two headlights at the front instead; a brighter base without blue in a raid; quieter power lines.
+
+### Every object is chosen by the director
+- **Decided — the shape and the colours of every piece of furniture, turret, machine and otter of the first release are settled one by one with the director, who looks at them in 3D from the game's view (director; the way of working proposed by ops, approved).** The models made so far were the maker's first guesses.
+  1. The director says in a line or two what they have in mind; "I do not know" is an answer too.
+  2. Six makers who do not see each other's work each build a different shape from a different real thing.
+  3. The director picks, or combines parts of several, and says what they dislike and why. The reasons are added to `docs/ART_DIRECTION.md`.
+  4. Four variants of the choice follow, in proportion, colour and detail. They pick one; its states and motion are made then.
+  5. If nothing pleases after two rounds, the description is written anew instead of adding candidates.
+- The candidates are judged at real game size in a real room. An AI checks them only against the rules of `docs/ART_DIRECTION.md` and does not say which is best.
+- **First three (approved):** the combat rack, the mushroom rack and the basic turret. Then *[ops' proposed order]* the otter alone; the generator, beds and racks; the machines; walls, doors and floors; the monsters. *(Answered 2026-12-23. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
+
+### Look
+- **Decided — a base that is swallowed is covered by the dark itself (director).** Of the pictures drawn for that moment they chose this one. *Claude's note:* the pictures are on the branch `claude/lookdev-dark`.
+- **Decided — the black smoke of look-dev round 7 stays as it is (director),** good enough for the MVP.
+- **Decided — the weapons that the MVP really fires get their own round of work (director's point, ops' plan approved):** the basic turret first, then the mortar, the otters' rifle and the shockwave launcher. Until now the work went into weapons that come later. They are judged with many of them firing at once, on a firing range in one file. They enter the game after the director has approved them.
+
+## 2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects
+
+### Playing build 2
+- **Note — the director's game (commit `ec3f190`, seed 1088484586):** all three raids won, lost on day 9.9 to the dark, about 26 s before the light, for lack of shale. *Ops' count from the replay:* stone was at 10 or less from day 1.6 to day 6.8; the otters were idle 56% of the time in the dark era against about 20% in the light.
+- **Director's findings:** stone only while running feels bad and is hard to believe with rock on all sides; a module costs only steel, so a player builds it early and then has no stone for its walls; the drill costs more than the mortar; there is too little to do in the dark era; the shale figure for the dark era left out what lies in the drills' trays; an otter lying on a bed cannot be clicked.
+- **Decided — outside trips do not enter the MVP (director).**
+
+### Supply — a trial, not final
+The director: go with the proposal for now; it is not final and will be changed later. *Claude's reading:* the answer names stone and stands for the whole proposal, because its four parts depend on each other. All numbers are *[for testing]*.
+- **Trial — the drill digs stone too.** The player chooses ore, shale or stone; stone comes twice as fast as ore. What the collector picks up while running stays as an extra. This replaces "stone comes only while running" for the time of the trial.
+- **Trial — the drill is 1×1 and costs 40 steel** (before: 1×2, 120).
+- **Trial — the second module comes with its outer walls,** for 60 steel and 250 stone, so that nobody builds a module they cannot close.
+- **Trial — digging is faster (15 an hour instead of 10), smelting takes twice as long,** so that ore is piled up in the light and worked in the dark.
+- **Put right without a new rule:** the shale figure counts the drills' trays; a lying otter can be clicked over its whole body, and clicking again goes on to what lies under it.
+
+### Objects — the director's answers
+- **Decided — combat rack: closed; no gear is seen from outside (director),** because gear will change in look, tier and even kind. It is designed with later upgrades in mind. All six of round 1 are rejected; six new ones exist, not answered yet.
+- **Decided — mushroom rack: the stepped shelf (director),** with the wooden boards of one variant and the number and size of mushrooms of another.
+- **Decided — food that needs light grows in the same kind of shelf (director):** three hydroponic modules joined, a light inside. One family, plainly different. Six candidates exist, not answered yet.
+- **Decided — the basic turret has one barrel, with a searchlight on its other side (director).** Two barrels are rejected. Six candidates exist, not answered yet.
+- **Decided — the present bed and hospital bed stay (director).** Further versions are to look less processed, as if made by hand in an apocalypse, with RimWorld's design as reference.
+- **Leaning — the generator:** between the round pressure furnace with one eye and the ring of copper coils, after real generators (director). Six variations are being made.
+- **Decided — racks are boxes (director),** in the feeling of a road case and of a bin with compartments. The freezer has nearly the same design, white and electric.
+
+### Look
+- *Ops' note:* the look in the game (`claude/game-look`) passed its third independent review at `e526ffd`: at most two large flashes a second at every speed measured.

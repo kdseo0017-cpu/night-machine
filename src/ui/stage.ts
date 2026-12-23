@@ -5,14 +5,17 @@
  */
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
-import { objectDef } from '../sim/battle/derive';
+import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
 import { trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
-import { Baked, crackStage, disc, drawDoor, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, type Ctx } from './art';
+import { isMarked, leftIn } from '../sim/battle/outside';
+import { hangsAt, outward } from '../sim/battle/rig';
+import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, WARM_REACH } from './lamps';
-import { lookOf, OTTER_SCARVES } from './looks';
+import { itemLook, lookOf, OTTER_SCARVES } from './looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Seen } from './painter';
+import { ottersAt } from './panels';
 import { lightFan, lightRound } from './rays';
 import type { Session } from './session';
 import { anchorShare, GHOST_SECONDS, otterPicture, shelfPlaces, type Show } from './show';
@@ -25,8 +28,6 @@ const BEAM_REACH = 14;
 const BEAM_LAYERS = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.44, 0.36, 0.28].map((share) => [share, 0.115] as const);
 /** How far light reaches from the machine in the dark era, in tiles. */
 const DARK_REACH = 4;
-/** How near a click has to be to an otter's middle, in tiles. */
-const OTTER_REACH = 0.62;
 
 export class Stage implements Painter {
   readonly kind = 'plain';
@@ -94,18 +95,7 @@ export class Stage implements Painter {
     const { camera } = this.show;
     const x = camera.tileX(px);
     const y = camera.tileY(py);
-    let otter = -1;
-    let near = OTTER_REACH;
-    for (const o of session.board().b.otters) {
-      const at = session.spot('otter', o.id);
-      if (!at) continue;
-      const far = Math.hypot(at.x + 0.5 - x, at.y + 0.5 - y);
-      if (far < near) {
-        near = far;
-        otter = o.id;
-      }
-    }
-    return { x, y, otter };
+    return { x, y, otters: ottersAt(session, x, y) };
   }
 
   heightAt(): number {
@@ -114,12 +104,13 @@ export class Stage implements Painter {
 
   private moveEffects(session: Session, real: number): void {
     const { fx, show } = this;
-    const { deck } = session.board().b;
+    const { b } = session.board();
+    const { size } = b.deck;
     fx.update(show.dt, session.paused ? 0 : real);
-    if (show.passed !== 0) fx.drift(show.passed, (x, y) => x > deck.x && x < deck.x + deck.size && y > deck.y && y < deck.y + deck.size);
+    if (show.passed !== 0) fx.drift(show.passed, (x, y) => modulesOf(b).some((m) => x > m.x && x < m.x + size && y > m.y && y < m.y + size));
     if (show.passed > 0) {
       // Dust behind the tracks and under the bow.
-      for (const y of [deck.y - 0.1, deck.y + deck.size + 0.1]) if (Math.random() < show.passed * 2.2) fx.dust(deck.x + Math.random() * 1.2, y, 1, 0.5, 0.7, 0.4);
+      for (const m of modulesOf(b)) for (const y of [m.y - 0.1, m.y + size + 0.1]) if (Math.random() < show.passed * 2.2) fx.dust(m.x + Math.random() * 1.2, y, 1, 0.5, 0.7, 0.4);
     }
   }
 
@@ -177,12 +168,22 @@ export class Stage implements Painter {
     const halfW = camera.width / camera.scale / 2 + 1;
     const halfH = camera.view / 2 + 1;
     this.soil.draw(ctx, ground);
+    // Things of the ground lie where whole tiles put them; between two tiles the ground is already on its way.
+    const driven = Math.floor(b.travel.gone / 1000);
+    const ahead = driven - ground;
+    const fromX = Math.max(0, Math.floor(camera.x - halfW - 2));
+    const toX = Math.min(d.width, camera.x + halfW + 2);
+    const fromY = Math.max(0, Math.floor(camera.y - halfH - 1));
+    const toY = Math.min(d.height, camera.y + halfH + 1);
+    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + ahead, y, (x + driven) * 1009 + y, lookOf('field'));
     fx.drawMarks(ctx);
 
     const { deck } = b;
-    drawGear(ctx, deck.x, deck.y, deck.size, anchorShare(board), ground);
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.fillRect(deck.x - 0.12, deck.y - 0.05, deck.size + 0.3, deck.size + 0.32);
+    for (const m of modulesOf(b)) {
+      drawGear(ctx, m.x, m.y, deck.size, anchorShare(board), ground);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillRect(m.x - 0.12, m.y - 0.05, deck.size + 0.3, deck.size + 0.32);
+    }
     const walls = Object.entries(map.base).map(([key, base]) => {
       const tile = Number(key);
       return { tile, base, look: lookOf(base.def), stage: crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0), door: config.buildings[base.def]?.door === true };
@@ -196,9 +197,10 @@ export class Stage implements Painter {
         drawDoor(g, x, y, look, tile, stage, base.door?.open === true, upright, base.door?.locked === true);
       } else drawWall(g, x, y, look, tile, stage);
     };
-    const key = [deck.x, deck.y, scene.lines.map((l) => l.points.length + ':' + l.tile), walls.map((w) => [w.tile, w.base.def, w.base.wrecked, w.stage, w.base.door?.open, w.base.door?.locked])].join();
-    this.baked.draw(ctx, key, deck.x, deck.y, deck.size, deck.size, 1, (g) => {
-      for (let y = 0; y < deck.size; y++) for (let x = 0; x < deck.size; x++) drawFloor(g, deck.x + x, deck.y + y);
+    const { box } = d;
+    const key = [d.shape, scene.lines.map((l) => l.points.length + ':' + l.tile), walls.map((w) => [w.tile, w.base.def, w.base.wrecked, w.stage, w.base.door?.open, w.base.door?.locked])].join();
+    this.baked.draw(ctx, key, box.x, box.y, box.w, box.h, 1, (g) => {
+      eachDeckTile(d, (t) => drawFloor(g, t % d.width, Math.floor(t / d.width)));
       g.lineCap = 'round';
       for (const line of scene.lines) {
         for (const [color, wide] of [['#3a3f44', 0.17], ['#6a5a45', 0.07]] as const) {
@@ -211,15 +213,23 @@ export class Stage implements Painter {
       }
       for (const w of walls) wall(g, w);
     });
+    for (const key of Object.keys(b.crops)) {
+      const crop = b.crops[key];
+      const def = cfg.day.crops[crop?.def ?? ''];
+      if (crop && def) drawCrop(ctx, Number(key) % d.width, Math.floor(Number(key) / d.width), Number(key), crop.sown ? Math.min(1, crop.grown / def.hours) : -1, itemLook(def.item));
+    }
+    const steps = new Set(b.objects.filter((o) => objectDef(cfg, o).firingStep).map((o) => o.tile));
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
       const { device } = def;
+      if (def.hullFoot > 0) continue;
       drawObject(ctx, o.tile % d.width, Math.floor(o.tile / d.width), o.turned ? def.h : def.w, o.turned ? def.w : def.h, lookOf(o.def), {
         filled: def.rackVolume > 0 ? shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume, SHELF_PLACES.length) : [],
         works: show.working.has(o.id),
         now,
         tray: device ? trayVolume(cfg, device, o) / device.outVolume : 0,
         item: o.makes,
+        ...(def.firingStep ? { joined: sidesIn(steps, o.tile, d.width) } : {}),
       });
     }
     // Goods that lie on the bare floor, and those brought to a site.
@@ -235,25 +245,38 @@ export class Stage implements Painter {
       const jolt = 0.035 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60);
       wall(ctx, w, hit.dx * jolt, hit.dy * jolt);
     }
-    // The rocks lie where whole tiles put them; between two tiles the ground is already on its way.
-    const driven = Math.floor(b.travel.gone / 1000);
-    const ahead = driven - ground;
-    const rocks: [number, number, number][] = [];
-    for (let y = Math.max(0, Math.floor(camera.y - halfH - 1)); y < Math.min(d.height, camera.y + halfH + 1); y++) {
-      for (let x = Math.max(0, Math.floor(camera.x - halfW - 2)); x < Math.min(d.width, camera.x + halfW + 2); x++) {
-        // The same rock keeps its shape while it passes.
-        if (d.rock[y * d.width + x] === 1) rocks.push([x + ahead, y, (x + driven) * 1009 + y]);
-      }
+    const rocks: number[] = [];
+    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.land[y * d.width + x] !== 0) rocks.push(y * d.width + x);
+    for (const tile of rocks) drawRockShadow(ctx, (tile % d.width) + ahead, Math.floor(tile / d.width));
+    const kinds = Object.keys(cfg.terrain);
+    for (const tile of rocks) {
+      const def = kinds[(d.land[tile] as number) - 1] as string;
+      const x = tile % d.width;
+      const y = Math.floor(tile / d.width);
+      // The same rock keeps its shape while it passes.
+      drawRock(ctx, x + ahead, y, (x + driven) * 1009 + y, lookOf(def), leftIn(board, tile) / (cfg.terrain[def]?.amount ?? 1));
+      if (!isMarked(board, tile)) continue;
+      // Marked for digging: a stake with a flag.
+      ctx.fillStyle = '#2a1c0c';
+      ctx.fillRect(x + ahead + 0.44, y + 0.16, 0.08, 0.68);
+      ctx.fillStyle = '#ffd23e';
+      polygon(ctx, [x + ahead + 0.5, y + 0.16, x + ahead + 0.92, y + 0.32, x + ahead + 0.5, y + 0.48]);
+      ctx.fill();
     }
-    for (const [x, y] of rocks) drawRockShadow(ctx, x, y);
-    for (const [x, y, seed] of rocks) drawRock(ctx, x, y, seed, lookOf(cfg.rocks.def));
+    // What hangs on the hull goes down with the anchors, and works the faster the more there is under it.
+    for (const o of b.objects) {
+      const side = objectDef(cfg, o).hullFoot > 0 && outward(board, o.tile);
+      if (!side) continue;
+      const at = hangsAt(board, o);
+      drawDerrick(ctx, at % d.width, Math.floor(at / d.width), side, anchorShare(board), show.strokes, lookOf(o.def));
+    }
 
     b.otters.forEach((o, i) => {
       const p = otterPicture(session, board, show, o);
       if (!p) return;
       const v = show.otterView(o.id);
       const bob = p.walking ? 0.035 * Math.sin(v.walked * 19) : p.working || p.swapping ? 0.03 * Math.sin(now * 17 + i) : 0;
-      drawOtter(ctx, p.x, p.y, { ...p, asleep: p.lying, bob, kick: v.kick, hurt: v.hurt, scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string });
+      drawOtter(ctx, p.x, p.held ? p.y - 0.38 : p.y, { ...p, asleep: p.lying, bob, kick: v.kick, hurt: v.hurt, scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string });
     });
     for (const g of show.ghosts) {
       const left = 1 - g.age / GHOST_SECONDS;
@@ -303,7 +326,7 @@ export class Stage implements Painter {
     foggy.setTransform(1, 0, 0, 1, 0, 0);
     foggy.clearRect(0, 0, fog.width, fog.height);
     this.scaleTo(foggy, fog.width / canvas.width, sx, sy);
-    const { x, y, size } = board.b.deck;
+    const { x, y, w, h } = board.d.box;
     const far = 60;
     const steps = 12;
     let before = 0;
@@ -314,8 +337,8 @@ export class Stage implements Painter {
       before = at;
       foggy.fillStyle = mix([22, 25, 30], [13, 15, 19], i / (steps - 1));
       foggy.beginPath();
-      foggy.rect(x - far, y - far, size + 2 * far, size + 2 * far);
-      foggy.roundRect(x - out, y - out, size + 2 * out, size + 2 * out, out + 0.6);
+      foggy.rect(x - far, y - far, w + 2 * far, h + 2 * far);
+      foggy.roundRect(x - out, y - out, w + 2 * out, h + 2 * out, out + 0.6);
       foggy.fill('evenodd');
     }
     foggy.globalAlpha = 1;
@@ -342,18 +365,19 @@ export class Stage implements Painter {
     lit.fillStyle = mix(calm, blend([5, 6, 10], [44, 42, 42], daylight), k);
     lit.fillRect(0, 0, w, h);
     this.scaleTo(lit, factor, sx, sy);
-    const { deck } = board.b;
+    const { size } = board.b.deck;
+    const modules = modulesOf(board.b);
     lit.fillStyle = mix([112, 92, 70], [23, 28, 37], k);
-    lit.fillRect(deck.x, deck.y, deck.size, deck.size);
+    for (const m of modules) lit.fillRect(m.x, m.y, size, size);
     lit.globalCompositeOperation = 'lighter';
 
     lit.save();
     lit.beginPath();
-    lit.rect(deck.x, deck.y, deck.size, deck.size);
+    for (const m of modules) lit.rect(m.x, m.y, size, size);
     lit.clip();
     for (const l of scene.lamps) {
       const { warm, cold } = scene.glow(l, fx.calmFlash);
-      if (warm > 0) pool(lit, l.warm, l.x, l.y, WARM_REACH, [255, 190, 124], 0.2 * warm);
+      if (warm > 0) pool(lit, l.warm, l.x, l.y, WARM_REACH, [255, 190, 124], 0.2 * warm * this.show.roomLight);
       if (cold > 0) pool(lit, l.cold, l.x, l.y, COLD_REACH, [98, 124, 156], 0.25 * cold);
     }
     lit.restore();
@@ -616,6 +640,11 @@ function plainCues(fx: Effects): Cues {
     wrecked: (at) => fx.collapse(at.x, at.y),
     otterFell: (at) => fx.dust(at.x, at.y, 5, 0.4, 1, 0.5),
     built: (at) => fx.dust(at.x, at.y, 4, 0.35, 0.9, 0.4),
+    digs: (at, from) => fx.dust(at.x + (from.x - at.x) * 0.5, at.y + (from.y - at.y) * 0.5, 1, 0.25, 0.7, 0.3, '#8c8272'),
+    dugOut(at, item) {
+      fx.dust(at.x, at.y, 8, 0.5, 1.1, 0.5, '#8c8272');
+      fx.break(at.x, at.y, 6, 0.1, 2.2, ['#7f786d', itemLook(item).face]);
+    },
     worked: (at, from) => fx.spray(at.x + (from.x - at.x) * 0.4, at.y + (from.y - at.y) * 0.4, Math.random() * TAU, 3, 2, 2.4),
     made(at) {
       fx.dust(at.x, at.y, 3, 0.3, 0.9, 0.4, '#8b8398');

@@ -4,6 +4,7 @@
  */
 import { objectDef } from '../../sim/battle/derive';
 import type { Board } from '../../sim/battle/battle';
+import { hangsAt, hungOn } from '../../sim/battle/rig';
 import type { Camera } from '../camera';
 import type { Seen } from '../painter';
 import type { Spot } from '../session';
@@ -63,7 +64,8 @@ export function boxesOn(board: Board, x: number, y: number): Box[] {
     const o = b.objects.find((q) => q.id === object);
     if (o && objectDef(cfg, o)) add(0.5, 0, kitOf(o.def).height);
   }
-  if (d.rock[tile] === 1) add(ROCK_HALF, GROUND_Y, GROUND_Y + kitOf(cfg.rocks.def).height);
+  const land = d.land[tile] ?? 0;
+  if (land > 0) add(ROCK_HALF, GROUND_Y, GROUND_Y + kitOf(Object.keys(cfg.terrain)[land - 1] as string).height);
   return out;
 }
 
@@ -81,17 +83,27 @@ export function pick(board: Board, camera: Camera, px: number, py: number, otter
   const slope = camera.lift / camera.flat;
   const tx = Math.floor(x);
   let best = -Infinity;
-  let seen: Seen = { x, y: ground, otter: -1 };
+  let seen: Seen = { x, y: ground, otters: [] };
   for (let ty = Math.floor(ground + slope * TOP); ty >= Math.floor(ground + slope * GROUND_Y); ty--) {
     for (const box of boxesOn(board, tx, ty)) {
       const at = meets(box, x, ground, slope);
       if (at <= best) continue;
       best = at;
       // Its own tile, wherever on its side the pixel is.
-      seen = { x, y: Math.max(ty + 0.001, Math.min(ty + 0.999, ground + slope * at)), otter: -1 };
+      seen = { x, y: Math.max(ty + 0.001, Math.min(ty + 0.999, ground + slope * at)), otters: [] };
     }
   }
   const { d } = board;
+  // What hangs on the hull stands before its tile, as wide as it is deep; the tile is what a click on it means.
+  for (const { o, side: [dx, dy] } of hungOn(board)) {
+    const tile = hangsAt(board, o);
+    const mx = (tile % d.width) + 0.5 + dx * 0.5;
+    const my = Math.floor(tile / d.width) + 0.5 + dy * 0.5;
+    const at = meets({ x0: mx - 1, x1: mx + 1, z0: my - 1, z1: my + 1, bottom: GROUND_Y, top: kitOf(o.def).height }, x, ground, slope);
+    if (at <= best) continue;
+    best = at;
+    seen = { x: (tile % d.width) + 0.5, y: Math.floor(tile / d.width) + 0.5, otters: [] };
+  }
   if (best === -Infinity) {
     // Bare floor, or the ground, which lies lower.
     const ty = Math.floor(ground);
@@ -99,15 +111,15 @@ export function pick(board: Board, camera: Camera, px: number, py: number, otter
     seen.y = deck ? ground : ground + slope * GROUND_Y;
     best = deck ? 0 : GROUND_Y;
   }
-  let near = Infinity;
+  // Every otter under the pixel that nothing hides, the nearest to it first.
+  const under: { id: number; at: Spot; far: number }[] = [];
   for (const o of otters) {
     const box: Box = { x0: o.at.x - OTTER_HALF, x1: o.at.x + OTTER_HALF, z0: o.at.y - OTTER_HALF, z1: o.at.y + OTTER_HALF, bottom: o.floor, top: o.floor + (o.lying ? 0.4 : CREW.height) };
     const at = meets(box, x, ground, slope);
     if (at < best) continue;
-    const far = Math.hypot(o.at.x - x, o.at.y - (ground + slope * at));
-    if (far >= near) continue;
-    near = far;
-    seen = { x: o.at.x, y: o.at.y, otter: o.id };
+    under.push({ id: o.id, at: o.at, far: Math.hypot(o.at.x - x, o.at.y - (ground + slope * at)) });
   }
-  return seen;
+  under.sort((p, q) => p.far - q.far);
+  const [first] = under;
+  return first ? { x: first.at.x, y: first.at.y, otters: under.map((o) => o.id) } : seen;
 }

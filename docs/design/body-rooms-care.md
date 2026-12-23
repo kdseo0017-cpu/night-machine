@@ -73,7 +73,7 @@ This document carries over the old game's rules for health, wounds, going down a
 3. One helper per patient, one patient per helper. The patient is reserved from the moment a helper is chosen until the care ends or is broken off. **[as old]**
 4. Where care stands among everything else stands in the one list of the work document (13.8): urgent bleeding above urgent fuel, carrying, feeding and treating below it, all of them above needs and work.
    - An otter on urgent fuel is not taken for care, and a helper is not taken for fuel.
-   - One exception: in the dark era with an empty fuel store, while the 15-s grace runs, urgent fuel comes before urgent bleeding, and if nobody else can go it takes a helper too.
+   - One exception: in the dark era with an empty fuel store, while the 15-s grace runs, urgent fuel comes before urgent bleeding, and if nobody else can go it takes a helper too. *(Added from DECISIONS addendum 10 of 2026-12-22: one dark era has a standing credit of 30 s in all, and 15 s of standing at a stretch is the end.)*
    - An otter that is itself at hunger 0 or rest 0 is chosen for carrying, feeding and treating only if nobody else can go. For urgent bleeding it makes no difference.
    *Changed from the old game: it had no urgent fuel. Bleeding is over in at most 4.5 s plus the walk, so it may go first; carrying and feeding can wait a minute, a stopped machine cannot. In the grace a lost machine is worse than a longer time in bed.*
 5. Care is not a line of the work table that can be put lower. The care column only decides **who** goes. **[as old]**
