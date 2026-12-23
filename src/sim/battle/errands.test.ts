@@ -36,6 +36,27 @@ describe('an order by hand', () => {
     expect([a.job, t.b.jobs[0]!.done]).toEqual([-1, 0]);
   });
 
+  it('a cross in the column of the order ends it, also while the otter eats', () => {
+    const { t, a } = idle();
+    supplies(t);
+    const tile = t.at(5, 6);
+    t.step({ type: 'build.place', def: 'wall', tile, turned: false });
+    a.marks.construction = 'normal';
+    t.step({ type: 'otter.do', otter: a.id, tile });
+    // As at a meal: it has its order, and nothing of it in hand.
+    const errand = a.errand;
+    t.until(() => a.job >= 0 || a.haul !== null, HOUR);
+    Object.assign(a, { job: -1, haul: null, post: -1 });
+    for (const j of t.b.jobs) j.otter = -1;
+    expect(errand).not.toBeNull();
+    t.step({ type: 'otter.mark', otter: a.id, column: 'cooking', mark: 'never' });
+    expect(a.errand).toEqual(errand);
+    Object.assign(a, { job: -1, haul: null, post: -1 });
+    for (const j of t.b.jobs) j.otter = -1;
+    t.step({ type: 'otter.mark', otter: a.id, column: 'construction', mark: 'never' });
+    expect(a.errand).toBeNull();
+  });
+
   it('it takes the place of whoever is at it, and of whoever was sent there before', () => {
     const { t, a, b } = idle();
     supplies(t);

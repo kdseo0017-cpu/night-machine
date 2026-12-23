@@ -150,6 +150,11 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 /* The count of open repairs stands above the goods for more of them. */
 #work button em span { white-space: nowrap; color: var(--ink); }
 #work button[data-id='module'] { width: 92px; }
+/* A switch, not a tool in hand: a small lamp says whether it is on. */
+#work button[data-id='rebuild'], #work button[data-id='rebuild'].on { position: relative; border-color: var(--line); color: var(--ink); background: var(--button); }
+#work button[data-id='rebuild']:hover { background: var(--over); }
+#work button[data-id='rebuild']::after { content: ''; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #0b0e11; border: 1px solid #4a545e; }
+#work button[data-id='rebuild'].on::after { background: var(--green); border-color: var(--green); box-shadow: 0 0 5px var(--green); }
 #work button.poor em { color: var(--red); }
 #work button.poor { opacity: 0.6; }
 #work .split { width: 1px; background: var(--line); margin: 4px 3px; }

@@ -31,9 +31,9 @@ function errandAt(g: Board, tile: TileIndex): Target | null {
   return object && device?.crewed && device.column !== '' ? { at: 'object', id: object.id } : null;
 }
 
-/** Is there anything on this tile that an otter could be sent to, and is this one there to be sent? */
+/** Is there anything on this tile that an otter could be sent to? One that sleeps or is down says so when it is asked. */
 export function takesErrand(g: Board, o: Otter, tile: TileIndex): boolean {
-  return !resting(o) && !o.down && !isCalled(g, o) && errandAt(g, tile) !== null;
+  return !isCalled(g, o) && errandAt(g, tile) !== null;
 }
 
 function resting(o: Otter): boolean {

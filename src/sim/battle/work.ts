@@ -122,8 +122,8 @@ export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
   return true;
 }
 
-/** The place for goods: the best rank above `rank`, then with its like, then the nearest to where they lie. */
-function rackFor(g: Board, reach: Reach, item: string, amount: number, near: TileIndex, rank: number): { place: Place; rank: number } | null {
+/** The place for goods, where enough of them fits: the best rank above `rank`, then with its like, then the nearest to where they lie. */
+function rackFor(g: Board, reach: Reach, item: string, amount: number, near: TileIndex, rank: number, enough: (fits: number) => boolean): { place: Place; rank: number } | null {
   const { width } = g.d;
   let best: { place: Place; rank: number; like: number; far: number } | null = null;
   for (const o of g.b.objects) {
@@ -131,7 +131,7 @@ function rackFor(g: Board, reach: Reach, item: string, amount: number, near: Til
     if (mine <= rank || offLimits(g, o.tile)) continue;
     const place: Place = { at: 'tile', id: o.tile };
     const fits = room(g, place, item);
-    if (fits < 1) continue;
+    if (fits < 1 || !enough(fits)) continue;
     const like = amountOf(g.b.stock[String(o.tile)], item) > 0 && fits >= amount ? 0 : 1;
     const far = ((o.tile % width) - (near % width)) ** 2 + (Math.floor(o.tile / width) - Math.floor(near / width)) ** 2;
     if (!approach(g, reach, [o.tile], anywhere)) continue;
@@ -167,12 +167,15 @@ function tidy(g: Battle, reach: Reach): Trip | null {
       if (there < 1 || !loose(from, item)) continue;
       if (shelf && g.tick - (shifted.items[item] ?? -1e9) < ticks(g.config, racks.sameSeconds)) continue;
       const rank = worth(g, from, item);
-      const to = rackFor(g, reach, item, Math.min(load(g, item), there), tiles[0] as TileIndex, rank);
+      // No crumbs: neither from rack to rack nor off a pile that a plan waits for, or they are carried back out to it.
+      const picky = shelf || g.b.jobs.some((j) => jobTakes(g, j) && missing(j, item) > 0);
+      const enough = (fits: number): boolean => {
+        const n = Math.min(fits, load(g, item), there);
+        return !picky || n >= there || n * (g.cfg.items[item]?.volume ?? 1) >= racks.least;
+      };
+      const to = rackFor(g, reach, item, Math.min(load(g, item), there), tiles[0] as TileIndex, rank, enough);
       if (!to) continue;
       const need = Math.min(room(g, to.place, item), load(g, item));
-      // No crumbs: neither from rack to rack nor off a pile that a plan waits for, or they are carried back out to it.
-      const crumb = Math.min(need, there) < there && Math.min(need, there) * (g.cfg.items[item]?.volume ?? 1) < racks.least;
-      if (crumb && (shelf || g.b.jobs.some((j) => jobTakes(g, j) && missing(j, item) > 0))) continue;
       // From racks one place at a time; the floor and trays are gathered.
       const trip = gather(g, reach, to.place, item, need, (p) => (shelf ? p.at === 'tile' && p.id === from.id : !fromRack(p) && loose(p, item) && worth(g, p, item) < to.rank));
       if (trip && (!best || trip.spot.cost < best.spot.cost)) best = trip;
@@ -450,4 +453,12 @@ export function columnOf(g: Board, o: Otter): Column | null {
   if (device) return objectDef(g.cfg, device).device?.column || null;
   if (o.haul) return o.haul.to.at === 'job' ? 'construction' : 'hauling';
   return null;
+}
+
+/** The column of the table that an order by hand belongs to. */
+export function columnOfErrand(g: Board, errand: Errand | null): Column | null {
+  if (!errand) return null;
+  if (errand.at === 'job') return 'construction';
+  const device = g.d.objects.get(errand.id);
+  return (device && objectDef(g.cfg, device).device?.column) || null;
 }

@@ -2,7 +2,7 @@
  * Battle invariants: what must hold after every tick, whatever the player does. Written straight from the rules
  * and the state, without the derived data, so that they catch mistakes there too. One message per broken rule.
  */
-import type { BattleConfig, GameConfig } from '../../config';
+import type { BattleConfig, DeckObjectDef, GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
@@ -10,7 +10,7 @@ import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, on
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
 import { groundKey, standingAt } from './terrain';
-import type { BattleState, Goods, Place, Stride, TurretAim, Otter } from './types';
+import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
 
 export function checkBattle(world: World, config: GameConfig): string[] {
   const { state } = world;
@@ -116,9 +116,14 @@ export function checkBattle(world: World, config: GameConfig): string[] {
 
   // Nothing broken waits for a word while the lever is up, but for what the player has set aside.
   if (!b.leverDown && !world.over) {
-    const waits = (tile: string): boolean => !b.spared.includes(Number(tile)) && !b.jobs.some((j) => j.tile === Number(tile) || j.layer === 'object');
-    for (const key of Object.keys(b.damage)) if (waits(key)) out.push(`nobody is to mend tile ${key}`);
-    if (b.rebuild) for (const key of Object.keys(map.base)) if (map.base[key]?.wrecked && waits(key)) out.push(`nobody is to raise the wreck at ${key}`);
+    const planned = new Set(b.jobs.flatMap((j) => (j.layer === 'object' ? footprint(cfg.objects[j.def] as DeckObjectDef, j.tile, j.turned, width) : [j.tile])));
+    const waits = (key: string, part: Repair): boolean => !planned.has(Number(key)) && !b.spared.some((x) => x.tile === Number(key) && x.part === part);
+    for (const key of Object.keys(b.damage)) if (waits(key, 'dents')) out.push(`nobody is to mend tile ${key}`);
+    if (b.rebuild) {
+      for (const key of Object.keys(map.base)) if (map.base[key]?.wrecked && waits(key, 'base')) out.push(`nobody is to raise the wreck at ${key}`);
+      // A turret waits for its wall.
+      for (const key of Object.keys(map.mount)) if (map.mount[key]?.wrecked && !map.base[key]?.wrecked && waits(key, 'mount')) out.push(`nobody is to raise the turret at ${key}`);
+    }
   }
 
   out.push(...checkGoods(world, config), ...checkTravel(world, config));
@@ -295,14 +300,27 @@ function tileLoads(b: BattleState, cfg: BattleConfig): Loads {
   return out;
 }
 
+/** How many pieces otters are still to take from each tile, for a trip or a meal. */
+function pickedFrom(b: BattleState): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const o of b.otters) {
+    for (const p of o.haul?.picks ?? []) if (p.from.at === 'tile') out[p.from.id] = (out[p.from.id] ?? 0) + p.amount;
+    if (o.meal && o.meal.from >= 0) out[o.meal.from] = (out[o.meal.from] ?? 0) + 1;
+  }
+  return out;
+}
+
 /** Goods never vanish, so the floor may take more than fits: but only once every other tile is full. */
-function checkHeaps(before: Loads, planned: readonly TileIndex[], world: World, config: GameConfig): string[] {
+function checkHeaps(before: Loads, planned: readonly TileIndex[], picked: Record<string, number>, world: World, config: GameConfig): string[] {
   const b = world.state.battle as BattleState;
   const cfg = config.battle;
   const now = tileLoads(b, cfg);
   const sum = (load: Record<string, number> = {}): number => Object.values(load).reduce((n, x) => n + x, 0);
   // What somebody carried away in this very tick was still in the way when the goods came down.
   const fullest = (key: string): number => sum(Object.fromEntries([...Object.entries(before[key] ?? {}), ...Object.entries(now[key] ?? {})].map(([item]) => [item, Math.max(before[key]?.[item] ?? 0, now[key]?.[item] ?? 0)])));
+  // Where something was taken in this tick more may have come down before that than can be seen now.
+  const left = pickedFrom(b);
+  const taken = (key: string): boolean => (left[key] ?? 0) < (picked[key] ?? 0);
   const racks = rackVolumes(b, cfg);
   const most = (key: string): number => racks.get(Number(key)) || cfg.goods.floorVolume;
   const out: string[] = [];
@@ -315,7 +333,7 @@ function checkHeaps(before: Loads, planned: readonly TileIndex[], world: World, 
         for (let i = 0; i < b.deck.size * b.deck.size; i++) {
           const t = (m.y + Math.floor(i / b.deck.size)) * width + m.x + (i % b.deck.size);
           // A plan given up in this very tick may have freed its tile after the goods were put down.
-          if (!isFloor(b, width, t) || planned.includes(t)) continue;
+          if (!isFloor(b, width, t) || planned.includes(t) || taken(String(t))) continue;
           const rack = b.objects.find((o) => o.tile === t && (racks.get(t) ?? 0) > 0);
           const covered = b.objects.some((o) => o !== rack && footprint(objectDef(cfg, o), o.tile, o.turned, width).includes(t));
           if (base[String(t)] || covered || b.jobs.some((j) => j.tile === t || j.layer === 'object') || (rack && !rack.accepts.includes(item))) continue;
@@ -418,6 +436,8 @@ export interface BattleMark {
   carried: number[];
   /** Tiles that plans are for. */
   planned: TileIndex[];
+  /** Pieces otters were still to take from each tile. */
+  picked: Record<string, number>;
   /** Which joined modules are closed. */
   closed: boolean[];
   /** What is left for standing in this dark era; -1 in the light. */
@@ -449,6 +469,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     credit: b.era.dark ? b.era.credit : -1,
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
+    picked: pickedFrom(b),
     offDuty: off.map((o) => o.id),
     resting: off.filter((o) => !atWork(o)).map((o) => o.id),
     carried: b.otters.flatMap((o) => (o.care?.kind === 'carry' && o.care.holding ? [o.care.patient] : [])),
@@ -474,7 +495,7 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   const b = world.state.battle;
   if (!b) return [];
   const after = markBattle(b, world, config);
-  const out = checkHeaps(before.loads, before.planned, world, config);
+  const out = checkHeaps(before.loads, before.planned, before.picked, world, config);
   // One that is down moves only in the arms of another.
   for (const o of b.otters) {
     const lay = before.lying[String(o.id)];
@@ -812,9 +833,9 @@ export class StuckWatch {
     if (habit.doing !== '') habit.dropped.set(habit.doing, tick);
     // With a piece finished it was worth sitting down: the last fuel is carried piece by piece.
     const seat = this.seated.get(o.id);
-    if (seat && (seat.made || (b.objects.find((x) => x.id === seat.device)?.progress ?? seat.progress) < seat.progress)) habit.dropped.delete(`device ${seat.device}`);
+    if (b.era.dark && seat && (seat.made || (b.objects.find((x) => x.id === seat.device)?.progress ?? seat.progress) < seat.progress)) habit.dropped.delete(`device ${seat.device}`);
     // Nor is it in vain to leave something for the generator, which may ask for one piece after the other.
-    if (b.objects.some((x) => objectDef(battle, x).fuelStore && habit.doing === `${battle.fuel.item} to object ${x.id}`)) habit.dropped.clear();
+    if (b.era.dark && b.objects.some((x) => objectDef(battle, x).fuelStore && habit.doing === `${battle.fuel.item} to object ${x.id}`)) habit.dropped.clear();
     habit.doing = doing;
     if (doing === '') return [];
     const recent = (list: number[]): number[] => [...list.filter((x) => x > tick - seconds * tickRate), tick];

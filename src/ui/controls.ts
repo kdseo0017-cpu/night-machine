@@ -10,7 +10,7 @@ import { hungBefore } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
-import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem } from '../sim/battle/placement';
+import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, yields } from '../sim/battle/placement';
 import { powerGauge, type PowerGauge } from '../sim/battle/power';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
@@ -427,7 +427,8 @@ export class Controls {
       }
       case 'demolish': {
         const plan = this.planAt(board, hover);
-        if (plan) return send({ type: 'job.cancel', job: plan.id });
+        // A wreck always has its repair on order: the tool clears it all the same, where it can be cleared.
+        if (plan && !(yields(plan) && typeof demolishTarget(board, hover) !== 'string')) return send({ type: 'job.cancel', job: plan.id });
         if (board.b.crops[String(hover)]) return send({ type: 'crop.clear', tiles: [hover] });
         const target = demolishTarget(board, hover);
         if (typeof target === 'string') return this.refuse(target);

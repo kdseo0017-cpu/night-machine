@@ -342,7 +342,7 @@ function doHaul(g: Battle, o: Otter, h: Haul): void {
     o.carry = { item: h.item, amount: had + amount, fresh: ((o.carry?.fresh ?? 0) * had + fresh * amount) / (had + amount) };
     h.amount -= next.amount - amount;
     h.picks.shift();
-    g.ctx.emit({ type: 'goods.moved', otter: o.id, item: h.item, amount, put: false });
+    g.ctx.emit({ type: 'goods.moved', otter: o.id, item: h.item, amount, put: false, tile: next.from.at === 'tile' ? next.from.id : -1 });
     o.post = spotFor(g, o, h.picks[0]?.from ?? h.to);
     if (o.post < 0) letGo(g, o);
     return;
@@ -358,7 +358,7 @@ function doHaul(g: Battle, o: Otter, h: Haul): void {
     if (to) addTo({ goods: to, fresh: object?.fresh ?? {} }, g.cfg, h.item, amount, fresh);
   }
   o.carry = o.carry.amount > amount ? { ...o.carry, amount: o.carry.amount - amount } : null;
-  g.ctx.emit({ type: 'goods.moved', otter: o.id, item: h.item, amount, put: true });
+  g.ctx.emit({ type: 'goods.moved', otter: o.id, item: h.item, amount, put: true, tile: h.to.at === 'tile' ? h.to.id : -1 });
   if (o.device < 0) return letGo(g, o);
   // The worker has brought what its device needs; anything too much goes back.
   putDownLoad(g, o);

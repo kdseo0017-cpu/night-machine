@@ -350,6 +350,9 @@ export interface Travel {
   leaving: boolean;
 }
 
+/** What can be broken on a tile: a fallen wall or door, a fallen turret, a dented wall or door. */
+export type Repair = 'base' | 'mount' | 'dents';
+
 export interface BattleState {
   /** The first module on the map, and the side of every module. */
   deck: { x: number; y: number; size: number };
@@ -429,8 +432,8 @@ export interface BattleState {
   jobs: Job[];
   /** Wrecks are raised again without an order. */
   rebuild: boolean;
-  /** Broken tiles whose repair the player called off: they wait for a word. */
-  spared: TileIndex[];
+  /** Repairs the player called off, until that part is whole again: they wait for a word. */
+  spared: { tile: TileIndex; part: Repair }[];
   /** The last orders placed, for undo: ids of their jobs and tiles marked for crops. */
   batch: { jobs: number[]; crops: TileIndex[] };
   shells: Shell[];

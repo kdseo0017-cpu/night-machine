@@ -15,7 +15,7 @@ import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, ob
 import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, rubbleUnder, shutsIn, yields } from './placement';
 import { joinModule, shutModules } from './modules';
 import { wake } from './needs';
-import type { DeckObject, Goods, Job, Otter } from './types';
+import type { DeckObject, Goods, Job, Otter, Repair } from './types';
 import { approach, reachOf } from './ways';
 
 const OK: CommandResult = { ok: true };
@@ -177,10 +177,8 @@ function isPlanned(g: Board, tile: TileIndex, layer: Job['layer']): boolean {
 }
 
 function orderedRepair(g: Board, tile: TileIndex, layer: Job['layer']): boolean {
-  return g.b.jobs.some((j) => j.tile === tile && j.layer === layer);
+  return g.b.jobs.some((j) => j.kind === 'repair' && j.tile === tile && j.layer === layer);
 }
-
-type Repair = 'base' | 'mount' | 'dents';
 
 /** Orders the given repairs of one tile. True when there was something to order. */
 function repairAt(g: Battle, tile: TileIndex, parts: readonly Repair[]): boolean {
@@ -205,15 +203,19 @@ function repairAt(g: Battle, tile: TileIndex, parts: readonly Repair[]): boolean
   return ordered;
 }
 
-export function needsRepair(g: Board, tile: TileIndex): boolean {
+function broken(g: Board, tile: TileIndex, part: Repair): boolean {
   const key = String(tile);
-  return g.map.base[key]?.wrecked === true || g.map.mount[key]?.wrecked === true || (g.b.damage[key] ?? 0) > 0;
+  return part === 'dents' ? (g.b.damage[key] ?? 0) > 0 : g.map[part][key]?.wrecked === true;
+}
+
+export function needsRepair(g: Board, tile: TileIndex): boolean {
+  return broken(g, tile, 'base') || broken(g, tile, 'mount') || broken(g, tile, 'dents');
 }
 
 export function orderRepair(g: Battle, tile: TileIndex): CommandResult {
   if (!inBounds(g.map, tile) || !needsRepair(g, tile)) return no('notDamaged');
   if (repairAt(g, tile, ['base', 'mount', 'dents'])) {
-    g.b.spared = g.b.spared.filter((t) => t !== tile);
+    g.b.spared = g.b.spared.filter((x) => x.tile !== tile);
     return OK;
   }
   return no(openRepairs(g).some((j) => j.tile === tile) ? 'repairOrdered' : 'jobHere');
@@ -229,11 +231,11 @@ export function openRepairs(g: Board): Job[] {
  */
 export function orderRepairs(g: Battle): void {
   const { b, map } = g;
-  if (b.spared.length > 0) b.spared = b.spared.filter((t) => needsRepair(g, t));
-  const free = (tile: TileIndex): boolean => !b.spared.includes(tile);
-  for (const key of Object.keys(b.damage)) if (free(Number(key))) repairAt(g, Number(key), ['dents']);
+  if (b.spared.length > 0) b.spared = b.spared.filter((x) => broken(g, x.tile, x.part));
+  const free = (tile: TileIndex, part: Repair): boolean => !b.spared.some((x) => x.tile === tile && x.part === part);
+  for (const key of Object.keys(b.damage)) if (free(Number(key), 'dents')) repairAt(g, Number(key), ['dents']);
   if (!b.rebuild) return;
-  for (const part of ['base', 'mount'] as const) for (const key of Object.keys(map[part])) if (map[part][key]?.wrecked && free(Number(key))) repairAt(g, Number(key), [part]);
+  for (const part of ['base', 'mount'] as const) for (const key of Object.keys(map[part])) if (map[part][key]?.wrecked && free(Number(key), part)) repairAt(g, Number(key), [part]);
 }
 
 export function setRebuild(g: Battle, on: boolean): CommandResult {
@@ -251,7 +253,10 @@ export function cancelJob(g: Battle, id: number): CommandResult {
   const problem = cancelProblem(g, j);
   if (problem) return no(problem);
   cancel(g, j);
-  if (j.kind === 'repair' && !g.b.spared.includes(j.tile)) g.b.spared.push(j.tile);
+  if (j.kind === 'repair') {
+    const part: Repair = j.layer === 'mount' ? 'mount' : j.needed > 0 ? 'base' : 'dents';
+    if (!g.b.spared.some((x) => x.tile === j.tile && x.part === part)) g.b.spared.push({ tile: j.tile, part });
+  }
   return OK;
 }
 

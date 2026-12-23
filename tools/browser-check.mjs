@@ -515,6 +515,18 @@ const other = await at(3, 0);
 await page.mouse.move(other.x, other.y, { steps: 3 });
 await wait(250);
 expect(await page.isVisible('#tip .gauge'), 'and back on the next wall');
+{
+  // The module's price is that of its usual place, whatever the tool in hand hovers over.
+  const price = () => text('#work [data-id="module"] em');
+  const over = await price();
+  await page.mouse.move((await at(8, 5)).x, (await at(8, 5)).y, { steps: 3 });
+  await wait(250);
+  const elsewhere = await price();
+  await page.keyboard.press('Escape');
+  await wait(250);
+  expect(over === (await price()) && elsewhere === over, `the price of the module does not follow another tool (${over}, ${elsewhere}, ${await price()})`);
+  await tool('turret');
+}
 await page.keyboard.press('Control+z');
 await page.keyboard.press('Escape');
 await markNearest('ore', 4);

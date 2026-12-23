@@ -9,7 +9,7 @@ import { atHand, kindsIn, lacking, missing, rackAt, rackGroup, rackLack, room, v
 import { commandable } from '../sim/battle/commands';
 import { errandProblem } from '../sim/battle/errands';
 import { builders, demolishGives, jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
-import { cancelProblem, demolishTarget, jobTiles } from '../sim/battle/placement';
+import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
 import type { Goods } from '../config';
@@ -192,7 +192,7 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   }
   const hp = base && !base.wrecked ? (cfg.structures[base.def]?.hp ?? 0) : object ? objectDef(cfg, object).hp : 0;
   const lines: string[] = [];
-  if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked', { cost: '' }).trim())}</div>`);
+  if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
   if (mount && (b.aiming[key]?.onSince ?? 0) < 0) lines.push(`<div class="bad">${escape(whyOff(session, board, mount.def))}</div>`);
   if (object && objectDef(cfg, object).device) lines.push(deviceLine(board, object));
   if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);
@@ -234,11 +234,16 @@ function actions(board: Board, tile: number, movable: boolean, asker: number): s
   const plan = planFor(board, tile);
   const otter = board.b.otters.find((o) => o.id === asker);
   const first = otter && errandProblem(board, asker, tile) === null ? sender({ type: 'otter.do', otter: asker, tile }, escape(t('otter.first', { name: t(otter.name) }))) : '';
-  if (plan) return !first && cancelProblem(board, plan) ? '' : `<div class="row do">${first}${cancelProblem(board, plan) ? '' : sender({ type: 'job.cancel', job: plan.id }, escape(t(`cancel.${plan.kind}`)))}</div>`;
+  const target = demolishTarget(board, tile);
+  const demolish = typeof target === 'string' ? '' : sender({ type: 'demolish.order', tile }, escape(t('tool.demolish')), false, { ask: `gives.${tile}` });
+  if (plan) {
+    const cancel = cancelProblem(board, plan) ? '' : sender({ type: 'job.cancel', job: plan.id }, escape(t(`cancel.${plan.kind}`)));
+    const all = first + cancel + (yields(plan) ? demolish : '');
+    return all && `<div class="row do">${all}</div>`;
+  }
   const buttons: string[] = first ? [first] : [];
   if (movable) buttons.push(`<button data-move="${tile}" title="${escape(t('about.move'))}">${escape(t('tool.move'))}</button>`);
-  const target = demolishTarget(board, tile);
-  if (typeof target !== 'string') buttons.push(sender({ type: 'demolish.order', tile }, escape(t('tool.demolish')), false, { ask: `gives.${tile}` }));
+  if (demolish) buttons.push(demolish);
   if (needsRepair(board, tile)) buttons.push(sender({ type: 'repair.order', tile }, escape(t('tool.repair'))));
   // What cannot be taken down says why (docs/design/raids-screen.md, 1.9.6).
   const why = typeof target === 'string' && target !== 'empty' ? `<p>${escape(t(`reason.${target}`))}</p>` : '';

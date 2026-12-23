@@ -58,12 +58,15 @@ export function hangAgain(g: Board, hung: readonly { o: DeckObject; side: Side }
   }
 }
 
-/** Where what it brings up comes out: bare floor behind its wall, the nearest first, as many tiles as its goods need. */
+/**
+ * Where what it brings up comes out: floor behind its wall with nothing else on it, the nearest first, as many tiles as
+ * its goods need. Between other goods there would be room for crumbs only, and somebody would run for each of them.
+ */
 export function footOf(g: Board, o: DeckObject): TileIndex[] {
   const side = outward(g, o.tile);
   if (!side) return [];
   const most = Math.ceil(objectDef(g.cfg, o).hullFoot / g.cfg.goods.floorVolume);
-  return spread(g, o.tile - side[1] * g.d.width - side[0], [], most, (t) => tileVolume(g, t) > 0 && !objectAt(g, t));
+  return spread(g, o.tile - side[1] * g.d.width - side[0], [], most, (t) => tileVolume(g, t) > 0 && !objectAt(g, t) && Object.keys(g.b.stock[String(t)] ?? {}).every((item) => item === o.makes));
 }
 
 /** Does any part of the machine stand over a field of shale? */

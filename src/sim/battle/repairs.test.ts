@@ -89,6 +89,61 @@ describe('repair by itself', () => {
     expect(t.b.spared).toEqual([]);
   });
 
+  it('calling one repair off leaves the rest of its tile alone, and is forgotten once that part is whole', () => {
+    const t = bench(1, NO_RACKS);
+    goods(t);
+    const corner = t.at(0, 0);
+    const repair = (layer: string) => t.b.jobs.find((j) => j.kind === 'repair' && j.layer === layer && j.tile === corner);
+    t.step({ type: 'debug.wreck', tile: corner });
+    t.step();
+    t.step({ type: 'job.cancel', job: repair('mount')!.id });
+    t.until(() => !base(t, corner).wrecked, t.seconds(200));
+    t.run(t.seconds(2));
+    expect([mount(t, corner)!.wrecked, t.b.jobs]).toEqual([true, []]);
+    // The wall under it is still looked after: dented, and fallen.
+    t.b.damage[String(corner)] = 100;
+    t.step();
+    expect(repair('base')?.needed).toBe(0);
+    t.until(() => t.b.damage[String(corner)] === undefined, t.seconds(100));
+    t.step({ type: 'debug.wreck', tile: corner });
+    t.step();
+    expect([repair('base') !== undefined, repair('mount')]).toEqual([true, undefined]);
+    // Ordered and raised, the turret is looked after again.
+    t.until(() => !base(t, corner).wrecked, t.seconds(200));
+    t.step({ type: 'repair.order', tile: corner });
+    t.until(() => !mount(t, corner)!.wrecked, t.seconds(200));
+    t.step({ type: 'debug.wreck', tile: corner });
+    t.step();
+    expect(repair('mount')).toBeDefined();
+  });
+
+  it('a wall whose dents were left alone is raised when it falls', () => {
+    const t = bench(1, NO_RACKS);
+    const wall = t.at(4, 0);
+    t.b.damage[String(wall)] = 100;
+    t.step();
+    t.step({ type: 'job.cancel', job: t.b.jobs[0]!.id });
+    t.run(t.seconds(2));
+    expect(t.b.jobs).toEqual([]);
+    t.step({ type: 'debug.wreck', tile: wall });
+    t.step();
+    expect(t.b.jobs.map((j) => [j.kind, j.tile])).toEqual([['repair', wall]]);
+  });
+
+  it('a turret is not raised for a door that is planned on its fallen wall', () => {
+    const t = bench(1, NO_RACKS);
+    const corner = t.at(4, 0);
+    t.world.state.map.mount[String(corner)] = { def: 'turret', wrecked: false, door: null };
+    t.world.state.map.rev++;
+    t.step();
+    t.step({ type: 'rebuild.set', on: false }, { type: 'debug.wreck', tile: corner });
+    t.step({ type: 'build.place', def: 'door', tile: corner, turned: false });
+    t.reason({ type: 'repair.order', tile: corner });
+    t.step({ type: 'rebuild.set', on: true });
+    t.step();
+    expect(t.b.jobs.map((j) => [j.kind, j.layer])).toEqual([['build', 'base']]);
+  });
+
   it('in a raid with the lever up as well, and never with the lever down', () => {
     const t = bench(1, NO_RACKS);
     goods(t);

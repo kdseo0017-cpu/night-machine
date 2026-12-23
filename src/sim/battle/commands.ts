@@ -10,7 +10,7 @@ import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
 import { interrupt, outfitFor, putDownLoad } from './otters';
 import { markDig } from './outside';
-import { columnOf } from './work';
+import { columnOf, columnOfErrand } from './work';
 import { route } from './ways';
 import { cancelProblem, cropProblem, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
@@ -218,7 +218,9 @@ function markOtter(g: Battle, id: number, column: Column, mark: Mark): CommandRe
   if (!COLUMNS.includes(column)) return no('unknownColumn');
   if (!MARKS.includes(mark)) return no('unknownMark');
   o.marks[column] = mark;
-  // Never means now, even with goods in its paws. Fuel and care are above the table.
+  // Never means now, even with goods in its paws, and for an order by hand that waits for the end of a meal. Fuel and
+  // care are above the table.
+  if (mark === 'never' && columnOfErrand(g, o.errand) === column) o.errand = null;
   if (mark === 'never' && column !== 'care' && columnOf(g, o) === column && !fuelTrip(g, o)) {
     o.errand = null;
     leaveWork(g, o);

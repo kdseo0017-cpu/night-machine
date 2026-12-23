@@ -222,8 +222,8 @@ export type GameEventBody =
   | { type: 'job.done'; kind: JobKind; tile: TileIndex }
   /** A device finished a piece. */
   | { type: 'device.made'; object: number; item: string }
-  /** An otter picked up (`put` false) or put down goods. */
-  | { type: 'goods.moved'; otter: number; item: string; amount: number; put: boolean }
+  /** An otter picked up (`put` false) or put down goods. `tile` = the rack or floor tile, -1 for a tray, a store or a plan. */
+  | { type: 'goods.moved'; otter: number; item: string; amount: number; put: boolean; tile: TileIndex }
   | { type: 'travel.changed'; phase: Travel['phase'] }
   /** Depart was pressed with somebody outside: everybody is called in, and the anchors wait; or that is over. */
   | { type: 'travel.leaving'; on: boolean }

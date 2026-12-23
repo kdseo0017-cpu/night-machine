@@ -133,6 +133,18 @@ describe('a nearly full rack', () => {
     }, t.seconds(30));
     expect(into).toEqual([]);
   });
+
+  it('does not keep goods from the next rack, which has room', () => {
+    const objects = CORNERS.objects.filter((o) => ['heart', 'gearRack', 'bed'].includes(o.def) || (o.def === 'materialRack' && o.y === 1));
+    const t = bench(1, { era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, objects } });
+    for (const x of t.b.otters) for (const c of COLUMNS) x.marks[c] = c === 'hauling' ? 'normal' : 'never';
+    const [near, next] = [t.at(6, 1), t.at(7, 1)];
+    give(t, { tile: near }, 'stone', B.objects.materialRack!.rackVolume - 1);
+    give(t, { tile: t.at(6, 5) }, 'steel', B.goods.floorVolume - 5);
+    // A plan that nobody builds waits for steel.
+    t.step({ type: 'build.place', def: 'turret', tile: t.at(4, 8), turned: false });
+    t.until(() => (t.b.stock[String(next)]?.steel ?? 0) === B.goods.floorVolume - 5, t.seconds(60));
+  });
 });
 
 describe('what a machine makes', () => {

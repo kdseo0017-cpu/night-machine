@@ -366,6 +366,20 @@ describe('the rig', () => {
     t.until(() => deviceStatus(board(t), rig) === 'working', 24 * HOUR);
   });
 
+  it('does not squeeze its shale in crumbs between other goods: it takes floor with nothing else on it', () => {
+    const t = bench(1, { ...LIGHT, start: morning(), ...BARE });
+    for (const o of t.b.otters) for (const c of Object.keys(o.marks) as (keyof Otter['marks'])[]) o.marks[c] = 'never';
+    const rig = objectOf(t, 'rig');
+    const per = B.items.stone!.volume;
+    const foot = footOf(board(t), rig);
+    // Next to it lies stone that leaves room for a few pieces only.
+    for (const tile of foot) give(t, { tile }, 'stone', Math.floor((B.goods.floorVolume - 3) / per));
+    const shale = (tile: number): number => t.b.stock[String(tile)]?.shale ?? 0;
+    const lying = (): number => Object.values(t.b.stock).reduce((n, x) => n + (x.shale ?? 0), 0);
+    t.until(() => lying() > 0, 12 * HOUR);
+    expect([foot.map(shale), lying()]).toEqual([foot.map(() => 0), B.goods.lotVolume]);
+  });
+
   it('is slowed down with the other machines when power is short', () => {
     const t = bench(1, { ...LIGHT, ...BARE, start: morning(), power: { ...B.power, output: 100 } });
     expect(Math.abs(pumped(t, 3) - 10)).toBeLessThanOrEqual(1);
