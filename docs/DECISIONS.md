@@ -1729,7 +1729,7 @@ The director: go with the proposal for now; it is not final and will be changed 
 - **Decided — the workbench keeps its scattered tools, and each must be known at a glance: caliper, hammer, saw and other fine tools (director).** Four new ones are being made. *(Changed 2026-12-23. See "2026-12-23 (addendum 16) — the furniture is settled, things have their true size, broken things cannot be used".)*
 - **Decided — the research desk is a laboratory: burette, Erlenmeyer flasks, instruments, an open notebook (director).** Four new ones are being made. *(Changed 2026-12-23. See "2026-12-23 (addendum 16) — the furniture is settled, things have their true size, broken things cannot be used".)*
 - **Decided — the mortar is a square armoured hatch (director, taking up an outside assistant's advice):** two thick square leaves open to the sides, a short black muzzle rises, dark iron, and the whole piece sinks heavily when it fires. A square battery cannot be mistaken for the round turret. Four new ones are being made. *(Changed 2026-12-23. See "2026-12-23 (addendum 16) — the furniture is settled, things have their true size, broken things cannot be used".)*
-- **Open:** smelter, refinery and combat lever; collector, rig, hand drill and veins. *(Changed 2026-12-23 for smelter, refinery and combat lever. See "2026-12-23 (addendum 16) — the furniture is settled, things have their true size, broken things cannot be used".)*
+- **Open:** smelter, refinery and combat lever; collector, rig, hand drill and veins. *(Changed 2026-12-23 for smelter, refinery and combat lever. See "2026-12-23 (addendum 16) — the furniture is settled, things have their true size, broken things cannot be used".)* *(Decided 2026-12-23 for collector, rig, hand drill and veins. See "2026-12-23 (addendum 17) — the last machines, the tools for outside, lamps at night".)*
 
 ### Look
 - **Decided — the weapons of the firing range go into the game as they are (director),** with power lines that stay dark and light up only at the foot of a gun. This changes the glowing orange lines of 2026-12-20.
@@ -1749,8 +1749,18 @@ The director: go with the proposal for now; it is not final and will be changed 
 - **Decided — research desk (director, the same way):** a dark steel frame, the microscope with a black mineral or a piece of a monster, dark instruments with a screen, calm drawings. No flasks, no burette. This replaces the laboratory of addendum 15.
   - Reason: what is researched is generators, refining, turrets and armour, not chemistry.
 - **Decided — at work only the magnifier or the screens light up softly (director).**
-- **Open:** collector, rig, hand drill, veins.
+- **Open:** collector, rig, hand drill, veins. *(Decided 2026-12-23. See "2026-12-23 (addendum 17) — the last machines, the tools for outside, lamps at night".)*
 
 ### Look
 - **Decided — props have their true size (director).** Tools as large as an otter look like icons of a phone game. *Claude's handling:* a machine is known by its own outline, not by blown-up tools; hand tools are left out when they are too small to be seen.
 - **Decided — no wood and no strong or complementary colours come back inside (director).** The saw with a wooden handle, the red tool chest and the bright liquids are rejected for that.
+
+## 2026-12-23 (addendum 17) — the last machines, the tools for outside, lamps at night
+
+- **Decided — final as shown (director):** the metal workbench, the engineer's research desk and the lift mortar with the octagonal muzzle, all as described in addendum 16; the collector in the same steel housing as smelter and refinery, one tile large.
+- **Decided — the rig is the nodding pump (director).** It leans against the hull, so that its beam is seen from above going up and down; on a shale field it goes three times as fast. Before driving it folds in.
+- **Decided — the hand drill is the thick spiral drill (director),** carried on the back, held in both arms while digging.
+- **Decided — rock, ore and shale are the strewn field (director):** rock as large pale blocks, ore as many mid-size reddish lumps, shale as flat fine black gravel. The lumps grow fewer and smaller as they are dug, so what is left is seen without a number.
+- **Decided — outside at night the digging otters and the rig carry a weak lamp (director).** All else outside stays black. *Claude's handling:* the lamp is look only; it has no effect on monsters, sight or power.
+- With this the shape of every machine and piece of furniture of the first release is settled. *[Ops' proposal, not answered yet]* walls, doors, floors, firing steps, tracks and carried goods are made once each to match and are judged in the game.
+- *Claude's note on addendum 16:* "no strong colours inside" is about furniture and props; otters, crops and status lights keep theirs, as decided in addendum 11.
