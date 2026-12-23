@@ -373,7 +373,7 @@ await press('[data-speed="1"]');
 
 // The view: a notch of the wheel around the mouse, the right button and the space bar move it, a key brings it back.
 {
-  const corner = () => page.evaluate(() => { const a = globalThis.nightMachine.screenOf(0, 0); const z = globalThis.nightMachine.screenOf(1, 1); return { x: a.x, y: a.y, size: z.x - a.x }; });
+  const corner = () => page.evaluate(() => { const a = globalThis.nightMachine.screenOf(0, 0); const z = globalThis.nightMachine.screenOf(1, 1); return { x: a.x, y: a.y, size: z.x - a.x, high: z.y - a.y }; });
   const near = (a, b, by = 1) => Math.abs(a - b) <= by;
   const home = await corner();
   const p = await at(2, 6);
@@ -405,7 +405,7 @@ await press('[data-speed="1"]');
     await page.mouse.move(p.x, p.y);
   }
   const edge = await corner();
-  expect(near(edge.x, 2 * edge.size, 2) && near(edge.y, 2 * edge.size, 2), 'the view stops two tiles beyond the edge of the map');
+  expect(near(edge.x, 2 * edge.size, 2) && near(edge.y, 2 * edge.high, 2), 'the view stops two tiles beyond the edge of the map');
   await shot('39-edge');
   await page.keyboard.press('c');
   await wait(150);
@@ -507,8 +507,6 @@ await wait(150);
 expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#info [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
 await shot('20-rack-panel');
 await wordsWhole('rack panel with its actions');
-// In a pause, so that nobody has carried it over before the plan has been looked at.
-await press('#pause');
 // Where no otter stands: a click on one is about the otter.
 const spot = await freeOf([[2, 6], [1, 6], [2, 5], [1, 5], [4, 6]]);
 await press('#info [data-move]');

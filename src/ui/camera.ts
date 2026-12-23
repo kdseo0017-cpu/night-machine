@@ -70,6 +70,6 @@ export class Camera {
   /** Stops the view a little beyond the edge of the map; a map smaller than the screen stands in the middle. */
   keepOn(width: number, height: number): void {
     this.x = held(this.x, this.width / this.scale, width);
-    this.y = held(this.y, this.view, height);
+    this.y = held(this.y, this.view / this.flat, height);
   }
 }
