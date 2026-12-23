@@ -9,7 +9,7 @@ import { ticks, type Battle, type Board } from './battle';
 import { objectDef } from './derive';
 import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls } from './food';
-import { amountOf, atHand, available, freshAt, goodsAt, kindsIn, missing, rackAt, rankOf, room, supplied } from './goods';
+import { amountOf, atHand, available, freshAt, goodsAt, keepsFor, kindsIn, missing, rackAt, rankOf, room, supplied } from './goods';
 import { jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
@@ -146,7 +146,7 @@ function worth(g: Board, from: Place, item: string): number {
 }
 
 /** Emptying trays, clearing the floor, and food that a colder place has room for. Goods only ever move to a better place. */
-function tidy(g: Battle, reach: Reach): Trip | null {
+function tidy(g: Battle, reach: Reach, later: (from: Place, item: string) => boolean): Trip | null {
   const { racks } = g.cfg.day;
   const { shifted } = g.b;
   const fromRack = (p: Place): boolean => p.at === 'tile' && rackAt(g, p.id) !== undefined;
@@ -164,7 +164,7 @@ function tidy(g: Battle, reach: Reach): Trip | null {
     if (shelf && g.tick - shifted.any < ticks(g.config, racks.waitSeconds)) continue;
     for (const item of kindsIn(g.cfg, goodsAt(g, from))) {
       const there = available(g, from, item);
-      if (there < 1 || !loose(from, item)) continue;
+      if (there < 1 || !loose(from, item) || later(from, item)) continue;
       if (shelf && g.tick - (shifted.items[item] ?? -1e9) < ticks(g.config, racks.sameSeconds)) continue;
       const rank = worth(g, from, item);
       // No crumbs: neither from rack to rack nor off a pile that a plan waits for, or they are carried back out to it.
@@ -378,10 +378,17 @@ function digging({ g, o, reach }: Look): Take | null {
   });
 }
 
-/** Fuel for the generator before all other goods. */
-function hauling({ g, o, reach }: Look): Take | null {
+/**
+ * Fuel for the generator before all other goods. What keeps, and is no fuel, lies well enough on the floor while there is
+ * something to build for this otter: else whoever has the lower mark at building would fill racks while plans wait. With
+ * the highest mark at hauling it is carried all the same.
+ */
+function hauling(look: Look): Take | null {
+  const { g, o, reach } = look;
   const fuel = g.b.fuel.filling || g.b.fuel.ordered ? findFuelTrip(g, o) : null;
-  const trip = fuel ?? tidy(g, reach);
+  // One whose building comes first anyway has found nothing there.
+  const builds = !fuel && look.mark !== 'first' && o.marks.construction !== 'never' && MARKS.indexOf(o.marks.construction) > MARKS.indexOf(o.marks.hauling) && construction(look) !== null;
+  const trip = fuel ?? tidy(g, reach, (from, item) => builds && from.at === 'tile' && item !== g.cfg.fuel.item && keepsFor(g.cfg, item) === null);
   return trip && ((): void => {
     const first = trip.haul.picks[0]?.from;
     if (first?.at === 'tile' && rackAt(g, first.id) && trip.haul.to.at === 'tile') {
