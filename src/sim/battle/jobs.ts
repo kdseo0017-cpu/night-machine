@@ -12,7 +12,7 @@ import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from
 import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, rubbleUnder, shutsIn } from './placement';
+import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, rubbleUnder, shutsIn, yields } from './placement';
 import { joinModule, shutModules } from './modules';
 import { wake } from './needs';
 import type { DeckObject, Goods, Job, Otter } from './types';
@@ -26,6 +26,7 @@ type NewJob = Pick<Job, 'kind' | 'layer' | 'tile' | 'def'> & Partial<Job>;
 function addJob(g: Battle, j: NewJob): void {
   const { b } = g;
   const job: Job = { turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
+  if (job.kind !== 'repair') for (const x of b.jobs.filter((y) => yields(y) && jobTiles(g, job).includes(y.tile))) cancel(g, x);
   // Rubble in the way is cleared as a part of the work.
   if (job.kind === 'build' || job.kind === 'move') for (const x of rubbleUnder(g, job.layer, jobTiles(g, job))) job.needed += demolishTicks(g, x.def);
   b.jobs.push(job);
@@ -202,15 +203,6 @@ function repairAt(g: Battle, tile: TileIndex, parts: readonly Repair[]): boolean
   return ordered;
 }
 
-/** What "repair all" would order now: everything broken that nothing is planned for. */
-export function repairsToOrder(g: Board): { layer: 'base' | 'mount'; tile: TileIndex; def: string; wrecked: boolean }[] {
-  return (['base', 'mount'] as const).flatMap((layer) =>
-    Object.entries(g.map[layer])
-      .map(([key, x]) => ({ layer, tile: Number(key), def: x.def, wrecked: x.wrecked }))
-      .filter((x) => (x.wrecked || (layer === 'base' && (g.b.damage[String(x.tile)] ?? 0) > 0)) && !isPlanned(g, x.tile, layer)),
-  );
-}
-
 export function needsRepair(g: Board, tile: TileIndex): boolean {
   const key = String(tile);
   return g.map.base[key]?.wrecked === true || g.map.mount[key]?.wrecked === true || (g.b.damage[key] ?? 0) > 0;
@@ -218,7 +210,10 @@ export function needsRepair(g: Board, tile: TileIndex): boolean {
 
 export function orderRepair(g: Battle, tile: TileIndex): CommandResult {
   if (!inBounds(g.map, tile) || !needsRepair(g, tile)) return no('notDamaged');
-  if (repairAt(g, tile, ['base', 'mount', 'dents'])) return OK;
+  if (repairAt(g, tile, ['base', 'mount', 'dents'])) {
+    g.b.spared = g.b.spared.filter((t) => t !== tile);
+    return OK;
+  }
   return no(openRepairs(g).some((j) => j.tile === tile) ? 'repairOrdered' : 'jobHere');
 }
 
@@ -226,26 +221,26 @@ export function openRepairs(g: Board): Job[] {
   return g.b.jobs.filter((j) => j.kind === 'repair');
 }
 
-/** After a raid whatever is damaged but still stands is repaired without a word; wrecks cost goods and wait for an order. */
-export function repairDents(g: Battle): void {
-  for (const key of Object.keys(g.b.damage)) repairAt(g, Number(key), ['dents']);
+/**
+ * Nobody has to be told to repair [director 2026-12-23]: what is damaged costs no goods; what fell does, so the player can
+ * switch that off. What the player has called off stays as it is until it is ordered, or the switch is turned on again.
+ */
+export function orderRepairs(g: Battle): void {
+  const { b, map } = g;
+  if (b.spared.length > 0) b.spared = b.spared.filter((t) => needsRepair(g, t));
+  const free = (tile: TileIndex): boolean => !b.spared.includes(tile);
+  for (const key of Object.keys(b.damage)) if (free(Number(key))) repairAt(g, Number(key), ['dents']);
+  if (!b.rebuild) return;
+  for (const part of ['base', 'mount'] as const) for (const key of Object.keys(map[part])) if (map[part][key]?.wrecked && free(Number(key))) repairAt(g, Number(key), [part]);
 }
 
-/** Everything broken: outer walls first, then inner ones, then turrets, then dents, which cost nothing. */
-export function orderRepairAll(g: Battle): CommandResult {
-  const outer = (t: TileIndex): number => (g.d.outer[t] === 1 ? 0 : 1);
-  const broken = Object.keys(g.map.base)
-    .map(Number)
-    .filter((t) => needsRepair(g, t))
-    .sort((x, y) => outer(x) - outer(y) || x - y);
-  if (broken.length === 0) return no('notDamaged');
-  let ordered = false;
-  for (const part of ['base', 'mount', 'dents'] as const) for (const t of broken) if (repairAt(g, t, [part])) ordered = true;
-  if (ordered) return OK;
-  // Nothing new to order: everything is under way, or the wrecks wait for goods, or something else is planned there.
-  const open = openRepairs(g);
-  if (open.some((j) => lacking(g, j).length > 0)) return no('repairNoGoods');
-  return no(open.length > 0 ? 'allOrdered' : 'jobHere');
+export function setRebuild(g: Battle, on: boolean): CommandResult {
+  const { b } = g;
+  if (b.rebuild === on) return no('unchanged');
+  b.rebuild = on;
+  if (on) b.spared = [];
+  else for (const j of openRepairs(g)) if (j.needed > 0 && j.done === 0) cancel(g, j);
+  return OK;
 }
 
 export function cancelJob(g: Battle, id: number): CommandResult {
@@ -254,6 +249,7 @@ export function cancelJob(g: Battle, id: number): CommandResult {
   const problem = cancelProblem(g, j);
   if (problem) return no(problem);
   cancel(g, j);
+  if (j.kind === 'repair' && !g.b.spared.includes(j.tile)) g.b.spared.push(j.tile);
   return OK;
 }
 
@@ -264,6 +260,12 @@ export function cancelJob(g: Battle, id: number): CommandResult {
 /** Does it mend or finish the hull? Those come first (docs/design/work-goods-building.md, 8.8). */
 export function onHull(g: Board, j: Job): boolean {
   return j.kind === 'repair' && j.layer === 'base' && g.d.outer[j.tile] === 1;
+}
+
+/** Repairs come before all new building: outer walls and doors, then turrets, then the rest [director 2026-12-23]. */
+export function rankOfJob(g: Board, j: Job): number {
+  if (j.kind !== 'repair') return 3;
+  return onHull(g, j) ? 0 : j.layer === 'mount' ? 1 : 2;
 }
 
 /** Why nobody works on a job yet; null = somebody does, or could any moment. */

@@ -81,6 +81,8 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
     fresh,
     crops: Object.fromEntries(start.crops.map((c) => [String(at(c.x, c.y)), { def: c.def, sown: false, grown: 0, work: 0 }])),
     cropLimit: -1,
+    rebuild: cfg.work.autoRebuild,
+    spared: [],
     batch: { jobs: [], crops: [] },
     targets: Object.fromEntries(Object.entries(cfg.day.targets).map(([item, t]) => [item, { amount: t.amount, noLimit: false, resting: false }])),
     shifted: { any: -LONG_AGO, items: {} },

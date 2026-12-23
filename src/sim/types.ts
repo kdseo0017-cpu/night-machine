@@ -95,8 +95,8 @@ export type GameCommand =
   | { type: 'demolish.order'; tile: TileIndex }
   /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, repairOrdered, jobHere (another job). */
   | { type: 'repair.order'; tile: TileIndex }
-  /** Repair everything: wrecks, then partial damage. Rejects when there is nothing new to order: notDamaged, repairNoGoods (ordered wrecks wait for goods), allOrdered, jobHere. */
-  | { type: 'repair.all' }
+  /** Are wrecks raised again without an order? Off also calls off those nobody has begun with. Rejects: unchanged. */
+  | { type: 'rebuild.set'; on: boolean }
   /** Give up a job; what was brought to it is put down around it. Rejects: noJob, sealsWay. */
   | { type: 'job.cancel'; job: number }
   /** Takes back the last batch of orders placed, as far as it is not finished. */

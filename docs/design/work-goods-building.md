@@ -159,7 +159,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 ## 7. Repair
 
 1. `[old]` Damage that did not wreck a thing is repaired without an order and without goods, by one otter per tile, column construction.
-2. `[decided]` A wreck is raised again only on order, for 25 % of the price, each material rounded up. `[build 1]` "Repair everything" orders all of them: outer walls, inner walls, turrets.
+2. `[decided]` A wreck is raised again for 25 % of the price, each material rounded up. `[decided 2026-12-23]` This too needs no order as long as the switch "auto rebuild" is on, which it is at the start; it stands where "repair all" was, and that button is gone. With the switch off a wreck waits for an order. Turning it off calls off every wreck nobody has begun with. What the player calls off by hand stays off until it is ordered or the switch is turned on again. A wreck nobody has begun with makes room for whatever else the player orders there. *(The last three sentences: Claude, for testing.)*
 3. `[decided]` With the lever down nobody repairs. With the lever up otters in work clothes repair, also in a raid and during a chase.
 4. `[tuned]` **While a raid is on and the lever is up,** outer walls and doors, damaged or ordered, come before the table for every otter whose construction mark is not ✕ and that is not on rest cure; their place among needs and fuel is in 13.8. The tile that a monster strikes and that has the least health left goes first, then the nearest. All other work goes on by the table: drill, stove, building, hauling. (Only the second module's deck rests, 10.5.)
    *Changed from the old game: it forbade repair in raids and let all other building go on. The director allows repair with the lever up and lets work go on in a chase. By the table alone a miner with ★ on mining would dig on while the wall beside it falls. Rest cure is named because a wall and the bed would otherwise take the same otter from each other every tick (seen in the model).*
@@ -168,7 +168,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 6. `[old]` What has been repaired stays repaired when the otter leaves; so does the progress in a wreck.
 7. `[tuned]` The old lock, 4 s without repair after a hit, is not carried over.
    *Changed from the old game: a wall under attack is hit more often than every 4 s, so the lock would forbid what the director allows. Rule 5 does its job.*
-8. `[tuned]` Order within the column between raids: outer walls and doors → everything else in construction by distance.
+8. `[decided 2026-12-23]` Order within the column: outer walls and doors → turrets → everything else that is broken → new building; within each by what can be finished, then by distance.
    *Changed from the old game: distance alone decided. Here a hole in the outer wall is a way in for the next raid, and nobody can close it from outside.*
 9. `[old]` **Repairing must be quicker than taking down and building anew.** Any change of the times in section 9 keeps to this.
 10. `[decided]` A turret on a fallen wall waits for the wall; ordering the turret orders the wall first.

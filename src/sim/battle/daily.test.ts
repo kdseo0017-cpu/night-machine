@@ -475,13 +475,13 @@ describe('building and repair', () => {
     for (const s of Object.values(B.structures)) expect(Math.max(B.work.demolishLeast, s.buildSeconds * B.work.demolishShare) + s.buildSeconds).toBeGreaterThanOrEqual(s.hp / perSecond);
   });
 
-  it('dents are repaired without an order once the raid is over, corners from the diagonal; wrecks wait for one', () => {
+  it('dents are repaired without an order once the raid is over, corners from the diagonal; with the switch off wrecks wait for one', () => {
     const t = bench(1, LIGHT);
     disarm(t);
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
     t.b.damage[String(t.at(0, 0))] = 20;
     t.b.damage[String(t.at(4, 0))] = 20;
-    t.step({ type: 'debug.wreck', tile: t.at(8, 8) });
+    t.step({ type: 'debug.wreck', tile: t.at(8, 8) }, { type: 'rebuild.set', on: false });
     t.b.monsters.length = 0;
     t.until(() => t.b.jobs.length === 0 && Object.keys(t.b.damage).length === 0, t.seconds(30));
     expect(t.world.state.map.base[String(t.at(8, 8))]!.wrecked).toBe(true);

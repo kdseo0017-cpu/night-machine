@@ -308,6 +308,8 @@ export interface BattleConfig {
     calmRepairFactor: number;
     /** Share of the price to fix a wreck (rounded up). */
     wreckRepairShare: number;
+    /** Does a run begin with wrecks being raised again without an order? */
+    autoRebuild: boolean;
     /** Share paid back for demolishing, and for clearing a wreck (rounded down). */
     demolishRefund: number;
     rubbleRefund: number;
@@ -578,6 +580,7 @@ export const battleNumbers: BattleConfig = {
     repairRatio: 0.75, // [director]
     calmRepairFactor: 4, // [test] faster repairs between raids [director 2026-12-22]
     wreckRepairShare: 0.25, // [director]
+    autoRebuild: true, // [director 2026-12-23]
     demolishRefund: 0.5, // [director]
     rubbleRefund: 0.25, // [director]
     demolishShare: 0.5,

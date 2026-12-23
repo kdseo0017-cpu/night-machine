@@ -122,7 +122,6 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
   let bought = 0;
   let since = 0;
   let phase = '';
-  let repaired = false;
   let dig = 'ore';
   let planned = 0;
   let tried = 0;
@@ -134,18 +133,10 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     if (now !== phase) {
       phase = now;
       since = world.clock.tick;
-      repaired = false;
     }
     const waited = (world.clock.tick - since) / config.tickRate;
     if (b.raid) return !b.leverDown && waited >= REACT ? [{ type: 'lever.set', down: true }] : [];
     if (b.leverDown) return waited >= REACT ? [{ type: 'lever.set', down: false }] : [];
-    if (!repaired) {
-      repaired = true;
-      const { base, mount } = world.state.map;
-      const broken = Object.keys(b.damage).length > 0 || [...Object.values(base), ...Object.values(mount)].some((x) => x.wrecked);
-      if (broken) return [{ type: 'repair.all' }];
-    }
-
     const sky = skyAt(config, calendarTick(b, world.clock));
     const { phase: drive } = b.travel;
     if (drive === 'anchored' && (sky.dark || sky.toDark <= LEAVE * config.tickRate) && total(b, battle.fuel.item) > 0) return [{ type: 'travel.set', moving: true }];

@@ -14,7 +14,7 @@ import { hullField } from './derive';
 import { hasFuel } from './devices';
 import { covers, costAt } from './field';
 import { makeMonster, removeMonster } from './monsters';
-import { repairDents } from './jobs';
+import { orderRepairs } from './jobs';
 import { remember, shareMood, wake } from './needs';
 import { interrupt, outfitFor } from './otters';
 import { mendTicks } from './care';
@@ -258,7 +258,7 @@ export function endRaid(g: Battle, killed: boolean): void {
   }
   shareMood(g, cfg.day.mood.memories.victory?.mood ?? 0);
   for (const o of b.otters) remember(g, o, 'victory');
-  repairDents(g);
+  orderRepairs(g);
   // The next one is counted from the end of this one.
   b.nextRaid = nextAlarm(config, ctx.rng('raids'), calendarTick(b, ctx.world.clock));
   g.d.inStale = true;

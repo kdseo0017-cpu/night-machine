@@ -133,7 +133,7 @@ describe('battle commands', () => {
     { type: 'object.move', object: 1, tile: 0, turned: false },
     { type: 'demolish.order', tile: 0 },
     { type: 'repair.order', tile: 0 },
-    { type: 'repair.all' },
+    { type: 'rebuild.set', on: false },
     { type: 'job.cancel', job: 1 },
   ];
 

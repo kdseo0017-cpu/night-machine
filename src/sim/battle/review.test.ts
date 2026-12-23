@@ -181,8 +181,17 @@ describe('a plan on rubble [8.7]', () => {
     expect(have(t, 'stone')).toBe(stone + back - (job!.cost.stone ?? B.structures[def]?.cost.stone ?? 0));
   });
 
+  it('taking the rubble away comes before raising it again', () => {
+    const t = ruin();
+    t.step({ type: 'demolish.order', tile: t.at(5, 6) });
+    expect(t.b.jobs).toMatchObject([{ kind: 'demolish', layer: 'base' }]);
+    t.until(() => t.b.jobs.length === 0, 2 * HOUR);
+    expect(t.world.state.map.base[String(t.at(5, 6))]).toBeUndefined();
+  });
+
   it('calling it off leaves the rubble where it was; nothing else can be ordered there meanwhile', () => {
     const t = ruin();
+    t.step({ type: 'rebuild.set', on: false });
     t.step({ type: 'build.place', def: 'materialRack', tile: t.at(5, 6), turned: false });
     expect(t.reason({ type: 'repair.order', tile: t.at(5, 6) })).toBe('jobHere');
     t.step({ type: 'job.cancel', job: t.b.jobs[0]!.id });
@@ -192,6 +201,8 @@ describe('a plan on rubble [8.7]', () => {
 
   it('the same building on its own wreck is an order to repair it', () => {
     const t = ruin();
+    expect(t.reason({ type: 'build.place', def: 'wall', tile: t.at(5, 6), turned: false })).toBe('repairOrdered');
+    t.step({ type: 'rebuild.set', on: false });
     t.step({ type: 'build.place', def: 'wall', tile: t.at(5, 6), turned: false });
     expect(t.b.jobs).toMatchObject([{ kind: 'repair', layer: 'base' }]);
   });

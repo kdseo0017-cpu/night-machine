@@ -2,7 +2,7 @@
 import type { CommandHandlers, CommandResult, StepContext } from '../../core/types';
 import type { CommandType } from '../types';
 import { at, openBattle, type Battle, type Board } from './battle';
-import { cancelJob, leaveWork, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, orderRepairAll } from './jobs';
+import { cancelJob, leaveWork, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
 import { placeModule } from './modules';
@@ -37,7 +37,7 @@ type BattleCommand = Extract<
   | 'object.move'
   | 'demolish.order'
   | 'repair.order'
-  | 'repair.all'
+  | 'rebuild.set'
   | 'job.cancel'
   | 'order.undo'
   | 'target.set'
@@ -340,7 +340,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
       : placing(ctx, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned)),
   'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderDemolish(g, cmd.tile))),
   'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderRepair(g, cmd.tile))),
-  'repair.all': (ctx) => placing(ctx, orderRepairAll),
+  'rebuild.set': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRebuild(g, cmd.on))),
   'target.set': (ctx, cmd) =>
     typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 0 || typeof cmd.noLimit !== 'boolean' ? BAD : inBattle(ctx, (g) => setTarget(g, cmd.item, cmd.amount, cmd.noLimit)),
   'device.power': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchDevice(g, cmd.object, cmd.on))),

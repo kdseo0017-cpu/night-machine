@@ -113,14 +113,6 @@ export function adviceText(board: Board, plan: FuelPlan, toDark: number): string
   }
 }
 
-/** The numbers and goods that some refusals mention. */
-export function reasonValues(board: Board): Record<string, string | number> {
-  const open = openRepairs(board);
-  // All open repairs together: each of them alone may still find its goods.
-  const goods = Object.keys(board.cfg.items).filter((item) => open.reduce((sum, j) => sum + room(board, { at: 'job', id: j.id }, item), 0) > atHand(board, item));
-  return { n: open.length, goods: goods.map((item) => t(`item.${item}`)).join(', ') };
-}
-
 /** Why a plan is not worked on, or how far it is. `button` = with the way to the table of work. */
 function planText(session: Session, board: Board, j: Job, tile: number, button = false): string {
   const { clock } = session.world;

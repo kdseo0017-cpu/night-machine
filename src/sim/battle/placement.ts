@@ -99,9 +99,14 @@ export function rackReach(g: Board): Set<TileIndex> {
   return flood(g.d.width, spots.filter(open), open);
 }
 
+/** Raising a wreck that nobody has begun with makes room for whatever else the player wants there. */
+export function yields(j: Job): boolean {
+  return j.kind === 'repair' && j.needed > 0 && j.done === 0;
+}
+
 /** Is another job already at work on this tile (or bringing something here)? */
 function hasJob(g: Board, tile: TileIndex): boolean {
-  return g.b.jobs.some((j) => jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile));
+  return g.b.jobs.some((j) => !yields(j) && (jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile)));
 }
 
 /** The tiles along the long sides of a gear rack, where otters change. */
@@ -283,7 +288,7 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
   const object = own(g.cfg.objects, def);
   if (!object && !(building && own(g.cfg.structures, def))) return 'unknownDef';
   if (object && !object.buildable) return 'notBuildable';
-  if (raisesWreck(g, def, tile)) return null;
+  if (raisesWreck(g, def, tile)) return g.b.jobs.some((j) => j.kind === 'repair' && j.tile === tile && j.layer === (building?.layer ?? 'object')) ? 'repairOrdered' : null;
   let problem: string | null;
   if (building?.layer === 'mount') problem = mountProblem(g, tile);
   else {

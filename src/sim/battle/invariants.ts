@@ -114,6 +114,13 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (!base || base.wrecked || !(taken > 0) || taken >= hp) out.push(`tile ${key} carries ${taken} damage`);
   }
 
+  // Nothing broken waits for a word while the lever is up, but for what the player has set aside.
+  if (!b.leverDown && !world.over) {
+    const waits = (tile: string): boolean => !b.spared.includes(Number(tile)) && !b.jobs.some((j) => j.tile === Number(tile) || j.layer === 'object');
+    for (const key of Object.keys(b.damage)) if (waits(key)) out.push(`nobody is to mend tile ${key}`);
+    if (b.rebuild) for (const key of Object.keys(map.base)) if (map.base[key]?.wrecked && waits(key)) out.push(`nobody is to raise the wreck at ${key}`);
+  }
+
   out.push(...checkGoods(world, config), ...checkTravel(world, config));
 
   // A door that stands open is about to close.
@@ -708,6 +715,8 @@ export class StuckWatch {
     // With a piece finished it was worth sitting down: the last fuel is carried piece by piece, straight from the drill.
     const seat = this.seated.get(o.id);
     if (seat && (seat.made || (b.objects.find((x) => x.id === seat.device)?.progress ?? seat.progress) < seat.progress)) habit.dropped.delete(`device ${seat.device}`);
+    // Nor is it in vain to leave something for the generator, which may ask for one piece after the other.
+    if (b.objects.some((x) => objectDef(battle, x).fuelStore && habit.doing === `${battle.fuel.item} to object ${x.id}`)) habit.dropped.clear();
     habit.doing = doing;
     if (doing === '') return [];
     const recent = (list: number[]): number[] => [...list.filter((x) => x > tick - seconds * tickRate), tick];

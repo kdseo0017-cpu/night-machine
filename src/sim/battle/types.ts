@@ -409,6 +409,10 @@ export interface BattleState {
   /** What otters in combat gear do without an order of their own. */
   stance: 'post' | 'inside';
   jobs: Job[];
+  /** Wrecks are raised again without an order. */
+  rebuild: boolean;
+  /** Broken tiles whose repair the player called off: they wait for a word. */
+  spared: TileIndex[];
   /** The last orders placed, for undo: ids of their jobs and tiles marked for crops. */
   batch: { jobs: number[]; crops: TileIndex[] };
   shells: Shell[];

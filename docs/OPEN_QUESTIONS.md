@@ -135,6 +135,7 @@ Screen:
   | ore when the dark comes; steel made in it | 4; 2 | 110; 55 | 228; 114 |
 
   Racks were never blocked by ore. The bots' list of things to buy ends about day 9 and steel then piles up unused (700 on day 25), so the games alive at the end say little about the rules. Tuning was stopped there on 2026-12-23: mining is being thought over as a whole.
+- **B2-R41 Repair by itself [director]; the rest [Claude, for testing].** Outer walls, then turrets, then the rest, all before new building. Turning "auto rebuild" off calls off the wrecks nobody has begun with; dents are always repaired, they cost nothing. What the player calls off by hand (right click, or the button in its window) stays off until it is ordered or the switch is turned on again, or it would be back in the same moment. A wreck nobody has begun with makes room for another plan or for clearing it away. In a raid with the lever up wrecks are raised as well, which the decided rule 7.3 allows; with the lever down nothing is even ordered. The button has no explanation, only its name.
 - **B2-R29 The build bar in a raid [Claude, for testing].** It stays, with the two orders for everybody above it.
 - **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns.
 

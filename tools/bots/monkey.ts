@@ -23,7 +23,7 @@ export const PRESSED = [
   'object.move',
   'demolish.order',
   'repair.order',
-  'repair.all',
+  'rebuild.set',
   'job.cancel',
   'order.undo',
   'device.make',
@@ -66,6 +66,8 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   // It comes with its walls: their stone falls from the sky, a load at a time.
   const deck = b.jobs.find((j) => j.layer === 'deck');
   if (deck) {
+    // Fallen walls would take all of it first.
+    if (b.rebuild && rng.chance(0.05)) out.push({ type: 'rebuild.set', on: false });
     const short = Object.keys(deck.cost).find((item) => total(b, item) - (deck.got[item] ?? 0) < Math.min(75, (deck.cost[item] ?? 0) - (deck.got[item] ?? 0)));
     if (short && rng.chance(0.02)) out.push({ type: 'debug.goods', item: short, amount: 75 });
   }
@@ -103,7 +105,7 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
 
 function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCommand {
   const { map, battle: b } = world.state;
-  if (!b) return { type: 'repair.all' };
+  if (!b) return { type: 'order.undo' };
   const { items, objects, day } = config.battle;
   /** The first module, or one that was joined. */
   const part = (): { x: number; y: number } => (b.joined.length > 0 && rng.chance(0.4) ? rng.pick(b.joined) : b.deck);
@@ -121,7 +123,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
   const item = (): string => (rng.chance(0.9) ? rng.pick(Object.keys(items)) : 'nothing');
   const turned = rng.chance(0.5);
   const make: (() => GameCommand)[] = [
-    () => (rng.chance(0.05) ? { type: 'debug.raid', count: rng.int(0, 40) } : { type: 'repair.all' }),
+    () => (rng.chance(0.05) ? { type: 'debug.raid', count: rng.int(0, 40) } : { type: 'rebuild.set', on: rng.chance(0.8) }),
     () => ({ type: 'lever.set', down: rng.chance(0.7) }),
     () => ({ type: 'travel.set', moving: rng.chance(sky.dark ? 0.9 : 0.4) }),
     () => ({ type: 'fuel.fill', on: rng.chance(0.7) }),
@@ -135,7 +137,6 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'object.move', object: rng.pick(b.objects).id, tile: tile(), turned }),
     () => ({ type: 'demolish.order', tile: mounts.length > 0 && rng.chance(0.3) ? rng.pick(mounts) : tile() }),
     () => ({ type: 'repair.order', tile: broken.length > 0 && rng.chance(0.7) ? Number(rng.pick(broken)) : tile() }),
-    () => ({ type: 'repair.all' }),
     () => {
       const job = b.jobs.length > 0 && rng.chance(0.6) ? rng.pick(b.jobs) : undefined;
       return { type: 'job.cancel', job: job && (job.layer !== 'deck' || rng.chance(0.1)) ? job.id : -1 };

@@ -8,13 +8,12 @@ import { battleBot } from '../../tools/bots/battlebots';
 import { setLang, t, TEXTS } from './i18n';
 import { itemLook, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
-import { repairsToOrder } from '../sim/battle/jobs';
 import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef } from '../sim/battle/derive';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import type { FuelPlan } from '../sim/battle/era';
 import { Controls } from './controls';
-import { adviceText, graceText, otterHtml, panelHtml, reasonValues } from './words';
+import { adviceText, graceText, otterHtml, panelHtml } from './words';
 import { parseRecord, parseSlot, Session } from './session';
 
 function sources(dir: string): string[] {
@@ -109,7 +108,7 @@ describe('a session', () => {
     expect(record.entries.length).toBeGreaterThan(2);
     const watch = new Session(record);
     expect(watch.start).toBe('lastDay');
-    watch.send({ type: 'repair.all' });
+    watch.send({ type: 'rebuild.set', on: false });
     for (let i = 0; i < 20_000 && !watch.ended; i++) watch.frame(0.1);
     expect(watch.world.clock.tick).toBe(record.endTick);
     expect(hashWorld(watch.world)).toBe(record.endHash);
@@ -150,7 +149,7 @@ describe('a session', () => {
     expect(loaded.cameFrom(session.slot())).toBe(false);
     for (const other of [{ ...start, seed: 9 }, { ...start, start: 'beginning' } as const, start]) {
       const run = new Session(other);
-      run.send({ type: 'repair.all' });
+      run.send({ type: 'rebuild.set', on: false });
       for (let i = 0; i < 1000; i++) run.frame(0.1);
       expect(run.cameFrom(slot)).toBe(false);
     }
@@ -433,18 +432,5 @@ describe('the mouse', () => {
     const step = board.b.objects.find((x) => x.def === 'materialRack')!;
     click((step.tile % board.d.width) - board.b.deck.x, Math.floor(step.tile / board.d.width) - board.b.deck.y);
     expect([controls.selected, controls.inspected, o.order]).toEqual([o.id, -1, step.tile]);
-  });
-
-  it('a refused repair counts what is open and names the goods that are missing', () => {
-    const { session, board } = setup();
-    const wall = board.b.deck.y * board.d.width + board.b.deck.x + 3;
-    board.b.stock = {};
-    session.send({ type: 'debug.wreck', tile: wall });
-    session.frame(1 / 30);
-    expect(repairsToOrder(session.board())).toMatchObject([{ layer: 'base', tile: wall, wrecked: true }]);
-    session.send({ type: 'repair.all' });
-    session.frame(1 / 30);
-    expect(repairsToOrder(session.board())).toEqual([]);
-    expect(reasonValues(session.board())).toEqual({ n: 1, goods: t('item.stone') });
   });
 });

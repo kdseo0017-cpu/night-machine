@@ -502,7 +502,6 @@ describe('work between raids', () => {
       const tile = t.at(4, 0);
       t.step({ type: 'debug.wreck', tile });
       if (raid) farRaid(t);
-      t.step({ type: 'repair.order', tile });
       t.until(() => t.b.jobs[0]!.done > 0, t.seconds(10));
       const from = t.world.clock.tick;
       t.until(() => t.b.jobs.length === 0, t.seconds(slow + 5));
@@ -517,7 +516,7 @@ describe('work between raids', () => {
     const dent = t.at(0, 4);
     t.step({ type: 'debug.wreck', tile: wall });
     t.b.damage[String(dent)] = 400;
-    t.step({ type: 'repair.all' });
+    t.step();
     const job = t.b.jobs.find((j) => j.tile === wall)!;
     const { needed } = job;
     t.until(() => job.done > needed / 4 && t.b.damage[String(dent)]! < 350, t.seconds(30));
@@ -552,7 +551,7 @@ describe('work between raids', () => {
     const t = bench();
     const tile = t.at(0, 0);
     t.step({ type: 'debug.wreck', tile });
-    t.step({ type: 'repair.order', tile });
+    t.step();
     const price = (def: string, item: string): number => Math.ceil((B.structures[def]!.cost[item] ?? 0) * B.work.wreckRepairShare);
     expect(t.b.jobs.map((j) => j.cost)).toEqual([{ stone: price('wall', 'stone') }, { steel: price('turret', 'steel') }]);
     const { map } = t.world.state;
@@ -613,7 +612,6 @@ describe('work between raids', () => {
     expect(place('nothing', 1, 1)).toBe('unknownDef');
     expect(place('toString', 1, 1)).toBe('unknownDef');
     expect(t.reason({ type: 'demolish.order', tile: t.at(4, 0) })).toBe('outerWall');
-    expect(t.reason({ type: 'repair.all' })).toBe('notDamaged');
     const heart = t.b.objects.find((o) => o.def === 'heart')!;
     expect(t.reason({ type: 'object.move', object: heart.id, tile: t.at(1, 1), turned: false })).toBe('notMovable');
     // Two walls would shut the way along the north side: the second one is refused.
@@ -762,7 +760,7 @@ describe('the whole battle', () => {
         while (world.clock.tick < until && !world.over) {
           const b = world.state.battle!;
           if (!b.raid && b.leverDown) send([{ type: 'lever.set', down: false }]);
-          else if (!b.raid && b.jobs.length === 0) send(Object.keys(b.damage).length > 0 ? [{ type: 'repair.all' }] : [{ type: 'debug.raid', count: 0 }]);
+          else if (!b.raid && b.jobs.length === 0) send([{ type: 'debug.raid', count: 0 }]);
           else if (b.raid && !b.leverDown) send([{ type: 'lever.set', down: true }]);
           else send([]);
         }
@@ -864,23 +862,18 @@ describe('nobody waits for good', () => {
   });
 });
 
-describe('orders for repairs that change nothing say why', () => {
-  it('nothing damaged, all on order, waiting for goods, something else planned', () => {
+describe('an order for a repair that changes nothing says why', () => {
+  it('nothing damaged, on order already, something else planned', () => {
     const t = bench(1, NO_RACKS);
     disarm(t);
-    const [dent, wreck] = [t.at(3, 0), t.at(5, 0)];
-    const all = { type: 'repair.all' } as const;
-    expect([t.reason(all), t.reason({ type: 'repair.order', tile: dent })]).toEqual(['notDamaged', 'notDamaged']);
+    const dent = t.at(3, 0);
+    const order = (tile: number): string | null => t.reason({ type: 'repair.order', tile });
+    expect(order(dent)).toBe('notDamaged');
     t.b.damage[String(dent)] = 200;
-    t.step({ type: 'repair.order', tile: dent });
-    expect([t.reason(all), t.reason({ type: 'repair.order', tile: dent })]).toEqual(['allOrdered', 'repairOrdered']);
+    t.step();
+    expect(order(dent)).toBe('repairOrdered');
     expect(openRepairs(readBattle(t.sim, t.world)!)).toHaveLength(1);
-    // Nothing is aboard for a wreck: it is ordered all the same, and asking again names the reason.
-    t.step({ type: 'debug.wreck', tile: wreck });
-    expect(t.reason(all)).toBeNull();
-    expect(t.reason(all)).toBe('repairNoGoods');
     supplies(t);
-    expect(t.reason(all)).toBe('allOrdered');
     t.until(() => t.b.jobs.length === 0, t.seconds(200));
     // An inner wall that is about to be taken down is not repaired as well.
     const inner = t.at(1, 3);
@@ -888,7 +881,7 @@ describe('orders for repairs that change nothing say why', () => {
     t.until(() => t.b.jobs.length === 0, t.seconds(60));
     t.step({ type: 'demolish.order', tile: inner });
     t.b.damage[String(inner)] = 1;
-    expect([t.reason(all), t.reason({ type: 'repair.order', tile: inner })]).toEqual(['jobHere', 'jobHere']);
+    expect(order(inner)).toBe('jobHere');
     expect(t.reason({ type: 'demolish.order', tile: inner })).toBe('demolishOrdered');
   });
 });
@@ -906,7 +899,7 @@ describe('doors', () => {
     t.step(...two.map((otter, i) => ({ type: 'otter.move' as const, otter, tile: t.at(1, i === 0 ? 4 : 2) })));
     t.until(() => door().door!.open, t.seconds(30));
     t.step({ type: 'debug.wreck', tile: t.at(1, 3) });
-    t.step({ type: 'repair.order', tile: t.at(1, 3) });
+    t.step();
     t.until(() => t.b.jobs.length === 0, t.seconds(200));
     t.until(() => !door().door!.open, t.seconds(5));
   });

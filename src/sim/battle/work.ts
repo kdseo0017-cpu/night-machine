@@ -10,7 +10,7 @@ import { objectDef } from './derive';
 import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls } from './food';
 import { amountOf, atHand, available, freshAt, goodsAt, kindsIn, missing, rackAt, rankOf, room, supplied } from './goods';
-import { jobTakes, leaveWork, onHull, workable } from './jobs';
+import { jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import type { DeckObject, Haul, Job, Load, Otter, Pick, Place } from './types';
@@ -255,7 +255,7 @@ function begin(g: Battle, o: Otter): void {
   o.stint = ticks(g.config, g.cfg.otter.stintHours * g.cfg.time.hourSeconds);
 }
 
-/** Building, repairing, taking down, moving, and the goods for it: the hull first, then what can be finished, then the nearest. */
+/** Building, repairing, taking down, moving, and the goods for it: repairs first, then what can be finished, then the nearest. */
 function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = () => true): Take | null {
   let best: { score: number[]; take: Take } | null = null;
   const offer = (score: number[], take: Take): void => {
@@ -263,21 +263,21 @@ function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = 
   };
   for (const j of g.b.jobs) {
     if (!only(j) || !jobTakes(g, j)) continue;
-    const hull = onHull(g, j) ? 0 : 1;
+    const rank = rankOfJob(g, j);
     if (!supplied(j)) {
       const short = shortOf(g, j);
-      if (best && before((best as { score: number[] }).score, [hull, short, 0])) continue;
+      if (best && before((best as { score: number[] }).score, [rank, short, 0])) continue;
       // The way to the plan counts, not the way to its goods (2.6).
       const site = approach(g, reach, siteTiles(g, j), anywhere);
       const trip = site && supply(g, reach, j);
-      if (trip) offer([hull, short, site.cost, j.tile, j.id], () => takeTrip(o, trip));
+      if (trip) offer([rank, short, site.cost, j.tile, j.id], () => takeTrip(o, trip));
       continue;
     }
     if (j.otter >= 0 || !workable(g, j)) continue;
     const tiles = siteTiles(g, j);
     const spot = approach(g, reach, tiles, (t) => stand(t) && (j.layer === 'deck' || !tiles.includes(t)));
     if (!spot) continue;
-    offer([hull, 0, spot.cost, j.tile, j.id], () => {
+    offer([rank, 0, spot.cost, j.tile, j.id], () => {
       begin(g, o);
       j.otter = o.id;
       o.job = j.id;

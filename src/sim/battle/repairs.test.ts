@@ -1,0 +1,105 @@
+/** Repairs that nobody has to order [director 2026-12-23] (docs/design/work-goods-building.md, 7). */
+import { describe, expect, it } from 'vitest';
+import { battleConfig } from '../../config';
+import { rankOfJob } from './jobs';
+import { readBattle } from './battle';
+import { NO_RACKS, bench, give, stageRaid, type Bench } from './testHelpers';
+
+const B = battleConfig.battle;
+
+const base = (t: Bench, tile: number) => t.world.state.map.base[String(tile)]!;
+const mount = (t: Bench, tile: number) => t.world.state.map.mount[String(tile)];
+
+/** Goods for everything that is broken in a test. */
+function goods(t: Bench): void {
+  give(t, { tile: t.at(2, 6) }, 'stone', 20);
+  give(t, { tile: t.at(3, 6) }, 'steel', 20);
+}
+
+describe('repair by itself', () => {
+  it('wrecks and dents are repaired without a word, at the price of an order', () => {
+    const t = bench(1, NO_RACKS);
+    goods(t);
+    const [wall, dent] = [t.at(0, 0), t.at(4, 0)];
+    t.b.damage[String(dent)] = 100;
+    t.step({ type: 'debug.wreck', tile: wall });
+    t.step();
+    const price = (def: string, item: string): number => Math.ceil((B.structures[def]!.cost[item] ?? 0) * B.work.wreckRepairShare);
+    expect(t.b.jobs.map((j) => [j.kind, j.layer, j.tile, j.cost])).toEqual(
+      expect.arrayContaining([
+        ['repair', 'base', wall, { stone: price('wall', 'stone') }],
+        ['repair', 'mount', wall, { steel: price('turret', 'steel') }],
+        ['repair', 'base', dent, {}],
+      ]),
+    );
+    t.until(() => t.b.jobs.length === 0, t.seconds(200));
+    expect([base(t, wall).wrecked, mount(t, wall)!.wrecked, t.b.damage]).toEqual([false, false, {}]);
+  });
+
+  it('comes before new building: outer walls, turrets, the rest', () => {
+    const t = bench(1, NO_RACKS);
+    const inner = t.at(1, 3);
+    t.world.state.map.base[String(inner)] = { def: 'wall', wrecked: false, door: null };
+    t.world.state.map.rev++;
+    t.b.damage[String(inner)] = 100;
+    t.step({ type: 'build.place', def: 'wall', tile: t.at(5, 6), turned: false }, { type: 'debug.wreck', tile: t.at(0, 0) });
+    t.step();
+    const g = readBattle(t.sim, t.world)!;
+    const order = [...t.b.jobs].sort((p, q) => rankOfJob(g, p) - rankOfJob(g, q)).map((j) => `${j.kind} ${j.layer} ${j.tile}`);
+    expect(order).toEqual([`repair base ${t.at(0, 0)}`, `repair mount ${t.at(0, 0)}`, `repair base ${inner}`, `build base ${t.at(5, 6)}`]);
+    // The plan waits until somebody is at every wall; a turret waits for its wall.
+    goods(t);
+    t.until(() => t.b.jobs.some((j) => j.kind === 'build' && j.done > 0), t.seconds(300));
+    expect(t.b.jobs.filter((j) => j.kind === 'repair' && j.layer === 'base' && j.otter < 0)).toEqual([]);
+  });
+
+  it('with the switch off only dents are repaired; turning it off calls off what nobody has begun', () => {
+    const t = bench(1, NO_RACKS);
+    const [wreck, dent] = [t.at(5, 0), t.at(3, 0)];
+    t.step({ type: 'debug.wreck', tile: wreck });
+    t.step();
+    expect(t.b.jobs).toHaveLength(1);
+    t.b.damage[String(dent)] = 50;
+    t.step({ type: 'rebuild.set', on: false });
+    expect(t.b.jobs.map((j) => j.tile)).toEqual([dent]);
+    expect(t.reason({ type: 'rebuild.set', on: false })).toBe('unchanged');
+    goods(t);
+    t.until(() => t.b.jobs.length === 0, t.seconds(100));
+    t.run(t.seconds(5));
+    expect(base(t, wreck).wrecked).toBe(true);
+    // An order still raises it, and so does the switch.
+    t.step({ type: 'repair.order', tile: wreck });
+    expect(t.b.jobs).toHaveLength(1);
+    t.step({ type: 'job.cancel', job: t.b.jobs[0]!.id }, { type: 'rebuild.set', on: true });
+    t.until(() => !base(t, wreck).wrecked, t.seconds(100));
+  });
+
+  it('what the player calls off stays off until it is ordered', () => {
+    const t = bench(1, NO_RACKS);
+    const wreck = t.at(5, 0);
+    t.step({ type: 'debug.wreck', tile: wreck });
+    t.step();
+    t.step({ type: 'job.cancel', job: t.b.jobs[0]!.id });
+    t.run(t.seconds(2));
+    expect(t.b.jobs).toEqual([]);
+    t.step({ type: 'repair.order', tile: wreck });
+    goods(t);
+    t.until(() => !base(t, wreck).wrecked, t.seconds(100));
+    t.step();
+    expect(t.b.spared).toEqual([]);
+  });
+
+  it('in a raid with the lever up as well, and never with the lever down', () => {
+    const t = bench(1, NO_RACKS);
+    goods(t);
+    const wall = t.at(4, 0);
+    stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
+    t.step({ type: 'lever.set', down: true });
+    t.step({ type: 'debug.wreck', tile: wall });
+    t.run(t.seconds(5));
+    expect([t.b.jobs, base(t, wall).wrecked]).toEqual([[], true]);
+    t.step({ type: 'lever.set', down: false });
+    t.until(() => !base(t, wall).wrecked, t.seconds(200));
+    expect(t.b.raid).not.toBeNull();
+  });
+});

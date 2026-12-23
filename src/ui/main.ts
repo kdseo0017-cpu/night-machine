@@ -14,7 +14,7 @@ import { Stage } from './stage';
 import { Notes } from './notes';
 import { Saves, type SaveKind } from './saves';
 import { escape } from './bits';
-import { clockText, reasonValues } from './words';
+import { clockText } from './words';
 
 /** How far the mouse moves before a press becomes a drag, in pixels (docs/design/raids-screen.md, 1.12.2). */
 const DRAG = 8;
@@ -35,7 +35,7 @@ const say = (key: string, values: Record<string, string | number> = {}, urgent =
   hud.say(t(key, words), urgent);
 };
 const refuse = (reason: string): void => {
-  hud.say(t(`reason.${reason}`, reasonValues(session.board())), false);
+  hud.say(t(`reason.${reason}`), false);
   sound.play('refuse');
 };
 const stage = new Stage(canvas, (name, at, power) => sound.play(name, at, power), say);

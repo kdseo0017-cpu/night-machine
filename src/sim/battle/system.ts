@@ -6,7 +6,7 @@ import { runOtters } from './otters';
 import { burnFuel, runDevices, updateFuelMarks } from './devices';
 import { runEra } from './era';
 import { runFood, runTargets } from './food';
-import { repairDents } from './jobs';
+import { orderRepairs } from './jobs';
 import { assignHelp } from './mind';
 import { shutModules } from './modules';
 import { mend, runNeeds } from './needs';
@@ -54,8 +54,8 @@ export const battleSystem: System = {
     landShells(g);
     runTurrets(g);
     mend(g);
-    // What still stands is repaired without a word, in a raid too.
-    if (!g.b.leverDown) repairDents(g);
+    // Repairs need no word, in a raid neither.
+    if (!g.b.leverDown) orderRepairs(g);
     assignHelp(g);
     runOtters(g);
     if (ctx.world.over) return;

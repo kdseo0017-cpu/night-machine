@@ -6,7 +6,6 @@ import { undoable } from '../sim/battle/commands';
 import { fuelNobody, fuelRate, full, hasFuel, homeLine, homePower, readFuel } from '../sim/battle/devices';
 import { amountOf, total } from '../sim/battle/goods';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
-import { needsRepair, openRepairs, repairsToOrder, wreckPrice } from '../sim/battle/jobs';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { careLacks } from '../sim/battle/care';
@@ -20,7 +19,7 @@ import type { Chip, Notes } from './notes';
 import { aboard, foodClass, moodColor, moodStep, productHtml, roomHtml, tableHtml } from './panels';
 import type { Session } from './session';
 import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
-import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, reasonValues, otterHtml, panelHtml, spanText, tileHtml } from './words';
+import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, otterHtml, panelHtml, spanText, tileHtml } from './words';
 
 /** What the build panel offers, drawer by drawer. */
 function drawers(config: GameConfig): { id: string; things: string[] }[] {
@@ -67,7 +66,7 @@ function show(e: HTMLElement, on: boolean): void {
   if (e.hidden === on) e.hidden = !on;
 }
 
-const TOOLS = ['demolish', 'repair', 'repairAll', 'undo'] as const;
+const TOOLS = ['demolish', 'repair', 'rebuild', 'undo'] as const;
 
 /** The windows over the base: the table of work and the log. */
 export type WindowId = '' | 'table' | 'log';
@@ -303,7 +302,7 @@ export class Hud {
     tabs.append(split);
     add(tabs, 'demolish', t('tool.demolish'), sign('✕'), () => this.controls.take({ kind: 'demolish' }));
     add(tabs, 'repair', t('tool.repair'), sign('✚'), () => this.controls.take({ kind: 'repair' }));
-    add(tabs, 'repairAll', t('tool.repairAll'), sign('✚✚'), () => session.send({ type: 'repair.all' }));
+    add(tabs, 'rebuild', t('tool.rebuild'), sign('↻'), () => session.send({ type: 'rebuild.set', on: !session.board().b.rebuild }));
     add(tabs, 'undo', t('tool.undo'), sign('↶'), () => session.send({ type: 'order.undo' }));
     this.explained = '';
     fill(
@@ -563,16 +562,6 @@ export class Hud {
 
   // ---- work between raids
 
-  /** Goods to raise every wreck that is not on order yet. */
-  private wreckCost(board: Board): Goods {
-    const cost: Goods = {};
-    for (const x of repairsToOrder(board)) {
-      if (!x.wrecked) continue;
-      for (const [item, n] of Object.entries(wreckPrice(board, x.def))) cost[item] = (cost[item] ?? 0) + n;
-    }
-    return cost;
-  }
-
   /** The kinds of which there is less aboard than this, leaving out what other plans have a claim on. */
   private short(board: Board, cost: Goods): string[] {
     const { b } = board;
@@ -596,9 +585,8 @@ export class Hud {
       if (id === 'undo') {
         const { jobs, crops } = undoable(board);
         usable = jobs.length + crops.length > 0;
-      } else if (id === 'repairAll') {
-        cost = this.wreckCost(board);
-        usable = anyBroken(board);
+      } else if (id === 'rebuild') {
+        on = b.rebuild;
       } else if (!(TOOLS as readonly string[]).includes(id)) {
         cost = id === 'module' ? modulePrice(board, this.controls.preview(board)?.tile) : priceOf(board, id);
         on = (tool.kind === 'build' || tool.kind === 'crop') && tool.def === id;
@@ -607,10 +595,7 @@ export class Hud {
           usable = 1 + b.joined.length < board.cfg.day.module.most;
         }
       }
-      const open = id === 'repairAll' ? openRepairs(board).length : 0;
-      const goods = amounts(cost);
-      fill(button.querySelector('em') as HTMLElement, open > 0 ? `<span>${escape(t('tool.openRepairs', { n: open }))}</span>${goods}` : goods);
-      flag(button, 'two', open > 0 && goods !== '');
+      fill(button.querySelector('em') as HTMLElement, amounts(cost));
       flag(button, 'on', on);
       flag(button, 'poor', this.poor(board, cost));
       button.disabled = !usable;
@@ -624,17 +609,9 @@ export class Hud {
     switch (id) {
       case 'repair':
         return t('about.repair', { times });
-      case 'repairAll': {
-        if (!anyBroken(board)) return t('reason.notDamaged');
-        const lacks = (goods: string): string => (goods ? ` ${t('wait.noGoods', { goods })}` : '');
-        if (repairsToOrder(board).length === 0) {
-          const { n, goods } = reasonValues(board);
-          return n === 0 ? t('reason.jobHere') : `${t('about.repairOpen', { n: n ?? 0 })}${lacks(String(goods))}`;
-        }
-        const cost = this.wreckCost(board);
-        const words = goodsText(cost);
-        return `${t(words ? 'about.repairAll' : 'about.repairDents', { cost: words, times })}${lacks(this.short(board, cost).map((item) => t(`item.${item}`)).join(', '))}`;
-      }
+      // Its name says it.
+      case 'rebuild':
+        return '';
       case 'undo':
         return t('about.undo');
       case 'demolish':
@@ -826,15 +803,6 @@ export class Hud {
       });
     }
   }
-}
-
-/** Is anything on the base damaged or wrecked? */
-function anyBroken(board: Board): boolean {
-  const { box, deck, width } = board.d;
-  for (let y = box.y; y < box.y + box.h; y++) {
-    for (let x = box.x; x < box.x + box.w; x++) if (deck[y * width + x] === 1 && needsRepair(board, y * width + x)) return true;
-  }
-  return false;
 }
 
 function brokenWalls(board: Board): number {
