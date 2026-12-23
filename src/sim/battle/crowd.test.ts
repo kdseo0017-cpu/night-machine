@@ -145,4 +145,22 @@ describe('a crowd closes up', () => {
     }
     expect(pusher.y).toBe(t.b.deck.y + 6);
   });
+
+  it('inside nobody takes the tile that another is stepping up to', () => {
+    const t = bench(5, { ...NO_RACKS, ...BARE });
+    const tile = t.at(7, 7);
+    const south = t.at(7, 8);
+    // The other one has an otter within reach from that very tile.
+    const [up, late] = stageRaid(t, [[7, 6], [7, 7]], 1e6) as [Monster, Monster];
+    const id = `${tile}:${south}`;
+    t.b.places.push({ id, tile, wall: south, striker: up.id, pushers: [], due: t.world.clock.tick + t.seconds(2) });
+    for (const m of [up, late]) Object.assign(m, { inside: true, wake: 0 });
+    Object.assign(up, { role: 'stepUp', place: id });
+    const o = t.b.otters[0]!;
+    Object.assign(o, { x: t.b.deck.x + 6, y: t.b.deck.y + 7, toX: t.b.deck.x + 6, toY: t.b.deck.y + 7, cost: 0 });
+    t.sim.dropDerived(t.world);
+    // The bench looks at every invariant after every step.
+    t.run(t.seconds(1));
+    expect(up.role).toBe('strike');
+  });
 });
