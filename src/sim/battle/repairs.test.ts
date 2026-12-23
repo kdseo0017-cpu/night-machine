@@ -1,9 +1,10 @@
 /** Repairs that nobody has to order [director 2026-12-23] (docs/design/work-goods-building.md, 7). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
+import { total } from './goods';
 import { rankOfJob } from './jobs';
 import { readBattle } from './battle';
-import { NO_RACKS, bench, give, stageRaid, type Bench } from './testHelpers';
+import { NO_RACKS, bench, give, putBuilding, stageRaid, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
 
@@ -87,6 +88,27 @@ describe('repair by itself', () => {
     t.until(() => !base(t, wreck).wrecked, t.seconds(100));
     t.step();
     expect(t.b.spared).toEqual([]);
+  });
+
+  it('calling off a fallen wall frees what lies ready for its turret', () => {
+    const t = bench(1, NO_RACKS);
+    const tile = t.at(0, 0);
+    if (!t.world.state.map.mount[String(tile)]) putBuilding(t, 'turret', 0, 0);
+    t.step({ type: 'debug.wreck', tile });
+    const steel = total(t.b, 'steel');
+    t.step();
+    const [wall, turret] = [t.b.jobs.find((j) => j.layer === 'base')!, t.b.jobs.find((j) => j.layer === 'mount')!];
+    turret.got = { ...turret.cost };
+    for (const [item, n] of Object.entries(turret.cost)) t.b.made[item] = (t.b.made[item] ?? 0) + n;
+    t.step({ type: 'job.cancel', job: wall.id });
+    expect(t.b.jobs).toEqual([]);
+    expect(Object.values(t.b.stock).reduce((n, x) => n + (x.steel ?? 0), 0)).toBeGreaterThanOrEqual(turret.cost.steel ?? 0);
+    expect(total(t.b, 'steel')).toBe(steel + (turret.cost.steel ?? 0));
+    t.run(t.seconds(2));
+    expect(t.b.jobs).toEqual([]);
+    // An order brings both back.
+    t.step({ type: 'repair.order', tile });
+    expect(t.b.jobs.map((j) => j.layer).sort()).toEqual(['base', 'mount']);
   });
 
   it('calling one repair off leaves the rest of its tile alone, and is forgotten once that part is whole', () => {

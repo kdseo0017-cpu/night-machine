@@ -173,6 +173,30 @@ describe('digging', () => {
     t.until(() => o.dig !== null, 20);
   });
 
+  it('no more go out than the racks have room for full loads', () => {
+    for (const loads of [0, 1]) {
+      const t = bench(1, { ...LIGHT, start: morning() });
+      for (const o of t.b.otters) for (const c of Object.keys(o.marks) as (keyof Otter['marks'])[]) o.marks[c] = c === 'mining' ? 'first' : 'never';
+      const load = Math.floor(B.goods.carryVolume / B.items.stone!.volume);
+      const racks = t.b.objects.filter((o) => B.objects[o.def]!.rackVolume > 0 && o.accepts.includes('stone') && !t.b.stock[String(o.tile)]);
+      for (const o of t.b.objects) if (!racks.includes(o)) o.accepts = o.accepts.filter((x) => x !== 'stone');
+      // So many of them have room for a load each, one more for a few pieces, and the others take none.
+      racks.forEach((o, i) => {
+        const room = i < loads ? load : 5;
+        if (i > loads) o.accepts = o.accepts.filter((x) => x !== 'stone');
+        else give(t, { tile: o.tile }, 'stone', Math.floor(B.objects[o.def]!.rackVolume / B.items.stone!.volume) - room);
+      });
+      expect(racks.length).toBeGreaterThan(loads);
+      t.step({ type: 'dig.mark', tiles: standing(t, 'stone'), on: true });
+      let most = 0;
+      for (let i = 0; i < HOUR; i++) {
+        t.step();
+        most = Math.max(most, t.b.otters.filter((o) => o.dig !== null).length);
+      }
+      expect(most).toBe(loads);
+    }
+  });
+
   it('it comes in with what it has to eat, to sleep and at the end of its day', () => {
     const reasons: Record<string, (t: Bench, o: Otter) => void> = {
       hungry: (_, o) => void (o.hunger = 10),
@@ -324,6 +348,8 @@ describe('who is outside when it matters', () => {
 });
 
 describe('the rig', () => {
+  const { perHour, fieldPace, draw } = B.objects.rig!.device!;
+  const { hullFoot } = B.objects.rig!;
   const pumped = (t: Bench, hours: number): number => {
     const from = t.b.made.shale ?? 0;
     t.run(hours * HOUR);
@@ -331,13 +357,13 @@ describe('the rig', () => {
   };
 
   it('hangs on the hull from the start, pumps while the machine stands and draws its power', () => {
-    expect([B.objects.rig!.device!.perHour, B.objects.rig!.device!.fieldPace, B.objects.rig!.device!.draw, B.objects.rig!.hullFoot]).toEqual([5, 3, 150, 75]);
+    expect([perHour, fieldPace, draw, hullFoot]).toEqual([2, 3, 150, 75]);
     const t = bench(1, { ...LIGHT, start: morning(), ...BARE });
     const rig = objectOf(t, 'rig');
     expect(outward(board(t), rig.tile)).toEqual([1, 0]);
     expect(onField(board(t))).toBe(false);
-    expect(Math.abs(pumped(t, 3) - 15)).toBeLessThanOrEqual(1);
-    expect(homePower(board(t))).toMatchObject({ demand: 150, share: 1 });
+    expect(Math.abs(pumped(t, 3) - 3 * perHour)).toBeLessThanOrEqual(1);
+    expect(homePower(board(t))).toMatchObject({ demand: draw, share: 1 });
     t.step({ type: 'travel.set', moving: true });
     expect(deviceStatus(board(t), rig)).toBe('notAnchored');
     // What was in its tray lies on the deck now.
@@ -351,14 +377,14 @@ describe('the rig', () => {
     t.b.travel.gone = (Math.floor(f.midX / 2) - B.deck.margin - 4) * 1000;
     t.sim.dropDerived(t.world);
     expect(onField(board(t))).toBe(true);
-    expect(Math.abs(pumped(t, 2) - 30)).toBeLessThanOrEqual(1);
+    expect(Math.abs(pumped(t, 2) - 2 * perHour * fieldPace)).toBeLessThanOrEqual(1);
   });
 
   it('stops when so much lies at its foot, and goes on when it is carried away', () => {
     const t = bench(1, { ...LIGHT, start: morning(), ...BARE });
     for (const o of t.b.otters) for (const c of Object.keys(o.marks) as (keyof Otter['marks'])[]) o.marks[c] = 'never';
     const rig = objectOf(t, 'rig');
-    expect(pumped(t, 20)).toBe(75);
+    expect(pumped(t, Math.ceil(hullFoot / perHour) + 1)).toBe(hullFoot);
     expect(deviceStatus(board(t), rig)).toBe('noRoom');
     const foot = footOf(board(t), rig);
     expect(foot).toContain(rig.tile - 1);
@@ -376,13 +402,13 @@ describe('the rig', () => {
     for (const tile of foot) give(t, { tile }, 'stone', Math.floor((B.goods.floorVolume - 3) / per));
     const shale = (tile: number): number => t.b.stock[String(tile)]?.shale ?? 0;
     const lying = (): number => Object.values(t.b.stock).reduce((n, x) => n + (x.shale ?? 0), 0);
-    t.until(() => lying() > 0, 12 * HOUR);
+    t.until(() => lying() > 0, (B.goods.lotVolume / perHour + 1) * HOUR);
     expect([foot.map(shale), lying()]).toEqual([foot.map(() => 0), B.goods.lotVolume]);
   });
 
   it('is slowed down with the other machines when power is short', () => {
     const t = bench(1, { ...LIGHT, ...BARE, start: morning(), power: { ...B.power, output: 100 } });
-    expect(Math.abs(pumped(t, 3) - 10)).toBeLessThanOrEqual(1);
+    expect(Math.abs(pumped(t, 3) - 3 * perHour * (100 / draw))).toBeLessThanOrEqual(1);
   });
 
   it('moves to the new outer wall when a module is joined on its side, and nowhere otherwise', () => {

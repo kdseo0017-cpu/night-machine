@@ -8,7 +8,7 @@ import { deviceStatus, homePower, readFuel } from './devices';
 import { foodDays, plainOnly, restartAt, stockOf } from './food';
 import { checkBattle } from './invariants';
 import { jobWaits } from './jobs';
-import { bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, putBuilding, putObject, setAll, stageRaid, store, type Bench, BARE, MILL } from './testHelpers';
+import { bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, putBuilding, putObject, setAll, stageRaid, store, type Bench, BARE, HOUSE, MILL } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;
@@ -381,6 +381,24 @@ describe('care', () => {
     expect(helper.care).toMatchObject({ kind: 'carry', patient: patient.id });
     t.until(() => patient.bed >= 0 && !helper.care, t.seconds(30));
     expect(t.reason({ type: 'otter.help', otter: helper.id, patient: helper.id })).not.toBeNull();
+  });
+});
+
+describe('help by hand without a free bed', () => {
+  it('brings one that lies outside behind the hull; one that lies inside stays where it is', () => {
+    const t = bench(1, { start: { ...HOUSE, hour: 8, objects: HOUSE.objects.filter((o) => !B.objects[o.def]!.bed) }, ...BARE });
+    const [helper, patient] = t.b.otters as [Otter, Otter];
+    const [x, y] = [t.b.deck.x + 4, t.b.deck.y + B.deck.size + 3];
+    for (const o of t.b.otters) o.marks.care = 'never';
+    fell(t, patient);
+    expect(t.reason({ type: 'otter.help', otter: helper.id, patient: patient.id })).toBe('noBed');
+    Object.assign(patient, { x, y, toX: x, toY: y });
+    // Before anybody goes by itself.
+    for (const o of t.b.otters) o.care = null;
+    t.step({ type: 'otter.help', otter: helper.id, patient: patient.id });
+    expect(helper.care).toMatchObject({ kind: 'carry', patient: patient.id, ordered: true });
+    t.until(() => helper.care === null, HOUR);
+    expect(readBattle(t.sim, t.world)!.d.inside[patient.y * t.world.state.map.width + patient.x]).toBe(1);
   });
 });
 

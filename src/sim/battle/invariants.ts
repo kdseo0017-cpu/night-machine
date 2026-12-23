@@ -438,6 +438,9 @@ export interface BattleMark {
   carried: number[];
   /** Tiles that plans are for. */
   planned: TileIndex[];
+  /** What was dug so far, and what each of those at a rock or vein has in its paws. */
+  dug: Goods;
+  digging: Record<string, Goods>;
   /** Tiles on which somebody builds or raises a wall. */
   walling: TileIndex[];
   /** Pieces otters were still to take from each tile. */
@@ -473,6 +476,8 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     credit: b.era.dark ? b.era.credit : -1,
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
+    dug: { ...b.dug },
+    digging: Object.fromEntries(b.otters.filter((o) => o.dig).map((o) => [String(o.id), o.carry ? { [o.carry.item]: o.carry.amount } : {}])),
     walling: b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish' && config.buildings[j.def]?.blocksMove === true && (base[String(j.tile)]?.wrecked ?? true)).map((j) => j.tile),
     picked: pickedFrom(b),
     offDuty: off.map((o) => o.id),
@@ -531,6 +536,17 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   const after = markBattle(b, world, config);
   const out = checkHeaps(before.loads, before.planned, before.picked, world, config);
   out.push(...checkWays(before.walling, world, config));
+  // What is dug out is counted. Nobody else gets anything into its paws at a rock or vein.
+  const diggers = b.otters.filter((o) => before.digging[String(o.id)]);
+  if (diggers.every((o) => o.carry || !Object.keys(before.digging[String(o.id)] ?? {}).length)) {
+    const got: Goods = {};
+    for (const o of diggers) if (o.carry) got[o.carry.item] = (got[o.carry.item] ?? 0) + o.carry.amount - (before.digging[String(o.id)]?.[o.carry.item] ?? 0);
+    for (const item of Object.keys(got)) {
+      // The rig and the collector count what they bring in as well.
+      const counted = (b.dug[item] ?? 0) - (before.dug[item] ?? 0);
+      if (counted < (got[item] as number)) out.push(`${got[item]} ${item} dug, ${counted} counted`);
+    }
+  }
   // One that is down moves only in the arms of another.
   for (const o of b.otters) {
     const lay = before.lying[String(o.id)];
