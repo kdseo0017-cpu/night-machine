@@ -27,7 +27,7 @@ async function open(query, width = 480, height = 270) {
   return page;
 }
 async function budget() {
-  const runs = [['scene=raid&tier=2', 48], ['scene=home&tier=2', 60], ['scene=drive', 30], ['scene=drive&night=1', 30], ['scene=steps&step=both', 8]];
+  const runs = [['scene=raid&tier=2', 48], ['scene=home&tier=2', 60], ['scene=drive', 30], ['scene=drive&night=1', 30], ['scene=steps&step=both', 8], ['scene=steps&step=c', 8]];
   for (let k = 0; k < runs.length; k += 2) await Promise.all(runs.slice(k, k + 2).map(async ([q, len]) => {
     const page = await open(`${q}&t=0`), most = {}, js = [];
     for (let t = 0; t < len; t += 2) {

@@ -42,6 +42,7 @@ for (const d of list) KIT.drill.air?.(fx, d, time);  // optional smoke, sparks, 
 | `pod` | 1.5 x 3.4 | `travel` tiles driven, `tuck` 0..1; `podAt(x, z, sx, sz)` puts it at a hull corner | 2,920 | 1 |
 | `anchor` | - | `side`, `fold` 0..1, `down` 0..1, `lift`; `pod.anchorPhases(0..1)` gives all three | 342 | 1 |
 | `collector` | 1 x 1 | no 'nopower' (it draws none), `fill` | 1,090 | 1 |
+| `platform` | whole run | **step (c) joined platform** (asked for by the director on 2026-12-23: joins like (a), stands off from the floor like (b)): `build({ cells, isWall })` is one mesh; corners, ends, lone tiles by itself; build again on change | ~230 + 50 a tile, +200 a corner | 1 |
 | `walkway` | whole run | **step (a) layer:** `build({ cells, isWall })` is one mesh; corners, ends, gaps by itself; build again on change | ~100 a tile | 1 |
 | `step` | 1 x 1 | **step (b) single piece:** the wall lies toward -z at yaw 0 | 240 | 1 |
 | `goods` | ~0.4 | `kind` (14), `scale`; `shown(volume)`, `floorSpot(i)`, `rackSpot(i, SHELF)` | 84 - 684 | 1 per kind |

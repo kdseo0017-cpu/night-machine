@@ -1,7 +1,7 @@
 // The words on the director's page (Korean). Only this folder and page.html hold words for people.
 export const GROUPS = [
   ['기지', ['wall', 'door', 'deck', 'pod', 'anchor', 'collector']],
-  ['발판', ['walkway', 'step']],
+  ['발판', ['platform', 'walkway', 'step']],
   ['장치', ['heart', 'lever', 'drill', 'smelter', 'refinery', 'workbench', 'research', 'stove', 'rack', 'freezer', 'combatRack', 'bed', 'hospital', 'mushroom', 'potato', 'fiberwood']],
   ['물자', ['goods']],
   ['수달', ['otterLooks', 'otterWork', 'otterLife', 'otterFight']],
@@ -9,7 +9,7 @@ export const GROUPS = [
   ['무기', ['turret', 'mortar']],
 ];
 export const NAME = {
-  wall: '벽', door: '문', deck: '갑판 타일', pod: '구석 궤도', anchor: '앵커', collector: '수집기', walkway: '발판 (가) 한 층', step: '발판 (나) 낱개',
+  wall: '벽', door: '문', deck: '갑판 타일', pod: '구석 궤도', anchor: '앵커', collector: '수집기', walkway: '발판 (가) 한 층', step: '발판 (나) 낱개', platform: '발판 (다) 이어지는 판',
   heart: '심장 발전기', lever: '레버', drill: '드릴', smelter: '제련로', refinery: '정제기', workbench: '작업대', research: '연구대', stove: '화덕', rack: '자재 선반', freezer: '냉동 선반', combatRack: '전투 선반', bed: '침대', hospital: '병상', mushroom: '버섯 타일', potato: '감자 타일', fiberwood: '섬유목 타일',
   goods: '물자 14종', otterLooks: '열 마리 구별', otterWork: '일하는 동작', otterLife: '지내는 동작', otterFight: '싸우는 동작', monster: '몸 여섯 종', monsterMoves: '움직임', turret: '기본 포탑', mortar: '곡사포',
 };
@@ -27,6 +27,7 @@ export const STATE = {
   turret: ['잠듦', '깨는 중', '깸 · 겨눔', '발사', '전력 부족 (빨간 불)', '손상', '잔해'], mortar: ['잠듦', '깨는 중', '깸 · 겨눔', '발사', '전력 부족 (빨간 불)', '손상', '잔해'],
 };
 export const NOTE = {
+  platform: '(가)와 (나)를 합친 안입니다. 바닥과 뚜렷이 다른 짙은 판이고, 이어 놓으면 테두리와 줄무늬가 한 덩어리로 이어집니다. 작은 노란 눈금이 칸의 경계입니다.',
   walkway: '바깥벽 안쪽을 따라 저절로 이어지는 한 층입니다. 모서리·끝·빈칸이 알아서 모양을 바꿉니다.', step: '지금처럼 칸마다 따로 놓는 발판입니다. 크기와 규칙은 (가)와 같습니다.',
   heart: '둘레의 열 칸 불과 네 통의 셰일이 연료량입니다. 연료가 바닥나면 빨갛게 바뀝니다.', combatRack: '빈 자리에는 걸려 있던 총과 투구의 자국이 보입니다.',
   drill: '초록 불 = 작동, 은은한 불 = 대기, 빨간 불 = 전력 없음, 주황 깜빡임 = 손상. 모든 장치가 같습니다.', otterLooks: '목도리 색과 머리의 특징 하나로 구별합니다. 전투복에서는 투구 줄무늬가 목도리 색입니다.',

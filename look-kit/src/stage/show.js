@@ -50,13 +50,13 @@ export function itemsOf(id) {
   if (id === 'pod') return { w: 3, d: 4.4, per: 2, items: [['서 있음', (P, x, z) => P.put('pod', { x, z, y: 0.4 })], ['굴러감', (P, x, z, t) => P.put('pod', { x, z, y: 0.4, travel: t * 2 })]] };
   if (id === 'anchor') { const at = (P, x, z, a) => { const f = KIT.pod.anchorPhases ? KIT.pod.anchorPhases(a) : {}; P.put('anchor', { x, z, y: 0.42, side: 1, ...f, lift: 0 }); }; return { w: 2.8, d: 2.2, per: 4, items: [['접힘 (주행)', (P, x, z) => at(P, x, z, 0)], ['펴는 중', (P, x, z) => at(P, x, z, 0.35)], ['내림 (정박)', (P, x, z) => at(P, x, z, 1)], ['움직임', (P, x, z, t) => { const u = t % 12; at(P, x, z, u < 5 ? u / 5 : u < 6 ? 1 : u < 11 ? 1 - (u - 6) / 5 : 0); }]] }; }
   if (id === 'step') return { w: 5, d: 4, per: 1, items: [['벽을 따라 늘어선 모습', (P, x, z, t) => { for (let i = -3; i <= 3; i++) { P.put('wall', { x: x + i, z: z - 1, seed: i }); if (i !== 1) P.put('step', { x: x + i, z }); } P.put('otter', { act: 'fire', who: 3, outfit: 'combat', x: x - 1, z, y: STEP_H, face: -PI / 2, since: t % 1 }); P.put('otter', { act: 'ready', who: 0, outfit: 'combat', x: x + 3, z, y: STEP_H, face: -PI / 2 }); }]] };
-  if (id === 'walkway') return { w: 9, d: 6, per: 1, items: [['모서리, 끝, 빈칸', (P, x, z, t, first) => {
+  if (id === 'walkway' || id === 'platform') return { w: 9, d: 6, per: 1, items: [['모서리, 끝, 빈칸', (P, x, z, t, first) => {
     const cx = Math.round(x), cz = Math.round(z), cells = []; // the run is one mesh in tile coordinates
-    for (let i = -4; i <= 4; i++) if (i !== 1) cells.push([cx + i, cz - 2]);
+    for (let i = -4; i <= 4; i++) if (i !== 1 && i !== 3) cells.push([cx + i, cz - 2]);
     for (let j = -1; j <= 2; j++) cells.push([cx - 4, cz + j]);
     const isWall = (a, b) => b <= cz - 3 || a <= cx - 5;
-    if (first) P.build('walkway', { cells, isWall });
-    P.put('walkway', {});
+    if (first) P.build(id, { cells, isWall });
+    P.put(id, {});
     for (let i = -5; i <= 5; i++) P.put('wall', { x: cx + i + 0.5, z: cz - 2.5, seed: i }); for (let j = -2; j <= 3; j++) P.put('wall', { x: cx - 4.5, z: cz + j + 0.5, seed: j + 9 });
     P.put('otter', { act: 'fire', who: 1, outfit: 'combat', x: cx - 1.5, z: cz - 1.5, y: STEP_H, face: -PI / 2, since: t % 1 });
     const a = Math.sin(t * 0.8) * 1.6; P.put('otter', { act: 'walk', who: 2, x: cx - 3.5, z: cz + 0.4 + a, y: STEP_H, face: Math.cos(t * 0.8) > 0 ? PI / 2 : -PI / 2, step: a });

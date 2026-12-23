@@ -16,7 +16,7 @@ const wallYaw = (x, y) => (y <= 1 && x > 0 && !(x === 1 && y > 1) ? 0 : y >= 7 ?
 const HAND = {}, near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Living {
-  /** o: { step: 'a' | 'b' | 'both', ring: the whole inside of the outer wall is lined with steps } */
+  /** o: { step: 'a' | 'b' | 'c' | 'both', ring: the whole inside of the outer wall is lined with steps } */
   constructor(view, o = {}) {
     this.view = view; this.o = o;
     this.base = new Base(view, PLAN);
@@ -30,15 +30,16 @@ export class Living {
     this.ways = new Ways(18, 9, cost);
     this.tier = {};
   }
-  /** Which kind of firing step: 'a' one layer along the wall, 'b' single pieces, 'both' = half the base each. */
+  /** Which kind of firing step: 'a' one layer along the wall, 'b' single pieces, 'c' a platform that joins, 'both' = a and b, half the base each. */
   setStep(kind) {
     this.step = kind;
-    const a = kind === 'a' ? this.cells : kind === 'b' ? [] : this.cells.filter(([x]) => x <= 9), b = kind === 'b' ? this.cells : kind === 'a' ? [] : this.cells.filter(([x]) => x > 9);
+    const c = kind === 'c', a = kind === 'a' ? this.cells : kind === 'b' || c ? [] : this.cells.filter(([x]) => x <= 9), b = kind === 'b' ? this.cells : kind === 'a' || c ? [] : this.cells.filter(([x]) => x > 9);
     this.props.build('walkway', { cells: a.length ? a : [[-50, -50]], isWall: isOuterWall });
-    this.stepA = a.length > 0;
+    this.props.build('platform', { cells: c ? this.cells : [[-50, -50]], isWall: isOuterWall });
+    this.stepA = a.length > 0; this.stepC = c;
     this.stepB = b.map(([x, y]) => ({ x: x + 0.5, z: y + 0.5, yaw: wallYaw(x, y) }));
   }
-  putSteps() { if (this.stepA) this.props.put('walkway', this.zero ||= {}); for (const s of this.stepB) this.props.put('step', s); }
+  putSteps() { if (this.stepC) this.props.put('platform', this.zero ||= {}); if (this.stepA) this.props.put('walkway', this.zero ||= {}); for (const s of this.stepB) this.props.put('step', s); }
   goods(kind, x, y, z, yaw = 0, scale = 1) { this.props.put('goods', { kind, x, y, z, yaw, scale }); }
   /** What lies in the racks and on the floor at second t of the day. */
   stock(t) {
@@ -108,7 +109,7 @@ export class HomeScene extends Living {
 }
 export const OFFSET = { x: 0, y: 0 }, UP = { x: 0, y: -1 };
 
-/** The two kinds of firing step in the same base: lined all round, half and half, or one kind only. */
+/** The three kinds of firing step in the same base, lined all round: one kind only, or (a) and (b) half and half. */
 export class StepScene extends Living {
   constructor(view, o) {
     super(view, { ...o, ring: true, step: o.step || 'both' });

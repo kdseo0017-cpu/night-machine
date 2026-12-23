@@ -1,7 +1,7 @@
 // The director's page. Address values (for tools and frozen pictures):
 //   ?scene=show|home|raid|steps|drive   &thing=<menu entry of the showroom>   &light=day|dusk|night|alarm
 //   &t=12       frozen picture at second 12 (the page then has no buttons unless &ui=1)
-//   &step=a|b|both   firing steps: one layer, single pieces, half and half      &tier=2 heart generator of tier 2
+//   &step=a|b|c|both   firing steps: one layer, single pieces, joined platform, a and b half and half      &tier=2 heart generator of tier 2
 //   &night=1 (drive, steps)   &day=1 (attack)
 //   &zoom=2  &x=9 &y=4.5  &tilt=80   camera      &safe=1 less flashing      &ss=2 double resolution      &q=low
 import { View } from './view/view.js';
@@ -15,9 +15,9 @@ import { KIT } from './kit/index.js';
 import { RigSet } from './kit/rig.js';
 
 const q = new URLSearchParams(location.search), num = (k) => (q.has(k) && Number.isFinite(+q.get(k)) ? +q.get(k) : null), $ = (id) => document.getElementById(id);
-const SCENES = { show: ['1 전시실', ShowScene], home: ['2 살아 있는 기지', HomeScene], raid: ['3 습격', RaidScene], steps: ['4 발판 두 안', StepScene], drive: ['주행', DriveScene] };
+const SCENES = { show: ['1 전시실', ShowScene], home: ['2 살아 있는 기지', HomeScene], raid: ['3 습격', RaidScene], steps: ['4 발판 비교', StepScene], drive: ['주행', DriveScene] };
 const opt = {
-  scene: SCENES[q.get('scene')] ? q.get('scene') : 'home', thing: NAME[q.get('thing')] ? q.get('thing') : 'otterLooks', light: q.get('light') || 'day', step: ['a', 'b', 'both'].includes(q.get('step')) ? q.get('step') : null,
+  scene: SCENES[q.get('scene')] ? q.get('scene') : 'home', thing: NAME[q.get('thing')] ? q.get('thing') : 'otterLooks', light: q.get('light') || 'day', step: ['a', 'b', 'c', 'both'].includes(q.get('step')) ? q.get('step') : null,
   t: num('t'), tier: num('tier') === 2 ? 2 : 1, zoom: num('zoom'), x: num('x'), y: num('y'), tilt: num('tilt') ?? 80, safe: q.get('safe') === '1', ss: num('ss') || 1, q: q.get('q') === 'low' ? 'low' : 'high', night: q.get('night') === '1', day: q.get('day') === '1', slow: 1, numbers: q.get('numbers') === '1',
 };
 const frozen = opt.t !== null;
@@ -44,7 +44,7 @@ function frameCamera() {
 function open(id = opt.scene) {
   if (scene) scene.dispose();
   opt.scene = id;
-  scene = new SCENES[id][1](view, { step: opt.step || (id === 'steps' ? 'both' : 'a'), tier: opt.tier, night: opt.night, day: opt.day, light: opt.light, thing: opt.thing });
+  scene = new SCENES[id][1](view, { step: opt.step || 'c', tier: opt.tier, night: opt.night, day: opt.day, light: opt.light, thing: opt.thing });
   clock = scene.start;
   frameCamera();
 }
@@ -88,9 +88,9 @@ function buttons() {
   if (opt.scene === 'drive') { button(bar, opt.night ? '낮으로' : '밤으로', false, () => { opt.night = !opt.night; scene.o.night = opt.night; }); gap(); }
   if (opt.scene === 'steps') {
     const set = (k) => () => { opt.step = k; scene.setStep(k); };
-    button(bar, '왼쪽 (가) · 오른쪽 (나)', scene.step === 'both', set('both')); button(bar, '(가) 한 층으로 이어진 발판', scene.step === 'a', set('a')); button(bar, '(나) 낱개 발판', scene.step === 'b', set('b'));
+    button(bar, '(다) 합친 안', scene.step === 'c', set('c')); button(bar, '(가) 한 층', scene.step === 'a', set('a')); button(bar, '(나) 낱개', scene.step === 'b', set('b')); button(bar, '왼쪽 (가) · 오른쪽 (나)', scene.step === 'both', set('both'));
     button(bar, opt.night ? '낮으로' : '밤으로', false, () => { opt.night = !opt.night; scene.o.night = opt.night; }); gap();
-  } else if (opt.scene !== 'show') { button(bar, `발판: ${scene.step === 'a' ? '(가) 한 층' : '(나) 낱개'}`, false, () => { opt.step = scene.step === 'a' ? 'b' : 'a'; scene.setStep(opt.step); }, '누르면 두 안을 바꿉니다'); button(bar, `심장 ${opt.tier}단계`, false, () => { opt.tier = 3 - opt.tier; scene.o.tier = opt.tier; }); gap(); }
+  } else if (opt.scene !== 'show') { button(bar, `발판: ${{ a: '(가) 한 층', b: '(나) 낱개', c: '(다) 합친 안' }[scene.step] || '(가)·(나)'}`, false, () => { opt.step = { c: 'a', a: 'b' }[scene.step] || 'c'; scene.setStep(opt.step); }, '누르면 (다), (가), (나) 순서로 바꿉니다'); button(bar, `심장 ${opt.tier}단계`, false, () => { opt.tier = 3 - opt.tier; scene.o.tier = opt.tier; }); gap(); }
   button(bar, '게임 거리', Math.abs(cam.zoom - GAME) < 0.01, () => { cam.zoom = GAME; }, '게임에서 보통 보는 거리 (한 칸 27픽셀)'); button(bar, '전체', false, () => { opt.zoom = null; frameCamera(); }); button(bar, '가까이', false, () => { cam.zoom = Math.min(6, cam.zoom * 1.5); });
   gap();
   button(bar, paused ? '계속' : '멈춤', paused, () => { paused = !paused; }); button(bar, '느리게', opt.slow !== 1, () => { opt.slow = opt.slow === 1 ? 0.25 : 1; });
@@ -105,7 +105,7 @@ function words() {
   while (box.children.length < list.length) box.appendChild(document.createElement('div'));
   const s = view.px * cam.zoom, tilt = Math.sin((opt.tilt * Math.PI) / 180);
   list.forEach((a, i) => { const el = box.children[i], text = a.label; if (el.textContent !== text) el.textContent = text; el.style.left = `${innerWidth / 2 + (a.x - cam.x) * s}px`; el.style.top = `${innerHeight / 2 + (a.z + scene.set.d / 2 - 0.42 - cam.y) * s * tilt}px`; el.style.display = s < 22 ? 'none' : ''; });
-  const line = show ? [scene.title, scene.note] : opt.scene === 'steps' ? ['발판 두 안', scene.step === 'both' ? '왼쪽 절반은 (가) 벽을 따라 한 층으로 이어진 발판, 오른쪽 절반은 (나) 칸마다 따로 놓는 발판입니다.' : ''] : ['', scene.caption ? scene.caption(clock) : ''];
+  const line = show ? [scene.title, scene.note] : opt.scene === 'steps' ? ['발판 세 안', { c: '(다) 짙은 판이 바닥과 뚜렷이 갈리고, 이어 놓으면 테두리와 줄무늬가 한 덩어리로 이어집니다. 작은 노란 눈금이 칸의 경계입니다.', a: '(가) 바깥벽과 같은 돌로 벽을 따라 한 층으로 이어집니다.', b: '(나) 칸마다 따로 놓습니다.', both: '왼쪽 절반은 (가) 벽을 따라 한 층, 오른쪽 절반은 (나) 칸마다 따로 놓는 발판입니다.' }[scene.step]] : ['', scene.caption ? scene.caption(clock) : ''];
   const text = line.join('|');
   if (text !== sayText) { sayText = text; const say = $('say'); say.textContent = ''; say.hidden = !line[0] && !line[1]; if (line[0]) { const b = document.createElement('b'); b.textContent = line[0]; say.appendChild(b); } const p = document.createElement('span'); p.textContent = line[1]; say.appendChild(p); }
 }
