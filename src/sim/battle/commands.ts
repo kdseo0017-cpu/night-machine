@@ -122,7 +122,6 @@ function moveOtter(g: Battle, id: number, tile: number): CommandResult {
   // Whoever was sent there before makes room.
   for (const x of g.b.otters) if (x.order === tile) x.order = -1;
   o.order = tile;
-  if (at(g, o) === tile && !g.b.raid) o.order = -1;
   return OK;
 }
 

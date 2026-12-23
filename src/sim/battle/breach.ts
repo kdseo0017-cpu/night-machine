@@ -1,11 +1,12 @@
 /**
  * Who goes in through a hole (director 2026-12-20): when a wall falls and opens a way in, every monster still
  * outside rolls once, with a chance that depends on its walking distance to the hole. The others keep at it.
+ * An outer door that stands open lets them through as well, for as long as it is open.
  */
 import type { GameConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import { STRAIGHT_STEP } from '../pathfinding/types';
-import { at, type Battle } from './battle';
+import { at, type Battle, type Board } from './battle';
 import { NO_BREAKING, UNREACHABLE, computeField, costAt, stepOffsets } from './field';
 import { goIn } from './monsters';
 import type { Monster } from './types';
@@ -19,8 +20,8 @@ export function entryChance(config: GameConfig, cost: number): number {
   return (zero - tiles) / (zero - certain);
 }
 
-/** Does this fallen outer tile lead from the outside onto the deck? Corners cannot be cut. */
-export function opensWayIn(g: Battle, hole: TileIndex): boolean {
+/** Does this fallen or open outer tile lead from the outside onto the deck? Corners cannot be cut. */
+export function opensWayIn(g: Board, hole: TileIndex): boolean {
   const { ground, inside: hull, outer, width } = g.d;
   if (ground[hole] !== 1) return false;
   let out = false;
@@ -35,12 +36,13 @@ export function opensWayIn(g: Battle, hole: TileIndex): boolean {
   return out && inside;
 }
 
-/** Fallen outer tiles that lead in right now, in tile order. */
-export function openHoles(g: Battle): TileIndex[] {
+/** Fallen outer tiles and open outer doors that lead in right now, in tile order. */
+export function openHoles(g: Board): TileIndex[] {
   const out: TileIndex[] = [];
   for (const key of Object.keys(g.map.base)) {
     const t = Number(key);
-    if (g.map.base[key]?.wrecked && g.d.outer[t] === 1 && opensWayIn(g, t)) out.push(t);
+    const base = g.map.base[key];
+    if ((base?.wrecked || base?.door?.open) && g.d.outer[t] === 1 && opensWayIn(g, t)) out.push(t);
   }
   return out;
 }
@@ -59,8 +61,8 @@ function rolls(g: Battle, cost: number): boolean {
   return roll < entryChance(g.config, cost >= UNREACHABLE ? Number.POSITIVE_INFINITY : cost);
 }
 
-/** A wall just fell and opened a way in. */
-export function breach(g: Battle, hole: TileIndex): void {
+/** A way in has just opened: everybody outside rolls for it. Returns how many go in, and how many there were. */
+export function rollForHole(g: Battle, hole: TileIndex): { entered: number; outside: number } {
   const { raid } = g.b;
   const outside = g.b.monsters.filter((m) => !m.inside);
   // Everybody rolls for it now, so nobody does again on arrival.
@@ -72,7 +74,7 @@ export function breach(g: Battle, hole: TileIndex): void {
     goIn(g, m);
     entered++;
   }
-  g.ctx.emit({ type: 'breach', tile: hole, entered, outside: outside.length });
+  return { entered, outside: outside.length };
 }
 
 /** A monster that set out while holes already stood open looks at those once, when it reaches the walls. */

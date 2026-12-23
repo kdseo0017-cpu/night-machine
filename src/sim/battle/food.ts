@@ -77,6 +77,7 @@ export function eat(g: Battle, o: Otter): void {
   const { meal } = o;
   if (!meal) return;
   const place = { at: 'tile', id: meal.from } as const;
+  const bite = ticks(g.config, g.cfg.day.hunger.biteSeconds);
   const done = (): void => {
     o.meal = null;
     o.post = -1;
@@ -84,12 +85,14 @@ export function eat(g: Battle, o: Otter): void {
   };
   if (amountOf(g.b.stock[String(meal.from)], meal.item) < 1) return done();
   if (meal.left === 0) {
-    if (nowTick(g) - o.lastMeal > hourTicks(g.config) || o.lastMeal < 0) o.lastMeal = nowTick(g);
-    meal.left = ticks(g.config, g.cfg.day.hunger.biteSeconds);
+    meal.left = bite;
   }
   meal.left--;
   if (meal.left > 0) return;
   takeFrom(g, meal.from, meal.item, 1);
+  // The clock of the sparing ones runs from the start of a meal; one that was cut before the first piece is none.
+  const began = nowTick(g) - bite + 1;
+  if (o.lastMeal < 0 || began - o.lastMeal > hourTicks(g.config)) o.lastMeal = began;
   swallow(g, o, meal.item);
   // Somebody who is down waits for one piece, not for a whole meal (docs/design/body-rooms-care.md, 4.5).
   assignCare(g);

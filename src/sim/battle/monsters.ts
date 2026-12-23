@@ -354,8 +354,8 @@ function decideOutside(g: Battle, m: Monster): void {
 function decideInside(g: Battle, m: Monster): void {
   const { d } = g;
   const tile = at(g, m);
-  // It was after somebody on the open part who is gone, and there is no hole to go in by.
-  if (g.b.joined.length > 0 && d.inside[tile] !== 1 && !seesPrey(g, m) && openHoles(g).length === 0) {
+  // The door it was heading for is shut, or whoever it was after on the open part is gone, and there is no hole to go in by.
+  if (d.inside[tile] !== 1 && !seesPrey(g, m) && openHoles(g).length === 0) {
     m.inside = false;
     return halt(m);
   }

@@ -16,7 +16,7 @@ import { covers, costAt } from './field';
 import { makeMonster, removeMonster } from './monsters';
 import { repairDents } from './jobs';
 import { remember, shareMood, wake } from './needs';
-import { interrupt } from './otters';
+import { interrupt, outfitFor } from './otters';
 import { mendTicks } from './care';
 import { anchorNow, setTravel } from './travel';
 import type { BattleState, RaidState } from './types';
@@ -131,7 +131,8 @@ function startRaid(g: Battle, count: number): boolean {
   if (tiles.length === 0) return false;
   b.raid = raid;
   b.stance = 'post';
-  for (const o of b.otters) o.order = -1;
+  // Whoever wears combat gear stays where it was sent, or goes on on its way there.
+  for (const o of b.otters) if (outfitFor(o, b.leverDown) !== 'gear') o.order = -1;
   b.records.push({
     day: skyAt(config, calendarTick(b, ctx.world.clock)).day,
     count,
@@ -162,6 +163,11 @@ function startRaid(g: Battle, count: number): boolean {
   return true;
 }
 
+/** Whoever holds a tile is free again; whoever is still on its way there goes on [director]. */
+function releasePosts(g: Battle): void {
+  for (const o of g.b.otters) if (o.order === at(g, o)) o.order = -1;
+}
+
 /** Pulls the lever. Down only while a raid is on, anchoring first if need be; up at any time (docs/DECISIONS.md, "Lever"). */
 export function setLever(g: Battle, down: boolean): CommandResult {
   const { b } = g;
@@ -173,8 +179,7 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   if (down) anchorNow(g);
   if (!down) {
     b.aiming = {};
-    // Whoever holds a tile is free again; whoever is still on its way there goes on.
-    for (const o of b.otters) if (o.order === at(g, o)) o.order = -1;
+    releasePosts(g);
   }
   for (const o of b.otters) if (!o.down && (down || !o.asleep)) interrupt(g, o);
   g.ctx.emit({ type: 'lever.changed', down });
@@ -239,6 +244,7 @@ export function endRaid(g: Battle, killed: boolean): void {
   b.shells = [];
   b.aiming = {};
   b.stance = 'post';
+  releasePosts(g);
   for (const o of b.otters) {
     if (o.armed) {
       o.armed = false;

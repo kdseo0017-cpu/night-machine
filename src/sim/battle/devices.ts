@@ -118,8 +118,7 @@ const FIRST: ReadonlySet<DeviceStatus> = new Set(['leverDown', 'off', 'notAnchor
 
 /**
  * The one thing a device says about itself, the first that fits (docs/design/raids-screen.md, 1.9.7): nothing to make it
- * from, enough of it, no room, nobody at it, no power. That it lacks power comes before an empty place: without power
- * nobody would sit down, and the player would look for the wrong thing.
+ * from, enough of it, no room, nobody at it, no power.
  */
 export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   const status = readiness(g, o);
@@ -130,8 +129,9 @@ export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   if (nextPiece(g, o).why === 'noInput') return 'noInput';
   const there = !device.crewed || g.b.otters.some((x) => x.device === o.id && atWork(g, x));
   if (!there && device.column !== '' && nobodyMay(g, device.column)) return 'nobody';
+  if (!there) return 'noOtter';
   if (device.draw > 0 && !homePower(g, o).powered.has(o.id)) return 'noPower';
-  return there && status === 'working' ? 'working' : 'noOtter';
+  return status === 'working' ? 'working' : 'noOtter';
 }
 
 export interface HomePower {
@@ -314,7 +314,7 @@ export function hasFuel(g: Board): boolean {
 }
 
 export interface FuelReading {
-  /** Hours the machine can run on what is in the generator, and on everything else aboard. */
+  /** Hours the machine can run on what is in the generator, and on everything else aboard but in the trays of machines. */
   store: number;
   elsewhere: number;
 }
@@ -324,7 +324,9 @@ export function readFuel(g: Board): FuelReading {
   const held = amountOf(heartOf(g)?.holds, fuel.item);
   const burning = g.b.fuel.burnt > 0 ? Math.max(0, 1 - g.b.fuel.burnt / fuelTicks(g)) : 0;
   const rate = fuelRate(g);
-  return { store: (held + burning) / rate, elsewhere: (total(g.b, fuel.item) - held) / rate };
+  // What a drill has dug and nobody has fetched yet does not count (docs/design/power-research-craft-skills.md, 4.6).
+  const inDevices = g.b.objects.reduce((sum, o) => sum + amountOf(o.holds, fuel.item), 0);
+  return { store: (held + burning) / rate, elsewhere: (total(g.b, fuel.item) - inDevices) / rate };
 }
 
 /** The running machine burns one piece after the other. False = there is nothing left. */

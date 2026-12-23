@@ -2,7 +2,7 @@
 import { setDoorOpen, wreckTile } from '../map/edit';
 import type { EditResult, TileIndex } from '../map/types';
 import { edited, record, ticks, touches, type Battle } from './battle';
-import { breach, opensWayIn } from './breach';
+import { opensWayIn, rollForHole } from './breach';
 import { dropJobsAt } from './jobs';
 import { releasePlaces } from './monsters';
 
@@ -26,17 +26,18 @@ export function wreck(g: Battle, tile: TileIndex): EditResult {
   }
   g.ctx.emit({ type: 'structure.wrecked', tile, mount: lostTurret ? mount.def : '' });
   releasePlaces(g, tile);
-  if (b.raid && g.d.outer[tile] === 1 && opensWayIn(g, tile)) breach(g, tile);
+  if (b.raid && g.d.outer[tile] === 1 && opensWayIn(g, tile)) g.ctx.emit({ type: 'breach', tile, ...rollForHole(g, tile) });
   return result;
 }
 
-/** Opens a closed door for an otter; monsters striking it lose their target. */
+/** Opens a closed door for an otter; monsters striking it lose their target. An outer one is a way in while it stands open. */
 export function openDoor(g: Battle, tile: TileIndex): void {
   const door = g.map.base[String(tile)]?.door;
   if (!door || door.open || !setDoorOpen(g.map, g.ctx.derived.map, tile, true).ok) return;
   g.b.doors[String(tile)] = ticks(g.config, g.cfg.door.closeSeconds);
   edited(g);
   releasePlaces(g, tile);
+  if (g.b.raid && g.d.outer[tile] === 1 && opensWayIn(g, tile)) rollForHole(g, tile);
 }
 
 /** Open doors close a moment after the doorway is clear. */

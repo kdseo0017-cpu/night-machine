@@ -83,7 +83,8 @@ function pickStep(g: Battle, o: Otter): TileIndex {
 function pickShelter(g: Battle, o: Otter): TileIndex {
   const { d } = g;
   const others = claimed(g, o);
-  const holes = openHoles(g);
+  // A door that stands open for a moment is no reason to stay away from it.
+  const holes = openHoles(g).filter((t) => g.map.base[String(t)]?.wrecked);
   const xy = (t: TileIndex): [number, number] => [t % d.width, Math.floor(t / d.width)];
   const safety = (t: TileIndex): number => {
     if (holes.length === 0) return -towardRaid(g, t);
@@ -111,9 +112,8 @@ function fight(g: Battle, o: Otter): void {
   // Something was built where it was sent, or on the only way there. In a raid monsters may still clear the way.
   if (o.order >= 0 && (!otterFloor(g, o.order, 'ordered') || (!b.raid && route(g, o, [o.order], 'ordered') === null))) o.order = -1;
   if (goal < 0 && o.order >= 0) {
-    // Between raids an order is just a walk; during one the otter holds the tile.
-    if (b.raid || at(g, o) !== o.order) goal = o.order;
-    else o.order = -1;
+    // In combat gear it stays where it was sent (docs/design/work-goods-building.md, 13.5).
+    goal = o.order;
   }
   if (goal < 0 && b.raid) {
     if (o.post >= 0 && b.otters.some((x) => x !== o && x.order === o.post)) o.post = -1;
@@ -148,10 +148,11 @@ export function putDownLoad(g: Battle, o: Otter): void {
 /** An alarm, the lever, or a word to the crew: this otter drops everything and thinks again. Carrying a patient is finished first. */
 export function interrupt(g: Battle, o: Otter): void {
   const called = isCalled(g, o);
+  // A change of clothes that has begun is finished, unless the other clothes are wanted now (docs/design/work-goods-building.md, 13.7).
+  if (o.outfit === outfitFor(o, g.b.leverDown)) o.swapping = 0;
   if (o.care) {
     // Feeding is broken off by a call to fight; a release lets it go on.
     if (called && o.care.kind === 'feed') endCare(g, o);
-    o.swapping = 0;
     return;
   }
   // A release does not cut a meal short.
@@ -159,7 +160,6 @@ export function interrupt(g: Battle, o: Otter): void {
   leaveWork(g, o);
   leaveMeal(g, o);
   o.post = -1;
-  o.swapping = 0;
   if (o.asleep) wake(g, o, true);
   o.bed = -1;
   o.lookAt = g.tick;
