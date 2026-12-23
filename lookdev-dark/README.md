@@ -60,7 +60,9 @@ Times are seconds of the scene. Scenes 1, 3, 4 and 5 start over through a short 
 | **3b** `host` | From second 11.6 of standing many small cold eyes open all round and stay still for about two and a half seconds. Then they come in from every side, bodies under the sheet, and push the hem before them over the deck. The eyes shut |
 | 21.2 – 27 | The shape of the base stands under the sheet (1.3 s), sinks (3 s). One last slow gaze passes over the place |
 
-No blood, no jump scare. The host is a picture to judge the idea by, not a rule.
+**Chosen by the director (2026-12-23): 3a, the dark itself covers the base.** 3b stays in this folder only for comparison. The choice is about the picture of being swallowed; the leaning in `docs/DECISIONS.md` that standing still gets a cause later ("a host of monsters") is not settled by it.
+
+No blood, no jump scare.
 
 **4. Saved at the last moment** (`saved`, 14 s). Joins in at second 5 of standing. At second 12 (6.8 s of the scene) the engine catches: heart, headlights, then room after room from the inside out. The hem is thrown outward within two seconds, the home's light runs over the folds, the machine rolls. *How* the engine catches is left open: there is no restart in the first version of the game.
 
