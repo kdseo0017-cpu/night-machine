@@ -289,32 +289,32 @@ export interface Placed {
   h: number;
 }
 /**
- * The area of every tile of the deck, by `x + y * size`. A room is what walls and doors close in, and has one floor: if
+ * The area of every tile in the box around the deck, by `x + y * w`. A room is what walls and doors close in, and has one floor: if
  * its things stand for one area it is that area's, else (as in a small base that is all one room) the hall's.
  */
-export function areasOf(deck: { x: number; y: number; size: number }, open: (x: number, y: number) => boolean, things: readonly Placed[]): Area[] {
-  const { x: x0, y: y0, size } = deck;
-  const room = new Array<number>(size * size).fill(-1);
+export function areasOf(box: { x: number; y: number; w: number; h: number }, open: (x: number, y: number) => boolean, things: readonly Placed[]): Area[] {
+  const { x: x0, y: y0, w, h } = box;
+  const room = new Array<number>(w * h).fill(-1);
   const found: Set<Area>[] = [];
-  const inside = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < size && y < size && open(x0 + x, y0 + y);
+  const inside = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && open(x0 + x, y0 + y);
   for (let start = 0; start < room.length; start++) {
-    if (room[start] !== -1 || !inside(start % size, Math.floor(start / size))) continue;
+    if (room[start] !== -1 || !inside(start % w, Math.floor(start / w))) continue;
     const todo = [start];
     room[start] = found.length;
     for (let at = todo.pop(); at !== undefined; at = todo.pop()) {
-      const x = at % size;
-      const y = Math.floor(at / size);
+      const x = at % w;
+      const y = Math.floor(at / w);
       for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
-        if (!inside(nx, ny) || room[nx + ny * size] !== -1) continue;
-        room[nx + ny * size] = found.length;
-        todo.push(nx + ny * size);
+        if (!inside(nx, ny) || room[nx + ny * w] !== -1) continue;
+        room[nx + ny * w] = found.length;
+        todo.push(nx + ny * w);
       }
     }
     found.push(new Set());
   }
   for (const t of things) {
     const area = AREA_FLOOR[t.def];
-    if (area && inside(t.x - x0, t.y - y0)) found[room[t.x - x0 + (t.y - y0) * size] as number]?.add(area);
+    if (area && inside(t.x - x0, t.y - y0)) found[room[t.x - x0 + (t.y - y0) * w] as number]?.add(area);
   }
   return room.map((n) => (found[n]?.size === 1 ? ([...(found[n] as Set<Area>)][0] as Area) : 'hall'));
 }

@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
 import { rng } from '../noise';
 import { uploadRange } from './batch';
-import { LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from './lit';
+import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from './lit';
 
 export class Sprites {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
@@ -85,7 +85,7 @@ const READS = ['uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeAp
 export function puffMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'puffs',
-    uniforms: sharedUniforms(...READS, 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uEat', 'uEatBand', 'uEatCol'),
+    uniforms: sharedUniforms(...READS, 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull', 'uEat', 'uEatBand', 'uEatCol'),
     vertexShader: /* glsl */ `
       attribute vec4 iA; // centre, size
       attribute vec4 iB; // colour, opacity
@@ -119,17 +119,17 @@ export function puffMaterial(): THREE.ShaderMaterial {
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec4 uEat; uniform vec2 uEatBand; uniform vec3 uEatCol;
+      uniform float uEat; uniform vec2 uEatBand; uniform vec3 uEatCol;
       varying vec2 vUv; varying vec4 vCol; varying vec3 vLight; varying vec3 vFx; varying vec2 vAt;
       ${NOISE}
+      ${HULL_PARS}
       void main() {
         float d = length(vUv) * 2.0;
         float n = nmNoise(vUv * 3.1 + vFx.y * 17.0) * 0.6 + nmNoise(vUv * 7.3 - vFx.y * 9.0) * 0.4;
         float a = smoothstep(1.0, 0.2, d + (n - 0.5) * 0.7) * vCol.a;
-        vec2 q = abs(vAt - uEat.xy) - uEat.z;
         // what comes from outside stops at the base
-        a *= mix(1.0, smoothstep(-0.05, 0.4, max(q.x, q.y)), vFx.z);
-        float eaten = uEat.w * smoothstep(uEatBand.x, uEatBand.y, length(max(q, 0.0)));
+        a *= mix(1.0, smoothstep(-0.05, 0.4, nmBeside(vAt)), vFx.z);
+        float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(vAt));
         a *= 1.0 - 0.9 * eaten;
         if (a < 0.003) discard;
         vec3 smoke = mix(vCol.rgb * vLight, uEatCol, eaten) * a, fire = vCol.rgb * a * (0.6 + 0.8 * n);

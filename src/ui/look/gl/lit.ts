@@ -14,6 +14,8 @@ import { RELIEF_MAIN, RELIEF_PARS } from './relief';
 
 export const MAX_FLASH = 12;
 export const MAX_CONE = 6;
+/** Rectangles that make up the deck, for what must know where it ends (hull.ts). */
+export const MAX_HULL = 4;
 export const ZONES = 8;
 
 const v4s = (n: number): THREE.Vector4[] => Array.from({ length: n }, () => new THREE.Vector4());
@@ -59,8 +61,10 @@ export const shared = {
   uSkyIn: { value: 1 },
   /** How much of the rooms' light shows outside the hull (little under the sun). */
   uSpill: { value: 1 },
-  /** The dark era: middle and half size of the hull; how strongly the dark eats the light around it. */
-  uEat: { value: new THREE.Vector4(0, 0, 4.5, 0) },
+  /** The rectangles of the deck: middle, half sizes. Those that are not needed repeat the last one. */
+  uHull: { value: v4s(MAX_HULL) },
+  /** The dark era: how strongly the dark eats the light around the hull. */
+  uEat: { value: 0 },
   /** 0-1: how far the light of a lamp keeps the dark away from the ground it falls on. */
   uEatThrough: { value: 0 },
   /** Tiles from the hull at which the dark begins to eat the ground and the dust over it, and has eaten all of it. */
@@ -101,6 +105,23 @@ export type SharedName = keyof typeof shared;
 export function sharedUniforms(...names: SharedName[]): Record<string, THREE.IUniform> {
   return Object.fromEntries(names.map((n) => [n, shared[n]]));
 }
+
+/** GLSL of every shader that must know where the hull ends. */
+export const HULL_PARS = /* glsl */ `
+uniform vec4 uHull[${MAX_HULL}];
+// tiles to the hull, 0 on it
+float nmAway(vec2 p) {
+  float best = 1e9;
+  for (int i = 0; i < ${MAX_HULL}; i++) { vec2 q = max(abs(p - uHull[i].xy) - uHull[i].zw, 0.0); best = min(best, dot(q, q)); }
+  return sqrt(best);
+}
+// the same along the nearer axis only, and below 0 on the hull
+float nmBeside(vec2 p) {
+  float best = 1e9;
+  for (int i = 0; i < ${MAX_HULL}; i++) { vec2 q = abs(p - uHull[i].xy) - uHull[i].zw; best = min(best, max(q.x, q.y)); }
+  return best;
+}
+`;
 
 /** GLSL shared by every shader that reads the light arrays. */
 export const LIGHT_PARS = /* glsl */ `
@@ -220,7 +241,7 @@ uniform vec3 uHeart;
 uniform vec3 uHeartCol;
 uniform float uSkyIn;
 uniform float uSpill;
-uniform vec4 uEat;
+uniform float uEat;
 uniform float uEatThrough;
 uniform vec2 uEatBand;
 uniform vec3 uEatCol;
@@ -240,8 +261,9 @@ float nmOverWall() { return mix( 1.0, 0.07, smoothstep( 0.55, 0.9, vNmW.y ) ); }
 #else
 float nmOverWall() { return 1.0; }
 #endif
+${HULL_PARS}
 // 1 on the hull, 0 a quarter of a tile beside it
-float nmAboard() { return 1.0 - smoothstep( 0.02, 0.25, length( max( abs( vNmW.xz - uEat.xy ) - uEat.z, 0.0 ) ) ); }
+float nmAboard() { return 1.0 - smoothstep( 0.02, 0.25, nmAway( vNmW.xz ) ); }
 #if NM_GAZE == 1
 uniform int uGazeN;
 uniform vec4 uGazeA[4];
@@ -370,12 +392,12 @@ const FRAG_LIGHT = /* glsl */ `
 `;
 /** The dark eats colour and light a few tiles from the hull: what is left is matte graphite with a hint of shape. */
 const FRAG_EAT = /* glsl */ `
-if ( uEat.w > 0.0 ) {
-  vec2 nmQ = max( abs( vNmW.xz - uEat.xy ) - uEat.z, 0.0 );
+if ( uEat > 0.0 ) {
+  float nmQ = nmAway( vNmW.xz );
   #if NM_VMAT == 1
-    float nmK = uEat.w * smoothstep( 0.8, 4.6, length( nmQ ) );
+    float nmK = uEat * smoothstep( 0.8, 4.6, nmQ );
   #else
-    float nmK = uEat.w * smoothstep( uEatBand.x, uEatBand.y, length( nmQ ) );
+    float nmK = uEat * smoothstep( uEatBand.x, uEatBand.y, nmQ );
   #endif
   if ( uEatThrough > 0.0 ) {
     float nmLit = 0.0;

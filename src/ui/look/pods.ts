@@ -14,6 +14,7 @@ import { GROUND_Y, POD } from './dims';
 import { Batch } from './gl/batch';
 import { Mesher, paint, tone } from './gl/geo';
 import { materials } from './gl/materials';
+import type { Hull } from './hull';
 import { P } from './kit/parts';
 
 const _m = new THREE.Matrix4(), _base = new THREE.Matrix4(), _l = new THREE.Matrix4();
@@ -36,6 +37,9 @@ const SHOE = paint('#62676f', 0.5, 0.6), BAR = paint('#989fa8', 0.42, 0.65), BOL
  * out, the foot's size, and how far the hull rises when the feet have taken the weight.
  */
 export const JACK = { along: L - POD.end + 0.85, reach: 0.98, foot: 0.42, lift: 0.1 };
+
+/** Parts of the deck there is room for. */
+const MODULES = 4;
 
 function podBody(): THREE.BufferGeometry {
   const b = new Mesher(), h = TOP - BOTTOM;
@@ -116,9 +120,10 @@ interface Pod {
   z: number;
   front: number;
   side: number;
-  /** The corner of the hull it stands under. */
+  /** The corner of the hull it stands under, and whether a jack has room beside it. */
   cx: number;
   cz: number;
+  braced: boolean;
 }
 
 export class Pods {
@@ -134,25 +139,32 @@ export class Pods {
     const { solid, glow } = materials();
     this.geometries = [podBody(), podPlate(), jackGeo(), jackFoot(), jackLamp()];
     const [body, plate, jack, foot, lamp] = this.geometries as [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry];
-    this.body = new Batch(scene, 'podBody', body, solid, 8, { cast: true });
-    this.plate = new Batch(scene, 'podPlate', plate, solid, 128);
-    this.jack = new Batch(scene, 'jack', jack, solid, 8, { cast: true });
-    this.foot = new Batch(scene, 'jackFoot', foot, solid, 8, { cast: true });
-    this.lamp = new Batch(scene, 'jackLamp', lamp, glow, 8, { receive: false, order: 3 });
+    this.body = new Batch(scene, 'podBody', body, solid, 4 * MODULES, { cast: true });
+    this.plate = new Batch(scene, 'podPlate', plate, solid, 4 * MODULES * PLATES);
+    this.jack = new Batch(scene, 'jack', jack, solid, 4 * MODULES, { cast: true });
+    this.foot = new Batch(scene, 'jackFoot', foot, solid, 4 * MODULES, { cast: true });
+    this.lamp = new Batch(scene, 'jackLamp', lamp, glow, 4 * MODULES, { receive: false, order: 3 });
   }
 
-  layout(deck: { x: number; y: number; size: number }): void {
+  /** Four pods and four jacks for each part of the deck; what would stand under the next part is left out. */
+  layout(hull: Hull): void {
+    const { size, parts, has } = hull;
     this.pods = [];
-    for (const front of [1, -1]) for (const side of [-1, 1]) {
-      const cx = front > 0 ? deck.x + deck.size : deck.x;
-      const cz = side > 0 ? deck.y + deck.size : deck.y;
-      this.pods.push({ cx, cz, front, side, x: cx + front * (POD.end - POD.len / 2), z: cz + side * (POD.side - POD.wid / 2) });
+    for (const p of parts) for (const front of [1, -1]) for (const side of [-1, 1]) {
+      const cx = front > 0 ? p.x + size : p.x;
+      const cz = side > 0 ? p.y + size : p.y;
+      const [tx, tz] = [front > 0 ? cx - 1 : cx, side > 0 ? cz : cz - 1];
+      if (has(tx, tz)) continue;
+      // Where another part goes on, its own pod stands there: they leave each other room.
+      const end = has(tx + front, side > 0 ? cz - 1 : cz) || has(tx + front, tz) ? -0.06 : POD.end;
+      const braced = !has(Math.floor(cx - front * JACK.along), tz);
+      this.pods.push({ cx, cz, front, side, braced, x: cx + front * (end - POD.len / 2), z: cz + side * (POD.side - POD.wid / 2) });
     }
   }
 
   /** Where the feet of the jacks stand once they are out. */
   get feet(): { x: number; y: number }[] {
-    return this.pods.map((p) => ({ x: p.cx - p.front * JACK.along, y: p.cz + p.side * (JACK.reach - 0.2) }));
+    return this.pods.filter((p) => p.braced).map((p) => ({ x: p.cx - p.front * JACK.along, y: p.cz + p.side * (JACK.reach - 0.2) }));
   }
 
   /** `driven` = tiles; `anchor` = 0 folded away to 1 holding. */
@@ -184,6 +196,7 @@ export class Pods {
         }
         plate.put(_m.multiplyMatrices(_base, mat(_l, 0, y, z, 0, pitch)));
       }
+      if (!p.braced) continue;
       // The jack stands beside the hull's long side, just behind or before the pod.
       const jx = p.cx - p.front * JACK.along;
       const jz = p.cz + p.side * (JACK.reach * jackOut(anchor) - 0.2);

@@ -20,12 +20,13 @@ import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
 import { LookFx } from './fx';
 import { CardClock } from './gl/clock';
-import { shared } from './gl/lit';
+import { MAX_HULL, shared } from './gl/lit';
 import { dropMaterials, materials } from './gl/materials';
 import { Post } from './gl/post';
 import { makeRelief } from './gl/relief';
 import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
+import { hullOf, leaves, makeHull, rectsOf, type Hull } from './hull';
 import { kitOf } from './kit';
 import { HEART_EYE, LAMP_AT, PILLARS } from './kit/things';
 import { LightMaps } from './lightmap';
@@ -45,12 +46,6 @@ const EYE = 80;
 
 const { head: HEADS, keep: KEPT } = scheme.light;
 const head: LampDef = { ...HEADS.night, color: HEADS.night.color.clone() };
-
-/** How far it is from a place on the deck to its edge, that way. */
-function leaves(deck: { x: number; y: number; size: number }, x: number, y: number, dx: number, dy: number): number {
-  const along = (at: number, from: number, d: number): number => (Math.abs(d) < 1e-6 ? Infinity : ((d > 0 ? from + deck.size : from) - at) / d);
-  return Math.max(0, Math.min(along(x, deck.x, dx), along(y, deck.y, dy)));
-}
 
 export class LookPainter implements Painter {
   readonly kind = 'look';
@@ -182,7 +177,6 @@ export class LookPainter implements Painter {
     const half = { x: this.half.x, y: this.half.y / look.flat };
     const view = { x0: look.x - half.x, x1: look.x + half.x, y0: look.y - half.y - 0.5, y1: look.y + half.y + 0.5 };
     const now = show.now;
-    const wide = deck.size / 2;
 
     // Light: asked for by everything that shines, then written down.
     const { rig, deck: base } = this;
@@ -216,7 +210,7 @@ export class LookPainter implements Painter {
     (base.chan[HEAD] as THREE.Vector3).setScalar(this.headLevel);
     (base.chan[TAIL] as THREE.Vector3).setScalar(board.b.travel.phase === 'moving' ? 1 : 0.12);
 
-    shared.uEat.value.set(deck.x + wide, deck.y + wide, wide, show.gloom);
+    shared.uEat.value = show.gloom;
     shared.uEatThrough.value = HEADS.through;
     shared.uEatBand.value.set(...scheme.light.eat);
     shared.uEatCol.value.setFromColor(GRAPHITE.deep);
@@ -228,7 +222,7 @@ export class LookPainter implements Painter {
     shared.uKeepCol.value.set(KEPT.color.r * keep, KEPT.color.g * keep, KEPT.color.b * keep, KEPT.floor);
     const edge = lerp(SHARD.edgeNight, SHARD.edgeDay, day);
     shared.uShard.value.set(lerp(SHARD.night, SHARD.day, day), SHARD.edge.r * edge, SHARD.edge.g * edge, SHARD.edge.b * edge);
-    this.gaze.update(dt, show.gloom > 0.9, this.pace(board, session.speed, dt), deck, this.calm);
+    this.gaze.update(dt, show.gloom > 0.9, this.pace(board, session.speed, dt), this.hull.box, this.calm);
 
     this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, cooled, calm: this.calm, dying: this.fx.dying, lamps: this.lamps });
     base.current(show.scene, (tile) => {
@@ -274,14 +268,15 @@ export class LookPainter implements Painter {
 
   private home = 1;
   private anchor = 1;
+  private hull: Hull = makeHull(1, [{ x: 0, y: 0, closed: true }]);
 
   private rebuild(board: Board): void {
     const { b, d, map, cfg, config } = board;
-    const { deck } = b;
+    const hull = (this.hull = hullOf(board));
     this.mapRev = d.mapRev;
     this.objectsRev = d.objectsRev;
     const wall = (x: number, y: number): 'wall' | 'door' | 'wreck' | null => {
-      if (x < deck.x || y < deck.y || x >= deck.x + deck.size || y >= deck.y + deck.size) return null;
+      if (!hull.has(x, y)) return null;
       const base = map.base[String(y * d.width + x)];
       if (!base) return null;
       return base.wrecked ? 'wreck' : config.buildings[base.def]?.door === true ? 'door' : 'wall';
@@ -291,14 +286,14 @@ export class LookPainter implements Painter {
       const def = objectDef(cfg, o);
       return { def: o.def, x: o.tile % d.width, y: Math.floor(o.tile / d.width), w: o.turned ? def.h : def.w, h: o.turned ? def.w : def.h };
     });
-    this.deck.build({ deck, wall, scene: this.show.scene, things });
+    this.deck.build({ hull, wall, scene: this.show.scene, things });
     // Light is stopped by what stands, an open door included: the leaf slides, the room stays its own.
     const blocks = new Uint8Array(d.width * d.height);
     for (const key of Object.keys(map.base)) if (map.base[key]?.wrecked === false) blocks[Number(key)] = 1;
     const heart = b.objects.find((o) => !objectDef(cfg, o).movable);
     const at = this.show.scene.heart;
     this.maps.bake({
-      deck,
+      hull,
       grid: { width: d.width, height: d.height, blocks },
       structure: (x, y) => {
         const w = wall(x, y);
@@ -308,8 +303,13 @@ export class LookPainter implements Painter {
       heart: at,
       pillars: heart ? [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: at.x + sx * PILLARS.at, z: at.y + sz * PILLARS.at, half: PILLARS.half }))) : [],
     });
-    this.pods.layout(deck);
+    this.pods.layout(hull);
     this.ruts.layout(this.pods.pods);
+    const rects = rectsOf(hull, MAX_HULL);
+    shared.uHull.value.forEach((v, i) => {
+      const r = rects[Math.min(i, rects.length - 1)];
+      if (r) v.set(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2);
+    });
   }
 
   private aim([dx, dy]: readonly [number, number]): void {
@@ -370,8 +370,8 @@ export class LookPainter implements Painter {
       const { search } = LAMPS;
       const toward = v.aim ? Math.atan2(v.aim.y - cy, v.aim.x - cx) : v.angle;
       const far = v.aim ? Math.min(search.range, Math.max(SWING.near, Math.hypot(v.aim.x - cx, v.aim.y - cy))) : SWING.idle;
-      // On the hull there is light already: at full strength the lamp would only burn out what lies there.
-      const aboard = v.aim && v.aim.x > b.deck.x && v.aim.y > b.deck.y && v.aim.x < b.deck.x + b.deck.size && v.aim.y < b.deck.y + b.deck.size;
+      // In the rooms there is light already: at full strength the lamp would only burn out what lies there.
+      const aboard = v.aim && this.hull.inside(Math.floor(v.aim.x), Math.floor(v.aim.y));
       // Without a target it is off: light lies only where a gun aims.
       const bright = aboard ? SWING.aboard : v.aim ? 1 : 0;
       if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright, power: 1, out: aboard ? 0 : 1 }));
@@ -383,7 +383,7 @@ export class LookPainter implements Painter {
       lamp.out += ((aboard ? 0 : 1) - lamp.out) * ease;
       const aim = { x: cx + Math.cos(lamp.angle) * lamp.reach, y: cy + Math.sin(lamp.angle) * lamp.reach };
       // The lamp sits beside the barrel; its light starts beyond the hull, so that it never lies on the walls.
-      const out = Math.min(SWING.out, leaves(b.deck, cx, cy, Math.cos(lamp.angle), Math.sin(lamp.angle))) * lamp.out;
+      const out = Math.min(SWING.out, leaves(this.hull, (p) => p.closed, cx, cy, Math.cos(lamp.angle), Math.sin(lamp.angle))) * lamp.out;
       const x = cx + ca * LAMP_AT.ahead * (1 - lamp.out) + Math.cos(lamp.angle) * out + sa * LAMP_AT.left;
       const y = cy + sa * LAMP_AT.ahead * (1 - lamp.out) + Math.sin(lamp.angle) * out - ca * LAMP_AT.left;
       rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
@@ -401,9 +401,8 @@ export class LookPainter implements Painter {
     if (this.headLevel <= 0.01) return;
     head.color.copy(HEADS.night.color).lerp(HEADS.dark.color, gloom);
     for (const k of ['intensity', 'angle', 'penumbra', 'range'] as const) head[k] = lerp(HEADS.night[k], HEADS.dark[k], gloom);
-    const mid = b.deck.y + b.deck.size / 2;
     this.deck.headlamps.forEach((l, i) => {
-      this.rig.cone(-1 - i, l.x, HEADS.aim.up, l.z, l.x + HEADS.aim.ahead, GROUND_Y, l.z + Math.sign(l.z - mid) * HEADS.aim.out, head, this.headLevel, 0.5);
+      this.rig.cone(-1 - i, l.x, HEADS.aim.up, l.z, l.x + HEADS.aim.ahead, GROUND_Y, l.z + l.side * HEADS.aim.out, head, this.headLevel, 0.5);
     });
   }
 

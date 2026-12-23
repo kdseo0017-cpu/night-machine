@@ -6,13 +6,14 @@
 import * as THREE from 'three';
 import type { LeverScene } from '../lamps';
 import { GROUND_Y, POD, WALL_H } from './dims';
-import { glow, Mesher, paint, tone, type Paint } from './gl/geo';
+import { glow, Mesher, paint, tone, type Paint, type Vec3 } from './gl/geo';
 import { sharedUniforms, ZONES } from './gl/lit';
 import { materials } from './gl/materials';
+import { bare, SIDES, type Hull, type Part } from './hull';
 import { P } from './kit/parts';
 import type { Strip } from './lightmap';
 import { hash2 } from './noise';
-import { areasOf, dye, floorOf, scheme, type Placed } from './scheme';
+import { areasOf, dye, floorOf, scheme, type Area, type Placed } from './scheme';
 
 /** Glowing parts: the first channels are the light zones. */
 export const HEAD = ZONES;
@@ -25,8 +26,15 @@ const COPPER = paint('#33251c', 0.6, 0.3);
 const WHITE = glow('#ffffff', 1);
 const LAMP_OFF = paint('#8c8a84', 0.35);
 
+/** A cargo deck; what is left of a wall that was torn off; the ends of its cables. */
+const BARE = paint('#6d7178', 0.5, 0.35);
+const TORN = paint('#8d9197', 0.6, 0.2);
+const WIRE = paint('#d08a4a', 0.4, 0.6);
+/** Tiles from a corner to where a bumper begins. */
+const BUMPER = POD.wid - POD.side + 0.06;
+
 export interface DeckPlan {
-  deck: { x: number; y: number; size: number };
+  hull: Hull;
   /** A wall that stands, or a door: strips hang on walls only. */
   wall: (x: number, y: number) => 'wall' | 'door' | 'wreck' | null;
   scene: LeverScene;
@@ -98,7 +106,8 @@ class Glows {
 export class Deck {
   /** One light per channel. */
   readonly chan = Array.from({ length: CHANNELS }, () => new THREE.Vector3());
-  readonly headlamps: { x: number; z: number }[] = [];
+  /** `side` = -1 or 1: which of the two it is. */
+  readonly headlamps: { x: number; z: number; side: number }[] = [];
   readonly exhausts: { x: number; z: number }[] = [];
   strips: Strip[] = [];
   private readonly filled = new Float32Array(LINES);
@@ -125,26 +134,24 @@ export class Deck {
 
   build(plan: DeckPlan): void {
     this.clear();
-    const { deck } = plan;
+    const { hull, wall } = plan;
+    const { box } = hull;
     const floor = new Mesher();
     const solids = new Mesher();
     const glows = new Glows();
-    const areas = areasOf(deck, (x, y) => plan.wall(x, y) === null, plan.things);
-    for (let y = 0; y < deck.size; y++) {
-      for (let x = 0; x < deck.size; x++) {
-        const at = plan.wall(deck.x + x, deck.y + y);
-        if (at === 'wall') continue;
-        const p: Paint = paint(floorOf(areas[x + y * deck.size] ?? 'hall')[hash2(x, y, 1) < 0.5 ? 0 : 1] as string, 0.5, 0.15);
-        const px = deck.x + x + 0.5;
-        const pz = deck.y + y + 0.5;
-        floor.box(px, -0.03, pz, 0.97, 0.06, 0.97, tone(p, 0.97 + hash2(x, y, 3) * 0.06));
-        // A few plates carry a hatch or rivets, so that the floor is not one even grid.
-        const kind = hash2(x, y, 7);
-        if (kind < 0.12) floor.box(px, 0.002, pz, 0.56, 0.006, 0.56, tone(p, 0.86), { bevel: 0 });
-        else if (kind < 0.4) for (const [a, b] of [[-1, -1], [1, 1]] as const) floor.box(px + a * 0.38, 0.003, pz + b * 0.38, 0.05, 0.008, 0.05, tone(p, 0.72), { bevel: 0 });
+    const areas = areasOf(box, (x, y) => hull.has(x, y) && wall(x, y) === null, plan.things);
+    for (let y = 0; y < box.h; y++) {
+      for (let x = 0; x < box.w; x++) {
+        const [tx, ty] = [box.x + x, box.y + y];
+        if (!hull.has(tx, ty) || wall(tx, ty) === 'wall') continue;
+        if (hull.inside(tx, ty)) this.floorPlate(floor, tx, ty, x, y, areas[x + y * box.w] ?? 'hall');
+        else this.barePlate(floor, tx, ty, hull);
       }
     }
-    this.hull(plan, solids, glows);
+    for (const p of hull.parts) this.under(hull, p, solids);
+    this.joints(plan, solids);
+    this.ends(hull, solids, glows);
+    this.torn(plan, solids);
     this.layStrips(plan, solids, glows);
     this.layLines(plan, solids);
     this.mesh(floor, materials().solid, 'floor', false);
@@ -155,20 +162,106 @@ export class Deck {
     g.renderOrder = 3;
   }
 
-  /** The machine drives toward +x: the front is on the right. */
-  private hull({ deck }: DeckPlan, S: Mesher, G: Glows): void {
-    const x1 = deck.x + deck.size;
-    const cz = deck.y + deck.size / 2;
-    const cx = deck.x + deck.size / 2;
-    S.box(cx, (GROUND_Y - 0.05) / 2 - 0.03, cz, deck.size + 0.02, -GROUND_Y - 0.06, deck.size + 0.02, P.hull, { bevel: 0 });
-    // Bumpers along the front and the rear, between the track pods.
-    const long = deck.size - 2 * (POD.wid - POD.side + 0.06);
-    S.box(x1 + 0.15, -0.05, cz, 0.3, 0.24, long, P.steelD);
-    S.box(deck.x - 0.15, -0.05, cz, 0.3, 0.24, long, P.steelD);
-    for (const s of [-1, 1]) S.box(cx, -0.06, cz + s * (deck.size / 2 + 0.05), deck.size - 2 * POD.len + 0.9, 0.16, 0.14, P.steelD);
+  /** The floor of a room; `x`, `y` = the tile's place in the box, by which its little differences are drawn. */
+  private floorPlate(floor: Mesher, tx: number, ty: number, x: number, y: number, area: Area): void {
+    const p: Paint = paint(floorOf(area)[hash2(x, y, 1) < 0.5 ? 0 : 1], 0.5, 0.15);
+    const px = tx + 0.5;
+    const pz = ty + 0.5;
+    floor.box(px, -0.03, pz, 0.97, 0.06, 0.97, tone(p, 0.97 + hash2(x, y, 3) * 0.06));
+    // A few plates carry a hatch or rivets, so that the floor is not one even grid.
+    const kind = hash2(x, y, 7);
+    if (kind < 0.12) floor.box(px, 0.002, pz, 0.56, 0.006, 0.56, tone(p, 0.86), { bevel: 0 });
+    else if (kind < 0.4) for (const [a, b] of [[-1, -1], [1, 1]] as const) floor.box(px + a * 0.38, 0.003, pz + b * 0.38, 0.05, 0.008, 0.05, tone(p, 0.72), { bevel: 0 });
+  }
+
+  /** A part without walls is a cargo deck: large steel plates of three tiles, bars against slipping, eyes to tie the load to, a low lip round it. */
+  private barePlate(floor: Mesher, tx: number, ty: number, { parts, size, has }: Hull): void {
+    const p = parts.find((q) => tx >= q.x && ty >= q.y && tx < q.x + size && ty < q.y + size);
+    if (!p) return;
+    const x = tx - p.x;
+    const y = ty - p.y;
+    const px = tx + 0.5;
+    const pz = ty + 0.5;
+    const plate = tone(BARE, 0.94 + hash2(Math.floor(x / 3), Math.floor(y / 3), 5) * 0.12);
+    // The gap between two plates is wide, the line between two tiles of one plate only a hair.
+    const gap = (i: number): [number, number] => [i % 3 === 0 ? 0.03 : 0.004, i % 3 === 2 ? 0.03 : 0.004];
+    const [l, r] = gap(x);
+    const [t, b] = gap(y);
+    floor.box(px + (l - r) / 2, -0.03, pz + (t - b) / 2, 1 - l - r, 0.06, 1 - t - b, plate, { bevel: 0.012 });
+    for (const [a, c] of [[-0.25, -0.25], [0.25, 0.25], [0.25, -0.25], [-0.25, 0.25]] as const) {
+      floor.at(px + a, 0.004, pz + c, a * c > 0 ? Math.PI / 4 : -Math.PI / 4, () => floor.box(0, 0, 0, 0.2, 0.01, 0.035, tone(plate, 1.16), { bevel: 0 }));
+    }
+    if (x % 3 === 1 && y % 3 === 1) {
+      floor.cyl(px, 0.004, pz, 0.12, 0.012, 10, tone(BARE, 0.45), { bevel: 0 });
+      floor.box(px, 0.016, pz, 0.2, 0.024, 0.045, P.steelL, { bevel: 0.008 });
+    }
+    for (const [dx, dy] of SIDES) {
+      if (has(tx + dx, ty + dy)) continue;
+      floor.box(px + dx * 0.46, 0.03, pz + dy * 0.46, dx === 0 ? 1 : 0.08, 0.08, dy === 0 ? 1 : 0.08, tone(BARE, 0.6), { bevel: 0.015 });
+    }
+  }
+
+  /** The body under one part, its bumpers at the front and the rear between the track pods, and the skirts along its sides. */
+  private under(hull: Hull, p: Part, S: Mesher): void {
+    const { size, has } = hull;
+    const cx = p.x + size / 2;
+    const cz = p.y + size / 2;
+    S.box(cx, (GROUND_Y - 0.05) / 2 - 0.03, cz, size + 0.02, -GROUND_Y - 0.06, size + 0.02, P.hull, { bevel: 0 });
+    for (const side of SIDES) {
+      const [dx, dy] = side;
+      for (const { from, to } of bare(hull, p, side)) {
+        if (dx !== 0) {
+          // Where a pod stands under the corner the bumper stops before it.
+          const x = dx > 0 ? p.x + size - 1 : p.x;
+          const a = from === 0 && !has(x, p.y - 1) ? BUMPER : from;
+          const b = to === size && !has(x, p.y + size) ? size - BUMPER : to;
+          if (b > a) S.box(cx + dx * (size / 2 + 0.15), -0.05, p.y + (a + b) / 2, 0.3, 0.24, b - a, P.steelD);
+        } else {
+          const a = Math.max(from, POD.len - 0.45);
+          const b = Math.min(to, size - POD.len + 0.45);
+          if (b > a) S.box(p.x + (a + b) / 2, -0.06, cz + dy * (size / 2 + 0.05), b - a, 0.16, 0.14, P.steelD);
+        }
+      }
+    }
+  }
+
+  /** Where two parts are joined: a dark seam with a clamp over it every third tile. */
+  private joints({ hull, wall }: DeckPlan, S: Mesher): void {
+    const { parts, size, has } = hull;
+    const owner = (x: number, y: number): number => parts.findIndex((p) => x >= p.x && y >= p.y && x < p.x + size && y < p.y + size);
+    parts.forEach((p, n) => {
+      for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
+        for (const at of [0, size]) {
+          for (let i = 0; i < size; i++) {
+            const x = dx ? p.x + at : p.x + i;
+            const y = dy ? p.y + at : p.y + i;
+            const other = owner(x - (at ? 0 : dx), y - (at ? 0 : dy));
+            if (other <= n || !has(x, y) || !has(x - dx, y - dy)) continue;
+            const [cx, cz] = [dx ? x : x + 0.5, dy ? y : y + 0.5];
+            S.box(cx, -0.012, cz, dx ? 0.13 : 1, 0.04, dy ? 0.13 : 1, P.black, { bevel: 0 });
+            if (i % 3 !== 1 || wall(x, y) === 'wall' || wall(x - dx, y - dy) === 'wall') continue;
+            S.box(cx, 0.012, cz, dx ? 0.42 : 0.24, 0.04, dy ? 0.42 : 0.24, P.steel, { bevel: 0.012 });
+            for (const s of [-1, 1]) S.cyl(cx + dx * s * 0.14, 0.035, cz + dy * s * 0.14, 0.035, 0.02, 6, P.steelL, { bevel: 0 });
+          }
+        }
+      }
+    });
+  }
+
+  /** The machine drives toward +x: the lamps are on what is foremost, the exhausts on what is last. */
+  private ends(hull: Hull, S: Mesher, G: Glows): void {
+    const { box, parts, size } = hull;
+    const last = (x: number): { from: number; to: number } => {
+      const on = parts.filter((p) => p.x === x);
+      return { from: Math.min(...on.map((p) => p.y)), to: Math.max(...on.map((p) => p.y)) + size };
+    };
     this.headlamps.length = this.exhausts.length = 0;
-    for (const k of [-0.33, 0.33]) {
-      const z = cz + k * deck.size;
+    const front = last(box.x + box.w - size);
+    const x1 = box.x + box.w;
+    for (const k of [-1, 1]) {
+      // Out at the corners, beside whatever hangs on the bow.
+      const z = (front.from + front.to) / 2 + k * ((front.to - front.from) / 2 - 1.05);
+      if (!hull.inside(x1 - 1, Math.floor(z))) S.box(x1 + 0.12, 0.2, z, 0.2, 0.44, 0.24, P.steelD);
       S.box(x1 + 0.2, 0.62, z, 0.4, 0.42, 0.56, P.yellow);
       S.box(x1 + 0.2, 0.86, z, 0.46, 0.07, 0.64, P.steelD);
       const lens = (m: Mesher): void => {
@@ -177,17 +270,71 @@ export class Deck {
       };
       S.box(x1 + 0.41, 0.62, z, 0.03, 0.23, 0.37, P.glass);
       G.add(HEAD, lens);
-      this.headlamps.push({ x: x1 + 0.45, z });
+      this.headlamps.push({ x: x1 + 0.45, z, side: k });
     }
+    const rear = last(box.x);
     for (const k of [-0.2, 0.2]) {
-      const z = cz + k * deck.size;
-      const x = deck.x - 0.24;
+      const z = (rear.from + rear.to) / 2 + k * size;
+      const x = box.x - 0.24;
       S.cyl(x, 0.55, z, 0.17, 1.4, 12, P.iron, { top: P.black });
       S.cyl(x, 1.2, z, 0.2, 0.1, 12, P.orange, { cap: false });
-      S.box(deck.x - 0.12, 0.32, z, 0.24, 0.54, 0.48, P.steelD);
-      S.box(deck.x - 0.04, 0.56, z + 0.42, 0.08, 0.05, 0.2, P.glass);
-      G.add(TAIL, (m) => m.box(deck.x - 0.05, 0.57, z + 0.42, 0.09, 0.05, 0.2, glow('#ff3a20', 3.5)));
+      S.box(box.x - 0.12, 0.32, z, 0.24, 0.54, 0.48, P.steelD);
+      S.box(box.x - 0.04, 0.56, z + 0.42, 0.08, 0.05, 0.2, P.glass);
+      G.add(TAIL, (m) => m.box(box.x - 0.05, 0.57, z + 0.42, 0.09, 0.05, 0.2, glow('#ff3a20', 3.5)));
       this.exhausts.push({ x, z });
+    }
+  }
+
+  /**
+   * Where the rim of the closed part has neither a wall nor the wreck of one, a piece of the machine was torn off: stumps
+   * of the wall, plates bent outward and the ends of cables lie along that edge until a wall stands there.
+   */
+  private torn({ hull, wall }: DeckPlan, S: Mesher): void {
+    const { box, inside } = hull;
+    for (let y = box.y; y < box.y + box.h; y++) {
+      for (let x = box.x; x < box.x + box.w; x++) {
+        if (!inside(x, y) || wall(x, y) !== null) continue;
+        for (const [dx, dy] of SIDES) {
+          if (inside(x + dx, y + dy)) continue;
+          // Its own frame: z runs out over the edge, x along it.
+          const r = (n: number): number => hash2(x * 4 + dx, y * 4 + dy, 200 + n);
+          S.at(x + 0.5 + dx * 0.5, 0, y + 0.5 + dy * 0.5, Math.atan2(dx, dy), () => {
+            // What is left of the wall's foot: a ragged row of stumps, higher here and there.
+            for (let i = 0; i < 3; i++) {
+              if (r(i) < 0.2) continue;
+              const high = 0.07 + 0.2 * r(i + 3) ** 2;
+              const u = -0.34 + i * 0.33 + (r(i + 6) - 0.5) * 0.08;
+              S.at(u, high / 2, -0.16 - 0.12 * r(i + 9), (r(i + 12) - 0.5) * 0.5, () => S.box(0, 0, 0, 0.2 + 0.12 * r(i + 15), high, 0.2, tone(TORN, 0.8 + 0.3 * r(i + 18)), { bevel: 0.015 }), (r(i + 21) - 0.3) * 0.5);
+            }
+            // Plates of the floor, bent up or down over the edge, each with a torn end.
+            for (let i = 0; i < 2; i++) {
+              const u = -0.26 + i * 0.5 + (r(i + 24) - 0.5) * 0.14;
+              const wide = 0.15 + 0.1 * r(i + 26);
+              const long = 0.2 + 0.26 * r(i + 28);
+              const up = 0.35 + 0.75 * r(i + 30);
+              S.at(u, 0.01, -0.02, (r(i + 32) - 0.5) * 0.6, () => {
+                const p = tone(P.steelL, 0.62 + 0.3 * r(i + 34));
+                const [a, b, c] = [r(i + 36), r(i + 38), r(i + 40)].map((v) => long * (0.55 + 0.6 * v)) as [number, number, number];
+                const top: Vec3[] = [[-wide, 0, 0], [-wide * 0.9, 0, a], [-wide * 0.25, 0, b * 0.7], [wide * 0.3, 0, c * 1.15], [wide, 0, a * 0.6], [wide, 0, 0]];
+                S.fan(top, p);
+                S.fan([...top].reverse(), tone(p, 0.45));
+              }, -up * 0.6);
+            }
+            // Cables: dark, with a bright copper end.
+            if (r(42) < 0.62) {
+              let [u, v, turn] = [(r(43) - 0.5) * 0.7, -0.1, (r(44) - 0.5) * 1.1];
+              const bits = 3 + Math.floor(3 * r(45));
+              for (let i = 0; i < bits; i++) {
+                const long = 0.17;
+                const [nu, nv] = [u + Math.sin(turn) * long, v + Math.cos(turn) * long];
+                S.at((u + nu) / 2, 0.045, (v + nv) / 2, turn, () => S.cyl(0, 0, 0, i === bits - 1 ? 0.018 : 0.034, long + 0.02, 6, i === bits - 1 ? WIRE : P.black, { axis: 'z', bevel: 0 }));
+                [u, v] = [nu, nv];
+                turn += (r(46 + i) - 0.5) * 1.5;
+              }
+            }
+          });
+        }
+      }
     }
   }
 
@@ -195,7 +342,7 @@ export class Deck {
    * Room light: a slim strip built into the top inner edge of the walls. No bulbs and no fixtures: the light of a room
    * is part of its walls. Each tile-long piece belongs to the zone of the lamp of the lever scene that is nearest.
    */
-  private layStrips({ deck, wall, scene }: DeckPlan, S: Mesher, G: Glows): void {
+  private layStrips({ hull: { box, has }, wall, scene }: DeckPlan, S: Mesher, G: Glows): void {
     this.strips = [];
     const lamps = scene.lamps;
     const zoneOf = (x: number, z: number): number => {
@@ -210,9 +357,9 @@ export class Deck {
       });
       return Math.min(ZONES - 1, Math.floor((best / Math.max(1, lamps.length)) * ZONES));
     };
-    for (let y = deck.y; y < deck.y + deck.size; y++) {
-      for (let x = deck.x; x < deck.x + deck.size; x++) {
-        if (wall(x, y) !== null) continue;
+    for (let y = box.y; y < box.y + box.h; y++) {
+      for (let x = box.x; x < box.x + box.w; x++) {
+        if (!has(x, y) || wall(x, y) !== null) continue;
         for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
           if (wall(x + dx, y + dy) !== 'wall') continue;
           const ex = x + 0.5 + dx * 0.45;

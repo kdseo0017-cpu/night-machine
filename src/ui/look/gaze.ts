@@ -41,8 +41,8 @@ export class Gaze {
   private wait = 0;
   private seeds = 1;
 
-  /** `dt` = seconds of the picture's time; `deck` = the hull. */
-  update(dt: number, on: boolean, pace: Pace, deck: { x: number; y: number; size: number }, calm: boolean): void {
+  /** `dt` = seconds of the picture's time; `box` = around the hull. */
+  update(dt: number, on: boolean, pace: Pace, box: { x: number; y: number; w: number; h: number }, calm: boolean): void {
     if (!on) {
       this.sheens = [];
       this.wait = 0.5;
@@ -52,7 +52,9 @@ export class Gaze {
         this.wait = 0;
         const seed = this.seeds++;
         // Never twice from the same side.
-        this.sheens.push({ age: 0, life: lerp(1.5, 2.6, Math.max(pace.speed, pace.left)), seed, angle: seed * 2.399 + hash2(seed, 2, 91), away: deck.size / 2 + distance(pace, hash2(seed, 3, 91)) });
+        const angle = seed * 2.399 + hash2(seed, 2, 91);
+        const edge = 1 / Math.hypot((2 * Math.cos(angle)) / box.w, (2 * Math.sin(angle)) / box.h);
+        this.sheens.push({ age: 0, life: lerp(1.5, 2.6, Math.max(pace.speed, pace.left)), seed, angle, away: edge + distance(pace, hash2(seed, 3, 91)) });
         if (this.sheens.length > 4) this.sheens.shift();
       }
     }
@@ -64,8 +66,8 @@ export class Gaze {
       const way = hash2(s.seed, 4, 91) < 0.5 ? 1 : -1;
       // The middle of its circle lies behind the hull: it bends round the machine, but less than a ring would.
       const back = 5 + 9 * hash2(s.seed, 5, 91);
-      const cx = deck.x + deck.size / 2 - Math.cos(s.angle) * back;
-      const cy = deck.y + deck.size / 2 - Math.sin(s.angle) * back;
+      const cx = box.x + box.w / 2 - Math.cos(s.angle) * back;
+      const cy = box.y + box.h / 2 - Math.sin(s.angle) * back;
       (shared.uGazeA.value[i] as THREE.Vector4).set(cx, cy, back + s.away - 2.2 * k, 0.4);
       (shared.uGazeB.value[i] as THREE.Vector4).set(s.angle + way * lerp(-0.42, 0.42, k), 0.62, GAZE.strength * (calm ? 0.5 : 1) * smoothstep(0, 0.25, k) * (1 - smoothstep(0.55, 1, k)), 0.9 * way);
     });

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { TILT } from '../dims';
 import { smoothstep } from '../noise';
 import { moment, type At, type Bake, type Moment } from './baked';
-import { LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from './lit';
+import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from './lit';
 import { CLOUD_FRAME } from './post';
 
 const A = (TILT * Math.PI) / 180;
@@ -68,8 +68,9 @@ const FRAG = /* glsl */ `
   uniform float uAspect; uniform vec2 uScale; // tiles per tile of the bake, -1 = mirrored
   uniform float uToe; uniform vec4 uMix; // share of the second moment, seconds between the two, fire gain, heat shift
   uniform vec3 uOrigin; uniform vec3 uSoot; uniform vec3 uPale; uniform float uFade; uniform float uInner; uniform float uAfter; uniform float uOutside;
-  uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform int uOwn; uniform vec4 uEat;
+  uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform int uOwn;
   uniform sampler2D tUnder; uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform vec3 uCamPos; uniform vec3 uCamFwd;
+  ${HULL_PARS}
   ${LIGHT_PARS}
   ${SIDES}
   ${HEAT}
@@ -120,8 +121,7 @@ const FRAG = /* glsl */ `
     // the smoke lit from within: what the soot let through
     c += nmHeat(clamp(heat * 0.92 + uMix.w, 0.3, 0.8)) * mix(h0.y, h1.y, f) * uInner * uMix.z * al * (0.25 + 1.5 * B.y / max(alpha, 0.05));
     // nothing from outside hangs over the base
-    vec2 q = abs(P.xz - uEat.xy) - uEat.z;
-    float k = seen * uFade * mix(1.0, smoothstep(-0.05, 0.3, max(q.x, q.y)), uOutside);
+    float k = seen * uFade * mix(1.0, smoothstep(-0.05, 0.3, nmBeside(P.xz)), uOutside);
     // red eyes glow through it
     vec3 behind = texture2D(tUnder, su).rgb;
     k *= 1.0 - ${BLAST_EYES} * smoothstep(0.25, 1.0, behind.r) * smoothstep(0.45, 0.2, behind.g / max(behind.r, 1e-3));
@@ -156,7 +156,7 @@ export class Cloud {
   constructor(scene: THREE.Scene, order: number, private readonly bake: Bake, kind?: Cloud) {
     const own = <T>(value: T): { value: T } => ({ value });
     this.U = {
-      ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uEat'),
+      ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull'),
       ...CLOUD_FRAME,
       tA: own(bake.stacks.a), tB: own(bake.stacks.b), tAux: own(bake.stacks.aux), tHeat: own(bake.stacks.heat),
       uAspect: own(bake.aspect), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),

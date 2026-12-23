@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import { castRay, type Grid } from '../rays';
 import { shared, ZONES } from './gl/lit';
+import { SIDES, type Hull } from './hull';
+import { smoothstep } from './noise';
 import { HEART } from './tiers';
 
 export const MARGIN = 5;
@@ -33,7 +35,7 @@ export interface Strip {
 }
 
 export interface LightPlan {
-  deck: { x: number; y: number; size: number };
+  hull: Hull;
   /** Stops light: walls that stand, shut or open doors. */
   grid: Grid;
   /** A wall or a door stands here, or its wreck lies here. */
@@ -44,8 +46,50 @@ export interface LightPlan {
   pillars: readonly { x: number; z: number; half: number }[];
 }
 
-function texture(data: Uint8Array, n: number): THREE.DataTexture {
-  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
+/**
+ * How much of a room a tile of the deck is, by the share of the ways out of it that end at a wall: none below the first
+ * number, a whole room from the second one on. A bare deck lies under the sky and has no room light of its own; the
+ * little it keeps of its neighbours' (`bare`) shows by night where the deck ends and what lies on it.
+ * [Claude, for testing]
+ */
+const ROOM = { rays: 24, from: 0.5, to: 0.78, bare: 0.14, faint: 0.02 };
+
+/** 0-1 for every tile of the box around the deck, row by row; what stands there takes the most of its neighbours. */
+export function rooms({ hull, grid, structure }: Pick<LightPlan, 'hull' | 'grid' | 'structure'>): Float32Array {
+  const { box, has } = hull;
+  const out = new Float32Array(box.w * box.h);
+  const far = box.w + box.h;
+  const stands = (x: number, y: number): boolean => structure(x, y) === 'stands';
+  const each = (visit: (x: number, y: number, i: number) => void): void => {
+    for (let i = 0; i < out.length; i++) {
+      const x = box.x + (i % box.w);
+      const y = box.y + Math.floor(i / box.w);
+      if (has(x, y)) visit(x, y, i);
+    }
+  };
+  each((x, y, i) => {
+    if (stands(x, y)) return;
+    let shut = 0;
+    for (let r = 0; r < ROOM.rays; r++) {
+      const a = ((r + 0.5) * 2 * Math.PI) / ROOM.rays;
+      const [dx, dy] = [Math.cos(a), Math.sin(a)];
+      // The ray ends in the tile that stops it, or where the map does.
+      const r1 = castRay(grid, x + 0.5, y + 0.5, dx, dy, far) - 1e-3;
+      if (grid.blocks[Math.floor(y + 0.5 + dy * r1) * grid.width + Math.floor(x + 0.5 + dx * r1)] === 1) shut++;
+    }
+    out[i] = smoothstep(ROOM.from, ROOM.to, shut / ROOM.rays);
+  });
+  each((x, y, i) => {
+    if (!stands(x, y)) return;
+    let most = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (has(x + dx, y + dy) && !stands(x + dx, y + dy)) most = Math.max(most, out[i + dy * box.w + dx] as number);
+    out[i] = most;
+  });
+  return out;
+}
+
+function texture(data: Uint8Array, w: number, h: number): THREE.DataTexture {
+  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   t.colorSpace = THREE.NoColorSpace;
@@ -60,51 +104,105 @@ const root = (v: number): number => Math.round(255 * Math.sqrt(Math.min(1, v)));
 export class LightMaps {
   private textures: THREE.DataTexture[] = [];
 
+  private last = '';
+
   bake(plan: LightPlan): void {
-    const { deck, grid, strips } = plan;
-    const n = deck.size + 2 * MARGIN;
-    const x0 = deck.x - MARGIN;
-    const z0 = deck.y - MARGIN;
-    const N = n * LAMP_PX;
-    const a = new Uint8Array(N * N * 4);
-    const b = new Uint8Array(N * N * 4);
-    const light = new Float32Array(N * N * ZONES);
-    const dirs = new Float32Array(N * N * 2);
-    const inDeck = (x: number, y: number): boolean => x >= deck.x && y >= deck.y && x < deck.x + deck.size && y < deck.y + deck.size;
+    const { hull, grid, strips, structure, heart: h } = plan;
+    const { box, has } = hull;
+    const nx = box.w + 2 * MARGIN;
+    const ny = box.h + 2 * MARGIN;
+    const x0 = box.x - MARGIN;
+    const z0 = box.y - MARGIN;
+    // Most of what is built or moved on the deck stops no light.
+    let key = `${box.x},${box.y},${h.x},${h.y},${hull.parts.map((p) => `${p.x},${p.y}`).join(';')}`;
+    for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++) key += structure(x, y)?.[0] ?? '-';
+    for (const l of strips) key += l.zone;
+    if (key === this.last) return;
+    this.last = key;
+
+    const at = rooms(plan);
+    const room = (x: number, y: number): number => (has(x, y) ? (at[(y - box.y) * box.w + x - box.x] as number) : 0);
+    const stood = (x: number, y: number): boolean => structure(x, y) === 'stands';
+    // Between the middles of two tiles of floor it changes evenly; a wall or the end of the deck cuts it off.
+    const roomAt = (px: number, pz: number, tx: number, tz: number): number => {
+      const own = room(tx, tz);
+      const ox = px - 0.5 - tx;
+      const oz = pz - 0.5 - tz;
+      const sx = ox < 0 ? -1 : 1;
+      const sz = oz < 0 ? -1 : 1;
+      const of = (x: number, y: number): number => (has(x, y) && !stood(x, y) ? room(x, y) : own);
+      const fx = Math.abs(ox);
+      const fz = Math.abs(oz);
+      return (own * (1 - fx) + of(tx + sx, tz) * fx) * (1 - fz) + (of(tx, tz + sz) * (1 - fx) + of(tx + sx, tz + sz) * fx) * fz;
+    };
+    // The tiles whose light shows outside, and those of them that let it out at floor level.
+    const lit: { x: number; y: number }[] = [];
+    const holes: { x: number; y: number; k: number }[] = [];
+    for (let y = box.y; y < box.y + box.h; y++) {
+      for (let x = box.x; x < box.x + box.w; x++) {
+        if (room(x, y) < 0.5) continue;
+        const rim = SIDES.some(([dx, dy]) => room(x + dx, y + dy) < 0.5);
+        if (rim) lit.push({ x, y });
+        if (rim && !stood(x, y)) holes.push({ x, y, k: room(x, y) });
+      }
+    }
+
+    const W = nx * LAMP_PX;
+    const H = ny * LAMP_PX;
+    const a = new Uint8Array(W * H * 4);
+    const b = new Uint8Array(W * H * 4);
+    /** The light of a room, and what of it shows outside. */
+    const light = new Float32Array(W * H * ZONES);
+    const out = new Float32Array(W * H * ZONES);
+    const dirs = new Float32Array(W * H * 2);
     const clear = (l: Strip, px: number, pz: number, d: number): boolean => castRay(grid, l.x, l.z, (px - l.x) / d, (pz - l.z) / d, d) >= d - 1e-6;
     let sum = 0;
     let count = 0;
-    for (let j = 0; j < N; j++) {
-      for (let i = 0; i < N; i++) {
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
         const px = x0 + (i + 0.5) / LAMP_PX;
         const pz = z0 + (j + 0.5) / LAMP_PX;
         const tx = Math.floor(px);
         const tz = Math.floor(pz);
-        const k = (j * N + i) * ZONES;
-        const out = !inDeck(tx, tz);
-        const stands = out ? null : plan.structure(tx, tz);
+        const k = (j * W + i) * ZONES;
+        const deck = has(tx, tz);
+        const stands = deck && stood(tx, tz);
+        const within = !deck ? 0 : stands ? 1 : roomAt(px, pz, tx, tz);
         let dx = 0;
         let dy = 0;
         let dz = 0;
-        if (out) {
-          // A little of the rooms' light spills over the wall tops, in the colour of the strips behind that wall.
-          const qx = Math.max(deck.x, Math.min(px, deck.x + deck.size));
-          const qz = Math.max(deck.y, Math.min(pz, deck.y + deck.size));
-          const near = Math.hypot(qx - px, qz - pz);
-          if (near >= SPILL_REACH) continue;
+        if (within < 1 && strips.length > 0) {
           let all = 0;
           for (const l of strips) all += 1 / ((l.x - px) ** 2 + (l.z - pz) ** 2) ** 2;
-          const e = SPILL * (1 - near / SPILL_REACH) ** 3;
-          for (const l of strips) light[k + l.zone] = (light[k + l.zone] as number) + e / ((l.x - px) ** 2 + (l.z - pz) ** 2) ** 2 / all;
-          // A wreck lets the light out at floor level: a pool of it lies on the ground before the hole.
-          let leak = 0;
-          for (let y = tz - 4; y <= tz + 4; y++) for (let x = tx - 4; x <= tx + 4; x++) if (inDeck(x, y) && plan.structure(x, y) === 'wreck') leak = Math.max(leak, 1 - Math.hypot(x + 0.5 - px, y + 0.5 - pz) / 4.2);
-          if (leak > 0) for (let z = 0; z < ZONES; z++) light[k + z] = (light[k + z] as number) * (1 + 5 * leak * leak);
-          const l = near || 1;
-          dx = ((qx - px) / l) * 0.75;
-          dz = ((qz - pz) / l) * 0.75;
-          dy = 0.66;
-        } else {
+          const share = (l: Strip, e: number): number => e / ((l.x - px) ** 2 + (l.z - pz) ** 2) ** 2 / all;
+          if (deck) for (const l of strips) out[k + l.zone] = (out[k + l.zone] as number) + share(l, ROOM.faint * (1 - within));
+          // A little of the rooms' light spills over the wall tops, in the colour of the strips behind that wall.
+          let near = SPILL_REACH;
+          let qx = px;
+          let qz = pz;
+          for (const t of lit) {
+            const cx = Math.max(t.x, Math.min(px, t.x + 1));
+            const cz = Math.max(t.y, Math.min(pz, t.y + 1));
+            const d = Math.hypot(cx - px, cz - pz);
+            if (d < near) {
+              near = d;
+              qx = cx;
+              qz = cz;
+            }
+          }
+          if (near < SPILL_REACH) {
+            // A hole in the wall lets the light out at floor level: a pool of it lies on the ground before the hole.
+            let leak = 0;
+            for (const t of holes) leak = Math.max(leak, t.k * (1 - Math.hypot(t.x + 0.5 - px, t.y + 0.5 - pz) / 4.2));
+            const e = SPILL * (1 - near / SPILL_REACH) ** 3 * (1 + 5 * leak * leak) * (1 - within);
+            for (const l of strips) out[k + l.zone] = (out[k + l.zone] as number) + share(l, e);
+            const l = near || 1;
+            dx = ((qx - px) / l) * 0.75 * (1 - within);
+            dz = ((qz - pz) / l) * 0.75 * (1 - within);
+            dy = 0.66 * (1 - within);
+          }
+        }
+        if (deck) {
           for (const l of strips) {
             const ax = l.x - px;
             const az = l.z - pz;
@@ -113,7 +211,7 @@ export class LightMaps {
             let w = fall(d);
             // Wall tops catch a little from both sides; round a corner comes only bounced light.
             if (stands) w *= WALL_TOP;
-            else if (d > 0.01 && !clear(l, px, pz, d)) w *= 0.28;
+            else if (d > 0.01 && !clear(l, px, pz, d)) w *= 0.28 * within;
             light[k + l.zone] = (light[k + l.zone] as number) + w;
             const long = Math.hypot(ax, LAMP_H, az);
             dx += (w * ax) / long;
@@ -121,48 +219,45 @@ export class LightMaps {
             dz += (w * az) / long;
           }
           if (!stands) {
-            for (let z = 0; z < ZONES; z++) sum += light[k + z] as number;
-            count++;
+            for (let z = 0; z < ZONES; z++) sum += (light[k + z] as number) * within;
+            count += within;
           }
         }
         const l = Math.hypot(dx, dy, dz) || 1;
-        dirs[(j * N + i) * 2] = dx / l;
-        dirs[(j * N + i) * 2 + 1] = dz / l;
+        dirs[(j * W + i) * 2] = dx / l;
+        dirs[(j * W + i) * 2 + 1] = dz / l;
       }
     }
     const gain = sum > 0 ? (ROOM_MEAN * count) / sum : 1;
-    for (let t = 0; t < N * N; t++) {
-      const px = x0 + ((t % N) + 0.5) / LAMP_PX;
-      const pz = z0 + (Math.floor(t / N) + 0.5) / LAMP_PX;
-      const g = inDeck(Math.floor(px), Math.floor(pz)) ? gain : 1;
+    for (let t = 0; t < W * H; t++) {
       for (let z = 0; z < 4; z++) {
-        a[t * 4 + z] = root((light[t * ZONES + z] as number) * g);
-        b[t * 4 + z] = root((light[t * ZONES + 4 + z] as number) * g);
+        a[t * 4 + z] = root((light[t * ZONES + z] as number) * gain + (out[t * ZONES + z] as number));
+        b[t * 4 + z] = root((light[t * ZONES + 4 + z] as number) * gain + (out[t * ZONES + 4 + z] as number));
       }
     }
 
-    const D = n * DIR_PX;
-    const dir = new Uint8Array(D * D * 4);
-    const inside = new Float32Array(D * D);
-    const h = plan.heart;
+    const DW = nx * DIR_PX;
+    const DH = ny * DIR_PX;
+    const dir = new Uint8Array(DW * DH * 4);
+    const inside = new Float32Array(DW * DH);
     const from = Array.from({ length: 6 }, (_, i) => [h.x + Math.cos(i * 1.047 + 0.3) * 0.5, h.y + Math.sin(i * 1.047 + 0.3) * 0.5] as const);
-    for (let j = 0; j < D; j++) {
-      for (let i = 0; i < D; i++) {
+    for (let j = 0; j < DH; j++) {
+      for (let i = 0; i < DW; i++) {
         const px = x0 + (i + 0.5) / DIR_PX;
         const pz = z0 + (j + 0.5) / DIR_PX;
         const tx = Math.floor(px);
         const tz = Math.floor(pz);
-        const k = j * D + i;
-        const t = Math.floor((j * LAMP_PX) / DIR_PX) * N + Math.floor((i * LAMP_PX) / DIR_PX);
+        const k = j * DW + i;
+        const t = Math.floor((j * LAMP_PX) / DIR_PX) * W + Math.floor((i * LAMP_PX) / DIR_PX);
         dir[k * 4] = Math.round(255 * ((dirs[t * 2] as number) * 0.5 + 0.5));
         dir[k * 4 + 1] = Math.round(255 * ((dirs[t * 2 + 1] as number) * 0.5 + 0.5));
-        if (!inDeck(tx, tz)) continue;
-        const stands = plan.structure(tx, tz) === 'stands';
+        if (!has(tx, tz)) continue;
+        const stands = stood(tx, tz);
         if (stands) {
           let open = 0;
-          for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if (inDeck(tx + x, tz + y)) open++;
+          for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) open += room(tx + x, tz + y);
           inside[k] = open / 9;
-        } else inside[k] = 1;
+        } else inside[k] = Math.max(ROOM.bare, roomAt(px, pz, tx, tz));
         // The heart: one strong light, low in the hall; the walls and its own pillars throw long shadows.
         const ax = h.x - px;
         const az = h.y - pz;
@@ -184,24 +279,29 @@ export class LightMaps {
       }
     }
     // Soften the inside mask, so that the hull's edge is no staircase.
-    for (let j = 0; j < D; j++) {
-      for (let i = 0; i < D; i++) {
+    for (let j = 0; j < DH; j++) {
+      for (let i = 0; i < DW; i++) {
         let s = 0;
-        for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) s += inside[Math.max(0, Math.min(D - 1, j + y)) * D + Math.max(0, Math.min(D - 1, i + x))] as number;
-        dir[(j * D + i) * 4 + 2] = Math.round((255 * s) / 9);
+        for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) s += inside[Math.max(0, Math.min(DH - 1, j + y)) * DW + Math.max(0, Math.min(DW - 1, i + x))] as number;
+        dir[(j * DW + i) * 4 + 2] = Math.round((255 * s) / 9);
       }
     }
-    this.dispose();
-    const made = [texture(a, N), texture(b, N), texture(dir, D)] as const;
+    this.drop();
+    const made = [texture(a, W, H), texture(b, W, H), texture(dir, DW, DH)] as const;
     this.textures = [...made];
     [shared.uZoneA.value, shared.uZoneB.value, shared.uZoneDir.value] = made;
-    shared.uMapRect.value.set(x0, z0, 1 / n, 1 / n);
+    shared.uMapRect.value.set(x0, z0, 1 / nx, 1 / ny);
     shared.uHeart.value.set(h.x, HEART.height, h.y);
   }
 
-  dispose(): void {
+  private drop(): void {
     for (const t of this.textures) t.dispose();
     this.textures = [];
+  }
+
+  dispose(): void {
+    this.drop();
+    this.last = '';
   }
 }
 

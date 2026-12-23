@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { smoothstep } from '../noise';
-import { sharedUniforms } from './lit';
+import { HULL_PARS, sharedUniforms } from './lit';
 import { CLOUD_FRAME } from './post';
 
 /** Tiles: how thick the front is, and how far it moves what is behind it; how much it brightens and darkens it. [Claude, for testing] */
@@ -31,7 +31,7 @@ const VERT = /* glsl */ `
 const FRAG = /* glsl */ `
   uniform sampler2D tUnder; uniform vec2 uScreen;
   uniform float uFar; uniform float uHalf; uniform float uK;
-  uniform vec4 uEat; // the middle of the hull and half its size
+  ${HULL_PARS}
   varying vec2 vP; varying vec2 vX; varying vec2 vZ; varying vec2 vAt;
   void main() {
     float r = length(vP), a = abs(atan(vP.y, vP.x));
@@ -40,8 +40,7 @@ const FRAG = /* glsl */ `
     float y = x + 2.3;
     float one = exp(-x * x), two = 0.45 * exp(-y * y), edge = smoothstep(uHalf * 1.1, uHalf * 0.72, a);
     // it begins outside: the walls and the rooms do not bend
-    vec2 q = abs(vAt - uEat.xy) - uEat.z;
-    edge *= smoothstep(0.2, 0.7, max(q.x, q.y));
+    edge *= smoothstep(0.2, 0.7, nmBeside(vAt));
     float k = max(one, two) * edge * uK;
     if (k < 0.02) discard;
     float push = (x * one + y * two) * edge * uK;
@@ -53,7 +52,7 @@ const FRAG = /* glsl */ `
 export class Bend {
   private readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly U = {
-    ...sharedUniforms('uEat'),
+    ...sharedUniforms('uHull'),
     uFrom: { value: new THREE.Vector4() }, uSize: { value: 1 }, uFar: { value: 0 }, uHalf: { value: 0.7 }, uK: { value: 0 },
     tUnder: CLOUD_FRAME.tUnder, uScreen: CLOUD_FRAME.uScreen,
   };

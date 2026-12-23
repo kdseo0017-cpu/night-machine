@@ -49,7 +49,7 @@ describe('the colour schemes', () => {
     const rows = ['#######', '#..#..#', '#..#..#', '#######', '#.....#', '#.....#', '#######'];
     const open = (x: number, y: number): boolean => rows[y - 20]?.[x - 10] === '.';
     const at = (def: string, x: number, y: number) => ({ def, x: 10 + x, y: 20 + y, w: 1, h: 1 });
-    const areas = areasOf({ x: 10, y: 20, size: 7 }, open, [at('bed', 1, 1), at('firingStep', 2, 2), at('bed', 1, 4), at('drill', 5, 5)]);
+    const areas = areasOf({ x: 10, y: 20, w: 7, h: 7 }, open, [at('bed', 1, 1), at('firingStep', 2, 2), at('bed', 1, 4), at('drill', 5, 5)]);
     expect([areas[1 + 7], areas[2 + 14], areas[4 + 7], areas[1 + 28], areas[5 + 35]]).toEqual(['sleep', 'sleep', 'hall', 'hall', 'hall']);
   });
 });
