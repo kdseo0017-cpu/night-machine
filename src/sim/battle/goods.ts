@@ -108,7 +108,7 @@ export function tileVolume(g: Board, tile: TileIndex): number {
   if (g.d.deck[tile] !== 1 || g.d.outer[tile] === 1 || g.d.edge[tile] === 1) return 0;
   const o = objectAt(g, tile);
   if (o) return objectDef(g.cfg, o).rackVolume;
-  if (g.map.base[String(tile)] || g.b.jobs.some((j) => jobTiles(g, j).includes(tile))) return 0;
+  if (g.map.base[String(tile)] || g.b.jobs.some((j) => j.layer !== 'deck' && jobTiles(g, j).includes(tile))) return 0;
   return g.cfg.goods.floorVolume;
 }
 
@@ -218,7 +218,7 @@ export function haulStands(g: Board, h: Haul): boolean {
 // ------------------------------------------------------------------------------------------------
 
 /** Inner tiles in the order in which goods spread from a tile: by the way there, over floor that can be walked. */
-export function spread(g: Board, around: TileIndex, without: readonly TileIndex[] = []): TileIndex[] {
+export function spread(g: Board, around: TileIndex, without: readonly TileIndex[] = [], most = Infinity, fits: (t: TileIndex) => boolean = () => true): TileIndex[] {
   const { width } = g.d;
   const inner = (t: TileIndex): boolean => g.d.deck[t] === 1 && g.d.outer[t] !== 1 && g.d.edge[t] !== 1;
   const floor = (t: TileIndex): boolean => inner(t) && !without.includes(t) && otterFloor(g, t, 'auto');
@@ -234,8 +234,16 @@ export function spread(g: Board, around: TileIndex, without: readonly TileIndex[
     });
     if (from < 0) return [];
   }
-  const out = [from];
-  for (const t of out) for (const [dx, dy] of FOUR) if (floor(t + dy * width + dx) && !out.includes(t + dy * width + dx)) out.push(t + dy * width + dx);
+  const seen = [from];
+  const out: TileIndex[] = [];
+  for (const t of seen) {
+    if (fits(t)) out.push(t);
+    if (out.length >= most) break;
+    for (const [dx, dy] of FOUR) {
+      const next = t + dy * width + dx;
+      if (!seen.includes(next) && floor(next)) seen.push(next);
+    }
+  }
   return out;
 }
 

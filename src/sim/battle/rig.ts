@@ -62,8 +62,8 @@ export function hangAgain(g: Board, hung: readonly { o: DeckObject; side: Side }
 export function footOf(g: Board, o: DeckObject): TileIndex[] {
   const side = outward(g, o.tile);
   if (!side) return [];
-  const floor = spread(g, o.tile - side[1] * g.d.width - side[0]).filter((t) => tileVolume(g, t) > 0 && !objectAt(g, t));
-  return floor.slice(0, Math.ceil(objectDef(g.cfg, o).hullFoot / g.cfg.goods.floorVolume));
+  const most = Math.ceil(objectDef(g.cfg, o).hullFoot / g.cfg.goods.floorVolume);
+  return spread(g, o.tile - side[1] * g.d.width - side[0], [], most, (t) => tileVolume(g, t) > 0 && !objectAt(g, t));
 }
 
 /** Does any part of the machine stand over a field of shale? */
