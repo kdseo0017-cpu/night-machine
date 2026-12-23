@@ -4,7 +4,7 @@
  */
 import { tallRock } from './rock';
 import {
-  bed, collector, door, drill, fiberwood, firingStep, freezerRack, gearRack, goodsKit, heart, hospital, materialRack, monster, mortar, mushroom, otter, potato, smelter, stove, turret, wall,
+  bed, collector, door, drill, fiberwood, firingStep, freezerRack, gearRack, goodsKit, heart, hospital, materialRack, monster, mortar, mushroom, otter, potato, refinery, smelter, stove, turret, wall,
 } from './things';
 import type { KitModule, KitThing } from './types';
 
@@ -14,7 +14,7 @@ export const KIT: Record<string, KitModule> = {
   // on top of a wall
   turret, mortar,
   // objects on the deck
-  firingStep, gearRack, heart, bed, hospital, drill, smelter, collector, stove, materialRack, freezerRack,
+  firingStep, gearRack, heart, bed, hospital, drill, smelter, refinery, collector, stove, materialRack, freezerRack,
   // crops
   mushroom, potato, fiberwood,
   // outside

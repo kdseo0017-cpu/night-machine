@@ -10,6 +10,7 @@ export * as freezer from './kit/freezer.js';
 export * as combatRack from './kit/combatrack.js';
 export * as drill from './kit/drill.js';
 export * as smelter from './kit/smelter.js';
+export * as refinery from './kit/refinery.js';
 export * as collector from './kit/collector.js';
 export * as stove from './kit/stove.js';
 export * as bed from './kit/bed.js';

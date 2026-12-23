@@ -100,8 +100,6 @@ interface Kit {
   readonly height: number;
   /** Where goods lie in it, from its middle: x, y, z, yaw. */
   readonly shelves?: readonly (readonly [number, number, number, number])[];
-  /** Where the things it has made lie, from its middle, if the shape itself does not show them. */
-  readonly tray?: Vec3;
   /** What an otter does that works at it. */
   readonly serve?: Motion;
   /** A closed body: whoever walks over it walks on its top. */

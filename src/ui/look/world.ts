@@ -265,11 +265,6 @@ export class World {
           if (at) this.bundle(item, across(at[0], at[2]), at[1], down(at[0], at[2]), at[3] - yaw, now);
         });
       }
-      if (kit.tray && state.tray > 0) {
-        const [tx, ty, tz] = kit.tray;
-        const n = goods.shown(state.tray * (device?.outVolume ?? 0));
-        for (let i = 0; i < n; i++) this.bundle(o.makes, across(tx, tz), ty + i * LOAD.high, down(tx, tz), i * 0.3 - yaw, now, 0.85);
-      }
     }
     this.steps(board, steps);
     // Goods that lie on the bare floor, and those brought to a site.

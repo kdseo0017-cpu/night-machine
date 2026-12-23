@@ -1,62 +1,78 @@
-// Smelter, 1 x 2: melts ore into steel by itself. The furnace is at the -z end, the bars are cast at the +z end.
-//   state: { x, z, yaw, mode, hurt }
-import { Mesher, paint, tone, glowPaint } from './geo.js';
-import { Rig } from './rig.js';
-import { P, lampOn, setLamp, running, blot, hurtAir, frac, lerp } from './common.js';
+// Smelter, 1 x 2: a square hearth of brick in which red ore floats on the melt, and the bars cast into the tray in front.
+//   state: { mode: idle/work/nopower, fill: 0..1 = the tray, hurt }
+import { addFaces, clamp01, crack, mixPaint, Mesher, Rig, rng, shardFaces, slots, statusLight, TAU, tone } from './kit.js';
+import { cabinet, lamp, shutter, soot, TOP, TRAY, tray } from './cabinet.js';
 
-const BRICK = paint('#b4583a', 0.75), BRICK_D = tone(BRICK, 0.7), BAR = paint('#9fb6d4', 0.3, 0.55), HOT = glowPaint('#ff7a22', 3.0, 2), CORE = glowPaint('#ffd28a', 5, 2);
-export function build({ cap = 3 } = {}) {
-  const m = new Mesher();
-  m.box(0, 0.06, 0, 0.94, 0.12, 1.94, P.steelD);
-  // the furnace: a round brick tower with iron bands; its open mouth glows behind a grate
-  m.cyl(0, 0.38, -0.47, 0.46, 0.56, 16, BRICK, { r2: 0.42, top: BRICK_D });
-  m.cyl(0, 0.52, -0.47, 0.45, 0.08, 16, P.iron, { cap: false });
-  m.cyl(0, 0.675, -0.47, 0.36, 0.05, 16, P.iron, { bevel: 0.015 });
-  m.cyl(0, 0.702, -0.47, 0.27, 0.012, 16, HOT, { bevel: 0 });
-  m.cyl(0, 0.706, -0.47, 0.12, 0.012, 12, CORE, { bevel: 0 });
-  for (let i = -1; i <= 1; i++) m.box(0, 0.73, -0.47 + i * 0.16, i ? 0.44 : 0.56, 0.05, 0.05, P.steelD, { bevel: 0.015 });
-  m.box(0.33, 0.62, -0.83, 0.2, 0.96, 0.2, BRICK_D, { top: P.black }); // the flue
-  m.box(0.33, 1.0, -0.83, 0.26, 0.1, 0.26, P.iron);
-  // the runner and three moulds
-  m.box(0, 0.2, 0.0, 0.16, 0.16, 0.22, P.iron);
-  m.box(0, 0.285, 0.02, 0.08, 0.01, 0.24, HOT, { bevel: 0 });
-  m.box(0, 0.18, 0.52, 0.84, 0.16, 0.82, P.iron, { top: P.black });
-  for (let i = 0; i < 3; i++) {
-    const z = 0.28 + i * 0.25;
-    m.box(0, 0.262, z + 0.125, 0.78, 0.06, 0.04, P.steelD, { bevel: 0.012 });
-    m.box(-0.05, 0.27, z, 0.54, 0.05, 0.17, glowPaint(['#ffb45a', '#ff7a2a', '#ff4a18'][i], [3.2, 1.9, 0.9][i], 3 + i), { bevel: 0.02 });
-    m.part(`bar${i}`, -0.05, 0.27, z, () => m.box(-0.05, 0.285, z, 0.56, 0.08, 0.18, tone(BAR, 0.8 + i * 0.12), { bevel: 0.025 }));
+/** A broken lump, dark on its flanks so that one is seen beside the other. */
+const lump = (m, r, x, y, z, s, P) => m.at(x, y, z, r() * TAU, () => addFaces(m, shardFaces(r, s, s * 0.8, s, 6, { depth: [0.6, 0.95] }), P, { paintFn: (nx, ny) => tone(P, 0.5 + 0.62 * Math.max(0, ny)) }));
+
+const Z = { back: -0.95, front: 0.3, end: 0.94, hearth: -0.325 };
+const IN = 0.3, CUT = 0.07; // the hearth: half its width, its cut corners
+const BARS = 4;
+
+/** A square with cut corners, half its width h, its corners cut by c. */
+const square = (h, c) => [[h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c], [-h + c, -h], [h - c, -h]];
+/** A band between two such outlines at two heights. */
+function band(m, z, a, ya, b, yb, P) {
+  for (let i = 0; i < a.length; i++) {
+    const j = (i + 1) % a.length;
+    m.fan([[a[i][0], ya, z + a[i][1]], [b[i][0], yb, z + b[i][1]], [b[j][0], yb, z + b[j][1]], [a[j][0], ya, z + a[j][1]]], P);
   }
-  lampOn(m, 0.36, 0.26, 0.52, 0.06);
-  m.part('hurt', 0, 0, 0, () => {
-    blot(m, -0.24, 0.667, -0.18, 0.14, 0.1, 3);
-    for (const [x, z, a] of [[-0.38, -0.12, 0.4], [-0.44, 0.06, 1.1], [-0.3, 0.02, 2]]) m.at(x, 0.2, z, a, () => m.box(0, 0, 0, 0.16, 0.09, 0.1, BRICK, { bevel: 0.02, bottom: true }), 0.3, 0.2);
-    blot(m, 0.2, 0.3, 0.7, 0.2, 0.14, 9);
-  });
-  return new Rig('smelter', m, { cap, glows: 5, tints: 2 });
 }
+
+export function build({ cap = 1 } = {}) {
+  const C = slots('smelter');
+  const m = new Mesher();
+  const brick = tone(C.mark, 0.66), rim = 0.1, shade = mixPaint(brick, C.dark, 0.85); // the refractory
+  const outer = square(IN + rim, CUT + 0.04), corners = outer.map(([x, z]) => Math.atan2(z, x));
+  // How far the hole reaches at an angle: to the straight edges of the outline.
+  const hole = (a) => {
+    const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), h = IN + rim, k = CUT + 0.04;
+    return Math.min(h / Math.max(c, 1e-9), h / Math.max(s, 1e-9), (2 * h - k) / (c + s));
+  };
+  cabinet(m, C, Z.back, Z.front, Z.hearth, hole, corners);
+  tray(m, C, Z.front, Z.end);
+
+  // The hearth: a thick collar of brick, its walls falling to the melt.
+  const lip = TOP + 0.05, melt = TOP - 0.24;
+  band(m, Z.hearth, outer, TOP, square(IN + rim - 0.03, CUT + 0.03), lip, tone(brick, 0.95));
+  band(m, Z.hearth, square(IN + rim - 0.03, CUT + 0.03), lip, square(IN + 0.02, CUT + 0.01), lip, tone(brick, 1.1));
+  band(m, Z.hearth, square(IN + 0.02, CUT + 0.01), lip, square(IN - 0.04, CUT), melt, shade);
+  m.plane(0, melt, Z.hearth, 2 * IN, 2 * IN, C.fire);
+  // The lip: a channel of the same brick, over which the melt runs into the tray.
+  const from = Z.hearth + IN - 0.02, to = Z.front + 0.02, long = to - from, at = (from + to) / 2;
+  m.box(0, TOP + 0.011, (Z.hearth + IN + rim + to) / 2 - 0.02, 0.24, 0.08, to - Z.hearth - IN - rim + 0.04, tone(brick, 0.95), { top: tone(brick, 1.1), bevel: 0.025 });
+  m.plane(0, lip + 0.003, at, 0.12, long, shade);
+  m.plane(0, lip + 0.006, at, 0.07, long, tone(C.fire, 0.5));
+  // The charge: lumps of ore that float on the melt.
+  const red = { ...tone(mixPaint(C.ore, C.oreHot, 0.4), 0.86), m: 0, r: 0.8 }, r = rng(5);
+  const lumps = [[-0.15, -0.14, 0.12, 0], [0.12, -0.06, 0.13, 0], [-0.1, 0.13, 0.115, 0], [0.05, -0.19, 0.1, 1], [0.15, 0.17, 0.1, 0], [-0.19, 0.0, 0.1, 1], [0.0, 0.02, 0.11, 1], [0.2, -0.17, 0.09, 1]];
+  lumps.forEach(([x, z, s, some]) => m.part(`ore${some}`, 0, melt, Z.hearth, () => lump(m, r, x, melt + 0.02 + 0.03 * some, Z.hearth + z, s, red)));
+
+  // The bars, cast across the tray.
+  const pitch = (Z.end - Z.front - 0.1) / BARS;
+  for (let i = 0; i < BARS; i++) m.part(`bar${i}`, 0, TRAY.floor, 0, () => m.box(0, TRAY.floor + 0.06, Z.end - 0.07 - (i + 0.5) * pitch, 0.56, 0.12, pitch - 0.03, C.steel, { bevel: 0.03 }), 'tray');
+
+  shutter(m, C, Z.hearth, IN + 0.04);
+  lamp(m, C, Z.front);
+  m.part('hurt', 0, 0, 0, () => {
+    soot(m, C, -0.17, Z.back + 0.14, 0.22, 0.09);
+    crack(m, [[-0.24, -0.09], [-0.27, 0.02], [-0.22, 0.09]], 0.05, TOP + 0.054);
+    crack(m, [[-0.24, 0.06], [-0.19, 0.15], [-0.26, 0.25]], 0.045, TOP + 0.004);
+  });
+  return new Rig('smelter', m, { cap, glows: 2, tints: 2 });
+}
+
 export function pose(o, s, t) {
-  const r = o.put(s), run = running(s), fl = 1 + 0.12 * Math.sin(t * 6.1) + 0.08 * Math.sin(t * 13.7);
-  r.glow(2, run ? fl : s.mode === 'nopower' ? 0.03 : 0.2);
-  // a bar is poured, cools from yellow to red to blue steel, and moves on one mould
-  const k = frac(t / 3);
-  for (let i = 0; i < 3; i++) {
-    const hot = run ? lerp([1, 0.75, 0.55][i], [0.75, 0.55, 0][i], k) : 0;
-    r.glow(3 + i, i === 0 && run ? Math.min(1, k * 4) : hot);
-    r.show(`bar${i}`, run ? i === 2 && k > 0.55 : i === 2);
-  }
-  r.show('hurt', !!s.hurt);
-  setLamp(r, s, t);
+  const r = o.put(s), work = s.mode === 'work' && !s.hurt, off = s.mode === 'nopower', id = (s.x || 0) * 1.7 + (s.z || 0);
+  const fill = clamp01(s.fill ?? 0);
+  for (let i = 0; i < BARS; i++) r.show(`bar${i}`, fill > 0 && i < Math.max(1, Math.round(fill * BARS)));
+  // While it melts, part of the charge has gone down and the rest floats.
+  r.show('ore1', !work);
+  if (work) r.move('ore0', 0, -0.02 + 0.012 * Math.sin(t * 1.6 + id), 0).turn('ore0', 0.05 * Math.sin(t * 1.1 + id), 0.05 * Math.sin(t * 0.7 + id), 0.05 * Math.cos(t * 1.3 + id));
+  r.glow(2, work ? 0.6 + 0.1 * Math.sin(t * 2.2 + id) : 0);
+  r.show('shutter', off).show('hurt', !!s.hurt);
+  if (s.hurt) r.turn('tray', 0, 0.13, 0);
+  statusLight(r, s, t);
   r.done();
 }
-export function air(fx, s, t) {
-  const c = Math.cos(s.yaw || 0), q = Math.sin(s.yaw || 0), at = (x, z) => [s.x + x * c + z * q, s.z - x * q + z * c];
-  if (running(s)) {
-    const [x, z] = at(0.33, -0.83), [gx, gz] = at(0, -0.47);
-    for (let i = 0; i < 6; i++) { const u = t / 2.4 + i / 6, k = frac(u), n = Math.floor(u) * 6 + i; fx.smoke(x + k * 0.25 + Math.sin(n) * 0.08, 1.1 + k * 0.9, z - k * 0.1, 0.25 + k * 0.7, [0.3, 0.28, 0.27], 1, 0.4 * (1 - k) * Math.min(1, k * 6), n, n, 0.8); }
-    fx.flash(gx, 1.15, gz, 2.6, [1, 0.42, 0.12], 2.4 + 0.3 * Math.sin(t * 6.1));
-  }
-  if (s.hurt) { const [x, z] = at(-0.25, -0.2); hurtAir(fx, x, 0.7, z, t, 2); }
-}
-export const size = [1, 2];
-export const states = [{ mode: 'idle' }, { mode: 'work' }, { mode: 'nopower' }, { mode: 'idle', hurt: 1 }];

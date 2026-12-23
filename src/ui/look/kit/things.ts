@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {
   bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, fiberwood as fiberwoodModel, freezer, goods, heart as heartModel, hospital as hospitalModel, monster as monsterModel,
   mortar as mortarModel, mushroom as mushroomModel,
-  otter as otterModel, potato as potatoModel, rack, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, wall as wallModel, type Rig, type Words,
+  otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, wall as wallModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
 import { scheme } from '../scheme';
@@ -193,8 +193,28 @@ export const drill: KitThing = {
     w.ore = RED[s.makes] === true;
   },
 };
-/** Its bars lie on the cold moulds. */
-export const smelter: KitThing = { height: 1, model: smelterModel, tray: [-0.05, 0.3, 0.62], serve: 'reach', say: device };
+/** The smelter and the refinery stand in one steel cabinet; what they make lies in the tray in front. */
+export const smelter: KitThing = {
+  height: 0.77,
+  model: smelterModel,
+  painted: true,
+  serve: 'reach',
+  say(s, w, { stage }) {
+    device(s, w);
+    broken(w, stage);
+  },
+};
+export const refinery: KitThing = {
+  height: 0.77,
+  model: refineryModel,
+  painted: true,
+  serve: 'reach',
+  say(s, w, { stage }) {
+    device(s, w);
+    w.product = s.makes;
+    broken(w, stage);
+  },
+};
 export const collector: KitThing = { height: 0.72, model: collectorModel, serve: 'reach', say: device };
 export const stove: KitThing = {
   height: 0.8,

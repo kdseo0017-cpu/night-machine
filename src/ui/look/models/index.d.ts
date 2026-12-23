@@ -63,6 +63,7 @@ export const freezer: Model & { shelves: readonly Place[]; air(fx: Air, state: W
 export const combatRack: Model;
 export const drill: Model;
 export const smelter: Model;
+export const refinery: Model;
 export const collector: Model;
 export const stove: Model;
 export const bed: Model;

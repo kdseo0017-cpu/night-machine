@@ -25,7 +25,7 @@ const cfg = START_CONFIGS.lastDay.battle;
 
 describe('the kit', () => {
   // What the rules here do not know yet.
-  const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])) };
+  const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, refinery: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])) };
   const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)])];
 
   it('has a model for everything the game can put on the map', () => {
@@ -119,7 +119,7 @@ describe('the kit', () => {
   });
 
   it('the shapes that were chosen keep to their triangles', () => {
-    const most = { turret: 2500, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, materialRack: 2000, freezerRack: 2200, mushroom: 3500, potato: 3500, fiberwood: 3500 };
+    const most = { turret: 2500, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, materialRack: 2000, freezerRack: 2200, mushroom: 3500, potato: 3500, fiberwood: 3500, smelter: 4000, refinery: 4000 };
     for (const [id, limit] of Object.entries(most)) {
       const object = (kitOf(id) as KitThing).model.build();
       const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
