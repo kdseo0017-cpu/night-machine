@@ -108,6 +108,7 @@ const M = {
     for (const s of [-1, 1]) m.box(-0.13, 0.17, s * 0.09, 0.05, 0.03, 0.06, P.steelL, { bevel: 0.01 });
   },
 };
+export { ORE, ORE_HOT, SHALE, SHALE_L, STEEL, STEEL_D, STONE, STONE_D, TIN, LABEL };
 export const KINDS = Object.keys(M);
 
 export function build({ cap = 24, kinds = KINDS, cast = false } = {}) {

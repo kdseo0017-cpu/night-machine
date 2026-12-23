@@ -40,7 +40,11 @@ export interface LightPlan {
   grid: Grid;
   /** A wall or a door stands here, or its wreck lies here. */
   structure: (x: number, y: number) => 'stands' | 'wreck' | null;
+  /** Of every tile of the box how much of a room it is, by `rooms`. */
+  rooms: Float32Array;
   strips: readonly Strip[];
+  /** The small lamps at the edge of a deck without walls. */
+  edge: readonly Strip[];
   heart: { x: number; y: number };
   /** Square pillars around the heart: middle and half width. */
   pillars: readonly { x: number; z: number; half: number }[];
@@ -52,7 +56,9 @@ export interface LightPlan {
  * little it keeps of its neighbours' (`bare`) shows by night where the deck ends and what lies on it.
  * [Claude, for testing]
  */
-const ROOM = { rays: 24, from: 0.5, to: 0.78, bare: 0.14, faint: 0.02 };
+const ROOM = { rays: 24, from: 0.5, to: 0.78, bare: 0.2, faint: 0.035 };
+/** Such a lamp close by, and how fast its light falls off, in tiles: one can tell the goods apart, and it is still night there. [Claude, for testing] */
+const EDGE = { k: 0.16, reach: 1.5, far: 6 };
 
 /** 0-1 for every tile of the box around the deck, row by row; what stands there takes the most of its neighbours. */
 export function rooms({ hull, grid, structure }: Pick<LightPlan, 'hull' | 'grid' | 'structure'>): Float32Array {
@@ -116,11 +122,11 @@ export class LightMaps {
     // Most of what is built or moved on the deck stops no light.
     let key = `${box.x},${box.y},${h.x},${h.y},${hull.parts.map((p) => `${p.x},${p.y}`).join(';')}`;
     for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++) key += structure(x, y)?.[0] ?? '-';
-    for (const l of strips) key += l.zone;
+    for (const l of [...strips, ...plan.edge]) key += l.zone;
     if (key === this.last) return;
     this.last = key;
 
-    const at = rooms(plan);
+    const at = plan.rooms;
     const room = (x: number, y: number): number => (has(x, y) ? (at[(y - box.y) * box.w + x - box.x] as number) : 0);
     const stood = (x: number, y: number): boolean => structure(x, y) === 'stands';
     // Between the middles of two tiles of floor it changes evenly; a wall or the end of the deck cuts it off.
@@ -200,6 +206,20 @@ export class LightMaps {
             dx = ((qx - px) / l) * 0.75 * (1 - within);
             dz = ((qz - pz) / l) * 0.75 * (1 - within);
             dy = 0.66 * (1 - within);
+          }
+        }
+        if (deck && within < 1) {
+          for (const l of plan.edge) {
+            const ax = l.x - px;
+            const az = l.z - pz;
+            const d = Math.hypot(ax, az);
+            if (d > EDGE.far || !clear(l, px, pz, d || 1)) continue;
+            const w = (EDGE.k * (1 - within) * (1 - (d / EDGE.far) ** 2)) / (1 + (d / EDGE.reach) ** 2);
+            out[k + l.zone] = (out[k + l.zone] as number) + w;
+            const long = Math.hypot(ax, LAMP_H, az);
+            dx += (w * ax) / long;
+            dy += (w * LAMP_H) / long;
+            dz += (w * az) / long;
           }
         }
         if (deck) {

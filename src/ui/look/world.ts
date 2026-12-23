@@ -18,10 +18,10 @@ import { bedUnder } from '../panels';
 import { anchorShare, GHOST_SECONDS, otterPicture, shelfPlaces, STROKES, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
-import { CREW, goodsOf, ITEMS, KIT, kitOf } from './kit';
+import { CREW, goodsOf, ITEMS, KIT, kitOf, stackOf } from './kit';
 import { ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
-import { goods, LIE, monster, otter, walkway, type Rig, type Words } from './models';
+import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
 import { digsFrom, joinsOf, Outside, steady } from './outside';
 import { dye, heartShare } from './scheme';
@@ -29,6 +29,12 @@ import type { OtterBox } from './pick';
 import { buildModel, Stamper } from './stamp';
 
 const TAU = 2 * Math.PI;
+/** On a part of the deck that has no walls yet. */
+const underTheSky = ({ d }: Board, x: number, y: number): boolean => {
+  const tile = Math.floor(y) * d.width + Math.floor(x);
+  return d.deck[tile] === 1 && d.inside[tile] !== 1;
+};
+
 const SCARVES = OTTER_SCARVES.map((c) => new THREE.Color(c).toArray());
 const ONE: KitOptions = { w: 1, h: 1, stage: 0, variant: 0 };
 /** An otter takes this long to go over from one motion into the next. */
@@ -37,7 +43,7 @@ const CHANGE = 0.22;
 const STRIDE = 2.4;
 /** Of goods in an otter's paws, and how high one bundle lies on the other. */
 const LOAD = { size: 0.95, high: 0.19 };
-/** Bundles on a tile of floor that holds all it can: four and one on top. A heap must look like one from afar. [Claude, for testing] */
+/** Bundles on a tile of floor that holds all it can, when several kinds lie on it, or one that is not stacked: four and one on top. [Claude, for testing] */
 const HEAP = 5;
 const TOP: readonly [number, number, number, number] = [0, 0.2, 0, 0.5];
 /** How deep a monster digs into what it climbs over, in tiles. */
@@ -119,7 +125,7 @@ export class World {
     if (map.base[String(tile)]?.wrecked) return RUBBLE_H;
     const id = d.objectOn[tile] ?? -1;
     const o = id >= 0 ? b.objects.find((q) => q.id === id) : undefined;
-    if (!o) return 0;
+    if (!o) return Math.max(0, (this.stacks.get(tile) ?? 0) - (climbs ? CLAWS : 0));
     if (climbs) return kitOf(o.def).height - CLAWS;
     if (objectDef(board.cfg, o).firingStep) return STEP_H;
     const { top = 0, lidded } = kitOf(o.def);
@@ -292,6 +298,7 @@ export class World {
     }
     this.steps(board, steps);
     // Goods that lie on the bare floor, and those brought to a site.
+    this.stacks.clear();
     for (const key of Object.keys(b.stock)) if (!rackAt(board, Number(key))) this.pile(board, Number(key), b.stock[key], now);
     for (const j of b.jobs) this.pile(board, j.tile, j.got, now);
   }
@@ -361,12 +368,26 @@ export class World {
     this.walk = null;
   }
 
+  /** How high goods are stacked on the open floor, by tile: whoever comes there climbs over them. */
+  private readonly stacks = new Map<number, number>();
+
   private pile(board: Board, tile: number, stock: Goods | undefined, now: number): void {
     if (!stock) return;
     const { d, cfg } = board;
-    const x = (tile % d.width) + 0.5;
-    const y = Math.floor(tile / d.width) + 0.5;
+    const [column, row] = [tile % d.width, Math.floor(tile / d.width)];
+    const x = column + 0.5;
+    const y = row + 0.5;
     const floor = this.floorAt(board, x, y, 0);
+    const [only = '', other] = Object.keys(stock).filter((item) => (stock[item] ?? 0) > 0);
+    const stack = other === undefined ? stackOf(only) : null;
+    if (stack) {
+      const s = rest(this.piece);
+      s.amount = Math.min(1, ((stock[only] ?? 0) * (cfg.items[only]?.volume ?? 1)) / cfg.goods.floorVolume);
+      s.seed = hash2(column, row, 91);
+      this.stamper.put(stack, ONE, x, floor, y, 0, s, now);
+      this.stacks.set(tile, floor + stacked.topOf(only, s.amount));
+      return;
+    }
     const bundles = Object.keys(stock).flatMap((item) => Array<string>(Math.ceil((HEAP * (stock[item] ?? 0) * (cfg.items[item]?.volume ?? 1)) / cfg.goods.floorVolume)).fill(item));
     bundles.slice(0, 8).forEach((item, i) => {
       const at = i === HEAP - 1 && bundles.length === HEAP ? TOP : goods.floorSpot(i, bundles.length === 1);
@@ -520,6 +541,7 @@ export class World {
       }
       stamper.put(CREW, ONE, x, floor, y, angle, state, p.digs ? steady(now, i) : now);
       if (isOutside(board, o) && !p.down && !p.lying) this.outside.tool(angle, p.digs, now);
+      else if (!p.lying && underTheSky(board, x, y)) this.outside.lamp(x, y);
       if (o.meal && o.meal.from < 0 && o.meal.left === 0 && !p.down && !p.lying) this.load(o.meal.item, 1, x, floor, y, angle, now);
       else if (p.load && !p.down && !p.lying && !p.digs) this.load(p.load.item, goods.shown(p.load.share * cfg.goods.carryVolume), x, floor, y, angle, now);
       this.otters.push({ id: o.id, at: { x, y }, floor, lying: p.lying || p.down });

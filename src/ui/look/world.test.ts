@@ -4,7 +4,8 @@ import { homePower } from '../../sim/battle/devices';
 import type { Otter } from '../../sim/battle/types';
 import { Session } from '../session';
 import { Show } from '../show';
-import { CREW, goodsOf, kitOf } from './kit';
+import { CREW, goodsOf, kitOf, stackOf } from './kit';
+import { stack } from './models';
 import type { KitModule, KitState } from './kit/types';
 import { World } from './world';
 
@@ -68,6 +69,25 @@ describe('what the picture shows of the otters\' day', () => {
     expect([low!.state.motion, by!.state.motion]).toEqual(['carried', 'haul']);
     expect(Math.hypot(low!.x - by!.x, low!.z - by!.z)).toBeLessThan(0.2);
     expect(low!.y).toBeGreaterThan(by!.y + 0.3);
+  });
+
+  it('goods on the floor are one pile, higher the more there are, and whoever stands there stands on top', () => {
+    const { b, d, cfg } = new Session({ seed: 8, start: 'beginning' }).board();
+    const { x, y } = b.otters[0]!;
+    const tile = y * d.width + x;
+    const at = (stone: number): { amount: number; feet: number } => {
+      const all = draw((s) => {
+        s.board().b.stock[String(tile)] = { stone };
+      });
+      const pile = all.find((c) => c.module === stackOf('stone'));
+      return { amount: pile!.state.amount, feet: all.find((c) => c.module === CREW)!.y };
+    };
+    const full = cfg.goods.floorVolume / cfg.items.stone!.volume;
+    const [some, much] = [at(Math.ceil(full / 5)), at(full)];
+    expect(much.amount).toBe(1);
+    expect(some.amount).toBeLessThan(0.3);
+    expect(much.feet).toBeCloseTo(stack.topOf('stone', 1));
+    expect(some.feet).toBeLessThan(much.feet);
   });
 
   it('a freezer shows whether it is cooled, and how far it has thawed', () => {

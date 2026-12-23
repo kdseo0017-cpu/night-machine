@@ -60,8 +60,8 @@ export function joinsOf(same: (dx: number, dy: number) => boolean): Joins {
   return { left: same(-1, 0), right: same(1, 0), front: same(0, 1), back: same(0, -1), leftBack: same(-1, -1), rightBack: same(1, -1), leftFront: same(-1, 1), rightFront: same(1, 1) };
 }
 
-/** The weak lamps at night [director 2026-12-23]: over the rig, and over each otter that digs. [Strength from the stage; Claude, for testing] */
-const LAMP = { color: new THREE.Color('#ffd8a0'), k: 8, rig: { ahead: 2.8, up: 3, reach: 6 }, digger: { up: 1.7, reach: 5 }, day: 0.95 };
+/** The weak lamps at night [director 2026-12-23]: over the rig, over each otter that digs, and over those on a deck without walls. [Strength from the stage; Claude, for testing] */
+const LAMP = { color: new THREE.Color('#ffd8a0'), k: 8, rig: { ahead: 2.8, up: 3, reach: 6 }, digger: { up: 1.7, reach: 5 }, open: { up: 1.7, reach: 4, k: 0.7 }, day: 0.95 };
 
 /** "To be dug": four thin corners round a tile, seen through everything. At night they are fainter, so that nothing dazzles. */
 const MARK = { color: '#d9cfb4', far: 0.43, long: 0.2, wide: 0.035, up: 0.5, night: 0.18, day: 0.5 };
@@ -105,9 +105,10 @@ export class Outside {
 
   private readonly rigs: RigAt[] = [];
   private readonly diggers: { x: number; y: number }[] = [];
+  private readonly open: { x: number; y: number }[] = [];
 
   begin(daylight: number): void {
-    this.rigs.length = this.diggers.length = 0;
+    this.rigs.length = this.diggers.length = this.open.length = 0;
     this.marks.begin();
     this.ink.opacity = MARK.night + (MARK.day - MARK.night) * daylight;
   }
@@ -153,12 +154,18 @@ export class Outside {
     if (digs) this.airs.push({ of: handdrill, words: { x, y, z, yaw, dig: true } });
   }
 
-  /** The weak lamps, before the light is written down: they hang where the rigs and the diggers of the last picture were. */
+  /** An otter on a deck without walls has a lamp too: it has to find what lies there. */
+  lamp(x: number, y: number): void {
+    this.open.push({ x, y });
+  }
+
+  /** The weak lamps, before the light is written down: they hang where the rigs and the otters of the last picture were. */
   lamps(light: LightRig, daylight: number): void {
     if (daylight > LAMP.day) return;
     const k = LAMP.k * (1 - daylight);
-    const { rig: of, digger } = LAMP;
+    const { rig: of, digger, open } = LAMP;
     for (const d of this.diggers) light.flash(d.x, digger.up, d.y, digger.reach, LAMP.color, k);
+    for (const o of this.open) light.flash(o.x, open.up, o.y, open.reach, LAMP.color, k * open.k);
     for (const at of this.rigs) if (at.down === 1 && !at.off) light.flash(at.x + Math.cos(at.out) * of.ahead, of.up, at.y + Math.sin(at.out) * of.ahead, of.reach, LAMP.color, k);
   }
 

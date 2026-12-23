@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { Deck } from './deck';
 import { bare, leaves, makeHull, rectsOf, SIDES, type Part } from './hull';
 import { rooms } from './lightmap';
 import { Pods } from './pods';
@@ -85,5 +86,34 @@ describe('what counts as a room', () => {
     expect(share(17, 24)).toBeGreaterThan(share(18, 24));
     expect(share(18, 24)).toBeLessThan(0.6);
     expect(share(24, 24)).toBe(0);
+  });
+});
+
+describe('the light at the walls and on a bare deck', () => {
+  const lay = (hull: typeof one, wall: (x: number, y: number) => boolean): Deck => {
+    const grid = { width: 50, height: 50, blocks: new Uint8Array(2500) };
+    const stands = (x: number, y: number): boolean => hull.has(x, y) && wall(x, y);
+    for (let i = 0; i < 2500; i++) if (stands(i % 50, Math.floor(i / 50))) grid.blocks[i] = 1;
+    const share = rooms({ hull, grid, structure: (x, y) => (stands(x, y) ? 'stands' : null) });
+    const deck = new Deck(new THREE.Scene());
+    const scene = { lamps: [{ x: 14.5, y: 24.5 }], lines: [] } as unknown as Parameters<Deck['build']>[0]['scene'];
+    deck.build({ hull, wall: (x, y) => (stands(x, y) ? 'wall' : null), scene, things: [], room: (x, y) => share[(y - hull.box.y) * hull.box.w + x - hull.box.x] ?? 0 });
+    deck.dispose();
+    return deck;
+  };
+  const ring = (x: number, y: number): boolean => x <= 18 && (x === 10 || x === 18 || y === 20 || y === 28);
+  const both = (x: number, y: number): boolean => x === 10 || x === 18 || x === 27 || y === 20 || y === 28;
+
+  it('the strips run round a room, never along its outside', () => {
+    expect(lay(one, ring).strips).toHaveLength(28);
+    expect(lay(row, ring).strips).toHaveLength(28);
+    // The second room gets its own when its walls stand.
+    expect(lay(row, both).strips.some((l) => l.x > 19)).toBe(true);
+  });
+
+  it('small lamps stand at the open sides of a bare deck, and go where a wall is built', () => {
+    expect(lay(one, ring).edge).toEqual([]);
+    expect(lay(row, ring).edge).toHaveLength(9);
+    expect(lay(row, both).edge).toEqual([]);
   });
 });

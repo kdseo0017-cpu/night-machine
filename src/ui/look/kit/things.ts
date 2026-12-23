@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   bed as bedModel, collector as collectorModel, combatRack, door as doorModel, fiberwood as fiberwoodModel, freezer, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
-  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, vein as veinModel,
+  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
@@ -293,6 +293,17 @@ export const goodsKit = (kind: string, height = 0.3): KitThing => ({
   model: goods,
   say(_s, w) {
     w.kind = kind;
+  },
+});
+
+/** A tile of floor full of one kind of goods, by `amount`. */
+export const stackKit = (kind: string): KitThing => ({
+  height: stack.topOf(kind, 1),
+  model: stack,
+  say(s, w) {
+    w.kind = kind;
+    w.n = s.seed;
+    w.amount = s.amount;
   },
 });
 

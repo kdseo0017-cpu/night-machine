@@ -38,6 +38,8 @@ export interface DeckPlan {
   /** A wall that stands, or a door: strips hang on walls only. */
   wall: (x: number, y: number) => 'wall' | 'door' | 'wreck' | null;
   scene: LeverScene;
+  /** How much of a room a tile is, 0-1 (lightmap.ts). */
+  room: (x: number, y: number) => number;
   /** What stands on the deck: it says what each part of the floor is for. */
   things: readonly Placed[];
 }
@@ -110,6 +112,8 @@ export class Deck {
   readonly headlamps: { x: number; z: number; side: number }[] = [];
   readonly exhausts: { x: number; z: number }[] = [];
   strips: Strip[] = [];
+  /** Small lamps at the edge of a part without walls. */
+  edge: Strip[] = [];
   private readonly filled = new Float32Array(LINES);
   private readonly bright = new Float32Array(LINES);
   private readonly glowMat = glowMaterial(this.chan);
@@ -342,8 +346,10 @@ export class Deck {
    * Room light: a slim strip built into the top inner edge of the walls. No bulbs and no fixtures: the light of a room
    * is part of its walls. Each tile-long piece belongs to the zone of the lamp of the lever scene that is nearest.
    */
-  private layStrips({ hull: { box, has }, wall, scene }: DeckPlan, S: Mesher, G: Glows): void {
+  private layStrips({ hull, wall, room, scene }: DeckPlan, S: Mesher, G: Glows): void {
+    const { box, has, inside, size } = hull;
     this.strips = [];
+    this.edge = [];
     const lamps = scene.lamps;
     const zoneOf = (x: number, z: number): number => {
       let best = 0;
@@ -360,6 +366,8 @@ export class Deck {
     for (let y = box.y; y < box.y + box.h; y++) {
       for (let x = box.x; x < box.x + box.w; x++) {
         if (!has(x, y) || wall(x, y) !== null) continue;
+        // A deck that lies open has none, not even along the outside of the room beside it.
+        if (!inside(x, y) && room(x, y) < 0.5) continue;
         for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
           if (wall(x + dx, y + dy) !== 'wall') continue;
           const ex = x + 0.5 + dx * 0.45;
@@ -370,6 +378,28 @@ export class Deck {
           S.box(ex, WALL_H - 0.15, ez, flat ? 1 : 0.08, 0.05, flat ? 0.08 : 1, LAMP_OFF, { bevel: 0.015 });
           G.add(zone, (m) => m.box(ex, WALL_H - 0.15, ez, flat ? 1 : 0.08, 0.05, flat ? 0.08 : 1, WHITE, { bevel: 0.015 }));
           this.strips.push({ x: ex - dx * 0.15, z: ez - dy * 0.15, zone });
+        }
+      }
+    }
+    // A part without walls has small hooded lamps on its lip instead, three to a side, until a wall takes their place.
+    for (const part of hull.parts) {
+      if (part.closed) continue;
+      for (const side of SIDES) {
+        const [dx, dy] = side;
+        for (const i of [1, (size - 1) / 2, size - 2]) {
+          const x = part.x + (dx === 0 ? i : dx > 0 ? size - 1 : 0);
+          const y = part.y + (dy === 0 ? i : dy > 0 ? size - 1 : 0);
+          if (has(x + dx, y + dy) || wall(x, y) !== null) continue;
+          const ex = x + 0.5 + dx * 0.44;
+          const ez = y + 0.5 + dy * 0.44;
+          const zone = zoneOf(ex, ez);
+          S.at(ex, 0, ez, Math.atan2(-dx, -dy), () => {
+            S.box(0, 0.1, 0, 0.3, 0.12, 0.09, P.steelD, { bevel: 0.015 });
+            S.box(0, 0.165, 0.03, 0.34, 0.025, 0.15, P.steel, { bevel: 0.008 });
+            S.box(0, 0.105, 0.047, 0.22, 0.05, 0.01, LAMP_OFF, { bevel: 0 });
+          });
+          G.add(zone, (m) => m.at(ex, 0, ez, Math.atan2(-dx, -dy), () => m.box(0, 0.105, 0.05, 0.22, 0.05, 0.012, tone(WHITE, 0.6), { bevel: 0 })));
+          this.edge.push({ x: ex - dx * 0.1, z: ez - dy * 0.1, zone });
         }
       }
     }

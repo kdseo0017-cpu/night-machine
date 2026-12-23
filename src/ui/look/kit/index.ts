@@ -3,8 +3,9 @@
  * knows how a thing is built. Its flat likeness for the plain painter is in ../../looks.ts.
  */
 import {
-  bed, collector, door, fiberwood, field, firingStep, freezerRack, gearRack, goodsKit, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, potato, refinery, research, rig, rock, smelter, stove, turret, wall, workbench,
+  bed, collector, door, fiberwood, field, firingStep, freezerRack, gearRack, goodsKit, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, potato, refinery, research, rig, rock, smelter, stackKit, stove, turret, wall, workbench,
 } from './things';
+import { stack } from '../models';
 import type { KitModule, KitThing } from './types';
 
 export const KIT: Record<string, KitModule> = {
@@ -23,6 +24,10 @@ export const KIT: Record<string, KitModule> = {
 const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel'), mushroom: goodsKit('mushrooms'), fineMeal: goodsKit('fineMeal', 0.15), simpleMeal: goodsKit('simpleMeal'), preservedMeal: goodsKit('preservedMeal') };
 
 export const ITEMS: readonly KitThing[] = Object.values(GOODS);
+
+const STACKS: Record<string, KitThing> = Object.fromEntries(stack.KINDS.map((kind) => [kind, stackKit(kind)]));
+/** What lies on the floor by the tile; null = a kind that comes only by the piece. */
+export const stackOf = (item: string): KitThing | null => STACKS[item] ?? null;
 
 /** Everyone aboard. */
 export const CREW: KitThing = otter;

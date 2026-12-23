@@ -12,7 +12,7 @@ import { Flow, FLOW } from './flow';
 import { distance, pause } from './gaze';
 import { MAX_CONE, shared } from './gl/lit';
 import { Jolt, JOLT } from './jolt';
-import { CREW, goodsOf, KIT, kitOf } from './kit';
+import { CREW, goodsOf, KIT, kitOf, stackOf } from './kit';
 import { LightRig } from './lights';
 import { LAMPS, tierAt } from './tiers';
 import { GUN, Show, waveFront } from '../show';
@@ -28,7 +28,7 @@ const cfg = START_CONFIGS.lastDay.battle;
 describe('the kit', () => {
   // What the rules do not know yet, and the rig, which takes no tile.
   const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, refinery: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), rig: { w: 4, h: 2 } };
-  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['handdrill', handdrill], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)])];
+  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['handdrill', handdrill], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
 
   it('has a model for everything the game can put on the map', () => {
     const ids = [...Object.keys(cfg.structures), ...Object.keys(cfg.objects), ...Object.keys(cfg.monsters), ...Object.keys(cfg.terrain)];

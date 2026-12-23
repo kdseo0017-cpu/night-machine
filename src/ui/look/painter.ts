@@ -29,7 +29,7 @@ import { Ground } from './ground';
 import { hullOf, leaves, makeHull, rectsOf, type Hull } from './hull';
 import { kitOf } from './kit';
 import { HEART_EYE, LAMP_AT, PILLARS } from './kit/things';
-import { LightMaps } from './lightmap';
+import { LightMaps, rooms } from './lightmap';
 import { LightRig } from './lights';
 import { lerp, smoothstep } from './noise';
 import { pick } from './pick';
@@ -286,20 +286,26 @@ export class LookPainter implements Painter {
       const def = objectDef(cfg, o);
       return { def: o.def, x: o.tile % d.width, y: Math.floor(o.tile / d.width), w: o.turned ? def.h : def.w, h: o.turned ? def.w : def.h };
     });
-    this.deck.build({ hull, wall, scene: this.show.scene, things });
     // Light is stopped by what stands, an open door included: the leaf slides, the room stays its own.
     const blocks = new Uint8Array(d.width * d.height);
     for (const key of Object.keys(map.base)) if (map.base[key]?.wrecked === false) blocks[Number(key)] = 1;
     const heart = b.objects.find((o) => !objectDef(cfg, o).movable);
     const at = this.show.scene.heart;
-    this.maps.bake({
+    const place = {
       hull,
       grid: { width: d.width, height: d.height, blocks },
-      structure: (x, y) => {
+      structure: (x: number, y: number) => {
         const w = wall(x, y);
         return w === null ? null : w === 'wreck' ? 'wreck' : 'stands';
       },
+    } as const;
+    const share = rooms(place);
+    this.deck.build({ hull, wall, scene: this.show.scene, things, room: (x, y) => share[(y - hull.box.y) * hull.box.w + x - hull.box.x] ?? 0 });
+    this.maps.bake({
+      ...place,
+      rooms: share,
       strips: this.deck.strips,
+      edge: this.deck.edge,
       heart: at,
       pillars: heart ? [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: at.x + sx * PILLARS.at, z: at.y + sz * PILLARS.at, half: PILLARS.half }))) : [],
     });
