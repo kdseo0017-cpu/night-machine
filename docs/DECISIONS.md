@@ -735,7 +735,7 @@ The director's answers after look-dev round 4, given after a conversation with a
   - A module has no set purpose. What it is for depends on how the player uses the space after it is attached.
   - This settles the 2026-12-19 leaning "each support (wheel) adds a square open steel deck block".
 - **Decided — an attached module belongs to the machine for good; joints never break (director).** Breakable joints would make the game too hardcore.
-- **Decided — the game starts with one module, and a second module becomes possible fairly early (director).** The director had first leaned toward two, since a 3 × 3 heart leaves one module cramped even at about 10 × 10. The size is balance work for later. *(Later the same day the director was weighing odd module sizes, with the start count following the size: 11 × 11 and one module, 9 × 9 and two, or 7 × 7 and two or three. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)* *(Decided 2026-12-22: 9 × 9, starting with one. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
+- **Decided — the game starts with one module, and a second module becomes possible fairly early (director).** The director had first leaned toward two, since a 3 × 3 heart leaves one module cramped even at about 10 × 10. The size is balance work for later. *(Later the same day the director was weighing odd module sizes, with the start count following the size: 11 × 11 and one module, 9 × 9 and two, or 7 × 7 and two or three. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)* *(Decided 2026-12-22: 9 × 9, starting with one. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)* *(Changed 2026-12-23: the game starts with two modules. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
 - **Decided — a new module may touch the machine along as little as one tile of edge; corner-only (diagonal) contact does not count (ops' option (a), director).** *(Extended later the same day: a new module may also overlap the deck already there. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)* *(Changed 2026-12-22: that extension is withdrawn; modules never overlap. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)*
   - Ops' notes: one-tile necks are allowed, and outlines can turn jagged, adding wall faces for monsters to strike. That is the player's choice.
   - Not chosen: (b) a full side must meet; (c) half-offset snapping, as in brickwork (outside assistant).
@@ -902,7 +902,7 @@ The director's answers to the sight questions, the module size and the plan for 
 - **Proposed (ops, not answered yet) — no tall rock stands within 3 tiles of the anchored machine** *[Claude, for testing]*, so that no blind spot sits right against the walls. *(Decided later the same day. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 
 ### Modules
-- **Decided — a module is 9 × 9 tiles, and the game starts with one (director).** This closes the open module size and answers part of heritage question 6; the starting layout, storage and room rules stay open there.
+- **Decided — a module is 9 × 9 tiles, and the game starts with one (director).** This closes the open module size and answers part of heritage question 6; the starting layout, storage and room rules stay open there. *(Changed 2026-12-23: the start count is two; the size stays. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
   - Rejected: 11 × 11. It is too big, it leaves less freedom of shape, and fitting three or four rooms into the first module goes against the design: the player must have a strong reason to add modules. 7 × 7 was not chosen.
   - Early on the player places only a research bench, a stove, beds and a workbench, with no separate rooms.
   - Bonuses for separate rooms (research room, sick room, bedrooms, later one per otter, and kitchen) are the reason to expand from the early-to-mid game on. *(2026-12-22, later: bonuses for the four rooms are decided. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
@@ -930,7 +930,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
 
 ### Storage
 - **Decided — no central store (director).** Storage is 1 × 1 racks, dragged out in rows: material racks, which draw no power, and freezer racks, which draw power and stop spoiling. It was the old game's default, and the director likes it.
-- **Decided — the first 9 × 9 module starts with 2–3 material racks and 1–2 freezer racks along the wall (director).** The look goal: racks visibly fill up, and freezer racks glow blue.
+- **Decided — the first 9 × 9 module starts with 2–3 material racks and 1–2 freezer racks along the wall (director).** The look goal: racks visibly fill up, and freezer racks glow blue. *(Changed 2026-12-23: the player builds the racks. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
 - **Decided — each rack tile has a total capacity, each item has a volume, and items mix in one rack (director).**
   - Rejected: one kind of item per tile.
   - Starting values, from the outside assistant *[for testing]*: capacity 100; materials 1–2; raw food 4; a cooked meal 10.
@@ -972,7 +972,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - Reason: it would be too complex, and it would put players off building with tier-1 materials early.
 - More materials come after the MVP. They go into the single content table, as `CLAUDE.md` already requires.
 - **Proposed (ops, shown to the director, not answered one by one):**
-  - The game starts with enough steel for one smelter, which makes it the natural first goal.
+  - The game starts with enough steel for one smelter, which makes it the natural first goal. *(Changed 2026-12-23: 300 steel lies at the start. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
   - Refining is a gain, never a must: chemfuel runs longer for the same rack space.
   - The smelter runs on power only.
   - The MVP has one raw metal, ore; scrap comes later.
@@ -1051,12 +1051,12 @@ The director's answers on starting numbers, storage on the floor, and the otters
 ### Starting numbers for the materials
 Ops' proposals, recorded with the director's approval as test values; none of them is a rule. All *[for testing]*.
 - Volume: every material 1, ore 2.
-- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour. *(Changed later the same day: that is one module; every further module adds 5. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)* *(Changed 2026-12-23, as a trial: one otter on the drill digs 15 an hour, and smelting takes twice as long. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)* *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour. *(Changed later the same day: that is one module; every further module adds 5. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)* *(Changed 2026-12-23, as a trial: one otter on the drill digs 15 an hour, and smelting takes twice as long. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)* *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-23: the 5 are added from the third module on. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
 - Running collects 10 stone per hour. One wall tile costs 10 stone.
 - Smelting: 2 ore make 1 steel. Crafting: 3 steel make 1 component.
 - Refining: 2 shale make 1 chemfuel, which runs the machine as far as 3 shale; 3 shale make 1 polymer.
 - Costs: smelter 30 steel; basic turret 20 steel; material rack 5 steel; freezer rack 10 steel and 1 component; mortar 40 steel and 6 components; the deck of a new module 100 steel. *(Changed later the same day: the deck of a new module costs 60 steel. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)* *(Changed 2026-12-23, as a trial: the second module comes with its outer walls, for 60 steel and 250 stone. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
-- The game starts with 60 stone, 60 steel, 100 shale, 20 wood fibre and 4 components.
+- The game starts with 60 stone, 60 steel, 100 shale, 20 wood fibre and 4 components. *(Changed 2026-12-23: the starting stock. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
 - **Proposed (ops, not answered yet) — the second module is only just affordable right before the first dark era.** The alternative is day 4–5, with the deck at 60 steel. *(Decided later the same day: the alternative, day 4–5 at 60 steel. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 - These numbers belong to the full game. The first playable keeps its own simpler prices.
 
@@ -1200,11 +1200,11 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
   - At the cap the player cannot attach another deck, and the screen says that the generator must be upgraded. This way nobody builds a machine that cannot move when the dark era comes (outside assistant, approved).
 - **Decided — every module costs the same (director).** The deck costs 60 steel *[for testing]*, whichever module it is; it was 100. *(Changed 2026-12-23, as a trial: the second module comes with its outer walls, for 60 steel and 250 stone. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
   - Rejected: prices that climb with each module (the outside assistant's table). The higher materials go into the generator's upgrades instead: components for tier 2, polymer for tier 3 (approved).
-- **Decided — the second module becomes affordable around day 4–5 (director),** well before the first dark era, so that the refinery can still help to prepare for it.
+- **Decided — the second module becomes affordable around day 4–5 (director),** well before the first dark era, so that the refinery can still help to prepare for it. *(Changed 2026-12-23: the second module is there from the start; the day for a bought one is open. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
 
 ### Fuel while running
-- **Decided — fuel use follows the number of modules: the first module counts as heavy, because it carries the generator, and every further module adds half as much (director).** This replaces ops' proposal of 15% more per module.
-  - With today's test value for one module that is 10 shale per game hour for the first and 5 for each further one *[for testing]*. A dark era of two days then takes 480 shale with one module, 720 with two, 960 with three, 1200 with four and 1680 with six.
+- **Decided — fuel use follows the number of modules: the first module counts as heavy, because it carries the generator, and every further module adds half as much (director).** This replaces ops' proposal of 15% more per module. *(Changed 2026-12-23: the half counts from the third module on. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
+  - With today's test value for one module that is 10 shale per game hour for the first and 5 for each further one *[for testing]*. A dark era of two days then takes 480 shale with one module, 720 with two, 960 with three, 1200 with four and 1680 with six. *(Changed 2026-12-23: two modules burn 10; the 5 are added from the third on. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
   - *Ops' count:* burned as chemfuel, those become 320, 480, 640, 800 and 1120 shale mined. A machine with two modules that refines everything needs as much shale as one with a single module that burns it raw.
   - Building material still has no effect on weight. The engine's power draw does not grow with the modules (approved).
 
@@ -1464,7 +1464,7 @@ Numbers marked *[for testing]* are starting values to tune by play.
 - *Claude's reading (shown to the director, who then approved going on):* the answer "let's go with it" covers the rest of the same proposal, all *[for testing]*:
   - Left out: food, mood, research, components, the second module, skills and choosing the otters. The three otters work at the same speed.
   - The mortar stays, for 58 steel in this build only, because saving up for it was fun. That is its price with the components counted as steel.
-  - It starts with a base that is not finished: outer walls, generator, beds, combat rack, one drill, the collector, three material racks and two turrets. *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+  - It starts with a base that is not finished: outer walls, generator, beds, combat rack, one drill, the collector, three material racks and two turrets. *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-23: two modules with almost nothing built. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
   - A result screen comes after the first dark era, and play may go on. A second way to start is one day before the dark era.
 
 ### The generator's fuel store
@@ -1671,7 +1671,7 @@ The director looked at eight pictures without being told where they came from or
 The director: go with the proposal for now; it is not final and will be changed later. *Claude's reading:* the answer names stone and stands for the whole proposal, because its four parts depend on each other. All numbers are *[for testing]*.
 - **Trial — the drill digs stone too.** The player chooses ore, shale or stone; stone comes twice as fast as ore. What the collector picks up while running stays as an extra. This replaces "stone comes only while running" for the time of the trial. *(Ended 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 - **Trial — the drill is 1×1 and costs 40 steel** (before: 1×2, 120). *(Ended 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
-- **Trial — the second module comes with its outer walls,** for 60 steel and 250 stone, so that nobody builds a module they cannot close.
+- **Trial — the second module comes with its outer walls,** for 60 steel and 250 stone, so that nobody builds a module they cannot close. *(Changed 2026-12-23: this is now the third module; the trial goes on. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
 - **Trial — digging is faster (15 an hour instead of 10), smelting takes twice as long,** so that ore is piled up in the light and worked in the dark. *(Changed 2026-12-23, the part about the drill's digging speed: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 - **Put right without a new rule:** the shale figure counts the drills' trays; a lying otter can be clicked over its whole body, and clicking again goes on to what lies under it. *(Changed 2026-12-23, the part about the drills' trays: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 
@@ -1764,3 +1764,45 @@ The director: go with the proposal for now; it is not final and will be changed 
 - **Decided — outside at night the digging otters and the rig carry a weak lamp (director).** All else outside stays black. *Claude's handling:* the lamp is look only; it has no effect on monsters, sight or power.
 - With this the shape of every machine and piece of furniture of the first release is settled. *[Ops' proposal, not answered yet]* walls, doors, floors, firing steps, tracks and carried goods are made once each to match and are judged in the game.
 - *Claude's note on addendum 16:* "no strong colours inside" is about furniture and props; otters, crops and status lights keep theirs, as decided in addendum 11.
+
+## 2026-12-23 (addendum 18) — a new start: two modules torn off a big base
+
+Build 2 and the new look are one game file from now on. The director plays it to the end of the first dark era; numbers of the later days are tuned together after that.
+
+### Why
+- **The director's finding:** the start is tedious. The base is too cramped, nothing grows quickly in the first minutes, standing still is as good as growing, and shale presses from the first hour. In RimWorld one starts with nothing, and getting through the first night is the goal.
+
+### The start
+- **Decided — the game starts with two modules and room to grow; almost nothing is built, and the materials lie there (director).** This replaces the start with one module and the ready base of build 1. It belongs to build 2.
+- **Decided — the two modules have just been torn off a big base (director, taking up an outside assistant's advice):**
+  - The core has the generator and its outer walls on three sides. The fourth side, where it was torn off, is open.
+  - The cargo deck beside it is bare and carries the goods that were saved.
+  - The choice of the first day: close only the open side and use the cargo deck as an open yard, or wrap both modules.
+- **Decided — the generator starts full; two modules burn what one burnt until now, and each further one adds 5 an hour; the first steps speak of shale only after the first raid (approved).**
+- **Decided — the first raid comes on the evening of day 2 (approved).**
+- *Ops, for testing:*
+  - 400 stone, 300 steel and 29 preserved meals. Closing the open side takes about two hours of the game, wrapping both about five.
+  - The open side is the one toward the cargo deck. A wrecked door lies in its middle and a wrecked wall at each end, so that one sees where a door belongs; one door stands in the core's outer wall.
+  - Bed 10 steel, combat rack 25, collector 20. The module bought in play is now the third.
+  - Whoever builds nothing loses the first raid, and with it the game. *To ask after play:* is that too hard?
+
+### Modules, walls and the road
+- *Ops, for testing,* after an independent review:
+  - No wall is finished while it would cut an otter off from the generator, the goods or its bed; the gap stays open until there is another way. Furniture that would block the only way is refused.
+  - A module joined over the only door brings a door in its own far wall, free.
+  - The machine waits until everybody can reach the generator over the deck.
+  - Fuel and food for the dark era count only what can be reached while driving. A notice names what is out of reach, and from the day before the dark on otters bring it over.
+
+### Mining and stock
+- *Ops, for testing:* the rig pumps 2 shale an hour, 6 on a field, instead of 5 and 15. The factor of three stays as decided. At 5 an hour the first dark era was provided for by the end of day 2.
+- *Ops' reading:* steel gets no limit; a base whose racks are full has its rig standing still, and the existing notice says so.
+- **Decided — the line of the first steps about digging ore outside stays as it is (director).**
+- **Open, after the director's play:** how the rig keeps up with a growing base (a second rig, or a better one); what otters do in the two dark days, in which the bots' otters have nothing to do for three quarters of the time.
+
+### Order of work
+- **Decided — rules and look are merged into one game file, and the director gets only that one (director).** It stays off `main` until the director says so.
+- **Decided — the file comes before the fine balance (director).** Only the pace up to the first raid and faults that end or spoil a game were checked first.
+
+### After the MVP (the director's picture, parked)
+- At least four terrain themes and a map that holds them; an opening trailer.
+- A tutorial that is a large battle with final weapons and spells: a big base is losing, some stay behind and others detach modules and flee. The new start is the moment after it.
