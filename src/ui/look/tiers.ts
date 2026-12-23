@@ -106,16 +106,16 @@ export interface LampDef {
   low?: boolean;
 }
 export const LAMPS = {
-  search: { color: C('#ffeccc'), intensity: 125, angle: 0.21, penumbra: 1, range: 16, focus: 1.4, air: 0.0075 } as LampDef,
+  search: { color: C('#ffeccc'), intensity: 78, angle: 0.175, penumbra: 1, range: 16, focus: 1.4, air: 0.0055 } as LampDef,
   headNight: { color: C('#ffe6b8'), intensity: 26, angle: 0.4, penumbra: 0.9, range: 14, air: 0.085 } as LampDef,
   /** In the dark era the grey eats the headlights after three to four tiles. */
   headDark: { color: C('#ffdfae'), intensity: 11, angle: 0.44, penumbra: 0.9, range: 4.7, air: 0.085 } as LampDef,
   decay: 1.4,
 };
 
-/** How a searchlight follows its gun: turn in radians a second (faster with the game, up to `fast` times), the rest eases (`power`: when the lamp gets or loses its power); nearest aim (so that the crowd
+/** How a searchlight follows its gun (`out`: how far before the gun its light starts at most, in tiles): turn in radians a second (faster with the game, up to `fast` times), the rest eases (`power`: when the lamp gets or loses its power); nearest aim (so that the crowd
  * behind the first ones at the wall is lit, too) and aim at rest in tiles. [Claude, for testing] */
-export const SWING = { turn: 0.5, fast: 4, ease: 2.5, power: 4, near: 3.2, idle: 7, dim: 0.42, aboard: 0.3, day: 0.3 };
+export const SWING = { turn: 0.5, fast: 4, ease: 2.5, power: 4, near: 3.2, idle: 7, aboard: 0.3, day: 0.3, out: 1.3 };
 
 export const FLASH = {
   muzzle: C('#ffd7a0'), /** Paler than the flame: the lit smoke around it sends its light on, too. */

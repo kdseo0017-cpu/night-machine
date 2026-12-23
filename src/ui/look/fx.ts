@@ -39,8 +39,9 @@ const IRON: Burst = { out: [3, 7], up: [2, 5], size: [0.04, 0.11], life: 1.6, ho
 /** What a shockwave rolls along the ground. */
 const GRAVEL: Burst = { out: [3, 8], up: [0.8, 2.4], size: [0.05, 0.15], life: 2, hot: 0, color: [0.25, 0.17, 0.11], tone: [0.5, 1.2], from: 0.3 };
 const SOIL: Vec3 = [0.24, 0.17, 0.11];
-/** What a shockwave sweeps up: by night dark, or it would glow in the searchlights; by day paler than the ground, or it would not be seen. */
-const SWEPT = { night: [0.2, 0.155, 0.11] as Vec3, day: [0.36, 0.285, 0.21] as Vec3 };
+/** What a shockwave sweeps up: by night dark, or it would glow in the searchlights; by day a little paler than the ground. In the black of night its front has a faint grey of its own
+ * (`seen`): one must see where it went. [Claude, for testing] */
+const SWEPT = { night: [0.2, 0.155, 0.11] as Vec3, day: [0.36, 0.285, 0.21] as Vec3, seen: [0.075, 0.066, 0.056] as Vec3 };
 const WALL_STONES: Burst = { out: [0.4, 3], up: [1.2, 4.4], size: [0.07, 0.28], life: 26, hot: 0, color: [0.26, 0.28, 0.3], tone: [0.6, 1.5], from: 0.4 };
 const CHIPS: Burst = { out: [0.6, 2.2], up: [1.2, 3], size: [0.04, 0.09], life: 2.5, hot: 0, color: [0.3, 0.32, 0.34], tone: [0.6, 1.2] };
 const ORE_CHIPS: Burst = { out: [0.3, 1.1], up: [0.8, 1.8], size: [0.04, 0.08], life: 2, hot: 0.3, color: [0.2, 0.2, 0.24], tone: [0.7, 1.2] };
@@ -657,7 +658,13 @@ export class LookFx {
       const r = at(i, 20) + (h(i, 52) - 0.5) * 0.08;
       const d = far * (0.9 + 0.1 * h(i, 53)) + over * 0.35;
       const k = over / 0.6;
-      s.smoke(p.x + Math.cos(r) * d, ground + 0.22 + k * 0.25, p.y + Math.sin(r) * d, 0.3 + (0.45 * far) / p.reach + k * 0.55, dust, 1.05 + 0.25 * h(i, 54), 0.5 * smoothstep(0.7, 1.7, far) * (1 - k) ** 2, r + a * 3, i + p.seed, 0.4);
+      const x = p.x + Math.cos(r) * d;
+      const y = p.y + Math.sin(r) * d;
+      const up = ground + 0.22 + k * 0.25;
+      const size = 0.3 + (0.45 * far) / p.reach + k * 0.55;
+      const thick = 0.5 * smoothstep(0.7, 1.7, far) * (1 - k) ** 2;
+      s.smoke(x, up, y, size, dust, 1.05 + 0.25 * h(i, 54), thick, r + a * 3, i + p.seed, 0.4);
+      if (sun < 0.9) s.fire(x, up, y, size, SWEPT.seen[0] * (1 - sun), SWEPT.seen[1] * (1 - sun), SWEPT.seen[2] * (1 - sun), thick, r + a * 3, i + p.seed);
     }
     // What it leaves behind on its way: thin streaks of dust that still drift outward.
     for (let i = 0; i < 16; i++) {

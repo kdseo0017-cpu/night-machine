@@ -1,5 +1,5 @@
 // The mortar, 1 x 1, on a wall top: the round one. State as the turret's; its tube is raised as it wakes, dark bore up.
-import { Mesher, paint, tone, glowPaint } from './geo.js';
+import { Mesher, paint, tone } from './geo.js';
 import { Rig, RigSet } from './rig.js';
 import { P, blot, hurtAir, frac, smooth, shard } from './common.js';
 import { WALL_H } from '../view/dims.js';
@@ -8,7 +8,6 @@ const GREEN = paint('#5f9150', 0.48, 0.08), GREEN_L = tone(GREEN, 1.2), DARK = p
 const LAMP = { c: [1, 1, 1], r: 0.3, m: 0, g: 1, t: 1 };
 function foot(m) {
   m.cyl(0, 0.05, 0, 0.48, 0.1, 20, DARK, { top: tone(DARK, 1.35) });
-  m.cyl(0, 0.106, 0, 0.44, 0.012, 24, glowPaint('#ff7a24', 2.2, 2), { bevel: 0 }); // the power ring
   m.cyl(0, 0.125, 0, 0.385, 0.08, 20, GREEN, { top: tone(GREEN, 0.8) });
 }
 function whole() {
@@ -38,7 +37,7 @@ function wreck() {
   return m;
 }
 export function build({ cap = 6 } = {}) {
-  return new RigSet('mortar', { whole: new Rig('mortar', whole(), { cap, glows: 2, tints: 2 }), wreck: new Rig('mortarWreck', wreck(), { cap: 2, glows: 2 }) });
+  return new RigSet('mortar', { whole: new Rig('mortar', whole(), { cap, glows: 1, tints: 2 }), wreck: new Rig('mortarWreck', wreck(), { cap: 2 }) });
 }
 const UP = 1.02, q = {};
 export function pose(o, s, t) {
@@ -58,7 +57,6 @@ export function pose(o, s, t) {
   if (off) r.tint(1, 1, 0.09, 0.05).glow(1, 3);
   else if (s.hurt) r.tint(1, 1, 0.52, 0.07).glow(1, frac(t * 1.1 + seed) < 0.55 ? 3 : 0.3);
   else r.tint(1, 0.3 + 0.7 * (1 - w), 1 - 0.25 * (1 - w), 0.4).glow(1, 0.35 + 1.5 * w);
-  r.glow(2, off ? 0 : 0.06 + 0.94 * w);
   r.done();
 }
 export const mouth = (s, out = [0, 0, 0]) => { const c = Math.cos(s.aim || 0), k = Math.sin(s.aim || 0), d = 0.24; out[0] = s.x + c * d; out[1] = (s.y ?? WALL_H) + 0.78; out[2] = s.z + k * d; return out; };
@@ -67,7 +65,6 @@ export function air(fx, s, t) {
   const y = s.y ?? WALL_H, a = s.since ?? -1;
   if (s.hurt) { hurtAir(fx, s.x, y + 0.4, s.z, t, Math.round(s.x * 5 + s.z), 1); if (s.hurt === 'wreck') return; }
   if (s.mode === 'nopower') return;
-  if ((s.wake ?? 1) > 0.5) fx.flash(s.x, y + 1.25, s.z, 2.1, [1, 0.25, 0.045], 1.2 * (s.wake ?? 1));
   if (a < 0) return;
   // a thump of flame out of the tube and a ring of smoke rolling off the wall top
   mouth(s, _m);

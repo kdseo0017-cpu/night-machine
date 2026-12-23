@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { RELIEF_MAIN, RELIEF_PARS } from './relief';
 
 export const MAX_FLASH = 12;
-export const MAX_CONE = 8;
+export const MAX_CONE = 6;
 export const ZONES = 8;
 
 const v4s = (n: number): THREE.Vector4[] => Array.from({ length: n }, () => new THREE.Vector4());

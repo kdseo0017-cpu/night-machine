@@ -87,6 +87,8 @@ export class Beams {
             float att = e * e * (3.0 - 2.0 * e) * win * win / max(pow(dl, uConeDecay), 0.7);
             // it is thick close to the lamp and thin over the crowd: a veil there would hide the dark shards in it
             att *= 0.3 + 0.7 / (1.0 + dl * dl * 0.12);
+            // and it begins a little way out: a row of lamps would be a crown of light on the wall
+            att *= smoothstep(0.2, 1.7, dl);
             // dust in the air: it hangs in the world (so it falls behind a running machine), thicker near the
             // ground, and drifts through the beam on the wind
             vec3 q = (p + vec3(uOff.x, 0.0, uOff.y)) * vec3(0.55, 1.4, 0.55) + vec3(uTime * 0.22, -uTime * 0.04, uTime * 0.13);

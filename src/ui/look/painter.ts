@@ -9,7 +9,6 @@ import { objectDef } from '../../sim/battle/derive';
 import { homePower } from '../../sim/battle/devices';
 import { standLeft } from '../../sim/battle/era';
 import type { Ctx } from '../art';
-import { lampPoint } from '../fx';
 import { lookOf } from '../looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Quality, Seen } from '../painter';
 import type { Session } from '../session';
@@ -45,6 +44,12 @@ const EYE = 80;
 
 const { head: HEADS, keep: KEPT } = scheme.light;
 const head: LampDef = { ...HEADS.night, color: HEADS.night.color.clone() };
+
+/** How far it is from a place on the deck to its edge, that way. */
+function leaves(deck: { x: number; y: number; size: number }, x: number, y: number, dx: number, dy: number): number {
+  const along = (at: number, from: number, d: number): number => (Math.abs(d) < 1e-6 ? Infinity : ((d > 0 ? from + deck.size : from) - at) / d);
+  return Math.max(0, Math.min(along(x, deck.x, dx), along(y, deck.y, dy)));
+}
 
 export class LookPainter implements Painter {
   readonly kind = 'look';
@@ -340,12 +345,12 @@ export class LookPainter implements Painter {
    * Where each searchlight looks. The gun snaps to its next target; its lamp swings after it and stays lit on the way:
    * light that jumps from one monster to the next would flicker over the whole crowd.
    */
-  private readonly lamps = new Map<number, { angle: number; reach: number; level: number; power: number }>();
+  private readonly lamps = new Map<number, { angle: number; reach: number; level: number; power: number; out: number }>();
 
   private searchlights(board: Board, dt: number, speed: number, beam: number): void {
     const { map, d, cfg, b } = board;
     const { show, rig } = this;
-    const { off, grid } = show;
+    const { off } = show;
     if (!b.leverDown) {
       this.lamps.clear();
       return;
@@ -373,18 +378,20 @@ export class LookPainter implements Painter {
       const far = v.aim ? Math.min(search.range, Math.max(SWING.near, Math.hypot(v.aim.x - cx, v.aim.y - cy))) : SWING.idle;
       // On the hull there is light already: at full strength the lamp would only burn out what lies there.
       const aboard = v.aim && v.aim.x > b.deck.x && v.aim.y > b.deck.y && v.aim.x < b.deck.x + b.deck.size && v.aim.y < b.deck.y + b.deck.size;
-      const bright = aboard ? SWING.aboard : v.aim ? 1 : SWING.dim;
-      if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright, power: 1 }));
+      // Without a target it is off: light lies only where a gun aims.
+      const bright = aboard ? SWING.aboard : v.aim ? 1 : 0;
+      if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright, power: 1, out: aboard ? 0 : 1 }));
       const fast = Math.min(speed, SWING.fast);
       const ease = Math.min(1, dt * SWING.ease * fast);
       lamp.angle = turn(lamp.angle, toward, dt * SWING.turn * fast);
       lamp.reach += (far - lamp.reach) * ease;
       lamp.level += (bright - lamp.level) * ease;
+      lamp.out += ((aboard ? 0 : 1) - lamp.out) * ease;
       const aim = { x: cx + Math.cos(lamp.angle) * lamp.reach, y: cy + Math.sin(lamp.angle) * lamp.reach };
-      // The lamp sits beside the barrel; its light starts at the outer face of the wall.
-      const [lx, ly] = lampPoint(grid, tile, aim.x, aim.y);
-      const x = cx + ca * LAMP_AT.ahead + sa * LAMP_AT.left + (lx - cx) * 0.1;
-      const y = cy + sa * LAMP_AT.ahead - ca * LAMP_AT.left + (ly - cy) * 0.1;
+      // The lamp sits beside the barrel; its light starts beyond the hull, so that it never lies on the walls.
+      const out = Math.min(SWING.out, leaves(b.deck, cx, cy, Math.cos(lamp.angle), Math.sin(lamp.angle))) * lamp.out;
+      const x = cx + ca * LAMP_AT.ahead * (1 - lamp.out) + Math.cos(lamp.angle) * out + sa * LAMP_AT.left;
+      const y = cy + sa * LAMP_AT.ahead * (1 - lamp.out) + Math.sin(lamp.angle) * out - ca * LAMP_AT.left;
       rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
     }
   }

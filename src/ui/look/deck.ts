@@ -21,7 +21,7 @@ const CHANNELS = ZONES + 2;
 const LINES = 24;
 
 const GROOVE = paint('#1a1b1e', 0.75);
-const COPPER = paint('#4a2c18', 0.5, 0.4);
+const COPPER = paint('#33251c', 0.6, 0.3);
 const WHITE = glow('#ffffff', 1);
 const LAMP_OFF = paint('#8c8a84', 0.35);
 
@@ -52,34 +52,33 @@ function glowMaterial(chan: THREE.Vector3[]): THREE.ShaderMaterial {
   });
 }
 
-/** How bright a power line is: it tells which gun is fed. Never more than the scheme gives every line. [Claude, for testing] */
+/** How bright the end of a power line is, at the foot of its gun: it tells which gun is fed. Never more than the scheme gives every line. [Claude, for testing] */
 const LINE = { fires: 1, idle: 0.28, off: 0.03 };
 
 function lineMaterial(filled: Float32Array, bright: Float32Array): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'powerLines',
-    uniforms: { ...sharedUniforms('uTime'), uFilled: { value: filled }, uBright: { value: bright }, uCol: { value: new THREE.Color('#ff7a1c').multiplyScalar(2.6) } },
+    uniforms: { uPulse: { value: 0 }, uFilled: { value: filled }, uBright: { value: bright }, uCol: { value: new THREE.Color('#ff7a1c').multiplyScalar(2.6) } },
     vertexShader: /* glsl */ `
-      attribute vec3 aLine; // which line, tiles from the heart, side (-1 to 1)
+      attribute vec4 aLine; // which line, tiles from the heart, side (-1 to 1), tiles to its end
       uniform float uFilled[${LINES}]; uniform float uBright[${LINES}];
       varying vec4 vL;
       void main() {
         int i = int(aLine.x + 0.5);
-        vL = vec4(uFilled[i] - aLine.y, aLine.y, uBright[i], aLine.z);
+        vL = vec4(uFilled[i] - aLine.y, aLine.w, uBright[i], aLine.z);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uCol;
+      uniform vec3 uCol; uniform float uPulse;
       varying vec4 vL;
       void main() {
-        // it fills from the heart outward with a hot head; beads keep running along it
+        // a pulse runs out to the gun when it is switched on; what stays lit is only the end at the gun's foot:
+        // a dozen lines lit all the way were a web of orange over every room
         float on = smoothstep(0.0, 0.25, vL.x);
         if (on <= 0.0) discard;
-        float head = exp(-max(vL.x, 0.0) * 1.6);
-        float bead = pow(0.5 + 0.5 * sin(vL.y * 2.4 - uTime * 6.5), 6.0);
+        float pulse = exp(-max(vL.x, 0.0) * 1.6), foot = 1.0 - smoothstep(0.8, 1.15, vL.y);
         float core = 0.55 + 0.9 * (1.0 - vL.w * vL.w);
-        vec3 c = uCol * core * (0.62 + 0.7 * bead + 1.6 * head) + vec3(0.5, 0.35, 0.18) * core * (bead + head);
-        gl_FragColor = vec4(c * on * vL.z, 1.0);
+        gl_FragColor = vec4(uCol * core * on * (0.8 * foot * vL.z + 1.3 * pulse * uPulse), 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
@@ -236,6 +235,7 @@ export class Deck {
     this.lines = scene.lines.slice(0, LINES).map((l) => ({ tile: l.tile, length: 0 }));
     scene.lines.slice(0, LINES).forEach((line, n) => {
       const count = line.points.length / 2;
+      const first = at.length;
       let d = 0;
       const high = (i: number): boolean => wall(Math.floor(line.points[2 * i] as number), Math.floor(line.points[2 * i + 1] as number)) === 'wall';
       for (let i = 1; i < count; i++) {
@@ -256,20 +256,21 @@ export class Deck {
           S.box(0, 0.004, 0, long + 0.02, 0.01, 0.24, GROOVE, { bevel: 0 });
           S.box(0, 0.011, 0, long + 0.02, 0.008, 0.11, COPPER, { bevel: 0 });
           if (top) for (const s of [-1, 1]) S.box(0, 0.025, s * 0.11, long + 0.02, 0.045, 0.04, P.steel, { bevel: 0 });
-          else if (i % 2 === 0) S.box(0, 0.024, 0, 0.15, 0.034, 0.32, tone(P.steel, 0.9 + hash2(i, n, 91) * 0.2));
+          else if (i % 2 === 0) S.box(0, 0.024, 0, 0.15, 0.034, 0.32, tone(P.steel, 0.4 + hash2(i, n, 91) * 0.1));
         });
         const k = pos.length / 3;
         const h = y + 0.018;
         pos.push(ax + nx, h, az + nz, bx + nx, h, bz + nz, bx - nx, h, bz - nz, ax - nx, h, az - nz);
-        at.push(n, d, 1, n, d + long, 1, n, d + long, -1, n, d, -1);
+        at.push(n, d, 1, d, n, d + long, 1, d + long, n, d + long, -1, d + long, n, d, -1, d);
         idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
         d += long;
       }
       (this.lines[n] as { length: number }).length = d;
+      for (let i = first; i < at.length; i += 4) at[i + 3] = d - (at[i + 3] as number);
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('aLine', new THREE.Float32BufferAttribute(at, 3));
+    g.setAttribute('aLine', new THREE.Float32BufferAttribute(at, 4));
     g.setIndex(idx);
     const o = new THREE.Mesh(g, this.lineMat);
     o.name = 'powerLines';
@@ -279,15 +280,17 @@ export class Deck {
   }
 
   /**
-   * How far the current has run along each line, and how much of it: `much` = 1 for a gun that fires, 0 for one that waits,
+   * How far the current has run along each line, and how bright its end is: `much` = 1 for a gun that fires, 0 for one that waits,
    * below 0 for one that is off. A gun that is awake before its turn, since it has a target, has its line filled as it wakes.
    */
   current(scene: LeverScene, load: (tile: number) => { much: number; awake: number }): void {
+    (this.lineMat.uniforms.uPulse as THREE.IUniform).value = scheme.light.line;
     this.lines.forEach(({ tile, length }, i) => {
       const line = scene.lines[i];
       const { much, awake } = load(tile);
       const k = Math.max(line ? scene.current(line) : 0, scene.down ? awake : 0);
-      this.filled[i] = k <= 0 ? -1 : k * (length + 0.4);
+      // The pulse runs on past the end, or it would stay standing there.
+      this.filled[i] = k <= 0 ? -1 : k * (length + 3);
       this.bright[i] = (much < 0 ? LINE.off + (LINE.idle - LINE.off) * (1 + much) : LINE.idle + (LINE.fires - LINE.idle) * much) * scheme.light.line;
     });
   }
