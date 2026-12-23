@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { objectDef } from '../sim/battle/derive';
-import { LID, Lids, racksTouching } from './racks';
+import { LID, Lids, racksTouching, rackShown } from './racks';
 import { Session } from './session';
 
 const STEP = 1 / 60;
@@ -102,5 +102,17 @@ describe('racks with a lid', () => {
     run(LID.shuts + 4 * STEP, watch);
     expect(lids.of(rack.id).open).toBe(0);
     expect(turns).toBe(1);
+  });
+});
+
+describe('the rack whose panel is open', () => {
+  it('is the one on the tile that was clicked, and none while the panel tells of the room', () => {
+    const { board, racks } = start();
+    const [rack] = racks;
+    expect(rackShown(board, rack!.tile, false)).toBe(rack!.id);
+    expect(rackShown(board, rack!.tile, true)).toBe(-1);
+    expect(rackShown(board, -1, false)).toBe(-1);
+    const bed = board.b.objects.find((o) => objectDef(board.cfg, o).bed);
+    expect(rackShown(board, bed!.tile, false)).toBe(-1);
   });
 });

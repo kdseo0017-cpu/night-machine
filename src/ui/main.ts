@@ -14,6 +14,7 @@ import { landAt } from '../sim/battle/derive';
 import type { Sky } from '../sim/battle/calendar';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Show } from './show';
+import { rackShown } from './racks';
 import { signsOf } from './signs';
 import { Sound } from './sound';
 import { Stage } from './stage';
@@ -136,11 +137,11 @@ function onLost(): void {
 }
 
 /** The player's own game waits aside while the speed is measured. */
-let aside: { session: Session; paused: boolean; started: boolean; guide: boolean; view: number; x: number; y: number } | null = null;
+let aside: { session: Session; paused: boolean; started: boolean; guide: boolean; due: SaveKind | null; view: number; x: number; y: number } | null = null;
 const measure = new Measure(
   (kind, quality, from, tiles) => {
     const { camera } = show;
-    aside ??= { session, paused: session.paused, started, guide: hud.guideOpen, view: camera.view, x: camera.x, y: camera.y };
+    aside ??= { session, paused: session.paused, started, guide: hud.guideOpen, due, view: camera.view, x: camera.x, y: camera.y };
     open();
     begin(from);
     session.paused = false;
@@ -162,6 +163,7 @@ const measure = new Measure(
   () => {
     if (!aside) return;
     session.paused = aside.paused;
+    due = aside.due;
     if (!aside.started) showTitle();
     aside = null;
   },
@@ -745,10 +747,11 @@ function step(real: number, now: number, blind = false): void {
     if (!session.playback) notes.hear(e, session.board(), session.world.clock.colonyTick);
     react(e.type, e.type === 'era.light' ? e.survived : 0);
   }
-  if (started && !session.playback) saveDue();
+  if (started && !session.playback && !measure.on) saveDue();
   const { b } = session.board();
   show.camera.keepOn(session.world.state.map.width, session.world.state.map.height);
   controls.follow(session.board());
+  show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
   // The turret in hand would cost the others a block of power: one click, and again only when the number has changed.
   const gauge = controls.gauge(session);

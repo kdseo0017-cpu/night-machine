@@ -35,11 +35,21 @@ export function racksTouching(board: Board, id: number): { rack: DeckObject; ste
 
 /** The rack that this otter is about to reach into, or -1: it is a step away at most. */
 function reachesInto({ d }: Board, o: Otter): number {
+  const { width } = d;
+  if (o.meal && o.meal.from >= 0) {
+    const { from } = o.meal;
+    return Math.abs((from % width) - o.x) <= 1 && Math.abs(Math.floor(from / width) - o.y) <= 1 ? (d.objectOn[from] ?? -1) : -1;
+  }
   if (!o.haul || o.post < 0) return -1;
   const { at, id } = o.haul.picks[0]?.from ?? o.haul.to;
-  const { width } = d;
   const near = Math.abs((o.post % width) - o.x) <= 1 && Math.abs(Math.floor(o.post / width) - o.y) <= 1;
   return at === 'tile' && near ? (d.objectOn[id] ?? -1) : -1;
+}
+
+/** The rack whose panel is open, or -1; `floor` = the panel tells of the room round it instead. */
+export function rackShown(board: Board, inspected: number, floor: boolean): number {
+  const o = inspected >= 0 && !floor ? board.d.objects.get(board.d.objectOn[inspected] ?? -1) : undefined;
+  return o && isRack(board, o) ? o.id : -1;
 }
 
 export interface Lid {
