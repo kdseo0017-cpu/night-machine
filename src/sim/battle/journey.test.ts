@@ -307,10 +307,11 @@ describe('monsters without anything to do', () => {
     const t = bench(1, { structures: thin, start: { ...CORNERS, doors: [{ def: 'door', x: 4, y: 8 }] } });
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
     t.b.damage[String(t.at(0, 4))] = 100;
-    const tiles = (hp: number): number => 1 + (hp * shard.strikeSeconds * shard.speed) / (shard.wallDamage * B.push.cap);
+    // Costs are whole numbers, STRAIGHT_STEP to a tile.
+    const cost = (hp: number): number => Math.round((1 + (hp * shard.strikeSeconds * shard.speed) / (shard.wallDamage * B.push.cap)) * STRAIGHT_STEP);
     const g = readBattle(t.sim, t.world)!;
-    expect(breakCost(g, t.at(0, 4)) / STRAIGHT_STEP).toBeCloseTo(tiles(wall!.hp), 6);
-    expect(breakCost(g, t.at(4, 8)) / STRAIGHT_STEP).toBeCloseTo(tiles(300), 6);
+    expect(breakCost(g, t.at(0, 4))).toBe(cost(wall!.hp));
+    expect(breakCost(g, t.at(4, 8))).toBe(cost(300));
   });
 });
 

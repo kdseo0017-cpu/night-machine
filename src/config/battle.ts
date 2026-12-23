@@ -538,7 +538,8 @@ export const battleNumbers: BattleConfig = {
     maxTiles: 5,
   },
   monsters: {
-    shard: { hp: 50, speed: 3, slowMax: 0.15, wallDamage: 10, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
+    // Wall damage was 10, the lab's number; less since no place at a wall stays free and more of them strike [Claude, for testing].
+    shard: { hp: 50, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
   },
   raids: {
     on: true,
