@@ -12,8 +12,9 @@ import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from
 import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, rubbleUnder, shutsIn, yields } from './placement';
-import { joinModule, shutModules } from './modules';
+import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, yields } from './placement';
+import { joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
+import { outsiders } from './outside';
 import { wake } from './needs';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
 import { approach, reachOf } from './ways';
@@ -337,7 +338,7 @@ export function jobOpen(g: Board, j: Job): boolean {
 
 /** Can somebody work on it now? Everything it needs has been brought. */
 export function workable(g: Board, j: Job): boolean {
-  return jobOpen(g, j) && supplied(j);
+  return jobOpen(g, j) && supplied(j) && !(j.layer === 'base' && j.needed > 0 && j.done >= j.needed && shutsIn(g, j));
 }
 
 /** Goods that finishing the job leaves without a place: what lies where something goes up, what comes free when something goes. */
@@ -384,12 +385,13 @@ function refund(g: Board, def: string, wrecked: boolean): Goods {
  */
 function clear(g: Battle, j: Job): boolean {
   const tiles = jobTiles(g, j);
-  // Nobody outside is built over by a new module.
-  if (j.layer === 'deck') return !g.b.otters.some((o) => tiles.some((t) => touches(g, o, t)));
+  // Nobody outside is built over by a new module, or left without a way in.
+  if (j.layer === 'deck') return !g.b.otters.some((o) => tiles.some((t) => touches(g, o, t))) && (outsiders(g).length === 0 || wayOutWith(g, j.tile, moduleDoor(g, j.tile)));
   if (!jobCloses(g, j)) return true;
   if (g.b.monsters.some((m) => tiles.some((t) => touches(g, m, t))) || shutsIn(g, j)) return false;
   const inWay = g.b.otters.filter((o) => tiles.some((t) => touches(g, o, t)));
-  const free = freeTiles(g, j.tile, tiles);
+  const lost = inWay.length > 0 ? cutOffBy(g, j) : new Set<TileIndex>();
+  const free = freeTiles(g, j.tile, tiles).filter((t) => !lost.has(t));
   if (free.length < inWay.length) return false;
   for (const [i, o] of inWay.entries()) {
     const to = free[i] as TileIndex;
@@ -424,8 +426,13 @@ export function workOn(g: Battle, j: Job, speed: number): void {
     return;
   }
   j.done = Math.min(j.needed, j.done + pace * (j.kind === 'repair' ? repairPace(g) : 1));
-  if (j.done < j.needed || !clear(g, j)) return;
-  finish(g, j, complete(g, j));
+  if (j.done < j.needed) return;
+  if (clear(g, j)) finish(g, j, complete(g, j));
+  // Nobody stands before a hole that has to stay open for now.
+  else if (j.layer === 'base' && shutsIn(g, j)) {
+    const o = g.b.otters.find((x) => x.id === j.otter);
+    if (o) leaveWork(g, o);
+  }
 }
 
 /** The job is off the list before its goods are put down, so that the tile it took up counts as floor again. */

@@ -204,6 +204,8 @@ export interface DayConfig {
     cost: Record<string, number>;
     /** What stands on its outer tiles when it is joined. */
     wall: string;
+    /** What stands in the middle of its outer side when the machine would have no way out without it. */
+    door: string;
     /** Work for the deck, */
     buildSeconds: number;
     /** and for each wall this share of what the wall takes by itself. */
@@ -315,6 +317,6 @@ export const dayNumbers: DayConfig = {
   racks: { least: 25, waitSeconds: 1.5, sameSeconds: 6 },
   care: { bedSeconds: 8, floorSeconds: 32 },
   // Price and number [director]; it comes with its outer walls [trial, director 2026-12-23]; wallShare (so that its walls take 8 s each, as in the trial) and noticeTiles [Claude, for testing].
-  module: { cost: { steel: 60 }, wall: 'wall', buildSeconds: 60, wallShare: 0.8, most: 3, noticeTiles: 2 },
+  module: { cost: { steel: 60 }, wall: 'wall', door: 'door', buildSeconds: 60, wallShare: 0.8, most: 3, noticeTiles: 2 },
   flutter: { againSeconds: 1, seconds: 10, most: 3, starts: 20, turns: 4, switches: 4, upHours: 80 },
 };
