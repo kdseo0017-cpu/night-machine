@@ -7,7 +7,7 @@ import type { Job } from '../sim/battle/types';
 import { disc, drawCrop, drawDoor, drawMount, drawObject, drawWall, polygon, type Ctx } from './art';
 import type { Controls } from './controls';
 import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
-import { needMark, type NeedMark } from './panels';
+import { bedUnder, needMark, type NeedMark } from './panels';
 import type { Session } from './session';
 import type { Stage } from './stage';
 
@@ -52,7 +52,7 @@ export class Overlay {
     if (preview) {
       const isObject = cfg.objects[preview.def];
       if (cfg.weapons[preview.def] || isObject?.firingStep) [fireDef, fireTile] = [preview.def, preview.tile];
-    } else if (controls.inspected >= 0) {
+    } else if (controls.inspected >= 0 && !controls.floor) {
       const mount = board.map.mount[String(controls.inspected)];
       const step = b.objects.find((o) => o.id === d.objectOn[controls.inspected]);
       if (mount && !mount.wrecked) [fireDef, fireTile] = [mount.def, controls.inspected];
@@ -62,7 +62,7 @@ export class Overlay {
       if (step && objectDef(cfg, step).firingStep) [fireDef, fireTile] = [step.def, step.tile];
     }
     if (fireTile >= 0) this.fieldOfFire(ctx, board, fireDef, fireTile, px);
-    if (controls.inspected >= 0) this.frame(ctx, board, controls.inspected, px);
+    if (controls.inspected >= 0) this.frame(ctx, board, controls.inspected, controls.floor, px);
     this.deviceSigns(ctx, board, px);
 
     if (preview) {
@@ -98,11 +98,11 @@ export class Overlay {
   }
 
   /** A frame around the thing whose panel is open. */
-  private frame(ctx: Ctx, board: Board, tile: number, px: number): void {
+  private frame(ctx: Ctx, board: Board, tile: number, floor: boolean, px: number): void {
     const { width } = board.d;
     const o = board.b.objects.find((x) => x.id === board.d.objectOn[tile]);
     const key = String(tile);
-    const room = o || board.map.base[key] || board.b.crops[key] ? undefined : roomAt(board.d, tile);
+    const room = !floor && (o || board.map.base[key] || board.b.crops[key]) ? undefined : roomAt(board.d, tile);
     if (room) {
       ctx.fillStyle = 'rgba(200,225,255,0.16)';
       for (const t of room.tiles) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
@@ -242,8 +242,9 @@ export class Overlay {
     b.otters.forEach((o, i) => {
       const at = session.spot('otter', o.id);
       if (!at) return;
-      const x = at.x + 0.5;
-      const y = at.y + 0.5;
+      const bed = bedUnder(board, o);
+      const x = (bed ? bed.tile % d.width : at.x) + 0.5;
+      const y = (bed ? Math.floor(bed.tile / d.width) : at.y) + 0.5;
       const color = OTTER_SCARVES[i % OTTER_SCARVES.length] as string;
       const selected = controls.selected === o.id;
       if (selected) {

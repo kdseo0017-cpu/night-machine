@@ -16,7 +16,7 @@ import { Baked, crackStage, disc, drawCrop, drawDoor, drawFloor, drawGear, drawG
 import { Camera } from './camera';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, DIMMEST, LeverScene, WARM_REACH } from './lamps';
-import { faceOf } from './panels';
+import { bedUnder, faceOf } from './panels';
 import { itemLook, lookOf, OTTER_SCARVES } from './looks';
 import { lightFan, lightRound, type Grid } from './rays';
 import type { Session, Spot } from './session';
@@ -711,11 +711,10 @@ export class Stage {
       const working = (o.job >= 0 || o.plot >= 0 || (o.device >= 0 && !o.haul)) && o.cost === 0;
       const bob = o.cost > 0 ? 0.035 * Math.sin(v.walked * 19) : working || o.swapping > 0 ? 0.03 * Math.sin(this.now * 17 + i) : 0;
       const lying = o.asleep || (o.down && o.bed >= 0);
-      const bed = lying ? b.objects.find((x) => objectDef(cfg, x).bed && d.objectOn[o.y * d.width + o.x] === x.id) : undefined;
+      const bed = bedUnder(board, o);
       // Whoever is carried lies across the arms of its helper.
       const held = o.down && b.otters.some((x) => x.care?.holding && x.care.patient === o.id);
-      // In a bed its head lies on the pillow, wherever it climbed in.
-      const [ox, oy] = bed && o.cost === 0 ? [bed.tile % d.width, Math.floor(bed.tile / d.width)] : [at.x, at.y];
+      const [ox, oy] = bed ? [bed.tile % d.width, Math.floor(bed.tile / d.width)] : [at.x, at.y];
       drawOtter(ctx, ox + 0.5, oy + (held ? 0.12 : 0.5), {
         angle: bed ? (bed.turned ? Math.PI : -Math.PI / 2) : v.angle,
         gear: o.outfit === 'gear',

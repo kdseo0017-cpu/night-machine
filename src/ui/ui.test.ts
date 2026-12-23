@@ -9,6 +9,9 @@ import { setLang, t, TEXTS } from './i18n';
 import { itemLook, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
 import { repairsToOrder } from '../sim/battle/jobs';
+import type { Board } from '../sim/battle/battle';
+import { footprint, objectDef } from '../sim/battle/derive';
+import type { DeckObject, Otter } from '../sim/battle/types';
 import type { FuelPlan } from '../sim/battle/era';
 import { Controls } from './controls';
 import { adviceText, graceText, otterHtml, panelHtml, reasonValues } from './words';
@@ -373,6 +376,63 @@ describe('the mouse', () => {
     session.frame(1 / 30);
     controls.follow(session.board());
     expect(controls.inspected).toBe(-1);
+  });
+
+  /** The first otter asleep in a bed, having climbed in at its foot. */
+  const sleeper = (board: Board): { o: Otter; bed: DeckObject; tiles: number[] } => {
+    const [o] = board.b.otters as [Otter];
+    const bed = board.b.objects.find((x) => objectDef(board.cfg, x).bed)!;
+    const tiles = footprint(objectDef(board.cfg, bed), bed.tile, bed.turned, board.d.width);
+    const foot = tiles.at(-1)!;
+    const [x, y] = [foot % board.d.width, Math.floor(foot / board.d.width)];
+    Object.assign(o, { asleep: true, bed: bed.id, x, y, toX: x, toY: y, cost: 0 });
+    for (const other of board.b.otters.slice(1)) Object.assign(other, { x: x + 4, toX: x + 4, y: y + 3, toY: y + 3, cost: 0 });
+    return { o, bed, tiles };
+  };
+
+  it('a lying otter is picked anywhere on its body; further clicks go down to the bed, the floor, and back up', () => {
+    const { session, controls, board } = setup();
+    const { o, tiles } = sleeper(board);
+    expect(tiles).toHaveLength(2);
+    const { width } = board.d;
+    const at = (tile: number): [number, number] => [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
+    const shown = () => (controls.selected >= 0 ? `otter ${controls.selected}` : controls.inspected < 0 ? '' : controls.floor ? 'floor' : `thing ${board.d.objectOn[controls.inspected]}`);
+    for (const tile of tiles) {
+      controls.reset();
+      controls.hover = tile;
+      const seen = [1, 2, 3, 4].map(() => (controls.use(session, ...at(tile)), shown()));
+      expect(seen).toEqual([`otter ${o.id}`, `thing ${board.d.objectOn[tile]}`, 'floor', `otter ${o.id}`]);
+    }
+    // Somewhere else the count begins at the top again.
+    const rack = board.b.objects.find((x) => x.def === 'materialRack')!;
+    controls.hover = rack.tile;
+    controls.use(session, ...at(rack.tile));
+    expect(shown()).toBe(`thing ${rack.id}`);
+  });
+
+  it('a bed with an otter in it is dragged only once it is picked itself, anything else at once', () => {
+    const { session, controls, board } = setup();
+    const { tiles } = sleeper(board);
+    const { width } = board.d;
+    const drags = (tile: number): boolean => {
+      controls.hover = tile;
+      return controls.lifts(session, (tile % width) + 0.5, Math.floor(tile / width) + 0.5);
+    };
+    expect(drags(board.b.objects.find((x) => x.def === 'materialRack')!.tile)).toBe(true);
+    for (const tile of tiles) expect(drags(tile)).toBe(false);
+    controls.inspected = tiles[0]!;
+    for (const tile of tiles) expect(drags(tile)).toBe(true);
+  });
+
+  it('one called to fight is still sent wherever nobody is, also onto furniture', () => {
+    const { session, controls, board, click } = setup();
+    const o = board.b.otters.at(-1)!;
+    session.send({ type: 'otter.arm', otter: o.id, on: true });
+    session.frame(1 / 30);
+    controls.choose(session, o.id);
+    const step = board.b.objects.find((x) => x.def === 'materialRack')!;
+    click((step.tile % board.d.width) - board.b.deck.x, Math.floor(step.tile / board.d.width) - board.b.deck.y);
+    expect([controls.selected, controls.inspected, o.order]).toEqual([o.id, -1, step.tile]);
   });
 
   it('a refused repair counts what is open and names the goods that are missing', () => {

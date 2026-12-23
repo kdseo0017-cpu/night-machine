@@ -11,6 +11,7 @@ import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mount
 import { powerGauge, type PowerGauge } from '../sim/battle/power';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
+import { bedUnder } from './panels';
 import type { Session } from './session';
 
 export type Tool =
@@ -36,6 +37,9 @@ export interface Preview {
   problem: string | null;
 }
 
+/** One of the things that lie over each other at a place. */
+type Pile = { kind: 'otter'; id: number } | { kind: 'thing' | 'floor' };
+
 export class Controls {
   tool: Tool = HAND;
   /** Tile under the mouse, or -1. */
@@ -50,8 +54,8 @@ export class Controls {
   private placed = -1;
   /** Where the stroke has got to, in tiles. */
   private drawn = { x: 0, y: 0 };
-  /** Was the panel opened on bare floor? */
-  private floor = false;
+  /** Does the open panel tell of the floor, whatever stands on it? */
+  floor = false;
   /** The product whose number at the top was clicked, or ''. */
   product = '';
   /** Is the panel of the raid open? */
@@ -100,6 +104,7 @@ export class Controls {
 
   closePanel(): void {
     this.inspected = -1;
+    this.floor = false;
     this.product = '';
     this.raid = false;
   }
@@ -121,7 +126,10 @@ export class Controls {
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
     // The panel of a thing closes with the thing; bare floor has the panel of its room.
-    if (this.inspected >= 0 && !occupied(board, this.inspected) && !(this.floor && tellsOfRoom(board, this.inspected))) this.inspected = -1;
+    if (this.inspected >= 0 && !(this.floor ? tellsOfRoom(board, this.inspected) : occupied(board, this.inspected))) {
+      this.inspected = -1;
+      this.floor = false;
+    }
   }
 
   /** Picks an otter by its card: its panel opens. */
@@ -154,20 +162,47 @@ export class Controls {
     return may.ok ? null : may.reason;
   }
 
-  otterAt(session: Session, x: number, y: number): Otter | undefined {
-    const { b } = session.board();
-    let best: Otter | undefined;
-    let near = 0.62;
-    for (const o of b.otters) {
+  /** The otters at a place (in tiles), the nearest first. One that lies in a bed is there with its whole body. */
+  private ottersAt(session: Session, x: number, y: number): Otter[] {
+    const board = session.board();
+    const { width } = board.d;
+    const found: { o: Otter; far: number }[] = [];
+    for (const o of board.b.otters) {
+      const bed = bedUnder(board, o);
       const at = session.spot('otter', o.id);
-      if (!at) continue;
-      const far = Math.hypot(at.x + 0.5 - x, at.y + 0.5 - y);
-      if (far < near) {
-        near = far;
-        best = o;
+      if (bed) {
+        const tiles = footprint(objectDef(board.cfg, bed), bed.tile, bed.turned, width);
+        if (!tiles.includes(Math.floor(y) * width + Math.floor(x))) continue;
+        found.push({ o, far: Math.min(...tiles.map((t) => Math.hypot((t % width) + 0.5 - x, Math.floor(t / width) + 0.5 - y))) });
+      } else if (at) {
+        const far = Math.hypot(at.x + 0.5 - x, at.y + 0.5 - y);
+        if (far < 0.62) found.push({ o, far });
       }
     }
-    return best;
+    return found.sort((p, q) => p.far - q.far).map(({ o }) => o);
+  }
+
+  /** What lies one over the other at a place, from the top: otters, the thing on the tile under the mouse, the floor of its room. */
+  private pile(session: Session, x: number, y: number): Pile[] {
+    const board = session.board();
+    const { hover } = this;
+    const out: Pile[] = this.ottersAt(session, x, y).map((o) => ({ kind: 'otter', id: o.id }));
+    if (occupied(board, hover)) out.push({ kind: 'thing' });
+    if (tellsOfRoom(board, hover)) out.push({ kind: 'floor' });
+    return out;
+  }
+
+  /** Is this what is picked now? */
+  private picked(board: Board, p: Pile): boolean {
+    if (p.kind === 'otter') return this.selected === p.id;
+    if (this.selected >= 0 || this.inspected < 0 || this.floor !== (p.kind === 'floor')) return false;
+    return p.kind === 'floor' ? roomAt(board.d, this.inspected) === roomAt(board.d, this.hover) : samePanel(board, this.inspected, this.hover);
+  }
+
+  /** Does a drag from here take up the thing on the tile? Not from under an otter, unless the thing itself is picked. */
+  lifts(session: Session, x: number, y: number): boolean {
+    const pile = this.pile(session, x, y);
+    return pile[0]?.kind !== 'otter' || pile.some((p) => p.kind === 'thing' && this.picked(session.board(), p));
   }
 
   /** What could be picked up on a tile: the turret first, then the furniture. */
@@ -340,15 +375,9 @@ export class Controls {
       case 'hand':
         break;
     }
-    const otter = this.otterAt(session, x, y);
-    if (otter) {
-      const same = this.selected === otter.id;
-      this.close();
-      if (!same) this.selected = otter.id;
-      return this.clicked();
-    }
-    if (this.selected >= 0 && !this.sends(board)) this.selected = -1;
-    if (this.selected >= 0) {
+    const pile = this.pile(session, x, y);
+    // One that is called to fight goes where nobody is, whatever stands there.
+    if (this.sends(board) && pile[0]?.kind !== 'otter') {
       if (board.d.deck[hover] !== 1) this.selected = -1;
       else {
         const problem = this.sendProblem(board);
@@ -357,11 +386,17 @@ export class Controls {
       }
       return;
     }
-    this.floor = !occupied(board, hover);
-    const open = (!this.floor || tellsOfRoom(board, hover)) && !samePanel(board, this.inspected, hover);
-    this.product = '';
-    this.inspected = open ? hover : -1;
-    if (open) this.clicked();
+    // Another click on the same place goes one further down, and from the floor back to the top.
+    const now = pile.findIndex((p) => this.picked(board, p));
+    const next = now === 0 && pile.length === 1 ? undefined : pile[(now + 1) % pile.length];
+    this.close();
+    if (!next) return;
+    if (next.kind === 'otter') this.selected = next.id;
+    else {
+      this.inspected = hover;
+      this.floor = next.kind === 'floor';
+    }
+    this.clicked();
   }
 
   /** The other mouse button on a plan calls it off, unless a click would send an otter there. False when there was none. */
@@ -412,7 +447,6 @@ function occupied(board: Board, tile: number): boolean {
 function samePanel(board: Board, a: number, b: number): boolean {
   if (a < 0) return false;
   const object = board.d.objectOn[a] ?? -1;
-  if (!occupied(board, a) && !occupied(board, b) && roomAt(board.d, a) === roomAt(board.d, b)) return true;
   const plan = planOn(board, a);
   return a === b || (object >= 0 && object === board.d.objectOn[b]) || (plan !== undefined && plan === planOn(board, b));
 }

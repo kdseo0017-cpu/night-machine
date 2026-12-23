@@ -17,7 +17,7 @@ import { diaryHtml, killsOf } from './diary';
 import { lang, t } from './i18n';
 import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
-import { aboard, foodClass, moodColor, moodStep, productHtml, tableHtml } from './panels';
+import { aboard, foodClass, moodColor, moodStep, productHtml, roomHtml, tableHtml } from './panels';
 import type { Session } from './session';
 import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, reasonValues, otterHtml, panelHtml, spanText, tileHtml } from './words';
@@ -405,6 +405,7 @@ export class Hud {
     if (!watching && this.controls.raid) html = raidHtml(session, board);
     else if (!watching && this.controls.product) html = productHtml(board, this.controls.product);
     else if (!watching && otter) html = otterHtml(session, board, otter);
+    else if (!watching && inspected >= 0 && this.controls.floor) html = roomHtml(board, inspected) || panelHtml(session, board, inspected, false);
     else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null);
     show(info, html !== '');
     if (html !== '') fill(info, `<button class="close" data-close="info">✕</button>${html}`);

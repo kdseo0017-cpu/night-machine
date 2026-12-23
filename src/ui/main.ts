@@ -494,7 +494,7 @@ canvas.addEventListener('pointerdown', (e) => {
   // The middle and the right button, and any with space held, only ever move the view (docs/design/raids-screen.md, 1.12.1).
   const pan = e.button !== 0 || space.held;
   // While an otter is being sent about, nothing is picked up by a drag.
-  const free = !pan && controls.tool.kind === 'hand' && !session.playback && !controls.otterAt(session, at.x, at.y) && !controls.sends(board);
+  const free = !pan && controls.tool.kind === 'hand' && !session.playback && controls.lifts(session, at.x, at.y) && !controls.sends(board);
   const painting = !pan && controls.draws(board) && !session.playback;
   controls.startStroke(at.x, at.y);
   if (painting) controls.use(session, at.x, at.y);
