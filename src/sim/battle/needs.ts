@@ -5,7 +5,7 @@
  */
 import type { Effort, MoodStep } from '../../config';
 import { at, halt, record, standingOtters, type Battle, type Board } from './battle';
-import { calendarTick, dutyOf, hourTicks, type Duty } from './calendar';
+import { calendarTick, dutyOf, hourTicks, onVigil, type Duty } from './calendar';
 import { endCare } from './care';
 import { objectDef, roomAt } from './derive';
 import { leaveMeal } from './goods';
@@ -215,6 +215,12 @@ function tell(g: Battle, o: Otter, about: 'mood' | 'overwork' | 'hungry' | 'tire
   } else if (ready) o.told = o.told.filter((x) => x !== about);
 }
 
+/** Is it up and at leisure: nothing to do but eat? */
+function rests(g: Battle, o: Otter): boolean {
+  if (o.down || o.asleep || o.activity === 'cure' || o.outfit !== 'work' || o.armed || g.b.raid || onVigil(g.config, g.b, g.ctx.world.clock)) return false;
+  return o.job < 0 && o.device < 0 && o.plot < 0 && !o.haul && !o.carry && !o.care;
+}
+
 /** One tick of the colony clock for every gauge. Every check uses the values from the start of the tick. */
 export function runNeeds(g: Battle): void {
   const { b, cfg, config } = g;
@@ -235,6 +241,12 @@ export function runNeeds(g: Battle): void {
 
     o.memories = o.memories.filter((m) => m.until > now);
     const duty = dutyOf(config, now, o);
+    // Free time counts while it really is free. On overwork there is none [director 2026-12-23].
+    if (duty !== 'free') o.leisure = 0;
+    else if (rests(g, o)) {
+      o.leisure++;
+      if (o.leisure === Math.round(day.leisure.hours * hour)) remember(g, o, day.leisure.memory);
+    }
     // Forced sleep that a meal has cut goes on by day as well.
     if (duty !== 'sleep' && !o.forced) o.sleepCut = false;
     // Worn out: it went too far, or its short night did not bring it back.

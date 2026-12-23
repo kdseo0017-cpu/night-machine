@@ -57,6 +57,7 @@ This document carries old rules over by the director's order of 2026-12-22: the 
 2. `[old]` Work is given to an otter that is on its feet, in work clothes, without a job, a need or an order.
 3. `[old]` From 19 to 22 no new job is given (night shift: 7 to 10); a job under way is finished. `[decided]` New jobs are given from 7 (19); from 6 to 7 otters eat and get ready. Taken at any hour:
    - urgent fuel and care;
+   - `[decided 2026-12-23]` an outer wall or door that has fallen, and what the player orders by hand (13.10);
    - all work while ordinary sleep is off (otters' day 5.10): in a raid with the lever up, and from the departure warning until the machine departs or the dark begins;
    - all work for an otter whose bedtime has begun and that is not sleepy yet (rest 75 or more, otters' day 5.6);
    - all work for an otter on overwork, in all its waking hours.

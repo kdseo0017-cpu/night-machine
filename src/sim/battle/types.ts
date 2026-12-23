@@ -241,6 +241,8 @@ export interface Otter extends Stride {
   /** Overwork went too far: it has to sleep it off. */
   wornOut: boolean;
   memories: Memory[];
+  /** Colony ticks of free time it has had since it last worked or slept by the clock. */
+  leisure: number;
   /** Calendar tick at which its last meal began, or -1. */
   lastMeal: number;
   shift: Shift;

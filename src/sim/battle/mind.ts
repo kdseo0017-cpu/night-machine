@@ -24,7 +24,7 @@ import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
 import { jobTiles, otterFloor } from './placement';
 import type { Otter } from './types';
 import { claimed, closingTiles, nearest, offLimits } from './ways';
-import { findFuelTrip, findWallWork, findWork, stow, takeTrip } from './work';
+import { findFuelTrip, findHoleWork, findWallWork, findWork, stow, takeTrip } from './work';
 
 /** Ordinary sleep is off and all work goes on. */
 export function keepsAwake(g: Battle): boolean {
@@ -161,7 +161,12 @@ const theTable = (g: Battle, o: Otter): boolean => {
   if (o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.haul) return true;
   if (o.carry && !stow(g, o)) putDownLoad(g, o);
   if (o.haul) return true;
-  return mayWork(g, o) && findWork(g, o);
+  if (mayWork(g, o)) return findWork(g, o);
+  // Free time is free, but for a hole in the outer wall [director 2026-12-23].
+  if (dutyNow(g, o) !== 'free' || o.activity === 'cure') return false;
+  const take = findHoleWork(g, o);
+  take?.();
+  return take !== null;
 };
 
 interface Line {

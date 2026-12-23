@@ -394,6 +394,12 @@ export function findWork(g: Battle, o: Otter): boolean {
   return false;
 }
 
+/** An outer wall or door that has fallen, which cannot wait for the morning. */
+export function findHoleWork(g: Battle, o: Otter): Take | null {
+  const hole = (j: Job): boolean => onHull(g, j) && j.needed > 0;
+  return o.marks.construction !== 'never' && g.b.jobs.some(hole) ? construction(lookFrom(g, o), hole) : null;
+}
+
 /** The outer wall or door to mend during a raid: what is being struck and has the least health left, then the nearest. */
 export function findWallWork(g: Battle, o: Otter): Take | null {
   const jobs = g.b.jobs.filter((j) => onHull(g, j));

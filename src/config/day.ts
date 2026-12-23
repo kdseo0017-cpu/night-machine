@@ -171,6 +171,8 @@ export interface DayConfig {
   cropLimit: { perOtter: number; most: number };
   rooms: Record<string, RoomDef>;
   sleep: { good: string; floor: string };
+  /** Free time: after this many hours of it in one evening an otter gets the memory. */
+  leisure: { hours: number; memory: string };
   freezer: { warmHours: number; coldHours: number };
   /** Below this share of the power it asks for, a device counts as having none. */
   leastShare: number;
@@ -261,6 +263,7 @@ export const dayNumbers: DayConfig = {
       bedroomSleep: { mood: 10, hours: 18, replaces: ['goodSleep'] },
       floorSleep: { mood: -4, hours: 18, replaces: [] },
       fineMeal: { mood: 5, hours: 24, replaces: [] },
+      restfulEvening: { mood: 3, hours: 24, replaces: [] }, // less than a good sleep or a fine meal, and lasts to the next evening [Claude, for testing]
       rawFood: { mood: -4, hours: 24, replaces: [] },
       kills: { mood: 1, hours: 5, replaces: [] },
       victory: { mood: 12, hours: 24, replaces: ['kills'] },
@@ -290,6 +293,7 @@ export const dayNumbers: DayConfig = {
     kitchen: { tag: 'stove', least: 1, most: 0, workFactor: 1.3, sleepMemory: '' },
   },
   sleep: { good: 'goodSleep', floor: 'floorSleep' },
+  leisure: { hours: 2 /* [director] */, memory: 'restfulEvening' },
   freezer: { warmHours: 5, coldHours: 1 }, // 5 h [director]
   leastShare: 0.25,
   targets: {

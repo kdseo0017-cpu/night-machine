@@ -111,6 +111,7 @@ Its neighbours in the same series: work, goods and building; raids and screen; p
 5.2 **Night shift** (decided), switched per otter: the same day moved by 12 hours. Bedtime 10:00–18:00, free 18:00–19:00, work 19:00–7:00, free 7:00–10:00. Wherever this document names an hour, the night shift reads it 12 hours later.
 
 5.3 From 19:00 to 22:00 an otter takes no new job, and from 6:00 to 7:00 it eats and gets ready. What is finished, what stops at 19:00 and what is taken at any hour stands in the work document (2.3, 2.8, 2.9). (old; tuned for the hour from 6 to 7)
+    - An otter that has had two hours of the evening to itself keeps a small good memory of it: mood +3 for 24 hours *[for testing]*. A meal in between is part of the evening; work, a raid and the hours before the dark are not. On overwork there is no evening. There is no gauge for it. (decided 2026-12-23; the size for testing)
 
   *Changed from the old game: there otters took work from 6:00, because the director decided "work from 7".*
 
