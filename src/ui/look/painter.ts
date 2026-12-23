@@ -219,7 +219,10 @@ export class LookPainter implements Painter {
     this.gaze.update(dt, show.gloom > 0.9, this.pace(board, session.speed, dt), deck, this.calm);
 
     this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, calm: this.calm, dying: this.fx.dying, lamps: this.lamps });
-    base.current(show.scene, show.off);
+    base.current(show.scene, (tile) => {
+      const v = show.mountView(tile);
+      return v.slack > 0 ? -v.slack : v.busy;
+    });
     this.pods.update(show.ground, anchor, now);
     this.ruts.update(show.ground, lift);
     this.ground.update(show.ground, look, half, lift);

@@ -1,17 +1,20 @@
 // The basic turret, 1 x 1, on a wall top.
 //   state: { x, z, y (default: the wall top), aim, wake: 0..1, mode: 'on' | 'nopower', since: seconds since its last shot
-//            (< 0 = none), shot: number of that shot (its two barrels take turns), hurt: 0 | 1 | 'wreck' }
+//            (< 0 = none), shot: number of that shot (its two barrels take turns), hurt: 0 | 1 | 'wreck',
+//            heat: 0..1 how hot the barrels are, slack: 0..1 how far it hangs its head without power }
 // beam (optional): where its searchlight looks, else it looks where the gun does. Turn it slowly and keep it lit from
 // one target to the next: beams that jump with every new target flicker over the crowd (measured: 8 large flashes a second).
-// aim is an angle on the map: 0 = +x (right), a quarter turn = +z (down the picture). wake 0 = asleep: barrels low, lamp
-// dim; 1 = ready. mouth(state, out) is where the flame comes out, eye(state, out) where the searchlight sits.
+// aim is an angle on the map: 0 = +x (right), a quarter turn = +z (down the picture). wake 0 = asleep: head down, barrels
+// pulled in, lamp dim; 1 = ready. mouth(state, out) is where the flame comes out, eye(state, out) where the searchlight sits.
 import { Mesher, paint, tone, glowPaint } from './geo.js';
 import { Rig, RigSet } from './rig.js';
-import { P, blot, hurtAir, frac, smooth, shard } from './common.js';
+import { P, blot, hurtAir, frac, smooth, shard, clamp01 } from './common.js';
 import { WALL_H } from '../view/dims.js';
 
 const BODY = paint('#e9ae22', 0.42, 0.08), BODY_L = tone(BODY, 1.12), STEEL = paint('#7c848e', 0.4, 0.4), DARK = paint('#363b42', 0.45, 0.4), LIGHT = paint('#b2b9c1', 0.32, 0.5);
 const LAMP = { c: [1, 1, 1], r: 0.3, m: 0, g: 1, t: 1 };
+// steel that has fired for long: a dull red, below white even at its hottest
+const HOT = { c: [1, 0.12, 0.015], r: 0.5, m: 0, g: 3, t: 0 };
 
 function foot(m) {
   m.cyl(0, 0.05, 0, 0.47, 0.1, 8, STEEL, { turn: Math.PI / 8, smooth: false, top: tone(STEEL, 1.1) });
@@ -30,7 +33,8 @@ function whole() {
   });
   m.part('gun', 0.12, 0.32, 0, () => m.box(0.2, 0.32, 0, 0.2, 0.26, 0.46, DARK, { top: tone(DARK, 1.35) }), 'head');
   for (const [n, z] of [['left', -0.115], ['right', 0.115]]) m.part(n, 0.3, 0.33, z, () => {
-    m.cyl(0.44, 0.33, z, 0.062, 0.36, 9, STEEL, { axis: 'x' });
+    m.cyl(0.38, 0.33, z, 0.062, 0.24, 9, STEEL, { axis: 'x' });
+    m.cyl(0.522, 0.33, z, 0.06, 0.05, 9, HOT, { axis: 'x', bevel: 0 });
     m.cyl(0.6, 0.33, z, 0.085, 0.11, 9, DARK, { axis: 'x' });
     m.cyl(0.658, 0.33, z, 0.04, 0.006, 8, P.black, { axis: 'x', bevel: 0 });
   }, 'gun');
@@ -54,27 +58,31 @@ function wreck() {
   return m;
 }
 export function build({ cap = 12 } = {}) {
-  return new RigSet('turret', { whole: new Rig('turret', whole(), { cap, glows: 2, tints: 2 }), wreck: new Rig('turretWreck', wreck(), { cap: 4 }) });
+  return new RigSet('turret', { whole: new Rig('turret', whole(), { cap, glows: 3, tints: 2 }), wreck: new Rig('turretWreck', wreck(), { cap: 4 }) });
 }
 const q = {};
 const place = (s) => { q.i = s.i; q.x = s.x; q.y = s.y ?? WALL_H; q.z = s.z; q.yaw = 0; q.scale = s.scale; return q; };
+/** Rises past its goal by a tenth and settles on it, all within 0..1. */
+const spring = (u) => { const k = clamp01(u) - 1; return 1 + 2.7 * k * k * k + 1.7 * k * k; };
+/** The kick of a shot, 1 = all the way back: it is thrown back at once, stands there for a blink and is pushed home. */
+const kick = (a) => (a < 0 || a > 0.34 ? 0 : a < 0.045 ? 1 : 1 - smooth((a - 0.045) / 0.295));
 export function pose(o, s, t) {
   if (s.hurt === 'wreck') { const p = place(s); p.yaw = -(s.aim || 0); o.put('wreck', p).done(); return; }
-  const r = o.put('whole', place(s)), off = s.mode === 'nopower', w = off ? 0 : smooth(s.wake ?? 1), since = s.since ?? -1, seed = s.x * 1.7 + s.z;
-  // asleep: barrels low, head turned a little aside; waking: a short overshoot as it snaps up
-  const snap = Math.sin(Math.min(1, w) * Math.PI) * 0.12;
-  r.turn('head', 0, -(s.aim || 0) + (1 - w) * 0.25 * Math.sin(seed * 5));
-  r.turn('gun', 0, 0, (off ? -0.62 : -0.5) * (1 - w) + snap + (s.hurt ? -0.06 : 0));
-  const back = since >= 0 && since < 0.4 ? Math.exp(-since * 14) : 0, odd = (s.shot || 0) % 2;
-  for (const [n, k] of [['left', odd ? 1 : 0], ['right', odd ? 0 : 1]]) r.move(n, -0.17 * (1 - w) - 0.15 * back * k); // asleep they are pulled in
-  r.move('head', 0, 0, 0);
-  if (back > 0.02) r.turn('gun', 0, 0, 0.05 * back);
+  const r = o.put('whole', place(s)), off = s.mode === 'nopower', w = clamp01(s.wake ?? 1), since = s.since ?? -1, seed = s.x * 1.7 + s.z;
+  // waking: first the head comes up, a little too far, then the barrels shoot out; to sleep it goes the other way round
+  const head = spring(w / 0.7), out = spring((w - 0.4) / 0.6), slack = clamp01(s.slack ?? (off ? 1 : 0));
+  r.turn('head', 0.07 * slack, -(s.aim || 0) + (1 - head) * 0.55 * (Math.sin(seed * 5) > 0 ? 1 : -1), -0.09 * slack).move('head', 0, -0.07 * (1 - head) - 0.03 * slack);
+  r.turn('gun', 0, 0, -0.6 * (1 - head) - 0.74 * slack);
+  const back = kick(since), odd = (s.shot || 0) % 2, side = odd ? 1 : -1;
+  for (const [n, k] of [['left', odd ? 1 : 0], ['right', odd ? 0 : 1]]) r.move(n, -0.23 * (1 - out) - 0.06 * slack - 0.21 * back * k); // asleep they are pulled in
+  // the barrel that fires sits beside the middle: the blow throws the whole head back and round to that side
+  if (back > 0) r.turn('head', 0, 0.075 * side * back).move('head', -Math.cos(s.aim || 0) * 0.055 * back, 0, -Math.sin(s.aim || 0) * 0.055 * back).turn('gun', 0, 0, 0.07 * back);
   if (s.hurt) r.turn('head', 0.05, 0, -0.05).turn('left', 0, 0.16);
   r.show('hurt', !!s.hurt);
-  if (off) r.tint(1, 1, 0.09, 0.05).glow(1, 2.6 + 0.9 * Math.sin(t * 3 + seed));
+  if (off) r.tint(1, 1, 0.09, 0.05).glow(1, 3); // steady: a slow light among many that fire would be lost, a fast one a strobe
   else if (s.hurt) r.tint(1, 1, 0.52, 0.07).glow(1, frac(t * 1.1 + seed) < 0.55 ? 3 : 0.3);
-  else r.tint(1, 0.3 + 0.7 * (1 - w), 1 - 0.25 * (1 - w), 0.4).glow(1, 0.35 + 1.5 * w);
-  r.glow(2, off ? 0 : 0.05 + 0.95 * w * w);
+  else r.tint(1, 0.3 + 0.7 * (1 - w), 1 - 0.25 * (1 - w), 0.4).glow(1, 0.3 + 0.4 * w); // green, not white: a gun at work needs nobody
+  r.glow(2, off ? 0 : 0.05 + 0.95 * w * w).glow(3, 0.4 * (s.heat || 0) ** 2);
   if (s.beam !== undefined) r.turn('lamp', 0, (s.aim || 0) - s.beam); // the searchlight turns on its own
   r.done();
 }

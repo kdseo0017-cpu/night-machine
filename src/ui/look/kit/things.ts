@@ -49,6 +49,8 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   w.wake = s.awake;
   w.since = s.fired;
   w.shot = s.shots;
+  w.heat = s.heat;
+  w.slack = s.slack;
   w.hurt = stage === 5 ? 'wreck' : 0;
   if (Number.isNaN(s.lamp)) delete w.beam;
   else w.beam = s.lamp;

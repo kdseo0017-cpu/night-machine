@@ -1,0 +1,250 @@
+/**
+ * A base with the guns one wants to see and a crowd that never ends. The simulation is the game's own, with the game's
+ * own numbers for every gun; only what would end the show is changed: the walls hold, no other raid comes, the
+ * generator gives what is asked of it. The shockwave launcher has no rules yet, so its push is made here.
+ */
+import { battleConfig, type GameConfig, type StartId } from '../../src/config';
+import type { ShockWave } from '../../src/ui/show';
+import { SIMS, Session } from '../../src/ui/session';
+import { createGameSim } from '../../src/sim';
+import { makeMonster } from '../../src/sim/battle/monsters';
+import type { Monster } from '../../src/sim/battle/types';
+import type { GameEvent } from '../../src/sim/types';
+import type { Sim } from '../../src/core/types';
+
+export type Weapon = 'turret' | 'mortar' | 'rifle' | 'wave' | 'all';
+export interface Order {
+  weapon: Weapon;
+  count: 1 | 4 | 12;
+}
+type Side = 'n' | 'e' | 'w';
+type Spot = readonly [number, number];
+interface Plan {
+  turrets: readonly Spot[];
+  mortars: readonly Spot[];
+  /** Firing steps with an otter each; the first `waves` of them hold a launcher instead of a rifle. */
+  steps: readonly Spot[];
+  waves: number;
+  crowd: number;
+  from: readonly Side[];
+}
+
+const GUNS: readonly Spot[] = [[4, 0], [0, 0], [8, 0], [8, 4], [2, 0], [6, 0], [0, 4], [8, 2], [0, 2], [8, 6], [0, 6], [8, 8]];
+const STEPS: readonly Spot[] = [[4, 1], [6, 1], [2, 1], [7, 4], [5, 1], [3, 1], [1, 4], [7, 2], [1, 2], [7, 6], [1, 6], [7, 3]];
+const AT: readonly Spot[] = [[3, 0], [7, 0], [8, 5]];
+
+function planOf({ weapon, count }: Order): Plan {
+  const from: readonly Side[] = count === 1 ? ['n'] : count === 4 ? ['n', 'n', 'e'] : ['n', 'n', 'e', 'w'];
+  const crowd = { 1: 14, 4: 30, 12: 64 }[count];
+  const none = { turrets: [], mortars: [], steps: [], waves: 0, from };
+  if (weapon === 'turret') return { ...none, turrets: GUNS.slice(0, count), crowd };
+  if (weapon === 'mortar') return { ...none, mortars: GUNS.slice(0, count), crowd: crowd + 10 };
+  if (weapon === 'rifle') return { ...none, steps: STEPS.slice(0, count), crowd };
+  if (weapon === 'wave') return { ...none, steps: STEPS.slice(0, count), waves: count, crowd: crowd + 14 };
+  const share = { 1: 1, 4: 2, 12: 3 }[count];
+  return { ...none, turrets: GUNS.slice(0, count), mortars: AT.slice(0, { 1: 1, 4: 1, 12: 3 }[count]), steps: STEPS.slice(0, share + 1), waves: 1, crowd: crowd + 6 };
+}
+
+/** The room of the game's own late base, as far as the firing steps leave place for it. */
+const ROOM = [
+  { def: 'heart', x: 3, y: 3, turned: false },
+  { def: 'gearRack', x: 2, y: 7, turned: false },
+  { def: 'drill', x: 6, y: 4, turned: false },
+  { def: 'smelter', x: 6, y: 6, turned: false },
+  { def: 'bed', x: 2, y: 2, turned: false },
+  { def: 'bed', x: 2, y: 5, turned: false },
+  { def: 'materialRack', x: 4, y: 2, turned: false },
+  { def: 'materialRack', x: 5, y: 2, turned: false },
+  { def: 'materialRack', x: 3, y: 6, turned: false },
+];
+const PLENTY = 100_000;
+/** With the switch for too little power on: a third of what the turrets ask for. */
+const SCARCE = 0.4;
+
+export const WAVE = { reach: 3, wide: 5, push: 2, still: 2 };
+/** Seconds between two waves of one launcher. In the game the charges set the pace; here one wants to see it again. */
+const WAVE_PAUSE = 6;
+
+let made = 0;
+
+export class Arena {
+  readonly session: Session;
+  /** Waves let off since the last frame. */
+  waves: ShockWave[] = [];
+  /** Off in the picture from before: it has no launcher. */
+  launching = true;
+  /** The lever is about to go down. */
+  starting = false;
+  private readonly plan: Plan;
+  private readonly config: GameConfig;
+  private readonly launchers: number[];
+  private readonly ready: number[];
+  private short = false;
+  private spawned = 0;
+  private random = 12345;
+
+  constructor(order: Order, hour: () => number) {
+    const plan = (this.plan = planOf(order));
+    const { battle } = battleConfig;
+    this.config = {
+      ...battleConfig,
+      battle: {
+        ...battle,
+        era: { ...battle.era, on: false },
+        raids: { ...battle.raids, on: false, stuckSeconds: PLENTY },
+        rocks: { ...battle.rocks, chance: 0.45 },
+        structures: { ...battle.structures, wall: { ...battle.structures.wall, hp: 1e9 }, door: { ...battle.structures.door, hp: 1e9 } } as typeof battle.structures,
+        power: { ...battle.power, output: PLENTY },
+        start: {
+          ...battle.start,
+          turrets: [...plan.turrets.map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y }))],
+          objects: [...ROOM, ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
+          otters: (plan.steps.length > 0 ? plan.steps : ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),
+          goods: { stone: 60, steel: 90, ore: 20 },
+          fuel: 200,
+        },
+      },
+    };
+    const id = `range${made++}` as StartId;
+    (SIMS as Record<string, Sim>)[id] = createGameSim(this.config);
+    this.session = new Session({ seed: 8, start: id });
+    // The hour of the day is the visitor's choice.
+    const real = this.session.sky;
+    Object.defineProperty(this.session, 'sky', { get: () => ({ ...real, hour: hour() }) });
+
+    const { session } = this;
+    session.send({ type: 'debug.raid', count: 1 });
+    session.frame(0.04);
+    const { b, d } = session.board();
+    b.monsters.length = 0;
+    if (b.raid) Object.assign(b.raid, { dirX: 0, dirY: -1000 });
+    b.otters.forEach((o, i) => {
+      if (i >= plan.steps.length) return;
+      o.outfit = 'gear';
+      o.swapping = 0;
+      o.order = o.post = o.y * d.width + o.x;
+    });
+    this.launchers = b.otters.slice(0, plan.waves).map((o) => o.id);
+    this.ready = this.launchers.map((_, i) => 1.2 + i * (WAVE_PAUSE / Math.max(1, plan.waves)));
+    // The first ones are close enough not to be waited for, and far enough for the guns to be seen waking.
+    for (let i = 0; i < plan.crowd; i++) this.spawn(11 + this.chance() * 6);
+  }
+
+  /** Not `Math.random`: two measurements must see the same crowd. */
+  private chance(): number {
+    this.random = (Math.imul(this.random, 1664525) + 1013904223) >>> 0;
+    return this.random / 2 ** 32;
+  }
+
+  private spawn(far: number): void {
+    const { b, d } = this.session.board();
+    const { deck } = b;
+    for (let i = 0; i < 20; i++) {
+      const side = this.plan.from[this.spawned % this.plan.from.length] as Side;
+      const along = Math.round((this.chance() - 0.5) * (deck.size + 5));
+      const mid = (deck.size - 1) / 2;
+      const away = Math.round(mid + far);
+      const x = deck.x + mid + (side === 'n' ? along : side === 'e' ? away : -away);
+      const y = deck.y + mid + (side === 'n' ? -away : along);
+      const tile = y * d.width + x;
+      if (d.rock[tile] === 1 || d.deck[tile] === 1) continue;
+      this.spawned++;
+      const m = makeMonster(this.config, b.nextId++, this.config.battle.raids.monster, x, y);
+      m.pace = Math.round(m.pace * (0.85 + this.chance() * 0.15));
+      b.monsters.push(m);
+      return;
+    }
+  }
+
+  setShort(on: boolean): void {
+    this.short = on;
+    const { weapons, power } = this.config.battle;
+    const asked = [...this.plan.turrets.map(() => 'turret'), ...this.plan.mortars.map(() => 'mortar')].reduce((n, def) => n + (weapons[def]?.draw ?? 0), 0);
+    power.output = on ? Math.max(100, Math.round(asked * SCARCE)) : PLENTY;
+  }
+  get scarce(): boolean {
+    return this.short;
+  }
+
+  pull(down: boolean): void {
+    this.session.send({ type: 'lever.set', down });
+    this.starting = down;
+  }
+
+  /** `seconds` = of the visitor's time, already slowed down. */
+  frame(seconds: number): GameEvent[] {
+    const { session } = this;
+    const { b } = session.board();
+    for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) this.spawn(11 + this.chance() * 4);
+    // Nobody tires of it.
+    for (const o of b.otters) {
+      o.hp = this.config.battle.otter.hp;
+      if (this.launchers.includes(o.id)) o.reload = 1000;
+    }
+    const events = session.frame(seconds).filter((e) => e.type !== 'raid.alarm');
+    this.waves = [];
+    if (b.leverDown) this.starting = false;
+    if (b.leverDown && this.launching) this.launchers.forEach((id, i) => {
+      this.ready[i] = (this.ready[i] as number) - seconds * session.speed;
+      if ((this.ready[i] as number) > 0) return;
+      const wave = this.push(id);
+      this.ready[i] = wave ? WAVE_PAUSE : 0.3;
+      if (wave) this.waves.push(wave);
+    });
+    return events;
+  }
+
+  /** The rule as it is decided (docs/DECISIONS.md): a cone; all in it go back together and stand still. */
+  private push(id: number): ShockWave | null {
+    const board = this.session.board();
+    const { b, d } = board;
+    const o = b.otters.find((x) => x.id === id);
+    if (!o || o.cost > 0) return null;
+    const { deck } = b;
+    // Out over the nearest wall.
+    const x = o.x - deck.x;
+    const y = o.y - deck.y;
+    const last = deck.size - 1;
+    const [dx, dy] = ([[0, -1, y], [1, 0, last - x], [-1, 0, x], [0, 1, last - y]] as const).reduce((p, q) => (q[2] < p[2] ? q : p));
+    const from = { x: o.x + 0.5, y: o.y + 0.5 };
+    const pushed: ShockWave['pushed'] = [];
+    const hit = b.monsters.filter((m) => {
+      const ahead = (m.x - o.x) * dx + (m.y - o.y) * dy - 1;
+      const side = Math.abs((m.x - o.x) * dy + (m.y - o.y) * dx);
+      return ahead > 0 && ahead <= WAVE.reach + 0.5 && side <= 0.6 + ((WAVE.wide / 2 - 0.6) * ahead) / WAVE.reach;
+    });
+    if (hit.length < 3) return null;
+    for (const m of hit) {
+      this.free(m);
+      let far = WAVE.push;
+      while (far > 0 && d.rock[(m.y + dy * far) * d.width + m.x + dx * far] === 1) far--;
+      m.x = m.toX = m.x + dx * far;
+      m.y = m.toY = m.y + dy * far;
+      m.wake = this.session.world.clock.tick + Math.round(WAVE.still * this.config.tickRate);
+      pushed.push({ id: m.id, dx: dx * far, dy: dy * far });
+    }
+    d.outStale = true;
+    return { otter: id, from, angle: Math.atan2(dy, dx), reach: WAVE.reach + 1.5, wide: WAVE.wide, still: WAVE.still, pushed };
+  }
+
+  /** Takes a monster out of the crowd at the wall. */
+  private free(m: Monster): void {
+    const { b, d } = this.session.board();
+    const loose = (one: Monster): void => {
+      d.standing[one.y * d.width + one.x] = -1;
+      Object.assign(one, { role: 'walk', place: '', slot: -1, crowdTile: -1, target: -1, waiting: false, cost: 0, progress: 0, toX: one.x, toY: one.y });
+    };
+    const place = b.places.find((p) => p.id === m.place);
+    loose(m);
+    if (!place) return;
+    if (place.striker !== m.id) {
+      place.pushers = place.pushers.filter((id) => id !== m.id);
+      return;
+    }
+    b.places.splice(b.places.indexOf(place), 1);
+    for (const id of place.pushers) {
+      const one = b.monsters.find((x) => x.id === id);
+      if (one) loose(one);
+    }
+  }
+}

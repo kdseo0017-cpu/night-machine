@@ -11,7 +11,7 @@ import { OTTER_SCARVES } from '../looks';
 import type { Session } from '../session';
 import { GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
-import type { Dying } from './fx';
+import { flung, type Dying } from './fx';
 import { CREW, goodsOf, ITEMS, KIT, kitOf } from './kit';
 import { ochre } from './kit/things';
 import { rest, restState, type KitOptions, type Motion } from './kit/types';
@@ -113,7 +113,7 @@ export class World {
   private structures(board: Board, show: Show, light: WorldLight): void {
     const { b, d, map, cfg, config } = board;
     const { stamper, state } = this;
-    const { now, scene, wallHits } = show;
+    const { now, wallHits } = show;
     const joined = new Set<number>();
     const whole = (tile: number, def: string): boolean => {
       const base = map.base[String(tile)];
@@ -164,9 +164,11 @@ export class World {
       const high = map.base[key]?.wrecked ? RUBBLE_H : WALL_H + 0.01;
       const v = show.mountView(tile);
       rest(state);
-      state.awake = scene.awake(tile);
+      state.awake = v.awake;
       state.fired = v.fired;
       state.shots = v.shots;
+      state.heat = v.heat;
+      state.slack = v.slack;
       state.off = !mount.wrecked && show.off.has(tile);
       state.lamp = light.lamps.get(tile)?.angle ?? NaN;
       stamper.put(kitOf(mount.def), this.shape(1, 1, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now);
@@ -424,16 +426,18 @@ export class World {
       const y = v.y - v.thrown[1];
       const floor = this.softFloor(board, x, y, sunk, true);
       if (board.d.deck[Math.floor(y) * board.d.width + Math.floor(x)] === 1) this.aboard.set(m.id, floor);
-      stamper.put(kitOf(m.def), ONE, x, floor, y, v.want, state, show.now);
+      stamper.put(kitOf(m.def), ONE, x, floor + v.up, y, v.want, state, show.now);
     }
     for (const g of light.dying) {
       if (!seen(g.x, g.y)) continue;
       rest(state);
       state.seed = g.id;
       state.motion = 'die';
-      state.since = g.age;
+      if (g.age < 0) state.motion = 'idle';
+      state.since = Math.max(0, g.age);
       state.eyes = light.eyes;
-      stamper.put(kitOf(g.def), ONE, g.x, this.softFloor(board, g.x, g.y, sunk, true), g.y, this.faces.get(g.id) ?? 0, state, show.now);
+      const [x, y, up] = flung(g);
+      stamper.put(kitOf(g.def), ONE, x, this.softFloor(board, g.x, g.y, sunk, true) + up, y, this.faces.get(g.id) ?? 0, state, show.now);
     }
     if (this.faces.size > 600) for (const id of this.faces.keys()) if (!show.monsters.has(id) && !light.dying.some((g) => g.id === id)) this.faces.delete(id);
     for (const g of show.ghosts) {

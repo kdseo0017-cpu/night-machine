@@ -9,6 +9,7 @@ import { hash2, rng } from './noise';
 const TAU = 2 * Math.PI;
 const FRAGMENTS = 1024;
 const MARKS = 96;
+const CASINGS = 96;
 
 /** How a burst of fragments flies: speeds outward and upward (tiles/s), sizes, seconds, share of hot ones, colour, tones. */
 export interface Burst {
@@ -28,6 +29,7 @@ export class Strokes {
   private readonly glows: Sprites;
   private readonly scorch: Batch;
   private readonly fragments: Batch;
+  private readonly casings: Batch;
   private readonly heat = new THREE.InstancedBufferAttribute(new Float32Array(FRAGMENTS), 1);
   private readonly heatRange = { start: 0, count: 0 };
   private readonly own: { dispose(): void }[];
@@ -47,14 +49,19 @@ export class Strokes {
     shard.setAttribute('iHeat', this.heat);
     const stone = lit(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { vmat: false, heat: true });
     this.fragments = new Batch(scene, 'fragments', shard, stone, FRAGMENTS, { cast: false });
-    this.own = [flat, dark, shard, stone];
+    const c = new Mesher();
+    c.cyl(0, 0, 0, 0.5, 1, 6, paint('#a87a2a', 0.4, 0.5), { axis: 'x', bevel: 0, smooth: false });
+    const tube = c.geometry();
+    const brass = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.5 }), { vmat: false });
+    this.casings = new Batch(scene, 'casings', tube, brass, CASINGS, { cast: false });
+    this.own = [flat, dark, shard, stone, tube, brass];
   }
 
   begin(): void {
-    for (const p of [this.puffs, this.glows, this.scorch, this.fragments]) p.begin();
+    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings]) p.begin();
   }
   end(): void {
-    for (const p of [this.puffs, this.glows, this.scorch, this.fragments]) p.end();
+    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings]) p.end();
     if (this.fragments.count > 0) uploadRange(this.heat, this.heatRange, this.fragments.count);
   }
 
@@ -134,8 +141,29 @@ export class Strokes {
     this.fragments.put(_m, _c.setRGB(o.color[0] * k, o.color[1] * k, o.color[2] * k));
   }
 
+  /** An empty casing: thrown out sideways, one small hop on the wall, and it is gone. `turn` = which way it flies. */
+  casing(x: number, y: number, z: number, floor: number, turn: number, seed: number, age: number, life: number, size: number): void {
+    const left = Math.min(1, (life - age) / 0.2);
+    if (left <= 0 || age < 0 || this.casings.count >= CASINGS) return;
+    const h = (k: number): number => hash2(k, seed, 93);
+    const a = turn + (h(1) - 0.5) * 0.7;
+    const v = 0.8 + h(2) * 0.5;
+    const up = 1.5 + h(3) * 0.7;
+    const g = 11;
+    const land = (up + Math.sqrt(up * up + 2 * g * Math.max(0, y - floor))) / g;
+    const t = Math.max(0, age - land);
+    const hop = 0.9;
+    const rest = (2 * hop) / g;
+    const d = v * Math.min(age, land) + v * 0.35 * Math.min(t, rest);
+    const py = age < land ? y + up * age - 0.5 * g * age * age : t < rest ? floor + hop * t - 0.5 * g * t * t : floor;
+    const spun = Math.min(age, land) + Math.min(t, rest) * 0.5;
+    _q.setFromEuler(_e.set(0, h(4) * TAU + spun * (h(5) - 0.5) * 30, t < rest ? spun * 14 : 0));
+    _m.compose(_p.set(x + Math.cos(a) * d, py + size * 0.25, z + Math.sin(a) * d), _q, _s.set(size * left, size * 0.42 * left, size * 0.42 * left));
+    this.casings.put(_m);
+  }
+
   dispose(): void {
-    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, ...this.own]) p.dispose();
+    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings, ...this.own]) p.dispose();
   }
 }
 

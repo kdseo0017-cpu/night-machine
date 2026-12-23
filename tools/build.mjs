@@ -2,8 +2,10 @@
 //   node tools/build.mjs          -> game + tools
 //   node tools/build.mjs game     -> dist/night-machine.html (one self-contained file)
 //   node tools/build.mjs tools    -> dist/tools/<name>.mjs for every tools/<name>.ts CLI
+//   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 import { build } from 'esbuild';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,13 +13,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const target = process.argv[2] ?? 'all';
 mkdirSync(join(root, 'dist'), { recursive: true });
 
-async function buildGame() {
-  const ui = join(root, 'src', 'ui');
-  for (const f of ['index.html', 'style.css', 'main.ts']) {
-    if (!existsSync(join(ui, f))) throw new Error(`build game: missing src/ui/${f}`);
-  }
+/** One self-contained page: script, style and baked pictures go into the html. */
+async function buildPage({ entry, page, css = '', out, plugins = [] }) {
   const js = await build({
-    entryPoints: [join(ui, 'main.ts')],
+    entryPoints: [entry],
     bundle: true,
     format: 'iife',
     platform: 'browser',
@@ -25,21 +24,43 @@ async function buildGame() {
     minify: true,
     write: false,
     legalComments: 'eof', // the licence line of three.js stays in the page
+    plugins,
   });
-  const html = readFileSync(join(ui, 'index.html'), 'utf8');
-  const css = readFileSync(join(ui, 'style.css'), 'utf8');
-  if (!['/*__CSS__*/', '/*__JS__*/', '<!--__BAKED__-->'].every((mark) => html.includes(mark))) {
-    throw new Error('build game: index.html must contain the placeholders /*__CSS__*/, /*__JS__*/ and <!--__BAKED__-->');
+  const html = readFileSync(page, 'utf8');
+  if (!['/*__JS__*/', '<!--__BAKED__-->', ...(css ? ['/*__CSS__*/'] : [])].every((mark) => html.includes(mark))) {
+    throw new Error(`${page} must contain the placeholders /*__CSS__*/, /*__JS__*/ and <!--__BAKED__-->`);
   }
   // Escape "</script" inside the bundle so it cannot close the inline script tag early.
   const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   // Baked pictures travel inside the page as text; src/ui/look/gl/baked.ts unpacks them.
-  const dir = join(ui, 'look', 'baked');
+  const dir = join(root, 'src', 'ui', 'look', 'baked');
   const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort();
   const texts = baked.map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`);
-  const out = html.replace('/*__CSS__*/', () => css).replace('<!--__BAKED__-->', () => texts.join('\n')).replace('/*__JS__*/', () => code);
-  writeFileSync(join(root, 'dist', 'night-machine.html'), out);
-  console.log(`built dist/night-machine.html ${(out.length / 1024).toFixed(0)} KB`);
+  const text = html.replace('/*__CSS__*/', () => css).replace('<!--__BAKED__-->', () => texts.join('\n')).replace('/*__JS__*/', () => code);
+  writeFileSync(join(root, 'dist', out), text);
+  console.log(`built dist/${out} ${(text.length / 1024).toFixed(0)} KB`);
+}
+
+async function buildGame() {
+  const ui = join(root, 'src', 'ui');
+  for (const f of ['index.html', 'style.css', 'main.ts']) {
+    if (!existsSync(join(ui, f))) throw new Error(`build game: missing src/ui/${f}`);
+  }
+  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: readFileSync(join(ui, 'style.css'), 'utf8'), out: 'night-machine.html' });
+}
+
+/** The commit whose look the firing range shows as "before": the last one before the guns were worked on. */
+const BEFORE = 'e526ffd';
+
+async function buildRange() {
+  const range = join(root, 'tools', 'range');
+  const old = join(root, 'dist', 'range-before');
+  rmSync(old, { recursive: true, force: true });
+  mkdirSync(join(old, 'tools', 'range'), { recursive: true });
+  execFileSync('tar', ['-x', '-C', old], { input: execFileSync('git', ['archive', BEFORE, 'src'], { cwd: root, maxBuffer: 1 << 28 }) });
+  copyFileSync(join(range, 'side.ts'), join(old, 'tools', 'range', 'side.ts'));
+  const plugins = [{ name: 'before', setup: (b) => b.onResolve({ filter: /^\.\/before$/ }, () => ({ path: join(old, 'tools', 'range', 'side.ts') })) }];
+  await buildPage({ entry: join(range, 'range.ts'), page: join(range, 'range.html'), out: 'firing-range.html', plugins });
 }
 
 async function buildTools() {
@@ -60,6 +81,7 @@ async function buildTools() {
 }
 
 if (target === 'game') await buildGame();
+else if (target === 'range') await buildRange();
 else if (target === 'all') {
   if (existsSync(join(root, 'src', 'ui', 'main.ts'))) await buildGame();
   else console.log('skip game: src/ui/main.ts does not exist yet');

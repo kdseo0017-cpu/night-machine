@@ -170,12 +170,14 @@ export function glowMaterial(): THREE.ShaderMaterial {
         if (s < 0.5) { float d = dot(vUv, vUv); k = exp(-d * 4.5) * (1.0 - smoothstep(0.7, 1.0, d)); }
         else if (s < 1.5) { float y = 1.0 - abs(vUv.y); k = y * y * y * smoothstep(-1.0, 0.2, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x)); }
         else {
-          // muzzle flame: a hard tongue forward, two short side jets, a hot root
-          float x = vUv.x * 0.5 + 0.5, y = vUv.y;
-          float tongue = smoothstep(0.42 * (1.0 - x) + 0.02, 0.0, abs(y)) * smoothstep(1.0, 0.75, x) * smoothstep(0.0, 0.08, x);
-          float jets = smoothstep(0.1, 0.0, abs(x - 0.14 - abs(y) * 0.25)) * smoothstep(0.95, 0.2, abs(y));
-          float root = exp(-((x - 0.1) * (x - 0.1) * 60.0 + y * y * 10.0));
-          k = tongue * (1.6 - x) + jets * 0.9 + root * 2.0;
+          // muzzle flame: a drop of fire that runs out into a point, two stubs of side jets, a hot root; it reddens outward
+          float x = vUv.x * 0.5 + 0.5, y = abs(vUv.y), w = 1.05 * sqrt(x) * (1.0 - x) + 0.01;
+          float tongue = smoothstep(w, w * 0.25, y) * smoothstep(0.0, 0.05, x);
+          float jets = smoothstep(0.08, 0.0, abs(x - 0.09 - y * 0.12)) * smoothstep(0.75, 0.1, y);
+          float root = exp(-((x - 0.12) * (x - 0.12) * 50.0 + y * y * 12.0));
+          k = tongue * (1.5 - x) + jets * 0.5 + root * 1.6;
+          gl_FragColor = vec4(vCol.rgb * k * mix(vec3(1.0), vec3(1.0, 0.62, 0.38), smoothstep(0.15, 0.9, x + y * 0.4)), 1.0);
+          return;
         }
         gl_FragColor = vec4(vCol.rgb * k, 1.0);
       }`,

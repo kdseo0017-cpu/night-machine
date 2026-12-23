@@ -274,7 +274,7 @@ export class Stage implements Painter {
       if (mount.wrecked) drawRubble(ctx, x + 0.12, y + 0.1, tile * 3 + 7, lookOf(mount.def));
       else {
         const v = show.mountView(tile);
-        drawMount(ctx, x, y, lookOf(mount.def), Number.isNaN(v.angle) ? 0 : v.angle, scene.awake(tile), v.kick);
+        drawMount(ctx, x, y, lookOf(mount.def), Number.isNaN(v.angle) ? 0 : v.angle, v.awake, v.kick);
       }
     }
     fx.drawLit(ctx);

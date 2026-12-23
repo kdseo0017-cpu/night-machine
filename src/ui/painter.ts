@@ -15,12 +15,15 @@ export interface Cues {
   /** Another battle, or another moment of it: nothing of before is left. */
   clear(): void;
   leverPulled(down: boolean, heart: Spot): void;
-  /** A straight shot, by an otter or a turret. */
-  shot(from: Spot, to: Spot, byHand: boolean, hit: boolean): void;
+  /** A straight shot, by an otter or a turret. `barrel` = which of its two barrels fires: -1 the left, 1 the right, 0 = it has one. */
+  shot(from: Spot, to: Spot, byHand: boolean, hit: boolean, barrel: number): void;
   shellFired(from: Spot, to: Spot): void;
   shellLanded(at: Spot): void;
-  /** `angle` = which way the last hits pushed it. */
-  monsterDied(id: number, def: string, at: Spot, angle: number): void;
+  /**
+   * `angle` = which way the last hit drove it, `after` = seconds until the bullet that kills it is there in the picture,
+   * `thrown` = 0-1, how strongly a shell throws it.
+   */
+  monsterDied(id: number, def: string, at: Spot, angle: number, how: { after: number; thrown: number }): void;
   /** Struck at `at`, toward (dx, dy). `crowd` = how many strike and push. */
   wallStruck(at: Spot, dx: number, dy: number, crowd: number): void;
   wrecked(at: Spot, def: string): void;

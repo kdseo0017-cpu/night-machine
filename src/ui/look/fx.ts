@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import type { Cues, Quality } from '../painter';
 import type { Spot } from '../session';
-import type { Show } from '../show';
+import { flight, type Show } from '../show';
 import { monster } from './models';
 import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
 import { loadBake, type Bake } from './gl/baked';
@@ -36,8 +36,43 @@ const BLAST_STONES: Burst = { out: [1.5, 5.5], up: [2.4, 7], size: [0.05, 0.17],
 const WALL_STONES: Burst = { out: [0.4, 3], up: [1.2, 4.4], size: [0.07, 0.28], life: 26, hot: 0, color: [0.26, 0.28, 0.3], tone: [0.6, 1.5], from: 0.4 };
 const CHIPS: Burst = { out: [0.6, 2.2], up: [1.2, 3], size: [0.04, 0.09], life: 2.5, hot: 0, color: [0.3, 0.32, 0.34], tone: [0.6, 1.2] };
 const ORE_CHIPS: Burst = { out: [0.3, 1.1], up: [0.8, 1.8], size: [0.04, 0.08], life: 2, hot: 0.3, color: [0.2, 0.2, 0.24], tone: [0.7, 1.2] };
-/** A monster breaks into angular pieces of its own stone: no fluids, nothing glows. */
-const BODY: Burst = { out: [0.3, 1.9], up: [0.6, 2.2], size: [0.1, 0.3], life: 4.5, hot: 0, color: [0.047, 0.043, 0.038], tone: [0.7, 1.4], from: 0.28 };
+/** A monster breaks into a few angular pieces of its own stone: no fluids, nothing glows. */
+const BODY: Burst = { out: [0.4, 2.1], up: [0.8, 2.4], size: [0.14, 0.34], life: 3.2, hot: 0, color: [0.06, 0.055, 0.05], tone: [0.7, 1.5], from: 0.22 };
+/** The same, thrown by a shell. */
+const THROWN: Burst = { ...BODY, out: [1.6, 4.2], up: [2, 4.6] };
+/** What a bullet knocks off one that lives. */
+const SPLINTERS: Burst = { out: [0.8, 2.6], up: [1, 2.6], size: [0.05, 0.13], life: 0.9, hot: 0, color: [0.1, 0.094, 0.088], tone: [0.7, 1.6] };
+const PIECES = 7;
+
+/**
+ * The two guns that fire straight, as they are seen from above with many of them at work. [Claude, for testing]
+ * `flame`: its length and width in tiles, seconds, and colour; `light`: how far and how strongly it lights the ground;
+ * `bullet`: its length and width, and colour; `smoke`: puffs, seconds, size, thickness; `chips`: pieces it knocks off.
+ */
+interface Arm {
+  flame: { long: number; wide: number; life: number; color: Vec3 };
+  light: { reach: number; k: number };
+  bullet: { long: number; wide: number; color: Vec3 };
+  smoke: { n: number; life: number; size: number; alpha: number };
+  chips: number;
+}
+const TURRET: Arm = {
+  flame: { long: 0.95, wide: 0.52, life: 0.085, color: [4.6, 2.7, 0.95] },
+  light: { reach: 5, k: 8 },
+  bullet: { long: 1.5, wide: 0.24, color: [4.4, 2.7, 1] },
+  smoke: { n: 2, life: 0.55, size: 0.36, alpha: 0.34 },
+  chips: 3,
+};
+const RIFLE: Arm = {
+  flame: { long: 0.42, wide: 0.24, life: 0.05, color: [2.6, 1.7, 0.8] },
+  light: { reach: 2.4, k: 2.2 },
+  bullet: { long: 0.8, wide: 0.1, color: [2.4, 1.8, 1] },
+  smoke: { n: 1, life: 0.35, size: 0.22, alpha: 0.22 },
+  chips: 1,
+};
+/** Where a turret's barrels end, and where its casings fall out: ahead of its middle, beside it, over the wall. */
+const MOUTH = { ahead: 0.68, side: 0.115, up: 0.33 };
+const PORT = { ahead: 0.16, side: 0.27, up: 0.36, size: 0.13, life: 0.75 };
 
 /** Flashes that light a large part of the screen: this many in any second, the rest only glow. (Limit 3, goal 2.) */
 const BIG_FLASHES = 2;
@@ -70,6 +105,11 @@ interface Happening {
   power: number;
   outside: boolean;
 }
+/** Which way a thrown one flies, how strongly (0-1). */
+interface Throw {
+  angle: number;
+  k: number;
+}
 interface Shot {
   x0: number; y0: number; h0: number;
   x1: number; y1: number; h1: number;
@@ -77,6 +117,10 @@ interface Shot {
   seed: number;
   angle: number;
   byHand: boolean;
+  /** Seconds the bullet is on its way. */
+  flight: number;
+  /** Which barrel: see `Cues.shot`. */
+  barrel: number;
   hit: boolean;
   /** 0-1: how much of its light falls on the ground around it. */
   light: number;
@@ -107,7 +151,17 @@ export interface Dying {
   def: string;
   x: number;
   y: number;
+  /** Below 0 it still stands: the bullet is on its way. */
   age: number;
+  thrown: Throw;
+}
+/** How far a shell throws a dead one, how high (tiles), and for how many seconds. [Claude, for testing] */
+const FLING = { far: 1.5, up: 0.8, seconds: 0.45 };
+/** Where a dying one is by now: along its throw, and how high. */
+export function flung({ x, y, age, thrown }: Dying): [number, number, number] {
+  const u = Math.max(0, Math.min(1, age / FLING.seconds));
+  const d = thrown.k * FLING.far * (1 - (1 - u) ** 2);
+  return [x + Math.cos(thrown.angle) * d, y + Math.sin(thrown.angle) * d, thrown.k * FLING.up * 4 * u * (1 - u)];
 }
 
 /** What the effects need to know of the machine. */
@@ -175,7 +229,7 @@ export class LookFx {
         this.jolt.hit('lever', 0, 1);
         this.add('lever', heart, 0, 1);
       },
-      shot: (from, to, byHand, hit) => this.shoot(from, to, byHand, hit),
+      shot: (from, to, byHand, hit, barrel) => this.shoot(from, to, byHand, hit, barrel),
       shellFired: (from, to) => {
         this.thumps.push({ x: from.x, y: from.y, angle: Math.atan2(to.y - from.y, to.x - from.x), age: 0, k: this.rush > 3 ? 0.04 : this.rush === 1 && this.bigFlash() ? 1 : LAMP.weak });
         this.jolt.hit('mortar', from.x - to.x, from.y - to.y);
@@ -185,9 +239,9 @@ export class LookFx {
         if (this.blasts.length > 12) this.blasts.shift();
         this.knock('blast', at);
       },
-      monsterDied: (id, def, at, angle) => {
-        this.add('death', at, angle, 1);
-        this.dying.push({ id, def, x: at.x, y: at.y, age: 0 });
+      monsterDied: (id, def, at, angle, { after, thrown }) => {
+        this.add('death', at, angle, thrown, -after);
+        this.dying.push({ id, def, x: at.x, y: at.y, age: -after, thrown: { angle, k: thrown } });
       },
       wallStruck: (at, dx, dy, crowd) => this.add('strike', at, Math.atan2(-dy, -dx), crowd),
       wrecked: (at) => {
@@ -224,25 +278,28 @@ export class LookFx {
     return deck !== undefined && x >= deck.x && y >= deck.y && x < deck.x + deck.size && y < deck.y + deck.size;
   }
 
-  private add(kind: Kind, at: Spot, angle: number, power: number): void {
-    this.happenings.push({ kind, x: at.x, y: at.y, h: this.floorAt(at.x, at.y), age: 0, seed: this.seeds++, angle, power, outside: !this.aboard(at.x, at.y) });
+  private add(kind: Kind, at: Spot, angle: number, power: number, age = 0): void {
+    this.happenings.push({ kind, x: at.x, y: at.y, h: this.floorAt(at.x, at.y), age, seed: this.seeds++, angle, power, outside: !this.aboard(at.x, at.y) });
     if (this.happenings.length > 240) this.happenings.shift();
   }
 
-  private shoot(from: Spot, to: Spot, byHand: boolean, hit: boolean): void {
+  private shoot(from: Spot, to: Spot, byHand: boolean, hit: boolean, barrel: number): void {
     const angle = Math.atan2(to.y - from.y, to.x - from.x);
     const seed = this.seeds++;
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
     // A miss goes by, and into the ground behind.
     const far = hit ? 0 : 0.6 + hash2(seed, 1, 3) * 1.4;
     const off = hit ? 0 : (hash2(seed, 2, 3) - 0.5) * 1.2;
-    const reach = byHand ? 0.72 : 0.62;
+    const reach = byHand ? 0.72 : MOUTH.ahead;
+    const side = barrel * MOUTH.side;
     // Guns side by side fire out of step, each twice a second. One shot lights the ground; the next ones stay small.
     const lit = this.shots.some((p) => p.light === 1 && p.age < QUIET && Math.hypot(p.x0 - from.x, p.y0 - from.y) < NEIGHBOUR);
     const echo = this.shots.some((p) => !p.echo && p.age < FLAME_REST && Math.hypot(p.x0 - from.x, p.y0 - from.y) < 0.9);
     this.shots.push({
-      x0: from.x + Math.cos(angle) * reach, y0: from.y + Math.sin(angle) * reach, h0: byHand ? Math.min(STEP_H, Math.max(0, this.floorAt(from.x, from.y))) + 0.62 : WALL_H + 0.33,
-      x1: to.x + Math.cos(angle) * far - Math.sin(angle) * off, y1: to.y + Math.sin(angle) * far + Math.cos(angle) * off, h1: GROUND_Y + (hit ? 0.36 + hash2(seed, 3, 3) * 0.2 : 0.03),
-      age: 0, seed, angle, byHand, hit, light: echo ? 0 : lit || this.rush > 3 ? 0.3 : 1, echo,
+      x0: from.x + ca * reach - sa * side, y0: from.y + sa * reach + ca * side, h0: byHand ? Math.min(STEP_H, Math.max(0, this.floorAt(from.x, from.y))) + 0.62 : WALL_H + MOUTH.up,
+      x1: to.x + ca * far - sa * off, y1: to.y + sa * far + ca * off, h1: GROUND_Y + (hit ? 0.36 + hash2(seed, 3, 3) * 0.2 : 0.03),
+      age: 0, seed, angle, byHand, barrel, flight: flight(from, to), hit, light: echo ? 0 : lit || this.rush > 3 ? 0.3 : 1, echo,
     });
     if (this.shots.length > 90) this.shots.shift();
   }
@@ -306,8 +363,8 @@ export class LookFx {
     const { calm } = this;
     const spike = calm ? LAMP.calm : 1;
     for (const p of this.shots) {
-      const life = p.byHand ? 0.08 : 0.09;
-      if (p.age < life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, p.byHand ? 4.5 : 5.5, FLASH.muzzle, (p.byHand ? 7 : 10) * p.light * (1 - p.age / life) * (calm ? 0.5 : 1));
+      const { flame, light: lamp } = p.byHand ? RIFLE : TURRET;
+      if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
     }
     for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * 0.4, WALL_H + 0.8, p.y + Math.sin(p.angle) * 0.4, 7, FLASH.muzzle, 30 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
@@ -323,7 +380,7 @@ export class LookFx {
     }
     for (const p of this.happenings) {
       if (p.kind === 'lever' && p.age < 0.9) rig.flash(p.x, 1.2, p.y, 5, HEART.color, 9 * spike * smoothstep(0, 0.06, p.age) * (1 - p.age / 0.9) ** 2);
-      else if (p.kind === 'woke' && p.age < 0.25) rig.flash(p.x, WALL_H + 0.7, p.y, 3, FLASH.spark, 7 * spike * (1 - p.age / 0.25));
+      else if (p.kind === 'woke' && p.age < 0.25) rig.flash(p.x, WALL_H + 0.7, p.y, 2.4, FLASH.spark, 3 * spike * (1 - p.age / 0.25));
       else if (p.kind === 'work' && p.age < 0.2) rig.flash(p.x, p.h + 0.4, p.y, 2, FLASH.work, 1.6 * (1 - p.age / 0.2));
       else if (p.kind === 'wreck') {
         if (p.age < 0.5) rig.flash(p.x, 0.8, p.y, 5, FLASH.muzzle, 2.2 * spike * (1 - p.age / 0.5));
@@ -377,40 +434,50 @@ export class LookFx {
     const a = p.age;
     const ca = Math.cos(p.angle);
     const sa = Math.sin(p.angle);
-    const size = p.byHand ? 0.9 : 1.35;
+    const { flame, bullet, smoke, chips } = p.byHand ? RIFLE : TURRET;
     const calm = this.calm ? 0.45 : 1;
+    const h = (i: number, k: number): number => hash2(i, p.seed, k);
     s.from(false);
-    if (a < 0.09 && !p.echo) {
-      const k = (1 - a / 0.09) * calm * (0.6 + 0.4 * p.light);
-      const long = size * (0.68 + 0.32 * p.light);
-      s.streak(p.x0 - ca * 0.08, p.h0, p.y0 - sa * 0.08, p.x0 + ca * long, p.h0, p.y0 + sa * long, long * 0.85, 5 * k, 3.3 * k, 1.5 * k, SHAPE.flame);
+    if (a < flame.life && !p.echo) {
+      // No two flames are the same, or a row of guns looks stamped.
+      const long = flame.long * (0.75 + 0.35 * h(1, 11)) * (0.8 + 0.2 * p.light);
+      const k = (1 - smoothstep(0.35, 1, a / flame.life)) * calm * (0.7 + 0.3 * p.light);
+      s.streak(p.x0 - ca * 0.06, p.h0, p.y0 - sa * 0.06, p.x0 + ca * long, p.h0, p.y0 + sa * long, flame.wide, flame.color[0] * k, flame.color[1] * k, flame.color[2] * k, SHAPE.flame);
     }
-    // Smoke drifts on from the muzzle and thins out; the next flash shines through it.
-    if (a < 1.1 && !p.echo) for (let i = 0; i < 3; i++) {
-      const k = a / 1.1;
-      const d = 0.2 + i * 0.22 + a * (0.7 - i * 0.15);
-      s.smoke(p.x0 + ca * d + (hash2(i, p.seed, 7) - 0.5) * 0.2, p.h0 + 0.05 + k * 0.5, p.y0 + sa * d + (hash2(i, p.seed, 8) - 0.5) * 0.2, (0.3 + k * 0.7) * size, SMOKE, 1, 0.42 * (1 - k) ** 1.4, p.seed + i, p.seed * 3 + i, 1);
+    // A breath of smoke at the muzzle: with many guns at work more of it would hide whom they fire at.
+    if (a < smoke.life && !p.echo) for (let i = 0; i < smoke.n; i++) {
+      const k = a / smoke.life;
+      const d = 0.16 + i * 0.2 + a * 0.6;
+      s.smoke(p.x0 + ca * d + (h(i, 7) - 0.5) * 0.14, p.h0 + 0.05 + k * 0.3, p.y0 + sa * d + (h(i, 8) - 0.5) * 0.14, smoke.size * (0.8 + k * 1.3), SMOKE, 1, smoke.alpha * (1 - k) ** 1.4, p.seed + i, p.seed * 3 + i, 1);
+    }
+    // The casing falls out on the side of the barrel that fired.
+    if (p.barrel !== 0) {
+      const side = p.barrel * PORT.side;
+      s.casing(p.x0 + ca * (PORT.ahead - MOUTH.ahead) - sa * (side - p.barrel * MOUTH.side), WALL_H + PORT.up, p.y0 + sa * (PORT.ahead - MOUTH.ahead) + ca * (side - p.barrel * MOUTH.side), WALL_H, p.angle + p.barrel * 1.9, p.seed, a - 0.02, PORT.life, PORT.size);
     }
     const dx = p.x1 - p.x0;
     const dy = p.h1 - p.h0;
     const dz = p.y1 - p.y0;
-    const flight = 0.07;
-    if (a < flight) {
-      const head = Math.min(1, (a / flight) * 1.15 + 0.12);
-      const tail = Math.max(0, head - 3 / (Math.hypot(dx, dy, dz) || 1));
-      s.streak(p.x0 + dx * tail, p.h0 + dy * tail, p.y0 + dz * tail, p.x0 + dx * head, p.h0 + dy * head, p.y0 + dz * head, p.byHand ? 0.14 : 0.2, 4.2, 3, 1.3);
+    if (a < p.flight) {
+      const way = Math.hypot(dx, dy, dz) || 1;
+      const head = Math.min(1, a / p.flight + 0.25);
+      const tail = Math.max(0, head - bullet.long / way);
+      s.streak(p.x0 + dx * tail, p.h0 + dy * tail, p.y0 + dz * tail, p.x0 + dx * head, p.h0 + dy * head, p.y0 + dz * head, bullet.wide, ...bullet.color);
       return;
     }
-    const b = a - flight;
+    const b = a - p.flight;
     s.from(true);
     if (p.hit) {
-      if (b < 0.1) s.disc(p.x1, p.h1 + 0.1, p.y1, 0.55, 2.6 * (1 - b * 10), 1.6 * (1 - b * 10), 0.6 * (1 - b * 10));
-      if (b < 0.16) for (let i = 0; i < 4; i++) s.spark(p.x1, p.h1 + 0.1, p.y1, p.angle + Math.PI + (hash2(i, p.seed, 3) - 0.5) * 2.6, 5 + hash2(i, p.seed, 4) * 5, 2, b, 0.16, ground, 0.06, 3, 1.6, 0.5);
+      const k = p.byHand ? 0.5 : 1;
+      if (b < 0.06) s.disc(p.x1, p.h1 + 0.1, p.y1, 0.45 * (0.6 + 0.4 * k), 2 * k * (1 - b / 0.06), 1.2 * k * (1 - b / 0.06), 0.5 * k * (1 - b / 0.06));
+      // What it knocks off flies on the way the bullet went.
+      for (let i = 0; i < chips; i++) s.fragment(p.x1, p.h1 + 0.12, p.y1, ground, p.seed, i, b, SPLINTERS, { angle: p.angle, spread: 1.7 });
     }
     // Stone dust from a body, or soil where a bullet went by.
-    if (b < 0.6) {
-      const k = b / 0.6;
-      for (let i = 0; i < 2; i++) s.smoke(p.x1 + ca * b * 0.5 + (hash2(i, p.seed, 9) - 0.5) * 0.24, p.h1 + 0.1 + k * 0.35, p.y1 + sa * b * 0.5 + (hash2(i, p.seed, 10) - 0.5) * 0.24, 0.24 + k * 0.45, p.hit ? ASH : DUST, p.hit ? 2 : 1, 0.45 * (1 - k), p.seed + i, p.seed + i, 0.6);
+    if (b < 0.45) {
+      const k = b / 0.45;
+      const n = p.byHand ? 1 : 2;
+      for (let i = 0; i < n; i++) s.smoke(p.x1 + ca * b * 0.7 + (h(i, 9) - 0.5) * 0.24, p.h1 + 0.1 + k * 0.3, p.y1 + sa * b * 0.7 + (h(i, 10) - 0.5) * 0.24, (0.2 + k * 0.4) * (p.byHand ? 0.7 : 1), p.hit ? ASH : DUST, p.hit ? 2 : 1, 0.45 * (1 - k), p.seed + i, p.seed + i, 0.6);
     }
   }
 
@@ -491,8 +558,9 @@ export class LookFx {
     s.from(p.outside);
     switch (p.kind) {
       case 'death':
-        for (let i = 0; i < 11; i++) s.fragment(p.x, floor + 0.12 + 0.05 * (i % 5), p.y, floor, p.seed, i, a, BODY, i % 3 ? { angle: p.angle, spread: 2.6 } : undefined);
-        this.cloud(p, 7, 1.3, 0.5, 0.34, 0.75, 0.25, ASH, 0.75);
+        if (a < 0) break;
+        for (let i = 0; i < PIECES; i++) s.fragment(p.x, floor + 0.12 + 0.05 * (i % 5), p.y, floor, p.seed, i, a, p.power > 0 ? THROWN : BODY, i % 3 || p.power > 0 ? { angle: p.angle, spread: 2 } : undefined);
+        this.cloud(p, 5, 1, 0.4, 0.3, 0.65, 0.25, ASH, 0.7);
         break;
       case 'strike':
         // Struck from outside: chips and dust fly back at the strikers, sparks from the plate.
@@ -533,7 +601,7 @@ export class LookFx {
         for (let i = 0; i < 3; i++) s.fragment(p.x, p.h + 0.5, p.y, p.h, p.seed, i, a, ORE_CHIPS);
         break;
       case 'woke':
-        for (let i = 0; i < 9; i++) s.spark(p.x, WALL_H + 0.45, p.y, hash2(i, p.seed, 61) * TAU, 1.5 + hash2(i, p.seed, 62) * 2.6, 1 + hash2(i, p.seed, 63) * 1.6, a, 0.3 + hash2(i, p.seed, 64) * 0.3, WALL_H, 0.055, 3, 4, 5.6);
+        for (let i = 0; i < 4; i++) s.spark(p.x, WALL_H + 0.45, p.y, hash2(i, p.seed, 61) * TAU, 1.5 + hash2(i, p.seed, 62) * 2.6, 1 + hash2(i, p.seed, 63) * 1.6, a, 0.3 + hash2(i, p.seed, 64) * 0.3, WALL_H, 0.055, 3, 4, 5.6);
         break;
       case 'anchor': {
         // A foot lands: the soil is pressed dark and a ring of dust rolls out and settles.

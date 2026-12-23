@@ -50,6 +50,9 @@ function glowMaterial(chan: THREE.Vector3[]): THREE.ShaderMaterial {
   });
 }
 
+/** How bright a power line is: it tells which gun is fed. Never more than it shone before for every gun. [Claude, for testing] */
+const LINE = { fires: 0.85, idle: 0.24, off: 0.03 };
+
 function lineMaterial(filled: Float32Array, bright: Float32Array): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'powerLines',
@@ -272,13 +275,14 @@ export class Deck {
     this.root.add(o);
   }
 
-  /** How far the current has run along each line. A turret that is off gets only the standby trickle. */
-  current(scene: LeverScene, off: ReadonlySet<number>): void {
+  /** How far the current has run along each line, and how much of it: `load` = 1 for a gun that fires, 0 for one that waits, below 0 for one that is off. */
+  current(scene: LeverScene, load: (tile: number) => number): void {
     this.lines.forEach(({ tile, length }, i) => {
       const line = scene.lines[i];
       const k = line ? scene.current(line) : 0;
       this.filled[i] = k <= 0 ? -1 : k * (length + 0.4);
-      this.bright[i] = off.has(tile) ? 0.35 : 1;
+      const much = load(tile);
+      this.bright[i] = much < 0 ? LINE.off + (LINE.idle - LINE.off) * (1 + much) : LINE.idle + (LINE.fires - LINE.idle) * much;
     });
   }
 

@@ -6,7 +6,7 @@
  */
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
-import { objectDef } from '../sim/battle/derive';
+import { objectDef, seen } from '../sim/battle/derive';
 import { deviceStatus } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
 import { isBound } from '../sim/battle/travel';
@@ -20,6 +20,32 @@ import type { Session, Spot } from './session';
 import type { SoundName } from './sound';
 
 const TAU = 2 * Math.PI;
+
+/**
+ * How the guns move on the screen. When they fire, at whom and whether they hit is the simulation's alone; this only
+ * lets the eye follow it. [Claude, for testing]
+ */
+const GUN = {
+  /** Tiles a second a bullet flies in the picture, and the longest it takes: what it strikes answers when it is there. */
+  bullet: 75, longest: 0.12,
+  /** Seconds a gun keeps looking where it fired: the kick belongs to that shot. */
+  hold: 0.14,
+  /** The spring a gun turns on, in 1/s, and how much of its swing is damped (1 = it never swings past). A mortar is heavier. */
+  turn: 17, damp: 0.68, heavy: 0.55,
+  /** Seconds between two looks for the nearest monster. */
+  look: 0.12,
+  /** The heat one shot leaves in the barrels (1 = as hot as they get), and the seconds in which two thirds of it are gone. */
+  heat: 0.07, cool: 7,
+  /** Changes a second: the head of a gun without power drops and rises; its power line grows brighter and quieter. */
+  slack: 4, busy: 5,
+  /** Seconds it takes to wake. Less than any gun aims before its first shot: none fires in its sleep. */
+  wake: 0.4,
+};
+/** How a shell throws those it does not kill: how high in tiles, for how many seconds, and how far. [Claude, for testing] */
+const TOSS = { up: 0.55, seconds: 0.42, far: 0.75, reach: 2.4 };
+
+/** Seconds a bullet is on its way in the picture. */
+export const flight = (from: Spot, to: Spot): number => Math.min(GUN.longest, Math.hypot(to.x - from.x, to.y - from.y) / GUN.bullet);
 
 export interface MonsterView {
   x: number;
@@ -44,6 +70,12 @@ export interface MonsterView {
   /** Seconds until its blow lands, and between two blows; 0 between = it does not strike. */
   left: number;
   every: number;
+  /** Which way the last blow drove it. */
+  driven: number;
+  /** Seconds since a shell threw it up, and how strongly (0-1). `up` = how high it is over its place now. */
+  tossed: number;
+  toss: number;
+  up: number;
 }
 
 export interface MountView {
@@ -58,6 +90,17 @@ export interface MountView {
   /** Where the target was last seen. */
   aim: Spot | null;
   held: number;
+  /** How fast it turns, in radians a second, and the seconds until it looks for the nearest monster again. */
+  turning: number;
+  look: number;
+  /** 0 = folded, 1 = awake. */
+  awake: number;
+  /** 0-1: how hot the barrels are. */
+  heat: number;
+  /** 0-1: how far it hangs its head for want of power. */
+  slack: number;
+  /** 0-1: whether it draws the current of a gun that fires or only that of one that waits. */
+  busy: number;
 }
 
 export interface OtterView {
@@ -78,6 +121,23 @@ export interface FlyingShell {
   y: number;
   start: number;
   land: number;
+}
+
+/**
+ * One wave of the shockwave launcher. The gun has no rules yet, so nothing in the game sends one; the firing range
+ * (tools/range) does, to show its picture.
+ */
+export interface ShockWave {
+  otter: number;
+  from: Spot;
+  angle: number;
+  /** Tiles it reaches from the muzzle, and how wide it is there. */
+  reach: number;
+  wide: number;
+  /** Seconds that those it struck stand still. */
+  still: number;
+  /** Who it struck, and how far that one goes. The world has them there already. */
+  pushed: { id: number; dx: number; dy: number }[];
 }
 
 /** A monster the dark has taken: it fades within three seconds. */
@@ -122,6 +182,8 @@ export class Show {
   working = new Set<number>();
   private wokenBefore = new Set<number>();
   private lampsChanged = 0;
+  /** Bullets on their way to someone who will live. */
+  private bullets: { left: number; id: number; angle: number; far: number }[] = [];
 
   constructor(
     private readonly play: Play,
@@ -140,6 +202,7 @@ export class Show {
     this.otters.clear();
     this.wallHits.clear();
     this.shells = [];
+    this.bullets = [];
     this.ghosts = [];
     this.ground = session.ground;
     this.passed = 0;
@@ -179,8 +242,8 @@ export class Show {
           break;
         case 'shot': {
           const from = { x: e.fromX + 0.5, y: e.fromY + 0.5 };
-          const seen = this.monsters.get(e.target);
-          const to = seen ? { x: seen.x, y: seen.y } : { x: e.x + 0.5, y: e.y + 0.5 };
+          const target = this.monsters.get(e.target);
+          const to = target ? { x: target.x, y: target.y } : { x: e.x + 0.5, y: e.y + 0.5 };
           const byHand = e.weapon === cfg.otter.weapon;
           const angle = Math.atan2(to.y - from.y, to.x - from.x);
           if (byHand) {
@@ -194,18 +257,18 @@ export class Show {
             m.angle = angle;
             m.kick = 1;
             m.fired = 0;
+            m.turning = 0;
             m.shots++;
+            m.heat = Math.min(1, m.heat + GUN.heat);
             m.target = e.target;
             m.aim = to;
             m.held = 0.8;
           }
-          this.cues?.shot(from, to, byHand, e.hit);
+          this.cues?.shot(from, to, byHand, e.hit, byHand ? 0 : this.mountView(e.shooter).shots % 2 ? -1 : 1);
           this.play(byHand ? 'otterGun' : 'turret', from);
-          if (e.hit && seen) {
-            seen.flash = 1;
-            seen.kx += Math.cos(angle) * (byHand ? 0.13 : 0.2);
-            seen.ky += Math.sin(angle) * (byHand ? 0.13 : 0.2);
-            this.play('hit', to);
+          if (e.hit && target) {
+            target.driven = angle;
+            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: byHand ? 0.1 : 0.24 });
           }
           break;
         }
@@ -214,9 +277,11 @@ export class Show {
           const to = { x: e.x + 0.5, y: e.y + 0.5 };
           const m = this.mountView(e.tile);
           m.angle = Math.atan2(to.y - from.y, to.x - from.x);
+          m.turning = 0;
           m.kick = 1;
           m.fired = 0;
           m.shots++;
+          m.aim = to;
           this.shells.push({ x0: from.x, y0: from.y, x: to.x, y: to.y, start: e.tick, land: e.land });
           this.cues?.shellFired(from, to);
           this.play('mortar', from);
@@ -231,10 +296,13 @@ export class Show {
             const dx = m.x - at.x;
             const dy = m.y - at.y;
             const far = Math.hypot(dx, dy);
-            if (far > 2.4) continue;
-            const push = (0.5 * (2.4 - far)) / 2.4 / (far + 0.2);
-            m.kx += dx * push;
-            m.ky += dy * push;
+            if (far > TOSS.reach) continue;
+            const k = 1 - far / TOSS.reach;
+            m.kx += (dx / (far + 0.2)) * k * TOSS.far;
+            m.ky += (dy / (far + 0.2)) * k * TOSS.far;
+            m.driven = Math.atan2(dy, dx);
+            m.tossed = 0;
+            m.toss = k;
             m.flash = 1;
           }
           break;
@@ -242,7 +310,10 @@ export class Show {
         case 'monster.died': {
           const m = this.monsters.get(e.id);
           const at = m ? { x: m.x, y: m.y } : { x: e.x + 0.5, y: e.y + 0.5 };
-          this.cues?.monsterDied(e.id, cfg.raids.monster, at, m ? Math.atan2(m.ky, m.kx) : 0);
+          // It stands until the bullet is there.
+          const wait = Math.max(0, ...this.bullets.filter((q) => q.id === e.id).map((q) => q.left));
+          this.bullets = this.bullets.filter((q) => q.id !== e.id);
+          this.cues?.monsterDied(e.id, cfg.raids.monster, at, m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : 0 });
           this.monsters.delete(e.id);
           this.play('death', at);
           break;
@@ -351,10 +422,13 @@ export class Show {
     }
   }
 
+  /** The shockwave launcher is let off. */
+  wave(_w: ShockWave): void {}
+
   private monsterView(id: number, at: Spot): MonsterView {
     let v = this.monsters.get(id);
     if (!v) {
-      v = { x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0 };
+      v = { x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0 };
       this.monsters.set(id, v);
     }
     return v;
@@ -363,7 +437,7 @@ export class Show {
   mountView(tile: number): MountView {
     let v = this.mounts.get(tile);
     if (!v) {
-      v = { angle: NaN, kick: 0, fired: 1000, shots: 0, target: -1, aim: null, held: 0 };
+      v = { angle: NaN, kick: 0, fired: 1000, shots: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0 };
       this.mounts.set(tile, v);
     }
     return v;
@@ -404,6 +478,16 @@ export class Show {
     this.scene.refresh(board, this.grid);
     this.scene.update(still ? 0 : real);
     this.leverSounds();
+    for (const q of this.bullets) {
+      q.left -= still ? 0 : real;
+      const m = q.left <= 0 ? this.monsters.get(q.id) : undefined;
+      if (!m) continue;
+      m.flash = 1;
+      m.kx += Math.cos(q.angle) * q.far;
+      m.ky += Math.sin(q.angle) * q.far;
+      this.play('hit', m);
+    }
+    this.bullets = this.bullets.filter((q) => q.left > 0);
 
     const places = new Map<string, StrikePlace>(b.places.map((p) => [p.id, p]));
     const alive = new Set<number>();
@@ -417,7 +501,11 @@ export class Show {
       let oy = 0;
       let want = v.angle;
       const place = m.place === '' ? undefined : places.get(m.place);
-      const fade = Math.exp(-11 * dt);
+      v.tossed += dt;
+      const air = v.tossed / TOSS.seconds;
+      v.up = air < 1 ? 4 * TOSS.up * v.toss * air * (1 - air) : 0;
+      // Whoever is in the air flies on; on the ground it catches itself at once.
+      const fade = Math.exp((air < 1 ? -4 : -11) * dt);
       v.kx *= fade;
       v.ky *= fade;
       v.flash = Math.max(0, v.flash - dt * 9);
@@ -482,7 +570,7 @@ export class Show {
       hit.age += dt;
       if (hit.age > 0.25) this.wallHits.delete(tile);
     }
-    this.aimMounts(board, dt);
+    this.aimMounts(board, dt, still ? 0 : real);
 
     for (const o of b.otters) {
       const v = this.otterView(o.id);
@@ -510,7 +598,7 @@ export class Show {
       if (want !== null && !o.down) v.angle = turn(v.angle, want, dt * 12);
     }
   }
-  private aimMounts(board: Board, dt: number): void {
+  private aimMounts(board: Board, dt: number, real: number): void {
     const { b, d, map, cfg } = board;
     const midX = b.deck.x + b.deck.size / 2;
     const midY = b.deck.y + b.deck.size / 2;
@@ -519,33 +607,104 @@ export class Show {
       if (!mount || mount.wrecked) continue;
       const tile = Number(key);
       const v = this.mountView(tile);
+      const weapon = cfg.weapons[mount.def];
+      const arc = weapon?.fire === 'arc';
       const x = (tile % d.width) + 0.5;
       const y = Math.floor(tile / d.width) + 0.5;
       const out = Math.atan2(y - midY, x - midX);
       if (Number.isNaN(v.angle)) v.angle = out;
       v.fired += dt;
-      v.kick = Math.max(0, v.kick - dt * (cfg.weapons[mount.def]?.fire === 'arc' ? 2.5 : 9));
+      v.kick = Math.max(0, v.kick - dt * (arc ? 2.5 : 9));
       v.held -= dt;
-      const target = this.monsters.get(v.target);
-      if (target && b.leverDown) {
-        v.aim = { x: target.x, y: target.y };
-        v.angle = turn(v.angle, Math.atan2(target.y - y, target.x - x), dt * 14);
-      } else {
-        v.target = -1;
-        if (v.held < 0) v.aim = null;
-        if (b.leverDown && b.raid && v.held < 0) {
-          // No target: it sweeps toward the raid's side, but never back over the base.
-          const side = Math.atan2(b.raid.dirY, b.raid.dirX);
-          const atX = (tile % d.width) - b.deck.x;
-          const atY = Math.floor(tile / d.width) - b.deck.y;
-          const last = b.deck.size - 1;
-          const corner = (atX === 0 || atX === last) && (atY === 0 || atY === last);
-          const reach = corner ? 1.7 : 0.9;
-          const off = Math.max(-reach, Math.min(reach, wrap(side - out)));
-          v.angle = turn(v.angle, out + off + 0.42 * Math.sin(this.now * 0.55 + tile), dt * 2.4);
+      v.look -= dt;
+      v.heat *= Math.exp(-dt / GUN.cool);
+      // It has an entry while it has a target; no tick of power in it means that others got the power.
+      const claim = b.leverDown ? b.aiming[key] : undefined;
+      const fed = claim !== undefined && claim.onSince >= 0;
+      // The current wakes it when it arrives. With a target in sight the simulation has it aim at once, so it wakes at once.
+      v.awake = b.leverDown ? (fed || this.scene.awake(tile) > 0 ? Math.min(1, v.awake + real / GUN.wake) : v.awake) : Math.min(v.awake, this.scene.awake(tile));
+      v.slack = toward(v.slack, claim !== undefined && !fed ? 1 : 0, dt * GUN.slack);
+      v.busy = toward(v.busy, fed ? 1 : 0, dt * GUN.busy);
+      if (claim !== undefined && !fed) {
+        // Nothing turns it now.
+        v.turning = 0;
+        continue;
+      }
+      if (v.fired < GUN.hold) continue;
+      if (fed && weapon) {
+        // It looks at whom it will fire at next: while it aims before its first shot, and when the last one has fallen.
+        if (v.look <= 0 || !this.monsters.has(v.target)) {
+          v.look = arc ? 4 * GUN.look : GUN.look;
+          v.target = arc ? this.thickest(board, x, y, weapon) : this.nearest(board, tile, weapon.range);
+        }
+        const target = this.monsters.get(v.target);
+        if (target) {
+          v.aim = { x: target.x, y: target.y };
+          v.held = 0.8;
+          this.swing(v, Math.atan2(target.y - y, target.x - x), dt, arc ? GUN.heavy : 1);
+          continue;
         }
       }
+      v.target = -1;
+      if (v.held < 0) v.aim = null;
+      if (b.leverDown && b.raid && v.held < 0) {
+        // No target: it sweeps toward the raid's side, but never back over the base.
+        const side = Math.atan2(b.raid.dirY, b.raid.dirX);
+        const atX = (tile % d.width) - b.deck.x;
+        const atY = Math.floor(tile / d.width) - b.deck.y;
+        const last = b.deck.size - 1;
+        const corner = (atX === 0 || atX === last) && (atY === 0 || atY === last);
+        const reach = corner ? 1.7 : 0.9;
+        const off = Math.max(-reach, Math.min(reach, wrap(side - out)));
+        v.angle = turn(v.angle, out + off + 0.42 * Math.sin(this.now * 0.55 + tile), dt * 2.4);
+        v.turning = 0;
+      }
     }
+  }
+
+  /** Turns a gun as a heavy thing turns: it gathers speed, swings a little past and settles. */
+  private swing(v: MountView, want: number, dt: number, quick: number): void {
+    const w = GUN.turn * quick;
+    if (dt * w > 3) {
+      v.angle = want;
+      v.turning = 0;
+      return;
+    }
+    const steps = Math.max(1, Math.ceil(dt / 0.012));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      v.turning += (wrap(want - v.angle) * w * w - 2 * GUN.damp * w * v.turning) * h;
+      v.angle += v.turning * h;
+    }
+  }
+
+  /** The monster a turret will take next: the rule of the simulation, read only (src/sim/battle/guns.ts). */
+  private nearest({ b, d }: Board, tile: number, range: number): number {
+    let best = -1;
+    let bestD = range * range + 1e-6;
+    for (const m of b.monsters) {
+      const d2 = (m.x - (tile % d.width)) ** 2 + (m.y - Math.floor(tile / d.width)) ** 2;
+      if (d2 >= bestD || !seen(d, tile, m.y * d.width + m.x)) continue;
+      best = m.id;
+      bestD = d2;
+    }
+    return best;
+  }
+
+  /** About where a mortar will fire next: at whoever has the most others round it. */
+  private thickest({ b }: Board, x: number, y: number, { range, minRange, blast }: { range: number; minRange: number; blast: number }): number {
+    let best = -1;
+    let most = 0;
+    for (const m of b.monsters) {
+      const far = Math.hypot(m.x + 0.5 - x, m.y + 0.5 - y);
+      if (far > range || far < minRange) continue;
+      let n = 0;
+      for (const q of b.monsters) if (Math.abs(q.x - m.x) <= blast && Math.abs(q.y - m.y) <= blast) n++;
+      if (n <= most) continue;
+      most = n;
+      best = m.id;
+    }
+    return best;
   }
 
   /** The clicks of the lamps and the turrets waking, in step with the picture. */
@@ -606,6 +765,9 @@ function heave(left: number, every: number, late: number): number {
   if (until < 0.24) return -0.45 * (1 - until / 0.24);
   return 0;
 }
+
+/** One step from a value toward another, no farther. */
+const toward = (from: number, to: number, step: number): number => (from < to ? Math.min(to, from + step) : Math.max(to, from - step));
 
 export function wrap(a: number): number {
   return a - TAU * Math.round(a / TAU);
