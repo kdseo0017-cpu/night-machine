@@ -8,6 +8,8 @@ import { fuelFallsShort } from '../sim/battle/era';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
+import { homeSpot, inDigReach, isOutside, markedTiles } from '../sim/battle/outside';
+import { canGoOut, offDeck } from '../sim/battle/ways';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { t } from './i18n';
@@ -212,7 +214,7 @@ export class Notes {
     const reach = rackReach(board);
     for (const o of b.otters) {
       if (lockedIn(board, o)) add(`locked.${o.id}`, 'yellow', t('chip.locked', { name: t(o.name) }), { otter: o.id });
-      else if (!o.down && !reach.has(o.y * board.d.width + o.x)) add(`rack.${o.id}`, b.raid ? 'red' : 'yellow', t('chip.rack', { name: t(o.name) }), { otter: o.id });
+      else if (!o.down && (isOutside(board, o) ? homeSpot(board, o) < 0 : !reach.has(o.y * board.d.width + o.x))) add(`rack.${o.id}`, b.raid ? 'red' : 'yellow', t('chip.rack', { name: t(o.name) }), { otter: o.id });
     }
     if (!b.raid) {
       const holes = Object.keys(board.map.base).map(Number).filter((tile) => board.d.outer[tile] === 1 && board.map.base[String(tile)]?.wrecked);
@@ -243,17 +245,21 @@ function middle(board: Board): number {
 function lockedIn(board: Board, o: Otter): boolean {
   const { b, cfg, d, map } = board;
   const here = o.y * d.width + o.x;
-  if (o.down || (o.order >= 0 && o.order !== here) || b.raid || !Object.values(map.base).some((x) => x.door?.locked && !x.wrecked)) return false;
+  // Whoever is outside always gets in (src/sim/battle/ways.ts).
+  if (o.down || isOutside(board, o) || (o.order >= 0 && o.order !== here) || b.raid || !Object.values(map.base).some((x) => x.door?.locked && !x.wrecked)) return false;
+  const does = (column: Column): boolean => o.marks[column] !== 'never';
+  const dug = does('mining') && canGoOut(board) ? markedTiles(board) : [];
   const reach = (mode: 'auto' | 'ordered') => {
-    const tiles = flood(d.width, [here], (tile) => otterFloor(board, tile, mode));
+    const ground = (tile: number): boolean => dug.length > 0 && offDeck(board, tile) && d.outWalk[tile] === 1 && inDigReach(board, tile);
+    const tiles = flood(d.width, [here], (tile) => otterFloor(board, tile, mode) || ground(tile));
     return (tile: number): boolean => tiles.has(tile) || FOUR.some(([dx, dy]) => tiles.has(tile + dy * d.width + dx));
   };
   const [shut, open] = [reach('auto'), reach('ordered')];
   const cut = (places: number[]): boolean => places.some(open) && !places.some(shut);
   const things = (is: (x: DeckObject) => boolean): number[] => b.objects.filter(is).flatMap((x) => footprint(objectDef(cfg, x), x.tile, x.turned, d.width));
   const food = Object.keys(b.stock).filter((key) => Object.keys(cfg.day.items).some((item) => (b.stock[key]?.[item] ?? 0) > 0));
-  const does = (column: Column): boolean => o.marks[column] !== 'never';
   const work = [
+    ...dug,
     ...things((x) => {
       const def = objectDef(cfg, x);
       return (def.device !== null && def.device.column !== '' && does(def.device.column)) || (def.rackVolume > 0 && does('hauling'));

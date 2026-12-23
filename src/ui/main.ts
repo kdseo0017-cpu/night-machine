@@ -7,6 +7,7 @@ import { Overlay } from './overlay';
 import type { StartId } from '../config';
 import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
+import { landAt } from '../sim/battle/derive';
 import type { Sky } from '../sim/battle/calendar';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Sound } from './sound';
@@ -663,6 +664,11 @@ requestAnimationFrame(frame);
   },
   world: () => structuredClone(session.world),
   hash: () => hashWorld(session.world),
+  /** Tiles of rocks and veins, which the state does not list: they come from the seed. */
+  land: () => {
+    const { d, cfg } = session.board();
+    return [...d.land.keys()].flatMap((tile) => (d.land[tile] === 0 ? [] : [{ x: tile % d.width, y: Math.floor(tile / d.width), item: landAt(d, cfg, tile)?.item ?? '' }]));
+  },
   // Debug commands work only in the developer mode.
   ...(/[#&]dev(?:&|$)/.test(location.hash) ? { send: (command: GameCommand) => session.send(command) } : {}),
 };

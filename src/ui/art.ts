@@ -246,12 +246,12 @@ export function drawDerrick(ctx: Ctx, x: number, y: number, out: readonly [numbe
   ctx.translate(x + 0.5 - out[0] * 0.5, y + 0.5 - out[1] * 0.5);
   ctx.rotate(Math.atan2(out[1], out[0]));
   // From here on the hull lies to the left and the ground to the right. Lifted, it is folded against the wall.
-  const far = 0.35 + 1.05 * down;
+  const far = 0.3 + 0.66 * down;
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.fillRect(0.06, -0.42, far + 0.1, 1);
   if (down > 0.05) {
     ctx.fillStyle = '#14141a';
-    disc(ctx, far - 0.2, 0, 0.3 * down);
+    disc(ctx, far - 0.24, 0, 0.26 * down);
     ctx.fill();
   }
   ctx.strokeStyle = look.dark;
@@ -270,7 +270,7 @@ export function drawDerrick(ctx: Ctx, x: number, y: number, out: readonly [numbe
   ctx.stroke();
   // The beam goes out and in over the hole.
   const beat = 0.5 - 0.5 * Math.cos(turn * TAU);
-  const head = 0.2 + (far - 0.35) * (0.55 + 0.45 * beat);
+  const head = 0.16 + (far - 0.3) * (0.4 + 0.6 * beat);
   ctx.fillStyle = look.dark;
   ctx.fillRect(0, -0.11, head, 0.22);
   ctx.fillStyle = look.light;
