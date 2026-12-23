@@ -27,19 +27,19 @@ export interface Tier {
 }
 
 /** "Thin sun": overcast, but a weak sun from one side lifts the bevels and lays soft shadows. */
-const DAY: Tier = {
+export const DAY: Tier = {
   exposure: 0.95, floor: [0, 0, 0],
   hemiSky: C('#c3ceda', 1.75), hemiGround: C('#8d867c', 0.75), sun: C('#fff0d8', 2.5),
   skyIn: 0.62, spill: 0.4, bloom: 0.5, ao: 0.62, vignette: 0.1, eyes: 1.4, beam: 0,
 };
 /** Clean pitch black: only real lights show anything outside. */
-const NIGHT: Tier = {
+export const NIGHT: Tier = {
   exposure: 1, floor: [1 / 255, 2 / 255, 4 / 255],
   hemiSky: C('#5a7fb5', 0.03), hemiGround: C('#20242c', 0.012), sun: C('#000000'),
   skyIn: 1, spill: 1, bloom: 0.85, ao: 0.6, vignette: 0.22, eyes: 2.6, beam: 1,
 };
 /** The dark era: matte graphite outside, never black; no monsters, only a sheen that passes. */
-const DARK: Tier = {
+export const DARK: Tier = {
   exposure: 1, floor: [0, 0, 0],
   hemiSky: C('#98aed6', 1), hemiGround: C('#545d6e', 0.24), sun: C('#000000'),
   skyIn: 0.3, spill: 1, bloom: 0.8, ao: 0.6, vignette: 0, eyes: 0, beam: 1,
@@ -59,8 +59,8 @@ const half = copyOf(NIGHT);
 const now = copyOf(NIGHT);
 
 /** The light outside, 0-1 day and 0-1 dark era. One object is filled again and again. */
-export function tierAt(daylight: number, gloom: number): Tier {
-  return blend(now, blend(half, NIGHT, DAY, daylight), DARK, gloom);
+export function tierAt(daylight: number, gloom: number, { night, day, dark }: { night: Tier; day: Tier; dark: Tier } = { night: NIGHT, day: DAY, dark: DARK }): Tier {
+  return blend(now, blend(half, night, day, daylight), dark, gloom);
 }
 
 export const ROOM = {
@@ -102,6 +102,8 @@ export interface LampDef {
   focus?: number;
   /** How much of it the dust in the air throws back: a searchlight is strong, but must not hide its target in a haze. */
   air: number;
+  /** A low lamp like that of a car: a long wedge of light on the ground, without a shadow, instead of a beam and its pool. */
+  low?: boolean;
 }
 export const LAMPS = {
   search: { color: C('#ffeccc'), intensity: 125, angle: 0.21, penumbra: 1, range: 16, focus: 1.4, air: 0.0075 } as LampDef,

@@ -10,7 +10,7 @@ import type { Board } from '../../sim/battle/battle';
 import type { Cues, Quality } from '../painter';
 import type { Spot } from '../session';
 import { flight, type Show, waveFront } from '../show';
-import { monster } from './models';
+import { monster, turret } from './models';
 import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
 import { loadBake, type Bake } from './gl/baked';
 import { Bend } from './gl/bend';
@@ -77,9 +77,10 @@ const RIFLE: Arm = {
   smoke: { n: 1, life: 0.35, size: 0.22, alpha: 0.22 },
   chips: 1,
 };
-/** Where a turret's barrels end, and where its casings fall out: ahead of its middle, beside it, over the wall. */
-const MOUTH = { ahead: 0.68, side: 0.115, up: 0.33 };
-const PORT = { ahead: 0.16, side: 0.27, up: 0.36, size: 0.13, life: 0.75 };
+/** Where a turret's barrels end and where its casings fall out: the model says it. */
+const { barrel: BARREL, port: PORT } = turret.PLAN;
+/** A casing: its size and how many seconds it is seen. */
+const CASING = { size: 0.13, life: 0.75 };
 
 /** Flashes that light a large part of the screen: this many in any second, the rest only glow. (Limit 3, goal 2.) */
 const BIG_FLASHES = 2;
@@ -334,13 +335,13 @@ export class LookFx {
     // A miss goes by, and into the ground behind.
     const far = hit ? 0 : 0.6 + hash2(seed, 1, 3) * 1.4;
     const off = hit ? 0 : (hash2(seed, 2, 3) - 0.5) * 1.2;
-    const reach = byHand ? 0.62 : MOUTH.ahead;
-    const side = barrel * MOUTH.side;
+    const reach = byHand ? 0.62 : BARREL.mouth;
+    const side = barrel * BARREL.side;
     // Guns side by side fire out of step, each twice a second. One shot lights the ground; the next ones stay small.
     const lit = this.shots.some((p) => p.light === 1 && p.age < QUIET && Math.hypot(p.x0 - from.x, p.y0 - from.y) < NEIGHBOUR);
     const echo = this.shots.some((p) => !p.echo && p.age < FLAME_REST && Math.hypot(p.x0 - from.x, p.y0 - from.y) < 0.9);
     this.shots.push({
-      x0: from.x + ca * reach - sa * side, y0: from.y + sa * reach + ca * side, h0: byHand ? Math.min(STEP_H, Math.max(0, this.floorAt(from.x, from.y))) + 0.76 : WALL_H + MOUTH.up,
+      x0: from.x + ca * reach - sa * side, y0: from.y + sa * reach + ca * side, h0: byHand ? Math.min(STEP_H, Math.max(0, this.floorAt(from.x, from.y))) + 0.76 : WALL_H + BARREL.up,
       x1: to.x + ca * far - sa * off, y1: to.y + sa * far + ca * off, h1: GROUND_Y + (hit ? 0.36 + hash2(seed, 3, 3) * 0.2 : 0.03),
       age: 0, seed, angle, byHand, barrel, flight: flight(from, to), hit, light: echo ? 0 : lit || this.rush > 3 ? AFTER : 1, echo,
     });
@@ -517,8 +518,9 @@ export class LookFx {
     }
     // The casing falls out on the side of the barrel that fired.
     if (p.barrel !== 0) {
-      const side = p.barrel * PORT.side;
-      s.casing(p.x0 + ca * (PORT.ahead - MOUTH.ahead) - sa * (side - p.barrel * MOUTH.side), WALL_H + PORT.up, p.y0 + sa * (PORT.ahead - MOUTH.ahead) + ca * (side - p.barrel * MOUTH.side), WALL_H, p.angle + p.barrel * 1.9, p.seed, a - 0.02, PORT.life, PORT.size);
+      const back = PORT.ahead - BARREL.mouth;
+      const side = p.barrel * (PORT.side - BARREL.side);
+      s.casing(p.x0 + ca * back - sa * side, WALL_H + PORT.up, p.y0 + sa * back + ca * side, WALL_H, p.angle + p.barrel * 1.9, p.seed, a - 0.02, CASING.life, CASING.size);
     }
     const dx = p.x1 - p.x0;
     const dy = p.h1 - p.h0;

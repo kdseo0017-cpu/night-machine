@@ -38,6 +38,8 @@ export const shared = {
   /** Colour x intensity, cos(inner angle) */
   uConeCol: { value: v4s(MAX_CONE) },
   uConeDecay: { value: 1.4 },
+  /** 1 = a low lamp like that of a car: a long wedge on the ground, straight from the lamp. */
+  uConeLow: { value: new Array<number>(MAX_CONE).fill(0) },
   /** How much of each cone the dust in the air throws back. */
   uConeAir: { value: new Array<number>(MAX_CONE).fill(0) },
   uZoneA: { value: null as THREE.Texture | null },
@@ -59,6 +61,10 @@ export const shared = {
   uSpill: { value: 1 },
   /** The dark era: middle and half size of the hull; how strongly the dark eats the light around it. */
   uEat: { value: new THREE.Vector4(0, 0, 4.5, 0) },
+  /** 0-1: how far the light of a lamp keeps the dark away from the ground it falls on. */
+  uEatThrough: { value: 0 },
+  /** Tiles from the hull at which the dark begins to eat the ground and the dust over it, and has eaten all of it. */
+  uEatBand: { value: new THREE.Vector2(0.8, 4.6) },
   uEatCol: { value: new THREE.Vector3() },
   uEatPale: { value: new THREE.Vector3() },
   /**
@@ -107,6 +113,7 @@ uniform vec4 uConeApex[${MAX_CONE}];
 uniform vec4 uConeAxis[${MAX_CONE}];
 uniform vec4 uConeCol[${MAX_CONE}];
 uniform float uConeDecay;
+uniform float uConeLow[${MAX_CONE}];
 float nmFlashAtt(float d, float reach) {
   float w = clamp(1.0 - (d * d) / (reach * reach), 0.0, 1.0);
   return w * w / (0.3 + d * d);
@@ -114,6 +121,14 @@ float nmFlashAtt(float d, float reach) {
 // the same falloff as the three.js spot lamps, so that particles and surfaces agree
 float nmConeAtt(vec3 p, int i, out vec3 toLight) {
   vec3 v = p - uConeApex[i].xyz;
+  if (uConeLow[i] > 0.5) {
+    vec2 ax = normalize(uConeAxis[i].xz);
+    float c = uConeAxis[i].w, ahead = dot(v.xz, ax), side = abs(dot(v.xz, vec2(-ax.y, ax.x)));
+    float x = clamp(ahead / uConeApex[i].w, 0.0, 1.0);
+    toLight = normalize(vec3(-ax.x, 0.8, -ax.y));
+    return (1.0 - smoothstep(0.2, 1.0, side / (0.24 + max(ahead, 0.0) * sqrt(1.0 - c * c) / c)))
+      * smoothstep(-0.3, 0.1, ahead) * (1.0 - smoothstep(0.0, 1.0, x)) * (1.0 - smoothstep(0.7, 1.0, p.y));
+  }
   float d = max(length(v), 1e-3);
   toLight = -v / d;
   float c = dot(v, uConeAxis[i].xyz) / d;
@@ -204,6 +219,8 @@ uniform vec3 uHeartCol;
 uniform float uSkyIn;
 uniform float uSpill;
 uniform vec4 uEat;
+uniform float uEatThrough;
+uniform vec2 uEatBand;
 uniform vec3 uEatCol;
 uniform vec3 uEatPale;
 uniform int uConeFrom;
@@ -324,7 +341,7 @@ const FRAG_LIGHT = /* glsl */ `
     }
   }
   for ( int i = 0; i < ${MAX_CONE}; i ++ ) {
-    if ( i < uConeFrom ) continue;
+    if ( i < uConeFrom && uConeLow[ i ] < 0.5 ) continue;
     if ( i >= uConeN ) break;
     vec3 nmToL;
     float nmAtt = nmConeAtt( vNmW, i, nmToL );
@@ -353,7 +370,20 @@ const FRAG_LIGHT = /* glsl */ `
 const FRAG_EAT = /* glsl */ `
 if ( uEat.w > 0.0 ) {
   vec2 nmQ = max( abs( vNmW.xz - uEat.xy ) - uEat.z, 0.0 );
-  float nmK = uEat.w * smoothstep( 0.8, 4.6, length( nmQ ) );
+  #if NM_VMAT == 1
+    float nmK = uEat.w * smoothstep( 0.8, 4.6, length( nmQ ) );
+  #else
+    float nmK = uEat.w * smoothstep( uEatBand.x, uEatBand.y, length( nmQ ) );
+  #endif
+  if ( uEatThrough > 0.0 ) {
+    float nmLit = 0.0;
+    for ( int i = 0; i < ${MAX_CONE}; i ++ ) {
+      if ( i >= uConeN ) break;
+      vec3 nmToL;
+      nmLit += nmConeAtt( vNmW, i, nmToL ) * uConeCol[ i ].g;
+    }
+    nmK *= 1.0 - uEatThrough * ( 1.0 - exp( -0.7 * nmLit ) );
+  }
   float nmLum = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) );
   outgoingLight = mix( outgoingLight, mix( uEatCol, uEatPale, smoothstep( 0.0, 0.05, nmLum ) ), nmK );
 }

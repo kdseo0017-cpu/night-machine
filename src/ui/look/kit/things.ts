@@ -5,6 +5,7 @@ import {
   otter as otterModel, rack, SHELF, smelter as smelterModel, step, turret as turretModel, wall as wallModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
+import { dyed, scheme } from '../scheme';
 import type { KitState, KitThing } from './types';
 
 const nothing = (): void => {};
@@ -55,9 +56,17 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   if (Number.isNaN(s.lamp)) delete w.beam;
   else w.beam = s.lamp;
 };
-/** Without power the status light is a full red. The models let it burn so hot that it turns to pink on the screen. */
-const redLight = (rig: Rig, s: KitState): void => {
-  if (s.off) dimGlow(rig, 1, 0.42);
+/**
+ * Without power the status light is a full red. The models let it burn so hot that it turns to pink on the screen.
+ * With power it is the scheme's, if that has one.
+ */
+const gunLight = (rig: Rig, s: KitState): void => {
+  if (s.off) return dimGlow(rig, 1, 0.42);
+  const { gun: quiet } = scheme.light;
+  if (!quiet || rig.name.endsWith('Wreck')) return;
+  const at = (rig.at * rig.width + rig.uniforms.uRigAt.value.y + 1) * 4;
+  rig.data.set(quiet.color.toArray(), at);
+  dimGlow(rig, 1, quiet.glow);
 };
 /** The status light, larger than in the models: it must be found from above at the usual zoom. */
 const bigLight = (up: number) => (rig: Rig): void => eachGlow(rig, 1, (v) => {
@@ -65,9 +74,9 @@ const bigLight = (up: number) => (rig: Rig): void => eachGlow(rig, 1, (v) => {
   v.y += up;
   v.z *= 1.6;
 });
-export const turret: KitThing = { height: 0.6, model: turretModel, ruins: RUINS, say: gun, made: bigLight(0.02), posed: redLight };
+export const turret: KitThing = { height: 0.6, model: turretModel, ruins: RUINS, say: gun, made: bigLight(0.02), posed: gunLight };
 /** Where the turret's searchlight sits, from its middle. */
-export const LAMP_AT = { ahead: 0.24, left: 0.35, up: 0.38 };
+export const LAMP_AT = { ahead: turretModel.PLAN.lens.ahead, left: -turretModel.PLAN.lamp.side, up: turretModel.PLAN.lens.up };
 export const mortar: KitThing = {
   height: 0.8,
   model: mortarModel,
@@ -75,7 +84,7 @@ export const mortar: KitThing = {
   say: gun,
   // It sits low behind the tube.
   made: bigLight(0.09),
-  posed: redLight,
+  posed: gunLight,
 };
 
 // ---- on the deck
@@ -83,6 +92,7 @@ export const mortar: KitThing = {
 /** The ochre that the plain picture and the build bar give a firing step: grey steel is lost on the grey floor. [Claude, for testing] */
 const STEP_COLOR = new THREE.Color('#c4902f');
 export const ochre = (rig: Rig): void => {
+  if (!scheme.ochreSteps) return;
   const paint = rig.geometry.getAttribute('color');
   for (let i = 0; i < paint.count; i++) {
     // As light as it was, but no lighter than the ochre itself.
@@ -107,11 +117,14 @@ export const gearRack: KitThing = {
   },
 };
 
+/** The models' own blue, as this scheme has it. */
+const BLANKET = dyed('bed', ...(new THREE.Color('#3f76bd').toArray() as [number, number, number]));
 export const bed: KitThing = {
   height: 0.5,
   model: bedModel,
   say(s, w) {
     w.used = s.used;
+    w.color = BLANKET;
   },
 };
 
@@ -122,7 +135,7 @@ export const heart: KitThing = {
   model: heartModel,
   say(s, w) {
     w.fuel = s.fuel;
-    w.burn = 0.9 + 0.4 * s.drive;
+    w.burn = (0.9 + 0.4 * s.drive) * s.share;
   },
 };
 

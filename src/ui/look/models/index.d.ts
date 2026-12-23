@@ -62,7 +62,15 @@ export const collector: Model;
 export const bed: Model;
 export const LIE: { x: number; y: number; z: number };
 export const heart: Model;
-export const turret: Model;
+export const turret: Model & {
+  /** All that the motion and the effects know of its body: see turret.js. */
+  PLAN: {
+    barrel: { ahead: number; side: number; up: number; mouth: number };
+    port: { ahead: number; side: number; up: number };
+    lamp: { ahead: number; side: number; up: number };
+    lens: { ahead: number; up: number };
+  };
+};
 export const mortar: Model;
 export const otter: Model & {
   LOOKS: { scarf: readonly number[]; fur: readonly number[]; feature: string }[];

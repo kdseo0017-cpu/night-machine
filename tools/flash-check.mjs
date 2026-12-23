@@ -18,6 +18,7 @@
  *          the busy night raid of the speed measurement, with the mortar; --calm = flashes reduced; --day = at noon
  *        --slot=<file>   a saved game instead    --lever=<s>  pulls the lever after so many seconds
  *        --speed=3       the game at 3, 6 or 12 times its speed
+ *        --look=pale     the colour scheme (src/ui/look/scheme.ts)
  *        --page=<file>   the built page (default dist/night-machine.html)
  *        --range=all12   the firing range instead (node tools/build.mjs range): turret, mortar, rifle, wave or all, with 1, 4
  *                        or 12 of them; --before = the look from before
@@ -38,6 +39,7 @@ const HOUR = args.includes('--day') ? 12 : 21;
 const JOBS = +flag('jobs', 3);
 const FROM = +flag('from', 0);
 const SPEED = +flag('speed', 1);
+const LOOK = flag('look', 'pale');
 const RANGE = /^([a-z]+?)(\d+)$/.exec(flag('range', ''));
 const PAGE = resolve(root, flag('page', RANGE ? 'dist/firing-range.html' : 'dist/night-machine.html'));
 const FPS = 30, FPS_B = 60;
@@ -241,7 +243,7 @@ async function open(browser, slot) {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   await page.addInitScript(([slot, options]) => { if (slot) localStorage.setItem('night-machine-save', slot); localStorage.setItem('night-machine-options', options); }, [slot, JSON.stringify({ muted: true, painter: 'look', quality: 'high', calmFlash: CALM })]);
-  await page.goto(`${pathToFileURL(PAGE)}#${RANGE ? 'film' : 'dev'}`);
+  await page.goto(`${pathToFileURL(PAGE)}#${RANGE ? 'film' : 'dev'}&look=${LOOK}`);
   if (RANGE) await page.evaluate((o) => { document.getElementById('panel').hidden = true; range.set(o); globalThis.nightMachine = { film: range.film, painter: range.painter }; }, { weapon: RANGE[1], count: +RANGE[2], day: HOUR === 12 ? 1 : 0, after: args.includes('--before') ? 0 : 1, speed: SPEED, calm: CALM });
   return page;
 }

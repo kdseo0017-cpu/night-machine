@@ -57,7 +57,7 @@ export function pose(o, s, t) {
   r.show('hurt', !!s.hurt);
   if (off) r.tint(1, 1, 0.09, 0.05).glow(1, 3);
   else if (s.hurt) r.tint(1, 1, 0.52, 0.07).glow(1, frac(t * 1.1 + seed) < 0.55 ? 3 : 0.3);
-  else r.tint(1, 0.3 + 0.7 * (1 - w), 1 - 0.25 * (1 - w), 0.4).glow(1, 0.3 + 0.4 * w);
+  else r.tint(1, 0.3 + 0.7 * (1 - w), 1 - 0.25 * (1 - w), 0.4).glow(1, 0.35 + 1.5 * w);
   r.glow(2, off ? 0 : 0.06 + 0.94 * w);
   r.done();
 }

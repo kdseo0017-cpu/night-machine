@@ -13,8 +13,8 @@
  */
 import * as THREE from 'three';
 import type { Quality } from '../painter';
-import { GROUND_Y } from './dims';
 import { MAX_CONE, MAX_FLASH, shared, ZONES } from './gl/lit';
+import { scheme } from './scheme';
 import { HEART, LAMPS, ROOM, SUN_DIR, type LampDef, type Tier } from './tiers';
 
 const SHADOW_SPOTS = 2;
@@ -197,16 +197,17 @@ export class LightRig {
     shared.uTime.value = time;
 
     const dim = ROOM.dimFloor + (1 - ROOM.dimFloor) * home;
-    _c.copy(ROOM.deep).lerp(ROOM.warm, 0.25 + 0.75 * home);
-    const E = ROOM.emergency;
+    _c.copy(scheme.light.deep).lerp(scheme.light.warm, 0.25 + 0.75 * home);
+    const { emergency, strip } = scheme.light;
+    const E = emergency.color;
     for (let i = 0; i < ZONES; i++) {
       const g = glow[i] ?? { warm: 0, cold: 0 };
       const warm = g.warm * dim;
       const cold = g.cold;
       const light = (kw: number, kc: number): [number, number, number] => [_c.r * kw * warm + E.r * kc * cold, _c.g * kw * warm + E.g * kc * cold, _c.b * kw * warm + E.b * kc * cold];
-      (shared.uLamp.value[i] as THREE.Vector4).set(...light(ROOM.warmLamp, ROOM.emergencyLamp), 1 + ROOM.dimNarrow * (1 - home) * g.warm + ROOM.emergencyNarrow * Math.min(1, cold));
-      (shared.uFill.value[i] as THREE.Vector4).set(...light(ROOM.warmFill, ROOM.emergencyFill), 1 - (1 - ROOM.emergencySpill) * Math.min(1, cold));
-      (this.strips[i] as THREE.Color).setRGB(...light(ROOM.stripWarm, ROOM.stripEmergency));
+      (shared.uLamp.value[i] as THREE.Vector4).set(...light(ROOM.warmLamp, emergency.lamp), 1 + ROOM.dimNarrow * (1 - home) * g.warm + emergency.narrow * Math.min(1, cold));
+      (shared.uFill.value[i] as THREE.Vector4).set(...light(ROOM.warmFill, emergency.fill), 1 - (1 - ROOM.emergencySpill) * Math.min(1, cold));
+      (this.strips[i] as THREE.Color).setRGB(...light(strip, emergency.strip));
     }
     const breath = 1 + 0.035 * Math.sin(time * 2.1) + 0.015 * Math.sin(time * 5.3 + 1);
     const k = HEART.light * heart * breath;
@@ -241,7 +242,7 @@ export class LightRig {
     else {
       // One after another, and rather where no other lamp stands: no side of the base is to fire into the dark.
       const taken: Cone[] = [];
-      const rank = (c: Cone): number => c.weight + (places.has(c.key) ? 0.75 : 0) - 0.3 * taken.filter((t) => Math.hypot(t.x - c.x, t.z - c.z) < 3).length;
+      const rank = (c: Cone): number => (c.def.low ? -10 : 0) + c.weight + (places.has(c.key) ? 0.75 : 0) - 0.3 * taken.filter((t) => Math.hypot(t.x - c.x, t.z - c.z) < 3).length;
       const left = [...this.cones].sort((p, q) => p.key - q.key);
       while (taken.length < MAX_CONE) {
         const best = left.reduce((p, q) => (rank(q) > rank(p) ? q : p));
@@ -262,9 +263,11 @@ export class LightRig {
   private applyCones(dt: number): void {
     this.seat(dt);
     // The ones that had a shadow keep it, so that shadows do not jump from lamp to lamp.
-    const rank = (c: Cone): number => c.weight + (this.shadowed.includes(c.key) ? 0.75 : 0);
+    const rank = (c: Cone): number => (c.def.low ? -10 : 0) + c.weight + (this.shadowed.includes(c.key) ? 0.75 : 0);
     this.cones.sort((p, q) => rank(q) - rank(p) || p.key - q.key);
     const n = this.cones.length;
+    /** The low ones never ask for a shadow; they weigh least and come last. */
+    const high = this.cones.filter((c) => !c.def.low).length;
     this.shadowed = this.cones.slice(0, SHADOW_SPOTS).map((c) => c.key);
     for (let i = 0; i < n; i++) {
       const c = this.cones[i] as Cone;
@@ -278,6 +281,7 @@ export class LightRig {
       (shared.uConeAxis.value[i] as THREE.Vector4).set(_v.x, _v.y, _v.z, Math.cos(angle));
       (shared.uConeCol.value[i] as THREE.Vector4).set(d.color.r * d.intensity * k, d.color.g * d.intensity * k, d.color.b * d.intensity * k, Math.cos(angle * (1 - d.penumbra)));
       shared.uConeAir.value[i] = d.air;
+      shared.uConeLow.value[i] = d.low ? 1 : 0;
       const s = this.spots[i];
       if (!s) continue;
       s.position.set(c.x, c.y, c.z);
@@ -291,12 +295,12 @@ export class LightRig {
     }
     // Both lamps are there or neither, so that few kinds of shaders are needed.
     this.spots.forEach((s, i) => {
-      s.visible = n > 0;
-      if (i >= n) s.intensity = 0;
-      s.shadow.autoUpdate = i < n;
+      s.visible = high > 0;
+      if (i >= high) s.intensity = 0;
+      s.shadow.autoUpdate = i < high;
     });
     shared.uConeN.value = n;
-    shared.uConeFrom.value = n > 0 ? SHADOW_SPOTS : 0;
+    shared.uConeFrom.value = high > 0 ? SHADOW_SPOTS : 0;
   }
 
   /** After `apply`: which of the shared lights a tagged one has become, or -1. */
@@ -359,6 +363,3 @@ export class LightRig {
     }
   }
 }
-
-/** Where a headlamp's light meets the ground. */
-export const HEAD_AIM = { ahead: 5.2, out: 0.9, y: GROUND_Y };

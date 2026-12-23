@@ -80,12 +80,12 @@ float nmNoise(vec2 p) {
   return mix(mix(nmHash(i), nmHash(i + vec2(1.0, 0.0)), f.x), mix(nmHash(i + vec2(0.0, 1.0)), nmHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }`;
 
-const READS = ['uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay'] as const;
+const READS = ['uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow'] as const;
 
 export function puffMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'puffs',
-    uniforms: sharedUniforms(...READS, 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uEat', 'uEatCol'),
+    uniforms: sharedUniforms(...READS, 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uEat', 'uEatBand', 'uEatCol'),
     vertexShader: /* glsl */ `
       attribute vec4 iA; // centre, size
       attribute vec4 iB; // colour, opacity
@@ -119,7 +119,7 @@ export function puffMaterial(): THREE.ShaderMaterial {
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec4 uEat; uniform vec3 uEatCol;
+      uniform vec4 uEat; uniform vec2 uEatBand; uniform vec3 uEatCol;
       varying vec2 vUv; varying vec4 vCol; varying vec3 vLight; varying vec3 vFx; varying vec2 vAt;
       ${NOISE}
       void main() {
@@ -129,7 +129,7 @@ export function puffMaterial(): THREE.ShaderMaterial {
         vec2 q = abs(vAt - uEat.xy) - uEat.z;
         // what comes from outside stops at the base
         a *= mix(1.0, smoothstep(-0.05, 0.4, max(q.x, q.y)), vFx.z);
-        float eaten = uEat.w * smoothstep(0.8, 4.6, length(max(q, 0.0)));
+        float eaten = uEat.w * smoothstep(uEatBand.x, uEatBand.y, length(max(q, 0.0)));
         a *= 1.0 - 0.9 * eaten;
         if (a < 0.003) discard;
         vec3 smoke = mix(vCol.rgb * vLight, uEatCol, eaten) * a, fire = vCol.rgb * a * (0.6 + 0.8 * n);
