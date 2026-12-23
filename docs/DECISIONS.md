@@ -644,7 +644,7 @@ Answers given after look-dev round 3 and question ⑥-6, and the director's art 
 
 ### Art direction
 - **Decided — `docs/ART_DIRECTION.md` is the top-level visual grammar (director).** Look-dev briefs and all later art work follow it. The director wrote the draft with an outside assistant; v0.1 is that draft in English with the answers below and Claude's marked edits.
-  - Settler camp (otters, furniture, floors, outer walls, doors, tracks, heart generator, power lines, turrets, mortar, firing steps): simple, rounded chunky low-poly in one tone, with clean colour fields and lively saturation. Hostile world (waste, rocks, monsters, later terrain features): sharp, broken, angular, matte, extremely low saturation.
+  - Settler camp (otters, furniture, floors, outer walls, doors, tracks, heart generator, power lines, turrets, mortar, firing steps): simple, rounded chunky low-poly in one tone, with clean colour fields and lively saturation. Hostile world (waste, rocks, monsters, later terrain features): sharp, broken, angular, matte, extremely low saturation. *(Decided 2026-12-23: see "2026-12-23 (addendum 13) — the colours of the base, every object chosen by the director".)*
   - Everything to do with light (beams, flashes, explosions, and dust, smoke and debris that react to light) gets extreme detail.
 - Answers to ops' questions on the draft (director):
   - Day: a thin sun — overcast and dim, with a weak directional sun (ops' option (c)).
@@ -1600,7 +1600,7 @@ The director looked at eight pictures without being told where they came from or
 - **Decided — two kinds of light outside are told apart (director):** the light around the base, like the headlights of a car, and the searchlights that light what the turrets shoot at. *Claude's reading:* the even orange glow around the hull in the dark era is what was too strong. The director wants to add settings for this later; which ones is open.
 - *Claude's reading:* on a small base the light of the generator is turned down.
 - The blast of look-dev round 7 stays as it is.
-- **Next — three ways to calm the colours inside the base, drawn on the same base by day, in a night raid and in the dark era (ops' proposal, director).** Nothing goes into the game before the director has chosen.
+- **Next — three ways to calm the colours inside the base, drawn on the same base by day, in a night raid and in the dark era (ops' proposal, director).** Nothing goes into the game before the director has chosen. *(Decided 2026-12-23: see "2026-12-23 (addendum 13) — the colours of the base, every object chosen by the director".)*
   - (a) Furniture in one family of tones, with colour only on small parts; strong colour is kept for otters, crops and status lights (ops' recommendation).
   - (b) One colour for each area.
   - (c) Today's colours, paler all over.
@@ -1636,3 +1636,26 @@ The director looked at eight pictures without being told where they came from or
   - An otter that hides behind a door: those that saw it beat on that door, the others turn to things nearby.
   - No otter within reach: the nearest things, then the doors toward the otters. Nobody stands idle.
   - A target is changed only when an otter comes into sight, the monster is hit, the target is gone, or a way opens or closes.
+
+## 2026-12-23 (addendum 13) — the colours of the base, every object chosen by the director
+
+### The colours inside the base
+- **Decided — scheme c: today's colours at about half strength (director).** Chosen from three schemes drawn in the game: a) one tone for all furniture, b) one tone for each area, c) today's colours, paler.
+- **Decided — things of exactly the same kind have the same colour (director).** Six beds in six colours, and hospital beds in different colours, are not wanted. This is put right when each object is worked out.
+  - *Claude's reading:* otters keep their different scarves, because the scarf is how they are told apart.
+- The same pictures carried these changes, drawn after the verdicts of addendum 11 *[for testing]*: a weaker generator on a small base; no glow around the hull in the dark era, two headlights at the front instead; a brighter base without blue in a raid; quieter power lines.
+
+### Every object is chosen by the director
+- **Decided — the shape and the colours of every piece of furniture, turret, machine and otter of the first release are settled one by one with the director, who looks at them in 3D from the game's view (director; the way of working proposed by ops, approved).** The models made so far were the maker's first guesses.
+  1. The director says in a line or two what he has in mind; "I do not know" is an answer too.
+  2. Six makers who do not see each other's work each build a different shape from a different real thing.
+  3. The director picks, or combines parts of several, and says what he dislikes and why. The reasons are added to `docs/ART_DIRECTION.md`.
+  4. Four variants of the choice follow, in proportion, colour and detail. He picks one; its states and motion are made then.
+  5. If nothing pleases after two rounds, the description is written anew instead of adding candidates.
+- The candidates are judged at real game size in a real room. An AI checks them only against the rules of `docs/ART_DIRECTION.md` and does not say which is best.
+- **First three (approved):** the combat rack, the mushroom rack and the basic turret. Then *[ops' proposed order]* the otter alone; the generator, beds and racks; the machines; walls, doors and floors; the monsters.
+
+### Look
+- **Decided — a base that is swallowed is covered by the dark itself (director).** Of the pictures drawn for that moment he chose this one. *Claude's note:* the pictures are on the branch `claude/lookdev-dark`.
+- **Decided — the black smoke of look-dev round 7 stays as it is (director),** good enough for the MVP.
+- **Decided — the weapons that the MVP really fires get their own round of work (director's point, ops' plan approved):** the basic turret first, then the mortar, the otters' rifle and the shockwave launcher. Until now the work went into weapons that come later. They are judged with many of them firing at once, on a firing range in one file. They enter the game after the director has approved them.

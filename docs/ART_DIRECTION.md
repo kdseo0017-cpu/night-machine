@@ -1,4 +1,4 @@
-# Art direction (v0.4, 2026-12-23)
+# Art direction (v0.5, 2026-12-23)
 
 The top-level visual grammar of Night Machine. Look-dev briefs and all later art work follow it.
 
@@ -195,6 +195,11 @@ This section holds what the director has said about pictures of the game. It is 
 6. The blast of look-dev round 7: heavy, with black smoke. It may be large and loud, because it is short.
 7. The brown ground with its cracked relief.
 8. Smoke and dust from outside that stop at the base.
+
+**Decided from the pictures that followed (director, 2026-12-23)**
+9. The inside of the base uses the earlier colours at about half strength (scheme c).
+10. Things of exactly the same kind have the same colour. No six beds in six colours.
+11. The shape and colours of every object are chosen by the director, one object after the other. What an earlier model looks like is not a decision.
 
 **How to work with it** *[Claude, from the above]*
 - Before adding a colour to the base, take one away. The smaller the base, the fewer colours.
