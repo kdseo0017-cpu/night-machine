@@ -228,7 +228,7 @@ The look of round 7 is approved (`docs/DECISIONS.md`); these are the places wher
 
 Light:
 
-- **LK-R1 Searchlights follow slowly.** A light swings after its gun at 0.5 radians a second (up to four times as fast in a fast game), apart from the barrel, never aims nearer than 3.2 tiles and opens a little close by, so that the crowd at the wall is lit and does not flicker. When power moves from one gun to another, the lights fade over a moment. A light that points onto the hull burns at 30%.
+- **LK-R1 Searchlights follow slowly.** A light swings after its gun at 0.5 radians a second (up to four times as fast in a fast game), apart from the barrel, never aims nearer than 3.2 tiles and opens a little close by, so that the crowd at the wall is lit and does not flicker. When power moves from one gun to another, the lights fade over a moment. A light that points onto the hull burns at 30%, and by day every one burns at 30%: at full strength it only left a pale spot on sunlit ground.
 - **LK-R2 Headlights.** On while the machine is not anchored and there is no daylight, and all through the dark era; off in a raid.
 - **LK-R3 Home power.** While all power is on the turrets, the lamps on the devices at home are red.
 - **LK-R4 Eyes.** Monsters in the dark show red eyes with a faint glow, so that a raid outside the lights can be counted. On the hull the glow is stronger, and there by day too.

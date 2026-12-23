@@ -180,7 +180,7 @@ export class LookPainter implements Painter {
     // Light: asked for by everything that shines, then written down.
     const { rig, deck: base } = this;
     rig.begin();
-    this.searchlights(board, dt, session.speed);
+    this.searchlights(board, dt, session.speed, tier.beam);
     this.headlights(board, tier.beam);
     this.deviceLight(board, now, tier.sun.r);
     this.fx.light(rig, show, tick);
@@ -342,7 +342,7 @@ export class LookPainter implements Painter {
    */
   private readonly lamps = new Map<number, { angle: number; reach: number; level: number; power: number }>();
 
-  private searchlights(board: Board, dt: number, speed: number): void {
+  private searchlights(board: Board, dt: number, speed: number, beam: number): void {
     const { map, d, cfg, b } = board;
     const { show, rig } = this;
     const { off, grid } = show;
@@ -362,7 +362,7 @@ export class LookPainter implements Painter {
       if (!fed && (lamp?.power ?? 0) < 0.03) continue;
       const v = show.mountView(tile);
       // It comes up with the gun that wakes, without a flicker: twelve of them would be twelve flashes.
-      const level = smoothstep(0.3, 1, v.awake);
+      const level = smoothstep(0.3, 1, v.awake) * (SWING.day + (1 - SWING.day) * beam);
       if (level <= 0 || Number.isNaN(v.angle)) continue;
       const cx = (tile % d.width) + 0.5;
       const cy = Math.floor(tile / d.width) + 0.5;
