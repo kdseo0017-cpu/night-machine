@@ -7,6 +7,7 @@ import type { World } from '../../src/core';
 import type { GameConfig } from '../../src/config';
 import { COLUMNS, MARKS } from '../../src/config/day';
 import { calendarTick, skyAt, type Sky } from '../../src/sim/battle/calendar';
+import { eachStanding } from '../../src/sim/battle/terrain';
 import { total } from '../../src/sim/battle/goods';
 import type { CommandType, GameCommand } from '../../src/sim/types';
 
@@ -39,6 +40,7 @@ export const PRESSED = [
   'otter.do',
   'otter.help',
   'crop.mark',
+  'dig.mark',
   'crop.clear',
   'crop.limit',
   'module.place',
@@ -99,6 +101,14 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   const helpers = b.otters.filter((o) => !o.down);
   if (patient && helpers.length > 0 && rng.chance(0.02)) out.push({ type: 'otter.help', otter: rng.pick(helpers).id, patient: patient.id });
   if (rng.chance(0.002)) out.push({ type: 'debug.goods', item: rng.pick(Object.keys(config.battle.items)), amount: rng.int(1, 60) });
+  // Something to dig outside, most of the time.
+  if (b.travel.phase === 'anchored' && !sky.dark && rng.chance(Object.keys(b.land.marked).length === 0 ? 0.03 : 0.002)) {
+    const tiles: number[] = [];
+    eachStanding(config.battle, world.meta.seed, b, width, world.state.map.height, (tile) => {
+      if (rng.chance(0.2)) tiles.push(tile);
+    });
+    if (tiles.length > 0) out.push({ type: 'dig.mark', tiles: tiles.slice(0, 400), on: rng.chance(0.8) });
+  }
   if (rng.chance(b.raid ? 0.03 : 0.1)) out.push(anything(world, config, sky, rng));
   const doors = Object.keys(world.state.map.base).filter((k) => world.state.map.base[k]?.door);
   if (doors.length > 0 && rng.chance(0.004)) out.push({ type: 'door.lock', tile: Number(rng.pick(doors)), locked: rng.chance(0.5) });
@@ -133,7 +143,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'otter.arm', otter: rng.pick(b.otters).id, on: rng.chance(0.3) }),
     () => ({ type: 'crew.stance', stance: rng.pick(['post', 'inside'] as const) }),
     () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'nothing']), tile: tile(), turned, more: rng.chance(0.3) }),
-    () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'drill', 'stove', 'freezerRack']), tile: innerTile(), turned }),
+    () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'stove', 'freezerRack']), tile: innerTile(), turned }),
     () => ({ type: 'build.place', def: rng.pick(['turret', 'mortar']), tile: Number(rng.pick(Object.keys(map.base))), turned }),
     () => ({ type: 'mount.move', from: rng.chance(0.9) && mounts.length > 0 ? rng.pick(mounts) : tile(), to: rng.chance(0.8) ? Number(rng.pick(Object.keys(map.base))) : tile() }),
     () => ({ type: 'object.move', object: rng.pick(b.objects).id, tile: tile(), turned }),

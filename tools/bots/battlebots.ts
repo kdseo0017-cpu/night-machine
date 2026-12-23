@@ -6,59 +6,56 @@
  * All of them pull the lever at the alarm, raise it afterwards, have everything repaired, leave a little before the
  * dark if there is fuel, and anchor again in the light. They differ in what they dig and build, and in how they treat
  * their otters:
- * - sensible: a smelter, then turrets, racks and a mortar, but no more turrets than the generator can make use of; ore
- *   early, shale in time for the dark. As soon as it has the steel it orders the second module, digs the stone for its
- *   walls, and puts a door through the old hull. With the shale aboard it digs ore to smelt in the dark. It leaves the
- *   drill off while there is enough of everything, so that ore nobody needs never takes the room for shale.
+ * - sensible: a smelter, then turrets, racks and a mortar, but no more turrets than the generator can make use of. It has
+ *   the nearest veins dug, or rocks when stone runs short, and nothing while there is enough of both. When a place is
+ *   empty, or its rig alone would not bring up the shale for the dark in time, it drives on to the next shale field. As
+ *   soon as it has the steel it orders the second module, and puts a door through the old hull.
  * - noCook: the same, but its stock targets for both meals are 0 from the start.
- * - noShale: the same, but it never digs shale.
+ * - noShale: the same, but its rig is off.
  * - overwork: the same, with every otter on overwork all the time.
  * - oneModule: the same, but it never buys the second module; everything else on its list follows at once.
- * - twoDrills: the sensible one with a second drill early on (for reference).
- * - hoard: the sensible one with two drills, more racks, and the otter of the smelter at the second drill by day until the
- *   ore for the dark era is aboard; in the dark it smelts again.
- * - turrets: a smelter, and every other piece of steel goes into turrets; it turns to shale on the last day and a half.
- * - digger: digs shale all the time and builds nothing.
+ * - stays: the same, but it never drives in the light (for reference).
+ * - turrets: a smelter, and every other piece of steel goes into turrets.
+ * - digger: has everything dug that it can, and builds nothing.
  * - idle: gives no order but the lever, repairs and the departure (for reference).
  */
 import type { World } from '../../src/core';
 import type { GameConfig } from '../../src/config';
 import type { BattleState } from '../../src/sim/battle/types';
+import { eachFieldTile, eachStanding, tileOfGround, travelled } from '../../src/sim/battle/terrain';
 import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import { total } from '../../src/sim/battle/goods';
 import type { GameCommand } from '../../src/sim/types';
 
-export type BotName = 'sensible' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'twoDrills' | 'hoard' | 'turrets' | 'digger' | 'idle';
+export type BotName = 'sensible' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'turrets' | 'digger' | 'idle';
 
-type Buy = 'smelter' | 'drill' | 'materialRack' | 'turret' | 'mortar' | 'module';
+type Buy = 'smelter' | 'materialRack' | 'turret' | 'mortar' | 'module';
 
 interface Plan {
   /** Bought in this order. */
   buys: readonly Buy[];
   /** Goes on buying the last one for good. */
   more?: boolean;
-  /** Pieces of shale to have aboard when the dark begins, and drilling days kept in hand for them. 0 = never digs any. */
+  /** Pieces of shale to have aboard when the dark begins. 0 = its rig stays off. */
   shale: number;
-  spareDays: number;
   /** Its stock targets for meals are 0. */
   noMeals?: boolean;
   overwork?: boolean;
-  /** The otter of the smelter digs as well while it is light, until there is ore for the dark. */
-  hoard?: boolean;
+  /** Drives on in the light, to fresh ground and shale fields. */
+  roams: boolean;
 }
 
-const SENSIBLE: readonly Buy[] = ['smelter', 'turret', 'turret', 'materialRack', 'materialRack', 'module', 'turret', 'turret', 'materialRack', 'mortar', 'drill', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'turret', 'turret', 'turret', 'turret'];
+const SENSIBLE: readonly Buy[] = ['smelter', 'turret', 'turret', 'materialRack', 'materialRack', 'module', 'turret', 'turret', 'materialRack', 'mortar', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'turret', 'turret', 'turret', 'turret'];
 
 const PLANS: Record<BotName, Plan | null> = {
-  sensible: { buys: SENSIBLE, shale: 500, spareDays: 1 },
-  noCook: { buys: SENSIBLE, shale: 500, spareDays: 1, noMeals: true },
-  overwork: { buys: SENSIBLE, shale: 500, spareDays: 1, overwork: true },
-  oneModule: { buys: SENSIBLE.filter((x) => x !== 'module'), shale: 500, spareDays: 1 },
-  twoDrills: { buys: ['smelter', 'turret', 'drill', ...SENSIBLE.slice(2)], shale: 500, spareDays: 1 },
-  hoard: { buys: ['smelter', 'turret', 'turret', 'materialRack', 'drill', 'module', 'materialRack', 'turret', 'turret', 'materialRack', 'materialRack', 'mortar', 'materialRack', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'materialRack', 'turret', 'turret', 'turret', 'turret'], shale: 500, spareDays: 1, hoard: true },
-  noShale: { buys: SENSIBLE, shale: 0, spareDays: 0 },
-  turrets: { buys: ['smelter', 'turret'], more: true, shale: 500, spareDays: -2 },
-  digger: { buys: [], shale: Number.POSITIVE_INFINITY, spareDays: 0 },
+  sensible: { buys: SENSIBLE, shale: 500, roams: true },
+  noCook: { buys: SENSIBLE, shale: 500, roams: true, noMeals: true },
+  overwork: { buys: SENSIBLE, shale: 500, roams: true, overwork: true },
+  oneModule: { buys: SENSIBLE.filter((x) => x !== 'module'), shale: 500, roams: true },
+  stays: { buys: SENSIBLE, shale: 500, roams: false },
+  noShale: { buys: SENSIBLE, shale: 0, roams: true },
+  turrets: { buys: ['smelter', 'turret'], more: true, shale: 500, roams: true },
+  digger: { buys: [], shale: 500, roams: true },
   idle: null,
 };
 export const BOTS = Object.keys(PLANS) as readonly BotName[];
@@ -85,7 +82,6 @@ const WALLS: readonly Spot[] = [
 /** Floor for what stands on it. */
 const FLOORS: Record<string, readonly Spot[]> = {
   smelter: [[5, 6, true]],
-  drill: [[2, 6]],
   materialRack: [
     [7, 3],
     [6, 7],
@@ -107,14 +103,21 @@ const SIDES = [
 const REACT = 2;
 /** Seconds before the dark at which it leaves: folding takes five of them. */
 const LEAVE = 20;
-/** Stone to have aboard for repairs and a door, over what plans still take; it digs until there is this much again as well. */
+/** Stone to have aboard for repairs and a door, over what plans still take; it has rocks dug until there is this much again as well. */
 const STONE = 40;
 /** Ore aboard that is enough while there is not shale enough; */
 const MUCH_ORE = 60;
 /** and with that aboard: what one smelter gets through in a dark era. */
 const DARK_ORE = 240;
-/** Hours an otter gets through at the drill in a day, walking and carrying left out. */
-const DIG_HOURS = 10;
+/** Rocks or veins it keeps marked. */
+const MARKED = 4;
+/** Hours before the dark from which on it does not drive to another place any more; */
+const LATE = 8;
+/** shale it must have to drive on in the light, for the way to the next field and back; and the farthest it goes, in tiles. */
+const ROAM_FUEL = 60;
+const FAR_ENOUGH = 250;
+/** A field nearer than this is the one it comes from, or has no fresh ground beside it. */
+const FRESH = 45;
 
 export function battleBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
   const plan = PLANS[name];
@@ -122,8 +125,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
   let bought = 0;
   let since = 0;
   let phase = '';
-  let dig = 'ore';
-  let planned = 0;
+  let from = 0;
   let tried = 0;
   let stony = false;
   return (world) => {
@@ -140,7 +142,12 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     const sky = skyAt(config, calendarTick(b, world.clock));
     const { phase: drive } = b.travel;
     if (drive === 'anchored' && (sky.dark || sky.toDark <= LEAVE * config.tickRate) && total(b, battle.fuel.item) > 0) return [{ type: 'travel.set', moving: true }];
-    if (drive === 'moving' && !sky.dark && sky.toDark > 24 * hourTicks(config)) return [{ type: 'travel.set', moving: false }];
+    if (drive !== 'moving' || sky.dark) from = travelled(b);
+    if (drive === 'moving' && !sky.dark && sky.toDark > LEAVE * config.tickRate) {
+      // On to the next field, unless the fuel runs low or it gets late.
+      const there = !plan?.roams || travelled(b) - from >= FAR_ENOUGH || total(b, battle.fuel.item) < ROAM_FUEL / 2 || sky.toDark < (LATE / 2) * hourTicks(config);
+      return there || (travelled(b) - from >= FRESH && world.clock.tick % 10 === 0 && overField(world, config)) ? [{ type: 'travel.set', moving: false }] : [];
+    }
     if (plan?.noMeals) {
       const item = Object.keys(battle.day.targets).find((x) => battle.day.items[x] && b.targets[x]?.amount !== 0);
       if (item) return [{ type: 'target.set', item, amount: 0, noLimit: false }];
@@ -155,33 +162,25 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     const wall = closeModule(world, config);
     if (wall) return [wall];
 
-    const drills = b.objects.filter((o) => battle.objects[o.def]?.device?.column === 'mining');
-    // Decided once a day, when work begins; back to ore as soon as there is enough.
-    const fuelled = plan.shale * (1 + b.joined.length / 2) <= total(b, battle.fuel.item);
-    if (fuelled) dig = 'ore';
-    else if (planned !== sky.day && sky.hour >= battle.time.workFrom) {
-      planned = sky.day;
-      dig = whatToDig(b, plan, drills.length, sky.toDark / hourTicks(config) / 24, battle.fuel.item, battle.objects.drill?.device?.perHour ?? 0);
-    }
-    const much = plan.shale > 0 && total(b, 'ore') >= (fuelled ? DARK_ORE : MUCH_ORE);
-    if (much && !fuelled) dig = battle.fuel.item;
-    // Stone for the plans first, unless the shale would come too late; then for repairs.
+    const rig = b.objects.find((o) => battle.objects[o.def]?.hullFoot);
+    if (rig && rig.on !== plan.shale > 0) return [{ type: 'device.power', object: rig.id, on: plan.shale > 0 }];
+    // With a second module the same drive takes half as much again.
+    const lacking = plan.shale * (1 + b.joined.length / 2) - total(b, battle.fuel.item);
+    // Stone for the plans first, then for repairs. Ore must not take the room for the shale.
     const lacks = b.jobs.reduce((n, j) => n + (j.cost.stone ?? 0), 0) - total(b, 'stone');
     if (lacks > -STONE) stony = true;
     else if (lacks <= -2 * STONE) stony = false;
-    const rock = plan.buys.length > 0 && stony && dig !== battle.fuel.item;
-    if (rock) dig = 'stone';
-    else if (dig === 'stone') dig = 'ore';
-    const idle = much && fuelled && !rock;
-    const other = drills.find((o) => o.on === idle);
-    if (other) return [{ type: 'device.power', object: other.id, on: !idle }];
-    if (plan.hoard && drills.length > 1) {
-      const mark = idle || sky.dark ? 'never' : 'first';
-      const smith = b.otters.find((o) => o.marks.crafting === 'first');
-      if (smith && smith.marks.mining !== mark) return [{ type: 'otter.mark', otter: smith.id, column: 'mining', mark }];
+    const dig = plan.buys.length === 0 ? (total(b, 'ore') <= total(b, 'stone') ? 'ore' : 'stone') : stony ? 'stone' : total(b, 'ore') < (lacking > 0 ? MUCH_ORE : DARK_ORE) ? 'ore' : '';
+    if (drive === 'anchored' && !b.travel.leaving) {
+      const { mark, clear, empty } = whatToMark(world, config, dig);
+      if (clear.length > 0) return [{ type: 'dig.mark', tiles: clear, on: false }];
+      if (mark.length > 0) return [{ type: 'dig.mark', tiles: mark, on: true }];
+      const hoursLeft = sky.toDark / hourTicks(config);
+      const pace = battle.objects[rig?.def ?? '']?.device?.perHour ?? 0;
+      const dry = lacking > 0 && plan.shale > 0 && lacking > 0.8 * pace * hoursLeft && !overField(world, config);
+      const may = plan.roams && !sky.dark && hoursLeft > LATE && total(b, battle.fuel.item) >= ROAM_FUEL && !b.jobs.some((j) => j.layer === 'deck');
+      if (may && (empty || dry)) return [{ type: 'travel.set', moving: true }];
     }
-    const wrong = drills.find((o) => o.makes !== dig);
-    if (wrong) return [{ type: 'device.make', object: wrong.id, item: dig }];
 
     const buy = plan.buys[plan.more ? Math.min(bought, plan.buys.length - 1) : bought];
     if (buy === 'module') {
@@ -203,12 +202,45 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
   };
 }
 
-/** Ore for as long as the shale can still be dug in time. */
-function whatToDig(b: BattleState, plan: Plan, drills: number, daysLeft: number, fuel: string, perHour: number): string {
-  // With a second module the same drive takes half as much again.
-  const lacking = plan.shale * (1 + b.joined.length / 2) - total(b, fuel);
-  if (plan.shale === 0 || lacking <= 0) return 'ore';
-  return lacking / (drills * DIG_HOURS * perHour) + plan.spareDays >= daysLeft ? fuel : 'ore';
+/** Does the machine stand over a shale field? */
+function overField(world: World, config: GameConfig): boolean {
+  const { map, battle: b } = world.state;
+  let found = false;
+  if (b) {
+    eachFieldTile(config.battle, world.meta.seed, b, map.width, map.height, (tile) => {
+      const [x, y] = [tile % map.width, Math.floor(tile / map.width)];
+      if ([b.deck, ...b.joined].some((d) => x >= d.x && y >= d.y && x < d.x + b.deck.size && y < d.y + b.deck.size)) found = true;
+    });
+  }
+  return found;
+}
+
+/** The nearest rocks or veins that give the item, up to a handful; marks to take off; and whether nothing of it is left here. */
+function whatToMark(world: World, config: GameConfig, item: string): { mark: number[]; clear: number[]; empty: boolean } {
+  const { map, battle: b } = world.state;
+  const { terrain, land } = config.battle;
+  if (!b) return { mark: [], clear: [], empty: false };
+  const marked = Object.keys(b.land.marked).map((key) => tileOfGround(b, Number(key), map.width, map.height));
+  // Looked at again only when some of it is dug out.
+  const near: { tile: number; far: number }[] = [];
+  const gives = new Map<number, string>();
+  const middle = (at: number): number => at + (b.deck.size - 1) / 2;
+  eachStanding(config.battle, world.meta.seed, b, map.width, map.height, (tile, def) => {
+    const [x, y] = [tile % map.width, Math.floor(tile / map.width)];
+    if (Math.abs(x - middle(b.deck.x)) > 2 * land.digTiles || Math.abs(y - middle(b.deck.y)) > 2 * land.digTiles) return;
+    gives.set(tile, terrain[def]?.item ?? '');
+  });
+  for (const [tile, what] of gives) {
+    const [x, y] = [tile % map.width, Math.floor(tile / map.width)];
+    const far = Math.min(...[b.deck, ...b.joined].map((d) => Math.hypot(Math.max(d.x - x, 0, x - d.x - b.deck.size + 1), Math.max(d.y - y, 0, y - d.y - b.deck.size + 1))));
+    if (what === item && far <= land.digTiles) near.push({ tile, far });
+  }
+  near.sort((p, q) => p.far - q.far || p.tile - q.tile);
+  // With enough of everything what is marked is still dug out, and nothing more is marked.
+  const clear = item === '' ? [] : marked.filter((tile) => gives.get(tile) !== item);
+  const good = marked.length - clear.length;
+  const mark = good >= MARKED / 2 ? [] : near.filter(({ tile }) => !marked.includes(tile)).slice(0, MARKED - good).map(({ tile }) => tile);
+  return { mark, clear, empty: item !== '' && near.length === 0 };
 }
 
 /** A door through the old hull into the second module, and walls where its own are missing. */
