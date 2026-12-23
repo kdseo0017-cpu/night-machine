@@ -1232,7 +1232,7 @@ const ownSave = await kept();
 const savedTick = JSON.parse(ownSave).log.endTick;
 // Enough for the dark, but not for leaving two hours before it.
 const has = await battle();
-const fuelAboard = [...Object.values(has.stock), ...has.objects.map((o) => o.holds)].reduce((n, x) => n + (x.shale ?? 0), 0);
+const fuelAboard = [...Object.values(has.stock), ...has.objects.map((o) => o.holds), ...has.otters.map((o) => (o.carry ? { [o.carry.item]: o.carry.amount } : {}))].reduce((n, x) => n + (x.shale ?? 0), 0);
 await debug({ type: 'device.power', object: (await find('rig')).id, on: false });
 await debug({ type: 'debug.goods', item: 'shale', amount: 490 - fuelAboard });
 await toWarning();
