@@ -119,8 +119,10 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     const planned = new Set(b.jobs.flatMap((j) => (j.layer === 'object' ? footprint(cfg.objects[j.def] as DeckObjectDef, j.tile, j.turned, width) : [j.tile])));
     const waits = (key: string, part: Repair): boolean => !planned.has(Number(key)) && !b.spared.some((x) => x.tile === Number(key) && x.part === part);
     for (const key of Object.keys(b.damage)) if (waits(key, 'dents')) out.push(`nobody is to mend tile ${key}`);
+    // A fallen door that nothing stands or is planned beside waits for the walls.
+    const alone = (t: TileIndex): boolean => config.buildings[map.base[String(t)]?.def ?? '']?.blocksMove === false && [1, -1, width, -width].every((by) => !map.base[String(t + by)] && !b.jobs.some((j) => j.layer === 'base' && j.tile === t + by));
     if (b.rebuild) {
-      for (const key of Object.keys(map.base)) if (map.base[key]?.wrecked && waits(key, 'base')) out.push(`nobody is to raise the wreck at ${key}`);
+      for (const key of Object.keys(map.base)) if (map.base[key]?.wrecked && waits(key, 'base') && !alone(Number(key))) out.push(`nobody is to raise the wreck at ${key}`);
       // A turret waits for its wall.
       for (const key of Object.keys(map.mount)) if (map.mount[key]?.wrecked && !map.base[key]?.wrecked && waits(key, 'mount')) out.push(`nobody is to raise the turret at ${key}`);
     }
@@ -496,26 +498,35 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
  */
 function checkWays(walling: readonly TileIndex[], world: World, config: GameConfig): string[] {
   const b = world.state.battle as BattleState;
+  const { base } = world.state.map;
+  const raised = walling.filter((t) => base[String(t)]?.wrecked === false && config.buildings[base[String(t)]?.def ?? '']?.blocksMove === true);
+  if (raised.length === 0) return [];
+  const [then, now] = [homeFloor(raised, true, world, config), homeFloor([], true, world, config)];
+  return b.otters.filter((o) => then(o) && !now(o)).map((o) => `otter ${o.id} is cut off by the wall raised at ${raised.join(', ')}`);
+}
+
+/** Who has a way to the generator, as if nothing stood on the tiles `without`: over the deck alone, or while the machine stands over the ground as well. */
+function homeFloor(without: readonly TileIndex[], ground: boolean, world: World, config: GameConfig): (o: Otter) => boolean {
+  const b = world.state.battle as BattleState;
   const { width, base } = world.state.map;
   const cfg = config.battle;
-  const raised = walling.filter((t) => base[String(t)]?.wrecked === false && config.buildings[base[String(t)]?.def ?? '']?.blocksMove === true);
   const heart = b.objects.find((o) => objectDef(cfg, o).fuelStore);
-  if (raised.length === 0 || !heart) return [];
+  if (!heart) return () => true;
   const solid = new Set(b.objects.filter((o) => objectDef(cfg, o).blocksMove).flatMap((o) => footprint(objectDef(cfg, o), o.tile, o.turned, width)));
   const beside = footprint(objectDef(cfg, heart), heart.tile, heart.turned, width).flatMap((t) => [t + 1, t - 1, t + width, t - width]);
-  const reach = (without: readonly TileIndex[]): ((o: Otter) => boolean) => {
-    const open = (t: TileIndex): boolean => {
-      const what = base[String(t)];
-      return onDeck(b, width, t) && !solid.has(t) && (without.includes(t) || !what || what.wrecked || what.door !== null);
-    };
-    let floor = flood(width, beside.filter(open), open);
-    const rim = b.travel.phase === 'anchored' ? [b.deck, ...b.joined].flatMap((m) => Array.from({ length: b.deck.size ** 2 }, (_, i) => (m.y + Math.floor(i / b.deck.size)) * width + m.x + (i % b.deck.size))).filter((t) => open(t) && [1, -1, width, -width].some((by) => !onDeck(b, width, t + by))) : [];
-    const out = rim.some((t) => floor.has(t));
-    if (out) floor = flood(width, [...floor, ...rim], open);
-    return (o) => (onDeck(b, width, o.y * width + o.x) ? floor.has(o.y * width + o.x) : out);
+  const open = (t: TileIndex): boolean => {
+    const what = base[String(t)];
+    return onDeck(b, width, t) && !solid.has(t) && (without.includes(t) || !what || what.wrecked || what.door !== null);
   };
-  const [then, now] = [reach(raised), reach([])];
-  return b.otters.filter((o) => then(o) && !now(o)).map((o) => `otter ${o.id} is cut off by the wall raised at ${raised.join(', ')}`);
+  let floor = flood(width, beside.filter(open), open);
+  const rim = ground && b.travel.phase === 'anchored' ? [b.deck, ...b.joined].flatMap((m) => Array.from({ length: b.deck.size ** 2 }, (_, i) => (m.y + Math.floor(i / b.deck.size)) * width + m.x + (i % b.deck.size))).filter((t) => open(t) && [1, -1, width, -width].some((by) => !onDeck(b, width, t + by))) : [];
+  const out = rim.some((t) => floor.has(t));
+  if (out) floor = flood(width, [...floor, ...rim], open);
+  // A bed is no floor, but it is beside some.
+  return (o) => {
+    const t = o.y * width + o.x;
+    return onDeck(b, width, t) ? floor.has(t) || (solid.has(t) && [1, -1, width, -width].some((by) => floor.has(t + by))) : out;
+  };
 }
 
 /** Damage of one strike on a wall: never more than the decided most a crowd can add. */
@@ -560,8 +571,16 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   for (const o of b.otters) {
     if (!before.aboard.includes(o.id) || after.aboard.includes(o.id) || o.down) continue;
     const helps = o.care !== null && !before.raid;
-    // From the open part the way inside may lead over the ground.
-    if (b.travel.phase !== 'anchored' || (!before.onOpen.includes(o.id) && ((before.raid && b.raid) || ((late || b.travel.leaving) && !helps)))) out.push(`otter ${o.id} goes out at the wrong time`);
+    if (b.travel.phase === 'anchored' && (before.onOpen.includes(o.id) || !((before.raid && b.raid) || ((late || b.travel.leaving) && !helps)))) continue;
+    // From the open part, and from one that no way over the deck joins to the generator, the way inside may lead over the ground.
+    if (b.travel.phase !== 'anchored' || !onDeck(b, world.state.map.width, o.y * world.state.map.width + o.x) || homeFloor([], false, world, config)(o)) out.push(`otter ${o.id} goes out at the wrong time`);
+  }
+  // The machine never sets out while somebody could still come in over the ground who will be cut off on the road.
+  if (before.phase === 'anchored' && after.phase === 'folding' && !b.raid) {
+    // (The check of the ground asks as if it still stood.)
+    const standing = { ...world, state: { ...world.state, battle: { ...b, travel: { ...b.travel, phase: 'anchored' as const } } } };
+    const [deck, round] = [homeFloor([], false, world, config), homeFloor([], true, standing, config)];
+    for (const o of b.otters) if (round(o) && !deck(o)) out.push(`the machine leaves with otter ${o.id} cut off`);
   }
   // The evening is free: only urgent fuel, care, a hole in the outer wall and an order by hand begin something then.
   for (const o of b.otters) {

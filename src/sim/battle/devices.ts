@@ -15,7 +15,7 @@ import { workSpeed } from './needs';
 import { otterFloor } from './placement';
 import { footOf, onField } from './rig';
 import type { DeckObject, Otter } from './types';
-import { sidesOf } from './ways';
+import { canGoOut, onTheRoad, sidesOf } from './ways';
 
 /** Why a device works or stands still. */
 export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'notMoving' | 'beingMoved' | 'noInput' | 'noRoom' | 'enough' | 'noOtter' | 'nobody' | 'noPower';
@@ -348,19 +348,46 @@ export function hasFuel(g: Board): boolean {
   return g.b.fuel.burnt > 0 || amountOf(heartOf(g)?.holds, g.cfg.fuel.item) > 0;
 }
 
+/**
+ * Pieces aboard that are out of reach while the machine drives: no way over the deck leads to them from the generator.
+ * What lies outside is left behind.
+ */
+export function beyond(g: Board, item: string): { amount: number; tile: TileIndex } {
+  let amount = 0;
+  let tile = -1;
+  let most = 0;
+  const add = (n: number, tiles: readonly TileIndex[]): void => {
+    if (n <= 0 || onTheRoad(g, tiles)) return;
+    amount += n;
+    if (n > most) [most, tile] = [n, tiles[0] ?? -1];
+  };
+  for (const key of Object.keys(g.b.stock)) add(amountOf(g.b.stock[key], item), [Number(key)]);
+  for (const o of g.b.objects) {
+    const def = objectDef(g.cfg, o);
+    const n = amountOf(o.holds, item);
+    // What hangs on the hull takes no tile, and brings its goods out behind its wall.
+    if (n > 0 && !def.fuelStore) add(n, def.hullFoot > 0 ? [o.tile] : footprint(def, o.tile, o.turned, g.d.width));
+  }
+  return { amount, tile };
+}
+
 export interface FuelReading {
-  /** Hours the machine can run on what is in the generator, and on everything else aboard. */
+  /** Hours the machine can run on what is in the generator, and on everything else that can be brought there on the road. */
   store: number;
   elsewhere: number;
+}
+
+/** Hours the machine can run on what is in the generator. */
+function inStore(g: Board): number {
+  const burning = g.b.fuel.burnt > 0 ? Math.max(0, 1 - g.b.fuel.burnt / fuelTicks(g)) : 0;
+  return (amountOf(heartOf(g)?.holds, g.cfg.fuel.item) + burning) / fuelRate(g);
 }
 
 export function readFuel(g: Board): FuelReading {
   const { fuel } = g.cfg;
   const held = amountOf(heartOf(g)?.holds, fuel.item);
-  const burning = g.b.fuel.burnt > 0 ? Math.max(0, 1 - g.b.fuel.burnt / fuelTicks(g)) : 0;
-  const rate = fuelRate(g);
   // What lies at the foot of the rig counts too, and what is in its tray, which comes out when it stops.
-  return { store: (held + burning) / rate, elsewhere: (total(g.b, fuel.item) - held) / rate };
+  return { store: inStore(g), elsewhere: (total(g.b, fuel.item) - held - beyond(g, fuel.item).amount) / fuelRate(g) };
 }
 
 /** The running machine burns one piece after the other. False = there is nothing left. */
@@ -401,9 +428,10 @@ export function updateFuelMarks(g: Battle): void {
   if (b.fuel.ordered && (full(g) || !fuelAtHand(g))) b.fuel.ordered = false;
 }
 
-/** Is there fuel to fetch, or on its way? */
+/** Is there fuel to fetch, or on its way? What is cut off counts only while otters may go round over the ground. */
 export function fuelAtHand(g: Board): boolean {
-  return fuelComing(g) > 0 || atHand(g, g.cfg.fuel.item) > 0;
+  const { item } = g.cfg.fuel;
+  return fuelComing(g) > 0 || atHand(g, item) > (canGoOut(g) ? 0 : beyond(g, item).amount);
 }
 
 /** Fuel is urgent while the machine runs, and everybody is called to fight (docs/design/work-goods-building.md, 3.8). */
@@ -416,5 +444,5 @@ export function fuelNobody(g: Board): boolean {
  * counts as if it were there.
  */
 export function fuelUrgent(g: Board): boolean {
-  return g.b.fuel.ordered || readFuel(g).store + fuelComing(g) / fuelRate(g) < g.cfg.fuel.urgentHours;
+  return g.b.fuel.ordered || inStore(g) + fuelComing(g) / fuelRate(g) < g.cfg.fuel.urgentHours;
 }

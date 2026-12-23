@@ -19,10 +19,10 @@ import { fireOtterGun } from './guns';
 import { leaveWork, workable, workOn } from './jobs';
 import { decide, mayWork } from './mind';
 import { goDown, wake, weakness, workSpeed } from './needs';
-import { digOn, homeSpot, isOutside } from './outside';
+import { digOn, homeSpot, isOutside, wayBack } from './outside';
 import { otterFloor, swapSpots } from './placement';
 import type { Haul, Otter } from './types';
-import { claimed, closingTiles, mayStay, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
+import { canFollow, claimed, closingTiles, isCutOff, mayStay, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
 import { fetchFor } from './work';
 
 // ------------------------------------------------------------------------------------------------
@@ -104,12 +104,18 @@ function pickShelter(g: Battle, o: Otter): TileIndex {
 /** One that is called to fight. */
 function fight(g: Battle, o: Otter): void {
   const { b } = g;
-  // Outside nobody fights: it runs in first, with its load [director 2026-12-23].
+  // Something was built where it was sent, or on the only way there, or the machine leaves. In a raid monsters may still clear the way.
+  const sure = o.order >= 0 && canFollow(g, o, o.order);
+  const blocked = b.raid !== null && !b.travel.leaving && !(isCutOff(g, o.order) && isOutside(g, o)) && route(g, o, [o.order], 'ordered') === null;
+  if (o.order >= 0 && (!otterFloor(g, o.order, 'ordered') || (!sure && !blocked))) o.order = -1;
+  // Outside nobody fights: it runs in first, with its load [director 2026-12-23]; and so does one that the machine would cut off.
   if (isOutside(g, o)) {
-    const home = homeSpot(g, o);
+    const home = sure ? o.order : homeSpot(g, o);
     if (home < 0) return halt(o);
-    return stepAlong(g, o, home, 'auto');
+    return stepAlong(g, o, home, sure ? 'ordered' : 'auto');
   }
+  const back = b.travel.leaving ? wayBack(g, o) : -1;
+  if (back >= 0) return stepAlong(g, o, back, 'auto');
   putDownLoad(g, o);
   const unarmed = o.outfit !== 'gear';
   let goal: TileIndex = -1;
@@ -117,8 +123,6 @@ function fight(g: Battle, o: Otter): void {
     if (o.post < 0) o.post = pickSwapSpot(g, o);
     goal = o.post;
   }
-  // Something was built where it was sent, or on the only way there. In a raid monsters may still clear the way.
-  if (o.order >= 0 && (!otterFloor(g, o.order, 'ordered') || (!b.raid && route(g, o, [o.order], 'ordered') === null))) o.order = -1;
   if (goal < 0 && o.order >= 0) {
     // In combat gear it stays where it was sent (docs/design/work-goods-building.md, 13.5).
     goal = o.order;

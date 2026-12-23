@@ -389,10 +389,13 @@ export const beginning: StartDef = {
   hour: 7, // [Claude, for testing] day 1, when work begins
   modules: [{ x: -9, y: 0, closed: false }],
   outerWall: 'wall',
-  gaps: CUT.slice(1, -1),
-  // Both ways to close the machine need these two.
-  wrecks: [CUT[0]!, CUT[8]!],
-  doors: [{ def: 'door', x: 4, y: 8 }],
+  gaps: CUT.filter(({ y }) => y % 4 !== 0),
+  // Both ways to close the machine need the two at the ends; the one in the middle is a door [ops, for testing].
+  wrecks: [CUT[0]!, CUT[4]!, CUT[8]!],
+  doors: [
+    { def: 'door', x: 4, y: 8 },
+    { def: 'door', ...CUT[4]! },
+  ],
   turrets: [],
   // The heart is built in at the centre [director].
   objects: [

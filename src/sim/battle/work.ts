@@ -9,13 +9,13 @@ import { ticks, type Battle, type Board } from './battle';
 import { objectDef } from './derive';
 import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls } from './food';
-import { amountOf, atHand, available, freshAt, goodsAt, keepsFor, kindsIn, missing, rackAt, rankOf, room, supplied } from './goods';
+import { amountOf, atHand, available, freshAt, goodsAt, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
-import { FAR, approach, claimed, closest, closingTiles, offLimits, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
+import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // Trips
@@ -125,10 +125,11 @@ export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
 /** The place for goods, where enough of them fits: the best rank above `rank`, then with its like, then the nearest to where they lie. */
 function rackFor(g: Board, reach: Reach, item: string, amount: number, near: TileIndex, rank: number, enough: (fits: number) => boolean): { place: Place; rank: number } | null {
   const { width } = g.d;
+  const over = isProvision(g, item) && bringsOver(g);
   let best: { place: Place; rank: number; like: number; far: number } | null = null;
   for (const o of g.b.objects) {
     const mine = rankOf(g, o.tile, item);
-    if (mine <= rank || offLimits(g, o.tile)) continue;
+    if (mine <= rank || offLimits(g, o.tile) || (over && !onTheRoad(g, [o.tile]))) continue;
     const place: Place = { at: 'tile', id: o.tile };
     const fits = room(g, place, item);
     if (fits < 1 || !enough(fits)) continue;
@@ -143,6 +144,37 @@ function rackFor(g: Board, reach: Reach, item: string, amount: number, near: Til
 /** What a place is worth for goods that lie there; a device's tray is no place to stay. */
 function worth(g: Board, from: Place, item: string): number {
   return from.at === 'tile' ? rankOf(g, from.id, item) : 0;
+}
+
+/** The nearest fuel or food that would be out of reach on the road, to the generator, a rack or else free floor where it is not. */
+function bringOver(g: Board, reach: Reach): Trip | null {
+  const heart = heartOf(g);
+  if (!heart || !bringsOver(g)) return null;
+  let best: Trip | null = null;
+  const cut = sources(g).filter((from) => !onTheRoad(g, placeTiles(g, from)));
+  for (const item of Object.keys(g.cfg.items)) {
+    if (!isProvision(g, item) || !cut.some((from) => available(g, from, item) > 0)) continue;
+    // No crumbs: nobody goes round the machine for a few pieces that still fit somewhere.
+    const enough = (fits: number): boolean => fits * (g.cfg.items[item]?.volume ?? 1) >= g.cfg.day.racks.least;
+    const store: Place = { at: 'object', id: heart.id };
+    const to = item === g.cfg.fuel.item && enough(room(g, store, item)) ? store : (rackFor(g, reach, item, load(g, item), heart.tile, 0, enough)?.place ?? floorFor(g, reach, item, heart.tile, enough));
+    if (!to) continue;
+    const trip = gather(g, reach, to, item, Math.min(room(g, to, item), load(g, item)), (from) => cut.some((x) => samePlace(x, from)));
+    if (trip && (!best || trip.spot.cost < best.spot.cost)) best = trip;
+  }
+  return best;
+}
+
+/** Free floor behind the hull and within reach on the road, the nearest to a tile. */
+function floorFor(g: Board, reach: Reach, item: string, near: TileIndex, enough: (fits: number) => boolean): Place | null {
+  const { width, inside } = g.d;
+  const far = (t: TileIndex): number => ((t % width) - (near % width)) ** 2 + (Math.floor(t / width) - Math.floor(near / width)) ** 2;
+  let best = -1;
+  for (const t of mainDeck(g).floor) {
+    if (inside[t] !== 1 || (best >= 0 && (far(t) > far(best) || (far(t) === far(best) && t > best))) || reach.of(t) >= FAR || !enough(room(g, { at: 'tile', id: t }, item))) continue;
+    best = t;
+  }
+  return best < 0 ? null : { at: 'tile', id: best };
 }
 
 /** Emptying trays, clearing the floor, and food that a colder place has room for. Goods only ever move to a better place. */
@@ -212,7 +244,8 @@ export function stow(g: Battle, o: Otter): boolean {
   const reach = reachOf(g, o);
   const jobs = g.b.jobs.filter((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, carry.item) > 0).map((j) => ({ turn: shortOf(g, j, carry), place: { at: 'job', id: j.id } as Place }));
   const turns = [...new Set(jobs.map((j) => j.turn))].sort((x, y) => x - y);
-  const racks = [2, 1].map((rank) => g.b.objects.filter((x) => rankOf(g, x.tile, carry.item) === rank).map((x): Place => ({ at: 'tile', id: x.tile })));
+  const over = isProvision(g, carry.item) && bringsOver(g);
+  const racks = [2, 1].map((rank) => g.b.objects.filter((x) => rankOf(g, x.tile, carry.item) === rank && !(over && !onTheRoad(g, [x.tile]))).map((x): Place => ({ at: 'tile', id: x.tile })));
   const groups: Place[][] = [
     g.b.objects.filter((x) => objectDef(g.cfg, x).fuelStore && (g.b.fuel.filling || g.b.fuel.ordered)).map((x) => ({ at: 'object', id: x.id })),
     ...turns.map((turn) => jobs.filter((j) => j.turn === turn).map((j) => j.place)),
@@ -416,6 +449,12 @@ export function findWork(g: Battle, o: Otter): boolean {
   const look = lookFrom(g, o);
   for (const mark of MARKS) {
     if (mark === 'never') continue;
+    // Before the dark what would stay behind a wall comes first, but for what the player has put above everything.
+    const over = mark === 'normal' && o.marks.hauling !== 'never' ? bringOver(g, look.reach) : null;
+    if (over) {
+      takeTrip(o, over);
+      return true;
+    }
     for (const column of COLUMNS) {
       if (o.marks[column] !== mark) continue;
       const take = FIND[column]({ ...look, mark });

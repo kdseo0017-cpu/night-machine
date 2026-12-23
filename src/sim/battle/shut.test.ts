@@ -52,6 +52,7 @@ describe('a hole between two parts of the machine', () => {
   it('is walled up on the road when only the open deck lies behind it', () => {
     const t = bench(1, { start: { ...battleConfig.battle.start, wrecks: [] }, ...BARE });
     for (let y = 1; y < N - 1; y++) if (y !== 4) putBuilding(t, 'wall', 0, y);
+    delete base(t)[String(t.at(0, 4))];
     putBuilding(t, 'wall', 0, 4);
     wreck(t, 0, 4);
     give(t, { tile: t.at(1, 6) }, 'stone', 25);

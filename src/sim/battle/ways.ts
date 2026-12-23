@@ -4,9 +4,9 @@ import { findPathToAny } from '../pathfinding/pathfinding';
 import { DIAGONAL_STEP, STRAIGHT_STEP, type PathGrid } from '../pathfinding/types';
 import { at, halt, stride, type Battle, type Board } from './battle';
 import { hourTicks, calendarTick, skyAt } from './calendar';
-import { FOUR, footprint, isInside, objectDef, type Box } from './derive';
+import { FOUR, eachDeckTile, footprint, isInside, objectDef, type Box } from './derive';
 import { stepOffsets } from './field';
-import { jobCloses, jobTiles, otterFloor, siteTiles } from './placement';
+import { flood, jobCloses, jobTiles, otterFloor, siteTiles } from './placement';
 import type { Otter, Place } from './types';
 import { openDoor } from './wreck';
 
@@ -34,21 +34,71 @@ export function canGoOut(g: Board): boolean {
 }
 
 /**
+ * The floor from which a way over the deck leads to the generator, through locked doors too: all that is within reach on
+ * the road. `whole` = there is no other floor.
+ */
+export function mainDeck(g: Board): { floor: ReadonlySet<TileIndex>; whole: boolean } {
+  if (g.d.main) return g.d.main;
+  const heart = g.b.objects.find((x) => objectDef(g.cfg, x).fuelStore);
+  const open = (t: TileIndex): boolean => otterFloor(g, t, 'ordered');
+  const floor = heart ? flood(g.d.width, sidesOf(g, footprint(objectDef(g.cfg, heart), heart.tile, heart.turned, g.d.width)).filter(open), open) : new Set<TileIndex>();
+  let whole = true;
+  eachDeckTile(g.d, (t) => {
+    if (!floor.has(t) && open(t)) whole = false;
+  });
+  return (g.d.main = { floor, whole });
+}
+
+/** Is it aboard, on a part of the deck from which only the way over the ground leads to the generator? */
+export function isCutOff(g: Board, tile: TileIndex): boolean {
+  const { floor, whole } = mainDeck(g);
+  if (whole || floor.size === 0 || offDeck(g, tile) || floor.has(tile)) return false;
+  // A bed is no floor, but it is beside some.
+  return !FOUR.some(([dx, dy]) => floor.has(tile + dy * g.d.width + dx));
+}
+
+/** Can what is at these tiles be taken without stepping off the machine, by one that stands at the generator? */
+export function onTheRoad(g: Board, tiles: readonly TileIndex[]): boolean {
+  if (!tiles.some((t) => !offDeck(g, t))) return false;
+  const { floor, whole } = mainDeck(g);
+  return whole || floor.size === 0 || approach(g, { of: (t) => (floor.has(t) ? 0 : FAR) }, tiles, () => true) !== null;
+}
+
+/**
+ * From the day before the dark on, while otters may still go out: fuel and food are brought from where they would be out
+ * of reach on the road to where they are not, and nothing of them the other way [ops, for testing].
+ */
+export function bringsOver(g: Board): boolean {
+  return g.cfg.era.on && !mainDeck(g).whole && canGoOut(g) && skyAt(g.config, calendarTick(g.b, g.clock)).toDark <= g.cfg.era.noticeHours * hourTicks(g.config);
+}
+
+/** Is it needed on the way through the dark: fuel or something to eat? */
+export function isProvision(g: Board, item: string): boolean {
+  return item === g.cfg.fuel.item || (g.cfg.day.items[item]?.nutrition ?? 0) > 0;
+}
+
+/**
  * May it step off the machine to come aboard again elsewhere, where walls part the deck? Whoever may go out may do that;
- * one on the open part comes in that way at any time while the machine stands, and is fetched that way when it is down.
+ * one on the open part or cut off from the generator comes in that way at any time while the machine stands, and is
+ * fetched that way when it is down.
  */
 function mayCross(g: Board, o: Otter): boolean {
   const { travel, raid } = g.b;
-  return canGoOut(g) || (travel.phase === 'anchored' && (g.d.inside[at(g, o)] !== 1 || (o.care?.kind === 'carry' && !raid)));
+  return canGoOut(g) || (travel.phase === 'anchored' && (strays(g, o) || (o.care?.kind === 'carry' && !raid)));
+}
+
+/** Is it outside, on the open part or in a part that is cut off? */
+function strays(g: Board, o: Otter): boolean {
+  return g.d.inside[at(g, o)] !== 1 || isCutOff(g, at(g, o));
 }
 
 /**
  * May this otter step on the tile? Standing monsters are in the way. `out` = the ground outside counts too. A locked
- * door does not shut anybody out: whoever is outside, or on the open part, passes it.
+ * door does not shut anybody out: whoever is outside, on the open part or cut off from the generator passes it.
  */
 function passes(g: Board, o: Otter, mode: PathMode, out: boolean): (tile: TileIndex) => boolean {
   const kept = g.b.raid !== null && mode === 'auto' && isInside(g.b, g.d.width, at(g, o));
-  const doors = g.d.inside[at(g, o)] !== 1 ? 'ordered' : mode;
+  const doors = strays(g, o) ? 'ordered' : mode;
   return (t) => (g.d.deck[t] === 1 ? otterFloor(g, t, doors) : out && g.d.ground[t] === 1) && (g.d.standing[t] as number) < 0 && !(kept && offLimits(g, t));
 }
 
@@ -103,6 +153,16 @@ function wayTo(g: Board, o: Otter, goals: readonly TileIndex[], on: readonly Til
   const grid = gridOf(g, box, avoid ? (t) => open(t) && !avoid.has(t) : open);
   const path = findPathToAny(grid, toLocal(g, box, at(g, o)), to.map((t) => toLocal(g, box, t)));
   return path.length === 0 ? null : path.map((t) => toMap(g, box, t));
+}
+
+/**
+ * Can one in gear be sent there? To where the generator is from everywhere; to a part that is cut off only over the deck,
+ * and not when the machine is about to leave: outside nobody fights, so it would turn round on the ground.
+ */
+export function canFollow(g: Board, o: Otter, tile: TileIndex): boolean {
+  if (isCutOff(g, tile) && (g.b.travel.leaving || offDeck(g, at(g, o)))) return false;
+  const way = route(g, o, [tile], 'ordered');
+  return way !== null && (!isCutOff(g, tile) || !way.some((t) => offDeck(g, t)));
 }
 
 /** Is the tile in this part of the map? */

@@ -11,10 +11,10 @@ import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from
 import { change, lay, rankOf, room, total } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
-import { flood, otterFloor } from './placement';
+import { otterFloor } from './placement';
 import { groundKey, travelled } from './terrain';
 import type { Otter } from './types';
-import { FAR, canGoOut, claimed, nearest, offDeck, reachOf, sidesOf, type Reach, type Spot } from './ways';
+import { FAR, canGoOut, claimed, isCutOff, nearest, offDeck, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // The ground
@@ -116,12 +116,9 @@ export function isOutside(g: Board, o: Otter): boolean {
  */
 export function wayBack(g: Board, o: Otter): TileIndex {
   if (isOutside(g, o) || g.b.travel.phase !== 'anchored') return -1;
-  const { width } = g.d;
   const heart = g.b.objects.find((x) => objectDef(g.cfg, x).fuelStore);
-  if (!heart) return -1;
-  const beside = sidesOf(g, footprint(objectDef(g.cfg, heart), heart.tile, heart.turned, width)).filter((t) => otterFloor(g, t, 'ordered'));
-  const deck = flood(width, [at(g, o)], (t) => otterFloor(g, t, 'ordered'));
-  if (beside.some((t) => deck.has(t))) return -1;
+  if (!heart || !isCutOff(g, at(g, o))) return -1;
+  const beside = sidesOf(g, footprint(objectDef(g.cfg, heart), heart.tile, heart.turned, g.d.width)).filter((t) => otterFloor(g, t, 'ordered'));
   const others = claimed(g, o);
   return nearest(g, o, beside.filter((t) => !others.has(t)));
 }
@@ -136,14 +133,15 @@ export function outsiders(g: Board): Otter[] {
   return g.b.otters.filter((o) => isAway(g, o) || (o.cost > 0 && offDeck(g, o.toY * g.d.width + o.toX)));
 }
 
-/** The nearest floor behind the hull, or -1 when there is no way in. */
+/** The nearest floor behind the hull, or -1 when there is no way in. Before the machine leaves, floor that is not cut off. */
 export function homeSpot(g: Board, o: Otter): TileIndex {
   const others = claimed(g, o);
   const floor: TileIndex[] = [];
   eachDeckTile(g.d, (t) => {
     if (g.d.inside[t] === 1 && g.d.outer[t] !== 1 && otterFloor(g, t, 'auto') && !g.map.base[String(t)] && !others.has(t)) floor.push(t);
   });
-  return nearest(g, o, floor);
+  const main = g.b.travel.leaving ? nearest(g, o, floor.filter((t) => !isCutOff(g, t))) : -1;
+  return main >= 0 ? main : nearest(g, o, floor);
 }
 
 // ------------------------------------------------------------------------------------------------
