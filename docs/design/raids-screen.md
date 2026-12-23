@@ -84,7 +84,7 @@ One table, one place in the code. "To 1×" means: a faster speed drops to 1×; a
 | Warning, 2 hours before the dark | to 1× | untouched |
 | Notice, 2 hours before the light (decided) | to 1× | untouched |
 | The dark begins and the machine stands | to 1× | pauses once (decided) |
-| Any later start of the 15-s grace | to 1× | untouched |
+| Any later start of the 15-s grace *(Added from DECISIONS addendum 10 of 2026-12-22: one dark era has a standing credit of 30 s in all, and 15 s of standing at a stretch is the end.)* | to 1× | untouched |
 | In the dark: fuel (build 2: or food) will not last until the light | to 1× | untouched |
 | The light comes | to 1× | untouched |
 | The run is lost | to 1× | pauses |
@@ -96,7 +96,7 @@ One table, one place in the code. "To 1×" means: a faster speed drops to 1×; a
 4. *(tuned)* The shortage warning comes once and is armed again only after there were 2 hours *[for testing]* more than needed. Fuel in the generator, in racks, on the floor and in an otter's paws all counts.
    *Changed from the old game: only the mood alarm had a gap between "on" and "off"; because fuel is used and carried all the time and the warning would ring again and again around the limit.*
 5. *(old)* No other alarm slows or pauses the game. The quiet notice one day before the dark does not either.
-6. *(added)* While the grace runs, the screen counts down to the **last moment to press Depart**, not to the end: grace left minus the time the anchor still needs (15 − 5 = 10 s from a full stop). While folding it shows the seconds until the machine rolls. If the generator is empty it says so instead: "No fuel in the generator", with the seconds left.
+6. *(added)* While the grace runs, the screen counts down to the **last moment to press Depart**, not to the end: grace left minus the time the anchor still needs (15 − 5 = 10 s from a full stop). While folding it shows the seconds until the machine rolls. If the generator is empty it says so instead: "No fuel in the generator", with the seconds left. *(Added from DECISIONS addendum 10 of 2026-12-22: one dark era has a standing credit of 30 s in all, and 15 s of standing at a stretch is the end.)*
 
 ### 1.7 Speed, pause and windows
 
@@ -127,7 +127,7 @@ State chips of build 1:
 
 | Chip | On | Off | Colour |
 |---|---|---|---|
-| Leave now: n s | the grace runs | it ends | red |
+| Leave now: n s | the grace runs *(Added from DECISIONS addendum 10 of 2026-12-22: one dark era has a standing credit of 30 s in all, and 15 s of standing at a stretch is the end.)* | it ends | red |
 | Dark era in n s | warning, machine not moving or folding | it moves | red |
 | Light in n s: choose a place to anchor | the last 2 hours of the dark | the light | green |
 | Raid, with the arrow | a raid is on | it ends | red |
@@ -147,7 +147,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 
 1. *(decided)* One line always shows the time until the dark (or the light) and the hours of fuel, generator and racks apart.
 2. *(old)* Basic text is one or two lines. Formulas and causes stand behind a further click.
-3. *(old)* Before a choice that costs something, the cost is shown; the choice is never blocked for it. In build 1: standby power before and after placing a turret (decided), materials given back when demolishing, seconds for folding and lowering, and what stops when the lever goes down.
+3. *(old)* Before a choice that costs something, the cost is shown; the choice is never blocked for it. In build 1: standby power before and after placing a turret (decided), materials given back when demolishing, seconds for folding and lowering, and what stops when the lever goes down. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
 4. *(old)* The screen never judges by itself. Whether a tile can be built on, whether a raid is on, whether fuel lasts: the screen asks the function the game itself uses. One question has one function, for every place that shows it.
 5. *(old)* A click picks the first of these on a tile: otter, turret, machine or furniture, goods on the floor or in a rack, wall or door, floor. A second click on the same thing, or a click on empty ground, closes the panel.
 6. *(old)* A panel shows only what can be done with that thing right now. If something is not possible, it says why.
