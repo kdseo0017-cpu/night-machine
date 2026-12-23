@@ -376,6 +376,15 @@ export interface ObjectPose {
   /** Devices: share of the tray that is full, and what is in it. */
   tray?: number;
   item?: string;
+  /** Firing steps: the sides on which the row goes on. */
+  joined?: Sides;
+}
+
+export type Sides = Record<'left' | 'right' | 'up' | 'down', boolean>;
+
+/** On which sides of a tile the same thing goes on. */
+export function sidesIn(tiles: ReadonlySet<number>, tile: number, width: number): Sides {
+  return { left: tiles.has(tile - 1), right: tiles.has(tile + 1), up: tiles.has(tile - width), down: tiles.has(tile + width) };
 }
 
 /** Furniture, racks, steps, devices and the heart. w and h are its size on the deck after turning. */
@@ -383,10 +392,25 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
   const p = 0.06;
   switch (look.shape) {
     case 'step': {
-      shadow(ctx, x + 0.08, y + 0.08, 0.84, 0.84);
-      block(ctx, x + 0.08, y + 0.08, 0.84, 0.84, look.face, look.light, look.dark);
+      // A row along the wall is one long step: its treads run on from tile to tile.
+      const { left = false, right = false, up = false, down = false } = pose.joined ?? {};
+      const gap = (on: boolean): number => (on ? 0 : 0.08);
+      const [l, u] = [gap(left), gap(up)];
+      const [sw, sh] = [1 - l - gap(right), 1 - u - gap(down)];
+      shadow(ctx, x + l, y + u, sw, sh);
+      block(ctx, x + l, y + u, sw, sh, look.face, look.light, look.dark);
+      ctx.fillStyle = look.face;
+      if (left) ctx.fillRect(x, y + u + BEVEL, BEVEL, sh - 2 * BEVEL);
+      if (right) ctx.fillRect(x + 1 - BEVEL, y + u + BEVEL, BEVEL, sh - 2 * BEVEL);
+      if (up) ctx.fillRect(x + l + BEVEL, y, sw - 2 * BEVEL, BEVEL);
+      if (down) ctx.fillRect(x + l + BEVEL, y + 1 - BEVEL, sw - 2 * BEVEL, BEVEL);
       ctx.fillStyle = look.accent;
-      for (const k of [0.27, 0.46, 0.65]) ctx.fillRect(x + 0.2, y + k, 0.6, 0.07);
+      const along = (up || down) && !(left || right);
+      const [from, to] = along ? [up ? 0 : 0.2, down ? 1 : 0.8] : [left ? 0 : 0.2, right ? 1 : 0.8];
+      for (const k of [0.27, 0.46, 0.65]) {
+        if (along) ctx.fillRect(x + k, y + from, 0.07, to - from);
+        else ctx.fillRect(x + from, y + k, to - from, 0.07);
+      }
       return;
     }
     case 'rack': {

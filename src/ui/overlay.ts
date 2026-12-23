@@ -4,7 +4,7 @@ import { footprint, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { coverage, jobTiles } from '../sim/battle/placement';
 import type { Job } from '../sim/battle/types';
-import { disc, drawCrop, drawDoor, drawMount, drawObject, drawWall, polygon, type Ctx } from './art';
+import { disc, drawCrop, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
 import type { Controls } from './controls';
 import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
 import { bedUnder, needMark, type NeedMark } from './panels';
@@ -139,7 +139,7 @@ export class Overlay {
     const look = lookOf(def);
     const object = board.cfg.objects[def];
     if (board.cfg.day.crops[def]) drawCrop(ctx, x, y, 1, -1, itemLook(def));
-    else if (object) drawObject(ctx, x, y, turned ? object.h : object.w, turned ? object.w : object.h, look);
+    else if (object) drawObject(ctx, x, y, turned ? object.h : object.w, turned ? object.w : object.h, look, object.firingStep ? { joined: sidesIn(stepsOf(board), y * board.d.width + x, board.d.width) } : {});
     else if (board.config.buildings[def]?.layer === 'mount') drawMount(ctx, x, y, look, -Math.PI / 2, 1, 0);
     else if (board.config.buildings[def]?.door) drawDoor(ctx, x, y, look, 1, 0, false, false, false);
     else drawWall(ctx, x, y, look, 1, 0);
@@ -437,4 +437,10 @@ function outline(board: Board, def: string, tile: number, key: string): Field {
     if (!open.has(c.tile + 1)) edge.rect(x + 1, y, 0, 1);
   }
   return { key, seen, hidden, edge };
+}
+
+/** Tiles with a firing step, planned ones too. */
+function stepsOf(board: Board): Set<number> {
+  const isStep = (def: string): boolean => board.cfg.objects[def]?.firingStep === true;
+  return new Set([...board.b.objects.filter((o) => isStep(o.def)), ...board.b.jobs.filter((j) => j.kind !== 'demolish' && isStep(j.def))].map((x) => x.tile));
 }

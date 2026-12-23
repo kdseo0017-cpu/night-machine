@@ -7,6 +7,7 @@ import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
 import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, onDeck } from './derive';
+import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
 import { rockAt } from './terrain';
 import type { BattleState, Goods, Place, Stride, TurretAim, Otter } from './types';
@@ -380,9 +381,12 @@ export interface BattleMark {
   colonyTick: number;
   records: number;
   loads: Loads;
-  /** Tiles that plans are for. */
+  /** Those that have the evening off, and those of them with nothing on their hands. */
+  offDuty: number[];
+  resting: number[];
   /** Where those lie that are down. */
   lying: Record<string, { x: number; y: number }>;
+  /** Tiles that plans are for. */
   planned: TileIndex[];
   /** Which joined modules are closed. */
   closed: boolean[];
@@ -390,10 +394,16 @@ export interface BattleMark {
   credit: number;
 }
 
+/** Has it a job, a place at a machine, a plot or a trip? */
+function atWork(o: Otter): boolean {
+  return o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.haul !== null || o.carry !== null;
+}
+
 /** What the next tick is compared with (`checkBattleStep`). */
 export function markBattle(b: BattleState, world: World, config: GameConfig): BattleMark {
   const { base, mount } = world.state.map;
   const wrecks = Object.keys(base).filter((k) => base[k]?.wrecked);
+  const off = b.otters.filter((o) => dutyOf(config, calendarTick(b, world.clock), o) === 'free' && !takesWork(config, b, world.clock, o));
   return {
     leverDown: b.leverDown,
     raid: b.raid !== null,
@@ -409,6 +419,8 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     credit: b.era.dark ? b.era.credit : -1,
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
+    offDuty: off.map((o) => o.id),
+    resting: off.filter((o) => !atWork(o)).map((o) => o.id),
     lying: Object.fromEntries(b.otters.filter((o) => o.down).map((o) => [String(o.id), { x: o.x, y: o.y }])),
     buildings: JSON.stringify([Object.keys(base), Object.keys(mount), b.objects.map((o) => [o.id, o.tile, o.turned])]),
   };
@@ -435,6 +447,15 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   for (const o of b.otters) {
     const lay = before.lying[String(o.id)];
     if (lay && o.down && (o.cost > 0 || o.x !== lay.x || o.y !== lay.y) && !b.otters.some((x) => x.care?.patient === o.id && x.care.kind === 'carry') && o.bed < 0) out.push(`otter ${o.id} is down and moves by itself`);
+  }
+  // The evening is free: only urgent fuel, care, a hole in the outer wall and an order by hand begin something then.
+  for (const o of b.otters) {
+    if (!before.resting.includes(o.id) || !after.offDuty.includes(o.id) || !atWork(o) || o.care || o.errand) continue;
+    const id = o.job >= 0 ? o.job : o.haul?.to.at === 'job' ? o.haul.to.id : -1;
+    const job = b.jobs.find((j) => j.id === id);
+    const hole = job && job.kind === 'repair' && job.layer === 'base' && job.needed > 0 && isOuterTile(b, world.state.map.width, job.tile);
+    const to = o.haul?.to.at === 'object' ? b.objects.find((x) => x.id === o.haul?.to.id) : undefined;
+    if (!hole && !(to && objectDef(config.battle, to).fuelStore)) out.push(`otter ${o.id} has the evening off and begins ${o.job >= 0 ? `job ${o.job}` : o.device >= 0 ? `at device ${o.device}` : o.plot >= 0 ? `plot ${o.plot}` : `a trip with ${o.haul?.item}`}`);
   }
   if (before.closed.some((closed, i) => closed && b.joined[i]?.closed !== true)) out.push('a closed module is open again');
   // Standing in the dark uses the credit up tick by tick; nothing gives any back.

@@ -4,7 +4,7 @@
  */
 import type { Board } from '../sim/battle/battle';
 import { commandable, maySend } from '../sim/battle/commands';
-import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
+import { FOUR, footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
@@ -55,6 +55,8 @@ export class Controls {
   private stroke = false;
   /** Where the stroke under way has put something last, or -1. */
   private placed = -1;
+  /** Tiles this stroke has taken already: the orders for them may still be on their way. */
+  private readonly laid = new Set<number>();
   /** Where the stroke has got to, in tiles. */
   private drawn = { x: 0, y: 0 };
   /** Does the open panel tell of the floor, whatever stands on it? */
@@ -232,8 +234,9 @@ export class Controls {
     if (hover < 0) return null;
     if (tool.kind === 'build') {
       const object = board.cfg.objects[tool.def];
-      const tiles = object ? footprint(object, hover, tool.turned, board.d.width) : [hover];
-      return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: buildProblem(board, tool.def, hover, tool.turned) };
+      const tile = object?.firingStep ? this.behindWall(board, tool.def) : hover;
+      const tiles = object ? footprint(object, tile, tool.turned, board.d.width) : [tile];
+      return { def: tool.def, tile, tiles, turned: tool.turned, problem: buildProblem(board, tool.def, tile, tool.turned) };
     }
     if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, problem: cropProblem(board, hover) };
     if (tool.kind === 'module') {
@@ -246,6 +249,14 @@ export class Controls {
     const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
     const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
     return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
+  }
+
+  /** Where a firing step goes while the mouse is on the outer wall itself: the floor right behind it. */
+  private behindWall(board: Board, def: string): number {
+    const { hover } = this;
+    if (board.d.outer[hover] !== 1) return hover;
+    const floor = FOUR.map(([dx, dy]) => hover + dy * board.d.width + dx).filter((t) => board.d.deck[t] === 1 && board.d.outer[t] !== 1);
+    return floor.find((t) => buildProblem(board, def, t, false) === null) ?? floor[0] ?? hover;
   }
 
   /**
@@ -287,6 +298,7 @@ export class Controls {
   /** The button goes down: whatever is placed until it is let go is one stroke, and undone as one. */
   startStroke(x: number, y: number): void {
     this.stroke = false;
+    this.laid.clear();
     this.placed = -1;
     this.drawn = { x, y };
   }
@@ -311,11 +323,12 @@ export class Controls {
       if (tx < 0 || ty < 0 || tx >= width || ty >= height) continue;
       this.hover = ty * width + tx;
       const p = this.preview(board);
-      if (!p || p.problem) continue;
+      if (!p || p.problem || this.laid.has(p.tile)) continue;
       if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [this.hover], def: tool.def, more: this.stroke });
-      else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: this.hover, turned: tool.turned, more: this.stroke });
+      else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned, more: this.stroke });
       this.stroke = true;
-      this.placed = this.hover;
+      this.placed = p.tile;
+      this.laid.add(p.tile);
     }
     this.hover = hover;
   }
@@ -336,8 +349,9 @@ export class Controls {
         if (p.problem) return this.refuse(p.problem);
         // It stays in hand for the next one; plans may wait for their goods.
         this.stroke = true;
-        this.placed = hover;
-        send({ type: 'build.place', def: tool.def, tile: hover, turned: tool.turned });
+        this.placed = p.tile;
+        this.laid.add(p.tile);
+        send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned });
         return;
       }
       case 'carry': {

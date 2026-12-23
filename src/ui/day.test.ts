@@ -160,6 +160,43 @@ describe('tools of the day', () => {
     expect(jobs()).toEqual([]);
   });
 
+  it('lays firing steps in one go: along the inside of the wall, or along the wall itself, each place once', () => {
+    const { session, controls, refused, board } = setup();
+    const { x, y } = board.b.deck;
+    const { width } = board.d;
+    // Nothing else stands along the wall.
+    board.b.objects = board.b.objects.filter((o) => Math.floor(o.tile / width) !== y + 1);
+    board.b.objectsRev++;
+    for (const key of Object.keys(board.b.crops)) delete board.b.crops[key];
+    const row = [1, 2, 3, 4, 5, 6, 7].map((i) => (y + 1) * width + x + i).filter((tile) => {
+      controls.take({ kind: 'build', def: 'firingStep', turned: false });
+      controls.hover = tile;
+      const free = controls.preview(session.board())!.problem === null;
+      controls.reset();
+      return free;
+    });
+    expect(row.length).toBeGreaterThan(3);
+    for (const line of [1.5, 0.5]) {
+      controls.take({ kind: 'build', def: 'firingStep', turned: false });
+      controls.hover = row[0]! - (line < 1 ? width : 0);
+      const from = (row[0]! % width) + 0.5;
+      controls.startStroke(from, y + line);
+      controls.use(session, from, y + line);
+      // Not in a straight line: over the wall, the floor behind it and one tile too far.
+      controls.paint(session, x + 3.5, y + 1.5);
+      controls.paint(session, x + 4.5, y + 2.4);
+      controls.paint(session, x + 4.5, y + line);
+      controls.paint(session, x + 7.5, y + line);
+      session.frame(1 / 30);
+      expect(session.board().b.jobs.map((j) => j.tile).sort((a, b) => a - b)).toEqual(row);
+      expect(refused).toEqual([]);
+      session.send({ type: 'order.undo' });
+      session.frame(1 / 30);
+      expect(session.board().b.jobs).toEqual([]);
+      controls.reset();
+    }
+  });
+
   it('puts the module down where the preview is, for its steel', () => {
     const { session, controls, refused, board } = setup();
     session.send({ type: 'debug.goods', item: 'steel', amount: B.day.module.cost.steel! });

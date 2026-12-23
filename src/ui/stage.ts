@@ -12,7 +12,7 @@ import { fuelPlan } from '../sim/battle/era';
 import { isBound } from '../sim/battle/travel';
 import type { StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
-import { Baked, crackStage, disc, drawCrop, drawDoor, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, type Ctx } from './art';
+import { Baked, crackStage, disc, drawCrop, drawDoor, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { Camera } from './camera';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, DIMMEST, LeverScene, WARM_REACH } from './lamps';
@@ -667,6 +667,7 @@ export class Stage {
       const def = cfg.day.crops[crop?.def ?? ''];
       if (crop && def) drawCrop(ctx, Number(key) % d.width, Math.floor(Number(key) / d.width), Number(key), crop.sown ? Math.min(1, crop.grown / def.hours) : -1, itemLook(def.item));
     }
+    const steps = new Set(b.objects.filter((o) => objectDef(cfg, o).firingStep).map((o) => o.tile));
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
       const { device } = def;
@@ -676,6 +677,7 @@ export class Stage {
         now: this.now,
         tray: device ? trayVolume(cfg, device, o) / device.outVolume : 0,
         item: o.makes,
+        ...(def.firingStep ? { joined: sidesIn(steps, o.tile, d.width) } : {}),
       });
     }
     // Goods that lie on the bare floor, and those brought to a site.
