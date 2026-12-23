@@ -12,6 +12,8 @@
  *   empty, or its rig alone would not bring up the shale for the dark in time, it drives on to the next shale field. As
  *   soon as it has the steel it buys another module, and puts a door through the old hull.
  * - wraps: the same, but it puts walls around both modules instead of closing the cut.
+ * - shutOut: it closes the cut with plain walls, no door, and has its racks on the bare deck behind them.
+ * - halves: walls around both modules and between them; a bed and the racks are in the half without the generator.
  * - noCook: the same, but its stock targets for both meals are 0 from the start.
  * - noShale: the same, but its rig is off.
  * - overwork: the same, with every otter on overwork all the time.
@@ -29,7 +31,7 @@ import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import { total } from '../../src/sim/battle/goods';
 import type { GameCommand } from '../../src/sim/types';
 
-export type BotName = 'sensible' | 'wraps' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'turrets' | 'digger' | 'idle';
+export type BotName = 'sensible' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'turrets' | 'digger' | 'idle';
 
 type Buy = 'smelter' | 'materialRack' | 'turret' | 'mortar' | 'module';
 
@@ -47,6 +49,8 @@ interface Plan {
   roams: boolean;
   /** Walls around both modules of the start. */
   wraps?: boolean;
+  /** Plain walls between them, no door; racks stand behind them. */
+  parts?: boolean;
 }
 
 const SENSIBLE: readonly Buy[] = ['turret', 'turret', 'materialRack', 'module', 'turret', 'turret', 'materialRack', 'mortar', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'turret', 'turret', 'turret', 'turret'];
@@ -54,6 +58,8 @@ const SENSIBLE: readonly Buy[] = ['turret', 'turret', 'materialRack', 'module', 
 const PLANS: Record<BotName, Plan | null> = {
   sensible: { buys: SENSIBLE, shale: 500, roams: true },
   wraps: { buys: SENSIBLE, shale: 500, roams: true, wraps: true },
+  shutOut: { buys: SENSIBLE, shale: 500, roams: true, parts: true },
+  halves: { buys: SENSIBLE, shale: 500, roams: true, wraps: true, parts: true },
   noCook: { buys: SENSIBLE, shale: 500, roams: true, noMeals: true },
   overwork: { buys: SENSIBLE, shale: 500, roams: true, overwork: true },
   oneModule: { buys: SENSIBLE.filter((x) => x !== 'module'), shale: 500, roams: true },
@@ -165,7 +171,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
   let from = 0;
   let tried = 0;
   let stony = false;
-  const opening = plan && plan.buys.length > 0 && battle.start.gaps.length > 0 ? openingOf(config, plan.wraps === true) : [];
+  const opening = plan && plan.buys.length > 0 && battle.start.gaps.length > 0 ? openingOf(config, plan) : [];
   let opened = 0;
   let orders = 0;
   return (world) => {
@@ -205,7 +211,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
       const tile = (b.deck.y + y) * world.state.map.width + b.deck.x + x;
       const { base, mount } = world.state.map;
       const key = String(tile);
-      const stands = b.jobs.some((j) => j.tile === tile) || b.objects.some((o) => o.tile === tile) || b.crops[key] || (def === base[key]?.def && !base[key].wrecked) || mount[key];
+      const stands = b.jobs.some((j) => j.tile === tile && j.def === def) || b.objects.some((o) => o.tile === tile) || b.crops[key] || (def === base[key]?.def && !base[key].wrecked) || mount[key];
       if (stands || orders >= TRIES) {
         opened++;
         orders = 0;
@@ -244,7 +250,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     // The base comes first.
     if (opened < opening.length) return [];
     // Full racks stop the rig and the digging.
-    const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? purchase(world, config, 'materialRack') : null;
+    const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? purchase(world, config, 'materialRack', plan.parts) : null;
     if (rack) return [rack];
     const buy = plan.buys[plan.more ? Math.min(bought, plan.buys.length - 1) : bought];
     if (buy === 'module') {
@@ -260,24 +266,28 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
       }
       return [];
     }
-    const command = buy && purchase(world, config, buy);
+    const command = buy && purchase(world, config, buy, plan.parts);
     if (!command) return [];
     bought++;
     return [command];
   };
 }
 
-/** The walls it begins with, a door in the cut among them, and then the rest. */
-function openingOf(config: GameConfig, wraps: boolean): (readonly [def: string, ...Spot])[] {
+/** The walls it begins with, and then the rest. The door in the cut is raised by itself, unless a wall takes its place. */
+function openingOf(config: GameConfig, { wraps, parts }: Plan): (readonly [def: string, ...Spot])[] {
   const { start, deck } = config.battle;
   const { size } = deck;
   const within = (x: number, y: number): boolean => [{ x: 0, y: 0 }, ...start.modules].some((m) => x >= m.x && y >= m.y && x < m.x + size && y < m.y + size);
-  const middle = start.gaps[Math.floor(start.gaps.length / 2)];
-  const cut = start.gaps.map((p): [string, number, number] => [p === middle ? 'door' : 'wall', p.x, p.y]);
+  // The wall in place of the door comes first, or the door is raised before.
+  const cut = [...(parts ? start.doors.filter((d) => start.gaps.some((p) => p.x === d.x)) : []), ...start.gaps].map((p): [string, number, number] => ['wall', p.x, p.y]);
+  // Cut off from the core the other half needs a door of its own to the ground.
+  const door = Math.floor(size / 2);
   const rim = start.modules.flatMap((m) =>
-    Array.from({ length: size * size }, (_, i): [string, number, number] => ['wall', m.x + (i % size), m.y + Math.floor(i / size)]).filter(([, x, y]) => SIDES.some(([dx, dy]) => !within(x + dx, y + dy))),
+    Array.from({ length: size * size }, (_, i): [string, number, number] => [parts && i === size * (size - 1) + door ? 'door' : 'wall', m.x + (i % size), m.y + Math.floor(i / size)]).filter(([, x, y]) => SIDES.some(([dx, dy]) => !within(x + dx, y + dy))),
   );
-  return [...(wraps ? rim : cut), ...OPENING];
+  const [behind] = start.modules;
+  const rest = !parts || !behind ? OPENING : OPENING.map(([def, x, y, turned]): readonly [string, ...Spot] => [def, def === 'materialRack' || (wraps && def === 'bed' && x === 5) ? x + behind.x : x, y, turned]);
+  return [...(wraps ? rim : []), ...(!wraps || parts ? cut : []), ...rest];
 }
 
 /** Does the machine stand over a shale field? */
@@ -375,14 +385,14 @@ function spare(b: BattleState, item: string): number {
 }
 
 /** The order that builds it now, or null while the goods do not reach or there is no place left. */
-function purchase(world: World, config: GameConfig, buy: Buy): GameCommand | null {
+function purchase(world: World, config: GameConfig, buy: Buy, parts = false): GameCommand | null {
   const b = world.state.battle;
   if (!b) return null;
   const { structures, objects } = config.battle;
   const cost = structures[buy]?.cost ?? objects[buy]?.cost ?? {};
   if (Object.keys(cost).some((item) => spare(b, item) < (cost[item] ?? 0))) return null;
   const { map } = world.state;
-  const spots = [b.deck, ...b.joined].flatMap((part) => (FLOORS[buy] ?? WALLS).map(([x, y, turned]) => ({ tile: (part.y + y) * map.width + part.x + x, turned })));
+  const spots = (parts && buy === 'materialRack' ? b.joined : [b.deck, ...b.joined]).flatMap((part) => (FLOORS[buy] ?? WALLS).map(([x, y, turned]) => ({ tile: (part.y + y) * map.width + part.x + x, turned })));
   for (const { tile, turned } of spots) {
     if (b.jobs.some((j) => j.tile === tile)) continue;
     const taken = FLOORS[buy] ? b.objects.some((o) => o.tile === tile) : map.mount[String(tile)] !== undefined || map.base[String(tile)]?.wrecked !== false || map.base[String(tile)]?.door != null;
