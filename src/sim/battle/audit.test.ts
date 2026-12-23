@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS, type BattleConfig, type Column, type Mark, type StartDef } from '../../config';
 import { readBattle } from './battle';
 import { openHoles } from './breach';
-import { deviceStatus, readFuel } from './devices';
+import { homeLine, deviceStatus, readFuel } from './devices';
 import { bench, CORNERS, disarm, fell, free, give, objectOf, putBuilding, setAll, setHour, stageRaid, type Bench } from './testHelpers';
 import type { Monster, Otter } from './types';
 
@@ -196,6 +196,13 @@ describe('what the machine says', () => {
     for (const o of dry.b.otters) put(dry, o, 1, 6);
     expect(deviceStatus(board(dry), objectOf(dry, 'drill'))).toBe('noOtter');
     expect(deviceStatus(board(t), drill)).toBe('noOtter');
+    // The home power line tells of the power that is missing, and only of that.
+    const { draw } = B.objects.drill!.device!;
+    expect(homeLine(board(dry))).toMatchObject({ draw, share: 1 / draw });
+    expect(homeLine(board(t))).toMatchObject({ draw: 0, share: 1 });
+    // One that has nothing to do, or that the player switched off, lacks no power.
+    dry.step({ type: 'device.power', object: objectOf(dry, 'drill').id, on: false });
+    expect(homeLine(board(dry)).share).toBe(1);
   });
 
   it('does not count fuel in the trays of machines', () => {

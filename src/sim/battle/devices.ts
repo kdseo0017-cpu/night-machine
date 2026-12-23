@@ -193,7 +193,9 @@ export function homePower(g: Board, asking?: DeckObject): HomePower {
 export function homeLine(g: Board): { share: number; draw: number; warm: boolean; driving: number } {
   const { cfg, b } = g;
   const { cooled, cooling, engine, demand, powered } = homePower(g);
-  const off = b.leverDown ? [] : b.objects.filter((o) => !powered.has(o.id) && (objectDef(cfg, o).device?.draw ?? 0) > 0 && deviceStatus(g, o) === 'noPower');
+  // A machine that only waits for an otter counts as well when it would get no power: that is why nobody goes there.
+  const waits = (o: DeckObject): boolean => ['noPower', 'noOtter'].includes(deviceStatus(g, o)) && !homePower(g, o).powered.has(o.id);
+  const off = b.leverDown ? [] : b.objects.filter((o) => !powered.has(o.id) && (objectDef(cfg, o).device?.draw ?? 0) > 0 && waits(o));
   const draw = off.reduce((sum, o) => sum + (objectDef(cfg, o).device?.draw ?? 0), demand);
   const left = Math.max(0, cfg.power.output - engine - cooling);
   const warm = b.objects.some((o) => objectDef(cfg, o).coolDraw > 0 && !cooled.has(o.id) && Object.values(b.stock[String(o.tile)] ?? {}).some((n) => n > 0));
