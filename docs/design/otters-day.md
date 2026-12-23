@@ -1,5 +1,7 @@
 # The otters' day — old rules carried over
 
+*(Changed 2026-12-23, director: there is no drill on the deck any more. Stone and ore are dug outside by hand, and a rig on the hull pumps shale. Where this document says drill, see `docs/DECISIONS.md`, "mining goes outside", and `docs/OPEN_QUESTIONS.md`, B2-R46 and B2-R47.)*
+
 This document carries the old game's rules for hunger, sleep, mood, the daily schedule, food and cooking over to the new game, by the director's order of 2026-12-22: the old rules are used almost as they are; each was first checked for the trouble it would cause here; medium and weak trouble was tuned and is marked; fatal trouble would go to the director.
 
 **Open for the director:** nothing. No old rule in this field turned out to be fatal. The one closest to it, overwork, is cured by two numbers (rules 3.4 and 6.3–6.4).

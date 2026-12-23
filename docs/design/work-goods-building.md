@@ -1,5 +1,7 @@
 # Work, goods and building: old rules fitted to the new game
 
+*(Changed 2026-12-23, director: there is no drill on the deck any more. Stone and ore are dug outside by hand, and a rig on the hull pumps shale. Where this document says drill, see `docs/DECISIONS.md`, "mining goes outside", and `docs/OPEN_QUESTIONS.md`, B2-R46 and B2-R47.)*
+
 This document carries old rules over by the director's order of 2026-12-22: the old game's rules are used almost as they are; an independent check looks for the trouble each would cause here and grades it fatal, medium or weak; medium and weak trouble is tuned without asking; only fatal trouble goes to the director. It covers the work table and the choice of work, urgent fuel and refuelling, reservations, racks and floor, hauling, repair, building, taking down and moving, the second module, walking, the player's orders, and every device against otters going back and forth.
 
 **No fatal point was found in this part.** Nothing below waits for an answer.
@@ -346,7 +348,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 | Racks accept everything | freezer racks only what spoils (5.2) |
 | One save, written over at every dawn | see below |
 
-**What a run starts with in build 2** (one list; the other documents point here): the base of build 1 (outer walls with one door, heart generator, combat rack with gear for all, firing steps, three beds, one drill, collector, three material racks, two basic turrets, 60 stone, 60 steel, 100 shale in the generator), and with it one stove, one freezer rack `[decided: 1–2]`, six empty mushroom tiles and 15 preserved meals in the material racks `[decided]`. No smelter: its 30 steel are the first purchase. *(Counted on build 1's layout: 20 tiles are free there; stove, freezer rack, mushrooms and a smelter take 11 of them, and mushroom tiles, racks, beds and steps can be walked on. The goods take 195 of the 300 in the racks.)*
+**What a run starts with in build 2** (one list; the other documents point here): the base of build 1 (outer walls with one door, heart generator, combat rack with gear for all, firing steps, three beds, one rig on the hull *(until 2026-12-23: one drill)*, collector, three material racks, two basic turrets, 60 stone, 60 steel, 100 shale in the generator), and with it one stove, one freezer rack `[decided: 1–2]`, six empty mushroom tiles and 15 preserved meals in the material racks `[decided]`. No smelter: its 30 steel are the first purchase. *(Counted on build 1's layout: 20 tiles are free there; stove, freezer rack, mushrooms and a smelter take 11 of them, and mushroom tiles, racks, beds and steps can be walked on. The goods take 195 of the 300 in the racks.)*
 
 **Saves, speeds, pause and warnings** are in the document on raids and the screen, and this part has nothing to add but two things:
 1. `[tuned]` The three automatic saves in turn should come with **build 2**, not with build 5.

@@ -1,5 +1,7 @@
 # Power, crafting, research, skills and the choice of otters — old rules fitted to the new game
 
+*(Changed 2026-12-23, director: there is no drill on the deck any more. Stone and ore are dug outside by hand, and a rig on the hull pumps shale. Where this document says drill, see `docs/DECISIONS.md`, "mining goes outside", and `docs/OPEN_QUESTIONS.md`, B2-R46 and B2-R47.)*
+
 This document carries rules of the old game over to Night Machine by the director's order of 2026-12-22: old rules are used almost as they are; an independent check looks for the trouble each would cause; medium and weak trouble is tuned here without asking; only fatal trouble goes to the director. **No fatal point was found in this part.** Section 13 is only a draft, because the director keeps the rules of rescues open.
 
 What the director decided for the new game stands above everything here (decisions of 2026-12-19 to 2026-12-22; for this part above all those of 2026-12-22: the final entry, addenda 1, 3, 4, 6, 7 and 8, and the answers that came after them). Where a rule below only repeats such a decision, it is marked `[decided]`, so that the maker finds the whole system in one place.

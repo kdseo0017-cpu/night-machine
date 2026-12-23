@@ -27,6 +27,10 @@ check of every rule against the game found afterwards. `B1-R…` and `B2-R…` a
 
 Nothing marked for build 2 is left out altogether.
 
+**Since 2026-12-23 there is no drill on the deck** (`docs/DECISIONS.md`, "mining goes outside"). Stone and ore are dug
+outside by hand, shale comes from a rig on the hull. Where a rule below names the drill, it holds for digging outside or
+for the rig as `docs/OPEN_QUESTIONS.md` B2-R46 and B2-R47 say.
+
 ## body-rooms-care.md
 
 | Rules | Subject | State |
@@ -106,7 +110,7 @@ Nothing marked for build 2 is left out altogether.
 | 1.10 | "nobody may do this work", with the way to the table | in (fixed) for machines, plans, hauling and mushrooms |
 | 2.1–2.5, 2.7–2.9, 2.11–2.13 | choosing work | in |
 | 2.6 | distance counts to the job, not to its goods | in (fixed) |
-| 2.10 | leaving the drill | in (second pass): what is left goes on the floor |
+| 2.10 | leaving the drill | gone with the drill (2026-12-23) |
 | 2.14 | what waits says why, "work starts at 7" too | in (fixed) |
 | 3.1–3.7, 3.9 | fuel | in |
 | 3.8 | the fuel line says that nobody can refuel in combat gear | in (fixed) |
@@ -157,7 +161,7 @@ Nothing marked for build 2 is left out altogether.
 | 3.1–3.3 | switches | in |
 | 3.4 | order of refusals | different, see above |
 | 4.1, 4.2, 5.1–5.3 | fuel, smelter | in |
-| 4.2, rule 6 | all fuel aboard counts, also what lies in the tray of a drill | in (changed by the director, 2026-12-23) |
+| 4.2, rule 6 | all fuel aboard counts, also what lies in the tray of the rig | in (changed by the director, 2026-12-23) |
 | 16.1, 16.4 | awkward cases | in |
 | 16.2 | raid over, lever still down | in (second pass: with the button) |
 | 16.3 | the list shows before the start what is left | in (fixed) |
