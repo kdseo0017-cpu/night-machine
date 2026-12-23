@@ -471,15 +471,15 @@ export function checkFaults(events: readonly GameEvent[]): string[] {
   return events.flatMap((e) => (e.type === 'raid.stuck' ? [`raid ${e.raid} got stuck with ${JSON.stringify(e.monsters)}`] : []));
 }
 
-/**
- * Nobody is stuck: an otter that has a job, a trip or a drill gets somewhere with it. Feed it every world in turn; it
- * complains once an otter has gone on for `limit` seconds without moving, carrying, or getting on with its work.
- */
 const EIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 /** No place at a wall stays free for longer while somebody of a crowd could step up to it. */
 export const HOLE_SECONDS = 2;
 
+/**
+ * Nobody is stuck: an otter that has a job, a trip or a drill gets somewhere with it. Feed it every world in turn; it
+ * complains once an otter has gone on for `limit` seconds without moving, carrying, or getting on with its work.
+ */
 export class StuckWatch {
   private readonly since = new Map<number, { tick: number; mark: string }>();
   /** What an otter was after last, when it dropped what, and when it took something up again too soon. */
@@ -532,7 +532,7 @@ export class StuckWatch {
         const front = m ? m.y * width + m.x - back : -1;
         if (m?.role !== 'push') continue;
         // A free place at any wall within one step of a pusher outside.
-        for (const [dx, dy] of m.inside ? [] : EIGHT) {
+        for (const [dx, dy] of isInside(b, width, m.y * width + m.x) ? [] : EIGHT) {
           const t = (m.y + dy) * width + m.x + dx;
           if (taken.has(t) || stepped.has(t) || !clear(t) || (dx !== 0 && dy !== 0 && (!clear(m.y * width + m.x + dx) || !clear((m.y + dy) * width + m.x)))) continue;
           if (![1, -1, width, -width].some((o) => isWall(t + o))) continue;

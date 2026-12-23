@@ -460,7 +460,7 @@ function takeHole(g: Battle, m: Monster): boolean {
     const outer = (d.placesAt.get(t) ?? []).find((p) => d.breakable[p.wall] === 1 && !placeOf(g, p.id));
     if (!outer) continue;
     const behind = (x: Monster): boolean => at(g, x) - t === t - outer.wall;
-    if (!behind(m) && b.monsters.some((x) => x.role === 'push' && !x.inside && behind(x))) continue;
+    if (!behind(m) && b.monsters.some((x) => x.role === 'push' && behind(x))) continue;
     leavePlace(g, m);
     const walk = Math.ceil((s.cost * 1000) / m.pace);
     b.places.push({ id: outer.id, tile: t, wall: outer.wall, striker: m.id, pushers: [], due: g.tick + walk + ticks(g.config, monsterDef(g.cfg, m).windupSeconds) });
@@ -480,7 +480,8 @@ function closeUp(g: Battle, m: Monster): void {
   // Each looks in its own time, so that a crowd shoves forward one by one.
   const every = ticks(g.config, cfg.push.closeUpSeconds);
   if ((g.tick + m.id * 7) % every !== 0) return;
-  if (!m.inside && takeHole(g, m)) return;
+  // One that has made up its mind to go in still pushes outside until it has found a way.
+  if (d.inside[at(g, m)] !== 1 && takeHole(g, m)) return;
   const place = placeOf(g, m.place);
   if (!place) return;
   const { width } = d;

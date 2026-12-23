@@ -107,6 +107,16 @@ describe('a crowd closes up', () => {
     t.until(() => t.b.monsters.some((m) => m.role === 'strike' && m.y * width + m.x === gap), t.seconds(HOLE_SECONDS));
   });
 
+  it('with a wall already down no gap stays open either: one that wants in but pushes outside steps up as well', () => {
+    for (const seed of [31, 62, 93, 124]) {
+      const t = bench(seed, { start: B.start });
+      t.step({ type: 'debug.wreck', tile: t.at(4, 0) }, { type: 'debug.raid', count: 30 }, { type: 'lever.set', down: true });
+      // The watch of the bench complains about every place that stays free for too long.
+      t.run(t.seconds(60));
+      expect(t.b.records.at(-1)!.count).toBe(30);
+    }
+  }, 60_000);
+
   it('the first strike from such a place comes after the walk and the wind-up', () => {
     const { t, place } = crowded();
     const known = new Set([place.id]);
