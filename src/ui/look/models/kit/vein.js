@@ -109,7 +109,7 @@ export function build({ cap = 1 } = {}) {
   return new RigSet('vein', {
     rock: pieces(ROCK, 5, (i, q) => tone(pale, 0.93 + 0.12 * q()), (rad) => 0.16 + rad * 1.35, { rim: 0.15, lean: 0.2, rough: 0.2 }, [mixPaint(C.groundDark, C.stoneDark, 0.1)], C.groundDark),
     ore: pieces(ORE, 9, (i, q) => tone(i % 4 === 1 ? fresh : rust, 0.9 + 0.2 * q()), (rad) => 0.1 + rad * 1.3, { rim: 0.36, lean: 0.4, rough: 0.2 }, [mixPaint(C.groundDark, C.ore, 0.7)], C.groundDark),
-    shale: new Rig('shale', flat, { cap }),
+    shale: new Rig('shale', flat, { cap, cast: false }), // flat on the ground
   });
 }
 
