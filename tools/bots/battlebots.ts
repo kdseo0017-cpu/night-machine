@@ -8,7 +8,8 @@
  * their otters:
  * - sensible: a smelter, then turrets, racks and a mortar, but no more turrets than the generator can make use of; ore
  *   early, shale in time for the dark. When all of it stands and it has seen a dark era through, it joins a second module, closes it with walls and a door,
- *   and puts turrets on them.
+ *   and puts turrets on them. It leaves the drill off while there is ore and shale enough, so that ore nobody needs
+ *   never takes the room for the shale of the next dark era.
  * - noCook: the same, but its stock targets for both meals are 0 from the start.
  * - noShale: the same, but it never digs shale.
  * - overwork: the same, with every otter on overwork all the time.
@@ -103,6 +104,8 @@ const REACT = 2;
 const LEAVE = 20;
 /** Stone to have aboard for a second module: walls, a door, and some for repairs. */
 const MODULE_STONE = 330;
+/** Ore aboard that is enough: the smelter keeps up with the drill, so there is more only when steel is at its target. */
+const MUCH_ORE = 60;
 /** Hours an otter gets through at the drill in a day, walking and carrying left out. */
 const DIG_HOURS = 10;
 
@@ -158,11 +161,17 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
 
     const drills = b.objects.filter((o) => battle.objects[o.def]?.device?.column === 'mining');
     // Decided once a day, when work begins; back to ore as soon as there is enough.
-    if (plan.shale * (1 + b.joined.length / 2) <= total(b, battle.fuel.item)) dig = 'ore';
+    const fuelled = plan.shale * (1 + b.joined.length / 2) <= total(b, battle.fuel.item);
+    if (fuelled) dig = 'ore';
     else if (planned !== sky.day && sky.hour >= battle.time.workFrom) {
       planned = sky.day;
       dig = whatToDig(b, plan, drills.length, sky.toDark / hourTicks(config) / 24, battle.fuel.item, battle.objects.drill?.device?.perHour ?? 0);
     }
+    const much = plan.shale > 0 && total(b, 'ore') >= MUCH_ORE;
+    if (much && !fuelled) dig = battle.fuel.item;
+    const idle = much && fuelled;
+    const other = drills.find((o) => o.on === idle);
+    if (other) return [{ type: 'device.power', object: other.id, on: !idle }];
     const wrong = drills.find((o) => o.makes !== dig);
     if (wrong) return [{ type: 'device.make', object: wrong.id, item: dig }];
 
