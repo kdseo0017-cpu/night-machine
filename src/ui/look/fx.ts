@@ -808,7 +808,7 @@ export class LookFx {
       const seed = Math.floor(u) * 4 + i;
       s.smoke(machine.heart.x + HEART_EYE + (hash2(seed, 1, 81) - 0.5) * 0.9, 1 + k * 1.3, machine.heart.y + (hash2(seed, 2, 81) - 0.5) * 0.9, 1 + k * 1.2, SMOKE, 1.2, 0.1 * Math.sin(k * Math.PI), seed, seed, 1);
     }
-    for (const { of, words } of machine.airs) of.air?.(s, words);
+    for (const { of, words } of machine.airs) of.air?.(s, words, now);
     if (speed < 0.05) return;
     // While it brakes the plumes thin out: the dust settles.
     const thin = Math.min(1, speed / 0.6);

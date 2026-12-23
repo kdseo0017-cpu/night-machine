@@ -28,6 +28,11 @@ export class Rig extends THREE.InstancedMesh {
   begin(): this;
   end(): this;
   put(s: object): Rig;
+  readonly index: ReadonlyMap<string, number>;
+  /** Of the copy that was posed last: makes a part longer or shorter, writes the copy down, and where a point of a part is on the map. */
+  size(part: string, x: number, y?: number, z?: number): this;
+  done(): this;
+  spot(out: [number, number, number], part: string, x: number, y: number, z: number): [number, number, number];
 }
 /** Several rigs behind one object. */
 export class RigSet extends THREE.Group {
@@ -62,6 +67,9 @@ export const rack: Model & { shelves: readonly Place[] };
 export const freezer: Model & { shelves: readonly Place[]; air(fx: Air, state: Words): void };
 export const combatRack: Model;
 export const drill: Model;
+export const rig: Model;
+export const handdrill: Model & { air(fx: Air, state: Words, time: number): void };
+export const vein: Model;
 export const smelter: Model;
 export const refinery: Model;
 export const lever: Model;

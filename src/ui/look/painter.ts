@@ -31,6 +31,7 @@ import { HEART_EYE, LAMP_AT, PILLARS } from './kit/things';
 import { LightMaps } from './lightmap';
 import { LightRig } from './lights';
 import { lerp, smoothstep } from './noise';
+import type { Yard } from './outside';
 import { pick } from './pick';
 import { hullLift, LANDS, Pods } from './pods';
 import { Ruts } from './ruts';
@@ -147,6 +148,11 @@ export class LookPainter implements Painter {
     this.post.resize(w, h, this.quality === 'high');
   }
 
+  /** What is mined outside. The game does not say so yet: see outside.ts. */
+  set yard(to: Yard | null) {
+    this.world.yard = to;
+  }
+
   settle(session: Session): void {
     this.fx.clear();
     this.post.forget();
@@ -191,6 +197,8 @@ export class LookPainter implements Painter {
     this.headlights(board, tier.beam);
     this.deviceLight(board, now, tier.sun.r);
     this.fx.light(rig, show, tick);
+    const { yard, outside } = this.world;
+    if (yard) outside.lamps(rig, yard, show.daylight);
     const lamps = show.scene.lamps;
     this.zones = Array.from({ length: 8 }, () => ({ warm: 0, cold: 0 }));
     const of = new Array<number>(8).fill(0);

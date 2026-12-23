@@ -264,6 +264,9 @@ Shapes and signs:
 - **LK-R31 On a shut rack** an otter walks on the lid; as the lid opens it sinks in among the goods. The same holds for the combat rack, which has no lid as a whole.
 - **LK-R32 Not in the rules yet**, but with a shape that waits for them: hospital bed, stove, freezer rack, mushroom, potato and fiberwood rack, refinery, combat lever in its room. The bar of that lever goes over in 0.4 s; the lever of the panel stays as it is. What each of them needs from the rules is listed in `src/ui/look/models/README.md`.
 - **LK-R33 Mushrooms as goods** are still the red ones with pale dots, while the chosen mushroom rack grows pale ones. The director has not been asked.
+- **LK-R34 Weak lamps outside**: at night the rig and every otter that digs have one (director, 2026-12-23). They are for the eye only: they reveal nothing to the guns. Their strength and reach are Claude's: as weak as a lamp can be that still shows the drill, off by day and while the machine drives.
+- **LK-R35 An otter that digs** stands a quarter of a tile further from the rock than the middle of its tile, or the drill would vanish in the stone. On the way it has the drill on its back, and coming home its load in its paws.
+- **LK-R36 A mark "to be dug"** is four thin corners round the tile, fainter at night. Rock, ore and shale keep their colours in every scheme: the ground is nature's.
 
 Speed:
 

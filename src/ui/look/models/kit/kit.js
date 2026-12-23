@@ -18,11 +18,12 @@ export { rng } from '../core/rng.js';
 export const soot = P.soot;
 
 /** What the scheme (../../scheme.ts) knows an object as, where its name is another one. */
-const KIND = { 'combat-rack': 'combatRack', crate: 'rack', walkway: 'step', anchor: 'pod', mushroom: 'grow', potato: 'grow', fiberwood: 'grow' };
+const KIND = { 'combat-rack': 'combatRack', crate: 'rack', walkway: 'step', anchor: 'pod', mushroom: 'grow', potato: 'grow', fiberwood: 'grow', rig: 'drill', handdrill: 'drill', vein: 'ground' };
 
 /** One colour (linear r, g, b) of a thing of this kind, as the scheme in use has it. */
 function drawn(kind, c) {
-  if (scheme.rest === null) return c;
+  // The ground has the same colours in every scheme.
+  if (scheme.rest === null || kind === 'ground') return c;
   if (kind !== 'grow') return dyed(kind, ...c);
   // The game leaves its crops alone, planter and all; here only what grows in them is left alone.
   const { tone: to, pull, light = 1 } = scheme.areas.grow ?? scheme.rest;

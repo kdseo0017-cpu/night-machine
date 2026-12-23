@@ -9,8 +9,9 @@ state reads in a model's words, is in `../kit/`.
 
 The director chooses shapes on the picking page (branch `pick-stage`, `candidates/<object>/<round>/<number>.js`). So far
 in the game: turret, mortar, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench,
-material and freezer rack, the three crops, smelter, refinery, collector, lever. What several of them share is a file of its own:
-`case.js` (racks), `growshelf.js` (crops), `bedparts.js` (beds), `cabinet.js` (machines of the hall). For the next one:
+material and freezer rack, the three crops, smelter, refinery, collector, lever, the rig, the hand drill, and what is dug
+outside (rock, ore, shale). What several of them share is a file of its own: `case.js` (racks), `growshelf.js` (crops),
+`bedparts.js` (beds), `cabinet.js` (smelter, refinery, collector). For the next one:
 
 1. **The file.** Copy it over the model of today in `kit/`. Import from `./kit.js` instead of `../../kit.js`, drop `name`
    and `idea` (texts of the page), and give `build({ cap = 1 } = {})` its default. A `Rig` for ruins is named `<thing>Wreck`.
@@ -45,3 +46,13 @@ drawn; what else each of them needs:
   tiles with `state.grow` (0 to 1) and for potatoes `state.wither` and `state.off`.
 - Racks at a click: `show.lids.clicked` = the id of the rack, or -1. All that touch it open with it; the list of goods is
   for `racksTouching` in `../../racks.ts`, which names the same racks.
+- The mining outside is in `../outside.ts`: somebody fills a `Yard` for each picture (`World.yard`), or calls one function
+  for each thing. `node tools/build.mjs outside` makes a page with all of it.
+  - The rig (`rig`, def id `rig`): the middle of its place on the edge of the hull and the way out, how far it is let down
+    (as the anchors are), `pumped`, which grows by its pace each second, whether it works and whether it has power.
+  - Rock, ore, shale (`ground`, def ids `tallRock`, `oreVein`, `field`): the tile, its column on the endless ground, the
+    share that is left, its eight neighbours (`joinsOf`), whether it is marked. `tallRock` still has the shape of before in
+    `../kit/index.ts`; `rock` in `../kit/things.ts` takes its place, and `../kit/rock.ts` goes.
+  - An otter that digs: put it where `digsFrom` says, draw it at the time `steady`, then call `tool`; `tool` also hangs the
+    drill on the back of one that walks. All this is in `World.mining`.
+  - `lamps`: the weak lamps at night over the rig and over everyone who digs.

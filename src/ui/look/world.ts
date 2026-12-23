@@ -19,6 +19,7 @@ import { ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
+import { Outside, steady, type Yard } from './outside';
 import { dye, heartShare } from './scheme';
 import type { OtterBox } from './pick';
 import { buildModel, Stamper } from './stamp';
@@ -72,8 +73,11 @@ export class World {
   readonly stamper: Stamper;
   /** Where the otters were drawn: the mouse asks. */
   otters: OtterBox[] = [];
-  /** What rises from things in this picture: from freezers that were opened. */
+  /** What rises from things in this picture: from freezers that were opened, from hand drills. */
   readonly airs: { of: KitModule; words: Words }[] = [];
+  /** The mining outside, where somebody knows of it. */
+  yard: Yard | null = null;
+  readonly outside: Outside;
   /** Firing steps side by side are one layer instead of a piece each. */
   joinSteps = false;
   private readonly state = restState();
@@ -83,6 +87,7 @@ export class World {
   constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
     this.stamper.prepare([CREW, ...Object.values(KIT), ...ITEMS]);
+    this.outside = new Outside(scene, this.stamper, this.airs);
   }
 
   private shape(w: number, h: number, stage: number, variant: number): KitOptions {
@@ -131,6 +136,9 @@ export class World {
     this.furniture(board, show, light);
     this.rocks(board, show, view, sunk);
     this.crew(session, board, show, sunk);
+    this.outside.begin(show.daylight);
+    if (this.yard) this.mining(this.yard, show.now, sunk);
+    this.outside.end();
     this.monsters(board, show, view, sunk, light);
     stamper.end();
   }
@@ -444,20 +452,39 @@ export class World {
         angle += Math.PI;
       }
       stamper.put(CREW, ONE, x, floor, y, angle, state, now);
-      if (p.load && !p.down && !p.lying) {
-        const words: Words = { x, y: floor, z: y, face: angle };
-        CREW.say(state, words, ONE);
-        const at = otter.hands(words, now, this.hold);
-        const n = goods.shown(p.load.share * cfg.goods.carryVolume);
-        const item = p.load.item;
-        for (let k = 0; k < n; k++) {
-          // Two side by side, the rest on top of them.
-          const side = n > 1 ? (k % 2 ? 0.13 : -0.13) : 0;
-          this.bundle(item, at.x + Math.sin(-angle) * side, at.y + Math.floor(k / 2) * LOAD.high * 0.8, at.z + Math.cos(angle) * side, at.yaw + k * 0.2, now, n > 1 ? LOAD.size * 0.8 : LOAD.size);
-        }
-      }
+      if (p.load && !p.down && !p.lying) this.load(p.load.item, goods.shown(p.load.share * cfg.goods.carryVolume), x, floor, y, angle, now);
       this.otters.push({ id: o.id, at: { x, y }, floor, lying: p.lying || p.down });
     });
+  }
+
+  /** `n` bundles in the paws of the otter that was drawn last. */
+  private load(item: string, n: number, x: number, floor: number, y: number, angle: number, now: number): void {
+    const words: Words = { x, y: floor, z: y, face: angle };
+    CREW.say(this.state, words, ONE);
+    const at = otter.hands(words, now, this.hold);
+    for (let k = 0; k < n; k++) {
+      // Two side by side, the rest on top of them.
+      const side = n > 1 ? (k % 2 ? 0.13 : -0.13) : 0;
+      this.bundle(item, at.x + Math.sin(-angle) * side, at.y + Math.floor(k / 2) * LOAD.high * 0.8, at.z + Math.cos(angle) * side, at.yaw + k * 0.2, now, n > 1 ? LOAD.size * 0.8 : LOAD.size);
+    }
+  }
+
+  /** Everything outside that a yard tells of. */
+  private mining(yard: Yard, now: number, sunk: number): void {
+    const { outside, stamper, state } = this;
+    const level = GROUND_Y - sunk;
+    for (const tile of yard.ground) outside.ground(tile, level);
+    if (yard.rig) outside.rig(yard.rig, now);
+    for (const o of yard.diggers) {
+      rest(state);
+      state.seed = o.who;
+      state.scarf = SCARVES[o.who % SCARVES.length] ?? null;
+      state.motion = o.digs ? 'dig' : o.load ? 'carry' : o.walked === null ? 'idle' : 'walk';
+      state.walked = (o.walked ?? 0) * STRIDE;
+      stamper.put(CREW, ONE, o.x, level, o.y, o.face, state, o.digs ? steady(now, o.who) : now);
+      outside.tool(o.face, o.digs, now);
+      if (o.load) this.load(o.load, 1, o.x, level, o.y, o.face, now);
+    }
   }
 
   /** How high the monsters on the hull stand. */
@@ -521,6 +548,7 @@ export class World {
 
   dispose(): void {
     this.dropWalk();
+    this.outside.dispose();
     this.stamper.dispose();
   }
 }

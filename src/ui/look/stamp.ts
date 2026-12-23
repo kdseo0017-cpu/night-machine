@@ -59,9 +59,9 @@ export class Stamper {
     for (const m of this.models.values()) m.object.end();
   }
 
-  /** Draws a thing with its origin at (x, y, z), turned by `yaw` from +x toward +z. */
-  put(module: KitModule, o: KitOptions, x: number, y: number, z: number, yaw: number, state: KitState, time: number, tint: THREE.Color = WHITE, size = 1): void {
-    if ('model' in module) return this.model(module, o, x, y, z, yaw, state, time, tint, size);
+  /** Draws a thing with its origin at (x, y, z), turned by `yaw` from +x toward +z. What hangs on another thing may lean as well. */
+  put(module: KitModule, o: KitOptions, x: number, y: number, z: number, yaw: number, state: KitState, time: number, tint: THREE.Color = WHITE, size = 1, pitch = 0, roll = 0): void {
+    if ('model' in module) return this.model(module, o, { x, y, z, yaw: -yaw, face: yaw, aim: yaw, scale: size, pitch, roll }, state, time, tint);
     const object = this.shape(module, o);
     object.position.set(x, y, z);
     object.rotation.set(0, -yaw, 0);
@@ -71,15 +71,19 @@ export class Stamper {
     this.emit(object, tint);
   }
 
-  private model(thing: KitThing, o: KitOptions, x: number, y: number, z: number, yaw: number, state: KitState, time: number, tint: THREE.Color, size: number): void {
+  private model(thing: KitThing, o: KitOptions, words: Words, state: KitState, time: number, tint: THREE.Color): void {
     const copies = this.copies(thing);
-    const words: Words = { x, y, z, yaw: -yaw, face: yaw, aim: yaw, scale: size };
     thing.say(state, words, o);
     thing.model.pose(copies.object, words, time);
     const rig = copies.last;
     if (!rig) return;
     thing.posed?.(rig, state);
     if (this.hologram) this.dye(rig, tint);
+  }
+
+  /** The rig of a model with the copy that was drawn last still in it: what that one holds needs to know where its parts are. */
+  last(module: KitModule): Rig | null {
+    return ('model' in module && this.models.get(module.model)?.last) || null;
   }
 
   /** Gives the copy that was posed last one colour all over. */

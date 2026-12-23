@@ -1,8 +1,8 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, fiberwood as fiberwoodModel, freezer, goods, heart as heartModel, hospital as hospitalModel, lever as leverModel,
-  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, smelter as smelterModel, step, stove as stoveModel, turret as turretModel,
+  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, fiberwood as fiberwoodModel, freezer, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
+  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, vein as veinModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
@@ -255,6 +255,48 @@ export const mushroom = crop(mushroomModel, 0.45);
 export const potato = crop(potatoModel, 0.45);
 export const fiberwood = crop(fiberwoodModel, 0.62);
 
+// ---- outside: how each of them is put there is in ../outside.ts
+
+/** It hangs on the hull: the edge of the hull is at its origin, and it looks out. */
+export const rig: KitThing = {
+  height: 1,
+  model: rigModel,
+  painted: true,
+  say(s, w) {
+    device(s, w);
+    w.down = s.lowered;
+    w.run = s.pumped;
+  },
+};
+/** Its origin is the middle between the paws, or the middle of the back. */
+export const handdrill: KitThing = {
+  height: 0.15,
+  model: handdrillModel,
+  painted: true,
+  say(s, w) {
+    w.hold = s.slung ? 'back' : 'paws';
+    w.dig = s.digs;
+  },
+  air: handdrillModel.air,
+};
+/** One tile of the ground; `seed`, 0 to 1, is its own. */
+const lies = (kind: 'rock' | 'ore' | 'shale', height: number): KitThing => ({
+  height,
+  model: veinModel,
+  painted: true,
+  say(s, w) {
+    w.kind = kind;
+    w.n = s.seed;
+    w.amount = s.amount;
+    w.joins = s.joins ?? undefined;
+    // It is never turned: its neighbours are to the left and right on the map.
+    w.yaw = 0;
+  },
+});
+export const rock = lies('rock', 0.75);
+export const oreVein = lies('ore', 0.4);
+export const field = lies('shale', 0.05);
+
 // ---- goods
 
 export const goodsKit = (kind: string): KitThing => ({
@@ -270,6 +312,9 @@ export const goodsKit = (kind: string): KitThing => ({
 /** Which of the ten looks of the models the otters take, one after another. */
 const FACES = [1, 2, 7, 3, 5, 8, 4, 0, 6, 9];
 
+/** No two otters are in step: each is this much further on in its motions than the one before it. */
+export const APART = 1.37;
+
 export const otter: KitThing = {
   height: 0.95,
   model: otterModel,
@@ -278,7 +323,7 @@ export const otter: KitThing = {
     w.who = who;
     // The colour that the lists of the game give this otter.
     w.scarf = s.scarf;
-    w.seed = s.seed * 1.37;
+    w.seed = s.seed * APART;
     w.act = s.motion;
     w.prev = s.before;
     w.mix = s.mix;

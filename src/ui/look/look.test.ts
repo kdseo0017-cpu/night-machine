@@ -16,7 +16,9 @@ import { CREW, goodsOf, KIT, kitOf } from './kit';
 import { LightRig } from './lights';
 import { LAMPS, tierAt } from './tiers';
 import { GUN, Show, waveFront } from '../show';
+import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
+import { APART, handdrill, rock } from './kit/things';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
 import { combatRack, modelDims, otter as otterModel, RigSet, type Rig, type Words } from './models';
 import { boxBefore } from './world';
@@ -25,8 +27,8 @@ const cfg = START_CONFIGS.lastDay.battle;
 
 describe('the kit', () => {
   // What the rules here do not know yet.
-  const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, refinery: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])) };
-  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)])];
+  const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, refinery: { w: 1, h: 2 }, rig: { w: 4, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])) };
+  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['rock', rock], ['handdrill', handdrill], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)])];
 
   it('has a model for everything the game can put on the map', () => {
     const ids = [...Object.keys(cfg.structures), ...Object.keys(cfg.objects), ...Object.keys(cfg.monsters), ...Object.keys(cfg.terrain)];
@@ -120,12 +122,28 @@ describe('the kit', () => {
 
   it('the shapes that were chosen keep to their triangles', () => {
     const most = {
-      turret: 2500, mortar: 3000, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, workbench: 4000, research: 4000, smelter: 4000, refinery: 4000, collector: 3000, lever: 1500, materialRack: 2000, freezerRack: 2200, mushroom: 3500, potato: 3500, fiberwood: 3500,
+      turret: 2500, mortar: 3000, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, workbench: 4000, research: 4000, smelter: 4000, refinery: 4000, collector: 3000, lever: 1500, materialRack: 2000, freezerRack: 2200, rig: 5000, oreVein: 700, mushroom: 3500, potato: 3500, fiberwood: 3500,
     };
     for (const [id, limit] of Object.entries(most)) {
       const object = (kitOf(id) as KitThing).model.build();
       const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
       for (const rig of rigs) expect((rig.geometry.index?.count ?? 0) / 3, rig.name).toBeLessThanOrEqual(limit);
+    }
+  });
+
+  it.each(['x', 'y', 'z'])('a cylinder along %s is not inside out', async (axis) => {
+    // @ts-expect-error The models are plain JavaScript; only what the game takes from them has types.
+    const { Mesher, paint } = await import('./models/kit/geo.js');
+    for (const seg of [6, 12]) {
+      const { index, attributes } = new Mesher().cyl(0, 0, 0, 0.5, 2, seg, paint('#888888'), { axis, capStart: true }).geometry() as THREE.BufferGeometry;
+      const [a, b, c] = [0, 0, 0].map(() => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+      let volume = 0;
+      for (let i = 0; i < (index?.count ?? 0); i += 3) {
+        [a, b, c].forEach((v, k) => v.fromBufferAttribute(attributes.position as THREE.BufferAttribute, index?.getX(i + k) ?? 0));
+        volume += a.dot(b.cross(c)) / 6;
+      }
+      // That of the round one is pi / 2; one that is inside out has a volume below nothing.
+      expect(volume, `${seg} sides`).toBeGreaterThan(1);
     }
   });
 
@@ -359,6 +377,28 @@ describe('the flowing picture of a fast game', () => {
     const after = Array.from({ length: 30 }, () => flow.share(1, false, frame, false));
     expect(after[0]).toBeLessThan(1);
     expect(after.at(-1)).toBe(1);
+  });
+});
+
+describe('the mining outside', () => {
+  it('keeps both paws of a digging otter on its drill, whenever one looks', () => {
+    for (let who = 0; who < 9; who++) for (let now = 0; now < 40; now += 0.37) {
+      // The motion pulls a lever in the first 18 hundredths of each turn.
+      const turn = steady(now, who) * 0.35 + who * APART;
+      expect(turn - Math.floor(turn)).toBeGreaterThan(0.19);
+    }
+  });
+  it('puts a digger a quarter of a tile further from the rock than the next tile, also across a corner', () => {
+    for (const [dx, dy] of [[1, 0], [0, -1], [-1, 1]] as const) {
+      const at = { x: 5.5, y: 7.5 };
+      const { x, y, face } = digsFrom({ x: at.x - dx, y: at.y - dy }, at);
+      expect(Math.hypot(at.x - x, at.y - y)).toBeCloseTo(1.25, 6);
+      expect(Math.cos(face) * dx + Math.sin(face) * dy).toBeGreaterThan(0.99);
+    }
+  });
+  it('knows its neighbours by their side on the map', () => {
+    expect(joinsOf((dx, dy) => dx === 1 && dy === 1)).toMatchObject({ rightFront: true, left: false, right: false, front: false, back: false, leftBack: false });
+    expect(joinsOf((dx, dy) => dx === 0 && dy === -1).back).toBe(true);
   });
 });
 
