@@ -256,6 +256,17 @@ const freeRack = async () => {
   const o = b.objects.find((x) => x.def === 'materialRack' && !b.otters.some((q) => Math.abs(q.x - (x.tile % w.state.map.width)) + Math.abs(q.y - Math.floor(x.tile / w.state.map.width)) <= 1));
   return o ? { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y } : find('materialRack');
 };
+/** A tile of the core with nothing on it and nobody near. */
+const freeFloor = async () => {
+  const { state } = await world();
+  const b = state.battle;
+  for (const [x, y] of [[6, 6], [5, 6], [3, 6], [7, 6], [6, 7], [7, 7], [4, 6]]) {
+    const tile = (b.deck.y + y) * state.map.width + b.deck.x + x;
+    const near = b.otters.some((o) => Math.abs(o.x - b.deck.x - x) + Math.abs(o.y - b.deck.y - y) <= 1);
+    if (!near && !b.stock[tile] && !b.crops[tile] && !b.objects.some((o) => o.tile === tile) && !b.jobs.some((j) => j.tile === tile)) return { x, y };
+  }
+  return { x: 6, y: 6 };
+};
 /** Opens the panel of a rack. An otter that stands on it is what the first click means; the next ones go below it. */
 const openRack = async () => {
   const o = await freeRack();
@@ -813,13 +824,10 @@ for (let i = 0; i < 4 && !(await page.isVisible('#info [data-send*="crop.clear"]
 await wordsWhole('a mushroom tile');
 await press('#info [data-send*="crop.clear"]');
 expect(Object.keys((await battle()).crops).length === crops + 1, 'one is given up');
-// Otters walk about here too; what the first click met is said.
-const met = [];
-for (let i = 0; i < 4 && !met.at(-1)?.startsWith('✕방'); i++) {
-  await clickTile(6, 6);
-  met.push(await text('#info'));
-}
-expect(met.at(-1).startsWith('✕방'), `a click on the floor tells about the room (${met.map((t) => t.slice(1, 14)).join(' | ')})`);
+const bare = await freeFloor();
+await clickTile(bare.x, bare.y);
+const floorSays = await text('#info');
+expect(floorSays.startsWith('✕방'), `a click on the floor tells about the room (${floorSays.slice(1, 14)})`);
 await wordsWhole('a room');
 await page.keyboard.press('Escape');
 
