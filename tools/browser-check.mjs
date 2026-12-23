@@ -81,12 +81,14 @@ const shot = async (name) => {
 };
 const world = () => page.evaluate(() => globalThis.nightMachine.world());
 const battle = async () => (await world()).state.battle;
-const wait = (ms) => page.waitForTimeout(ms);
+const pause = (ms) => page.waitForTimeout(ms);
 /** After a click or a move of the mouse: long enough for the panels to have looked at the state again, even while a slow picture is drawn. */
 const settled = async (ms = 120) => {
-  await wait(ms);
+  await pause(ms);
   if (look) await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
 };
+/** The waits of a blink are there for the panels; the others are for the clock. */
+const wait = (ms) => (ms >= 150 && ms <= 300 ? settled(ms) : pause(ms));
 /** Middle of a deck tile on screen. */
 const at = async (x, y) => {
   const b = await battle();
@@ -953,7 +955,7 @@ const found = [];
 for (const o of await page.evaluate(() => globalThis.nightMachine.land())) {
   const p = await page.evaluate(([x, y]) => {
     const q = globalThis.nightMachine.screenOf(x + 0.5, y + 0.5);
-    return { ...q, free: document.elementFromPoint(q.x, q.y)?.tagName === 'CANVAS' };
+    return { ...q, free: document.elementFromPoint(q.x, q.y)?.closest('#view') != null };
   }, [o.x, o.y]);
   const far = Math.hypot(o.x - base.x - 4, o.y - base.y - 4);
   if (p.free && far < 28) found.push({ x: o.x - base.x, y: o.y - base.y, far });
