@@ -2,10 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
 import { bench, stageRaid } from '../sim/battle/testHelpers';
 import { readBattle } from '../sim/battle/battle';
-import { guideLines } from './guide';
+import { DONE_MS, GuideList, guideLines, type GuideLine } from './guide';
 import { TEXTS } from './i18n';
 
 describe('the first steps', () => {
+  it('a line that is done stays struck through for a moment, then leaves; what was done before is not shown', () => {
+    const list = new GuideList();
+    const lines: GuideLine[] = ['a', 'b', 'c'].map((text) => ({ text, done: text === 'a' }));
+    const at = (now: number): string => list.standing(lines, now).map((x) => x.text + (x.done ? '-' : '')).join(' ');
+    expect(at(0)).toBe('b c');
+    lines[1]!.done = true;
+    expect([at(1000), at(1000 + DONE_MS - 1), at(1000 + DONE_MS)]).toEqual(['b- c', 'b- c', 'c']);
+    // What is undone again is asked for again.
+    lines[0]!.done = false;
+    expect(at(9000)).toBe('a c');
+    list.clear();
+    expect(at(9001)).toBe('a c');
+  });
+
   it('begin with walls, beds and what the first raid needs; shale comes only after it', () => {
     const t = bench(1, { start: battleConfig.battle.start });
     const read = (): ReturnType<typeof guideLines> => guideLines(readBattle(t.sim, t.world)!, false);

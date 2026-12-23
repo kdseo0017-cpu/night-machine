@@ -8,6 +8,32 @@ export interface GuideLine {
   done: boolean;
 }
 
+/** How long a line that is done stays on the list, struck through, in milliseconds. */
+export const DONE_MS = 4000;
+
+/** What of the list stands on the screen: a line that is done leaves it after a moment, and the rest move up. */
+export class GuideList {
+  private since = new Map<string, number>();
+  private fresh = true;
+
+  /** `now` = the clock of the screen in milliseconds. */
+  standing(lines: readonly GuideLine[], now: number): GuideLine[] {
+    // What was done before the list was first seen is not told again.
+    const from = this.fresh ? -Infinity : now;
+    this.fresh = false;
+    for (const { text, done } of lines) {
+      if (!done) this.since.delete(text);
+      else if (!this.since.has(text)) this.since.set(text, from);
+    }
+    return lines.filter(({ text, done }) => !done || now - (this.since.get(text) as number) < DONE_MS);
+  }
+
+  clear(): void {
+    this.since.clear();
+    this.fresh = true;
+  }
+}
+
 /** The lines as they are now. `built` = a base that starts with only the last of them left to do. `more` = others come later. */
 export function guideLines(board: Board, built: boolean): { lines: GuideLine[]; more: boolean } {
   const { b, cfg, d, map } = board;

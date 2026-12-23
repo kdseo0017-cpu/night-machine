@@ -1,6 +1,6 @@
 /** The panels over the picture. They show the state and turn clicks into commands. */
 import { battleConfig, type GameConfig, type Goods } from '../config';
-import { guideLines } from './guide';
+import { GuideList, guideLines } from './guide';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
@@ -115,6 +115,9 @@ export class Hud {
   private scale = 1;
   private current: Session | null = null;
   guideOpen = true;
+  readonly guideList = new GuideList();
+  /** What the list was last fitted to. */
+  private guideKey = '';
   eraOpen = false;
   /** The first dark era is over, and the player has not yet gone on. */
   survived = false;
@@ -533,9 +536,10 @@ export class Hud {
     const guide = byId('guide');
     show(guide, this.guideOpen && !off && !board.b.leverDown);
     if (guide.hidden) return;
-    const { lines, more } = guideLines(board, session.start === 'lastDay');
+    const { lines: all, more } = guideLines(board, session.start === 'lastDay');
+    const lines = this.guideList.standing(all, performance.now());
     const next = lines.findIndex(({ done }) => !done);
-    if (next < 0) {
+    if (lines.length === 0) {
       this.guideOpen = more;
       show(guide, false);
       return;
@@ -547,6 +551,18 @@ export class Hud {
         .map(({ text, done }, i) => `<li class="${done ? 'done' : i === next ? 'next' : ''}">${escape(t(text, values))}</li>`)
         .join('')}</ol>`,
     );
+    this.guideFits(guide);
+  }
+
+  /** The column at the left never runs out of the window: the last lines wait until there is room for them. */
+  private guideFits(guide: HTMLElement): void {
+    const left = byId('left');
+    const key = `${innerWidth} ${innerHeight} ${byId('chips').childElementCount} ${byId('chips').textContent} ${guide.textContent}`;
+    if (key === this.guideKey) return;
+    this.guideKey = key;
+    const lines = [...guide.querySelectorAll('li')];
+    for (const line of lines) show(line, true);
+    while (lines.length > 1 && left.scrollHeight > left.clientHeight) show(lines.pop() as HTMLElement, false);
   }
 
   // ---- work between raids

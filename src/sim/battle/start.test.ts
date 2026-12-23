@@ -42,6 +42,27 @@ const shut = (t: Bench): void => {
 };
 
 describe('the start', () => {
+  it('stone stays on the open deck while there is something to build, unless hauling has the highest mark', () => {
+    for (const mark of ['normal', 'first'] as const) {
+      const t = begin();
+      for (const [x, y] of [[1, 1], [2, 1], [3, 1]] as const) putObject(t, 'materialRack', x, y);
+      // The one that builds only when nothing else is to do.
+      const o = t.b.otters.find((x) => x.marks.construction === 'helping' && x.marks.hauling === 'normal')!;
+      for (const x of t.b.otters) if (x !== o) for (const c of Object.keys(x.marks) as (keyof typeof x.marks)[]) x.marks[c] = 'never';
+      o.marks.hauling = mark;
+      t.step(...closeCut(t));
+      const toRacks = (): boolean => o.haul?.to.at === 'tile' && o.haul.item === 'stone';
+      let early = false;
+      for (let i = 0; i < 4 * HOUR && t.b.jobs.length > 0; i++) {
+        t.step();
+        early ||= toRacks() && t.b.jobs.length > 0;
+      }
+      expect(early).toBe(mark === 'first');
+      // With all of it built the racks are filled.
+      if (mark === 'normal') t.until(toRacks, HOUR);
+    }
+  });
+
   it('is what was decided, pinned here and nowhere else', () => {
     expect([1 + S.modules.length, S.fuel, B.fuel.perHour, B.fuel.perModule, S.firstRaid]).toEqual([2, 300, 10, 5, { from: 42, to: 46 }]);
     expect(S.piles.map((p) => [p.item, p.amount])).toEqual([['stone', 400], ['steel', 300], ['preservedMeal', 29]]);
