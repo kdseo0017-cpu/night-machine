@@ -119,7 +119,7 @@ describe('the kit', () => {
   });
 
   it('the shapes that were chosen keep to their triangles', () => {
-    const most = { turret: 2500, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000 };
+    const most = { turret: 2500, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, materialRack: 2000, freezerRack: 2200 };
     for (const [id, limit] of Object.entries(most)) {
       const object = (kitOf(id) as KitThing).model.build();
       const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];

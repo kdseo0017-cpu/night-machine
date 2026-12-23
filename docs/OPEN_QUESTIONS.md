@@ -255,11 +255,13 @@ Shapes and signs:
 - **LK-R8 Walls** in a row are drawn as long blocks. Damage and wrecks stay with their own tile.
 - **LK-R9 Firing steps** are drawn as single pieces with their back to the wall. A setting draws those side by side as one layer; it changes the picture only. The director has not chosen between the two yet. They are painted ochre, as in the build bar: grey steel was lost on the grey floor.
 - **LK-R19 Guns without power** carry a larger, full red light that also lights the wall under them, by day too.
-- **LK-R10 Racks** show a bundle for every 12.5 of volume, so a full rack looks full with any goods.
+- **LK-R10 Racks** show a bundle for every 12.5 of volume, so a full rack looks full with any goods. They have a lid since 2026-12-23 (LK-R30).
 - **LK-R11 Signs** (sight, arc, places) are thrown light and 38% weaker by day than at night.
 - **LK-R12 Otters** wear the scarf colour of their card on the left. There are ten colours, one for each of the ten faces; from the eleventh otter on they begin again.
 - **LK-R28 The generator** is the one-eyed turbine (director, 2026-12-23). The lids of its eye leave a slit at home and stand wide open in battle, with the same swing as its light. The shale in its two bunkers goes down with the fuel store, from the right to the left.
 - **LK-R29 The combat rack** is the chest of eight sealed boxes (director, 2026-12-23). Shut, it shows nothing of what is in it, so the picture no longer tells how many sets are left. The box before an otter slides out and opens while that otter changes, and shuts after it.
+- **LK-R30 Racks have a lid** and are shut as a rule (director, 2026-12-23). The player's click opens that rack and all that touch it, each 0.07 s after the one before it. An otter that puts goods in or takes them out opens that one rack only; it begins to open when the otter is one step away and shuts half a second after the last one that used it (director), so several in a row do not make it flap. A lid takes 0.75 s to open and 0.5 s to shut, in the player's time, not the game's: at 12x a busy rack simply stays open. Racks touch side by side, not corner to corner, and material and freezer racks open together.
+- **LK-R31 On a shut rack** an otter walks on the lid; as the lid opens it sinks in among the goods. The same holds for the combat rack, which has no lid as a whole.
 
 Speed:
 

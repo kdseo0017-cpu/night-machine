@@ -1,0 +1,27 @@
+// The material rack: an equipment case with a lid of its own. Shut it is a plain dark box, one pale latch on it. The box
+// and its lid are in case.js; the freezer rack is the same box in white. What lies in it is drawn by goods.js, at `shelves`.
+//   state: { x, z, yaw, open: 0..1, joins: { left, right, front, back } = another one stands there, hurt }
+import { lidBox, lidPose, shelves } from './case.js';
+import { Mesher, Rig, slots, soot, tone } from './kit.js';
+
+export { shelves };
+
+export function build({ cap = 1 } = {}) {
+  const C = slots('rack');
+  const m = new Mesher();
+  const P = {
+    panel: tone(C.body, 0.24), foam: tone(C.body, 0.8), well: tone(C.body, 0.6), divider: tone(C.body, 0.62), edge: tone(C.metal, 0.72), bright: tone(C.light, 0.85), knob: C.light,
+    lid: { ...tone(C.body, 0.85), r: 0.75, m: 0 }, hem: tone(C.light, 1.1), lining: { ...tone(C.body, 1.5), r: 0.9, m: 0 }, slot: tone(C.body, 0.18), soot, torn: C.light,
+  };
+  lidBox(m, P, {
+    // A butterfly latch, sunk in its dish.
+    onLid: (y) => {
+      m.box(0, y, 0.335, 0.25, 0.012, 0.13, C.light, { bevel: 0.004 });
+      m.plane(0, y + 0.007, 0.335, 0.2, 0.085, tone(C.body, 0.2));
+      m.box(0, y + 0.006, 0.335, 0.13, 0.008, 0.032, C.light, { bevel: 0.003 });
+    },
+  });
+  return new Rig('rack', m, { cap });
+}
+
+export const pose = (o, s) => void lidPose(o.put(s), s).done();

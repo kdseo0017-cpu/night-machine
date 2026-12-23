@@ -25,6 +25,7 @@ import type { LightRig } from './lights';
 import { hash2, smoothstep } from './noise';
 import { Strokes, type Burst } from './strokes';
 import { DAY, FLASH, HEART, type Tier } from './tiers';
+import type { World } from './world';
 
 const TAU = 2 * Math.PI;
 const SMOKE: Vec3 = [0.3, 0.29, 0.28];
@@ -205,6 +206,8 @@ export interface Rig {
   heart: { x: number; y: number };
   /** How high each monster on the hull stands, by id. */
   aboard: ReadonlyMap<number, number>;
+  /** What rises from things on the deck. */
+  airs: World['airs'];
 }
 
 export class LookFx {
@@ -792,7 +795,7 @@ export class LookFx {
     }
   }
 
-  /** While the machine drives: exhaust that trails back and dust behind every pod. And warm air over the heart, always. */
+  /** Warm air over the heart, always, and what rises from things on the deck. While the machine drives: exhaust that trails back and dust behind every pod. */
   private machineDust(machine: Rig, ground: number): void {
     const { s, now, speed } = this;
     s.from(false);
@@ -802,6 +805,7 @@ export class LookFx {
       const seed = Math.floor(u) * 4 + i;
       s.smoke(machine.heart.x + HEART_EYE + (hash2(seed, 1, 81) - 0.5) * 0.9, 1 + k * 1.3, machine.heart.y + (hash2(seed, 2, 81) - 0.5) * 0.9, 1 + k * 1.2, SMOKE, 1.2, 0.1 * Math.sin(k * Math.PI), seed, seed, 1);
     }
+    for (const { of, words } of machine.airs) of.air?.(s, words);
     if (speed < 0.05) return;
     // While it brakes the plumes thin out: the dust settles.
     const thin = Math.min(1, speed / 0.6);

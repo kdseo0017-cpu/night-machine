@@ -9,13 +9,14 @@ import { swapSpots } from '../../sim/battle/placement';
 import type { DeckObject, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { OTTER_SCARVES } from '../looks';
+import type { Lids } from '../racks';
 import type { Session } from '../session';
 import { GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
 import { CREW, goodsOf, ITEMS, KIT, kitOf } from './kit';
 import { ochre } from './kit/things';
-import { rest, restState, type KitOptions, type Motion } from './kit/types';
+import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
 import { dye, heartShare } from './scheme';
@@ -49,6 +50,9 @@ export interface WorldLight {
   lamps: ReadonlyMap<number, { angle: number }>;
 }
 
+/** From here on a lid lets one see what lies under it. */
+const AJAR = 0.02;
+
 /** Where a firing step looks for its wall, and how it is turned then. */
 const BACKS = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]] as const;
 
@@ -66,10 +70,13 @@ export class World {
   readonly stamper: Stamper;
   /** Where the otters were drawn: the mouse asks. */
   otters: OtterBox[] = [];
+  /** What rises from things in this picture: from freezers that were opened. */
+  readonly airs: { of: KitModule; words: Words }[] = [];
   /** Firing steps side by side are one layer instead of a piece each. */
   joinSteps = false;
   private readonly state = restState();
   private readonly option: KitOptions = { ...ONE };
+  private lids: Lids | null = null;
 
   constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
@@ -101,7 +108,9 @@ export class World {
     const o = id >= 0 ? b.objects.find((q) => q.id === id) : undefined;
     if (!o) return 0;
     if (climbs) return kitOf(o.def).height - CLAWS;
-    return objectDef(board.cfg, o).firingStep ? STEP_H : 0;
+    if (objectDef(board.cfg, o).firingStep) return STEP_H;
+    const { top = 0, lidded } = kitOf(o.def);
+    return lidded ? top * (1 - (this.lids?.of(o.id).open ?? 0)) : top;
   }
 
   /** The same, without a jump at the edges. */
@@ -113,6 +122,8 @@ export class World {
 
   draw(session: Session, board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number, light: WorldLight): void {
     const { stamper } = this;
+    this.lids = show.lids;
+    this.airs.length = 0;
     stamper.begin();
     this.structures(board, show, light);
     this.furniture(board, show, light);
@@ -235,13 +246,20 @@ export class World {
         state.share = heartShare(b.deck.size).glow;
       }
       if (def.gearRack) state.boxes = this.boxes(board, o, show.dt);
+      if (kit.lidded) {
+        const lid = show.lids.of(o.id);
+        state.open = lid.open;
+        state.opened = lid.opened;
+        state.joins = this.joins(board, o);
+        if (kit.air && lid.opened >= 0) this.airs.push({ of: kit, words: { x, y: 0, z: y, opened: lid.opened, warm: state.warm } });
+      }
       state.used = def.bed && b.otters.some((q) => (q.resting > 0 || q.asleep) && d.objectOn[q.y * d.width + q.x] === o.id);
-      const yaw = (o.turned ? -Math.PI / 2 : 0) + (kit.wide && def.w < def.h ? Math.PI / 2 : 0);
       // A turned thing has its front to the right, and what lies in it turns with it.
+      const yaw = (o.turned ? -Math.PI / 2 : 0) + (kit.wide && def.w < def.h ? Math.PI / 2 : 0);
       const across = (px: number, pz: number): number => x + (o.turned ? pz : px);
       const down = (px: number, pz: number): number => y + (o.turned ? -px : pz);
       stamper.put(kit, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
-      if (kit.shelves && def.rackVolume > 0) {
+      if (kit.shelves && def.rackVolume > 0 && (!kit.lidded || state.open > AJAR)) {
         shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume, kit.shelves.length).forEach((item, i) => {
           const at = kit.shelves?.[i];
           if (at) this.bundle(item, across(at[0], at[2]), at[1], down(at[0], at[2]), at[3] - yaw, now);
@@ -258,6 +276,22 @@ export class World {
     for (const key of Object.keys(b.stock)) if (!rackAt(board, Number(key))) this.pile(board, Number(key), b.stock[key], now);
     for (const j of b.jobs) this.pile(board, j.tile, j.got, now);
   }
+
+  /** On which sides, seen from the thing itself, one of its kind stands. It takes up one tile. */
+  private joins({ b, d }: Board, o: DeckObject): KitState['joins'] {
+    const { near } = this;
+    const at = (by: number): boolean => {
+      const id = d.objectOn[o.tile + by] ?? -1;
+      return id >= 0 && b.objects.some((q) => q.id === id && q.def === o.def);
+    };
+    const { width } = d;
+    near.left = at(o.turned ? width : -1);
+    near.right = at(o.turned ? -width : 1);
+    near.front = at(o.turned ? 1 : width);
+    near.back = at(o.turned ? -1 : -width);
+    return near;
+  }
+  private readonly near = { left: false, right: false, front: false, back: false };
 
   /** Every otter that changes has the box before it open, and nobody else has. */
   private boxes(board: Board, o: DeckObject, dt: number): readonly number[] {

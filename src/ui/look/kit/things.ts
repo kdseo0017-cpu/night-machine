@@ -1,9 +1,9 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, goods, heart as heartModel, hospital as hospitalModel, monster as monsterModel,
+  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, freezer, goods, heart as heartModel, hospital as hospitalModel, monster as monsterModel,
   mortar as mortarModel,
-  otter as otterModel, rack, SHELF, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, wall as wallModel, type Rig, type Words,
+  otter as otterModel, rack, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, wall as wallModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
 import { scheme } from '../scheme';
@@ -103,25 +103,42 @@ export const ochre = (rig: Rig): void => {
 };
 export const firingStep: KitThing = { height: STEP_H, model: step, say: nothing, made: ochre };
 
-export const materialRack: KitThing = {
-  height: 0.55,
-  model: rack,
-  shelves: Array.from({ length: 8 }, (_, i) => goods.rackSpot(i, SHELF)),
-  say: nothing,
+/** Stage 5 is a wreck, as with everything that can break. */
+const broken = (w: Words, stage: number): void => {
+  w.hurt = stage === 5 ? 1 : 0;
+};
+
+const LID_TOP = 0.51;
+const lid = (s: KitState, w: Words, { stage }: { stage: number }): void => {
+  w.open = s.open;
+  w.opened = s.opened;
+  w.joins = s.joins ?? undefined;
+  broken(w, stage);
+};
+export const materialRack: KitThing = { height: 0.52, top: LID_TOP, lidded: true, model: rack, painted: true, shelves: rack.shelves, say: lid };
+export const freezerRack: KitThing = {
+  height: 0.52,
+  top: LID_TOP,
+  lidded: true,
+  model: freezer,
+  painted: true,
+  shelves: freezer.shelves,
+  say(s, w, o) {
+    lid(s, w, o);
+    w.mode = s.off ? 'nopower' : 'work';
+    w.warm = s.warm;
+  },
+  air: freezer.air,
 };
 
 export const gearRack: KitThing = {
   height: 0.6,
+  top: 0.56,
   model: combatRack,
   painted: true,
   say(s, w) {
     w.uses = s.boxes;
   },
-};
-
-/** Stage 5 is a wreck, as with everything that can break. */
-const broken = (w: Words, stage: number): void => {
-  w.hurt = stage === 5 ? 1 : 0;
 };
 
 export const bed: KitThing = {

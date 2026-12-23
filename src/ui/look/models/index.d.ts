@@ -52,9 +52,14 @@ export const walkway: {
   pose(object: Rig, state: { x: number; z: number }): void;
 };
 export const step: Model;
-export const goods: Model & { KINDS: readonly string[]; shown(volume: number): number; rackSpot(i: number, base: number): Place; floorSpot(i: number, one?: boolean): Place };
-export const rack: Model;
-export const SHELF: number;
+export const goods: Model & { KINDS: readonly string[]; shown(volume: number): number; floorSpot(i: number, one?: boolean): Place };
+/** Smoke, as LookFx draws it. */
+export interface Air {
+  smoke(x: number, y: number, z: number, size: number, color: readonly [number, number, number], k: number, alpha: number, turn: number, seed: number, through: number): void;
+}
+/** `shelves` = where goods lie in it, the first ones are filled first. */
+export const rack: Model & { shelves: readonly Place[] };
+export const freezer: Model & { shelves: readonly Place[]; air(fx: Air, state: Words): void };
 export const combatRack: Model;
 export const drill: Model;
 export const smelter: Model;

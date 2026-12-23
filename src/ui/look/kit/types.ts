@@ -7,7 +7,7 @@
  */
 import type * as THREE from 'three';
 import type { Vec3 } from '../gl/geo';
-import type { Model, Rig, Words } from '../models';
+import type { Air, Model, Rig, Words } from '../models';
 
 /** What a body does. Otters and monsters share the list; each knows the part that is its own. */
 export type Motion =
@@ -38,9 +38,14 @@ export interface KitState {
   /** Devices: how full the tray is, 0-1, and of what. */
   tray: number;
   makes: string;
-  /** Doors: 0 = shut, 1 = open; 0 = unlocked, 1 = locked. */
+  /** Doors: 0 = shut, 1 = open; 0 = unlocked, 1 = locked. Racks have a lid that opens, too. */
   open: number;
   locked: number;
+  /** Racks: seconds since the lid began to lift, -1 = it is long shut; and on which sides, seen from the rack, another one stands. */
+  opened: number;
+  joins: { left: boolean; right: boolean; front: boolean; back: boolean } | null;
+  /** Freezers: how far they have thawed, 0-1. */
+  warm: number;
   /** Walls: two tiles in one block; no ground beside it; how bright its stone is. */
   long: boolean;
   inner: boolean;
@@ -90,14 +95,20 @@ export interface KitState {
 interface Kit {
   /** How high it stands over what it stands on: the mouse hits it up to there. */
   readonly height: number;
-  /** Where goods stand in it, from its middle: x, y, z, yaw. */
+  /** Where goods lie in it, from its middle: x, y, z, yaw. */
   readonly shelves?: readonly (readonly [number, number, number, number])[];
   /** Where the things it has made lie, from its middle, if the shape itself does not show them. */
   readonly tray?: Vec3;
   /** What an otter does that works at it. */
   readonly serve?: Motion;
+  /** A closed body: whoever walks over it walks on its top. */
+  readonly top?: number;
+  /** It has a lid (`KitState.open`): shut, what lies in it is not seen; open, one walks among the goods. */
+  readonly lidded?: boolean;
   /** Its shape is 2 wide and 1 deep. Where the rules have it 1 wide and 2 deep, it stands a quarter turned. */
   readonly wide?: boolean;
+  /** What rises from it once its lid has begun to lift: `words` = x, z, opened and warm. */
+  readonly air?: (fx: Air, words: Words) => void;
 }
 
 export interface KitShape extends Kit {
@@ -135,14 +146,15 @@ export type KitModule = KitShape | KitThing;
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.walked = s.speed = s.since = s.done = 0;
-  s.heat = s.slack = 0;
+  s.heat = s.slack = s.warm = 0;
+  s.opened = -1;
   s.shade = s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = 1;
   s.works = s.off = s.long = s.inner = s.used = s.geared = s.launcher = false;
   s.fired = s.struck = s.left = 1000;
   s.motion = s.before = 'idle';
   s.lamp = NaN;
   s.makes = '';
-  s.scarf = s.boxes = null;
+  s.scarf = s.boxes = s.joins = null;
   return s;
 }
 export const restState = (): KitState => rest({} as KitState);

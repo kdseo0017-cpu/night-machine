@@ -15,6 +15,7 @@ import type { GameEvent } from '../sim/types';
 import { Camera } from './camera';
 import { LeverScene } from './lamps';
 import type { Cues } from './painter';
+import { Lids } from './racks';
 import type { Grid } from './rays';
 import type { Session, Spot } from './session';
 import type { SoundName } from './sound';
@@ -193,6 +194,8 @@ export class Show {
   dt = 0;
   /** Ids of the devices that work right now. */
   working = new Set<number>();
+  /** How far the racks stand open, and which one the player has clicked. */
+  readonly lids = new Lids();
   private wokenBefore = new Set<number>();
   private lampsChanged = 0;
   /** Bullets on their way to someone who will live. */
@@ -214,6 +217,7 @@ export class Show {
     this.mounts.clear();
     this.otters.clear();
     this.wallHits.clear();
+    this.lids.settle();
     this.shells = [];
     this.bullets = [];
     this.ghosts = [];
@@ -352,6 +356,9 @@ export class Show {
         }
         case 'breach':
           this.say('say.breach', {}, true);
+          break;
+        case 'goods.moved':
+          this.lids.moved = true;
           break;
         case 'otter.struck': {
           this.otterView(e.otter).hurt = 1;
@@ -510,6 +517,7 @@ export class Show {
       this.play('fall', s, 1, (s.land - tick) / config.tickRate / Math.max(1, session.speed));
     }
     this.working = new Set(b.objects.filter((o) => objectDef(cfg, o).device && deviceStatus(board, o) === 'working').map((o) => o.id));
+    this.lids.update(board, real);
     this.scene.refresh(board, this.grid);
     this.scene.update(still ? 0 : real);
     this.leverSounds();

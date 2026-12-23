@@ -1,6 +1,6 @@
 // The goods. One bundle of each kind, about 0.4 tile wide; racks, floors and paws show one or more bundles.
 //   state: { kind, x, y, z, yaw, scale }: y = what it lies on. KINDS lists the names.
-//   shown(volume) -> how many bundles stand for a volume;  floorSpots(n), rackSpots(n) -> where they lie on a tile
+//   shown(volume) -> how many bundles stand for a volume;  floorSpot(i) -> where they lie on a tile
 import { Mesher, paint, tone, shardFaces, addFaces } from './geo.js';
 import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
@@ -112,7 +112,5 @@ export const shown = (volume) => (volume <= 0 ? 0 : Math.min(8, Math.ceil(volume
 const Q = [[-0.21, 0.19, 0.1], [0.21, 0.2, -0.15], [-0.2, -0.21, -0.1], [0.21, -0.2, 0.2]];
 /** Bundle i of a heap on the floor of a tile: [dx, y, dz, yaw]. */
 export const floorSpot = (i, one = false) => (one ? [0, 0, 0, 0.12] : [Q[i % 4][0], i < 4 ? 0 : 0.2, Q[i % 4][1], Q[i % 4][2] * 2 + (i > 3 ? 0.5 : 0)]);
-/** Bundle i (0..7) on a rack whose shelf lies at height base: two layers of four, tidy. */
-export const rackSpot = (i, base = 0.14) => [Q[i % 4][0] * 0.98, base + (i < 4 ? 0 : 0.2), Q[i % 4][1] * 0.98, 0];
 export const states = KINDS.map((kind) => ({ kind }));
 export const gap = 1.05;

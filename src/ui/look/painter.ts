@@ -241,7 +241,7 @@ export class LookPainter implements Painter {
     this.signs.update(board, show, signs, now, tick);
     // The heart is in the light map; what floats around it needs it as a lamp.
     rig.glowOnly(show.scene.heart.x + HEART_EYE, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
-    this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, aboard: this.world.aboard }, rig);
+    this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, aboard: this.world.aboard, airs: this.world.airs }, rig);
 
     this.renderer.info.reset();
     this.card.before();
