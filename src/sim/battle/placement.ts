@@ -203,20 +203,60 @@ export function cancelProblem(g: Board, j: Job): string | null {
   return j.layer === 'mount' || j.layer === 'deck' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
 }
 
-/** Would finishing this job shut an otter away from the rest of the inside? */
+/**
+ * The parts into which closing a job's tiles would take what hangs together now, each with whether something would be
+ * lost to whoever is in it: stores, crops, the generator, a bed, a machine or a rack. With one part nothing happens.
+ * `driving` = without the way over the ground; what is on the open part may then be out of reach until the machine stands,
+ * since a hole in the hull is worse on the road.
+ */
+function partsAfter(g: Board, j: Job, driving: boolean): { floor: Set<TileIndex>; loses: boolean }[] {
+  const { width } = g.d;
+  const tiles = jobTiles(g, j);
+  const box = walkBox(g, !driving);
+  const walk = (t: TileIndex): boolean => otterFloor(g, t, 'ordered') || (!driving && covers(box, t, width) && g.d.deck[t] !== 1 && g.d.ground[t] === 1);
+  if (!tiles.some(walk)) return [];
+  // What is moved leaves its old place free.
+  const moved = j.kind === 'move' && j.layer === 'object' ? g.b.objects.find((o) => o.id === j.from) : undefined;
+  const freed = moved ? footprint(objectDef(g.cfg, moved), moved.tile, moved.turned, width) : [];
+  const left = (t: TileIndex): boolean => (walk(t) || freed.includes(t)) && !tiles.includes(t);
+  const around = (of: readonly TileIndex[]): TileIndex[] => of.flatMap((t) => FOUR.map(([dx, dy]) => t + dy * width + dx));
+  const floors: Set<TileIndex>[] = [];
+  for (const t of around(tiles)) if (left(t) && !floors.some((x) => x.has(t))) floors.push(flood(width, [t], left));
+  if (floors.length < 2) return [];
+  const { cfg, b, d } = g;
+  // Each thing by the tiles from which it is within reach.
+  const things = [...Object.keys(b.stock), ...Object.keys(b.crops)].map(Number).filter((t) => d.deck[t] === 1).map((t) => [t]);
+  for (const o of b.objects) {
+    const def = objectDef(cfg, o);
+    if (def.hullFoot > 0 || !(def.bed || def.device || def.fuelStore || def.gearRack || def.rackVolume > 0)) continue;
+    const foot = footprint(def, o.tile, o.turned, width);
+    things.push([...foot, ...around(foot)]);
+  }
+  const near = things.filter((at) => !driving || at.some((t) => d.inside[t] === 1)).map((at) => floors.map((x) => at.some((t) => x.has(t))));
+  return floors.map((floor, i) => ({ floor, loses: near.some((x) => x.some(Boolean) && !x[i]) }));
+}
+
+/**
+ * Would finishing this job cut an otter off from the rest of the base, or shut it out? That holds for plans, for repairs
+ * and for wrecks that are raised, and for those who are down as well.
+ */
 export function shutsIn(g: Board, j: Job): boolean {
   if (!jobBlocks(g, j)) return false;
-  const tiles = jobTiles(g, j);
-  // With somebody outside, or on the open part while the machine stands, the way in over the ground counts as well.
-  const out = g.b.travel.phase === 'anchored' && g.b.otters.some((o) => !o.down && g.d.inside[o.y * g.d.width + o.x] !== 1);
-  const box = walkBox(g, out);
-  const walk = (t: TileIndex): boolean => otterFloor(g, t, 'ordered') || (out && covers(box, t, g.d.width) && g.d.deck[t] !== 1 && g.d.ground[t] === 1);
-  const floors = pieces(g, plannedLayout(g));
-  const main = [...(floors.find((x) => [...x].some((t) => g.d.inside[t] === 1)) ?? [])].filter(walk);
-  const now = flood(g.d.width, main, walk);
-  const then = flood(g.d.width, main, (t) => walk(t) && !tiles.includes(t));
-  // Whoever stands on the tiles themselves steps off them.
-  return g.b.otters.some((o) => !o.down && !tiles.includes(o.y * g.d.width + o.x) && now.has(o.y * g.d.width + o.x) && !then.has(o.y * g.d.width + o.x));
+  return ways(g).some((driving) => {
+    const parts = partsAfter(g, j, driving);
+    // Whoever stands on the tiles themselves steps off them, to where nothing is lost.
+    return parts.length > 0 && (parts.every((x) => x.loses) || parts.some((x) => x.loses && g.b.otters.some((o) => x.floor.has(o.y * g.d.width + o.x))));
+  });
+}
+
+/** Both kinds of ways count on the road: those over the deck now, and those over the ground later. */
+function ways(g: Board): boolean[] {
+  return g.b.travel.phase === 'anchored' ? [false] : [false, true];
+}
+
+/** Floor beside a job's tiles that would be cut off once it is finished. */
+export function cutOffBy(g: Board, j: Job): Set<TileIndex> {
+  return new Set(ways(g).flatMap((driving) => partsAfter(g, j, driving).flatMap((x) => (x.loses ? [...x.floor] : []))));
 }
 
 /** Why a turret cannot stand on this tile's wall. */

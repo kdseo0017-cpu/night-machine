@@ -438,6 +438,8 @@ export interface BattleMark {
   carried: number[];
   /** Tiles that plans are for. */
   planned: TileIndex[];
+  /** Tiles on which somebody builds or raises a wall. */
+  walling: TileIndex[];
   /** Pieces otters were still to take from each tile. */
   picked: Record<string, number>;
   /** Which joined modules are closed. */
@@ -471,6 +473,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     credit: b.era.dark ? b.era.credit : -1,
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
+    walling: b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish' && config.buildings[j.def]?.blocksMove === true && (base[String(j.tile)]?.wrecked ?? true)).map((j) => j.tile),
     picked: pickedFrom(b),
     offDuty: off.map((o) => o.id),
     resting: off.filter((o) => !atWork(o)).map((o) => o.id),
@@ -480,6 +483,34 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     lying: Object.fromEntries(b.otters.filter((o) => o.down).map((o) => [String(o.id), { x: o.x, y: o.y }])),
     buildings: JSON.stringify([Object.keys(base), Object.keys(mount), b.objects.map((o) => [o.id, o.tile, o.turned])]),
   };
+}
+
+/**
+ * No wall that is finished takes the way to the generator from an otter: over the deck, or while the machine stands over
+ * the ground, which counts as one place here.
+ */
+function checkWays(walling: readonly TileIndex[], world: World, config: GameConfig): string[] {
+  const b = world.state.battle as BattleState;
+  const { width, base } = world.state.map;
+  const cfg = config.battle;
+  const raised = walling.filter((t) => base[String(t)]?.wrecked === false && config.buildings[base[String(t)]?.def ?? '']?.blocksMove === true);
+  const heart = b.objects.find((o) => objectDef(cfg, o).fuelStore);
+  if (raised.length === 0 || !heart) return [];
+  const solid = new Set(b.objects.filter((o) => objectDef(cfg, o).blocksMove).flatMap((o) => footprint(objectDef(cfg, o), o.tile, o.turned, width)));
+  const beside = footprint(objectDef(cfg, heart), heart.tile, heart.turned, width).flatMap((t) => [t + 1, t - 1, t + width, t - width]);
+  const reach = (without: readonly TileIndex[]): ((o: Otter) => boolean) => {
+    const open = (t: TileIndex): boolean => {
+      const what = base[String(t)];
+      return onDeck(b, width, t) && !solid.has(t) && (without.includes(t) || !what || what.wrecked || what.door !== null);
+    };
+    let floor = flood(width, beside.filter(open), open);
+    const rim = b.travel.phase === 'anchored' ? [b.deck, ...b.joined].flatMap((m) => Array.from({ length: b.deck.size ** 2 }, (_, i) => (m.y + Math.floor(i / b.deck.size)) * width + m.x + (i % b.deck.size))).filter((t) => open(t) && [1, -1, width, -width].some((by) => !onDeck(b, width, t + by))) : [];
+    const out = rim.some((t) => floor.has(t));
+    if (out) floor = flood(width, [...floor, ...rim], open);
+    return (o) => (onDeck(b, width, o.y * width + o.x) ? floor.has(o.y * width + o.x) : out);
+  };
+  const [then, now] = [reach(raised), reach([])];
+  return b.otters.filter((o) => then(o) && !now(o)).map((o) => `otter ${o.id} is cut off by the wall raised at ${raised.join(', ')}`);
 }
 
 /** Damage of one strike on a wall: never more than the decided most a crowd can add. */
@@ -499,6 +530,7 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   if (!b) return [];
   const after = markBattle(b, world, config);
   const out = checkHeaps(before.loads, before.planned, before.picked, world, config);
+  out.push(...checkWays(before.walling, world, config));
   // One that is down moves only in the arms of another.
   for (const o of b.otters) {
     const lay = before.lying[String(o.id)];
