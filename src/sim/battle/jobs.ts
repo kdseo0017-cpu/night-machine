@@ -32,14 +32,15 @@ function addJob(g: Battle, j: NewJob): void {
   b.jobs.push(job);
 }
 
-/** An otter lets go of whatever it is doing: a job (what is done of it stays done), a device or a trip. It keeps what it carries. */
+/** An otter lets go of whatever it is doing: a job (what is done of it stays done), a device, a trip or a rock. It keeps what it carries. */
 export function leaveWork(g: Battle, o: Otter): void {
-  if (o.job < 0 && o.device < 0 && o.plot < 0 && !o.haul) return;
+  if (o.job < 0 && o.device < 0 && o.plot < 0 && !o.haul && !o.dig) return;
   const j = g.b.jobs.find((x) => x.id === o.job);
   if (j) j.otter = -1;
   o.job = -1;
   o.device = -1;
   o.plot = -1;
+  o.dig = null;
   o.since = -1;
   o.haul = null;
   o.post = -1;
@@ -377,8 +378,10 @@ function refund(g: Board, def: string, wrecked: boolean): Goods {
  * Otters on the tile itself step to the nearest free one.
  */
 function clear(g: Battle, j: Job): boolean {
-  if (!jobCloses(g, j)) return true;
   const tiles = jobTiles(g, j);
+  // Nobody outside is built over by a new module.
+  if (j.layer === 'deck') return !g.b.otters.some((o) => tiles.some((t) => touches(g, o, t)));
+  if (!jobCloses(g, j)) return true;
   if (g.b.monsters.some((m) => tiles.some((t) => touches(g, m, t))) || shutsIn(g, j)) return false;
   const inWay = g.b.otters.filter((o) => tiles.some((t) => touches(g, o, t)));
   const free = freeTiles(g, j.tile, tiles);

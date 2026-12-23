@@ -1,5 +1,5 @@
 /**
- * Devices and the power they share: drills, smelters, stoves, the collector, freezer racks and the engine; and the fuel
+ * Devices and the power they share: the rig, smelters, stoves, the collector, freezer racks and the engine; and the fuel
  * the engine burns. They run on the colony clock, so nothing is made or burnt while a fight has it stopped
  * (docs/design/power-research-craft-skills.md, 1 to 5).
  */
@@ -13,6 +13,7 @@ import { amountOf, atHand, available, change, fits, hauls, lay, objectAt, object
 import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
+import { footOf, onField } from './rig';
 import type { DeckObject, Otter } from './types';
 import { sidesOf } from './ways';
 
@@ -20,8 +21,7 @@ import { sidesOf } from './ways';
 export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'notMoving' | 'beingMoved' | 'noInput' | 'noRoom' | 'enough' | 'noOtter' | 'nobody' | 'noPower';
 
 /**
- * Volume of a kind that a device has made and nobody has fetched. Each kind has the tray to itself, so that ore without
- * a place in any rack does not keep the drill from digging shale.
+ * Volume of a kind that a device has made and nobody has fetched. Each kind has the tray to itself.
  */
 export function trayVolume(cfg: BattleConfig, device: DeviceDef, o: DeckObject, item = o.makes): number {
   return item === device.takes?.item ? 0 : amountOf(o.holds, item) * (cfg.items[item]?.volume ?? 0);
@@ -83,10 +83,19 @@ export function readiness(g: Board, o: DeckObject): DeviceStatus {
   const next = nextPiece(g, o);
   if (next.why === 'enough') return 'enough';
   if (device.outVolume > 0 && device.outVolume - trayVolume(g.cfg, device, o) < (g.cfg.items[o.makes]?.volume ?? 0)) return 'noRoom';
+  if (footLeft(g, o) < (g.cfg.items[o.makes]?.volume ?? 0)) return 'noRoom';
   // A dish is laid down at once, so there has to be a place for it somewhere.
   if (device.recipes && next.item && !fits(g, next.item, 1)) return 'noRoom';
   const input = inputOf(device, next.item);
   return next.why === 'noInput' || (input && amountOf(o.holds, input.item) < input.per) ? 'noInput' : 'working';
+}
+
+/** What hangs on the hull stops once so much lies at its foot: the volume still free there, what is in its tray counted. */
+function footLeft(g: Board, o: DeckObject): number {
+  const { hullFoot, device } = objectDef(g.cfg, o);
+  if (hullFoot === 0 || !device) return Number.POSITIVE_INFINITY;
+  const volume = g.cfg.items[o.makes]?.volume ?? 0;
+  return hullFoot - trayVolume(g.cfg, device, o) - footOf(g, o).reduce((sum, t) => sum + amountOf(g.b.stock[String(t)], o.makes) * volume, 0);
 }
 
 /** Can somebody sit down at it now? What it lacks he brings himself. */
@@ -101,8 +110,13 @@ export function lotReady(g: Board, o: DeckObject, item: string): boolean {
   const { device } = objectDef(g.cfg, o);
   if (!device) return true;
   // What somebody is on the way for does not count: else the next one picks up what is made meanwhile, piece by piece.
-  const free = available(g, { at: 'object', id: o.id }, item) * (g.cfg.items[item]?.volume ?? 0);
+  const free = inTray(g, o, item) * (g.cfg.items[item]?.volume ?? 0);
   return item !== o.makes || free >= g.cfg.goods.lotVolume || !runsOn(g, o);
+}
+
+/** Pieces in the tray that nobody has been promised. */
+function inTray(g: Board, o: DeckObject, item: string): number {
+  return objectDef(g.cfg, o).hullFoot > 0 ? amountOf(o.holds, item) : available(g, { at: 'object', id: o.id }, item);
 }
 
 /** Is a device at work, or its otter only away for a moment? */
@@ -175,6 +189,11 @@ export function homePower(g: Board, asking?: DeckObject): HomePower {
   for (const o of b.objects) {
     const { device } = objectDef(cfg, o);
     if (!device || device.draw <= 0) continue;
+    if (!device.crewed) {
+      // It never got up and sat down again: it is the last to go without.
+      if (readiness(g, o) === 'working') running.push({ id: o.id, draw: device.draw, since: -1 });
+      continue;
+    }
     const worker = b.otters.find((x) => x.device === o.id && atWork(g, x));
     if (o === asking && !worker) running.push({ id: o.id, draw: device.draw, since: Number.POSITIVE_INFINITY });
     else if (worker && readiness(g, o) === 'working') running.push({ id: o.id, draw: device.draw, since: worker.since });
@@ -213,13 +232,13 @@ export function homeLine(g: Board): { share: number; draw: number; warm: boolean
  */
 function putOut(g: Battle, o: DeckObject, device: DeviceDef): void {
   if (device.outVolume === 0 || !device.makes.some((item) => amountOf(o.holds, item) > 0)) return;
-  const sides = besideOf(g, o);
+  const sides = objectDef(g.cfg, o).hullFoot > 0 ? footOf(g, o) : besideOf(g, o);
   // One that has let go in the last tick may take the same place again without leaving it (docs/design/work-goods-building.md, 2.8).
   if (device.crewed && !crewOf(g, o) && g.b.otters.some((x) => x.lookAt === g.tick - 1 && x.device < 0 && !x.down && x.cost === 0 && sides.includes(at(g, x)))) return;
   let floor: TileIndex[] | null = null;
   for (const item of device.makes) {
     // What somebody is on the way to fetch out of the tray stays there.
-    let left = available(g, { at: 'object', id: o.id }, item);
+    let left = inTray(g, o, item);
     if (left < 1 || !lotReady(g, o, item)) continue;
     const volume = g.cfg.items[item]?.volume ?? 1;
     const lot = Math.floor(g.cfg.goods.lotVolume / volume);
@@ -254,12 +273,17 @@ export function runDevices(g: Battle): void {
       power ??= homePower(g);
       if (!power.powered.has(o.id)) continue;
     }
-    const speed = (worker ? workSpeed(g, worker) : 1) * roomFactor(g, o) * (device.draw > 0 ? (power?.share ?? 1) : 1);
+    const speed = (worker ? workSpeed(g, worker) : 1) * roomFactor(g, o) * groundFactor(g, device) * (device.draw > 0 ? (power?.share ?? 1) : 1);
     o.progress += Math.round(1000 * speed);
     if (o.progress < pieceTicks(g, device, o.makes) * 1000) continue;
     o.progress = 0;
     finishPiece(g, o, device, worker);
   }
+}
+
+/** A field of shale under the hull makes the rig faster. */
+function groundFactor(g: Board, device: DeviceDef): number {
+  return device.fieldPace !== 1 && onField(g) ? device.fieldPace : 1;
 }
 
 /** Work in a room made for it is faster. */
@@ -288,6 +312,11 @@ function finishPiece(g: Battle, o: DeckObject, device: DeviceDef, worker: Otter 
     if (worker.errand?.at === 'object' && worker.errand.id === o.id) worker.errand = null;
     worker.lookAt = g.tick;
   } else change(o.holds, o.makes, 1);
+}
+
+/** Pieces a device without recipes makes in a game hour where the machine stands now, at full power. */
+export function paceHere(g: Board, device: DeviceDef, makes: string): number {
+  return device.perHour * (device.pace[makes] ?? 1) * groundFactor(g, device);
 }
 
 /** Ticks one piece takes at full power and speed 1. */
@@ -320,7 +349,7 @@ export function hasFuel(g: Board): boolean {
 }
 
 export interface FuelReading {
-  /** Hours the machine can run on what is in the generator, and on everything else aboard but in the trays of machines. */
+  /** Hours the machine can run on what is in the generator, and on everything else aboard. */
   store: number;
   elsewhere: number;
 }
@@ -330,7 +359,7 @@ export function readFuel(g: Board): FuelReading {
   const held = amountOf(heartOf(g)?.holds, fuel.item);
   const burning = g.b.fuel.burnt > 0 ? Math.max(0, 1 - g.b.fuel.burnt / fuelTicks(g)) : 0;
   const rate = fuelRate(g);
-  // What a drill has dug and nobody has fetched yet counts too: otters fill up from there as well.
+  // What lies at the foot of the rig counts too, and what is in its tray, which comes out when it stops.
   return { store: (held + burning) / rate, elsewhere: (total(g.b, fuel.item) - held) / rate };
 }
 

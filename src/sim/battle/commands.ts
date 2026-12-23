@@ -9,6 +9,7 @@ import { orderErrand } from './errands';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
 import { interrupt, outfitFor, putDownLoad } from './otters';
+import { markDig } from './outside';
 import { columnOf } from './work';
 import { route } from './ways';
 import { cancelProblem, cropProblem, otterFloor } from './placement';
@@ -50,6 +51,7 @@ type BattleCommand = Extract<
   | 'otter.do'
   | 'otter.help'
   | 'crop.mark'
+  | 'dig.mark'
   | 'crop.clear'
   | 'crop.limit'
   | 'module.place'
@@ -165,7 +167,7 @@ function setRacks(g: Battle, tile: number, item: string, on: boolean): CommandRe
   if (!inBounds(g.map, tile) || !rackAt(g, tile)) return no('noRack');
   const items = Object.keys(g.cfg.items);
   if (!items.includes(item)) return no('unknownItem');
-  for (const o of rackGroup(g, tile)) o.accepts = items.filter((i) => (i === item ? on : o.accepts.includes(i)));
+  for (const o of rackGroup(g, tile, true)) o.accepts = items.filter((i) => (i === item ? on : o.accepts.includes(i)));
   recheckHauls(g);
   return OK;
 }
@@ -363,6 +365,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
         }),
   'crop.mark': (ctx, cmd) => 
     !tilesOk(cmd.tiles) || typeof cmd.def !== 'string' || (cmd.more !== undefined && typeof cmd.more !== 'boolean') ? BAD : inBattle(ctx, (g) => markCrops(g, cmd.tiles, cmd.def, cmd.more === true)),
+  'dig.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => markDig(g, cmd.tiles, cmd.on))),
   'crop.clear': (ctx, cmd) => (!tilesOk(cmd.tiles) ? BAD : inBattle(ctx, (g) => clearCrops(g, cmd.tiles))),
   'crop.limit': (ctx, cmd) => (!isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.amount))),
   'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => placeModule(g, cmd.tile))),

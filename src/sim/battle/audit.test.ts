@@ -6,7 +6,7 @@ import { openHoles } from './breach';
 import { homeLine, deviceStatus, readFuel } from './devices';
 import { skyAt } from './calendar';
 import { fuelPlan } from './era';
-import { bench, CORNERS, disarm, fell, free, give, objectOf, putBuilding, setAll, setHour, stageRaid, type Bench } from './testHelpers';
+import { bench, CORNERS, disarm, fell, free, give, objectOf, putBuilding, setAll, setHour, stageRaid, type Bench, MILL } from './testHelpers';
 import type { Monster, Otter } from './types';
 
 const B = battleConfig.battle;
@@ -189,43 +189,43 @@ describe('what the machine says', () => {
     const t = bench(1, LIGHT);
     setAll(t, { hunger: 90, rest: 90 });
     only(t, {});
-    only(t, { mining: 'normal' }, t.b.otters.slice(0, 1));
-    const drill = objectOf(t, 'drill');
+    only(t, { research: 'normal' }, t.b.otters.slice(0, 1));
+    const mill = objectOf(t, 'mill');
     put(t, t.b.otters[0]!, 1, 6);
     const dry = bench(1, { ...LIGHT, power: { ...B.power, output: 1 } });
     setAll(dry, { hunger: 90, rest: 90 });
-    only(dry, { mining: 'normal' });
+    only(dry, { research: 'normal' });
     for (const o of dry.b.otters) put(dry, o, 1, 6);
-    expect(deviceStatus(board(dry), objectOf(dry, 'drill'))).toBe('noOtter');
-    expect(deviceStatus(board(t), drill)).toBe('noOtter');
+    expect(deviceStatus(board(dry), objectOf(dry, 'mill'))).toBe('noOtter');
+    expect(deviceStatus(board(t), mill)).toBe('noOtter');
     // The home power line tells of the power that is missing, and only of that.
-    const { draw } = B.objects.drill!.device!;
+    const { draw } = MILL.device!;
     expect(homeLine(board(dry))).toMatchObject({ draw, share: 1 / draw });
     expect(homeLine(board(t))).toMatchObject({ draw: 0, share: 1 });
     // One that has nothing to do, or that the player switched off, lacks no power.
-    dry.step({ type: 'device.power', object: objectOf(dry, 'drill').id, on: false });
+    dry.step({ type: 'device.power', object: objectOf(dry, 'mill').id, on: false });
     expect(homeLine(board(dry)).share).toBe(1);
   });
 
-  it('counts all fuel aboard, also what lies in the tray of a drill, and the plan for the dark with it', () => {
+  it('counts all fuel aboard, also what lies in the tray of a mill, and the plan for the dark with it', () => {
     const t = bench(1);
     const have = () => fuelPlan(board(t), skyAt(t.config, 0)).have;
     const [before, planned] = [readFuel(board(t)), have()];
-    give(t, { object: objectOf(t, 'drill').id }, B.fuel.item, 20);
+    give(t, { object: objectOf(t, 'mill').id }, B.fuel.item, 20);
     give(t, { tile: t.at(6, 6) }, B.fuel.item, 20);
     expect(readFuel(board(t))).toEqual({ store: before.store, elsewhere: expect.closeTo(before.elsewhere + 40 / B.fuel.perHour) });
     expect(have()).toBeCloseTo(planned + 40 / B.fuel.perHour);
   });
 
-  it('while driving, otters fill the generator from the tray of a drill, to the last piece', () => {
+  it('while driving, otters fill the generator from the tray of a mill, to the last piece', () => {
     const urgent = Math.ceil(B.fuel.urgentHours * B.fuel.perHour);
     const t = bench(1, withStart({ fuel: urgent, goods: {} }));
     setAll(t, { hunger: 90, rest: 90 });
-    const drill = objectOf(t, 'drill');
-    give(t, { object: drill.id }, B.fuel.item, 40);
+    const mill = objectOf(t, 'mill');
+    give(t, { object: mill.id }, B.fuel.item, 40);
     t.step({ type: 'travel.set', moving: true });
     t.until(() => t.b.travel.phase === 'moving', t.seconds(B.travel.foldSeconds + 1));
-    t.until(() => !drill.holds[B.fuel.item], t.seconds(40));
+    t.until(() => !mill.holds[B.fuel.item], t.seconds(40));
     expect(readFuel(board(t)).store).toBeGreaterThan(urgent / B.fuel.perHour);
   });
 });

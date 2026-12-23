@@ -6,12 +6,12 @@
  * `indexMonsters` rebuilds the monster tables and runs at the start of every tick. The flow fields are
  * recomputed at the start of a tick only (src/sim/battle/monsters.ts), so a loaded game walks the same way.
  */
-import type { BattleConfig, DeckObjectDef, GameConfig } from '../../config';
+import type { BattleConfig, DeckObjectDef, GameConfig, TerrainDef } from '../../config';
 import { blocksSight } from '../map/tiles';
 import type { MapState, TileIndex } from '../map/types';
 import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
-import { eachRock } from './terrain';
+import { eachFieldTile, eachStanding } from './terrain';
 import type { BattleState, DeckObject, Joined, Monster } from './types';
 
 /** A tile outside from which an outer wall can be struck, with the tiles of the crowd behind the striker. */
@@ -55,8 +55,10 @@ export interface BattleDerived {
   inWalk: Uint8Array;
   /** 1 = an intact wall or closed door. */
   breakable: Uint8Array;
-  /** 1 = a rock stands here, as the ground lies now. */
-  rock: Uint8Array;
+  /** What stands on the ground outside as it lies now: 0 = nothing, else 1 + the place of its kind in `BattleConfig.terrain` (`landAt`). */
+  land: Uint8Array;
+  /** 1 = a field of shale, under the machine too. */
+  field: Uint8Array;
   /** 1 = blocks sight. */
   sight: Uint8Array;
   /** Id of the object covering a tile, or -1. */
@@ -191,7 +193,8 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     ground: new Uint8Array(n),
     inWalk: new Uint8Array(n),
     breakable: new Uint8Array(n),
-    rock: new Uint8Array(n),
+    land: new Uint8Array(n),
+    field: new Uint8Array(n),
     sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
     objects: new Map(),
@@ -229,7 +232,7 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
       for (let x = m.x; x < m.x + b.deck.size; x++) {
         const t = y * width + x;
         d.deck[t] = 1;
-        d.rock[t] = 0;
+        d.land[t] = 0;
         d.inside[t] = m.closed ? 1 : 0;
         if (m.closed) d.outWalk[t] = 0;
         d.outer[t] = onRim(b, closed, width, t) ? 1 : 0;
@@ -375,13 +378,20 @@ function push<K, V>(into: Map<K, V[]>, key: K, value: V): void {
   else into.set(key, [value]);
 }
 
-/** Lays out the rocks around the machine as the ground lies now. Call it whenever the ground has moved on. */
+/** What stands on a tile outside, or undefined. */
+export function landAt(d: BattleDerived, config: BattleConfig, tile: TileIndex): TerrainDef | undefined {
+  const kind = d.land[tile] ?? 0;
+  return kind > 0 ? Object.values(config.terrain)[kind - 1] : undefined;
+}
+
+/** Lays out the ground around the machine as it lies now. Call it whenever it has moved on or a tile was dug out. */
 export function layGround(d: BattleDerived, b: BattleState, config: GameConfig): void {
-  const { width, height, outWalk, ground, sight, rock } = d;
-  const def = config.battle.terrain[config.battle.rocks.def];
-  for (let t = 0; t < rock.length; t++) {
-    if (rock[t] !== 1) continue;
-    rock[t] = 0;
+  const { width, height, outWalk, ground, sight, land } = d;
+  const { terrain } = config.battle;
+  const kinds = Object.keys(terrain);
+  for (let t = 0; t < land.length; t++) {
+    if (land[t] === 0) continue;
+    land[t] = 0;
     if (d.deck[t] !== 1) sight[t] = 0;
   }
   for (let y = 0; y < height; y++) {
@@ -393,14 +403,17 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
       ground[t] = open;
     }
   }
-  eachRock(config.battle, d.seed, b, width, height, (x, y) => {
-    const t = y * width + x;
-    rock[t] = 1;
-    if (def?.blocksMove) {
+  eachStanding(config.battle, d.seed, b, width, height, (t, id) => {
+    land[t] = 1 + kinds.indexOf(id);
+    if (terrain[id]?.blocksMove) {
       outWalk[t] = 0;
       ground[t] = 0;
     }
-    if (def?.blocksSight) sight[t] = 1;
+    if (terrain[id]?.blocksSight) sight[t] = 1;
+  });
+  d.field.fill(0);
+  eachFieldTile(config.battle, d.seed, b, width, height, (t) => {
+    d.field[t] = 1;
   });
   d.outStale = true;
   d.inStale = true;

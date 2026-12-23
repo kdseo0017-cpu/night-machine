@@ -7,18 +7,18 @@ import { readBattle } from './battle';
 import { deviceStatus, homePower, readFuel } from './devices';
 import { lacking, rackGroup, volumeOf } from './goods';
 import { jobWaits } from './jobs';
-import { CORNERS, NO_RACKS, setAll, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench } from './testHelpers';
+import { CORNERS, NO_RACKS, setAll, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench, MILL } from './testHelpers';
 import { placeTiles } from './ways';
 
 const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
-const drillDef = B.objects.drill!.device!;
+const millDef = MILL.device!;
 const smelterDef = B.objects.smelter!.device!;
 
 const objectOf = (t: Bench, def: string) => t.b.objects.find((o) => o.def === def)!;
 const board = (t: Bench) => readBattle(t.sim, t.world)!;
 const statusOf = (t: Bench, id: number) => deviceStatus(board(t), t.b.objects.find((o) => o.id === id)!);
-const racks = (t: Bench) => t.b.objects.filter((o) => B.objects[o.def]!.rackVolume > 0);
+const racks = (t: Bench) => t.b.objects.filter((o) => t.config.battle.objects[o.def]!.rackVolume > 0);
 /** No dark era in the way. */
 const LIGHT: Partial<BattleConfig> = { era: { ...B.era, on: false } };
 
@@ -27,46 +27,46 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect([B.time.hourSeconds, B.time.wake, B.time.workFrom, B.time.workTo, B.time.bed]).toEqual([30, 6, 7, 19, 22]);
     expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, preservedMeal: 5 });
     expect([B.objects.materialRack!.rackVolume, B.goods.floorVolume, B.goods.carryVolume]).toEqual([100, 25, 75]);
-    expect([drillDef.perHour, smelterDef.perHour]).toEqual([15, 5]);
-    expect([drillDef.draw, smelterDef.draw, B.travel.engineDraw, B.power.output]).toEqual([150, 100, 300, 500]);
+    expect([millDef.perHour, smelterDef.perHour]).toEqual([15, 5]);
+    expect([millDef.draw, smelterDef.draw, B.travel.engineDraw, B.power.output]).toEqual([150, 100, 300, 500]);
     expect([B.fuel.capacity, B.fuel.perHour, B.fuel.refillBelow, B.fuel.urgentHours]).toEqual([300, 10, 0.5, 5]);
     expect([B.structures.wall!.cost, B.structures.turret!.cost, B.structures.mortar!.cost]).toEqual([{ stone: 10 }, { steel: 20 }, { steel: 58 }]);
-    expect([B.objects.smelter!.cost, B.objects.materialRack!.cost, B.objects.drill!.cost]).toEqual([{ steel: 30 }, { steel: 5 }, { steel: 40 }]);
-    expect([B.objects.drill!.w, B.objects.drill!.h]).toEqual([1, 1]);
+    expect([B.objects.smelter!.cost, B.objects.materialRack!.cost, MILL.cost]).toEqual([{ steel: 30 }, { steel: 5 }, { steel: 40 }]);
+    expect([MILL.w, MILL.h]).toEqual([1, 1]);
   });
 });
 
 describe('devices', () => {
-  it('an otter at the drill digs what the player chose, at the decided pace', () => {
+  it('an otter at the mill digs what the player chose, at the decided pace', () => {
     const t = bench(1, LIGHT);
-    const drill = objectOf(t, 'drill');
-    t.step({ type: 'device.make', object: drill.id, item: 'ore' });
-    t.until(() => drill.progress > 0, t.seconds(20));
+    const mill = objectOf(t, 'mill');
+    t.step({ type: 'device.make', object: mill.id, item: 'ore' });
+    t.until(() => mill.progress > 0, t.seconds(20));
     const from = have(t, 'ore');
     t.run(HOUR);
-    expect(have(t, 'ore') - from).toBeGreaterThanOrEqual(drillDef.perHour - 1);
-    expect(have(t, 'ore') - from).toBeLessThanOrEqual(drillDef.perHour);
+    expect(have(t, 'ore') - from).toBeGreaterThanOrEqual(millDef.perHour - 1);
+    expect(have(t, 'ore') - from).toBeLessThanOrEqual(millDef.perHour);
     expect(t.b.dug).toEqual({ ore: have(t, 'ore') });
-    expect(statusOf(t, drill.id)).toBe('working');
+    expect(statusOf(t, mill.id)).toBe('working');
   });
 
   it('says why it stands still', () => {
     const t = bench(1, LIGHT);
-    const drill = objectOf(t, 'drill');
+    const mill = objectOf(t, 'mill');
     const collector = objectOf(t, 'collector');
     const smelter = putObject(t, 'smelter', 6, 2);
     t.step();
-    expect(statusOf(t, drill.id)).toBe('noOtter');
+    expect(statusOf(t, mill.id)).toBe('noOtter');
     expect(statusOf(t, collector.id)).toBe('notMoving');
     expect(statusOf(t, smelter)).toBe('noInput');
     for (const r of racks(t)) r.accepts = [];
     // The floor beside it is full as well.
     for (const x of [5, 6, 7]) for (const y of [3, 4, 5, 6]) if (t.b.objects.every((o) => o.tile !== t.at(x, y))) give(t, { tile: t.at(x, y) }, 'shale', B.goods.floorVolume);
-    give(t, { object: drill.id }, 'shale', drillDef.outVolume);
+    give(t, { object: mill.id }, 'shale', millDef.outVolume);
     t.step();
-    expect(statusOf(t, drill.id)).toBe('noRoom');
+    expect(statusOf(t, mill.id)).toBe('noRoom');
     t.step({ type: 'travel.set', moving: true });
-    expect(statusOf(t, drill.id)).toBe('notAnchored');
+    expect(statusOf(t, mill.id)).toBe('notAnchored');
     t.until(() => t.b.travel.phase === 'moving', t.seconds(6));
     expect(statusOf(t, collector.id)).toBe('working');
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
@@ -126,64 +126,64 @@ describe('devices', () => {
   });
 
   it('share what the engine leaves: short power slows all of them alike', () => {
-    const t = bench(1, { ...LIGHT, power: { ...B.power, output: drillDef.draw } });
-    const drill = objectOf(t, 'drill');
-    const second = putObject(t, 'drill', 1, 5);
+    const t = bench(1, { ...LIGHT, power: { ...B.power, output: millDef.draw } });
+    const mill = objectOf(t, 'mill');
+    const second = putObject(t, 'mill', 1, 5);
     t.step();
     t.until(() => t.b.otters.filter((o) => o.device >= 0 && o.cost === 0).length === 2, t.seconds(30));
     t.run(3);
-    expect(homePower(board(t))).toMatchObject({ engine: 0, demand: 2 * drillDef.draw, share: 0.5 });
+    expect(homePower(board(t))).toMatchObject({ engine: 0, demand: 2 * millDef.draw, share: 0.5 });
     const from = have(t, 'shale');
     t.run(HOUR);
-    expect(have(t, 'shale') - from).toBeGreaterThanOrEqual(drillDef.perHour - 2);
-    expect(have(t, 'shale') - from).toBeLessThanOrEqual(drillDef.perHour);
-    expect([statusOf(t, drill.id), statusOf(t, second)]).toEqual(['working', 'working']);
+    expect(have(t, 'shale') - from).toBeGreaterThanOrEqual(millDef.perHour - 2);
+    expect(have(t, 'shale') - from).toBeLessThanOrEqual(millDef.perHour);
+    expect([statusOf(t, mill.id), statusOf(t, second)]).toEqual(['working', 'working']);
   });
 
-  it('an otter leaves the drill after its stint, and what it dug is carried away', () => {
+  it('an otter leaves the mill after its stint, and what it dug is carried away', () => {
     const t = bench(1, { ...LIGHT, otter: { ...B.otter, stintHours: 0.5 } });
-    const drill = objectOf(t, 'drill');
-    t.until(() => t.b.otters.some((o) => o.device === drill.id && o.cost === 0), t.seconds(20));
-    const events = t.until(() => !t.b.otters.some((o) => o.device === drill.id), HOUR);
+    const mill = objectOf(t, 'mill');
+    t.until(() => t.b.otters.some((o) => o.device === mill.id && o.cost === 0), t.seconds(20));
+    const events = t.until(() => !t.b.otters.some((o) => o.device === mill.id), HOUR);
     const made = eventsOf(events, 'device.made').length;
     expect(made).toBeGreaterThan(0);
     expect(made).toBeLessThan(B.goods.lotVolume);
-    // It chooses again; the drill is still the best for it, so somebody sits there in a moment, and a lot is fetched.
-    t.until(() => t.b.otters.some((o) => o.device === drill.id), t.seconds(1));
+    // It chooses again; the mill is still the best for it, so somebody sits there in a moment, and a lot is fetched.
+    t.until(() => t.b.otters.some((o) => o.device === mill.id), t.seconds(1));
     const later = t.run(3 * HOUR);
     expect(eventsOf(later, 'goods.moved').find((e) => !e.put && e.item === 'shale')!.amount).toBeGreaterThanOrEqual(B.goods.lotVolume);
   });
 
   it('digs what the player chose and nothing else: ore, shale, or stone twice as fast', () => {
-    const { makes } = drillDef;
+    const { makes } = millDef;
     expect(makes).toEqual(['shale', 'ore', 'stone']);
     const dug = makes.map((item) => {
       const t = bench(1, LIGHT);
       setAll(t, { hunger: 90, rest: 90 });
-      const drill = objectOf(t, 'drill');
-      if (drill.makes !== item) t.step({ type: 'device.make', object: drill.id, item });
-      t.until(() => t.b.otters.some((o) => o.device === drill.id && o.cost === 0), t.seconds(20));
+      const mill = objectOf(t, 'mill');
+      if (mill.makes !== item) t.step({ type: 'device.make', object: mill.id, item });
+      t.until(() => t.b.otters.some((o) => o.device === mill.id && o.cost === 0), t.seconds(20));
       const before = { ...t.b.dug };
-      const kinds = new Set(eventsOf(t.run(HOUR), 'device.made').filter((e) => e.object === drill.id).map((e) => e.item));
+      const kinds = new Set(eventsOf(t.run(HOUR), 'device.made').filter((e) => e.object === mill.id).map((e) => e.item));
       expect([...kinds]).toEqual([item]);
       return (t.b.dug[item] ?? 0) - (before[item] ?? 0);
     });
     makes.forEach((item, i) => {
-      const most = drillDef.perHour * (drillDef.pace[item] ?? 1);
+      const most = millDef.perHour * (millDef.pace[item] ?? 1);
       expect(dug[i]).toBeLessThanOrEqual(most + 1);
       expect(dug[i]).toBeGreaterThanOrEqual(most - 2);
     });
-    expect(drillDef.pace).toEqual({ stone: 2 });
+    expect(millDef.pace).toEqual({ stone: 2 });
   });
 
   it('hands out what it makes in lots while it runs, never piece by piece', () => {
     const t = bench(1, LIGHT);
-    const drill = objectOf(t, 'drill');
+    const mill = objectOf(t, 'mill');
     const events = t.run(6 * HOUR);
     const from = eventsOf(events, 'goods.moved').filter((e) => !e.put && e.item === 'shale');
     expect(from.length).toBeGreaterThan(1);
-    for (const e of from) expect(e.amount).toBeGreaterThanOrEqual(Math.min(B.goods.lotVolume, B.otter.stintHours * drillDef.perHour) - 1);
-    expect(statusOf(t, drill.id)).not.toBe('noRoom');
+    for (const e of from) expect(e.amount).toBeGreaterThanOrEqual(Math.min(B.goods.lotVolume, B.otter.stintHours * millDef.perHour) - 1);
+    expect(statusOf(t, mill.id)).not.toBe('noRoom');
   });
 
   it('the collector stops at the stock limit for stone, which the player can change', () => {
@@ -195,7 +195,7 @@ describe('devices', () => {
     t.until(() => statusOf(t, collector.id) === 'enough', HOUR);
     t.run(HOUR);
     expect(have(t, 'stone')).toBe(collector.limit);
-    expect(t.reason({ type: 'device.limit', object: objectOf(t, 'drill').id, amount: 5 })).toBe('noObject');
+    expect(t.reason({ type: 'device.limit', object: objectOf(t, 'mill').id, amount: 5 })).toBe('noObject');
   });
 
   it('the engine is served first', () => {
@@ -346,10 +346,10 @@ describe('goods', () => {
   it('go to a plan they are enough for, not to a big one that has to wait anyway', () => {
     const { steel = 0 } = B.start.goods;
     // A price that the start cannot pay.
-    const drill = 2 * steel;
-    const t = bench(1, { ...LIGHT, objects: { ...B.objects, drill: { ...B.objects.drill!, cost: { steel: drill } } } });
-    // The drill stands nearer to the racks and is ordered first.
-    t.step({ type: 'build.place', def: 'drill', tile: t.at(6, 2), turned: false }, { type: 'build.place', def: 'turret', tile: t.at(0, 4), turned: false });
+    const mill = 2 * steel;
+    const t = bench(1, { ...LIGHT, objects: { ...B.objects, mill: { ...MILL, cost: { steel: mill } } } });
+    // The mill stands nearer to the racks and is ordered first.
+    t.step({ type: 'build.place', def: 'mill', tile: t.at(6, 2), turned: false }, { type: 'build.place', def: 'turret', tile: t.at(0, 4), turned: false });
     const plan = t.b.jobs[0]!;
     const events = t.until(() => t.world.state.map.mount[String(t.at(0, 4))] !== undefined, t.seconds(40));
     expect(eventsOf(events, 'job.done')).toHaveLength(1);
@@ -493,7 +493,7 @@ describe('building and repair', () => {
     const t = bench(1, { ...LIGHT, start: { ...CORNERS, fuel: 100, goods: { shale: 100, steel: 60, stone: 60 }, otters: CORNERS.otters.slice(0, 1) } });
     t.b.damage[String(t.at(4, 0))] = 20;
     const { id: otter } = t.b.otters[0]!;
-    t.step({ type: 'otter.mark', otter, column: 'mining', mark: 'never' }, { type: 'build.place', def: 'turret', tile: t.at(0, 4), turned: false });
+    t.step({ type: 'otter.mark', otter, column: 'research', mark: 'never' }, { type: 'build.place', def: 'turret', tile: t.at(0, 4), turned: false });
     const events = t.until(() => t.b.otters[0]!.haul?.item === 'shale', t.seconds(60));
     expect(eventsOf(events, 'job.done').map((e) => e.kind)).toEqual(['repair', 'build']);
   });
@@ -529,7 +529,7 @@ describe("the otters' day", () => {
     // Everybody in a bed of its own.
     const beds = t.b.otters.map((o) => board(t).d.objectOn[t.world.state.map.width * o.y + o.x]);
     expect(new Set(beds).size).toBe(t.b.otters.length);
-    for (const id of beds) expect(B.objects[t.b.objects.find((o) => o.id === id)!.def]!.bed).toBe(true);
+    for (const id of beds) expect(t.config.battle.objects[t.b.objects.find((o) => o.id === id)!.def]!.bed).toBe(true);
     t.run((24 - B.time.bed + B.time.wake) * HOUR);
     expect(t.b.otters.some((o) => o.asleep)).toBe(false);
     expect(t.b.dug).toEqual(dug);

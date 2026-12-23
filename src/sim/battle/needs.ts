@@ -11,6 +11,7 @@ import { objectDef, roomAt } from './derive';
 import { leaveMeal } from './goods';
 import { leaveWork } from './jobs';
 import { putDownLoad } from './otters';
+import { isOutside, layLoad } from './outside';
 import type { Otter } from './types';
 
 const EDGE = 1e-9;
@@ -57,7 +58,7 @@ export function effortOf(g: Board, o: Otter): Effort {
   if (o.carry) return 'heavy';
   if (o.cost > 0) return 'light';
   if (o.care) return 'light';
-  if (o.job >= 0 || o.plot >= 0) return 'heavy';
+  if (o.job >= 0 || o.plot >= 0 || o.dig) return 'heavy';
   const device = g.d.objects.get(o.device);
   if (device) return objectDef(g.cfg, device).device?.heavy ? 'heavy' : 'light';
   return 'rest';
@@ -148,6 +149,8 @@ export function wake(g: Battle, o: Otter, cut: boolean): void {
 export function goDown(g: Battle, o: Otter): void {
   const cause = o.malnutrition >= 1 ? 'starved' : o.hp <= 0 ? 'hurt' : 'collapsed';
   leaveWork(g, o);
+  // Outside its load falls where it lies.
+  if (isOutside(g, o)) layLoad(g, o);
   putDownLoad(g, o);
   o.errand = null;
   if (o.care) endCare(g, o);
@@ -219,7 +222,7 @@ function tell(g: Battle, o: Otter, about: 'mood' | 'overwork' | 'hungry' | 'tire
 /** Is it up and at leisure: nothing to do but eat? */
 function rests(g: Battle, o: Otter): boolean {
   if (o.down || o.asleep || o.activity === 'cure' || o.outfit !== 'work' || o.armed || g.b.raid || onVigil(g.config, g.b, g.ctx.world.clock)) return false;
-  return o.job < 0 && o.device < 0 && o.plot < 0 && !o.haul && !o.carry && !o.care && !o.errand;
+  return o.job < 0 && o.device < 0 && o.plot < 0 && !o.dig && !o.haul && !o.carry && !o.care && !o.errand && !isOutside(g, o);
 }
 
 /** One tick of the colony clock for every gauge. Every check uses the values from the start of the tick. */

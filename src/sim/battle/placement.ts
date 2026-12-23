@@ -8,6 +8,7 @@ import type { Board } from './battle';
 import { allEyes } from './guns';
 import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, objectDef, outerNeighbours, seen } from './derive';
 import type { DeckObject, Goods, Job, Otter } from './types';
+import { covers, walkBox } from './ways';
 
 function own<T>(table: Record<string, T>, id: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(table, id) ? table[id] : undefined;
@@ -42,13 +43,13 @@ export function modulePrice(g: Board, tile: TileIndex = (g.b.deck.y - g.b.deck.s
   return out;
 }
 
-/** Does a rock stand where a module would be, or too near to it? */
+/** Does a rock or a vein stand where a module would be, or too near to it? */
 export function rockNear({ b, d, cfg }: Board, tile: TileIndex): boolean {
-  const { clearance } = cfg.rocks;
+  const { clearance } = cfg.land;
   const x = tile % d.width;
   const y = Math.floor(tile / d.width);
   for (let ty = Math.max(0, y - clearance); ty < Math.min(d.height, y + b.deck.size + clearance); ty++) {
-    for (let tx = Math.max(0, x - clearance); tx < Math.min(d.width, x + b.deck.size + clearance); tx++) if (d.rock[ty * d.width + tx] === 1) return true;
+    for (let tx = Math.max(0, x - clearance); tx < Math.min(d.width, x + b.deck.size + clearance); tx++) if (d.land[ty * d.width + tx] !== 0) return true;
   }
   return false;
 }
@@ -169,7 +170,7 @@ function layoutProblem(g: Board, layout: Layout): string | null {
   for (const o of layout.objects) {
     const def = objectDef(cfg, o);
     if (def.gearRack && !swapSpots(g, o).some(open)) return 'noSwapSpot';
-    if (!def.bed && !def.device && !def.fuelStore) continue;
+    if ((!def.bed && !def.device && !def.fuelStore) || def.hullFoot > 0) continue;
     const sides = footprint(def, o.tile, o.turned, d.width).flatMap((t) => FOUR.map(([dx, dy]) => t + dy * d.width + dx));
     if (!sides.some(open)) return 'sealsWay';
   }
@@ -206,7 +207,10 @@ export function cancelProblem(g: Board, j: Job): string | null {
 export function shutsIn(g: Board, j: Job): boolean {
   if (!jobBlocks(g, j)) return false;
   const tiles = jobTiles(g, j);
-  const walk = (t: TileIndex): boolean => otterFloor(g, t, 'ordered');
+  // With somebody outside the way in counts as well.
+  const out = g.b.otters.some((o) => !o.down && g.d.deck[o.y * g.d.width + o.x] !== 1);
+  const box = walkBox(g, out);
+  const walk = (t: TileIndex): boolean => otterFloor(g, t, 'ordered') || (out && covers(box, t, g.d.width) && g.d.deck[t] !== 1 && g.d.ground[t] === 1);
   const main = [...(pieces(g, plannedLayout(g))[0] ?? [])].filter(walk);
   const now = flood(g.d.width, main, walk);
   const then = flood(g.d.width, main, (t) => walk(t) && !tiles.includes(t));

@@ -19,6 +19,7 @@ import { fireOtterGun } from './guns';
 import { leaveWork, workable, workOn } from './jobs';
 import { decide, mayWork } from './mind';
 import { goDown, wake, weakness, workSpeed } from './needs';
+import { digOn, homeSpot, isOutside } from './outside';
 import { otterFloor, swapSpots } from './placement';
 import type { Haul, Otter } from './types';
 import { claimed, closingTiles, mayStay, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
@@ -103,6 +104,13 @@ function pickShelter(g: Battle, o: Otter): TileIndex {
 /** One that is called to fight. */
 function fight(g: Battle, o: Otter): void {
   const { b } = g;
+  // Outside nobody fights: it runs in first, with its load [director 2026-12-23].
+  if (isOutside(g, o)) {
+    const home = homeSpot(g, o);
+    if (home < 0) return halt(o);
+    return stepAlong(g, o, home, 'auto');
+  }
+  putDownLoad(g, o);
   const unarmed = o.outfit !== 'gear';
   let goal: TileIndex = -1;
   if (unarmed) {
@@ -137,9 +145,9 @@ function fight(g: Battle, o: Otter): void {
 // Letting go
 // ------------------------------------------------------------------------------------------------
 
-/** An otter puts what it carries down around it. */
+/** An otter puts what it carries down around it. Outside it keeps it, and brings it in. */
 export function putDownLoad(g: Battle, o: Otter): void {
-  if (!o.carry) return;
+  if (!o.carry || isOutside(g, o)) return;
   const { item, amount, fresh } = o.carry;
   o.carry = null;
   putDown(g, at(g, o), { [item]: amount }, { [item]: fresh });
@@ -236,6 +244,10 @@ function runOtter(g: Battle, o: Otter): void {
     if (!job || !workable(g, job)) return letGo(g, o);
     workOn(g, job, workSpeed(g, o));
     if (o.job >= 0) spend(g, o);
+    return;
+  }
+  if (o.dig) {
+    if (reach(g, o, o.post)) digOn(g, o);
     return;
   }
   if (o.plot >= 0) {

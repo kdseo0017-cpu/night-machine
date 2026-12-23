@@ -8,7 +8,7 @@ import { departLeft, fuelGoal, fuelPlan, standLeft, type FuelPlan } from './era'
 import { breakCost } from './monsters';
 import { STRAIGHT_STEP } from '../pathfinding/types';
 import { nextAlarm, signalGain } from './raid';
-import { CORNERS, bench, disarm, eventsOf, setHour, stageRaid, store, type Bench } from './testHelpers';
+import { CORNERS, bench, disarm, eventsOf, setHour, stageRaid, store, type Bench, BARE } from './testHelpers';
 import { onGround } from './travel';
 
 const B = battleConfig.battle;
@@ -62,7 +62,7 @@ describe('driving', () => {
     t.run(t.seconds(1) - 1);
     t.step({ type: 'travel.set', moving: false });
     t.run(t.seconds(1) + 1);
-    expect(t.b.travel).toEqual({ phase: 'anchored', left: 0, gone: 0 });
+    expect(t.b.travel).toEqual({ phase: 'anchored', left: 0, gone: 0, leaving: false });
   });
 
   it('needs fuel and a raised lever; an empty store lowers the anchor', () => {
@@ -84,7 +84,7 @@ describe('driving', () => {
     drive(t);
     const rock = (): number[] => {
       const d = readBattle(t.sim, t.world)!.d;
-      return [...d.rock.keys()].filter((i) => d.rock[i] === 1);
+      return [...d.land.keys()].filter((i) => d.land[i] !== 0);
     };
     const before = new Set(rock());
     const gone = Math.floor(t.b.travel.gone / 1000);
@@ -97,7 +97,7 @@ describe('driving', () => {
   });
 
   it('pulling the lever anchors first; the turrets fire once the anchor holds', () => {
-    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    const t = bench(1, { ...BARE });
     drive(t);
     stageRaid(t, [[4, -3]], 1e6);
     const pulled = t.world.clock.tick;
@@ -111,7 +111,7 @@ describe('driving', () => {
 
 describe('a chase', () => {
   it('monsters catch the running machine from every side, hold on and are dragged along', () => {
-    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    const t = bench(1, { ...BARE });
     disarm(t);
     drive(t);
     const all = stageRaid(t, [[4, -20], [4, 28], [-20, 4], [28, 4]], 1e6);
@@ -125,7 +125,7 @@ describe('a chase', () => {
   });
 
   it('whoever is on its feet outside falls behind by what the machine drives', () => {
-    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    const t = bench(1, { ...BARE });
     drive(t);
     const [m] = stageRaid(t, [[4, -30]], 1e6);
     m!.wake = 1e9;
@@ -137,7 +137,7 @@ describe('a chase', () => {
   });
 
   it('otters mend at the pace of a raid, and through a breach monsters come in', () => {
-    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    const t = bench(1, { ...BARE });
     disarm(t);
     drive(t);
     const [m] = stageRaid(t, [[4, -1]], 1e6);
@@ -157,7 +157,7 @@ describe('a chase', () => {
 
   it('from the running machine, monsters that do not move with it are hit half as often', () => {
     const rate = (attached: boolean): number => {
-      const t = bench(1, { rocks: { ...B.rocks, chance: 0 }, era: { ...B.era, on: false }, start: { ...CORNERS, fuel: B.fuel.capacity }, monsters: { shard: { ...B.monsters.shard!, wallDamage: 1e-3 } } });
+      const t = bench(1, { ...BARE, era: { ...B.era, on: false }, start: { ...CORNERS, fuel: B.fuel.capacity }, monsters: { shard: { ...B.monsters.shard!, wallDamage: 1e-3 } } });
       disarm(t);
       for (const o of t.b.otters) t.step({ type: 'otter.arm', otter: o.id, on: true });
       t.run(t.seconds(12));
@@ -279,7 +279,7 @@ describe('monsters without anything to do', () => {
   const plain = (t: Bench, ticks: number) => Array.from({ length: ticks }, () => t.sim.step(t.world, []).events).flat();
 
   it('choose again after a while', () => {
-    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    const t = bench(1, { ...BARE });
     disarm(t);
     const [m] = stageRaid(t, [[4, -3]], 1e6);
     t.until(() => m!.role === 'strike', t.seconds(5));
@@ -486,7 +486,7 @@ describe('the dark era', () => {
     const withFuel = (hours: number, hour: number, digs = false): Bench => {
       const pieces = Math.round(hours * B.fuel.perHour);
       const store = Math.min(B.fuel.capacity, pieces);
-      const objects = CORNERS.objects.filter((o) => digs || o.def !== 'drill');
+      const objects = CORNERS.objects.filter((o) => digs || o.def !== 'mill');
       const extra = [[1, 5], [2, 5], [2, 6], [3, 6]].map(([x, y]) => ({ def: 'materialRack', x: x!, y: y!, turned: false }));
       const t = at(hour, { start: { ...CORNERS, objects: [...objects, ...extra], fuel: store, goods: { shale: pieces - store } } });
       return t;

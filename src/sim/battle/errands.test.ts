@@ -65,13 +65,13 @@ describe('an order by hand', () => {
 
   it('a machine: one stint, also after hours, and the one that sat there makes room', () => {
     const { t, a, b } = idle();
-    const drill = objectOf(t, 'drill');
-    b.marks.mining = 'normal';
-    t.until(() => b.device === drill.id, HOUR);
-    t.step({ type: 'otter.do', otter: a.id, tile: drill.tile });
-    t.until(() => a.device === drill.id, HOUR);
+    const mill = objectOf(t, 'mill');
+    b.marks.research = 'normal';
+    t.until(() => b.device === mill.id, HOUR);
+    t.step({ type: 'otter.do', otter: a.id, tile: mill.tile });
+    t.until(() => a.device === mill.id, HOUR);
     expect(b.device).toBe(-1);
-    b.marks.mining = 'never';
+    b.marks.research = 'never';
     setHour(t, B.time.workTo - 1);
     t.until(() => a.since >= 0, HOUR);
     const from = calendarTick(t.b, t.world.clock);
@@ -130,24 +130,24 @@ describe('an order by hand', () => {
   it('says why it cannot be, and then changes nothing', () => {
     const { t, a } = idle({ start: { ...CORNERS, hour: AT_WORK, goods: {} } });
     const order = (tile: number, o = a): string | null => t.reason({ type: 'otter.do', otter: o.id, tile });
-    const drill = objectOf(t, 'drill');
+    const mill = objectOf(t, 'mill');
     expect(order(t.at(5, 6))).toBe('empty');
     expect(order(objectOf(t, 'heart').tile)).toBe('empty');
-    t.step({ type: 'device.power', object: drill.id, on: false });
-    expect(order(drill.tile)).toBe('standsStill');
+    t.step({ type: 'device.power', object: mill.id, on: false });
+    expect(order(mill.tile)).toBe('standsStill');
     t.step({ type: 'debug.wreck', tile: t.at(4, 0) });
     t.step();
     expect(order(t.at(4, 0))).toBe('noGoods');
     t.step({ type: 'rebuild.set', on: false });
     expect(order(t.at(4, 0))).toBe('noGoods');
     expect(t.b.jobs).toEqual([]);
-    t.step({ type: 'device.power', object: drill.id, on: true });
+    t.step({ type: 'device.power', object: mill.id, on: true });
     a.asleep = true;
-    expect(order(drill.tile)).toBe('otterRests');
+    expect(order(mill.tile)).toBe('otterRests');
     a.asleep = false;
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
     t.step({ type: 'lever.set', down: true });
-    expect(order(drill.tile)).toBe('otterCalled');
+    expect(order(mill.tile)).toBe('otterCalled');
     expect(t.b.otters.map((o) => o.errand)).toEqual([null, null, null]);
   });
 });

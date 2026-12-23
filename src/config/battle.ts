@@ -48,6 +48,8 @@ export interface DeviceDef {
   outVolume: number;
   /** It also stops while there is this much of its product aboard; the player can change it. Null = it has no such stop. */
   stockLimit: number | null;
+  /** How many times as fast it works while the machine stands on a field of shale; 1 = the ground makes no difference. */
+  fieldPace: number;
 }
 
 /** Health and price of a building of `GameConfig.buildings`. */
@@ -109,6 +111,11 @@ export interface DeckObjectDef {
   needed: boolean;
   /** The heart: it holds the machine's fuel. */
   fuelStore: boolean;
+  /**
+   * It hangs on the outside of the hull and takes no tile: `DeckObject.tile` is the wall it hangs on. What it makes comes
+   * out inside at its foot, on the floor behind that wall and beside it, until this volume lies there. 0 = it stands on the deck.
+   */
+  hullFoot: number;
   device: DeviceDef | null;
 }
 
@@ -116,6 +123,20 @@ export interface DeckObjectDef {
 export interface TerrainDef {
   blocksMove: boolean;
   blocksSight: boolean;
+  /** What a hand drill gets out of one tile of it, and pieces an otter digs in a game hour. */
+  item: string;
+  amount: number;
+  perHour: number;
+}
+
+/** Small groups of one kind of terrain, scattered over the ground: it is made in squares, each holds a group with a chance. */
+export interface ScatterDef {
+  /** Id of a `BattleConfig.terrain` record. */
+  def: string;
+  square: number;
+  chance: number;
+  minTiles: number;
+  maxTiles: number;
 }
 
 export interface MonsterDef {
@@ -223,16 +244,17 @@ export interface BattleConfig {
   weapons: Record<string, WeaponDef>;
   objects: Record<string, DeckObjectDef>;
   terrain: Record<string, TerrainDef>;
-  /** Tall rocks scattered over the ground: small groups of tiles, worked out from the seed and the coordinates. */
-  rocks: {
-    def: string;
-    /** No rock stands in the lane the machine drives along, nor within this many tiles of it. */
+  /** The ground outside, worked out from the seed and the coordinates. */
+  land: {
+    /** Nothing stands in the lane the machine drives along, nor within this many tiles of it. */
     clearance: number;
-    /** The ground is made in squares of this side; each holds a group with this chance. */
-    square: number;
-    chance: number;
-    minTiles: number;
-    maxTiles: number;
+    scatter: ScatterDef[];
+    /** Every stretch of `every` tiles of the way has these groups too, `from` to `to` tiles beside the first module, so that no stop is without them. */
+    least: { every: number; from: number; to: number; groups: { def: string; tiles: number }[] };
+    /** One field of shale in every stretch of `every` tiles after the first, which begins at least `lead` tiles into it; its middle lies up to `aside` tiles from that of the lane. */
+    fields: { every: number; lead: number; long: { from: number; to: number }; half: { from: number; to: number }; aside: number };
+    /** Rocks and veins can be marked for digging up to this many tiles from the machine. */
+    digTiles: number;
   };
   monsters: Record<string, MonsterDef>;
   raids: {
@@ -338,6 +360,7 @@ const FURNITURE = {
   roomTag: '',
   needed: false,
   fuelStore: false,
+  hullFoot: 0,
   device: null,
 } satisfies Omit<DeckObjectDef, 'w' | 'h'>;
 
@@ -362,8 +385,8 @@ export const beginning: StartDef = {
     { def: 'bed', x: 1, y: 1, turned: false },
     { def: 'bed', x: 2, y: 1, turned: false },
     { def: 'bed', x: 3, y: 1, turned: false },
-    { def: 'drill', x: 6, y: 4, turned: false },
-    { def: 'collector', x: 7, y: 7, turned: false },
+    { def: 'rig', x: 8, y: 6, turned: false },
+    { def: 'collector', x: 6, y: 4, turned: false },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 7, y: 1, turned: false },
     { def: 'materialRack', x: 7, y: 2, turned: false },
@@ -499,18 +522,19 @@ export const battleNumbers: BattleConfig = {
         takes: { item: 'mushroom', per: 1, room: 2 },
         outVolume: 0, // the dish falls at the cook's feet
         stockLimit: null,
+        fieldPace: 1,
       },
     },
-    drill: {
+    // The derrick outside the hull [director]: place, both paces and what may lie at its foot [ops, for testing].
+    rig: {
       ...FURNITURE,
-      w: 1, // size and price [trial, director]; tray [Claude, for testing]
-      h: 1,
-      buildable: true,
-      cost: { steel: 40 },
-      buildSeconds: 6,
+      w: 0,
+      h: 0,
+      blocksMove: false,
+      movable: false,
       needed: true,
-      roomTag: 'drill',
-      device: { runs: 'anchored', crewed: true, heavy: true, column: 'mining', keepsHalf: false, recipes: null, draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 15, pace: { stone: 2 }, takes: null, outVolume: 75, stockLimit: null }, // draw [approved, for testing]; pace [trial, director]
+      hullFoot: 75,
+      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], perHour: 5, pace: {}, takes: null, outVolume: 25, stockLimit: null, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
     },
     smelter: {
       ...FURNITURE,
@@ -521,26 +545,32 @@ export const battleNumbers: BattleConfig = {
       buildSeconds: 6,
       needed: true,
       roomTag: 'smelter',
-      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], perHour: 5 /* [trial, director] */, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, stockLimit: null },
+      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], perHour: 5 /* [trial, director] */, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, stockLimit: null, fieldPace: 1 },
     },
     collector: {
       ...FURNITURE,
       w: 1,
       h: 1,
       roomTag: 'collector',
-      device: { runs: 'moving', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 0, makes: ['stone'], perHour: 10 /* [approved, for testing] */, pace: {}, takes: null, outVolume: 75, stockLimit: 100 /* [Claude, for testing] */ },
+      device: { runs: 'moving', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 0, makes: ['stone'], perHour: 10 /* [approved, for testing] */, pace: {}, takes: null, outVolume: 75, stockLimit: 100 /* [Claude, for testing] */, fieldPace: 1 },
     },
   },
+  // Amounts and paces [ops, for testing].
   terrain: {
-    tallRock: { blocksMove: true, blocksSight: true },
+    tallRock: { blocksMove: true, blocksSight: true, item: 'stone', amount: 30, perHour: 30 },
+    oreVein: { blocksMove: true, blocksSight: true, item: 'ore', amount: 40, perHour: 15 },
   },
-  rocks: {
-    def: 'tallRock',
+  land: {
     clearance: 3, // [director]; the lane itself [Claude, for testing]
-    square: 13, // about as many rocks as the first playable had around the machine [Claude, for testing]
-    chance: 0.8,
-    minTiles: 1,
-    maxTiles: 5,
+    // Tuned to about 300 ore and 400 stone within 25 tiles of a stop [ops, for testing].
+    scatter: [
+      { def: 'tallRock', square: 13, chance: 0.2, minTiles: 1, maxTiles: 5 },
+      { def: 'oreVein', square: 13, chance: 0.12, minTiles: 1, maxTiles: 4 },
+    ],
+    // Never less than 120 stone and 80 ore within 25 tiles [ops, for testing]. From 13 on a second module does not cover them.
+    least: { every: 24, from: 13, to: 16, groups: [{ def: 'tallRock', tiles: 4 }, { def: 'oreVein', tiles: 2 }] },
+    fields: { every: 100, lead: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 }, aside: 9 }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
+    digTiles: 30, // [ops, for testing]
   },
   monsters: {
     // Wall damage was 10, the lab's number; less since no place at a wall stays free and more of them strike [Claude, for testing].

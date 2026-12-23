@@ -70,7 +70,7 @@ export type GameCommand =
   | { type: 'lever.set'; down: boolean }
   /**
    * Depart (fold the anchor, then drive) or anchor. Changing one's mind half way takes back only the time already
-   * spent. Rejects: unchanged, leverDown, noFuel.
+   * spent. With somebody outside the anchors wait for the last one to be aboard. Rejects: unchanged, leverDown, noFuel.
    */
   | { type: 'travel.set'; moving: boolean }
   /** Send an otter in combat gear, or about to put it on, to a deck tile; it holds that tile. Rejects: noOtter, otterDown, notArmed, notFloor, unreachable. */
@@ -125,6 +125,11 @@ export type GameCommand =
   /** Mark tiles for a crop, those that can take it. Rejects: unknownDef, and as the first tile when none can: notDeck, occupied, edge. */
   /** `more` = goes on with the stroke of the command before, so undo takes both back together. */
   | { type: 'crop.mark'; tiles: TileIndex[]; def: string; more?: boolean }
+  /**
+   * Mark rocks and veins outside for digging, or take the marks off. Of many tiles those count that can be marked.
+   * Rejects: noRock, tooFar, unchanged, notAnchored (marking while the machine drives or is about to).
+   */
+  | { type: 'dig.mark'; tiles: TileIndex[]; on: boolean }
   /** Give crop tiles up, with what grows on them. Rejects: noCrop. */
   | { type: 'crop.clear'; tiles: TileIndex[] }
   /** Raw crops wanted aboard; -1 = by the number of otters. Rejects: badAmount, unchanged. */
@@ -220,6 +225,10 @@ export type GameEventBody =
   /** An otter picked up (`put` false) or put down goods. */
   | { type: 'goods.moved'; otter: number; item: string; amount: number; put: boolean }
   | { type: 'travel.changed'; phase: Travel['phase'] }
+  /** Depart was pressed with somebody outside: everybody is called in, and the anchors wait; or that is over. */
+  | { type: 'travel.leaving'; on: boolean }
+  /** A rock or vein has been dug out. */
+  | { type: 'land.dug'; tile: TileIndex; item: string }
   /** The store ran dry while the machine was moving. */
   | { type: 'fuel.empty' }
   /** Hour of the clock at which otters wake; the screen saves here. */

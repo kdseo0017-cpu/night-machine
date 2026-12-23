@@ -16,12 +16,12 @@ const LIGHT: Partial<BattleConfig> = { era: { ...B.era, on: false } };
 describe('seven days without a word from the player', () => {
   it.each([0, B.start.goods.shale ?? 0])('everybody eats, sleeps and stays on its feet, and work goes on; %i shale at the start', (shale) => {
     const t = bench(shale === 0 ? 1 : 2, { ...LIGHT, start: { ...B.start, goods: { ...B.start.goods, shale } } });
-    const drill = objectOf(t, 'drill');
-    const status = (): string => deviceStatus(readBattle(t.sim, t.world)!, drill);
+    const rig = objectOf(t, 'rig');
+    const status = (): string => deviceStatus(readBattle(t.sim, t.world)!, rig);
     for (let hour = 0; hour < 7 * 24; hour++) {
       expect(eventsOf(t.run(HOUR), 'otter.down')).toEqual([]);
       const clock = (B.start.hour + hour + 1) % 24;
-      if (clock > B.time.workFrom && clock < B.time.workTo) expect(['working', 'noRoom', 'noOtter']).toContain(status());
+      if (clock > B.time.workFrom && clock < B.time.workTo) expect(['working', 'noRoom']).toContain(status());
     }
     expect(t.world.over).toBe(null);
     expect(store(t)).toBeGreaterThan(B.fuel.capacity * B.fuel.refillBelow);

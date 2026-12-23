@@ -7,7 +7,7 @@ import { readBattle } from './battle';
 import { cropGoal } from './food';
 import { room } from './goods';
 import { moduleTiles } from './placement';
-import { CORNERS, bench, disarm, eventsOf, give, have, objectOf, putBuilding, putObject, stageRaid, type Bench } from './testHelpers';
+import { CORNERS, bench, disarm, eventsOf, give, have, objectOf, putBuilding, putObject, stageRaid, type Bench, BARE } from './testHelpers';
 
 const B = battleConfig.battle;
 const D = B.day;
@@ -20,11 +20,11 @@ function only(t: Bench, marks: Partial<Record<Column, Mark>>, crew: readonly Ott
 }
 
 const kitchen = (goods: StartDef['goods'], over: Partial<StartDef> = {}): Bench =>
-  bench(1, start({ goods, objects: [...CORNERS.objects.filter((o) => o.def !== 'drill'), { def: 'stove', x: 6, y: 5, turned: false }, { def: 'freezerRack', x: 6, y: 2, turned: false }], ...over }));
+  bench(1, start({ goods, objects: [...CORNERS.objects.filter((o) => o.def !== 'mill'), { def: 'stove', x: 6, y: 5, turned: false }, { def: 'freezerRack', x: 6, y: 2, turned: false }], ...over }));
 
 /** A base with a second module above it that is still open, and a door between the two. */
 function joined(objects = CORNERS.objects): Bench {
-  const t = bench(1, start({ goods: { steel: 75, stone: 75, preservedMeal: 6 }, fuel: 200, objects }, { rocks: { ...B.rocks, chance: 0 }, day: { ...D, module: { ...D.module, wall: '', buildSeconds: 2 } } }));
+  const t = bench(1, start({ goods: { steel: 75, stone: 75, preservedMeal: 6 }, fuel: 200, objects }, { ...BARE, day: { ...D, module: { ...D.module, wall: '', buildSeconds: 2 } } }));
   t.step({ type: 'module.place', tile: t.at(0, -9) });
   t.until(() => t.b.joined.length === 1, HOUR);
   t.step({ type: 'build.place', def: 'door', tile: t.at(4, 0), turned: false });
@@ -71,24 +71,24 @@ describe('the stove', () => {
     putObject(t, 'stove', 7, 6);
     t.step({ type: 'door.lock', tile: t.at(4, 0), locked: true });
     give(t, { tile: t.at(4, -5) }, 'mushroom', 10);
-    only(t, { cooking: 'normal', mining: 'normal' });
-    const drill = objectOf(t, 'drill');
-    t.until(() => t.b.otters.some((o) => o.device === drill.id), HOUR);
+    only(t, { cooking: 'normal', research: 'normal' });
+    const mill = objectOf(t, 'mill');
+    t.until(() => t.b.otters.some((o) => o.device === mill.id), HOUR);
     for (let i = 0; i < HOUR; i++) {
       t.step();
-      expect(t.b.otters.some((o) => o.device === drill.id)).toBe(true);
+      expect(t.b.otters.some((o) => o.device === mill.id)).toBe(true);
     }
   });
 });
 
 describe('a raid with the lever up', () => {
   it('brings everybody in from the part that is still open: from work, and out of bed', () => {
-    const t = joined(CORNERS.objects.filter((o) => o.def !== 'drill'));
-    const drill = putObject(t, 'drill', 3, -5);
+    const t = joined(CORNERS.objects.filter((o) => o.def !== 'mill'));
+    const mill = putObject(t, 'mill', 3, -5);
     const bed = putObject(t, 'bed', 6, -5);
     const [a, b] = t.b.otters as [Otter, Otter];
     only(t, {});
-    only(t, { mining: 'first' }, [a]);
+    only(t, { research: 'first' }, [a]);
     b.activity = 'cure';
     b.rest = 50;
     b.exhaustion = 0.5;
@@ -96,7 +96,7 @@ describe('a raid with the lever up', () => {
     b.y = t.b.deck.y - 5;
     b.asleep = true;
     b.bed = bed;
-    t.until(() => a.device === drill && a.cost === 0 && a.since >= 0, HOUR);
+    t.until(() => a.device === mill && a.cost === 0 && a.since >= 0, HOUR);
     disarm(t);
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
     t.run(t.seconds(20));
@@ -143,7 +143,7 @@ describe('a plan for a second module', () => {
       t.step({ type: 'travel.set', moving: true });
       const rocks = (): number => {
         const g = readBattle(t.sim, t.world)!;
-        return moduleTiles(g, t.at(0, -9)).filter((x) => g.d.rock[x] === 1).length;
+        return moduleTiles(g, t.at(0, -9)).filter((x) => g.d.land[x] !== 0).length;
       };
       t.until(() => t.b.travel.phase === 'moving' && rocks() > 3, 10 * HOUR);
       t.step({ type: 'travel.set', moving: false });
@@ -233,7 +233,7 @@ describe('the switches', () => {
 
 describe('a full machine', () => {
   it('a harvest that finds the first module full goes to the second one, over no tile', () => {
-    const t = joined([...CORNERS.objects.filter((o) => o.def !== 'drill')]);
+    const t = joined([...CORNERS.objects.filter((o) => o.def !== 'mill')]);
     const [a] = t.b.otters as [Otter];
     only(t, {});
     // The door between the modules goes again, so the open module cannot be walked to.

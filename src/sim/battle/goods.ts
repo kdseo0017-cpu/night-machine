@@ -8,6 +8,7 @@ import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
 import { FOUR, eachDeckTile, objectDef } from './derive';
 import { jobTiles, otterFloor } from './placement';
+import { canGoOut } from './ways';
 import type { BattleState, DeckObject, Goods, Haul, Job, Otter, Place } from './types';
 
 export function amountOf(goods: Goods | undefined, item: string): number {
@@ -95,12 +96,11 @@ export function rackAt(g: Board, tile: TileIndex): DeckObject | undefined {
 }
 
 /**
- * Is this object given up already? One that is to be taken down is, and so is a drill that is to be moved; everything
- * else works at its old place until the move is done (docs/design/work-goods-building.md, 2.10 and 9.7).
+ * Is this object given up already? One that is to be taken down is; everything else works at its old place until a move
+ * is done (docs/design/work-goods-building.md, 2.10 and 9.7).
  */
 export function objectBusy(g: Board, o: DeckObject): boolean {
-  const mines = objectDef(g.cfg, o).device?.column === 'mining';
-  return g.b.jobs.some((j) => j.layer === 'object' && ((mines && j.from === o.id) || (j.kind === 'demolish' && j.tile === o.tile)));
+  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile);
 }
 
 /** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. */
@@ -135,9 +135,12 @@ function promised(g: Board, place: Place, item: string, way: 'out' | 'in', excep
 /** Pieces that can still be promised from a place: what lies on tiles, and what devices have made. */
 export function available(g: Board, place: Place, item: string, except?: Haul): number {
   if (place.at === 'job') return 0;
+  // What lies outside is fetched only at a time for going out.
+  if (place.at === 'tile' && g.d.deck[place.id] !== 1 && !canGoOut(g)) return 0;
   if (place.at === 'object') {
     const o = g.d.objects.get(place.id);
-    if (!o || objectDef(g.cfg, o).fuelStore || objectDef(g.cfg, o).device?.takes?.item === item) return 0;
+    // What hangs outside the hull brings its goods in by itself.
+    if (!o || objectDef(g.cfg, o).hullFoot > 0 || objectDef(g.cfg, o).fuelStore || objectDef(g.cfg, o).device?.takes?.item === item) return 0;
   }
   return amountOf(goodsAt(g, place), item) - promised(g, place, item, 'out', except);
 }
@@ -329,15 +332,18 @@ export function rackLack(g: Board, item: string): { why: 'none' | 'full'; filler
   return { why: 'full', filler: Object.keys(g.cfg.items).reduce((best, x) => (volume(x) > volume(best) ? x : best)) };
 }
 
-/** Racks touching each other and of the same kind, starting from one of them: they are set together. */
-export function rackGroup(g: Board, tile: TileIndex): DeckObject[] {
+/**
+ * Racks touching each other, through chains, starting from one of them: they are opened as one block. `alike` = only
+ * those of the same kind, which are set together.
+ */
+export function rackGroup(g: Board, tile: TileIndex, alike = false): DeckObject[] {
   const out: DeckObject[] = [];
   const start = rackAt(g, tile);
   if (start) out.push(start);
   for (const o of out) {
     for (const by of [1, -1, g.d.width, -g.d.width]) {
       const next = rackAt(g, o.tile + by);
-      if (next && next.def === o.def && !out.includes(next)) out.push(next);
+      if (next && (!alike || next.def === o.def) && !out.includes(next)) out.push(next);
     }
   }
   return out;

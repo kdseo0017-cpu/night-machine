@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS, type Column } from '../../config';
 import { StuckWatch } from './invariants';
-import { bench, CORNERS, fell, free, give, have, objectOf, putBuilding, store, type Bench } from './testHelpers';
+import { bench, CORNERS, fell, free, give, have, objectOf, putBuilding, store, type Bench, MILL } from './testHelpers';
 import type { DeckObject, Otter } from './types';
 import { footprint } from './derive';
 import { deviceStatus, lotReady } from './devices';
@@ -136,62 +136,62 @@ describe('a nearly full rack', () => {
 });
 
 describe('what a machine makes', () => {
-  const { outVolume } = B.objects.drill!.device!;
+  const { outVolume } = MILL.device!;
   const { lotVolume, floorVolume } = B.goods;
-  /** The drill stands where all four tiles beside it are free. */
-  const objects = CORNERS.objects.map((o) => (o.def === 'drill' ? { ...o, x: 2, y: 6 } : o));
+  /** The mill stands where all four tiles beside it are free. */
+  const objects = CORNERS.objects.map((o) => (o.def === 'mill' ? { ...o, x: 2, y: 6 } : o));
   /** One miner that digs shale, and nobody who carries. */
-  const digging = (): { t: Bench; drill: DeckObject; miner: Otter; beside: number[] } => {
+  const digging = (): { t: Bench; mill: DeckObject; miner: Otter; beside: number[] } => {
     const t = bench(1, { era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, objects } });
     for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = 'never';
     const miner = t.b.otters[0] as Otter;
-    miner.marks.mining = 'normal';
+    miner.marks.research = 'normal';
     miner.hunger = 100;
-    const drill = objectOf(t, 'drill');
+    const mill = objectOf(t, 'mill');
     const { width } = t.world.state.map;
-    const own = footprint(B.objects.drill!, drill.tile, drill.turned, width);
-    return { t, drill, miner, beside: own.flatMap((x) => [x - 1, x + 1, x - width, x + width]).filter((x) => !own.includes(x)) };
+    const own = footprint(MILL, mill.tile, mill.turned, width);
+    return { t, mill, miner, beside: own.flatMap((x) => [x - 1, x + 1, x - width, x + width]).filter((x) => !own.includes(x)) };
   };
   const lying = (t: Bench): [number, number][] => Object.entries(t.b.stock).filter(([, x]) => x.shale).map(([tile, x]) => [Number(tile), x.shale!]);
 
   it('goes on the floor beside it in lots while it runs, and all of it when its otter leaves', () => {
-    const { t, drill, miner, beside } = digging();
+    const { t, mill, miner, beside } = digging();
     t.until(() => lying(t).length > 0, 4 * HOUR);
     expect(lying(t).map(([, n]) => n)).toEqual([lotVolume]);
-    expect(miner.device).toBe(drill.id);
+    expect(miner.device).toBe(mill.id);
     t.until(() => lying(t).length > 1, 4 * HOUR);
     for (const [tile, n] of lying(t)) expect([beside.includes(tile), n]).toEqual([true, lotVolume]);
-    t.until(() => (drill.holds.shale ?? 0) > 3, HOUR);
-    t.step({ type: 'otter.mark', otter: miner.id, column: 'mining', mark: 'never' });
+    t.until(() => (mill.holds.shale ?? 0) > 3, HOUR);
+    t.step({ type: 'otter.mark', otter: miner.id, column: 'research', mark: 'never' });
     t.run(2);
-    expect(drill.holds.shale ?? 0).toBe(0);
+    expect(mill.holds.shale ?? 0).toBe(0);
     expect(lying(t).reduce((sum, [, n]) => sum + n, 0)).toBe(have(t, 'shale') - store(t));
   });
 
   it('is not carried off piece by piece while somebody is on the way for a whole lot', () => {
-    const { t, drill } = digging();
-    t.until(() => (drill.holds.shale ?? 0) >= 3, HOUR);
+    const { t, mill } = digging();
+    t.until(() => (mill.holds.shale ?? 0) >= 3, HOUR);
     // A lot of it waits in the tray, and somebody comes for that.
-    const more = lotVolume - drill.holds.shale!;
-    drill.holds.shale = lotVolume + 1;
+    const more = lotVolume - mill.holds.shale!;
+    mill.holds.shale = lotVolume + 1;
     t.b.made.shale = (t.b.made.shale ?? 0) + more + 1;
     const g = (): Board => readBattle(t.sim, t.world)!;
-    expect(lotReady(g(), drill, 'shale')).toBe(true);
-    t.b.otters[1]!.haul = { item: 'shale', picks: [{ from: { at: 'object', id: drill.id }, amount: lotVolume }], to: { at: 'tile', id: t.at(6, 1) } } as Otter['haul'];
-    expect(lotReady(g(), drill, 'shale')).toBe(false);
+    expect(lotReady(g(), mill, 'shale')).toBe(true);
+    t.b.otters[1]!.haul = { item: 'shale', picks: [{ from: { at: 'object', id: mill.id }, amount: lotVolume }], to: { at: 'tile', id: t.at(6, 1) } } as Otter['haul'];
+    expect(lotReady(g(), mill, 'shale')).toBe(false);
   });
 
   it('never lies where a plan is, in a doorway or on a bed, and stops the machine only when floor and tray are full', () => {
-    const { t, drill } = digging();
+    const { t, mill } = digging();
     const plan = t.at(2, 5);
     t.step({ type: 'build.place', def: 'materialRack', tile: plan, turned: false });
     putBuilding(t, 'door', 1, 6);
     // The tile below it is the only way to the combat rack: one is left.
     const free = t.at(3, 6);
-    const status = (): string => deviceStatus(readBattle(t.sim, t.world)!, drill);
+    const status = (): string => deviceStatus(readBattle(t.sim, t.world)!, mill);
     t.until(() => status() === 'noRoom', 24 * HOUR);
     expect(t.b.stock[String(plan)]).toBeUndefined();
     expect(t.b.stock[String(t.at(1, 6))]).toBeUndefined();
-    expect([t.b.stock[String(t.at(2, 7))], t.b.stock[String(free)]?.shale, drill.holds.shale]).toEqual([undefined, floorVolume, outVolume]);
+    expect([t.b.stock[String(t.at(2, 7))], t.b.stock[String(free)]?.shale, mill.holds.shale]).toEqual([undefined, floorVolume, outVolume]);
   });
 });

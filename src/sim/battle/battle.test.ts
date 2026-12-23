@@ -14,7 +14,7 @@ import { checkBattle, checkPower } from './invariants';
 import { jobWaits, openRepairs } from './jobs';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, type PowerClaim } from './power';
-import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, stageRaid, supplies, type Bench, fell } from './testHelpers';
+import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, stageRaid, supplies, type Bench, fell, BARE } from './testHelpers';
 import type { Monster } from './types';
 
 const B = battleConfig.battle;
@@ -61,8 +61,8 @@ describe('the start', () => {
   it('lays rocks out from the seed, none in the lane or within the clearance of it', () => {
     const rocks = (seed: number): number[] => {
       const t = bench(seed);
-      const rock = readBattle(t.sim, t.world)!.d.rock;
-      return [...rock.keys()].filter((i) => rock[i] === 1);
+      const { land } = readBattle(t.sim, t.world)!.d;
+      return [...land.keys()].filter((i) => land[i] !== 0);
     };
     expect(rocks(1)).toEqual(rocks(1));
     expect(rocks(2)).not.toEqual(rocks(1));
@@ -73,7 +73,7 @@ describe('the start', () => {
       expect(all.length).toBeGreaterThan(20);
       for (const tile of all) {
         const ty = Math.floor(tile / t.world.state.map.width);
-        expect(Math.max(y - ty, ty - (y + size - 1))).toBeGreaterThan(B.rocks.clearance);
+        expect(Math.max(y - ty, ty - (y + size - 1))).toBeGreaterThan(B.land.clearance);
       }
     }
   });
@@ -174,7 +174,7 @@ describe('monsters at the walls', () => {
   });
 
   it('strikes only from the four facing tiles, one monster per tile, and crowds push', () => {
-    const t = bench(3, { rocks: { ...B.rocks, chance: 0 } });
+    const t = bench(3, { ...BARE });
     disarm(t);
     const spots: [number, number][] = [];
     for (let k = 0; k < 20; k++) spots.push([1 + (k % 7), -4 - Math.floor(k / 7)]);
@@ -299,7 +299,7 @@ describe('turrets and power', () => {
   const share = B.power.standbyShare;
   const UNIT = B.weapons.turret!.draw;
   /** Generator output that lets `n` of `all` basic turrets fire. */
-  const outputFor = (n: number, all: number): Partial<BattleConfig> => ({ rocks: { ...B.rocks, chance: 0 }, power: { ...B.power, output: UNIT * (all * share + n * (1 - share)) } });
+  const outputFor = (n: number, all: number): Partial<BattleConfig> => ({ ...BARE, power: { ...B.power, output: UNIT * (all * share + n * (1 - share)) } });
   /** Monsters that stand still and do not die. */
   const targets = (t: Bench, spots: [number, number][]): Monster[] => {
     const list = stageRaid(t, spots, 1e9);
@@ -364,7 +364,7 @@ describe('turrets and power', () => {
 
   it('a new target means aiming for the whole reload time; losing all targets starts that over', () => {
     for (const def of ['turret', 'mortar']) {
-      const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+      const t = bench(1, { ...BARE });
       disarm(t);
       const key = put(t, def, 4, 0);
       const full = t.seconds(B.weapons[def]!.shotSeconds);
@@ -437,7 +437,7 @@ describe('turrets and power', () => {
   });
 
   it('a basic turret fires only at what it sees itself; the mortar at what anyone sees', () => {
-    const t = bench(1, { rocks: { ...B.rocks, chance: 0 } });
+    const t = bench(1, { ...BARE });
     disarm(t);
     put(t, 'mortar', 4, 8); // sees south and the inside only
     const [m] = stageRaid(t, [[4, -5]], 1e6);

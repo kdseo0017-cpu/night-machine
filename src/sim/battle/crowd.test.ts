@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core';
-import { bench, NO_RACKS, stageRaid, type Bench } from './testHelpers';
+import { bench, NO_RACKS, stageRaid, type Bench, BARE } from './testHelpers';
 import { HOLE_SECONDS } from './invariants';
 import type { Monster, StrikePlace } from './types';
 
@@ -13,7 +13,7 @@ const FULL = 1 + rows.reduce((sum, n) => sum + n, 0);
 
 /** A full crowd before the north wall that nothing kills but the test, with `more` monsters waiting behind it. */
 function crowded(more = 0): { t: Bench; place: StrikePlace; row: (m: Monster) => number; pushers: () => Monster[] } {
-  const t = bench(5, { rocks: { ...B.rocks, chance: 0 } });
+  const t = bench(5, { ...BARE });
   for (const key of Object.keys(t.world.state.map.mount)) delete t.world.state.map.mount[key];
   const spots: [number, number][] = [[4, -1], [3, -2], [4, -2], [5, -2], [2, -3], [3, -3], [4, -3], [5, -3], [6, -3]];
   for (let k = 0; k < more; k++) spots.push([4, -6 - k]);
@@ -128,7 +128,7 @@ describe('a crowd closes up', () => {
   });
 
   it('inside it closes up as well, and the same way in a game that was just loaded', () => {
-    const t = bench(5, { ...NO_RACKS, rocks: { ...B.rocks, chance: 0 } });
+    const t = bench(5, { ...NO_RACKS, ...BARE });
     // A striker at the south wall from inside, and one that pushes two rows behind it.
     const [striker, pusher] = stageRaid(t, [[7, 7], [7, 5]], 1e6) as [Monster, Monster];
     const id = `${t.at(7, 7)}:${t.at(7, 8)}`;

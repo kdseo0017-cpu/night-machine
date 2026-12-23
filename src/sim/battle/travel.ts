@@ -7,6 +7,7 @@ import type { CommandResult } from '../../core/types';
 import { halt, ticks, type Battle, type Board } from './battle';
 import { layGround } from './derive';
 import { hasFuel } from './devices';
+import { forgetGround, leaveBehind, outsiders } from './outside';
 import type { Monster, Travel } from './types';
 
 const OK: CommandResult = { ok: true };
@@ -46,8 +47,14 @@ function clearLane(g: Battle): void {
 }
 
 /** Does the machine drive, or is it about to (`moving`)? Or does it stand, or is about to? */
-export function isBound({ phase }: Travel, moving: boolean): boolean {
-  return (phase === 'moving' || phase === 'folding') === moving;
+export function isBound({ phase, leaving }: Travel, moving: boolean): boolean {
+  return (phase === 'moving' || phase === 'folding' || leaving) === moving;
+}
+
+/** Calls everybody in before the anchors fold, or calls that off again. */
+function setLeaving(g: Battle, on: boolean): void {
+  g.b.travel.leaving = on;
+  g.ctx.emit({ type: 'travel.leaving', on });
 }
 
 /** The player departs or anchors. */
@@ -55,22 +62,32 @@ export function setTravel(g: Battle, moving: boolean): CommandResult {
   if (isBound(g.b.travel, moving)) return no('unchanged');
   if (moving && g.b.leverDown) return no('leverDown');
   if (moving && !hasFuel(g)) return no('noFuel');
-  turn(g, moving);
+  // The machine never leaves with an otter outside: the anchors wait for the last one [director 2026-12-23].
+  if (moving && outsiders(g).length > 0) setLeaving(g, true);
+  else if (!moving && g.b.travel.leaving) setLeaving(g, false);
+  else turn(g, moving);
   return OK;
 }
 
 /** The machine is to stand: the lever went down, or the fuel ran out. */
 export function anchorNow(g: Battle): void {
-  if (isBound(g.b.travel, true)) turn(g, false);
+  if (g.b.travel.leaving) setLeaving(g, false);
+  else if (isBound(g.b.travel, true)) turn(g, false);
 }
 
 /** One tick of folding, driving or lowering, on the real clock. */
 export function runTravel(g: Battle): void {
   const { travel } = g.b;
-  if (travel.phase === 'anchored') return;
+  if (travel.phase === 'anchored') {
+    if (!travel.leaving || outsiders(g).length > 0) return;
+    setLeaving(g, false);
+    return turn(g, true);
+  }
   if (travel.phase !== 'moving') {
     travel.left--;
-    if (travel.left <= 0) setPhase(g, travel.phase === 'folding' ? 'moving' : 'anchored', 0);
+    if (travel.left > 0) return;
+    if (travel.phase === 'folding') leaveBehind(g);
+    setPhase(g, travel.phase === 'folding' ? 'moving' : 'anchored', 0);
     return;
   }
   const before = Math.floor(travel.gone / 1000);
@@ -88,6 +105,7 @@ export function onGround(g: { b: Battle['b']; d: Battle['d'] }, m: Monster): boo
 function passGround(g: Battle): void {
   const { b, d } = g;
   const carried = b.monsters.filter((m) => onGround(g, m));
+  forgetGround(g);
   layGround(d, b, g.config);
   for (const m of carried) {
     if (d.deck[m.y * d.width + m.x - 1] === 1 || d.deck[m.toY * d.width + m.toX - 1] === 1) {

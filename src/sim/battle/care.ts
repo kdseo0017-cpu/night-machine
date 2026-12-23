@@ -10,6 +10,7 @@ import { leaveMeal, objectBusy, takeFrom } from './goods';
 import { leaveWork } from './jobs';
 import { wake } from './needs';
 import { putDownLoad } from './otters';
+import { homeSpot, isOutside, layLoad } from './outside';
 import type { Care, DeckObject, Otter } from './types';
 import { FAR, claimed, closest, reachOf, route, stepAlong, offLimits } from './ways';
 
@@ -85,7 +86,7 @@ function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null
   const can = (o: Otter): boolean => {
     if (o === patient || o.down || o.care || o.order >= 0 || o.swapping > 0 || (o.haul && fuelTrip(g, o))) return false;
     if (kind === 'feed' && (o.outfit === 'gear' || isCalled(g, o))) return false;
-    if (b.raid && isCalled(g, o)) return false;
+    if (b.raid && (isCalled(g, o) || isOutside(g, patient))) return false;
     const cost = reachOf(g, o).of(at(g, patient));
     reached.set(o, cost);
     return cost < FAR;
@@ -97,6 +98,8 @@ function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null
     (o) => !o.asleep && !cure(o) && o.marks.care === 'helping',
     (o) => cure(o) && o.marks.care !== 'never',
     (o) => !o.asleep && !cure(o) && o.marks.care === 'never',
+    // One that lies outside is fetched, whoever has to get up for it.
+    () => isOutside(g, patient),
   ];
   const free = b.otters.filter(can);
   for (const spent of [false, true]) {
@@ -132,7 +135,7 @@ export function careLacks(g: Board, patient: Otter): CareLack[] {
   if (near.length === 0) return [Object.values(g.map.base).some((x) => x.door?.locked && !x.wrecked) ? 'locked' : 'noWay'];
   if (near.every((o) => o.asleep && o.activity !== 'cure')) return ['asleep'];
   const out: CareLack[] = [];
-  if (bed && !near.some((o) => findBed(g, o, true))) out.push('noBed');
+  if (bed && !isOutside(g, patient) && !near.some((o) => findBed(g, o, true))) out.push('noBed');
   if (food && !near.some((o) => chooseFood(g, o, patient))) out.push('noFood');
   return out.length > 0 ? out : ['nobody'];
 }
@@ -150,6 +153,7 @@ export function recovery(g: Board, o: Otter): number {
 /** Lets go of whatever an otter does, for something that comes before it. What it carries is put down. */
 function free(g: Battle, o: Otter): void {
   leaveWork(g, o);
+  if (isOutside(g, o)) layLoad(g, o);
   putDownLoad(g, o);
   if (o.care) endCare(g, o);
   leaveMeal(g, o);
@@ -171,21 +175,25 @@ export function assignCare(g: Battle): void {
   const promised = new Set<Otter>();
   const beds = b.objects.some((x) => objectDef(cfg, x).bed);
   for (const patient of waiting) {
-    if (patient.bed >= 0 || !beds) continue;
+    // One that lies outside is brought in even when there is no bed for it [director 2026-12-23].
+    const out = isOutside(g, patient);
+    if (patient.bed >= 0 || (!beds && !out)) continue;
     const helper = pickHelper(g, patient, 'carry');
     if (!helper) continue;
     if (busyHands(helper)) {
+      if (helper.dig) callIn(g, helper);
       promised.add(patient);
       continue;
     }
     const found = findBed(g, helper, true);
-    if (!found || !carryWay(g, helper, patient, found.tile, false)) continue;
+    const goal = found?.tile ?? (out ? homeSpot(g, patient) : -1);
+    if (goal < 0 || !carryWay(g, helper, patient, goal, false)) continue;
     free(g, helper);
-    helper.bed = found.bed.id;
+    helper.bed = found?.bed.id ?? -1;
     helper.care = { kind: 'carry', patient: patient.id, holding: false, ordered: false };
   }
   for (const patient of waiting) {
-    if (promised.has(patient) || helperOf(g, patient) || patient.hunger >= cfg.day.hunger.feedBelow) continue;
+    if (promised.has(patient) || helperOf(g, patient) || isOutside(g, patient) || patient.hunger >= cfg.day.hunger.feedBelow) continue;
     const helper = pickHelper(g, patient, 'feed');
     if (!helper || busyHands(helper)) continue;
     const food = chooseFood(g, helper, patient);
@@ -195,6 +203,12 @@ export function assignCare(g: Battle): void {
     helper.meal = { eater: patient.id, item: food.item, from: food.from, left: 0, fresh: 1 };
     helper.post = food.spot;
   }
+}
+
+/** One that digs stops and brings in what it has. */
+export function callIn(g: Battle, o: Otter): void {
+  leaveWork(g, o);
+  o.lookAt = g.tick;
 }
 
 /** Is the way to the food and on to the patient free of monsters (4.7)? */
@@ -293,9 +307,10 @@ export function runCare(g: Battle, o: Otter): void {
       // The bed is gone or cut off: another one, or the patient is laid down here.
       o.bed = -1;
       const other = findBed(g, o, true, mode);
-      if (!other) return endCare(g, o);
-      o.bed = other.bed.id;
-      tile = other.tile;
+      o.bed = other?.bed.id ?? -1;
+      // Outside it is no place to be laid down.
+      tile = other?.tile ?? (isOutside(g, o) || g.d.outer[at(g, o)] === 1 ? homeSpot(g, o) : -1);
+      if (tile < 0) return endCare(g, o);
     }
     if (!goTo([tile])) return;
     const bed = o.bed;

@@ -1,0 +1,204 @@
+/**
+ * Work on the ground outside [director 2026-12-23]: what is marked for digging, digging it out by hand, and coming in
+ * again. Who may go out and when is in ./ways.ts (`canGoOut`); when an otter comes in, in ./mind.ts.
+ */
+import type { TileIndex } from '../map/types';
+import { inBounds } from '../map/tiles';
+import type { CommandResult } from '../../core/types';
+import { at, type Battle, type Board } from './battle';
+import { hourTicks } from './calendar';
+import { eachDeckTile, landAt, layGround, modulesOf } from './derive';
+import { change, lay, rankOf, room } from './goods';
+import { jobTakes, leaveWork } from './jobs';
+import { workSpeed } from './needs';
+import { otterFloor } from './placement';
+import { groundKey, travelled } from './terrain';
+import type { Otter } from './types';
+import { FAR, canGoOut, claimed, nearest, offDeck, reachOf, type Reach, type Spot } from './ways';
+
+// ------------------------------------------------------------------------------------------------
+// The ground
+// ------------------------------------------------------------------------------------------------
+
+function keyOf(g: Board, tile: TileIndex): string {
+  return String(groundKey(g.b, tile, g.d.width, g.d.height));
+}
+
+/** Pieces left in a rock or vein, 0 where none stands. */
+export function leftIn(g: Board, tile: TileIndex): number {
+  const def = landAt(g.d, g.cfg, tile);
+  return def ? (g.b.land.left[keyOf(g, tile)] ?? def.amount) : 0;
+}
+
+export function isMarked(g: Board, tile: TileIndex): boolean {
+  return g.b.land.marked[keyOf(g, tile)] === true;
+}
+
+/** Is the tile near enough to the machine to be dug at? */
+export function inDigReach(g: Board, tile: TileIndex): boolean {
+  const x = tile % g.d.width;
+  const y = Math.floor(tile / g.d.width);
+  const last = g.b.deck.size - 1;
+  const by = (v: number, from: number): number => Math.max(from - v, 0, v - from - last);
+  return modulesOf(g.b).some((m) => by(x, m.x) ** 2 + by(y, m.y) ** 2 <= g.cfg.land.digTiles ** 2);
+}
+
+/** Everything that can be dug and hangs together with this tile, of one kind. A click marks all of it. */
+export function patchOf(g: Board, tile: TileIndex): TileIndex[] {
+  const kind = g.d.land[tile] ?? 0;
+  if (kind === 0) return [];
+  const out = [tile];
+  for (const t of out) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const n = t + dy * g.d.width + dx;
+        if (g.d.land[n] === kind && !out.includes(n)) out.push(n);
+      }
+    }
+  }
+  return out;
+}
+
+/** Tiles that are marked, always in the same order. */
+export function markedTiles(g: Board): TileIndex[] {
+  const { width, height } = g.d;
+  const gone = travelled(g.b);
+  return Object.keys(g.b.land.marked).map((key) => (Number(key) % height) * width + Math.floor(Number(key) / height) - gone);
+}
+
+/** Marks rocks and veins for digging, or takes the marks off. Of many tiles those count that can be marked. */
+export function markDig(g: Battle, tiles: readonly TileIndex[], on: boolean): CommandResult {
+  const no = (reason: string): CommandResult => ({ ok: false, reason });
+  const { marked } = g.b.land;
+  if (on && g.b.travel.phase !== 'anchored' && g.b.travel.phase !== 'lowering') return no('notAnchored');
+  const there = tiles.filter((t) => inBounds(g.map, t) && g.d.land[t] !== 0);
+  if (there.length === 0) return no('noRock');
+  const near = on ? there.filter((t) => inDigReach(g, t)) : there;
+  if (near.length === 0) return no('tooFar');
+  const changed = near.filter((t) => isMarked(g, t) !== on);
+  if (changed.length === 0) return no('unchanged');
+  for (const t of changed) {
+    if (on) marked[keyOf(g, t)] = true;
+    else delete marked[keyOf(g, t)];
+  }
+  return { ok: true };
+}
+
+/** The machine rolls off: what lies outside stays behind, and nothing is marked any more. */
+export function leaveBehind(g: Battle): void {
+  g.b.land.marked = {};
+  for (const key of Object.keys(g.b.stock)) {
+    if (!offDeck(g, Number(key))) continue;
+    for (const [item, n] of Object.entries(g.b.stock[key] ?? {})) change(g.b.used, item, n);
+    delete g.b.stock[key];
+    delete g.b.fresh[key];
+  }
+}
+
+/** Forgets ground that has passed the edge of the map for good. */
+export function forgetGround(g: Battle): void {
+  const { left } = g.b.land;
+  const from = travelled(g.b) * g.d.height;
+  for (const key of Object.keys(left)) if (Number(key) < from) delete left[key];
+}
+
+// ------------------------------------------------------------------------------------------------
+// Who is outside
+// ------------------------------------------------------------------------------------------------
+
+export function isOutside(g: Board, o: Otter): boolean {
+  return offDeck(g, at(g, o));
+}
+
+/** Those who are off the machine, or are just stepping off it. */
+export function outsiders(g: Board): Otter[] {
+  return g.b.otters.filter((o) => isOutside(g, o) || (o.cost > 0 && offDeck(g, o.toY * g.d.width + o.toX)));
+}
+
+/** The nearest floor behind the hull, or -1 when there is no way in. */
+export function homeSpot(g: Board, o: Otter): TileIndex {
+  const others = claimed(g, o);
+  const floor: TileIndex[] = [];
+  eachDeckTile(g.d, (t) => {
+    if (g.d.inside[t] === 1 && g.d.outer[t] !== 1 && otterFloor(g, t, 'auto') && !g.map.base[String(t)] && !others.has(t)) floor.push(t);
+  });
+  return nearest(g, o, floor);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Digging
+// ------------------------------------------------------------------------------------------------
+
+/** Pieces an otter still takes on top of its load. */
+function spare(g: Board, o: Otter, item: string): number {
+  const most = Math.floor(g.cfg.goods.carryVolume / (g.cfg.items[item]?.volume ?? 1));
+  if (!o.carry) return most;
+  return o.carry.item === item ? most - o.carry.amount : 0;
+}
+
+/** Does anything aboard wait for this, or a rack have room for it? Else nobody goes out for it. */
+export function hasPlace(g: Board, item: string): boolean {
+  return g.b.jobs.some((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, item) > 0) || g.b.objects.some((o) => rankOf(g, o.tile, item) > 0 && room(g, { at: 'tile', id: o.tile }, item) > 0);
+}
+
+/** The nearest marked rock or vein an otter can dig at, and where it stands for it. `item` = only what gives this. */
+export function findDig(g: Board, o: Otter, reach: Reach, item?: string): (Spot & { dig: TileIndex }) | null {
+  if (!canGoOut(g)) return null;
+  const others = claimed(g, o);
+  const places: Record<string, boolean> = {};
+  let best: (Spot & { dig: TileIndex }) | null = null;
+  for (const dig of markedTiles(g)) {
+    const def = landAt(g.d, g.cfg, dig);
+    if (!def || (item !== undefined && def.item !== item) || g.b.otters.some((x) => x !== o && x.dig?.tile === dig)) continue;
+    if (item === undefined && !(places[def.item] ??= hasPlace(g, def.item))) continue;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const tile = dig + dy * g.d.width + dx;
+        const cost = reach.of(tile);
+        if (cost < (best?.cost ?? FAR) && offDeck(g, tile) && !others.has(tile)) best = { tile, cost, dig };
+      }
+    }
+  }
+  return best;
+}
+
+/** One tick at a rock or vein. Piece by piece goes into the load; when that is full, or nothing marked is left, it lets go. */
+export function digOn(g: Battle, o: Otter): void {
+  const { dig } = o;
+  const { b, d } = g;
+  const def = dig && landAt(d, g.cfg, dig.tile);
+  if (!dig || !def || !isMarked(g, dig.tile)) return moveOn(g, o);
+  dig.progress += Math.round(1000 * workSpeed(g, o));
+  if (dig.progress < Math.round(hourTicks(g.config) / def.perHour) * 1000) return;
+  dig.progress = 0;
+  const key = keyOf(g, dig.tile);
+  const left = leftIn(g, dig.tile) - 1;
+  b.land.left[key] = left;
+  o.carry = { item: def.item, amount: (o.carry?.amount ?? 0) + 1, fresh: 1 };
+  change(b.made, def.item, 1);
+  change(b.dug, def.item, 1);
+  if (left === 0) {
+    delete b.land.marked[key];
+    layGround(d, b, g.config);
+    g.ctx.emit({ type: 'land.dug', tile: dig.tile, item: def.item });
+  }
+  if (spare(g, o, def.item) < 1 || left === 0) moveOn(g, o);
+}
+
+/** The next rock or vein with more of the same, while there is room in its load; else it is done outside. */
+function moveOn(g: Battle, o: Otter): void {
+  const item = o.carry?.item;
+  const next = item !== undefined && spare(g, o, item) > 0 ? findDig(g, o, reachOf(g, o), item) : null;
+  leaveWork(g, o);
+  o.lookAt = g.tick;
+  if (!next) return;
+  o.dig = { tile: next.dig, progress: 0 };
+  o.post = next.tile;
+}
+
+/** Outside a load falls where its otter stands. */
+export function layLoad(g: Battle, o: Otter): void {
+  if (!o.carry) return;
+  lay(g, at(g, o), o.carry.item, o.carry.amount, o.carry.fresh);
+  o.carry = null;
+}

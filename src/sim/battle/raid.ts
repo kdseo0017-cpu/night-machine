@@ -17,6 +17,7 @@ import { makeMonster, removeMonster } from './monsters';
 import { orderRepairs } from './jobs';
 import { remember, shareMood, wake } from './needs';
 import { interrupt, outfitFor } from './otters';
+import { isOutside } from './outside';
 import { mendTicks } from './care';
 import { anchorNow, setTravel } from './travel';
 import type { BattleState, RaidState } from './types';
@@ -158,6 +159,8 @@ function startRaid(g: Battle, count: number): boolean {
   // Everybody gets up but those on rest cure, who would lie down again at once. Work goes on until the lever goes down.
   for (const o of b.otters) if (!o.down && o.asleep && (o.activity !== 'cure' || b.leverDown)) wake(g, o, true);
   if (b.leverDown) for (const o of b.otters) if (!o.down) interrupt(g, o);
+  // Whoever is outside runs in at once.
+  for (const o of b.otters) if (isOutside(g, o)) o.lookAt = g.tick;
   ctx.emit({ type: 'raid.alarm', raid: index, dirX: raid.dirX, dirY: raid.dirY });
   updateCombat(g);
   return true;

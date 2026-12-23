@@ -217,6 +217,8 @@ export interface Otter extends Stride {
   job: number;
   /** Id of the device whose place it holds, or -1. With a `haul` it is fetching what that device needs. */
   device: number;
+  /** The rock or vein outside it digs at, or is on its way to: its map tile, and thousandths of a tick worked on the next piece. */
+  dig: { tile: TileIndex; progress: number } | null;
   /** Crop tile it works on, or -1. */
   plot: TileIndex;
   /** Tick at which it sat down at its device; -1 = not yet. */
@@ -344,6 +346,8 @@ export interface Travel {
   left: number;
   /** Thousandths of a tile travelled since the start. */
   gone: number;
+  /** The player has pressed depart, and somebody is still outside: the anchors fold once the last one is aboard. */
+  leaving: boolean;
 }
 
 export interface BattleState {
@@ -353,6 +357,11 @@ export interface BattleState {
   joined: Joined[];
   /** Rows of the map free of rocks, from the first to the one after the last. They follow the machine's width when it folds its anchor. */
   lane: { from: number; to: number };
+  /**
+   * What otters have done to the ground, by ground and not by map tile (./terrain.ts, `groundKey`): pieces left in rocks
+   * and veins that somebody has dug at (0 = dug out, flat ground now), and those the player has marked for digging.
+   */
+  land: { left: Record<string, number>; marked: Record<string, true> };
   objects: DeckObject[];
   /** +1 whenever an object changes; derived data remembers the value it matches. */
   objectsRev: number;
@@ -375,7 +384,7 @@ export interface BattleState {
   /** Books: every piece that ever came to be, and every piece used up. What exists is the difference. */
   made: Goods;
   used: Goods;
-  /** Pieces dug by drills, for the result screen. */
+  /** Pieces dug by the rig and by hand, for the result screen. */
   dug: Goods;
   fuel: {
     /** Ticks run on the piece that burns now. */

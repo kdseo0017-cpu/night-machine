@@ -6,9 +6,11 @@ import type { CommandResult } from '../../core/types';
 import { placeBuilding, setBuildable } from '../map/edit';
 import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
-import type { Battle, Board } from './battle';
+import { edited, type Battle, type Board } from './battle';
 import { FOUR, isOuterTile } from './derive';
 import { fuelTicks, readFuel } from './devices';
+import { lift, putDown } from './goods';
+import { hangAgain, hungOn } from './rig';
 import { orderModule } from './jobs';
 import { moduleTiles, moduleWalls, rockNear } from './placement';
 
@@ -39,10 +41,16 @@ export function joinModule(g: Battle, tile: TileIndex): void {
   const before = readFuel(g).store;
   const piece = fuelTicks(g);
   const walls = moduleWalls(g, tile);
+  const hung = hungOn(g);
+  // What lay on the ground there comes aboard.
+  const found = moduleTiles(g, tile).map((t) => ({ t, pile: lift(g, t) }));
   setBuildable(map, g.ctx.derived.map, moduleTiles(g, tile), true);
   for (const t of walls) placeBuilding(map, g.config, g.ctx.derived.map, t, g.cfg.day.module.wall);
   b.joined.push({ x: tile % d.width, y: Math.floor(tile / d.width), closed: false });
   b.objectsRev++;
+  hangAgain(g, hung);
+  edited(g);
+  for (const { t, pile } of found) putDown(g, t, pile.goods, pile.fresh);
   // What is left of the piece in the fire stays the same share of it.
   b.fuel.burnt = Math.floor((b.fuel.burnt * fuelTicks(g)) / piece);
   g.ctx.emit({ type: 'module.joined', before, after: readFuel(g).store });

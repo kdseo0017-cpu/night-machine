@@ -1,5 +1,5 @@
 /** Helpers for the battle tests. Not game code. */
-import { battleConfig, type BattleConfig, type GameConfig, type StartDef } from '../../config';
+import { battleConfig, type BattleConfig, type DeckObjectDef, type GameConfig, type StartDef } from '../../config';
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
@@ -47,7 +47,7 @@ export const CORNERS: StartDef = {
     { def: 'bed', x: 2, y: 2, turned: true },
     { def: 'bed', x: 4, y: 2, turned: true },
     { def: 'bed', x: 2, y: 3, turned: false },
-    { def: 'drill', x: 6, y: 4, turned: false },
+    { def: 'mill', x: 6, y: 4, turned: false },
     { def: 'collector', x: 7, y: 7, turned: false },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 7, y: 1, turned: false },
@@ -55,10 +55,29 @@ export const CORNERS: StartDef = {
   ],
 };
 
+const B = battleConfig.battle;
+
+/**
+ * A machine only the tests have: it needs nothing, an otter works it, and it can make several things. On it they look at
+ * what all such machines have in common. Its work is in a column of its own, which the first otter has marked first.
+ */
+export const MILL: DeckObjectDef = {
+  ...B.objects.smelter!,
+  h: 1,
+  cost: { steel: 40 },
+  roomTag: 'mill',
+  device: { ...B.objects.smelter!.device!, runs: 'anchored', heavy: true, column: 'research', draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 15, pace: { stone: 2 }, takes: null, outVolume: 75 },
+};
+
+/** Ground with nothing on it. */
+export const BARE: Pick<BattleConfig, 'land'> = { land: { ...B.land, scatter: [], least: { ...B.land.least, groups: [] } } };
+
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   // Raids come only when a test calls them.
-  const quiet = { ...battleConfig.battle, start: CORNERS, raids: { ...battleConfig.battle.raids, on: false } };
-  const config: GameConfig = { ...battleConfig, battle: { ...quiet, ...over } };
+  const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...over };
+  const { table } = all.day;
+  const marks = table.marks.map((m, i) => (i === 0 && m.mining ? { ...m, research: m.mining } : m));
+  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects }, day: { ...all.day, table: { ...table, marks } } } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
   const b = world.state.battle;
@@ -111,8 +130,8 @@ export const NO_RACKS: Partial<BattleConfig> = {
   start: {
     ...CORNERS,
     objects: CORNERS.objects.filter(({ def }) => {
-      const o = battleConfig.battle.objects[def];
-      return !o?.device && !o?.rackVolume;
+      const o = B.objects[def];
+      return def !== 'mill' && !o?.device && !o?.rackVolume;
     }),
     goods: {},
   },
@@ -172,7 +191,7 @@ export function objectOf(t: Bench, def: string): DeckObject {
 /** An otter without anything to do, as the state has it. */
 export function free(t: Bench, o: Otter): void {
   for (const j of t.b.jobs) if (j.otter === o.id) j.otter = -1;
-  Object.assign(o, { job: -1, device: -1, plot: -1, since: -1, haul: null, meal: null, care: null, bed: -1, asleep: false, order: -1, post: -1, swapping: 0, toX: o.x, toY: o.y, cost: 0, progress: 0, lookAt: 0 });
+  Object.assign(o, { job: -1, device: -1, dig: null, plot: -1, since: -1, haul: null, meal: null, care: null, bed: -1, asleep: false, order: -1, post: -1, swapping: 0, toX: o.x, toY: o.y, cost: 0, progress: 0, lookAt: 0 });
 }
 
 /** Lays an otter down where it stands. */

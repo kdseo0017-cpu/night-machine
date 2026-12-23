@@ -13,17 +13,18 @@
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, onVigil, skyAt, takesWork } from './calendar';
-import { assignCare, endCare, findBed, fuelTrip, isCalled } from './care';
+import { assignCare, callIn, endCare, findBed, fuelTrip, isCalled } from './care';
 import { eachDeckTile, objectDef } from './derive';
-import { fuelUrgent } from './devices';
+import { fuelAtHand, fuelUrgent } from './devices';
 import { chooseFood, mealDue } from './food';
 import { amountOf, haulStands, leaveMeal } from './goods';
 import { leaveWork, onHull } from './jobs';
 import { dutyNow, wake } from './needs';
+import { homeSpot, isOutside } from './outside';
 import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
 import { jobTiles, otterFloor } from './placement';
 import type { Otter } from './types';
-import { claimed, closingTiles, nearest, offLimits } from './ways';
+import { canGoOut, claimed, closingTiles, nearest, offLimits } from './ways';
 import { findErrand, findFuelTrip, findHoleWork, findWallWork, findWork, stow, takeTrip } from './work';
 
 /** Ordinary sleep is off and all work goes on. */
@@ -38,7 +39,7 @@ export function mayWork(g: Battle, o: Otter): boolean {
 
 /** Has it work, or a load that has to go somewhere? */
 export function hasWork(o: Otter): boolean {
-  return o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.haul !== null || o.carry !== null;
+  return o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.dig !== null || o.haul !== null || o.carry !== null;
 }
 
 /** What the ordinary needs wait for: a load in its paws, and a dish that has been begun. */
@@ -50,7 +51,7 @@ function isProtected(g: Board, o: Otter): boolean {
   return device.progress > 0 || Object.values(recipes).some((r) => amountOf(device.holds, r.item) > 0);
 }
 
-/** Leaves whatever it was after, for something that comes before it. What it carries falls at its feet. */
+/** Leaves whatever it was after, for something that comes before it. What it carries falls at its feet, but not outside. */
 function drop(g: Battle, o: Otter): void {
   leaveWork(g, o);
   putDownLoad(g, o);
@@ -161,6 +162,7 @@ function toBed(g: Battle, o: Otter, forced: boolean): boolean {
     return true;
   }
   const spot = floorSpot(g, o);
+  if (spot < 0 && isOutside(g, o)) return false;
   if (spot < 0 || spot === at(g, o)) lieDown(g, o);
   else o.post = spot;
   return true;
@@ -179,7 +181,7 @@ function floorSpot(g: Battle, o: Otter): TileIndex {
 }
 
 const theTable = (g: Battle, o: Otter): boolean => {
-  if (o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.haul) return true;
+  if (o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.dig || o.haul) return true;
   if (o.carry && !stow(g, o)) putDownLoad(g, o);
   if (o.haul) return true;
   if (mayWork(g, o)) return findWork(g, o);
@@ -189,6 +191,26 @@ const theTable = (g: Battle, o: Otter): boolean => {
   take?.();
   return take !== null;
 };
+
+// ------------------------------------------------------------------------------------------------
+// Outside
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * What brings an otter in before its load is full [director 2026-12-23]: nobody may be outside now, its day of work is
+ * over, it is hungry or tired, or the player has something else for it. The same as in the lines above, so that it does not go out
+ * again at once.
+ */
+function comesIn(g: Battle, o: Otter): boolean {
+  if (!canGoOut(g) || !mayWork(g, o) || o.errand || o.wornOut || (o.rest === 0 && o.activity !== 'overwork') || sleepy(g, o)) return true;
+  return mealDue(g, o) && chooseFood(g, o, o) !== null;
+}
+
+/** On its way in with a load: to where it is needed, to a rack, or else just behind the hull. */
+function bringIn(g: Battle, o: Otter): void {
+  if (o.haul || stow(g, o)) return;
+  o.post = homeSpot(g, o);
+}
 
 interface Line {
   id: string;
@@ -213,6 +235,8 @@ const LINES: readonly Line[] = [
 /** Settles what an otter that stands on a tile does with this tick. */
 export function decide(g: Battle, o: Otter): void {
   if (o.asleep) return stirs(g, o);
+  // An alarm: whoever is on the way out to one that is down turns round. One that is carried comes in with its helper.
+  if (o.care && !o.care.holding && g.b.raid && (isOutside(g, o) || g.b.otters.some((x) => x.id === o.care?.patient && isOutside(g, x)))) endCare(g, o);
   // Line 2: one that carries a patient lays it down first; feeding is broken off.
   if (isCalled(g, o)) {
     if (o.care?.kind === 'feed') endCare(g, o);
@@ -235,6 +259,9 @@ export function decide(g: Battle, o: Otter): void {
   o.lookAt = g.tick + g.cfg.otter.thinkTicks;
   // What the player's plans will close is no place to go on working at; to pick up or put down there takes only a moment.
   if (o.post >= 0 && !o.haul && (o.job >= 0 || o.device >= 0) && closingTiles(g).has(o.post)) leaveWork(g, o);
+  if (o.dig && comesIn(g, o)) leaveWork(g, o);
+  // A load from outside is brought in before anything else.
+  if (o.carry && !o.dig && isOutside(g, o)) return bringIn(g, o);
   if (!hasWork(o)) {
     assignFuel(g);
     if (!o.haul) assignCare(g);
@@ -310,7 +337,11 @@ export function assignFuel(g: Battle): void {
       if (tied(o)) waits = true;
       else if (!best || trip.spot.cost < best.trip.spot.cost) best = { o, trip };
     }
-    if (!best) return waits;
+    if (!best) {
+      // Those that dig come in for it.
+      if (waits && fuelAtHand(g)) for (const o of group) if (o.dig) callIn(g, o);
+      return waits;
+    }
     const { o, trip } = best;
     if (o.asleep) wake(g, o, true);
     drop(g, o);

@@ -152,7 +152,7 @@ describe('the night', () => {
   });
 
   it('without a free bed it sleeps where it stands, and is sorry for it', () => {
-    const t = bench(1, { ...BARE, start: { ...NO_RACKS.start!, hour: 23, objects: NO_RACKS.start!.objects.filter((o) => !B.objects[o.def]!.bed) } });
+    const t = bench(1, { ...BARE, start: { ...NO_RACKS.start!, hour: 23, objects: NO_RACKS.start!.objects.filter((o) => !B.objects[o.def]?.bed) } });
     setAll(t, { rest: 20 });
     t.until(() => t.b.otters.every((o) => o.asleep), t.seconds(10));
     const { rest } = first(t);
@@ -229,14 +229,14 @@ describe('meals', () => {
     for (const hunger of [D.diets.normal.startAt - 1, 0]) {
       const t = bench(1, { ...LIGHT, start: { ...CORNERS, goods: { fineMeal: 3 } } });
       const o = first(t);
-      for (const x of t.b.otters.slice(1)) for (const c of ['hauling', 'mining'] as const) x.marks[c] = 'never';
+      for (const x of t.b.otters.slice(1)) for (const c of ['hauling', 'research'] as const) x.marks[c] = 'never';
       give(t, { tile: t.at(1, 6) }, 'steel', 25);
-      o.marks.mining = 'never';
+      o.marks.research = 'never';
       t.until(() => o.carry?.item === 'steel', t.seconds(20));
       o.hunger = hunger;
       t.until(() => o.meal !== null, t.seconds(20));
       expect([o.carry, have(t, 'steel')]).toEqual([null, 25]);
-      const inRack = t.b.objects.some((x) => B.objects[x.def]!.rackVolume > 0 && (t.b.stock[String(x.tile)]?.steel ?? 0) > 0);
+      const inRack = t.b.objects.some((x) => t.config.battle.objects[x.def]!.rackVolume > 0 && (t.b.stock[String(x.tile)]?.steel ?? 0) > 0);
       expect(inRack).toBe(hunger > 0);
     }
   });
@@ -315,7 +315,7 @@ describe('mood', () => {
     const o = first(t);
     const { mood } = o;
     // The otters shoot what is put before them, one after the other.
-    const step = t.b.objects.find((x) => B.objects[x.def]!.firingStep)!;
+    const step = t.b.objects.find((x) => t.config.battle.objects[x.def]!.firingStep)!;
     const show = (n: number): void => {
       for (const m of t.b.monsters.slice(0, n)) Object.assign(m, { x: (step.tile % t.world.state.map.width), y: t.b.deck.y - 4, toX: step.tile % t.world.state.map.width, toY: t.b.deck.y - 4, hp: 0.1 });
       t.sim.dropDerived(t.world);

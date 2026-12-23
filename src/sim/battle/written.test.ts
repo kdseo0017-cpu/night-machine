@@ -182,10 +182,10 @@ describe('work', () => {
 
   it('a machine nobody may work at says so', () => {
     const t = bench(1, withStart({ hour: 9 }));
-    const drill = objectOf(t, 'drill');
+    const mill = objectOf(t, 'mill');
     only(t, {});
     t.step();
-    expect(deviceStatus(board(t), drill)).toBe('nobody');
+    expect(deviceStatus(board(t), mill)).toBe('nobody');
   });
 
   it('nobody can refuel when all wear combat gear and the store runs low', () => {

@@ -1,6 +1,6 @@
 /** What every battle rule works with in one tick: the state, its derived data and the numbers. */
 import type { BattleConfig, Column, GameConfig, MonsterDef } from '../../config';
-import type { Sim, StepContext, World } from '../../core/types';
+import type { Clock, Sim, StepContext, World } from '../../core/types';
 import type { MapState, TileIndex } from '../map/types';
 import { STRAIGHT_STEP } from '../pathfinding/types';
 import { indexMonsters, refresh, type BattleDerived } from './derive';
@@ -18,6 +18,7 @@ export interface Board {
   map: MapState;
   b: BattleState;
   d: BattleDerived;
+  clock: Clock;
 }
 
 /** The battle of a world for reading only (previews, bots). Null when there is none. */
@@ -27,7 +28,7 @@ export function readBattle(sim: Sim, world: World): Board | null {
   if (!b || !d) return null;
   refresh(d, world.state.map, b, sim.config);
   indexMonsters(d, b);
-  return { config: sim.config, cfg: sim.config.battle, map: world.state.map, b, d };
+  return { config: sim.config, cfg: sim.config.battle, map: world.state.map, b, d, clock: world.clock };
 }
 
 /** Opens the battle for reading and changing, with its derived data up to date. Null outside a battle. */
@@ -37,7 +38,7 @@ export function openBattle(ctx: StepContext): Battle | null {
   if (!b || !d) return null;
   refresh(d, ctx.state.map, b, ctx.config);
   indexMonsters(d, b);
-  return { ctx, config: ctx.config, cfg: ctx.config.battle, map: ctx.state.map, b, d, tick: ctx.world.clock.tick };
+  return { ctx, config: ctx.config, cfg: ctx.config.battle, map: ctx.state.map, b, d, clock: ctx.world.clock, tick: ctx.world.clock.tick };
 }
 
 /** Call after every edit of the map or the deck objects. */

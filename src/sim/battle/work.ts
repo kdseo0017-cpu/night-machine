@@ -11,6 +11,7 @@ import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, 
 import { cropCalls } from './food';
 import { amountOf, atHand, available, freshAt, goodsAt, kindsIn, missing, rackAt, rankOf, room, supplied } from './goods';
 import { jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
+import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
@@ -87,8 +88,8 @@ function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, an
 }
 
 /**
- * A trip for fuel, or null when there is none to fetch or the store is full. Single pieces are taken off a drill only
- * once the dark is here: before that its digger would leave it after every piece.
+ * A trip for fuel, or null when there is none to fetch or the store is full. Single pieces are taken out of a machine
+ * only once the dark is here.
  */
 export function findFuelTrip(g: Board, o: Otter): Trip | null {
   const heart = heartOf(g);
@@ -358,6 +359,15 @@ function givesWay(g: Board, sitter: Otter, mark: Mark, device: DeckObject): bool
   return !def.keepsHalf || device.progress * 2 < pieceTicks(g, def, device.makes) * 1000;
 }
 
+/** Out to the nearest marked rock or vein. It digs until its load is full, whatever the two hours of other work. */
+function digging({ g, o, reach }: Look): Take | null {
+  const spot = findDig(g, o, reach);
+  return spot && ((): void => {
+    o.dig = { tile: spot.dig, progress: 0 };
+    o.post = spot.tile;
+  });
+}
+
 /** Fuel for the generator before all other goods. */
 function hauling({ g, o, reach }: Look): Take | null {
   const fuel = g.b.fuel.filling || g.b.fuel.ordered ? findFuelTrip(g, o) : null;
@@ -378,7 +388,7 @@ const FIND: Record<Column, (look: Look) => Take | null> = {
   cooking: atDevice('cooking'),
   construction,
   growing,
-  mining: atDevice('mining'),
+  mining: digging,
   crafting: atDevice('crafting'),
   hauling,
   research: atDevice('research'),
@@ -433,6 +443,7 @@ export function findWallWork(g: Battle, o: Otter): Take | null {
 /** The column an otter works in now, or null. */
 export function columnOf(g: Board, o: Otter): Column | null {
   if (o.care) return 'care';
+  if (o.dig) return 'mining';
   if (o.plot >= 0) return 'growing';
   if (o.job >= 0) return 'construction';
   const device = g.d.objects.get(o.device);
