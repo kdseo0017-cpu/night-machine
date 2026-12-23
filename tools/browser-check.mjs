@@ -2,11 +2,11 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes; the parts (first, day,
-// hand, raid, dark, still, lost) do not depend on each other and can run one by one.
+// hand, outside, raid, dark, still, lost) do not depend on each other and can run one by one.
 //
 // What it plays: the first minutes from the beginning (panels, orders, a smelter, saving, "continue"); a raid and a
 // chase on the last day before the dark era; the otters' day (their state, the table of work, stock targets, mushroom
-// tiles, a room, the second module, the save slots); the whole dark era into the light, with a record saved and watched; and
+// tiles, a room, the second module, the save slots); digging outside (marking, waiting for those outside); the whole dark era into the light, with a record saved and watched; and
 // three lost runs: one that stood still, one out of fuel with two saves to go back to, and one without a save. Debug commands (developer mode, `#dev`) only
 // set the scenes up.
 //
@@ -207,6 +207,14 @@ const find = async (def) => {
   const o = b.objects.find((x) => x.def === def);
   return o && { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y };
 };
+/** Marks the nearest rocks or veins that give something, without the mouse. */
+const markNearest = async (item, count) => {
+  const { state } = await world();
+  const { deck } = state.battle;
+  const far = (o) => Math.hypot(o.x - deck.x - 4, o.y - deck.y - 4);
+  const tiles = (await page.evaluate(() => globalThis.nightMachine.land())).filter((o) => o.item === item).sort((p, q) => far(p) - far(q));
+  await debug({ type: 'dig.mark', tiles: tiles.slice(0, count).map((o) => o.y * state.map.width + o.x), on: true });
+};
 /** Takes a tool of the build panel in hand, from whatever drawer it is in. */
 const tool = async (id) => {
   const drawer = await page.evaluate((x) => document.querySelector(`#work [data-id="${x}"]`)?.dataset.in, id);
@@ -260,7 +268,7 @@ await clear('first minute');
 await wordsWhole('first minute');
 await shot('01-first-minute');
 expect((await text('#eraWhen')).startsWith('암흑기까지') && (await page.isVisible('#era')), 'the line about the dark era is there');
-for (const id of ['mortar', 'drill', 'smelter', 'materialRack', 'demolish', 'rebuild', 'repair']) {
+for (const id of ['mortar', 'smelter', 'materialRack', 'demolish', 'rebuild', 'repair']) {
   const drawer = await page.evaluate((x) => document.querySelector(`#work [data-id="${x}"]`)?.dataset.in, id);
   if (drawer && !(await page.isVisible(`#work [data-id="${id}"]`))) await press(`[data-drawer="${drawer}"]`);
   const box = await page.locator(`#work [data-id="${id}"]`).boundingBox();
@@ -360,13 +368,15 @@ await press('[data-speed="1"]');
   expect(near(back.x, home.x) && near(back.y, home.y), 'a key brings it back to the machine');
 }
 
-// The drill says what it does; orders given while paused count.
-const drill = await find('drill');
-await clickTile(drill.x, drill.y);
-expect(await page.isVisible('#info'), 'a click on the drill opens its panel');
-await wordsWhole('drill panel');
-await press('#info [data-send*="ore"]');
-expect((await find('drill')).makes === 'ore', 'the drill is set to ore, while paused');
+// The rig before the hull says what it does; orders given while paused count.
+const rig = await find('rig');
+await clickTile(rig.x + 1, rig.y);
+expect(await page.isVisible('#info'), 'a click on the rig opens its panel');
+await wordsWhole('rig panel');
+await press('#info [data-send*="device.power"]');
+expect((await find('rig')).on === false, 'the rig is turned off, while paused');
+await press('#info [data-send*="device.power"]');
+expect((await find('rig')).on === true, 'and on again');
 await press('#pause');
 const rack = await find('materialRack');
 await clickTile(rack.x, rack.y);
@@ -507,6 +517,7 @@ await wait(250);
 expect(await page.isVisible('#tip .gauge'), 'and back on the next wall');
 await page.keyboard.press('Control+z');
 await page.keyboard.press('Escape');
+await markNearest('ore', 4);
 await speed(6);
 await until('the smelter stands', (x) => x.state.battle.objects.some((o) => o.def === 'smelter'), 60);
 const w1 = await playOn('the first steel', (x) => x.state.battle.objects.some((o) => o.def === 'smelter' && (o.progress > 0 || (o.holds.steel ?? 0) > 0)), 60);
@@ -796,21 +807,23 @@ await page.mouse.click((await at(-3, 4)).x, (await at(-3, 4)).y, { button: 'righ
 await wait(150);
 expect(!(await page.isVisible('#info')), 'a right click beside the machine closes the panel');
 // The window of a machine has the same as a button, for the otter that was selected.
-const drill = await find('drill');
+await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
+await wait(150);
+const stove = await find('stove');
 await press('#crew .card >> nth=1');
-await clickTile(drill.x, drill.y);
+await clickTile(stove.x, stove.y);
 await wait(150);
 const send = '#info [data-send*="otter.do"]';
-expect((await page.locator(send).count()) === 1 && (await text(send)).includes('먼저 시키기'), 'the window of the drill offers to send the otter');
+expect((await page.locator(send).count()) === 1 && (await text(send)).includes('먼저 시키기'), 'the window of the stove offers to send the otter');
 await wordsWhole('the window with an order');
 await panelWhole('the window with an order');
 await shot('52-order-in-the-window');
 await bothLanguages('order in the window');
 await press(send);
 await wait(150);
-expect((await battle()).otters[1].errand?.id === drill.id, 'and sends it');
+expect((await battle()).otters[1].errand?.id === stove.id, 'and sends it');
 await page.keyboard.press('Escape');
-await clickTile(drill.x, drill.y);
+await clickTile(stove.x, stove.y);
 expect((await page.locator(send).count()) === 0, 'without an otter there is no such button');
 await page.keyboard.press('Escape');
 await press('#pause');
@@ -818,6 +831,101 @@ await playOn('the otter has built its step', (x) => !x.state.battle.jobs.some((j
 await playOn('all steps stand', (x) => !x.state.battle.jobs.some((j) => j.def === 'firingStep'), 90);
 await wait(300);
 await shot('53-steps-in-a-row');
+}
+
+// ---------------------------------------------------------------- digging outside
+if (plays('outside')) {
+await open('#start');
+await press('#pause');
+const marks = async () => Object.keys((await battle()).land.marked).length;
+await page.mouse.move(width / 2, height / 2);
+for (let i = 0; i < 4; i++) {
+  await page.mouse.wheel(0, 100);
+  await wait(60);
+}
+// The view a little up, so that nothing lies over the ground above the machine.
+await page.mouse.move(width / 2, height / 2);
+await page.mouse.down({ button: 'right' });
+await page.mouse.move(width / 2, height / 2 + height / 4, { steps: 5 });
+await page.mouse.up({ button: 'right' });
+await wait(150);
+const { deck: base } = await battle();
+const found = [];
+for (const o of await page.evaluate(() => globalThis.nightMachine.land())) {
+  const p = await page.evaluate(([x, y]) => {
+    const q = globalThis.nightMachine.screenOf(x + 0.5, y + 0.5);
+    return { ...q, free: document.elementFromPoint(q.x, q.y)?.tagName === 'CANVAS' };
+  }, [o.x, o.y]);
+  const far = Math.hypot(o.x - base.x - 4, o.y - base.y - 4);
+  if (p.free && far < 28) found.push({ x: o.x - base.x, y: o.y - base.y, far });
+}
+found.sort((p, q) => p.far - q.far);
+expect(found.length > 0, `rocks or veins are in sight of the machine (${found.length} tiles)`);
+const [spot] = found;
+const over = await at(spot.x, spot.y);
+await page.mouse.move(over.x, over.y);
+await wait(400);
+expect(/바위|광맥/.test(await text('#tip')), `under the mouse stands what it is (${await text('#tip')})`);
+await press('#crew .card >> nth=0');
+await clickTile(spot.x, spot.y);
+const patch = await marks();
+expect(patch > 0, `a click marks a whole patch (${patch})`);
+expect(await page.isVisible('#info'), 'and the panel that was open stays open');
+await shot('54-marked');
+await clickTile(spot.x, spot.y);
+expect((await marks()) === 0, 'another click takes the marks off');
+await page.keyboard.press('Escape');
+{
+  const [a, z] = [await at(spot.x, spot.y), await at(spot.x + 5, spot.y + 5)];
+  const seen = await page.evaluate(() => globalThis.nightMachine.screenOf(0, 0));
+  await page.mouse.move(a.x, a.y, { steps: 3 });
+  await page.mouse.down();
+  await page.mouse.move((a.x + z.x) / 2, (a.y + z.y) / 2, { steps: 5 });
+  await page.mouse.move(z.x, z.y, { steps: 5 });
+  await wait(100);
+  await shot('55-marking-an-area');
+  await page.mouse.up();
+  await wait(150);
+  const now = await page.evaluate(() => globalThis.nightMachine.screenOf(0, 0));
+  expect((await marks()) > 0 && Math.hypot(now.x - seen.x, now.y - seen.y) < 1, 'dragging from a rock marks the area and leaves the view where it is');
+}
+await press('#pause');
+const outside = (b) => b.otters.filter((o) => o.x < b.deck.x || o.y < b.deck.y || o.x >= b.deck.x + b.deck.size || o.y >= b.deck.y + b.deck.size);
+await playOn('an otter digs outside', (x) => outside(x.state.battle).some((o) => o.dig && o.carry), 40);
+await speed(1);
+await wait(300);
+await shot('56-digging');
+await wordsWhole('digging');
+expect((await page.locator('[data-chip^="rack."], [data-chip^="locked."]').count()) === 0, 'no alarm about otters that are only outside');
+// It waits for whoever is outside, and says so on its button.
+await press('#drive');
+await wait(200);
+expect((await battle()).travel.leaving && (await text('#driveHint')).includes('기다리는'), `the machine waits for those outside (${await text('#driveHint')})`);
+await wordsWhole('waiting to leave');
+await shot('57-waiting');
+await press('#drive');
+await wait(150);
+expect(!(await battle()).travel.leaving && (await battle()).travel.phase === 'anchored', 'the same button calls it off');
+await press('#drive');
+await until('it leaves with everybody aboard', (x) => x.state.battle.travel.phase === 'moving' && outside(x.state.battle).length === 0, 40);
+await wait(600);
+await shot('58-driving-with-the-rig-up');
+expect((await marks()) === 0, 'nothing is marked any more');
+// On to the first shale field: the rig works there three times as fast.
+await speed(6);
+await wait(1000);
+await shot('59-ground-ahead');
+await press('#drive');
+await until('it stands again', (x) => x.state.battle.travel.phase === 'anchored', 30);
+// Racks that touch are opened as one.
+await press('#pause');
+await page.keyboard.press('c');
+const rack = await find('materialRack');
+await clickTile(rack.x, rack.y);
+expect((await page.locator('#info .goods div').count()) > 1, 'a click on a rack lists the goods of the whole block');
+await panelWhole('the racks');
+await shot('60-racks');
+await bothLanguages('racks');
 }
 
 // ---------------------------------------------------------------- one day before the dark era
@@ -1113,7 +1221,7 @@ const savedTick = JSON.parse(ownSave).log.endTick;
 // Enough for the dark, but not for leaving two hours before it.
 const has = await battle();
 const fuelAboard = [...Object.values(has.stock), ...has.objects.map((o) => o.holds)].reduce((n, x) => n + (x.shale ?? 0), 0);
-await debug({ type: 'device.make', object: (await find('drill')).id, item: 'ore' });
+await debug({ type: 'device.power', object: (await find('rig')).id, on: false });
 await debug({ type: 'debug.goods', item: 'shale', amount: 490 - fuelAboard });
 await toWarning();
 expect(/\d+초 뒤에 출발하면 연료가 충분합니다/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `it does not say to leave while that wastes fuel (${await text('#banner')})`);
@@ -1161,11 +1269,11 @@ expect((await world()).over === null && (await world()).clock.tick === savedTick
 
 // ---------------------------------------------------------------- out of fuel
 await press('#pause');
-await debug({ type: 'device.make', object: (await find('drill')).id, item: 'ore' });
+await debug({ type: 'device.power', object: (await find('rig')).id, on: false });
 await press('#drive');
 await until('the machine drives too early', (x) => x.state.battle.travel.phase === 'moving', 12);
 await wait(200);
-expect((await text('#banner')).includes('정박해서 셰일을 더 캐고'), `with far too little it says to anchor and dig (${await text('#banner')})`);
+expect((await text('#banner')).includes('정박해서 셰일을 더 퍼 올리고'), `with far too little it says to anchor and pump (${await text('#banner')})`);
 expect((await page.locator('#era.soon').count()) === 1 && !(await page.locator('[data-chip="fuel"]').count()), 'the line at the top is red, and no alarm repeats it');
 await press('#era');
 await wait(150);
