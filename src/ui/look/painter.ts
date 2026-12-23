@@ -376,7 +376,7 @@ export class LookPainter implements Painter {
       const [lx, ly] = lampPoint(grid, tile, aim.x, aim.y);
       const x = cx + ca * LAMP_AT.ahead + sa * LAMP_AT.left + (lx - cx) * 0.1;
       const y = cy + sa * LAMP_AT.ahead - ca * LAMP_AT.left + (ly - cy) * 0.1;
-      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + Math.max(0, 1 - v.fired) : 1);
+      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
     }
   }
 

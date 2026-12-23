@@ -7,8 +7,12 @@ import { Session } from '../session';
 import * as dims from './dims';
 import { GROUND_Y, TILT } from './dims';
 import { distance, pause } from './gaze';
+import { MAX_CONE, shared } from './gl/lit';
 import { Jolt, JOLT } from './jolt';
 import { CREW, goodsOf, KIT, kitOf } from './kit';
+import { LightRig } from './lights';
+import { LAMPS, tierAt } from './tiers';
+import { GUN, Show, waveFront } from '../show';
 import { boxesOn, pick, type OtterBox } from './pick';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
 import { modelDims, RigSet, type Rig, type Words } from './models';
@@ -201,6 +205,68 @@ describe('the camera push', () => {
     j.hit('wall', 1, 0);
     j.update(0.15);
     expect(far(j, true)).toBeLessThan(0.03);
+  });
+});
+
+describe('the searchlights', () => {
+  it('keep their places when there are more guns than places, however often each fires', () => {
+    const rig = new LightRig(new THREE.Scene(), 'low');
+    const at = { x: 0, y: 0 };
+    const shown = (time: number, weight: (i: number) => number): Map<number, number> => {
+      rig.begin();
+      for (let i = 0; i < MAX_CONE + 4; i++) rig.cone(i, i * 4, 1, 0, i * 4, 0, -8, LAMPS.search, 1, weight(i));
+      rig.apply(tierAt(0, 0), at, { x: 20, y: 10 }, [], 1, 1, time);
+      return new Map(Array.from({ length: shared.uConeN.value }, (_, k) => [(shared.uConeApex.value[k] as THREE.Vector4).x / 4, (shared.uConeCol.value[k] as THREE.Vector4).x]));
+    };
+    for (let f = 0; f < 60; f++) shown(f / 60, () => 2);
+    const before = shown(1, () => 2);
+    expect(before.size).toBe(MAX_CONE);
+    // Everyone fires in turn: nobody's lamp jumps.
+    for (let f = 1; f <= 60; f++) expect([...shown(1 + f / 60, (i) => 2 + 0.4 * ((f + i) % 2)).keys()].sort()).toEqual([...before.keys()].sort());
+    // Two find a target while two others lose theirs: they change over, and no lamp's light ever jumps.
+    let last = shown(2.1, () => 2);
+    const lost = [...last.keys()].slice(0, 2);
+    for (let f = 1; f <= 90; f++) {
+      const now = shown(2.1 + f / 60, (i) => (lost.includes(i) ? 1 : 2));
+      const full = Math.max(...now.values());
+      for (const i of new Set([...now.keys(), ...last.keys()])) expect(Math.abs((now.get(i) ?? 0) - (last.get(i) ?? 0))).toBeLessThan(full * 0.1);
+      expect(now.size).toBeLessThanOrEqual(MAX_CONE);
+      last = now;
+    }
+    expect(lost.some((i) => last.has(i))).toBe(false);
+  });
+});
+
+describe('the picture of the guns', () => {
+  it('no gun fires before it is awake', () => {
+    for (const w of Object.values(cfg.weapons)) expect(GUN.wake).toBeLessThan(w.shotSeconds);
+  });
+
+  it('a shockwave moves monsters from where they were seen to where they are, dazed for its time', () => {
+    const session = new Session({ seed: 3, start: 'lastDay' });
+    session.send({ type: 'debug.raid', count: 4 });
+    session.frame(0.1);
+    const show = new Show(() => {}, () => {});
+    show.settle(session);
+    show.update(session, 0.1);
+    const { b, config } = session.board();
+    const m = b.monsters[0] as (typeof b.monsters)[number];
+    const v = show.monsters.get(m.id) as NonNullable<ReturnType<typeof show.monsters.get>>;
+    const seen = { x: v.x, y: v.y };
+    // It stands still where the wave has put it.
+    Object.assign(m, { x: m.x + 2, toX: m.x + 2, toY: m.y, cost: 0, progress: 0, wake: session.world.clock.tick + 2 * config.tickRate });
+    show.wave({ otter: b.otters[0]?.id ?? 0, from: { x: seen.x - 2, y: seen.y }, angle: 0, reach: 4.5, wide: 5, still: 2, pushed: [{ id: m.id, dx: 2, dy: 0 }] });
+    session.speed = 1;
+    let far = seen.x;
+    for (let f = 0; f < 60; f++) {
+      session.frame(1 / 60);
+      show.update(session, 1 / 60);
+      expect(v.x).toBeGreaterThanOrEqual(far - 0.02);
+      far = v.x;
+    }
+    expect(v.x).toBeCloseTo(m.x + 0.5, 1);
+    expect(v.stun).toBeGreaterThan(0.9);
+    expect(waveFront(10, 4.5)).toBe(4.5);
   });
 });
 

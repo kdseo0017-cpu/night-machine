@@ -9,7 +9,7 @@
  *
  * A lamp that is off is invisible, so that three.js builds the shaders without it and it costs nothing. Everything else
  * is no three.js light at all: the rooms and the heart come from the light map, and flashes, fires, glowing machines
- * and the other searchlights from the shared arrays (gl/lit.ts), where the strongest twelve win a place.
+ * and the other searchlights from the shared arrays (gl/lit.ts), where the strongest eight win a place.
  */
 import * as THREE from 'three';
 import type { Quality } from '../painter';
@@ -34,6 +34,9 @@ interface Cone {
   def: LampDef;
 }
 
+/** Seconds in which a searchlight goes down, or comes up, when the places are not enough for all. [Claude, for testing] */
+const PLACE_SECONDS = 0.5;
+
 export class LightRig {
   private readonly hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   private readonly sun = new THREE.DirectionalLight(0xffffff, 1);
@@ -47,6 +50,9 @@ export class LightRig {
   private cones: Cone[] = [];
   /** The searchlights that had the shadows in the last frame keep them while they shine. */
   private shadowed: number[] = [];
+  /** The lamps that have a place among the MAX_CONE, and how far each has come up, 0-1. */
+  private readonly places = new Map<number, number>();
+  private then = 0;
   private sunHalf = 0;
   /** Brightness of the strips themselves, per zone. */
   readonly strips = Array.from({ length: ZONES }, () => new THREE.Color());
@@ -206,7 +212,8 @@ export class LightRig {
     const k = HEART.light * heart * breath;
     shared.uHeartCol.value.set(HEART.color.r * k, HEART.color.g * k, HEART.color.b * k);
 
-    this.applyCones();
+    this.applyCones(Math.max(0, Math.min(0.1, time - this.then)));
+    this.then = time;
     this.pick();
     const { burst, ask } = this;
     burst.visible = ask.k > 0.01;
@@ -220,17 +227,50 @@ export class LightRig {
     }
   }
 
-  private applyCones(): void {
+  /**
+   * With more lamps than places the ones that shine keep theirs, unless another matters clearly more. Then the old one
+   * goes down before the new one comes up: twelve lamps that took turns from picture to picture were flashes.
+   */
+  private seat(dt: number): void {
+    const { places } = this;
+    const here = new Set(this.cones.map((c) => c.key));
+    for (const key of places.keys()) if (!here.has(key)) places.delete(key);
+    const crowded = this.cones.length > MAX_CONE;
+    const chosen = new Set<number>();
+    if (!crowded) for (const c of this.cones) chosen.add(c.key);
+    else {
+      // One after another, and rather where no other lamp stands: no side of the base is to fire into the dark.
+      const taken: Cone[] = [];
+      const rank = (c: Cone): number => c.weight + (places.has(c.key) ? 0.75 : 0) - 0.3 * taken.filter((t) => Math.hypot(t.x - c.x, t.z - c.z) < 3).length;
+      const left = [...this.cones].sort((p, q) => p.key - q.key);
+      while (taken.length < MAX_CONE) {
+        const best = left.reduce((p, q) => (rank(q) > rank(p) ? q : p));
+        left.splice(left.indexOf(best), 1);
+        taken.push(best);
+        chosen.add(best.key);
+      }
+    }
+    for (const [key, k] of places) {
+      const next = k + (chosen.has(key) ? dt : -dt) / PLACE_SECONDS;
+      if (next <= 0) places.delete(key);
+      else places.set(key, Math.min(1, next));
+    }
+    for (const key of chosen) if (!places.has(key) && places.size < MAX_CONE) places.set(key, crowded ? 0.01 : 1);
+    this.cones = this.cones.filter((c) => places.has(c.key));
+  }
+
+  private applyCones(dt: number): void {
+    this.seat(dt);
     // The ones that had a shadow keep it, so that shadows do not jump from lamp to lamp.
-    const rank = (c: Cone): number => c.weight + (this.shadowed.includes(c.key) ? 0.5 : 0);
+    const rank = (c: Cone): number => c.weight + (this.shadowed.includes(c.key) ? 0.75 : 0);
     this.cones.sort((p, q) => rank(q) - rank(p) || p.key - q.key);
-    const n = Math.min(MAX_CONE, this.cones.length);
+    const n = this.cones.length;
     this.shadowed = this.cones.slice(0, SHADOW_SPOTS).map((c) => c.key);
     for (let i = 0; i < n; i++) {
       const c = this.cones[i] as Cone;
       const d = c.def;
       // One that follows something close is turned down, so that what it lights is always about as bright.
-      const k = c.level * (d.focus ? Math.min(1, Math.max(0.13, ((c.reach - 1.2) / d.focus / 7) ** LAMPS.decay)) : 1);
+      const k = c.level * (this.places.get(c.key) ?? 1) * (d.focus ? Math.min(1, Math.max(0.13, ((c.reach - 1.2) / d.focus / 7) ** LAMPS.decay)) : 1);
       // Close by it opens, so that it still covers a few of them.
       const angle = d.angle * (d.focus ? 1 + 1.1 * Math.min(1, Math.max(0, 1 - (c.reach - 4) / 8)) : 1);
       _v.set(c.tx - c.x, c.ty - c.y, c.tz - c.z).normalize();

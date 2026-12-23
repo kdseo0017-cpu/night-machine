@@ -216,15 +216,15 @@ export class Sound {
         // A dry double beat: the shot, and the barrel falling back into its place. The two barrels differ a little.
         const f = wild(0.1) * (power < 0 ? 0.92 : 1.04);
         this.burst(out, now, 0.034, 0.5, 'bandpass', 1050 * f, 0.7);
-        this.tone(out, now, 'triangle', 168 * f, 56, 0.085, 0.66);
-        this.burst(out, now + 0.068, 0.02, 0.24, 'bandpass', 640 * f, 1.6);
-        this.tone(out, now + 0.068, 'triangle', 112 * f, 74, 0.045, 0.24);
+        this.tone(out, now, 'triangle', 168 * f, 56, 0.095, 0.8);
+        this.burst(out, now + 0.072, 0.026, 0.5, 'bandpass', 640 * f, 1.4);
+        this.tone(out, now + 0.072, 'triangle', 122 * f, 70, 0.07, 0.5);
         break;
       }
       case 'otterGun':
         // A small crack, thin beside a turret.
-        this.burst(out, now, 0.02, 0.3, 'highpass', 2500 * wild(0.2), 0.8);
-        this.tone(out, now, 'triangle', 430 * wild(0.14), 170, 0.035, 0.17);
+        this.burst(out, now, 0.022, 0.42, 'highpass', 2400 * wild(0.2), 0.8);
+        this.tone(out, now, 'triangle', 430 * wild(0.14), 170, 0.045, 0.3);
         break;
       case 'mortar':
         // The thump: air driven out of a wide tube, and the mount taking the blow.

@@ -25,7 +25,7 @@ const TAU = 2 * Math.PI;
  * How the guns move on the screen. When they fire, at whom and whether they hit is the simulation's alone; this only
  * lets the eye follow it. [Claude, for testing]
  */
-const GUN = {
+export const GUN = {
   /** Tiles a second a bullet flies in the picture, and the longest it takes: what it strikes answers when it is there. */
   bullet: 75, longest: 0.12,
   /** Seconds a gun keeps looking where it fired: the kick belongs to that shot. */

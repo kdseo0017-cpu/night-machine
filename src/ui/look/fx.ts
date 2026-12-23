@@ -157,6 +157,8 @@ interface Blast {
   seed: number;
   /** 1 = a full flash; less when others have just gone off. */
   k: number;
+  /** Its own fire burns low: there were flashes enough. */
+  low: boolean;
   outside: boolean;
   /** Seconds its smoke is ahead of its age: with many shells the older clouds make room for the new ones. */
   worn: number;
@@ -269,13 +271,14 @@ export class LookFx {
         this.jolt.hit('wave', -Math.cos(angle), -Math.sin(angle));
       },
       shellFired: (from, to) => {
-        this.thumps.push({ x: from.x, y: from.y, angle: Math.atan2(to.y - from.y, to.x - from.x), age: 0, k: this.rush > 3 ? 0.04 : this.rush === 1 && this.bigFlash() ? 1 : LAMP.weak });
+        this.thumps.push({ x: from.x, y: from.y, angle: Math.atan2(to.y - from.y, to.x - from.x), age: 0, k: this.rush > 3 ? 0.04 : this.thumps.some((p) => p.age < QUIET && Math.hypot(p.x - from.x, p.y - from.y) < NEIGHBOUR) ? LAMP.weak : 1 });
         this.jolt.hit('mortar', from.x - to.x, from.y - to.y);
       },
       shellLanded: (at) => {
         // One black hole in the ground, however many shells fall there.
         for (const p of this.blasts) if (Math.hypot(p.x - at.x, p.y - at.y) < 1.6) p.bare = true;
-        this.blasts.push({ x: at.x, y: at.y, age: 0, seed: this.seeds++, k: this.bigFlash() ? 1 : LAMP.weak, outside: !this.aboard(at.x, at.y), worn: 0, bare: false });
+        const flash = this.bigFlash();
+        this.blasts.push({ x: at.x, y: at.y, age: 0, seed: this.seeds++, k: flash === 'new' ? 1 : LAMP.weak, low: flash === 'none', outside: !this.aboard(at.x, at.y), worn: 0, bare: false });
         if (this.blasts.length > 12) this.blasts.shift();
         this.knock('blast', at);
       },
@@ -345,12 +348,14 @@ export class LookFx {
   }
 
   /** Whether another flash may light a large part of the screen now. */
-  private bigFlash(): boolean {
+  private bigFlash(): 'new' | 'same' | 'none' {
     const now = this.time();
+    // What goes off in the same moment is one flash.
+    if (this.rush <= 6 && this.bigFlashes.some((at) => now - at < 0.05)) return 'same';
     this.bigFlashes = this.bigFlashes.filter((at) => now - at < 1);
-    if (this.bigFlashes.length >= (this.rush > 6 ? 0 : this.rush > 3 ? 1 : BIG_FLASHES)) return false;
+    if (this.bigFlashes.length >= (this.rush > 6 ? 0 : this.rush > 3 ? 1 : BIG_FLASHES)) return 'none';
     this.bigFlashes.push(now);
-    return true;
+    return 'new';
   }
 
   /** Pushes the camera away from where it happened. */
@@ -409,7 +414,7 @@ export class LookFx {
       const { flame, light: lamp } = p.byHand ? RIFLE : TURRET;
       if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
     }
-    for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * 0.4, WALL_H + 0.8, p.y + Math.sin(p.angle) * 0.4, 5.5, FLASH.muzzle, 18 * p.k * (1 - p.age / 0.16) * spike);
+    for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * 0.4, WALL_H + 0.8, p.y + Math.sin(p.angle) * 0.4, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
       // The lamp lives as long as the baked fire burns; without a bake it follows a plain curve.
@@ -485,7 +490,7 @@ export class LookFx {
     // The latest blasts get the clouds; an older one has thinned out by then.
     this.blasts.slice(-CLOUDS).forEach((p, i) => {
       const cloud = this.clouds_[i];
-      if (cloud?.show(p.x, p.outside ? ground : 0, p.y, p.outside, p.age + p.worn, hash2(p.seed, 5, 1), rig.place(p.seed), this.calm || p.k < 1)) this.anySeen = true;
+      if (cloud?.show(p.x, p.outside ? ground : 0, p.y, p.outside, p.age + p.worn, hash2(p.seed, 5, 1), rig.place(p.seed), this.calm || p.low)) this.anySeen = true;
     });
   }
 
@@ -576,7 +581,7 @@ export class LookFx {
     const ground = p.outside ? level : 0;
     const h = (i: number, k: number): number => hash2(i, p.seed, k);
     s.from(p.outside);
-    if (!p.bare) s.mark(p.x, ground, p.y, 2.8, 0.75 * Math.min(1, a / 0.08) * Math.max(0, 1 - a / 40), h(3, 9));
+    if (!p.bare) s.mark(p.x, ground, p.y, 2.8, 0.75 * Math.min(1, a / 0.4) * Math.max(0, 1 - a / 40), h(3, 9));
     if (a > 3.2) return;
     for (let i = 0; i < 16; i++) s.fragment(p.x, ground + 0.2, p.y, ground, p.seed, i, a - 0.02, CLODS);
     for (let i = 0; i < 7; i++) s.fragment(p.x, ground + 0.3, p.y, ground, p.seed + 0.5, i, a, IRON);
@@ -586,7 +591,7 @@ export class LookFx {
       const k = a / 0.55;
       const r = (Math.floor(i / 2) / 6) * TAU + h(Math.floor(i / 2), 35) * 0.9;
       const d = (0.5 + 2.1 * (1 - (1 - k) ** 3)) * (i % 2 ? 0.72 : 1) * (0.75 + 0.4 * h(i, 36));
-      s.smoke(p.x + Math.cos(r) * d, ground + 0.25 + 0.7 * k * (1 - k), p.y + Math.sin(r) * d, 0.4 + k * 0.55, SOIL, 0.7 + 0.4 * h(i, 37), 0.95 * Math.min(1, a / 0.03) * (1 - k) ** 0.9, r, i + p.seed, 0.2);
+      s.smoke(p.x + Math.cos(r) * d, ground + 0.25 + 0.7 * k * (1 - k), p.y + Math.sin(r) * d, 0.4 + k * 0.55, SOIL, 0.7 + 0.4 * h(i, 37), 0.95 * smoothstep(0, 0.12, a) * (1 - k) ** 0.9, r, i + p.seed, 0.2);
     }
     // What falls back lies round the foot of the smoke for a moment.
     if (a > 0.15 && a < 1.7) for (let i = 0; i < 7; i++) {
