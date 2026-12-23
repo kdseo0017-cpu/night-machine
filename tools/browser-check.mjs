@@ -249,6 +249,12 @@ await shot('00-title');
 await wordsWhole('title');
 expect(!(await page.isVisible('#goOn')), 'nothing to continue at first');
 await press('#start');
+// Nothing to fill the generator with: the button says so.
+const heap = (b) => Object.values(b.stock).reduce((n, x) => n + (x.shale ?? 0), 0) + b.objects.reduce((n, o) => n + (o.def === 'heart' ? 0 : (o.holds.shale ?? 0)), 0);
+expect(heap(await battle()) === 0, 'at first there is no shale but in the generator');
+await press('#fillUp');
+await wait(200);
+expect((await text('#say')).includes('채울 셰일이 없습니다') && !(await battle()).fuel.ordered, `filling up says that there is no shale (${await text('#say')})`);
 await wait(1500);
 await clear('first minute');
 await wordsWhole('first minute');
@@ -269,7 +275,20 @@ for (const what of ['signal', 'power', 'item.shale', 'fuel']) {
   await wait(150);
   expect(await page.isVisible('#tip'), `${what} explains itself`);
   await wordsWhole(`explanation of ${what}`);
+  if (what === 'signal') expect(!/\d/.test(await text('#tip')), `the signal shows its number and no other (${await text('#tip')})`);
 }
+// Every button under the mouse has its own explanation, and an open drawer closes with Esc.
+for (const id of ['repairAll', 'repair', 'demolish', 'undo', 'repairAll']) {
+  const box = await page.locator(`#work [data-id="${id}"]`).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await wait(200);
+  const name = await text(`#work [data-id="${id}"] span:not(.sign)`);
+  expect((await text('#tip b')) === name, `the note follows the mouse to ${name} (${await text('#tip b')})`);
+}
+expect(await page.isVisible('#work .shelf'), 'a drawer is open');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.isVisible('#work .shelf')), 'Esc closes it');
 await press('#era');
 expect(await page.isVisible('#eraBox'), 'a click on the line opens what is missing');
 await wordsWhole('dark era window');
@@ -438,6 +457,7 @@ await press('#info [data-move]');
 await clickTile(2, 6);
 expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
 await clickTile(2, 6);
+await wait(150);
 expect((await page.isVisible('#info [data-send*="job.cancel"]')) && (await text('#info')).includes('여기로 옮길 예정'), 'a click on the planned place opens its panel');
 await shot('24-planned-place');
 await clickTile(rack.x, rack.y);
@@ -689,6 +709,14 @@ if (!(await page.locator('#tip .bad').count())) {
   await speed(1);
   await shot('35-joined');
   await wordsWhole('the joined module');
+  // At the cap the button says what would lift it.
+  await page.keyboard.press('Escape');
+  if (!(await page.isVisible('#work [data-id="module"]'))) await press('[data-drawer="module"]');
+  const most = await page.locator('#work [data-id="module"]').boundingBox();
+  await page.mouse.move(most.x + most.width / 2, most.y + most.height / 2);
+  await wait(200);
+  expect((await text('#tip')).includes('업그레이드') && (await page.locator('#work [data-id="module"]').isDisabled()), `at the cap it says that the generator must be upgraded (${await text('#tip')})`);
+  await shot('38-module-cap');
 }
 
 // Dawn after dawn, three slots in turn.
@@ -1023,7 +1051,7 @@ const fuelAboard = (await text('#goods [data-item="shale"]')) * 1;
 await debug({ type: 'device.make', object: (await find('drill')).id, item: 'ore' });
 await debug({ type: 'debug.goods', item: 'shale', amount: 490 - fuelAboard });
 await toWarning();
-expect(/지금 떠나면 연료가 모자랍니다\. \d+초 뒤에/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `it does not say to leave while that wastes fuel (${await text('#banner')})`);
+expect(/\d+초 뒤에 출발하면 연료가 충분합니다/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `it does not say to leave while that wastes fuel (${await text('#banner')})`);
 await shot('22-wait');
 await clear('the wait');
 await wordsWhole('the wait');
@@ -1046,6 +1074,10 @@ await press('#pause');
 await until('swallowed', (x) => x.over !== null, 25);
 await wait(500);
 expect((await world()).over?.reason === 'battle.lose.swallowed' && (await page.isVisible('#result')), 'a machine that stands still is swallowed, and the result says so');
+expect((await paused()) && (await page.locator('[data-speed="1"].on').count()) === 1, 'a lost run stands still at normal speed');
+await page.keyboard.press('Space');
+await wait(100);
+expect(await paused(), 'and nothing sets it going again');
 await shot('15-swallowed');
 await wordsWhole('swallowed');
 const offers = async () => (await page.locator('#result [data-act="load"]').allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
@@ -1069,6 +1101,7 @@ await press('#drive');
 await until('the machine drives too early', (x) => x.state.battle.travel.phase === 'moving', 12);
 await wait(200);
 expect((await text('#banner')).includes('정박해서 셰일을 더 캐고'), `with far too little it says to anchor and dig (${await text('#banner')})`);
+expect((await text('[data-chip="fuel"]')).includes('빛이 올 때까지 연료가 모자람'), 'and an alarm says that the fuel will not last');
 await press('#era');
 await wait(150);
 const [, strip] = /\/ (\d+)시간/.exec(await text('#eraFuel'));

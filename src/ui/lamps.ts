@@ -32,6 +32,8 @@ export interface PowerLine {
 /** The change of the rooms takes about this long (docs/DECISIONS.md, 2026-12-20). */
 export const CHANGE_SECONDS = 2;
 const RAISE_SECONDS = 1.1;
+/** What is left of the room lights when home power is all but gone. The director chose 35-40%. */
+export const DIMMEST = 0.4;
 export const WARM_REACH = 4.4;
 export const COLD_REACH = 2.3;
 /** How far a room lamp's light runs along the walls. */

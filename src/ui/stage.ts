@@ -15,7 +15,8 @@ import type { GameEvent } from '../sim/types';
 import { Baked, crackStage, disc, drawCrop, drawDoor, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, type Ctx } from './art';
 import { Camera } from './camera';
 import { Effects, lampPoint } from './fx';
-import { COLD_REACH, LeverScene, WARM_REACH } from './lamps';
+import { COLD_REACH, DIMMEST, LeverScene, WARM_REACH } from './lamps';
+import { faceOf } from './panels';
 import { itemLook, lookOf, OTTER_SCARVES } from './looks';
 import { lightFan, lightRound, type Grid } from './rays';
 import type { Session, Spot } from './session';
@@ -80,8 +81,6 @@ interface Ghost {
 const GHOST_SECONDS = 3;
 /** How far light reaches from the machine in the dark era, in tiles. */
 const DARK_REACH = 4;
-/** What is left of the room lights when home power is all but gone. */
-const DIMMEST = 0.45;
 
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
 export type Play = (sound: SoundName, at?: Spot, power?: number) => void;
@@ -1071,14 +1070,6 @@ interface Glow {
 }
 
 /** Daylight at an hour of the day: up between five and seven, down between eighteen and twenty. */
-/** The first that fits (docs/design/raids-screen.md, 2.4.2). */
-function faceOf({ cfg: { day } }: Board, o: Otter): 'warning' | 'tired' | 'happy' | 'calm' {
-  const lowest = day.mood.steps[1]?.from ?? 0;
-  if (o.mood < lowest || o.hunger === 0) return 'warning';
-  if (o.rest < day.rest.tired || o.exhaustion >= day.exhaustion.noticeFrom) return 'tired';
-  return o.mood > 50 ? 'happy' : 'calm';
-}
-
 function dayShare(hour: number): number {
   const k = Math.max(0, Math.min(1, (hour - 5) / 2, (20 - hour) / 2));
   return k * k * (3 - 2 * k);

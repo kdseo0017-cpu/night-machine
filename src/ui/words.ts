@@ -57,7 +57,8 @@ export function doing(session: Session, board: Board, o: Otter): string {
     const { to } = o.haul;
     const target = to.at === 'object' ? b.objects.find((x) => x.id === to.id) : undefined;
     if (to.at === 'job') return t('otter.supply', { item });
-    return t(target ? (objectDef(board.cfg, target).fuelStore ? 'otter.refuel' : 'otter.feed') : 'otter.haul', { item });
+    if (!target) return t('otter.haul', { item });
+    return objectDef(board.cfg, target).fuelStore ? t('otter.refuel', { item }) : t('otter.feed', { item, thing: t(`thing.${target.def}`) });
   }
   if (o.job >= 0) {
     const j = b.jobs.find((x) => x.id === o.job);

@@ -153,7 +153,8 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     if (!plan || world.clock.tick % 30 !== 0) return [];
     // Stone only comes in while the machine runs: the walls of the new part are gathered in the dark before it.
     const collector = b.objects.find((o) => (battle.objects[o.def]?.device?.stockLimit ?? null) !== null);
-    const stone = plan.buys.includes('module') && !b.joined.some((m) => m.closed) ? MODULE_STONE : (battle.objects[collector?.def ?? '']?.device?.stockLimit ?? 0);
+    const usual = battle.objects[collector?.def ?? '']?.device?.stockLimit ?? 0;
+    const stone = plan.buys.includes('module') && !b.joined.some((m) => m.closed) ? Math.max(MODULE_STONE, usual) : usual;
     if (collector && drive === 'moving' && collector.limit !== stone) return [{ type: 'device.limit', object: collector.id, amount: stone }];
     if (sky.dark) return [];
     const wall = closeModule(world, config);

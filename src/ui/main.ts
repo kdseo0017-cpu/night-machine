@@ -310,11 +310,12 @@ const togglePause = (): void => {
     session.paused = false;
     return;
   }
-  if (held) return;
+  if (held || session.world.over) return;
   session.paused = !session.paused;
 };
 const setSpeed = (speed: number): void => {
   closeMenu();
+  if (session.world.over) return;
   // A pause stays a pause (docs/design/raids-screen.md, 1.7.1).
   session.speed = speed;
 };

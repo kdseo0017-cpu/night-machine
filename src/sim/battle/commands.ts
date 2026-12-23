@@ -12,7 +12,7 @@ import { columnOf } from './work';
 import { route } from './ways';
 import { cancelProblem, cropProblem, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
-import { full, heartOf } from './devices';
+import { fuelAtHand, full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
@@ -172,6 +172,7 @@ function fillUp(g: Battle, on: boolean): CommandResult {
   const { fuel } = g.b;
   if (fuel.ordered === on) return no('unchanged');
   if (on && full(g)) return no('storeFull');
+  if (on && !fuelAtHand(g)) return no('noFuelToFetch');
   fuel.ordered = on;
   return OK;
 }

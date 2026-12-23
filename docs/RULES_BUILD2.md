@@ -8,7 +8,8 @@ Every rule marked for build 2 in the five documents of `docs/design/`, checked a
 - **later**: the document itself puts it in a later build.
 
 Numbers are those of the documents. A row with several numbers means every one of them. "Fixed" marks what the first
-version of build 2 had missed. "Second pass" marks what followed after the second review. `B1-R…` and `B2-R…` are entries of `docs/OPEN_QUESTIONS.md`.
+version of build 2 had missed. "Second pass" marks what followed after the second review, "audit" what an independent
+check of every rule against the game found afterwards. `B1-R…` and `B2-R…` are entries of `docs/OPEN_QUESTIONS.md`.
 
 ## What is still different or left out
 
@@ -22,9 +23,7 @@ version of build 2 had missed. "Second pass" marks what followed after the secon
 | body 19.9 | a check: one use for each room, one bed in a bedroom | no check of its own | the room is worked out from exactly this, so it cannot be otherwise |
 | power 3.4 | an order of refusals for the switch of a machine | one reason for both cases | the screen can send neither |
 | raids-screen 2.6.1 | a check: nobody collapses from hunger with food in reach | checked in the seven days of driving, only reported in the bot games | a bot game may lock doors or call everybody to arms for days |
-
-| raids-screen 1.8.1, first and fifth place of the order | the seconds to the dark, the grace and "fuel will not last" are chips of the stack | they stand in the line and the banner at the top of the screen | the same facts are not told twice; the director approved one line for the time and the fuel (`docs/DECISIONS.md`, 2026-12-22, addendum 5) |
-| raids-screen 1.9.7 (part) | "no otter at it" before "no power" | "no power" first, unless nobody may do the work | without power nobody sits down, so the reason would never be seen `[Claude, for testing]` |
+| raids-screen 1.8.1, first place of the order | the seconds to the dark and the grace are chips of the stack | they stand in the line and the banner at the top of the screen | the same facts are not told twice; the director approved one line for the time and the fuel (`docs/DECISIONS.md`, 2026-12-22, addendum 5) |
 
 Nothing marked for build 2 is left out altogether.
 
@@ -39,7 +38,7 @@ Nothing marked for build 2 is left out altogether.
 | 3.1 | carry everybody first, then feed | in (fixed) |
 | 3.2–3.6 | who is served, by whom | in |
 | 3.7, 4.3 | bleeding | later |
-| 4.1, 4.2, 4.4, 4.6 | who helps | in (awake on rest cure with ✕: fixed) |
+| 4.1, 4.2, 4.4, 4.6 | who helps | in (audit: one awake on rest cure with ✕ was still taken) |
 | 4.5 | the helper finishes only the piece in its paws | in (fixed) |
 | 4.7 | not beside a monster, for feeding too | in (fixed) |
 | 4.8 | an ordered helper goes through locked doors, both ways; every refusal has words | in (fixed) |
@@ -79,7 +78,8 @@ Nothing marked for build 2 is left out altogether.
 | 6.4 | worn out counts at the end of bedtime, awake or not | in (fixed) |
 | 6.5 | switching overwork on at 50% or more says it at once | in (fixed) |
 | 6.7 | back to normal ends the forced sleep | in (fixed) |
-| 7.0–7.4, 8.1–8.8 | food and eating | in |
+| 7.0, 7.1, 7.3, 7.4, 8.1–8.3, 8.5–8.8 | food and eating | in |
+| 7.2, 8.4 | sparing: 23 hours from the start of a finished meal; one that is cut gives nothing | in (audit: a meal that was cut started the clock) |
 | 9 | fuel, hunger and sleep; the worn-out are woken last | in (fixed) |
 | 10.1–10.3 | one that is down | in |
 | 11.1 | released: it finishes its move first | in (fixed) |
@@ -129,10 +129,13 @@ Nothing marked for build 2 is left out altogether.
 | 10.1–10.7, 10.9, 10.10 | the second module | in |
 | 10.8 | building on the open part | different on edge tiles, see above |
 | 11.1–11.7 | when work is cut off | in |
-| 12.1, 12.2, 12.4, 12.5, 12.7 | walking | in |
+| 12.1, 12.2, 12.4, 12.5 | walking | in |
+| 12.7 | "locked in" when locked doors alone keep an otter from every bed, all food, or all its work | in (audit: a bed or a rack in reach silenced it) |
 | 12.3 | full pace between the warning and the dark | in (fixed) |
 | 12.6 | no two stop on the same tile | in (fixed) |
-| 13.1–13.9 | orders | in; only otters in combat gear take them (addendum 10) |
+| 13.1–13.4, 13.8, 13.9 | orders | in; only otters in combat gear take them (addendum 10) |
+| 13.5 | in combat gear it stays where it was sent, outside a raid and through the alarm too | in (audit) |
+| 13.6, 13.7 | a change of clothes that has begun is finished | in (audit: an order started the 4 s anew) |
 | 14 | changes to build 1, start, saves | in, but 8.7 as above |
 | 18.1, 18.16 | full floor, full tray | in (second pass) |
 | 18.2, 18.4–18.8, 18.10–18.12, 18.14, 18.15, 18.17, 18.18 | awkward cases | in |
@@ -148,11 +151,12 @@ Nothing marked for build 2 is left out altogether.
 | 1.9 | when a pile is gone it brings what is left | in (fixed) |
 | 1.10 | products beside the machine | in (second pass) |
 | 2.1–2.9, 2.11, 2.13 | home power, cold | in |
-| 2.10 | room lights dim when power is short | in (fixed) |
+| 2.10 | room lights dim when power is short, to 40% | in (audit: it was 45%, the director chose 35–40%) |
 | 2.12 | home power in percent, with its list and what is left while driving | in (fixed) |
 | 3.1–3.3 | switches | in |
 | 3.4 | order of refusals | different, see above |
 | 4.1, 4.2, 5.1–5.3 | fuel, smelter | in |
+| 4.2, rule 6 | goods in the trays of machines do not count as fuel aboard | in (audit) |
 | 16.1, 16.4 | awkward cases | in |
 | 16.2 | raid over, lever still down | in (second pass: with the button) |
 | 16.3 | the list shows before the start what is left | in (fixed) |
@@ -166,10 +170,10 @@ Nothing marked for build 2 is left out altogether.
 | 2.3.1 | food alarm red; the game slows only in the dark | in (fixed) |
 | 2.3.2 | start reads "2 days" | in |
 | 2.4.1 | colours of the mood, the lowest pulses | in (fixed) |
-| 2.4.2 | faces | in (fixed) |
+| 2.4.2 | faces | in (audit: "tired" began at rest 25; it begins below 15, where mood calls an otter sleepy, or at half exhaustion) |
 | 2.4.3–2.4.5 | needs over the head, panel, cost of a switch | in |
 | 2.5, table | food, cold racks, starving | in (fixed: goes only with 2 hours more than needed) |
-| 2.5.1 | home power and dim rooms | in (fixed) |
+| 2.5.1 | home power and dim rooms | in (fixed): one line "home power n%" on the left, no alarm for a single machine |
 | 2.5.2–2.5.5 | lever, mood, spoiled food, module | in |
 | 2.6.1 | check: no collapse with food in reach | different, see above |
 | 2.6.2, 2.6.3 | checks: no switching to and fro, no going to and fro | in (fixed) |
@@ -189,14 +193,26 @@ contradicts a later decision of the director; what comes near one is noted.
 | 1.5.3 | the line about the lever has the button "Raise" |
 | 1.7.1 | choosing a speed keeps the pause |
 | 1.7.4 | Esc and a right click undo one step: the tool, the panel or window opened last, the selected otter. A right click on a plan still calls the plan off, before any panel closes |
-| 1.8.1, tables of 1.8 | alarms for the raid, the coming light, a nearly empty generator, broken walls, a gear rack out of reach and a stopped drill; notices for walls and turrets lost, a dry generator and a failed save; all in the fixed order. For the dark see the first table |
+| 1.8.1, tables of 1.8 | alarms for the raid, the coming light, a nearly empty generator, broken walls, a gear rack out of reach, a stopped drill, and fuel that will not last until the light (audit: below 48 hours within a day of the dark, anchored too, until there are 50); notices for walls and turrets lost, a dry generator and a failed save; all in the fixed order. For the dark see the first table |
 | 1.8.3 | a click on any alarm shows the place and opens what it is about |
 | 1.8.7 | with the lever down in a raid only the alarms about the fight stand |
 | 1.8.8 | a log of the last 24 hours (J), at most 200 lines, a raid as one line. It is kept with the save |
 | 1.9.3 | taking down names the goods that come back; the lever names what it stops |
 | 1.9.6 | what cannot be taken down says why |
-| 1.9.7 | one line of state in the order of the document, with one exception: see the first table. That nobody may do the work is told beside "missing", "enough" and "no room" |
+| 1.9.7 | one line of state in the order of the document (audit: "no otter at it" now stands before "no power"). That nobody may do the work is told beside "missing", "enough" and "no room" |
 | 1.9.8 | the bar over an otter shows when it is hurt or a raid is on, yellow below 60%, red below 30% |
 | 1.10.2 | from the first strike the alarm counts the monsters left; its panel shows the time since then |
 | 1.10.4 | plans can be made, moved and undone in a raid; work on them begins when the lever is up. Turrets still move between raids only (`docs/DECISIONS.md`) |
 | 1.12.1–1.12.3 | a notch zooms by 1.2; the middle and the right button, or the space bar held down, move the view; 8 pixels are still a click; the view stops 2 tiles beyond the map; C brings it back to the machine |
+| 1.11 | a lost run goes to normal speed and pauses, and nothing sets it going again (audit). One window names the reason, offers the saves, and can be hidden to look at the base |
+
+### Rules of the decisions log that no row above names
+
+| Decision | What the game does now |
+|---|---|
+| Doors (2026-12-19) | an open door lets monsters through, an outer one too (audit). When it opens in a raid every monster outside rolls as for a fallen wall; when it shuts it is a wall again, and whoever was still on its way to it turns back to the walls `[Claude, for testing]` |
+| Combat rack (2026-12-20) | the otters change on the tiles along its long sides, each at the nearest free one, by themselves with the lever or their own stance. There is one set of gear for everybody, so the rack has no window yet; monsters strike no furniture in this build (B2-R7) |
+| Signal as a measure (2026-12-22, addendum 2) | one number. Under the mouse stand the names of the three things that raise it and its course so far, without any gain or loss (audit: the gain a day and the share that fades are gone) |
+| Modules and the generator's tier (2026-12-22, last) | two modules at tier 1. At the cap the button says that the generator has to be upgraded, and that this version has no upgrade yet (audit) |
+| Collector limit (B1-R11) | it stops at 100 stone aboard; the player can change that. The 480 that a dark era could bring were measured and not taken `[Claude, for testing]`: they fill the racks until no room is left for shale |
+| Departing without fuel | refused with "There is no fuel"; the anchor stays down. In the dark the line says so with the seconds that are left (raids-screen 1.6.6) |

@@ -22,7 +22,7 @@ import { readBattle } from '../src/sim/battle/battle';
 import { deviceStatus, readFuel } from '../src/sim/battle/devices';
 import { foodDays } from '../src/sim/battle/food';
 import { StuckWatch, checkFaults } from '../src/sim/battle/invariants';
-import { total } from '../src/sim/battle/goods';
+import { total, volumeOf } from '../src/sim/battle/goods';
 import { hasWork } from '../src/sim/battle/mind';
 
 import type { RaidRecord } from '../src/sim/battle/types';
@@ -30,6 +30,9 @@ import { BOTS, battleBot, type BotName } from './bots/battlebots';
 
 /** Play on to the end of this day; 0 = only through the first dark era. */
 const LAST_DAY = Number(process.argv.find((a) => a.startsWith('days='))?.slice(5) ?? 0);
+
+/** From this share on racks count as full. */
+const NEARLY_FULL = 0.95;
 
 /** What was aboard when the warning came. */
 interface Warning {
@@ -66,6 +69,8 @@ interface Life {
   /** Days of food at each look, and looks at less than a day of it. */
   food: number;
   short: number;
+  /** Looks at the whole machine: how full its racks are, how often they are as good as full, and the stone aboard. */
+  racks: { looks: number; share: number; full: number; stone: number };
   downs: Record<string, number>;
   meals: Record<string, number>;
   spoiled: number;
@@ -115,7 +120,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const over = (): boolean => (LAST_DAY > 0 ? calendarTick(b, world.clock) >= LAST_DAY * day : b.era.survived > 0);
   const watch = new StuckWatch(config);
   const { day: rules } = config.battle;
-  const life: Life = { looks: 0, work: 0, idle: 0, hauling: 0, digging: 0, drill: {}, hunger: 0, starving: 0, malnutrition: 0, exhaustion: 0, wornOut: 0, mood: 0, steps: rules.mood.steps.map(() => 0), food: 0, short: 0, downs: {}, meals: {}, spoiled: 0, worstMalnutrition: 0, worstExhaustion: 0 };
+  const life: Life = { looks: 0, work: 0, idle: 0, hauling: 0, digging: 0, drill: {}, hunger: 0, starving: 0, malnutrition: 0, exhaustion: 0, wornOut: 0, mood: 0, steps: rules.mood.steps.map(() => 0), food: 0, short: 0, racks: { looks: 0, share: 0, full: 0, stone: 0 }, downs: {}, meals: {}, spoiled: 0, worstMalnutrition: 0, worstExhaustion: 0 };
   const every = Math.round(hourTicks(config) / 6);
   let joined = 0;
   let closed = 0;
@@ -124,6 +129,12 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     if (!g || b.raid || b.leverDown) return;
     const food = foodDays(g);
     const drills = b.objects.filter((o) => config.battle.objects[o.def]?.device?.column === 'mining');
+    const racks = b.objects.filter((o) => (config.battle.objects[o.def]?.rackVolume ?? 0) > 0);
+    const held = racks.reduce((n, o) => n + volumeOf(config.battle, b.stock[String(o.tile)]), 0) / Math.max(1, racks.reduce((n, o) => n + (config.battle.objects[o.def]?.rackVolume ?? 0), 0));
+    life.racks.looks++;
+    life.racks.share += held;
+    life.racks.full += held >= NEARLY_FULL ? 1 : 0;
+    life.racks.stone += total(b, 'stone');
     const { hour } = skyAt(config, calendarTick(b, world.clock));
     if (hour >= config.battle.time.workFrom && hour < config.battle.time.workTo && b.travel.phase === 'anchored') {
       for (const x of drills) {
@@ -234,6 +245,8 @@ function report(bot: BotName, games: Game[]): void {
   console.log(`  working hours      nothing to do ${share((x) => x.idle, (x) => x.work)}, carrying to racks ${share((x) => x.hauling, (x) => x.work)}, at a drill ${share((x) => x.digging, (x) => x.work)}`);
   const drill = (x: Life): number => Object.values(x.drill).reduce((n, k) => n + k, 0);
   console.log(`  drills by day      ${[...new Set(games.flatMap((g) => Object.keys(g.life.drill)))].sort().map((k) => `${k} ${share((x) => x.drill[k] ?? 0, drill)}`).join(', ')}`);
+  const rack = (of: (x: Life['racks']) => number): number => sum((x) => of(x.racks)) / Math.max(1, sum((x) => x.racks.looks));
+  console.log(`  racks              ${percent(rack((x) => x.share))} full on average, as good as full ${(100 * rack((x) => x.full)).toFixed(1)}% of the time; ${rack((x) => x.stone).toFixed(0)} stone aboard on average`);
   const lives = games.reduce((n, g) => n + g.day, 0);
   console.log(`  dug a day          ${Object.keys(games[0]?.dug ?? {}).sort().map((k) => `${k} ${(games.reduce((n, g) => n + (g.dug[k] ?? 0), 0) / lives).toFixed(1)}`).join(', ')}`);
   console.log(`  hunger             mean ${average((x) => x.hunger)}, at 0 ${share((x) => x.starving)} of the time; malnutrition mean ${share((x) => x.malnutrition)}, worst ${spread(games.map((g) => 100 * g.life.worstMalnutrition))}%`);

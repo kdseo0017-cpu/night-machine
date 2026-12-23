@@ -175,6 +175,11 @@ export class Session {
         this.owed = 0;
       }
     }
+    // A lost run stands still, and nothing sets it going again (docs/design/raids-screen.md, 1.11).
+    if (this.world.over && !this.playback && !this.paused) {
+      this.speed = 1;
+      this.paused = true;
+    }
     if (this.ended) this.owed = Math.min(this.owed, 1);
     return events;
   }

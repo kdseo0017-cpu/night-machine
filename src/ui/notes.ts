@@ -1,11 +1,13 @@
 /** All alarms: chips for what is true now, and a few for what has happened (docs/design/raids-screen.md, 1.8 and 2.5). */
+import type { Column } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { hourTicks } from '../sim/battle/calendar';
-import { FOUR, objectDef } from '../sim/battle/derive';
+import { FOUR, footprint, objectDef } from '../sim/battle/derive';
 import { deviceStatus, hasFuel, homeLine, homePower, readFuel } from '../sim/battle/devices';
+import { fuelFallsShort, fuelPlan } from '../sim/battle/era';
 import { foodDays, foodGap } from '../sim/battle/food';
-import { rackAt, volumeOf } from '../sim/battle/goods';
-import { flood, otterFloor, rackReach } from '../sim/battle/placement';
+import { volumeOf } from '../sim/battle/goods';
+import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { t } from './i18n';
@@ -64,6 +66,8 @@ export class Notes {
   private fallen: Record<'wall' | 'turret', number[]> = { wall: [], turret: [] };
   /** The generator was nearly empty when last looked at. */
   private low = false;
+  /** The fuel would not last until the light when last looked at. */
+  private lacking = false;
   /** Since when, on the colony clock, a machine has had no room for what it makes. */
   private stuck = new Map<number, number>();
   private unsaved = false;
@@ -74,6 +78,7 @@ export class Notes {
     this.events = [];
     this.fallen = { wall: [], turret: [] };
     this.low = false;
+    this.lacking = false;
     this.stuck.clear();
     this.unsaved = false;
     this.result = -1;
@@ -141,6 +146,12 @@ export class Notes {
     return this.low;
   }
 
+  /** Will the fuel not last until the light? The line at the top of the screen asks here too. */
+  fuelShort(session: Session, board: Board): boolean {
+    this.lacking = fuelFallsShort(board, session.sky, this.lacking);
+    return this.lacking;
+  }
+
   /** Machines for heavy work that have had no room for an hour of the working day. */
   private noRoom(session: Session, board: Board): DeckObject[] {
     const { b, cfg } = board;
@@ -184,6 +195,10 @@ export class Notes {
       const worn = b.otters.filter((o) => !o.down && (o.hunger < cfg.day.hunger.low || o.rest === 0)).map((o) => t(o.name));
       add('lever', warm.length > 0 ? 'red' : 'yellow', worn.length > 0 ? t('chip.leverWorn', { names: worn.join(', ') }) : t('chip.lever'), { tile: heart, act: 'raise' });
     }
+    if (this.fuelShort(session, board)) {
+      const { have, need } = fuelPlan(board, sky);
+      add('fuel', 'red', t(have < (sky.dark ? need : cfg.era.darkDays * cfg.time.hoursPerDay) ? 'chip.fuel' : 'chip.fuelNearly'), { tile: heart });
+    }
     if (this.nearlyEmpty(board, readFuel(board).store, sky.dark ? 0 : sky.toDark, hour)) add('low', 'yellow', t('chip.low', { n: Math.floor(readFuel(board).store) }), { tile: heart });
     if (b.foodTold.crisis) add('crisis', 'red', t('chip.crisis', { n: Math.floor(10 * foodDays(board)) / 10 }), { product: cfg.day.food.plain });
     if (b.foodTold.short) {
@@ -225,11 +240,30 @@ function middle(board: Board): number {
   return (at.y + half) * board.d.width + at.x + half;
 }
 
-/** Does it stand behind locked doors, with no way to a bed, to a rack or to food? */
+/**
+ * Do locked doors alone keep it from every bed, or from all food, or from all the work it may do
+ * (docs/design/work-goods-building.md, 12.7)? What is nowhere aboard is not behind a door.
+ */
 function lockedIn(board: Board, o: Otter): boolean {
   const { b, cfg, d, map } = board;
-  if (o.down || o.order >= 0 || b.raid || !Object.values(map.base).some((x) => x.door?.locked && !x.wrecked)) return false;
-  const reach = flood(d.width, [o.y * d.width + o.x], (tile) => otterFloor(board, tile, 'auto'));
-  const near = (tile: number): boolean => reach.has(tile) || FOUR.some(([dx, dy]) => reach.has(tile + dy * d.width + dx));
-  return !b.objects.some((x) => (objectDef(cfg, x).bed && near(x.tile)) || (rackAt(board, x.tile) && near(x.tile)));
+  const here = o.y * d.width + o.x;
+  if (o.down || (o.order >= 0 && o.order !== here) || b.raid || !Object.values(map.base).some((x) => x.door?.locked && !x.wrecked)) return false;
+  const reach = (mode: 'auto' | 'ordered') => {
+    const tiles = flood(d.width, [here], (tile) => otterFloor(board, tile, mode));
+    return (tile: number): boolean => tiles.has(tile) || FOUR.some(([dx, dy]) => tiles.has(tile + dy * d.width + dx));
+  };
+  const [shut, open] = [reach('auto'), reach('ordered')];
+  const cut = (places: number[]): boolean => places.some(open) && !places.some(shut);
+  const things = (is: (x: DeckObject) => boolean): number[] => b.objects.filter(is).flatMap((x) => footprint(objectDef(cfg, x), x.tile, x.turned, d.width));
+  const food = Object.keys(b.stock).filter((key) => Object.keys(cfg.day.items).some((item) => (b.stock[key]?.[item] ?? 0) > 0));
+  const does = (column: Column): boolean => o.marks[column] !== 'never';
+  const work = [
+    ...things((x) => {
+      const def = objectDef(cfg, x);
+      return (def.device !== null && def.device.column !== '' && does(def.device.column)) || (def.rackVolume > 0 && does('hauling'));
+    }),
+    ...(does('construction') ? b.jobs.flatMap((j) => jobTiles(board, j)) : []),
+    ...(does('growing') ? Object.keys(b.crops).map(Number) : []),
+  ];
+  return cut(things((x) => objectDef(cfg, x).bed)) || cut(food.map(Number)) || cut(work);
 }

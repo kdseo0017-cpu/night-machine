@@ -84,8 +84,9 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
     });
     if (doors.length > 0 && rng.chance(0.2)) out.push({ type: 'build.place', def: 'door', tile: Number(rng.pick(doors)), turned: false });
   }
-  const patient = b.otters.find((o) => o.down);
-  if (patient && rng.chance(0.01)) out.push({ type: 'otter.help', otter: rng.pick(b.otters).id, patient: patient.id });
+  const patient = b.otters.find((o) => o.down && o.bed < 0);
+  const helpers = b.otters.filter((o) => !o.down);
+  if (patient && helpers.length > 0 && rng.chance(0.02)) out.push({ type: 'otter.help', otter: rng.pick(helpers).id, patient: patient.id });
   if (rng.chance(0.002)) out.push({ type: 'debug.goods', item: rng.pick(Object.keys(config.battle.items)), amount: rng.int(1, 60) });
   if (rng.chance(b.raid ? 0.03 : 0.1)) out.push(anything(world, config, sky, rng));
   const doors = Object.keys(world.state.map.base).filter((k) => world.state.map.base[k]?.door);

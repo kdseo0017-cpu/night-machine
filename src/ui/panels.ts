@@ -43,6 +43,14 @@ export function needMark(o: Otter): NeedMark | null {
   return hunger >= rest ? { need: 'hunger', strength: hunger } : { need: 'rest', strength: rest };
 }
 
+/** The face on its body, the first that fits (docs/design/raids-screen.md, 2.4.2). Sleepy is what its mood calls so (docs/design/otters-day.md, 13.6). */
+export function faceOf({ cfg: { day } }: Board, o: Otter): 'warning' | 'tired' | 'happy' | 'calm' {
+  const lowest = day.mood.steps[1]?.from ?? 0;
+  if (o.mood < lowest || o.hunger === 0) return 'warning';
+  if (o.rest < day.rest.low || o.exhaustion >= day.exhaustion.noticeFrom) return 'tired';
+  return o.mood > 50 ? 'happy' : 'calm';
+}
+
 const percent = (share: number): number => Math.round(100 * share);
 
 /** Hours a worn-out otter still has to sleep. */

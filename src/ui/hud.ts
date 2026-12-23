@@ -11,7 +11,6 @@ import { demolishTarget, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { careLacks } from '../sim/battle/care';
 import { readPower, turretDraw } from '../sim/battle/power';
-import { signalGain } from '../sim/battle/raid';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
 import type { Controls, Tool } from './controls';
@@ -487,7 +486,8 @@ export class Hud {
     const short = have < need;
     flag(strip, 'short', short);
     flag(strip, 'dark', sky.dark);
-    flag(strip, 'soon', short && (sky.dark || sky.toDark <= cfg.era.noticeHours * perHour));
+    // Red with the alarm about it, and with the line that says what to do about it.
+    flag(strip, 'soon', this.notes.fuelShort(session, board) || plan.advice === 'short' || plan.advice === 'anchor' || plan.advice === 'anchorDig');
 
     const box = byId('eraBox');
     show(box, this.eraOpen);
@@ -645,6 +645,8 @@ export class Hud {
       case 'demolish':
         return t('about.demolish', { share: Math.round(cfg.work.demolishRefund * 100), rubble: Math.round(cfg.work.rubbleRefund * 100) });
       case 'module': {
+        // At the cap it says what would lift it (docs/DECISIONS.md, "Modules and the heart generator").
+        if (1 + board.b.joined.length >= cfg.day.module.most) return t('reason.tier');
         const { store } = readFuel(board);
         const rate = cfg.fuel.perHour + cfg.fuel.perModule * board.b.joined.length;
         return t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
@@ -732,7 +734,7 @@ export class Hud {
   /** The bars explain themselves. */
   private askedHtml(session: Session, board: Board, what: string): string {
     const { b, cfg } = board;
-    const { raids, power } = cfg;
+    const { power } = cfg;
     if (what.startsWith('item.')) return `<b>${escape(t(what))}</b>${escape(t(`${what}.about`, numbers(board.config, board)))}`;
     if (what.startsWith('gives.')) return escape(givesText(board, Number(what.slice(6))));
     if (what === 'lever') {
@@ -745,9 +747,8 @@ export class Hud {
     if (what === 'signal') {
       const log = [...b.signalLog.slice(-9), Math.round(b.signal)];
       const most = Math.max(...log, 1);
-      const gain = [power.output / raids.signal.outputPer, raids.signal.perModule, raids.signal.perOtter * b.otters.filter((o) => !o.down).length];
       return `<b>${escape(t('bar.signal'))}</b>${escape(t('signal.about'))}
-        <ul><li>${escape(t('signal.output', { n: gain[0] ?? 0 }))}</li><li>${escape(t('signal.modules', { n: gain[1] ?? 0 }))}</li><li>${escape(t('signal.otters', { n: gain[2] ?? 0 }))}</li><li>${escape(t('signal.fades', { n: Math.round(raids.signal.fades * 100), gain: Math.round(signalGain(board.config, b)) }))}</li></ul>
+        <ul>${['output', 'modules', 'otters'].map((what) => `<li>${escape(t(`signal.${what}`))}</li>`).join('')}</ul>
         <div class="course">${log.map((n) => `<i style="height:${Math.max(2, Math.round((34 * n) / most))}px"></i>`).join('')}</div><span class="dim">${escape(t('signal.course'))}</span>`;
     }
     if (what === 'power') {
