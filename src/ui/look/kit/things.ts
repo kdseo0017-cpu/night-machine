@@ -54,9 +54,17 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   if (Number.isNaN(s.lamp)) delete w.beam;
   else w.beam = s.lamp;
 };
-/** Without power the status light is a full red. The models let it burn so hot that it turns to pink on the screen. */
-const redLight = (rig: Rig, s: KitState): void => {
-  if (s.off) dimGlow(rig, 1, 0.42);
+/**
+ * Without power the status light is a full red. The models let it burn so hot that it turns to pink on the screen.
+ * With power it is the scheme's, if that has one.
+ */
+const gunLight = (rig: Rig, s: KitState): void => {
+  if (s.off) return dimGlow(rig, 1, 0.42);
+  const { gun: quiet } = scheme.light;
+  if (!quiet || rig.name.endsWith('Wreck')) return;
+  const at = (rig.at * rig.width + rig.uniforms.uRigAt.value.y + 1) * 4;
+  rig.data.set(quiet.color.toArray(), at);
+  dimGlow(rig, 1, quiet.glow);
 };
 /** The status light, larger than in the models: it must be found from above at the usual zoom. */
 const bigLight = (up: number) => (rig: Rig): void => eachGlow(rig, 1, (v) => {
@@ -64,7 +72,7 @@ const bigLight = (up: number) => (rig: Rig): void => eachGlow(rig, 1, (v) => {
   v.y += up;
   v.z *= 1.6;
 });
-export const turret: KitThing = { height: 0.6, model: turretModel, ruins: RUINS, say: gun, made: bigLight(0.02), posed: redLight };
+export const turret: KitThing = { height: 0.6, model: turretModel, ruins: RUINS, say: gun, made: bigLight(0.02), posed: gunLight };
 /** Where the turret's searchlight sits, from its middle. */
 export const LAMP_AT = { ahead: 0.24, left: 0.35, up: 0.38 };
 export const mortar: KitThing = {
@@ -74,7 +82,7 @@ export const mortar: KitThing = {
   say: gun,
   // It sits low behind the tube.
   made: bigLight(0.09),
-  posed: redLight,
+  posed: gunLight,
 };
 
 // ---- on the deck

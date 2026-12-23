@@ -34,6 +34,10 @@ export interface SchemeLight {
   strip: number;
   /** How bright the power lines glow under current. */
   line: number;
+  /** The status light of a gun that is awake and well (colour, how strongly it glows), or as its model has it. */
+  gun: { color: THREE.Color; glow: number } | null;
+  /** Lenses and screens that glow less than their models have them: a share of their light, and of their own hue. */
+  shine: Record<string, { light: number; hue: number }>;
   /** The rooms while the lever is down: colour, pools along the walls, light everywhere, how narrow the pools are, the strip. */
   emergency: { color: THREE.Color; lamp: number; fill: number; narrow: number; strip: number };
   /** The low light on the hull while the lever is down. */
@@ -67,6 +71,8 @@ const NOW_LIGHT: SchemeLight = {
   deep: ROOM.deep,
   strip: ROOM.stripWarm,
   line: 1,
+  gun: null,
+  shine: {},
   emergency: { color: ROOM.emergency, lamp: ROOM.emergencyLamp, fill: ROOM.emergencyFill, narrow: ROOM.emergencyNarrow, strip: ROOM.stripEmergency },
   keep: { color: KEEP.color, light: KEEP.light, floor: KEEP.floor },
   head: { night: LAMPS.headNight, dark: LAMPS.headDark, aim: { up: 0.62, ahead: 5.2, out: 0.9 }, through: 0 },
@@ -85,6 +91,8 @@ const CALM_LIGHT: SchemeLight = {
   deep: C('#ffb27a'),
   strip: 0.7,
   line: 0.2,
+  gun: { color: C('#e2d3bb'), glow: 0.55 },
+  shine: { turret: { light: 0.22, hue: 1 }, research: { light: 0.3, hue: 0.3 } },
   emergency: { color: C('#d0c7ba'), lamp: 7, fill: 0.36, narrow: 0.5, strip: 0.55 },
   keep: { color: C('#c3bfb9'), light: 0.62, floor: 0.3 },
   head: { night: CAR, dark: CAR, aim: { up: 0.62, ahead: 6, out: 0 }, through: 1 },
@@ -118,7 +126,7 @@ const SCHEMES: Record<SchemeId, Scheme> = {
     areas: {
       sleep: { tone: '#838d98', pull: 0.95 },
       store: { tone: '#998b6e', pull: 0.95 },
-      work: { tone: '#9f867b', pull: 0.95 },
+      work: { tone: '#958a7e', pull: 0.95 },
       guard: { tone: '#899079', pull: 0.95 },
       grow: { tone: '#839275', pull: 0.85 },
       cook: { tone: '#988979', pull: 0.95 },
@@ -132,7 +140,7 @@ const SCHEMES: Record<SchemeId, Scheme> = {
     marks: {},
     unmarked: [],
     floors: {
-      hall: ['#7d7a76', '#76736f'], sleep: ['#727a82', '#6c747c'], store: ['#827861', '#7d725c'], work: ['#87746c', '#816e66'],
+      hall: ['#7d7a76', '#76736f'], sleep: ['#727a82', '#6c747c'], store: ['#827861', '#7d725c'], work: ['#80776e', '#7a7168'],
       guard: ['#767b6a', '#717664'], grow: ['#727d67', '#6c7861'], cook: ['#82776a', '#7c7164'], heal: ['#6e7c7b', '#687675'], study: ['#7a7780', '#74717a'],
     },
     ochreSteps: false,
@@ -235,17 +243,26 @@ export function dyed(name: string, r: number, g: number, b: number): [number, nu
   return rule ? apply(rule, r, g, b) : [r, g, b];
 }
 
-/** Gives a model that has just been built the colours of the scheme. What glows and what takes a colour per copy is left alone. */
+/** Gives a model that has just been built the colours of the scheme. What glows (but for the scheme's `shine`) and what takes a colour per copy is left alone. */
 export function dye(name: string, geometry: THREE.BufferGeometry): void {
   if (scheme.rest === null || LEFT_ALONE.test(name)) return;
   const paint = geometry.getAttribute('color');
   const mat = geometry.getAttribute('aMat');
+  const shine = scheme.light.shine[kindOf(name)];
   const seen = new Map<string, [number, number, number]>();
   for (let i = 0; i < paint.count; i++) {
-    if (mat && (mat.getZ(i) > 0.5 || (mat.itemSize > 3 && mat.getW(i) > 0.5))) continue;
+    const glows = mat ? mat.getZ(i) : 0;
     const r = paint.getX(i);
     const g = paint.getY(i);
     const b = paint.getZ(i);
+    if (glows > 0.5) {
+      // The first channel is the status light.
+      if (!shine || glows < 1.5) continue;
+      const grey = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      paint.setXYZ(i, ...([r, g, b].map((v) => (grey + (v - grey) * shine.hue) * shine.light) as [number, number, number]));
+      continue;
+    }
+    if (mat && mat.itemSize > 3 && mat.getW(i) > 0.5) continue;
     const key = `${r},${g},${b}`;
     let to = seen.get(key);
     if (!to) seen.set(key, (to = dyed(name, r, g, b)));
