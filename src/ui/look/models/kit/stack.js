@@ -6,12 +6,15 @@ import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
 import { rng } from '../core/rng.js';
 import { hash2 as hash } from '../../noise.ts';
-import { ORE, ORE_HOT, SHALE, SHALE_L, STEEL, STEEL_D, STONE, STONE_D, TIN, LABEL } from './goods.js';
+import { ORE, ORE_HOT, SHALE, SHALE_L, STEEL as BRIGHT, STEEL_D as BRIGHT_D, STONE, STONE_D, TIN as BRIGHT_TIN, LABEL } from './goods.js';
 
 const BLOCK = 0.155;
 const BARS = 0.13;
 const CAN = 0.145;
 const TURN = Math.PI / 2;
+/** So much bare metal beside a wall lamp would be one white glare: in a pile it is brushed. */
+const brushed = (p) => ({ ...p, r: 0.62 });
+const [STEEL, STEEL_D, TIN] = [BRIGHT, BRIGHT_D, BRIGHT_TIN].map(brushed);
 
 /** One pressed block. */
 const block = (i) => (m) => m.box(0, BLOCK / 2, 0, 0.27, BLOCK - 0.008, 0.405, tone(i % 3 === 1 ? STONE_D : STONE, 0.94 + ((i * 5) % 4) * 0.045), { bevel: 0.022 });
