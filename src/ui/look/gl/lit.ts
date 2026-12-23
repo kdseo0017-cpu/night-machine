@@ -10,6 +10,7 @@
  *      headlights (8 cones). Read by the opaque materials AND by dust, smoke and beams.
  */
 import * as THREE from 'three';
+import { GROUND_Y } from '../dims';
 import { RELIEF_MAIN, RELIEF_PARS } from './relief';
 
 export const MAX_FLASH = 12;
@@ -395,7 +396,9 @@ const FRAG_EAT = /* glsl */ `
 if ( uEat > 0.0 ) {
   float nmQ = nmAway( vNmW.xz );
   #if NM_VMAT == 1
-    float nmK = uEat * smoothstep( 0.8, 4.6, nmQ );
+    // what lies flat on the ground goes with the ground, and black shale there is no hole in it
+    bool nmFlat = vNmW.y < ${(GROUND_Y + 0.14).toFixed(2)};
+    float nmK = uEat * ( nmFlat ? smoothstep( uEatBand.x, uEatBand.y, nmQ ) : smoothstep( 0.8, 4.6, nmQ ) );
   #else
     float nmK = uEat * smoothstep( uEatBand.x, uEatBand.y, nmQ );
   #endif
@@ -409,7 +412,11 @@ if ( uEat > 0.0 ) {
     nmK *= 1.0 - uEatThrough * ( 1.0 - exp( -0.7 * nmLit ) );
   }
   float nmLum = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) );
-  outgoingLight = mix( outgoingLight, mix( uEatCol, uEatPale, smoothstep( 0.0, 0.05, nmLum ) ), nmK );
+  float nmPale = smoothstep( 0.0, 0.05, nmLum );
+  #if NM_VMAT == 1
+    if ( nmFlat ) nmPale = max( nmPale, 0.6 );
+  #endif
+  outgoingLight = mix( outgoingLight, mix( uEatCol, uEatPale, nmPale ), nmK );
 }
 // the sheen lies on the dark, not under it
 #if NM_GAZE == 1
