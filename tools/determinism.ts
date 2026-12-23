@@ -201,7 +201,7 @@ function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): G
       structures: Object.fromEntries(Object.entries(battle.structures).map(([id, x]) => [id, { ...x, buildSeconds: x.buildSeconds / 8 }])),
       otter: { ...battle.otter, hp: 20 * battle.otter.hp },
       // They collapse soon and are up again soon, so that every run sees care.
-      day: { ...day, malnutrition: { ...day.malnutrition, fillHours: 12, fadeHours: 6 }, exhaustion: { ...day.exhaustion, fillHours: 6, cureHours: 6 }, module: { ...day.module, buildSeconds: 6 } },
+      day: { ...day, malnutrition: { ...day.malnutrition, fillHours: 12, fadeHours: 6 }, exhaustion: { ...day.exhaustion, fillHours: 6, cureHours: 6 }, module: { ...day.module, buildSeconds: 6, wallShare: 0 } },
     },
   };
 }

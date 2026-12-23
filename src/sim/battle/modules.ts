@@ -3,14 +3,14 @@
  * walls and doors have closed it. Until then it lies open: monsters walk on it, and the walls at the joint stay the hull.
  */
 import type { CommandResult } from '../../core/types';
-import { setBuildable } from '../map/edit';
+import { placeBuilding, setBuildable } from '../map/edit';
 import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import type { Battle, Board } from './battle';
 import { FOUR, isOuterTile } from './derive';
 import { fuelTicks, readFuel } from './devices';
 import { orderModule } from './jobs';
-import { moduleTiles, rockNear } from './placement';
+import { moduleTiles, moduleWalls, rockNear } from './placement';
 
 /** Why no module can be joined with its top-left tile here, or null. */
 export function moduleProblem(g: Board, tile: TileIndex): string | null {
@@ -33,12 +33,14 @@ export function placeModule(g: Battle, tile: TileIndex): CommandResult {
   return { ok: true };
 }
 
-/** The deck grows by a module. Called when its job is done. */
+/** The deck grows by a module, with walls wherever nothing joins it; the walls at the joint stay. Called when its job is done. */
 export function joinModule(g: Battle, tile: TileIndex): void {
   const { b, d, map } = g;
   const before = readFuel(g).store;
   const piece = fuelTicks(g);
+  const walls = moduleWalls(g, tile);
   setBuildable(map, g.ctx.derived.map, moduleTiles(g, tile), true);
+  for (const t of walls) placeBuilding(map, g.config, g.ctx.derived.map, t, g.cfg.day.module.wall);
   b.joined.push({ x: tile % d.width, y: Math.floor(tile / d.width), closed: false });
   b.objectsRev++;
   // What is left of the piece in the fire stays the same share of it.
@@ -47,7 +49,7 @@ export function joinModule(g: Battle, tile: TileIndex): void {
 }
 
 /** A module that walls and doors close all around belongs to the inside from now on, whatever falls later. */
-export function shutModules(g: Battle): void {
+export function shutModules(g: Battle, quiet = false): void {
   const { b, map } = g;
   for (const [index, m] of b.joined.entries()) {
     if (m.closed) continue;
@@ -67,6 +69,6 @@ export function shutModules(g: Battle): void {
     if ([m, ...then.joined.filter((x) => x.closed), b.deck].some(gap)) continue;
     m.closed = true;
     b.objectsRev++;
-    g.ctx.emit({ type: 'module.closed', index });
+    if (!quiet) g.ctx.emit({ type: 'module.closed', index });
   }
 }

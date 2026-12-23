@@ -171,8 +171,10 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       if (e.type === 'otter.down') life.downs[e.cause] = (life.downs[e.cause] ?? 0) + 1;
       else if (e.type === 'otter.ate') life.meals[e.item] = (life.meals[e.item] ?? 0) + 1;
       else if (e.type === 'food.spoiled') life.spoiled += e.amount;
-      else if (e.type === 'module.joined') joined = skyAt(config, calendarTick(b, world.clock)).day;
-      else if (e.type === 'module.closed') closed = skyAt(config, calendarTick(b, world.clock)).day;
+      else if (e.type === 'module.joined') {
+        joined = skyAt(config, calendarTick(b, world.clock)).day;
+        if (b.joined.every((m) => m.closed)) closed = joined;
+      } else if (e.type === 'module.closed') closed = skyAt(config, calendarTick(b, world.clock)).day;
     }
     for (const fault of [...checkFaults(events), ...watch.check(world)]) faults.add(fault);
     if (!events.some((e) => e.type === 'era.warning')) continue;

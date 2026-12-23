@@ -24,7 +24,7 @@ const kitchen = (goods: StartDef['goods'], over: Partial<StartDef> = {}): Bench 
 
 /** A base with a second module above it that is still open, and a door between the two. */
 function joined(objects = CORNERS.objects): Bench {
-  const t = bench(1, start({ goods: { steel: 75, stone: 75, preservedMeal: 6 }, fuel: 200, objects }, { rocks: { ...B.rocks, chance: 0 }, day: { ...D, module: { ...D.module, buildSeconds: 2 } } }));
+  const t = bench(1, start({ goods: { steel: 75, stone: 75, preservedMeal: 6 }, fuel: 200, objects }, { rocks: { ...B.rocks, chance: 0 }, day: { ...D, module: { ...D.module, wall: '', buildSeconds: 2 } } }));
   t.step({ type: 'module.place', tile: t.at(0, -9) });
   t.until(() => t.b.joined.length === 1, HOUR);
   t.step({ type: 'build.place', def: 'door', tile: t.at(4, 0), turned: false });
@@ -136,7 +136,7 @@ describe('the limit for raw mushrooms', () => {
 
 describe('a plan for a second module', () => {
   it('waits while rocks lie under it', () => {
-    const over = start({ goods: { stone: 20 }, fuel: 200 }, { day: { ...D, module: { ...D.module, buildSeconds: 2 } } });
+    const over = start({ goods: { stone: 20 }, fuel: 200 }, { day: { ...D, module: { ...D.module, wall: '', buildSeconds: 2 } } });
     for (let seed = 1; ; seed++) {
       const t = bench(seed, over);
       if (t.reason({ type: 'module.place', tile: t.at(0, -9) }) !== null) continue;

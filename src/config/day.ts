@@ -198,8 +198,14 @@ export interface DayConfig {
     floorSeconds: number;
   };
   module: {
+    /** Its deck; the walls it comes with are paid for one by one on top. */
     cost: Record<string, number>;
+    /** What stands on its outer tiles when it is joined. */
+    wall: string;
+    /** Work for the deck, */
     buildSeconds: number;
+    /** and for each wall this share of what the wall takes by itself. */
+    wallShare: number;
     /** Modules the generator can carry. */
     most: number;
     /** Outside, monsters this near to an otter on the open part go for it. */
@@ -304,6 +310,7 @@ export const dayNumbers: DayConfig = {
   stroll: 0.8,
   racks: { least: 25, waitSeconds: 1.5, sameSeconds: 6 },
   care: { bedSeconds: 8, floorSeconds: 32 },
-  module: { cost: { steel: 60 }, buildSeconds: 60, most: 2, noticeTiles: 2 }, // price and number [director]; noticeTiles [Claude, for testing]
+  // Price and number [director]; it comes with its outer walls [trial, director 2026-12-23]; wallShare and noticeTiles [Claude, for testing].
+  module: { cost: { steel: 60 }, wall: 'wall', buildSeconds: 60, wallShare: 1, most: 2, noticeTiles: 2 },
   flutter: { againSeconds: 1, seconds: 10, most: 3, starts: 20, turns: 4, switches: 4, upHours: 80 },
 };

@@ -115,7 +115,7 @@ describe('alarms', () => {
     expect(notes.chips(session, board)).toEqual([]);
   });
 
-  it('the word about a new module goes when walls stand around it', () => {
+  it('the word that a module is walled in takes the place of the one that it was joined', () => {
     const session = game();
     const board = session.board();
     const notes = new Notes();
@@ -124,7 +124,8 @@ describe('alarms', () => {
     notes.hear({ type: 'module.joined', tick: 0, before: 10, after: 6 } as unknown as GameEvent, board, session.world.clock.colonyTick);
     expect(notes.chips(session, board).map((c) => c.id)).toEqual(['module']);
     module.closed = true;
-    expect(notes.chips(session, board)).toEqual([]);
+    notes.hear({ type: 'module.closed', tick: 0, index: 0 } as unknown as GameEvent, board, session.world.clock.colonyTick);
+    expect(notes.chips(session, board).map((c) => c.id)).toEqual(['module']);
   });
 });
 

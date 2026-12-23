@@ -6,7 +6,7 @@ import type { PathMode, TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { allEyes } from './guns';
-import { FOUR, eachDeckTile, eyes, footprint, objectDef, outerNeighbours, seen } from './derive';
+import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, objectDef, outerNeighbours, seen } from './derive';
 import type { DeckObject, Goods, Job, Otter } from './types';
 
 function own<T>(table: Record<string, T>, id: string): T | undefined {
@@ -24,6 +24,22 @@ export function jobTiles(g: Board, j: Job): TileIndex[] {
 export function moduleTiles(g: Board, tile: TileIndex): TileIndex[] {
   const { size } = g.b.deck;
   return Array.from({ length: size * size }, (_, i) => tile + Math.floor(i / size) * g.d.width + (i % size));
+}
+
+/** Where a module at this place gets its walls: every tile of it that nothing joins. */
+export function moduleWalls(g: Board, tile: TileIndex): TileIndex[] {
+  const { width } = g.d;
+  const then = { ...g.b, joined: [...g.b.joined, { x: tile % width, y: Math.floor(tile / width), closed: false }] };
+  return moduleTiles(g, tile).filter((t) => isEdgeTile(then, width, t));
+}
+
+/** What a module costs with its walls; without a place, one that lies flush with the machine. */
+export function modulePrice(g: Board, tile: TileIndex = (g.b.deck.y - g.b.deck.size) * g.d.width + g.b.deck.x): Goods {
+  const { cost, wall } = g.cfg.day.module;
+  const out: Goods = { ...cost };
+  const walls = moduleWalls(g, tile).length;
+  for (const [item, n] of Object.entries(priceOf(g, wall))) out[item] = (out[item] ?? 0) + n * walls;
+  return out;
 }
 
 /** Does a rock stand where a module would be, or too near to it? */

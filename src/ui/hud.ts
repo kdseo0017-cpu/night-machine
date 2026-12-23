@@ -7,7 +7,7 @@ import { fuelNobody, fuelRate, full, hasFuel, homeLine, homePower, readFuel } fr
 import { amountOf, total } from '../sim/battle/goods';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { needsRepair, openRepairs, repairsToOrder, wreckPrice } from '../sim/battle/jobs';
-import { demolishTarget, priceOf } from '../sim/battle/placement';
+import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { careLacks } from '../sim/battle/care';
 import { foodDays, foodGap } from '../sim/battle/food';
@@ -600,7 +600,7 @@ export class Hud {
         cost = this.wreckCost(board);
         usable = anyBroken(board);
       } else if (!(TOOLS as readonly string[]).includes(id)) {
-        cost = id === 'module' ? board.cfg.day.module.cost : priceOf(board, id);
+        cost = id === 'module' ? modulePrice(board, this.controls.preview(board)?.tile) : priceOf(board, id);
         on = (tool.kind === 'build' || tool.kind === 'crop') && tool.def === id;
         if (id === 'module') {
           on = tool.kind === 'module';

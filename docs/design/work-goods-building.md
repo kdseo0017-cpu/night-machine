@@ -245,12 +245,14 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 The old game had nothing like it; only the rules for plans and carrying apply.
 
 1. `[decided]` 60 steel, 9 × 9, at least one tile of edge in common, no overlap, never taken off again, two modules at tier 1; built only while the machine is anchored.
-2. `[gap]` It is a plan like any other (section 8). Goods are brought to the inner tile nearest the joint, and from there it is built. **60 s** of work at speed 1.0 *[for testing]*.
+2. `[trial, 2026-12-23]` **It comes with its outer walls.** On top of the 60 steel it costs the price of a wall for every tile of it that nothing joins: 25 tiles, 250 stone, along a full side; a few more when it is pushed along the side. The work is the 60 s of rule 2a and the walls' own time *[for testing]*.
+2a. `[gap]` It is a plan like any other (section 8). Goods are brought to the inner tile nearest the joint, and from there it is built. **60 s** of work at speed 1.0 *[for testing]*.
 3. `[gap]` Refused in this order: generator tier → the machine is not anchored → no common edge → overlap → rock.
 4. `[gap]` **Rock:** no rock may stand on the 81 tiles or within 3 tiles around them. The screen says "a rock is in the way, drive on a little".
    *Counted on 3,200 places of build 1's ground, joined along a full side: in front and behind there is never a rock; on one of the two flanks it fits at once in 69 of 100 places, else after at most 51 tiles, 34 s of driving.*
 5. `[gap]` When the anchor folds or a raid begins, the work rests (the one exception to 8.16); goods and progress stay in the plan. It is not finished while a raid is on or something stands on its tiles. From the next drive on, the strip without rocks is as wide as the new machine plus 3 tiles on either side.
-6. `[gap]` **The hull.** The new deck brings no walls. Until it is closed all around, the walls at the joint are still the hull: they cannot be taken down; the way in is a door (rule 10). As soon as the new part is closed by walls and doors, those at the joint are inner walls and may go.
+6. `[trial, 2026-12-23]` **The hull.** The new deck and its walls stand in the same tick, so that there is never a hole; the walls at the joint stay, and the player puts a door in them or takes them down. If a wall of the older part lies in rubble at that moment, the new part counts as open until it stands again, by the rule before:
+   `[gap]` Until it is closed all around, the walls at the joint are still the hull: they cannot be taken down; the way in is a door (rule 10). As soon as the new part is closed by walls and doors, those at the joint are inner walls and may go.
    *Build 1 forbids taking down any outer wall; this is the same rule, worked out from "does the inside stay closed" instead of from the edge of the deck.*
 7. `[tuned]` Walls and doors may be built on any free deck tile, the edge included.
    *Changed from build 1, which allows them on inner floor only: its edge was always walled.*
@@ -258,7 +260,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 9. `[gap]` **While a raid is on nobody takes a job on the open part**, and whoever is there goes inside. An order of the player may still send an otter there.
 10. `[gap]` **A door may be ordered on a standing wall,** outer or inner. The otter works from inside; the wall stands until the door is finished and takes its place in the same tick, so the hull is never open. Price and time of a door; the wall gives back its half. A turret on that wall has to go first. Not while a raid is on.
     *The start has one door, in its south wall, and build 1 refuses a door where a wall stands. A deck joined on any other side could never be entered, so its walls could never be built, so the walls at the joint could never go. The old game changed its ramparts to a better kind in place; this is the same.*
-11. *To watch in play:* joined along a full side the new part needs 25 walls, 250 stone and 400 s of work. Stone comes only while running, 10 an hour. From the 60 at the start that is 19 hours of driving, 190 to 285 shale; the first dark era brings 480 by itself. So a deck bought on day 4 or 5 is likely to stay open until the dark. It is of use before that (mushrooms, devices), but if the director expects closed rooms by then, the price of a wall or the pace of the collector is the number to turn.
+11. *Before the trial of 2026-12-23, when stone came only while running:* joined along a full side the new part needs 25 walls, 250 stone and 400 s of work. Stone comes only while running, 10 an hour. From the 60 at the start that is 19 hours of driving, 190 to 285 shale; the first dark era brings 480 by itself. So a deck bought on day 4 or 5 is likely to stay open until the dark. It is of use before that (mushrooms, devices), but if the director expects closed rooms by then, the price of a wall or the pace of the collector is the number to turn.
 
 ## 11. When work is cut off
 

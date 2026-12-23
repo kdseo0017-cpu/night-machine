@@ -12,7 +12,7 @@ import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from
 import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, rubbleUnder, shutsIn } from './placement';
+import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, rubbleUnder, shutsIn } from './placement';
 import { joinModule, shutModules } from './modules';
 import { wake } from './needs';
 import type { DeckObject, Goods, Job, Otter } from './types';
@@ -88,7 +88,8 @@ function demolishTicks(g: Board, def: string): number {
 /** A module to be joined to the machine: a plan like any other. */
 export function orderModule(g: Battle, tile: TileIndex): void {
   const { module } = g.cfg.day;
-  addJob(g, { kind: 'build', layer: 'deck', tile, def: '', cost: { ...module.cost }, needed: ticks(g.config, module.buildSeconds) });
+  const work = module.buildSeconds + moduleWalls(g, tile).length * (g.cfg.structures[module.wall]?.buildSeconds ?? 0) * module.wallShare;
+  addJob(g, { kind: 'build', layer: 'deck', tile, def: '', cost: modulePrice(g, tile), needed: ticks(g.config, work) });
 }
 
 export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: boolean): CommandResult {
@@ -442,8 +443,11 @@ function complete(g: Battle, j: Job): Pile {
     removeBuilding(map, derived, x.tile, x.layer);
     if (x.layer === 'base') delete b.doors[String(x.tile)];
   }
-  if (j.layer === 'deck') joinModule(g, j.tile);
-  else if (j.layer === 'object') changeObjects(g, j);
+  if (j.layer === 'deck') {
+    joinModule(g, j.tile);
+    // Closed at once, unless a wall of the older part lies in rubble: that is no news of its own.
+    shutModules(g, true);
+  } else if (j.layer === 'object') changeObjects(g, j);
   else if (j.kind === 'build') {
     if (replaces(g, j)) {
       removeBuilding(map, derived, j.tile, 'base');

@@ -386,22 +386,116 @@ describe('care', () => {
 
 describe('the second module', () => {
   const NORTH = [0, -9] as const;
+  /** One without walls of its own: it lies open. */
   const joined = (): Bench => {
-    const t = bench(1, withStart({ goods: { steel: 75, stone: 75 }, hour: 7, fuel: 200 }, { rocks: { ...B.rocks, chance: 0 }, day: { ...D, module: { ...D.module, buildSeconds: 2 } } }));
+    const t = bench(1, withStart({ goods: { steel: 75, stone: 75 }, hour: 7, fuel: 200 }, { rocks: { ...B.rocks, chance: 0 }, day: { ...D, module: { ...D.module, wall: '', buildSeconds: 2 } } }));
     t.step({ type: 'module.place', tile: t.at(...NORTH) });
     t.until(() => t.b.joined.length === 1, HOUR);
     return t;
   };
 
-  it('costs steel, burns more fuel, and lies open until walls have closed it', () => {
-    const t = bench(1, withStart({ goods: { steel: 75 }, hour: 7, fuel: 200 }));
+  /** All its outer tiles, by hand. */
+  const rim = (t: Bench, [x, y]: readonly [number, number]): number[] => {
+    const { size } = t.b.deck;
+    const on = (tx: number, ty: number): boolean => (tx >= 0 && ty >= 0 && tx < size && ty < size) || (tx >= x && ty >= y && tx < x + size && ty < y + size);
+    const tiles = Array.from({ length: size * size }, (_, i) => [x + (i % size), y + Math.floor(i / size)] as const);
+    return tiles.filter(([tx, ty]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !on(tx + dx!, ty + dy!))).map(([tx, ty]) => t.at(tx, ty));
+  };
+  const stands = (t: Bench, tile: number): boolean => t.world.state.map.base[String(tile)]?.wrecked === false;
+
+  it('comes with its outer walls, for steel and the price of the walls, and burns more fuel', () => {
+    const t = bench(1, withStart({ goods: { steel: 60 }, hour: 7, fuel: 200 }, { rocks: { ...B.rocks, chance: 0 } }));
     const before = readFuel(board(t)).store;
+    const walls = rim(t, NORTH);
+    const stone = walls.length * B.structures.wall!.cost.stone!;
+    expect([walls.length, stone]).toEqual([25, 250]);
+    const joint = Array.from({ length: t.b.deck.size }, (_, x) => t.at(x, 0));
     t.step({ type: 'module.place', tile: t.at(...NORTH) });
-    const events = t.until(() => t.b.joined.length === 1, 3 * HOUR);
-    expect(have(t, 'steel')).toBe(75 - D.module.cost.steel!);
-    expect(eventsOf(events, 'module.joined')).toEqual([expect.objectContaining({ before, after: 200 / (B.fuel.perHour + B.fuel.perModule) })]);
-    expect(t.b.joined[0]!.closed).toBe(false);
+    const plan = t.b.jobs[0]!;
+    expect(plan.cost).toEqual({ ...D.module.cost, stone });
+    // There is never room for all of it at once: it is brought bit by bit.
+    let had = 0;
+    for (let left = stone; left > 0; left -= 50) {
+      t.step({ type: 'debug.goods', item: 'stone', amount: 50 });
+      t.until(() => (plan.got.stone ?? 0) >= stone - left + 50, 12 * HOUR);
+      expect(plan.got.stone).toBeGreaterThan(had);
+      had = plan.got.stone!;
+    }
+    const events = t.until(() => t.b.joined.length === 1, 48 * HOUR);
+    expect([have(t, 'steel'), have(t, 'stone')]).toEqual([60 - D.module.cost.steel!, 0]);
+    expect(eventsOf(events, 'module.joined')).toEqual([expect.objectContaining({ before: expect.any(Number), after: expect.any(Number) })]);
+    const { before: was, after } = eventsOf(events, 'module.joined')[0]!;
+    expect(was).toBeLessThanOrEqual(before);
+    expect(after / was).toBeCloseTo(B.fuel.perHour / (B.fuel.perHour + B.fuel.perModule));
+    // Closed at once; the walls of the old part stand until the player opens them.
+    expect(t.b.joined[0]!.closed).toBe(true);
+    expect(walls.every((x) => stands(t, x))).toBe(true);
+    expect(joint.every((x) => stands(t, x))).toBe(true);
+    expect(eventsOf(events, 'module.closed')).toEqual([]);
     expect(t.reason({ type: 'module.place', tile: t.at(-9, 0) })).toBe('tier');
+    expect(t.reason({ type: 'demolish.order', tile: t.at(3, 0) })).toBeNull();
+  });
+
+  it('pushed along the side it has walls wherever nothing joins it, and costs as much more', () => {
+    const at = [3, -9] as const;
+    const t = bench(1, withStart({ goods: { steel: 75, stone: 75 }, hour: 7, fuel: 200 }, { rocks: { ...B.rocks, chance: 0 }, day: { ...D, module: { ...D.module, buildSeconds: 2, wallShare: 0 } } }));
+    const walls = rim(t, at);
+    // Two more than flush: the third tile past the corner belongs to the side anyway.
+    expect(walls.length).toBe(25 + 2);
+    t.step({ type: 'module.place', tile: t.at(...at) });
+    expect(t.b.jobs[0]!.cost.stone).toBe(walls.length * B.structures.wall!.cost.stone!);
+    for (let i = 0; i < 3; i++) {
+      t.step({ type: 'debug.goods', item: 'stone', amount: 75 });
+      t.run(4 * HOUR);
+    }
+    t.until(() => t.b.joined.length === 1, 24 * HOUR);
+    expect([t.b.joined[0]!.closed, walls.every((x) => stands(t, x))]).toEqual([true, true]);
+  });
+
+  it('given up, all that was brought to it lies on the machine again', () => {
+    const t = bench(1, withStart({ goods: { steel: 75, stone: 75 }, hour: 7, fuel: 200 }, { rocks: { ...B.rocks, chance: 0 } }));
+    t.step({ type: 'module.place', tile: t.at(...NORTH) });
+    const plan = t.b.jobs[0]!;
+    t.until(() => plan.got.stone === 75 && plan.got.steel === 60, 6 * HOUR);
+    t.step({ type: 'job.cancel', job: plan.id });
+    const lying = (item: string): number => Object.values(t.b.stock).reduce((sum, x) => sum + (x[item] ?? 0), 0);
+    expect([lying('stone'), lying('steel')]).toEqual([75, 75]);
+  });
+
+  it('leaves no hole when a raid comes in the middle of the work', () => {
+    const t = bench(1, withStart({ goods: { steel: 75, stone: 75 }, hour: 7, fuel: 200 }, { rocks: { ...B.rocks, chance: 0 } }));
+    t.step({ type: 'module.place', tile: t.at(...NORTH) });
+    const plan = t.b.jobs[0]!;
+    t.run(HOUR);
+    Object.assign(plan.got, plan.cost);
+    t.b.made.stone = (t.b.made.stone ?? 0) + have(t, 'stone') - 75;
+    t.b.made.steel = (t.b.made.steel ?? 0) + have(t, 'steel') - 75;
+    t.until(() => plan.done > 0, t.seconds(60));
+    // It is as good as finished when they come: a monster stands where it goes.
+    plan.done = plan.needed - 1;
+    disarm(t);
+    const [m] = stageRaid(t, [[4, -4]], 1e6);
+    m!.wake = 1e9;
+    t.run(t.seconds(20));
+    expect([t.b.joined.length, jobWaits(board(t), plan, t.world.clock)]).toEqual([0, 'raid']);
+    expect(rim(t, NORTH).some((x) => stands(t, x))).toBe(false);
+    for (let i = 0; i < t.b.deck.size; i++) expect(stands(t, t.at(i, 0))).toBe(true);
+    // With them gone it goes on where it was, and stands whole.
+    t.b.monsters.length = 0;
+    t.until(() => t.b.raid === null, t.seconds(30));
+    if (t.b.leverDown) t.step({ type: 'lever.set', down: false });
+    t.until(() => t.b.joined.length === 1, 24 * HOUR);
+    expect([t.b.joined[0]!.closed, rim(t, NORTH).every((x) => stands(t, x))]).toEqual([true, true]);
+  });
+
+  it('with a wall of the old part fallen it stays outside until that one stands again', () => {
+    const t = bench(1, withStart({ goods: { steel: 75, stone: 75 }, hour: 7, fuel: 200 }, { rocks: { ...B.rocks, chance: 0 }, day: { ...D, module: { cost: { steel: 60 }, wall: 'wall', wallShare: 0, buildSeconds: 2, most: 2, noticeTiles: 2 } }, structures: { ...B.structures, wall: { ...B.structures.wall!, cost: { stone: 1 } } } }));
+    t.step({ type: 'module.place', tile: t.at(...NORTH) }, { type: 'debug.wreck', tile: t.at(4, 8) });
+    t.until(() => t.b.joined.length === 1, 24 * HOUR);
+    expect(t.b.joined[0]!.closed).toBe(false);
+    t.step({ type: 'repair.order', tile: t.at(4, 8) });
+    const events = t.until(() => t.b.joined[0]!.closed, 24 * HOUR);
+    expect(eventsOf(events, 'module.closed')).toHaveLength(1);
   });
 
   it('says what is in the way', () => {
@@ -415,7 +509,7 @@ describe('the second module', () => {
     expect(t.reason({ type: 'module.place', tile: t.at(0, -9) })).toBe('notAnchored');
   });
 
-  it('is closed by its walls; then those at the joint may go', () => {
+  it('that lies open is closed by its walls; then those at the joint may go', () => {
     const t = joined();
     const { size } = t.b.deck;
     const joint = t.at(4, 0);

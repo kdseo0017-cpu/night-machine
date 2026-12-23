@@ -126,7 +126,7 @@ Nothing marked for build 2 is left out altogether.
 | 9.1–9.4, 9.6, 9.8–9.11 | taking down, moving | in |
 | 9.5 | what stays | different, see above |
 | 9.7 | a thing works at its old place until the move is finished | in (fixed) |
-| 10.1–10.7, 10.9, 10.10 | the second module | in |
+| 10.1–10.7, 10.9, 10.10 | the second module, with its walls (trial, 2026-12-23) | in |
 | 10.8 | building on the open part | different on edge tiles, see above |
 | 11.1–11.7 | when work is cut off | in |
 | 12.1, 12.2, 12.4, 12.5 | walking | in |

@@ -7,6 +7,7 @@ import type { World } from '../../src/core';
 import type { GameConfig } from '../../src/config';
 import { COLUMNS, MARKS } from '../../src/config/day';
 import { calendarTick, skyAt, type Sky } from '../../src/sim/battle/calendar';
+import { total } from '../../src/sim/battle/goods';
 import type { CommandType, GameCommand } from '../../src/sim/types';
 
 /** The commands of the game: each must be accepted at least once in the runs. */
@@ -61,6 +62,12 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   if (b.joined.length === 0 && !b.jobs.some((j) => j.layer === 'deck') && b.travel.phase === 'anchored' && rng.chance(0.02)) {
     const [dx, dy] = rng.pick([[0, -1], [1, 0], [0, 1], [-1, 0]] as const);
     out.push({ type: 'module.place', tile: (b.deck.y + dy * b.deck.size + rng.int(-3, 3) * dx * dx) * width + b.deck.x + dx * b.deck.size + rng.int(-3, 3) * dy * dy });
+  }
+  // It comes with its walls: their stone falls from the sky, a load at a time.
+  const deck = b.jobs.find((j) => j.layer === 'deck');
+  if (deck) {
+    const short = Object.keys(deck.cost).find((item) => total(b, item) - (deck.got[item] ?? 0) < Math.min(75, (deck.cost[item] ?? 0) - (deck.got[item] ?? 0)));
+    if (short && rng.chance(0.02)) out.push({ type: 'debug.goods', item: short, amount: 75 });
   }
   const sky = skyAt(config, calendarTick(b, world.clock));
   // The backbone: big raids keep coming, the lever mostly follows them, and the machine mostly runs from the dark.
