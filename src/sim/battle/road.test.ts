@@ -105,6 +105,62 @@ describe('two halves without a door between them', () => {
   });
 });
 
+describe('one that is down in a bed beyond a wall', () => {
+  /** Two halves with a bed in the far one, where the first otter lies too tired to get up. */
+  const bedridden = (near: boolean): { t: Bench; o: Otter } => {
+    const t = parted();
+    for (const x of t.b.objects.filter((x) => B.objects[x.def]!.bed)) t.b.objects.splice(t.b.objects.indexOf(x), 1);
+    if (near) putObject(t, 'bed', 1, 1);
+    const bed = putObject(t, 'bed', N + 4, 2);
+    setHour(t, 9);
+    setAll(t, { hunger: 100, rest: 100 });
+    const o = t.b.otters[0]!;
+    stand(t, 0, N + 4, 2);
+    Object.assign(o, { down: true, exhaustion: 1, rest: 0, bed });
+    return { t, o };
+  };
+
+  it('is fetched before the machine leaves, into a bed that comes along or beside the generator', () => {
+    for (const near of [true, false]) {
+      for (const later of [0, 2, 8]) {
+        const { t, o } = bedridden(near);
+        // As long as the machine stays, so does the patient.
+        for (let h = 0; h < later; h++) {
+          t.run(HOUR);
+          o.exhaustion = 1;
+        }
+        expect([o.down, o.bed >= 0, cut(t, o)]).toEqual([true, true, true]);
+        t.step({ type: 'travel.set', moving: true });
+        expect(t.b.travel).toMatchObject({ phase: 'anchored', leaving: true });
+        t.until(() => t.b.travel.phase === 'folding', HOUR);
+        t.until(() => !t.b.otters.some((x) => x.care?.patient === o.id), HOUR);
+        expect([o.down, o.bed >= 0, cut(t, o), isOutside(board(t), o)]).toEqual([true, near, false, false]);
+      }
+    }
+  });
+
+  it('is fetched at night as well, by one that has to get up for it', () => {
+    const { t, o } = bedridden(true);
+    setHour(t, 26);
+    for (const x of t.b.otters.slice(1)) Object.assign(x, { rest: 20 });
+    t.until(() => t.b.otters.slice(1).every((x) => x.asleep), 2 * HOUR);
+    t.step({ type: 'travel.set', moving: true });
+    t.until(() => t.b.travel.phase === 'folding', HOUR);
+    expect(cut(t, o)).toBe(false);
+  });
+
+  it('is brought to the generator when the machine is to leave while it is being carried', () => {
+    const { t, o } = bedridden(false);
+    o.bed = -1;
+    stand(t, 0, N + 1, 6);
+    o.down = true;
+    t.until(() => t.b.otters.some((x) => x.care?.patient === o.id && x.care.holding), HOUR);
+    t.step({ type: 'travel.set', moving: true });
+    t.until(() => t.b.travel.phase === 'folding', HOUR);
+    expect([o.bed, cut(t, o)]).toEqual([-1, false]);
+  });
+});
+
 describe('a machine before the only door', () => {
   const smelter = (t: Bench): GameCommand => ({ type: 'build.place', def: 'smelter', tile: t.at(6, 6), turned: false });
   const swap = (t: Bench, def: string, x: number, y: number): void => {

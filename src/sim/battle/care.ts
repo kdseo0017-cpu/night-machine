@@ -1,6 +1,7 @@
 /**
  * Beds, and help for those who are down: who goes, carrying them to bed and feeding them
- * (docs/design/body-rooms-care.md, 3 to 8). Nobody is woken for it but otters on rest cure.
+ * (docs/design/body-rooms-care.md, 3 to 8). Nobody is woken for it but otters on rest cure, unless the patient would stay
+ * outside.
  */
 import type { PathMode, TileIndex } from '../map/types';
 import { at, halt, ticks, type Battle, type Board } from './battle';
@@ -12,7 +13,7 @@ import { wake } from './needs';
 import { putDownLoad } from './otters';
 import { homeSpot, isAway, isOutside, layLoad, wayBack } from './outside';
 import type { Care, DeckObject, Otter } from './types';
-import { FAR, claimed, closest, reachOf, route, stepAlong, offLimits } from './ways';
+import { FAR, claimed, closest, isCutOff, reachOf, route, stepAlong, offLimits } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // Beds
@@ -25,14 +26,14 @@ export interface FreeBed {
 
 /**
  * The bed for an otter, reached by `walker`. The healthy like a bedroom; a patient lies elsewhere if it can, since it
- * gains nothing there and would keep others from it.
+ * gains nothing there and would keep others from it. Before the machine leaves no bed counts that it would cut off.
  */
 export function findBed(g: Board, walker: Otter, patient: boolean, mode: PathMode = 'auto'): FreeBed | null {
   const reach = reachOf(g, walker, mode);
   let best: { bed: DeckObject; tile: TileIndex; rank: number; cost: number } | null = null;
   for (const bed of g.b.objects) {
     const def = objectDef(g.cfg, bed);
-    if (!def.bed || offLimits(g, bed.tile) || objectBusy(g, bed) || g.b.otters.some((o) => o.bed === bed.id)) continue;
+    if (!def.bed || offLimits(g, bed.tile) || leftBehind(g, bed.tile) || objectBusy(g, bed) || g.b.otters.some((o) => o.bed === bed.id)) continue;
     const spot = closest(reach, footprint(def, bed.tile, bed.turned, g.d.width), () => true);
     if (!spot) continue;
     const own = (g.cfg.day.rooms[roomAt(g.d, bed.tile)?.use ?? '']?.sleepMemory ?? '') !== '';
@@ -40,6 +41,16 @@ export function findBed(g: Board, walker: Otter, patient: boolean, mode: PathMod
     if (!best || rank < best.rank || (rank === best.rank && spot.cost < best.cost)) best = { bed, tile: spot.tile, rank, cost: spot.cost };
   }
   return best && { bed: best.bed, tile: best.tile };
+}
+
+/** Is the machine about to leave, and would this tile be cut off then? */
+function leftBehind(g: Board, tile: TileIndex): boolean {
+  return g.b.travel.leaving && isCutOff(g, tile);
+}
+
+/** Has it to be fetched although nothing may be free for it: from outside, or from where the machine would cut it off? */
+function mustCome(g: Board, patient: Otter): boolean {
+  return isOutside(g, patient) || (g.b.travel.leaving && isAway(g, patient));
 }
 
 /** The tile of its bed an otter is heading for, or -1 when the bed is gone. */
@@ -98,8 +109,8 @@ function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null
     (o) => !o.asleep && !cure(o) && o.marks.care === 'helping',
     (o) => cure(o) && o.marks.care !== 'never',
     (o) => !o.asleep && !cure(o) && o.marks.care === 'never',
-    // One that lies outside is fetched, whoever has to get up for it.
-    () => isOutside(g, patient),
+    // One that lies outside or would be left behind is fetched, whoever has to get up for it.
+    () => mustCome(g, patient),
   ];
   const free = b.otters.filter(can);
   for (const spent of [false, true]) {
@@ -135,7 +146,7 @@ export function careLacks(g: Board, patient: Otter): CareLack[] {
   if (near.length === 0) return [Object.values(g.map.base).some((x) => x.door?.locked && !x.wrecked) ? 'locked' : 'noWay'];
   if (near.every((o) => o.asleep && o.activity !== 'cure')) return ['asleep'];
   const out: CareLack[] = [];
-  if (bed && !isOutside(g, patient) && !near.some((o) => findBed(g, o, true))) out.push('noBed');
+  if (bed && !mustCome(g, patient) && !near.some((o) => findBed(g, o, true))) out.push('noBed');
   if (food && !near.some((o) => chooseFood(g, o, patient))) out.push('noFood');
   return out.length > 0 ? out : ['nobody'];
 }
@@ -175,9 +186,9 @@ export function assignCare(g: Battle): void {
   const promised = new Set<Otter>();
   const beds = b.objects.some((x) => objectDef(cfg, x).bed);
   for (const patient of waiting) {
-    // One that lies outside is brought in even when there is no bed for it [director 2026-12-23]; so is one that the machine would cut off.
-    const out = isOutside(g, patient) || (b.travel.leaving && isAway(g, patient));
-    if (patient.bed >= 0 || (!beds && !out)) continue;
+    // One that lies outside is brought in even when there is no bed for it [director 2026-12-23]; so is one that the machine would cut off, out of its bed as well.
+    const out = mustCome(g, patient);
+    if (patient.bed >= 0 ? !out || isOutside(g, patient) : !beds && !out) continue;
     const helper = pickHelper(g, patient, 'carry');
     if (!helper) continue;
     if (busyHands(helper)) {
@@ -316,7 +327,8 @@ export function runCare(g: Battle, o: Otter): void {
       care.holding = true;
       patient.bed = -1;
     }
-    let tile = bedTile(g, o, o.bed, mode);
+    const bound = g.d.objects.get(o.bed);
+    let tile = bound && leftBehind(g, bound.tile) ? -1 : bedTile(g, o, o.bed, mode);
     if (tile < 0) {
       // The bed is gone or cut off: another one, or the patient is laid down here.
       o.bed = -1;
