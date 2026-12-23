@@ -113,6 +113,28 @@ describe('the lever', () => {
   });
 });
 
+describe('a nearly full rack', () => {
+  it('gets no crumbs off a pile that a plan waits for: they would only be carried back out', () => {
+    const objects = CORNERS.objects.filter((o) => ['heart', 'gearRack', 'bed'].includes(o.def) || (o.def === 'materialRack' && o.x === 6));
+    const t = bench(1, { era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, objects } });
+    const [o] = t.b.otters as [Otter];
+    for (const x of t.b.otters) for (const c of COLUMNS) x.marks[c] = 'never';
+    o.marks.hauling = 'first';
+    o.marks.construction = 'normal';
+    const rack = t.at(6, 1);
+    give(t, { tile: rack }, 'stone', B.objects.materialRack!.rackVolume - 1);
+    give(t, { tile: t.at(6, 5) }, 'steel', B.goods.floorVolume - 5);
+    t.step({ type: 'build.place', def: 'turret', tile: t.at(4, 8), turned: false });
+    const plan = t.b.jobs[0]!;
+    const into: number[] = [];
+    t.until(() => {
+      if (o.haul?.to.at === 'tile') into.push(o.haul.amount);
+      return plan.got.steel === plan.cost.steel;
+    }, t.seconds(30));
+    expect(into).toEqual([]);
+  });
+});
+
 describe('what a machine makes', () => {
   const { outVolume } = B.objects.drill!.device!;
   const { lotVolume, floorVolume } = B.goods;

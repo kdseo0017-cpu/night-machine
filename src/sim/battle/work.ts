@@ -169,7 +169,9 @@ function tidy(g: Battle, reach: Reach): Trip | null {
       const to = rackFor(g, reach, item, Math.min(load(g, item), there), tiles[0] as TileIndex, rank);
       if (!to) continue;
       const need = Math.min(room(g, to.place, item), load(g, item));
-      if (shelf && Math.min(need, there) < there && Math.min(need, there) * (g.cfg.items[item]?.volume ?? 1) < racks.least) continue;
+      // No crumbs: neither from rack to rack nor off a pile that a plan waits for, or they are carried back out to it.
+      const crumb = Math.min(need, there) < there && Math.min(need, there) * (g.cfg.items[item]?.volume ?? 1) < racks.least;
+      if (crumb && (shelf || g.b.jobs.some((j) => jobTakes(g, j) && missing(j, item) > 0))) continue;
       // From racks one place at a time; the floor and trays are gathered.
       const trip = gather(g, reach, to.place, item, need, (p) => (shelf ? p.at === 'tile' && p.id === from.id : !fromRack(p) && loose(p, item) && worth(g, p, item) < to.rank));
       if (trip && (!best || trip.spot.cost < best.spot.cost)) best = trip;
