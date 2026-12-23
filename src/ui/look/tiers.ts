@@ -88,7 +88,7 @@ export const KEEP = { color: C('#8fb0dc'), light: 0.72, floor: 0.12, dir: new TH
  * Monsters: their stone gives back less light than the ground they stand on, so that they stay dark shards in a
  * searchlight. On the hull their edges catch a thin cold light, by night and by day. [Claude, for testing]
  */
-export const SHARD = { night: 0.12, day: 0.7, edge: C('#a9c4e6'), edgeNight: 0.14, edgeDay: 0.55 };
+export const SHARD = { night: 0.12, day: 0.7, edge: C('#a9c4e6'), edgeNight: 0.14, edgeDay: 0.95 };
 
 export const HEART = { color: C('#ff8b3a'), light: 4.2, height: 2.1, glowRun: 1, glowCombat: 1.5 };
 
@@ -121,13 +121,6 @@ export const FLASH = {
   muzzle: C('#ffd7a0'), /** Paler than the flame: the lit smoke around it sends its light on, too. */
   blast: C('#ffd3a0'), ember: C('#ffb272'), shell: C('#ffb060'), tail: C('#ff3a1e'), power: C('#ff8a3c'), off: C('#ff2418'), spark: C('#cfe2ff'), work: C('#ffd08a'),
 };
-
-/**
- * A fast game would blink: at twelve times its speed a dark crowd crosses a stretch of pale sand many times a second.
- * Above normal speed the picture flows like a long exposure instead: seconds of it for every step of speed above
- * normal, and how many times that with "reduce flashing". [Claude, for testing: measured with tools/flash-check.mjs]
- */
-export const FLOW = { each: 0.01, calm: 2.5 };
 
 /** Signs thrown on the ground: the tone of light, never paint. */
 export const SIGN = {

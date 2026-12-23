@@ -6,6 +6,7 @@ import { Camera } from '../camera';
 import { Session } from '../session';
 import * as dims from './dims';
 import { GROUND_Y, TILT } from './dims';
+import { Flow, FLOW } from './flow';
 import { distance, pause } from './gaze';
 import { MAX_CONE, shared } from './gl/lit';
 import { Jolt, JOLT } from './jolt';
@@ -267,6 +268,39 @@ describe('the picture of the guns', () => {
     expect(v.x).toBeCloseTo(m.x + 0.5, 1);
     expect(v.stun).toBeGreaterThan(0.9);
     expect(waveFront(10, 4.5)).toBe(4.5);
+  });
+});
+
+describe('the flowing picture of a fast game', () => {
+  const frame = 1 / 60;
+  const running = (speed: number, calm = false): Flow => {
+    const flow = new Flow();
+    for (let i = 0; i < 30; i++) flow.share(speed, false, frame, calm);
+    return flow;
+  };
+
+  it('is whole at normal speed, and flows the more the faster the game', () => {
+    const share = (speed: number, calm = false): number => running(speed, calm).share(speed, false, frame, calm);
+    expect(share(1)).toBe(1);
+    expect(share(1, true)).toBe(1);
+    expect([3, 6, 12].map((v) => share(v))).toEqual([3, 6, 12].map((v) => 1 - Math.exp(-frame / ((v - 1) * FLOW.each))));
+    expect(share(12, true)).toBeLessThan(share(12));
+  });
+
+  it('is whole from the first picture of a pause on, at any speed', () => {
+    for (const speed of [3, 6, 12]) for (const calm of [false, true]) {
+      const flow = running(speed, calm);
+      expect(flow.share(speed, false, frame, calm)).toBeLessThan(1);
+      for (let i = 0; i < 5; i++) expect(flow.share(speed, true, frame, calm)).toBe(1);
+      expect(flow.share(speed, false, frame, calm)).toBeLessThan(1);
+    }
+  });
+
+  it('clears up within a moment when the game falls back to normal speed', () => {
+    const flow = running(12);
+    const after = Array.from({ length: 30 }, () => flow.share(1, false, frame, false));
+    expect(after[0]).toBeLessThan(1);
+    expect(after.at(-1)).toBe(1);
   });
 });
 
