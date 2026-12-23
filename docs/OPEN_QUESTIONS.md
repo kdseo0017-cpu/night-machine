@@ -194,6 +194,21 @@ The director decided: two modules at the start, one side of the first torn open,
 - **B2-R69 Who goes out to dig.** An otter goes out for stone or ore when a plan aboard waits for it, or when the racks have room for a full load beyond those of the otters that dig for it already. Before, room for a single piece sent all three, and up to 390 pieces ended on the floor. *At the new start there are no racks and an open deck, so on day 1 nobody digs unless a plan lacks the stone.* It was left so: 400 stone lie ready, day 1 belongs to the walls, and a material rack costs 5 steel. The other way, goods dug onto the open floor, would fill the deck that the first beds and turrets need.
 - **B2-R70 Smaller edges after the review.** An order to help one that lies outside, with no bed free, brings it behind the hull, as the crew does by itself. Calling off the repair of a fallen wall calls off its turret too, and the steel for it is free again. Escape in the middle of a marking drag drops it.
 - **B2-R71 The rig pumps 2 shale an hour [ops, for testing],** 6 on a field (before: 5 and 15). When it has had no room for an hour of the working day it now has the same yellow line at the edge of the screen as the smelter; its lamp and its panel said so before. All figures of B2-R50 are from the old pace. "Alive after day 25" varies by about 20 points over 24 games, so differences smaller than that say nothing.
+- **B2-R72 What the bots made of the new start.** One round, seeds 1-24 to the end of day 25, with the slower rig and all fixes above. `sensible` closes the cut, `wraps` puts walls around both modules. Nothing was tuned afterwards.
+
+  | | sensible | wraps |
+  |---|---|---|
+  | base closed after, hours | 1.8 | 4.7 |
+  | alive after the first raid (day 2) | 24 | 23 |
+  | through the first dark era | 24 | 23 |
+  | alive after day 25 | 19 | 20 |
+  | fuel when the dark came / when the light came, hours | 66 / 55 | 62 / 52 |
+  | the rig stands still for lack of room, in the light | 16 % | 16 % |
+  | shale / ore / stone dug a day | 83 / 107 / 5 | 81 / 101 / 13 |
+  | nothing to do, light / dark | 4 % / 74 % | 4 % / 78 % |
+  | otters down a raid | 0.5 | 0.6 |
+
+  Nine of the 48 games were lost: one in the first raid, the others in raids from day 11 on; none ran out of fuel, starved or got stuck. The rig stood over a field 86 % of the time, because the bot looks for one; on bare ground it pumps a third as fast. In the dark the crew still has little to do.
 - **B2-R29 The build bar in a raid [Claude, for testing].** It stays, with the two orders for everybody above it.
 - **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns.
 
