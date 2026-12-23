@@ -152,11 +152,18 @@ export interface MonsterDef {
   windupSeconds: number;
 }
 
-/** The base a run starts with; coordinates count from the module's top-left tile. */
+/** The base a run starts with; coordinates count from the top-left tile of the first module. */
 export interface StartDef {
   /** Game hours on the calendar at the start: 0 = midnight before day 1. */
   hour: number;
+  /** Modules joined to the first one from the start. A closed one has its outer walls and belongs to the inside. */
+  modules: { x: number; y: number; closed: boolean }[];
+  /** Stands all around the closed part, */
   outerWall: string;
+  /** but for these tiles, where nothing stands, */
+  gaps: { x: number; y: number }[];
+  /** and these, where it lies in rubble. */
+  wrecks: { x: number; y: number }[];
   /** Outer wall tiles that hold a door instead. */
   doors: { def: string; x: number; y: number }[];
   turrets: { def: string; x: number; y: number }[];
@@ -166,6 +173,8 @@ export interface StartDef {
   crops: { def: string; x: number; y: number }[];
   /** Put into the racks, in rack order. */
   goods: Goods;
+  /** Lying on the floor: as many tiles as it takes, row by row, `wide` tiles in each. */
+  piles: { item: string; amount: number; x: number; y: number; wide: number }[];
   /** In the generator's store. */
   fuel: number;
   signal: number;
@@ -364,76 +373,102 @@ const FURNITURE = {
   device: null,
 } satisfies Omit<DeckObjectDef, 'w' | 'h'>;
 
-/** From the beginning: a base that is not finished (director 2026-12-22). Places are [Claude, for testing]. */
+/** The side of module 1 that was torn open. */
+const CUT = Array.from({ length: 9 }, (_, y) => ({ x: 0, y }));
+
+/**
+ * From the beginning [director 2026-12-23]: two modules torn off a big base. The core has its walls on three sides; the
+ * cut, toward the bare cargo deck behind it, is open. Which sides, the door, the wrecks, the goods and the places are for
+ * testing [ops, Claude].
+ */
 export const beginning: StartDef = {
   hour: 7, // [Claude, for testing] day 1, when work begins
+  modules: [{ x: -9, y: 0, closed: false }],
   outerWall: 'wall',
-  doors: [{ def: 'door', x: 6, y: 8 }],
-  turrets: [
-    { def: 'turret', x: 8, y: 0 },
-    { def: 'turret', x: 0, y: 8 },
-  ],
-  // The heart is built in at the centre [director]. The 1 x 4 combat rack does not fit beside a step in the
-  // middle of a face (7 inner tiles), so the south step stands one tile off the middle.
+  gaps: CUT.slice(1, -1),
+  // Both ways to close the machine need these two.
+  wrecks: [CUT[0]!, CUT[8]!],
+  doors: [{ def: 'door', x: 4, y: 8 }],
+  turrets: [],
+  // The heart is built in at the centre [director].
   objects: [
     { def: 'heart', x: 3, y: 3, turned: false },
-    { def: 'firingStep', x: 4, y: 1, turned: false },
-    { def: 'firingStep', x: 7, y: 4, turned: false },
-    { def: 'firingStep', x: 5, y: 7, turned: false },
-    { def: 'firingStep', x: 1, y: 4, turned: false },
-    { def: 'gearRack', x: 1, y: 7, turned: false },
-    { def: 'bed', x: 1, y: 1, turned: false },
-    { def: 'bed', x: 2, y: 1, turned: false },
-    { def: 'bed', x: 3, y: 1, turned: false },
     { def: 'rig', x: 8, y: 6, turned: false },
-    { def: 'collector', x: 6, y: 4, turned: false },
-    { def: 'materialRack', x: 6, y: 1, turned: false },
-    { def: 'materialRack', x: 7, y: 1, turned: false },
-    { def: 'materialRack', x: 7, y: 2, turned: false },
-    { def: 'stove', x: 5, y: 2, turned: true },
-    { def: 'freezerRack', x: 4, y: 2, turned: false },
   ],
   otters: [
-    { name: 'otter.name.0', x: 5, y: 1 },
-    { name: 'otter.name.1', x: 7, y: 5 },
-    { name: 'otter.name.2', x: 3, y: 6 },
+    { name: 'otter.name.0', x: 2, y: 2 },
+    { name: 'otter.name.1', x: 1, y: 4 },
+    { name: 'otter.name.2', x: 2, y: 6 },
   ],
-  // Six empty tiles that can be walked on [approved]; the places are [Claude, for testing].
-  crops: [
-    { def: 'mushroom', x: 1, y: 3 },
-    { def: 'mushroom', x: 2, y: 3 },
-    { def: 'mushroom', x: 2, y: 4 },
-    { def: 'mushroom', x: 1, y: 5 },
-    { def: 'mushroom', x: 2, y: 5 },
-    { def: 'mushroom', x: 1, y: 6 },
+  crops: [],
+  goods: {},
+  // The meals last three otters until what is sown on day 2 is ripe, and a day longer [ops].
+  piles: [
+    { item: 'stone', amount: 400, x: -4, y: 1, wide: 4 },
+    { item: 'steel', amount: 300, x: -8, y: 1, wide: 3 },
+    { item: 'preservedMeal', amount: 29, x: -8, y: 6, wide: 3 },
   ],
-  goods: { stone: 60, steel: 60, preservedMeal: 15 }, // [approved, for testing]; the meals [director]
-  fuel: 100, // [approved, for testing]
+  fuel: 300, // [director]
   signal: 30, // [approved, for testing]
-  firstRaid: { from: 24, to: 48 }, // on day 2 [director]; the hour is a matter of chance [Claude, for testing]
+  firstRaid: { from: 42, to: 46 }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
-/** One day before the dark era: a base as it may look by then. All of it is [Claude, for testing]. */
+/** One day before the dark era: a base as it may look by then, both modules wrapped. All of it is [Claude, for testing]. */
 export const lastDay: StartDef = {
   ...beginning,
   hour: 175, // day 8, when work begins
+  modules: [{ x: -9, y: 0, closed: true }],
+  gaps: [],
+  wrecks: [],
+  doors: [
+    { def: 'door', x: 4, y: 8 },
+    { def: 'door', x: -5, y: 8 },
+  ],
   turrets: [
-    { def: 'turret', x: 0, y: 0 },
+    { def: 'turret', x: -9, y: 0 },
     { def: 'turret', x: 8, y: 0 },
-    { def: 'turret', x: 0, y: 8 },
+    { def: 'turret', x: -9, y: 8 },
     { def: 'turret', x: 8, y: 8 },
-    { def: 'turret', x: 4, y: 0 },
+    { def: 'turret', x: -1, y: 0 },
     { def: 'turret', x: 8, y: 4 },
-    { def: 'turret', x: 4, y: 8 },
-    { def: 'turret', x: 0, y: 4 },
+    { def: 'turret', x: -1, y: 8 },
+    { def: 'turret', x: -9, y: 4 },
     { def: 'mortar', x: 2, y: 0 },
   ],
   objects: [
     ...beginning.objects,
-    { def: 'smelter', x: 5, y: 6, turned: true },
-    { def: 'materialRack', x: 7, y: 3, turned: false },
+    { def: 'firingStep', x: 0, y: 1, turned: false },
+    { def: 'firingStep', x: 7, y: 3, turned: false },
+    { def: 'firingStep', x: 0, y: 7, turned: false },
+    { def: 'firingStep', x: -8, y: 4, turned: false },
+    { def: 'gearRack', x: -1, y: 4, turned: false },
+    { def: 'bed', x: -8, y: 1, turned: false },
+    { def: 'bed', x: -7, y: 1, turned: false },
+    { def: 'bed', x: -6, y: 1, turned: false },
+    { def: 'collector', x: 7, y: 1, turned: false },
+    { def: 'materialRack', x: 5, y: 1, turned: false },
+    { def: 'materialRack', x: 6, y: 1, turned: false },
+    { def: 'materialRack', x: 5, y: 7, turned: false },
+    { def: 'materialRack', x: 6, y: 7, turned: false },
+    { def: 'stove', x: -4, y: 1, turned: true },
+    { def: 'freezerRack', x: -2, y: 1, turned: false },
+    { def: 'smelter', x: 1, y: 6, turned: true },
+  ],
+  otters: [
+    { name: 'otter.name.0', x: 2, y: 2 },
+    { name: 'otter.name.1', x: 7, y: 5 },
+    { name: 'otter.name.2', x: -3, y: 6 },
+  ],
+  crops: [
+    { def: 'mushroom', x: -8, y: 6 },
+    { def: 'mushroom', x: -7, y: 6 },
+    { def: 'mushroom', x: -6, y: 6 },
+    { def: 'mushroom', x: -8, y: 7 },
+    { def: 'mushroom', x: -7, y: 7 },
+    { def: 'mushroom', x: -6, y: 7 },
   ],
   goods: { shale: 180, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2 },
+  piles: [],
   fuel: 200,
   signal: 125, // a little below what the rule gives by then: the base has had its losses
   firstRaid: { from: 178, to: 186 },
@@ -472,12 +507,12 @@ export const battleNumbers: BattleConfig = {
     lotVolume: 25, // [Claude, for testing]
     gatherTiles: 3, // [Claude, for testing]
   },
-  fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* [director] */, refillBelow: 0.5, urgentHours: 5 }, // [approved, for testing]
+  fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* for each one beyond those of the start [director] */, refillBelow: 0.5, urgentHours: 5 }, // [approved, for testing]
   travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, engineDraw: 300 /* [approved, for testing] */ },
   structures: {
-    // Building takes long enough that tearing a wall down and building it anew is never quicker than repairing it.
-    wall: { hp: 500, cost: { stone: 10 }, buildSeconds: 16 }, // price [approved, for testing]; hp [test] (lab REF4: 300)
-    door: { hp: 500, cost: { stone: 15 }, buildSeconds: 16 }, // as strong as a wall [director]; price [Claude, for testing]
+    // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].
+    wall: { hp: 500, cost: { stone: 10 }, buildSeconds: 10 }, // price [approved, for testing]; hp [test] (lab REF4: 300)
+    door: { hp: 500, cost: { stone: 15 }, buildSeconds: 10 }, // as strong as a wall [director]; price [Claude, for testing]
     turret: { hp: 0, cost: { steel: 20 }, buildSeconds: 4 }, // [approved, for testing]
     mortar: { hp: 0, cost: { steel: 58 }, buildSeconds: 6 }, // the price is for build 1 only [director]
   },
@@ -493,8 +528,9 @@ export const battleNumbers: BattleConfig = {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
     firingStep: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 2, firingStep: true }, // price [Claude, for testing]
     // Beds, racks and steps are walked over; machines are in the way [Claude, for testing].
-    gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildSeconds: 6, gearRack: true, needed: true },
-    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildSeconds: 20, bed: true, roomTag: 'bed' },
+    // The gear for its places comes with it. Its price, and those of bed and collector [ops, for testing].
+    gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
+    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 10 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
     // Anyone walks over it. Price and volume [approved, for testing].
     materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 5 }, buildSeconds: 6, rackVolume: 100 },
     // 10 steel and a component that counts as 3 [director]; draw [director, for testing].
@@ -551,6 +587,9 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1,
       h: 1,
+      buildable: true,
+      cost: { steel: 20 },
+      buildSeconds: 6, // [Claude, for testing]
       roomTag: 'collector',
       device: { runs: 'moving', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 0, makes: ['stone'], perHour: 10 /* [approved, for testing] */, pace: {}, takes: null, outVolume: 75, stockLimit: 100 /* [Claude, for testing] */, fieldPace: 1 },
     },
@@ -608,7 +647,7 @@ export const battleNumbers: BattleConfig = {
   },
   work: {
     repairRatio: 0.75, // [director]
-    calmRepairFactor: 4, // [test] faster repairs between raids [director 2026-12-22]
+    calmRepairFactor: 5, // [Claude, for testing] faster repairs between raids [director 2026-12-22]; 4 until walls went up quicker
     wreckRepairShare: 0.25, // [director]
     autoRebuild: true, // [director 2026-12-23]
     demolishRefund: 0.5, // [director]

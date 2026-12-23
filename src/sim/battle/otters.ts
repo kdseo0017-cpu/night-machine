@@ -85,7 +85,7 @@ function pickShelter(g: Battle, o: Otter): TileIndex {
   const { d } = g;
   const others = claimed(g, o);
   // A door that stands open for a moment is no reason to stay away from it.
-  const holes = openHoles(g).filter((t) => g.map.base[String(t)]?.wrecked);
+  const holes = openHoles(g).filter((t) => g.map.base[String(t)]?.wrecked !== false);
   const xy = (t: TileIndex): [number, number] => [t % d.width, Math.floor(t / d.width)];
   const safety = (t: TileIndex): number => {
     if (holes.length === 0) return -towardRaid(g, t);

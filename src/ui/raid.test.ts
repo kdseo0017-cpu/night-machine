@@ -12,6 +12,7 @@ import { Notes } from './notes';
 import { roomHtml } from './panels';
 import { parseSlot, Session } from './session';
 import { givesText, panelHtml, raidHtml, raidResultHtml } from './words';
+import './testHouse';
 
 const B = battleConfig.battle;
 

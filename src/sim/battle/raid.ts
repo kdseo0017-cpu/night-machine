@@ -10,7 +10,7 @@ import { STRAIGHT_STEP, DIAGONAL_STEP } from '../pathfinding/types';
 import { at, halt, monsterDef, paceOf, record, ticks, type Battle } from './battle';
 import { openHoles } from './breach';
 import { calendarTick, dayTicks, skyAt } from './calendar';
-import { hullField } from './derive';
+import { addedModules, hullField } from './derive';
 import { hasFuel } from './devices';
 import { covers, costAt } from './field';
 import { makeMonster, removeMonster } from './monsters';
@@ -73,10 +73,10 @@ function startTiles(g: Battle, raid: RaidState, speed: number): TileIndex[] {
 // When, and how many
 // ------------------------------------------------------------------------------------------------
 
-/** What the base signal gains in a day: full output, modules, otters on their feet. Stored goods and turrets never count. */
+/** What the base signal gains in a day: full output, modules (those of the start count as one), otters on their feet. Stored goods and turrets never count. */
 export function signalGain(config: GameConfig, b: BattleState): number {
   const { signal } = config.battle.raids;
-  return config.battle.power.output / signal.outputPer + signal.perModule * (1 + b.joined.length) + signal.perOtter * b.otters.filter((o) => !o.down).length;
+  return config.battle.power.output / signal.outputPer + signal.perModule * (1 + addedModules(config.battle, b)) + signal.perOtter * b.otters.filter((o) => !o.down).length;
 }
 
 /** The signal builds up and fades a little every tick of the colony clock. */

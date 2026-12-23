@@ -4,7 +4,7 @@ import { battleConfig, type BattleConfig, type GameConfig, type StartDef } from 
 import { hashWorld, loadWorld, saveWorld } from '../../core';
 import { readBattle } from './battle';
 import { moodGoal, moodReasons, moodStep, workSpeed } from './needs';
-import { bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, setAll, setHour, stageRaid, type Bench } from './testHelpers';
+import { bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, setAll, setHour, stageRaid, type Bench, HOUSE } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;
@@ -32,8 +32,8 @@ describe('decided numbers of build 2 (docs/DECISIONS.md)', () => {
     expect([D.overwork.bed, D.overwork.wake, D.nightShift]).toEqual([0, 4, 12]);
     expect(D.mood.steps.map((s) => [s.from, s.work, s.fireRate, s.hit])).toEqual([[0, 0.7, 0.8, -0.08], [20, 0.85, 0.9, 0], [40, 1, 1, 0], [60, 1.08, 1.08, 0], [80, 1.15, 1.15, 0.05]]);
     expect(Object.fromEntries(Object.entries(D.items).map(([k, v]) => [k, v.nutrition]))).toEqual({ fineMeal: 80, simpleMeal: 80, preservedMeal: 80, mushroom: 30 });
-    expect([D.crops.mushroom!.hours, D.crops.mushroom!.yield, D.freezer.warmHours, D.module.cost, D.module.most, B.fuel.perModule]).toEqual([72, 6, 5, { steel: 60 }, 2, 5]);
-    expect([D.restartShare, D.food.perDay, B.start.goods.preservedMeal]).toEqual([0.8, 150, 15]);
+    expect([D.crops.mushroom!.hours, D.crops.mushroom!.yield, D.freezer.warmHours, D.module.cost, D.module.most, B.fuel.perModule]).toEqual([72, 6, 5, { steel: 60 }, 3, 5]);
+    expect([D.restartShare, D.food.perDay]).toEqual([0.8, 150]);
   });
 });
 
@@ -355,7 +355,7 @@ describe('mood', () => {
   });
 
   it('two that are down weigh on the others, a third no more', () => {
-    const t = bench(1, { ...BARE, start: { ...NO_RACKS.start!, otters: [...B.start.otters, { name: B.start.otters[0]!.name, x: 6, y: 6 }] } });
+    const t = bench(1, { ...BARE, start: { ...NO_RACKS.start!, otters: [...HOUSE.otters, { name: HOUSE.otters[0]!.name, x: 6, y: 6 }] } });
     const o = first(t);
     for (const [i, x] of t.b.otters.slice(1).entries()) {
       free(t, x);
@@ -370,7 +370,7 @@ describe('mood', () => {
 describe('a save in the middle of anything', () => {
   it('goes on like the game it was made from', () => {
     const config: GameConfig = { ...battleConfig, battle: { ...B, raids: { ...B.raids, on: false } } };
-    const t = bench(3, config.battle);
+    const t = bench(3, { ...config.battle, start: HOUSE });
     fell(t, t.b.otters[2]!);
     t.b.otters[2]!.hunger = 10;
     for (let i = 0; i < 6; i++) {

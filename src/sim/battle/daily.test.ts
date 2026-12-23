@@ -7,7 +7,7 @@ import { readBattle } from './battle';
 import { deviceStatus, homePower, readFuel } from './devices';
 import { lacking, rackGroup, volumeOf } from './goods';
 import { jobWaits } from './jobs';
-import { CORNERS, NO_RACKS, setAll, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench, MILL } from './testHelpers';
+import { CORNERS, NO_RACKS, setAll, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench, MILL, HOUSE } from './testHelpers';
 import { placeTiles } from './ways';
 
 const B = battleConfig.battle;
@@ -116,7 +116,7 @@ describe('devices', () => {
     const t = bench(1, LIGHT);
     const stone = have(t, 'stone');
     t.run(HOUR);
-    expect([have(t, 'stone'), store(t)]).toEqual([stone, B.start.fuel]);
+    expect([have(t, 'stone'), store(t)]).toEqual([stone, HOUSE.fuel]);
     t.step({ type: 'travel.set', moving: true });
     t.until(() => t.b.travel.phase === 'moving', t.seconds(6));
     t.run(2 * HOUR);
@@ -220,7 +220,7 @@ describe('goods', () => {
     for (const r of group) expect(r.accepts).not.toContain('stone');
     const other = t.b.objects.find((o) => o.id === far)!;
     expect(other.accepts).toContain('stone');
-    t.until(() => t.b.stock[String(other.tile)]?.stone === B.start.goods.stone, t.seconds(40));
+    t.until(() => t.b.stock[String(other.tile)]?.stone === HOUSE.goods.stone, t.seconds(40));
     expect(t.reason({ type: 'rack.accept', tile: t.at(3, 6), item: 'stone', on: true })).toBe('noRack');
     expect(t.reason({ type: 'rack.accept', tile: other.tile, item: 'gold', on: true })).toBe('unknownItem');
   });
@@ -249,7 +249,7 @@ describe('goods', () => {
     t.step({ type: 'demolish.order', tile: t.at(5, 6) });
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
     expect(have(t, 'stone')).toBe(total);
-    expect(have(t, 'steel')).toBe(B.start.goods.steel! + Math.floor(B.objects.materialRack!.cost.steel! * B.work.demolishRefund));
+    expect(have(t, 'steel')).toBe(HOUSE.goods.steel! + Math.floor(B.objects.materialRack!.cost.steel! * B.work.demolishRefund));
   });
 
   it('goods in the way of a wall are put aside before it is finished', () => {
@@ -281,7 +281,7 @@ describe('goods', () => {
     for (const k of floor) expect(volume(k)).toBeLessThanOrEqual(B.goods.floorVolume);
     // The bench checks that a tile goes over its limit only when all others are full.
     t.step({ type: 'debug.goods', item: 'stone', amount: 2000 });
-    expect(have(t, 'stone')).toBe(B.start.goods.stone! + 2400);
+    expect(have(t, 'stone')).toBe(HOUSE.goods.stone! + 2400);
     expect(Object.keys(t.b.stock).some((k) => !racks(t).some((r) => r.tile === Number(k)) && volume(k) > B.goods.floorVolume)).toBe(true);
     t.run(t.seconds(20));
   });
@@ -329,7 +329,7 @@ describe('goods', () => {
     const [first] = racks(t);
     // Not in alphabetical order, as a save has them.
     t.b.stock[String(first!.tile)] = {};
-    t.b.made = { [B.fuel.item]: B.start.fuel };
+    t.b.made = { [B.fuel.item]: HOUSE.fuel };
     for (const k of Object.keys(t.b.stock)) if (k !== String(first!.tile)) delete t.b.stock[k];
     for (const item of ['steel', 'stone', 'shale', 'ore']) give(t, { tile: first!.tile }, item, 10);
     putObject(t, 'materialRack', 2, 6);
@@ -344,7 +344,7 @@ describe('goods', () => {
   });
 
   it('go to a plan they are enough for, not to a big one that has to wait anyway', () => {
-    const { steel = 0 } = B.start.goods;
+    const { steel = 0 } = HOUSE.goods;
     // A price that the start cannot pay.
     const mill = 2 * steel;
     const t = bench(1, { ...LIGHT, objects: { ...B.objects, mill: { ...MILL, cost: { steel: mill } } } });

@@ -66,7 +66,7 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  version: 8,
+  version: 9,
   scenario: 'foundation',
   tickRate: 30,
   journey: {

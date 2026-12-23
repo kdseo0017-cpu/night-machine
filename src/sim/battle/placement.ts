@@ -203,15 +203,16 @@ export function cancelProblem(g: Board, j: Job): string | null {
   return j.layer === 'mount' || j.layer === 'deck' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
 }
 
-/** Would finishing this job shut an otter away from the rest of the deck? */
+/** Would finishing this job shut an otter away from the rest of the inside? */
 export function shutsIn(g: Board, j: Job): boolean {
   if (!jobBlocks(g, j)) return false;
   const tiles = jobTiles(g, j);
-  // With somebody outside the way in counts as well.
-  const out = g.b.otters.some((o) => !o.down && g.d.deck[o.y * g.d.width + o.x] !== 1);
+  // With somebody outside, or on the open part while the machine stands, the way in over the ground counts as well.
+  const out = g.b.travel.phase === 'anchored' && g.b.otters.some((o) => !o.down && g.d.inside[o.y * g.d.width + o.x] !== 1);
   const box = walkBox(g, out);
   const walk = (t: TileIndex): boolean => otterFloor(g, t, 'ordered') || (out && covers(box, t, g.d.width) && g.d.deck[t] !== 1 && g.d.ground[t] === 1);
-  const main = [...(pieces(g, plannedLayout(g))[0] ?? [])].filter(walk);
+  const floors = pieces(g, plannedLayout(g));
+  const main = [...(floors.find((x) => [...x].some((t) => g.d.inside[t] === 1)) ?? [])].filter(walk);
   const now = flood(g.d.width, main, walk);
   const then = flood(g.d.width, main, (t) => walk(t) && !tiles.includes(t));
   // Whoever stands on the tiles themselves steps off them.

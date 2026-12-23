@@ -10,6 +10,7 @@ import { Notes } from './notes';
 import { needMark, needsHtml, tableHtml, targetHtml } from './panels';
 import { Saves } from './saves';
 import { Session } from './session';
+import './testHouse';
 
 const B = battleConfig.battle;
 

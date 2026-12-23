@@ -38,19 +38,6 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
 });
 
 describe('the start', () => {
-  it('is one module: walls with a door, turrets, steps, beds, devices, racks and three otters', () => {
-    const t = bench(1, { start: B.start });
-    const { map } = t.world.state;
-    const n = B.deck.size;
-    expect(Object.keys(map.base)).toHaveLength(4 * (n - 1));
-    expect(Object.values(map.base).filter((x) => x.def === 'door')).toHaveLength(B.start.doors.length);
-    for (const s of B.start.turrets) expect(map.mount[String(t.at(s.x, s.y))]?.def).toBe(s.def);
-    expect(t.b.objects.map((o) => o.def).sort()).toEqual(B.start.objects.map((o) => o.def).sort());
-    expect(t.b.otters.map((o) => o.name)).toEqual(B.start.otters.map((o) => o.name));
-    for (const item of Object.keys(B.start.goods)) expect(have(t, item)).toBe(B.start.goods[item]);
-    t.step();
-  });
-
   it('every start in the config can be set up and stands by its own rules', () => {
     for (const config of Object.values(START_CONFIGS)) {
       const t = bench(1, { start: config.battle.start });
@@ -608,7 +595,7 @@ describe('work between raids', () => {
     expect(place('wall', 3, 3)).toBe('occupied'); // the heart
     expect(place('wall', -1, 0)).toBe('notDeck');
     expect(place('firingStep', 5, 6)).toBe('noOuterWall');
-    expect(place('gearRack', 1, 1)).toBe('notBuildable');
+    expect(place('rig', 1, 1)).toBe('notBuildable');
     expect(place('nothing', 1, 1)).toBe('unknownDef');
     expect(place('toString', 1, 1)).toBe('unknownDef');
     expect(t.reason({ type: 'demolish.order', tile: t.at(4, 0) })).toBe('outerWall');

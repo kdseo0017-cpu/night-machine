@@ -7,7 +7,7 @@ import type { BattleConfig, DeviceDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import { at, nobodyMay, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, hourTicks, skyAt } from './calendar';
-import { footprint, objectDef, roomAt } from './derive';
+import { addedModules, footprint, objectDef, roomAt } from './derive';
 import { wanted } from './food';
 import { amountOf, atHand, available, change, fits, hauls, lay, objectAt, objectBusy, putDown, room, total } from './goods';
 import { leaveWork } from './jobs';
@@ -333,9 +333,9 @@ export function heartOf(g: Board): DeckObject | undefined {
   return g.b.objects.find((o) => objectDef(g.cfg, o).fuelStore);
 }
 
-/** Fuel an hour of driving takes: more with every module [director]. */
+/** Fuel an hour of driving takes: more with every module joined [director]. */
 export function fuelRate(g: Board): number {
-  return g.cfg.fuel.perHour + g.cfg.fuel.perModule * g.b.joined.length;
+  return g.cfg.fuel.perHour + g.cfg.fuel.perModule * addedModules(g.cfg, g.b);
 }
 
 /** Colony ticks the running machine takes for one piece of fuel. */

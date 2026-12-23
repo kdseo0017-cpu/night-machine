@@ -1,9 +1,10 @@
 /** The base a run starts with. */
 import { COLUMNS, type BattleConfig, type Column, type GameConfig, type Mark } from '../../config';
 import type { Rng } from '../../core/rng';
-import { emptyMap, placeBuilding, resetMap } from '../map/edit';
+import { emptyMap, placeBuilding, resetMap, wreckTile } from '../map/edit';
 import type { MapState, TileIndex } from '../map/types';
 import { hourTicks } from './calendar';
+import { isInside, isOuterTile, onDeck } from './derive';
 import { keepsFor } from './goods';
 import { makeObject } from './jobs';
 import type { BattleState, Goods } from './types';
@@ -27,15 +28,16 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
   const side = size + 2 * margin;
   const at = (x: number, y: number): TileIndex => (margin + y) * side + margin + x;
   const map = emptyMap();
-  const tiles: TileIndex[] = [];
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) tiles.push(at(x, y));
-  must(resetMap(map, side, side, tiles));
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      if (x !== 0 && y !== 0 && x !== size - 1 && y !== size - 1) continue;
-      const door = cfg.start.doors.find((d) => d.x === x && d.y === y);
-      must(placeBuilding(map, config, null, at(x, y), door?.def ?? cfg.start.outerWall));
-    }
+  const deck = { x: margin, y: margin, size };
+  const joined = cfg.start.modules.map((m) => ({ x: margin + m.x, y: margin + m.y, closed: m.closed }));
+  const all = Array.from({ length: side * side }, (_, t) => t);
+  must(resetMap(map, side, side, all.filter((t) => onDeck({ deck, joined }, side, t))));
+  const listed = (list: readonly { x: number; y: number }[], t: TileIndex): boolean => list.some((p) => at(p.x, p.y) === t);
+  for (const t of all) {
+    if (!isInside({ deck, joined }, side, t) || !isOuterTile({ deck, joined }, side, t) || listed(cfg.start.gaps, t)) continue;
+    const door = cfg.start.doors.find((d) => at(d.x, d.y) === t);
+    must(placeBuilding(map, config, null, t, door?.def ?? cfg.start.outerWall));
+    if (listed(cfg.start.wrecks, t)) must(wreckTile(map, null, t));
   }
   for (const t of cfg.start.turrets) must(placeBuilding(map, config, null, at(t.x, t.y), t.def));
   let nextId = 1;
@@ -66,13 +68,23 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
     // The next kind starts on the next rack that is still empty, so that the racks show at a glance what they hold.
     racks = [...racks.filter((o) => !stock[String(o.tile)]), ...racks.filter((o) => stock[String(o.tile)])];
   }
+  for (const { item, amount, x, y, wide } of start.piles) {
+    const fits = Math.floor(cfg.goods.floorVolume / (cfg.items[item]?.volume ?? 1));
+    count(item, amount);
+    for (let i = 0; i * fits < amount; i++) {
+      const key = String(at(x + (i % wide), y + Math.floor(i / wide)));
+      if (stock[key]) throw new Error(`battle start: two piles at ${key}`);
+      stock[key] = { [item]: Math.min(fits, amount - i * fits) };
+      if (keepsFor(cfg, item) !== null) fresh[key] = { [item]: 1 };
+    }
+  }
   const heart = objects.find((o) => cfg.objects[o.def]?.fuelStore);
   if (heart && start.fuel > 0) heart.holds[cfg.fuel.item] = start.fuel;
   count(cfg.fuel.item, start.fuel);
   const hour = hourTicks(config);
   const battle: BattleState = {
-    deck: { x: margin, y: margin, size },
-    joined: [],
+    deck,
+    joined,
     lane: { from: margin, to: margin + size },
     land: { left: {}, marked: {} },
     objects,

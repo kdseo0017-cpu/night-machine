@@ -7,6 +7,7 @@ import type { GameConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import { STRAIGHT_STEP } from '../pathfinding/types';
 import { at, type Battle, type Board } from './battle';
+import { eachDeckTile } from './derive';
 import { NO_BREAKING, UNREACHABLE, computeField, costAt, stepOffsets } from './field';
 import { goIn } from './monsters';
 import type { Monster } from './types';
@@ -36,14 +37,14 @@ export function opensWayIn(g: Board, hole: TileIndex): boolean {
   return out && inside;
 }
 
-/** Fallen outer tiles and open outer doors that lead in right now, in tile order. */
+/** Outer tiles that lead in right now, in tile order: fallen ones, those where nothing was ever built, and open doors. */
 export function openHoles(g: Board): TileIndex[] {
   const out: TileIndex[] = [];
-  for (const key of Object.keys(g.map.base)) {
-    const t = Number(key);
-    const base = g.map.base[key];
-    if ((base?.wrecked || base?.door?.open) && g.d.outer[t] === 1 && opensWayIn(g, t)) out.push(t);
-  }
+  eachDeckTile(g.d, (t) => {
+    if (g.d.outer[t] !== 1) return;
+    const base = g.map.base[String(t)];
+    if ((!base || base.wrecked || base.door?.open) && opensWayIn(g, t)) out.push(t);
+  });
   return out;
 }
 

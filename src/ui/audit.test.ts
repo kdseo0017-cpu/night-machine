@@ -12,6 +12,7 @@ import { Notes } from './notes';
 import { aboard, faceOf } from './panels';
 import { Session } from './session';
 import { doing } from './words';
+import './testHouse';
 
 const B = battleConfig.battle;
 

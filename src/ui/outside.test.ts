@@ -10,6 +10,7 @@ import { setLang, t } from './i18n';
 import { Notes } from './notes';
 import { panelHtml, tileHtml } from './words';
 import { Session } from './session';
+import './testHouse';
 
 const B = battleConfig.battle;
 beforeAll(() => setLang('en'));

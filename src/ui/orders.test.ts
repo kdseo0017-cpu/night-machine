@@ -4,6 +4,7 @@ import { Controls } from './controls';
 import { setLang, t } from './i18n';
 import { Session } from './session';
 import { panelHtml } from './words';
+import './testHouse';
 
 beforeAll(() => setLang('en'));
 
