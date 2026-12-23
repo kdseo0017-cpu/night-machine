@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import {
   bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, fiberwood as fiberwoodModel, freezer, goods, heart as heartModel, hospital as hospitalModel, lever as leverModel,
-  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, smelter as smelterModel, step, stove as stoveModel, turret as turretModel,
-  wall as wallModel, type Rig, type Words,
+  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, smelter as smelterModel, step, stove as stoveModel, turret as turretModel,
+  wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
 import { scheme } from '../scheme';
@@ -216,17 +216,21 @@ export const refinery: KitThing = {
   },
 };
 export const collector: KitThing = { height: 0.72, model: collectorModel, serve: 'reach', say: device };
-export const stove: KitThing = {
-  height: 0.8,
+/** What is worked at from its long side: 2 wide and 1 deep. */
+const table = (model: KitThing['model'], height: number): KitThing => ({
+  height,
   wide: true,
-  model: stoveModel,
+  model,
   painted: true,
   serve: 'reach',
   say(s, w, { stage }) {
     device(s, w);
     broken(w, stage);
   },
-};
+});
+export const stove = table(stoveModel, 0.8);
+export const workbench = table(workbenchModel, 0.95);
+export const research = table(researchModel, 0.95);
 
 // ---- the lever
 

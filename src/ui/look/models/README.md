@@ -8,8 +8,8 @@ state reads in a model's words, is in `../kit/`.
 ## Installing a chosen shape
 
 The director chooses shapes on the picking page (branch `pick-stage`, `candidates/<object>/<round>/<number>.js`). So far in
-the game: turret, heart (generator), combat rack, bed, hospital bed, stove, material and freezer rack, the three crops,
-smelter, refinery, lever. What several of them share is a file of its own: `case.js` (racks), `growshelf.js` (crops),
+the game: turret, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench, material and freezer
+rack, the three crops, smelter, refinery, lever. What several of them share is a file of its own: `case.js` (racks), `growshelf.js` (crops),
 `bedparts.js` (beds), `cabinet.js` (machines of the hall). For the next one:
 
 1. **The file.** Copy it over the model of today in `kit/`. Import from `./kit.js` instead of `../../kit.js`, drop `name`
@@ -41,7 +41,7 @@ drawn; what else each of them needs:
 - Whatever breaks: stage 5 instead of 0 in the call of `shape` in `World.furniture`; every shape here has its wreck.
 - `hospital` (1x2): `bed: true` in the config, as every bed, so that the patient lies in it and under the blanket.
 - `refinery` (1x2, reads the item it makes), `lever` (1x1, follows `leverDown` by itself): nothing.
-- `stove`: nothing, whether the rules have it 2x1 or 1x2 (`wide` in `../kit/things.ts`).
+- `stove`, `workbench`, `research`: nothing, whether the rules have them 2x1 or 1x2 (`wide` in `../kit/things.ts`).
 - `freezerRack`: `state.off` when it has no power and `state.warm` = how far it has thawed, 0 to 1, in `World.furniture`.
 - `mushroom`, `potato`, `fiberwood`: crops are no objects, so `World` needs a loop of its own that puts them on their
   tiles with `state.grow` (0 to 1) and for potatoes `state.wither` and `state.off`.

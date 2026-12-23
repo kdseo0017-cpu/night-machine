@@ -14,6 +14,8 @@ export * as refinery from './kit/refinery.js';
 export * as lever from './kit/lever.js';
 export * as collector from './kit/collector.js';
 export * as stove from './kit/stove.js';
+export * as workbench from './kit/workbench.js';
+export * as research from './kit/research.js';
 export * as bed from './kit/bed.js';
 export * as hospital from './kit/hospital.js';
 export { LIE } from './kit/bedparts.js';

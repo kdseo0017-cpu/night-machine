@@ -67,6 +67,8 @@ export const refinery: Model;
 export const lever: Model;
 export const collector: Model;
 export const stove: Model;
+export const workbench: Model;
+export const research: Model;
 export const bed: Model;
 export const hospital: Model;
 export const mushroom: Model;
