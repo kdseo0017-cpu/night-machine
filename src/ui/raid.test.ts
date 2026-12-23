@@ -12,6 +12,7 @@ import { Notes } from './notes';
 import { roomHtml } from './panels';
 import { parseSlot, Session } from './session';
 import { givesText, panelHtml, raidHtml, raidResultHtml } from './words';
+import './testHouse';
 
 const B = battleConfig.battle;
 
@@ -136,8 +137,15 @@ describe('alarms of a raid', () => {
     const notes = new Notes();
     const rack = () => notes.chips(session, session.board()).filter((c) => c.id.startsWith('rack.'));
     expect(rack()).toEqual([]);
-    board.b.objects = board.b.objects.filter((o) => o.def !== 'gearRack');
+    const rackObject = board.b.objects.find((o) => o.def === 'gearRack')!;
+    const { tile } = rackObject;
+    // Out of everybody's reach.
+    rackObject.tile = 0;
     expect(rack().map((c) => c.otter)).toEqual(board.b.otters.map((o) => o.id));
+    // Where there is none yet, the first steps ask for one.
+    rackObject.tile = tile;
+    board.b.objects = board.b.objects.filter((o) => o !== rackObject);
+    expect(rack()).toEqual([]);
   });
 });
 

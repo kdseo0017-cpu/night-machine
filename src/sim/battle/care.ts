@@ -10,7 +10,7 @@ import { leaveMeal, objectBusy, takeFrom } from './goods';
 import { leaveWork } from './jobs';
 import { wake } from './needs';
 import { putDownLoad } from './otters';
-import { homeSpot, isOutside, layLoad } from './outside';
+import { homeSpot, isAway, isOutside, layLoad, wayBack } from './outside';
 import type { Care, DeckObject, Otter } from './types';
 import { FAR, claimed, closest, reachOf, route, stepAlong, offLimits } from './ways';
 
@@ -87,7 +87,7 @@ function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null
     if (o === patient || o.down || o.care || o.order >= 0 || o.swapping > 0 || (o.haul && fuelTrip(g, o))) return false;
     if (kind === 'feed' && (o.outfit === 'gear' || isCalled(g, o))) return false;
     if (b.raid && (isCalled(g, o) || isOutside(g, patient))) return false;
-    const cost = reachOf(g, o).of(at(g, patient));
+    const cost = reachOf(g, kind === 'carry' ? asCarrier(o, patient) : o).of(at(g, patient));
     reached.set(o, cost);
     return cost < FAR;
   };
@@ -175,8 +175,8 @@ export function assignCare(g: Battle): void {
   const promised = new Set<Otter>();
   const beds = b.objects.some((x) => objectDef(cfg, x).bed);
   for (const patient of waiting) {
-    // One that lies outside is brought in even when there is no bed for it [director 2026-12-23].
-    const out = isOutside(g, patient);
+    // One that lies outside is brought in even when there is no bed for it [director 2026-12-23]; so is one that the machine would cut off.
+    const out = isOutside(g, patient) || (b.travel.leaving && isAway(g, patient));
     if (patient.bed >= 0 || (!beds && !out)) continue;
     const helper = pickHelper(g, patient, 'carry');
     if (!helper) continue;
@@ -186,7 +186,7 @@ export function assignCare(g: Battle): void {
       continue;
     }
     const found = findBed(g, helper, true);
-    const goal = found?.tile ?? (out ? homeSpot(g, patient) : -1);
+    const goal = found?.tile ?? (out ? comeTo(g, patient) : -1);
     if (goal < 0 || !carryWay(g, helper, patient, goal, false)) continue;
     free(g, helper);
     helper.bed = found?.bed.id ?? -1;
@@ -205,6 +205,12 @@ export function assignCare(g: Battle): void {
   }
 }
 
+/** Where one that has to come in goes when it has no bed. */
+function comeTo(g: Battle, o: Otter): TileIndex {
+  const back = wayBack(g, o);
+  return back >= 0 ? back : homeSpot(g, o);
+}
+
 /** One that digs stops and brings in what it has. */
 export function callIn(g: Battle, o: Otter): void {
   leaveWork(g, o);
@@ -221,6 +227,11 @@ function feedWay(g: Battle, helper: Otter, patient: Otter, food: TileIndex): boo
   return route(g, { ...helper, x: food % g.d.width, y: Math.floor(food / g.d.width) }, [there, ...beside], 'auto', avoid) !== null;
 }
 
+/** The otter as it would be on its way to a patient: then it may go where others may not. */
+function asCarrier(o: Otter, patient: Otter): Otter {
+  return { ...o, care: { kind: 'carry', patient: patient.id, holding: false, ordered: false } };
+}
+
 function busyHands(o: Otter): boolean {
   return o.carry !== null || (o.meal !== null && o.meal.left > 0);
 }
@@ -230,7 +241,8 @@ function carryWay(g: Battle, helper: Otter, patient: Otter, bed: TileIndex, orde
   const mode = ordered ? 'ordered' : 'auto';
   const avoid = ordered ? undefined : danger(g);
   if (avoid?.has(at(g, patient)) || avoid?.has(bed)) return false;
-  return route(g, helper, [at(g, patient)], mode, avoid) !== null && route(g, { ...helper, x: patient.x, y: patient.y }, [bed], mode, avoid) !== null;
+  const carrier = asCarrier(helper, patient);
+  return route(g, carrier, [at(g, patient)], mode, avoid) !== null && route(g, { ...carrier, x: patient.x, y: patient.y }, [bed], mode, avoid) !== null;
 }
 
 /** The player sends an otter to carry one that is down to a bed. Returns why not, or null. */
@@ -309,7 +321,7 @@ export function runCare(g: Battle, o: Otter): void {
       const other = findBed(g, o, true, mode);
       o.bed = other?.bed.id ?? -1;
       // Outside it is no place to be laid down.
-      tile = other?.tile ?? (isOutside(g, o) || g.d.outer[at(g, o)] === 1 ? homeSpot(g, o) : -1);
+      tile = other?.tile ?? (isOutside(g, o) || g.d.outer[at(g, o)] === 1 ? homeSpot(g, o) : wayBack(g, o));
       if (tile < 0) return endCare(g, o);
     }
     if (!goTo([tile])) return;

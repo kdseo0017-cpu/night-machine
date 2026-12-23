@@ -107,8 +107,11 @@ export interface Room {
   use: string;
 }
 
+/** Where the modules lie. */
+export type Modules = Pick<BattleState, 'deck' | 'joined'>;
+
 /** Every module, the first one first. */
-export function modulesOf(b: BattleState): Joined[] {
+export function modulesOf(b: Modules): Joined[] {
   return [{ x: b.deck.x, y: b.deck.y, closed: true }, ...b.joined];
 }
 
@@ -116,24 +119,29 @@ function covered(modules: readonly Joined[], size: number, x: number, y: number)
   return modules.some((m) => x >= m.x && y >= m.y && x < m.x + size && y < m.y + size);
 }
 
-function onRim(b: BattleState, modules: readonly Joined[], width: number, tile: TileIndex): boolean {
+function onRim(b: Modules, modules: readonly Joined[], width: number, tile: TileIndex): boolean {
   const x = tile % width;
   const y = Math.floor(tile / width);
   return covered(modules, b.deck.size, x, y) && FOUR.some(([dx, dy]) => !covered(modules, b.deck.size, x + dx, y + dy));
 }
 
-export function onDeck(b: BattleState, width: number, tile: TileIndex): boolean {
+export function onDeck(b: Modules, width: number, tile: TileIndex): boolean {
   return covered(modulesOf(b), b.deck.size, tile % width, Math.floor(tile / width));
 }
 
-/** Is the tile in the closed part? The other modules lie open until walls and doors have closed them. */
-export function isInside(b: BattleState, width: number, tile: TileIndex): boolean {
+/** Is the tile in the part that has a hull? The first module always has one, however broken; others lie open until walls and doors have closed them. */
+export function isInside(b: Modules, width: number, tile: TileIndex): boolean {
   return covered(modulesOf(b).filter((m) => m.closed), b.deck.size, tile % width, Math.floor(tile / width));
 }
 
 /** Is the tile on the rim of the whole deck? */
-export function isEdgeTile(b: BattleState, width: number, tile: TileIndex): boolean {
+export function isEdgeTile(b: Modules, width: number, tile: TileIndex): boolean {
   return onRim(b, modulesOf(b), width, tile);
+}
+
+/** Modules beyond those a run starts with: only they burn more, and call more raids [director 2026-12-23]. */
+export function addedModules(cfg: BattleConfig, b: Modules): number {
+  return Math.max(0, b.joined.length - cfg.start.modules.length);
 }
 
 function shapeOf(b: BattleState): string {
@@ -161,7 +169,7 @@ export function footprint(def: DeckObjectDef, tile: TileIndex, turned: boolean, 
 }
 
 /** Is the tile part of the hull: on the rim of the closed part, where the outer walls stand? */
-export function isOuterTile(b: BattleState, width: number, tile: TileIndex): boolean {
+export function isOuterTile(b: Modules, width: number, tile: TileIndex): boolean {
   return onRim(b, modulesOf(b).filter((m) => m.closed), width, tile);
 }
 

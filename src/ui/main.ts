@@ -585,7 +585,7 @@ const press = { down: false, moved: false, button: 0, pan: false, x: 0, y: 0, li
 
 /** Pixels of the picture per pixel of the page. */
 function pixelRatio(): number {
-  return show.camera.width / Math.max(1, innerWidth);
+  return show.camera.dots;
 }
 
 function point(e: { clientX: number; clientY: number }): Seen {
@@ -684,6 +684,7 @@ function fit(): void {
   const h = Math.round(innerHeight * ratio);
   show.camera.width = w;
   show.camera.height = h;
+  show.camera.dots = ratio;
   painter.resize(w, h);
 }
 

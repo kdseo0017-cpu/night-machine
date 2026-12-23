@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { objectDef } from '../sim/battle/derive';
 import { LID, Lids, racksTouching, rackShown } from './racks';
 import { Session } from './session';
+import './testHouse';
 
 const STEP = 1 / 60;
 
 function start() {
-  const board = new Session({ seed: 8, start: 'lastDay' }).board();
+  const board = new Session({ seed: 8, start: 'beginning' }).board();
   const racks = board.b.objects.filter((o) => objectDef(board.cfg, o).rackVolume > 0);
   const lids = new Lids();
   const run = (seconds: number, each: () => void = () => {}): void => {

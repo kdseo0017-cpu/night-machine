@@ -129,9 +129,11 @@ const until = async (what, test, seconds) => {
 };
 /** No panel may cover the base at the first camera position. */
 const clear = async (when) => {
-  const { deck } = await battle();
-  const a = await page.evaluate(([x, y]) => globalThis.nightMachine.screenOf(x, y), [deck.x, deck.y]);
-  const z = await page.evaluate(([x, y]) => globalThis.nightMachine.screenOf(x, y), [deck.x + deck.size, deck.y + deck.size]);
+  const { deck, joined } = await battle();
+  const parts = [deck, ...joined];
+  const [low, high] = [(k) => Math.min(...parts.map((m) => m[k])), (k) => Math.max(...parts.map((m) => m[k])) + deck.size];
+  const a = await page.evaluate(([x, y]) => globalThis.nightMachine.screenOf(x, y), [low('x'), low('y')]);
+  const z = await page.evaluate(([x, y]) => globalThis.nightMachine.screenOf(x, y), [high('x'), high('y')]);
   const covering = await page.evaluate(
     ([l, t, r, b]) =>
       ['bar', 'crew', 'guide', 'era', 'banner', 'work', 'orders', 'drive', 'fuel', 'lever', 'info', 'say', 'replay', 'raidResult']
@@ -243,6 +245,13 @@ const find = async (def) => {
   const o = b.objects.find((x) => x.def === def);
   return o && { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y };
 };
+/** A rack that nobody stands on: a click there would mean the otter. */
+const freeRack = async () => {
+  const w = await world();
+  const b = w.state.battle;
+  const o = b.objects.find((x) => x.def === 'materialRack' && !b.otters.some((q) => Math.abs(q.x - (x.tile % w.state.map.width)) + Math.abs(q.y - Math.floor(x.tile / w.state.map.width)) <= 1));
+  return o ? { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y } : find('materialRack');
+};
 /** Marks the nearest rocks or veins that give something, without the mouse. */
 const markNearest = async (item, count) => {
   const { state } = await world();
@@ -295,6 +304,30 @@ const open = async (button) => {
   await agree();
 };
 
+/** Goes on from the bare start to a small base: the cut closed, and in the core what one closed module has room for. */
+const settle = async () => {
+  const things = [
+    ...[1, 2, 3, 4, 5, 6, 7].map((y) => ['wall', 0, y]),
+    ...[[4, 1], [7, 4], [5, 7], [1, 4]].map((p) => ['firingStep', ...p]),
+    ['gearRack', 1, 7],
+    ...[1, 2, 3].map((x) => ['bed', x, 1]),
+    ...[[6, 1], [7, 1], [7, 2]].map((p) => ['materialRack', ...p]),
+    ['collector', 6, 4],
+    ['stove', 5, 2, true],
+    ['freezerRack', 4, 2],
+    ['turret', 8, 0],
+    ['turret', 8, 8],
+  ];
+  const { state } = await world();
+  const { deck } = state.battle;
+  const tile = (x, y) => (deck.y + y) * state.map.width + deck.x + x;
+  for (const [def, x, y, turned = false] of things) await debug({ type: 'build.place', def, tile: tile(x, y), turned });
+  await debug({ type: 'crop.mark', tiles: [[1, 3], [2, 3], [2, 4], [1, 5], [2, 5], [1, 6]].map((p) => tile(...p)), def: 'mushroom', more: false });
+  const w = await playOn('the base stands', (x) => x.state.battle.jobs.length === 0, 90);
+  expect(w.state.battle.objects.length >= 16 && Object.keys(w.state.map.mount).length === 2 && !Object.values(w.state.map.base).some((x) => x.wrecked), `a small base stands ${((w.clock.colonyTick / 900) || 0).toFixed(1)} hours after the start`);
+  await speed(1);
+};
+
 // ---------------------------------------------------------------- from the beginning
 if (plays('first')) {
 await open('');
@@ -302,12 +335,10 @@ await shot('00-title');
 await wordsWhole('title');
 expect(!(await page.isVisible('#goOn')), 'nothing to continue at first');
 await press('#start');
-// Nothing to fill the generator with: the button says so.
+// The generator is full, and there is no other shale.
 const heap = (b) => Object.values(b.stock).reduce((n, x) => n + (x.shale ?? 0), 0) + b.objects.reduce((n, o) => n + (o.def === 'heart' ? 0 : (o.holds.shale ?? 0)), 0);
-expect(heap(await battle()) === 0, 'at first there is no shale but in the generator');
-await press('#fillUp');
-await wait(200);
-expect((await text('#say')).includes('채울 셰일이 없습니다') && !(await battle()).fuel.ordered && (await text('#goods [data-item="shale"]')) === '0', `filling up says that there is no shale (${await text('#say')})`);
+expect(heap(await battle()) === 0 && (await text('#goods [data-item="shale"]')) === '0', 'at first there is no shale but in the generator');
+expect((await page.locator('#fillUp').isDisabled()) && (await text('#fillUp')).includes('가득'), `the button for filling up says that it is full (${await text('#fillUp')})`);
 await wait(1500);
 await clear('first minute');
 await wordsWhole('first minute');
@@ -423,7 +454,11 @@ expect((await find('rig')).on === false, 'the rig is turned off, while paused');
 await press('#info [data-send*="device.power"]');
 expect((await find('rig')).on === true, 'and on again');
 await press('#pause');
-const rack = await find('materialRack');
+// With the cut closed and a small base in it the game goes on.
+await settle();
+await shot('43-small-base');
+await wordsWhole('a small base');
+let rack = await freeRack();
 await clickTile(rack.x, rack.y);
 await wordsWhole('rack panel');
 await press('#info [data-send*="shale"]');
@@ -502,6 +537,7 @@ expect(!(await page.isVisible('#info')), 'and last the otter');
 expect((await page.locator('#work [data-id="move"]').count()) === 0, 'moving is no tool in the bar');
 // Paused: a rack is moved within seconds.
 await press('#pause');
+rack = await freeRack();
 await clickTile(rack.x, rack.y);
 await wait(150);
 expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#info [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
@@ -616,8 +652,9 @@ expect((await paused()) && (await loaded).says.includes('멈춘 채로'), 'a loa
 // ---------------------------------------------------------------- the otters' day
 if (plays('day')) {
 await open('#start');
+await settle();
 await wait(600);
-expect((await text('#foodDays')) === '2일치', 'the bar says how long the food lasts');
+expect(/^[45]일치$/.test(await text('#foodDays')), `the bar says how long the food lasts (${await text('#foodDays')})`);
 await press('#pause');
 await press('#foods [data-product="fineMeal"]');
 await shot('30-food');
@@ -766,7 +803,7 @@ expect((await text('#info')).startsWith('✕방'), 'a click on the floor tells a
 await wordsWhole('a room');
 await page.keyboard.press('Escape');
 
-// The second module: preview, plan, deck.
+// Another module: preview, plan, deck.
 await debug({ type: 'debug.goods', item: 'steel', amount: 60 });
 for (let i = 0; i < 4; i++) await debug({ type: 'debug.goods', item: 'stone', amount: 75 });
 await tool('module');
@@ -782,9 +819,9 @@ if (!(await page.locator('#tip .bad').count())) {
   await wait(200);
   expect((await battle()).jobs.some((j) => j.layer === 'deck'), 'the module is planned');
   await page.keyboard.press('Escape');
-  const joined = await playOn('the module is joined', (x) => x.state.battle.joined.length === 1, 180);
-  expect(joined.state.battle.joined[0].closed, 'it comes with its walls');
-  expect(joined.state.battle.joined[0].x === old.x + old.size, 'it stands where the mouse was');
+  const joined = await playOn('the module is joined', (x) => x.state.battle.joined.length === 2, 180);
+  expect(joined.state.battle.joined[1].closed && !joined.state.battle.joined[0].closed, 'it comes with its walls; the cargo deck is as open as before');
+  expect(joined.state.battle.joined[1].x === old.x + old.size, 'it stands where the mouse was');
   await wait(500);
   expect((await text('#chips')).includes('모듈'), 'a note tells about it');
   await speed(1);
@@ -830,6 +867,7 @@ expect(!(await page.isVisible('#loads')) && (await page.isVisible('#intro')), 'a
 // ---------------------------------------------------------------- orders by hand, and firing steps in one go
 if (plays('hand')) {
 await open('#start');
+await settle();
 await press('#pause');
 await tool('firingStep');
 {
@@ -862,8 +900,8 @@ expect((await me()).errand?.id === last.id && (await battle()).jobs.length === s
 expect(await page.isVisible('#info'), 'its panel stays open');
 await shot('51-order-by-hand');
 // On bare ground the right click does what it always did: it closes one thing after the other.
-await page.mouse.click((await at(-3, 4)).x, (await at(-3, 4)).y, { button: 'right' });
-await page.mouse.click((await at(-3, 4)).x, (await at(-3, 4)).y, { button: 'right' });
+await page.mouse.click((await at(4, -3)).x, (await at(4, -3)).y, { button: 'right' });
+await page.mouse.click((await at(4, -3)).x, (await at(4, -3)).y, { button: 'right' });
 await wait(150);
 expect(!(await page.isVisible('#info')), 'a right click beside the machine closes the panel');
 // The window of a machine has the same as a button, for the otter that was selected.
@@ -896,6 +934,7 @@ await shot('53-steps-in-a-row');
 // ---------------------------------------------------------------- digging outside
 if (plays('outside')) {
 await open('#start');
+await settle();
 await press('#pause');
 const marks = async () => Object.keys((await battle()).land.marked).length;
 await page.mouse.move(width / 2, height / 2);
@@ -950,7 +989,7 @@ await page.keyboard.press('Escape');
   expect((await marks()) > 0 && Math.hypot(now.x - seen.x, now.y - seen.y) < 1, 'dragging from a rock marks the area and leaves the view where it is');
 }
 await press('#pause');
-const outside = (b) => b.otters.filter((o) => o.x < b.deck.x || o.y < b.deck.y || o.x >= b.deck.x + b.deck.size || o.y >= b.deck.y + b.deck.size);
+const outside = (b) => b.otters.filter((o) => [b.deck, ...b.joined].every((m) => o.x < m.x || o.y < m.y || o.x >= m.x + b.deck.size || o.y >= m.y + b.deck.size));
 await playOn('an otter digs outside', (x) => outside(x.state.battle).some((o) => o.dig && o.carry), 40);
 await speed(1);
 await wait(300);
@@ -980,7 +1019,7 @@ await until('it stands again', (x) => x.state.battle.travel.phase === 'anchored'
 // Racks that touch are opened as one.
 await press('#pause');
 await page.keyboard.press('c');
-const rack = await find('materialRack');
+const rack = await freeRack();
 await clickTile(rack.x, rack.y);
 expect((await page.locator('#info .goods div').count()) > 1, 'a click on a rack lists the goods of the whole block');
 await panelWhole('the racks');
@@ -1119,7 +1158,7 @@ const deck = await battle();
 const across = (await world()).state.map.width;
 const lying = async () => Object.values((await world()).state.map.base).filter((x) => x.wrecked).length;
 await press('#pause');
-for (const [x, y] of [[0, 4], [0, 5], [8, 8], [7, 8], [6, 8]]) {
+for (const [x, y] of [[8, 4], [8, 5], [8, 8], [7, 8], [6, 8]]) {
   const tile = (deck.deck.y + y) * across + deck.deck.x + x;
   if (!(await world()).state.map.base[tile].wrecked) await debug({ type: 'debug.wreck', tile });
 }

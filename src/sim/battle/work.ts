@@ -266,6 +266,11 @@ function release(g: Battle, o: Otter): void {
   o.lookAt = g.tick;
 }
 
+/** Will it close a tile of the hull? */
+function closesHull(g: Board, j: Job): boolean {
+  return j.kind !== 'demolish' && j.layer === 'base' && g.d.outer[j.tile] === 1;
+}
+
 /** Building, repairing, taking down, moving, and the goods for it: repairs first, then what can be finished, then the nearest. */
 function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = () => true, ordered = false): Take | null {
   let best: { score: number[]; take: Take } | null = null;
@@ -287,7 +292,9 @@ function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = 
     const other = g.b.otters.find((x) => x.id === j.otter);
     if ((other && !ordered) || !workable(g, j)) continue;
     const tiles = siteTiles(g, j);
-    const spot = approach(g, reach, tiles, (t) => (stand(t) || other?.post === t) && (j.layer === 'deck' || !tiles.includes(t)));
+    const may = (t: TileIndex): boolean => (stand(t) || other?.post === t) && (j.layer === 'deck' || !tiles.includes(t));
+    // The hull is closed from the inside, so that nobody has to walk around it afterwards.
+    const spot = (closesHull(g, j) ? approach(g, reach, tiles, (t) => may(t) && g.d.inside[t] === 1) : null) ?? approach(g, reach, tiles, may);
     if (!spot) continue;
     offer([rank, 0, spot.cost, j.tile, j.id], () => {
       beginStint(g, o);

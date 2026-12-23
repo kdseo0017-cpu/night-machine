@@ -7,14 +7,14 @@ import { inBounds } from '../map/tiles';
 import type { CommandResult } from '../../core/types';
 import { at, type Battle, type Board } from './battle';
 import { hourTicks } from './calendar';
-import { eachDeckTile, landAt, layGround, modulesOf } from './derive';
+import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from './derive';
 import { change, lay, rankOf, room } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
-import { otterFloor } from './placement';
+import { flood, otterFloor } from './placement';
 import { groundKey, travelled } from './terrain';
 import type { Otter } from './types';
-import { FAR, canGoOut, claimed, nearest, offDeck, reachOf, type Reach, type Spot } from './ways';
+import { FAR, canGoOut, claimed, nearest, offDeck, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // The ground
@@ -110,9 +110,30 @@ export function isOutside(g: Board, o: Otter): boolean {
   return offDeck(g, at(g, o));
 }
 
-/** Those who are off the machine, or are just stepping off it. */
+/**
+ * For one on a part of the deck from which only the way over the ground leads to the generator: the nearest place to go
+ * to there, else -1. While the machine drives it would be cut off from food and bed.
+ */
+export function wayBack(g: Board, o: Otter): TileIndex {
+  if (isOutside(g, o) || g.b.travel.phase !== 'anchored') return -1;
+  const { width } = g.d;
+  const heart = g.b.objects.find((x) => objectDef(g.cfg, x).fuelStore);
+  if (!heart) return -1;
+  const beside = sidesOf(g, footprint(objectDef(g.cfg, heart), heart.tile, heart.turned, width)).filter((t) => otterFloor(g, t, 'ordered'));
+  const deck = flood(width, [at(g, o)], (t) => otterFloor(g, t, 'ordered'));
+  if (beside.some((t) => deck.has(t))) return -1;
+  const others = claimed(g, o);
+  return nearest(g, o, beside.filter((t) => !others.has(t)));
+}
+
+/** Has it to come over the ground to be inside? */
+export function isAway(g: Board, o: Otter): boolean {
+  return isOutside(g, o) || wayBack(g, o) >= 0;
+}
+
+/** Those who are off the machine or cut off from the inside, or are just stepping off it. */
 export function outsiders(g: Board): Otter[] {
-  return g.b.otters.filter((o) => isOutside(g, o) || (o.cost > 0 && offDeck(g, o.toY * g.d.width + o.toX)));
+  return g.b.otters.filter((o) => isAway(g, o) || (o.cost > 0 && offDeck(g, o.toY * g.d.width + o.toX)));
 }
 
 /** The nearest floor behind the hull, or -1 when there is no way in. */

@@ -30,13 +30,65 @@ export interface Bench {
   seconds(s: number): number;
 }
 
-/** The beginning with a turret on every corner and no door in the outer walls: the same from all sides. */
+/**
+ * One closed module with everything a small base has. Most rules are looked at here, so that the start of the game can
+ * change without a test in the way.
+ */
+export const HOUSE: StartDef = {
+  hour: 7,
+  modules: [],
+  outerWall: 'wall',
+  gaps: [],
+  wrecks: [],
+  doors: [{ def: 'door', x: 6, y: 8 }],
+  turrets: [
+    { def: 'turret', x: 8, y: 0 },
+    { def: 'turret', x: 0, y: 8 },
+  ],
+  objects: [
+    { def: 'heart', x: 3, y: 3, turned: false },
+    { def: 'firingStep', x: 4, y: 1, turned: false },
+    { def: 'firingStep', x: 7, y: 4, turned: false },
+    { def: 'firingStep', x: 5, y: 7, turned: false },
+    { def: 'firingStep', x: 1, y: 4, turned: false },
+    { def: 'gearRack', x: 1, y: 7, turned: false },
+    { def: 'bed', x: 1, y: 1, turned: false },
+    { def: 'bed', x: 2, y: 1, turned: false },
+    { def: 'bed', x: 3, y: 1, turned: false },
+    { def: 'rig', x: 8, y: 6, turned: false },
+    { def: 'collector', x: 6, y: 4, turned: false },
+    { def: 'materialRack', x: 6, y: 1, turned: false },
+    { def: 'materialRack', x: 7, y: 1, turned: false },
+    { def: 'materialRack', x: 7, y: 2, turned: false },
+    { def: 'stove', x: 5, y: 2, turned: true },
+    { def: 'freezerRack', x: 4, y: 2, turned: false },
+  ],
+  otters: [
+    { name: 'otter.name.0', x: 5, y: 1 },
+    { name: 'otter.name.1', x: 7, y: 5 },
+    { name: 'otter.name.2', x: 3, y: 6 },
+  ],
+  crops: [
+    { def: 'mushroom', x: 1, y: 3 },
+    { def: 'mushroom', x: 2, y: 3 },
+    { def: 'mushroom', x: 2, y: 4 },
+    { def: 'mushroom', x: 1, y: 5 },
+    { def: 'mushroom', x: 2, y: 5 },
+    { def: 'mushroom', x: 1, y: 6 },
+  ],
+  goods: { stone: 60, steel: 60, preservedMeal: 15 },
+  piles: [],
+  fuel: 100,
+  signal: 30,
+  firstRaid: { from: 24, to: 48 },
+};
+
+/** The same with a turret on every corner and no door in the outer walls: the same from all sides. */
 export const CORNERS: StartDef = {
-  ...battleConfig.battle.start,
+  ...HOUSE,
   doors: [],
   turrets: [[0, 0], [8, 0], [0, 8], [8, 8]].map(([x, y]) => ({ def: 'turret', x: x as number, y: y as number })),
   crops: [],
-  // Its own places, so that the start can change without a test in the way.
   objects: [
     { def: 'heart', x: 3, y: 3, turned: false },
     { def: 'firingStep', x: 4, y: 1, turned: false },
@@ -72,12 +124,23 @@ export const MILL: DeckObjectDef = {
 /** Ground with nothing on it. */
 export const BARE: Pick<BattleConfig, 'land'> = { land: { ...B.land, scatter: [], least: { ...B.land.least, groups: [] } } };
 
+/** As many modules to be joined in play as in the game, whatever the start has. */
+function mostFor(start: StartDef, most: number): number {
+  return most - B.start.modules.length + start.modules.length;
+}
+
+/** The game with another start. */
+export function configWith(start: StartDef): GameConfig {
+  return { ...battleConfig, battle: { ...B, start, day: { ...B.day, module: { ...B.day.module, most: mostFor(start, B.day.module.most) } } } };
+}
+
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   // Raids come only when a test calls them.
   const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...over };
   const { table } = all.day;
   const marks = table.marks.map((m, i) => (i === 0 && m.mining ? { ...m, research: m.mining } : m));
-  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects }, day: { ...all.day, table: { ...table, marks } } } };
+  const module = { ...all.day.module, most: mostFor(all.start, all.day.module.most) };
+  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects }, day: { ...all.day, module, table: { ...table, marks } } } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
   const b = world.state.battle;

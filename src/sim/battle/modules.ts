@@ -9,6 +9,7 @@ import type { TileIndex } from '../map/types';
 import { edited, type Battle, type Board } from './battle';
 import { FOUR, isOuterTile } from './derive';
 import { fuelTicks, readFuel } from './devices';
+import type { Joined } from './types';
 import { lift, putDown } from './goods';
 import { hangAgain, hungOn } from './rig';
 import { orderModule } from './jobs';
@@ -56,15 +57,15 @@ export function joinModule(g: Battle, tile: TileIndex): void {
   g.ctx.emit({ type: 'module.joined', before, after: readFuel(g).store });
 }
 
-/** A module that walls and doors close all around belongs to the inside from now on, whatever falls later. */
+/** Modules that walls and doors close all around belong to the inside from now on, whatever falls later. */
 export function shutModules(g: Battle, quiet = false): void {
   const { b, map } = g;
-  for (const [index, m] of b.joined.entries()) {
-    if (m.closed) continue;
-    const then = { ...b, joined: b.joined.map((x) => (x === m ? { ...x, closed: true } : x)) };
-    const last = b.deck.size - 1;
-    // The rim of the hull as it would be: every tile of it needs a wall or door that stands.
-    const gap = (part: { x: number; y: number }): boolean => {
+  const last = b.deck.size - 1;
+  /** Is there a place on the rim of these modules, the hull as it would be, without a wall or door that stands? */
+  const gap = (hull: readonly Joined[]): boolean => {
+    const then = { ...b, joined: b.joined.map((m) => ({ ...m, closed: hull.includes(m) })) };
+    // The new part first: the first gap is the answer.
+    return [...hull, b.deck].some((part) => {
       for (let y = 0; y <= last; y++) {
         for (let x = 0; x <= last; x += y === 0 || y === last ? 1 : last) {
           const t = (part.y + y) * map.width + part.x + x;
@@ -72,11 +73,18 @@ export function shutModules(g: Battle, quiet = false): void {
         }
       }
       return false;
-    };
-    // The new part first: the first gap is the answer.
-    if ([m, ...then.joined.filter((x) => x.closed), b.deck].some(gap)) continue;
+    });
+  };
+  const open = b.joined.filter((m) => !m.closed);
+  if (open.length === 0) return;
+  const closed = b.joined.filter((m) => m.closed);
+  // Each by itself, or all that lie open together when they have no wall between them.
+  const shut = open.find((m) => !gap([m, ...closed])) ?? (open.length > 1 && !gap([...open, ...closed]) ? open : undefined);
+  if (!shut) return;
+  for (const m of Array.isArray(shut) ? shut : [shut]) {
     m.closed = true;
-    b.objectsRev++;
-    if (!quiet) g.ctx.emit({ type: 'module.closed', index });
+    if (!quiet) g.ctx.emit({ type: 'module.closed', index: b.joined.indexOf(m) });
   }
+  b.objectsRev++;
+  shutModules(g, quiet);
 }

@@ -305,16 +305,16 @@ function mixedRacks(seed: number): boolean {
 for (let i = 0; i < battleSeeds; i++) if (!mixedRacks(3000 + i * 7919)) failures++;
 
 /**
- * A second module, planned, paid for and joined for certain: the runs above join one only when luck has it. The game
+ * A module, planned, paid for and joined for certain: the runs above join one only when luck has it. The game
  * is saved and loaded every second, and compared with one that is not.
  */
-function secondModule(seed: number): boolean {
+function anotherModule(seed: number): boolean {
   const battle = createGameSim({ ...battleConfig, battle: { ...battleConfig.battle, raids: { ...battleConfig.battle.raids, on: false } } });
   const { tickRate, version, battle: numbers } = battle.config;
   const world = battle.createWorld(seed);
   let copy = loadWorld(saveWorld(world), version);
   const fail = (why: string): boolean => {
-    console.log(`FAIL second module, seed ${seed}: ${why}`);
+    console.log(`FAIL another module, seed ${seed}: ${why}`);
     return false;
   };
   const places = (w: World): GameCommand[] => {
@@ -338,14 +338,14 @@ function secondModule(seed: number): boolean {
       if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
       copy = loadWorld(saveWorld(copy), version);
     }
-    if (b.joined.length > 0) {
-      console.log(`ok   second module, seed ${seed}: joined after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+    if (b.joined.length > numbers.start.modules.length) {
+      console.log(`ok   another module, seed ${seed}: joined after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
       return true;
     }
   }
   return fail('never joined');
 }
-for (let i = 0; i < 2; i++) if (!secondModule(4000 + i * 7919)) failures++;
+for (let i = 0; i < 2; i++) if (!anotherModule(4000 + i * 7919)) failures++;
 
 console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
 const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));

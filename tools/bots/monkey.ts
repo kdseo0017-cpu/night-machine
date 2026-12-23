@@ -58,11 +58,21 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   const { width } = world.state.map;
   if (tick === 0) return [{ type: 'debug.goods', item: config.battle.fuel.item, amount: 40 }];
   // An inner door early on.
-  if (tick === 1) return [{ type: 'build.place', def: 'door', tile: (b.deck.y + 6) * width + b.deck.x + 3, turned: false }];
+  const at = (x: number, y: number): number => (b.deck.y + y) * width + b.deck.x + x;
+  if (tick === 1) {
+    // What a base cannot do without, and in half of the games the cut is closed; in the others chance has it.
+    const { gaps } = config.battle.start;
+    return [
+      { type: 'build.place', def: 'door', tile: at(3, 6), turned: false },
+      ...(gaps.length > 0 ? [at(1, 1), at(2, 1)].map((tile): GameCommand => ({ type: 'build.place', def: 'bed', tile, turned: false })) : []),
+      ...(gaps.length > 0 ? [{ type: 'build.place', def: 'gearRack', tile: at(3, 1), turned: false } as const] : []),
+      ...(seed % 2 === 0 ? gaps.map((p, i): GameCommand => ({ type: 'build.place', def: i === 3 ? 'door' : 'wall', tile: at(p.x, p.y), turned: false })) : []),
+    ];
+  }
   if (tick < 200) return [];
-  // A second module as soon as there is a place for it, and steel for it now and then.
+  // Another module as soon as there is a place for it, and steel for it now and then.
   if (tick === 200) return [{ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'debug.goods', item: 'stone', amount: 75 }];
-  if (b.joined.length === 0 && !b.jobs.some((j) => j.layer === 'deck') && b.travel.phase === 'anchored' && rng.chance(0.02)) {
+  if (b.joined.length === config.battle.start.modules.length && !b.jobs.some((j) => j.layer === 'deck') && b.travel.phase === 'anchored' && rng.chance(0.02)) {
     const [dx, dy] = rng.pick([[0, -1], [1, 0], [0, 1], [-1, 0]] as const);
     out.push({ type: 'module.place', tile: (b.deck.y + dy * b.deck.size + rng.int(-3, 3) * dx * dx) * width + b.deck.x + dx * b.deck.size + rng.int(-3, 3) * dy * dy });
   }
@@ -82,9 +92,10 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   if (b.raid && !b.leverDown && rng.chance(0.02)) out.push({ type: 'lever.set', down: true });
   if (sky.dark && b.travel.phase !== 'moving' && rng.chance(0.03)) out.push({ type: 'travel.set', moving: true });
   if (!sky.dark && b.travel.phase === 'moving' && rng.chance(0.004)) out.push({ type: 'travel.set', moving: false });
-  // The new part gets its walls, with a door through the old hull.
-  const open = b.joined.find((m) => !m.closed);
-  if (open && rng.chance(0.05)) {
+  // A part that is open gets its walls, with a door through the old hull.
+  const opens = b.joined.filter((m) => !m.closed);
+  if (opens.length > 0 && rng.chance(0.05)) {
+    const open = rng.pick(opens);
     const { size } = b.deck;
     const along = rng.int(0, size - 1);
     const [x, y] = rng.pick([[along, 0], [along, size - 1], [0, along], [size - 1, along]] as const);
@@ -142,7 +153,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'otter.move', otter: rng.chance(0.9) ? rng.pick(b.otters).id : 999, tile: tile() }),
     () => ({ type: 'otter.arm', otter: rng.pick(b.otters).id, on: rng.chance(0.3) }),
     () => ({ type: 'crew.stance', stance: rng.pick(['post', 'inside'] as const) }),
-    () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'nothing']), tile: tile(), turned, more: rng.chance(0.3) }),
+    () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'gearRack', 'collector', 'nothing']), tile: tile(), turned, more: rng.chance(0.3) }),
     () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'stove', 'freezerRack']), tile: innerTile(), turned }),
     () => ({ type: 'build.place', def: rng.pick(['turret', 'mortar']), tile: Number(rng.pick(Object.keys(map.base))), turned }),
     () => ({ type: 'mount.move', from: rng.chance(0.9) && mounts.length > 0 ? rng.pick(mounts) : tile(), to: rng.chance(0.8) ? Number(rng.pick(Object.keys(map.base))) : tile() }),

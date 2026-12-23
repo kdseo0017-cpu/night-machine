@@ -19,6 +19,8 @@ export class Camera {
   view = 20;
   width = 1;
   height = 1;
+  /** Pixels of the picture per pixel of the page. */
+  dots = 1;
   /** Sine and cosine of the camera's angle over the ground: 1 and 0 = straight down. */
   flat = 1;
   lift = 0;

@@ -489,7 +489,7 @@ describe('the second module', () => {
   });
 
   it('with a wall of the old part fallen it stays outside until that one stands again', () => {
-    const t = bench(1, withStart({ goods: { steel: 75, stone: 75 }, hour: 7, fuel: 200 }, { ...BARE, day: { ...D, module: { cost: { steel: 60 }, wall: 'wall', wallShare: 0, buildSeconds: 2, most: 2, noticeTiles: 2 } }, structures: { ...B.structures, wall: { ...B.structures.wall!, cost: { stone: 1 } } } }));
+    const t = bench(1, withStart({ goods: { steel: 75, stone: 75 }, hour: 7, fuel: 200 }, { ...BARE, day: { ...D, module: { cost: { steel: 60 }, wall: 'wall', wallShare: 0, buildSeconds: 2, most: D.module.most, noticeTiles: 2 } }, structures: { ...B.structures, wall: { ...B.structures.wall!, cost: { stone: 1 } } } }));
     t.step({ type: 'module.place', tile: t.at(...NORTH) }, { type: 'debug.wreck', tile: t.at(4, 8) }, { type: 'rebuild.set', on: false });
     t.until(() => t.b.joined.length === 1, 24 * HOUR);
     expect(t.b.joined[0]!.closed).toBe(false);

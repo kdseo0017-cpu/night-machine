@@ -34,12 +34,21 @@ export function canGoOut(g: Board): boolean {
 }
 
 /**
+ * May it step off the machine to come aboard again elsewhere, where walls part the deck? Whoever may go out may do that;
+ * one on the open part comes in that way at any time while the machine stands, and is fetched that way when it is down.
+ */
+function mayCross(g: Board, o: Otter): boolean {
+  const { travel, raid } = g.b;
+  return canGoOut(g) || (travel.phase === 'anchored' && (g.d.inside[at(g, o)] !== 1 || (o.care?.kind === 'carry' && !raid)));
+}
+
+/**
  * May this otter step on the tile? Standing monsters are in the way. `out` = the ground outside counts too. A locked
- * door does not shut anybody out: whoever is outside passes it.
+ * door does not shut anybody out: whoever is outside, or on the open part, passes it.
  */
 function passes(g: Board, o: Otter, mode: PathMode, out: boolean): (tile: TileIndex) => boolean {
   const kept = g.b.raid !== null && mode === 'auto' && isInside(g.b, g.d.width, at(g, o));
-  const doors = offDeck(g, at(g, o)) ? 'ordered' : mode;
+  const doors = g.d.inside[at(g, o)] !== 1 ? 'ordered' : mode;
   return (t) => (g.d.deck[t] === 1 ? otterFloor(g, t, doors) : out && g.d.ground[t] === 1) && (g.d.standing[t] as number) < 0 && !(kept && offLimits(g, t));
 }
 
@@ -77,13 +86,19 @@ function toMap(g: Board, { x, y, w }: Box, local: number): TileIndex {
 
 /**
  * Way to the nearest of the goals, or null. Empty = already there. `avoid` = tiles it must not step on. Over the ground
- * outside it leads only from there, or when no goal is on the deck; in a raid nobody goes out.
+ * outside it leads only from there, when no goal is on the deck, or when there is no way over the deck; in a raid nobody
+ * goes out.
  */
 export function route(g: Board, o: Otter, goals: readonly TileIndex[], mode: PathMode, avoid?: ReadonlySet<TileIndex>): TileIndex[] | null {
   if (goals.includes(at(g, o))) return [];
   const on = goals.filter((t) => !offDeck(g, t));
+  const out = offDeck(g, at(g, o)) || on.length === 0;
+  return wayTo(g, o, goals, on, mode, out, avoid) ?? (!out && mayCross(g, o) ? wayTo(g, o, goals, on, mode, true, avoid) : null);
+}
+
+/** The same with the ground outside or without it; `on` = the goals that are on the deck. */
+function wayTo(g: Board, o: Otter, goals: readonly TileIndex[], on: readonly TileIndex[], mode: PathMode, out: boolean, avoid?: ReadonlySet<TileIndex>): TileIndex[] | null {
   const outside = offDeck(g, at(g, o));
-  const out = outside || on.length === 0;
   const box = walkBox(g, out);
   const to = on.length > 0 ? on : outside || g.b.raid === null ? goals.filter((t) => covers(box, t, g.d.width)) : [];
   if (to.length === 0) return null;
@@ -113,7 +128,7 @@ export function stepAlong(g: Battle, o: Otter, goal: TileIndex, mode: PathMode, 
   const step = next === undefined ? undefined : stepOffsets(g.d.width).find((s) => at(g, o) + s.offset === next);
   if (next === undefined || !step) return halt(o);
   // Nobody steps off the machine at the wrong time, whatever it is after; one that lies outside is fetched at any time.
-  if (offDeck(g, next) && !offDeck(g, at(g, o)) && !(canGoOut(g) || (o.care && g.b.travel.phase === 'anchored'))) return halt(o);
+  if (offDeck(g, next) && !offDeck(g, at(g, o)) && !(mayCross(g, o) || (o.care && g.b.travel.phase === 'anchored'))) return halt(o);
   openDoor(g, next);
   stride(o, step.dx, step.dy, step.cost);
 }
@@ -127,15 +142,17 @@ export interface Reach {
   of(tile: TileIndex): number;
 }
 
-/** The ground outside is looked at only when somebody asks for it: that is a lot more tiles. */
+/** The ground outside is looked at only when somebody asks for it, or for floor that no way over the deck leads to: that is a lot more tiles. */
 export function reachOf(g: Board, o: Otter, mode: PathMode = 'auto'): Reach {
   const outside = offDeck(g, at(g, o));
   const near = outside ? null : costsFrom(g, o, mode, false);
   let far: Reach | null = null;
   return {
     of(tile) {
-      if (near && !offDeck(g, tile)) return near.of(tile);
-      if (near && g.b.raid) return FAR;
+      if (near && !offDeck(g, tile)) {
+        const cost = near.of(tile);
+        if (cost < FAR || !otterFloor(g, tile, 'ordered') || !mayCross(g, o)) return cost;
+      } else if (near && g.b.raid) return FAR;
       return (far ??= costsFrom(g, o, mode, true)).of(tile);
     },
   };

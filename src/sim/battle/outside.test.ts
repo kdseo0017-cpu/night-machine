@@ -10,7 +10,7 @@ import { amountOf, rackGroup } from './goods';
 import { homeSpot, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
 import { footOf, onField, outward } from './rig';
 import { eachFieldTile, eachStanding, fieldOfStretch, standingAt } from './terrain';
-import { BARE, bench, eventsOf, give, have, objectOf, setAll, setHour, stageRaid, type Bench } from './testHelpers';
+import { BARE, bench, eventsOf, give, have, objectOf, setAll, setHour, stageRaid, type Bench, HOUSE } from './testHelpers';
 import type { BattleState, Otter } from './types';
 import { FAR, reachOf } from './ways';
 
@@ -18,7 +18,7 @@ const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
 const LIGHT: Partial<BattleConfig> = { era: { ...B.era, on: false } };
 /** Work begins, there is a rack for everything and nothing lies in it. */
-const morning = (over: Partial<StartDef> = {}): StartDef => ({ ...B.start, hour: B.time.workFrom, goods: { preservedMeal: 15 }, crops: [], ...over });
+const morning = (over: Partial<StartDef> = {}): StartDef => ({ ...HOUSE, hour: B.time.workFrom, goods: { preservedMeal: 15 }, crops: [], ...over });
 const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
 const carryMost = (item: string): number => Math.floor(B.goods.carryVolume / B.items[item]!.volume);
 
@@ -93,7 +93,7 @@ describe('the ground', () => {
         expect(tiles.some((t) => from(t % W) === 0 && from(Math.floor(t / W)) === 0)).toBe(true);
       }
       // The first one can be reached with the fuel aboard at the start.
-      expect(2 * every).toBeLessThan((B.start.fuel / B.fuel.perHour) * B.time.hourSeconds * B.travel.speed);
+      expect(2 * every).toBeLessThan((HOUSE.fuel / B.fuel.perHour) * B.time.hourSeconds * B.travel.speed);
     }
   });
 });
@@ -224,7 +224,7 @@ describe('who is outside when it matters', () => {
 
   it('one that is caught is hurt; one that falls outside is brought in after the raid, bed or no bed', () => {
     for (const beds of [true, false]) {
-      const objects = B.start.objects.filter((o) => beds || !B.objects[o.def]!.bed);
+      const objects = HOUSE.objects.filter((o) => beds || !B.objects[o.def]!.bed);
       const { t, o } = out({ start: morning({ objects }) });
       for (const x of t.b.otters) x.marks.care = 'normal';
       // Shut in by them, it does not get away.
@@ -404,7 +404,7 @@ describe('the rig', () => {
 
 describe('racks', () => {
   it('those that touch are one block, whatever their kind', () => {
-    const t = bench(1, { ...LIGHT, start: morning({ objects: [...B.start.objects, { def: 'freezerRack', x: 6, y: 2, turned: false }] }) });
+    const t = bench(1, { ...LIGHT, start: morning({ objects: [...HOUSE.objects, { def: 'freezerRack', x: 6, y: 2, turned: false }] }) });
     const all = rackGroup(board(t), t.at(7, 2)).map((o) => o.def).sort();
     expect(all).toEqual(['freezerRack', 'materialRack', 'materialRack', 'materialRack']);
     expect(rackGroup(board(t), t.at(6, 2), true)).toHaveLength(1);

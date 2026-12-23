@@ -357,7 +357,7 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if (!Number.isInteger(gone) || gone < 0) out.push(`${gone} travelled`);
   if (b.leverDown && (phase === 'moving' || phase === 'folding')) out.push('the lever is down and the machine drives');
   if (b.travel.leaving && phase !== 'anchored') out.push(`everybody is called in while the machine is ${phase}`);
-  const perPiece = Math.round((cfg.time.hourSeconds * config.tickRate) / (cfg.fuel.perHour + cfg.fuel.perModule * b.joined.length));
+  const perPiece = Math.round((cfg.time.hourSeconds * config.tickRate) / (cfg.fuel.perHour + cfg.fuel.perModule * Math.max(0, b.joined.length - cfg.start.modules.length)));
   if (!(b.fuel.burnt >= 0 && b.fuel.burnt < perPiece)) out.push(`${b.fuel.burnt} ticks burnt on one piece`);
 
   // Modules: no more than the generator carries, side by side and never one on the other.
@@ -428,6 +428,8 @@ export interface BattleMark {
   /** Those that have the evening off, and those of them with nothing on their hands. */
   offDuty: number[];
   resting: number[];
+  /** Those on the open part of the deck. */
+  onOpen: number[];
   /** Those on the machine, and whether anybody may leave it now. */
   aboard: number[];
   /** Where those lie that are down. */
@@ -473,6 +475,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     offDuty: off.map((o) => o.id),
     resting: off.filter((o) => !atWork(o)).map((o) => o.id),
     carried: b.otters.flatMap((o) => (o.care?.kind === 'carry' && o.care.holding ? [o.care.patient] : [])),
+    onOpen: b.otters.filter((o) => onDeck(b, world.state.map.width, o.y * world.state.map.width + o.x) && !isInside(b, world.state.map.width, o.y * world.state.map.width + o.x)).map((o) => o.id),
     aboard: b.otters.filter((o) => onDeck(b, world.state.map.width, o.y * world.state.map.width + o.x) && (o.cost === 0 || onDeck(b, world.state.map.width, o.toY * world.state.map.width + o.toX))).map((o) => o.id),
     lying: Object.fromEntries(b.otters.filter((o) => o.down).map((o) => [String(o.id), { x: o.x, y: o.y }])),
     buildings: JSON.stringify([Object.keys(base), Object.keys(mount), b.objects.map((o) => [o.id, o.tile, o.turned])]),
@@ -509,7 +512,8 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   for (const o of b.otters) {
     if (!before.aboard.includes(o.id) || after.aboard.includes(o.id) || o.down) continue;
     const helps = o.care !== null && !before.raid;
-    if (b.travel.phase !== 'anchored' || (before.raid && b.raid) || ((late || b.travel.leaving) && !helps)) out.push(`otter ${o.id} goes out at the wrong time`);
+    // From the open part the way inside may lead over the ground.
+    if (b.travel.phase !== 'anchored' || (!before.onOpen.includes(o.id) && ((before.raid && b.raid) || ((late || b.travel.leaving) && !helps)))) out.push(`otter ${o.id} goes out at the wrong time`);
   }
   // The evening is free: only urgent fuel, care, a hole in the outer wall and an order by hand begin something then.
   for (const o of b.otters) {

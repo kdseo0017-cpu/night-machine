@@ -120,7 +120,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 
 ### Build 2 (second module)
 
-1. `[decided]` Running burns 10 per game hour with one module and 5 more for each further one.
+1. `[decided]` Running burns 10 per game hour with one module and 5 more for each further one. *(Since the start with two modules, 2026-12-23: 10 with these two, 5 more for each that is bought. The examples below still count in the old way.)*
 2. `[gap]` All limits given in hours are worked out from that rate at every moment: "below 5 hours" is below 50 with one module and below 75 with two. "Half" stays 150. The hours shown drop the moment the second module is attached.
 
 ### Build 3 (chemfuel, automatic refilling)

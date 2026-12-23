@@ -1,7 +1,7 @@
 /** Seven days on the road with raids (docs/design/raids-screen.md, 2.6.4). A file of its own: it takes a while. */
 import { describe, expect, it } from 'vitest';
 import { battleConfig, type BattleConfig } from '../../config';
-import { bench, disarm, eventsOf, have, stageRaid } from './testHelpers';
+import { bench, disarm, eventsOf, have, stageRaid, HOUSE } from './testHelpers';
 
 const B = battleConfig.battle;
 const D = B.day;
@@ -10,7 +10,7 @@ const LIGHT: Partial<BattleConfig> = { era: { ...B.era, on: false } };
 
 describe('always on the move', () => {
   it('seven days of raids with the lever up and the machine moving: nobody goes down from hunger while there is food', () => {
-    const t = bench(4, { ...LIGHT, start: { ...B.start, goods: { ...B.start.goods, preservedMeal: 15, shale: 60 } } });
+    const t = bench(4, { ...LIGHT, start: { ...HOUSE, goods: { ...HOUSE.goods, preservedMeal: 15, shale: 60 } } });
     let starved = 0;
     for (let hour = 0; hour < 7 * 24 && !t.world.over; hour++) {
       if (t.b.travel.phase === 'anchored' && !t.b.raid) t.step({ type: 'travel.set', moving: true });

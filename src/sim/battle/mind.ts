@@ -20,7 +20,7 @@ import { chooseFood, mealDue } from './food';
 import { amountOf, haulStands, leaveMeal } from './goods';
 import { leaveWork, onHull } from './jobs';
 import { dutyNow, wake } from './needs';
-import { homeSpot, isOutside } from './outside';
+import { homeSpot, isOutside, wayBack } from './outside';
 import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
 import { jobTiles, otterFloor } from './placement';
 import type { Otter } from './types';
@@ -206,6 +206,19 @@ function comesIn(g: Battle, o: Otter): boolean {
   return mealDue(g, o) && chooseFood(g, o, o) !== null;
 }
 
+/** The machine is about to leave: is this one on its way in from outside, or from where it would be cut off? A load is brought in as always. */
+function comesAboard(g: Battle, o: Otter): boolean {
+  const out = isOutside(g, o);
+  if (out && (o.carry || o.dig)) return false;
+  const back = out ? homeSpot(g, o) : wayBack(g, o);
+  if (back < 0) return false;
+  if (o.post < 0 || hasWork(o) || o.meal || o.bed >= 0) {
+    drop(g, o);
+    o.post = back;
+  }
+  return true;
+}
+
 /** On its way in with a load: to where it is needed, to a rack, or else just behind the hull. */
 function bringIn(g: Battle, o: Otter): void {
   if (o.haul || stow(g, o)) return;
@@ -253,6 +266,8 @@ export function decide(g: Battle, o: Otter): void {
     drop(g, o);
     o.lookAt = g.tick;
   }
+  // Before the machine leaves whoever would be cut off comes in.
+  if (g.b.travel.leaving && !o.care && comesAboard(g, o)) return;
   // A trip for fuel, care and a meal are never cut by a need.
   if (o.care || o.meal || fuelTrip(g, o)) return;
   if (g.tick < o.lookAt) return;
@@ -276,7 +291,7 @@ export function decide(g: Battle, o: Otter): void {
 function stirs(g: Battle, o: Otter): void {
   if (g.tick < o.lookAt) return;
   o.lookAt = g.tick + g.cfg.otter.thinkTicks;
-  if (offLimits(g, at(g, o))) return wake(g, o, true);
+  if (offLimits(g, at(g, o)) || (g.b.travel.leaving && wayBack(g, o) >= 0)) return wake(g, o, true);
   const cure = o.activity === 'cure';
   if (criticalMeal(g, o) || (cure && ordinaryMeal(g, o))) return;
   if (cure) return;

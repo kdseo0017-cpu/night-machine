@@ -237,7 +237,7 @@ describe('picking in the leaning picture', () => {
 
   it('finds an otter by its head and its feet, and not behind a wall', () => {
     camera.view = 20;
-    const at = { x: b.deck.x + 2.5, y: b.deck.y + 4.5 };
+    const at = { x: b.deck.x + 1.5, y: b.deck.y + 2.5 };
     const otters = [{ id: 7, at, floor: 0, lying: false }];
     expect(hit(at.x, at.y, 0.8, otters)[2]).toBe(7);
     expect(hit(at.x, at.y + 0.3, 0.05, otters)[2]).toBe(7);

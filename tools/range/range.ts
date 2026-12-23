@@ -68,6 +68,9 @@ function settle(): void {
 function centre(): void {
   for (const { show } of [now, then]) {
     show.centre(arena.session);
+    // Its one panel leaves the middle free.
+    const { deck } = arena.session.board().b;
+    show.camera.x = deck.x + deck.size / 2;
     // The crowd comes from above.
     show.camera.y -= 1.4;
   }

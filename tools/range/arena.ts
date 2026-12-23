@@ -104,7 +104,13 @@ export class Arena {
         power: { ...battle.power, output: PLENTY },
         start: {
           ...battle.start,
+          // One closed module.
+          modules: [],
+          gaps: [],
+          wrecks: [],
+          doors: [{ def: 'door', x: 6, y: 8 }],
           crops: [],
+          piles: [],
           turrets: [...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y }))],
           objects: [...ROOM, ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
           otters: (plan.steps.length > 0 ? plan.steps : ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),

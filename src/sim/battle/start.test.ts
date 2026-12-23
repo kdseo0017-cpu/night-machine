@@ -1,0 +1,329 @@
+/** The new start [director 2026-12-23]: two modules, a cut to be closed and a bare deck; what may lie and stand on that; the first raid. */
+import { describe, expect, it } from 'vitest';
+import { START_CONFIGS, battleConfig, type BattleConfig, type StartDef } from '../../config';
+import type { GameCommand } from '../types';
+import { readBattle, type Board } from './battle';
+import { openHoles } from './breach';
+import { hourTicks, skyAt } from './calendar';
+import { isInside, isOuterTile, onDeck, roomAt } from './derive';
+import { fuelRate, readFuel } from './devices';
+import { isAway, isOutside } from './outside';
+import { foodDays } from './food';
+import { signalGain } from './raid';
+import { wreckPrice } from './jobs';
+import { BARE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
+
+const B = battleConfig.battle;
+const S = B.start;
+const HOUR = hourTicks(battleConfig);
+const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
+/** The game as it begins, without raids of its own. */
+const begin = (over: Partial<BattleConfig> = {}, start: Partial<StartDef> = {}): Bench => bench(1, { start: { ...S, ...start }, ...BARE, ...over });
+
+const width = (t: Bench): number => t.world.state.map.width;
+/** Tiles of the hull that are open. */
+const gaps = (t: Bench): number[] => [...S.gaps, ...S.wrecks].map((p) => t.at(p.x, p.y));
+const place = (def: string, tile: number, turned = false): GameCommand => ({ type: 'build.place', def, tile, turned });
+const closeCut = (t: Bench): GameCommand[] => S.gaps.map((p) => place('wall', t.at(p.x, p.y)));
+/** The rim of both modules where nothing stands yet, the wrecks aside. */
+const rim = (t: Bench): number[] => {
+  const all = { ...t.b, joined: t.b.joined.map((m) => ({ ...m, closed: true })) };
+  const base = t.world.state.map.base;
+  return [...Array(width(t) * t.world.state.map.height).keys()].filter((i) => isOuterTile(all, width(t), i) && !base[String(i)]);
+};
+const stands = (t: Bench, tile: number): boolean => t.world.state.map.base[String(tile)]?.wrecked === false;
+/** The cut closed at once, without anybody's work. */
+const shut = (t: Bench): void => {
+  for (const p of S.wrecks) {
+    delete t.world.state.map.base[String(t.at(p.x, p.y))];
+    putBuilding(t, 'wall', p.x, p.y);
+  }
+  for (const p of S.gaps) putBuilding(t, 'wall', p.x, p.y);
+};
+
+describe('the start', () => {
+  it('is what was decided, pinned here and nowhere else', () => {
+    expect([1 + S.modules.length, S.fuel, B.fuel.perHour, B.fuel.perModule, S.firstRaid]).toEqual([2, 300, 10, 5, { from: 42, to: 46 }]);
+    expect(S.piles.map((p) => [p.item, p.amount])).toEqual([['stone', 400], ['steel', 300], ['preservedMeal', 29]]);
+    expect(['bed', 'gearRack', 'collector'].map((def) => B.objects[def]!.cost)).toEqual([{ steel: 10 }, { steel: 25 }, { steel: 20 }]);
+  });
+
+  it('is a core with one open side and a bare deck beside it; nothing else but the generator and the rig', () => {
+    const t = begin();
+    const { base, mount } = t.world.state.map;
+    const n = B.deck.size;
+    const joint = [...gaps(t)].sort((p, q) => p - q);
+    expect(joint).toHaveLength(n);
+    // The cut is the side toward the other module.
+    for (const tile of joint) expect(onDeck(t.b, width(t), tile - 1) && !isInside(t.b, width(t), tile - 1)).toBe(true);
+    expect(Object.keys(base)).toHaveLength(4 * (n - 1) - S.gaps.length);
+    expect(Object.values(base).filter((x) => x.def === 'door' && !x.wrecked)).toHaveLength(1);
+    expect(Object.keys(base).filter((k) => base[k]!.wrecked).map(Number)).toEqual(S.wrecks.map((p) => t.at(p.x, p.y)).sort((p, q) => p - q));
+    expect(Object.keys(mount)).toHaveLength(0);
+    expect(t.b.objects.map((o) => o.def).sort()).toEqual(['heart', 'rig']);
+    expect(t.b.crops).toEqual({});
+    for (const { item, amount } of S.piles) expect(have(t, item)).toBe(amount);
+    for (const key of Object.keys(t.b.stock)) expect(isInside(t.b, width(t), Number(key))).toBe(false);
+    expect(store(t)).toBe(S.fuel);
+    t.step();
+  });
+
+  it('has meals until what is sown on day 2 is ripe, and a day longer', () => {
+    const ripe = 2 * B.time.hoursPerDay + B.day.crops.mushroom!.hours - S.hour;
+    const eaten = ((ripe + B.time.hoursPerDay) / B.time.hoursPerDay) * B.day.food.perDay * S.otters.length;
+    const { nutrition } = B.day.items.preservedMeal!;
+    const meals = S.piles.find((p) => p.item === 'preservedMeal')!.amount;
+    // They begin with a full belly.
+    expect(meals * nutrition + S.otters.length * 100).toBeGreaterThanOrEqual(eaten);
+    expect((meals - 6) * nutrition + S.otters.length * 100).toBeLessThan(eaten);
+  });
+
+  it('everything a base needs can be built from the first moment', () => {
+    const t = begin();
+    ['bed', 'gearRack', 'collector', 'stove', 'smelter', 'materialRack', 'freezerRack'].forEach((def, i) => expect([def, t.reason(place(def, t.at(i === 1 ? 1 : i + 1, i === 1 ? 7 : 1)))]).toEqual([def, null]));
+  });
+
+  it('two modules burn and call what one did; each one more adds to it', () => {
+    const t = begin();
+    const signal = signalGain(t.config, t.b);
+    expect(fuelRate(board(t))).toBe(B.fuel.perHour);
+    expect(signal).toBe(B.power.output / B.raids.signal.outputPer + B.raids.signal.perModule + B.raids.signal.perOtter * S.otters.length);
+    t.b.joined.push({ x: t.b.deck.x, y: t.b.deck.y - B.deck.size, closed: false });
+    expect(fuelRate(board(t))).toBe(B.fuel.perHour + B.fuel.perModule);
+    expect(signalGain(t.config, t.b)).toBe(signal + B.raids.signal.perModule);
+    expect(readFuel(board(t)).store).toBeLessThan(S.fuel / B.fuel.perHour);
+  });
+
+  it('brings the first raid on the evening of day 2, whatever the seed', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const t = bench(seed, { start: S, raids: B.raids });
+      const sky = skyAt(battleConfig, t.b.nextRaid);
+      expect([sky.day, sky.hour >= 18 && sky.hour < 22]).toEqual([2, true]);
+    }
+  });
+
+  it('the other way to start has two closed modules', () => {
+    const { start } = START_CONFIGS.lastDay.battle;
+    const t = bench(1, { start });
+    expect([t.b.joined.length, t.b.joined.every((m) => m.closed), openHoles(board(t))]).toEqual([1, true, []]);
+    t.run(5);
+  });
+});
+
+describe('the stores', () => {
+  it('food that is being carried counts as food', () => {
+    const t = begin();
+    const days = foodDays(board(t));
+    putObject(t, 'materialRack', 2, 1);
+    objectOf(t, 'materialRack').accepts = ['preservedMeal'];
+    t.until(() => t.b.otters.some((o) => o.carry?.item === 'preservedMeal'), HOUR);
+    expect(foodDays(board(t))).toBeCloseTo(days);
+  });
+});
+
+describe('closing it', () => {
+  it('the two wrecks are raised without a word, and the cut is closed within two hours; then the core is a room', () => {
+    const t = begin();
+    expect(roomAt(board(t).d, t.at(1, 4))).toBeUndefined();
+    t.step(...closeCut(t));
+    t.until(() => gaps(t).every((x) => stands(t, x)), 2 * HOUR);
+    expect(t.b.joined[0]!.closed).toBe(false);
+    expect(roomAt(board(t).d, t.at(1, 4))).toBeDefined();
+    expect(openHoles(board(t))).toEqual([]);
+    expect(have(t, 'stone')).toBe(400 - S.gaps.length * B.structures.wall!.cost.stone! - 2 * wreckPrice(board(t), 'wall').stone!);
+  });
+
+  it('wrapping both takes about four hours and most of the stone; then both are inside', () => {
+    const t = begin();
+    const walls = rim(t);
+    expect(walls).toHaveLength(3 * B.deck.size - 2);
+    const events = t.step(...walls.map((x) => place('wall', x)));
+    events.push(...t.until(() => t.b.joined[0]!.closed, 4.1 * HOUR));
+    expect(eventsOf(events, 'module.closed')).toHaveLength(1);
+    expect(openHoles(board(t))).toEqual([]);
+    expect(have(t, 'stone')).toBeLessThan(160);
+    // The cut is floor now.
+    expect(t.reason(place('bed', t.at(0, 4)))).toBe(null);
+    expect(roomAt(board(t).d, t.at(-4, 4))).toBe(roomAt(board(t).d, t.at(1, 4)));
+  });
+
+  it('by the first night walls and beds stand', () => {
+    const t = begin();
+    t.step(...rim(t).map((x) => place('wall', x)), ...[1, 2, 6].map((x) => place('bed', t.at(x, 1))));
+    t.until(() => t.b.jobs.length === 0, (B.time.bed - S.hour) * HOUR);
+    t.run(6 * HOUR);
+    expect(t.b.otters.every((o) => o.bed >= 0 || !o.asleep)).toBe(true);
+  });
+
+  it('nobody is shut in or out for good: whoever is on the open deck when the cut closes comes round by the door', () => {
+    const t = begin({}, { otters: S.otters.map((o, i) => (i === 0 ? { ...o, x: -7, y: 6 } : o)) });
+    shut(t);
+    const o = t.b.otters[0]!;
+    t.step({ type: 'otter.arm', otter: o.id, on: true }, { type: 'otter.move', otter: o.id, tile: t.at(2, 2) });
+    t.until(() => o.x === t.b.deck.x + 2 && o.y === t.b.deck.y + 2, t.seconds(40));
+  });
+
+  it('two modules that lie open side by side close together', () => {
+    const t = begin({ day: { ...B.day, module: { ...B.day.module, wall: '' } } }, { wrecks: [], gaps: [] , modules: [{ x: -9, y: 0, closed: false }, { x: -18, y: 0, closed: false }] });
+    for (const tile of rim(t)) putBuilding(t, 'wall', (tile % width(t)) - t.b.deck.x, Math.floor(tile / width(t)) - t.b.deck.y);
+    t.step();
+    expect(t.b.joined.map((m) => m.closed)).toEqual([true, true]);
+  });
+});
+
+describe('a night without anything', () => {
+  it('all sleep on the floor, eat off the floor, and nothing is lost', () => {
+    const t = begin();
+    t.run(24 * HOUR);
+    expect(t.b.otters.every((o) => !o.down)).toBe(true);
+    expect(have(t, 'stone')).toBe(400 - 2 * wreckPrice(board(t), 'wall').stone!);
+    expect(have(t, 'preservedMeal')).toBeLessThan(29);
+  });
+});
+
+describe('the bare deck', () => {
+  it('goods are carried out of the way of what is built among them', () => {
+    const t = begin();
+    const { x, y, item } = S.piles[0]!;
+    t.step(place('smelter', t.at(x, y)), place('firingStep', t.at(x + 2, y)), place('wall', t.at(x + 3, y)));
+    t.until(() => t.b.jobs.length === 0, 3 * HOUR);
+    expect(t.b.stock[String(t.at(x + 3, y))]).toBeUndefined();
+    expect(have(t, item)).toBeGreaterThan(300);
+  });
+
+  it('with the cut closed its goods are still brought in, round by the door', () => {
+    const t = begin();
+    shut(t);
+    const rack = putObject(t, 'materialRack', 1, 1);
+    const tile = t.b.objects.find((o) => o.id === rack)!.tile;
+    t.until(() => (t.b.stock[String(tile)]?.steel ?? t.b.stock[String(tile)]?.stone ?? 0) >= 75, 3 * HOUR);
+    // And plans over there are worked on.
+    t.step(place('bed', t.at(-3, 6)));
+    t.until(() => t.b.objects.some((o) => o.def === 'bed'), 3 * HOUR);
+  });
+
+  it('walls that stand alone carry turrets, and steps look out beside the rim', () => {
+    const t = begin();
+    t.step(place('wall', t.at(-5, 0)));
+    t.until(() => stands(t, t.at(-5, 0)), HOUR);
+    t.step(place('turret', t.at(-5, 0)), place('firingStep', t.at(-6, 1)));
+    t.until(() => t.b.jobs.length === 0, HOUR);
+    expect(t.world.state.map.mount[String(t.at(-5, 0))]?.def).toBe('turret');
+  });
+
+  it('at the alarm everybody on it comes into the core, the cut open or closed', () => {
+    for (const closed of [false, true]) {
+      const t = begin({}, { otters: S.otters.map((o, i) => ({ ...o, x: -7 + i, y: 6 })) });
+      if (closed) shut(t);
+      stageRaid(t, [[4, 60]], 1e6)[0]!.wake = 1e9;
+      t.until(() => t.b.otters.every((o) => isInside(t.b, width(t), o.y * width(t) + o.x)), t.seconds(30));
+    }
+  });
+
+  it('monsters walk over it and in through the cut; with the cut closed they stay outside until a wall falls', () => {
+    const t = begin();
+    // They find the cut open when they set out.
+    for (const m of stageRaid(t, [[-20, 4], [-20, 5], [-20, 3]], 1e6)) m.rollOnArrival = true;
+    t.until(() => t.b.monsters.some((m) => m.inside && isInside(t.b, width(t), m.y * width(t) + m.x)), t.seconds(60));
+
+    const u = begin();
+    shut(u);
+    stageRaid(u, [[-20, 4], [-20, 5], [-20, 3]], 1e6);
+    let fell = false;
+    for (let i = 0; i < u.seconds(60); i++) {
+      fell ||= eventsOf(u.step(), 'breach').length > 0;
+      if (!fell) expect(u.b.monsters.some((m) => isInside(u.b, width(u), m.y * width(u) + m.x))).toBe(false);
+    }
+  });
+
+  it('nothing that lies or stands on it is lost on a drive', () => {
+    const t = begin();
+    give(t, { tile: t.at(-6, 7) }, 'ore', 5);
+    const before = Object.fromEntries(Object.keys(B.items).map((item) => [item, have(t, item)]));
+    setAll(t, { hunger: 100 });
+    t.step();
+    for (const p of S.wrecks) t.step({ type: 'job.cancel', job: t.b.jobs.find((j) => j.tile === t.at(p.x, p.y))!.id });
+    t.step({ type: 'travel.set', moving: true });
+    t.run(2 * HOUR);
+    expect(t.b.travel.phase).toBe('moving');
+    for (const item of ['stone', 'steel', 'ore']) expect(have(t, item)).toBe(before[item]);
+  });
+
+  it('the machine waits for one that would be cut off on it, asleep or at work, and for one that is down there', () => {
+    for (const down of [false, true]) {
+      const t = begin({}, { otters: S.otters.map((o, i) => (i === 0 ? { ...o, x: -7, y: 6 } : o)) });
+      shut(t);
+      const o = t.b.otters[0]!;
+      if (down) Object.assign(o, { hp: 0, down: true, malnutrition: 0.9 });
+      else t.step(place('stove', t.at(-7, 4)));
+      expect([isAway(board(t), o), isOutside(board(t), o)]).toEqual([true, false]);
+      t.step({ type: 'travel.set', moving: true });
+      expect(t.b.travel).toMatchObject({ phase: 'anchored', leaving: true });
+      t.until(() => t.b.travel.phase === 'folding', 2 * HOUR);
+      expect(isInside(t.b, width(t), o.y * width(t) + o.x)).toBe(true);
+    }
+  });
+
+  it('with the cut open, or a door in it, nobody has to be waited for', () => {
+    const t = begin({}, { otters: S.otters.map((o, i) => (i === 0 ? { ...o, x: -7, y: 6 } : o)) });
+    expect(isAway(board(t), t.b.otters[0]!)).toBe(false);
+    t.step({ type: 'travel.set', moving: true });
+    expect(t.b.travel.phase).toBe('folding');
+  });
+
+  it('the rig stays on the core, on the side away from the cut', () => {
+    const t = begin();
+    expect(onDeck(t.b, width(t), objectOf(t, 'rig').tile + 1)).toBe(false);
+  });
+});
+
+describe('the first raid', () => {
+  /** The night of the first raid as it comes by itself, with the lever pulled two seconds after the alarm. Who is down when it is over; null = lost. */
+  const fight = (seed: number, build: (t: Bench) => void): number | null => {
+    const t = bench(seed, { start: S, raids: B.raids });
+    build(t);
+    // Straight to its evening, with the signal a base of this size has by then.
+    setHour(t, S.firstRaid.from - 1);
+    t.b.signal = S.signal + signalGain(t.config, t.b);
+    t.until(() => t.b.raid !== null, (S.firstRaid.to - S.firstRaid.from + 2) * HOUR);
+    t.run(2);
+    t.step({ type: 'lever.set', down: true });
+    t.until(() => t.b.raid === null || t.world.over !== null, t.seconds(600));
+    return t.world.over ? null : t.b.records.at(-1)!.downed.length;
+  };
+  /** A gear rack, and a firing step behind each turret. */
+  const arm = (t: Bench, spots: [turret: [number, number], step: [number, number]][]): void => {
+    putObject(t, 'gearRack', 1, 7);
+    for (const [turret, step] of spots) {
+      t.step(place('turret', t.at(...turret)));
+      t.b.jobs.length = 0;
+      t.world.state.map.mount[String(t.at(...turret))] = { def: 'turret', wrecked: false, door: null };
+      putObject(t, 'firingStep', ...step);
+    }
+  };
+
+  it('is won with the cut closed and two turrets', () => {
+    for (const seed of [1, 2, 3]) {
+      const down = fight(seed, (t) => {
+        shut(t);
+        arm(t, [[[0, 0], [1, 1]], [[8, 8], [7, 7]]]);
+      });
+      expect([seed, down]).not.toEqual([seed, null]);
+    }
+  });
+
+  it('can be won with both modules wrapped and three turrets: more wall to hold, so not every time', () => {
+    const fights = [1, 2, 3, 4, 5, 6].map((seed) =>
+      fight(seed, (t) => {
+        for (const p of S.wrecks) delete t.world.state.map.base[String(t.at(p.x, p.y))];
+        for (const tile of rim(t)) putBuilding(t, 'wall', (tile % width(t)) - t.b.deck.x, Math.floor(tile / width(t)) - t.b.deck.y);
+        arm(t, [[[-9, 0], [-8, 1]], [[8, 8], [7, 7]], [[0, 0], [0, 1]]]);
+      }),
+    );
+    expect(fights.filter((down) => down !== null).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('is lost by whoever has built nothing', () => {
+    for (const seed of [1, 2, 3]) expect(fight(seed, () => undefined)).toBe(null);
+  });
+});

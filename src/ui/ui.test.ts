@@ -15,6 +15,7 @@ import type { FuelPlan } from '../sim/battle/era';
 import { Controls } from './controls';
 import { adviceText, graceText, otterHtml, panelHtml } from './words';
 import { parseRecord, parseSlot, Session } from './session';
+import './testHouse';
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(join(dir, e.name)) : e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') ? [join(dir, e.name)] : []));

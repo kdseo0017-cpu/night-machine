@@ -8,6 +8,7 @@ import { CREW, goodsOf, kitOf, stackOf } from './kit';
 import { stack } from './models';
 import type { KitModule, KitState } from './kit/types';
 import { World } from './world';
+import '../testHouse';
 
 /** Everything the world puts into one picture, with a copy of the state it was given. */
 function draw(change: (s: Session) => void = () => {}): { module: KitModule; x: number; y: number; z: number; state: KitState }[] {

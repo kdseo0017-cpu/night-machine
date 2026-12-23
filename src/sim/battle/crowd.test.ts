@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core';
-import { bench, NO_RACKS, stageRaid, type Bench, BARE } from './testHelpers';
+import { bench, NO_RACKS, stageRaid, type Bench, BARE, HOUSE } from './testHelpers';
 import { HOLE_SECONDS } from './invariants';
 import type { Monster, StrikePlace } from './types';
 
@@ -109,7 +109,7 @@ describe('a crowd closes up', () => {
 
   it('with a wall already down no gap stays open either: one that wants in but pushes outside steps up as well', () => {
     for (const seed of [31, 62, 93, 124]) {
-      const t = bench(seed, { start: B.start });
+      const t = bench(seed, { start: HOUSE });
       t.step({ type: 'debug.wreck', tile: t.at(4, 0) }, { type: 'debug.raid', count: 30 }, { type: 'lever.set', down: true });
       // The watch of the bench complains about every place that stays free for too long.
       t.run(t.seconds(60));
