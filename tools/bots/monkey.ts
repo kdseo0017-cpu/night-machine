@@ -36,6 +36,7 @@ export const PRESSED = [
   'otter.shift',
   'otter.diet',
   'otter.activity',
+  'otter.do',
   'otter.help',
   'crop.mark',
   'crop.clear',
@@ -66,7 +67,8 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   // It comes with its walls: their stone falls from the sky, a load at a time.
   const deck = b.jobs.find((j) => j.layer === 'deck');
   if (deck) {
-    // Fallen walls would take all of it first.
+    // Among so much rubble it would never have its turn: somebody is sent there by hand.
+    if (b.travel.phase === 'anchored' && !b.leverDown && rng.chance(0.03)) out.push({ type: 'otter.do', otter: rng.pick(b.otters).id, tile: deck.tile });
     if (b.rebuild && rng.chance(0.05)) out.push({ type: 'rebuild.set', on: false });
     const short = Object.keys(deck.cost).find((item) => total(b, item) - (deck.got[item] ?? 0) < Math.min(75, (deck.cost[item] ?? 0) - (deck.got[item] ?? 0)));
     if (short && rng.chance(0.02)) out.push({ type: 'debug.goods', item: short, amount: 75 });
@@ -151,6 +153,10 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'otter.shift', otter: someone(), shift: rng.pick(['day', 'night'] as const) }),
     () => ({ type: 'otter.diet', otter: someone(), diet: rng.pick(['normal', 'sparing'] as const) }),
     () => ({ type: 'otter.activity', otter: someone(), activity: rng.pick(['normal', 'overwork', 'cure'] as const) }),
+    () => {
+      const work = [...b.jobs.filter((j) => j.layer !== 'deck').map((j) => j.tile), ...devices.map((o) => o.tile), ...broken.map(Number)];
+      return { type: 'otter.do', otter: rng.pick(b.otters).id, tile: work.length > 0 && rng.chance(0.9) ? rng.pick(work) : tile() };
+    },
     () => ({ type: 'otter.help', otter: rng.pick(b.otters).id, patient: (b.otters.find((o) => o.down) ?? rng.pick(b.otters)).id }),
     () => ({ type: 'crop.mark', tiles: Array.from({ length: rng.int(1, 4) }, tile), def: 'mushroom', more: rng.chance(0.3) }),
     () => ({ type: 'order.undo' }),

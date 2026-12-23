@@ -246,7 +246,7 @@ export class Overlay {
       const x = (bed ? bed.tile % d.width : at.x) + 0.5;
       const y = (bed ? Math.floor(bed.tile / d.width) : at.y) + 0.5;
       const color = OTTER_SCARVES[i % OTTER_SCARVES.length] as string;
-      const selected = controls.selected === o.id;
+      const selected = controls.selected === o.id || controls.asker === o.id;
       if (selected) {
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.5 * px;

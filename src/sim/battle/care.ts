@@ -78,7 +78,7 @@ export function helperOf(g: Board, patient: Otter): Otter | undefined {
   return g.b.otters.find((o) => o.care?.patient === patient.id);
 }
 
-/** The first group that has anybody in it gives the helper; one that starves or drops from tiredness goes only if nobody else can. */
+/** The first group that has anybody in it gives the helper; one that starves, drops from tiredness or has an order goes only if nobody else can. */
 function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null {
   const { b } = g;
   const reached = new Map<Otter, number>();
@@ -101,7 +101,7 @@ function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null
   const free = b.otters.filter(can);
   for (const spent of [false, true]) {
     for (const group of groups) {
-      const mine = free.filter((o) => group(o) && (o.hunger === 0 || o.rest === 0) === spent);
+      const mine = free.filter((o) => group(o) && (o.hunger === 0 || o.rest === 0 || o.errand !== null) === spent);
       if (mine.length > 0) return mine.reduce((p, q) => ((reached.get(q) as number) < (reached.get(p) as number) ? q : p));
     }
   }

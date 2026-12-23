@@ -7,6 +7,7 @@ import { isCalled, recovery } from '../sim/battle/care';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { atHand, kindsIn, lacking, missing, rackAt, rackGroup, rackLack, room, volumeOf } from '../sim/battle/goods';
 import { commandable } from '../sim/battle/commands';
+import { errandProblem } from '../sim/battle/errands';
 import { builders, demolishGives, jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles } from '../sim/battle/placement';
 import { readPower, turretDraw } from '../sim/battle/power';
@@ -172,7 +173,7 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
     const problem = controls.sendProblem(board);
     return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : escape(t('otter.sendTo', { name: t(chosen.name) }));
   }
-  if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b>${planText(session, board, plan, hover)}<span class="dim">${escape(t('plan.cancel'))}</span>`;
+  if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b>${planText(session, board, plan, hover)}${controls.orders(board) ? '' : `<span class="dim">${escape(t('plan.cancel'))}</span>`}`;
   const key = String(hover);
   const mount = map.mount[key];
   const base = map.base[key];
@@ -214,10 +215,12 @@ function planFor(board: Board, tile: number): Job | undefined {
 }
 
 /** What can be done with the thing on a tile: move it, take it down, repair it, or call off what is planned for it. */
-function actions(board: Board, tile: number, movable: boolean): string {
+function actions(board: Board, tile: number, movable: boolean, asker: number): string {
   const plan = planFor(board, tile);
-  if (plan) return cancelProblem(board, plan) ? '' : `<div class="row do">${sender({ type: 'job.cancel', job: plan.id }, escape(t(`cancel.${plan.kind}`)))}</div>`;
-  const buttons: string[] = [];
+  const otter = board.b.otters.find((o) => o.id === asker);
+  const first = otter && errandProblem(board, asker, tile) === null ? sender({ type: 'otter.do', otter: asker, tile }, escape(t('otter.first', { name: t(otter.name) }))) : '';
+  if (plan) return !first && cancelProblem(board, plan) ? '' : `<div class="row do">${first}${cancelProblem(board, plan) ? '' : sender({ type: 'job.cancel', job: plan.id }, escape(t(`cancel.${plan.kind}`)))}</div>`;
+  const buttons: string[] = first ? [first] : [];
   if (movable) buttons.push(`<button data-move="${tile}" title="${escape(t('about.move'))}">${escape(t('tool.move'))}</button>`);
   const target = demolishTarget(board, tile);
   if (typeof target !== 'string') buttons.push(sender({ type: 'demolish.order', tile }, escape(t('tool.demolish')), false, { ask: `gives.${tile}` }));
@@ -255,12 +258,12 @@ export function raidResultHtml(board: Board, raid: number): string {
 }
 
 /** The panel about the thing that was clicked: what it does, how it is doing, what can be set and done. */
-export function panelHtml(session: Session, board: Board, tile: number, movable: boolean): string {
+export function panelHtml(session: Session, board: Board, tile: number, movable: boolean, asker = -1): string {
   const plan = planFor(board, tile);
   // What is to stand here comes before what stands here now.
   const coming = plan && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
   const about = (coming ? `<b class="title">${escape(t(`thing.${plan.def}`))}</b>` : thingHtml(session, board, tile)) + (plan ? planText(session, board, plan, tile, true) : '');
-  return about && about + actions(board, tile, movable);
+  return about && about + actions(board, tile, movable, asker);
 }
 
 function thingHtml(session: Session, board: Board, tile: number): string {

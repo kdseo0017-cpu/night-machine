@@ -292,7 +292,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 1. `[old]` Refused in this order: no such otter → down → off the deck → nobody can stand there → no way.
 2. `[old]` An accepted order ends the job at once; the load goes to the floor.
 3. `[old]` On the way neither hunger nor sleep, care or giving back the gear interrupts. `[tuned]` Neither does urgent fuel.
-4. `[old]` In work clothes the order ends on arrival; the otter then chooses anew. *(Changed 2026-12-22, DECISIONS addendum 10: an otter without combat gear is not moved by a left click; clicking it opens its panel. How single jobs are ordered by hand is still open.)*
+4. `[old]` In work clothes the order ends on arrival; the otter then chooses anew. *(Changed 2026-12-22, DECISIONS addendum 10: an otter without combat gear is not moved by a left click; clicking it opens its panel. How single jobs are ordered by hand: 13.10.)*
 5. `[old]` In combat gear it stays where it was sent. *(Old game: only those called up stayed.)* It stays until the raid ends, the lever goes up, its stance ends or another order comes.
 6. `[tuned]` **An order given before the change of clothes is kept:** the otter changes first and then goes there. If it cannot get gear, it goes unarmed.
    *Changed from the old game: there the order cancelled the change for good and the otter stood at its post without a weapon. That hole was known and never closed.*
@@ -311,19 +311,22 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    | 7 | critical meal: hunger 0, or malnutrition 40 % and hunger below 15 | otters' day 4 |
    | 8 | forced sleep: rest 0, or worn out on overwork | otters' day 4, 6.4 |
    | 9 | warning meal: hunger below 15 | otters' day 4 |
-   | 10 | outer walls, while a raid is on and the lever is up | 7.4 |
+   | 10 | the one job ordered by hand, then outer walls, while a raid is on and the lever is up | 13.10, 7.4 |
    | 11 | giving the gear back | 13.7 |
    | 12 | ordinary meal | otters' day 7 |
    | 13 | ordinary sleep, rest cure | otters' day 5.6, 6.8 |
    | 14 | the table | 1, 2 |
 
-   - Lines 4 to 6 choose one otter for each case; whoever is not chosen goes on down the list. For fuel, carrying and feeding an otter that is itself at hunger 0 or rest 0 is chosen last, so that nobody is brought down while another could go.
+   - Lines 4 to 6 choose one otter for each case; whoever is not chosen goes on down the list. For fuel, carrying and feeding an otter that is itself at hunger 0 or rest 0, or has a job ordered by hand, is chosen last, so that nobody is brought down while another could go.
    - Lines 11 to 14 wait for what 11.4 protects.
    - One exception, from the body document: in the dark, with an empty store and the 15 s running, line 5 comes before line 4 and may take even a helper.
 
    *Changed from the old game: urgent fuel and walls in a raid are new in it. The puller of the lever and the evacuation are gone, because the lever moves at the click and there is no safe zone; with them go four of its known holes, in which two rules took the same person from each other every tick.*
 9. `[tuned]` This list is one table in the code. No rule outside it may take an otter off a job.
    *Changed from the old game: the order was spread over the steps of a tick and had to be pieced together; all its holes sat between two of them.*
+10. `[decided 2026-12-23]` **One job by hand.** With an otter selected, a right click on a device, a plan or a damaged thing lets this otter do that one job first; the window of such a thing has a button for it when it was opened with an otter selected. Then the otter goes back to its own order of work. Ordinary hunger waits, and so do bedtime and the evening; hunger below 15, hunger 0 and rest 0 do not: it sees to that and comes back to the job. Otters that lie down or are called to fight are not concerned.
+    - *[for testing]* A plan is one job until it is off the list, its goods included; a dish is one dish; a machine is one stint of two hours, also after 19:00. ✕ marks do not stand in the way, ✕ set afterwards does. Whoever is at it makes room; the last otter sent there counts. What was damaged and not on order is ordered with it.
+    - *[for testing]* The order is off when the job cannot go on (no goods within reach, the machine stands still, a raid closes the site), when the otter is called to fight, goes down or is put on rest cure. It is refused, with the reason, when that is so from the start.
 
 ## 14. What build 2 changes in build 1
 

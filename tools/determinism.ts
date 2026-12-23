@@ -206,7 +206,7 @@ function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): G
   };
 }
 const QUICK = [quick(battleConfig, { lightDays: 1, darkDays: 1 }), quick(START_CONFIGS.lastDay, { darkDays: 1 })];
-const battleSeeds = Math.max(2, Math.ceil(seeds / 2));
+const battleSeeds = Math.max(2, Math.ceil(seeds * 0.75));
 const battleTicks = Math.round((ticks * 5) / 3);
 const accepted = new Set<string>();
 /** What the runs went through. */

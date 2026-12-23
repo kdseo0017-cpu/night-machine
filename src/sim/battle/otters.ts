@@ -148,6 +148,7 @@ export function putDownLoad(g: Battle, o: Otter): void {
 /** An alarm, the lever, or a word to the crew: this otter drops everything and thinks again. Carrying a patient is finished first. */
 export function interrupt(g: Battle, o: Otter): void {
   const called = isCalled(g, o);
+  if (called) o.errand = null;
   // A change of clothes that has begun is finished, unless the other clothes are wanted now (docs/design/work-goods-building.md, 13.7).
   if (o.outfit === outfitFor(o, g.b.leverDown)) o.swapping = 0;
   if (o.care) {
@@ -272,7 +273,10 @@ function letGo(g: Battle, o: Otter): void {
 /** After two hours at one thing an otter chooses again; what is best for it still, it goes on with. */
 function spend(g: Battle, o: Otter): void {
   o.stint--;
-  if (o.stint <= 0) letGo(g, o);
+  if (o.stint > 0) return;
+  // A stint at a machine is all the player asked for; a plan is worked on until it is done.
+  if (o.errand?.at === 'object' && o.errand.id === o.device) o.errand = null;
+  letGo(g, o);
 }
 
 /** At its place at a device: it brings what is missing, sits down, or leaves when the device stands still. */
@@ -282,7 +286,7 @@ function workDevice(g: Battle, o: Otter): void {
   if (!device || !def) return letGo(g, o);
   const status = readiness(g, device);
   // Work without an end stops with the working day; a dish is finished.
-  if (!def.recipes && !mayWork(g, o)) return letGo(g, o);
+  if (!def.recipes && !o.errand && !mayWork(g, o)) return letGo(g, o);
   if (status === 'noInput' && nextPiece(g, device).why === null) {
     if (!fetchFor(g, o, device)) letGo(g, o);
     return;

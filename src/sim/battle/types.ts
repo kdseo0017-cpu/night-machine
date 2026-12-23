@@ -19,6 +19,12 @@ export interface Place {
   id: number;
 }
 
+/** The one thing the player has told an otter to do first: a plan, or a machine to work at. */
+export interface Errand {
+  at: 'job' | 'object';
+  id: number;
+}
+
 export interface Load {
   item: string;
   amount: number;
@@ -243,6 +249,7 @@ export interface Otter extends Stride {
   memories: Memory[];
   /** Colony ticks of free time it has had since it last worked or slept by the clock. */
   leisure: number;
+  errand: Errand | null;
   /** Calendar tick at which its last meal began, or -1. */
   lastMeal: number;
   shift: Shift;

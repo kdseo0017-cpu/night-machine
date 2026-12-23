@@ -119,6 +119,8 @@ export type GameCommand =
   | { type: 'otter.diet'; otter: number; diet: Diet }
   | { type: 'otter.activity'; otter: number; activity: Activity }
   /** Send an otter to help one that is down: it carries it to a bed, past doors and monsters. Rejects: noOtter, otterDown, notDown, noBed, unreachable. */
+  /** This otter does what is on the tile first: a plan, a repair, a stint at a machine. */
+  | { type: 'otter.do'; otter: number; tile: number }
   | { type: 'otter.help'; otter: number; patient: number }
   /** Mark tiles for a crop, those that can take it. Rejects: unknownDef, and as the first tile when none can: notDeck, occupied, edge. */
   /** `more` = goes on with the stroke of the command before, so undo takes both back together. */

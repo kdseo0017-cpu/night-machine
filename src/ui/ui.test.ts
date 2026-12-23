@@ -32,8 +32,8 @@ describe('texts', () => {
     for (const file of sources('src/sim')) {
       for (const found of readFileSync(file, 'utf8').matchAll(/(?:no|reject)\('([a-zA-Z]+)'\)|reason: '([a-zA-Z]+)'/g)) reasons.add((found[1] ?? found[2]) as string);
     }
-    for (const found of readFileSync('src/sim/battle/placement.ts', 'utf8').matchAll(/(?:return|\?|:|[^=]=) '([a-z][a-zA-Z]+)'/g)) {
-      if (!['mount', 'base', 'object', 'auto', 'ordered'].includes(found[1] as string)) reasons.add(found[1] as string);
+    for (const found of ['placement', 'errands'].map((x) => readFileSync(`src/sim/battle/${x}.ts`, 'utf8')).join().matchAll(/(?:return|\?|:|[^=]=) '([a-z][a-zA-Z]+)'/g)) {
+      if (!['mount', 'base', 'object', 'auto', 'ordered', 'job', 'repair', 'raid'].includes(found[1] as string)) reasons.add(found[1] as string);
     }
     expect(reasons.size).toBeGreaterThan(20);
     const foundation = ['badSize', 'mountAttached', 'alreadyWrecked', 'notWrecked'];
@@ -345,6 +345,45 @@ describe('the mouse', () => {
     const to = free();
     click(...to);
     expect([controls.selected, o!.order, refused]).toEqual([o!.id, tile(...to), []]);
+  });
+
+  it('the other button sends the selected otter to do one thing first, before it calls off a plan or closes anything', () => {
+    const { session, controls, board, click, free, tile, refused } = setup();
+    session.world.state.battle!.otters.forEach((o) => (o.marks.construction = 'never'));
+    const [o] = board.b.otters as [Otter];
+    const to = free();
+    session.send({ type: 'build.place', def: 'materialRack', tile: tile(...to), turned: false });
+    session.frame(1 / 30);
+    const [plan] = board.b.jobs;
+    controls.choose(session, o.id);
+    controls.hover = tile(...to);
+    expect(controls.orders(session.board())).toBe(true);
+    // With nothing to build it from it says so, and the plan stays.
+    for (const key of Object.keys(board.b.stock)) board.b.stock[key] = {};
+    expect(controls.order(session)).toBe(true);
+    session.frame(1 / 30);
+    expect([refused, board.b.jobs.length, o.errand]).toEqual([['noGoods'], 1, null]);
+    session.send({ type: 'debug.goods', item: 'steel', amount: 75 });
+    session.send({ type: 'debug.goods', item: 'stone', amount: 75 });
+    session.frame(1 / 30);
+    expect(controls.order(session)).toBe(true);
+    session.frame(1 / 30);
+    expect([o.errand, controls.selected]).toEqual([{ at: 'job', id: plan!.id }, o.id]);
+    // On a wall that is whole it means nothing, and the click is free for what it has always done.
+    controls.hover = tile(0, 2);
+    expect([controls.order(session), controls.callOff(session)]).toEqual([false, false]);
+    // The window of the plan offers the same to another otter that was selected, and nobody else.
+    const other = board.b.otters[1]!;
+    controls.choose(session, other.id);
+    const name = t('otter.first', { name: t(other.name) });
+    const html = (): string => panelHtml(session, session.board(), controls.inspected, false, controls.asker);
+    click(...to);
+    expect(controls.asker).toBe(other.id);
+    expect(html()).toContain(name);
+    controls.closePanel();
+    click(...to);
+    expect(controls.asker).toBe(-1);
+    expect(html()).not.toContain('otter.do');
   });
 
   it('the panel of a thing offers to move it and take it down; the next click is its new place', () => {

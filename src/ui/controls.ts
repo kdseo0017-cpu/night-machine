@@ -5,6 +5,7 @@
 import type { Board } from '../sim/battle/battle';
 import { commandable, maySend } from '../sim/battle/commands';
 import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
+import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
 import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem } from '../sim/battle/placement';
@@ -48,6 +49,8 @@ export class Controls {
   selected = -1;
   /** Tile of the thing whose panel is open, or -1. A turret or a firing step also shows its field of fire. */
   inspected = -1;
+  /** The otter that was selected when the panel was opened, or -1: the panel offers to send it there. */
+  asker = -1;
   /** Has something been placed since the button went down? */
   private stroke = false;
   /** Where the stroke under way has put something last, or -1. */
@@ -103,6 +106,7 @@ export class Controls {
   }
 
   closePanel(): void {
+    this.asker = -1;
     this.inspected = -1;
     this.floor = false;
     this.product = '';
@@ -125,6 +129,7 @@ export class Controls {
     if (!board.b.raid) this.raid = false;
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
+    if (this.inspected < 0) this.asker = -1;
     // The panel of a thing closes with the thing; bare floor has the panel of its room.
     if (this.inspected >= 0 && !(this.floor ? tellsOfRoom(board, this.inspected) : occupied(board, this.inspected))) {
       this.inspected = -1;
@@ -389,14 +394,36 @@ export class Controls {
     // Another click on the same place goes one further down, and from the floor back to the top.
     const now = pile.findIndex((p) => this.picked(board, p));
     const next = now === 0 && pile.length === 1 ? undefined : pile[(now + 1) % pile.length];
+    // From one thing to the next it stays the same otter that is meant.
+    const asker = this.selected >= 0 ? this.selected : this.asker;
     this.close();
     if (!next) return;
     if (next.kind === 'otter') this.selected = next.id;
     else {
       this.inspected = hover;
       this.floor = next.kind === 'floor';
+      this.asker = asker;
     }
     this.clicked();
+  }
+
+  /** Would the other mouse button send the selected otter to do what is under the mouse? */
+  orders(board: Board): boolean {
+    const otter = board.b.otters.find((o) => o.id === this.selected);
+    return otter !== undefined && this.hover >= 0 && takesErrand(board, otter, this.hover);
+  }
+
+  /** The other mouse button with an otter selected: it does this one thing first. False when that can mean nothing here. */
+  order(session: Session): boolean {
+    const board = session.board();
+    if (!this.orders(board)) return false;
+    const problem = errandProblem(board, this.selected, this.hover);
+    if (problem) this.refuse(problem);
+    else {
+      session.send({ type: 'otter.do', otter: this.selected, tile: this.hover });
+      this.clicked();
+    }
+    return true;
   }
 
   /** The other mouse button on a plan calls it off, unless a click would send an otter there. False when there was none. */

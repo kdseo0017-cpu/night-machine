@@ -53,7 +53,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     }
     const inPlace = m.role === 'strike' || m.role === 'stepUp' || m.role === 'push' || m.role === 'toCrowd';
     if (inPlace !== (m.place !== '')) out.push(`monster ${m.id} is ${m.role} with place '${m.place}'`);
-    if (m.role === 'otter' && b.otters.find((o) => o.id === m.target)?.down !== false) out.push(`monster ${m.id} strikes an otter that is down`);
+    if (m.role === 'otter' && !world.over && b.otters.find((o) => o.id === m.target)?.down !== false) out.push(`monster ${m.id} strikes an otter that is down`);
   }
 
   // Strike places: one striker, facing an intact wall straight on, with a crowd that fits behind it.
@@ -141,6 +141,12 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (o.down && (o.asleep || o.haul || o.carry || o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.meal || o.care || o.order >= 0)) out.push(`otter ${o.id} is down and busy`);
     if (o.job >= 0 && !b.jobs.some((j) => j.id === o.job && j.otter === o.id)) out.push(`otter ${o.id} works on nothing`);
     if (o.job >= 0 && o.outfit !== 'work') out.push(`otter ${o.id} works in combat gear`);
+    if (o.errand) {
+      const { at, id } = o.errand;
+      if (!(at === 'job' ? b.jobs : b.objects).some((x) => x.id === id)) out.push(`otter ${o.id} is to do ${at} ${id}, which is gone`);
+      if (b.otters.some((x) => x !== o && x.errand?.at === at && x.errand.id === id)) out.push(`two otters are to do ${at} ${id}`);
+      if (o.down || o.armed || b.leverDown || o.activity === 'cure') out.push(`otter ${o.id} is to do ${at} ${id} and cannot`);
+    }
     if (o.device >= 0 && (b.leverDown || o.outfit !== 'work')) out.push(`otter ${o.id} digs in combat gear`);
     // One that was released and is sent for urgent fuel takes its gear off first, where it stands.
     if (o.haul && (b.leverDown || (o.outfit !== 'work' && !(o.haul.item === cfg.fuel.item && o.swapping > 0)))) out.push(`otter ${o.id} carries goods in combat gear`);
@@ -250,11 +256,14 @@ function rackVolumes(b: BattleState, cfg: BattleConfig): Map<TileIndex, number> 
   return new Map(b.objects.map((o) => [o.tile, cfg.objects[o.def]?.rackVolume ?? 0]));
 }
 
-/** What lies on each tile, and what is promised to it. */
-function tileLoads(b: BattleState, cfg: BattleConfig): Record<string, number> {
-  const out: Record<string, number> = {};
+type Loads = Record<string, Record<string, number>>;
+
+/** The volume of each item that lies on a tile or is promised to it. */
+function tileLoads(b: BattleState, cfg: BattleConfig): Loads {
+  const out: Loads = {};
   const add = (tile: string, item: string, n: number): void => {
-    out[tile] = (out[tile] ?? 0) + n * (cfg.items[item]?.volume ?? 0);
+    const there = (out[tile] ??= {});
+    there[item] = (there[item] ?? 0) + n * (cfg.items[item]?.volume ?? 0);
   };
   for (const key of Object.keys(b.stock)) for (const item of Object.keys(b.stock[key] ?? {})) add(key, item, b.stock[key]?.[item] ?? 0);
   for (const o of b.otters) if (o.haul?.to.at === 'tile') add(String(o.haul.to.id), o.haul.item, o.haul.amount);
@@ -262,15 +271,18 @@ function tileLoads(b: BattleState, cfg: BattleConfig): Record<string, number> {
 }
 
 /** Goods never vanish, so the floor may take more than fits: but only once every other tile is full. */
-function checkHeaps(before: Record<string, number>, planned: readonly TileIndex[], world: World, config: GameConfig): string[] {
+function checkHeaps(before: Loads, planned: readonly TileIndex[], world: World, config: GameConfig): string[] {
   const b = world.state.battle as BattleState;
   const cfg = config.battle;
   const now = tileLoads(b, cfg);
+  const sum = (load: Record<string, number> = {}): number => Object.values(load).reduce((n, x) => n + x, 0);
+  // What somebody carried away in this very tick was still in the way when the goods came down.
+  const fullest = (key: string): number => sum(Object.fromEntries([...Object.entries(before[key] ?? {}), ...Object.entries(now[key] ?? {})].map(([item]) => [item, Math.max(before[key]?.[item] ?? 0, now[key]?.[item] ?? 0)])));
   const racks = rackVolumes(b, cfg);
   const most = (key: string): number => racks.get(Number(key)) || cfg.goods.floorVolume;
   const out: string[] = [];
   for (const key of Object.keys(now)) {
-    if ((now[key] as number) <= most(key) || (now[key] as number) <= (before[key] ?? 0)) continue;
+    if (sum(now[key]) <= most(key) || sum(now[key]) <= sum(before[key])) continue;
     const { width, base } = world.state.map;
     const roomFor = (item: string): boolean => {
       for (const m of [b.deck, ...b.joined]) {
@@ -281,13 +293,12 @@ function checkHeaps(before: Record<string, number>, planned: readonly TileIndex[
           const rack = b.objects.find((o) => o.tile === t && (racks.get(t) ?? 0) > 0);
           const covered = b.objects.some((o) => o !== rack && footprint(objectDef(cfg, o), o.tile, o.turned, width).includes(t));
           if (base[String(t)] || covered || b.jobs.some((j) => j.tile === t || j.layer === 'object') || (rack && !rack.accepts.includes(item))) continue;
-          // Nor does room count that somebody made in this tick by carrying things away.
-          if (Math.max(now[String(t)] ?? 0, before[String(t)] ?? 0) + (cfg.items[item]?.volume ?? 0) <= most(String(t))) return true;
+          if (fullest(String(t)) + (cfg.items[item]?.volume ?? 0) <= most(String(t))) return true;
         }
       }
       return false;
     };
-    if (Object.keys(b.stock[key] ?? {}).every(roomFor)) out.push(`tile ${key} holds or expects ${now[key]} of ${most(key)} while there is room elsewhere`);
+    if (Object.keys(b.stock[key] ?? {}).every(roomFor)) out.push(`tile ${key} holds or expects ${sum(now[key])} of ${most(key)} while there is room elsewhere`);
   }
   return out;
 }
@@ -368,7 +379,7 @@ export interface BattleMark {
   phase: BattleState['travel']['phase'];
   colonyTick: number;
   records: number;
-  loads: Record<string, number>;
+  loads: Loads;
   /** Tiles that plans are for. */
   /** Where those lie that are down. */
   lying: Record<string, { x: number; y: number }>;
@@ -489,6 +500,8 @@ export const HOLE_SECONDS = 2;
  */
 export class StuckWatch {
   private readonly since = new Map<number, { tick: number; mark: string }>();
+  /** What each otter was told to do first, as of the last tick. */
+  private errands = new Map<number, string>();
   /** What an otter was after last, when it dropped what, and when it took something up again too soon. */
   private readonly habits = new Map<number, { doing: string; dropped: Map<string, number>; again: number[]; starts: number[] }>();
   /** What an otter began in the last hour and gave up again with nothing done, oldest first. */
@@ -576,6 +589,7 @@ export class StuckWatch {
       if (!last || last.mark !== mark || !busy) this.since.set(o.id, { tick: world.clock.colonyTick, mark });
       else if (world.clock.colonyTick - last.tick > this.limit * this.config.tickRate) out.push(`otter ${o.id} is stuck: ${mark}`);
     }
+    this.ordered(b);
     if (!b.leverDown) for (const o of b.otters) out.push(...this.flutter(o, world.clock.tick, b), ...this.toAndFro(o, world));
     out.push(...this.flicker(world), ...this.seats(world), ...this.leftLying(world));
     out.push(...this.openGaps(world));
@@ -617,6 +631,18 @@ export class StuckWatch {
       if (seconds > day.flutter.upHours * time.hourSeconds) out.push(`otter ${o.id} has been down for more than ${day.flutter.upHours} hours`);
     }
     return out;
+  }
+
+  /** An order by hand makes a new beginning for the one that gets it, and for the one that has to make room for it. */
+  private ordered(b: BattleState): void {
+    const all = new Map(b.otters.map((o) => [o.id, o.errand ? `${o.errand.at === 'job' ? 'job' : 'device'} ${o.errand.id}` : '']));
+    for (const o of b.otters) {
+      const doing = this.habits.get(o.id)?.doing;
+      const moved = [...all].some(([id, what]) => id !== o.id && what !== '' && what === doing);
+      if (!moved && all.get(o.id) === (this.errands.get(o.id) ?? '')) continue;
+      for (const kept of [this.habits, this.vain, this.seated]) kept.delete(o.id);
+    }
+    this.errands = all;
   }
 
   /** The same two things begun in turn, again and again within an hour, and neither of them ever done (docs/design/raids-screen.md, 2.6.3). */

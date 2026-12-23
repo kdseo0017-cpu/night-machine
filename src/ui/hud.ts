@@ -405,7 +405,7 @@ export class Hud {
     else if (!watching && this.controls.product) html = productHtml(board, this.controls.product);
     else if (!watching && otter) html = otterHtml(session, board, otter);
     else if (!watching && inspected >= 0 && this.controls.floor) html = roomHtml(board, inspected) || panelHtml(session, board, inspected, false);
-    else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null);
+    else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null, this.controls.asker);
     show(info, html !== '');
     if (html !== '') fill(info, `<button class="close" data-close="info">✕</button>${html}`);
 

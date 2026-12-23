@@ -53,6 +53,7 @@ export function recheckHauls(g: Battle): void {
 function removeJob(g: Battle, j: Job): void {
   const o = g.b.otters.find((x) => x.id === j.otter);
   if (o) leaveWork(g, o);
+  for (const x of g.b.otters) if (x.errand?.at === 'job' && x.errand.id === j.id) x.errand = null;
   g.b.jobs.splice(g.b.jobs.indexOf(j), 1);
   recheckHauls(g);
 }
@@ -293,7 +294,7 @@ function lies(g: Board, j: Job): 'open' | 'inside' {
 }
 
 /** What keeps everybody from a job at this time, goods aside. */
-function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | null {
+export function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | null {
   const { b, map } = g;
   // Turrets move between raids only [director].
   if (b.raid && (j.layer === 'deck' || lies(g, j) === 'open' || replaces(g, j) || (j.layer === 'mount' && j.kind === 'move'))) return 'raid';
@@ -504,7 +505,10 @@ function changeObjects(g: Battle, j: Job): void {
   } else {
     const gone = b.objects.find((o) => o.tile === j.tile);
     b.objects = b.objects.filter((o) => o !== gone);
-    for (const o of b.otters) if (gone && o.bed === gone.id) wake(g, o, true);
+    for (const o of b.otters) {
+      if (gone && o.bed === gone.id) wake(g, o, true);
+      if (gone && o.errand?.at === 'object' && o.errand.id === gone.id) o.errand = null;
+    }
   }
   b.objectsRev++;
 }

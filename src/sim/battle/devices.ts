@@ -284,6 +284,8 @@ function finishPiece(g: Battle, o: DeckObject, device: DeviceDef, worker: Otter 
     // The dish falls at the cook's feet, and the cook chooses again.
     putDown(g, at(g, worker), { [o.makes]: 1 });
     leaveWork(g, worker);
+    // One dish is all the player asked for.
+    if (worker.errand?.at === 'object' && worker.errand.id === o.id) worker.errand = null;
     worker.lookAt = g.tick;
   } else change(o.holds, o.makes, 1);
 }

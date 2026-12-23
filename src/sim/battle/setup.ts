@@ -135,6 +135,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
       wornOut: false,
       memories: [],
       leisure: 0,
+      errand: null,
       lastMeal: -1,
       shift: 'day',
       diet: 'normal',

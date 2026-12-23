@@ -149,6 +149,7 @@ export function goDown(g: Battle, o: Otter): void {
   const cause = o.malnutrition >= 1 ? 'starved' : o.hp <= 0 ? 'hurt' : 'collapsed';
   leaveWork(g, o);
   putDownLoad(g, o);
+  o.errand = null;
   if (o.care) endCare(g, o);
   if (!o.asleep) o.bed = -1;
   else if (o.bed < 0) remember(g, o, g.cfg.day.sleep.floor);
@@ -218,7 +219,7 @@ function tell(g: Battle, o: Otter, about: 'mood' | 'overwork' | 'hungry' | 'tire
 /** Is it up and at leisure: nothing to do but eat? */
 function rests(g: Battle, o: Otter): boolean {
   if (o.down || o.asleep || o.activity === 'cure' || o.outfit !== 'work' || o.armed || g.b.raid || onVigil(g.config, g.b, g.ctx.world.clock)) return false;
-  return o.job < 0 && o.device < 0 && o.plot < 0 && !o.haul && !o.carry && !o.care;
+  return o.job < 0 && o.device < 0 && o.plot < 0 && !o.haul && !o.carry && !o.care && !o.errand;
 }
 
 /** One tick of the colony clock for every gauge. Every check uses the values from the start of the tick. */

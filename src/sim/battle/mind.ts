@@ -6,7 +6,7 @@
  *   2 called to fight           7 critical meal                 12 ordinary meal
  *   3 an order of the player    8 forced sleep                  13 ordinary sleep, rest cure
  *   5 urgent fuel               9 warning meal                  14 the table (./work.ts)
- *                              10 outer walls in a raid
+ *                              10 an order by hand, then outer walls in a raid
  *
  * Fuel and care choose one otter for each case; whoever is not chosen goes on down the list.
  */
@@ -24,7 +24,7 @@ import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
 import { jobTiles, otterFloor } from './placement';
 import type { Otter } from './types';
 import { claimed, closingTiles, nearest, offLimits } from './ways';
-import { findFuelTrip, findHoleWork, findWallWork, findWork, stow, takeTrip } from './work';
+import { findErrand, findFuelTrip, findHoleWork, findWallWork, findWork, stow, takeTrip } from './work';
 
 /** Ordinary sleep is off and all work goes on. */
 export function keepsAwake(g: Battle): boolean {
@@ -87,6 +87,27 @@ const criticalMeal = (g: Battle, o: Otter): boolean => {
 const forcedSleep = (g: Battle, o: Otter): boolean => (o.wornOut || (o.rest === 0 && o.activity !== 'overwork')) && toBed(g, o, true);
 
 const warningMeal = (g: Battle, o: Otter): boolean => o.hunger < g.cfg.day.hunger.low && toTable(g, o);
+
+/** What the player has told it to do first [director 2026-12-23]. Ordinary hunger, sleep and free time wait for it. */
+const errand = (g: Battle, o: Otter): boolean => {
+  const to = o.errand;
+  if (!to || o.outfit !== 'work') return false;
+  const coming = (x: Otter): boolean => to.at === 'job' && x.haul?.to.at === 'job' && x.haul.to.id === to.id;
+  if (coming(o) || (to.at === 'job' ? o.job : o.device) === to.id) return true;
+  const take = findErrand(g, o, to);
+  if (take) {
+    drop(g, o);
+    take();
+    return true;
+  }
+  // Somebody else is on the way with the last of what it needs.
+  if (g.b.otters.some(coming)) {
+    if (hasWork(o)) drop(g, o);
+    return true;
+  }
+  o.errand = null;
+  return false;
+};
 
 const outerWalls = (g: Battle, o: Otter): boolean => {
   if (!g.b.raid || g.b.leverDown || o.outfit !== 'work' || o.activity === 'cure' || o.marks.construction === 'never') return false;
@@ -181,6 +202,7 @@ const LINES: readonly Line[] = [
   { id: 'criticalMeal', waits: false, take: criticalMeal },
   { id: 'forcedSleep', waits: false, take: forcedSleep },
   { id: 'warningMeal', waits: false, take: warningMeal },
+  { id: 'errand', waits: false, take: errand },
   { id: 'outerWalls', waits: false, take: outerWalls },
   { id: 'gearBack', waits: true, take: gearBack },
   { id: 'ordinaryMeal', waits: true, take: ordinaryMeal },
@@ -277,7 +299,7 @@ export function assignFuel(g: Battle): void {
   const eats = (o: Otter): boolean => o.meal !== null && o.meal.left > 0;
   const tied = (o: Otter): boolean => o.carry !== null || eats(o) || isProtected(g, o);
   const never = (o: Otter): boolean => o.marks.hauling === 'never';
-  const spent = (o: Otter): boolean => o.hunger === 0 || o.rest === 0;
+  const spent = (o: Otter): boolean => o.hunger === 0 || o.rest === 0 || o.errand !== null;
   /** Sends the one with the shortest way to fuel. True when the group has anybody who can go, now or in a moment. */
   const send = (group: readonly Otter[]): boolean => {
     let best: { o: Otter; trip: NonNullable<ReturnType<typeof findFuelTrip>> } | null = null;

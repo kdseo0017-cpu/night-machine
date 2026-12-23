@@ -13,7 +13,7 @@ import { amountOf, atHand, available, freshAt, goodsAt, kindsIn, missing, rackAt
 import { jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
-import type { DeckObject, Haul, Job, Load, Otter, Pick, Place } from './types';
+import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
 import { FAR, approach, claimed, closest, closingTiles, offLimits, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
 // ------------------------------------------------------------------------------------------------
@@ -106,7 +106,7 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): T
 }
 
 /** Can the next piece be made with what lies in the device and what can be reached? */
-function fedWithin(g: Board, reach: Reach, device: DeckObject, makes: string): boolean {
+export function fedWithin(g: Board, reach: Reach, device: DeckObject, makes: string): boolean {
   const def = objectDef(g.cfg, device).device;
   const input = def && inputOf(def, makes);
   return !input || amountOf(device.holds, input.item) >= input.per || inputTrip(g, reach, device, makes) !== null;
@@ -251,12 +251,19 @@ function lookFrom(g: Battle, o: Otter): Look {
   return { g, o, mark: 'normal', reach: reachOf(g, o), stand: (t) => !others.has(t) && !closing.has(t) && !g.map.base[String(t)] && !offLimits(g, t) };
 }
 
-function begin(g: Battle, o: Otter): void {
+export function beginStint(g: Battle, o: Otter): void {
   o.stint = ticks(g.config, g.cfg.otter.stintHours * g.cfg.time.hourSeconds);
 }
 
+/** Somebody else takes its place: it puts down what it carries and looks for other work. */
+function release(g: Battle, o: Otter): void {
+  leaveWork(g, o);
+  putDownLoad(g, o);
+  o.lookAt = g.tick;
+}
+
 /** Building, repairing, taking down, moving, and the goods for it: repairs first, then what can be finished, then the nearest. */
-function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = () => true): Take | null {
+function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = () => true, ordered = false): Take | null {
   let best: { score: number[]; take: Take } | null = null;
   const offer = (score: number[], take: Take): void => {
     if (!best || before(score, best.score)) best = { score, take };
@@ -273,12 +280,14 @@ function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = 
       if (trip) offer([rank, short, site.cost, j.tile, j.id], () => takeTrip(o, trip));
       continue;
     }
-    if (j.otter >= 0 || !workable(g, j)) continue;
+    const other = g.b.otters.find((x) => x.id === j.otter);
+    if ((other && !ordered) || !workable(g, j)) continue;
     const tiles = siteTiles(g, j);
-    const spot = approach(g, reach, tiles, (t) => stand(t) && (j.layer === 'deck' || !tiles.includes(t)));
+    const spot = approach(g, reach, tiles, (t) => (stand(t) || other?.post === t) && (j.layer === 'deck' || !tiles.includes(t)));
     if (!spot) continue;
     offer([rank, 0, spot.cost, j.tile, j.id], () => {
-      begin(g, o);
+      beginStint(g, o);
+      if (other) release(g, other);
       j.otter = o.id;
       o.job = j.id;
       o.post = spot.tile;
@@ -309,14 +318,15 @@ function growing({ g, o, reach, stand }: Look): Take | null {
 }
 
 /** The place at a device of a column: a free one first, then one held by an otter that only helps out there. */
-function atDevice(column: Column): (look: Look) => Take | null {
+function atDevice(column: Column, only?: number): (look: Look) => Take | null {
   return ({ g, o, mark, reach, stand }) => {
     let best: { score: number[]; device: DeckObject; tile: TileIndex; sitter: Otter | undefined } | null = null;
     for (const device of g.b.objects) {
       const def = objectDef(g.cfg, device).device;
+      if (only !== undefined && device.id !== only) continue;
       if (!def?.crewed || def.column !== column || offLimits(g, device.tile) || !placeOffered(g, device)) continue;
       const sitter = crewOf(g, device);
-      if (sitter && !givesWay(g, sitter, mark, device)) continue;
+      if (sitter && only === undefined && !givesWay(g, sitter, mark, device)) continue;
       const sides = sidesOf(g, placeTiles(g, { at: 'object', id: device.id }));
       const spot = closest(reach, sides, (t) => stand(t) || (sitter?.post === t && !closingTiles(g).has(t)));
       if (!spot) continue;
@@ -329,13 +339,9 @@ function atDevice(column: Column): (look: Look) => Take | null {
     return () => {
       // The dish that somebody has set out to make stays the same.
       const next = nextPiece(g, device);
-      if (sitter) {
-        leaveWork(g, sitter);
-        putDownLoad(g, sitter);
-        sitter.lookAt = g.tick;
-      }
+      if (sitter) release(g, sitter);
       if (objectDef(g.cfg, device).device?.recipes) device.makes = next.item;
-      begin(g, o);
+      beginStint(g, o);
       o.device = device.id;
       o.post = tile;
       // What it needs is promised to it now, and it goes for it first (docs/design/power-research-craft-skills.md, 1.8).
@@ -346,6 +352,7 @@ function atDevice(column: Column): (look: Look) => Take | null {
 
 /** One that only helps out makes room for one that has the work marked higher, but finishes a dish that is half done. */
 function givesWay(g: Board, sitter: Otter, mark: Mark, device: DeckObject): boolean {
+  if (sitter.errand) return false;
   const def = objectDef(g.cfg, device).device;
   if (!def || def.column === '' || sitter.marks[def.column] !== 'helping' || mark === 'helping') return false;
   return !def.keepsHalf || device.progress * 2 < pieceTicks(g, def, device.makes) * 1000;
@@ -392,6 +399,15 @@ export function findWork(g: Battle, o: Otter): boolean {
     }
   }
   return false;
+}
+
+/** What the player has told this otter to do, or null when it cannot go on with it now. Whoever is at it makes room. */
+export function findErrand(g: Battle, o: Otter, to: Errand): Take | null {
+  const look = lookFrom(g, o);
+  if (to.at === 'job') return construction(look, (j) => j.id === to.id, true);
+  const device = g.d.objects.get(to.id);
+  const column = device && objectDef(g.cfg, device).device?.column;
+  return column ? atDevice(column, to.id)(look) : null;
 }
 
 /** An outer wall or door that has fallen, which cannot wait for the morning. */

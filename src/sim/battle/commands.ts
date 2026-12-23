@@ -5,6 +5,7 @@ import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
+import { orderErrand } from './errands';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
 import { interrupt, outfitFor, putDownLoad } from './otters';
@@ -46,6 +47,7 @@ type BattleCommand = Extract<
   | 'otter.shift'
   | 'otter.diet'
   | 'otter.activity'
+  | 'otter.do'
   | 'otter.help'
   | 'crop.mark'
   | 'crop.clear'
@@ -216,6 +218,7 @@ function markOtter(g: Battle, id: number, column: Column, mark: Mark): CommandRe
   o.marks[column] = mark;
   // Never means now, even with goods in its paws. Fuel and care are above the table.
   if (mark === 'never' && column !== 'care' && columnOf(g, o) === column && !fuelTrip(g, o)) {
+    o.errand = null;
     leaveWork(g, o);
     putDownLoad(g, o);
     o.lookAt = g.tick;
@@ -252,6 +255,7 @@ function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
       o.wornOut = false;
       if (o.rest > 0) o.forced = false;
     }
+    if (activity === 'cure') o.errand = null;
     if (cure && !o.down) {
       if (o.bed >= 0 && !o.care) o.bed = -1;
       // Rest cure takes it off its work, but it brings a load to its place first.
@@ -349,6 +353,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     !isInt(cmd.otter) || !SHIFTS.includes(cmd.shift) ? BAD : inBattle(ctx, (g) => setFor(g, cmd.otter, (o) => (o.shift = cmd.shift))),
   'otter.diet': (ctx, cmd) => (!isInt(cmd.otter) || !DIETS.includes(cmd.diet) ? BAD : inBattle(ctx, (g) => setFor(g, cmd.otter, (o) => (o.diet = cmd.diet)))),
   'otter.activity': (ctx, cmd) => (!isInt(cmd.otter) || !ACTIVITIES.includes(cmd.activity) ? BAD : inBattle(ctx, (g) => setActivity(g, cmd.otter, cmd.activity))),
+  'otter.do': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, (g) => orderErrand(g, cmd.otter, cmd.tile))),
   'otter.help': (ctx, cmd) =>
     !isInt(cmd.otter) || !isInt(cmd.patient)
       ? BAD

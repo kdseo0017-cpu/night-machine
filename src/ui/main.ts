@@ -531,7 +531,7 @@ canvas.addEventListener('pointerup', (e) => {
     if (press.dragging) controls.reset();
     return;
   }
-  if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && controls.callOff(session));
+  if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
   if (session.playback || press.pan || press.painting) return;
   if (press.dragging) {
     controls.use(session, at.x, at.y);

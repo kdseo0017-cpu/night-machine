@@ -1,0 +1,94 @@
+/**
+ * An order by hand [director 2026-12-23]: one otter does one thing first, then goes back to its own order of work
+ * (docs/design/work-goods-building.md, 13.10). Here is what can be ordered; ./mind.ts sees to it that it is done.
+ */
+import { inBounds } from '../map/tiles';
+import type { CommandResult } from '../../core/types';
+import type { TileIndex } from '../map/types';
+import type { Battle, Board } from './battle';
+import { isCalled } from './care';
+import { objectDef } from './derive';
+import { nextPiece, placeOffered } from './devices';
+import { atHand, lacking, leaveMeal, objectAt } from './goods';
+import { jobShut, needsRepair, orderRepair, wreckPrice } from './jobs';
+import { jobTiles, siteTiles } from './placement';
+import type { Errand, Job, Otter } from './types';
+import { FAR, approach, reachOf, sidesOf, placeTiles } from './ways';
+import { beginStint, fedWithin } from './work';
+
+/** What an otter could be sent to on a tile: a plan, something damaged that nobody is to repair yet, a machine to work at. */
+type Target = Errand | { at: 'repair' };
+
+function errandAt(g: Board, tile: TileIndex): Target | null {
+  if (!inBounds(g.map, tile)) return null;
+  // Of two repairs the wall comes first: the turret waits for it.
+  const turn = (j: Job): number => (j.kind === 'repair' && j.layer === 'mount' ? 1 : 0);
+  const [job] = g.b.jobs.filter((j) => jobTiles(g, j).includes(tile)).sort((p, q) => turn(p) - turn(q));
+  if (job) return { at: 'job', id: job.id };
+  if (needsRepair(g, tile)) return { at: 'repair' };
+  const object = objectAt(g, tile);
+  const device = object && objectDef(g.cfg, object).device;
+  return object && device?.crewed && device.column !== '' ? { at: 'object', id: object.id } : null;
+}
+
+/** Is there anything on this tile that an otter could be sent to, and is this one there to be sent? */
+export function takesErrand(g: Board, o: Otter, tile: TileIndex): boolean {
+  return !resting(o) && !o.down && !isCalled(g, o) && errandAt(g, tile) !== null;
+}
+
+function resting(o: Otter): boolean {
+  return o.asleep || o.activity === 'cure';
+}
+
+export const sameErrand = (p: Errand | null, q: Errand | null): boolean => p !== null && q !== null && p.at === q.at && p.id === q.id;
+
+/** Why this otter cannot be sent to do what is on the tile, or null. The screen asks the same before it offers it. */
+export function errandProblem(g: Board, id: number, tile: TileIndex): string | null {
+  const o = g.b.otters.find((x) => x.id === id);
+  if (!o) return 'noOtter';
+  if (o.down) return 'otterDown';
+  if (isCalled(g, o)) return 'otterCalled';
+  if (resting(o)) return 'otterRests';
+  const target = errandAt(g, tile);
+  if (!target) return 'empty';
+  const reach = reachOf(g, o);
+  const anywhere = (): boolean => true;
+  if (target.at === 'object') {
+    const device = g.d.objects.get(target.id);
+    if (!device) return 'empty';
+    if (sameErrand(o.errand, target)) return 'unchanged';
+    if (!placeOffered(g, device)) return 'standsStill';
+    if (!sidesOf(g, placeTiles(g, target)).some((t) => reach.of(t) < FAR)) return 'unreachable';
+    return fedWithin(g, reach, device, nextPiece(g, device).item) ? null : 'noGoods';
+  }
+  const job = target.at === 'job' ? g.b.jobs.find((j) => j.id === target.id) : undefined;
+  if (target.at === 'job' && sameErrand(o.errand, target)) return 'unchanged';
+  const shut = job && jobShut(g, job);
+  if (shut) return shut === 'raid' ? 'raidActive' : shut;
+  if (!approach(g, reach, job ? siteTiles(g, job) : [tile], anywhere)) return 'unreachable';
+  if (job) return lacking(g, job).length > 0 ? 'noGoods' : null;
+  const wreck = [g.map.base, g.map.mount].map((layer) => layer[String(tile)]).find((x) => x?.wrecked);
+  const price = wreck ? wreckPrice(g, wreck.def) : {};
+  return Object.keys(price).some((item) => atHand(g, item) < (price[item] ?? 0)) ? 'noGoods' : null;
+}
+
+export function orderErrand(g: Battle, id: number, tile: TileIndex): CommandResult {
+  const reason = errandProblem(g, id, tile);
+  const o = g.b.otters.find((x) => x.id === id);
+  if (reason || !o) return { ok: false, reason: reason ?? 'noOtter' };
+  // What is damaged is on order with this, also when the player had called it off.
+  if (errandAt(g, tile)?.at === 'repair') orderRepair(g, tile);
+  const target = errandAt(g, tile);
+  if (!target || target.at === 'repair') return { ok: false, reason: 'empty' };
+  // Whoever was sent there before does its own work again.
+  for (const x of g.b.otters) if (sameErrand(x.errand, target)) x.errand = null;
+  o.errand = target;
+  if (target.at === 'object' && o.device === target.id) beginStint(g, o);
+  // It turns back on its way to an ordinary meal. One that has begun is finished, like fuel for the generator and care.
+  if (o.meal && !o.care && o.meal.left === 0 && o.hunger >= g.cfg.day.hunger.low) {
+    leaveMeal(g, o);
+    o.post = -1;
+  }
+  o.lookAt = g.tick;
+  return { ok: true };
+}
