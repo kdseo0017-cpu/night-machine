@@ -536,8 +536,8 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   const after = markBattle(b, world, config);
   const out = checkHeaps(before.loads, before.planned, before.picked, world, config);
   out.push(...checkWays(before.walling, world, config));
-  // What is dug out is counted. Nobody else gets anything into its paws at a rock or vein.
-  const diggers = b.otters.filter((o) => before.digging[String(o.id)]);
+  // What is dug out is counted. One that was called to a trip in this tick may have taken something up elsewhere.
+  const diggers = b.otters.filter((o) => before.digging[String(o.id)] && !o.haul);
   if (diggers.every((o) => o.carry || !Object.keys(before.digging[String(o.id)] ?? {}).length)) {
     const got: Goods = {};
     for (const o of diggers) if (o.carry) got[o.carry.item] = (got[o.carry.item] ?? 0) + o.carry.amount - (before.digging[String(o.id)]?.[o.carry.item] ?? 0);
