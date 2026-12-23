@@ -481,6 +481,8 @@ export class StuckWatch {
   private readonly habits = new Map<number, { doing: string; dropped: Map<string, number>; again: number[]; starts: number[] }>();
   /** What an otter began in the last hour and gave up again with nothing done, oldest first. */
   private readonly vain = new Map<number, { what: string; tick: number; from: string; done: boolean; list: { what: string; tick: number }[] }>();
+  /** Free places of crowds with a pusher right behind them, by place and tile: since when. */
+  private readonly gaps = new Map<string, number>();
   /** Seconds an otter has been down although somebody could help it. */
   private readonly helpless = new Map<number, number>();
   private colony = -1;
@@ -493,6 +495,40 @@ export class StuckWatch {
     private readonly config: GameConfig,
     private readonly limit = 60,
   ) {}
+
+  /** A crowd closes up: nobody pushes for long with a free place of its crowd right in front of it. */
+  private openGaps(world: World): string[] {
+    const b = world.state.battle;
+    if (!b) return [];
+    const { meta, state: { map } } = world;
+    const cfg = this.config.battle;
+    const { width } = map;
+    const taken = new Set(b.monsters.flatMap((m) => (m.role === 'toCrowd' ? [m.crowdTile] : m.role === 'walk' || m.role === 'stepUp' ? [] : [m.y * width + m.x])));
+    const blocked = (t: TileIndex): boolean => {
+      const base = map.base[String(t)];
+      if (base && !base.wrecked && !base.door?.open) return true;
+      if (b.objects.some((o) => objectDef(cfg, o).blocksMove && footprint(objectDef(cfg, o), o.tile, o.turned, width).includes(t))) return true;
+      return b.otters.some((o) => !o.down && o.y * width + o.x === t) || (!onDeck(b, width, t) && rockAt(cfg, meta.seed, b, t % width, Math.floor(t / width)));
+    };
+    const open = new Set<string>();
+    const out: string[] = [];
+    for (const p of b.places) {
+      const back = p.tile - p.wall;
+      const fan = crowdTiles(cfg.push.rows, p.tile, p.wall, width, () => true);
+      for (const id of p.pushers) {
+        const m = b.monsters.find((x) => x.id === id);
+        const front = m ? m.y * width + m.x - back : -1;
+        if (m?.role !== 'push' || !fan.includes(front) || taken.has(front) || blocked(front)) continue;
+        const key = `${p.id} ${front}`;
+        open.add(key);
+        const since = this.gaps.get(key) ?? world.clock.tick;
+        this.gaps.set(key, since);
+        if (world.clock.tick - since > (cfg.push.closeUpSeconds + 0.5) * this.config.tickRate) out.push(`${id} pushes at ${p.id} behind the free place ${front}`);
+      }
+    }
+    for (const key of this.gaps.keys()) if (!open.has(key)) this.gaps.delete(key);
+    return out;
+  }
 
   check(world: World): string[] {
     const b = world.state.battle;
@@ -511,6 +547,7 @@ export class StuckWatch {
     }
     if (!b.leverDown) for (const o of b.otters) out.push(...this.flutter(o, world.clock.tick), ...this.toAndFro(o, world));
     out.push(...this.flicker(world), ...this.seats(world), ...this.leftLying(world));
+    out.push(...this.openGaps(world));
     // A monster that has nothing to do chooses again after a while, and then has something a moment later.
     const { idleSeconds } = this.config.battle.raids;
     for (const m of b.monsters) {

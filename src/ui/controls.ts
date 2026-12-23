@@ -8,6 +8,7 @@ import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
 import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem } from '../sim/battle/placement';
+import { powerGauge, type PowerGauge } from '../sim/battle/power';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
 import type { Session } from './session';
@@ -203,6 +204,13 @@ export class Controls {
     const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
     const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
     return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
+  }
+
+  /** The power bar for the turret in hand, while it is held over a place. */
+  gauge(session: Session): PowerGauge | null {
+    const { tool, hover } = this;
+    const { config } = session.sim;
+    return hover >= 0 && tool.kind === 'build' && config.battle.weapons[tool.def] ? powerGauge(session.world.state, config, tool.def) : null;
   }
 
   /** The place for a module nearest to the mouse that touches the machine: its top-left tile. */

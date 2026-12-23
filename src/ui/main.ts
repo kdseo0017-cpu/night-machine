@@ -596,6 +596,8 @@ function guard(ms: number): void {
 }
 
 let last = performance.now();
+/** The standby draw at which the breaker clicked last. */
+let broke = -1;
 let looked = 0;
 function frame(now: number): void {
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -620,6 +622,13 @@ function frame(now: number): void {
   stage.draw(session);
   overlay.draw(stage, session, controls, hud.textBottom * pixelRatio());
   hud.single(overlay.arrowBelowText);
+  // The turret in hand would cost the others a block of power: one click, and again only when the number has changed.
+  const gauge = controls.gauge(session);
+  if (controls.tool.kind === 'hand') broke = -1;
+  else if (gauge?.breaks && gauge.standby !== broke && session.board().d.deck[controls.hover] === 1) {
+    broke = gauge.standby;
+    sound.play('breaker');
+  }
   if (now - looked >= 1000 * PANELS || events.length > 0) {
     looked = now;
     hud.update(session, mouse);

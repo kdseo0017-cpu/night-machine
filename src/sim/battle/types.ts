@@ -132,7 +132,7 @@ export interface DeckObject {
  * - stepUp: a pusher taking over the strike place of a dead striker
  * - strike: standing on a strike place, hitting the wall in front of it
  * - push: standing in the crowd behind a striker
- * - toCrowd: inside only, on its way to a place in the crowd before a wall or door that is in the way
+ * - toCrowd: on its way to a place in a crowd: inside from where it met the wall or door, anywhere to a place nearer the wall
  * - otter: standing next to an otter, hitting it
  */
 export type MonsterRole = 'walk' | 'stepUp' | 'strike' | 'push' | 'toCrowd' | 'otter';

@@ -1,5 +1,6 @@
 /** Small pieces of HTML that all panels are put together from. */
 import type { Goods } from '../config';
+import type { PowerGauge } from '../sim/battle/power';
 import type { GameCommand } from '../sim/types';
 import { t } from './i18n';
 import { itemLook, itemSign, MOOD_COLORS, MOOD_MOUTHS } from './looks';
@@ -49,6 +50,17 @@ export function sender(command: GameCommand, text: string, on = false, { ask = '
 export const toTable = (): string => `<button class="toTable" data-table="1">${escape(t('table.show'))}</button>`;
 
 /** A bar with its number. `unit` = the number stands alone with this sign, for a share of a whole. */
+/**
+ * The power bar beside a turret in hand: hatched what standing by takes, one block for each basic turret that could fire
+ * at once, and the block that this turret costs, broken in two. Shapes only, no words (docs/DECISIONS.md, 2026-12-23, addendum 12).
+ */
+export function gaugeHtml({ output, standby, block, blocks, breaks }: PowerGauge): string {
+  const share = (n: number): string => `${((100 * Math.max(0, n)) / output).toFixed(2)}%`;
+  const taken = Math.min(output, standby);
+  const rest = output - taken - blocks * block;
+  return `<div class="gauge"><i class="taken" style="width:${share(taken)}"></i>${`<i class="block" style="width:${share(block)}"></i>`.repeat(blocks)}${breaks ? `<i class="broken" style="width:${share(Math.min(block, rest))}"></i>` : ''}</div>`;
+}
+
 export function meter(name: string, is: number, most: number, color: string, unit = ''): string {
   return `<div class="meter"><span>${escape(name)}</span><em>${unit === '' ? `${is} / ${most}` : `${is}${unit}`}</em><div><u style="width:${Math.min(100, Math.round((100 * is) / Math.max(1, most)))}%;background:${color}"></u></div></div>`;
 }

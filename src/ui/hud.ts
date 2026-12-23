@@ -10,7 +10,6 @@ import { needsRepair, openRepairs, repairsToOrder, wreckPrice } from '../sim/bat
 import { demolishTarget, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { careLacks } from '../sim/battle/care';
-import { readPower, turretDraw } from '../sim/battle/power';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
 import type { Controls, Tool } from './controls';
@@ -20,7 +19,7 @@ import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
 import { foodClass, moodColor, moodStep, productHtml, tableHtml } from './panels';
 import type { Session } from './session';
-import { amounts, escape, face, goodsText, swatch } from './bits';
+import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, reasonValues, otterHtml, panelHtml, spanText, tileHtml } from './words';
 
 /** What the build panel offers, drawer by drawer. */
@@ -428,19 +427,14 @@ export class Hud {
     for (const e of document.querySelectorAll<HTMLElement>('#bar [data-item]')) put(e, String(total(b, e.dataset.item ?? '')));
     put(byId('signal'), String(Math.round(b.signal)));
 
-    const { output, standby } = readPower(session.world.state, session.sim.config);
+    const { output } = cfg.power;
     const home = homePower(board);
     const drawn = home.engine + home.cooling + Math.min(home.demand, Math.max(0, output - home.engine - home.cooling));
-    put(byId('powerName'), t(b.leverDown ? 'bar.standby' : 'bar.power'));
-    put(byId('power'), `${b.leverDown ? standby : drawn} / ${output}`);
-    flag(byId('powerBox'), 'on', b.leverDown);
-    flag(byId('powerBox'), 'short', b.leverDown ? standby >= output : homeLine(board).share < 1);
-    const aiming = Object.values(b.aiming);
-    const firing = aiming.filter((a) => a.onSince >= 0).length;
-    show(byId('firingBox'), b.raid !== null && b.leverDown);
+    // In a fight the turrets tell it themselves; the bar beside the mouse does while one is placed (docs/DECISIONS.md, 2026-12-23, addendum 12).
+    show(byId('powerBox'), !b.leverDown);
+    put(byId('power'), `${drawn} / ${output}`);
+    flag(byId('powerBox'), 'short', homeLine(board).share < 1);
     flag(byId('bar'), 'fight', b.raid !== null && b.leverDown);
-    put(byId('turretsOn'), `${firing} / ${aiming.length}`);
-    flag(byId('firingBox'), 'short', firing < aiming.length);
 
     flag(byId('pause'), 'on', session.paused);
     byId('pause').title = t(session.paused ? 'bar.resume' : 'bar.pause');
@@ -734,7 +728,6 @@ export class Hud {
   /** The bars explain themselves. */
   private askedHtml(session: Session, board: Board, what: string): string {
     const { b, cfg } = board;
-    const { power } = cfg;
     if (what.startsWith('item.')) return `<b>${escape(t(what))}</b>${escape(t(`${what}.about`, numbers(board.config, board)))}`;
     if (what.startsWith('gives.')) return escape(givesText(board, Number(what.slice(6))));
     if (what === 'lever') {
@@ -752,7 +745,6 @@ export class Hud {
         <div class="course">${log.map((n) => `<i style="height:${Math.max(2, Math.round((34 * n) / most))}px"></i>`).join('')}</div><span class="dim">${escape(t('signal.course'))}</span>`;
     }
     if (what === 'power') {
-      if (b.leverDown) return escape(t('bar.powerCombat', { share: Math.round(power.standbyShare * 100) }));
       const { engine, cooling } = homePower(board);
       const { share, draw, driving } = homeLine(board);
       const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
@@ -777,19 +769,11 @@ export class Hud {
     }
     const preview = this.controls.preview(board);
     if (!preview) return null;
-    const standby = tool.kind === 'build' && board.cfg.weapons[preview.def] ? `<div>${escape(this.standbyWith(session, board, preview.def))}</div>` : '';
+    const gauge = this.controls.gauge(session);
     const def = board.cfg.objects[preview.def];
     if (tool.kind === 'module') return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : escape(this.about(board, 'module')));
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
-    return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : '') + standby + turns;
-  }
-
-  /** The standby draw before and after building one more turret; the ones already planned count as built. */
-  private standbyWith(session: Session, board: Board, def: string): string {
-    const { output, standby } = readPower(session.world.state, board.config);
-    const one = (id: string): number => turretDraw(board.config, id).standby;
-    const from = board.b.jobs.reduce((sum, j) => sum + (j.kind === 'build' ? one(j.def) : 0), standby);
-    return t('tool.standby', { from, to: from + one(def), output });
+    return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : '') + (gauge ? gaugeHtml(gauge) : '') + turns;
   }
 
   // ---- the end

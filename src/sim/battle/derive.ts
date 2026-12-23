@@ -363,6 +363,12 @@ export function crowdTiles(rows: readonly number[], tile: TileIndex, wall: TileI
   return out.filter(open);
 }
 
+/** Rows between a tile of a crowd and the wall it pushes at. */
+export function rowOf(place: { tile: TileIndex; wall: TileIndex }, tile: TileIndex, width: number): number {
+  const across = Math.abs(place.tile - place.wall) === 1;
+  return across ? Math.abs((tile % width) - (place.wall % width)) : Math.abs(Math.floor(tile / width) - Math.floor(place.wall / width));
+}
+
 function push<K, V>(into: Map<K, V[]>, key: K, value: V): void {
   const list = into.get(key);
   if (list) list.push(value);

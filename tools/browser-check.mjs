@@ -497,7 +497,8 @@ await tool('turret');
 const wall = await at(4, 0);
 await page.mouse.move(wall.x, wall.y, { steps: 5 });
 await wait(250);
-expect(/대기 전력 \d+ → \d+ \/ 발전기 \d+$/.test(await text('#tip')), 'placing a turret shows its standby draw');
+expect((await page.isVisible('#tip .gauge')) && (await page.locator('#tip .gauge .block').count()) > 0 && (await text('#tip')).trim() === '', `placing a turret shows a bar and no words (${await text('#tip')})`);
+await shot('42-power-bar');
 await page.keyboard.press('Escape');
 await speed(6);
 await until('the smelter stands', (x) => x.state.battle.objects.some((o) => o.def === 'smelter'), 60);
@@ -840,8 +841,7 @@ for (const end = Date.now() + 25000; Date.now() < end && !off; await wait(60)) {
     await page.mouse.move(p.x, p.y, { steps: 3 });
     await wait(200);
     expect((await text('#tip')).includes('꺼짐'), 'a turret that is off says why');
-    const all = Object.values(now.state.battle.aiming);
-    expect((await text('#turretsOn')) === `${all.length - none(now).length} / ${all.length}`, 'the bar counts the turrets that are on');
+    expect(!(await page.isVisible('#powerBox')) && !/대기 전력|켜진 포탑/.test(await text('#bar')), 'the top of the screen says nothing about turret power');
     await shot('08-turret-off');
     await wordsWhole('a turret that is off');
   }

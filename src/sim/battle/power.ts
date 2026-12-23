@@ -30,6 +30,27 @@ export function readPower(state: GameState, config: GameConfig): PowerReading {
   return { output, standby, spare: Math.max(0, output - standby) };
 }
 
+/** The generator's output while a turret is in hand: what standing by takes, and how many basic turrets the rest lets fire at once. */
+export interface PowerGauge {
+  output: number;
+  /** Standby of the working turrets, the planned ones and the one in hand. */
+  standby: number;
+  /** What one basic turret needs on top of its standby. */
+  block: number;
+  blocks: number;
+  /** Would there be a block more without the turret in hand? */
+  breaks: boolean;
+}
+
+export function powerGauge(state: GameState, config: GameConfig, def: string): PowerGauge {
+  const { output, standby } = readPower(state, config);
+  const planned = (state.battle?.jobs ?? []).reduce((sum, j) => sum + (j.kind === 'build' ? turretDraw(config, j.def).standby : 0), standby);
+  const block = turretDraw(config, config.battle.power.block).firing;
+  const fit = (taken: number): number => Math.floor(Math.max(0, output - taken) / block);
+  const taken = planned + turretDraw(config, def).standby;
+  return { output, standby: taken, block, blocks: fit(taken), breaks: fit(planned) > fit(taken) };
+}
+
 /** A turret with a target asks for power to fire. */
 export interface PowerClaim {
   tile: TileIndex;

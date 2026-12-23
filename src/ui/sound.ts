@@ -22,6 +22,7 @@ export type SoundName =
   | 'work'
   | 'built'
   | 'power'
+  | 'breaker'
   | 'cleared'
   | 'win'
   | 'lose'
@@ -178,6 +179,11 @@ export class Sound {
       case 'relay':
         this.burst(out, now, 0.018, 0.4, 'bandpass', 1900 * wild(0.3), 3);
         this.tone(out, now, 'sine', 130 * wild(0.1), 70, 0.09, 0.4);
+        break;
+      case 'breaker':
+        // A circuit breaker falls: short and low.
+        this.burst(out, now, 0.014, 0.35, 'lowpass', 900, 1);
+        this.tone(out, now, 'sine', 105, 52, 0.08, 0.6);
         break;
       case 'lampOn':
         this.burst(out, now, 0.012, 0.18, 'bandpass', 3000 * wild(0.3), 4);

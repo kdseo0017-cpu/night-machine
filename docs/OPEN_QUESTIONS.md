@@ -76,7 +76,7 @@ Base:
 - **B2-R4 Start places** of the stove, the freezer rack and the six mushroom tiles; the second start has food as well.
 - **B2-R5 No beds for sale.** New beds come in build 4 (`docs/design/body-rooms-care.md`, 8.7), so the three beds of the start can only be moved; they cannot be taken down either, because none could be bought back. Moving beds or the stove behind walls and a door is how a bedroom or a kitchen is made.
 - **B2-R6 Edge tiles.** Furniture and mushroom tiles do not go on the edge of a module, where walls and firing steps belong.
-- **B2-R7 Health of machines.** The stove has its 150 health (`docs/design/otters-day.md`, 12.6). No document gives one to the drill, the smelter and the collector, so they have none. Nothing in this build strikes machines.
+- **B2-R7 Health of machines.** The stove has its 150 health (`docs/design/otters-day.md`, 12.6). No document gives one to the drill, the smelter and the collector, so they have none. Nothing in this build strikes machines. Settled *(director, 2026-12-23)*: monsters aboard break furniture and machines from build 4 on; until then all of them go for the otters.
 - **B2-R8 A second module** is noticed by monsters 2 tiles further out while it lies open. The rows ahead of the wider machine become free of rocks when the anchor folds, never while it stands.
 
 Otters:
@@ -103,6 +103,8 @@ Screen:
 - **B2-R28 Keys and mouse [Claude, for testing].** C brings the view back to the machine. The space bar pauses when it is let go, unless the view was dragged with it.
 - **B2-R30 An open outer door [Claude, for testing].** Each time it opens in a raid, every monster outside rolls once whether it goes for it, with the chances of a fallen wall. When it shuts, those that are not through turn back to the walls. It is not told as a breach, and otters that take shelter pay no heed to it.
 - **B2-R31 Orders in combat gear [Claude, for testing].** Where an otter was sent it stays, also when an alarm comes. At the end of the raid, or when the lever goes up, whoever has arrived is free again; one still on its way goes on.
+- **B2-R32 A crowd closes up [director; the times Claude, for testing].** A monster that pushes takes a free place of its own crowd nearer the wall when it is the nearest that can walk straight there. Each looks every 0.5 s in its own time, so they shove forward one by one; nobody goes back or sideways. On its way it does not count for the push. Walls fall neither sooner nor later for it: 40 raids each of 20 and 45 monsters against 0, 4 and 12 turrets, first wall after contact 26.5 s instead of 25.8 s (45 monsters, no turrets) and 26.2 s instead of 25.7 s (12 turrets).
+- **B2-R33 The power bar beside a turret in hand [director; its look Claude, for testing].** Hatched: what all turrets draw standing by, planned ones and the one in hand included. Blocks: one for each basic turret that could fire at once. A block that the turret costs is broken in two, with one low click. The top of the screen says nothing about turret power in a fight: neither the standby draw nor how many turrets are on.
 - **B2-R29 The build bar in a raid [Claude, for testing].** It stays, with the two orders for everybody above it.
 - **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns.
 
@@ -135,7 +137,7 @@ The bots join the module only after the first dark era (see "To ask"). In the 25
 | When | 27 before day 20, 54 from day 21 on; half of them by day 22 | 10 before day 20, 32 from day 21 on; half of them by day 23 |
 | Lost in a raid, on average: walls / turrets / otters down | 2.8 / 0.6 / 0.4 | 2.0 / 1.0 / 0.4 |
 
-The difference is 20 points (95 % sure between 11 and 28). A likely reason, not measured: the bot puts the same list of turrets on a longer wall, and uses the new room for nothing else. Nothing was changed because of it: the worth of the module is the director's to decide. **An ore trap** showed on the way: without the module the bot filled its racks with ore it could not use, had no room for shale, and the second dark era swallowed 42 of 200 games. Both bots now leave the drill off when there is ore and shale enough; the one with the module never needs to. A player can fall into the same trap.
+The difference is 20 points (95 % sure between 11 and 28). The longer wall is not the reason, as was first supposed here. The third review measured it (60 games each on the same seeds to day 25): without the module 51 alive, with it 33, with it but the signal of one module 46. With the same 12 turrets against 45 monsters, 49 outer walls lost 8.5% of the fights and 31 walls 6.8%. Most of the gap is the module's own signal, 3 more a day, which makes the raids about a tenth larger from day 18 on, for a bot that uses the new room for nothing. Nothing was changed because of it: the worth of the module is the director's to decide. **An ore trap** showed on the way: without the module the bot filled its racks with ore it could not use, had no room for shale, and the second dark era swallowed 42 of 200 games. Both bots now leave the drill off when there is ore and shale enough; the one with the module never needs to. A player can fall into the same trap.
 
 ## Build 1: dig, hold out, run (2026-12-22)
 
@@ -284,7 +286,7 @@ Third pass (2026-12-22):
 - **FP-R28 A shot at a dead target.** When another turret kills the target in the same tick, the turret takes the next one it sees at once; when there is none, its aiming starts over.
 - **FP-R29 A turret that is off.** Its searchlight goes out and its power line dims. Without a target it is not "off" and keeps its light.
 - **FP-R30 Standby when placing.** Turrets already planned count as built, so planning two in a row shows 40 → 50, then 50 → 60. Moving a turret changes nothing and shows nothing.
-- **FP-R31 The power bar.** The standby draw against the output shows all the time, "turrets on" only in a raid with the lever down.
+- **FP-R31 The power bar.** *(Changed 2026-12-23, see B2-R33.)* The standby draw against the output shows all the time, "turrets on" only in a raid with the lever down.
 - **FP-R32 Messages in a raid from the north.** While the arrow stands under the messages, only the newest one shows.
 - **FP-R33 Korean word for turret.** The screen now says 포탑 everywhere, as the director does; it said 터렛.
 

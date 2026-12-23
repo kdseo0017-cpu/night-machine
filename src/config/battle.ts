@@ -265,6 +265,8 @@ export interface BattleConfig {
     rows: number[];
     /** Highest strike multiplier. The multiplier is the square root of the crowd. */
     cap: number;
+    /** A pusher looks this often whether a place nearer the wall has fallen free, each in its own time. */
+    closeUpSeconds: number;
   };
   breach: {
     /** Walking distance (tiles) up to which every monster goes in through a new hole. */
@@ -279,6 +281,8 @@ export interface BattleConfig {
     standbyShare: number;
     /** A turret that is switched on keeps its power at least this long while it has a target. */
     holdSeconds: number;
+    /** The turret whose firing share is one block of the bar shown while a turret is placed. */
+    block: string;
   };
   otter: {
     hp: number;
@@ -548,12 +552,13 @@ export const battleNumbers: BattleConfig = {
     stuckSeconds: 30, // [approved, for testing]
   },
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
-  push: { rows: [3, 5], cap: 3 }, // cap [director]
+  push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
     output: 500, // [test]
     standbyShare: 0.1, // [director 2026-12-22]
     holdSeconds: 1.5, // [test]
+    block: 'turret', // [director]
   },
   otter: {
     hp: 100,

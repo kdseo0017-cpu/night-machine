@@ -19,7 +19,7 @@ import {
   type Board,
 } from './battle';
 import { openHoles, rollForOldHoles } from './breach';
-import { FOUR, crowdTiles, occupy, placeId } from './derive';
+import { FOUR, crowdTiles, occupy, placeId, rowOf } from './derive';
 import { NO_BREAKING, UNREACHABLE, computeField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
 import { hurtOtter } from './otters';
 import type { Monster, StrikePlace } from './types';
@@ -442,6 +442,39 @@ function stepToward(g: Battle, m: Monster, goal: TileIndex): void {
   else leavePlace(g, m);
 }
 
+/**
+ * A crowd closes up: a pusher takes a free place of its crowd nearer the wall when it is the nearest that can walk
+ * straight there, and leaves its own to the next. It only ever comes nearer, so nobody goes to and fro.
+ */
+function closeUp(g: Battle, m: Monster): void {
+  const { b, d, cfg } = g;
+  // Each looks in its own time, so that a crowd shoves forward one by one.
+  const every = ticks(g.config, cfg.push.closeUpSeconds);
+  if ((g.tick + m.id * 7) % every !== 0) return;
+  const place = placeOf(g, m.place);
+  if (!place) return;
+  const { width } = d;
+  const tile = at(g, m);
+  const row = rowOf(place, tile, width);
+  const walk = m.inside ? d.inWalk : d.outWalk;
+  const fan = m.inside ? crowdTiles(cfg.push.rows, place.tile, place.wall, width, () => true) : (d.outerPlaces.find((p) => p.id === place.id)?.fan ?? []);
+  const far = (from: TileIndex, to: TileIndex): number => ((from % width) - (to % width)) ** 2 + (Math.floor(from / width) - Math.floor(to / width)) ** 2;
+  for (let slot = 0; slot < fan.length; slot++) {
+    const t = fan[slot] as TileIndex;
+    const there = rowOf(place, t, width);
+    if (there >= row || walk[t] !== 1 || (d.standing[t] as number) >= 0 || !walksStraight(g, tile, t)) continue;
+    const nearer = b.monsters.some((x) => x !== m && x.role === 'push' && x.place === place.id && rowOf(place, at(g, x), width) > there && far(at(g, x), t) < far(tile, t) && walksStraight(g, at(g, x), t));
+    if (nearer) continue;
+    d.standing[tile] = -1;
+    m.role = 'toCrowd';
+    m.slot = slot;
+    m.crowdTile = t;
+    occupy(d, t, m.id);
+    stale(g);
+    return;
+  }
+}
+
 // ------------------------------------------------------------------------------------------------
 // Striking
 // ------------------------------------------------------------------------------------------------
@@ -486,7 +519,7 @@ function act(g: Battle, m: Monster): void {
     }
     return;
   }
-  if (m.role === 'push') return;
+  if (m.role === 'push') return closeUp(g, m);
   if (m.cost > 0 && m.pace > 0) m.did = g.tick;
   if (!advance(m, m.pace)) return;
   if (m.role === 'walk') {
