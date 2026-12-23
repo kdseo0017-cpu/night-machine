@@ -13,7 +13,9 @@ import type { Air, Model, Rig, Words } from '../models';
 export type Motion =
   | 'idle' | 'walk'
   // otters
-  | 'carry' | 'build' | 'dig' | 'reach' | 'ready' | 'fire' | 'hit' | 'gear' | 'sleep' | 'down'
+  | 'carry' | 'build' | 'dig' | 'reach' | 'cook' | 'plant' | 'harvest' | 'eat' | 'relax' | 'ready' | 'fire' | 'hit' | 'gear' | 'sleep' | 'down'
+  // with a hurt one over the shoulder; hanging there
+  | 'haul' | 'carried'
   // monsters; `cling` = pressed against a hull that drives
   | 'strike' | 'push' | 'cling' | 'stun' | 'die';
 
@@ -110,6 +112,8 @@ export interface KitState {
   every: number;
   /** Monsters: how much the eyes glow. */
   eyes: number;
+  /** Otters: how it bears itself for want of sleep or food, or ''. */
+  mood: '' | 'tired' | 'hungry';
   /** Otters: in combat gear; the colour of the scarf. */
   geared: boolean;
   /** Otters in combat gear: it holds the shockwave launcher instead of its rifle. */
@@ -176,7 +180,7 @@ export function rest(s: KitState): KitState {
   s.fired = s.struck = s.left = 1000;
   s.motion = s.before = 'idle';
   s.lamp = NaN;
-  s.makes = '';
+  s.makes = s.mood = '';
   s.scarf = s.boxes = s.joins = null;
   return s;
 }

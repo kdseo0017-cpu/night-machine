@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Goods } from '../../config';
 import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
+import { calendarTick, dutyOf } from '../../sim/battle/calendar';
 import { deviceStatus, readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
 import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
@@ -36,6 +37,9 @@ const CHANGE = 0.22;
 const STRIDE = 2.4;
 /** Of goods in an otter's paws, and how high one bundle lies on the other. */
 const LOAD = { size: 0.95, high: 0.19 };
+/** Bundles on a tile of floor that holds all it can: four and one on top. A heap must look like one from afar. [Claude, for testing] */
+const HEAP = 5;
+const TOP: readonly [number, number, number, number] = [0, 0.2, 0, 0.5];
 /** How deep a monster digs into what it climbs over, in tiles. */
 const CLAWS = 0.12;
 const _c = new THREE.Color();
@@ -45,8 +49,9 @@ export interface WorldLight {
   eyes: number;
   /** 0-1: how hard the heart burns for the turrets. */
   combat: number;
-  /** Share of the power the home gets. */
+  /** Share of the power the home gets, and the ids of the freezers that are cooled. */
   home: number;
+  cooled: ReadonlySet<number>;
   calm: boolean;
   /** Those that fall apart. */
   dying: readonly Dying[];
@@ -136,6 +141,7 @@ export class World {
     this.outside.begin(show.daylight);
     this.structures(board, show, light);
     this.furniture(board, show, light);
+    this.crops(board, show.now);
     this.ground(board, show, view, sunk);
     this.rigs(board, show);
     this.crew(session, board, show, sunk);
@@ -259,6 +265,10 @@ export class World {
         state.drive = light.combat;
         state.share = heartShare(b.deck.size).glow;
       }
+      if (def.coolDraw > 0) {
+        state.off = !light.cooled.has(o.id);
+        state.warm = 1 - o.cold;
+      }
       if (def.gearRack) state.boxes = this.boxes(board, o, show.dt);
       if (kit.lidded) {
         const lid = show.lids.of(o.id);
@@ -357,9 +367,9 @@ export class World {
     const x = (tile % d.width) + 0.5;
     const y = Math.floor(tile / d.width) + 0.5;
     const floor = this.floorAt(board, x, y, 0);
-    const bundles = Object.keys(stock).flatMap((item) => Array<string>(goods.shown((stock[item] ?? 0) * (cfg.items[item]?.volume ?? 1))).fill(item));
+    const bundles = Object.keys(stock).flatMap((item) => Array<string>(Math.ceil((HEAP * (stock[item] ?? 0) * (cfg.items[item]?.volume ?? 1)) / cfg.goods.floorVolume)).fill(item));
     bundles.slice(0, 8).forEach((item, i) => {
-      const at = goods.floorSpot(i, bundles.length === 1);
+      const at = i === HEAP - 1 && bundles.length === HEAP ? TOP : goods.floorSpot(i, bundles.length === 1);
       this.bundle(item, x + at[0], floor + at[1], y + at[2], at[3], now);
     });
   }
@@ -404,16 +414,36 @@ export class World {
     }
   }
 
+  /** Everything that grows in a rack of its own; a tile that is only marked for it is a plan (groundsigns.ts). */
+  private crops({ b, d, cfg }: Board, now: number): void {
+    const { state } = this;
+    for (const key of Object.keys(b.crops)) {
+      const crop = b.crops[key];
+      const hours = cfg.day.crops[crop?.def ?? '']?.hours;
+      if (!crop?.sown || !hours) continue;
+      const tile = Number(key);
+      rest(state);
+      state.seed = tile;
+      state.grow = Math.min(1, crop.grown / hours);
+      this.stamper.put(kitOf(crop.def), ONE, (tile % d.width) + 0.5, 0, Math.floor(tile / d.width) + 0.5, 0, state, now);
+    }
+  }
+
   /** What each otter does, what it did before, and when it changed. */
   private readonly motions = new Map<number, { now: Motion; before: Motion; at: number }>();
   private readonly hold = { x: 0, y: 0, z: 0, yaw: 0 };
 
-  private motion(board: Board, o: Otter, p: OtterPicture, struck: number, aims: boolean): Motion {
+  private motion(board: Board, o: Otter, p: OtterPicture, struck: number, aims: boolean, free: boolean): Motion {
     const { b } = board;
+    if (p.held) return 'carried';
     if (p.down) return 'down';
     if (p.lying) return 'sleep';
     if (struck < 0.25) return 'hit';
     if (p.digs) return 'dig';
+    if (o.care?.holding) return 'haul';
+    // A meal of its own, or one that it feeds to another.
+    if (o.meal && o.meal.left > 0) return o.meal.eater === o.id ? 'eat' : 'reach';
+    if (o.meal && o.meal.from < 0) return p.walking ? 'carry' : 'reach';
     if (p.load) return p.walking ? 'carry' : 'reach';
     if (p.walking) return 'walk';
     if (p.swapping) return 'gear';
@@ -421,15 +451,17 @@ export class World {
       const at = b.objects.find((q) => q.id === o.device);
       return (at && kitOf(at.def).serve) ?? 'reach';
     }
+    if (o.plot >= 0) return b.crops[String(o.plot)]?.sown ? 'harvest' : 'plant';
     if (p.working) return 'build';
     if (p.gear && b.raid !== null) return aims ? 'fire' : 'ready';
-    return 'idle';
+    return free ? 'relax' : 'idle';
   }
 
   private crew(session: Session, board: Board, show: Show, sunk: number): void {
     const { b, d, cfg, config } = board;
     const { stamper, state } = this;
     const { now } = show;
+    const tick = calendarTick(b, session.world.clock);
     this.otters = [];
     b.otters.forEach((o, i) => {
       const p = otterPicture(session, board, show, o);
@@ -443,7 +475,8 @@ export class World {
       state.fired = v.fired;
       state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;
       state.scarf = SCARVES[i % SCARVES.length] ?? null;
-      state.motion = this.motion(board, o, p, state.struck, v.aim !== null);
+      state.motion = this.motion(board, o, p, state.struck, v.aim !== null, !p.gear && b.raid === null && o.order < 0 && dutyOf(config, tick, o) === 'free');
+      state.mood = o.hunger < cfg.day.hunger.low ? 'hungry' : p.face === 'tired' ? 'tired' : '';
       let m = this.motions.get(o.id);
       if (!m || m.at > now) this.motions.set(o.id, (m = { now: state.motion, before: state.motion, at: now - 1 }));
       if (m.now !== state.motion) {
@@ -470,6 +503,15 @@ export class World {
         // It faces its feet.
         angle += Math.PI;
       }
+      if (p.held) {
+        const at = this.shoulder(session, board, show, o, sunk);
+        if (at) {
+          x = at.x;
+          y = at.z;
+          floor = at.y;
+          angle = at.face;
+        }
+      }
       if (p.digs && o.dig) {
         // It steps back from the rock a little, or its drill would vanish in the stone.
         const from = digsFrom({ x, y }, { x: (o.dig.tile % d.width) + 0.5, y: Math.floor(o.dig.tile / d.width) + 0.5 });
@@ -478,9 +520,17 @@ export class World {
       }
       stamper.put(CREW, ONE, x, floor, y, angle, state, p.digs ? steady(now, i) : now);
       if (isOutside(board, o) && !p.down && !p.lying) this.outside.tool(angle, p.digs, now);
-      if (p.load && !p.down && !p.lying && !p.digs) this.load(p.load.item, goods.shown(p.load.share * cfg.goods.carryVolume), x, floor, y, angle, now);
+      if (o.meal && o.meal.from < 0 && o.meal.left === 0 && !p.down && !p.lying) this.load(o.meal.item, 1, x, floor, y, angle, now);
+      else if (p.load && !p.down && !p.lying && !p.digs) this.load(p.load.item, goods.shown(p.load.share * cfg.goods.carryVolume), x, floor, y, angle, now);
       this.otters.push({ id: o.id, at: { x, y }, floor, lying: p.lying || p.down });
     });
+  }
+
+  /** Where a hurt otter hangs: over the shoulder of the one that carries it. */
+  private shoulder(session: Session, board: Board, show: Show, o: Otter, sunk: number): ReturnType<typeof otter.burden> | null {
+    const by = board.b.otters.find((q) => q.care?.holding && q.care.patient === o.id);
+    const p = by && otterPicture(session, board, show, by);
+    return p ? otter.burden({ x: p.x, y: this.softFloor(board, p.x, p.y, sunk), z: p.y, face: p.angle }, 0) : null;
   }
 
   /** `n` bundles in the paws of the otter that was drawn last. */

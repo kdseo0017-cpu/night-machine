@@ -1,0 +1,83 @@
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { homePower } from '../../sim/battle/devices';
+import type { Otter } from '../../sim/battle/types';
+import { Session } from '../session';
+import { Show } from '../show';
+import { CREW, goodsOf, kitOf } from './kit';
+import type { KitModule, KitState } from './kit/types';
+import { World } from './world';
+
+/** Everything the world puts into one picture, with a copy of the state it was given. */
+function draw(change: (s: Session) => void = () => {}): { module: KitModule; x: number; y: number; z: number; state: KitState }[] {
+  const session = new Session({ seed: 8, start: 'beginning' });
+  change(session);
+  const board = session.board();
+  const show = new Show(() => {}, () => {});
+  show.settle(session);
+  show.update(session, 1 / 60);
+  const world = new World(new THREE.Scene());
+  const out: ReturnType<typeof draw> = [];
+  const put = vi.spyOn(world.stamper, 'put').mockImplementation((module, _o, x, y, z, _yaw, state) => void out.push({ module, x, y, z, state: { ...state } }));
+  const { x, y, w, h } = board.d.box;
+  world.draw(session, board, show, { x0: x - 2, x1: x + w + 2, y0: y - 2, y1: y + h + 2 }, 0, { eyes: 1, combat: 0, home: 1, cooled: homePower(board).cooled, calm: false, dying: [], lamps: new Map() });
+  put.mockRestore();
+  world.dispose();
+  return out;
+}
+const motionsOf = (change: (otters: Otter[], s: Session) => void): string[] =>
+  draw((s) => change(s.board().b.otters, s)).filter((c) => c.module === CREW).map((c) => c.state.motion);
+
+describe('what the picture shows of the otters\' day', () => {
+  it('a crop stands in its rack as far as it has grown, and one that is only marked does not', () => {
+    const racks = draw((s) => {
+      const { b, cfg } = s.board();
+      Object.values(b.crops).forEach((c, i) => Object.assign(c, { sown: i < 3, grown: (i * cfg.day.crops[c.def]!.hours) / 2 }));
+    }).filter((c) => c.module === kitOf('mushroom'));
+    expect(racks.map((c) => c.state.grow)).toEqual([0, 0.5, 1]);
+  });
+
+  it('an otter eats its own meal, feeds another\'s, and carries it there in its paws', () => {
+    const meal = (o: Otter, eater: Otter, left: number): void => {
+      o.meal = { eater: eater.id, item: 'simpleMeal', from: -1, left, fresh: 1 };
+    };
+    expect(motionsOf(([p, q, r]) => {
+      meal(p!, p!, 50);
+      meal(q!, r!, 50);
+      meal(r!, r!, 0);
+    })).toEqual(['eat', 'reach', 'reach']);
+    expect(draw((s) => meal(s.board().b.otters[0]!, s.board().b.otters[0]!, 0)).filter((c) => c.module === goodsOf('simpleMeal') && c.y > 0)).toHaveLength(1);
+  });
+
+  it('it plants what is not sown and harvests what is', () => {
+    expect(motionsOf(([p, q], s) => {
+      const { b } = s.board();
+      const [one, two] = Object.keys(b.crops) as [string, string];
+      b.crops[one]!.sown = true;
+      p!.plot = Number(one);
+      q!.plot = Number(two);
+    }).slice(0, 2)).toEqual(['harvest', 'plant']);
+  });
+
+  it('a hurt one hangs over the shoulder of the one that carries it', () => {
+    const [low, by] = draw((s) => {
+      const [p, q] = s.board().b.otters;
+      p!.down = true;
+      q!.care = { kind: 'carry', patient: p!.id, holding: true, ordered: false };
+    }).filter((c) => c.module === CREW);
+    expect([low!.state.motion, by!.state.motion]).toEqual(['carried', 'haul']);
+    expect(Math.hypot(low!.x - by!.x, low!.z - by!.z)).toBeLessThan(0.2);
+    expect(low!.y).toBeGreaterThan(by!.y + 0.3);
+  });
+
+  it('a freezer shows whether it is cooled, and how far it has thawed', () => {
+    const at = (cold: number, lever: boolean): KitState => draw((s) => {
+      const { b } = s.board();
+      b.leverDown = lever;
+      for (const o of b.objects) o.cold = cold;
+    }).find((c) => c.module === kitOf('freezerRack'))!.state;
+    expect(at(1, false)).toMatchObject({ off: false, warm: 0 });
+    // In a fight the guns take the power.
+    expect(at(0.25, true)).toMatchObject({ off: true, warm: 0.75 });
+  });
+});

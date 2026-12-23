@@ -80,7 +80,7 @@ describe('the kit', () => {
   });
 
   const motions: [string, KitModule, Motion[]][] = [
-    ['otter', CREW, ['idle', 'walk', 'carry', 'build', 'dig', 'reach', 'ready', 'fire', 'hit', 'gear', 'sleep', 'down']],
+    ['otter', CREW, ['idle', 'walk', 'carry', 'build', 'dig', 'reach', 'cook', 'plant', 'harvest', 'eat', 'relax', 'haul', 'carried', 'ready', 'fire', 'hit', 'gear', 'sleep', 'down']],
     ['shard', kitOf('shard'), ['idle', 'walk', 'strike', 'push', 'cling', 'die']],
   ];
   it.each(motions)('%s moves in every way it has, close to its place', (_id, kit, all) => {

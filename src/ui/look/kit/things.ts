@@ -210,7 +210,7 @@ const table = (model: KitThing['model'], height: number): KitThing => ({
     broken(w, stage);
   },
 });
-export const stove = table(stoveModel, 0.8);
+export const stove: KitThing = { ...table(stoveModel, 0.8), serve: 'cook' };
 export const workbench = table(workbenchModel, 0.95);
 export const research = table(researchModel, 0.95);
 
@@ -315,6 +315,7 @@ export const otter: KitThing = {
     w.seed = s.seed * APART;
     w.act = s.motion;
     w.prev = s.before;
+    w.mood = s.mood || undefined;
     w.mix = s.mix;
     w.step = s.walked;
     w.outfit = s.geared ? 'combat' : 'work';

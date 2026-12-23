@@ -40,9 +40,6 @@ drawn; what else each of them needs:
 - Whatever breaks: stage 5 instead of 0 in the call of `shape` in `World.furniture`; every shape here has its wreck.
 - `hospital` (1x2): `bed: true` in the config, as every bed, so that the patient lies in it and under the blanket.
 - `refinery` (1x2, reads the item it makes), `lever` (1x1, follows `leverDown` by itself): nothing.
-- `stove`, `workbench`, `research`: nothing, whether the rules have them 2x1 or 1x2 (`wide` in `../kit/things.ts`).
-- `freezerRack`: `state.off` when it has no power and `state.warm` = how far it has thawed, 0 to 1, in `World.furniture`.
-- `mushroom`, `potato`, `fiberwood`: crops are no objects, so `World` needs a loop of its own that puts them on their
-  tiles with `state.grow` (0 to 1) and for potatoes `state.wither` and `state.off`.
-- Racks at a click: `show.lids.clicked` = the id of the rack, or -1. All that touch it open with it; the list of goods is
-  for `racksTouching` in `../../racks.ts`, which names the same racks.
+- `workbench`, `research`: nothing, whether the rules have them 2x1 or 1x2 (`wide` in `../kit/things.ts`).
+- `potato`, `fiberwood`: their entries in `DayConfig.crops`; `World.crops` draws every crop there is. A crop that can die or
+  wants power needs `state.wither` and `state.off` there.

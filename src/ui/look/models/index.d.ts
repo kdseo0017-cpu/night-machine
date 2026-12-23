@@ -100,6 +100,8 @@ export const otter: Model & {
   LOOKS: { scarf: readonly number[]; fur: readonly number[]; feature: string }[];
   /** Where goods lie in its paws. */
   hands(state: Words, time: number, out: { x: number; y: number; z: number; yaw: number }): { x: number; y: number; z: number; yaw: number };
+  /** Where one hangs that this otter carries over its shoulder. */
+  burden(state: Words, who: number): Words & { face: number };
 };
 /** GONE = seconds until a dead one has fallen to nothing; LIGHT = how far a blast throws each kind, 0-1. */
 export const monster: Model & { GONE: number; KINDS: number; LIGHT: readonly number[] };

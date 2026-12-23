@@ -208,7 +208,7 @@ export class LookPainter implements Painter {
       z.cold /= of[i] || 1;
     });
     const { combat } = show.scene;
-    const home = homePower(board).share;
+    const { share: home, cooled } = homePower(board);
     this.home += (home - this.home) * Math.min(1, real * 3);
     const heart = lerp(HEART.glowRun, HEART.glowCombat, combat) * heartShare(deck.size).light;
     rig.apply(tier, look, half, this.zones, combat > 0.5 ? 1 : this.home, heart, now);
@@ -230,7 +230,7 @@ export class LookPainter implements Painter {
     shared.uShard.value.set(lerp(SHARD.night, SHARD.day, day), SHARD.edge.r * edge, SHARD.edge.g * edge, SHARD.edge.b * edge);
     this.gaze.update(dt, show.gloom > 0.9, this.pace(board, session.speed, dt), deck, this.calm);
 
-    this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, calm: this.calm, dying: this.fx.dying, lamps: this.lamps });
+    this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, cooled, calm: this.calm, dying: this.fx.dying, lamps: this.lamps });
     base.current(show.scene, (tile) => {
       const v = show.mountView(tile);
       return { much: v.slack > 0 ? -v.slack : v.busy, awake: v.awake };
