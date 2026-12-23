@@ -216,6 +216,15 @@ const freeRack = async () => {
   const o = b.objects.find((x) => x.def === 'materialRack' && !b.otters.some((q) => Math.abs(q.x - (x.tile % w.state.map.width)) + Math.abs(q.y - Math.floor(x.tile / w.state.map.width)) <= 1));
   return o ? { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y } : find('materialRack');
 };
+/** Opens the panel of a rack. An otter that stands on it is what the first click means; the next ones go below it. */
+const openRack = async () => {
+  const o = await freeRack();
+  for (let i = 0; i < 4; i++) {
+    await clickTile(o.x, o.y);
+    if (await page.isVisible('#info [data-move]')) break;
+  }
+  return o;
+};
 /** Marks the nearest rocks or veins that give something, without the mouse. */
 const markNearest = async (item, count) => {
   const { state } = await world();
@@ -413,8 +422,7 @@ await press('#pause');
 await settle();
 await shot('43-small-base');
 await wordsWhole('a small base');
-let rack = await freeRack();
-await clickTile(rack.x, rack.y);
+let rack = await openRack();
 await wordsWhole('rack panel');
 await press('#info [data-send*="shale"]');
 const { objects: racks } = await battle();
@@ -492,8 +500,7 @@ expect(!(await page.isVisible('#info')), 'and last the otter');
 expect((await page.locator('#work [data-id="move"]').count()) === 0, 'moving is no tool in the bar');
 // Paused: a rack is moved within seconds.
 await press('#pause');
-rack = await freeRack();
-await clickTile(rack.x, rack.y);
+rack = await openRack();
 await wait(150);
 expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#info [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
 await shot('20-rack-panel');
@@ -940,6 +947,8 @@ await page.keyboard.press('Escape');
   const now = await page.evaluate(() => globalThis.nightMachine.screenOf(0, 0));
   expect((await marks()) > 0 && Math.hypot(now.x - seen.x, now.y - seen.y) < 1, 'dragging from a rock marks the area and leaves the view where it is');
 }
+// The stone aboard fills the racks, so nobody goes for more of it. Ore there is none yet.
+await markNearest('ore', 4);
 await press('#pause');
 const outside = (b) => b.otters.filter((o) => [b.deck, ...b.joined].every((m) => o.x < m.x || o.y < m.y || o.x >= m.x + b.deck.size || o.y >= m.y + b.deck.size));
 await playOn('an otter digs outside', (x) => outside(x.state.battle).some((o) => o.dig && o.carry), 40);
@@ -971,8 +980,7 @@ await until('it stands again', (x) => x.state.battle.travel.phase === 'anchored'
 // Racks that touch are opened as one.
 await press('#pause');
 await page.keyboard.press('c');
-const rack = await freeRack();
-await clickTile(rack.x, rack.y);
+const rack = await openRack();
 expect((await page.locator('#info .goods div').count()) > 1, 'a click on a rack lists the goods of the whole block');
 await panelWhole('the racks');
 await shot('60-racks');
