@@ -472,7 +472,7 @@ export class Hud {
     // Rounded so that what is there never looks like more than it is.
     put(byId('eraFuel'), t('era.fuel', { have: Math.floor(have), need: Math.ceil(need) }));
     const stuck = fuelNobody(board);
-    put(byId('eraParts'), stuck ? t('era.nobody') : t('era.parts', { store: Math.floor(store), racks: Math.max(0, Math.floor(have) - Math.floor(store)) }));
+    put(byId('eraParts'), stuck ? t('era.nobody') : t('era.parts', { store: Math.floor(store), elsewhere: Math.max(0, Math.floor(have) - Math.floor(store)) }));
     flag(byId('eraParts'), 'bad', stuck);
     const rate = board.config.tickRate;
     const seconds = (left: number): number => Math.ceil(left / rate);
