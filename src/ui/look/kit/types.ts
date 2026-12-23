@@ -54,6 +54,8 @@ export interface KitState {
   /** The heart: share of its fuel store, and how hard it burns (0 = home, 1 = battle). */
   fuel: number;
   drive: number;
+  /** The heart: share of its light that it gives on a base of this size. */
+  share: number;
   /** Combat rack: sets that hang in it. */
   sets: number;
   /** Beds: somebody lies in it. */
@@ -124,7 +126,7 @@ export type KitModule = KitShape | KitThing;
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.sets = s.walked = s.speed = s.since = s.done = 0;
-  s.shade = s.awake = s.fuel = s.mix = s.every = s.eyes = 1;
+  s.shade = s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = 1;
   s.works = s.off = s.long = s.inner = s.used = s.geared = false;
   s.fired = s.struck = s.left = 1000;
   s.motion = s.before = 'idle';

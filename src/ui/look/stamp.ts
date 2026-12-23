@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Batch } from './gl/batch';
 import { lit } from './gl/lit';
+import { dye } from './scheme';
 import type { KitModule, KitOptions, KitShape, KitState, KitThing } from './kit/types';
 import { kitMaterial, RigSet, type Model, type Rig, type RigUniforms, type Words } from './models';
 
@@ -97,7 +98,10 @@ export class Stamper {
     const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
     for (const rig of rigs) {
       thing.made?.(rig);
-      if (!this.hologram) continue;
+      if (!this.hologram) {
+        dye(rig.name, rig.geometry);
+        continue;
+      }
       rig.castShadow = rig.receiveShadow = false;
       rig.renderOrder = 12;
     }

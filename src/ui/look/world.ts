@@ -17,6 +17,7 @@ import { ochre } from './kit/things';
 import { rest, restState, type KitOptions, type Motion } from './kit/types';
 import { goods, LIE, otter, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
+import { dye, heartShare } from './scheme';
 import type { OtterBox } from './pick';
 import { buildModel, Stamper } from './stamp';
 
@@ -218,6 +219,7 @@ export class World {
       if (def.fuelStore) {
         state.fuel = Math.min(1, (readFuel(board).store * cfg.fuel.perHour) / cfg.fuel.capacity);
         state.drive = light.combat;
+        state.share = heartShare(b.deck.size).glow;
       }
       state.sets = bare;
       state.used = def.bed && b.otters.some((q) => (q.resting > 0 || q.asleep) && d.objectOn[q.y * d.width + q.x] === o.id);
@@ -269,6 +271,7 @@ export class World {
     if (cells.length === 0) return;
     this.walk = buildModel(() => walkway.build({ cells, isWall }));
     ochre(this.walk);
+    dye('walkway', this.walk.geometry);
     walkway.pose(this.walk, { x: 0, z: 0 });
     this.scene.add(this.walk);
   }

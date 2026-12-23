@@ -32,7 +32,7 @@ export class Beams {
     const steps = quality === 'low' ? 6 : 10;
     this.material = new THREE.ShaderMaterial({
       name: 'beams',
-      uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeAir', 'uCamFwd', 'uTime'), uGain: { value: 1 }, uOff: { value: new THREE.Vector2() } },
+      uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uConeAir', 'uCamFwd', 'uTime'), uGain: { value: 1 }, uOff: { value: new THREE.Vector2() } },
       vertexShader: /* glsl */ `
         attribute float aCone;
         ${LIGHT_PARS}

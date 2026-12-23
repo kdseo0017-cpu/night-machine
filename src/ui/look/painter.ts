@@ -29,11 +29,12 @@ import { Ground } from './ground';
 import { kitOf } from './kit';
 import { LAMP_AT, PILLARS } from './kit/things';
 import { LightMaps } from './lightmap';
-import { HEAD_AIM, LightRig } from './lights';
+import { LightRig } from './lights';
 import { lerp } from './noise';
 import { pick } from './pick';
 import { hullLift, LANDS, Pods } from './pods';
 import { Ruts } from './ruts';
+import { heartShare, scheme } from './scheme';
 import { GroundSigns } from './groundsigns';
 import { FLOW, GRAPHITE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type LampDef } from './tiers';
 import { World } from './world';
@@ -42,7 +43,8 @@ import { World } from './world';
 const PIXELS: Record<Quality, number> = { high: 2_100_000, low: 1_100_000 };
 const EYE = 80;
 
-const head: LampDef = { ...LAMPS.headNight, color: LAMPS.headNight.color.clone() };
+const { head: HEADS, keep: KEPT } = scheme.light;
+const head: LampDef = { ...HEADS.night, color: HEADS.night.color.clone() };
 
 export class LookPainter implements Painter {
   readonly kind = 'look';
@@ -161,7 +163,7 @@ export class LookPainter implements Painter {
     const dt = session.paused ? 0 : real;
     this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
-    const tier = tierAt(show.daylight, show.gloom);
+    const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
     this.aim(dt === 0 ? [0, 0] : this.fx.shakeOffset());
     look.width = this.size.w;
     look.height = this.size.h;
@@ -200,20 +202,22 @@ export class LookPainter implements Painter {
     const { combat } = show.scene;
     const home = homePower(board).share;
     this.home += (home - this.home) * Math.min(1, real * 3);
-    const heart = lerp(HEART.glowRun, HEART.glowCombat, combat);
+    const heart = lerp(HEART.glowRun, HEART.glowCombat, combat) * heartShare(deck.size).light;
     rig.apply(tier, look, half, this.zones, combat > 0.5 ? 1 : this.home, heart, now);
     rig.strips.forEach((c, i) => (base.chan[i] as THREE.Vector3).set(c.r, c.g, c.b));
     (base.chan[HEAD] as THREE.Vector3).setScalar(this.headLevel);
     (base.chan[TAIL] as THREE.Vector3).setScalar(board.b.travel.phase === 'moving' ? 1 : 0.12);
 
     shared.uEat.value.set(deck.x + wide, deck.y + wide, wide, show.gloom);
+    shared.uEatThrough.value = HEADS.through;
+    shared.uEatBand.value.set(...scheme.light.eat);
     shared.uEatCol.value.setFromColor(GRAPHITE.deep);
     shared.uEatPale.value.setFromColor(GRAPHITE.pale);
     shared.uReliefK.value.set(show.ground, 0, 1, 0.9);
     const day = show.daylight * (1 - show.gloom);
-    const keep = KEEP.light * combat * (1 - day);
+    const keep = KEPT.light * combat * (1 - day);
     shared.uKeepDir.value.copy(KEEP.dir);
-    shared.uKeepCol.value.set(KEEP.color.r * keep, KEEP.color.g * keep, KEEP.color.b * keep, KEEP.floor);
+    shared.uKeepCol.value.set(KEPT.color.r * keep, KEPT.color.g * keep, KEPT.color.b * keep, KEPT.floor);
     const edge = lerp(SHARD.edgeNight, SHARD.edgeDay, day);
     shared.uShard.value.set(lerp(SHARD.night, SHARD.day, day), SHARD.edge.r * edge, SHARD.edge.g * edge, SHARD.edge.b * edge);
     this.gaze.update(dt, show.gloom > 0.9, this.pace(board, session.speed, dt), deck, this.calm);
@@ -281,7 +285,11 @@ export class LookPainter implements Painter {
       return base.wrecked ? 'wreck' : config.buildings[base.def]?.door === true ? 'door' : 'wall';
     };
     this.show.scene.refresh(board, this.show.grid);
-    this.deck.build({ deck, wall, scene: this.show.scene });
+    const things = b.objects.map((o) => {
+      const def = objectDef(cfg, o);
+      return { def: o.def, x: o.tile % d.width, y: Math.floor(o.tile / d.width), w: o.turned ? def.h : def.w, h: o.turned ? def.w : def.h };
+    });
+    this.deck.build({ deck, wall, scene: this.show.scene, things });
     // Light is stopped by what stands, an open door included: the leaf slides, the room stays its own.
     const blocks = new Uint8Array(d.width * d.height);
     for (const key of Object.keys(map.base)) if (map.base[key]?.wrecked === false) blocks[Number(key)] = 1;
@@ -386,11 +394,11 @@ export class LookPainter implements Painter {
     const want = beam * (phase === 'anchored' && gloom < 0.5 ? 0 : 1) * (1 - scene.combat);
     this.headLevel += Math.max(-0.03, Math.min(0.03, want - this.headLevel));
     if (this.headLevel <= 0.01) return;
-    head.color.copy(LAMPS.headNight.color).lerp(LAMPS.headDark.color, gloom);
-    for (const k of ['intensity', 'angle', 'penumbra', 'range'] as const) head[k] = lerp(LAMPS.headNight[k], LAMPS.headDark[k], gloom);
+    head.color.copy(HEADS.night.color).lerp(HEADS.dark.color, gloom);
+    for (const k of ['intensity', 'angle', 'penumbra', 'range'] as const) head[k] = lerp(HEADS.night[k], HEADS.dark[k], gloom);
     const mid = b.deck.y + b.deck.size / 2;
     this.deck.headlamps.forEach((l, i) => {
-      this.rig.cone(-1 - i, l.x, 0.62, l.z, l.x + HEAD_AIM.ahead, HEAD_AIM.y, l.z + Math.sign(l.z - mid) * HEAD_AIM.out, head, this.headLevel, 0.5);
+      this.rig.cone(-1 - i, l.x, HEADS.aim.up, l.z, l.x + HEADS.aim.ahead, GROUND_Y, l.z + Math.sign(l.z - mid) * HEADS.aim.out, head, this.headLevel, 0.5);
     });
   }
 

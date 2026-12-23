@@ -5,6 +5,7 @@ import {
   otter as otterModel, rack, SHELF, smelter as smelterModel, step, turret as turretModel, wall as wallModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
+import { dyed, scheme } from '../scheme';
 import type { KitState, KitThing } from './types';
 
 const nothing = (): void => {};
@@ -81,6 +82,7 @@ export const mortar: KitThing = {
 /** The ochre that the plain picture and the build bar give a firing step: grey steel is lost on the grey floor. [Claude, for testing] */
 const STEP_COLOR = new THREE.Color('#c4902f');
 export const ochre = (rig: Rig): void => {
+  if (!scheme.ochreSteps) return;
   const paint = rig.geometry.getAttribute('color');
   for (let i = 0; i < paint.count; i++) {
     // As light as it was, but no lighter than the ochre itself.
@@ -105,11 +107,14 @@ export const gearRack: KitThing = {
   },
 };
 
+/** The models' own blue, as this scheme has it. */
+const BLANKET = dyed('bed', ...(new THREE.Color('#3f76bd').toArray() as [number, number, number]));
 export const bed: KitThing = {
   height: 0.5,
   model: bedModel,
   say(s, w) {
     w.used = s.used;
+    w.color = BLANKET;
   },
 };
 
@@ -120,7 +125,7 @@ export const heart: KitThing = {
   model: heartModel,
   say(s, w) {
     w.fuel = s.fuel;
-    w.burn = 0.9 + 0.4 * s.drive;
+    w.burn = (0.9 + 0.4 * s.drive) * s.share;
   },
 };
 

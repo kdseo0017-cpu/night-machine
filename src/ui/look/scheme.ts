@@ -1,0 +1,284 @@
+/**
+ * How strong the colours and the light of the base are. Three quieter schemes stand beside today's look for the director
+ * to choose from (docs/ART_DIRECTION.md, section 8); the address of the page picks one: #look=tones, areas or pale.
+ *
+ * There is one way for all of them: every colour a thing was built with goes through `dye`, which keeps how light or dark
+ * it is and draws its hue toward the tone the scheme's table gives that thing. The models themselves stay as they are.
+ * Otters, monsters, the status lights and everything that glows are never touched. [Claude, for testing]
+ */
+import * as THREE from 'three';
+import { DARK, DAY, KEEP, LAMPS, NIGHT, ROOM, type LampDef, type Tier } from './tiers';
+
+export type SchemeId = 'now' | 'tones' | 'areas' | 'pale';
+
+/** What a part of the base is for. */
+export type Area = 'hall' | 'sleep' | 'store' | 'work' | 'guard' | 'grow' | 'cook' | 'heal' | 'study';
+
+/** How a paint changes: drawn to `tone` by the share `pull` (1 = its own hue is gone), its lightness times `light`. */
+interface Rule {
+  tone: string;
+  pull: number;
+  light?: number;
+}
+
+export interface SchemeLight {
+  /** The heart on a base `from` tiles wide or smaller: shares of the light it throws and of its own glow; `full` = the width at which it has all of both. */
+  heart: { light: number; glow: number; from: number; full: number };
+  /** The light outside. */
+  tiers: { night: Tier; day: Tier; dark: Tier };
+  /** The dark era: how many tiles from the hull the dark begins to eat the ground, and where nothing is left of it. */
+  eat: readonly [number, number];
+  /** The rooms' warm light, and how bright the strip itself glows with it. */
+  warm: THREE.Color;
+  strip: number;
+  /** The rooms while the lever is down: colour, pools along the walls, light everywhere, how narrow the pools are, the strip. */
+  emergency: { color: THREE.Color; lamp: number; fill: number; narrow: number; strip: number };
+  /** The low light on the hull while the lever is down. */
+  keep: { color: THREE.Color; light: number; floor: number };
+  /** The headlights: by night, in the dark era, how high they sit, where they meet the ground, and whether the dark era lets their light through. */
+  head: { night: LampDef; dark: LampDef; aim: { up: number; ahead: number; out: number }; through: number };
+}
+
+interface Scheme {
+  /** What each kind of thing is drawn to; `rest` is for all others, null leaves them alone. */
+  rest: Rule | null;
+  areas: Partial<Record<Area, Rule>>;
+  /** Things that need a rule of their own, by the name of the model. */
+  things: Record<string, Rule>;
+  /** Small parts that keep a colour: the paint they were built with, and what it becomes. `x@0.7` = that paint, toned to 0.7. */
+  marks: Record<string, string>;
+  /** Things whose small parts get no colour, either. */
+  unmarked: readonly string[];
+  /** Two plates of the floor for each area; an area without its own takes the hall's. */
+  floors: Partial<Record<Area, readonly [string, string]>> & { hall: readonly [string, string] };
+  /** The ochre of the firing steps, or the steel they were built with. */
+  ochreSteps: boolean;
+  light: SchemeLight;
+}
+
+const NOW_LIGHT: SchemeLight = {
+  heart: { light: 1, glow: 1, from: 9, full: 9 },
+  tiers: { night: NIGHT, day: DAY, dark: DARK },
+  eat: [0.8, 4.6],
+  warm: ROOM.warm,
+  strip: ROOM.stripWarm,
+  emergency: { color: ROOM.emergency, lamp: ROOM.emergencyLamp, fill: ROOM.emergencyFill, narrow: ROOM.emergencyNarrow, strip: ROOM.stripEmergency },
+  keep: { color: KEEP.color, light: KEEP.light, floor: KEEP.floor },
+  head: { night: LAMPS.headNight, dark: LAMPS.headDark, aim: { up: 0.62, ahead: 5.2, out: 0.9 }, through: 0 },
+};
+
+const C = (hex: string): THREE.Color => new THREE.Color(hex);
+/** Like those of a car: two long wedges of white light on the ground, straight from the bumper, no shaft in the air. */
+const CAR: LampDef = { color: C('#eef1fa'), intensity: 16, angle: 0.33, penumbra: 1, range: 11, air: 0, low: true };
+/** The same light for all three quieter schemes. */
+const CALM_LIGHT: SchemeLight = {
+  heart: { light: 0.5, glow: 0.36, from: 9, full: 21 },
+  // No even glow round the hull. The little that is left shows only where a breach lets the light out.
+  tiers: { night: { ...NIGHT, spill: 0.12 }, day: DAY, dark: { ...DARK, spill: 0.05, hemiSky: C('#a9adb4') } },
+  eat: [0, 0.45],
+  warm: C('#ffd2a2'),
+  strip: 0.7,
+  emergency: { color: C('#d0c7ba'), lamp: 7, fill: 0.36, narrow: 0.5, strip: 0.55 },
+  keep: { color: C('#c3bfb9'), light: 0.62, floor: 0.3 },
+  head: { night: CAR, dark: CAR, aim: { up: 0.62, ahead: 6, out: 0 }, through: 1 },
+};
+
+const HALL = ['#827d77', '#79746e'] as const;
+
+const SCHEMES: Record<SchemeId, Scheme> = {
+  now: { rest: null, areas: {}, things: {}, marks: {}, unmarked: [], floors: { hall: HALL }, ochreSteps: true, light: NOW_LIGHT },
+
+  /** (a) One family of warm grey-brown tones. Colour is left to otters, crops, status lights and the core, and to one small mark a thing. */
+  tones: {
+    rest: { tone: '#8f8578', pull: 0.92 },
+    areas: { grow: { tone: '#8f8578', pull: 0.75 } },
+    things: {
+      // Dark on the pale wall, as they must be found there.
+      turret: { tone: '#8f8a82', pull: 0.95, light: 0.62 },
+      mortar: { tone: '#8f8a82', pull: 0.95, light: 0.72 },
+      goods: { tone: '#8f8a82', pull: 0.35 },
+    },
+    marks: { '#e6aa1f': '#c99a3e', '#e9ae22@0.7': '#c99a3e' },
+    unmarked: ['heart', 'drill'],
+    floors: { hall: ['#7d7a76', '#76736f'] },
+    ochreSteps: false,
+    light: CALM_LIGHT,
+  },
+
+  /** (b) One quiet colour for each area, on the floor first of all; what stands there takes a shade of it. */
+  areas: {
+    rest: { tone: '#8a8681', pull: 0.9 },
+    areas: {
+      sleep: { tone: '#7a8ba0', pull: 0.92 },
+      store: { tone: '#a3946f', pull: 0.88 },
+      work: { tone: '#9c7f72', pull: 0.88 },
+      guard: { tone: '#7f8672', pull: 0.9 },
+      grow: { tone: '#6f8f55', pull: 0.6 },
+      cook: { tone: '#b39a78', pull: 0.85 },
+      heal: { tone: '#86a8a6', pull: 0.85 },
+      study: { tone: '#8f86a3', pull: 0.85 },
+    },
+    things: {
+      turret: { tone: '#7d8768', pull: 0.9, light: 0.72 },
+      goods: { tone: '#8f8a82', pull: 0.35 },
+    },
+    marks: {},
+    unmarked: [],
+    floors: {
+      hall: ['#7d7a76', '#76736f'], sleep: ['#667a8c', '#607485'], store: ['#857a63', '#7e745d'], work: ['#836f66', '#7d6961'],
+      guard: ['#727a68', '#6c7463'], grow: ['#5f7450', '#596d4b'], cook: ['#93836a', '#8c7c64'], heal: ['#7a9492', '#748d8b'], study: ['#787189', '#726b82'],
+    },
+    ochreSteps: false,
+    light: CALM_LIGHT,
+  },
+
+  /** (c) Today's colours, half as strong everywhere. */
+  pale: {
+    rest: { tone: '#8a8680', pull: 0.52, light: 1.05 },
+    areas: {},
+    things: { goods: { tone: '#8a8680', pull: 0.3 } },
+    marks: {},
+    unmarked: [],
+    floors: { hall: ['#827f7a', '#7a7773'] },
+    ochreSteps: true,
+    light: CALM_LIGHT,
+  },
+};
+
+const chosen = (): SchemeId => {
+  const found = typeof location === 'undefined' ? null : /[#&]look=(\w+)(?:&|$)/.exec(location.hash);
+  return found && found[1] !== undefined && found[1] in SCHEMES ? (found[1] as SchemeId) : 'now';
+};
+/** The scheme of this page. */
+export const scheme: Scheme = SCHEMES[chosen()];
+
+/** Which area a model belongs to, by its name. What is not here follows the hall. */
+const AREA_OF: Record<string, Area> = {
+  bed: 'sleep',
+  rack: 'store', freezer: 'store',
+  drill: 'work', smelter: 'work', collector: 'work', refinery: 'work', workbench: 'work',
+  combatRack: 'guard', step: 'guard', walkway: 'guard', turret: 'guard', mortar: 'guard', door: 'guard',
+  stove: 'cook',
+  hospital: 'heal',
+  research: 'study',
+};
+/** Models that take no part: their colours mean something, or belong to what lives. */
+const LEFT_ALONE = /^(otter|monster|mushroom|potato|fiberwood)/;
+
+// ---- colour, in a space where the same step looks equally large everywhere (OKLab)
+
+type Lab = [number, number, number];
+export function toLab(r: number, g: number, b: number): Lab {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+export function fromLab([L, a, b]: Lab): [number, number, number] {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const c = (v: number): number => Math.max(0, v);
+  return [c(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), c(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), c(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)];
+}
+
+function apply({ tone, pull, light = 1 }: Rule, r: number, g: number, b: number): [number, number, number] {
+  const [L, u, v] = toLab(r, g, b);
+  const t = _c.set(tone);
+  const [tl, tu, tv] = toLab(t.r, t.g, t.b);
+  const k = L / tl;
+  const to = L * light;
+  return fromLab([to, (u + (tu * k - u) * pull) * light, (v + (tv * k - v) * pull) * light]);
+}
+const _c = new THREE.Color();
+
+const kindOf = (name: string): string => name.replace(/(Wreck|\d|:.*)$/, '');
+function ruleOf(name: string): Rule | null {
+  const kind = kindOf(name);
+  return scheme.things[kind] ?? scheme.areas[AREA_OF[kind] ?? 'hall'] ?? scheme.rest;
+}
+
+const marks = Object.entries(scheme.marks).map(([key, to]) => {
+  const [hex = '', k] = key.split('@');
+  return { from: new THREE.Color(hex), k: k === undefined ? null : Number(k), to: new THREE.Color(to) };
+});
+/** A small part that keeps a colour: its paint is one of the scheme's marks, or a lighter or darker tone of it. */
+function markOf(r: number, g: number, b: number): [number, number, number] | null {
+  for (const { from, k, to } of marks) {
+    const s = r / from.r;
+    if (Math.abs(g / from.g - s) > 0.02 * s || Math.abs(b / from.b - s) > 0.05 * s) continue;
+    if (k !== null && Math.abs(s - k) > 0.02) continue;
+    const by = k === null ? s : 1;
+    return [to.r * by, to.g * by, to.b * by];
+  }
+  return null;
+}
+
+/** One colour of a thing in this scheme; `name` = the model's. */
+export function dyed(name: string, r: number, g: number, b: number): [number, number, number] {
+  if (LEFT_ALONE.test(name)) return [r, g, b];
+  const mark = scheme.unmarked.includes(kindOf(name)) ? null : markOf(r, g, b);
+  if (mark) return mark;
+  const rule = ruleOf(name);
+  return rule ? apply(rule, r, g, b) : [r, g, b];
+}
+
+/** Gives a model that has just been built the colours of the scheme. What glows and what takes a colour per copy is left alone. */
+export function dye(name: string, geometry: THREE.BufferGeometry): void {
+  if (scheme.rest === null || LEFT_ALONE.test(name)) return;
+  const paint = geometry.getAttribute('color');
+  const mat = geometry.getAttribute('aMat');
+  const seen = new Map<string, [number, number, number]>();
+  for (let i = 0; i < paint.count; i++) {
+    if (mat && (mat.getZ(i) > 0.5 || (mat.itemSize > 3 && mat.getW(i) > 0.5))) continue;
+    const r = paint.getX(i);
+    const g = paint.getY(i);
+    const b = paint.getZ(i);
+    const key = `${r},${g},${b}`;
+    let to = seen.get(key);
+    if (!to) seen.set(key, (to = dyed(name, r, g, b)));
+    paint.setXYZ(i, ...to);
+  }
+  paint.needsUpdate = true;
+}
+
+/** Shares of the light the heart throws and of its own glow, on a base this wide. */
+export function heartShare(size: number): { light: number; glow: number } {
+  const { light, glow, from, full } = scheme.light.heart;
+  const k = size >= full ? 1 : Math.max(0, (size - from) / (full - from));
+  return { light: light + (1 - light) * k, glow: glow + (1 - glow) * k };
+}
+
+/** Which area the things of the game make around them, by def id. */
+const AREA_FLOOR: Record<string, Area> = { bed: 'sleep', materialRack: 'store', drill: 'work', smelter: 'work', collector: 'work', gearRack: 'guard' };
+export interface Placed {
+  def: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const gap = (t: Placed, x: number, y: number): number => Math.hypot(Math.max(t.x - x, 0, x - (t.x + t.w - 1)), Math.max(t.y - y, 0, y - (t.y + t.h - 1)));
+/** The area of the nearest thing beside a tile, else the hall. */
+function nearest(x: number, y: number, things: readonly Placed[]): Area {
+  let best: Area = 'hall';
+  let near = 1.6;
+  for (const t of things) {
+    const area = AREA_FLOOR[t.def];
+    const d = area ? gap(t, x, y) : Infinity;
+    if (area && d < near) {
+      near = d;
+      best = area;
+    }
+  }
+  return best;
+}
+/** The area a floor tile belongs to. A lone plate between two things says nothing and stays with the hall. */
+export function areaAt(x: number, y: number, things: readonly Placed[]): Area {
+  const area = nearest(x, y, things);
+  const bare = (px: number, py: number): boolean => things.every((t) => gap(t, px, py) > 0);
+  if (area === 'hall' || !bare(x, y)) return area;
+  const joined = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx = 0, dy = 0]) => bare(x + dx, y + dy) && nearest(x + dx, y + dy, things) === area);
+  return joined ? area : 'hall';
+}
+export const floorOf = (area: Area): readonly [string, string] => scheme.floors[area] ?? scheme.floors.hall;

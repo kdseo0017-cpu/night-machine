@@ -12,6 +12,7 @@ import { materials } from './gl/materials';
 import { P } from './kit/parts';
 import type { Strip } from './lightmap';
 import { hash2 } from './noise';
+import { areaAt, dye, floorOf, type Placed } from './scheme';
 
 /** Glowing parts: the first channels are the light zones. */
 export const HEAD = ZONES;
@@ -19,7 +20,6 @@ export const TAIL = ZONES + 1;
 const CHANNELS = ZONES + 2;
 const LINES = 24;
 
-const FLOOR = [paint('#827d77', 0.5, 0.15), paint('#79746e', 0.5, 0.15)] as const;
 const GROOVE = paint('#1a1b1e', 0.75);
 const COPPER = paint('#4a2c18', 0.5, 0.4);
 const WHITE = glow('#ffffff', 1);
@@ -30,6 +30,8 @@ export interface DeckPlan {
   /** A wall that stands, or a door: strips hang on walls only. */
   wall: (x: number, y: number) => 'wall' | 'door' | 'wreck' | null;
   scene: LeverScene;
+  /** What stands on the deck: it says what each part of the floor is for. */
+  things: readonly Placed[];
 }
 
 function glowMaterial(chan: THREE.Vector3[]): THREE.ShaderMaterial {
@@ -128,7 +130,7 @@ export class Deck {
       for (let x = 0; x < deck.size; x++) {
         const at = plan.wall(deck.x + x, deck.y + y);
         if (at === 'wall') continue;
-        const p = FLOOR[hash2(x, y, 1) < 0.5 ? 0 : 1] as Paint;
+        const p: Paint = paint(floorOf(areaAt(deck.x + x, deck.y + y, plan.things))[hash2(x, y, 1) < 0.5 ? 0 : 1] as string, 0.5, 0.15);
         const px = deck.x + x + 0.5;
         const pz = deck.y + y + 0.5;
         floor.box(px, -0.03, pz, 0.97, 0.06, 0.97, tone(p, 0.97 + hash2(x, y, 3) * 0.06));
@@ -142,7 +144,7 @@ export class Deck {
     this.layStrips(plan, solids, glows);
     this.layLines(plan, solids);
     this.mesh(floor, materials().solid, 'floor', false);
-    this.mesh(solids, materials().solid, 'deckParts', true);
+    dye('deck', this.mesh(solids, materials().solid, 'deckParts', true).geometry);
     const g = this.mesh(glows.m, this.glowMat, 'deckGlow', false);
     g.geometry.setAttribute('aChan', new THREE.Float32BufferAttribute(glows.chan, 1));
     g.receiveShadow = false;
