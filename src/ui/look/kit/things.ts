@@ -1,11 +1,12 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, goods, heart as heartModel, monster as monsterModel, mortar as mortarModel,
+  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, goods, heart as heartModel, hospital as hospitalModel, monster as monsterModel,
+  mortar as mortarModel,
   otter as otterModel, rack, SHELF, smelter as smelterModel, step, turret as turretModel, wall as wallModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
-import { dyed, scheme } from '../scheme';
+import { scheme } from '../scheme';
 import type { KitState, KitThing } from './types';
 
 const nothing = (): void => {};
@@ -118,14 +119,28 @@ export const gearRack: KitThing = {
   },
 };
 
-/** The models' own blue, as this scheme has it. */
-const BLANKET = dyed('bed', ...(new THREE.Color('#3f76bd').toArray() as [number, number, number]));
+/** Stage 5 is a wreck, as with everything that can break. */
+const broken = (w: Words, stage: number): void => {
+  w.hurt = stage === 5 ? 1 : 0;
+};
+
 export const bed: KitThing = {
   height: 0.5,
   model: bedModel,
-  say(s, w) {
+  painted: true,
+  say(s, w, { stage }) {
     w.used = s.used;
-    w.color = BLANKET;
+    broken(w, stage);
+  },
+};
+export const hospital: KitThing = {
+  height: 0.53,
+  model: hospitalModel,
+  painted: true,
+  say(s, w, { stage }) {
+    w.used = s.used;
+    w.mode = s.off ? 'nopower' : 'idle';
+    broken(w, stage);
   },
 };
 

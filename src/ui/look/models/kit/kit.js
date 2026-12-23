@@ -2,7 +2,7 @@
 // branch where shapes are made imports the same names from its own kit.js there, so it moves in with one changed line.
 // How one is installed stands in ../README.md.
 import { floorOf, dyed, fromLab, scheme, toLab } from '../../scheme.ts';
-import { setLamp } from './common.js';
+import { P, setLamp } from './common.js';
 import { glowPaint, lin, paint } from './geo.js';
 import { BODY, BODY_ELSE, LIVING, MORE, SLOTS } from './palette.js';
 
@@ -13,6 +13,9 @@ export { blot, clamp01, crack, frac, lerp, shard, smooth, TAU } from './common.j
 export { rng } from '../core/rng.js';
 
 // ---- colours
+
+/** Burnt: the paint of damage. */
+export const soot = P.soot;
 
 /** What the scheme (../../scheme.ts) knows an object as, where its name is another one. */
 const KIND = { 'combat-rack': 'combatRack', crate: 'rack', walkway: 'step', anchor: 'pod', mushroom: 'grow', potato: 'grow', fiberwood: 'grow' };

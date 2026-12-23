@@ -60,6 +60,7 @@ export const drill: Model;
 export const smelter: Model;
 export const collector: Model;
 export const bed: Model;
+export const hospital: Model;
 export const LIE: { x: number; y: number; z: number };
 /** EYE_AT = the eye to its fire, tiles from its middle along x. */
 export const heart: Model & { EYE_AT: number };
