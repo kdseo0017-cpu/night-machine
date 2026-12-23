@@ -2,8 +2,8 @@
  * Counts flashes on the pictures of the real game, the way WCAG 2.3.1 ("three flashes or below threshold") defines
  * them. The two ways of counting are those of look-dev round 7; a scene passes only when both stay within the limit.
  *
- * The game is filmed picture by picture (it does not matter how slow this computer draws) at 480x270, the framing of
- * 1920x1080, and every picture of the 3D canvas is read back. Its cells are 10x10 pixels, a window is 8x6 cells, and a
+ * The game is filmed picture by picture (it does not matter how slow this computer draws) at 480x270, a quarter of a
+ * page of 1920x1080, and every picture of the 3D canvas is read back. Its cells are 10x10 pixels, a window is 8x6 cells, and a
  * quarter of a window is a large area.
  *
  * METHOD A, 30 pictures a second: a cell flashes when its luminance rises and falls by 0.1 or more (the darker value
@@ -240,7 +240,7 @@ if (process.argv.includes('--selftest')) {
 
 const launch = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 async function open(browser, slot) {
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: W * 4, height: H * 4 }, deviceScaleFactor: 1 / 4 });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   await page.addInitScript(([slot, options]) => { if (slot) localStorage.setItem('night-machine-save', slot); localStorage.setItem('night-machine-options', options); }, [slot, JSON.stringify({ muted: true, painter: 'look', quality: 'high', calmFlash: CALM })]);
   await page.goto(`${pathToFileURL(PAGE)}#${RANGE ? 'film' : 'dev'}&look=${LOOK}`);

@@ -851,7 +851,7 @@ await wait(150);
 expect(!(await page.isVisible('#loads')), 'Esc closes the list of saves');
 await press('#options');
 await press('#openLoads');
-await press('#loadList [data-load]');
+await press('#loadList [data-load] >> nth=0');
 await wait(300);
 expect(!(await page.isVisible('#loads')) && (await paused()), 'a save opens from the list, and waits');
 await press('#options');

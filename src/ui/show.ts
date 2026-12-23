@@ -245,7 +245,8 @@ export class Show {
     const { b, d } = session.board();
     const { camera } = this;
     const { width, height, dots } = camera;
-    const free = Math.max(d.box.w, width - (LEFT_PANELS + RIGHT_PANELS) * dots);
+    // In a very narrow window the panels lie over the machine rather than that it shrinks to a dot.
+    const free = Math.max(width * 0.4, width - (LEFT_PANELS + RIGHT_PANELS) * dots);
     camera.view = Math.max(camera.view, 20 + d.box.h - b.deck.size, (height * d.box.w) / free);
     camera.x = d.box.x + d.box.w / 2 + ((RIGHT_PANELS - LEFT_PANELS) * dots) / 2 / camera.scale;
     // A little above the middle, clear of the panel below.
