@@ -57,6 +57,8 @@ function settle(): void {
   Object.assign(side.show.camera, { x: camera.x, y: camera.y, view: camera.view });
   const { paint, show } = side;
   paint.options({ calmFlash: calm, noShake: false, quality: 'high', joinSteps: false });
+  now.show.launchers.clear();
+  for (const [id, angle] of arena.holds()) now.show.launchers.set(id, angle);
   show.settle(arena.session);
   paint.settle(arena.session);
   arena.launching = side === now;
@@ -95,7 +97,7 @@ function mark(): void {
   byId('lever').textContent = arena.session.board().b.leverDown || arena.starting ? '포탑 재우기' : '포탑 깨우기';
   byId('sound').textContent = loud ? '소리 끄기' : '소리 켜기';
   byId('sound').classList.toggle('on', loud);
-  byId('note').textContent = set.weapon === 'wave' ? '충격파는 새 무기라 전 모습이 없습니다' : '휠로 확대, 끌어서 이동';
+  byId('note').textContent = set.weapon === 'wave' ? '충격파는 새 무기라 전 모습이 없습니다' : set.weapon === 'turret' || set.weapon === 'all' ? '휠로 확대, 끌어서 이동' : '맨 위의 포탑 둘은 불만 비춥니다';
 }
 
 for (const e of document.querySelectorAll<HTMLElement>('[data-set]')) {
@@ -176,6 +178,7 @@ function step(real: number, blind = false): void {
     paint.draw(session, NO_SIGNS, unseen);
     unseen = 0;
   }
+  if (side === now) now.sound.pace = set.slow;
   sound.ear = { x: show.camera.x, half: show.camera.width / show.camera.scale / 2 };
   sound.follow(show.scene.combat, false, false);
 }

@@ -15,7 +15,7 @@ import { flung, type Dying } from './fx';
 import { CREW, goodsOf, ITEMS, KIT, kitOf } from './kit';
 import { ochre } from './kit/things';
 import { rest, restState, type KitOptions, type Motion } from './kit/types';
-import { goods, LIE, otter, walkway, type Rig, type Words } from './models';
+import { goods, LIE, monster, otter, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
 import type { OtterBox } from './pick';
 import { buildModel, Stamper } from './stamp';
@@ -350,6 +350,7 @@ export class World {
       rest(state);
       state.seed = i;
       state.geared = p.gear;
+      state.launcher = show.launchers.has(o.id);
       state.walked = v.walked * STRIDE;
       state.fired = v.fired;
       state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;
@@ -414,7 +415,7 @@ export class World {
       if (!v || !seen(v.x, v.y)) continue;
       rest(state);
       state.seed = m.id;
-      state.motion = v.act === 'stand' ? 'idle' : v.act === 'push' && drives ? 'cling' : v.act;
+      state.motion = v.stun > 0 ? 'stun' : v.act === 'stand' ? 'idle' : v.act === 'push' && drives ? 'cling' : v.act;
       state.speed = cfg.monsters[m.def]?.speed ?? 0;
       state.left = v.left;
       state.every = v.every || 1;
@@ -426,7 +427,7 @@ export class World {
       const y = v.y - v.thrown[1];
       const floor = this.softFloor(board, x, y, sunk, true);
       if (board.d.deck[Math.floor(y) * board.d.width + Math.floor(x)] === 1) this.aboard.set(m.id, floor);
-      stamper.put(kitOf(m.def), ONE, x, floor + v.up, y, v.want, state, show.now);
+      stamper.put(kitOf(m.def), ONE, x, floor + v.up * (monster.LIGHT[m.id % monster.KINDS] ?? 1), y, v.want, state, show.now);
     }
     for (const g of light.dying) {
       if (!seen(g.x, g.y)) continue;

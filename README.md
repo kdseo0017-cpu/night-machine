@@ -32,5 +32,6 @@ keeps one save in the browser, made at every dawn, by hand, and on the way to th
 node dist/tools/selfplay.mjs 40 all               # every bot plays 40 games through the first dark era
 node dist/tools/selfplay.mjs 20 sensible days=25  # one bot plays 20 games on to day 25
 node dist/tools/replay.mjs record.json            # replays a record saved in the game
+node tools/build.mjs range                        # dist/firing-range.html: every weapon at work, before and after
 node tools/browser-check.mjs 1280 720 shots       # plays both starts with a real mouse (needs Playwright)
 ```

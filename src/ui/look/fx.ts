@@ -9,10 +9,11 @@ import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import type { Cues, Quality } from '../painter';
 import type { Spot } from '../session';
-import { flight, type Show } from '../show';
+import { flight, type Show, waveFront } from '../show';
 import { monster } from './models';
 import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
 import { loadBake, type Bake } from './gl/baked';
+import { Bend } from './gl/bend';
 import { Cloud, fireLight } from './gl/clouds';
 import type { Vec3 } from './gl/geo';
 import { shared } from './gl/lit';
@@ -32,7 +33,13 @@ const DUST: Vec3 = [0.37, 0.33, 0.28];
 const SOOT: Vec3 = [0.13, 0.125, 0.12];
 const ASH: Vec3 = [0.05, 0.048, 0.045];
 
-const BLAST_STONES: Burst = { out: [1.5, 5.5], up: [2.4, 7], size: [0.05, 0.17], life: 7, hot: 0.55, color: [0.17, 0.16, 0.155], tone: [0.5, 1.4], from: 0.6 };
+/** What a shell throws up: clods of the ground it lands in, and hot pieces of its own iron. */
+const CLODS: Burst = { out: [1.8, 4.6], up: [3, 7], size: [0.1, 0.34], life: 3, hot: 0, color: [0.23, 0.145, 0.085], tone: [0.5, 1.2], from: 0.6 };
+const IRON: Burst = { out: [3, 7], up: [2, 5], size: [0.04, 0.11], life: 1.6, hot: 1, color: [0.12, 0.115, 0.11], tone: [0.7, 1.2], from: 0.3 };
+/** What a shockwave rolls along the ground. */
+const GRAVEL: Burst = { out: [3, 8], up: [0.8, 2.4], size: [0.05, 0.15], life: 2, hot: 0, color: [0.25, 0.17, 0.11], tone: [0.5, 1.2], from: 0.3 };
+const SOIL: Vec3 = [0.24, 0.17, 0.11];
+const SWEPT: Vec3 = [0.2, 0.155, 0.11];
 const WALL_STONES: Burst = { out: [0.4, 3], up: [1.2, 4.4], size: [0.07, 0.28], life: 26, hot: 0, color: [0.26, 0.28, 0.3], tone: [0.6, 1.5], from: 0.4 };
 const CHIPS: Burst = { out: [0.6, 2.2], up: [1.2, 3], size: [0.04, 0.09], life: 2.5, hot: 0, color: [0.3, 0.32, 0.34], tone: [0.6, 1.2] };
 const ORE_CHIPS: Burst = { out: [0.3, 1.1], up: [0.8, 1.8], size: [0.04, 0.08], life: 2, hot: 0.3, color: [0.2, 0.2, 0.24], tone: [0.7, 1.2] };
@@ -58,7 +65,7 @@ interface Arm {
 }
 const TURRET: Arm = {
   flame: { long: 0.95, wide: 0.52, life: 0.085, color: [4.6, 2.7, 0.95] },
-  light: { reach: 5, k: 8 },
+  light: { reach: 3.6, k: 6 },
   bullet: { long: 1.5, wide: 0.24, color: [4.4, 2.7, 1] },
   smoke: { n: 2, life: 0.55, size: 0.36, alpha: 0.34 },
   chips: 3,
@@ -79,14 +86,22 @@ const BIG_FLASHES = 2;
 /** Guns closer together than this light the same ground. [Claude, for testing] */
 const NEIGHBOUR = 6;
 /** Seconds between two shots there that light it fully. */
-const QUIET = 0.6;
+const QUIET = 0.9;
+/** What is left of a gun's light when a neighbour has just lit the ground. Twelve guns fire in step: their light would add up to a blast twice a second. */
+const AFTER = 0.12;
 /** Seconds between two flames of one gun. At normal speed a gun is slower than this; a fast game would make a strobe of it. */
 const FLAME_REST = 0.4;
-const CLOUDS = 5;
+/** Clouds that can stand at once, and how many of the newest take their full time. */
+const CLOUDS = 6;
+const KEPT = 4;
+/** Shockwaves whose air can be bent at once. */
+const WAVES = 3;
+/** A mortar shell: its size in tiles, how much larger it seems at the top of its way, and the share of the way on which its tail is hot. [Claude, for testing] */
+const SHELL = { size: 0.5, grow: 0.9, cold: 0.45 };
 /** The red around the eyes of a monster on the hull. [Claude, for testing] */
 const ABOARD_EYES = 0.18;
 /** Look numbers of the blast's lamps. [Claude, for testing: fitted to a mortar shell] */
-const LAMP = { burst: 52, flash: 26, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
+const LAMP = { burst: 44, flash: 22, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
 
 type Kind = 'death' | 'strike' | 'wreck' | 'fell' | 'built' | 'made' | 'work' | 'woke' | 'anchor' | 'lever';
 /** Seconds each kind is remembered. */
@@ -143,6 +158,21 @@ interface Blast {
   /** 1 = a full flash; less when others have just gone off. */
   k: number;
   outside: boolean;
+  /** Seconds its smoke is ahead of its age: with many shells the older clouds make room for the new ones. */
+  worn: number;
+  /** Its scorch mark lies under a newer one. */
+  bare: boolean;
+}
+
+/** A shockwave: where its muzzle is, how far the front runs from there, half the angle of its cone. */
+interface Wave {
+  x: number;
+  y: number;
+  angle: number;
+  reach: number;
+  half: number;
+  age: number;
+  seed: number;
 }
 
 /** A monster that falls apart. */
@@ -192,6 +222,8 @@ export class LookFx {
   private shots: Shot[] = [];
   private thumps: Thump[] = [];
   private blasts: Blast[] = [];
+  private waves: Wave[] = [];
+  private readonly bends: Bend[] = [];
   private seeds = 1;
   private readonly jolt = new Jolt();
   private now = 0;
@@ -214,6 +246,7 @@ export class LookFx {
     this.s = new Strokes(scene);
     this.motes = new Motes(scene, quality === 'low' ? 900 : 1800);
     this.over.matrixWorldAutoUpdate = false;
+    for (let i = 0; i < WAVES; i++) this.bends.push(new Bend(this.over));
     void loadBake(renderer, 'blast', quality, () => this.gone).then((bake) => {
       if (!bake) return;
       if (this.gone) return bake.dispose();
@@ -230,18 +263,25 @@ export class LookFx {
         this.add('lever', heart, 0, 1);
       },
       shot: (from, to, byHand, hit, barrel) => this.shoot(from, to, byHand, hit, barrel),
+      waved: (from, angle, reach, wide) => {
+        const [x, y] = [from.x + Math.cos(angle) * 0.75, from.y + Math.sin(angle) * 0.75];
+        this.waves.push({ x, y, angle, reach: reach - 0.4, half: Math.atan2(wide / 2, reach - 1.5), age: 0, seed: this.seeds++ });
+        this.jolt.hit('wave', -Math.cos(angle), -Math.sin(angle));
+      },
       shellFired: (from, to) => {
         this.thumps.push({ x: from.x, y: from.y, angle: Math.atan2(to.y - from.y, to.x - from.x), age: 0, k: this.rush > 3 ? 0.04 : this.rush === 1 && this.bigFlash() ? 1 : LAMP.weak });
         this.jolt.hit('mortar', from.x - to.x, from.y - to.y);
       },
       shellLanded: (at) => {
-        this.blasts.push({ x: at.x, y: at.y, age: 0, seed: this.seeds++, k: this.bigFlash() ? 1 : LAMP.weak, outside: !this.aboard(at.x, at.y) });
+        // One black hole in the ground, however many shells fall there.
+        for (const p of this.blasts) if (Math.hypot(p.x - at.x, p.y - at.y) < 1.6) p.bare = true;
+        this.blasts.push({ x: at.x, y: at.y, age: 0, seed: this.seeds++, k: this.bigFlash() ? 1 : LAMP.weak, outside: !this.aboard(at.x, at.y), worn: 0, bare: false });
         if (this.blasts.length > 12) this.blasts.shift();
         this.knock('blast', at);
       },
       monsterDied: (id, def, at, angle, { after, thrown }) => {
         this.add('death', at, angle, thrown, -after);
-        this.dying.push({ id, def, x: at.x, y: at.y, age: -after, thrown: { angle, k: thrown } });
+        this.dying.push({ id, def, x: at.x, y: at.y, age: -after, thrown: { angle, k: thrown * (monster.LIGHT[id % monster.KINDS] ?? 1) } });
       },
       wallStruck: (at, dx, dy, crowd) => this.add('strike', at, Math.atan2(-dy, -dx), crowd),
       wrecked: (at) => {
@@ -291,15 +331,15 @@ export class LookFx {
     // A miss goes by, and into the ground behind.
     const far = hit ? 0 : 0.6 + hash2(seed, 1, 3) * 1.4;
     const off = hit ? 0 : (hash2(seed, 2, 3) - 0.5) * 1.2;
-    const reach = byHand ? 0.72 : MOUTH.ahead;
+    const reach = byHand ? 0.62 : MOUTH.ahead;
     const side = barrel * MOUTH.side;
     // Guns side by side fire out of step, each twice a second. One shot lights the ground; the next ones stay small.
     const lit = this.shots.some((p) => p.light === 1 && p.age < QUIET && Math.hypot(p.x0 - from.x, p.y0 - from.y) < NEIGHBOUR);
     const echo = this.shots.some((p) => !p.echo && p.age < FLAME_REST && Math.hypot(p.x0 - from.x, p.y0 - from.y) < 0.9);
     this.shots.push({
-      x0: from.x + ca * reach - sa * side, y0: from.y + sa * reach + ca * side, h0: byHand ? Math.min(STEP_H, Math.max(0, this.floorAt(from.x, from.y))) + 0.62 : WALL_H + MOUTH.up,
+      x0: from.x + ca * reach - sa * side, y0: from.y + sa * reach + ca * side, h0: byHand ? Math.min(STEP_H, Math.max(0, this.floorAt(from.x, from.y))) + 0.76 : WALL_H + MOUTH.up,
       x1: to.x + ca * far - sa * off, y1: to.y + sa * far + ca * off, h1: GROUND_Y + (hit ? 0.36 + hash2(seed, 3, 3) * 0.2 : 0.03),
-      age: 0, seed, angle, byHand, barrel, flight: flight(from, to), hit, light: echo ? 0 : lit || this.rush > 3 ? 0.3 : 1, echo,
+      age: 0, seed, angle, byHand, barrel, flight: flight(from, to), hit, light: echo ? 0 : lit || this.rush > 3 ? AFTER : 1, echo,
     });
     if (this.shots.length > 90) this.shots.shift();
   }
@@ -329,6 +369,7 @@ export class LookFx {
     this.dying = [];
     this.shots = [];
     this.thumps = [];
+    this.waves = [];
     this.blasts = [];
     this.jolt.rest();
     this.speed = 0;
@@ -340,12 +381,14 @@ export class LookFx {
     this.now += dt;
     this.jolt.update(dt);
     if (dt <= 0) return;
-    for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.blasts] as const) for (const p of list) p.age += dt;
+    for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
     this.happenings = this.happenings.filter((p) => p.age < LIFE[p.kind]);
     this.dying = this.dying.filter((p) => p.age < monster.GONE);
     this.shots = this.shots.filter((p) => p.age < (p.echo ? 0.07 : 1.2));
     this.thumps = this.thumps.filter((p) => p.age < 2.4);
+    this.waves = this.waves.filter((p) => p.age < 2.2);
     this.blasts = this.blasts.filter((p) => p.age < 40);
+    for (let i = 0; i < this.blasts.length - KEPT; i++) (this.blasts[i] as Blast).worn += dt * 1.5;
     // The ground takes along what lies on it.
     if (show.passed !== 0) {
       for (const p of this.happenings) if (p.outside) p.x -= show.passed;
@@ -366,7 +409,7 @@ export class LookFx {
       const { flame, light: lamp } = p.byHand ? RIFLE : TURRET;
       if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
     }
-    for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * 0.4, WALL_H + 0.8, p.y + Math.sin(p.angle) * 0.4, 7, FLASH.muzzle, 30 * p.k * (1 - p.age / 0.16) * spike);
+    for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * 0.4, WALL_H + 0.8, p.y + Math.sin(p.angle) * 0.4, 5.5, FLASH.muzzle, 18 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
       // The lamp lives as long as the baked fire burns; without a bake it follows a plain curve.
@@ -389,9 +432,10 @@ export class LookFx {
       }
     }
     for (const s of show.shells) {
-      const [x, y, z] = shellAt(s, flown(s, tick));
-      // A shell that is over in a blink would throw a flash along its way.
-      rig.flash(x, y, z, 4.5, FLASH.shell, 7 / this.rush ** 2);
+      const u = flown(s, tick);
+      const [x, y, z] = shellAt(s, u);
+      // Only its hot tail shines, while it rises. A shell that is over in a blink would throw a flash along its way.
+      if (u < SHELL.cold) rig.flash(x, y, z, 3, FLASH.shell, (3 * (1 - u / SHELL.cold)) / this.rush ** 2);
     }
   }
 
@@ -405,13 +449,24 @@ export class LookFx {
     for (const p of this.thumps) this.drawThump(p);
     for (const shell of show.shells) {
       const u = flown(shell, tick);
-      const [x, y, z] = shellAt(shell, u);
-      const [a, b, c] = shellAt(shell, Math.max(0, u - 0.05));
-      s.streak(a, b, c, x, y, z, 0.2, 2.6, 1.3, 0.4);
-      s.disc(x, y, z, 0.75, 4.5, 2.6, 1);
-      s.disc(x, y, z, 0.3, 6, 5, 3.4);
+      let [x, y, z] = shellAt(shell, u);
+      const [a, b, c] = shellAt(shell, Math.max(0, u - 0.04));
+      // It leaves the mouth of the tube, not the middle of the mount.
+      const lead = 0.3 * (1 - u) ** 4;
+      const way = Math.atan2(shell.y - shell.y0, shell.x - shell.x0);
+      x += Math.cos(way) * lead;
+      z += Math.sin(way) * lead;
+      const [e, f, g] = shellAt(shell, u + 0.01);
+      // Seen from above, height is size: it comes nearer, hangs, and falls away. The ground shows where it is by its shadow.
+      const high = 4 * u * (1 - u);
+      const size = SHELL.size * (1 + SHELL.grow * high);
+      s.shell(x, y, z, e, f, g, size);
+      s.mark(shell.x0 + (shell.x - shell.x0) * u, ground, shell.y0 + (shell.y - shell.y0) * u, 0.7 + 0.9 * high, 0.75 - 0.5 * high, 0.3);
+      const hot = Math.max(0, 1 - u / SHELL.cold);
+      s.streak(a, b, c, x, y, z, size * 0.55, 0.9 + 2.4 * hot, 0.36 + 1.1 * hot, 0.1 + 0.3 * hot);
     }
     for (const p of this.blasts) this.drawBlast(p, ground);
+    for (const p of this.waves) this.drawWave(p, ground);
     for (const p of this.happenings) this.drawHappening(p, ground);
     this.swarmDust(show, ground);
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
@@ -421,11 +476,16 @@ export class LookFx {
 
     this.anySeen = false;
     this.clouds_.forEach((c) => c.hide());
+    this.bends.forEach((c, i) => {
+      const p = this.waves[this.waves.length - 1 - i];
+      if (p && c.show(p.x, 0.5, p.y, p.angle, waveFront(p.age, p.reach), p.reach, p.half)) this.anySeen = true;
+      else c.hide();
+    });
     if (!this.bake) return;
     // The latest blasts get the clouds; an older one has thinned out by then.
     this.blasts.slice(-CLOUDS).forEach((p, i) => {
       const cloud = this.clouds_[i];
-      if (cloud?.show(p.x, p.outside ? ground : 0, p.y, p.outside, p.age, hash2(p.seed, 5, 1), rig.place(p.seed), this.calm || p.k < 1)) this.anySeen = true;
+      if (cloud?.show(p.x, p.outside ? ground : 0, p.y, p.outside, p.age + p.worn, hash2(p.seed, 5, 1), rig.place(p.seed), this.calm || p.k < 1)) this.anySeen = true;
     });
   }
 
@@ -481,45 +541,59 @@ export class LookFx {
     }
   }
 
-  /** A mortar's thump: a tongue of flame out of the tube and a ring of smoke that rolls off the wall. */
+  /** A mortar's thump: a short tongue of flame out of the tube, and dust pressed out from under the mount all round. */
   private drawThump(p: Thump): void {
     const { s } = this;
     const a = p.age;
-    const x = p.x + Math.cos(p.angle) * 0.35;
-    const z = p.y + Math.sin(p.angle) * 0.35;
+    const ca = Math.cos(p.angle);
+    const sa = Math.sin(p.angle);
+    const x = p.x + ca * 0.3;
+    const z = p.y + sa * 0.3;
     const y = WALL_H + 0.75;
     s.from(false);
-    if (a < 0.15) {
-      const k = (1 - a / 0.15) * (this.calm ? 0.45 : 1) * p.k;
-      s.disc(x, y + 0.2, z, 1.7, 5 * k, 3.2 * k, 1.5 * k);
-      s.fire(x + Math.cos(p.angle) * 0.2, y + 0.3, z + Math.sin(p.angle) * 0.2, 0.7 + a * 3, 4 * k, 2 * k, 0.6 * k, 0.9 * k, a * 9, 3);
+    if (a < 0.12) {
+      const k = (1 - smoothstep(0.25, 1, a / 0.12)) * (this.calm ? 0.45 : 1) * (0.5 + 0.5 * p.k);
+      s.disc(x + ca * 0.1, y + 0.1, z + sa * 0.1, 0.7, 2.6 * k, 1.5 * k, 0.6 * k);
+      s.streak(x, y, z, x + ca * 0.75, y + 0.9, z + sa * 0.75, 0.62, 4 * k, 2.4 * k, 0.9 * k, SHAPE.flame);
     }
-    for (let i = 0; i < 7; i++) {
-      const k = a / 2.4;
-      const r = hash2(i, 11, 5) * TAU;
-      const d = 0.25 + k * (0.5 + hash2(i, 12, 5) * 0.7);
-      s.smoke(x + Math.cos(r) * d, y + 0.1 + k * 0.9, z + Math.sin(r) * d, 0.55 + k * 1.3, SMOKE, 1, 0.5 * Math.min(1, a / 0.05) * (1 - k) ** 1.5, r + k, i + 0.5, 1);
+    if (a < 0.5) for (let i = 0; i < 10; i++) {
+      const k = a / 0.5;
+      const r = (i / 10) * TAU + hash2(i, 13, 5) * 0.4;
+      const d = 0.42 + 0.42 * (1 - (1 - k) ** 2);
+      s.smoke(p.x + Math.cos(r) * d, WALL_H + 0.08 + k * 0.06, p.y + Math.sin(r) * d, 0.2 + k * 0.26, DUST, 1.1, 0.5 * (1 - k) ** 1.3, r, i + 0.5, 0.3);
+    }
+    if (a < 0.9) for (let i = 0; i < 4; i++) {
+      const k = a / 0.9;
+      const d = 0.15 + a * (0.5 + 0.3 * i);
+      s.smoke(x + ca * d + (hash2(i, 11, 5) - 0.5) * 0.25, y + 0.15 + k * 0.8, z + sa * d + (hash2(i, 12, 5) - 0.5) * 0.25, 0.4 + k * 0.7, SMOKE, 1, 0.42 * Math.min(1, a / 0.04) * (1 - k) ** 1.5, i + k, i + 0.5, 1);
     }
   }
 
+  /** A shell lands: earth and iron fly, then the baked fire and its black smoke stand over the place. */
   private drawBlast(p: Blast, level: number): void {
     const { s } = this;
     const a = p.age;
     const ground = p.outside ? level : 0;
+    const h = (i: number, k: number): number => hash2(i, p.seed, k);
     s.from(p.outside);
-    s.mark(p.x, ground, p.y, 3.3, 0.8 * Math.min(1, a / 0.08) * Math.max(0, 1 - a / 40), hash2(p.seed, 3, 9));
-    if (a > 7) return;
-    for (let i = 0; i < 26; i++) s.fragment(p.x, ground + 0.25, p.y, ground, p.seed, i, a - 0.03, BLAST_STONES);
-    if (a < 0.9) for (let i = 0; i < 22; i++) {
-      const h = (k: number): number => hash2(i, p.seed, k);
-      s.spark(p.x, ground + 0.5, p.y, h(31) * TAU, 4 + h(32) * 8, 2 + h(33) * 4.5, a, 0.3 + h(34) * 0.55, ground, 0.08, 4, 2, 0.5);
+    if (!p.bare) s.mark(p.x, ground, p.y, 2.8, 0.75 * Math.min(1, a / 0.08) * Math.max(0, 1 - a / 40), h(3, 9));
+    if (a > 3.2) return;
+    for (let i = 0; i < 16; i++) s.fragment(p.x, ground + 0.2, p.y, ground, p.seed, i, a - 0.02, CLODS);
+    for (let i = 0; i < 7; i++) s.fragment(p.x, ground + 0.3, p.y, ground, p.seed + 0.5, i, a, IRON);
+    if (a < 0.7) for (let i = 0; i < 9; i++) s.spark(p.x, ground + 0.5, p.y, h(i, 31) * TAU, 4 + h(i, 32) * 7, 2 + h(i, 33) * 4, a, 0.25 + h(i, 34) * 0.4, ground, 0.07, 3.4, 1.7, 0.45);
+    // The ground bursts open: jets of soil, thrown out faster than the fire grows, and gone when it has.
+    if (a < 0.55) for (let i = 0; i < 12; i++) {
+      const k = a / 0.55;
+      const r = (Math.floor(i / 2) / 6) * TAU + h(Math.floor(i / 2), 35) * 0.9;
+      const d = (0.5 + 2.1 * (1 - (1 - k) ** 3)) * (i % 2 ? 0.72 : 1) * (0.75 + 0.4 * h(i, 36));
+      s.smoke(p.x + Math.cos(r) * d, ground + 0.25 + 0.7 * k * (1 - k), p.y + Math.sin(r) * d, 0.4 + k * 0.55, SOIL, 0.7 + 0.4 * h(i, 37), 0.95 * Math.min(1, a / 0.03) * (1 - k) ** 0.9, r, i + p.seed, 0.2);
     }
-    // Soil thrown up around the foot of the fire: it settles as a low skirt of dust.
-    if (a < 2.2) for (let i = 0; i < 9; i++) {
-      const k = a / 2.2;
-      const r = (i / 9) * TAU + hash2(i, p.seed, 35);
-      const d = 0.5 + 1.5 * (1 - (1 - k) ** 3) * (0.7 + 0.5 * hash2(i, p.seed, 36));
-      s.smoke(p.x + Math.cos(r) * d, ground + 0.2 + k * 0.4, p.y + Math.sin(r) * d, 0.7 + k * 1.3, DUST, 1, 0.42 * Math.min(1, a / 0.08) * (1 - k) ** 1.4, r, i + p.seed, 0.4);
+    // What falls back lies round the foot of the smoke for a moment.
+    if (a > 0.15 && a < 1.7) for (let i = 0; i < 7; i++) {
+      const k = (a - 0.15) / 1.55;
+      const r = (i / 7) * TAU + h(i, 38);
+      const d = 1.35 + 0.6 * k * (0.7 + 0.5 * h(i, 39));
+      s.smoke(p.x + Math.cos(r) * d, ground + 0.18 + k * 0.2, p.y + Math.sin(r) * d, 0.6 + k * 0.7, SOIL, 1, 0.34 * Math.min(1, k * 8) * (1 - k) ** 1.3, r, i + p.seed, 0.3);
     }
     if (this.bake) return;
     // The painted stand-in for the baked fire.
@@ -549,6 +623,42 @@ export class LookFx {
       const d = h(52) * spread * (0.4 + 0.6 * out + 0.4 * k);
       this.s.smoke(p.x + Math.cos(r) * d, p.h + 0.25 + k * rise, p.y + Math.sin(r) * d, (size + k * grow) * (0.7 + h(53) * 0.6), color, tone * (0.8 + h(54) * 0.4), alpha * (1 - k) ** 1.2 * Math.min(1, p.age / 0.06), r, i + p.seed, 1);
     }
+  }
+
+  /** A shockwave: a dull puff at the muzzle, and the dust it sweeps off the ground in a widening front. The air itself is gl/bend.ts. */
+  private drawWave(p: Wave, ground: number): void {
+    const { s } = this;
+    const a = p.age;
+    const h = (i: number, k: number): number => hash2(i, p.seed, k);
+    const at = (i: number, n: number): number => p.angle + p.half * (((i + 0.5) / n) * 2 - 1) * 0.94;
+    s.from(false);
+    if (a < 0.55) for (let i = 0; i < 5; i++) {
+      const k = a / 0.55;
+      const d = 0.1 + (0.35 + 0.3 * i) * (1 - (1 - k) ** 3);
+      const side = (h(i, 51) - 0.5) * d;
+      s.smoke(p.x + Math.cos(p.angle) * d - Math.sin(p.angle) * side, STEP_H + 0.65, p.y + Math.sin(p.angle) * d + Math.cos(p.angle) * side, 0.24 + k * 0.6, SMOKE, 1.1, 0.4 * (1 - k) ** 1.4, i, i + p.seed, 0.6);
+    }
+    s.from(true);
+    // The front rolls the dust up before it. When it has run out the dust stands a moment and thins.
+    const far = waveFront(a, p.reach);
+    const over = Math.max(0, a - 0.3);
+    if (over < 0.8) for (let i = 0; i < 20; i++) {
+      const r = at(i, 20) + (h(i, 52) - 0.5) * 0.08;
+      const d = far * (0.9 + 0.1 * h(i, 53)) + over * 0.35;
+      const k = over / 0.8;
+      s.smoke(p.x + Math.cos(r) * d, ground + 0.22 + k * 0.25, p.y + Math.sin(r) * d, 0.3 + (0.45 * far) / p.reach + k * 0.55, SWEPT, 1.05 + 0.25 * h(i, 54), 0.5 * smoothstep(0.7, 1.7, far) * (1 - k) ** 1.4, r + a * 3, i + p.seed, 0.4);
+    }
+    // What it leaves behind on its way: thin streaks of dust that still drift outward.
+    for (let i = 0; i < 16; i++) {
+      const r = at(i, 16) + (h(i, 55) - 0.5) * 0.1;
+      const from = 1.1 + h(i, 56) * (p.reach - 1.6);
+      const b = a - 0.42 * (1 - (1 - from / p.reach) ** (1 / 2.2));
+      if (b < 0 || b > 0.7) continue;
+      const k = b / 0.7;
+      const d = from + 0.7 * (1 - (1 - k) ** 3);
+      s.smoke(p.x + Math.cos(r) * d, ground + 0.12 + k * 0.12, p.y + Math.sin(r) * d, 0.35 + k * 0.5, SWEPT, 1, 0.28 * (1 - k) ** 1.5, r, i + p.seed, 0.4);
+    }
+    for (let i = 0; i < 12; i++) s.fragment(p.x + Math.cos(at(i, 12)) * 1.4, ground + 0.05, p.y + Math.sin(at(i, 12)) * 1.4, ground, p.seed, i, a - 0.08, GRAVEL, { angle: at(i, 12), spread: 0.3 });
   }
 
   private drawHappening(p: Happening, ground: number): void {
@@ -710,6 +820,7 @@ export class LookFx {
     this.s.dispose();
     this.motes.dispose();
     for (const c of this.clouds_) c.dispose();
+    for (const c of this.bends) c.dispose();
     this.clouds_ = [];
     this.bake?.dispose();
     this.bake = null;

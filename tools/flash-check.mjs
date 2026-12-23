@@ -19,6 +19,8 @@
  *        --slot=<file>   a saved game instead    --lever=<s>  pulls the lever after so many seconds
  *        --speed=3       the game at 3, 6 or 12 times its speed
  *        --page=<file>   the built page (default dist/night-machine.html)
+ *        --range=all12   the firing range instead (node tools/build.mjs range): turret, mortar, rifle, wave or all, with 1, 4
+ *                        or 12 of them; --before = the look from before
  *        --jobs=3        browsers side by side: the time is cut into parts that overlap by a second
  */
 import { readFileSync } from 'node:fs';
@@ -36,7 +38,8 @@ const HOUR = args.includes('--day') ? 12 : 21;
 const JOBS = +flag('jobs', 3);
 const FROM = +flag('from', 0);
 const SPEED = +flag('speed', 1);
-const PAGE = resolve(root, flag('page', 'dist/night-machine.html'));
+const RANGE = /^([a-z]+?)(\d+)$/.exec(flag('range', ''));
+const PAGE = resolve(root, flag('page', RANGE ? 'dist/firing-range.html' : 'dist/night-machine.html'));
 const FPS = 30, FPS_B = 60;
 const W = 480, H = 270, CELL = 10, CW = W / CELL, CH = H / CELL; // 48 x 27 cells
 const WIN_W = 8, WIN_H = 6, LARGE = 12; // window in cells, cells that make a transition large
@@ -238,14 +241,16 @@ async function open(browser, slot) {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   await page.addInitScript(([slot, options]) => { if (slot) localStorage.setItem('night-machine-save', slot); localStorage.setItem('night-machine-options', options); }, [slot, JSON.stringify({ muted: true, painter: 'look', quality: 'high', calmFlash: CALM })]);
-  await page.goto(`${pathToFileURL(PAGE)}#dev`);
+  await page.goto(`${pathToFileURL(PAGE)}#${RANGE ? 'film' : 'dev'}`);
+  if (RANGE) await page.evaluate((o) => { document.getElementById('panel').hidden = true; range.set(o); globalThis.nightMachine = { film: range.film, painter: range.painter }; }, { weapon: RANGE[1], count: +RANGE[2], day: HOUR === 12 ? 1 : 0, after: args.includes('--before') ? 0 : 1, speed: SPEED, calm: CALM });
   return page;
 }
 
 const t0 = Date.now();
 const browsers = await Promise.all(Array.from({ length: JOBS }, launch));
 let slot;
-if (flag('slot', '')) slot = readFileSync(resolve(flag('slot', '')), 'utf8');
+if (RANGE) slot = null;
+else if (flag('slot', '')) slot = readFileSync(resolve(flag('slot', '')), 'utf8');
 else {
   const page = await open(browsers[0], null);
   slot = await page.evaluate(([n, hour]) => JSON.stringify(nightMachine.busyNight(n, hour)), [monsters, HOUR]);
@@ -257,8 +262,9 @@ const parts = await Promise.all(browsers.map(async (browser, k) => {
   const from = FROM + each * k, n = Math.round((each + 1) * FPS_B);
   const page = await open(browser, slot);
   // a loaded game waits for the player: let it go on
-  await page.evaluate(() => { document.getElementById('goOn').click(); document.getElementById('pause').click(); nightMachine.film(0); });
+  if (!RANGE) await page.evaluate(() => { document.getElementById('goOn').click(); document.getElementById('pause').click(); nightMachine.film(0); });
   await page.waitForFunction(() => { nightMachine.film(0); return nightMachine.painter().bakedMB > 20; }, null, { timeout: 120000, polling: 300 });
+  if (RANGE) await page.evaluate(() => range.set({})); // the bake may have come late: from the start
   // the way there goes by unseen; the last second of it is drawn, so that what still burns is there
   await page.evaluate(([from, lever]) => { for (let i = 0; i < Math.round(from * 30); i++) { if (lever >= 0 && Math.round(lever * 30) === i) nightMachine.send({ type: 'lever.set', down: true }); nightMachine.film(1 / 30, i < from * 30 - 10); } }, [from, lever]);
   const frames = [];
@@ -266,7 +272,7 @@ const parts = await Promise.all(browsers.map(async (browser, k) => {
     const at = from + frames.length / FPS_B;
     if (lever >= at && lever < at + 0.25) await page.evaluate(() => nightMachine.send({ type: 'lever.set', down: true }));
     // The game drops to normal speed by itself at some moments: whoever wants it fast presses again.
-    if (SPEED > 1) await page.evaluate((x) => document.querySelector(`[data-speed="${x}"]`).click(), SPEED);
+    if (SPEED > 1 && !RANGE) await page.evaluate((x) => document.querySelector(`[data-speed="${x}"]`).click(), SPEED);
     const [w, h, more] = await page.evaluate(sample, [Math.min(15, n - frames.length), FINE, at]);
     if (w !== W || h !== H) throw new Error(`the canvas is ${w}x${h}, not ${W}x${H}`);
     frames.push(...more);

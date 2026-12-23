@@ -21,6 +21,8 @@ type Side = 'n' | 'e' | 'w';
 type Spot = readonly [number, number];
 interface Plan {
   turrets: readonly Spot[];
+  /** Turrets that only shine: in a real raid no weapon stands in the dark by itself. */
+  lamps: readonly Spot[];
   mortars: readonly Spot[];
   /** Firing steps with an otter each; the first `waves` of them hold a launcher instead of a rifle. */
   steps: readonly Spot[];
@@ -31,18 +33,19 @@ interface Plan {
 
 const GUNS: readonly Spot[] = [[4, 0], [0, 0], [8, 0], [8, 4], [2, 0], [6, 0], [0, 4], [8, 2], [0, 2], [8, 6], [0, 6], [8, 8]];
 const STEPS: readonly Spot[] = [[4, 1], [6, 1], [2, 1], [7, 4], [5, 1], [3, 1], [1, 4], [7, 2], [1, 2], [7, 6], [1, 6], [7, 3]];
+const LAMPS: readonly Spot[] = [[1, 0], [7, 0]];
 const AT: readonly Spot[] = [[3, 0], [7, 0], [8, 5]];
 
 function planOf({ weapon, count }: Order): Plan {
   const from: readonly Side[] = count === 1 ? ['n'] : count === 4 ? ['n', 'n', 'e'] : ['n', 'n', 'e', 'w'];
   const crowd = { 1: 14, 4: 30, 12: 64 }[count];
-  const none = { turrets: [], mortars: [], steps: [], waves: 0, from };
-  if (weapon === 'turret') return { ...none, turrets: GUNS.slice(0, count), crowd };
+  const none = { turrets: [], lamps: LAMPS, mortars: [], steps: [], waves: 0, from };
+  if (weapon === 'turret') return { ...none, lamps: [], turrets: GUNS.slice(0, count), crowd };
   if (weapon === 'mortar') return { ...none, mortars: GUNS.slice(0, count), crowd: crowd + 10 };
   if (weapon === 'rifle') return { ...none, steps: STEPS.slice(0, count), crowd };
   if (weapon === 'wave') return { ...none, steps: STEPS.slice(0, count), waves: count, crowd: crowd + 14 };
   const share = { 1: 1, 4: 2, 12: 3 }[count];
-  return { ...none, turrets: GUNS.slice(0, count), mortars: AT.slice(0, { 1: 1, 4: 1, 12: 3 }[count]), steps: STEPS.slice(0, share + 1), waves: 1, crowd: crowd + 6 };
+  return { ...none, lamps: [], turrets: GUNS.slice(0, count), mortars: AT.slice(0, { 1: 1, 4: 1, 12: 3 }[count]), steps: STEPS.slice(0, share + 1), waves: 1, crowd: crowd + 6 };
 }
 
 /** The room of the game's own late base, as far as the firing steps leave place for it. */
@@ -97,7 +100,7 @@ export class Arena {
         power: { ...battle.power, output: PLENTY },
         start: {
           ...battle.start,
-          turrets: [...plan.turrets.map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y }))],
+          turrets: [...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y }))],
           objects: [...ROOM, ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
           otters: (plan.steps.length > 0 ? plan.steps : ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),
           goods: { stone: 60, steel: 90, ore: 20 },
@@ -181,6 +184,12 @@ export class Arena {
       o.hp = this.config.battle.otter.hp;
       if (this.launchers.includes(o.id)) o.reload = 1000;
     }
+    const { deck } = b;
+    const { width } = session.board().d;
+    for (const [x, y] of this.plan.lamps) {
+      const aim = b.aiming[String((deck.y + y) * width + deck.x + x)];
+      if (aim) aim.reload = 1000;
+    }
     const events = session.frame(seconds).filter((e) => e.type !== 'raid.alarm');
     this.waves = [];
     if (b.leverDown) this.starting = false;
@@ -194,18 +203,31 @@ export class Arena {
     return events;
   }
 
+  /** Out over the nearest wall. */
+  private outward(o: { x: number; y: number }): readonly [number, number] {
+    const { deck } = this.session.board().b;
+    const x = o.x - deck.x;
+    const y = o.y - deck.y;
+    const last = deck.size - 1;
+    const [dx, dy] = ([[0, -1, y], [1, 0, last - x], [-1, 0, x], [0, 1, last - y]] as const).reduce((p, q) => (q[2] < p[2] ? q : p));
+    return [dx, dy];
+  }
+
+  /** Who holds a launcher, and which way. */
+  holds(): [number, number][] {
+    return this.session.board().b.otters.filter((o) => this.launchers.includes(o.id)).map((o) => {
+      const [dx, dy] = this.outward(o);
+      return [o.id, Math.atan2(dy, dx)];
+    });
+  }
+
   /** The rule as it is decided (docs/DECISIONS.md): a cone; all in it go back together and stand still. */
   private push(id: number): ShockWave | null {
     const board = this.session.board();
     const { b, d } = board;
     const o = b.otters.find((x) => x.id === id);
     if (!o || o.cost > 0) return null;
-    const { deck } = b;
-    // Out over the nearest wall.
-    const x = o.x - deck.x;
-    const y = o.y - deck.y;
-    const last = deck.size - 1;
-    const [dx, dy] = ([[0, -1, y], [1, 0, last - x], [-1, 0, x], [0, 1, last - y]] as const).reduce((p, q) => (q[2] < p[2] ? q : p));
+    const [dx, dy] = this.outward(o);
     const from = { x: o.x + 0.5, y: o.y + 0.5 };
     const pushed: ShockWave['pushed'] = [];
     const hit = b.monsters.filter((m) => {

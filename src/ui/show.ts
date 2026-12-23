@@ -62,6 +62,10 @@ export interface MonsterView {
   beat: number;
   /** Seconds it has been on its way: turns its steps. */
   walked: number;
+  /** A shockwave throws it from here to where the world has it. */
+  shove: { x: number; y: number; age: number } | null;
+  /** Seconds for which it is still dazed by it. */
+  stun: number;
   act: 'stand' | 'walk' | 'strike' | 'push';
   /** Where it wants to go or strike, without the tics of `angle`. */
   want: number;
@@ -121,6 +125,8 @@ export interface FlyingShell {
   y: number;
   start: number;
   land: number;
+  /** Its whistle has begun. */
+  falls: boolean;
 }
 
 /**
@@ -140,6 +146,13 @@ export interface ShockWave {
   pushed: { id: number; dx: number; dy: number }[];
 }
 
+/** How a shockwave runs: seconds until it is over, how it slows down, and seconds that those it strikes slide. [Claude, for testing] */
+const BLOW = { seconds: 0.42, slows: 2.2, slide: 0.42 };
+/** Tiles the front has come after `age` seconds. */
+export const waveFront = (age: number, reach: number): number => reach * (1 - (1 - Math.min(1, age / BLOW.seconds)) ** BLOW.slows);
+/** Seconds until it is `far` tiles away. */
+const waveArrives = (far: number, reach: number): number => BLOW.seconds * (1 - (1 - Math.min(1, far / reach)) ** (1 / BLOW.slows));
+
 /** A monster the dark has taken: it fades within three seconds. */
 export interface Ghost {
   x: number;
@@ -151,7 +164,7 @@ export interface Ghost {
 export const GHOST_SECONDS = 3;
 
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
-export type Play = (sound: SoundName, at?: Spot, power?: number) => void;
+export type Play = (sound: SoundName, at?: Spot, power?: number, seconds?: number) => void;
 
 export class Show {
   readonly camera = new Camera();
@@ -264,8 +277,9 @@ export class Show {
             m.aim = to;
             m.held = 0.8;
           }
-          this.cues?.shot(from, to, byHand, e.hit, byHand ? 0 : this.mountView(e.shooter).shots % 2 ? -1 : 1);
-          this.play(byHand ? 'otterGun' : 'turret', from);
+          const barrel = byHand ? 0 : this.mountView(e.shooter).shots % 2 ? -1 : 1;
+          this.cues?.shot(from, to, byHand, e.hit, barrel);
+          this.play(byHand ? 'otterGun' : 'turret', from, barrel);
           if (e.hit && target) {
             target.driven = angle;
             this.bullets.push({ left: flight(from, to), id: e.target, angle, far: byHand ? 0.1 : 0.24 });
@@ -282,7 +296,7 @@ export class Show {
           m.fired = 0;
           m.shots++;
           m.aim = to;
-          this.shells.push({ x0: from.x, y0: from.y, x: to.x, y: to.y, start: e.tick, land: e.land });
+          this.shells.push({ x0: from.x, y0: from.y, x: to.x, y: to.y, start: e.tick, land: e.land, falls: false });
           this.cues?.shellFired(from, to);
           this.play('mortar', from);
           break;
@@ -422,13 +436,30 @@ export class Show {
     }
   }
 
+  /** Who holds the shockwave launcher, and which way it is held. */
+  readonly launchers = new Map<number, number>();
+
   /** The shockwave launcher is let off. */
-  wave(_w: ShockWave): void {}
+  wave(w: ShockWave): void {
+    const o = this.otterView(w.otter);
+    o.fired = 0;
+    o.aim = o.angle = w.angle;
+    o.aimed = 1.2;
+    for (const p of w.pushed) {
+      const v = this.monsters.get(p.id);
+      if (!v) continue;
+      // Each is caught when the front is there; from then on they slide as one.
+      v.shove = { x: v.x, y: v.y, age: -waveArrives(Math.hypot(v.x - w.from.x, v.y - w.from.y), w.reach) };
+      v.stun = Math.max(v.stun, w.still - v.shove.age);
+    }
+    this.cues?.waved?.(w.from, w.angle, w.reach, w.wide);
+    this.play('wave', w.from);
+  }
 
   private monsterView(id: number, at: Spot): MonsterView {
     let v = this.monsters.get(id);
     if (!v) {
-      v = { x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0 };
+      v = { x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0 };
       this.monsters.set(id, v);
     }
     return v;
@@ -474,6 +505,11 @@ export class Show {
     this.off = new Set(Object.keys(aiming).filter((key) => (aiming[key]?.onSince ?? 0) < 0).map(Number));
     const { tick } = session.world.clock;
     this.shells = this.shells.filter((s) => s.land > tick);
+    for (const s of this.shells) {
+      if (s.falls || tick < s.start + (s.land - s.start) * 0.45) continue;
+      s.falls = true;
+      this.play('fall', s, 1, (s.land - tick) / config.tickRate / Math.max(1, session.speed));
+    }
     this.working = new Set(b.objects.filter((o) => objectDef(cfg, o).device && deviceStatus(board, o) === 'working').map((o) => o.id));
     this.scene.refresh(board, this.grid);
     this.scene.update(still ? 0 : real);
@@ -553,6 +589,17 @@ export class Show {
       }
       v.x = at.x + 0.5 + ox + v.kx;
       v.y = at.y + 0.5 + oy + v.ky;
+      v.stun = Math.max(0, v.stun - dt);
+      if (v.shove) {
+        const { shove } = v;
+        shove.age += dt;
+        const k = Math.max(0, Math.min(1, shove.age / BLOW.slide));
+        const e = 1 - (1 - k) ** 3;
+        v.x = shove.x + (v.x - shove.x) * e;
+        v.y = shove.y + (v.y - shove.y) * e;
+        v.up += 0.5 * k * (1 - k) ** 2 * 2;
+        if (k >= 1) v.shove = null;
+      }
       v.thrown = [throwX, throwY];
       v.want = want;
       v.blink -= dt;
@@ -594,6 +641,7 @@ export class Show {
           this.play('work', site);
         }
       } else if (v.aimed > 0) want = v.aim;
+      else if (this.launchers.has(o.id) && b.raid) want = this.launchers.get(o.id) as number;
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
       if (want !== null && !o.down) v.angle = turn(v.angle, want, dt * 12);
     }

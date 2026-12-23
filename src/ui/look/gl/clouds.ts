@@ -59,6 +59,8 @@ const VERT = /* glsl */ `
     gl_Position.z = 0.0;
   }`;
 
+/** How much of a monster's eyes the smoke lets through: whoever walks in it must still be seen. */
+const BLAST_EYES = '0.8';
 const FRAG = /* glsl */ `
   precision highp sampler2DArray;
   uniform sampler2DArray tA; uniform sampler2DArray tB; uniform sampler2DArray tAux; uniform sampler2DArray tHeat;
@@ -120,20 +122,31 @@ const FRAG = /* glsl */ `
     // nothing from outside hangs over the base
     vec2 q = abs(P.xz - uEat.xy) - uEat.z;
     float k = seen * uFade * mix(1.0, smoothstep(-0.05, 0.3, max(q.x, q.y)), uOutside);
+    // red eyes glow through it
+    vec3 behind = texture2D(tUnder, su).rgb;
+    k *= 1.0 - ${BLAST_EYES} * smoothstep(0.25, 1.0, behind.r) * smoothstep(0.45, 0.2, behind.g / max(behind.r, 1e-3));
     gl_FragColor = vec4(c * k, al * k);
   }`;
 
 /** Look numbers of a shell's blast. The fire is less than a quarter as wide as the big one of round 7, and much quicker. */
 export const BLAST = {
-  /** Tiles per tile of the simulation, how much faster it runs, and the simulation's second in which the fire starts. */
-  scale: 0.22, pace: 2.2, ignite: 0.9,
+  /** Tiles per tile of the simulation, and the simulation's second in which the fire starts. */
+  scale: 0.2, ignite: 0.9,
+  /** How much faster than the simulation it runs: this much once the smoke rolls, twice as fast at first, for about `rush` seconds. */
+  pace: 1.1, rush: 0.5,
+  /** Seconds in which the fire goes out: what is left is the heavy black smoke. */
+  burn: [0.32, 1.05] as const,
   /** Brightness of the fire; how much its dim parts are held back, early and late. */
   fire: 0.55, toe: [2.6, 0.25] as const, inner: 0.5,
   /** Seconds after the fire at which the smoke starts to thin out, and how long that takes. */
-  thin: 0.8, over: 1.3,
+  thin: 1.3, over: 1.3,
   /** With flashes reduced: a dim fire would turn deep red, so it burns yellower instead. */
   calm: { fire: 0.17, shift: 0.14 },
 };
+
+/** How far the simulation has come after `age` seconds, from the start of the fire. */
+const elapsed = (age: number): number => BLAST.pace * (age + BLAST.rush * (1 - Math.exp(-age / BLAST.rush)));
+const burning = (age: number): number => 1 - smoothstep(BLAST.burn[0], BLAST.burn[1], age);
 
 export class Cloud {
   private readonly U;
@@ -166,7 +179,7 @@ export class Cloud {
   show(x: number, y: number, z: number, outside: boolean, age: number, seed: number, own: number, calm: boolean): boolean {
     const { U } = this;
     const { frames } = this.bake;
-    const s = age * BLAST.pace;
+    const s = elapsed(age);
     const fade = 1 - smoothstep(BLAST.thin, BLAST.thin + BLAST.over, age);
     this.mesh.visible = fade > 0.003;
     if (!this.mesh.visible) return false;
@@ -179,7 +192,7 @@ export class Cloud {
     U.uScale.value.set(BLAST.scale * (0.92 + 0.2 * seed), seed > 0.5 ? -1 : 1);
     U.uWinA.value.set(a.cx, a.cv, a.size, M.a);
     U.uWinB.value.set(b.cx, b.cv, b.size, M.b);
-    U.uMix.value.set(M.f, M.dt, BLAST.fire * (calm ? BLAST.calm.fire * smoothstep(0, 0.5, s) : 1) * evenness(this.bake, t), calm ? BLAST.calm.shift : 0);
+    U.uMix.value.set(M.f, M.dt, BLAST.fire * burning(age) * (calm ? BLAST.calm.fire * smoothstep(0, 0.5, s) : 1) * evenness(this.bake, t), calm ? BLAST.calm.shift : 0);
     const over = Math.max(0, t - (frames[frames.length - 1] as Moment).t);
     U.uAfter.value = over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0;
     U.uFade.value = fade;
@@ -233,12 +246,12 @@ const _at: At = { a: 0, b: 0, f: 0, dt: 1 };
 
 /** 0-1: how strongly the fire shines, `age` seconds after the blast began. */
 export function fireLight(bake: Bake, age: number): number {
-  const t = age * BLAST.pace + BLAST.ignite;
+  const t = elapsed(age) + BLAST.ignite;
   const { frames } = bake;
   if (t >= (frames[frames.length - 1] as Moment).t) return 0;
   const M = moment(_at, frames, t);
   const v = sides(frames[M.a] as Moment) * (1 - M.f) + sides(frames[M.b] as Moment) * M.f;
-  return (v * evenness(bake, t)) / Math.max(1e-6, peakOf(bake));
+  return (v * burning(age) * evenness(bake, t)) / Math.max(1e-6, peakOf(bake));
 }
 const peaks = new WeakMap<Bake, number>();
 function peakOf(bake: Bake): number {

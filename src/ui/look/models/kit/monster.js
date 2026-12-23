@@ -1,7 +1,7 @@
 // The basic monster: six bodies of the same broken stone. It moves like a badly cut film: it stands, snaps, stands.
 //   state: { x, y, z, face, act, kind: 0..5, seed, since, speed, scale }
 //     face    where it goes: an angle on the map, 0 = +x (right), a quarter turn = +z (down the picture)
-//     act     'walk' | 'push' (in the crowd before the wall) | 'strike' | 'cling' (on a hull that drives) | 'wait' | 'die'
+//     act     'stun' (a shockwave has knocked it silly: flat, legs out, slow, its eyes half gone) | 'walk' | 'push' (in the crowd before the wall) | 'strike' | 'cling' (on a hull that drives) | 'wait' | 'die'
 //     since   strike: seconds since the blow was begun (else it strikes by the clock, once a second); die: seconds since death
 //     hit     seconds since a bullet struck it (any act): it flinches and flashes pale
 //     speed   tiles per second along `face`: walking happens in darts, this is how far apart they are
@@ -120,6 +120,8 @@ function body(V) {
   return m;
 }
 export const KINDS = BODIES.length;
+/** How far a blast throws each body: the slabs and lumps stay lower than the thin ones. */
+export const LIGHT = [0.5, 1, 1, 0.45, 0.9, 0.3];
 export function build({ cap = 60 } = {}) { return new RigSet('monster', Object.fromEntries(BODIES.map((V, i) => [i, new Rig(`monster${i}`, body(V), { cap, glows: 1, tints: 1 })]))); }
 
 /** Lift claw i of body V by a (its point goes up), swing it by b (about the vertical), stretch its blade by c. */
@@ -135,11 +137,13 @@ export function pose(o, s, t) {
   const rate = act === 'walk' ? 4.2 + hash2(seed, 3) * 1.6 : act === 'push' ? 6 + hash2(seed, 3) * 3 : 1.1 + hash2(seed, 3) * 0.8;
   const beat = t * rate + hash2(seed, 5) * 10, n = Math.floor(beat), u = beat - n, e = dart(u, 0, act === 'wait' ? 0.09 : 0.42);
   // everything that jerks: from the value of the last beat to the value of this one
-  const j = (k) => { const a = h(n - 1, seed, k), b = h(n, seed, k); return a + (b - a) * e; };
+  const stun = act === 'stun';
+  const j = (k) => { if (stun) return h(0, seed, k); const a = h(n - 1, seed, k), b = h(n, seed, k); return a + (b - a) * e; };
   let fwd = 0, side = 0, up = 0, lean = 0, roll = 0, twist = 0, grow = s.scale ?? 1;
   const dying = act === 'die', a = s.since ?? 0;
   if (act === 'walk') { fwd = ((s.speed ?? 3) / rate) * (e - u - 0.18); side = j(1) * 0.14; twist = j(2) * 0.5; roll = j(3) * 0.22; lean = -0.06 + 0.16 * (1 - e); up = 0.05 * Math.sin(e * Math.PI); }
   else if (act === 'push') { fwd = j(1) * 0.16 + 0.04; side = j(2) * 0.16; twist = j(3) * 0.45; lean = 0.1 + j(4) * 0.3; roll = j(5) * 0.24; up = 0.03 + 0.05 * Math.sin(e * Math.PI); }
+  else if (stun) { const w = Math.sin(t * 2.4 + seed); twist = j(2) * 1.4 + 0.1 * w; roll = 0.16 * Math.sin(t * 1.9 + seed * 2); lean = 0.12 * w; up = -0.07; }
   else if (act === 'wait') { twist = j(2) * 0.8; lean = j(4) * 0.12; }
   let hitK = 0, wind = 0, slam = 0;
   if (act === 'strike') {
@@ -169,11 +173,12 @@ export function pose(o, s, t) {
       else if (act === 'push') { const g = j(40 + i); claw(r, V, i, front ? 0.35 + g * 1.3 : g * 0.3, g * 0.6, front ? -0.5 * g : 0); }
       else if (act === 'strike') claw(r, V, i, front ? 1.25 * wind - 0.3 * slam : -0.25 * wind, front ? -0.3 * right * wind : 0, front ? 0.5 * wind - 0.55 * slam : 0);
       else if (act === 'cling') claw(r, V, i, front ? -0.35 + 0.3 * h(Math.floor(t * 3 + i), seed, i) : 0.5 + 0.7 * Math.sin(t * 7 + i * 2 + seed), front ? 0 : 0.5 * Math.sin(t * 5 + i), front ? -0.7 : 0.2);
+      else if (stun) claw(r, V, i, 0.42 + 0.12 * Math.sin(t * 2.1 + i * 2 + seed), j(50 + i) * 0.9, -0.5);
       else claw(r, V, i, j(40 + i) > 0.3 ? 0.4 * Math.sin(e * Math.PI) : 0, j(50 + i) * 0.4, 0);
     }
   }
   const fl = 1 + hitK * 3.2, dark = dying ? 1 - 0.55 * clamp01(a / 0.8) : 1;
-  r.tint(0, fl * dark, fl * dark * (1 - hitK * 0.08), fl * dark * (1 - hitK * 0.2)).glow(1, dying ? Math.max(0, 1 - a * 14) : act === 'strike' ? 1 + wind * 0.6 : 0.9 + 0.2 * h(n, seed, 60));
+  r.tint(0, fl * dark, fl * dark * (1 - hitK * 0.08), fl * dark * (1 - hitK * 0.2)).glow(1, dying ? Math.max(0, 1 - a * 14) : stun ? 0.4 : act === 'strike' ? 1 + wind * 0.6 : 0.9 + 0.2 * h(n, seed, 60));
   r.done();
 }
 /** It holds for a blink, then the pieces drop out of each other, tumble, and sink into ash. */

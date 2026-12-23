@@ -69,6 +69,6 @@ export const otter: Model & {
   /** Where goods lie in its paws. */
   hands(state: Words, time: number, out: { x: number; y: number; z: number; yaw: number }): { x: number; y: number; z: number; yaw: number };
 };
-/** GONE = seconds until a dead one has fallen to nothing. */
-export const monster: Model & { GONE: number; KINDS: number };
+/** GONE = seconds until a dead one has fallen to nothing; LIGHT = how far a blast throws each kind, 0-1. */
+export const monster: Model & { GONE: number; KINDS: number; LIGHT: readonly number[] };
 export const modelDims: Record<'WALL_H' | 'GROUND_Y' | 'STEP_H' | 'DOOR_H' | 'RUBBLE_H', number>;

@@ -101,7 +101,7 @@ function cellMaterial(): THREE.ShaderMaterial {
             float close = mix(0.9, 0.0, vD.z), e = max(a.x, a.y) - (vD.x - 0.9 + close), corner = step(vD.x - 0.9 + close - 0.6, min(a.x, a.y));
             float line = 1.0 - smoothstep(0.025, 0.07, abs(e));
             float field = step(max(a.x, a.y), vD.x - 0.9);
-            col = vCol * (line * corner * (0.5 + 0.7 * vD.z) + field * (0.03 + 0.06 * vD.z));
+            col = vCol * (line * corner * (0.5 + 0.7 * vD.z) + field * (0.02 + 0.02 * vD.z));
           }
         }
         gl_FragColor = vec4(col * uSignK, 1.0);
@@ -134,10 +134,10 @@ function arcMaterial(): THREE.ShaderMaterial {
       uniform vec3 uColor; uniform float uTime;
       varying vec2 vT; varying vec2 vS;
       void main() {
-        // dots that run toward the landing point; brighter where the shell has just been
+        // dots that run toward the landing point; the shell uses them up, and has the way free round itself
         float dash = 1.0 - smoothstep(0.2, 0.34, abs(fract(vT.x * 30.0 - uTime * 2.2) - 0.5));
         float soft = 1.0 - vT.y * vT.y;
-        float trail = vT.x < vS.x ? 0.45 + 0.9 * exp(-(vS.x - vT.x) * 7.0) : 0.3;
+        float trail = (vT.x < vS.x ? 0.6 * exp(-(vS.x - vT.x) * 14.0) : 0.3) * smoothstep(0.03, 0.075, abs(vT.x - vS.x));
         float ends = smoothstep(0.0, 0.03, vT.x) * (1.0 - smoothstep(0.97, 1.0, vT.x));
         gl_FragColor = vec4(uColor * dash * soft * trail * ends * vS.y, 1.0);
       }`,

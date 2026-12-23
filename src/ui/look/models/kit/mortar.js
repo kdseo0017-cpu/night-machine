@@ -49,9 +49,9 @@ export function pose(o, s, t) {
   r.turn('head', 0, -(s.aim || 0));
   r.turn('tube', 0, 0, off ? -0.16 : 0.06 + (UP - 0.06) * w + Math.sin(w * Math.PI) * 0.1);
   if (since >= 0 && since < 0.9) {
-    // it squats into its mount and comes back slowly
-    const k = since < 0.06 ? since / 0.06 : Math.exp(-(since - 0.06) * 5.5);
-    r.move('tube', -0.13 * k, -0.15 * k, 0).size('head', 1 + 0.05 * k, 1 - 0.12 * k, 1 + 0.05 * k);
+    // the blow drives the tube down into its mount, which gives way and spreads; it comes back slowly, a little too far
+    const b = since - 0.05, k = b < 0 ? since / 0.05 : Math.exp(-b * 5) * Math.cos(b * 6.5);
+    r.move('tube', -0.17 * k, -0.2 * k, 0).size('head', 1 + 0.1 * k, 1 - 0.16 * k, 1 + 0.1 * k);
   }
   if (s.hurt) r.turn('head', 0.06, 0, -0.06).turn('tube', 0, 0.2, -0.12);
   r.show('hurt', !!s.hurt);

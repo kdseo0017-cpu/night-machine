@@ -15,7 +15,7 @@ export type Motion =
   // otters
   | 'carry' | 'build' | 'dig' | 'reach' | 'ready' | 'fire' | 'hit' | 'gear' | 'sleep' | 'down'
   // monsters; `cling` = pressed against a hull that drives
-  | 'strike' | 'push' | 'cling' | 'die';
+  | 'strike' | 'push' | 'cling' | 'stun' | 'die';
 
 /** What a shape is built from. */
 export interface KitOptions {
@@ -80,6 +80,8 @@ export interface KitState {
   eyes: number;
   /** Otters: in combat gear; the colour of the scarf. */
   geared: boolean;
+  /** Otters in combat gear: it holds the shockwave launcher instead of its rifle. */
+  launcher: boolean;
   scarf: readonly number[] | null;
 }
 
@@ -129,7 +131,7 @@ export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.sets = s.walked = s.speed = s.since = s.done = 0;
   s.heat = s.slack = 0;
   s.shade = s.awake = s.fuel = s.mix = s.every = s.eyes = 1;
-  s.works = s.off = s.long = s.inner = s.used = s.geared = false;
+  s.works = s.off = s.long = s.inner = s.used = s.geared = s.launcher = false;
   s.fired = s.struck = s.left = 1000;
   s.motion = s.before = 'idle';
   s.lamp = NaN;

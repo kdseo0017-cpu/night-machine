@@ -16,7 +16,7 @@ export const JOLT = {
   tremble: 0.022, trembleFall: 0.16,
   /** What is left with "reduce flashing". */
   calm: 0.12,
-  push: { wall: 0.2, blast: 0.13, anchor: 0.1, lever: 0.08, start: 0.08, mortar: 0.035 },
+  push: { wall: 0.2, blast: 0.13, anchor: 0.1, lever: 0.08, wave: 0.09, start: 0.08, mortar: 0.035 },
 };
 export type Blow = keyof typeof JOLT.push;
 

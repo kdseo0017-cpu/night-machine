@@ -17,6 +17,8 @@ export interface Cues {
   leverPulled(down: boolean, heart: Spot): void;
   /** A straight shot, by an otter or a turret. `barrel` = which of its two barrels fires: -1 the left, 1 the right, 0 = it has one. */
   shot(from: Spot, to: Spot, byHand: boolean, hit: boolean, barrel: number): void;
+  /** A shockwave leaves the muzzle in front of `from` as a cone: tiles it reaches from there, and how wide it is at its end. */
+  waved?(from: Spot, angle: number, reach: number, wide: number): void;
   shellFired(from: Spot, to: Spot): void;
   shellLanded(at: Spot): void;
   /**

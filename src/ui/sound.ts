@@ -11,6 +11,8 @@ export type SoundName =
   | 'turret'
   | 'otterGun'
   | 'mortar'
+  | 'fall'
+  | 'wave'
   | 'blast'
   | 'hit'
   | 'death'
@@ -30,8 +32,12 @@ export type SoundName =
 
 /** Shortest time between two sounds of a kind, in seconds, so that a crowd does not turn into a roar. */
 const GAP: Partial<Record<SoundName, number>> = {
-  turret: 0.045,
+  turret: 0.05,
   otterGun: 0.06,
+  mortar: 0.09,
+  fall: 0.3,
+  blast: 0.12,
+  wave: 0.2,
   hit: 0.05,
   death: 0.07,
   wallHit: 0.055,
@@ -42,6 +48,12 @@ const GAP: Partial<Record<SoundName, number>> = {
   gear: 0.2,
   built: 0.08,
 };
+
+/**
+ * Guns: how many may sound within half a second. Each one more is softer than the one before, so that twelve of them are
+ * a rhythm and not a rattle. [Claude, for testing]
+ */
+const CHOIR: Partial<Record<SoundName, number>> = { turret: 6, otterGun: 4, hit: 5, death: 5 };
 
 /** Seconds the alarm sounds when nobody pulls the lever, one wail each. */
 const WAILS = 12;
@@ -56,8 +68,11 @@ export class Sound {
   /** The lever scene's strength the hum was last set for. */
   private humAt = 0;
   private readonly last = new Map<SoundName, number>();
+  private readonly choir = new Map<SoundName, number[]>();
   private volume = 0.7;
   private muted = false;
+  /** How fast the time runs that is seen: in slow motion a sound that has to end with the picture lasts longer. */
+  pace = 1;
   /** Middle of the screen and half its width in tiles, for left and right. */
   ear = { x: 0, half: 20 };
 
@@ -143,15 +158,24 @@ export class Sound {
     else void this.audio?.resume();
   }
 
-  play(name: SoundName, at?: Spot, power = 1): void {
+  /** `seconds` = how long it lasts, for a sound that has to end with what is seen. */
+  play(name: SoundName, at?: Spot, power = 1, seconds = 0.5): void {
     const { audio } = this;
     if (!audio || !this.master || audio.state !== 'running') return;
     const now = audio.currentTime;
     if (now - (this.last.get(name) ?? -1) < (GAP[name] ?? 0.02)) return;
+    const most = CHOIR[name];
+    let others = 0;
+    if (most !== undefined) {
+      const sung = (this.choir.get(name) ?? []).filter((t) => now - t < 0.5);
+      others = sung.length;
+      if (others >= most) return;
+      this.choir.set(name, [...sung, now]);
+    }
     this.last.set(name, now);
     const off = at ? (at.x - this.ear.x) / this.ear.half : 0;
     const out = audio.createGain();
-    out.gain.value = at ? 1 / (1 + Math.max(0, Math.abs(off) - 0.6)) : 1;
+    out.gain.value = (at ? 1 / (1 + Math.max(0, Math.abs(off) - 0.6)) : 1) / (1 + 0.22 * others);
     const pan = audio.createStereoPanner();
     pan.pan.value = Math.max(-0.75, Math.min(0.75, off * 0.8));
     out.connect(pan).connect(this.master);
@@ -188,25 +212,41 @@ export class Sound {
         this.burst(out, now + 0.23, 0.03, 0.5, 'bandpass', 1300, 2);
         this.ring(out, now + 0.23, [480, 760], 0.18, 0.09);
         break;
-      case 'turret':
-        this.burst(out, now, 0.06, 0.6, 'bandpass', 1250 * wild(0.2), 0.8);
-        this.burst(out, now, 0.012, 0.5, 'highpass', 3600, 1);
-        this.tone(out, now, 'triangle', 190 * wild(0.12), 58, 0.1, 0.62);
+      case 'turret': {
+        // A dry double beat: the shot, and the barrel falling back into its place. The two barrels differ a little.
+        const f = wild(0.1) * (power < 0 ? 0.92 : 1.04);
+        this.burst(out, now, 0.034, 0.5, 'bandpass', 1050 * f, 0.7);
+        this.tone(out, now, 'triangle', 168 * f, 56, 0.085, 0.66);
+        this.burst(out, now + 0.068, 0.02, 0.24, 'bandpass', 640 * f, 1.6);
+        this.tone(out, now + 0.068, 'triangle', 112 * f, 74, 0.045, 0.24);
         break;
+      }
       case 'otterGun':
-        this.burst(out, now, 0.035, 0.42, 'highpass', 2100 * wild(0.2), 0.8);
-        this.tone(out, now, 'triangle', 360 * wild(0.12), 120, 0.05, 0.28);
+        // A small crack, thin beside a turret.
+        this.burst(out, now, 0.02, 0.3, 'highpass', 2500 * wild(0.2), 0.8);
+        this.tone(out, now, 'triangle', 430 * wild(0.14), 170, 0.035, 0.17);
         break;
       case 'mortar':
-        this.tone(out, now, 'sine', 150, 42, 0.34, 1);
-        this.burst(out, now, 0.12, 0.55, 'lowpass', 900, 1);
-        this.tone(out, now + 0.35, 'sine', 1500, 640, 0.62, 0.035);
+        // The thump: air driven out of a wide tube, and the mount taking the blow.
+        this.tone(out, now, 'sine', 128 * wild(0.08), 36, 0.36, 1.05);
+        this.burst(out, now, 0.14, 0.5, 'lowpass', 720, 1, 160);
+        this.burst(out, now + 0.09, 0.05, 0.2, 'bandpass', 420, 1.5);
+        break;
+      case 'fall':
+        this.whistle(out, now, seconds / this.pace);
         break;
       case 'blast':
-        this.tone(out, now, 'sine', 105, 27, 0.75, 1.25);
+        this.tone(out, now, 'sine', 105 * wild(0.1), 27, 0.75, 1.25);
         this.burst(out, now, 0.75, 1, 'lowpass', 620, 0.7, 90);
-        this.burst(out, now, 0.05, 0.7, 'highpass', 1800, 1);
-        this.burst(out, now + 0.12, 0.6, 0.18, 'bandpass', 2600, 0.6);
+        this.burst(out, now, 0.05, 0.45, 'highpass', 1800, 1);
+        // The earth it threw up comes down again.
+        for (let i = 0; i < 7; i++) this.burst(out, now + 0.45 + Math.random() * 0.6, 0.03, 0.1 * wild(1), 'lowpass', 800 * wild(0.6), 1);
+        break;
+      case 'wave':
+        // A dull blow of air, all below the voice: the push first, then what it sweeps along.
+        this.tone(out, now, 'sine', 70, 26, 0.55, 1.2);
+        this.burst(out, now, 0.4, 0.8, 'lowpass', 240, 0.8, 60);
+        this.burst(out, now + 0.05, 0.42, 0.26, 'lowpass', 620, 0.6, 150);
         break;
       case 'hit':
         this.burst(out, now, 0.025, 0.2, 'bandpass', 2500 * wild(0.4), 2);
@@ -302,6 +342,23 @@ export class Sound {
     gain.gain.setTargetAtTime(0.13, at, 0.03);
     gain.gain.setTargetAtTime(0, at + 0.62, 0.08);
     filter.connect(gain).connect(out);
+  }
+
+  /** A shell comes down: a thin tone that sinks and swells, and ends where the blast begins. */
+  private whistle(out: AudioNode, at: number, long: number): void {
+    const { audio } = this;
+    if (!audio) return;
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(1180, at);
+    o.frequency.exponentialRampToValueAtTime(520, at + long);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.04, at + long * 0.9);
+    g.gain.linearRampToValueAtTime(0, at + long);
+    o.connect(g).connect(out);
+    o.start(at);
+    o.stop(at + long + 0.02);
   }
 
   private tone(out: AudioNode, at: number, type: OscillatorType, from: number, to: number, long: number, loud: number, cut = 0): void {

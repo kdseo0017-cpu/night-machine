@@ -10,6 +10,7 @@ const TAU = 2 * Math.PI;
 const FRAGMENTS = 1024;
 const MARKS = 96;
 const CASINGS = 96;
+const SHELLS = 16;
 
 /** How a burst of fragments flies: speeds outward and upward (tiles/s), sizes, seconds, share of hot ones, colour, tones. */
 export interface Burst {
@@ -30,6 +31,7 @@ export class Strokes {
   private readonly scorch: Batch;
   private readonly fragments: Batch;
   private readonly casings: Batch;
+  private readonly shells: Batch;
   private readonly heat = new THREE.InstancedBufferAttribute(new Float32Array(FRAGMENTS), 1);
   private readonly heatRange = { start: 0, count: 0 };
   private readonly own: { dispose(): void }[];
@@ -47,21 +49,35 @@ export class Strokes {
     const shard = b.geometry();
     this.heat.setUsage(THREE.DynamicDrawUsage);
     shard.setAttribute('iHeat', this.heat);
-    const stone = lit(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { vmat: false, heat: true });
-    this.fragments = new Batch(scene, 'fragments', shard, stone, FRAGMENTS, { cast: false });
+    // Small loose things leave no depth: the contact shadow would print each of them a dozen times on the ground round it.
+    const stone = lit(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, depthWrite: false }), { vmat: false, heat: true });
+    this.fragments = new Batch(scene, 'fragments', shard, stone, FRAGMENTS, { cast: false, order: 4 });
     const c = new Mesher();
     c.cyl(0, 0, 0, 0.5, 1, 6, paint('#a87a2a', 0.4, 0.5), { axis: 'x', bevel: 0, smooth: false });
     const tube = c.geometry();
-    const brass = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.5 }), { vmat: false });
-    this.casings = new Batch(scene, 'casings', tube, brass, CASINGS, { cast: false });
-    this.own = [flat, dark, shard, stone, tube, brass];
+    const brass = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.5, depthWrite: false }), { vmat: false });
+    this.casings = new Batch(scene, 'casings', tube, brass, CASINGS, { cast: false, order: 4 });
+    // A mortar shell, its nose along +x: a fat body with a pale band, and fins.
+    const h = new Mesher();
+    const [iron, band] = [paint('#7d8489', 0.55, 0.3), paint('#e6e0cc', 0.5, 0.2)];
+    h.cyl(0.02, 0, 0, 0.23, 0.42, 10, iron, { axis: 'x' });
+    h.cyl(0.36, 0, 0, 0.22, 0.28, 10, iron, { axis: 'x', r2: 0.05 });
+    h.cyl(0.14, 0, 0, 0.245, 0.08, 10, band, { axis: 'x', bevel: 0 });
+    h.cyl(-0.25, 0, 0, 0.1, 0.12, 10, iron, { axis: 'x', r2: 0.23, cap: false });
+    h.cyl(-0.36, 0, 0, 0.1, 0.1, 8, iron, { axis: 'x', cap: false });
+    h.cyl(-0.412, 0, 0, 0.001, 0.004, 8, band, { axis: 'x', r2: 0.1, cap: false });
+    for (let i = 0; i < 2; i++) h.box(-0.38, i ? -0.2 : -0.02, 0, 0.16, i ? 0.4 : 0.04, i ? 0.04 : 0.4, iron, { bevel: 0 });
+    const bomb = h.geometry();
+    const steel = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 }), { vmat: false });
+    this.shells = new Batch(scene, 'shells', bomb, steel, SHELLS, { cast: false });
+    this.own = [flat, dark, shard, stone, tube, brass, bomb, steel];
   }
 
   begin(): void {
-    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings]) p.begin();
+    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings, this.shells]) p.begin();
   }
   end(): void {
-    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings]) p.end();
+    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings, this.shells]) p.end();
     if (this.fragments.count > 0) uploadRange(this.heat, this.heatRange, this.fragments.count);
   }
 
@@ -162,11 +178,19 @@ export class Strokes {
     this.casings.put(_m);
   }
 
+  /** A mortar shell on its way from a to b. */
+  shell(ax: number, ay: number, az: number, bx: number, by: number, bz: number, size: number): void {
+    _d.set(bx - ax, by - ay, bz - az).normalize();
+    this.shells.put(_m.compose(_p.set(bx, by, bz), _q.setFromUnitVectors(_x, _d), _s.setScalar(size)));
+  }
+
   dispose(): void {
-    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings, ...this.own]) p.dispose();
+    for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings, this.shells, ...this.own]) p.dispose();
   }
 }
 
+const _x = new THREE.Vector3(1, 0, 0);
+const _d = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _p = new THREE.Vector3();
 const _q = new THREE.Quaternion();
