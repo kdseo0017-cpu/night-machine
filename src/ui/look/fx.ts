@@ -49,7 +49,7 @@ const QUIET = 0.6;
 const FLAME_REST = 0.4;
 const CLOUDS = 5;
 /** The red around the eyes of a monster on the hull. [Claude, for testing] */
-const ABOARD_EYES = 0.28;
+const ABOARD_EYES = 0.18;
 /** Look numbers of the blast's lamps. [Claude, for testing: fitted to a mortar shell] */
 const LAMP = { burst: 52, flash: 26, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
 
@@ -564,7 +564,12 @@ export class LookFx {
       const floor = aboard.get(id);
       s.from(floor === undefined);
       if (floor !== undefined) {
-        s.disc(m.x + Math.cos(m.want) * 0.22, floor + 0.62, m.y + Math.sin(m.want) * 0.22, 0.5, ABOARD_EYES, ABOARD_EYES * 0.07, ABOARD_EYES * 0.03);
+        // Its own claws and the goods around it would hide the model's eyes.
+        const ca = Math.cos(m.want);
+        const sa = Math.sin(m.want);
+        const y = floor + 0.62;
+        s.disc(m.x + ca * 0.22, y, m.y + sa * 0.22, 0.5, ABOARD_EYES, ABOARD_EYES * 0.07, ABOARD_EYES * 0.03);
+        for (const side of [-0.075, 0.075]) s.disc(m.x + ca * 0.25 - sa * side, y, m.y + sa * 0.25 + ca * side, 0.14, 2.6, 0.4, 0.18);
         continue;
       }
       if (eyes > 0) s.disc(m.x + Math.cos(m.want) * 0.2, ground + 0.45, m.y + Math.sin(m.want) * 0.2, 0.55, 0.036 * eyes, 0.005 * eyes, 0.0015 * eyes);
