@@ -569,7 +569,7 @@ export class StuckWatch {
       if (!last || last.mark !== mark || !busy) this.since.set(o.id, { tick: world.clock.colonyTick, mark });
       else if (world.clock.colonyTick - last.tick > this.limit * this.config.tickRate) out.push(`otter ${o.id} is stuck: ${mark}`);
     }
-    if (!b.leverDown) for (const o of b.otters) out.push(...this.flutter(o, world.clock.tick), ...this.toAndFro(o, world));
+    if (!b.leverDown) for (const o of b.otters) out.push(...this.flutter(o, world.clock.tick, b), ...this.toAndFro(o, world));
     out.push(...this.flicker(world), ...this.seats(world), ...this.leftLying(world));
     out.push(...this.openGaps(world));
     // A monster that has nothing to do chooses again after a while, and then has something a moment later.
@@ -697,7 +697,7 @@ export class StuckWatch {
   }
 
   /** Going to and fro: the same thing taken up again a moment after it was dropped, or one new thing after the other. */
-  private flutter(o: Otter, tick: number): string[] {
+  private flutter(o: Otter, tick: number, b: BattleState): string[] {
     const { tickRate, battle } = this.config;
     const { againSeconds, seconds, most, starts } = battle.day.flutter;
     const habit = this.habits.get(o.id) ?? { doing: '', dropped: new Map<string, number>(), again: [], starts: [] };
@@ -705,6 +705,9 @@ export class StuckWatch {
     const doing = [o.job >= 0 && `job ${o.job}`, o.device >= 0 && `device ${o.device}`, o.plot >= 0 && `plot ${o.plot}`, o.care && `care of ${o.care.patient}`, o.meal && `meal at ${o.meal.from}`, o.bed >= 0 && `bed ${o.bed}`, o.haul && o.device < 0 && `${o.haul.item} to ${o.haul.to.at} ${o.haul.to.id}`].filter(Boolean).join();
     if (doing === habit.doing) return [];
     if (habit.doing !== '') habit.dropped.set(habit.doing, tick);
+    // With a piece finished it was worth sitting down: the last fuel is carried piece by piece, straight from the drill.
+    const seat = this.seated.get(o.id);
+    if (seat && (seat.made || (b.objects.find((x) => x.id === seat.device)?.progress ?? seat.progress) < seat.progress)) habit.dropped.delete(`device ${seat.device}`);
     habit.doing = doing;
     if (doing === '') return [];
     const recent = (list: number[]): number[] => [...list.filter((x) => x > tick - seconds * tickRate), tick];

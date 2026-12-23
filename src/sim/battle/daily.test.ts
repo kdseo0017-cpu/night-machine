@@ -27,7 +27,8 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect([B.time.hourSeconds, B.time.wake, B.time.workFrom, B.time.workTo, B.time.bed]).toEqual([30, 6, 7, 19, 22]);
     expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, preservedMeal: 5 });
     expect([B.objects.materialRack!.rackVolume, B.goods.floorVolume, B.goods.carryVolume]).toEqual([100, 25, 75]);
-    expect([drillDef.perHour, drillDef.draw, smelterDef.draw, B.travel.engineDraw, B.power.output]).toEqual([10, 150, 100, 300, 500]);
+    expect([drillDef.perHour, smelterDef.perHour]).toEqual([15, 5]);
+    expect([drillDef.draw, smelterDef.draw, B.travel.engineDraw, B.power.output]).toEqual([150, 100, 300, 500]);
     expect([B.fuel.capacity, B.fuel.perHour, B.fuel.refillBelow, B.fuel.urgentHours]).toEqual([300, 10, 0.5, 5]);
     expect([B.structures.wall!.cost, B.structures.turret!.cost, B.structures.mortar!.cost]).toEqual([{ stone: 10 }, { steel: 20 }, { steel: 58 }]);
     expect([B.objects.smelter!.cost, B.objects.materialRack!.cost, B.objects.drill!.cost]).toEqual([{ steel: 30 }, { steel: 5 }, { steel: 40 }]);

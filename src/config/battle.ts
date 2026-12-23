@@ -508,7 +508,7 @@ export const battleNumbers: BattleConfig = {
       buildSeconds: 6,
       needed: true,
       roomTag: 'drill',
-      device: { runs: 'anchored', crewed: true, heavy: true, column: 'mining', keepsHalf: false, recipes: null, draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 10, pace: { stone: 2 } /* [trial, director] */, takes: null, outVolume: 75, stockLimit: null }, // draw and pace [approved, for testing]
+      device: { runs: 'anchored', crewed: true, heavy: true, column: 'mining', keepsHalf: false, recipes: null, draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 15, pace: { stone: 2 }, takes: null, outVolume: 75, stockLimit: null }, // draw [approved, for testing]; pace [trial, director]
     },
     smelter: {
       ...FURNITURE,
@@ -519,7 +519,7 @@ export const battleNumbers: BattleConfig = {
       buildSeconds: 6,
       needed: true,
       roomTag: 'smelter',
-      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], perHour: 10, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, stockLimit: null },
+      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], perHour: 5 /* [trial, director] */, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, stockLimit: null },
     },
     collector: {
       ...FURNITURE,
