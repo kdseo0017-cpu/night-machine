@@ -11,12 +11,19 @@ const PAINTS = ['#3f76bd', '#e8ad20', '#4f8a3c', '#2f8fa0', '#8c5a3c'].map((hex)
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the colour schemes', () => {
-  it('leave today\'s look as it is unless the address asks for another', async () => {
+  it('the pale one is the game\'s look unless the address asks for another', async () => {
+    const pale = await load('#look=pale');
     for (const hash of ['', '#seed=1&dev', '#look=other', '#overlook=tones']) {
       const { dyed, heartShare } = await load(hash);
-      for (const p of PAINTS) expect(dyed('bed', ...p)).toEqual(p);
-      expect(heartShare(9)).toEqual({ light: 1, glow: 1 });
+      for (const p of PAINTS) expect(dyed('bed', ...p)).toEqual(pale.dyed('bed', ...p));
+      expect(heartShare(9)).toEqual(pale.heartShare(9));
     }
+  });
+
+  it('now: every paint as the models were built, and all of the heart\'s light', async () => {
+    const { dyed, heartShare } = await load('#look=now');
+    for (const p of PAINTS) expect(dyed('bed', ...p)).toEqual(p);
+    expect(heartShare(9)).toEqual({ light: 1, glow: 1 });
   });
 
   it.each(['tones', 'areas', 'pale'])('%s: things lose colour, not their lightness; what lives keeps all of it', async (look) => {

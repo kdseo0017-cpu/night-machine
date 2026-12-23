@@ -1,9 +1,10 @@
 /**
- * How strong the colours and the light of the base are. Three quieter schemes stand beside today's look for the director
- * to choose from (docs/ART_DIRECTION.md, section 8); the address of the page picks one: #look=tones, areas or pale.
+ * How strong the colours and the light of the base are. The game's look is `pale` (director, 2026-12-23). The schemes it
+ * was chosen from are a table each and stay for comparison: the address of the page picks one, #look=now, tones or areas.
  *
  * There is one way for all of them: every colour a thing was built with goes through `dye`, which keeps how light or dark
  * it is and draws its hue toward the tone the scheme's table gives that thing. The models themselves stay as they are.
+ * Models whose shape the director chose take their paints through `dyed` while they are built (models/kit/kit.js).
  * Otters, monsters, the status lights and everything that glows are never touched. [Claude, for testing]
  */
 import * as THREE from 'three';
@@ -36,8 +37,8 @@ export interface SchemeLight {
   line: number;
   /** The status light of a gun that is awake and well (colour, how strongly it glows), or as its model has it. */
   gun: { color: THREE.Color; glow: number } | null;
-  /** Lenses and screens that glow less than their models have them: a share of their light, and of their own hue; `last` = the last channel it goes for. */
-  shine: Record<string, { light: number; hue: number; last?: number }>;
+  /** Lenses and screens that glow less than their models have them: a share of their light, and of their own hue. */
+  shine: Record<string, { light: number; hue: number }>;
   /** The rooms while the lever is down: colour, pools along the walls, light everywhere, how narrow the pools are, the strip. */
   emergency: { color: THREE.Color; lamp: number; fill: number; narrow: number; strip: number };
   /** The low light on the hull while the lever is down. */
@@ -92,8 +93,7 @@ const CALM_LIGHT: SchemeLight = {
   strip: 0.7,
   line: 0.2,
   gun: { color: C('#e2d3bb'), glow: 0.55 },
-  // The turret's third channel is the steel of its barrel, which glows only when it is hot.
-  shine: { turret: { light: 0.22, hue: 1, last: 2 }, research: { light: 0.3, hue: 0.3 } },
+  shine: { turret: { light: 0.22, hue: 1 }, research: { light: 0.3, hue: 0.3 } },
   emergency: { color: C('#d0c7ba'), lamp: 7, fill: 0.36, narrow: 0.5, strip: 0.55 },
   keep: { color: C('#c3bfb9'), light: 0.62, floor: 0.3 },
   head: { night: CAR, dark: CAR, aim: { up: 0.62, ahead: 6, out: 0 }, through: 1 },
@@ -148,7 +148,7 @@ const SCHEMES: Record<SchemeId, Scheme> = {
     light: CALM_LIGHT,
   },
 
-  /** (c) Today's colours, half as strong everywhere; the loudest (blankets, the ochre of the steps) a little less still. */
+  /** (c) The colours the models were built with, half as strong everywhere; the loudest (blankets, the ochre of the steps) a little less still. */
   pale: {
     rest: { tone: '#8a8680', pull: 0.52, light: 1.05 },
     areas: {},
@@ -168,7 +168,7 @@ const SCHEMES: Record<SchemeId, Scheme> = {
 
 const chosen = (): SchemeId => {
   const found = typeof location === 'undefined' ? null : /[#&]look=(\w+)(?:&|$)/.exec(location.hash);
-  return found && found[1] !== undefined && found[1] in SCHEMES ? (found[1] as SchemeId) : 'now';
+  return found && found[1] !== undefined && found[1] in SCHEMES ? (found[1] as SchemeId) : 'pale';
 };
 /** The scheme of this page. */
 export const scheme: Scheme = SCHEMES[chosen()];
@@ -258,7 +258,7 @@ export function dye(name: string, geometry: THREE.BufferGeometry): void {
     const b = paint.getZ(i);
     if (glows > 0.5) {
       // The first channel is the status light.
-      if (!shine || glows < 1.5 || glows > (shine.last ?? Infinity) + 0.5) continue;
+      if (!shine || glows < 1.5) continue;
       const grey = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       paint.setXYZ(i, ...([r, g, b].map((v) => (grey + (v - grey) * shine.hue) * shine.light) as [number, number, number]));
       continue;

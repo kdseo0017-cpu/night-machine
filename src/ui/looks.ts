@@ -57,5 +57,5 @@ export function itemLook(id: string): ItemLook {
   return ITEM_LOOKS[id] ?? PLAIN_ITEM;
 }
 
-/** Colours that tell the otters apart, in the order they appear. */
-export const OTTER_SCARVES = ['#ffd23e', '#5fd2a4', '#ff8fb0'] as const;
+/** Colours that tell the otters apart, in the order they appear: in the look each goes with a face of its own (look/kit/things.ts). */
+export const OTTER_SCARVES = ['#f2b52a', '#3fae58', '#f07fae', '#3e8fe0', '#f27a2c', '#e9e4d6', '#9a5fd0', '#e0402f', '#20b5ac', '#8db52e'] as const;
