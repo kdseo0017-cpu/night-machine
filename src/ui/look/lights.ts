@@ -191,7 +191,7 @@ export class LightRig {
     shared.uTime.value = time;
 
     const dim = ROOM.dimFloor + (1 - ROOM.dimFloor) * home;
-    _c.copy(ROOM.deep).lerp(scheme.light.warm, 0.25 + 0.75 * home);
+    _c.copy(scheme.light.deep).lerp(scheme.light.warm, 0.25 + 0.75 * home);
     const { emergency, strip } = scheme.light;
     const E = emergency.color;
     for (let i = 0; i < ZONES; i++) {

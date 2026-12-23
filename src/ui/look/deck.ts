@@ -12,7 +12,7 @@ import { materials } from './gl/materials';
 import { P } from './kit/parts';
 import type { Strip } from './lightmap';
 import { hash2 } from './noise';
-import { areaAt, dye, floorOf, type Placed } from './scheme';
+import { areasOf, dye, floorOf, scheme, type Placed } from './scheme';
 
 /** Glowing parts: the first channels are the light zones. */
 export const HEAD = ZONES;
@@ -126,11 +126,12 @@ export class Deck {
     const floor = new Mesher();
     const solids = new Mesher();
     const glows = new Glows();
+    const areas = areasOf(deck, (x, y) => plan.wall(x, y) === null, plan.things);
     for (let y = 0; y < deck.size; y++) {
       for (let x = 0; x < deck.size; x++) {
         const at = plan.wall(deck.x + x, deck.y + y);
         if (at === 'wall') continue;
-        const p: Paint = paint(floorOf(areaAt(deck.x + x, deck.y + y, plan.things))[hash2(x, y, 1) < 0.5 ? 0 : 1] as string, 0.5, 0.15);
+        const p: Paint = paint(floorOf(areas[x + y * deck.size] ?? 'hall')[hash2(x, y, 1) < 0.5 ? 0 : 1] as string, 0.5, 0.15);
         const px = deck.x + x + 0.5;
         const pz = deck.y + y + 0.5;
         floor.box(px, -0.03, pz, 0.97, 0.06, 0.97, tone(p, 0.97 + hash2(x, y, 3) * 0.06));
@@ -280,7 +281,7 @@ export class Deck {
       const line = scene.lines[i];
       const k = line ? scene.current(line) : 0;
       this.filled[i] = k <= 0 ? -1 : k * (length + 0.4);
-      this.bright[i] = off.has(tile) ? 0.35 : 1;
+      this.bright[i] = (off.has(tile) ? 0.35 : 1) * scheme.light.line;
     });
   }
 

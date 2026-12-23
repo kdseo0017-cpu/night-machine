@@ -28,9 +28,12 @@ export interface SchemeLight {
   tiers: { night: Tier; day: Tier; dark: Tier };
   /** The dark era: how many tiles from the hull the dark begins to eat the ground, and where nothing is left of it. */
   eat: readonly [number, number];
-  /** The rooms' warm light, and how bright the strip itself glows with it. */
+  /** The rooms' warm light, at full power and starved of it, and how bright the strip itself glows with it. */
   warm: THREE.Color;
+  deep: THREE.Color;
   strip: number;
+  /** How bright the power lines glow under current. */
+  line: number;
   /** The rooms while the lever is down: colour, pools along the walls, light everywhere, how narrow the pools are, the strip. */
   emergency: { color: THREE.Color; lamp: number; fill: number; narrow: number; strip: number };
   /** The low light on the hull while the lever is down. */
@@ -61,7 +64,9 @@ const NOW_LIGHT: SchemeLight = {
   tiers: { night: NIGHT, day: DAY, dark: DARK },
   eat: [0.8, 4.6],
   warm: ROOM.warm,
+  deep: ROOM.deep,
   strip: ROOM.stripWarm,
+  line: 1,
   emergency: { color: ROOM.emergency, lamp: ROOM.emergencyLamp, fill: ROOM.emergencyFill, narrow: ROOM.emergencyNarrow, strip: ROOM.stripEmergency },
   keep: { color: KEEP.color, light: KEEP.light, floor: KEEP.floor },
   head: { night: LAMPS.headNight, dark: LAMPS.headDark, aim: { up: 0.62, ahead: 5.2, out: 0.9 }, through: 0 },
@@ -69,15 +74,17 @@ const NOW_LIGHT: SchemeLight = {
 
 const C = (hex: string): THREE.Color => new THREE.Color(hex);
 /** Like those of a car: two long wedges of white light on the ground, straight from the bumper, no shaft in the air. */
-const CAR: LampDef = { color: C('#d0d9f2'), intensity: 7, angle: 0.34, penumbra: 1, range: 11, air: 0, low: true };
+const CAR: LampDef = { color: C('#d0d9f2'), intensity: 5, angle: 0.34, penumbra: 1, range: 8, air: 0, low: true };
 /** The same light for all three quieter schemes. */
 const CALM_LIGHT: SchemeLight = {
-  heart: { light: 0.5, glow: 0.36, from: 9, full: 21 },
+  heart: { light: 0.36, glow: 0.32, from: 9, full: 21 },
   // No even glow round the hull. The little that is left shows only where a breach lets the light out.
-  tiers: { night: { ...NIGHT, spill: 0.25 }, day: DAY, dark: { ...DARK, spill: 0.05, hemiSky: C('#a9adb4') } },
+  tiers: { night: { ...NIGHT, spill: 0.1 }, day: DAY, dark: { ...DARK, spill: 0.05, hemiSky: C('#a9adb4') } },
   eat: [-0.4, 0.1],
-  warm: C('#ffd2a2'),
+  warm: C('#ffd8b0'),
+  deep: C('#ffb27a'),
   strip: 0.7,
+  line: 0.2,
   emergency: { color: C('#d0c7ba'), lamp: 7, fill: 0.36, narrow: 0.5, strip: 0.55 },
   keep: { color: C('#c3bfb9'), light: 0.62, floor: 0.3 },
   head: { night: CAR, dark: CAR, aim: { up: 0.62, ahead: 6, out: 0 }, through: 1 },
@@ -96,7 +103,7 @@ const SCHEMES: Record<SchemeId, Scheme> = {
       // Dark on the pale wall, as they must be found there.
       turret: { tone: '#8f8a82', pull: 0.95, light: 0.7 },
       mortar: { tone: '#8f8a82', pull: 0.95, light: 0.76 },
-      goods: { tone: '#8f8a82', pull: 0.35 },
+      goods: { tone: '#8f8a82', pull: 0.5 },
     },
     marks: { '#e6aa1f': '#c99a3e', '#e9ae22@0.7': '#c99a3e' },
     unmarked: ['heart', 'drill'],
@@ -105,38 +112,43 @@ const SCHEMES: Record<SchemeId, Scheme> = {
     light: CALM_LIGHT,
   },
 
-  /** (b) One quiet colour for each area, on the floor first of all; what stands there takes a shade of it. */
+  /** (b) One tone for each area, all close to each other: on the floor of a room that serves one end, and on what stands there. */
   areas: {
     rest: { tone: '#8a8681', pull: 0.9 },
     areas: {
-      sleep: { tone: '#7a8ba0', pull: 0.92 },
-      store: { tone: '#a3946f', pull: 0.88 },
-      work: { tone: '#9c7f72', pull: 0.88 },
-      guard: { tone: '#7f8672', pull: 0.9 },
-      grow: { tone: '#6f8f55', pull: 0.6 },
-      cook: { tone: '#b39a78', pull: 0.85 },
-      heal: { tone: '#86a8a6', pull: 0.85 },
-      study: { tone: '#8f86a3', pull: 0.85 },
+      sleep: { tone: '#838d98', pull: 0.95 },
+      store: { tone: '#998b6e', pull: 0.95 },
+      work: { tone: '#9f867b', pull: 0.95 },
+      guard: { tone: '#899079', pull: 0.95 },
+      grow: { tone: '#839275', pull: 0.85 },
+      cook: { tone: '#988979', pull: 0.95 },
+      heal: { tone: '#7e918f', pull: 0.95 },
+      study: { tone: '#8e8a96', pull: 0.95 },
     },
     things: {
-      turret: { tone: '#7d8768', pull: 0.9, light: 0.72 },
-      goods: { tone: '#8f8a82', pull: 0.35 },
+      turret: { tone: '#868c76', pull: 0.92, light: 0.72 },
+      goods: { tone: '#8f8a82', pull: 0.5 },
     },
     marks: {},
     unmarked: [],
     floors: {
-      hall: ['#7d7a76', '#76736f'], sleep: ['#667a8c', '#607485'], store: ['#857a63', '#7e745d'], work: ['#7f7068', '#796a63'],
-      guard: ['#727a68', '#6c7463'], grow: ['#5f7450', '#596d4b'], cook: ['#93836a', '#8c7c64'], heal: ['#7a9492', '#748d8b'], study: ['#787189', '#726b82'],
+      hall: ['#7d7a76', '#76736f'], sleep: ['#727a82', '#6c747c'], store: ['#827861', '#7d725c'], work: ['#87746c', '#816e66'],
+      guard: ['#767b6a', '#717664'], grow: ['#727d67', '#6c7861'], cook: ['#82776a', '#7c7164'], heal: ['#6e7c7b', '#687675'], study: ['#7a7780', '#74717a'],
     },
     ochreSteps: false,
     light: CALM_LIGHT,
   },
 
-  /** (c) Today's colours, half as strong everywhere. */
+  /** (c) Today's colours, half as strong everywhere; the loudest (blankets, the ochre of the steps) a little less still. */
   pale: {
     rest: { tone: '#8a8680', pull: 0.52, light: 1.05 },
     areas: {},
-    things: { goods: { tone: '#8a8680', pull: 0.3 } },
+    things: {
+      goods: { tone: '#8a8680', pull: 0.42 },
+      bed: { tone: '#8a8680', pull: 0.62, light: 1.05 },
+      step: { tone: '#8a8680', pull: 0.66, light: 1.05 },
+      floor: { tone: '#8a8680', pull: 0.75 },
+    },
     marks: {},
     unmarked: [],
     floors: { hall: ['#827f7a', '#7a7773'] },
@@ -157,7 +169,7 @@ const AREA_OF: Record<string, Area> = {
   bed: 'sleep',
   rack: 'store', freezer: 'store',
   drill: 'work', smelter: 'work', collector: 'work', refinery: 'work', workbench: 'work',
-  combatRack: 'guard', step: 'guard', walkway: 'guard', turret: 'guard', mortar: 'guard', door: 'guard',
+  combatRack: 'guard', turret: 'guard', mortar: 'guard', door: 'guard',
   stove: 'cook',
   hospital: 'heal',
   research: 'study',
@@ -249,7 +261,7 @@ export function heartShare(size: number): { light: number; glow: number } {
   return { light: light + (1 - light) * k, glow: glow + (1 - glow) * k };
 }
 
-/** Which area the things of the game make around them, by def id. */
+/** The area a thing of the game stands for, by def id. */
 const AREA_FLOOR: Record<string, Area> = { bed: 'sleep', materialRack: 'store', drill: 'work', smelter: 'work', collector: 'work', gearRack: 'guard' };
 export interface Placed {
   def: string;
@@ -258,27 +270,34 @@ export interface Placed {
   w: number;
   h: number;
 }
-const gap = (t: Placed, x: number, y: number): number => Math.hypot(Math.max(t.x - x, 0, x - (t.x + t.w - 1)), Math.max(t.y - y, 0, y - (t.y + t.h - 1)));
-/** The area of the nearest thing beside a tile, else the hall. */
-function nearest(x: number, y: number, things: readonly Placed[]): Area {
-  let best: Area = 'hall';
-  let near = 1.6;
+/**
+ * The area of every tile of the deck, by `x + y * size`. A room is what walls and doors close in, and has one floor: if
+ * its things stand for one area it is that area's, else (as in a small base that is all one room) the hall's.
+ */
+export function areasOf(deck: { x: number; y: number; size: number }, open: (x: number, y: number) => boolean, things: readonly Placed[]): Area[] {
+  const { x: x0, y: y0, size } = deck;
+  const room = new Array<number>(size * size).fill(-1);
+  const found: Set<Area>[] = [];
+  const inside = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < size && y < size && open(x0 + x, y0 + y);
+  for (let start = 0; start < room.length; start++) {
+    if (room[start] !== -1 || !inside(start % size, Math.floor(start / size))) continue;
+    const todo = [start];
+    room[start] = found.length;
+    for (let at = todo.pop(); at !== undefined; at = todo.pop()) {
+      const x = at % size;
+      const y = Math.floor(at / size);
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
+        if (!inside(nx, ny) || room[nx + ny * size] !== -1) continue;
+        room[nx + ny * size] = found.length;
+        todo.push(nx + ny * size);
+      }
+    }
+    found.push(new Set());
+  }
   for (const t of things) {
     const area = AREA_FLOOR[t.def];
-    const d = area ? gap(t, x, y) : Infinity;
-    if (area && d < near) {
-      near = d;
-      best = area;
-    }
+    if (area && inside(t.x - x0, t.y - y0)) found[room[t.x - x0 + (t.y - y0) * size] as number]?.add(area);
   }
-  return best;
-}
-/** The area a floor tile belongs to. A lone plate between two things says nothing and stays with the hall. */
-export function areaAt(x: number, y: number, things: readonly Placed[]): Area {
-  const area = nearest(x, y, things);
-  const bare = (px: number, py: number): boolean => things.every((t) => gap(t, px, py) > 0);
-  if (area === 'hall' || !bare(x, y)) return area;
-  const joined = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx = 0, dy = 0]) => bare(x + dx, y + dy) && nearest(x + dx, y + dy, things) === area);
-  return joined ? area : 'hall';
+  return room.map((n) => (found[n]?.size === 1 ? ([...(found[n] as Set<Area>)][0] as Area) : 'hall'));
 }
 export const floorOf = (area: Area): readonly [string, string] => scheme.floors[area] ?? scheme.floors.hall;
