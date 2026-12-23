@@ -105,11 +105,11 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Map, movement, mining
 - **Decided — no fixed-base map.** Risk and reward rise as the machine nears its destination.
-- **Decided — the MVP has no outdoor activity.**
-  - Mining, farming and gathering all happen inside the machine.
+- **Decided — the MVP has no outdoor activity.** *(Changed 2026-12-23: outside work enters the MVP. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+  - Mining, farming and gathering all happen inside the machine. *(Changed 2026-12-23 for stone and ore. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
   - Efficiency multipliers such as "moving gives 1.5×" are rejected.
 - **Decided — continuous terrain from the start.** It is computed from the seed and coordinates, and only changed tiles are saved. The MVP world is a long forward-only strip of limited width: flat ground with rock obstacles, and a color that shifts with distance. *(Refined 2026-12-22: rocks block movement and sight as two separate properties. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)* *(2026-12-21: the MVP still runs forward only; after the MVP the travel direction follows the destination on the map. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
-- **Decided — the drill mines endlessly while anchored (no depletion).** *(Refined 2026-12-20: otters work the drill and it draws power while it runs; in the MVP it mines one thing at a time, fuel ore or materials, as the player chooses. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22: what it mines is ore or shale, the new name for "fuel ore". See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
+- **Decided — the drill mines endlessly while anchored (no depletion).** *(Refined 2026-12-20: otters work the drill and it draws power while it runs; in the MVP it mines one thing at a time, fuel ore or materials, as the player chooses. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22: what it mines is ore or shale, the new name for "fuel ore". See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)* *(Changed 2026-12-23: stone and ore are dug outside from veins that run out; a rig pumps shale. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 - **Decided — a simple dark era in the MVP.**
   - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)*
   - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor. *(Refined later the same day: the warning lasts 2 game hours and the grace is 15 s. See the later 2026-12-19 entries.)* *(Changed 2026-12-22: one dark era now has 30 s of standing in all, at most 15 s at a stretch. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
@@ -597,7 +597,7 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
   - Reason (from ops' proposal): the colony clock is frozen during a raid, so a device left on would produce nothing and only slow the turrets. The lever rule stays one line.
   - Rejected: (b) switching off, in a set order, only as much as the defense needs; (c) a per-device "keep on in combat" switch.
   - The power cap's reason that "what is left on at home changes the defense's firepower" no longer holds. The defense's strength comes from the generator's upgrades against the number of turrets.
-- **Decided — the base does not black out in combat (director).** Peacetime rooms are lit warm yellow. When the lever goes down they change to cold blue-grey emergency light over the steel interior, and the heart generator and orange power lines glow, in the tone of Aliens: Dark Descent and Frostpunk. *(Refined 2026-12-21: the emergency light is dim, in narrow blue-grey pools, about 6–8% of the day-peace room brightness. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
+- **Decided — the base does not black out in combat (director).** Peacetime rooms are lit warm yellow. When the lever goes down they change to cold blue-grey emergency light over the steel interior, and the heart generator and orange power lines glow, in the tone of Aliens: Dark Descent and Frostpunk. *(Refined 2026-12-21: the emergency light is dim, in narrow blue-grey pools, about 6–8% of the day-peace room brightness. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)* *(Changed 2026-12-23: the lines stay dark, only the foot of a gun lights up. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
   - Reason (director): naval combat information centres use blue or blue-grey combat lighting to cut glare on screens and raise tension. Warm yellow turning to cold blue-grey steel with a burning orange heart and power lines is a sharp contrast, and it suits an old diesel-and-coal steel fortress.
   - This replaces "the rooms go dark" in hook 2, after a raid until the lever is raised, and in the night light tier.
   - *Claude's handling (for testing):* the rooms change one by one, from the farthest toward the heart, over about 2 s; turret power arrives at once, without waiting for the change; the emergency lights are for looks and draw no power.
@@ -696,7 +696,7 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
 - **Decided — in the MVP the drill mines one thing at a time, fuel ore or materials, and the player can switch it at any time (ops' option (a)).** Here "materials" is one bundle; which materials there are is the system catalog's question Q12. *(Changed 2026-12-22: fuel ore is now called shale, and the material the drill mines is ore; stone and wood fibre come from other sources. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)*
   - Reason (from ops' proposal): the drill never runs out, so the real budget is the time spent anchored, and spending it on fuel or on building becomes one visible choice between raids and dark eras.
   - Rejected for the MVP: (b) both at a fixed ratio, changed by upgrades.
-- **Decided — expansion plan (director): at the expansion stage, try output that depends on the ground (ops' option (c)).** Some ground holds more fuel ore and some more materials, found with a scanner, so where the machine stops matters.
+- **Decided — expansion plan (director): at the expansion stage, try output that depends on the ground (ops' option (c)).** Some ground holds more fuel ore and some more materials, found with a scanner, so where the machine stops matters. *(Refined 2026-12-23: the MVP has shale fields and veins. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 
 ### The drill: who runs it
 - **Decided — otters work the drill, and it draws power while it runs (option (b), like RimWorld's deep drill; director).**
@@ -955,13 +955,13 @@ The director's answers on storage, rooms, materials and devices, and repair, and
 - **Decided — turrets and guns stay without ammo (director).** A passing mention of ammo the same day is to be ignored.
 
 ### Materials and devices (MVP: tiers 1 and 2)
-- **Decided — supply differs per material, so that running and anchoring alternate (director).** Stone comes only while running; shale and ore only while anchored; wood fibre is grown indoors. *(Changed 2026-12-23, as a trial: the drill digs stone too. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
+- **Decided — supply differs per material, so that running and anchoring alternate (director).** Stone comes only while running; shale and ore only while anchored; wood fibre is grown indoors. *(Changed 2026-12-23, as a trial: the drill digs stone too. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 - The chain:
   - Running → collector → **stone** (tier 1): walls and floors, with no further processing. It takes the place of both wood and stone in the old game. *(Changed 2026-12-23, as a trial: the drill digs stone too; what the collector picks up stays as an extra. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
-  - Grow rack → **wood fibre** (tier 1): beds and furniture. It is wood and cloth in one.
-  - Drill → **ore** (tier 1) → smelter → **steel** (tier 2, the core material) → workbench → **components** (tier 2, for technical devices).
-  - Drill → **shale** (tier 1; burns as it is, poorly) → refinery → **chemfuel** or **polymer** (tier 2).
-- **Decided — five separate devices: collector, drill, workbench, smelter and refinery (director).** They open step by step, and the refinery comes with the second module. *(Refined 2026-12-22: only the refinery needs research; the other four can be built from the start. See "2026-12-22 (addendum 3) — research in the MVP; first draft of generator tier 3".)*
+  - Grow rack → **wood fibre** (tier 1): beds and furniture. It is wood and cloth in one. *(Refined 2026-12-23: not needed in large amounts early. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+  - Drill → **ore** (tier 1) → smelter → **steel** (tier 2, the core material) → workbench → **components** (tier 2, for technical devices). *(Changed 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+  - Drill → **shale** (tier 1; burns as it is, poorly) → refinery → **chemfuel** or **polymer** (tier 2). *(Changed 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+- **Decided — five separate devices: collector, drill, workbench, smelter and refinery (director).** They open step by step, and the refinery comes with the second module. *(Refined 2026-12-22: only the refinery needs research; the other four can be built from the start. See "2026-12-22 (addendum 3) — research in the MVP; first draft of generator tier 3".)* *(Changed 2026-12-23: the drill is no device on the deck any more. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
   - Rejected: merging them into three (drill, workbench, refinery).
 - **Decided — the fuel the drill mines is called shale (director).** This names what earlier entries call "fuel ore".
   - Rejected names: bitumen, crude, kerogen, carbon, coal.
@@ -1234,7 +1234,7 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
 Numbers marked *[for testing]* are starting values to tune by play. "Approved" means ops' or the outside assistant's proposal that the director accepted.
 
 ### Drills and work skills
-- **Decided — the player can build several drills, and drills have no upgrades (director).** Each drill in use takes one otter and its own power, which limits their number; there is no cap per module (approved).
+- **Decided — the player can build several drills, and drills have no upgrades (director).** Each drill in use takes one otter and its own power, which limits their number; there is no cap per module (approved). *(Changed 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
   - Growing demand is met by better miners and more otters (director). Drill research and similar devices are not needed now; a few may be taken up later for balance.
   - *Ops' count, with the old game's skill speeds:* the refined fuel for one dark era with six modules is 1120 shale. In 8 light days of 12 working hours, one level 9 and one level 5 miner bring in about 2500. Raids and running in the light era are not counted.
 - **Decided — mining is a skill of its own (director).** In the old game it was part of construction. *(2026-12-22: the miner is a job too. See "2026-12-22 (addendum 4) — choosing the first three otters, nine jobs, what the skills do".)*
@@ -1343,7 +1343,7 @@ Numbers marked *[for testing]* are starting values to tune by play.
   - Shockwave launcher, 24 hours: pushes a crowd off the wall. It comes after the refinery, because it uses chemfuel.
   - Generator tier 2, 48 hours: output 900 and up to four modules.
 - **Decided — no other order is imposed (approved).** All six take 132 hours, about 11 days of work for one otter, so not everything fits before the first dark era. What to research first is meant to be the choice of each game.
-- **Decided — these can be built from the start (approved):** collector, drill, smelter, workbench, stove, research bench, basic turret, firing step and racks.
+- **Decided — these can be built from the start (approved):** collector, drill, smelter, workbench, stove, research bench, basic turret, firing step and racks. *(Changed 2026-12-23: no drill to build. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
   - *Claude's reading:* so can what needs no technology, such as walls, doors, beds and mushrooms.
 
 ### Generator tier 3 (after the MVP)
@@ -1572,11 +1572,11 @@ The director played build 1 for one whole dark-era cycle and answered ops' quest
 - **Decided — graphics work is speeded up now (director).** *Claude's reading:* this replaces ops' proposal to bring the look into the game only after build 2. Four works start on branches of their own, and none reaches main before the director has seen it: the look in the real game (`claude/game-look`); a full kit of furniture, devices, otters and the basic monster (`claude/look-kit`); the moments of the dark era (`claude/lookdev-dark`); build 2 (`claude/build-2`).
 
 ### Proposed (ops, not answered yet; the director reads them next)
-  1. Drill: automatic, shale only or ore only. Automatic digs whatever is further below its target, with ore counted as the steel it becomes. When fuel for the dark era is short: only warn (recommended), or dig shale first by itself.
-  2. Orders by hand: "let … do this first" in the window of a thing, and a right click with an otter selected.
-  3. Repair by itself without the "repair all" button, and a switch "rebuild what was destroyed".
-  4. No gauge for leisure. 19 to 22 becomes real free time, and about two hours of it give a little mood; overwork loses it.
-  5. Firing steps as a layer that runs along the inside of the outer wall. The director expects steps to line the whole wall anyway and wants that to look like the natural design. Both ways are drawn in `claude/look-kit`.
+  1. Drill: automatic, shale only or ore only. Automatic digs whatever is further below its target, with ore counted as the steel it becomes. When fuel for the dark era is short: only warn (recommended), or dig shale first by itself. *(Replaced 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+  2. Orders by hand: "let … do this first" in the window of a thing, and a right click with an otter selected. *(Decided 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+  3. Repair by itself without the "repair all" button, and a switch "rebuild what was destroyed". *(Decided 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+  4. No gauge for leisure. 19 to 22 becomes real free time, and about two hours of it give a little mood; overwork loses it. *(Decided 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+  5. Firing steps as a layer that runs along the inside of the outer wall. The director expects steps to line the whole wall anyway and wants that to look like the natural design. Both ways are drawn in `claude/look-kit`. *(Decided 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 
 - Next: the director's answers to the five points, then build 1 with its corrections is played again.
 
@@ -1648,7 +1648,7 @@ The director looked at eight pictures without being told where they came from or
 ### Every object is chosen by the director
 - **Decided — the shape and the colours of every piece of furniture, turret, machine and otter of the first release are settled one by one with the director, who looks at them in 3D from the game's view (director; the way of working proposed by ops, approved).** The models made so far were the maker's first guesses.
   1. The director says in a line or two what they have in mind; "I do not know" is an answer too.
-  2. Six makers who do not see each other's work each build a different shape from a different real thing.
+  2. Six makers who do not see each other's work each build a different shape from a different real thing. *(Changed 2026-12-23: four. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
   3. The director picks, or combines parts of several, and says what they dislike and why. The reasons are added to `docs/ART_DIRECTION.md`.
   4. Four variants of the choice follow, in proportion, colour and detail. They pick one; its states and motion are made then.
   5. If nothing pleases after two rounds, the description is written anew instead of adding candidates.
@@ -1665,24 +1665,71 @@ The director looked at eight pictures without being told where they came from or
 ### Playing build 2
 - **Note — the director's game (commit `ec3f190`, seed 1088484586):** all three raids won, lost on day 9.9 to the dark, about 26 s before the light, for lack of shale. *Ops' count from the replay:* stone was at 10 or less from day 1.6 to day 6.8; the otters were idle 56% of the time in the dark era against about 20% in the light.
 - **Director's findings:** stone only while running feels bad and is hard to believe with rock on all sides; a module costs only steel, so a player builds it early and then has no stone for its walls; the drill costs more than the mortar; there is too little to do in the dark era; the shale figure for the dark era left out what lies in the drills' trays; an otter lying on a bed cannot be clicked.
-- **Decided — outside trips do not enter the MVP (director).**
+- **Decided — outside trips do not enter the MVP (director).** *(Changed 2026-12-23: outside work enters the MVP. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 
 ### Supply — a trial, not final
 The director: go with the proposal for now; it is not final and will be changed later. *Claude's reading:* the answer names stone and stands for the whole proposal, because its four parts depend on each other. All numbers are *[for testing]*.
-- **Trial — the drill digs stone too.** The player chooses ore, shale or stone; stone comes twice as fast as ore. What the collector picks up while running stays as an extra. This replaces "stone comes only while running" for the time of the trial.
-- **Trial — the drill is 1×1 and costs 40 steel** (before: 1×2, 120).
+- **Trial — the drill digs stone too.** The player chooses ore, shale or stone; stone comes twice as fast as ore. What the collector picks up while running stays as an extra. This replaces "stone comes only while running" for the time of the trial. *(Ended 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+- **Trial — the drill is 1×1 and costs 40 steel** (before: 1×2, 120). *(Ended 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 - **Trial — the second module comes with its outer walls,** for 60 steel and 250 stone, so that nobody builds a module they cannot close.
 - **Trial — digging is faster (15 an hour instead of 10), smelting takes twice as long,** so that ore is piled up in the light and worked in the dark.
 - **Put right without a new rule:** the shale figure counts the drills' trays; a lying otter can be clicked over its whole body, and clicking again goes on to what lies under it.
 
 ### Objects — the director's answers
-- **Decided — combat rack: closed; no gear is seen from outside (director),** because gear will change in look, tier and even kind. It is designed with later upgrades in mind. All six of round 1 are rejected; six new ones exist, not answered yet.
-- **Decided — mushroom rack: the stepped shelf (director),** with the wooden boards of one variant and the number and size of mushrooms of another.
-- **Decided — food that needs light grows in the same kind of shelf (director):** three hydroponic modules joined, a light inside. One family, plainly different. Six candidates exist, not answered yet.
-- **Decided — the basic turret has one barrel, with a searchlight on its other side (director).** Two barrels are rejected. Six candidates exist, not answered yet.
-- **Decided — the present bed and hospital bed stay (director).** Further versions are to look less processed, as if made by hand in an apocalypse, with RimWorld's design as reference.
-- **Leaning — the generator:** between the round pressure furnace with one eye and the ring of copper coils, after real generators (director). Six variations are being made.
-- **Decided — racks are boxes (director),** in the feeling of a road case and of a bin with compartments. The freezer has nearly the same design, white and electric.
+- **Decided — combat rack: closed; no gear is seen from outside (director),** because gear will change in look, tier and even kind. It is designed with later upgrades in mind. All six of round 1 are rejected; six new ones exist, not answered yet. *(Decided 2026-12-23: the chest with eight sealed cells. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+- **Decided — mushroom rack: the stepped shelf (director),** with the wooden boards of one variant and the number and size of mushrooms of another. *(Changed 2026-12-23: a steel rack without wooden boards, one design with the other grow racks. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+- **Decided — food that needs light grows in the same kind of shelf (director):** three hydroponic modules joined, a light inside. One family, plainly different. Six candidates exist, not answered yet. *(Decided 2026-12-23: one design in different colours, after the laboratory shelf. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+- **Decided — the basic turret has one barrel, with a searchlight on its other side (director).** Two barrels are rejected. Six candidates exist, not answered yet. *(Decided 2026-12-23: the cast-iron half dome. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+- **Decided — the present bed and hospital bed stay (director).** Further versions are to look less processed, as if made by hand in an apocalypse, with RimWorld's design as reference. *(Changed 2026-12-23: the barrack bed of bent steel pipe and the steel sheet bed; "by hand in an apocalypse" is taken back. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+- **Leaning — the generator:** between the round pressure furnace with one eye and the ring of copper coils, after real generators (director). Six variations are being made. *(Decided 2026-12-23: the one-eyed turbine. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+- **Decided — racks are boxes (director),** in the feeling of a road case and of a bin with compartments. The freezer has nearly the same design, white and electric. *(Decided 2026-12-23: two looks, closed and opened. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 
 ### Look
 - *Ops' note:* the look in the game (`claude/game-look`) passed its third independent review at `e526ffd`: at most two large flashes a second at every speed measured.
+
+## 2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose
+
+### Mining goes outside
+- **Decided — digging inside the base ends; outside work enters the MVP (director).** Digging in the middle of a house felt wrong to the director, and outside work would have come later anyway. This replaces "the MVP has no outdoor activity", "outside trips do not enter the MVP" and the endless drill on the deck, and it ends the trials of addendum 14 that belong to that drill.
+- **Decided — stone and ore are dug outside while the machine is anchored (director; the details below are ops' proposal, approved).**
+  - The rocks that already stand on the ground give stone; digging them also opens the view of the turrets. Ore veins are new. Ore still goes through the smelter to become steel.
+  - Every otter has a hand drill, which is seen only while it digs. The player only marks, by dragging, what is to be dug: which vein is marked, and where the machine stops, is the choice between materials.
+  - An otter brings its load in when it is full, not piece by piece.
+  - Veins run out. A stop holds two to three days of digging, and every place to stop has at least some stone and ore *[for testing]*.
+- **Decided — shale is pumped by a rig on the outside of the hull (director's idea of an oil rig; details approved).** It works by itself while the machine is anchored and draws power, no otter. It pumps a little anywhere and three times as fast on a shale field.
+  - Reason (ops): with shale on fields only, a base that has run out of fuel elsewhere could not move and would be lost in the dark with nothing to be done.
+- **Decided — otters outside (approved):**
+  - At the alarm everyone runs in. There is no fighting outside in the MVP; an otter that is caught is hurt by the ordinary rules.
+  - Departure waits until all are aboard. An otter that is down is carried in by another.
+  - In the last two hours before the dark nobody goes out.
+- *Ops' count:* with 75 pieces of stone to a load, an otter digs for about 150 s and walks for about 14 s to a place 20 tiles away and back; the alarm comes 30 s before the monsters, and 20 tiles take 7 s.
+- *Claude's reading:* the collector and the pace of the smelter stay as they are until the director has played it. The second module with its outer walls, a trial of addendum 14, stays a trial.
+
+### Rules approved as proposed (director)
+- **Decided — orders by hand:** with an otter selected, a right click on a machine, a plan or a damaged thing lets it do that one job first; then it goes back to its own order of work.
+- **Decided — otters repair by themselves.** The "repair all" button goes. A switch "auto rebuild", on at first, says whether destroyed things are built anew, since that costs goods.
+- **Decided — 19 to 22 is real free time.** About two hours of rest give a little mood; overwork loses it. There is no gauge for it.
+- **Decided — firing steps are laid by dragging along the inside of the outer wall,** as much of it as the player wants. They look like one path along the wall and are yet set apart from the floor.
+- **Decided — monsters that get in never hit the generator.** From build 4 on they break furniture and machines.
+- **Decided — grow racks are made of steel (director).** This answers how far "no wood" goes: no wooden boards, there either.
+- **Decided — fiberwood is not to be needed in large amounts early (director).** *Claude's reading:* what is built first costs stone and steel only.
+
+### How objects are designed
+- **Decided — four designs of entirely different form instead of six (director).** The old way was too inefficient. *Claude's handling:* where the director has already chosen the form and asks for a correction, one corrected version is made, not four.
+- **Decided — all candidates come in one file (director).**
+- **Decided — "apocalyptic, crude" is taken back as a description (director).** The furniture is neat, standard industrial equipment of steel, with straight, quiet outlines; no wood, pallets or rope in a steel base. This replaces "as if made by hand in an apocalypse" of addendum 14.
+- **Decided — one medical mark, teal (or green), never a red cross on white (director).** *Claude's choice:* teal, since green is a status light.
+
+### The objects
+- **Decided (director):** the bed is the barrack bed of bent steel pipe; the hospital bed is the steel sheet bed with the white medical head. On both, damage must be far easier to see.
+- **Decided (director):** the generator is the one-eyed turbine; the basic turret the cast-iron half dome; the combat rack the chest with eight sealed cells. Otter and monster stay as they are.
+- **Decided — racks have two looks (director).** Normally a neat closed box. A click opens the rack and every rack that touches it, shows what is inside and lists the goods. The freezer is the white sister, with its blue mark at the corner. *Claude's note:* how full a rack is can then be seen only by opening it.
+- **Decided — the three grow racks are one design in different colours, after the laboratory shelf (director).** The fiberwood rack grows an imaginary cotton tree.
+- **Decided — the stove keeps its present design, with the finer finish of the new ones (director).**
+- **Decided — the workbench keeps its scattered tools, and each must be known at a glance: caliper, hammer, saw and other fine tools (director).** Four new ones are being made.
+- **Decided — the research desk is a laboratory: burette, Erlenmeyer flasks, instruments, an open notebook (director).** Four new ones are being made.
+- **Decided — the mortar is a square armoured hatch (director, taking up an outside assistant's advice):** two thick square leaves open to the sides, a short black muzzle rises, dark iron, and the whole piece sinks heavily when it fires. A square battery cannot be mistaken for the round turret. Four new ones are being made.
+- **Open:** smelter, refinery and combat lever; collector, rig, hand drill and veins.
+
+### Look
+- **Decided — the weapons of the firing range go into the game as they are (director),** with power lines that stay dark and light up only at the foot of a gun. This changes the glowing orange lines of 2026-12-20.
