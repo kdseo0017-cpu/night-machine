@@ -52,8 +52,9 @@ function glowMaterial(chan: THREE.Vector3[]): THREE.ShaderMaterial {
   });
 }
 
-/** How bright the end of a power line is, at the foot of its gun: it tells which gun is fed. Never more than the scheme gives every line. [Claude, for testing] */
-const LINE = { fires: 1, idle: 0.28, off: 0.03 };
+/** How bright the end of a power line is, at the foot of its gun: it tells which gun is fed. Never more than the scheme gives every line.
+ * `along` = how much of that the rest of the line has: 0 = a dark cable, 1 = lit from the heart to the gun. [Claude, for testing] */
+const LINE = { fires: 1, idle: 0.28, off: 0.03, along: 0 };
 
 function lineMaterial(filled: Float32Array, bright: Float32Array): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -76,7 +77,7 @@ function lineMaterial(filled: Float32Array, bright: Float32Array): THREE.ShaderM
         // a dozen lines lit all the way were a web of orange over every room
         float on = smoothstep(0.0, 0.25, vL.x);
         if (on <= 0.0) discard;
-        float pulse = exp(-max(vL.x, 0.0) * 1.6), foot = 1.0 - smoothstep(0.8, 1.15, vL.y);
+        float pulse = exp(-max(vL.x, 0.0) * 1.6), foot = max(1.0 - smoothstep(0.8, 1.15, vL.y), ${LINE.along.toFixed(2)});
         float core = 0.55 + 0.9 * (1.0 - vL.w * vL.w);
         gl_FragColor = vec4(uCol * core * on * (0.8 * foot * vL.z + 1.3 * pulse * uPulse), 1.0);
       }`,
