@@ -68,7 +68,7 @@ const TURRET: Arm = {
   flame: { long: 0.95, wide: 0.52, life: 0.085, color: [4.6, 2.7, 0.95] },
   light: { reach: 3.6, k: 6 },
   bullet: { long: 1.5, wide: 0.24, color: [4.4, 2.7, 1] },
-  smoke: { n: 2, life: 0.55, size: 0.36, alpha: 0.34 },
+  smoke: { n: 2, life: 0.45, size: 0.34, alpha: 0.26 },
   chips: 3,
 };
 const RIFLE: Arm = {
@@ -78,7 +78,7 @@ const RIFLE: Arm = {
   smoke: { n: 1, life: 0.35, size: 0.22, alpha: 0.22 },
   chips: 1,
 };
-/** Where a turret's barrels end and where its casings fall out: the model says it. */
+/** Where a turret's barrel ends and where its casings fall out: the model says it. */
 const { barrel: BARREL, port: PORT } = turret.PLAN;
 /** A casing: its size and how many seconds it is seen. */
 const CASING = { size: 0.13, life: 0.75 };
@@ -136,8 +136,6 @@ interface Shot {
   byHand: boolean;
   /** Seconds the bullet is on its way. */
   flight: number;
-  /** Which barrel: see `Cues.shot`. */
-  barrel: number;
   hit: boolean;
   /** 0-1: how much of its light falls on the ground around it. */
   light: number;
@@ -266,7 +264,7 @@ export class LookFx {
         this.jolt.hit('lever', 0, 1);
         this.add('lever', heart, 0, 1);
       },
-      shot: (from, to, byHand, hit, barrel) => this.shoot(from, to, byHand, hit, barrel),
+      shot: (from, to, byHand, hit) => this.shoot(from, to, byHand, hit),
       waved: (from, angle, reach, wide) => {
         const [x, y] = [from.x + Math.cos(angle) * 0.75, from.y + Math.sin(angle) * 0.75];
         this.waves.push({ x, y, angle, reach: reach - 0.4, half: Math.atan2(wide / 2, reach - 1.5), age: 0, seed: this.seeds++ });
@@ -328,7 +326,7 @@ export class LookFx {
     if (this.happenings.length > 240) this.happenings.shift();
   }
 
-  private shoot(from: Spot, to: Spot, byHand: boolean, hit: boolean, barrel: number): void {
+  private shoot(from: Spot, to: Spot, byHand: boolean, hit: boolean): void {
     const angle = Math.atan2(to.y - from.y, to.x - from.x);
     const seed = this.seeds++;
     const ca = Math.cos(angle);
@@ -337,14 +335,14 @@ export class LookFx {
     const far = hit ? 0 : 0.6 + hash2(seed, 1, 3) * 1.4;
     const off = hit ? 0 : (hash2(seed, 2, 3) - 0.5) * 1.2;
     const reach = byHand ? 0.62 : BARREL.mouth;
-    const side = barrel * BARREL.side;
+    const side = byHand ? 0 : BARREL.side;
     // Guns side by side fire out of step, each twice a second. One shot lights the ground; the next ones stay small.
     const lit = this.shots.some((p) => p.light === 1 && p.age < QUIET && Math.hypot(p.x0 - from.x, p.y0 - from.y) < NEIGHBOUR);
     const echo = this.shots.some((p) => !p.echo && p.age < FLAME_REST && Math.hypot(p.x0 - from.x, p.y0 - from.y) < 0.9);
     this.shots.push({
       x0: from.x + ca * reach - sa * side, y0: from.y + sa * reach + ca * side, h0: byHand ? Math.min(STEP_H, Math.max(0, this.floorAt(from.x, from.y))) + 0.76 : WALL_H + BARREL.up,
       x1: to.x + ca * far - sa * off, y1: to.y + sa * far + ca * off, h1: GROUND_Y + (hit ? 0.36 + hash2(seed, 3, 3) * 0.2 : 0.03),
-      age: 0, seed, angle, byHand, barrel, flight: flight(from, to), hit, light: echo ? 0 : lit || this.rush > 3 ? AFTER : 1, echo,
+      age: 0, seed, angle, byHand, flight: flight(from, to), hit, light: echo ? 0 : lit || this.rush > 3 ? AFTER : 1, echo,
     });
     if (this.shots.length > 90) this.shots.shift();
   }
@@ -451,6 +449,8 @@ export class LookFx {
     const { s } = this;
     const ground = GROUND_Y - sunk;
     s.begin();
+    const sun = Math.min(1, tier.sun.r / DAY.sun.r);
+    this.breath = [0, 1, 2].map((i) => (SOOT[i] as number) + ((SMOKE[i] as number) - (SOOT[i] as number)) * sun) as [number, number, number];
     for (const p of this.shots) this.drawShot(p, ground);
     for (const p of this.thumps) this.drawThump(p);
     for (const shell of show.shells) {
@@ -472,7 +472,6 @@ export class LookFx {
       s.streak(a, b, c, x, y, z, size * 0.55, 0.9 + 2.4 * hot, 0.36 + 1.1 * hot, 0.1 + 0.3 * hot);
     }
     for (const p of this.blasts) this.drawBlast(p, ground);
-    const sun = Math.min(1, tier.sun.r / DAY.sun.r);
     for (const p of this.waves) this.drawWave(p, ground, sun);
     for (const p of this.happenings) this.drawHappening(p, ground);
     this.swarmDust(show, ground);
@@ -496,6 +495,9 @@ export class LookFx {
     });
   }
 
+  /** What a gun breathes out: by night dark, or a neighbour's searchlight would make a white tuft of it. */
+  private breath: Vec3 = SMOKE;
+
   private drawShot(p: Shot, ground: number): void {
     const { s } = this;
     const a = p.age;
@@ -515,13 +517,13 @@ export class LookFx {
     if (a < smoke.life && !p.echo) for (let i = 0; i < smoke.n; i++) {
       const k = a / smoke.life;
       const d = 0.16 + i * 0.2 + a * 0.6;
-      s.smoke(p.x0 + ca * d + (h(i, 7) - 0.5) * 0.14, p.h0 + 0.05 + k * 0.3, p.y0 + sa * d + (h(i, 8) - 0.5) * 0.14, smoke.size * (0.8 + k * 1.3), SMOKE, 1, smoke.alpha * (1 - k) ** 1.4, p.seed + i, p.seed * 3 + i, 1);
+      s.smoke(p.x0 + ca * d + (h(i, 7) - 0.5) * 0.14, p.h0 + 0.05 + k * 0.3, p.y0 + sa * d + (h(i, 8) - 0.5) * 0.14, smoke.size * (0.8 + k * 1.3), this.breath, 1, smoke.alpha * (1 - k) ** 1.4, p.seed + i, p.seed * 3 + i, 1);
     }
-    // The casing falls out on the side of the barrel that fired.
-    if (p.barrel !== 0) {
+    // The casing falls out beside the barrel, away from the lamp.
+    if (!p.byHand) {
       const back = PORT.ahead - BARREL.mouth;
-      const side = p.barrel * (PORT.side - BARREL.side);
-      s.casing(p.x0 + ca * back - sa * side, WALL_H + PORT.up, p.y0 + sa * back + ca * side, WALL_H, p.angle + p.barrel * 1.9, p.seed, a - 0.02, CASING.life, CASING.size);
+      const side = PORT.side - BARREL.side;
+      s.casing(p.x0 + ca * back - sa * side, WALL_H + PORT.up, p.y0 + sa * back + ca * side, WALL_H, p.angle + Math.sign(PORT.side) * 1.9, p.seed, a - 0.02, CASING.life, CASING.size);
     }
     const dx = p.x1 - p.x0;
     const dy = p.h1 - p.h0;

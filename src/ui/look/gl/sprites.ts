@@ -112,7 +112,7 @@ export function puffMaterial(): THREE.ShaderMaterial {
         for (int i = 0; i < ${MAX_CONE}; i++) {
           if (i >= uConeN) break;
           vec3 toL;
-          float att = nmConeAtt(wp, i, toL);
+          float att = nmConeSoft(wp, i, toL);
           L += uConeCol[i].rgb * att * (0.45 + 0.55 * max(dot(n, toL), 0.0)) * 0.3;
         }
         vLight = L; vUv = q; vCol = iB; vFx = vec3(iC.y, iC.z, outside); vAt = wp.xz;

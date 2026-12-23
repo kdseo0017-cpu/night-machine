@@ -92,7 +92,7 @@ const CALM_LIGHT: SchemeLight = {
   strip: 0.7,
   line: 0.2,
   gun: { color: C('#e2d3bb'), glow: 0.55 },
-  // The turret's third channel is the steel of its barrels, which glows only when it is hot.
+  // The turret's third channel is the steel of its barrel, which glows only when it is hot.
   shine: { turret: { light: 0.22, hue: 1, last: 2 }, research: { light: 0.3, hue: 0.3 } },
   emergency: { color: C('#d0c7ba'), lamp: 7, fill: 0.36, narrow: 0.5, strip: 0.55 },
   keep: { color: C('#c3bfb9'), light: 0.62, floor: 0.3 },

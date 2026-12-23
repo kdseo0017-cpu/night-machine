@@ -51,7 +51,7 @@ export interface KitState {
   awake: number;
   fired: number;
   shots: number;
-  /** Guns: how hot the barrels are, and how far it hangs its head for want of power, 0-1. */
+  /** Guns: how hot the barrel is, and how far it hangs its head for want of power, 0-1. */
   heat: number;
   slack: number;
   /** The heart: share of its fuel store, and how hard it burns (0 = home, 1 = battle). */

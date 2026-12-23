@@ -381,7 +381,7 @@ export class LookPainter implements Painter {
       lamp.reach += (far - lamp.reach) * ease;
       lamp.level += (bright - lamp.level) * ease;
       const aim = { x: cx + Math.cos(lamp.angle) * lamp.reach, y: cy + Math.sin(lamp.angle) * lamp.reach };
-      // The lamp sits beside the barrels; its light starts at the outer face of the wall.
+      // The lamp sits beside the barrel; its light starts at the outer face of the wall.
       const [lx, ly] = lampPoint(grid, tile, aim.x, aim.y);
       const x = cx + ca * LAMP_AT.ahead + sa * LAMP_AT.left + (lx - cx) * 0.1;
       const y = cy + sa * LAMP_AT.ahead - ca * LAMP_AT.left + (ly - cy) * 0.1;

@@ -63,7 +63,7 @@ describe('the kit', () => {
     const variants = 'variants' in kit ? (kit.variants ?? 1) : 1;
     for (let variant = 0; variant < variants; variant++) for (const stage of [0, 1, 2, 3, 4, 5]) {
       const box = measure(kit, { w, h, stage, variant }, restState());
-      // A little more for barrels and doors that hang in their hinges.
+      // A little more for a barrel and doors that hang in their hinges.
       expect(Math.max(-box.min.x, box.max.x), 'x').toBeLessThan(w / 2 + 0.42);
       expect(Math.max(-box.min.z, box.max.z), 'z').toBeLessThan(h / 2 + 0.42);
       if (stage < 5) expect(Math.abs(box.max.y - kit.height), `height ${box.max.y}`).toBeLessThan(0.16);

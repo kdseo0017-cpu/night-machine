@@ -213,12 +213,10 @@ export class Sound {
         this.ring(out, now + 0.23, [480, 760], 0.18, 0.09);
         break;
       case 'turret': {
-        // A dry double beat: the shot, and the barrel falling back into its place. The two barrels differ a little.
-        const f = wild(0.1) * (power < 0 ? 0.92 : 1.04);
-        this.burst(out, now, 0.034, 0.5, 'bandpass', 1050 * f, 0.7);
-        this.tone(out, now, 'triangle', 168 * f, 56, 0.095, 0.8);
-        this.burst(out, now + 0.072, 0.026, 0.5, 'bandpass', 640 * f, 1.4);
-        this.tone(out, now + 0.072, 'triangle', 122 * f, 70, 0.07, 0.5);
+        // One heavy, dry beat: a short crack on a deep knock.
+        const f = wild(0.1);
+        this.burst(out, now, 0.036, 0.4, 'bandpass', 900 * f, 0.7);
+        this.tone(out, now, 'triangle', 150 * f, 46, 0.12, 0.66);
         break;
       }
       case 'otterGun':

@@ -137,6 +137,8 @@ float nmConeAtt(vec3 p, int i, out vec3 toLight) {
   float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);
   return spot * win * win / max(pow(d, uConeDecay), 0.01);
 }
+// Smoke and dust stand close before the lamps: nearer than about three tiles they get no brighter, or they would be white tufts.
+float nmConeSoft(vec3 p, int i, out vec3 toLight) { return min(nmConeAtt(p, i, toLight), 0.2); }
 `;
 
 const VERT_PARS = /* glsl */ `

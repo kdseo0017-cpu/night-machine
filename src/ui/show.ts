@@ -34,7 +34,7 @@ export const GUN = {
   turn: 17, damp: 0.68, heavy: 0.55,
   /** Seconds between two looks for the nearest monster. */
   look: 0.12,
-  /** The heat one shot leaves in the barrels (1 = as hot as they get), and the seconds in which two thirds of it are gone. */
+  /** The heat one shot leaves in the barrel (1 = as hot as it gets), and the seconds in which two thirds of it are gone. */
   heat: 0.07, cool: 7,
   /** Changes a second: the head of a gun without power drops and rises; its power line grows brighter and quieter. */
   slack: 4, busy: 5,
@@ -99,7 +99,7 @@ export interface MountView {
   look: number;
   /** 0 = folded, 1 = awake. */
   awake: number;
-  /** 0-1: how hot the barrels are. */
+  /** 0-1: how hot the barrel is. */
   heat: number;
   /** 0-1: how far it hangs its head for want of power. */
   slack: number;
@@ -277,9 +277,8 @@ export class Show {
             m.aim = to;
             m.held = 0.8;
           }
-          const barrel = byHand ? 0 : this.mountView(e.shooter).shots % 2 ? -1 : 1;
-          this.cues?.shot(from, to, byHand, e.hit, barrel);
-          this.play(byHand ? 'otterGun' : 'turret', from, barrel);
+          this.cues?.shot(from, to, byHand, e.hit);
+          this.play(byHand ? 'otterGun' : 'turret', from);
           if (e.hit && target) {
             target.driven = angle;
             this.bullets.push({ left: flight(from, to), id: e.target, angle, far: byHand ? 0.1 : 0.24 });

@@ -1,10 +1,10 @@
 // The basic turret, 1 x 1, on a wall top.
 //   state: { x, z, y (default: the wall top), aim, wake: 0..1, mode: 'on' | 'nopower', since: seconds since its last shot
-//            (< 0 = none), shot: number of that shot (its two barrels take turns), hurt: 0 | 1 | 'wreck',
-//            heat: 0..1 how hot the barrels are, slack: 0..1 how far it hangs its head without power }
+//            (< 0 = none), shot: number of that shot, hurt: 0 | 1 | 'wreck',
+//            heat: 0..1 how hot the barrel is, slack: 0..1 how far it hangs its head without power }
 // beam (optional): where its searchlight looks, else it looks where the gun does. Turn it slowly and keep it lit from
 // one target to the next: beams that jump with every new target flicker over the crowd (measured: 8 large flashes a second).
-// aim is an angle on the map: 0 = +x (right), a quarter turn = +z (down the picture). wake 0 = asleep: head down, barrels
+// aim is an angle on the map: 0 = +x (right), a quarter turn = +z (down the picture). wake 0 = asleep: head down, barrel
 // pulled in, lamp dim; 1 = ready. mouth(state, out) is where the flame comes out, eye(state, out) where the searchlight sits.
 import { Mesher, paint, tone, glowPaint } from './geo.js';
 import { Rig, RigSet } from './rig.js';
@@ -19,17 +19,17 @@ const HOT = { c: [1, 0.12, 0.015], r: 0.5, m: 0, g: 3, t: 0 };
 /**
  * All that the motion, the flame, the tracer, the casings and the searchlight know of the body, in tiles: `ahead` = toward
  * where it aims, `side` = to its right, `up` = above the wall top. A new body keeps the names of the parts (head > gun >
- * left, right; lamp and hurt on the head), gives the steel that gets hot glow channel 3, and puts its own numbers here.
+ * barrel; lamp and hurt on the head), gives the steel that gets hot glow channel 3, and puts its own numbers here.
  */
 export const PLAN = {
   head: { ahead: 0, up: 0.15 }, // the head turns and nods on this point,
-  gun: { ahead: 0.12, up: 0.32 }, // the barrels tip up and down on this one
-  barrel: { ahead: 0.3, side: 0.115, up: 0.33, mouth: 0.68 }, // the right one; the left one has the same `side` the other way
-  port: { ahead: 0.16, side: 0.27, up: 0.36 }, // where the casings of the right barrel fall out
+  gun: { ahead: 0.12, up: 0.32 }, // the barrel tips up and down on this one
+  barrel: { ahead: 0.3, side: 0.1, up: 0.33, mouth: 0.74 }, // one barrel, right of the middle; the searchlight hangs on the other side
+  port: { ahead: 0.16, side: 0.27, up: 0.36 }, // where the casings fall out
   lamp: { ahead: 0.02, side: -0.35, up: 0.4 }, // the searchlight turns on this point,
   lens: { ahead: 0.24, up: 0.38 }, // and shines from here
-  shot: { recoil: 0.21, shove: 0.055, twist: 0.075, climb: 0.07 }, // the barrel back, the head back and round, the barrels up
-  sleep: { tuck: 0.23, bow: 0.6, sink: 0.07, aside: 0.55 }, // the barrels in, tipped down, the head down and turned aside
+  shot: { recoil: 0.25, shove: 0.07, twist: 0.06, climb: 0.08 }, // the barrel back, the head back and round, the barrel up
+  sleep: { tuck: 0.23, bow: 0.6, sink: 0.07, aside: 0.55 }, // the barrel in, tipped down, the head down and turned aside
   slack: { tuck: 0.06, bow: 0.74, sink: 0.03, lean: 0.07, nod: 0.09 }, // without power
 };
 
@@ -48,12 +48,13 @@ function whole() {
     for (const z of [-0.2, 0.2]) m.box(-0.07, 0.489, z * 1.12, 0.4, 0.016, 0.05, tone(BODY, 0.7), { bevel: 0 });
     m.box(-0.33, 0.45, 0, 0.09, 0.05, 0.22, LAMP, { bevel: 0.02 }); // the status light
   });
-  m.part('gun', PLAN.gun.ahead, PLAN.gun.up, 0, () => m.box(0.2, 0.32, 0, 0.2, 0.26, 0.46, DARK, { top: tone(DARK, 1.35) }), 'head');
-  for (const [n, z] of [['left', -PLAN.barrel.side], ['right', PLAN.barrel.side]]) m.part(n, PLAN.barrel.ahead, PLAN.barrel.up, z, () => {
-    m.cyl(0.38, 0.33, z, 0.062, 0.24, 9, STEEL, { axis: 'x' });
-    m.cyl(0.522, 0.33, z, 0.06, 0.05, 9, HOT, { axis: 'x', bevel: 0 });
-    m.cyl(0.6, 0.33, z, 0.085, 0.11, 9, DARK, { axis: 'x' });
-    m.cyl(0.658, 0.33, z, 0.04, 0.006, 8, P.black, { axis: 'x', bevel: 0 });
+  m.part('gun', PLAN.gun.ahead, PLAN.gun.up, 0, () => m.box(0.2, 0.32, 0.06, 0.2, 0.28, 0.36, DARK, { top: tone(DARK, 1.35) }), 'head');
+  const z = PLAN.barrel.side;
+  m.part('barrel', PLAN.barrel.ahead, PLAN.barrel.up, z, () => {
+    m.cyl(0.4, 0.33, z, 0.085, 0.28, 10, STEEL, { axis: 'x' });
+    m.cyl(0.565, 0.33, z, 0.082, 0.06, 10, HOT, { axis: 'x', bevel: 0 });
+    m.cyl(0.655, 0.33, z, 0.115, 0.13, 10, DARK, { axis: 'x' });
+    m.cyl(0.723, 0.33, z, 0.056, 0.006, 8, P.black, { axis: 'x', bevel: 0 });
   }, 'gun');
   // the searchlight on its shoulder: a round drum with a warm lens in front and a slit of light on top
   m.part('lamp', PLAN.lamp.ahead, PLAN.lamp.up, PLAN.lamp.side, () => {
@@ -69,8 +70,7 @@ function wreck() {
   foot(m);
   blot(m, 0.05, 0.176, 0, 0.42, 0.38, 2);
   m.at(-0.1, 0.24, 0.05, 0.6, () => { m.box(0, 0, 0, 0.46, 0.26, 0.44, BURNT, { top: SOOT, bottom: true }); m.box(-0.12, 0.13, 0.05, 0.16, 0.05, 0.26, BURNT, { bevel: 0.01 }); }, 0.24, -0.3);
-  m.at(0.28, 0.22, -0.16, -0.7, () => { m.cyl(0, 0, 0, 0.055, 0.4, 8, SOOT, { axis: 'x' }); m.cyl(0.2, 0, 0, 0.075, 0.1, 8, SOOT, { axis: 'x' }); }, 0, -0.2);
-  m.at(0.2, 0.2, 0.32, 0.9, () => m.cyl(0, 0, 0, 0.055, 0.34, 8, DARK, { axis: 'x' }), 0, -0.12);
+  m.at(0.28, 0.22, 0.12, -0.7, () => { m.cyl(0, 0, 0, 0.08, 0.42, 8, SOOT, { axis: 'x' }); m.cyl(0.21, 0, 0, 0.105, 0.12, 8, SOOT, { axis: 'x' }); }, 0, -0.2);
   shard(m, -0.32, 0.1, -0.3, 0.12, 4, BURNT); shard(m, 0.36, 0.08, 0.1, 0.09, 5, STEEL); shard(m, -0.36, 0.08, 0.3, 0.08, 6, SOOT);
   return m;
 }
@@ -86,16 +86,16 @@ const kick = (a) => (a < 0 || a > 0.34 ? 0 : a < 0.045 ? 1 : 1 - smooth((a - 0.0
 export function pose(o, s, t) {
   if (s.hurt === 'wreck') { const p = place(s); p.yaw = -(s.aim || 0); o.put('wreck', p).done(); return; }
   const r = o.put('whole', place(s)), off = s.mode === 'nopower', w = clamp01(s.wake ?? 1), since = s.since ?? -1, seed = s.x * 1.7 + s.z;
-  // waking: first the head comes up, a little too far, then the barrels shoot out; to sleep it goes the other way round
+  // waking: first the head comes up, a little too far, then the barrel shoots out; to sleep it goes the other way round
   const head = spring(w / 0.7), out = spring((w - 0.4) / 0.6), slack = clamp01(s.slack ?? (off ? 1 : 0));
   const { sleep, slack: hang, shot } = PLAN;
   r.turn('head', hang.lean * slack, -(s.aim || 0) + (1 - head) * sleep.aside * (Math.sin(seed * 5) > 0 ? 1 : -1), -hang.nod * slack).move('head', 0, -sleep.sink * (1 - head) - hang.sink * slack);
   r.turn('gun', 0, 0, -sleep.bow * (1 - head) - hang.bow * slack);
-  const back = kick(since), odd = (s.shot || 0) % 2, side = odd ? 1 : -1;
-  for (const [n, k] of [['left', odd ? 1 : 0], ['right', odd ? 0 : 1]]) r.move(n, -sleep.tuck * (1 - out) - hang.tuck * slack - shot.recoil * back * k);
-  // the barrel that fires sits beside the middle: the blow throws the whole head back and round to that side
-  if (back > 0) r.turn('head', 0, shot.twist * side * back).move('head', -Math.cos(s.aim || 0) * shot.shove * back, 0, -Math.sin(s.aim || 0) * shot.shove * back).turn('gun', 0, 0, shot.climb * back);
-  if (s.hurt) r.turn('head', 0.05, 0, -0.05).turn('left', 0, 0.16);
+  const back = kick(since);
+  r.move('barrel', -sleep.tuck * (1 - out) - hang.tuck * slack - shot.recoil * back);
+  // the barrel sits beside the middle: the blow throws the whole head back and round to that side
+  if (back > 0) r.turn('head', 0, -shot.twist * Math.sign(PLAN.barrel.side) * back).move('head', -Math.cos(s.aim || 0) * shot.shove * back, 0, -Math.sin(s.aim || 0) * shot.shove * back).turn('gun', 0, 0, shot.climb * back);
+  if (s.hurt) r.turn('head', 0.05, 0, -0.05).turn('barrel', 0, 0.12);
   r.show('hurt', !!s.hurt);
   if (off) r.tint(1, 1, 0.09, 0.05).glow(1, 3); // steady: a slow light among many that fire would be lost, a fast one a strobe
   else if (s.hurt) r.tint(1, 1, 0.52, 0.07).glow(1, frac(t * 1.1 + seed) < 0.55 ? 3 : 0.3);
@@ -105,7 +105,7 @@ export function pose(o, s, t) {
   r.done();
 }
 const map = (s, fx, fz, out, y) => { const c = Math.cos(s.aim || 0), k = Math.sin(s.aim || 0); out[0] = s.x + c * fx - k * fz; out[1] = (s.y ?? WALL_H) + y; out[2] = s.z + k * fx + c * fz; return out; };
-export const mouth = (s, out = [0, 0, 0]) => map(s, PLAN.barrel.mouth, (s.shot || 0) % 2 ? -PLAN.barrel.side : PLAN.barrel.side, out, PLAN.barrel.up);
+export const mouth = (s, out = [0, 0, 0]) => map(s, PLAN.barrel.mouth, PLAN.barrel.side, out, PLAN.barrel.up);
 export const eye = (s, out = [0, 0, 0]) => map(s, PLAN.lens.ahead, PLAN.lamp.side, out, PLAN.lens.up);
 const _m = [0, 0, 0];
 export function air(fx, s, t) {

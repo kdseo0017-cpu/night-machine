@@ -44,7 +44,7 @@ void nmGather(vec3 p) {
   }
   for (int i = 0; i < ${MAX_CONE}; i++) {
     if (i >= uConeN) break;
-    vec3 toL; float a = nmConeAtt(p, i, toL);
+    vec3 toL; float a = nmConeSoft(p, i, toL);
     nmAdd(toL, uConeCol[i].rgb * a);
   }
 }`;
