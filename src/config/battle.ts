@@ -501,10 +501,10 @@ export const battleNumbers: BattleConfig = {
     },
     drill: {
       ...FURNITURE,
-      w: 1, // size, price and tray [Claude, for testing]
-      h: 2,
+      w: 1, // size and price [trial, director]; tray [Claude, for testing]
+      h: 1,
       buildable: true,
-      cost: { steel: 120 },
+      cost: { steel: 40 },
       buildSeconds: 6,
       needed: true,
       roomTag: 'drill',

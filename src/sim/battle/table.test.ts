@@ -67,9 +67,9 @@ describe('the work table', () => {
     const t = bench(1, withStart({ hour: 7, fuel: B.fuel.capacity, goods: { shale: 150 } }));
     // The floor beside the drill is taken.
     const drill = objectOf(t, 'drill');
-    for (const [x, y] of [[7, 5], [6, 3], [6, 6]] as const) give(t, { tile: t.at(x, y) }, 'shale', B.goods.floorVolume);
+    for (const [x, y] of [[6, 3], [6, 5]] as const) give(t, { tile: t.at(x, y) }, 'shale', B.goods.floorVolume);
     for (const o of t.b.otters) t.step({ type: 'otter.mark', otter: o.id, column: 'hauling', mark: 'never' });
-    t.until(() => statusOf(t, objectOf(t, 'drill').id) === 'noRoom', 10 * HOUR);
+    t.until(() => statusOf(t, objectOf(t, 'drill').id) === 'noRoom', 24 * HOUR);
     objectOf(t, 'heart').holds.shale = B.fuel.urgentHours * B.fuel.perHour - 5;
     t.b.used.shale = (t.b.made.shale ?? 0) - have(t, 'shale');
     t.step({ type: 'travel.set', moving: true });

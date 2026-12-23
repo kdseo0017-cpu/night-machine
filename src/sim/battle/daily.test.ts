@@ -30,7 +30,8 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect([drillDef.perHour, drillDef.draw, smelterDef.draw, B.travel.engineDraw, B.power.output]).toEqual([10, 150, 100, 300, 500]);
     expect([B.fuel.capacity, B.fuel.perHour, B.fuel.refillBelow, B.fuel.urgentHours]).toEqual([300, 10, 0.5, 5]);
     expect([B.structures.wall!.cost, B.structures.turret!.cost, B.structures.mortar!.cost]).toEqual([{ stone: 10 }, { steel: 20 }, { steel: 58 }]);
-    expect([B.objects.smelter!.cost, B.objects.materialRack!.cost]).toEqual([{ steel: 30 }, { steel: 5 }]);
+    expect([B.objects.smelter!.cost, B.objects.materialRack!.cost, B.objects.drill!.cost]).toEqual([{ steel: 30 }, { steel: 5 }, { steel: 40 }]);
+    expect([B.objects.drill!.w, B.objects.drill!.h]).toEqual([1, 1]);
   });
 });
 
@@ -343,9 +344,9 @@ describe('goods', () => {
 
   it('go to a plan they are enough for, not to a big one that has to wait anyway', () => {
     const { steel = 0 } = B.start.goods;
-    const drill = B.objects.drill!.cost.steel!;
-    expect(steel).toBeLessThan(drill);
-    const t = bench(1, LIGHT);
+    // A price that the start cannot pay.
+    const drill = 2 * steel;
+    const t = bench(1, { ...LIGHT, objects: { ...B.objects, drill: { ...B.objects.drill!, cost: { steel: drill } } } });
     // The drill stands nearer to the racks and is ordered first.
     t.step({ type: 'build.place', def: 'drill', tile: t.at(6, 2), turned: false }, { type: 'build.place', def: 'turret', tile: t.at(0, 4), turned: false });
     const plan = t.b.jobs[0]!;

@@ -4,6 +4,7 @@ import { battleConfig, COLUMNS, type Column } from '../../config';
 import { StuckWatch } from './invariants';
 import { bench, CORNERS, fell, free, give, have, objectOf, putBuilding, store, type Bench } from './testHelpers';
 import type { DeckObject, Otter } from './types';
+import { footprint } from './derive';
 import { deviceStatus } from './devices';
 import { readBattle } from './battle';
 
@@ -115,16 +116,18 @@ describe('the lever', () => {
 describe('what a machine makes', () => {
   const { outVolume } = B.objects.drill!.device!;
   const { lotVolume, floorVolume } = B.goods;
+  /** The drill stands where all four tiles beside it are free. */
+  const objects = CORNERS.objects.map((o) => (o.def === 'drill' ? { ...o, x: 2, y: 6 } : o));
   /** One miner that digs shale, and nobody who carries. */
-  const digging = (over: { hour?: number } = {}): { t: Bench; drill: DeckObject; miner: Otter; beside: number[] } => {
-    const t = bench(1, { era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, ...over } });
+  const digging = (): { t: Bench; drill: DeckObject; miner: Otter; beside: number[] } => {
+    const t = bench(1, { era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, objects } });
     for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = 'never';
     const miner = t.b.otters[0] as Otter;
     miner.marks.mining = 'normal';
     miner.hunger = 100;
     const drill = objectOf(t, 'drill');
     const { width } = t.world.state.map;
-    const own = [drill.tile, drill.tile + width];
+    const own = footprint(B.objects.drill!, drill.tile, drill.turned, width);
     return { t, drill, miner, beside: own.flatMap((x) => [x - 1, x + 1, x - width, x + width]).filter((x) => !own.includes(x)) };
   };
   const lying = (t: Bench): [number, number][] => Object.entries(t.b.stock).filter(([, x]) => x.shale).map(([tile, x]) => [Number(tile), x.shale!]);
@@ -145,15 +148,15 @@ describe('what a machine makes', () => {
 
   it('never lies where a plan is, in a doorway or on a bed, and stops the machine only when floor and tray are full', () => {
     const { t, drill } = digging();
-    const plan = t.at(6, 6);
+    const plan = t.at(2, 5);
     t.step({ type: 'build.place', def: 'materialRack', tile: plan, turned: false });
-    putBuilding(t, 'door', 6, 3);
-    // Left of it stands the generator, on the right a firing step: one tile is free.
-    const free = t.at(7, 5);
+    putBuilding(t, 'door', 1, 6);
+    // The tile below it is the only way to the combat rack: one is left.
+    const free = t.at(3, 6);
     const status = (): string => deviceStatus(readBattle(t.sim, t.world)!, drill);
     t.until(() => status() === 'noRoom', 24 * HOUR);
     expect(t.b.stock[String(plan)]).toBeUndefined();
-    expect(t.b.stock[String(t.at(6, 3))]).toBeUndefined();
-    expect([t.b.stock[String(free)]?.shale, drill.holds.shale]).toEqual([floorVolume, outVolume]);
+    expect(t.b.stock[String(t.at(1, 6))]).toBeUndefined();
+    expect([t.b.stock[String(t.at(2, 7))], t.b.stock[String(free)]?.shale, drill.holds.shale]).toEqual([undefined, floorVolume, outVolume]);
   });
 });

@@ -476,12 +476,14 @@ function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: 
   const cx = x + 0.5;
   const cy = y + 0.5;
   if (look.shape === 'drill') {
-    // The shaft in its collar: three blades that turn while it digs.
-    ctx.fillStyle = '#1b1510';
-    disc(ctx, cx, cy, 0.36);
-    ctx.fill();
+    // The shaft in its collar: three blades that turn while it digs. On a single tile it leaves room for the tray.
+    const size = w > 1 || h > 1 ? 1 : 0.78;
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(cx, size < 1 ? y + 0.36 : cy);
+    ctx.scale(size, size);
+    ctx.fillStyle = '#1b1510';
+    disc(ctx, 0, 0, 0.36);
+    ctx.fill();
     ctx.rotate(pose.works ? time * 9 : 0.4);
     for (let i = 0; i < 3; i++) {
       ctx.rotate(TAU / 3);
