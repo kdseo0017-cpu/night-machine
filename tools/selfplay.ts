@@ -17,6 +17,7 @@ import { writeFileSync } from 'node:fs';
 import { START_CONFIGS, type GameConfig, type StartId } from '../src/config';
 import { Recorder, hashWorld } from '../src/core';
 import { createGameSim } from '../src/sim';
+import { openHoles } from '../src/sim/battle/breach';
 import { calendarTick, dutyOf, hourTicks, skyAt } from '../src/sim/battle/calendar';
 import { readBattle } from '../src/sim/battle/battle';
 import { deviceStatus, readFuel } from '../src/sim/battle/devices';
@@ -104,9 +105,12 @@ interface Game {
   fuelLeft: number;
   records: RaidRecord[];
   life: Life;
-  /** Day the second module was joined and closed, 0 = never. */
+  /** Day the first module that was bought was joined, and the day it was closed with all others; 0 = never. */
   joined: number;
   closed: number;
+  /** Hours from the start until there was a closed place with the generator in it, and until there was a bed for each otter; 0 = never. */
+  shut: number;
+  beds: number;
   /** Ore aboard when each dark era came and when it went, and the steel made in between. */
   darks: { before: number; after: number; steel: number }[];
   /** Places stood at in each light era that ended, fuel in hours when the dark came, alarms with otters outside, and otters struck or brought down out there. */
@@ -145,9 +149,14 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const every = Math.round(hourTicks(config) / 6);
   let joined = 0;
   let closed = 0;
+  let shut = 0;
+  let beds = 0;
   const look = (): void => {
     const g = readBattle(sim, world);
     if (!g || b.raid || b.leverDown) return;
+    const gone = world.clock.colonyTick / hourTicks(config);
+    if (shut === 0 && openHoles(g).length === 0) shut = gone;
+    if (beds === 0 && b.objects.filter((o) => config.battle.objects[o.def]?.bed).length >= b.otters.length) beds = gone;
     const food = foodDays(g);
     const racks = b.objects.filter((o) => (config.battle.objects[o.def]?.rackVolume ?? 0) > 0);
     const held = racks.reduce((n, o) => n + volumeOf(config.battle, b.stock[String(o.tile)]), 0) / Math.max(1, racks.reduce((n, o) => n + (config.battle.objects[o.def]?.rackVolume ?? 0), 0));
@@ -228,7 +237,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       else if (e.type === 'module.joined') {
         joined = skyAt(config, calendarTick(b, world.clock)).day;
         if (b.joined.every((m) => m.closed)) closed = joined;
-      } else if (e.type === 'module.closed') closed = skyAt(config, calendarTick(b, world.clock)).day;
+      } else if (e.type === 'module.closed' && joined > 0) closed = skyAt(config, calendarTick(b, world.clock)).day;
     }
     for (const fault of [...checkFaults(events), ...watch.check(world)]) faults.add(fault);
     if (!events.some((e) => e.type === 'era.warning')) continue;
@@ -255,6 +264,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     life,
     joined,
     closed,
+    shut,
+    beds,
     darks: darks.filter((x) => x.after >= 0),
     ...outside,
     faults: [...faults],
@@ -327,9 +338,11 @@ function report(bot: BotName, games: Game[]): void {
   console.log(`  mood               mean ${average((x) => x.mood)}; from listless to thrilled ${(games[0]?.life.steps ?? []).map((_, i) => share((x) => x.steps[i] ?? 0)).join(', ')}`);
   console.log(`  food               ${average((x) => x.food)} days on average, under one day ${share((x) => x.short)} of the time; eaten a game: ${counts((x) => x.meals)}; spoiled ${(sum((x) => x.spoiled) / games.length).toFixed(1)}`);
   console.log(`  down a game        ${counts((x) => x.downs) || 'nobody'}`);
+  const base = games.filter((g) => g.shut > 0);
+  console.log(`  start closed       in ${percent(base.length / games.length)} of the games, after ${mean(base.map((g) => g.shut)).toFixed(1)} hours (longest ${Math.max(0, ...base.map((g) => g.shut)).toFixed(1)}); a bed for each after ${mean(games.filter((g) => g.beds > 0).map((g) => g.beds)).toFixed(1)}`);
   const joined = games.filter((g) => g.joined > 0);
   const closed = games.filter((g) => g.closed > 0);
-  console.log(`  second module      joined in ${percent(joined.length / games.length)} of the games on day ${spread(joined.map((g) => g.joined))}, closed in ${percent(closed.length / games.length)} on day ${spread(closed.map((g) => g.closed))}`);
+  console.log(`  bought module      joined in ${percent(joined.length / games.length)} of the games on day ${spread(joined.map((g) => g.joined))}, closed in ${percent(closed.length / games.length)} on day ${spread(closed.map((g) => g.closed))}`);
   if (LAST_DAY > 0) {
     const [low, high] = interval(games.filter((g) => !g.reason).length, games.length);
     console.log(`  alive at the end   ${games.filter((g) => !g.reason).length} of ${games.length}, 95% sure between ${percent(low)} and ${percent(high)}`);
