@@ -3,14 +3,14 @@ import type { Column } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { hourTicks } from '../sim/battle/calendar';
 import { FOUR, footprint, objectDef } from '../sim/battle/derive';
-import { deviceStatus, hasFuel, homeLine, homePower, readFuel } from '../sim/battle/devices';
+import { beyond, deviceStatus, hasFuel, homeLine, homePower, readFuel } from '../sim/battle/devices';
 import { fuelFallsShort } from '../sim/battle/era';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
 import { homeSpot, inDigReach, isOutside, markedTiles, wayBack } from '../sim/battle/outside';
 import { hangsAt } from '../sim/battle/rig';
-import { canGoOut, offDeck } from '../sim/battle/ways';
+import { canGoOut, isProvision, offDeck } from '../sim/battle/ways';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { t } from './i18n';
@@ -209,6 +209,11 @@ export class Notes {
       const rack = warm.reduce((p, q) => (q.cold < p.cold ? q : p));
       add('warm', 'red', rack.cold > 0 ? t('chip.warm', { n: (rack.cold * cfg.day.freezer.warmHours).toFixed(1) }) : t('chip.warmNow'), { tile: rack.tile });
     }
+    if (b.travel.phase === 'moving' || (cfg.era.on && (sky.dark || sky.toDark <= cfg.era.noticeHours * hour))) {
+      // A few pieces are not worth a word.
+      const cut = Object.keys(cfg.items).filter((item) => isProvision(board, item)).map((item) => ({ item, ...beyond(board, item) })).filter(({ item, amount }) => amount * (cfg.items[item]?.volume ?? 1) >= cfg.day.racks.least);
+      if (cut.length > 0) add('beyond', 'yellow', t('chip.beyond', { goods: cut.map(({ item, amount }) => `${t(`item.${item}`)} ${amount}`).join(', ') }), { tile: cut[0]?.tile });
+    }
     const line = homeLine(board);
     if (line.share < 1) add('power', line.warm ? 'red' : 'yellow', t('chip.power', { n: Math.floor(100 * line.share) }), { ask: 'power', tile: heart });
     for (const o of b.otters) if (!o.down && o.hunger === 0) add(`starving.${o.id}`, 'red', t('chip.starving', { name: t(o.name) }), { otter: o.id });
@@ -253,9 +258,10 @@ function lockedIn(board: Board, o: Otter): boolean {
   // Whoever is outside always gets in (src/sim/battle/ways.ts).
   if (o.down || isOutside(board, o) || (o.order >= 0 && o.order !== here) || b.raid || !Object.values(map.base).some((x) => x.door?.locked && !x.wrecked)) return false;
   const does = (column: Column): boolean => o.marks[column] !== 'never';
-  const dug = does('mining') && canGoOut(board) ? markedTiles(board) : [];
+  const out = canGoOut(board);
+  const dug = does('mining') && out ? markedTiles(board) : [];
   const reach = (mode: 'auto' | 'ordered') => {
-    const ground = (tile: number): boolean => dug.length > 0 && offDeck(board, tile) && d.outWalk[tile] === 1 && inDigReach(board, tile);
+    const ground = (tile: number): boolean => out && offDeck(board, tile) && d.outWalk[tile] === 1 && inDigReach(board, tile);
     const tiles = flood(d.width, [here], (tile) => otterFloor(board, tile, mode) || ground(tile));
     return (tile: number): boolean => tiles.has(tile) || FOUR.some(([dx, dy]) => tiles.has(tile + dy * d.width + dx));
   };

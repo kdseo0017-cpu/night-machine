@@ -522,7 +522,7 @@ export class Hud {
       [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
       [t('eraBox.when'), pieces === 0 ? '–' : aDay > 0 && !session.sky.dark ? t('eraBox.inDays', { n: Math.max(0.1, pieces / aDay).toFixed(1) }) : t('eraBox.notPumping'), pieces > 0 && (aDay <= 0 || (pieces / aDay) * time.hoursPerDay * session.hourTicks > session.sky.toDark)],
-      [t('eraBox.food'), t('eraBox.days', { have: foodDays(board).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],
+      [t('eraBox.food'), t('eraBox.days', { have: foodDays(board, true).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],
       [t('eraBox.walls'), String(brokenWalls(board)), brokenWalls(board) > 0],
     ];
     return `<b>${escape(t('eraBox.title'))}</b>
