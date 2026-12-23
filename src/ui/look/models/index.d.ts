@@ -61,14 +61,14 @@ export const smelter: Model;
 export const collector: Model;
 export const bed: Model;
 export const LIE: { x: number; y: number; z: number };
-export const heart: Model;
+/** EYE_AT = the eye to its fire, tiles from its middle along x. */
+export const heart: Model & { EYE_AT: number };
 export const turret: Model & {
   /** All that the motion and the effects know of its body: see turret.js. */
   PLAN: {
-    barrel: { ahead: number; side: number; up: number; mouth: number };
+    barrel: { side: number; up: number; mouth: number };
     port: { ahead: number; side: number; up: number };
     lamp: { ahead: number; side: number; up: number };
-    lens: { ahead: number; up: number };
   };
 };
 export const mortar: Model;

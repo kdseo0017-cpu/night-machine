@@ -74,9 +74,9 @@ const bigLight = (up: number) => (rig: Rig): void => eachGlow(rig, 1, (v) => {
   v.y += up;
   v.z *= 1.6;
 });
-export const turret: KitThing = { height: 0.6, model: turretModel, ruins: RUINS, say: gun, made: bigLight(0.02), posed: gunLight };
+export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, say: gun };
 /** Where the turret's searchlight sits, from its middle. */
-export const LAMP_AT = { ahead: turretModel.PLAN.lens.ahead, left: -turretModel.PLAN.lamp.side, up: turretModel.PLAN.lens.up };
+export const LAMP_AT = { ahead: turretModel.PLAN.lamp.ahead, left: -turretModel.PLAN.lamp.side, up: turretModel.PLAN.lamp.up };
 export const mortar: KitThing = {
   height: 0.8,
   model: mortarModel,
@@ -110,10 +110,11 @@ export const materialRack: KitThing = {
 };
 
 export const gearRack: KitThing = {
-  height: 0.95,
+  height: 0.6,
   model: combatRack,
+  painted: true,
   say(s, w) {
-    w.sets = s.sets;
+    w.uses = s.boxes;
   },
 };
 
@@ -128,14 +129,19 @@ export const bed: KitThing = {
   },
 };
 
-/** The four posts of the heart, for the shadows of its light. */
-export const PILLARS = { at: 1.12, half: 0.21 };
+/** The four posts of the heart, for the shadows of its light; and its eye, so far from its middle, over which the air is warm. */
+export const PILLARS = { at: 1.2, half: 0.25 };
+export const HEART_EYE = heartModel.EYE_AT;
 export const heart: KitThing = {
   height: 1.05,
   model: heartModel,
+  painted: true,
   say(s, w) {
     w.fuel = s.fuel;
-    w.burn = (0.9 + 0.4 * s.drive) * s.share;
+    // At home its lids leave a slit, in battle they stand wide open.
+    w.burn = 0.7 + 0.3 * s.drive;
+    // The model is as bright as it was drawn on a base where the heart gives three quarters of its light.
+    w.light = 1.3 * s.share;
   },
 };
 
@@ -179,10 +185,9 @@ export const otter: KitThing = {
   model: otterModel,
   say(s, w) {
     const who = FACES[s.seed % FACES.length] as number;
-    // The scarf has the colour that the lists of the game give this otter.
-    const look = otterModel.LOOKS[who];
-    if (look && s.scarf) look.scarf = s.scarf;
     w.who = who;
+    // The colour that the lists of the game give this otter.
+    w.scarf = s.scarf;
     w.seed = s.seed * 1.37;
     w.act = s.motion;
     w.prev = s.before;

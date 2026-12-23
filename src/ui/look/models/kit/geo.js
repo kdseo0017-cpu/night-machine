@@ -353,7 +353,7 @@ export class Mesher {
     if (o.cap !== false) end(0, -1);
     for (let i = 0; i < n; i++) ring(points[i], points[i][3], dir(i), 0);
     if (o.cap !== false) end(n - 1, 1);
-    for (let i = 0; i + 1 < rows.length; i++) for (let s = 0; s < seg; s++) this.q(rows[i][s], rows[i][s + 1], rows[i + 1][s + 1], rows[i + 1][s]);
+    for (let i = 0; i + 1 < rows.length; i++) for (let s = 0; s < seg; s++) this.q(rows[i][s], rows[i + 1][s], rows[i + 1][s + 1], rows[i][s + 1]);
     return this;
   }
 

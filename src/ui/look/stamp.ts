@@ -99,7 +99,7 @@ export class Stamper {
     for (const rig of rigs) {
       thing.made?.(rig);
       if (!this.hologram) {
-        dye(rig.name, rig.geometry);
+        if (!thing.painted) dye(rig.name, rig.geometry);
         continue;
       }
       rig.castShadow = rig.receiveShadow = false;

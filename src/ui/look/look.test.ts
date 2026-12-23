@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { START_CONFIGS } from '../../config';
 import { objectDef } from '../../sim/battle/derive';
+import { swapSpots } from '../../sim/battle/placement';
 import { Camera } from '../camera';
+import { OTTER_SCARVES } from '../looks';
 import { Session } from '../session';
 import * as dims from './dims';
 import { GROUND_Y, TILT } from './dims';
@@ -16,7 +18,8 @@ import { LAMPS, tierAt } from './tiers';
 import { GUN, Show, waveFront } from '../show';
 import { boxesOn, pick, type OtterBox } from './pick';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
-import { modelDims, RigSet, type Rig, type Words } from './models';
+import { combatRack, modelDims, otter as otterModel, RigSet, type Rig, type Words } from './models';
+import { boxBefore } from './world';
 
 const cfg = START_CONFIGS.lastDay.battle;
 
@@ -85,6 +88,21 @@ describe('the kit', () => {
     }
   });
 
+  it('an otter wears the scarf it is given, and the ten looks of the model stay as they are', () => {
+    const before = JSON.stringify(otterModel.LOOKS);
+    const rig = (CREW as KitThing).model.build({ cap: 1 }) as Rig;
+    const row = (scarf: [number, number, number] | null): string => {
+      const words: Words = { x: 0, y: 0, z: 0, face: 0 };
+      (CREW as KitThing).say({ ...restState(), scarf }, words, { w: 1, h: 1, stage: 0, variant: 0 });
+      (CREW as KitThing).model.pose(rig, words, 1);
+      return Array.from(rig.data).join();
+    };
+    const own = row(null);
+    expect(row([0.125, 0.25, 0.375])).toContain('0.125,0.25,0.375');
+    expect(row(null)).toBe(own);
+    expect(JSON.stringify(otterModel.LOOKS)).toBe(before);
+  });
+
   it('a striker reaches out just when its blow lands', () => {
     const kit = kitOf('shard') as KitThing;
     const since = (left: number): number => {
@@ -97,6 +115,43 @@ describe('the kit', () => {
     expect(since(0)).toBeLessThan(0.355);
     expect(since(0.5)).toBeGreaterThan(since(0));
     expect(since(1)).toBeCloseTo(since(0), 6);
+  });
+
+  it('the shapes that were chosen keep to their triangles', () => {
+    const most = { turret: 2500, heart: 12000, gearRack: 6500 };
+    for (const [id, limit] of Object.entries(most)) {
+      const object = (kitOf(id) as KitThing).model.build();
+      const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
+      for (const rig of rigs) expect((rig.geometry.index?.count ?? 0) / 3, rig.name).toBeLessThanOrEqual(limit);
+    }
+  });
+
+  it('an otter that changes opens the box it stands before', () => {
+    const session = new Session({ seed: 8, start: 'lastDay' });
+    const board = session.board();
+    const rack = board.b.objects.find((o) => objectDef(board.cfg, o).gearRack);
+    const { bones } = combatRack.build() as unknown as { bones: { name: string; x: number; z: number }[] };
+    for (const turned of [false, true]) {
+      const o = { ...rack, turned } as NonNullable<typeof rack>;
+      const spots = swapSpots(board, o);
+      const [w, h] = turned ? [1, 4] : [4, 1];
+      const middle = { x: (o.tile % board.d.width) + w / 2, y: Math.floor(o.tile / board.d.width) + h / 2 };
+      spots.forEach((tile, spot) => {
+        const box = bones.find((b) => b.name === `tuba${boxBefore(spot, spots.length, turned)}`) as (typeof bones)[number];
+        // Its front is turned to the right.
+        const at = turned ? { x: middle.x + box.z, y: middle.y - box.x } : { x: middle.x + box.x, y: middle.y + box.z };
+        const from = { x: (tile % board.d.width) + 0.5, y: Math.floor(tile / board.d.width) + 0.5 };
+        expect(Math.hypot(from.x - at.x, from.y - at.y), `${turned} ${spot}`).toBeLessThan(1.05);
+      });
+    }
+  });
+
+  it('every otter has the scarf that goes with its face, as in the lists of the game', () => {
+    OTTER_SCARVES.forEach((hex, seed) => {
+      const words: Words = { x: 0, y: 0, z: 0 };
+      CREW.say({ ...restState(), seed }, words, { w: 1, h: 1, stage: 0, variant: 0 });
+      expect(otterModel.LOOKS[words.who as number]?.scarf).toEqual(new THREE.Color(hex).toArray());
+    });
   });
 
   it('the models are as high as the rest of the picture takes them for', () => {

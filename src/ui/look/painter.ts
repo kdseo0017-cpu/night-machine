@@ -27,7 +27,7 @@ import { makeRelief } from './gl/relief';
 import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
 import { kitOf } from './kit';
-import { LAMP_AT, PILLARS } from './kit/things';
+import { HEART_EYE, LAMP_AT, PILLARS } from './kit/things';
 import { LightMaps } from './lightmap';
 import { LightRig } from './lights';
 import { lerp, smoothstep } from './noise';
@@ -240,7 +240,7 @@ export class LookPainter implements Painter {
     this.beams.update(tier.beam, show.ground);
     this.signs.update(board, show, signs, now, tick);
     // The heart is in the light map; what floats around it needs it as a lamp.
-    rig.glowOnly(show.scene.heart.x, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
+    rig.glowOnly(show.scene.heart.x + HEART_EYE, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
     this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, aboard: this.world.aboard }, rig);
 
     this.renderer.info.reset();

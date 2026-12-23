@@ -5,6 +5,7 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
+import { swapSpots } from '../../sim/battle/placement';
 import type { DeckObject, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { OTTER_SCARVES } from '../looks';
@@ -50,6 +51,16 @@ export interface WorldLight {
 
 /** Where a firing step looks for its wall, and how it is turned then. */
 const BACKS = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]] as const;
+
+/**
+ * The box of a combat rack that stands before a spot to change at. The spots begin behind the rack, or on the left of a
+ * turned one; the boxes begin in front, and on a turned rack at its lower end.
+ */
+export function boxBefore(spot: number, spots: number, turned: boolean): number {
+  const n = spots / 2;
+  const along = spot % n;
+  return (turned ? n - 1 - along : along) + (spot < n ? n : 0);
+}
 
 export class World {
   readonly stamper: Stamper;
@@ -184,9 +195,9 @@ export class World {
 
   private readonly slides = new Map<number, number>();
   /** A door slides, and so does its bolt; they do not jump. */
-  private slide(key: number, to: number, dt: number): number {
+  private slide(key: number, to: number, dt: number, pace = 5): number {
     const from = this.slides.get(key) ?? to;
-    const at = to > from ? Math.min(to, from + dt * 5) : Math.max(to, from - dt * 5);
+    const at = to > from ? Math.min(to, from + dt * pace) : Math.max(to, from - dt * pace);
     this.slides.set(key, at);
     return at;
   }
@@ -195,7 +206,6 @@ export class World {
     const { b, d, cfg } = board;
     const { stamper, state } = this;
     const { now } = show;
-    const bare = b.otters.filter((o) => o.outfit !== 'gear').length;
     const steps: number[] = [];
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
@@ -223,22 +233,23 @@ export class World {
         state.drive = light.combat;
         state.share = heartShare(b.deck.size).glow;
       }
-      state.sets = bare;
+      if (def.gearRack) state.boxes = this.boxes(board, o, show.dt);
       state.used = def.bed && b.otters.some((q) => (q.resting > 0 || q.asleep) && d.objectOn[q.y * d.width + q.x] === o.id);
       const yaw = o.turned ? -Math.PI / 2 : 0;
+      // A turned thing has its front to the right, and what lies in it turns with it.
+      const across = (px: number, pz: number): number => x + (o.turned ? pz : px);
+      const down = (px: number, pz: number): number => y + (o.turned ? -px : pz);
       stamper.put(kit, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
       if (kit.shelves && def.rackVolume > 0) {
         shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume, kit.shelves.length).forEach((item, i) => {
           const at = kit.shelves?.[i];
-          if (at) this.bundle(item, x + at[0], at[1], y + at[2], at[3], now);
+          if (at) this.bundle(item, across(at[0], at[2]), at[1], down(at[0], at[2]), at[3] - yaw, now);
         });
       }
       if (kit.tray && state.tray > 0) {
         const [tx, ty, tz] = kit.tray;
-        // A turned thing has its front to the left.
-        const [ax, az] = o.turned ? [-tz, tx] : [tx, tz];
         const n = goods.shown(state.tray * (device?.outVolume ?? 0));
-        for (let i = 0; i < n; i++) this.bundle(o.makes, x + ax, ty + i * LOAD.high, y + az, i * 0.3 - yaw, now, 0.85);
+        for (let i = 0; i < n; i++) this.bundle(o.makes, across(tx, tz), ty + i * LOAD.high, down(tx, tz), i * 0.3 - yaw, now, 0.85);
       }
     }
     this.steps(board, steps);
@@ -246,6 +257,19 @@ export class World {
     for (const key of Object.keys(b.stock)) if (!rackAt(board, Number(key))) this.pile(board, Number(key), b.stock[key], now);
     for (const j of b.jobs) this.pile(board, j.tile, j.got, now);
   }
+
+  /** Every otter that changes has the box before it open, and nobody else has. */
+  private boxes(board: Board, o: DeckObject, dt: number): readonly number[] {
+    const { b, d } = board;
+    const spots = swapSpots(board, o);
+    spots.forEach((tile, spot) => {
+      const inUse = b.otters.some((q) => q.swapping > 0 && q.y * d.width + q.x === tile);
+      const box = boxBefore(spot, spots.length, o.turned);
+      this.open[box] = this.slide(-(o.id * spots.length + box + 1), inUse ? 1 : 0, dt, 2.5);
+    });
+    return this.open;
+  }
+  private readonly open: number[] = [];
 
   private walk: Rig | null = null;
   private walkKey = '';

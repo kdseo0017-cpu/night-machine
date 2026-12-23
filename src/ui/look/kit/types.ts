@@ -59,8 +59,8 @@ export interface KitState {
   drive: number;
   /** The heart: share of its light that it gives on a base of this size. */
   share: number;
-  /** Combat rack: sets that hang in it. */
-  sets: number;
+  /** Combat rack: how far each of its boxes stands open, 0-1; null = all are shut. */
+  boxes: readonly number[] | null;
   /** Beds: somebody lies in it. */
   used: boolean;
   /** What the body does, what it did before, and how far it has gone over from the one to the other, 0-1. */
@@ -112,6 +112,8 @@ export interface KitShape extends Kit {
 
 export interface KitThing extends Kit {
   readonly model: Model;
+  /** Its paints come from the scheme already (models/kit/kit.js): it is not dyed a second time. */
+  readonly painted?: boolean;
   /** Of the hostile world's broken stone: it takes light in its own way (gl/lit.ts). */
   readonly shard?: boolean;
   /** Dark paint is lost on emergency light: how many times the usual share of the hull's cold light it takes. */
@@ -130,7 +132,7 @@ export type KitModule = KitShape | KitThing;
 
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
-  s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.sets = s.walked = s.speed = s.since = s.done = 0;
+  s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.walked = s.speed = s.since = s.done = 0;
   s.heat = s.slack = 0;
   s.shade = s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = 1;
   s.works = s.off = s.long = s.inner = s.used = s.geared = s.launcher = false;
@@ -138,7 +140,7 @@ export function rest(s: KitState): KitState {
   s.motion = s.before = 'idle';
   s.lamp = NaN;
   s.makes = '';
-  s.scarf = null;
+  s.scarf = s.boxes = null;
   return s;
 }
 export const restState = (): KitState => rest({} as KitState);

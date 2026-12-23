@@ -12,6 +12,7 @@ import type { Spot } from '../session';
 import { flight, type Show, waveFront } from '../show';
 import { monster, turret } from './models';
 import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
+import { HEART_EYE } from './kit/things';
 import { loadBake, type Bake } from './gl/baked';
 import { Bend } from './gl/bend';
 import { Cloud, fireLight } from './gl/clouds';
@@ -799,7 +800,7 @@ export class LookFx {
       const u = now / 4.5 + i / 4;
       const k = u - Math.floor(u);
       const seed = Math.floor(u) * 4 + i;
-      s.smoke(machine.heart.x + (hash2(seed, 1, 81) - 0.5) * 0.9, 1 + k * 1.3, machine.heart.y + (hash2(seed, 2, 81) - 0.5) * 0.9, 1 + k * 1.2, SMOKE, 1.2, 0.1 * Math.sin(k * Math.PI), seed, seed, 1);
+      s.smoke(machine.heart.x + HEART_EYE + (hash2(seed, 1, 81) - 0.5) * 0.9, 1 + k * 1.3, machine.heart.y + (hash2(seed, 2, 81) - 0.5) * 0.9, 1 + k * 1.2, SMOKE, 1.2, 0.1 * Math.sin(k * Math.PI), seed, seed, 1);
     }
     if (speed < 0.05) return;
     // While it brakes the plumes thin out: the dust settles.

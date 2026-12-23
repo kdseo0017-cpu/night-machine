@@ -2,7 +2,7 @@
 //   state: { x, y, z, face, act, prev, mix, who: 0..9, outfit: 'work' | 'combat', since, k, mood, step, hurt, seed }
 //     face    where it looks: an angle on the map, 0 = +x (right), a quarter turn = +z (down the picture)
 //     act     one of ACTS;  prev + mix (0..1): blend from the pose of prev into the pose of act
-//     who     which of the ten otters (scarf, fur and one feature: LOOKS)
+//     who     which of the ten otters (scarf, fur and one feature: LOOKS);  scarf: another colour for its scarf
 //     since   seconds since its last shot (act 'fire') or since it was hit
 //     k       progress 0..1 of acts that have an end: 'gear' (0 = work clothes, 1 = combat gear on), 'fall'
 //     mood    'tired' | 'hungry': changes how it stands and walks;  step: tiles walked (else it walks by the clock)
@@ -218,7 +218,7 @@ export function pose(o, s, t) {
     else r.move(it, -0.05, -0.06, -0.06).turn(it, 0, 0.75, 0.35);
   }
   const flash = s.act === 'hit' ? Math.exp(-(s.since ?? 0) * 12) * 1.6 : 0;
-  r.tint(0, 1 + flash, 1 + flash * 0.8, 1 + flash * 0.7).tintA(1, L.scarf).tint(2, L.fur[0] * (1 + flash), L.fur[1] * (1 + flash), L.fur[2] * (1 + flash));
+  r.tint(0, 1 + flash, 1 + flash * 0.8, 1 + flash * 0.7).tintA(1, s.scarf ?? L.scarf).tint(2, L.fur[0] * (1 + flash), L.fur[1] * (1 + flash), L.fur[2] * (1 + flash));
   r.done();
   H.p = p; H.s = s;
 }
