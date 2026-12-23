@@ -127,7 +127,7 @@ float nmConeAtt(vec3 p, int i, out vec3 toLight) {
     float x = clamp(ahead / uConeApex[i].w, 0.0, 1.0);
     toLight = normalize(vec3(-ax.x, 0.8, -ax.y));
     return (1.0 - smoothstep(0.2, 1.0, side / (0.24 + max(ahead, 0.0) * sqrt(1.0 - c * c) / c)))
-      * smoothstep(0.0, 0.4, ahead) * (1.0 - x) * (1.0 - x) * (1.0 - smoothstep(0.7, 1.0, p.y));
+      * smoothstep(-0.3, 0.1, ahead) * (1.0 - smoothstep(0.0, 1.0, x)) * (1.0 - smoothstep(0.7, 1.0, p.y));
   }
   float d = max(length(v), 1e-3);
   toLight = -v / d;

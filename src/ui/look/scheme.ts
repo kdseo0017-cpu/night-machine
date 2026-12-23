@@ -69,13 +69,13 @@ const NOW_LIGHT: SchemeLight = {
 
 const C = (hex: string): THREE.Color => new THREE.Color(hex);
 /** Like those of a car: two long wedges of white light on the ground, straight from the bumper, no shaft in the air. */
-const CAR: LampDef = { color: C('#eef1fa'), intensity: 16, angle: 0.33, penumbra: 1, range: 11, air: 0, low: true };
+const CAR: LampDef = { color: C('#c4d4ff'), intensity: 21, angle: 0.34, penumbra: 1, range: 11, air: 0, low: true };
 /** The same light for all three quieter schemes. */
 const CALM_LIGHT: SchemeLight = {
   heart: { light: 0.5, glow: 0.36, from: 9, full: 21 },
   // No even glow round the hull. The little that is left shows only where a breach lets the light out.
-  tiers: { night: { ...NIGHT, spill: 0.12 }, day: DAY, dark: { ...DARK, spill: 0.05, hemiSky: C('#a9adb4') } },
-  eat: [0, 0.45],
+  tiers: { night: { ...NIGHT, spill: 0.25 }, day: DAY, dark: { ...DARK, spill: 0.05, hemiSky: C('#a9adb4') } },
+  eat: [-0.4, 0.1],
   warm: C('#ffd2a2'),
   strip: 0.7,
   emergency: { color: C('#d0c7ba'), lamp: 7, fill: 0.36, narrow: 0.5, strip: 0.55 },
@@ -94,8 +94,8 @@ const SCHEMES: Record<SchemeId, Scheme> = {
     areas: { grow: { tone: '#8f8578', pull: 0.75 } },
     things: {
       // Dark on the pale wall, as they must be found there.
-      turret: { tone: '#8f8a82', pull: 0.95, light: 0.62 },
-      mortar: { tone: '#8f8a82', pull: 0.95, light: 0.72 },
+      turret: { tone: '#8f8a82', pull: 0.95, light: 0.7 },
+      mortar: { tone: '#8f8a82', pull: 0.95, light: 0.76 },
       goods: { tone: '#8f8a82', pull: 0.35 },
     },
     marks: { '#e6aa1f': '#c99a3e', '#e9ae22@0.7': '#c99a3e' },
@@ -125,7 +125,7 @@ const SCHEMES: Record<SchemeId, Scheme> = {
     marks: {},
     unmarked: [],
     floors: {
-      hall: ['#7d7a76', '#76736f'], sleep: ['#667a8c', '#607485'], store: ['#857a63', '#7e745d'], work: ['#836f66', '#7d6961'],
+      hall: ['#7d7a76', '#76736f'], sleep: ['#667a8c', '#607485'], store: ['#857a63', '#7e745d'], work: ['#7f7068', '#796a63'],
       guard: ['#727a68', '#6c7463'], grow: ['#5f7450', '#596d4b'], cook: ['#93836a', '#8c7c64'], heal: ['#7a9492', '#748d8b'], study: ['#787189', '#726b82'],
     },
     ochreSteps: false,
