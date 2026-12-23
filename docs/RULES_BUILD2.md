@@ -17,7 +17,6 @@ check of every rule against the game found afterwards. `B1-R…` and `B2-R…` a
 |---|---|---|---|
 | work 8.7 (part) | a plan may be put where clearing is already ordered | the clearing has to be called off first | small; rubble without an order takes plans |
 | work 8.20 | a finished door pushes nobody | an otter on the tile steps aside | else a door would wait for as long as somebody works there |
-| work 9.5 | only the listed things cannot be taken down | beds and the collector cannot either | neither can be bought back yet (B2-R5) |
 | work 10.8, otters 12.1 | everything may stand on the edge tiles of the open part; mushrooms anywhere | on edge tiles only walls, doors and turrets | B2-R6: walls have to go there |
 | body 9.5 (part) | plans do not count for a room | a tile marked for mushrooms counts before it is sown | the mark costs nothing and is there at once |
 | body 19.9 | a check: one use for each room, one bed in a bedroom | no check of its own | the room is worked out from exactly this, so it cannot be otherwise |
@@ -128,7 +127,7 @@ for the rig as `docs/OPEN_QUESTIONS.md` B2-R46 and B2-R47 say.
 | 8.16 | plans during a raid | in (second pass) |
 | 8.20 | | different, see above |
 | 9.1–9.4, 9.6, 9.8–9.11 | taking down, moving | in |
-| 9.5 | what stays | different, see above |
+| 9.5 | what stays | in (beds and the collector since the new start) |
 | 9.7 | a thing works at its old place until the move is finished | in (fixed) |
 | 10.1–10.7, 10.9, 10.10 | the second module, with its walls (trial, 2026-12-23) | in |
 | 10.8 | building on the open part | different on edge tiles, see above |

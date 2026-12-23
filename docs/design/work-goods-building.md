@@ -348,7 +348,14 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 | Racks accept everything | freezer racks only what spoils (5.2) |
 | One save, written over at every dawn | see below |
 
-**What a run starts with in build 2** (one list; the other documents point here): the base of build 1 (outer walls with one door, heart generator, combat rack with gear for all, firing steps, three beds, one rig on the hull *(until 2026-12-23: one drill)*, collector, three material racks, two basic turrets, 60 stone, 60 steel, 100 shale in the generator), and with it one stove, one freezer rack `[decided: 1–2]`, six empty mushroom tiles and 15 preserved meals in the material racks `[decided]`. No smelter: its 30 steel are the first purchase. *(Counted on build 1's layout: 20 tiles are free there; stove, freezer rack, mushrooms and a smelter take 11 of them, and mushroom tiles, racks, beds and steps can be walked on. The goods take 195 of the 300 in the racks.)*
+**What a run starts with in build 2** (one list; the other documents point here) `[decided 2026-12-23]`: two modules side by side, torn off a big base.
+- The core: the heart generator in the centre with 300 shale, one rig on the hull, outer walls on three sides with one door. The side toward the other module, the cut, is open; the walls at its two ends are wrecks.
+- The cargo deck: bare, without walls, with the goods in piles: 400 stone, 300 steel, 29 preserved meals `[for testing]`.
+- Nothing else. Beds (10 steel), the combat rack with its gear (25) and the collector (20) are built like everything else `[for testing]`.
+
+The player closes the cut (9 tiles) and uses the cargo deck as an open one, or wraps both modules (25 tiles and the two wrecks). Two modules burn 10 an hour, each further one 5 more. The first raid comes on the evening of day 2.
+
+*(Until 2026-12-23: the closed base of build 1 on one module, with stove, freezer rack, mushroom tiles and 15 preserved meals.)*
 
 **Saves, speeds, pause and warnings** are in the document on raids and the screen, and this part has nothing to add but two things:
 1. `[tuned]` The three automatic saves in turn should come with **build 2**, not with build 5.
