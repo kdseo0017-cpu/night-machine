@@ -8,7 +8,7 @@ import { fuelFallsShort } from '../sim/battle/era';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
-import { homeSpot, inDigReach, isOutside, markedTiles } from '../sim/battle/outside';
+import { homeSpot, inDigReach, isOutside, markedTiles, wayBack } from '../sim/battle/outside';
 import { canGoOut, offDeck } from '../sim/battle/ways';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
@@ -211,10 +211,12 @@ export class Notes {
     const line = homeLine(board);
     if (line.share < 1) add('power', line.warm ? 'red' : 'yellow', t('chip.power', { n: Math.floor(100 * line.share) }), { ask: 'power', tile: heart });
     for (const o of b.otters) if (!o.down && o.hunger === 0) add(`starving.${o.id}`, 'red', t('chip.starving', { name: t(o.name) }), { otter: o.id });
+    // Without any rack there is nothing to have no way to: the first steps ask for one.
+    const gear = b.objects.some((o) => objectDef(cfg, o).gearRack);
     const reach = rackReach(board);
     for (const o of b.otters) {
       if (lockedIn(board, o)) add(`locked.${o.id}`, 'yellow', t('chip.locked', { name: t(o.name) }), { otter: o.id });
-      else if (!o.down && (isOutside(board, o) ? homeSpot(board, o) < 0 : !reach.has(o.y * board.d.width + o.x))) add(`rack.${o.id}`, b.raid ? 'red' : 'yellow', t('chip.rack', { name: t(o.name) }), { otter: o.id });
+      else if (gear && !o.down && (isOutside(board, o) ? homeSpot(board, o) < 0 : !reach.has(o.y * board.d.width + o.x) && wayBack(board, o) < 0)) add(`rack.${o.id}`, b.raid ? 'red' : 'yellow', t('chip.rack', { name: t(o.name) }), { otter: o.id });
     }
     if (!b.raid) {
       const holes = Object.keys(board.map.base).map(Number).filter((tile) => board.d.outer[tile] === 1 && board.map.base[String(tile)]?.wrecked);

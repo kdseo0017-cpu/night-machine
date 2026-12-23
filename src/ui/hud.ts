@@ -1,5 +1,6 @@
 /** The panels over the picture. They show the state and turn clicks into commands. */
 import { battleConfig, type GameConfig, type Goods } from '../config';
+import { guideLines } from './guide';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
@@ -532,34 +533,18 @@ export class Hud {
     const guide = byId('guide');
     show(guide, this.guideOpen && !off && !board.b.leverDown);
     if (guide.hidden) return;
-    const { b, cfg, map } = board;
-    const count = (def: string): number => b.objects.filter((o) => o.def === def).length;
-    const { store, elsewhere } = readFuel(board);
-    const later = (test: boolean): boolean => test || b.era.survived > 0;
-    const { start } = cfg;
-    // A base that is already built starts with what is left to do.
-    const built = session.start === 'lastDay';
-    const all: [string, boolean][] = [
-      ['guide.ore', later((b.dug.ore ?? 0) > 0 || Object.keys(b.land.marked).length > 0)],
-      ['guide.smelter', later(count('smelter') > 0)],
-      ['guide.turret', later(Object.keys(map.mount).length >= start.turrets.length + 2)],
-      ['guide.food', later(Object.keys(b.crops).length > start.crops.length)],
-      ['guide.rack', later(b.objects.filter((o) => objectDef(cfg, o).rackVolume > 0).length > start.objects.filter((o) => (cfg.objects[o.def]?.rackVolume ?? 0) > 0).length)],
-      ['guide.shale', later(b.era.dark || store + elsewhere >= fuelGoal(cfg))],
-      ['guide.leave', later(b.era.dark && b.travel.phase === 'moving')],
-    ];
-    const steps = built ? all.slice(-2) : all;
-    const next = steps.findIndex(([, done]) => !done);
+    const { lines, more } = guideLines(board, session.start === 'lastDay');
+    const next = lines.findIndex(({ done }) => !done);
     if (next < 0) {
-      this.guideOpen = false;
+      this.guideOpen = more;
       show(guide, false);
       return;
     }
     const values = numbers(board.config, board);
     fill(
       guide,
-      `<button class="close" data-close="guide">✕</button><b>${escape(t('guide.title'))}</b><ol>${steps
-        .map(([key, done], i) => `<li class="${done ? 'done' : i === next ? 'next' : ''}">${escape(t(key, values))}</li>`)
+      `<button class="close" data-close="guide">✕</button><b>${escape(t('guide.title'))}</b><ol>${lines
+        .map(({ text, done }, i) => `<li class="${done ? 'done' : i === next ? 'next' : ''}">${escape(t(text, values))}</li>`)
         .join('')}</ol>`,
     );
   }
@@ -624,7 +609,7 @@ export class Hud {
         // At the cap it says what would lift it (docs/DECISIONS.md, "Modules and the heart generator").
         if (1 + board.b.joined.length >= cfg.day.module.most) return t('reason.tier');
         const { store } = readFuel(board);
-        const rate = cfg.fuel.perHour + cfg.fuel.perModule * board.b.joined.length;
+        const rate = fuelRate(board);
         return t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
       }
       default: {
