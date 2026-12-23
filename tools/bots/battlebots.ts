@@ -243,6 +243,9 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
 
     // The base comes first.
     if (opened < opening.length) return [];
+    // Full racks stop the rig and the digging.
+    const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? purchase(world, config, 'materialRack') : null;
+    if (rack) return [rack];
     const buy = plan.buys[plan.more ? Math.min(bought, plan.buys.length - 1) : bought];
     if (buy === 'module') {
       // While it is being built the list goes on.
@@ -352,6 +355,18 @@ function closeModule(world: World, config: GameConfig): GameCommand | null {
     if (SIDES.some(([ax, ay]) => !inside(tx + ax, ty + ay))) return buy('wall', tile);
   }
   return null;
+}
+
+/** Is there less room in the racks together than one load takes? */
+function racksFull(world: World, config: GameConfig): boolean {
+  const { b, items, objects, goods } = { b: world.state.battle, ...config.battle };
+  if (!b) return false;
+  const volume = (tile: number): number => Object.entries(b.stock[String(tile)] ?? {}).reduce((sum, [item, n]) => sum + n * (items[item]?.volume ?? 0), 0);
+  const free = b.objects.reduce((sum, o) => {
+    const def = objects[o.def];
+    return sum + (def && def.rackVolume > 0 && def.coolDraw === 0 ? def.rackVolume - volume(o.tile) : 0);
+  }, 0);
+  return free < goods.carryVolume;
 }
 
 /** Steel nobody has plans for yet. */

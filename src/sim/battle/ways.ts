@@ -52,14 +52,11 @@ function passes(g: Board, o: Otter, mode: PathMode, out: boolean): (tile: TileIn
   return (t) => (g.d.deck[t] === 1 ? otterFloor(g, t, doors) : out && g.d.ground[t] === 1) && (g.d.standing[t] as number) < 0 && !(kept && offLimits(g, t));
 }
 
-/** Tiles around the farthest place to dig at that a way outside may still use. */
-const DETOUR = 4;
-
 /** The part of the map on which otters walk: the deck, or with the ground around it as far as they go. */
 export function walkBox(g: Board, out: boolean): Box {
   const { box, width, height } = g.d;
   if (!out) return box;
-  const by = g.cfg.land.digTiles + DETOUR;
+  const by = g.cfg.land.digTiles + g.cfg.land.detourTiles;
   const x = Math.max(0, box.x - by);
   const y = Math.max(0, box.y - by);
   return { x, y, w: Math.min(width, box.x + box.w + by) - x, h: Math.min(height, box.y + box.h + by) - y };
@@ -197,9 +194,6 @@ export interface Spot {
   cost: number;
 }
 
-/** How far away one may stand from what one reaches for. */
-const ARMS = 2;
-
 /** A wall or a door that stands: nobody reaches through it. */
 function solid(g: Board, tile: TileIndex): boolean {
   return g.map.base[String(tile)]?.wrecked === false;
@@ -229,7 +223,7 @@ function onWalls(g: Board, tile: TileIndex): boolean {
  */
 export function approach(g: Board, reach: Reach, tiles: readonly TileIndex[], stand: (t: TileIndex) => boolean): Spot | null {
   const { width } = g.d;
-  for (let ring = 1; ring <= ARMS; ring++) {
+  for (let ring = 1; ring <= g.cfg.work.reachTiles; ring++) {
     let best: Spot | null = null;
     for (const t of tiles) {
       const free = onWalls(g, t);

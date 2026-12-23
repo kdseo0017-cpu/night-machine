@@ -259,11 +259,13 @@ export interface BattleConfig {
     clearance: number;
     scatter: ScatterDef[];
     /** Every stretch of `every` tiles of the way has these groups too, `from` to `to` tiles beside the first module, so that no stop is without them. */
-    least: { every: number; from: number; to: number; groups: { def: string; tiles: number }[] };
+    least: { every: number; from: number; to: number; deep: number; groups: { def: string; tiles: number }[] };
     /** One field of shale in every stretch of `every` tiles after the first, which begins at least `lead` tiles into it; its middle lies up to `aside` tiles from that of the lane. */
     fields: { every: number; lead: number; long: { from: number; to: number }; half: { from: number; to: number }; aside: number };
     /** Rocks and veins can be marked for digging up to this many tiles from the machine. */
     digTiles: number;
+    /** Tiles around the farthest place to dig at that a way outside may still use. */
+    detourTiles: number;
   };
   monsters: Record<string, MonsterDef>;
   raids: {
@@ -349,6 +351,8 @@ export interface BattleConfig {
     demolishLeast: number;
     moveShare: number;
     moveLeast: number;
+    /** How far away one may stand from what one reaches for. */
+    reachTiles: number;
   };
   door: { closeSeconds: number };
 }
@@ -570,7 +574,7 @@ export const battleNumbers: BattleConfig = {
       movable: false,
       needed: true,
       hullFoot: 75,
-      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], perHour: 5, pace: {}, takes: null, outVolume: 25, stockLimit: null, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
+      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], perHour: 2 /* [ops, for testing] */, pace: {}, takes: null, outVolume: 25, stockLimit: null, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
     },
     smelter: {
       ...FURNITURE,
@@ -607,9 +611,10 @@ export const battleNumbers: BattleConfig = {
       { def: 'oreVein', square: 13, chance: 0.12, minTiles: 1, maxTiles: 4 },
     ],
     // Never less than 120 stone and 80 ore within 25 tiles [ops, for testing]. From 13 on a second module does not cover them.
-    least: { every: 24, from: 13, to: 16, groups: [{ def: 'tallRock', tiles: 4 }, { def: 'oreVein', tiles: 2 }] },
+    least: { every: 24, from: 13, to: 16, deep: 2 /* [Claude, for testing] */, groups: [{ def: 'tallRock', tiles: 4 }, { def: 'oreVein', tiles: 2 }] },
     fields: { every: 100, lead: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 }, aside: 9 }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
     digTiles: 30, // [ops, for testing]
+    detourTiles: 4, // [Claude, for testing]
   },
   monsters: {
     // Wall damage was 10, the lab's number; less since no place at a wall stays free and more of them strike [Claude, for testing].
@@ -656,6 +661,7 @@ export const battleNumbers: BattleConfig = {
     demolishLeast: 1,
     moveShare: 0.5,
     moveLeast: 2, // [for testing]
+    reachTiles: 2, // [Claude, for testing]
   },
   door: { closeSeconds: 0.6 }, // [director]
 };

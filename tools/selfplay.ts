@@ -105,7 +105,7 @@ interface Game {
   fuelLeft: number;
   records: RaidRecord[];
   life: Life;
-  /** Day the first module that was bought was joined, and the day it was closed with all others; 0 = never. */
+  /** Day the first module that was bought was joined, and the day all that were bought were closed; 0 = never. */
   joined: number;
   closed: number;
   /** Hours from the start until there was a closed place with the generator in it, and until there was a bed for each otter; 0 = never. */
@@ -149,6 +149,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const every = Math.round(hourTicks(config) / 6);
   let joined = 0;
   let closed = 0;
+  // Whether the part it began with was ever closed is the bot's choice.
+  const boughtShut = (): boolean => (world.state.battle?.joined ?? []).slice(config.battle.start.modules.length).every((m) => m.closed);
   let shut = 0;
   let beds = 0;
   const look = (): void => {
@@ -236,8 +238,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       else if (e.type === 'food.spoiled') life.spoiled += e.amount;
       else if (e.type === 'module.joined') {
         joined = skyAt(config, calendarTick(b, world.clock)).day;
-        if (b.joined.every((m) => m.closed)) closed = joined;
-      } else if (e.type === 'module.closed' && joined > 0) closed = skyAt(config, calendarTick(b, world.clock)).day;
+        if (boughtShut()) closed = joined;
+      } else if (e.type === 'module.closed' && joined > 0 && closed === 0 && boughtShut()) closed = skyAt(config, calendarTick(b, world.clock)).day;
     }
     for (const fault of [...checkFaults(events), ...watch.check(world)]) faults.add(fault);
     if (!events.some((e) => e.type === 'era.warning')) continue;

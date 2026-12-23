@@ -25,7 +25,9 @@ describe('seven days without a word from the player', () => {
     }
     expect(t.world.over).toBe(null);
     expect(store(t)).toBeGreaterThan(B.fuel.capacity * B.fuel.refillBelow);
-    expect(status()).toBe('noRoom');
-    expect(t.b.otters.every((o) => !o.haul && o.job < 0 && o.exhaustion === 0 && o.malnutrition < D.malnutrition.steps[0]!.from)).toBe(true);
+    // Its shale is carried away all the time: it pumps without a stop until the racks are full.
+    if (status() !== 'noRoom') expect(t.b.made.shale ?? 0).toBeGreaterThan(0.95 * 7 * 24 * B.objects.rig!.device!.perHour);
+    // Nothing else is left to do.
+    expect(t.b.otters.every((o) => (!o.haul || o.haul.item === B.fuel.item) && o.job < 0 && o.exhaustion === 0 && o.malnutrition < D.malnutrition.steps[0]!.from)).toBe(true);
   }, 240_000);
 });

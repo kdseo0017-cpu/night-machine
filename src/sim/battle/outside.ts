@@ -8,7 +8,7 @@ import type { CommandResult } from '../../core/types';
 import { at, type Battle, type Board } from './battle';
 import { hourTicks } from './calendar';
 import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from './derive';
-import { change, lay, rankOf, room } from './goods';
+import { change, lay, rankOf, room, total } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { flood, otterFloor } from './placement';
@@ -157,9 +157,18 @@ function spare(g: Board, o: Otter, item: string): number {
   return o.carry.item === item ? most - o.carry.amount : 0;
 }
 
-/** Does anything aboard wait for this, or a rack have room for it? Else nobody goes out for it. */
-export function hasPlace(g: Board, item: string): boolean {
-  return g.b.jobs.some((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, item) > 0) || g.b.objects.some((o) => rankOf(g, o.tile, item) > 0 && room(g, { at: 'tile', id: o.tile }, item) > 0);
+/**
+ * Does a plan aboard wait for this, is there less than a load of it aboard, or have the racks room for one more full load
+ * beside those of the otters that dig for it already? Else nobody goes out for it. `except` = the otter that asks.
+ */
+export function hasPlace(g: Board, item: string, except: Otter): boolean {
+  if (g.b.jobs.some((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, item) > 0)) return true;
+  const digging = g.b.otters.filter((x) => x !== except && x.dig && landAt(g.d, g.cfg, x.dig.tile)?.item === item).length;
+  const load = Math.floor(g.cfg.goods.carryVolume / (g.cfg.items[item]?.volume ?? 1));
+  // The first load comes in even without a rack: what is marked is wanted, and one load does not bury the floor.
+  if (digging === 0 && total(g.b, item) < load) return true;
+  const free = g.b.objects.reduce((sum, o) => sum + (rankOf(g, o.tile, item) > 0 ? room(g, { at: 'tile', id: o.tile }, item) : 0), 0);
+  return free >= (digging + 1) * load;
 }
 
 /** The nearest marked rock or vein an otter can dig at, and where it stands for it. `item` = only what gives this. */
@@ -171,7 +180,7 @@ export function findDig(g: Board, o: Otter, reach: Reach, item?: string): (Spot 
   for (const dig of markedTiles(g)) {
     const def = landAt(g.d, g.cfg, dig);
     if (!def || (item !== undefined && def.item !== item) || g.b.otters.some((x) => x !== o && x.dig?.tile === dig)) continue;
-    if (item === undefined && !(places[def.item] ??= hasPlace(g, def.item))) continue;
+    if (item === undefined && !(places[def.item] ??= hasPlace(g, def.item, o))) continue;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const tile = dig + dy * g.d.width + dx;

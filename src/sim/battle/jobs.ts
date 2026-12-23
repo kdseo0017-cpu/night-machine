@@ -248,6 +248,11 @@ export function setRebuild(g: Battle, on: boolean): CommandResult {
   return OK;
 }
 
+/** A repair the player has called off is not ordered again by itself. */
+function spareIt(g: Battle, tile: TileIndex, part: Repair): void {
+  if (!g.b.spared.some((x) => x.tile === tile && x.part === part)) g.b.spared.push({ tile, part });
+}
+
 export function cancelJob(g: Battle, id: number): CommandResult {
   const j = g.b.jobs.find((x) => x.id === id);
   if (!j) return no('noJob');
@@ -256,7 +261,12 @@ export function cancelJob(g: Battle, id: number): CommandResult {
   cancel(g, j);
   if (j.kind === 'repair') {
     const part: Repair = j.layer === 'mount' ? 'mount' : j.needed > 0 ? 'base' : 'dents';
-    if (!g.b.spared.some((x) => x.tile === j.tile && x.part === part)) g.b.spared.push({ tile: j.tile, part });
+    spareIt(g, j.tile, part);
+    // A turret does not stand again on a wall that stays down: what lies ready for it is free.
+    if (part === 'base') for (const x of openRepairs(g).filter((y) => y.tile === j.tile && y.layer === 'mount')) {
+      cancel(g, x);
+      spareIt(g, x.tile, 'mount');
+    }
   }
   return OK;
 }

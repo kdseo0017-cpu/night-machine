@@ -46,6 +46,18 @@ describe('marking', () => {
     expect(markedTiles(board())).toEqual([]);
   });
 
+  it('Escape in the middle of a drag sets no marks', () => {
+    const { session, controls, board, step, rocks } = setup();
+    const [from] = rocks().filter((x) => inDigReach(board(), x)) as [number];
+    controls.hover = from;
+    expect(controls.startMarking(board())).toBe(true);
+    expect(controls.putAway()).toBe(true);
+    controls.endMarking(session);
+    expect(step()).toEqual([]);
+    expect(markedTiles(board())).toEqual([]);
+    expect(controls.putAway()).toBe(false);
+  });
+
   it('dragging marks everything in the area that is near enough, whatever its kind; from a marked one it takes marks off', () => {
     const { board, drag, rocks } = setup();
     const { width } = board().d;

@@ -255,13 +255,15 @@ export function orderHelp(g: Battle, id: number, patientId: number): string | nu
   if (patient.bed >= 0) return 'inBed';
   // An order goes through locked doors, there and back [director].
   const found = findBed(g, o, true, 'ordered');
-  if (!found) return 'noBed';
-  if (!carryWay(g, o, patient, found.tile, true)) return 'unreachable';
+  // Without a free bed one that lies outside is laid down behind the hull, as when nobody gives an order.
+  const goal = found?.tile ?? (isAway(g, patient) ? comeTo(g, patient) : -1);
+  if (goal < 0) return 'noBed';
+  if (!carryWay(g, o, patient, goal, true)) return 'unreachable';
   const before = helperOf(g, patient);
   if (before) endCare(g, before);
   free(g, o);
   o.order = -1;
-  o.bed = found.bed.id;
+  o.bed = found?.bed.id ?? -1;
   o.care = { kind: 'carry', patient: patient.id, holding: false, ordered: true };
   return null;
 }

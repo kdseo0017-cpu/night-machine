@@ -53,21 +53,21 @@ interface Laid {
   def: string;
 }
 
-/** The groups that every stretch of the way has: each has its part of the stretch to itself, two tiles deep, on either side. */
+/** The groups that every stretch of the way has: each has its part of the stretch to itself, on either side. */
 export function leastOfStretch(cfg: BattleConfig, seed: number, stretch: number): Laid[] {
-  const { every, from, to, groups } = cfg.land.least;
+  const { every, from, to, deep, groups } = cfg.land.least;
   const { margin, size } = cfg.deck;
   const rng = groundRng(seed, `${stretch}`, 'land.least');
   const part = Math.floor(every / groups.length);
   const out: Laid[] = [];
   groups.forEach(({ def, tiles }, i) => {
-    const wide = Math.ceil(tiles / 2);
+    const wide = Math.ceil(tiles / deep);
     const x = stretch * every + i * part + rng.int(0, part - wide);
     const away = rng.int(from, to - 1);
     const above = rng.chance(0.5);
     for (let n = 0; n < tiles; n++) {
-      const d = away + (n % 2);
-      out.push({ x: x + Math.floor(n / 2), y: above ? margin - d : margin + size - 1 + d, def });
+      const d = away + (n % deep);
+      out.push({ x: x + Math.floor(n / deep), y: above ? margin - d : margin + size - 1 + d, def });
     }
   });
   return out;
