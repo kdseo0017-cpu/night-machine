@@ -87,6 +87,10 @@ const DARK_REACH = 4;
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
 export type Play = (sound: SoundName, at?: Spot, power?: number) => void;
 
+/** Pixels that the panels take at the left and, with one open, at the right. */
+const LEFT_PANELS = 220;
+const RIGHT_PANELS = 328;
+
 export class Stage {
   readonly camera = new Camera();
   readonly fx = new Effects();
@@ -161,13 +165,19 @@ export class Stage {
     this.lampsChanged = b.leverDown ? 1000 : 0;
   }
 
-  /** Shows the whole machine: a taller one from further away. */
+  /** Shows the whole machine between the panels: a tall or a long one from further away. */
   centre(session: Session): void {
     const { b, d } = session.board();
-    this.camera.x = d.box.x + d.box.w / 2;
+    const { camera, canvas } = this;
+    camera.width = canvas.width;
+    camera.height = canvas.height;
+    // The picture may have more or fewer pixels than the page.
+    const k = canvas.width / (canvas.clientWidth || canvas.width);
+    const free = Math.max(d.box.w, canvas.width - (LEFT_PANELS + RIGHT_PANELS) * k);
+    camera.view = Math.max(camera.view, 20 + d.box.h - b.deck.size, (camera.height * d.box.w) / free);
+    camera.x = d.box.x + d.box.w / 2 + ((RIGHT_PANELS - LEFT_PANELS) * k) / 2 / camera.scale;
     // A little above the middle, clear of the panel below.
-    this.camera.y = d.box.y + d.box.h / 2 + 0.25;
-    this.camera.view = Math.max(this.camera.view, 20 + d.box.h - b.deck.size);
+    camera.y = d.box.y + d.box.h / 2 + 0.25;
   }
 
   // ---- what happened
