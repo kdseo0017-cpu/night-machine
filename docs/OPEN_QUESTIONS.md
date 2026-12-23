@@ -123,6 +123,18 @@ Screen:
 - **B2-R37 The drill is one tile and costs 40 steel [trial, director 2026-12-23]** (before: two tiles, 120). Power, its otter and "only while anchored" are as before. With fewer tiles beside it less can be put down there; the tray is as big as before.
 - **B2-R38 A module comes with its walls [trial, director 2026-12-23].** One plan: 60 steel and 10 stone for each of its tiles that nothing joins (25 flush with the machine = 250; pushed along the side up to 7 more). Goods come load by load and stay in the plan. When it is done, deck and walls stand in the same tick; the walls at the joint stay. A raid stops the work as before, and nothing of the module stands until the raid is over. *[Claude, for testing]:* the work is the 60 s of the deck and half of the walls' own 16 s each (260 s), by one otter at a time; the button shows the price of the place under the pointer; the words after joining no longer ask for walls.
 - **B2-R39 Quick to dig, slow to make [trial, director 2026-12-23].** The drill digs 15 ore or shale an hour (before: 10) and so 30 stone; the smelter makes 5 steel an hour (before: 10), driving as well as anchored. Meant so that ore dug in the light is smelted in the dark. The watch of the tests that nobody takes up the same thing again and again now lets pass whoever finished a piece in between: with an empty generator in the dark the last shale is carried from the drill piece by piece, every two seconds.
+- **B2-R40 What the bots made of the trial, and where it was stopped.** 24 games each on the same seeds (1-24), to the end of day 25. "Before" is the build before the trial with the bot of that time, which joins its module only after the first dark era; so the bots differ as well as the rules.
+
+  | | before | trial, `sensible` | trial, `hoard` |
+  |---|---|---|---|
+  | through the first dark era | 24 | 24 | 21 |
+  | alive after day 25 | 14 | 9 | 11 |
+  | module joined on day | 11 | 5 | 5 |
+  | otters with nothing to do, light / dark | 34 % / 84 % | 10 % / 66 % | 4 % / 44 % |
+  | less than 10 stone, light | 0.7 % | 5.0 % | 0 % |
+  | ore when the dark comes; steel made in it | 4; 2 | 110; 55 | 228; 114 |
+
+  Racks were never blocked by ore. The bots' list of things to buy ends about day 9 and steel then piles up unused (700 on day 25), so the games alive at the end say little about the rules. Tuning was stopped there on 2026-12-23: mining is being thought over as a whole.
 - **B2-R29 The build bar in a raid [Claude, for testing].** It stays, with the two orders for everybody above it.
 - **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns.
 
