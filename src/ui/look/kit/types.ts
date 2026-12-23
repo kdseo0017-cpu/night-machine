@@ -46,6 +46,9 @@ export interface KitState {
   joins: { left: boolean; right: boolean; front: boolean; back: boolean } | null;
   /** Freezers: how far they have thawed, 0-1. */
   warm: number;
+  /** Crops: how far they have grown, and how far they have died, 0-1. */
+  grow: number;
+  wither: number;
   /** Walls: two tiles in one block; no ground beside it; how bright its stone is. */
   long: boolean;
   inner: boolean;
@@ -146,9 +149,9 @@ export type KitModule = KitShape | KitThing;
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.walked = s.speed = s.since = s.done = 0;
-  s.heat = s.slack = s.warm = 0;
+  s.heat = s.slack = s.warm = s.wither = 0;
   s.opened = -1;
-  s.shade = s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = 1;
+  s.shade = s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = 1;
   s.works = s.off = s.long = s.inner = s.used = s.geared = s.launcher = false;
   s.fired = s.struck = s.left = 1000;
   s.motion = s.before = 'idle';

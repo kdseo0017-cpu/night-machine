@@ -3,7 +3,9 @@
  * knows how a thing is built. Its flat likeness for the plain painter is in ../../looks.ts.
  */
 import { tallRock } from './rock';
-import { bed, collector, door, drill, firingStep, freezerRack, gearRack, goodsKit, heart, hospital, materialRack, monster, mortar, otter, smelter, stove, turret, wall } from './things';
+import {
+  bed, collector, door, drill, fiberwood, firingStep, freezerRack, gearRack, goodsKit, heart, hospital, materialRack, monster, mortar, mushroom, otter, potato, smelter, stove, turret, wall,
+} from './things';
 import type { KitModule, KitThing } from './types';
 
 export const KIT: Record<string, KitModule> = {
@@ -13,11 +15,13 @@ export const KIT: Record<string, KitModule> = {
   turret, mortar,
   // objects on the deck
   firingStep, gearRack, heart, bed, hospital, drill, smelter, collector, stove, materialRack, freezerRack,
+  // crops
+  mushroom, potato, fiberwood,
   // outside
   tallRock, shard: monster,
 };
 
-const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel') };
+const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel'), mushroom: goodsKit('mushrooms'), fineMeal: goodsKit('fineMeal'), simpleMeal: goodsKit('simpleMeal'), preservedMeal: goodsKit('preservedMeal') };
 
 export const ITEMS: readonly KitThing[] = Object.values(GOODS);
 

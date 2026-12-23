@@ -4,7 +4,6 @@
 import { Mesher, paint, tone, shardFaces, addFaces } from './geo.js';
 import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
-import { toadstool } from './crops.js';
 import { rng } from '../core/rng.js';
 
 const SHALE = paint('#3a4250', 0.75), SHALE_L = paint('#566173', 0.7), ORE = paint('#5a4640', 0.8), ORE_HOT = paint('#c9642a', 0.4, 0.55), STONE = paint('#b9bcbd', 0.82), STONE_D = paint('#9ea2a5', 0.82);
@@ -13,6 +12,15 @@ const POT = paint('#c99a4e', 0.85), POT_D = paint('#a97a38', 0.88), CANE = paint
 const BOWL = paint('#8a5a34', 0.7), PLATE = paint('#f2efe6', 0.35), TRAY = paint('#8e2f45', 0.45), GOLD = paint('#e2b13c', 0.35, 0.5);
 const STEW = paint('#a86a35', 0.5), GREEN = paint('#5fae3c', 0.6), CARROT = paint('#ee7d28', 0.5), MEAT = paint('#a44a34', 0.55), BERRY = paint('#c9324a', 0.4), RICE = paint('#f7efd2', 0.7);
 const TIN = paint('#c4ccd2', 0.25, 0.7), LABEL = paint('#c8452f', 0.55), CHEM = paint('#ea6a1f', 0.38, 0.1), CHEM_D = paint('#8f2f14', 0.45, 0.1), POLY = paint('#9a6be0', 0.32), POLY_D = paint('#6a43b0', 0.36), TEALC = paint('#23a79c', 0.4, 0.1);
+const CORAL = paint('#d2553a', 0.55), RIM = paint('#f3e3c4', 0.75), FOOT = paint('#f7f0de', 0.8);
+
+/** One mushroom: a round coral cap with a pale rim and pale dots, on a stout stem. */
+function toadstool(m, x, y, z, R, h, dots = 4, seg = 10) {
+  m.cyl(x, y + h / 2, z, R * 0.36, h, 7, FOOT, { bevel: 0 });
+  m.cyl(x, y + h, z, R * 1.02, R * 0.2, seg, RIM, { bevel: R * 0.06 });
+  m.ball(x, y + h + R * 0.06, z, R * 0.97, R * 0.68, R * 0.97, CORAL, { seg, rings: 4, half: true });
+  for (let i = 0; i < dots; i++) { const a = i * 2.3 + x * 9 + 0.5, d = i ? 0.56 : 0.12, k = i ? 0.17 : 0.24; m.cyl(x + Math.cos(a) * R * d, y + h + R * (0.06 + 0.68 * Math.sqrt(1 - d * d)) - R * 0.02, z + Math.sin(a) * R * d, R * k, R * 0.1, 6, RIM, { bevel: R * 0.03 }); }
+}
 
 const M = {
   shale(m) { // dark flat slabs, stacked crooked

@@ -1,9 +1,9 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, freezer, goods, heart as heartModel, hospital as hospitalModel, monster as monsterModel,
-  mortar as mortarModel,
-  otter as otterModel, rack, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, wall as wallModel, type Rig, type Words,
+  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, fiberwood as fiberwoodModel, freezer, goods, heart as heartModel, hospital as hospitalModel, monster as monsterModel,
+  mortar as mortarModel, mushroom as mushroomModel,
+  otter as otterModel, potato as potatoModel, rack, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, wall as wallModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
 import { scheme } from '../scheme';
@@ -207,6 +207,23 @@ export const stove: KitThing = {
     broken(w, stage);
   },
 };
+
+// ---- crops: the three stand in one family
+
+const crop = (model: KitThing['model'], height: number): KitThing => ({
+  height,
+  model,
+  painted: true,
+  say(s, w, { stage }) {
+    w.grow = s.grow;
+    w.wither = s.wither;
+    w.mode = s.off ? 'nopower' : 'work';
+    broken(w, stage);
+  },
+});
+export const mushroom = crop(mushroomModel, 0.45);
+export const potato = crop(potatoModel, 0.45);
+export const fiberwood = crop(fiberwoodModel, 0.62);
 
 // ---- goods
 
