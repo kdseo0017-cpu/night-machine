@@ -153,7 +153,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 
 **Orders**
 1. `[old]` Two slots, independent of each other, one otter each: at most two otters at one bench.
-2. `[old]` An order is one item and a whole number 0–99. The number counts how often the item is made. 0 or "nothing" clears the slot. There is no "keep n in stock" and no endless order.
+2. `[old]` An order is one item and ~~a whole number 0–99. The number counts how often the item is made.~~ 0 or "nothing" clears the slot. ~~There is no "keep n in stock" and no endless order.~~ *(Replaced 2026-12-22, DECISIONS addendum 10: the whole base has one stock target per product, shared by every machine that makes it; work starts again at 80% of the target [for testing]; a "no limit" switch stands beside the number.)*
 3. `[old]` Refusals in this order: no such device → not a workbench → no such slot → no such item → number not allowed → not researched. Clearing never asks for research.
 4. `[old]` An order stands until it is done or changed. When the last piece is finished, the number is 0 and the item stays chosen, so the player only sets a new number.
 5. `[tuned]` Choosing another item or clearing brings out everything: unused material in the tray and the full material of the piece under way, as goods beside the bench. Its progress is lost and the otter gets up. Changing only the number keeps the progress.
@@ -199,7 +199,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 ### Build 3
 
 1. `[decided]` Needs its research. One product at a time, chemfuel or polymer, as the player chooses.
-2. `[tuned]` It has **one order slot with the workbench's rules** (6.2–6.5, 6.7–6.12): product and number 0–99.
+2. `[tuned]` It has **one order slot with the workbench's rules** (6.2–6.5, 6.7–6.12): product and ~~number 0–99~~. *(Replaced 2026-12-22, DECISIONS addendum 10: the whole base has one stock target per product, shared by every machine that makes it; work starts again at 80% of the target [for testing]; a "no limit" switch stands beside the number.)*
    *Changed from the old game, which had no refinery: its order system fits as it is, and a number keeps the refinery from eating the shale for the dark era without end.*
 3. `[gap]` One piece: *[for testing]*
    - chemfuel: 20 shale → 10 chemfuel, 15 s at speed 1.0 (20 per game hour);
@@ -271,7 +271,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 6. `[tuned]` Like all building it rests while the lever is down and goes on afterwards, also in a raid with the lever up (work document 8.16). It is allowed while the machine runs and in the dark era.
    *Changed from the ops' proposal "a raid only pauses the work": the pause is the lever's, as for all work.*
 7. `[gap]` Refuelling goes on during the work; both reach the generator from any free tile beside it.
-8. `[gap]` The order window says that a stronger generator draws larger raids. *(With build 1's numbers, 400 more output are 16 more signal, 4 to 5 more monsters per raid.)*
+8. `[gap]` The order window says that a stronger generator draws larger raids. *(With build 1's numbers, 400 more output are 16 more signal, ~~4 to 5~~ 3 to 4 more monsters per raid.)* *(Recounted: signal ÷ 3.5 is replaced by signal ÷ 5 [for testing], DECISIONS 2026-12-22, addendum 10.)*
 
 *Count at speed 1.0, all with one otter each: 19 hours of digging, 10 of smelting, 12 of crafting, 48 of research, 6 of fitting: 95 hours. With a researcher of level 3 the research alone takes 60 hours, in a laboratory 48. At 11 working hours a day that fits days 11–13 if this project starts by about day 6.*
 
@@ -389,7 +389,7 @@ Decided is only that new otters come through distress signals and a battle fough
 
 - **No place in the new game:** power lines and separate grids, shelter battery, solar, wind, wood generator, breakdowns and repair with components, climate control and its 2 hours of waiting, tiers of the combat rack, old-world relay, radar, EMP rounds, first-aid kit (it had no use even in the old game), the penalty for work in the dark.
 - **Overdrive** (× 1.4 output, × 2 fuel, heat): left out. Its heat ran on game hours, and with the clock standing still in a raid it would be free power. If it is ever wanted, the heat must run on real seconds.
-- **Dropped in the old game already and not brought back:** order lists with "keep n in stock" or "without end", skills fading, penalties for dirty, dark or cold laboratories.
+- **Dropped in the old game already and not brought back:** order lists with ~~"keep n in stock" or "without end"~~ *(Replaced 2026-12-22, DECISIONS addendum 10: the whole base has one stock target per product, shared by every machine that makes it; work starts again at 80% of the target [for testing]; a "no limit" switch stands beside the number.)*, skills fading, penalties for dirty, dark or cold laboratories.
 
 ## 16. Awkward sequences, followed to the end
 

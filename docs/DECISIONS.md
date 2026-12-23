@@ -13,7 +13,7 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 - Long campaign with an ending.
 - The MVP focuses on the core with minimal graphics, to judge the *feel*. It must contain both hooks:
   1. crew members visibly working through a fixed job order (climate control, farming, workbench, research bench, bedrooms);
-  2. the lever scene: home power floods into the defenses and the rooms go dark one by one. *(Changed 2026-12-20: the rooms do not black out; they change from warm light to cold blue-grey emergency light while the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
+  2. the lever scene: home power floods into the defenses and the rooms go dark one by one. *(Changed 2026-12-20: the rooms do not black out; they change from warm light to cold blue-grey emergency light while the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
 - Repository in English; conversations with the director in Korean.
 - Process: foundations are specified first; game rules are found by prototype iteration; only validated rules become short specs with locked tests. The game must be playable and balanceable by AI agents, headless.
 - Graphics stay minimal (playable frames only) until a later art overhaul.
@@ -141,7 +141,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — the colony clock freezes only while the lever is down and a raid is active.** A raid is active from its alarm until the last monster dies. Lowering the lever cannot buy free time.
 - **Decided — the lever is locked until a raid's alarm sounds.** At the alarm it lights up and can be pulled.
 - **Decided — after the raid, the player raises the lever by hand.**
-  - Until then the machine is still in combat: no repair or construction, and the rooms stay dark. The colony clock runs again, though. *(Changed 2026-12-20: the rooms stay on cold blue-grey emergency light, not dark. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
+  - Until then the machine is still in combat: no repair or construction, and the rooms stay dark. The colony clock runs again, though. *(Changed 2026-12-20: the rooms stay on cold blue-grey emergency light, not dark. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
   - Once raised after the raid, the lever locks again.
 - *Claude's reading (not stated by the director):* during a raid the lever can be raised and lowered freely. While it is raised the machine is in peacetime and the colony clock runs.
 - **Decided — anchoring and departing each take 5 s.**
@@ -322,7 +322,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Name — the light era** is every part of the cycle outside the dark era. It has day and night, since the moon turns once every 24 hours.
 - **Decided — three light tiers.** They set how each period looks; they change no game rule.
   - Light era, day: dim, overcast natural light over a grey-brown waste. Rooms are lit in peacetime. *(Refined 2026-12-20: a thin sun — the sky stays overcast and dim, but a weak sun from one side gives soft shadows and light on bevelled edges. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)* *(Refined 2026-12-21: not a dead waste — sparse low grass and moss, traces of hardy life. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
-  - Light era, night: a deep navy black, almost black, with a faint glow reflected from the parent planet. Searchlights and muzzle flashes reach far and sharp. During a raid (lever down), the rooms inside are dark and only the generator glows. *(Changed 2026-12-20: during a raid the rooms are on cold blue-grey emergency light, and the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed later on 2026-12-20: the parent planet's glow is almost invisible; outside is a clean, near-pure black. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
+  - Light era, night: a deep navy black, almost black, with a faint glow reflected from the parent planet. Searchlights and muzzle flashes reach far and sharp. During a raid (lever down), the rooms inside are dark and only the generator glows. *(Changed 2026-12-20: during a raid the rooms are on cold blue-grey emergency light, and the heart generator and orange power lines glow. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed later on 2026-12-20: the parent planet's glow is almost invisible; outside is a clean, near-pure black. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
   - Dark era: pure black (#000000). Light is eaten by the dark a few tiles out. The machine is running with the lever up, so its rooms are lit and warm. *(Changed 2026-12-20: not pure black but a very dark matte grey, over which a "shallow gaze" now and then passes for an instant. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
   - Director's summary: "pure black + light that gets eaten + a warm base." *(Changed 2026-12-20: the dark era is now a very dark matte grey, not pure black; the eaten light and the warm base stay. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)*
   - Source: a conversation the director had with Gemini; the director agreed to its three-tier setting.
@@ -597,7 +597,7 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
   - Reason (from ops' proposal): the colony clock is frozen during a raid, so a device left on would produce nothing and only slow the turrets. The lever rule stays one line.
   - Rejected: (b) switching off, in a set order, only as much as the defense needs; (c) a per-device "keep on in combat" switch.
   - The power cap's reason that "what is left on at home changes the defense's firepower" no longer holds. The defense's strength comes from the generator's upgrades against the number of turrets.
-- **Decided — the base does not black out in combat (director).** Peacetime rooms are lit warm yellow. When the lever goes down they change to cold blue-grey emergency light over the steel interior, and the heart generator and orange power lines glow, in the tone of Aliens: Dark Descent and Frostpunk. *(Refined 2026-12-21: the emergency light is dim, in narrow blue-grey pools, about 6–8% of the day-peace room brightness. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
+- **Decided — the base does not black out in combat (director).** Peacetime rooms are lit warm yellow. When the lever goes down they change to cold blue-grey emergency light over the steel interior, and the heart generator and orange power lines glow, in the tone of Aliens: Dark Descent and Frostpunk. *(Refined 2026-12-21: the emergency light is dim, in narrow blue-grey pools, about 6–8% of the day-peace room brightness. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
   - Reason (director): naval combat information centres use blue or blue-grey combat lighting to cut glare on screens and raise tension. Warm yellow turning to cold blue-grey steel with a burning orange heart and power lines is a sharp contrast, and it suits an old diesel-and-coal steel fortress.
   - This replaces "the rooms go dark" in hook 2, after a raid until the lever is raised, and in the night light tier.
   - *Claude's handling (for testing):* the rooms change one by one, from the farthest toward the heart, over about 2 s; turret power arrives at once, without waiting for the change; the emergency lights are for looks and draw no power.
@@ -766,7 +766,7 @@ The director's answers after look-dev round 4, given after a conversation with a
   - Reasons (from ops' proposal): darkness has no rule effect in the MVP, so placing lamps would be a chore with no choice in it; room lights that dim with home power work as a gauge only if every room is lit; the lever scene's room-by-room change needs every room lit.
   - *Claude's reading:* a room is a space closed by walls and doors, as already decided, so open deck outside rooms gets no strip.
   - Open: whether lighting draws base power per tile, as climate control did in the old mobile game. To be asked with the generator, fuel and power details.
-- **Decided — night raid rooms are dim: narrow blue-grey pools of emergency light, about 6–8% of the day-peace room brightness on average (ops' option (b), director).** Round 4 measured 13%, an even wash that did not read as combat when seen alone. The heart and the orange power lines stand out from the dark. Walls and key furniture stay readable where the pools reach, so "no black crush" still holds.
+- **Decided — night raid rooms are dim: narrow blue-grey pools of emergency light, about 6–8% of the day-peace room brightness on average (ops' option (b), director).** Round 4 measured 13%, an even wash that did not read as combat when seen alone. The heart and the orange power lines stand out from the dark. Walls and key furniture stay readable where the pools reach, so "no black crush" still holds. *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
 
 ### Monster look
 - **Decided — the basic monster is a physical, asymmetric, angular shard creature (director, accepting the outside assistant's proposal).**
@@ -843,7 +843,7 @@ The director's answers after a conversation with an outside assistant about the 
   - Night with 200 monsters: 74 draw calls, about 427,000 triangles, 6 scene lights (4 active) and 2 shadow lights, all within the limits.
   - 93 button switches ran without a reload or an error. The root `npm ci && npm run check` passes.
 - Mid-work instruction from the director to Fable's entry's worker: the pods are about 3.4 tiles long and 1.5 wide, heavy gunmetal instead of yellow. About 0.5 tile shows past the side and 0.4 past the front or back. When ops asked whether the pods should show more, the director kept them as they are.
-- Values Fable's entry's worker set for testing, among others: night raid rooms at 7.8% of the day-peace room brightness (within the decided 6–8%), night peace rooms at 60%, and a module assembled over 3 s.
+- Values Fable's entry's worker set for testing, among others: night raid rooms at 7.8% of the day-peace room brightness (within the decided 6–8%), night peace rooms at 60%, and a module assembled over 3 s. *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
 - **Decided — the density of grass and moss stays as round 5 drew it (director).** No added design work.
 - **Decided — a camera tilt of 80° comes first (director).** Round 5's buttons compared 90°, 80° and 70°. Tilting lets the south wall hide a little of a room's bottom row (about 0.36 tile at 70°).
 - The frame rate on the director's low-end PC cannot be measured now. The director will report it later and judges it minor.
@@ -1579,3 +1579,35 @@ The director played build 1 for one whole dark-era cycle and answered ops' quest
   5. Firing steps as a layer that runs along the inside of the outer wall. The director expects steps to line the whole wall anyway and wants that to look like the natural design. Both ways are drawn in `claude/look-kit`.
 
 - Next: the director's answers to the five points, then build 1 with its corrections is played again.
+
+## 2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures
+
+### Eight pictures, judged by the director
+The director looked at eight pictures without being told where they came from or what had been changed in them, and gave each a verdict. Pictures of the game are from `claude/game-look`.
+
+- The game at night, in a raid: a little too much. The light of the generator is rather strong, perhaps because the base is small. The rest is fine.
+- Look-dev round 5, day: good. (The blast in it is an old one.)
+- The game in the dark era: too much. The light around the base is too strong.
+- The game by day: too much. The colours inside the base clash; many are complementary pairs. Perhaps because the base is small and everything stands close together.
+- The blast of look-dev round 7, four moments: good.
+- The game by day with only the ground made calmer and darker: still too much, for the same colours inside the base.
+- Look-dev round 5, night raid: too plain. Even in a fight the inside must not be so dark and blue-grey that it looks dead. The director's own earlier instruction caused this, and it is to be corrected.
+- The full kit of furniture (`claude/look-kit`) by day: far too much, for the same colours inside the base.
+
+### What follows
+- **Decided — the colours inside the base are what is overdone (director).** *Claude's reading:* the brown ground stays as it is; calming it did not help.
+- **Decided — in a fight the inside of the base stays alive: brighter and less blue-grey than now (director).** This changes the dim emergency light of 2026-12-21. How bright is open until the director has seen pictures.
+- **Decided — two kinds of light outside are told apart (director):** the light around the base, like the headlights of a car, and the searchlights that light what the turrets shoot at. *Claude's reading:* the even orange glow around the hull in the dark era is what was too strong. The director wants to add settings for this later; which ones is open.
+- *Claude's reading:* on a small base the light of the generator is turned down.
+- The blast of look-dev round 7 stays as it is.
+- **Next — three ways to calm the colours inside the base, drawn on the same base by day, in a night raid and in the dark era (ops' proposal, director).** Nothing goes into the game before the director has chosen.
+  - (a) Furniture in one family of tones, with colour only on small parts; strong colour is kept for otters, crops and status lights (ops' recommendation).
+  - (b) One colour for each area.
+  - (c) Today's colours, paler all over.
+
+### Who checks the pictures
+- Two outside eyes judged the same eight pictures twice, without the director's verdicts. Fable agreed with the director on 2 of 8 both times and changed its mind on 5 when the order was turned round. Neon gave the same answers both times and agreed on 1 of 8.
+- **Decided — no model decides alone whether a picture is good; the director's eye is the standard (ops' conclusion, director).**
+- **Decided — Fable guards the pictures while the director is away (director).** It gets the director's taste as written down in `docs/ART_DIRECTION.md`, section 8, and keeps the maker from drifting away from it. It does not judge by a taste of its own.
+- **Decided — Neon is not used for pictures, because the director would have to carry every message by hand (director).** It stays the independent reviewer of rules and code.
+- *Ops' handling:* the maker works, Fable sees only pictures and section 8, and names at most three breaks of it, one of them something to take away. The maker fixes each or says why not. At most two rounds; then the director chooses. Every earlier version is kept.

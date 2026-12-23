@@ -1,10 +1,11 @@
-# Art direction (v0.3, 2026-12-22)
+# Art direction (v0.4, 2026-12-23)
 
 The top-level visual grammar of Night Machine. Look-dev briefs and all later art work follow it.
 
 - The director wrote the draft with an outside assistant. v0.1 is that draft in English, with the director's answers of 2026-12-20 and Claude's edits. Claude's edits are marked *[Claude's edit]*; values Claude set for testing are marked *[Claude, for testing]*.
 - v0.2 (2026-12-21) adds the director's answers after look-dev round 4: traces of life on the start terrain, room light strips, dim emergency light, the basic monster's look and corner track pods. The matching entry in `docs/DECISIONS.md` is "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".
 - v0.3 (2026-12-22) turns the start terrain brown with a cracked relief and stops outside smoke and dust at the base. The matching entry in `docs/DECISIONS.md` is "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".
+- v0.4 (2026-12-23) adds section 8, the director's eye, and loosens the dim emergency light. The matching entry in `docs/DECISIONS.md` is "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".
 - Game rules are decided in `docs/DECISIONS.md`. This document decides how things look. Where the two disagree, the rules win and this document is fixed.
 - *[Claude's reading]* This is the standard for look-dev and for the later art overhaul. The MVP game itself keeps minimal graphics ("2026-12-18 — concept" in `docs/DECISIONS.md`).
 - Reference pictures are in `docs/art/ref/` (section 7).
@@ -105,7 +106,7 @@ The dark era's headlights and the night raid's searchlights are not drawn as fla
 **Light era, night (raids): healthy pitch black** (director, 2026-12-20).
 - Outside: near-pure black. The parent planet's glow is almost invisible (start about `#010204`). The darkness is clean and physical, like a country night with no street lamps: no noise, no grain. Inside that clean dark, searchlights, muzzle flashes, explosion light and lit dust burst out at full sharpness. Monsters outside a light show only as their small glowing eyes and the dust they raise into the light. Reference: the outside of `r3_wip_night_contrast.png`.
 - Inside, when the lever goes down: the rooms change from warm light to cold blue-grey CIC emergency light, with the heart generator and the orange power lines burning. No black crush: a room on emergency light must still show its walls, its layout and its key furniture silhouettes. *[Claude's edit: in the reference picture the west rooms are pure black; that part is not the target.]*
-- **The emergency light is dim** (director, 2026-12-21): narrow blue-grey pools from the room light strips, about 6–8% of the day-peace room brightness on average (round 4 had an even 13%). Room centres fall dark; the heart and the orange power lines stand out like veins. The layout and key furniture stay readable where the pools reach. Seen alone, one frame must read as combat at once.
+- **The emergency light is dim** (director, 2026-12-21): narrow blue-grey pools from the room light strips, about 6–8% of the day-peace room brightness on average (round 4 had an even 13%). Room centres fall dark; the heart and the orange power lines stand out like veins. The layout and key furniture stay readable where the pools reach. Seen alone, one frame must read as combat at once. *(Changed 2026-12-23, director: the inside must not look dead in a fight; brighter and less blue-grey. The amount is open. See section 8.)*
 - The rooms change one by one, from the farthest toward the heart, over about 2 s *[Claude, for testing; recorded in `docs/DECISIONS.md`]*.
 - The drama: the complementary contrast of the cold steel CIC interior and the hot orange power lines, and the extreme light and shadow of the fight at the outer wall.
 
@@ -175,3 +176,29 @@ All three are work-in-progress pictures from Fable's entry in look-dev round 3 (
 - `r3_wip_day_preview.webp`: peacetime with the placement preview. The chunky settler look: bevelled wall blocks with clear joints, crates with a deep X, clustered crops, round otters, the stepped white edge of the preview fading inward.
 - `r3_wip_night_contrast.png`: a night raid with the lever down. The director's favourite: the light and contrast this document asks for, and the night outside it wants (near-pure black, lit only by real lights). Its west rooms are blacker than allowed; rooms must stay readable under emergency light (3.4).
 - `r3_wip_night_dim.webp`: the same frame with more base light. Kept for comparison: the director preferred the high-contrast version.
+
+## 8. Restraint: the director's eye (2026-12-23)
+
+This section holds what the director has said about pictures of the game. It is the measure for every check of a picture. Where sections 1 to 3 ask for more light, detail or colour than this section allows, this section wins *[Claude's reading]*. The verdicts are in `docs/DECISIONS.md`, "2026-12-23 (addendum 11)".
+
+**Too much, in the director's words**
+1. **Colours that clash inside the base.** This is the first thing to look for. Many complementary colours side by side are unpleasant to look at, and more so on a small base where everything stands close together.
+2. **Strong light around the base** in the dark era.
+3. **A generator that shines strongly** on a small base (a little too much).
+
+**Too plain**
+4. **A base that looks dead in a fight:** dark and blue-grey all over. Even in a raid the inside stays alive.
+
+**Good, keep**
+5. The calm day of look-dev round 5: large, quiet floors, few things in each room, a neutral wall around them.
+   *[Claude's reading of why it is good; the director only said that it is.]*
+6. The blast of look-dev round 7: heavy, with black smoke. It may be large and loud, because it is short.
+7. The brown ground with its cracked relief.
+8. Smoke and dust from outside that stop at the base.
+
+**How to work with it** *[Claude, from the above]*
+- Before adding a colour to the base, take one away. The smaller the base, the fewer colours.
+- Strong colour is kept for what lives or needs attention: otters, crops, status lights, the core.
+- Headlights and searchlights read as two different lights. Nothing glows evenly around the hull.
+- When in doubt between more and less, choose less, but never so little that the inside of the base looks dead.
+- A check names what breaks a numbered point above. "It could have more" is not a finding, unless something cannot be seen that the player needs.

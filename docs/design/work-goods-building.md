@@ -288,7 +288,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 1. `[old]` Refused in this order: no such otter → down → off the deck → nobody can stand there → no way.
 2. `[old]` An accepted order ends the job at once; the load goes to the floor.
 3. `[old]` On the way neither hunger nor sleep, care or giving back the gear interrupts. `[tuned]` Neither does urgent fuel.
-4. `[old]` In work clothes the order ends on arrival; the otter then chooses anew.
+4. `[old]` In work clothes the order ends on arrival; the otter then chooses anew. *(Changed 2026-12-22, DECISIONS addendum 10: an otter without combat gear is not moved by a left click; clicking it opens its panel. How single jobs are ordered by hand is still open.)*
 5. `[old]` In combat gear it stays where it was sent. *(Old game: only those called up stayed.)* It stays until the raid ends, the lever goes up, its stance ends or another order comes.
 6. `[tuned]` **An order given before the change of clothes is kept:** the otter changes first and then goes there. If it cannot get gear, it goes unarmed.
    *Changed from the old game: there the order cancelled the change for good and the otter stood at its post without a weapon. That hole was known and never closed.*
