@@ -196,22 +196,30 @@ The director decided: two modules at the start, one side of the first torn open,
 - **B2-R71 The rig pumps 2 shale an hour [ops, for testing],** 6 on a field (before: 5 and 15). When it has had no room for an hour of the working day it now has the same yellow line at the edge of the screen as the smelter; its lamp and its panel said so before. All figures of B2-R50 are from the old pace. "Alive after day 25" varies by about 20 points over 24 games, so differences smaller than that say nothing.
 - **B2-R73 Plans before racks [ops, for testing].** Goods that keep, shale aside, stay on the floor while there is something to build for an otter, whatever its marks say about building and hauling. The third otter has a lower mark at building than at hauling, and spent part of day 1 carrying stone from the open deck into racks while beds and turrets waited. What spoils, shale, and what lies in the tray of a machine are carried as before. With the highest mark at hauling the otter hauls all the same: that is the player's word.
 - **B2-R74 The list of first steps gets shorter [ops, for testing].** A line that is done stands struck through for 4 seconds and leaves; the rest move up and are numbered anew. One that is no longer true comes back. If the column at the left would still run out of the window, the last lines wait until there is room.
-- **B2-R75 "Racks full" [ops, for testing].** A yellow line at the left as long as a machine or the rig stands still because every rack that takes its goods is full. It comes at once and at any hour, and a click selects the first of what stands still. The line about a machine without room for an hour stays for the other reasons, such as nobody hauling.
-- **B2-R72 What the bots made of the new start.** One round, seeds 1-24 to the end of day 25, with the slower rig and all fixes above. `sensible` closes the cut, `wraps` puts walls around both modules. Nothing was tuned afterwards; the third case of B2-R69, and B2-R73 to R75, came after the round.
+- **B2-R75 One line for a machine without room [ops].** The yellow line that covers the rig (B2-R71) says it; there is no line of its own about full racks. A click on it selects the rig.
+- **B2-R76 A door in the cut [ops, for testing].** The start has a third wreck, a door, in the middle of the cut. It is as open as the hole around it. Walls drawn across the cut leave it a door; one wall that is ordered on that very tile takes its place [Claude, for testing]. With "raise wrecks by themselves" on, a fallen door is raised only when something stands, lies or is planned beside it in the hull, so it does not stand alone in the open. This holds for every fallen door [Claude, for testing]. When both modules are wrapped it stays rubble inside; that costs nothing.
+- **B2-R77 On the road only what can be reached counts [ops, for testing].** All readings of fuel in hours count what a way over the deck leads to from the generator, locked doors included. This is the reading for driving, so it is the same while the machine stands. The pieces at the edge of the screen are still all that is aboard. Food for the way to the light is counted like that as well, and crops too; the days of food at the edge only while the machine drives. "Out of reach on the road" appears from the day before the dark on, and while it drives, for shale and food from a volume of 25 on [Claude, for testing]; a click selects the largest heap.
+- **B2-R78 Bringing it over [ops, for testing].** From the day before the dark until two hours before it, otters that may haul bring shale and food from the cut-off part: to the generator, to racks, or to free floor of a closed part. It comes before all work but what has the highest mark, and after sleep and meals [Claude, for testing]; nothing of it is carried the other way meanwhile. 285 shale take three otters about two hours. The other goods stay.
+- **B2-R79 Cut off from the generator.** An otter in a closed half without a door to the generator is treated like one on the open deck: it may walk round over the ground whenever the machine stands and no raid is on, through locked doors too, and the machine waits for it. In a raid it stays where it is, unless the player sends it.
+- **B2-R80 A machine before the only door.** Furniture that would part the base, doors of the hull included, is refused with "This would close off part of the base". If it becomes so later the plan stays, nobody stands at it, and its window says the same instead of an hour. A wall that has to stay open says it too: before, its window named an hour that never came.
+- **B2-R81 Orders over the ground.** One in gear can be sent to every place that a way over the deck leads to, and from anywhere to the part with the generator. An order into a cut-off part over the ground is refused as out of reach, since nobody fights outside. When the machine is about to leave, orders into a cut-off part end.
+- **B2-R82 Two more bots.** `shutOut` closes the cut with plain walls and keeps its racks on the open deck; `halves` walls both modules in, and between them. Self-play counts it as a fault when a machine is swallowed although enough fuel was shown when the dark began. Six games each to day 11: `shutOut` lives in 5 and `halves` in 3, and the other four are lost in raids; the day before the dark about 330 shale lay out of reach, two hours before it none. With the rules as they were, the same bots lost all 12: 4 in raids, 8 swallowed on day 10.
+- **B2-R72 What the bots made of the new start.** Seeds 1-24 to the end of day 25, with everything up to B2-R75. `sensible` closes the cut, `wraps` puts walls around both modules. Nothing was tuned afterwards. A round before B2-R73 to R75 and the third case of B2-R69 gave nearly the same (alive after day 25: 19 and 20), but for the beds, which came 1.4 and 2.3 hours later.
 
   | | sensible | wraps |
   |---|---|---|
-  | base closed after, hours | 1.8 | 4.7 |
+  | base closed after, hours | 1.8 | 5.3 |
+  | a bed for each after, hours | 7.7 | 8.5 |
   | alive after the first raid (day 2) | 24 | 23 |
   | through the first dark era | 24 | 23 |
-  | alive after day 25 | 19 | 20 |
-  | fuel when the dark came / when the light came, hours | 66 / 55 | 62 / 52 |
-  | the rig stands still for lack of room, in the light | 16 % | 16 % |
-  | shale / ore / stone dug a day | 83 / 107 / 5 | 81 / 101 / 13 |
-  | nothing to do, light / dark | 4 % / 74 % | 4 % / 78 % |
+  | alive after day 25 | 20 | 22 |
+  | fuel when the dark came / when the light came, hours | 67 / 58 | 64 / 58 |
+  | the rig without room, of the time the machine stands | 16 % | 16 % |
+  | shale / ore / stone dug a day | 84 / 107 / 6 | 83 / 101 / 13 |
+  | nothing to do, light / dark | 3 % / 76 % | 4 % / 78 % |
   | otters down a raid | 0.5 | 0.6 |
 
-  Nine of the 48 games were lost: one in the first raid, the others in raids from day 11 on; none ran out of fuel, starved or got stuck. The rig stood over a field 86 % of the time, because the bot looks for one; on bare ground it pumps a third as fast. In the dark the crew still has little to do.
+  Six of the 48 games were lost: one in the first raid, the others in raids from day 12 on; none ran out of fuel, starved or got stuck. The rig stood over a field 85 to 87 % of the time, because the bot looks for one; on bare ground it pumps a third as fast. In the dark the crew still has little to do.
 - **B2-R29 The build bar in a raid [Claude, for testing].** It stays, with the two orders for everybody above it.
 - **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns.
 

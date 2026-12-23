@@ -11,7 +11,7 @@ import { cureOver, wake } from './needs';
 import { interrupt, outfitFor, putDownLoad } from './otters';
 import { markDig } from './outside';
 import { columnOf, columnOfErrand } from './work';
-import { route } from './ways';
+import { canFollow } from './ways';
 import { cancelProblem, cropProblem, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
 import { fuelAtHand, full, heartOf } from './devices';
@@ -114,7 +114,7 @@ export function maySend(g: Board, id: number, tile: number): CommandResult {
   if (o.down) return no('otterDown');
   if (!commandable(g, o)) return no('notArmed');
   if (!inBounds(g.map, tile) || !otterFloor(g, tile, 'ordered')) return no('notFloor');
-  return route(g, o, [tile], 'ordered') === null ? no('unreachable') : OK;
+  return canFollow(g, o, tile) ? OK : no('unreachable');
 }
 
 function moveOtter(g: Battle, id: number, tile: number): CommandResult {

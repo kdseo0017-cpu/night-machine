@@ -20,7 +20,7 @@ import { createGameSim } from '../src/sim';
 import { openHoles } from '../src/sim/battle/breach';
 import { calendarTick, dutyOf, hourTicks, skyAt } from '../src/sim/battle/calendar';
 import { readBattle } from '../src/sim/battle/battle';
-import { deviceStatus, readFuel } from '../src/sim/battle/devices';
+import { beyond, deviceStatus, readFuel } from '../src/sim/battle/devices';
 import { foodDays } from '../src/sim/battle/food';
 import { StuckWatch, checkFaults } from '../src/sim/battle/invariants';
 import { total, volumeOf } from '../src/sim/battle/goods';
@@ -51,6 +51,9 @@ interface Warning {
   /** Hours of running on all fuel aboard, and days of food. */
   hours: number;
   food: number;
+  /** Shale that is out of reach on the road, now and at most since the day before. */
+  cut: number;
+  cutMost: number;
 }
 
 /** How the otters fared: sums over otter-hours, looked at a few times an hour outside raids. */
@@ -153,7 +156,14 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const boughtShut = (): boolean => (world.state.battle?.joined ?? []).slice(config.battle.start.modules.length).every((m) => m.closed);
   let shut = 0;
   let beds = 0;
+  let cutMost = 0;
+  const cut = (): number => {
+    const g = readBattle(sim, world);
+    return g ? beyond(g, config.battle.fuel.item).amount : 0;
+  };
   const look = (): void => {
+    const { toDark } = skyAt(config, calendarTick(b, world.clock));
+    if (toDark <= (config.battle.era.noticeHours + 1) * hourTicks(config)) cutMost = Math.max(cutMost, cut());
     const g = readBattle(sim, world);
     if (!g || b.raid || b.leverDown) return;
     const gone = world.clock.colonyTick / hourTicks(config);
@@ -250,8 +260,13 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       mortars: count('mortar'),
       wrecks: Object.values(world.state.map.base).filter((x) => x.wrecked).length,
       ...stores(),
+      cut: cut(),
+      cutMost,
     };
+    cutMost = 0;
   }
+  // Whoever is swallowed was told before: by then the reading had fallen short of the light.
+  if (world.over?.reason === 'battle.lose.swallowed' && (outside.fuelAtDark.at(-1) ?? 0) >= config.battle.era.darkDays * config.battle.time.hoursPerDay) faults.add(`swallowed although ${(outside.fuelAtDark.at(-1) ?? 0).toFixed(0)} hours of fuel were shown when the dark began`);
   return {
     bot,
     seed,
@@ -304,7 +319,7 @@ function report(bot: BotName, games: Game[]): void {
   for (const g of games) for (const fault of g.faults) console.log(`  FAULT seed ${g.seed}: ${fault}`);
   const w = games.flatMap((g) => (g.warning ? [g.warning] : []));
   if (w.length > 0) {
-    console.log(`  at the warning     ${w.length} games: shale ${spread(w.map((x) => x.shale))} = ${spread(w.map((x) => x.hours))} hours, food for ${mean(w.map((x) => x.food)).toFixed(1)} days (least ${Math.min(...w.map((x) => x.food)).toFixed(1)}), steel ${spread(w.map((x) => x.steel))}, turrets ${mean(w.map((x) => x.turrets)).toFixed(1)}, mortars ${mean(w.map((x) => x.mortars)).toFixed(1)}, broken walls ${mean(w.map((x) => x.wrecks)).toFixed(1)}`);
+    console.log(`  at the warning     ${w.length} games: shale ${spread(w.map((x) => x.shale))} = ${spread(w.map((x) => x.hours))} hours, food for ${mean(w.map((x) => x.food)).toFixed(1)} days (least ${Math.min(...w.map((x) => x.food)).toFixed(1)}), steel ${spread(w.map((x) => x.steel))}, turrets ${mean(w.map((x) => x.turrets)).toFixed(1)}, mortars ${mean(w.map((x) => x.mortars)).toFixed(1)}, broken walls ${mean(w.map((x) => x.wrecks)).toFixed(1)}; shale out of reach on the road ${spread(w.map((x) => x.cut))}, the day before ${spread(w.map((x) => x.cutMost))}`);
   }
   if (lived.length > 0) console.log(`  fuel at the light  ${spread(lived.map((g) => g.fuelLeft))} hours`);
   console.log(`  dug                shale ${mean(games.map((g) => g.dug.shale ?? 0)).toFixed(0)}, ore ${mean(games.map((g) => g.dug.ore ?? 0)).toFixed(0)}; steel used ${mean(games.map((g) => g.spentSteel)).toFixed(0)}`);

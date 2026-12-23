@@ -89,6 +89,8 @@ export interface BattleDerived {
   /** Sight already worked out, by viewer tile: `viewStamp * 2 + seen` per target tile. */
   views: Map<TileIndex, Int32Array>;
   viewStamp: number;
+  /** The floor that hangs together with the generator (`mainDeck` in ./ways.ts); null = to be looked at anew. */
+  main: { floor: ReadonlySet<TileIndex>; whole: boolean } | null;
 }
 
 export interface Box {
@@ -222,6 +224,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     hull: null,
     views: new Map(),
     viewStamp: 0,
+    main: null,
   };
   refresh(d, map, b, config);
   indexMonsters(d, b);
@@ -434,6 +437,7 @@ export function refresh(d: BattleDerived, map: MapState, b: BattleState, config:
   if (d.mapRev === map.rev && d.objectsRev === b.objectsRev) return;
   d.mapRev = map.rev;
   d.objectsRev = b.objectsRev;
+  d.main = null;
   d.outStale = true;
   d.inStale = true;
   d.viewStamp++;

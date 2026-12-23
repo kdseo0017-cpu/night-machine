@@ -249,6 +249,11 @@ export function shutsIn(g: Board, j: Job): boolean {
   });
 }
 
+/** Would furniture here part the base, such as before the only door? Then the plan is not taken in the first place. */
+function partsBase(g: Board, plan: Pick<Job, 'kind' | 'tile' | 'def' | 'turned'> & Partial<Job>): boolean {
+  return partsAfter(g, { id: -1, layer: 'object', from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...plan }, false).some((x) => x.loses);
+}
+
 /** Both kinds of ways count on the road: those over the deck now, and those over the ground later. */
 function ways(g: Board): boolean[] {
   return g.b.travel.phase === 'anchored' ? [false] : [false, true];
@@ -293,6 +298,12 @@ function doorInWall(g: Board, def: string, tile: TileIndex): boolean {
  */
 function isRubble(g: Board, tile: TileIndex, closes: boolean): boolean {
   return g.map.base[String(tile)]?.wrecked === true && (closes || g.d.outer[tile] !== 1);
+}
+
+/** Does a fallen door lie here that a line of walls drawn over it leaves a door? A single plan may still take its place. */
+export function staysDoor(g: Board, def: string, tile: TileIndex): boolean {
+  const base = g.map.base[String(tile)];
+  return base?.wrecked === true && g.config.buildings[base.def]?.blocksMove === false && own(g.config.buildings, def)?.blocksMove === true;
 }
 
 /** What has to be cleared away before something new stands on these tiles: fallen turrets, walls and doors. */
@@ -345,7 +356,7 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
       const layout = plannedLayout(g);
       if (object) layout.objects.push(planned(def, tile, turned));
       else layout.closed.add(tile);
-      problem = layoutProblem(g, layout) === null ? null : 'sealsWay';
+      problem = layoutProblem(g, layout) !== null || (object && partsBase(g, { kind: 'build', tile, def, turned })) ? 'sealsWay' : null;
     }
   }
   return problem;
@@ -373,7 +384,7 @@ export function objectMoveProblem(g: Board, id: number, tile: TileIndex, turned:
   if (def.firingStep && outerNeighbours(g.d, tile).length === 0) return 'noOuterWall';
   const layout = plannedLayout(g);
   layout.objects = layout.objects.map((x) => (x.id === id ? { ...x, tile, turned } : x));
-  return layoutProblem(g, layout);
+  return layoutProblem(g, layout) ?? (def.blocksMove && partsBase(g, { kind: 'move', tile, def: o.def, turned, from: id }) ? 'sealsWay' : null);
 }
 
 export interface DemolishTarget {

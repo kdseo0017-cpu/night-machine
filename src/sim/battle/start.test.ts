@@ -11,6 +11,7 @@ import { isAway, isOutside } from './outside';
 import { foodDays } from './food';
 import { signalGain } from './raid';
 import { wreckPrice } from './jobs';
+import { staysDoor } from './placement';
 import { BARE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
@@ -32,7 +33,9 @@ const rim = (t: Bench): number[] => {
   return [...Array(width(t) * t.world.state.map.height).keys()].filter((i) => isOuterTile(all, width(t), i) && !base[String(i)]);
 };
 const stands = (t: Bench, tile: number): boolean => t.world.state.map.base[String(tile)]?.wrecked === false;
-/** The cut closed at once, without anybody's work. */
+/** The middle of the cut, where the door has fallen. */
+const DOOR = S.doors.find((d) => d.x === S.gaps[0]!.x)!;
+/** The cut closed at once, without anybody's work: a wall in place of the door as well. */
 const shut = (t: Bench): void => {
   for (const p of S.wrecks) {
     delete t.world.state.map.base[String(t.at(p.x, p.y))];
@@ -142,8 +145,31 @@ describe('the stores', () => {
   });
 });
 
+describe('the door in the cut', () => {
+  it('lies in the middle, as open as a hole, and is not raised by itself while nothing is planned beside it', () => {
+    const t = begin();
+    const tile = t.at(DOOR.x, DOOR.y);
+    expect(t.world.state.map.base[String(tile)]).toMatchObject({ def: 'door', wrecked: true });
+    expect(openHoles(board(t))).toContain(tile);
+    t.run(3 * HOUR);
+    expect(t.b.jobs.some((j) => j.tile === tile)).toBe(false);
+    expect(t.world.state.map.base[String(tile)]!.wrecked).toBe(true);
+    // One wall beside it is enough.
+    t.step(place('wall', t.at(DOOR.x, DOOR.y + 1)));
+    t.step();
+    expect(t.b.jobs.find((j) => j.tile === tile)).toMatchObject({ kind: 'repair', def: 'door' });
+  });
+
+  it('stays a door under a line of walls, and gives way to a single wall that is ordered on it', () => {
+    const t = begin();
+    const tile = t.at(DOOR.x, DOOR.y);
+    expect([staysDoor(board(t), 'wall', tile), staysDoor(board(t), 'door', tile), staysDoor(board(t), 'wall', t.at(S.wrecks[0]!.x, S.wrecks[0]!.y))]).toEqual([true, false, false]);
+    expect(t.reason(place('wall', tile))).toBe(null);
+  });
+});
+
 describe('closing it', () => {
-  it('the two wrecks are raised without a word, and the cut is closed within two hours; then the core is a room', () => {
+  it('the wrecks are raised without a word, the door among them once walls are planned beside it, and the cut is closed within two hours; then the core is a room', () => {
     const t = begin();
     expect(roomAt(board(t).d, t.at(1, 4))).toBeUndefined();
     t.step(...closeCut(t));
@@ -151,7 +177,8 @@ describe('closing it', () => {
     expect(t.b.joined[0]!.closed).toBe(false);
     expect(roomAt(board(t).d, t.at(1, 4))).toBeDefined();
     expect(openHoles(board(t))).toEqual([]);
-    expect(have(t, 'stone')).toBe(400 - S.gaps.length * B.structures.wall!.cost.stone! - 2 * wreckPrice(board(t), 'wall').stone!);
+    expect(have(t, 'stone')).toBe(400 - S.gaps.length * B.structures.wall!.cost.stone! - 2 * wreckPrice(board(t), 'wall').stone! - wreckPrice(board(t), 'door').stone!);
+    expect(t.world.state.map.base[String(t.at(DOOR.x, DOOR.y))]).toMatchObject({ def: 'door', wrecked: false });
   });
 
   it('wrapping both takes about four hours and most of the stone; then both are inside', () => {
@@ -263,7 +290,7 @@ describe('the bare deck', () => {
     const before = Object.fromEntries(Object.keys(B.items).map((item) => [item, have(t, item)]));
     setAll(t, { hunger: 100 });
     t.step();
-    for (const p of S.wrecks) t.step({ type: 'job.cancel', job: t.b.jobs.find((j) => j.tile === t.at(p.x, p.y))!.id });
+    for (const j of [...t.b.jobs]) t.step({ type: 'job.cancel', job: j.id });
     t.step({ type: 'travel.set', moving: true });
     t.run(2 * HOUR);
     expect(t.b.travel.phase).toBe('moving');

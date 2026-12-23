@@ -331,7 +331,8 @@ const open = async (button) => {
 /** Goes on from the bare start to a small base: the cut closed, and in the core what one closed module has room for. */
 const settle = async () => {
   const things = [
-    ...[1, 2, 3, 4, 5, 6, 7].map((y) => ['wall', 0, y]),
+    // The door between them is raised by itself.
+    ...[1, 2, 3, 5, 6, 7].map((y) => ['wall', 0, y]),
     ...[[4, 1], [7, 4], [5, 7], [1, 4]].map((p) => ['firingStep', ...p]),
     ['gearRack', 1, 7],
     ...[1, 2, 3].map((x) => ['bed', x, 1]),

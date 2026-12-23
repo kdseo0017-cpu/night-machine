@@ -236,7 +236,17 @@ export function orderRepairs(g: Battle): void {
   const free = (tile: TileIndex, part: Repair): boolean => !b.spared.some((x) => x.tile === tile && x.part === part);
   for (const key of Object.keys(b.damage)) if (free(Number(key), 'dents')) repairAt(g, Number(key), ['dents']);
   if (!b.rebuild) return;
-  for (const part of ['base', 'mount'] as const) for (const key of Object.keys(map[part])) if (map[part][key]?.wrecked && free(Number(key), part)) repairAt(g, Number(key), [part]);
+  for (const part of ['base', 'mount'] as const) for (const key of Object.keys(map[part])) if (map[part][key]?.wrecked && free(Number(key), part) && !(part === 'base' && standsAlone(g, Number(key)))) repairAt(g, Number(key), [part]);
+}
+
+/** A fallen door with nothing beside it in the hull, not even a plan: it is not raised by itself, or it would stand alone in the open. */
+function standsAlone(g: Board, tile: TileIndex): boolean {
+  const { base } = g.map;
+  if (g.config.buildings[base[String(tile)]?.def ?? '']?.blocksMove !== false) return false;
+  return !FOUR.some(([dx, dy]) => {
+    const t = tile + dy * g.d.width + dx;
+    return base[String(t)] !== undefined || g.b.jobs.some((j) => j.layer === 'base' && j.tile === t);
+  });
 }
 
 export function setRebuild(g: Battle, on: boolean): CommandResult {
@@ -287,12 +297,13 @@ export function rankOfJob(g: Board, j: Job): number {
 }
 
 /** Why nobody works on a job yet; null = somebody does, or could any moment. */
-export function jobWaits(g: Board, j: Job, clock: Clock): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | 'nobody' | 'noGoods' | 'noWay' | 'hours' | 'lever' | null {
+export function jobWaits(g: Board, j: Job, clock: Clock): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | 'nobody' | 'noGoods' | 'noWay' | 'sealsWay' | 'hours' | 'lever' | null {
   if (j.otter >= 0) return null;
   // With the lever down nobody builds.
   const shut = jobShut(g, j);
   if (g.b.leverDown) return shut === 'raid' ? 'raid' : 'lever';
   if (shut) return shut;
+  if (waitsOpen(g, j)) return 'sealsWay';
   if (nobodyMay(g, 'construction')) return 'nobody';
   if (lacking(g, j).length > 0) return 'noGoods';
   if (!g.b.otters.some((o) => !o.down && approach(g, reachOf(g, o), siteTiles(g, j), () => true))) return 'noWay';
@@ -346,9 +357,14 @@ export function jobOpen(g: Board, j: Job): boolean {
   return jobShut(g, j) === null;
 }
 
+/** It is as good as done, but the last step would shut somebody in or out: it stays open until there is another way. */
+function waitsOpen(g: Board, j: Job): boolean {
+  return j.needed > 0 && j.done >= j.needed && shutsIn(g, j);
+}
+
 /** Can somebody work on it now? Everything it needs has been brought. */
 export function workable(g: Board, j: Job): boolean {
-  return jobOpen(g, j) && supplied(j) && !(j.layer === 'base' && j.needed > 0 && j.done >= j.needed && shutsIn(g, j));
+  return jobOpen(g, j) && supplied(j) && !waitsOpen(g, j);
 }
 
 /** Goods that finishing the job leaves without a place: what lies where something goes up, what comes free when something goes. */
@@ -438,8 +454,8 @@ export function workOn(g: Battle, j: Job, speed: number): void {
   j.done = Math.min(j.needed, j.done + pace * (j.kind === 'repair' ? repairPace(g) : 1));
   if (j.done < j.needed) return;
   if (clear(g, j)) finish(g, j, complete(g, j));
-  // Nobody stands before a hole that has to stay open for now.
-  else if (j.layer === 'base' && shutsIn(g, j)) {
+  // Nobody stands before what has to stay open for now.
+  else if (shutsIn(g, j)) {
     const o = g.b.otters.find((x) => x.id === j.otter);
     if (o) leaveWork(g, o);
   }

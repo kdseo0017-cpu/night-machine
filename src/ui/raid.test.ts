@@ -9,7 +9,7 @@ import { Controls } from './controls';
 import { diaryHtml, readDiary } from './diary';
 import { setLang, t } from './i18n';
 import { healthColor } from './looks';
-import { Notes, type Chip } from './notes';
+import { Notes } from './notes';
 import { roomHtml } from './panels';
 import { parseSlot, Session } from './session';
 import { givesText, panelHtml, raidHtml, raidResultHtml } from './words';
@@ -78,7 +78,7 @@ describe('alarms of a raid', () => {
     board.b.otters[1]!.hunger = 0;
     board.b.foodTold.crisis = true;
     const ids = notes.chips(session, session.board()).map((c) => c.id.split('.')[0]);
-    const order = ['light', 'raid', 'down', 'lever', 'low', 'crisis', 'short', 'warm', 'power', 'starving', 'locked', 'rack', 'holes', 'full', 'stuck'];
+    const order = ['light', 'raid', 'down', 'lever', 'low', 'crisis', 'short', 'warm', 'power', 'starving', 'locked', 'rack', 'holes', 'stuck'];
     expect(ids).toEqual(order.filter((id) => ids.includes(id)));
     for (const id of ['down', 'lever', 'crisis', 'starving', 'holes']) expect(ids).toContain(id);
   });
@@ -93,22 +93,11 @@ describe('alarms of a raid', () => {
     expect(stuck()).toBe(false);
     session.world.clock.colonyTick += session.hourTicks;
     expect(stuck()).toBe(true);
+    // A click on it leads to the rig, not to the wall it hangs on.
+    const { tile } = notes.chips(session, session.board()).find((c) => c.id === `stuck.${rig.id}`)!;
+    expect(hungBefore(session.board(), tile!)?.id).toBe(rig.id);
     rig.holds = {};
     expect(stuck()).toBe(false);
-  });
-
-  it('says that the racks are full only while something stands still for it, and leads to that', () => {
-    const { session, board } = game();
-    const { cfg, b } = board;
-    const chip = (): Chip | undefined => new Notes().chips(session, session.board()).find((c) => c.id === 'full');
-    const rig = b.objects.find((o) => cfg.objects[o.def]!.hullFoot > 0)!;
-    for (const o of b.objects) if (o.accepts.length > 0) (b.stock[String(o.tile)] ??= {}).stone = Math.floor(cfg.objects[o.def]!.rackVolume / cfg.items.stone!.volume);
-    expect(chip()).toBeUndefined();
-    rig.holds = { shale: cfg.objects[rig.def]!.device!.outVolume };
-    expect(chip()).toMatchObject({ colour: 'yellow', text: t('chip.full'), closable: false });
-    expect(hungBefore(session.board(), chip()!.tile!)?.id).toBe(rig.id);
-    rig.holds = {};
-    expect(chip()).toBeUndefined();
   });
 
   it('only the lever offers to act', () => {
