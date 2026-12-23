@@ -69,7 +69,7 @@ const NOW_LIGHT: SchemeLight = {
 
 const C = (hex: string): THREE.Color => new THREE.Color(hex);
 /** Like those of a car: two long wedges of white light on the ground, straight from the bumper, no shaft in the air. */
-const CAR: LampDef = { color: C('#c4d4ff'), intensity: 21, angle: 0.34, penumbra: 1, range: 11, air: 0, low: true };
+const CAR: LampDef = { color: C('#d0d9f2'), intensity: 7, angle: 0.34, penumbra: 1, range: 11, air: 0, low: true };
 /** The same light for all three quieter schemes. */
 const CALM_LIGHT: SchemeLight = {
   heart: { light: 0.5, glow: 0.36, from: 9, full: 21 },
@@ -206,7 +206,7 @@ const marks = Object.entries(scheme.marks).map(([key, to]) => {
 function markOf(r: number, g: number, b: number): [number, number, number] | null {
   for (const { from, k, to } of marks) {
     const s = r / from.r;
-    if (Math.abs(g / from.g - s) > 0.02 * s || Math.abs(b / from.b - s) > 0.05 * s) continue;
+    if (Math.abs(g / from.g - s) > 0.01 * s || Math.abs(b / from.b - s) > 0.02 * s) continue;
     if (k !== null && Math.abs(s - k) > 0.02) continue;
     const by = k === null ? s : 1;
     return [to.r * by, to.g * by, to.b * by];
