@@ -204,7 +204,7 @@ export class Mesher {
       return [sa, ca, slope];
     };
     const up = axis === 'y' ? [0, 1, 0] : axis === 'x' ? [1, 0, 0] : [0, 0, 1];
-    const flip = axis === 'y';
+    const flip = axis !== 'x';
     const slope = (r - r2) / h, tb = 1 - b / h;
     const smooth = o.smooth !== false && seg > 6;
     const ring = (rr, tt, n, p) => {
