@@ -154,12 +154,12 @@ export class Notes {
     return this.lacking;
   }
 
-  /** Machines for heavy work that have had no room for an hour of the working day. */
+  /** Machines for heavy work, and the rig, that have had no room for an hour of the working day. */
   private noRoom(session: Session, board: Board): DeckObject[] {
     const { b, cfg } = board;
     const now = session.world.clock.colonyTick;
     const { hour } = session.sky;
-    const heavy = b.objects.filter((o) => objectDef(cfg, o).device?.heavy);
+    const heavy = b.objects.filter((o) => objectDef(cfg, o).device?.heavy || objectDef(cfg, o).hullFoot > 0);
     for (const o of heavy) {
       if (hour < cfg.time.workFrom || hour >= cfg.time.workTo || deviceStatus(board, o) !== 'noRoom') this.stuck.delete(o.id);
       else if (!this.stuck.has(o.id)) this.stuck.set(o.id, now);

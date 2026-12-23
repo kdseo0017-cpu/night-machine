@@ -101,6 +101,11 @@ export class Controls {
 
   /** Puts away the tool in hand, or what is being carried. False when there was nothing. */
   putAway(): boolean {
+    // Escape in the middle of a drag: letting go sets no marks.
+    if (this.marking) {
+      this.marking = null;
+      return true;
+    }
     if (this.tool.kind === 'hand') return false;
     this.tool = HAND;
     return true;

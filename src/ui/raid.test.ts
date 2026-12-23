@@ -82,6 +82,20 @@ describe('alarms of a raid', () => {
     for (const id of ['down', 'lever', 'crisis', 'starving', 'holes']) expect(ids).toContain(id);
   });
 
+  it('says that the rig stands still for lack of room, after an hour of the working day', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const rig = board.b.objects.find((o) => board.cfg.objects[o.def]!.hullFoot > 0)!;
+    const stuck = (): boolean => notes.chips(session, session.board()).some((c) => c.id === `stuck.${rig.id}`);
+    session.world.clock.colonyTick += (board.cfg.time.workFrom + 1 - session.sky.hour + 24) % 24 * session.hourTicks;
+    rig.holds = { shale: board.cfg.objects[rig.def]!.device!.outVolume };
+    expect(stuck()).toBe(false);
+    session.world.clock.colonyTick += session.hourTicks;
+    expect(stuck()).toBe(true);
+    rig.holds = {};
+    expect(stuck()).toBe(false);
+  });
+
   it('only the lever offers to act', () => {
     const { session, board } = game();
     board.b.leverDown = true;
