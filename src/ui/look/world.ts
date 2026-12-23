@@ -50,6 +50,8 @@ export interface WorldLight {
   lamps: ReadonlyMap<number, { angle: number }>;
 }
 
+/** The bar of the combat lever takes so many seconds from one side to the other; its number among the slides is no tile's and no object's. [Claude, for testing] */
+const LEVER = { slide: 0.5, seconds: 0.4 };
 /** From here on a lid lets one see what lies under it. */
 const AJAR = 0.02;
 
@@ -218,6 +220,7 @@ export class World {
     const { stamper, state } = this;
     const { now } = show;
     const steps: number[] = [];
+    const pulled = this.slide(LEVER.slide, b.leverDown ? 1 : 0, show.dt, 1 / LEVER.seconds);
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
       if (def.firingStep) {
@@ -233,6 +236,7 @@ export class World {
       const { device } = def;
       rest(state);
       state.seed = o.id;
+      state.pulled = pulled;
       state.works = show.working.has(o.id);
       if (device) {
         state.off = device.draw > 0 && light.home < 0.25;

@@ -64,6 +64,7 @@ export const combatRack: Model;
 export const drill: Model;
 export const smelter: Model;
 export const refinery: Model;
+export const lever: Model;
 export const collector: Model;
 export const stove: Model;
 export const bed: Model;

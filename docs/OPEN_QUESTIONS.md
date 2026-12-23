@@ -262,6 +262,8 @@ Shapes and signs:
 - **LK-R29 The combat rack** is the chest of eight sealed boxes (director, 2026-12-23). Shut, it shows nothing of what is in it, so the picture no longer tells how many sets are left. The box before an otter slides out and opens while that otter changes, and shuts after it.
 - **LK-R30 Racks have a lid** and are shut as a rule (director, 2026-12-23). The player's click opens that rack and all that touch it, each 0.07 s after the one before it. An otter that puts goods in or takes them out opens that one rack only; it begins to open when the otter is one step away and shuts half a second after the last one that used it (director), so several in a row do not make it flap. A lid takes 0.75 s to open and 0.5 s to shut, in the player's time, not the game's: at 12x a busy rack simply stays open. Racks touch side by side, not corner to corner, and material and freezer racks open together.
 - **LK-R31 On a shut rack** an otter walks on the lid; as the lid opens it sinks in among the goods. The same holds for the combat rack, which has no lid as a whole.
+- **LK-R32 Not in the rules yet**, but with a shape that waits for them: hospital bed, stove, freezer rack, mushroom, potato and fiberwood rack, refinery, combat lever in its room. The bar of that lever goes over in 0.4 s; the lever of the panel stays as it is. What each of them needs from the rules is listed in `src/ui/look/models/README.md`.
+- **LK-R33 Mushrooms as goods** are still the red ones with pale dots, while the chosen mushroom rack grows pale ones. The director has not been asked.
 
 Speed:
 

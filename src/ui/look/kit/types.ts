@@ -69,6 +69,8 @@ export interface KitState {
   share: number;
   /** Combat rack: how far each of its boxes stands open, 0-1; null = all are shut. */
   boxes: readonly number[] | null;
+  /** The combat lever: 0 = home, 1 = battle. */
+  pulled: number;
   /** Beds: somebody lies in it. */
   used: boolean;
   /** What the body does, what it did before, and how far it has gone over from the one to the other, 0-1. */
@@ -146,7 +148,7 @@ export type KitModule = KitShape | KitThing;
 
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
-  s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.walked = s.speed = s.since = s.done = 0;
+  s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.walked = s.speed = s.since = s.done = 0;
   s.heat = s.slack = s.warm = s.wither = 0;
   s.opened = -1;
   s.shade = s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = 1;

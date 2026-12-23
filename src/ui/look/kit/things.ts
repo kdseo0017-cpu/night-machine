@@ -1,9 +1,9 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, fiberwood as fiberwoodModel, freezer, goods, heart as heartModel, hospital as hospitalModel, monster as monsterModel,
-  mortar as mortarModel, mushroom as mushroomModel,
-  otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, wall as wallModel, type Rig, type Words,
+  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, fiberwood as fiberwoodModel, freezer, goods, heart as heartModel, hospital as hospitalModel, lever as leverModel,
+  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, smelter as smelterModel, step, stove as stoveModel, turret as turretModel,
+  wall as wallModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
 import { scheme } from '../scheme';
@@ -224,6 +224,19 @@ export const stove: KitThing = {
   serve: 'reach',
   say(s, w, { stage }) {
     device(s, w);
+    broken(w, stage);
+  },
+};
+
+// ---- the lever
+
+/** The combat lever in its room: its bar lies on the far side at home and on the near one in battle. The player pulls the lever of the panel. */
+export const lever: KitThing = {
+  height: 0.44,
+  model: leverModel,
+  painted: true,
+  say(s, w, { stage }) {
+    w.down = s.pulled;
     broken(w, stage);
   },
 };
