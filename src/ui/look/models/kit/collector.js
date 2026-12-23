@@ -1,59 +1,64 @@
-// Collector, 1 x 1: it scoops up ground while the machine drives and turns it into stone. It needs no power.
-//   state: { x, z, yaw, mode: 'idle' | 'work', hurt: 0 | 1, fill: 0..1 stone in its tray }. The mouth faces -z.
-import { Mesher, tone, paint } from './geo.js';
-import { Rig } from './rig.js';
-import { P, lampOn, setLamp, running, blot, hurtAir, shard, frac } from './common.js';
+// Collector, 1 x 1: the same steel cabinet, one tile of it. In its open top a belt with steel chevrons brings stone up out
+// of the ground and drops it into the tray in front. It draws no power.
+//   state: { mode: idle/work, fill: 0..1 = the tray, hurt }
+import { clamp01, crack, frac, Mesher, Rig, rng, slots, statusLight, tone } from './kit.js';
+import { cabinet, lamp, lump, soot, TOP, TRAY, tray } from './cabinet.js';
 
-const BLOCK = paint('#aeb1b2', 0.8), DIRT = paint('#5b4c3f', 0.95), BODY = paint('#5a7d9a', 0.5, 0.1);
-export function build({ cap = 2 } = {}) {
+const Z = { back: -0.47, front: 0.1, end: 0.46, lift: -0.195 };
+const IN = [0.3, 0.215]; // half the opening, to the side and to the front
+const PITCH = 0.15, ROWS = 3, STONES = 8;
+/** How high the belt lies at z: it climbs to the front. */
+const belt = (z) => 0.5 + z * 0.35;
+
+export function build({ cap = 1 } = {}) {
+  const C = slots('collector');
   const m = new Mesher();
-  m.box(0, 0.1, 0, 0.94, 0.2, 0.94, P.steelD);
-  for (const s of [-1, 1]) {
-    m.box(s * 0.385, 0.36, -0.04, 0.17, 0.62, 0.86, BODY, { top: tone(BODY, 1.15) });
-    m.box(s * 0.385, 0.675, -0.3, 0.1, 0.014, 0.2, P.yellow, { bevel: 0 });
+  const z = Z.lift, corners = [];
+  for (const x of [-1, 1]) for (const d of [-1, 1]) corners.push(Math.atan2(d * IN[1], x * IN[0]));
+  cabinet(m, C, Z.back, Z.front, z, (a) => Math.min(IN[0] / Math.max(Math.abs(Math.cos(a)), 1e-9), IN[1] / Math.max(Math.abs(Math.sin(a)), 1e-9)), corners);
+  tray(m, C, Z.front, Z.end);
+
+  // The shaft: dark walls, and in it the belt that climbs out of the ground to the tray.
+  const [w, d] = IN, D = C.dark, low = 0.3;
+  for (const s of [-1, 1]) m.quad([s * w, low, z + s * d], [s * w, TOP, z + s * d], [s * w, TOP, z - s * d], [s * w, low, z - s * d], [-s, 0, 0], D);
+  m.quad([-w, low, z - d], [w, low, z - d], [w, TOP, z - d], [-w, TOP, z - d], [0, 0, 1], D);
+  m.quad([-w, belt(0.08), 0.08], [w, belt(0.08), 0.08], [w, belt(-0.45), -0.45], [-w, belt(-0.45), -0.45], [0, 1, -0.35], C.rubber);
+
+  // On it chevrons of steel, their points to the tray, and the stones that ride in the middle. All modelled at z = 0.
+  const r = rng(4), y0 = belt(0);
+  for (let i = 0; i < ROWS; i++) {
+    m.part(`row${i}`, 0, y0, 0, () => {
+      for (const s of [-1, 1]) m.at(s * 0.135, y0 + 0.02, -0.05, s * 0.36, () => m.box(0, 0, 0, 0.3, 0.05, 0.05, C.metal, { top: tone(C.light, 0.88), bevel: 0.012 }));
+    });
+    m.part(`load${i}`, 0, y0, 0, () => {
+      [[-0.075, -0.045, 0.064], [0.07, -0.04, 0.058]].forEach(([x, at, s], k) => lump(m, r, x + 0.02 * (i - 1), y0 + 0.05, at, s, (i + k) % 2 ? C.stoneDark : C.stone));
+    }, `row${i}`);
   }
-  m.box(0, 0.42, 0.06, 0.62, 0.5, 0.2, BODY, { top: tone(BODY, 1.05) });
-  m.box(0, 0.2, -0.2, 0.6, 0.06, 0.4, DIRT, { bevel: 0 });
-  // the drum that eats the ground: a dark roller with three rows of steel teeth
-  m.part('drum', 0, 0.36, -0.22, () => {
-    m.cyl(0, 0.36, -0.22, 0.17, 0.58, 12, P.iron, { axis: 'x' });
-    for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) {
-      const a = (k / 4) * Math.PI * 2 + (i % 2) * 0.4;
-      m.at(-0.21 + i * 0.14, 0.36, -0.22, 0, () => m.box(0, 0.2, 0, 0.08, 0.1, 0.075, P.steelL, { bevel: 0.02, bottom: true }), a);
-    }
-  });
-  // the tray behind it, where the stone comes out
-  m.box(0, 0.24, 0.33, 0.56, 0.08, 0.3, P.black);
-  for (const s of [-1, 1]) m.box(s * 0.26, 0.32, 0.33, 0.06, 0.14, 0.32, P.steel);
-  for (let i = 0; i < 3; i++) m.part(`b${i}`, -0.15 + i * 0.15, 0.28, 0.33, () => m.box(-0.15 + i * 0.15, 0.36, 0.33, 0.14, 0.15, 0.22, tone(BLOCK, 0.92 + i * 0.07)));
-  lampOn(m, 0.385, 0.68, 0.24);
+
+  // The stones in the tray, one after another.
+  for (let i = 0; i < STONES; i++) {
+    const row = i % 2, col = i >> 1;
+    m.part(`stone${i}`, 0, 0, 0, () => lump(m, r, (col - 1.5) * 0.162 + (row - 0.5) * 0.02, TRAY.floor + 0.07, Z.end - 0.145 - row * 0.12, 0.078 + 0.01 * r(), i % 3 === 1 ? C.stoneDark : C.stone), 'tray');
+  }
+
+  lamp(m, C, Z.front);
   m.part('hurt', 0, 0, 0, () => {
-    blot(m, -0.36, 0.684, 0.05, 0.09, 0.24, 3);
-    blot(m, 0.05, 0.676, 0.06, 0.2, 0.1, 5);
-    m.at(-0.3, 0.73, -0.24, 0.5, () => m.box(0, 0, 0, 0.26, 0.035, 0.2, BODY, { bevel: 0.01, bottom: true }), 0.2, 0.45);
-    shard(m, 0.1, 0.42, -0.2, 0.09, 6, P.steelD);
+    soot(m, C, -0.385, -0.1, 0.06, 0.15);
+    crack(m, [[0.31, -0.1], [0.36, -0.2], [0.33, -0.3], [0.4, -0.4]], 0.05, TOP + 0.004);
   });
   return new Rig('collector', m, { cap, glows: 1, tints: 2 });
 }
+
 export function pose(o, s, t) {
-  const r = o.put(s), run = running(s), fill = s.fill ?? 0.7;
-  r.turn('drum', run ? -t * 5 : 0.3);
-  for (let i = 0; i < 3; i++) {
-    const on = fill > (i + 0.5) / 3.01;
-    r.show(`b${i}`, on);
-    if (on && run && i === Math.min(2, Math.floor(fill * 3.01 - 0.5))) { const k = Math.min(1, frac(t * 0.5) * 2); r.size(`b${i}`, k, k, k).move(`b${i}`, 0, 0, -0.18 * (1 - k)); }
+  const r = o.put(s), work = s.mode === 'work' && !s.hurt, id = (s.x || 0) * 1.7 + (s.z || 0), fill = clamp01(s.fill ?? 0);
+  const step = work ? frac(t * 0.55 + id) : 0.5;
+  for (let i = 0; i < ROWS; i++) {
+    const at = -0.425 + (i + step) * PITCH, k = Math.min(1, (at + 0.425) / 0.08, (0.03 - at) / 0.05);
+    r.move(`row${i}`, 0, belt(at) - belt(0), at).size(`row${i}`, k).show(`load${i}`, work);
   }
-  if (s.hurt) r.turn('drum', 0, 0.09, 0.06);
+  for (let i = 0; i < STONES; i++) r.show(`stone${i}`, fill > 0 && i < Math.max(1, Math.round(fill * STONES)));
   r.show('hurt', !!s.hurt);
-  setLamp(r, s, t);
+  if (s.hurt) r.turn('tray', 0, 0.15, 0);
+  statusLight(r, s, t);
   r.done();
 }
-export function air(fx, s, t) {
-  const c = Math.cos(s.yaw || 0), q = Math.sin(s.yaw || 0), at = (x, z) => [s.x + x * c + z * q, s.z - x * q + z * c];
-  if (running(s)) for (let i = 0; i < 6; i++) {
-    const u = t / 0.9 + i / 6, a = frac(u), n = Math.floor(u) * 6 + i, [x, z] = at(Math.sin(n * 3.7) * 0.25, -0.25 - a * 0.2);
-    fx.smoke(x, 0.5 + a * 0.4, z, 0.25 + a * 0.5, [0.37, 0.33, 0.28], 1, 0.4 * (1 - a) * Math.min(1, a * 8), n, n, 0.5);
-  }
-  if (s.hurt) { const [x, z] = at(-0.25, -0.1); hurtAir(fx, x, 0.72, z, t, 3); }
-}
-export const states = [{ mode: 'idle' }, { mode: 'work' }, { mode: 'idle', hurt: 1 }];

@@ -1,10 +1,7 @@
 // Smelter, 1 x 2: a square hearth of brick in which red ore floats on the melt, and the bars cast into the tray in front.
 //   state: { mode: idle/work/nopower, fill: 0..1 = the tray, hurt }
-import { addFaces, clamp01, crack, mixPaint, Mesher, Rig, rng, shardFaces, slots, statusLight, TAU, tone } from './kit.js';
-import { cabinet, lamp, shutter, soot, TOP, TRAY, tray } from './cabinet.js';
-
-/** A broken lump, dark on its flanks so that one is seen beside the other. */
-const lump = (m, r, x, y, z, s, P) => m.at(x, y, z, r() * TAU, () => addFaces(m, shardFaces(r, s, s * 0.8, s, 6, { depth: [0.6, 0.95] }), P, { paintFn: (nx, ny) => tone(P, 0.5 + 0.62 * Math.max(0, ny)) }));
+import { clamp01, crack, mixPaint, Mesher, Rig, rng, slots, statusLight, tone } from './kit.js';
+import { cabinet, lamp, lump, shutter, soot, TOP, TRAY, tray } from './cabinet.js';
 
 const Z = { back: -0.95, front: 0.3, end: 0.94, hearth: -0.325 };
 const IN = 0.3, CUT = 0.07; // the hearth: half its width, its cut corners

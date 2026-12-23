@@ -120,7 +120,7 @@ describe('the kit', () => {
 
   it('the shapes that were chosen keep to their triangles', () => {
     const most = {
-      turret: 2500, mortar: 3000, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, workbench: 4000, research: 4000, smelter: 4000, refinery: 4000, lever: 1500, materialRack: 2000, freezerRack: 2200, mushroom: 3500, potato: 3500, fiberwood: 3500,
+      turret: 2500, mortar: 3000, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, workbench: 4000, research: 4000, smelter: 4000, refinery: 4000, collector: 3000, lever: 1500, materialRack: 2000, freezerRack: 2200, mushroom: 3500, potato: 3500, fiberwood: 3500,
     };
     for (const [id, limit] of Object.entries(most)) {
       const object = (kitOf(id) as KitThing).model.build();

@@ -1,6 +1,6 @@
 // The steel cabinet with the tray drawn out of its front, 1 x 2: the body that the machines of the hall share. What each of
 // them makes is seen in the opening on top and in the tray.
-import { blot, mixPaint, TAU, tone } from './kit.js';
+import { addFaces, blot, mixPaint, shardFaces, TAU, tone } from './kit.js';
 
 export const HALF = 0.46; // half the width of the cabinet
 export const TOP = 0.7; // its height
@@ -76,3 +76,6 @@ export function soot(m, C, x, z, rx, rz) {
   blot(m, x, TOP + 0.003, z, rx, rz, 3, mixPaint(C.metal, C.dark, 0.6));
   blot(m, x - 0.02, TOP + 0.005, z + 0.02, rx * 0.72, rz * 0.75, 5, C.dark);
 }
+
+/** A broken lump, dark on its flanks so that one is seen beside the other. */
+export const lump = (m, r, x, y, z, s, P) => m.at(x, y, z, r() * TAU, () => addFaces(m, shardFaces(r, s, s * 0.8, s, 6, { depth: [0.6, 0.95] }), P, { paintFn: (nx, ny) => tone(P, 0.5 + 0.62 * Math.max(0, ny)) }));

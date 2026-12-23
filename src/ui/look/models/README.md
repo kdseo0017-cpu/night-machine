@@ -9,7 +9,7 @@ state reads in a model's words, is in `../kit/`.
 
 The director chooses shapes on the picking page (branch `pick-stage`, `candidates/<object>/<round>/<number>.js`). So far
 in the game: turret, mortar, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench,
-material and freezer rack, the three crops, smelter, refinery, lever. What several of them share is a file of its own:
+material and freezer rack, the three crops, smelter, refinery, collector, lever. What several of them share is a file of its own:
 `case.js` (racks), `growshelf.js` (crops), `bedparts.js` (beds), `cabinet.js` (machines of the hall). For the next one:
 
 1. **The file.** Copy it over the model of today in `kit/`. Import from `./kit.js` instead of `../../kit.js`, drop `name`

@@ -199,7 +199,16 @@ export const refinery: KitThing = {
     broken(w, stage);
   },
 };
-export const collector: KitThing = { height: 0.72, model: collectorModel, serve: 'reach', say: device };
+export const collector: KitThing = {
+  height: 0.77,
+  model: collectorModel,
+  painted: true,
+  serve: 'reach',
+  say(s, w, { stage }) {
+    device(s, w);
+    broken(w, stage);
+  },
+};
 /** What is worked at from its long side: 2 wide and 1 deep. */
 const table = (model: KitThing['model'], height: number): KitThing => ({
   height,
