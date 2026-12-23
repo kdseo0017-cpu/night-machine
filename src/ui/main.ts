@@ -486,7 +486,7 @@ function point(e: { clientX: number; clientY: number }): { x: number; y: number 
 
 canvas.addEventListener('pointerdown', (e) => {
   const at = point(e);
-  if (e.button > 2 || press.down) return;
+  if (e.button > 2) return;
   if (e.button === 0) closeMenu();
   canvas.setPointerCapture(e.pointerId);
   const board = session.board();
@@ -520,9 +520,14 @@ canvas.addEventListener('pointermove', (e) => {
   if (press.down && press.painting) controls.paint(session, to.x, to.y);
 });
 canvas.addEventListener('pointerup', (e) => {
-  if (!press.down || e.button !== press.button) return;
+  if (!press.down) return;
   press.down = false;
   const at = point(e);
+  // Two buttons at once end here with the one let go last: that is no click, and nothing is put down.
+  if (e.button !== press.button) {
+    if (press.dragging) controls.reset();
+    return;
+  }
   if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && controls.callOff(session));
   if (session.playback || press.pan || press.painting) return;
   if (press.dragging) {

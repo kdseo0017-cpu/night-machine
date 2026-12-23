@@ -386,6 +386,28 @@ await shot('19-armed-otter');
 await press('#info [data-send*="otter.arm"]');
 await page.keyboard.press('Escape');
 
+// Two buttons held at once do not leave the view hanging on the mouse.
+{
+  const corner = () => page.evaluate(() => nightMachine.screenOf(nightMachine.world().state.battle.deck.x + 1.5, nightMachine.world().state.battle.deck.y + 1.5));
+  const at = await corner();
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.up();
+  await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(200);
+  expect(!(await page.isVisible('#info')), 'two buttons at once are no click');
+  await page.mouse.move(at.x + 60, at.y + 40, { steps: 4 });
+  await page.waitForTimeout(200);
+  const now = await corner();
+  expect(Math.hypot(now.x - at.x, now.y - at.y) < 1, 'and the view does not follow the mouse afterwards');
+  await page.mouse.click(at.x, at.y);
+  await page.waitForTimeout(200);
+  expect(await page.isVisible('#info'), 'and the next click works');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+}
+
 // Esc and the right button undo one step at a time: the tool, then what was opened last, then the otter.
 await press('#crew .card >> nth=0');
 await press('#era');
