@@ -10,7 +10,7 @@ import { fuelRate, readFuel } from './devices';
 import { isAway, isOutside } from './outside';
 import { signalGain } from './raid';
 import { wreckPrice } from './jobs';
-import { BARE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, stageRaid, store, type Bench } from './testHelpers';
+import { BARE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
 const S = B.start;
@@ -262,5 +262,56 @@ describe('the bare deck', () => {
   it('the rig stays on the core, on the side away from the cut', () => {
     const t = begin();
     expect(onDeck(t.b, width(t), objectOf(t, 'rig').tile + 1)).toBe(false);
+  });
+});
+
+describe('the first raid', () => {
+  /** The night of the first raid as it comes by itself, with the lever pulled two seconds after the alarm. Who is down when it is over; null = lost. */
+  const fight = (seed: number, build: (t: Bench) => void): number | null => {
+    const t = bench(seed, { start: S, raids: B.raids });
+    build(t);
+    // Straight to its evening, with the signal a base of this size has by then.
+    setHour(t, S.firstRaid.from - 1);
+    t.b.signal = S.signal + signalGain(t.config, t.b);
+    t.until(() => t.b.raid !== null, (S.firstRaid.to - S.firstRaid.from + 2) * HOUR);
+    t.run(2);
+    t.step({ type: 'lever.set', down: true });
+    t.until(() => t.b.raid === null || t.world.over !== null, t.seconds(600));
+    return t.world.over ? null : t.b.records.at(-1)!.downed.length;
+  };
+  /** A gear rack, and a firing step behind each turret. */
+  const arm = (t: Bench, spots: [turret: [number, number], step: [number, number]][]): void => {
+    putObject(t, 'gearRack', 1, 7);
+    for (const [turret, step] of spots) {
+      t.step(place('turret', t.at(...turret)));
+      t.b.jobs.length = 0;
+      t.world.state.map.mount[String(t.at(...turret))] = { def: 'turret', wrecked: false, door: null };
+      putObject(t, 'firingStep', ...step);
+    }
+  };
+
+  it('is won with the cut closed and two turrets', () => {
+    for (const seed of [1, 2, 3]) {
+      const down = fight(seed, (t) => {
+        shut(t);
+        arm(t, [[[0, 0], [1, 1]], [[8, 8], [7, 7]]]);
+      });
+      expect([seed, down]).not.toEqual([seed, null]);
+    }
+  });
+
+  it('can be won with both modules wrapped and three turrets: more wall to hold, so not every time', () => {
+    const fights = [1, 2, 3, 4, 5, 6].map((seed) =>
+      fight(seed, (t) => {
+        for (const p of S.wrecks) delete t.world.state.map.base[String(t.at(p.x, p.y))];
+        for (const tile of rim(t)) putBuilding(t, 'wall', (tile % width(t)) - t.b.deck.x, Math.floor(tile / width(t)) - t.b.deck.y);
+        arm(t, [[[-9, 0], [-8, 1]], [[8, 8], [7, 7]], [[0, 0], [0, 1]]]);
+      }),
+    );
+    expect(fights.filter((down) => down !== null).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('is lost by whoever has built nothing', () => {
+    for (const seed of [1, 2, 3]) expect(fight(seed, () => undefined)).toBe(null);
   });
 });
