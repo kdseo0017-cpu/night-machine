@@ -278,13 +278,16 @@ export class Deck {
     this.root.add(o);
   }
 
-  /** How far the current has run along each line, and how much of it: `load` = 1 for a gun that fires, 0 for one that waits, below 0 for one that is off. */
-  current(scene: LeverScene, load: (tile: number) => number): void {
+  /**
+   * How far the current has run along each line, and how much of it: `much` = 1 for a gun that fires, 0 for one that waits,
+   * below 0 for one that is off. A gun that is awake before its turn, since it has a target, has its line filled as it wakes.
+   */
+  current(scene: LeverScene, load: (tile: number) => { much: number; awake: number }): void {
     this.lines.forEach(({ tile, length }, i) => {
       const line = scene.lines[i];
-      const k = line ? scene.current(line) : 0;
+      const { much, awake } = load(tile);
+      const k = Math.max(line ? scene.current(line) : 0, scene.down ? awake : 0);
       this.filled[i] = k <= 0 ? -1 : k * (length + 0.4);
-      const much = load(tile);
       this.bright[i] = (much < 0 ? LINE.off + (LINE.idle - LINE.off) * (1 + much) : LINE.idle + (LINE.fires - LINE.idle) * much) * scheme.light.line;
     });
   }

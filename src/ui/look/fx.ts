@@ -23,7 +23,7 @@ import { Jolt, type Blow } from './jolt';
 import type { LightRig } from './lights';
 import { hash2, smoothstep } from './noise';
 import { Strokes, type Burst } from './strokes';
-import { FLASH, HEART, type Tier } from './tiers';
+import { DAY, FLASH, HEART, type Tier } from './tiers';
 
 const TAU = 2 * Math.PI;
 const SMOKE: Vec3 = [0.3, 0.29, 0.28];
@@ -39,7 +39,8 @@ const IRON: Burst = { out: [3, 7], up: [2, 5], size: [0.04, 0.11], life: 1.6, ho
 /** What a shockwave rolls along the ground. */
 const GRAVEL: Burst = { out: [3, 8], up: [0.8, 2.4], size: [0.05, 0.15], life: 2, hot: 0, color: [0.25, 0.17, 0.11], tone: [0.5, 1.2], from: 0.3 };
 const SOIL: Vec3 = [0.24, 0.17, 0.11];
-const SWEPT: Vec3 = [0.2, 0.155, 0.11];
+/** What a shockwave sweeps up: by night dark, or it would glow in the searchlights; by day paler than the ground, or it would not be seen. */
+const SWEPT = { night: [0.2, 0.155, 0.11] as Vec3, day: [0.36, 0.285, 0.21] as Vec3 };
 const WALL_STONES: Burst = { out: [0.4, 3], up: [1.2, 4.4], size: [0.07, 0.28], life: 26, hot: 0, color: [0.26, 0.28, 0.3], tone: [0.6, 1.5], from: 0.4 };
 const CHIPS: Burst = { out: [0.6, 2.2], up: [1.2, 3], size: [0.04, 0.09], life: 2.5, hot: 0, color: [0.3, 0.32, 0.34], tone: [0.6, 1.2] };
 const ORE_CHIPS: Burst = { out: [0.3, 1.1], up: [0.8, 1.8], size: [0.04, 0.08], life: 2, hot: 0.3, color: [0.2, 0.2, 0.24], tone: [0.7, 1.2] };
@@ -71,9 +72,9 @@ const TURRET: Arm = {
   chips: 3,
 };
 const RIFLE: Arm = {
-  flame: { long: 0.42, wide: 0.24, life: 0.05, color: [2.6, 1.7, 0.8] },
+  flame: { long: 0.5, wide: 0.28, life: 0.06, color: [3, 1.95, 0.9] },
   light: { reach: 2.4, k: 2.2 },
-  bullet: { long: 0.8, wide: 0.1, color: [2.4, 1.8, 1] },
+  bullet: { long: 0.9, wide: 0.14, color: [3, 2.2, 1.1] },
   smoke: { n: 1, life: 0.35, size: 0.22, alpha: 0.22 },
   chips: 1,
 };
@@ -158,7 +159,7 @@ interface Blast {
   seed: number;
   /** 1 = a full flash; less when others have just gone off. */
   k: number;
-  /** Its own fire burns low: there were flashes enough. */
+  /** Its own fire burns low: there were flashes enough, or it fell together with one that burns. */
   low: boolean;
   outside: boolean;
   /** Seconds its smoke is ahead of its age: with many shells the older clouds make room for the new ones. */
@@ -279,7 +280,7 @@ export class LookFx {
         // One black hole in the ground, however many shells fall there.
         for (const p of this.blasts) if (Math.hypot(p.x - at.x, p.y - at.y) < 1.6) p.bare = true;
         const flash = this.bigFlash();
-        this.blasts.push({ x: at.x, y: at.y, age: 0, seed: this.seeds++, k: flash === 'new' ? 1 : LAMP.weak, low: flash === 'none', outside: !this.aboard(at.x, at.y), worn: 0, bare: false });
+        this.blasts.push({ x: at.x, y: at.y, age: 0, seed: this.seeds++, k: flash === 'new' ? 1 : LAMP.weak, low: flash !== 'new', outside: !this.aboard(at.x, at.y), worn: 0, bare: false });
         if (this.blasts.length > 12) this.blasts.shift();
         this.knock('blast', at);
       },
@@ -429,7 +430,6 @@ export class LookFx {
     }
     for (const p of this.happenings) {
       if (p.kind === 'lever' && p.age < 0.9) rig.flash(p.x, 1.2, p.y, 5, HEART.color, 9 * spike * smoothstep(0, 0.06, p.age) * (1 - p.age / 0.9) ** 2);
-      else if (p.kind === 'woke' && p.age < 0.25) rig.flash(p.x, WALL_H + 0.7, p.y, 2.4, FLASH.spark, 3 * spike * (1 - p.age / 0.25));
       else if (p.kind === 'work' && p.age < 0.2) rig.flash(p.x, p.h + 0.4, p.y, 2, FLASH.work, 1.6 * (1 - p.age / 0.2));
       else if (p.kind === 'wreck') {
         if (p.age < 0.5) rig.flash(p.x, 0.8, p.y, 5, FLASH.muzzle, 2.2 * spike * (1 - p.age / 0.5));
@@ -472,7 +472,8 @@ export class LookFx {
       s.streak(a, b, c, x, y, z, size * 0.55, 0.9 + 2.4 * hot, 0.36 + 1.1 * hot, 0.1 + 0.3 * hot);
     }
     for (const p of this.blasts) this.drawBlast(p, ground);
-    for (const p of this.waves) this.drawWave(p, ground);
+    const sun = Math.min(1, tier.sun.r / DAY.sun.r);
+    for (const p of this.waves) this.drawWave(p, ground, sun);
     for (const p of this.happenings) this.drawHappening(p, ground);
     this.swarmDust(show, ground);
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
@@ -633,8 +634,9 @@ export class LookFx {
   }
 
   /** A shockwave: a dull puff at the muzzle, and the dust it sweeps off the ground in a widening front. The air itself is gl/bend.ts. */
-  private drawWave(p: Wave, ground: number): void {
+  private drawWave(p: Wave, ground: number, sun: number): void {
     const { s } = this;
+    const dust = SWEPT.night.map((v, i) => v + ((SWEPT.day[i] as number) - v) * sun) as [number, number, number];
     const a = p.age;
     const h = (i: number, k: number): number => hash2(i, p.seed, k);
     const at = (i: number, n: number): number => p.angle + p.half * (((i + 0.5) / n) * 2 - 1) * 0.94;
@@ -649,11 +651,11 @@ export class LookFx {
     // The front rolls the dust up before it. When it has run out the dust stands a moment and thins.
     const far = waveFront(a, p.reach);
     const over = Math.max(0, a - 0.3);
-    if (over < 0.8) for (let i = 0; i < 20; i++) {
+    if (over < 0.6) for (let i = 0; i < 20; i++) {
       const r = at(i, 20) + (h(i, 52) - 0.5) * 0.08;
       const d = far * (0.9 + 0.1 * h(i, 53)) + over * 0.35;
-      const k = over / 0.8;
-      s.smoke(p.x + Math.cos(r) * d, ground + 0.22 + k * 0.25, p.y + Math.sin(r) * d, 0.3 + (0.45 * far) / p.reach + k * 0.55, SWEPT, 1.05 + 0.25 * h(i, 54), 0.5 * smoothstep(0.7, 1.7, far) * (1 - k) ** 1.4, r + a * 3, i + p.seed, 0.4);
+      const k = over / 0.6;
+      s.smoke(p.x + Math.cos(r) * d, ground + 0.22 + k * 0.25, p.y + Math.sin(r) * d, 0.3 + (0.45 * far) / p.reach + k * 0.55, dust, 1.05 + 0.25 * h(i, 54), 0.5 * smoothstep(0.7, 1.7, far) * (1 - k) ** 2, r + a * 3, i + p.seed, 0.4);
     }
     // What it leaves behind on its way: thin streaks of dust that still drift outward.
     for (let i = 0; i < 16; i++) {
@@ -663,7 +665,7 @@ export class LookFx {
       if (b < 0 || b > 0.7) continue;
       const k = b / 0.7;
       const d = from + 0.7 * (1 - (1 - k) ** 3);
-      s.smoke(p.x + Math.cos(r) * d, ground + 0.12 + k * 0.12, p.y + Math.sin(r) * d, 0.35 + k * 0.5, SWEPT, 1, 0.28 * (1 - k) ** 1.5, r, i + p.seed, 0.4);
+      s.smoke(p.x + Math.cos(r) * d, ground + 0.12 + k * 0.12, p.y + Math.sin(r) * d, 0.35 + k * 0.5, dust, 1, 0.28 * (1 - k) ** 1.5, r, i + p.seed, 0.4);
     }
     for (let i = 0; i < 12; i++) s.fragment(p.x + Math.cos(at(i, 12)) * 1.4, ground + 0.05, p.y + Math.sin(at(i, 12)) * 1.4, ground, p.seed, i, a - 0.08, GRAVEL, { angle: at(i, 12), spread: 0.3 });
   }

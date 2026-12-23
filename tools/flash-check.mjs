@@ -268,7 +268,7 @@ const parts = await Promise.all(browsers.map(async (browser, k) => {
   await page.waitForFunction(() => { nightMachine.film(0); return nightMachine.painter().bakedMB > 20; }, null, { timeout: 120000, polling: 300 });
   if (RANGE) await page.evaluate(() => range.set({})); // the bake may have come late: from the start
   // the way there goes by unseen; the last second of it is drawn, so that what still burns is there
-  await page.evaluate(([from, lever]) => { for (let i = 0; i < Math.round(from * 30); i++) { if (lever >= 0 && Math.round(lever * 30) === i) nightMachine.send({ type: 'lever.set', down: true }); nightMachine.film(1 / 30, i < from * 30 - 10); } }, [from, lever]);
+  await page.evaluate(([from, lever]) => { for (let i = 0; i < Math.round(from * 30); i++) { if (lever >= 0 && Math.round(lever * 30) === i) nightMachine.send({ type: 'lever.set', down: true }); nightMachine.film(1 / 30, i < from * 30 - 30); } }, [from, lever]);
   const frames = [];
   while (frames.length < n) {
     const at = from + frames.length / FPS_B;

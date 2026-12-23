@@ -33,7 +33,7 @@ interface Plan {
 
 const GUNS: readonly Spot[] = [[4, 0], [0, 0], [8, 0], [8, 4], [2, 0], [6, 0], [0, 4], [8, 2], [0, 2], [8, 6], [0, 6], [8, 8]];
 const STEPS: readonly Spot[] = [[4, 1], [6, 1], [2, 1], [7, 4], [5, 1], [3, 1], [1, 4], [7, 2], [1, 2], [7, 6], [1, 6], [7, 3]];
-const LAMPS: readonly Spot[] = [[1, 0], [7, 0]];
+const LAMPS: readonly Spot[] = [[0, 0], [8, 0]];
 const AT: readonly Spot[] = [[3, 0], [7, 0], [8, 5]];
 
 function planOf({ weapon, count }: Order): Plan {
@@ -41,7 +41,7 @@ function planOf({ weapon, count }: Order): Plan {
   const crowd = { 1: 14, 4: 30, 12: 64 }[count];
   const none = { turrets: [], lamps: LAMPS, mortars: [], steps: [], waves: 0, from };
   if (weapon === 'turret') return { ...none, lamps: [], turrets: GUNS.slice(0, count), crowd };
-  if (weapon === 'mortar') return { ...none, mortars: GUNS.slice(0, count), crowd: crowd + 10 };
+  if (weapon === 'mortar') return { ...none, lamps: [[1, 0], [7, 0]], mortars: GUNS.slice(0, count), crowd: crowd + 10 };
   if (weapon === 'rifle') return { ...none, steps: STEPS.slice(0, count), crowd };
   if (weapon === 'wave') return { ...none, steps: STEPS.slice(0, count), waves: count, crowd: crowd + 14 };
   const share = { 1: 1, 4: 2, 12: 3 }[count];

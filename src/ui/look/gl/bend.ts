@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { smoothstep } from '../noise';
+import { sharedUniforms } from './lit';
 import { CLOUD_FRAME } from './post';
 
 /** Tiles: how thick the front is, and how far it moves what is behind it; how much it brightens and darkens it. [Claude, for testing] */
@@ -13,13 +14,14 @@ const FRONT = { thick: 0.42, shift: 0.34, shade: 0.22 };
 const VERT = /* glsl */ `
   uniform vec4 uFrom; // x, height, z, angle
   uniform float uSize;
-  varying vec2 vP; varying vec2 vX; varying vec2 vZ;
+  varying vec2 vP; varying vec2 vX; varying vec2 vZ; varying vec2 vAt;
   vec4 seen(vec3 p) { return projectionMatrix * viewMatrix * vec4(p, 1.0); }
   void main() {
     vP = vec2(position.x + 0.5, position.y) * vec2(uSize, uSize * 2.0);
     float c = cos(uFrom.w), s = sin(uFrom.w);
     vec3 at = uFrom.xyz + vec3(c * vP.x - s * vP.y, 0.0, s * vP.x + c * vP.y);
     gl_Position = seen(at);
+    vAt = at.xz;
     // one tile along the wave and across it, as steps on the picture
     vX = (seen(at + vec3(c, 0.0, s)) - gl_Position).xy * 0.5;
     vZ = (seen(at + vec3(-s, 0.0, c)) - gl_Position).xy * 0.5;
@@ -29,13 +31,17 @@ const VERT = /* glsl */ `
 const FRAG = /* glsl */ `
   uniform sampler2D tUnder; uniform vec2 uScreen;
   uniform float uFar; uniform float uHalf; uniform float uK;
-  varying vec2 vP; varying vec2 vX; varying vec2 vZ;
+  uniform vec4 uEat; // the middle of the hull and half its size
+  varying vec2 vP; varying vec2 vX; varying vec2 vZ; varying vec2 vAt;
   void main() {
     float r = length(vP), a = abs(atan(vP.y, vP.x));
     float x = (r - uFar) / ${FRONT.thick.toFixed(2)};
     // a second, weaker front follows: the air falls back behind the first
     float y = x + 2.3;
     float one = exp(-x * x), two = 0.45 * exp(-y * y), edge = smoothstep(uHalf * 1.1, uHalf * 0.72, a);
+    // it begins outside: the walls and the rooms do not bend
+    vec2 q = abs(vAt - uEat.xy) - uEat.z;
+    edge *= smoothstep(0.2, 0.7, max(q.x, q.y));
     float k = max(one, two) * edge * uK;
     if (k < 0.02) discard;
     float push = (x * one + y * two) * edge * uK;
@@ -47,6 +53,7 @@ const FRAG = /* glsl */ `
 export class Bend {
   private readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly U = {
+    ...sharedUniforms('uEat'),
     uFrom: { value: new THREE.Vector4() }, uSize: { value: 1 }, uFar: { value: 0 }, uHalf: { value: 0.7 }, uK: { value: 0 },
     tUnder: CLOUD_FRAME.tUnder, uScreen: CLOUD_FRAME.uScreen,
   };

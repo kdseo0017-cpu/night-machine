@@ -30,7 +30,7 @@ import { kitOf } from './kit';
 import { LAMP_AT, PILLARS } from './kit/things';
 import { LightMaps } from './lightmap';
 import { LightRig } from './lights';
-import { lerp } from './noise';
+import { lerp, smoothstep } from './noise';
 import { pick } from './pick';
 import { hullLift, LANDS, Pods } from './pods';
 import { Ruts } from './ruts';
@@ -225,7 +225,7 @@ export class LookPainter implements Painter {
     this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, calm: this.calm, dying: this.fx.dying, lamps: this.lamps });
     base.current(show.scene, (tile) => {
       const v = show.mountView(tile);
-      return v.slack > 0 ? -v.slack : v.busy;
+      return { much: v.slack > 0 ? -v.slack : v.busy, awake: v.awake };
     });
     this.pods.update(show.ground, anchor, now);
     this.ruts.update(show.ground, lift);
@@ -345,7 +345,7 @@ export class LookPainter implements Painter {
   private searchlights(board: Board, dt: number, speed: number): void {
     const { map, d, cfg, b } = board;
     const { show, rig } = this;
-    const { off, scene, grid } = show;
+    const { off, grid } = show;
     if (!b.leverDown) {
       this.lamps.clear();
       return;
@@ -361,7 +361,8 @@ export class LookPainter implements Painter {
       if (lamp) lamp.power += ((fed ? 1 : 0) - lamp.power) * Math.min(1, dt * SWING.power);
       if (!fed && (lamp?.power ?? 0) < 0.03) continue;
       const v = show.mountView(tile);
-      const level = v.kick > 0.6 && scene.beam(tile, true) < 1 ? 1 : scene.beam(tile, this.calm);
+      // It comes up with the gun that wakes, without a flicker: twelve of them would be twelve flashes.
+      const level = smoothstep(0.3, 1, v.awake);
       if (level <= 0 || Number.isNaN(v.angle)) continue;
       const cx = (tile % d.width) + 0.5;
       const cy = Math.floor(tile / d.width) + 0.5;
