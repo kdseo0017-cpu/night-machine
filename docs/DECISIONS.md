@@ -985,9 +985,9 @@ The director's answers on storage, rooms, materials and devices, and repair, and
 - **Decided — turrets and guns stay without ammo (director).** A passing mention of ammo the same day is to be ignored.
 
 ### Materials and devices (MVP: tiers 1 and 2)
-- **Decided — supply differs per material, so that running and anchoring alternate (director).** Stone comes only while running; shale and ore only while anchored; wood fibre is grown indoors.
+- **Decided — supply differs per material, so that running and anchoring alternate (director).** Stone comes only while running; shale and ore only while anchored; wood fibre is grown indoors. *(Changed 2026-12-23, as a trial: the drill digs stone too. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
 - The chain:
-  - Running → collector → **stone** (tier 1): walls and floors, with no further processing. It takes the place of both wood and stone in the old game.
+  - Running → collector → **stone** (tier 1): walls and floors, with no further processing. It takes the place of both wood and stone in the old game. *(Changed 2026-12-23, as a trial: the drill digs stone too; what the collector picks up stays as an extra. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
   - Grow rack → **wood fibre** (tier 1): beds and furniture. It is wood and cloth in one.
   - Drill → **ore** (tier 1) → smelter → **steel** (tier 2, the core material) → workbench → **components** (tier 2, for technical devices).
   - Drill → **shale** (tier 1; burns as it is, poorly) → refinery → **chemfuel** or **polymer** (tier 2).
@@ -1081,11 +1081,11 @@ The director's answers on starting numbers, storage on the floor, and the otters
 ### Starting numbers for the materials
 Ops' proposals, recorded with the director's approval as test values; none of them is a rule. All *[for testing]*.
 - Volume: every material 1, ore 2.
-- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour. *(Changed later the same day: that is one module; every further module adds 5. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
+- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour. *(Changed later the same day: that is one module; every further module adds 5. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)* *(Changed 2026-12-23, as a trial: one otter on the drill digs 15 an hour, and smelting takes twice as long. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
 - Running collects 10 stone per hour. One wall tile costs 10 stone.
 - Smelting: 2 ore make 1 steel. Crafting: 3 steel make 1 component.
 - Refining: 2 shale make 1 chemfuel, which runs the machine as far as 3 shale; 3 shale make 1 polymer.
-- Costs: smelter 30 steel; basic turret 20 steel; material rack 5 steel; freezer rack 10 steel and 1 component; mortar 40 steel and 6 components; the deck of a new module 100 steel. *(Changed later the same day: the deck of a new module costs 60 steel. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
+- Costs: smelter 30 steel; basic turret 20 steel; material rack 5 steel; freezer rack 10 steel and 1 component; mortar 40 steel and 6 components; the deck of a new module 100 steel. *(Changed later the same day: the deck of a new module costs 60 steel. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)* *(Changed 2026-12-23, as a trial: the second module comes with its outer walls, for 60 steel and 250 stone. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
 - The game starts with 60 stone, 60 steel, 100 shale, 20 wood fibre and 4 components.
 - **Proposed (ops, not answered yet) — the second module is only just affordable right before the first dark era.** The alternative is day 4–5, with the deck at 60 steel. *(Decided later the same day: the alternative, day 4–5 at 60 steel. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 - These numbers belong to the full game. The first playable keeps its own simpler prices.
@@ -1228,7 +1228,7 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
 - **Decided — the heart generator's tier caps how many modules the machine can have (director).**
   - 2 modules at tier 1, 4 at tier 2, 6 at tier 3 *[for testing]* (outside assistant's example, approved).
   - At the cap the player cannot attach another deck, and the screen says that the generator must be upgraded. This way nobody builds a machine that cannot move when the dark era comes (outside assistant, approved).
-- **Decided — every module costs the same (director).** The deck costs 60 steel *[for testing]*, whichever module it is; it was 100.
+- **Decided — every module costs the same (director).** The deck costs 60 steel *[for testing]*, whichever module it is; it was 100. *(Changed 2026-12-23, as a trial: the second module comes with its outer walls, for 60 steel and 250 stone. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
   - Rejected: prices that climb with each module (the outside assistant's table). The higher materials go into the generator's upgrades instead: components for tier 2, polymer for tier 3 (approved).
 - **Decided — the second module becomes affordable around day 4–5 (director),** well before the first dark era, so that the refinery can still help to prepare for it.
 
@@ -1517,7 +1517,7 @@ Numbers marked *[for testing]* are starting values to tune by play.
   - Put off: potatoes and luxury meals to build 3, with research; fiberwood to build 4, when new otters need beds.
   - There are no components yet, so a freezer rack costs 13 steel in this build only: 10 steel and one component counted as steel *[for testing]*.
   - *Ops' count:* an otter on heavy work eats about 1.8 meals a day, so three need 5 to 6. That is about three tiles of mushrooms for simple meals and six for fine ones.
-- **Decided — the second module moves from build 3 to build 2 (director).** One module has no room for a bedroom and a kitchen of their own, so the bonuses could hardly be tried without it. The deck costs 60 steel, as decided.
+- **Decided — the second module moves from build 3 to build 2 (director).** One module has no room for a bedroom and a kitchen of their own, so the bonuses could hardly be tried without it. The deck costs 60 steel, as decided. *(Changed 2026-12-23, as a trial: the second module comes with its outer walls, for 60 steel and 250 stone. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
 
 ### Starving
 - **Decided — starving works as in the old game; its rules and values were thought through with great care and are taken over almost as they are (director).** What follows is the old game's last version, read again from its specification and settings:
@@ -1677,15 +1677,42 @@ The director looked at eight pictures without being told where they came from or
 
 ### Every object is chosen by the director
 - **Decided — the shape and the colours of every piece of furniture, turret, machine and otter of the first release are settled one by one with the director, who looks at them in 3D from the game's view (director; the way of working proposed by ops, approved).** The models made so far were the maker's first guesses.
-  1. The director says in a line or two what he has in mind; "I do not know" is an answer too.
+  1. The director says in a line or two what they have in mind; "I do not know" is an answer too.
   2. Six makers who do not see each other's work each build a different shape from a different real thing.
-  3. The director picks, or combines parts of several, and says what he dislikes and why. The reasons are added to `docs/ART_DIRECTION.md`.
-  4. Four variants of the choice follow, in proportion, colour and detail. He picks one; its states and motion are made then.
+  3. The director picks, or combines parts of several, and says what they dislike and why. The reasons are added to `docs/ART_DIRECTION.md`.
+  4. Four variants of the choice follow, in proportion, colour and detail. They pick one; its states and motion are made then.
   5. If nothing pleases after two rounds, the description is written anew instead of adding candidates.
 - The candidates are judged at real game size in a real room. An AI checks them only against the rules of `docs/ART_DIRECTION.md` and does not say which is best.
-- **First three (approved):** the combat rack, the mushroom rack and the basic turret. Then *[ops' proposed order]* the otter alone; the generator, beds and racks; the machines; walls, doors and floors; the monsters.
+- **First three (approved):** the combat rack, the mushroom rack and the basic turret. Then *[ops' proposed order]* the otter alone; the generator, beds and racks; the machines; walls, doors and floors; the monsters. *(Answered 2026-12-23. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)*
 
 ### Look
-- **Decided — a base that is swallowed is covered by the dark itself (director).** Of the pictures drawn for that moment he chose this one. *Claude's note:* the pictures are on the branch `claude/lookdev-dark`.
+- **Decided — a base that is swallowed is covered by the dark itself (director).** Of the pictures drawn for that moment they chose this one. *Claude's note:* the pictures are on the branch `claude/lookdev-dark`.
 - **Decided — the black smoke of look-dev round 7 stays as it is (director),** good enough for the MVP.
 - **Decided — the weapons that the MVP really fires get their own round of work (director's point, ops' plan approved):** the basic turret first, then the mortar, the otters' rifle and the shockwave launcher. Until now the work went into weapons that come later. They are judged with many of them firing at once, on a firing range in one file. They enter the game after the director has approved them.
+
+## 2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects
+
+### Playing build 2
+- **Note — the director's game (commit `ec3f190`, seed 1088484586):** all three raids won, lost on day 9.9 to the dark, about 26 s before the light, for lack of shale. *Ops' count from the replay:* stone was at 10 or less from day 1.6 to day 6.8; the otters were idle 56% of the time in the dark era against about 20% in the light.
+- **Director's findings:** stone only while running feels bad and is hard to believe with rock on all sides; a module costs only steel, so a player builds it early and then has no stone for its walls; the drill costs more than the mortar; there is too little to do in the dark era; the shale figure for the dark era left out what lies in the drills' trays; an otter lying on a bed cannot be clicked.
+- **Decided — outside trips do not enter the MVP (director).**
+
+### Supply — a trial, not final
+The director: go with the proposal for now; it is not final and will be changed later. *Claude's reading:* the answer names stone and stands for the whole proposal, because its four parts depend on each other. All numbers are *[for testing]*.
+- **Trial — the drill digs stone too.** The player chooses ore, shale or stone; stone comes twice as fast as ore. What the collector picks up while running stays as an extra. This replaces "stone comes only while running" for the time of the trial.
+- **Trial — the drill is 1×1 and costs 40 steel** (before: 1×2, 120).
+- **Trial — the second module comes with its outer walls,** for 60 steel and 250 stone, so that nobody builds a module they cannot close.
+- **Trial — digging is faster (15 an hour instead of 10), smelting takes twice as long,** so that ore is piled up in the light and worked in the dark.
+- **Put right without a new rule:** the shale figure counts the drills' trays; a lying otter can be clicked over its whole body, and clicking again goes on to what lies under it.
+
+### Objects — the director's answers
+- **Decided — combat rack: closed; no gear is seen from outside (director),** because gear will change in look, tier and even kind. It is designed with later upgrades in mind. All six of round 1 are rejected; six new ones exist, not answered yet.
+- **Decided — mushroom rack: the stepped shelf (director),** with the wooden boards of one variant and the number and size of mushrooms of another.
+- **Decided — food that needs light grows in the same kind of shelf (director):** three hydroponic modules joined, a light inside. One family, plainly different. Six candidates exist, not answered yet.
+- **Decided — the basic turret has one barrel, with a searchlight on its other side (director).** Two barrels are rejected. Six candidates exist, not answered yet.
+- **Decided — the present bed and hospital bed stay (director).** Further versions are to look less processed, as if made by hand in an apocalypse, with RimWorld's design as reference.
+- **Leaning — the generator:** between the round pressure furnace with one eye and the ring of copper coils, after real generators (director). Six variations are being made.
+- **Decided — racks are boxes (director),** in the feeling of a road case and of a bin with compartments. The freezer has nearly the same design, white and electric.
+
+### Look
+- *Ops' note:* the look in the game (`claude/game-look`) passed its third independent review at `e526ffd`: at most two large flashes a second at every speed measured.
