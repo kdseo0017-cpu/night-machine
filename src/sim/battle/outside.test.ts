@@ -162,13 +162,20 @@ describe('digging', () => {
     expect(t.reason({ type: 'dig.mark', tiles: [rock], on: true })).toBe('notAnchored');
   });
 
-  it('nobody goes out for what no rack takes', () => {
+  it('without a rack for it one load is brought in, and no more until that is used', () => {
     const t = bench(1, { ...LIGHT, start: morning() });
     const o = digger(t);
     for (const x of t.b.objects) x.accepts = x.accepts.filter((i) => i !== 'ore');
-    t.step({ type: 'dig.mark', tiles: standing(t, 'ore').slice(0, 3), on: true });
-    t.run(HOUR);
-    expect(o.dig).toBe(null);
+    for (const x of t.b.otters) x.marks.mining = 'first';
+    t.step({ type: 'dig.mark', tiles: standing(t, 'ore'), on: true });
+    let most = 0;
+    for (let i = 0; i < 8 * HOUR; i++) {
+      t.step();
+      most = Math.max(most, t.b.otters.filter((x) => x.dig !== null).length);
+    }
+    expect([most, have(t, 'ore')]).toEqual([1, carryMost('ore')]);
+    for (const x of t.b.otters) if (x !== o) x.marks.mining = 'never';
+    setAll(t, { hunger: 100, rest: 100 });
     for (const x of t.b.objects) if (B.objects[x.def]!.rackVolume > 0) x.accepts.push('ore');
     t.until(() => o.dig !== null, 20);
   });
@@ -181,6 +188,7 @@ describe('digging', () => {
       const racks = t.b.objects.filter((o) => B.objects[o.def]!.rackVolume > 0 && o.accepts.includes('stone') && !t.b.stock[String(o.tile)]);
       for (const o of t.b.objects) if (!racks.includes(o)) o.accepts = o.accepts.filter((x) => x !== 'stone');
       // So many of them have room for a load each, one more for a few pieces, and the others take none.
+      // A load of it is aboard already, or one would go for that.
       racks.forEach((o, i) => {
         const room = i < loads ? load : 5;
         if (i > loads) o.accepts = o.accepts.filter((x) => x !== 'stone');
