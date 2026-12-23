@@ -8,6 +8,7 @@ import { hourTicks, skyAt } from './calendar';
 import { isInside, isOuterTile, onDeck, roomAt } from './derive';
 import { fuelRate, readFuel } from './devices';
 import { isAway, isOutside } from './outside';
+import { foodDays } from './food';
 import { signalGain } from './raid';
 import { wreckPrice } from './jobs';
 import { BARE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
@@ -106,6 +107,17 @@ describe('the start', () => {
     const t = bench(1, { start });
     expect([t.b.joined.length, t.b.joined.every((m) => m.closed), openHoles(board(t))]).toEqual([1, true, []]);
     t.run(5);
+  });
+});
+
+describe('the stores', () => {
+  it('food that is being carried counts as food', () => {
+    const t = begin();
+    const days = foodDays(board(t));
+    putObject(t, 'materialRack', 2, 1);
+    objectOf(t, 'materialRack').accepts = ['preservedMeal'];
+    t.until(() => t.b.otters.some((o) => o.carry?.item === 'preservedMeal'), HOUR);
+    expect(foodDays(board(t))).toBeCloseTo(days);
   });
 });
 

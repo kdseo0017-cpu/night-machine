@@ -283,15 +283,17 @@ export function runTargets(g: Battle): void {
 // How long it lasts
 // ------------------------------------------------------------------------------------------------
 
-function nutritionLying(g: Board): number {
+/** Of the food on racks and floor, and of what is being carried: otherwise a base that carries its stores inside seems to starve. */
+function nutritionAboard(g: Board): number {
   let sum = 0;
+  for (const { carry } of g.b.otters) if (carry) sum += carry.amount * (g.cfg.day.items[carry.item]?.nutrition ?? 0);
   for (const key of Object.keys(g.b.stock)) for (const item of kindsIn(g.cfg, g.b.stock[key])) sum += amountOf(g.b.stock[key], item) * (g.cfg.day.items[item]?.nutrition ?? 0);
   return sum;
 }
 
-/** Days the food on racks and floor lasts. */
+/** Days the food aboard lasts. */
 export function foodDays(g: Board): number {
-  return nutritionLying(g) / (g.b.otters.length * g.cfg.day.food.perDay);
+  return nutritionAboard(g) / (g.b.otters.length * g.cfg.day.food.perDay);
 }
 
 /** Days until the light comes back, and how many days of food are missing for them (0 or less = it lasts). Crops that ripen in time count. */
@@ -299,7 +301,7 @@ export function foodGap(g: Board, sky: Sky): { days: number; missing: number } {
   const { cfg } = g;
   const hour = hourTicks(g.config);
   const hours = sky.dark ? sky.toLight / hour : sky.toDark / hour + cfg.era.darkDays * cfg.time.hoursPerDay;
-  let food = nutritionLying(g);
+  let food = nutritionAboard(g);
   for (const crop of Object.values(g.b.crops)) {
     const def = cfg.day.crops[crop.def];
     if (def && crop.sown && def.hours - crop.grown <= hours) food += def.yield * (cfg.day.items[def.item]?.nutrition ?? 0);
