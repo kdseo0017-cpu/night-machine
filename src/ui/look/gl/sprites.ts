@@ -228,13 +228,15 @@ export class Motes {
           vec3 L = vec3(0.0);
           for (int i = 0; i < ${MAX_CONE}; i++) { if (i >= uConeN) break; vec3 toL; L += uConeCol[i].rgb * nmConeAtt(p, i, toL); }
           for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uFlashN) break; L += uFlashCol[i] * nmFlashAtt(distance(uFlashPos[i].xyz, p), uFlashPos[i].w) * 0.5; }
-          vCol = L * (0.05 + 0.1 * aSeed.w) * uGain;
+          // soft and warm, and never white: a hard white dot in a beam looks like snow
+          vec3 c = L * vec3(1.0, 0.84, 0.62) * (0.018 + 0.05 * aSeed.w * aSeed.w);
+          vCol = c / (1.0 + 2.6 * max(c.r, max(c.g, c.b))) * uGain;
           gl_Position = dot(vCol, vec3(1.0)) < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
-          gl_PointSize = uPx * (0.045 + 0.05 * aSeed.w);
+          gl_PointSize = uPx * (0.07 + 0.1 * aSeed.w);
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vCol;
-        void main() { vec2 d = gl_PointCoord - 0.5; gl_FragColor = vec4(vCol * (1.0 - smoothstep(0.1, 0.5, length(d))), 1.0); }`,
+        void main() { vec2 d = gl_PointCoord - 0.5; float k = max(0.0, 1.0 - dot(d, d) * 4.0); gl_FragColor = vec4(vCol * k * k, 1.0); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     this.points = new THREE.Points(g, material);

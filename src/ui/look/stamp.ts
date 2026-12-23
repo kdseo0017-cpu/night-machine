@@ -18,7 +18,7 @@ interface Copies {
 const WHITE = new THREE.Color(1, 1, 1);
 const _tint = new THREE.Color();
 
-const litRig = (rig: RigUniforms, { shard = false, keep = 1 }: { shard?: boolean; keep?: number } = {}): THREE.Material => lit(new THREE.MeshStandardMaterial({ name: 'model', vertexColors: true, roughness: 0.6, metalness: 0 }), { shard, keep, rig: { ...rig } });
+const litRig = (rig: RigUniforms, { shard = false, keep = 1, ruins = 0 }: { shard?: boolean; keep?: number; ruins?: number } = {}): THREE.Material => lit(new THREE.MeshStandardMaterial({ name: 'model', vertexColors: true, roughness: 0.6, metalness: 0 }), { shard, keep, ruins, rig: { ...rig } });
 
 /** Builds a model with this renderer's light, or with a material of the caller's. */
 export function buildModel<T>(build: () => T, material: (rig: RigUniforms) => THREE.Material = (rig) => litRig(rig)): T {

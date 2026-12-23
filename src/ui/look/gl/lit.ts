@@ -210,7 +210,7 @@ uniform int uConeFrom;
 #if NM_VMAT == 1
 uniform vec3 uKeepDir;
 uniform vec4 uKeepCol;
-uniform float uKeepMine;
+uniform vec2 uKeepMine; // its share high over the deck, and that of its ruins
 #endif
 #if NM_SHARD == 1
 uniform vec4 uShard;
@@ -336,8 +336,9 @@ const FRAG_LIGHT = /* glsl */ `
   }
   #if NM_VMAT == 1
     if ( uKeepCol.b > 0.0 ) {
-      float nmHigh = smoothstep( 0.12, 0.6, vNmW.y );
-      vec3 nmKeep = uKeepCol.rgb * ( uKeepMine * nmAboard() * mix( uKeepCol.a, 1.0, nmHigh ) );
+      float nmShare = uKeepMine.x * mix( uKeepCol.a, 1.0, smoothstep( 0.12, 0.6, vNmW.y ) );
+      nmShare = max( nmShare, uKeepMine.y * smoothstep( 0.02, 0.16, vNmW.y ) * ( 1.0 - smoothstep( 0.6, 0.9, vNmW.y ) ) );
+      vec3 nmKeep = uKeepCol.rgb * ( nmShare * nmAboard() );
       irradiance += nmKeep * 0.3;
       nmL.direction = normalize( ( viewMatrix * vec4( uKeepDir, 0.0 ) ).xyz );
       nmL.color = nmKeep;
@@ -384,18 +385,20 @@ export interface LitOptions {
   shard?: boolean;
   /** How many times the usual share of the hull's cold night light it takes. */
   keep?: number;
+  /** How many times that share its ruins take, low over the deck. */
+  ruins?: number;
   /** The uniforms of a model whose parts move. */
   rig?: Record<string, THREE.IUniform> | null;
 }
 
 /** Turns a MeshStandardMaterial into one that takes the light of this renderer. */
-export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false, shard = false, keep = 1, rig = null }: LitOptions = {}): T {
+export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false, shard = false, keep = 1, ruins = 0, rig = null }: LitOptions = {}): T {
   const bit = (on: boolean): number => (on ? 1 : 0);
   const own = mat as { defines?: Record<string, unknown> };
   own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_SHARD: bit(shard), NM_RIG: bit(rig !== null) };
   mat.userData.lit = true;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, shared, { uKeepMine: { value: keep } }, rig);
+    Object.assign(sh.uniforms, shared, { uKeepMine: { value: new THREE.Vector2(keep, ruins) } }, rig);
     if (rig) {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\n${RIG_PARS}`)

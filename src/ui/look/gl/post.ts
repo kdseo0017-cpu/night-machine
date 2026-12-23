@@ -143,6 +143,7 @@ const target = (w: number, h: number): THREE.WebGLRenderTarget =>
 
 const _right = new THREE.Vector3();
 const _up = new THREE.Vector3();
+const _view = new THREE.Vector4();
 
 export class Post {
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -234,10 +235,27 @@ export class Post {
     if (scene === this.scene) {
       this.renderer.setRenderTarget(picture);
       this.renderer.render(scene, this.camera);
+      this.prepareFlow(comp);
     } else this.lay(scene, picture, 0.5);
     for (const o of hidden) o.visible = false;
     for (const t of [picture, comp]) t.viewport.set(0, 0, this.w, this.h);
     this.renderer.setRenderTarget(null);
+  }
+
+  private flowReady = false;
+  /** The two shaders of a fast game: they must be there when it is first made faster. */
+  private prepareFlow(comp: THREE.WebGLRenderTarget): void {
+    if (this.flowReady) return;
+    this.flowReady = true;
+    this.pass(this.flowing, comp);
+    // One pixel in a corner of the page: a shader for the page is another one than for a hidden picture.
+    const { renderer } = this;
+    renderer.getViewport(_view);
+    renderer.autoClear = false;
+    renderer.setViewport(0, 0, 1, 1);
+    this.pass(this.show, null);
+    renderer.setViewport(_view);
+    renderer.autoClear = true;
   }
 
   /** The picture with its contact shadows, and the clouds over it. */

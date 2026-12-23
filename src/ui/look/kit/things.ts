@@ -13,12 +13,16 @@ const _n = new THREE.Vector3();
 
 // ---- the wall and what stands on it
 
+/** Share of the hull's cold night light that broken stone and iron take. [Claude, for testing] */
+const RUINS = 2.4;
+
 /** Four stages of cracks in the game, three in the models. */
 const HURT = [0, 1, 2, 2, 3, 'wreck'] as const;
 
 export const wall: KitThing = {
   height: WALL_H,
   model: wallModel,
+  ruins: RUINS,
   say(s, w, { stage }) {
     w.hurt = HURT[stage] ?? 0;
     w.long = s.long;
@@ -32,6 +36,7 @@ export const door: KitThing = {
   height: 0.95,
   model: doorModel,
   keep: 2.6,
+  ruins: RUINS,
   say(s, w, { stage }) {
     w.hurt = HURT[stage] ?? 0;
     w.open = s.open;
@@ -58,12 +63,13 @@ const bigLight = (up: number) => (rig: Rig): void => eachGlow(rig, 1, (v) => {
   v.y += up;
   v.z *= 1.6;
 });
-export const turret: KitThing = { height: 0.6, model: turretModel, say: gun, made: bigLight(0.02), posed: redLight };
+export const turret: KitThing = { height: 0.6, model: turretModel, ruins: RUINS, say: gun, made: bigLight(0.02), posed: redLight };
 /** Where the turret's searchlight sits, from its middle. */
 export const LAMP_AT = { ahead: 0.24, left: 0.35, up: 0.38 };
 export const mortar: KitThing = {
   height: 0.8,
   model: mortarModel,
+  ruins: RUINS,
   say: gun,
   // It sits low behind the tube.
   made: bigLight(0.09),

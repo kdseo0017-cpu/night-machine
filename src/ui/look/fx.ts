@@ -49,7 +49,7 @@ const QUIET = 0.6;
 const FLAME_REST = 0.4;
 const CLOUDS = 5;
 /** The red around the eyes of a monster on the hull. [Claude, for testing] */
-const ABOARD_EYES = 0.32;
+const ABOARD_EYES = 0.28;
 /** Look numbers of the blast's lamps. [Claude, for testing: fitted to a mortar shell] */
 const LAMP = { burst: 52, flash: 26, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
 
@@ -158,7 +158,7 @@ export class LookFx {
     private readonly time: () => number,
   ) {
     this.s = new Strokes(scene);
-    this.motes = new Motes(scene, quality === 'low' ? 1400 : 3000);
+    this.motes = new Motes(scene, quality === 'low' ? 900 : 1800);
     this.over.matrixWorldAutoUpdate = false;
     void loadBake(renderer, 'blast', quality, () => this.gone).then((bake) => {
       if (!bake) return;

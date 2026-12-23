@@ -109,6 +109,8 @@ export interface KitThing extends Kit {
   readonly shard?: boolean;
   /** Dark paint is lost on emergency light: how many times the usual share of the hull's cold light it takes. */
   readonly keep?: number;
+  /** The same for its ruins: broken stone and iron lie low and dark, and a hole in the wall must be seen. */
+  readonly ruins?: number;
   /** Puts the state into the model's words. Where it stands and which way it faces is already in them. */
   say(state: KitState, words: Words, options: KitOptions): void;
   /** Once, when the model has been built. */
