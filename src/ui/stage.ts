@@ -5,14 +5,16 @@
 import type { Board } from '../sim/battle/battle';
 import type { Goods } from '../config';
 import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
-import { deviceStatus, homeLine, trayVolume } from '../sim/battle/devices';
+import { deviceStatus, homeLine, paceHere, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
+import { isMarked, leftIn } from '../sim/battle/outside';
+import { hangsAt, outward } from '../sim/battle/rig';
 import type { Otter } from '../sim/battle/types';
 import { fuelPlan } from '../sim/battle/era';
 import { isBound } from '../sim/battle/travel';
 import type { StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
-import { Baked, crackStage, disc, drawCrop, drawDoor, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
+import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { Camera } from './camera';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, DIMMEST, LeverScene, WARM_REACH } from './lamps';
@@ -119,6 +121,9 @@ export class Stage {
   private working = new Set<number>();
   /** The share of their power the machines get, for the room lights; it follows slowly. */
   private homeShare = 1;
+  /** Seconds this frame lasts in the picture, and how far the beam of the rig has gone, in strokes. */
+  private passing = 0;
+  private strokes = 0;
   private readonly fog: HTMLCanvasElement;
   private readonly foggy: Ctx;
 
@@ -300,6 +305,13 @@ export class Stage {
         case 'otter.geared':
           this.play('gear');
           break;
+        case 'land.dug': {
+          const at = middle(e.tile);
+          this.fx.dust(at.x, at.y, 8, 0.5, 1.1, 0.5, '#8c8272');
+          this.fx.break(at.x, at.y, 6, 0.1, 2.2, ['#7f786d', itemLook(e.item).face]);
+          this.play('collapse', at);
+          break;
+        }
         case 'job.done':
           this.fx.dust((e.tile % d.width) + 0.5, Math.floor(e.tile / d.width) + 0.5, 4, 0.35, 0.9, 0.4);
           this.play('built', middle(e.tile));
@@ -407,7 +419,8 @@ export class Stage {
     const { b, d, cfg, config } = board;
     const still = session.paused;
     const dt = still ? 0 : real * session.speed;
-    this.now += still ? 0 : real;
+    this.passing = still ? 0 : real;
+    this.now += this.passing;
     this.grid = { width: d.width, height: d.height, blocks: d.sight };
     this.fx.update(dt, still ? 0 : real);
     const { deck } = b;
@@ -510,6 +523,11 @@ export class Stage {
           this.fx.spray(jx + (o.x + 0.5 - jx) * 0.4, jy + (o.y + 0.5 - jy) * 0.4, Math.random() * TAU, 3, 2, 2.4);
           this.play('work', { x: jx, y: jy });
         }
+      } else if (o.dig && o.cost === 0) {
+        const jx = (o.dig.tile % d.width) + 0.5;
+        const jy = Math.floor(o.dig.tile / d.width) + 0.5;
+        want = Math.atan2(jy - o.y - 0.5, jx - o.x - 0.5);
+        if (Math.random() < dt * 5) this.fx.dust(jx + (o.x + 0.5 - jx) * 0.5, jy + (o.y + 0.5 - jy) * 0.5, 1, 0.25, 0.7, 0.3, '#8c8272');
       } else if (v.aimed > 0) want = v.aim;
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
       if (want !== null && !o.down) v.angle = turn(v.angle, want, dt * 12);
@@ -624,6 +642,14 @@ export class Stage {
     const halfW = camera.width / camera.scale / 2 + 1;
     const halfH = camera.view / 2 + 1;
     this.soil.draw(ctx, this.ground);
+    // Things of the ground lie where whole tiles put them; between two tiles the ground is already on its way.
+    const driven = Math.floor(b.travel.gone / 1000);
+    const ahead = driven - this.ground;
+    const fromX = Math.max(0, Math.floor(camera.x - halfW - 2));
+    const toX = Math.min(d.width, camera.x + halfW + 2);
+    const fromY = Math.max(0, Math.floor(camera.y - halfH - 1));
+    const toY = Math.min(d.height, camera.y + halfH + 1);
+    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + ahead, y, (x + driven) * 1009 + y, lookOf('field'));
     fx.drawMarks(ctx);
 
     const { deck } = b;
@@ -671,6 +697,7 @@ export class Stage {
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
       const { device } = def;
+      if (def.hullFoot > 0) continue;
       drawObject(ctx, o.tile % d.width, Math.floor(o.tile / d.width), o.turned ? def.h : def.w, o.turned ? def.w : def.h, lookOf(o.def), {
         filled: def.rackVolume > 0 ? shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume) : [],
         works: this.working.has(o.id),
@@ -693,24 +720,40 @@ export class Stage {
       const jolt = 0.035 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60);
       wall(ctx, w, hit.dx * jolt, hit.dy * jolt);
     }
-    // The rocks lie where whole tiles put them; between two tiles the ground is already on its way.
-    const driven = Math.floor(b.travel.gone / 1000);
-    const ahead = driven - this.ground;
-    const rocks: [number, number, number][] = [];
-    for (let y = Math.max(0, Math.floor(camera.y - halfH - 1)); y < Math.min(d.height, camera.y + halfH + 1); y++) {
-      for (let x = Math.max(0, Math.floor(camera.x - halfW - 2)); x < Math.min(d.width, camera.x + halfW + 2); x++) {
-        // The same rock keeps its shape while it passes.
-        if (d.rock[y * d.width + x] === 1) rocks.push([x + ahead, y, (x + driven) * 1009 + y]);
-      }
+    const rocks: number[] = [];
+    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.land[y * d.width + x] !== 0) rocks.push(y * d.width + x);
+    for (const tile of rocks) drawRockShadow(ctx, (tile % d.width) + ahead, Math.floor(tile / d.width));
+    const kinds = Object.keys(cfg.terrain);
+    for (const tile of rocks) {
+      const def = kinds[(d.land[tile] as number) - 1] as string;
+      const x = tile % d.width;
+      const y = Math.floor(tile / d.width);
+      // The same rock keeps its shape while it passes.
+      drawRock(ctx, x + ahead, y, (x + driven) * 1009 + y, lookOf(def), leftIn(board, tile) / (cfg.terrain[def]?.amount ?? 1));
+      if (!isMarked(board, tile)) continue;
+      // Marked for digging: a stake with a flag.
+      ctx.fillStyle = '#2a1c0c';
+      ctx.fillRect(x + ahead + 0.44, y + 0.16, 0.08, 0.68);
+      ctx.fillStyle = '#ffd23e';
+      polygon(ctx, [x + ahead + 0.5, y + 0.16, x + ahead + 0.92, y + 0.32, x + ahead + 0.5, y + 0.48]);
+      ctx.fill();
     }
-    for (const [x, y] of rocks) drawRockShadow(ctx, x, y);
-    for (const [x, y, seed] of rocks) drawRock(ctx, x, y, seed, lookOf(cfg.rocks.def));
+    // What hangs on the hull goes down with the anchors, and works the faster the more there is under it.
+    for (const o of b.objects) {
+      const { hullFoot, device } = objectDef(cfg, o);
+      const side = hullFoot > 0 && outward(board, o.tile);
+      if (!side || !device) continue;
+      const works = this.working.has(o.id);
+      this.strokes = (this.strokes + (works ? (this.passing * 0.45 * paceHere(board, device, o.makes) * this.homeShare) / device.perHour : 0)) % 1;
+      const at = hangsAt(board, o);
+      drawDerrick(ctx, at % d.width, Math.floor(at / d.width), side, anchorShare(board), this.strokes, lookOf(o.def));
+    }
 
     b.otters.forEach((o, i) => {
       const at = session.spot('otter', o.id);
       if (!at) return;
       const v = this.otterView(o.id);
-      const working = (o.job >= 0 || o.plot >= 0 || (o.device >= 0 && !o.haul)) && o.cost === 0;
+      const working = (o.job >= 0 || o.plot >= 0 || (o.device >= 0 && !o.haul) || o.dig !== null) && o.cost === 0;
       const bob = o.cost > 0 ? 0.035 * Math.sin(v.walked * 19) : working || o.swapping > 0 ? 0.03 * Math.sin(this.now * 17 + i) : 0;
       const lying = o.asleep || (o.down && o.bed >= 0);
       const bed = bedUnder(board, o);
@@ -727,6 +770,7 @@ export class Stage {
         kick: v.kick,
         hurt: v.hurt,
         scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string,
+        digs: o.dig !== null && o.cost === 0 && !o.down,
         load: o.carry ? { item: o.carry.item, share: (o.carry.amount * (cfg.items[o.carry.item]?.volume ?? 1)) / cfg.goods.carryVolume } : null,
       });
     });

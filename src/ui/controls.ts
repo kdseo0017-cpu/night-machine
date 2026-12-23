@@ -5,6 +5,8 @@
 import type { Board } from '../sim/battle/battle';
 import { commandable, maySend } from '../sim/battle/commands';
 import { FOUR, footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
+import { inDigReach, isMarked, patchOf } from '../sim/battle/outside';
+import { hungBefore } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
@@ -59,6 +61,8 @@ export class Controls {
   private readonly laid = new Set<number>();
   /** Where the stroke has got to, in tiles. */
   private drawn = { x: 0, y: 0 };
+  /** Digging is being marked from this tile on, or the marks taken off; null = it is not. */
+  marking: { from: number; on: boolean; box: boolean } | null = null;
   /** Does the open panel tell of the floor, whatever stands on it? */
   floor = false;
   /** The product whose number at the top was clicked, or ''. */
@@ -295,6 +299,46 @@ export class Controls {
     return !object || (object.w === 1 && object.h === 1);
   }
 
+  /**
+   * The button goes down on a rock or a vein: dragging marks what lies in the area, a click all that hangs together; on
+   * something marked it takes the marks off [director 2026-12-23]. False = nothing to mark here, the press means what it
+   * always does.
+   */
+  startMarking(board: Board): boolean {
+    const { phase } = board.b.travel;
+    if (this.tool.kind !== 'hand' || this.hover < 0 || board.d.land[this.hover] === 0 || (phase !== 'anchored' && phase !== 'lowering')) return false;
+    this.marking = { from: this.hover, on: !isMarked(board, this.hover), box: false };
+    return true;
+  }
+
+  /** The rocks and veins the marking under way takes in: with none under way, those a click here would. */
+  toMark(board: Board): number[] {
+    const { marking, hover } = this;
+    const { d } = board;
+    const from = marking?.from ?? hover;
+    if (from < 0) return [];
+    const on = marking?.on ?? !isMarked(board, from);
+    let tiles: number[] = [];
+    if (marking?.box) {
+      if (hover < 0) return [];
+      const [x0, x1] = [from % d.width, hover % d.width].sort((p, q) => p - q) as [number, number];
+      const [y0, y1] = [Math.floor(from / d.width), Math.floor(hover / d.width)].sort((p, q) => p - q) as [number, number];
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles.push(y * d.width + x);
+    } else tiles = patchOf(board, from);
+    return tiles.filter((t) => d.land[t] !== 0 && isMarked(board, t) !== on && (!on || inDigReach(board, t)));
+  }
+
+  /** The button is let go. What is selected or open stays so. */
+  endMarking(session: Session): void {
+    const { marking } = this;
+    if (!marking) return;
+    const tiles = this.toMark(session.board());
+    this.marking = null;
+    // With nothing to mark, the tile itself says why.
+    session.send({ type: 'dig.mark', tiles: tiles.length > 0 ? tiles : [marking.from], on: marking.on });
+    this.clicked();
+  }
+
   /** The button goes down: whatever is placed until it is let go is one stroke, and undone as one. */
   startStroke(x: number, y: number): void {
     this.stroke = false;
@@ -306,6 +350,7 @@ export class Controls {
   /** The button is let go. */
   endStroke(): void {
     this.placed = -1;
+    this.marking = null;
   }
 
   /**
@@ -482,7 +527,7 @@ function tellsOfRoom(board: Board, tile: number): boolean {
 /** Is there something on this tile, or planned there? */
 function occupied(board: Board, tile: number): boolean {
   const key = String(tile);
-  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOn(board, tile) !== undefined;
+  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOn(board, tile) !== undefined || hungBefore(board, tile) !== undefined;
 }
 
 function samePanel(board: Board, a: number, b: number): boolean {

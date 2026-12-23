@@ -359,8 +359,8 @@ on('showGuide', () => {
 });
 on('era', () => (hud.eraOpen = !hud.eraOpen));
 on('drive', () => {
-  const { phase } = session.board().b.travel;
-  session.send({ type: 'travel.set', moving: phase === 'anchored' || phase === 'lowering' });
+  const { phase, leaving } = session.board().b.travel;
+  session.send({ type: 'travel.set', moving: !leaving && (phase === 'anchored' || phase === 'lowering') });
 });
 on('fillUp', () => session.send({ type: 'fuel.fill', on: !session.board().b.fuel.ordered }));
 on('introLanguage', switchLanguage);
@@ -468,7 +468,7 @@ addEventListener('pointerup', () => (document.activeElement as HTMLElement | nul
 /** The space bar: `used` = the view was dragged while it was down. */
 let space = { held: false, used: false };
 /** `button` = the one that is down, `pan` = it can only move the view. */
-const press = { down: false, moved: false, button: 0, pan: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false, painting: false };
+const press = { down: false, moved: false, button: 0, pan: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false, painting: false, marking: false };
 
 function pixelRatio(): number {
   return canvas.width / Math.max(1, canvas.clientWidth);
@@ -497,13 +497,15 @@ canvas.addEventListener('pointerdown', (e) => {
   const free = !pan && controls.tool.kind === 'hand' && !session.playback && controls.lifts(session, at.x, at.y) && !controls.sends(board);
   const painting = !pan && controls.draws(board) && !session.playback;
   controls.startStroke(at.x, at.y);
+  const marking = !pan && !painting && !session.playback && controls.startMarking(board);
   if (painting) controls.use(session, at.x, at.y);
-  Object.assign(press, { painting, pan, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(board, controls.hover) : null });
+  Object.assign(press, { painting, marking, pan, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(board, controls.hover) : null });
 });
 canvas.addEventListener('pointermove', (e) => {
   mouse.over = true;
   if (press.down && !press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG) {
     press.moved = true;
+    if (controls.marking) controls.marking.box = true;
     if (space.held) space.used = true;
     if (press.lift) {
       controls.reset();
@@ -512,7 +514,7 @@ canvas.addEventListener('pointermove', (e) => {
     }
   }
   // With a tool in hand the left button leaves the view where it is.
-  if (press.down && press.moved && !press.dragging && !press.painting && (press.pan || controls.tool.kind === 'hand')) {
+  if (press.down && press.moved && !press.dragging && !press.painting && !press.marking && (press.pan || controls.tool.kind === 'hand')) {
     const k = pixelRatio() / stage.camera.scale;
     stage.camera.x -= (e.clientX - mouse.x) * k;
     stage.camera.y -= (e.clientY - mouse.y) * k;
@@ -533,7 +535,8 @@ canvas.addEventListener('pointerup', (e) => {
   }
   if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
   if (session.playback || press.pan || press.painting) return;
-  if (press.dragging) {
+  if (press.marking) controls.endMarking(session);
+  else if (press.dragging) {
     controls.use(session, at.x, at.y);
     controls.reset();
   } else if (!press.moved) controls.use(session, at.x, at.y);

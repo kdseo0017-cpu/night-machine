@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'drill' | 'furnace' | 'scoop' | 'table' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'scoop' | 'table' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -24,7 +24,7 @@ const LOOKS: Record<string, Look> = {
   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },
   heart: { shape: 'heart', face: '#7d868e', light: '#c3ccd3', dark: '#343b41', accent: '#ff8a1f' },
   bed: { shape: 'bed', face: '#7fb1c9', light: '#f4efe2', dark: '#8a623c', accent: '#5d93ad' },
-  drill: { shape: 'drill', face: '#e08a2c', light: '#ffc07a', dark: '#6e3d0f', accent: '#cfd8de' },
+  rig: { shape: 'derrick', face: '#e08a2c', light: '#ffc07a', dark: '#6e3d0f', accent: '#cfd8de' },
   smelter: { shape: 'furnace', face: '#8d5a4c', light: '#c99482', dark: '#43261f', accent: '#ff9a3a', glow: { color: [255, 130, 50], reach: 2.2, strength: 0.5 } },
   collector: { shape: 'scoop', face: '#6f9a8b', light: '#a9d1c3', dark: '#2f4a41', accent: '#d8c9a8' },
   materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c' },
@@ -33,6 +33,8 @@ const LOOKS: Record<string, Look> = {
   mushroom: { shape: 'crop', face: '#c9a2d8', light: '#f3ddfb', dark: '#6b4a78', accent: '#5a4633' },
   module: { shape: 'deck', face: '#6d7780', light: '#aab6bf', dark: '#343b41', accent: '#ff9a2e' },
   tallRock: { shape: 'rock', face: '#7f786d', light: '#a49c8e', dark: '#4b463f', accent: '#5f594f' },
+  oreVein: { shape: 'vein', face: '#6f5d50', light: '#94806f', dark: '#40342c', accent: '#e0793a' },
+  field: { shape: 'field', face: '#2a2b38', light: '#4a4c62', dark: '#1c1d27', accent: '#5d6080' },
   shard: { shape: 'shard', face: '#38332f', light: '#8d857b', dark: '#1d1a18', accent: '#ff5a4c' },
 };
 
@@ -88,7 +90,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
   { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'firingStep', 'gearRack'] },
   { id: 'living', things: ['bed', 'stove', 'mushroom', 'freezerRack'] },
-  { id: 'work', things: ['drill', 'smelter', 'collector', 'materialRack'] },
+  { id: 'work', things: ['smelter', 'collector', 'materialRack'] },
   { id: 'module', things: ['module'] },
 ];
 

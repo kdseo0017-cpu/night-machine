@@ -220,10 +220,10 @@ describe('what a panel says before the click', () => {
     }
   });
 
-  it('says why the last drill and an outer wall stay', () => {
+  it('says why the generator and an outer wall stay', () => {
     const { session, board, at } = game();
-    const drill = board.b.objects.find((o) => o.def === 'drill')!;
-    expect(panelHtml(session, board, drill.tile, true)).toContain(t('reason.lastOne'));
+    const heart = board.b.objects.find((o) => o.def === 'heart')!;
+    expect(panelHtml(session, board, heart.tile, true)).toContain(t('reason.notBuildable'));
     expect(panelHtml(session, board, at(3, 0), false)).toContain(t('reason.outerWall'));
   });
 

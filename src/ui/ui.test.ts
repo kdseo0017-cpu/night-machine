@@ -388,13 +388,10 @@ describe('the mouse', () => {
 
   it('the panel of a thing offers to move it and take it down; the next click is its new place', () => {
     const { session, controls, board, click, free, tile } = setup();
-    const drill = board.b.objects.find((x) => x.def === 'drill')!;
     const rack = board.b.objects.find((x) => x.def === 'materialRack')!;
     const heart = board.b.objects.find((x) => x.def === 'heart')!;
     const html = (at: number): string => panelHtml(session, board, at, controls.liftable(board, at) !== null);
     for (const what of ['data-move', 'demolish.order']) expect(html(rack.tile)).toContain(what);
-    // The machine keeps its last drill, which can still be moved.
-    expect([html(drill.tile).includes('data-move'), html(drill.tile).includes('demolish.order')]).toEqual([true, false]);
     for (const what of ['data-move', 'demolish.order']) expect(html(heart.tile)).not.toContain(what);
     controls.lift(board, rack.tile);
     expect(controls.tool).toMatchObject({ kind: 'carry', from: rack.id });

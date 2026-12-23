@@ -3,7 +3,7 @@ import { battleConfig, type GameConfig, type Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
-import { fuelNobody, fuelRate, full, hasFuel, homeLine, homePower, readFuel } from '../sim/battle/devices';
+import { fuelNobody, fuelRate, full, hasFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
 import { amountOf, total } from '../sim/battle/goods';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
@@ -376,13 +376,14 @@ export class Hud {
     // Driving, and the generator's store.
     const drive = byId<HTMLButtonElement>('drive');
     const { phase, left } = b.travel;
+    const called = b.travel.leaving;
     const sky = session.sky;
     const plan = fuelPlan(board, sky);
-    const leaving = phase === 'moving' || phase === 'folding';
+    const leaving = called || phase === 'moving' || phase === 'folding';
     show(drive, !watching && !over);
     put(byId('driveName'), t(leaving ? 'drive.anchor' : 'drive.go'));
     const wait = Math.ceil(left / board.config.tickRate);
-    put(byId('driveHint'), t(`drive.${phase}`, { n: wait, fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds }));
+    put(byId('driveHint'), t(called ? 'drive.leaving' : `drive.${phase}`, { n: wait, fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds }));
     flag(drive, 'urgent', !leaving && !(b.raid && b.leverDown) && (plan.advice === 'leave' || sky.dark));
     flag(drive, 'moving', leaving);
     flag(drive, 'locked', b.raid !== null && b.leverDown && !leaving);
@@ -501,19 +502,22 @@ export class Hud {
   /** What is missing for the dark era, and when it will be there at the present rate. */
   private eraWindow(session: Session, board: Board, { have, need, needFor }: FuelPlan): string {
     const { b, cfg } = board;
-    const { fuel, time, era, objects } = cfg;
+    const { fuel, time, era } = cfg;
     const perHour = fuelRate(board);
     // Whole pieces, as the bar counts them. The tiny slack takes back what dividing by the hour may have lost.
     const aboard = Math.floor(have * perHour + 1e-6);
     const needed = Math.ceil(need * perHour - 1e-6);
     const pieces = Math.max(0, needed - aboard);
     const gap = foodGap(board, session.sky);
-    const digging = b.objects.filter((o) => objects[o.def]?.device?.crewed && o.makes === fuel.item);
-    const aDay = digging.reduce((sum, o) => sum + (objects[o.def]?.device?.perHour ?? 0) * (objects[o.def]?.device?.pace[fuel.item] ?? 1), 0) * (time.workTo - time.workFrom) * homePower(board).share;
+    const pumping = b.objects.filter((o) => o.on && o.makes === fuel.item);
+    const aDay = pumping.reduce((sum, o) => {
+      const { device } = objectDef(cfg, o);
+      return sum + (device ? paceHere(board, device, o.makes) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
+    }, 0) * homePower(board).share;
     const rows: [string, string, boolean][] = [
       [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
-      [t('eraBox.when'), pieces === 0 ? '–' : aDay > 0 && !session.sky.dark ? t('eraBox.inDays', { n: Math.max(0.1, pieces / aDay).toFixed(1) }) : t('eraBox.notDigging'), pieces > 0 && (aDay <= 0 || (pieces / aDay) * time.hoursPerDay * session.hourTicks > session.sky.toDark)],
+      [t('eraBox.when'), pieces === 0 ? '–' : aDay > 0 && !session.sky.dark ? t('eraBox.inDays', { n: Math.max(0.1, pieces / aDay).toFixed(1) }) : t('eraBox.notPumping'), pieces > 0 && (aDay <= 0 || (pieces / aDay) * time.hoursPerDay * session.hourTicks > session.sky.toDark)],
       [t('eraBox.food'), t('eraBox.days', { have: foodDays(board).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],
       [t('eraBox.walls'), String(brokenWalls(board)), brokenWalls(board) > 0],
     ];
@@ -536,7 +540,7 @@ export class Hud {
     // A base that is already built starts with what is left to do.
     const built = session.start === 'lastDay';
     const all: [string, boolean][] = [
-      ['guide.ore', later((b.dug.ore ?? 0) > 0 || b.objects.some((o) => o.makes === 'ore'))],
+      ['guide.ore', later((b.dug.ore ?? 0) > 0 || Object.keys(b.land.marked).length > 0)],
       ['guide.smelter', later(count('smelter') > 0)],
       ['guide.turret', later(Object.keys(map.mount).length >= start.turrets.length + 2)],
       ['guide.food', later(Object.keys(b.crops).length > start.crops.length)],
@@ -627,7 +631,7 @@ export class Hud {
         const crop = cfg.day.crops[id];
         if (crop) return t('about.crop', { item: t(`item.${crop.item}`), hours: crop.hours, n: crop.yield });
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { n: device?.perHour ?? cfg.objects[id]?.rackVolume ?? 0, draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0, fast: (device?.perHour ?? 0) * Math.max(1, ...Object.values(device?.pace ?? {})) });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume ?? 0), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         return this.poor(board, priceOf(board, id)) ? `${text} ${t('about.poor')}` : text;
       }
     }

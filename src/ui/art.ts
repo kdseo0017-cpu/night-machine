@@ -181,8 +181,28 @@ export function drawRockShadow(ctx: Ctx, x: number, y: number): void {
   ctx.fill();
 }
 
-/** One tile of tall rock: broken, angular, matte. It fills its tile, since the whole tile blocks. */
-export function drawRock(ctx: Ctx, x: number, y: number, seed: number, look: Look): void {
+/** One tile of a shale field: flat dark ground in thin plates. `seed` belongs to the tile of ground. */
+export function drawField(ctx: Ctx, x: number, y: number, seed: number, look: Look): void {
+  const rand = scatter(seed);
+  ctx.fillStyle = look.face;
+  ctx.fillRect(x - 0.01, y - 0.01, 1.02, 1.02);
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = [look.dark, look.light, look.accent][i] as string;
+    ctx.fillRect(x + rand() * 0.55, y + 0.1 + 0.3 * i + rand() * 0.15, 0.25 + rand() * 0.35, i === 2 ? 0.03 : 0.07);
+  }
+}
+
+/** One tile of tall rock or of a vein: broken, angular, matte. It fills its tile, since the whole tile blocks. `left` = the share not dug yet. */
+export function drawRock(ctx: Ctx, x: number, y: number, seed: number, look: Look, left = 1): void {
+  if (left < 1) {
+    // What has been dug at lies lower and in its own rubble.
+    ctx.save();
+    ctx.translate(x + 0.5, y + 0.5);
+    ctx.scale(0.62 + 0.38 * left, 0.62 + 0.38 * left);
+    drawRock(ctx, -0.5, -0.5, seed, look);
+    ctx.restore();
+    return;
+  }
   const rand = scatter(seed);
   const rim: number[] = [];
   for (const [cx, cy] of [[0, 0], [0.5, -0.03], [1, 0], [1.03, 0.5], [1, 1], [0.5, 1.03], [0, 1], [-0.03, 0.5]] as const) {
@@ -201,6 +221,67 @@ export function drawRock(ctx: Ctx, x: number, y: number, seed: number, look: Loo
   ctx.lineWidth = 0.025;
   polygon(ctx, rim);
   ctx.stroke();
+  if (look.shape !== 'vein') return;
+  // The ore shows in thick bright streaks.
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const sx = x + 0.16 + rand() * 0.3;
+    const sy = y + 0.2 + 0.28 * i + rand() * 0.1;
+    ctx.strokeStyle = look.accent;
+    ctx.lineWidth = 0.1;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + 0.2, sy + (rand() - 0.5) * 0.2);
+    ctx.lineTo(sx + 0.42, sy + (rand() - 0.5) * 0.24);
+    ctx.stroke();
+  }
+}
+
+/**
+ * The derrick on the hull, seen from above, before its tile of wall. `out` = the way out from the hull, `down` 0-1 = how
+ * far it is let down, `turn` = how far its beam has gone, in strokes.
+ */
+export function drawDerrick(ctx: Ctx, x: number, y: number, out: readonly [number, number], down: number, turn: number, look: Look): void {
+  ctx.save();
+  ctx.translate(x + 0.5 - out[0] * 0.5, y + 0.5 - out[1] * 0.5);
+  ctx.rotate(Math.atan2(out[1], out[0]));
+  // From here on the hull lies to the left and the ground to the right. Lifted, it is folded against the wall.
+  const far = 0.35 + 1.05 * down;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(0.06, -0.42, far + 0.1, 1);
+  if (down > 0.05) {
+    ctx.fillStyle = '#14141a';
+    disc(ctx, far - 0.2, 0, 0.3 * down);
+    ctx.fill();
+  }
+  ctx.strokeStyle = look.dark;
+  ctx.lineWidth = 0.13;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const side of [-1, 1]) {
+    ctx.moveTo(0, side * 0.46);
+    ctx.lineTo(far, side * 0.34);
+  }
+  ctx.moveTo(far, -0.34);
+  ctx.lineTo(far, 0.34);
+  ctx.stroke();
+  ctx.strokeStyle = look.face;
+  ctx.lineWidth = 0.07;
+  ctx.stroke();
+  // The beam goes out and in over the hole.
+  const beat = 0.5 - 0.5 * Math.cos(turn * TAU);
+  const head = 0.2 + (far - 0.35) * (0.55 + 0.45 * beat);
+  ctx.fillStyle = look.dark;
+  ctx.fillRect(0, -0.11, head, 0.22);
+  ctx.fillStyle = look.light;
+  ctx.fillRect(0, -0.07, head, 0.14);
+  ctx.fillStyle = look.accent;
+  disc(ctx, head, 0, 0.16 + 0.04 * beat);
+  ctx.fill();
+  ctx.fillStyle = look.dark;
+  disc(ctx, head, 0, 0.07);
+  ctx.fill();
+  ctx.restore();
 }
 
 // ---- the base
@@ -473,7 +554,6 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
       else ctx.fillRect(x + 0.7, y + 0.14, 0.14, 0.72);
       return;
     }
-    case 'drill':
     case 'furnace':
     case 'scoop':
     case 'stove': {
@@ -494,35 +574,11 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
 function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, pose: ObjectPose): void {
   const p = 0.05;
   const time = pose.now ?? 0;
-  const shake = pose.works && look.shape === 'drill' ? 0.012 * Math.sin(time * 61) : 0;
   shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
-  block(ctx, x + p + shake, y + p, w - 2 * p, h - 2 * p, look.face, look.light, look.dark, 0.09);
+  block(ctx, x + p, y + p, w - 2 * p, h - 2 * p, look.face, look.light, look.dark, 0.09);
   const cx = x + 0.5;
   const cy = y + 0.5;
-  if (look.shape === 'drill') {
-    // The shaft in its collar: three blades that turn while it digs. On a single tile it leaves room for the tray.
-    const size = w > 1 || h > 1 ? 1 : 0.78;
-    ctx.save();
-    ctx.translate(cx, size < 1 ? y + 0.36 : cy);
-    ctx.scale(size, size);
-    ctx.fillStyle = '#1b1510';
-    disc(ctx, 0, 0, 0.36);
-    ctx.fill();
-    ctx.rotate(pose.works ? time * 9 : 0.4);
-    for (let i = 0; i < 3; i++) {
-      ctx.rotate(TAU / 3);
-      ctx.fillStyle = look.accent;
-      polygon(ctx, [0, -0.07, 0.31, -0.13, 0.33, 0.03, 0, 0.09]);
-      ctx.fill();
-      ctx.fillStyle = '#7d8890';
-      polygon(ctx, [0.05, 0.05, 0.33, 0.03, 0.28, 0.13]);
-      ctx.fill();
-    }
-    ctx.fillStyle = look.dark;
-    disc(ctx, 0, 0, 0.1);
-    ctx.fill();
-    ctx.restore();
-  } else if (look.shape === 'furnace') {
+  if (look.shape === 'furnace') {
     ctx.fillStyle = look.dark;
     round(ctx, x + 0.2, y + 0.18, 0.6, 0.52, 0.16);
     ctx.fill();
@@ -704,6 +760,8 @@ export interface OtterPose {
   /** 0-1: just hurt. */
   hurt: number;
   scarf: string;
+  /** Is it digging? Only then is its hand drill seen. */
+  digs: boolean;
   /** What it carries, and how much of a full load that is, 0-1. */
   load: { item: string; share: number } | null;
 }
@@ -743,6 +801,14 @@ export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void
     ctx.fillRect(0.02 - pose.kick * 0.1, 0.1, 0.5, 0.075);
     ctx.fillStyle = '#6d7880';
     ctx.fillRect(0.02 - pose.kick * 0.1, 0.1, 0.22, 0.03);
+  }
+  if (pose.digs) {
+    // The hand drill, held out before it.
+    ctx.fillStyle = '#e08a2c';
+    ctx.fillRect(0.18 + pose.bob, -0.06, 0.24, 0.12);
+    ctx.fillStyle = '#cfd8de';
+    polygon(ctx, [0.42 + pose.bob, -0.07, 0.7 + pose.bob, 0, 0.42 + pose.bob, 0.07]);
+    ctx.fill();
   }
   ctx.fillStyle = pose.scarf;
   ctx.beginPath();

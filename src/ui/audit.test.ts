@@ -88,7 +88,7 @@ describe('an otter behind locked doors', () => {
     // Outside the corner stands one of each.
     place('bed', 1, 1);
     place('materialRack', 3, 1);
-    place('drill', 1, 4);
+    place('smelter', 1, 4);
     b.stock[String(at(3, 1))] = { preservedMeal: 5 };
     inside.forEach(({ def }, i) => {
       place(def, 7, 6 + i);
@@ -100,7 +100,7 @@ describe('an otter behind locked doors', () => {
     session.sim.dropDerived(session.world);
     send({ type: 'door.lock', tile: at(5, 6), locked: true });
     const [o] = b.otters as [Otter];
-    for (const c of COLUMNS) o.marks[c] = c === 'mining' ? 'normal' : 'never';
+    for (const c of COLUMNS) o.marks[c] = c === 'crafting' ? 'normal' : 'never';
     Object.assign(o, { x: at(6, 6) % d.width, y: Math.floor(at(6, 6) / d.width), toX: at(6, 6) % d.width, toY: Math.floor(at(6, 6) / d.width), asleep: false, bed: -1, order: -1, post: -1 });
     return { g, chip: () => new Notes().chips(session, session.board()).find((c) => c.id === `locked.${o.id}`)?.text };
   };
@@ -116,7 +116,7 @@ describe('an otter behind locked doors', () => {
     // Without any work it may do anywhere, nothing keeps it from its work.
     for (const c of COLUMNS) all.g.b.otters[0]!.marks[c] = 'never';
     expect(all.chip()).toBeUndefined();
-    all.g.b.otters[0]!.marks.mining = 'normal';
+    all.g.b.otters[0]!.marks.crafting = 'normal';
     expect(all.chip()).toBeDefined();
     all.g.map.base[String(all.g.at(5, 6))]!.door!.locked = false;
     expect(all.chip()).toBeUndefined();

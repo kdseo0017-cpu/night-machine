@@ -3,6 +3,8 @@ import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { coverage, jobTiles } from '../sim/battle/placement';
+import { hangsAt } from '../sim/battle/rig';
+import { rackAt, rackGroup } from '../sim/battle/goods';
 import type { Job } from '../sim/battle/types';
 import { disc, drawCrop, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
 import type { Controls } from './controls';
@@ -92,6 +94,20 @@ export class Overlay {
       ctx.globalAlpha = 1;
     }
 
+    // What a press on a rock or a vein would mark, or the area that is being drawn over them.
+    if (controls.marking || (controls.tool.kind === 'hand' && b.travel.phase === 'anchored' && !session.playback)) {
+      const { marking } = controls;
+      ctx.strokeStyle = '#ffd23e';
+      ctx.lineWidth = 2 * px;
+      if (marking?.box && controls.hover >= 0) {
+        const xs = [marking.from % d.width, controls.hover % d.width];
+        const ys = [Math.floor(marking.from / d.width), Math.floor(controls.hover / d.width)];
+        ctx.strokeRect(Math.min(...xs), Math.min(...ys), Math.abs((xs[0] ?? 0) - (xs[1] ?? 0)) + 1, Math.abs((ys[0] ?? 0) - (ys[1] ?? 0)) + 1);
+      }
+      ctx.fillStyle = marking && !marking.on ? 'rgba(255,255,255,0.22)' : 'rgba(255,210,62,0.3)';
+      for (const t of controls.toMark(board)) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
+    }
+
     this.otterSigns(ctx, session, board, controls, px);
     this.arrowBelowText = false;
     if (b.raid) this.arrow(ctx, stage, session, board, beat, textBottom);
@@ -108,6 +124,24 @@ export class Overlay {
       for (const t of room.tiles) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
       return;
     }
+    // Racks that touch are opened as one.
+    if (o && rackAt(board, tile)) {
+      const block = new Set(rackGroup(board, tile).map((x) => x.tile));
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2 * px;
+      ctx.beginPath();
+      for (const t of block) {
+        const x = t % width;
+        const y = Math.floor(t / width);
+        for (const [by, x0, y0, x1, y1] of [[-1, 0, 0, 0, 1], [1, 1, 0, 1, 1], [-width, 0, 0, 1, 0], [width, 0, 1, 1, 1]] as const) {
+          if (block.has(t + by)) continue;
+          ctx.moveTo(x + x0, y + y0);
+          ctx.lineTo(x + x1, y + y1);
+        }
+      }
+      ctx.stroke();
+      return;
+    }
     const tiles = o ? footprint(objectDef(board.cfg, o), o.tile, o.turned, width) : [tile];
     const xs = tiles.map((t) => t % width);
     const ys = tiles.map((t) => Math.floor(t / width));
@@ -122,8 +156,9 @@ export class Overlay {
       if (!objectDef(board.cfg, o).device) continue;
       const status = deviceStatus(board, o);
       const color = status === 'working' ? GOOD : NEEDS.has(status) ? '#ffd23e' : '#77848e';
-      const x = (o.tile % board.d.width) + 0.14;
-      const y = Math.floor(o.tile / board.d.width) + 0.14;
+      const at = objectDef(board.cfg, o).hullFoot > 0 ? hangsAt(board, o) : o.tile;
+      const x = (at % board.d.width) + 0.14;
+      const y = Math.floor(at / board.d.width) + 0.14;
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
       disc(ctx, x, y, 0.11 + px);
       ctx.fill();
