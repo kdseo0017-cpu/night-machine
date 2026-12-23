@@ -698,6 +698,7 @@ await page.keyboard.press('Escape');
 
 // The second module: preview, plan, deck.
 await debug({ type: 'debug.goods', item: 'steel', amount: 60 });
+for (let i = 0; i < 4; i++) await debug({ type: 'debug.goods', item: 'stone', amount: 75 });
 await tool('module');
 const beside = await at(12, 4);
 await page.mouse.move(beside.x, beside.y, { steps: 5 });
@@ -711,7 +712,8 @@ if (!(await page.locator('#tip .bad').count())) {
   await wait(200);
   expect((await battle()).jobs.some((j) => j.layer === 'deck'), 'the module is planned');
   await page.keyboard.press('Escape');
-  const joined = await playOn('the module is joined', (x) => x.state.battle.joined.length === 1, 90);
+  const joined = await playOn('the module is joined', (x) => x.state.battle.joined.length === 1, 180);
+  expect(joined.state.battle.joined[0].closed, 'it comes with its walls');
   expect(joined.state.battle.joined[0].x === old.x + old.size, 'it stands where the mouse was');
   await wait(500);
   expect((await text('#chips')).includes('모듈'), 'a note tells about it');

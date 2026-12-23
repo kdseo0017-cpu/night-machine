@@ -245,7 +245,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 The old game had nothing like it; only the rules for plans and carrying apply.
 
 1. `[decided]` 60 steel, 9 × 9, at least one tile of edge in common, no overlap, never taken off again, two modules at tier 1; built only while the machine is anchored.
-2. `[trial, 2026-12-23]` **It comes with its outer walls.** On top of the 60 steel it costs the price of a wall for every tile of it that nothing joins: 25 tiles, 250 stone, along a full side; a few more when it is pushed along the side. The work is the 60 s of rule 2a and the walls' own time *[for testing]*.
+2. `[trial, 2026-12-23]` **It comes with its outer walls.** On top of the 60 steel it costs the price of a wall for every tile of it that nothing joins: 25 tiles, 250 stone, along a full side; a few more when it is pushed along the side. The work is the 60 s of rule 2a and half of the walls' own time *[for testing]*.
 2a. `[gap]` It is a plan like any other (section 8). Goods are brought to the inner tile nearest the joint, and from there it is built. **60 s** of work at speed 1.0 *[for testing]*.
 3. `[gap]` Refused in this order: generator tier → the machine is not anchored → no common edge → overlap → rock.
 4. `[gap]` **Rock:** no rock may stand on the 81 tiles or within 3 tiles around them. The screen says "a rock is in the way, drive on a little".

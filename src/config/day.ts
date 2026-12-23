@@ -310,7 +310,7 @@ export const dayNumbers: DayConfig = {
   stroll: 0.8,
   racks: { least: 25, waitSeconds: 1.5, sameSeconds: 6 },
   care: { bedSeconds: 8, floorSeconds: 32 },
-  // Price and number [director]; it comes with its outer walls [trial, director 2026-12-23]; wallShare and noticeTiles [Claude, for testing].
-  module: { cost: { steel: 60 }, wall: 'wall', buildSeconds: 60, wallShare: 1, most: 2, noticeTiles: 2 },
+  // Price and number [director]; it comes with its outer walls [trial, director 2026-12-23]; wallShare (1 at first: joined on day 6 by the bots, with a half on day 5 as meant) and noticeTiles [Claude, for testing].
+  module: { cost: { steel: 60 }, wall: 'wall', buildSeconds: 60, wallShare: 0.5, most: 2, noticeTiles: 2 },
   flutter: { againSeconds: 1, seconds: 10, most: 3, starts: 20, turns: 4, switches: 4, upHours: 80 },
 };

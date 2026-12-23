@@ -150,7 +150,7 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 #work button.two .sign { font-size: 17px; line-height: 22px; }
 #work button.two em { line-height: 14px; text-align: center; white-space: nowrap; }
 #work button.two em span { display: block; }
-#work button[data-id='repairAll'] { width: 92px; }
+#work button[data-id='repairAll'], #work button[data-id='module'] { width: 92px; }
 #work button.poor em { color: var(--red); }
 #work button.poor { opacity: 0.6; }
 #work .split { width: 1px; background: var(--line); margin: 4px 3px; }
