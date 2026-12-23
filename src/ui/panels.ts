@@ -43,6 +43,12 @@ export function needMark(o: Otter): NeedMark | null {
   return hunger >= rest ? { need: 'hunger', strength: hunger } : { need: 'rest', strength: rest };
 }
 
+/** How much of an item the top of the screen counts. Fuel: what can still go into the generator; what is in it or in a tray is told there. */
+export function aboard({ b, cfg }: Board, item: string): number {
+  const held = item === cfg.fuel.item ? b.objects.reduce((sum, o) => sum + amountOf(o.holds, item), 0) : 0;
+  return total(b, item) - held;
+}
+
 /** The face on its body, the first that fits (docs/design/raids-screen.md, 2.4.2). Sleepy is what its mood calls so (docs/design/otters-day.md, 13.6). */
 export function faceOf({ cfg: { day } }: Board, o: Otter): 'warning' | 'tired' | 'happy' | 'calm' {
   const lowest = day.mood.steps[1]?.from ?? 0;

@@ -523,6 +523,8 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   if (!press.down) return;
   press.down = false;
+  // After the click itself is done with.
+  queueMicrotask(() => controls.endStroke());
   const at = point(e);
   // Two buttons at once end here with the one let go last: that is no click, and nothing is put down.
   if (e.button !== press.button) {
@@ -538,6 +540,7 @@ canvas.addEventListener('pointerup', (e) => {
 });
 canvas.addEventListener('pointercancel', () => {
   press.down = false;
+  controls.endStroke();
   if (press.dragging) controls.reset();
 });
 canvas.addEventListener('pointerleave', () => {

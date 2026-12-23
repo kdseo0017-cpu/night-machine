@@ -17,7 +17,7 @@ import { diaryHtml, killsOf } from './diary';
 import { lang, t } from './i18n';
 import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
-import { foodClass, moodColor, moodStep, productHtml, tableHtml } from './panels';
+import { aboard, foodClass, moodColor, moodStep, productHtml, tableHtml } from './panels';
 import type { Session } from './session';
 import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, reasonValues, otterHtml, panelHtml, spanText, tileHtml } from './words';
@@ -424,7 +424,7 @@ export class Hud {
     const left = foodDays(board);
     put(byId('foodDays'), t('food.short', { n: Math.floor(left) }));
     byId('foodDays').className = foodClass(board);
-    for (const e of document.querySelectorAll<HTMLElement>('#bar [data-item]')) put(e, String(total(b, e.dataset.item ?? '')));
+    for (const e of document.querySelectorAll<HTMLElement>('#bar [data-item]')) put(e, String(aboard(board, e.dataset.item ?? '')));
     put(byId('signal'), String(Math.round(b.signal)));
 
     const { output } = cfg.power;

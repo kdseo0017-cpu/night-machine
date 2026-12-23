@@ -49,7 +49,6 @@ export function sender(command: GameCommand, text: string, on = false, { ask = '
 /** A button to the table of work, for whatever waits because nobody may do it. */
 export const toTable = (): string => `<button class="toTable" data-table="1">${escape(t('table.show'))}</button>`;
 
-/** A bar with its number. `unit` = the number stands alone with this sign, for a share of a whole. */
 /**
  * The power bar beside a turret in hand: hatched what standing by takes, one block for each basic turret that could fire
  * at once, and the block that this turret costs, broken in two. Shapes only, no words (docs/DECISIONS.md, 2026-12-23, addendum 12).
@@ -61,6 +60,7 @@ export function gaugeHtml({ output, standby, block, blocks, breaks }: PowerGauge
   return `<div class="gauge"><i class="taken" style="width:${share(taken)}"></i>${`<i class="block" style="width:${share(block)}"></i>`.repeat(blocks)}${breaks ? `<i class="broken" style="width:${share(Math.min(block, rest))}"></i>` : ''}</div>`;
 }
 
+/** A bar with its number. `unit` = the number stands alone with this sign, for a share of a whole. */
 export function meter(name: string, is: number, most: number, color: string, unit = ''): string {
   return `<div class="meter"><span>${escape(name)}</span><em>${unit === '' ? `${is} / ${most}` : `${is}${unit}`}</em><div><u style="width:${Math.min(100, Math.round((100 * is) / Math.max(1, most)))}%;background:${color}"></u></div></div>`;
 }

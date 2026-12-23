@@ -2,12 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
 import { atHand } from '../sim/battle/goods';
+import { turretDraw } from '../sim/battle/power';
 import { placeBuilding } from '../sim/map/edit';
 import type { Otter } from '../sim/battle/types';
+import { Controls } from './controls';
 import { setLang, t } from './i18n';
 import { DIMMEST } from './lamps';
 import { Notes } from './notes';
-import { faceOf } from './panels';
+import { aboard, faceOf } from './panels';
 import { Session } from './session';
 import { doing } from './words';
 
@@ -46,28 +48,26 @@ describe('losing', () => {
 });
 
 describe('the fuel for the dark', () => {
-  /** The alarm about it, with so many hours aboard and so many to go until the dark. */
-  const chipAt = (notes: Notes, g: ReturnType<typeof game>, hours: number, left: number): string | undefined => {
-    const { b, session } = g;
-    b.startTick = Math.round((B.era.lightDays * 24 - left) * session.hourTicks) - session.world.clock.colonyTick;
-    for (const goods of Object.values(b.stock)) delete goods[B.fuel.item];
-    for (const o of b.objects) delete o.holds[B.fuel.item];
-    b.objects.find((o) => B.objects[o.def]?.fuelStore)!.holds[B.fuel.item] = Math.round(hours * B.fuel.perHour);
-    return notes.chips(session, session.board()).find((c) => c.id === 'fuel')?.text;
-  };
-
-  it('is told in red within a day of the dark, anchored too, until there is clearly more', () => {
-    const g = game();
+  it('is red at the top within a day of the dark, anchored too, until there is clearly more, and no alarm repeats it', () => {
+    const { b, session } = game();
     const notes = new Notes();
     const need = B.era.darkDays * 24;
-    expect(chipAt(notes, g, need - 10, 30)).toBeUndefined();
-    expect(chipAt(notes, g, need - 1, 20)).toBe(t('chip.fuel'));
-    expect(chipAt(notes, g, need + B.era.shortAgainHours - 1, 20)).toBe(t('chip.fuelNearly'));
-    expect(chipAt(notes, g, need + B.era.shortAgainHours, 20)).toBeUndefined();
-    expect(chipAt(notes, g, need + 1, 20)).toBeUndefined();
-    g.b.travel.phase = 'moving';
-    expect(chipAt(notes, g, need - 1, 20)).toBe(t('chip.fuel'));
-    expect(notes.chips(g.session, g.session.board()).find((c) => c.id === 'fuel')).toMatchObject({ colour: 'red', closable: false });
+    /** Is it short, with so many hours aboard and so many to go until the dark? */
+    const short = (hours: number, left: number): boolean => {
+      b.startTick = Math.round((B.era.lightDays * 24 - left) * session.hourTicks) - session.world.clock.colonyTick;
+      for (const goods of Object.values(b.stock)) delete goods[B.fuel.item];
+      for (const o of b.objects) delete o.holds[B.fuel.item];
+      b.objects.find((o) => B.objects[o.def]?.fuelStore)!.holds[B.fuel.item] = Math.round(hours * B.fuel.perHour);
+      expect(notes.chips(session, session.board()).some((c) => c.id === 'fuel')).toBe(false);
+      return notes.fuelShort(session, session.board());
+    };
+    expect(short(need - 10, 30)).toBe(false);
+    expect(short(need - 1, 20)).toBe(true);
+    expect(short(need + B.era.shortAgainHours - 1, 20)).toBe(true);
+    expect(short(need + B.era.shortAgainHours, 20)).toBe(false);
+    expect(short(need + 1, 20)).toBe(false);
+    b.travel.phase = 'moving';
+    expect(short(need - 1, 20)).toBe(true);
   });
 });
 
@@ -187,5 +187,50 @@ describe('how an otter looks', () => {
   it('room lights sink to the floor the director chose', () => {
     expect(DIMMEST).toBeGreaterThanOrEqual(0.35);
     expect(DIMMEST).toBeLessThanOrEqual(0.4);
+  });
+});
+
+describe('the power bar while a turret is in hand', () => {
+  const [wall, next] = [[2, 0], [3, 0]] as const;
+  const holding = () => {
+    const { b, session } = game();
+    const controls = new Controls(() => undefined, () => undefined);
+    controls.tool = { kind: 'build', def: B.power.block, turned: false };
+    const over = ([x, y]: readonly [number, number]) => {
+      controls.hover = (b.deck.y + y) * session.world.state.map.width + b.deck.x + x;
+      return controls.gauge(session);
+    };
+    return { b, session, controls, over };
+  };
+
+  it('is gone on the place where a turret was just put, and back on the next place that can take one', () => {
+    const { session, controls, over } = holding();
+    const before = over(wall)!;
+    expect(before).not.toBeNull();
+    controls.startStroke(0, 0);
+    controls.use(session, 0, 0);
+    session.frame(1 / 30);
+    // The button is still down: the same reading, now of the one just placed.
+    expect(over(wall)).toEqual(before);
+    controls.endStroke();
+    expect(over(wall)).toBeNull();
+    expect(over(next)!.standby).toBe(before.standby + turretDraw(session.sim.config, B.power.block).standby);
+  });
+
+  it('is not shown where no turret can stand', () => {
+    expect(holding().over([4, 4])).toBeNull();
+  });
+});
+
+describe('the shale at the top', () => {
+  it('counts what can still be put into the generator, not what is in it', () => {
+    const { b, session } = game();
+    for (const goods of Object.values(b.stock)) delete goods[B.fuel.item];
+    const heart = b.objects.find((o) => B.objects[o.def]?.fuelStore)!;
+    heart.holds[B.fuel.item] = 100;
+    expect(aboard(session.board(), B.fuel.item)).toBe(0);
+    const tile = Object.keys(b.stock)[0]!;
+    b.stock[tile]![B.fuel.item] = 7;
+    expect(aboard(session.board(), B.fuel.item)).toBe(7);
   });
 });

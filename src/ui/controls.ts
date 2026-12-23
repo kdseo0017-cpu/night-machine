@@ -46,6 +46,8 @@ export class Controls {
   inspected = -1;
   /** Has something been placed since the button went down? */
   private stroke = false;
+  /** Where the stroke under way has put something last, or -1. */
+  private placed = -1;
   /** Where the stroke has got to, in tiles. */
   private drawn = { x: 0, y: 0 };
   /** Was the panel opened on bare floor? */
@@ -206,11 +208,19 @@ export class Controls {
     return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
   }
 
-  /** The power bar for the turret in hand, while it is held over a place. */
+  /**
+   * The power bar for the turret in hand, while it is held over a place that can take it. As long as the button that
+   * placed one is down the bar speaks of that one; then it is gone until the next place, so that no turret seems to
+   * cost what the next one would.
+   */
   gauge(session: Session): PowerGauge | null {
-    const { tool, hover } = this;
+    const { tool, placed } = this;
     const { config } = session.sim;
-    return hover >= 0 && tool.kind === 'build' && config.battle.weapons[tool.def] ? powerGauge(session.world.state, config, tool.def) : null;
+    if (tool.kind !== 'build' || !config.battle.weapons[tool.def]) return null;
+    const board = session.board();
+    if (placed >= 0) return powerGauge(session.world.state, config, tool.def, planOn(board, placed) !== undefined);
+    const preview = this.preview(board);
+    return preview && !preview.problem ? powerGauge(session.world.state, config, tool.def) : null;
   }
 
   /** The place for a module nearest to the mouse that touches the machine: its top-left tile. */
@@ -237,7 +247,13 @@ export class Controls {
   /** The button goes down: whatever is placed until it is let go is one stroke, and undone as one. */
   startStroke(x: number, y: number): void {
     this.stroke = false;
+    this.placed = -1;
     this.drawn = { x, y };
+  }
+
+  /** The button is let go. */
+  endStroke(): void {
+    this.placed = -1;
   }
 
   /**
@@ -259,6 +275,7 @@ export class Controls {
       if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [this.hover], def: tool.def, more: this.stroke });
       else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: this.hover, turned: tool.turned, more: this.stroke });
       this.stroke = true;
+      this.placed = this.hover;
     }
     this.hover = hover;
   }
@@ -279,6 +296,7 @@ export class Controls {
         if (p.problem) return this.refuse(p.problem);
         // It stays in hand for the next one; plans may wait for their goods.
         this.stroke = true;
+        this.placed = hover;
         send({ type: 'build.place', def: tool.def, tile: hover, turned: tool.turned });
         return;
       }

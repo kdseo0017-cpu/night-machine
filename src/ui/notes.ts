@@ -4,7 +4,7 @@ import type { Board } from '../sim/battle/battle';
 import { hourTicks } from '../sim/battle/calendar';
 import { FOUR, footprint, objectDef } from '../sim/battle/derive';
 import { deviceStatus, hasFuel, homeLine, homePower, readFuel } from '../sim/battle/devices';
-import { fuelFallsShort, fuelPlan } from '../sim/battle/era';
+import { fuelFallsShort } from '../sim/battle/era';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
@@ -194,10 +194,6 @@ export class Notes {
     if (!b.raid && b.leverDown) {
       const worn = b.otters.filter((o) => !o.down && (o.hunger < cfg.day.hunger.low || o.rest === 0)).map((o) => t(o.name));
       add('lever', warm.length > 0 ? 'red' : 'yellow', worn.length > 0 ? t('chip.leverWorn', { names: worn.join(', ') }) : t('chip.lever'), { tile: heart, act: 'raise' });
-    }
-    if (this.fuelShort(session, board)) {
-      const { have, need } = fuelPlan(board, sky);
-      add('fuel', 'red', t(have < (sky.dark ? need : cfg.era.darkDays * cfg.time.hoursPerDay) ? 'chip.fuel' : 'chip.fuelNearly'), { tile: heart });
     }
     if (this.nearlyEmpty(board, readFuel(board).store, sky.dark ? 0 : sky.toDark, hour)) add('low', 'yellow', t('chip.low', { n: Math.floor(readFuel(board).store) }), { tile: heart });
     if (b.foodTold.crisis) add('crisis', 'red', t('chip.crisis', { n: Math.floor(10 * foodDays(board)) / 10 }), { product: cfg.day.food.plain });

@@ -42,13 +42,14 @@ export interface PowerGauge {
   breaks: boolean;
 }
 
-export function powerGauge(state: GameState, config: GameConfig, def: string): PowerGauge {
+/** `placed` = the turret meant is among the planned ones already. */
+export function powerGauge(state: GameState, config: GameConfig, def: string, placed = false): PowerGauge {
   const { output, standby } = readPower(state, config);
-  const planned = (state.battle?.jobs ?? []).reduce((sum, j) => sum + (j.kind === 'build' ? turretDraw(config, j.def).standby : 0), standby);
+  const own = turretDraw(config, def).standby;
+  const taken = (state.battle?.jobs ?? []).reduce((sum, j) => sum + (j.kind === 'build' ? turretDraw(config, j.def).standby : 0), standby + (placed ? 0 : own));
   const block = turretDraw(config, config.battle.power.block).firing;
   const fit = (taken: number): number => Math.floor(Math.max(0, output - taken) / block);
-  const taken = planned + turretDraw(config, def).standby;
-  return { output, standby: taken, block, blocks: fit(taken), breaks: fit(planned) > fit(taken) };
+  return { output, standby: taken, block, blocks: fit(taken), breaks: fit(taken - own) > fit(taken) };
 }
 
 /** A turret with a target asks for power to fire. */
