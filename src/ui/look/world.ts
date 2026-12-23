@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Goods } from '../../config';
 import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
+import { runsUp } from '../doorway';
 import { calendarTick, dutyOf } from '../../sim/battle/calendar';
 import { deviceStatus, readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
@@ -177,8 +178,7 @@ export class World {
       let hit = base.wrecked ? undefined : wallHits.get(tile);
       if (config.buildings[base.def]?.door === true) {
         // Its leaves slide along the wall it stands in.
-        const upright = map.base[String(tile - d.width)] !== undefined || map.base[String(tile + d.width)] !== undefined;
-        yaw = upright ? Math.PI / 2 : 0;
+        yaw = runsUp(board, tile) ? Math.PI / 2 : 0;
         state.open = this.slide(tile * 2, base.door?.open === true ? 1 : 0, show.dt);
         state.locked = this.slide(tile * 2 + 1, base.door?.locked === true ? 1 : 0, show.dt);
       } else {

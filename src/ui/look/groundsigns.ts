@@ -12,6 +12,7 @@ import type { Board } from '../../sim/battle/battle';
 import { rackAt } from '../../sim/battle/goods';
 import { hungBefore, outward } from '../../sim/battle/rig';
 import { objectDef } from '../../sim/battle/derive';
+import { runsUp } from '../doorway';
 import { coverage, jobTiles } from '../../sim/battle/placement';
 import { awayFrom, type Show } from '../show';
 import type { Signs } from '../signs';
@@ -316,7 +317,8 @@ export class GroundSigns {
       state.seed = 1;
       const mount = onWall(def);
       const out = awayFrom(board, x, y);
-      this.ghosts.put(kitOf(def), { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : turned ? -Math.PI / 2 : 0, state, now, _c.copy(color).multiplyScalar(k));
+      const along = config.buildings[def]?.door === true && runsUp(board, tiles[0] as number) ? Math.PI / 2 : 0;
+      this.ghosts.put(kitOf(def), { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : turned ? -Math.PI / 2 : along, state, now, _c.copy(color).multiplyScalar(k));
     };
     for (const j of signs.plans) {
       const tiles = jobTiles(board, j);

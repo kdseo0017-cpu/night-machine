@@ -4,7 +4,6 @@
 import { Mesher, paint, tone } from './geo.js';
 import { Rig, RigSet } from './rig.js';
 import { P, blot, crack, shard } from './common.js';
-import { rubble } from './wall.js';
 import { WALL_H, DOOR_H } from '../view/dims.js';
 
 const LEAF = paint('#3f8a99', 0.45, 0.2), LEAF_L = tone(LEAF, 1.18), LEAF_D = tone(LEAF, 0.62);
@@ -37,19 +36,55 @@ function body() {
   return m;
 }
 
+// A leaf that lies shows its broad side: lighter than the narrow top of one that stands, or it would be lost at a glance.
+const FACE = tone(LEAF, 1.75), FACE_B = tone(LEAF, 1.45);
+/** One half of a leaf, lying: its face up, from the fold at z = 0 to z = long. */
+function half(m, wide, long, { edge = 0, panel = false, top = FACE } = {}) {
+  m.box(0, 0, long / 2, wide, 0.075, long, LEAF, { top, bottom: true });
+  if (panel) m.box(0, 0.042, long * 0.5, wide * 0.5, 0.02, long * 0.42, LEAF_D, { bevel: 0.008 });
+  if (edge) m.box(edge * (wide / 2 - 0.028), 0.042, long / 2, 0.045, 0.022, long * 0.96, P.yellow, { bevel: 0.008 });
+}
+
+/**
+ * Torn down: the sill with its rail is still there, two stumps of the frame, and the two leaves, bent and out of their
+ * rail. No stone: it must not be taken for the wreck of a wall.
+ */
+function fallen() {
+  const m = new Mesher();
+  m.box(0, 0.004, 0, 0.98, 0.012, 0.98, P.steelD, { bevel: 0 });
+  m.box(0, 0.014, 0, 0.94, 0.012, 0.1, P.black, { bevel: 0 });
+  // the frame: one post broken off at half its height and leaning, the other down to a stump, both with torn ends
+  m.at(-0.44, 0, 0, 0, () => {
+    m.box(0, 0.24, 0, 0.12, 0.48, 0.66, P.steelD, { top: P.steelL });
+    for (const [z, h, a] of [[-0.22, 0.17, 0.2], [-0.02, 0.1, -0.2], [0.2, 0.2, 0.1]]) m.at(0, 0.46 + h / 2, z, 0, () => m.box(0, 0, 0, 0.1, h, 0.13, P.steel, { top: P.steelL, bevel: 0.02 }), a);
+  }, 0.04, 0.12);
+  m.at(0.45, 0, 0.02, 0, () => {
+    m.box(0, 0.12, 0, 0.12, 0.24, 0.62, P.steelD, { top: P.steelL });
+    for (const [z, h, a] of [[-0.2, 0.12, -0.3], [0.12, 0.17, 0.25]]) m.at(0, 0.23 + h / 2, z, 0, () => m.box(0, 0, 0, 0.1, h, 0.14, P.steel, { top: P.steelL, bevel: 0.02 }), a);
+  }, -0.05, -0.1);
+  // the right leaf lies across the sill, folded over its middle
+  m.at(0.18, 0.17, -0.02, 0.3, () => {
+    m.at(0, 0, 0, 0, () => half(m, 0.46, 0.5, { edge: -1, panel: true }), 0.26);
+    m.at(0, 0, 0, Math.PI, () => half(m, 0.46, 0.46, { edge: 1, top: FACE_B }), 0.24);
+  });
+  // the left one still hangs on its post by a corner and has crumpled under itself
+  m.at(-0.23, 0.28, 0.02, -0.28, () => {
+    m.at(0, 0, 0, 0, () => half(m, 0.36, 0.42, { top: FACE_B }), 0.42, -0.2);
+    m.at(0, 0, 0, Math.PI, () => half(m, 0.36, 0.42, { edge: -1 }), 0.24, 0.2);
+  });
+  for (const [x, z, s, i] of [[0.42, -0.44, 0.05, 72], [-0.06, 0.46, 0.05, 73]]) shard(m, x, 0.012, z, s, i, LEAF);
+  return m;
+}
+
 export function build({ cap = 16 } = {}) {
   return new RigSet('door', {
     whole: new Rig('door', body(), { cap, glows: 1, tints: 2 }),
-    wreck: new Rig('doorWreck', rubble(new Mesher(), 23, (m) => {
-      m.at(0.12, 0.2, -0.1, 0.5, () => m.box(0, 0, 0, 0.46, 0.09, 0.4, LEAF, { bottom: true, top: LEAF_L }), 0.3, 0.2);
-      m.at(-0.3, 0.12, 0.34, -0.7, () => m.box(0, 0, 0, 0.36, 0.09, 0.3, LEAF_D, { bottom: true, top: LEAF }), -0.15, 0.25);
-      shard(m, 0.36, 0, 0.36, 0.1, 71, LEAF);
-    }), { cap: 2, glows: 1, tints: 2 }),
+    wreck: new Rig('doorWreck', fallen(), { cap: 2 }),
   });
 }
 
 export function pose(o, s) {
-  if (s.hurt === 'wreck') { o.put('wreck', s).tint(1, 0.33, 0.35, 0.38).done(); return; }
+  if (s.hurt === 'wreck') return void o.put('wreck', s).done();
   const r = o.put('whole', s), open = s.open || 0, lock = s.lock || 0, h = s.hurt || 0, slide = 0.475 * open * open * (3 - 2 * open);
   r.move('left', -slide).move('right', slide);
   r.move('bar', -1.02 * (1 - lock)).show('bar', lock > 0.01);

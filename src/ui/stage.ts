@@ -10,7 +10,8 @@ import { trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
 import { isMarked, leftIn } from '../sim/battle/outside';
 import { hangsAt, outward } from '../sim/battle/rig';
-import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
+import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
+import { runsUp } from './doorway';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, WARM_REACH } from './lamps';
 import { itemLook, lookOf, OTTER_SCARVES } from './looks';
@@ -191,11 +192,10 @@ export class Stage implements Painter {
     const wall = (g: Ctx, { tile, base, look, stage, door }: (typeof walls)[number], dx = 0, dy = 0): void => {
       const x = (tile % d.width) + dx;
       const y = Math.floor(tile / d.width) + dy;
-      if (base.wrecked) drawRubble(g, x, y, tile, look);
-      else if (door) {
-        const upright = map.base[String(tile - d.width)] !== undefined || map.base[String(tile + d.width)] !== undefined;
-        drawDoor(g, x, y, look, tile, stage, base.door?.open === true, upright, base.door?.locked === true);
-      } else drawWall(g, x, y, look, tile, stage);
+      if (base.wrecked && door) drawFallenDoor(g, x, y, look, runsUp(board, tile));
+      else if (base.wrecked) drawRubble(g, x, y, tile, look);
+      else if (door) drawDoor(g, x, y, look, tile, stage, base.door?.open === true, runsUp(board, tile), base.door?.locked === true);
+      else drawWall(g, x, y, look, tile, stage);
     };
     const { box } = d;
     const key = [d.shape, scene.lines.map((l) => l.points.length + ':' + l.tile), walls.map((w) => [w.tile, w.base.def, w.base.wrecked, w.stage, w.base.door?.open, w.base.door?.locked])].join();

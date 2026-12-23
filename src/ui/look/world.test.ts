@@ -11,7 +11,7 @@ import { World } from './world';
 import '../testHouse';
 
 /** Everything the world puts into one picture, with a copy of the state it was given. */
-function draw(change: (s: Session) => void = () => {}): { module: KitModule; x: number; y: number; z: number; state: KitState }[] {
+function draw(change: (s: Session) => void = () => {}): { module: KitModule; x: number; y: number; z: number; yaw: number; stage: number; state: KitState }[] {
   const session = new Session({ seed: 8, start: 'beginning' });
   change(session);
   const board = session.board();
@@ -20,7 +20,7 @@ function draw(change: (s: Session) => void = () => {}): { module: KitModule; x: 
   show.update(session, 1 / 60);
   const world = new World(new THREE.Scene());
   const out: ReturnType<typeof draw> = [];
-  const put = vi.spyOn(world.stamper, 'put').mockImplementation((module, _o, x, y, z, _yaw, state) => void out.push({ module, x, y, z, state: { ...state } }));
+  const put = vi.spyOn(world.stamper, 'put').mockImplementation((module, o, x, y, z, yaw, state) => void out.push({ module, x, y, z, yaw, stage: o.stage, state: { ...state } }));
   const { x, y, w, h } = board.d.box;
   world.draw(session, board, show, { x0: x - 2, x1: x + w + 2, y0: y - 2, y1: y + h + 2 }, 0, { eyes: 1, combat: 0, home: 1, cooled: homePower(board).cooled, calm: false, dying: [], lamps: new Map() });
   put.mockRestore();
@@ -100,5 +100,16 @@ describe('what the picture shows of the otters\' day', () => {
     expect(at(1, false)).toMatchObject({ off: false, warm: 0 });
     // In a fight the guns take the power.
     expect(at(0.25, true)).toMatchObject({ off: true, warm: 0.75 });
+  });
+});
+
+describe('a door that was torn down', () => {
+  it('is drawn as the wreck of a door, along its wall', () => {
+    const fell = draw((s) => {
+      for (const base of Object.values(s.world.state.map.base)) if (base?.def === 'door') base.wrecked = true;
+    }).filter((p) => p.module === kitOf('door'));
+    expect(fell.length).toBeGreaterThan(0);
+    // The door of this house is in its bottom wall.
+    for (const p of fell) expect([p.stage, p.yaw]).toEqual([5, 0]);
   });
 });

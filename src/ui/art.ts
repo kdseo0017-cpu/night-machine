@@ -369,7 +369,41 @@ export function drawDoor(ctx: Ctx, x: number, y: number, look: Look, seed: numbe
   if (stage > 0) drawCracks(ctx, x, y, seed, stage);
 }
 
-/** What is left of a wall, a door or a turret: rubble anyone can walk over. */
+/** A door that was torn down: the sill, the stumps of its frame, and its two leaves, bent and out of their rail. */
+export function drawFallenDoor(ctx: Ctx, x: number, y: number, look: Look, upright: boolean): void {
+  ctx.save();
+  ctx.translate(x + 0.5, y + 0.5);
+  if (upright) ctx.rotate(Math.PI / 2);
+  ctx.fillStyle = '#4c5358';
+  ctx.fillRect(-0.5, -0.3, 1, 0.6);
+  ctx.fillStyle = '#59646d';
+  polygon(ctx, [-0.5, -0.34, -0.4, -0.3, -0.36, 0.1, -0.42, 0.34, -0.5, 0.3]);
+  ctx.fill();
+  polygon(ctx, [0.5, -0.2, 0.42, -0.16, 0.38, 0.2, 0.5, 0.34]);
+  ctx.fill();
+  const leaf = (at: number, down: number, turn: number, points: number[]): void => {
+    ctx.save();
+    ctx.translate(at, down);
+    ctx.rotate(turn);
+    ctx.fillStyle = 'rgba(20,18,16,0.5)';
+    polygon(ctx, points.map((v) => v + 0.04));
+    ctx.fill();
+    ctx.fillStyle = look.face;
+    ctx.strokeStyle = look.dark;
+    ctx.lineWidth = 0.035;
+    polygon(ctx, points);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = look.light;
+    ctx.fillRect(-0.15, -0.03, 0.3, 0.06);
+    ctx.restore();
+  };
+  leaf(0.14, 0.1, 0.5, [-0.2, -0.36, 0.18, -0.4, 0.24, 0.02, 0.16, 0.38, -0.24, 0.32, -0.16, 0]);
+  leaf(-0.22, -0.12, -0.35, [-0.2, -0.2, 0.2, -0.26, 0.24, 0.12, 0.02, 0.24, -0.2, 0.16]);
+  ctx.restore();
+}
+
+/** What is left of a wall or a turret: rubble anyone can walk over. */
 export function drawRubble(ctx: Ctx, x: number, y: number, seed: number, look: Look): void {
   const rand = scatter(seed * 13 + 1);
   ctx.fillStyle = 'rgba(20,18,16,0.55)';

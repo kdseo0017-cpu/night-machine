@@ -6,6 +6,7 @@ import { hangsAt } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
 import { disc, drawCrop, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
 import type { Controls } from './controls';
+import { runsUp } from './doorway';
 import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
 import { bedUnder, needMark, type NeedMark } from './panels';
 import type { Session } from './session';
@@ -144,7 +145,7 @@ export class Overlay {
     if (board.cfg.day.crops[def]) drawCrop(ctx, x, y, 1, -1, itemLook(def));
     else if (object) drawObject(ctx, x, y, turned ? object.h : object.w, turned ? object.w : object.h, look, object.firingStep ? { joined: sidesIn(stepsOf(board), y * board.d.width + x, board.d.width) } : {});
     else if (board.config.buildings[def]?.layer === 'mount') drawMount(ctx, x, y, look, -Math.PI / 2, 1, 0);
-    else if (board.config.buildings[def]?.door) drawDoor(ctx, x, y, look, 1, 0, false, false, false);
+    else if (board.config.buildings[def]?.door) drawDoor(ctx, x, y, look, 1, 0, false, runsUp(board, y * board.d.width + x), false);
     else drawWall(ctx, x, y, look, 1, 0);
   }
 

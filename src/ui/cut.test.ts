@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
 import { placeBuilding } from '../sim/map/edit';
 import { Controls } from './controls';
+import { runsUp } from './doorway';
 import { setLang, t } from './i18n';
 import { Notes } from './notes';
 import { Session } from './session';
@@ -30,6 +31,17 @@ const setup = () => {
   };
   return { session, board, at, shut, setHour };
 };
+
+describe('which way a door stands', () => {
+  it('goes with the walls beside it, and alone in the cut with the edge of its module', () => {
+    const { board, at, shut } = setup();
+    // At the start nothing stands beside the fallen door; the other door is in the wall at the bottom.
+    expect(board().map.base[String(at(0, 4))]).toMatchObject({ def: 'door', wrecked: true });
+    expect([runsUp(board(), at(0, 4)), runsUp(board(), at(4, 8))]).toEqual([true, false]);
+    shut('door');
+    expect(runsUp(board(), at(0, 4))).toBe(true);
+  });
+});
 
 describe('walls drawn over the cut', () => {
   it('leave a door where the door has fallen', () => {
