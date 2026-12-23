@@ -13,7 +13,7 @@ import { rack, freezer } from './racks.js';
 import * as combatRack from './combatrack.js';
 import * as drill from './drill.js';
 import * as smelter from './smelter.js';
-import * as stove from './kitchen.js';
+import * as stove from './stove.js';
 import * as bed from './bed.js';
 import * as hospital from './hospital.js';
 import { mushroom, potato, fiberwood } from './crops.js';

@@ -10,6 +10,7 @@ export * as combatRack from './kit/combatrack.js';
 export * as drill from './kit/drill.js';
 export * as smelter from './kit/smelter.js';
 export * as collector from './kit/collector.js';
+export * as stove from './kit/stove.js';
 export * as bed from './kit/bed.js';
 export * as hospital from './kit/hospital.js';
 export { LIE } from './kit/bedparts.js';

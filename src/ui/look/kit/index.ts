@@ -3,7 +3,7 @@
  * knows how a thing is built. Its flat likeness for the plain painter is in ../../looks.ts.
  */
 import { tallRock } from './rock';
-import { bed, collector, door, drill, firingStep, gearRack, goodsKit, heart, hospital, materialRack, monster, mortar, otter, smelter, turret, wall } from './things';
+import { bed, collector, door, drill, firingStep, gearRack, goodsKit, heart, hospital, materialRack, monster, mortar, otter, smelter, stove, turret, wall } from './things';
 import type { KitModule, KitThing } from './types';
 
 export const KIT: Record<string, KitModule> = {
@@ -12,7 +12,7 @@ export const KIT: Record<string, KitModule> = {
   // on top of a wall
   turret, mortar,
   // objects on the deck
-  firingStep, gearRack, heart, bed, hospital, drill, smelter, collector, materialRack,
+  firingStep, gearRack, heart, bed, hospital, drill, smelter, collector, stove, materialRack,
   // outside
   tallRock, shard: monster,
 };

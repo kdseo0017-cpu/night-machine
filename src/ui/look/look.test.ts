@@ -64,7 +64,7 @@ describe('the kit', () => {
 
   it.each(all)('%s keeps to its tiles and to the height the mouse goes by', (id, kit) => {
     const complain = vi.spyOn(console, 'error');
-    const { w, h } = sizes[id] ?? { w: 1, h: 1 };
+    const { w, h } = kit.wide ? { w: 2, h: 1 } : (sizes[id] ?? { w: 1, h: 1 });
     const variants = 'variants' in kit ? (kit.variants ?? 1) : 1;
     for (let variant = 0; variant < variants; variant++) for (const stage of [0, 1, 2, 3, 4, 5]) {
       const box = measure(kit, { w, h, stage, variant }, restState());
@@ -119,7 +119,7 @@ describe('the kit', () => {
   });
 
   it('the shapes that were chosen keep to their triangles', () => {
-    const most = { turret: 2500, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500 };
+    const most = { turret: 2500, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000 };
     for (const [id, limit] of Object.entries(most)) {
       const object = (kitOf(id) as KitThing).model.build();
       const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];

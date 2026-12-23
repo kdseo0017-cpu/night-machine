@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {
   bed as bedModel, collector as collectorModel, combatRack, door as doorModel, drill as drillModel, goods, heart as heartModel, hospital as hospitalModel, monster as monsterModel,
   mortar as mortarModel,
-  otter as otterModel, rack, SHELF, smelter as smelterModel, step, turret as turretModel, wall as wallModel, type Rig, type Words,
+  otter as otterModel, rack, SHELF, smelter as smelterModel, step, stove as stoveModel, turret as turretModel, wall as wallModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
 import { scheme } from '../scheme';
@@ -179,6 +179,17 @@ export const drill: KitThing = {
 /** Its bars lie on the cold moulds. */
 export const smelter: KitThing = { height: 1, model: smelterModel, tray: [-0.05, 0.3, 0.62], serve: 'reach', say: device };
 export const collector: KitThing = { height: 0.72, model: collectorModel, serve: 'reach', say: device };
+export const stove: KitThing = {
+  height: 0.8,
+  wide: true,
+  model: stoveModel,
+  painted: true,
+  serve: 'reach',
+  say(s, w, { stage }) {
+    device(s, w);
+    broken(w, stage);
+  },
+};
 
 // ---- goods
 

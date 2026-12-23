@@ -96,6 +96,8 @@ interface Kit {
   readonly tray?: Vec3;
   /** What an otter does that works at it. */
   readonly serve?: Motion;
+  /** Its shape is 2 wide and 1 deep. Where the rules have it 1 wide and 2 deep, it stands a quarter turned. */
+  readonly wide?: boolean;
 }
 
 export interface KitShape extends Kit {

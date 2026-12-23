@@ -225,7 +225,8 @@ export class World {
       state.works = show.working.has(o.id);
       if (device) {
         state.off = device.draw > 0 && light.home < 0.25;
-        state.tray = Math.min(1, trayVolume(cfg, device, o) / device.outVolume);
+        // What has no tray drops its work on the floor.
+        state.tray = device.outVolume > 0 ? Math.min(1, trayVolume(cfg, device, o) / device.outVolume) : 0;
         state.makes = o.makes;
       }
       if (def.fuelStore) {
@@ -235,7 +236,7 @@ export class World {
       }
       if (def.gearRack) state.boxes = this.boxes(board, o, show.dt);
       state.used = def.bed && b.otters.some((q) => (q.resting > 0 || q.asleep) && d.objectOn[q.y * d.width + q.x] === o.id);
-      const yaw = o.turned ? -Math.PI / 2 : 0;
+      const yaw = (o.turned ? -Math.PI / 2 : 0) + (kit.wide && def.w < def.h ? Math.PI / 2 : 0);
       // A turned thing has its front to the right, and what lies in it turns with it.
       const across = (px: number, pz: number): number => x + (o.turned ? pz : px);
       const down = (px: number, pz: number): number => y + (o.turned ? -px : pz);

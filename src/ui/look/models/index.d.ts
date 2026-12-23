@@ -59,6 +59,7 @@ export const combatRack: Model;
 export const drill: Model;
 export const smelter: Model;
 export const collector: Model;
+export const stove: Model;
 export const bed: Model;
 export const hospital: Model;
 export const LIE: { x: number; y: number; z: number };
