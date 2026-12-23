@@ -85,7 +85,10 @@ export const turret: Model & {
     lamp: { ahead: number; side: number; up: number };
   };
 };
-export const mortar: Model;
+export const mortar: Model & {
+  /** Where its mouth is, from its middle and over the wall, and how far it leans. */
+  PLAN: { mouth: { ahead: number; up: number; lean: number } };
+};
 export const otter: Model & {
   LOOKS: { scarf: readonly number[]; fur: readonly number[]; feature: string }[];
   /** Where goods lie in its paws. */

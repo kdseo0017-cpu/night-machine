@@ -57,35 +57,19 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   if (Number.isNaN(s.lamp)) delete w.beam;
   else w.beam = s.lamp;
 };
-/**
- * Without power the status light is a full red. The models let it burn so hot that it turns to pink on the screen.
- * With power it is the scheme's, if that has one.
- */
-const gunLight = (rig: Rig, s: KitState): void => {
-  if (s.off) return dimGlow(rig, 1, 0.42);
-  const { gun: quiet } = scheme.light;
-  if (!quiet || rig.name.endsWith('Wreck')) return;
-  const at = (rig.at * rig.width + rig.uniforms.uRigAt.value.y + 1) * 4;
-  rig.data.set(quiet.color.toArray(), at);
-  dimGlow(rig, 1, quiet.glow);
-};
-/** The status light, larger than in the models: it must be found from above at the usual zoom. */
-const bigLight = (up: number) => (rig: Rig): void => eachGlow(rig, 1, (v) => {
-  v.x = -0.33 + (v.x + 0.33) * 1.6;
-  v.y += up;
-  v.z *= 1.6;
-});
 export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, say: gun };
 /** Where the turret's searchlight sits, from its middle. */
 export const LAMP_AT = { ahead: turretModel.PLAN.lamp.ahead, left: -turretModel.PLAN.lamp.side, up: turretModel.PLAN.lamp.up };
+/** It leans to where it aims and never turns. */
 export const mortar: KitThing = {
-  height: 0.8,
+  height: 0.62,
   model: mortarModel,
+  painted: true,
   ruins: RUINS,
-  say: gun,
-  // It sits low behind the tube.
-  made: bigLight(0.09),
-  posed: gunLight,
+  say(s, w, o) {
+    gun(s, w, o);
+    w.yaw = 0;
+  },
 };
 
 // ---- on the deck
@@ -193,7 +177,7 @@ export const drill: KitThing = {
     w.ore = RED[s.makes] === true;
   },
 };
-/** The smelter and the refinery stand in one steel cabinet; what they make lies in the tray in front. */
+/** The smelter, the refinery and the collector stand in one steel cabinet; what they make lies in the tray in front. */
 export const smelter: KitThing = {
   height: 0.77,
   model: smelterModel,

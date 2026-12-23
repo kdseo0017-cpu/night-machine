@@ -10,7 +10,7 @@ import type { Board } from '../../sim/battle/battle';
 import type { Cues, Quality } from '../painter';
 import type { Spot } from '../session';
 import { flight, type Show, waveFront } from '../show';
-import { monster, turret } from './models';
+import { monster, mortar, turret } from './models';
 import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
 import { HEART_EYE } from './kit/things';
 import { loadBake, type Bake } from './gl/baked';
@@ -83,6 +83,7 @@ const RIFLE: Arm = {
 };
 /** Where a turret's barrel ends and where its casings fall out: the model says it. */
 const { barrel: BARREL, port: PORT } = turret.PLAN;
+const { mouth: MOUTH } = mortar.PLAN;
 /** A casing: its size and how many seconds it is seen. */
 const CASING = { size: 0.13, life: 0.75 };
 
@@ -101,6 +102,8 @@ const CLOUDS = 6;
 const KEPT = 4;
 /** Shockwaves whose air can be bent at once. */
 const WAVES = 3;
+/** How long the flame out of a mortar's tube is. [Claude, for testing] */
+const TONGUE = 1.15;
 /** A mortar shell: its size in tiles, how much larger it seems at the top of its way, and the share of the way on which its tail is hot. [Claude, for testing] */
 const SHELL = { size: 0.5, grow: 0.9, cold: 0.45 };
 /** The red around the eyes of a monster on the hull. [Claude, for testing] */
@@ -419,7 +422,7 @@ export class LookFx {
       const { flame, light: lamp } = p.byHand ? RIFLE : TURRET;
       if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
     }
-    for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * 0.4, WALL_H + 0.8, p.y + Math.sin(p.angle) * 0.4, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
+    for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * MOUTH.ahead, WALL_H + MOUTH.up + 0.1, p.y + Math.sin(p.angle) * MOUTH.ahead, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
       // The lamp lives as long as the baked fire burns; without a bake it follows a plain curve.
@@ -463,7 +466,7 @@ export class LookFx {
       let [x, y, z] = shellAt(shell, u);
       const [a, b, c] = shellAt(shell, Math.max(0, u - 0.04));
       // It leaves the mouth of the tube, not the middle of the mount.
-      const lead = 0.3 * (1 - u) ** 4;
+      const lead = MOUTH.ahead * (1 - u) ** 4;
       const way = Math.atan2(shell.y - shell.y0, shell.x - shell.x0);
       x += Math.cos(way) * lead;
       z += Math.sin(way) * lead;
@@ -562,14 +565,14 @@ export class LookFx {
     const a = p.age;
     const ca = Math.cos(p.angle);
     const sa = Math.sin(p.angle);
-    const x = p.x + ca * 0.3;
-    const z = p.y + sa * 0.3;
-    const y = WALL_H + 0.75;
+    const x = p.x + ca * MOUTH.ahead;
+    const z = p.y + sa * MOUTH.ahead;
+    const y = WALL_H + MOUTH.up;
     s.from(false);
     if (a < 0.12) {
       const k = (1 - smoothstep(0.25, 1, a / 0.12)) * (this.calm ? 0.45 : 1) * (0.5 + 0.5 * p.k);
-      s.disc(x + ca * 0.1, y + 0.1, z + sa * 0.1, 0.7, 2.6 * k, 1.5 * k, 0.6 * k);
-      s.streak(x, y, z, x + ca * 0.75, y + 0.9, z + sa * 0.75, 0.62, 4 * k, 2.4 * k, 0.9 * k, SHAPE.flame);
+      s.disc(x, y + 0.1, z, 0.7, 2.6 * k, 1.5 * k, 0.6 * k);
+      s.streak(x, y, z, x + ca * Math.sin(MOUTH.lean) * TONGUE, y + Math.cos(MOUTH.lean) * TONGUE, z + sa * Math.sin(MOUTH.lean) * TONGUE, 0.62, 4 * k, 2.4 * k, 0.9 * k, SHAPE.flame);
     }
     if (a < 0.5) for (let i = 0; i < 10; i++) {
       const k = a / 0.5;

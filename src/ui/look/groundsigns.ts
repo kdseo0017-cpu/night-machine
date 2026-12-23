@@ -17,7 +17,7 @@ import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
 import { RIG_MOVE, RIG_NORMAL, RIG_PARS, sharedUniforms } from './gl/lit';
 import { kitOf } from './kit';
 import { rest, restState } from './kit/types';
-import type { RigUniforms } from './models';
+import { mortar, type RigUniforms } from './models';
 import { Stamper } from './stamp';
 import { SIGN } from './tiers';
 
@@ -30,7 +30,7 @@ const K = { range: 0, hidden: 1, ok: 2, blocked: 3, hover: 4, plan: 5, repair: 6
 const FIELD_AGE = 0.5;
 /** The camera hardly shows how high a shell flies, so its path is bent up the screen a little more. */
 export const SHELL_LIFT = 0.1;
-export const MUZZLE_H = WALL_H + 0.75;
+export const MUZZLE_H = WALL_H + mortar.PLAN.mouth.up;
 /** Where a mortar shell is after a share of its flight: x, height, z. */
 export function shellAt(s: { x0: number; y0: number; x: number; y: number }, u: number): [number, number, number] {
   const arc = 4 * SHELL_PEAK * u * (1 - u);

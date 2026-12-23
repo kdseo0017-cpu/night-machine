@@ -7,10 +7,10 @@ state reads in a model's words, is in `../kit/`.
 
 ## Installing a chosen shape
 
-The director chooses shapes on the picking page (branch `pick-stage`, `candidates/<object>/<round>/<number>.js`). So far in
-the game: turret, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench, material and freezer
-rack, the three crops, smelter, refinery, lever. What several of them share is a file of its own: `case.js` (racks), `growshelf.js` (crops),
-`bedparts.js` (beds), `cabinet.js` (machines of the hall). For the next one:
+The director chooses shapes on the picking page (branch `pick-stage`, `candidates/<object>/<round>/<number>.js`). So far
+in the game: turret, mortar, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench,
+material and freezer rack, the three crops, smelter, refinery, lever. What several of them share is a file of its own:
+`case.js` (racks), `growshelf.js` (crops), `bedparts.js` (beds), `cabinet.js` (machines of the hall). For the next one:
 
 1. **The file.** Copy it over the model of today in `kit/`. Import from `./kit.js` instead of `../../kit.js`, drop `name`
    and `idea` (texts of the page), and give `build({ cap = 1 } = {})` its default. A `Rig` for ruins is named `<thing>Wreck`.
@@ -20,7 +20,7 @@ rack, the three crops, smelter, refinery, lever. What several of them share is a
    `say` the words its `pose` reads. `made` and `posed` that corrected the old model go. What the stage says to it is in
    `tools/pick/stage.js` there: take over factors, such as the 1.3 on the heart's glow.
 4. **Places on its body** that something else uses. A number the file knows is exported by the file, not written twice:
-   guns `PLAN` (flame, casings, searchlight); beds `LIE`; racks `shelves`; the heart `EYE_AT` and `PILLARS`.
+   guns `PLAN` (flame, casings, searchlight, the mouth of the mortar); beds `LIE`; racks `shelves`; the heart `EYE_AT` and `PILLARS`.
    A turned thing has its front to the right.
 5. **A word the game does not say yet**: a field in `KitState` with its rest in `rest()`, filled in `../world.ts` and eased
    there with `slide`, as the boxes of the combat rack are. Rules are never touched for it.
@@ -28,8 +28,6 @@ rack, the three crops, smelter, refinery, lever. What several of them share is a
    `../kit/index.ts`.
 7. **Check.** Its triangle limit goes into "keep to their triangles" in `../look.test.ts`. Then `npm run check`, a look at it
    by day, in a night raid and in the dark era, and `tools/flash-check.mjs` if anything on it shines or moves fast.
-
-With the mortar, `bigLight` and `gunLight` in `../kit/things.ts` have no user left and go as well.
 
 Broken things are used by nobody [director 2026-12-23]: a wreck (`hurt`, from stage 5) needs no picture of somebody in it.
 
