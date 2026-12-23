@@ -510,7 +510,7 @@ export class Hud {
     const pieces = Math.max(0, needed - aboard);
     const gap = foodGap(board, session.sky);
     const digging = b.objects.filter((o) => objects[o.def]?.device?.crewed && o.makes === fuel.item);
-    const aDay = digging.reduce((sum, o) => sum + (objects[o.def]?.device?.perHour ?? 0), 0) * (time.workTo - time.workFrom) * homePower(board).share;
+    const aDay = digging.reduce((sum, o) => sum + (objects[o.def]?.device?.perHour ?? 0) * (objects[o.def]?.device?.pace[fuel.item] ?? 1), 0) * (time.workTo - time.workFrom) * homePower(board).share;
     const rows: [string, string, boolean][] = [
       [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
@@ -650,7 +650,7 @@ export class Hud {
         const crop = cfg.day.crops[id];
         if (crop) return t('about.crop', { item: t(`item.${crop.item}`), hours: crop.hours, n: crop.yield });
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { n: device?.perHour ?? cfg.objects[id]?.rackVolume ?? 0, draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { n: device?.perHour ?? cfg.objects[id]?.rackVolume ?? 0, draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0, fast: (device?.perHour ?? 0) * Math.max(1, ...Object.values(device?.pace ?? {})) });
         return this.poor(board, priceOf(board, id)) ? `${text} ${t('about.poor')}` : text;
       }
     }

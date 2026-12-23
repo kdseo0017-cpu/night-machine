@@ -34,6 +34,8 @@ export interface DeviceDef {
   makes: string[];
   /** Pieces made in a game hour at full power and speed 1. */
   perHour: number;
+  /** How many times as fast as `perHour` a product comes; 1 for those not named here. */
+  pace: Record<string, number>;
   /** Products made differently from `perHour` and `takes`: what one piece takes and how many seconds of work. */
   recipes: Record<string, { item: string; per: number; seconds: number }> | null;
   /** The table's column whose otters work at it; '' = it runs by itself. */
@@ -490,6 +492,7 @@ export const battleNumbers: BattleConfig = {
         draw: 50, // [director, for testing]
         makes: ['fineMeal', 'simpleMeal'], // looked at in this order
         perHour: 0,
+        pace: {},
         recipes: { fineMeal: { item: 'mushroom', per: 2, seconds: 18 }, simpleMeal: { item: 'mushroom', per: 1, seconds: 12 } }, // [director]
         takes: { item: 'mushroom', per: 1, room: 2 },
         outVolume: 0, // the dish falls at the cook's feet
@@ -505,7 +508,7 @@ export const battleNumbers: BattleConfig = {
       buildSeconds: 6,
       needed: true,
       roomTag: 'drill',
-      device: { runs: 'anchored', crewed: true, heavy: true, column: 'mining', keepsHalf: false, recipes: null, draw: 150, makes: ['shale', 'ore'], perHour: 10, takes: null, outVolume: 75, stockLimit: null }, // draw and pace [approved, for testing]
+      device: { runs: 'anchored', crewed: true, heavy: true, column: 'mining', keepsHalf: false, recipes: null, draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 10, pace: { stone: 2 } /* [trial, director] */, takes: null, outVolume: 75, stockLimit: null }, // draw and pace [approved, for testing]
     },
     smelter: {
       ...FURNITURE,
@@ -516,14 +519,14 @@ export const battleNumbers: BattleConfig = {
       buildSeconds: 6,
       needed: true,
       roomTag: 'smelter',
-      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], perHour: 10, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, stockLimit: null },
+      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], perHour: 10, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, stockLimit: null },
     },
     collector: {
       ...FURNITURE,
       w: 1,
       h: 1,
       roomTag: 'collector',
-      device: { runs: 'moving', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 0, makes: ['stone'], perHour: 10 /* [approved, for testing] */, takes: null, outVolume: 75, stockLimit: 100 /* [Claude, for testing] */ },
+      device: { runs: 'moving', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 0, makes: ['stone'], perHour: 10 /* [approved, for testing] */, pace: {}, takes: null, outVolume: 75, stockLimit: 100 /* [Claude, for testing] */ },
     },
   },
   terrain: {

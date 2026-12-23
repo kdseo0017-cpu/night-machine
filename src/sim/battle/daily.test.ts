@@ -152,6 +152,28 @@ describe('devices', () => {
     expect(eventsOf(later, 'goods.moved').find((e) => !e.put && e.item === 'shale')!.amount).toBeGreaterThanOrEqual(B.goods.lotVolume);
   });
 
+  it('digs what the player chose and nothing else: ore, shale, or stone twice as fast', () => {
+    const { makes } = drillDef;
+    expect(makes).toEqual(['shale', 'ore', 'stone']);
+    const dug = makes.map((item) => {
+      const t = bench(1, LIGHT);
+      setAll(t, { hunger: 90, rest: 90 });
+      const drill = objectOf(t, 'drill');
+      if (drill.makes !== item) t.step({ type: 'device.make', object: drill.id, item });
+      t.until(() => t.b.otters.some((o) => o.device === drill.id && o.cost === 0), t.seconds(20));
+      const before = { ...t.b.dug };
+      const kinds = new Set(eventsOf(t.run(HOUR), 'device.made').filter((e) => e.object === drill.id).map((e) => e.item));
+      expect([...kinds]).toEqual([item]);
+      return (t.b.dug[item] ?? 0) - (before[item] ?? 0);
+    });
+    makes.forEach((item, i) => {
+      const most = drillDef.perHour * (drillDef.pace[item] ?? 1);
+      expect(dug[i]).toBeLessThanOrEqual(most + 1);
+      expect(dug[i]).toBeGreaterThanOrEqual(most - 2);
+    });
+    expect(drillDef.pace).toEqual({ stone: 2 });
+  });
+
   it('hands out what it makes in lots while it runs, never piece by piece', () => {
     const t = bench(1, LIGHT);
     const drill = objectOf(t, 'drill');

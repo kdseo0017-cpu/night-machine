@@ -289,7 +289,7 @@ function finishPiece(g: Battle, o: DeckObject, device: DeviceDef, worker: Otter 
 /** Ticks one piece takes at full power and speed 1. */
 export function pieceTicks(g: Board, device: DeviceDef, makes: string): number {
   const recipe = device.recipes?.[makes];
-  return Math.round(recipe ? recipe.seconds * g.config.tickRate : hourTicks(g.config) / device.perHour);
+  return Math.round(recipe ? recipe.seconds * g.config.tickRate : hourTicks(g.config) / (device.perHour * (device.pace[makes] ?? 1)));
 }
 
 // ------------------------------------------------------------------------------------------------
