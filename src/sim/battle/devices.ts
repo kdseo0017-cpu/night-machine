@@ -100,7 +100,9 @@ export function placeOffered(g: Board, o: DeckObject): boolean {
 export function lotReady(g: Board, o: DeckObject, item: string): boolean {
   const { device } = objectDef(g.cfg, o);
   if (!device) return true;
-  return item !== o.makes || trayVolume(g.cfg, device, o) >= g.cfg.goods.lotVolume || !runsOn(g, o);
+  // What somebody is on the way for does not count: else the next one picks up what is made meanwhile, piece by piece.
+  const free = available(g, { at: 'object', id: o.id }, item) * (g.cfg.items[item]?.volume ?? 0);
+  return item !== o.makes || free >= g.cfg.goods.lotVolume || !runsOn(g, o);
 }
 
 /** Is a device at work, or its otter only away for a moment? */

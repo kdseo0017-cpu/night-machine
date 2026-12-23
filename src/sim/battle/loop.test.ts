@@ -5,8 +5,8 @@ import { StuckWatch } from './invariants';
 import { bench, CORNERS, fell, free, give, have, objectOf, putBuilding, store, type Bench } from './testHelpers';
 import type { DeckObject, Otter } from './types';
 import { footprint } from './derive';
-import { deviceStatus } from './devices';
-import { readBattle } from './battle';
+import { deviceStatus, lotReady } from './devices';
+import { readBattle, type Board } from './battle';
 
 const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
@@ -144,6 +144,19 @@ describe('what a machine makes', () => {
     t.run(2);
     expect(drill.holds.shale ?? 0).toBe(0);
     expect(lying(t).reduce((sum, [, n]) => sum + n, 0)).toBe(have(t, 'shale') - store(t));
+  });
+
+  it('is not carried off piece by piece while somebody is on the way for a whole lot', () => {
+    const { t, drill } = digging();
+    t.until(() => (drill.holds.shale ?? 0) >= 3, HOUR);
+    // A lot of it waits in the tray, and somebody comes for that.
+    const more = lotVolume - drill.holds.shale!;
+    drill.holds.shale = lotVolume + 1;
+    t.b.made.shale = (t.b.made.shale ?? 0) + more + 1;
+    const g = (): Board => readBattle(t.sim, t.world)!;
+    expect(lotReady(g(), drill, 'shale')).toBe(true);
+    t.b.otters[1]!.haul = { item: 'shale', picks: [{ from: { at: 'object', id: drill.id }, amount: lotVolume }], to: { at: 'tile', id: t.at(6, 1) } } as Otter['haul'];
+    expect(lotReady(g(), drill, 'shale')).toBe(false);
   });
 
   it('never lies where a plan is, in a doorway or on a bed, and stops the machine only when floor and tray are full', () => {
