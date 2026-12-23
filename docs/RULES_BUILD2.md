@@ -114,7 +114,7 @@ Nothing marked for build 2 is left out altogether.
 | 5.9 | without room a machine stops and says so, the stove too | in (fixed); what fills the racks is named |
 | 6.1, 6.3–6.7 | hauling | in |
 | 6.2 | lots of 25 | in (second pass) |
-| 7.1–7.10 | repair | in |
+| 7.1–7.10 | repair; by itself since 2026-12-23, wrecks too, with one switch | in |
 | 8.1 | drawing with the mouse, tile by tile | in (fixed) |
 | 8.2, 8.4, 8.6, 8.8–8.10, 8.12–8.15, 8.17–8.19, 8.21 | plans | in |
 | 8.3 | research first | later |
@@ -135,6 +135,7 @@ Nothing marked for build 2 is left out altogether.
 | 12.6 | no two stop on the same tile | in (fixed) |
 | 13.1–13.4, 13.8, 13.9 | orders | in; only otters in combat gear take them (addendum 10) |
 | 13.5 | in combat gear it stays where it was sent, outside a raid and through the alarm too | in (audit) |
+| 13.10 | one job by hand (2026-12-23) | in |
 | 13.6, 13.7 | a change of clothes that has begun is finished | in (audit: an order started the 4 s anew) |
 | 14 | changes to build 1, start, saves | in, but 8.7 as above |
 | 18.1, 18.16 | full floor, full tray | in (second pass) |

@@ -2,7 +2,7 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes; the parts (first, day,
-// raid, dark, still, lost) do not depend on each other and can run one by one.
+// hand, raid, dark, still, lost) do not depend on each other and can run one by one.
 //
 // What it plays: the first minutes from the beginning (panels, orders, a smelter, saving, "continue"); a raid and a
 // chase on the last day before the dark era; the otters' day (their state, the table of work, stock targets, mushroom
@@ -260,7 +260,7 @@ await clear('first minute');
 await wordsWhole('first minute');
 await shot('01-first-minute');
 expect((await text('#eraWhen')).startsWith('암흑기까지') && (await page.isVisible('#era')), 'the line about the dark era is there');
-for (const id of ['mortar', 'drill', 'smelter', 'materialRack', 'demolish', 'repair', 'repairAll']) {
+for (const id of ['mortar', 'drill', 'smelter', 'materialRack', 'demolish', 'rebuild', 'repair']) {
   const drawer = await page.evaluate((x) => document.querySelector(`#work [data-id="${x}"]`)?.dataset.in, id);
   if (drawer && !(await page.isVisible(`#work [data-id="${id}"]`))) await press(`[data-drawer="${drawer}"]`);
   const box = await page.locator(`#work [data-id="${id}"]`).boundingBox();
@@ -268,7 +268,6 @@ for (const id of ['mortar', 'drill', 'smelter', 'materialRack', 'demolish', 'rep
   await wait(120);
   await wordsWhole(`explanation of ${id}`);
 }
-expect((await text('#tip')).includes('망가진 것이 없습니다'), 'with nothing broken, repair all says so');
 for (const what of ['signal', 'power', 'item.shale', 'fuel']) {
   const box = await page.locator(`[data-ask="${what}"]`).boundingBox();
   await page.mouse.move(box.x + 12, box.y + box.height / 2);
@@ -278,7 +277,7 @@ for (const what of ['signal', 'power', 'item.shale', 'fuel']) {
   if (what === 'signal') expect(!/\d/.test(await text('#tip')), `the signal shows its number and no other (${await text('#tip')})`);
 }
 // Every button under the mouse has its own explanation, and an open drawer closes with Esc.
-for (const id of ['repairAll', 'repair', 'demolish', 'undo', 'repairAll']) {
+for (const id of ['rebuild', 'repair', 'demolish', 'undo', 'rebuild']) {
   const box = await page.locator(`#work [data-id="${id}"]`).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await wait(200);
@@ -433,7 +432,7 @@ await press('#era');
 await tool('wall');
 await page.keyboard.press('Escape');
 await wait(150);
-expect(!(await page.locator('#work button[data-id].on').count()) && (await page.isVisible('#eraBox')) && (await page.isVisible('[data-id="wall"]')), 'Esc first puts the tool away');
+expect(!(await page.locator('#work button[data-id].on:not([data-id="rebuild"])').count()) && (await page.isVisible('#eraBox')) && (await page.isVisible('[data-id="wall"]')), 'Esc first puts the tool away');
 await clickTile(4, 7, 'right');
 expect(!(await page.isVisible('[data-id="wall"]')) && (await page.isVisible('#eraBox')), 'then the right button shuts the drawer, which was opened last');
 await page.keyboard.press('Escape');
@@ -757,6 +756,70 @@ await wait(150);
 expect(!(await page.isVisible('#loads')) && (await page.isVisible('#intro')), 'and Esc closes it there');
 }
 
+// ---------------------------------------------------------------- orders by hand, and firing steps in one go
+if (plays('hand')) {
+await open('#start');
+await press('#pause');
+await tool('firingStep');
+{
+  const [a, z] = [await at(8, 3), await at(8, 7)];
+  await page.mouse.move(a.x, a.y, { steps: 3 });
+  await page.mouse.down();
+  await page.mouse.move(a.x - 8, (a.y + z.y) / 2, { steps: 5 });
+  await page.mouse.move(z.x, z.y, { steps: 5 });
+  await page.mouse.up();
+  await wait(200);
+}
+const columns = async () => { const w = await world(); return w.state.battle.jobs.filter((j) => j.def === 'firingStep').map((j) => (j.tile % w.state.map.width) - w.state.battle.deck.x); };
+const laid = await columns();
+expect(laid.length >= 3 && laid.every((x) => x === 7), `one drag along the wall lays a row of steps behind it (${laid.length})`);
+await shot('50-steps-planned');
+await page.mouse.click((await at(4, 5)).x, (await at(4, 5)).y, { button: 'right' });
+await debug({ type: 'debug.goods', item: 'stone', amount: 75 });
+await debug({ type: 'debug.goods', item: 'stone', amount: 75 });
+await wait(200);
+// One otter is told to build the last of them first.
+const card = '#crew .card >> nth=0';
+await press(card);
+const me = async () => (await battle()).otters[0];
+const steps = (await battle()).jobs.filter((j) => j.def === 'firingStep');
+const last = steps.at(-1);
+const put = { x: 7, y: Math.floor(last.tile / (await world()).state.map.width) - (await battle()).deck.y };
+await clickTile(put.x, put.y, 'right');
+await wait(150);
+expect((await me()).errand?.id === last.id && (await battle()).jobs.length === steps.length, 'a right click with an otter selected orders it there, and the plan stays');
+expect(await page.isVisible('#info'), 'its panel stays open');
+await shot('51-order-by-hand');
+// On bare ground the right click does what it always did: it closes one thing after the other.
+await page.mouse.click((await at(-3, 4)).x, (await at(-3, 4)).y, { button: 'right' });
+await page.mouse.click((await at(-3, 4)).x, (await at(-3, 4)).y, { button: 'right' });
+await wait(150);
+expect(!(await page.isVisible('#info')), 'a right click beside the machine closes the panel');
+// The window of a machine has the same as a button, for the otter that was selected.
+const drill = await find('drill');
+await press('#crew .card >> nth=1');
+await clickTile(drill.x, drill.y);
+await wait(150);
+const send = '#info [data-send*="otter.do"]';
+expect((await page.locator(send).count()) === 1 && (await text(send)).includes('먼저 시키기'), 'the window of the drill offers to send the otter');
+await wordsWhole('the window with an order');
+await panelWhole('the window with an order');
+await shot('52-order-in-the-window');
+await bothLanguages('order in the window');
+await press(send);
+await wait(150);
+expect((await battle()).otters[1].errand?.id === drill.id, 'and sends it');
+await page.keyboard.press('Escape');
+await clickTile(drill.x, drill.y);
+expect((await page.locator(send).count()) === 0, 'without an otter there is no such button');
+await page.keyboard.press('Escape');
+await press('#pause');
+await playOn('the otter has built its step', (x) => !x.state.battle.jobs.some((j) => j.id === last.id), 60);
+await playOn('all steps stand', (x) => !x.state.battle.jobs.some((j) => j.def === 'firingStep'), 90);
+await wait(300);
+await shot('53-steps-in-a-row');
+}
+
 // ---------------------------------------------------------------- one day before the dark era
 if (plays('raid')) {
 await open('#startLast');
@@ -881,45 +944,36 @@ if ((await battle()).leverDown) {
   await press('#chips .act');
 }
 expect(!(await battle()).leverDown, 'the lever is up again');
-// "Repair all" says what is under way instead of "something is here".
+// What fell in the raid is put on order without a word, and the switch leaves it lying.
 const deck = await battle();
 const across = (await world()).state.map.width;
-await debug({ type: 'debug.wreck', tile: (deck.deck.y + 4) * across + deck.deck.x });
-await debug({ type: 'debug.wreck', tile: (deck.deck.y + 5) * across + deck.deck.x });
-await wait(300);
-await tool('repairAll');
-await wait(200);
-await tool('repairAll');
-await wait(150);
-expect(/이미 시켜 두었습니다|재료가 모자랍니다/.test(await text('#say')), `repair all twice gives the reason (${await text('#say')})`);
-expect(/남은 수리 \d+/.test(await text('#work [data-id="repairAll"]')), 'its button counts the open repairs');
-await shot('21-repair-all');
-await wordsWhole('repair all');
-// Repairs on order and new wrecks together, of two goods, and more than there is aboard: the widest this button gets.
+const lying = async () => Object.values((await world()).state.map.base).filter((x) => x.wrecked).length;
 await press('#pause');
-for (const [x, y] of [[8, 8], [7, 8], [6, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8], [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 6], [8, 7]]) {
+for (const [x, y] of [[0, 4], [0, 5], [8, 8], [7, 8], [6, 8]]) {
   const tile = (deck.deck.y + y) * across + deck.deck.x + x;
   if (!(await world()).state.map.base[tile].wrecked) await debug({ type: 'debug.wreck', tile });
 }
+await press('#pause');
 await wait(300);
-expect(/^남은 수리 \d+\d*$/.test((await text('#work [data-id="repairAll"] em span')) ?? '') && (await page.locator('#work [data-id="repairAll"] .swatch').count()) === 2, `the button shows open repairs and two goods (${await text('#work [data-id="repairAll"]')})`);
-{
-  const box = await page.locator('#work [data-id="repairAll"]').boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await wait(150);
-  expect(/재료가 모자랍니다: .*(돌|강철)/.test(await text('#tip')), `its note names what is missing (${await text('#tip')})`);
-  await shot('25-repairs-and-wrecks');
-}
-await bothLanguages('repairs and wrecks');
-await tool('repairAll');
+const repairs = async () => (await battle()).jobs.filter((j) => j.kind === 'repair' && j.layer === 'base' && j.needed > 0).length;
+expect((await repairs()) === (await lying()) && (await lying()) > 0, `every fallen wall is on order by itself (${await repairs()} of ${await lying()})`);
+expect((await page.locator('#work [data-id="rebuild"].on').count()) === 1, 'auto rebuild is on from the start');
+await shot('21-repairs-by-themselves');
+await press('#pause');
+await tool('rebuild');
 await wait(200);
-await wordsWhole('all repairs on order');
-expect((await text('#tip')).includes('이미 시켜 두었습니다') && (await text('#tip')).includes('재료가 모자랍니다'), `with all on order it still names what is missing (${await text('#tip')})`);
+expect(!(await battle()).rebuild && !(await page.locator('#work [data-id="rebuild"].on').count()), 'a click turns it off');
+expect((await battle()).jobs.every((j) => j.kind !== 'repair' || j.needed === 0 || j.done > 0), 'and calls off what nobody has begun');
+expect((await text('#tip b')) === '자동 재건' && (await text('#tip')).trim() === '자동 재건', `its note is its name and nothing else (${await text('#tip')})`);
+await shot('25-rebuild-off');
+await bothLanguages('auto rebuild');
+await tool('rebuild');
+await wait(200);
+expect((await battle()).rebuild && (await repairs()) === (await lying()), 'another click puts them all on order again');
 await debug({ type: 'debug.goods', item: 'stone', amount: 150 });
 await debug({ type: 'debug.goods', item: 'steel', amount: 100 });
 await press('#pause');
-if (await page.locator('#work [data-id="repairAll"]').isEnabled()) await tool('repairAll');
-await playOn('repairs done or waiting', (x) => x.state.battle.jobs.length === 0, 60);
+await playOn('repairs done', (x) => Object.values(x.state.map.base).every((b) => !b.wrecked) && !x.state.battle.raid, 60);
 
 // A chase: 40 monsters behind a moving machine, at full frame rate. From the start of the day: no raid comes shortly
 // before the dark.
