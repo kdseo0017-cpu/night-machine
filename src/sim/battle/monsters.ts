@@ -364,7 +364,7 @@ function decideInside(g: Battle, m: Monster): void {
     m.inside = false;
     return halt(m);
   }
-  if ((d.standing[tile] as number) < 0) {
+  if (vacant(g, tile)) {
     const o = standingOtters(g.b).find((x) => Math.abs(x.x - m.x) + Math.abs(x.y - m.y) === 1);
     if (o) {
       m.role = 'otter';
@@ -394,14 +394,14 @@ function breakThrough(g: Battle, m: Monster, tile: TileIndex, wall: TileIndex): 
   const { d } = g;
   const place = placeOf(g, placeId(tile, wall));
   if (!place) {
-    if ((d.standing[tile] as number) < 0) takePlace(g, m, tile, wall);
+    if (vacant(g, tile)) takePlace(g, m, tile, wall);
     else standBy(g, m);
     return;
   }
   const fan = crowdTiles(g.cfg.push.rows, tile, wall, d.width, () => true);
   for (let slot = 0; slot < fan.length; slot++) {
     const t = fan[slot] as TileIndex;
-    if (d.inWalk[t] !== 1 || (d.standing[t] as number) >= 0 || !walksStraight(g, tile, t) || !walksStraight(g, t, tile)) continue;
+    if (d.inWalk[t] !== 1 || !vacant(g, t) || !walksStraight(g, tile, t) || !walksStraight(g, t, tile)) continue;
     halt(m);
     m.place = place.id;
     m.slot = slot;
