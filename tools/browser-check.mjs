@@ -78,9 +78,9 @@ const shot = async (name) => {
 const world = () => page.evaluate(() => globalThis.nightMachine.world());
 const battle = async () => (await world()).state.battle;
 const wait = (ms) => page.waitForTimeout(ms);
-/** After a click: long enough for the panels to have looked at the state again, even while a slow picture is drawn. */
-const settled = async () => {
-  await wait(120);
+/** After a click or a move of the mouse: long enough for the panels to have looked at the state again, even while a slow picture is drawn. */
+const settled = async (ms = 120) => {
+  await wait(ms);
   if (look) await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
 };
 /** Middle of a deck tile on screen. */
@@ -255,14 +255,14 @@ expect((await text('#eraWhen')).startsWith('암흑기까지') && (await page.isV
 for (const id of ['mortar', 'drill', 'smelter', 'materialRack', 'demolish', 'repair', 'repairAll']) {
   const box = await page.locator(`#work [data-id="${id}"]`).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await wait(120);
+  await settled();
   await wordsWhole(`explanation of ${id}`);
 }
 expect((await text('#tip')).includes('망가진 것이 없습니다'), 'with nothing broken, repair all says so');
 for (const what of ['signal', 'power', 'item.shale', 'fuel']) {
   const box = await page.locator(`[data-ask="${what}"]`).boundingBox();
   await page.mouse.move(box.x + 12, box.y + box.height / 2);
-  await wait(150);
+  await settled(150);
   expect(await page.isVisible('#tip'), `${what} explains itself`);
   await wordsWhole(`explanation of ${what}`);
 }
@@ -388,7 +388,7 @@ expect(!(await battle()).jobs.some((j) => j.kind === 'move'), 'the right button 
 await press('#work [data-id="turret"]');
 const wall = await at(4, 0);
 await page.mouse.move(wall.x, wall.y, { steps: 5 });
-await wait(250);
+await settled(250);
 expect(/대기 전력 \d+ → \d+ \/ 발전기 \d+$/.test(await text('#tip')), 'placing a turret shows its standby draw');
 await page.keyboard.press('Escape');
 await speed(6);
@@ -417,13 +417,14 @@ await shot('16-ask-first');
 await wordsWhole('the question before a new game');
 await press('#freshNo');
 expect(!(await page.isVisible('#fresh')) && (await page.isVisible('#intro')) && (await kept()) === first, 'back leaves the saved game alone');
-const firstHash = page.evaluate(() => new Promise((done) => {
-  // The first world after the click, before a tick has passed.
-  document.getElementById('goOn').addEventListener('click', () => done([globalThis.nightMachine.hash(), globalThis.nightMachine.world().clock.tick]));
+const loaded = page.evaluate(() => new Promise((done) => {
+  // The first world after the click, before a tick has passed; and what is said then, for on a slow computer the first picture outlasts the line.
+  const { nightMachine: game } = globalThis;
+  document.getElementById('goOn').addEventListener('click', () => done({ world: [game.hash(), game.world().clock.tick], says: document.getElementById('say').textContent }));
 }));
 await press('#goOn');
-expect(JSON.stringify(await firstHash) === JSON.stringify(saved), `continue loads the same world (${saved})`);
-expect((await paused()) && (await text('#say')).includes('멈춘 채로'), 'a loaded game waits, and says so');
+expect(JSON.stringify((await loaded).world) === JSON.stringify(saved), `continue loads the same world (${saved})`);
+expect((await paused()) && (await loaded).says.includes('멈춘 채로'), 'a loaded game waits, and says so');
 
 // ---------------------------------------------------------------- one day before the dark era
 await open('#startLast');
@@ -476,7 +477,7 @@ for (const end = Date.now() + 25000 * PATIENCE; Date.now() < end && !off; await 
     const { deck } = now.state.battle;
     const p = await at((Number(first[0]) % w0) - deck.x, Math.floor(Number(first[0]) / w0) - deck.y);
     await page.mouse.move(p.x, p.y, { steps: 3 });
-    await wait(200);
+    await settled(200);
     expect((await text('#tip')).includes('꺼짐'), 'a turret that is off says why');
     const all = Object.values(now.state.battle.aiming);
     expect((await text('#turretsOn')) === `${all.length - none(now).length} / ${all.length}`, 'the bar counts the turrets that are on');
@@ -520,13 +521,13 @@ expect(/^남은 수리 \d+\d*$/.test((await text('#work [data-id="repairAll"] em
 {
   const box = await page.locator('#work [data-id="repairAll"]').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await wait(150);
+  await settled(150);
   expect(/모자란 재료: .*(돌|강철)/.test(await text('#tip')), `its note names what is missing (${await text('#tip')})`);
   await shot('25-repairs-and-wrecks');
 }
 await bothLanguages('repairs and wrecks');
 await press('#work [data-id="repairAll"]');
-await wait(200);
+await settled(200);
 await wordsWhole('all repairs on order');
 expect((await text('#tip')).includes('이미 시켜 두었습니다') && (await text('#tip')).includes('모자란 재료'), `with all on order it still names what is missing (${await text('#tip')})`);
 await debug({ type: 'debug.goods', item: 'stone', amount: 150 });
