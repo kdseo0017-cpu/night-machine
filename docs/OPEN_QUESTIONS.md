@@ -124,6 +124,17 @@ Screen:
 
 The bots join the module only after the first dark era (see "To ask"). In the 25-day games, leaving out the bot without shale, 20 of the 25 losses were raids between days 16 and 25 in which every otter went down; the other five were overworked runs swallowed by the second dark era.
 
+**After the second review (2026-12-23).** The table above is older than the products on the floor (B2-R25); 20 games also say little about survival. 200 games of the sensible bot to the end of day 25, seeds 1 to 200, with and without the second module, everything else equal:
+
+| | with the module | without it |
+| --- | --- | --- |
+| Alive after day 25 | 119 of 200: 60 % (95 % sure between 53 and 66 %) | 158 of 200: 79 % (73 to 84 %) |
+| How it was lost | all 81: a raid in which every otter went down | all 42: the same |
+| When | 27 before day 20, 54 from day 21 on; half of them by day 22 | 10 before day 20, 32 from day 21 on; half of them by day 23 |
+| Lost in a raid, on average: walls / turrets / otters down | 2.8 / 0.6 / 0.4 | 2.0 / 1.0 / 0.4 |
+
+The difference is 20 points (95 % sure between 11 and 28). A likely reason, not measured: the bot puts the same list of turrets on a longer wall, and uses the new room for nothing else. Nothing was changed because of it: the worth of the module is the director's to decide. **An ore trap** showed on the way: without the module the bot filled its racks with ore it could not use, had no room for shale, and the second dark era swallowed 42 of 200 games. Both bots now leave the drill off when there is ore and shale enough; the one with the module never needs to. A player can fall into the same trap.
+
 ## Build 1: dig, hold out, run (2026-12-22)
 
 Built from the director's decisions of 2026-12-22 up to addendum 7. Where this list and "First playable" below differ, this one is what the code does (no generator upgrades, no materials for a won raid, prices in goods).
