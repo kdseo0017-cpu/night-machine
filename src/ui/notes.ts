@@ -6,7 +6,7 @@ import { FOUR, footprint, objectDef } from '../sim/battle/derive';
 import { deviceStatus, hasFuel, homeLine, homePower, readFuel } from '../sim/battle/devices';
 import { fuelFallsShort } from '../sim/battle/era';
 import { foodDays, foodGap } from '../sim/battle/food';
-import { rackLack, volumeOf } from '../sim/battle/goods';
+import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
 import { homeSpot, inDigReach, isOutside, markedTiles, wayBack } from '../sim/battle/outside';
 import { hangsAt } from '../sim/battle/rig';
@@ -225,9 +225,7 @@ export class Notes {
     }
     // What hangs on the hull is clicked where it hangs.
     const placeOf = (o: DeckObject): number => (objectDef(cfg, o).hullFoot > 0 ? hangsAt(board, o) : o.tile);
-    const full = b.objects.filter((o) => deviceStatus(board, o) === 'noRoom' && rackLack(board, o.makes || (objectDef(cfg, o).device?.makes[0] ?? ''))?.why === 'full');
-    if (full[0]) add('full', 'yellow', t('chip.full'), { tile: placeOf(full[0]) });
-    for (const o of this.noRoom(session, board)) if (!full.includes(o)) add(`stuck.${o.id}`, 'yellow', t('chip.stuck', { name: t(`thing.${o.def}`) }), { tile: placeOf(o) });
+    for (const o of this.noRoom(session, board)) add(`stuck.${o.id}`, 'yellow', t('chip.stuck', { name: t(`thing.${o.def}`) }), { tile: placeOf(o) });
     return out;
   }
 }
