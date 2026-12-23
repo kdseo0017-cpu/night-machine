@@ -808,8 +808,13 @@ for (let i = 0; i < 4 && !(await page.isVisible('#info [data-send*="crop.clear"]
 await wordsWhole('a mushroom tile');
 await press('#info [data-send*="crop.clear"]');
 expect(Object.keys((await battle()).crops).length === crops + 1, 'one is given up');
-await clickTile(6, 6);
-expect((await text('#info')).startsWith('✕방'), 'a click on the floor tells about the room');
+// Otters walk about here too; what the first click met is said.
+const met = [];
+for (let i = 0; i < 4 && !met.at(-1)?.startsWith('✕방'); i++) {
+  await clickTile(6, 6);
+  met.push(await text('#info'));
+}
+expect(met.at(-1).startsWith('✕방'), `a click on the floor tells about the room (${met.map((t) => t.slice(1, 14)).join(' | ')})`);
 await wordsWhole('a room');
 await page.keyboard.press('Escape');
 
@@ -973,7 +978,7 @@ expect(found.length > 0, `rocks or veins are in sight of the machine (${found.le
 const [spot] = found;
 const over = await at(spot.x, spot.y);
 await page.mouse.move(over.x, over.y);
-await wait(400);
+await settled(400);
 expect(/바위|광맥/.test(await text('#tip')), `under the mouse stands what it is (${await text('#tip')})`);
 await press('#crew .card >> nth=0');
 await clickTile(spot.x, spot.y);
