@@ -147,7 +147,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 
 1. *(decided)* One line always shows the time until the dark (or the light) and the hours of fuel, generator and racks apart.
 2. *(old)* Basic text is one or two lines. Formulas and causes stand behind a further click.
-3. *(old)* Before a choice that costs something, the cost is shown; the choice is never blocked for it. In build 1: standby power before and after placing a turret (decided), materials given back when demolishing, seconds for folding and lowering, and what stops when the lever goes down.
+3. *(old)* Before a choice that costs something, the cost is shown; the choice is never blocked for it. In build 1: standby power before and after placing a turret (decided), materials given back when demolishing, seconds for folding and lowering, and what stops when the lever goes down. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
 4. *(old)* The screen never judges by itself. Whether a tile can be built on, whether a raid is on, whether fuel lasts: the screen asks the function the game itself uses. One question has one function, for every place that shows it.
 5. *(old)* A click picks the first of these on a tile: otter, turret, machine or furniture, goods on the floor or in a rack, wall or door, floor. A second click on the same thing, or a click on empty ground, closes the panel.
 6. *(old)* A panel shows only what can be done with that thing right now. If something is not possible, it says why.

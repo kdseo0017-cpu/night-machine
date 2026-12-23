@@ -273,7 +273,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ### Monster behavior
 - **Decided — outside monsters strike the nearest wall.** Doors count as walls for this (a door has the same health as a wall). *(Refined 2026-12-20: the nearest wall with a free facing tile; when every spot is taken, the other monsters wait behind. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)* *(Changed later on 2026-12-20: the nearest place with room, a free facing tile or a place in a crowd behind a striker; nobody waits in line. See "2026-12-20 — crowd push, MVP turrets".)*
-- **Decided — monsters that got inside go for the nearest otter,** breaking closed doors and walls in the way. *(Refined 2026-12-20: which monsters go in when a wall falls is a distance-based chance. See "2026-12-20 — first strike and step-up; who goes in through a breach".)*
+- **Decided — monsters that got inside go for the nearest otter,** breaking closed doors and walls in the way. *(Refined 2026-12-20: which monsters go in when a wall falls is a distance-based chance. See "2026-12-20 — first strike and step-up; who goes in through a breach".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
 - *Claude's reading (not stated by the director):* a lock does not stop monsters; only a closed door does, and they break it. Locks only steer otters' automatic movement.
 - **Open — whether a monster can strike a wall from a diagonal tile.** This decides whether one or up to three monsters can hit one wall tile at once (the lab let monsters stack). To be asked before the lab rerun with otter fire. *(Changed 2026-12-20: decided — no. One monster stands in a tile and strikes only from the four facing tiles. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
 
@@ -386,7 +386,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Ties between equally good steps are broken in a fixed order and by the seed. The existing determinism check over 8 seeds catches drift.
 - **Decided — fully free movement is not used.** Movement that is not tied to tiles (positions with decimals, monsters steering around and pushing each other) risks replays that drift between computers, needs collision handling, and clashes with "one monster stands in a tile".
 - **Decided — three tricks make crowds move naturally.**
-  - A flow field: every tile holds the walking cost to the nearest free strike spot, computed once, and each monster steps toward lower numbers, like water running downhill. Hundreds of monsters cost one computation. When a spot fills, the field changes and the crowd splits toward the next spots. Monsters inside use a field toward the nearest otter. *(Changed 2026-12-20: the field leads to the nearest place with room, a free facing tile or a place in a crowd. See "2026-12-20 — crowd push, MVP turrets".)*
+  - A flow field: every tile holds the walking cost to the nearest free strike spot, computed once, and each monster steps toward lower numbers, like water running downhill. Hundreds of monsters cost one computation. When a spot fills, the field changes and the crowd splits toward the next spots. Monsters inside use a field toward the nearest otter. *(Changed 2026-12-20: the field leads to the nearest place with room, a free facing tile or a place in a crowd. See "2026-12-20 — crowd push, MVP turrets".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - Small seeded differences per monster: speed, start time, and the choice between equally good steps. Crowds spread like a wave instead of moving as one body, and replays stay the same.
   - Smoothing in the drawing only: the path between tiles is drawn as a curve, with a slight body sway. The simulation is not affected.
 - **Decided — otters use the same 8 directions.** There are only a few otters, so they need no flow field; the current pathfinding gains diagonal steps. This changes the 12-20 reading MAP-R14 ("movement has 4 directions, no diagonals").
@@ -490,7 +490,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Distance is walking distance, the cost monsters already walk by, measured when the wall falls.
   - Each monster outside rolls once per hole, so a second fallen wall means a new roll. Monsters already inside do not roll.
   - Monsters that stay carry on as before: a striker keeps striking its wall, a pusher keeps its place, and a walker still goes to the nearest place with room outside.
-  - Monsters that go in follow the rule for monsters inside: they go for the nearest otter, breaking closed doors and walls in the way.
+  - Monsters that go in follow the rule for monsters inside: they go for the nearest otter, breaking closed doors and walls in the way. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - A fallen corner tile alone opens no way in, since corners cannot be cut, so it is not a hole for this rule.
   - The rule is the same whether the machine is anchored or running.
 
@@ -553,14 +553,14 @@ Answers to monster lab round 3 (`experiments/monster-lab`, round 3). Unless stat
 - **Decided — power caps turret fire (ops' option (a)).** When the defense gets less power than its turrets draw, every turret fires more slowly by the same ratio: power available ÷ power drawn. *(2026-12-20, Claude's reading: the same ratio applies to home devices and the drill. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22 for turrets: 10% standby, the rest only with a target, and turrets switch off instead of slowing. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
   - Example with made-up numbers: 100 power reaches the defense; four basic turrets draw 20 each and a mortar 40, 120 in all, so every turret fires at 83% of its speed.
   - Reasons (from ops' proposal): it shows "power is ammo" as it is; what is left on at home changes the defense's firepower, which gives the lever scene weight; to grow the defense the generator must grow, which fits the director's 2026-12-19 remark, in ops' notes, that home management matters only if power growth comes from it; and the mortar can be balanced by its power draw. *(Changed 2026-12-20: every home device now switches off when the lever goes down, so the second reason no longer holds; the defense's strength comes from the generator against the number of turrets. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
-  - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken. *(Changed 2026-12-22: the screen shows how many turrets are on, and the standby draw. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
+  - The screen must show the ratio (for example "power 83%"); otherwise building more turrets without more power would feel broken. *(Changed 2026-12-22: the screen shows how many turrets are on, and the standby draw. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - Rejected: (b) turrets switching off one by one in a set order, which leaves the walls of switched-off turrets bare; (c) no cap, with power only darkening the rooms, which would leave the mortar to be balanced by building cost alone. *(Changed 2026-12-22: turrets do switch off, those whose targets are farthest from the walls first. See "2026-12-22 (after the second playtest) — turret power by switching on and off; brown waste, smoke stops at the base; look-dev round 7 result".)*
 - **Decided — the heart generator is built into the machine at its centre (ops' option (a)).** It cannot be moved, and it is upgraded by research and crafting. *(2026-12-22: components are crafted, fitting them is construction work. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
   - Reason (from ops' proposal): the worry was that every player would put the generator room in the middle, so every base would set into one shape. Built in, its place is the same by design rather than by drift, and bases differ by what is built around it. It also makes the machine's heart easy to picture, like a tank's engine. The look-dev tile map already has it in the central hall.
   - Rejected: (b) one generator placed by the player, which would still end up in the middle; (c) several kinds built freely, as in v2.0.
   - The auxiliary generator (a restart tool) stays open. *(Closed for the MVP 2026-12-20: no restart tool. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 - *Claude's reading (not stated by the director):*
-  - Monsters that get inside go for the nearest otter (2026-12-20), so the generator is not struck in combat, and losing it is not a defeat condition.
+  - Monsters that get inside go for the nearest otter (2026-12-20), so the generator is not struck in combat, and losing it is not a defeat condition. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - The second decision also answers the system catalog's question on generator kinds (Q71): one heart plus research and crafting upgrades.
 - Next to ask: what switches off at home when the lever goes down, the battery, and what the generator burns. *(Answered 2026-12-20. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
 
@@ -671,9 +671,9 @@ Answers given after look-dev round 3 and question ⑥-6, and the director's art 
   - Ops' notes, not decided: monitors show near-black differently, so the two darks must be told apart mainly by the sheen and by how the headlights sink into the grey; a brightness calibration screen and a "reduce effects" setting will be needed for release.
 
 ### Screen UI (leaning)
-- **Leaning (the director approved ops' handling) — the default screen has almost no permanent UI.** The player acts by clicking objects in the base, such as the lever, the gear rack and the otters, and a small popover opens beside the object; numbers appear on hover or when they matter.
+- **Leaning (the director approved ops' handling) — the default screen has almost no permanent UI.** The player acts by clicking objects in the base, such as the lever, the gear rack and the otters, and a small popover opens beside the object; numbers appear on hover or when they matter. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - The MVP uses plain popovers, the cheapest way. Look-dev round 4 draws no screen UI, except one shot of the lever's hover outline in the projected-light tone.
-  - Still to be placed when the UI is designed: the pause and speed state, the raid alarm, the dark-era warning, the distance to the destination, and the turret power ratio.
+  - Still to be placed when the UI is designed: the pause and speed state, the raid alarm, the dark-era warning, the distance to the destination, and the turret power ratio. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
   - *Claude's reading:* showing the power ratio only when it is below 100% still fits "the ratio is shown on screen".
   - Ops' recommendations, not decided: drag selection of several otters in combat, and no single "everyone back" button (lab round 4); building starts by clicking the spot, with a hotkey.
 
@@ -1174,7 +1174,7 @@ None of this is in the MVP. It sets the direction for the first steps after it. 
   - This answers the 2026-12-20 objection to switching off, bare walls: the wall under attack keeps its turrets.
   - Left out for now: letting the player mark turrets to be supplied first.
 - **Decided — a turret aims for its full reload time before its first shot (approved).** Until now every turret fired the moment a target came into range, however little power it had, so many underpowered turrets could shoot at once.
-- **Decided — what the screen shows (approved):** how many turrets are on out of those with a target, and the standby draw, in place of "power %"; a red light on a turret that is switched off; the standby draw before and after when placing a turret.
+- **Decided — what the screen shows (approved):** how many turrets are on out of those with a target, and the standby draw, in place of "power %"; a red light on a turret that is switched off; the standby draw before and after when placing a turret. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
 
 ### Look: ground and smoke
 - **Decided — the ground of the start terrain keeps its cracked relief and turns brown (director),** so that the grey monsters stand out from it. The relief's joints as small as a monster are thinned out, and the brown is a little lighter than the first try (approved after a comparison of four pictures).
@@ -1611,3 +1611,28 @@ The director looked at eight pictures without being told where they came from or
 - **Decided — Fable guards the pictures while the director is away (director).** It gets the director's taste as written down in `docs/ART_DIRECTION.md`, section 8, and keeps the maker from drifting away from it. It does not judge by a taste of its own.
 - **Decided — Neon is not used for pictures, because the director would have to carry every message by hand (director).** It stays the independent reviewer of rules and code.
 - *Ops' handling:* the maker works, Fable sees only pictures and section 8, and names at most three breaks of it, one of them something to take away. The maker fixes each or says why not. At most two rounds; then the director chooses. Every earlier version is kept.
+
+## 2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text
+
+### The screen
+- **Decided — no text or figures are added to the screen to explain a rule (director).** The usual screen stays empty. A thing is shown where and when the player deals with it, and rather as a shape than as a sentence. Whoever proposes a line of text for the screen proposes the picture instead.
+- **Decided — standby power and the turrets that could fire are shown only while a turret is being placed (director).** This changes "what the screen shows" of 2026-12-22: the figure at the top during a raid goes.
+- **The bar beside the cursor (outside assistant's design, brought by the director; ops judges it sound, for testing).** It replaces the line "Standby 140 → 150 of 500".
+  - Its length is the output of the generator. From the left, hatched and dark: what all turrets draw standing by, planned ones included. The rest: blocks of what one basic turret needs to fire.
+  - When one more turret costs a block, that last block is shown breaking, and a short low click sounds once.
+  - Stronger turrets later take several blocks of the same bar.
+  - *Ops' count:* 14 basic turrets leave exactly 4 blocks, 15 leave 3.
+- In a raid the turrets themselves tell it, without text. The red light on a turret that is switched off is decided already (2026-12-22). *Proposed (outside assistant), for the look work:* the lines to firing turrets are bright and those to switched-off turrets dark, and a short relay click. *Ops' view:* the light does not blink fast; half a wall of blinking lights would tire the eye.
+
+### A crowd at the wall
+- The director saw gaps in a crowd that nobody fills when monsters in it die. It is a fault: monsters behind a gap never moved again. **Decided — those behind close up toward the wall (director).** The push and its cap of 3x stay.
+
+### Monsters aboard, for build 4
+- **Decided — monsters aboard can break furniture and machines from build 4 on (director).** Until then all of them go for the otters.
+- The director asked for a look at related games first. In RimWorld, Dwarf Fortress and Valheim a person within reach comes before a thing; players dislike monsters that ignore somebody next to them, stand idle, or fall for a bait.
+- **Decided — most chase the otters; a few go for things first and turn on an otter when they see one (director).** How many is tuned in build 4.
+- *Claude's reading: the director's answer also covers the rest of the proposal, for testing.*
+  - An otter within reach: the nearest one is chased. A thing is struck only when it is in the way.
+  - An otter that hides behind a door: those that saw it beat on that door, the others turn to things nearby.
+  - No otter within reach: the nearest things, then the doors toward the otters. Nobody stands idle.
+  - A target is changed only when an otter comes into sight, the monster is hit, the target is gone, or a way opens or closes.
