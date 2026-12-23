@@ -107,6 +107,8 @@ const clear = async (when) => {
         }),
     [a.x, a.y, z.x, z.y],
   );
+  const cut = await page.evaluate(() => { const q = document.getElementById('left'); return q.scrollHeight - q.clientHeight; });
+  expect(cut <= 1, `${tag} ${when}: the column at the left is whole${cut > 1 ? ` (${cut} px are cut off)` : ''}`);
   expect(covering.length === 0, `${tag} ${when}: nothing covers the base${covering.length ? ` (${covering})` : ''}`);
 };
 
@@ -612,7 +614,10 @@ expect((await paused()) && (await text('#say')).includes('멈춘 채로'), 'a lo
 if (plays('day')) {
 await open('#start');
 await settle();
-await wait(600);
+await wait(5000);
+const steps = await page.locator('#guide li').allTextContents();
+expect(steps.length > 0 && steps.length < 5 && (await page.locator('#guide li.done').count()) === 0, `the first steps that are done have left the list (${steps.length} stand)`);
+await shot('29-first-steps-left');
 expect(/^[45]일치$/.test(await text('#foodDays')), `the bar says how long the food lasts (${await text('#foodDays')})`);
 await press('#pause');
 await press('#foods [data-product="fineMeal"]');

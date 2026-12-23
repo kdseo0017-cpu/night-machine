@@ -96,6 +96,7 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   session.paused = 'log' in from;
   hud.survived = false;
   hud.guideOpen = 'start' in from;
+  hud.guideList.clear();
   hud.eraOpen = false;
   notes.clear();
   due = null;
