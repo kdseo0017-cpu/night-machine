@@ -231,15 +231,16 @@ Light:
 - **LK-R1 Searchlights follow slowly.** A light swings after its gun at 0.5 radians a second (up to four times as fast in a fast game), apart from the barrel, never aims nearer than 3.2 tiles and opens a little close by, so that the crowd at the wall is lit and does not flicker. When power moves from one gun to another, the lights fade over a moment. A light that points onto the hull burns at 30%.
 - **LK-R2 Headlights.** On while the machine is not anchored and there is no daylight, and all through the dark era; off in a raid.
 - **LK-R3 Home power.** While all power is on the turrets, the lamps on the devices at home are red.
-- **LK-R4 Eyes.** Monsters in the dark show red eyes with a faint glow, so that a raid outside the lights can be counted.
-- **LK-R15 Cold light on the hull.** In a night raid the walls, the door and the guns take a weak cold light from one side, so that walls, damage and wrecks can be read. The ground outside stays black.
-- **LK-R16 Monsters stay dark in the light.** In a searchlight they are dark shards against bright ground; on the hull they are darker still, with a pale edge. How bright they are outside the lights is still open.
+- **LK-R4 Eyes.** Monsters in the dark show red eyes with a faint glow, so that a raid outside the lights can be counted. On the hull the glow is stronger, and there by day too.
+- **LK-R15 Cold light on the hull.** In a night raid the walls, the door and the guns take a weak cold light from one side, so that walls, damage and wrecks can be read; ruins, which lie low, take more than twice as much. The ground outside stays black.
+- **LK-R16 Monsters stay dark in the light.** In a searchlight they are dark shards against bright ground; on the hull they are darker still, with a pale edge. They climb over racks, beds and devices instead of standing in them, so that they can be found there; this changes the picture only. How bright they are outside the lights is still open.
 - **LK-R17 The sheen of the dark** (`docs/ART_DIRECTION.md`, 3.4) follows how the machine really moves: every 20–40 s at full speed and at least 8 tiles off, every 6–10 s while it slows down, and while it stands from every 6 s down to every 1.6 s, closing in to 1 tile from the hull. Being swallowed has no scene of its own: the result window opens over the lit base, in both pictures.
 
 Battle:
 
 - **LK-R5 The mortar's blast** is the baked fire of round 7 at a size that fits a shell. Two blasts in any second light the ground fully, the rest only glow; guns closer than 6 tiles to each other light it fully once in 0.6 seconds. In a fast game a gun shows its flame at most every 0.4 seconds, and at 12x no blast lights the ground fully.
-- **LK-R18 The camera push.** A falling wall, a blast, the lever, the anchor: one slow push, back, and a short tremble, at rest after about a second. Never more than 0.25 tile, however much falls at once; "reduce flashing" leaves an eighth of it. The plain picture keeps its old, faster shake.
+- **LK-R18 The camera push.** A falling wall, a blast, the lever, the anchor: one slow push, back, and a short tremble, at rest after about a second. Never more than 0.25 tile, however much falls at once; "reduce flashing" leaves an eighth of it, and above 3x there is none. The plain picture keeps its old, faster shake.
+- **LK-R21 A fast game flows.** At 12x a dark crowd that races over pale sand counted as seven large flashes a second. Above normal speed each picture now flows out of the last ones like a long exposure: 0.02 s at 3x, 0.05 s at 6x, 0.11 s at 12x, and 2.5 times as long with "reduce flashing". Walls and floor stay sharp, also while the camera moves; whoever runs leaves a short trail. Normal speed is unchanged. The plain picture has no such thing.
 - **LK-R6 The shell's path** bends up the screen a little. Seen from this high it would otherwise be a straight line.
 - **LK-R7 Exhaust.** The machine leaves sooty smoke behind it while it drives.
 
