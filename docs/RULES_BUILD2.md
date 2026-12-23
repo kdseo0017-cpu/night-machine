@@ -156,7 +156,7 @@ Nothing marked for build 2 is left out altogether.
 | 3.1–3.3 | switches | in |
 | 3.4 | order of refusals | different, see above |
 | 4.1, 4.2, 5.1–5.3 | fuel, smelter | in |
-| 4.2, rule 6 | goods in the trays of machines do not count as fuel aboard | in (audit) |
+| 4.2, rule 6 | all fuel aboard counts, also what lies in the tray of a drill | in (changed by the director, 2026-12-23) |
 | 16.1, 16.4 | awkward cases | in |
 | 16.2 | raid over, lever still down | in (second pass: with the button) |
 | 16.3 | the list shows before the start what is left | in (fixed) |

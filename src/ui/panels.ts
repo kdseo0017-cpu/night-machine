@@ -3,11 +3,11 @@ import { COLUMNS, MARKS, type Activity, type Diet, type Mark, type Shift } from 
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, hourTicks } from '../sim/battle/calendar';
 import { careLacks, helperOf, mendTicks } from '../sim/battle/care';
-import { roomAt, roomLack } from '../sim/battle/derive';
+import { objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { cropGoal, foodDays, isDish, plainOnly, restartAt, stockOf } from '../sim/battle/food';
 import { amountOf, kindsIn, total } from '../sim/battle/goods';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
-import type { Otter } from '../sim/battle/types';
+import type { DeckObject, Otter } from '../sim/battle/types';
 import { escape, meter, sender, swatch, toTable } from './bits';
 import { t } from './i18n';
 import { itemLook, MOOD_COLORS, OTTER_SCARVES } from './looks';
@@ -17,6 +17,12 @@ const SHIFTS: readonly Shift[] = ['day', 'night'];
 const DIETS: readonly Diet[] = ['normal', 'sparing'];
 const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
 export const MARK_SIGNS: Record<Mark, string> = { first: '★', normal: '○', helping: '▽', never: '✕' };
+
+/** The bed an otter lies in. It is seen with its head on the pillow, wherever it climbed in. */
+export function bedUnder({ b, cfg, d }: Board, o: Otter): DeckObject | undefined {
+  if (o.cost > 0 || !(o.asleep || (o.down && o.bed >= 0))) return undefined;
+  return b.objects.find((x) => objectDef(cfg, x).bed && d.objectOn[o.y * d.width + o.x] === x.id);
+}
 
 /** Which step of the mood this is, 0 = the lowest. */
 export function moodStep(board: Board, mood: number): number {
@@ -43,10 +49,9 @@ export function needMark(o: Otter): NeedMark | null {
   return hunger >= rest ? { need: 'hunger', strength: hunger } : { need: 'rest', strength: rest };
 }
 
-/** How much of an item the top of the screen counts. Fuel: what can still go into the generator; what is in it or in a tray is told there. */
+/** How much of an item the top of the screen counts. Fuel: what can still go into the generator; what is in it is told there. */
 export function aboard({ b, cfg }: Board, item: string): number {
-  const held = item === cfg.fuel.item ? b.objects.reduce((sum, o) => sum + amountOf(o.holds, item), 0) : 0;
-  return total(b, item) - held;
+  return b.objects.reduce((sum, o) => sum - (objectDef(cfg, o).fuelStore ? amountOf(o.holds, item) : 0), total(b, item));
 }
 
 /** The face on its body, the first that fits (docs/design/raids-screen.md, 2.4.2). Sleepy is what its mood calls so (docs/design/otters-day.md, 13.6). */

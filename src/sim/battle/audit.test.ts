@@ -4,6 +4,8 @@ import { battleConfig, COLUMNS, type BattleConfig, type Column, type Mark, type 
 import { readBattle } from './battle';
 import { openHoles } from './breach';
 import { homeLine, deviceStatus, readFuel } from './devices';
+import { skyAt } from './calendar';
+import { fuelPlan } from './era';
 import { bench, CORNERS, disarm, fell, free, give, objectOf, putBuilding, setAll, setHour, stageRaid, type Bench } from './testHelpers';
 import type { Monster, Otter } from './types';
 
@@ -205,12 +207,25 @@ describe('what the machine says', () => {
     expect(homeLine(board(dry)).share).toBe(1);
   });
 
-  it('does not count fuel in the trays of machines', () => {
-    const t = bench(1, LIGHT);
-    const before = readFuel(board(t));
+  it('counts all fuel aboard, also what lies in the tray of a drill, and the plan for the dark with it', () => {
+    const t = bench(1);
+    const have = () => fuelPlan(board(t), skyAt(t.config, 0)).have;
+    const [before, planned] = [readFuel(board(t)), have()];
     give(t, { object: objectOf(t, 'drill').id }, B.fuel.item, 20);
-    expect(readFuel(board(t))).toEqual(before);
     give(t, { tile: t.at(6, 6) }, B.fuel.item, 20);
-    expect(readFuel(board(t)).elsewhere).toBeCloseTo(before.elsewhere + 20 / B.fuel.perHour);
+    expect(readFuel(board(t))).toEqual({ store: before.store, elsewhere: expect.closeTo(before.elsewhere + 40 / B.fuel.perHour) });
+    expect(have()).toBeCloseTo(planned + 40 / B.fuel.perHour);
+  });
+
+  it('while driving, otters fill the generator from the tray of a drill, to the last piece', () => {
+    const urgent = Math.ceil(B.fuel.urgentHours * B.fuel.perHour);
+    const t = bench(1, withStart({ fuel: urgent, goods: {} }));
+    setAll(t, { hunger: 90, rest: 90 });
+    const drill = objectOf(t, 'drill');
+    give(t, { object: drill.id }, B.fuel.item, 40);
+    t.step({ type: 'travel.set', moving: true });
+    t.until(() => t.b.travel.phase === 'moving', t.seconds(B.travel.foldSeconds + 1));
+    t.until(() => !drill.holds[B.fuel.item], t.seconds(40));
+    expect(readFuel(board(t)).store).toBeGreaterThan(urgent / B.fuel.perHour);
   });
 });

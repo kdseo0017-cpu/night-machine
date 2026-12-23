@@ -229,8 +229,8 @@ describe('the shale at the top', () => {
     const heart = b.objects.find((o) => B.objects[o.def]?.fuelStore)!;
     heart.holds[B.fuel.item] = 100;
     expect(aboard(session.board(), B.fuel.item)).toBe(0);
-    const tile = Object.keys(b.stock)[0]!;
-    b.stock[tile]![B.fuel.item] = 7;
+    b.stock[Object.keys(b.stock)[0]!]![B.fuel.item] = 4;
+    b.objects.find((o) => B.objects[o.def]?.device)!.holds[B.fuel.item] = 3;
     expect(aboard(session.board(), B.fuel.item)).toBe(7);
   });
 });

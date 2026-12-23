@@ -326,9 +326,8 @@ export function readFuel(g: Board): FuelReading {
   const held = amountOf(heartOf(g)?.holds, fuel.item);
   const burning = g.b.fuel.burnt > 0 ? Math.max(0, 1 - g.b.fuel.burnt / fuelTicks(g)) : 0;
   const rate = fuelRate(g);
-  // What a drill has dug and nobody has fetched yet does not count (docs/design/power-research-craft-skills.md, 4.6).
-  const inDevices = g.b.objects.reduce((sum, o) => sum + amountOf(o.holds, fuel.item), 0);
-  return { store: (held + burning) / rate, elsewhere: (total(g.b, fuel.item) - inDevices) / rate };
+  // What a drill has dug and nobody has fetched yet counts too: otters fill up from there as well.
+  return { store: (held + burning) / rate, elsewhere: (total(g.b, fuel.item) - held) / rate };
 }
 
 /** The running machine burns one piece after the other. False = there is nothing left. */

@@ -129,7 +129,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
    *Changed from the old game: it had one fuel. Chemfuel goes last because the workbench needs it too; it does go in, so a refinery that ate all the shale never stops the machine.*
 5. `[tuned]` **Automatic refilling can be switched off** at the generator (default on). Off means that no new refuelling job starts *while the machine is anchored*, urgent ones included; otters already on their way finish. The switch turns itself on again at the alarm two hours before the dark era and whenever the anchor starts to fold. "Fill up now" works regardless.
    *Changed from the old game: the switch held always. Here a forgotten switch would mean standing still in the dark era. It is needed because the store would otherwise swallow up to 300 shale that the player wants to refine first.*
-6. `[decided]` The fuel line adds shale and chemfuel in hours, generator and racks apart. Goods in device trays are not counted.
+6. `[decided]` The fuel line adds shale and chemfuel in hours, generator and the rest apart. *(Changed 2026-12-23, director:)* everything aboard counts, also what lies in the tray of a drill; otters fill the generator from there too, while driving as well.
 
 ---
 
