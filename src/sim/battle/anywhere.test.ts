@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig, type BattleConfig, type StartDef } from '../../config';
 import { saveWorld } from '../../core/serialize';
 import { at, readBattle, type Board } from './battle';
+import { calendarTick, skyAt, type Sky } from './calendar';
 import { eachDeckTile, landAt } from './derive';
 import { change, lay, total } from './goods';
 import { markedTiles } from './outside';
 import { onField } from './rig';
 import { crush, eachStanding, fieldsOnMap, groundKey, standingAt, tileOfGround } from './terrain';
-import { BARE, HOUSE, bench, eventsOf, rolling, setAll, setHour, stageRaid, type Bench } from './testHelpers';
-import { goalOf, lengthOf, onGround } from './travel';
+import { BARE, HOUSE, bench, eventsOf, rolling, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
+import { goalOf, goalProblem, isBound, lengthOf, onGround } from './travel';
 
 const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
@@ -102,6 +103,58 @@ describe('a goal', () => {
     dark.step();
     dark.step({ type: 'travel.go', x: 0, y: -far * 2 });
     expect(goalOf(dark.b.travel)).toEqual({ x: 0, y: -far * 2 });
+  });
+
+  it('costs its fuel however often the machine stops and departs on the way', () => {
+    const used = (tap: boolean): number => {
+      const t = bench(1, { ...BARE, ...LIGHT, start: FULL });
+      const had = store(t);
+      t.step({ type: 'travel.go', x: 60, y: 0 });
+      for (let i = 0; i < 2 * HOUR * 4 && t.b.travel.x < 58; i++) {
+        const { phase, step } = t.b.travel;
+        if (tap && phase === 'moving' && step.done > 0) t.step({ type: 'travel.set', moving: false });
+        else if (tap && phase === 'lowering' && step.done === 0) t.step({ type: 'travel.go', x: 60, y: 0 });
+        else t.step();
+      }
+      expect(t.b.travel.x).toBe(58);
+      return had - store(t);
+    };
+    expect(used(true)).toBeGreaterThanOrEqual(used(false));
+  });
+
+  it('that is refused changes nothing: the lever stays down, too', () => {
+    const t = bench(1, { ...BARE, ...LIGHT, start: { ...FULL, fuel: 5 } });
+    t.step({ type: 'debug.raid', count: 1 });
+    t.step({ type: 'lever.set', down: true });
+    t.b.monsters = [];
+    t.until(() => t.b.raid === null, HOUR);
+    expect(t.reason({ type: 'travel.go', x: 900, y: 0 })).toBe('fuelShort');
+    expect(t.reason({ type: 'travel.go', x: 0, y: 0 })).toBe('unchanged');
+    expect(t.b.leverDown).toBe(true);
+    t.step({ type: 'travel.go', x: 3, y: 0 });
+    expect([t.b.leverDown, isBound(t.b.travel, true)]).toEqual([false, true]);
+  });
+
+  it('is red in advance when the machine cannot set out at all', () => {
+    const t = bench(1, { ...BARE, ...LIGHT, start: { ...FULL, fuel: 0, goods: {} } });
+    const sky = (): Sky => skyAt(t.config, calendarTick(t.b, t.world.clock));
+    expect(goalProblem(board(t), sky(), 5, 5)).toBe('noFuel');
+    const down = bench(1, { ...BARE, ...LIGHT, start: FULL });
+    down.step({ type: 'debug.raid', count: 1 });
+    down.step({ type: 'lever.set', down: true });
+    expect(goalProblem(board(down), skyAt(down.config, calendarTick(down.b, down.world.clock)), 5, 5)).toBe('leverDown');
+  });
+
+  it('is forgotten with a stop, but its direction is not: the next departure without a goal goes on along it', () => {
+    const t = bench(1, { ...BARE, ...LIGHT, start: FULL });
+    t.step({ type: 'travel.go', x: 60, y: -25 });
+    t.until(() => t.b.travel.x === 5, HOUR);
+    t.step({ type: 'travel.set', moving: false });
+    arrive(t);
+    const { x, y } = t.b.travel;
+    t.step({ type: 'travel.set', moving: true });
+    t.until(() => t.b.travel.x === x + 60, 3 * HOUR);
+    expect(t.b.travel.y).toBe(y - 25);
   });
 
   it('reached in the dark, the machine goes on the same way; a direction can be given and changed', () => {

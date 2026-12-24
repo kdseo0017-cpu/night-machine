@@ -166,7 +166,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     const there = o.cost > 0 ? [tileOf(o), o.toY * width + o.toX] : [tileOf(o)];
     if (b.travel.phase !== 'anchored' && there.some((t) => !onDeck(b, width, t))) out.push(`otter ${o.id} is outside while the machine is ${b.travel.phase}`);
     if (!onDeck(b, width, tileOf(o)) && rock(tileOf(o))) out.push(`otter ${o.id} is inside a rock`);
-    if (!onDeck(b, width, tileOf(o)) && (o.asleep || ((o.device >= 0 || o.plot >= 0) && !onDeck(b, width, o.post)))) out.push(`otter ${o.id} is outside and sleeps or works a machine`);
+    if (!onDeck(b, width, tileOf(o)) && (o.asleep || ((o.device >= 0 || o.plot >= 0) && !o.haul && !onDeck(b, width, o.post)))) out.push(`otter ${o.id} is outside and sleeps or works a machine`);
     if (o.dig) {
       if (b.leverDown || o.outfit !== 'work' || o.down) out.push(`otter ${o.id} digs in combat gear`);
       if (b.otters.some((x) => x !== o && x.dig?.tile === o.dig?.tile)) out.push(`two otters dig at ${o.dig.tile}`);

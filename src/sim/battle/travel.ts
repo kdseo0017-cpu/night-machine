@@ -110,7 +110,7 @@ function aim(g: Battle): boolean {
     if (!noRest(g, skyNow(g))) return false;
     way.on = true;
     // A way of no length has no direction: it keeps the one it had.
-    if (steps === 0) [way.dx, way.dy] = heading(g.b);
+    if (steps === 0) ({ dx: way.dx, dy: way.dy } = travel.course);
   }
   const all = Math.max(Math.abs(way.dx), Math.abs(way.dy));
   const at = way.made++;
@@ -119,14 +119,21 @@ function aim(g: Battle): boolean {
   return true;
 }
 
+/** Why a machine that stands cannot set out at all, or null. With no raid on, departing raises the lever by itself. */
+function startProblem(g: Board): string | null {
+  if (isBound(g.b.travel, true)) return null;
+  if (g.b.leverDown && g.b.raid) return 'leverDown';
+  return hasFuel(g) ? null : 'noFuel';
+}
+
 /** Sets out on a way, or takes it instead of the one it is on. */
 function take(g: Battle, dx: number, dy: number, on: boolean): CommandResult {
   const { travel } = g.b;
-  const bound = isBound(travel, true);
-  if (!bound && g.b.leverDown) return no('leverDown');
-  if (!bound && !hasFuel(g)) return no('noFuel');
+  const problem = startProblem(g);
+  if (problem) return no(problem);
   travel.way = { ...nextStop(travel), dx: dx + 0, dy: dy + 0, made: 0, on };
-  if (bound) return OK;
+  if (dx !== 0 || dy !== 0) travel.course = { dx: dx + 0, dy: dy + 0 };
+  if (isBound(travel, true)) return OK;
   // The machine never leaves with an otter outside: the anchors wait for the last one [director 2026-12-23].
   if (outsiders(g).length > 0) setLeaving(g, true);
   else turn(g, true);
@@ -139,27 +146,33 @@ export function goalProblem(g: Board, sky: Sky, x: number, y: number): string | 
   const from = nextStop(travel);
   const goal = goalOf(travel);
   if (goal ? goal.x === x && goal.y === y : from.x === x && from.y === y && !isBound(travel, true)) return 'unchanged';
-  return !noRest(g, sky) && hasFuel(g) && !reaches(g, x, y) ? 'fuelShort' : null;
+  return startProblem(g) ?? (!noRest(g, sky) && !reaches(g, x, y) ? 'fuelShort' : null);
 }
 
 /** The player points at a place. */
 export function setGoal(g: Battle, x: number, y: number): CommandResult {
   const from = nextStop(g.b.travel);
-  const problem = goalProblem(g, skyNow(g), x, y);
-  return problem ? no(problem) : take(g, x - from.x, y - from.y, false);
+  return take(g, x - from.x, y - from.y, false);
 }
 
 /** The player gives a direction. */
 export function steer(g: Battle, dx: number, dy: number): CommandResult {
-  const { way } = g.b.travel;
-  if (way?.on && way.dx === dx && way.dy === dy) return no('unchanged');
   return take(g, dx, dy, true);
+}
+
+/** Why an order to drive or to stop changes nothing, or null. Asked before anything is touched. */
+export function orderProblem(g: Battle, order: { x: number; y: number } | { dx: number; dy: number } | { moving: boolean }): string | null {
+  const { travel } = g.b;
+  if ('x' in order) return goalProblem(g, skyNow(g), order.x, order.y);
+  if ('moving' in order) return isBound(travel, order.moving) ? 'unchanged' : order.moving ? startProblem(g) : null;
+  const { way } = travel;
+  return way?.on && way.dx === order.dx && way.dy === order.dy ? 'unchanged' : startProblem(g);
 }
 
 /** The player departs in the direction the machine last had, or anchors. */
 export function setTravel(g: Battle, moving: boolean): CommandResult {
-  if (isBound(g.b.travel, moving)) return no('unchanged');
-  if (moving) return take(g, ...heading(g.b), true);
+  const { dx, dy } = g.b.travel.course;
+  if (moving) return take(g, dx, dy, true);
   anchorNow(g);
   return OK;
 }

@@ -22,7 +22,9 @@ export const colonySystem: System = {
   update(ctx) {
     const g = openBattle(ctx);
     if (!g) return;
-    if (g.b.travel.phase === 'moving' && !burnFuel(g)) {
+    // The last step before a stop is driven on fuel too.
+    const { phase, step } = g.b.travel;
+    if ((phase === 'moving' || step.done > 0) && !burnFuel(g) && phase === 'moving') {
       ctx.emit({ type: 'fuel.empty' });
       anchorNow(g);
     }

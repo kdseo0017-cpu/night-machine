@@ -113,7 +113,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     used: {},
     dug: {},
     fuel: { burnt: 0, filling: false, ordered: false },
-    travel: { phase: 'anchored', left: 0, x: 0, y: 0, gone: 0, step: { dx: 1, dy: 0, done: 0 }, way: null, leaving: false },
+    travel: { phase: 'anchored', left: 0, x: 0, y: 0, gone: 0, step: { dx: 1, dy: 0, done: 0 }, way: null, leaving: false, course: { dx: 1, dy: 0 } },
     startTick: start.hour * hour,
     era: { grace: -1, credit: 0, dark: false, short: false, survived: 0, keeper: -1, early: -1 },
     signal: start.signal,

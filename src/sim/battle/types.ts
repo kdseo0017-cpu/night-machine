@@ -366,6 +366,8 @@ export interface Travel {
   way: { x: number; y: number; dx: number; dy: number; made: number; on: boolean } | null;
   /** The player has pressed depart, and somebody is still outside: the anchors fold once the last one is aboard. */
   leaving: boolean;
+  /** The way it last had: "depart" without a goal goes on along it. */
+  course: { dx: number; dy: number };
 }
 
 /** What can be broken on a tile: a fallen wall or door, a fallen turret, a dented wall or door. */

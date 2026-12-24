@@ -241,7 +241,9 @@ export class Session {
     this.drivenBefore = this.driven;
     const { x, y } = shiftOf(b);
     this.driven = { x: b.travel.x + x, y: b.travel.y + y, gone: b.travel.gone / 1000 };
-    follow(this.monsters, b.monsters, (m) => (d && onGround({ b, d }, m as Monster) ? { x, y } : null));
+    // One that stands before the bow is pushed along: the ground slides away under it.
+    const pushed = (m: Stride): boolean => !d || d.deck[(m.y - b.travel.step.dy) * d.width + m.x - b.travel.step.dx] === 1;
+    follow(this.monsters, b.monsters, (m) => (d && onGround({ b, d }, m as Monster) && !pushed(m) ? { x, y } : null));
     follow(this.otters, b.otters, () => null);
   }
 }
