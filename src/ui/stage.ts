@@ -15,7 +15,7 @@ import { fuelPlan } from '../sim/battle/era';
 import { isBound } from '../sim/battle/travel';
 import type { StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
-import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
+import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { Camera } from './camera';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, DIMMEST, LeverScene, WARM_REACH } from './lamps';
@@ -744,12 +744,7 @@ export class Stage {
       // The same rock keeps its shape while it passes.
       drawRock(ctx, x + ahead, y, (x + driven) * 1009 + y, lookOf(def), leftIn(board, tile) / (cfg.terrain[def]?.amount ?? 1));
       if (!isMarked(board, tile)) continue;
-      // Marked for digging: a stake with a flag.
-      ctx.fillStyle = '#2a1c0c';
-      ctx.fillRect(x + ahead + 0.44, y + 0.16, 0.08, 0.68);
-      ctx.fillStyle = '#ffd23e';
-      polygon(ctx, [x + ahead + 0.5, y + 0.16, x + ahead + 0.92, y + 0.32, x + ahead + 0.5, y + 0.48]);
-      ctx.fill();
+      drawPick(ctx, x + ahead, y);
     }
     // What hangs on the hull goes down with the anchors, and works the faster the more there is under it.
     for (const o of b.objects) {

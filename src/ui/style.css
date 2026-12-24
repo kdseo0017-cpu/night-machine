@@ -315,16 +315,24 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 #table { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); padding: 16px 20px; z-index: 7; background: rgba(15, 19, 24, 0.98); display: grid; gap: 10px; }
 #table .title { font-size: 18px; }
 #table p { margin: 0; color: var(--soft); font-size: 13px; max-width: 700px; }
-.jobs th, .jobs td { padding: 4px 5px; text-align: center; border-bottom: 1px solid #232b33; }
-.jobs th:first-child, .jobs td:first-child { padding-right: 14px; }
-.jobs button { min-width: 44px; padding: 7px 8px; }
-.jobs .who i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
-.mark button, b.mark { font-size: 17px; line-height: 1.2; }
+#table.work { width: min(1240px, calc(100vw - 40px)); padding: 22px 28px; gap: 16px; }
+#table.work .title { font-size: 24px; }
+#table.work p { font-size: 15px; max-width: none; }
+.jobs { table-layout: fixed; }
+.jobs th, .jobs td { padding: 7px 4px; text-align: center; border-bottom: 1px solid #232b33; }
+.jobs th { font-size: 15px; }
+.jobs th:first-child { width: 158px; }
+.jobs button { width: 100%; min-height: 50px; padding: 4px 2px; font-size: 15px; }
+.jobs .who { text-align: left; font-size: 18px; white-space: nowrap; }
+.jobs .who > * { vertical-align: middle; }
+.otterFace { width: 56px; height: 56px; margin-right: 10px; }
+.jobs .mark button { font-size: 27px; line-height: 1; }
+b.mark { font-size: 20px; line-height: 1.2; }
 .mark.first button, b.mark.first { color: #ffc845; }
 .mark.normal button, b.mark.normal { color: #dfe8ed; }
 .mark.helping button, b.mark.helping { color: #7f8d97; }
 .mark.never button, b.mark.never { color: #a04b42; }
-.legend { display: flex; gap: 18px; color: var(--soft); font-size: 13px; }
+.legend { display: flex; gap: 26px; color: var(--soft); font-size: 16px; }
 .legend b { margin-right: 6px; }
 
 #work { display: grid; gap: 6px; }

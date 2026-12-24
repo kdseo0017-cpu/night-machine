@@ -773,8 +773,11 @@ await clickTile(4, 6);
 await wordsWhole('a mushroom tile');
 await press('#info [data-send*="crop.clear"]');
 expect(Object.keys((await battle()).crops).length === crops + 1, 'one is given up');
+// Nobody strolls under the mouse meanwhile.
+await press('#pause');
 const bare = await freeFloor();
 await clickTile(bare.x, bare.y);
+await press('#pause');
 expect((await text('#info')).startsWith('✕방'), 'a click on the floor tells about the room');
 await wordsWhole('a room');
 await page.keyboard.press('Escape');
@@ -941,15 +944,19 @@ const over = await at(spot.x, spot.y);
 await page.mouse.move(over.x, over.y);
 await wait(400);
 expect(/바위|광맥/.test(await text('#tip')), `under the mouse stands what it is (${await text('#tip')})`);
-await press('#crew .card >> nth=0');
 await clickTile(spot.x, spot.y);
+expect((await marks()) === 0 && (await page.isVisible('#info [data-send*="dig.mark"]')), 'a click on a group only opens its window, with a button to dig');
+await shot('54-group');
+await wordsWhole('the window of a rock or vein');
+await press('#info [data-send*="dig.mark"]');
 const patch = await marks();
-expect(patch > 0, `a click marks a whole patch (${patch})`);
-expect(await page.isVisible('#info'), 'and the panel that was open stays open');
+expect(patch > 0, `the button orders the whole group (${patch})`);
 await shot('54-marked');
-await clickTile(spot.x, spot.y);
-expect((await marks()) === 0, 'another click takes the marks off');
+await page.keyboard.press('KeyG');
+await wait(150);
+expect((await marks()) === 0, 'the key takes the order off again');
 await page.keyboard.press('Escape');
+await press('#work [data-id="dig"]');
 {
   const [a, z] = [await at(spot.x, spot.y), await at(spot.x + 5, spot.y + 5)];
   const seen = await page.evaluate(() => globalThis.nightMachine.screenOf(0, 0));
@@ -962,7 +969,8 @@ await page.keyboard.press('Escape');
   await page.mouse.up();
   await wait(150);
   const now = await page.evaluate(() => globalThis.nightMachine.screenOf(0, 0));
-  expect((await marks()) > 0 && Math.hypot(now.x - seen.x, now.y - seen.y) < 1, 'dragging from a rock marks the area and leaves the view where it is');
+  expect((await marks()) > 0 && Math.hypot(now.x - seen.x, now.y - seen.y) < 1, 'dragging with the tool marks the area and leaves the view where it is');
+  await page.keyboard.press('Escape');
 }
 // The stone aboard fills the racks, so nobody goes for more of it. Ore there is none yet.
 await markNearest('ore', 4);

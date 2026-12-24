@@ -10,11 +10,12 @@ import { commandable } from '../sim/battle/commands';
 import { errandProblem } from '../sim/battle/errands';
 import { builders, demolishGives, jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
+import { leftIn, patchOf } from '../sim/battle/outside';
 import { isThere } from '../sim/battle/pastime';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
 import type { Goods } from '../config';
-import type { Controls } from './controls';
+import { digOrders, type Controls } from './controls';
 import { hungBefore } from '../sim/battle/rig';
 import { killsOf } from './diary';
 import { t } from './i18n';
@@ -353,6 +354,16 @@ function thingHtml(session: Session, board: Board, tile: number): string {
       parts.push(`<div>${escape(t('fuel.hours', { n: Math.floor(store) }))} · ${escape(t('fuel.elsewhere', { n: Math.floor(elsewhere) }))}</div>`);
     }
     return parts.join('');
+  }
+  const kind = Object.keys(cfg.terrain)[(d.land[tile] ?? 0) - 1];
+  if (kind !== undefined) {
+    // All that hangs together is one thing here: what is left in it, and the word to dig.
+    const patch = patchOf(board, tile);
+    const item = cfg.terrain[kind]?.item ?? '';
+    const { dig, off } = digOrders(board, patch);
+    const order = (tiles: number[], on: boolean): string => sender({ type: 'dig.mark', tiles, on }, escape(t(on ? 'tool.dig' : 'cancel.dig')));
+    const buttons = `${dig.length > 0 ? order(dig, true) : ''}${off.length > 0 ? order(off, false) : ''}`;
+    return `${title(kind)}<div>${swatch(item)} ${escape(t(`item.${item}`))} ${patch.reduce((sum, x) => sum + leftIn(board, x), 0)}</div>${buttons ? `<div class="row do">${buttons}</div>` : `<div class="bad">${escape(t('reason.tooFar'))}</div>`}`;
   }
   if (!base) {
     const goods = goodsText(b.stock[key]);

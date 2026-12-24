@@ -5,6 +5,7 @@ import { patchOf, inDigReach, markedTiles } from '../sim/battle/outside';
 import { hangsAt } from '../sim/battle/rig';
 import { rackGroup } from '../sim/battle/goods';
 import { paceHere } from '../sim/battle/devices';
+import type { GameCommand } from '../sim/types';
 import { Controls } from './controls';
 import { setLang, t } from './i18n';
 import { Notes } from './notes';
@@ -22,8 +23,9 @@ const setup = () => {
   const controls = new Controls((reason) => refused.push(reason), () => undefined);
   const board = () => session.board();
   const step = (): string[] => session.frame(1 / 30).flatMap((e) => (e.type === 'command.rejected' ? [e.reason] : []));
-  /** Presses on one tile and lets go on another; the same one is a click. */
+  /** With the tool in hand: presses on one tile and lets go on another; the same one is a click. */
   const drag = (from: number, to: number): string[] => {
+    if (controls.tool.kind !== 'dig') controls.take({ kind: 'dig' });
     controls.hover = from;
     if (!controls.startMarking(board())) return ['not started'];
     controls.hover = to;
@@ -31,14 +33,75 @@ const setup = () => {
     controls.endMarking(session);
     return step();
   };
+  /** A click with nothing in hand. */
+  const click = (tile: number): void => {
+    const { width } = board().d;
+    controls.hover = tile;
+    controls.use(session, (tile % width) + 0.5, Math.floor(tile / width) + 0.5);
+    controls.follow(board());
+  };
   const rocks = (): number[] => [...board().d.land.keys()].filter((x) => board().d.land[x] !== 0);
-  return { session, controls, board, step, drag, rocks, refused };
+  /** A group of several tiles, all of them near enough. */
+  const group = (): number[] => rocks().map((x) => patchOf(board(), x)).find((p) => p.length > 1 && p.every((x) => inDigReach(board(), x)))!;
+  return { session, controls, board, step, drag, click, rocks, group, refused };
 };
 
-describe('marking', () => {
+describe('ordering to dig', () => {
+  const sent = (html: string): GameCommand[] => [...html.matchAll(/data-send="([^"]*)"/g)].map((m) => JSON.parse(m[1]!.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))) as GameCommand);
+
+  it('a click on a rock or vein only chooses the group; the button in its window orders it, and takes the order off', () => {
+    const { session, controls, board, step, click, group } = setup();
+    const patch = group();
+    click(patch[0]!);
+    expect([step(), markedTiles(board()), controls.inspected]).toEqual([[], [], patch[0]]);
+    const orders = (): GameCommand[] => sent(panelHtml(session, board(), controls.inspected, false));
+    expect(orders()).toEqual([{ type: 'dig.mark', tiles: patch, on: true }]);
+    session.send(orders()[0]!);
+    step();
+    expect(markedTiles(board()).sort()).toEqual([...patch].sort());
+    expect(orders()).toEqual([{ type: 'dig.mark', tiles: patch, on: false }]);
+    // Another click anywhere on the same group closes it, and one more opens it again.
+    click(patch[1]!);
+    expect([controls.inspected, markedTiles(board()).length]).toEqual([-1, patch.length]);
+  });
+
+  it('the key does the same for the open window, and else takes the tool in hand', () => {
+    const { session, controls, board, step, click, group } = setup();
+    controls.dig(session);
+    expect(controls.tool.kind).toBe('dig');
+    controls.dig(session);
+    expect(controls.tool.kind).toBe('hand');
+    const patch = group();
+    click(patch[0]!);
+    controls.dig(session);
+    step();
+    expect(markedTiles(board()).length).toBe(patch.length);
+    controls.dig(session);
+    step();
+    expect(markedTiles(board())).toEqual([]);
+  });
+
+  it('out of reach the window says so, and has no button', () => {
+    const { session, board, rocks } = setup();
+    const far = rocks().find((x) => patchOf(board(), x).every((y) => !inDigReach(board(), y)))!;
+    const html = panelHtml(session, board(), far, false);
+    expect([sent(html), html.includes(t('reason.tooFar'))]).toEqual([[], true]);
+  });
+
+  it('the window closes when the machine drives off', () => {
+    const { session, controls, step, click, group, board } = setup();
+    click(group()[0]!);
+    session.send({ type: 'travel.set', moving: true });
+    for (let i = 0; i < (B.travel.foldSeconds + 1) * 30; i++) step();
+    controls.follow(board());
+    expect(controls.inspected).toBe(-1);
+  });
+});
+
+describe('the tool for digging', () => {
   it('a click marks all that hangs together, and takes the marks off again', () => {
-    const { board, drag, rocks } = setup();
-    const patch = rocks().map((x) => patchOf(board(), x)).find((p) => p.length > 1 && p.every((x) => inDigReach(board(), x)))!;
+    const { board, drag, group } = setup();
+    const patch = group();
     const [first] = patch as [number];
     expect(drag(first, first)).toEqual([]);
     expect(markedTiles(board()).sort()).toEqual([...patch].sort());
@@ -46,24 +109,25 @@ describe('marking', () => {
     expect(markedTiles(board())).toEqual([]);
   });
 
-  it('Escape in the middle of a drag sets no marks', () => {
+  it('Escape in the middle of a drag sets no marks, and leaves the tool in hand', () => {
     const { session, controls, board, step, rocks } = setup();
     const [from] = rocks().filter((x) => inDigReach(board(), x)) as [number];
+    controls.take({ kind: 'dig' });
     controls.hover = from;
     expect(controls.startMarking(board())).toBe(true);
     expect(controls.putAway()).toBe(true);
     controls.endMarking(session);
     expect(step()).toEqual([]);
     expect(markedTiles(board())).toEqual([]);
-    expect(controls.putAway()).toBe(false);
+    expect(controls.tool.kind).toBe('dig');
   });
 
-  it('dragging marks everything in the area that is near enough, whatever its kind; from a marked one it takes marks off', () => {
+  it('dragging marks everything in the area that is near enough, from bare ground too; once more, it takes the marks off', () => {
     const { board, drag, rocks } = setup();
     const { width } = board().d;
     const near = rocks().filter((x) => inDigReach(board(), x));
-    const [from] = near as [number];
-    const to = from + 20 * width + 12;
+    const from = near[0]! - 1 - width;
+    const to = from + 21 * width + 13;
     const inside = (x: number): boolean => x % width >= from % width && x % width <= to % width && x >= from - (from % width) && x <= to;
     drag(from, to);
     const want = near.filter(inside);
@@ -73,24 +137,10 @@ describe('marking', () => {
     expect(markedTiles(board())).toEqual([]);
   });
 
-  it('leaves what is selected or open alone, and says why nothing is marked', () => {
-    const { session, controls, board, drag, rocks } = setup();
-    const id = board().b.otters[0]!.id;
-    controls.choose(session, id);
-    const near = rocks().find((x) => inDigReach(board(), x))!;
-    drag(near, near);
-    expect(controls.selected).toBe(id);
+  it('says why nothing is marked, and takes no orders while the machine drives', () => {
+    const { session, board, drag, rocks, step } = setup();
     const far = rocks().find((x) => patchOf(board(), x).every((y) => !inDigReach(board(), y)))!;
     expect(drag(far, far)).toEqual(['tooFar']);
-  });
-
-  it('begins on rocks and veins only, with nothing in hand, while the machine stands', () => {
-    const { session, controls, board, drag, rocks, step } = setup();
-    const { deck } = board().b;
-    expect(drag((deck.y - 2) * board().d.width + deck.x, 0)).toEqual(['not started']);
-    controls.take({ kind: 'demolish' });
-    expect(drag(rocks()[0]!, 0)).toEqual(['not started']);
-    controls.reset();
     session.send({ type: 'travel.set', moving: true });
     for (let i = 0; i < (B.travel.foldSeconds + 1) * 30; i++) step();
     expect(board().b.travel.phase).toBe('moving');

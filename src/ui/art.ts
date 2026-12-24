@@ -784,6 +784,29 @@ function drawShelf(ctx: Ctx, x: number, y: number, w: number, h: number, look: L
   });
 }
 
+/** A pickaxe one can see through, over whatever is to be dug. */
+export function drawPick(ctx: Ctx, x: number, y: number): void {
+  ctx.save();
+  ctx.translate(x + 0.5, y + 0.5);
+  ctx.rotate(-0.75);
+  ctx.globalAlpha = 0.6;
+  ctx.lineCap = 'round';
+  // Once dark and wide for the edge, once light.
+  for (const [color, more] of [['#14181c', 0.07], ['#ffe9a8', 0]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.08 + more;
+    ctx.beginPath();
+    ctx.moveTo(0, -0.2);
+    ctx.lineTo(0, 0.36);
+    ctx.stroke();
+    ctx.lineWidth = 0.1 + more;
+    ctx.beginPath();
+    ctx.arc(0, 0.16, 0.4, -Math.PI / 2 - 0.85, -Math.PI / 2 + 0.85);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ---- the living
 
 export interface OtterPose {

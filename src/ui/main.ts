@@ -443,6 +443,9 @@ addEventListener('keydown', (e) => {
     case 'KeyJ':
       if (!session.playback) switchWindow('log');
       break;
+    case 'KeyG':
+      if (!session.playback) controls.dig(session);
+      break;
     case 'KeyC':
       stage.centre(session);
       break;

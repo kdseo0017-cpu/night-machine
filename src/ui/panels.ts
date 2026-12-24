@@ -8,7 +8,7 @@ import { cropGoal, foodDays, isDish, plainOnly, restartAt, stockOf } from '../si
 import { amountOf, kindsIn, total } from '../sim/battle/goods';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
 import type { DeckObject, Otter } from '../sim/battle/types';
-import { escape, meter, sender, swatch, toTable } from './bits';
+import { escape, meter, otterFace, sender, swatch, toTable } from './bits';
 import { t } from './i18n';
 import { itemLook, MOOD_COLORS, OTTER_SCARVES } from './looks';
 import type { Session } from './session';
@@ -163,7 +163,7 @@ export function tableHtml(board: Board): string {
       const set = (by: number) => ({ type: 'otter.mark', otter: o.id, column, mark: step(MARKS, is, by) }) as const;
       return `<td class="mark ${is}">${sender(set(1), MARK_SIGNS[is], false, { ask: `mark.${is}`, back: set(-1) })}</td>`;
     });
-    return `<tr><td class="who"><i style="background:${OTTER_SCARVES[i % OTTER_SCARVES.length]}"></i>${escape(t(o.name))}</td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', DIETS, [o], o.id)}</tr>`;
+    return `<tr><td class="who">${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, moodStep(board, o.mood))}<span>${escape(t(o.name))}</span></td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', DIETS, [o], o.id)}</tr>`;
   });
   // One row that sets the switches of everybody.
   const { otters } = board.b;

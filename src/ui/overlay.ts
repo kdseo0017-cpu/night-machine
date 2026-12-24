@@ -3,6 +3,7 @@ import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { coverage, jobTiles } from '../sim/battle/placement';
+import { patchOf } from '../sim/battle/outside';
 import { hangsAt } from '../sim/battle/rig';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import type { Job } from '../sim/battle/types';
@@ -95,7 +96,7 @@ export class Overlay {
     }
 
     // What a press on a rock or a vein would mark, or the area that is being drawn over them.
-    if (controls.marking || (controls.tool.kind === 'hand' && b.travel.phase === 'anchored' && !session.playback)) {
+    if (controls.tool.kind === 'dig' && !session.playback) {
       const { marking } = controls;
       ctx.strokeStyle = '#ffd23e';
       ctx.lineWidth = 2 * px;
@@ -104,8 +105,9 @@ export class Overlay {
         const ys = [Math.floor(marking.from / d.width), Math.floor(controls.hover / d.width)];
         ctx.strokeRect(Math.min(...xs), Math.min(...ys), Math.abs((xs[0] ?? 0) - (xs[1] ?? 0)) + 1, Math.abs((ys[0] ?? 0) - (ys[1] ?? 0)) + 1);
       }
-      ctx.fillStyle = marking && !marking.on ? 'rgba(255,255,255,0.22)' : 'rgba(255,210,62,0.3)';
-      for (const t of controls.toMark(board)) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
+      const { tiles, on } = controls.toMark(board);
+      ctx.fillStyle = on ? 'rgba(255,210,62,0.3)' : 'rgba(255,255,255,0.22)';
+      for (const t of tiles) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
     }
 
     this.otterSigns(ctx, session, board, controls, px);
@@ -116,6 +118,11 @@ export class Overlay {
   /** A frame around the thing whose panel is open. */
   private frame(ctx: Ctx, board: Board, tile: number, floor: boolean, px: number): void {
     const { width } = board.d;
+    if (board.d.land[tile]) {
+      ctx.fillStyle = 'rgba(200,225,255,0.3)';
+      for (const t of patchOf(board, tile)) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
+      return;
+    }
     const o = board.b.objects.find((x) => x.id === board.d.objectOn[tile]);
     const key = String(tile);
     const room = !floor && (o || board.map.base[key] || board.b.crops[key]) ? undefined : roomAt(board.d, tile);
