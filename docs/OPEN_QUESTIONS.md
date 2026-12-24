@@ -211,6 +211,14 @@ The director decided: two modules at the start, one side of the first torn open,
 - **B2-R87 The watch of a dark night [director 2026-12-24]; how [Claude, for testing].** The rule is in `docs/design/otters-day.md`, 5.15. Measured with three otters on the first night of the dark era, by the hour at which one may go to bed early (share of the night with somebody up; otter-hours of the next day's work slept through, of 36): never 37% and 0; 19:00 71% and 0.5; 18:30 79% and 0.4; **18:00 88% and 0.9**; 17:30 97% and 1.4; 17:00 94% and 2.0. 18:00 was chosen. The least rest of a watcher was 75, so the safe line of 50 was never reached; the least rest of anybody was 25, at bedtime.
 - **B2-R88 Orders to dig [director 2026-12-24]; the edges [Claude, for testing].** The window of a rock or vein tells what is left in the whole group. Out of reach it has no button and says so. The key is G: with such a window open it gives or takes back that order, else it takes the tool in hand. With the tool a click takes the whole group and a drag everything in the area; it takes orders off when it begins on something ordered or when all in the area is ordered already. While the machine drives nothing can be chosen.
 - **B2-R89 Several dishes in one go [director 2026-12-24]; the edges [Claude, for testing].** The stove holds 18 mushrooms, as many as an otter carries. They do not spoil in it, as before; so a stove filled at a target that is lowered afterwards keeps them until the next dish.
+- **B2-R91 Driving anywhere [director 2026-12-24]; the edges [Claude, for testing].** The rules are in `docs/design/raids-screen.md`, 1.5.5 to 1.5.7.
+  - *Not locked in a raid.* The order for this stage held the machine at its place during a raid; the decisions of the same day took that back, so only the lever holds it.
+  - *Beyond the fuel.* A red goal is refused, as everything red is; in the light one can always go nearer or stop halfway.
+  - *A direction* is offered from the departure warning on, two hours before the dark, since one has to be under way when it begins. A machine under way without an end goes on in the light until it is told to stop.
+  - *Stopping* between two tiles: the step is driven to its end while the anchors go down, 0.9 s at most.
+  - *Marks* for digging are taken off when the machine rolls away, and goods on the ground stay behind, as before.
+  - *The ground.* One group of 2 or 3 tiles of rock in every square of 22 tiles, one of 1 or 2 tiles of vein in every square of 23, one shale field in every square of 100, along or across, none within 10 tiles of the start. Within 25 tiles of a stop that is about 410 stone and 310 ore on average, as before; never less than 90 and 80 at 1,200 stops. Four dark eras of driving in a straight line add less than 20 kB of crushed rocks to a saved game.
+  - *Crushed* counts the 3 tiles around the machine too: nothing may stand there, and the machine is there already.
 - **B2-R72 What the bots made of the new start.** Seeds 1-24 to the end of day 25, with everything up to B2-R75. `sensible` closes the cut, `wraps` puts walls around both modules. Nothing was tuned afterwards. A round before B2-R73 to R75 and the third case of B2-R69 gave nearly the same (alive after day 25: 19 and 20), but for the beds, which came 1.4 and 2.3 hours later.
 
   | | sensible | wraps |
@@ -290,7 +298,7 @@ Work:
 - **B1-R15 Waking for fuel.** Below 5 hours of fuel one sleeper is woken, only while the machine moves or the dark is less than a day away, and only when nobody else is free or already on the way.
 
 Moving:
-- **B1-R16 The lane.** The rows of the machine and 3 tiles on either side never hold rocks.
+- **B1-R16 The lane.** The rows of the machine and 3 tiles on either side never hold rocks. *(Replaced 2026-12-24: the machine crushes them, see B2-R91.)*
 - **B1-R17 Turning back.** Unfolding a half-folded anchor takes only the time spent so far, and the other way round.
 - **B1-R18 Left behind.** A monster that the ground carries off the map comes back on from the edge. One that stands in front of the bow holds on.
 

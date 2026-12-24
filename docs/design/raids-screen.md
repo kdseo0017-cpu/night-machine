@@ -73,6 +73,13 @@ What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 
 4. *(tuned)* Pressing **Depart** while the lever is down and no raid is on raises the lever and starts folding the anchor, in one press. While a raid is on, Depart is refused with the reason "raise the lever first".
    *Changed from the old game: there releasing the crew raised the lever by itself; because here the dark can take the monsters while the lever is down, and two presses would eat into the 15 s.*
 
+5. `[decided 2026-12-24]` **The machine drives anywhere.** With **Drive** in hand (button and M) the pointer carries the outline of the whole machine with its rig; the rig lights up where it would stand over a shale field. A click sends it there: everybody comes aboard, the anchors fold, it drives in a straight line at 1.5 tiles/s, and anchors by itself. It never turns: it goes from tile to tile, straight or slanting, and always stops on whole tiles. A short move is the same order. It can stop at any time, and take a new goal on the way. While it drives, a dashed line and outline show the goal.
+   - A goal farther than the fuel aboard reaches is red and refused in the light *(Claude, for testing)*.
+   - From the departure warning on and in the dark there are eight arrows as well: a mere direction, without an end. **Depart** then drives off at once in the direction it last had. A machine that reaches its goal in the dark, or less than 10 s before it, goes on in the same direction *[for testing]*.
+   - Nothing holds it back in a raid but the lever (2026-12-19; confirmed on 2026-12-24).
+6. `[decided 2026-12-24]` **The ground has no end in any direction.** Rocks where the machine comes, and within 3 tiles of it, are crushed for good and give nothing. Ore veins lie flush like shale fields: one walks, sees and drives over them, digs them from beside or on top, and not while the machine stands on them. What was dug or crushed stays so when one comes back. What lies loose on the ground stays behind when the machine rolls off, as before.
+7. `[decided 2026-12-24]` **Monsters and the way.** Those that hold on, push behind them or are inside come along in every direction. Those on their feet on the ground fall behind by what the machine drives; those before the bow are pushed along and unhurt. One that is left behind past the edge of the map comes on from there.
+
 ### 1.6 Automatic slowdown
 
 One table, one place in the code. "To 1×" means: a faster speed drops to 1×; at 1× nothing happens.
