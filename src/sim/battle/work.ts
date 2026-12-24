@@ -16,6 +16,7 @@ import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import { isStoker } from './pastime';
+import { awaitsFuel } from './travel';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
 import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
@@ -99,7 +100,7 @@ function inRig(g: Board, from: Place): boolean {
 /**
  * A trip for fuel, or null when there is none to fetch or the store is full. It comes from the tanks and from stacks on
  * the floor; from the rig itself only when there is none of that within reach [director 2026-12-24]. Nobody
- * runs for a few pieces but on the road, in the dark, or when the player says so.
+ * runs for a few pieces but on the road, also while the machine waits there for fuel, in the dark, or when the player says so.
  */
 export function findFuelTrip(g: Board, o: Otter): Trip | null {
   const heart = heartOf(g);
@@ -107,7 +108,7 @@ export function findFuelTrip(g: Board, o: Otter): Trip | null {
   const { item } = g.cfg.fuel;
   const to: Place = { at: 'object', id: heart.id };
   const reach = reachOf(g, o);
-  const any = g.b.fuel.ordered || (fuelUrgent(g) && (g.b.era.dark || g.b.travel.phase === 'moving'));
+  const any = g.b.fuel.ordered || (fuelUrgent(g) && (g.b.era.dark || g.b.travel.phase === 'moving' || awaitsFuel(g.b.travel)));
   return fetch(g, reach, to, item, FAR, any, false, (from) => !inRig(g, from)) ?? fetch(g, reach, to, item, FAR, any);
 }
 

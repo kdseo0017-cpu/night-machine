@@ -286,7 +286,7 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 12.8 Dishes: simple meal 1 mushroom, 12 s; fine meal 2 mushrooms, 18 s. Speed is 1.0 in this build, times mood (13.3), malnutrition (2.3) and kitchen (12.24). (decided)
 
-12.9 One otter per stove, one piece at a time. It reserves the ingredients, fetches them all, then cooks. In one go it fetches for all the dishes that the targets still want, as far as it can carry and the stove holds (18 mushrooms *[for testing]*; director, 2026-12-24); without a limit, for as many as it makes in one stint of two hours. What lies in the stove shows in its window. While the stove is switched off it is carried out again, into a rack or else on the floor beside. It takes the least fresh first, then the nearest. The dish falls at its feet, fully fresh. Cooking never fails. (old)
+12.9 One otter per stove, one piece at a time. It reserves the ingredients, fetches them all, then cooks. In one go it fetches for all the dishes that the targets still want, as far as it can carry and the stove holds (18 mushrooms *[for testing]*; director, 2026-12-24); without a limit, for as many as it makes in one stint of two hours. What lies in the stove shows in its window. While the stove is switched off it is carried out again, into a rack or else on the floor beside; only what a begun dish needs stays in. It takes the least fresh first, then the nearest. The dish falls at its feet, fully fresh. Cooking never fails. (old)
 
 12.10 **Targets.** One number per dish for the whole base. Default: simple 6, fine off. (director, 2026-12-24; until then fine 6, simple 3)
 

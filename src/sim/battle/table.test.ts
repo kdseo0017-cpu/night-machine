@@ -324,6 +324,22 @@ describe('cooking', () => {
     }
   });
 
+  it('switched off in the middle of a dish, the stove keeps only what that dish needs, and the dish is finished later', () => {
+    const t = kitchen({ mushroom: takes!.room, preservedMeal: 15 });
+    t.step({ type: 'target.set', item: 'simpleMeal', amount: takes!.room, noLimit: false });
+    const stove = objectOf(t, 'stove');
+    t.until(() => stove.progress > 0.3, HOUR);
+    const all = have(t, 'mushroom');
+    expect(stove.holds.mushroom).toBeGreaterThan(plain);
+    t.step({ type: 'device.power', object: stove.id, on: false });
+    t.until(() => stove.holds.mushroom === plain && t.b.otters.every((o) => !o.carry), HOUR);
+    t.run(HOUR);
+    expect([stove.holds.mushroom, stove.progress > 0, have(t, 'mushroom')]).toEqual([plain, true, all]);
+    const made = have(t, 'simpleMeal');
+    t.step({ type: 'device.power', object: stove.id, on: true });
+    t.until(() => have(t, 'simpleMeal') > made, HOUR);
+  });
+
   it('starts with simple meals wanted and fine ones off [director 2026-12-24]', () => {
     expect([D.targets.simpleMeal!.amount, D.targets.fineMeal!.amount]).toEqual([6, 0]);
   });
