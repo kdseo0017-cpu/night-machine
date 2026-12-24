@@ -102,11 +102,6 @@ const clickTile = async (x, y, button = 'left') => {
   await page.mouse.click(p.x, p.y, { button });
   await settled();
 };
-/** The first of these deck tiles with no otter near it. */
-const freeOf = async (tiles) => {
-  const { deck, otters } = await battle();
-  return tiles.find(([x, y]) => otters.every((o) => Math.hypot(o.x - deck.x - x - 0.5, o.y - deck.y - y - 0.5) > 1.1)) ?? tiles[0];
-};
 /** Clicks the middle of a button with the mouse, as a person would. */
 const press = async (selector) => {
   // A panel that is written anew at this very moment has no place for a blink.
