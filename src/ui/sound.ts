@@ -64,12 +64,12 @@ const CHOIR: Partial<Record<SoundName, number>> = { turret: 6, otterGun: 4, hit:
 
 /** The roar of a jet: how loud, how much less each further one adds, and the bands of noise it is made of. [Claude, for testing] */
 const ROAR = {
-  loud: 0.62,
+  loud: 0.44,
   less: 0.45,
   bands: [
-    { type: 'lowpass', f: 150, q: 0.7, k: 1.5, heave: { rate: 0.6, slow: 0.05, f: 7, k: 9 } },
-    { type: 'bandpass', f: 380, q: 0.6, k: 0.5, heave: { rate: 0.83, slow: 0.07, f: 11, k: 3.2 } },
-    { type: 'highpass', f: 2600, q: 0.5, k: 0.028, heave: { rate: 1, slow: 0.05, f: 6, k: 0.1 } },
+    { type: 'lowpass', f: 150, q: 0.7, k: 1.2, heave: { rate: 0.6, slow: 0.05, f: 7, k: 9 } },
+    { type: 'bandpass', f: 340, q: 0.8, k: 1.9, heave: { rate: 0.83, slow: 0.07, f: 11, k: 8 } },
+    { type: 'highpass', f: 2600, q: 0.5, k: 0.05, heave: { rate: 1, slow: 0.05, f: 6, k: 0.25 } },
   ],
 } as const;
 
