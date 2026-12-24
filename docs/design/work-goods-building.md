@@ -198,7 +198,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 9. `[old]` One otter at a time works on a plan. `[build 1]` Several may bring goods to it.
 10. `[old]` Part deliveries are allowed. Building starts when everything is there.
 11. `[tuned]` **Which plan is supplied first:** those whose whole missing price lies free on the machine, the nearest first; only then the others.
-    *Changed from the old game: only distance counted. With 40 steel aboard, a deck for 60 beside the rack would swallow all of it and wait, while two turrets for 20 each could stand.*
+    *Changed from the old game: only distance counted. With 40 steel aboard, a deck for 60 beside the rack would swallow all of it and wait, while a turret for 40 could stand.*
 12. `[old]` A plan that lacks goods or a way is passed over; it never stops the others. (It says why, rule 2.14.)
 
 ### The work itself
@@ -427,7 +427,7 @@ Good cases for tests.
 5. *A hungry otter carries 75 steel.* It brings them to the rack first, then eats. If hunger is critical it puts them down on three tiles and eats; the steel is hauled later.
 6. *A chase, lever up, hull struck at two places, fuel below 5 hours.* The nearest otter fetches fuel, the two others repair one tile each. None digs: the anchor is up. When fuel is in, all three repair.
 7. *One monster is left, the lever is raised, one otter repairs its wall to keep the raid alive.* It loses a quarter of the monster's damage each second; 200 s later the wall is down. Nothing is gained.
-8. *A plan for a deck (60 steel) and one for a turret (20), 45 steel aboard.* The turret is supplied and built; the other 25 go to the deck. The next steel goes to whatever can then be finished.
+8. *A plan for a deck (60 steel) and one for a turret (40), 45 steel aboard.* The turret is supplied and built; the other 5 go to the deck. The next steel goes to whatever can then be finished.
 9. *A stove is moved while a meal is at 40 %.* The cook goes on until the mover has finished its walk and work. Then stove, ingredients and the 40 % stand at the new place and the cook goes on there.
 10. *A freezer rack loses power for 6 hours.* Nothing is carried anywhere, on purpose: the material rack would be no better. After 5 hours the food begins to spoil. The warning comes from the power document.
 11. *A row of three racks, all full, is taken down on a crowded deck.* 300 volume needs 12 floor tiles. They fill from the nearest on. If the deck is full, the last tile takes more than 25 and the drill stops with "no room".
