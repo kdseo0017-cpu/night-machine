@@ -527,10 +527,10 @@ export const battleNumbers: BattleConfig = {
   travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, engineDraw: 300 /* [approved, for testing] */ },
   structures: {
     // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].
-    wall: { hp: 500, cost: { stone: 10 }, buildSeconds: 10 }, // price [approved, for testing]; hp [test] (lab REF4: 300)
-    door: { hp: 500, cost: { stone: 15 }, buildSeconds: 10 }, // as strong as a wall [director]; price [Claude, for testing]
-    turret: { hp: 0, cost: { steel: 20 }, buildSeconds: 4 }, // [approved, for testing]
-    mortar: { hp: 0, cost: { steel: 58 }, buildSeconds: 6 }, // the price is for build 1 only [director]
+    wall: { hp: 500, cost: { stone: 15 }, buildSeconds: 10 }, // price [director 2026-12-24, for testing]; hp [test] (lab REF4: 300)
+    door: { hp: 500, cost: { stone: 15, steel: 5 }, buildSeconds: 10 }, // as strong as a wall [director]; price [director 2026-12-24, for testing]
+    turret: { hp: 0, cost: { steel: 40 }, buildSeconds: 4 }, // price [director 2026-12-24, for testing]
+    mortar: { hp: 0, cost: { steel: 98 }, buildSeconds: 6 }, // 80 steel and six components that count as 3 [director 2026-12-24, for testing]
   },
   weapons: {
     // Lab BASIC3 [test].

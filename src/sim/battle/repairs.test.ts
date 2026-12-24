@@ -1,7 +1,7 @@
 /** Repairs that nobody has to order [director 2026-12-23] (docs/design/work-goods-building.md, 7). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
-import { total } from './goods';
+import { lacking, total } from './goods';
 import { rankOfJob } from './jobs';
 import { readBattle } from './battle';
 import { NO_RACKS, bench, give, putBuilding, stageRaid, type Bench } from './testHelpers';
@@ -35,6 +35,24 @@ describe('repair by itself', () => {
     );
     t.until(() => t.b.jobs.length === 0, t.seconds(200));
     expect([base(t, wall).wrecked, mount(t, wall)!.wrecked, t.b.damage]).toEqual([false, false, {}]);
+  });
+
+  it('a base without steel can still close itself: a door waits for what it lacks, walls go on, and a wall may take its place', () => {
+    const t = bench(1, NO_RACKS);
+    const [door, wall] = [t.at(3, 0), t.at(5, 0)];
+    t.world.state.map.base[String(door)] = { def: 'door', wrecked: false, door: { open: false, locked: false } };
+    t.world.state.map.rev++;
+    expect(B.structures.wall!.cost.steel).toBeUndefined();
+    give(t, { tile: t.at(2, 6) }, 'stone', 25);
+    expect(total(t.b, 'steel')).toBe(0);
+    t.step({ type: 'debug.wreck', tile: door }, { type: 'debug.wreck', tile: wall });
+    t.until(() => !base(t, wall).wrecked, t.seconds(200));
+    t.run(t.seconds(60));
+    const g = readBattle(t.sim, t.world)!;
+    const waits = t.b.jobs.find((j) => j.tile === door && j.layer === 'base')!;
+    expect([base(t, door).wrecked, lacking(g, waits)]).toEqual([true, ['steel']]);
+    t.step({ type: 'build.place', def: 'wall', tile: door, turned: false });
+    t.until(() => base(t, door)?.def === 'wall' && !base(t, door).wrecked, t.seconds(200));
   });
 
   it('comes before new building: outer walls, turrets, the rest', () => {

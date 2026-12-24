@@ -181,8 +181,8 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 | Item | Material | Work at speed 1.0 | Needs research | Volume |
 |---|---|---|---|---|
 | Component | 3 steel | 30 s `[old]` | – | 1 |
-| Basic turret | 20 steel | 60 s | – | 20 |
-| Mortar | 40 steel, 6 components | 120 s | Mortar | 46 |
+| Basic turret | 40 steel *(decided 2026-12-24)* | 60 s | – | 20 |
+| Mortar | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 46 |
 | Launcher charge | 5 chemfuel | 30 s | Shockwave launcher | 1 |
 
 `[gap]` The launcher itself is not made: from the end of its research on it belongs to every set of combat gear. Charges are hauled to the combat rack; how many wait there is in raids and screen 3.4.10.
