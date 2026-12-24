@@ -7,12 +7,14 @@
  */
 import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
-import { itemLook } from '../looks';
+import { itemLook, lookOf } from '../looks';
 import type { Cues, Quality } from '../painter';
 import type { Spot } from '../session';
 import { flight, type Show, waveFront } from '../show';
-import { monster, mortar, turret } from './models';
+import { mortar, turret } from './models';
 import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
+import { Flames } from './flames';
+import { kitOf } from './kit';
 import { HEART_EYE } from './kit/things';
 import { loadBake, type Bake } from './gl/baked';
 import { Bend } from './gl/bend';
@@ -60,6 +62,13 @@ const CRUMBS: Burst = { out: [0.3, 1.8], up: [0.8, 2.6], size: [0.07, 0.24], lif
 const BOULDERS: Burst = { out: [0.2, 1.1], up: [0.6, 1.8], size: [0.2, 0.42], life: 24, hot: 0, color: [0.27, 0.235, 0.195], tone: [0.7, 1.25], from: 0.42 };
 const GRIT: Burst = { ...BOULDERS, out: [0.5, 2.4], up: [1, 3.4], size: [0.05, 0.17], from: 0.45 };
 const PIECES = 7;
+/** What a bullet strikes off a hard shell, and how it glances off: seconds, tiles a second, length. [Claude, for testing] */
+const CHIP: Burst = { out: [0.9, 2.2], up: [1.4, 2.6], size: [0.05, 0.1], life: 0.8, hot: 0, color: [0.2, 0.2, 0.205], tone: [0.8, 1.4] };
+const GLANCE = { life: 0.09, speed: 7, long: 0.42 };
+/** One that burns falls apart as charred pieces, some of them still aglow. From this heat on. [Claude, for testing] */
+const CHARRED = { from: 0.18, hot: 0.5, glow: 0.4, color: [0.03, 0.027, 0.025] as Vec3 };
+/** The splinters of heavy plates: they do not fly, they fall. */
+const PLATES: Burst = { out: [0.3, 1.3], up: [0.7, 1.9], size: [0.12, 0.3], life: 3.6, hot: 0, color: [0.085, 0.085, 0.09], tone: [0.6, 1.5], from: 0.38 };
 
 /**
  * The two guns that fire straight, as they are seen from above with many of them at work. [Claude, for testing]
@@ -135,6 +144,9 @@ interface Happening {
   outside: boolean;
   /** Its own colour, where the kind has none. */
   color?: Vec3;
+  /** Of a monster's death: how hot it was, and whether it had a shell of heavy plates. */
+  heat?: number;
+  heavy?: boolean;
 }
 /** Which way a thrown one flies, how strongly (0-1). */
 interface Throw {
@@ -151,6 +163,8 @@ interface Shot {
   /** Seconds the bullet is on its way. */
   flight: number;
   hit: boolean;
+  /** 0-1: how much of it a hard shell turns aside. */
+  glances: number;
   /** 0-1: how much of its light falls on the ground around it. */
   light: number;
   /** The gun's last flame is not long gone: only the bullet shows. */
@@ -200,6 +214,8 @@ export interface Dying {
   /** Below 0 it still stands: the bullet is on its way. */
   age: number;
   thrown: Throw;
+  /** 0-1. */
+  heat: number;
 }
 /** How far a shell throws a dead one, how high (tiles), and for how many seconds. [Claude, for testing] */
 const FLING = { far: 1.5, up: 0.8, seconds: 0.45 };
@@ -225,10 +241,13 @@ export interface Rig {
 export class LookFx {
   calm = false;
   noShake = false;
-  bakedMB = 0;
+  get bakedMB(): number {
+    return (this.bake?.bytes ?? 0) / 1048576 + this.flames.bakedMB;
+  }
   readonly cues: Cues;
   private readonly s: Strokes;
   private readonly motes: Motes;
+  readonly flames: Flames;
   private readonly over = new THREE.Scene();
   private clouds_: Cloud[] = [];
   private bake: Bake | null = null;
@@ -264,13 +283,13 @@ export class LookFx {
   ) {
     this.s = new Strokes(scene);
     this.motes = new Motes(scene, quality === 'low' ? 900 : 1800);
+    this.flames = new Flames(scene, renderer, quality);
     this.over.matrixWorldAutoUpdate = false;
     for (let i = 0; i < WAVES; i++) this.bends.push(new Bend(this.over));
     void loadBake(renderer, 'blast', quality, () => this.gone).then((bake) => {
       if (!bake) return;
       if (this.gone) return bake.dispose();
       this.bake = bake;
-      this.bakedMB = bake.bytes / 1048576;
       for (let i = 0; i < CLOUDS; i++) this.clouds_.push(new Cloud(this.over, i, bake, this.clouds_[0]));
     });
 
@@ -281,7 +300,8 @@ export class LookFx {
         this.jolt.hit('lever', 0, 1);
         this.add('lever', heart, 0, 1);
       },
-      shot: (from, to, byHand, hit) => this.shoot(from, to, byHand, hit),
+      shot: (from, to, byHand, hit, glances) => this.shoot(from, to, byHand, hit, glances),
+      flamed: (tile, from, angle) => this.flames.burns(tile, from, angle),
       waved: (from, angle, reach, wide) => {
         const [x, y] = [from.x + Math.cos(angle) * 0.75, from.y + Math.sin(angle) * 0.75];
         this.waves.push({ x, y, angle, reach: reach - 0.4, half: Math.atan2(wide / 2, reach - 1.5), age: 0, seed: this.seeds++ });
@@ -299,9 +319,9 @@ export class LookFx {
         if (this.blasts.length > 12) this.blasts.shift();
         this.knock('blast', at);
       },
-      monsterDied: (id, def, at, angle, { after, thrown }) => {
-        this.add('death', at, angle, thrown, -after);
-        this.dying.push({ id, def, x: at.x, y: at.y, age: -after, thrown: { angle, k: thrown * (monster.LIGHT[id % monster.KINDS] ?? 1) } });
+      monsterDied: (id, def, at, angle, { after, thrown, heat }) => {
+        this.add('death', at, angle, thrown, -after, undefined, { heat, heavy: lookOf(def).shell === true });
+        this.dying.push({ id, def, x: at.x, y: at.y, age: -after, heat, thrown: { angle, k: thrown * (kitOf(def).light?.(id) ?? 1) } });
       },
       wallStruck: (at, dx, dy, crowd) => this.add('strike', at, Math.atan2(-dy, -dx), crowd),
       wrecked: (at) => {
@@ -344,12 +364,12 @@ export class LookFx {
     return d !== undefined && d.deck[Math.floor(y) * d.width + Math.floor(x)] === 1;
   }
 
-  private add(kind: Kind, at: Spot, angle: number, power: number, age = 0, color?: Vec3): void {
-    this.happenings.push({ kind, x: at.x, y: at.y, h: this.floorAt(at.x, at.y), age, seed: this.seeds++, angle, power, outside: !this.aboard(at.x, at.y), ...(color ? { color } : {}) });
+  private add(kind: Kind, at: Spot, angle: number, power: number, age = 0, color?: Vec3, more: Partial<Happening> = {}): void {
+    this.happenings.push({ kind, x: at.x, y: at.y, h: this.floorAt(at.x, at.y), age, seed: this.seeds++, angle, power, outside: !this.aboard(at.x, at.y), ...(color ? { color } : {}), ...more });
     if (this.happenings.length > 240) this.happenings.shift();
   }
 
-  private shoot(from: Spot, to: Spot, byHand: boolean, hit: boolean): void {
+  private shoot(from: Spot, to: Spot, byHand: boolean, hit: boolean, glances: number): void {
     const angle = Math.atan2(to.y - from.y, to.x - from.x);
     const seed = this.seeds++;
     const ca = Math.cos(angle);
@@ -365,7 +385,7 @@ export class LookFx {
     this.shots.push({
       x0: from.x + ca * reach - sa * side, y0: from.y + sa * reach + ca * side, h0: byHand ? Math.min(STEP_H, Math.max(0, this.floorAt(from.x, from.y))) + 0.76 : WALL_H + BARREL.up,
       x1: to.x + ca * far - sa * off, y1: to.y + sa * far + ca * off, h1: GROUND_Y + (hit ? 0.36 + hash2(seed, 3, 3) * 0.2 : 0.03),
-      age: 0, seed, angle, byHand, flight: flight(from, to), hit, light: echo ? 0 : lit || this.rush > 3 ? AFTER : 1, echo,
+      age: 0, seed, angle, byHand, flight: flight(from, to), hit, glances: hit ? glances : 0, light: echo ? 0 : lit || this.rush > 3 ? AFTER : 1, echo,
     });
     if (this.shots.length > 90) this.shots.shift();
   }
@@ -399,6 +419,7 @@ export class LookFx {
     this.thumps = [];
     this.waves = [];
     this.blasts = [];
+    this.flames.clear();
     this.jolt.rest();
     this.pace = { x: 0, y: 0, speed: 0 };
   }
@@ -411,12 +432,13 @@ export class LookFx {
     if (dt <= 0) return;
     for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
     this.happenings = this.happenings.filter((p) => p.age < LIFE[p.kind]);
-    this.dying = this.dying.filter((p) => p.age < monster.GONE);
+    this.dying = this.dying.filter((p) => p.age < (kitOf(p.def).gone ?? 1.2));
     this.shots = this.shots.filter((p) => p.age < (p.echo ? 0.07 : 1.2));
     this.thumps = this.thumps.filter((p) => p.age < 2.4);
     this.waves = this.waves.filter((p) => p.age < 2.2);
     this.blasts = this.blasts.filter((p) => p.age < 40);
     for (let i = 0; i < this.blasts.length - KEPT; i++) (this.blasts[i] as Blast).worn += dt * 1.5;
+    this.flames.update(show, dt);
     // The ground takes along what lies on it.
     const { passed, pace } = { passed: show.passed, pace: this.pace };
     if (passed.gone !== 0) {
@@ -450,6 +472,7 @@ export class LookFx {
       const { flame, light: lamp } = p.byHand ? RIFLE : TURRET;
       if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
     }
+    this.flames.light(rig, calm);
     for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * MOUTH.ahead, WALL_H + MOUTH.up + 0.1, p.y + Math.sin(p.angle) * MOUTH.ahead, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
@@ -510,6 +533,8 @@ export class LookFx {
     for (const p of this.blasts) this.drawBlast(p, ground);
     for (const p of this.waves) this.drawWave(p, ground, sun);
     for (const p of this.happenings) this.drawHappening(p, ground);
+    this.flames.draw(show, s, ground, machine.aboard, this.dying);
+    this.pilots(show);
     this.swarmDust(show, ground);
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
     this.machineDust(machine, ground);
@@ -529,6 +554,21 @@ export class LookFx {
       const cloud = this.clouds_[i];
       if (cloud?.show(p.x, p.outside ? ground : 0, p.y, p.outside, p.age + p.worn, hash2(p.seed, 5, 1), rig.place(p.seed), this.calm || p.low)) this.anySeen = true;
     });
+  }
+
+  /** The small flames that stand ready at the projectors that have power. */
+  private pilots(show: Show): void {
+    const { board, s } = this;
+    if (!board?.b.leverDown) return;
+    s.from(false);
+    for (const [key, mount] of Object.entries(board.map.mount)) {
+      const kit = mount && !mount.wrecked ? kitOf(mount.def) : null;
+      if (!kit?.pilot) continue;
+      const tile = Number(key);
+      const v = show.mountView(tile);
+      if (Number.isNaN(v.angle)) continue;
+      this.flames.pilot(s, (tile % board.d.width) + 0.5, Math.floor(tile / board.d.width) + 0.5, v.angle, kit.pilot, smoothstep(0.5, 1, v.awake) * (1 - v.slack));
+    }
   }
 
   /** What a gun breathes out: by night dark, or a neighbour's searchlight would make a white tuft of it. */
@@ -573,6 +613,7 @@ export class LookFx {
     }
     const b = a - p.flight;
     s.from(true);
+    if (p.glances > 0.5) return this.drawGlance(p, b, ground);
     if (p.hit) {
       const k = p.byHand ? 0.5 : 1;
       if (b < 0.06) s.disc(p.x1, p.h1 + 0.1, p.y1, 0.45 * (0.6 + 0.4 * k), 2 * k * (1 - b / 0.06), 1.2 * k * (1 - b / 0.06), 0.5 * k * (1 - b / 0.06));
@@ -585,6 +626,21 @@ export class LookFx {
       const n = p.byHand ? 1 : 2;
       for (let i = 0; i < n; i++) s.smoke(p.x1 + ca * b * 0.7 + (h(i, 9) - 0.5) * 0.24, p.h1 + 0.1 + k * 0.3, p.y1 + sa * b * 0.7 + (h(i, 10) - 0.5) * 0.24, (0.2 + k * 0.4) * (p.byHand ? 0.7 : 1), p.hit ? ASH : DUST, p.hit ? 2 : 1, 0.45 * (1 - k), p.seed + i, p.seed + i, 0.6);
     }
+  }
+
+  /** A bullet that a hard shell turns aside: a short pale spark that flies on past it, and one chip. */
+  private drawGlance(p: Shot, b: number, ground: number): void {
+    const { s } = this;
+    const side = hash2(p.seed, 4, 3) > 0.5 ? 1 : -1;
+    const y = p.h1 + 0.2;
+    if (b < 0.05) s.disc(p.x1, y, p.y1, 0.2, 1.5 * (1 - b / 0.05), 1.5 * (1 - b / 0.05), 1.4 * (1 - b / 0.05));
+    if (b < GLANCE.life) {
+      const k = 1 - b / GLANCE.life;
+      const a = p.angle + side * (0.5 + 0.7 * hash2(p.seed, 5, 3));
+      const [from, to] = [b * GLANCE.speed, b * GLANCE.speed + GLANCE.long * k];
+      s.streak(p.x1 + Math.cos(a) * from, y + from * 0.25, p.y1 + Math.sin(a) * from, p.x1 + Math.cos(a) * to, y + to * 0.25, p.y1 + Math.sin(a) * to, 0.075, 2 * k, 1.95 * k, 1.8 * k);
+    }
+    s.fragment(p.x1, y, p.y1, ground, p.seed, 0, b, CHIP, { angle: p.angle - side * 1.8, spread: 1 });
   }
 
   /** A mortar's thump: a short tongue of flame out of the tube, and dust pressed out from under the mount all round. */
@@ -722,8 +778,16 @@ export class LookFx {
     switch (p.kind) {
       case 'death':
         if (a < 0) break;
-        for (let i = 0; i < PIECES; i++) s.fragment(p.x, floor + 0.12 + 0.05 * (i % 5), p.y, floor, p.seed, i, a, p.power > 0 ? THROWN : BODY, i % 3 || p.power > 0 ? { angle: p.angle, spread: 2 } : undefined);
-        this.cloud(p, 5, 1, 0.4, 0.3, 0.65, 0.25, ASH, 0.7);
+        {
+          const burnt = (p.heat ?? 0) > CHARRED.from;
+          const kind = p.heavy ? PLATES : p.power > 0 ? THROWN : BODY;
+          const pieces: Burst = burnt ? { ...kind, hot: CHARRED.hot, glow: CHARRED.glow, color: p.heavy ? kind.color : CHARRED.color } : kind;
+          for (let i = 0; i < (p.heavy ? 2 * PIECES : PIECES); i++) s.fragment(p.x, floor + 0.12 + 0.05 * (i % 5), p.y, floor, p.seed, i, a, pieces, (i % 3 && !p.heavy) || p.power > 0 ? { angle: p.angle, spread: 2 } : undefined);
+          // Heavy ones press the ash out from under them as they fall.
+          if (p.heavy) this.cloud(p, 9, 1.5, 0.62, 0.4, 0.95, 0.25, ASH, 0.75);
+          else this.cloud(p, 5, 1, 0.4, 0.3, 0.65, 0.25, ASH, 0.7);
+          if (burnt && a < 0.9) for (let i = 0; i < 6; i++) s.spark(p.x + (hash2(i, p.seed, 71) - 0.5) * 0.5, floor + 0.3, p.y + (hash2(i, p.seed, 72) - 0.5) * 0.5, hash2(i, p.seed, 73) * TAU, 0.4 + 0.9 * hash2(i, p.seed, 74), 1.4 + 1.6 * hash2(i, p.seed, 75), a, 0.45 + 0.45 * hash2(i, p.seed, 76), floor, 0.05, 2.6, 1, 0.22);
+        }
         break;
       case 'strike':
         // Struck from outside: chips and dust fly back at the strikers, sparks from the plate.
@@ -899,6 +963,7 @@ export class LookFx {
     for (const c of this.clouds_) c.dispose();
     for (const c of this.bends) c.dispose();
     this.clouds_ = [];
+    this.flames.dispose();
     this.bake?.dispose();
     this.bake = null;
   }

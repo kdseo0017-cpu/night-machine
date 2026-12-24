@@ -83,6 +83,8 @@ const AHEAD = 1.1;
 const LEVER = { slide: 0.5, seconds: 0.4 };
 /** From here on a lid lets one see what lies under it. */
 const AJAR = 0.02;
+/** Seconds in which two thirds of the heat of a dead monster's pieces are gone. [Claude, for testing] */
+const COOLS = 0.9;
 
 /** Where a firing step looks for its wall, and how it is turned then. */
 const BACKS = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]] as const;
@@ -677,13 +679,14 @@ export class World {
       // Whom a shell has thrown stands in its light already: a crowd that turns pale on top of it is a second flash.
       state.struck = v.flash > 0 && v.tossed > 0.15 ? ((1 - v.flash) / 9) * (light.calm ? 2 : 1) + (light.calm ? 0.12 : 0) : 1000;
       state.eyes = v.blink < 0 ? 0 : light.eyes;
+      state.heat = v.heat;
       this.faces.set(m.id, v.want);
       // The model throws itself into the strike; the show has done so for the plain picture.
       const x = v.x - v.thrown[0];
       const y = v.y - v.thrown[1];
       const floor = this.softFloor(board, x, y, sunk, true);
       if (board.d.deck[Math.floor(y) * board.d.width + Math.floor(x)] === 1) this.aboard.set(m.id, floor);
-      stamper.put(kitOf(m.def), ONE, x, floor + v.up * (monster.LIGHT[m.id % monster.KINDS] ?? 1), y, v.want, state, show.now);
+      stamper.put(kitOf(m.def), ONE, x, floor + v.up * (kitOf(m.def).light?.(m.id) ?? 1), y, v.want, state, show.now);
     }
     for (const g of light.dying) {
       if (!seen(g.x, g.y)) continue;
@@ -693,6 +696,8 @@ export class World {
       if (g.age < 0) state.motion = 'idle';
       state.since = Math.max(0, g.age);
       state.eyes = light.eyes;
+      // Its pieces cool as they lie there.
+      state.heat = g.heat * Math.exp(-Math.max(0, g.age) / COOLS);
       const [x, y, up] = flung(g);
       stamper.put(kitOf(g.def), ONE, x, this.softFloor(board, g.x, g.y, sunk, true) + up, y, this.faces.get(g.id) ?? 0, state, show.now);
     }

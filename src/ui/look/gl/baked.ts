@@ -34,12 +34,23 @@ interface Index {
   cols: number;
   frames: Moment[];
   pages: { ch: number; page: number; file: string }[];
+  steady?: Steady;
+}
+/** Of a fire that burns on (fire.ts): the rectangle it was computed in, in tiles, the moments that repeat, and the one from which it dies. */
+export interface Steady {
+  x0: number;
+  long: number;
+  wide: number;
+  fps: number;
+  loop: readonly [number, number];
+  dies: number;
 }
 type Stack = 'a' | 'b' | 'aux' | 'heat';
 export interface Bake {
   frames: Moment[];
   aspect: number;
   stacks: Record<Stack, THREE.Texture>;
+  steady: Steady | null;
   bytes: number;
   dispose(): void;
 }
@@ -54,11 +65,21 @@ const FS = /* glsl */ `
     gl_FragColor = vec4(texture2D(t0, uv).r, texture2D(t1, uv).r, texture2D(t2, uv).r, texture2D(t3, uv).r);
   }`;
 
-const STACKS: readonly (readonly [Stack, readonly number[], boolean])[] = [
+type Layout = readonly (readonly [Stack, readonly number[], boolean])[];
+const STACKS: Layout = [
   ['a', [0, 1, 2, 3], false],
   ['b', [4, 5, 6, 7], false],
   ['aux', [8, 9, 10, 11], true],
   ['heat', [12, 13], true],
+];
+/**
+ * A fire that burns on, seen straight from above. It needs less:
+ *   a      how bright its smoke looks in light from above, coverage, fire
+ *   aux    motion right, motion down, temperature, height
+ */
+export const FIRE: Layout = [
+  ['a', [0, 1, 2], false],
+  ['aux', [8, 9, 10, 11], true],
 ];
 const SMALL_COLS = 8;
 
@@ -82,7 +103,7 @@ async function picture(file: string): Promise<THREE.Texture | null> {
 }
 
 /** Unpacks a bake; null when the page has none or the browser cannot read it. `gone` tells that nobody wants it any more. */
-export async function loadBake(renderer: THREE.WebGLRenderer, name: string, quality: Quality, gone: () => boolean): Promise<Bake | null> {
+export async function loadBake(renderer: THREE.WebGLRenderer, name: string, quality: Quality, gone: () => boolean, layout: Layout = STACKS): Promise<Bake | null> {
   const json = text(`bake:${name}.json`);
   if (json === null) return null;
   const index = JSON.parse(json) as Index;
@@ -101,7 +122,7 @@ export async function loadBake(renderer: THREE.WebGLRenderer, name: string, qual
     for (const t of targets) t.dispose();
   };
   try {
-    for (const [key, chans, small] of STACKS) {
+    for (const [key, chans, small] of layout) {
       const fw = small ? index.aw : index.w;
       const fh = small ? index.ah : index.h;
       const less = quality === 'low' && !small ? 2 : 1;
@@ -148,7 +169,7 @@ export async function loadBake(renderer: THREE.WebGLRenderer, name: string, qual
     material.dispose();
     quad.geometry.dispose();
   }
-  return { frames: index.frames, aspect: index.h / index.w, stacks, bytes: size, dispose: drop };
+  return { frames: index.frames, aspect: index.h / index.w, stacks, steady: index.steady ?? null, bytes: size, dispose: drop };
 }
 
 /** Which two moments surround time t, and how far between them. */

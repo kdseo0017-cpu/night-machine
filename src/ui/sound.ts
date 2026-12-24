@@ -15,6 +15,9 @@ export type SoundName =
   | 'wave'
   | 'blast'
   | 'hit'
+  | 'glance'
+  | 'ignite'
+  | 'dies'
   | 'death'
   | 'wallHit'
   | 'collapse'
@@ -40,6 +43,9 @@ const GAP: Partial<Record<SoundName, number>> = {
   blast: 0.12,
   wave: 0.2,
   hit: 0.05,
+  glance: 0.06,
+  ignite: 0.12,
+  dies: 0.12,
   death: 0.07,
   wallHit: 0.055,
   relay: 0.05,
@@ -54,7 +60,18 @@ const GAP: Partial<Record<SoundName, number>> = {
  * Guns: how many may sound within half a second. Each one more is softer than the one before, so that twelve of them are
  * a rhythm and not a rattle. [Claude, for testing]
  */
-const CHOIR: Partial<Record<SoundName, number>> = { turret: 6, otterGun: 4, hit: 5, death: 5 };
+const CHOIR: Partial<Record<SoundName, number>> = { turret: 6, otterGun: 4, hit: 5, glance: 4, ignite: 3, dies: 2, death: 5 };
+
+/** The roar of a jet: how loud, how much less each further one adds, and the bands of noise it is made of. [Claude, for testing] */
+const ROAR = {
+  loud: 0.44,
+  less: 0.45,
+  bands: [
+    { type: 'lowpass', f: 150, q: 0.7, k: 1.2, heave: { rate: 0.6, slow: 0.05, f: 7, k: 9 } },
+    { type: 'bandpass', f: 340, q: 0.8, k: 1.9, heave: { rate: 0.83, slow: 0.07, f: 11, k: 8 } },
+    { type: 'highpass', f: 2600, q: 0.5, k: 0.05, heave: { rate: 1, slow: 0.05, f: 6, k: 0.25 } },
+  ],
+} as const;
 
 /** Seconds the alarm sounds when nobody pulls the lever, one wail each. */
 const WAILS = 12;
@@ -64,6 +81,8 @@ export class Sound {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private hum: { gain: GainNode; filter: BiquadFilterNode } | null = null;
+  /** The roar of burning fuel: it swells and dies with the jets. */
+  private fire: { gain: GainNode; pan: StereoPannerNode; level: number } | null = null;
   /** The alarm: wails still to come, when the next one is due, and the gate that silences it. */
   private alarm: { gate: GainNode; left: number; next: number; open: boolean } | null = null;
   /** The lever scene's strength the hum was last set for. */
@@ -115,6 +134,7 @@ export class Sound {
     }
     filter.connect(gain).connect(master);
     this.hum = { gain, filter };
+    this.fire = this.furnace(audio, master, noise);
   }
 
   setVolume(volume: number, muted: boolean): void {
@@ -151,6 +171,65 @@ export class Sound {
       alarm.next = at + 1;
     }
     if (!alarmOn || (alarm.left === 0 && now > alarm.next + 0.5)) this.alarm = null;
+  }
+
+  /**
+   * The roar of the jets that burn. Each one more adds less: four are a fuller roar than one, not one four times as loud.
+   * Called on every frame.
+   */
+  burn(jets: readonly Spot[], paused: boolean): void {
+    const { audio, fire } = this;
+    if (!audio || !fire) return;
+    let sum = 0;
+    let side = 0;
+    for (const j of jets) {
+      const off = (j.x - this.ear.x) / this.ear.half;
+      const k = 1 / (1 + Math.max(0, Math.abs(off) - 0.6));
+      sum += k;
+      side += off * k;
+    }
+    const level = paused ? 0 : 1 - ROAR.less ** sum;
+    if (Math.abs(level - fire.level) < 0.01 && level > 0 === fire.level > 0) return;
+    // It takes over from the ignition, and sinks under the last flutter.
+    fire.gain.gain.setTargetAtTime(ROAR.loud * level, audio.currentTime, level > fire.level ? 0.14 : 0.11);
+    if (sum > 0) fire.pan.pan.setTargetAtTime(Math.max(-0.6, Math.min(0.6, (side / sum) * 0.7)), audio.currentTime, 0.2);
+    fire.level = level;
+  }
+
+  /** Burning gas: a deep rumble, a body that heaves slowly, and a little of the hiss at the nozzle. */
+  private furnace(audio: AudioContext, master: GainNode, noise: AudioBuffer): NonNullable<Sound['fire']> {
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    const pan = audio.createStereoPanner();
+    gain.connect(pan).connect(master);
+    for (const { type, f, q, k, heave } of ROAR.bands) {
+      const source = audio.createBufferSource();
+      source.buffer = noise;
+      source.loop = true;
+      // Played slower the noise is deeper, and none of the bands repeats together with another.
+      source.playbackRate.value = heave.rate;
+      const filter = audio.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = f;
+      filter.Q.value = q;
+      const out = audio.createGain();
+      out.gain.value = k;
+      // Slow noise moves its strength: fire billows, a machine drones.
+      const slow = audio.createBufferSource();
+      slow.buffer = noise;
+      slow.loop = true;
+      slow.playbackRate.value = heave.slow;
+      const calm = audio.createBiquadFilter();
+      calm.type = 'lowpass';
+      calm.frequency.value = heave.f;
+      const depth = audio.createGain();
+      depth.gain.value = heave.k;
+      slow.connect(calm).connect(depth).connect(out.gain);
+      source.connect(filter).connect(out).connect(gain);
+      source.start(0, 0.3 * heave.rate);
+      slow.start(0, heave.slow);
+    }
+    return { gain, pan, level: 0 };
   }
 
   /** Nothing sounds while the page is out of sight. */
@@ -254,6 +333,22 @@ export class Sound {
         break;
       case 'hit':
         this.burst(out, now, 0.025, 0.2, 'bandpass', 2500 * wild(0.4), 2);
+        break;
+      case 'glance':
+        // It rings off stone as hard as iron and flies on.
+        this.burst(out, now, 0.014, 0.16, 'highpass', 3600 * wild(0.3), 1);
+        this.tone(out, now, 'sine', 2300 * wild(0.35), 1250 * wild(0.3), 0.09, 0.045);
+        break;
+      case 'ignite':
+        // The fuel catches: a soft heavy breath, and the roar takes over from it (`burn`).
+        this.burst(out, now, 0.03, 0.2, 'highpass', 2600, 1);
+        this.tone(out, now + 0.03, 'sine', 48, 74, 0.34, 0.5);
+        this.burst(out, now + 0.03, 0.42, 0.62, 'lowpass', 300, 0.7, 900);
+        break;
+      case 'dies':
+        // The valve shuts; the last of it flutters out.
+        this.burst(out, now, 0.03, 0.22, 'bandpass', 1500, 2);
+        for (let i = 0; i < 5; i++) this.burst(out, now + 0.05 + i * 0.085 * wild(0.4), 0.09, 0.26 * (1 - i / 5.5), 'lowpass', 720 - 90 * i, 0.9, 200);
         break;
       case 'death':
         // Slate breaking.

@@ -19,6 +19,8 @@ export interface Burst {
   size: readonly [number, number];
   life: number;
   hot: number;
+  /** How hot those are at first: 1 = white, as iron out of a blast; 0.4 = embers. */
+  glow?: number;
   color: Vec3;
   tone: readonly [number, number];
   /** Radius they start in. */
@@ -152,7 +154,7 @@ export class Strokes {
     const b = h(13) * TAU;
     _m.compose(_p.set(x + Math.cos(a) * d + Math.cos(b) * r, py + size * 0.3, z + Math.sin(a) * d + Math.sin(b) * r), _q, _s.set(size * left, size * (0.45 + h(7) * 0.7) * left, size * (0.6 + h(8) * 0.7) * left));
     // Hot ones cool to ash within a second.
-    this.heat.array[this.fragments.count] = h(9) < o.hot ? Math.max(0, 1 - age / (0.4 + h(10) * 0.4)) : 0;
+    this.heat.array[this.fragments.count] = h(9) < o.hot ? (o.glow ?? 1) * Math.max(0, 1 - age / (0.4 + h(10) * 0.4)) : 0;
     const k = o.tone[0] + h(11) * (o.tone[1] - o.tone[0]);
     this.fragments.put(_m, _c.setRGB(o.color[0] * k, o.color[1] * k, o.color[2] * k));
   }

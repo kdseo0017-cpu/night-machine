@@ -255,6 +255,7 @@ export class LookPainter implements Painter {
 
     this.renderer.info.reset();
     this.card.before();
+    this.post.shimmer.set(this.fx.flames.heat, now % 1000);
     this.post.render(tier, this.fx.clouds(), this.flow.share(session.speed, session.paused, real, this.calm));
     this.card.after();
     this.frame.calls = this.renderer.info.render.calls;

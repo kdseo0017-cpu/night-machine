@@ -472,6 +472,21 @@ export function drawMount(ctx: Ctx, x: number, y: number, look: Look, angle: num
     ctx.fillStyle = '#0d0f0c';
     disc(ctx, 0.12 * out + back, 0, 0.13);
     ctx.fill();
+  } else if (look.shape === 'jet') {
+    // A low broad housing with a sloped front, the fuel bottle across its back, a short thick nozzle.
+    ctx.fillStyle = look.dark;
+    ctx.fillRect(0.1, -0.1, 0.42 * out, 0.2);
+    ctx.fillStyle = '#9aa5ac';
+    ctx.fillRect(0.1 + 0.2 * out, -0.115, 0.07, 0.23);
+    ctx.fillStyle = look.dark;
+    polygon(ctx, [-0.35, -0.33, 0.06, -0.41, 0.3, -0.43, 0.3, 0.43, 0.06, 0.41, -0.35, 0.33]);
+    ctx.fill();
+    ctx.fillStyle = look.face;
+    polygon(ctx, [-0.32, -0.3, 0.06, -0.375, 0.27, -0.395, 0.27, -0.14, 0.06, -0.14, 0.06, 0.14, 0.27, 0.14, 0.27, 0.395, 0.06, 0.375, -0.32, 0.3]);
+    ctx.fill();
+    ctx.fillStyle = look.light;
+    round(ctx, -0.29, -0.27, 0.17, 0.54, 0.07);
+    ctx.fill();
   } else {
     const back = -kick * 0.17;
     ctx.fillStyle = look.dark;
@@ -491,6 +506,26 @@ export function drawMount(ctx: Ctx, x: number, y: number, look: Look, angle: num
   }
   ctx.fillStyle = raise > 0.5 ? look.accent : '#5b4a3a';
   ctx.fillRect(-0.22, -0.05, 0.13, 0.1);
+  ctx.restore();
+}
+
+/** A jet of burning fuel in the plain picture: lumps that run out along it, swell and darken. */
+export function drawJet(ctx: Ctx, x: number, y: number, angle: number, now: number, reach: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const lumps = 26;
+  for (let i = lumps - 1; i >= 0; i--) {
+    const u = (i + ((now * 7) % 1)) / lumps;
+    const id = i - Math.floor(now * 7);
+    const side = (0.5 * Math.sin(id * 2.4) + 0.5 * Math.sin(id * 5.1)) * 0.55 * u;
+    const r = 0.07 + 0.42 * u;
+    ctx.globalAlpha = 0.75 * (1 - u) ** 0.7;
+    ctx.fillStyle = u < 0.18 ? '#fff2cf' : u < 0.45 ? '#ffc04d' : u < 0.75 ? '#ff8420' : '#a8451a';
+    disc(ctx, 0.5 + u * (reach - 0.5), side, r);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   ctx.restore();
 }
 
@@ -793,7 +828,7 @@ export function drawCrop(ctx: Ctx, x: number, y: number, seed: number, grown: nu
 /** A few lumps or bars of one item. `amount` 0-1 = how large the heap is. */
 export function drawGoods(ctx: Ctx, x: number, y: number, item: string, amount: number, seed: number): void {
   const thing = lookOf(item);
-  if (thing.shape === 'gun' || thing.shape === 'tube') {
+  if (thing.shape === 'gun' || thing.shape === 'tube' || thing.shape === 'jet') {
     // A finished part lies there as what it will be, a little smaller.
     ctx.save();
     ctx.translate(x, y);
@@ -1151,6 +1186,7 @@ function shardOf(id: number): Shard {
 /** `flash` 0-1: just hit. */
 export function drawMonster(ctx: Ctx, x: number, y: number, id: number, angle: number, size: number, flash: number, look: Look): void {
   const s = shardOf(id);
+  if (look.shell) size *= 1.35;
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -1168,6 +1204,24 @@ export function drawMonster(ctx: Ctx, x: number, y: number, id: number, angle: n
   for (const f of s.facets) {
     ctx.fillStyle = white ? '#ffffff' : f.shade < 0.4 ? look.face : f.shade < 0.75 ? '#4a433d' : '#5f564e';
     polygon(ctx, f.points);
+    ctx.fill();
+  }
+  // A roof of thick plates over its back.
+  if (look.shell) for (const [px, py, r] of [[-0.14, 0.03, 0.2], [0.06, -0.1, 0.17], [0.05, 0.12, 0.16]] as const) {
+    // Broken stone: five corners, none like the other.
+    const plate = (k: number): number[] => Array.from({ length: 5 }, (_, i) => i).flatMap((i) => {
+      const odd = Math.sin(id * 3.1 + i * 4.7 + px * 40);
+      const a = ((i + odd * 0.28) / 5) * TAU + id;
+      return [px + Math.cos(a) * r * k * (1.05 + odd * 0.22), py + Math.sin(a) * r * k * (1.05 + odd * 0.22)];
+    });
+    ctx.fillStyle = look.dark;
+    polygon(ctx, plate(1.12));
+    ctx.fill();
+    ctx.fillStyle = white ? '#ffffff' : look.face;
+    polygon(ctx, plate(1));
+    ctx.fill();
+    ctx.fillStyle = white ? '#ffffff' : '#66676c';
+    polygon(ctx, plate(0.6));
     ctx.fill();
   }
   ctx.strokeStyle = white ? '#ffffff' : look.light;
@@ -1196,7 +1250,7 @@ export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: n
   ctx.translate(0.1 + (long - w) / 2, 0.1 + (long - h) / 2);
   if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
   else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
-  else if (look.shape === 'gun' || look.shape === 'tube') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
+  else if (look.shape === 'gun' || look.shape === 'tube' || look.shape === 'jet') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
   else if (look.shape === 'crop') drawCrop(ctx, 0, 0, 3, 1, itemLook(def));
   else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, level: 0.7, item: 'steel' });
 }

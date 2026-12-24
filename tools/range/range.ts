@@ -33,6 +33,8 @@ class Side {
 }
 
 const set = { weapon: 'turret', count: 4, day: 0, slow: 1, after: 1 } as { weapon: Order['weapon']; count: Order['count']; day: 0 | 1; slow: number; after: 0 | 1 };
+/** These have no look from before. */
+const NEW: readonly Order['weapon'][] = ['wave', 'flame'];
 const now = new Side(after, byId('after'));
 const then = new Side(before, byId('before'));
 let side = now;
@@ -84,15 +86,14 @@ function start(): void {
 }
 
 function mark(): void {
-  // There was no launcher before.
-  if (set.weapon === 'wave' && !set.after) {
+  if (NEW.includes(set.weapon) && !set.after) {
     set.after = 1;
     settle();
   }
   for (const e of document.querySelectorAll<HTMLButtonElement>('[data-set]')) {
     const key = e.dataset.set as keyof typeof set;
     e.classList.toggle('on', String(set[key]) === e.dataset.to);
-    if (key === 'after' && e.dataset.to === '0') e.disabled = set.weapon === 'wave';
+    if (key === 'after' && e.dataset.to === '0') e.disabled = NEW.includes(set.weapon);
   }
   const armed = set.weapon !== 'rifle' && set.weapon !== 'wave';
   (byId('short') as HTMLButtonElement).disabled = !armed;
@@ -100,7 +101,7 @@ function mark(): void {
   byId('lever').textContent = arena.session.board().b.leverDown || arena.starting ? '포탑 재우기' : '포탑 깨우기';
   byId('sound').textContent = loud ? '소리 끄기' : '소리 켜기';
   byId('sound').classList.toggle('on', loud);
-  byId('note').textContent = set.weapon === 'wave' ? '충격파는 새 무기라 전 모습이 없습니다' : set.weapon === 'turret' || set.weapon === 'all' ? '휠로 확대, 끌어서 이동' : '맨 위의 포탑 둘은 불만 비춥니다';
+  byId('note').textContent = NEW.includes(set.weapon) ? '새 무기라 전 모습이 없습니다' : set.weapon === 'turret' || set.weapon === 'all' ? '휠로 확대, 끌어서 이동' : '맨 위의 포탑 둘은 불만 비춥니다';
 }
 
 for (const e of document.querySelectorAll<HTMLElement>('[data-set]')) {
@@ -170,8 +171,8 @@ function step(real: number, blind = false): void {
   session.speed = speed;
   // Slow motion slows everything down, the picture's own time too.
   const passed = real * set.slow;
-  const events: GameEvent[] = arena.frame(passed);
-  show.handle(events, session);
+  const events = arena.frame(passed);
+  show.handle(events as GameEvent[], session);
   if (side === now) for (const wave of arena.waves) show.wave(wave);
   const { width, height } = session.board().d;
   // The one from before had no such edge: it borrows this one.
@@ -185,6 +186,7 @@ function step(real: number, blind = false): void {
   if (side === now) now.sound.pace = set.slow;
   sound.ear = { x: show.camera.x, half: show.camera.width / show.camera.scale / 2 };
   sound.follow(show.scene.combat, false, false);
+  if (side === now) now.sound.burn(now.show.jets, false);
 }
 
 let last = performance.now();
@@ -228,6 +230,9 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
     Object.assign(side.show.camera, { view, x: deck.x + x, y: deck.y + y });
   },
   pull: (down: boolean) => arena.pull(down),
+  /** The state itself, to set up a picture. */
+  board: () => arena.session.board(),
+  portraits: (things: Parameters<Painter['portraits']>[0], size: number) => side.paint.portraits(things, size),
   painter: () => side.paint.counts(),
   world: () => arena.session.world,
   show: () => side.show,

@@ -79,7 +79,7 @@ export interface KitState {
   awake: number;
   fired: number;
   shots: number;
-  /** Guns: how hot the barrel is, and how far it hangs its head for want of power, 0-1. */
+  /** Guns: how hot the barrel is; monsters: how hot their stone is, 0-1. Guns: how far it hangs its head for want of power, 0-1. */
   heat: number;
   slack: number;
   /** The heart and the tanks: how full, 0-1. The heart: how hard it burns (0 = home, 1 = battle). */
@@ -140,6 +140,11 @@ interface Kit {
   readonly wide?: boolean;
   /** Crops: it stands there from the moment the tile is marked, and shows by itself that nothing is sown (`grow` below 0). */
   readonly bare?: boolean;
+  /** Monsters: seconds from their death until nothing of them is left; and how easily each is thrown, by its number (1 = as usual). */
+  readonly gone?: number;
+  readonly light?: (id: number) => number;
+  /** Guns: where the small flame stands that waits to light their fuel, from the middle of the mount: ahead, to the side, above the wall. */
+  readonly pilot?: { readonly ahead: number; readonly side: number; readonly up: number };
   /** What rises from it: from a freezer whose lid has begun to lift, from a drill that bites. */
   readonly air?: (fx: Air, words: Words, time: number) => void;
 }
@@ -162,6 +167,8 @@ export interface KitThing extends Kit {
   readonly painted?: boolean;
   /** Of the hostile world's broken stone: it takes light in its own way (gl/lit.ts). */
   readonly shard?: boolean;
+  /** Its stone glows with its heat, which is channel 2 of its model (gl/lit.ts). */
+  readonly hot?: boolean;
   /** Dark paint is lost on emergency light: how many times the usual share of the hull's cold light it takes. */
   readonly keep?: number;
   /** The same for its ruins: broken stone and iron lie low and dark, and a hole in the wall must be seen. */

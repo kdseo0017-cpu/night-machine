@@ -112,6 +112,7 @@ const SCHEMES: Record<SchemeId, Scheme> = {
       // Dark on the pale wall, as they must be found there.
       turret: { tone: '#8f8a82', pull: 0.95, light: 0.7 },
       mortar: { tone: '#8f8a82', pull: 0.95, light: 0.76 },
+      flame: { tone: '#8f8a82', pull: 0.95, light: 0.72 },
       goods: { tone: '#8f8a82', pull: 0.5 },
     },
     marks: { '#e6aa1f': '#c99a3e', '#e9ae22@0.7': '#c99a3e' },
@@ -178,13 +179,13 @@ const AREA_OF: Record<string, Area> = {
   bed: 'sleep',
   rack: 'store', freezer: 'store',
   drill: 'work', smelter: 'work', refinery: 'work', workbench: 'work',
-  combatRack: 'guard', turret: 'guard', mortar: 'guard', door: 'guard',
+  combatRack: 'guard', turret: 'guard', mortar: 'guard', flame: 'guard', door: 'guard',
   stove: 'cook',
   hospital: 'heal',
   research: 'study',
 };
 /** Models that take no part: their colours mean something, or belong to what lives. */
-const LEFT_ALONE = /^(otter|monster|mushroom|potato|fiberwood)/;
+const LEFT_ALONE = /^(otter|monster|shelled|mushroom|potato|fiberwood)/;
 
 // ---- colour, in a space where the same step looks equally large everywhere (OKLab)
 

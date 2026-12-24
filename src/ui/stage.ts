@@ -11,7 +11,7 @@ import { rackAt } from '../sim/battle/goods';
 import { leftIn, markedTiles } from '../sim/battle/outside';
 import { hangsAt, outward } from '../sim/battle/rig';
 import { tileOfGround } from '../sim/battle/terrain';
-import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawVein, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
+import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawJet, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawVein, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { runsUp } from './doorway';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, WARM_REACH } from './lamps';
@@ -436,6 +436,8 @@ export class Stage implements Painter {
       pool(lit, null, s.x, s.y, 0.9, [255, 238, 200], 0.4 * s.power);
     }
 
+    for (const at of this.show.jets) pool(lit, null, at.x, at.y, 5, [255, 140, 50], 0.7);
+
     for (const f of fx.flashes) {
       const fade = 1 - f.age / f.life;
       const fan = f.shadows ? lightRound(grid, f.x, f.y, f.r, 48, Math.floor(f.y) * grid.width + Math.floor(f.x)) : null;
@@ -483,7 +485,7 @@ export class Stage implements Painter {
   private shine(session: Session, board: Board): void {
     const { ctx, fx } = this;
     const { scene, now, working, off, monsters } = this.show;
-    const { b, map, d } = board;
+    const { b, map, d, cfg } = board;
     // Beams hang in the dusty air.
     for (const s of this.beams) {
       ctx.globalAlpha = 1;
@@ -539,6 +541,8 @@ export class Stage implements Painter {
       disc(ctx, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, dark ? 0.13 : 0.085);
       ctx.fill();
       if (dark) pool(ctx, null, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, 0.42, [255, 42, 28], 0.6);
+      ctx.globalAlpha = 1;
+      if (v.burns > 0) drawJet(ctx, x, y, v.angle, now, cfg.weapons[mount.def]?.range ?? 0);
     }
 
     // Outside the light a monster is only the glint of its eyes.

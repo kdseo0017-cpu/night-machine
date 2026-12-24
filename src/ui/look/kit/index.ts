@@ -3,7 +3,7 @@
  * knows how a thing is built. Its flat likeness for the plain painter is in ../../looks.ts.
  */
 import {
-  bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, gunKit, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, rig, rock, smelter, stackKit, stove, turret, wall, workbench,
+  bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, gunKit, flame, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, rig, rock, shelled, smelter, stackKit, stove, turret, wall, workbench,
 } from './things';
 import { stack } from '../models';
 import type { KitModule, KitThing } from './types';
@@ -12,16 +12,16 @@ export const KIT: Record<string, KitModule> = {
   // structures
   wall, door,
   // on top of a wall
-  turret, mortar,
+  turret, mortar, flame,
   // objects on the deck
   firingStep, gearRack, heart, bed, hospital, smelter, refinery, stove, workbench, researchBench: research, materialRack, freezerRack, fuelTank, pebbleBoard, lever,
   // crops
   mushroom, potato, fiberwood,
   // outside
-  tallRock: rock, oreVein, field, rig, shard: monster,
+  tallRock: rock, oreVein, field, rig, shard: monster, shelled,
 };
 
-const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel'), mushroom: goodsKit('mushrooms'), fineMeal: goodsKit('fineMeal', 0.15), simpleMeal: goodsKit('simpleMeal'), preservedMeal: goodsKit('preservedMeal'), component: goodsKit('component', 0.15), chemfuel: goodsKit('chemfuel', 0.18), turret: gunKit('turret'), mortar: gunKit('mortar') };
+const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel'), mushroom: goodsKit('mushrooms'), fineMeal: goodsKit('fineMeal', 0.15), simpleMeal: goodsKit('simpleMeal'), preservedMeal: goodsKit('preservedMeal'), component: goodsKit('component', 0.15), chemfuel: goodsKit('chemfuel', 0.18), turret: gunKit('turret'), mortar: gunKit('mortar'), flame: gunKit('flame') };
 
 export const ITEMS: readonly KitThing[] = Object.values(GOODS);
 

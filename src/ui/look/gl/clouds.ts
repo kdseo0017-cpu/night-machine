@@ -16,7 +16,7 @@ import { CLOUD_FRAME } from './post';
 const A = (TILT * Math.PI) / 180;
 
 /** The colour of a glowing body (linear, luminance 1); h = 1 is white-hot. */
-const HEAT = /* glsl */ `
+export const HEAT = /* glsl */ `
 vec3 nmHeat(float h) {
   float T = 700.0 + 2350.0 * h;
   vec3 c = exp(-14388.0 / (vec3(0.61, 0.545, 0.465) * T) + 14388.0 / (0.61 * T)) * vec3(1.0, 0.93, 0.95);
