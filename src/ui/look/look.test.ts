@@ -18,7 +18,7 @@ import { LAMPS, tierAt } from './tiers';
 import { follow, GUN, Show, waveFront } from '../show';
 import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
-import { APART, handdrill } from './kit/things';
+import { APART, gunKit, handdrill } from './kit/things';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
 import { combatRack, modelDims, otter as otterModel, RigSet, type Rig, type Words } from './models';
 import { boxBefore } from './world';
@@ -27,8 +27,8 @@ const cfg = START_CONFIGS.lastDay.battle;
 
 describe('the kit', () => {
   // What the rules do not know yet, and the rig, which takes no tile.
-  const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, refinery: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), rig: { w: 4, h: 2 } };
-  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['handdrill', handdrill], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
+  const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), rig: { w: 4, h: 2 } };
+  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
 
   it('has a model for everything the game can put on the map', () => {
     const ids = [...Object.keys(cfg.structures), ...Object.keys(cfg.objects), ...Object.keys(cfg.monsters), ...Object.keys(cfg.terrain)];
@@ -163,9 +163,10 @@ describe('the kit', () => {
 
   it('the shapes that were chosen keep to their triangles', () => {
     const most = {
-      wall: 300, door: 1000, turret: 2500, mortar: 3000, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, workbench: 4000, research: 4000, smelter: 4000, refinery: 4000, fuelTank: 1500, pebbleBoard: 1500, lever: 1500, materialRack: 2000, freezerRack: 2200, rig: 5000, oreVein: 700, mushroom: 3500, potato: 3500, fiberwood: 3500,
+      wall: 300, door: 1000, turret: 2500, mortar: 3000, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, workbench: 4000, researchBench: 4000, smelter: 4000, refinery: 4000, fuelTank: 1500, pebbleBoard: 1500, lever: 1500, materialRack: 2000, freezerRack: 2200, rig: 5000, oreVein: 700, mushroom: 3500, potato: 3500, fiberwood: 3500,
     };
     for (const [id, limit] of Object.entries(most)) {
+      expect(Object.keys(KIT)).toContain(id);
       const object = (kitOf(id) as KitThing).model.build();
       const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
       for (const rig of rigs) expect((rig.geometry.index?.count ?? 0) / 3, rig.name).toBeLessThanOrEqual(limit);

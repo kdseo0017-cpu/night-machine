@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   bed as bedModel, combatRack, door as doorModel, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
-  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
+  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
@@ -204,7 +204,16 @@ const table = (model: KitThing['model'], height: number): KitThing => ({
   },
 });
 export const stove: KitThing = { ...table(stoveModel, 0.8), serve: 'cook' };
-export const workbench: KitThing = { ...table(workbenchModel, 0.95), serve: 'craft' };
+const bench = table(workbenchModel, 0.95);
+export const workbench: KitThing = {
+  ...bench,
+  serve: 'craft',
+  plate: [-0.06, 0.525, 0.06, Math.PI * 0.06],
+  say(s, w, o) {
+    bench.say(s, w, o);
+    w.large = piece.KINDS.includes(s.makes);
+  },
+};
 export const research: KitThing = { ...table(researchModel, 0.95), serve: 'study' };
 
 // ---- to pass the time
@@ -299,6 +308,18 @@ export const goodsKit = (kind: string, height = 0.3): KitThing => ({
   model: goods,
   say(_s, w) {
     w.kind = kind;
+  },
+});
+
+/** A gun before it stands on its wall; `amount` = how far it is put together. */
+export const gunKit = (kind: string): KitThing => ({
+  height: 0.4,
+  model: piece,
+  painted: true,
+  large: true,
+  say(s, w) {
+    w.kind = kind;
+    w.made = s.amount;
   },
 });
 

@@ -126,6 +126,10 @@ interface Kit {
   readonly height: number;
   /** Where goods lie in it, from its middle: x, y, z, yaw. */
   readonly shelves?: readonly (readonly [number, number, number, number])[];
+  /** Where a large piece lies on it while it is made, from its middle: x, y, z, yaw. */
+  readonly plate?: readonly [number, number, number, number];
+  /** Goods: too large for what makes it to show it by itself. */
+  readonly large?: boolean;
   /** What an otter does that works at it. */
   readonly serve?: Motion;
   /** A closed body: whoever walks over it walks on its top. */

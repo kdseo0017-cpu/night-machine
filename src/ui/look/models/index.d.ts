@@ -73,6 +73,8 @@ export const step: Model;
 export const goods: Model & { KINDS: readonly string[]; shown(volume: number): number; floorSpot(i: number, one?: boolean): Place };
 /** A tile of floor with one kind of goods; `topOf` = how high it is piled there. */
 export const stack: Model & { KINDS: readonly string[]; topOf(kind: string, amount: number): number };
+/** Guns as goods. */
+export const piece: Model & { KINDS: readonly string[] };
 /** Smoke, as LookFx draws it. */
 export interface Air {
   smoke(x: number, y: number, z: number, size: number, color: readonly [number, number, number], k: number, alpha: number, turn: number, seed: number, through: number): void;

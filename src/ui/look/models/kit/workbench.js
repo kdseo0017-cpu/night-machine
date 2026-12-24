@@ -1,7 +1,7 @@
 // A metalworker's bench: a pale steel top, free at the front, with small machines in their true size along the back
 // (a drill press, a grinder), a vice at the edge, and a round magnifier lamp over the steel part in work.
 // 2 wide, 1 deep, its front at +z.
-//   state: { x, z, yaw, mode: 'idle' | 'work' (a wheel is cut and fitted, the lamp is on) | 'nopower', hurt }
+//   state: { x, z, yaw, large: a gun is made and not a wheel, mode: 'idle' | 'work' (a wheel is cut and fitted, the lamp is on) | 'nopower', hurt }
 import { blot, crack, frac, lerp, Mesher, Rig, slots, smooth, statusLight, TAU, tone } from './kit.js';
 
 const TOP = 0.5;
@@ -122,8 +122,10 @@ export function build({ cap = 1 } = {}) {
 
   // ---- the work: a drilled steel plate, on it the wheel that is being made; beside it two finished ones
   const [ex, ez] = EYE;
-  m.box(-0.07, TOP + 0.011, 0.02, 0.5, 0.022, 0.3, C.metal, { top: tone(C.metal, 0.95), bevel: 0.006 });
-  for (const [x, z] of [[-0.28, -0.09], [-0.28, 0.13], [0.14, 0.13]]) m.plane(x, TOP + 0.0235, z, 0.028, 0.028, hole);
+  m.part('plate', 0, 0, 0, () => {
+    m.box(-0.07, TOP + 0.011, 0.02, 0.5, 0.022, 0.3, C.metal, { top: tone(C.metal, 0.95), bevel: 0.006 });
+    for (const [x, z] of [[-0.28, -0.09], [-0.28, 0.13], [0.14, 0.13]]) m.plane(x, TOP + 0.0235, z, 0.028, 0.028, hole);
+  });
   m.part('blank', ex, TOP, ez, () => {
     m.cyl(ex, TOP + 0.045, ez, 0.088, 0.045, 20, pale, { bevel: 0.006 });
     m.cyl(ex, TOP + 0.069, ez, 0.024, 0.006, 10, hole, { bevel: 0 });
@@ -166,6 +168,8 @@ export function pose(o, s, t) {
   // The part goes from a blank to a toothed wheel to one with its bush, in twelve seconds.
   const step = frac(u / 12);
   r.show('teeth', run && step > 0.3).show('bush', run && step > 0.7);
+  // A gun is drawn by the game: the wheel makes room for it, and the lamp swings aside.
+  if (s.large) r.hide('blank').hide('plate').turn('lamp', 0, 0.95, 0);
   if (run) {
     r.turn('blank', 0, smooth(frac(u * 0.8) / 0.3) * (TAU / 10), 0);
     r.turn('pulley', 0, u * 9, 0).turn('wheels', u * 11, 0, 0);

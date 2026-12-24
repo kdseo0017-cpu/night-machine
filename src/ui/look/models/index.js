@@ -5,6 +5,7 @@ export * as walkway from './kit/walkway.js';
 export * as step from './kit/step.js';
 export * as goods from './kit/goods.js';
 export * as stack from './kit/stack.js';
+export * as piece from './kit/piece.js';
 export * as freezer from './kit/freezer.js';
 export * as combatRack from './kit/combatrack.js';
 export * as rig from './kit/derrick.js';

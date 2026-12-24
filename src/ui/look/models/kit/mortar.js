@@ -107,6 +107,18 @@ export function build({ cap = 1 } = {}) {
   return new RigSet('mortar', { whole: new Rig('mortar', m, { cap, glows: 2, tints: 3 }), wreck: new Rig('mortarWreck', w, { cap: 4 }) });
 }
 
+/** The mortar as a piece of goods, before it stands on a wall: `size` = tiles of its box; its leaves open and the tube up, so that it is known. In parts, as they are put together at the workbench. */
+export function piece(m, size) {
+  const C = colours(), k = size / (HALF * 2);
+  const put = (name, fn) => m.part(name, 0, 0, 0, () => m.at(0, 0, 0, 0, fn, 0, 0, k));
+  put('ring', () => box(m, C));
+  put('body', () => {
+    m.box(0, DECK - 0.06, 0, LIFT * 2, 0.12, LIFT * 2, C.deck, { bevel: 0.025 });
+    octagon(m, [[0.205, DECK - 0.01], [0.205, DECK + 0.045], [0.19, DECK + 0.06], [NECK - 0.02, DECK + 0.06]], [C.mount, C.mount, C.mount]);
+  });
+  put('arms', () => m.at(0, FOOT, 0, 0, () => tube(m, C), 0, -LEAN));
+}
+
 export function pose(o, s, t) {
   if (s.hurt === 'wreck') return void o.put('wreck', s).done();
   const r = o.put('whole', s);

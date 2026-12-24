@@ -182,6 +182,21 @@ export function build({ cap = 12 } = {}) {
   return new RigSet('turret', { whole: new Rig('turret', m, { cap, glows: 3, tints: 2 }), wreck: new Rig('turretWreck', wreck(C), { cap: 4 }) });
 }
 
+/**
+ * The gun as a piece of goods, before it stands on a wall: `size` = tiles of its ring, its barrel drawn in, its lamp
+ * dark. In parts, as they are put together at the workbench: the ring, the dome in it, then what sticks out of the dome.
+ */
+export function piece(m, size) {
+  const C = slots('turret'), P = paints(C), k = size / 0.85;
+  const put = (name, fn) => m.part(name, 0, 0, 0, () => m.at(0, 0, 0, 0, fn, 0, 0, k));
+  put('ring', () => m.lathe(0, 0, 0, [[0.425, 0], [0.425, 0.11, 1], [0.4, 0.15, 1], [0.375, 0.15, 1], [0.36, 0.11, 1], [0, 0.11]], 18, C.metal, { paintFn: (i) => (i > 2 ? C.dark : C.metal) }));
+  put('body', () => inDome(m, () => { leftSide(m, P); middle(m, P); rightSide(m, P); rib(m, P); }));
+  put('arms', () => {
+    m.at(D[0] - 0.24, D[1], D[2], 0, () => barrel(m, C));
+    m.at(...lampAt, 0, () => { m.cyl(-0.01, -0.09, 0, 0.045, 0.07, 8, C.metal, { bevel: 0 }); m.at(0, 0, 0, 0, () => drum(m, C), 0, LEAN); });
+  });
+}
+
 /** Cast iron does not dent, it breaks: a piece of the back is out, pale where it broke, and a crack runs on from there. */
 function broken(m, C) {
   const patch = (mid, rim, off, paint) => rim.forEach((p, i) => {

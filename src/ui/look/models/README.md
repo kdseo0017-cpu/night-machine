@@ -51,7 +51,7 @@ drawn; what else each of them needs:
 
 - Whatever breaks: stage 5 instead of 0 in the call of `shape` in `World.furniture`; every shape here has its wreck.
 - `hospital` (1x2): `bed: true` in the config, as every bed, so that the patient lies in it and under the blanket.
-- `refinery` (1x2, reads the item it makes), `lever` (1x1, follows `leverDown` by itself): nothing.
-- `workbench`, `research`: nothing, whether the rules have them 2x1 or 1x2 (`wide` in `../kit/things.ts`).
+- `lever` (1x1, follows `leverDown` by itself): nothing.
+- `piece` (a turret or a mortar as goods): items with the ids `turret` and `mortar`, and a device with a `plate` that makes them.
 - `potato`, `fiberwood`: their entries in `DayConfig.crops`; `World.crops` draws every crop there is. A crop that can die or
   wants power needs `state.wither` and `state.off` there.

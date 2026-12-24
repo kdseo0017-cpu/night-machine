@@ -5,7 +5,7 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { runsUp } from '../doorway';
 import { calendarTick, dutyOf } from '../../sim/battle/calendar';
-import { deviceStatus, readFuel, trayVolume } from '../../sim/battle/devices';
+import { deviceStatus, pieceTicks, readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
 import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
 import { isThere } from '../../sim/battle/pastime';
@@ -291,6 +291,11 @@ export class World {
       const across = (px: number, pz: number): number => x + (o.turned ? pz : px);
       const down = (px: number, pz: number): number => y + (o.turned ? -px : pz);
       stamper.put(kit, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
+      if (kit.plate && device && goodsOf(o.makes).large && o.progress > 0) {
+        const [px, py, pz, turn] = kit.plate;
+        rest(this.piece).amount = o.progress / (1000 * pieceTicks(board, device, o.makes));
+        stamper.put(goodsOf(o.makes), ONE, across(px, pz), py, down(px, pz), turn + yaw, this.piece, now);
+      }
       if (kit.shelves && def.rackVolume > 0 && (!kit.lidded || state.open > AJAR)) {
         shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume, kit.shelves.length).forEach((item, i) => {
           const at = kit.shelves?.[i];
