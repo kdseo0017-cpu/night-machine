@@ -8,7 +8,7 @@ import type { StartId } from '../config';
 import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { landAt } from '../sim/battle/derive';
-import { isBound } from '../sim/battle/travel';
+import { awaitsFuel, isBound } from '../sim/battle/travel';
 import type { Sky } from '../sim/battle/calendar';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Sound } from './sound';
@@ -362,7 +362,8 @@ on('showGuide', () => {
 });
 on('era', () => (hud.eraOpen = !hud.eraOpen));
 on('drive', () => {
-  if (isBound(session.board().b.travel, true)) session.send({ type: 'travel.set', moving: false });
+  const { travel } = session.board().b;
+  if (isBound(travel, true) || (awaitsFuel(travel) && !fleesNow(session))) session.send({ type: 'travel.set', moving: false });
   else if (fleesNow(session)) session.send({ type: 'travel.set', moving: true });
   else controls.take({ kind: 'drive' });
 });
