@@ -299,10 +299,10 @@ const settle = async () => {
     // The door between them is raised by itself.
     ...[1, 2, 3, 5, 6, 7].map((y) => ['wall', 0, y]),
     ...[[1, 2], [2, 2], [3, 2, true]].map((p) => ['bed', ...p]),
-    ...[[6, 1], [7, 2], [6, 3]].map((p) => ['materialRack', ...p]),
+    ...[[7, 2], [7, 3], [6, 3]].map((p) => ['materialRack', ...p]),
     ['fuelTank', 6, 4, true],
     ['stove', 5, 2, true],
-    ['freezerRack', 7, 3],
+    ['freezerRack', 6, 1],
     ['turret', 8, 8],
   ];
   const { state } = await world();
@@ -529,10 +529,13 @@ await wait(150);
 expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#info [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
 await shot('20-rack-panel');
 await wordsWhole('rack panel with its actions');
+// A tile with nobody on it: a click there would be for the otter.
+const { state: { battle: still } } = await world();
+const there = [[2, 6], [4, 6], [6, 6], [4, 7]].find(([x, y]) => !still.otters.some((o) => Math.abs(o.x - still.deck.x - x) + Math.abs(o.y - still.deck.y - y) <= 1));
 await press('#info [data-move]');
-await clickTile(2, 6);
+await clickTile(...there);
 expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
-await clickTile(2, 6);
+await clickTile(...there);
 await wait(150);
 expect((await page.isVisible('#info [data-send*="job.cancel"]')) && (await text('#info')).includes('여기로 옮길 예정'), 'a click on the planned place opens its panel');
 await shot('24-planned-place');
@@ -542,8 +545,8 @@ await wordsWhole('a planned move');
 await press('#info [data-send*="job.cancel"]');
 expect((await battle()).jobs.length === 0, 'and does');
 await press('#info [data-move]');
-await clickTile(2, 6);
-await clickTile(2, 6, 'right');
+await clickTile(...there);
+await clickTile(...there, 'right');
 expect((await battle()).jobs.length === 0, 'the right button calls it off');
 await press('#pause');
 
@@ -599,6 +602,8 @@ await page.keyboard.press('Escape');
 await markNearest('ore', 4);
 await speed(6);
 await until('the smelter stands', (x) => x.state.battle.objects.some((o) => o.def === 'smelter'), 60);
+// More steel is aboard than its target asks for.
+await debug({ type: 'target.set', item: 'steel', amount: 60, noLimit: true });
 const w1 = await playOn('the first steel', (x) => x.state.battle.objects.some((o) => o.def === 'smelter' && (o.progress > 0 || (o.holds.steel ?? 0) > 0)), 60);
 expect(!w1.over, 'the smelter works');
 await wait(200);
@@ -742,7 +747,7 @@ await page.keyboard.press('Escape');
 // Mushroom tiles are painted with the button held down.
 const crops = Object.keys((await battle()).crops).length;
 await tool('mushroom');
-const [left, right] = [await at(3, 6), await at(4, 6)];
+const [left, right] = [await at(7, 4), await at(7, 5)];
 await page.mouse.move(left.x, left.y, { steps: 3 });
 await page.mouse.down();
 await page.mouse.move(right.x, right.y, { steps: 8 });
@@ -781,9 +786,9 @@ await page.keyboard.press('Escape');
   await press('#pause');
 }
 // Nobody strolls under the mouse meanwhile.
-await until('nobody stands on the mushroom tile', ({ state: { battle: b } }) => !b.otters.some((o) => Math.abs(o.x - b.deck.x - 4) + Math.abs(o.y - b.deck.y - 6) <= 2), 60);
+await until('nobody stands on the mushroom tile', ({ state: { battle: b } }) => !b.otters.some((o) => Math.abs(o.x - b.deck.x - 7) + Math.abs(o.y - b.deck.y - 5) <= 2), 60);
 await press('#pause');
-await clickTile(4, 6);
+await clickTile(7, 5);
 await wordsWhole('a mushroom tile');
 await press('#info [data-send*="crop.clear"]');
 await wait(100);
@@ -939,12 +944,17 @@ await playOn('more turrets', (w) => w.state.battle.jobs.length === 0, 400);
 await speed(1);
 const status = async (name) => (await text('#info')).includes(name);
 /** Puts one down with the mouse: the tool, and a click on the deck. */
-const put = async (def, x, y) => {
+const put = async (def, x, y, turned = false) => {
   const before = (await battle()).jobs.length;
   await tool(def);
+  if (turned) await page.keyboard.press('r');
+  const p = await at(x, y);
+  await page.mouse.move(p.x, p.y, { steps: 3 });
+  await wait(150);
+  const said = await text('#tip');
   await clickTile(x, y);
   await clickTile(x, y, 'right');
-  expect((await battle()).jobs.length > before, `a click plans ${def}`);
+  expect((await battle()).jobs.length > before, `a click plans ${def} (${said})`);
 };
 const has = (def) => (w) => w.state.battle.objects.some((o) => o.def === def);
 const aboard = (b, item) => [...Object.values(b.stock), ...b.objects.map((o) => o.holds)].reduce((n, x) => n + (x[item] ?? 0), 0);
@@ -984,7 +994,7 @@ await wordsWhole('the workbench');
 await shot('g1-workbench');
 // Components are counted one by one: six, eleven, twelve, and back.
 for (const [nth, amount] of [[3, 11], [2, 12], [0, 7], [1, 6]]) {
-  await press(`#info [data-send*="target.set"] >> nth=${nth}`);
+  await press(`#info [data-send*="target.set"][data-send*="component"] >> nth=${nth}`);
   expect((await battle()).targets.component.amount === amount, `the target of components can be ${amount}`);
 }
 expect((await page.locator('#info .target p').count()) === 0, 'no line explains the target');
@@ -1026,7 +1036,7 @@ await wait(300);
 expect((await battle()).research.line.join() === 'mortar' && (await choose.count()) === 0, 'the notice goes when a project is chosen');
 await debug({ type: 'debug.goods', item: 'steel', amount: 80 });
 await debug({ type: 'debug.goods', item: 'shale', amount: 90 });
-await put('refinery', 7, 5);
+await put('refinery', 5, 6, true);
 await playOn('the refinery stands', has('refinery'), 400);
 await playOn('refined fuel', (w) => (w.state.battle.made.chemfuel ?? 0) >= 12, 400);
 await speed(1);
