@@ -145,7 +145,7 @@ Its neighbours in the same series: work, goods and building; raids and screen; p
 
 5.14 Turning an otter to or from the night shift takes effect at once. No transition is needed: whatever the hour, no exhaustion builds up (checked for all 24 hours). (gap)
 
-5.15 **The watch of a dark night** (decided 2026-12-24; how, for testing). In the nights of the dark era one otter keeps the watch if it can do so without harm. In the evening, from 18:00 on, the least rested one goes to bed as soon as nothing is left for it to do. Rested, at about midnight, it gets up and keeps the watch; while it does, ordinary sleep does not call it, and it takes no work but the generator's. When another one has slept enough and the watcher would be allowed to sleep (5.6), they change places. Below rest 50 nobody keeps the watch: it goes to bed, and an empty post is better than a worn-out otter. Night shift, overwork, rest cure and combat gear keep an otter out of it.
+5.15 **The watch of a dark night** (decided 2026-12-24; how, for testing). In the nights of the dark era one otter keeps the watch if it can do so without harm. In the evening, from 18:00 on, also in the evening before the dark comes, the most rested one goes to bed as soon as nothing is left for it to do. It gets up as soon as its rest lasts until the morning, or until the light if that comes first, and keeps the watch; while it does, ordinary sleep does not call it, and it takes no work but the generator's. When the watcher would be allowed to sleep (5.6) and another one is no longer sleepy and an hour of sleep ahead of it, they change places. While all are kept awake before the dark, nobody goes to bed early. Below rest 50 nobody keeps the watch: it goes to bed, and an empty post is better than a worn-out otter. Night shift, overwork, rest cure and combat gear keep an otter out of it.
 
 *What this day looks like (own count): bed at 21:00 with rest 25, rest 100 at 3:00, up at 6:00, about 11.6 h of work. Hunger at 25 costs one meal, about 1.8 a day. An otter that goes to bed just above the start line reaches hunger 0 just before 6:00, so nobody starves in bed.*
 
@@ -286,7 +286,7 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 12.8 Dishes: simple meal 1 mushroom, 12 s; fine meal 2 mushrooms, 18 s. Speed is 1.0 in this build, times mood (13.3), malnutrition (2.3) and kitchen (12.24). (decided)
 
-12.9 One otter per stove, one piece at a time. It reserves the ingredients, fetches them all, then cooks. In one go it fetches for all the dishes that the targets still want, as far as it can carry and the stove holds (18 mushrooms *[for testing]*; director, 2026-12-24). It takes the least fresh first, then the nearest. The dish falls at its feet, fully fresh. Cooking never fails. (old)
+12.9 One otter per stove, one piece at a time. It reserves the ingredients, fetches them all, then cooks. In one go it fetches for all the dishes that the targets still want, as far as it can carry and the stove holds (18 mushrooms *[for testing]*; director, 2026-12-24); without a limit, for as many as it makes in one stint of two hours. What lies in the stove shows in its window. While the stove is switched off it is carried out again, into a rack or else on the floor beside. It takes the least fresh first, then the nearest. The dish falls at its feet, fully fresh. Cooking never fails. (old)
 
 12.10 **Targets.** One number per dish for the whole base. Default: simple 6, fine off. (director, 2026-12-24; until then fine 6, simple 3)
 
@@ -387,7 +387,7 @@ Both stand in the work document: the stroll to an ordinary meal or to bed (12.3)
 
 ## 15. Food on screen
 
-15.1 **Days of food** = nutrition of all food in racks and on the floor ÷ (otters × 150), downed otters included, food in hands not. Shown as whole days, rounded down; rules use the exact value. (old)
+15.1 **Days of food** = nutrition of all food in racks, on the floor, in the stoves and in hands ÷ (otters × 150), downed otters included. Shown as whole days, rounded down; rules use the exact value. (old)
 
 15.2 Green from 3 days, yellow below 3, red below 1. (old)
 
