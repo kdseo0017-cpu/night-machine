@@ -328,10 +328,10 @@ export class GroundSigns {
       this.around(board, kind, tiles, this.top(board, first, onWall(j.def)));
       if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck') ghost(j.def, tiles, j.turned, SIGN.plan, 0.8);
     }
-    // Tiles marked for a crop that is not sown yet.
+    // Tiles marked for a crop that is not sown yet, unless its empty rack stands there.
     for (const key of Object.keys(board.b.crops)) {
       const crop = board.b.crops[key];
-      if (!crop || crop.sown) continue;
+      if (!crop || crop.sown || kitOf(crop.def).bare) continue;
       this.around(board, K.plan, [Number(key)], 0);
       ghost(crop.def, [Number(key)], false, SIGN.plan, 0.8);
     }

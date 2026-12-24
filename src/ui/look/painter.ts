@@ -37,7 +37,7 @@ import { hullLift, LANDS, Pods } from './pods';
 import { Ruts } from './ruts';
 import { heartShare, scheme } from './scheme';
 import { GroundSigns } from './groundsigns';
-import { GRAPHITE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type LampDef } from './tiers';
+import { GRAPHITE, GUN_EDGE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type LampDef } from './tiers';
 import { World } from './world';
 
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
@@ -229,6 +229,8 @@ export class LookPainter implements Painter {
     const keep = KEPT.light * combat * (1 - day);
     shared.uKeepDir.value.copy(KEEP.dir);
     shared.uKeepCol.value.set(KEPT.color.r * keep, KEPT.color.g * keep, KEPT.color.b * keep, KEPT.floor);
+    const rim = GUN_EDGE.light * (1 - day);
+    shared.uEdge.value.set(GUN_EDGE.color.r * rim, GUN_EDGE.color.g * rim, GUN_EDGE.color.b * rim);
     const edge = lerp(SHARD.edgeNight, SHARD.edgeDay, day);
     shared.uShard.value.set(lerp(SHARD.night, SHARD.day, day), SHARD.edge.r * edge, SHARD.edge.g * edge, SHARD.edge.b * edge);
     this.gaze.update(dt, show.gloom > 0.9, this.pace(board, session.speed, dt), this.hull.box, this.calm);

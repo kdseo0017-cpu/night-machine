@@ -62,7 +62,7 @@ export interface KitState {
   joins: Joins | null;
   /** Freezers: how far they have thawed, 0-1. */
   warm: number;
-  /** Crops: how far they have grown, and how far they have died, 0-1. */
+  /** Crops: how far they have grown, below 0 = not sown yet, and how far they have died, 0-1. */
   grow: number;
   wither: number;
   /** The rig: how far it is let down, 0-1, and how much it has pumped: that grows by its pace each second and never jumps. */
@@ -73,10 +73,6 @@ export interface KitState {
   /** The hand drill: it hangs on the back, not in the paws; it bites. */
   slung: boolean;
   digs: boolean;
-  /** Walls: two tiles in one block; no ground beside it; how bright its stone is. */
-  long: boolean;
-  inner: boolean;
-  shade: number;
   /** Which way a gun's searchlight looks; NaN = where the gun does. */
   lamp: number;
   /** Guns: 0 = folded, 1 = awake. Seconds since the last shot (otters, too), and how many there were. */
@@ -138,6 +134,8 @@ interface Kit {
   readonly lidded?: boolean;
   /** Its shape is 2 wide and 1 deep. Where the rules have it 1 wide and 2 deep, it stands a quarter turned. */
   readonly wide?: boolean;
+  /** Crops: it stands there from the moment the tile is marked, and shows by itself that nothing is sown (`grow` below 0). */
+  readonly bare?: boolean;
   /** What rises from it: from a freezer whose lid has begun to lift, from a drill that bites. */
   readonly air?: (fx: Air, words: Words, time: number) => void;
 }
@@ -164,6 +162,10 @@ export interface KitThing extends Kit {
   readonly keep?: number;
   /** The same for its ruins: broken stone and iron lie low and dark, and a hole in the wall must be seen. */
   readonly ruins?: number;
+  /** Its edges catch a faint light by night: a dark gun must stand out on the wall. */
+  readonly edge?: boolean;
+  /** What its paints of roughness 1 are (gl/rock.ts). */
+  readonly rock?: 'rock' | 'soil';
   /** Puts the state into the model's words. Where it stands and which way it faces is already in them. */
   say(state: KitState, words: Words, options: KitOptions): void;
   /** Once, when the model has been built. */
@@ -179,8 +181,8 @@ export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
   s.heat = s.slack = s.warm = s.wither = 0;
   s.opened = -1;
-  s.shade = s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
-  s.works = s.off = s.long = s.inner = s.used = s.geared = s.launcher = s.slung = s.digs = false;
+  s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
+  s.works = s.off = s.used = s.geared = s.launcher = s.slung = s.digs = false;
   s.fired = s.struck = s.left = 1000;
   s.motion = s.before = 'idle';
   s.lamp = NaN;

@@ -1,99 +1,143 @@
-// A sliding door in a wall that runs along x (turn it with yaw for the other way).
+// The door: a thick leaf of rough stone, a little paler than the wall, that hangs in one stout iron pin; across its middle
+// runs a dark iron plate with three rivets, so that one believes it as strong as the wall [director 2026-12-24]. No rail,
+// no frame, no lamp. The way through runs along z (turn it with yaw for the other way).
 //   state: { x, z, yaw, open: 0..1, lock: 0..1, hurt: 0..3 | 'wreck' }
-// Its two leaves slide into the walls beside it; a locked door has a heavy bar across and red lights.
-import { Mesher, paint, tone } from './geo.js';
+// Open: it folds back into the wall beside it. Locked: a heavy black bar lies over it and rests on the wall on both sides.
+import { addFaces, Mesher, mixPaint, paint, shardFaces, tone } from './geo.js';
 import { Rig, RigSet } from './rig.js';
-import { P, blot, crack, shard } from './common.js';
-import { WALL_H, DOOR_H } from '../view/dims.js';
+import { clamp01, smooth } from './common.js';
+import { hash2, rng, vnoise } from '../core/rng.js';
+import { DOOR_H, WALL_H } from '../view/dims.js';
 
-const LEAF = paint('#3f8a99', 0.45, 0.2), LEAF_L = tone(LEAF, 1.18), LEAF_D = tone(LEAF, 0.62);
-const LIGHT = { c: [1, 1, 1], r: 0.3, m: 0, g: 1, t: 1 };
+const TAU = Math.PI * 2, FLAT = { bevel: 0 };
+const STONE = paint('#827d76', 1), COLD = paint('#777470', 1), FRESH = paint('#a39e95', 1), SILL = paint('#5d5b58', 1);
+const PLATE = paint('#3b3633', 0.85, 0.05), BAR = paint('#171615', 0.8, 0.05);
+/** The leaf: x from side to side, z over its thickness; the pin it turns about, at a corner; the plate across its middle. */
+const LEAF = [-0.485, -0.29, 0.485, 0.25], PIN = [-0.4, -0.2], ACROSS = { z: 0.01, wide: 0.19 };
+/** The bar: how far it reaches to each side; it lies on the wall. */
+const REST = { half: 0.68, wide: 0.17, y: WALL_H + 0.02 };
 
-function body() {
-  const m = new Mesher();
-  m.box(0, 0.004, 0, 0.98, 0.012, 0.98, P.steelD, { bevel: 0 }); // threshold
-  m.box(0, 0.014, 0, 0.94, 0.012, 0.1, P.black, { bevel: 0 }); // the rail the leaves run in
-  for (const s of [-1, 1]) {
-    for (const k of [-1, 1]) m.box(s * 0.22, 0.012, k * 0.38, 0.3, 0.012, 0.1, P.yellow, { bevel: 0 });
-    m.box(s * 0.45, WALL_H / 2 - 0.02, 0, 0.1, WALL_H - 0.04, 0.62, P.steelD, { top: P.steel });
-    for (const k of [-1, 1]) m.box(s * 0.45, WALL_H - 0.03, k * 0.2, 0.065, 0.035, 0.14, LIGHT, { bevel: 0.012 });
-    m.part(s < 0 ? 'left' : 'right', s * 0.235, 0, 0, () => {
-      m.box(s * 0.235, DOOR_H / 2, 0, 0.462, DOOR_H, 0.4, s < 0 ? LEAF : tone(LEAF, 0.92), { top: s < 0 ? LEAF_L : LEAF });
-      m.box(s * 0.26, DOOR_H + 0.012, 0, 0.27, 0.03, 0.2, LEAF_D, { bevel: 0.012 }); // a sunk panel
-      m.box(s * 0.045, DOOR_H + 0.012, 0, 0.055, 0.03, 0.34, P.yellow, { bevel: 0.012 }); // the meeting edge
-    });
+const speck = (x, z, seed) => {
+  const big = vnoise(x * 2.1 + seed, z * 2.1, 5);
+  return tone(mixPaint(STONE, COLD, big), 0.93 + 0.16 * big);
+};
+/**
+ * A slab from (x0, z0) to (x1, z1), rough on top and uneven round its rim. bites = [[x, z, radius, part], ...]: places
+ * that break off; what is under them is modelled too, and shows when the part of that name is hidden.
+ */
+function slab(m, x0, z0, x1, z1, top, seed, bites) {
+  const nx = Math.round((x1 - x0) / 0.075), nz = Math.round((z1 - z0) / 0.075), at = [];
+  const y = (x, z) => top + 0.045 * (vnoise(x * 3 + seed, z * 3, 7) - 0.5) + 0.02 * (vnoise(x * 8 + seed, z * 8, 8) - 0.5);
+  const spread = (i, n) => (i === 1 ? 0.35 / n : i === n - 1 ? 1 - 0.35 / n : i / n);
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const ex = i === 0 ? 1 : i === nx ? -1 : 0, ez = j === 0 ? 1 : j === nz ? -1 : 0;
+    let x = x0 + (x1 - x0) * spread(i, nx), z = z0 + (z1 - z0) * spread(j, nz);
+    const w = 0.028 * vnoise(x * 4 + seed, z * 4 + 3, 9);
+    x += ex * w + (ex || ez ? 0 : (hash2(i, j, seed) - 0.5) * 0.06); z += ez * w + (ex || ez ? 0 : (hash2(i, j, seed + 1) - 0.5) * 0.06);
+    at.push({ x, z, ex, ez, y: y(x, z) - (ex || ez ? 0.035 : 0) });
   }
-  // damage, hidden on a whole door
-  m.part('scuff', 0, 0, 0, () => { blot(m, -0.24, DOOR_H + 0.032, 0.05, 0.16, 0.14, 4); crack(m, [[-0.42, -0.1], [-0.3, 0.02], [-0.16, 0.0]], 0.05, DOOR_H + 0.036); }, 'left');
-  m.part('hole', 0, 0, 0, () => {
-    blot(m, 0.25, DOOR_H + 0.032, -0.02, 0.17, 0.17, 9);
-    for (const [x, z, a] of [[0.12, -0.12, 0.5], [0.34, 0.1, 2.2], [0.3, -0.16, 1.2]]) m.at(x, DOOR_H + 0.05, z, a, () => m.box(0, 0, 0, 0.13, 0.03, 0.06, LEAF_L, { bevel: 0.01, bottom: true }), 0, 0.6);
-  }, 'right');
-  m.part('bar', 0, 0, 0, () => {
-    m.box(0, DOOR_H + 0.09, 0, 0.98, 0.11, 0.2, P.steel, { bottom: true, top: P.steelL });
-    for (let i = -1; i <= 1; i++) m.box(i * 0.27, DOOR_H + 0.147, 0, 0.12, 0.014, 0.2, P.red, { bevel: 0 });
+  const P = (i, j) => at[j * (nx + 1) + i];
+  const inBite = (x, z) => bites.find(([bx, bz, r]) => Math.hypot(x - bx, z - bz) < r * (0.75 + 0.5 * vnoise(x * 6, z * 6, seed + 2)));
+  const cells = [];
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) cells.push({ i, j, bite: inBite((P(i, j).x + P(i + 1, j + 1).x) / 2, (P(i, j).z + P(i + 1, j + 1).z) / 2) });
+  const cover = (list) => {
+    const ids = new Map(), V = (i, j) => {
+      const key = j * (nx + 1) + i;
+      if (!ids.has(key)) {
+        const p = at[key], e = 0.03;
+        ids.set(key, m.v(p.x, p.y, p.z, (y(p.x - e, p.z) - y(p.x + e, p.z)) / (2 * e) - p.ex * 0.7, 1, (y(p.x, p.z - e) - y(p.x, p.z + e)) / (2 * e) - p.ez * 0.7, speck(p.x, p.z, seed)));
+      }
+      return ids.get(key);
+    };
+    const side = (a, b, nX, nZ) => m.quad([a.x, 0, a.z], [b.x, 0, b.z], [b.x, b.y, b.z], [a.x, a.y, a.z], [nX, 0.2, nZ], tone(speck(a.x, a.z, seed), 0.9));
+    for (const { i, j } of list) {
+      m.q(V(i, j + 1), V(i + 1, j + 1), V(i + 1, j), V(i, j));
+      if (j === nz - 1) side(P(i, nz), P(i + 1, nz), 0, 1);
+      if (j === 0) side(P(i + 1, 0), P(i, 0), 0, -1);
+      if (i === 0) side(P(0, j), P(0, j + 1), -1, 0);
+      if (i === nx - 1) side(P(nx, j + 1), P(nx, j), 1, 0);
+    }
+  };
+  cover(cells.filter((c) => !c.bite));
+  for (const bite of bites) {
+    const mine = cells.filter((c) => c.bite === bite);
+    m.part(bite[3], 0, 0, 0, () => cover(mine), 'leaf');
+    // What is under it: broken rock.
+    const low = (p) => { const d = Math.min(1, Math.hypot(p.x - bite[0], p.z - bite[1]) / bite[2]); return [p.x, p.y - 0.05 - (1 - d) * 0.26 - 0.07 * hash2(Math.round(p.x * 50), Math.round(p.z * 50), 12), p.z]; };
+    for (const { i, j } of mine) {
+      const [a, b, c, d] = [low(P(i, j + 1)), low(P(i + 1, j + 1)), low(P(i + 1, j)), low(P(i, j))], q = (k) => tone(mixPaint(COLD, FRESH, hash2(i, j, k)), 0.62 + 0.3 * hash2(i, j, k + 1));
+      m.tri(a, b, c, q(20)); m.tri(a, c, d, q(22));
+      if (j === nz - 1) m.quad([a[0], 0, a[2]], [b[0], 0, b[2]], b, a, [0, 0.2, 1], tone(COLD, 0.6));
+      if (i === nx - 1) m.quad([b[0], 0, b[2]], [c[0], 0, c[2]], c, b, [1, 0.2, 0], tone(COLD, 0.6));
+    }
+  }
+}
+/** Worn flat stones under foot: the same rock as the wall, darker. */
+function sill(m) {
+  m.box(0, 0.005, 0, 1, 0.01, 1, tone(SILL, 0.55), FLAT);
+  [[-0.5, -0.5, 0.08, 0.5], [0.08, -0.5, 0.5, 0.5]].forEach(([a, b, c, d], k) => m.box((a + c) / 2, 0.012, (b + d) / 2, c - a - 0.012, 0.016, d - b, tone(SILL, 1 - 0.07 * k), { bevel: 0.004 }));
+}
+/** Iron as it comes from the hammer, along x: never quite straight, its edges beaten round. */
+function forged(m, x0, x1, z, y, wide, thick, seed, P, n = 7) {
+  const rows = [];
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n, w = (wide / 2) * (0.94 + 0.12 * hash2(i, seed, 31)), off = (hash2(i, seed, 32) - 0.5) * 0.012, up = (hash2(i, seed, 34) - 0.5) * 0.008, S = tone(P, 0.88 + 0.28 * hash2(i, seed, 33));
+    rows.push([[1, 0, 0.3], [1, 0.75, 0.5], [0.8, 1, 1], [-0.8, 1, 1], [-1, 0.75, 0.5], [-1, 0, 0.3]].map(([s, h, u]) => m.v(x, y + thick * h + up, z + off + w * s, 0, u, Math.sign(s) * (h === 1 ? 0.12 : 1), S)));
+  }
+  for (let i = 0; i < n; i++) for (let k = 0; k < 5; k++) m.q(rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]);
+  for (const [r, s] of [[rows[0], -1], [rows[n], 1]]) {
+    const p = r.map((i) => [m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2]]);
+    if (m.stack.length === 0) m.fan(s < 0 ? p.reverse() : p, P);
+  }
+}
+const crumbs = (m, part, places, seed) => m.part(part, 0, 0, 0, () => { const r = rng(seed); for (const [x, z, s] of places) m.at(x, 0.02 + s * 0.2, z, r() * TAU, () => addFaces(m, shardFaces(r, s, s * 0.6, s * 0.8, 6), tone(FRESH, 0.8 + 0.2 * r())), r() * 0.4, r() * 0.4); });
+
+/** The plate from one end of the leaf to the other, bent down over both, with its rivets. */
+function plate(m, x0, x1, T) {
+  const { z, wide } = ACROSS;
+  forged(m, x0 - 0.01, x1 + 0.01, z, T - 0.012, wide, 0.05, 5, PLATE, 9);
+  for (const s of [-1, 1]) m.box(s < 0 ? x0 - 0.006 : x1 + 0.006, T * 0.72, z, 0.025, T * 0.52, wide * 0.94, PLATE, FLAT);
+  for (const k of [0.17, 0.5, 0.83]) m.ball(x0 + (x1 - x0) * k, T + 0.034, z, 0.042, 0.024, 0.042, tone(PLATE, 1.35), { seg: 8, rings: 2, half: true });
+}
+function whole() {
+  const m = new Mesher(), T = DOOR_H, [x0, z0, x1, z1] = LEAF;
+  sill(m);
+  m.part('leaf', PIN[0], 0, PIN[1], () => {
+    slab(m, x0, z0, x1, z1, T, 11, [[0.43, 0.24, 0.2, 'chip'], [-0.06, 0.27, 0.22, 'gap'], [0.27, -0.27, 0.19, 'gap2']]);
+    m.cyl(PIN[0], (T + 0.06) / 2, PIN[1], 0.062, T + 0.06, 9, PLATE, { bevel: 0.018 });
   });
+  m.part('plate', x0, T, ACROSS.z, () => plate(m, x0, x1, T), 'leaf');
+  crumbs(m, 'bits1', [[0.36, 0.36, 0.05], [0.26, 0.42, 0.035]], 3);
+  crumbs(m, 'bits2', [[-0.05, 0.4, 0.07], [0.08, 0.44, 0.05], [-0.2, 0.42, 0.045], [0.3, -0.42, 0.05]], 4);
+  m.part('bar', 0, 0, 0, () => forged(m, -REST.half, REST.half, ACROSS.z, REST.y, REST.wide, 0.1, 3, BAR));
   return m;
 }
-
-// A leaf that lies shows its broad side: lighter than the narrow top of one that stands, or it would be lost at a glance.
-const FACE = tone(LEAF, 1.75), FACE_B = tone(LEAF, 1.45);
-/** One half of a leaf, lying: its face up, from the fold at z = 0 to z = long. */
-function half(m, wide, long, { edge = 0, panel = false, top = FACE } = {}) {
-  m.box(0, 0, long / 2, wide, 0.075, long, LEAF, { top, bottom: true });
-  if (panel) m.box(0, 0.042, long * 0.5, wide * 0.5, 0.02, long * 0.42, LEAF_D, { bevel: 0.008 });
-  if (edge) m.box(edge * (wide / 2 - 0.028), 0.042, long / 2, 0.045, 0.022, long * 0.96, P.yellow, { bevel: 0.008 });
-}
-
-/**
- * Torn down: the sill with its rail is still there, two stumps of the frame, and the two leaves, bent and out of their
- * rail. No stone: it must not be taken for the wreck of a wall.
- */
-function fallen() {
-  const m = new Mesher();
-  m.box(0, 0.004, 0, 0.98, 0.012, 0.98, P.steelD, { bevel: 0 });
-  m.box(0, 0.014, 0, 0.94, 0.012, 0.1, P.black, { bevel: 0 });
-  // the frame: one post broken off at half its height and leaning, the other down to a stump, both with torn ends
-  m.at(-0.44, 0, 0, 0, () => {
-    m.box(0, 0.24, 0, 0.12, 0.48, 0.66, P.steelD, { top: P.steelL });
-    for (const [z, h, a] of [[-0.22, 0.17, 0.2], [-0.02, 0.1, -0.2], [0.2, 0.2, 0.1]]) m.at(0, 0.46 + h / 2, z, 0, () => m.box(0, 0, 0, 0.1, h, 0.13, P.steel, { top: P.steelL, bevel: 0.02 }), a);
-  }, 0.04, 0.12);
-  m.at(0.45, 0, 0.02, 0, () => {
-    m.box(0, 0.12, 0, 0.12, 0.24, 0.62, P.steelD, { top: P.steelL });
-    for (const [z, h, a] of [[-0.2, 0.12, -0.3], [0.12, 0.17, 0.25]]) m.at(0, 0.23 + h / 2, z, 0, () => m.box(0, 0, 0, 0.1, h, 0.14, P.steel, { top: P.steelL, bevel: 0.02 }), a);
-  }, -0.05, -0.1);
-  // the right leaf lies across the sill, folded over its middle
-  m.at(0.18, 0.17, -0.02, 0.3, () => {
-    m.at(0, 0, 0, 0, () => half(m, 0.46, 0.5, { edge: -1, panel: true }), 0.26);
-    m.at(0, 0, 0, Math.PI, () => half(m, 0.46, 0.46, { edge: 1, top: FACE_B }), 0.24);
-  });
-  // the left one still hangs on its post by a corner and has crumpled under itself
-  m.at(-0.23, 0.28, 0.02, -0.28, () => {
-    m.at(0, 0, 0, 0, () => half(m, 0.36, 0.42, { top: FACE_B }), 0.42, -0.2);
-    m.at(0, 0, 0, Math.PI, () => half(m, 0.36, 0.42, { edge: -1 }), 0.24, 0.2);
-  });
-  for (const [x, z, s, i] of [[0.42, -0.44, 0.05, 72], [-0.06, 0.46, 0.05, 73]]) shard(m, x, 0.012, z, s, i, LEAF);
+/** Broken down: the sill, the leaf in a few large pieces across it, and its plate, bent. */
+function down() {
+  const m = new Mesher(), r = rng(65);
+  sill(m);
+  for (const [x, z, s, up] of [[-0.24, 0.14, 0.27, 0], [0.2, -0.16, 0.29, 0], [0.24, 0.26, 0.19, 0.03], [-0.22, -0.26, 0.2, 0.04], [0.0, 0.02, 0.2, 0.12]])
+    m.at(x, 0.07 + up, z, r() * TAU, () => addFaces(m, shardFaces(r, s, 0.1, s * 0.75, 7), tone(mixPaint(STONE, FRESH, 0.5 * r()), 0.78 + 0.15 * r())), (r() - 0.5) * 0.35, (r() - 0.5) * 0.35);
+  for (let i = 0; i < 16; i++) { const s = 0.025 + 0.04 * r(); m.at((r() - 0.5) * 1.1, 0.03, (r() - 0.5) * 1.1, r() * TAU, () => addFaces(m, shardFaces(r, s, s * 0.6, s * 0.8, 6), tone(STONE, 0.75 + 0.35 * r())), r() * 0.4, r() * 0.4); }
+  m.at(-0.16, 0.2, 0.2, 0.42, () => forged(m, -0.24, 0.24, 0, 0, ACROSS.wide, 0.05, 5, PLATE, 5), 0.1, -0.12);
+  m.at(0.24, 0.23, 0.02, 0.1, () => forged(m, -0.2, 0.22, 0, 0, ACROSS.wide, 0.05, 6, PLATE, 5), -0.1, 0.2);
   return m;
 }
 
 export function build({ cap = 16 } = {}) {
-  return new RigSet('door', {
-    whole: new Rig('door', body(), { cap, glows: 1, tints: 2 }),
-    wreck: new Rig('doorWreck', fallen(), { cap: 2 }),
-  });
+  return new RigSet('door', { whole: new Rig('door', whole(), { cap }), wreck: new Rig('doorWreck', down(), { cap: 2 }) });
 }
-
 export function pose(o, s) {
   if (s.hurt === 'wreck') return void o.put('wreck', s).done();
-  const r = o.put('whole', s), open = s.open || 0, lock = s.lock || 0, h = s.hurt || 0, slide = 0.475 * open * open * (3 - 2 * open);
-  r.move('left', -slide).move('right', slide);
-  r.move('bar', -1.02 * (1 - lock)).show('bar', lock > 0.01);
-  r.show('scuff', h >= 1).show('hole', h >= 2);
-  if (h >= 2) r.turn('right', 0.06, -0.16, -0.05).move('right', 0.03, 0, 0.05);
-  if (h >= 3) r.turn('left', -0.1, 0.24, 0.1).move('left', -0.03, -0.05, -0.07).turn('right', 0.08, -0.14, -0.1).move('right', 0.02, -0.08, 0.05);
-  if (lock > 0.5) r.tint(1, 1, 0.12, 0.06).glow(1, 2.6);
-  else if (open > 0.05) r.tint(1, 0.3, 1, 0.45).glow(1, 1.8);
-  else r.tint(1, 1, 0.78, 0.5).glow(1, 0.7);
+  const r = o.put('whole', s), open = smooth(clamp01(s.open || 0)), lock = clamp01(s.lock || 0), h = s.hurt || 0;
+  // Half of the open leaf stands in the wall beside it, which is higher: a strip of it is left in the way through, and
+  // its end does not stand out behind the wall. About to break, it hangs crooked.
+  const hang = h >= 3 ? 1 : 0;
+  r.turn('leaf', 0.02 * hang, 0.09 * hang * (1 - open) - 1.54 * open, -0.05 * hang).move('leaf', -0.07 * open, -0.05 * hang, -0.2 * open);
+  if (hang) r.turn('plate', 0, -0.13, 0.04).move('plate', 0, 0.02, 0);
+  // The bar comes down from over the wall on one side.
+  r.move('bar', 0.5 * (1 - lock), 0.3 * (1 - lock), 0).show('bar', lock > 0.02);
+  r.show('chip', h < 1).show('bits1', h >= 1).show('gap', h < 2).show('gap2', h < 3).show('bits2', h >= 2);
   r.done();
 }
 export const states = [{ open: 0 }, { open: 1 }, { lock: 1 }, { hurt: 1 }, { hurt: 2 }, { hurt: 3 }, { hurt: 'wreck' }];

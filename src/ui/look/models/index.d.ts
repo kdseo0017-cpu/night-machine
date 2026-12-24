@@ -50,7 +50,20 @@ export interface Model {
 type Place = readonly [number, number, number, number];
 
 export const kitMaterial: { make(rig: RigUniforms): THREE.Material };
-export const wall: Model;
+/** What the shape of a tile is made of: numbers per corner, and which three make a triangle. */
+export interface Shape {
+  p: number[];
+  n: number[];
+  c: number[];
+  mt: number[];
+  idx: number[];
+}
+/** `layTile` = one tile of the wall as it stands among the others; the Model is one block by itself. */
+export const wall: Model & {
+  layTile(x: number, y: number, look: { at(x: number, y: number): 'wall' | 'wreck' | 'door' | null; hurt(x: number, y: number): number; seat(x: number, y: number): boolean }): Shape;
+  REACH: number;
+  CORE: { whole: number; struck: number; inset: number };
+};
 export const door: Model;
 export const walkway: {
   build(options: { cells: readonly (readonly [number, number])[]; isWall(x: number, y: number): boolean }): Rig;

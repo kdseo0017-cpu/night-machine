@@ -33,12 +33,13 @@ const motionsOf = (change: (otters: Otter[], s: Session) => void): string[] =>
   draw((s) => change(s.board().b.otters, s)).filter((c) => c.module === CREW).map((c) => c.state.motion);
 
 describe('what the picture shows of the otters\' day', () => {
-  it('a crop stands in its rack as far as it has grown, and one that is only marked does not', () => {
+  it('a crop stands in its rack as far as it has grown, and a rack that nothing is sown in shows its bare trays', () => {
     const racks = draw((s) => {
       const { b, cfg } = s.board();
       Object.values(b.crops).forEach((c, i) => Object.assign(c, { sown: i < 3, grown: (i * cfg.day.crops[c.def]!.hours) / 2 }));
     }).filter((c) => c.module === kitOf('mushroom'));
-    expect(racks.map((c) => c.state.grow)).toEqual([0, 0.5, 1]);
+    expect(racks.map((c) => c.state.grow)).toEqual(racks.map((_, i) => (i < 3 ? i / 2 : -1)));
+    expect(racks.length).toBeGreaterThan(3);
   });
 
   it('an otter eats its own meal, feeds another\'s, and carries it there in its paws', () => {
