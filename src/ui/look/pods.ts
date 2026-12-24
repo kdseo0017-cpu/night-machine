@@ -140,7 +140,7 @@ export class Pods {
   private readonly geometries: THREE.BufferGeometry[];
   pods: Pod[] = [];
   /** Where the pods point, from +x toward +y; one end is as good as the other. */
-  private angle = 0;
+  angle = 0;
   /** Tiles their belts have run. */
   private rolled = 0;
 
