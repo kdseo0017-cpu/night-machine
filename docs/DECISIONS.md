@@ -1111,8 +1111,8 @@ The director's answers on cooking and usable items, after a conversation with an
 None of this is in the MVP. It sets the direction for the first steps after it. Numbers are starting values for testing.
 
 ### Order after the MVP
-- **Decided — the first pair after the MVP is a monster with a hard shell and a flame turret (director).** Electromagnetic damage still comes later, with the battery.
-- **Decided — no field or hook for damage types goes into the MVP code (director).** They are added with this pair.
+- **Decided — the first pair after the MVP is a monster with a hard shell and a flame turret (director).** Electromagnetic damage still comes later, with the battery. *(Pulled forward into build 3 on 2026-12-24. See "2026-12-24 (addendum 33) — a shelled monster and the flame turret come early, into build 3".)*
+- **Decided — no field or hook for damage types goes into the MVP code (director).** They are added with this pair. *(Pulled forward into build 3 on 2026-12-24. See "2026-12-24 (addendum 33) — a shelled monster and the flame turret come early, into build 3".)*
 
 ### Flame turret
 - **Decided — it is an early-to-mid-game turret, and its range is never stretched to keep it useful later (the director's idea).** Later it keeps a few places where monsters gather, for example beside a wall that tends to break.
@@ -2035,10 +2035,18 @@ The director's goal is a game that sells well on Steam. The points below come fr
   - Fewer raids must not simply mean larger ones: how fast their size grows is lowered when the later days are tuned (stage 3 of build 3).
 - **Trial — the first dark era comes around day 25 and lasts four days (ops' recommendation, accepted by the director).** That is about five hours at 1×, after five or six raids.
   - *Ops' count, for testing:* four modules running for four days burn about 1,900 shale, about 1,300 as refined fuel. Plain ground does not give that much in the time, so the refinery is needed, and about two shale fields have to be visited.
-  - *Claude's reading, shown to the director as part of the same recommendation:* generator tier 2 keeps its days 11–13 and so comes before the first dark era; the goal of the MVP changes from surviving 30 days to getting through the first dark era and seeing the light.
+  - *Claude's reading, shown to the director as part of the same recommendation:* generator tier 2 keeps its days 11–13 and so comes before the first dark era; the goal of the MVP changes from surviving 30 days to getting through the first dark era and seeing the light. *(Corrected. See "2026-12-24 (addendum 33) — a shelled monster and the flame turret come early, into build 3".)*
 - **Order (ops' recommendation, accepted):** the next file to play changes only the interval of raids. The dark era moves once stages 2 and 3 of build 3 give the longer light era something to do.
 - **Proposed (ops, not answered one by one):**
   - In the dark the headlights now and then show the wrecks of other machines that stopped. Stopping for a moment to take components, or driving past, makes the 30 s of standing credit a real choice. The deeper into the dark, the more often the gaze passes, until the light comes back.
   - The line that counts down to the dark era goes; the far goal stands quietly in the list of goals, and the line appears when the dark is near.
   - At the place where the fourth otter is found, a recorder tells only how to survive, never why.
   - The tutorial is built after the MVP, because it needs the late weapons.
+
+## 2026-12-24 (addendum 33) — a shelled monster and the flame turret come early, into build 3
+
+- **Decided — the shelled monster comes into the game now (director),** ahead of "the first pair after the MVP" (2026-12-22, late night). It belongs to the early game.
+- **Trial — the flame turret comes with it as its answer, if it can be made well (director).** If anything about it is doubtful, it waits for the director's tuning.
+- The rules are those decided on 2026-12-22 (late night). *Claude's handling, for testing:* shelled monsters come from the second raid on; the flame turret needs the refinery's research and no research of its own; the remaining heat values.
+- **The dark era stays as it is for now (director);** it is being tuned.
+- *Correction to addendum 32 (ops):* the 30 days are the bar of an automatic check, not a goal of the player, and that check stays. "Getting through the first dark era and seeing the light" is a new proposal for the player's goal, not a change.
