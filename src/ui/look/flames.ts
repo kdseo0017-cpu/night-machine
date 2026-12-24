@@ -35,8 +35,11 @@ const LAMPS = [
   { ahead: 3, up: 0.7, reach: 6, k: 5.4 },
 ] as const;
 const WAVER = 0.07;
-/** Fires on the ground: from when on and how often a jet leaves one, for how many seconds it burns, and how large it is. [Claude, for testing] */
-const LEFT = { after: 0.85, every: 0.11, life: [1.6, 3.6], size: [0.8, 1.7], near: 1.5, far: 4.6, wide: 0.34, most: 70 } as const;
+/**
+ * Fires on the ground: from when on and how often a jet leaves one, for how many seconds it burns, and how large it is.
+ * `pool` of them stand together where the fuel has run into one puddle, within `apart` tiles. [Claude, for testing]
+ */
+const LEFT = { after: 0.85, every: 0.14, life: [1.4, 3.8], size: [0.65, 2.1], near: 1.5, far: 4.6, wide: 0.34, pool: 5, apart: 0.42, most: 56 } as const;
 /** From which heat on (0-1) a monster itself burns, and from where on it stands in full fire. [Claude, for testing] */
 const ALIGHT = { from: 0.16, full: 0.6, up: 0.75, size: 1.7, front: 0.18, smoke: 0.22, shell: { size: 0.85, bright: 0.6 } };
 /** Height over the ground in which a jet runs out: over most of those it burns, so that they stand in it and not on it. */
@@ -170,9 +173,14 @@ export class Flames {
       if (j.shut >= 0 || j.age < LEFT.after) continue;
       for (; j.drops < j.age - LEFT.after; j.drops += LEFT.every) {
         const n = this.seeds++;
-        const far = between([LEFT.near, LEFT.far], Math.sqrt(hash2(n, 1, 7)));
-        const a = to + (hash2(n, 2, 7) - 0.5) * 2 * LEFT.wide;
-        this.left.push({ x: j.x + Math.cos(a) * far, y: j.y + Math.sin(a) * far, age: 0, life: between(LEFT.life, hash2(n, 3, 7)), size: between(LEFT.size, hash2(n, 4, 7)), seed: n });
+        const pool = Math.floor(j.drops / LEFT.every / LEFT.pool) * 131 + j.tile;
+        const far = between([LEFT.near, LEFT.far], Math.sqrt(hash2(pool, 1, 7)));
+        const a = to + (hash2(pool, 2, 7) - 0.5) * 2 * LEFT.wide;
+        const off = LEFT.apart * Math.sqrt(hash2(n, 5, 7));
+        const round = hash2(n, 6, 7) * Math.PI * 2;
+        // One tall tongue among small ones, not a row of candles.
+        const size = between(LEFT.size, hash2(n, 4, 7) ** 2.2 * (1 - 0.5 * (off / LEFT.apart)));
+        this.left.push({ x: j.x + Math.cos(a) * far + Math.cos(round) * off * 1.5, y: j.y + Math.sin(a) * far + Math.sin(round) * off, age: 0, life: between(LEFT.life, hash2(n, 3, 7)), size, seed: n });
       }
     }
     if (this.left.length > LEFT.most) this.left.splice(0, this.left.length - LEFT.most);
