@@ -2,13 +2,15 @@
  * Turrets, the otters' guns and mortar shells.
  *
  * Line fire needs the shooter's own line of sight and takes the nearest monster in range. Arc fire takes what
- * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine.
+ * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. A flame burns at
+ * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else.
  */
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
 import { at, record, standingOtters, ticks, type Battle, type Board } from './battle';
 import { eyes, modulesOf, seen } from './derive';
+import { getsThrough, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
 import { onGround } from './travel';
 import { givePower, readPower, turretDraw, type PowerClaim } from './power';
@@ -19,7 +21,8 @@ function squared(ax: number, ay: number, bx: number, by: number): number {
   return (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
 }
 
-function hurtMonster(g: Battle, m: Monster, damage: number, weapon: string): void {
+/** Health goes, whatever took it: a shell has been reckoned with before. */
+export function hurtMonster(g: Battle, m: Monster, damage: number, weapon: string): void {
   m.hp -= damage;
   if (g.b.raid) g.b.raid.lively = g.tick;
   if (m.hp > 1e-9) return;
@@ -55,12 +58,34 @@ function nearestTarget(g: Battle, x: number, y: number, weapon: WeaponDef, from:
   return best;
 }
 
+/** A shot or a shell hits: its shell takes what does not get through. */
+function strike(g: Battle, m: Monster, id: string, weapon: WeaponDef): void {
+  hurtMonster(g, m, weapon.damage * getsThrough(g.cfg, shellNow(g.cfg, m), weapon.penetration), id);
+}
+
+/** One burst of a flame turret on `tile`: everything it sees in the cone around its target gets hotter. */
+function burn(g: Battle, id: string, weapon: WeaponDef, tile: TileIndex, target: Monster): void {
+  const x = tile % g.d.width;
+  const y = Math.floor(tile / g.d.width);
+  const [aimX, aimY] = [target.x - x, target.y - y];
+  const aim2 = aimX * aimX + aimY * aimY;
+  g.ctx.emit({ type: 'flame', weapon: id, shooter: tile, fromX: x, fromY: y, x: target.x, y: target.y });
+  if (g.b.raid) g.b.raid.lively = g.tick;
+  for (const m of g.b.monsters) {
+    const [dx, dy] = [m.x - x, m.y - y];
+    const d2 = dx * dx + dy * dy;
+    const dot = dx * aimX + dy * aimY;
+    if (d2 > weapon.range * weapon.range || dot <= 0 || dot * dot < weapon.coneCosSquared * d2 * aim2 || !seen(g.d, tile, at(g, m))) continue;
+    warm(g.cfg, m, weapon, weapon.shotSeconds);
+  }
+}
+
 function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster, better = 0): void {
   // From the running machine, what does not move along with it is hit less often [director].
   const slips = g.b.travel.phase === 'moving' && onGround(g, target);
   const hit = g.ctx.rng('combat').chance(Math.min(1, Math.max(0, (weapon.hitChance + better) * (slips ? g.cfg.otter.movingHitShare : 1))));
   g.ctx.emit({ type: 'shot', weapon: id, shooter, fromX: x, fromY: y, target: target.id, x: target.x, y: target.y, hit });
-  if (hit) hurtMonster(g, target, weapon.damage, id);
+  if (hit) strike(g, target, id, weapon);
 }
 
 /** Tiles from which the machine's side sees: every working turret and every otter on its feet. */
@@ -120,7 +145,7 @@ export function landShells(g: Battle): void {
     if (!weapon) continue;
     const hit = b.monsters.filter((m) => Math.abs(m.x - s.x) <= weapon.blast && Math.abs(m.y - s.y) <= weapon.blast);
     g.ctx.emit({ type: 'shell.landed', x: s.x, y: s.y, hits: hit.length });
-    for (const m of hit) hurtMonster(g, m, weapon.damage, s.weapon);
+    for (const m of hit) strike(g, m, s.weapon, weapon);
   }
 }
 
@@ -202,7 +227,8 @@ export function runTurrets(g: Battle): void {
       continue;
     }
     aim.reload = ticks(g.config, weapon.shotSeconds);
-    if ('id' in target) fireLine(g, def, weapon, tile, tile % g.d.width, Math.floor(tile / g.d.width), target);
+    if ('id' in target && weapon.fire === 'flame') burn(g, def, weapon, tile, target);
+    else if ('id' in target) fireLine(g, def, weapon, tile, tile % g.d.width, Math.floor(tile / g.d.width), target);
     else {
       const land = g.tick + ticks(g.config, weapon.flightSeconds);
       b.shells.push({ weapon: def, land, x: target.x, y: target.y });

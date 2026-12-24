@@ -114,11 +114,22 @@ export function callRaid(g: Battle, count: number): CommandResult {
   return startRaid(g, count > 0 ? count : raidSize(g)) ? OK : no('unreachable');
 }
 
+/** The kinds a raid of a size is made of, one entry for each monster: those with a shell take the room of several others. */
+function whoComes(g: Battle, size: number): string[] {
+  const { raids, start } = g.cfg;
+  const { monster, fromRaid, share, room } = raids.mix;
+  const number = g.b.records.length + 1;
+  const list = (kinds: Record<string, number>): string[] => Object.keys(kinds).flatMap((def) => Array.from({ length: kinds[def] ?? 0 }, () => def));
+  if (number === 1 && start.firstRaid.monsters) return list(start.firstRaid.monsters);
+  const other = number < fromRaid ? 0 : Math.round((share * size) / (1 + share * (room - 1)));
+  return list({ [monster]: other, [raids.monster]: Math.max(0, Math.round(size - other * room)) });
+}
+
 /**
  * Sounds the alarm: monsters set out from where the walk to the machine takes the alarm's time. When there is no
  * ground for them on the side drawn, they come from another; false = there is none on any.
  */
-function startRaid(g: Battle, count: number): boolean {
+function startRaid(g: Battle, size: number): boolean {
   const { b, cfg, config, ctx } = g;
   const kind = cfg.monsters[cfg.raids.monster] as MonsterDef;
   const index = b.records.length;
@@ -129,13 +140,14 @@ function startRaid(g: Battle, count: number): boolean {
     tiles = startTiles(g, raid, kind.speed);
   }
   if (tiles.length === 0) return false;
+  const kinds = whoComes(g, size);
   b.raid = raid;
   b.stance = 'post';
   // Whoever wears combat gear stays where it was sent, or goes on on its way there.
   for (const o of b.otters) if (outfitFor(o, b.leverDown) !== 'gear') o.order = -1;
   b.records.push({
     day: skyAt(config, calendarTick(b, ctx.world.clock)).day,
-    count,
+    count: kinds.length,
     kills: {},
     wallsWrecked: 0,
     turretsWrecked: 0,
@@ -147,11 +159,11 @@ function startRaid(g: Battle, count: number): boolean {
   });
   const rng = ctx.rng('spawn');
   const starts = rng.shuffled(tiles);
-  for (let i = 0; i < count; i++) {
+  for (const [i, def] of kinds.entries()) {
     const t = starts[i % starts.length] as TileIndex;
-    const m = makeMonster(config, b.nextId++, cfg.raids.monster, t % g.d.width, Math.floor(t / g.d.width));
+    const m = makeMonster(config, b.nextId++, def, t % g.d.width, Math.floor(t / g.d.width));
     m.wake = g.tick + rng.int(0, ticks(config, cfg.alarm.startDelayMaxSeconds));
-    m.pace = paceOf(config, monsterDef(cfg, m).speed * (1 - rng.range(0, kind.slowMax)));
+    m.pace = paceOf(config, monsterDef(cfg, m).speed * (1 - rng.range(0, monsterDef(cfg, m).slowMax)));
     m.rollOnArrival = raid.oldHoles.length > 0;
     b.monsters.push(m);
   }

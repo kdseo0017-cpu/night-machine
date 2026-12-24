@@ -10,7 +10,7 @@ import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
 import { choose, crewOf, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls, moreWanted, shareOf, underWay } from './food';
-import { amountOf, atHand, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
+import { plansTake, amountOf, atHand, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
@@ -116,9 +116,12 @@ export function findFuelTrip(g: Board, o: Otter): Trip | null {
   const to: Place = { at: 'object', id: heart.id };
   const reach = reachOf(g, o);
   const any = g.b.fuel.ordered || (fuelUrgent(g) && (g.b.era.dark || g.b.travel.phase === 'moving' || awaitsFuel(g.b.travel)));
+  // Better fuel that goes into what plans wait for is left for that, unless the machine would soon stand still.
+  const spare = (item: string): number => (any || item === g.cfg.fuel.item ? FAR : atHand(g, item) - plansTake(g, item));
   const trip = (crumbs: boolean, may: (from: Place, item: string) => boolean): Trip | null => {
     for (const item of kinds) {
-      const found = fetch(g, reach, to, item, FAR, crumbs, false, (from) => may(from, item));
+      const most = spare(item);
+      const found = most > 0 ? fetch(g, reach, to, item, most, crumbs, false, (from) => may(from, item)) : null;
       if (found) return found;
     }
     return null;
@@ -155,9 +158,10 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, in
   const all = !recipes ? FAR : ahead(makes) === Infinity ? session * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.takes[input.item] && ahead(x) < Infinity ? ahead(x) * (recipes[x].takes[input.item] ?? 0) : 0), 0);
   const wish = Math.max(input.per, all) - has;
   const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || (!inTray(g, from, input.item) && !samePlace(from, place)));
-  // Fuel is fetched in loads, here as for the generator: nobody runs for each piece the rig pumps up.
+  // Fuel is fetched in loads, here as for the generator: nobody runs for each piece the rig pumps up. What a recipe takes of
+  // it besides is only fetched when there is enough for a whole piece, wherever it lies.
   const { fuel, volume } = g.cfg.items[input.item] ?? { fuel: 0, volume: 0 };
-  return trip && fuel > 0 && trip.haul.amount < wish && trip.haul.amount * volume < g.cfg.goods.lotVolume ? null : trip;
+  return trip && fuel > 0 && def.takes?.item === input.item && trip.haul.amount < wish && trip.haul.amount * volume < g.cfg.goods.lotVolume ? null : trip;
 }
 
 /** Can the next piece be made with what lies in the device and what can be reached? */

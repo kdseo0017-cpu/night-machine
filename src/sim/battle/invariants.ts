@@ -9,6 +9,7 @@ import type { GameEvent, TurretPower } from '../types';
 import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, onDeck } from './derive';
 import { inputsOf } from './devices';
 import { trayRoom } from './goods';
+import { shellNow } from './heat';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
 import { crush, groundKey, standingAt, tileOfGround } from './terrain';
@@ -49,6 +50,10 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     const t = tileOf(m);
     if (closed.has(t) || rock(t)) out.push(`monster ${m.id} is inside a wall, rock or furniture at ${t}`);
     if (!(m.hp > 0)) out.push(`monster ${m.id} lives with ${m.hp} health`);
+    if (!(m.heat >= 0 && m.heat <= cfg.heat.most)) out.push(`monster ${m.id} is ${m.heat} degrees hot`);
+    const hard = shellNow(cfg, m);
+    const whole = cfg.monsters[m.def]?.shell ?? 0;
+    if (!(hard >= whole * (1 - cfg.heat.softens.by) - 1e-9 && hard <= whole)) out.push(`the shell of monster ${m.id} is ${hard} of ${whole}`);
     const holds = m.role === 'toCrowd' ? m.crowdTile : m.role === 'strike' || m.role === 'push' || m.role === 'otter' ? t : -1;
     if (holds >= 0) {
       if (standing.has(holds)) out.push(`monsters ${standing.get(holds)} and ${m.id} stand on tile ${holds}`);
@@ -590,6 +595,8 @@ export interface BattleMark {
   /** Work done on each repair of a wreck, by job id. */
   repairs: Record<string, number>;
   damage: Record<string, number>;
+  /** Temperature of each monster, by id. */
+  heat: Record<string, number>;
   wrecks: string[];
   mountWrecks: string[];
   buildings: string;
@@ -648,6 +655,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     raid: b.raid !== null,
     repairs: Object.fromEntries(b.jobs.filter((j) => j.kind === 'repair' && j.needed > 0).map((j) => [String(j.id), j.done])),
     damage: { ...b.damage },
+    heat: Object.fromEntries(b.monsters.map((m) => [String(m.id), m.heat])),
     wrecks,
     mounts: mountsOf(mount),
     mountWrecks: Object.keys(mount).filter((k) => mount[k]?.wrecked),
@@ -708,6 +716,29 @@ function homeFloor(without: readonly TileIndex[], ground: boolean, world: World,
     const t = o.y * width + o.x;
     return onDeck(b, width, t) ? floor.has(t) || (solid.has(t) && [1, -1, width, -width].some((by) => floor.has(t + by))) : out;
   };
+}
+
+/**
+ * What a tick did to the monsters. Some of every hit gets through, so nothing is hurt less than that and nothing more than
+ * by all that was fired; fire heats and never hurts at once; nothing gets hotter without a flame, which burns only while
+ * the lever is down and never farther than it reaches.
+ */
+export function checkHeat(before: BattleMark, events: readonly GameEvent[], world: World, config: GameConfig): string[] {
+  const b = world.state.battle;
+  if (!b) return [];
+  const { weapons } = config.battle;
+  const out: string[] = [];
+  const flames = events.flatMap((e) => (e.type === 'flame' ? [e] : []));
+  for (const e of flames) {
+    const weapon = weapons[e.weapon];
+    const mount = world.state.map.mount[String(e.shooter)];
+    if (!b.leverDown || weapon?.fire !== 'flame' || mount?.def !== e.weapon || mount.wrecked) out.push(`a flame from tile ${e.shooter} that cannot burn`);
+    else if ((e.x - e.fromX) ** 2 + (e.y - e.fromY) ** 2 > weapon.range ** 2) out.push(`the flame on tile ${e.shooter} aims too far`);
+  }
+  for (const m of b.monsters) {
+    if (m.heat > (before.heat[String(m.id)] ?? 0) && !flames.some((e) => (m.x - e.fromX) ** 2 + (m.y - e.fromY) ** 2 <= (weapons[e.weapon]?.range ?? 0) ** 2)) out.push(`monster ${m.id} got hotter without a flame`);
+  }
+  return out;
 }
 
 /** Damage of one strike on a wall: never more than the decided most a crowd can add. */

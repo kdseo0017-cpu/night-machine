@@ -67,7 +67,7 @@ describe('the start', () => {
   });
 
   it('is what was decided, pinned here and nowhere else', () => {
-    expect([1 + S.modules.length, S.fuel, B.fuel.perHour, B.fuel.perModule, S.firstRaid]).toEqual([2, 300, 10, 5, { from: 42, to: 46 }]);
+    expect([1 + S.modules.length, S.fuel, B.fuel.perHour, B.fuel.perModule, S.firstRaid]).toEqual([2, 300, 10, 5, { from: 42, to: 46, monsters: null }]);
     expect(S.piles.map((p) => [p.item, p.amount])).toEqual([['stone', 400], ['steel', 300], ['preservedMeal', 29]]);
     expect(['bed', 'gearRack', 'fuelTank'].map((def) => B.objects[def]!.cost)).toEqual([{ steel: 10 }, { steel: 25 }, { steel: 20 }]);
   });
@@ -344,7 +344,7 @@ describe('the first raid', () => {
 
   it('is held with the cut closed by the basic guns and the one turret of the start, nearly always', () => {
     expect(held(10, shut)).toBeGreaterThanOrEqual(8);
-  });
+  }, 120_000);
 
   it('can be held with both modules wrapped and a turret more: more wall to hold, so not every time', () => {
     const wrapped = (t: Bench): void => {

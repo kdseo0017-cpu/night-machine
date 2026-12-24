@@ -4,6 +4,9 @@
  *   Any argument `path=value` changes a number of the battle config for the run, e.g. raids.signal.perMonster=6.
  *   `all` instead of a list of bots runs every bot of tools/bots/battlebots.ts; start is `beginning` or `lastDay`.
  *   With `days=25` the bots play on to that day, and the report says how many are alive at the end of each day.
+ *   With `raids=2` a game ends with its second raid.
+ *   With `flame=2` the turret nearest to the side the second raid comes from is a flame turret from its alarm on: the
+ *   same games as without it up to there.
  *   Exits 1 when a raid got stuck or an otter or a monster stood idle in any game.
  *   node dist/tools/selfplay.mjs record <bot> <seed> <file.json> [start]
  *   writes one game as a record, to watch in the game ("Open record") or with tools/replay.ts.
@@ -28,9 +31,14 @@ import { isOutside } from '../src/sim/battle/outside';
 import { onField } from '../src/sim/battle/rig';
 import { hasWork } from '../src/sim/battle/mind';
 
-import type { RaidRecord } from '../src/sim/battle/types';
+import type { World } from '../src/core/types';
+import type { BattleState, RaidRecord } from '../src/sim/battle/types';
 import { BOTS, battleBot, type BotName } from './bots/battlebots';
 
+/** End with this raid; 0 = play on. */
+const LAST_RAID = Number(process.argv.find((a) => a.startsWith('raids='))?.slice(6) ?? 0);
+/** At the alarm of this raid one turret becomes a flame turret; 0 = never. */
+const FLAME_AT = Number(process.argv.find((a) => a.startsWith('flame='))?.slice(6) ?? 0);
 /** Play on to the end of this day; 0 = only through the first dark era. */
 const LAST_DAY = Number(process.argv.find((a) => a.startsWith('days='))?.slice(5) ?? 0);
 
@@ -142,6 +150,20 @@ interface Game {
   seconds: number;
 }
 
+/** For the comparison only, past all commands: the standing turret farthest toward the raid becomes a flame turret. */
+function swapOne(world: World, b: BattleState): void {
+  const { map } = world.state;
+  const { raid, deck } = b;
+  if (!raid) return;
+  const mid = (deck.size - 1) / 2;
+  const toward = (key: string): number => ((Number(key) % map.width) - deck.x - mid) * raid.dirX + (Math.floor(Number(key) / map.width) - deck.y - mid) * raid.dirY;
+  const [key] = Object.keys(map.mount).filter((k) => map.mount[k]?.def === 'turret' && !map.mount[k]?.wrecked).sort((p, q) => toward(q) - toward(p) || Number(p) - Number(q));
+  const mount = key === undefined ? undefined : map.mount[key];
+  if (!mount) return;
+  mount.def = 'flame';
+  map.rev++;
+}
+
 function play(bot: BotName, seed: number, config: GameConfig): Game {
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
@@ -159,7 +181,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const day = config.battle.time.hoursPerDay * hourTicks(config);
   // Raids stop the calendar, so the real clock may take a little longer.
   const limit = Math.max(12, 1.5 * LAST_DAY) * day;
-  const over = (): boolean => (LAST_DAY > 0 ? calendarTick(b, world.clock) >= LAST_DAY * day : b.era.survived > 0);
+  const over = (): boolean => (LAST_RAID > 0 && b.records.length >= LAST_RAID && !b.raid ? true : LAST_DAY > 0 ? calendarTick(b, world.clock) >= LAST_DAY * day : b.era.survived > 0);
   const watch = new StuckWatch(config);
   const { day: rules } = config.battle;
   const life: Life = { looks: 0, work: 0, idle: 0, hauling: 0, out: 0, digging: 0, rig: {}, field: 0, hunger: 0, starving: 0, malnutrition: 0, exhaustion: 0, wornOut: 0, mood: 0, steps: rules.mood.steps.map(() => 0), food: 0, short: 0, racks: { looks: 0, share: 0, full: 0, stone: 0 }, parts: { light: { work: 0, idle: 0, looks: 0, noStone: 0, oreFull: 0, stoneFull: 0 }, dark: { work: 0, idle: 0, looks: 0, noStone: 0, oreFull: 0, stoneFull: 0 } }, days: {}, downs: {}, meals: {}, spoiled: 0, worstMalnutrition: 0, worstExhaustion: 0 };
@@ -270,6 +292,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
         stops = 0;
       } else if (e.type === 'travel.changed' && e.phase === 'anchored' && !b.era.dark) stops++;
       else if (e.type === 'device.made' && firstGun === 0 && config.battle.items[e.item]?.piece) firstGun = world.clock.colonyTick / hourTicks(config);
+      if (e.type === 'raid.alarm' && b.records.length === FLAME_AT) swapOne(world, b);
       if (e.type === 'raid.alarm') armed.push(Object.values(world.state.map.mount).filter((m) => !m.wrecked).length);
       if (e.type === 'raid.alarm') outside.alarmsOut += b.otters.some((o) => isOut(o.id)) ? 1 : 0;
       else if (e.type === 'raid.contact') outside.lateIn += b.otters.filter((o) => isOut(o.id)).length;
@@ -452,7 +475,7 @@ function report(bot: BotName, games: Game[]): void {
 }
 
 const args = process.argv.slice(2).filter((a) => !a.includes('='));
-const changes = process.argv.slice(2).filter((a) => a.includes('=') && !a.startsWith('days='));
+const changes = process.argv.slice(2).filter((a) => a.includes('=') && !a.startsWith('days=') && !a.startsWith('raids=') && !a.startsWith('flame='));
 
 function configOf(start: string | undefined): GameConfig {
   const found = START_CONFIGS[(start ?? 'beginning') as StartId];
