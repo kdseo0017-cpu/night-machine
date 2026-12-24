@@ -1001,6 +1001,7 @@ expect((await choose.count()) === 1, 'the notice asks for the next project, once
 await shot('g4-found');
 await wordsWhole('a project done');
 await choose.click();
+await wait(300);
 expect(await page.isVisible('.projects'), 'the notice leads to the bench');
 await press('.project:nth-child(2) button:nth-child(1)');
 await wait(300);
