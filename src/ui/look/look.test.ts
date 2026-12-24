@@ -15,7 +15,7 @@ import { Jolt, JOLT } from './jolt';
 import { CREW, goodsOf, KIT, kitOf, stackOf } from './kit';
 import { LightRig } from './lights';
 import { LAMPS, tierAt } from './tiers';
-import { GUN, Show, waveFront } from '../show';
+import { follow, GUN, Show, waveFront } from '../show';
 import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
 import { APART, handdrill } from './kit/things';
@@ -102,6 +102,21 @@ describe('the kit', () => {
     expect(low.to).toBeLessThan(half.to);
     // Up the picture is toward smaller y of the map.
     expect(full.turned).toBeLessThan(half.turned);
+  });
+
+  it('and it follows what is in the tank without a jump, up and down', () => {
+    expect(follow(undefined, 0.7, 0.1)).toBe(0.7);
+    for (const [from, to] of [[0.2, 0.9], [0.9, 0.2]] as const) {
+      let [now, most] = [from as number, 0];
+      for (let i = 0; i < 60; i++) {
+        const next = follow(now, to, 1 / 30);
+        most = Math.max(most, Math.abs(next - now));
+        expect(Math.abs(to - next)).toBeLessThanOrEqual(Math.abs(to - now));
+        now = next;
+      }
+      expect(Math.abs(to - now)).toBeLessThan(0.02);
+      expect(most).toBeLessThan(0.1);
+    }
   });
 
   const motions: [string, KitModule, Motion[]][] = [
