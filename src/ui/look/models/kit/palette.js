@@ -65,7 +65,7 @@ export const MORE = {
   // What the machines make, in their trays: the colours of the goods.
   drill: { shale: ['#46505f', 0.7, 0], ore: ['#6b4a3c', 0.8, 0], oreHot: ['#d06a2c', 0.4, 0.5], stone: ['#aeb1b2', 0.8, 0], stoneDark: ['#9ea2a5', 0.82, 0] },
   smelter: { ore: ['#6b4a3c', 0.8, 0], oreHot: ['#d06a2c', 0.4, 0.5], steel: ['#a9c0dc', 0.28, 0.6] },
-  collector: { stone: ['#aeb1b2', 0.8, 0], stoneDark: ['#9ea2a5', 0.82, 0] },
+  collector: { stone: ['#868480', 0.92, 0], stoneDark: ['#6f6d69', 0.92, 0] },
   refinery: { chem: ['#ea6a1f', 0.38, 0.1], chemDark: ['#8f2f14', 0.45, 0.1], polymer: ['#9a6be0', 0.32, 0], polymerDark: ['#6a43b0', 0.36, 0] },
   stove: { enamel: ['#efe3c6', 0.45, 0], pot: ['#3f7fae', 0.4, 0.1], stew: ['#d9772e', 0.45, 0] },
   workbench: { part: ['#23a79c', 0.4, 0.1] }, // the component on the bench

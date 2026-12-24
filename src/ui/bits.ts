@@ -9,7 +9,7 @@ export function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-/** The sign of an item: a small drawing for food, a square in its colour for everything else. */
+/** The sign of an item: its small drawing, or a plain square for one that has none yet. */
 export function swatch(item: string): string {
   const sign = itemSign(item);
   if (sign) return `<svg class="sign20" viewBox="0 0 20 20">${sign}</svg>`;

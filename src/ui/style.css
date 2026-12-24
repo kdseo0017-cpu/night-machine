@@ -359,7 +359,9 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .target .steps b { font-size: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 .target .steps button { padding: 3px 5px; font-size: 12.5px; }
 @media (max-width: 1500px) {
-  #goods { gap: 4px; }
+  /* Without its name, each number stands closer to its own sign than to the next. */
+  #goods { gap: 9px; }
+  .good { gap: 3px; }
   #goods .label { display: none; }
 }
 .state { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

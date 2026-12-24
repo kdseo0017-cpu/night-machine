@@ -6,7 +6,7 @@ import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
 import { rng } from '../core/rng.js';
 import { hash2 as hash } from '../../noise.ts';
-import { ORE, ORE_HOT, SHALE, SHALE_L, STEEL as BRIGHT, STEEL_D as BRIGHT_D, STONE, STONE_D, TIN as BRIGHT_TIN, LABEL } from './goods.js';
+import { ORE, ORE_HOT, SHALE, SHALE_RIM, STEEL as BRIGHT, STEEL_D as BRIGHT_D, STONE, STONE_D, TIN as BRIGHT_TIN, LABEL, block, lyingTin } from './goods.js';
 
 const BLOCK = 0.155;
 const BARS = 0.13;
@@ -16,22 +16,23 @@ const TURN = Math.PI / 2;
 const brushed = (p) => ({ ...p, r: 0.62 });
 const [STEEL, STEEL_D, TIN] = [BRIGHT, BRIGHT_D, BRIGHT_TIN].map(brushed);
 
-/** One pressed block. */
-const block = (i) => (m) => m.box(0, BLOCK / 2, 0, 0.27, BLOCK - 0.008, 0.405, tone(i % 3 === 1 ? STONE_D : STONE, 0.94 + ((i * 5) % 4) * 0.045), { bevel: 0.022 });
+const stone = (i) => (m) => block(m, rng(71 + i), 0, 0, 0, 0.275, BLOCK - 0.008, 0.41, tone(i % 3 === 1 ? STONE_D : STONE, 0.92 + ((i * 5) % 4) * 0.05));
 /** Four bars side by side on more of them, held by two straps. */
 const bars = (i) => (m) => {
   m.box(0, 0.035, 0, 0.8, 0.066, 0.23, tone(STEEL_D, 0.62), { bevel: 0 });
   for (let k = 0; k < 4; k++) m.box((((i * 3 + k * 5) % 4) - 1.5) * 0.012, 0.092, (k - 1.5) * 0.06, 0.82, 0.06, 0.054, tone((i + k) % 3 ? STEEL : STEEL_D, 0.92 + ((i + k * 3) % 4) * 0.05), { bevel: 0.012 });
   for (const s of [-1, 1]) m.box(s * 0.24, 0.065, 0, 0.05, 0.136, 0.25, P.black, { bevel: 0 });
 };
-/** Four tins on a tray. */
+/** Four tins on a tray, one or two of them on their side. */
 const tins = (i) => (m) => {
+  const green = (k) => tone(LABEL, 0.92 + ((i * 3 + k) % 4) * 0.05);
   m.box(0, 0.008, 0, 0.4, 0.016, 0.4, tone(TIN, 0.5), { bevel: 0 });
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    m.cyl(x * 0.1, 0.075, z * 0.1, 0.086, 0.12, 9, tone(LABEL, 0.92 + (((i * 3 + x + z + 2) % 4) * 0.05)), { bevel: 0, cap: false });
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, z], k) => {
+    if ((k + i) % 4 < 1 + (i % 2)) return void m.at(x * 0.1, 0.016, z * 0.1, 0.12 * x * z, () => lyingTin(m, 0, 0, 0, 0.078, 0.185, green(k)));
+    m.cyl(x * 0.1, 0.075, z * 0.1, 0.086, 0.12, 9, green(k), { bevel: 0, cap: false });
     m.cyl(x * 0.1, 0.133, z * 0.1, 0.091, 0.022, 9, TIN, { bevel: 0.007 });
     m.cyl(x * 0.1, 0.146, z * 0.1, 0.058, 0.005, 9, tone(TIN, 0.72), { bevel: 0 });
-  }
+  });
 };
 const lump = (i) => (m) => {
   const r = rng(31 + i);
@@ -41,7 +42,7 @@ const lump = (i) => (m) => {
 const slab = (i) => (m) => {
   const r = rng(57 + i);
   const poly = Array.from({ length: 6 }, (_, k) => { const b = (k / 6) * 6.283, q = 0.85 + r() * 0.3; return [Math.cos(b) * 0.2 * q, Math.sin(b) * 0.155 * q]; });
-  m.prism(poly, -0.035, 0.035, tone(SHALE, 0.95 + 0.25 * r()), { flat: true, bevel: 0.022, drop: 0.022, rim: SHALE_L, side: tone(SHALE, 0.7) });
+  m.prism(poly, -0.035, 0.035, tone(SHALE, 0.95 + 0.25 * r()), { flat: true, bevel: 0.022, drop: 0.022, rim: SHALE_RIM, side: tone(SHALE, 0.7) });
 };
 /** A heap: a wide ring, a narrow one on it, one on top. */
 const heap = (first, y0, step) => [
@@ -55,7 +56,7 @@ const heap = (first, y0, step) => [
  * top, and how crooked they may lie: off their place, turned, and off their place on top. */
 const PILES = {
   stone: {
-    piece: block, high: BLOCK, top: 11, slack: [0.012, 0.05, 0.16],
+    piece: stone, high: BLOCK, top: 11, slack: [0.012, 0.05, 0.16],
     at: [
       ...[-1, 1].flatMap((z) => [-1, 0, 1].map((x) => [x * 0.283, 0, z * 0.21, 0])),
       ...[-1, 0, 1].flatMap((z) => [-1, 1].map((x) => [x * 0.21, BLOCK, z * 0.278, TURN])).slice(0, 5),

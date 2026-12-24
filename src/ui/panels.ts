@@ -262,7 +262,7 @@ export function cropHtml(board: Board, tile: number): string {
   const full = total(board.b, def.item) >= cropGoal(board);
   const line = !crop.sown ? t('crop.bare') : !ripe ? t('crop.grows', { n: Math.ceil(left) }) : t(full ? 'crop.enough' : 'crop.ripe', { n: def.yield });
   const parts = [`<b class="title">${escape(t('thing.crop'))}</b><p>${escape(t('about.crop', { item, hours: def.hours, n: def.yield }))}</p>`];
-  parts.push(crop.sown ? meter(line, percent(Math.min(1, crop.grown / def.hours)), 100, itemLook(def.item).face, '%') : `<div>${escape(line)}</div>`);
+  parts.push(crop.sown ? meter(line, percent(Math.min(1, crop.grown / def.hours)), 100, itemLook(def.item).light, '%') : `<div>${escape(line)}</div>`);
   if (nobodyMay(board, 'growing')) parts.push(`<div class="state"><div class="bad">${escape(t('crop.nobody'))}</div>${toTable()}</div>`);
   parts.push(cropLimitHtml(board, def.item));
   parts.push(`<div class="row do">${sender({ type: 'crop.clear', tiles: [tile] }, escape(t('crop.clear')))}</div>`);

@@ -6,12 +6,12 @@ import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
 import { rng } from '../core/rng.js';
 
-const SHALE = paint('#3a4250', 0.75), SHALE_L = paint('#566173', 0.7), ORE = paint('#5a4640', 0.8), ORE_HOT = paint('#c9642a', 0.4, 0.55), STONE = paint('#b9bcbd', 0.82), STONE_D = paint('#9ea2a5', 0.82);
-const STEEL = paint('#a9c0dc', 0.28, 0.6), STEEL_D = paint('#7f95b4', 0.32, 0.55), CAP = paint('#ece0c4', 0.75), CAP_B = paint('#b98a5e', 0.8), STEM = paint('#f4eddb', 0.8);
+const SHALE = paint('#3a4250', 0.75), SHALE_L = paint('#566173', 0.7), SHALE_RIM = paint('#6b7688', 0.7), ORE = paint('#5a4640', 0.8), ORE_HOT = paint('#c9642a', 0.4, 0.55), STONE = paint('#868480', 0.92), STONE_D = paint('#6f6d69', 0.92);
+const STEEL = paint('#a4c3e8', 0.28, 0.6), STEEL_D = paint('#7596c4', 0.32, 0.55), CAP = paint('#ece0c4', 0.75), CAP_B = paint('#b98a5e', 0.8), STEM = paint('#f4eddb', 0.8);
 const POT = paint('#c99a4e', 0.85), POT_D = paint('#a97a38', 0.88), CANE = paint('#cdbb66', 0.6), CANE_D = paint('#93903f', 0.65), BAND = paint('#6f9f35', 0.7);
 const BOWL = paint('#8a5a34', 0.7), PLATE = paint('#f2efe6', 0.35), TRAY = paint('#8e2f45', 0.45), GOLD = paint('#e2b13c', 0.35, 0.5);
 const STEW = paint('#a86a35', 0.5), GREEN = paint('#5fae3c', 0.6), CARROT = paint('#ee7d28', 0.5), MEAT = paint('#a44a34', 0.55), BERRY = paint('#c9324a', 0.4), RICE = paint('#f7efd2', 0.7);
-const TIN = paint('#c4ccd2', 0.25, 0.7), LABEL = paint('#c8452f', 0.55), CHEM = paint('#ea6a1f', 0.38, 0.1), CHEM_D = paint('#8f2f14', 0.45, 0.1), POLY = paint('#9a6be0', 0.32), POLY_D = paint('#6a43b0', 0.36), TEALC = paint('#23a79c', 0.4, 0.1);
+const TIN = paint('#c4ccd2', 0.25, 0.7), LABEL = paint('#7a8c69', 0.6), CHEM = paint('#ea6a1f', 0.38, 0.1), CHEM_D = paint('#8f2f14', 0.45, 0.1), POLY = paint('#9a6be0', 0.32), POLY_D = paint('#6a43b0', 0.36), TEALC = paint('#23a79c', 0.4, 0.1);
 const CORAL = paint('#d2553a', 0.55), RIM = paint('#f3e3c4', 0.75), FOOT = paint('#f7f0de', 0.8);
 
 /** One mushroom: a round coral cap with a pale rim and pale dots, on a stout stem. */
@@ -22,12 +22,25 @@ function toadstool(m, x, y, z, R, h, dots = 4, seg = 10) {
   for (let i = 0; i < dots; i++) { const a = i * 2.3 + x * 9 + 0.5, d = i ? 0.56 : 0.12, k = i ? 0.17 : 0.24; m.cyl(x + Math.cos(a) * R * d, y + h + R * (0.06 + 0.68 * Math.sqrt(1 - d * d)) - R * 0.02, z + Math.sin(a) * R * d, R * k, R * 0.1, 6, RIM, { bevel: R * 0.03 }); }
 }
 
+/** A block of stone as it was broken out: blunt corners, each cut off differently, and a worn rim. (x, z) = its middle, y = what it lies on. */
+export function block(m, r, x, y, z, sx, high, sz, P) {
+  const [hx, hz] = [sx / 2, sz / 2], cut = () => 0.018 + 0.05 * r();
+  const poly = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => { const ends = [[a * hx, b * (hz - cut())], [a * (hx - cut()), b * hz]]; return a * b > 0 ? ends : ends.reverse(); });
+  m.prism(poly.map(([a, b]) => [x + a, z + b]), y, y + high, P, { flat: true, bevel: 0.03, drop: 0.035, rim: tone(P, 1.12), side: tone(P, 0.8) });
+}
+/** A tin on its side, along z: from above one sees the ribs of its green wall. (x, z) = its middle, y = what it lies on. */
+export function lyingTin(m, x, y, z, r, long, P) {
+  m.cyl(x, y + r, z, r * 0.94, long, 10, P, { axis: 'z', bevel: 0, cap: false });
+  for (const at of [-0.17, 0.17]) m.cyl(x, y + r, z + at * long, r * 0.98, long * 0.1, 10, tone(P, 0.6), { axis: 'z', bevel: 0 });
+  for (const e of [-1, 1]) m.cyl(x, y + r, z + e * long * 0.46, r, long * 0.12, 10, TIN, { axis: 'z', bevel: 0, capStart: true });
+}
+
 const M = {
   shale(m) { // dark flat slabs, stacked crooked
     const r = rng(4);
     [[-0.05, 0.03, 0.02, 0.36, 0.28, 0.1], [0.06, 0.1, -0.03, 0.32, 0.25, -0.35], [-0.02, 0.17, 0.02, 0.25, 0.2, 0.5]].forEach(([x, y, z, w, d, a], i) => m.at(x, y, z, a, () => {
       const n = 6, poly = Array.from({ length: n }, (_, k) => { const b = (k / n) * 6.283, q = 0.85 + r() * 0.3; return [Math.cos(b) * w * 0.55 * q, Math.sin(b) * d * 0.55 * q]; });
-      m.prism(poly, 0, 0.065, i === 2 ? SHALE_L : tone(SHALE, 1 + i * 0.22), { flat: true, bevel: 0.022, drop: 0.022, rim: SHALE_L, side: tone(SHALE, 0.7) });
+      m.prism(poly, 0, 0.065, i === 2 ? SHALE_L : tone(SHALE, 1 + i * 0.22), { flat: true, bevel: 0.022, drop: 0.022, rim: SHALE_RIM, side: tone(SHALE, 0.7) });
     }));
   },
   ore(m) { // rusty lumps with bright copper facets
@@ -37,10 +50,11 @@ const M = {
       m.at(x, y, z, r() * 6, () => addFaces(m, f, ORE, { paintFn: () => (r() < 0.3 ? ORE_HOT : tone(ORE, 0.8 + r() * 0.5)) }));
     }
   },
-  stone(m) { // pressed blocks, smooth and pale
-    m.box(-0.1, 0.075, 0, 0.18, 0.15, 0.34, STONE, { top: STONE });
-    m.box(0.1, 0.075, 0, 0.18, 0.15, 0.34, STONE_D);
-    m.box(0, 0.215, 0, 0.34, 0.13, 0.17, tone(STONE, 1.08));
+  stone(m) { // broken blocks, calm grey-brown
+    const r = rng(23);
+    block(m, r, -0.1, 0, 0, 0.185, 0.15, 0.34, STONE);
+    block(m, r, 0.1, 0, 0.01, 0.185, 0.14, 0.33, STONE_D);
+    m.at(0, 0.145, 0, 0.09, () => block(m, r, 0, 0, 0, 0.34, 0.13, 0.18, tone(STONE, 1.08)));
   },
   steel(m) { // blue-white bars, crossed
     for (let i = -1; i <= 1; i++) m.box(i * 0.125, 0.045, 0, 0.1, 0.085, 0.38, i ? STEEL : STEEL_D, { bevel: 0.025 });
@@ -80,12 +94,14 @@ const M = {
     m.ball(0.1, 0.125, -0.06, 0.042, 0.03, 0.042, RICE, { seg: 7, rings: 2, half: true });
     for (const [x, z] of [[0.08, 0.075], [0.13, 0.06], [0.11, 0.11]]) m.ball(x, 0.1, z, 0.03, 0.03, 0.03, BERRY, { seg: 6, rings: 3 });
   },
-  preservedMeal(m) { // tins
-    for (const [x, z, y] of [[-0.09, 0.06, 0], [0.1, 0.05, 0], [0, -0.1, 0], [0.01, 0.01, 0.14]]) {
-      m.cyl(x, y + 0.065, z, 0.092, 0.13, 10, LABEL, { bevel: 0, cap: false });
-      m.cyl(x, y + 0.13, z, 0.096, 0.02, 10, TIN, { bevel: 0.006 });
-      m.cyl(x, y + 0.142, z, 0.06, 0.006, 10, tone(TIN, 0.75), { bevel: 0 });
+  preservedMeal(m) { // tins, two of them on their side
+    for (const [x, z] of [[-0.09, 0.06], [0.1, 0.05]]) {
+      m.cyl(x, 0.065, z, 0.092, 0.13, 10, LABEL, { bevel: 0, cap: false });
+      m.cyl(x, 0.13, z, 0.096, 0.02, 10, TIN, { bevel: 0.006 });
+      m.cyl(x, 0.142, z, 0.06, 0.006, 10, tone(TIN, 0.75), { bevel: 0 });
     }
+    m.at(0, 0, -0.12, 1.45, () => lyingTin(m, 0, 0, 0, 0.085, 0.2, LABEL));
+    m.at(0.01, 0.13, 0.03, 0.5, () => lyingTin(m, 0, 0, 0, 0.085, 0.2, LABEL));
   },
   chemfuel(m) { // an orange-red canister with a black cap and a warning band
     m.box(0, 0.15, 0, 0.36, 0.28, 0.24, CHEM, { top: tone(CHEM, 1.1) });
@@ -108,7 +124,7 @@ const M = {
     for (const s of [-1, 1]) m.box(-0.13, 0.17, s * 0.09, 0.05, 0.03, 0.06, P.steelL, { bevel: 0.01 });
   },
 };
-export { ORE, ORE_HOT, SHALE, SHALE_L, STEEL, STEEL_D, STONE, STONE_D, TIN, LABEL };
+export { ORE, ORE_HOT, SHALE, SHALE_RIM, STEEL, STEEL_D, STONE, STONE_D, TIN, LABEL };
 export const KINDS = Object.keys(M);
 
 export function build({ cap = 24, kinds = KINDS, cast = false } = {}) {
