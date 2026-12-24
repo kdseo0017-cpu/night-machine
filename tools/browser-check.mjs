@@ -566,7 +566,7 @@ expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#in
 await shot('20-rack-panel');
 await wordsWhole('rack panel with its actions');
 // Where no otter stands: a click on one is about the otter.
-const spot = await freeOf([[2, 6], [1, 6], [2, 5], [1, 5], [4, 6]]);
+const spot = await freeOf([[2, 6], [4, 6], [3, 6], [5, 6], [6, 6]]);
 await press('#info [data-move]');
 await clickTile(...spot);
 expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
