@@ -121,6 +121,44 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 
 **Proposal:** leave bench and raid as they are. The first raid shows what one turret can do, the second asks for more. **To ask after play:** is a first raid without a scratch right for somebody who has built four turrets by then?
 
+### Raids every four days, the shelled monster and the flame turret (addenda 32 and 33; built this way, not approved yet, all [Claude, for testing])
+
+- **B3-R28 Fire.** The flame warms by 900 degrees a second at heat capacity 1, everything loses nine tenths of its heat in a second at heat capacity 1, and nothing gets hotter than 1000. So a flame that stays on something brings it close to 1000 degrees: a bare one in about three seconds, a shelled one in about ten.
+- **B3-R29 Burning.** From 600 degrees on 20 health a second, whatever the shell. A bare monster is dead after three to four seconds in the fire, a shelled one soft after about seven. A death by burning counts for the flame turret.
+- **B3-R30 The cone** is 30 degrees to each side of the nearest monster. Everything in it that the turret sees gets the same heat, near or far, one behind the other or not. Monsters do not shield each other.
+- **B3-R31 Penetration.** Otters as the basic turret (25), mortar 40. A cold shell of 45 lets 23% of a basic turret's shot through and 47% of a mortar's; a soft one 92% and 98%.
+- **B3-R32 The shelled monster** has 80 health, 1.6 times that of an ordinary one, not twice: with 100 and the room of 2.5 the fast builder below held the second raid in only 45 of 60 games. Speed and strikes are the same.
+- **B3-R33 The mix.** From the second raid on one in eight, each taking the room of three. A raid that would have 30 ordinary monsters has 21 and 3 with a shell. The formula for the size is untouched.
+- **B3-R34 Making it.** 90 s at the bench. It needs the refinery's research because of its fuel, and none of its own. Its plan makes the refinery refine what is missing.
+- **B3-R35 The generator leaves refined fuel alone that a planned flame turret waits for**, unless the machine would soon stand still or the player orders filling. Without this a half-empty generator took it all and the plan waited forever. For a flame turret made for stock it is not kept back.
+- **B3-R36 The third start.** One module, day 3 at 10:00, the alarm after half a minute, the first strike half a minute later. 34 ordinary and 6 shelled monsters. The flame turrets stand on two corners across from each other, so that every side has one. The lever alone holds it in 5 of 12 games; with basic turrets in place of the two it never does.
+- **B3-R37 The look is a stand-in:** plates on the back, a glow from orange to yellow that follows the temperature, a plain cone of fire.
+
+**Measured** (60 games each, seeds 1 to 60, to the end of the second raid)
+
+| | first raid (day 2.0) | second raid (day 6.5) | walls / turrets lost, otters down in the second | nothing lost in it |
+|---|---|---|---|---|
+| **Four days between raids, no shelled ones yet** | | | | |
+| (a) adds no turret | 60 of 60; 14 monsters (12 to 15) | 0 of 60; 30 (24 to 35) | 5.4 / 0 / 3.0 | 0 |
+| (b) turrets as fast as the bench allows, 8.7 by then | 60 of 60; 14 | 59 of 60; 30 (27 to 35) | 0.7 / 0.4 / 0.1 | 26 |
+| **With the shelled ones, the numbers above** | | | | |
+| (b), basic turrets only | as before | 58 of 60; 24 (21 to 28) | 2.1 / 0.8 / 0.5 | 6 |
+| (b), one of them a flame turret on the side the raid comes from | as before | 60 of 60; 24 | 0.2 / 0.1 / 0.0 | 51 |
+
+- **(a) is not in trouble at the second raid, it is lost.** Two more days without raids make the second one bigger (30 instead of 22 to 23), and one turret is no match for it. That is what the order asks for, only harder.
+- **(b) alone had it almost too easy;** the shelled ones bring the damage back.
+- **The pair works.** The fight with fire is a different one. The measuring swaps one standing turret at the alarm, so the player's choice of place is not in it: a flame turret on the wrong side does nothing.
+
+**To ask after play:** should a player who adds no turret fall at the second raid in every game? If not, the smallest change is the growth of the raid with time (the signal), not the interval.
+
+**Places that still assume the old rhythm** (light 8 days, dark 2, raids every one to three). The rules themselves read all of it from the config.
+- Texts: the first screen says "every few days" and stays right. The first raid "on the evening of day 2" is written out in two texts (`intro.1`, `guide.turret`), in both languages.
+- Starts: `lastDay` begins at hour 175 and its raid comes at hours 178 to 186, both counted by hand from a dark era at hour 192.
+- Bots: the usual ones buy and store for a dark era that comes on day 9 (500 shale, a module no later than three days before). A game of self-play ends after 12 days, unless `days=` is given; one with a dark era on day 25 needs `days=` or a larger limit.
+- Tests: the length of light and dark is pinned in `journey.test.ts`, in one place. The rest derives it.
+- Browser walk: two checks name "day 8, 22:xx" and "day 9, 06:00" for the saves around the dark.
+- Design: `raids-screen.md` 1.10.5 ("because raids come every two days") and `body-rooms-care.md` ("Raids come every 1 to 3 days here"), where the length of a hospital stay was weighed against it. Research of 16 to 48 hours a project was planned for a first dark era on day 9.
+
 ### In the design, not in stage 1
 
 - **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.

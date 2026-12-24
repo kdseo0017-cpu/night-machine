@@ -129,7 +129,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
    *Changed from the old game: it burned one fuel only, but its store too was one number worth 30 hours. If chemfuel counted by piece, a full store would last 90 hours and one filling would cover a dark era. The gain of chemfuel is less digging, a third of the rack space and a third of the trips.*
 4. `[tuned]` An otter takes the nearest shale; only if no shale can be reached does it take chemfuel. One trip carries one kind. The amount is the smallest of: 75 volume, what can be reached and is not reserved, and the room left in the store after counting fuel on its way, divided by what one piece adds and rounded down. Refilling is finished when not even one piece fits.
    *Changed from the old game: it had one fuel. Chemfuel goes last because the workbench needs it too; it does go in, so a refinery that ate all the shale never stops the machine.*
-   *(Build 3, stage 1 [Claude, for testing]: also in the store shale burns first. Crumbs of less than a load are left until there is nothing better, of either kind.)*
+   *(Build 3, stage 1 [Claude, for testing]: also in the store shale burns first. Crumbs of less than a load are left until there is nothing better, of either kind. Chemfuel that a planned flame turret waits for is left alone, unless the machine would soon stand still or the player orders filling.)*
 5. *(Not built in build 3, stage 1.)* `[tuned]` **Automatic refilling can be switched off** at the generator (default on). Off means that no new refuelling job starts *while the machine is anchored*, urgent ones included; otters already on their way finish. The switch turns itself on again at the alarm two hours before the dark era and whenever the anchor starts to fold. "Fill up now" works regardless.
    *Changed from the old game: the switch held always. Here a forgotten switch would mean standing still in the dark era. It is needed because the store would otherwise swallow up to 300 shale that the player wants to refine first.*
 6. `[decided]` The fuel line adds shale and chemfuel in hours, generator and the rest apart. *(Changed 2026-12-23, director:)* everything aboard counts, also what lies in the tray of a drill; otters fill the generator from there too, while driving as well.
@@ -184,6 +184,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 | Component | 3 steel | 30 s `[old]` | – | 1 |
 | Basic turret *(made here since 2026-12-24, addendum 30)* | 40 steel *(decided 2026-12-24)* | 60 s | – | 25 *([Claude, for testing]; 20 before)* |
 | Mortar *(made here since 2026-12-24, addendum 30)* | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 25 *([Claude, for testing]; 46 before)* |
+| Flame turret *(made here since 2026-12-24, addendum 33)* | 40 steel, 2 components, 20 chemfuel *([Claude, for testing])* | 90 s | Refinery | 25 |
 | Launcher charge | 5 chemfuel | 30 s | Shockwave launcher | 1 |
 
 `[gap]` The launcher itself is not made: from the end of its research on it belongs to every set of combat gear. Charges are hauled to the combat rack; how many wait there is in raids and screen 3.4.10.

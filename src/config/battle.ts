@@ -834,7 +834,7 @@ export const battleNumbers: BattleConfig = {
     // Wall damage was 10, the lab's number; less since no place at a wall stays free and more of them strike [Claude, for testing].
     shard: { hp: 50, shell: 0, heatCapacity: 1, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
     // Its shell [director, for testing]; the rest [Claude, for testing].
-    shelled: { hp: 100, shell: 45, heatCapacity: 4, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
+    shelled: { hp: 80, shell: 45, heatCapacity: 4, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
   },
   shell: { least: 0.1 }, // [director]
   heat: {
@@ -846,7 +846,7 @@ export const battleNumbers: BattleConfig = {
   raids: {
     on: true,
     monster: 'shard',
-    mix: { monster: 'shelled', fromRaid: 2, share: 0.125, room: 2.5 }, // [Claude, for testing]
+    mix: { monster: 'shelled', fromRaid: 2, share: 0.125, room: 3 }, // [Claude, for testing]
     gapDays: { from: 3, to: 5 }, // four on average [director, on trial]; the spread [approved, for testing]
     quietHours: 12, // [approved, for testing]
     signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1, perMonster: 5 /* [ops, for testing]: 8 on paper, 3.5 was tuned with the bots */ }, // [approved, for testing]

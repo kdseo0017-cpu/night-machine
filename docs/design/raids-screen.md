@@ -64,6 +64,13 @@ What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 
 4. *(old)* Exactly at the edge of the range is still in range.
 5. *(decided)* From the running machine, shots at monsters that do not move along with it hit half as often.
 
+**Shells, heat and fire** *(decided 2026-12-22, late night, and 2026-12-24, addendum 33; built 2026-12-24 on trial; all numbers [for testing])*
+
+6. A monster has health, a shell and a heat capacity. A hit does its damage × (0.10 + 0.90 / (1 + (shell / penetration)³)): at least a tenth always gets through. Penetration: basic turret and otters 25, mortar 40. Shell: ordinary monsters 0, the shelled one 45, so a cold one lets 23% of a basic turret's shot through and a hot one 92%.
+7. Every monster has a temperature. Between 400 and 800 degrees the shell softens evenly, by up to three quarters. From 600 degrees on the body loses 20 health a second, shell or not. It cools by nine tenths of its heat a second. Warming and cooling are divided by the heat capacity: 1, and 4 for the shelled one.
+8. The flame turret has no hits of its own. It burns without a break at the nearest monster it sees within 4 tiles and heats all it sees in a cone of 30 degrees to each side: up to 900 degrees a second, and with the cooling never beyond 1000. A bare monster dies in it after three to four seconds; a shelled one is soft after about seven. It never harms walls or otters.
+9. Shelled monsters come from the second raid on, about one in eight, with 80 health instead of 50. Each takes the room of three ordinary ones, so such a raid has fewer monsters.
+
 ### 1.5 The lever and leaving
 
 1. *(tuned)* The lever moves the moment the player clicks it, up and down. No otter has to walk there.
