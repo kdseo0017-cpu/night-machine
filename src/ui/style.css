@@ -113,8 +113,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info .row { gap: 5px; }
 #info .row button { padding: 5px 4px; }
 #info .row.do { margin-top: 3px; padding-top: 8px; border-top: 1px solid var(--line); }
-.accepts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-.accepts button { text-align: left; padding: 3px 7px; }
+.accepts { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 5px; }
+.accepts button { text-align: left; padding: 1px 7px; }
 .accepts .tick { display: inline-block; width: 13px; font-style: normal; color: var(--orange); }
 .goods { display: flex; flex-wrap: wrap; gap: 3px 14px; }
 .goods div { display: flex; align-items: center; white-space: nowrap; }
