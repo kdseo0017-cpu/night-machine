@@ -1,0 +1,221 @@
+/** Components and better fuel (docs/DECISIONS.md, 2026-12-22 and 2026-12-24): workbench, refinery, mixed fuel, prices. */
+import { describe, expect, it } from 'vitest';
+import { battleConfig, COLUMNS, type Column, type StartDef } from '../../config';
+import { loadWorld, saveWorld } from '../../core/serialize';
+import { readBattle, type Board } from './battle';
+import { burnFuel, deviceStatus, full, fuelRate, fuelTicks, heldFuel, pieceTicks, readFuel } from './devices';
+import { fuelWorth, room } from './goods';
+import { BARE, bench, eventsOf, give, have, HOUSE, objectOf, putObject, rolling, setAll, type Bench } from './testHelpers';
+import type { DeckObject } from './types';
+
+const B = battleConfig.battle;
+const HOUR = B.time.hourSeconds * battleConfig.tickRate;
+const SHALE = B.fuel.item;
+const CHEM = 'chemfuel';
+const PART = 'component';
+const WORTH = B.items[CHEM]!.fuel;
+const benchDef = B.objects.workbench!;
+/** One component for one otter, with a little for the ways. */
+const EACH = Math.round(benchDef.device!.recipes![PART]!.seconds * battleConfig.tickRate * 1.4);
+const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
+const byId = (t: Bench, id: number): DeckObject => t.b.objects.find((o) => o.id === id)!;
+/** All fuel hours the reading knows of. */
+const hours = (t: Bench): number => {
+  const { store, elsewhere } = readFuel(board(t));
+  return store + elsewhere;
+};
+
+/** A house in the morning without racks and stove, where the otters do only what is in `columns`. */
+function house(columns: readonly Column[], start: Partial<StartDef> = {}): Bench {
+  const t = bench(1, { ...BARE, era: { ...B.era, on: false }, start: { ...HOUSE, hour: B.time.workFrom, crops: [], goods: {}, objects: HOUSE.objects.filter((o) => !['freezerRack', 'materialRack', 'stove', 'rig'].includes(o.def)), ...start } });
+  setAll(t, { hunger: 100, rest: 100 });
+  for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = columns.includes(c) ? 'first' : 'never';
+  return t;
+}
+
+describe('the numbers', () => {
+  it('are what was decided, pinned here and nowhere else', () => {
+    expect(benchDef.device!.recipes![PART]).toMatchObject({ item: 'steel', per: 3 });
+    expect(B.objects.refinery!.device!.recipes![CHEM]).toMatchObject({ item: SHALE, per: 2 });
+    expect([B.items[SHALE]!.fuel, WORTH]).toEqual([1, 3]);
+    expect([benchDef.device!.draw, B.objects.refinery!.device!.draw]).toEqual([50, 100]);
+    expect(B.objects.refinery!.needs).toBe('refinery');
+    expect([B.structures.mortar!.cost, B.objects.freezerRack!.cost]).toEqual([{ steel: 80, component: 6 }, { steel: 10, component: 1 }]);
+    // What makes components never costs any.
+    expect(benchDef.cost[PART]).toBeUndefined();
+  });
+
+  it('make refining a gain', () => {
+    const { per } = B.objects.refinery!.device!.recipes![CHEM]!;
+    expect(WORTH).toBeGreaterThan(per * B.items[SHALE]!.fuel);
+  });
+});
+
+describe('the workbench', () => {
+  it('makes components out of steel up to the target, and rests', () => {
+    const t = house(['crafting']);
+    const id = putObject(t, 'workbench', 6, 1);
+    give(t, { tile: t.at(6, 6) }, 'steel', 60);
+    t.step({ type: 'target.set', item: PART, amount: 4, noLimit: false });
+    t.until(() => have(t, PART) === 4, 4 * EACH);
+    t.run(HOUR);
+    expect([have(t, PART), have(t, 'steel')]).toEqual([4, 60 - 4 * 3]);
+    expect(deviceStatus(board(t), byId(t, id))).toBe('enough');
+  });
+
+  it('fetches no more steel than it needs for what is wanted', () => {
+    const t = house(['crafting']);
+    const id = putObject(t, 'workbench', 6, 1);
+    give(t, { tile: t.at(6, 6) }, 'steel', 60);
+    t.step({ type: 'target.set', item: PART, amount: 2, noLimit: false });
+    t.until(() => (byId(t, id).holds.steel ?? 0) > 0, HOUR);
+    expect(byId(t, id).holds.steel).toBe(2 * 3);
+  });
+
+  it('never passes the target together with others', () => {
+    const t = house(['crafting']);
+    for (const [x, y] of [[6, 1], [6, 2], [5, 6]] as const) putObject(t, 'workbench', x, y);
+    give(t, { tile: t.at(3, 6) }, 'steel', 60);
+    t.step({ type: 'target.set', item: PART, amount: 5, noLimit: false });
+    t.run(5 * EACH);
+    expect(have(t, PART)).toBe(5);
+  });
+
+  it('leaves the steel that plans still lack alone', () => {
+    const t = house(['crafting']);
+    const id = putObject(t, 'workbench', 6, 1);
+    give(t, { tile: t.at(6, 6) }, 'steel', 40);
+    // Nobody builds here, so that the plan goes on lacking its steel.
+    t.step({ type: 'build.place', def: 'turret', tile: t.at(4, 0), turned: false });
+    t.run(HOUR);
+    expect(B.structures.turret!.cost.steel).toBe(40);
+    expect([have(t, 'steel'), have(t, PART)]).toEqual([40, 0]);
+    expect(deviceStatus(board(t), byId(t, id))).toBe('plansFirst');
+    give(t, { tile: t.at(6, 6) }, 'steel', 6);
+    t.until(() => have(t, PART) === 2, 2 * EACH);
+    t.run(HOUR);
+    expect([have(t, 'steel'), have(t, PART)]).toEqual([40, 2]);
+  });
+
+  it('makes what a plan waits for all the same', () => {
+    const t = house(['crafting']);
+    putObject(t, 'workbench', 6, 1);
+    const { steel, component } = B.structures.mortar!.cost as { steel: number; component: number };
+    give(t, { tile: t.at(6, 6) }, 'steel', 60);
+    t.step({ type: 'build.place', def: 'mortar', tile: t.at(4, 0), turned: false });
+    expect(steel).toBeGreaterThan(60);
+    t.until(() => have(t, PART) === component, component * EACH);
+    t.run(HOUR);
+    expect(have(t, PART)).toBe(component);
+  });
+
+  it('gives its steel back to plans when nobody is at it, and loses nothing when it is taken down', () => {
+    const t = house(['construction']);
+    const id = putObject(t, 'workbench', 6, 1);
+    give(t, { object: id }, 'steel', 24);
+    give(t, { tile: t.at(6, 6) }, 'steel', 20);
+    t.step({ type: 'build.place', def: 'turret', tile: t.at(4, 0), turned: false });
+    t.until(() => eventsOf(t.step(), 'job.done').length > 0 || t.b.jobs.length === 0, 3 * HOUR);
+    expect(have(t, 'steel')).toBe(4);
+    t.step({ type: 'demolish.order', tile: byId(t, id).tile });
+    t.until(() => t.b.jobs.length === 0, 2 * HOUR);
+    expect(have(t, 'steel')).toBe(4 + Math.floor((benchDef.cost.steel ?? 0) * B.work.demolishRefund));
+  });
+});
+
+describe('the refinery', () => {
+  it('makes better fuel out of shale from the tanks, and it goes into the tanks', () => {
+    const t = house(['crafting', 'hauling'], { fuel: B.fuel.capacity });
+    const id = putObject(t, 'refinery', 7, 1);
+    const tank = objectOf(t, 'fuelTank');
+    give(t, { object: tank.id }, SHALE, 100);
+    t.step({ type: 'target.set', item: CHEM, amount: 30, noLimit: false });
+    const before = hours(t);
+    t.until(() => have(t, CHEM) === 30, 6 * HOUR);
+    t.until(() => (tank.holds[CHEM] ?? 0) === 30, 3 * HOUR);
+    expect(have(t, SHALE)).toBe(B.fuel.capacity + 100 - 60);
+    expect(byId(t, id).holds).toEqual({});
+    // Two pieces of shale became one that is worth three.
+    expect(hours(t) - before).toBeCloseTo((30 * (WORTH - 2)) / fuelRate(board(t)), 6);
+  });
+
+  it('works at the pace of its recipe', () => {
+    const t = house(['crafting']);
+    const id = putObject(t, 'refinery', 7, 1);
+    const device = B.objects.refinery!.device!;
+    expect(pieceTicks(board(t), device, CHEM)).toBe(Math.round(device.recipes![CHEM]!.seconds * battleConfig.tickRate));
+    give(t, { object: id }, SHALE, 40);
+    t.until(() => byId(t, id).progress > 0, HOUR);
+    const start = t.world.clock.tick;
+    t.until(() => have(t, CHEM) === 10, HOUR);
+    expect(t.world.clock.tick - start).toBeLessThanOrEqual(10 * pieceTicks(board(t), device, CHEM) + 1);
+  });
+
+  it('keeps no shale from the generator once nobody is at it', () => {
+    const t = house(['hauling'], { fuel: 0 });
+    const id = putObject(t, 'refinery', 7, 1);
+    give(t, { object: id }, SHALE, 50);
+    expect(readFuel(board(t)).elsewhere).toBeCloseTo(50 / fuelRate(board(t)), 6);
+    t.step({ type: 'fuel.fill', on: true });
+    t.until(() => heldFuel(board(t)) === 50, 2 * HOUR);
+  });
+});
+
+describe('mixed fuel', () => {
+  it('fills the store by worth and never beyond it', () => {
+    const t = house([], { fuel: 0 });
+    const heart = objectOf(t, 'heart');
+    const free = (item: string): number => room(board(t), { at: 'object', id: heart.id }, item);
+    expect([free(SHALE), free(CHEM), free('steel')]).toEqual([B.fuel.capacity, B.fuel.capacity / WORTH, 0]);
+    give(t, { object: heart.id }, SHALE, B.fuel.capacity - WORTH - 1);
+    expect([free(SHALE), free(CHEM), full(board(t))]).toEqual([WORTH + 1, 1, false]);
+    give(t, { object: heart.id }, CHEM, 1);
+    expect([free(SHALE), free(CHEM), full(board(t))]).toEqual([1, 0, true]);
+  });
+
+  it('burns for exactly as long as it is worth, whatever the mixture', () => {
+    const t = house([], { fuel: 0 });
+    const heart = objectOf(t, 'heart');
+    give(t, { object: heart.id }, SHALE, 2);
+    give(t, { object: heart.id }, CHEM, 3);
+    const worth = fuelWorth(B, heart.holds);
+    expect(worth).toBe(2 + 3 * WORTH);
+    const g = board(t) as Parameters<typeof burnFuel>[0];
+    let last = readFuel(g).store;
+    let ticks = 0;
+    while (burnFuel(g)) {
+      ticks++;
+      const { store } = readFuel(g);
+      // The hours go down evenly, also from one kind to the next.
+      expect(last - store).toBeCloseTo(1 / (fuelRate(g) * fuelTicks(g)), 6);
+      last = store;
+    }
+    expect(ticks).toBe(worth * fuelTicks(g));
+    expect(last).toBeCloseTo(0, 9);
+  });
+
+  it('is brought as shale first, and better fuel when there is no more of it', () => {
+    const t = house(['hauling'], { fuel: 0 });
+    give(t, { tile: t.at(6, 6) }, SHALE, 50);
+    give(t, { tile: t.at(3, 6) }, CHEM, 50);
+    t.step({ type: 'fuel.fill', on: true });
+    const heart = objectOf(t, 'heart');
+    t.until(() => (heart.holds[SHALE] ?? 0) === 50, HOUR);
+    t.until(() => (heart.holds[CHEM] ?? 0) === 50, HOUR);
+    expect(heldFuel(board(t))).toBe(50 + 50 * WORTH);
+  });
+
+  it('drives the machine, is saved half burnt and goes on the same way', () => {
+    const t = house(['hauling'], { fuel: 0 });
+    const heart = objectOf(t, 'heart');
+    give(t, { object: heart.id }, CHEM, 20);
+    rolling(t);
+    t.until(() => t.b.fuel.rest > 0 && t.b.fuel.burnt > 1, HOUR);
+    const copy = loadWorld(saveWorld(t.world), t.config.version);
+    const before = hours(t);
+    t.run(HOUR);
+    for (let i = 0; i < HOUR; i++) t.sim.step(copy, []);
+    expect(before - hours(t)).toBeCloseTo(1, 2);
+    expect(copy.state.battle!.fuel).toEqual(t.b.fuel);
+  });
+});
