@@ -930,7 +930,15 @@ await shot('53-steps-in-a-row');
 if (plays('growth')) {
 await open('#start');
 await settle();
-await debug({ type: 'debug.goods', item: 'steel', amount: 160 });
+// Four days pass here, on a slow machine with the lever a little late: two turrets are not enough for the raids.
+await debug({ type: 'debug.goods', item: 'steel', amount: 360 });
+{
+  const { state } = await world();
+  const { deck } = state.battle;
+  for (const [x, y] of [[0, 0], [0, 8], [8, 4], [2, 0], [2, 8]]) await debug({ type: 'build.place', def: 'turret', tile: (deck.y + y) * state.map.width + deck.x + x, turned: false });
+}
+await playOn('more turrets', (w) => w.state.battle.jobs.length === 0, 400);
+await speed(1);
 const status = async (name) => (await text('#info')).includes(name);
 /** Puts one down with the mouse: the tool, and a click on the deck. */
 const put = async (def, x, y) => {
