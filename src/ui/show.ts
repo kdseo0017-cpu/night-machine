@@ -19,7 +19,7 @@ import type { Cues } from './painter';
 import { bedUnder, faceOf } from './panels';
 import { Lids } from './racks';
 import type { Grid } from './rays';
-import type { Session, Spot } from './session';
+import type { Driven, Session, Spot } from './session';
 import type { SoundName } from './sound';
 
 const TAU = 2 * Math.PI;
@@ -149,6 +149,8 @@ export interface ShockWave {
   pushed: { id: number; dx: number; dy: number }[];
 }
 
+const STILL: Driven = { x: 0, y: 0, gone: 0 };
+
 /** How a shockwave runs: seconds until it is over, how it slows down, and seconds that those it strikes slide. [Claude, for testing] */
 const BLOW = { seconds: 0.42, slows: 2.2, slide: 0.42 };
 /** Tiles the front has come after `age` seconds. */
@@ -194,10 +196,12 @@ export class Show {
   gloom = 0;
   /** 0-1: daylight. */
   daylight = 0;
-  /** Tiles driven. */
-  ground = 0;
-  /** Tiles the ground has passed since the last frame, toward smaller x. */
-  passed = 0;
+  /** Where the machine has driven to. */
+  ground: Driven = STILL;
+  /** What it has driven since the last frame: the ground went by the other way. */
+  passed: Driven = STILL;
+  /** Does it drive up or down rather than across? */
+  upright = false;
   /** Seconds of the battle that passed since the last frame: 0 while it is paused. */
   dt = 0;
   /** The share of their power the machines get; it follows slowly. */
@@ -235,7 +239,7 @@ export class Show {
     this.bullets = [];
     this.ghosts = [];
     this.ground = session.ground;
-    this.passed = 0;
+    this.passed = STILL;
     this.gloom = b.era.dark ? 1 : 0;
     this.scene.settle(b.leverDown);
     this.wokenBefore = new Set(b.leverDown ? Object.keys(board.map.mount).map(Number) : []);
@@ -403,6 +407,10 @@ export class Show {
         case 'otter.geared':
           this.play('gear');
           break;
+        case 'land.crushed':
+          this.play('collapse', middle(e.tile));
+          this.cues?.crushed(middle(e.tile));
+          break;
         case 'land.dug':
           this.cues?.dugOut(middle(e.tile), e.item);
           this.play('collapse', middle(e.tile));
@@ -533,8 +541,10 @@ export class Show {
     this.now += still ? 0 : real;
     this.grid = { width: d.width, height: d.height, blocks: d.sight };
     this.dt = dt;
-    this.passed = session.ground - this.ground;
-    this.ground = session.ground;
+    const { x, y, gone } = session.ground;
+    this.passed = { x: x - this.ground.x, y: y - this.ground.y, gone: gone - this.ground.gone };
+    this.ground = { x, y, gone };
+    if (b.travel.way) this.upright = Math.abs(b.travel.way.dy) > Math.abs(b.travel.way.dx);
     const near = (from: number, to: number): number => (from < to ? Math.min(to, from + real / 2) : Math.max(to, from - real / 2));
     this.gloom = near(this.gloom, b.era.dark ? 1 : 0);
     this.daylight = b.era.dark ? 0 : dayShare(session.sky.hour);

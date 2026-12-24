@@ -8,7 +8,7 @@ import { departLeft, fuelGoal, fuelPlan, standLeft, type FuelPlan } from './era'
 import { breakCost } from './monsters';
 import { STRAIGHT_STEP } from '../pathfinding/types';
 import { nextAlarm, signalGain } from './raid';
-import { CORNERS, bench, disarm, eventsOf, setHour, stageRaid, store, type Bench, BARE } from './testHelpers';
+import { CORNERS, bench, disarm, eventsOf, setHour, stageRaid, store, type Bench, BARE, rolling } from './testHelpers';
 import { onGround } from './travel';
 
 const B = battleConfig.battle;
@@ -62,7 +62,7 @@ describe('driving', () => {
     t.run(t.seconds(1) - 1);
     t.step({ type: 'travel.set', moving: false });
     t.run(t.seconds(1) + 1);
-    expect(t.b.travel).toEqual({ phase: 'anchored', left: 0, gone: 0, leaving: false });
+    expect(t.b.travel).toEqual({ phase: 'anchored', left: 0, x: 0, y: 0, gone: 0, step: { dx: 1, dy: 0, done: 0 }, way: null, leaving: false, course: { dx: 1, dy: 0 } });
   });
 
   it('needs fuel and a raised lever; an empty store lowers the anchor', () => {
@@ -468,7 +468,7 @@ describe('the dark era', () => {
 
   it('gives the next dark era a new credit', () => {
     const t = at(DARK + 1);
-    t.b.travel.phase = 'moving';
+    rolling(t);
     t.step();
     t.b.era.credit = 5;
     setHour(t, LIGHT);
@@ -615,7 +615,7 @@ describe('the dark era', () => {
 
   it('ends in the light: announced two hours before, counted, and the run goes on', () => {
     const t = at(DARK + 1);
-    t.b.travel.phase = 'moving';
+    rolling(t);
     setHour(t, LIGHT - B.era.warningHours);
     expect(eventsOf(t.step(), 'era.lightSoon')).toHaveLength(1);
     setHour(t, LIGHT);

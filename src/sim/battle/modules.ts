@@ -13,6 +13,7 @@ import type { Joined } from './types';
 import { lift, putDown } from './goods';
 import { hangAgain, hungOn } from './rig';
 import { orderModule } from './jobs';
+import { unmarkUnder } from './outside';
 import { flood, moduleTiles, moduleWalls, otterFloor, rockNear } from './placement';
 
 /** Why no module can be joined with its top-left tile here, or null. */
@@ -88,6 +89,7 @@ export function joinModule(g: Battle, tile: TileIndex): void {
   b.objectsRev++;
   hangAgain(g, hung);
   edited(g);
+  unmarkUnder(g);
   for (const { t, pile } of found) putDown(g, t, pile.goods, pile.fresh);
   // What is left of the piece in the fire stays the same share of it.
   b.fuel.burnt = Math.floor((b.fuel.burnt * fuelTicks(g)) / piece);

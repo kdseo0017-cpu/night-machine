@@ -15,7 +15,7 @@ import type { Session } from '../session';
 import { anchorShare, turn, type Show } from '../show';
 import type { Signs } from '../signs';
 import { Beams } from './beams';
-import { Deck, HEAD, TAIL } from './deck';
+import { Deck, HEAD, HEADLAMPS, leading, TAIL, type Headlamp } from './deck';
 import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
 import { LookFx } from './fx';
@@ -153,6 +153,8 @@ export class LookPainter implements Painter {
     this.board = session.board();
     this.anchor = anchorShare(this.board);
     this.going = this.board.b.travel.phase === 'moving' ? 1 : 0;
+    this.pods.swivel(this.board.b.travel.course, Infinity);
+    this.ruts.forget();
   }
 
   // ---- the picture
@@ -212,7 +214,9 @@ export class LookPainter implements Painter {
     const heart = lerp(HEART.glowRun, HEART.glowCombat, combat) * heartShare(deck.size).light;
     rig.apply(tier, look, half, this.zones, combat > 0.5 ? 1 : this.home, heart, now);
     rig.strips.forEach((c, i) => (base.chan[i] as THREE.Vector3).set(c.r, c.g, c.b));
-    (base.chan[HEAD] as THREE.Vector3).setScalar(this.headLevel);
+    // Only the lenses that look ahead burn.
+    const burning = new Set(leading(board.b.travel.course, base.headlamps).map((l) => l.lamp));
+    for (let i = 0; i < HEADLAMPS; i++) (base.chan[HEAD + i] as THREE.Vector3).setScalar(burning.has(base.headlamps[i] as Headlamp) ? this.headLevel : 0);
     (base.chan[TAIL] as THREE.Vector3).setScalar(board.b.travel.phase === 'moving' ? 1 : 0.12);
 
     shared.uEat.value = show.gloom;
@@ -220,7 +224,7 @@ export class LookPainter implements Painter {
     shared.uEatBand.value.set(...scheme.light.eat);
     shared.uEatCol.value.setFromColor(GRAPHITE.deep);
     shared.uEatPale.value.setFromColor(GRAPHITE.pale);
-    shared.uReliefK.value.set(show.ground, 0, 1, 0.9);
+    shared.uReliefK.value.set(show.ground.x, show.ground.y, 1, 0.9);
     const day = show.daylight * (1 - show.gloom);
     const keep = KEPT.light * combat * (1 - day);
     shared.uKeepDir.value.copy(KEEP.dir);
@@ -234,8 +238,11 @@ export class LookPainter implements Painter {
       const v = show.mountView(tile);
       return { much: v.slack > 0 ? -v.slack : v.busy, awake: v.awake };
     });
-    this.pods.update(show.ground, anchor, now);
-    this.ruts.update(show.ground, lift);
+    const { course, phase } = board.b.travel;
+    if (phase !== 'anchored') this.pods.swivel(course, show.dt);
+    this.pods.roll(show.passed);
+    this.pods.update(anchor, now);
+    this.ruts.update(this.pods.pods, show.ground, course, lift);
     this.ground.update(show.ground, look, half, lift);
     this.beams.update(tier.beam, show.ground);
     this.signs.update(board, show, signs, now, tick);
@@ -315,7 +322,6 @@ export class LookPainter implements Painter {
       pillars: heart ? [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: at.x + sx * PILLARS.at, z: at.y + sz * PILLARS.at, half: PILLARS.half }))) : [],
     });
     this.pods.layout(hull);
-    this.ruts.layout(this.pods.pods);
     const rects = rectsOf(hull, MAX_HULL);
     shared.uHull.value.forEach((v, i) => {
       const r = rects[Math.min(i, rects.length - 1)];
@@ -412,8 +418,9 @@ export class LookPainter implements Painter {
     if (this.headLevel <= 0.01) return;
     head.color.copy(HEADS.night.color).lerp(HEADS.dark.color, gloom);
     for (const k of ['intensity', 'angle', 'penumbra', 'range'] as const) head[k] = lerp(HEADS.night[k], HEADS.dark[k], gloom);
-    this.deck.headlamps.forEach((l, i) => {
-      this.rig.cone(-1 - i, l.x, HEADS.aim.up, l.z, l.x + HEADS.aim.ahead, GROUND_Y, l.z + l.side * HEADS.aim.out, head, this.headLevel, 0.5);
+    const { ahead, out, up } = HEADS.aim;
+    leading(b.travel.course, this.deck.headlamps).forEach(({ lamp: l, x, z }, i) => {
+      this.rig.cone(-1 - i, l.x, up, l.z, l.x + x * ahead - z * l.side * out, GROUND_Y, l.z + z * ahead + x * l.side * out, head, this.headLevel, 0.5);
     });
   }
 
@@ -441,7 +448,7 @@ export class LookPainter implements Painter {
   /** How the machine really moves, and how long it may still stand in the dark: that is what the gaze answers to. */
   private pace(board: Board, speed: number, dt: number): Pace {
     const { b, cfg, config } = board;
-    if (dt > 0) this.going += (Math.min(1, this.show.passed / (dt * speed * cfg.travel.speed)) - this.going) * Math.min(1, dt * 1.5);
+    if (dt > 0) this.going += (Math.min(1, this.show.passed.gone / (dt * speed * cfg.travel.speed)) - this.going) * Math.min(1, dt * 1.5);
     const most = cfg.era.graceSeconds * config.tickRate;
     return { speed: this.going < 0.03 ? 0 : this.going, left: b.era.grace < 0 ? 1 : Math.max(0, Math.min(1, standLeft(board) / most)) };
   }

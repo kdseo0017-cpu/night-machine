@@ -1,21 +1,24 @@
 /**
- * Driving: anchored or moving, with a few seconds in between. The machine stays on its map tiles; every whole tile it
- * drives, the ground outside passes one tile toward smaller x, and with it every monster that is on its feet there.
- * Monsters that hold on to the hull, push behind those that do, or are inside move along with the machine.
+ * Driving: anchored or moving, with a few seconds in between. The machine stays on its map tiles and never turns; it
+ * drives along a straight line in steps from tile to tile, and with every step the ground outside passes one tile the
+ * other way, and with it every monster that is on its feet there. Monsters that hold on to the hull, push behind those
+ * that do, or are inside move along with the machine.
  */
 import type { CommandResult } from '../../core/types';
+import { DIAGONAL_STEP, STRAIGHT_STEP } from '../pathfinding/types';
 import { halt, ticks, type Battle, type Board } from './battle';
+import { calendarTick, skyAt, type Sky } from './calendar';
 import { layGround } from './derive';
-import { hasFuel } from './devices';
-import { forgetGround, leaveBehind, outsiders } from './outside';
+import { hasFuel, readFuel } from './devices';
+import { crushRocks, findAgain, leaveBehind, outsiders, unmarkUnder } from './outside';
 import type { Monster, Travel } from './types';
 
 const OK: CommandResult = { ok: true };
 const no = (reason: string): CommandResult => ({ ok: false, reason });
 
-/** The way the machine drives. */
-export function heading(_: Battle['b']): readonly [number, number] {
-  return [1, 0];
+/** The way the machine drives, or drove last. */
+export function heading({ travel: { step } }: Battle['b']): readonly [number, number] {
+  return [step.dx, step.dy];
 }
 
 export function setPhase(g: Battle, phase: Travel['phase'], left: number): void {
@@ -36,19 +39,9 @@ function turn(g: Battle, moving: boolean): void {
   const { travel } = g.b;
   const fold = ticks(g.config, g.cfg.travel.foldSeconds);
   const lower = ticks(g.config, g.cfg.travel.lowerSeconds);
-  if (moving) {
-    clearLane(g);
-    setPhase(g, 'folding', foldTicks(g));
-  } else setPhase(g, 'lowering', travel.phase === 'folding' ? Math.max(1, Math.round((lower * (fold - travel.left)) / fold)) : lower);
-}
-
-/** The lane grows with the machine: from now on no rock stands in the way of a module joined since the last drive. */
-function clearLane(g: Battle): void {
-  const { b, d } = g;
-  const to = { from: Math.min(b.lane.from, d.box.y), to: Math.max(b.lane.to, d.box.y + d.box.h) };
-  if (to.from === b.lane.from && to.to === b.lane.to) return;
-  b.lane = to;
-  layGround(d, b, g.config);
+  if (moving) return setPhase(g, 'folding', foldTicks(g));
+  travel.way = null;
+  setPhase(g, 'lowering', travel.phase === 'folding' ? Math.max(1, Math.round((lower * (fold - travel.left)) / fold)) : lower);
 }
 
 /** Does the machine drive, or is it about to (`moving`)? Or does it stand, or is about to? */
@@ -62,23 +55,139 @@ function setLeaving(g: Battle, on: boolean): void {
   g.ctx.emit({ type: 'travel.leaving', on });
 }
 
-/** The player departs or anchors. */
-export function setTravel(g: Battle, moving: boolean): CommandResult {
-  if (isBound(g.b.travel, moving)) return no('unchanged');
-  if (moving && g.b.leverDown) return no('leverDown');
-  if (moving && !hasFuel(g)) return no('noFuel');
+// ------------------------------------------------------------------------------------------------
+// The way
+// ------------------------------------------------------------------------------------------------
+
+/** Where the machine is once the step under way is done: from there every new way begins. */
+export function nextStop({ x, y, step }: Travel): { x: number; y: number } {
+  return step.done > 0 ? { x: x + step.dx, y: y + step.dy } : { x, y };
+}
+
+/** Where the way leads, or null when it leads nowhere or has no end. */
+export function goalOf({ way }: Travel): { x: number; y: number } | null {
+  return way && !way.on ? { x: way.x + way.dx, y: way.y + way.dy } : null;
+}
+
+/** How far a straight way is after some steps along its longer side, along one side. Halves always go the same way. */
+function along(side: number, made: number, steps: number): number {
+  return Math.floor((2 * made * side + steps) / (2 * steps));
+}
+
+/** Thousandths of a tile the machine drives for a way: slanting steps are longer, as for all who walk. */
+export function lengthOf(dx: number, dy: number): number {
+  const [long, short] = [Math.max(Math.abs(dx), Math.abs(dy)), Math.min(Math.abs(dx), Math.abs(dy))];
+  return (long - short) * stepLength(1, 0) + short * stepLength(1, 1);
+}
+
+function stepLength(dx: number, dy: number): number {
+  return dx !== 0 && dy !== 0 ? (1000 * DIAGONAL_STEP) / STRAIGHT_STEP : 1000;
+}
+
+/** Has the machine the fuel aboard for the way from where it is to there? */
+export function reaches(g: Board, x: number, y: number): boolean {
+  const from = nextStop(g.b.travel);
+  const { store, elsewhere } = readFuel(g);
+  return lengthOf(x - from.x, y - from.y) / 1000 / g.cfg.travel.speed <= (store + elsewhere) * g.cfg.time.hourSeconds;
+}
+
+function skyNow(g: Battle): Sky {
+  return skyAt(g.config, calendarTick(g.b, g.ctx.world.clock));
+}
+
+/** Is it dark, or so near to it that the anchors could not go down and up again before? */
+function noRest(g: Board, sky: Sky): boolean {
+  return sky.dark || sky.toDark <= ticks(g.config, g.cfg.travel.lowerSeconds + g.cfg.travel.foldSeconds);
+}
+
+/** Begins the next step of the way. False = the machine is where it was to go, and stops there; in the dark it goes on. */
+function aim(g: Battle): boolean {
+  const { travel } = g.b;
+  const { way } = travel;
+  if (!way) return false;
+  const steps = Math.max(Math.abs(way.dx), Math.abs(way.dy));
+  if (way.made >= steps && !way.on) {
+    if (!noRest(g, skyNow(g))) return false;
+    way.on = true;
+    // A way of no length has no direction: it keeps the one it had.
+    if (steps === 0) ({ dx: way.dx, dy: way.dy } = travel.course);
+  }
+  const all = Math.max(Math.abs(way.dx), Math.abs(way.dy));
+  const at = way.made++;
+  travel.step.dx = along(way.dx, at + 1, all) - along(way.dx, at, all);
+  travel.step.dy = along(way.dy, at + 1, all) - along(way.dy, at, all);
+  return true;
+}
+
+/** Why a machine that stands cannot set out at all, or null. With no raid on, departing raises the lever by itself. */
+function startProblem(g: Board): string | null {
+  if (isBound(g.b.travel, true)) return null;
+  if (g.b.leverDown && g.b.raid) return 'leverDown';
+  return hasFuel(g) ? null : 'noFuel';
+}
+
+/** Sets out on a way, or takes it instead of the one it is on. */
+function take(g: Battle, dx: number, dy: number, on: boolean): CommandResult {
+  const { travel } = g.b;
+  const problem = startProblem(g);
+  if (problem) return no(problem);
+  travel.way = { ...nextStop(travel), dx: dx + 0, dy: dy + 0, made: 0, on };
+  if (dx !== 0 || dy !== 0) travel.course = { dx: dx + 0, dy: dy + 0 };
+  if (isBound(travel, true)) return OK;
   // The machine never leaves with an otter outside: the anchors wait for the last one [director 2026-12-23].
-  if (moving && outsiders(g).length > 0) setLeaving(g, true);
-  else if (!moving && g.b.travel.leaving) setLeaving(g, false);
-  else turn(g, moving);
+  if (outsiders(g).length > 0) setLeaving(g, true);
+  else turn(g, true);
   return OK;
 }
 
-/** The machine is to stand: the lever went down, or the fuel ran out. */
-export function anchorNow(g: Battle): void {
-  if (g.b.travel.leaving) setLeaving(g, false);
-  else if (isBound(g.b.travel, true)) turn(g, false);
+/** Why the machine does not set out for a place, or null: it is there already, or its fuel does not reach. In the dark it only has to get away. */
+export function goalProblem(g: Board, sky: Sky, x: number, y: number): string | null {
+  const { travel } = g.b;
+  const from = nextStop(travel);
+  const goal = goalOf(travel);
+  if (goal ? goal.x === x && goal.y === y : from.x === x && from.y === y && !isBound(travel, true)) return 'unchanged';
+  return startProblem(g) ?? (!noRest(g, sky) && !reaches(g, x, y) ? 'fuelShort' : null);
 }
+
+/** The player points at a place. */
+export function setGoal(g: Battle, x: number, y: number): CommandResult {
+  const from = nextStop(g.b.travel);
+  return take(g, x - from.x, y - from.y, false);
+}
+
+/** The player gives a direction. */
+export function steer(g: Battle, dx: number, dy: number): CommandResult {
+  return take(g, dx, dy, true);
+}
+
+/** Why an order to drive or to stop changes nothing, or null. Asked before anything is touched. */
+export function orderProblem(g: Battle, order: { x: number; y: number } | { dx: number; dy: number } | { moving: boolean }): string | null {
+  const { travel } = g.b;
+  if ('x' in order) return goalProblem(g, skyNow(g), order.x, order.y);
+  if ('moving' in order) return isBound(travel, order.moving) ? 'unchanged' : order.moving ? startProblem(g) : null;
+  const { way } = travel;
+  return way?.on && way.dx === order.dx && way.dy === order.dy ? 'unchanged' : startProblem(g);
+}
+
+/** The player departs in the direction the machine last had, or anchors. */
+export function setTravel(g: Battle, moving: boolean): CommandResult {
+  const { dx, dy } = g.b.travel.course;
+  if (moving) return take(g, dx, dy, true);
+  anchorNow(g);
+  return OK;
+}
+
+/** The machine is to stand: the lever went down, the fuel ran out, or the player says so. */
+export function anchorNow(g: Battle): void {
+  if (g.b.travel.leaving) {
+    g.b.travel.way = null;
+    setLeaving(g, false);
+  } else if (isBound(g.b.travel, true)) turn(g, false);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Rolling
+// ------------------------------------------------------------------------------------------------
 
 /** One tick of folding, driving or lowering, on the real clock. */
 export function runTravel(g: Battle): void {
@@ -88,17 +197,40 @@ export function runTravel(g: Battle): void {
     setLeaving(g, false);
     return turn(g, true);
   }
-  if (travel.phase !== 'moving') {
-    travel.left--;
-    if (travel.left > 0) return;
-    if (travel.phase === 'folding') leaveBehind(g);
-    setPhase(g, travel.phase === 'folding' ? 'moving' : 'anchored', 0);
+  if (travel.phase === 'moving') {
+    if ((travel.step.done === 0 && !aim(g)) || !roll(g)) turn(g, false);
     return;
   }
-  const before = Math.floor(travel.gone / 1000);
-  travel.gone += Math.round((g.cfg.travel.speed * 1000) / g.config.tickRate);
-  const tiles = Math.floor(travel.gone / 1000) - before;
-  for (let i = 0; i < tiles; i++) passGround(g);
+  // The last step before a stop is still driven to its end: the machine always stands on whole tiles.
+  if (travel.step.done > 0) roll(g);
+  travel.left--;
+  if (travel.left > 0) return;
+  if (travel.phase === 'folding') {
+    leaveBehind(g);
+    return setPhase(g, 'moving', 0);
+  }
+  while (travel.step.done > 0) roll(g);
+  setPhase(g, 'anchored', 0);
+  findAgain(g);
+}
+
+/** Drives on for one tick. False = it has come to the end of its way. */
+function roll(g: Battle): boolean {
+  const { travel } = g.b;
+  const { step } = travel;
+  const by = Math.round((g.cfg.travel.speed * 1000) / g.config.tickRate);
+  travel.gone += by;
+  step.done += by;
+  for (;;) {
+    const over = step.done - stepLength(step.dx, step.dy);
+    if (over < 0) return true;
+    step.done = 0;
+    passGround(g);
+    // With nothing over, the next step begins with the next tick.
+    if (over === 0 || travel.phase !== 'moving') return true;
+    if (!aim(g)) return false;
+    step.done = over;
+  }
 }
 
 /** Does the ground carry this monster away? Not one that holds on, stands in a crowd, or is on the machine. */
@@ -106,29 +238,42 @@ export function onGround(g: { b: Battle['b']; d: Battle['d'] }, m: Monster): boo
   return m.role === 'walk' && g.d.deck[m.y * g.d.width + m.x] !== 1 && g.d.deck[m.toY * g.d.width + m.toX] !== 1;
 }
 
-/** The ground moves on by one tile. */
+/** The ground moves on by the step that was driven. */
 function passGround(g: Battle): void {
   const { b, d } = g;
+  const { dx, dy } = b.travel.step;
+  const by = dy * d.width + dx;
   const carried = b.monsters.filter((m) => onGround(g, m));
-  forgetGround(g);
+  b.travel.x += dx;
+  b.travel.y += dy;
+  crushRocks(g);
+  unmarkUnder(g);
   layGround(d, b, g.config);
   for (const m of carried) {
-    if (d.deck[m.y * d.width + m.x - 1] === 1 || d.deck[m.toY * d.width + m.toX - 1] === 1) {
+    if (d.deck[m.y * d.width + m.x - by] === 1 || d.deck[m.toY * d.width + m.toX - by] === 1) {
       // The bow has caught up with it: it holds on where it stands.
       halt(m);
       continue;
     }
-    m.x--;
-    m.toX--;
-    if (m.x >= 1 && m.toX >= 1) continue;
-    // Left behind past the edge of the map: it comes on from there.
-    m.x = 1;
-    for (let k = 0; k < d.height; k++) {
-      const y = [m.y + k, m.y - k].find((v) => v >= 1 && v < d.height - 1 && d.outWalk[v * d.width + 1] === 1);
-      if (y === undefined) continue;
-      m.y = y;
-      break;
-    }
-    halt(m);
+    m.x -= dx;
+    m.toX -= dx;
+    m.y -= dy;
+    m.toY -= dy;
+    if (![m.x, m.toX].every((x) => x >= 1 && x < d.width - 1) || ![m.y, m.toY].every((y) => y >= 1 && y < d.height - 1)) comeBack(g, m);
   }
+}
+
+/** Left behind past the edge of the map, a monster comes on from the nearest ground there. */
+function comeBack({ d }: Battle, m: Monster): void {
+  const x = Math.min(d.width - 2, Math.max(1, m.x));
+  const y = Math.min(d.height - 2, Math.max(1, m.y));
+  m.x = x;
+  m.y = y;
+  for (let k = 0; k < Math.max(d.width, d.height); k++) {
+    const free = [[x, y + k], [x, y - k], [x + k, y], [x - k, y]].find(([tx, ty]) => tx! >= 1 && ty! >= 1 && tx! < d.width - 1 && ty! < d.height - 1 && d.outWalk[ty! * d.width + tx!] === 1);
+    if (!free) continue;
+    [m.x, m.y] = free as [number, number];
+    break;
+  }
+  halt(m);
 }

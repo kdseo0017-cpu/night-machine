@@ -4,7 +4,7 @@ import { battleConfig, COLUMNS } from '../../config';
 import { calendarTick, dutyOf } from './calendar';
 import { isThere, isStoker } from './pastime';
 import { readBattle, type Board } from './battle';
-import { BARE, bench, give, have, HOUSE, objectOf, putObject, setAll, setHour, store, type Bench } from './testHelpers';
+import { BARE, bench, give, have, HOUSE, objectOf, putObject, setAll, setHour, store, type Bench, rolling } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;
@@ -107,7 +107,7 @@ describe('an otter with nothing to do', () => {
 describe('on the road', () => {
   const road = (hour = 8): Bench => {
     const t = lazy(hour);
-    t.b.travel.phase = 'moving';
+    rolling(t);
     return t;
   };
   const posts = (t: Bench): string[] => t.b.otters.map((o) => o.idle?.act ?? '').sort();
@@ -158,7 +158,7 @@ describe('the nights of the dark era', () => {
       const t = bench(1, { ...BARE, raids: { ...B.raids, on: false }, era: { ...B.era, watch: { early, keep } }, start: { ...HOUSE, hour: 7, crops: [], fuel: B.fuel.capacity, goods: { stone: 60, steel: 60, preservedMeal: 15 } } });
       give(t, { object: objectOf(t, 'fuelTank').id }, B.fuel.item, 200);
       setHour(t, DARK + 7);
-      t.b.travel.phase = 'moving';
+      rolling(t);
       setAll(t, { hunger: 100, rest: 95 });
       let [up, late, looks] = [0, 0, 0];
       let least = 100;

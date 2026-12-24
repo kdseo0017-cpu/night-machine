@@ -9,7 +9,8 @@ import type { Sim, World } from '../core/types';
 import { createGameSim } from '../sim';
 import { readBattle, type Board } from '../sim/battle/battle';
 import { calendarTick, hourTicks, skyAt, type Sky } from '../sim/battle/calendar';
-import { onGround } from '../sim/battle/travel';
+import { lengthOf, onGround } from '../sim/battle/travel';
+import { DIAGONAL_STEP, STRAIGHT_STEP } from '../sim/pathfinding/types';
 import type { BattleState, Monster, Stride } from '../sim/battle/types';
 import type { GameCommand, GameEvent } from '../sim/types';
 
@@ -48,11 +49,16 @@ export interface Spot {
   y: number;
 }
 
+/** How far the machine has driven, in tiles: east and south of where it began, and in all. */
+export interface Driven extends Spot {
+  gone: number;
+}
+
 interface Track extends Spot {
   px: number;
   py: number;
   /** How far the ground has carried it past its tile: gone in a moment when it takes hold of the machine. */
-  slip: number;
+  slip: { x: number; y: number };
 }
 
 /**
@@ -83,9 +89,11 @@ export class Session {
   private owed = 0;
   private readonly monsters = new Map<number, Track>();
   private readonly otters = new Map<number, Track>();
-  /** Thousandths of a tile driven, at the last two ticks. */
-  private gone = 0;
-  private goneBefore = 0;
+  /** Where the machine has driven to, at the last two ticks. */
+  private driven: Driven = { x: 0, y: 0, gone: 0 };
+  private drivenBefore = this.driven;
+  /** The way the picture was on at the last tick, how far it was beside the stair, and what is left of the last change of ways. */
+  private line = { way: '', x: 0, y: 0, restX: 0, restY: 0 };
 
   constructor(from: NewRun | RecordFile | SlotFile) {
     this.playback = 'entries' in from ? from : null;
@@ -100,7 +108,7 @@ export class Session {
       this.recorder = new Recorder(this.sim, this.world);
     }
     this.track();
-    this.goneBefore = this.gone;
+    this.drivenBefore = this.driven;
   }
 
   /** What the save slot keeps. */
@@ -215,9 +223,11 @@ export class Session {
     return this.world.clock.tick - 1 + Math.min(1, this.owed);
   }
 
-  /** Tiles driven so far, smoothly between two ticks. */
-  get ground(): number {
-    return (this.goneBefore + (this.gone - this.goneBefore) * Math.min(1, this.owed)) / 1000;
+  /** Tiles driven so far, east, south and in all, smoothly between two ticks. */
+  get ground(): Driven {
+    const k = Math.min(1, this.owed);
+    const { drivenBefore: p, driven: q } = this;
+    return { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, gone: p.gone + (q.gone - p.gone) * k };
   }
 
   record(): RecordFile {
@@ -232,27 +242,65 @@ export class Session {
     return { x: track.px + (track.x - track.px) * k, y: track.py + (track.y - track.py) * k };
   }
 
+  /** How far the ground has passed in the picture since the last whole tile. */
+  private shown(b: BattleState): Spot {
+    const { line } = this;
+    const { way } = b.travel;
+    const beside = besideStair(b);
+    const key = way && way.made > 0 ? `${way.x},${way.y},${way.dx},${way.dy}` : '';
+    // A new way begins where the picture is, and what lies between the two is gone within a second.
+    if (key !== line.way) [line.restX, line.restY] = [line.x - beside.x, line.y - beside.y];
+    else [line.restX, line.restY] = [line.restX, line.restY].map((v) => (Math.abs(v) < 0.002 ? 0 : v * 0.88)) as [number, number];
+    line.way = key;
+    line.x = beside.x + line.restX;
+    line.y = beside.y + line.restY;
+    const { x, y } = shiftOf(b);
+    return { x: x + line.x, y: y + line.y };
+  }
+
   private track(): void {
     const { battle: b } = this;
     const d = this.sim.derived(this.world).battle;
-    this.goneBefore = this.gone;
-    this.gone = b.travel.gone;
-    const part = (b.travel.gone % 1000) / 1000;
-    follow(this.monsters, b.monsters, (m) => (d && onGround({ b, d }, m as Monster) ? part : null));
+    this.drivenBefore = this.driven;
+    const { x, y } = this.shown(b);
+    this.driven = { x: b.travel.x + x, y: b.travel.y + y, gone: b.travel.gone / 1000 };
+    // One that stands before the bow is pushed along: the ground slides away under it.
+    const pushed = (m: Stride): boolean => !d || d.deck[(m.y - b.travel.step.dy) * d.width + m.x - b.travel.step.dx] === 1;
+    follow(this.monsters, b.monsters, (m) => (d && onGround({ b, d }, m as Monster) && !pushed(m) ? { x, y } : null));
     follow(this.otters, b.otters, () => null);
   }
 }
 
-function follow<T extends Stride & { id: number }>(tracks: Map<number, Track>, movers: readonly T[], carried: (m: T) => number | null): void {
+/**
+ * A slanting way is a stair of straight and slanting steps. The picture takes the line between its ends instead, at one
+ * speed: this is how far that line lies beside the stair now, half a tile at most.
+ */
+export function besideStair({ travel }: Pick<BattleState, 'travel'>): Spot {
+  const { way, x, y, step } = travel;
+  // Until the first step of a new way the machine still ends the last one of the old.
+  if (!way || way.made < 1 || (way.dx === 0 && way.dy === 0)) return { x: 0, y: 0 };
+  const share = (lengthOf(x - way.x, y - way.y) + step.done) / lengthOf(way.dx, way.dy);
+  const done = shiftOf({ travel });
+  return { x: way.x + way.dx * share - x - done.x, y: way.y + way.dy * share - y - done.y };
+}
+
+/** The part of a tile the machine has done of the step under way: so far the ground has passed, though its tiles still lie where they were. */
+export function shiftOf({ travel: { step } }: Pick<BattleState, 'travel'>): { x: number; y: number } {
+  const long = step.dx !== 0 && step.dy !== 0 ? DIAGONAL_STEP / STRAIGHT_STEP : 1;
+  const part = step.done / 1000 / long;
+  return { x: step.dx * part, y: step.dy * part };
+}
+
+function follow<T extends Stride & { id: number }>(tracks: Map<number, Track>, movers: readonly T[], carried: (m: T) => { x: number; y: number } | null): void {
   const alive = new Set<number>();
   for (const m of movers) {
     alive.add(m.id);
     const k = m.cost > 0 ? m.progress / (m.cost * 1000) : 0;
     const old = tracks.get(m.id);
     // Whoever takes hold of the machine glides the last bit instead of jumping.
-    const slip = carried(m) ?? (old && old.slip > 0.03 ? old.slip * 0.85 : 0);
-    const x = m.x + (m.toX - m.x) * k - slip;
-    const y = m.y + (m.toY - m.y) * k;
+    const slip = carried(m) ?? (old && Math.hypot(old.slip.x, old.slip.y) > 0.03 ? { x: old.slip.x * 0.85, y: old.slip.y * 0.85 } : { x: 0, y: 0 });
+    const x = m.x + (m.toX - m.x) * k - slip.x;
+    const y = m.y + (m.toY - m.y) * k - slip.y;
     // A jump of more than a tile is not a walk (an otter carried to bed).
     const near = old && Math.abs(old.x - x) <= 1 && Math.abs(old.y - y) <= 1;
     tracks.set(m.id, { px: near ? old.x : x, py: near ? old.y : y, x, y, slip });

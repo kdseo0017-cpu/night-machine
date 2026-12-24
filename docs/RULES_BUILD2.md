@@ -226,4 +226,5 @@ contradicts a later decision of the director; what comes near one is noted.
 | Digging by order, not by a click (addendum 19) | in; B2-R88 |
 | Large table of work (addendum 19) | in |
 | Several dishes in one go, simple meals from the start (addendum 19) | in; B2-R89 |
+| Driving anywhere, by goal or direction; ground without an end; rocks crushed, veins flush (addendum 19) | in; raids-screen 1.5.5 to 1.5.7, B2-R91 |
 | Departing without fuel | refused with "There is no fuel"; the anchor stays down. In the dark the line says so with the seconds that are left (raids-screen 1.6.6) |

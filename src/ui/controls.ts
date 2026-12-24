@@ -12,6 +12,7 @@ import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
 import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, staysDoor, yields } from '../sim/battle/placement';
 import { powerGauge, type PowerGauge } from '../sim/battle/power';
+import { goalProblem } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
 import { ottersAt } from './panels';
@@ -24,6 +25,8 @@ export type Tool =
   | { kind: 'repair' }
   /** Marking what is to be dug outside. */
   | { kind: 'dig' }
+  /** Pointing at where the machine is to go. */
+  | { kind: 'drive' }
   /** Marking floor for a crop, tile by tile. */
   | { kind: 'crop'; def: string }
   /** Choosing where the next module goes. */
@@ -269,6 +272,17 @@ export class Controls {
     return preview && !preview.problem ? powerGauge(session.world.state, config, tool.def) : null;
   }
 
+  /** Where the machine would go with a click at the mouse: how many tiles from where it is, and why it cannot. Null without the tool for it. */
+  course(session: Session): { dx: number; dy: number; problem: string | null } | null {
+    if (this.tool.kind !== 'drive' || this.hover < 0) return null;
+    const board = session.board();
+    const { box, width } = board.d;
+    const dx = (this.hover % width) - box.x - Math.floor(box.w / 2);
+    const dy = Math.floor(this.hover / width) - box.y - Math.floor(box.h / 2);
+    const { x, y } = board.b.travel;
+    return { dx, dy, problem: goalProblem(board, session.sky, x + dx, y + dy) };
+  }
+
   /** The place for a module nearest to the mouse that touches the machine: its top-left tile. */
   private beside(board: Board): number {
     const { width } = board.d;
@@ -438,6 +452,14 @@ export class Controls {
       case 'dig':
         // It drives.
         return this.refuse('notAnchored');
+      case 'drive': {
+        const to = this.course(session);
+        if (!to) return;
+        if (to.problem) return this.refuse(to.problem);
+        send({ type: 'travel.go', x: board.b.travel.x + to.dx, y: board.b.travel.y + to.dy });
+        this.tool = HAND;
+        return;
+      }
       case 'hand':
         break;
     }

@@ -296,7 +296,7 @@ const lies = (kind: 'rock' | 'ore' | 'shale', height: number): KitThing => ({
   },
 });
 export const rock = lies('rock', 0.75);
-export const oreVein = lies('ore', 0.4);
+export const oreVein = lies('ore', 0.06);
 export const field = lies('shale', 0.05);
 
 // ---- goods

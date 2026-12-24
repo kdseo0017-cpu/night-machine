@@ -1,5 +1,6 @@
 // What otters dig in: rock, ore and shale, one tile each, y = 0 where feet stand. They differ by the size of their grain:
-// large blocks, middle lumps, fine black grit. What is dug loses piece after piece, and what is left gets smaller.
+// large blocks, middle lumps, fine black grit. Rock stands up; ore and shale lie flush in the ground, and the machine
+// drives over them. What is dug loses piece after piece, and what is left gets smaller.
 //   state: { x, y, z, kind: 'rock' | 'ore' | 'shale', amount: 0..1 = what is left of it, n: 0..1 = a number of its own,
 //   joins: { left, right, front, back, leftBack, rightBack, leftFront, rightFront } = where more of the same lies }
 import { hash2 as hash } from '../../noise.ts';
@@ -10,6 +11,8 @@ const ROCK = [0.42, 0.34, 0.3, 0.25, 0.21, 0.16, 0.12];
 const ORE = [0.225, 0.21, 0.195, 0.18, 0.175, 0.16, 0.15, 0.135, 0.125, 0.1, 0.085];
 /** In which order they are dug: large and small by turns, one of middle size is the last. */
 const GOES = { rock: [5, 3, 0, 6, 1, 4, 2], ore: [7, 0, 3, 9, 1, 5, 2, 10, 6, 8, 4] };
+/** What is worn flat shows more of its width. */
+const FLUSH = 1.34;
 const BED = 9;
 const STRAY = 6;
 /** Flakes that lie on each patch of shale, and in each stray handful. */
@@ -108,7 +111,7 @@ export function build({ cap = 1 } = {}) {
 
   return new RigSet('vein', {
     rock: pieces(ROCK, 5, (i, q) => tone(pale, 0.93 + 0.12 * q()), (rad) => 0.16 + rad * 1.35, { rim: 0.15, lean: 0.2, rough: 0.2 }, [mixPaint(C.groundDark, C.stoneDark, 0.1)], C.groundDark),
-    ore: pieces(ORE, 9, (i, q) => tone(i % 4 === 1 ? fresh : rust, 0.9 + 0.2 * q()), (rad) => 0.1 + rad * 1.3, { rim: 0.36, lean: 0.4, rough: 0.2 }, [mixPaint(C.groundDark, C.ore, 0.7)], C.groundDark),
+    ore: pieces(ORE, 9, (i, q) => tone(i % 4 === 1 ? fresh : rust, 0.9 + 0.2 * q()), (rad) => 0.1 + rad * 1.3, { rim: 0.36, lean: 0.4, rough: 0.2 }, [tone(mixPaint(C.groundDark, C.ore, 0.85), 0.62)], C.groundDark),
     shale: new Rig('shale', flat, { cap, cast: false }), // flat on the ground
   });
 }
@@ -179,6 +182,11 @@ export function pose(o, s) {
     k *= lerp(s.kind === 'rock' ? 1.16 : 1.06, 0.62 + 0.3 * by(i, 12), clamp01(far * 2 - 1));
     if (k <= 0.02) return void r.hide(part);
     const [x, z] = held(j, px * mx + (by(i, 13) - 0.5) * 0.05, pz * mz + (by(i, 14) - 0.5) * 0.05, rad * k, out);
+    if (s.kind === 'ore') {
+      // Worn down to the ground: only the rough upper faces look out of the earth.
+      const high = 0.1 + rad * 1.3;
+      return void r.move(part, x, 0.05 + 0.02 * by(i, 16) - high * k * 0.9, z).turn(part, 0, by(i, 15) * TAU).size(part, k * FLUSH, k * 0.9, k * FLUSH);
+    }
     r.move(part, x, -0.12 * (1 - Math.min(1, k)), z).turn(part, 0, by(i, 15) * TAU).size(part, k, k * lerp(1.1, 0.9, far), k);
   });
   r.done();

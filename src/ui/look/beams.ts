@@ -107,10 +107,10 @@ export class Beams {
   }
 
   /** `beam` = how much the lit air shows (nothing by day); `driven` keeps the dust in the world. */
-  update(beam: number, driven: number): void {
+  update(beam: number, driven: { x: number; y: number }): void {
     this.mesh.visible = shared.uConeN.value > 0 && beam > 0.01;
     (this.material.uniforms.uGain as THREE.IUniform).value = beam;
-    (this.material.uniforms.uOff as THREE.IUniform<THREE.Vector2>).value.set(driven, 0);
+    (this.material.uniforms.uOff as THREE.IUniform<THREE.Vector2>).value.set(driven.x, driven.y);
   }
 
   dispose(): void {

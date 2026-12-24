@@ -4,6 +4,7 @@ import { battleConfig, type BattleConfig, type StartDef } from '../../config';
 import { COLUMNS, type Column, type Mark } from '../../config';
 import type { Otter } from './types';
 import { readBattle } from './battle';
+import { landAt } from './derive';
 import { cropGoal } from './food';
 import { room } from './goods';
 import { moduleTiles } from './placement';
@@ -146,9 +147,9 @@ describe('a plan for a second module', () => {
       t.step({ type: 'travel.set', moving: true });
       const rocks = (): number => {
         const g = readBattle(t.sim, t.world)!;
-        return moduleTiles(g, t.at(0, -9)).filter((x) => g.d.land[x] !== 0).length;
+        return moduleTiles(g, t.at(0, -9)).filter((x) => landAt(g.d, g.cfg, x)?.blocksMove).length;
       };
-      t.until(() => t.b.travel.phase === 'moving' && rocks() > 3, 10 * HOUR);
+      t.until(() => t.b.travel.phase === 'moving' && rocks() > 0, 20 * HOUR);
       t.step({ type: 'travel.set', moving: false });
       t.until(() => t.b.travel.phase === 'anchored', HOUR);
       if (rocks() === 0) continue;

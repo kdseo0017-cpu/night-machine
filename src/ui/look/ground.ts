@@ -200,7 +200,7 @@ function buildTile(): { flat: Mesher; life: Mesher } {
 export class Ground {
   private readonly flat: THREE.InstancedMesh;
   private readonly life: THREE.InstancedMesh;
-  private readonly last = { x: 1e9, cx: 1e9, cy: 1e9, hx: 0 };
+  private readonly last = { x: 1e9, y: 1e9, cx: 1e9, cy: 1e9, hx: 0 };
 
   constructor(private readonly scene: THREE.Scene, material: THREE.Material) {
     const made = buildTile();
@@ -220,19 +220,20 @@ export class Ground {
   }
 
   /** `lift` = how far the hull stands on its jacks: the ground goes down by as much. */
-  update(offset: number, camera: { x: number; y: number }, half: { x: number; y: number }, lift: number): void {
+  update(driven: { x: number; y: number }, camera: { x: number; y: number }, half: { x: number; y: number }, lift: number): void {
     this.flat.position.y = this.life.position.y = -lift;
     const L = this.last;
-    if (offset === L.x && camera.x === L.cx && camera.y === L.cy && half.x === L.hx) return;
-    L.x = offset;
+    if (driven.x === L.x && driven.y === L.y && camera.x === L.cx && camera.y === L.cy && half.x === L.hx) return;
+    L.x = driven.x;
+    L.y = driven.y;
     L.cx = camera.x;
     L.cy = camera.y;
     L.hx = half.x;
     const viewX = half.x + VIEW_PAD, viewZ = Math.min(30, half.y + VIEW_PAD);
     const cols = Math.min(COLS, viewX * 2 <= P ? 2 : 3);
     this.flat.count = this.life.count = cols * ROWS;
-    const sx = wrap(-offset);
-    const ox = sx + Math.floor((camera.x - viewX - sx) / P) * P, oz = Math.floor((camera.y - viewZ) / P) * P;
+    const first = (from: number, way: number): number => { const s = wrap(-way); return s + Math.floor((from - s) / P) * P; };
+    const ox = first(camera.x - viewX, driven.x), oz = first(camera.y - viewZ, driven.y);
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < cols; i++) {
       _m.makeTranslation(ox + i * P, 0, oz + j * P);
       this.flat.setMatrixAt(j * cols + i, _m);

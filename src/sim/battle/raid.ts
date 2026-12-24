@@ -11,7 +11,6 @@ import { at, halt, monsterDef, paceOf, record, ticks, type Battle } from './batt
 import { openHoles } from './breach';
 import { calendarTick, dayTicks, skyAt } from './calendar';
 import { addedModules, hullField } from './derive';
-import { hasFuel } from './devices';
 import { covers, costAt } from './field';
 import { makeMonster, removeMonster } from './monsters';
 import { orderRepairs } from './jobs';
@@ -19,7 +18,7 @@ import { remember, shareMood, wake } from './needs';
 import { interrupt, outfitFor } from './otters';
 import { isOutside } from './outside';
 import { mendTicks } from './care';
-import { anchorNow, setTravel } from './travel';
+import { anchorNow, orderProblem, setGoal, setTravel, steer } from './travel';
 import type { BattleState, RaidState } from './types';
 
 const OK: CommandResult = { ok: true };
@@ -194,9 +193,12 @@ export function setLever(g: Battle, down: boolean): CommandResult {
  * The player departs or anchors. With the lever still down after a raid, departing raises it in the same press; during a
  * raid it does not (docs/design/raids-screen.md, 1.5.4).
  */
-export function orderTravel(g: Battle, moving: boolean): CommandResult {
-  if (moving && g.b.leverDown && !g.b.raid && hasFuel(g)) setLever(g, false);
-  return setTravel(g, moving);
+export function orderTravel(g: Battle, order: Parameters<typeof orderProblem>[1]): CommandResult {
+  const reason = orderProblem(g, order);
+  if (reason) return { ok: false, reason };
+  // An order that is refused leaves the lever where it is.
+  if (g.b.leverDown && !('moving' in order && !order.moving)) setLever(g, false);
+  return 'x' in order ? setGoal(g, order.x, order.y) : 'dx' in order ? steer(g, order.dx, order.dy) : setTravel(g, order.moving);
 }
 
 export function endRaidIfCleared(g: Battle): void {

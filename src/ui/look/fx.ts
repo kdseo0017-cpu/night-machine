@@ -56,6 +56,9 @@ const THROWN: Burst = { ...BODY, out: [1.6, 4.2], up: [2, 4.6] };
 const SPLINTERS: Burst = { out: [0.8, 2.6], up: [1, 2.6], size: [0.05, 0.13], life: 0.9, hot: 0, color: [0.1, 0.094, 0.088], tone: [0.7, 1.6] };
 /** What is left of a rock that was dug out falls apart in the colour of its goods. [Claude, for testing] */
 const CRUMBS: Burst = { out: [0.3, 1.8], up: [0.8, 2.6], size: [0.07, 0.24], life: 2.4, hot: 0, color: DUST, tone: [0.6, 1.3], from: 0.4 };
+/** A rock the machine breaks: a few large pieces and many chips that lie there until it has driven over them. [Claude, for testing] */
+const BOULDERS: Burst = { out: [0.2, 1.1], up: [0.6, 1.8], size: [0.2, 0.42], life: 24, hot: 0, color: [0.27, 0.235, 0.195], tone: [0.7, 1.25], from: 0.42 };
+const GRIT: Burst = { ...BOULDERS, out: [0.5, 2.4], up: [1, 3.4], size: [0.05, 0.17], from: 0.45 };
 const PIECES = 7;
 
 /**
@@ -114,9 +117,9 @@ const ABOARD_EYES = 0.18;
 /** Look numbers of the blast's lamps. [Claude, for testing: fitted to a mortar shell] */
 const LAMP = { burst: 44, flash: 22, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
 
-type Kind = 'death' | 'strike' | 'wreck' | 'fell' | 'built' | 'made' | 'work' | 'woke' | 'anchor' | 'lever' | 'dig' | 'dug';
+type Kind = 'death' | 'strike' | 'wreck' | 'fell' | 'built' | 'made' | 'work' | 'woke' | 'anchor' | 'lever' | 'dig' | 'dug' | 'crushed';
 /** Seconds each kind is remembered. */
-const LIFE: Record<Kind, number> = { death: 4.5, strike: 2.5, wreck: 26, fell: 1.2, built: 1.2, made: 2, work: 0.5, woke: 0.8, anchor: 2, lever: 1.4, dig: 0.6, dug: 2.4 };
+const LIFE: Record<Kind, number> = { death: 4.5, strike: 2.5, wreck: 26, fell: 1.2, built: 1.2, made: 2, work: 0.5, woke: 0.8, anchor: 2, lever: 1.4, dig: 0.6, dug: 2.4, crushed: 24 };
 
 interface Happening {
   kind: Kind;
@@ -209,7 +212,8 @@ export function flung({ x, y, age, thrown }: Dying): [number, number, number] {
 
 /** What the effects need to know of the machine. */
 export interface Rig {
-  exhausts: readonly { x: number; z: number }[];
+  /** `out` = the way out from the hull there. */
+  exhausts: readonly { x: number; z: number; out: readonly [number, number] }[];
   pods: readonly { x: number; z: number }[];
   heart: { x: number; y: number };
   /** How high each monster on the hull stands, by id. */
@@ -243,8 +247,8 @@ export class LookFx {
   private readonly jolt = new Jolt();
   private now = 0;
   private bigFlashes: number[] = [];
-  /** Tiles per second the ground passes, smoothed. */
-  private speed = 0;
+  /** Tiles per second the machine drives, smoothed: across, down, and in all. The air stays behind with the ground. */
+  private pace = { x: 0, y: 0, speed: 0 };
   /** How many times its normal speed the game runs at. What would flash far more often then flashes less. */
   rush = 1;
   private anySeen = false;
@@ -309,9 +313,13 @@ export class LookFx {
       worked: (at, from) => this.add('work', { x: at.x + (from.x - at.x) * 0.4, y: at.y + (from.y - at.y) * 0.4 }, Math.atan2(from.y - at.y, from.x - at.x), 1),
       digs: (at, from) => this.add('dig', { x: at.x + (from.x - at.x) * 0.45, y: at.y + (from.y - at.y) * 0.45 }, Math.atan2(from.y - at.y, from.x - at.x), 1),
       dugOut: (at, item) => this.add('dug', at, 0, 1, 0, lin(itemLook(item).face)),
+      crushed: (at) => this.add('crushed', at, 0, 1),
       made: (at) => this.add('made', at, 0, 1),
       woke: (at) => this.add('woke', at, 0, 1),
-      drivesOff: () => this.jolt.hit('start', -1, 0),
+      drivesOff: () => {
+        const { dx, dy } = this.board?.b.travel.course ?? { dx: 1, dy: 0 };
+        this.jolt.hit('start', -dx, -dy);
+      },
       // These jacks stand elsewhere and touch down before the machine holds: `land`.
       anchored: () => {},
     };
@@ -392,7 +400,7 @@ export class LookFx {
     this.waves = [];
     this.blasts = [];
     this.jolt.rest();
-    this.speed = 0;
+    this.pace = { x: 0, y: 0, speed: 0 };
   }
 
   /** `dt` = seconds of the picture's time, 0 while paused. */
@@ -410,14 +418,27 @@ export class LookFx {
     this.blasts = this.blasts.filter((p) => p.age < 40);
     for (let i = 0; i < this.blasts.length - KEPT; i++) (this.blasts[i] as Blast).worn += dt * 1.5;
     // The ground takes along what lies on it.
-    if (show.passed !== 0) {
-      for (const p of this.happenings) if (p.outside) p.x -= show.passed;
-      for (const p of this.dying) if (!this.aboard(p.x, p.y)) p.x -= show.passed;
-      for (const p of this.blasts) if (p.outside) p.x -= show.passed;
-      for (const p of this.shots) p.x1 -= show.passed;
+    const { passed, pace } = { passed: show.passed, pace: this.pace };
+    if (passed.gone !== 0) {
+      const slide = (p: Spot): void => {
+        p.x -= passed.x;
+        p.y -= passed.y;
+      };
+      for (const p of this.happenings) if (p.outside) slide(p);
+      for (const p of this.dying) if (!this.aboard(p.x, p.y)) slide(p);
+      for (const p of this.blasts) if (p.outside) slide(p);
+      for (const p of this.shots) {
+        p.x1 -= passed.x;
+        p.y1 -= passed.y;
+      }
     }
-    this.speed += (Math.min(6, show.passed / dt) - this.speed) * Math.min(1, dt * 4);
-    if (this.speed < 0.01) this.speed = 0;
+    // A fast game would blow it all off the screen.
+    const most = Math.min(1, (6 * dt) / Math.max(1e-6, passed.gone));
+    const soon = Math.min(1, dt * 4);
+    pace.x += ((passed.x / dt) * most - pace.x) * soon;
+    pace.y += ((passed.y / dt) * most - pace.y) * soon;
+    pace.speed = Math.hypot(pace.x, pace.y);
+    if (pace.speed < 0.01) pace.x = pace.y = pace.speed = 0;
   }
 
   // ---- the light of it
@@ -493,7 +514,7 @@ export class LookFx {
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
     this.machineDust(machine, ground);
     s.end();
-    this.motes.update(view, -show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
+    this.motes.update(view, show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
 
     this.anySeen = false;
     this.clouds_.forEach((c) => c.hide());
@@ -748,6 +769,11 @@ export class LookFx {
         this.cloud(p, 8, 1.4, 0.5, 0.45, 1, 0.5, DUST, 0.5);
         break;
       }
+      case 'crushed':
+        for (let i = 0; i < 9; i++) s.fragment(p.x, floor + 0.3, p.y, floor, p.seed, i, a, BOULDERS);
+        for (let i = 9; i < 28; i++) s.fragment(p.x, floor + 0.35, p.y, floor, p.seed, i, a, GRIT);
+        this.cloud(p, 10, 1.7, 0.7, 0.5, 1.3, 0.6, DUST, 0.5);
+        break;
       case 'made':
         this.cloud(p, 3, 0.9, 0.35, 0.3, 0.6, 0.5, DUST, 0.35);
         for (let i = 0; i < 3; i++) s.fragment(p.x, p.h + 0.5, p.y, p.h, p.seed, i, a, ORE_CHIPS);
@@ -810,14 +836,15 @@ export class LookFx {
         const k = u - Math.floor(u);
         const seed = Math.floor(u) * 7 + id + i * 3;
         const back = 0.25 + v * k * 0.9;
-        s.smoke(m.x - Math.cos(m.angle) * back + (hash2(seed, 1, 62) - 0.5) * 0.5 - this.speed * k * 0.9, ground + 0.12 + k * 0.55, m.y - Math.sin(m.angle) * back + (hash2(seed, 2, 62) - 0.5) * 0.5, 0.4 + k * 0.9, DUST, 1, 0.3 * Math.min(1, k * 9) * (1 - k), seed, seed, 0.3);
+        s.smoke(m.x - Math.cos(m.angle) * back + (hash2(seed, 1, 62) - 0.5) * 0.5 - this.pace.x * k * 0.9, ground + 0.12 + k * 0.55, m.y - Math.sin(m.angle) * back + (hash2(seed, 2, 62) - 0.5) * 0.5 - this.pace.y * k * 0.9, 0.4 + k * 0.9, DUST, 1, 0.3 * Math.min(1, k * 9) * (1 - k), seed, seed, 0.3);
       }
     }
   }
 
   /** Warm air over the heart, always, and what rises from things on the deck. While the machine drives: exhaust that trails back and dust behind every pod. */
   private machineDust(machine: Rig, ground: number): void {
-    const { s, now, speed } = this;
+    const { s, now } = this;
+    const { x: vx, y: vy, speed } = this.pace;
     s.from(false);
     for (let i = 0; i < 4; i++) {
       const u = now / 4.5 + i / 4;
@@ -829,6 +856,8 @@ export class LookFx {
     if (speed < 0.05) return;
     // While it brakes the plumes thin out: the dust settles.
     const thin = Math.min(1, speed / 0.6);
+    // The way it drives.
+    const [ux, uy] = [vx / speed, vy / speed];
     s.from(true);
     machine.exhausts.forEach((e, n) => {
       for (let i = 0; i < 20; i++) {
@@ -836,7 +865,10 @@ export class LookFx {
         const u = now / life + i / 20 + n * 0.37;
         const k = u - Math.floor(u);
         const seed = Math.floor(u) * 20 + i;
-        s.smoke(e.x - speed * k * life * 0.8, 1 + k * 1.9, e.z + (hash2(seed, n, 61) - 0.5) * 1.3 * k, 0.45 + k * 2.3, EXHAUST, 0.75 + hash2(seed, n, 62) * 0.5, 0.75 * thin * Math.min(1, k * 30) * (1 - k) ** 1.1, seed, seed, 1);
+        const j = (hash2(seed, n, 61) - 0.5) * 1.3 * k;
+        // Where the wind would blow it over the base, the pipe pushes it out past the hull first.
+        const out = 1.5 * (1 - (1 - k) ** 2) * Math.max(0, ux * e.out[0] + uy * e.out[1]);
+        s.smoke(e.x - vx * k * life * 0.8 - uy * j + e.out[0] * out, 1 + k * 1.9, e.z - vy * k * life * 0.8 + ux * j + e.out[1] * out, 0.45 + k * 2.3, EXHAUST, 0.75 + hash2(seed, n, 62) * 0.5, 0.75 * thin * Math.min(1, k * 30) * (1 - k) ** 1.1, seed, seed, 1);
       }
     });
     machine.pods.forEach((p, n) => {
@@ -847,8 +879,10 @@ export class LookFx {
         const seed = Math.floor(u) * 12 + i;
         const j = (hash2(seed, n, 71) - 0.5) * (POD.wid + 0.3);
         // Thrown up behind the pod; once in the air it stays with the world. A thinner spray where the belts bite the ground.
-        s.smoke(p.x - POD.len / 2 + 0.1 - speed * k * life * 0.9, ground + 0.25 + k * 0.7, p.z + j, 0.55 + k * 1.9, DUST, 1, 0.52 * thin * Math.min(1, k * 19) * (1 - k), seed, seed, 0.4);
-        if (i % 2 === 0) s.smoke(p.x + POD.len / 2 - speed * k * life * 0.9, ground + 0.2 + k * 0.5, p.z + j * 1.3, (0.55 + k * 1.9) * 0.7, DUST, 1, 0.3 * thin * Math.min(1, k * 19) * (1 - k), seed + 5, seed + 5, 0.4);
+        const back = POD.len / 2 - 0.1 + speed * k * life * 0.9;
+        const bow = POD.len / 2 - speed * k * life * 0.9;
+        s.smoke(p.x - ux * back - uy * j, ground + 0.25 + k * 0.7, p.z - uy * back + ux * j, 0.55 + k * 1.9, DUST, 1, 0.52 * thin * Math.min(1, k * 19) * (1 - k), seed, seed, 0.4);
+        if (i % 2 === 0) s.smoke(p.x + ux * bow - uy * j * 1.3, ground + 0.2 + k * 0.5, p.z + uy * bow + ux * j * 1.3, (0.55 + k * 1.9) * 0.7, DUST, 1, 0.3 * thin * Math.min(1, k * 19) * (1 - k), seed + 5, seed + 5, 0.4);
       }
     });
   }

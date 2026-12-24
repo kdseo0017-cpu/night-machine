@@ -193,10 +193,14 @@ export class Effects {
     }
   }
 
-  /** The ground has passed by `tiles` toward smaller x, and takes along what lies on it; `aboard` tells what does not. */
-  drift(tiles: number, aboard: (x: number, y: number) => boolean): void {
+  /** The machine has driven by `dx, dy`, and the ground takes along what lies on it; `aboard` tells what does not. */
+  drift(dx: number, dy: number, aboard: (x: number, y: number) => boolean): void {
     for (const list of [this.marks, this.puffs, this.chips, this.rings, this.fires] as const) {
-      for (const p of list) if (!aboard(p.x, p.y)) p.x -= tiles;
+      for (const p of list) {
+        if (aboard(p.x, p.y)) continue;
+        p.x -= dx;
+        p.y -= dy;
+      }
     }
   }
 

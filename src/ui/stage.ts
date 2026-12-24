@@ -8,9 +8,10 @@ import type { Board } from '../sim/battle/battle';
 import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
 import { trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
-import { isMarked, leftIn } from '../sim/battle/outside';
+import { leftIn, markedTiles } from '../sim/battle/outside';
 import { hangsAt, outward } from '../sim/battle/rig';
-import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
+import { tileOfGround } from '../sim/battle/terrain';
+import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawVein, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { runsUp } from './doorway';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, WARM_REACH } from './lamps';
@@ -108,10 +109,18 @@ export class Stage implements Painter {
     const { b } = session.board();
     const { size } = b.deck;
     fx.update(show.dt, session.paused ? 0 : real);
-    if (show.passed !== 0) fx.drift(show.passed, (x, y) => modulesOf(b).some((m) => x > m.x && x < m.x + size && y > m.y && y < m.y + size));
-    if (show.passed > 0) {
-      // Dust behind the tracks and under the bow.
-      for (const m of modulesOf(b)) for (const y of [m.y - 0.1, m.y + size + 0.1]) if (Math.random() < show.passed * 2.2) fx.dust(m.x + Math.random() * 1.2, y, 1, 0.5, 0.7, 0.4);
+    const { passed } = show;
+    if (passed.gone !== 0) fx.drift(passed.x, passed.y, (x, y) => modulesOf(b).some((m) => x > m.x && x < m.x + size && y > m.y && y < m.y + size));
+    if (passed.gone > 0) {
+      // Dust along the sides, where the tracks end behind.
+      for (const m of modulesOf(b)) {
+        for (const side of [-0.1, size + 0.1]) {
+          if (Math.random() >= passed.gone * 2.2) continue;
+          const back = Math.random() * 1.2;
+          const along = (show.upright ? passed.y : passed.x) >= 0 ? back : size - back;
+          fx.dust(m.x + (show.upright ? side : along), m.y + (show.upright ? along : side), 1, 0.5, 0.7, 0.4);
+        }
+      }
     }
   }
 
@@ -168,20 +177,34 @@ export class Stage implements Painter {
     const { b, d, map, cfg, config } = board;
     const halfW = camera.width / camera.scale / 2 + 1;
     const halfH = camera.view / 2 + 1;
-    this.soil.draw(ctx, ground);
+    this.soil.draw(ctx, ground.x, ground.y);
     // Things of the ground lie where whole tiles put them; between two tiles the ground is already on its way.
-    const driven = Math.floor(b.travel.gone / 1000);
-    const ahead = driven - ground;
+    const aheadX = b.travel.x - ground.x;
+    const aheadY = b.travel.y - ground.y;
+    /** The same piece of ground keeps its shape while it passes. */
+    const seed = (x: number, y: number): number => (x + b.travel.x) * 1009 + y + b.travel.y;
     const fromX = Math.max(0, Math.floor(camera.x - halfW - 2));
     const toX = Math.min(d.width, camera.x + halfW + 2);
     const fromY = Math.max(0, Math.floor(camera.y - halfH - 1));
     const toY = Math.min(d.height, camera.y + halfH + 1);
-    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + ahead, y, (x + driven) * 1009 + y, lookOf('field'));
+    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf('field'));
+    const kinds = Object.keys(cfg.terrain);
+    /** Every tile in sight on which something stands, or on which something lies flush. */
+    const land = (stands: boolean, draw: (x: number, y: number, def: string, tile: number) => void): void => {
+      for (let y = fromY; y < toY; y++) {
+        for (let x = fromX; x < toX; x++) {
+          const def = kinds[(d.land[y * d.width + x] as number) - 1];
+          if (def !== undefined && cfg.terrain[def]?.blocksMove === stands) draw(x, y, def, y * d.width + x);
+        }
+      }
+    };
+    const leftOf = (tile: number, def: string): number => leftIn(board, tile) / (cfg.terrain[def]?.amount ?? 1);
+    land(false, (x, y, def, tile) => drawVein(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf(def), leftOf(tile, def)));
     fx.drawMarks(ctx);
 
     const { deck } = b;
     for (const m of modulesOf(b)) {
-      drawGear(ctx, m.x, m.y, deck.size, anchorShare(board), ground);
+      drawGear(ctx, m.x, m.y, deck.size, anchorShare(board), ground.gone, show.upright);
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.fillRect(m.x - 0.12, m.y - 0.05, deck.size + 0.3, deck.size + 0.32);
     }
@@ -238,6 +261,15 @@ export class Stage implements Painter {
       const tile = Number(key);
       if (!rackAt(board, tile)) this.heap(board, tile, b.stock[key]);
     }
+    // Those on the ground, while the machine drives past.
+    for (const key of Object.keys(b.land.heaps)) {
+      const tile = tileOfGround(b, key, d.width, d.height);
+      if (tile < 0 || d.deck[tile] === 1) continue;
+      ctx.save();
+      ctx.translate(aheadX, aheadY);
+      this.heap(board, tile, b.land.heaps[key]?.goods);
+      ctx.restore();
+    }
     for (const j of b.jobs) this.heap(board, j.tile, j.got);
     // Walls that were just struck shake over their picture.
     for (const w of walls) {
@@ -246,19 +278,9 @@ export class Stage implements Painter {
       const jolt = 0.035 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60);
       wall(ctx, w, hit.dx * jolt, hit.dy * jolt);
     }
-    const rocks: number[] = [];
-    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.land[y * d.width + x] !== 0) rocks.push(y * d.width + x);
-    for (const tile of rocks) drawRockShadow(ctx, (tile % d.width) + ahead, Math.floor(tile / d.width));
-    const kinds = Object.keys(cfg.terrain);
-    for (const tile of rocks) {
-      const def = kinds[(d.land[tile] as number) - 1] as string;
-      const x = tile % d.width;
-      const y = Math.floor(tile / d.width);
-      // The same rock keeps its shape while it passes.
-      drawRock(ctx, x + ahead, y, (x + driven) * 1009 + y, lookOf(def), leftIn(board, tile) / (cfg.terrain[def]?.amount ?? 1));
-      if (!isMarked(board, tile)) continue;
-      drawPick(ctx, x + ahead, y);
-    }
+    land(true, (x, y) => drawRockShadow(ctx, x + aheadX, y + aheadY));
+    land(true, (x, y, def, tile) => drawRock(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf(def), leftOf(tile, def)));
+    for (const tile of markedTiles(board)) if (tile >= 0) drawPick(ctx, (tile % d.width) + aheadX, Math.floor(tile / d.width) + aheadY);
     // What hangs on the hull goes down with the anchors, and works the faster the more there is under it.
     for (const o of b.objects) {
       const side = objectDef(cfg, o).onHull && outward(board, o.tile);
@@ -638,6 +660,10 @@ function plainCues(fx: Effects): Cues {
     otterFell: (at) => fx.dust(at.x, at.y, 5, 0.4, 1, 0.5),
     built: (at) => fx.dust(at.x, at.y, 4, 0.35, 0.9, 0.4),
     digs: (at, from) => fx.dust(at.x + (from.x - at.x) * 0.5, at.y + (from.y - at.y) * 0.5, 1, 0.25, 0.7, 0.3, '#8c8272'),
+    crushed(at) {
+      fx.dust(at.x, at.y, 10, 0.6, 1.4, 0.6, '#8c8272');
+      fx.break(at.x, at.y, 8, 0.12, 2.6, ['#7f786d', '#5f594f']);
+    },
     dugOut(at, item) {
       fx.dust(at.x, at.y, 8, 0.5, 1.1, 0.5, '#8c8272');
       fx.break(at.x, at.y, 6, 0.1, 2.2, ['#7f786d', itemLook(item).face]);

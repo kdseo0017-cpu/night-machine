@@ -7,7 +7,7 @@
  *   jack    one hydraulic outrigger beside every pod: tucked under the hull while driving; while the machine anchors it
  *           slides out, its foot presses the ground, and its lamp goes from blinking amber to steady
  *
- * The machine drives toward +x and never turns.
+ * The machine drives any way and never turns: the pods under it swivel to the way it goes.
  */
 import * as THREE from 'three';
 import { GROUND_Y, POD } from './dims';
@@ -114,8 +114,11 @@ const jackDown = (a: number): number => smooth((a - 0.45) / 0.3);
 export const LANDS = 0.75;
 export const hullLift = (a: number): number => JACK.lift * smooth((a - LANDS) / 0.2);
 
+/** How fast the pods swivel to another way, radians a second of the game. [Claude, for testing] */
+const SWIVEL = 1.9;
+
 interface Pod {
-  /** Its middle, and which way is out from the hull. */
+  /** Its middle now, and which way is out from the hull. */
   x: number;
   z: number;
   front: number;
@@ -124,6 +127,8 @@ interface Pod {
   cx: number;
   cz: number;
   braced: boolean;
+  /** Another part of the deck goes on before it, and has a pod of its own there. */
+  joint: boolean;
 }
 
 export class Pods {
@@ -134,6 +139,10 @@ export class Pods {
   private readonly lamp: Batch;
   private readonly geometries: THREE.BufferGeometry[];
   pods: Pod[] = [];
+  /** Where the pods point, from +x toward +y; one end is as good as the other. */
+  private angle = 0;
+  /** Tiles their belts have run. */
+  private rolled = 0;
 
   constructor(scene: THREE.Scene) {
     const { solid, glow } = materials();
@@ -156,10 +165,38 @@ export class Pods {
       const [tx, tz] = [front > 0 ? cx - 1 : cx, side > 0 ? cz : cz - 1];
       if (has(tx, tz)) continue;
       // Where another part goes on, its own pod stands there: they leave each other room.
-      const end = has(tx + front, side > 0 ? cz - 1 : cz) || has(tx + front, tz) ? -0.06 : POD.end;
+      const joint = has(tx + front, side > 0 ? cz - 1 : cz) || has(tx + front, tz);
       const braced = !has(Math.floor(cx - front * JACK.along), tz);
-      this.pods.push({ cx, cz, front, side, braced, x: cx + front * (end - POD.len / 2), z: cz + side * (POD.side - POD.wid / 2) });
+      this.pods.push({ cx, cz, front, side, braced, joint, x: 0, z: 0 });
     }
+    this.place();
+  }
+
+  /** Under its corner, however it is turned: as much of it shows past the hull lengthways and sideways as `POD` says. */
+  private place(): void {
+    const [c, s] = [Math.abs(Math.cos(this.angle)), Math.abs(Math.sin(this.angle))];
+    const past = (along: number): number => POD.side + (POD.end - POD.side) * along * along;
+    const half = (along: number, across: number): number => (along * L + across * W) / 2;
+    for (const p of this.pods) {
+      p.x = p.cx + p.front * ((p.joint ? -0.06 : past(c)) - half(c, s));
+      p.z = p.cz + p.side * (past(s) - half(s, c));
+    }
+  }
+
+  /** Swivels them toward the way `course` by as much as they do in `dt` seconds. True = they have moved. */
+  swivel(course: { dx: number; dy: number }, dt: number): boolean {
+    const left = Math.atan2(course.dy, course.dx) - this.angle;
+    // Half a turn brings the same pod back.
+    const by = left - Math.PI * Math.round(left / Math.PI);
+    if (Math.abs(by) < 1e-4) return false;
+    this.angle += Math.max(-SWIVEL * dt, Math.min(SWIVEL * dt, by));
+    this.place();
+    return dt > 0;
+  }
+
+  /** The belts run by what the machine drives, forward or backward. */
+  roll(passed: { x: number; y: number }): void {
+    this.rolled += passed.x * Math.cos(this.angle) + passed.y * Math.sin(this.angle);
   }
 
   /** Where the feet of the jacks stand once they are out. */
@@ -167,14 +204,14 @@ export class Pods {
     return this.pods.filter((p) => p.braced).map((p) => ({ x: p.cx - p.front * JACK.along, y: p.cz + p.side * (JACK.reach - 0.2) }));
   }
 
-  /** `driven` = tiles; `anchor` = 0 folded away to 1 holding. */
-  update(driven: number, anchor: number, time: number): void {
+  /** `anchor` = 0 folded away to 1 holding. */
+  update(anchor: number, time: number): void {
     const { body, plate, jack, foot, lamp } = this;
     const lift = hullLift(anchor);
-    // The pod's own long axis is z; it lies along x here.
-    const yaw = -Math.PI / 2;
+    // The pod's own long axis is z.
+    const yaw = Math.atan2(-Math.cos(this.angle), -Math.sin(this.angle));
     for (const b of [body, plate, jack, foot, lamp]) b.begin();
-    const shift = ((driven % PITCH) + PITCH) % PITCH;
+    const shift = ((this.rolled % PITCH) + PITCH) % PITCH;
     for (const p of this.pods) {
       mat(_base, p.x, -lift, p.z, yaw);
       body.put(_base);

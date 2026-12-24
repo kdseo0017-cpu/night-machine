@@ -11,6 +11,7 @@ import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
 import { isThere } from '../../sim/battle/pastime';
 import { swapSpots } from '../../sim/battle/placement';
 import { hungOn } from '../../sim/battle/rig';
+import { tileOfGround } from '../../sim/battle/terrain';
 import type { DeckObject, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { OTTER_SCARVES } from '../looks';
@@ -25,7 +26,7 @@ import { ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
-import { digsFrom, joinsOf, Outside, steady } from './outside';
+import { digsFrom, flushAt, joinsOf, Outside, steady } from './outside';
 import { heightOf, seenAs, speaks, throwAt } from './pastimes';
 import { dye, heartShare } from './scheme';
 import type { OtterBox } from './pick';
@@ -155,6 +156,7 @@ export class World {
     this.furniture(board, show, light);
     this.crops(board, show.now);
     this.ground(board, show, view, sunk);
+    this.heaps(board, show);
     this.rigs(board, show);
     this.crew(session, board, show, sunk);
     this.outside.end();
@@ -379,19 +381,22 @@ export class World {
   /** How high goods are stacked on the open floor, by tile: whoever comes there climbs over them. */
   private readonly stacks = new Map<number, number>();
 
-  private pile(board: Board, tile: number, stock: Goods | undefined, now: number): void {
+  /** `off` = how far the ground they lie on still is from its tile. */
+  private pile(board: Board, tile: number, stock: Goods | undefined, now: number, off = { x: 0, y: 0 }): void {
     if (!stock) return;
-    const { d, cfg } = board;
+    const { b, d, cfg } = board;
     const [column, row] = [tile % d.width, Math.floor(tile / d.width)];
-    const x = column + 0.5;
-    const y = row + 0.5;
-    const floor = this.floorAt(board, x, y, 0);
+    const floor = this.floorAt(board, column + 0.5, row + 0.5, 0);
+    const x = column + 0.5 + off.x;
+    const y = row + 0.5 + off.y;
+    // On the ground a heap keeps its shape while the machine comes and goes.
+    const [sx, sy] = d.deck[tile] === 1 ? [column, row] : [column + b.travel.x, row + b.travel.y];
     const [only = '', other] = Object.keys(stock).filter((item) => (stock[item] ?? 0) > 0);
     const stack = other === undefined ? stackOf(only) : null;
     if (stack) {
       const s = rest(this.piece);
       s.amount = Math.min(1, ((stock[only] ?? 0) * (cfg.items[only]?.volume ?? 1)) / cfg.goods.floorVolume);
-      s.seed = hash2(column, row, 91);
+      s.seed = hash2(sx, sy, 91);
       this.stamper.put(stack, ONE, x, floor, y, 0, s, now);
       this.stacks.set(tile, floor + stacked.topOf(only, s.amount));
       return;
@@ -414,22 +419,34 @@ export class World {
     const { width } = d;
     const kinds = Object.keys(cfg.terrain);
     // It lies where whole tiles put it; between two tiles the ground is already on its way.
-    const driven = Math.floor(b.travel.gone / 1000);
-    const ahead = driven - show.ground;
+    const ahead = { x: b.travel.x - show.ground.x, y: b.travel.y - show.ground.y };
     const level = GROUND_Y - sunk;
     for (let y = Math.max(0, Math.floor(view.y0 - 1)); y < Math.min(d.height, view.y1 + 2); y++) {
       for (let x = Math.max(0, Math.floor(view.x0 - 2)); x < Math.min(width, view.x1 + 2); x++) {
         const tile = y * width + x;
         const land = d.land[tile] as number;
         // The same piece keeps its shape while it passes.
-        const at = { x, y, column: x + driven };
-        if (land > 0) {
+        const at = { x, y, column: x + b.travel.x, row: y + b.travel.y };
+        if (land > 0 && d.deck[tile] !== 1) {
           const def = kinds[land - 1] as string;
           const left = leftIn(board, tile) / (cfg.terrain[def]?.amount || 1);
           this.outside.ground({ ...at, def, left, joins: joinsOf((dx, dy) => d.land[tile + dy * width + dx] === land), marked: isMarked(board, tile) }, level, ahead);
         }
-        if (d.field[tile] === 1 && d.deck[tile] !== 1) this.outside.ground({ ...at, def: 'field', left: 1, joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
+        // What lies flush goes on under the machine; nobody sees it there.
+        if (d.deck[tile] === 1) continue;
+        if (d.field[tile] === 1) this.outside.ground({ ...at, def: 'field', left: 1, joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
       }
+    }
+  }
+
+  /** Goods that lie out on the ground; while the machine drives past they go by with it. */
+  private heaps(board: Board, show: Show): void {
+    const { b, d } = board;
+    const { width, height } = d;
+    for (const key of Object.keys(b.land.heaps)) {
+      const tile = tileOfGround(b, key, width, height);
+      if (tile < 0 || d.deck[tile] === 1) continue;
+      this.pile(board, tile, b.land.heaps[key]?.goods, show.now, { x: b.travel.x - show.ground.x, y: b.travel.y - show.ground.y });
     }
   }
 
@@ -582,7 +599,7 @@ export class World {
       }
       if (p.digs && o.dig) {
         // It steps back from the rock a little, or its drill would vanish in the stone.
-        const from = digsFrom({ x, y }, { x: (o.dig.tile % d.width) + 0.5, y: Math.floor(o.dig.tile / d.width) + 0.5 });
+        const from = digsFrom({ x, y }, { x: (o.dig.tile % d.width) + 0.5, y: Math.floor(o.dig.tile / d.width) + 0.5 }, flushAt(board, o.dig.tile));
         x += (from.x - x) * state.mix;
         y += (from.y - y) * state.mix;
       }

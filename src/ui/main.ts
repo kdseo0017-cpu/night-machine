@@ -1,6 +1,6 @@
 /** Ties the run, the picture, the sound, the panels and the mouse together. */
 import { Controls } from './controls';
-import { byId, Hud, type SaveId, type WindowId } from './hud';
+import { byId, fleesNow, Hud, type SaveId, type WindowId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
@@ -11,6 +11,7 @@ import type { StartId } from '../config';
 import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { landAt } from '../sim/battle/derive';
+import { isBound } from '../sim/battle/travel';
 import type { Sky } from '../sim/battle/calendar';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Show } from './show';
@@ -451,9 +452,17 @@ on('showGuide', () => {
 });
 on('era', () => (hud.eraOpen = !hud.eraOpen));
 on('drive', () => {
-  const { phase, leaving } = session.board().b.travel;
-  session.send({ type: 'travel.set', moving: !leaving && (phase === 'anchored' || phase === 'lowering') });
+  if (isBound(session.board().b.travel, true)) session.send({ type: 'travel.set', moving: false });
+  else if (fleesNow(session)) session.send({ type: 'travel.set', moving: true });
+  else controls.take({ kind: 'drive' });
 });
+for (const e of document.querySelectorAll<HTMLElement>('[data-course]')) {
+  e.addEventListener('click', () => {
+    const [dx = 0, dy = 0] = (e.dataset.course ?? '').split(',').map(Number);
+    session.send({ type: 'travel.steer', dx, dy });
+    sound.play('click');
+  });
+}
 on('fillUp', () => session.send({ type: 'fuel.fill', on: !session.board().b.fuel.ordered }));
 on('introLanguage', switchLanguage);
 on('language', switchLanguage);
@@ -557,6 +566,9 @@ addEventListener('keydown', (e) => {
       break;
     case 'KeyG':
       if (!session.playback) controls.dig(session);
+      break;
+    case 'KeyM':
+      if (!session.playback) controls.take({ kind: 'drive' });
       break;
     case 'KeyC':
       show.centre(session);
@@ -800,6 +812,8 @@ requestAnimationFrame(frame);
     return { x: show.camera.screenX(x) / k, y: show.camera.screenY(y) / k };
   },
   world: () => structuredClone(session.world),
+  /** The rectangle around the whole machine. */
+  box: () => ({ ...session.board().d.box }),
   hash: () => hashWorld(session.world),
   painter: () => ({ kind: painter.kind, ...painter.counts() }),
   /** Tiles of rocks and veins, which the state does not list: they come from the seed. */

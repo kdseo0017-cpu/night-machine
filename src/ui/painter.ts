@@ -38,6 +38,8 @@ export interface Cues {
   digs(at: Spot, from: Spot): void;
   /** A rock or a vein of this item is dug out. */
   dugOut(at: Spot, item: string): void;
+  /** The machine has broken a rock on its way: nothing of it is left. */
+  crushed(at: Spot): void;
   /** A device that an otter serves has made a piece. */
   made(at: Spot): void;
   /** The current has reached a turret. */

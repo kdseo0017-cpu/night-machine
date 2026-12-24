@@ -1,5 +1,6 @@
 /** What is outside the hull: the rig that hangs on it, what the otters dig in, and the drill in their paws. */
 import * as THREE from 'three';
+import type { Board } from '../../sim/battle/battle';
 import { Batch } from './gl/batch';
 import { CREW, kitOf } from './kit';
 import { APART, handdrill, rig } from './kit/things';
@@ -25,10 +26,11 @@ export interface RigAt {
 /** One tile of what lies outside. */
 export interface GroundTile {
   def: string;
-  /** Its tile now, and its column on the endless ground: the same piece keeps its shape while it passes. */
+  /** Its tile now, and its column and row on the endless ground: the same piece keeps its shape while it passes. */
   x: number;
   y: number;
   column: number;
+  row: number;
   /** What is left of it, 0-1. */
   left: number;
   joins: Joins;
@@ -37,10 +39,18 @@ export interface GroundTile {
 }
 /** An otter digs so far from the middle of the rock: a quarter of a tile further than the next tile, or its drill would vanish in the stone. */
 const REACH = 1.25;
-/** Where one stands that digs at `at` from the tile `from` (middles), and how it looks. */
-export function digsFrom(from: { x: number; y: number }, at: { x: number; y: number }): { x: number; y: number; face: number } {
+/** The same where the ore lies flush in the ground: it stands at the edge of it, and with nowhere else to go on it. */
+const REACH_FLUSH = { beside: 0.95, on: 0.5 };
+/** Where one stands that digs at `at` from the tile `from` (middles), and how it looks. `flush` = nothing rises there. */
+export function digsFrom(from: { x: number; y: number }, at: { x: number; y: number }, flush = false): { x: number; y: number; face: number } {
+  const on = from.x === at.x && from.y === at.y;
   const face = Math.atan2(at.y - from.y, at.x - from.x);
-  return { x: at.x - Math.cos(face) * REACH, y: at.y - Math.sin(face) * REACH, face };
+  const far = !flush ? REACH : on ? REACH_FLUSH.on : REACH_FLUSH.beside;
+  return { x: at.x - Math.cos(face) * far, y: at.y - Math.sin(face) * far, face };
+}
+/** Does what is dug on this tile lie flush in the ground, so that one walks and drives over it? */
+export function flushAt({ d, cfg }: Board, tile: number): boolean {
+  return cfg.terrain[Object.keys(cfg.terrain)[(d.land[tile] ?? 0) - 1] ?? '']?.blocksMove === false;
 }
 
 /**
@@ -152,15 +162,15 @@ export class Outside {
     this.stamper.put(rig, ONE, at.x, 0, at.y, at.out, s, now);
   }
 
-  /** One tile of rock, ore or shale. `level` = where the ground lies; `ahead` = how far it has moved on between two tiles. */
-  ground(tile: GroundTile, level: number, ahead = 0): void {
+  /** One tile of rock, ore or shale. `level` = where the ground lies; `ahead` = how far it still is from its tile, between two of them. */
+  ground(tile: GroundTile, level: number, ahead = { x: 0, y: 0 }): void {
     if (tile.left <= 0) return;
     const s = rest(this.state);
-    s.seed = hash2(tile.column, tile.y, 83);
+    s.seed = hash2(tile.column, tile.row, 83);
     s.amount = tile.left;
     s.joins = tile.joins;
-    const x = tile.x + 0.5 + ahead;
-    const y = tile.y + 0.5;
+    const x = tile.x + 0.5 + ahead.x;
+    const y = tile.y + 0.5 + ahead.y;
     this.stamper.put(kitOf(tile.def), ONE, x, level, y, 0, s, 0);
     if (tile.marked) this.marks.put(_m.makeTranslation(x, level + MARK.up, y));
   }

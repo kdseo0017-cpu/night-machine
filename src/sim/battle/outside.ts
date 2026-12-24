@@ -8,11 +8,11 @@ import type { CommandResult } from '../../core/types';
 import { at, type Battle, type Board } from './battle';
 import { hourTicks } from './calendar';
 import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from './derive';
-import { change, lay, rankOf, room, total } from './goods';
+import { addAll, change, kindsIn, lay, lift, rankOf, room, total } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
-import { groundKey, travelled } from './terrain';
+import { crush, groundKey, tileOfGround } from './terrain';
 import type { Otter } from './types';
 import { FAR, canGoOut, claimed, isCutOff, nearest, offDeck, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
@@ -21,7 +21,7 @@ import { FAR, canGoOut, claimed, isCutOff, nearest, offDeck, reachOf, sidesOf, t
 // ------------------------------------------------------------------------------------------------
 
 function keyOf(g: Board, tile: TileIndex): string {
-  return String(groundKey(g.b, tile, g.d.width, g.d.height));
+  return groundKey(g.b, tile, g.d.width);
 }
 
 /** Pieces left in a rock or vein, 0 where none stands. */
@@ -61,9 +61,7 @@ export function patchOf(g: Board, tile: TileIndex): TileIndex[] {
 
 /** Tiles that are marked, always in the same order. */
 export function markedTiles(g: Board): TileIndex[] {
-  const { width, height } = g.d;
-  const gone = travelled(g.b);
-  return Object.keys(g.b.land.marked).map((key) => (Number(key) % height) * width + Math.floor(Number(key) / height) - gone);
+  return Object.keys(g.b.land.marked).map((key) => tileOfGround(g.b, key, g.d.width, g.d.height)).sort((p, q) => p - q);
 }
 
 /** Marks rocks and veins for digging, or takes the marks off. Of many tiles those count that can be marked. */
@@ -84,22 +82,43 @@ export function markDig(g: Battle, tiles: readonly TileIndex[], on: boolean): Co
   return { ok: true };
 }
 
-/** The machine rolls off: what lies outside stays behind, and nothing is marked any more. */
+/** The machine rolls off: what lies outside stays behind at its place, and nothing is marked any more. */
 export function leaveBehind(g: Battle): void {
   g.b.land.marked = {};
   for (const key of Object.keys(g.b.stock)) {
     if (!offDeck(g, Number(key))) continue;
-    for (const [item, n] of Object.entries(g.b.stock[key] ?? {})) change(g.b.used, item, n);
-    delete g.b.stock[key];
-    delete g.b.fresh[key];
+    const pile = lift(g, Number(key));
+    addAll(g.b.used, pile.goods);
+    g.b.land.heaps[keyOf(g, Number(key))] = pile;
   }
 }
 
-/** Forgets ground that has passed the edge of the map for good. */
-export function forgetGround(g: Battle): void {
-  const { left } = g.b.land;
-  const from = travelled(g.b) * g.d.height;
-  for (const key of Object.keys(left)) if (Number(key) < from) delete left[key];
+/** The machine stands: what was left on the ground around it is there again, but for what it stands on. */
+export function findAgain(g: Battle): void {
+  for (const key of Object.keys(g.b.land.heaps).sort()) {
+    const tile = tileOfGround(g.b, key, g.d.width, g.d.height);
+    const pile = g.b.land.heaps[key];
+    if (!pile || tile < 0 || !offDeck(g, tile)) continue;
+    for (const item of kindsIn(g.cfg, pile.goods)) {
+      const n = pile.goods[item] ?? 0;
+      lay(g, tile, item, n, pile.fresh[item] ?? 1);
+      change(g.b.used, item, -n);
+    }
+    delete g.b.land.heaps[key];
+  }
+}
+
+/** The machine crushes the rocks in its way. */
+export function crushRocks(g: Battle): void {
+  for (const tile of crush(g.cfg, g.d.seed, g.b, g.d.width)) {
+    delete g.b.land.marked[keyOf(g, tile)];
+    g.ctx.emit({ type: 'land.crushed', tile });
+  }
+}
+
+/** Nobody digs under the machine. */
+export function unmarkUnder(g: Battle): void {
+  for (const tile of markedTiles(g)) if (g.d.deck[tile] === 1) delete g.b.land.marked[keyOf(g, tile)];
 }
 
 // ------------------------------------------------------------------------------------------------

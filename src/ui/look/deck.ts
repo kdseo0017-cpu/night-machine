@@ -17,8 +17,10 @@ import { areasOf, dye, floorOf, scheme, type Area, type Placed } from './scheme'
 
 /** Glowing parts: the first channels are the light zones. */
 export const HEAD = ZONES;
-export const TAIL = ZONES + 1;
-const CHANNELS = ZONES + 2;
+/** Two on each side of the machine: it drives any way and never turns. */
+export const HEADLAMPS = 8;
+export const TAIL = HEAD + HEADLAMPS;
+const CHANNELS = TAIL + 1;
 const LINES = 24;
 
 const GROOVE = paint('#1a1b1e', 0.75);
@@ -32,6 +34,26 @@ const TORN = paint('#8d9197', 0.6, 0.2);
 const WIRE = paint('#d08a4a', 0.4, 0.6);
 /** Tiles from a corner to where a bumper begins. */
 const BUMPER = POD.wid - POD.side + 0.06;
+
+export interface Headlamp {
+  x: number;
+  z: number;
+  /** -1 or 1: which of the two on its side it is, from the left to the right of one who looks out there. */
+  side: number;
+  /** The way out from the hull. */
+  out: readonly [number, number];
+}
+
+/** The two lamps that burn for a way, and which way each of them shines: both of the side that is foremost, or on a slant the last one of each of two sides. */
+export function leading({ dx, dy }: { dx: number; dy: number }, lamps: readonly Headlamp[]): { lamp: Headlamp; x: number; z: number }[] {
+  const long = Math.hypot(dx, dy) || 1;
+  const [x, z] = [dx / long, dy / long];
+  // How far each lamp is ahead, seen along the way; the two foremost on sides that look that way.
+  const facing = lamps.filter((l) => l.out[0] * x + l.out[1] * z > 0.38);
+  if (new Set(facing.map((l) => l.out)).size < 2) return facing.map((lamp) => ({ lamp, x, z }));
+  const corner = (l: Headlamp): number => l.x * Math.sign(x) + l.z * Math.sign(z);
+  return [...facing].sort((p, q) => corner(q) - corner(p)).slice(0, 2).map((lamp) => ({ lamp, x, z }));
+}
 
 export interface DeckPlan {
   hull: Hull;
@@ -108,9 +130,9 @@ class Glows {
 export class Deck {
   /** One light per channel. */
   readonly chan = Array.from({ length: CHANNELS }, () => new THREE.Vector3());
-  /** `side` = -1 or 1: which of the two it is. */
-  readonly headlamps: { x: number; z: number; side: number }[] = [];
-  readonly exhausts: { x: number; z: number }[] = [];
+  readonly headlamps: Headlamp[] = [];
+  /** `out` = the way out from the hull there. */
+  readonly exhausts: { x: number; z: number; out: readonly [number, number] }[] = [];
   strips: Strip[] = [];
   /** Small lamps at the edge of a part without walls. */
   edge: Strip[] = [];
@@ -252,31 +274,36 @@ export class Deck {
     });
   }
 
-  /** The machine drives toward +x: the lamps are on what is foremost, the exhausts on what is last. */
+  /** Lamps on all four sides, since any of them may be foremost, and the exhausts, always at the left. */
   private ends(hull: Hull, S: Mesher, G: Glows): void {
-    const { box, parts, size } = hull;
-    const last = (x: number): { from: number; to: number } => {
-      const on = parts.filter((p) => p.x === x);
-      return { from: Math.min(...on.map((p) => p.y)), to: Math.max(...on.map((p) => p.y)) + size };
-    };
+    const { box, parts, size, inside } = hull;
     this.headlamps.length = this.exhausts.length = 0;
-    const front = last(box.x + box.w - size);
-    const x1 = box.x + box.w;
-    for (const k of [-1, 1]) {
-      // Out at the corners, beside whatever hangs on the bow.
-      const z = (front.from + front.to) / 2 + k * ((front.to - front.from) / 2 - 1.05);
-      if (!hull.inside(x1 - 1, Math.floor(z))) S.box(x1 + 0.12, 0.2, z, 0.2, 0.44, 0.24, P.steelD);
-      S.box(x1 + 0.2, 0.62, z, 0.4, 0.42, 0.56, P.yellow);
-      S.box(x1 + 0.2, 0.86, z, 0.46, 0.07, 0.64, P.steelD);
-      const lens = (m: Mesher): void => {
-        m.box(x1 + 0.41, 0.62, z, 0.04, 0.24, 0.38, glow('#fff1cc', 6), { bevel: 0.01 });
-        m.box(x1 + 0.34, 0.9, z, 0.07, 0.016, 0.3, glow('#fff1cc', 3), { bevel: 0 });
-      };
-      S.box(x1 + 0.41, 0.62, z, 0.03, 0.23, 0.37, P.glass);
-      G.add(HEAD, lens);
-      this.headlamps.push({ x: x1 + 0.45, z, side: k });
+    for (const out of SIDES) {
+      const [dx, dy] = out;
+      // The parts that lie outermost on this side, and the edge they end in.
+      const edge = dx > 0 ? box.x + box.w : dx < 0 ? box.x : dy > 0 ? box.y + box.h : box.y;
+      const ends = parts.filter((p) => (dx !== 0 ? p.x + (dx > 0 ? size : 0) : p.y + (dy > 0 ? size : 0)) === edge).map((p) => (dx !== 0 ? p.y : p.x));
+      const [from, to] = [Math.min(...ends), Math.max(...ends) + size];
+      for (const k of [-1, 1]) {
+        // Out at the corners, beside whatever hangs there.
+        const along = (from + to) / 2 + k * ((to - from) / 2 - 1.05);
+        const [x, z] = dx !== 0 ? [edge, along] : [along, edge];
+        const walled = inside(Math.floor(x - dx * 0.5), Math.floor(z - dy * 0.5));
+        const at = (m: Mesher, far: number, y: number, w: number, h: number, d: number, p: Paint, how?: { bevel: number }): Mesher => m.box(x + dx * far, y, z + dy * far, dx !== 0 ? w : d, h, dx !== 0 ? d : w, p, how);
+        if (!walled) at(S, 0.12, 0.2, 0.2, 0.44, 0.24, P.steelD);
+        at(S, 0.2, 0.62, 0.4, 0.42, 0.56, P.yellow);
+        at(S, 0.2, 0.86, 0.46, 0.07, 0.64, P.steelD);
+        at(S, 0.41, 0.62, 0.03, 0.23, 0.37, P.glass);
+        G.add(HEAD + this.headlamps.length, (m) => {
+          at(m, 0.41, 0.62, 0.04, 0.24, 0.38, glow('#fff1cc', 6), { bevel: 0.01 });
+          at(m, 0.34, 0.9, 0.07, 0.016, 0.3, glow('#fff1cc', 3), { bevel: 0 });
+        });
+        // Looking out toward +x the right hand is at +z, toward +y it is at -x.
+        this.headlamps.push({ x: x + dx * 0.45, z: z + dy * 0.45, side: dx !== 0 ? k * dx : -k * dy, out });
+      }
     }
-    const rear = last(box.x);
+    const rears = parts.filter((p) => p.x === box.x).map((p) => p.y);
+    const rear = { from: Math.min(...rears), to: Math.max(...rears) + size };
     for (const k of [-0.2, 0.2]) {
       const z = (rear.from + rear.to) / 2 + k * size;
       const x = box.x - 0.24;
@@ -285,7 +312,7 @@ export class Deck {
       S.box(box.x - 0.12, 0.32, z, 0.24, 0.54, 0.48, P.steelD);
       S.box(box.x - 0.04, 0.56, z + 0.42, 0.08, 0.05, 0.2, P.glass);
       G.add(TAIL, (m) => m.box(box.x - 0.05, 0.57, z + 0.42, 0.09, 0.05, 0.2, glow('#ff3a20', 3.5)));
-      this.exhausts.push({ x, z });
+      this.exhausts.push({ x, z, out: [-1, 0] });
     }
   }
 

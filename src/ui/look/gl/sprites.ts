@@ -248,12 +248,12 @@ export class Motes {
     scene.add(this.points);
   }
 
-  /** The picture's rectangle, and how many tiles the ground has passed. */
-  update(view: { x0: number; x1: number; y0: number; y1: number }, driven: number, gain: number): void {
+  /** The picture's rectangle, and where the machine has driven to. */
+  update(view: { x0: number; x1: number; y0: number; y1: number }, driven: { x: number; y: number }, gain: number): void {
     this.points.visible = gain > 0.01;
     this.gain.value = gain;
     this.box.set(view.x0 - 3, view.y0 - 4, view.x1 - view.x0 + 6, view.y1 - view.y0 + 8);
-    this.off.set(driven, 0);
+    this.off.set(driven.x, driven.y);
   }
 
   dispose(): void {
