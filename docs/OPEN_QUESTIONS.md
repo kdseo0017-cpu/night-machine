@@ -68,7 +68,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 ### Claude's choices (built this way, not approved yet, all [Claude, for testing])
 
 - **B3-R1 One place at each machine.** The design gives the workbench two slots. It has one, like the smelter; a second bench does the same, and no window for slots is needed.
-- **B3-R2 No orders at the workbench.** Only the stock target of the product, as at the smelter and the stove (addendum 10). Turrets and mortars are still built directly from their material and are not made as pieces for the store.
+- **B3-R2 No orders at the workbench.** Only the stock target of the product, as at the smelter and the stove (addendum 10). Turrets and mortars are made here too since addendum 30 (B3-R18 and after).
 - **B3-R3 Starting targets.** 6 components (one mortar), 100 refined fuel. The number goes up to 999, for components by 1 and 5, for steel and refined fuel by 10 and 50; the steps stand with the product in the config.
 - **B3-R4 Steel of the plans.** The workbench takes only steel that no plan still lacks, and says "plans need the steel first" when nothing else is left. What lies in its tray goes to the plans too; a piece that is begun waits there, and its work is not lost. The one exception: when a plan waits for components, the steel for just these is the workbench's.
 - **B3-R5 Which fuel first.** Otters carry shale first and refined fuel when there is no whole load of shale left; one trip brings one kind. In the store shale burns first. So the better fuel is what remains for the end.
@@ -78,12 +78,24 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R9 The research room** (a quarter faster) is not built.
 - **B3-R10 Which machine first.** Between machines that make different goods an otter takes the one whose stock is furthest below its target, then the nearest. What a plan waits for comes before both. "No limit" counts as the target the product had at first. Without this a smelter with ore beside it keeps everybody from the workbench for good.
 - **B3-R15 A piece begun counts as made** for the stock target, also in a machine that is switched off, as at the smelter before. For a plan it does not: another bench makes the piece. When the first is switched on again it finishes its own, so there can be one more than the target.
-- **B3-R16 Plans before targets.** What a plan waits for is made whatever the target is, 0 included; the machine then rests again. This holds for every product. It looks one step back only: with the target of steel at 0 and none aboard, the smelter makes the steel a plan itself lacks, but not the steel for the plan's components, and the workbench says that steel is missing.
+- **B3-R16 Plans before targets.** What a plan waits for is made whatever the target is, 0 included; the machine then rests again. This holds for every product. It looks back as far as the recipes go: with the target of steel at 0 the smelter also makes the steel for a planned turret and for a mortar's components. *(Until addendum 30 it looked one step back only.)*
 - **B3-R17 "All who may do this are at other work"** is said of the research bench when at least one otter who may research is on duty and every one of those on duty has something else to do. While one of them eats or strolls, and at night, it says that no otter is at it.
 - **B3-R11 Who researches at the start.** The otter whose first mark is crafting also has a normal mark in research; the two others only help out there.
 - **B3-R12 Refined fuel on the screen.** It appears in the bar when the refinery is researched, not before. On narrow windows the bar stands closer together, because it has two more kinds of goods.
 - **B3-R13 The last day before the dark** (the second start) has its mortar, so the mortar counts as researched there.
 - **B3-R14 A freezer rack taken down gives no component back**, because half of one is rounded down (design, 15.6).
+
+### Turrets from the workbench, and the new start (addendum 30; built this way, not approved yet, all [Claude, for testing])
+
+- **B3-R18 The plan is the order.** Marking a place on a wall makes the bench owe one finished turret. The bench chooses its next piece itself: what plans wait for first, then the first of turret, mortar and component that is below its target. The buttons for choosing the product are gone from its window; it shows what it makes now.
+- **B3-R19 Numbers.** 60 s at the bench for a basic turret (2 hours of the game at skill 1.0) and 120 s for a mortar, both from the design. A finished turret or mortar has volume 25: one trip of an otter, one floor tile, a quarter of a rack tile. The design had 20 and 46. The bench holds up to 80 steel and 6 components, which is one mortar.
+- **B3-R20 What a plan says.** "Needs a workbench" when none stands, "waits for the workbench" when one does; when raw goods are missing it names them, as before.
+- **B3-R21 A plan called off.** A turret that is not begun is no longer made. One that is begun is finished and goes to the store, and the next plan takes it first.
+- **B3-R22 Wrecks.** Repairing one costs a quarter of its material in steel and components, as before, not a finished turret. A wreck cleared away gives a quarter of its material back. The order says that auto rebuild of a lost turret waits for a new piece; there is no such case yet, because a turret that falls always leaves a wreck, and a wreck is raised with material.
+- **B3-R23 Stock of finished turrets.** Targets from 0 to 99, in steps of 1 and 5. That of the mortar appears after its research. Finished ones have no number in the top bar; the cards in the building drawer count them.
+- **B3-R24 Places at the start.** The combat rack stands along the wall opposite the door, between two of the steps. The turret stands on the corner of that same wall that is away from the cut. The bots tried four places for it, see below.
+- **B3-R25 The second start** ("one day before the dark") is as it was, with its turrets and its mortar.
+- **B3-R26 The line of the first steps about turrets** now says to build a workbench and mark places for turrets, because the old words were no longer true. The list is as long as before.
 
 ### In the design, not in stage 1
 
@@ -576,7 +588,7 @@ Shapes and signs:
 - **LK-R57 The workbench's top** is a matt plate, darker than in the first pictures: under the lamps of a room it was the brightest thing there. At work only the magnifier gives light, and at the research bench only the screens; what the refinery stirs gives none.
 - **LK-R58 Work at a device**: an otter works on the part at the workbench, looks and writes at the research bench. Only the smelter sheds chips as a piece is done, and a device that makes more than twelve pieces an hour is not heard for each of them.
 - **LK-R59 The research panel** shows the same pictures as the build buttons. What is locked stands dim, with a drawn lock that is not.
-- **LK-R60 A turret or mortar as goods** is the settled gun itself at two thirds of its size, its lamp dark: on the workbench it is put together in three steps (ring or box, body, gun) while the magnifier swings aside; an otter carries it before its chest. *(Prepared for the rules of 2026-12-24, addendum 30.)*
+- **LK-R60 A turret or mortar as goods** is the settled gun itself at two thirds of its size, its lamp dark: on the workbench it is put together in three steps (ring or box, body, gun) while the magnifier swings aside; an otter carries it before its chest.
 
 Speed:
 

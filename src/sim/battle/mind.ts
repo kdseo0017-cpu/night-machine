@@ -52,7 +52,7 @@ function isProtected(g: Board, o: Otter): boolean {
   const def = device && objectDef(g.cfg, device).device;
   const recipes = def?.dishes ? def.recipes : null;
   if (!device || !recipes) return false;
-  return device.progress > 0 || Object.values(recipes).some((r) => amountOf(device.holds, r.item) > 0);
+  return device.progress > 0 || Object.values(recipes).some((r) => Object.keys(r.takes).some((item) => amountOf(device.holds, item) > 0));
 }
 
 /** Leaves whatever it was after, for something that comes before it. What it carries falls at its feet, but not outside. */

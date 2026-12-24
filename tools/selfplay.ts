@@ -134,6 +134,9 @@ interface Game {
   /** Dark eras it lived through, and whether it was there after the first raid. */
   eras: number;
   raided: boolean;
+  /** Turrets of any kind that stood at each alarm, and hours from the start until the first one was made; 0 = never. */
+  armed: number[];
+  firstGun: number;
   /** What the checks of every run found. */
   faults: string[];
   seconds: number;
@@ -242,6 +245,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const darks: Game['darks'] = [];
   const outside = { stops: [] as number[], fuelAtDark: [] as number[], tanks: [] as Game['tanks'], shaleAfter: [] as number[], alarmsOut: 0, lateIn: 0, struckOut: 0, downOut: 0 };
   let stops = 1;
+  const armed: number[] = [];
+  let firstGun = 0;
   const isOut = (id: number): boolean => {
     const g = readBattle(sim, world);
     const o = b.otters.find((x) => x.id === id);
@@ -264,7 +269,9 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
         outside.tanks.push({ share: mean(levels), count: levels.length });
         stops = 0;
       } else if (e.type === 'travel.changed' && e.phase === 'anchored' && !b.era.dark) stops++;
-      else if (e.type === 'raid.alarm') outside.alarmsOut += b.otters.some((o) => isOut(o.id)) ? 1 : 0;
+      else if (e.type === 'device.made' && firstGun === 0 && config.battle.items[e.item]?.piece) firstGun = world.clock.colonyTick / hourTicks(config);
+      if (e.type === 'raid.alarm') armed.push(Object.values(world.state.map.mount).filter((m) => !m.wrecked).length);
+      if (e.type === 'raid.alarm') outside.alarmsOut += b.otters.some((o) => isOut(o.id)) ? 1 : 0;
       else if (e.type === 'raid.contact') outside.lateIn += b.otters.filter((o) => isOut(o.id)).length;
       else if (e.type === 'otter.struck' && isOut(e.otter)) outside.struckOut++;
       if (e.type === 'otter.down' && isOut(e.otter)) outside.downOut++;
@@ -322,6 +329,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     refined: b.made.chemfuel ?? 0,
     eras: b.era.survived,
     raided: b.records.length > 1 || (b.records.length === 1 && b.raid === null && !world.over),
+    armed,
+    firstGun,
     faults: [...faults],
     seconds: (performance.now() - from) / 1000,
   };
@@ -421,6 +430,16 @@ function report(bot: BotName, games: Game[]): void {
   const all = games.flatMap((g) => g.records);
   const each = (of: (r: RaidRecord) => number): string => mean(all.map(of)).toFixed(2);
   console.log(`  lost a raid        walls ${each((r) => r.wallsWrecked)}, turrets ${each((r) => r.turretsWrecked)}, otters down ${each((r) => r.downed.length)} (${all.length} raids, ${(all.length / games.length).toFixed(1)} a game)`);
+  const guns = games.filter((g) => g.firstGun > 0).map((g) => g.firstGun);
+  if (guns.length > 0) console.log(`  first turret made  in ${guns.length} of ${games.length} games, after ${mean(guns).toFixed(1)} hours (${Math.min(...guns).toFixed(1)}-${Math.max(...guns).toFixed(1)})`);
+  for (const n of [0, 1, 2, 3]) {
+    const met = games.filter((g) => g.records[n]);
+    if (met.length === 0) continue;
+    // A raid that the last record of a lost game tells of was the one that ended it.
+    const held = met.filter((g) => g.records.length > n + 1 || !g.reason || g.records[n]?.clearTick !== -1);
+    const rs = met.map((g) => g.records[n] as RaidRecord);
+    console.log(`  raid ${n + 1}`.padEnd(21) + `held in ${held.length} of ${met.length} games, on day ${mean(rs.map((r) => r.day)).toFixed(1)}; ${spread(rs.map((r) => r.count))} monsters against ${mean(met.map((g) => g.armed[n] ?? 0)).toFixed(1)} turrets; walls ${mean(rs.map((r) => r.wallsWrecked)).toFixed(1)}, turrets ${mean(rs.map((r) => r.turretsWrecked)).toFixed(1)}, otters down ${mean(rs.map((r) => r.downed.length)).toFixed(1)}; no wall or turret lost in ${rs.filter((r) => r.wallsWrecked + r.turretsWrecked === 0).length}`);
+  }
   const days = [...new Set(games.flatMap((g) => g.records.map((r) => r.day)))].sort((a, b) => a - b);
   for (const day of days) {
     const rs = games.flatMap((g) => g.records.filter((r) => r.day === day));

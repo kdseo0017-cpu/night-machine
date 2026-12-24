@@ -24,12 +24,16 @@ export interface ItemDef {
    * tanks and never in racks [director 2026-12-24].
    */
   fuel: number;
+  /**
+   * A finished part that bears the id of the building it becomes: a plan takes one, it needs the same research, and it
+   * comes back whole when the building is taken down. A wreck is worth only what the part was made of.
+   */
+  piece: boolean;
 }
 
 /** What one piece of a product takes, and how many seconds of work it is. */
 export interface RecipeDef {
-  item: string;
-  per: number;
+  takes: Goods;
   seconds: number;
 }
 
@@ -43,8 +47,10 @@ export interface DeviceDef {
   heavy: boolean;
   /** Power drawn while it works. */
   draw: number;
-  /** What it can make; the player chooses when there is more than one. The first is the start setting. */
+  /** What it can make. The first is the start setting. */
   makes: string[];
+  /** With more than one product: it takes one that is wanted by itself, what plans wait for first, in the order of `makes`. Otherwise the player chooses. */
+  picks: boolean;
   /**
    * What it makes is a dish: the otter at it sets out to make one that is wanted, the first of `makes` before the next,
    * lays it down at its feet and chooses again. Everything else goes into the tray, one piece after the other.
@@ -64,6 +70,8 @@ export interface DeviceDef {
   keepsHalf: boolean;
   /** What it uses up: `per` pieces of `item` for each piece made; it holds up to `room` pieces. Null = nothing. */
   takes: { item: string; per: number; room: number } | null;
+  /** Further kinds that its recipes take, and how many pieces of each it holds. */
+  parts: Goods;
   /** Room for what it has made; it stops when the next piece does not fit. */
   outVolume: number;
   /** How many times as fast it works while the machine stands on a field of shale; 1 = the ground makes no difference. */
@@ -416,6 +424,12 @@ const FURNITURE = {
 /** The side of module 1 that was torn open. */
 const CUT = Array.from({ length: 9 }, (_, y) => ({ x: 0, y }));
 
+/** What every machine has from the start: the heart, built in at the centre [director], and the rig on the hull. */
+const HULL: StartDef['objects'] = [
+  { def: 'heart', x: 3, y: 3, turned: false },
+  { def: 'rig', x: 8, y: 6, turned: false },
+];
+
 /**
  * From the beginning [director 2026-12-23]: two modules torn off a big base. The core has its walls on three sides; the
  * cut, toward the bare cargo deck behind it, is open. Which sides, the door, the wrecks, the goods and the places are for
@@ -432,11 +446,15 @@ export const beginning: StartDef = {
     { def: 'door', x: 4, y: 8 },
     { def: 'door', ...CUT[4]! },
   ],
-  turrets: [],
-  // The heart is built in at the centre [director].
+  // The basic guns, a step at every corner and one turret [director 2026-12-24]; where the rack and the turret stand [Claude, for testing].
+  turrets: [{ def: 'turret', x: 8, y: 0 }],
   objects: [
-    { def: 'heart', x: 3, y: 3, turned: false },
-    { def: 'rig', x: 8, y: 6, turned: false },
+    ...HULL,
+    { def: 'gearRack', x: 2, y: 1, turned: false },
+    { def: 'firingStep', x: 1, y: 1, turned: false },
+    { def: 'firingStep', x: 7, y: 1, turned: false },
+    { def: 'firingStep', x: 1, y: 7, turned: false },
+    { def: 'firingStep', x: 7, y: 7, turned: false },
   ],
   otters: [
     { name: 'otter.name.0', x: 2, y: 2 },
@@ -480,7 +498,7 @@ export const lastDay: StartDef = {
     { def: 'mortar', x: 2, y: 0 },
   ],
   objects: [
-    ...beginning.objects,
+    ...HULL,
     { def: 'firingStep', x: 0, y: 1, turned: false },
     { def: 'firingStep', x: 7, y: 3, turned: false },
     { def: 'firingStep', x: 0, y: 7, turned: false },
@@ -538,16 +556,19 @@ export const battleNumbers: BattleConfig = {
   },
   // Volumes [approved, for testing].
   items: {
-    shale: { volume: 1, fuel: 1 },
-    chemfuel: { volume: 1, fuel: 3 }, // [director]
-    ore: { volume: 2, fuel: 0 },
-    stone: { volume: 1, fuel: 0 },
-    steel: { volume: 1, fuel: 0 },
-    component: { volume: 1, fuel: 0 },
-    fineMeal: { volume: 10, fuel: 0 },
-    simpleMeal: { volume: 10, fuel: 0 },
-    preservedMeal: { volume: 5, fuel: 0 },
-    mushroom: { volume: 4, fuel: 0 },
+    shale: { volume: 1, fuel: 1, piece: false },
+    chemfuel: { volume: 1, fuel: 3, piece: false }, // [director]
+    ore: { volume: 2, fuel: 0, piece: false },
+    stone: { volume: 1, fuel: 0, piece: false },
+    steel: { volume: 1, fuel: 0, piece: false },
+    component: { volume: 1, fuel: 0, piece: false },
+    // One fills a tile of floor, four a rack [Claude, for testing].
+    turret: { volume: 25, fuel: 0, piece: true },
+    mortar: { volume: 25, fuel: 0, piece: true },
+    fineMeal: { volume: 10, fuel: 0, piece: false },
+    simpleMeal: { volume: 10, fuel: 0, piece: false },
+    preservedMeal: { volume: 5, fuel: 0, piece: false },
+    mushroom: { volume: 4, fuel: 0, piece: false },
   },
   goods: {
     floorVolume: 25, // [approved, for testing]
@@ -562,8 +583,9 @@ export const battleNumbers: BattleConfig = {
     // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].
     wall: { hp: 500, cost: { stone: 15 }, buildSeconds: 10, needs: '' }, // price [director 2026-12-24, for testing]; hp [test] (lab REF4: 300)
     door: { hp: 500, cost: { stone: 15, steel: 5 }, buildSeconds: 10, needs: '' }, // as strong as a wall [director]; price [director 2026-12-24, for testing]
-    turret: { hp: 0, cost: { steel: 40 }, buildSeconds: 4, needs: '' }, // price [director 2026-12-24, for testing]
-    mortar: { hp: 0, cost: { steel: 80, component: 6 }, buildSeconds: 6, needs: 'mortar' }, // price [director 2026-12-24, for testing]
+    // Made at a workbench and only mounted here [director 2026-12-24]; what they are made of stands there.
+    turret: { hp: 0, cost: { turret: 1 }, buildSeconds: 4, needs: '' },
+    mortar: { hp: 0, cost: { mortar: 1 }, buildSeconds: 6, needs: 'mortar' },
   },
   weapons: {
     // Lab BASIC3 [test].
@@ -601,12 +623,14 @@ export const battleNumbers: BattleConfig = {
         keepsHalf: true,
         draw: 50, // [director, for testing]
         makes: ['fineMeal', 'simpleMeal'], // looked at in this order
+        picks: true,
         dishes: true,
         researches: false,
         perHour: 0,
         pace: {},
-        recipes: { fineMeal: { item: 'mushroom', per: 2, seconds: 18 }, simpleMeal: { item: 'mushroom', per: 1, seconds: 12 } }, // [director]
+        recipes: { fineMeal: { takes: { mushroom: 2 }, seconds: 18 }, simpleMeal: { takes: { mushroom: 1 }, seconds: 12 } }, // [director]
         takes: { item: 'mushroom', per: 1, room: 18 }, // as much as an otter carries: for several dishes in one go [director 2026-12-24]
+        parts: {},
         outVolume: 0, // the dish falls at the cook's feet
         fieldPace: 1,
       },
@@ -623,7 +647,7 @@ export const battleNumbers: BattleConfig = {
       movable: false,
       needed: true,
       onHull: true,
-      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], dishes: false, researches: false, perHour: 2 /* [ops, for testing] */, pace: {}, takes: null, outVolume: 75, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
+      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], picks: false, dishes: false, researches: false, perHour: 2 /* [ops, for testing] */, pace: {}, takes: null, parts: {}, outVolume: 75, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
     },
     smelter: {
       ...FURNITURE,
@@ -634,7 +658,7 @@ export const battleNumbers: BattleConfig = {
       buildSeconds: 6,
       needed: true,
       roomTag: 'smelter',
-      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], dishes: false, researches: false, perHour: 5 /* [trial, director] */, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, fieldPace: 1 },
+      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], picks: false, dishes: false, researches: false, perHour: 5 /* [trial, director] */, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, parts: {}, outVolume: 50, fieldPace: 1 },
     },
     // Prices, sizes, times and trays of the three [Claude, for testing], after docs/design/power-research-craft-skills.md, 6 to 8; draws [director].
     workbench: {
@@ -652,13 +676,20 @@ export const battleNumbers: BattleConfig = {
         column: 'crafting',
         keepsHalf: true,
         draw: 50,
-        makes: ['component'],
+        makes: ['turret', 'mortar', 'component'],
+        picks: true,
         dishes: false,
         researches: false,
         perHour: 0,
         pace: {},
-        recipes: { component: { item: 'steel', per: 3 /* [director] */, seconds: 30 } },
-        takes: { item: 'steel', per: 3, room: 24 },
+        // What turrets and mortars take [director 2026-12-24, for testing]; their times [design, for testing]: a turret is two hours at the bench.
+        recipes: {
+          turret: { takes: { steel: 40 }, seconds: 60 },
+          mortar: { takes: { steel: 80, component: 6 }, seconds: 120 },
+          component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
+        },
+        takes: { item: 'steel', per: 3, room: 80 },
+        parts: { component: 6 },
         outVolume: 25,
         fieldPace: 1,
       },
@@ -680,12 +711,14 @@ export const battleNumbers: BattleConfig = {
         keepsHalf: false,
         draw: 100,
         makes: ['chemfuel'],
+        picks: false,
         dishes: false,
         researches: false,
         perHour: 0,
         pace: {},
-        recipes: { chemfuel: { item: 'shale', per: 2 /* [director] */, seconds: 1.5 } },
+        recipes: { chemfuel: { takes: { shale: 2 /* [director] */ }, seconds: 1.5 } },
         takes: { item: 'shale', per: 2, room: 75 },
+        parts: {},
         outVolume: 50,
         fieldPace: 1,
       },
@@ -698,7 +731,7 @@ export const battleNumbers: BattleConfig = {
       cost: { stone: 20, steel: 10 },
       buildSeconds: 30,
       roomTag: 'researchBench',
-      device: { runs: 'always', crewed: true, heavy: false, column: 'research', keepsHalf: false, recipes: null, draw: 50, makes: [], dishes: false, researches: true, perHour: 0, pace: {}, takes: null, outVolume: 0, fieldPace: 1 },
+      device: { runs: 'always', crewed: true, heavy: false, column: 'research', keepsHalf: false, recipes: null, draw: 50, makes: [], picks: false, dishes: false, researches: true, perHour: 0, pace: {}, takes: null, parts: {}, outVolume: 0, fieldPace: 1 },
     },
   },
   // Amounts and paces [ops, for testing].

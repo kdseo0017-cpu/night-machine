@@ -260,7 +260,7 @@ describe('food', () => {
 
 describe('cooking', () => {
   const { recipes, takes } = B.objects.stove!.device!;
-  const plain = recipes!.simpleMeal!.per;
+  const plain = recipes!.simpleMeal!.takes.mushroom!;
   /** Mushrooms each trip brought to the stove. */
   const trips = (target: number, mushroom: number, most = Infinity): number[] => {
     const t = kitchen({ mushroom, preservedMeal: 15 });

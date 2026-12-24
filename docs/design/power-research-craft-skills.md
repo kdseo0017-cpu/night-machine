@@ -155,7 +155,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 ### Build 3
 
 **Orders**
-1. `[old]` Two slots, independent of each other, one otter each: at most two otters at one bench. *(Build 3, stage 1 [Claude, for testing]: one place, as at the smelter; a second bench is the second slot. There are no orders at all, only the stock target: rules 2 to 5 have nothing left to say.)*
+1. `[old]` Two slots, independent of each other, one otter each: at most two otters at one bench. *(Build 3, stage 1 [Claude, for testing]: one place, as at the smelter; a second bench is the second slot. There are no orders at all, only the stock target: rules 2 to 5 have nothing left to say. The bench picks its next piece itself: first what plans wait for, then the first of its products that is below its target: turret, mortar, component.)*
 2. `[old]` An order is one item and ~~a whole number 0–99. The number counts how often the item is made.~~ 0 or "nothing" clears the slot. ~~There is no "keep n in stock" and no endless order.~~ *(Replaced 2026-12-22, DECISIONS addendum 10: the whole base has one stock target per product, shared by every machine that makes it; work starts again at 80% of the target [for testing]; a "no limit" switch stands beside the number.)*
 3. `[old]` Refusals in this order: no such device → not a workbench → no such slot → no such item → number not allowed → not researched. Clearing never asks for research.
 4. `[old]` An order stands until it is done or changed. When the last piece is finished, the number is 0 and the item stays chosen, so the player only sets a new number.
@@ -182,8 +182,8 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 | Item | Material | Work at speed 1.0 | Needs research | Volume |
 |---|---|---|---|---|
 | Component | 3 steel | 30 s `[old]` | – | 1 |
-| Basic turret *(not made in stage 1: still built directly from steel)* | 40 steel *(decided 2026-12-24)* | 60 s | – | 20 |
-| Mortar *(not made in stage 1: built directly from its material)* | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 46 |
+| Basic turret *(made here since 2026-12-24, addendum 30)* | 40 steel *(decided 2026-12-24)* | 60 s | – | 25 *([Claude, for testing]; 20 before)* |
+| Mortar *(made here since 2026-12-24, addendum 30)* | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 25 *([Claude, for testing]; 46 before)* |
 | Launcher charge | 5 chemfuel | 30 s | Shockwave launcher | 1 |
 
 `[gap]` The launcher itself is not made: from the end of its research on it belongs to every set of combat gear. Charges are hauled to the combat rack; how many wait there is in raids and screen 3.4.10.
@@ -191,7 +191,9 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 13. `[tuned]` Component crafting needs no research.
     *Changed from the old game: it cost 8 hours of research there. The director's list of six projects does not contain it, and components are needed for the second generator tier.*
 14. `[gap]` A turret is an item that lies on racks and floor like other goods (volumes and the floor: work document 15.4); one trip carries it, a rack tile holds five basic turrets or two mortars. Taking it off a wall gives the same item back.
+    *(Built 2026-12-24 [Claude, for testing]: both have volume 25, which is one trip of an otter and one floor tile; a rack tile holds four.)*
 15. `[gap]` Building a turret directly from steel, as in builds 1 and 2, ends with build 3. A turret placed on a wall without one in store stays a blueprint and says "no basic turret in store", with a button that adds one to a workbench order. Fixing it to the wall takes as long as in build 1.
+    *(Built 2026-12-24, addendum 30: the plan is the order. The workbench makes what plans wait for before anything for stock, with no order and no button. Without a bench the plan says "needs a workbench", with one "waits for the workbench". Stock targets for finished turrets start at 0 [Claude, for testing].)*
 16. `[tuned]` Price of a workbench: 20 stone and 10 steel, 30 s, 2 × 1 tiles, no component, no research *[for testing]*. It must never cost a component, since it is what makes them.
     *Changed from the old game: wood and stone; there is no wood here, and stone comes in only while the machine runs.*
 

@@ -73,6 +73,8 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   ore: { face: '#ff8f38', light: '#ffd3a0', dark: '#6d483a' },
   stone: { face: '#939495', light: '#cfd0cf', dark: '#5a5c5f' },
   steel: { face: '#a3b4c1', light: '#e8f0f6', dark: '#5b6b79' },
+  turret: { face: '#a3aeb8', light: '#c9d3dc', dark: '#4b545d' },
+  mortar: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   mushroom: { face: '#df6a4f', light: '#fbe9d0', dark: '#7d3022' },
   fineMeal: { face: '#ffb84a', light: '#ffe7a8', dark: '#8a5414' },
   simpleMeal: { face: '#d8c48a', light: '#f6ebc6', dark: '#7a683a' },
@@ -140,6 +142,24 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       [light, 'M2 1h7v4H7V3H4v2H2zM2 5h9l1 1H2z'],
       ['#8793a0', 'M4 8.5L5.5 7 8.5 10l3-3L13 8.5 10 11.5l3 3L11.5 16l-3-3-3 3L4 14.5l3-3z'],
       [face, 'M11 5l2-3 4 3-2 3z'],
+    ),
+  // The guns as goods: the iron dome on its ring with the thick barrel, the steel box with the tube that leans out of it.
+  turret: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M1 13h1C2 8 4 5 7.5 5h1L15.5 2 17.5 6.5 13 8.5c.7 1.3 1 2.8 1 4.5h1v4H1z'],
+      [face, 'M3 12.5C3 8.5 5 6 8 6c3 0 5 2.5 5 6.5z'],
+      [light, 'M8.5 8L14.8 5.2l1 2.3L9.5 10.3z'],
+      ['#efe6cf', 'M14 4l2-.9 1.6 3.7-2 .9z'],
+      ['#6b7681', 'M2 14h12v2H2z'],
+    ),
+  mortar: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M1 9h4L4 2l8-1.5L13.5 9H17v8.5H1z'],
+      [face, 'M6 9L5.3 5l6-1 .9 5z'],
+      [light, 'M4 2.2l8-1.5.6 3.3-8 1.5z'],
+      ['#15181c', 'M6 2.7l4.2-.8.2 1.2-4.2.8z'],
+      ['#7e8a95', 'M2 10h14v3H2z'],
+      ['#59636d', 'M2 14h14v2.5H2z'],
     ),
   mushroom: ({ face, light, dark }) => pixels(`<path d="M7 9h4l1 7-1 1H7l-1-1z" fill="${light}"/><path d="M1 9c0-4.5 3.5-7.5 8-7.5S17 4.5 17 9l-1 1H2z" fill="${face}"/><path d="M1 9h16l-1 1H2z" fill="${dark}"/><path d="M5 5h2v2H5zM11 6h2v2h-2zM9 3h1v1H9z" fill="${light}"/>`),
   fineMeal: ({ face, light, dark }) => pixels(`<circle cx="9" cy="4" r="2" fill="${face}"/><path d="M3 12a6 6.5 0 0 1 12 0z" fill="${face}"/><path d="M5 10.5C5.3 9 6 8 7.5 7.5" stroke="${light}" fill="none"/><path d="M3 11h12v1H3z" fill="${dark}"/><path d="M1 13h16v2H1z" fill="${light}"/>`),

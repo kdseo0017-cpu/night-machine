@@ -215,7 +215,7 @@ const battleSeeds = Math.max(2, Math.ceil(seeds * 0.75));
 const battleTicks = Math.round((ticks * 5) / 3);
 const accepted = new Set<string>();
 /** What the runs went through. */
-const seen = { found: false, refined: false, parts: false, mixed: false, shortage: false, chase: false, grace: false, dark: false, light: false, down: false, up: false };
+const seen = { found: false, refined: false, parts: false, pieces: false, mixed: false, shortage: false, chase: false, grace: false, dark: false, light: false, down: false, up: false };
 
 function battleTo(battle: Sim, world: World, seed: number, until: number): World {
   const watch = new StuckWatch(battle.config);
@@ -232,6 +232,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       else if (e.type === 'research.done') seen.found = true;
       else if (e.type === 'device.made' && e.item === 'chemfuel') seen.refined = true;
       else if (e.type === 'device.made' && e.item === 'component') seen.parts = true;
+      else if (e.type === 'device.made' && battle.config.battle.items[e.item]?.piece) seen.pieces = true;
       else if (e.type === 'era.dark') seen.dark = true;
       else if (e.type === 'era.grace') seen.grace = true;
       else if (e.type === 'era.light') seen.light = true;
@@ -385,7 +386,7 @@ function rescued(seed: number): boolean {
 for (let i = 0; i < 2; i++) if (!rescued(5000 + i * 7919)) failures++;
 
 /**
- * From a workbench and a research bench to a machine that drives on refined fuel: what the runs above are too rough and
+ * From a workbench and a research bench to a turret and a mortar on the wall and a machine that drives on refined fuel: what the runs above are too rough and
  * too short for. Between the few orders that lead there it gets the random ones that belong to it. The game is saved and
  * loaded every second, and compared with one that is not.
  */
@@ -410,7 +411,7 @@ function growth(seed: number): boolean {
     return false;
   };
   const mine = new Set<GameCommand['type']>(['research.choose', 'research.line', 'target.set', 'device.power', 'otter.mark', 'otter.do', 'object.move']);
-  const went = { found: false, refined: false, parts: false, mixed: false };
+  const went = { found: false, refined: false, parts: false, pieces: false, mixed: false };
   const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
@@ -422,6 +423,8 @@ function growth(seed: number): boolean {
       for (const o of b.otters) commands.push({ type: 'otter.mark', otter: o.id, column: 'crafting', mark: 'normal' }, { type: 'otter.mark', otter: o.id, column: 'research', mark: 'normal' }, { type: 'otter.mark', otter: o.id, column: 'construction', mark: 'first' });
       if (!b.research.done.includes('refinery')) commands.push({ type: 'research.choose', project: 'refinery' });
       else if (![...b.objects, ...b.jobs].some((o) => o.def === 'refinery')) commands.push({ type: 'debug.goods', item: 'steel', amount: 60 }, ...[at(-2, 5), at(-8, 2), at(6, 3)].map((tile): GameCommand => ({ type: 'build.place', def: 'refinery', tile, turned: false })));
+      // A turret and a mortar, from the plan to the wall; what they are made of falls from the sky.
+      for (const [def, x] of [['turret', 5], ['mortar', 6]] as const) if (!world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
       commands.push({ type: 'target.set', item: 'chemfuel', amount: 60, noLimit: false }, { type: 'target.set', item: 'component', amount: 6, noLimit: false });
       if (went.refined && b.travel.phase === 'anchored') commands.push({ type: 'travel.steer', dx: 1, dy: 0 });
     }
@@ -432,6 +435,7 @@ function growth(seed: number): boolean {
     if (events.some((e) => e.type === 'research.done')) went.found = true;
     if (events.some((e) => e.type === 'device.made' && e.item === 'component')) went.parts = true;
     if (events.some((e) => e.type === 'device.made' && e.item === 'chemfuel')) went.refined = true;
+    went.pieces ||= [5, 6].every((x) => world.state.map.mount[String(at(x, 0))]);
     if (b.fuel.rest > 0) went.mixed = true;
     const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
@@ -444,7 +448,7 @@ function growth(seed: number): boolean {
       continue;
     }
     Object.assign(seen, went);
-    console.log(`ok   growth, seed ${seed}: drives on refined fuel after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+    console.log(`ok   growth, seed ${seed}: turret and mortar mounted, drives on refined fuel after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
     return true;
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);

@@ -2,13 +2,13 @@
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, dutyOf, workHour } from '../sim/battle/calendar';
 import { landAt, objectDef } from '../sim/battle/derive';
-import { deviceStatus, fuelRate, hasFuel, heldFuel, homePower, inputOf, paceHere, readFuel, tanksOf, trayVolume } from '../sim/battle/devices';
+import { deviceStatus, fuelRate, hasFuel, heldFuel, homePower, inputsOf, lackOf, nextPiece, paceHere, readFuel, tanksOf, trayVolume } from '../sim/battle/devices';
 import { isCalled, recovery } from '../sim/battle/care';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
-import { atHand, kindsIn, lacking, missing, rackAt, rackGroup, rackLack, room, volumeOf } from '../sim/battle/goods';
+import { atHand, kindsIn, missing, rackAt, rackGroup, rackLack, room, volumeOf } from '../sim/battle/goods';
 import { commandable } from '../sim/battle/commands';
 import { errandProblem } from '../sim/battle/errands';
-import { builders, demolishGives, jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
+import { builders, demolishGives, jobWaits, needsRepair, openRepairs, shortGoods } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
 import { leftIn, patchOf } from '../sim/battle/outside';
 import { isThere } from '../sim/battle/pastime';
@@ -131,14 +131,14 @@ function planText(session: Session, board: Board, j: Job, tile: number, button =
   const { clock } = session.world;
   const wait = jobWaits(board, j, clock);
   const hour = workHour(board.config, calendarTick(board.b, clock), builders(board));
-  const names = lacking(board, j).map((item) => t(`item.${item}`)).join(', ');
+  const names = shortGoods(board, j).map((item) => t(`item.${item}`)).join(', ');
   const toCome = kindsIn(board.cfg, j.cost)
     .filter((item) => missing(j, item) > 0)
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
     .join(', ');
   const parts = [t(jobTiles(board, j).includes(tile) ? `plan.${j.kind}` : 'plan.away')];
   // When work starts is no fault, only something to know.
-  if (wait) parts.push(`<span class="${wait === 'hours' ? 'dim' : 'bad'}">${escape(t(wait === 'hours' && hour < 0 ? 'wait.cure' : `wait.${wait}`, { goods: names, h: hour }))}</span>${wait === 'nobody' && button ? toTable() : ''}`);
+  if (wait) parts.push(`<span class="${wait === 'hours' || wait === 'bench' ? 'dim' : 'bad'}">${escape(t(wait === 'hours' && hour < 0 ? 'wait.cure' : `wait.${wait}`, { goods: names, h: hour }))}</span>${wait === 'nobody' && button ? toTable() : ''}`);
   if (toCome) parts.push(escape(t('plan.goods', { goods: toCome })));
   return parts.map((p) => `<div>${p}</div>`).join('');
 }
@@ -162,11 +162,11 @@ function deviceLine(board: Board, o: DeckObject, button = false): string {
   const status = deviceStatus(board, o);
   const { cfg } = board;
   const { device } = objectDef(cfg, o);
-  const makes = o.makes || (device?.makes[0] ?? '');
-  const input = device && inputOf(device, makes);
-  const values = { item: input || makes ? t(`item.${input?.item ?? makes}`) : '', n: board.b.targets[makes]?.amount ?? 0 };
+  const makes = (device && !device.researches && nextPiece(board, o).for) || o.makes || (device?.makes[0] ?? '');
+  const input = (makes && lackOf(board, o, makes)) || (device && inputsOf(device, makes)[0]?.item) || makes;
+  const values = { item: input ? t(`item.${input}`) : '', n: board.b.targets[makes]?.amount ?? 0 };
   const kind = status === 'working' ? 'fine' : ['enough', 'plansFirst', 'noProject'].includes(status) ? 'dim' : 'bad';
-  const text = status === 'noRoom' ? noRoomText(board, makes) : status === 'noProject' ? restText(board, o) : t(`device.${status}`, values);
+  const text = status === 'noRoom' ? noRoomText(board, makes) : status === 'noProject' ? restText(board, o) : status === 'working' && device?.picks && !device.dishes ? t('device.making', { item: t(`item.${makes}`) }) : t(status === 'enough' && device?.picks && !device.dishes ? 'device.nothing' : `device.${status}`, values);
   const table = button && (status === 'nobody' || (status === 'noRoom' && !cfg.items[makes]?.fuel && !rackLack(board, makes) && nobodyMay(board, 'hauling')));
   // One line of state, but that nobody may do the work is told as well: goods alone would not get it going.
   const also = device && device.column !== '' && !['nobody', 'working', 'leverDown', 'off'].includes(status) && nobodyMay(board, device.column);
@@ -314,17 +314,17 @@ function thingHtml(session: Session, board: Board, tile: number): string {
     // Machines and racks have much to set, so what it is for stands under the mouse on its name.
     const parts = device || def.rackVolume > 0 ? [`<b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>`] : [title(o.def), `<p>${escape(t(`about.${o.def}`, values))}</p>`];
     // With several targets below, what lies in it goes beside the name: the window is as high as it can be.
-    const held = device?.takes && device.dishes ? `<span class="held">${escape(t('device.input', { item: t(`item.${device.takes.item}`) }))}<b>${o.holds[device.takes.item] ?? 0} / ${device.takes.room}</b></span>` : '';
+    const held = device?.takes && device.picks ? `<span class="held">${escape(t('device.input', { item: t(`item.${device.takes.item}`) }))}<b>${o.holds[device.takes.item] ?? 0} / ${device.takes.room}</b></span>` : '';
     if (held) parts[0] = `<div class="state">${parts[0]}${held}</div>`;
     if (device) {
       const power = device.draw > 0 ? sender({ type: 'device.power', object: o.id, on: !o.on }, escape(t(o.on ? 'device.turnOff' : 'device.turnOn')), !o.on) : '';
       parts.push(`<div class="state">${deviceLine(board, o, true)}${power}</div>`);
-      if (device.makes.length > 1 && !device.dishes) {
+      if (device.makes.length > 1 && !device.picks) {
         parts.push(`<div class="label">${escape(t('device.makes'))}</div><div class="row">${device.makes.map((item) => sender({ type: 'device.make', object: o.id, item }, `${swatch(item)}${escape(t(`item.${item}`))}`, o.makes === item)).join('')}</div>`);
       }
-      if (device.takes && !device.dishes) parts.push(meter(t('device.input', { item: t(`item.${device.takes.item}`) }), o.holds[device.takes.item] ?? 0, device.takes.room, itemLook(device.takes.item).face));
+      if (device.takes && !device.picks) parts.push(meter(t('device.input', { item: t(`item.${device.takes.item}`) }), o.holds[device.takes.item] ?? 0, device.takes.room, itemLook(device.takes.item).face));
       if (device.researches) parts.push(researchHtml(board));
-      else if (!device.dishes) parts.push(meter(t('device.tray', { item: t(`item.${o.makes}`) }), trayVolume(cfg, device, o), device.outVolume, itemLook(o.makes).face));
+      else if (!device.picks) parts.push(meter(t('device.tray', { item: t(`item.${o.makes}`) }), trayVolume(cfg, device, o), device.outVolume, itemLook(o.makes).face));
       for (const item of device.makes) parts.push(targetHtml(board, item));
     }
     if (def.coolDraw > 0) {

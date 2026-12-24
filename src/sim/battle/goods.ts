@@ -3,7 +3,7 @@
  * (`Otter.haul`) is the reservation: `available` and `room` leave out what trips have been promised, so nothing is
  * promised twice.
  */
-import type { BattleConfig } from '../../config';
+import type { BattleConfig, DeviceDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
 import { FOUR, eachDeckTile, objectDef } from './derive';
@@ -121,7 +121,7 @@ export function goodsAt(g: Board, place: Place): Goods | undefined {
 }
 
 /** Pieces on their way to a place, or promised from it. */
-function promised(g: Board, place: Place, item: string, way: 'out' | 'in', except?: Haul): number {
+export function promised(g: Board, place: Place, item: string, way: 'out' | 'in', except?: Haul): number {
   let sum = 0;
   for (const o of g.b.otters) {
     const h = o.haul;
@@ -143,6 +143,30 @@ export function fuelWorth(cfg: BattleConfig, goods: Goods | undefined): number {
   return kindsIn(cfg, goods).reduce((sum, item) => sum + amountOf(goods, item) * (cfg.items[item]?.fuel ?? 0), 0);
 }
 
+/** What goes into one piece of a product after its recipe; nothing for what no recipe makes. */
+export function recipeOf(cfg: BattleConfig, item: string): Goods {
+  for (const def of Object.values(cfg.objects)) {
+    const recipe = def.device?.recipes?.[item];
+    if (recipe) return recipe.takes;
+  }
+  return {};
+}
+
+/** Goods with the finished parts among them counted as what they are made of. */
+export function materials(cfg: BattleConfig, goods: Goods): Goods {
+  const out: Goods = {};
+  for (const item of Object.keys(goods)) {
+    const made = cfg.items[item]?.piece ? recipeOf(cfg, item) : { [item]: 1 };
+    for (const x of Object.keys(made)) change(out, x, (made[x] ?? 0) * (goods[item] ?? 0));
+  }
+  return out;
+}
+
+/** Pieces of an item that a device holds to make something out of them. */
+export function trayRoom(device: DeviceDef | null | undefined, item: string): number {
+  return device?.takes?.item === item ? device.takes.room : (device?.parts[item] ?? 0);
+}
+
 /** A stove or a bench that is switched off: what lies in it may be taken out again, but for what a begun dish needs. */
 export function givesBack(g: Board, o: DeckObject): boolean {
   return !o.on && objectDef(g.cfg, o).device?.recipes != null;
@@ -155,14 +179,11 @@ export function givesBack(g: Board, o: DeckObject): boolean {
  */
 function kept(g: Board, o: DeckObject, item: string): number {
   const device = objectDef(g.cfg, o).device;
-  if (device?.takes?.item !== item) return 0;
-  if (device.recipes && !device.dishes) {
-    const per = device.recipes[o.makes]?.per ?? 0;
-    return g.b.otters.some((x) => x.device === o.id) ? per * Math.max(o.progress > 0 ? 1 : 0, awaited(g, o.makes)) : 0;
-  }
+  if (!device || trayRoom(device, item) === 0) return 0;
+  const per = device.recipes?.[o.makes]?.takes[item] ?? 0;
+  if (device.recipes && !device.dishes) return per > 0 && g.b.otters.some((x) => x.device === o.id) ? per * Math.max(o.progress > 0 ? 1 : 0, awaited(g, o.makes)) : 0;
   if (!givesBack(g, o)) return Infinity;
-  const recipe = o.progress > 0 ? device.recipes?.[o.makes] : undefined;
-  return recipe?.item === item ? recipe.per : 0;
+  return o.progress > 0 ? per : 0;
 }
 
 /** Pieces of an item that plans still lack and nobody is bringing. */
@@ -170,10 +191,32 @@ export function plansLack(g: Board, item: string): number {
   return g.b.jobs.reduce((sum, j) => sum + (jobTakes(g, j) ? room(g, { at: 'job', id: j.id }, item) : 0), 0);
 }
 
-/** Those of them that are not aboard either, so that they have to be made. */
+/** Pieces of an item that go into what plans wait for and what has to be made first: the steel of a turret, the components of a mortar. */
+export function plansTake(g: Board, item: string): number {
+  if (g.b.jobs.length === 0) return 0;
+  let sum = 0;
+  for (const def of Object.values(g.cfg.objects)) {
+    const recipes = def.device?.recipes;
+    if (recipes) for (const product of Object.keys(recipes)) sum += recipes[product]?.takes[item] ? awaited(g, product) * (recipes[product].takes[item] ?? 0) : 0;
+  }
+  return sum;
+}
+
+/**
+ * Pieces of an item that plans need, by themselves or for something that is made for them first, and that are not aboard,
+ * so that they have to be made. One that is begun is not aboard yet, and what it is made of still is.
+ */
 export function awaited(g: Board, item: string): number {
-  const lack = plansLack(g, item);
-  return lack === 0 ? 0 : Math.max(0, lack - atHand(g, item));
+  const need = plansLack(g, item) + plansTake(g, item);
+  if (need === 0) return 0;
+  // What machines hold for their work, or are being brought for it, lies free for nobody else, but it is there.
+  let held = 0;
+  for (const o of g.b.objects) {
+    if (trayRoom(objectDef(g.cfg, o).device, item) === 0) continue;
+    const place: Place = { at: 'object', id: o.id };
+    held += Math.max(0, inside(g, o, item) - available(g, place, item)) + promised(g, place, item, 'in');
+  }
+  return Math.max(0, need - atHand(g, item) - held);
 }
 
 /** What a device has in its tray for its next pieces: not what somebody is on the way to fetch out of it. */
@@ -240,7 +283,7 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.fuel ?? 0) : 0), 0);
     return worth > 0 ? Math.max(0, Math.floor((g.cfg.fuel.capacity - fuelWorth(g.cfg, o.holds) - onTheWay) / worth)) : 0;
   }
-  const most = def.device?.takes?.item === item && !objectBusy(g, o) ? def.device.takes.room : 0;
+  const most = objectBusy(g, o) ? 0 : trayRoom(def.device, item);
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 

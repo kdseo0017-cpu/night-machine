@@ -6,7 +6,7 @@ import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
 import { fuelNobody, fuelRate, full, hasFuel, heldFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
-import { total } from '../sim/battle/goods';
+import { materials, plansTake, total } from '../sim/battle/goods';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
@@ -359,7 +359,7 @@ export class Hud {
     fill(
       byId('goods'),
       Object.keys(config.battle.items)
-        .filter((item) => !config.battle.day.items[item])
+        .filter((item) => !config.battle.day.items[item] && !config.battle.items[item]?.piece)
         .map((item) => {
           const opens = config.battle.day.targets[item] ? ` data-product="${item}"` : '';
           return `<span class="good${opens ? ' opens' : ''}" data-ask="item.${item}"${opens}>${swatch(item)}<span class="label">${escape(t(`item.${item}`))}</span><b data-item="${item}"></b></span>`;
@@ -623,10 +623,13 @@ export class Hud {
 
   // ---- work between raids
 
-  /** The kinds of which there is less aboard than this, leaving out what other plans have a claim on. */
+  /** The kinds of which there is less aboard than this, leaving out what other plans have a claim on, themselves or through what is made for them. */
   private short(board: Board, cost: Goods): string[] {
-    const { b } = board;
-    return Object.keys(cost).filter((item) => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0) < (cost[item] ?? 0));
+    const { b, cfg } = board;
+    const left = (item: string): number => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0);
+    const toMake = Object.fromEntries(Object.entries(cost).filter(([item, n]) => !cfg.items[item]?.piece || left(item) < n));
+    const takes = materials(cfg, toMake);
+    return Object.keys(takes).filter((item) => left(item) - plansTake(board, item) < (takes[item] ?? 0));
   }
 
   private poor(board: Board, cost: Goods): boolean {
@@ -641,6 +644,7 @@ export class Hud {
     for (const [id, button] of this.workButtons) {
       show(button, !button.dataset.in || this.drawer === button.dataset.in);
       let cost: Goods = {};
+      let shown: Goods = {};
       let on = tool.kind === id;
       let usable = true;
       if (id === 'undo') {
@@ -650,6 +654,8 @@ export class Hud {
         on = b.rebuild;
       } else if (!(TOOLS as readonly string[]).includes(id)) {
         cost = id === 'module' ? modulePrice(board, tool.kind === 'module' ? this.controls.preview(board)?.tile : undefined) : priceOf(board, id);
+        // A turret shows what the workbench makes it of.
+        shown = materials(board.cfg, cost);
         on = (tool.kind === 'build' || tool.kind === 'crop') && tool.def === id;
         if (id === 'module') {
           on = tool.kind === 'module';
@@ -658,7 +664,7 @@ export class Hud {
       }
       const shut = lockText(board, id) !== '';
       const short = this.short(board, cost);
-      fill(button.querySelector('em') as HTMLElement, amounts(cost, shut ? [] : short));
+      fill(button.querySelector('em') as HTMLElement, amounts(shown, shut ? [] : short));
       flag(button, 'on', on);
       flag(button, 'shut', shut);
       flag(button, 'poor', !shut && short.length > 0);

@@ -67,8 +67,8 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
     const { gaps } = config.battle.start;
     return [
       { type: 'build.place', def: 'door', tile: at(3, 6), turned: false },
-      ...(gaps.length > 0 ? [at(1, 1), at(2, 1)].map((tile): GameCommand => ({ type: 'build.place', def: 'bed', tile, turned: false })) : []),
-      ...(gaps.length > 0 ? [{ type: 'build.place', def: 'gearRack', tile: at(3, 1), turned: false } as const] : []),
+      ...(gaps.length > 0 ? [at(7, 2), at(6, 2)].map((tile): GameCommand => ({ type: 'build.place', def: 'bed', tile, turned: false })) : []),
+      ...(gaps.length > 0 ? [{ type: 'build.place', def: 'workbench', tile: at(5, 7), turned: false } as const] : []),
       // The door between them is raised by itself; in some games a wall takes its place, and the only way to the bare deck is over the ground.
       ...(seed % 2 === 0 ? [...gaps, ...(seed % 4 === 0 ? config.battle.start.doors.filter((d) => d.x === gaps[0]?.x) : [])].map((p): GameCommand => ({ type: 'build.place', def: 'wall', tile: at(p.x, p.y), turned: false })) : []),
     ];

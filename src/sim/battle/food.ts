@@ -256,7 +256,7 @@ export function plainOnly(g: Board): boolean {
  * Pieces of a product that plans wait for and that no machine is about to finish. They are made whatever the target is. A
  * piece begun in a machine that is switched off, or about to be taken down, is not counted on.
  */
-function owed(g: Board, item: string): number {
+export function owed(g: Board, item: string): number {
   const lack = awaited(g, item);
   return lack === 0 ? 0 : Math.max(0, lack - g.b.objects.filter((o) => o.makes === item && o.on && underWay(g, o) && !objectBusy(g, o)).length);
 }

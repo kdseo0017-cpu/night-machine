@@ -234,7 +234,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 2. `[old]` Taking down takes half the building time. `[tuned]` At least 1 s; clearing a wreck takes as long as taking the thing down.
    *Changed from the old game: there rubble took a fixed 10 s, whatever it had been. Build 1 uses 1 s for everything: down and up again would take a wall 17 s, as long as repairing it from nothing (16.7 s), and could be used to make a badly damaged wall whole. With 8 s it takes 24.*
 3. `[old]` Withdrawing the order to take something down loses its progress.
-4. `[decided]` A turret is taken off before its wall is taken down.
+4. `[decided]` A turret is taken off before its wall is taken down. *(Since 2026-12-24, addendum 30: taking it off costs nothing and gives the finished turret back, which can be mounted elsewhere. A wreck cleared away gives a quarter of its material, as before.)*
 5. `[tuned]` Not to be taken down: the generator; the last combat rack; the last drill and the last smelter (power document); a wall or door whose loss would open the inside to the ground (section 10.6).
    *Changed from the old game: its locker and its switchboard could not be taken down at all, so that a base can never be left without arms. The rest is the same thought.*
 6. `[tuned]` **Moving.** All furniture and devices can be moved, for no goods and half the building time, at least 2 s *[for testing]*. The combat rack too, by order of the player only. The heart generator cannot.
@@ -351,7 +351,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 | Taking down 1 s, moving 2 s | half the building time (9.2, 9.6) |
 | No plan on rubble | clearing comes by itself (8.7) |
 | Walls on inner floor only, outer walls never down, no door where a wall stands | 10.6, 10.7, 10.10 |
-| Prices of build 1 | `[decided 2026-12-24, for testing]` basic turret 40 steel (20 before), mortar 98 (58 before; 80 and 6 components counted as 3 each), wall 15 stone (10 before), door 15 stone and 5 steel (15 stone before). What fell comes back for a quarter of that, as before. A door that lacks steel waits; a wall, which needs none, may be built in its place. From build 3 a mortar is 80 steel and 6 components, after research (power 6); a freezer rack is 10 steel and 1 component. *(In force since build 3, stage 1.)* |
+| Prices of build 1 | `[decided 2026-12-24, for testing]` basic turret 40 steel (20 before), mortar 98 (58 before; 80 and 6 components counted as 3 each), wall 15 stone (10 before), door 15 stone and 5 steel (15 stone before). What fell comes back for a quarter of that, as before. A door that lacks steel waits; a wall, which needs none, may be built in its place. From build 3 a mortar is 80 steel and 6 components, after research (power 6); a freezer rack is 10 steel and 1 component. *(In force since build 3, stage 1.)* Since addendum 30 the same material goes into the workbench, and the finished turret is mounted. |
 | What a run starts with | the list below |
 | Racks accept everything | freezer racks only what spoils (5.2) |
 | One save, written over at every dawn | see below |
@@ -359,7 +359,8 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 **What a run starts with in build 2** (one list; the other documents point here) `[decided 2026-12-23]`: two modules side by side, torn off a big base.
 - The core: the heart generator in the centre with 300 shale, one rig on the hull, outer walls on three sides with one door. The side toward the other module, the cut, is open; the walls at its two ends are wrecks.
 - The cargo deck: bare, without walls, with the goods in piles: 400 stone, 300 steel, 29 preserved meals `[for testing]`.
-- Nothing else. Beds (10 steel) and the combat rack with its gear (25) are built like everything else `[for testing]`.
+- *(Since 2026-12-24, addendum 30:)* in the core the combat rack with the basic guns, a firing step in each of its four inside corners, and one basic turret on the outer corner of the wall that is away from the cut, on the side opposite the door `[place: Claude, for testing]`.
+- Nothing else. Beds (10 steel) are built like everything else `[for testing]`. *(Until 2026-12-24 the combat rack, 25 steel, had to be built too.)*
 
 The player closes the cut (9 tiles) and uses the cargo deck as an open one, or wraps both modules (25 tiles and the two wrecks). Two modules burn 10 an hour, each further one 5 more. The first raid comes on the evening of day 2.
 
@@ -381,6 +382,7 @@ The player closes the cut (9 tiles) and uses the cargo deck as an open one, or w
 3. `[old]` The research bench is given up at any time (2.11); a workbench slot only below 50 %. When a project is done, everybody at a research bench is free. *(Build 3, stage 1: after a project the otter stays when another one is in line. A piece that is begun stays in the workbench or the refinery and is finished later.)*
 4. `[tuned]` **Pieces larger than a floor tile.** A turret or mortar in store has the volume of its material (20 and 46). A single piece larger than 25 may lie on an empty floor tile, alone.
    *Changed from the old game: its floor had no limit. Without this a mortar could be put down nowhere once the racks are full.*
+   *(Build 3, stage 1 [Claude, for testing]: both have volume 25, so they fit on a floor tile and this rule is not needed yet.)*
 5. `[old]` **Plans of several materials** (freezer rack, mortar, generator): the materials are brought in one fixed order; one that is missing is passed over for the next. `[tuned]` Rule 8.11 stands above that: steel does not go to a plan whose components do not exist while another plan can be finished with it.
    *Changed from the old game: it would fill the first plan with steel and wait for components.*
    *(Build 3, stage 1 [Claude, for testing]: steel that plans still lack is theirs, and the workbench does not take it, unless one of these plans waits for components. What lies in its tray goes to them too, a piece that is begun included.)*

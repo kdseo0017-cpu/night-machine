@@ -24,7 +24,8 @@ describe('the first steps', () => {
     const t = bench(1, { start: battleConfig.battle.start });
     const read = (): ReturnType<typeof guideLines> => guideLines(readBattle(t.sim, t.world)!, false);
     expect(read().lines.map((x) => x.text)).toEqual(['guide.walls', 'guide.beds', 'guide.gear', 'guide.turret', 'guide.food', 'guide.rack', 'guide.ore', 'guide.smelter']);
-    expect([read().lines.some((x) => x.done), read().more]).toEqual([false, true]);
+    // The gear rack stands from the start.
+    expect([read().lines.filter((x) => x.done).map((x) => x.text), read().more]).toEqual([['guide.gear'], true]);
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
     expect(read().more).toBe(true);
     t.b.monsters.length = 0;
