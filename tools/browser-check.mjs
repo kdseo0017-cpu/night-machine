@@ -1044,7 +1044,7 @@ await wordsWhole('the workbench');
 await shot('g1-workbench');
 // Components are counted one by one: six, eleven, twelve, and back.
 for (const [nth, amount] of [[3, 11], [2, 12], [0, 7], [1, 6]]) {
-  await press(`#info [data-send*="target.set"] >> nth=${nth}`);
+  await press(`#info [data-send*="target.set"][data-send*='"component"'] >> nth=${nth}`);
   expect((await battle()).targets.component.amount === amount, `the target of components can be ${amount}`);
 }
 expect((await page.locator('#info .target p').count()) === 0, 'no line explains the target');
@@ -1086,7 +1086,8 @@ await wait(300);
 expect((await battle()).research.line.join() === 'mortar' && (await choose.count()) === 0, 'the notice goes when a project is chosen');
 await debug({ type: 'debug.goods', item: 'steel', amount: 80 });
 await debug({ type: 'debug.goods', item: 'shale', amount: 90 });
-await put('refinery', 7, 5);
+// On the open deck: in the core it would shut off the step in the corner.
+await put('refinery', -4, 2);
 await playOn('the refinery stands', has('refinery'), 400);
 await playOn('refined fuel', (w) => (w.state.battle.made.chemfuel ?? 0) >= 12, 400);
 await speed(1);
