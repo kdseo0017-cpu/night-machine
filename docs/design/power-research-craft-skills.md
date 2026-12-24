@@ -242,14 +242,14 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 4. `[old]` Switching to another project keeps the progress of the old one, and otters stay at their benches.
 5. `[old]` With no project chosen there is no research work. Taking the choice back makes all researchers get up at once; the progress stays.
 6. `[old]` A project is done as soon as its hours are reached. Surplus is dropped. What it opens can be used at once. All researchers get up. **The next project never starts by itself.** *(Changed with the order for build 3, stage 1: the player can line projects up, and the next in line starts by itself. Without one the benches rest and say so.)*
-7. `[tuned]` The notice "research done, choose the next" stays on screen until a project is chosen or none is left. The bench shows the same while nothing is chosen, also at the very start.
+7. `[tuned]` The notice "research done, choose the next" stays on screen until a project is chosen or none is left. The bench shows the same while nothing is chosen, also at the very start. *(Built 2026-12-24; without a bench there is no notice, because nothing could be chosen.)*
    *Changed from the old game: the notice passed, and a missed one left the benches empty for days.*
 8. `[old]` Refusals in this order: no such project → already done → another project is needed first.
 9. `[old]` State shown, first match: done → under way → needs another project → available. Only an available one can be chosen.
 10. `[old]` Research is checked only when a blueprint is placed or an order is given. What stands already works regardless.
 11. `[old]` Locked things are not hidden: the card is pale with a lock, and a click names the project it needs.
 12. `[old]` If the bench is gone, switched off or without power, the otter gets up; the progress stays. Lever down does the same.
-13. `[tuned]` The bench warns, first match: no project chosen; "research" is ✕ for every otter; every otter allowed to research is busy with work that comes before it.
+13. `[tuned]` The bench warns, first match: no project chosen; "research" is ✕ for every otter; every otter allowed to research is busy with work that comes before it. *(Built 2026-12-24. Only those on duty at this hour are asked; when all of them are off, the bench says that no otter is at it.)*
     *Changed from the old game: the third is new. Research is the last column and the drills never run out of work, so with equal marks nobody would ever research, and the player should learn why.*
 
 **Laboratory** (+25 %) *(not in build 3, stage 1)*
