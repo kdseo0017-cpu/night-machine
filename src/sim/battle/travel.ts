@@ -115,6 +115,13 @@ function noRest(g: Board, sky: Sky): boolean {
   return sky.dark || sky.toDark <= ticks(g.config, g.cfg.travel.lowerSeconds + g.cfg.travel.foldSeconds);
 }
 
+/** At the goal in the dark: on along the same direction. */
+function goBeyond(travel: Travel, way: NonNullable<Travel['way']>): void {
+  way.on = true;
+  // A way of no length has no direction: it keeps the one it had.
+  if (way.dx === 0 && way.dy === 0) ({ dx: way.dx, dy: way.dy } = travel.course);
+}
+
 /** Begins the next step of the way. False = the machine is where it was to go, and stops there; in the dark it goes on. */
 function aim(g: Battle): boolean {
   const { travel } = g.b;
@@ -123,9 +130,7 @@ function aim(g: Battle): boolean {
   const steps = Math.max(Math.abs(way.dx), Math.abs(way.dy));
   if (way.made >= steps && !way.on) {
     if (!noRest(g, skyNow(g))) return false;
-    way.on = true;
-    // A way of no length has no direction: it keeps the one it had.
-    if (steps === 0) ({ dx: way.dx, dy: way.dy } = travel.course);
+    goBeyond(travel, way);
   }
   const all = Math.max(Math.abs(way.dx), Math.abs(way.dy));
   const at = way.made++;
@@ -216,9 +221,15 @@ export function anchorNow(g: Battle): void {
 
 /** The generator is empty. The machine stands, but it does not forget its goal; in the dark not its direction either. */
 export function runDry(g: Battle): void {
-  const { way } = g.b.travel;
+  const { travel } = g.b;
+  const { way } = travel;
   anchorNow(g);
-  if (way && (way.on ? noRest(g, skyNow(g)) : way.made < Math.max(Math.abs(way.dx), Math.abs(way.dy)))) g.b.travel.way = way;
+  if (!way) return;
+  const arrives = !way.on && way.made >= Math.max(Math.abs(way.dx), Math.abs(way.dy));
+  const dark = noRest(g, skyNow(g));
+  if ((way.on || arrives) && !dark) return;
+  if (arrives) goBeyond(travel, way);
+  travel.way = way;
 }
 
 /** Is there enough in the generator again to go on: for the rest of the way, or until somebody can bring more? In the dark any piece will do. */

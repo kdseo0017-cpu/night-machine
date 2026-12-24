@@ -206,6 +206,33 @@ describe('a goal', () => {
     expect([place(t), t.b.travel.way]).toEqual([[40, 10], null]);
   });
 
+  it('is not given up for want of a full load: while the machine waits, a few pieces out of a tank will do', () => {
+    const t = dry();
+    // Too few to be worth a trip at other times.
+    const few = Math.ceil((lengthOf(40, 10) / 1000 / B.travel.speed / B.time.hourSeconds) * B.fuel.perHour) + 1;
+    expect(few).toBeLessThan(B.goods.lotVolume);
+    give(t, { object: objectOf(t, 'fuelTank').id }, B.fuel.item, few);
+    t.until(() => t.b.travel.x === 40 && t.b.travel.phase === 'anchored', 3 * HOUR);
+    expect(place(t)).toEqual([40, 10]);
+  });
+
+  it('is passed in the dark even when the generator runs dry on the last tile before it', () => {
+    const t = bench(1, { ...BARE, start: FULL });
+    setHour(t, DARK + 1);
+    t.step();
+    t.step({ type: 'travel.go', x: 12, y: 0 });
+    t.until(() => t.b.travel.x === 11 && t.b.travel.step.done > 0, HOUR);
+    const heart = objectOf(t, 'heart');
+    change(t.b.used, B.fuel.item, heart.holds[B.fuel.item]!);
+    heart.holds = {};
+    t.b.fuel.burnt = 0;
+    t.step();
+    expect([awaitsFuel(t.b.travel), t.b.travel.way?.on]).toEqual([true, true]);
+    give(t, { object: heart.id }, B.fuel.item, 50);
+    t.until(() => t.b.travel.x === 20, 2 * HOUR);
+    expect([t.b.travel.phase, t.b.travel.y]).toEqual(['moving', 0]);
+  });
+
   it('that waits for fuel can be called off, by the lever too', () => {
     for (const order of [{ type: 'travel.set', moving: false }, { type: 'lever.set', down: true }] as const) {
       const t = dry();
