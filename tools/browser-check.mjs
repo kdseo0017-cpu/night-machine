@@ -1590,6 +1590,8 @@ await press('#options');
 await press('#saveNow');
 await press('#options');
 const ownSave = await kept();
+// Another part may have left a game for the title before: that one has to stay as it is.
+const leftSave = await kept('-left');
 const savedTick = JSON.parse(ownSave).log.endTick;
 // Enough for the dark, but not for leaving two hours before it.
 const has = await battle();
@@ -1632,7 +1634,7 @@ expect((await text('#result h2')).includes('너무 오래 멈춰'), 'and why it 
 await press('#result [data-act="look"]');
 await press('#options');
 await press('#toTitle');
-expect((await kept()) === ownSave && (await kept('-left')) === null, 'going to the title after a loss saves nothing');
+expect((await kept()) === ownSave && (await kept('-left')) === leftSave, 'going to the title after a loss saves nothing');
 await press('#introLoads');
 await shot('37-saves-title');
 await wordsWhole('the saves over the title');
