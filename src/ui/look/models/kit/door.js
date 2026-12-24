@@ -1,14 +1,14 @@
 // The door: a thick leaf of rough stone, a little paler than the wall, that hangs in one stout iron pin; across its middle
 // runs a dark iron plate with three rivets, so that one believes it as strong as the wall [director 2026-12-24]. No rail,
 // no frame, no lamp. The way through runs along z (turn it with yaw for the other way).
-// `strong` is the door of a wall of reinforced concrete: the leaf is poured, and two heavy black straps are laid round it
-// from side to side, so that the bar of a locked one lies across them.
+// `strong` is the door of a wall of reinforced concrete: the leaf is a plain block of the same clean concrete, straight and
+// with the same chamfer, a hand lower than the wall, on a steel pin. Nothing lies on it but the bar of a locked one.
 //   state: { x, z, yaw, open: 0..1, lock: 0..1, hurt: 0..3 | 'wreck' }
 // Open: it folds back into the wall beside it. Locked: a heavy black bar lies over it and rests on the wall on both sides.
 import { addFaces, Mesher, mixPaint, paint, shardFaces, tone } from './geo.js';
 import { Rig, RigSet } from './rig.js';
 import { clamp01, smooth } from './common.js';
-import { cast, IRON, iron } from './concrete.js';
+import { cast, CHAMFER } from './concrete.js';
 import { hash2, rng, vnoise } from '../core/rng.js';
 import { DOOR_H, WALL_H } from '../view/dims.js';
 
@@ -29,15 +29,15 @@ const speck = (x, z, seed) => {
  * A slab from (x0, z0) to (x1, z1), rough on top and uneven round its rim. bites = [[x, z, radius, part], ...]: places
  * that break off; what is under them is modelled too, and shows when the part of that name is hidden.
  */
-function slab(m, x0, z0, x1, z1, top, seed, bites, skin = speck) {
+function slab(m, x0, z0, x1, z1, top, seed, bites, skin = speck, crisp = false) {
   const nx = Math.round((x1 - x0) / 0.075), nz = Math.round((z1 - z0) / 0.075), at = [];
-  const y = (x, z) => top + 0.045 * (vnoise(x * 3 + seed, z * 3, 7) - 0.5) + 0.02 * (vnoise(x * 8 + seed, z * 8, 8) - 0.5);
+  const y = (x, z) => crisp ? top : top + 0.045 * (vnoise(x * 3 + seed, z * 3, 7) - 0.5) + 0.02 * (vnoise(x * 8 + seed, z * 8, 8) - 0.5);
   const spread = (i, n) => (i === 1 ? 0.35 / n : i === n - 1 ? 1 - 0.35 / n : i / n);
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const ex = i === 0 ? 1 : i === nx ? -1 : 0, ez = j === 0 ? 1 : j === nz ? -1 : 0;
     let x = x0 + (x1 - x0) * spread(i, nx), z = z0 + (z1 - z0) * spread(j, nz);
-    const w = 0.028 * vnoise(x * 4 + seed, z * 4 + 3, 9);
-    x += ex * w + (ex || ez ? 0 : (hash2(i, j, seed) - 0.5) * 0.06); z += ez * w + (ex || ez ? 0 : (hash2(i, j, seed + 1) - 0.5) * 0.06);
+    const w = crisp ? 0 : 0.028 * vnoise(x * 4 + seed, z * 4 + 3, 9), stir = crisp && (i < 2 || j < 2 || i > nx - 2 || j > nz - 2) ? 0 : 0.06;
+    x += ex * w + (ex || ez ? 0 : (hash2(i, j, seed) - 0.5) * stir); z += ez * w + (ex || ez ? 0 : (hash2(i, j, seed + 1) - 0.5) * stir);
     at.push({ x, z, ex, ez, y: y(x, z) - (ex || ez ? 0.035 : 0) });
   }
   const P = (i, j) => at[j * (nx + 1) + i];
@@ -49,7 +49,7 @@ function slab(m, x0, z0, x1, z1, top, seed, bites, skin = speck) {
       const key = j * (nx + 1) + i;
       if (!ids.has(key)) {
         const p = at[key], e = 0.03;
-        ids.set(key, m.v(p.x, p.y, p.z, (y(p.x - e, p.z) - y(p.x + e, p.z)) / (2 * e) - p.ex * 0.7, 1, (y(p.x, p.z - e) - y(p.x, p.z + e)) / (2 * e) - p.ez * 0.7, skin(p.x, p.z, seed)));
+        ids.set(key, m.v(p.x, p.y, p.z, (y(p.x - e, p.z) - y(p.x + e, p.z)) / (2 * e) - p.ex * 0.7, 1, (y(p.x, p.z - e) - y(p.x, p.z + e)) / (2 * e) - p.ez * 0.7, skin(p.x, p.z, seed, p.ex !== 0 || p.ez !== 0)));
       }
       return ids.get(key);
     };
@@ -67,7 +67,7 @@ function slab(m, x0, z0, x1, z1, top, seed, bites, skin = speck) {
     const mine = cells.filter((c) => c.bite === bite);
     m.part(bite[3], 0, 0, 0, () => cover(mine), 'leaf');
     // What is under it: broken rock.
-    const low = (p) => { const d = Math.min(1, Math.hypot(p.x - bite[0], p.z - bite[1]) / bite[2]); return [p.x, p.y - 0.05 - (1 - d) * 0.26 - 0.07 * hash2(Math.round(p.x * 50), Math.round(p.z * 50), 12), p.z]; };
+    const low = (p) => { const back = crisp ? 0.02 : 0, d = Math.min(1, Math.hypot(p.x - bite[0], p.z - bite[1]) / bite[2]); return [p.x + back * p.ex, p.y - 0.05 - (1 - d) * 0.26 - 0.07 * hash2(Math.round(p.x * 50), Math.round(p.z * 50), 12), p.z + back * p.ez]; };
     for (const { i, j } of mine) {
       const [a, b, c, d] = [low(P(i, j + 1)), low(P(i + 1, j + 1)), low(P(i + 1, j)), low(P(i, j))], q = (k) => tone(mixPaint(COLD, FRESH, hash2(i, j, k)), 0.62 + 0.3 * hash2(i, j, k + 1));
       m.tri(a, b, c, q(20)); m.tri(a, c, d, q(22));
@@ -103,24 +103,15 @@ function plate(m, x0, x1, T) {
   for (const s of [-1, 1]) m.box(s < 0 ? x0 - 0.006 : x1 + 0.006, T * 0.72, z, 0.025, T * 0.52, wide * 0.94, PLATE, FLAT);
   for (const k of [0.17, 0.5, 0.83]) m.ball(x0 + (x1 - x0) * k, T + 0.034, z, 0.042, 0.024, 0.042, tone(PLATE, 1.35), { seg: 8, rings: 2, half: true });
 }
-/** One strap across the leaf, over its rim and down on both sides. Straight from the hammer: wider here, thinner there. */
-function strap(m, x, z0, z1, T, seed) {
-  const n = 5, at = [[z0 - 0.02, T * 0.55], [z0 - 0.022, T - 0.01], ...Array.from({ length: n + 1 }, (_, k) => [z0 + 0.03 + ((z1 - z0 - 0.06) * k) / n, T + 0.045]), [z1 + 0.022, T - 0.01], [z1 + 0.02, T * 0.4]];
-  const rows = at.map(([z, y], k) => {
-    const w = 0.082 + 0.024 * hash2(k, seed, 41), off = (hash2(k, seed, 42) - 0.5) * 0.02, nz = k < 2 ? -1 : k > n + 2 ? 1 : 0;
-    return [[-1, -0.05, -1, 0.3], [-0.82, 0, -0.2, 1], [0.82, 0, 0.2, 1], [1, -0.05, 1, 0.3]].map(([s, down, nx, ny]) => m.v(x + off + w * s, y + (nz ? 0 : down), z + down * nz, nx, nz ? 0.3 : ny, nz, tone(iron(x + s * 0.1 + seed, z + seed, nz ? 0.2 : 0.7), nz > 0 ? 0.7 : 1)));
-  });
-  for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k < 3; k++) m.q(rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1], rows[i][k]);
-}
-const poured = (x, z) => cast(x + 7.3, z + 2.1);
+const poured = (x, z, seed, rim) => cast(x + 7.3, z + 2.1, rim ? CHAMFER : undefined);
 function whole(strong) {
-  const m = new Mesher(), T = DOOR_H, [x0, z0, x1, z1] = LEAF;
+  const m = new Mesher(), T = strong ? 0.84 : DOOR_H, [x0, z0, x1, z1] = LEAF;
   sill(m);
   m.part('leaf', PIN[0], 0, PIN[1], () => {
-    slab(m, x0, z0, x1, z1, T, 11, [[0.43, 0.24, 0.2, 'chip'], [-0.06, 0.27, 0.22, 'gap'], [0.27, -0.27, 0.19, 'gap2']], strong ? poured : speck);
-    m.cyl(PIN[0], (T + 0.06) / 2, PIN[1], 0.062, T + 0.06, 9, strong ? tone(IRON, 1.3) : PLATE, { bevel: 0.018 });
+    slab(m, x0, z0, x1, z1, T, 11, [[0.43, 0.24, 0.2, 'chip'], [-0.06, 0.27, 0.22, 'gap'], [0.27, -0.27, 0.19, 'gap2']], strong ? poured : speck, strong);
+    m.cyl(PIN[0], (T + 0.06) / 2, PIN[1], 0.062, T + 0.06, 9, PLATE, { bevel: 0.018 });
   });
-  m.part('plate', x0, T, ACROSS.z, () => { if (!strong) return plate(m, x0, x1, T); strap(m, -0.2, z0, z1, T, 2); strap(m, 0.27, z0, z1, T, 9); }, 'leaf');
+  m.part('plate', x0, T, ACROSS.z, () => { if (!strong) plate(m, x0, x1, T); }, 'leaf');
   crumbs(m, 'bits1', [[0.36, 0.36, 0.05], [0.26, 0.42, 0.035]], 3);
   crumbs(m, 'bits2', [[-0.05, 0.4, 0.07], [0.08, 0.44, 0.05], [-0.2, 0.42, 0.045], [0.3, -0.42, 0.05]], 4);
   m.part('bar', 0, 0, 0, () => forged(m, -REST.half, REST.half, ACROSS.z, REST.y, REST.wide, 0.1, 3, BAR));
@@ -133,8 +124,9 @@ function down(strong) {
   for (const [x, z, s, up] of [[-0.24, 0.14, 0.27, 0], [0.2, -0.16, 0.29, 0], [0.24, 0.26, 0.19, 0.03], [-0.22, -0.26, 0.2, 0.04], [0.0, 0.02, 0.2, 0.12]])
     m.at(x, 0.07 + up, z, r() * TAU, () => addFaces(m, shardFaces(r, s, 0.1, s * 0.75, 7), tone(mixPaint(strong ? CEMENT : STONE, FRESH, 0.5 * r()), 0.78 + 0.15 * r())), (r() - 0.5) * 0.35, (r() - 0.5) * 0.35);
   for (let i = 0; i < 16; i++) { const s = 0.025 + 0.04 * r(); m.at((r() - 0.5) * 1.1, 0.03, (r() - 0.5) * 1.1, r() * TAU, () => addFaces(m, shardFaces(r, s, s * 0.6, s * 0.8, 6), tone(STONE, 0.75 + 0.35 * r())), r() * 0.4, r() * 0.4); }
-  m.at(-0.16, 0.2, 0.2, 0.42, () => forged(m, -0.24, 0.24, 0, 0, ACROSS.wide, 0.05, 5, strong ? IRON : PLATE, 5), 0.1, -0.12);
-  m.at(0.24, 0.23, 0.02, 0.1, () => forged(m, -0.2, 0.22, 0, 0, ACROSS.wide, 0.05, 6, strong ? IRON : PLATE, 5), -0.1, 0.2);
+  if (strong) return m;
+  m.at(-0.16, 0.2, 0.2, 0.42, () => forged(m, -0.24, 0.24, 0, 0, ACROSS.wide, 0.05, 5, PLATE, 5), 0.1, -0.12);
+  m.at(0.24, 0.23, 0.02, 0.1, () => forged(m, -0.2, 0.22, 0, 0, ACROSS.wide, 0.05, 6, PLATE, 5), -0.1, 0.2);
   return m;
 }
 

@@ -65,35 +65,15 @@ if ( vNmMat.x > 0.97 ) {
 }
 #if NM_ROCK == 1
 else if ( vNmMat.x > 0.92 ) {
+  // Smooth concrete: matt, broad soft changes of its grey, and very few pores that one sees only close by.
   vec2 rkP = vec2( vRock.x + vRock.y * 0.31, vRock.z + vRock.y * 0.7 );
-  if ( vNmMat.x > 0.94 ) rkP = rkP.yx;
-  float rkW = max( length( dFdx( rkP ) ), length( dFdy( rkP ) ) ), rkSee = clamp( 1.7 - rkW * 22.0, 0.0, 1.0 ), rkFine = clamp( 1.5 - rkW * 40.0, 0.0, 1.0 );
-  float rkBig = rkNoise( rkP * 0.9 + 31.0 ) * 0.65 + rkNoise( rkP * 2.7 + 11.0 ) * 0.35;
-  float rkTone = 1.0;
-  // boards: only here and there a short piece of a joint, never a whole plank
-  float rkMark = smoothstep( 0.6, 0.68, rkNoise( rkP * 1.1 + 71.0 ) ) * smoothstep( 0.42, 0.55, rkNoise( rkP * vec2( 3.1, 5.0 ) + 5.0 ) );
-  float rkIn = fract( rkP.y * 3.7 + 0.1 * rkNoise( rkP * 3.0 ) );
-  rkTone *= 1.0 - 0.2 * rkMark * rkSee * ( 1.0 - smoothstep( 0.0, 0.05 + rkW * 3.7, min( rkIn, 1.0 - rkIn ) ) );
-  // pourings: large patches of another grey, each with a dark, crooked border
-  float rkPour = rkNoise( rkP * 0.8 + 91.0 ) * 0.7 + rkNoise( rkP * 2.6 + 61.0 ) * 0.22 + rkNoise( rkP * 9.0 + 13.0 ) * 0.08;
-  rkTone *= 0.94 + 0.09 * smoothstep( 0.485 - rkW, 0.5 + rkW, rkPour );
-  rkTone *= 1.0 - 0.09 * rkSee * ( 1.0 - smoothstep( 0.0, 0.012 + rkW, abs( rkPour - 0.49 ) ) );
-  // pores in the paler pourings: large and small
-  float rkRaw = 1.0 - smoothstep( 0.44, 0.58, rkBig );
-  vec2 rkQ = rkP * 15.0 + 1.3 * vec2( rkNoise( rkP * 5.0 ), rkNoise( rkP * 5.0 + 9.0 ) ), rkC = floor( rkQ );
-  float rkSize = 0.3 * pow( rkHash( rkC + 77.0 ), 5.0 ) - 0.02;
-  rkTone *= 1.0 - 0.28 * rkRaw * clamp( 1.45 - rkW * 45.0, 0.0, 1.0 ) * ( 1.0 - smoothstep( rkSize, rkSize + 0.05 + rkW * 13.0, length( rkQ - rkC - 0.3 - 0.4 * vec2( rkHash( rkC ), rkHash( rkC + 19.0 ) ) ) ) );
-  // the holes of the rods that held the boards: two and two, a good way apart, and hardly to be seen
-  vec2 rkH = vNmMat.x > 0.94 ? vRock.zx : vRock.xz;
-  rkH = vec2( ( fract( rkH.x / 1.5 + 0.31 ) - 0.5 ) * 1.5, abs( fract( rkH.y ) - 0.5 ) - 0.19 );
-  rkTone *= 1.0 - 0.3 * rkSee * step( 0.9, vRock.y ) * ( 1.0 - smoothstep( 0.02, 0.028 + rkW, length( rkH ) ) );
-  // stains, and a rough skin all over
-  rkTone *= 1.0 + 0.14 * ( rkNoise( rkP * 2.1 + 53.0 ) - 0.5 );
-  rkTone *= 1.0 - 0.13 * smoothstep( 0.58, 0.8, rkNoise( rkP * 1.7 + 23.0 ) * 0.7 + rkNoise( rkP * 6.0 + 2.0 ) * 0.3 );
-  rkTone *= 1.0 + 0.09 * ( rkNoise( rkP * 9.0 ) - 0.5 ) * rkSee + 0.12 * ( rkNoise( rkP * 38.0 ) - 0.5 ) * rkFine;
+  float rkW = max( length( dFdx( rkP ) ), length( dFdy( rkP ) ) ), rkFine = clamp( 1.5 - rkW * 45.0, 0.0, 1.0 );
+  float rkTone = 1.0 + 0.09 * ( rkNoise( rkP * 0.7 + 91.0 ) - 0.5 ) + 0.05 * ( rkNoise( rkP * 2.4 + 53.0 ) - 0.5 );
+  vec2 rkQ = rkP * 16.0, rkC = floor( rkQ );
+  float rkSize = 0.2 * pow( rkHash( rkC + 77.0 ), 30.0 ) - 0.04;
+  rkTone *= 1.0 - 0.16 * rkFine * ( 1.0 - smoothstep( rkSize, rkSize + 0.04 + rkW * 9.0, length( rkQ - rkC - 0.3 - 0.4 * vec2( rkHash( rkC ), rkHash( rkC + 19.0 ) ) ) ) );
+  rkTone *= 1.0 + 0.05 * ( rkNoise( rkP * 38.0 ) - 0.5 ) * rkFine;
   diffuseColor.rgb *= rkTone;
-  vec2 rkLean = vec2( rkNoise( rkP * 7.0 + 3.0 ), rkNoise( rkP * 7.0 + 21.0 ) ) - 0.5;
-  normal = normalize( normal + ( viewMatrix * vec4( rkLean.x, 0.0, rkLean.y, 0.0 ) ).xyz * 0.12 * rkSee );
 }
 #endif
 `;

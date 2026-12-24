@@ -1,16 +1,18 @@
 /**
  * The moment in which a tile of granite becomes concrete, at the end of the work on it: bars come up out of the stone, dark
- * wet concrete rises between them, the iron drops on its edges with one heavy blow, and the concrete dries to its pale
- * grey. With the blow the wall itself is laid anew under it (walls.ts), so that the joint to its neighbours is gone then.
+ * wet concrete rises over them between straight edges, it sets with one heavy blow, and dries to its pale grey. With the
+ * blow the wall itself is laid anew under it (walls.ts), so that the joint to its neighbours is gone then.
  * No flash and no glow. Nothing here is a rule: the tile is concrete for the rules from the first moment on.
  */
 import * as THREE from 'three';
 import { concrete, type Shape } from './models';
 
-/** Seconds: when each part begins and ends. `blow` = the iron is down, and the wall is laid. */
-export const POUR = { bars: [0, 0.55], wet: [0.45, 1.05], iron: [0.98, 1.2], blow: 1.2, dry: [1.25, 1.9], end: 1.9 } as const;
+/** Seconds: when each part begins and ends. `drown` = the bars go under; `sets` = the wet mass drops the last bit; `blow` = it is down, and the wall is laid. */
+export const POUR = { bars: [0, 0.55], wet: [0.45, 1.02], drown: [0.72, 1.02], sets: [1.06, 1.2], blow: 1.2, dry: [1.25, 1.9], end: 1.9 } as const;
 /** More of them at once would only be noise: the others change without it. */
 export const POURS = 4;
+/** So much higher the wet concrete stands before it sets. */
+const PROUD = 0.09;
 /** How hard the blow is; a monster's is 1. */
 const POWER = 1.5;
 
@@ -32,22 +34,22 @@ export class Pour {
   private readonly root = new THREE.Group();
   private readonly bars: THREE.Mesh;
   private readonly wet: THREE.Mesh;
-  /** The wet concrete at rest, and how long each of its points waits. */
+  /** The wet concrete at rest, how long each of its points waits, and where it comes from. */
   private readonly rest: Float32Array;
   private readonly late: readonly number[];
-  private readonly iron: THREE.Mesh;
+  private readonly from: readonly number[];
 
   constructor(readonly x: number, readonly y: number, look: Parameters<typeof concrete.pour>[2], material: THREE.Material, scene: THREE.Object3D) {
     const shapes = concrete.pour(x, y, look);
-    [this.bars, this.wet, this.iron] = [shapes.bars, shapes.wet, shapes.iron].map((s) => {
+    [this.bars, this.wet] = [shapes.bars, shapes.wet].map((s) => {
       const mesh = new THREE.Mesh(geometryOf(s), material);
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       this.root.add(mesh);
       return mesh;
-    }) as [THREE.Mesh, THREE.Mesh, THREE.Mesh];
+    }) as [THREE.Mesh, THREE.Mesh];
     this.rest = Float32Array.from(shapes.wet.p);
-    this.late = shapes.late;
+    [this.late, this.from] = [shapes.late, shapes.from];
     scene.add(this.root);
     this.pose();
   }
@@ -64,25 +66,22 @@ export class Pour {
   }
 
   private pose(): void {
-    const { age, bars, wet, iron } = this;
+    const { age, bars, wet } = this;
     this.root.visible = !this.laid;
-    // They come quickly and slow down against the stone; the concrete swells up; the iron falls.
-    bars.position.y = -0.85 * (1 - share(POUR.bars, age)) ** 3;
-    const full = share(POUR.wet, age);
+    // They come quickly and slow down against the stone; the concrete swells up over them, and drops the last bit.
+    bars.position.y = -0.85 * (1 - share(POUR.bars, age)) ** 3 - 0.42 * share(POUR.drown, age) ** 2;
+    const full = share(POUR.wet, age), proud = PROUD * (1 - share(POUR.sets, age) ** 2);
     wet.visible = full > 0;
-    // In the end it has drowned the bars.
     const at = wet.geometry.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < this.late.length; i++) at.setY(i, (this.rest[3 * i + 1] as number) - 0.16 + 0.39 * share([0.6 * (this.late[i] as number), 0.4 + 0.6 * (this.late[i] as number)], full));
+    for (let i = 0; i < this.late.length; i++) {
+      const [rest, from, late] = [this.rest[3 * i + 1] as number, this.from[i] as number, this.late[i] as number];
+      if (rest > from) at.setY(i, from + (rest + proud - from) * share([0.6 * late, 0.4 + 0.6 * late], full));
+    }
     at.needsUpdate = true;
-    const down = share(POUR.iron, age);
-    iron.visible = down > 0;
-    const k = 1 + 0.22 * (1 - down * down);
-    iron.scale.set(k, 1, k);
-    iron.position.set((this.x + 0.5) * (1 - k), 0.6 * (1 - down * down), (this.y + 0.5) * (1 - k));
   }
 
   dispose(): void {
     this.root.removeFromParent();
-    for (const m of [this.bars, this.wet, this.iron]) m.geometry.dispose();
+    for (const m of [this.bars, this.wet]) m.geometry.dispose();
   }
 }

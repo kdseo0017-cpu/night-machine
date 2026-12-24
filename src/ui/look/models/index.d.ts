@@ -73,7 +73,7 @@ interface ConcreteLook {
 }
 export const concrete: {
   layTile(x: number, y: number, look: ConcreteLook): Shape;
-  pour(x: number, y: number, look: ConcreteLook): { bars: Shape; wet: Shape; iron: Shape; late: number[] };
+  pour(x: number, y: number, look: ConcreteLook): { bars: Shape; wet: Shape; late: number[]; from: number[] };
 };
 export const door: Model;
 /** The door of a wall of reinforced concrete: the same states. */

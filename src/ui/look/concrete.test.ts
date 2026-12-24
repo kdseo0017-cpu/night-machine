@@ -15,7 +15,7 @@ const look = ({ hurt = 0, strong = () => true, at = () => 'wall' }: { hurt?: num
   strong,
 });
 const sound = (s: Shape): void => {
-  expect(s.idx.length).toBeGreaterThan(30);
+  expect(s.idx.length).toBeGreaterThan(20);
   expect([...s.p, ...s.n, ...s.c].every(Number.isFinite)).toBe(true);
   expect(Math.max(...s.idx)).toBeLessThan(s.p.length / 3);
 };
@@ -28,8 +28,9 @@ describe('reinforced concrete', () => {
     sound(concrete.layTile(7, 5, look({ strong: (x) => x === 7 })));
     for (const hurt of [1, 2, 3]) for (const x of [6, 7, 8]) sound(concrete.layTile(x, 5, look({ hurt })));
     sound(concrete.layTile(7, 5, look({ at: (x) => (x === 7 ? 'wreck' : 'wall') })));
-    const { bars, wet, iron, late } = concrete.pour(7, 5, look());
-    for (const s of [bars, wet, iron]) sound(s);
+    const { bars, wet, late, from } = concrete.pour(7, 5, look());
+    for (const s of [bars, wet]) sound(s);
+    expect(from.length).toBe(late.length);
     expect(late.length * 3).toBe(wet.p.length);
     expect(late.every((t) => t >= 0 && t <= 1)).toBe(true);
   });
@@ -40,10 +41,12 @@ describe('reinforced concrete', () => {
     expect(size(concrete.layTile(7, 5, look({ hurt: 3 })))).toBeLessThanOrEqual(size(wall.layTile(7, 5, look({ hurt: 3 }))) * 1.7);
   });
 
-  it('runs on over the border to concrete, and grips the granite where that follows', () => {
-    const reach = (strong: (x: number) => boolean): number => Math.max(...concrete.layTile(7, 5, look({ strong })).p.filter((_, i) => i % 3 === 0));
-    expect(reach(() => true)).toBeCloseTo(8, 6);
-    expect(reach((x) => x === 7)).toBeGreaterThan(8.1);
+  it('ends dead straight at its own border, whatever follows', () => {
+    for (const strong of [() => true, (x: number) => x === 7]) for (const [axis, from, to] of [[0, 7, 8], [2, 5, 6]] as const) {
+      const at = concrete.layTile(7, 5, look({ strong })).p.filter((_, i) => i % 3 === axis);
+      expect(Math.min(...at)).toBeCloseTo(from, 6);
+      expect(Math.max(...at)).toBeCloseTo(to, 6);
+    }
   });
 
   it('has a door with the same states', () => {
