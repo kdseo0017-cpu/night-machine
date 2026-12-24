@@ -7,6 +7,7 @@ import { hourTicks } from './calendar';
 import { isInside, isOuterTile, onDeck } from './derive';
 import { keepsFor, volumeOf } from './goods';
 import { makeObject } from './jobs';
+import { crush } from './terrain';
 import type { BattleState, Goods } from './types';
 
 /** Throws on a start layout the map refuses: a mistake in the config, never a player's doing. */
@@ -22,7 +23,7 @@ function startMarks(cfg: BattleConfig, index: number): Record<Column, Mark> {
   return Object.fromEntries(COLUMNS.map((c) => [c, marks[index]?.[c] ?? rest])) as Record<Column, Mark>;
 }
 
-export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): { map: MapState; battle: BattleState } {
+export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, seed: number): { map: MapState; battle: BattleState } {
   const cfg = config.battle;
   const { size, margin } = cfg.deck;
   const side = size + 2 * margin;
@@ -94,7 +95,6 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
   const battle: BattleState = {
     deck,
     joined,
-    lane: { from: margin, to: margin + size },
     land: { left: {}, marked: {} },
     objects,
     objectsRev: 0,
@@ -113,7 +113,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
     used: {},
     dug: {},
     fuel: { burnt: 0, filling: false, ordered: false },
-    travel: { phase: 'anchored', left: 0, gone: 0, leaving: false },
+    travel: { phase: 'anchored', left: 0, x: 0, y: 0, gone: 0, step: { dx: 1, dy: 0, done: 0 }, way: null, leaving: false },
     startTick: start.hour * hour,
     era: { grace: -1, credit: 0, dark: false, short: false, survived: 0, keeper: -1, early: -1 },
     signal: start.signal,
@@ -183,5 +183,6 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
     nextId: 0,
   };
   battle.nextId = nextId;
+  crush(cfg, seed, battle, map.width);
   return { map, battle };
 }

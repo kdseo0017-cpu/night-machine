@@ -16,7 +16,7 @@ export const initialState: SimDefinition['initialState'] = (): GameState => ({
 /** The state build 1 starts in: the base of the config's start. */
 export const battleInitialState: SimDefinition['initialState'] = (ctx): GameState => ({
   ...initialState(ctx),
-  ...setUpBattle(ctx.config, ctx.rng),
+  ...setUpBattle(ctx.config, ctx.rng, ctx.seed),
 });
 
 /** Builds the derived data of a world from scratch (engine hook, see SimDefinition.derive). */

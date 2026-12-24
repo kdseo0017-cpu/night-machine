@@ -6,7 +6,7 @@ import type { PathMode, TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { allEyes } from './guns';
-import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, objectDef, outerNeighbours, seen } from './derive';
+import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, landAt, objectDef, outerNeighbours, seen } from './derive';
 import type { DeckObject, Goods, Job, Otter } from './types';
 import { covers, walkBox } from './ways';
 
@@ -43,13 +43,13 @@ export function modulePrice(g: Board, tile: TileIndex = (g.b.deck.y - g.b.deck.s
   return out;
 }
 
-/** Does a rock or a vein stand where a module would be, or too near to it? */
+/** Does a rock stand where a module would be, or too near to it? Veins lie flush and are in nobody's way. */
 export function rockNear({ b, d, cfg }: Board, tile: TileIndex): boolean {
   const { clearance } = cfg.land;
   const x = tile % d.width;
   const y = Math.floor(tile / d.width);
   for (let ty = Math.max(0, y - clearance); ty < Math.min(d.height, y + b.deck.size + clearance); ty++) {
-    for (let tx = Math.max(0, x - clearance); tx < Math.min(d.width, x + b.deck.size + clearance); tx++) if (d.land[ty * d.width + tx] !== 0) return true;
+    for (let tx = Math.max(0, x - clearance); tx < Math.min(d.width, x + b.deck.size + clearance); tx++) if (landAt(d, cfg, ty * d.width + tx)?.blocksMove) return true;
   }
   return false;
 }

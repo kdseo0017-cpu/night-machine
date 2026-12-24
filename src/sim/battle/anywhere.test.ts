@@ -1,0 +1,304 @@
+/** Driving anywhere (docs/DECISIONS.md, 2026-12-24, addendum 19, "Moving anywhere"). */
+import { describe, expect, it } from 'vitest';
+import { battleConfig, type BattleConfig, type StartDef } from '../../config';
+import { saveWorld } from '../../core/serialize';
+import { at, readBattle, type Board } from './battle';
+import { eachDeckTile, landAt } from './derive';
+import { markedTiles } from './outside';
+import { onField } from './rig';
+import { crush, eachStanding, fieldsOnMap, groundKey, standingAt, tileOfGround } from './terrain';
+import { BARE, HOUSE, bench, eventsOf, rolling, setAll, setHour, stageRaid, type Bench } from './testHelpers';
+import { goalOf, lengthOf, onGround } from './travel';
+
+const B = battleConfig.battle;
+const HOUR = B.time.hourSeconds * battleConfig.tickRate;
+const LIGHT: Partial<BattleConfig> = { era: { ...B.era, on: false } };
+const FULL: StartDef = { ...HOUSE, fuel: B.fuel.capacity };
+const DARK = B.era.lightDays * 24;
+const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
+const place = (t: Bench): [number, number] => [t.b.travel.x, t.b.travel.y];
+const EIGHT = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const;
+
+/** Runs until the machine stands on its anchors again. */
+function arrive(t: Bench, most = 4 * HOUR): void {
+  t.until(() => t.b.travel.phase === 'anchored' && !t.b.travel.leaving, most);
+}
+
+describe('a goal', () => {
+  it('is reached on a straight line in steps of a tile, in every direction, at the same speed; there the machine anchors by itself', () => {
+    for (const [x, y] of [[12, 0], [0, -12], [-12, 12], [12, 5], [-5, 12], [-12, -3], [3, -12], [1, 0]] as const) {
+      const t = bench(1, { ...LIGHT, start: FULL });
+      t.step({ type: 'travel.go', x, y });
+      expect(goalOf(t.b.travel)).toEqual({ x, y });
+      t.until(() => t.b.travel.phase === 'moving', t.seconds(30));
+      const from = t.world.clock.tick;
+      let last = place(t);
+      while (t.b.travel.phase === 'moving') {
+        t.step();
+        const now = place(t);
+        const by = [now[0] - last[0], now[1] - last[1]] as const;
+        expect(Math.max(Math.abs(by[0]), Math.abs(by[1]))).toBeLessThanOrEqual(1);
+        // Never more than half a tile beside the line.
+        expect(Math.abs(now[0] * y - now[1] * x)).toBeLessThanOrEqual(Math.max(Math.abs(x), Math.abs(y)) / 2);
+        last = now;
+      }
+      expect(place(t)).toEqual([x, y]);
+      expect(Math.abs((t.world.clock.tick - from) / t.config.tickRate - lengthOf(x, y) / 1000 / B.travel.speed)).toBeLessThan(0.2);
+      arrive(t);
+      expect(place(t)).toEqual([x, y]);
+      expect([t.b.travel.way, t.b.travel.step.done]).toEqual([null, 0]);
+    }
+  });
+
+  it('can be changed on the way, and the machine can stop at any time: always on whole tiles', () => {
+    const t = bench(1, { ...LIGHT, start: FULL });
+    t.step({ type: 'travel.go', x: 20, y: 0 });
+    t.until(() => t.b.travel.x === 5 && t.b.travel.step.done > 300, HOUR);
+    t.step({ type: 'travel.go', x: 6, y: -8 });
+    t.until(() => t.b.travel.y === -3, HOUR);
+    expect(t.b.travel.x).toBe(6);
+    t.run(7);
+    expect(t.b.travel.step.done).toBeGreaterThan(0);
+    const { x, y } = t.b.travel;
+    t.step({ type: 'travel.set', moving: false });
+    expect(t.b.travel.phase).toBe('lowering');
+    arrive(t);
+    expect(place(t)).toEqual([x, y - 1]);
+    // It has no goal any more, and sets out for a new one.
+    t.step({ type: 'travel.go', x: 6, y: -8 });
+    arrive(t);
+    expect(place(t)).toEqual([6, -8]);
+    expect(t.reason({ type: 'travel.go', x: 6, y: -8 })).toBe('unchanged');
+  });
+
+  it('while the anchors come down it sets out again at once, and a goal is refused as long as the lever is down', () => {
+    const t = bench(1, { ...LIGHT, start: FULL });
+    t.step({ type: 'travel.go', x: 3, y: 0 });
+    t.until(() => t.b.travel.phase === 'lowering', HOUR);
+    t.run(t.seconds(1));
+    t.step({ type: 'travel.go', x: 3, y: 4 });
+    t.until(() => t.b.travel.phase === 'moving', t.seconds(1.5));
+    arrive(t);
+    expect(place(t)).toEqual([3, 4]);
+    t.step({ type: 'debug.raid', count: 1 });
+    t.step({ type: 'lever.set', down: true });
+    expect(t.reason({ type: 'travel.go', x: 0, y: 0 })).toBe('leverDown');
+    // Nothing holds an anchored machine in a raid but the lever [director 2026-12-19].
+    t.step({ type: 'lever.set', down: false });
+    t.step({ type: 'travel.go', x: 0, y: 0 });
+    expect(t.b.travel.way).not.toBe(null);
+  });
+
+  it('beyond the fuel aboard is refused in the light, and in the dark it is as good as any', () => {
+    const fuel = 5;
+    const start = { ...FULL, fuel, goods: { preservedMeal: 15 } };
+    const t = bench(1, { ...BARE, start });
+    const far = Math.floor((fuel / B.fuel.perHour) * B.time.hourSeconds * B.travel.speed);
+    expect(t.reason({ type: 'travel.go', x: far + 2, y: 0 })).toBe('fuelShort');
+    expect(t.reason({ type: 'travel.go', x: 0, y: -far + 2 })).toBe(null);
+    const dark = bench(1, { ...BARE, start });
+    setHour(dark, DARK + 1);
+    dark.step();
+    dark.step({ type: 'travel.go', x: 0, y: -far * 2 });
+    expect(goalOf(dark.b.travel)).toEqual({ x: 0, y: -far * 2 });
+  });
+
+  it('reached in the dark, the machine goes on the same way; a direction can be given and changed', () => {
+    const t = bench(1, { ...BARE, start: FULL });
+    setHour(t, DARK - 1);
+    t.step({ type: 'travel.go', x: 60, y: -30 });
+    t.until(() => t.b.era.dark, 2 * HOUR);
+    t.until(() => t.b.travel.x === 60, HOUR);
+    expect(t.b.travel.y).toBe(-30);
+    t.until(() => t.b.travel.x === 80, HOUR);
+    expect([t.b.travel.y, t.b.travel.phase, goalOf(t.b.travel)]).toEqual([-40, 'moving', null]);
+    t.step({ type: 'travel.steer', dx: -1, dy: 0 });
+    t.until(() => t.b.travel.x === 60, HOUR);
+    expect(Math.abs(t.b.travel.y + 40)).toBeLessThanOrEqual(1);
+    expect(t.reason({ type: 'travel.steer', dx: -1, dy: 0 })).toBe('unchanged');
+    // On the spot is a goal like any other: it goes on.
+    t.step({ type: 'travel.go', x: t.b.travel.x - 1, y: t.b.travel.y });
+    t.run(t.seconds(5));
+    expect(t.b.travel.phase).toBe('moving');
+  });
+
+  it('is not set out for before everybody is aboard, whatever the direction', () => {
+    for (const [dx, dy] of [[0, 1], [-1, -1]] as const) {
+      const t = bench(1, { ...LIGHT, start: { ...FULL, hour: B.time.workFrom } });
+      for (const o of t.b.otters) o.marks.mining = 'first';
+      setAll(t, { hunger: 100, rest: 100 });
+      const g = board(t);
+      const near = [...g.d.land.keys()].filter((x) => g.d.land[x] !== 0).sort((p, q) => Math.hypot((p % g.d.width) - 100, Math.floor(p / g.d.width) - 100) - Math.hypot((q % g.d.width) - 100, Math.floor(q / g.d.width) - 100));
+      t.step({ type: 'dig.mark', tiles: near.slice(0, 6), on: true });
+      const out = (): boolean => t.b.otters.some((o) => board(t).d.deck[at(board(t), o)] !== 1);
+      t.until(out, 2 * HOUR);
+      t.step({ type: 'travel.go', x: 9 * dx, y: 9 * dy });
+      expect(t.b.travel.leaving).toBe(true);
+      t.until(() => t.b.travel.phase === 'folding', HOUR);
+      expect(out()).toBe(false);
+      arrive(t);
+      expect(place(t)).toEqual([9 * dx, 9 * dy]);
+      expect(markedTiles(board(t))).toEqual([]);
+    }
+  });
+});
+
+describe('the ground on the way', () => {
+  const near = (t: Bench, tile: number, by: number): boolean => {
+    const { width } = t.world.state.map;
+    const [x, y] = [tile % width, Math.floor(tile / width)];
+    return [t.b.deck, ...t.b.joined].some((m) => x >= m.x - by && y >= m.y - by && x < m.x + B.deck.size + by && y < m.y + B.deck.size + by);
+  };
+
+  it('rocks in the way are crushed, give nothing and stay away; veins stay, and are there again behind the machine', () => {
+    const t = bench(1, { ...LIGHT, start: FULL });
+    const { width, height } = t.world.state.map;
+    const all = new Map<string, string>();
+    for (const [dx, dy] of [[1, 0], [0, 1]] as const) for (let k = 0; k < 40; k += 4) eachStanding(B, 1, { ...t.b, travel: { ...t.b.travel, x: k * dx, y: k * dy } }, width, height, (tile, def) => all.set(groundKey({ ...t.b, travel: { ...t.b.travel, x: k * dx, y: k * dy } }, tile, width), def));
+    const stone = t.b.made.stone;
+    const events = [];
+    const under = new Set<string>();
+    for (const [x, y] of [[40, 0], [40, 40], [0, 40], [0, 0]] as const) {
+      events.push(...t.step({ type: 'travel.go', x, y }));
+      while (t.b.travel.phase !== 'anchored' || t.b.travel.leaving) {
+        events.push(...t.step());
+        eachDeckTile(board(t).d, (tile) => under.add(groundKey(t.b, tile, width)));
+      }
+    }
+    const crushed = eventsOf(events, 'land.crushed');
+    expect(crushed.length).toBeGreaterThan(4);
+    expect(t.b.made.stone).toBe(stone);
+    // The veins it has passed over are all there still, and nothing of them is missing.
+    const veins = [...under].filter((key) => standingAt(B, 1, t.b, tileOfGround(t.b, key, width, height), width) === 'oreVein');
+    expect(veins.length).toBeGreaterThan(2);
+    expect(veins.every((key) => t.b.land.left[key] === undefined)).toBe(true);
+    for (const key of under) if (all.get(key) === 'tallRock') expect(t.b.land.left[key]).toBe(0);
+    // Round once more: nothing is left to crush.
+    const again = [];
+    for (const [x, y] of [[40, 0], [0, 0]] as const) {
+      again.push(...t.step({ type: 'travel.go', x, y }));
+      again.push(...t.until(() => t.b.travel.phase === 'anchored' && !t.b.travel.leaving, 4 * HOUR));
+    }
+    expect(eventsOf(again, 'land.crushed')).toEqual([]);
+  });
+
+  it('a vein is in nobody’s way: one walks and sees over it, digs it from beside or on top, and not under the machine', () => {
+    const t = bench(3, { ...LIGHT, start: { ...FULL, hour: B.time.workFrom } });
+    const g = board(t);
+    const vein = [...g.d.land.keys()].filter((x) => landAt(g.d, B, x)?.item === 'ore').sort((p, q) => Math.hypot((p % g.d.width) - 100, Math.floor(p / g.d.width) - 100) - Math.hypot((q % g.d.width) - 100, Math.floor(q / g.d.width) - 100))[0]!;
+    expect([g.d.outWalk[vein], g.d.ground[vein], g.d.sight[vein]]).toEqual([1, 1, 0]);
+    // The machine drives right over it.
+    const key = groundKey(t.b, vein, g.d.width);
+    const [x, y] = [(vein % g.d.width) - t.b.deck.x - 4, Math.floor(vein / g.d.width) - t.b.deck.y - 4];
+    t.step({ type: 'dig.mark', tiles: [vein], on: true });
+    t.step({ type: 'travel.go', x, y });
+    arrive(t);
+    const there = tileOfGround(t.b, key, g.d.width, g.d.height);
+    expect(there).toBe(t.at(4, 4));
+    expect(board(t).d.land[there]).toBe(0);
+    expect(t.reason({ type: 'dig.mark', tiles: [there], on: true })).toBe('noRock');
+    // A little to the side, and it can be dug.
+    t.step({ type: 'travel.go', x: x + 7, y });
+    arrive(t);
+    const now = tileOfGround(t.b, key, g.d.width, g.d.height);
+    expect(near(t, now, B.land.clearance)).toBe(true);
+    for (const o of t.b.otters) o.marks.mining = 'first';
+    setAll(t, { hunger: 100, rest: 100 });
+    t.step({ type: 'dig.mark', tiles: [now], on: true });
+    t.until(() => t.b.land.left[key] === 0, 12 * HOUR);
+    expect(t.b.dug.ore).toBe(B.terrain.oreVein!.amount);
+  });
+
+  it('a long way takes little room in a saved game, and coming back finds what was left', () => {
+    const t = bench(2, { ...LIGHT, raids: { ...B.raids, on: false }, start: FULL });
+    const before = saveWorld(t.world).length;
+    rolling(t);
+    // As far as four dark eras go.
+    const tiles = 4 * B.era.darkDays * 24 * B.time.hourSeconds * B.travel.speed;
+    const { width } = t.world.state.map;
+    const b = structuredClone(t.b);
+    for (let k = 0; k < tiles; k++) {
+      b.travel.x++;
+      crush(B, 2, b, width);
+    }
+    const kept = JSON.stringify(b.land).length;
+    expect(before).toBeGreaterThan(5000);
+    expect(kept).toBeLessThan(20_000);
+  });
+
+  it('over a field the rig is three times as fast, wherever the machine has come from', () => {
+    const t = bench(1, { ...LIGHT, start: FULL });
+    const { width, height } = t.world.state.map;
+    const [f] = fieldsOnMap(B, 1, t.b, width, height).sort((p, q) => Math.hypot(p.midX / 2 - 100, p.midY / 2 - 100) - Math.hypot(q.midX / 2 - 100, q.midY / 2 - 100));
+    const goal = { x: Math.floor(f!.midX / 2) - t.b.deck.x - 4, y: Math.floor(f!.midY / 2) - t.b.deck.y - 4 };
+    // The outline tells it before.
+    expect([onField(board(t)), onField(board(t), goal.x, goal.y)]).toEqual([false, true]);
+    t.step({ type: 'travel.go', ...goal });
+    arrive(t);
+    expect([onField(board(t)), onField(board(t), -goal.x, -goal.y)]).toEqual([true, false]);
+  });
+});
+
+describe('monsters', () => {
+  it('on their feet outside fall behind by what the machine drives, in every direction; those that hold on stay with it', () => {
+    for (const [dx, dy] of EIGHT) {
+      const t = bench(1, { ...BARE, ...LIGHT, start: FULL });
+      // One far out on every side, and one at the middle of every wall.
+      const far = [[4, -40], [4, 48], [-40, 4], [48, 4]] as [number, number][];
+      const spots = [[4, -1], [4, 9], [-1, 4], [9, 4]] as [number, number][];
+      const all = stageRaid(t, [...far, ...spots], 1e6);
+      const loose = all.slice(0, 4);
+      const holding = all.slice(4);
+      for (const m of loose) m.wake = 1e9;
+      t.until(() => holding.every((m) => m.role === 'strike'), t.seconds(5));
+      const held = holding.map((m) => [m.x, m.y]);
+      const were = loose.map((m) => [m.x, m.y]);
+      t.step({ type: 'travel.go', x: 8 * dx, y: 8 * dy });
+      arrive(t);
+      expect(place(t)).toEqual([8 * dx, 8 * dy]);
+      expect(loose.map((m, i) => [m.x - were[i]![0]!, m.y - were[i]![1]!])).toEqual(loose.map(() => [-8 * dx + 0, -8 * dy + 0]));
+      expect(loose.every((m) => onGround(board(t), m))).toBe(true);
+      expect(holding.map((m) => [m.x, m.y])).toEqual(held);
+    }
+  }, 60_000);
+
+  it('left behind past the edge of the map they come on from there, whichever edge it is', () => {
+    for (const [dx, dy] of EIGHT) {
+      const t = bench(1, { ...BARE, ...LIGHT, start: FULL });
+      const [m] = stageRaid(t, [[4 - 90 * dx, 4 - 90 * dy]], 1e6);
+      m!.wake = 1e9;
+      t.step({ type: 'travel.steer', dx, dy });
+      t.until(() => Math.abs(t.b.travel.x) === 20 || Math.abs(t.b.travel.y) === 20, 2 * HOUR);
+      const { width } = t.world.state.map;
+      expect(Math.min(m!.x, m!.y, width - 1 - m!.x, width - 1 - m!.y)).toBe(1);
+      m!.wake = 0;
+      t.step({ type: 'travel.set', moving: false });
+      t.until(() => m!.role === 'strike', t.seconds(90));
+    }
+  }, 60_000);
+
+  it('before the bow are pushed along and not crushed: they have lost nothing and strike as soon as they can', () => {
+    for (const [dx, dy] of EIGHT) {
+      const t = bench(1, { ...BARE, ...LIGHT, start: FULL });
+      const [m] = stageRaid(t, [[4 + 9 * dx, 4 + 9 * dy]], 1e6);
+      m!.wake = 1e9;
+      t.step({ type: 'travel.steer', dx, dy });
+      t.until(() => Math.abs(t.b.travel.x) === 12 || Math.abs(t.b.travel.y) === 12, 2 * HOUR);
+      expect([m!.hp, t.b.monsters.length]).toEqual([1e6, 1]);
+      expect(board(t).d.deck[m!.y * t.world.state.map.width + m!.x]).toBe(0);
+      m!.wake = 0;
+      t.until(() => m!.role === 'strike', t.seconds(20));
+    }
+  }, 60_000);
+
+  it('a raid finds the machine wherever it stands and whichever way it drives', () => {
+    for (const [i, [dx, dy]] of EIGHT.entries()) {
+      const t = bench(i + 1, { ...LIGHT, start: FULL });
+      t.step({ type: 'travel.steer', dx, dy });
+      t.run(HOUR);
+      const events = t.step({ type: 'debug.raid', count: 6 });
+      expect(eventsOf(events, 'raid.alarm')).toHaveLength(1);
+      t.until(() => t.b.records.at(-1)!.contactTick >= 0, t.seconds(3 * B.alarm.seconds));
+    }
+  }, 60_000);
+});

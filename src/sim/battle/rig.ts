@@ -57,11 +57,13 @@ export function hangAgain(g: Board, hung: readonly { o: DeckObject; side: Side }
   }
 }
 
-/** Does any part of the machine stand over a field of shale? */
-export function onField(g: Board): boolean {
+/** Does any part of the machine stand over a field of shale, or would it after moving so many tiles east and south? */
+export function onField({ d }: Board, dx = 0, dy = 0): boolean {
   let found = false;
-  eachDeckTile(g.d, (t) => {
-    if (g.d.field[t] === 1) found = true;
+  eachDeckTile(d, (t) => {
+    const x = (t % d.width) + dx;
+    const y = Math.floor(t / d.width) + dy;
+    if (x >= 0 && y >= 0 && x < d.width && y < d.height && d.field[y * d.width + x] === 1) found = true;
   });
   return found;
 }

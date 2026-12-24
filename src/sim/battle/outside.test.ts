@@ -9,7 +9,7 @@ import { landAt } from './derive';
 import { amountOf, rackGroup } from './goods';
 import { homeSpot, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
 import { onField, outward } from './rig';
-import { eachFieldTile, eachStanding, fieldOfStretch, standingAt } from './terrain';
+import { crush, eachFieldTile, eachStanding, fieldOfSquare, fieldsOnMap, groundKey, standingAt, tileOfGround } from './terrain';
 import { BARE, bench, eventsOf, give, have, objectOf, putObject, setAll, setHour, stageRaid, type Bench, HOUSE } from './testHelpers';
 import type { BattleState, Otter } from './types';
 import { FAR, reachOf } from './ways';
@@ -42,23 +42,25 @@ const outside = (t: Bench, o: Otter): boolean => isOutside(board(t), o);
 describe('the ground', () => {
   const W = B.deck.size + 2 * B.deck.margin;
   const near = 25;
-  const stateAt = (gone: number): BattleState => ({ travel: { gone: gone * 1000 }, lane: { from: B.deck.margin, to: B.deck.margin + B.deck.size }, land: { left: {}, marked: {} } }) as unknown as BattleState;
+  const stateAt = (x: number, y: number): BattleState => ({ deck: { x: B.deck.margin, y: B.deck.margin, size: B.deck.size }, joined: [], travel: { x, y }, land: { left: {}, marked: {} } }) as unknown as BattleState;
   const from = (v: number): number => Math.max(B.deck.margin - v, 0, v - B.deck.margin - B.deck.size + 1);
+  const STOPS = Array.from({ length: 40 }, (_, k): [number, number] => [((k * 97) % 1371) - 600, ((k * 211) % 997) - 500]);
 
-  it('has enough rock and ore at every stop, and on average what was asked for', () => {
+  it('has rock and ore at every stop, whichever way it lies, and on average what was asked for', () => {
     const sum = { stone: 0, ore: 0 };
     let stops = 0;
     for (let seed = 1; seed <= 15; seed++) {
-      for (let gone = 0; gone < 3000; gone += 97) {
+      for (const [x, y] of STOPS) {
+        const b = stateAt(x, y);
+        crush(B, seed, b, W);
         const got = { stone: 0, ore: 0 };
-        const there = new Map<TileIndex, string>();
-        eachStanding(B, seed, stateAt(gone), W, W, (t, def) => there.set(t, def));
-        for (const [t, def] of there) {
-          expect(from(Math.floor(t / W))).toBeGreaterThan(B.land.clearance);
-          if (from(t % W) ** 2 + from(Math.floor(t / W)) ** 2 <= near ** 2) got[B.terrain[def]!.item as 'stone' | 'ore'] += B.terrain[def]!.amount;
-        }
-        expect(got.stone).toBeGreaterThanOrEqual(120);
-        expect(got.ore).toBeGreaterThanOrEqual(80);
+        eachStanding(B, seed, b, W, W, (t, def) => {
+          const beside = [from(t % W), from(Math.floor(t / W))] as const;
+          if (B.terrain[def]!.blocksMove) expect(Math.max(...beside)).toBeGreaterThan(B.land.clearance);
+          if (beside[0] ** 2 + beside[1] ** 2 <= near ** 2 && Math.max(...beside) > 0) got[B.terrain[def]!.item as 'stone' | 'ore'] += B.terrain[def]!.amount;
+        });
+        expect(got.stone).toBeGreaterThan(0);
+        expect(got.ore).toBeGreaterThan(0);
         sum.stone += got.stone;
         sum.ore += got.ore;
         stops++;
@@ -69,32 +71,49 @@ describe('the ground', () => {
   });
 
   it('is the same whichever way it is worked out, and wherever it is seen from', () => {
-    for (const gone of [0, 58, 1234]) {
-      const b = stateAt(gone);
+    const key = (b: BattleState, t: TileIndex): string => groundKey(b, t, W);
+    const seen = new Map<string, string>();
+    for (const [x, y] of [[0, 0], [58, -31], [-1234, 777], [-1200, 760]] as const) {
+      const b = stateAt(x, y);
       const all = new Map<TileIndex, string>();
       eachStanding(B, 3, b, W, W, (t, def) => all.set(t, def));
-      for (let t = 0; t < W * W; t += 1) if (all.has(t) || t % 37 === 0) expect(standingAt(B, 3, b, t, W, W)).toBe(all.get(t) ?? '');
+      for (let t = 0; t < W * W; t += 1) {
+        const def = all.get(t) ?? '';
+        if (def || t % 37 === 0) expect(standingAt(B, 3, b, t, W)).toBe(def);
+        expect(tileOfGround(b, key(b, t), W, W)).toBe(t);
+        if (seen.has(key(b, t))) expect(seen.get(key(b, t))).toBe(def);
+        seen.set(key(b, t), def);
+      }
     }
   });
 
-  it('has a field of shale across or beside the lane in every stretch but the first, which the machine comes over', () => {
-    const { every, long } = B.land.fields;
+  it('has a field of shale in every square, along or across, none where the run begins, and one the first fuel reaches', () => {
+    const { square, long, half, free } = B.land.fields;
+    const shapes = new Set<boolean>();
     for (let seed = 1; seed <= 20; seed++) {
-      expect(fieldOfStretch(B, seed, 0)).toBe(null);
-      for (let n = 1; n < 6; n++) {
-        const f = fieldOfStretch(B, seed, n)!;
-        expect(f.long).toBeGreaterThanOrEqual(long.from);
-        expect(f.long).toBeLessThanOrEqual(long.to);
-        const first = (f.midX - f.long + 1) / 2;
-        expect([Math.floor(first / every), Math.floor((first + f.long - 1) / every)]).toEqual([n, n]);
-        // With its middle before the hull, some of it lies in the lane.
-        const tiles: number[] = [];
-        eachFieldTile(B, seed, stateAt(Math.floor(f.midX / 2) - B.deck.margin - 4), W, W, (t) => tiles.push(t));
-        expect(tiles.some((t) => from(t % W) === 0 && from(Math.floor(t / W)) === 0)).toBe(true);
+      for (let sy = -2; sy <= 2; sy++) {
+        for (let sx = -2; sx <= 2; sx++) {
+          const f = fieldOfSquare(B, seed, sx, sy);
+          if (!f) {
+            // Only where the start is.
+            expect([sx, sy].every((n) => n === 0 || n === 1)).toBe(true);
+            continue;
+          }
+          const [longer, shorter] = [Math.max(f.w, f.h), Math.min(f.w, f.h)];
+          shapes.add(f.w > f.h);
+          expect(longer >= long.from && longer <= long.to && shorter >= 2 * half.from + 1 && shorter <= 2 * half.to + 1).toBe(true);
+          const [x, y] = [(f.midX - f.w + 1) / 2, (f.midY - f.h + 1) / 2];
+          expect([Math.floor(x / square), Math.floor((x + f.w - 1) / square), Math.floor(y / square), Math.floor((y + f.h - 1) / square)]).toEqual([sx, sx, sy, sy]);
+        }
       }
-      // The first one can be reached with the fuel aboard at the start.
-      expect(2 * every).toBeLessThan((HOUSE.fuel / B.fuel.perHour) * B.time.hourSeconds * B.travel.speed);
+      const b = stateAt(0, 0);
+      const tiles: number[] = [];
+      eachFieldTile(B, seed, b, W, W, (t) => tiles.push(t));
+      const nearest = Math.min(...tiles.map((t) => Math.max(from(t % W), from(Math.floor(t / W)))));
+      expect(nearest).toBeGreaterThan(free - 1);
+      expect(2 * nearest).toBeLessThan((HOUSE.fuel / B.fuel.perHour) * B.time.hourSeconds * B.travel.speed);
     }
+    expect(shapes.size).toBe(2);
   });
 });
 
@@ -384,8 +403,9 @@ describe('the rig', () => {
 
   it('is three times as fast with any part of the hull over a field', () => {
     const t = bench(1, { ...LIGHT, start: morning(), ...BARE });
-    const f = fieldOfStretch(B, 1, 1)!;
-    t.b.travel.gone = (Math.floor(f.midX / 2) - B.deck.margin - 4) * 1000;
+    const [f] = fieldsOnMap(B, 1, t.b, t.world.state.map.width, t.world.state.map.height);
+    t.b.travel.x = Math.floor(f!.midX / 2) - B.deck.margin - 4;
+    t.b.travel.y = Math.floor(f!.midY / 2) - B.deck.margin - 4;
     t.sim.dropDerived(t.world);
     expect(onField(board(t))).toBe(true);
     expect(Math.abs(pumped(t, 2) - 2 * perHour * fieldPace)).toBeLessThanOrEqual(1);

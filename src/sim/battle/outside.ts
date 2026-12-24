@@ -12,7 +12,7 @@ import { change, lay, rankOf, room, total } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
-import { groundKey, travelled } from './terrain';
+import { crush, groundKey, tileOfGround } from './terrain';
 import type { Otter } from './types';
 import { FAR, canGoOut, claimed, isCutOff, nearest, offDeck, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
@@ -21,7 +21,7 @@ import { FAR, canGoOut, claimed, isCutOff, nearest, offDeck, reachOf, sidesOf, t
 // ------------------------------------------------------------------------------------------------
 
 function keyOf(g: Board, tile: TileIndex): string {
-  return String(groundKey(g.b, tile, g.d.width, g.d.height));
+  return groundKey(g.b, tile, g.d.width);
 }
 
 /** Pieces left in a rock or vein, 0 where none stands. */
@@ -61,9 +61,7 @@ export function patchOf(g: Board, tile: TileIndex): TileIndex[] {
 
 /** Tiles that are marked, always in the same order. */
 export function markedTiles(g: Board): TileIndex[] {
-  const { width, height } = g.d;
-  const gone = travelled(g.b);
-  return Object.keys(g.b.land.marked).map((key) => (Number(key) % height) * width + Math.floor(Number(key) / height) - gone);
+  return Object.keys(g.b.land.marked).map((key) => tileOfGround(g.b, key, g.d.width, g.d.height)).sort((p, q) => p - q);
 }
 
 /** Marks rocks and veins for digging, or takes the marks off. Of many tiles those count that can be marked. */
@@ -95,11 +93,17 @@ export function leaveBehind(g: Battle): void {
   }
 }
 
-/** Forgets ground that has passed the edge of the map for good. */
-export function forgetGround(g: Battle): void {
-  const { left } = g.b.land;
-  const from = travelled(g.b) * g.d.height;
-  for (const key of Object.keys(left)) if (Number(key) < from) delete left[key];
+/** The machine crushes the rocks in its way. */
+export function crushRocks(g: Battle): void {
+  for (const tile of crush(g.cfg, g.d.seed, g.b, g.d.width)) {
+    delete g.b.land.marked[keyOf(g, tile)];
+    g.ctx.emit({ type: 'land.crushed', tile });
+  }
+}
+
+/** Nobody digs under the machine. */
+export function unmarkUnder(g: Battle): void {
+  for (const tile of markedTiles(g)) if (g.d.deck[tile] === 1) delete g.b.land.marked[keyOf(g, tile)];
 }
 
 // ------------------------------------------------------------------------------------------------

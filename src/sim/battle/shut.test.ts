@@ -6,7 +6,7 @@ import { hourTicks } from './calendar';
 import { onDeck } from './derive';
 import { moduleProblem } from './modules';
 import { isOutside, outsiders } from './outside';
-import { BARE, HOUSE, bench, fell, free, give, putBuilding, type Bench } from './testHelpers';
+import { BARE, HOUSE, bench, fell, free, give, putBuilding, type Bench, rolling } from './testHelpers';
 
 const B = battleConfig.battle;
 const HOUR = hourTicks(battleConfig);
@@ -32,7 +32,7 @@ describe('a hole between two parts of the machine', () => {
     for (let y = 1; y < N - 1; y++) if (y !== 4) putBuilding(t, 'wall', N - 1, y);
     putBuilding(t, 'wall', N - 1, 4);
     wreck(t, N - 1, 4);
-    if (moving) t.b.travel.phase = 'moving';
+    if (moving) rolling(t);
     t.b.otters.forEach((_, i) => stand(t, i, N + 2, 2 + 2 * i));
     return t;
   };
@@ -56,7 +56,7 @@ describe('a hole between two parts of the machine', () => {
     putBuilding(t, 'wall', 0, 4);
     wreck(t, 0, 4);
     give(t, { tile: t.at(1, 6) }, 'stone', 25);
-    t.b.travel.phase = 'moving';
+    rolling(t);
     t.until(() => !base(t)[String(t.at(0, 4))]!.wrecked, 2 * HOUR);
     t.b.otters.forEach((_, i) => expect(home(t, i)).toBe(true));
   });

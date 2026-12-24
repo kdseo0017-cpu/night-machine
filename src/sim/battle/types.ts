@@ -350,13 +350,20 @@ export interface RaidState {
   lively: number;
 }
 
-/** The machine's drive. It stands on fixed map tiles; the ground passes under it toward smaller x. */
+/** The machine's drive. It stands on fixed map tiles; the ground passes under it, the other way than it drives. */
 export interface Travel {
   phase: 'anchored' | 'folding' | 'moving' | 'lowering';
   /** Ticks left of folding or lowering, 0 otherwise. */
   left: number;
-  /** Thousandths of a tile travelled since the start. */
+  /** Whole tiles between where the run began and where the machine is now, east and south. */
+  x: number;
+  y: number;
+  /** Thousandths of a tile driven in all. */
   gone: number;
+  /** The step from tile to tile under way: its direction, which stays the machine's while it stands, and the thousandths of a tile done of it (0 = it is on whole tiles). */
+  step: { dx: number; dy: number; done: number };
+  /** Where it is going, or null: `made` steps done of the straight way `dx, dy` that began at `x, y`. `on` = it goes on beyond the end. */
+  way: { x: number; y: number; dx: number; dy: number; made: number; on: boolean } | null;
   /** The player has pressed depart, and somebody is still outside: the anchors fold once the last one is aboard. */
   leaving: boolean;
 }
@@ -369,11 +376,9 @@ export interface BattleState {
   deck: { x: number; y: number; size: number };
   /** The modules joined to it. */
   joined: Joined[];
-  /** Rows of the map free of rocks, from the first to the one after the last. They follow the machine's width when it folds its anchor. */
-  lane: { from: number; to: number };
   /**
-   * What otters have done to the ground, by ground and not by map tile (./terrain.ts, `groundKey`): pieces left in rocks
-   * and veins that somebody has dug at (0 = dug out, flat ground now), and those the player has marked for digging.
+   * What was done to the ground, by ground and not by map tile (./terrain.ts, `groundKey`): pieces left in rocks and
+   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), and those the player has marked for digging.
    */
   land: { left: Record<string, number>; marked: Record<string, true> };
   objects: DeckObject[];

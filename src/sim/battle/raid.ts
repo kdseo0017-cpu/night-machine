@@ -194,9 +194,9 @@ export function setLever(g: Battle, down: boolean): CommandResult {
  * The player departs or anchors. With the lever still down after a raid, departing raises it in the same press; during a
  * raid it does not (docs/design/raids-screen.md, 1.5.4).
  */
-export function orderTravel(g: Battle, moving: boolean): CommandResult {
+export function orderTravel(g: Battle, moving: boolean, order = (): CommandResult => setTravel(g, moving)): CommandResult {
   if (moving && g.b.leverDown && !g.b.raid && hasFuel(g)) setLever(g, false);
-  return setTravel(g, moving);
+  return order();
 }
 
 export function endRaidIfCleared(g: Battle): void {
