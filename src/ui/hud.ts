@@ -20,7 +20,7 @@ import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
 import type { Portrayed } from './painter';
 import { aboard, foodClass, moodColor, moodStep, productHtml, roomHtml, tableHtml } from './panels';
-import { known, lockText } from './research';
+import { known, lockText, showAs } from './research';
 import type { Session } from './session';
 import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, otterHtml, panelHtml, spanText, tileHtml } from './words';
@@ -283,6 +283,7 @@ export class Hud {
         const picture = drawn.get(def);
         if (picture) canvas.getContext('2d')?.putImageData(picture, 0, 0);
         else drawIcon(canvas, def, w, h);
+        showAs(def, canvas.toDataURL());
       }
     };
     // The graphics card may be lost meanwhile: then the flat drawings do, until the next painter is there.

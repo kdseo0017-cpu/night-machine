@@ -1,6 +1,7 @@
-// Refinery, 1 x 2: an open kettle that is stirred, and what it makes in the tray in front: drums of fuel or blocks of polymer.
+// Refinery, 1 x 2: an open kettle that is stirred, and what it makes in the tray in front: fuel cans or blocks of polymer.
 //   state: { mode: idle/work/nopower, product: 'chemfuel' | 'polymer', fill: 0..1 = the tray, hurt }
 import { clamp01, crack, mixPaint, Mesher, own, Rig, rng, slots, statusLight, TAU, tone } from './kit.js';
+import { can } from './goods.js';
 import { cabinet, lamp, shutter, soot, TOP, TRAY, tray } from './cabinet.js';
 
 const Z = { back: -0.95, front: 0.3, end: 0.94, kettle: -0.325 };
@@ -41,13 +42,12 @@ export function build({ cap = 1 } = {}) {
     }
   });
 
-  // What comes out: round drums of fuel, square blocks of polymer.
+  // What comes out: fuel cans, as they lie on the floor and in the racks, and square blocks of polymer.
   const deep = Z.end - Z.front - 0.08;
   for (let i = 0; i < PACKS; i++) {
     const x = (i % 3 - 1) * 0.205, pz = Z.end - 0.07 - (Math.floor(i / 3) + 0.5) * (deep / 2);
     m.part(`chem${i}`, 0, 0, 0, () => {
-      m.cyl(x, TRAY.floor + 0.09, pz, 0.094, 0.18, 18, C.chemDark, { top: C.chem, bevel: 0.02 });
-      m.cyl(x, TRAY.floor + 0.19, pz, 0.035, 0.03, 8, C.light, { bevel: 0.01 });
+      m.at(x, TRAY.floor, pz, i % 2 ? Math.PI : 0, () => can(m, 0.25));
     }, 'tray');
     m.part(`poly${i}`, 0, 0, 0, () => m.box(x, TRAY.floor + 0.08, pz, 0.175, 0.16, 0.2, C.polymerDark, { top: C.polymer, bevel: 0.03 }), 'tray');
   }

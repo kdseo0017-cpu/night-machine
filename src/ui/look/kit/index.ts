@@ -21,7 +21,7 @@ export const KIT: Record<string, KitModule> = {
   tallRock: rock, oreVein, field, rig, shard: monster,
 };
 
-const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel'), mushroom: goodsKit('mushrooms'), fineMeal: goodsKit('fineMeal', 0.15), simpleMeal: goodsKit('simpleMeal'), preservedMeal: goodsKit('preservedMeal') };
+const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel'), mushroom: goodsKit('mushrooms'), fineMeal: goodsKit('fineMeal', 0.15), simpleMeal: goodsKit('simpleMeal'), preservedMeal: goodsKit('preservedMeal'), component: goodsKit('component', 0.15), chemfuel: goodsKit('chemfuel', 0.18) };
 
 export const ITEMS: readonly KitThing[] = Object.values(GOODS);
 

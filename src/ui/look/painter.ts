@@ -436,7 +436,7 @@ export class LookPainter implements Painter {
       if (!glow || !show.working.has(o.id)) continue;
       const def = objectDef(cfg, o);
       const [w, h] = o.turned ? [def.h, def.w] : [def.w, def.h];
-      const flicker = 1 + 0.12 * Math.sin(now * 7 + o.id) + 0.06 * Math.sin(now * 17.3 + o.id);
+      const flicker = glow.steady ? 1 : 1 + 0.12 * Math.sin(now * 7 + o.id) + 0.06 * Math.sin(now * 17.3 + o.id);
       _c.setRGB(glow.color[0] / 255, glow.color[1] / 255, glow.color[2] / 255, THREE.SRGBColorSpace);
       rig.flash((o.tile % d.width) + w / 2, 0.9, Math.floor(o.tile / d.width) + h / 2, glow.reach * 1.1, _c, 2.2 * glow.strength * flicker);
     }

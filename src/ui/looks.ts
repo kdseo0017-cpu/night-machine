@@ -11,8 +11,10 @@ export interface Look {
   light: string;
   dark: string;
   accent: string;
-  /** The light it gives while it works. */
-  glow?: { color: readonly [number, number, number]; reach: number; strength: number };
+  /** The light it gives while it works; that of a fire flickers, that of a lamp is steady. */
+  glow?: { color: readonly [number, number, number]; reach: number; strength: number; steady?: boolean };
+  /** Chips and dust fly up from it as a piece is done. */
+  sheds?: boolean;
 }
 
 const LOOKS: Record<string, Look> = {
@@ -25,16 +27,16 @@ const LOOKS: Record<string, Look> = {
   heart: { shape: 'heart', face: '#7d868e', light: '#c3ccd3', dark: '#343b41', accent: '#ff8a1f' },
   bed: { shape: 'bed', face: '#7fb1c9', light: '#f4efe2', dark: '#8a623c', accent: '#5d93ad' },
   rig: { shape: 'derrick', face: '#e08a2c', light: '#ffc07a', dark: '#6e3d0f', accent: '#cfd8de' },
-  smelter: { shape: 'furnace', face: '#8d5a4c', light: '#c99482', dark: '#43261f', accent: '#ff9a3a', glow: { color: [255, 130, 50], reach: 2.2, strength: 0.5 } },
+  smelter: { shape: 'furnace', face: '#8d5a4c', light: '#c99482', dark: '#43261f', accent: '#ff9a3a', glow: { color: [255, 130, 50], reach: 2.2, strength: 0.5 }, sheds: true },
   fuelTank: { shape: 'tank', face: '#6b7391', light: '#b3bbdb', dark: '#2c3046', accent: '#ff9a2e' },
   pebbleBoard: { shape: 'board', face: '#8b6a44', light: '#d9c49a', dark: '#4a3522', accent: '#9fc6c2' },
   materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c' },
   freezerRack: { shape: 'shelf', face: '#7fa9c4', light: '#d6efff', dark: '#2b4152', accent: '#bfe8ff' },
   stove: { shape: 'stove', face: '#8a8f96', light: '#d5dade', dark: '#3a3f45', accent: '#ff8a3a', glow: { color: [255, 160, 80], reach: 1.8, strength: 0.4 } },
-  // Plain stand-ins until the real look comes.
-  workbench: { shape: 'bench', face: '#8f9aa3', light: '#d3dce2', dark: '#3b444c', accent: '#d9b45a' },
-  refinery: { shape: 'furnace', face: '#5f7a63', light: '#a5c4a8', dark: '#26352a', accent: '#ffc23a', glow: { color: [255, 190, 70], reach: 2, strength: 0.4 } },
-  researchBench: { shape: 'desk', face: '#6a7f9c', light: '#b4c8e2', dark: '#2c3a4d', accent: '#8fe3ff', glow: { color: [140, 215, 255], reach: 1.8, strength: 0.35 } },
+  // At work only the magnifier or the screens light up, and softly [director 2026-12-23]. What the refinery stirs gives no light.
+  workbench: { shape: 'bench', face: '#8f9aa3', light: '#d3dce2', dark: '#3b444c', accent: '#d9b45a', glow: { color: [255, 224, 176], reach: 1.6, strength: 0.25, steady: true } },
+  refinery: { shape: 'furnace', face: '#5f7a63', light: '#a5c4a8', dark: '#26352a', accent: '#ffc23a' },
+  researchBench: { shape: 'desk', face: '#6a7f9c', light: '#b4c8e2', dark: '#2c3a4d', accent: '#8fe3ff', glow: { color: [170, 205, 235], reach: 1.7, strength: 0.25, steady: true } },
   mushroom: { shape: 'crop', face: '#c9a2d8', light: '#f3ddfb', dark: '#6b4a78', accent: '#5a4633' },
   module: { shape: 'deck', face: '#6d7780', light: '#aab6bf', dark: '#343b41', accent: '#ff9a2e' },
   tallRock: { shape: 'rock', face: '#7f786d', light: '#a49c8e', dark: '#4b463f', accent: '#5f594f' },

@@ -317,8 +317,10 @@ export class GroundSigns {
       state.seed = 1;
       const mount = onWall(def);
       const out = awayFrom(board, x, y);
+      const kit = kitOf(def);
       const along = config.buildings[def]?.door === true && runsUp(board, tiles[0] as number) ? Math.PI / 2 : 0;
-      this.ghosts.put(kitOf(def), { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : turned ? -Math.PI / 2 : along, state, now, _c.copy(color).multiplyScalar(k));
+      const across = kit.wide && o && o.w < o.h ? Math.PI / 2 : 0;
+      this.ghosts.put(kit, { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : (turned ? -Math.PI / 2 : along) + across, state, now, _c.copy(color).multiplyScalar(k));
     };
     for (const j of signs.plans) {
       const tiles = jobTiles(board, j);

@@ -11,7 +11,8 @@ const STEEL = paint('#a4c3e8', 0.28, 0.6), STEEL_D = paint('#7596c4', 0.32, 0.55
 const POT = paint('#c99a4e', 0.85), POT_D = paint('#a97a38', 0.88), CANE = paint('#cdbb66', 0.6), CANE_D = paint('#93903f', 0.65), BAND = paint('#6f9f35', 0.7);
 const BOWL = paint('#8a5a34', 0.7), PLATE = paint('#f2efe6', 0.35), TRAY = paint('#8e2f45', 0.45), GOLD = paint('#e2b13c', 0.35, 0.5);
 const STEW = paint('#a86a35', 0.5), GREEN = paint('#5fae3c', 0.6), CARROT = paint('#ee7d28', 0.5), MEAT = paint('#a44a34', 0.55), BERRY = paint('#c9324a', 0.4), RICE = paint('#f7efd2', 0.7);
-const TIN = paint('#c4ccd2', 0.25, 0.7), LABEL = paint('#7a8c69', 0.6), CHEM = paint('#ea6a1f', 0.38, 0.1), CHEM_D = paint('#8f2f14', 0.45, 0.1), POLY = paint('#9a6be0', 0.32), POLY_D = paint('#6a43b0', 0.36), TEALC = paint('#23a79c', 0.4, 0.1);
+const TIN = paint('#c4ccd2', 0.25, 0.7), LABEL = paint('#7a8c69', 0.6), CAN = paint('#556372', 0.6, 0.15), CAN_L = paint('#c3cdd6', 0.55, 0.2), BANDED = paint('#e08f22', 0.6), POLY = paint('#9a6be0', 0.32), POLY_D = paint('#6a43b0', 0.36);
+const COG = paint('#97a4af', 0.6, 0.25), BUSH = paint('#b9753c', 0.55, 0.3), HOLE = paint('#12151a', 0.9);
 const CORAL = paint('#d2553a', 0.55), RIM = paint('#f3e3c4', 0.75), FOOT = paint('#f7f0de', 0.8);
 
 /** One mushroom: a round coral cap with a pale rim and pale dots, on a stout stem. */
@@ -48,6 +49,27 @@ export function lyingTin(m, x, y, z, r, long, P) {
   m.cyl(x, y + r, z, r * 0.94, long, 10, P, { axis: 'z', bevel: 0, cap: false });
   for (const at of [-0.17, 0.17]) m.cyl(x, y + r, z + at * long, r * 0.98, long * 0.1, 10, tone(P, 0.6), { axis: 'z', bevel: 0 });
   for (const e of [-1, 1]) m.cyl(x, y + r, z + e * long * 0.46, r, long * 0.12, 10, TIN, { axis: 'z', bevel: 0, capStart: true });
+}
+
+/** A toothed wheel lying flat, r = to the tips of its eight teeth: a raised rim, a copper bush, a hole. (x, z) = its middle, y = what it lies on. */
+export function cog(m, x, y, z, r, h, P = COG) {
+  const body = r * 0.74;
+  m.cyl(x, y + h / 2, z, body, h, 14, tone(P, 0.8), { top: tone(P, 1.12), bevel: h * 0.18 });
+  for (let i = 0; i < 8; i++) m.at(x, y + h / 2, z, (i / 8) * Math.PI * 2, () => m.box(r * 0.83, 0, 0, r * 0.34, h, r * 0.3, tone(P, 0.72), { top: P, bevel: h * 0.14 }));
+  m.cyl(x, y + h + 0.002, z, body * 0.78, 0.004, 14, tone(P, 0.5), { bevel: 0 });
+  m.cyl(x, y + h + 0.008, z, body * 0.52, 0.018, 12, BUSH, { bevel: 0.005 });
+  m.cyl(x, y + h + 0.019, z, body * 0.27, 0.004, 10, HOLE, { bevel: 0 });
+}
+/** The outline of a fuel can from its broad side, in shares of its height: a cut-off shoulder under the spout. */
+const CAN_AT = [[-0.37, 0.5], [0.37, 0.5], [0.37, 0.02], [0.13, -0.2], [-0.37, -0.2]];
+/** A fuel can on its broad side, `long` from its foot to its handle: the handle with its gap, the slanting spout, a band across. (0, 0, 0) = its middle, on what it lies on; its foot is at +z. */
+export function can(m, long, P = CAN) {
+  const deep = 0.36 * long, d = deep / 2;
+  m.prism(CAN_AT.map(([x, z]) => [x * long, z * long]), 0, deep, P, { top: tone(P, 1.12), bevel: 0.022 });
+  m.box(0, d, 0.23 * long, 0.755 * long, deep * 1.02 + 0.004, 0.2 * long, BANDED, { bevel: 0.022 });
+  for (const x of [-0.31, 0.05]) m.box(x * long, d, -0.29 * long, 0.12 * long, deep * 0.6, 0.22 * long, CAN_L, { bevel: 0.012 });
+  m.box(-0.13 * long, d, -0.44 * long, 0.48 * long, deep * 0.6, 0.12 * long, CAN_L, { bevel: 0.014 });
+  m.at(0.27 * long, d, -0.11 * long, -0.74, () => m.box(0, 0, -0.13 * long, 0.19 * long, deep * 0.66, 0.34 * long, CAN_L, { bevel: 0.016 }));
 }
 
 const M = {
@@ -112,11 +134,8 @@ const M = {
     m.at(0, 0, -0.12, 1.45, () => lyingTin(m, 0, 0, 0, 0.085, 0.2, LABEL));
     m.at(0.01, 0.13, 0.03, 0.5, () => lyingTin(m, 0, 0, 0, 0.085, 0.2, LABEL));
   },
-  chemfuel(m) { // an orange-red canister with a black cap and a warning band
-    m.box(0, 0.15, 0, 0.36, 0.28, 0.24, CHEM, { top: tone(CHEM, 1.1) });
-    m.box(0, 0.292, 0, 0.09, 0.014, 0.2, P.cream, { bevel: 0 });
-    m.box(-0.1, 0.32, 0, 0.12, 0.05, 0.05, CHEM_D, { bevel: 0.015 });
-    m.cyl(0.115, 0.32, 0, 0.045, 0.06, 8, P.black);
+  chemfuel(m) { // one fuel can, on its broad side
+    m.at(0, 0, 0, 0.12, () => can(m, 0.42));
   },
   polymer(m) { // violet spools
     for (const s of [-1, 1]) {
@@ -125,12 +144,9 @@ const M = {
     }
     m.cyl(0, 0.25, 0, 0.075, 0.26, 12, tone(POLY, 1.25), { axis: 'x', bevel: 0.02 });
   },
-  component(m) { // a teal block with a brass gear on it
-    m.box(0, 0.08, 0, 0.36, 0.16, 0.32, TEALC, { top: tone(TEALC, 1.05) });
-    m.cyl(0.02, 0.185, 0, 0.1, 0.05, 12, GOLD, { bevel: 0.012 });
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; m.at(0.02 + Math.cos(a) * 0.105, 0.185, Math.sin(a) * 0.105, -a, () => m.box(0, 0, 0, 0.05, 0.045, 0.05, GOLD, { bevel: 0.01 })); }
-    m.cyl(0.02, 0.215, 0, 0.035, 0.03, 8, P.black, { bevel: 0.005 });
-    for (const s of [-1, 1]) m.box(-0.13, 0.17, s * 0.09, 0.05, 0.03, 0.06, P.steelL, { bevel: 0.01 });
+  component(m) { // one large toothed wheel, and a small one on its rim
+    cog(m, 0, 0, 0, 0.2, 0.075);
+    m.at(0.115, 0.08, 0.1, 0.4, () => cog(m, 0, 0, 0, 0.105, 0.05), 0.1);
   },
 };
 export { ORE, ORE_HOT, STEEL, STEEL_D, TIN, LABEL };

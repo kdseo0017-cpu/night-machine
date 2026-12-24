@@ -15,6 +15,7 @@ import type { Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { Camera } from './camera';
 import { DIMMEST, LeverScene } from './lamps';
+import { lookOf } from './looks';
 import type { Cues } from './painter';
 import { bedUnder, faceOf } from './panels';
 import { Lids } from './racks';
@@ -46,6 +47,8 @@ export const GUN = {
 };
 /** How a shell throws those it does not kill: how high in tiles, for how many seconds, and how far. [Claude, for testing] */
 const TOSS = { up: 0.55, seconds: 0.42, far: 0.75, reach: 2.4 };
+/** Pieces an hour from which on a device no longer tells of each one: that would be a rattle. [Claude, for testing] */
+const STREAM = 12;
 
 /** Seconds a bullet is on its way in the picture. */
 export const flight = (from: Spot, to: Spot): number => Math.min(GUN.longest, Math.hypot(to.x - from.x, to.y - from.y) / GUN.bullet);
@@ -427,9 +430,10 @@ export class Show {
           break;
         case 'device.made': {
           const o = b.objects.find((x) => x.id === e.object);
-          if (!o || !objectDef(cfg, o).device?.crewed || session.speed > 3) break;
+          const device = o && objectDef(cfg, o).device;
+          if (!o || !device?.crewed || session.speed > 3 || paceHere(board, device, o.makes) > STREAM) break;
           const at = middle(o.tile);
-          this.cues?.made(at);
+          if (lookOf(o.def).sheds) this.cues?.made(at);
           this.play('work', at);
           break;
         }

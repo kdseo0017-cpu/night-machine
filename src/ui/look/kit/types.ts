@@ -13,7 +13,7 @@ import type { Air, Model, Rig, Words } from '../models';
 export type Motion =
   | 'idle' | 'walk'
   // otters
-  | 'carry' | 'build' | 'dig' | 'reach' | 'cook' | 'plant' | 'harvest' | 'eat' | 'relax' | 'ready' | 'fire' | 'hit' | 'gear' | 'sleep' | 'down'
+  | 'carry' | 'build' | 'dig' | 'reach' | 'craft' | 'study' | 'cook' | 'plant' | 'harvest' | 'eat' | 'relax' | 'ready' | 'fire' | 'hit' | 'gear' | 'sleep' | 'down'
   // passing the time and holding a post (../pastimes.ts); `Sat` = the same, sitting on the floor
   | 'lean' | 'scan' | 'patrol' | 'warm' | 'pat' | 'talk' | 'talkSat' | 'sip' | 'clean' | 'doze' | 'toss' | 'watch' | 'watchSat'
   // with a hurt one over the shoulder; hanging there

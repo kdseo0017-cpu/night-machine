@@ -14,7 +14,7 @@ import { Rig } from './rig.js';
 import { P, clamp01, smooth, frac, lerp, TAU } from './common.js';
 import { ARMOR, ARMOR_D, HELMET, launcher, rifle } from './gear.js';
 
-export const ACTS = ['idle', 'walk', 'carry', 'dig', 'build', 'cook', 'plant', 'harvest', 'eat', 'sleep', 'ready', 'fire', 'hit', 'down', 'haul', 'carried', 'gear', 'relax', 'tired', 'hungry', 'study', 'reach', 'lean', 'scan', 'patrol', 'warm', 'pat', 'talk', 'talkSat', 'sip', 'clean', 'doze', 'toss', 'watch', 'watchSat'];
+export const ACTS = ['idle', 'walk', 'carry', 'dig', 'build', 'cook', 'plant', 'harvest', 'eat', 'sleep', 'ready', 'fire', 'hit', 'down', 'haul', 'carried', 'gear', 'relax', 'tired', 'hungry', 'study', 'craft', 'reach', 'lean', 'scan', 'patrol', 'warm', 'pat', 'talk', 'talkSat', 'sip', 'clean', 'doze', 'toss', 'watch', 'watchSat'];
 const FUR = tintPaint(2, 1, 0.85), FUR_L = tintPaint(2, 1.22, 0.85), FUR_D = tintPaint(2, 0.62, 0.85), CREAM = paint('#f0d9b4', 0.85), NOSE = paint('#1c1512', 0.4), EYE = paint('#120d0b', 0.2), SHINE = paint('#ffffff', 0.3);
 const DENIM = paint('#3f7fce', 0.8), DENIM_L = paint('#5a97de', 0.8), DENIM_D = paint('#2c5c9c', 0.82), BRASS = paint('#e8b843', 0.4, 0.5), SCARF = tintPaint(1, 1, 0.9), SCARF_D = tintPaint(1, 0.7, 0.9);
 const HANDLE = paint('#b5793f', 0.7);
@@ -179,6 +179,8 @@ const A = {
   },
   // at a bench: leaning in, one paw at work, the head going from paper to screen
   study(p, t, n) { const a = Math.sin(t * 7 + n), look = smooth(Math.sin(t * 0.8 + n) * 2) - 0.5; p.lean = -0.22; p.rs = 1.4 + 0.14 * a; p.ri = 0.1 + 0.16 * a; p.ls = 1.4 - 0.1 * a; p.li = -0.05; p.ar = 1.5; p.hp = -0.1; p.hy = look * 0.8; p.ty = 0.35 * Math.sin(t * 1.4 + n); p.t2 = 0.35 * Math.sin(t * 1.4 + n - 0.7); p.shut = blink(t, n); },
+  // at the workbench: the left paw holds the part, the right one works on it in short strokes; now and then it looks at it from the side
+  craft(p, t, n) { const u = frac(t * 0.19 + n * 0.3), rest = u > 0.8 ? Math.sin(((u - 0.8) / 0.2) * Math.PI) : 0, a = Math.sin(t * 6.2 + n) * (1 - rest); p.lean = -0.24 + 0.1 * rest; p.ls = 1.5 + 0.08 * rest; p.li = 0.22; p.rs = 1.5 + 0.09 * a + 0.12 * rest; p.ri = 0.2 + 0.2 * a; p.lo = p.ro = 0; p.ar = 1.5; p.hp = -0.2 + 0.12 * rest; p.hr = 0.05 * a + 0.3 * rest; p.twist = 0.05 * a; p.gl = 0.2; p.gr = -0.2; p.ty = 0.3 * Math.sin(t * 1.3 + n); p.t2 = 0.3 * Math.sin(t * 1.3 + n - 0.8); p.shut = blink(t, n); },
   reach(p, t, n) { const b = Math.sin(t * 2 + n); p.lean = -0.25; p.ls = p.rs = 1.55 + b * 0.04; p.li = -0.1; p.ri = 0.1; p.ar = 1.5; p.hp = 0.05; p.gl = 0.2; p.gr = -0.2; p.ty = 0.2 * b; p.shut = blink(t, n); },
 };
 // ---- with nothing to do: small and plain, nothing that could be taken for work. Told apart from above by where the paws

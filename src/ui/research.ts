@@ -8,8 +8,9 @@ import { drawIcon } from './art';
 import { escape, sender } from './bits';
 import { t } from './i18n';
 
-/** Pictures of things as addresses, drawn once. */
+/** Pictures of things as addresses: those on the build buttons, as whoever draws the game draws them; until these are there, a flat one. */
 const pictures = new Map<string, string>();
+export const showAs = (def: string, src: string): void => void pictures.set(def, src);
 
 function picture(board: Board, def: string): string {
   let src = pictures.get(def);

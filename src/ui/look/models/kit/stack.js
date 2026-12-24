@@ -6,10 +6,12 @@ import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
 import { rng } from '../core/rng.js';
 import { hash2 as hash } from '../../noise.ts';
-import { ORE, ORE_HOT, STEEL as BRIGHT, STEEL_D as BRIGHT_D, TIN as BRIGHT_TIN, LABEL, boulder, coal, beam, lyingTin } from './goods.js';
+import { ORE, ORE_HOT, STEEL as BRIGHT, STEEL_D as BRIGHT_D, TIN as BRIGHT_TIN, LABEL, boulder, coal, beam, lyingTin, cog, can } from './goods.js';
 
 const BEAM = 0.25;
 const CAN = 0.145;
+const WHEEL = 0.085;
+const FUEL_CAN = 0.46;
 const TURN = Math.PI / 2;
 /** So much bare metal beside a wall lamp would be one white glare: in a pile it is brushed. */
 const brushed = (p) => ({ ...p, r: 0.62 });
@@ -39,6 +41,10 @@ const ore = (i) => (m) => {
   addFaces(m, shardFaces(r, s, s * 0.8, s * 0.95, 6, { depth: [0.5, 0.9] }), ORE, { paintFn: () => (r() < 0.24 ? ORE_HOT : tone(ORE, 0.8 + r() * 0.5)) });
 };
 const shale = (i) => (m) => { const r = rng(57 + i); coal(m, r, 0, 0, 0, 0.095 + 0.045 * r()); };
+/** Toothed wheels: large ones flat, small ones leaning on them. */
+const cogs = (i) => (m) => (i < 5 ? cog(m, 0, 0, 0, 0.215, WHEEL) : m.at(0, 0, 0, 0, () => cog(m, 0, 0, 0, i % 2 ? 0.215 : 0.15, WHEEL), i % 3 ? 0.16 : -0.12));
+/** Fuel cans on their broad side, head to foot. */
+const cans = (i) => (m) => m.at(0, 0, 0, i % 2 ? Math.PI : 0, () => can(m, FUEL_CAN));
 /** A heap: a wide ring, a narrow one on it, one on top. */
 const heap = (first, y0, step) => [
   ...Array.from({ length: first }, (_, k) => [Math.cos((k / first) * 6.283) * 0.29, y0, Math.sin((k / first) * 6.283) * 0.29, k * 1.3]),
@@ -58,6 +64,14 @@ const PILES = {
   preservedMeal: {
     piece: tins, high: CAN, top: 7, slack: [0.01, 0.04, 0.1],
     at: [...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => [x * 0.207, 0, z * 0.207, 0]), [-0.2, CAN, -0.2, 0], [0.2, CAN, -0.19, 0], [-0.18, CAN, 0.2, 0], [-0.1, 2 * CAN, -0.16, 0.25]],
+  },
+  component: {
+    piece: cogs, high: WHEEL + 0.02, top: 5, slack: [0.015, 0.5, 0.05],
+    at: [...[[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([x, z]) => [x * 0.225, 0, z * 0.225, 0.2]), [0, WHEEL, 0.02, 0], [-0.24, WHEEL, 0.22, 0.4], [0.22, WHEEL, -0.2, 0.1], [0.2, WHEEL, 0.24, 0.7], [-0.17, 2 * WHEEL, -0.16, 0.3]],
+  },
+  chemfuel: {
+    piece: cans, high: 0.36 * FUEL_CAN, top: 4, slack: [0.01, 0.04, 0.06],
+    at: [...[[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([x, z]) => [x * 0.215, 0, z * 0.235, 0]), [-0.16, 0.36 * FUEL_CAN, 0.18, TURN], [0.2, 0.36 * FUEL_CAN, -0.18, 0.25], [-0.2, 0.36 * FUEL_CAN, -0.2, 0.1]],
   },
   ore: { piece: ore, high: 0.14, top: 99, slack: [0.05, 0.6, 0], at: heap(7, 0.09, 0.13) },
   shale: { piece: shale, high: 0.11, top: 99, slack: [0.05, 0.6, 0], at: [...heap(9, 0.07, 0.1), ...[0, 1, 2, 3, 4].map((k) => [Math.cos(k * 1.257) * 0.16, 0.09, Math.sin(k * 1.257) * 0.16, k])].sort((a, b) => a[1] - b[1]) },

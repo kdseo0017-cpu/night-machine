@@ -204,8 +204,8 @@ const table = (model: KitThing['model'], height: number): KitThing => ({
   },
 });
 export const stove: KitThing = { ...table(stoveModel, 0.8), serve: 'cook' };
-export const workbench = table(workbenchModel, 0.95);
-export const research = table(researchModel, 0.95);
+export const workbench: KitThing = { ...table(workbenchModel, 0.95), serve: 'craft' };
+export const research: KitThing = { ...table(researchModel, 0.95), serve: 'study' };
 
 // ---- to pass the time
 
