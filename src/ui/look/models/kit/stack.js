@@ -6,17 +6,22 @@ import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
 import { rng } from '../core/rng.js';
 import { hash2 as hash } from '../../noise.ts';
-import { ORE, ORE_HOT, STEEL as BRIGHT, STEEL_D as BRIGHT_D, TIN as BRIGHT_TIN, LABEL, boulder, coal, ingot, lyingTin } from './goods.js';
+import { ORE, ORE_HOT, STEEL as BRIGHT, STEEL_D as BRIGHT_D, TIN as BRIGHT_TIN, LABEL, boulder, coal, beam, lyingTin } from './goods.js';
 
-const INGOT = 0.115;
+const BEAM = 0.25;
 const CAN = 0.145;
 const TURN = Math.PI / 2;
 /** So much bare metal beside a wall lamp would be one white glare: in a pile it is brushed. */
 const brushed = (p) => ({ ...p, r: 0.62 });
 const [STEEL, STEEL_D, TIN] = [BRIGHT, BRIGHT_D, BRIGHT_TIN].map(brushed);
 
-const stone = (i) => (m) => boulder(m, rng(71 + i), 0, 0, 0, [0.185, 0.15, 0.17, 0.125][i % 4]);
-const steel = (i) => (m) => ingot(m, 0, 0, 0, 0.178, INGOT - 0.006, 0.43, tone(i % 3 === 1 ? STEEL_D : STEEL, 0.94 + ((i * 5) % 4) * 0.05));
+const stone = (i) => (m) => boulder(m, rng(71 + i), 0, 0, 0, [0.2, 0.15, 0.175, 0.12][i % 4]);
+/** Short pieces of a beam: upright, on their side, so that one sees the waist, and on their end, where one sees the whole outline. */
+const steel = (i) => (m) => {
+  const P = tone(i % 3 === 1 ? STEEL_D : STEEL, 0.94 + ((i * 5) % 4) * 0.05);
+  if (i === 7) m.at(0, BEAM * 0.6, 0, 0, () => beam(m, BEAM * 1.2, BEAM * 1.2, P), TURN);
+  else m.at(0, BEAM / 2, 0, 0, () => beam(m, BEAM, 0.43, P), 0, i === 4 || i === 6 ? TURN : 0);
+};
 /** Four tins on a tray, one or two of them on their side. */
 const tins = (i) => (m) => {
   const green = (k) => tone(LABEL, 0.92 + ((i * 3 + k) % 4) * 0.05);
@@ -47,12 +52,8 @@ const heap = (first, y0, step) => [
 const PILES = {
   stone: { piece: stone, high: 0.17, top: 99, slack: [0.03, 0.6, 0], at: heap(6, 0.12, 0.15) },
   steel: {
-    piece: steel, high: INGOT, top: 18, slack: [0.004, 0.02, 0.03],
-    at: [
-      ...[-1, 1].flatMap((z) => [-2, -1, 0, 1, 2].map((x) => [x * 0.187, 0, z * 0.224, 0])),
-      ...[-1, 1].flatMap((x) => [-1.5, -0.5, 0.5, 1.5].map((z) => [x * 0.222, INGOT, z * 0.19, TURN])),
-      ...[-1, 0, 1].map((x) => [x * 0.19 - 0.05, 2 * INGOT, 0.03, 0.05]),
-    ],
+    piece: steel, high: BEAM, top: 6, slack: [0.008, 0.03, 0.03],
+    at: [...[-1, 1].flatMap((z) => [-1, 0, 1].map((x) => [x * 0.295, 0, z * 0.23, 0])), [-0.18, BEAM, -0.2, TURN], [0.26, BEAM, 0.2, 0.15], [-0.16, BEAM, 0.24, TURN]],
   },
   preservedMeal: {
     piece: tins, high: CAN, top: 7, slack: [0.01, 0.04, 0.1],

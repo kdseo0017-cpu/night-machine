@@ -27,11 +27,21 @@ const lump = (m, r, x, y, z, s, cuts, paintFn) => m.at(x, y, z, r() * 6, () => a
 /** A grey boulder: flat faces, the upper ones light, and dark sides, so that the gap to the next one shows from above. */
 export const boulder = (m, r, x, y, z, s) => lump(m, r, x, y, z, s, 14, (_x, up) => tone(STONE, up < 0.35 ? 0.16 : 0.42 + 0.6 * up + 0.22 * r()));
 /** A lump of shale: black, and here and there a face that shines. */
-export const coal = (m, r, x, y, z, s) => lump(m, r, x, y, z, s, 10, (_x, up) => (up > 0.3 && r() < 0.3 ? SHALE_L : tone(SHALE, 0.7 + 1.1 * r())));
-/** A cast ingot, along z: a flat top and slanting sides. (x, z) = its middle, y = what it lies on. */
-export function ingot(m, x, y, z, wide, high, long, P) {
-  const [a, b] = [wide / 2, long / 2];
-  m.prism([[x - a, z - b], [x + a, z - b], [x + a, z + b], [x - a, z + b]], y, y + high, P, { flat: true, bevel: wide * 0.2, drop: high * 0.85, rim: tone(P, 0.6), side: tone(P, 0.3) });
+export const coal = (m, r, x, y, z, s) => lump(m, r, x, y, z, s, 10, (_x, up) => (up > 0.3 && r() < 0.3 ? SHALE_L : tone(SHALE, 0.45 + 0.8 * r())));
+/** Half the outline of a beam's end, from the middle of its foot up to the middle of its top, in shares of its height: x, y, and how light the side is that starts there. */
+const BEAM = [[0, 0, 0.5], [0.5, 0, 0.6], [0.5, 0.2, 0.5], [0.2, 0.38, 0.2], [0.2, 0.7, 0.14], [0.5, 0.76, 0.62], [0.5, 1, 1], [0, 1, 1]];
+/** A short, heavy piece of a steel beam, along z: a wide top plate, a drawn-in waist, a wide foot. (0, 0, 0) = its middle, so that it can also lie on its side or stand on its end. */
+export function beam(m, high, long, P) {
+  const at = (i, s, z) => [s * BEAM[i][0] * high, (BEAM[i][1] - 0.5) * high, z * long * 0.5];
+  const face = (pts, s, light) => m.fan(s > 0 ? pts : pts.reverse(), tone(P, light));
+  for (const s of [-1, 1]) {
+    for (let i = 0; i + 1 < BEAM.length; i++) face([at(i, s, -1), at(i + 1, s, -1), at(i + 1, s, 1), at(i, s, 1)], s, BEAM[i][2]);
+    // the end: foot, waist and plate
+    for (const [from, to] of [[1, 3], [3, 4], [4, 6]]) {
+      const half = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => i >= from && i <= to);
+      face([...half.map((i) => at(i, 1, s)), ...half.reverse().map((i) => at(i, -1, s))], s, 0.92);
+    }
+  }
 }
 /** A tin on its side, along z: from above one sees the ribs of its green wall. (x, z) = its middle, y = what it lies on. */
 export function lyingTin(m, x, y, z, r, long, P) {
@@ -41,9 +51,9 @@ export function lyingTin(m, x, y, z, r, long, P) {
 }
 
 const M = {
-  shale(m) { // black lumps that shine
-    const r = rng(34);
-    for (const [x, y, z, s] of [[-0.1, 0.08, 0.08, 0.105], [0.11, 0.08, 0.06, 0.11], [0.02, 0.08, -0.1, 0.105], [0, 0.17, 0.02, 0.095]]) coal(m, r, x, y, z, s);
+  shale(m) { // one large black lump, split into three that shine
+    const r = rng(86);
+    for (const [x, y, z, s] of [[-0.07, 0.12, -0.05, 0.145], [0.1, 0.1, -0.02, 0.12], [0, 0.09, 0.11, 0.115]]) coal(m, r, x, y, z, s);
   },
   ore(m) { // rusty lumps with bright copper facets
     const r = rng(12);
@@ -52,13 +62,12 @@ const M = {
       m.at(x, y, z, r() * 6, () => addFaces(m, f, ORE, { paintFn: () => (r() < 0.3 ? ORE_HOT : tone(ORE, 0.8 + r() * 0.5)) }));
     }
   },
-  stone(m) { // boulders, one large and two small
+  stone(m) { // one heavy boulder with a lower shoulder, as in its sign
     const r = rng(23);
-    for (const [x, y, z, s] of [[-0.05, 0.12, -0.03, 0.155], [0.12, 0.08, 0.08, 0.1], [-0.05, 0.07, 0.14, 0.08]]) boulder(m, r, x, y, z, s);
+    for (const [x, y, z, s] of [[-0.05, 0.14, -0.02, 0.17], [0.11, 0.08, 0.06, 0.125]]) boulder(m, r, x, y, z, s);
   },
-  steel(m) { // ingots, two below and one on them
-    for (const s of [-1, 1]) ingot(m, s * 0.095, 0, 0, 0.18, 0.11, 0.38, s < 0 ? STEEL : STEEL_D);
-    ingot(m, 0, 0.11, 0, 0.18, 0.11, 0.38, tone(STEEL, 1.08));
+  steel(m) { // a piece of a beam on its side: from above one sees its waist
+    m.at(0, 0.12, 0, 0, () => beam(m, 0.27, 0.42, STEEL), 0, Math.PI / 2);
   },
   mushrooms(m) {
     for (const [x, z, s, h] of [[-0.1, -0.07, 0.125, 0.08], [0.11, -0.05, 0.11, 0.07], [0.01, 0.11, 0.125, 0.08]]) toadstool(m, x, 0, z, s, h, 3, 9);
