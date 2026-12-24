@@ -1208,7 +1208,12 @@ export function drawMonster(ctx: Ctx, x: number, y: number, id: number, angle: n
   }
   // A roof of thick plates over its back.
   if (look.shell) for (const [px, py, r] of [[-0.14, 0.03, 0.2], [0.06, -0.1, 0.17], [0.05, 0.12, 0.16]] as const) {
-    const plate = (k: number): number[] => Array.from({ length: 6 }, (_, i) => (i / 6) * TAU + id).flatMap((a) => [px + Math.cos(a) * r * k, py + Math.sin(a) * r * k]);
+    // Broken stone: five corners, none like the other.
+    const plate = (k: number): number[] => Array.from({ length: 5 }, (_, i) => i).flatMap((i) => {
+      const odd = Math.sin(id * 3.1 + i * 4.7 + px * 40);
+      const a = ((i + odd * 0.28) / 5) * TAU + id;
+      return [px + Math.cos(a) * r * k * (1.05 + odd * 0.22), py + Math.sin(a) * r * k * (1.05 + odd * 0.22)];
+    });
     ctx.fillStyle = look.dark;
     polygon(ctx, plate(1.12));
     ctx.fill();
