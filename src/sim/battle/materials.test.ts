@@ -5,7 +5,7 @@ import { loadWorld, saveWorld } from '../../core/serialize';
 import { readBattle, type Board } from './battle';
 import { burnFuel, deviceStatus, full, fuelRate, fuelTicks, heldFuel, pieceTicks, readFuel } from './devices';
 import { fuelWorth, room } from './goods';
-import { BARE, bench, eventsOf, give, have, HOUSE, objectOf, putObject, rolling, setAll, type Bench } from './testHelpers';
+import { BARE, bench, eventsOf, give, have, HOUSE, objectOf, putBuilding, putObject, rolling, setAll, setHour, type Bench } from './testHelpers';
 import type { DeckObject } from './types';
 
 const B = battleConfig.battle;
@@ -109,6 +109,50 @@ describe('the workbench', () => {
     expect(have(t, PART)).toBe(component);
   });
 
+  it('hands over what lies in its tray when a plan comes to need it, a piece that is begun included', () => {
+    const t = house([]);
+    const id = putObject(t, 'workbench', 6, 1);
+    t.b.otters[0]!.marks.crafting = 'first';
+    t.b.otters[1]!.marks.construction = 'first';
+    const { steel } = B.structures.turret!.cost as { steel: number };
+    give(t, { tile: t.at(6, 6) }, 'steel', steel);
+    t.until(() => byId(t, id).progress > 0, HOUR);
+    expect(byId(t, id).holds.steel).toBeGreaterThan(0);
+    t.step({ type: 'build.place', def: 'turret', tile: t.at(4, 0), turned: false });
+    t.until(() => t.b.jobs.length === 0, 3 * HOUR);
+    expect([have(t, 'steel'), have(t, PART)]).toEqual([0, 0]);
+    // It goes on where it stopped.
+    const { progress } = byId(t, id);
+    expect(progress).toBeGreaterThan(0);
+    give(t, { tile: t.at(6, 6) }, 'steel', 3);
+    t.until(() => have(t, PART) === 1, EACH);
+  });
+
+  it('has its turn beside a smelter that never runs out of ore, also without a limit', () => {
+    for (const noLimit of [false, true]) {
+      const t = house([]);
+      t.b.otters[0]!.marks.crafting = 'first';
+      const smelter = putObject(t, 'smelter', 7, 1);
+      putObject(t, 'workbench', 5, 6);
+      give(t, { tile: t.at(6, 6) }, 'steel', 20);
+      give(t, { object: smelter }, 'ore', 40);
+      if (noLimit) t.step({ type: 'target.set', item: PART, amount: B.day.targets[PART]!.amount, noLimit });
+      t.until(() => have(t, PART) > 0, 4 * HOUR);
+      expect(have(t, 'ore')).toBeGreaterThan(0);
+    }
+  });
+
+  it('finishes what is begun when the target is lowered, and begins no more', () => {
+    const t = house(['crafting']);
+    const id = putObject(t, 'workbench', 6, 1);
+    give(t, { tile: t.at(6, 6) }, 'steel', 60);
+    t.step({ type: 'target.set', item: PART, amount: 4, noLimit: false });
+    t.until(() => have(t, PART) === 2 && byId(t, id).progress > 0, 4 * EACH);
+    t.step({ type: 'target.set', item: PART, amount: 1, noLimit: false });
+    t.run(3 * HOUR);
+    expect(have(t, PART)).toBe(3);
+  });
+
   it('gives its steel back to plans when nobody is at it, and loses nothing when it is taken down', () => {
     const t = house(['construction']);
     const id = putObject(t, 'workbench', 6, 1);
@@ -137,6 +181,59 @@ describe('the refinery', () => {
     expect(byId(t, id).holds).toEqual({});
     // Two pieces of shale became one that is worth three.
     expect(hours(t) - before).toBeCloseTo((30 * (WORTH - 2)) / fuelRate(board(t)), 6);
+  });
+
+  it('lets its shale go to a generator that needs it at once, and nobody runs for nothing', () => {
+    for (const left of [5, 40]) {
+      const t = house([], { fuel: B.fuel.capacity });
+      const id = putObject(t, 'refinery', 7, 1);
+      t.b.otters[0]!.marks.crafting = 'first';
+      t.b.otters[1]!.marks.hauling = 'first';
+      const tray = B.objects.refinery!.device!.takes!.room;
+      give(t, { object: id }, SHALE, tray);
+      t.until(() => byId(t, id).progress > 0, HOUR);
+      const { holds } = objectOf(t, 'heart');
+      t.b.used[SHALE] = (t.b.used[SHALE] ?? 0) + holds[SHALE]! - left;
+      holds[SHALE] = left;
+      // It is not refused: there is fuel to fetch.
+      t.step({ type: 'fuel.fill', on: true });
+      rolling(t);
+      const picks: { item: string; amount: number }[] = [];
+      const events = t.until(() => (byId(t, id).holds[SHALE] ?? 0) < 2, 2 * HOUR);
+      for (const e of eventsOf(events, 'goods.moved')) if (!e.put) picks.push(e);
+      // One goes for nearly all of it in one go.
+      expect(Math.max(...picks.filter((p) => p.item === SHALE).map((p) => p.amount))).toBeGreaterThan(tray / 2);
+      expect(picks.length).toBeLessThan(6);
+    }
+  });
+
+  it('is not run to for every piece the rig pumps up', () => {
+    const t = house(['crafting', 'hauling'], { fuel: B.fuel.capacity, objects: HOUSE.objects.filter((o) => !['freezerRack', 'materialRack', 'stove'].includes(o.def)) });
+    putObject(t, 'refinery', 7, 1);
+    const events = t.run(6 * HOUR);
+    for (const e of eventsOf(events, 'goods.moved')) if (!e.put && e.item === SHALE) expect(e.amount).toBeGreaterThanOrEqual(B.goods.lotVolume);
+  });
+
+  it('gets no shale on the day before the dark where it would be out of reach on the road', () => {
+    for (const late of [false, true]) {
+      const t = bench(1, { ...BARE, start: { ...B.start, research: Object.keys(B.research) } });
+      const { base } = t.world.state.map;
+      for (let y = 0; y < B.deck.size; y++) {
+        delete base[String(t.at(0, y))];
+        putBuilding(t, 'wall', 0, y);
+      }
+      const id = putObject(t, 'refinery', -5, 3);
+      give(t, { object: putObject(t, 'fuelTank', 5, 1) }, SHALE, 200);
+      setHour(t, B.era.lightDays * B.time.hoursPerDay - (late ? B.era.noticeHours - 8 : 4 * B.time.hoursPerDay));
+      setAll(t, { hunger: 100, rest: 100 });
+      for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = c === 'crafting' ? 'first' : 'never';
+      let most = 0;
+      for (let i = 0; i < 2 * HOUR; i++) {
+        t.step();
+        most = Math.max(most, byId(t, id).holds[SHALE] ?? 0);
+      }
+      expect([late, most > 0]).toEqual([late, !late]);
+    }
   });
 
   it('works at the pace of its recipe', () => {
