@@ -651,6 +651,11 @@ Shapes and signs:
 - **LK-R58 Work at a device**: an otter works on the part at the workbench, looks and writes at the research bench. Only the smelter sheds chips as a piece is done, and a device that makes more than twelve pieces an hour is not heard for each of them.
 - **LK-R59 The research panel** shows the same pictures as the build buttons. What is locked stands dim, with a drawn lock that is not.
 - **LK-R60 A turret or mortar as goods** is the settled gun itself at two thirds of its size, its lamp dark: on the workbench it is put together in three steps (ring or box, body, gun) while the magnifier swings aside; an otter carries it before its chest. One gun is one piece on the floor, in a rack (a well of its own) and in paws. When it has reached its wall, the gun itself stands there without power and settles while the otter fixes it; the blue likeness is only for a place that still waits.
+- **LK-R61 The jet.** The rules say four times a second that a flame turret burns; the picture is one steady jet of baked fire that follows its nozzle lazily, bends when the turret swings, and dies out when the word stops. It leaves small fires on the ground for a few seconds, which hurt nobody. It is drawn narrower than the cone the rules burn in (30 degrees each side): a monster at the edge catches fire although the jet passes beside it.
+- **LK-R62 A hot monster** shows its heat on its own body: the stone glows in its cracks, and from about 160 degrees on it carries flames, full ones from 600 on, where the rules let it burn. A shelled one glows through the gaps between its plates and burns smaller. No bar and no number.
+- **LK-R63 The shelled monster** is a grey boulder of plates, larger and paler than the black splinters of the others. A shot that glances off throws a short spark and rings; a soft shell takes hits like stone.
+- **LK-R64 Guns wake in time.** A gun is awake after at most four fifths of the time to its first shot, so that the flame turret, which needs a quarter of a second, does not burn while its lid is still shut.
+- **LK-R65 The plain drawing** shows the jet as flat tongues and a hot monster with a warm glow under it.
 
 Speed:
 
