@@ -1803,7 +1803,7 @@ Build 2 and the new look are one game file from now on. The director plays it to
 - **The director's finding:** the start is tedious. The base is too cramped, nothing grows quickly in the first minutes, standing still is as good as growing, and shale presses from the first hour. In RimWorld one starts with nothing, and getting through the first night is the goal.
 
 ### The start
-- **Decided — the game starts with two modules and room to grow; almost nothing is built, and the materials lie there (director).** This replaces the start with one module and the ready base of build 1. It belongs to build 2.
+- **Decided — the game starts with two modules and room to grow; almost nothing is built, and the materials lie there (director).** This replaces the start with one module and the ready base of build 1. It belongs to build 2. *(Refined: basic guns only, a firing step at every corner and about one basic turret. See "2026-12-24 (addendum 30) — turrets come from the workbench, a start with one turret, answers on the dark era and raids".)*
 - **Decided — the two modules have just been torn off a big base (director, taking up an outside assistant's advice):**
   - The core has the generator and its outer walls on three sides. The fourth side, where it was torn off, is open.
   - The cargo deck beside it is bare and carries the goods that were saved.
@@ -1814,7 +1814,7 @@ Build 2 and the new look are one game file from now on. The director plays it to
   - 400 stone, 300 steel and 29 preserved meals. Closing the open side takes about two hours of the game, wrapping both about five.
   - The open side is the one toward the cargo deck. A wrecked door lies in its middle and a wrecked wall at each end, so that one sees where a door belongs; one door stands in the core's outer wall.
   - Bed 10 steel, combat rack 25, collector 20. The module bought in play is now the third. *(Changed 2026-12-24: the collector goes. See "2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere".)*
-  - Whoever builds nothing loses the first raid, and with it the game. *To ask after play:* is that too hard?
+  - Whoever builds nothing loses the first raid, and with it the game. *To ask after play:* is that too hard? *(Decided: it stays a defeat. See "2026-12-24 (addendum 30) — turrets come from the workbench, a start with one turret, answers on the dark era and raids".)*
 
 ### Modules, walls and the road
 - *Ops, for testing,* after an independent review:
@@ -1925,16 +1925,16 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 "Approved" means ops' proposal that the director accepted. All numbers here are *[for testing]*. "Build 2" marks what already goes into the next page of build 2; the rest belongs to build 3.
 
 - **Decided — the core of the game is outer walls that hold for a long time, and defences must feel precious (director).** In the last playthrough turrets and walls cost so little that they were not dear to the player. A wall upgrade and higher steel prices come together (director).
-- **Decided — the second wall step is reinforced concrete, stone and steel, not pure steel (director).** It was a main idea of the old game: material is added to the wall that stands, nothing is torn down.
+- **Decided — the second wall step is reinforced concrete, stone and steel, not pure steel (director).** It was a main idea of the old game: material is added to the wall that stands, nothing is torn down. *(How it is raised: decided. See "2026-12-24 (addendum 29) — how walls are raised, build 3 stage 1 reviewed".)*
   - One tile costs 40 steel and 20 stone on top of a stone wall, as much steel as a basic turret, and its health goes from 500 to 2000 *(ops' proposal, approved)*. If play shows that nobody builds it, 30 steel is tried next. *(Refined later the same day: 5 of the 40 go into a step of its own before it. See "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research".)*
-  - The old wall holds until the work is done; damage it has stays; a turret on it stays in place; a row is ordered by dragging, but finishes tile by tile; no work during a raid; no research is needed, only material *(ops' proposal, approved)*. Doors get the same step. *(Changed later the same day: research opens it. See "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research".)*
+  - The old wall holds until the work is done; damage it has stays; a turret on it stays in place; a row is ordered by dragging, but finishes tile by tile; no work during a raid; no research is needed, only material *(ops' proposal, approved)*. Doors get the same step. *(Changed later the same day: research opens it. See "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research".)* *(Changed 2026-12-24: a cracked wall comes out whole. See "2026-12-24 (addendum 29) — how walls are raised, build 3 stage 1 reviewed".)*
 - **Decided — a breached wall of reinforced concrete keeps its bars (director).** It stays as a wreck, as every wall does, and is raised again for work, plenty of stone and a little steel: 8 steel and 20 stone. A wall that is damaged but not breached costs work only, as before *(Claude's reading: this goes on for both wall steps)*.
   - *Ops' note:* with no steel at all the wreck can be cleared, which gives 25% back under the old rule (10 steel), and a stone wall can be built in its place. No new rule is needed.
 - **Decided — the stone wall costs less than ops had proposed (30) (director).** 15 stone *(ops, build 2)*; it was 10. One boulder gives two tiles. A door costs 15 stone and 5 steel *(ops, build 2)*.
   - *Ops' note:* the outside assistant proposed 20 to 25 stone with more stone at the start, and new modules without walls. With 15 neither is needed: a new module with its walls comes to about 375 stone, and the reason for its walls stands (a module nobody can close).
 - **Decided — a basic turret costs 40 steel (it was 20), a mortar 80 steel and 6 components (it was 40 and 6) (ops' proposal, approved; build 2,** where the mortar costs 98 steel because there are no components yet).
 - **Decided — how the upgrade feels (ops' proposal, approved):** bars rise from the stone, concrete is poured, it sets with a heavy thud. Neighbouring tiles of concrete lose their joint and become one mass. A breached one shows bent bars. No text and no numbers are added. Four looks will be shown to the director. *(Decided later the same day. See "2026-12-24 (addendum 23) — the look of reinforced concrete, start steel, growth by walls and turrets later".)*
-- *Ops' note:* raids have to grow with walls that hold longer. That is tuned after the director has played.
+- *Ops' note:* raids have to grow with walls that hold longer. That is tuned after the director has played. *(Decided how: walls do not count toward their size; their pace is raised as a whole. See "2026-12-24 (addendum 30) — turrets come from the workbench, a start with one turret, answers on the dark era and raids".)*
 - **Decided — research on the web is given to one agent at medium effort that hands back a finished report** with facts and sources, its own estimates kept apart, and a conclusion (director).
 
 ## 2026-12-24 (addendum 23) — the look of reinforced concrete, start steel, growth by walls and turrets later
@@ -1972,7 +1972,7 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 
 - **Decided — the wall is redesigned after the outside assistant's plan, with six steps (director).** The first drafts of seven steps disappointed the director. This replaces the list of steps in "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research"; its prices up to reinforced concrete, the research and the refund stay.
   1. Granite: stays as it is.
-  2. Stone bound with iron bands: two thin black iron bands run unbroken along both edges of the wall, iron caps only at corners. This replaces the cramps; price, health and "no research" stay (*Claude's reading*).
+  2. Stone bound with iron bands: two thin black iron bands run unbroken along both edges of the wall, iron caps only at corners. This replaces the cramps; price, health and "no research" stay (*Claude's reading*). *(Refined later the same day. See "2026-12-24 (addendum 28) — the walls' surfaces approved, build 3 begins".)*
   3. Reinforced concrete: the lightest and calmest step.
   4. Rolled steel armour: cold blue-grey ship plate, its top bent slightly to both sides, one long glint of metal, no bright rivets. *(Changed later the same day: no line. See "2026-12-24 (addendum 26) — walls after the second drafts: clean concrete, plain steel, the restrained last step".)*
   5. Polymer composite armour: dead matt graphite black with one thin band of dark brass or olive along its middle.
@@ -1984,7 +1984,7 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 
 ## 2026-12-24 (addendum 26) — walls after the second drafts: clean concrete, plain steel, the restrained last step
 
-- **Decided — reinforced concrete is plain, straight, cleanly finished concrete, without the black iron at its edges (director).** This replaces the iron-edged look of "2026-12-24 (addendum 23) — the look of reinforced concrete, start steel, growth by walls and turrets later". Its bars show only while it is built and when it is damaged or breached.
+- **Decided — reinforced concrete is plain, straight, cleanly finished concrete, without the black iron at its edges (director).** This replaces the iron-edged look of "2026-12-24 (addendum 23) — the look of reinforced concrete, start steel, growth by walls and turrets later". Its bars show only while it is built and when it is damaged or breached. *(Refined later the same day. See "2026-12-24 (addendum 28) — the walls' surfaces approved, build 3 begins".)*
 - **Decided — rolled steel armour loses the bright line along its middle (director).** What is left is the cold blue-grey plate and its slightly bent top.
 - **Decided — the active wall takes the restrained one of two drafts (director):** dark iron with a copper conductor around its edge and small amber lamps at corners. The bolder draft with an outer rampart and great corners is not taken. *(Made plainer later the same day. See "2026-12-24 (addendum 27) — a wall tells its step by its surface".)*
 - *Ops, being corrected with the next drawing:* the iron of the active wall reads brown and should be black; the band of the composite armour reads like the centre line of a road; steps 1 and 2 are too close; steps 4 to 6 lose their outline at night; doors get a look per step.
@@ -1996,3 +1996,39 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
   - *Claude's reading:* this replaces the copper conductor around the whole edge and the massive corners of addenda 25 and 26; the same restraint holds for all six steps.
 - *Clarified:* clean concrete also means no iron shoes and no roughness (addendum 23); whether the active wall is charged is told by its small lamps, not by the position of its plates (addendum 24).
 - *Correction (ops):* the shale fields of build 2 do not run dry and plain ground still gives 2 an hour there; both changes belong to build 3.
+
+## 2026-12-24 (addendum 28) — the walls' surfaces approved, build 3 begins
+
+- **Decided — the looks of the six walls are right in their direction (director: "completely better"):** one straight body for all, told apart by surface and a slight difference in colour, doors in the material of their wall.
+- **Decided — still to be refined (director):**
+  - The side of the wall looks three-dimensional on every step, as it does on granite.
+  - Step 2 gets neater, squarer cut stone than step 1 (ops' proposal, approved).
+  - Reinforced concrete is not dead matt; some of the texture of concrete stays.
+  - *Ops:* the active wall keeps its slight olive tone (shown to the director, no objection).
+- **Decided — build 3 starts with its first stage (director).** Ops' order of the four stages, shown to the director before: 1 materials and research (workbench, refinery, research bench); 2 a growing base (generator tier 2, up to four modules, a second rig, shale fields that run dry); 3 defence (wall steps 2 and 3, shockwave launcher, stronger raids); 4 skills and food (skills, potatoes, luxury meals, hospital bed). Stages 2 and 3 wait for the director's word on build 2.
+  - *Claude's reading:* polymer is not made in build 3, because nothing uses it yet (ops' proposal, shown to the director, no objection).
+  - *Claude's choice:* a research project appears in the list only when its result is in the game.
+
+## 2026-12-24 (addendum 29) — how walls are raised, build 3 stage 1 reviewed
+
+- **Decided — raising a wall works like building (ops' recommendation, director):** the player picks the better wall in the build menu and draws over standing walls, one tile or a whole side. *Rejected:* clicking each wall and pressing "raise".
+- **Decided — a cracked wall that is raised comes out whole (ops' recommendation, director).** Until the work is done the old wall stands and holds as it did. A raid stops the work, which goes on afterwards with its progress and materials kept, as all building does.
+- **Decided — a new module always comes with walls of step 1 (ops' recommendation, director),** so that every extension opens a weaker side: extend or strengthen. *Rejected:* walls of the best step the player has, at a higher price for the module.
+  - *Claude's reading:* doors follow the same three rules, since they have the steps and prices of walls.
+- **Decided — the first stage of build 3 is put into the new look and given to the director as one play file (director).** It replaces the replay of build 2, whose rules it contains (ops' note).
+- *Ops' note — independent review of stage 1:* passed with small fixes, no goods lost, no save or replay fault. Research before the first dark era costs turrets and delays the next module, and no gain in survival is to be seen in the bot runs. An earlier table that seemed to show a loss was not confirmed.
+- *Proposed (ops, not answered yet):*
+  - The first project is worthwhile before the first dark era, without being a must; to be judged after the director's play.
+  - Basic turrets go on being built directly on the wall from steel, although they were decided to be crafted at the workbench; the mortar needs components from it. *(Not taken. See "2026-12-24 (addendum 30) — turrets come from the workbench, a start with one turret, answers on the dark era and raids".)*
+  - The bonus of the research room comes in stage 2, with the room to build it. *(Decided. See "2026-12-24 (addendum 30) — turrets come from the workbench, a start with one turret, answers on the dark era and raids".)*
+
+## 2026-12-24 (addendum 30) — turrets come from the workbench, a start with one turret, answers on the dark era and raids
+
+- **Decided — every turret is made at the workbench, the basic one included (director).** This confirms 2026-12-18 and turns down ops' proposal in addendum 29 to go on building it directly from steel.
+  - *Claude's handling, for testing:* the player marks the place on the wall as before; the workbench makes the piece for that plan, an otter carries it there and mounts it. Taking a turret off gives the piece back. The mortar works the same way.
+- **Decided — how the game starts (director's own idea):** the otters have only their basic guns, there is a firing step at every corner of the base and about one basic turret. From the first day on the player feels pressed to add turrets. The guns of the crew and that one turret have to be enough to hold the first raid.
+  - *Claude's reading:* the guns need the combat rack, so it stands there too; the corners are those of the module with the generator; the open side, the goods and everything else of the start stay as they are; "enough" means for a player who has closed the walls.
+- **Decided — the dark era is filled with long research and large pieces of crafting (ops' recommendation, director),** the generator's tier 2 (48 hours) and its 12 components first of all. Choices on the road are added only if play shows that this is dull.
+- **Decided — losing the first raid stays a defeat (ops' recommendation, director);** one goes back to the save of that dawn. No exception for the first time.
+- **Decided — walls do not count toward the size of raids (ops' recommendation, director).** Raids go on growing with the days, the generator, modules and otters; their pace is raised as a whole, so that walls have to be raised in time.
+- **Decided — the bonus of the research room comes in stage 2 of build 3 (ops' recommendation, director).**
