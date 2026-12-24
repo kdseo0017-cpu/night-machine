@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'board' | 'table' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'board' | 'table' | 'bench' | 'desk' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -31,6 +31,10 @@ const LOOKS: Record<string, Look> = {
   materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c' },
   freezerRack: { shape: 'shelf', face: '#7fa9c4', light: '#d6efff', dark: '#2b4152', accent: '#bfe8ff' },
   stove: { shape: 'stove', face: '#8a8f96', light: '#d5dade', dark: '#3a3f45', accent: '#ff8a3a', glow: { color: [255, 160, 80], reach: 1.8, strength: 0.4 } },
+  // Plain stand-ins until the real look comes.
+  workbench: { shape: 'bench', face: '#8f9aa3', light: '#d3dce2', dark: '#3b444c', accent: '#d9b45a' },
+  refinery: { shape: 'furnace', face: '#5f7a63', light: '#a5c4a8', dark: '#26352a', accent: '#ffc23a', glow: { color: [255, 190, 70], reach: 2, strength: 0.4 } },
+  researchBench: { shape: 'desk', face: '#6a7f9c', light: '#b4c8e2', dark: '#2c3a4d', accent: '#8fe3ff', glow: { color: [140, 215, 255], reach: 1.8, strength: 0.35 } },
   mushroom: { shape: 'crop', face: '#c9a2d8', light: '#f3ddfb', dark: '#6b4a78', accent: '#5a4633' },
   module: { shape: 'deck', face: '#6d7780', light: '#aab6bf', dark: '#343b41', accent: '#ff9a2e' },
   tallRock: { shape: 'rock', face: '#7f786d', light: '#a49c8e', dark: '#4b463f', accent: '#5f594f' },
@@ -62,6 +66,8 @@ export interface ItemLook {
 
 const ITEM_LOOKS: Record<string, ItemLook> = {
   shale: { face: '#4a4f6b', light: '#8d93c0', dark: '#23263a' },
+  chemfuel: { face: '#e8a51f', light: '#ffe08a', dark: '#7a4f08' },
+  component: { face: '#c9a24a', light: '#f7e2a4', dark: '#5e4a1c' },
   ore: { face: '#c2662f', light: '#f2a56b', dark: '#6b3413' },
   stone: { face: '#b7b2a4', light: '#e6e2d6', dark: '#6d695e' },
   steel: { face: '#a9d3e6', light: '#f0fbff', dark: '#4c7486' },
@@ -100,7 +106,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
   { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'firingStep', 'gearRack'] },
   { id: 'living', things: ['bed', 'stove', 'mushroom', 'freezerRack', 'pebbleBoard'] },
-  { id: 'work', things: ['smelter', 'fuelTank', 'materialRack'] },
+  { id: 'work', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'fuelTank', 'materialRack'] },
   { id: 'module', things: ['module'] },
 ];
 

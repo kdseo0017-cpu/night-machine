@@ -748,7 +748,7 @@ export class Stage {
         filled: def.rackVolume > 0 ? shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume) : [],
         works: this.working.has(o.id),
         now: this.now,
-        tray: device ? trayVolume(cfg, device, o) / device.outVolume : 0,
+        tray: device && device.outVolume > 0 ? trayVolume(cfg, device, o) / device.outVolume : 0,
         item: o.makes,
         level: def.tankVolume > 0 ? tankLevel(board, o) : 0,
         ...(def.firingStep ? { joined: sidesIn(steps, o.tile, d.width) } : {}),
