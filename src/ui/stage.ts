@@ -89,6 +89,11 @@ export class Stage implements Painter {
     return { drawCalls: 0, triangles: 0, lights: 0, shadowLights: 0, textures: 0, geometries: 0, programs: 0, bakedMB: 0, cardMs: null };
   }
 
+  /** The buttons have flat drawings of their own (`drawIcon`). */
+  portraits(): Promise<Map<string, ImageData>> {
+    return Promise.resolve(new Map());
+  }
+
   time(): void {
     // Nothing here runs on the graphics card.
   }

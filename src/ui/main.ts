@@ -85,6 +85,7 @@ const hud = new Hud(
       session.paused = false;
     },
     title: () => showTitle(),
+    portraits: (things, size) => painter.portraits(things, size),
   },
   () => sound.play('click'),
 );
@@ -123,6 +124,7 @@ function changePainter(kind?: PainterKind, quality?: Quality): void {
   painter = makePainter(kind, quality);
   fit();
   painter.settle(session);
+  hud.drawIcons();
 }
 
 /** The graphics card has dropped the picture: it is built once more, then the plain painter takes over. */

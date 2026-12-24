@@ -10,7 +10,7 @@ import { homePower } from '../../sim/battle/devices';
 import { standLeft } from '../../sim/battle/era';
 import type { Ctx } from '../art';
 import { lookOf } from '../looks';
-import type { Cues, Painter, PainterCounts, PainterOptions, Quality, Seen } from '../painter';
+import type { Cues, Painter, PainterCounts, PainterOptions, Portrayed, Quality, Seen } from '../painter';
 import type { Session } from '../session';
 import { anchorShare, turn, type Show } from '../show';
 import type { Signs } from '../signs';
@@ -34,6 +34,7 @@ import { LightRig } from './lights';
 import { lerp, smoothstep } from './noise';
 import { pick } from './pick';
 import { hullLift, LANDS, Pods } from './pods';
+import { portraits } from './portraits';
 import { Ruts } from './ruts';
 import { heartShare, scheme } from './scheme';
 import { GroundSigns } from './groundsigns';
@@ -481,6 +482,10 @@ export class LookPainter implements Painter {
     const { info } = this.renderer;
     return { drawCalls: this.frame.calls, triangles: this.frame.triangles, ...this.rig.count(), textures: info.memory.textures, geometries: info.memory.geometries, programs: info.programs?.length ?? 0, bakedMB: this.fx.bakedMB, cardMs: this.card.mean };
   }
+  portraits(things: readonly Portrayed[], size: number): Promise<Map<string, ImageData>> {
+    return portraits(this.renderer, things, size);
+  }
+
   time(on: boolean): void {
     this.card.on(on);
   }

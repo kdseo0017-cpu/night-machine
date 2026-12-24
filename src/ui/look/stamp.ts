@@ -36,10 +36,11 @@ export class Stamper {
   private readonly geometries = new Set<THREE.BufferGeometry>();
   private readonly plain: THREE.Material | null;
 
-  /** `hologram` = makes the material that everything is drawn in instead of its own; the tint is then its colour. */
+  /** `hologram` = makes the material that everything is drawn in instead of its own; the tint is then its colour, unless it is `coloured`: then a thing keeps its own. */
   constructor(
     private readonly scene: THREE.Object3D,
     private readonly hologram: ((rig?: RigUniforms) => THREE.Material) | null = null,
+    private readonly coloured = hologram === null,
   ) {
     this.plain = hologram ? hologram() : null;
   }
@@ -78,7 +79,7 @@ export class Stamper {
     const rig = copies.last;
     if (!rig) return;
     thing.posed?.(rig, state);
-    if (this.hologram) this.dye(rig, tint);
+    if (!this.coloured) this.dye(rig, tint);
   }
 
   /** The rig of a model with the copy that was drawn last still in it: what that one holds needs to know where its parts are. */
@@ -102,10 +103,8 @@ export class Stamper {
     const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
     for (const rig of rigs) {
       thing.made?.(rig);
-      if (!this.hologram) {
-        if (!thing.painted) dye(rig.name, rig.geometry);
-        continue;
-      }
+      if (this.coloured && !thing.painted) dye(rig.name, rig.geometry);
+      if (!this.hologram) continue;
       rig.castShadow = rig.receiveShadow = false;
       rig.renderOrder = 12;
     }
@@ -130,7 +129,7 @@ export class Stamper {
       object = module.build({ w: o.w, h: o.h, stage: 0, variant });
       shapes.set(code, object);
       object.traverse((x) => {
-        if (x instanceof THREE.Mesh && !(this.hologram && x.material instanceof THREE.MeshBasicMaterial)) this.of.set(x, this.batchOf(x));
+        if (x instanceof THREE.Mesh && (this.coloured || !(x.material instanceof THREE.MeshBasicMaterial))) this.of.set(x, this.batchOf(x));
       });
     }
     return object;
@@ -140,7 +139,7 @@ export class Stamper {
     if (!o.visible) return;
     const batch = this.of.get(o as THREE.Mesh);
     if (batch) {
-      const own = this.hologram ? undefined : (o.userData.tint as THREE.Color | undefined);
+      const own = this.coloured ? (o.userData.tint as THREE.Color | undefined) : undefined;
       // What glows by itself takes no colour from outside.
       if ((o as THREE.Mesh).material instanceof THREE.MeshBasicMaterial) batch.put(o.matrixWorld, own ?? WHITE);
       else batch.put(o.matrixWorld, own ? _tint.copy(own).multiply(tint) : tint);

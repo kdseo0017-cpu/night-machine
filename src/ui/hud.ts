@@ -17,10 +17,14 @@ import { diaryHtml, killsOf } from './diary';
 import { lang, t } from './i18n';
 import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
+import type { Portrayed } from './painter';
 import { aboard, foodClass, moodColor, moodStep, productHtml, roomHtml, tableHtml } from './panels';
 import type { Session } from './session';
 import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, otterHtml, panelHtml, spanText, tileHtml } from './words';
+
+/** Pixels of a picture on the build panel. */
+const ICON = 80;
 
 /** What the build panel offers, drawer by drawer. */
 function drawers(config: GameConfig): { id: string; things: string[] }[] {
@@ -81,6 +85,8 @@ export type WindowId = '' | 'table' | 'log';
 export type SaveId = 'last' | 'warning';
 
 export interface HudActions {
+  /** Pictures of things from whoever draws the game. */
+  portraits(things: readonly Portrayed[], size: number): Promise<Map<string, ImageData>>;
   /** Moves the view to what an alarm is about. */
   show(chip: Chip): void;
   /** Those that belong to this run, the newest first, and when they were made. */
@@ -255,10 +261,32 @@ export class Hud {
     flag(byId('say'), 'single', on || !byId('banner').hidden);
   }
 
+  private readonly icons = new Map<string, { canvas: HTMLCanvasElement; thing: Portrayed }>();
+  /** Counts how often the icons were asked for: an answer that comes late must not cover a newer one. */
+  private iconsAsked = 0;
+
+  /** The build buttons show the things as whoever draws the game draws them. */
+  drawIcons(): void {
+    const icons = [...this.icons.values()];
+    if (icons.length === 0) return;
+    const asked = ++this.iconsAsked;
+    const show = (drawn: Map<string, ImageData>): void => {
+      if (asked !== this.iconsAsked) return;
+      for (const { canvas, thing: { def, w, h } } of icons) {
+        const picture = drawn.get(def);
+        if (picture) canvas.getContext('2d')?.putImageData(picture, 0, 0);
+        else drawIcon(canvas, def, w, h);
+      }
+    };
+    // The graphics card may be lost meanwhile: then the flat drawings do, until the next painter is there.
+    this.actions.portraits(icons.map((x) => x.thing), ICON).then(show, () => show(new Map()));
+  }
+
   private buildPanel(session: Session): void {
     const { config } = session.sim;
     this.work.textContent = '';
     this.workButtons.clear();
+    this.icons.clear();
     this.tabs.clear();
     this.drawer = '';
     const shelf = document.createElement('div');
@@ -299,13 +327,14 @@ export class Hud {
       this.tabs.set(id, tab);
       for (const def of things) {
         const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 80;
-        const object = config.battle.objects[def];
-        drawIcon(canvas, def, object?.w ?? 1, object?.h ?? 1);
+        canvas.width = canvas.height = ICON;
+        const { w = 1, h = 1 } = config.battle.objects[def] ?? {};
+        this.icons.set(def, { canvas, thing: { def, w, h, gun: config.buildings[def]?.layer === 'mount' } });
         const tool: Tool = def === 'module' ? { kind: 'module' } : config.battle.day.crops[def] ? { kind: 'crop', def } : { kind: 'build', def, turned: false };
         add(shelf, def, nameOf(config, def), canvas, () => this.controls.take(tool)).dataset.in = id;
       }
     }
+    this.drawIcons();
     const split = document.createElement('div');
     split.className = 'split';
     tabs.append(split);

@@ -80,6 +80,14 @@ export interface PainterCounts {
   cardMs: number | null;
 }
 
+/** A thing to be drawn on a button, and its size in tiles. */
+export interface Portrayed {
+  def: string;
+  w: number;
+  h: number;
+  gun: boolean;
+}
+
 export interface Painter {
   readonly kind: PainterKind;
   readonly cues: Cues;
@@ -97,6 +105,8 @@ export interface Painter {
   heightAt(session: Session, tile: number): number;
   see(session: Session, px: number, py: number): Seen;
   counts(): PainterCounts;
+  /** Small square pictures of things for the buttons, `size` pixels wide, of those it can draw as they look in the game. */
+  portraits(things: readonly Portrayed[], size: number): Promise<Map<string, ImageData>>;
   /** Starts or ends asking the graphics card for its time. */
   time(on: boolean): void;
   /** Leaves the page and gives back what it took. */

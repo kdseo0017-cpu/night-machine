@@ -505,6 +505,7 @@ Shapes and signs:
 - **LK-R50 A rock the machine crushes** breaks into chips that stay on the ground and a short cloud of dust beside the hull; nothing of it falls on the deck.
 - **LK-R51 A vein lies flush** in darkened earth, with only its rough upper faces showing (director, 2026-12-24: the machine drives over it). Under the deck neither veins nor shale are drawn.
 - **LK-R52 The outline of the goal** has no tint where it overlaps the base, or everybody's work would lie under it for the last tiles of the way.
+- **LK-R53 Pictures on the build buttons** are drawn from the same models as the things in the base, whole, in one even light, a gun turned a little to the side. The plain drawing keeps its flat pictures, and so does the module, which has no model of its own.
 
 Speed:
 
