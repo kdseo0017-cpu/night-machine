@@ -54,8 +54,8 @@ function swap(g: Battle, o: Otter): void {
   o.swapping--;
   if (o.swapping > 0) return;
   o.outfit = o.outfit === 'gear' ? 'work' : 'gear';
-  // An urgent trip for fuel was given to it before it changed.
-  if (!o.haul) o.post = -1;
+  // Urgent fuel, or a repair after the raid, was given to it before it changed.
+  if (!o.haul && o.job < 0) o.post = -1;
   o.lookAt = g.tick;
   g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
 }

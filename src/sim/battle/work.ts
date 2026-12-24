@@ -10,7 +10,7 @@ import { objectDef } from './derive';
 import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls } from './food';
 import { amountOf, atHand, available, freshAt, goodsAt, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
-import { jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
+import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
@@ -328,21 +328,21 @@ function closesHull(g: Board, j: Job): boolean {
 }
 
 /** Building, repairing, taking down, moving, and the goods for it: repairs first, then what can be finished, then the nearest. */
-function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = () => true, ordered = false): Take | null {
+function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = () => true, ordered = false, first: (j: Job) => number[] = (j) => [rankOfJob(g, j)]): Take | null {
   let best: { score: number[]; take: Take } | null = null;
   const offer = (score: number[], take: Take): void => {
     if (!best || before(score, best.score)) best = { score, take };
   };
   for (const j of g.b.jobs) {
     if (!only(j) || !jobTakes(g, j)) continue;
-    const rank = rankOfJob(g, j);
+    const rank = first(j);
     if (!supplied(j)) {
       const short = shortOf(g, j);
-      if (best && before((best as { score: number[] }).score, [rank, short, 0])) continue;
+      if (best && before((best as { score: number[] }).score, [...rank, short, 0])) continue;
       // The way to the plan counts, not the way to its goods (2.6).
       const site = approach(g, reach, siteTiles(g, j), anywhere);
       const trip = site && supply(g, reach, j);
-      if (trip) offer([rank, short, site.cost, j.tile, j.id], () => takeTrip(o, trip));
+      if (trip) offer([...rank, short, site.cost, j.tile, j.id], () => takeTrip(o, trip));
       continue;
     }
     const other = g.b.otters.find((x) => x.id === j.otter);
@@ -352,7 +352,7 @@ function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = 
     // The hull is closed from the inside, so that nobody has to walk around it afterwards.
     const spot = (closesHull(g, j) ? approach(g, reach, tiles, (t) => may(t) && g.d.inside[t] === 1) : null) ?? approach(g, reach, tiles, may);
     if (!spot) continue;
-    offer([rank, 0, spot.cost, j.tile, j.id], () => {
+    offer([...rank, 0, spot.cost, j.tile, j.id], () => {
       beginStint(g, o);
       if (other) release(g, other);
       j.otter = o.id;
@@ -499,10 +499,16 @@ export function findErrand(g: Battle, o: Otter, to: Errand): Take | null {
   return column ? atDevice(column, to.id)(look) : null;
 }
 
-/** An outer wall or door that has fallen, which cannot wait for the morning. */
-export function findHoleWork(g: Battle, o: Otter): Take | null {
-  const hole = (j: Job): boolean => onHull(g, j) && j.needed > 0;
-  return o.marks.construction !== 'never' && g.b.jobs.some(hole) ? construction(lookFrom(g, o), hole) : null;
+/** Health that is left in a damaged wall or door. */
+function healthLeft(g: Board, j: Job): number {
+  return (g.cfg.structures[j.def]?.hp ?? 0) - (g.b.damage[String(j.tile)] ?? 0);
+}
+
+/** What to mend after a raid: fallen walls and doors, fallen turrets, then dents, those with the least health left first. */
+export function findAftermath(g: Battle, o: Otter): Take | null {
+  if (!g.b.jobs.some((j) => isAftermath(g, j))) return null;
+  const first = (j: Job): number[] => (j.layer === 'mount' ? [1, 0] : j.needed > 0 ? [0, 0] : [2, healthLeft(g, j)]);
+  return construction(lookFrom(g, o), (j) => isAftermath(g, j), false, first);
 }
 
 /** The outer wall or door to mend during a raid: what is being struck and has the least health left, then the nearest. */
@@ -510,7 +516,7 @@ export function findWallWork(g: Battle, o: Otter): Take | null {
   const jobs = g.b.jobs.filter((j) => onHull(g, j));
   if (jobs.length === 0) return null;
   const look = lookFrom(g, o);
-  const health = (j: Job): number => (j.needed > 0 ? 0 : (g.cfg.structures[j.def]?.hp ?? 0) - (g.b.damage[String(j.tile)] ?? 0));
+  const health = (j: Job): number => (j.needed > 0 ? 0 : healthLeft(g, j));
   const struck = jobs.filter((j) => g.b.places.some((p) => p.wall === j.tile)).sort((p, q) => health(p) - health(q) || p.tile - q.tile);
   for (const j of struck) {
     const take = construction(look, (x) => x === j);

@@ -290,6 +290,11 @@ export function onHull(g: Board, j: Job): boolean {
   return j.kind === 'repair' && j.layer === 'base' && g.d.outer[j.tile] === 1;
 }
 
+/** What a raid leaves behind: repairs of the outer walls and doors, and of turrets. */
+export function isAftermath(g: Board, j: Job): boolean {
+  return onHull(g, j) || (j.kind === 'repair' && j.layer === 'mount');
+}
+
 /** Repairs come before all new building: outer walls and doors, then turrets, then the rest [director 2026-12-23]. */
 export function rankOfJob(g: Board, j: Job): number {
   if (j.kind !== 'repair') return 3;

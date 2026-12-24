@@ -170,7 +170,9 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (o.down && o.hp > 0 && malnutrition < cfg.day.malnutrition.upBelow && exhaustion < cfg.day.exhaustion.restedBelow && !b.leverDown) out.push(`otter ${o.id} is down for nothing`);
     if (o.down && (o.asleep || o.haul || o.carry || o.job >= 0 || o.device >= 0 || o.dig || o.plot >= 0 || o.meal || o.care || o.order >= 0)) out.push(`otter ${o.id} is down and busy`);
     if (o.job >= 0 && !b.jobs.some((j) => j.id === o.job && j.otter === o.id)) out.push(`otter ${o.id} works on nothing`);
-    if (o.job >= 0 && o.outfit !== 'work') out.push(`otter ${o.id} works in combat gear`);
+    // What follows a raid begins with taking the gear off, where the otter stands.
+    const mends = b.jobs.some((j) => (j.id === o.job || (o.haul?.to.at === 'job' && j.id === o.haul.to.id)) && j.kind === 'repair');
+    if (o.job >= 0 && o.outfit !== 'work' && !(mends && o.swapping > 0)) out.push(`otter ${o.id} works in combat gear`);
     if (o.errand) {
       const { at, id } = o.errand;
       if (!(at === 'job' ? b.jobs : b.objects).some((x) => x.id === id)) out.push(`otter ${o.id} is to do ${at} ${id}, which is gone`);
@@ -179,7 +181,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     }
     if (o.device >= 0 && (b.leverDown || o.outfit !== 'work')) out.push(`otter ${o.id} works a machine in combat gear`);
     // One that was released and is sent for urgent fuel takes its gear off first, where it stands.
-    if (o.haul && (b.leverDown || (o.outfit !== 'work' && !(o.haul.item === cfg.fuel.item && o.swapping > 0)))) out.push(`otter ${o.id} carries goods in combat gear`);
+    if (o.haul && (b.leverDown || (o.outfit !== 'work' && !((o.haul.item === cfg.fuel.item || mends) && o.swapping > 0)))) out.push(`otter ${o.id} carries goods in combat gear`);
     if ([o.job >= 0, o.dig !== null, o.haul !== null || o.device >= 0, o.plot >= 0, o.meal !== null && !o.care, o.care !== null, o.asleep].filter(Boolean).length > 1) out.push(`otter ${o.id} does two things at once`);
     if (o.job >= 0 && o.haul) out.push(`otter ${o.id} works and carries`);
     if ((o.meal || o.asleep || o.care?.kind === 'feed') && (b.leverDown || o.armed)) out.push(`otter ${o.id} is called to fight and eats, sleeps or feeds`);
@@ -585,14 +587,14 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
     const [deck, round] = [homeFloor([], false, world, config), homeFloor([], true, standing, config)];
     for (const o of b.otters) if (round(o) && !deck(o)) out.push(`the machine leaves with otter ${o.id} cut off`);
   }
-  // The evening is free: only urgent fuel, care, a hole in the outer wall and an order by hand begin something then.
+  // The evening is free: only urgent fuel, care, what a raid has damaged and an order by hand begin something then.
   for (const o of b.otters) {
     if (!before.resting.includes(o.id) || !after.offDuty.includes(o.id) || !atWork(o) || o.care || o.errand) continue;
     const id = o.job >= 0 ? o.job : o.haul?.to.at === 'job' ? o.haul.to.id : -1;
     const job = b.jobs.find((j) => j.id === id);
-    const hole = job && job.kind === 'repair' && job.layer === 'base' && job.needed > 0 && isOuterTile(b, world.state.map.width, job.tile);
+    const mends = job && job.kind === 'repair' && (job.layer === 'mount' || isOuterTile(b, world.state.map.width, job.tile));
     const to = o.haul?.to.at === 'object' ? b.objects.find((x) => x.id === o.haul?.to.id) : undefined;
-    if (!hole && !(to && objectDef(config.battle, to).fuelStore)) out.push(`otter ${o.id} has the evening off and begins ${o.job >= 0 ? `job ${o.job}` : o.device >= 0 ? `at device ${o.device}` : o.dig ? 'to dig' : o.plot >= 0 ? `plot ${o.plot}` : `a trip with ${o.haul?.item}`}`);
+    if (!mends && !(to && objectDef(config.battle, to).fuelStore)) out.push(`otter ${o.id} has the evening off and begins ${o.job >= 0 ? `job ${o.job}` : o.device >= 0 ? `at device ${o.device}` : o.dig ? 'to dig' : o.plot >= 0 ? `plot ${o.plot}` : `a trip with ${o.haul?.item}`}`);
   }
   if (before.closed.some((closed, i) => closed && b.joined[i]?.closed !== true)) out.push('a closed module is open again');
   // Standing in the dark uses the credit up tick by tick; nothing gives any back.
