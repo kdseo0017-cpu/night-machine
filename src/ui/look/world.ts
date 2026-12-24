@@ -12,13 +12,14 @@ import { isThere } from '../../sim/battle/pastime';
 import { swapSpots } from '../../sim/battle/placement';
 import { hungOn } from '../../sim/battle/rig';
 import { tileOfGround } from '../../sim/battle/terrain';
-import type { DeckObject, Otter } from '../../sim/battle/types';
+import type { DeckObject, Job, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { OTTER_SCARVES } from '../looks';
 import type { Lids } from '../racks';
 import type { Session } from '../session';
+import { isFitted } from '../signs';
 import { bedUnder } from '../panels';
-import { anchorShare, GHOST_SECONDS, otterPicture, shelfPlaces, STROKES, type OtterPicture, type Show } from '../show';
+import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, STROKES, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
 import { CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
@@ -48,6 +49,10 @@ const CHANGE = 0.22;
 const STRIDE = 2.4;
 /** Of goods in an otter's paws, and how high one bundle lies on the other. */
 const LOAD = { size: 0.95, high: 0.19 };
+/** A gun among other goods or in a rack, against one that lies alone. [Claude, for testing] */
+const IN_WELL = 0.66;
+/** How high over its wall a gun hangs when the otter begins to fix it. [Claude, for testing] */
+const FITTED = { above: 0.14 };
 /** The pebble: where it lies in the paw, ahead of the otter, to its right and over the floor; how high it flies, how much larger it is drawn there, and how far ahead. [Claude, for testing] */
 const PEBBLES = { ahead: 0.4, side: 0.13, up: 0.42, high: 0.85, grows: 0.55, out: 0.14 };
 /** Bundles on a tile of floor that holds all it can, when several kinds lie on it, or one that is not stacked: four and one on top. [Claude, for testing] */
@@ -297,17 +302,35 @@ export class World {
         stamper.put(goodsOf(o.makes), ONE, across(px, pz), py, down(px, pz), turn + yaw, this.piece, now);
       }
       if (kit.shelves && def.rackVolume > 0 && (!kit.lidded || state.open > AJAR)) {
-        shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume, kit.shelves.length).forEach((item, i) => {
-          const at = kit.shelves?.[i];
-          if (at) this.bundle(item, across(at[0], at[2]), at[1], down(at[0], at[2]), at[3] - yaw, now);
-        });
+        let i = 0;
+        for (const item of shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume, kit.shelves.length)) {
+          // A gun takes a whole well, and there are two places in each, one over the other.
+          const { large } = goodsOf(item);
+          if (large) i += i % 2;
+          const at = kit.shelves[i];
+          if (at) this.bundle(item, across(at[0], at[2]), at[1], down(at[0], at[2]), at[3] - yaw, now, large ? IN_WELL : 1);
+          i += large ? 2 : 1;
+        }
       }
     }
     this.steps(board, steps);
     // Goods that lie on the bare floor, and those brought to a site.
     this.stacks.clear();
     for (const key of Object.keys(b.stock)) if (!rackAt(board, Number(key))) this.pile(board, Number(key), b.stock[key], now);
-    for (const j of b.jobs) this.pile(board, j.tile, j.got, now);
+    for (const j of b.jobs) {
+      if (isFitted(j)) this.fitted(board, j, now);
+      else this.pile(board, j.tile, j.got, now);
+    }
+  }
+
+  /** The finished gun that an otter is fixing on its wall: it stands there without power and settles as the work goes on. */
+  private fitted(board: Board, j: Job, now: number): void {
+    const { width } = board.d;
+    const x = (j.tile % width) + 0.5;
+    const y = Math.floor(j.tile / width) + 0.5;
+    const state = rest(this.state);
+    state.off = true;
+    this.stamper.put(kitOf(j.def), ONE, x, WALL_H + 0.01 + FITTED.above * (1 - j.done / Math.max(1, j.needed)), y, awayFrom(board, x, y), state, now);
   }
 
   /** On which sides, seen from the thing itself, one of its kind stands. It takes up one tile. */
@@ -398,10 +421,10 @@ export class World {
       this.stacks.set(tile, floor + stacked.topOf(only, s.amount));
       return;
     }
-    const bundles = Object.keys(stock).flatMap((item) => Array<string>(Math.ceil((HEAP * (stock[item] ?? 0) * (cfg.items[item]?.volume ?? 1)) / cfg.goods.floorVolume)).fill(item));
+    const bundles = Object.keys(stock).flatMap((item) => Array<string>(Math.min(stock[item] ?? 0, Math.ceil((HEAP * (stock[item] ?? 0) * (cfg.items[item]?.volume ?? 1)) / cfg.goods.floorVolume))).fill(item));
     bundles.slice(0, 8).forEach((item, i) => {
       const at = i === HEAP - 1 && bundles.length === HEAP ? TOP : goods.floorSpot(i, bundles.length === 1);
-      this.bundle(item, x + at[0], floor + at[1], y + at[2], at[3], now);
+      this.bundle(item, x + at[0], floor + at[1], y + at[2], at[3], now, goodsOf(item).large && bundles.length > 1 ? IN_WELL : 1);
     });
   }
 
@@ -607,7 +630,7 @@ export class World {
       if (isOutside(board, o) && !p.down && !p.lying) this.outside.tool(angle, p.digs, now);
       else if (!p.lying && underTheSky(board, x, y)) this.outside.lamp(x, y);
       if (o.meal && o.meal.from < 0 && o.meal.left === 0 && !p.down && !p.lying) this.load(o.meal.item, 1, x, floor, y, angle, now);
-      else if (p.load && !p.down && !p.lying && !p.digs) this.load(p.load.item, goods.shown(p.load.share * cfg.goods.carryVolume), x, floor, y, angle, now);
+      else if (p.load && !p.down && !p.lying && !p.digs) this.load(p.load.item, Math.min(goodsOf(p.load.item).large ? 2 : Infinity, p.load.count, goods.shown(p.load.share * cfg.goods.carryVolume)), x, floor, y, angle, now);
       this.otters.push({ id: o.id, at: { x, y }, floor, lying: p.lying || p.down });
     });
   }

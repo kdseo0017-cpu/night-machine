@@ -870,7 +870,7 @@ export function shelfPlaces(board: Board, goods: Goods | undefined, holds: numbe
   if (!goods) return [];
   const parts = Object.keys(board.cfg.items)
     .filter((item) => (goods[item] ?? 0) > 0)
-    .map((item) => ({ item, count: Math.max(1, Math.round((places * (goods[item] ?? 0) * (board.cfg.items[item]?.volume ?? 1)) / holds)) }));
+    .map((item) => ({ item, count: Math.max(1, Math.min(goods[item] ?? 0, Math.round((places * (goods[item] ?? 0) * (board.cfg.items[item]?.volume ?? 1)) / holds))) }));
   while (parts.reduce((sum, p) => sum + p.count, 0) > places) parts.reduce((most, p) => (p.count > most.count ? p : most)).count--;
   return parts.flatMap((p) => Array<string>(p.count).fill(p.item));
 }
@@ -932,7 +932,7 @@ export interface OtterPicture {
   face: ReturnType<typeof faceOf>;
   /** What it passes its time with, once it has come to the place for it; and whether it sits down for that. */
   idle: { act: string; sits: boolean } | null;
-  load: { item: string; share: number } | null;
+  load: { item: string; share: number; count: number } | null;
 }
 
 export function otterPicture(session: Session, board: Board, show: Show, o: Otter): OtterPicture | null {
@@ -956,6 +956,6 @@ export function otterPicture(session: Session, board: Board, show: Show, o: Otte
     held: o.down && b.otters.some((x) => x.care?.holding && x.care.patient === o.id),
     face: faceOf(board, o),
     idle: o.idle && isThere(board, o) ? { act: o.idle.act, sits: cfg.day.idle.pastimes[o.idle.act]?.sits === true } : null,
-    load: o.carry ? { item: o.carry.item, share: (o.carry.amount * (cfg.items[o.carry.item]?.volume ?? 1)) / cfg.goods.carryVolume } : null,
+    load: o.carry ? { item: o.carry.item, share: (o.carry.amount * (cfg.items[o.carry.item]?.volume ?? 1)) / cfg.goods.carryVolume, count: o.carry.amount } : null,
   };
 }

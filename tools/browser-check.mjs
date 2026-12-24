@@ -346,10 +346,10 @@ const settle = async () => {
     // The door between them is raised by itself.
     ...[1, 2, 3, 5, 6, 7].map((y) => ['wall', 0, y]),
     ...[[1, 2], [2, 2], [3, 2, true]].map((p) => ['bed', ...p]),
-    ...[[6, 1], [7, 2], [6, 3]].map((p) => ['materialRack', ...p]),
+    ...[[7, 2], [7, 3], [6, 3]].map((p) => ['materialRack', ...p]),
     ['fuelTank', 6, 4, true],
     ['stove', 5, 2, true],
-    ['freezerRack', 7, 3],
+    ['freezerRack', 6, 1],
     ['turret', 8, 8],
   ];
   const { state } = await world();
@@ -646,10 +646,14 @@ expect(await page.isVisible('#tip .gauge'), 'and back on the next wall');
 await page.keyboard.press('Control+z');
 await page.keyboard.press('Escape');
 await markNearest('ore', 4);
+// The start leaves more steel than the target asks for, and the smelter would rest.
+const { steel: asked } = (await battle()).targets;
+await debug({ type: 'target.set', item: 'steel', amount: asked.amount + 200, noLimit: false });
 await speed(6);
 await until('the smelter stands', (x) => x.state.battle.objects.some((o) => o.def === 'smelter'), 60);
 const w1 = await playOn('the first steel', (x) => x.state.battle.objects.some((o) => o.def === 'smelter' && (o.progress > 0 || (o.holds.steel ?? 0) > 0)), 60);
 expect(!w1.over, 'the smelter works');
+await debug({ type: 'target.set', item: 'steel', amount: asked.amount, noLimit: asked.noLimit });
 await wait(200);
 await shot('04-smelter');
 
@@ -836,7 +840,7 @@ await page.keyboard.press('Escape');
   await press('#pause');
 }
 // Nobody strolls under the mouse meanwhile.
-await until('nobody stands on the mushroom tile', ({ state: { battle: b } }) => !b.otters.some((o) => Math.abs(o.x - b.deck.x - 4) + Math.abs(o.y - b.deck.y - 6) <= 2), 60);
+await until('nobody stands on the mushroom tile', ({ state: { battle: b } }) => !b.otters.some((o) => Math.abs(o.x - b.deck.x - 4) + Math.abs(o.y - b.deck.y - 6) <= 1), 60);
 await press('#pause');
 await clickTile(4, 6);
 await wordsWhole('a mushroom tile');

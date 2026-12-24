@@ -34,6 +34,9 @@ export interface Signs {
   plans: readonly Job[];
 }
 
+/** A plan on a wall whose finished gun is there already: the gun itself is shown, not its likeness. */
+export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
+
 export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, plans: [] };
 
 /** `watching` = a record is played: nothing can be ordered. */

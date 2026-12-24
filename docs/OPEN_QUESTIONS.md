@@ -588,7 +588,7 @@ Shapes and signs:
 - **LK-R57 The workbench's top** is a matt plate, darker than in the first pictures: under the lamps of a room it was the brightest thing there. At work only the magnifier gives light, and at the research bench only the screens; what the refinery stirs gives none.
 - **LK-R58 Work at a device**: an otter works on the part at the workbench, looks and writes at the research bench. Only the smelter sheds chips as a piece is done, and a device that makes more than twelve pieces an hour is not heard for each of them.
 - **LK-R59 The research panel** shows the same pictures as the build buttons. What is locked stands dim, with a drawn lock that is not.
-- **LK-R60 A turret or mortar as goods** is the settled gun itself at two thirds of its size, its lamp dark: on the workbench it is put together in three steps (ring or box, body, gun) while the magnifier swings aside; an otter carries it before its chest.
+- **LK-R60 A turret or mortar as goods** is the settled gun itself at two thirds of its size, its lamp dark: on the workbench it is put together in three steps (ring or box, body, gun) while the magnifier swings aside; an otter carries it before its chest. One gun is one piece on the floor, in a rack (a well of its own) and in paws. When it has reached its wall, the gun itself stands there without power and settles while the otter fixes it; the blue likeness is only for a place that still waits.
 
 Speed:
 

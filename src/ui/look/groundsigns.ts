@@ -15,7 +15,7 @@ import { objectDef } from '../../sim/battle/derive';
 import { runsUp } from '../doorway';
 import { coverage, jobTiles } from '../../sim/battle/placement';
 import { awayFrom, type Show } from '../show';
-import type { Signs } from '../signs';
+import { isFitted, type Signs } from '../signs';
 import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
 import { RIG_MOVE, RIG_NORMAL, RIG_PARS, sharedUniforms } from './gl/lit';
 import { kitOf } from './kit';
@@ -328,7 +328,7 @@ export class GroundSigns {
       const first = tiles[0];
       if (first === undefined) continue;
       this.around(board, kind, tiles, this.top(board, first, onWall(j.def)));
-      if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck') ghost(j.def, tiles, j.turned, SIGN.plan, 0.8);
+      if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck' && !isFitted(j)) ghost(j.def, tiles, j.turned, SIGN.plan, 0.8);
     }
     // Tiles marked for a crop that is not sown yet, unless its empty rack stands there.
     for (const key of Object.keys(board.b.crops)) {
