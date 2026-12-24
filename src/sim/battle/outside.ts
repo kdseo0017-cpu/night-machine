@@ -14,7 +14,7 @@ import { workSpeed } from './needs';
 import { otterFloor } from './placement';
 import { crush, groundKey, tileOfGround } from './terrain';
 import type { Otter } from './types';
-import { FAR, canGoOut, claimed, isCutOff, nearest, offDeck, reachOf, sidesOf, type Reach, type Spot } from './ways';
+import { FAR, canGoOut, claimed, isCutOff, mainDeck, mayStay, nearest, offDeck, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // The ground
@@ -139,7 +139,9 @@ export function wayBack(g: Board, o: Otter): TileIndex {
   if (!heart || !isCutOff(g, at(g, o))) return -1;
   const beside = sidesOf(g, footprint(objectDef(g.cfg, heart), heart.tile, heart.turned, g.d.width)).filter((t) => otterFloor(g, t, 'ordered'));
   const others = claimed(g, o);
-  return nearest(g, o, beside.filter((t) => !others.has(t)));
+  const near = nearest(g, o, beside.filter((t) => !others.has(t)));
+  // Beside the generator everything is taken: anywhere else over there.
+  return near >= 0 ? near : nearest(g, o, [...mainDeck(g).floor].filter((t) => mayStay(g, t) && !others.has(t)));
 }
 
 /** Has it to come over the ground to be inside? */

@@ -17,7 +17,7 @@ import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import { isStoker } from './pastime';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
-import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot, workReach } from './ways';
+import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // Trips
@@ -314,7 +314,7 @@ interface Look {
 function lookFrom(g: Battle, o: Otter): Look {
   const others = claimed(g, o);
   const closing = closingTiles(g);
-  return { g, o, mark: 'normal', reach: workReach(g, o), stand: (t) => !others.has(t) && !closing.has(t) && !g.map.base[String(t)] && !offLimits(g, t) };
+  return { g, o, mark: 'normal', reach: reachOf(g, o), stand: (t) => !others.has(t) && !closing.has(t) && !g.map.base[String(t)] && !offLimits(g, t) };
 }
 
 export function beginStint(g: Battle, o: Otter): void {

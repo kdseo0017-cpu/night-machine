@@ -91,6 +91,8 @@ export interface BattleDerived {
   viewStamp: number;
   /** The floor that hangs together with the generator (`mainDeck` in ./ways.ts); null = to be looked at anew. */
   main: { floor: ReadonlySet<TileIndex>; whole: boolean } | null;
+  /** The same as far as locked doors let one go. */
+  free: { floor: ReadonlySet<TileIndex>; whole: boolean } | null;
 }
 
 export interface Box {
@@ -225,6 +227,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     views: new Map(),
     viewStamp: 0,
     main: null,
+    free: null,
   };
   refresh(d, map, b, config);
   indexMonsters(d, b);
@@ -440,6 +443,7 @@ export function refresh(d: BattleDerived, map: MapState, b: BattleState, config:
   d.mapRev = map.rev;
   d.objectsRev = b.objectsRev;
   d.main = null;
+  d.free = null;
   d.outStale = true;
   d.inStale = true;
   d.viewStamp++;

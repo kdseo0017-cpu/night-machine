@@ -9,9 +9,9 @@ import { fuelPlan } from './era';
 import { foodDays, foodGap } from './food';
 import { jobWaits } from './jobs';
 import { isOutside } from './outside';
-import { BARE, HOUSE, bench, free, give, have, objectOf, putBuilding, putObject, setAll, setHour, supplies, type Bench } from './testHelpers';
+import { BARE, HOUSE, bench, free, give, have, objectOf, putBuilding, putObject, rolling, setAll, setHour, supplies, type Bench } from './testHelpers';
 import type { Job, Otter } from './types';
-import { FAR, isCutOff, workReach } from './ways';
+import { FAR, isCutOff, reachOf } from './ways';
 
 const B = battleConfig.battle;
 const S = B.start;
@@ -73,6 +73,31 @@ describe('fuel and food behind a wall', () => {
     }
   });
 
+  it('do not count behind a locked door either, and the notice names them; unlocked they do', () => {
+    const t = closed(true);
+    give(t, { tile: t.at(-4, 6) }, 'shale', 120);
+    const seen = (): unknown[] => [beyond(board(t), 'shale').amount, Math.round(readFuel(board(t)).elsewhere * fuelRate(board(t))), foodDays(board(t), true) > 0];
+    expect(seen()).toEqual([0, 120, true]);
+    t.step({ type: 'door.lock', tile: t.at(0, 4), locked: true });
+    expect(seen()).toEqual([120, 0, false]);
+    // Whoever is in there is still at home: the machine waits for nobody.
+    stand(t, 0, -4, 4);
+    expect(cut(t, t.b.otters[0]!)).toBe(false);
+    t.step({ type: 'door.lock', tile: t.at(0, 4), locked: false });
+    expect(seen()).toEqual([0, 120, true]);
+  });
+
+  it('is not where the rig puts what it brings up, as long as a tank within reach has room', () => {
+    const t = closed(false);
+    const [far, near] = [putObject(t, 'fuelTank', -3, 6), putObject(t, 'fuelTank', 5, 1)];
+    const holds = (id: number): number => t.b.objects.find((o) => o.id === id)!.holds.shale ?? 0;
+    const full = B.objects.fuelTank!.tankVolume / B.items.shale!.volume;
+    give(t, { object: near }, 'shale', full - 2);
+    give(t, { object: objectOf(t, 'rig').id }, 'shale', 5);
+    t.step();
+    expect([holds(near), holds(far)]).toEqual([full, 3]);
+  });
+
   it('are brought over from the day before the dark on, as far as there is room, and not before', () => {
     const t = closed(false);
     give(t, { object: putObject(t, 'fuelTank', -3, 6) }, 'shale', B.objects.fuelTank!.tankVolume);
@@ -103,6 +128,47 @@ describe('two halves without a door between them', () => {
       expect(t.b.travel).toMatchObject({ phase: 'anchored', leaving: true });
       t.until(() => t.b.travel.phase === 'folding', HOUR);
       expect(t.b.otters.map((o) => cut(t, o) || isOutside(board(t), o))).toEqual([false, false, false]);
+    }
+  });
+});
+
+describe('three parts: one walled off that only the ground leads to, one half built and joined by a door', () => {
+  /** West the one walled off, with a stove, a board, beds and things to build; north the open one. */
+  const parts = (seed: number): Bench => {
+    const t = bench(seed, { start: { ...S, hour: 7, modules: [{ x: -N, y: 0, closed: true }, { x: 0, y: -N, closed: false }], gaps: [], wrecks: [], doors: [], piles: [] }, ...BARE });
+    const { base } = t.world.state.map;
+    for (let i = 1; i < N - 1; i++) {
+      for (const [x, y] of [[-1, i], [0, i], [i, -1], [i, 0]] as const) delete base[String(t.at(x, y))];
+      putBuilding(t, 'wall', -1, i);
+      putBuilding(t, i === 4 ? 'door' : 'wall', i, -1);
+    }
+    for (const [x, y] of [[4, -N], [-5, 0]] as const) delete base[String(t.at(x, y))];
+    t.sim.dropDerived(t.world);
+    putObject(t, 'stove', -6, 2);
+    putObject(t, 'pebbleBoard', -4, 5);
+    for (const x of [-7, -5, -3]) putObject(t, 'bed', x, 6);
+    give(t, { tile: t.at(-6, 4) }, 'mushroom', 20);
+    give(t, { tile: t.at(-2, 2) }, 'steel', 60);
+    return t;
+  };
+
+  it('whoever has come aboard stays there for work, a meal, a bed or a game, and the machine leaves as soon as the last one is home', () => {
+    for (const [hour, hunger, rest] of [[10, 100, 100], [10, 20, 100], [20, 100, 100], [22, 100, 40]] as const) {
+      for (const seed of [1, 2, 3]) {
+        const t = parts(seed);
+        give(t, { tile: t.at(-3, 1) }, 'preservedMeal', 20);
+        setHour(t, hour);
+        setAll(t, { hunger, rest });
+        stand(t, 0, -5, 4);
+        stand(t, 1, 4, -5);
+        stand(t, 2, 5, -5);
+        t.step({ type: 'build.place', def: 'materialRack', tile: t.at(-7, 4), turned: false });
+        t.run(seed * 40);
+        // (The watch over the runs, `StuckWatch`, sees to it that none of them goes off again.)
+        t.step({ type: 'travel.set', moving: true });
+        t.until(() => t.b.travel.phase === 'folding', t.seconds(30));
+        expect(t.b.otters.map((o) => cut(t, o) || isOutside(board(t), o))).toEqual([false, false, false]);
+      }
     }
   });
 });
@@ -238,12 +304,41 @@ describe('a hole that is the only way into a part of the deck', () => {
     }
   });
 
+  it('draws nobody to and fro on the road: a post or a pastime beyond it is none, and the last step is not taken up again and again', () => {
+    for (const y of [4, 6]) {
+      const t = bench(3, { start: { ...S, modules: [{ x: -N, y: 0, closed: true }], gaps: [], wrecks: [], doors: [{ def: 'door', x: 4, y: N - 1 }], piles: [] }, ...BARE });
+      const { base } = t.world.state.map;
+      for (let i = 1; i < N - 1; i++) {
+        delete base[String(t.at(0, i))];
+        delete base[String(t.at(-1, i))];
+        putBuilding(t, 'wall', -1, i);
+      }
+      putObject(t, 'bed', -7, 6);
+      setHour(t, 10);
+      setAll(t, { hunger: 95, rest: 95 });
+      t.step({ type: 'debug.wreck', tile: t.at(-1, y) });
+      const j = t.b.jobs.find((x) => x.kind === 'repair')!;
+      for (const [item, n] of Object.entries(j.cost)) t.b.made[item] = (t.b.made[item] ?? 0) + n;
+      j.got = { ...j.cost };
+      j.done = j.needed;
+      rolling(t);
+      let [taken, before] = [0, -1];
+      for (let i = 0; i < 2 * HOUR && t.b.jobs.includes(j); i++) {
+        t.step();
+        if (j.otter >= 0 && before < 0) taken++;
+        before = j.otter;
+        for (const o of t.b.otters) if (o.idle) expect(o.idle.spot % t.world.state.map.width).toBeGreaterThanOrEqual(t.b.deck.x);
+      }
+      expect(taken).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('is no place to go to when the machine is about to leave: nobody sets out for it and is called back again and again', () => {
     const { t } = holed();
     t.b.otters.forEach((_, i) => stand(t, i, 2 + i, 6));
     t.b.travel.leaving = true;
     t.b.travel.way = { x: 0, y: 0, dx: 5, dy: 0, made: 0, on: false };
-    const far = (): boolean[] => t.b.otters.map((o) => workReach(board(t), o).of(t.at(N + 4, 4)) === FAR);
+    const far = (): boolean[] => t.b.otters.map((o) => reachOf(board(t), o).of(t.at(N + 4, 4)) === FAR);
     expect(far()).toEqual(t.b.otters.map(() => true));
     t.b.travel.leaving = false;
     t.b.travel.way = null;

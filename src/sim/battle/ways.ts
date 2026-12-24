@@ -38,15 +38,18 @@ export function canGoOut(g: Board): boolean {
  * the road. `whole` = there is no other floor.
  */
 export function mainDeck(g: Board): { floor: ReadonlySet<TileIndex>; whole: boolean } {
-  if (g.d.main) return g.d.main;
+  return (g.d.main ??= heartFloor(g, 'ordered'));
+}
+
+function heartFloor(g: Board, mode: PathMode): { floor: ReadonlySet<TileIndex>; whole: boolean } {
   const heart = g.b.objects.find((x) => objectDef(g.cfg, x).fuelStore);
-  const open = (t: TileIndex): boolean => otterFloor(g, t, 'ordered');
+  const open = (t: TileIndex): boolean => otterFloor(g, t, mode);
   const floor = heart ? flood(g.d.width, sidesOf(g, footprint(objectDef(g.cfg, heart), heart.tile, heart.turned, g.d.width)).filter(open), open) : new Set<TileIndex>();
   let whole = true;
   eachDeckTile(g.d, (t) => {
-    if (!floor.has(t) && open(t)) whole = false;
+    if (!floor.has(t) && otterFloor(g, t, 'ordered')) whole = false;
   });
-  return (g.d.main = { floor, whole });
+  return { floor, whole };
 }
 
 /** Is it aboard, on a part of the deck from which only the way over the ground leads to the generator? */
@@ -57,10 +60,10 @@ export function isCutOff(g: Board, tile: TileIndex): boolean {
   return !FOUR.some(([dx, dy]) => floor.has(tile + dy * g.d.width + dx));
 }
 
-/** Can what is at these tiles be taken without stepping off the machine, by one that stands at the generator? */
+/** Can what is at these tiles be taken without stepping off the machine, by one that stands at the generator? Nobody fetches anything through a locked door. */
 export function onTheRoad(g: Board, tiles: readonly TileIndex[]): boolean {
   if (!tiles.some((t) => !offDeck(g, t))) return false;
-  const { floor, whole } = mainDeck(g);
+  const { floor, whole } = (g.d.free ??= heartFloor(g, 'auto'));
   return whole || floor.size === 0 || approach(g, { of: (t) => (floor.has(t) ? 0 : FAR) }, tiles, () => true) !== null;
 }
 
@@ -80,11 +83,12 @@ export function isProvision(g: Board, item: string): boolean {
 /**
  * May it step off the machine to come aboard again elsewhere, where walls part the deck? Whoever may go out may do that;
  * one on the open part or cut off from the generator comes in that way at any time while the machine stands, and is
- * fetched that way when it is down.
+ * fetched that way when it is down. Once the machine is about to leave, whoever is aboard stays there: only one that
+ * would be cut off still walks round.
  */
 function mayCross(g: Board, o: Otter): boolean {
   const { travel, raid } = g.b;
-  return canGoOut(g) || (travel.phase === 'anchored' && (strays(g, o) || (o.care?.kind === 'carry' && !raid)));
+  return canGoOut(g) || (travel.phase === 'anchored' && ((travel.leaving ? isCutOff(g, at(g, o)) : strays(g, o)) || (o.care?.kind === 'carry' && !raid)));
 }
 
 /** Is it outside, on the open part or in a part that is cut off? */
@@ -199,13 +203,19 @@ export interface Reach {
   of(tile: TileIndex): number;
 }
 
-/** The ground outside is looked at only when somebody asks for it, or for floor that no way over the deck leads to: that is a lot more tiles. */
+/**
+ * When the machine is about to leave, nobody sets out for a part from which it would be called back at once, but to fetch
+ * somebody. The ground outside is looked at only when somebody asks for it, or for floor that no way over the deck leads
+ * to: that is a lot more tiles.
+ */
 export function reachOf(g: Board, o: Otter, mode: PathMode = 'auto'): Reach {
   const outside = offDeck(g, at(g, o));
   const near = outside ? null : costsFrom(g, o, mode, false);
+  const stays = g.b.travel.leaving && o.care?.kind !== 'carry';
   let far: Reach | null = null;
   return {
     of(tile) {
+      if (stays && isCutOff(g, tile)) return FAR;
       if (near && !offDeck(g, tile)) {
         const cost = near.of(tile);
         if (cost < FAR || !otterFloor(g, tile, 'ordered') || !mayCross(g, o)) return cost;
@@ -213,12 +223,6 @@ export function reachOf(g: Board, o: Otter, mode: PathMode = 'auto'): Reach {
       return (far ??= costsFrom(g, o, mode, true)).of(tile);
     },
   };
-}
-
-/** The same for work: when the machine is about to leave, nobody sets out for a part from which it would be called back at once. */
-export function workReach(g: Board, o: Otter): Reach {
-  const reach = reachOf(g, o);
-  return g.b.travel.leaving ? { of: (tile) => (isCutOff(g, tile) ? FAR : reach.of(tile)) } : reach;
 }
 
 function costsFrom(g: Board, o: Otter, mode: PathMode, out: boolean): Reach {
