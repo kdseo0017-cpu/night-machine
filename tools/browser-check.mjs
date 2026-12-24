@@ -1225,9 +1225,11 @@ for (const [x, y] of [[8, 4], [8, 5], [8, 8], [7, 8], [6, 8]]) {
   if (!(await world()).state.map.base[tile].wrecked) await debug({ type: 'debug.wreck', tile });
 }
 await press('#pause');
-await until('the fallen walls are on order', ({ state: { battle: b, map } }) => b.jobs.filter((j) => j.kind === 'repair' && j.layer === 'base' && j.needed > 0).length >= Object.values(map.base).filter((x) => x.wrecked).length, 5);
-const repairs = async () => (await battle()).jobs.filter((j) => j.kind === 'repair' && j.layer === 'base' && j.needed > 0).length;
-expect((await repairs()) === (await lying()) && (await lying()) > 0, `every fallen wall is on order by itself (${await repairs()} of ${await lying()})`);
+/** Fallen walls and the orders to raise them, at one moment: the game goes on between two questions. */
+const fallen = ({ state: { battle: b, map } }) => [b.jobs.filter((j) => j.kind === 'repair' && j.layer === 'base' && j.needed > 0).length, Object.values(map.base).filter((x) => x.wrecked).length];
+const [orders, down] = fallen(await until('the fallen walls are on order', (x) => fallen(x)[0] >= fallen(x)[1], 5));
+expect(orders === down && down > 0, `every fallen wall is on order by itself (${orders} of ${down})`);
+const repairs = async () => fallen(await world())[0];
 expect((await page.locator('#work [data-id="rebuild"].on').count()) === 1, 'auto rebuild is on from the start');
 await shot('21-repairs-by-themselves');
 await press('#pause');
