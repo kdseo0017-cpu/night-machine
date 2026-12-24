@@ -232,6 +232,14 @@ describe('a turret that stands', () => {
       t.step({ type: 'repair.order', tile: t.at(4, 0) });
       const job = t.b.jobs.find((j) => j.kind === 'repair')!;
       expect(job.cost).toEqual(Object.fromEntries(Object.entries(whole).map(([item, n]) => [item, Math.ceil(n * B.work.wreckRepairShare)])));
+
+      const gone = house(['construction', 'hauling'], { shop: false, turrets: [{ def, x: 4, y: 0 }] });
+      gone.b.rebuild = false;
+      const { mount } = gone.world.state.map;
+      mount[String(gone.at(4, 0))]!.wrecked = true;
+      gone.step({ type: 'demolish.order', tile: gone.at(4, 0) });
+      gone.until(() => mount[String(gone.at(4, 0))] === undefined, 2 * HOUR);
+      expect([have(gone, def), ...Object.keys(whole).map((item) => have(gone, item))]).toEqual([0, ...Object.values(whole).map((n) => Math.floor(n * B.work.rubbleRefund))]);
     }
   });
 });

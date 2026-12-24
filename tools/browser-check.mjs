@@ -298,23 +298,20 @@ const settle = async () => {
   const things = [
     // The door between them is raised by itself.
     ...[1, 2, 3, 5, 6, 7].map((y) => ['wall', 0, y]),
-    ...[[4, 1], [7, 4], [5, 7], [1, 4]].map((p) => ['firingStep', ...p]),
-    ['gearRack', 1, 7],
-    ...[1, 2, 3].map((x) => ['bed', x, 1]),
-    ...[[6, 1], [7, 1], [7, 2]].map((p) => ['materialRack', ...p]),
+    ...[[1, 2], [2, 2], [3, 2, true]].map((p) => ['bed', ...p]),
+    ...[[6, 1], [7, 2], [6, 3]].map((p) => ['materialRack', ...p]),
     ['fuelTank', 6, 4, true],
     ['stove', 5, 2, true],
-    ['freezerRack', 4, 2],
-    ['turret', 8, 0],
+    ['freezerRack', 7, 3],
     ['turret', 8, 8],
   ];
   const { state } = await world();
   const { deck } = state.battle;
   const tile = (x, y) => (deck.y + y) * state.map.width + deck.x + x;
-  // The freezer rack takes a component, and there is no workbench yet.
-  await debug({ type: 'debug.goods', item: 'component', amount: 1 });
+  // The freezer rack takes a component and the second turret a finished one, and there is no workbench yet.
+  for (const item of ['component', 'turret']) await debug({ type: 'debug.goods', item, amount: 1 });
   for (const [def, x, y, turned = false] of things) await debug({ type: 'build.place', def, tile: tile(x, y), turned });
-  await debug({ type: 'crop.mark', tiles: [[1, 3], [2, 3], [2, 4], [1, 5], [2, 5], [1, 6]].map((p) => tile(...p)), def: 'mushroom', more: false });
+  await debug({ type: 'crop.mark', tiles: [[1, 4], [2, 4], [1, 5], [2, 5], [1, 6], [2, 7]].map((p) => tile(...p)), def: 'mushroom', more: false });
   const w = await playOn('the base stands', (x) => x.state.battle.jobs.length === 0, 90);
   expect(w.state.battle.objects.length >= 16 && Object.keys(w.state.map.mount).length === 2 && !Object.values(w.state.map.base).some((x) => x.wrecked), `a small base stands ${((w.clock.colonyTick / 900) || 0).toFixed(1)} hours after the start`);
   await speed(1);
@@ -931,7 +928,8 @@ if (plays('growth')) {
 await open('#start');
 await settle();
 // Four days pass here, on a slow machine with the lever a little late: two turrets are not enough for the raids.
-await debug({ type: 'debug.goods', item: 'steel', amount: 360 });
+await debug({ type: 'debug.goods', item: 'turret', amount: 5 });
+await debug({ type: 'debug.goods', item: 'steel', amount: 160 });
 {
   const { state } = await world();
   const { deck } = state.battle;
@@ -955,8 +953,28 @@ await shot('g0-drawer');
 await wordsWhole('the drawer of work');
 expect(await page.locator('#work [data-id="refinery"]').evaluate((e) => e.classList.contains('shut')), 'the refinery is locked before its research');
 await clickTile(6, 6, 'right');
-await put('workbench', 6, 7);
+// A turret is marked on the wall before there is a workbench; it is made and mounted as soon as there is one.
+await put('turret', 6, 0);
+await clickTile(6, 0);
+expect(await status('작업대가 있어야 합니다'), `the plan says what it needs (${await text('#info')})`);
+await wordsWhole('a turret planned without a workbench');
+await shot('g0-turret-without-bench');
+await page.keyboard.press('Escape');
+await put('workbench', 5, 7);
 await playOn('the workbench stands', has('workbench'), 400);
+const mounted = (w) => w.state.battle.jobs.every((j) => j.def !== 'turret');
+await playOn('a turret is begun', (w) => mounted(w) || w.state.battle.objects.some((o) => o.def === 'workbench' && o.progress > 0), 400);
+await speed(1);
+await clickTile(5, 7);
+await panelWhole('a turret in the making');
+await wordsWhole('a turret in the making');
+await shot('g0-turret-in-the-making');
+await clickTile(6, 0);
+await shot('g0-turret-waits');
+await wordsWhole('a turret that waits for the workbench');
+await page.keyboard.press('Escape');
+const up = await playOn('the turret is mounted', mounted, 400);
+expect(Object.values(up.state.map.mount).filter((m) => m.def === 'turret').length === 8, 'the turret from the workbench stands on the wall');
 await playOn('the first component', (w) => (w.state.battle.made.component ?? 0) > 0, 400);
 await speed(1);
 const bench = await find('workbench');
