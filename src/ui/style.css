@@ -114,6 +114,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info .row.do { margin-top: 3px; padding-top: 8px; border-top: 1px solid var(--line); }
 .accepts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .accepts button { text-align: left; padding: 3px 7px; }
+/* Six rows of them have to fit into a low window. */
+@media (max-height: 760px) { .accepts { gap: 3px 5px; } .accepts button { min-height: 0; padding: 1px 7px; } }
 .accepts .tick { display: inline-block; width: 13px; font-style: normal; color: var(--orange); }
 .goods { display: flex; flex-wrap: wrap; gap: 3px 14px; }
 .goods div { display: flex; align-items: center; white-space: nowrap; }
@@ -150,6 +152,8 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 /* The count of open repairs stands above the goods for more of them. */
 #work button em span { white-space: nowrap; color: var(--ink); }
 #work button[data-id='module'] { width: 92px; }
+/* Three kinds in its price. */
+#work button[data-id='flame'] { width: 110px; }
 /* A switch, not a tool in hand: a small lamp says whether it is on. */
 #work button[data-id='rebuild'], #work button[data-id='rebuild'].on { position: relative; border-color: var(--line); color: var(--ink); background: var(--button); }
 #work button[data-id='rebuild']:hover { background: var(--over); }
