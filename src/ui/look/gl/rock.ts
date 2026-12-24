@@ -85,8 +85,8 @@ else if ( vNmMat.x > 0.92 ) {
   normal = normalize( normal + ( viewMatrix * vec4( rkLean.x, 0.0, rkLean.y, 0.0 ) ).xyz * 0.1 * rkFine );
 }
 // Draft (kit/ladder.js): the skins of the higher steps, by their number: 42, 43 rolled steel along x, along z; 44 its edge;
-// 46 flat iron; 50, 51 painted plates side by side; 52 painted; 53 its edge; 90 composite; 91 its edge; 83, 84 dressed stone.
-else if ( ( vNmMat.x > 0.415 && vNmMat.x < 0.535 ) || ( vNmMat.x > 0.895 && vNmMat.x < 0.915 ) || ( vNmMat.x > 0.825 && vNmMat.x < 0.845 ) ) {
+// 46 flat iron; 50, 51 painted plates side by side; 52 painted; 53 its edge; 90 composite; 91 its edge; 83, 84 dressed stone, 85 one block of it.
+else if ( ( vNmMat.x > 0.415 && vNmMat.x < 0.535 ) || ( vNmMat.x > 0.895 && vNmMat.x < 0.915 ) || ( vNmMat.x > 0.825 && vNmMat.x < 0.855 ) ) {
   int rkId = int( floor( vNmMat.x * 100.0 + 0.5 ) );
   vec2 rkP = vec2( vRock.x + vRock.y * 0.31, vRock.z + vRock.y * 0.7 );
   vec3 rkN = cross( dFdx( vRock ), dFdy( vRock ) );
@@ -114,10 +114,10 @@ else if ( ( vNmMat.x > 0.415 && vNmMat.x < 0.535 ) || ( vNmMat.x > 0.895 && vNmM
     diffuseColor.rgb *= 1.0 - 0.18 * ( 1.0 - smoothstep( 0.02, 0.1, rkSeam ) ) + 0.3 * ( 1.0 - smoothstep( 0.014, 0.024 + rkW, rkSeam ) ) * ( 0.7 + 0.6 * rkNoise( vec2( rkL.y * 45.0, 3.0 ) ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, rkSand, 0.1 * rkDust );
     normal = normalize( normal + ( viewMatrix * vec4( rkDent.x, 0.0, rkDent.y, 0.0 ) ).xyz * 0.05 );
-  } else if ( rkId == 83 || rkId == 84 ) {
+  } else if ( rkId >= 83 && rkId <= 85 ) {
     // Squared slabs, dressed smooth: long and short ones, a fine joint, a narrow margin cut along it, and an even fine tooling.
     roughnessFactor = 0.92;
-    if ( ! rkFront ) {
+    if ( ! rkFront && rkId != 85 ) {
       float rkQ = rkL.x / 1.7, rkI = floor( rkQ ), rkF = rkQ - rkI, rkA = 0.42 * rkHash( vec2( rkI, 5.0 ) );
       if ( rkF < rkA ) { rkI -= 1.0; rkF += 1.0; rkA = 0.42 * rkHash( vec2( rkI, 5.0 ) ); }
       float rkS = min( rkF - rkA, 1.0 + 0.42 * rkHash( vec2( rkI + 1.0, 5.0 ) ) - rkF ) * 1.7;

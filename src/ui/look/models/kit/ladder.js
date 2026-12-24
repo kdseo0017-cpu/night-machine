@@ -7,7 +7,7 @@
 // Seams, bolts and rolling marks come from the shader (gl/rock.ts), tone on tone; from afar they melt into the surface.
 import { around, FRONT, lay, SIDES } from './body.js';
 import { Mesher, paint, tone } from './geo.js';
-import { hitOf, gone, layTile as granite, lump, REACH } from './wall.js';
+import { hitOf, layTile as granite, lump } from './wall.js';
 import { breach, layTile as concrete, wound } from './concrete.js';
 import { hash2, rng, vnoise } from '../core/rng.js';
 
@@ -16,10 +16,10 @@ const TAU = Math.PI * 2;
  * Roughness is the mark by which the shader knows a surface. Two numbers for plate: what is rolled or set side by side runs
  * along x, or along z.
  */
-const MARK = { stone: [0.83, 0.84], steel: [0.42, 0.43], steelEdge: 0.44, band: 0.46, plate: [0.5, 0.51], painted: 0.52, paintedEdge: 0.53, black: 0.9, blackEdge: 0.91 };
+const MARK = { stone: [0.83, 0.84], block: 0.85, steel: [0.42, 0.43], steelEdge: 0.44, band: 0.46, plate: [0.5, 0.51], painted: 0.52, paintedEdge: 0.53, black: 0.9, blackEdge: 0.91 };
 const along = (hex, marks, metal) => marks.map((r) => paint(hex, r, metal));
 const BAND = paint('#27282a', MARK.band, 0.2);
-const STONE = along('#747473', MARK.stone, 0), CHIPPED = along('#8b8781', MARK.stone, 0)[0], RUBBLE = paint('#86837e', 1);
+const STONE = along('#696661', MARK.stone, 0), BROKE = paint('#8e887e', 1), RUBBLE = paint('#8a857d', 1);
 const STEEL = along('#4d555c', MARK.steel, 0.3), STEELEDGE = paint('#73797d', MARK.steelEdge, 0.3);
 const BLACK = paint('#222324', MARK.black), BLACKEDGE = paint('#2a2b2c', MARK.blackEdge);
 const PLATE = along('#42433f', MARK.plate, 0.05), PAINTED = paint('#3e3f3b', MARK.painted, 0.05), PAINTEDGE = paint('#595a54', MARK.paintedEdge, 0.05);
@@ -41,7 +41,7 @@ const PROFILE = {
   },
 };
 /** The skins of the doors that go with them, for door.js. */
-export const SKIN = { 3: { top: STEEL[0], rim: STEELEDGE }, 4: { top: BLACK, rim: BLACKEDGE }, 5: { top: PAINTED, rim: PAINTEDGE } };
+export const SKIN = { 1: { top: paint('#726f6a', MARK.block), rim: paint('#8a857d', MARK.block), iron: BAND }, 3: { top: STEEL[0], rim: STEELEDGE }, 4: { top: BLACK, rim: BLACKEDGE }, 5: { top: PAINTED, rim: PAINTEDGE } };
 
 const broad = (x, z, P) => tone(P, 0.92 + 0.16 * vnoise(x * 0.9 + 3, z * 0.9, 401));
 /** Plate runs along the side it lies at. */
@@ -59,23 +59,37 @@ export function layStep(X, Y, look) {
   const a = around(X, Y, look, (x, y) => family(look.step(x, y)) === f);
   if (f === 1) return banded(a);
   const m = new Mesher(), P = (a.inner && PROFILE[f].plain) || PROFILE[f];
-  lay(m, a, P, { paintOf, face: P.face, front: (q) => { FRONTS[f](q); const hurt = look.hurt(X, Y), h = hurt > 0 && hitOf(X, Y, hurt, look.at); if (h && h.dy > 0) torn(q, h, f); } });
+  const hit = look.hurt(X, Y) > 0 ? struck(a, f, 22) : null;
+  lay(m, a, P, { paintOf, face: P.face, front: (q) => { FRONTS[f](q); hit?.rents(q, LAYERS[f].map(([k, L], i) => { const Q = shaded(L, q.out, i === 0 ? 1.2 : 0.9); return [k, () => Q]; })); } });
   if (f === 5) powered(m, a, s);
-  if (look.hurt(X, Y) > 0) hole(m, a, f, look.hurt(X, Y));
+  if (hit) hole(m, a, f, hit);
   return m;
 }
 
-/** Struck, it breaks as rock does, and the iron goes with it. */
+/** Struck, a piece breaks out of the squared stone and of the iron before it: pale broken faces, a dark ground, and rubble. */
 function banded(a) {
-  const { X, Y, look } = a, m = new Mesher(), hits = [];
-  for (let y = Y - REACH; y <= Y + REACH; y++) for (let x = X - REACH; x <= X + REACH; x++) if (look.at(x, y) === 'wall' && look.hurt(x, y)) hits.push(hitOf(x, y, look.hurt(x, y), look.at));
+  const { X, Y, look } = a, m = new Mesher();
   // A tile is laid in one direction, also where walls meet, or slabs would end in the middle of nowhere.
-  const down = a.side(1, 0).at === null && a.side(-1, 0).at === null ? 1 : 0;
-  const broken = (P, x, z, g) => (g <= 0 ? paintOf(P, x, z, g, [down, 0]) : tone(CHIPPED, 1.05 - Math.min(0.75, 1.5 * g) + 0.3 * (vnoise(x * 8, z * 8, 403) - 0.5)));
-  lay(m, a, PROFILE[1], { paintOf: broken, face: STONE[0], front: courses, ...(hits.length > 0 ? { fine: 10, lost: (x, z) => gone(hits, x, z) } : {}) });
-  for (const h of hits) if (Math.floor(h.x) === X && Math.floor(h.z) === Y) {
-    const r = rng(h.seed);
-    for (let i = 0; i < 5 + 3 * h.hurt; i++) { const q = r() * TAU, d = Math.sqrt(r()) * h.r * 1.1, x = h.x + Math.cos(q) * d, z = h.z + Math.sin(q) * d, on = look.at(Math.floor(x), Math.floor(z)); if (on !== 'door') lump(m, x, on === 'wall' ? 0.95 - gone(hits, x, z) : 0, z, 0.035 + r() * 0.06, Math.floor(r() * 1e6), 0.6, RUBBLE); }
+  const down = a.side(1, 0).at === null && a.side(-1, 0).at === null ? 1 : 0, hit = look.hurt(X, Y) > 0 ? struck(a, 1, 13) : null;
+  const cuts = [[1, 1], [0.7, 0.52], [0.4, 0.2]], facet = (i, j) => 0.78 + 0.44 * hash2(i, j + X * 7, 407);
+  lay(m, a, PROFILE[1], { paintOf: (P, x, z, g) => paintOf(P, x, z, g, [down, 0]), face: STONE[0], front: (q) => {
+    courses(q);
+    hit?.rents(q, cuts.map(([k, t], j) => { const Q = shaded(BROKE, q.out, 1.7 * t); return [k, (i) => tone(Q, facet(i, j))]; }));
+  } });
+  if (!hit) return m;
+  const { r, cx, cz, ring, hurt } = hit, rings = cuts.map(([k]) => ring(k)), n = rings[0].length;
+  // It lies flat on the top, but takes the light as the sides of a hollow do.
+  for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) {
+    const [p, q, u, v] = [rings[j][i], rings[j][(i + 1) % n], rings[j + 1][(i + 1) % n], rings[j + 1][i]], y = 0.998, face = (x, z) => { const [dx, dz] = [cx - x, cz - z], l = Math.hypot(dx, dz) || 1; return [(dx / l) * 0.8, 1, (dz / l) * 0.8]; };
+    for (const [k, tri] of [[p, q, u], [p, u, v]].entries()) {
+      const N = face((tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3), P = tone(BROKE, cuts[j][1] * facet(i * 2 + k, j + 3));
+      m.t(...tri.map(([x, z]) => m.v(x, y, z, ...N, P)));
+    }
+  }
+  m.fan(rings[2].map(([x, z]) => [x, 0.998, z]), tone(BROKE, 0.14));
+  for (let i = 0; i < 6 + 3 * hurt; i++) {
+    const q = r() * TAU, d = hit.big * (0.3 + 1.1 * r()), x = cx + Math.cos(q) * d * 1.2, z = cz + Math.sin(q) * d, on = look.at(Math.floor(x), Math.floor(z));
+    if (on !== 'door') lump(m, x, on === 'wall' && !(a.front && z > Y + 1 - FRONT) ? 0.97 : 0, z, 0.035 + r() * 0.06, Math.floor(r() * 1e6), 0.6, RUBBLE);
   }
   return m;
 }
@@ -133,15 +147,22 @@ function flanked({ X, x0, x1, out, plank }) {
   }
 }
 const FRONTS = { 3: plated, 4: matted, 5: flanked };
-/** Struck from the south, the front is torn open too, down from the hole on top. */
-function torn({ out, plank }, h, f) {
-  const big = Math.min(0.46, h.r * 0.74) * 1.1, n = 18, w = (2 * big) / n, deep = [0, 0.3, 0.5, 0.75][h.hurt], skin = LAYERS[f][0][1];
-  for (let i = 0; i < n; i++) {
-    const x = h.x - big + i * w, k = Math.sqrt(1 - ((i + 0.5) / n * 2 - 1) ** 2) * deep * (0.7 + 0.6 * vnoise(i * 0.45, h.seed % 97, 406));
-    plank(x, x + w, 0, Math.min(0.97, k + 0.05), shaded(skin, out, 1), 0.013);
-    plank(x, x + w, 0, Math.min(0.95, k), shaded(RAW, out, 0.8), 0.014);
-    plank(x, x + w, 0, Math.min(0.9, k * 0.62), HOLLOW, 0.015);
-  }
+/**
+ * Where a tile has been struck: ring(k, jag) = its outline on the top, k = how much of it. Where it reaches the edge over the
+ * front it ends there in a straight line, and goes on down the front: rents() draws that, one piece within the other.
+ */
+function struck(a, f, n) {
+  const { X, Y, look } = a, hurt = look.hurt(X, Y), h = hitOf(X, Y, hurt, look.at), r = rng(h.seed + 9), big = Math.min(0.46, h.r * 0.74), long = h.dx ? [0.85, 1.3] : [1.3, 0.85], far = PROFILE[f].far ?? 0;
+  const lo = (dx, dy) => (a.free(dx, dy) ? (a.outer(a.side(dx, dy)) ? -far * 0.5 : 0) : 0.03), south = Y + 1 - (a.front ? FRONT - far * 0.4 - 0.014 : lo(0, 1));
+  const cx = X + 0.5 + h.dx * 0.16, cz = Y + 0.5 + h.dy * 0.16, wild = Array.from({ length: n }, (_, i) => 0.55 + 0.75 * vnoise((i * 12) / n, h.seed % 97, 412) + 0.25 * r()), lean = r() < 0.5 ? -0.8 : 0.8;
+  const ring = (k, jag = 1) => Array.from({ length: n }, (_, i) => { const t = -(i / n) * TAU, d = big * k * (1 + (wild[(i + Math.round(0.4 * n * (1 - k))) % n] - 1) * jag), off = (1 - k) * 0.22; return [Math.min(X + 1 - lo(1, 0), Math.max(X + lo(-1, 0), cx + h.dx * off + (h.dx ? 0 : off * lean) + Math.cos(t) * d * long[0])), Math.min(south, Math.max(Y + lo(0, -1), cz + h.dy * off + (h.dx ? off * lean : 0) + Math.sin(t) * d * long[1]))]; });
+  const deep = [0, 0.4, 0.62, 0.86][hurt], teeth = Array.from({ length: 6 }, () => [(r() - 0.5) * 0.12, 0.62 + 0.38 * r()]);
+  const rents = ({ rent }, layers) => layers.forEach(([k, P], j) => {
+    const on = ring(k).filter(([, z]) => z > south - 1e-3).map(([x]) => x), [l, w] = [Math.min(...on), Math.max(...on) - Math.min(...on)];
+    if (!a.front || on.length < 2 || w < 0.08) return;
+    rent([[l, 0], ...teeth.map(([dx, s], i) => { const t = (i + 1) / 7 + dx; return [l + w * t, deep * Math.min(1, w * 2) * k ** 1.4 * s * Math.sqrt(1 - (2 * t - 1) ** 2)]; }), [l + w, 0]], P, 0.013 + 0.001 * j);
+  });
+  return { h, r, big, cx, cz, ring, rents, hurt };
 }
 
 /** The sign that it is supplied: here and there a tap from the cable to a very small lamp in the plate. */
@@ -178,12 +199,9 @@ const LAYERS = {
   5: [[1, PAINTEDGE], [0.88, tone(BLACK, 0.6)], [0.72, STEEL[0]], [0.62, RAW], [0.44, HOLLOW]],
 };
 /** Struck: the skin is torn open and bent up, and the layers under it show, one within the other. */
-function hole(m, a, f, hurt) {
-  const { X, Y, look } = a, h = hitOf(X, Y, hurt, look.at), r = rng(h.seed + 9), n = 22, big = Math.min(0.46, h.r * 0.74), long = h.dx ? [0.85, 1.3] : [1.3, 0.85], far = PROFILE[f].far * 0.5, top = f === 5 ? 1.006 : 0.99;
-  const lo = (dx, dy) => (a.free(dx, dy) ? (a.outer(a.side(dx, dy)) ? -far : 0) : 0.03);
-  const cx = X + 0.5 + h.dx * 0.16, cz = Y + 0.5 + h.dy * 0.16, wild = Array.from({ length: n }, (_, i) => 0.55 + 0.75 * vnoise(i * 0.55, h.seed % 97, 412) + 0.25 * r()), lean = r() < 0.5 ? -0.8 : 0.8;
-  const ring = (k, jag) => Array.from({ length: n }, (_, i) => { const t = -(i / n) * TAU, d = big * k * (1 + (wild[(i + Math.round(9 * (1 - k))) % n] - 1) * jag), off = (1 - k) * 0.22; return [Math.min(X + 1 - lo(1, 0), Math.max(X + lo(-1, 0), cx + h.dx * off + (h.dx ? 0 : off * lean) + Math.cos(t) * d * long[0])), Math.min(Y + 1 - lo(0, 1), Math.max(Y + lo(0, -1), cz + h.dy * off + (h.dx ? off * lean : 0) + Math.sin(t) * d * long[1]))]; });
-  LAYERS[f].forEach(([k, P], i) => { const y = top + 0.006 * i; m.fan(ring(k, 1).map(([x, z]) => [x, y, z]), tone(P, i === 0 ? 0.8 : 0.9)); });
+function hole(m, a, f, s) {
+  const { X, Y, look } = a, { h, r, big, cx, cz, ring, hurt } = s, top = f === 5 ? 1.006 : 0.99;
+  LAYERS[f].forEach(([k, P], i) => { const y = top + 0.006 * i; m.fan(ring(k).map(([x, z]) => [x, y, z]), tone(P, i === 0 ? 0.8 : 0.9)); });
   // Tongues of the skin, bent up and back.
   for (let i = 0; i < 3 + hurt; i++) {
     const t = r() * TAU, w = 0.16 + 0.1 * r(), P = (q, k) => [cx + Math.cos(q) * big * k, cz + Math.sin(q) * big * k], [p0, p1, p2] = [P(t - w * 1.6, 1), P(t + w * 1.6, 1), P(t + 0.2 * (r() - 0.5), 1.35)];

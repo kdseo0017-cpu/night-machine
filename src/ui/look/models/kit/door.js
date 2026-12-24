@@ -106,16 +106,20 @@ function plate(m, x0, x1, T) {
 }
 const poured = (x, z, seed, rim) => cast(x + 7.3, z + 2.1, rim ? CHAMFER : undefined);
 /** Draft: the paint of the leaf in each step of the wall. */
-const skinOf = (step) => (step === 0 ? speck : step === 1 ? (x, z, seed) => tone(speck(x, z, seed), 0.72) : step === 2 ? poured : (x, z, seed, rim) => SKIN[step][rim ? 'rim' : 'top']);
+const skinOf = (step) => (step === 0 ? speck : step === 2 ? poured : (x, z, seed, rim) => SKIN[step][rim ? 'rim' : 'top']);
 function whole(step) {
-  const strong = step >= 2;
+  const strong = step >= 1;
   const m = new Mesher(), T = strong ? 0.84 : DOOR_H, [x0, z0, x1, z1] = LEAF;
   sill(m);
   m.part('leaf', PIN[0], 0, PIN[1], () => {
     slab(m, x0, z0, x1, z1, T, 11, [[0.43, 0.24, 0.2, 'chip'], [-0.06, 0.27, 0.22, 'gap'], [0.27, -0.27, 0.19, 'gap2']], skinOf(step), strong);
     m.cyl(PIN[0], (T + 0.06) / 2, PIN[1], 0.062, T + 0.06, 9, PLATE, { bevel: 0.018 });
   });
-  m.part('plate', x0, T, ACROSS.z, () => { if (!strong) plate(m, x0, x1, T); }, 'leaf');
+  m.part('plate', x0, T, ACROSS.z, () => {
+    if (!strong) plate(m, x0, x1, T);
+    // The same flat iron as along the edges of its wall.
+    if (step === 1) m.box((x0 + x1) / 2, T + 0.004, ACROSS.z, x1 - x0 + 0.02, 0.024, 0.1, SKIN[1].iron, { bevel: 0.006 });
+  }, 'leaf');
   crumbs(m, 'bits1', [[0.36, 0.36, 0.05], [0.26, 0.42, 0.035]], 3);
   crumbs(m, 'bits2', [[-0.05, 0.4, 0.07], [0.08, 0.44, 0.05], [-0.2, 0.42, 0.045], [0.3, -0.42, 0.05]], 4);
   // A black bar would be lost on the black composite.
@@ -124,13 +128,13 @@ function whole(step) {
 }
 /** Broken down: the sill, the leaf in a few large pieces across it, and its plate, bent. */
 function down(step) {
-  const strong = step >= 2, skin = SKIN[step];
+  const strong = step >= 1, skin = SKIN[step];
   const m = new Mesher(), r = rng(65);
   sill(m);
   for (const [x, z, s, up] of [[-0.24, 0.14, 0.27, 0], [0.2, -0.16, 0.29, 0], [0.24, 0.26, 0.19, 0.03], [-0.22, -0.26, 0.2, 0.04], [0.0, 0.02, 0.2, 0.12]])
     m.at(x, 0.07 + up, z, r() * TAU, () => addFaces(m, shardFaces(r, s, 0.1, s * 0.75, 7), skin && r() < 0.65 ? tone(skin.top, 0.9 + 0.3 * r()) : tone(mixPaint(strong ? CEMENT : STONE, FRESH, 0.5 * r()), 0.78 + 0.15 * r())), (r() - 0.5) * 0.35, (r() - 0.5) * 0.35);
   for (let i = 0; i < 16; i++) { const s = 0.025 + 0.04 * r(); m.at((r() - 0.5) * 1.1, 0.03, (r() - 0.5) * 1.1, r() * TAU, () => addFaces(m, shardFaces(r, s, s * 0.6, s * 0.8, 6), tone(STONE, 0.75 + 0.35 * r())), r() * 0.4, r() * 0.4); }
-  if (strong) return m;
+  if (step >= 2) return m;
   m.at(-0.16, 0.2, 0.2, 0.42, () => forged(m, -0.24, 0.24, 0, 0, ACROSS.wide, 0.05, 5, PLATE, 5), 0.1, -0.12);
   m.at(0.24, 0.23, 0.02, 0.1, () => forged(m, -0.2, 0.22, 0, 0, ACROSS.wide, 0.05, 6, PLATE, 5), -0.1, 0.2);
   return m;

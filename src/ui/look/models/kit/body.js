@@ -80,7 +80,8 @@ export function lay(m, a, profile, { paintOf = (P) => P, front = null, lost = nu
     if (Math.abs((near(...A).d + near(...C).d) / 2 - mid) <= Math.abs((near(...B).d + near(...D).d) / 2 - mid)) { piece([A, B, C]); piece([A, C, D]); } else { piece([A, B, D]); piece([B, C, D]); }
   }
   /**
-   * front({ X, Y, x0, x1, out, plank }): plank(x from, to, s from, to, paint, lift) lays a piece of it, s = 0 at its top and
+   * front({ X, Y, x0, x1, out, plank, rent }): rent([[x, s], ...], paint(i), lift) lays what hangs down from its top to s at each
+   * x, with straight edges between. plank(x from, to, s from, to, paint, lift) lays a piece of it, s = 0 at its top and
    * 1 at its foot; what is lifted lies before the rest.
    */
   function faceOf() {
@@ -99,7 +100,21 @@ export function lay(m, a, profile, { paintOf = (P) => P, front = null, lost = nu
         for (let i = 0; i < parts; i++) m.q(row[i][1], row[i + 1][1], row[i + 1][0], row[i][0]);
       }
     };
-    front({ X, Y, x0, x1, out, plank });
+    const rent = (line, P, lift) => {
+      const at = [];
+      line.forEach(([x, s], i) => {
+        const [px, ps] = line[i - 1] ?? [x, s];
+        if ((ps - 0.5) * (s - 0.5) < 0) at.push([px + ((x - px) * (0.5 - ps)) / (s - ps), 0.5]);
+        at.push([x, s]);
+      });
+      const put = (x, q, laid, Q) => m.v(x, laid ? top - FALL * q * 2 + lift : (top - FALL) * (2 - 2 * q), laid ? z0 + (z1 - z0) * q * 2 : z1 + lift, 0, 0.3, 1, tone(Q, dim(q)));
+      for (let i = 0; i + 1 < at.length; i++) for (const laid of [true, false]) {
+        const [[xa, sa], [xb, sb]] = [at[i], at[i + 1]], [from, clip] = laid ? [0, (s) => Math.min(0.5, s)] : [0.5, (s) => Math.max(0.5, s)], Q = P(i);
+        if (Math.max(clip(sa), clip(sb)) - from < 1e-4) continue;
+        m.q(put(xa, clip(sa), laid, Q), put(xb, clip(sb), laid, Q), put(xb, from, laid, Q), put(xa, from, laid, Q));
+      }
+    };
+    front({ X, Y, x0, x1, out, plank, rent });
   }
   if (!sides) return;
   if (a.front && front) faceOf();
