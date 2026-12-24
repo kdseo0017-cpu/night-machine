@@ -264,6 +264,11 @@ export function cutOffBy(g: Board, j: Job): Set<TileIndex> {
   return new Set(ways(g).flatMap((driving) => partsAfter(g, j, driving).flatMap((x) => (x.loses ? [...x.floor] : []))));
 }
 
+/** Floor beyond a wall that is finished but for its last step: whoever has nothing to do stays out of there, or it could not be closed. */
+export function behindHoles(g: Board): Set<TileIndex> {
+  return new Set(g.b.jobs.flatMap((j) => (j.needed > 0 && j.done >= j.needed && jobCloses(g, j) ? [...cutOffBy(g, j)] : [])));
+}
+
 /** Why a turret cannot stand on this tile's wall. */
 function mountProblem(g: Board, tile: TileIndex): string | null {
   if (!inBounds(g.map, tile) || g.d.deck[tile] !== 1) return 'notDeck';

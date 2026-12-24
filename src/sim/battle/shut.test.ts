@@ -6,7 +6,7 @@ import { hourTicks } from './calendar';
 import { onDeck } from './derive';
 import { moduleProblem } from './modules';
 import { isOutside, outsiders } from './outside';
-import { BARE, HOUSE, bench, fell, free, give, putBuilding, type Bench, rolling } from './testHelpers';
+import { BARE, HOUSE, bench, fell, free, give, putBuilding, putObject, type Bench, rolling } from './testHelpers';
 
 const B = battleConfig.battle;
 const HOUR = hourTicks(battleConfig);
@@ -41,6 +41,8 @@ describe('a hole between two parts of the machine', () => {
     for (const moving of [false, true]) {
       const t = parted(moving);
       give(t, { tile: t.at(N + 1, 3) }, 'stone', 25);
+      // Something that would be lost on the other side as well: an empty part that everybody has left may be closed.
+      putObject(t, 'bed', N + 6, 6);
       t.until(() => t.b.jobs.some((j) => j.kind === 'repair' && j.done >= j.needed) || !base(t)[String(t.at(N - 1, 4))]!.wrecked, 4 * HOUR);
       t.run(2 * HOUR);
       expect(base(t)[String(t.at(N - 1, 4))]!.wrecked).toBe(true);
