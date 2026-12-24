@@ -6,7 +6,7 @@ import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
 import { rng } from '../core/rng.js';
 
-const SHALE = paint('#3a4250', 0.75), SHALE_L = paint('#566173', 0.7), SHALE_RIM = paint('#6b7688', 0.7), ORE = paint('#5a4640', 0.8), ORE_HOT = paint('#c9642a', 0.4, 0.55), STONE = paint('#868480', 0.92), STONE_D = paint('#6f6d69', 0.92);
+const SHALE = paint('#3a4250', 0.75), SHALE_L = paint('#566173', 0.7), SHALE_RIM = paint('#6b7688', 0.7), ORE = paint('#5a4640', 0.8), ORE_HOT = paint('#c9642a', 0.4, 0.55), STONE = paint('#7c8793', 0.92), STONE_D = paint('#626d7a', 0.92);
 const STEEL = paint('#a4c3e8', 0.28, 0.6), STEEL_D = paint('#7596c4', 0.32, 0.55), CAP = paint('#ece0c4', 0.75), CAP_B = paint('#b98a5e', 0.8), STEM = paint('#f4eddb', 0.8);
 const POT = paint('#c99a4e', 0.85), POT_D = paint('#a97a38', 0.88), CANE = paint('#cdbb66', 0.6), CANE_D = paint('#93903f', 0.65), BAND = paint('#6f9f35', 0.7);
 const BOWL = paint('#8a5a34', 0.7), PLATE = paint('#f2efe6', 0.35), TRAY = paint('#8e2f45', 0.45), GOLD = paint('#e2b13c', 0.35, 0.5);
@@ -22,11 +22,11 @@ function toadstool(m, x, y, z, R, h, dots = 4, seg = 10) {
   for (let i = 0; i < dots; i++) { const a = i * 2.3 + x * 9 + 0.5, d = i ? 0.56 : 0.12, k = i ? 0.17 : 0.24; m.cyl(x + Math.cos(a) * R * d, y + h + R * (0.06 + 0.68 * Math.sqrt(1 - d * d)) - R * 0.02, z + Math.sin(a) * R * d, R * k, R * 0.1, 6, RIM, { bevel: R * 0.03 }); }
 }
 
-/** A block of stone as it was broken out: blunt corners, each cut off differently, and a worn rim. (x, z) = its middle, y = what it lies on. */
+/** A block of stone as it was broken out: blunt corners, each cut off differently, a worn rim, and dark sides, so that the gap to the next one shows from above. (x, z) = its middle, y = what it lies on. */
 export function block(m, r, x, y, z, sx, high, sz, P) {
   const [hx, hz] = [sx / 2, sz / 2], cut = () => 0.018 + 0.05 * r();
   const poly = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => { const ends = [[a * hx, b * (hz - cut())], [a * (hx - cut()), b * hz]]; return a * b > 0 ? ends : ends.reverse(); });
-  m.prism(poly.map(([a, b]) => [x + a, z + b]), y, y + high, P, { flat: true, bevel: 0.03, drop: 0.035, rim: tone(P, 1.12), side: tone(P, 0.8) });
+  m.prism(poly.map(([a, b]) => [x + a, z + b]), y, y + high, P, { flat: true, bevel: 0.03, drop: 0.035, rim: tone(P, 1.06), side: tone(P, 0.16) });
 }
 /** A tin on its side, along z: from above one sees the ribs of its green wall. (x, z) = its middle, y = what it lies on. */
 export function lyingTin(m, x, y, z, r, long, P) {

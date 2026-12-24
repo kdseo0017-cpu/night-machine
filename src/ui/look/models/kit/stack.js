@@ -16,7 +16,7 @@ const TURN = Math.PI / 2;
 const brushed = (p) => ({ ...p, r: 0.62 });
 const [STEEL, STEEL_D, TIN] = [BRIGHT, BRIGHT_D, BRIGHT_TIN].map(brushed);
 
-const stone = (i) => (m) => block(m, rng(71 + i), 0, 0, 0, 0.275, BLOCK - 0.008, 0.41, tone(i % 3 === 1 ? STONE_D : STONE, 0.92 + ((i * 5) % 4) * 0.05));
+const stone = (i) => (m) => block(m, rng(71 + i), 0, 0, 0, 0.25, BLOCK - 0.008, 0.382, tone(i % 3 === 1 ? STONE_D : STONE, 0.92 + ((i * 5) % 4) * 0.05));
 /** Four bars side by side on more of them, held by two straps. */
 const bars = (i) => (m) => {
   m.box(0, 0.035, 0, 0.8, 0.066, 0.23, tone(STEEL_D, 0.62), { bevel: 0 });
