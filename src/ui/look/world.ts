@@ -8,6 +8,7 @@ import { calendarTick, dutyOf } from '../../sim/battle/calendar';
 import { deviceStatus, readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
 import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
+import { isThere } from '../../sim/battle/pastime';
 import { swapSpots } from '../../sim/battle/placement';
 import { hungOn } from '../../sim/battle/rig';
 import type { DeckObject, Otter } from '../../sim/battle/types';
@@ -487,10 +488,14 @@ export class World {
 
   /** The games under way, by the tile of their board: who throws, and how far that has got. */
   private readonly games = new Map<number, ReturnType<typeof throwAt>>();
-  private play({ b, cfg }: Board, now: number): void {
+  private play(board: Board, now: number): void {
+    const { b, cfg } = board;
     this.games.clear();
     for (const o of b.otters) {
-      if (o.idle && o.idle.mate > o.id && cfg.day.idle.pastimes[o.idle.act]?.at === 'board') this.games.set(o.idle.face, throwAt(now, o.idle.face, [o.id, o.idle.mate]));
+      if (!o.idle || cfg.day.idle.pastimes[o.idle.act]?.at !== 'board' || !isThere(board, o)) continue;
+      // Until somebody joins it, it plays by itself.
+      const { face, mate } = o.idle;
+      if (mate < 0 || mate > o.id) this.games.set(face, throwAt(now, face, mate < 0 ? [o.id] : [o.id, mate]));
     }
   }
 

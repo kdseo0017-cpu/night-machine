@@ -146,6 +146,8 @@ describe('how otters pass their time', () => {
     ])).filter((x) => x.module === CREW).map((x) => x.state.motion);
     expect([a, b].sort()).toEqual(['toss', 'watchSat']);
     expect(c).toBe('watchSat');
+    // Whoever sits there alone plays by itself.
+    expect(draw(at(20, (spot) => [{ act: 'play', spot: spot - 1, face: spot, mate: -1, until: 1e9 }])).filter((x) => x.module === CREW)[0]!.state.motion).toBe('toss');
   });
 
   it('a pebble leaves the paw, rises, and is caught before the throw is over', () => {
