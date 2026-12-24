@@ -1903,6 +1903,17 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 - **Decided — the stone wall costs less than ops had proposed (30) (director).** 15 stone *(ops, build 2)*; it was 10. One boulder gives two tiles. A door costs 15 stone and 5 steel *(ops, build 2)*.
   - *Ops' note:* the outside assistant proposed 20 to 25 stone with more stone at the start, and new modules without walls. With 15 neither is needed: a new module with its walls comes to about 375 stone, and the reason for its walls stands (a module nobody can close).
 - **Decided — a basic turret costs 40 steel (it was 20), a mortar 80 steel and 6 components (it was 40 and 6) (ops' proposal, approved; build 2,** where the mortar costs 98 steel because there are no components yet).
-- **Decided — how the upgrade feels (ops' proposal, approved):** bars rise from the stone, concrete is poured, it sets with a heavy thud. Neighbouring tiles of concrete lose their joint and become one mass. A breached one shows bent bars. No text and no numbers are added. Four looks will be shown to the director.
+- **Decided — how the upgrade feels (ops' proposal, approved):** bars rise from the stone, concrete is poured, it sets with a heavy thud. Neighbouring tiles of concrete lose their joint and become one mass. A breached one shows bent bars. No text and no numbers are added. Four looks will be shown to the director. *(Decided later the same day. See "2026-12-24 (addendum 23) — the look of reinforced concrete, start steel, growth by walls and turrets later".)*
 - *Ops' note:* raids have to grow with walls that hold longer. That is tuned after the director has played.
 - **Decided — research on the web is given to one agent at medium effort that hands back a finished report** with facts and sources, its own estimates kept apart, and a conclusion (director).
+
+## 2026-12-24 (addendum 23) — the look of reinforced concrete, start steel, growth by walls and turrets later
+
+- **Decided — reinforced concrete is a pale block of concrete whose edges are held in thick black iron, with heavy iron shoes at ends and corners (ops' recommendation out of four looks, director).** The concrete becomes rougher and greyer than in the picture shown. Stages of the upgrade: rusty bars, wet dark concrete, set. Damage bares bent bars; a breach leaves rubble and bars.
+  - Not chosen: ribs of rebar over the wall, dragon's teeth, granite framed in concrete.
+- **Decided — the start stays at 300 steel with the new prices (ops' recommendation, director).**
+  - *Ops' count* with bots that never change what they buy: the first raid is held in 12 of 12 games as before; the first dark era is reached and survived in 13 of 24 instead of 22. With 400 steel it was 11 of 12. If the director finds it too tight, 400 is tried next.
+- *Ops, for testing:* a door of reinforced concrete costs the same step as the wall, 40 steel and 20 stone, and has the wall's health.
+- **Leaning (director), only to be remembered; not before build 3 is done and playing time grows — growth through walls and turrets.** Whenever research opens a method of building, walls can be strengthened again, so that there are more than three or four steps. The same for turrets: sights and other gear are mounted on them as upgrades.
+  - Open: how many steps; whether reinforced concrete is then opened by research; whether a turret takes all gear or has few places; prices against the length of a game.
+  - *From the outside assistant, not decided:* steps as layers on two bodies (clamps, riveted plates, polymer); a wreck keeps its step and its gear; ordering by dragging and copying the gear of one turret to others.
