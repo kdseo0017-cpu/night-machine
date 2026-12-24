@@ -12,6 +12,7 @@ import { readBattle } from './battle';
 import { entryChance } from './breach';
 import { maySend } from './commands';
 import { checkBattle, checkPower } from './invariants';
+import { materials } from './goods';
 import { jobWaits, openRepairs } from './jobs';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, type PowerClaim } from './power';
@@ -542,7 +543,7 @@ describe('work between raids', () => {
     const tile = t.at(0, 0);
     t.step({ type: 'debug.wreck', tile });
     t.step();
-    const price = (def: string, item: string): number => Math.ceil((B.structures[def]!.cost[item] ?? 0) * B.work.wreckRepairShare);
+    const price = (def: string, item: string): number => Math.ceil((materials(B, B.structures[def]!.cost)[item] ?? 0) * B.work.wreckRepairShare);
     expect(t.b.jobs.map((j) => j.cost)).toEqual([{ stone: price('wall', 'stone') }, { steel: price('turret', 'steel') }]);
     const { map } = t.world.state;
     t.until(() => !map.base[String(tile)]!.wrecked, t.seconds(80));
@@ -568,25 +569,25 @@ describe('work between raids', () => {
     t.until(() => t.b.damage[tile] === undefined, t.seconds(40));
   });
 
-  it('builds from goods brought to the site, puts them down when it is called off, and gives half back on demolishing', () => {
+  it('builds from goods brought to the site, puts them down when it is called off, and gives a turret back on demolishing', () => {
     const t = bench();
     const tile = t.at(4, 0);
-    const cost = B.structures.turret!.cost.steel!;
-    const steel = have(t, 'steel');
+    t.step({ type: 'debug.goods', item: 'turret', amount: 1 });
+    const whole = have(t, 'turret');
     t.step({ type: 'build.place', def: 'turret', tile, turned: false });
-    t.until(() => t.b.jobs[0]!.got.steel === cost, t.seconds(20));
-    expect(have(t, 'steel')).toBe(steel);
+    t.until(() => t.b.jobs[0]!.got.turret === 1, t.seconds(20));
+    expect(have(t, 'turret')).toBe(whole);
     t.step({ type: 'job.cancel', job: t.b.jobs[0]!.id });
-    expect(have(t, 'steel')).toBe(steel);
+    expect(have(t, 'turret')).toBe(whole);
     expect(t.b.used).toEqual({});
     t.step({ type: 'build.place', def: 'turret', tile, turned: false });
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
-    expect(have(t, 'steel')).toBe(steel - cost);
+    expect(have(t, 'turret')).toBe(whole - 1);
     expect(t.world.state.map.mount[String(tile)]).toEqual({ def: 'turret', wrecked: false, door: null });
     t.step({ type: 'demolish.order', tile });
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
     expect(t.world.state.map.mount[String(tile)]).toBeUndefined();
-    expect(have(t, 'steel')).toBe(steel - cost + Math.floor(cost * B.work.demolishRefund));
+    expect(have(t, 'turret')).toBe(whole);
   });
 
   it('refuses what the rules forbid', () => {

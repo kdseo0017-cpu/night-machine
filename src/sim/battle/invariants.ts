@@ -7,6 +7,8 @@ import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
 import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, onDeck } from './derive';
+import { inputsOf } from './devices';
+import { trayRoom } from './goods';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
 import { crush, groundKey, standingAt, tileOfGround } from './terrain';
@@ -267,15 +269,13 @@ function checkGoods(world: World, config: GameConfig): string[] {
   const worth = (item: string): number => cfg.items[item]?.fuel ?? 0;
   for (const o of b.objects) {
     const def = cfg.objects[o.def];
-    const takes = def?.device?.takes;
     if (def?.fuelStore) {
       const fuel = Object.keys(cfg.items).reduce((n, item) => n + ((o.holds[item] ?? 0) + coming('object', o.id, item)) * worth(item), 0);
       if (fuel > cfg.fuel.capacity) out.push(`the generator holds or expects fuel for ${fuel} of ${cfg.fuel.capacity}`);
     }
-    const recipes = Object.values(def?.device?.recipes ?? {});
     for (const item of Object.keys(cfg.items)) {
       const n = (o.holds[item] ?? 0) + coming('object', o.id, item);
-      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : takes?.item === item ? takes.room : recipes.some((x) => x.item === item) ? Math.max(...recipes.map((x) => (x.item === item ? x.per : 0))) : def?.device ? Math.floor(def.device.outVolume / volume(item)) : 0;
+      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : def?.device ? Math.max(trayRoom(def.device, item), def.device.makes.includes(item) && def.device.takes?.item !== item ? Math.floor(def.device.outVolume / volume(item)) : 0) : 0;
       if (n > most) out.push(`object ${o.id} holds or expects ${n} ${item} of ${most}`);
     }
   }
@@ -502,9 +502,25 @@ function inStock(b: BattleState, item: string): number {
   return b.objects.filter((o) => o.makes === item && o.progress > 0).length + (b.made[item] ?? 0) - (b.used[item] ?? 0) - b.jobs.reduce((sum, j) => sum + (j.got[item] ?? 0), 0);
 }
 
-/** Pieces of an item that plans have not got yet. */
-function planned(b: BattleState, item: string): number {
-  return b.jobs.reduce((sum, j) => sum + Math.max(0, (j.cost[item] ?? 0) - (j.got[item] ?? 0)), 0);
+/** What is on the walls, by its kind, wrecks as well. */
+function mountsOf(mount: World['state']['map']['mount']): Goods {
+  const out: Goods = {};
+  for (const x of Object.values(mount)) out[x.def] = (out[x.def] ?? 0) + 1;
+  return out;
+}
+
+/** Pieces of an item that plans have not got yet, and those that go into what has to be made for plans first. */
+function planned(b: BattleState, cfg: BattleConfig, item: string): number {
+  let sum = b.jobs.reduce((n, j) => n + Math.max(0, (j.cost[item] ?? 0) - (j.got[item] ?? 0)), 0);
+  if (b.jobs.length === 0) return sum;
+  for (const def of Object.values(cfg.objects)) {
+    for (const [product, { takes }] of Object.entries(def.device?.recipes ?? {})) {
+      if (!takes[item]) continue;
+      const lies = (b.made[product] ?? 0) - (b.used[product] ?? 0) - b.jobs.reduce((n, j) => n + (j.got[product] ?? 0), 0);
+      sum += Math.max(0, planned(b, cfg, product) - lies) * takes[item];
+    }
+  }
+  return sum;
 }
 
 /**
@@ -521,8 +537,7 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
     if (e.type !== 'device.made') continue;
     const def = b.objects.find((o) => o.id === e.object)?.def ?? '';
     const device = cfg.objects[def]?.device;
-    const input = device?.recipes?.[e.item] ?? device?.takes;
-    if (input) spent[input.item] = (spent[input.item] ?? 0) + input.per;
+    for (const input of device ? inputsOf(device, e.item) : []) spent[input.item] = (spent[input.item] ?? 0) + input.per;
   }
   // What stays behind on the ground is out of the books, and in them again when the machine comes back to it.
   const heaps = leftOutside(b);
@@ -535,8 +550,14 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
     const begun = o.progress > 0 && (!before.begun.includes(o.id) || events.some((e) => e.type === 'device.made' && e.object === o.id));
     if (!begun || !target || target.noLimit || cfg.day.items[o.makes] || inStock(b, o.makes) <= target.amount) continue;
     const stuck = b.objects.filter((x) => x.makes === o.makes && x.progress > 0 && (!x.on || b.jobs.some((j) => j.layer === 'object' && j.tile === x.tile))).length;
-    if (inStock(b, o.makes) - stuck <= Math.max(before.owed[o.makes] ?? 0, planned(b, o.makes))) continue;
+    if (inStock(b, o.makes) - stuck <= Math.max(before.owed[o.makes] ?? 0, planned(b, cfg, o.makes))) continue;
     out.push(`a ${o.makes} is begun with ${inStock(b, o.makes)} aboard or begun and a target of ${target.amount}`);
+  }
+  // A turret goes up only for a finished part that leaves the books with it.
+  const mounts = mountsOf(world.state.map.mount);
+  for (const item of Object.keys(mounts)) {
+    const more = (mounts[item] ?? 0) - (before.mounts[item] ?? 0);
+    if (cfg.structures[item]?.cost[item] && more > 0 && more > gone(item)) out.push(`${more} more ${item} on the walls, ${gone(item)} left the books`);
   }
   // What the fire took is on it, but for the one part that may have burnt down in this tick.
   const taken = Object.keys(cfg.items).reduce((sum, item) => sum + (gone(item) - (spent[item] ?? 0)) * (cfg.items[item]?.fuel ?? 0), 0);
@@ -553,6 +574,8 @@ export interface BattleMark {
   begun: number[];
   /** What plans had not got yet, of all that machines make. */
   owed: Goods;
+  /** Turrets of each kind on the walls, wrecks as well. */
+  mounts: Goods;
   fire: number;
   rolls: boolean;
   studied: number;
@@ -611,7 +634,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     used: { ...b.used },
     heaps: leftOutside(b),
     begun: b.objects.flatMap((o) => (o.progress > 0 ? [o.id] : [])),
-    owed: Object.fromEntries(Object.keys(b.targets).map((item) => [item, planned(b, item)])),
+    owed: Object.fromEntries(Object.keys(b.targets).map((item) => [item, planned(b, config.battle, item)])),
     fire: onFire(b),
     rolls: rolls(b),
     studied: studied(b, config),
@@ -621,6 +644,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     repairs: Object.fromEntries(b.jobs.filter((j) => j.kind === 'repair' && j.needed > 0).map((j) => [String(j.id), j.done])),
     damage: { ...b.damage },
     wrecks,
+    mounts: mountsOf(mount),
     mountWrecks: Object.keys(mount).filter((k) => mount[k]?.wrecked),
     closed: b.joined.map((m) => m.closed),
     aiming: Object.fromEntries(Object.entries(b.aiming).map(([k, v]) => [k, { ...v }])),

@@ -48,7 +48,7 @@ describe('the start', () => {
   it('stone stays on the open deck while there is something to build, unless hauling has the highest mark', () => {
     for (const mark of ['normal', 'first'] as const) {
       const t = begin();
-      for (const [x, y] of [[1, 1], [2, 1], [3, 1]] as const) putObject(t, 'materialRack', x, y);
+      for (const [x, y] of [[1, 2], [1, 3], [2, 3]] as const) putObject(t, 'materialRack', x, y);
       // The one that builds only when nothing else is to do.
       const o = t.b.otters.find((x) => x.marks.construction === 'helping' && x.marks.hauling === 'normal')!;
       for (const x of t.b.otters) if (x !== o) for (const c of Object.keys(x.marks) as (keyof typeof x.marks)[]) x.marks[c] = 'never';
@@ -72,7 +72,7 @@ describe('the start', () => {
     expect(['bed', 'gearRack', 'fuelTank'].map((def) => B.objects[def]!.cost)).toEqual([{ steel: 10 }, { steel: 25 }, { steel: 20 }]);
   });
 
-  it('is a core with one open side and a bare deck beside it; nothing else but the generator and the rig', () => {
+  it('is a core with one open side and a bare deck beside it; nothing else but the generator, the rig and what the first raid is met with', () => {
     const t = begin();
     const { base, mount } = t.world.state.map;
     const n = B.deck.size;
@@ -83,8 +83,8 @@ describe('the start', () => {
     expect(Object.keys(base)).toHaveLength(4 * (n - 1) - S.gaps.length);
     expect(Object.values(base).filter((x) => x.def === 'door' && !x.wrecked)).toHaveLength(1);
     expect(Object.keys(base).filter((k) => base[k]!.wrecked).map(Number)).toEqual(S.wrecks.map((p) => t.at(p.x, p.y)).sort((p, q) => p - q));
-    expect(Object.keys(mount)).toHaveLength(0);
-    expect(t.b.objects.map((o) => o.def).sort()).toEqual(['heart', 'rig']);
+    expect(Object.keys(mount)).toHaveLength(1);
+    expect([...new Set(t.b.objects.map((o) => o.def))].sort()).toEqual(['firingStep', 'gearRack', 'heart', 'rig']);
     expect(t.b.crops).toEqual({});
     for (const { item, amount } of S.piles) expect(have(t, item)).toBe(amount);
     for (const key of Object.keys(t.b.stock)) expect(isInside(t.b, width(t), Number(key))).toBe(false);
@@ -104,7 +104,7 @@ describe('the start', () => {
 
   it('everything a base needs can be built from the first moment', () => {
     const t = begin();
-    ([['bed', 1, 1], ['gearRack', 1, 7], ['fuelTank', 2, 1], ['stove', 4, 1], ['smelter', 5, 1], ['materialRack', 6, 1], ['freezerRack', 7, 1]] as const).forEach(([def, x, y]) => expect([def, t.reason(place(def, t.at(x, y)))]).toEqual([def, null]));
+    ([['bed', 1, 2], ['workbench', 5, 7], ['fuelTank', 3, 2], ['stove', 6, 2], ['smelter', 7, 3], ['materialRack', 6, 1], ['freezerRack', 2, 2]] as const).forEach(([def, x, y]) => expect([def, t.reason(place(def, t.at(x, y)))]).toEqual([def, null]));
   });
 
   it('two modules burn and call what one did; each one more adds to it', () => {
@@ -138,7 +138,7 @@ describe('the stores', () => {
   it('food that is being carried counts as food', () => {
     const t = begin();
     const days = foodDays(board(t));
-    putObject(t, 'materialRack', 2, 1);
+    putObject(t, 'materialRack', 2, 3);
     objectOf(t, 'materialRack').accepts = ['preservedMeal'];
     t.until(() => t.b.otters.some((o) => o.carry?.item === 'preservedMeal'), HOUR);
     expect(foodDays(board(t))).toBeCloseTo(days);
@@ -197,7 +197,7 @@ describe('closing it', () => {
 
   it('by the first night walls and beds stand', () => {
     const t = begin();
-    t.step(...rim(t).map((x) => place('wall', x)), ...[1, 2, 6].map((x) => place('bed', t.at(x, 1))));
+    t.step(...rim(t).map((x) => place('wall', x)), ...[[7, 2], [6, 2], [7, 4]].map(([x, y]) => place('bed', t.at(x!, y!))));
     t.until(() => t.b.jobs.length === 0, (B.time.bed - S.hour) * HOUR);
     t.run(6 * HOUR);
     expect(t.b.otters.every((o) => o.bed >= 0 || !o.asleep)).toBe(true);
@@ -242,7 +242,7 @@ describe('the bare deck', () => {
   it('with the cut closed its goods are still brought in, round by the door', () => {
     const t = begin();
     shut(t);
-    const rack = putObject(t, 'materialRack', 1, 1);
+    const rack = putObject(t, 'materialRack', 6, 1);
     const tile = t.b.objects.find((o) => o.id === rack)!.tile;
     t.until(() => (t.b.stock[String(tile)]?.steel ?? t.b.stock[String(tile)]?.stone ?? 0) >= 75, 3 * HOUR);
     // And plans over there are worked on.
@@ -254,7 +254,7 @@ describe('the bare deck', () => {
     const t = begin();
     t.step(place('wall', t.at(-5, 0)));
     t.until(() => stands(t, t.at(-5, 0)), HOUR);
-    t.step(place('turret', t.at(-5, 0)), place('firingStep', t.at(-6, 1)));
+    t.step({ type: 'debug.goods', item: 'turret', amount: 1 }, place('turret', t.at(-5, 0)), place('firingStep', t.at(-6, 1)));
     t.until(() => t.b.jobs.length === 0, HOUR);
     expect(t.world.state.map.mount[String(t.at(-5, 0))]?.def).toBe('turret');
   });
@@ -339,39 +339,24 @@ describe('the first raid', () => {
     t.until(() => t.b.raid === null || t.world.over !== null, t.seconds(600));
     return t.world.over ? null : t.b.records.at(-1)!.downed.length;
   };
-  /** A gear rack, and a firing step behind each turret. */
-  const arm = (t: Bench, spots: [turret: [number, number], step: [number, number]][]): void => {
-    putObject(t, 'gearRack', 1, 7);
-    for (const [turret, step] of spots) {
-      t.step(place('turret', t.at(...turret)));
-      t.b.jobs.length = 0;
-      t.world.state.map.mount[String(t.at(...turret))] = { def: 'turret', wrecked: false, door: null };
-      putObject(t, 'firingStep', ...step);
-    }
-  };
+  /** How many of the first raids that are not lost, seed by seed. */
+  const held = (seeds: number, build: (t: Bench) => void): number => Array.from({ length: seeds }, (_, i) => fight(i + 1, build)).filter((down) => down !== null).length;
 
-  it('is won with the cut closed and two turrets', () => {
-    for (const seed of [1, 2, 3]) {
-      const down = fight(seed, (t) => {
-        shut(t);
-        arm(t, [[[0, 0], [1, 1]], [[8, 8], [7, 7]]]);
-      });
-      expect([seed, down]).not.toEqual([seed, null]);
-    }
+  it('is held with the cut closed by the basic guns and the one turret of the start, nearly always', () => {
+    expect(held(10, shut)).toBeGreaterThanOrEqual(8);
   });
 
-  it('can be won with both modules wrapped and three turrets: more wall to hold, so not every time', () => {
-    const fights = [1, 2, 3, 4, 5, 6].map((seed) =>
-      fight(seed, (t) => {
-        for (const p of S.wrecks) delete t.world.state.map.base[String(t.at(p.x, p.y))];
-        for (const tile of rim(t)) putBuilding(t, 'wall', (tile % width(t)) - t.b.deck.x, Math.floor(tile / width(t)) - t.b.deck.y);
-        arm(t, [[[-9, 0], [-8, 1]], [[8, 8], [7, 7]], [[0, 0], [0, 1]]]);
-      }),
-    );
-    expect(fights.filter((down) => down !== null).length).toBeGreaterThanOrEqual(4);
+  it('can be held with both modules wrapped and a turret more: more wall to hold, so not every time', () => {
+    const wrapped = (t: Bench): void => {
+      for (const p of S.wrecks) delete t.world.state.map.base[String(t.at(p.x, p.y))];
+      for (const tile of rim(t)) putBuilding(t, 'wall', (tile % width(t)) - t.b.deck.x, Math.floor(tile / width(t)) - t.b.deck.y);
+      putBuilding(t, 'turret', -9, 0);
+      putObject(t, 'firingStep', -8, 1);
+    };
+    expect(held(6, wrapped)).toBeGreaterThanOrEqual(3);
   });
 
-  it('is lost by whoever has built nothing', () => {
-    for (const seed of [1, 2, 3]) expect(fight(seed, () => undefined)).toBe(null);
+  it('may well be lost by whoever has built nothing', () => {
+    expect(held(8, () => undefined)).toBeLessThan(8);
   });
 });

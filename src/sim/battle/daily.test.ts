@@ -7,7 +7,7 @@ import { readBattle } from './battle';
 import { deviceStatus, homePower, readFuel } from './devices';
 import { lacking, rackGroup, volumeOf } from './goods';
 import { jobWaits } from './jobs';
-import { CORNERS, NO_RACKS, setAll, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench, MILL, HOUSE } from './testHelpers';
+import { CORNERS, NO_RACKS, setAll, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench, MILL, HOUSE, RAW, RAW_GUNS } from './testHelpers';
 import { placeTiles } from './ways';
 
 const B = battleConfig.battle;
@@ -25,12 +25,12 @@ const LIGHT: Partial<BattleConfig> = { era: { ...B.era, on: false } };
 describe('decided numbers (docs/DECISIONS.md)', () => {
   it('are pinned here and nowhere else', () => {
     expect([B.time.hourSeconds, B.time.wake, B.time.workFrom, B.time.workTo, B.time.bed]).toEqual([30, 6, 7, 19, 22]);
-    expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, chemfuel: 1, component: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, preservedMeal: 5 });
+    expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, chemfuel: 1, component: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, preservedMeal: 5, turret: 25, mortar: 25 });
     expect([B.objects.materialRack!.rackVolume, B.goods.floorVolume, B.goods.carryVolume]).toEqual([100, 25, 75]);
     expect([millDef.perHour, smelterDef.perHour]).toEqual([15, 5]);
     expect([millDef.draw, smelterDef.draw, B.travel.engineDraw, B.power.output]).toEqual([150, 100, 300, 500]);
     expect([B.fuel.capacity, B.fuel.perHour, B.fuel.refillBelow, B.fuel.urgentHours]).toEqual([300, 10, 0.5, 5]);
-    expect(['wall', 'door', 'turret', 'mortar'].map((def) => B.structures[def]!.cost)).toEqual([{ stone: 15 }, { stone: 15, steel: 5 }, { steel: 40 }, { steel: 80, component: 6 }]);
+    expect(['wall', 'door'].map((def) => B.structures[def]!.cost)).toEqual([{ stone: 15 }, { stone: 15, steel: 5 }]);
     expect([B.objects.smelter!.cost, B.objects.materialRack!.cost, MILL.cost]).toEqual([{ steel: 30 }, { steel: 5 }, { steel: 40 }]);
     expect([MILL.w, MILL.h]).toEqual([1, 1]);
   });
@@ -247,7 +247,7 @@ describe('goods', () => {
     t.run(t.seconds(20));
     expect(t.b.jobs).toHaveLength(1);
     expect(t.b.otters.every((o) => o.job < 0 && !o.haul)).toBe(true);
-    t.step({ type: 'debug.goods', item: 'steel', amount: B.structures.turret!.cost.steel! });
+    t.step({ type: 'debug.goods', item: 'turret', amount: 1 });
     t.until(() => t.b.jobs.length === 0, t.seconds(40));
   });
 
@@ -326,23 +326,23 @@ describe('goods', () => {
     const { steel = 0 } = HOUSE.goods;
     // A price that the start cannot pay.
     const mill = 2 * steel;
-    const t = bench(1, { ...LIGHT, objects: { ...B.objects, mill: { ...MILL, cost: { steel: mill } } } });
+    const t = bench(1, { ...LIGHT, ...RAW_GUNS, objects: { ...B.objects, mill: { ...MILL, cost: { steel: mill } } } });
     // The mill stands nearer to the racks and is ordered first.
     t.step({ type: 'build.place', def: 'mill', tile: t.at(6, 2), turned: false }, { type: 'build.place', def: 'turret', tile: t.at(0, 4), turned: false });
     const plan = t.b.jobs[0]!;
     const events = t.until(() => t.world.state.map.mount[String(t.at(0, 4))] !== undefined, t.seconds(40));
     expect(eventsOf(events, 'job.done')).toHaveLength(1);
     // The rest goes to the big one, which says what it lacks.
-    t.until(() => plan.got.steel === steel - B.structures.turret!.cost.steel!, t.seconds(40));
+    t.until(() => plan.got.steel === steel - RAW, t.seconds(40));
     expect([jobWaits(board(t), plan, t.world.clock), lacking(board(t), plan)]).toEqual(['noGoods', ['steel']]);
     // New steel that is enough for neither goes to a later, cheaper plan first.
     t.step({ type: 'build.place', def: 'turret', tile: t.at(0, 3), turned: false });
     const small = t.b.jobs.at(-1)!;
     for (let i = 0; i < 2; i++) {
-      t.step({ type: 'debug.goods', item: 'steel', amount: B.structures.turret!.cost.steel! / 2 });
+      t.step({ type: 'debug.goods', item: 'steel', amount: RAW / 2 });
       t.run(t.seconds(20));
     }
-    expect([t.b.jobs.includes(small), plan.got.steel]).toEqual([false, steel - B.structures.turret!.cost.steel!]);
+    expect([t.b.jobs.includes(small), plan.got.steel]).toEqual([false, steel - RAW]);
     // A broken turret comes before it too, even while the wall under it is still being repaired.
     t.step({ type: 'debug.wreck', tile: t.at(8, 8) }, { type: 'repair.order', tile: t.at(8, 8) });
     const fix = t.b.jobs.find((j) => j.kind === 'repair' && j.layer === 'mount')!;
@@ -363,7 +363,7 @@ describe('goods', () => {
   });
 
   it('an alarm makes nobody lose what it carries', () => {
-    const t = bench(1, LIGHT);
+    const t = bench(1, { ...LIGHT, ...RAW_GUNS });
     t.step({ type: 'build.place', def: 'turret', tile: t.at(4, 0), turned: false });
     t.until(() => t.b.otters.some((o) => o.carry), t.seconds(20));
     const steel = have(t, 'steel');
@@ -469,7 +469,7 @@ describe('building and repair', () => {
   });
 
   it('damaged walls come first, then building, then filling up', () => {
-    const t = bench(1, { ...LIGHT, start: { ...CORNERS, fuel: 100, goods: { shale: 100, steel: 60, stone: 60 }, otters: CORNERS.otters.slice(0, 1) } });
+    const t = bench(1, { ...LIGHT, ...RAW_GUNS, start: { ...CORNERS, fuel: 100, goods: { shale: 100, steel: 60, stone: 60 }, otters: CORNERS.otters.slice(0, 1) } });
     t.b.damage[String(t.at(4, 0))] = 20;
     const { id: otter } = t.b.otters[0]!;
     t.step({ type: 'otter.mark', otter, column: 'research', mark: 'never' }, { type: 'build.place', def: 'turret', tile: t.at(0, 4), turned: false });

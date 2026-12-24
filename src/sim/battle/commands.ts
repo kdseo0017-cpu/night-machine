@@ -19,7 +19,7 @@ import { fuelAtHand, full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
-import { chooseProject, lineUp } from './research';
+import { chooseProject, isOpen, lineUp } from './research';
 import type { Otter } from './types';
 import { inBounds } from '../map/tiles';
 
@@ -155,6 +155,7 @@ function chooseMake(g: Battle, id: number, item: string): CommandResult {
   const device = o && objectDef(g.cfg, o).device;
   if (!o || !device) return no('noObject');
   if (!device.makes.includes(item)) return no('unknownItem');
+  if (device.picks && !device.dishes) return no('choosesItself');
   if (o.makes === item) return no('unchanged');
   o.makes = item;
   o.progress = 0;
@@ -195,6 +196,7 @@ function setTarget(g: Battle, item: string, amount: number, noLimit: boolean): C
   const def = g.cfg.day.targets[item];
   if (!target || !def) return no('unknownItem');
   if (amount > def.most) return BAD;
+  if (!isOpen(g, item)) return no('needsResearch');
   if (target.amount === amount && target.noLimit === noLimit) return no('unchanged');
   // Raising it starts work at once, without waiting for the restart line [director].
   if (amount > target.amount) target.resting = false;

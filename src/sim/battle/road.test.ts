@@ -9,12 +9,12 @@ import { fuelPlan } from './era';
 import { foodDays, foodGap } from './food';
 import { jobWaits } from './jobs';
 import { isOutside } from './outside';
-import { BARE, HOUSE, bench, free, give, have, objectOf, putBuilding, putObject, rolling, setAll, setHour, supplies, type Bench } from './testHelpers';
+import { BARE, HOLLOW, HOUSE, bench, free, give, have, objectOf, putBuilding, putObject, rolling, setAll, setHour, supplies, type Bench } from './testHelpers';
 import type { Job, Otter } from './types';
 import { FAR, isCutOff, reachOf } from './ways';
 
 const B = battleConfig.battle;
-const S = B.start;
+const S = HOLLOW;
 const N = B.deck.size;
 const HOUR = hourTicks(battleConfig);
 const DARK = B.era.lightDays * B.time.hoursPerDay;

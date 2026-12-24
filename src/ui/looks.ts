@@ -68,6 +68,8 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   shale: { face: '#4a4f6b', light: '#8d93c0', dark: '#23263a' },
   chemfuel: { face: '#e8a51f', light: '#ffe08a', dark: '#7a4f08' },
   component: { face: '#c9a24a', light: '#f7e2a4', dark: '#5e4a1c' },
+  turret: { face: '#d9dee1', light: '#ffffff', dark: '#4b545b' },
+  mortar: { face: '#b9c2a5', light: '#e6edd2', dark: '#444b38' },
   ore: { face: '#c2662f', light: '#f2a56b', dark: '#6b3413' },
   stone: { face: '#b7b2a4', light: '#e6e2d6', dark: '#6d695e' },
   steel: { face: '#a9d3e6', light: '#f0fbff', dark: '#4c7486' },
@@ -83,17 +85,19 @@ export function itemLook(id: string): ItemLook {
   return ITEM_LOOKS[id] ?? PLAIN_ITEM;
 }
 
-/** The sign of a food, on a field of 20 by 20: raw, a fine dish under its cover, a bowl, a tin. Everything else is a square of its colour. */
-const FOOD_SIGNS: Record<string, (look: ItemLook) => string> = {
+/** The sign of a food or a finished part, on a field of 20 by 20: raw, a fine dish under its cover, a bowl, a tin; two barrels, a tube. Everything else is a square of its colour. */
+const SIGNS: Record<string, (look: ItemLook) => string> = {
   mushroom: ({ face, dark }) => `<path d="M7.5 9h5l.8 7.2a1.5 1.5 0 0 1-1.5 1.8H8.2a1.5 1.5 0 0 1-1.5-1.8z" fill="#efe3d0"/><path d="M1.5 10.5C1.5 5.5 5.3 2.2 10 2.2s8.5 3.3 8.5 8.3c0 .8-17 .8-17 0z" fill="${face}" stroke="${dark}"/><circle cx="7" cy="6.7" r="1.3" fill="#fff"/><circle cx="12.5" cy="7.5" r="1.1" fill="#fff"/>`,
   fineMeal: ({ face, dark }) => `<path d="M3 13.5a7 7 0 0 1 14 0z" fill="${face}" stroke="${dark}"/><circle cx="10" cy="5" r="1.5" fill="${face}" stroke="${dark}"/><path d="M1.5 15.7h17" stroke="#fff2cf" stroke-width="2.2" stroke-linecap="round"/><path d="M6 11.5a4.2 4.2 0 0 1 2.7-2.8" stroke="#fff" fill="none" stroke-linecap="round"/>`,
   simpleMeal: ({ face, dark }) => `<path d="M2 10h16a8 7.5 0 0 1-16 0z" fill="${face}" stroke="${dark}"/><path d="M7 7.5c-1.2-1.7 1.2-2.3 0-4.3M12 7.5c-1.2-1.7 1.2-2.3 0-4.3" stroke="#dfe8ed" fill="none" stroke-width="1.3" stroke-linecap="round"/>`,
   preservedMeal: ({ face, dark }) => `<path d="M4 4.5v11.2c0 1.3 2.7 2.3 6 2.3s6-1 6-2.3V4.5z" fill="#b9c4cb" stroke="#56616a"/><path d="M4 8.2c0 1.2 2.7 2.2 6 2.2s6-1 6-2.2v5c0 1.2-2.7 2.2-6 2.2s-6-1-6-2.2z" fill="${face}" stroke="${dark}"/><ellipse cx="10" cy="4.5" rx="6" ry="2.3" fill="#e3eaee" stroke="#56616a"/>`,
+  turret: ({ face, dark }) => `<path d="M6.5 11V2.5h2.4V11M11.1 11V2.5h2.4V11" fill="#9aa5ac" stroke="${dark}"/><rect x="4.5" y="8.5" width="11" height="9" rx="2.2" fill="${face}" stroke="${dark}"/><path d="M7 15h6" stroke="#ff9a2e" stroke-width="1.6" stroke-linecap="round"/>`,
+  mortar: ({ face, dark }) => `<circle cx="10" cy="10.5" r="8" fill="${dark}"/><rect x="3.8" y="5" width="12.4" height="11" rx="2.4" fill="${face}" stroke="${dark}"/><circle cx="10" cy="10.5" r="3.6" fill="#0d0f0c" stroke="#e6edd2"/>`,
 };
 
 /** The drawing of an item's sign as SVG, or '' when it has none. */
 export function itemSign(id: string): string {
-  return FOOD_SIGNS[id]?.(itemLook(id)) ?? '';
+  return SIGNS[id]?.(itemLook(id)) ?? '';
 }
 
 /** Mouths for the steps of the mood, the lowest first, in the same field. */

@@ -758,6 +758,16 @@ export function drawCrop(ctx: Ctx, x: number, y: number, seed: number, grown: nu
 
 /** A few lumps or bars of one item. `amount` 0-1 = how large the heap is. */
 export function drawGoods(ctx: Ctx, x: number, y: number, item: string, amount: number, seed: number): void {
+  const thing = lookOf(item);
+  if (thing.shape === 'gun' || thing.shape === 'tube') {
+    // A finished part lies there as what it will be, a little smaller.
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(0.62, 0.62);
+    drawMount(ctx, -0.5, -0.5, thing, -0.6, 0, 0);
+    ctx.restore();
+    return;
+  }
   const look = itemLook(item);
   const rand = scatter(seed * 17 + 5);
   const count = 1 + Math.round(5 * amount);

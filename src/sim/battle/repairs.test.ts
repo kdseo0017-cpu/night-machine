@@ -1,7 +1,7 @@
 /** Repairs that nobody has to order [director 2026-12-23] (docs/design/work-goods-building.md, 7). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
-import { lacking, total } from './goods';
+import { lacking, materials, total } from './goods';
 import { rankOfJob } from './jobs';
 import { readBattle } from './battle';
 import { NO_RACKS, bench, give, putBuilding, stageRaid, type Bench } from './testHelpers';
@@ -25,7 +25,7 @@ describe('repair by itself', () => {
     t.b.damage[String(dent)] = 100;
     t.step({ type: 'debug.wreck', tile: wall });
     t.step();
-    const price = (def: string, item: string): number => Math.ceil((B.structures[def]!.cost[item] ?? 0) * B.work.wreckRepairShare);
+    const price = (def: string, item: string): number => Math.ceil((materials(B, B.structures[def]!.cost)[item] ?? 0) * B.work.wreckRepairShare);
     expect(t.b.jobs.map((j) => [j.kind, j.layer, j.tile, j.cost])).toEqual(
       expect.arrayContaining([
         ['repair', 'base', wall, { stone: price('wall', 'stone') }],

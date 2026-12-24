@@ -347,6 +347,9 @@ export const dayNumbers: DayConfig = {
     // Starting values [Claude, for testing].
     steel: { amount: 150, most: 999, steps: [10, 50] },
     component: { amount: 6, most: 999, steps: [1, 5] }, // as many as a mortar takes: 18 steel
+    // Off: turrets are made for the places the player marks.
+    turret: { amount: 0, most: 99, steps: [1, 5] },
+    mortar: { amount: 0, most: 99, steps: [1, 5] },
     chemfuel: { amount: 100, most: 999, steps: [10, 50] }, // two thirds of a dark era
     fineMeal: { amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
     simpleMeal: { amount: 6, most: 99, steps: [1, 5] }, // [director 2026-12-24]

@@ -6,6 +6,7 @@ import { careLacks, helperOf, mendTicks } from '../sim/battle/care';
 import { objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { cropGoal, foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
 import { amountOf, kindsIn, total } from '../sim/battle/goods';
+import { isOpen } from '../sim/battle/research';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import { escape, meter, otterFace, sender, swatch, toTable } from './bits';
@@ -182,7 +183,7 @@ export function tableHtml(board: Board): string {
 export function targetHtml(board: Board, item: string): string {
   const target = board.b.targets[item];
   const def = board.cfg.day.targets[item];
-  if (!target || !def) return '';
+  if (!target || !def || !isOpen(board, item)) return '';
   const { most, steps: [small, large] } = def;
   const { amount, noLimit } = target;
   const to = (by: number): number => Math.max(0, Math.min(most, amount + by));

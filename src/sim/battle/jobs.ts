@@ -11,7 +11,7 @@ import type { BattleConfig } from '../../config';
 import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from './battle';
 import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
-import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
+import { addAll, addTo, awaited, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, recipeOf, spread, supplied, type Pile } from './goods';
 import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
@@ -149,7 +149,7 @@ export function shareOf(price: Goods, share: number, up: boolean): Goods {
 }
 
 export function wreckPrice(g: Board, def: string): Goods {
-  return shareOf(priceOf(g, def), g.cfg.work.wreckRepairShare, true);
+  return shareOf(materials(g.cfg, priceOf(g, def)), g.cfg.work.wreckRepairShare, true);
 }
 
 /** Health one otter gives back per second while a raid is on: a share of what one basic monster takes. */
@@ -302,7 +302,7 @@ export function rankOfJob(g: Board, j: Job): number {
 }
 
 /** Why nobody works on a job yet; null = somebody does, or could any moment. */
-export function jobWaits(g: Board, j: Job, clock: Clock): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | 'nobody' | 'noGoods' | 'noWay' | 'sealsWay' | 'hours' | 'lever' | null {
+export function jobWaits(g: Board, j: Job, clock: Clock): 'raid' | 'baseWrecked' | 'notAnchored' | 'rock' | 'inUse' | 'nobody' | 'noGoods' | 'noBench' | 'bench' | 'noWay' | 'sealsWay' | 'hours' | 'lever' | null {
   if (j.otter >= 0) return null;
   // With the lever down nobody builds.
   const shut = jobShut(g, j);
@@ -310,10 +310,23 @@ export function jobWaits(g: Board, j: Job, clock: Clock): 'raid' | 'baseWrecked'
   if (shut) return shut;
   if (waitsOpen(g, j)) return 'sealsWay';
   if (nobodyMay(g, 'construction')) return 'nobody';
-  if (lacking(g, j).length > 0) return 'noGoods';
+  const short = lacking(g, j);
+  if (short.some((item) => g.cfg.items[item]?.piece && !g.b.objects.some((o) => objectDef(g.cfg, o).device?.makes.includes(item)))) return 'noBench';
+  if (shortGoods(g, j).length > 0) return 'noGoods';
+  if (short.length > 0) return 'bench';
   if (!g.b.otters.some((o) => !o.down && approach(g, reachOf(g, o), siteTiles(g, j), () => true))) return 'noWay';
   // What is lacking comes first: that the player can do something about.
   return builders(g).some((o) => takesWork(g.config, g.b, clock, o) || (o.haul?.to.at === 'job' && o.haul.to.id === j.id)) ? null : 'hours';
+}
+
+/** What a job lacks. A part that has to be made for it first stands for what is lacking to make it, down to what no recipe makes. */
+export function shortGoods(g: Board, j: Job): string[] {
+  const lacksFor = (item: string): string[] => {
+    const takes = Object.keys(recipeOf(g.cfg, item));
+    return takes.length > 0 ? takes.filter((x) => awaited(g, x) > 0).flatMap(lacksFor) : [item];
+  };
+  const out = lacking(g, j).flatMap((item) => (g.cfg.items[item]?.piece ? lacksFor(item) : [item]));
+  return Object.keys(g.cfg.items).filter((item) => out.includes(item));
 }
 
 /** The otters that may build. */
@@ -419,7 +432,11 @@ export function demolishGives(g: Board, tile: TileIndex): Goods {
 }
 
 function refund(g: Board, def: string, wrecked: boolean): Goods {
-  return shareOf(priceOf(g, def), wrecked ? g.cfg.work.rubbleRefund : g.cfg.work.demolishRefund, false);
+  const price = priceOf(g, def);
+  if (wrecked) return shareOf(materials(g.cfg, price), g.cfg.work.rubbleRefund, false);
+  const out = shareOf(price, g.cfg.work.demolishRefund, false);
+  for (const item of Object.keys(price)) if (g.cfg.items[item]?.piece) out[item] = price[item] ?? 0;
+  return out;
 }
 
 /**

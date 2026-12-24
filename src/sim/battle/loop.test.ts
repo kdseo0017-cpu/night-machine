@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS, type Column } from '../../config';
 import { StuckWatch } from './invariants';
-import { bench, CORNERS, fell, free, give, have, objectOf, putBuilding, store, type Bench, MILL } from './testHelpers';
+import { bench, CORNERS, fell, free, give, have, objectOf, putBuilding, store, type Bench, MILL, RAW, RAW_GUNS } from './testHelpers';
 import type { DeckObject, Otter } from './types';
 import { footprint } from './derive';
 import { deviceStatus, lotReady } from './devices';
@@ -116,7 +116,7 @@ describe('the lever', () => {
 describe('a nearly full rack', () => {
   it('gets no crumbs off a pile that a plan waits for: they would only be carried back out', () => {
     const objects = CORNERS.objects.filter((o) => ['heart', 'gearRack', 'bed'].includes(o.def) || (o.def === 'materialRack' && o.x === 6));
-    const t = bench(1, { era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, objects } });
+    const t = bench(1, { ...RAW_GUNS, era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, objects } });
     const [o] = t.b.otters as [Otter];
     for (const x of t.b.otters) for (const c of COLUMNS) x.marks[c] = 'never';
     o.marks.hauling = 'first';
@@ -124,7 +124,7 @@ describe('a nearly full rack', () => {
     const rack = t.at(6, 1);
     give(t, { tile: rack }, 'stone', B.objects.materialRack!.rackVolume - 1);
     const pile = B.goods.floorVolume - 5;
-    for (let k = 0; k * pile < B.structures.turret!.cost.steel!; k++) give(t, { tile: t.at(6, 5 + k) }, 'steel', pile);
+    for (let k = 0; k * pile < RAW; k++) give(t, { tile: t.at(6, 5 + k) }, 'steel', pile);
     t.step({ type: 'build.place', def: 'turret', tile: t.at(4, 8), turned: false });
     const plan = t.b.jobs[0]!;
     const into: number[] = [];
@@ -137,7 +137,7 @@ describe('a nearly full rack', () => {
 
   it('does not keep goods from the next rack, which has room', () => {
     const objects = CORNERS.objects.filter((o) => ['heart', 'gearRack', 'bed'].includes(o.def) || (o.def === 'materialRack' && o.y === 1));
-    const t = bench(1, { era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, objects } });
+    const t = bench(1, { ...RAW_GUNS, era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, objects } });
     for (const x of t.b.otters) for (const c of COLUMNS) x.marks[c] = c === 'hauling' ? 'normal' : 'never';
     const [near, next] = [t.at(6, 1), t.at(7, 1)];
     give(t, { tile: near }, 'stone', B.objects.materialRack!.rackVolume - 1);

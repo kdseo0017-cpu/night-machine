@@ -33,6 +33,9 @@ export interface Bench {
   seconds(s: number): number;
 }
 
+/** The start of the game without what stands there for the first raid: for rules that want its two modules and an empty floor. */
+export const HOLLOW: StartDef = { ...battleConfig.battle.start, turrets: [], objects: battleConfig.battle.start.objects.filter((o) => ['heart', 'rig'].includes(o.def)) };
+
 /**
  * One closed module with everything a small base has. Most rules are looked at here, so that the start of the game can
  * change without a test in the way.
@@ -123,8 +126,12 @@ export const MILL: DeckObjectDef = {
   h: 1,
   cost: { steel: 40 },
   roomTag: 'mill',
-  device: { ...B.objects.smelter!.device!, runs: 'anchored', heavy: true, column: 'research', draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 15, pace: { stone: 2 }, takes: null, outVolume: 75 },
+  device: { ...B.objects.smelter!.device!, runs: 'anchored', heavy: true, column: 'research', draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 15, pace: { stone: 2 }, picks: false, takes: null, parts: {}, outVolume: 75 },
 };
+
+/** Steel for a turret that only the tests have: a plan on a wall that takes raw goods, for all that plans have in common. */
+export const RAW = 40;
+export const RAW_GUNS: Pick<BattleConfig, 'structures'> = { structures: { ...B.structures, turret: { ...B.structures.turret!, cost: { steel: RAW } } } };
 
 /** Ground with nothing on it. */
 export const BARE: Pick<BattleConfig, 'land'> = { land: { ...B.land, scatter: [] } };

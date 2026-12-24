@@ -106,12 +106,12 @@ export type GameCommand =
   | { type: 'job.cancel'; job: number }
   /** Takes back the last batch of orders placed, as far as it is not finished. */
   | { type: 'order.undo' }
-  /** Choose what a device makes. Rejects: noObject, unknownItem, unchanged. */
+  /** Choose what a device makes; a workbench takes what is wanted by itself. Rejects: noObject, unknownItem, choosesItself, unchanged. */
   | { type: 'device.make'; object: number; item: string }
   /** A device that stops when there is enough of its product: how much is enough. Rejects: noObject, unchanged. */
   /**
    * Keep this much of a product in stock, on the whole base; `noLimit` = without end. Raising it starts work at once.
-   * Rejects: unknownItem, unchanged.
+   * Rejects: unknownItem, needsResearch, unchanged.
    */
   | { type: 'target.set'; item: string; amount: number; noLimit: boolean }
   /**

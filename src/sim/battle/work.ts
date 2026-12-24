@@ -8,7 +8,7 @@ import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
 import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
-import { crewOf, fuelUrgent, heartOf, inputOf, leftFor, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
+import { choose, crewOf, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls, moreWanted, shareOf, underWay } from './food';
 import { amountOf, atHand, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, sideToClose, workable } from './jobs';
@@ -129,11 +129,16 @@ export function findFuelTrip(g: Board, o: Otter): Trip | null {
   return trip(false, stored) ?? (any ? (trip(false, waits) ?? trip(true, stored)) : null) ?? trip(any, anywhere);
 }
 
-/** A trip for what a device lacks to make a piece, or null when there is none within reach. */
-function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): Trip | null {
+/** What a device has too little of in its tray to make a piece. */
+function lackingIn(g: Board, device: DeckObject, makes: string): { item: string; per: number }[] {
   const def = objectDef(g.cfg, device).device;
-  const input = def && inputOf(def, makes);
-  if (!def || !input) return null;
+  return def ? inputsOf(def, makes).filter((input) => inside(g, device, input.item) < input.per) : [];
+}
+
+/** A trip for a kind of goods a device lacks to make a piece, or null when there is none within reach. */
+function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, input: { item: string; per: number }): Trip | null {
+  const def = objectDef(g.cfg, device).device;
+  if (!def) return null;
   const place: Place = { at: 'object', id: device.id };
   // Before the dark nothing goes to where it would be out of reach on the road.
   if (isProvision(g, input.item) && bringsOver(g) && !onTheRoad(g, placeTiles(g, place))) return null;
@@ -147,9 +152,9 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): T
   // A device that others compete with for its material takes no more than they leave.
   const has = inside(g, device, input.item);
   const free = def.dishes ? FAR : leftFor(g, device, input, makes);
-  const all = !recipes ? FAR : ahead(makes) === Infinity ? session * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.item === input.item && ahead(x) < Infinity ? ahead(x) * recipes[x].per : 0), 0);
+  const all = !recipes ? FAR : ahead(makes) === Infinity ? session * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.takes[input.item] && ahead(x) < Infinity ? ahead(x) * (recipes[x].takes[input.item] ?? 0) : 0), 0);
   const wish = Math.max(input.per, all) - has;
-  const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || !inTray(g, from, input.item));
+  const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || (!inTray(g, from, input.item) && !samePlace(from, place)));
   // Fuel is fetched in loads, here as for the generator: nobody runs for each piece the rig pumps up.
   const { fuel, volume } = g.cfg.items[input.item] ?? { fuel: 0, volume: 0 };
   return trip && fuel > 0 && trip.haul.amount < wish && trip.haul.amount * volume < g.cfg.goods.lotVolume ? null : trip;
@@ -157,14 +162,14 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): T
 
 /** Can the next piece be made with what lies in the device and what can be reached? */
 export function fedWithin(g: Board, reach: Reach, device: DeckObject, makes: string): boolean {
-  const def = objectDef(g.cfg, device).device;
-  const input = def && inputOf(def, makes);
-  return !input || inside(g, device, input.item) >= input.per || inputTrip(g, reach, device, makes) !== null;
+  return lackingIn(g, device, makes).every((input) => inputTrip(g, reach, device, makes, input) !== null);
 }
 
 /** Sends a worker for what its device lacks. False when there is none within reach. */
 export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
-  const trip = inputTrip(g, reachOf(g, o), device, device.makes);
+  choose(g, device);
+  const [input] = lackingIn(g, device, device.makes);
+  const trip = input && inputTrip(g, reachOf(g, o), device, device.makes, input);
   if (!trip) return false;
   o.since = -1;
   takeTrip(o, trip);
@@ -442,17 +447,17 @@ function atDevice(column: Column, only?: number): (look: Look) => Take | null {
       const sides = sidesOf(g, placeTiles(g, { at: 'object', id: device.id }));
       const spot = closest(reach, sides, (t) => stand(t) || (sitter?.post === t && !closingTiles(g).has(t)));
       if (!spot) continue;
-      const score = [sitter ? 1 : 0, def.dishes || def.researches ? 0 : shareOf(g, device.makes), spot.cost, device.tile];
+      const { item } = nextPiece(g, device);
+      const score = [sitter ? 1 : 0, def.dishes || def.researches ? 0 : shareOf(g, item), spot.cost, device.tile];
       // What lies behind a locked door makes no work: the otter goes on to its other columns.
-      if ((!best || before(score, best.score)) && fedWithin(g, reach, device, nextPiece(g, device).item)) best = { score, device, tile: spot.tile, sitter };
+      if ((!best || before(score, best.score)) && fedWithin(g, reach, device, item)) best = { score, device, tile: spot.tile, sitter };
     }
     if (!best) return null;
     const { device, tile, sitter } = best;
     return () => {
       // The dish that somebody has set out to make stays the same.
-      const next = nextPiece(g, device);
+      choose(g, device);
       if (sitter) release(g, sitter);
-      if (objectDef(g.cfg, device).device?.dishes) device.makes = next.item;
       beginStint(g, o);
       o.device = device.id;
       o.post = tile;
