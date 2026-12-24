@@ -6,7 +6,7 @@ import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
 import { rng } from '../core/rng.js';
 
-const SHALE = paint('#3a4250', 0.75), SHALE_L = paint('#566173', 0.7), SHALE_RIM = paint('#6b7688', 0.7), ORE = paint('#5a4640', 0.8), ORE_HOT = paint('#c9642a', 0.4, 0.55), STONE = paint('#7c8793', 0.92), STONE_D = paint('#626d7a', 0.92);
+const SHALE = paint('#262b34', 0.5), SHALE_L = paint('#76839a', 0.35), ORE = paint('#5a4640', 0.8), ORE_HOT = paint('#c9642a', 0.4, 0.55), STONE = paint('#687683', 0.95);
 const STEEL = paint('#a4c3e8', 0.28, 0.6), STEEL_D = paint('#7596c4', 0.32, 0.55), CAP = paint('#ece0c4', 0.75), CAP_B = paint('#b98a5e', 0.8), STEM = paint('#f4eddb', 0.8);
 const POT = paint('#c99a4e', 0.85), POT_D = paint('#a97a38', 0.88), CANE = paint('#cdbb66', 0.6), CANE_D = paint('#93903f', 0.65), BAND = paint('#6f9f35', 0.7);
 const BOWL = paint('#8a5a34', 0.7), PLATE = paint('#f2efe6', 0.35), TRAY = paint('#8e2f45', 0.45), GOLD = paint('#e2b13c', 0.35, 0.5);
@@ -22,11 +22,16 @@ function toadstool(m, x, y, z, R, h, dots = 4, seg = 10) {
   for (let i = 0; i < dots; i++) { const a = i * 2.3 + x * 9 + 0.5, d = i ? 0.56 : 0.12, k = i ? 0.17 : 0.24; m.cyl(x + Math.cos(a) * R * d, y + h + R * (0.06 + 0.68 * Math.sqrt(1 - d * d)) - R * 0.02, z + Math.sin(a) * R * d, R * k, R * 0.1, 6, RIM, { bevel: R * 0.03 }); }
 }
 
-/** A block of stone as it was broken out: blunt corners, each cut off differently, a worn rim, and dark sides, so that the gap to the next one shows from above. (x, z) = its middle, y = what it lies on. */
-export function block(m, r, x, y, z, sx, high, sz, P) {
-  const [hx, hz] = [sx / 2, sz / 2], cut = () => 0.018 + 0.05 * r();
-  const poly = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => { const ends = [[a * hx, b * (hz - cut())], [a * (hx - cut()), b * hz]]; return a * b > 0 ? ends : ends.reverse(); });
-  m.prism(poly.map(([a, b]) => [x + a, z + b]), y, y + high, P, { flat: true, bevel: 0.03, drop: 0.035, rim: tone(P, 1.06), side: tone(P, 0.16) });
+/** A lump as it was broken out of the ground; `paintFn` colours its faces, by how far each looks up. (x, y, z) = its middle. */
+const lump = (m, r, x, y, z, s, cuts, paintFn) => m.at(x, y, z, r() * 6, () => addFaces(m, shardFaces(r, s, s * 0.8, s * 0.92, cuts, { depth: [0.62, 0.9] }), STONE, { paintFn }));
+/** A grey boulder: flat faces, the upper ones light, and dark sides, so that the gap to the next one shows from above. */
+export const boulder = (m, r, x, y, z, s) => lump(m, r, x, y, z, s, 14, (_x, up) => tone(STONE, up < 0.35 ? 0.16 : 0.42 + 0.6 * up + 0.22 * r()));
+/** A lump of shale: black, and here and there a face that shines. */
+export const coal = (m, r, x, y, z, s) => lump(m, r, x, y, z, s, 10, (_x, up) => (up > 0.3 && r() < 0.3 ? SHALE_L : tone(SHALE, 0.7 + 1.1 * r())));
+/** A cast ingot, along z: a flat top and slanting sides. (x, z) = its middle, y = what it lies on. */
+export function ingot(m, x, y, z, wide, high, long, P) {
+  const [a, b] = [wide / 2, long / 2];
+  m.prism([[x - a, z - b], [x + a, z - b], [x + a, z + b], [x - a, z + b]], y, y + high, P, { flat: true, bevel: wide * 0.2, drop: high * 0.85, rim: tone(P, 0.6), side: tone(P, 0.3) });
 }
 /** A tin on its side, along z: from above one sees the ribs of its green wall. (x, z) = its middle, y = what it lies on. */
 export function lyingTin(m, x, y, z, r, long, P) {
@@ -36,12 +41,9 @@ export function lyingTin(m, x, y, z, r, long, P) {
 }
 
 const M = {
-  shale(m) { // dark flat slabs, stacked crooked
-    const r = rng(4);
-    [[-0.05, 0.03, 0.02, 0.36, 0.28, 0.1], [0.06, 0.1, -0.03, 0.32, 0.25, -0.35], [-0.02, 0.17, 0.02, 0.25, 0.2, 0.5]].forEach(([x, y, z, w, d, a], i) => m.at(x, y, z, a, () => {
-      const n = 6, poly = Array.from({ length: n }, (_, k) => { const b = (k / n) * 6.283, q = 0.85 + r() * 0.3; return [Math.cos(b) * w * 0.55 * q, Math.sin(b) * d * 0.55 * q]; });
-      m.prism(poly, 0, 0.065, i === 2 ? SHALE_L : tone(SHALE, 1 + i * 0.22), { flat: true, bevel: 0.022, drop: 0.022, rim: SHALE_RIM, side: tone(SHALE, 0.7) });
-    }));
+  shale(m) { // black lumps that shine
+    const r = rng(34);
+    for (const [x, y, z, s] of [[-0.1, 0.08, 0.08, 0.105], [0.11, 0.08, 0.06, 0.11], [0.02, 0.08, -0.1, 0.105], [0, 0.17, 0.02, 0.095]]) coal(m, r, x, y, z, s);
   },
   ore(m) { // rusty lumps with bright copper facets
     const r = rng(12);
@@ -50,15 +52,13 @@ const M = {
       m.at(x, y, z, r() * 6, () => addFaces(m, f, ORE, { paintFn: () => (r() < 0.3 ? ORE_HOT : tone(ORE, 0.8 + r() * 0.5)) }));
     }
   },
-  stone(m) { // broken blocks, calm grey-brown
+  stone(m) { // boulders, one large and two small
     const r = rng(23);
-    block(m, r, -0.1, 0, 0, 0.185, 0.15, 0.34, STONE);
-    block(m, r, 0.1, 0, 0.01, 0.185, 0.14, 0.33, STONE_D);
-    m.at(0, 0.145, 0, 0.09, () => block(m, r, 0, 0, 0, 0.34, 0.13, 0.18, tone(STONE, 1.08)));
+    for (const [x, y, z, s] of [[-0.05, 0.12, -0.03, 0.155], [0.12, 0.08, 0.08, 0.1], [-0.05, 0.07, 0.14, 0.08]]) boulder(m, r, x, y, z, s);
   },
-  steel(m) { // blue-white bars, crossed
-    for (let i = -1; i <= 1; i++) m.box(i * 0.125, 0.045, 0, 0.1, 0.085, 0.38, i ? STEEL : STEEL_D, { bevel: 0.025 });
-    for (const s of [-1, 1]) m.box(0, 0.13, s * 0.09, 0.38, 0.085, 0.12, tone(STEEL, 1.1), { bevel: 0.03 });
+  steel(m) { // ingots, two below and one on them
+    for (const s of [-1, 1]) ingot(m, s * 0.095, 0, 0, 0.18, 0.11, 0.38, s < 0 ? STEEL : STEEL_D);
+    ingot(m, 0, 0.11, 0, 0.18, 0.11, 0.38, tone(STEEL, 1.08));
   },
   mushrooms(m) {
     for (const [x, z, s, h] of [[-0.1, -0.07, 0.125, 0.08], [0.11, -0.05, 0.11, 0.07], [0.01, 0.11, 0.125, 0.08]]) toadstool(m, x, 0, z, s, h, 3, 9);
@@ -124,7 +124,7 @@ const M = {
     for (const s of [-1, 1]) m.box(-0.13, 0.17, s * 0.09, 0.05, 0.03, 0.06, P.steelL, { bevel: 0.01 });
   },
 };
-export { ORE, ORE_HOT, SHALE, SHALE_RIM, STEEL, STEEL_D, STONE, STONE_D, TIN, LABEL };
+export { ORE, ORE_HOT, STEEL, STEEL_D, TIN, LABEL };
 export const KINDS = Object.keys(M);
 
 export function build({ cap = 24, kinds = KINDS, cast = false } = {}) {

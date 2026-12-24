@@ -61,10 +61,10 @@ export interface ItemLook {
 }
 
 const ITEM_LOOKS: Record<string, ItemLook> = {
-  shale: { face: '#5f666f', light: '#c0c7ce', dark: '#3d434b' },
-  ore: { face: '#e0772e', light: '#ffab66', dark: '#7a4630' },
-  stone: { face: '#978c7e', light: '#c4baac', dark: '#5f574d' },
-  steel: { face: '#8fbbdc', light: '#dcf0ff', dark: '#4f7898' },
+  shale: { face: '#454c56', light: '#c0c9d3', dark: '#2b3038' },
+  ore: { face: '#ff8f38', light: '#ffd3a0', dark: '#754e3d' },
+  stone: { face: '#8e8f90', light: '#c4c5c4', dark: '#5d5f61' },
+  steel: { face: '#8fa0ae', light: '#e3ecf3', dark: '#566573' },
   mushroom: { face: '#df6a4f', light: '#fbe9d0', dark: '#7d3022' },
   fineMeal: { face: '#ffb84a', light: '#ffe7a8', dark: '#8a5414' },
   simpleMeal: { face: '#d8c48a', light: '#f6ebc6', dark: '#7a683a' },
@@ -80,16 +80,28 @@ export function itemLook(id: string): ItemLook {
 /** A drawing on whole pixels: the field of a sign counts 20 and is shown 18 pixels wide. */
 export const pixels = (drawing: string): string => `<g transform="scale(${20 / 18})">${drawing}</g>`;
 
+/** Many shapes in three tones: what stands in front is drawn last. */
+const tones = ({ face, light, dark }: ItemLook, ...shapes: readonly (readonly [whole: string, top: string, side: string])[]): string =>
+  shapes.map(([whole, top, side]) => `<path d="${whole}" fill="${face}"/><path d="${side}" fill="${dark}"/><path d="${top}" fill="${light}"/>`).join('');
+const ingot = (x: number, y: number): readonly [string, string, string] => [`M${x + 1.5} ${y}h5l1.5 6h-8z`, `M${x + 1.5} ${y}h5l.5 2h-6z`, `M${x + 7} ${y + 2}l1 4h-2l-.5-4z`];
+
 /**
- * The signs of the items, on a field of 20 by 20: one or two of the real thing in two or three flat tones. Each has an
- * outline of its own, so that nobody needs the colour to tell them apart, and what is dark has a light upper edge.
+ * The signs of the items, on a field of 20 by 20: what people think of first when they hear the name, in two or three
+ * flat tones: a fire on black lumps, a rock with metal in it, boulders, ingots. Each has an outline of its own, so that
+ * nobody needs the colour to tell them apart, and what is dark has a light upper edge.
  */
 const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
-  shale: ({ face, light, dark }) =>
-    pixels(`<path d="M1 13l2-2h11l2 2-2 2H3z" fill="${dark}"/><path d="M3 9l2-2h10l2 2-2 2H5z" fill="${dark}"/><path d="M1 5.5L4 3h7l2 2.5L11 7H3z" fill="${face}"/><path d="M1.5 5.5l2.7-2h6.6l1.7 2M4 7.5h12M2 11.5h13" stroke="${light}" fill="none"/>`),
-  ore: ({ face, light, dark }) => pixels(`<path d="M1 13l1-5 3-2 2-5 4 3h3l3 5-2 2 1 4-7 2-5-2z" fill="${dark}"/><path d="M5 6l2-5 4 3-1 4-4 1z" fill="${light}"/><path d="M6 10l5-1 3 2-1 4-5 1z" fill="${face}"/>`),
-  stone: ({ face, light, dark }) => pixels(`<path d="M1 7l2-3h10l1 2 3 3v6H1z" fill="${face}"/><path d="M1 7l2-3h10l1 3z" fill="${light}"/><path d="M13 7h1l3 2v1l-3-1z" fill="${dark}"/>`),
-  steel: ({ face, light }) => pixels(`<path d="M1 12L12 1l2 2L3 14zM4 15L15 4l2 2L6 17z" fill="${face}"/><path d="M1 12L12 1l1 1L2 13zM4 15L15 4l1 1L5 16z" fill="${light}"/><path d="M5.8 7.2l1.4-1.4 5 5-1.4 1.4z" fill="#333c46"/>`),
+  shale: (look) =>
+    pixels(
+      `<path d="M9.5 0c0 2.5 4 5 4 8L12 12H7L5 8.5c0-2.5 1-3 1.5-4.5l1.5 1.5C9 4 9 2 9.5 0z" fill="#ff8a2e"/><path d="M9.5 5c.5 2 1.5 2.5 1 6H8c-1-3 1-3 1.5-6z" fill="#ffd97a"/>${tones(look, ['M1 14l1-4 3-1 3 3v4H2z', 'M2 10l3-1-1 3-2.5 1z', 'M5 12l1-2 2 2v4H5z'], ['M10 11l3-2 3 1 1 4-1 2h-6z', 'M10 11l3-2v3l-3 1z', 'M13 13l3-3 1 4-1 2h-3z'], ['M5 14l2-2 3 0 2 3-1 2H6z', 'M5 14l2-2h3l-1 1.5-3 1z', 'M9 14l1-2 2 3-1 2H9z'])}`,
+    ),
+  ore: ({ face, light, dark }) =>
+    pixels(
+      `<path d="M1 11l1-4 4-2 2-4 4 2h3v4l2 3-2 5-4 2-6-1z" fill="${dark}"/><path d="M2 7l4-2 2-4 4 2-2 3-5 2z" fill="#a37c67"/><path d="M15 7l2 3-2 5-4 2 1-6z" fill="#4f352a"/><path d="M4 9l3-1 2 2-1 3H5zM11 4h3v3h-3zM10 11l3-1 1 2-1 3h-3z" fill="${face}"/><path d="M4 9l3-1v2l-3 1zM11 4h3l-3 2zM10 11l3-1v2l-3 1z" fill="${light}"/>`,
+    ),
+  stone: (look) =>
+    pixels(tones(look, ['M1 11l1-5 4-3 4 1 2 4-2.5 8H3z', 'M2 6l4-3 4 1-3 4-5 1z', 'M8 8l2-4 2 4-2.5 8H7z'], ['M12.5 9l2.5-.5 2 3.5-.5 4H10.5z', 'M12.5 9l2.5-.5-1 3.5-2.5.5z', 'M14.5 12l.5-3.5 2 3.5-.5 4H14z'])),
+  steel: (look) => pixels(tones(look, ingot(5, 3), ingot(1, 9), ingot(9, 9))),
   mushroom: ({ face, light, dark }) => pixels(`<path d="M7 9h4l1 7-1 1H7l-1-1z" fill="${light}"/><path d="M1 9c0-4.5 3.5-7.5 8-7.5S17 4.5 17 9l-1 1H2z" fill="${face}"/><path d="M1 9h16l-1 1H2z" fill="${dark}"/><path d="M5 5h2v2H5zM11 6h2v2h-2zM9 3h1v1H9z" fill="${light}"/>`),
   fineMeal: ({ face, light, dark }) => pixels(`<circle cx="9" cy="4" r="2" fill="${face}"/><path d="M3 12a6 6.5 0 0 1 12 0z" fill="${face}"/><path d="M5 10.5C5.3 9 6 8 7.5 7.5" stroke="${light}" fill="none"/><path d="M3 11h12v1H3z" fill="${dark}"/><path d="M1 13h16v2H1z" fill="${light}"/>`),
   simpleMeal: ({ face, light, dark }) => pixels(`<path d="M1 9h16c0 4-2.5 7-5 7H6c-2.5 0-5-3-5-7z" fill="${face}"/><path d="M1 9h16v1.5H1z" fill="${light}"/><path d="M4 14h10l-2 2H6z" fill="${dark}"/><path d="M6.5 7.5c-1.5-1.5 1.5-3 0-5M11.5 7.5c-1.5-1.5 1.5-3 0-5" stroke="#dfe8ed" fill="none" stroke-width="1.2"/>`),
