@@ -674,6 +674,9 @@ export function checkFaults(events: readonly GameEvent[]): string[] {
   return events.flatMap((e) => (e.type === 'raid.stuck' ? [`raid ${e.raid} got stuck with ${JSON.stringify(e.monsters)}`] : []));
 }
 
+/** Worn-out otters walk slower, and there are corners on the way. */
+const WALK_SLACK = 2;
+
 const EIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 /** No place at a wall stays free for longer while somebody of a crowd could step up to it. */
@@ -693,6 +696,8 @@ export class StuckWatch {
   private readonly vain = new Map<number, { what: string; tick: number; from: string; done: boolean; list: { what: string; tick: number }[] }>();
   /** Free places of crowds with a pusher right behind them, by place and tile: since when. */
   private readonly gaps = new Map<string, number>();
+  /** Since when everybody is called aboard, and who has been there meanwhile. */
+  private called: { tick: number; home: Set<number> } | null = null;
   /** Seconds an otter has been down although somebody could help it. */
   private readonly helpless = new Map<number, number>();
   private colony = -1;
@@ -777,7 +782,7 @@ export class StuckWatch {
     this.ordered(b);
     if (!b.leverDown) for (const o of b.otters) out.push(...this.flutter(o, world.clock.tick, b), ...this.toAndFro(o, world));
     out.push(...this.flicker(world), ...this.seats(world), ...this.leftLying(world));
-    out.push(...this.openGaps(world));
+    out.push(...this.openGaps(world), ...this.departure(world));
     // A monster that has nothing to do chooses again after a while, and then has something a moment later.
     const { idleSeconds } = this.config.battle.raids;
     for (const m of b.monsters) {
@@ -788,6 +793,35 @@ export class StuckWatch {
       if (!last || last.mark !== mark || !idle) this.since.set(m.id, { tick: world.clock.tick, mark });
       else if (world.clock.tick - last.tick > (idleSeconds + 1) * this.config.tickRate) out.push(`monster ${m.id} has had nothing to do for more than ${idleSeconds} s at ${mark}`);
     }
+    return out;
+  }
+
+  /**
+   * Once ordered, the machine leaves: whoever has come aboard stays there, and nobody takes longer than the longest way
+   * home. One that is down has to be fetched first, and in a raid monsters may stand in the way.
+   */
+  private departure(world: World): string[] {
+    const b = world.state.battle;
+    if (!b?.travel.leaving || b.raid || b.otters.some((o) => o.down || o.care)) {
+      this.called = null;
+      return [];
+    }
+    const { width } = world.state.map;
+    const tick = world.clock.colonyTick;
+    const near = homeFloor([], false, world, this.config);
+    const home = b.otters.filter((o) => o.cost === 0 && near(o)).map((o) => o.id);
+    const { called } = this;
+    if (!called) {
+      this.called = { tick, home: new Set(home) };
+      return [];
+    }
+    const out = b.otters.filter((o) => called.home.has(o.id) && !onDeck(b, width, o.y * width + o.x)).map((o) => `otter ${o.id} was aboard and goes off again while the machine waits to leave`);
+    for (const id of home) called.home.add(id);
+    // As far out as anybody goes, and once round the machine.
+    const { land, otter, deck } = this.config.battle;
+    const tiles = 2 * (land.digTiles + land.detourTiles) + 4 * deck.size * (1 + b.joined.length);
+    const most = (tiles / otter.speed + otter.swapSeconds) * this.config.tickRate * WALK_SLACK;
+    if (tick - called.tick > most) out.push(`the machine waits to leave for ${Math.round((tick - called.tick) / this.config.tickRate)} s: ${b.otters.filter((o) => !near(o)).map((o) => o.id).join(', ')} not aboard`);
     return out;
   }
 

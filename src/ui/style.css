@@ -378,6 +378,9 @@ b.mark { font-size: 20px; line-height: 1.2; }
 }
 .state { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .state button { padding: 3px 10px; }
+#info .state .title { padding-right: 0; }
+.held { margin-right: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.held b { margin-left: 6px; }
 #info > * { min-width: 0; }
 #info .row.do { position: sticky; bottom: -10px; margin-bottom: -10px; padding-bottom: 10px; background: #0f1318; }
 @media (max-width: 1500px) {

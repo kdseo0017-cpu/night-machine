@@ -310,6 +310,9 @@ function thingHtml(session: Session, board: Board, tile: number): string {
     const values = { n: device ? paceHere(board, device, o.makes) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, hours: Math.round(cfg.fuel.capacity / fuelRate(board)) };
     // Machines and racks have much to set, so what it is for stands under the mouse on its name.
     const parts = device || def.rackVolume > 0 ? [`<b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>`] : [title(o.def), `<p>${escape(t(`about.${o.def}`, values))}</p>`];
+    // With several targets below, what lies in it goes beside the name: the window is as high as it can be.
+    const held = device?.takes && device.recipes ? `<span class="held">${escape(t('device.input', { item: t(`item.${device.takes.item}`) }))}<b>${o.holds[device.takes.item] ?? 0} / ${device.takes.room}</b></span>` : '';
+    if (held) parts[0] = `<div class="state">${parts[0]}${held}</div>`;
     if (device) {
       const power = device.draw > 0 ? sender({ type: 'device.power', object: o.id, on: !o.on }, escape(t(o.on ? 'device.turnOff' : 'device.turnOn')), !o.on) : '';
       parts.push(`<div class="state">${deviceLine(board, o, true)}${power}</div>`);

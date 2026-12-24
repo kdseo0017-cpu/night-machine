@@ -504,7 +504,7 @@ export const battleNumbers: BattleConfig = {
     creditSeconds: 30, // [director]
     lastCallSeconds: 5, // [Claude, for testing] pressing too late costs nothing: the dark stops the clock once
     shortAgainHours: 2, // [Claude, for testing]
-    watch: { early: 18, keep: 50 }, // [Claude, for testing] at 18 somebody is up for 88% of the night and one otter-hour of work is lost next day; at 17, 94% and two
+    watch: { early: 18, keep: 50 }, // [Claude, for testing]; what came of it: docs/OPEN_QUESTIONS.md, B2-R94
   },
   // Volumes [approved, for testing].
   items: {

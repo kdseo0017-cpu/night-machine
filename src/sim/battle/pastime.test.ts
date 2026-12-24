@@ -4,7 +4,7 @@ import { battleConfig, COLUMNS } from '../../config';
 import { calendarTick, dutyOf } from './calendar';
 import { isThere, isStoker } from './pastime';
 import { readBattle, type Board } from './battle';
-import { BARE, bench, give, have, HOUSE, objectOf, putObject, setAll, setHour, store, type Bench, rolling } from './testHelpers';
+import { BARE, bench, eventsOf, give, have, HOUSE, objectOf, putBuilding, putObject, setAll, setHour, store, type Bench, rolling } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;
@@ -16,8 +16,8 @@ const tile = (t: Bench, o: Otter): number => o.y * t.world.state.map.width + o.x
 const duty = (t: Bench, o: Otter) => dutyOf(t.config, calendarTick(t.b, t.world.clock), o);
 
 /** The house, its goods in the racks, and nobody who takes any work. */
-function lazy(hour: number, over: Partial<typeof B> = {}): Bench {
-  const t = bench(3, { ...BARE, era: { ...B.era, on: false }, ...over, start: { ...HOUSE, hour: 7, crops: [], fuel: B.fuel.capacity } });
+function lazy(hour: number, over: Partial<typeof B> = {}, goods = HOUSE.goods): Bench {
+  const t = bench(3, { ...BARE, era: { ...B.era, on: false }, ...over, start: { ...HOUSE, hour: 7, crops: [], fuel: B.fuel.capacity, goods } });
   setHour(t, hour);
   setAll(t, { hunger: 100, rest: 100 });
   for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = 'never';
@@ -46,6 +46,30 @@ describe('an otter with nothing to do', () => {
     // The way to the next place comes on top; a mate that leaves ends a talk early.
     expect(Math.max(...lengths)).toBeLessThan(idle.stay.to + 10);
     expect(still).toBeLessThan(6 * HOUR * 0.02 * t.b.otters.length);
+  });
+
+  it('passes its time in the narrowest base too: in a passage, or just where it stands', () => {
+    // Free floor beside the generator, all else walled up; at least a tile for each.
+    for (const free of [3, 4, 6]) {
+      const t = lazy(19.5, {}, {});
+      const { width } = t.world.state.map;
+      t.b.objects.splice(0, t.b.objects.length, ...t.b.objects.filter((o) => B.objects[o.def]!.fuelStore));
+      t.b.objectsRev++;
+      const heart = t.b.objects[0]!;
+      const row = Array.from({ length: free }, (_, i) => heart.tile - width + i - 1);
+      t.b.otters.forEach((o, i) => {
+        const tile = row[i % free]!;
+        Object.assign(o, { idle: null, post: -1, x: tile % width, y: Math.floor(tile / width), toX: tile % width, toY: Math.floor(tile / width), cost: 0, progress: 0 });
+      });
+      for (let y = 1; y < B.deck.size - 1; y++) for (let x = 1; x < B.deck.size - 1; x++) if (!row.includes(t.at(x, y)) && board(t).d.objectOn[t.at(x, y)] === -1) putBuilding(t, 'wall', x, y);
+      let [idles, looks] = [0, 0];
+      for (let i = 0; i < 2 * HOUR; i++) {
+        t.step();
+        looks += t.b.otters.length;
+        idles += t.b.otters.filter((o) => o.idle).length;
+      }
+      expect([free, idles / looks > 0.9]).toEqual([free, true]);
+    }
   });
 
   it('stays on its feet in working hours, and sits down in the evening only', () => {
@@ -188,4 +212,36 @@ describe('the nights of the dark era', () => {
     // At most one otter-hour in twenty of the next day's work.
     expect(watched.late).toBeLessThan((B.start.otters.length * 12) / 20);
   }, 120_000);
+
+  it('are watched from the first one on, after a last evening in the light, and up to the hour of the light', () => {
+    const day = B.time.hoursPerDay;
+    for (const [from, to] of [[DARK, DARK + B.time.wake], [DARK + (B.era.darkDays - 1) * day + B.time.bed, DARK + B.era.darkDays * day]] as const) {
+      const t = bench(1, { ...BARE, start: { ...HOUSE, hour: 7, crops: [], fuel: B.fuel.capacity, goods: { stone: 60, steel: 60, preservedMeal: 15 } } });
+      give(t, { object: objectOf(t, 'fuelTank').id }, B.fuel.item, 200);
+      // From the morning before; it leaves half an hour before the dark at the latest.
+      setHour(t, Math.floor((from - 1) / day) * day + 7);
+      if (t.b.era.dark || from > DARK) rolling(t);
+      setAll(t, { hunger: 100, rest: 95 });
+      const hour = (): number => calendarTick(t.b, t.world.clock) / HOUR;
+      let [up, looks] = [0, 0];
+      while (hour() < to) {
+        const leaves = from === DARK && t.b.travel.phase === 'anchored' && !t.b.travel.leaving && hour() >= DARK - 0.5;
+        t.step(...(leaves ? [{ type: 'travel.set', moving: true } as const] : []));
+        if (hour() < from) continue;
+        looks++;
+        up += t.b.otters.some((o) => !o.asleep && o.bed < 0) ? 1 : 0;
+      }
+      expect(up / looks).toBeGreaterThan(0.6);
+    }
+  }, 120_000);
+
+  it('send nobody to bed while all are kept awake before the dark', () => {
+    const t = bench(1, { ...BARE, start: { ...HOUSE, hour: 7, crops: [], fuel: B.fuel.capacity, goods: { preservedMeal: 15 } } });
+    setHour(t, DARK - B.era.warningHours);
+    setAll(t, { hunger: 100, rest: 60 });
+    t.b.era.early = t.b.otters[0]!.id;
+    const events = t.run(Math.floor((B.era.warningHours * HOUR) / 2));
+    expect(eventsOf(events, 'otter.woke')).toEqual([]);
+    expect(t.b.otters.every((o) => !o.asleep && o.bed < 0)).toBe(true);
+  });
 });

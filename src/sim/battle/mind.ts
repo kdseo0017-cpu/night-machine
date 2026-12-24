@@ -219,8 +219,8 @@ function stokes(g: Battle, o: Otter): boolean {
   return true;
 }
 
-/** For the watch of the night one goes to bed early, when nothing is left to do. */
-const earlySleep = (g: Battle, o: Otter): boolean => restsEarly(g, o) && toBed(g, o, false);
+/** For the watch of the night one goes to bed early, when nothing is left to do; not while all are kept awake. */
+const earlySleep = (g: Battle, o: Otter): boolean => !keepsAwake(g) && restsEarly(g, o) && toBed(g, o, false);
 
 // ------------------------------------------------------------------------------------------------
 // Outside

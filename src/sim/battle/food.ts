@@ -10,8 +10,8 @@ import { objectDef } from './derive';
 import { homePower } from './devices';
 import { amountOf, available, change, keepsFor, kindsIn, objectAt, putDown, room, spread, takeFrom, total } from './goods';
 import { nowTick, remember } from './needs';
-import type { DeckObject, Otter } from './types';
-import { FAR, approach, claimed, reachOf, offLimits, onTheRoad } from './ways';
+import type { DeckObject, Goods, Otter } from './types';
+import { FAR, approach, claimed, reachOf, offLimits, onTheRoad, placeTiles } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // Eating
@@ -294,13 +294,16 @@ export function runTargets(g: Battle): void {
 // ------------------------------------------------------------------------------------------------
 
 /**
- * Of the food on racks and floor, and of what is being carried: otherwise a base that carries its stores inside seems to starve.
+ * Of the food on racks and floor, in the stoves, and of what is being carried: otherwise a base that carries its stores inside seems to starve.
  * `road` = only what is within reach while the machine drives.
  */
 function nutritionAboard(g: Board, road: boolean): number {
   let sum = 0;
+  const worth = (goods: Goods | undefined): number => kindsIn(g.cfg, goods).reduce((all, item) => all + amountOf(goods, item) * (g.cfg.day.items[item]?.nutrition ?? 0), 0);
   for (const { carry } of g.b.otters) if (carry) sum += carry.amount * (g.cfg.day.items[carry.item]?.nutrition ?? 0);
-  for (const key of Object.keys(g.b.stock)) if (!road || onTheRoad(g, [Number(key)])) for (const item of kindsIn(g.cfg, g.b.stock[key])) sum += amountOf(g.b.stock[key], item) * (g.cfg.day.items[item]?.nutrition ?? 0);
+  // What lies in a stove is a meal soon.
+  for (const o of g.b.objects) if (objectDef(g.cfg, o).device?.recipes && (!road || onTheRoad(g, placeTiles(g, { at: 'object', id: o.id })))) sum += worth(o.holds);
+  for (const key of Object.keys(g.b.stock)) if (!road || onTheRoad(g, [Number(key)])) sum += worth(g.b.stock[key]);
   return sum;
 }
 

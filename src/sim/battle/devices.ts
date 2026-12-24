@@ -15,7 +15,7 @@ import { workSpeed } from './needs';
 import { otterFloor } from './placement';
 import { onField } from './rig';
 import type { DeckObject, Otter } from './types';
-import { canGoOut, onTheRoad, sidesOf } from './ways';
+import { canGoOut, onTheRoad, placeTiles, sidesOf } from './ways';
 
 /** Why a device works or stands still. */
 export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'beingMoved' | 'noInput' | 'noRoom' | 'enough' | 'noOtter' | 'nobody' | 'noPower';
@@ -246,7 +246,11 @@ function putOut(g: Battle, o: DeckObject, device: DeviceDef): void {
 /** What the rig holds itself goes on into the tanks, wherever they stand: without pipes, power or otters [director 2026-12-24]. */
 function passOn(g: Battle, o: DeckObject, device: DeviceDef): void {
   for (const item of device.makes) {
-    for (const tank of tanksOf(g)) {
+    if (available(g, { at: 'object', id: o.id }, item) < 1) continue;
+    // First into those that are within reach on the road.
+    const near = (tank: DeckObject): boolean => onTheRoad(g, placeTiles(g, { at: 'object', id: tank.id }));
+    const tanks = tanksOf(g).filter((tank) => room(g, { at: 'object', id: tank.id }, item) > 0);
+    for (const tank of tanks.length > 1 ? [...tanks.filter(near), ...tanks.filter((x) => !near(x))] : tanks) {
       // What somebody is on the way to fetch stays there.
       const amount = Math.min(available(g, { at: 'object', id: o.id }, item), room(g, { at: 'object', id: tank.id }, item));
       if (amount < 1) continue;

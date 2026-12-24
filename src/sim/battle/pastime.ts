@@ -6,11 +6,11 @@
 import type { PastimeDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import { at, ticks, type Battle, type Board } from './battle';
-import { calendarTick, dutyOf, ownHour, takesWork } from './calendar';
+import { calendarTick, dutyOf, ownHour, skyAt, takesWork } from './calendar';
 import { fuelTrip, isCalled } from './care';
 import { FOUR, eachDeckTile, objectDef } from './derive';
 import { wake } from './needs';
-import { jobTiles, otterFloor } from './placement';
+import { behindHoles, jobTiles, otterFloor } from './placement';
 import { heading } from './travel';
 import type { Otter } from './types';
 import { FAR, claimed, closingTiles, mayStay, offLimits, placeTiles, reachOf, type Reach } from './ways';
@@ -46,14 +46,15 @@ function apart(g: Board, p: TileIndex, q: TileIndex): number {
 // Where
 // ------------------------------------------------------------------------------------------------
 
-/** Where one can be idle: bare floor under a roof, not where something will be built, and not in a doorway or a narrow way if there is another place. */
-function idleFloor(g: Battle, o: Otter, reach: Reach): (t: TileIndex) => boolean {
+/** Where one can be idle: floor under a roof, not where something will be built; its own tile only with `here`. */
+function idleFloor(g: Battle, o: Otter, reach: Reach): (t: TileIndex, here?: boolean) => boolean {
   const others = claimed(g, o, true);
   const closing = closingTiles(g);
   const plans = new Set(g.b.jobs.filter((j) => j.layer !== 'deck').flatMap((j) => jobTiles(g, j)));
+  const beyond = behindHoles(g);
   // Nobody strolls out onto the open part.
   const open = g.d.inside[at(g, o)] !== 1;
-  return (t) => t !== at(g, o) && g.d.outer[t] !== 1 && (open || g.d.inside[t] === 1) && mayStay(g, t) && !others.has(t) && !closing.has(t) && !plans.has(t) && !offLimits(g, t) && !g.b.crops[String(t)] && reach.of(t) < FAR;
+  return (t, here = false) => (t === at(g, o)) === here && g.d.outer[t] !== 1 && (open || g.d.inside[t] === 1) && mayStay(g, t) && !others.has(t) && !closing.has(t) && !plans.has(t) && !beyond.has(t) && !offLimits(g, t) && !g.b.crops[String(t)] && reach.of(t) < FAR;
 }
 
 /** Bare, and in nobody's way: no doorway, no passage one tile wide, no goods. */
@@ -140,18 +141,22 @@ function pick(g: Battle, o: Otter): boolean {
   const floor = idleFloor(g, o, reach);
   const rng = g.ctx.rng('pastime');
   const { pastimes } = g.cfg.day.idle;
-  const found = Object.keys(pastimes).flatMap((act) => {
+  const all = Object.keys(pastimes).flatMap((act) => {
     const def = pastimes[act] as PastimeDef;
-    if (!allowed(g, o, def)) return [];
-    const good = places(g, o, def).filter((p) => floor(p.spot) && (def.at === 'board' || outOfTheWay(g, p.spot)));
-    return good.length > 0 ? [{ act, weight: def.weight, good }] : [];
+    return allowed(g, o, def) ? [{ act, weight: def.weight, board: def.at === 'board', at: places(g, o, def) }] : [];
   });
+  const find = (good: (t: TileIndex, board: boolean) => boolean): { act: string; weight: number; good: Place[] }[] =>
+    all.map(({ act, weight, board, at: spots }) => ({ act, weight, good: spots.filter((p) => good(p.spot, board)) })).filter((x) => x.good.length > 0);
+  // Out of the way; where it is too full for that a passage or between goods; and else just where it stands.
+  let found = find((t, board) => floor(t) && (board || outOfTheWay(g, t)));
+  if (found.length === 0) found = find((t) => floor(t) && g.d.objectOn[t] === -1);
+  if (found.length === 0) found = find((t) => floor(t, true));
   if (found.length === 0) return false;
   let left = rng.next() * found.reduce((sum, x) => sum + x.weight, 0);
   const { act, good } = found.find((x) => (left -= x.weight) < 0) ?? (found[found.length - 1] as (typeof found)[number]);
   const place = rng.pick(good);
   o.idle = { act, spot: place.spot, face: place.face, mate: -1, until: -1 };
-  o.post = place.spot;
+  o.post = place.spot === at(g, o) ? -1 : place.spot;
   return true;
 }
 
@@ -192,7 +197,8 @@ function takePost(g: Battle, o: Otter): boolean {
   const reach = reachOf(g, o);
   const others = claimed(g, o, true);
   const closing = closingTiles(g);
-  const open = (t: TileIndex): boolean => g.d.inside[t] === 1 && mayStay(g, t) && !others.has(t) && !closing.has(t) && !offLimits(g, t) && reach.of(t) < FAR;
+  const beyond = behindHoles(g);
+  const open = (t: TileIndex): boolean => g.d.inside[t] === 1 && mayStay(g, t) && !others.has(t) && !closing.has(t) && !beyond.has(t) && !offLimits(g, t) && reach.of(t) < FAR;
   for (const { id, at: kind } of g.cfg.day.idle.posts) {
     if (g.b.otters.some((x) => x !== o && (x.idle?.act === id || (kind === 'generator' && fuelTrip(g, x))))) continue;
     const all = postPlaces(g, o, kind).filter((p) => open(p.spot));
@@ -315,18 +321,24 @@ function fit(g: Battle, o: Otter): boolean {
 }
 
 /**
- * Who keeps the watch. One goes to bed early, in the evening, once there is nothing left for it to do; it is up at about
- * midnight and stays up until it is sleepy and another one has slept enough. Below the safe line nobody watches: an empty
- * post is better than a worn-out otter.
+ * Who keeps the watch. One goes to bed early, in the evening, once there is nothing left for it to do, also in the
+ * evening before the dark comes. It is up as soon as its rest lasts until the morning or the light, and stays up until it
+ * is sleepy and another one has slept enough. Below the safe line nobody watches: an empty post is better than a worn-out
+ * otter.
  */
 export function runWatch(g: Battle): void {
   const { era, otters } = g.b;
-  if (!era.dark) {
+  const sky = skyAt(g.config, clockTick(g));
+  const { time, day } = g.cfg;
+  const hour = ticks(g.config, time.hourSeconds);
+  const left = (to: number): number => ((to - sky.hour + time.hoursPerDay) % time.hoursPerDay) * hour;
+  // A night that is dark from its beginning on, or from some hour before the morning.
+  const comes = sky.dark ? sky.toLight > left(time.bed) : sky.toDark < left(time.wake);
+  if (!era.dark && !comes) {
     era.keeper = era.early = -1;
     return;
   }
   if (g.tick % g.cfg.otter.thinkTicks !== 0) return;
-  const { time, day } = g.cfg;
   const { early, keep } = g.cfg.era.watch;
   const now = sinceNoon(g);
   const from = (hour: number): number => (hour + time.hoursPerDay / 2) % time.hoursPerDay;
@@ -339,18 +351,24 @@ export function runWatch(g: Battle): void {
   const able = otters.filter((o) => fit(g, o));
   if (evening) {
     era.keeper = -1;
-    if (era.early < 0 && able.length > 1) era.early = [...able].sort((p, q) => p.rest - q.rest || p.id - q.id)[0]?.id ?? -1;
+    if (comes && era.early < 0 && able.length > 1) era.early = [...able].sort((p, q) => q.rest - p.rest || p.id - q.id)[0]?.id ?? -1;
     return;
   }
+  if (!era.dark) return;
   const keeper = able.find((o) => o.id === era.keeper && !o.asleep);
-  const fresh = able.filter((o) => o.asleep && o.rest === 100).sort((p, q) => p.exhaustion - q.exhaustion || p.id - q.id)[0];
+  // Slept enough: rested, or no longer sleepy and an hour of sleep ahead of the one on watch.
+  const enough = Math.max(day.rest.bedtimeBelow, (keeper?.rest ?? 100) + day.rest.perHour);
+  const fresh = able.filter((o) => o.asleep && o.rest >= Math.min(100, enough)).sort((p, q) => q.rest - p.rest || p.exhaustion - q.exhaustion || p.id - q.id)[0];
   if (keeper && keeper.rest >= keep && !(fresh && keeper.rest < day.rest.bedtimeBelow)) return;
   era.keeper = -1;
   const awake = able.filter((o) => !o.asleep && o !== keeper && o.rest >= Math.max(day.rest.bedtimeBelow, keep)).sort((p, q) => q.rest - p.rest || p.id - q.id)[0];
-  const next = awake ?? fresh;
+  const lasts = keep + (day.rest.perHour * Math.min(left(time.wake), sky.toLight)) / hour;
+  const next = awake ?? fresh ?? able.find((o) => o.id === era.early && o.asleep && o.rest >= Math.min(100, lasts));
   if (!next) return;
   if (next.asleep) wake(g, next, false);
   era.keeper = next.id;
+  // Its early sleep counts once: back in bed it is like the others.
+  if (era.early === next.id) era.early = -1;
 }
 
 /** Is it this one's turn to go to bed early, for the watch of the coming night? */

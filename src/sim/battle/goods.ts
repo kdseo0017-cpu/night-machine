@@ -132,6 +132,11 @@ function promised(g: Board, place: Place, item: string, way: 'out' | 'in', excep
   return sum;
 }
 
+/** A stove that is switched off with no dish begun: what lies in it may be taken out again. */
+export function givesBack(g: Board, o: DeckObject): boolean {
+  return !o.on && o.progress === 0 && objectDef(g.cfg, o).device?.recipes != null;
+}
+
 /** Pieces that can still be promised from a place: what lies on tiles or is in tanks, and what devices have made. */
 export function available(g: Board, place: Place, item: string, except?: Haul): number {
   if (place.at === 'job') return 0;
@@ -139,7 +144,7 @@ export function available(g: Board, place: Place, item: string, except?: Haul): 
   if (place.at === 'tile' && g.d.deck[place.id] !== 1 && !canGoOut(g)) return 0;
   if (place.at === 'object') {
     const o = g.d.objects.get(place.id);
-    if (!o || objectDef(g.cfg, o).fuelStore || objectDef(g.cfg, o).device?.takes?.item === item) return 0;
+    if (!o || objectDef(g.cfg, o).fuelStore || (objectDef(g.cfg, o).device?.takes?.item === item && !givesBack(g, o))) return 0;
   }
   return amountOf(goodsAt(g, place), item) - promised(g, place, item, 'out', except);
 }
