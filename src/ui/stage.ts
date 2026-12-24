@@ -22,6 +22,7 @@ import { Effects, lampPoint } from './fx';
 import { COLD_REACH, DIMMEST, LeverScene, WARM_REACH } from './lamps';
 import { bedUnder, faceOf } from './panels';
 import { gestureOf, itemLook, lookOf, OTTER_SCARVES } from './looks';
+import { drawFlame, drawHeat, drawShell, glowColor, glowOf } from './heat';
 import { lightFan, lightRound, type Grid } from './rays';
 import type { Session, Spot } from './session';
 import type { SoundName } from './sound';
@@ -30,10 +31,12 @@ const TAU = 2 * Math.PI;
 /** Widest light map in pixels: light is soft, so it needs no more. */
 const LIGHT_WIDTH = 480;
 const BEAM_REACH = 14;
+const FLAME_SECONDS = 0.4;
 /** A beam is drawn as fans of these widths on top of each other, so that its edge is soft. */
 const BEAM_LAYERS = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.44, 0.36, 0.28].map((share) => [share, 0.115] as const);
 
 interface MonsterView {
+  def: string;
   x: number;
   y: number;
   angle: number;
@@ -54,6 +57,8 @@ interface MountView {
   /** Where the target was last seen. */
   aim: Spot | null;
   held: number;
+  /** Seconds its flame still burns: a little longer than from one burst to the next. */
+  burns: number;
 }
 
 interface OtterView {
@@ -251,6 +256,17 @@ export class Stage {
           this.play('mortar', from);
           break;
         }
+        case 'flame': {
+          const from = middle(e.shooter);
+          const m = this.mountView(e.shooter);
+          if (m.burns <= 0) m.angle = Math.atan2(e.y - e.fromY, e.x - e.fromX);
+          m.aim = { x: e.x + 0.5, y: e.y + 0.5 };
+          m.target = b.monsters.find((x) => x.x === e.x && x.y === e.y)?.id ?? -1;
+          m.held = 0.8;
+          m.burns = FLAME_SECONDS;
+          this.play('flame', from);
+          break;
+        }
         case 'shell.landed': {
           const at = { x: e.x + 0.5, y: e.y + 0.5 };
           this.shells = this.shells.filter((s) => s.land > e.tick);
@@ -271,7 +287,7 @@ export class Stage {
         case 'monster.died': {
           const m = this.monsters.get(e.id);
           const at = m ? { x: m.x, y: m.y } : { x: e.x + 0.5, y: e.y + 0.5 };
-          const look = lookOf(cfg.raids.monster);
+          const look = lookOf(m?.def ?? cfg.raids.monster);
           this.fx.death(at.x, at.y, m ? Math.atan2(m.ky, m.kx) : 0, [look.face, look.dark, '#5f564e', look.light]);
           this.monsters.delete(e.id);
           this.play('death', at);
@@ -405,10 +421,10 @@ export class Stage {
     }
   }
 
-  private monsterView(id: number, at: Spot): MonsterView {
+  private monsterView(id: number, def: string, at: Spot): MonsterView {
     let v = this.monsters.get(id);
     if (!v) {
-      v = { x: at.x, y: at.y, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6 };
+      v = { def, x: at.x, y: at.y, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6 };
       this.monsters.set(id, v);
     }
     return v;
@@ -417,7 +433,7 @@ export class Stage {
   private mountView(tile: number): MountView {
     let v = this.mounts.get(tile);
     if (!v) {
-      v = { angle: NaN, kick: 0, target: -1, aim: null, held: 0 };
+      v = { angle: NaN, kick: 0, target: -1, aim: null, held: 0, burns: 0 };
       this.mounts.set(tile, v);
     }
     return v;
@@ -480,7 +496,7 @@ export class Stage {
       const at = session.spot('monster', m.id);
       if (!at) continue;
       alive.add(m.id);
-      const v = this.monsterView(m.id, at);
+      const v = this.monsterView(m.id, m.def, at);
       const def = cfg.monsters[m.def];
       let ox = 0;
       let oy = 0;
@@ -581,6 +597,7 @@ export class Stage {
       if (Number.isNaN(v.angle)) v.angle = out;
       v.kick = Math.max(0, v.kick - dt * (cfg.weapons[mount.def]?.fire === 'arc' ? 2.5 : 9));
       v.held -= dt;
+      v.burns = Math.max(0, v.burns - dt);
       const target = this.monsters.get(v.target);
       if (target && b.leverDown) {
         v.aim = { x: target.x, y: target.y };
@@ -826,6 +843,7 @@ export class Stage {
     for (const m of b.monsters) {
       const v = this.monsters.get(m.id);
       if (v && this.visible(v.x, v.y, 1)) drawMonster(ctx, v.x, v.y, m.id, v.angle, 1, this.fx.calmFlash ? v.flash * 0.35 : v.flash, lookOf(m.def));
+      if (v && lookOf(m.def).shape === 'shelled' && this.visible(v.x, v.y, 1)) drawShell(ctx, v.x, v.y, v.angle, 1, lookOf(m.def));
     }
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
@@ -968,7 +986,7 @@ export class Stage {
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
       // A gun that fires at what others see has no searchlight of its own.
-      if (!mount || mount.wrecked || cfg.weapons[mount.def]?.fire !== 'line') continue;
+      if (!mount || mount.wrecked || cfg.weapons[mount.def]?.fire === 'arc') continue;
       const tile = Number(key);
       if (this.off.has(tile)) continue;
       const v = this.mountView(tile);
@@ -1053,6 +1071,28 @@ export class Stage {
       disc(ctx, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, dark ? 0.13 : 0.085);
       ctx.fill();
       if (dark) pool(ctx, null, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, 0.42, [255, 42, 28], 0.6);
+    }
+
+    // The fire of the flame turrets, and what is hot.
+    for (const key of Object.keys(map.mount)) {
+      const mount = map.mount[key];
+      const v = this.mounts.get(Number(key));
+      const weapon = mount && board.cfg.weapons[mount.def];
+      if (!v || !weapon || mount.wrecked || v.burns <= 0 || Number.isNaN(v.angle)) continue;
+      const tile = Number(key);
+      const x = (tile % d.width) + 0.5 + Math.cos(v.angle) * 0.5;
+      const y = Math.floor(tile / d.width) + 0.5 + Math.sin(v.angle) * 0.5;
+      const half = Math.acos(Math.sqrt(weapon.coneCosSquared));
+      const reach = weapon.range;
+      const power = Math.min(1, v.burns / 0.1);
+      drawFlame(ctx, lightFan(this.grid, x, y, v.angle - half, v.angle + half, reach, 24, tile), x, y, v.angle, reach, half, this.now, power);
+      pool(ctx, null, x + Math.cos(v.angle) * 1.2, y + Math.sin(v.angle) * 1.2, 2.6, [255, 150, 50], 0.18 * power);
+    }
+    for (const m of b.monsters) {
+      const v = this.monsters.get(m.id);
+      if (!v || m.heat <= 0 || !this.visible(v.x, v.y, 1)) continue;
+      drawHeat(ctx, v.x, v.y, v.angle, m.heat, lookOf(m.def).shape === 'shelled');
+      if (glowOf(m.heat) > 0) pool(ctx, null, v.x, v.y, 1.1, glowColor(m.heat), 0.12 * glowOf(m.heat));
     }
 
     // Outside the light a monster is only the glint of its eyes.

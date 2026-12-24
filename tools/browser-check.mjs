@@ -2,7 +2,7 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes; the parts (first, day,
-// hand, growth, outside, raid, dark, still, lost) do not depend on each other and can run one by one.
+// hand, growth, outside, raid, fight, dark, still, lost) do not depend on each other and can run one by one.
 //
 // What it plays: the first minutes from the beginning (panels, orders, a smelter, saving, "continue"); a raid and a
 // chase on the last day before the dark era; the otters' day (their state, the table of work, stock targets, mushroom
@@ -1396,6 +1396,29 @@ const toWarning = async () => {
 };
 
 // ---------------------------------------------------------------- the dark era, with fuel enough this time
+if (plays('fight')) {
+// ---------------------------------------------------------------- the big raid at once: shells, heat and fire
+await open('#startRaid');
+expect((await battle()).monsters.length === 0, 'the third start begins before its raid');
+await wordsWhole('the third start');
+await speed(3);
+await until('the alarm of the big raid', (w) => w.state.battle.raid !== null, 40);
+await speed(1);
+await press('#lever');
+expect((await battle()).leverDown, 'the lever goes down');
+await speed(3);
+await until('a flame turret burns', (w) => w.state.battle.monsters.some((m) => m.heat > 300), 60);
+await speed(1);
+await wait(700);
+await shot('70-fire');
+const glowing = await until('one with a shell glows', (w) => w.state.battle.monsters.some((m) => m.def === 'shelled' && m.heat > 600), 60);
+expect(glowing.state.battle.monsters.some((m) => m.heat > 0 && m.def === 'shelled'), 'a shell gets hot');
+await shot('71-hot-shell');
+const over = await until('the end of the big raid', (w) => w.over !== null || w.state.battle.raid === null, 150);
+const fires = over.state.battle.records[0].kills.flame ?? 0;
+expect(fires > 0, `fire killed ${fires} of ${over.state.battle.records[0].count}`);
+}
+
 if (plays('dark')) {
 await open('#startLast');
 await debug({ type: 'debug.goods', item: 'shale', amount: 150 });

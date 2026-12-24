@@ -11,6 +11,7 @@ export type SoundName =
   | 'turret'
   | 'otterGun'
   | 'mortar'
+  | 'flame'
   | 'blast'
   | 'hit'
   | 'death'
@@ -207,6 +208,9 @@ export class Sound {
         this.tone(out, now, 'sine', 150, 42, 0.34, 1);
         this.burst(out, now, 0.12, 0.55, 'lowpass', 900, 1);
         this.tone(out, now + 0.35, 'sine', 1500, 640, 0.62, 0.035);
+        break;
+      case 'flame':
+        this.burst(out, now, 0.32, 0.2, 'lowpass', 700 * wild(0.2), 0.7);
         break;
       case 'blast':
         this.tone(out, now, 'sine', 105, 27, 0.75, 1.25);

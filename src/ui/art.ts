@@ -438,6 +438,19 @@ export function drawMount(ctx: Ctx, x: number, y: number, look: Look, angle: num
     ctx.fillStyle = '#0d0f0c';
     disc(ctx, 0.12 * out + back, 0, 0.13);
     ctx.fill();
+  } else if (look.shape === 'nozzle') {
+    // One short, wide barrel.
+    ctx.fillStyle = look.dark;
+    polygon(ctx, [0, -0.09, 0.6 * out, -0.18, 0.6 * out, 0.18, 0, 0.09]);
+    ctx.fill();
+    ctx.fillStyle = look.dark;
+    round(ctx, -0.3, -0.25, 0.5, 0.5, 0.12);
+    ctx.fill();
+    ctx.fillStyle = look.face;
+    round(ctx, -0.27, -0.22, 0.43, 0.42, 0.1);
+    ctx.fill();
+    ctx.fillStyle = look.light;
+    ctx.fillRect(-0.2, -0.19, 0.3, 0.05);
   } else {
     const back = -kick * 0.17;
     ctx.fillStyle = look.dark;
@@ -1162,7 +1175,7 @@ export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: n
   ctx.translate(0.1 + (long - w) / 2, 0.1 + (long - h) / 2);
   if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
   else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
-  else if (look.shape === 'gun' || look.shape === 'tube') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
+  else if (look.shape === 'gun' || look.shape === 'tube' || look.shape === 'nozzle') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
   else if (look.shape === 'crop') drawCrop(ctx, 0, 0, 3, 1, itemLook(def));
   else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, level: 0.7, item: 'steel' });
 }

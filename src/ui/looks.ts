@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'board' | 'table' | 'bench' | 'desk' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'nozzle' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'board' | 'table' | 'bench' | 'desk' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard' | 'shelled';
 
 export interface Look {
   shape: Shape;
@@ -20,6 +20,7 @@ const LOOKS: Record<string, Look> = {
   door: { shape: 'door', face: '#c98f4a', light: '#f0c284', dark: '#6b4a26', accent: '#8a5f30' },
   turret: { shape: 'gun', face: '#d9dee1', light: '#ffffff', dark: '#4b545b', accent: '#ff9a2e' },
   mortar: { shape: 'tube', face: '#b9c2a5', light: '#e6edd2', dark: '#444b38', accent: '#ff7a2e' },
+  flame: { shape: 'nozzle', face: '#c9896a', light: '#f3c3a4', dark: '#4d3022', accent: '#ff9a2e' },
   firingStep: { shape: 'step', face: '#e0b04a', light: '#ffdf8d', dark: '#7a5c1f', accent: '#5a4418' },
   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },
   heart: { shape: 'heart', face: '#7d868e', light: '#c3ccd3', dark: '#343b41', accent: '#ff8a1f' },
@@ -41,6 +42,7 @@ const LOOKS: Record<string, Look> = {
   oreVein: { shape: 'vein', face: '#6f5d50', light: '#94806f', dark: '#40342c', accent: '#e0793a' },
   field: { shape: 'field', face: '#2a2b38', light: '#4a4c62', dark: '#1c1d27', accent: '#5d6080' },
   shard: { shape: 'shard', face: '#38332f', light: '#8d857b', dark: '#1d1a18', accent: '#ff5a4c' },
+  shelled: { shape: 'shelled', face: '#5b6470', light: '#a9b6c4', dark: '#1d1a18', accent: '#ff5a4c' },
 };
 
 /** What is seen of an otter passing its time: a cup, a pat, a talk, a rifle being cleaned, a doze, a pebble, or nothing but the way it looks. */
@@ -70,6 +72,7 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   component: { face: '#c9a24a', light: '#f7e2a4', dark: '#5e4a1c' },
   turret: { face: '#d9dee1', light: '#ffffff', dark: '#4b545b' },
   mortar: { face: '#b9c2a5', light: '#e6edd2', dark: '#444b38' },
+  flame: { face: '#c9896a', light: '#f3c3a4', dark: '#4d3022' },
   ore: { face: '#c2662f', light: '#f2a56b', dark: '#6b3413' },
   stone: { face: '#b7b2a4', light: '#e6e2d6', dark: '#6d695e' },
   steel: { face: '#a9d3e6', light: '#f0fbff', dark: '#4c7486' },
@@ -85,7 +88,7 @@ export function itemLook(id: string): ItemLook {
   return ITEM_LOOKS[id] ?? PLAIN_ITEM;
 }
 
-/** The sign of a food or a finished part, on a field of 20 by 20: raw, a fine dish under its cover, a bowl, a tin; two barrels, a tube. Everything else is a square of its colour. */
+/** The sign of a food or a finished part, on a field of 20 by 20: raw, a fine dish under its cover, a bowl, a tin; two barrels, a tube, a flame. Everything else is a square of its colour. */
 const SIGNS: Record<string, (look: ItemLook) => string> = {
   mushroom: ({ face, dark }) => `<path d="M7.5 9h5l.8 7.2a1.5 1.5 0 0 1-1.5 1.8H8.2a1.5 1.5 0 0 1-1.5-1.8z" fill="#efe3d0"/><path d="M1.5 10.5C1.5 5.5 5.3 2.2 10 2.2s8.5 3.3 8.5 8.3c0 .8-17 .8-17 0z" fill="${face}" stroke="${dark}"/><circle cx="7" cy="6.7" r="1.3" fill="#fff"/><circle cx="12.5" cy="7.5" r="1.1" fill="#fff"/>`,
   fineMeal: ({ face, dark }) => `<path d="M3 13.5a7 7 0 0 1 14 0z" fill="${face}" stroke="${dark}"/><circle cx="10" cy="5" r="1.5" fill="${face}" stroke="${dark}"/><path d="M1.5 15.7h17" stroke="#fff2cf" stroke-width="2.2" stroke-linecap="round"/><path d="M6 11.5a4.2 4.2 0 0 1 2.7-2.8" stroke="#fff" fill="none" stroke-linecap="round"/>`,
@@ -93,6 +96,7 @@ const SIGNS: Record<string, (look: ItemLook) => string> = {
   preservedMeal: ({ face, dark }) => `<path d="M4 4.5v11.2c0 1.3 2.7 2.3 6 2.3s6-1 6-2.3V4.5z" fill="#b9c4cb" stroke="#56616a"/><path d="M4 8.2c0 1.2 2.7 2.2 6 2.2s6-1 6-2.2v5c0 1.2-2.7 2.2-6 2.2s-6-1-6-2.2z" fill="${face}" stroke="${dark}"/><ellipse cx="10" cy="4.5" rx="6" ry="2.3" fill="#e3eaee" stroke="#56616a"/>`,
   turret: ({ face, dark }) => `<path d="M6.5 11V2.5h2.4V11M11.1 11V2.5h2.4V11" fill="#9aa5ac" stroke="${dark}"/><rect x="4.5" y="8.5" width="11" height="9" rx="2.2" fill="${face}" stroke="${dark}"/><path d="M7 15h6" stroke="#ff9a2e" stroke-width="1.6" stroke-linecap="round"/>`,
   mortar: ({ face, dark }) => `<circle cx="10" cy="10.5" r="8" fill="${dark}"/><rect x="3.8" y="5" width="12.4" height="11" rx="2.4" fill="${face}" stroke="${dark}"/><circle cx="10" cy="10.5" r="3.6" fill="#0d0f0c" stroke="#e6edd2"/>`,
+  flame: ({ face, dark }) => `<rect x="3.5" y="11" width="13" height="7" rx="2.2" fill="${face}" stroke="${dark}"/><path d="M10 1.5c.6 2.8 4 4 4 7.2a4 4 0 0 1-8 0c0-1.6.9-2.5 1.7-3.4.2 1 .6 1.5 1.1 1.7C8.6 5 9 3 10 1.5z" fill="#ff9a2e" stroke="${dark}"/>`,
 };
 
 /** The drawing of an item's sign as SVG, or '' when it has none. */
@@ -108,7 +112,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 
 /** The build panel: what stands in which drawer. Whatever is missing here comes last. */
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
-  { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'firingStep', 'gearRack'] },
+  { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'flame', 'firingStep', 'gearRack'] },
   { id: 'living', things: ['bed', 'stove', 'mushroom', 'freezerRack', 'pebbleBoard'] },
   { id: 'work', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'fuelTank', 'materialRack'] },
   { id: 'module', things: ['module'] },
