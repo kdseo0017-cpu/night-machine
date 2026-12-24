@@ -64,15 +64,24 @@ if ( vNmMat.x > 0.97 ) {
 }
 #if NM_ROCK == 1
 else if ( vNmMat.x > 0.92 ) {
-  // Smooth concrete: matt, broad soft changes of its grey, and very few pores that one sees only close by.
+  // Poured concrete, clean and straight: soft clouds in its grey, a fine grain, a few pores, and barely the edges of the
+  // large forms it was poured in. Its skin is a little closed, so light that grazes it glides.
   vec2 rkP = vec2( vRock.x + vRock.y * 0.31, vRock.z + vRock.y * 0.7 );
-  float rkW = max( length( dFdx( rkP ) ), length( dFdy( rkP ) ) ), rkFine = clamp( 1.5 - rkW * 45.0, 0.0, 1.0 );
-  float rkTone = 1.0 + 0.09 * ( rkNoise( rkP * 0.7 + 91.0 ) - 0.5 ) + 0.05 * ( rkNoise( rkP * 2.4 + 53.0 ) - 0.5 );
-  vec2 rkQ = rkP * 16.0, rkC = floor( rkQ );
-  float rkSize = 0.2 * pow( rkHash( rkC + 77.0 ), 30.0 ) - 0.04;
-  rkTone *= 1.0 - 0.16 * rkFine * ( 1.0 - smoothstep( rkSize, rkSize + 0.04 + rkW * 9.0, length( rkQ - rkC - 0.3 - 0.4 * vec2( rkHash( rkC ), rkHash( rkC + 19.0 ) ) ) ) );
-  rkTone *= 1.0 + 0.05 * ( rkNoise( rkP * 38.0 ) - 0.5 ) * rkFine;
+  float rkW = max( length( dFdx( rkP ) ), length( dFdy( rkP ) ) ), rkFine = clamp( 1.5 - rkW * 45.0, 0.0, 1.0 ), rkSee = clamp( 1.6 - rkW * 20.0, 0.0, 1.0 );
+  float rkCloud = rkNoise( rkP * 0.9 + 91.0 ) * 0.5 + rkNoise( rkP * 2.6 + 53.0 ) * 0.3 + rkNoise( rkP * 7.0 + 17.0 ) * 0.2;
+  float rkTone = 1.0 + 0.3 * ( rkCloud - 0.5 );
+  float rkGrain = rkNoise( rkP * 34.0 ) * 0.5 + rkNoise( rkP * 71.0 + 5.0 ) * 0.5;
+  rkTone *= 1.0 + 0.16 * ( rkGrain - 0.5 ) * rkFine + 0.1 * ( rkNoise( rkP * 15.0 + 31.0 ) - 0.5 ) * rkSee;
+  vec2 rkQ = rkP * 11.0, rkC = floor( rkQ );
+  float rkSize = 0.2 * pow( rkHash( rkC + 77.0 ), 20.0 ) - 0.03;
+  rkTone *= 1.0 - 0.3 * rkFine * ( 1.0 - smoothstep( rkSize, rkSize + 0.05 + rkW * 9.0, length( rkQ - rkC - 0.3 - 0.4 * vec2( rkHash( rkC ), rkHash( rkC + 19.0 ) ) ) ) );
+  vec2 rkForm = abs( fract( vRock.xz / 2.4 + 0.5 ) - 0.5 ) * 2.4;
+  rkTone *= 1.0 - 0.1 * min( 1.0, 0.02 / rkW ) * ( 1.0 - smoothstep( 0.006, 0.01 + rkW, min( rkForm.x, rkForm.y ) ) );
+  rkTone *= 0.985 + 0.03 * rkHash( floor( vRock.xz / 2.4 ) + 3.0 );
   diffuseColor.rgb *= rkTone;
+  roughnessFactor = 0.62 + 0.24 * rkCloud + 0.1 * rkGrain;
+  vec2 rkLean = vec2( rkNoise( rkP * 30.0 + 3.0 ), rkNoise( rkP * 30.0 + 21.0 ) ) - 0.5;
+  normal = normalize( normal + ( viewMatrix * vec4( rkLean.x, 0.0, rkLean.y, 0.0 ) ).xyz * 0.1 * rkFine );
 }
 #endif
 `;
