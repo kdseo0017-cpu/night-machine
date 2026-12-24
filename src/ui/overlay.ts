@@ -141,10 +141,17 @@ export class Overlay {
     const { b, d, cfg } = board;
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.5 * px;
+    // The patch leaves out the machine as it stands: close to the goal it would lie over everybody's work.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, d.width, d.height);
+    for (const m of modulesOf(b)) ctx.rect(m.x, m.y, b.deck.size, b.deck.size);
+    ctx.clip('evenodd');
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = color;
+    for (const m of modulesOf(b)) ctx.fillRect(m.x + dx, m.y + dy, b.deck.size, b.deck.size);
+    ctx.restore();
     for (const m of modulesOf(b)) {
-      ctx.globalAlpha = 0.18;
-      ctx.fillStyle = color;
-      ctx.fillRect(m.x + dx, m.y + dy, b.deck.size, b.deck.size);
       ctx.globalAlpha = 0.9;
       ctx.strokeRect(m.x + dx, m.y + dy, b.deck.size, b.deck.size);
     }
