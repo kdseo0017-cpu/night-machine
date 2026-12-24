@@ -117,9 +117,9 @@ const ABOARD_EYES = 0.18;
 /** Look numbers of the blast's lamps. [Claude, for testing: fitted to a mortar shell] */
 const LAMP = { burst: 44, flash: 22, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
 
-type Kind = 'death' | 'strike' | 'wreck' | 'fell' | 'built' | 'made' | 'work' | 'woke' | 'anchor' | 'lever' | 'dig' | 'dug' | 'crushed';
+type Kind = 'death' | 'strike' | 'wreck' | 'fell' | 'built' | 'settled' | 'made' | 'work' | 'woke' | 'anchor' | 'lever' | 'dig' | 'dug' | 'crushed';
 /** Seconds each kind is remembered. */
-const LIFE: Record<Kind, number> = { death: 4.5, strike: 2.5, wreck: 26, fell: 1.2, built: 1.2, made: 2, work: 0.5, woke: 0.8, anchor: 2, lever: 1.4, dig: 0.6, dug: 2.4, crushed: 24 };
+const LIFE: Record<Kind, number> = { death: 4.5, strike: 2.5, wreck: 26, fell: 1.2, built: 1.2, settled: 0.9, made: 2, work: 0.5, woke: 0.8, anchor: 2, lever: 1.4, dig: 0.6, dug: 2.4, crushed: 24 };
 
 interface Happening {
   kind: Kind;
@@ -323,6 +323,11 @@ export class LookFx {
       // These jacks stand elsewhere and touch down before the machine holds: `land`.
       anchored: () => {},
     };
+  }
+
+  /** The iron of a new piece of concrete comes down: dust, no sparks. */
+  settled(at: Spot): void {
+    this.add('settled', at, 0, 1);
   }
 
   /** The feet of the jacks touch the ground. */
@@ -756,6 +761,17 @@ export class LookFx {
         this.cloud(p, 6, 1, 0.5, 0.35, 0.7, 0.4, DUST, 0.4);
         for (let i = 0; i < 6; i++) s.spark(p.x, p.h + 0.4, p.y, hash2(i, p.seed, 61) * TAU, 1.5 + hash2(i, p.seed, 62) * 2, 1.6, a, 0.4, p.h, 0.05, 2.6, 1.9, 0.9);
         break;
+      case 'settled': {
+        // Pressed out low on all sides, and gone soon.
+        const k = Math.min(1, a / 0.9);
+        s.from(false);
+        for (let i = 0; i < 12; i++) {
+          const r = (i + 0.6 * hash2(i, p.seed, 51)) * (TAU / 12);
+          const d = 0.42 + 0.5 * (1 - (1 - k) ** 3) * (0.7 + 0.6 * hash2(i, p.seed, 52));
+          s.smoke(p.x + Math.cos(r) * d, p.h + 0.12 + k * 0.15, p.y + Math.sin(r) * d, 0.2 + k * 0.42, DUST, 0.9, 0.42 * (1 - k) ** 1.4 * Math.min(1, a / 0.05), r, i + p.seed, 0.6);
+        }
+        break;
+      }
       case 'work':
         for (let i = 0; i < 4; i++) s.spark(p.x, p.h + 0.4, p.y, p.angle + (hash2(i, p.seed, 61) - 0.5) * 3, 1 + hash2(i, p.seed, 62) * 2.2, 1.2 + hash2(i, p.seed, 63), a, 0.3 + hash2(i, p.seed, 64) * 0.2, p.h, 0.045, 3, 2, 0.8);
         break;

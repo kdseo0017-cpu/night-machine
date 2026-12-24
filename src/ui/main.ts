@@ -3,6 +3,7 @@ import { Controls } from './controls';
 import { byId, callsOff, fleesNow, Hud, type SaveId, type WindowId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
+import { setConcrete } from './look/concrete';
 import { LookPainter } from './look/painter';
 import { busyNight, Measure } from './measure';
 import { Overlay } from './overlay';
@@ -834,6 +835,8 @@ requestAnimationFrame(frame);
         rare: (ms: number) => {
           rare = ms;
         },
+        /** Walls and doors that are drawn as reinforced concrete, by tile of the map: no rule makes them yet. */
+        concrete: setConcrete,
         pictures: () => drawn.count,
         busyNight,
         film: (real: number, blind = false) => {

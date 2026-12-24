@@ -4,7 +4,10 @@
  * shallow step where two of them meet, and here and there a chip of fresh stone. Hardly any grain: an even fuzz all over
  * reads as felt. Whatever would be smaller than a pixel fades out, so nothing flickers when the picture moves.
  *
- * Only paints with a roughness of 1 have it: iron and steel on the same thing stay plain.
+ * Roughnesses of 0.93 and 0.95 are poured concrete, whose boards ran along x or along z: in some places the boards have left
+ * their marks, in others it is full of pores, and wet has run down it.
+ *
+ * Only paints with a roughness of 1 have the rock: iron and steel on the same thing stay plain.
  */
 export const ROCK_VERT_PARS = 'varying vec3 vRock;';
 export const ROCK_VERT = 'vRock = position;';
@@ -60,4 +63,33 @@ if ( vNmMat.x > 0.97 ) {
     diffuseColor.rgb *= 1.0 + 0.3 * ( rkNoise( rkP * 34.0 ) - 0.5 ) * rkFine + 0.22 * ( rkNoise( rkP * 13.0 ) - 0.5 ) * clamp( 1.5 - rkW * 14.0, 0.0, 1.0 );
   #endif
 }
+#if NM_ROCK == 1
+else if ( vNmMat.x > 0.92 ) {
+  vec2 rkP = vec2( vRock.x + vRock.y * 0.31, vRock.z + vRock.y * 0.7 );
+  if ( vNmMat.x > 0.94 ) rkP = rkP.yx;
+  float rkW = max( length( dFdx( rkP ) ), length( dFdy( rkP ) ) ), rkSee = clamp( 1.7 - rkW * 22.0, 0.0, 1.0 ), rkFine = clamp( 1.5 - rkW * 40.0, 0.0, 1.0 );
+  float rkBig = rkNoise( rkP * 0.9 + 31.0 ) * 0.65 + rkNoise( rkP * 2.7 + 11.0 ) * 0.35;
+  // boards: no two of them alike, and none quite straight
+  float rkAcross = rkP.y * 5.2 + 0.18 * rkNoise( vec2( rkP.x * 1.6, 3.0 ) ), rkBoard = floor( rkAcross ), rkIn = fract( rkAcross );
+  float rkLong = floor( rkP.x * 0.55 + rkHash( vec2( rkBoard, 5.0 ) ) * 7.0 ), rkMark = smoothstep( 0.4, 0.56, rkBig );
+  float rkTone = 1.0 + 0.2 * rkMark * ( rkHash( vec2( rkBoard, rkLong ) ) - 0.5 );
+  rkTone *= 1.0 - 0.2 * rkMark * rkSee * ( 1.0 - smoothstep( 0.0, 0.06 + rkW * 5.2, min( rkIn, 1.0 - rkIn ) ) );
+  rkTone *= 1.0 + 0.09 * rkMark * rkSee * ( rkNoise( vec2( rkP.x * 5.0, rkP.y * 48.0 ) ) - 0.5 );
+  // pores, where no boards show: large and small
+  float rkRaw = 1.0 - smoothstep( 0.36, 0.52, rkBig );
+  vec2 rkQ = rkP * 15.0 + 1.3 * vec2( rkNoise( rkP * 5.0 ), rkNoise( rkP * 5.0 + 9.0 ) ), rkC = floor( rkQ );
+  float rkSize = 0.3 * pow( rkHash( rkC + 77.0 ), 5.0 ) - 0.02;
+  rkTone *= 1.0 - 0.34 * rkRaw * rkSee * ( 1.0 - smoothstep( rkSize, rkSize + 0.05 + rkW * 13.0, length( rkQ - rkC - 0.3 - 0.4 * vec2( rkHash( rkC ), rkHash( rkC + 19.0 ) ) ) ) );
+  // the holes of the rods that held the boards: two and two, a good way apart, and hardly to be seen
+  vec2 rkH = vNmMat.x > 0.94 ? vRock.zx : vRock.xz;
+  rkH = vec2( ( fract( rkH.x / 1.5 + 0.31 ) - 0.5 ) * 1.5, abs( fract( rkH.y ) - 0.5 ) - 0.19 );
+  rkTone *= 1.0 - 0.3 * rkSee * step( 0.9, vRock.y ) * ( 1.0 - smoothstep( 0.02, 0.028 + rkW, length( rkH ) ) );
+  // stains, and a rough skin all over
+  rkTone *= 1.0 + 0.24 * ( rkNoise( rkP * vec2( 1.4, 3.1 ) + 53.0 ) - 0.5 );
+  rkTone *= 1.0 + 0.16 * ( rkNoise( rkP * 9.0 ) - 0.5 ) * rkSee + 0.16 * ( rkNoise( rkP * 38.0 ) - 0.5 ) * rkFine;
+  diffuseColor.rgb *= rkTone;
+  vec2 rkLean = vec2( rkNoise( rkP * 7.0 + 3.0 ), rkNoise( rkP * 7.0 + 21.0 ) ) - 0.5;
+  normal = normalize( normal + ( viewMatrix * vec4( rkLean.x, 0.0, rkLean.y, 0.0 ) ).xyz * 0.22 * rkSee );
+}
+#endif
 `;

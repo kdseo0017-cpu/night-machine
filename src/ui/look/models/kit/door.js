@@ -1,16 +1,20 @@
 // The door: a thick leaf of rough stone, a little paler than the wall, that hangs in one stout iron pin; across its middle
 // runs a dark iron plate with three rivets, so that one believes it as strong as the wall [director 2026-12-24]. No rail,
 // no frame, no lamp. The way through runs along z (turn it with yaw for the other way).
+// `strong` is the door of a wall of reinforced concrete: the leaf is poured, and two heavy black straps are laid round it
+// from side to side, so that the bar of a locked one lies across them.
 //   state: { x, z, yaw, open: 0..1, lock: 0..1, hurt: 0..3 | 'wreck' }
 // Open: it folds back into the wall beside it. Locked: a heavy black bar lies over it and rests on the wall on both sides.
 import { addFaces, Mesher, mixPaint, paint, shardFaces, tone } from './geo.js';
 import { Rig, RigSet } from './rig.js';
 import { clamp01, smooth } from './common.js';
+import { cast, IRON, iron } from './concrete.js';
 import { hash2, rng, vnoise } from '../core/rng.js';
 import { DOOR_H, WALL_H } from '../view/dims.js';
 
 const TAU = Math.PI * 2, FLAT = { bevel: 0 };
 const STONE = paint('#827d76', 1), COLD = paint('#777470', 1), FRESH = paint('#a39e95', 1), SILL = paint('#5d5b58', 1);
+const CEMENT = paint('#8d8b84', 1);
 const PLATE = paint('#3b3633', 0.85, 0.05), BAR = paint('#171615', 0.8, 0.05);
 /** The leaf: x from side to side, z over its thickness; the pin it turns about, at a corner; the plate across its middle. */
 const LEAF = [-0.485, -0.29, 0.485, 0.25], PIN = [-0.4, -0.2], ACROSS = { z: 0.01, wide: 0.19 };
@@ -25,7 +29,7 @@ const speck = (x, z, seed) => {
  * A slab from (x0, z0) to (x1, z1), rough on top and uneven round its rim. bites = [[x, z, radius, part], ...]: places
  * that break off; what is under them is modelled too, and shows when the part of that name is hidden.
  */
-function slab(m, x0, z0, x1, z1, top, seed, bites) {
+function slab(m, x0, z0, x1, z1, top, seed, bites, skin = speck) {
   const nx = Math.round((x1 - x0) / 0.075), nz = Math.round((z1 - z0) / 0.075), at = [];
   const y = (x, z) => top + 0.045 * (vnoise(x * 3 + seed, z * 3, 7) - 0.5) + 0.02 * (vnoise(x * 8 + seed, z * 8, 8) - 0.5);
   const spread = (i, n) => (i === 1 ? 0.35 / n : i === n - 1 ? 1 - 0.35 / n : i / n);
@@ -45,11 +49,11 @@ function slab(m, x0, z0, x1, z1, top, seed, bites) {
       const key = j * (nx + 1) + i;
       if (!ids.has(key)) {
         const p = at[key], e = 0.03;
-        ids.set(key, m.v(p.x, p.y, p.z, (y(p.x - e, p.z) - y(p.x + e, p.z)) / (2 * e) - p.ex * 0.7, 1, (y(p.x, p.z - e) - y(p.x, p.z + e)) / (2 * e) - p.ez * 0.7, speck(p.x, p.z, seed)));
+        ids.set(key, m.v(p.x, p.y, p.z, (y(p.x - e, p.z) - y(p.x + e, p.z)) / (2 * e) - p.ex * 0.7, 1, (y(p.x, p.z - e) - y(p.x, p.z + e)) / (2 * e) - p.ez * 0.7, skin(p.x, p.z, seed)));
       }
       return ids.get(key);
     };
-    const side = (a, b, nX, nZ) => m.quad([a.x, 0, a.z], [b.x, 0, b.z], [b.x, b.y, b.z], [a.x, a.y, a.z], [nX, 0.2, nZ], tone(speck(a.x, a.z, seed), 0.9));
+    const side = (a, b, nX, nZ) => m.quad([a.x, 0, a.z], [b.x, 0, b.z], [b.x, b.y, b.z], [a.x, a.y, a.z], [nX, 0.2, nZ], tone(skin(a.x, a.z, seed), 0.9));
     for (const { i, j } of list) {
       m.q(V(i, j + 1), V(i + 1, j + 1), V(i + 1, j), V(i, j));
       if (j === nz - 1) side(P(i, nz), P(i + 1, nz), 0, 1);
@@ -99,33 +103,44 @@ function plate(m, x0, x1, T) {
   for (const s of [-1, 1]) m.box(s < 0 ? x0 - 0.006 : x1 + 0.006, T * 0.72, z, 0.025, T * 0.52, wide * 0.94, PLATE, FLAT);
   for (const k of [0.17, 0.5, 0.83]) m.ball(x0 + (x1 - x0) * k, T + 0.034, z, 0.042, 0.024, 0.042, tone(PLATE, 1.35), { seg: 8, rings: 2, half: true });
 }
-function whole() {
+/** One strap across the leaf, over its rim and down on both sides. Straight from the hammer: wider here, thinner there. */
+function strap(m, x, z0, z1, T, seed) {
+  const n = 5, at = [[z0 - 0.02, T * 0.55], [z0 - 0.022, T - 0.01], ...Array.from({ length: n + 1 }, (_, k) => [z0 + 0.03 + ((z1 - z0 - 0.06) * k) / n, T + 0.045]), [z1 + 0.022, T - 0.01], [z1 + 0.02, T * 0.4]];
+  const rows = at.map(([z, y], k) => {
+    const w = 0.082 + 0.024 * hash2(k, seed, 41), off = (hash2(k, seed, 42) - 0.5) * 0.02, nz = k < 2 ? -1 : k > n + 2 ? 1 : 0;
+    return [[-1, -0.05, -1, 0.3], [-0.82, 0, -0.2, 1], [0.82, 0, 0.2, 1], [1, -0.05, 1, 0.3]].map(([s, down, nx, ny]) => m.v(x + off + w * s, y + (nz ? 0 : down), z + down * nz, nx, nz ? 0.3 : ny, nz, tone(iron(x + s * 0.1 + seed, z + seed, nz ? 0.2 : 0.7), nz > 0 ? 0.7 : 1)));
+  });
+  for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k < 3; k++) m.q(rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1], rows[i][k]);
+}
+const poured = (x, z) => cast(x + 7.3, z + 2.1);
+function whole(strong) {
   const m = new Mesher(), T = DOOR_H, [x0, z0, x1, z1] = LEAF;
   sill(m);
   m.part('leaf', PIN[0], 0, PIN[1], () => {
-    slab(m, x0, z0, x1, z1, T, 11, [[0.43, 0.24, 0.2, 'chip'], [-0.06, 0.27, 0.22, 'gap'], [0.27, -0.27, 0.19, 'gap2']]);
-    m.cyl(PIN[0], (T + 0.06) / 2, PIN[1], 0.062, T + 0.06, 9, PLATE, { bevel: 0.018 });
+    slab(m, x0, z0, x1, z1, T, 11, [[0.43, 0.24, 0.2, 'chip'], [-0.06, 0.27, 0.22, 'gap'], [0.27, -0.27, 0.19, 'gap2']], strong ? poured : speck);
+    m.cyl(PIN[0], (T + 0.06) / 2, PIN[1], 0.062, T + 0.06, 9, strong ? tone(IRON, 1.3) : PLATE, { bevel: 0.018 });
   });
-  m.part('plate', x0, T, ACROSS.z, () => plate(m, x0, x1, T), 'leaf');
+  m.part('plate', x0, T, ACROSS.z, () => { if (!strong) return plate(m, x0, x1, T); strap(m, -0.2, z0, z1, T, 2); strap(m, 0.27, z0, z1, T, 9); }, 'leaf');
   crumbs(m, 'bits1', [[0.36, 0.36, 0.05], [0.26, 0.42, 0.035]], 3);
   crumbs(m, 'bits2', [[-0.05, 0.4, 0.07], [0.08, 0.44, 0.05], [-0.2, 0.42, 0.045], [0.3, -0.42, 0.05]], 4);
   m.part('bar', 0, 0, 0, () => forged(m, -REST.half, REST.half, ACROSS.z, REST.y, REST.wide, 0.1, 3, BAR));
   return m;
 }
 /** Broken down: the sill, the leaf in a few large pieces across it, and its plate, bent. */
-function down() {
+function down(strong) {
   const m = new Mesher(), r = rng(65);
   sill(m);
   for (const [x, z, s, up] of [[-0.24, 0.14, 0.27, 0], [0.2, -0.16, 0.29, 0], [0.24, 0.26, 0.19, 0.03], [-0.22, -0.26, 0.2, 0.04], [0.0, 0.02, 0.2, 0.12]])
-    m.at(x, 0.07 + up, z, r() * TAU, () => addFaces(m, shardFaces(r, s, 0.1, s * 0.75, 7), tone(mixPaint(STONE, FRESH, 0.5 * r()), 0.78 + 0.15 * r())), (r() - 0.5) * 0.35, (r() - 0.5) * 0.35);
+    m.at(x, 0.07 + up, z, r() * TAU, () => addFaces(m, shardFaces(r, s, 0.1, s * 0.75, 7), tone(mixPaint(strong ? CEMENT : STONE, FRESH, 0.5 * r()), 0.78 + 0.15 * r())), (r() - 0.5) * 0.35, (r() - 0.5) * 0.35);
   for (let i = 0; i < 16; i++) { const s = 0.025 + 0.04 * r(); m.at((r() - 0.5) * 1.1, 0.03, (r() - 0.5) * 1.1, r() * TAU, () => addFaces(m, shardFaces(r, s, s * 0.6, s * 0.8, 6), tone(STONE, 0.75 + 0.35 * r())), r() * 0.4, r() * 0.4); }
-  m.at(-0.16, 0.2, 0.2, 0.42, () => forged(m, -0.24, 0.24, 0, 0, ACROSS.wide, 0.05, 5, PLATE, 5), 0.1, -0.12);
-  m.at(0.24, 0.23, 0.02, 0.1, () => forged(m, -0.2, 0.22, 0, 0, ACROSS.wide, 0.05, 6, PLATE, 5), -0.1, 0.2);
+  m.at(-0.16, 0.2, 0.2, 0.42, () => forged(m, -0.24, 0.24, 0, 0, ACROSS.wide, 0.05, 5, strong ? IRON : PLATE, 5), 0.1, -0.12);
+  m.at(0.24, 0.23, 0.02, 0.1, () => forged(m, -0.2, 0.22, 0, 0, ACROSS.wide, 0.05, 6, strong ? IRON : PLATE, 5), -0.1, 0.2);
   return m;
 }
 
-export function build({ cap = 16 } = {}) {
-  return new RigSet('door', { whole: new Rig('door', whole(), { cap }), wreck: new Rig('doorWreck', down(), { cap: 2 }) });
+export function build({ cap = 16, strong = false } = {}) {
+  const name = strong ? 'strongDoor' : 'door';
+  return new RigSet(name, { whole: new Rig(name, whole(strong), { cap }), wreck: new Rig(`${name}Wreck`, down(strong), { cap: 2 }) });
 }
 export function pose(o, s) {
   if (s.hurt === 'wreck') return void o.put('wreck', s).done();
@@ -141,3 +156,4 @@ export function pose(o, s) {
   r.done();
 }
 export const states = [{ open: 0 }, { open: 1 }, { lock: 1 }, { hurt: 1 }, { hurt: 2 }, { hurt: 3 }, { hurt: 'wreck' }];
+export const strong = { build: (options) => build({ ...options, strong: true }), pose, states };

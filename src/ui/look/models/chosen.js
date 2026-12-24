@@ -2,6 +2,8 @@
 // line names here; another drawing is a file beside these (kit/<thing>-2.js with the same exports), and it is switched in
 // by its name in the line. What else a new one may need is in README.md, "Installing a chosen shape".
 export * as wall from './kit/wall.js'; // chosen [director 2026-12-24]: granite whose front one sees
+export * as concrete from './kit/concrete.js'; // chosen [director 2026-12-24]: poured concrete with black iron laid over its edges
+export { strong as strongDoor } from './kit/door.js';
 export * as door from './kit/door.js'; // chosen [director 2026-12-24]: a stone leaf on an iron pin, with an iron plate across its middle
 export * as mushroom from './kit/mushroom.js'; // chosen [director 2026-12-24]: three steps
 export * as fuelTank from './kit/tank.js'; // chosen [director 2026-12-24]: a lying cylinder with a window along its back

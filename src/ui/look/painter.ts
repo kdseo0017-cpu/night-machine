@@ -237,6 +237,7 @@ export class LookPainter implements Painter {
     this.gaze.update(dt, show.gloom > 0.9, this.pace(board, session.speed, dt), this.hull.box, this.calm);
 
     this.world.draw(session, board, show, view, lift, { eyes: tier.eyes, combat, home: this.home, cooled, calm: this.calm, dying: this.fx.dying, lamps: this.lamps });
+    for (const at of this.world.walls.settled) this.fx.settled(at);
     base.current(show.scene, (tile) => {
       const v = show.mountView(tile);
       return { much: v.slack > 0 ? -v.slack : v.busy, awake: v.awake };

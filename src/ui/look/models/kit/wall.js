@@ -38,10 +38,21 @@ function colour(x, z) {
 const uneven = (x, z) => 0.055 * vnoise(x * 2.3, z * 2.3, 85) + 0.025 * vnoise(x * 6.3, z * 6.3, 86) - 0.02;
 
 /** Where a struck tile has broken: at a side that stands open, if it has one. */
-function hitOf(x, y, hurt, at) {
+export function hitOf(x, y, hurt, at) {
   const open = SIDES.filter(([dx, dy]) => at(x + dx, y + dy) === null);
   const [dx, dy] = open.length > 0 ? open[Math.floor(hash2(x, y, 41) * open.length)] : [0, 0], u = (hash2(x, y, 42) - 0.5) * 0.4, [r, deep, cracks] = BROKEN[hurt];
   return { x: x + 0.5 + dx * 0.4 + dy * u, z: y + 0.5 + dy * 0.4 + dx * u, dx, dy, r, deep, cracks, hurt, seed: Math.floor(hash2(x, y, 43) * 1e6) };
+}
+
+/** How far the rock is gone here, 0 to 1 of its height. It breaks in steps, not in a bowl. */
+export function gone(hits, x, z) {
+  let most = 0;
+  for (const h of hits) {
+    if (Math.abs(x - h.x) > 1 || Math.abs(z - h.z) > 1) continue;
+    const d = Math.hypot(x - h.x, z - h.z) / (h.r * (0.72 + 0.56 * vnoise(x * 4, z * 4, 44)));
+    if (d < 1) most = Math.max(most, h.deep * Math.min(1, (1 - d) * 2.6) * (0.72 + 0.4 * vnoise(x * 7, z * 7, 45)));
+  }
+  return most;
 }
 
 export function layTile(X, Y, { at, hurt, seat }) {
@@ -51,18 +62,8 @@ export function layTile(X, Y, { at, hurt, seat }) {
 
   const hits = [];
   for (let y = Y - REACH; y <= Y + REACH; y++) for (let x = X - REACH; x <= X + REACH; x++) if (solid(x, y) && hurt(x, y)) hits.push(hitOf(x, y, hurt(x, y), at));
-  /** How far the rock is gone here, 0 to 1 of its height. It breaks in steps, not in a bowl. */
-  const gone = (x, z) => {
-    let most = 0;
-    for (const h of hits) {
-      if (Math.abs(x - h.x) > 1 || Math.abs(z - h.z) > 1) continue;
-      const d = Math.hypot(x - h.x, z - h.z) / (h.r * (0.72 + 0.56 * vnoise(x * 4, z * 4, 44)));
-      if (d < 1) most = Math.max(most, h.deep * Math.min(1, (1 - d) * 2.6) * (0.72 + 0.4 * vnoise(x * 7, z * 7, 45)));
-    }
-    return most;
-  };
   const near = hits.some((h) => Math.hypot(h.x - X - 0.5, h.z - Y - 0.5) < h.r + 0.75);
-  const lost = (x, z) => (near ? gone(x, z) : 0);
+  const lost = (x, z) => (near ? gone(hits, x, z) : 0);
   const pale = seat(X, Y) ? (x, z) => Math.min(1, Math.max(0, (0.475 + 0.03 * vnoise(x * 5, z * 5, 96) - Math.hypot(x - X - 0.5, z - Y - 0.5)) / 0.05)) : () => 0;
 
   // ---- the top
@@ -139,11 +140,11 @@ export function layTile(X, Y, { at, hurt, seat }) {
       let a = h.dx || h.dy ? into + (i - (h.cracks - 1) / 2) * 1.15 + (r() - 0.5) * 0.4 : r() * TAU, x = h.x + Math.cos(a) * h.r * 0.75, z = h.z + Math.sin(a) * h.r * 0.75;
       const way = [[x, z]];
       for (let k = 0; k < 3; k++) { a += (r() - 0.5) * 1.1; x += Math.cos(a) * 0.12; z += Math.sin(a) * 0.12; way.push([x, z]); }
-      crackAlong(m, way.filter(([p, q]) => solid(Math.floor(p), Math.floor(q))), 0.05, (p, q) => WALL_H - 0.028 + uneven(p, q) - gone(p, q) * WALL_H);
+      crackAlong(m, way.filter(([p, q]) => solid(Math.floor(p), Math.floor(q))), 0.05, (p, q) => WALL_H - 0.028 + uneven(p, q) - gone(hits, p, q) * WALL_H);
     }
     for (let i = 0; i < 4 + 2 * h.hurt; i++) {
       const a = r() * TAU, d = Math.sqrt(r()) * h.r * 1.15, x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d, on = at(Math.floor(x), Math.floor(z)), s = 0.03 + r() * 0.045, seed = Math.floor(r() * 1e6);
-      if (on !== 'door') lump(m, x, on === 'wall' ? WALL_H - 0.05 - gone(x, z) * WALL_H : 0, z, s, seed);
+      if (on !== 'door') lump(m, x, on === 'wall' ? WALL_H - 0.05 - gone(hits, x, z) * WALL_H : 0, z, s, seed);
     }
   }
   return m;
@@ -159,9 +160,9 @@ function crackAlong(m, way, wide, y) {
 }
 /** Angular pieces, one tile large, cut once: to cut them for every chip that falls would be most of the work. */
 const PIECES = Array.from({ length: 12 }, (_, i) => shardFaces(rng(300 + i), 1, 1, 0.8, 6));
-/** What broke off: such a piece of the same rock, turned about its upright and tilted a little. */
-function lump(m, x, y, z, s, seed, flat = 0.6) {
-  const r = rng(seed), P = tone(mixPaint(colour(x, z), FRESH, 0.25 + r() * 0.6), 0.92 + 0.2 * r()), a = r() * TAU, [c, d] = [Math.cos(a), Math.sin(a)], [u, v] = [(r() - 0.5) * 0.6, (r() - 0.5) * 0.6];
+/** What broke off: such a piece of the same rock (or of `of`), turned about its upright and tilted a little. */
+export function lump(m, x, y, z, s, seed, flat = 0.6, of = null) {
+  const r = rng(seed), k = 0.25 + r() * 0.6, P = tone(of ?? mixPaint(colour(x, z), FRESH, k), 0.92 + 0.2 * r()), a = r() * TAU, [c, d] = [Math.cos(a), Math.sin(a)], [u, v] = [(r() - 0.5) * 0.6, (r() - 0.5) * 0.6];
   const at = (p) => { const X = (c * p[0] + d * p[2]) * s, Z = (c * p[2] - d * p[0]) * s; return [x + X, y + s * flat * (0.5 + p[1]) + u * X + v * Z, z + Z]; };
   for (const face of PIECES[Math.floor(r() * PIECES.length)]) {
     // What looks down is not seen.

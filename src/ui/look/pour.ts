@@ -1,0 +1,81 @@
+/**
+ * The moment in which a tile of granite becomes concrete, at the end of the work on it: bars come up out of the stone, dark
+ * wet concrete rises between them, the iron drops on its edges with one heavy blow, and the concrete dries to its pale
+ * grey. With the blow the wall itself is laid anew under it (walls.ts), so that the joint to its neighbours is gone then.
+ * No flash and no glow. Nothing here is a rule: the tile is concrete for the rules from the first moment on.
+ */
+import * as THREE from 'three';
+import { concrete, type Shape } from './models';
+
+/** Seconds: when each part begins and ends. `blow` = the iron is down, and the wall is laid. */
+export const POUR = { bars: [0, 0.55], wet: [0.45, 1.05], iron: [0.98, 1.2], blow: 1.2, dry: [1.25, 1.9], end: 1.9 } as const;
+/** More of them at once would only be noise: the others change without it. */
+export const POURS = 4;
+/** How hard the blow is; a monster's is 1. */
+const POWER = 1.5;
+
+const share = ([from, to]: readonly [number, number], t: number): number => Math.min(1, Math.max(0, (t - from) / (to - from)));
+/** 1 = soaked, 0 = dry: how much darker the new concrete is. */
+export const dampAt = (t: number): number => 1 - share(POUR.dry, t) ** 0.8;
+
+const geometryOf = (s: Shape): THREE.BufferGeometry => {
+  const g = new THREE.BufferGeometry();
+  for (const [name, size, from] of [['position', 3, 'p'], ['normal', 3, 'n'], ['color', 3, 'c'], ['aMat', 4, 'mt']] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(s[from], size));
+  g.setIndex(s.idx);
+  return g;
+};
+
+export class Pour {
+  age = 0;
+  /** Set once the wall has been laid as concrete. */
+  laid = false;
+  private readonly root = new THREE.Group();
+  private readonly bars: THREE.Mesh;
+  private readonly wet: THREE.Mesh;
+  private readonly iron: THREE.Mesh;
+
+  constructor(readonly x: number, readonly y: number, look: Parameters<typeof concrete.pour>[2], material: THREE.Material, scene: THREE.Object3D) {
+    const shapes = concrete.pour(x, y, look);
+    [this.bars, this.wet, this.iron] = [shapes.bars, shapes.wet, shapes.iron].map((s) => {
+      const mesh = new THREE.Mesh(geometryOf(s), material);
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.root.add(mesh);
+      return mesh;
+    }) as [THREE.Mesh, THREE.Mesh, THREE.Mesh];
+    scene.add(this.root);
+    this.pose();
+  }
+
+  /** What the blow does to the tile: as if something struck it that long ago. */
+  get blow(): { age: number; dx: number; dy: number; power: number } | null {
+    const age = this.age - POUR.blow;
+    return age >= 0 && age < 0.3 ? { age, dx: 0.25, dy: 1, power: POWER } : null;
+  }
+
+  update(dt: number): void {
+    this.age += dt;
+    this.pose();
+  }
+
+  private pose(): void {
+    const { age, bars, wet, iron } = this;
+    this.root.visible = !this.laid;
+    // They come quickly and slow down against the stone; the concrete swells up; the iron falls.
+    bars.position.y = -0.85 * (1 - share(POUR.bars, age)) ** 3;
+    const full = share(POUR.wet, age);
+    wet.visible = full > 0;
+    // In the end it has drowned the bars.
+    wet.position.y = -0.14 + 0.37 * full;
+    const down = share(POUR.iron, age);
+    iron.visible = down > 0;
+    const k = 1 + 0.22 * (1 - down * down);
+    iron.scale.set(k, 1, k);
+    iron.position.set((this.x + 0.5) * (1 - k), 0.6 * (1 - down * down), (this.y + 0.5) * (1 - k));
+  }
+
+  dispose(): void {
+    this.root.removeFromParent();
+    for (const m of [this.bars, this.wet, this.iron]) m.geometry.dispose();
+  }
+}

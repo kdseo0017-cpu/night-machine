@@ -3,7 +3,7 @@
  * knows how a thing is built. Its flat likeness for the plain painter is in ../../looks.ts.
  */
 import {
-  bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, rig, rock, smelter, stackKit, stove, turret, wall, workbench,
+  strongDoor, bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, rig, rock, smelter, stackKit, stove, turret, wall, workbench,
 } from './things';
 import { stack } from '../models';
 import type { KitModule, KitThing } from './types';
@@ -32,6 +32,8 @@ export const stackOf = (item: string): KitThing | null => STACKS[item] ?? null;
 /** Everyone aboard, and the stone some of them toss. */
 export const CREW: KitThing = otter;
 export const PEBBLE: KitThing = pebble;
+
+export const STRONG_DOOR: KitThing = strongDoor;
 
 /** An id without a line of its own still shows as something. */
 export const kitOf = (def: string): KitModule => KIT[def] ?? materialRack;
