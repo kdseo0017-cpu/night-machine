@@ -184,7 +184,7 @@ describe('the stove', () => {
     const device = B.objects.stove!.device!;
     const outside = pieceTicks(board(t), device, 'fineMeal');
     const { kitchen } = D.rooms;
-    const start: Partial<StartDef> = { hour: 8, goods: { mushroom: 10, preservedMeal: 15 }, objects: [...CORNERS.objects.filter((o) => o.def !== 'materialRack' && o.def !== 'collector' && !(o.def === 'bed' && o.x === 4)), { def: 'stove', x: 6, y: 1, turned: true }, { def: 'materialRack', x: 5, y: 6, turned: false }, { def: 'materialRack', x: 6, y: 6, turned: false }] };
+    const start: Partial<StartDef> = { hour: 8, goods: { mushroom: 10, preservedMeal: 15 }, objects: [...CORNERS.objects.filter((o) => o.def !== 'materialRack' && !(o.def === 'bed' && o.x === 4)), { def: 'stove', x: 6, y: 1, turned: true }, { def: 'materialRack', x: 5, y: 6, turned: false }, { def: 'materialRack', x: 6, y: 6, turned: false }] };
     const k = bench(1, withStart(start));
     for (const [def, x, y] of [['wall', 5, 1], ['wall', 5, 2], ['door', 7, 3], ['wall', 6, 3]] as const) putBuilding(k, def, x, y);
     k.step();

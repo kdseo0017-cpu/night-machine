@@ -8,9 +8,9 @@ import { deviceStatus, homePower } from './devices';
 import { landAt } from './derive';
 import { amountOf, rackGroup } from './goods';
 import { homeSpot, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
-import { footOf, onField, outward } from './rig';
+import { onField, outward } from './rig';
 import { eachFieldTile, eachStanding, fieldOfStretch, standingAt } from './terrain';
-import { BARE, bench, eventsOf, give, have, objectOf, setAll, setHour, stageRaid, type Bench, HOUSE } from './testHelpers';
+import { BARE, bench, eventsOf, give, have, objectOf, putObject, setAll, setHour, stageRaid, type Bench, HOUSE } from './testHelpers';
 import type { BattleState, Otter } from './types';
 import { FAR, reachOf } from './ways';
 
@@ -357,7 +357,8 @@ describe('who is outside when it matters', () => {
 
 describe('the rig', () => {
   const { perHour, fieldPace, draw } = B.objects.rig!.device!;
-  const { hullFoot } = B.objects.rig!;
+  const { outVolume: buffer } = B.objects.rig!.device!;
+  const TANKLESS = HOUSE.objects.filter((o) => B.objects[o.def]!.tankVolume === 0);
   const pumped = (t: Bench, hours: number): number => {
     const from = t.b.made.shale ?? 0;
     t.run(hours * HOUR);
@@ -365,8 +366,8 @@ describe('the rig', () => {
   };
 
   it('hangs on the hull from the start, pumps while the machine stands and draws its power', () => {
-    expect([perHour, fieldPace, draw, hullFoot]).toEqual([2, 3, 150, 75]);
-    const t = bench(1, { ...LIGHT, start: morning(), ...BARE });
+    expect([perHour, fieldPace, draw, buffer]).toEqual([2, 3, 150, 75]);
+    const t = bench(1, { ...LIGHT, start: morning({ objects: TANKLESS, fuel: B.fuel.capacity }), ...BARE });
     const rig = objectOf(t, 'rig');
     expect(outward(board(t), rig.tile)).toEqual([1, 0]);
     expect(onField(board(t))).toBe(false);
@@ -374,9 +375,11 @@ describe('the rig', () => {
     expect(homePower(board(t))).toMatchObject({ demand: draw, share: 1 });
     t.step({ type: 'travel.set', moving: true });
     expect(deviceStatus(board(t), rig)).toBe('notAnchored');
-    // What was in its tray lies on the deck now.
-    t.run(2);
-    expect(rig.holds).toEqual({});
+    // What it has pumped stays in its own store.
+    const kept = rig.holds.shale;
+    expect(kept).toBeGreaterThan(0);
+    t.until(() => t.b.travel.phase === 'moving', t.seconds(10));
+    expect(rig.holds.shale).toBe(kept);
   });
 
   it('is three times as fast with any part of the hull over a field', () => {
@@ -388,30 +391,16 @@ describe('the rig', () => {
     expect(Math.abs(pumped(t, 2) - 2 * perHour * fieldPace)).toBeLessThanOrEqual(1);
   });
 
-  it('stops when so much lies at its foot, and goes on when it is carried away', () => {
-    const t = bench(1, { ...LIGHT, start: morning(), ...BARE });
-    for (const o of t.b.otters) for (const c of Object.keys(o.marks) as (keyof Otter['marks'])[]) o.marks[c] = 'never';
+  it('without a tank it stops when its own store is full, and goes on when a tank stands', () => {
+    const t = bench(1, { ...LIGHT, start: morning({ objects: TANKLESS, fuel: B.fuel.capacity }), ...BARE });
     const rig = objectOf(t, 'rig');
-    expect(pumped(t, Math.ceil(hullFoot / perHour) + 1)).toBe(hullFoot);
-    expect(deviceStatus(board(t), rig)).toBe('noRoom');
-    const foot = footOf(board(t), rig);
-    expect(foot).toContain(rig.tile - 1);
-    for (const o of t.b.otters) o.marks.hauling = 'normal';
-    t.until(() => deviceStatus(board(t), rig) === 'working', 24 * HOUR);
-  });
-
-  it('does not squeeze its shale in crumbs between other goods: it takes floor with nothing else on it', () => {
-    const t = bench(1, { ...LIGHT, start: morning(), ...BARE });
-    for (const o of t.b.otters) for (const c of Object.keys(o.marks) as (keyof Otter['marks'])[]) o.marks[c] = 'never';
-    const rig = objectOf(t, 'rig');
-    const per = B.items.stone!.volume;
-    const foot = footOf(board(t), rig);
-    // Next to it lies stone that leaves room for a few pieces only.
-    for (const tile of foot) give(t, { tile }, 'stone', Math.floor((B.goods.floorVolume - 3) / per));
-    const shale = (tile: number): number => t.b.stock[String(tile)]?.shale ?? 0;
-    const lying = (): number => Object.values(t.b.stock).reduce((n, x) => n + (x.shale ?? 0), 0);
-    t.until(() => lying() > 0, (B.goods.lotVolume / perHour + 1) * HOUR);
-    expect([foot.map(shale), lying()]).toEqual([foot.map(() => 0), B.goods.lotVolume]);
+    t.b.made.shale = (t.b.made.shale ?? 0) + buffer - perHour;
+    rig.holds = { shale: buffer - perHour };
+    t.run(2 * HOUR);
+    expect([rig.holds.shale, deviceStatus(board(t), rig)]).toEqual([buffer, 'noRoom']);
+    putObject(t, 'fuelTank', 1, 5);
+    t.run(2);
+    expect([rig.holds, deviceStatus(board(t), rig)]).toEqual([{}, 'working']);
   });
 
   it('is slowed down with the other machines when power is short', () => {
@@ -429,7 +418,6 @@ describe('the rig', () => {
       t.until(() => t.b.joined.length === 1, 2 * HOUR);
       expect(rig.tile !== from).toBe(moves);
       expect(outward(board(t), rig.tile)).toEqual([1, 0]);
-      expect(footOf(board(t), rig).length).toBeGreaterThan(0);
       expect(have(t, 'ore')).toBe(3);
       t.run(HOUR);
     }

@@ -290,7 +290,7 @@ const settle = async () => {
     ['gearRack', 1, 7],
     ...[1, 2, 3].map((x) => ['bed', x, 1]),
     ...[[6, 1], [7, 1], [7, 2]].map((p) => ['materialRack', ...p]),
-    ['collector', 6, 4],
+    ['fuelTank', 6, 4, true],
     ['stove', 5, 2, true],
     ['freezerRack', 4, 2],
     ['turret', 8, 0],
@@ -438,16 +438,15 @@ await shot('43-small-base');
 await wordsWhole('a small base');
 let rack = await openRack();
 await wordsWhole('rack panel');
-await press('#info [data-send*="shale"]');
+expect((await page.locator('#info [data-send*="shale"]').count()) === 0, 'a rack offers no place for shale');
+await press('#info [data-send*="\\"ore\\""]');
 const { objects: racks } = await battle();
-expect(racks.filter((o) => o.def === 'materialRack').every((o) => !o.accepts.includes('shale')), 'touching racks change what they take together');
-await press('#info [data-send*="shale"]');
-const collector = await find('collector');
-await clickTile(collector.x, collector.y);
-await wordsWhole('collector panel');
-expect((await text('#info')).includes('달려야 일합니다'), 'the collector says why it stands still');
-await press('#info [data-send*="200"]');
-expect((await find('collector')).limit === 200, 'the stock limit for stone changes');
+expect(racks.filter((o) => o.def === 'materialRack').every((o) => !o.accepts.includes('ore')), 'touching racks change what they take together');
+await press('#info [data-send*="\\"ore\\""]');
+const tank = await find('fuelTank');
+await clickTile(tank.x, tank.y);
+await wordsWhole('fuel tank panel');
+expect((await text('#info')).includes('240'), 'the tank says how much it holds');
 await clear('with a panel open');
 await page.keyboard.press('Escape');
 

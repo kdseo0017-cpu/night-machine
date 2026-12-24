@@ -1,6 +1,6 @@
 /**
- * Devices and the power they share: the rig, smelters, stoves, the collector, freezer racks and the engine; and the fuel
- * the engine burns. They run on the colony clock, so nothing is made or burnt while a fight has it stopped
+ * Devices and the power they share: the rig, smelters, stoves, freezer racks and the engine; and the fuel the engine
+ * burns, with the tanks it is kept in. They run on the colony clock, so nothing is made or burnt while a fight has it stopped
  * (docs/design/power-research-craft-skills.md, 1 to 5).
  */
 import type { BattleConfig, DeviceDef } from '../../config';
@@ -9,16 +9,16 @@ import { at, nobodyMay, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, hourTicks, skyAt } from './calendar';
 import { addedModules, footprint, objectDef, roomAt } from './derive';
 import { wanted } from './food';
-import { amountOf, atHand, available, change, fits, hauls, lay, objectAt, objectBusy, putDown, room, total } from './goods';
+import { amountOf, atHand, available, change, fits, hauls, lay, objectAt, objectBusy, putDown, room, total, volumeOf } from './goods';
 import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
-import { footOf, onField } from './rig';
+import { onField } from './rig';
 import type { DeckObject, Otter } from './types';
 import { canGoOut, onTheRoad, sidesOf } from './ways';
 
 /** Why a device works or stands still. */
-export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'notMoving' | 'beingMoved' | 'noInput' | 'noRoom' | 'enough' | 'noOtter' | 'nobody' | 'noPower';
+export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'beingMoved' | 'noInput' | 'noRoom' | 'enough' | 'noOtter' | 'nobody' | 'noPower';
 
 /**
  * Volume of a kind that a device has made and nobody has fetched. Each kind has the tray to itself.
@@ -77,25 +77,14 @@ export function readiness(g: Board, o: DeckObject): DeviceStatus {
   if (g.b.leverDown) return 'leverDown';
   if (!o.on) return 'off';
   if (device.runs === 'anchored' && g.b.travel.phase !== 'anchored') return 'notAnchored';
-  if (device.runs === 'moving' && g.b.travel.phase !== 'moving') return 'notMoving';
   if (objectBusy(g, o)) return 'beingMoved';
-  if (o.limit >= 0 && total(g.b, o.makes) >= o.limit) return 'enough';
   const next = nextPiece(g, o);
   if (next.why === 'enough') return 'enough';
   if (device.outVolume > 0 && device.outVolume - trayVolume(g.cfg, device, o) < (g.cfg.items[o.makes]?.volume ?? 0)) return 'noRoom';
-  if (footLeft(g, o) < (g.cfg.items[o.makes]?.volume ?? 0)) return 'noRoom';
   // A dish is laid down at once, so there has to be a place for it somewhere.
   if (device.recipes && next.item && !fits(g, next.item, 1)) return 'noRoom';
   const input = inputOf(device, next.item);
   return next.why === 'noInput' || (input && amountOf(o.holds, input.item) < input.per) ? 'noInput' : 'working';
-}
-
-/** What hangs on the hull stops once so much lies at its foot: the volume still free there, what is in its tray counted. */
-function footLeft(g: Board, o: DeckObject): number {
-  const { hullFoot, device } = objectDef(g.cfg, o);
-  if (hullFoot === 0 || !device) return Number.POSITIVE_INFINITY;
-  const volume = g.cfg.items[o.makes]?.volume ?? 0;
-  return hullFoot - trayVolume(g.cfg, device, o) - footOf(g, o).reduce((sum, t) => sum + amountOf(g.b.stock[String(t)], o.makes) * volume, 0);
 }
 
 /** Can somebody sit down at it now? What it lacks he brings himself. */
@@ -105,18 +94,13 @@ export function placeOffered(g: Board, o: DeckObject): boolean {
   return homePower(g, o).powered.has(o.id);
 }
 
-/** May this kind of what a device has made be fetched? In lots while it runs, all of it once it stands still or its otter has left. */
+/** May this kind of what a device has made, or a tank holds, be fetched? In lots; all of it once the device stands still or its otter has left. */
 export function lotReady(g: Board, o: DeckObject, item: string): boolean {
-  const { device } = objectDef(g.cfg, o);
-  if (!device) return true;
+  const { device, tankVolume } = objectDef(g.cfg, o);
+  if (!device && tankVolume === 0) return true;
   // What somebody is on the way for does not count: else the next one picks up what is made meanwhile, piece by piece.
-  const free = inTray(g, o, item) * (g.cfg.items[item]?.volume ?? 0);
-  return item !== o.makes || free >= g.cfg.goods.lotVolume || !runsOn(g, o);
-}
-
-/** Pieces in the tray that nobody has been promised. */
-function inTray(g: Board, o: DeckObject, item: string): number {
-  return objectDef(g.cfg, o).hullFoot > 0 ? amountOf(o.holds, item) : available(g, { at: 'object', id: o.id }, item);
+  const free = available(g, { at: 'object', id: o.id }, item) * (g.cfg.items[item]?.volume ?? 0);
+  return (device && item !== o.makes) || free >= g.cfg.goods.lotVolume || (device !== null && !runsOn(g, o));
 }
 
 /** Is a device at work, or its otter only away for a moment? */
@@ -130,7 +114,7 @@ function besideOf(g: Board, o: DeckObject): TileIndex[] {
 }
 
 /** What stands before everything else that could be said of a device. */
-const FIRST: ReadonlySet<DeviceStatus> = new Set(['leverDown', 'off', 'notAnchored', 'notMoving', 'beingMoved']);
+const FIRST: ReadonlySet<DeviceStatus> = new Set(['leverDown', 'off', 'notAnchored', 'beingMoved']);
 
 /**
  * The one thing a device says about itself, the first that fits (docs/design/raids-screen.md, 1.9.7): nothing to make it
@@ -232,13 +216,13 @@ export function homeLine(g: Board): { share: number; draw: number; warm: boolean
  */
 function putOut(g: Battle, o: DeckObject, device: DeviceDef): void {
   if (device.outVolume === 0 || !device.makes.some((item) => amountOf(o.holds, item) > 0)) return;
-  const sides = objectDef(g.cfg, o).hullFoot > 0 ? footOf(g, o) : besideOf(g, o);
+  const sides = besideOf(g, o);
   // One that has let go in the last tick may take the same place again without leaving it (docs/design/work-goods-building.md, 2.8).
   if (device.crewed && !crewOf(g, o) && g.b.otters.some((x) => x.lookAt === g.tick - 1 && x.device < 0 && !x.down && x.cost === 0 && sides.includes(at(g, x)))) return;
   let floor: TileIndex[] | null = null;
   for (const item of device.makes) {
     // What somebody is on the way to fetch out of the tray stays there.
-    let left = inTray(g, o, item);
+    let left = available(g, { at: 'object', id: o.id }, item);
     if (left < 1 || !lotReady(g, o, item)) continue;
     const volume = g.cfg.items[item]?.volume ?? 1;
     const lot = Math.floor(g.cfg.goods.lotVolume / volume);
@@ -259,6 +243,19 @@ function putOut(g: Battle, o: DeckObject, device: DeviceDef): void {
   }
 }
 
+/** What the rig holds itself goes on into the tanks, wherever they stand: without pipes, power or otters [director 2026-12-24]. */
+function passOn(g: Battle, o: DeckObject, device: DeviceDef): void {
+  for (const item of device.makes) {
+    for (const tank of tanksOf(g)) {
+      // What somebody is on the way to fetch stays there.
+      const amount = Math.min(available(g, { at: 'object', id: o.id }, item), room(g, { at: 'object', id: tank.id }, item));
+      if (amount < 1) continue;
+      change(o.holds, item, -amount);
+      change(tank.holds, item, amount);
+    }
+  }
+}
+
 /** One tick of every device that runs. */
 export function runDevices(g: Battle): void {
   const { b, cfg } = g;
@@ -266,7 +263,8 @@ export function runDevices(g: Battle): void {
   for (const o of b.objects) {
     const { device } = objectDef(cfg, o);
     if (!device) continue;
-    putOut(g, o, device);
+    if (objectDef(cfg, o).onHull) passOn(g, o, device);
+    else putOut(g, o, device);
     const worker = device.crewed ? b.otters.find((x) => x.device === o.id && atWork(g, x)) : undefined;
     if ((device.crewed && !worker) || readiness(g, o) !== 'working') continue;
     if (device.draw > 0) {
@@ -302,6 +300,7 @@ function finishPiece(g: Battle, o: DeckObject, device: DeviceDef, worker: Otter 
     change(b.used, input.item, input.per);
   }
   change(b.made, o.makes, 1);
+  // What the rig pumps comes out of the ground.
   if (device.runs === 'anchored') change(b.dug, o.makes, 1);
   g.ctx.emit({ type: 'device.made', object: o.id, item: o.makes });
   if (device.recipes && worker) {
@@ -328,6 +327,16 @@ export function pieceTicks(g: Board, device: DeviceDef, makes: string): number {
 // ------------------------------------------------------------------------------------------------
 // Fuel
 // ------------------------------------------------------------------------------------------------
+
+/** The fuel tanks, in the order in which they fill: one after the other. */
+export function tanksOf(g: Board): DeckObject[] {
+  return g.b.objects.filter((o) => objectDef(g.cfg, o).tankVolume > 0);
+}
+
+/** How full a tank is, 0-1. */
+export function tankLevel(g: Board, o: DeckObject): number {
+  return volumeOf(g.cfg, o.holds) / objectDef(g.cfg, o).tankVolume;
+}
 
 export function heartOf(g: Board): DeckObject | undefined {
   return g.b.objects.find((o) => objectDef(g.cfg, o).fuelStore);
@@ -365,8 +374,8 @@ export function beyond(g: Board, item: string): { amount: number; tile: TileInde
   for (const o of g.b.objects) {
     const def = objectDef(g.cfg, o);
     const n = amountOf(o.holds, item);
-    // What hangs on the hull takes no tile, and brings its goods out behind its wall.
-    if (n > 0 && !def.fuelStore) add(n, def.hullFoot > 0 ? [o.tile] : footprint(def, o.tile, o.turned, g.d.width));
+    // What hangs on the hull takes no tile, and is reached behind its wall.
+    if (n > 0 && !def.fuelStore) add(n, def.onHull ? [o.tile] : footprint(def, o.tile, o.turned, g.d.width));
   }
   return { amount, tile };
 }
@@ -386,7 +395,7 @@ function inStore(g: Board): number {
 export function readFuel(g: Board): FuelReading {
   const { fuel } = g.cfg;
   const held = amountOf(heartOf(g)?.holds, fuel.item);
-  // What lies at the foot of the rig counts too, and what is in its tray, which comes out when it stops.
+  // Tanks, what the rig holds itself, and stacks on the floor.
   return { store: inStore(g), elsewhere: (total(g.b, fuel.item) - held - beyond(g, fuel.item).amount) / fuelRate(g) };
 }
 

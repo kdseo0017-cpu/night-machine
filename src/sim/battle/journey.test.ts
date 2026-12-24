@@ -482,12 +482,12 @@ describe('the dark era', () => {
   describe('fuel for the way to the light', () => {
     const DRIVE = B.era.darkDays * 24;
     const fold = B.travel.foldSeconds / B.time.hourSeconds;
-    /** A machine with so many hours of fuel, the store full and the rest in racks, and nobody digging more. */
+    /** A machine with so many hours of fuel, the store full and the rest in tanks, and nobody digging more. */
     const withFuel = (hours: number, hour: number, digs = false): Bench => {
       const pieces = Math.round(hours * B.fuel.perHour);
       const store = Math.min(B.fuel.capacity, pieces);
       const objects = CORNERS.objects.filter((o) => digs || o.def !== 'mill');
-      const extra = [[1, 5], [2, 5], [2, 6], [3, 6]].map(([x, y]) => ({ def: 'materialRack', x: x!, y: y!, turned: false }));
+      const extra = [[1, 5]].map(([x, y]) => ({ def: 'fuelTank', x: x!, y: y!, turned: false }));
       const t = at(hour, { start: { ...CORNERS, objects: [...objects, ...extra], fuel: store, goods: { shale: pieces - store } } });
       return t;
     };
@@ -597,6 +597,7 @@ describe('the dark era', () => {
     heart.holds.shale = 200;
     t.b.used.shale = t.b.made.shale! - 200;
     t.b.stock = {};
+    for (const o of t.b.objects) if (o !== heart) o.holds = {};
     t.b.used.stone = t.b.made.stone!;
     t.b.used.steel = t.b.made.steel!;
     for (const o of t.b.otters) Object.assign(o, { carry: null, haul: null });

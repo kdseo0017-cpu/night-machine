@@ -642,9 +642,9 @@ describe('work between raids', () => {
     expect(map.mount[String(t.at(0, 0))]).toBeUndefined();
     expect(map.mount[String(t.at(4, 0))]?.def).toBe('turret');
     const bed = t.b.objects.find((o) => o.def === 'bed')!;
-    t.step({ type: 'object.move', object: bed.id, tile: t.at(6, 6), turned: true });
+    t.step({ type: 'object.move', object: bed.id, tile: t.at(5, 6), turned: true });
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
-    expect([bed.tile, bed.turned]).toEqual([t.at(6, 6), true]);
+    expect([bed.tile, bed.turned]).toEqual([t.at(5, 6), true]);
     expect(t.b.used).toEqual({});
   });
 
@@ -804,10 +804,10 @@ describe('nobody waits for good', () => {
   it('an order to a tile that gets built on is dropped, and the otter works again', () => {
     const t = bench();
     supplies(t);
-    t.step({ type: 'build.place', def: 'wall', tile: t.at(7, 6), turned: false });
+    t.step({ type: 'build.place', def: 'wall', tile: t.at(7, 5), turned: false });
     t.until(() => t.b.jobs[0]!.done >= t.b.jobs[0]!.needed - 12, t.seconds(60));
     const far = t.b.otters.find((o) => o.id !== t.b.jobs[0]!.otter && o.x - t.b.deck.x < 7)!;
-    t.step({ type: 'otter.arm', otter: far.id, on: true }, { type: 'otter.move', otter: far.id, tile: t.at(7, 6) });
+    t.step({ type: 'otter.arm', otter: far.id, on: true }, { type: 'otter.move', otter: far.id, tile: t.at(7, 5) });
     t.until(() => t.b.jobs.length === 0 && far.order < 0, t.seconds(20));
     t.step({ type: 'otter.arm', otter: far.id, on: false });
     t.until(() => far.outfit === 'work', t.seconds(20));

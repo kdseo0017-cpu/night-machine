@@ -146,7 +146,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
 
   // The rig hangs on the hull with nothing but the ground before it.
   for (const o of b.objects) {
-    if (objectDef(cfg, o).hullFoot === 0) continue;
+    if (objectDef(cfg, o).onHull === false) continue;
     const free = [1, -1, width, -width].filter((by) => !onDeck(b, width, o.tile + by)).length;
     if (!isEdgeTile(b, width, o.tile) || free !== 1) out.push(`object ${o.id} hangs at ${o.tile}, which is no outer wall`);
   }
@@ -249,10 +249,13 @@ function checkGoods(world: World, config: GameConfig): string[] {
     const recipes = Object.values(def?.device?.recipes ?? {});
     for (const item of Object.keys(cfg.items)) {
       const n = (o.holds[item] ?? 0) + coming('object', o.id, item);
-      const most = def?.fuelStore && item === cfg.fuel.item ? cfg.fuel.capacity : takes?.item === item ? takes.room : recipes.some((x) => x.item === item) ? Math.max(...recipes.map((x) => (x.item === item ? x.per : 0))) : def?.device ? Math.floor(def.device.outVolume / volume(item)) : 0;
+      const most = def?.fuelStore && item === cfg.fuel.item ? cfg.fuel.capacity : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : takes?.item === item ? takes.room : recipes.some((x) => x.item === item) ? Math.max(...recipes.map((x) => (x.item === item ? x.per : 0))) : def?.device ? Math.floor(def.device.outVolume / volume(item)) : 0;
       if (n > most) out.push(`object ${o.id} holds or expects ${n} ${item} of ${most}`);
     }
   }
+  // Fuel is for tanks, not for racks.
+  for (const o of b.objects) for (const item of o.accepts) if (cfg.items[item]?.fuel) out.push(`the rack ${o.id} takes ${item}`);
+  for (const [tile, most] of racks) if (most > 0) for (const item of Object.keys(b.stock[String(tile)] ?? {})) if (cfg.items[item]?.fuel) out.push(`${item} lies in the rack at ${tile}`);
   for (const j of b.jobs) for (const item of Object.keys(cfg.items)) if ((j.got[item] ?? 0) + coming('job', j.id, item) > (j.cost[item] ?? 0)) out.push(`job ${j.id} gets too much ${item}`);
   for (const o of b.otters) {
     if (o.carry && o.carry.amount * volume(o.carry.item) > cfg.goods.carryVolume) out.push(`otter ${o.id} carries ${o.carry.amount} ${o.carry.item}`);
@@ -553,7 +556,7 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
     const got: Goods = {};
     for (const o of diggers) if (o.carry) got[o.carry.item] = (got[o.carry.item] ?? 0) + o.carry.amount - (before.digging[String(o.id)]?.[o.carry.item] ?? 0);
     for (const item of Object.keys(got)) {
-      // The rig and the collector count what they bring in as well.
+      // The rig counts what it brings in as well.
       const counted = (b.dug[item] ?? 0) - (before.dug[item] ?? 0);
       if (counted < (got[item] as number)) out.push(`${got[item]} ${item} dug, ${counted} counted`);
     }

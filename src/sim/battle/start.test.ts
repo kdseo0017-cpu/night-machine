@@ -69,7 +69,7 @@ describe('the start', () => {
   it('is what was decided, pinned here and nowhere else', () => {
     expect([1 + S.modules.length, S.fuel, B.fuel.perHour, B.fuel.perModule, S.firstRaid]).toEqual([2, 300, 10, 5, { from: 42, to: 46 }]);
     expect(S.piles.map((p) => [p.item, p.amount])).toEqual([['stone', 400], ['steel', 300], ['preservedMeal', 29]]);
-    expect(['bed', 'gearRack', 'collector'].map((def) => B.objects[def]!.cost)).toEqual([{ steel: 10 }, { steel: 25 }, { steel: 20 }]);
+    expect(['bed', 'gearRack', 'fuelTank'].map((def) => B.objects[def]!.cost)).toEqual([{ steel: 10 }, { steel: 25 }, { steel: 20 }]);
   });
 
   it('is a core with one open side and a bare deck beside it; nothing else but the generator and the rig', () => {
@@ -104,7 +104,7 @@ describe('the start', () => {
 
   it('everything a base needs can be built from the first moment', () => {
     const t = begin();
-    ['bed', 'gearRack', 'collector', 'stove', 'smelter', 'materialRack', 'freezerRack'].forEach((def, i) => expect([def, t.reason(place(def, t.at(i === 1 ? 1 : i + 1, i === 1 ? 7 : 1)))]).toEqual([def, null]));
+    ([['bed', 1, 1], ['gearRack', 1, 7], ['fuelTank', 2, 1], ['stove', 4, 1], ['smelter', 5, 1], ['materialRack', 6, 1], ['freezerRack', 7, 1]] as const).forEach(([def, x, y]) => expect([def, t.reason(place(def, t.at(x, y)))]).toEqual([def, null]));
   });
 
   it('two modules burn and call what one did; each one more adds to it', () => {

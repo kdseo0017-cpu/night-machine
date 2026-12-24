@@ -26,7 +26,7 @@ export interface Trip {
   spot: Spot;
 }
 
-const anywhere = (): boolean => true;
+const anywhere = (_: unknown): boolean => true;
 
 /** Gives an otter a trip. A worker at a device keeps its place. */
 export function takeTrip(o: Otter, trip: Trip): void {
@@ -38,7 +38,7 @@ export function takeTrip(o: Otter, trip: Trip): void {
 function sources(g: Board): Place[] {
   const out: Place[] = [];
   for (const t of Object.keys(g.b.stock)) if (!offLimits(g, Number(t))) out.push({ at: 'tile', id: Number(t) });
-  for (const o of g.b.objects) if (objectDef(g.cfg, o).device && !offLimits(g, o.tile)) out.push({ at: 'object', id: o.id });
+  for (const o of g.b.objects) if ((objectDef(g.cfg, o).device || objectDef(g.cfg, o).tankVolume > 0) && !offLimits(g, o.tile)) out.push({ at: 'object', id: o.id });
   return out;
 }
 
@@ -77,23 +77,36 @@ function gather(g: Board, reach: Reach, to: Place, item: string, need: number, m
   return { haul: { item, amount: need - left, picks, to }, spot: first.spot };
 }
 
-/** A trip that brings `to` what it needs of an item. `any` = even the single pieces a device has just made. */
-function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, any: boolean, oldest = false): Trip | null {
+/** A trip that brings `to` what it needs of an item. `any` = even the single pieces a device has just made, or that have just come into a tank. */
+function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, any: boolean, oldest = false, may: (from: Place) => boolean = anywhere): Trip | null {
   const need = Math.min(most, room(g, to, item), load(g, item));
   const ready = (from: Place): boolean => {
+    if (!may(from)) return false;
     const o = from.at === 'object' ? g.d.objects.get(from.id) : undefined;
     return any || !o || lotReady(g, o, item) || available(g, from, item) >= need;
   };
   return gather(g, reach, to, item, need, ready, oldest);
 }
 
+/** Is this what the rig holds itself? */
+function inRig(g: Board, from: Place): boolean {
+  const o = from.at === 'object' ? g.d.objects.get(from.id) : undefined;
+  return o !== undefined && objectDef(g.cfg, o).onHull;
+}
+
 /**
- * A trip for fuel, or null when there is none to fetch or the store is full. Single pieces are taken out of a machine
- * only once the dark is here.
+ * A trip for fuel, or null when there is none to fetch or the store is full. It comes from the tanks and from stacks on
+ * the floor; from the rig itself only when there is none of that within reach [director 2026-12-24]. Nobody
+ * runs for a few pieces but on the road, in the dark, or when the player says so.
  */
 export function findFuelTrip(g: Board, o: Otter): Trip | null {
   const heart = heartOf(g);
-  return heart ? fetch(g, reachOf(g, o), { at: 'object', id: heart.id }, g.cfg.fuel.item, FAR, g.b.era.dark && fuelUrgent(g)) : null;
+  if (!heart) return null;
+  const { item } = g.cfg.fuel;
+  const to: Place = { at: 'object', id: heart.id };
+  const reach = reachOf(g, o);
+  const any = g.b.fuel.ordered || (fuelUrgent(g) && (g.b.era.dark || g.b.travel.phase === 'moving'));
+  return fetch(g, reach, to, item, FAR, any, false, (from) => !inRig(g, from)) ?? fetch(g, reach, to, item, FAR, any);
 }
 
 /** A trip for what a device lacks to make a piece, or null when there is none within reach. */
@@ -122,20 +135,27 @@ export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
   return true;
 }
 
-/** The place for goods, where enough of them fits: the best rank above `rank`, then with its like, then the nearest to where they lie. */
+/** How good a rack or a tank is for an item, and what place it is. */
+function shelfFor(g: Board, o: DeckObject, item: string): { rank: number; place: Place } {
+  if (objectDef(g.cfg, o).tankVolume > 0) return { rank: g.cfg.items[item]?.fuel ? 1 : 0, place: { at: 'object', id: o.id } };
+  return { rank: rankOf(g, o.tile, item), place: { at: 'tile', id: o.tile } };
+}
+
+/** The rack or tank for goods, where enough of them fits: the best rank above `rank`, then with its like, then the nearest to where they lie. */
 function rackFor(g: Board, reach: Reach, item: string, amount: number, near: TileIndex, rank: number, enough: (fits: number) => boolean): { place: Place; rank: number } | null {
   const { width } = g.d;
   const over = isProvision(g, item) && bringsOver(g);
   let best: { place: Place; rank: number; like: number; far: number } | null = null;
   for (const o of g.b.objects) {
-    const mine = rankOf(g, o.tile, item);
-    if (mine <= rank || offLimits(g, o.tile) || (over && !onTheRoad(g, [o.tile]))) continue;
-    const place: Place = { at: 'tile', id: o.tile };
+    const { rank: mine, place } = shelfFor(g, o, item);
+    if (mine <= rank || offLimits(g, o.tile)) continue;
+    const tiles = placeTiles(g, place);
+    if (over && !onTheRoad(g, tiles)) continue;
     const fits = room(g, place, item);
     if (fits < 1 || !enough(fits)) continue;
-    const like = amountOf(g.b.stock[String(o.tile)], item) > 0 && fits >= amount ? 0 : 1;
+    const like = amountOf(goodsAt(g, place), item) > 0 && fits >= amount ? 0 : 1;
     const far = ((o.tile % width) - (near % width)) ** 2 + (Math.floor(o.tile / width) - Math.floor(near / width)) ** 2;
-    if (!approach(g, reach, [o.tile], anywhere)) continue;
+    if (!approach(g, reach, tiles, anywhere)) continue;
     if (!best || mine > best.rank || (mine === best.rank && (like < best.like || (like === best.like && (far < best.far || (far === best.far && o.tile < best.place.id)))))) best = { place, rank: mine, like, far };
   }
   return best;
@@ -143,7 +163,9 @@ function rackFor(g: Board, reach: Reach, item: string, amount: number, near: Til
 
 /** What a place is worth for goods that lie there; a device's tray is no place to stay. */
 function worth(g: Board, from: Place, item: string): number {
-  return from.at === 'tile' ? rankOf(g, from.id, item) : 0;
+  if (from.at === 'tile') return rankOf(g, from.id, item);
+  const o = g.d.objects.get(from.id);
+  return o ? shelfFor(g, o, item).rank : 0;
 }
 
 /** The nearest fuel or food that would be out of reach on the road, to the generator, a rack or else free floor where it is not. */
@@ -151,7 +173,7 @@ function bringOver(g: Board, reach: Reach): Trip | null {
   const heart = heartOf(g);
   if (!heart || !bringsOver(g)) return null;
   let best: Trip | null = null;
-  const cut = sources(g).filter((from) => !onTheRoad(g, placeTiles(g, from)));
+  const cut = sources(g).filter((from) => !inRig(g, from) && !onTheRoad(g, placeTiles(g, from)));
   for (const item of Object.keys(g.cfg.items)) {
     if (!isProvision(g, item) || !cut.some((from) => available(g, from, item) > 0)) continue;
     // No crumbs: nobody goes round the machine for a few pieces that still fit somewhere.
@@ -185,7 +207,8 @@ function tidy(g: Battle, reach: Reach, later: (from: Place, item: string) => boo
   const loose = (p: Place, item: string): boolean => {
     if (p.at === 'tile') return true;
     const o = g.d.objects.get(p.id);
-    return o !== undefined && lotReady(g, o, item);
+    // The rig brings its fuel to the tanks by itself.
+    return o !== undefined && !objectDef(g.cfg, o).onHull && lotReady(g, o, item);
   };
   let best: Trip | null = null;
   for (const from of sources(g)) {
@@ -245,7 +268,7 @@ export function stow(g: Battle, o: Otter): boolean {
   const jobs = g.b.jobs.filter((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, carry.item) > 0).map((j) => ({ turn: shortOf(g, j, carry), place: { at: 'job', id: j.id } as Place }));
   const turns = [...new Set(jobs.map((j) => j.turn))].sort((x, y) => x - y);
   const over = isProvision(g, carry.item) && bringsOver(g);
-  const racks = [2, 1].map((rank) => g.b.objects.filter((x) => rankOf(g, x.tile, carry.item) === rank && !(over && !onTheRoad(g, [x.tile]))).map((x): Place => ({ at: 'tile', id: x.tile })));
+  const racks = [2, 1].map((rank) => g.b.objects.map((x) => shelfFor(g, x, carry.item)).filter((x) => x.rank === rank && !(over && !onTheRoad(g, placeTiles(g, x.place)))).map((x) => x.place));
   const groups: Place[][] = [
     g.b.objects.filter((x) => objectDef(g.cfg, x).fuelStore && (g.b.fuel.filling || g.b.fuel.ordered)).map((x) => ({ at: 'object', id: x.id })),
     ...turns.map((turn) => jobs.filter((j) => j.turn === turn).map((j) => j.place)),

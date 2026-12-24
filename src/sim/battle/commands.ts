@@ -27,7 +27,6 @@ type BattleCommand = Extract<
   | 'travel.set'
   | 'otter.arm'
   | 'device.make'
-  | 'device.limit'
   | 'rack.accept'
   | 'fuel.fill'
   | 'debug.raid'
@@ -153,19 +152,11 @@ function chooseMake(g: Battle, id: number, item: string): CommandResult {
   return OK;
 }
 
-function setLimit(g: Battle, id: number, amount: number): CommandResult {
-  const o = g.d.objects.get(id);
-  const device = o && objectDef(g.cfg, o).device;
-  if (!o || !device || device.stockLimit === null) return no('noObject');
-  if (o.limit === amount) return no('unchanged');
-  o.limit = amount;
-  return OK;
-}
-
 /** Touching racks are set together [approved]. */
 function setRacks(g: Battle, tile: number, item: string, on: boolean): CommandResult {
   if (!inBounds(g.map, tile) || !rackAt(g, tile)) return no('noRack');
-  const items = Object.keys(g.cfg.items);
+  // Fuel is for tanks.
+  const items = Object.keys(g.cfg.items).filter((i) => !g.cfg.items[i]?.fuel);
   if (!items.includes(item)) return no('unknownItem');
   for (const o of rackGroup(g, tile, true)) o.accepts = items.filter((i) => (i === item ? on : o.accepts.includes(i)));
   recheckHauls(g);
@@ -321,7 +312,6 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'travel.set': (ctx, cmd) => (typeof cmd.moving !== 'boolean' ? BAD : inBattle(ctx, (g) => orderTravel(g, cmd.moving))),
   'otter.arm': (ctx, cmd) => (!isInt(cmd.otter) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => armOtter(g, cmd.otter, cmd.on))),
   'device.make': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.item !== 'string' ? BAD : inBattle(ctx, (g) => chooseMake(g, cmd.object, cmd.item))),
-  'device.limit': (ctx, cmd) => (!isInt(cmd.object) || !isInt(cmd.amount) || cmd.amount < 0 ? BAD : inBattle(ctx, (g) => setLimit(g, cmd.object, cmd.amount))),
   'rack.accept': (ctx, cmd) =>
     !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on)),
   'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => fillUp(g, cmd.on))),

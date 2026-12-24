@@ -132,15 +132,14 @@ function promised(g: Board, place: Place, item: string, way: 'out' | 'in', excep
   return sum;
 }
 
-/** Pieces that can still be promised from a place: what lies on tiles, and what devices have made. */
+/** Pieces that can still be promised from a place: what lies on tiles or is in tanks, and what devices have made. */
 export function available(g: Board, place: Place, item: string, except?: Haul): number {
   if (place.at === 'job') return 0;
   // What lies outside is fetched only at a time for going out.
   if (place.at === 'tile' && g.d.deck[place.id] !== 1 && !canGoOut(g)) return 0;
   if (place.at === 'object') {
     const o = g.d.objects.get(place.id);
-    // What hangs outside the hull brings its goods in by itself.
-    if (!o || objectDef(g.cfg, o).hullFoot > 0 || objectDef(g.cfg, o).fuelStore || objectDef(g.cfg, o).device?.takes?.item === item) return 0;
+    if (!o || objectDef(g.cfg, o).fuelStore || objectDef(g.cfg, o).device?.takes?.item === item) return 0;
   }
   return amountOf(goodsAt(g, place), item) - promised(g, place, item, 'out', except);
 }
@@ -181,6 +180,11 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
   const o = g.d.objects.get(place.id);
   if (!o) return 0;
   const def = objectDef(g.cfg, o);
+  if (def.tankVolume > 0) {
+    if (!g.cfg.items[item]?.fuel || objectBusy(g, o)) return 0;
+    const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.volume ?? 0) : 0), 0);
+    return Math.max(0, Math.floor((def.tankVolume - volumeOf(g.cfg, o.holds) - onTheWay) / volume));
+  }
   const most = def.fuelStore && item === g.cfg.fuel.item ? g.cfg.fuel.capacity : def.device?.takes?.item === item && !objectBusy(g, o) ? def.device.takes.room : 0;
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }

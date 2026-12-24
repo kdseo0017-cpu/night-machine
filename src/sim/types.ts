@@ -104,7 +104,6 @@ export type GameCommand =
   /** Choose what a device makes. Rejects: noObject, unknownItem, unchanged. */
   | { type: 'device.make'; object: number; item: string }
   /** A device that stops when there is enough of its product: how much is enough. Rejects: noObject, unchanged. */
-  | { type: 'device.limit'; object: number; amount: number }
   /**
    * Keep this much of a product in stock, on the whole base; `noLimit` = without end. Raising it starts work at once.
    * Rejects: unknownItem, unchanged.

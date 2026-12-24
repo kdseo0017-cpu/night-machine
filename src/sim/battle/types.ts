@@ -121,9 +121,7 @@ export interface DeckObject {
   makes: string;
   /** Devices: thousandths of a tick at full power worked on the next piece. */
   progress: number;
-  /** Devices that stop when there is enough of what they make: how much that is; -1 = they never stop for it. */
-  limit: number;
-  /** Devices and the heart: goods inside, both what waits to be used and what was made. */
+  /** Devices, tanks and the heart: goods inside, both what waits to be used and what was made. */
   holds: Goods;
   /** Devices: freshness of the food inside, by item. */
   fresh: Record<string, number>;

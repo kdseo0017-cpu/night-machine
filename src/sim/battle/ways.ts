@@ -311,7 +311,9 @@ export function placeTiles(g: Board, place: Place): TileIndex[] {
     return j ? siteTiles(g, j) : [];
   }
   const o = g.d.objects.get(place.id);
-  return o ? footprint(objectDef(g.cfg, o), o.tile, o.turned, g.d.width) : [];
+  if (!o) return [];
+  // What hangs on the hull is reached at its wall.
+  return objectDef(g.cfg, o).onHull ? [o.tile] : footprint(objectDef(g.cfg, o), o.tile, o.turned, g.d.width);
 }
 
 /**

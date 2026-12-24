@@ -53,11 +53,9 @@ describe('devices', () => {
   it('says why it stands still', () => {
     const t = bench(1, LIGHT);
     const mill = objectOf(t, 'mill');
-    const collector = objectOf(t, 'collector');
     const smelter = putObject(t, 'smelter', 6, 2);
     t.step();
     expect(statusOf(t, mill.id)).toBe('noOtter');
-    expect(statusOf(t, collector.id)).toBe('notMoving');
     expect(statusOf(t, smelter)).toBe('noInput');
     for (const r of racks(t)) r.accepts = [];
     // The floor beside it is full as well.
@@ -67,11 +65,6 @@ describe('devices', () => {
     expect(statusOf(t, mill.id)).toBe('noRoom');
     t.step({ type: 'travel.set', moving: true });
     expect(statusOf(t, mill.id)).toBe('notAnchored');
-    t.until(() => t.b.travel.phase === 'moving', t.seconds(6));
-    expect(statusOf(t, collector.id)).toBe('working');
-    stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
-    t.step({ type: 'lever.set', down: true });
-    expect(statusOf(t, collector.id)).toBe('leverDown');
   });
 
   it('says one thing at a time, what is missing before the limit, the room, the crew and the power', () => {
@@ -112,15 +105,13 @@ describe('devices', () => {
     expect(last.tick - first.tick).toBeGreaterThanOrEqual(Math.round((19 * HOUR) / smelterDef.perHour) - 1);
   });
 
-  it('a running machine collects stone and burns fuel; a standing one does neither', () => {
+  it('a running machine burns fuel, a standing one none', () => {
     const t = bench(1, LIGHT);
-    const stone = have(t, 'stone');
     t.run(HOUR);
-    expect([have(t, 'stone'), store(t)]).toEqual([stone, HOUSE.fuel]);
+    expect(store(t)).toEqual(HOUSE.fuel);
     t.step({ type: 'travel.set', moving: true });
     t.until(() => t.b.travel.phase === 'moving', t.seconds(6));
     t.run(2 * HOUR);
-    expect(have(t, 'stone') - stone).toBeGreaterThanOrEqual(2 * B.objects.collector!.device!.perHour - 1);
     expect(t.b.used.shale).toBeGreaterThanOrEqual(2 * B.fuel.perHour);
     expect(t.b.used.shale).toBeLessThanOrEqual(2 * B.fuel.perHour + 1);
   });
@@ -186,18 +177,6 @@ describe('devices', () => {
     expect(statusOf(t, mill.id)).not.toBe('noRoom');
   });
 
-  it('the collector stops at the stock limit for stone, which the player can change', () => {
-    const t = bench(1, { ...LIGHT, start: { ...CORNERS, fuel: B.fuel.capacity } });
-    const collector = objectOf(t, 'collector');
-    expect(collector.limit).toBe(B.objects.collector!.device!.stockLimit);
-    t.step({ type: 'device.limit', object: collector.id, amount: have(t, 'stone') + 5 });
-    t.step({ type: 'travel.set', moving: true });
-    t.until(() => statusOf(t, collector.id) === 'enough', HOUR);
-    t.run(HOUR);
-    expect(have(t, 'stone')).toBe(collector.limit);
-    expect(t.reason({ type: 'device.limit', object: objectOf(t, 'mill').id, amount: 5 })).toBe('noObject');
-  });
-
   it('the engine is served first', () => {
     const t = bench(1, { ...LIGHT, power: { ...B.power, output: B.travel.engineDraw + smelterDef.draw / 4 } });
     putObject(t, 'smelter', 6, 2);
@@ -228,7 +207,7 @@ describe('goods', () => {
   it('a new rack is set like the one it touches', () => {
     const t = bench(1, LIGHT);
     const [first] = racks(t);
-    t.step({ type: 'rack.accept', tile: first!.tile, item: 'shale', on: false });
+    t.step({ type: 'rack.accept', tile: first!.tile, item: 'ore', on: false });
     t.step({ type: 'build.place', def: 'materialRack', tile: t.at(7, 3), turned: false });
     t.until(() => t.b.jobs.length === 0, t.seconds(40));
     expect(racks(t).find((o) => o.tile === t.at(7, 3))!.accepts).toEqual(first!.accepts);
@@ -331,10 +310,10 @@ describe('goods', () => {
     t.b.stock[String(first!.tile)] = {};
     t.b.made = { [B.fuel.item]: HOUSE.fuel };
     for (const k of Object.keys(t.b.stock)) if (k !== String(first!.tile)) delete t.b.stock[k];
-    for (const item of ['steel', 'stone', 'shale', 'ore']) give(t, { tile: first!.tile }, item, 10);
+    for (const item of ['steel', 'stone', 'mushroom', 'ore']) give(t, { tile: first!.tile }, item, 10);
     putObject(t, 'materialRack', 2, 6);
     const twin = loadWorld(saveWorld(t.world), t.config.version);
-    const off = Object.keys(B.items).map((item): GameCommand => ({ type: 'rack.accept', tile: first!.tile, item, on: false }));
+    const off = Object.keys(B.items).filter((item) => !B.items[item]!.fuel).map((item): GameCommand => ({ type: 'rack.accept', tile: first!.tile, item, on: false }));
     for (let i = 0; i < t.seconds(40); i++) {
       t.step(...(i === 0 ? off : []));
       t.sim.step(twin, i === 0 ? off : []);

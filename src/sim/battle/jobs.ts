@@ -554,9 +554,9 @@ function changeObjects(g: Battle, j: Job): void {
   b.objectsRev++;
 }
 
-/** A deck object as it is when it is new. Freezer racks take only what spoils. */
+/** A deck object as it is when it is new. Racks take no fuel, and freezer racks only what spoils. */
 export function makeObject(cfg: BattleConfig, id: number, def: string, tile: TileIndex, turned: boolean): DeckObject {
   const what = cfg.objects[def];
-  const accepts = what?.rackVolume ? Object.keys(cfg.items).filter((item) => what.coolDraw === 0 || keepsFor(cfg, item) !== null) : [];
-  return { id, def, tile, turned, accepts, makes: what?.device?.makes[0] ?? '', progress: 0, limit: what?.device?.stockLimit ?? -1, holds: {}, fresh: {}, on: true, cold: 0 };
+  const accepts = what?.rackVolume ? Object.keys(cfg.items).filter((item) => cfg.items[item]?.fuel === false && (what.coolDraw === 0 || keepsFor(cfg, item) !== null)) : [];
+  return { id, def, tile, turned, accepts, makes: what?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
 }

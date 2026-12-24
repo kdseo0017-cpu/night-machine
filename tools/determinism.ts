@@ -15,7 +15,8 @@
  * through the whole dark era and comes out into the light; odd seeds start on the last day before it, with more
  * turrets than the power is enough for. The check fails when no run went through a power shortage, a chase, a grace
  * in the dark and the light after it, or when a command was never accepted.
- * Then a save in the middle of a day, with mixed racks switched off, goes on beside the game it was made from.
+ * Then a save in the middle of a day, with mixed racks switched off, goes on beside the game it was made from; so do a
+ * module being joined and an otter that is carried to bed.
  * Exits 1 on any mismatch or broken invariant.
  */
 import { battleConfig, defaultConfig, START_CONFIGS, type GameConfig } from '../src/config';
@@ -346,6 +347,34 @@ function anotherModule(seed: number): boolean {
   return fail('never joined');
 }
 for (let i = 0; i < 2; i++) if (!anotherModule(4000 + i * 7919)) failures++;
+
+/** One that is down and carried to a bed on order until it is up again: in the runs above whoever falls in a raid seldom gets up. */
+function rescued(seed: number): boolean {
+  const battle = createGameSim(START_CONFIGS.lastDay);
+  const world = battle.createWorld(seed);
+  const b = world.state.battle as BattleState;
+  const [helper, patient] = b.otters;
+  if (!helper || !patient) throw new Error('nobody aboard');
+  Object.assign(patient, { down: true, exhaustion: 1, rest: 0 });
+  let copy = loadWorld(saveWorld(world), battle.config.version);
+  const help: GameCommand = { type: 'otter.help', otter: helper.id, patient: patient.id };
+  for (let i = 0; i < 48 * battle.config.battle.time.hourSeconds * battle.config.tickRate && !world.over; i++) {
+    const { rejected, events } = battle.step(world, i === 0 ? [help] : []);
+    battle.step(copy, i === 0 ? [help] : []);
+    if (i === 0 && rejected.length === 0) accepted.add(help.type);
+    if (i % battle.config.tickRate === 0) {
+      if (hashWorld(world) !== hashWorld(copy)) break;
+      copy = loadWorld(saveWorld(copy), battle.config.version);
+    }
+    if (!events.some((e) => e.type === 'otter.up' && e.otter === patient.id)) continue;
+    seen.up = true;
+    console.log(`ok   a rescue, seed ${seed}: up after ${Math.round(i / battle.config.tickRate)} s, game and loaded copy agree`);
+    return true;
+  }
+  console.log(`FAIL a rescue, seed ${seed}: the loaded game goes its own way, or nobody got up`);
+  return false;
+}
+for (let i = 0; i < 2; i++) if (!rescued(5000 + i * 7919)) failures++;
 
 console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
 const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));

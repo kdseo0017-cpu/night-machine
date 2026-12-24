@@ -56,7 +56,7 @@ export const HOUSE: StartDef = {
     { def: 'bed', x: 2, y: 1, turned: false },
     { def: 'bed', x: 3, y: 1, turned: false },
     { def: 'rig', x: 8, y: 6, turned: false },
-    { def: 'collector', x: 6, y: 4, turned: false },
+    { def: 'fuelTank', x: 6, y: 4, turned: true },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 7, y: 1, turned: false },
     { def: 'materialRack', x: 7, y: 2, turned: false },
@@ -100,7 +100,7 @@ export const CORNERS: StartDef = {
     { def: 'bed', x: 4, y: 2, turned: true },
     { def: 'bed', x: 2, y: 3, turned: false },
     { def: 'mill', x: 6, y: 4, turned: false },
-    { def: 'collector', x: 7, y: 7, turned: false },
+    { def: 'fuelTank', x: 7, y: 6, turned: true },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 7, y: 1, turned: false },
     { def: 'materialRack', x: 7, y: 2, turned: false },
@@ -194,7 +194,7 @@ export const NO_RACKS: Partial<BattleConfig> = {
     ...CORNERS,
     objects: CORNERS.objects.filter(({ def }) => {
       const o = B.objects[def];
-      return def !== 'mill' && !o?.device && !o?.rackVolume;
+      return def !== 'mill' && !o?.device && !o?.rackVolume && !o?.tankVolume;
     }),
     goods: {},
   },
