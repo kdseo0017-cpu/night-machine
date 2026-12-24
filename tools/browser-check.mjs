@@ -1110,11 +1110,15 @@ await playOn('the mortar stands', (w) => Object.values(w.state.map.mount).some((
 await speed(1);
 const before = await battle();
 expect(aboard(before, 'chemfuel') > 0 && aboard(before, 'shale') > 0, `both kinds are aboard (${aboard(before, 'shale')} and ${aboard(before, 'chemfuel')})`);
-await go();
-const burnt = await playOn('the generator holds both kinds', (w) => {
-  const heart = w.state.battle.objects.find((o) => o.def === 'heart');
-  return (heart.holds.chemfuel ?? 0) > 0 && w.state.battle.travel.phase === 'moving';
-}, 400);
+// Pulling the lever anchors the machine: after a raid on the way it sets off again.
+const both = (w) => (w.state.battle.objects.find((o) => o.def === 'heart').holds.chemfuel ?? 0) > 0 && w.state.battle.travel.phase === 'moving';
+let burnt = await world();
+for (let i = 0; i < 4 && !both(burnt); i++) {
+  await playOn('no raid any more', (w) => !w.state.battle.raid && !w.state.battle.leverDown, 100);
+  await go();
+  await until('the machine sets off', (w) => w.state.battle.travel.leaving || w.state.battle.travel.phase !== 'anchored', 12);
+  burnt = await playOn('the generator holds both kinds', (w) => both(w) || (w.state.battle.travel.phase === 'anchored' && !w.state.battle.travel.leaving && !w.state.battle.raid && !w.state.battle.leverDown), 400);
+}
 await speed(1);
 expect(burnt.state.battle.travel.phase === 'moving', 'it drives on');
 await clickTile(4, 4);
