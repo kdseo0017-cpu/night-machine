@@ -1858,7 +1858,7 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 - **Decided — a door costs 10 stone and 5 steel (ops' proposal, approved);** it was 15 stone, for testing. Its health stays that of a wall.
 - **Decided — the mushroom rack is the three-step shelf (director):** dark steel frames, soil lying lower inside, an unsown rack is an empty metal tray.
 - **Decided — the fuel tank is the lying cylinder (director),** with a dark glass in which the level is seen to rise; no scale, no needle, no numbers.
-- **Decided — the material rack becomes dark slate blue, and the pebble board is a round steel dish.** *Claude's reading* of the outside assistant's notes that the director sent along; he was told and did not object.
+- **Decided — the material rack becomes dark slate blue, and the pebble board is a round steel dish.** *Claude's reading* of the outside assistant's notes that the director sent along; the director was told and did not object.
 - **Trial — mushrooms are ivory while they grow and coral red when they are ripe;** the strip of light along the inner edge of the walls is hardly seen. Both are ops' proposals, not answered.
 
 ### Resource signs
@@ -1874,5 +1874,5 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
   - *Claude's reading* of the outside assistant's notes that the director sent along as advice: on plain ground all rigs together pump no more than one rig; each rig counts by itself whether it stands on a shale field; and the outline shown before driving marks the rigs that will.
   - Not taken: one rig for every two modules (outside assistant), because the director set one for each.
   - *Ops' count:* days on a shale field needed in eight light days, burning raw shale, everything else on plain ground: two modules with one rig 1.0, with two 0.4; four modules with two rigs 2.4, with three 1.5; six modules with three rigs 2.8, with four 2.0. Refined fuel about halves this. The aim of one to three days holds without changing what a rig pumps.
-- **Noted — the director did not attach a third module on day 6 of the last game because he felt no need for one.**
+- **Noted — the director did not attach a third module on day 6 of the last game because there seemed to be no need for one.** *(Build 2 has no cap on modules yet; the cap comes with the generator's tiers in build 3.)*
 - *Proposed (ops, not answered yet):* every rig after the first also costs components, so that it comes with the workbench; the first one can always be rebuilt with steel alone.
