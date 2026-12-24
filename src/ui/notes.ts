@@ -9,11 +9,13 @@ import { foodDays, foodGap } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
 import { homeSpot, inDigReach, isOutside, markedTiles, wayBack } from '../sim/battle/outside';
+import { projectNow } from '../sim/battle/research';
 import { hangsAt } from '../sim/battle/rig';
 import { canGoOut, isProvision, offDeck } from '../sim/battle/ways';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { t } from './i18n';
+import { allFound } from './research';
 import type { Session } from './session';
 
 type Colour = 'red' | 'yellow' | 'green';
@@ -112,7 +114,7 @@ export class Notes {
     else if (e.type === 'food.spoiled') {
       const amount = (this.events.find((n) => n.id === 'spoiled')?.amount ?? 0) + e.amount;
       this.add({ id: 'spoiled', colour: 'green', text: t('note.spoiled', { n: amount }), product: board.cfg.day.food.plain }, now, board, () => true, e.amount);
-    } else if (e.type === 'research.done') {
+    } else if (e.type === 'research.done' && !nextProject(board)) {
       const bench = board.b.objects.find((o) => objectDef(board.cfg, o).device?.researches);
       this.add({ id: `found.${e.project}`, colour: 'green', text: t('note.found', { project: t(`project.${e.project}`) }), tile: bench?.tile }, now, board, () => true);
     } else if (e.type === 'module.joined') this.add({ id: 'module', colour: 'green', text: t('note.joined', { before: Math.floor(e.before), after: Math.floor(e.after) }), tile: middle(board) }, now, board, () => true);
@@ -234,8 +236,17 @@ export class Notes {
     // What hangs on the hull is clicked where it hangs.
     const placeOf = (o: DeckObject): number => (objectDef(cfg, o).onHull ? hangsAt(board, o) : o.tile);
     for (const o of this.noRoom(session, board)) add(`stuck.${o.id}`, 'yellow', t(!objectDef(cfg, o).onHull ? 'chip.stuck' : tanksOf(board).length > 0 ? 'chip.tanksFull' : 'chip.noTank', { name: t(`thing.${o.def}`) }), { tile: placeOf(o) });
+    const next = nextProject(board);
+    if (next) add('next', 'yellow', t('chip.next', { project: t(`project.${next.last}`) }), { tile: next.tile });
     return out;
   }
+}
+
+/** The bench at which the player has to choose again after a project is done, and that project; null while one is chosen or none is left. */
+function nextProject(board: Board): { tile: number; last: string } | null {
+  const bench = board.b.objects.find((o) => objectDef(board.cfg, o).device?.researches);
+  const last = board.b.research.done.at(-1);
+  return bench && last !== undefined && projectNow(board) === '' && !allFound(board) ? { tile: bench.tile, last } : null;
 }
 
 /** The generator, where the lever and all power come from. */

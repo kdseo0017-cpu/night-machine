@@ -2,7 +2,7 @@
 
 const EN = {
   'app.title': 'Night Machine',
-  'app.stage': "Build 2 · the otters' day",
+  'app.stage': 'Build 3 · growth',
 
   'intro.1': 'Two modules have got away, and one side is torn open. Close it with walls, with a door in it, and build beds: the first raid comes on the evening of day 2.',
   'intro.2': 'While the machine is anchored, otters dig ore and stone outside and a rig pumps shale. A smelter turns ore into steel, and steel into turrets.',
@@ -215,6 +215,7 @@ const EN = {
   'device.notAnchored': 'Stopped: works only while anchored',
   'device.beingMoved': 'Stopped: to be moved or taken down',
   'device.noInput': 'Stopped: no {item}',
+  'device.busy': 'Stopped: all who may do this are at other work',
   'device.nobody': 'Stopped: nobody may do this work',
   'device.nobodyAlso': 'And nobody may do this work',
   'device.noRoom.tanks': 'Stopped: the fuel tanks are full',
@@ -254,10 +255,6 @@ const EN = {
   'target.title': '{item}: keep',
   'target.stock': 'now {n}',
   'target.noLimit': 'No limit',
-  'target.about': 'At {n} it stops; below {again} it starts again.',
-  'target.keeps': 'Keeps {n} in stock.',
-  'target.noLimitAbout': 'Goes on while there is anything to use.',
-  'target.resting': 'Resting: starts again below {again}.',
   'target.plainOnly': 'Too little food: only simple meals now.',
   'food.title': 'Food',
   'food.short': '{n} d',
@@ -529,6 +526,7 @@ const EN = {
   'note.tired': '{name} is tired, but cannot sleep in combat gear',
   'note.spoiled': 'Food spoiled: {n}',
   'note.found': 'Researched: {project}',
+  'chip.next': 'Researched: {project}. Choose what comes next',
   'note.joined': 'Module joined. On the fuel it has now the machine runs {after} hours, not {before}',
   'note.closed': 'The new module is walled in',
   'otter.outfit.work': 'In work clothes',
@@ -699,7 +697,7 @@ export type TextKey = keyof typeof EN;
 
 const KO: Record<TextKey, string> = {
   'app.title': 'Night Machine',
-  'app.stage': '두 번째 버전 · 수달의 하루',
+  'app.stage': '세 번째 버전 · 성장',
 
   'intro.1': '모듈 두 개만 겨우 빠져나왔고, 한쪽이 뜯겨 열려 있습니다. 문이 있는 벽으로 막고 침대를 지으세요. 첫 습격은 2일째 저녁에 옵니다.',
   'intro.2': '정박한 동안 수달이 밖에서 원광과 돌을 캐고, 데릭이 셰일을 퍼 올립니다. 제련기가 원광을 강철로 만들고, 강철로 포탑을 짓습니다.',
@@ -912,6 +910,7 @@ const KO: Record<TextKey, string> = {
   'device.notAnchored': '멈춤: 정박해야 일합니다',
   'device.beingMoved': '멈춤: 옮기거나 철거할 예정입니다',
   'device.noInput': '멈춤: {item} 없음',
+  'device.busy': '멈춤: 이 일을 맡은 수달이 모두 다른 일을 하고 있습니다',
   'device.nobody': '멈춤: 이 일을 맡은 수달이 없습니다',
   'device.nobodyAlso': '이 일을 맡은 수달도 없습니다',
   'device.noRoom.tanks': '멈춤: 연료 탱크가 가득 찼습니다',
@@ -951,10 +950,6 @@ const KO: Record<TextKey, string> = {
   'target.title': '비축 목표: {item}',
   'target.stock': '지금 {n}개',
   'target.noLimit': '제한 없음',
-  'target.about': '{n}개면 쉬고, {again}개보다 적으면 다시 만듭니다.',
-  'target.keeps': '늘 {n}개를 갖춰 둡니다.',
-  'target.noLimitAbout': '재료가 있는 한 계속 만듭니다.',
-  'target.resting': '쉬는 중. {again}개보다 적으면 다시 만듭니다.',
   'target.plainOnly': '식량이 적어 지금은 간편식만 만듭니다.',
   'food.title': '식량',
   'food.short': '{n}일치',
@@ -1226,6 +1221,7 @@ const KO: Record<TextKey, string> = {
   'note.tired': '{name}: 졸리지만 전투 장비를 입고는 자지 못합니다',
   'note.spoiled': '음식 {n}개가 상해서 버렸습니다',
   'note.found': '연구를 마쳤습니다: {project}',
+  'chip.next': '연구를 마쳤습니다: {project}. 다음 연구를 고르세요',
   'note.joined': '모듈을 붙였습니다. 지금 연료로 달릴 시간: {before} → {after}시간',
   'note.closed': '새 모듈을 벽으로 다 둘렀습니다',
   'otter.outfit.work': '작업복 차림',
