@@ -867,7 +867,7 @@ export class LookFx {
         const seed = Math.floor(u) * 20 + i;
         const j = (hash2(seed, n, 61) - 0.5) * 1.3 * k;
         // Where the wind would blow it over the base, the pipe pushes it out past the hull first.
-        const out = 1.5 * (1 - (1 - k) ** 2) * Math.max(0, ux * e.out[0] + uy * e.out[1]);
+        const out = 3.4 * (1 - (1 - k) ** 2) * Math.max(0, ux * e.out[0] + uy * e.out[1]);
         s.smoke(e.x - vx * k * life * 0.8 - uy * j + e.out[0] * out, 1 + k * 1.9, e.z - vy * k * life * 0.8 + ux * j + e.out[1] * out, 0.45 + k * 2.3, EXHAUST, 0.75 + hash2(seed, n, 62) * 0.5, 0.75 * thin * Math.min(1, k * 30) * (1 - k) ** 1.1, seed, seed, 1);
       }
     });
