@@ -554,7 +554,9 @@ function purchase(world: World, config: GameConfig, buy: Buy, parts = false): Ga
   if (!b) return null;
   const { structures, objects } = config.battle;
   const cost = structures[buy]?.cost ?? objects[buy]?.cost ?? {};
-  if (Object.keys(cost).some((item) => spare(b, item) < (cost[item] ?? 0))) return null;
+  // Components are made for a plan that waits for them, once there is a workbench.
+  const made = b.objects.flatMap((o) => (objects[o.def]?.device?.dishes ? [] : Object.keys(objects[o.def]?.device?.recipes ?? {})));
+  if (Object.keys(cost).some((item) => !made.includes(item) && spare(b, item) < (cost[item] ?? 0))) return null;
   const { map } = world.state;
   const spots = (parts && buy === 'materialRack' ? b.joined : [b.deck, ...b.joined]).flatMap((part) => (FLOORS[buy] ?? WALLS).map(([x, y, turned]) => ({ tile: (part.y + y) * map.width + part.x + x, turned })));
   const covered = new Set([...b.objects, ...b.jobs].flatMap((o) => (objects[o.def] ? footprint(objects[o.def] as DeckObjectDef, o.tile, o.turned, map.width) : [o.tile])).concat(Object.keys(b.crops).map(Number)));
