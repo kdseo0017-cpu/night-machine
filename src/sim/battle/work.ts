@@ -10,7 +10,7 @@ import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
 import { crewOf, fuelUrgent, heartOf, inputOf, leftFor, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls, moreWanted, shareOf, underWay } from './food';
-import { amountOf, atHand, available, freshAt, fuelKinds, givesBack, goodsAt, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
+import { amountOf, atHand, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
@@ -124,8 +124,9 @@ export function findFuelTrip(g: Board, o: Otter): Trip | null {
     return null;
   };
   const stored = (from: Place, item: string): boolean => !inRig(g, from) && !inTray(g, from, item);
-  // A whole load of any kind comes before the crumbs of the first.
-  return trip(false, stored) ?? (any ? trip(true, stored) : null) ?? trip(any, anywhere);
+  // A whole load of any kind comes before the crumbs of the first, also one that waits in a refinery.
+  const waits = (from: Place, item: string): boolean => inTray(g, from, item) && available(g, from, item) * (g.cfg.items[item]?.volume ?? 0) >= g.cfg.goods.lotVolume;
+  return trip(false, stored) ?? (any ? (trip(false, waits) ?? trip(true, stored)) : null) ?? trip(any, anywhere);
 }
 
 /** A trip for what a device lacks to make a piece, or null when there is none within reach. */
@@ -133,6 +134,9 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): T
   const def = objectDef(g.cfg, device).device;
   const input = def && inputOf(def, makes);
   if (!def || !input) return null;
+  const place: Place = { at: 'object', id: device.id };
+  // Before the dark nothing goes to where it would be out of reach on the road.
+  if (isProvision(g, input.item) && bringsOver(g) && !onTheRoad(g, placeTiles(g, place))) return null;
   // The cook fetches for all the dishes that are wanted, in one go; a machine that runs on gets its tray filled.
   const { recipes } = def;
   // The one it has set out to make counts as made already.
@@ -141,17 +145,21 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): T
   // Without a limit it fetches for as many as it makes before it looks for other work.
   const session = Math.ceil((g.cfg.otter.stintHours * hourTicks(g.config)) / pieceTicks(g, def, makes));
   // A device that others compete with for its material takes no more than they leave.
+  const has = inside(g, device, input.item);
   const free = def.dishes ? FAR : leftFor(g, device, input, makes);
   const all = !recipes ? FAR : ahead(makes) === Infinity ? session * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.item === input.item && ahead(x) < Infinity ? ahead(x) * recipes[x].per : 0), 0);
-  const most = Math.min(free, Math.max(input.per, all) - amountOf(device.holds, input.item));
-  return fetch(g, reach, { at: 'object', id: device.id }, input.item, most, true, def.dishes, (from) => from.at !== 'object' || from.id !== device.id);
+  const wish = Math.max(input.per, all) - has;
+  const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || !inTray(g, from, input.item));
+  // Fuel is fetched in loads, here as for the generator: nobody runs for each piece the rig pumps up.
+  const { fuel, volume } = g.cfg.items[input.item] ?? { fuel: 0, volume: 0 };
+  return trip && fuel > 0 && trip.haul.amount < wish && trip.haul.amount * volume < g.cfg.goods.lotVolume ? null : trip;
 }
 
 /** Can the next piece be made with what lies in the device and what can be reached? */
 export function fedWithin(g: Board, reach: Reach, device: DeckObject, makes: string): boolean {
   const def = objectDef(g.cfg, device).device;
   const input = def && inputOf(def, makes);
-  return !input || amountOf(device.holds, input.item) >= input.per || inputTrip(g, reach, device, makes) !== null;
+  return !input || inside(g, device, input.item) >= input.per || inputTrip(g, reach, device, makes) !== null;
 }
 
 /** Sends a worker for what its device lacks. False when there is none within reach. */

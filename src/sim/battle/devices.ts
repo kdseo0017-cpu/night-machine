@@ -9,8 +9,8 @@ import { at, nobodyMay, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, hourTicks, skyAt } from './calendar';
 import { addedModules, footprint, objectDef, roomAt } from './derive';
 import { wanted } from './food';
-import { amountOf, atHand, available, change, fits, fuelKinds, fuelWorth, hauls, lay, objectAt, objectBusy, putDown, room, total, volumeOf } from './goods';
-import { jobTakes, leaveWork } from './jobs';
+import { amountOf, atHand, available, awaited, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, objectAt, objectBusy, plansLack, putDown, room, total, volumeOf } from './goods';
+import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
 import { projectNow, study } from './research';
@@ -44,27 +44,27 @@ export function inputOf(device: DeviceDef, makes: string): { item: string; per: 
 }
 
 /**
- * How much of an item a device may still take from what lies free. What plans lack of it is theirs, so that a stock
- * target never holds up building; but when a plan waits for the very thing the device makes, as much as that takes is
- * the device's.
+ * How much of an item is a device's to use, with what lies in its tray. What plans lack of it is theirs, so that a
+ * stock target never holds up building; but when a plan waits for the very thing the device makes, as much as that
+ * takes is the device's.
  */
 export function leftFor(g: Board, o: DeckObject, input: { item: string; per: number }, makes: string): number {
-  // What lies in its own tray is there already.
-  const free = atHand(g, input.item) - Math.max(0, available(g, { at: 'object', id: o.id }, input.item));
-  const lack = (item: string): number => g.b.jobs.reduce((sum, j) => sum + (jobTakes(g, j) ? room(g, { at: 'job', id: j.id }, item) : 0), 0);
-  const plans = lack(input.item);
-  if (plans === 0) return free;
-  const awaited = Math.max(0, lack(makes) - atHand(g, makes)) * input.per - amountOf(o.holds, input.item);
-  return Math.max(0, Math.min(free, Math.max(free - plans, awaited)));
+  const all = allOf(g, o, input.item);
+  const plans = plansLack(g, input.item);
+  return plans === 0 ? all : Math.max(0, Math.min(all, Math.max(all - plans, awaited(g, makes) * input.per)));
 }
 
-/** What one piece lacks: nothing (null) when it is in the device or lies free. */
+/** What lies free of an item, and what is in the device already. */
+function allOf(g: Board, o: DeckObject, item: string): number {
+  return atHand(g, item) - Math.max(0, available(g, { at: 'object', id: o.id }, item)) + inside(g, o, item);
+}
+
+/** What one piece lacks: nothing (null) when it is in the device or lies free. For a plan even a piece that is begun is put aside; its work is kept. */
 function lacks(g: Board, o: DeckObject, device: DeviceDef, item: string): 'noInput' | 'plansFirst' | null {
   const input = inputOf(device, item);
-  const need = input ? input.per - amountOf(o.holds, input.item) : 0;
-  if (!input || need <= 0) return null;
-  if (atHand(g, input.item) - Math.max(0, available(g, { at: 'object', id: o.id }, input.item)) < need) return 'noInput';
-  return leftFor(g, o, input, item) < need ? 'plansFirst' : null;
+  if (!input) return null;
+  if (allOf(g, o, input.item) < input.per) return 'noInput';
+  return leftFor(g, o, input, item) < input.per ? 'plansFirst' : null;
 }
 
 /**
@@ -104,7 +104,7 @@ export function readiness(g: Board, o: DeckObject): DeviceStatus {
   if (device.dishes && next.item && !fits(g, next.item, 1)) return 'noRoom';
   const input = inputOf(device, next.item);
   if (next.why) return next.why;
-  return (input && amountOf(o.holds, input.item) < input.per) ? 'noInput' : 'working';
+  return input && inside(g, o, input.item) < input.per ? 'noInput' : 'working';
 }
 
 /** Can somebody sit down at it now? What it lacks he brings himself. */

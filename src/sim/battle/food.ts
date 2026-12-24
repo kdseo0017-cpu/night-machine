@@ -8,7 +8,7 @@ import { assignCare } from './care';
 import { hourTicks, type Sky } from './calendar';
 import { objectDef } from './derive';
 import { homePower } from './devices';
-import { amountOf, available, change, keepsFor, kindsIn, objectAt, putDown, room, spread, takeFrom, total } from './goods';
+import { amountOf, available, awaited, change, keepsFor, kindsIn, objectAt, putDown, room, spread, takeFrom, total } from './goods';
 import { nowTick, remember } from './needs';
 import type { DeckObject, Goods, Otter } from './types';
 import { FAR, approach, claimed, reachOf, offLimits, onTheRoad, placeTiles } from './ways';
@@ -275,10 +275,16 @@ export function moreWanted(g: Board, item: string): number {
   return all.some((x) => g.b.targets[x]?.noLimit) ? Infinity : all.reduce((sum, x) => sum + (g.b.targets[x]?.amount ?? 0) - stockOf(g, x), 0);
 }
 
-/** How much of its target there is of a product, 0-1; without a limit it can wait as if there were enough. */
+/**
+ * How much of its target there is of a product, 0-1: nothing while a plan waits for it. Without a limit it is measured by
+ * the target it had at first.
+ */
 export function shareOf(g: Board, item: string): number {
   const target = g.b.targets[item];
-  return !target || target.noLimit ? 1 : Math.min(1, stockOf(g, item) / Math.max(1, target.amount));
+  if (!target) return 1;
+  if (awaited(g, item) > 0) return 0;
+  const amount = target.noLimit ? (g.cfg.day.targets[item]?.amount ?? 0) : target.amount;
+  return Math.min(1, stockOf(g, item) / Math.max(1, amount));
 }
 
 /**

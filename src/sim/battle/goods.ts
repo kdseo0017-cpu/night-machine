@@ -7,6 +7,7 @@ import type { BattleConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
 import { FOUR, eachDeckTile, objectDef } from './derive';
+import { jobTakes } from './jobs';
 import { jobTiles, otterFloor } from './placement';
 import { canGoOut } from './ways';
 import type { BattleState, DeckObject, Goods, Haul, Job, Otter, Place } from './types';
@@ -148,16 +149,36 @@ export function givesBack(g: Board, o: DeckObject): boolean {
 }
 
 /**
- * Pieces of an item that stay in a device: all that it takes in, or what is in the dish that was begun. At a workbench or
- * a refinery nobody works at, steel for plans and shale for the generator can be had out of the tray.
+ * Pieces of an item that stay in a device: all that it takes in, or what is in the dish that was begun. Out of the tray
+ * of a workbench or a refinery plans get their steel and the generator its shale: while an otter works there all but
+ * the piece that is begun, and what plans wait for from this very machine.
  */
 function kept(g: Board, o: DeckObject, item: string): number {
   const device = objectDef(g.cfg, o).device;
   if (device?.takes?.item !== item) return 0;
-  if (device.recipes && !device.dishes) return g.b.otters.some((x) => x.device === o.id) ? Infinity : 0;
+  if (device.recipes && !device.dishes) {
+    const per = device.recipes[o.makes]?.per ?? 0;
+    return g.b.otters.some((x) => x.device === o.id) ? per * Math.max(o.progress > 0 ? 1 : 0, awaited(g, o.makes)) : 0;
+  }
   if (!givesBack(g, o)) return Infinity;
   const recipe = o.progress > 0 ? device.recipes?.[o.makes] : undefined;
   return recipe?.item === item ? recipe.per : 0;
+}
+
+/** Pieces of an item that plans still lack and nobody is bringing. */
+export function plansLack(g: Board, item: string): number {
+  return g.b.jobs.reduce((sum, j) => sum + (jobTakes(g, j) ? room(g, { at: 'job', id: j.id }, item) : 0), 0);
+}
+
+/** Those of them that are not aboard either, so that they have to be made. */
+export function awaited(g: Board, item: string): number {
+  const lack = plansLack(g, item);
+  return lack === 0 ? 0 : Math.max(0, lack - atHand(g, item));
+}
+
+/** What a device has in its tray for its next pieces: not what somebody is on the way to fetch out of it. */
+export function inside(g: Board, o: DeckObject, item: string): number {
+  return amountOf(o.holds, item) - promised(g, { at: 'object', id: o.id }, item, 'out');
 }
 
 /** Pieces that can still be promised from a place: what lies on tiles or is in tanks, and what devices have made. */

@@ -497,9 +497,9 @@ function leftOutside(b: BattleState): Goods {
   return out;
 }
 
-/** Finished pieces that count against a stock target: all but those that were brought to a plan. */
+/** Pieces of a product, finished and begun, without what lies at plans. */
 function inStock(b: BattleState, item: string): number {
-  return (b.made[item] ?? 0) - (b.used[item] ?? 0) - b.jobs.reduce((sum, j) => sum + (j.got[item] ?? 0), 0);
+  return b.objects.filter((o) => o.makes === item && o.progress > 0).length + (b.made[item] ?? 0) - (b.used[item] ?? 0) - b.jobs.reduce((sum, j) => sum + (j.got[item] ?? 0), 0);
 }
 
 /**
@@ -512,10 +512,8 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
   const cfg = config.battle;
   const out: string[] = [];
   const spent: Goods = {};
-  const made: Goods = {};
   for (const e of events) {
     if (e.type !== 'device.made') continue;
-    made[e.item] = (made[e.item] ?? 0) + 1;
     const def = b.objects.find((o) => o.id === e.object)?.def ?? '';
     const device = cfg.objects[def]?.device;
     const input = device?.recipes?.[e.item] ?? device?.takes;
@@ -525,9 +523,12 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
   const heaps = leftOutside(b);
   const gone = (item: string): number => (b.used[item] ?? 0) - (before.used[item] ?? 0) - (heaps[item] ?? 0) + (before.heaps[item] ?? 0);
   for (const item of Object.keys(spent)) if (gone(item) < (spent[item] as number)) out.push(`${spent[item]} ${item} went into what was made, ${gone(item)} left the books`);
-  for (const item of Object.keys(made)) {
-    const target = b.targets[item];
-    if (target && !target.noLimit && !cfg.day.items[item] && inStock(b, item) > Math.max(target.amount, before.stock[item] ?? 0)) out.push(`${inStock(b, item)} ${item} made for a target of ${target.amount}`);
+  // A piece that is begun counts, and is finished even when the target is lowered meanwhile: so nothing is begun past it.
+  for (const o of b.objects) {
+    const target = b.targets[o.makes];
+    const begun = o.progress > 0 && (!before.begun.includes(o.id) || events.some((e) => e.type === 'device.made' && e.object === o.id));
+    if (!begun || !target || target.noLimit || cfg.day.items[o.makes] || inStock(b, o.makes) <= target.amount) continue;
+    out.push(`a ${o.makes} is begun with ${inStock(b, o.makes)} aboard or begun and a target of ${target.amount}`);
   }
   // What the fire took is on it, but for the one part that may have burnt down in this tick.
   const taken = Object.keys(cfg.items).reduce((sum, item) => sum + (gone(item) - (spent[item] ?? 0)) * (cfg.items[item]?.fuel ?? 0), 0);
@@ -540,8 +541,8 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
 export interface BattleMark {
   used: Goods;
   heaps: Goods;
-  /** Finished pieces of each product with a target. */
-  stock: Goods;
+  /** The devices with a piece begun. */
+  begun: number[];
   fire: number;
   rolls: boolean;
   studied: number;
@@ -599,7 +600,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
   return {
     used: { ...b.used },
     heaps: leftOutside(b),
-    stock: Object.fromEntries(Object.keys(b.targets).map((item) => [item, inStock(b, item)])),
+    begun: b.objects.flatMap((o) => (o.progress > 0 ? [o.id] : [])),
     fire: onFire(b),
     rolls: rolls(b),
     studied: studied(b, config),
