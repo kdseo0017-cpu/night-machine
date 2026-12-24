@@ -126,6 +126,14 @@ interface Game {
   lateIn: number;
   struckOut: number;
   downOut: number;
+  /** Day each project was done, components made by each day, steel aboard at its end, and pieces of better fuel made. */
+  found: Record<string, number>;
+  parts: Record<number, number>;
+  steel: Record<number, number>;
+  refined: number;
+  /** Dark eras it lived through, and whether it was there after the first raid. */
+  eras: number;
+  raided: boolean;
   /** What the checks of every run found. */
   faults: string[];
   seconds: number;
@@ -228,6 +236,9 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     }
   };
   const faults = new Set<string>();
+  const found: Record<string, number> = {};
+  const parts: Record<number, number> = {};
+  const steel: Record<number, number> = {};
   const darks: Game['darks'] = [];
   const outside = { stops: [] as number[], fuelAtDark: [] as number[], tanks: [] as Game['tanks'], shaleAfter: [] as number[], alarmsOut: 0, lateIn: 0, struckOut: 0, downOut: 0 };
   let stops = 1;
@@ -238,7 +249,12 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   };
   while (!world.over && !over() && world.clock.tick < limit) {
     const { events } = sim.step(world, act(world));
-    if (world.clock.tick % every === 0) look();
+    if (world.clock.tick % every === 0) {
+      look();
+      const today = skyAt(config, calendarTick(b, world.clock)).day;
+      parts[today] = b.made.component ?? 0;
+      steel[today] = total(b, 'steel');
+    }
     for (const e of events) {
       if (e.type === 'era.dark') {
         outside.stops.push(stops);
@@ -252,9 +268,10 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       else if (e.type === 'raid.contact') outside.lateIn += b.otters.filter((o) => isOut(o.id)).length;
       else if (e.type === 'otter.struck' && isOut(e.otter)) outside.struckOut++;
       if (e.type === 'otter.down' && isOut(e.otter)) outside.downOut++;
+      if (e.type === 'research.done') found[e.project] = calendarTick(b, world.clock) / day + 1;
       if (e.type === 'era.dark') darks.push({ before: total(b, 'ore'), after: -1, steel: b.made.steel ?? 0 });
       const last = darks.at(-1);
-      if (e.type === 'era.light') outside.shaleAfter.push(total(b, 'shale'));
+      if (e.type === 'era.light') outside.shaleAfter.push(total(b, 'shale') + total(b, 'chemfuel') * (config.battle.items.chemfuel?.fuel ?? 0));
       if (e.type === 'era.light' && last) Object.assign(last, { after: total(b, 'ore'), steel: (b.made.steel ?? 0) - last.steel });
       if (e.type === 'otter.down') life.downs[e.cause] = (life.downs[e.cause] ?? 0) + 1;
       else if (e.type === 'otter.ate') life.meals[e.item] = (life.meals[e.item] ?? 0) + 1;
@@ -298,6 +315,12 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     beds,
     darks: darks.filter((x) => x.after >= 0),
     ...outside,
+    found,
+    parts,
+    steel,
+    refined: b.made.chemfuel ?? 0,
+    eras: b.era.survived,
+    raided: b.records.length > 1 || (b.records.length === 1 && b.raid === null && !world.over),
     faults: [...faults],
     seconds: (performance.now() - from) / 1000,
   };
@@ -373,6 +396,20 @@ function report(bot: BotName, games: Game[]): void {
   console.log(`  down a game        ${counts((x) => x.downs) || 'nobody'}`);
   const base = games.filter((g) => g.shut > 0);
   console.log(`  start closed       in ${percent(base.length / games.length)} of the games, after ${mean(base.map((g) => g.shut)).toFixed(1)} hours (longest ${Math.max(0, ...base.map((g) => g.shut)).toFixed(1)}); a bed for each after ${mean(games.filter((g) => g.beds > 0).map((g) => g.beds)).toFixed(1)}`);
+  for (const project of [...new Set(games.flatMap((g) => Object.keys(g.found)))]) {
+    const days = games.flatMap((g) => (g.found[project] === undefined ? [] : [g.found[project]]));
+    console.log(`  researched         ${project} in ${days.length} of ${games.length} games, on day ${mean(days).toFixed(1)} (${Math.min(...days).toFixed(1)}-${Math.max(...days).toFixed(1)})`);
+  }
+  for (const day of [5, 10, 20]) {
+    const there = games.filter((g) => g.parts[day] !== undefined);
+    if (there.length > 0) console.log(`  by day ${String(day).padStart(2)}          ${there.length} games: components made ${spread(there.map((g) => g.parts[day] ?? 0))}, steel aboard ${spread(there.map((g) => g.steel[day] ?? 0))}`);
+  }
+  if (games.some((g) => g.refined > 0)) console.log(`  refined            ${spread(games.map((g) => g.refined))} pieces a game`);
+  for (const n of [0, 1]) {
+    const hours = games.flatMap((g) => (g.fuelAtDark[n] === undefined ? [] : [g.fuelAtDark[n]]));
+    if (hours.length > 0) console.log(`  departure ${n + 1}        ${hours.length} games: ${spread(hours)} hours of fuel`);
+  }
+  console.log(`  lived through      the first raid ${games.filter((g) => g.raided).length}, the first dark era ${games.filter((g) => g.eras > 0).length}, the second ${games.filter((g) => g.eras > 1).length} of ${games.length} games`);
   const joined = games.filter((g) => g.joined > 0);
   const closed = games.filter((g) => g.closed > 0);
   console.log(`  bought module      joined in ${percent(joined.length / games.length)} of the games on day ${spread(joined.map((g) => g.joined))}, closed in ${percent(closed.length / games.length)} on day ${spread(closed.map((g) => g.closed))}`);

@@ -12,6 +12,10 @@
  *   empty, or its rig alone would not bring up the shale for the dark in time, it drives to the nearest shale field it has
  *   not been on, whichever way that is; in the dark it takes another direction every time. As
  *   soon as it has the steel it buys another module, and puts a door through the old hull.
+ *   With two turrets up it has the refinery researched, then the mortar: its smith does nothing else meanwhile. The
+ *   refinery makes shale into better fuel as soon as it stands.
+ * - mortarFirst: the same, but the mortar is researched first, and the refinery after it.
+ * - noResearch: the same without a research bench, and so without mortar and refinery.
  * - wraps: the same, but it puts walls around both modules instead of closing the cut.
  * - shutOut: it closes the cut with plain walls, no door, and has its racks on the bare deck behind them.
  * - halves: walls around both modules and between them; a bed and the racks are in the half without the generator.
@@ -37,9 +41,9 @@ import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import { total } from '../../src/sim/battle/goods';
 import type { GameCommand } from '../../src/sim/types';
 
-export type BotName = 'sensible' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'digger' | 'idle';
+export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'digger' | 'idle';
 
-type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module';
+type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module' | 'researchBench' | 'refinery';
 
 interface Plan {
   /** Bought in this order. */
@@ -51,6 +55,8 @@ interface Plan {
   /** Its stock targets for meals are 0. */
   noMeals?: boolean;
   overwork?: boolean;
+  /** What it has researched, in this order; the mortar and the refinery are bought as soon as they are open. */
+  finds?: readonly string[];
   /** Drives on in the light, to fresh ground and shale fields. */
   roams: boolean;
   /**
@@ -65,10 +71,12 @@ interface Plan {
   parts?: boolean;
 }
 
-const SENSIBLE: readonly Buy[] = ['turret', 'turret', 'materialRack', 'fuelTank', 'module', 'turret', 'turret', 'materialRack', 'pebbleBoard', 'mortar', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'turret', 'turret', 'turret', 'turret'];
+const SENSIBLE: readonly Buy[] = ['turret', 'turret', 'researchBench', 'refinery', 'materialRack', 'fuelTank', 'module', 'turret', 'turret', 'materialRack', 'pebbleBoard', 'mortar', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'turret', 'turret', 'turret', 'turret'];
 
 const PLANS: Record<BotName, Plan | null> = {
   sensible: { buys: SENSIBLE, shale: 500, roams: true },
+  mortarFirst: { buys: SENSIBLE, shale: 500, roams: true, finds: ['mortar', 'refinery'] },
+  noResearch: { buys: SENSIBLE.filter((x) => x !== 'researchBench' && x !== 'refinery' && x !== 'mortar'), shale: 500, roams: true, finds: [] },
   wraps: { buys: SENSIBLE, shale: 500, roams: true, wraps: true },
   shutOut: { buys: SENSIBLE, shale: 500, roams: true, parts: true },
   halves: { buys: SENSIBLE, shale: 500, roams: true, wraps: true, parts: true },
@@ -86,6 +94,9 @@ const PLANS: Record<BotName, Plan | null> = {
   digger: { buys: [], shale: 500, roams: true },
   idle: null,
 };
+/** What a bot has researched when its plan does not say. */
+const FINDS: readonly string[] = ['refinery', 'mortar'];
+
 export const BOTS = Object.keys(PLANS) as readonly BotName[];
 
 type Spot = readonly [x: number, y: number, turned?: boolean];
@@ -112,9 +123,11 @@ const OPENING: readonly (readonly [def: string, ...Spot])[] = [
   ['smelter', 5, 6, true],
   ['fuelTank', 3, 1],
   ['materialRack', 7, 4],
+  // The rack takes a component.
+  ['workbench', 6, 7],
   ['freezerRack', 2, 2],
   // The stone alone fills four of them.
-  ['materialRack', 6, 7],
+  ['materialRack', 3, 6],
   ['materialRack', 5, 7],
   ['materialRack', 1, 3],
 ];
@@ -141,6 +154,16 @@ const WALLS: readonly Spot[] = [
 /** Floor for what stands on it. */
 const FLOORS: Record<string, readonly Spot[]> = {
   smelter: [[5, 6, true]],
+  researchBench: [
+    [3, 2],
+    [6, 2],
+  ],
+  refinery: [
+    [6, 3],
+    [4, 6, true],
+    [1, 3],
+    [3, 6, true],
+  ],
   materialRack: [
     [7, 3],
     [6, 7],
@@ -232,6 +255,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
   let turned = 0;
   let course = 0;
   const been = new Set<string>();
+  const owned = new Set<string>();
   return (world) => {
     const b = world.state.battle;
     if (!b) return [];
@@ -241,7 +265,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
       since = world.clock.tick;
     }
     const waited = (world.clock.tick - since) / config.tickRate;
-    if (b.raid && plan?.fights && total(b, battle.fuel.item) > ROAM_FUEL) {
+    if (b.raid && plan?.fights && fuelAboard(b, config) > ROAM_FUEL) {
       const { turn, rides, hops } = plan.fights;
       const { phase: way, leaving } = b.travel;
       const off = way === 'moving' || way === 'folding' || leaving;
@@ -267,14 +291,14 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     if (b.leverDown) return waited >= REACT ? [{ type: 'lever.set', down: false }] : [];
     const sky = skyAt(config, calendarTick(b, world.clock));
     const { phase: drive } = b.travel;
-    if (drive === 'anchored' && (sky.dark || sky.toDark <= LEAVE * config.tickRate) && total(b, battle.fuel.item) > 0) {
+    if (drive === 'anchored' && (sky.dark || sky.toDark <= LEAVE * config.tickRate) && fuelAboard(b, config) > 0) {
       const [dx, dy] = COURSES[(b.era.survived + world.meta.seed) % COURSES.length] as readonly [number, number];
       return [{ type: 'travel.steer', dx, dy }];
     }
     if (drive === 'moving' && !sky.dark && sky.toDark > LEAVE * config.tickRate) {
       if (b.travel.way && !b.travel.way.on) return [];
       // It is light again: to a field, unless the fuel runs low.
-      const go = plan?.roams && total(b, battle.fuel.item) >= ROAM_FUEL / 2 ? toField(world, config, been) : null;
+      const go = plan?.roams && fuelAboard(b, config) >= ROAM_FUEL / 2 ? toField(world, config, been) : null;
       return [go ?? { type: 'travel.set', moving: false }];
     }
     if (plan?.noMeals) {
@@ -288,6 +312,17 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     if (!plan || world.clock.tick % 30 !== 0) return [];
     // Steel is made as long as there is ore: in the dark there is little else to do.
     if (plan.buys.length > 0 && b.targets.steel?.noLimit === false) return [{ type: 'target.set', item: 'steel', amount: b.targets.steel.amount, noLimit: true }];
+    // Research, once there is a bench: the smith does it before everything else, and goes back to its smelter afterwards.
+    const finds = plan.finds ?? FINDS;
+    const next = finds.find((x) => !b.research.done.includes(x));
+    if (b.objects.some((o) => battle.objects[o.def]?.device?.researches)) {
+      if (next && b.research.line[0] !== next) return [{ type: 'research.choose', project: next }];
+      const smith = b.otters[1];
+      if (smith && smith.marks.research !== (next ? 'first' : 'helping')) return [{ type: 'otter.mark', otter: smith.id, column: 'research', mark: next ? 'first' : 'helping' }];
+      if (smith && smith.marks.crafting !== (next ? 'normal' : 'first')) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: next ? 'normal' : 'first' }];
+    }
+    const refined = Math.ceil(plan.shale / (battle.items.chemfuel?.fuel ?? 1));
+    if (b.targets.chemfuel && b.targets.chemfuel.amount !== refined && refined > 0) return [{ type: 'target.set', item: 'chemfuel', amount: refined, noLimit: false }];
     const first = opening[opened];
     if (first && drive === 'anchored') {
       const [def, x, y, turned = false] = first;
@@ -313,7 +348,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     if (rig && rig.on !== plan.shale > 0) return [{ type: 'device.power', object: rig.id, on: plan.shale > 0 }];
     // With each module that was bought the same drive takes half as much again.
     const added = b.joined.length - battle.start.modules.length;
-    const lacking = plan.shale * (1 + added / 2) - total(b, battle.fuel.item);
+    const lacking = plan.shale * (1 + added / 2) - fuelAboard(b, config);
     // Stone for the plans first, then for repairs.
     const lacks = b.jobs.reduce((n, j) => n + (j.cost.stone ?? 0), 0) - total(b, 'stone');
     if (lacks > -STONE) stony = true;
@@ -326,7 +361,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
       const hoursLeft = sky.toDark / hourTicks(config);
       const pace = battle.objects[rig?.def ?? '']?.device?.perHour ?? 0;
       const dry = lacking > 0 && plan.shale > 0 && lacking > 0.8 * pace * hoursLeft && !overField(world, config);
-      const may = plan.roams && !sky.dark && hoursLeft > LATE && total(b, battle.fuel.item) >= ROAM_FUEL && !b.jobs.some((j) => j.layer === 'deck');
+      const may = plan.roams && !sky.dark && hoursLeft > LATE && fuelAboard(b, config) >= ROAM_FUEL && !b.jobs.some((j) => j.layer === 'deck');
       const go = may && (empty || dry) ? toField(world, config, been) : null;
       if (go) return [go];
     }
@@ -338,6 +373,16 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     if (tank) return [tank];
     const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? purchase(world, config, 'materialRack', plan.parts) : null;
     if (rack) return [rack];
+    // What research has opened comes before the list.
+    for (const def of ['refinery', 'mortar'] as const) {
+      if (!plan.buys.includes(def) || !b.research.done.includes(def) || owned.has(def)) continue;
+      const command = purchase(world, config, def, plan.parts);
+      const cost = battle.structures[def]?.cost ?? battle.objects[def]?.cost ?? {};
+      // It waits for the goods, but not for a place where there is none.
+      if (command || Object.keys(cost).every((item) => spare(b, item) >= (cost[item] ?? 0))) owned.add(def);
+      return command ? [command] : [];
+    }
+    while (plan.buys[bought] === 'refinery' || plan.buys[bought] === 'mortar') bought++;
     const buy = plan.buys[plan.more ? Math.min(bought, plan.buys.length - 1) : bought];
     if (buy === 'module') {
       // While it is being built the list goes on.
@@ -491,6 +536,11 @@ function racksFull(world: World, config: GameConfig): boolean {
     return sum + (def && def.rackVolume > 0 && def.coolDraw === 0 ? def.rackVolume - volume(o.tile) : 0);
   }, 0);
   return free < goods.carryVolume;
+}
+
+/** All fuel aboard, in pieces of shale. */
+function fuelAboard(b: BattleState, { battle }: GameConfig): number {
+  return Object.keys(battle.items).reduce((sum, item) => sum + total(b, item) * (battle.items[item]?.fuel ?? 0), 0);
 }
 
 /** Steel nobody has plans for yet. */

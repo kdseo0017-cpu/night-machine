@@ -34,6 +34,8 @@ export const PRESSED = [
   'fuel.fill',
   'target.set',
   'device.power',
+  'research.choose',
+  'research.line',
   'otter.mark',
   'otter.shift',
   'otter.diet',
@@ -110,6 +112,14 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
     });
     if (doors.length > 0 && rng.chance(0.2)) out.push({ type: 'build.place', def: 'door', tile: Number(rng.pick(doors)), turned: false });
   }
+  // The three that make more of what there is, and something to find out: else chance would hardly ever bring them all together.
+  const { objects, research } = config.battle;
+  if (!b.leverDown && rng.chance(0.02)) {
+    const def = rng.pick(Object.keys(objects).filter((id) => objects[id]?.device?.researches || objects[id]?.device?.recipes));
+    const spot = at(rng.int(1, b.deck.size - 2), rng.int(1, b.deck.size - 2));
+    if (!b.objects.some((o) => o.def === def) && !b.jobs.some((j) => j.def === def)) out.push({ type: 'build.place', def, tile: spot, turned: rng.chance(0.5) });
+  }
+  if (b.research.line.length === 0 && rng.chance(0.03)) out.push({ type: 'research.choose', project: rng.pick(Object.keys(research)) });
   const patient = b.otters.some((o) => o.care?.ordered) ? undefined : b.otters.find((o) => o.down && o.bed < 0);
   const helpers = b.otters.filter((o) => !o.down);
   if (patient && helpers.length > 0 && rng.chance(0.06)) out.push({ type: 'otter.help', otter: rng.pick(helpers).id, patient: patient.id });
@@ -158,7 +168,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'otter.arm', otter: rng.pick(b.otters).id, on: rng.chance(0.3) }),
     () => ({ type: 'crew.stance', stance: rng.pick(['post', 'inside'] as const) }),
     () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'gearRack', 'fuelTank', 'fuelTank', 'pebbleBoard', 'nothing']), tile: tile(), turned, more: rng.chance(0.3) }),
-    () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'stove', 'freezerRack']), tile: innerTile(), turned }),
+    () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'stove', 'freezerRack', 'workbench', 'refinery', 'researchBench']), tile: innerTile(), turned }),
     () => ({ type: 'build.place', def: rng.pick(['turret', 'mortar']), tile: Number(rng.pick(Object.keys(map.base))), turned }),
     () => ({ type: 'mount.move', from: rng.chance(0.9) && mounts.length > 0 ? rng.pick(mounts) : tile(), to: rng.chance(0.8) ? Number(rng.pick(Object.keys(map.base))) : tile() }),
     () => ({ type: 'object.move', object: rng.pick(b.objects).id, tile: tile(), turned }),
@@ -173,6 +183,8 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'door.lock', tile: tile(), locked: rng.chance(0.5) }),
     () => ({ type: 'target.set', item: rng.pick([...Object.keys(day.targets), 'shale']), amount: rng.int(0, 60), noLimit: rng.chance(0.2) }),
     () => ({ type: 'device.power', object: rng.pick(devices.length > 0 ? devices : b.objects).id, on: rng.chance(0.7) }),
+    () => ({ type: 'research.choose', project: rng.pick([...Object.keys(config.battle.research), 'nothing']) }),
+    () => ({ type: 'research.line', project: rng.pick([...Object.keys(config.battle.research), 'nothing']), on: rng.chance(0.7) }),
     () => ({ type: 'otter.mark', otter: rng.pick(b.otters).id, column: rng.pick(COLUMNS), mark: rng.pick(MARKS) }),
     () => ({ type: 'otter.shift', otter: someone(), shift: rng.pick(['day', 'night'] as const) }),
     () => ({ type: 'otter.diet', otter: someone(), diet: rng.pick(['normal', 'sparing'] as const) }),

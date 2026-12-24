@@ -24,7 +24,7 @@ import { Recorder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } fro
 import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
-import { checkBattle, checkBattleStep, checkFaults, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
+import { checkBattle, checkBattleStep, checkFaults, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
 import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
@@ -202,6 +202,9 @@ function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): G
       era: { ...battle.era, ...era },
       structures: Object.fromEntries(Object.entries(battle.structures).map(([id, x]) => [id, { ...x, buildSeconds: x.buildSeconds / 8 }])),
       otter: { ...battle.otter, hp: 20 * battle.otter.hp },
+      // Something is found out in every run, and pieces do not take a day of these short hours.
+      research: Object.fromEntries(Object.entries(battle.research).map(([id, p]) => [id, { ...p, hours: p.hours / 8 }])),
+      objects: Object.fromEntries(Object.entries(battle.objects).map(([id, o]) => [id, o.device?.recipes && !o.device.dishes ? { ...o, device: { ...o.device, recipes: Object.fromEntries(Object.entries(o.device.recipes).map(([item, r]) => [item, { ...r, seconds: Math.min(r.seconds, 4) }])) } } : o])),
       // They collapse soon and are up again soon, so that every run sees care.
       day: { ...day, malnutrition: { ...day.malnutrition, fillHours: 12, fadeHours: 6 }, exhaustion: { ...day.exhaustion, fillHours: 6, cureHours: 6 }, module: { ...day.module, buildSeconds: 6, wallShare: 0 } },
     },
@@ -212,7 +215,7 @@ const battleSeeds = Math.max(2, Math.ceil(seeds * 0.75));
 const battleTicks = Math.round((ticks * 5) / 3);
 const accepted = new Set<string>();
 /** What the runs went through. */
-const seen = { shortage: false, chase: false, grace: false, dark: false, light: false, down: false, up: false };
+const seen = { found: false, refined: false, parts: false, mixed: false, shortage: false, chase: false, grace: false, dark: false, light: false, down: false, up: false };
 
 function battleTo(battle: Sim, world: World, seed: number, until: number): World {
   const watch = new StuckWatch(battle.config);
@@ -226,6 +229,9 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
     for (const e of events) {
       if (e.type === 'turrets.power' && e.turrets.some((x) => x.power === 'off')) seen.shortage = true;
+      else if (e.type === 'research.done') seen.found = true;
+      else if (e.type === 'device.made' && e.item === 'chemfuel') seen.refined = true;
+      else if (e.type === 'device.made' && e.item === 'component') seen.parts = true;
       else if (e.type === 'era.dark') seen.dark = true;
       else if (e.type === 'era.grace') seen.grace = true;
       else if (e.type === 'era.light') seen.light = true;
@@ -233,10 +239,12 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       else if (e.type === 'otter.up') seen.up = true;
     }
     if (b.travel.phase === 'moving' && b.monsters.length > 0) seen.chase = true;
+    if (b.fuel.rest > 0) seen.mixed = true;
     const broken = [
       ...checkClockStep(before, world.clock, battle.config.tickRate),
       ...checkBattle(world, battle.config),
       ...checkBattleStep(mark, world, battle.config),
+      ...checkMaking(mark, events, world, battle.config),
       ...watch.check(world),
       ...checkFaults(events),
       ...checkStrikes(events, battle.config),
