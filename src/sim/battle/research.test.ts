@@ -5,7 +5,7 @@ import { loadWorld, saveWorld } from '../../core/serialize';
 import { readBattle, type Board } from './battle';
 import { deviceStatus } from './devices';
 import { hoursDone, offered, opens, projectNow } from './research';
-import { BARE, bench, eventsOf, HOUSE, objectOf, putObject, setAll, stageRaid, type Bench } from './testHelpers';
+import { BARE, bench, eventsOf, HOUSE, objectOf, give, putObject, setHour, setAll, stageRaid, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
@@ -97,6 +97,26 @@ describe('the bench', () => {
     expect(t.b.otters.every((o) => o.device < 0)).toBe(true);
     t.step({ type: 'research.choose', project: 'refinery' });
     t.until(() => deviceStatus(board(t), objectOf(t, DESK)) === 'working', HOUR);
+  });
+
+  it('says that all who may research have other work, and not that nobody is there', () => {
+    const t = house();
+    const status = () => deviceStatus(board(t), objectOf(t, DESK));
+    for (const o of t.b.otters.slice(0, 2)) Object.assign(o.marks, { crafting: 'first', research: 'normal' });
+    t.b.otters[2]!.marks.research = 'never';
+    for (const [x, y] of [[5, 6], [1, 6]] as const) give(t, { object: putObject(t, 'workbench', x, y) }, 'steel', 24);
+    t.step({ type: 'target.set', item: 'component', amount: 99, noLimit: false });
+    t.step({ type: 'research.choose', project: 'refinery' });
+    t.until(() => t.b.otters.slice(0, 2).every((o) => o.device >= 0), HOUR);
+    expect(status()).toBe('busy');
+    // One that has nothing to do is not busy.
+    t.b.otters[0]!.device = -1;
+    expect(status()).toBe('noOtter');
+    // Nor is anybody at night, when all of them have their time off.
+    setHour(t, 23);
+    expect(status()).toBe('noOtter');
+    for (const o of t.b.otters) o.marks.research = 'never';
+    expect(status()).toBe('nobody');
   });
 
   it('takes the hours of one otter at normal speed', () => {

@@ -502,6 +502,11 @@ function inStock(b: BattleState, item: string): number {
   return b.objects.filter((o) => o.makes === item && o.progress > 0).length + (b.made[item] ?? 0) - (b.used[item] ?? 0) - b.jobs.reduce((sum, j) => sum + (j.got[item] ?? 0), 0);
 }
 
+/** Pieces of an item that plans have not got yet. */
+function planned(b: BattleState, item: string): number {
+  return b.jobs.reduce((sum, j) => sum + Math.max(0, (j.cost[item] ?? 0) - (j.got[item] ?? 0)), 0);
+}
+
 /**
  * What the devices did in a tick: nothing is made without what goes into it, no target is passed however many work for
  * it, refining and burning neither lose nor find any fuel, and research never goes back.
@@ -523,11 +528,14 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
   const heaps = leftOutside(b);
   const gone = (item: string): number => (b.used[item] ?? 0) - (before.used[item] ?? 0) - (heaps[item] ?? 0) + (before.heaps[item] ?? 0);
   for (const item of Object.keys(spent)) if (gone(item) < (spent[item] as number)) out.push(`${spent[item]} ${item} went into what was made, ${gone(item)} left the books`);
-  // A piece that is begun counts, and is finished even when the target is lowered meanwhile: so nothing is begun past it.
+  // A piece that is begun counts, and is finished even when the target is lowered meanwhile: so nothing is begun past it,
+  // or past what plans still need if that is more; for them a piece in a machine that is off does not count.
   for (const o of b.objects) {
     const target = b.targets[o.makes];
     const begun = o.progress > 0 && (!before.begun.includes(o.id) || events.some((e) => e.type === 'device.made' && e.object === o.id));
     if (!begun || !target || target.noLimit || cfg.day.items[o.makes] || inStock(b, o.makes) <= target.amount) continue;
+    const stuck = b.objects.filter((x) => x.makes === o.makes && x.progress > 0 && (!x.on || b.jobs.some((j) => j.layer === 'object' && j.tile === x.tile))).length;
+    if (inStock(b, o.makes) - stuck <= Math.max(before.owed[o.makes] ?? 0, planned(b, o.makes))) continue;
     out.push(`a ${o.makes} is begun with ${inStock(b, o.makes)} aboard or begun and a target of ${target.amount}`);
   }
   // What the fire took is on it, but for the one part that may have burnt down in this tick.
@@ -543,6 +551,8 @@ export interface BattleMark {
   heaps: Goods;
   /** The devices with a piece begun. */
   begun: number[];
+  /** What plans had not got yet, of all that machines make. */
+  owed: Goods;
   fire: number;
   rolls: boolean;
   studied: number;
@@ -601,6 +611,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     used: { ...b.used },
     heaps: leftOutside(b),
     begun: b.objects.flatMap((o) => (o.progress > 0 ? [o.id] : [])),
+    owed: Object.fromEntries(Object.keys(b.targets).map((item) => [item, planned(b, item)])),
     fire: onFire(b),
     rolls: rolls(b),
     studied: studied(b, config),

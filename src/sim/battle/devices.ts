@@ -6,7 +6,7 @@
 import type { BattleConfig, DeviceDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import { at, nobodyMay, type Battle, type Board } from './battle';
-import { calendarTick, dayTicks, hourTicks, skyAt } from './calendar';
+import { calendarTick, dayTicks, hourTicks, skyAt, takesWork } from './calendar';
 import { addedModules, footprint, objectDef, roomAt } from './derive';
 import { wanted } from './food';
 import { amountOf, atHand, available, awaited, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, objectAt, objectBusy, plansLack, putDown, room, total, volumeOf } from './goods';
@@ -19,7 +19,7 @@ import type { DeckObject, Otter } from './types';
 import { canGoOut, onTheRoad, placeTiles, sidesOf } from './ways';
 
 /** Why a device works or stands still. */
-export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'beingMoved' | 'noInput' | 'plansFirst' | 'noProject' | 'noRoom' | 'enough' | 'noOtter' | 'nobody' | 'noPower';
+export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'beingMoved' | 'noInput' | 'plansFirst' | 'noProject' | 'noRoom' | 'enough' | 'noOtter' | 'busy' | 'nobody' | 'noPower';
 
 /**
  * Volume of a kind that a device has made and nobody has fetched. Each kind has the tray to itself.
@@ -133,6 +133,12 @@ function besideOf(g: Board, o: DeckObject): TileIndex[] {
   return sidesOf(g, footprint(objectDef(g.cfg, o), o.tile, o.turned, g.d.width));
 }
 
+/** Are some of those who may do this work on duty now, and has every one of them something else to do? */
+function allBusy(g: Board, column: DeviceDef['column']): boolean {
+  const may = g.b.otters.filter((x) => !x.down && column !== '' && x.marks[column] !== 'never' && takesWork(g.config, g.b, g.clock, x));
+  return may.length > 0 && may.every((x) => x.job >= 0 || x.device >= 0 || x.plot >= 0 || x.dig !== null || x.haul !== null || x.care !== null);
+}
+
 /** What stands before everything else that could be said of a device. */
 const FIRST: ReadonlySet<DeviceStatus> = new Set(['leverDown', 'off', 'notAnchored', 'beingMoved']);
 
@@ -152,7 +158,7 @@ export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   if (nextPiece(g, o).why === 'noInput') return 'noInput';
   const there = !device.crewed || g.b.otters.some((x) => x.device === o.id && atWork(g, x));
   if (!there && device.column !== '' && nobodyMay(g, device.column)) return 'nobody';
-  if (!there) return 'noOtter';
+  if (!there) return device.researches && allBusy(g, device.column) ? 'busy' : 'noOtter';
   if (device.draw > 0 && !homePower(g, o).powered.has(o.id)) return 'noPower';
   return status === 'working' ? 'working' : 'noOtter';
 }
