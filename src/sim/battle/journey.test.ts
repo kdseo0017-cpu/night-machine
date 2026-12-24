@@ -62,7 +62,7 @@ describe('driving', () => {
     t.run(t.seconds(1) - 1);
     t.step({ type: 'travel.set', moving: false });
     t.run(t.seconds(1) + 1);
-    expect(t.b.travel).toEqual({ phase: 'anchored', left: 0, x: 0, y: 0, gone: 0, step: { dx: 1, dy: 0, done: 0 }, way: null, leaving: false });
+    expect(t.b.travel).toEqual({ phase: 'anchored', left: 0, x: 0, y: 0, gone: 0, step: { dx: 1, dy: 0, done: 0 }, way: null, leaving: false, course: { dx: 1, dy: 0 } });
   });
 
   it('needs fuel and a raised lever; an empty store lowers the anchor', () => {
