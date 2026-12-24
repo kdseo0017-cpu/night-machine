@@ -23,7 +23,7 @@ export function around(X, Y, look, same) {
 }
 
 /**
- * options: paintOf(P, x, z, gone, [dx, dz]) = the paint at a place, and the side it lies nearest to; front = tiles by which the south side counts as farther in;
+ * options: paintOf(P, x, z, gone, [dx, dz, outside]) = the paint at a place, and the side it lies nearest to; front = tiles by which the south side counts as farther in;
  * lost(x, z) = how much of the height is broken away there, 0..1; fine = so many cells to a tile at least;
  * skip(x, z) = nothing there; sides = false: the top alone; face = the paint of the upright sides.
  */
@@ -53,7 +53,7 @@ export function lay(m, a, profile, { paintOf = (P) => P, front = 0, lost = null,
   const piece = (tri) => {
     const cu = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cv = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, { d, out } = near(cu, cv), set = sets[out ? 0 : 1], i = stretch(set, d), [p, q] = [set[i], set[i + 1]];
     if (d < set[0][0] || d > q[0] || !p[2]) return;
-    const [gu, gv] = [(near(cu + 1e-3, cv).d - near(cu - 1e-3, cv).d) / 2e-3, (near(cu, cv + 1e-3).d - near(cu, cv - 1e-3).d) / 2e-3], toward = [-Math.round(gu), -Math.round(gv)], far0 = out && !a.inner, own = rise(set, i, far0);
+    const [gu, gv] = [(near(cu + 1e-3, cv).d - near(cu - 1e-3, cv).d) / 2e-3, (near(cu, cv + 1e-3).d - near(cu, cv - 1e-3).d) / 2e-3], far0 = out && !a.inner, toward = [-Math.round(gu), -Math.round(gv), far0], own = rise(set, i, far0);
     // Round: at each end it leans as the mean of the two stretches that meet there.
     const lean = p[3] === 1 ? [i > 0 ? (rise(set, i - 1, far0) + own) / 2 : own, (rise(set, i + 1, far0) + own) / 2] : [own, own];
     m.t(...tri.map(([u, v]) => {

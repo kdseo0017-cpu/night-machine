@@ -16,7 +16,7 @@ const CAST = 0.93;
 export const GREY = paint('#8e908f', CAST), CHAMFER = paint('#9fa19f', CAST);
 const FACE = paint('#b8aa94', CAST), WET = paint('#3a3e41', 0.42);
 const FRESH = paint('#9b9d9c', 1), INSIDE = paint('#545555', 1), RUST = paint('#553526', 0.85, 0.1);
-/** The chamfer toward the player lies in the cold shade of the sky, and would be a blue line along the wall. */
+/** The outer chamfer toward the player lies in the cold shade of the sky, and would be a blue line along the wall. */
 const SUNLESS = paint('#b9aa95', CAST);
 /** The profile, see body.js: the chamfer, and the flat top. */
 const SHAPE = { out: [[0, 0.93, CHAMFER], [0.065, 0.985, GREY], [0.5, 0.985, null]] };
@@ -31,7 +31,7 @@ export function layTile(X, Y, look) {
   for (let y = Y - REACH; y <= Y + REACH; y++) for (let x = X - REACH; x <= X + REACH; x++) if (wall(x, y) && hurt(x, y)) hits.push(hitOf(x, y, hurt(x, y), at));
   const near = hits.filter((h) => Math.hypot(h.x - X - 0.5, h.z - Y - 0.5) < h.r + 0.75), broken = near.length > 0, lost = (x, z) => gone(near, x, z);
   // Broken open: raw, but one hollow and no heap of triangles.
-  const paintOf = (P, x, z, g, to) => (g <= 0 ? cast(x, z, P === CHAMFER && to?.[1] > 0 ? SUNLESS : P) : tone(mixPaint(FRESH, INSIDE, Math.min(1, g * 2.6)), 1 - Math.min(0.55, g) + 0.1 * (vnoise(x * 9, z * 9, 193) - 0.5)));
+  const paintOf = (P, x, z, g, to) => (g <= 0 ? cast(x, z, P === CHAMFER && to?.[1] > 0 && to[2] ? SUNLESS : P) : tone(mixPaint(FRESH, INSIDE, Math.min(1, g * 2.6)), 1 - Math.min(0.55, g) + 0.1 * (vnoise(x * 9, z * 9, 193) - 0.5)));
   lay(m, around(X, Y, look, look.strong), SHAPE, { paintOf, face: FACE, ...(broken ? { lost, fine: 10 } : {}) });
   for (const h of near) if (Math.floor(h.x) === X && Math.floor(h.z) === Y) wound(m, X, Y, h, at, lost);
   return m;

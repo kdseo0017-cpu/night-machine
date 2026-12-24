@@ -4,8 +4,7 @@
  * shallow step where two of them meet, and here and there a chip of fresh stone. Hardly any grain: an even fuzz all over
  * reads as felt. Whatever would be smaller than a pixel fades out, so nothing flickers when the picture moves.
  *
- * Roughnesses of 0.93 and 0.95 are poured concrete, whose boards ran along x or along z: in some places the boards have left
- * their marks, in others it is full of pores, and wet has run down it.
+ * A roughness of 0.93 is smooth poured concrete.
  *
  * Only paints with a roughness of 1 have the rock: iron and steel on the same thing stay plain.
  */
