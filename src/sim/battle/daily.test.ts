@@ -30,7 +30,7 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect([millDef.perHour, smelterDef.perHour]).toEqual([15, 5]);
     expect([millDef.draw, smelterDef.draw, B.travel.engineDraw, B.power.output]).toEqual([150, 100, 300, 500]);
     expect([B.fuel.capacity, B.fuel.perHour, B.fuel.refillBelow, B.fuel.urgentHours]).toEqual([300, 10, 0.5, 5]);
-    expect([B.structures.wall!.cost, B.structures.turret!.cost, B.structures.mortar!.cost]).toEqual([{ stone: 10 }, { steel: 20 }, { steel: 58 }]);
+    expect(['wall', 'door', 'turret', 'mortar'].map((def) => B.structures[def]!.cost)).toEqual([{ stone: 15 }, { stone: 15, steel: 5 }, { steel: 40 }, { steel: 98 }]);
     expect([B.objects.smelter!.cost, B.objects.materialRack!.cost, MILL.cost]).toEqual([{ steel: 30 }, { steel: 5 }, { steel: 40 }]);
     expect([MILL.w, MILL.h]).toEqual([1, 1]);
   });

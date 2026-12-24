@@ -8,9 +8,10 @@ import { eachDeckTile, landAt } from './derive';
 import { change, lay, total } from './goods';
 import { markedTiles } from './outside';
 import { onField } from './rig';
-import { crush, eachStanding, fieldsOnMap, groundKey, standingAt, tileOfGround } from './terrain';
-import { BARE, HOUSE, bench, eventsOf, rolling, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
-import { goalOf, goalProblem, isBound, lengthOf, onGround } from './travel';
+import { crush, eachStanding, fieldsOnMap, groundKey, inField, standingAt, tileOfGround } from './terrain';
+import { BARE, HOUSE, bench, eventsOf, give, objectOf, rolling, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
+import { fuelPlan } from './era';
+import { awaitsFuel, goalOf, goalProblem, isBound, lengthOf, onGround } from './travel';
 
 const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
@@ -157,6 +158,79 @@ describe('a goal', () => {
     expect(t.b.travel.y).toBe(y - 25);
   });
 
+  it('that is reached well before the dark brings no word about the fuel; one that is not, does as before', () => {
+    const need = B.era.darkDays * B.time.hoursPerDay;
+    const advice = (hours: number, spare: number, x: number): (string | null)[] => {
+      const t = bench(1, { ...BARE, start: FULL });
+      setHour(t, DARK - hours);
+      give(t, { object: objectOf(t, 'fuelTank').id }, B.fuel.item, (need + spare) * B.fuel.perHour - B.fuel.capacity);
+      t.step({ type: 'travel.go', x, y: 0 });
+      const out = new Set<string | null>();
+      for (let k = 0; k < t.seconds(12) && isBound(t.b.travel, true); k++) {
+        t.step();
+        if (isBound(t.b.travel, true)) out.add(fuelPlan(board(t), skyAt(t.config, calendarTick(t.b, t.world.clock))).advice);
+      }
+      return [...out];
+    };
+    const { speed } = B.travel;
+    expect(advice(20, 6, 12)).toEqual([null]);
+    // Within the warning it is enough for the way and the dark era.
+    expect(advice(B.era.warningHours, 1, 6)).toEqual([null]);
+    // It would still be on its way when the dark comes: every hour until then is driven.
+    expect(advice(10, 6, Math.ceil(12 * B.time.hourSeconds * speed))).toEqual(['anchor']);
+  });
+
+  /** On the way to 40, 10 with an empty generator: what was in the tank is gone. */
+  const dry = (): Bench => {
+    const t = bench(1, { ...BARE, ...LIGHT, start: { ...FULL, fuel: 1, goods: { preservedMeal: 15 } } });
+    const tank = objectOf(t, 'fuelTank');
+    give(t, { object: tank.id }, B.fuel.item, 150);
+    t.step({ type: 'travel.go', x: 40, y: 10 });
+    change(t.b.used, B.fuel.item, tank.holds[B.fuel.item] ?? 0);
+    tank.holds = {};
+    for (const o of t.b.otters) {
+      if (o.carry) change(t.b.used, o.carry.item, o.carry.amount);
+      o.haul = o.carry = null;
+    }
+    t.until(() => awaitsFuel(t.b.travel), HOUR);
+    return t;
+  };
+
+  it('is not forgotten when the generator runs dry: the machine goes on once somebody has brought fuel', () => {
+    const t = dry();
+    expect(goalOf(t.b.travel)).toEqual({ x: 40, y: 10 });
+    t.run(t.seconds(20));
+    expect([t.b.travel.phase, awaitsFuel(t.b.travel)]).toEqual(['anchored', true]);
+    give(t, { object: objectOf(t, 'fuelTank').id }, B.fuel.item, 150);
+    t.until(() => t.b.travel.x === 40 && t.b.travel.phase === 'anchored', 3 * HOUR);
+    expect([place(t), t.b.travel.way]).toEqual([[40, 10], null]);
+  });
+
+  it('that waits for fuel can be called off, by the lever too', () => {
+    for (const order of [{ type: 'travel.set', moving: false }, { type: 'lever.set', down: true }] as const) {
+      const t = dry();
+      if (order.type === 'lever.set') t.step({ type: 'debug.raid', count: 1 });
+      t.step(order);
+      expect(t.b.travel.way).toBe(null);
+    }
+  });
+
+  it('on the machine itself means to stop there; in the dark it changes nothing', () => {
+    for (const hour of [7, DARK + 1]) {
+      const t = bench(1, { ...BARE, start: FULL });
+      setHour(t, hour);
+      t.step();
+      t.step({ type: 'travel.steer', dx: 1, dy: 0 });
+      t.until(() => t.b.travel.x === 5 && t.b.travel.step.done > 300, HOUR);
+      expect(t.b.travel.way?.on).toBe(true);
+      const here = { type: 'travel.go', x: 5, y: 0 } as const;
+      expect(t.reason(here)).toBe(hour === 7 ? null : 'unchanged');
+      if (hour === 7) arrive(t);
+      else t.until(() => t.b.travel.x === 9, HOUR);
+      expect(place(t)).toEqual([hour === 7 ? 6 : 9, 0]);
+    }
+  });
+
   it('reached in the dark, the machine goes on the same way; a direction can be given and changed', () => {
     const t = bench(1, { ...BARE, start: FULL });
     setHour(t, DARK - 1);
@@ -170,8 +244,8 @@ describe('a goal', () => {
     t.until(() => t.b.travel.x === 60, HOUR);
     expect(Math.abs(t.b.travel.y + 40)).toBeLessThanOrEqual(1);
     expect(t.reason({ type: 'travel.steer', dx: -1, dy: 0 })).toBe('unchanged');
-    // On the spot is a goal like any other: it goes on.
-    t.step({ type: 'travel.go', x: t.b.travel.x - 1, y: t.b.travel.y });
+    // On the spot changes nothing: it goes on.
+    expect(t.reason({ type: 'travel.go', x: t.b.travel.x, y: t.b.travel.y })).toBe('unchanged');
     t.run(t.seconds(5));
     expect(t.b.travel.phase).toBe('moving');
   });
@@ -308,7 +382,21 @@ describe('the ground on the way', () => {
     const { width, height } = t.world.state.map;
     const [f] = fieldsOnMap(B, 1, t.b, width, height).sort((p, q) => Math.hypot(p.midX / 2 - 100, p.midY / 2 - 100) - Math.hypot(q.midX / 2 - 100, q.midY / 2 - 100));
     const goal = { x: Math.floor(f!.midX / 2) - t.b.deck.x - 4, y: Math.floor(f!.midY / 2) - t.b.deck.y - 4 };
-    // The outline tells it before.
+    // The outline tells it before, from far away too: at the edge of the map and past it as from beside the field.
+    for (const [x, y] of [[width - t.b.deck.x, 0], [-t.b.deck.x - 5, -7], [3, height - t.b.deck.y - 4], [70, 70]] as const) {
+      const far = structuredClone(board(t).b);
+      const g = board(t);
+      const there = onField(g, x, y);
+      far.travel.x += x;
+      far.travel.y += y;
+      const { d } = g;
+      let found = false;
+      const fields = fieldsOnMap(B, 1, far, width, height);
+      eachDeckTile(d, (tile) => {
+        found ||= fields.some((q) => inField(q, (tile % width) + far.travel.x, Math.floor(tile / width) + far.travel.y));
+      });
+      expect(there).toBe(found);
+    }
     expect([onField(board(t)), onField(board(t), goal.x, goal.y)]).toEqual([false, true]);
     t.step({ type: 'travel.go', ...goal });
     arrive(t);

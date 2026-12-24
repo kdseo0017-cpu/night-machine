@@ -123,10 +123,9 @@ export function crush(cfg: BattleConfig, seed: number, b: BattleState, width: nu
   return out;
 }
 
-/** The fields of shale that lie on the map now. */
-export function fieldsOnMap(cfg: BattleConfig, seed: number, b: BattleState, width: number, height: number): Field[] {
+/** The fields of shale that lie on the map now, or on another stretch of ground that begins at `ox, oy`. */
+export function fieldsOnMap(cfg: BattleConfig, seed: number, b: BattleState, width: number, height: number, { x: ox, y: oy }: { x: number; y: number } = b.travel): Field[] {
   const { square } = cfg.land.fields;
-  const { x: ox, y: oy } = b.travel;
   const out: Field[] = [];
   for (let sy = Math.floor(oy / square); sy * square < oy + height; sy++) {
     for (let sx = Math.floor(ox / square); sx * square < ox + width; sx++) {

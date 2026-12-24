@@ -251,11 +251,11 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 The old game had nothing like it; only the rules for plans and carrying apply.
 
 1. `[decided]` 60 steel, 9 × 9, at least one tile of edge in common, no overlap, never taken off again, two modules at tier 1; built only while the machine is anchored.
-2. `[trial, 2026-12-23]` **It comes with its outer walls.** On top of the 60 steel it costs the price of a wall for every tile of it that nothing joins: 25 tiles, 250 stone, along a full side; a few more when it is pushed along the side. The work is the 60 s of rule 2a and half of the walls' own time *[for testing]*.
+2. `[trial, 2026-12-23]` **It comes with its outer walls.** On top of the 60 steel it costs the price of a wall for every tile of it that nothing joins: 25 tiles, 375 stone, along a full side; a few more when it is pushed along the side. The work is the 60 s of rule 2a and half of the walls' own time *[for testing]*.
 2a. `[gap]` It is a plan like any other (section 8). Goods are brought to the inner tile nearest the joint, and from there it is built. **60 s** of work at speed 1.0 *[for testing]*.
 3. `[gap]` Refused in this order: generator tier → the machine is not anchored → no common edge → overlap → rock.
-4. `[gap]` **Rock:** no rock may stand on the 81 tiles or within 3 tiles around them; ore veins do not count since 2026-12-24. The screen says "a rock is in the way, drive on a little".
-   *Counted on 3,200 places of build 1's ground, joined along a full side: in front and behind there is never a rock; on one of the two flanks it fits at once in 69 of 100 places, else after at most 51 tiles, 34 s of driving.*
+4. `[gap]` **Rock:** no rock may stand on the 81 tiles or within 3 tiles around them; ore veins do not count since 2026-12-24. Since then rocks may lie on every side of the machine, in front and behind too. The screen says "a rock is in the way, drive on a little".
+   *Counted on 3,200 places of build 1's ground, where the machine only drove east and west and no rock lay in its way: on one of the two flanks it fitted at once in 69 of 100 places, else after at most 51 tiles. Not counted again for the new ground.*
 5. `[gap]` When the anchor folds or a raid begins, the work rests (the one exception to 8.16); goods and progress stay in the plan. It is not finished while a raid is on or something stands on its tiles. From then on the machine crushes the rocks in the way of the new part as well.
 6. `[trial, 2026-12-23]` **The hull.** The new deck and its walls stand in the same tick, so that there is never a hole; the walls at the joint stay, and the player puts a door in them or takes them down. If a wall of the older part lies in rubble at that moment, the new part counts as open until it stands again, by the rule before:
    `[gap]` Until it is closed all around, the walls at the joint are still the hull: they cannot be taken down; the way in is a door (rule 10). As soon as the new part is closed by walls and doors, those at the joint are inner walls and may go.
@@ -351,7 +351,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 | Taking down 1 s, moving 2 s | half the building time (9.2, 9.6) |
 | No plan on rubble | clearing comes by itself (8.7) |
 | Walls on inner floor only, outer walls never down, no door where a wall stands | 10.6, 10.7, 10.10 |
-| Mortar 58 steel | the same until build 3; then 40 steel and 6 components, after research (power 6). *58 was decided for build 1 only; until there are components and research there is no other price to ask.* |
+| Prices of build 1 | `[decided 2026-12-24, for testing]` basic turret 40 steel (20 before), mortar 98 (58 before; 80 and 6 components counted as 3 each), wall 15 stone (10 before), door 15 stone and 5 steel (15 stone before). What fell comes back for a quarter of that, as before. A door that lacks steel waits; a wall, which needs none, may be built in its place. From build 3 a mortar is 80 steel and 6 components, after research (power 6) |
 | What a run starts with | the list below |
 | Racks accept everything | freezer racks only what spoils (5.2) |
 | One save, written over at every dawn | see below |
@@ -437,7 +437,7 @@ Good cases for tests.
 15. *Two otters with ★ on crafting, one smelter.* The first sits there. The second does not push it away; it takes its next column. After 2 hours the first chooses again; if it stays the best for it, it stays.
 16. *A ▽ helper sits at the drill, the miner comes back from its meal.* The helper gets up, what it dug is put out, and it chooses something else. If there is a second free drill, the miner takes that one and nobody moves.
 17. *Three otters in combat stance for a whole night of chase are released at rest 0; the machine runs, fuel is urgent, 700 shale aboard.* The nearest takes its gear off where it stands (4 s) and carries. The two others take theirs off and sleep. As the five drafts stood before they were joined, all three slept in gear, nobody could be sent, and the dark took the machine.
-18. *The second module is joined on the north side.* A door is ordered on one of the walls at the joint (10.10). Through it 250 stone go out. When the new part is closed, the other joint walls may go.
+18. *The second module is joined on the north side.* A door is ordered on one of the walls at the joint (10.10). Through it 375 stone go out. When the new part is closed, the other joint walls may go.
 
 ## 19. The old game's 54 devices against going back and forth
 

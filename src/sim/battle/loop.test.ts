@@ -123,7 +123,8 @@ describe('a nearly full rack', () => {
     o.marks.construction = 'normal';
     const rack = t.at(6, 1);
     give(t, { tile: rack }, 'stone', B.objects.materialRack!.rackVolume - 1);
-    give(t, { tile: t.at(6, 5) }, 'steel', B.goods.floorVolume - 5);
+    const pile = B.goods.floorVolume - 5;
+    for (let k = 0; k * pile < B.structures.turret!.cost.steel!; k++) give(t, { tile: t.at(6, 5 + k) }, 'steel', pile);
     t.step({ type: 'build.place', def: 'turret', tile: t.at(4, 8), turned: false });
     const plan = t.b.jobs[0]!;
     const into: number[] = [];

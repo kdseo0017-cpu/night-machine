@@ -180,6 +180,7 @@ const EN = {
   'drive.moving': 'Moving · {lower} s to lower the anchor',
   'drive.lowering': 'Lowering the anchor · {n} s',
   'drive.leaving': 'Waiting for everybody to come aboard',
+  'drive.thirsty': 'Waiting for fuel in the generator',
 
   'fuel.store': 'Generator fuel',
   'fuel.fill': 'Fill up now',
@@ -865,6 +866,7 @@ const KO: Record<TextKey, string> = {
   'drive.moving': '달리는 중 · 닻을 내리는 데 {lower}초',
   'drive.lowering': '닻을 내리는 중 · {n}초',
   'drive.leaving': '모두 타기를 기다리는 중',
+  'drive.thirsty': '발전기 연료를 기다리는 중',
 
   'fuel.store': '발전기 연료',
   'fuel.fill': '지금 채우기',

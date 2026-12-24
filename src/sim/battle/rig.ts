@@ -5,6 +5,7 @@
 import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
 import { FOUR, eachDeckTile, objectDef, onDeck } from './derive';
+import { fieldsOnMap, inField } from './terrain';
 import type { DeckObject } from './types';
 
 type Side = readonly [number, number];
@@ -57,13 +58,16 @@ export function hangAgain(g: Board, hung: readonly { o: DeckObject; side: Side }
   }
 }
 
-/** Does any part of the machine stand over a field of shale, or would it after moving so many tiles east and south? */
-export function onField({ d }: Board, dx = 0, dy = 0): boolean {
+/** Does any part of the machine stand over a field of shale, or would it after moving so many tiles east and south, past the edge of the map too? */
+export function onField({ b, cfg, d }: Board, dx = 0, dy = 0): boolean {
   let found = false;
+  const { x, y, w, h } = d.box;
+  const inside = x + dx >= 0 && y + dy >= 0 && x + dx + w <= d.width && y + dy + h <= d.height;
+  const from = { x: b.travel.x + x + dx, y: b.travel.y + y + dy };
+  const fields = inside ? [] : fieldsOnMap(cfg, d.seed, b, w, h, from);
   eachDeckTile(d, (t) => {
-    const x = (t % d.width) + dx;
-    const y = Math.floor(t / d.width) + dy;
-    if (x >= 0 && y >= 0 && x < d.width && y < d.height && d.field[y * d.width + x] === 1) found = true;
+    const [tx, ty] = [(t % d.width) + dx, Math.floor(t / d.width) + dy];
+    if (inside ? d.field[ty * d.width + tx] === 1 : fields.some((f) => inField(f, b.travel.x + tx, b.travel.y + ty))) found = true;
   });
   return found;
 }

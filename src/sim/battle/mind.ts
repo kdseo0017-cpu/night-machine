@@ -26,6 +26,7 @@ import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
 import { jobTiles, otterFloor } from './placement';
 import type { Otter } from './types';
 import { isStoker, letsOthers, passTime, restsEarly } from './pastime';
+import { awaitsFuel } from './travel';
 import { canGoOut, claimed, closingTiles, nearest, offLimits } from './ways';
 import { findErrand, findFuelTrip, findAftermath, findWallWork, findWork, stow, takeTrip } from './work';
 
@@ -415,7 +416,7 @@ export function assignFuel(g: Battle): void {
     }
   }
   const soon = skyAt(g.config, calendarTick(b, g.ctx.world.clock)).toDark <= dayTicks(g.config);
-  if (!(b.fuel.ordered || b.travel.phase === 'moving' || soon) || b.otters.some((o) => fuelTrip(g, o))) return;
+  if (!(b.fuel.ordered || b.travel.phase === 'moving' || awaitsFuel(b.travel) || soon) || b.otters.some((o) => fuelTrip(g, o))) return;
   const last = (o: Otter): number => (o.forced || o.wornOut || o.activity === 'cure' ? 1 : 0);
   for (const o of able.filter((x) => resting(x) && !x.care).sort((p, q) => last(p) - last(q) || q.rest - p.rest)) if (send([o])) return;
 }

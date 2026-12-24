@@ -498,7 +498,7 @@ describe('the second module', () => {
     const before = readFuel(board(t)).store;
     const walls = rim(t, NORTH);
     const stone = walls.length * B.structures.wall!.cost.stone!;
-    expect([walls.length, stone]).toEqual([25, 250]);
+    expect(walls.length).toBe(25);
     const joint = Array.from({ length: t.b.deck.size }, (_, x) => t.at(x, 0));
     t.step({ type: 'module.place', tile: t.at(...NORTH) });
     const plan = t.b.jobs[0]!;
@@ -506,8 +506,8 @@ describe('the second module', () => {
     // There is never room for all of it at once: it is brought bit by bit.
     let had = 0;
     for (let left = stone; left > 0; left -= 50) {
-      t.step({ type: 'debug.goods', item: 'stone', amount: 50 });
-      t.until(() => (plan.got.stone ?? 0) >= stone - left + 50, 12 * HOUR);
+      t.step({ type: 'debug.goods', item: 'stone', amount: Math.min(50, left) });
+      t.until(() => (plan.got.stone ?? 0) >= stone - left + Math.min(50, left), 12 * HOUR);
       expect(plan.got.stone).toBeGreaterThan(had);
       had = plan.got.stone!;
     }
@@ -534,7 +534,7 @@ describe('the second module', () => {
     expect(walls.length).toBe(25 + 2);
     t.step({ type: 'module.place', tile: t.at(...at) });
     expect(t.b.jobs[0]!.cost.stone).toBe(walls.length * B.structures.wall!.cost.stone!);
-    for (let i = 0; i < 3; i++) {
+    for (let brought = 75; brought < t.b.jobs[0]!.cost.stone!; brought += 75) {
       t.step({ type: 'debug.goods', item: 'stone', amount: 75 });
       t.run(4 * HOUR);
     }
