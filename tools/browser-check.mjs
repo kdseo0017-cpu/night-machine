@@ -1213,6 +1213,8 @@ expect(await page.locator('#drive.on').count() === 1, 'the key takes the tool fo
 await pointAt(-9, -8, false);
 await shot('57-where-to');
 await pointAt(-9, -8, true);
+// The button changes with the next picture, and those of the look are slow here.
+for (let i = 0; i < 20 * PATIENCE && (await page.locator('#drive.on').count()); i++) await wait(100);
 expect(!(await page.locator('#drive.on').count()), 'one click, and the tool is put away');
 await wait(200);
 expect((await battle()).travel.leaving && (await text('#driveHint')).includes('기다리는'), `the machine waits for those outside (${await text('#driveHint')})`);
