@@ -10,6 +10,7 @@
  */
 
 import { dayNumbers, type Column, type DayConfig } from './day';
+import { projects, type ProjectDef } from './research';
 
 /** Amounts of goods by item id. Only what is there: no zero entries in the state. */
 export type Goods = Record<string, number>;
@@ -18,11 +19,21 @@ export type Goods = Record<string, number>;
 export interface ItemDef {
   /** Room one piece takes. */
   volume: number;
-  /** It burns: it is kept in fuel tanks and never in racks [director 2026-12-24]. */
-  fuel: boolean;
+  /**
+   * How far a piece drives the machine, counted in pieces of shale; 0 = it does not burn. What burns is kept in fuel
+   * tanks and never in racks [director 2026-12-24].
+   */
+  fuel: number;
 }
 
-/** A device that makes goods. */
+/** What one piece of a product takes, and how many seconds of work it is. */
+export interface RecipeDef {
+  item: string;
+  per: number;
+  seconds: number;
+}
+
+/** A device that makes goods, or at which otters do research. */
 export interface DeviceDef {
   /** When it can run: only anchored, or while the machine drives as well. */
   runs: 'anchored' | 'always';
@@ -34,12 +45,19 @@ export interface DeviceDef {
   draw: number;
   /** What it can make; the player chooses when there is more than one. The first is the start setting. */
   makes: string[];
+  /**
+   * What it makes is a dish: the otter at it sets out to make one that is wanted, the first of `makes` before the next,
+   * lays it down at its feet and chooses again. Everything else goes into the tray, one piece after the other.
+   */
+  dishes: boolean;
+  /** Work at it goes into the project the player has chosen; it makes no goods. */
+  researches: boolean;
   /** Pieces made in a game hour at full power and speed 1. */
   perHour: number;
   /** How many times as fast as `perHour` a product comes; 1 for those not named here. */
   pace: Record<string, number>;
   /** Products made differently from `perHour` and `takes`: what one piece takes and how many seconds of work. */
-  recipes: Record<string, { item: string; per: number; seconds: number }> | null;
+  recipes: Record<string, RecipeDef> | null;
   /** The table's column whose otters work at it; '' = it runs by itself. */
   column: Column | '';
   /** A piece past half is finished before the place is given up to somebody else. */
@@ -60,6 +78,8 @@ export interface StructureDef {
   cost: Goods;
   /** Seconds one otter works to build it, or to fix it from a wreck when it has no hp of its own. */
   buildSeconds: number;
+  /** The research project that opens it; '' = it can be built from the start. */
+  needs: string;
 }
 
 /** A gun. Turret kinds are keyed by their building id; the otters' gun by `BattleConfig.otter.weapon`. */
@@ -95,6 +115,8 @@ export interface DeckObjectDef {
   buildable: boolean;
   cost: Goods;
   buildSeconds: number;
+  /** The research project that opens it; '' = it can be built from the start. */
+  needs: string;
   /** Must stand just inside an outer wall; an otter on it sees and shoots over the outer walls it touches. */
   firingStep: boolean;
   /** Otters change into and out of combat gear along its long sides. */
@@ -180,8 +202,10 @@ export interface StartDef {
   goods: Goods;
   /** Lying on the floor: as many tiles as it takes, row by row, `wide` tiles in each. */
   piles: { item: string; amount: number; x: number; y: number; wide: number }[];
-  /** In the generator's store. */
+  /** Pieces of shale in the generator's store. */
   fuel: number;
+  /** Projects that are done already. */
+  research: string[];
   signal: number;
   /** The first raid comes at a random time between these two hours on the calendar. */
   firstRaid: { from: number; to: number };
@@ -237,6 +261,9 @@ export interface BattleConfig {
     /** On one trip an otter also picks up what lies within this many tiles of the first place. */
     gatherTiles: number;
   };
+  /** What there is to find out, in the order in which it is listed. */
+  research: Record<string, ProjectDef>;
+  /** Fuel is counted in pieces of this item; what else burns counts for so many of them (`ItemDef.fuel`). */
   fuel: {
     item: string;
     capacity: number;
@@ -370,6 +397,7 @@ const FURNITURE = {
   buildable: false,
   cost: {},
   buildSeconds: 0,
+  needs: '',
   firingStep: false,
   gearRack: false,
   bed: false,
@@ -424,6 +452,7 @@ export const beginning: StartDef = {
     { item: 'preservedMeal', amount: 29, x: -8, y: 6, wide: 3 },
   ],
   fuel: 300, // [director]
+  research: [],
   signal: 30, // [approved, for testing]
   firstRaid: { from: 42, to: 46 }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
@@ -485,6 +514,7 @@ export const lastDay: StartDef = {
   goods: { shale: 180, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2 },
   piles: [],
   fuel: 200,
+  research: ['mortar'], // one stands there
   signal: 125, // a little below what the rule gives by then: the base has had its losses
   firstRaid: { from: 178, to: 186 },
 };
@@ -508,14 +538,16 @@ export const battleNumbers: BattleConfig = {
   },
   // Volumes [approved, for testing].
   items: {
-    shale: { volume: 1, fuel: true },
-    ore: { volume: 2, fuel: false },
-    stone: { volume: 1, fuel: false },
-    steel: { volume: 1, fuel: false },
-    fineMeal: { volume: 10, fuel: false },
-    simpleMeal: { volume: 10, fuel: false },
-    preservedMeal: { volume: 5, fuel: false },
-    mushroom: { volume: 4, fuel: false },
+    shale: { volume: 1, fuel: 1 },
+    chemfuel: { volume: 1, fuel: 3 }, // [director]
+    ore: { volume: 2, fuel: 0 },
+    stone: { volume: 1, fuel: 0 },
+    steel: { volume: 1, fuel: 0 },
+    component: { volume: 1, fuel: 0 },
+    fineMeal: { volume: 10, fuel: 0 },
+    simpleMeal: { volume: 10, fuel: 0 },
+    preservedMeal: { volume: 5, fuel: 0 },
+    mushroom: { volume: 4, fuel: 0 },
   },
   goods: {
     floorVolume: 25, // [approved, for testing]
@@ -523,14 +555,15 @@ export const battleNumbers: BattleConfig = {
     lotVolume: 25, // [Claude, for testing]
     gatherTiles: 3, // [Claude, for testing]
   },
+  research: projects,
   fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* for each one beyond those of the start [director] */, refillBelow: 0.5, urgentHours: 5 }, // [approved, for testing]
   travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, engineDraw: 300 /* [approved, for testing] */ },
   structures: {
     // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].
-    wall: { hp: 500, cost: { stone: 15 }, buildSeconds: 10 }, // price [director 2026-12-24, for testing]; hp [test] (lab REF4: 300)
-    door: { hp: 500, cost: { stone: 15, steel: 5 }, buildSeconds: 10 }, // as strong as a wall [director]; price [director 2026-12-24, for testing]
-    turret: { hp: 0, cost: { steel: 40 }, buildSeconds: 4 }, // price [director 2026-12-24, for testing]
-    mortar: { hp: 0, cost: { steel: 98 }, buildSeconds: 6 }, // 80 steel and six components that count as 3 [director 2026-12-24, for testing]
+    wall: { hp: 500, cost: { stone: 15 }, buildSeconds: 10, needs: '' }, // price [director 2026-12-24, for testing]; hp [test] (lab REF4: 300)
+    door: { hp: 500, cost: { stone: 15, steel: 5 }, buildSeconds: 10, needs: '' }, // as strong as a wall [director]; price [director 2026-12-24, for testing]
+    turret: { hp: 0, cost: { steel: 40 }, buildSeconds: 4, needs: '' }, // price [director 2026-12-24, for testing]
+    mortar: { hp: 0, cost: { steel: 80, component: 6 }, buildSeconds: 6, needs: 'mortar' }, // price [director 2026-12-24, for testing]
   },
   weapons: {
     // Lab BASIC3 [test].
@@ -549,14 +582,14 @@ export const battleNumbers: BattleConfig = {
     bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 10 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
     // Anyone walks over it. Price and volume [approved, for testing].
     materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 5 }, buildSeconds: 6, rackVolume: 100 },
-    // 10 steel and a component that counts as 3 [director]; draw [director, for testing].
-    freezerRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 13 }, buildSeconds: 12, rackVolume: 100, coolDraw: 10 },
+    // Price [director]; draw [director, for testing].
+    freezerRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 10, component: 1 }, buildSeconds: 12, rackVolume: 100, coolDraw: 10 },
     stove: {
       ...FURNITURE,
       w: 1,
       h: 2,
       buildable: true,
-      cost: { steel: 36 }, // 30 steel and two components that count as 3
+      cost: { steel: 36 }, // 30 steel and two components that count as 3: it has to stand on the first day
       buildSeconds: 30,
       hp: 150, // docs/design/otters-day.md, 12.6
       roomTag: 'stove',
@@ -568,6 +601,8 @@ export const battleNumbers: BattleConfig = {
         keepsHalf: true,
         draw: 50, // [director, for testing]
         makes: ['fineMeal', 'simpleMeal'], // looked at in this order
+        dishes: true,
+        researches: false,
         perHour: 0,
         pace: {},
         recipes: { fineMeal: { item: 'mushroom', per: 2, seconds: 18 }, simpleMeal: { item: 'mushroom', per: 1, seconds: 12 } }, // [director]
@@ -588,7 +623,7 @@ export const battleNumbers: BattleConfig = {
       movable: false,
       needed: true,
       onHull: true,
-      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], perHour: 2 /* [ops, for testing] */, pace: {}, takes: null, outVolume: 75, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
+      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], dishes: false, researches: false, perHour: 2 /* [ops, for testing] */, pace: {}, takes: null, outVolume: 75, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
     },
     smelter: {
       ...FURNITURE,
@@ -599,7 +634,71 @@ export const battleNumbers: BattleConfig = {
       buildSeconds: 6,
       needed: true,
       roomTag: 'smelter',
-      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], perHour: 5 /* [trial, director] */, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, fieldPace: 1 },
+      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], dishes: false, researches: false, perHour: 5 /* [trial, director] */, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, fieldPace: 1 },
+    },
+    // Prices, sizes, times and trays of the three [Claude, for testing], after docs/design/power-research-craft-skills.md, 6 to 8; draws [director].
+    workbench: {
+      ...FURNITURE,
+      w: 2,
+      h: 1,
+      buildable: true,
+      cost: { stone: 20, steel: 10 }, // never a component, since it is what makes them
+      buildSeconds: 30,
+      roomTag: 'workbench',
+      device: {
+        runs: 'always',
+        crewed: true,
+        heavy: false,
+        column: 'crafting',
+        keepsHalf: true,
+        draw: 50,
+        makes: ['component'],
+        dishes: false,
+        researches: false,
+        perHour: 0,
+        pace: {},
+        recipes: { component: { item: 'steel', per: 3 /* [director] */, seconds: 30 } },
+        takes: { item: 'steel', per: 3, room: 24 },
+        outVolume: 25,
+        fieldPace: 1,
+      },
+    },
+    refinery: {
+      ...FURNITURE,
+      w: 1,
+      h: 2,
+      buildable: true,
+      cost: { steel: 40, component: 2 },
+      buildSeconds: 30,
+      needs: 'refinery', // its research and nothing else [director]
+      roomTag: 'refinery',
+      device: {
+        runs: 'always',
+        crewed: true,
+        heavy: false,
+        column: 'crafting',
+        keepsHalf: false,
+        draw: 100,
+        makes: ['chemfuel'],
+        dishes: false,
+        researches: false,
+        perHour: 0,
+        pace: {},
+        recipes: { chemfuel: { item: 'shale', per: 2 /* [director] */, seconds: 1.5 } },
+        takes: { item: 'shale', per: 2, room: 75 },
+        outVolume: 50,
+        fieldPace: 1,
+      },
+    },
+    researchBench: {
+      ...FURNITURE,
+      w: 2,
+      h: 1,
+      buildable: true,
+      cost: { stone: 20, steel: 10 },
+      buildSeconds: 30,
+      roomTag: 'researchBench',
+      device: { runs: 'always', crewed: true, heavy: false, column: 'research', keepsHalf: false, recipes: null, draw: 50, makes: [], dishes: false, researches: true, perHour: 0, pace: {}, takes: null, outVolume: 0, fieldPace: 1 },
     },
   },
   // Amounts and paces [ops, for testing].
