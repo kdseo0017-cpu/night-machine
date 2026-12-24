@@ -533,7 +533,7 @@ await page.keyboard.press('Escape');
   const now = await corner();
   expect(Math.hypot(now.x - at.x, now.y - at.y) < 1, 'and the view does not follow the mouse afterwards');
   await page.mouse.click(at.x, at.y);
-  await page.waitForTimeout(200);
+  await settled(200);
   expect(await page.isVisible('#info'), 'and the next click works');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
@@ -645,8 +645,13 @@ await shot('04-smelter');
 // The save slot: by button, and the same world after "continue".
 await press('#pause');
 await press('#options');
+// The message is gone after a few seconds, and on a busy machine two pictures of the look take as long: it is caught as it comes.
+await page.evaluate(() => {
+  globalThis.said = '';
+  new MutationObserver((all) => all.forEach((m) => m.addedNodes.forEach((n) => (globalThis.said += n.textContent)))).observe(document.getElementById('say'), { childList: true });
+});
 await press('#saveNow');
-expect((await text('#say')).includes('저장했습니다') && (await kept()) !== null, 'saving says so, and the save is there');
+expect((await page.evaluate(() => globalThis.said)).includes('저장했습니다') && (await kept()) !== null, 'saving says so, and the save is there');
 const saved = [await hash(), (await world()).clock.tick];
 await press('#pause');
 await wait(500);
