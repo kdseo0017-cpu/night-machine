@@ -5,7 +5,7 @@
 import type { Board } from '../sim/battle/battle';
 import type { Goods } from '../config';
 import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
-import { deviceStatus, homeLine, paceHere, trayVolume } from '../sim/battle/devices';
+import { deviceStatus, homeLine, paceHere, tankLevel, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
 import { isMarked, leftIn } from '../sim/battle/outside';
 import { hangsAt, outward } from '../sim/battle/rig';
@@ -707,13 +707,14 @@ export class Stage {
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
       const { device } = def;
-      if (def.hullFoot > 0) continue;
+      if (def.onHull) continue;
       drawObject(ctx, o.tile % d.width, Math.floor(o.tile / d.width), o.turned ? def.h : def.w, o.turned ? def.w : def.h, lookOf(o.def), {
         filled: def.rackVolume > 0 ? shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume) : [],
         works: this.working.has(o.id),
         now: this.now,
         tray: device ? trayVolume(cfg, device, o) / device.outVolume : 0,
         item: o.makes,
+        level: def.tankVolume > 0 ? tankLevel(board, o) : 0,
         ...(def.firingStep ? { joined: sidesIn(steps, o.tile, d.width) } : {}),
       });
     }
@@ -750,8 +751,8 @@ export class Stage {
     }
     // What hangs on the hull goes down with the anchors, and works the faster the more there is under it.
     for (const o of b.objects) {
-      const { hullFoot, device } = objectDef(cfg, o);
-      const side = hullFoot > 0 && outward(board, o.tile);
+      const { onHull, device } = objectDef(cfg, o);
+      const side = onHull && outward(board, o.tile);
       if (!side || !device) continue;
       const works = this.working.has(o.id);
       this.strokes = (this.strokes + (works ? (this.passing * 0.45 * paceHere(board, device, o.makes) * this.homeShare) / device.perHour : 0)) % 1;

@@ -457,6 +457,8 @@ export interface ObjectPose {
   /** Devices: share of the tray that is full, and what is in it. */
   tray?: number;
   item?: string;
+  /** Tanks: how full, 0-1. */
+  level?: number;
   /** Firing steps: the sides on which the row goes on. */
   joined?: Sides;
 }
@@ -555,7 +557,10 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
       return;
     }
     case 'furnace':
-    case 'scoop':
+    case 'tank': {
+      drawTank(ctx, x, y, w, h, look, pose);
+      return;
+    }
     case 'stove': {
       drawDevice(ctx, x, y, w, h, look, pose);
       return;
@@ -568,6 +573,37 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
       ctx.fill();
     }
   }
+}
+
+/** A fuel tank: a drum on its side, with a gauge along it that shows how full it is. */
+function drawTank(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, pose: ObjectPose): void {
+  const p = 0.08;
+  shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
+  round(ctx, x + p, y + p, w - 2 * p, h - 2 * p, 0.34);
+  ctx.fillStyle = look.dark;
+  ctx.fill();
+  round(ctx, x + p + 0.05, y + p + 0.05, w - 2 * p - 0.1, h - 2 * p - 0.1, 0.3);
+  ctx.fillStyle = look.face;
+  ctx.fill();
+  const wide = w >= h;
+  const long = Math.max(w, h);
+  ctx.fillStyle = look.light;
+  if (wide) ctx.fillRect(x + 0.36, y + 0.18, w - 0.72, 0.07);
+  else ctx.fillRect(x + 0.18, y + 0.36, 0.07, h - 0.72);
+  ctx.fillStyle = look.dark;
+  for (const k of [0.3, long - 0.36]) {
+    if (wide) ctx.fillRect(x + k, y + p, 0.06, h - 2 * p);
+    else ctx.fillRect(x + p, y + k, w - 2 * p, 0.06);
+  }
+  // The gauge fills from left to right, or from the bottom up.
+  const room = long - 1;
+  const full = room * Math.max(0, Math.min(1, pose.level ?? 0));
+  ctx.fillStyle = '#17140f';
+  if (wide) ctx.fillRect(x + 0.47, y + 0.42, room + 0.06, 0.26);
+  else ctx.fillRect(x + 0.42, y + 0.47, 0.26, room + 0.06);
+  ctx.fillStyle = look.accent;
+  if (wide) ctx.fillRect(x + 0.5, y + 0.45, full, 0.2);
+  else ctx.fillRect(x + 0.45, y + 0.5 + room - full, 0.2, full);
 }
 
 /** A device: its body, the part that moves while it works, and a tray that shows what waits to be fetched. */
@@ -612,14 +648,6 @@ function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: 
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-  } else {
-    // A roller with teeth, turning as the ground passes.
-    ctx.fillStyle = '#1c2623';
-    round(ctx, x + 0.14, y + 0.14, 0.72, 0.42, 0.08);
-    ctx.fill();
-    const roll = pose.works ? (time * 1.8) % 0.18 : 0;
-    ctx.fillStyle = look.accent;
-    for (let k = roll; k < 0.68; k += 0.18) ctx.fillRect(x + 0.16 + k, y + 0.17, 0.07, 0.36);
   }
   // The tray: fills from left to right.
   const wide = w >= h;
@@ -992,5 +1020,5 @@ export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: n
   else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
   else if (look.shape === 'gun' || look.shape === 'tube') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
   else if (look.shape === 'crop') drawCrop(ctx, 0, 0, 3, 1, itemLook(def));
-  else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, item: 'steel' });
+  else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, level: 0.7, item: 'steel' });
 }

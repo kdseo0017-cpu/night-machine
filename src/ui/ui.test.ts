@@ -66,7 +66,7 @@ describe('texts', () => {
     const causes = words('src/sim/types.ts', "type: 'otter.down'; otter: number; cause:");
     expect([lacks.length, causes.length]).toEqual([9, 3]);
     for (const key of [...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
-    expect([statuses.length, waits.length, phases.length]).toEqual([12, 11, 4]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([11, 11, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 

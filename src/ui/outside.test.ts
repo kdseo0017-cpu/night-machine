@@ -125,7 +125,7 @@ describe('a locked door', () => {
 describe('the rig and the racks', () => {
   it('the rig is clicked before the hull, and its panel tells the pace of this place', () => {
     const { session, controls, board } = setup();
-    const rig = board().b.objects.find((o) => B.objects[o.def]!.hullFoot > 0)!;
+    const rig = board().b.objects.find((o) => B.objects[o.def]!.onHull)!;
     const tile = hangsAt(board(), rig);
     expect(board().d.deck[tile]).toBe(0);
     controls.hover = tile;

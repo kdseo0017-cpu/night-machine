@@ -156,7 +156,7 @@ export class Overlay {
       if (!objectDef(board.cfg, o).device) continue;
       const status = deviceStatus(board, o);
       const color = status === 'working' ? GOOD : NEEDS.has(status) ? '#ffd23e' : '#77848e';
-      const at = objectDef(board.cfg, o).hullFoot > 0 ? hangsAt(board, o) : o.tile;
+      const at = objectDef(board.cfg, o).onHull ? hangsAt(board, o) : o.tile;
       const x = (at % board.d.width) + 0.14;
       const y = Math.floor(at / board.d.width) + 0.14;
       ctx.fillStyle = 'rgba(0,0,0,0.7)';

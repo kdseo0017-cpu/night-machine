@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'scoop' | 'table' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'table' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -26,7 +26,7 @@ const LOOKS: Record<string, Look> = {
   bed: { shape: 'bed', face: '#7fb1c9', light: '#f4efe2', dark: '#8a623c', accent: '#5d93ad' },
   rig: { shape: 'derrick', face: '#e08a2c', light: '#ffc07a', dark: '#6e3d0f', accent: '#cfd8de' },
   smelter: { shape: 'furnace', face: '#8d5a4c', light: '#c99482', dark: '#43261f', accent: '#ff9a3a', glow: { color: [255, 130, 50], reach: 2.2, strength: 0.5 } },
-  collector: { shape: 'scoop', face: '#6f9a8b', light: '#a9d1c3', dark: '#2f4a41', accent: '#d8c9a8' },
+  fuelTank: { shape: 'tank', face: '#6b7391', light: '#b3bbdb', dark: '#2c3046', accent: '#ff9a2e' },
   materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c' },
   freezerRack: { shape: 'shelf', face: '#7fa9c4', light: '#d6efff', dark: '#2b4152', accent: '#bfe8ff' },
   stove: { shape: 'stove', face: '#8a8f96', light: '#d5dade', dark: '#3a3f45', accent: '#ff8a3a', glow: { color: [255, 160, 80], reach: 1.8, strength: 0.4 } },
@@ -90,7 +90,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
   { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'firingStep', 'gearRack'] },
   { id: 'living', things: ['bed', 'stove', 'mushroom', 'freezerRack'] },
-  { id: 'work', things: ['smelter', 'collector', 'materialRack'] },
+  { id: 'work', things: ['smelter', 'fuelTank', 'materialRack'] },
   { id: 'module', things: ['module'] },
 ];
 

@@ -3,7 +3,7 @@ import type { Column } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { hourTicks } from '../sim/battle/calendar';
 import { FOUR, footprint, objectDef } from '../sim/battle/derive';
-import { beyond, deviceStatus, hasFuel, homeLine, homePower, readFuel } from '../sim/battle/devices';
+import { beyond, deviceStatus, hasFuel, homeLine, homePower, readFuel, tanksOf } from '../sim/battle/devices';
 import { fuelFallsShort } from '../sim/battle/era';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
@@ -160,7 +160,7 @@ export class Notes {
     const { b, cfg } = board;
     const now = session.world.clock.colonyTick;
     const { hour } = session.sky;
-    const heavy = b.objects.filter((o) => objectDef(cfg, o).device?.heavy || objectDef(cfg, o).hullFoot > 0);
+    const heavy = b.objects.filter((o) => objectDef(cfg, o).device?.heavy || objectDef(cfg, o).onHull);
     for (const o of heavy) {
       if (hour < cfg.time.workFrom || hour >= cfg.time.workTo || deviceStatus(board, o) !== 'noRoom') this.stuck.delete(o.id);
       else if (!this.stuck.has(o.id)) this.stuck.set(o.id, now);
@@ -229,8 +229,8 @@ export class Notes {
       if (holes.length > 0) add('holes', 'yellow', t('chip.holes', { n: holes.length }), { tile: holes[0] });
     }
     // What hangs on the hull is clicked where it hangs.
-    const placeOf = (o: DeckObject): number => (objectDef(cfg, o).hullFoot > 0 ? hangsAt(board, o) : o.tile);
-    for (const o of this.noRoom(session, board)) add(`stuck.${o.id}`, 'yellow', t('chip.stuck', { name: t(`thing.${o.def}`) }), { tile: placeOf(o) });
+    const placeOf = (o: DeckObject): number => (objectDef(cfg, o).onHull ? hangsAt(board, o) : o.tile);
+    for (const o of this.noRoom(session, board)) add(`stuck.${o.id}`, 'yellow', t(!objectDef(cfg, o).onHull ? 'chip.stuck' : tanksOf(board).length > 0 ? 'chip.tanksFull' : 'chip.noTank', { name: t(`thing.${o.def}`) }), { tile: placeOf(o) });
     return out;
   }
 }
@@ -273,7 +273,7 @@ function lockedIn(board: Board, o: Otter): boolean {
     ...dug,
     ...things((x) => {
       const def = objectDef(cfg, x);
-      return (def.device !== null && def.device.column !== '' && does(def.device.column)) || (def.rackVolume > 0 && does('hauling'));
+      return (def.device !== null && def.device.column !== '' && does(def.device.column)) || (def.rackVolume + def.tankVolume > 0 && does('hauling'));
     }),
     ...(does('construction') ? b.jobs.flatMap((j) => jobTiles(board, j)) : []),
     ...(does('growing') ? Object.keys(b.crops).map(Number) : []),

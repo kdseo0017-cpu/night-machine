@@ -86,7 +86,7 @@ describe('alarms of a raid', () => {
   it('says that the rig stands still for lack of room, after an hour of the working day', () => {
     const { session, board } = game();
     const notes = new Notes();
-    const rig = board.b.objects.find((o) => board.cfg.objects[o.def]!.hullFoot > 0)!;
+    const rig = board.b.objects.find((o) => board.cfg.objects[o.def]!.onHull)!;
     const stuck = (): boolean => notes.chips(session, session.board()).some((c) => c.id === `stuck.${rig.id}`);
     session.world.clock.colonyTick += (board.cfg.time.workFrom + 1 - session.sky.hour + 24) % 24 * session.hourTicks;
     rig.holds = { shale: board.cfg.objects[rig.def]!.device!.outVolume };

@@ -2,7 +2,7 @@
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, dutyOf, workHour } from '../sim/battle/calendar';
 import { landAt, objectDef } from '../sim/battle/derive';
-import { deviceStatus, fuelRate, hasFuel, homePower, inputOf, paceHere, readFuel, trayVolume } from '../sim/battle/devices';
+import { deviceStatus, fuelRate, hasFuel, homePower, inputOf, paceHere, readFuel, tanksOf, trayVolume } from '../sim/battle/devices';
 import { isCalled, recovery } from '../sim/battle/care';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { atHand, kindsIn, lacking, missing, rackAt, rackGroup, rackLack, room, volumeOf } from '../sim/battle/goods';
@@ -143,6 +143,7 @@ function whyOff(session: Session, board: Board, def: string): string {
 
 /** Why nothing more goes into a device or beside it: what fills the racks, or that nobody carries (docs/design/work-goods-building.md, 18.3). */
 function noRoomText(board: Board, item: string): string {
+  if (board.cfg.items[item]?.fuel) return t(tanksOf(board).length > 0 ? 'device.noRoom.tanks' : 'device.noRoom.noTank');
   const lack = rackLack(board, item);
   if (lack) return t(`device.noRoom.${lack.why}`, { item: t(`item.${item}`), filler: t(`item.${lack.filler}`) });
   return t(nobodyMay(board, 'hauling') ? 'device.noRoom.nobody' : 'device.noRoom', { item: t(`item.${item}`) });
@@ -151,14 +152,14 @@ function noRoomText(board: Board, item: string): string {
 /** How a device is doing. `button` = with the way to the table of work, when that is where it is mended. */
 function deviceLine(board: Board, o: DeckObject, button = false): string {
   const status = deviceStatus(board, o);
-  const { device } = objectDef(board.cfg, o);
+  const { cfg } = board;
+  const { device } = objectDef(cfg, o);
   const makes = o.makes || (device?.makes[0] ?? '');
   const input = device && inputOf(device, makes);
-  const target = device?.stockLimit === null && status === 'enough';
-  const values = { item: t(`item.${input?.item ?? makes}`), n: target ? (board.b.targets[makes]?.amount ?? 0) : o.limit };
+  const values = { item: t(`item.${input?.item ?? makes}`), n: board.b.targets[makes]?.amount ?? 0 };
   const kind = status === 'working' ? 'fine' : status === 'enough' ? 'dim' : 'bad';
-  const text = status === 'noRoom' ? noRoomText(board, makes) : t(target ? 'device.target' : `device.${status}`, values);
-  const table = button && (status === 'nobody' || (status === 'noRoom' && !rackLack(board, makes) && nobodyMay(board, 'hauling')));
+  const text = status === 'noRoom' ? noRoomText(board, makes) : t(`device.${status}`, values);
+  const table = button && (status === 'nobody' || (status === 'noRoom' && !cfg.items[makes]?.fuel && !rackLack(board, makes) && nobodyMay(board, 'hauling')));
   // One line of state, but that nobody may do the work is told as well: goods alone would not get it going.
   const also = device && device.column !== '' && !['nobody', 'working', 'leverDown', 'off'].includes(status) && nobodyMay(board, device.column);
   const nobody = also ? `<div class="bad">${escape(t('device.nobodyAlso'))}</div>` : '';
@@ -196,6 +197,7 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   if (mount && (b.aiming[key]?.onSince ?? 0) < 0) lines.push(`<div class="bad">${escape(whyOff(session, board, mount.def))}</div>`);
   if (object && objectDef(cfg, object).device) lines.push(deviceLine(board, object));
   if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);
+  if (object && objectDef(cfg, object).tankVolume > 0) lines.push(`<div>${volumeOf(cfg, object.holds)} / ${objectDef(cfg, object).tankVolume}</div>`);
   if (object && objectDef(cfg, object).fuelStore) lines.push(`<div>${escape(t('fuel.hours', { n: Math.floor(readFuel(board).store) }))}</div>`);
   if (hp > 0) lines.push(`<span class="dim">${Math.ceil(hp - (b.damage[key] ?? 0))} / ${hp}</span>`);
   return `<b>${escape(names.join(' · '))}</b>${lines.join('')}`;
@@ -211,9 +213,6 @@ function outsideHtml(board: Board, tile: number): string {
   const goods = goodsText(b.stock[String(tile)]);
   return goods && `<b>${escape(t('thing.floor'))}</b>${escape(goods)}`;
 }
-
-/** Steps for how much stone is enough. */
-const LIMITS = [50, 100, 200, 300, 500];
 
 /** The panel about an otter: what it does, how it is, what it wears, and its call to arms. */
 export function otterHtml(session: Session, board: Board, o: Otter): string {
@@ -303,7 +302,7 @@ function thingHtml(session: Session, board: Board, tile: number): string {
     const def = objectDef(cfg, o);
     const { device } = def;
     const per = device?.takes?.per ?? 0;
-    const values = { n: device ? paceHere(board, device, o.makes) : def.rackVolume, draw: device?.draw ?? def.coolDraw, per, hours: Math.round(cfg.fuel.capacity / fuelRate(board)) };
+    const values = { n: device ? paceHere(board, device, o.makes) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, hours: Math.round(cfg.fuel.capacity / fuelRate(board)) };
     // Machines and racks have much to set, so what it is for stands under the mouse on its name.
     const parts = device || def.rackVolume > 0 ? [`<b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>`] : [title(o.def), `<p>${escape(t(`about.${o.def}`, values))}</p>`];
     if (device) {
@@ -315,9 +314,6 @@ function thingHtml(session: Session, board: Board, tile: number): string {
       if (device.takes && !device.recipes) parts.push(meter(t('device.input', { item: t(`item.${device.takes.item}`) }), o.holds[device.takes.item] ?? 0, device.takes.room, itemLook(device.takes.item).face));
       if (!device.recipes) parts.push(meter(t('device.tray', { item: t(`item.${o.makes}`) }), trayVolume(cfg, device, o), device.outVolume, itemLook(o.makes).face));
       for (const item of device.makes) parts.push(targetHtml(board, item));
-      if (o.limit >= 0) {
-        parts.push(`<div class="label">${escape(t('device.limit', { item: t(`item.${o.makes}`) }))}</div><div class="row">${LIMITS.map((n) => sender({ type: 'device.limit', object: o.id, amount: n }, String(n), o.limit === n)).join('')}</div>`);
-      }
     }
     if (def.coolDraw > 0) {
       const cooled = homePower(board).cooled.has(o.id);
@@ -338,10 +334,15 @@ function thingHtml(session: Session, board: Board, tile: number): string {
       const group = rackGroup(board, tile, true);
       parts.push(`<div class="label">${escape(t(group.length > 1 ? 'rack.acceptsAll' : 'rack.accepts', { n: group.length }))}</div><div class="accepts">`);
       for (const item of Object.keys(cfg.items)) {
+        if (cfg.items[item]?.fuel) continue;
         const on = o.accepts.includes(item);
         parts.push(sender({ type: 'rack.accept', tile, item, on: !on }, `<i class="tick">${on ? '✓' : ''}</i>${swatch(item)}${escape(t(`item.${item}`))}`, on));
       }
       parts.push('</div>');
+    }
+    if (def.tankVolume > 0) {
+      parts.push(meter(t('rack.used'), volumeOf(cfg, o.holds), def.tankVolume, '#ff9a2e'));
+      parts.push(`<div class="goods">${kindsIn(cfg, o.holds).map((item) => `<div>${swatch(item)}${escape(t(`item.${item}`))}<b>${o.holds[item]}</b></div>`).join('')}</div>`);
     }
     if (def.fuelStore) {
       const { store, elsewhere } = readFuel(board);
