@@ -159,6 +159,21 @@ describe('in the middle of a piece', () => {
     expect(books(t, 'steel')).toBe(0);
   });
 
+  it('nothing else gets the components of a mortar, or the bench could neither finish it nor make new ones', () => {
+    const t = house(['crafting']);
+    give(t, { tile: t.at(6, 6) }, 'steel', 75);
+    give(t, { tile: t.at(5, 6) }, 'steel', TUBE_STEEL - 75);
+    plan(t, TUBE, 4, 0);
+    t.until(() => byId(t, t.shop).makes === TUBE && byId(t, t.shop).progress > 0, 24 * HOUR);
+    for (const o of t.b.otters) Object.assign(o.marks, { crafting: 'never', construction: 'first', hauling: 'first' });
+    plan(t, 'freezerRack', 1, 6);
+    give(t, { tile: t.at(4, 6) }, 'steel', 60);
+    t.run(3 * HOUR);
+    expect(byId(t, t.shop).holds[PART]).toBe(TUBE_TAKES.component);
+    for (const o of t.b.otters) o.marks.crafting = 'normal';
+    t.until(() => mounted(t) === 1 && t.b.objects.some((o) => o.def === 'freezerRack'), 24 * HOUR);
+  });
+
   it('a raid keeps them as well', () => {
     const t = begun();
     const [m] = stageRaid(t, [[4, -30]], 1e6);

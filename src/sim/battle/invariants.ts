@@ -279,6 +279,11 @@ function checkGoods(world: World, config: GameConfig): string[] {
       if (n > most) out.push(`object ${o.id} holds or expects ${n} ${item} of ${most}`);
     }
   }
+  // A piece that is begun has by it what only its own bench can make: else the bench would wait for itself.
+  for (const o of b.objects) {
+    const device = cfg.objects[o.def]?.device;
+    if (device && o.progress > 0) for (const input of inputsOf(device, o.makes)) if (device.makes.includes(input.item) && (o.holds[input.item] ?? 0) < input.per) out.push(`object ${o.id} has begun a ${o.makes} without its ${input.item}`);
+  }
   // Fuel is for tanks, not for racks.
   for (const o of b.objects) for (const item of o.accepts) if (cfg.items[item]?.fuel) out.push(`the rack ${o.id} takes ${item}`);
   for (const [tile, most] of racks) if (most > 0) for (const item of Object.keys(b.stock[String(tile)] ?? {})) if (cfg.items[item]?.fuel) out.push(`${item} lies in the rack at ${tile}`);
