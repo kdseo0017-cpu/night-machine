@@ -21,7 +21,8 @@
  * - oneModule: the same, but it never buys a module; everything else on its list follows at once.
  * - stays: the same, but it never drives in the light (for reference).
  * - runs: the same, but at the alarm it drives away from the monsters, and pulls the lever only when they strike.
- * - hops: the same, but in a raid it goes to and fro, a few tiles each time, between short stretches with the lever down.
+ * - zigzags, circles: the same, but it turns all the time, and drives on for a while after the first strike.
+ * - hops, hopsSeldom: it runs, and then goes to and fro, a few tiles each time, between stretches with the lever down.
  * - turrets: a smelter, and every other piece of steel goes into turrets.
  * - digger: has everything dug that it can, and builds nothing.
  * - idle: gives no order but the lever, repairs and the departure (for reference).
@@ -36,7 +37,7 @@ import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import { total } from '../../src/sim/battle/goods';
 import type { GameCommand } from '../../src/sim/types';
 
-export type BotName = 'sensible' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'runs' | 'hops' | 'turrets' | 'digger' | 'idle';
+export type BotName = 'sensible' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'digger' | 'idle';
 
 type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module';
 
@@ -52,8 +53,12 @@ interface Plan {
   overwork?: boolean;
   /** Drives on in the light, to fresh ground and shale fields. */
   roams: boolean;
-  /** How it uses the engine in a raid. */
-  fights?: 'runs' | 'hops';
+  /**
+   * How it uses the engine in a raid: it drives off at the alarm, straight on (0), turning round and round (1) or to and
+   * fro (2), for `rides` seconds after the first strike. `hops` = then it goes a few tiles each time the lever has been
+   * down for so many seconds.
+   */
+  fights?: { turn: 0 | 1 | 2; rides: number; hops: number };
   /** Walls around both modules of the start. */
   wraps?: boolean;
   /** Plain walls between them, no door; racks stand behind them. */
@@ -71,8 +76,11 @@ const PLANS: Record<BotName, Plan | null> = {
   overwork: { buys: SENSIBLE, shale: 500, roams: true, overwork: true },
   oneModule: { buys: SENSIBLE.filter((x) => x !== 'module'), shale: 500, roams: true },
   stays: { buys: SENSIBLE, shale: 500, roams: false },
-  runs: { buys: SENSIBLE, shale: 500, roams: true, fights: 'runs' },
-  hops: { buys: SENSIBLE, shale: 500, roams: true, fights: 'hops' },
+  runs: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 0, rides: 0, hops: 0 } },
+  zigzags: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 2, rides: 20, hops: 0 } },
+  circles: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 1, rides: 20, hops: 0 } },
+  hops: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 0, rides: 0, hops: 15 } },
+  hopsSeldom: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 0, rides: 0, hops: 45 } },
   noShale: { buys: SENSIBLE, shale: 0, roams: true },
   turrets: { buys: ['turret'], more: true, shale: 500, roams: true },
   digger: { buys: [], shale: 500, roams: true },
@@ -166,9 +174,20 @@ const SIDES = [
 
 /** Seconds a person takes to react to the alarm and to the end of a raid. */
 const REACT = 2;
-/** Seconds the hopping bot keeps the lever down, and how many tiles it goes. */
-const FIGHTS = 15;
+/** How many tiles a hopping bot goes, and seconds after which a turning one turns. */
 const HOP = 4;
+const TURN = 4;
+/** All directions in turn. */
+const ROUND = [
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+] as const;
 /** Seconds before the dark at which it leaves: folding takes five of them. */
 const LEAVE = 20;
 /** Stone to have aboard for repairs and a door, over what plans still take; it has rocks dug until there is this much again as well. */
@@ -210,6 +229,8 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
   let orders = 0;
   let side = HOP;
   let hopped = false;
+  let turned = 0;
+  let course = 0;
   const been = new Set<string>();
   return (world) => {
     const b = world.state.battle;
@@ -221,25 +242,26 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     }
     const waited = (world.clock.tick - since) / config.tickRate;
     if (b.raid && plan?.fights && total(b, battle.fuel.item) > ROAM_FUEL) {
+      const { turn, rides, hops } = plan.fights;
       const { phase: way, leaving } = b.travel;
-      const rides = way === 'moving' || way === 'folding' || leaving;
+      const off = way === 'moving' || way === 'folding' || leaving;
       if (waited < REACT) return [];
-      if ((b.records[b.records.length - 1]?.contactTick ?? -1) < 0) {
-        return rides ? [] : [{ type: 'travel.steer', dx: -Math.sign(Math.round(b.raid.dirX / 500)) || (b.raid.dirX > 0 ? -1 : 1), dy: -Math.sign(Math.round(b.raid.dirY / 500)) }];
+      const contact = b.records[b.records.length - 1]?.contactTick ?? -1;
+      if (b.leverDown) return hops > 0 && waited >= hops ? [{ type: 'lever.set', down: false }] : [];
+      if (contact < 0 || world.clock.tick - contact < rides * config.tickRate) {
+        if (off && (turn === 0 || (world.clock.tick - turned) / config.tickRate < TURN)) return [];
+        // Away from where they come from, and then to and fro or round and round.
+        const away = ROUND.map(([x, y], k) => ({ k, far: (x * (b.raid?.dirX ?? 0) + y * (b.raid?.dirY ?? 0)) / Math.hypot(x, y) })).sort((x, y) => x.far - y.far || x.k - y.k)[0]?.k ?? 0;
+        course = off ? (turn === 1 ? course + 1 : away + (course === away + 1 ? ROUND.length - 1 : 1)) : away;
+        turned = world.clock.tick;
+        const [dx, dy] = ROUND[course % ROUND.length] as readonly [number, number];
+        return [{ type: 'travel.steer', dx, dy }];
       }
-      if (plan.fights === 'runs') return b.leverDown ? [] : [{ type: 'lever.set', down: true }];
-      // Down for a while, then a few tiles to the other side.
-      if (b.leverDown) return waited >= FIGHTS ? [{ type: 'lever.set', down: false }] : [];
-      if (rides) return b.travel.way?.on ? [{ type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) }] : [];
-      if (way === 'anchored' && !hopped) {
-        hopped = true;
-        return [{ type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) }];
-      }
-      if (way === 'lowering' || way === 'anchored') {
-        hopped = false;
-        return [{ type: 'lever.set', down: true }];
-      }
-      return [];
+      if (hops === 0) return [{ type: 'lever.set', down: true }];
+      // A few tiles to the other side, and then the lever again.
+      if (off) return b.travel.way?.on ? [{ type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) }] : [];
+      hopped = !hopped && way === 'anchored';
+      return [hopped ? { type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) } : { type: 'lever.set', down: true }];
     }
     if (b.raid) return !b.leverDown && waited >= REACT ? [{ type: 'lever.set', down: true }] : [];
     if (b.leverDown) return waited >= REACT ? [{ type: 'lever.set', down: false }] : [];
