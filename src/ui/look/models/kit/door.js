@@ -14,7 +14,7 @@ import { DOOR_H, WALL_H } from '../view/dims.js';
 
 const TAU = Math.PI * 2, FLAT = { bevel: 0 };
 const STONE = paint('#827d76', 1), COLD = paint('#777470', 1), FRESH = paint('#a39e95', 1), SILL = paint('#5d5b58', 1);
-const CEMENT = paint('#8d8b84', 1);
+const CEMENT = paint('#868a8c', 1);
 const PLATE = paint('#3b3633', 0.85, 0.05), BAR = paint('#171615', 0.8, 0.05);
 /** The leaf: x from side to side, z over its thickness; the pin it turns about, at a corner; the plate across its middle. */
 const LEAF = [-0.485, -0.29, 0.485, 0.25], PIN = [-0.4, -0.2], ACROSS = { z: 0.01, wide: 0.19 };

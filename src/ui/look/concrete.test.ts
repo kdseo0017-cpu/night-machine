@@ -28,7 +28,10 @@ describe('reinforced concrete', () => {
     sound(concrete.layTile(7, 5, look({ strong: (x) => x === 7 })));
     for (const hurt of [1, 2, 3]) for (const x of [6, 7, 8]) sound(concrete.layTile(x, 5, look({ hurt })));
     sound(concrete.layTile(7, 5, look({ at: (x) => (x === 7 ? 'wreck' : 'wall') })));
-    for (const s of Object.values(concrete.pour(7, 5, look()))) sound(s);
+    const { bars, wet, iron, late } = concrete.pour(7, 5, look());
+    for (const s of [bars, wet, iron]) sound(s);
+    expect(late.length * 3).toBe(wet.p.length);
+    expect(late.every((t) => t >= 0 && t <= 1)).toBe(true);
   });
 
   it('draws no more than granite; battered, with its bars bare, not much more', () => {

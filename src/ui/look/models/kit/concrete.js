@@ -1,6 +1,6 @@
-// Reinforced concrete, the step after granite [director 2026-12-24]: poured concrete, grey and rough, with the marks of its
-// boards and pores in large patches; along every open side black iron is laid over its edge, worn and uneven, as it comes
-// from the hammer. The iron runs on from tile to tile and grips the granite at both ends of a piece: it never closes to a
+// Reinforced concrete, the step after granite [director 2026-12-24]: poured concrete, cool grey and rough, stained, with the
+// borders of its pourings, pores, and here and there a mark of its boards; along every open side cold black iron is laid
+// over its edge, flat, hard-edged and beaten. Nothing of it may look like a log or a plank. The iron runs on from tile to tile and grips the granite at both ends of a piece: it never closes to a
 // frame. All tiles of concrete that touch are one mass.
 //   layTile(x, y, look) -> a Mesher in the places of the map, as in wall.js. look = that of wall.js, and strong(x, y): this
 //     tile is concrete. It depends on nothing farther away than wall.js's REACH.
@@ -14,23 +14,22 @@ const TAU = Math.PI * 2;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], ACROSS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 /** These two roughnesses are the marks of cast concrete for the shader (gl/rock.ts): its boards ran along x, or along z. */
 const CAST = { x: 0.93, z: 0.95 };
-const GREY = paint('#97958d', CAST.x), DARK = paint('#7f7d76', CAST.x), LIGHT = paint('#a5a299', CAST.x), WET = paint('#3f3d39', 0.5);
-const FRESH = paint('#a5a096', 1), INSIDE = paint('#5a564f', 1);
-export const IRON = paint('#292725', 0.78, 0.15), WORN = paint('#5a5550', 0.6, 0.25), BROWN = paint('#38281f', 0.9, 0.05), RUST = paint('#553526', 0.85, 0.1);
+const GREY = paint('#999b9a', CAST.x), DARK = paint('#8a8d8d', CAST.x), LIGHT = paint('#a6a8a6', CAST.x), WET = paint('#34383b', 0.4);
+const FRESH = paint('#9b9d9c', 1), INSIDE = paint('#545555', 1);
+export const IRON = paint('#121418', 0.6, 0.3), STEEL = paint('#22262b', 0.52, 0.35), WORN = paint('#5f676f', 0.5, 0.35), RUST = paint('#553526', 0.85, 0.1);
 /** A little paler where a gun stands: the dark gun shows on it. */
 const SEAT = 1.14;
 
 /** The tone of the concrete here: a few large patches, one pouring darker than the other. */
 export function cast(x, z, along = 'x') {
-  const big = vnoise(x * 0.7 + 3, z * 0.7, 181) * 0.65 + vnoise(x * 2.1, z * 2.1, 182) * 0.35, P = tone(big < 0.5 ? mixPaint(GREY, DARK, Math.min(1, (0.5 - big) * 4)) : mixPaint(GREY, LIGHT, Math.min(1, (big - 0.5) * 4)), 0.92 + 0.16 * vnoise(x * 5, z * 5, 183));
+  const big = vnoise(x * 0.7 + 3, z * 0.7, 181) * 0.65 + vnoise(x * 2.1, z * 2.1, 182) * 0.35, P = tone(big < 0.5 ? mixPaint(GREY, DARK, Math.min(1, (0.5 - big) * 4)) : mixPaint(GREY, LIGHT, Math.min(1, (big - 0.5) * 4)), 0.96 + 0.08 * vnoise(x * 5, z * 5, 183));
   P.r = CAST[along];
   return P;
 }
 const swell = (x, z) => WALL_H - 0.012 + 0.03 * (vnoise(x * 1.9, z * 1.9, 184) - 0.5) + 0.014 * (vnoise(x * 6, z * 6, 185) - 0.5);
-/** Iron here: black, brown in places, rubbed bare where the hand and the weather reach it. `k` = how far up the edge. */
+/** Iron here: cold black, rubbed bare where the hand and the weather reach it. `k` = how far up the edge. */
 export function iron(x, z, k) {
-  const n = vnoise(x * 4.3, z * 4.3, 186), P = mixPaint(IRON, BROWN, Math.max(0, vnoise(x * 1.6, z * 1.6, 187) - 0.45) * 1.6);
-  return tone(mixPaint(P, WORN, Math.max(0, k * (n * 1.7 - 0.45))), 0.8 + 0.45 * vnoise(x * 9, z * 9, 188));
+  return tone(mixPaint(IRON, STEEL, Math.max(0, k * (vnoise(x * 4.3, z * 4.3, 186) * 1.7 - 0.45))), 0.8 + 0.45 * vnoise(x * 9, z * 9, 188));
 }
 
 const around = ({ at, strong }, X, Y) => {
@@ -62,8 +61,12 @@ export function layTile(X, Y, look) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const [a, b, c, d] = [pts[(j + 1) * (n + 1) + i], pts[(j + 1) * (n + 1) + i + 1], pts[j * (n + 1) + i + 1], pts[j * (n + 1) + i]];
     if (a.w + b.w + c.w + d.w === 0) { m.q(vert(a), vert(b), vert(c), vert(d)); continue; }
-    const t = (p, q, r, s) => { const deep = (p.w + q.w + r.w) / 3; m.tri([p.x, p.y, p.z], [q.x, q.y, q.z], [r.x, r.y, r.z], tone(mixPaint(FRESH, INSIDE, Math.min(1, deep * 2.4)), 1.02 - Math.min(0.6, deep) + 0.28 * (hash2(X * 97 + i, Y * 97 + j, s) - 0.5))); };
-    if (hash2(X * 17 + i, Y * 17 + j, 191) < 0.5) { t(a, b, c, 193); t(a, c, d, 194); } else { t(a, b, d, 193); t(b, c, d, 194); }
+    // Broken open: raw, but one hollow and no heap of triangles.
+    const raw = (p) => {
+      if (p.raw === undefined) { const e = 0.05, d = (x, z) => -lost(x, z) * WALL_H; p.raw = m.v(p.x, p.y, p.z, (d(p.x - e, p.z) - d(p.x + e, p.z)) / (2 * e), 1.2, (d(p.x, p.z - e) - d(p.x, p.z + e)) / (2 * e), tone(p.w === 0 ? { ...cast(p.x, p.z, along), r: FRESH.r } : mixPaint(FRESH, INSIDE, Math.min(1, p.w * 2.6)), 1 - Math.min(0.55, p.w) + 0.1 * (vnoise(p.x * 9, p.z * 9, 193) - 0.5))); }
+      return p.raw;
+    };
+    m.q(raw(a), raw(b), raw(c), raw(d));
   }
 
   // ---- the sides
@@ -96,26 +99,31 @@ function lip(m, X, Y, dx, dy, along, lost) {
   for (let k = 0; k < n; k++) for (const i of [0, 1]) { const [a, b] = dx > 0 || dy < 0 ? [rows[k + 1], rows[k]] : [rows[k], rows[k + 1]]; m.q(a[i + 1], b[i + 1], b[i], a[i]); }
 }
 
-const WIDE = (x, z) => 0.155 + 0.05 * vnoise(x * 1.7, z * 1.7, 196) + 0.022 * vnoise(x * 6, z * 6, 197);
-/** The iron along one open side. It depends on the place alone, so that it runs on over the border. */
+/** The breaks in the inner edge of the iron: it runs straight from one to the next, as a bar that was cut and not cast. */
+const WIDE = (x, z) => 0.172 + 0.03 * vnoise(x * 7.3, z * 7.3, 196);
+/** The iron along one open side: a flat bar, all planes and hard edges. It depends on the place alone, so that it runs on over the border. */
 function band(m, X, Y, dx, dy, look, lost) {
   const { same, wall } = around(look, X, Y), front = dy > 0, [px, pz] = dx ? [0, 1] : [1, 0], ends = [-1, 1].map((s) => [X + px * s, Y + pz * s]);
-  const line = [];
-  // Over granite the iron runs on a little and is beaten flat; else it ends with the tile.
+  // Over granite the iron runs on a little and is cut off askew; else it ends with the tile.
   const grip = (s) => wall(...ends[(s + 1) / 2]) && !same(...ends[(s + 1) / 2]) && look.at(ends[(s + 1) / 2][0] + dx, ends[(s + 1) / 2][1] + dy) !== 'wall';
-  const reach = (s, k) => 0.13 + 0.07 * hash2(X * 3 + s, Y * 3 + (dx || dy * 2), 198 + k);
-  if (grip(-1)) { const r = reach(-1, 0); line.push([-r, 0.35], [-r + 0.035, 0.8]); }
-  for (let k = 0; k <= 5; k++) line.push([k / 5, 1]);
-  if (grip(1)) { const r = reach(1, 0); line.push([1 + r - 0.035, 0.8], [1 + r, 0.35]); }
-  const rows = line.map(([t, k], at) => {
-    const x = X + (dx ? (dx + 1) / 2 : t), z = Y + (dy ? (dy + 1) / 2 : t), w = (front ? 0.045 : 0) + WIDE(x, z), up = 0.012 * vnoise(x * 5, z * 5, 199), off = lost(x - dx * 0.05, z - dy * 0.05) > 0.03 ? lost(x - dx * 0.05, z - dy * 0.05) * WALL_H + 0.03 : 0, last = at === 0 || at === line.length - 1;
-    // Beaten round over the edge: from the side up, over it and down to the concrete.
-    return [[-0.022, front ? 0.6 : 0.78, 0, 1, 0.3], [-0.024, 0.95, 0.75, 1, 0.8], [0.03, 1.035, 1, 0.45, 1], [0.03 + (w - 0.03) * k, 1.03, 0.55, -0.3, 1], [0.045 + (w - 0.03) * k, 0.98, 0, -1, 0.35]].map(([d, y, bare, nd, ny]) => {
-      const e = (1 - k) * w * 0.35 * (d > 0.03 ? 0 : 1);
-      return m.v(x - dx * (d + e), y + up - off - (last && k < 1 ? 0.045 : 0), z - dy * (d + e), dx * nd, ny, dy * nd, tone(iron(x - dx * d, z - dy * d, bare), front ? 0.62 : 1));
-    });
+  const reach = (s) => (grip(s) ? 0.13 + 0.07 * hash2(X * 3 + s, Y * 3 + (dx || dy * 2), 198) : 0), [from, to] = [reach(-1), reach(1)], jog = (k) => (hash2(X * 5 + k, Y * 5 + (dx || dy * 2), 199) - 0.5) * 0.16;
+  const line = [0, 0.25 + jog(1), 0.5 + jog(2), 0.75 + jog(3), 1];
+  if (from) line.unshift(-from);
+  if (to) line.push(1 + to);
+  const rows = line.map((t) => {
+    const x = X + (dx ? (dx + 1) / 2 : t), z = Y + (dy ? (dy + 1) / 2 : t), w = (front ? 0.045 : 0) + WIDE(x, z), up = 0.02 * vnoise(x * 9, z * 9, 199), off = lost(x - dx * 0.05, z - dy * 0.05) > 0.03 ? lost(x - dx * 0.05, z - dy * 0.05) * WALL_H + 0.03 : 0, skew = t < 0 || t > 1 ? 0.06 * Math.sign(t - 0.5) : 0;
+    // From the side up, over the arris, across and down to the concrete.
+    return [[-0.03, front ? 0.6 : 0.78], [-0.032, 1.0], [0.012, 1.052], [w - 0.022, 1.04], [w, 0.97]].map(([d, y]) => [x - dx * d + px * skew * (d / w), y + up - off, z - dy * d + pz * skew * (d / w)]);
   });
-  for (let i = 0; i + 1 < rows.length; i++) { const [a, b] = dx > 0 || dy < 0 ? [rows[i + 1], rows[i]] : [rows[i], rows[i + 1]]; for (let k = 0; k < 4; k++) m.q(a[k], b[k], b[k + 1], a[k + 1]); }
+  const face = (pts, k) => {
+    const [x, , z] = pts[0], beat = hash2(Math.floor(x * 16), Math.floor(z * 16), 203 + k);
+    // Each plane has had its own blow; along the arris it is rubbed bare.
+    m.fan(pts, tone(k === 1 ? mixPaint(IRON, WORN, 0.55 + 0.45 * beat) : mixPaint(IRON, STEEL, k === 2 ? beat * beat : 0), (k === 2 ? 0.92 + 0.16 * beat : 0.85) * (front && k !== 2 ? 0.75 : 1)));
+  };
+  const turn = dx > 0 || dy < 0;
+  for (let i = 0; i + 1 < rows.length; i++) { const [a, b] = turn ? [rows[i + 1], rows[i]] : [rows[i], rows[i + 1]]; for (let k = 0; k < 4; k++) face([a[k], b[k], b[k + 1], a[k + 1]], k); }
+  if (from) m.fan(turn ? rows[0].slice().reverse() : rows[0], tone(IRON, 0.7));
+  if (to) m.fan(turn ? rows[rows.length - 1] : rows[rows.length - 1].slice().reverse(), tone(IRON, 0.7));
 }
 
 /** On an outer corner a heavy shoe, on an inner one a small piece that takes the iron round it. */
@@ -168,19 +176,23 @@ function breach(m, X, Y, wall) {
 
 /**
  * The moment in which granite becomes concrete, in three pieces that ../../pour.ts moves: the bars that come up out of the
- * stone, the wet concrete that rises between them, and the iron that comes down on it. look = as it will be then.
+ * stone, the wet concrete that rises between them (`late` = how long each of its points waits, 0..1), and the iron that comes down on it. look = as it will be then.
  */
 export function pour(X, Y, look) {
   const { open, wall } = around(look, X, Y), r = 0.036, bars = new Mesher(), wet = new Mesher(), top = new Mesher(), up = boards(wall, X, Y) === 'z';
   const P = (a, y, b) => (up ? [X + b, y, Y + a] : [X + a, y, Y + b]);
   for (const b of [0.27, 0.5, 0.73]) bar(bars, [P(0.06, 1.13, b), P(0.94, 1.13, b)], r);
   for (const a of [0.17, 0.39, 0.61, 0.83]) { bar(bars, [P(a, 1.18, 0.17), P(a, 1.18, 0.83)], r, 1.1); for (const b of [0.27, 0.73]) bar(bars, [P(a, 0.6, b), P(a + 0.01, 1.4, b)], r, 1.25); }
-  const n = 8, y = (x, z) => 1.0 + 0.03 * vnoise(x * 3, z * 3, 201);
-  // It is round where nothing holds it.
-  const falls = (i, j) => (open.some(([dx, dy]) => (dx > 0 ? i === n : dx < 0 ? i === 0 : dy > 0 ? j === n : j === 0)) ? 0.24 : 0);
-  const ids = Array.from({ length: (n + 1) ** 2 }, (_, k) => { const [i, j] = [k % (n + 1), Math.floor(k / (n + 1))], x = X + i / n, z = Y + j / n, e = 0.05; return wet.v(x, y(x, z) - falls(i, j), z, (y(x - e, z) - y(x + e, z)) / e, 1, (y(x, z - e) - y(x, z + e)) / e, tone(WET, 0.85 + 0.35 * vnoise(x * 3, z * 3, 202))); });
+  // It wells up at two or three places and runs together: no straight front, and no straight edge to the granite.
+  const n = 14, y = (x, z) => 1.0 + 0.05 * vnoise(x * 3, z * 3, 201), wells = [0, 1, 2].map((i) => [X + 0.2 + 0.6 * hash2(X * 3 + i, Y, 204), Y + 0.2 + 0.6 * hash2(X, Y * 3 + i, 205), 0.15 * i]), late = [];
+  const ids = Array.from({ length: (n + 1) ** 2 }, (_, k) => {
+    const [i, j] = [k % (n + 1), Math.floor(k / (n + 1))], x = X + i / n, z = Y + j / n, e = 0.05, side = Math.min(i, j, n - i, n - j) / n;
+    late.push(Math.min(1, Math.max(0, Math.min(...wells.map(([a, b, t]) => Math.hypot(x - a, z - b) * 1.15 + t)) + 0.5 * (vnoise(x * 5, z * 5, 206) - 0.5))));
+    const falls = (side < 0.12 ? 0.14 + 0.2 * vnoise(x * 6, z * 6, 207) : 0) * (1 - side / 0.12);
+    return wet.v(x, y(x, z) - falls, z, (y(x - e, z) - y(x + e, z)) / e, 1, (y(x, z - e) - y(x, z + e)) / e, tone(WET, 0.8 + 0.4 * vnoise(x * 4, z * 4, 202)));
+  });
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) wet.q(ids[(j + 1) * (n + 1) + i], ids[(j + 1) * (n + 1) + i + 1], ids[j * (n + 1) + i + 1], ids[j * (n + 1) + i]);
   for (const [dx, dy] of open) if (open.length < 4 || dy !== 0) band(top, X, Y, dx, dy, look, () => 0);
   if (open.length < 4) corners(top, X, Y, look, () => 0);
-  return { bars, wet, iron: top };
+  return { bars, wet, iron: top, late };
 }

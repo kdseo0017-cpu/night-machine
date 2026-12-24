@@ -32,6 +32,9 @@ export class Pour {
   private readonly root = new THREE.Group();
   private readonly bars: THREE.Mesh;
   private readonly wet: THREE.Mesh;
+  /** The wet concrete at rest, and how long each of its points waits. */
+  private readonly rest: Float32Array;
+  private readonly late: readonly number[];
   private readonly iron: THREE.Mesh;
 
   constructor(readonly x: number, readonly y: number, look: Parameters<typeof concrete.pour>[2], material: THREE.Material, scene: THREE.Object3D) {
@@ -43,6 +46,8 @@ export class Pour {
       this.root.add(mesh);
       return mesh;
     }) as [THREE.Mesh, THREE.Mesh, THREE.Mesh];
+    this.rest = Float32Array.from(shapes.wet.p);
+    this.late = shapes.late;
     scene.add(this.root);
     this.pose();
   }
@@ -66,7 +71,9 @@ export class Pour {
     const full = share(POUR.wet, age);
     wet.visible = full > 0;
     // In the end it has drowned the bars.
-    wet.position.y = -0.14 + 0.37 * full;
+    const at = wet.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < this.late.length; i++) at.setY(i, (this.rest[3 * i + 1] as number) - 0.16 + 0.39 * share([0.6 * (this.late[i] as number), 0.4 + 0.6 * (this.late[i] as number)], full));
+    at.needsUpdate = true;
     const down = share(POUR.iron, age);
     iron.visible = down > 0;
     const k = 1 + 0.22 * (1 - down * down);
