@@ -679,6 +679,8 @@ requestAnimationFrame(frame);
     return { x: stage.camera.screenX(x) / k, y: stage.camera.screenY(y) / k };
   },
   world: () => structuredClone(session.world),
+  /** The rectangle around the whole machine. */
+  box: () => ({ ...session.board().d.box }),
   hash: () => hashWorld(session.world),
   /** Tiles of rocks and veins, which the state does not list: they come from the seed. */
   land: () => {

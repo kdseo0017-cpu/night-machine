@@ -378,9 +378,9 @@ export interface BattleState {
   joined: Joined[];
   /**
    * What was done to the ground, by ground and not by map tile (./terrain.ts, `groundKey`): pieces left in rocks and
-   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), and those the player has marked for digging.
+   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging, and the goods that lie on the ground while the machine drives.
    */
-  land: { left: Record<string, number>; marked: Record<string, true> };
+  land: { left: Record<string, number>; marked: Record<string, true>; heaps: Record<string, { goods: Goods; fresh: Record<string, number> }> };
   objects: DeckObject[];
   /** +1 whenever an object changes; derived data remembers the value it matches. */
   objectsRev: number;

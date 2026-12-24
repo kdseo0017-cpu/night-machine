@@ -8,7 +8,7 @@ import type { CommandResult } from '../../core/types';
 import { at, type Battle, type Board } from './battle';
 import { hourTicks } from './calendar';
 import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from './derive';
-import { change, lay, rankOf, room, total } from './goods';
+import { addAll, change, kindsIn, lay, lift, rankOf, room, total } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
@@ -82,14 +82,29 @@ export function markDig(g: Battle, tiles: readonly TileIndex[], on: boolean): Co
   return { ok: true };
 }
 
-/** The machine rolls off: what lies outside stays behind, and nothing is marked any more. */
+/** The machine rolls off: what lies outside stays behind at its place, and nothing is marked any more. */
 export function leaveBehind(g: Battle): void {
   g.b.land.marked = {};
   for (const key of Object.keys(g.b.stock)) {
     if (!offDeck(g, Number(key))) continue;
-    for (const [item, n] of Object.entries(g.b.stock[key] ?? {})) change(g.b.used, item, n);
-    delete g.b.stock[key];
-    delete g.b.fresh[key];
+    const pile = lift(g, Number(key));
+    addAll(g.b.used, pile.goods);
+    g.b.land.heaps[keyOf(g, Number(key))] = pile;
+  }
+}
+
+/** The machine stands: what was left on the ground around it is there again, but for what it stands on. */
+export function findAgain(g: Battle): void {
+  for (const key of Object.keys(g.b.land.heaps).sort()) {
+    const tile = tileOfGround(g.b, key, g.d.width, g.d.height);
+    const pile = g.b.land.heaps[key];
+    if (!pile || tile < 0 || !offDeck(g, tile)) continue;
+    for (const item of kindsIn(g.cfg, pile.goods)) {
+      const n = pile.goods[item] ?? 0;
+      lay(g, tile, item, n, pile.fresh[item] ?? 1);
+      change(g.b.used, item, -n);
+    }
+    delete g.b.land.heaps[key];
   }
 }
 

@@ -142,6 +142,12 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (!Number.isInteger(n) || n < 0 || n >= mostThere) out.push(`${n} pieces are left in the ground at ${key}`);
     if (n === 0 && b.land.marked[key]) out.push(`the ground at ${key} is marked and there is nothing left`);
   }
+  if (b.travel.phase === 'anchored') {
+    for (const key of Object.keys(b.land.heaps)) {
+      const tile = tileOfGround(b, key, width, map.height);
+      if (tile >= 0 && !onDeck(b, width, tile)) out.push(`the goods on the ground at ${key} are not there for the otters`);
+    }
+  }
   if (b.travel.phase === 'moving' && Object.keys(b.land.marked).length > 0) out.push('something is marked for digging while the machine drives');
   for (const key of Object.keys(b.land.marked)) if (onDeck(b, width, tileOfGround(b, key, width, map.height))) out.push(`the ground at ${key} is marked under the machine`);
   // No rock stands where the machine is or within its clearance: it has crushed them all.

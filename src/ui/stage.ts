@@ -7,6 +7,7 @@ import type { Goods } from '../config';
 import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
 import { deviceStatus, homeLine, paceHere, tankLevel, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
+import { tileOfGround } from '../sim/battle/terrain';
 import { leftIn, markedTiles } from '../sim/battle/outside';
 import { isThere } from '../sim/battle/pastime';
 import { hangsAt, outward } from '../sim/battle/rig';
@@ -757,6 +758,15 @@ export class Stage {
     for (const key of Object.keys(b.stock)) {
       const tile = Number(key);
       if (!rackAt(board, tile)) this.heap(board, tile, b.stock[key]);
+    }
+    // Those on the ground, while the machine drives past.
+    for (const key of Object.keys(b.land.heaps)) {
+      const tile = tileOfGround(b, key, d.width, d.height);
+      if (tile < 0 || d.deck[tile] === 1) continue;
+      ctx.save();
+      ctx.translate(aheadX, aheadY);
+      this.heap(board, tile, b.land.heaps[key]?.goods);
+      ctx.restore();
     }
     for (const j of b.jobs) this.heap(board, j.tile, j.got);
     // Walls that were just struck shake over their picture.

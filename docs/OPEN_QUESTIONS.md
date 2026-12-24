@@ -216,7 +216,8 @@ The director decided: two modules at the start, one side of the first torn open,
   - *Beyond the fuel.* A red goal is refused, as everything red is; in the light one can always go nearer or stop halfway.
   - *A direction* is offered from the departure warning on, two hours before the dark, since one has to be under way when it begins. A machine under way without an end goes on in the light until it is told to stop.
   - *Stopping* between two tiles: the step is driven to its end while the anchors go down, 0.9 s at most.
-  - *Marks* for digging are taken off when the machine rolls away, and goods on the ground stay behind, as before.
+  - *Marks* for digging are taken off when the machine rolls away.
+  - *Goods on the ground* used to be gone when the machine left. Now they stay at their place and do not count while one is away; what the machine stands on is there again when it has moved off. A machine does not wait for them to be fetched.
   - *The ground.* One group of 2 or 3 tiles of rock in every square of 22 tiles, one of 1 or 2 tiles of vein in every square of 23, one shale field in every square of 100, along or across, none within 10 tiles of the start. Within 25 tiles of a stop that is about 410 stone and 310 ore on average, as before; never less than 90 and 80 at 1,200 stops. Four dark eras of driving in a straight line add less than 20 kB of crushed rocks to a saved game.
   - *Crushed* counts the 3 tiles around the machine too: nothing may stand there, and the machine is there already.
 - **B2-R72 What the bots made of the new start.** Seeds 1-24 to the end of day 25, with everything up to B2-R75. `sensible` closes the cut, `wraps` puts walls around both modules. Nothing was tuned afterwards. A round before B2-R73 to R75 and the third case of B2-R69 gave nearly the same (alive after day 25: 19 and 20), but for the beds, which came 1.4 and 2.3 hours later.

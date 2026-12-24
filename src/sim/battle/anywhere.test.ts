@@ -4,6 +4,7 @@ import { battleConfig, type BattleConfig, type StartDef } from '../../config';
 import { saveWorld } from '../../core/serialize';
 import { at, readBattle, type Board } from './battle';
 import { eachDeckTile, landAt } from './derive';
+import { change, lay, total } from './goods';
 import { markedTiles } from './outside';
 import { onField } from './rig';
 import { crush, eachStanding, fieldsOnMap, groundKey, standingAt, tileOfGround } from './terrain';
@@ -207,6 +208,29 @@ describe('the ground on the way', () => {
     t.step({ type: 'dig.mark', tiles: [now], on: true });
     t.until(() => t.b.land.left[key] === 0, 12 * HOUR);
     expect(t.b.dug.ore).toBe(B.terrain.oreVein!.amount);
+  });
+
+  it('goods on the ground stay where they lie: not aboard while it drives, there again when it is back, and none are lost', () => {
+    const t = bench(1, { ...LIGHT, start: FULL });
+    const { width } = t.world.state.map;
+    const near = t.at(-3, 4);
+    const under = t.at(12, 4);
+    const had = total(t.b, 'ore');
+    for (const tile of [near, under]) lay(board(t), tile, 'ore', 10, 1);
+    change(t.b.made, 'ore', 20);
+    for (const o of t.b.otters) o.marks.hauling = 'never';
+    t.step({ type: 'travel.go', x: 6, y: 0 });
+    t.until(() => t.b.travel.phase === 'moving', HOUR);
+    expect(total(t.b, 'ore')).toBe(had);
+    arrive(t);
+    // One heap lies behind the machine now, the other one under it.
+    expect([t.b.stock[String(near - 6)]?.ore, total(t.b, 'ore')]).toEqual([10, had + 10]);
+    t.step({ type: 'travel.go', x: 0, y: -200 });
+    t.until(() => t.b.travel.y < -width / 2 - 30, 4 * HOUR);
+    t.step({ type: 'travel.go', x: 0, y: 0 });
+    arrive(t);
+    expect([t.b.stock[String(near)]?.ore, t.b.stock[String(under)]?.ore, total(t.b, 'ore')]).toEqual([10, 10, had + 20]);
+    expect(t.b.land.heaps).toEqual({});
   });
 
   it('a long way takes little room in a saved game, and coming back finds what was left', () => {

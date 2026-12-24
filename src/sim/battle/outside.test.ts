@@ -42,7 +42,7 @@ const outside = (t: Bench, o: Otter): boolean => isOutside(board(t), o);
 describe('the ground', () => {
   const W = B.deck.size + 2 * B.deck.margin;
   const near = 25;
-  const stateAt = (x: number, y: number): BattleState => ({ deck: { x: B.deck.margin, y: B.deck.margin, size: B.deck.size }, joined: [], travel: { x, y }, land: { left: {}, marked: {} } }) as unknown as BattleState;
+  const stateAt = (x: number, y: number): BattleState => ({ deck: { x: B.deck.margin, y: B.deck.margin, size: B.deck.size }, joined: [], travel: { x, y }, land: { left: {}, marked: {}, heaps: {} } }) as unknown as BattleState;
   const from = (v: number): number => Math.max(B.deck.margin - v, 0, v - B.deck.margin - B.deck.size + 1);
   const STOPS = Array.from({ length: 40 }, (_, k): [number, number] => [((k * 97) % 1371) - 600, ((k * 211) % 997) - 500]);
 

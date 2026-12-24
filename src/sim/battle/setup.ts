@@ -95,7 +95,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
   const battle: BattleState = {
     deck,
     joined,
-    land: { left: {}, marked: {} },
+    land: { left: {}, marked: {}, heaps: {} },
     objects,
     objectsRev: 0,
     damage: {},

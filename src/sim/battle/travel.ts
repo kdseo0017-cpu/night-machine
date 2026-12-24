@@ -10,7 +10,7 @@ import { halt, ticks, type Battle, type Board } from './battle';
 import { calendarTick, skyAt, type Sky } from './calendar';
 import { layGround } from './derive';
 import { hasFuel, readFuel } from './devices';
-import { crushRocks, leaveBehind, outsiders, unmarkUnder } from './outside';
+import { crushRocks, findAgain, leaveBehind, outsiders, unmarkUnder } from './outside';
 import type { Monster, Travel } from './types';
 
 const OK: CommandResult = { ok: true };
@@ -192,9 +192,13 @@ export function runTravel(g: Battle): void {
   if (travel.step.done > 0) roll(g);
   travel.left--;
   if (travel.left > 0) return;
-  if (travel.phase === 'folding') leaveBehind(g);
-  else while (travel.step.done > 0) roll(g);
-  setPhase(g, travel.phase === 'folding' ? 'moving' : 'anchored', 0);
+  if (travel.phase === 'folding') {
+    leaveBehind(g);
+    return setPhase(g, 'moving', 0);
+  }
+  while (travel.step.done > 0) roll(g);
+  setPhase(g, 'anchored', 0);
+  findAgain(g);
 }
 
 /** Drives on for one tick. False = it has come to the end of its way. */
