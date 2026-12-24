@@ -85,7 +85,7 @@ describe('an otter behind locked doors', () => {
     b.jobs.length = 0;
     b.crops = {};
     const id = () => b.nextId++;
-    const place = (def: string, x: number, y: number) => void b.objects.push({ id: id(), def, tile: at(x, y), turned: false, accepts: Object.keys(B.items), makes: B.objects[def]?.device?.makes[0] ?? '', progress: 0, limit: -1, holds: {}, fresh: {}, on: true, cold: 0 });
+    const place = (def: string, x: number, y: number) => void b.objects.push({ id: id(), def, tile: at(x, y), turned: false, accepts: Object.keys(B.items), makes: B.objects[def]?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 });
     // Outside the corner stands one of each.
     place('bed', 1, 1);
     place('materialRack', 3, 1);

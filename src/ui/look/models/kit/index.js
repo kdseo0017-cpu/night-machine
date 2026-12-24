@@ -5,7 +5,8 @@ import * as door from './door.js';
 import * as deck from './deck.js';
 import * as pod from './pod.js';
 import * as anchor from './anchor.js';
-import * as collector from './collector.js';
+import * as tank from './tank.js';
+import * as board from './board.js';
 import * as walkway from './walkway.js';
 import * as step from './step.js';
 import * as goods from './goods.js';
@@ -32,4 +33,4 @@ import * as mortar from './mortar.js';
 import * as otter from './otter.js';
 import * as monster from './monster.js';
 
-export const KIT = { wall, door, deck, pod, anchor, collector, walkway, step, goods, rack, freezer, combatRack, rig, handdrill, vein, smelter, stove, bed, hospital, mushroom, potato, fiberwood, workbench, research, refinery, heart, lever, turret, mortar, otter, monster };
+export const KIT = { wall, door, deck, pod, anchor, tank, board, walkway, step, goods, rack, freezer, combatRack, rig, handdrill, vein, smelter, stove, bed, hospital, mushroom, potato, fiberwood, workbench, research, refinery, heart, lever, turret, mortar, otter, monster };

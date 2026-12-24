@@ -10,11 +10,11 @@ import { trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
 import { isMarked, leftIn } from '../sim/battle/outside';
 import { hangsAt, outward } from '../sim/battle/rig';
-import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
+import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { runsUp } from './doorway';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, WARM_REACH } from './lamps';
-import { itemLook, lookOf, OTTER_SCARVES } from './looks';
+import { gestureOf, itemLook, lookOf, OTTER_SCARVES } from './looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Seen } from './painter';
 import { ottersAt } from './panels';
 import { lightFan, lightRound } from './rays';
@@ -222,13 +222,14 @@ export class Stage implements Painter {
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
       const { device } = def;
-      if (def.hullFoot > 0) continue;
+      if (def.onHull) continue;
       drawObject(ctx, o.tile % d.width, Math.floor(o.tile / d.width), o.turned ? def.h : def.w, o.turned ? def.w : def.h, lookOf(o.def), {
         filled: def.rackVolume > 0 ? shelfPlaces(board, b.stock[String(o.tile)], def.rackVolume, SHELF_PLACES.length) : [],
         works: show.working.has(o.id),
         now,
         tray: device ? trayVolume(cfg, device, o) / device.outVolume : 0,
         item: o.makes,
+        level: def.tankVolume > 0 ? show.level(o.id) : 0,
         ...(def.firingStep ? { joined: sidesIn(steps, o.tile, d.width) } : {}),
       });
     }
@@ -256,16 +257,11 @@ export class Stage implements Painter {
       // The same rock keeps its shape while it passes.
       drawRock(ctx, x + ahead, y, (x + driven) * 1009 + y, lookOf(def), leftIn(board, tile) / (cfg.terrain[def]?.amount ?? 1));
       if (!isMarked(board, tile)) continue;
-      // Marked for digging: a stake with a flag.
-      ctx.fillStyle = '#2a1c0c';
-      ctx.fillRect(x + ahead + 0.44, y + 0.16, 0.08, 0.68);
-      ctx.fillStyle = '#ffd23e';
-      polygon(ctx, [x + ahead + 0.5, y + 0.16, x + ahead + 0.92, y + 0.32, x + ahead + 0.5, y + 0.48]);
-      ctx.fill();
+      drawPick(ctx, x + ahead, y);
     }
     // What hangs on the hull goes down with the anchors, and works the faster the more there is under it.
     for (const o of b.objects) {
-      const side = objectDef(cfg, o).hullFoot > 0 && outward(board, o.tile);
+      const side = objectDef(cfg, o).onHull && outward(board, o.tile);
       if (!side) continue;
       const at = hangsAt(board, o);
       drawDerrick(ctx, at % d.width, Math.floor(at / d.width), side, anchorShare(board), show.strokes, lookOf(o.def));
@@ -276,7 +272,8 @@ export class Stage implements Painter {
       if (!p) return;
       const v = show.otterView(o.id);
       const bob = p.walking ? 0.035 * Math.sin(v.walked * 19) : p.working || p.swapping ? 0.03 * Math.sin(now * 17 + i) : 0;
-      drawOtter(ctx, p.x, p.held ? p.y - 0.38 : p.y, { ...p, asleep: p.lying, bob, kick: v.kick, hurt: v.hurt, scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string });
+      const idle = p.idle && { ...p.idle, gesture: gestureOf(p.idle.act), beat: now * 0.45 + i * 0.37 };
+      drawOtter(ctx, p.x, p.held ? p.y - 0.38 : p.y, { ...p, asleep: p.lying || idle?.gesture === 'doze', idle, bob, kick: v.kick, hurt: v.hurt, scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string });
     });
     for (const g of show.ghosts) {
       const left = 1 - g.age / GHOST_SECONDS;

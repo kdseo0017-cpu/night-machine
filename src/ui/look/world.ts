@@ -19,7 +19,7 @@ import { bedUnder } from '../panels';
 import { anchorShare, GHOST_SECONDS, otterPicture, shelfPlaces, STROKES, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
-import { CREW, goodsOf, ITEMS, KIT, kitOf, stackOf } from './kit';
+import { CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
 import { ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
@@ -99,7 +99,7 @@ export class World {
 
   constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
-    this.stamper.prepare([CREW, ...Object.values(KIT), ...ITEMS]);
+    this.stamper.prepare([CREW, PEBBLE, ...Object.values(KIT), ...ITEMS]);
     this.outside = new Outside(scene, this.stamper, this.airs);
   }
 
@@ -244,7 +244,7 @@ export class World {
     const pulled = this.slide(LEVER.slide, b.leverDown ? 1 : 0, show.dt, 1 / LEVER.seconds);
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
-      if (def.hullFoot > 0) continue;
+      if (def.onHull) continue;
       if (def.firingStep) {
         if (this.joinSteps) steps.push(o.tile);
         else this.step(board, o, now);
@@ -271,6 +271,7 @@ export class World {
         state.drive = light.combat;
         state.share = heartShare(b.deck.size).glow;
       }
+      if (def.tankVolume > 0) state.fuel = show.level(o.id);
       if (def.coolDraw > 0) {
         state.off = !light.cooled.has(o.id);
         state.warm = 1 - o.cold;

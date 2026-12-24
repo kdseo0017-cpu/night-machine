@@ -337,7 +337,7 @@ const settle = async () => {
     ['gearRack', 1, 7],
     ...[1, 2, 3].map((x) => ['bed', x, 1]),
     ...[[6, 1], [7, 1], [7, 2]].map((p) => ['materialRack', ...p]),
-    ['collector', 6, 4],
+    ['fuelTank', 6, 4, true],
     ['stove', 5, 2, true],
     ['freezerRack', 4, 2],
     ['turret', 8, 0],
@@ -485,16 +485,15 @@ await shot('43-small-base');
 await wordsWhole('a small base');
 let rack = await openRack();
 await wordsWhole('rack panel');
-await press('#info [data-send*="shale"]');
+expect((await page.locator('#info [data-send*="shale"]').count()) === 0, 'a rack offers no place for shale');
+await press('#info [data-send*="\\"ore\\""]');
 const { objects: racks } = await battle();
-expect(racks.filter((o) => o.def === 'materialRack').every((o) => !o.accepts.includes('shale')), 'touching racks change what they take together');
-await press('#info [data-send*="shale"]');
-const collector = await find('collector');
-await clickTile(collector.x, collector.y);
-await wordsWhole('collector panel');
-expect((await text('#info')).includes('달려야 일합니다'), 'the collector says why it stands still');
-await press('#info [data-send*="200"]');
-expect((await find('collector')).limit === 200, 'the stock limit for stone changes');
+expect(racks.filter((o) => o.def === 'materialRack').every((o) => !o.accepts.includes('ore')), 'touching racks change what they take together');
+await press('#info [data-send*="\\"ore\\""]');
+const tank = await find('fuelTank');
+await clickTile(tank.x, tank.y);
+await wordsWhole('fuel tank panel');
+expect((await text('#info')).includes('240'), 'the tank says how much it holds');
 await clear('with a panel open');
 await page.keyboard.press('Escape');
 
@@ -825,8 +824,11 @@ for (let i = 0; i < 4 && !(await page.isVisible('#info [data-send*="crop.clear"]
 await wordsWhole('a mushroom tile');
 await press('#info [data-send*="crop.clear"]');
 expect(Object.keys((await battle()).crops).length === crops + 1, 'one is given up');
+// Nobody strolls under the mouse meanwhile.
+await press('#pause');
 const bare = await freeFloor();
 await clickTile(bare.x, bare.y);
+await press('#pause');
 const floorSays = await text('#info');
 expect(floorSays.startsWith('✕방'), `a click on the floor tells about the room (${floorSays.slice(1, 14)})`);
 await wordsWhole('a room');
@@ -994,15 +996,19 @@ const over = await at(spot.x, spot.y);
 await page.mouse.move(over.x, over.y);
 await settled(400);
 expect(/바위|광맥/.test(await text('#tip')), `under the mouse stands what it is (${await text('#tip')})`);
-await press('#crew .card >> nth=0');
 await clickTile(spot.x, spot.y);
+expect((await marks()) === 0 && (await page.isVisible('#info [data-send*="dig.mark"]')), 'a click on a group only opens its window, with a button to dig');
+await shot('54-group');
+await wordsWhole('the window of a rock or vein');
+await press('#info [data-send*="dig.mark"]');
 const patch = await marks();
-expect(patch > 0, `a click marks a whole patch (${patch})`);
-expect(await page.isVisible('#info'), 'and the panel that was open stays open');
+expect(patch > 0, `the button orders the whole group (${patch})`);
 await shot('54-marked');
-await clickTile(spot.x, spot.y);
-expect((await marks()) === 0, 'another click takes the marks off');
+await page.keyboard.press('KeyG');
+await wait(150);
+expect((await marks()) === 0, 'the key takes the order off again');
 await page.keyboard.press('Escape');
+await press('#work [data-id="dig"]');
 {
   const [a, z] = [await at(spot.x, spot.y), await at(spot.x + 5, spot.y + 5)];
   const seen = await page.evaluate(() => globalThis.nightMachine.screenOf(0, 0));
@@ -1015,7 +1021,8 @@ await page.keyboard.press('Escape');
   await page.mouse.up();
   await wait(150);
   const now = await page.evaluate(() => globalThis.nightMachine.screenOf(0, 0));
-  expect((await marks()) > 0 && Math.hypot(now.x - seen.x, now.y - seen.y) < 1, 'dragging from a rock marks the area and leaves the view where it is');
+  expect((await marks()) > 0 && Math.hypot(now.x - seen.x, now.y - seen.y) < 1, 'dragging with the tool marks the area and leaves the view where it is');
+  await page.keyboard.press('Escape');
 }
 // The stone aboard fills the racks, so nobody goes for more of it. Ore there is none yet.
 await markNearest('ore', 4);

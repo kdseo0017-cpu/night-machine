@@ -67,7 +67,7 @@ function show(e: HTMLElement, on: boolean): void {
   if (e.hidden === on) e.hidden = !on;
 }
 
-const TOOLS = ['demolish', 'repair', 'rebuild', 'undo'] as const;
+const TOOLS = ['dig', 'demolish', 'repair', 'rebuild', 'undo'] as const;
 
 /** The windows over the base: the table of work and the log. */
 export type WindowId = '' | 'table' | 'log';
@@ -304,6 +304,7 @@ export class Hud {
     const split = document.createElement('div');
     split.className = 'split';
     tabs.append(split);
+    add(tabs, 'dig', t('tool.dig'), sign('⛏'), () => this.controls.take({ kind: 'dig' }));
     add(tabs, 'demolish', t('tool.demolish'), sign('✕'), () => this.controls.take({ kind: 'demolish' }));
     add(tabs, 'repair', t('tool.repair'), sign('✚'), () => this.controls.take({ kind: 'repair' }));
     add(tabs, 'rebuild', t('tool.rebuild'), sign('↻'), () => session.send({ type: 'rebuild.set', on: !session.board().b.rebuild }));
@@ -347,6 +348,7 @@ export class Hud {
     this.chipsUpdate(session, board, watching || over);
     const table = byId('table');
     show(table, this.window !== '' && !watching);
+    flag(table, 'work', this.window === 'table');
     if (!table.hidden) fill(table, `<button class="close" data-close="table">✕</button>${this.window === 'table' ? tableHtml(board) : diaryHtml(board, session.diary, session.world.clock.colonyTick, clockText)}`);
     flag(byId('openTable'), 'on', this.window === 'table');
     flag(byId('openLog'), 'on', this.window === 'log');
@@ -614,6 +616,8 @@ export class Hud {
     switch (id) {
       case 'repair':
         return t('about.repair', { times });
+      case 'dig':
+        return t('about.dig');
       // Its name says it.
       case 'rebuild':
         return '';
@@ -632,7 +636,7 @@ export class Hud {
         const crop = cfg.day.crops[id];
         if (crop) return t('about.crop', { item: t(`item.${crop.item}`), hours: crop.hours, n: crop.yield });
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume ?? 0), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         return this.poor(board, priceOf(board, id)) ? `${text} ${t('about.poor')}` : text;
       }
     }

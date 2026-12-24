@@ -7,8 +7,9 @@
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { FOUR, modulesOf, objectDef, seen } from '../sim/battle/derive';
-import { deviceStatus, homeLine, paceHere } from '../sim/battle/devices';
+import { deviceStatus, homeLine, paceHere, tankLevel } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
+import { isThere } from '../sim/battle/pastime';
 import { isBound } from '../sim/battle/travel';
 import type { Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
@@ -229,6 +230,7 @@ export class Show {
     this.otters.clear();
     this.wallHits.clear();
     this.lids.settle();
+    this.levels.clear();
     this.shells = [];
     this.bullets = [];
     this.ghosts = [];
@@ -550,6 +552,7 @@ export class Show {
     this.working = new Set(b.objects.filter((o) => objectDef(cfg, o).device && deviceStatus(board, o) === 'working').map((o) => o.id));
     this.homeShare += (homeLine(board).share - this.homeShare) * Math.min(1, dt * 2);
     this.nod(board, still ? 0 : real);
+    for (const o of b.objects) if (objectDef(cfg, o).tankVolume > 0) this.levels.set(o.id, follow(this.levels.get(o.id), tankLevel(board, o), dt));
     this.lids.update(board, real);
     this.scene.refresh(board, this.grid);
     this.scene.update(still ? 0 : real);
@@ -685,17 +688,24 @@ export class Show {
         want = Math.atan2(rock.y - o.y - 0.5, rock.x - o.x - 0.5);
         if (Math.random() < dt * 5) this.cues?.digs(rock, { x: o.x + 0.5, y: o.y + 0.5 });
       } else if (v.aimed > 0) want = v.aim;
+      else if (o.idle && o.idle.face >= 0) want = Math.atan2(Math.floor(o.idle.face / d.width) - o.y, (o.idle.face % d.width) - o.x);
       else if (this.launchers.has(o.id) && b.raid) want = this.launchers.get(o.id) as number;
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
       if (want !== null && !o.down) v.angle = turn(v.angle, want, dt * 12);
     }
   }
 
+  private readonly levels = new Map<number, number>();
+  /** How full a tank looks, 0-1: the level follows what is in it and does not jump. */
+  level(id: number): number {
+    return this.levels.get(id) ?? 0;
+  }
+
   /** What hangs on the hull works the faster the more there is under it. */
   private nod(board: Board, real: number): void {
     for (const o of board.b.objects) {
-      const { hullFoot, device } = objectDef(board.cfg, o);
-      if (hullFoot > 0 && device && this.working.has(o.id)) this.strokes += (real * STROKES * paceHere(board, device, o.makes) * this.homeShare) / device.perHour;
+      const { onHull, device } = objectDef(board.cfg, o);
+      if (onHull && device && this.working.has(o.id)) this.strokes += (real * STROKES * paceHere(board, device, o.makes) * this.homeShare) / device.perHour;
     }
   }
 
@@ -863,6 +873,12 @@ function heave(left: number, every: number, late: number): number {
   return 0;
 }
 
+/** A level on its way to where it belongs: most of it is made up in a second. The first time it is there at once. [Claude, for testing] */
+export function follow(from: number | undefined, to: number, dt: number): number {
+  if (from === undefined || Math.abs(to - from) < 0.001) return to;
+  return to + (from - to) * Math.exp(-2.2 * dt);
+}
+
 /** One step from a value toward another, no farther. */
 const toward = (from: number, to: number, step: number): number => (from < to ? Math.min(to, from + step) : Math.max(to, from - step));
 
@@ -900,6 +916,8 @@ export interface OtterPicture {
   /** Lies across the arms of whoever carries it. */
   held: boolean;
   face: ReturnType<typeof faceOf>;
+  /** What it passes its time with, once it has come to the place for it; and whether it sits down for that. */
+  idle: { act: string; sits: boolean } | null;
   load: { item: string; share: number } | null;
 }
 
@@ -923,6 +941,7 @@ export function otterPicture(session: Session, board: Board, show: Show, o: Otte
     digs,
     held: o.down && b.otters.some((x) => x.care?.holding && x.care.patient === o.id),
     face: faceOf(board, o),
+    idle: o.idle && isThere(board, o) ? { act: o.idle.act, sits: cfg.day.idle.pastimes[o.idle.act]?.sits === true } : null,
     load: o.carry ? { item: o.carry.item, share: (o.carry.amount * (cfg.items[o.carry.item]?.volume ?? 1)) / cfg.goods.carryVolume } : null,
   };
 }

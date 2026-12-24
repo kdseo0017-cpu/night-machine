@@ -28,7 +28,6 @@ export const PRESSED = [
   'job.cancel',
   'order.undo',
   'device.make',
-  'device.limit',
   'rack.accept',
   'fuel.fill',
   'target.set',
@@ -111,7 +110,7 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   }
   const patient = b.otters.some((o) => o.care?.ordered) ? undefined : b.otters.find((o) => o.down && o.bed < 0);
   const helpers = b.otters.filter((o) => !o.down);
-  if (patient && helpers.length > 0 && rng.chance(0.02)) out.push({ type: 'otter.help', otter: rng.pick(helpers).id, patient: patient.id });
+  if (patient && helpers.length > 0 && rng.chance(0.06)) out.push({ type: 'otter.help', otter: rng.pick(helpers).id, patient: patient.id });
   if (rng.chance(0.002)) out.push({ type: 'debug.goods', item: rng.pick(Object.keys(config.battle.items)), amount: rng.int(1, 60) });
   // Something to dig outside, most of the time.
   if (b.travel.phase === 'anchored' && !sky.dark && rng.chance(Object.keys(b.land.marked).length === 0 ? 0.03 : 0.002)) {
@@ -154,7 +153,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'otter.move', otter: rng.chance(0.9) ? rng.pick(b.otters).id : 999, tile: tile() }),
     () => ({ type: 'otter.arm', otter: rng.pick(b.otters).id, on: rng.chance(0.3) }),
     () => ({ type: 'crew.stance', stance: rng.pick(['post', 'inside'] as const) }),
-    () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'gearRack', 'collector', 'nothing']), tile: tile(), turned, more: rng.chance(0.3) }),
+    () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'gearRack', 'fuelTank', 'fuelTank', 'pebbleBoard', 'nothing']), tile: tile(), turned, more: rng.chance(0.3) }),
     () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'stove', 'freezerRack']), tile: innerTile(), turned }),
     () => ({ type: 'build.place', def: rng.pick(['turret', 'mortar']), tile: Number(rng.pick(Object.keys(map.base))), turned }),
     () => ({ type: 'mount.move', from: rng.chance(0.9) && mounts.length > 0 ? rng.pick(mounts) : tile(), to: rng.chance(0.8) ? Number(rng.pick(Object.keys(map.base))) : tile() }),
@@ -166,7 +165,6 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
       return { type: 'job.cancel', job: job && (job.layer !== 'deck' || rng.chance(0.1)) ? job.id : -1 };
     },
     () => ({ type: 'device.make', object: rng.pick(devices.length > 0 ? devices : b.objects).id, item: item() }),
-    () => ({ type: 'device.limit', object: rng.pick(devices.length > 0 ? devices : b.objects).id, amount: rng.int(0, 200) }),
     () => ({ type: 'rack.accept', tile: rng.chance(0.9) && racks.length > 0 ? rng.pick(racks).tile : tile(), item: item(), on: rng.chance(0.7) }),
     () => ({ type: 'door.lock', tile: tile(), locked: rng.chance(0.5) }),
     () => ({ type: 'target.set', item: rng.pick([...Object.keys(day.targets), 'shale']), amount: rng.int(0, 60), noLimit: rng.chance(0.2) }),

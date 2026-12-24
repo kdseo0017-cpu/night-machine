@@ -82,7 +82,7 @@ Its neighbours in the same series: work, goods and building; raids and screen; p
 | Ordinary meal | the start line of its food switch (7.1, 7.2) |
 | Ordinary sleep | see 5.6; overwork 6.2; rest cure always |
 
-  Between the warning meal and the ordinary meal stand repairing outer walls in a raid and giving the gear back; urgent fuel and care stand above all of them.
+  Between the warning meal and the ordinary meal stand repairing outer walls in a raid, mending after one and giving the gear back; urgent fuel and care stand above all of them.
 
 4.2 All three meal lines also need two things: the meal condition of the food switch, and food the otter can reach and may eat (7.4, 8.6, 8.7). If one is missing, the line does not hold and the next one is looked at in the same tick. So an otter without food goes on working. (old)
 
@@ -144,6 +144,8 @@ Its neighbours in the same series: work, goods and building; raids and screen; p
 5.13 When a bed goes away under a sleeper, the sleep ends and the list of section 4 decides anew. (old)
 
 5.14 Turning an otter to or from the night shift takes effect at once. No transition is needed: whatever the hour, no exhaustion builds up (checked for all 24 hours). (gap)
+
+5.15 **The watch of a dark night** (decided 2026-12-24; how, for testing). In the nights of the dark era one otter keeps the watch if it can do so without harm. In the evening, from 18:00 on, the least rested one goes to bed as soon as nothing is left for it to do. Rested, at about midnight, it gets up and keeps the watch; while it does, ordinary sleep does not call it, and it takes no work but the generator's. When another one has slept enough and the watcher would be allowed to sleep (5.6), they change places. Below rest 50 nobody keeps the watch: it goes to bed, and an empty post is better than a worn-out otter. Night shift, overwork, rest cure and combat gear keep an otter out of it.
 
 *What this day looks like (own count): bed at 21:00 with rest 25, rest 100 at 3:00, up at 6:00, about 11.6 h of work. Hunger at 25 costs one meal, about 1.8 a day. An otter that goes to bed just above the start line reaches hunger 0 just before 6:00, so nobody starves in bed.*
 
@@ -284,9 +286,9 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 12.8 Dishes: simple meal 1 mushroom, 12 s; fine meal 2 mushrooms, 18 s. Speed is 1.0 in this build, times mood (13.3), malnutrition (2.3) and kitchen (12.24). (decided)
 
-12.9 One otter per stove, one piece at a time. It reserves the ingredients, fetches them all, then cooks. It takes the least fresh first, then the nearest. The dish falls at its feet, fully fresh. Cooking never fails. (old)
+12.9 One otter per stove, one piece at a time. It reserves the ingredients, fetches them all, then cooks. In one go it fetches for all the dishes that the targets still want, as far as it can carry and the stove holds (18 mushrooms *[for testing]*; director, 2026-12-24). It takes the least fresh first, then the nearest. The dish falls at its feet, fully fresh. Cooking never fails. (old)
 
-12.10 **Targets.** One number per dish for the whole base. Default: fine 6, simple 3. (old)
+12.10 **Targets.** One number per dish for the whole base. Default: simple 6, fine off. (director, 2026-12-24; until then fine 6, simple 3)
 
   *Build 2 (director, 2026-12-22, addendum 10): meals follow the common rule for stock targets. Each product has one target for the whole base; work stops at it and starts again below 80% of it, or at once when it is raised above the stock; a "no limit" switch stands beside the number. The number runs from 0 to 99 [Claude, for testing]. The old limit of 30 and the one-by-one refill are gone.*
 

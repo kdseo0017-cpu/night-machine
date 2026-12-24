@@ -22,6 +22,8 @@ export type Tool =
   | { kind: 'build'; def: string; turned: boolean }
   | { kind: 'demolish' }
   | { kind: 'repair' }
+  /** Marking what is to be dug outside. */
+  | { kind: 'dig' }
   /** Marking floor for a crop, tile by tile. */
   | { kind: 'crop'; def: string }
   /** Choosing where the next module goes. */
@@ -61,8 +63,8 @@ export class Controls {
   private readonly laid = new Set<number>();
   /** Where the stroke has got to, in tiles. */
   private drawn = { x: 0, y: 0 };
-  /** Digging is being marked from this tile on, or the marks taken off; null = it is not. */
-  marking: { from: number; on: boolean; box: boolean } | null = null;
+  /** Digging is being marked from this tile on; null = it is not. */
+  marking: { from: number; box: boolean } | null = null;
   /** Does the open panel tell of the floor, whatever stands on it? */
   floor = false;
   /** The product whose number at the top was clicked, or ''. */
@@ -288,43 +290,50 @@ export class Controls {
     return !object || (object.w === 1 && object.h === 1);
   }
 
-  /**
-   * The button goes down on a rock or a vein: dragging marks what lies in the area, a click all that hangs together; on
-   * something marked it takes the marks off [director 2026-12-23]. False = nothing to mark here, the press means what it
-   * always does.
-   */
+  /** With the tool for digging in hand the button goes down: dragging takes in an area, a click all that hangs together. False = no tool, or no time for it. */
   startMarking(board: Board): boolean {
-    const { phase } = board.b.travel;
-    if (this.tool.kind !== 'hand' || this.hover < 0 || board.d.land[this.hover] === 0 || (phase !== 'anchored' && phase !== 'lowering')) return false;
-    this.marking = { from: this.hover, on: !isMarked(board, this.hover), box: false };
+    if (this.tool.kind !== 'dig' || this.hover < 0 || !standsStill(board)) return false;
+    this.marking = { from: this.hover, box: false };
     return true;
   }
 
-  /** The rocks and veins the marking under way takes in: with none under way, those a click here would. */
-  toMark(board: Board): number[] {
+  /**
+   * What the marking under way does: with none under way, what a click here would. From something marked it takes marks
+   * off, and also where all that is in the area is marked already.
+   */
+  toMark(board: Board): { tiles: number[]; on: boolean } {
     const { marking, hover } = this;
     const { d } = board;
     const from = marking?.from ?? hover;
-    if (from < 0) return [];
-    const on = marking?.on ?? !isMarked(board, from);
+    if (from < 0 || hover < 0) return { tiles: [], on: true };
     let tiles: number[] = [];
     if (marking?.box) {
-      if (hover < 0) return [];
       const [x0, x1] = [from % d.width, hover % d.width].sort((p, q) => p - q) as [number, number];
       const [y0, y1] = [Math.floor(from / d.width), Math.floor(hover / d.width)].sort((p, q) => p - q) as [number, number];
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles.push(y * d.width + x);
     } else tiles = patchOf(board, from);
-    return tiles.filter((t) => d.land[t] !== 0 && isMarked(board, t) !== on && (!on || inDigReach(board, t)));
+    const { dig, off } = digOrders(board, tiles);
+    const on = !isMarked(board, from) && (dig.length > 0 || off.length === 0);
+    return { tiles: on ? dig : off, on };
   }
 
   /** The button is let go. What is selected or open stays so. */
   endMarking(session: Session): void {
     const { marking } = this;
     if (!marking) return;
-    const tiles = this.toMark(session.board());
+    const { tiles, on } = this.toMark(session.board());
     this.marking = null;
     // With nothing to mark, the tile itself says why.
-    session.send({ type: 'dig.mark', tiles: tiles.length > 0 ? tiles : [marking.from], on: marking.on });
+    session.send({ type: 'dig.mark', tiles: tiles.length > 0 ? tiles : [marking.from], on });
+    this.clicked();
+  }
+
+  /** The key for digging: it orders the group whose window is open, or calls that off; with none open it takes the tool in hand. */
+  dig(session: Session): void {
+    const board = session.board();
+    if (this.inspected < 0 || (board.d.land[this.inspected] ?? 0) === 0) return this.take({ kind: 'dig' });
+    const { dig, off } = digOrders(board, patchOf(board, this.inspected));
+    session.send({ type: 'dig.mark', tiles: dig.length > 0 ? dig : off.length > 0 ? off : [this.inspected], on: dig.length > 0 || off.length === 0 });
     this.clicked();
   }
 
@@ -426,6 +435,9 @@ export class Controls {
       case 'repair':
         if (!needsRepair(board, hover)) return this.refuse('notDamaged');
         return send({ type: 'repair.order', tile: hover });
+      case 'dig':
+        // It drives.
+        return this.refuse('notAnchored');
       case 'hand':
         break;
     }
@@ -514,17 +526,28 @@ function tellsOfRoom(board: Board, tile: number): boolean {
   return roomAt(board.d, tile) !== undefined || roomLack(board.d, board.map, board.config, tile)?.why === 'wreck';
 }
 
+/** Is the ground outside at rest, so that something on it can be chosen? */
+function standsStill({ b: { travel } }: Board): boolean {
+  return travel.phase === 'anchored' || travel.phase === 'lowering';
+}
+
+/** Of these tiles, those that could be marked for digging, and those that are. */
+export function digOrders(board: Board, tiles: readonly number[]): { dig: number[]; off: number[] } {
+  const rocks = tiles.filter((t) => (board.d.land[t] ?? 0) !== 0);
+  return { dig: rocks.filter((t) => !isMarked(board, t) && inDigReach(board, t)), off: rocks.filter((t) => isMarked(board, t)) };
+}
+
 /** Is there something on this tile, or planned there? */
 function occupied(board: Board, tile: number): boolean {
   const key = String(tile);
-  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOn(board, tile) !== undefined || hungBefore(board, tile) !== undefined;
+  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOn(board, tile) !== undefined || hungBefore(board, tile) !== undefined || (standsStill(board) && (board.d.land[tile] ?? 0) !== 0);
 }
 
 function samePanel(board: Board, a: number, b: number): boolean {
   if (a < 0) return false;
   const object = board.d.objectOn[a] ?? -1;
   const plan = planOn(board, a);
-  return a === b || (object >= 0 && object === board.d.objectOn[b]) || (plan !== undefined && plan === planOn(board, b));
+  return a === b || (object >= 0 && object === board.d.objectOn[b]) || (plan !== undefined && plan === planOn(board, b)) || patchOf(board, a).includes(b);
 }
 
 /** What is planned on a tile. */

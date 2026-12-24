@@ -1,8 +1,8 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, collector as collectorModel, combatRack, door as doorModel, fiberwood as fiberwoodModel, freezer, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
-  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
+  bed as bedModel, combatRack, door as doorModel, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
+  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
@@ -166,7 +166,7 @@ const device = (s: KitState, w: Words): void => {
   w.fill = s.tray;
 };
 
-/** The smelter, the refinery and the collector stand in one steel cabinet; what they make lies in the tray in front. */
+/** The smelter and the refinery stand in one steel cabinet; what they make lies in the tray in front. */
 export const smelter: KitThing = {
   height: 0.77,
   model: smelterModel,
@@ -188,13 +188,13 @@ export const refinery: KitThing = {
     broken(w, stage);
   },
 };
-export const collector: KitThing = {
-  height: 0.77,
-  model: collectorModel,
+/** Its level rises from left to right; a turned one has its left end below, so there it rises up the picture. */
+export const fuelTank: KitThing = {
+  height: 0.86,
+  model: tankModel,
   painted: true,
-  serve: 'reach',
   say(s, w, { stage }) {
-    device(s, w);
+    w.fill = s.fuel;
     broken(w, stage);
   },
 };
@@ -213,6 +213,19 @@ const table = (model: KitThing['model'], height: number): KitThing => ({
 export const stove: KitThing = { ...table(stoveModel, 0.8), serve: 'cook' };
 export const workbench = table(workbenchModel, 0.95);
 export const research = table(researchModel, 0.95);
+
+// ---- to pass the time
+
+/** A dish on the floor, with pebbles in it; the ones in play are in a paw or in the air. */
+export const pebbleBoard: KitThing = {
+  height: 0.1,
+  model: boardModel,
+  painted: true,
+  say(s, w) {
+    w.taken = s.taken;
+  },
+};
+export const pebble: KitThing = { height: 0.1, model: boardModel.pebble, painted: true, say: nothing };
 
 // ---- the lever
 

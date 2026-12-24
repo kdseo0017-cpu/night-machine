@@ -1,11 +1,10 @@
 /**
  * The rig that pumps shale: a derrick on the outside of the hull [director 2026-12-23]. It takes no tile and needs no
- * otter; what it brings up comes out inside, on the floor at its foot. How it runs is in ./devices.ts, like every device.
+ * otter; what it brings up goes into the fuel tanks by itself. How it runs is in ./devices.ts, like every device.
  */
 import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
 import { FOUR, eachDeckTile, objectDef, onDeck } from './derive';
-import { objectAt, spread, tileVolume } from './goods';
 import type { DeckObject } from './types';
 
 type Side = readonly [number, number];
@@ -25,12 +24,12 @@ export function hangsAt(g: Board, o: DeckObject): TileIndex {
 
 /** What hangs before the hull on this tile, if anything. */
 export function hungBefore(g: Board, tile: TileIndex): DeckObject | undefined {
-  return g.b.objects.find((o) => objectDef(g.cfg, o).hullFoot > 0 && hangsAt(g, o) === tile);
+  return g.b.objects.find((o) => objectDef(g.cfg, o).onHull && hangsAt(g, o) === tile);
 }
 
 /** Everything that hangs on the hull, and on which side of it. */
 export function hungOn(g: Board): { o: DeckObject; side: Side }[] {
-  return g.b.objects.filter((o) => objectDef(g.cfg, o).hullFoot > 0).map((o) => ({ o, side: outward(g, o.tile) ?? [1, 0] }));
+  return g.b.objects.filter((o) => objectDef(g.cfg, o).onHull).map((o) => ({ o, side: outward(g, o.tile) ?? [1, 0] }));
 }
 
 /** After a module was joined: what now hangs between two modules goes to the outer wall beyond, on the same side. */
@@ -56,17 +55,6 @@ export function hangAgain(g: Board, hung: readonly { o: DeckObject; side: Side }
       break;
     }
   }
-}
-
-/**
- * Where what it brings up comes out: floor behind its wall with nothing else on it, the nearest first, as many tiles as
- * its goods need. Between other goods there would be room for crumbs only, and somebody would run for each of them.
- */
-export function footOf(g: Board, o: DeckObject): TileIndex[] {
-  const side = outward(g, o.tile);
-  if (!side) return [];
-  const most = Math.ceil(objectDef(g.cfg, o).hullFoot / g.cfg.goods.floorVolume);
-  return spread(g, o.tile - side[1] * g.d.width - side[0], [], most, (t) => tileVolume(g, t) > 0 && !objectAt(g, t) && Object.keys(g.b.stock[String(t)] ?? {}).every((item) => item === o.makes));
 }
 
 /** Does any part of the machine stand over a field of shale? */

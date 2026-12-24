@@ -6,7 +6,8 @@
  *   2 called to fight           7 critical meal                 12 ordinary meal
  *   3 an order of the player    8 forced sleep                  13 ordinary sleep, rest cure
  *   5 urgent fuel               9 warning meal                  14 the table (./work.ts)
- *                              10 an order by hand, then outer walls in a raid
+ *                                                         15 passing the time (./pastime.ts)
+ *                              10 an order by hand, then outer walls in a raid, and the damage once it is over
  *
  * Fuel and care choose one otter for each case; whoever is not chosen goes on down the list.
  */
@@ -18,14 +19,15 @@ import { eachDeckTile, objectDef } from './derive';
 import { fuelAtHand, fuelUrgent } from './devices';
 import { chooseFood, mealDue } from './food';
 import { amountOf, haulStands, leaveMeal } from './goods';
-import { leaveWork, onHull } from './jobs';
+import { isAftermath, leaveWork, onHull } from './jobs';
 import { dutyNow, wake } from './needs';
 import { homeSpot, isOutside, wayBack } from './outside';
 import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
 import { jobTiles, otterFloor } from './placement';
 import type { Otter } from './types';
+import { isStoker, letsOthers, passTime, restsEarly } from './pastime';
 import { canGoOut, claimed, closingTiles, nearest, offLimits } from './ways';
-import { findErrand, findFuelTrip, findHoleWork, findWallWork, findWork, stow, takeTrip } from './work';
+import { findErrand, findFuelTrip, findAftermath, findWallWork, findWork, stow, takeTrip } from './work';
 
 /** Ordinary sleep is off and all work goes on. */
 export function keepsAwake(g: Battle): boolean {
@@ -58,6 +60,7 @@ function drop(g: Battle, o: Otter): void {
   leaveMeal(g, o);
   o.bed = -1;
   o.post = -1;
+  o.idle = null;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -121,6 +124,23 @@ const outerWalls = (g: Battle, o: Otter): boolean => {
   return true;
 };
 
+/**
+ * The day ends when the damage of a raid is mended [director 2026-12-24]: at any hour, before the gear goes back, before
+ * ordinary meals and sleep. What cannot be done now keeps nobody up.
+ */
+const aftermath = (g: Battle, o: Otter): boolean => {
+  if (g.b.raid || g.b.leverDown || o.activity === 'cure' || o.marks.construction === 'never' || o.dig) return false;
+  const job = g.b.jobs.find((j) => j.id === (o.job >= 0 ? o.job : o.haul?.to.at === 'job' ? o.haul.to.id : -1));
+  if (job && isAftermath(g, job)) return true;
+  const take = findAftermath(g, o);
+  if (!take) return false;
+  drop(g, o);
+  take();
+  // Nobody works in combat gear: it comes off where the otter stands.
+  if (o.outfit === 'gear') startSwap(g, o);
+  return true;
+};
+
 const gearBack = (g: Battle, o: Otter): boolean => {
   if (o.outfit !== 'gear') return false;
   if (o.post >= 0) return true;
@@ -136,7 +156,7 @@ const ordinaryMeal = (g: Battle, o: Otter): boolean => toTable(g, o);
 /** Does its day send it to bed now? */
 function sleepy(g: Battle, o: Otter): boolean {
   if (o.activity === 'cure') return true;
-  if (keepsAwake(g)) return false;
+  if (keepsAwake(g) || g.b.era.keeper === o.id) return false;
   if (o.forced && o.sleepCut) return true;
   const { rest } = g.cfg.day;
   const duty = dutyNow(g, o);
@@ -184,13 +204,23 @@ const theTable = (g: Battle, o: Otter): boolean => {
   if (o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.dig || o.haul) return true;
   if (o.carry && !stow(g, o)) putDownLoad(g, o);
   if (o.haul) return true;
-  if (mayWork(g, o)) return findWork(g, o);
-  // Free time is free, but for a hole in the outer wall [director 2026-12-23].
-  if (dutyNow(g, o) !== 'free' || o.activity === 'cure') return false;
-  const take = findHoleWork(g, o);
-  take?.();
-  return take !== null;
+  if (mayWork(g, o)) return stokes(g, o) || (!letsOthers(g, o) && findWork(g, o));
+  // On watch the generator is all there is to see to.
+  return g.b.era.keeper === o.id && stokes(g, o);
 };
+
+/** Ordinary refuelling is for the one at the generator first. */
+function stokes(g: Battle, o: Otter): boolean {
+  if (!isStoker(g, o) || !g.b.fuel.filling || o.marks.hauling === 'never') return false;
+  const trip = findFuelTrip(g, o);
+  if (!trip) return false;
+  o.post = -1;
+  takeTrip(o, trip);
+  return true;
+}
+
+/** For the watch of the night one goes to bed early, when nothing is left to do. */
+const earlySleep = (g: Battle, o: Otter): boolean => restsEarly(g, o) && toBed(g, o, false);
 
 // ------------------------------------------------------------------------------------------------
 // Outside
@@ -212,7 +242,7 @@ function comesAboard(g: Battle, o: Otter): boolean {
   if (out && (o.carry || o.dig)) return false;
   const back = out ? homeSpot(g, o) : wayBack(g, o);
   if (back < 0) return false;
-  if (o.post < 0 || hasWork(o) || o.meal || o.bed >= 0) {
+  if (o.post < 0 || hasWork(o) || o.meal || o.bed >= 0 || o.idle) {
     drop(g, o);
     o.post = back;
   }
@@ -239,10 +269,12 @@ const LINES: readonly Line[] = [
   { id: 'warningMeal', waits: false, take: warningMeal },
   { id: 'errand', waits: false, take: errand },
   { id: 'outerWalls', waits: false, take: outerWalls },
+  { id: 'aftermath', waits: true, take: aftermath },
   { id: 'gearBack', waits: true, take: gearBack },
   { id: 'ordinaryMeal', waits: true, take: ordinaryMeal },
   { id: 'ordinarySleep', waits: true, take: ordinarySleep },
   { id: 'theTable', waits: false, take: theTable },
+  { id: 'earlySleep', waits: false, take: earlySleep },
 ];
 
 /** Settles what an otter that stands on a tile does with this tick. */
@@ -283,8 +315,12 @@ export function decide(g: Battle, o: Otter): void {
     if (o.haul || o.care) return;
   }
   const safe = isProtected(g, o);
-  for (const line of LINES) if (!(line.waits && safe) && line.take(g, o)) return;
-  if (o.post < 0) o.post = stepAside(g, o);
+  for (const line of LINES) {
+    if ((line.waits && safe) || !line.take(g, o)) continue;
+    o.idle = null;
+    return;
+  }
+  if (!passTime(g, o) && o.post < 0) o.post = stepAside(g, o);
 }
 
 /** What gets a sleeper up. The alarm, the lever, orders and trips for fuel do it by themselves. */

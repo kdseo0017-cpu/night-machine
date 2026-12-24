@@ -84,7 +84,7 @@ export interface KitState {
   /** Guns: how hot the barrel is, and how far it hangs its head for want of power, 0-1. */
   heat: number;
   slack: number;
-  /** The heart: share of its fuel store, and how hard it burns (0 = home, 1 = battle). */
+  /** The heart and the tanks: how full, 0-1. The heart: how hard it burns (0 = home, 1 = battle). */
   fuel: number;
   drive: number;
   /** The heart: share of its light that it gives on a base of this size. */
@@ -95,6 +95,8 @@ export interface KitState {
   pulled: number;
   /** Beds: somebody lies in it. */
   used: boolean;
+  /** The pebble board: how many of its pebbles are in play. */
+  taken: number;
   /** What the body does, what it did before, and how far it has gone over from the one to the other, 0-1. */
   motion: Motion;
   before: Motion;
@@ -172,7 +174,7 @@ export type KitModule = KitShape | KitThing;
 
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
-  s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = 0;
+  s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
   s.heat = s.slack = s.warm = s.wither = 0;
   s.opened = -1;
   s.shade = s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;

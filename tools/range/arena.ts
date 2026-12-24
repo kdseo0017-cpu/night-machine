@@ -52,7 +52,7 @@ function planOf({ weapon, count }: Order): Plan {
 const ROOM = [
   { def: 'heart', x: 3, y: 3, turned: false },
   { def: 'gearRack', x: 2, y: 7, turned: false },
-  { def: 'collector', x: 6, y: 4, turned: false },
+  { def: 'fuelTank', x: 6, y: 4, turned: true },
   { def: 'smelter', x: 6, y: 6, turned: false },
   // On their two tiles beside the generator.
   { def: 'bed', x: 2, y: 2, turned: false },

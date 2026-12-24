@@ -311,7 +311,9 @@ export function placeTiles(g: Board, place: Place): TileIndex[] {
     return j ? siteTiles(g, j) : [];
   }
   const o = g.d.objects.get(place.id);
-  return o ? footprint(objectDef(g.cfg, o), o.tile, o.turned, g.d.width) : [];
+  if (!o) return [];
+  // What hangs on the hull is reached at its wall.
+  return objectDef(g.cfg, o).onHull ? [o.tile] : footprint(objectDef(g.cfg, o), o.tile, o.turned, g.d.width);
 }
 
 /**
@@ -359,11 +361,11 @@ export function closingTiles(g: Board): Set<TileIndex> {
   return new Set(g.b.jobs.filter((j) => jobCloses(g, j)).flatMap((j) => jobTiles(g, j)));
 }
 
-/** Tiles other otters stand on for good or are heading for: no two stop on the same one. */
-export function claimed(g: Board, o: Otter): Set<TileIndex> {
+/** Tiles other otters stand on for good or are heading for: no two stop on the same one. Those that only pass their time make room, so theirs count only with `idle`. */
+export function claimed(g: Board, o: Otter, idle = false): Set<TileIndex> {
   const out = new Set<TileIndex>();
   for (const other of g.b.otters) {
-    if (other === o) continue;
+    if (other === o || (other.idle && !idle)) continue;
     if (other.order >= 0) out.add(other.order);
     if (other.post >= 0) out.add(other.post);
     if (other.down || other.asleep || (other.order < 0 && other.post < 0)) out.add(at(g, other));

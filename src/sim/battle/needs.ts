@@ -55,6 +55,8 @@ export function workSpeed(g: Board, o: Otter): number {
 export function effortOf(g: Board, o: Otter): Effort {
   if (o.down || o.asleep) return 'sleep';
   if (o.meal && o.meal.left > 0 && !o.care) return 'rest';
+  // Passing the time is rest, on the way from place to place as well.
+  if (o.idle) return 'rest';
   if (o.carry) return 'heavy';
   if (o.cost > 0) return 'light';
   if (o.care) return 'light';
@@ -149,6 +151,7 @@ export function wake(g: Battle, o: Otter, cut: boolean): void {
 export function goDown(g: Battle, o: Otter): void {
   const cause = o.malnutrition >= 1 ? 'starved' : o.hp <= 0 ? 'hurt' : 'collapsed';
   leaveWork(g, o);
+  o.idle = null;
   // Outside its load falls where it lies.
   if (isOutside(g, o)) layLoad(g, o);
   putDownLoad(g, o);

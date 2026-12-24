@@ -62,7 +62,7 @@ export class Overlay {
       const def = objectDef(cfg, o);
       if (!def.device) continue;
       // What hangs on the hull is seen before it.
-      const at = def.hullFoot > 0 ? hangsAt(board, o) : o.tile;
+      const at = def.onHull ? hangsAt(board, o) : o.tile;
       painter.tiles(painter.heightAt(session, at));
       this.deviceSign(ctx, (at % d.width) + 0.14, Math.floor(at / d.width) + 0.14, LAMPS[deviceLamp(board, o)], px);
     }
@@ -110,10 +110,12 @@ export class Overlay {
   }
 
   /** A frame around the thing whose panel is open, or its room. */
-  private opened(ctx: Ctx, board: Board, { frame, room }: Signs, px: number): void {
+  private opened(ctx: Ctx, board: Board, { frame, patch, room }: Signs, px: number): void {
     const { width } = board.d;
     ctx.fillStyle = 'rgba(200,225,255,0.16)';
     for (const t of room) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
+    ctx.fillStyle = 'rgba(200,225,255,0.3)';
+    for (const t of patch) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
     if (frame.length === 0) return;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2 * px;

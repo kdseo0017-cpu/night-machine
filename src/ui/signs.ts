@@ -3,13 +3,14 @@ import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
+import { patchOf } from '../sim/battle/outside';
 import type { Job } from '../sim/battle/types';
 import type { Controls, Preview } from './controls';
 
 /** Reasons to stand still that something can be done about. */
 const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter']);
 
-/** What a press on a rock or a vein would mark, or the area that is being drawn over them. */
+/** What a press with the tool for digging would mark, or the area that is being drawn. */
 export interface Marking {
   /** The rocks and veins it takes in. */
   tiles: readonly number[];
@@ -26,13 +27,14 @@ export interface Signs {
   hover: { tile: number; refused: boolean } | null;
   /** The tiles of the thing whose panel is open; racks that touch are open as one. */
   frame: readonly number[];
-  /** The tiles of the room whose panel is open. */
+  /** The tiles of the room whose panel is open, or of the rocks or the vein. */
   room: readonly number[];
+  patch: readonly number[];
   marking: Marking | null;
   plans: readonly Job[];
 }
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], marking: null, plans: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, plans: [] };
 
 /** `watching` = a record is played: nothing can be ordered. */
 export function signsOf(board: Board, controls: Controls, watching = false): Signs {
@@ -57,7 +59,8 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
 
   let frame: readonly number[] = [];
   let room: readonly number[] = [];
-  if (inspected >= 0) {
+  const patch = inspected >= 0 && d.land[inspected] ? patchOf(board, inspected) : [];
+  if (inspected >= 0 && patch.length === 0) {
     const o = objectOn(inspected);
     const key = String(inspected);
     const around = !controls.floor && (o || map.base[key] || b.crops[key]) ? undefined : roomAt(d, inspected);
@@ -65,20 +68,20 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     else if (rackAt(board, inspected)) frame = rackGroup(board, inspected).map((r) => r.tile);
     else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [inspected];
   }
-  return { preview, fire, hover, frame, room, marking: watching ? null : markingOf(board, controls), plans: b.jobs };
+  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), plans: b.jobs };
 }
 
 function markingOf(board: Board, controls: Controls): Marking | null {
   const { marking, hover } = controls;
-  if (!marking && (controls.tool.kind !== 'hand' || board.b.travel.phase !== 'anchored')) return null;
+  if (controls.tool.kind !== 'dig') return null;
   const { width } = board.d;
   let box: Marking['box'] = null;
   if (marking?.box && hover >= 0) {
     const [ax, ay, bx, by] = [marking.from % width, Math.floor(marking.from / width), hover % width, Math.floor(hover / width)];
     box = { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(ax - bx) + 1, h: Math.abs(ay - by) + 1 };
   }
-  const tiles = controls.toMark(board);
-  return tiles.length > 0 || box ? { tiles, on: marking?.on ?? true, box } : null;
+  const { tiles, on } = controls.toMark(board);
+  return tiles.length > 0 || box ? { tiles, on, box } : null;
 }
 
 /** The sides of some tiles where none of the others lies: for each, the tile and which side (0 north, 1 east, 2 south, 3 west). */

@@ -6,14 +6,16 @@
 import { COLUMNS, MARKS, type Column, type Mark } from '../../config';
 import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
+import { takesWork } from './calendar';
 import { objectDef } from './derive';
 import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
-import { cropCalls } from './food';
+import { cropCalls, dishesWanted, underWay } from './food';
 import { amountOf, atHand, available, freshAt, goodsAt, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
-import { jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
+import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
+import { isStoker } from './pastime';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
 import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
@@ -26,7 +28,7 @@ export interface Trip {
   spot: Spot;
 }
 
-const anywhere = (): boolean => true;
+const anywhere = (_: unknown): boolean => true;
 
 /** Gives an otter a trip. A worker at a device keeps its place. */
 export function takeTrip(o: Otter, trip: Trip): void {
@@ -38,7 +40,7 @@ export function takeTrip(o: Otter, trip: Trip): void {
 function sources(g: Board): Place[] {
   const out: Place[] = [];
   for (const t of Object.keys(g.b.stock)) if (!offLimits(g, Number(t))) out.push({ at: 'tile', id: Number(t) });
-  for (const o of g.b.objects) if (objectDef(g.cfg, o).device && !offLimits(g, o.tile)) out.push({ at: 'object', id: o.id });
+  for (const o of g.b.objects) if ((objectDef(g.cfg, o).device || objectDef(g.cfg, o).tankVolume > 0) && !offLimits(g, o.tile)) out.push({ at: 'object', id: o.id });
   return out;
 }
 
@@ -77,23 +79,36 @@ function gather(g: Board, reach: Reach, to: Place, item: string, need: number, m
   return { haul: { item, amount: need - left, picks, to }, spot: first.spot };
 }
 
-/** A trip that brings `to` what it needs of an item. `any` = even the single pieces a device has just made. */
-function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, any: boolean, oldest = false): Trip | null {
+/** A trip that brings `to` what it needs of an item. `any` = even the single pieces a device has just made, or that have just come into a tank. */
+function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, any: boolean, oldest = false, may: (from: Place) => boolean = anywhere): Trip | null {
   const need = Math.min(most, room(g, to, item), load(g, item));
   const ready = (from: Place): boolean => {
+    if (!may(from)) return false;
     const o = from.at === 'object' ? g.d.objects.get(from.id) : undefined;
     return any || !o || lotReady(g, o, item) || available(g, from, item) >= need;
   };
   return gather(g, reach, to, item, need, ready, oldest);
 }
 
+/** Is this what the rig holds itself? */
+function inRig(g: Board, from: Place): boolean {
+  const o = from.at === 'object' ? g.d.objects.get(from.id) : undefined;
+  return o !== undefined && objectDef(g.cfg, o).onHull;
+}
+
 /**
- * A trip for fuel, or null when there is none to fetch or the store is full. Single pieces are taken out of a machine
- * only once the dark is here.
+ * A trip for fuel, or null when there is none to fetch or the store is full. It comes from the tanks and from stacks on
+ * the floor; from the rig itself only when there is none of that within reach [director 2026-12-24]. Nobody
+ * runs for a few pieces but on the road, in the dark, or when the player says so.
  */
 export function findFuelTrip(g: Board, o: Otter): Trip | null {
   const heart = heartOf(g);
-  return heart ? fetch(g, reachOf(g, o), { at: 'object', id: heart.id }, g.cfg.fuel.item, FAR, g.b.era.dark && fuelUrgent(g)) : null;
+  if (!heart) return null;
+  const { item } = g.cfg.fuel;
+  const to: Place = { at: 'object', id: heart.id };
+  const reach = reachOf(g, o);
+  const any = g.b.fuel.ordered || (fuelUrgent(g) && (g.b.era.dark || g.b.travel.phase === 'moving'));
+  return fetch(g, reach, to, item, FAR, any, false, (from) => !inRig(g, from)) ?? fetch(g, reach, to, item, FAR, any);
 }
 
 /** A trip for what a device lacks to make a piece, or null when there is none within reach. */
@@ -101,8 +116,12 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): T
   const def = objectDef(g.cfg, device).device;
   const input = def && inputOf(def, makes);
   if (!def || !input) return null;
-  // A dish takes just what is in it; a machine that runs on gets its tray filled.
-  const most = def.recipes ? input.per - amountOf(device.holds, input.item) : FAR;
+  // The cook fetches for all the dishes that are wanted, in one go; a machine that runs on gets its tray filled.
+  const { recipes } = def;
+  // The one it has set out to make counts as made already.
+  const own = underWay(g, device) ? device.makes : '';
+  const ahead = recipes ? def.makes.reduce((sum, x) => sum + (recipes[x]?.item === input.item ? (dishesWanted(g, x) + (x === own ? 1 : 0)) * recipes[x].per : 0), 0) : FAR;
+  const most = Math.max(input.per, ahead) - amountOf(device.holds, input.item);
   return fetch(g, reach, { at: 'object', id: device.id }, input.item, most, true, def.recipes !== null);
 }
 
@@ -122,20 +141,27 @@ export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
   return true;
 }
 
-/** The place for goods, where enough of them fits: the best rank above `rank`, then with its like, then the nearest to where they lie. */
+/** How good a rack or a tank is for an item, and what place it is. */
+function shelfFor(g: Board, o: DeckObject, item: string): { rank: number; place: Place } {
+  if (objectDef(g.cfg, o).tankVolume > 0) return { rank: g.cfg.items[item]?.fuel ? 1 : 0, place: { at: 'object', id: o.id } };
+  return { rank: rankOf(g, o.tile, item), place: { at: 'tile', id: o.tile } };
+}
+
+/** The rack or tank for goods, where enough of them fits: the best rank above `rank`, then with its like, then the nearest to where they lie. */
 function rackFor(g: Board, reach: Reach, item: string, amount: number, near: TileIndex, rank: number, enough: (fits: number) => boolean): { place: Place; rank: number } | null {
   const { width } = g.d;
   const over = isProvision(g, item) && bringsOver(g);
   let best: { place: Place; rank: number; like: number; far: number } | null = null;
   for (const o of g.b.objects) {
-    const mine = rankOf(g, o.tile, item);
-    if (mine <= rank || offLimits(g, o.tile) || (over && !onTheRoad(g, [o.tile]))) continue;
-    const place: Place = { at: 'tile', id: o.tile };
+    const { rank: mine, place } = shelfFor(g, o, item);
+    if (mine <= rank || offLimits(g, o.tile)) continue;
+    const tiles = placeTiles(g, place);
+    if (over && !onTheRoad(g, tiles)) continue;
     const fits = room(g, place, item);
     if (fits < 1 || !enough(fits)) continue;
-    const like = amountOf(g.b.stock[String(o.tile)], item) > 0 && fits >= amount ? 0 : 1;
+    const like = amountOf(goodsAt(g, place), item) > 0 && fits >= amount ? 0 : 1;
     const far = ((o.tile % width) - (near % width)) ** 2 + (Math.floor(o.tile / width) - Math.floor(near / width)) ** 2;
-    if (!approach(g, reach, [o.tile], anywhere)) continue;
+    if (!approach(g, reach, tiles, anywhere)) continue;
     if (!best || mine > best.rank || (mine === best.rank && (like < best.like || (like === best.like && (far < best.far || (far === best.far && o.tile < best.place.id)))))) best = { place, rank: mine, like, far };
   }
   return best;
@@ -143,7 +169,9 @@ function rackFor(g: Board, reach: Reach, item: string, amount: number, near: Til
 
 /** What a place is worth for goods that lie there; a device's tray is no place to stay. */
 function worth(g: Board, from: Place, item: string): number {
-  return from.at === 'tile' ? rankOf(g, from.id, item) : 0;
+  if (from.at === 'tile') return rankOf(g, from.id, item);
+  const o = g.d.objects.get(from.id);
+  return o ? shelfFor(g, o, item).rank : 0;
 }
 
 /** The nearest fuel or food that would be out of reach on the road, to the generator, a rack or else free floor where it is not. */
@@ -151,7 +179,7 @@ function bringOver(g: Board, reach: Reach): Trip | null {
   const heart = heartOf(g);
   if (!heart || !bringsOver(g)) return null;
   let best: Trip | null = null;
-  const cut = sources(g).filter((from) => !onTheRoad(g, placeTiles(g, from)));
+  const cut = sources(g).filter((from) => !inRig(g, from) && !onTheRoad(g, placeTiles(g, from)));
   for (const item of Object.keys(g.cfg.items)) {
     if (!isProvision(g, item) || !cut.some((from) => available(g, from, item) > 0)) continue;
     // No crumbs: nobody goes round the machine for a few pieces that still fit somewhere.
@@ -185,7 +213,8 @@ function tidy(g: Battle, reach: Reach, later: (from: Place, item: string) => boo
   const loose = (p: Place, item: string): boolean => {
     if (p.at === 'tile') return true;
     const o = g.d.objects.get(p.id);
-    return o !== undefined && lotReady(g, o, item);
+    // The rig brings its fuel to the tanks by itself.
+    return o !== undefined && !objectDef(g.cfg, o).onHull && lotReady(g, o, item);
   };
   let best: Trip | null = null;
   for (const from of sources(g)) {
@@ -245,7 +274,7 @@ export function stow(g: Battle, o: Otter): boolean {
   const jobs = g.b.jobs.filter((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, carry.item) > 0).map((j) => ({ turn: shortOf(g, j, carry), place: { at: 'job', id: j.id } as Place }));
   const turns = [...new Set(jobs.map((j) => j.turn))].sort((x, y) => x - y);
   const over = isProvision(g, carry.item) && bringsOver(g);
-  const racks = [2, 1].map((rank) => g.b.objects.filter((x) => rankOf(g, x.tile, carry.item) === rank && !(over && !onTheRoad(g, [x.tile]))).map((x): Place => ({ at: 'tile', id: x.tile })));
+  const racks = [2, 1].map((rank) => g.b.objects.map((x) => shelfFor(g, x, carry.item)).filter((x) => x.rank === rank && !(over && !onTheRoad(g, placeTiles(g, x.place)))).map((x) => x.place));
   const groups: Place[][] = [
     g.b.objects.filter((x) => objectDef(g.cfg, x).fuelStore && (g.b.fuel.filling || g.b.fuel.ordered)).map((x) => ({ at: 'object', id: x.id })),
     ...turns.map((turn) => jobs.filter((j) => j.turn === turn).map((j) => j.place)),
@@ -305,21 +334,21 @@ function closesHull(g: Board, j: Job): boolean {
 }
 
 /** Building, repairing, taking down, moving, and the goods for it: repairs first, then what can be finished, then the nearest. */
-function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = () => true, ordered = false): Take | null {
+function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = () => true, ordered = false, first: (j: Job) => number[] = (j) => [rankOfJob(g, j)]): Take | null {
   let best: { score: number[]; take: Take } | null = null;
   const offer = (score: number[], take: Take): void => {
     if (!best || before(score, best.score)) best = { score, take };
   };
   for (const j of g.b.jobs) {
     if (!only(j) || !jobTakes(g, j)) continue;
-    const rank = rankOfJob(g, j);
+    const rank = first(j);
     if (!supplied(j)) {
       const short = shortOf(g, j);
-      if (best && before((best as { score: number[] }).score, [rank, short, 0])) continue;
+      if (best && before((best as { score: number[] }).score, [...rank, short, 0])) continue;
       // The way to the plan counts, not the way to its goods (2.6).
       const site = approach(g, reach, siteTiles(g, j), anywhere);
       const trip = site && supply(g, reach, j);
-      if (trip) offer([rank, short, site.cost, j.tile, j.id], () => takeTrip(o, trip));
+      if (trip) offer([...rank, short, site.cost, j.tile, j.id], () => takeTrip(o, trip));
       continue;
     }
     const other = g.b.otters.find((x) => x.id === j.otter);
@@ -329,7 +358,7 @@ function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = 
     // The hull is closed from the inside, so that nobody has to walk around it afterwards.
     const spot = (closesHull(g, j) ? approach(g, reach, tiles, (t) => may(t) && g.d.inside[t] === 1) : null) ?? approach(g, reach, tiles, may);
     if (!spot) continue;
-    offer([rank, 0, spot.cost, j.tile, j.id], () => {
+    offer([...rank, 0, spot.cost, j.tile, j.id], () => {
       beginStint(g, o);
       if (other) release(g, other);
       j.otter = o.id;
@@ -418,7 +447,9 @@ function digging({ g, o, reach }: Look): Take | null {
  */
 function hauling(look: Look): Take | null {
   const { g, o, reach } = look;
-  const fuel = g.b.fuel.filling || g.b.fuel.ordered ? findFuelTrip(g, o) : null;
+  // The one at the generator goes first.
+  const stoker = g.b.otters.some((x) => x !== o && isStoker(g, x) && x.marks.hauling !== 'never' && takesWork(g.config, g.b, g.ctx.world.clock, x));
+  const fuel = g.b.fuel.ordered || (g.b.fuel.filling && !stoker) ? findFuelTrip(g, o) : null;
   // One whose building comes first anyway has found nothing there.
   const builds = !fuel && look.mark !== 'first' && o.marks.construction !== 'never' && MARKS.indexOf(o.marks.construction) > MARKS.indexOf(o.marks.hauling) && construction(look) !== null;
   const trip = fuel ?? tidy(g, reach, (from, item) => builds && from.at === 'tile' && item !== g.cfg.fuel.item && keepsFor(g.cfg, item) === null);
@@ -476,10 +507,16 @@ export function findErrand(g: Battle, o: Otter, to: Errand): Take | null {
   return column ? atDevice(column, to.id)(look) : null;
 }
 
-/** An outer wall or door that has fallen, which cannot wait for the morning. */
-export function findHoleWork(g: Battle, o: Otter): Take | null {
-  const hole = (j: Job): boolean => onHull(g, j) && j.needed > 0;
-  return o.marks.construction !== 'never' && g.b.jobs.some(hole) ? construction(lookFrom(g, o), hole) : null;
+/** Health that is left in a damaged wall or door. */
+function healthLeft(g: Board, j: Job): number {
+  return (g.cfg.structures[j.def]?.hp ?? 0) - (g.b.damage[String(j.tile)] ?? 0);
+}
+
+/** What to mend after a raid: fallen walls and doors, fallen turrets, then dents, those with the least health left first. */
+export function findAftermath(g: Battle, o: Otter): Take | null {
+  if (!g.b.jobs.some((j) => isAftermath(g, j))) return null;
+  const first = (j: Job): number[] => (j.layer === 'mount' ? [1, 0] : j.needed > 0 ? [0, 0] : [2, healthLeft(g, j)]);
+  return construction(lookFrom(g, o), (j) => isAftermath(g, j), false, first);
 }
 
 /** The outer wall or door to mend during a raid: what is being struck and has the least health left, then the nearest. */
@@ -487,7 +524,7 @@ export function findWallWork(g: Battle, o: Otter): Take | null {
   const jobs = g.b.jobs.filter((j) => onHull(g, j));
   if (jobs.length === 0) return null;
   const look = lookFrom(g, o);
-  const health = (j: Job): number => (j.needed > 0 ? 0 : (g.cfg.structures[j.def]?.hp ?? 0) - (g.b.damage[String(j.tile)] ?? 0));
+  const health = (j: Job): number => (j.needed > 0 ? 0 : healthLeft(g, j));
   const struck = jobs.filter((j) => g.b.places.some((p) => p.wall === j.tile)).sort((p, q) => health(p) - health(q) || p.tile - q.tile);
   for (const j of struck) {
     const take = construction(look, (x) => x === j);

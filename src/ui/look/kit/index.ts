@@ -3,7 +3,7 @@
  * knows how a thing is built. Its flat likeness for the plain painter is in ../../looks.ts.
  */
 import {
-  bed, collector, door, fiberwood, field, firingStep, freezerRack, gearRack, goodsKit, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, potato, refinery, research, rig, rock, smelter, stackKit, stove, turret, wall, workbench,
+  bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, rig, rock, smelter, stackKit, stove, turret, wall, workbench,
 } from './things';
 import { stack } from '../models';
 import type { KitModule, KitThing } from './types';
@@ -14,7 +14,7 @@ export const KIT: Record<string, KitModule> = {
   // on top of a wall
   turret, mortar,
   // objects on the deck
-  firingStep, gearRack, heart, bed, hospital, smelter, refinery, collector, stove, workbench, research, materialRack, freezerRack, lever,
+  firingStep, gearRack, heart, bed, hospital, smelter, refinery, stove, workbench, research, materialRack, freezerRack, fuelTank, pebbleBoard, lever,
   // crops
   mushroom, potato, fiberwood,
   // outside
@@ -29,8 +29,9 @@ const STACKS: Record<string, KitThing> = Object.fromEntries(stack.KINDS.map((kin
 /** What lies on the floor by the tile; null = a kind that comes only by the piece. */
 export const stackOf = (item: string): KitThing | null => STACKS[item] ?? null;
 
-/** Everyone aboard. */
+/** Everyone aboard, and the stone some of them toss. */
 export const CREW: KitThing = otter;
+export const PEBBLE: KitThing = pebble;
 
 /** An id without a line of its own still shows as something. */
 export const kitOf = (def: string): KitModule => KIT[def] ?? materialRack;

@@ -6,8 +6,8 @@
  * All of them pull the lever at the alarm, raise it afterwards, have everything repaired, leave a little before the
  * dark if there is fuel, and anchor again in the light. They differ in what they dig and build, and in how they treat
  * their otters. From the bare start they first build a base (`OPENING`), all but the last two:
- * - sensible: it closes the cut, then beds, a gear rack, two turrets with steps, a stove, mushrooms, racks and a smelter;
- *   after that turrets, racks and a mortar, but no more turrets than the generator can make use of. It has
+ * - sensible: it closes the cut, then beds, a gear rack, two turrets with steps, a stove, mushrooms, racks, a smelter and
+ *   a fuel tank; after that turrets, racks, tanks and a mortar, but no more turrets than the generator can make use of. It has
  *   the nearest veins dug, or rocks when stone runs short, and nothing while there is enough of both. When a place is
  *   empty, or its rig alone would not bring up the shale for the dark in time, it drives on to the next shale field. As
  *   soon as it has the steel it buys another module, and puts a door through the old hull.
@@ -24,7 +24,8 @@
  * - idle: gives no order but the lever, repairs and the departure (for reference).
  */
 import type { World } from '../../src/core';
-import type { GameConfig } from '../../src/config';
+import type { DeckObjectDef, GameConfig } from '../../src/config';
+import { footprint } from '../../src/sim/battle/derive';
 import type { BattleState } from '../../src/sim/battle/types';
 import { eachFieldTile, eachStanding, tileOfGround, travelled } from '../../src/sim/battle/terrain';
 import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
@@ -33,7 +34,7 @@ import type { GameCommand } from '../../src/sim/types';
 
 export type BotName = 'sensible' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'turrets' | 'digger' | 'idle';
 
-type Buy = 'smelter' | 'materialRack' | 'turret' | 'mortar' | 'module';
+type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module';
 
 interface Plan {
   /** Bought in this order. */
@@ -53,7 +54,7 @@ interface Plan {
   parts?: boolean;
 }
 
-const SENSIBLE: readonly Buy[] = ['turret', 'turret', 'materialRack', 'module', 'turret', 'turret', 'materialRack', 'mortar', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'turret', 'turret', 'turret', 'turret'];
+const SENSIBLE: readonly Buy[] = ['turret', 'turret', 'materialRack', 'fuelTank', 'module', 'turret', 'turret', 'materialRack', 'pebbleBoard', 'mortar', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'turret', 'turret', 'turret', 'turret'];
 
 const PLANS: Record<BotName, Plan | null> = {
   sensible: { buys: SENSIBLE, shale: 500, roams: true },
@@ -93,8 +94,9 @@ const OPENING: readonly (readonly [def: string, ...Spot])[] = [
   ['materialRack', 7, 3],
   ['materialRack', 7, 6],
   ['smelter', 5, 6, true],
+  ['fuelTank', 3, 1],
   ['materialRack', 7, 4],
-  ['freezerRack', 3, 2],
+  ['freezerRack', 2, 2],
   // The stone alone fills four of them.
   ['materialRack', 6, 7],
   ['materialRack', 5, 7],
@@ -131,6 +133,18 @@ const FLOORS: Record<string, readonly Spot[]> = {
     [4, 2],
     [7, 7],
   ],
+  pebbleBoard: [
+    [4, 6],
+    [5, 2],
+    [6, 5],
+  ],
+  fuelTank: [
+    [3, 1],
+    [3, 7],
+    [1, 1],
+    [1, 4],
+    [5, 3],
+  ],
 };
 
 /** How far along a face the second module may be pushed, in the order in which it is tried. */
@@ -152,6 +166,8 @@ const STONE = 40;
 const MUCH_ORE = 60;
 /** and with that aboard: what one smelter gets through in a dark era. */
 const DARK_ORE = 240;
+/** Room in the tanks below which it builds another. */
+const TANK_SPARE = 25;
 /** Rocks or veins it keeps marked. */
 const MARKED = 4;
 /** Hours before the dark from which on it does not drive to another place any more; */
@@ -226,12 +242,12 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     const wall = closeModule(world, config);
     if (wall) return [wall];
 
-    const rig = b.objects.find((o) => battle.objects[o.def]?.hullFoot);
+    const rig = b.objects.find((o) => battle.objects[o.def]?.onHull);
     if (rig && rig.on !== plan.shale > 0) return [{ type: 'device.power', object: rig.id, on: plan.shale > 0 }];
     // With each module that was bought the same drive takes half as much again.
     const added = b.joined.length - battle.start.modules.length;
     const lacking = plan.shale * (1 + added / 2) - total(b, battle.fuel.item);
-    // Stone for the plans first, then for repairs. Ore must not take the room for the shale.
+    // Stone for the plans first, then for repairs.
     const lacks = b.jobs.reduce((n, j) => n + (j.cost.stone ?? 0), 0) - total(b, 'stone');
     if (lacks > -STONE) stony = true;
     else if (lacks <= -2 * STONE) stony = false;
@@ -249,7 +265,9 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
 
     // The base comes first.
     if (opened < opening.length) return [];
-    // Full racks stop the rig and the digging.
+    // Full tanks stop the rig, and full racks the digging.
+    const tank = plan.shale > 0 && plan.buys.length > 0 && lacking > 0 && tanksFull(world, config) && !b.jobs.some((j) => j.def === 'fuelTank') ? purchase(world, config, 'fuelTank') : null;
+    if (tank) return [tank];
     const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? purchase(world, config, 'materialRack', plan.parts) : null;
     if (rack) return [rack];
     const buy = plan.buys[plan.more ? Math.min(bought, plan.buys.length - 1) : bought];
@@ -367,6 +385,16 @@ function closeModule(world: World, config: GameConfig): GameCommand | null {
   return null;
 }
 
+/** Is there no more than a little room left in the tanks? */
+function tanksFull(world: World, config: GameConfig): boolean {
+  const { objects, items } = config.battle;
+  const free = (world.state.battle?.objects ?? []).reduce((sum, o) => {
+    const volume = objects[o.def]?.tankVolume ?? 0;
+    return volume === 0 ? sum : sum + volume - Object.entries(o.holds).reduce((n, [item, amount]) => n + amount * (items[item]?.volume ?? 0), 0);
+  }, 0);
+  return free < TANK_SPARE;
+}
+
 /** Is there less room in the racks together than one load takes? */
 function racksFull(world: World, config: GameConfig): boolean {
   const { b, items, objects, goods } = { b: world.state.battle, ...config.battle };
@@ -393,9 +421,11 @@ function purchase(world: World, config: GameConfig, buy: Buy, parts = false): Ga
   if (Object.keys(cost).some((item) => spare(b, item) < (cost[item] ?? 0))) return null;
   const { map } = world.state;
   const spots = (parts && buy === 'materialRack' ? b.joined : [b.deck, ...b.joined]).flatMap((part) => (FLOORS[buy] ?? WALLS).map(([x, y, turned]) => ({ tile: (part.y + y) * map.width + part.x + x, turned })));
+  const covered = new Set([...b.objects, ...b.jobs].flatMap((o) => (objects[o.def] ? footprint(objects[o.def] as DeckObjectDef, o.tile, o.turned, map.width) : [o.tile])).concat(Object.keys(b.crops).map(Number)));
   for (const { tile, turned } of spots) {
     if (b.jobs.some((j) => j.tile === tile)) continue;
-    const taken = FLOORS[buy] ? b.objects.some((o) => o.tile === tile) : map.mount[String(tile)] !== undefined || map.base[String(tile)]?.wrecked !== false || map.base[String(tile)]?.door != null;
+    const thing = objects[buy];
+    const taken = thing ? footprint(thing, tile, turned ?? false, map.width).some((x) => covered.has(x) || map.base[String(x)] !== undefined) : map.mount[String(tile)] !== undefined || map.base[String(tile)]?.wrecked !== false || map.base[String(tile)]?.door != null;
     if (!taken) return { type: 'build.place', def: buy, tile, turned: turned ?? false };
   }
   return null;

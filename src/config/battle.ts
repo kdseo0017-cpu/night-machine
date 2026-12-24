@@ -18,12 +18,14 @@ export type Goods = Record<string, number>;
 export interface ItemDef {
   /** Room one piece takes. */
   volume: number;
+  /** It burns: it is kept in fuel tanks and never in racks [director 2026-12-24]. */
+  fuel: boolean;
 }
 
 /** A device that makes goods. */
 export interface DeviceDef {
-  /** When it can run: only anchored, only while the machine moves, or either way. */
-  runs: 'anchored' | 'moving' | 'always';
+  /** When it can run: only anchored, or while the machine drives as well. */
+  runs: 'anchored' | 'always';
   /** It works only while an otter stands at it. */
   crewed: boolean;
   /** The otter at it works hard; otherwise lightly. */
@@ -46,8 +48,6 @@ export interface DeviceDef {
   takes: { item: string; per: number; room: number } | null;
   /** Room for what it has made; it stops when the next piece does not fit. */
   outVolume: number;
-  /** It also stops while there is this much of its product aboard; the player can change it. Null = it has no such stop. */
-  stockLimit: number | null;
   /** How many times as fast it works while the machine stands on a field of shale; 1 = the ground makes no difference. */
   fieldPace: number;
 }
@@ -103,8 +103,12 @@ export interface DeckObjectDef {
   bed: boolean;
   /** Goods it holds as a storage rack; 0 = it is no rack. */
   rackVolume: number;
+  /** Fuel it holds as a tank, in volume; 0 = it is no tank. */
+  tankVolume: number;
   /** A rack that keeps food from spoiling while it is cold: the power it draws for that all the time; 0 = none does. */
   coolDraw: number;
+  /** This many otters play at it, on the tiles beside it; 0 = it is no game. */
+  players: number;
   /** What it counts as when the use of a room is worked out; '' = it does not count. */
   roomTag: string;
   /** The machine must keep at least one of them. */
@@ -112,10 +116,10 @@ export interface DeckObjectDef {
   /** The heart: it holds the machine's fuel. */
   fuelStore: boolean;
   /**
-   * It hangs on the outside of the hull and takes no tile: `DeckObject.tile` is the wall it hangs on. What it makes comes
-   * out inside at its foot, on the floor behind that wall and beside it, until this volume lies there. 0 = it stands on the deck.
+   * It hangs on the outside of the hull and takes no tile: `DeckObject.tile` is the wall it hangs on. What it makes goes
+   * into the fuel tanks by itself, wherever they stand on the deck; the tray of its device is its own small store.
    */
-  hullFoot: number;
+  onHull: boolean;
   device: DeviceDef | null;
 }
 
@@ -218,6 +222,8 @@ export interface BattleConfig {
     lastCallSeconds: number;
     /** The warning that fuel will not last may come again only after there were this many hours more than needed. */
     shortAgainHours: number;
+    /** The watch in its nights: from this hour on one otter goes to bed early for it, and nobody keeps it with less rest than `keep`. */
+    watch: { early: number; keep: number };
   };
   items: Record<string, ItemDef>;
   goods: {
@@ -369,11 +375,13 @@ const FURNITURE = {
   bed: false,
   hp: 0,
   rackVolume: 0,
+  tankVolume: 0,
+  players: 0,
   coolDraw: 0,
   roomTag: '',
   needed: false,
   fuelStore: false,
-  hullFoot: 0,
+  onHull: false,
   device: null,
 } satisfies Omit<DeckObjectDef, 'w' | 'h'>;
 
@@ -452,7 +460,7 @@ export const lastDay: StartDef = {
     { def: 'bed', x: -8, y: 1, turned: false },
     { def: 'bed', x: -7, y: 1, turned: false },
     { def: 'bed', x: -6, y: 1, turned: false },
-    { def: 'collector', x: 7, y: 1, turned: false },
+    { def: 'fuelTank', x: 1, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 1, turned: false },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 7, turned: false },
@@ -496,17 +504,18 @@ export const battleNumbers: BattleConfig = {
     creditSeconds: 30, // [director]
     lastCallSeconds: 5, // [Claude, for testing] pressing too late costs nothing: the dark stops the clock once
     shortAgainHours: 2, // [Claude, for testing]
+    watch: { early: 18, keep: 50 }, // [Claude, for testing] at 18 somebody is up for 88% of the night and one otter-hour of work is lost next day; at 17, 94% and two
   },
   // Volumes [approved, for testing].
   items: {
-    shale: { volume: 1 },
-    ore: { volume: 2 },
-    stone: { volume: 1 },
-    steel: { volume: 1 },
-    fineMeal: { volume: 10 },
-    simpleMeal: { volume: 10 },
-    preservedMeal: { volume: 5 },
-    mushroom: { volume: 4 },
+    shale: { volume: 1, fuel: true },
+    ore: { volume: 2, fuel: false },
+    stone: { volume: 1, fuel: false },
+    steel: { volume: 1, fuel: false },
+    fineMeal: { volume: 10, fuel: false },
+    simpleMeal: { volume: 10, fuel: false },
+    preservedMeal: { volume: 5, fuel: false },
+    mushroom: { volume: 4, fuel: false },
   },
   goods: {
     floorVolume: 25, // [approved, for testing]
@@ -535,7 +544,7 @@ export const battleNumbers: BattleConfig = {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
     firingStep: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 2, firingStep: true }, // price [Claude, for testing]
     // Beds, racks and steps are walked over; machines are in the way [Claude, for testing].
-    // The gear for its places comes with it. Its price, and those of bed and collector [ops, for testing].
+    // The gear for its places comes with it. Its price, and that of the bed [ops, for testing].
     gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
     bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 10 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
     // Anyone walks over it. Price and volume [approved, for testing].
@@ -562,13 +571,15 @@ export const battleNumbers: BattleConfig = {
         perHour: 0,
         pace: {},
         recipes: { fineMeal: { item: 'mushroom', per: 2, seconds: 18 }, simpleMeal: { item: 'mushroom', per: 1, seconds: 12 } }, // [director]
-        takes: { item: 'mushroom', per: 1, room: 2 },
+        takes: { item: 'mushroom', per: 1, room: 18 }, // as much as an otter carries: for several dishes in one go [director 2026-12-24]
         outVolume: 0, // the dish falls at the cook's feet
-        stockLimit: null,
         fieldPace: 1,
       },
     },
-    // The derrick outside the hull [director]: place, both paces and what may lie at its foot [ops, for testing].
+    pebbleBoard: { ...FURNITURE, w: 1, h: 1, buildable: true, cost: { stone: 10 }, buildSeconds: 4, players: 2 }, // [director]; its time [Claude, for testing]
+    // Only for goods that burn; no pipes, no power [director 2026-12-24]. Price and volume [director, for testing]; the time [Claude, for testing].
+    fuelTank: { ...FURNITURE, w: 2, h: 1, buildable: true, cost: { steel: 20 }, buildSeconds: 10, tankVolume: 240 },
+    // The derrick outside the hull [director]: place, both paces and its own store (`outVolume`) [ops, for testing].
     rig: {
       ...FURNITURE,
       w: 0,
@@ -576,8 +587,8 @@ export const battleNumbers: BattleConfig = {
       blocksMove: false,
       movable: false,
       needed: true,
-      hullFoot: 75,
-      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], perHour: 2 /* [ops, for testing] */, pace: {}, takes: null, outVolume: 25, stockLimit: null, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
+      onHull: true,
+      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], perHour: 2 /* [ops, for testing] */, pace: {}, takes: null, outVolume: 75, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
     },
     smelter: {
       ...FURNITURE,
@@ -588,17 +599,7 @@ export const battleNumbers: BattleConfig = {
       buildSeconds: 6,
       needed: true,
       roomTag: 'smelter',
-      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], perHour: 5 /* [trial, director] */, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, stockLimit: null, fieldPace: 1 },
-    },
-    collector: {
-      ...FURNITURE,
-      w: 1,
-      h: 1,
-      buildable: true,
-      cost: { steel: 20 },
-      buildSeconds: 6, // [Claude, for testing]
-      roomTag: 'collector',
-      device: { runs: 'moving', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 0, makes: ['stone'], perHour: 10 /* [approved, for testing] */, pace: {}, takes: null, outVolume: 75, stockLimit: 100 /* [Claude, for testing] */, fieldPace: 1 },
+      device: { runs: 'always', crewed: true, heavy: false, column: 'crafting', keepsHalf: false, recipes: null, draw: 100, makes: ['steel'], perHour: 5 /* [trial, director] */, pace: {}, takes: { item: 'ore', per: 2, room: 40 }, outVolume: 50, fieldPace: 1 },
     },
   },
   // Amounts and paces [ops, for testing].

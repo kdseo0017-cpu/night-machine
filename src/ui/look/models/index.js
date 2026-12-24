@@ -1,12 +1,10 @@
 // The models the game uses. A module that nothing imports from here does not get into the built page.
 export { kitMaterial, Rig, RigSet } from './kit/rig.js';
-export * as wall from './kit/wall.js';
-export * as door from './kit/door.js';
+export * from './chosen.js';
 export * as walkway from './kit/walkway.js';
 export * as step from './kit/step.js';
 export * as goods from './kit/goods.js';
 export * as stack from './kit/stack.js';
-export * as rack from './kit/rack.js';
 export * as freezer from './kit/freezer.js';
 export * as combatRack from './kit/combatrack.js';
 export * as rig from './kit/derrick.js';
@@ -15,14 +13,12 @@ export * as vein from './kit/vein.js';
 export * as smelter from './kit/smelter.js';
 export * as refinery from './kit/refinery.js';
 export * as lever from './kit/lever.js';
-export * as collector from './kit/collector.js';
 export * as stove from './kit/stove.js';
 export * as workbench from './kit/workbench.js';
 export * as research from './kit/research.js';
 export * as bed from './kit/bed.js';
 export * as hospital from './kit/hospital.js';
 export { LIE } from './kit/bedparts.js';
-export * as mushroom from './kit/mushroom.js';
 export * as potato from './kit/potato.js';
 export * as fiberwood from './kit/fiberwood.js';
 export * as heart from './kit/heart.js';

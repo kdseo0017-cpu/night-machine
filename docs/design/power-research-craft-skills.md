@@ -16,7 +16,7 @@ What the director decided for the new game stands above everything here (decisio
 
 | Build | From this document |
 |---|---|
-| 1 | Nothing new. Its fuel store, drill, collector and smelter stay as made until build 2. |
+| 1 | Nothing new. Its fuel store, drill, collector and smelter stay as made until build 2. *(The drill went on 2026-12-23, the collector on 2026-12-24.)* |
 | 2 | 1 Working at a device · 2 Home power · 3 Switches · 4 Fuel with two modules · 5 Smelter |
 | 3 | the build 3 parts of 2, 3, 4 · 6 Workbench · 7 Refinery · 8 Research · 9 Generator tier 2 · 10 Skills |
 | 4 | 11 Talents and how an otter is drawn · 12 Start screen · 13 New otters |
@@ -289,7 +289,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 3. Which work uses which skill:
    - `[decided]` mining: the drill. Crafting: smelter, workbench, refinery. Construction: building, repair, generator upgrades. Farming, cooking, research: as named. Medicine: speed of stopping bleeding, healing in a medical bed.
    - `[old]` construction also: tearing down, clearing wrecks, fixing and taking off turrets, carrying material to a blueprint counts as its column but trains nothing.
-   - `[old]` no skill: hauling, refuelling, walking, changing gear. The collector needs nobody.
+   - `[old]` no skill: hauling, refuelling, walking, changing gear. 
 4. `[old]` **Shooting changes the hit chance, not the rate of fire;** the speed table does not apply to it. The numbers are in raids and screen 3.1.
 
 **Experience**

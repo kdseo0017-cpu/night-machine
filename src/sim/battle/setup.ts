@@ -5,7 +5,7 @@ import { emptyMap, placeBuilding, resetMap, wreckTile } from '../map/edit';
 import type { MapState, TileIndex } from '../map/types';
 import { hourTicks } from './calendar';
 import { isInside, isOuterTile, onDeck } from './derive';
-import { keepsFor } from './goods';
+import { keepsFor, volumeOf } from './goods';
 import { makeObject } from './jobs';
 import type { BattleState, Goods } from './types';
 
@@ -49,11 +49,20 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
     if (amount > 0) made[item] = (made[item] ?? 0) + amount;
   };
   const fresh: Record<string, Record<string, number>> = {};
+  // Fuel goes into the tanks.
+  for (const o of objects) {
+    const holds = cfg.objects[o.def]?.tankVolume ?? 0;
+    for (const item of holds > 0 ? Object.keys(start.goods).filter((x) => cfg.items[x]?.fuel) : []) {
+      const amount = Math.min((start.goods[item] ?? 0) - (made[item] ?? 0), Math.floor((holds - volumeOf(cfg, o.holds)) / (cfg.items[item]?.volume ?? 1)));
+      if (amount > 0) o.holds[item] = amount;
+      count(item, amount);
+    }
+  }
   let racks = objects.filter((o) => (cfg.objects[o.def]?.rackVolume ?? 0) > 0);
   const free = new Map(racks.map((o) => [o, cfg.objects[o.def]?.rackVolume ?? 0]));
   for (const item of Object.keys(start.goods)) {
     const volume = cfg.items[item]?.volume ?? 1;
-    let left = start.goods[item] ?? 0;
+    let left = (start.goods[item] ?? 0) - (made[item] ?? 0);
     count(item, left);
     for (const o of racks) {
       if (!o.accepts.includes(item)) continue;
@@ -106,7 +115,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
     fuel: { burnt: 0, filling: false, ordered: false },
     travel: { phase: 'anchored', left: 0, gone: 0, leaving: false },
     startTick: start.hour * hour,
-    era: { grace: -1, credit: 0, dark: false, short: false, survived: 0 },
+    era: { grace: -1, credit: 0, dark: false, short: false, survived: 0, keeper: -1, early: -1 },
     signal: start.signal,
     signalLog: [],
     adjust: 1,
@@ -136,6 +145,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng): {
       carry: null,
       meal: null,
       care: null,
+      idle: null,
       asleep: false,
       bed: -1,
       forced: false,

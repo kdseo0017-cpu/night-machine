@@ -70,11 +70,8 @@ describe('fuel and food behind a wall', () => {
 
   it('are brought over from the day before the dark on, as far as there is room, and not before', () => {
     const t = closed(false);
-    for (const [x, y] of [[-3, 6], [-2, 6], [-1, 6]] as const) {
-      const id = putObject(t, 'materialRack', x, y);
-      t.b.objects.find((o) => o.id === id)!.accepts = ['shale'];
-      give(t, { tile: t.at(x, y) }, 'shale', 95);
-    }
+    give(t, { object: putObject(t, 'fuelTank', -3, 6) }, 'shale', B.objects.fuelTank!.tankVolume);
+    give(t, { tile: t.at(-1, 5) }, 'shale', B.goods.floorVolume);
     const all = have(t, 'shale');
     setHour(t, DARK - B.era.noticeHours - 1.1);
     t.run(HOUR);
@@ -171,8 +168,8 @@ describe('a machine before the only door', () => {
   it('is refused when it is planned or moved there, and allowed with another way out', () => {
     const t = bench(1, { start: HOUSE, ...BARE });
     expect(t.reason(smelter(t))).toBe('sealsWay');
-    const collector = objectOf(t, 'collector').id;
-    expect(t.reason({ type: 'object.move', object: collector, tile: t.at(6, 7), turned: false })).toBe('sealsWay');
+    const { id } = objectOf(t, 'fuelTank');
+    expect(t.reason({ type: 'object.move', object: id, tile: t.at(6, 7), turned: false })).toBe('sealsWay');
     swap(t, 'door', 4, N - 1);
     expect(t.reason(smelter(t))).toBe(null);
   });

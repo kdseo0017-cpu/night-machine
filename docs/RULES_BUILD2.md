@@ -127,7 +127,7 @@ for the rig as `docs/OPEN_QUESTIONS.md` B2-R46 and B2-R47 say.
 | 8.16 | plans during a raid | in (second pass) |
 | 8.20 | | different, see above |
 | 9.1–9.4, 9.6, 9.8–9.11 | taking down, moving | in |
-| 9.5 | what stays | in (beds and the collector since the new start) |
+| 9.5 | what stays | in (beds since the new start) |
 | 9.7 | a thing works at its old place until the move is finished | in (fixed) |
 | 10.1–10.7, 10.9, 10.10 | the second module, with its walls (trial, 2026-12-23) | in |
 | 10.8 | building on the open part | different on edge tiles, see above |
@@ -218,5 +218,12 @@ contradicts a later decision of the director; what comes near one is noted.
 | Combat rack (2026-12-20) | the otters change on the tiles along its long sides, each at the nearest free one, by themselves with the lever or their own stance. There is one set of gear for everybody, so the rack has no window yet; monsters strike no furniture in this build (B2-R7) |
 | Signal as a measure (2026-12-22, addendum 2) | one number. Under the mouse stand the names of the three things that raise it and its course so far, without any gain or loss (audit: the gain a day and the share that fades are gone) |
 | Modules and the generator's tier (2026-12-22, last) | two modules at tier 1. At the cap the button says that the generator has to be upgraded (audit); the upgrade is not in this version |
-| Collector limit (B1-R11) | it stops at 100 stone aboard; the player can change that. The 480 that a dark era could bring were measured and not taken `[Claude, for testing]`: they fill the racks until no room is left for shale |
+| The collector goes (2026-12-24, addendum 19) | gone, with its limit; stone comes from digging only |
+| Fuel tank (addendum 19) | in; B2-R83 names the edges |
+| Mending after a raid (addendum 19) | in; B2-R84 |
+| Pastimes, pebble board (addendum 19) | in; B2-R85 |
+| Posts on the road, the watch of a dark night (addendum 19) | in; B2-R86, B2-R87 |
+| Digging by order, not by a click (addendum 19) | in; B2-R88 |
+| Large table of work (addendum 19) | in |
+| Several dishes in one go, simple meals from the start (addendum 19) | in; B2-R89 |
 | Departing without fuel | refused with "There is no fuel"; the anchor stays down. In the dark the line says so with the seconds that are left (raids-screen 1.6.6) |

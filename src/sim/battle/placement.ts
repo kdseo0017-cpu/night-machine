@@ -170,7 +170,7 @@ function layoutProblem(g: Board, layout: Layout): string | null {
   for (const o of layout.objects) {
     const def = objectDef(cfg, o);
     if (def.gearRack && !swapSpots(g, o).some(open)) return 'noSwapSpot';
-    if ((!def.bed && !def.device && !def.fuelStore) || def.hullFoot > 0) continue;
+    if ((!def.bed && !def.device && !def.fuelStore && !def.tankVolume) || def.onHull) continue;
     const sides = footprint(def, o.tile, o.turned, d.width).flatMap((t) => FOUR.map(([dx, dy]) => t + dy * d.width + dx));
     if (!sides.some(open)) return 'sealsWay';
   }
@@ -179,7 +179,7 @@ function layoutProblem(g: Board, layout: Layout): string | null {
 
 /** Stands in for an object that is not there yet. */
 function planned(def: string, tile: TileIndex, turned: boolean): DeckObject {
-  return { id: -1, def, tile, turned, accepts: [], makes: '', progress: 0, limit: -1, holds: {}, fresh: {}, on: true, cold: 0 };
+  return { id: -1, def, tile, turned, accepts: [], makes: '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
 }
 
 /** The layout once every job on the list is done, or all but one. */
@@ -228,7 +228,7 @@ function partsAfter(g: Board, j: Job, driving: boolean): { floor: Set<TileIndex>
   const things = [...Object.keys(b.stock), ...Object.keys(b.crops)].map(Number).filter((t) => d.deck[t] === 1).map((t) => [t]);
   for (const o of b.objects) {
     const def = objectDef(cfg, o);
-    if (def.hullFoot > 0 || !(def.bed || def.device || def.fuelStore || def.gearRack || def.rackVolume > 0)) continue;
+    if (def.onHull || !(def.bed || def.device || def.fuelStore || def.gearRack || def.rackVolume > 0 || def.tankVolume > 0)) continue;
     const foot = footprint(def, o.tile, o.turned, width);
     things.push([...foot, ...around(foot)]);
   }

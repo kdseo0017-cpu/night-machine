@@ -177,7 +177,7 @@ export const scheme: Scheme = SCHEMES[chosen()];
 const AREA_OF: Record<string, Area> = {
   bed: 'sleep',
   rack: 'store', freezer: 'store',
-  drill: 'work', smelter: 'work', collector: 'work', refinery: 'work', workbench: 'work',
+  drill: 'work', smelter: 'work', refinery: 'work', workbench: 'work',
   combatRack: 'guard', turret: 'guard', mortar: 'guard', door: 'guard',
   stove: 'cook',
   hospital: 'heal',
@@ -280,7 +280,7 @@ export function heartShare(size: number): { light: number; glow: number } {
 }
 
 /** The area a thing of the game stands for, by def id. */
-const AREA_FLOOR: Record<string, Area> = { bed: 'sleep', materialRack: 'store', drill: 'work', smelter: 'work', collector: 'work', gearRack: 'guard' };
+const AREA_FLOOR: Record<string, Area> = { bed: 'sleep', materialRack: 'store', drill: 'work', smelter: 'work', fuelTank: 'work', gearRack: 'guard' };
 export interface Placed {
   def: string;
   x: number;

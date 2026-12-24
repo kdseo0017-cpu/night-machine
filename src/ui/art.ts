@@ -1,6 +1,6 @@
 /** Shapes. Everything is drawn in tile units: the caller has scaled the canvas so that 1 is one tile. */
 import { scatter } from './noise';
-import { itemLook, lookOf, type ItemLook, type Look } from './looks';
+import { itemLook, lookOf, type Gesture, type ItemLook, type Look } from './looks';
 
 
 export type Ctx = CanvasRenderingContext2D;
@@ -491,6 +491,8 @@ export interface ObjectPose {
   /** Devices: share of the tray that is full, and what is in it. */
   tray?: number;
   item?: string;
+  /** Tanks: how full, 0-1. */
+  level?: number;
   /** Firing steps: the sides on which the row goes on. */
   joined?: Sides;
 }
@@ -588,10 +590,24 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
       else ctx.fillRect(x + 0.7, y + 0.14, 0.14, 0.72);
       return;
     }
+    case 'tank': {
+      drawTank(ctx, x, y, w, h, look, pose);
+      return;
+    }
     case 'furnace':
-    case 'scoop':
     case 'stove': {
       drawDevice(ctx, x, y, w, h, look, pose);
+      return;
+    }
+    case 'board': {
+      // A slab with a ring of hollows, and pebbles in some of them.
+      shadow(ctx, x + 0.12, y + 0.12, w - 0.24, h - 0.24);
+      block(ctx, x + 0.12, y + 0.12, w - 0.24, h - 0.24, look.face, look.light, look.dark);
+      for (let i = 0; i < 9; i++) {
+        ctx.fillStyle = i % 4 === 1 ? look.accent : i % 4 === 2 ? look.light : look.dark;
+        disc(ctx, x + 0.3 + (i % 3) * 0.2, y + 0.3 + Math.floor(i / 3) * 0.2, 0.06);
+        ctx.fill();
+      }
       return;
     }
     default: {
@@ -602,6 +618,37 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
       ctx.fill();
     }
   }
+}
+
+/** A fuel tank: a drum on its side, with a gauge along it that shows how full it is. */
+function drawTank(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, pose: ObjectPose): void {
+  const p = 0.08;
+  shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
+  round(ctx, x + p, y + p, w - 2 * p, h - 2 * p, 0.34);
+  ctx.fillStyle = look.dark;
+  ctx.fill();
+  round(ctx, x + p + 0.05, y + p + 0.05, w - 2 * p - 0.1, h - 2 * p - 0.1, 0.3);
+  ctx.fillStyle = look.face;
+  ctx.fill();
+  const wide = w >= h;
+  const long = Math.max(w, h);
+  ctx.fillStyle = look.light;
+  if (wide) ctx.fillRect(x + 0.36, y + 0.18, w - 0.72, 0.07);
+  else ctx.fillRect(x + 0.18, y + 0.36, 0.07, h - 0.72);
+  ctx.fillStyle = look.dark;
+  for (const k of [0.3, long - 0.36]) {
+    if (wide) ctx.fillRect(x + k, y + p, 0.06, h - 2 * p);
+    else ctx.fillRect(x + p, y + k, w - 2 * p, 0.06);
+  }
+  // The gauge fills from left to right, or from the bottom up.
+  const room = long - 1;
+  const full = room * Math.max(0, Math.min(1, pose.level ?? 0));
+  ctx.fillStyle = '#17140f';
+  if (wide) ctx.fillRect(x + 0.47, y + 0.42, room + 0.06, 0.26);
+  else ctx.fillRect(x + 0.42, y + 0.47, 0.26, room + 0.06);
+  ctx.fillStyle = look.accent;
+  if (wide) ctx.fillRect(x + 0.5, y + 0.45, full, 0.2);
+  else ctx.fillRect(x + 0.45, y + 0.5 + room - full, 0.2, full);
 }
 
 /** A device: its body, the part that moves while it works, and a tray that shows what waits to be fetched. */
@@ -646,14 +693,6 @@ function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: 
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-  } else {
-    // A roller with teeth, turning as the ground passes.
-    ctx.fillStyle = '#1c2623';
-    round(ctx, x + 0.14, y + 0.14, 0.72, 0.42, 0.08);
-    ctx.fill();
-    const roll = pose.works ? (time * 1.8) % 0.18 : 0;
-    ctx.fillStyle = look.accent;
-    for (let k = roll; k < 0.68; k += 0.18) ctx.fillRect(x + 0.16 + k, y + 0.17, 0.07, 0.36);
   }
   // The tray: fills from left to right.
   const wide = w >= h;
@@ -779,6 +818,29 @@ function drawShelf(ctx: Ctx, x: number, y: number, w: number, h: number, look: L
   });
 }
 
+/** A pickaxe one can see through, over whatever is to be dug. */
+export function drawPick(ctx: Ctx, x: number, y: number): void {
+  ctx.save();
+  ctx.translate(x + 0.5, y + 0.5);
+  ctx.rotate(-0.75);
+  ctx.globalAlpha = 0.6;
+  ctx.lineCap = 'round';
+  // Once dark and wide for the edge, once light.
+  for (const [color, more] of [['#14181c', 0.07], ['#ffe9a8', 0]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.08 + more;
+    ctx.beginPath();
+    ctx.moveTo(0, -0.2);
+    ctx.lineTo(0, 0.36);
+    ctx.stroke();
+    ctx.lineWidth = 0.1 + more;
+    ctx.beginPath();
+    ctx.arc(0, 0.16, 0.4, -Math.PI / 2 - 0.85, -Math.PI / 2 + 0.85);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ---- the living
 
 export interface OtterPose {
@@ -796,8 +858,54 @@ export interface OtterPose {
   scarf: string;
   /** Is it digging? Only then is its hand drill seen. */
   digs: boolean;
+  /** What it does to pass the time (`DayConfig.idle`), sitting or not, and how far that motion is, in turns. */
+  idle: { gesture: Gesture; sits: boolean; beat: number } | null;
   /** What it carries, and how much of a full load that is, 0-1. */
   load: { item: string; share: number } | null;
+}
+
+/** Paws and what is in them while an otter passes its time. */
+function drawIdle(ctx: Ctx, { gesture, sits, beat }: NonNullable<OtterPose['idle']>, fur: string): void {
+  const wave = Math.sin(beat * TAU);
+  const paw = (x: number, y: number): void => {
+    ctx.fillStyle = fur;
+    disc(ctx, x, y, 0.055);
+    ctx.fill();
+  };
+  if (sits) {
+    paw(0.3, -0.19);
+    paw(0.3, 0.19);
+  }
+  switch (gesture) {
+    case 'cup':
+      ctx.fillStyle = '#d9dee1';
+      round(ctx, 0.4 - 0.05 * Math.max(0, wave), 0.02, 0.13, 0.13, 0.03);
+      ctx.fill();
+      ctx.fillStyle = '#6b4a26';
+      disc(ctx, 0.465 - 0.05 * Math.max(0, wave), 0.085, 0.04);
+      ctx.fill();
+      return paw(0.38, 0.13);
+    case 'pat':
+      return paw(0.44 + 0.07 * wave, 0.12);
+    case 'talk':
+      // Speaks with its paws, and some of the time only listens.
+      return wave > 0 ? paw(0.4, 0.14 + 0.05 * Math.sin(beat * TAU * 5)) : undefined;
+    case 'clean':
+      ctx.fillStyle = '#23292e';
+      ctx.fillRect(0.38, -0.27, 0.075, 0.54);
+      ctx.fillStyle = '#f4efe2';
+      round(ctx, 0.36, 0.14 * wave - 0.05, 0.12, 0.1, 0.03);
+      return ctx.fill();
+    case 'pebble': {
+      // The pebble flies up, larger, and comes down again.
+      const up = Math.abs(wave);
+      ctx.fillStyle = '#b7b2a4';
+      disc(ctx, 0.47 + 0.08 * up, 0.08, 0.04 + 0.03 * up);
+      ctx.fill();
+      return paw(0.4, 0.12);
+    }
+    default:
+  }
 }
 
 /** An otter from above: a round body with a tail, a head and a scarf in its own colour. */
@@ -809,6 +917,8 @@ export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void
   ctx.ellipse(0.04, 0.09, 0.34, 0.28, 0, 0, TAU);
   ctx.fill();
   ctx.rotate(pose.angle + (pose.down ? 0.9 : 0));
+  // Sitting, it is short and round, with the feet in front.
+  if (pose.idle?.sits) ctx.scale(0.86, 1.06);
   const fur = pose.hurt > 0.4 ? '#ffd9c4' : '#9a6a43';
   const pale = '#ecd3b0';
   ctx.fillStyle = '#7b5233';
@@ -914,6 +1024,7 @@ export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void
       }
     }
   }
+  if (pose.idle) drawIdle(ctx, pose.idle, fur);
   if (pose.load && !pose.down) {
     // Held in front with both arms.
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
@@ -1026,5 +1137,5 @@ export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: n
   else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
   else if (look.shape === 'gun' || look.shape === 'tube') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
   else if (look.shape === 'crop') drawCrop(ctx, 0, 0, 3, 1, itemLook(def));
-  else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, item: 'steel' });
+  else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, level: 0.7, item: 'steel' });
 }

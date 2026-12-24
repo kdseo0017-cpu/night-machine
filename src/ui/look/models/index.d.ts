@@ -74,7 +74,9 @@ export const vein: Model;
 export const smelter: Model;
 export const refinery: Model;
 export const lever: Model;
-export const collector: Model;
+export const fuelTank: Model;
+/** `pebble` = one stone in a paw or in the air. */
+export const pebbleBoard: Model & { pebble: Model };
 export const stove: Model;
 export const workbench: Model;
 export const research: Model;

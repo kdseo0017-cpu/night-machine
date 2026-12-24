@@ -336,6 +336,8 @@ export class GroundSigns {
       ghost(crop.def, [Number(key)], false, SIGN.plan, 0.8);
     }
     this.area(K.room, new Set(signs.room), width, 0);
+    const [lies] = signs.patch;
+    if (lies !== undefined) this.area(K.group, new Set(signs.patch), width, GROUND_Y + this.standing(board, lies));
     const [framed] = signs.frame;
     if (framed !== undefined) {
       const rig = hungBefore(board, framed);

@@ -29,7 +29,7 @@ describe('the first steps', () => {
     expect(read().more).toBe(true);
     t.b.monsters.length = 0;
     t.until(() => t.b.raid === null, t.seconds(30));
-    expect(read().lines.slice(-2).map((x) => x.text)).toEqual(['guide.shale', 'guide.leave']);
+    expect(read().lines.slice(-2).map((x) => x.text)).toEqual(['guide.tank', 'guide.leave']);
     for (const { text } of read().lines) expect([text in TEXTS.en, text in TEXTS.ko]).toEqual([true, true]);
   });
 });

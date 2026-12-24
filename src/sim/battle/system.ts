@@ -11,6 +11,7 @@ import { assignHelp } from './mind';
 import { shutModules } from './modules';
 import { mend, runNeeds } from './needs';
 import { endRaidIfCleared, endStuckRaid, runRaidClock, runSignal } from './raid';
+import { runWatch, settleIdle } from './pastime';
 import { anchorNow, runTravel } from './travel';
 import { runDoors } from './wreck';
 
@@ -57,8 +58,10 @@ export const battleSystem: System = {
     // Repairs need no word, in a raid neither.
     if (!g.b.leverDown) orderRepairs(g);
     assignHelp(g);
+    runWatch(g);
     runOtters(g);
     if (ctx.world.over) return;
+    settleIdle(g);
     shutModules(g);
     endStuckRaid(g);
     endRaidIfCleared(g);
