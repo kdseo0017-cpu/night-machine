@@ -33,7 +33,7 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
   it('are pinned here and nowhere else', () => {
     expect([B.travel.speed, B.travel.foldSeconds, B.travel.lowerSeconds, B.era.graceSeconds, B.era.creditSeconds]).toEqual([1.5, 5, 5, 15, 30]);
     expect([B.era.lightDays, B.era.darkDays, B.era.warningHours, B.era.noticeHours]).toEqual([8, 2, 2, 24]);
-    expect(B.raids).toMatchObject({ gapDays: { from: 1, to: 3 }, quietHours: 12, chance: 0.15, signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1 } });
+    expect(B.raids).toMatchObject({ gapDays: { from: 3, to: 5 }, quietHours: 12, chance: 0.15, signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1 } });
     expect(B.raids.adjust).toEqual({ stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 });
     expect([B.start.signal, B.otter.movingHitShare]).toEqual([30, 0.5]);
   });
@@ -187,7 +187,7 @@ describe('a chase', () => {
 });
 
 describe('when raids come', () => {
-  it('the first on day 2, then one to three days apart, never in the quiet time', () => {
+  it('the first on day 2, then three to five days apart, never in the quiet time', () => {
     const gaps: number[] = [];
     for (let seed = 1; seed <= 40; seed++) {
       const t = bench(seed, RAIDS);
@@ -199,7 +199,7 @@ describe('when raids come', () => {
         const sky = skyAt(battleConfig, next);
         expect(sky.quiet).toBe(false);
         expect(sky.dark).toBe(false);
-        const free = skyAt(battleConfig, now + 3 * DAY);
+        const free = skyAt(battleConfig, now + B.raids.gapDays.to * DAY);
         if (!free.quiet && !free.dark && free.day < B.era.lightDays) gaps.push(next - now);
         now = next;
       }
@@ -209,8 +209,9 @@ describe('when raids come', () => {
       expect(gap).toBeLessThanOrEqual(B.raids.gapDays.to * DAY);
     }
     const mean = gaps.reduce((sum, x) => sum + x, 0) / gaps.length / DAY;
-    expect(mean).toBeGreaterThan(1.8);
-    expect(mean).toBeLessThan(2.2);
+    const middle = (B.raids.gapDays.from + B.raids.gapDays.to) / 2;
+    expect(mean).toBeGreaterThan(middle - 0.2);
+    expect(mean).toBeLessThan(middle + 0.2);
   });
 
   it('quiet time runs from the warning to twelve hours after the light, and not before the first dark era', () => {

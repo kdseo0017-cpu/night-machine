@@ -20,9 +20,9 @@ Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the
 
 ### 1.1 When raids come
 
-1. *(decided)* The first raid comes on day 2. Later ones come 1 to 3 days apart, two on average. None starts in the two hours of warning, in the dark era or in the first 12 hours of light.
+1. *(decided)* The first raid comes on day 2. Later ones come ~~1 to 3~~ 3 to 5 days apart, ~~two~~ four on average *(changed 2026-12-24, addendum 32, on trial)*. None starts in the two hours of warning, in the dark era or in the first 12 hours of light.
 2. *(old)* The gap is counted from the tick in which the last raid **ended**, not from its alarm. It is drawn once, in that tick.
-3. *(old)* Every length between 1 and 3 days is equally likely. No other shape: a long tail would break the promise "at most three days".
+3. *(old)* Every length between 3 and 5 days is equally likely *(1 and 3 until 2026-12-24)*. No other shape: a long tail would break the promise "at most five days".
 4. *(old)* There are never two raids at once.
 5. *(tuned)* A raid whose time falls into the quiet time (rule 1) is not dropped and does not wait at the door. It gets a new time, any moment of the 24 hours after the quiet time, all equally likely *[for testing]*.
    *Changed from the old game: it had no quiet time and could only push a raid to the end of the one before; because a raid pushed to the edge would always come exactly 12 hours after the light, and a dropped one would thin out the raids.*
@@ -322,7 +322,7 @@ Calculated: one shock takes 3.25 s of striking from everyone it moves, for a ful
 **A draft, not settled:** the director keeps the rules of rescues open (2026-12-22). These lines go to the director together with them, before build 4. They only say how rescues and ordinary raids could share the time.
 
 1. *(old)* While a rescue battle is on, no ordinary raid starts.
-2. *(tuned)* When it ends, the next ordinary raid is drawn anew from that moment, 1 to 3 days, through the quiet-time rule 1.1.5.
+2. *(tuned)* When it ends, the next ordinary raid is drawn anew from that moment, 3 to 5 days, through the quiet-time rule 1.1.5.
    *Changed from the old game: its great battle was followed by at least 4 days of rest at an average gap of 4.5; because the gap here is 2 days, and an ordinary gap from the end is the same rest in proportion.*
 3. *(tuned)* An ordinary raid whose alarm has already sounded is fought first; the rescue battle cannot be started until it is over.
    *Changed from the old game: there an ordinary raid that was already planned still came during the great battle; because here two raids at once are ruled out and nothing is planned ahead.*
