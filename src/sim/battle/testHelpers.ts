@@ -1,4 +1,5 @@
 /** Helpers for the battle tests. Not game code. */
+import { groundKey, standingAt } from './terrain';
 import { battleConfig, type BattleConfig, type DeckObjectDef, type GameConfig, type StartDef } from '../../config';
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
@@ -9,6 +10,7 @@ import { readBattle } from './battle';
 import { footprint, objectDef } from './derive';
 import { amountOf, change, lay, total } from './goods';
 import { placeBuilding } from '../map/edit';
+import type { TileIndex } from '../map/types';
 import { makeMonster } from './monsters';
 import type { BattleState, DeckObject, Monster, Otter } from './types';
 
@@ -123,7 +125,7 @@ export const MILL: DeckObjectDef = {
 };
 
 /** Ground with nothing on it. */
-export const BARE: Pick<BattleConfig, 'land'> = { land: { ...B.land, scatter: [], least: { ...B.land.least, groups: [] } } };
+export const BARE: Pick<BattleConfig, 'land'> = { land: { ...B.land, scatter: [] } };
 
 /** As many modules to be joined in play as in the game, whatever the start has. */
 function mostFor(start: StartDef, most: number): number {
@@ -209,10 +211,24 @@ export function stageRaid(t: Bench, spots: [number, number][], hp?: number): Mon
     const m = makeMonster(t.config, t.b.nextId++, t.config.battle.raids.monster, t.b.deck.x + x, t.b.deck.y + y);
     if (hp !== undefined) m.hp = hp;
     t.b.monsters.push(m);
+    // No rock where it is put.
+    clearGround(t, m.y * t.world.state.map.width + m.x);
   }
   t.b.records.at(-1)!.count = spots.length;
   t.sim.dropDerived(t.world);
   return t.b.monsters.slice();
+}
+
+/** Flat ground on this map tile, whatever stood there. */
+export function clearGround(t: Bench, tile: TileIndex): void {
+  const { width, height } = t.world.state.map;
+  if (standingAt(t.config.battle, t.world.meta.seed, t.b, tile, width) && tile < width * height) t.b.land.left[groundKey(t.b, tile, width)] = 0;
+}
+
+/** The machine is on the road already, east and without an end. */
+export function rolling(t: Bench): void {
+  const { travel } = t.b;
+  Object.assign(travel, { phase: 'moving', left: 0, leaving: false, way: { x: travel.x, y: travel.y, dx: 1, dy: 0, made: 0, on: true } });
 }
 
 /** Puts goods straight into a place of the state (a deck tile, or an object), and into the books. */

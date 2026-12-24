@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { START_CONFIGS, battleConfig, type BattleConfig } from '../../config';
 import { Recorder, hashWorld, loadWorld, replay, saveWorld } from '../../core';
 import { createGameSim } from '..';
+import { landAt } from './derive';
 import { readBattle } from './battle';
 import { entryChance } from './breach';
 import { maySend } from './commands';
@@ -45,22 +46,24 @@ describe('the start', () => {
     }
   });
 
-  it('lays rocks out from the seed, none in the lane or within the clearance of it', () => {
+  it('lays rocks out from the seed, none within the clearance of the machine', () => {
     const rocks = (seed: number): number[] => {
       const t = bench(seed);
-      const { land } = readBattle(t.sim, t.world)!.d;
-      return [...land.keys()].filter((i) => land[i] !== 0);
+      const g = readBattle(t.sim, t.world)!;
+      return [...g.d.land.keys()].filter((i) => landAt(g.d, g.cfg, i)?.blocksMove);
     };
     expect(rocks(1)).toEqual(rocks(1));
     expect(rocks(2)).not.toEqual(rocks(1));
     for (let seed = 1; seed <= 20; seed++) {
       const t = bench(seed);
-      const { y, size } = t.b.deck;
+      const { width } = t.world.state.map;
+      const parts = [t.b.deck, ...t.b.joined];
+      const { size } = t.b.deck;
       const all = rocks(seed);
       expect(all.length).toBeGreaterThan(20);
       for (const tile of all) {
-        const ty = Math.floor(tile / t.world.state.map.width);
-        expect(Math.max(y - ty, ty - (y + size - 1))).toBeGreaterThan(B.land.clearance);
+        const [tx, ty] = [tile % width, Math.floor(tile / width)];
+        expect(Math.min(...parts.map(({ x, y }) => Math.max(x - tx, tx - (x + size - 1), y - ty, ty - (y + size - 1))))).toBeGreaterThan(B.land.clearance);
       }
     }
   });

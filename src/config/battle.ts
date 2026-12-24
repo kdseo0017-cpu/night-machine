@@ -125,6 +125,7 @@ export interface DeckObjectDef {
 
 /** Terrain outside the machine. Movement and sight are separate properties [director 2026-12-22]. */
 export interface TerrainDef {
+  /** It stands up from the ground: nobody walks there, and the machine crushes it. What does not lies flush, and the machine passes over it. */
   blocksMove: boolean;
   blocksSight: boolean;
   /** What a hand drill gets out of one tile of it, and pieces an otter digs in a game hour. */
@@ -261,13 +262,12 @@ export interface BattleConfig {
   terrain: Record<string, TerrainDef>;
   /** The ground outside, worked out from the seed and the coordinates. */
   land: {
-    /** Nothing stands in the lane the machine drives along, nor within this many tiles of it. */
+    /** What stands in the way is crushed by the machine, and what stands within this many tiles of it. */
     clearance: number;
+    /** A kind with a chance of 1 is in every square, so that no stop is without it. */
     scatter: ScatterDef[];
-    /** Every stretch of `every` tiles of the way has these groups too, `from` to `to` tiles beside the first module, so that no stop is without them. */
-    least: { every: number; from: number; to: number; deep: number; groups: { def: string; tiles: number }[] };
-    /** One field of shale in every stretch of `every` tiles after the first, which begins at least `lead` tiles into it; its middle lies up to `aside` tiles from that of the lane. */
-    fields: { every: number; lead: number; long: { from: number; to: number }; half: { from: number; to: number }; aside: number };
+    /** One field of shale in every square of ground, along or across, but none within `free` tiles of the first module at the start. */
+    fields: { square: number; free: number; long: { from: number; to: number }; half: { from: number; to: number } };
     /** Rocks and veins can be marked for digging up to this many tiles from the machine. */
     digTiles: number;
     /** Tiles around the farthest place to dig at that a way outside may still use. */
@@ -605,18 +605,16 @@ export const battleNumbers: BattleConfig = {
   // Amounts and paces [ops, for testing].
   terrain: {
     tallRock: { blocksMove: true, blocksSight: true, item: 'stone', amount: 30, perHour: 30 },
-    oreVein: { blocksMove: true, blocksSight: true, item: 'ore', amount: 40, perHour: 15 },
+    oreVein: { blocksMove: false, blocksSight: false, item: 'ore', amount: 40, perHour: 15 },
   },
   land: {
-    clearance: 3, // [director]; the lane itself [Claude, for testing]
+    clearance: 3, // [director]
     // Tuned to about 300 ore and 400 stone within 25 tiles of a stop [ops, for testing].
     scatter: [
-      { def: 'tallRock', square: 13, chance: 0.2, minTiles: 1, maxTiles: 5 },
-      { def: 'oreVein', square: 13, chance: 0.12, minTiles: 1, maxTiles: 4 },
+      { def: 'tallRock', square: 22, chance: 1, minTiles: 2, maxTiles: 3 },
+      { def: 'oreVein', square: 23, chance: 1, minTiles: 1, maxTiles: 2 },
     ],
-    // Never less than 120 stone and 80 ore within 25 tiles [ops, for testing]. From 13 on a second module does not cover them.
-    least: { every: 24, from: 13, to: 16, deep: 2 /* [Claude, for testing] */, groups: [{ def: 'tallRock', tiles: 4 }, { def: 'oreVein', tiles: 2 }] },
-    fields: { every: 100, lead: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 }, aside: 9 }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
+    fields: { square: 100, free: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 } }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
     digTiles: 30, // [ops, for testing]
     detourTiles: 4, // [Claude, for testing]
   },

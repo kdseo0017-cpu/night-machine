@@ -10,8 +10,8 @@ import { foodDays, foodGap } from './food';
 import { jobWaits } from './jobs';
 import { isOutside } from './outside';
 import { BARE, HOUSE, bench, free, give, have, objectOf, putBuilding, putObject, setAll, setHour, supplies, type Bench } from './testHelpers';
-import type { Otter } from './types';
-import { isCutOff } from './ways';
+import type { Job, Otter } from './types';
+import { FAR, isCutOff, workReach } from './ways';
 
 const B = battleConfig.battle;
 const S = B.start;
@@ -45,6 +45,11 @@ const parted = (): Bench => {
   const t = halves();
   for (let y = 1; y < N - 1; y++) if (!t.world.state.map.base[String(t.at(N - 1, y))]) putBuilding(t, 'wall', N - 1, y);
   return t;
+};
+
+const swap = (t: Bench, def: string, x: number, y: number): void => {
+  delete t.world.state.map.base[String(t.at(x, y))];
+  putBuilding(t, def, x, y);
 };
 
 describe('fuel and food behind a wall', () => {
@@ -160,11 +165,6 @@ describe('one that is down in a bed beyond a wall', () => {
 
 describe('a machine before the only door', () => {
   const smelter = (t: Bench): GameCommand => ({ type: 'build.place', def: 'smelter', tile: t.at(6, 6), turned: false });
-  const swap = (t: Bench, def: string, x: number, y: number): void => {
-    delete t.world.state.map.base[String(t.at(x, y))];
-    putBuilding(t, def, x, y);
-  };
-
   it('is refused when it is planned or moved there, and allowed with another way out', () => {
     const t = bench(1, { start: HOUSE, ...BARE });
     expect(t.reason(smelter(t))).toBe('sealsWay');
@@ -203,6 +203,51 @@ describe('a machine before the only door', () => {
     swap(t, 'door', N - 1, 3);
     t.until(() => !t.b.jobs.includes(j), 2 * HOUR);
     expect(t.b.objects.some((o) => o.def === 'smelter')).toBe(true);
+  });
+});
+
+describe('a hole that is the only way into a part of the deck', () => {
+  /** The right half without a door, with a hole in its outer wall that is as good as closed. */
+  const holed = (): { t: Bench; j: Job } => {
+    const t = parted();
+    swap(t, 'wall', N + 4, N - 1);
+    supplies(t);
+    setHour(t, 9);
+    setAll(t, { hunger: 100, rest: 100 });
+    t.step({ type: 'debug.wreck', tile: t.at(2 * N - 1, 4) });
+    const j = t.b.jobs.find((x) => x.kind === 'repair' && x.layer === 'base')!;
+    for (const [item, n] of Object.entries(j.cost)) t.b.made[item] = (t.b.made[item] ?? 0) + n;
+    j.got = { ...j.cost };
+    j.done = j.needed;
+    return { t, j };
+  };
+
+  it('is left alone by whoever is in there and by whoever would have to go in, and says why; with a door it is closed', () => {
+    for (const inside of [true, false]) {
+      const { t, j } = holed();
+      stand(t, 0, inside ? N + 3 : 2, 6);
+      let stood = 0;
+      for (let i = 0; i < 2 * HOUR; i++) {
+        t.step();
+        stood += t.b.otters.some((o) => o.job === j.id) ? 1 : 0;
+        if (i % 30 === 0) expect(jobWaits(board(t), j, t.world.clock)).toBe('sealsWay');
+      }
+      expect([t.b.jobs.includes(j), stood]).toEqual([true, 0]);
+      swap(t, 'door', N - 1, 3);
+      t.until(() => !t.b.jobs.includes(j), 2 * HOUR);
+    }
+  });
+
+  it('is no place to go to when the machine is about to leave: nobody sets out for it and is called back again and again', () => {
+    const { t } = holed();
+    t.b.otters.forEach((_, i) => stand(t, i, 2 + i, 6));
+    t.b.travel.leaving = true;
+    t.b.travel.way = { x: 0, y: 0, dx: 5, dy: 0, made: 0, on: false };
+    const far = (): boolean[] => t.b.otters.map((o) => workReach(board(t), o).of(t.at(N + 4, 4)) === FAR);
+    expect(far()).toEqual(t.b.otters.map(() => true));
+    t.b.travel.leaving = false;
+    t.b.travel.way = null;
+    expect(far()).toEqual(t.b.otters.map(() => false));
   });
 });
 

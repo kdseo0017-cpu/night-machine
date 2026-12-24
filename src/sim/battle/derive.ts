@@ -415,6 +415,8 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
     }
   }
   eachStanding(config.battle, d.seed, b, width, height, (t, id) => {
+    // A vein under the machine is still there when it has moved on.
+    if (d.deck[t] === 1) return;
     land[t] = 1 + kinds.indexOf(id);
     if (terrain[id]?.blocksMove) {
       outWalk[t] = 0;

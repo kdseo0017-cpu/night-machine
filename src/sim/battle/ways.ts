@@ -215,6 +215,12 @@ export function reachOf(g: Board, o: Otter, mode: PathMode = 'auto'): Reach {
   };
 }
 
+/** The same for work: when the machine is about to leave, nobody sets out for a part from which it would be called back at once. */
+export function workReach(g: Board, o: Otter): Reach {
+  const reach = reachOf(g, o);
+  return g.b.travel.leaving ? { of: (tile) => (isCutOff(g, tile) ? FAR : reach.of(tile)) } : reach;
+}
+
 function costsFrom(g: Board, o: Otter, mode: PathMode, out: boolean): Reach {
   const box = walkBox(g, out);
   const { x, y, w, h } = box;

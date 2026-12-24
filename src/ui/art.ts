@@ -127,8 +127,8 @@ export class Ground {
   private pattern: CanvasPattern | null = null;
   private scale = 0;
 
-  /** Fills the canvas; its transform makes one unit a tile. `gone` = tiles the ground has passed toward smaller x. */
-  draw(ctx: Ctx, gone: number): void {
+  /** Fills the canvas; its transform makes one unit a tile. `x, y` = tiles the machine has driven east and south. */
+  draw(ctx: Ctx, x: number, y: number): void {
     const { a: scale, e, f } = ctx.getTransform();
     const { width, height } = ctx.canvas;
     const side = Math.max(1, Math.round(GROUND_SIDE * scale));
@@ -140,8 +140,9 @@ export class Ground {
       g.drawImage(this.source, 0, 0, side, side);
       this.pattern = ctx.createPattern(this.scaled, 'repeat');
     }
-    const left = Math.round(e - (gone % GROUND_SIDE) * scale) % side;
-    const top = Math.round(f) % side;
+    const at = (from: number, driven: number): number => (Math.round(from - (driven % GROUND_SIDE) * scale) % side) - side;
+    const left = at(e, x);
+    const top = at(f, y);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, left, top);
     ctx.fillStyle = this.pattern ?? '#756a5c';
@@ -192,7 +193,33 @@ export function drawField(ctx: Ctx, x: number, y: number, seed: number, look: Lo
   }
 }
 
-/** One tile of tall rock or of a vein: broken, angular, matte. It fills its tile, since the whole tile blocks. `left` = the share not dug yet. */
+/** One tile of a vein, flush with the ground: a dark flat patch with the ore in bright streaks, the fewer the less is `left`. */
+export function drawVein(ctx: Ctx, x: number, y: number, seed: number, look: Look, left: number): void {
+  const rand = scatter(seed);
+  const rim: number[] = [];
+  for (const [cx, cy] of [[0, 0], [0.5, -0.04], [1, 0], [1.04, 0.5], [1, 1], [0.5, 1.04], [0, 1], [-0.04, 0.5]] as const) rim.push(x + cx + (rand() - 0.5) * 0.18, y + cy + (rand() - 0.5) * 0.18);
+  ctx.fillStyle = look.dark;
+  polygon(ctx, rim);
+  ctx.fill();
+  ctx.lineCap = 'round';
+  const streaks = Math.max(1, Math.ceil(4 * left));
+  for (let i = 0; i < streaks; i++) {
+    const sx = x + 0.12 + rand() * 0.3;
+    const sy = y + 0.17 + 0.22 * i + (rand() - 0.5) * 0.08;
+    const [mx, my, ex, ey] = [sx + 0.22, sy + (rand() - 0.5) * 0.16, sx + 0.46, sy + (rand() - 0.5) * 0.2];
+    for (const [color, wide] of [[look.face, 0.17], [look.accent, 0.08]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = wide;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+    }
+  }
+}
+
+/** One tile of tall rock: broken, angular, matte. It fills its tile, since the whole tile blocks. `left` = the share not dug yet. */
 export function drawRock(ctx: Ctx, x: number, y: number, seed: number, look: Look, left = 1): void {
   if (left < 1) {
     // What has been dug at lies lower and in its own rubble.
@@ -221,20 +248,6 @@ export function drawRock(ctx: Ctx, x: number, y: number, seed: number, look: Loo
   ctx.lineWidth = 0.025;
   polygon(ctx, rim);
   ctx.stroke();
-  if (look.shape !== 'vein') return;
-  // The ore shows in thick bright streaks.
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 3; i++) {
-    const sx = x + 0.16 + rand() * 0.3;
-    const sy = y + 0.2 + 0.28 * i + rand() * 0.1;
-    ctx.strokeStyle = look.accent;
-    ctx.lineWidth = 0.1;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(sx + 0.2, sy + (rand() - 0.5) * 0.2);
-    ctx.lineTo(sx + 0.42, sy + (rand() - 0.5) * 0.24);
-    ctx.stroke();
-  }
 }
 
 /**
@@ -730,17 +743,18 @@ export function drawGoods(ctx: Ctx, x: number, y: number, item: string, amount: 
 }
 
 /**
- * The running gear, below the deck: two tracks along its long sides, and an anchor at each corner. `anchor` 1 = the
- * anchors are in the ground, 0 = folded away; `gone` = tiles driven, which turns the tracks.
+ * The running gear, below the deck: two tracks along its sides, `upright` when it drives up or down, and an anchor at
+ * each corner. `anchor` 1 = the anchors are in the ground, 0 = folded away; `gone` = tiles driven, which turns the tracks.
  */
-export function drawGear(ctx: Ctx, x: number, y: number, size: number, anchor: number, gone: number): void {
-  for (const ty of [y - 0.42, y + size - 0.1]) {
+export function drawGear(ctx: Ctx, x: number, y: number, size: number, anchor: number, gone: number, upright: boolean): void {
+  for (const side of [-0.42, size - 0.1]) {
+    const bar = (along: number, across: number, long: number, wide: number): [number, number, number, number] => (upright ? [x + side + across, y + along, wide, long] : [x + along, y + side + across, long, wide]);
     ctx.fillStyle = '#23272c';
-    round(ctx, x + 0.3, ty, size - 0.6, 0.52, 0.2);
+    round(ctx, ...bar(0.3, 0, size - 0.6, 0.52), 0.2);
     ctx.fill();
     ctx.fillStyle = '#4a525a';
     const step = 0.5;
-    for (let k = step - ((gone % step) + step) % step; k < size - 0.7; k += step) ctx.fillRect(x + 0.32 + k, ty + 0.05, 0.2, 0.42);
+    for (let k = step - ((gone % step) + step) % step; k < size - 0.7; k += step) ctx.fillRect(...bar(0.32 + k, 0.05, 0.2, 0.42));
   }
   for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
     const cx = sx < 0 ? x : x + size;

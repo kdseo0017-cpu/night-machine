@@ -7,7 +7,7 @@ import { careLacks, recovery } from './care';
 import { deviceStatus, fuelNobody } from './devices';
 import { room } from './goods';
 import { jobWaits } from './jobs';
-import { bench, CORNERS, eventsOf, fell, free, give, have, objectOf, putBuilding, setAll, setHour, supplies, type Bench } from './testHelpers';
+import { bench, CORNERS, eventsOf, fell, free, give, have, objectOf, putBuilding, setAll, setHour, supplies, type Bench, rolling } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;
@@ -190,7 +190,7 @@ describe('work', () => {
 
   it('nobody can refuel when all wear combat gear and the store runs low', () => {
     const t = bench(1, LIGHT);
-    t.b.travel.phase = 'moving';
+    rolling(t);
     expect(fuelNobody(board(t))).toBe(false);
     const heart = objectOf(t, 'heart');
     const gone = heart.holds.shale ?? 0;

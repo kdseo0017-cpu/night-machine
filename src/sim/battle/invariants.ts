@@ -9,7 +9,7 @@ import type { GameEvent, TurretPower } from '../types';
 import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, onDeck } from './derive';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
-import { groundKey, standingAt } from './terrain';
+import { crush, groundKey, standingAt, tileOfGround } from './terrain';
 import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
 
 export function checkBattle(world: World, config: GameConfig): string[] {
@@ -36,7 +36,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
       if (def.blocksMove) closed.add(t);
     }
   }
-  const rock = (t: TileIndex): boolean => cfg.terrain[standingAt(cfg, world.meta.seed, b, t, width, map.height)]?.blocksMove === true;
+  const rock = (t: TileIndex): boolean => cfg.terrain[standingAt(cfg, world.meta.seed, b, t, width)]?.blocksMove === true;
 
   // Monsters: one standing per tile, always on ground.
   const standing = new Map<TileIndex, number>();
@@ -142,7 +142,16 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (!Number.isInteger(n) || n < 0 || n >= mostThere) out.push(`${n} pieces are left in the ground at ${key}`);
     if (n === 0 && b.land.marked[key]) out.push(`the ground at ${key} is marked and there is nothing left`);
   }
+  if (b.travel.phase === 'anchored') {
+    for (const key of Object.keys(b.land.heaps)) {
+      const tile = tileOfGround(b, key, width, map.height);
+      if (tile >= 0 && !onDeck(b, width, tile)) out.push(`the goods on the ground at ${key} are not there for the otters`);
+    }
+  }
   if (b.travel.phase === 'moving' && Object.keys(b.land.marked).length > 0) out.push('something is marked for digging while the machine drives');
+  for (const key of Object.keys(b.land.marked)) if (onDeck(b, width, tileOfGround(b, key, width, map.height))) out.push(`the ground at ${key} is marked under the machine`);
+  // No rock stands where the machine is or within its clearance: it has crushed them all.
+  for (const tile of crush(cfg, world.meta.seed, { ...b, land: { ...b.land, left: { ...b.land.left } } }, width)) out.push(`a rock stands at ${tile}, too near to the machine`);
 
   // The rig hangs on the hull with nothing but the ground before it.
   for (const o of b.objects) {
@@ -157,11 +166,11 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     const there = o.cost > 0 ? [tileOf(o), o.toY * width + o.toX] : [tileOf(o)];
     if (b.travel.phase !== 'anchored' && there.some((t) => !onDeck(b, width, t))) out.push(`otter ${o.id} is outside while the machine is ${b.travel.phase}`);
     if (!onDeck(b, width, tileOf(o)) && rock(tileOf(o))) out.push(`otter ${o.id} is inside a rock`);
-    if (!onDeck(b, width, tileOf(o)) && (o.asleep || ((o.device >= 0 || o.plot >= 0) && !onDeck(b, width, o.post)))) out.push(`otter ${o.id} is outside and sleeps or works a machine`);
+    if (!onDeck(b, width, tileOf(o)) && (o.asleep || ((o.device >= 0 || o.plot >= 0) && !o.haul && !onDeck(b, width, o.post)))) out.push(`otter ${o.id} is outside and sleeps or works a machine`);
     if (o.dig) {
       if (b.leverDown || o.outfit !== 'work' || o.down) out.push(`otter ${o.id} digs in combat gear`);
       if (b.otters.some((x) => x !== o && x.dig?.tile === o.dig?.tile)) out.push(`two otters dig at ${o.dig.tile}`);
-      if (o.carry && cfg.terrain[standingAt(cfg, world.meta.seed, b, o.dig.tile, width, map.height)]?.item !== o.carry.item && b.land.marked[String(groundKey(b, o.dig.tile, width, map.height))]) out.push(`otter ${o.id} digs for something else than it carries`);
+      if (o.carry && cfg.terrain[standingAt(cfg, world.meta.seed, b, o.dig.tile, width)]?.item !== o.carry.item && b.land.marked[groundKey(b, o.dig.tile, width)]) out.push(`otter ${o.id} digs for something else than it carries`);
     }
     if (!(o.hp >= 0 && o.hp <= cfg.otter.hp) || (o.hp === 0 && !o.down)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
     if ([hunger, rest, mood].some((n) => !(n >= 0 && n <= 100)) || [malnutrition, exhaustion].some((n) => !(n >= 0 && n <= 1))) out.push(`otter ${o.id} has a gauge past its end: ${[hunger, rest, mood, malnutrition, exhaustion].join()}`);
@@ -371,6 +380,10 @@ function checkTravel(world: World, config: GameConfig): string[] {
   const { phase, left, gone } = b.travel;
   if ((phase === 'anchored' || phase === 'moving') !== (left === 0) || left < 0) out.push(`the machine is ${phase} with ${left} ticks left`);
   if (!Number.isInteger(gone) || gone < 0) out.push(`${gone} travelled`);
+  const { step, way } = b.travel;
+  if (phase === 'anchored' && (step.done !== 0 || (way && !b.travel.leaving))) out.push('the machine stands on its anchors and is still on its way');
+  if (Math.abs(step.dx) > 1 || Math.abs(step.dy) > 1 || (step.dx === 0 && step.dy === 0) || !(step.done >= 0)) out.push(`a step of ${step.dx}, ${step.dy} with ${step.done} done`);
+  if (!way && (phase === 'moving' || phase === 'folding' || b.travel.leaving)) out.push(`the machine is ${phase} and has nowhere to go`);
   if (b.leverDown && (phase === 'moving' || phase === 'folding')) out.push('the lever is down and the machine drives');
   if (b.travel.leaving && phase !== 'anchored') out.push(`everybody is called in while the machine is ${phase}`);
   const perPiece = Math.round((cfg.time.hourSeconds * config.tickRate) / (cfg.fuel.perHour + cfg.fuel.perModule * Math.max(0, b.joined.length - cfg.start.modules.length)));
@@ -705,7 +718,7 @@ export class StuckWatch {
       const base = map.base[String(t)];
       if (base && !base.wrecked && !base.door?.open) return true;
       if (b.objects.some((o) => objectDef(cfg, o).blocksMove && footprint(objectDef(cfg, o), o.tile, o.turned, width).includes(t))) return true;
-      return b.otters.some((o) => !o.down && o.y * width + o.x === t) || (!onDeck(b, width, t) && standingAt(cfg, meta.seed, b, t, width, map.height) !== '');
+      return b.otters.some((o) => !o.down && o.y * width + o.x === t) || (!onDeck(b, width, t) && cfg.terrain[standingAt(cfg, meta.seed, b, t, width)]?.blocksMove === true);
     };
     const stepped = new Set(b.places.map((p) => p.tile));
     /** Ground outside the hull that a monster can stand on, or the open part of the deck. */
@@ -797,7 +810,7 @@ export class StuckWatch {
       const x = t % width;
       const y = Math.floor(t / width);
       const far = Math.min(...[b.deck, ...b.joined].map((m) => Math.max(m.x - x, x - m.x - b.deck.size, m.y - y, y - m.y - b.deck.size)));
-      return b.raid === null && far <= reach && standingAt(this.config.battle, world.meta.seed, b, t, width, map.height) === '';
+      return b.raid === null && far <= reach && this.config.battle.terrain[standingAt(this.config.battle, world.meta.seed, b, t, width)]?.blocksMove !== true;
     };
     const helpers = b.otters.filter((o) => !o.down && o.outfit === 'work' && !o.armed && o.marks.care !== 'never');
     const food = Object.keys(b.stock).filter((key) => Object.keys(b.stock[key] ?? {}).some((item) => day.items[item])).map(Number);

@@ -1,13 +1,14 @@
 /** Marks drawn over the lit picture: previews, plans, the field of fire, otter signs and the alarm's arrow. */
 import type { Board } from '../sim/battle/battle';
-import { footprint, objectDef, roomAt } from '../sim/battle/derive';
+import { footprint, modulesOf, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { coverage, jobTiles } from '../sim/battle/placement';
 import { patchOf } from '../sim/battle/outside';
-import { hangsAt } from '../sim/battle/rig';
+import { hangsAt, onField, outward } from '../sim/battle/rig';
+import { goalOf } from '../sim/battle/travel';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import type { Job } from '../sim/battle/types';
-import { disc, drawCrop, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
+import { disc, drawCrop, drawDerrick, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
 import type { Controls } from './controls';
 import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
 import { bedUnder, needMark, type NeedMark } from './panels';
@@ -95,6 +96,8 @@ export class Overlay {
       ctx.globalAlpha = 1;
     }
 
+    this.courseSigns(ctx, stage, session, board, controls, px);
+
     // What a press on a rock or a vein would mark, or the area that is being drawn over them.
     if (controls.tool.kind === 'dig' && !session.playback) {
       const { marking } = controls;
@@ -113,6 +116,66 @@ export class Overlay {
     this.otterSigns(ctx, session, board, controls, px);
     this.arrowBelowText = false;
     if (b.raid) this.arrow(ctx, stage, session, board, beat, textBottom);
+  }
+
+  /** The outline of the machine where it is going, and where a click would send it. */
+  private courseSigns(ctx: Ctx, stage: Stage, session: Session, board: Board, controls: Controls, px: number): void {
+    const { travel } = board.b;
+    // Both belong to the ground, which is under way between two tiles.
+    const ahead = { x: travel.x - session.ground.x, y: travel.y - session.ground.y };
+    const goal = goalOf(travel);
+    if (goal) {
+      const [dx, dy] = [goal.x - travel.x + ahead.x, goal.y - travel.y + ahead.y];
+      const { x, y, w, h } = board.d.box;
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = PLAN;
+      ctx.lineWidth = 2 * px;
+      ctx.setLineDash([8 * px, 6 * px]);
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, y + h / 2);
+      ctx.lineTo(x + w / 2 + dx, y + h / 2 + dy);
+      ctx.stroke();
+      this.outline(ctx, stage, board, dx, dy, PLAN, onField(board, goal.x - travel.x, goal.y - travel.y), px);
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    const to = session.playback ? null : controls.course(session);
+    if (to && (to.dx !== 0 || to.dy !== 0)) this.outline(ctx, stage, board, to.dx + ahead.x, to.dy + ahead.y, to.problem ? BAD : GOOD, onField(board, to.dx, to.dy), px);
+  }
+
+  /** The whole machine with its rig as it would stand so many tiles away. Over a field of shale the rig lights up. */
+  private outline(ctx: Ctx, stage: Stage, board: Board, dx: number, dy: number, color: string, field: boolean, px: number): void {
+    const { b, d, cfg } = board;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5 * px;
+    for (const m of modulesOf(b)) {
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = color;
+      ctx.fillRect(m.x + dx, m.y + dy, b.deck.size, b.deck.size);
+      ctx.globalAlpha = 0.9;
+      ctx.strokeRect(m.x + dx, m.y + dy, b.deck.size, b.deck.size);
+    }
+    for (const o of b.objects) {
+      const side = objectDef(cfg, o).onHull && outward(board, o.tile);
+      if (!side) continue;
+      const at = hangsAt(board, o);
+      const x = (at % d.width) + dx;
+      const y = Math.floor(at / d.width) + dy;
+      if (field) {
+        const beat = 0.5 + 0.5 * Math.sin((performance.now() - this.start) / 160);
+        ctx.globalAlpha = 0.45 + 0.3 * beat;
+        ctx.fillStyle = '#ffb03a';
+        disc(ctx, x + 0.5, y + 0.5, 1.5);
+        ctx.fill();
+      }
+      ctx.globalAlpha = field ? 1 : 0.6;
+      drawDerrick(ctx, x, y, side, 1, 0, lookOf(o.def));
+      ctx.strokeStyle = field ? '#ffe08a' : color;
+      ctx.lineWidth = 2.5 * px;
+      ctx.strokeRect(x, y, 1, 1);
+      ctx.strokeStyle = color;
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** A frame around the thing whose panel is open. */

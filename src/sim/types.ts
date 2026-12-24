@@ -72,7 +72,12 @@ export type GameCommand =
    * Depart (fold the anchor, then drive) or anchor. Changing one's mind half way takes back only the time already
    * spent. With somebody outside the anchors wait for the last one to be aboard. Rejects: unchanged, leverDown, noFuel.
    */
+  /** Off in the direction it last had, or to a stop. */
   | { type: 'travel.set'; moving: boolean }
+  /** To a place, in tiles east and south of where the run began, and to a stop there. */
+  | { type: 'travel.go'; x: number; y: number }
+  /** Off in this direction without an end. */
+  | { type: 'travel.steer'; dx: number; dy: number }
   /** Send an otter in combat gear, or about to put it on, to a deck tile; it holds that tile. Rejects: noOtter, otterDown, notArmed, notFloor, unreachable. */
   | { type: 'otter.move'; otter: number; tile: TileIndex }
   /** Combat gear for one otter whatever the lever; it does no other work. Rejects: noOtter, otterDown, unchanged. */
@@ -228,6 +233,8 @@ export type GameEventBody =
   | { type: 'travel.leaving'; on: boolean }
   /** A rock or vein has been dug out. */
   | { type: 'land.dug'; tile: TileIndex; item: string }
+  /** The machine drove over a rock. */
+  | { type: 'land.crushed'; tile: TileIndex }
   /** The store ran dry while the machine was moving. */
   | { type: 'fuel.empty' }
   /** Hour of the clock at which otters wake; the screen saves here. */

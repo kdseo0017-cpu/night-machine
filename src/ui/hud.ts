@@ -67,7 +67,12 @@ function show(e: HTMLElement, on: boolean): void {
   if (e.hidden === on) e.hidden = !on;
 }
 
-const TOOLS = ['dig', 'demolish', 'repair', 'rebuild', 'undo'] as const;
+/** Is it dark, or about to be, so that a mere direction is enough to drive off? */
+export function fleesNow({ sky, sim, hourTicks }: Session): boolean {
+  return sky.dark || sky.toDark <= sim.config.battle.era.warningHours * hourTicks;
+}
+
+const TOOLS = ['drive', 'dig', 'demolish', 'repair', 'rebuild', 'undo'] as const;
 
 /** The windows over the base: the table of work and the log. */
 export type WindowId = '' | 'table' | 'log';
@@ -304,6 +309,7 @@ export class Hud {
     const split = document.createElement('div');
     split.className = 'split';
     tabs.append(split);
+    add(tabs, 'drive', t('tool.drive'), sign('✥'), () => this.controls.take({ kind: 'drive' }));
     add(tabs, 'dig', t('tool.dig'), sign('⛏'), () => this.controls.take({ kind: 'dig' }));
     add(tabs, 'demolish', t('tool.demolish'), sign('✕'), () => this.controls.take({ kind: 'demolish' }));
     add(tabs, 'repair', t('tool.repair'), sign('✚'), () => this.controls.take({ kind: 'repair' }));
@@ -387,7 +393,13 @@ export class Hud {
     const plan = fuelPlan(board, sky);
     const leaving = called || phase === 'moving' || phase === 'folding';
     show(drive, !watching && !over);
-    put(byId('driveName'), t(leaving ? 'drive.anchor' : 'drive.go'));
+    // In the dark every second counts: one press, and it is off. Else the player points at a place.
+    const flees = fleesNow(session);
+    put(byId('driveName'), t(leaving ? 'drive.anchor' : flees ? 'drive.go' : 'tool.drive'));
+    flag(drive, 'on', !leaving && !flees && this.controls.tool.kind === 'drive');
+    show(byId('course'), !watching && !over && flees && !(b.raid && b.leverDown));
+    const { way } = b.travel;
+    for (const e of byId('course').querySelectorAll<HTMLElement>('[data-course]')) flag(e, 'on', way !== null && way.on && e.dataset.course === [Math.sign(way.dx), Math.sign(way.dy)].join());
     const wait = Math.ceil(left / board.config.tickRate);
     put(byId('driveHint'), t(called ? 'drive.leaving' : `drive.${phase}`, { n: wait, fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds }));
     flag(drive, 'urgent', !leaving && !(b.raid && b.leverDown) && (plan.advice === 'leave' || sky.dark));
@@ -616,6 +628,8 @@ export class Hud {
     switch (id) {
       case 'repair':
         return t('about.repair', { times });
+      case 'drive':
+        return t('about.drive');
       case 'dig':
         return t('about.dig');
       // Its name says it.
@@ -749,6 +763,9 @@ export class Hud {
 
   private previewHtml(session: Session, board: Board): string | null {
     const { tool, hover } = this.controls;
+    // The outline says it all, and nothing may lie over its rig; only a refusal needs words.
+    const course = this.controls.course(session);
+    if (course) return course.problem && course.problem !== 'unchanged' ? `<span class="bad">${escape(t(`reason.${course.problem}`))}</span>` : '';
     if (tool.kind === 'demolish') {
       const target = hover < 0 || this.controls.planAt(board, hover) ? 'empty' : demolishTarget(board, hover);
       if (target === 'empty') return null;

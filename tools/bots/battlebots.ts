@@ -9,7 +9,8 @@
  * - sensible: it closes the cut, then beds, a gear rack, two turrets with steps, a stove, mushrooms, racks, a smelter and
  *   a fuel tank; after that turrets, racks, tanks and a mortar, but no more turrets than the generator can make use of. It has
  *   the nearest veins dug, or rocks when stone runs short, and nothing while there is enough of both. When a place is
- *   empty, or its rig alone would not bring up the shale for the dark in time, it drives on to the next shale field. As
+ *   empty, or its rig alone would not bring up the shale for the dark in time, it drives to the nearest shale field it has
+ *   not been on, whichever way that is; in the dark it takes another direction every time. As
  *   soon as it has the steel it buys another module, and puts a door through the old hull.
  * - wraps: the same, but it puts walls around both modules instead of closing the cut.
  * - shutOut: it closes the cut with plain walls, no door, and has its racks on the bare deck behind them.
@@ -19,6 +20,9 @@
  * - overwork: the same, with every otter on overwork all the time.
  * - oneModule: the same, but it never buys a module; everything else on its list follows at once.
  * - stays: the same, but it never drives in the light (for reference).
+ * - runs: the same, but at the alarm it drives away from the monsters, and pulls the lever only when they strike.
+ * - zigzags, circles: the same, but it turns all the time, and drives on for a while after the first strike.
+ * - hops, hopsSeldom: it runs, and then goes to and fro, a few tiles each time, between stretches with the lever down.
  * - turrets: a smelter, and every other piece of steel goes into turrets.
  * - digger: has everything dug that it can, and builds nothing.
  * - idle: gives no order but the lever, repairs and the departure (for reference).
@@ -27,12 +31,13 @@ import type { World } from '../../src/core';
 import type { DeckObjectDef, GameConfig } from '../../src/config';
 import { footprint } from '../../src/sim/battle/derive';
 import type { BattleState } from '../../src/sim/battle/types';
-import { eachFieldTile, eachStanding, tileOfGround, travelled } from '../../src/sim/battle/terrain';
+import { eachFieldTile, eachStanding, fieldsOnMap, tileOfGround } from '../../src/sim/battle/terrain';
+import { lengthOf } from '../../src/sim/battle/travel';
 import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import { total } from '../../src/sim/battle/goods';
 import type { GameCommand } from '../../src/sim/types';
 
-export type BotName = 'sensible' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'turrets' | 'digger' | 'idle';
+export type BotName = 'sensible' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'digger' | 'idle';
 
 type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module';
 
@@ -48,6 +53,12 @@ interface Plan {
   overwork?: boolean;
   /** Drives on in the light, to fresh ground and shale fields. */
   roams: boolean;
+  /**
+   * How it uses the engine in a raid: it drives off at the alarm, straight on (0), turning round and round (1) or to and
+   * fro (2), for `rides` seconds after the first strike. `hops` = then it goes a few tiles each time the lever has been
+   * down for so many seconds.
+   */
+  fights?: { turn: 0 | 1 | 2; rides: number; hops: number };
   /** Walls around both modules of the start. */
   wraps?: boolean;
   /** Plain walls between them, no door; racks stand behind them. */
@@ -65,6 +76,11 @@ const PLANS: Record<BotName, Plan | null> = {
   overwork: { buys: SENSIBLE, shale: 500, roams: true, overwork: true },
   oneModule: { buys: SENSIBLE.filter((x) => x !== 'module'), shale: 500, roams: true },
   stays: { buys: SENSIBLE, shale: 500, roams: false },
+  runs: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 0, rides: 0, hops: 0 } },
+  zigzags: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 2, rides: 20, hops: 0 } },
+  circles: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 1, rides: 20, hops: 0 } },
+  hops: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 0, rides: 0, hops: 15 } },
+  hopsSeldom: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 0, rides: 0, hops: 45 } },
   noShale: { buys: SENSIBLE, shale: 0, roams: true },
   turrets: { buys: ['turret'], more: true, shale: 500, roams: true },
   digger: { buys: [], shale: 500, roams: true },
@@ -158,6 +174,20 @@ const SIDES = [
 
 /** Seconds a person takes to react to the alarm and to the end of a raid. */
 const REACT = 2;
+/** How many tiles a hopping bot goes, and seconds after which a turning one turns. */
+const HOP = 4;
+const TURN = 4;
+/** All directions in turn. */
+const ROUND = [
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+] as const;
 /** Seconds before the dark at which it leaves: folding takes five of them. */
 const LEAVE = 20;
 /** Stone to have aboard for repairs and a door, over what plans still take; it has rocks dug until there is this much again as well. */
@@ -172,11 +202,19 @@ const TANK_SPARE = 25;
 const MARKED = 4;
 /** Hours before the dark from which on it does not drive to another place any more; */
 const LATE = 8;
-/** shale it must have to drive on in the light, for the way to the next field and back; and the farthest it goes, in tiles. */
+/** and shale it must have to drive in the light, for the way to the next field and back. */
 const ROAM_FUEL = 60;
-const FAR_ENOUGH = 250;
-/** A field nearer than this is the one it comes from, or has no fresh ground beside it. */
-const FRESH = 45;
+/** The directions it takes in the dark, one after the other. */
+const COURSES = [
+  [1, 0],
+  [0, 1],
+  [-1, 1],
+  [0, -1],
+  [-1, 0],
+  [1, 1],
+  [1, -1],
+  [-1, -1],
+] as const;
 
 export function battleBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
   const plan = PLANS[name];
@@ -184,12 +222,16 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
   let bought = 0;
   let since = 0;
   let phase = '';
-  let from = 0;
   let tried = 0;
   let stony = false;
   const opening = plan && plan.buys.length > 0 && battle.start.gaps.length > 0 ? openingOf(config, plan) : [];
   let opened = 0;
   let orders = 0;
+  let side = HOP;
+  let hopped = false;
+  let turned = 0;
+  let course = 0;
+  const been = new Set<string>();
   return (world) => {
     const b = world.state.battle;
     if (!b) return [];
@@ -199,16 +241,41 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
       since = world.clock.tick;
     }
     const waited = (world.clock.tick - since) / config.tickRate;
+    if (b.raid && plan?.fights && total(b, battle.fuel.item) > ROAM_FUEL) {
+      const { turn, rides, hops } = plan.fights;
+      const { phase: way, leaving } = b.travel;
+      const off = way === 'moving' || way === 'folding' || leaving;
+      if (waited < REACT) return [];
+      const contact = b.records[b.records.length - 1]?.contactTick ?? -1;
+      if (b.leverDown) return hops > 0 && waited >= hops ? [{ type: 'lever.set', down: false }] : [];
+      if (contact < 0 || world.clock.tick - contact < rides * config.tickRate) {
+        if (off && (turn === 0 || (world.clock.tick - turned) / config.tickRate < TURN)) return [];
+        // Away from where they come from, and then to and fro or round and round.
+        const away = ROUND.map(([x, y], k) => ({ k, far: (x * (b.raid?.dirX ?? 0) + y * (b.raid?.dirY ?? 0)) / Math.hypot(x, y) })).sort((x, y) => x.far - y.far || x.k - y.k)[0]?.k ?? 0;
+        course = off ? (turn === 1 ? course + 1 : away + (course === away + 1 ? ROUND.length - 1 : 1)) : away;
+        turned = world.clock.tick;
+        const [dx, dy] = ROUND[course % ROUND.length] as readonly [number, number];
+        return [{ type: 'travel.steer', dx, dy }];
+      }
+      if (hops === 0) return [{ type: 'lever.set', down: true }];
+      // A few tiles to the other side, and then the lever again.
+      if (off) return b.travel.way?.on ? [{ type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) }] : [];
+      hopped = !hopped && way === 'anchored';
+      return [hopped ? { type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) } : { type: 'lever.set', down: true }];
+    }
     if (b.raid) return !b.leverDown && waited >= REACT ? [{ type: 'lever.set', down: true }] : [];
     if (b.leverDown) return waited >= REACT ? [{ type: 'lever.set', down: false }] : [];
     const sky = skyAt(config, calendarTick(b, world.clock));
     const { phase: drive } = b.travel;
-    if (drive === 'anchored' && (sky.dark || sky.toDark <= LEAVE * config.tickRate) && total(b, battle.fuel.item) > 0) return [{ type: 'travel.set', moving: true }];
-    if (drive !== 'moving' || sky.dark) from = travelled(b);
+    if (drive === 'anchored' && (sky.dark || sky.toDark <= LEAVE * config.tickRate) && total(b, battle.fuel.item) > 0) {
+      const [dx, dy] = COURSES[(b.era.survived + world.meta.seed) % COURSES.length] as readonly [number, number];
+      return [{ type: 'travel.steer', dx, dy }];
+    }
     if (drive === 'moving' && !sky.dark && sky.toDark > LEAVE * config.tickRate) {
-      // On to the next field, unless the fuel runs low or it gets late.
-      const there = !plan?.roams || travelled(b) - from >= FAR_ENOUGH || total(b, battle.fuel.item) < ROAM_FUEL / 2 || sky.toDark < (LATE / 2) * hourTicks(config);
-      return there || (travelled(b) - from >= FRESH && world.clock.tick % 10 === 0 && overField(world, config)) ? [{ type: 'travel.set', moving: false }] : [];
+      if (b.travel.way && !b.travel.way.on) return [];
+      // It is light again: to a field, unless the fuel runs low.
+      const go = plan?.roams && total(b, battle.fuel.item) >= ROAM_FUEL / 2 ? toField(world, config, been) : null;
+      return [go ?? { type: 'travel.set', moving: false }];
     }
     if (plan?.noMeals) {
       const item = Object.keys(battle.day.targets).find((x) => battle.day.items[x] && b.targets[x]?.amount !== 0);
@@ -260,7 +327,8 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
       const pace = battle.objects[rig?.def ?? '']?.device?.perHour ?? 0;
       const dry = lacking > 0 && plan.shale > 0 && lacking > 0.8 * pace * hoursLeft && !overField(world, config);
       const may = plan.roams && !sky.dark && hoursLeft > LATE && total(b, battle.fuel.item) >= ROAM_FUEL && !b.jobs.some((j) => j.layer === 'deck');
-      if (may && (empty || dry)) return [{ type: 'travel.set', moving: true }];
+      const go = may && (empty || dry) ? toField(world, config, been) : null;
+      if (go) return [go];
     }
 
     // The base comes first.
@@ -321,12 +389,28 @@ function overField(world: World, config: GameConfig): boolean {
   return found;
 }
 
+/** The order to drive to the nearest field it has not been on, with the middle of the first module over the field's, or null when there is none on the map. */
+function toField(world: World, config: GameConfig, been: Set<string>): GameCommand | null {
+  const { map, battle: b } = world.state;
+  if (!b) return null;
+  const { x, y } = b.travel;
+  const mine = (at: number): number => 2 * at + b.deck.size - 1;
+  const goals = fieldsOnMap(config.battle, world.meta.seed, b, map.width, map.height)
+    .map((f) => ({ x: Math.floor((f.midX - mine(b.deck.x)) / 2), y: Math.floor((f.midY - mine(b.deck.y)) / 2) }))
+    .filter((goal) => !been.has(`${goal.x},${goal.y}`))
+    .sort((p, q) => lengthOf(p.x - x, p.y - y) - lengthOf(q.x - x, q.y - y));
+  const goal = goals[0];
+  if (!goal) return null;
+  been.add(`${goal.x},${goal.y}`);
+  return { type: 'travel.go', ...goal };
+}
+
 /** The nearest rocks or veins that give the item, up to a handful; marks to take off; and whether nothing of it is left here. */
 function whatToMark(world: World, config: GameConfig, item: string): { mark: number[]; clear: number[]; empty: boolean } {
   const { map, battle: b } = world.state;
   const { terrain, land } = config.battle;
   if (!b) return { mark: [], clear: [], empty: false };
-  const marked = Object.keys(b.land.marked).map((key) => tileOfGround(b, Number(key), map.width, map.height));
+  const marked = Object.keys(b.land.marked).map((key) => tileOfGround(b, key, map.width, map.height));
   // Looked at again only when some of it is dug out.
   const near: { tile: number; far: number }[] = [];
   const gives = new Map<number, string>();
@@ -371,9 +455,11 @@ function closeModule(world: World, config: GameConfig): GameCommand | null {
     if (inside(x + 2 * dx, y + 2 * dy) && inside(x + 2 * dx + dy, y + 2 * dy + dx) && inside(x + 2 * dx - dy, y + 2 * dy - dx)) joint.push(y * width + x);
   }
   const far = (t: number): number => Math.abs(2 * joint.indexOf(t) - joint.length + 1);
-  // A wall that carries a turret stays one.
+  // A wall that carries a turret stays one, and a door before furniture is none.
+  const filled = new Set(b.objects.flatMap((o) => (config.battle.objects[o.def]?.blocksMove ? footprint(config.battle.objects[o.def]!, o.tile, o.turned, width) : [])));
+  const usable = (t: number): boolean => !filled.has(t - dy * width - dx) && !filled.has(t + dy * width + dx);
   const open = joint.some((t) => base[String(t)]?.door || planned(t));
-  const gate = joint.filter((t) => !mount[String(t)]).sort((p, q) => far(p) - far(q) || p - q)[0];
+  const gate = joint.filter((t) => !mount[String(t)]).sort((p, q) => Number(usable(q)) - Number(usable(p)) || far(p) - far(q) || p - q)[0];
   if (!open && gate !== undefined) return buy('door', gate);
   if (b.jobs.length > 15 || m.closed) return null;
   for (let i = 0; i < size * size; i++) {

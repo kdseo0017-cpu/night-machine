@@ -14,6 +14,7 @@ import { columnOf, columnOfErrand } from './work';
 import { canFollow } from './ways';
 import { cancelProblem, cropProblem, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
+import { steer } from './travel';
 import { fuelAtHand, full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
@@ -25,6 +26,8 @@ type BattleCommand = Extract<
   CommandType,
   | 'lever.set'
   | 'travel.set'
+  | 'travel.go'
+  | 'travel.steer'
   | 'otter.arm'
   | 'device.make'
   | 'rack.accept'
@@ -59,6 +62,9 @@ type BattleCommand = Extract<
 const OK: CommandResult = { ok: true };
 const no = (reason: string): CommandResult => ({ ok: false, reason });
 const BAD = no('badPayload');
+/** Tiles from where the run began, farther than anybody drives. */
+const FARTHEST = 1_000_000;
+const isPlace = (v: unknown): v is number => isInt(v) && Math.abs(v) <= FARTHEST;
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 
@@ -309,7 +315,9 @@ const MOST_MONSTERS = 500;
 export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'debug.raid': (ctx, cmd) => (!isInt(cmd.count) || cmd.count < 0 || cmd.count > MOST_MONSTERS ? BAD : inBattle(ctx, (g) => callRaid(g, cmd.count))),
   'debug.goods': (ctx, cmd) => (typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 1 ? BAD : inBattle(ctx, (g) => giveGoods(g, cmd.item, cmd.amount))),
-  'travel.set': (ctx, cmd) => (typeof cmd.moving !== 'boolean' ? BAD : inBattle(ctx, (g) => orderTravel(g, cmd.moving))),
+  'travel.set': (ctx, cmd) => (typeof cmd.moving !== 'boolean' ? BAD : inBattle(ctx, (g) => orderTravel(g, { moving: cmd.moving }))),
+  'travel.go': (ctx, cmd) => (!isPlace(cmd.x) || !isPlace(cmd.y) ? BAD : inBattle(ctx, (g) => orderTravel(g, { x: cmd.x, y: cmd.y }))),
+  'travel.steer': (ctx, cmd) => (!isPlace(cmd.dx) || !isPlace(cmd.dy) || (cmd.dx === 0 && cmd.dy === 0) ? BAD : inBattle(ctx, (g) => orderTravel(g, { dx: cmd.dx, dy: cmd.dy }))),
   'otter.arm': (ctx, cmd) => (!isInt(cmd.otter) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => armOtter(g, cmd.otter, cmd.on))),
   'device.make': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.item !== 'string' ? BAD : inBattle(ctx, (g) => chooseMake(g, cmd.object, cmd.item))),
   'rack.accept': (ctx, cmd) =>

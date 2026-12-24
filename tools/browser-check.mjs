@@ -196,6 +196,17 @@ const bothLanguages = async (when) => {
 const debug = (command) => page.evaluate((c) => globalThis.nightMachine.send(c), command);
 const hash = () => page.evaluate(() => globalThis.nightMachine.hash());
 const text = (selector) => page.textContent(selector);
+/** Off without an end: with the button where it does that, else (in the light) by command. */
+const go = async () => ((await page.isVisible('#course')) ? press('#drive') : debug({ type: 'travel.steer', dx: 1, dy: 0 }));
+/** The Drive tool: the pointer to a place so many tiles away, and what it shows there; a click with `click`. */
+const pointAt = async (dx, dy, click) => {
+  const { x, y, w, h } = await page.evaluate(() => globalThis.nightMachine.box());
+  const to = await page.evaluate(([tx, ty]) => globalThis.nightMachine.screenOf(tx + 0.5, ty + 0.5), [x + Math.floor(w / 2) + dx, y + Math.floor(h / 2) + dy]);
+  await page.mouse.move(to.x, to.y, { steps: 3 });
+  await wait(120);
+  if (click) await page.mouse.click(to.x, to.y);
+  await wait(120);
+};
 const paused = () => page.evaluate(() => document.getElementById('pause').classList.contains('on'));
 /** Sets a speed and lets the clock run: choosing a speed alone keeps a pause. */
 const speed = async (n) => {
@@ -360,7 +371,7 @@ await press('#options');
 await wordsWhole('options');
 await press('#language');
 await wait(200);
-expect((await text('#driveName')) === 'Depart', 'the language button switches to English');
+expect((await text('#driveName')) === 'Drive', 'the language button switches to English');
 await shot('02-english');
 await wordsWhole('first minute in English');
 expect((await page.isVisible('#menu')) && (await paused()), 'the game waits while the options are open');
@@ -983,7 +994,13 @@ await shot('56-digging');
 await wordsWhole('digging');
 expect((await page.locator('[data-chip^="rack."], [data-chip^="locked."]').count()) === 0, 'no alarm about otters that are only outside');
 // It waits for whoever is outside, and says so on its button.
-await press('#drive');
+await page.keyboard.press('m');
+await wait(250);
+expect(await page.locator('#drive.on').count() === 1, 'the key takes the tool for driving');
+await pointAt(-9, -8, false);
+await shot('57-where-to');
+await pointAt(-9, -8, true);
+expect(!(await page.locator('#drive.on').count()), 'one click, and the tool is put away');
 await wait(200);
 expect((await battle()).travel.leaving && (await text('#driveHint')).includes('기다리는'), `the machine waits for those outside (${await text('#driveHint')})`);
 await wordsWhole('waiting to leave');
@@ -992,16 +1009,16 @@ await press('#drive');
 await wait(150);
 expect(!(await battle()).travel.leaving && (await battle()).travel.phase === 'anchored', 'the same button calls it off');
 await press('#drive');
+await pointAt(-9, -8, true);
 await until('it leaves with everybody aboard', (x) => x.state.battle.travel.phase === 'moving' && outside(x.state.battle).length === 0, 40);
 await wait(600);
 await shot('58-driving-with-the-rig-up');
 expect((await marks()) === 0, 'nothing is marked any more');
-// On to the first shale field: the rig works there three times as fast.
-await speed(6);
-await wait(1000);
-await shot('59-ground-ahead');
-await press('#drive');
-await until('it stands again', (x) => x.state.battle.travel.phase === 'anchored', 30);
+{
+  const { state: { battle: b } } = await until('it stands again, by itself', (x) => x.state.battle.travel.phase === 'anchored', 30);
+  expect(b.travel.x === -9 && b.travel.y === -8, `it stands where it was sent (${b.travel.x}, ${b.travel.y})`);
+}
+await shot('59-arrived');
 // Racks that touch are opened as one.
 await press('#pause');
 await page.keyboard.press('c');
@@ -1171,7 +1188,7 @@ await playOn('repairs done', (x) => Object.values(x.state.map.base).every((b) =>
 // before the dark.
 await open('#startLast');
 await speed(1);
-await press('#drive');
+await go();
 await until('the machine moves', (x) => x.state.battle.travel.phase === 'moving', 12);
 await debug({ type: 'debug.raid', count: 40 });
 await until('the alarm on the move', (x) => x.state.battle.raid !== null, 3);
@@ -1250,6 +1267,10 @@ await speed(1);
 await wait(4000);
 expect((await text('#eraCredit')).includes('30초'), 'in the dark the line shows what is left for stops');
 await shot('11-dark-era');
+await press('[data-course="-1,1"]');
+await wait(1500);
+expect((await page.locator('[data-course="-1,1"].on').count()) === 1 && (await battle()).travel.step.dx === -1 && (await battle()).travel.step.dy === 1, 'an arrow turns it to another direction in the dark');
+await shot('11-dark-slanting');
 await clear('the dark era');
 await wordsWhole('the dark era');
 await speed(12);
@@ -1354,7 +1375,7 @@ expect((await world()).over === null && (await world()).clock.tick === savedTick
 // ---------------------------------------------------------------- out of fuel
 await press('#pause');
 await debug({ type: 'device.power', object: (await find('rig')).id, on: false });
-await press('#drive');
+await go();
 await until('the machine drives too early', (x) => x.state.battle.travel.phase === 'moving', 12);
 await wait(200);
 expect((await text('#banner')).includes('정박해서 셰일을 더 퍼 올리고'), `with far too little it says to anchor and pump (${await text('#banner')})`);
@@ -1376,7 +1397,7 @@ const driveOn = async (what, test, seconds) => {
     if (test(x) || x.over) return x;
     const b = x.state.battle;
     if (b.raid && !b.leverDown) await press('#lever');
-    else if (!b.raid && b.travel.phase === 'anchored' && (x.state.battle.objects.find((o) => o.def === 'heart').holds.shale ?? 0) > 0) await press('#drive');
+    else if (!b.raid && b.travel.phase === 'anchored' && (x.state.battle.objects.find((o) => o.def === 'heart').holds.shale ?? 0) > 0) await go();
     if (!(await fast())) await speed(12);
   }
   fail(`timed out: ${what}`);
@@ -1439,7 +1460,8 @@ await wordsWhole('lost without a save');
 await press('#result [data-act="same"]');
 await agree();
 expect((await world()).meta.seed === seed && (await battle()).records.length === 0, 'the same start begins again');
-await press('#drive');
+await go();
+await wait(150);
 expect((await battle()).travel.phase === 'folding', 'the buttons act on the new run');
 }
 await browser.close();
