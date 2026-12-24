@@ -133,12 +133,13 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
   // A toothed wheel: eight broad teeth and a hole.
   component: ({ face, light, dark }) =>
     pixels(`<g fill="${face}">${turned(TEETH)}<circle cx="9" cy="9" r="6"/></g><path d="M3.4 7a6 6 0 0 1 11.2 0l-1.6.6a4.3 4.3 0 0 0-8 0z" fill="${light}"/><path d="M3.4 11a6 6 0 0 0 11.2 0l-1.6-.6a4.3 4.3 0 0 1-8 0z" fill="${dark}"/><circle cx="9" cy="9" r="2.6" fill="#12161b"/>`),
-  // A fuel can from its broad side: a handle, a slanting spout, a cut-off shoulder.
+  // A fuel can from its broad side: a handle, a cross pressed into the sheet, a cut-off shoulder with the spout, which alone is amber.
   chemfuel: ({ face, light, dark }) =>
     flat(
       [dark, 'M2 5V1h7v4h2l4 4v8H2zM4 3v2h3V3z'],
-      [light, 'M2 1h7v4H7V3H4v2H2zM11 5l2-3 4 3-2 3zM2 5h9l1 1H2z'],
-      [face, 'M2 9h13v4H2z'],
+      [light, 'M2 1h7v4H7V3H4v2H2zM2 5h9l1 1H2z'],
+      ['#8793a0', 'M4 8.5L5.5 7 8.5 10l3-3L13 8.5 10 11.5l3 3L11.5 16l-3-3-3 3L4 14.5l3-3z'],
+      [face, 'M11 5l2-3 4 3-2 3z'],
     ),
   mushroom: ({ face, light, dark }) => pixels(`<path d="M7 9h4l1 7-1 1H7l-1-1z" fill="${light}"/><path d="M1 9c0-4.5 3.5-7.5 8-7.5S17 4.5 17 9l-1 1H2z" fill="${face}"/><path d="M1 9h16l-1 1H2z" fill="${dark}"/><path d="M5 5h2v2H5zM11 6h2v2h-2zM9 3h1v1H9z" fill="${light}"/>`),
   fineMeal: ({ face, light, dark }) => pixels(`<circle cx="9" cy="4" r="2" fill="${face}"/><path d="M3 12a6 6.5 0 0 1 12 0z" fill="${face}"/><path d="M5 10.5C5.3 9 6 8 7.5 7.5" stroke="${light}" fill="none"/><path d="M3 11h12v1H3z" fill="${dark}"/><path d="M1 13h16v2H1z" fill="${light}"/>`),

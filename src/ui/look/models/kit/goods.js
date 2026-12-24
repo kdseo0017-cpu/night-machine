@@ -11,7 +11,7 @@ const STEEL = paint('#a4c3e8', 0.28, 0.6), STEEL_D = paint('#7596c4', 0.32, 0.55
 const POT = paint('#c99a4e', 0.85), POT_D = paint('#a97a38', 0.88), CANE = paint('#cdbb66', 0.6), CANE_D = paint('#93903f', 0.65), BAND = paint('#6f9f35', 0.7);
 const BOWL = paint('#8a5a34', 0.7), PLATE = paint('#f2efe6', 0.35), TRAY = paint('#8e2f45', 0.45), GOLD = paint('#e2b13c', 0.35, 0.5);
 const STEW = paint('#a86a35', 0.5), GREEN = paint('#5fae3c', 0.6), CARROT = paint('#ee7d28', 0.5), MEAT = paint('#a44a34', 0.55), BERRY = paint('#c9324a', 0.4), RICE = paint('#f7efd2', 0.7);
-const TIN = paint('#c4ccd2', 0.25, 0.7), LABEL = paint('#7a8c69', 0.6), CAN = paint('#556372', 0.6, 0.15), CAN_L = paint('#c3cdd6', 0.55, 0.2), BANDED = paint('#e08f22', 0.6), POLY = paint('#9a6be0', 0.32), POLY_D = paint('#6a43b0', 0.36);
+const TIN = paint('#c4ccd2', 0.25, 0.7), LABEL = paint('#7a8c69', 0.6), CAN = paint('#556372', 0.6, 0.15), CAN_L = paint('#c3cdd6', 0.55, 0.2), SPOUT = paint('#e08f22', 0.6), POLY = paint('#9a6be0', 0.32), POLY_D = paint('#6a43b0', 0.36);
 const COG = paint('#97a4af', 0.6, 0.25), BUSH = paint('#b9753c', 0.55, 0.3), HOLE = paint('#12151a', 0.9);
 const CORAL = paint('#d2553a', 0.55), RIM = paint('#f3e3c4', 0.75), FOOT = paint('#f7f0de', 0.8);
 
@@ -62,14 +62,14 @@ export function cog(m, x, y, z, r, h, P = COG) {
 }
 /** The outline of a fuel can from its broad side, in shares of its height: a cut-off shoulder under the spout. */
 const CAN_AT = [[-0.37, 0.5], [0.37, 0.5], [0.37, 0.02], [0.13, -0.2], [-0.37, -0.2]];
-/** A fuel can on its broad side, `long` from its foot to its handle: the handle with its gap, the slanting spout, a band across. (0, 0, 0) = its middle, on what it lies on; its foot is at +z. */
+/** A fuel can on its broad side, `long` from its foot to its handle: the handle with its gap, the cross pressed into its sheet, the slanting spout, which alone is amber. (0, 0, 0) = its middle, on what it lies on; its foot is at +z. */
 export function can(m, long, P = CAN) {
   const deep = 0.36 * long, d = deep / 2;
   m.prism(CAN_AT.map(([x, z]) => [x * long, z * long]), 0, deep, P, { top: tone(P, 1.12), bevel: 0.022 });
-  m.box(0, d, 0.23 * long, 0.755 * long, deep * 1.02 + 0.004, 0.2 * long, BANDED, { bevel: 0.022 });
+  for (const s of [-1, 1]) m.at(0, deep, 0.17 * long, s * 0.8, () => m.box(0, 0, 0, 0.7 * long, 0.05 * long, 0.075 * long, tone(P, 1.5), { bevel: 0.006 }));
   for (const x of [-0.31, 0.05]) m.box(x * long, d, -0.29 * long, 0.12 * long, deep * 0.6, 0.22 * long, CAN_L, { bevel: 0.012 });
   m.box(-0.13 * long, d, -0.44 * long, 0.48 * long, deep * 0.6, 0.12 * long, CAN_L, { bevel: 0.014 });
-  m.at(0.27 * long, d, -0.11 * long, -0.74, () => m.box(0, 0, -0.13 * long, 0.19 * long, deep * 0.66, 0.34 * long, CAN_L, { bevel: 0.016 }));
+  m.at(0.27 * long, d, -0.11 * long, -0.74, () => m.box(0, 0, -0.14 * long, 0.21 * long, deep * 0.72, 0.36 * long, SPOUT, { bevel: 0.016 }));
 }
 
 const M = {
