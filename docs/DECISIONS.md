@@ -1942,7 +1942,7 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 
 - **Decided — the wall is redesigned after the outside assistant's plan, with six steps (director).** The first drafts of seven steps disappointed the director. This replaces the list of steps in "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research"; its prices up to reinforced concrete, the research and the refund stay.
   1. Granite: stays as it is.
-  2. Stone bound with iron bands: two thin black iron bands run unbroken along both edges of the wall, iron caps only at corners. This replaces the cramps; price, health and "no research" stay (*Claude's reading*).
+  2. Stone bound with iron bands: two thin black iron bands run unbroken along both edges of the wall, iron caps only at corners. This replaces the cramps; price, health and "no research" stay (*Claude's reading*). *(Refined later the same day. See "2026-12-24 (addendum 28) — the walls' surfaces approved, build 3 begins".)*
   3. Reinforced concrete: the lightest and calmest step.
   4. Rolled steel armour: cold blue-grey ship plate, its top bent slightly to both sides, one long glint of metal, no bright rivets. *(Changed later the same day: no line. See "2026-12-24 (addendum 26) — walls after the second drafts: clean concrete, plain steel, the restrained last step".)*
   5. Polymer composite armour: dead matt graphite black with one thin band of dark brass or olive along its middle.
@@ -1954,7 +1954,7 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 
 ## 2026-12-24 (addendum 26) — walls after the second drafts: clean concrete, plain steel, the restrained last step
 
-- **Decided — reinforced concrete is plain, straight, cleanly finished concrete, without the black iron at its edges (director).** This replaces the iron-edged look of "2026-12-24 (addendum 23) — the look of reinforced concrete, start steel, growth by walls and turrets later". Its bars show only while it is built and when it is damaged or breached.
+- **Decided — reinforced concrete is plain, straight, cleanly finished concrete, without the black iron at its edges (director).** This replaces the iron-edged look of "2026-12-24 (addendum 23) — the look of reinforced concrete, start steel, growth by walls and turrets later". Its bars show only while it is built and when it is damaged or breached. *(Refined later the same day. See "2026-12-24 (addendum 28) — the walls' surfaces approved, build 3 begins".)*
 - **Decided — rolled steel armour loses the bright line along its middle (director).** What is left is the cold blue-grey plate and its slightly bent top.
 - **Decided — the active wall takes the restrained one of two drafts (director):** dark iron with a copper conductor around its edge and small amber lamps at corners. The bolder draft with an outer rampart and great corners is not taken. *(Made plainer later the same day. See "2026-12-24 (addendum 27) — a wall tells its step by its surface".)*
 - *Ops, being corrected with the next drawing:* the iron of the active wall reads brown and should be black; the band of the composite armour reads like the centre line of a road; steps 1 and 2 are too close; steps 4 to 6 lose their outline at night; doors get a look per step.
@@ -1966,3 +1966,15 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
   - *Claude's reading:* this replaces the copper conductor around the whole edge and the massive corners of addenda 25 and 26; the same restraint holds for all six steps.
 - *Clarified:* clean concrete also means no iron shoes and no roughness (addendum 23); whether the active wall is charged is told by its small lamps, not by the position of its plates (addendum 24).
 - *Correction (ops):* the shale fields of build 2 do not run dry and plain ground still gives 2 an hour there; both changes belong to build 3.
+
+## 2026-12-24 (addendum 28) — the walls' surfaces approved, build 3 begins
+
+- **Decided — the looks of the six walls are right in their direction (director: "completely better"):** one straight body for all, told apart by surface and a slight difference in colour, doors in the material of their wall.
+- **Decided — still to be refined (director):**
+  - The side of the wall looks three-dimensional on every step, as it does on granite.
+  - Step 2 gets neater, squarer cut stone than step 1 (ops' proposal, approved).
+  - Reinforced concrete is not dead matt; some of the texture of concrete stays.
+  - *Ops:* the active wall keeps its slight olive tone (shown to the director, no objection).
+- **Decided — build 3 starts with its first stage (director).** Ops' order of the four stages, shown to the director before: 1 materials and research (workbench, refinery, research bench); 2 a growing base (generator tier 2, up to four modules, a second rig, shale fields that run dry); 3 defence (wall steps 2 and 3, shockwave launcher, stronger raids); 4 skills and food (skills, potatoes, luxury meals, hospital bed). Stages 2 and 3 wait for the director's word on build 2.
+  - *Claude's reading:* polymer is not made in build 3, because nothing uses it yet (ops' proposal, shown to the director, no objection).
+  - *Claude's choice:* a research project appears in the list only when its result is in the game.
