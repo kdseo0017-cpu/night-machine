@@ -1895,7 +1895,7 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 "Approved" means ops' proposal that the director accepted. All numbers here are *[for testing]*. "Build 2" marks what already goes into the next page of build 2; the rest belongs to build 3.
 
 - **Decided — the core of the game is outer walls that hold for a long time, and defences must feel precious (director).** In the last playthrough turrets and walls cost so little that they were not dear to the player. A wall upgrade and higher steel prices come together (director).
-- **Decided — the second wall step is reinforced concrete, stone and steel, not pure steel (director).** It was a main idea of the old game: material is added to the wall that stands, nothing is torn down.
+- **Decided — the second wall step is reinforced concrete, stone and steel, not pure steel (director).** It was a main idea of the old game: material is added to the wall that stands, nothing is torn down. *(How it is raised: decided. See "2026-12-24 (addendum 29) — how walls are raised, build 3 stage 1 reviewed".)*
   - One tile costs 40 steel and 20 stone on top of a stone wall, as much steel as a basic turret, and its health goes from 500 to 2000 *(ops' proposal, approved)*. If play shows that nobody builds it, 30 steel is tried next. *(Refined later the same day: 5 of the 40 go into a step of its own before it. See "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research".)*
   - The old wall holds until the work is done; damage it has stays; a turret on it stays in place; a row is ordered by dragging, but finishes tile by tile; no work during a raid; no research is needed, only material *(ops' proposal, approved)*. Doors get the same step. *(Changed later the same day: research opens it. See "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research".)*
 - **Decided — a breached wall of reinforced concrete keeps its bars (director).** It stays as a wreck, as every wall does, and is raised again for work, plenty of stone and a little steel: 8 steel and 20 stone. A wall that is damaged but not breached costs work only, as before *(Claude's reading: this goes on for both wall steps)*.
@@ -1978,3 +1978,16 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 - **Decided — build 3 starts with its first stage (director).** Ops' order of the four stages, shown to the director before: 1 materials and research (workbench, refinery, research bench); 2 a growing base (generator tier 2, up to four modules, a second rig, shale fields that run dry); 3 defence (wall steps 2 and 3, shockwave launcher, stronger raids); 4 skills and food (skills, potatoes, luxury meals, hospital bed). Stages 2 and 3 wait for the director's word on build 2.
   - *Claude's reading:* polymer is not made in build 3, because nothing uses it yet (ops' proposal, shown to the director, no objection).
   - *Claude's choice:* a research project appears in the list only when its result is in the game.
+
+## 2026-12-24 (addendum 29) — how walls are raised, build 3 stage 1 reviewed
+
+- **Decided — raising a wall works like building (ops' recommendation, director):** the player picks the better wall in the build menu and draws over standing walls, one tile or a whole side. *Rejected:* clicking each wall and pressing "raise".
+- **Decided — a cracked wall that is raised comes out whole (ops' recommendation, director).** Until the work is done the old wall stands and holds as it did. A raid stops the work, which goes on afterwards with its progress and materials kept, as all building does.
+- **Decided — a new module always comes with walls of step 1 (ops' recommendation, director),** so that every extension opens a weaker side: extend or strengthen. *Rejected:* walls of the best step the player has, at a higher price for the module.
+  - *Claude's reading:* doors follow the same three rules, since they have the steps and prices of walls.
+- **Decided — the first stage of build 3 is put into the new look and given to the director as one play file (director).** It replaces the replay of build 2, whose rules it contains (ops' note).
+- *Ops' note — independent review of stage 1:* passed with small fixes, no goods lost, no save or replay fault. Research before the first dark era costs turrets and delays the next module, and no gain in survival is to be seen in the bot runs. An earlier table that seemed to show a loss was not confirmed.
+- *Proposed (ops, not answered yet):*
+  - The first project is worthwhile before the first dark era, without being a must; to be judged after the director's play.
+  - Basic turrets go on being built directly on the wall from steel, although they were decided to be crafted at the workbench; the mortar needs components from it.
+  - The bonus of the research room comes in stage 2, with the room to build it.
