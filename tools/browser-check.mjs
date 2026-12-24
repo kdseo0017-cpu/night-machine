@@ -103,6 +103,16 @@ const clickTile = async (x, y, button = 'left') => {
   await page.mouse.click(p.x, p.y, { button });
   await settled();
 };
+/** The first of these tiles near which nobody stands: a click on an otter would be for that otter. Waits a little for one. */
+const nobodyOn = async (tiles) => {
+  for (let i = 0; i < 60; i++) {
+    const { otters, deck } = await battle();
+    const free = tiles.find(([x, y]) => !otters.some((o) => Math.abs(o.x - deck.x - x) + Math.abs(o.y - deck.y - y) <= 1));
+    if (free) return free;
+    await wait(200);
+  }
+  return tiles[0];
+};
 /** Clicks the middle of a button with the mouse, as a person would. */
 const press = async (selector) => {
   // A panel that is written anew at this very moment has no place for a blink.
@@ -519,9 +529,7 @@ await press('#info [data-send*="otter.arm"]');
 await wait(200);
 await wordsWhole('armed otter panel');
 // To a tile where nobody stands: a click on an otter would pick that one instead.
-const crowd = await battle();
-const free = [[5, 7], [4, 6], [6, 6], [6, 7]].find(([x, y]) => !crowd.otters.some((o) => Math.abs(o.x - crowd.deck.x - x) + Math.abs(o.y - crowd.deck.y - y) <= 1));
-await clickTile(...(free ?? [5, 7]));
+await clickTile(...(await nobodyOn([[5, 7], [4, 6], [6, 6], [6, 7]])));
 await until('the armed otter is on its way', (x) => x.state.battle.otters[0].order >= 0, 3);
 await shot('19-armed-otter');
 await press('#info [data-send*="otter.arm"]');
@@ -575,9 +583,7 @@ await wait(150);
 expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#info [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
 await shot('20-rack-panel');
 await wordsWhole('rack panel with its actions');
-// A tile with nobody on it: a click there would be for the otter.
-const { state: { battle: still } } = await world();
-const there = [[2, 6], [4, 6], [6, 6], [4, 7]].find(([x, y]) => !still.otters.some((o) => Math.abs(o.x - still.deck.x - x) + Math.abs(o.y - still.deck.y - y) <= 1));
+const there = await nobodyOn([[2, 6], [4, 6], [6, 6], [4, 7]]);
 await press('#info [data-move]');
 await clickTile(...there);
 expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
