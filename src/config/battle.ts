@@ -92,12 +92,22 @@ export interface StructureDef {
 
 /** A gun. Turret kinds are keyed by their building id; the otters' gun by `BattleConfig.otter.weapon`. */
 export interface WeaponDef {
-  /** 'line' needs its own line of sight; 'arc' fires over walls at what any turret or otter sees. */
-  fire: 'line' | 'arc';
+  /**
+   * 'line' needs its own line of sight; 'arc' fires over walls at what any turret or otter sees; 'flame' burns without a
+   * break at the nearest it sees and heats everything it sees in a cone around that: it does no damage of its own.
+   */
+  fire: 'line' | 'arc' | 'flame';
+  /** From shot to shot; a flame is counted in bursts of this length. */
   shotSeconds: number;
   /** Line fire only. */
   hitChance: number;
   damage: number;
+  /** What it is worth against a shell: as much as the shell is, and a little over half of the damage gets through. */
+  penetration: number;
+  /** Flame only: degrees a second that a monster of heat capacity 1 warms up in it. */
+  heat: number;
+  /** Flame only: squared cosine of the angle between the middle of the cone and its edge. */
+  coneCosSquared: number;
   /** Tiles. */
   range: number;
   minRange: number;
@@ -176,6 +186,10 @@ export interface ScatterDef {
 
 export interface MonsterDef {
   hp: number;
+  /** How hard its shell is while it is cold; 0 = it has none. */
+  shell: number;
+  /** Heat it takes to warm it, and to let it cool: both are divided by this. */
+  heatCapacity: number;
   /** Tiles per second; the slowest monster of a raid walks at (1 - slowMax) of it. */
   speed: number;
   slowMax: number;
@@ -215,8 +229,8 @@ export interface StartDef {
   /** Projects that are done already. */
   research: string[];
   signal: number;
-  /** The first raid comes at a random time between these two hours on the calendar. */
-  firstRaid: { from: number; to: number };
+  /** The first raid comes at a random time between these two hours on the calendar; `monsters` = just these, by kind. */
+  firstRaid: { from: number; to: number; monsters: Record<string, number> | null };
 }
 
 export interface BattleConfig {
@@ -309,10 +323,30 @@ export interface BattleConfig {
     detourTiles: number;
   };
   monsters: Record<string, MonsterDef>;
+  shell: {
+    /** Share of the damage that gets through any shell. */
+    least: number;
+  };
+  /** Temperatures are degrees above the ground's, seconds are real. */
+  heat: {
+    /** Between these two a shell softens evenly, by up to this share of its value. */
+    softens: { from: number; to: number; by: number };
+    /** From here on the body burns: health it loses in a second. Deaths by it count for `weapon`. */
+    burns: { from: number; damage: number; weapon: string };
+    /** Share of its heat that a monster of heat capacity 1 loses in a second. */
+    cooling: number;
+    /** Nothing gets hotter. */
+    most: number;
+  };
   raids: {
     /** Off = none comes by itself (tests). */
     on: boolean;
     monster: string;
+    /**
+     * From raid number `fromRaid` on this share of the monsters are of another kind. Each takes the room of so many
+     * ordinary ones, so there are fewer of them all.
+     */
+    mix: { monster: string; fromRaid: number; share: number; room: number };
     /** Days from one alarm to the next: any time between the two. */
     gapDays: { from: number; to: number };
     /** Hours after the dark era in which none starts. */
@@ -472,7 +506,7 @@ export const beginning: StartDef = {
   fuel: 300, // [director]
   research: [],
   signal: 30, // [approved, for testing]
-  firstRaid: { from: 42, to: 46 }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
+  firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
 /** One day before the dark era: a base as it may look by then, both modules wrapped. All of it is [Claude, for testing]. */
@@ -534,8 +568,49 @@ export const lastDay: StartDef = {
   fuel: 200,
   research: ['mortar'], // one stands there
   signal: 125, // a little below what the rule gives by then: the base has had its losses
-  firstRaid: { from: 178, to: 186 },
+  firstRaid: { from: 178, to: 186, monsters: null },
 };
+
+/** A closed base with a big raid a minute away, to look at the fight at once. All of it is [Claude, for testing]. */
+export const bigRaid: StartDef = {
+  ...beginning,
+  hour: 58, // day 3, in the morning
+  modules: [],
+  gaps: [],
+  wrecks: [],
+  doors: [{ def: 'door', x: 4, y: 8 }],
+  // With the flame turrets on two corners across from each other every side has one, wherever the raid comes from.
+  turrets: [
+    { def: 'flame', x: 0, y: 0 },
+    { def: 'flame', x: 8, y: 8 },
+    { def: 'turret', x: 8, y: 0 },
+    { def: 'turret', x: 0, y: 8 },
+    { def: 'turret', x: 4, y: 0 },
+    { def: 'turret', x: 5, y: 8 },
+  ],
+  objects: [
+    ...beginning.objects,
+    { def: 'bed', x: 1, y: 3, turned: false },
+    { def: 'bed', x: 1, y: 5, turned: false },
+    { def: 'bed', x: 7, y: 3, turned: false },
+    { def: 'materialRack', x: 5, y: 7, turned: false },
+    { def: 'materialRack', x: 6, y: 7, turned: false },
+    { def: 'materialRack', x: 3, y: 7, turned: false },
+  ],
+  otters: [
+    { name: 'otter.name.0', x: 2, y: 3 },
+    { name: 'otter.name.1', x: 6, y: 4 },
+    { name: 'otter.name.2', x: 2, y: 6 },
+  ],
+  piles: [],
+  goods: { stone: 60, steel: 60, preservedMeal: 15 },
+  research: ['refinery'], // the flame turrets need it
+  signal: 125,
+  // The alarm after half a minute, and half a minute of walking after that.
+  firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]
+};
+
+const NO_FLAME = { heat: 0, coneCosSquared: 1 };
 
 export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
@@ -565,6 +640,7 @@ export const battleNumbers: BattleConfig = {
     // One fills a tile of floor, four a rack [Claude, for testing].
     turret: { volume: 25, fuel: 0, piece: true },
     mortar: { volume: 25, fuel: 0, piece: true },
+    flame: { volume: 25, fuel: 0, piece: true },
     fineMeal: { volume: 10, fuel: 0, piece: false },
     simpleMeal: { volume: 10, fuel: 0, piece: false },
     preservedMeal: { volume: 5, fuel: 0, piece: false },
@@ -586,14 +662,17 @@ export const battleNumbers: BattleConfig = {
     // Made at a workbench and only mounted here [director 2026-12-24]; what they are made of stands there.
     turret: { hp: 0, cost: { turret: 1 }, buildSeconds: 4, needs: '' },
     mortar: { hp: 0, cost: { mortar: 1 }, buildSeconds: 6, needs: 'mortar' },
+    flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: 'refinery' }, // no research of its own [Claude, for testing]
   },
   weapons: {
     // Lab BASIC3 [test].
-    turret: { fire: 'line', shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
+    turret: { fire: 'line', shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
     // [director 2026-12-20]
-    mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
+    mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // Lab OTTER_GUN [test].
-    otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
+    otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
+    // Range and power [director, for testing]; heat and cone [Claude, for testing]: with `heat.cooling` one flame brings anything to 1000 degrees in the end.
+    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 900, coneCosSquared: 0.75 /* 30 degrees */, range: 4, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
@@ -676,7 +755,7 @@ export const battleNumbers: BattleConfig = {
         column: 'crafting',
         keepsHalf: true,
         draw: 50,
-        makes: ['turret', 'mortar', 'component'],
+        makes: ['turret', 'mortar', 'flame', 'component'],
         picks: true,
         dishes: false,
         researches: false,
@@ -686,10 +765,11 @@ export const battleNumbers: BattleConfig = {
         recipes: {
           turret: { takes: { steel: 40 }, seconds: 60 },
           mortar: { takes: { steel: 80, component: 6 }, seconds: 120 },
+          flame: { takes: { steel: 40, component: 2, chemfuel: 20 }, seconds: 90 }, // [Claude, for testing]
           component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
         },
         takes: { item: 'steel', per: 3, room: 80 },
-        parts: { component: 6 },
+        parts: { component: 6, chemfuel: 20 },
         outVolume: 25,
         fieldPace: 1,
       },
@@ -752,11 +832,21 @@ export const battleNumbers: BattleConfig = {
   },
   monsters: {
     // Wall damage was 10, the lab's number; less since no place at a wall stays free and more of them strike [Claude, for testing].
-    shard: { hp: 50, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
+    shard: { hp: 50, shell: 0, heatCapacity: 1, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
+    // Its shell [director, for testing]; the rest [Claude, for testing].
+    shelled: { hp: 80, shell: 45, heatCapacity: 4, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
+  },
+  shell: { least: 0.1 }, // [director]
+  heat: {
+    softens: { from: 400, to: 800, by: 0.75 }, // [director, for testing]
+    burns: { from: 600, damage: 20, weapon: 'flame' }, // [Claude, for testing]
+    cooling: 0.9, // [Claude, for testing]
+    most: 1000, // [Claude, for testing]
   },
   raids: {
     on: true,
     monster: 'shard',
+    mix: { monster: 'shelled', fromRaid: 2, share: 0.125, room: 3 }, // [Claude, for testing]
     gapDays: { from: 3, to: 5 }, // four on average [director, on trial]; the spread [approved, for testing]
     quietHours: 12, // [approved, for testing]
     signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1, perMonster: 5 /* [ops, for testing]: 8 on paper, 3.5 was tuned with the bots */ }, // [approved, for testing]

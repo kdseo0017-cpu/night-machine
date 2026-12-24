@@ -4,7 +4,7 @@ import { battleConfig, type BattleConfig, type DeckObjectDef, type GameConfig, t
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
-import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
+import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
 import { readBattle } from './battle';
 import { footprint, objectDef } from './derive';
@@ -88,7 +88,7 @@ export const HOUSE: StartDef = {
   // Everything is found out, so that every thing can stand anywhere; ./research.test.ts looks at the rest.
   research: Object.keys(battleConfig.battle.research),
   signal: 30,
-  firstRaid: { from: 24, to: 48 },
+  firstRaid: { from: 24, to: 48, monsters: null },
 };
 
 /** The same with a turret on every corner and no door in the outer walls: the same from all sides. */
@@ -159,7 +159,7 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   if (!b) throw new Error('no battle state');
   const stuck = new StuckWatch(config);
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
-    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config)];
+    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {
@@ -213,11 +213,11 @@ export const NO_RACKS: Partial<BattleConfig> = {
 };
 
 /** Puts a raid on the table with exactly the given monsters (deck coordinates), all awake. */
-export function stageRaid(t: Bench, spots: [number, number][], hp?: number): Monster[] {
+export function stageRaid(t: Bench, spots: [number, number][], hp?: number, def = t.config.battle.raids.monster): Monster[] {
   t.step({ type: 'debug.raid', count: 1 });
   t.b.monsters.length = 0;
   for (const [x, y] of spots) {
-    const m = makeMonster(t.config, t.b.nextId++, t.config.battle.raids.monster, t.b.deck.x + x, t.b.deck.y + y);
+    const m = makeMonster(t.config, t.b.nextId++, def, t.b.deck.x + x, t.b.deck.y + y);
     if (hp !== undefined) m.hp = hp;
     t.b.monsters.push(m);
     // No rock where it is put.

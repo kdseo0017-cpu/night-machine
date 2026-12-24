@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { makeMonster } from '../../sim/battle/monsters';
 import type { Cues } from '../painter';
 import { Session } from '../session';
-import { FLAME, Show, type FlameEvent } from '../show';
+import type { GameEvent } from '../../sim/types';
+import { FLAME, Show } from '../show';
 import type { SoundName } from '../sound';
 import { looped } from './gl/fire';
 
 describe('the fire of a projector', () => {
-  const open = (): { session: Session; show: Show; heard: SoundName[]; angles: number[]; event: FlameEvent } => {
+  const open = (): { session: Session; show: Show; heard: SoundName[]; angles: number[]; event: Extract<GameEvent, { type: 'flame' }> } => {
     const session = new Session({ seed: 8, start: 'lastDay' });
     const heard: SoundName[] = [];
     const angles: number[] = [];
@@ -17,7 +18,7 @@ describe('the fire of a projector', () => {
     const tile = Number(Object.keys(map.mount)[0]);
     const [x, y] = [tile % d.width, Math.floor(tile / d.width)];
     show.settle(session);
-    return { session, show, heard, angles, event: { type: 'flame', weapon: 'flame', shooter: tile, fromX: x, fromY: y, x: x + 3, y } };
+    return { session, show, heard, angles, event: { tick: 0, type: 'flame', weapon: 'flame', shooter: tile, fromX: x, fromY: y, x: x + 3, y } };
   };
 
   it('burns for as long as it is told of, and a little longer', () => {

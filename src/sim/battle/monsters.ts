@@ -34,6 +34,7 @@ export function makeMonster(config: GameConfig, id: number, def: string, x: numb
     id,
     def,
     hp: record.hp,
+    heat: 0,
     x,
     y,
     toX: x,

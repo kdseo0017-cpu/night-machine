@@ -15,7 +15,7 @@ import { Jolt, JOLT } from './jolt';
 import { CREW, goodsOf, KIT, kitOf, stackOf } from './kit';
 import { LightRig } from './lights';
 import { LAMPS, tierAt } from './tiers';
-import { follow, GUN, Show, waveFront } from '../show';
+import { follow, Show, wakes, waveFront } from '../show';
 import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
 import { APART, gunKit, handdrill } from './kit/things';
@@ -381,7 +381,7 @@ describe('the searchlights', () => {
 
 describe('the picture of the guns', () => {
   it('no gun fires before it is awake', () => {
-    for (const w of Object.values(cfg.weapons)) expect(GUN.wake).toBeLessThan(w.shotSeconds);
+    for (const w of Object.values(cfg.weapons)) expect(wakes(w)).toBeLessThan(w.shotSeconds);
   });
 
   it('a shockwave moves monsters from where they were seen to where they are, dazed for its time', () => {

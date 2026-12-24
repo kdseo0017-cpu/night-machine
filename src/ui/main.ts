@@ -386,7 +386,7 @@ function closeMenu(): void {
   byId('menu').hidden = true;
   letGo();
 }
-/** The two ways to start, from the title. */
+/** The ways to start, from the title. */
 const startNew = (start: StartId): void =>
   askFirst(() => {
     open();
@@ -417,6 +417,7 @@ const setSpeed = (speed: number): void => {
 
 on('start', () => startNew('beginning'));
 on('startLast', () => startNew('lastDay'));
+on('startRaid', () => startNew('bigRaid'));
 on('freshNo', () => (byId('fresh').hidden = true));
 on('freshYes', () => {
   byId('fresh').hidden = true;

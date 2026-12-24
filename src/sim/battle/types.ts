@@ -157,6 +157,8 @@ export interface Monster extends Stride {
   id: number;
   def: string;
   hp: number;
+  /** Degrees above the ground's temperature. */
+  heat: number;
   role: MonsterRole;
   /** Thousandths of a cost unit walked per tick. */
   pace: number;

@@ -10,7 +10,7 @@
  * health, costs and work amounts are not decided yet.
  */
 
-import { battleNumbers, lastDay, type BattleConfig } from './battle';
+import { battleNumbers, bigRaid, lastDay, type BattleConfig } from './battle';
 
 export type * from './battle';
 export { COLUMNS, MARKS } from './day';
@@ -67,7 +67,7 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  version: 16,
+  version: 17,
   scenario: 'foundation',
   tickRate: 30,
   journey: {
@@ -85,6 +85,7 @@ export const defaultConfig: GameConfig = {
     turret: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
     // Every turret kind stands on walls only (director 2026-12-20).
     mortar: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
+    flame: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
   },
   battle: battleNumbers,
   map: {
@@ -96,10 +97,11 @@ export const defaultConfig: GameConfig = {
 /** Build 1, from the beginning (director 2026-12-22). */
 export const battleConfig: GameConfig = { ...defaultConfig, scenario: 'battle' };
 
-/** The two ways to start. The start is part of the config, so a record or a save always knows which one it was. */
+/** The ways to start. The start is part of the config, so a record or a save always knows which one it was. */
 export const START_CONFIGS = {
   beginning: battleConfig,
   lastDay: { ...battleConfig, battle: { ...battleNumbers, start: lastDay } },
+  bigRaid: { ...battleConfig, battle: { ...battleNumbers, start: bigRaid } },
 } satisfies Record<string, GameConfig>;
 
 export type StartId = keyof typeof START_CONFIGS;

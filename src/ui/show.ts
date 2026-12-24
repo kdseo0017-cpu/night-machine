@@ -42,11 +42,13 @@ export const GUN = {
   heat: 0.07, cool: 7,
   /** Changes a second: the head of a gun without power drops and rises; its power line grows brighter and quieter. */
   slack: 4, busy: 5,
-  /** Seconds it takes to wake. Less than any gun aims before its first shot: none fires in its sleep. */
-  wake: 0.4,
+  /** Seconds it takes to wake, and at most this share of what a gun aims before its first shot: none fires in its sleep. */
+  wake: 0.4, early: 0.8,
 };
 /** How a shell throws those it does not kill: how high in tiles, for how many seconds, and how far. [Claude, for testing] */
 const TOSS = { up: 0.55, seconds: 0.42, far: 0.75, reach: 2.4 };
+/** Seconds this gun takes to wake. */
+export const wakes = (weapon: { shotSeconds: number } | undefined): number => Math.min(GUN.wake, weapon ? weapon.shotSeconds * GUN.early : GUN.wake);
 /**
  * A jet of fire: seconds it burns on after the last word of it (one comes every quarter of a second), how lazily the
  * nozzle follows and how far it turns in a second at most, and how fast it gets hot. [Claude, for testing]
@@ -64,23 +66,9 @@ const glancing = ({ def, heat }: { def: string; heat: number }): number => {
   const k = Math.max(0, Math.min(1, (heat - SOFTENS[0]) / (SOFTENS[1] - SOFTENS[0])));
   return 1 - k * k * (3 - 2 * k);
 };
-const heatOf = (m: object): number => Math.max(0, Math.min(1, ((m as { heat?: number }).heat ?? 0) / WHITE_HOT));
+const heatOf = (m: { heat: number }): number => Math.min(1, m.heat / WHITE_HOT);
 /** Seconds a bullet is on its way in the picture. */
 export const flight = (from: Spot, to: Spot): number => Math.min(GUN.longest, Math.hypot(to.x - from.x, to.y - from.y) / GUN.bullet);
-
-/**
- * A jet of fire burns: `shooter` = the mount's tile, (x, y) = whom it is meant for, both as tiles. It is said about four
- * times a second for as long as it burns.
- */
-export interface FlameEvent {
-  type: 'flame';
-  weapon: string;
-  shooter: number;
-  fromX: number;
-  fromY: number;
-  x: number;
-  y: number;
-}
 
 export interface MonsterView {
   def: string;
@@ -303,7 +291,7 @@ export class Show {
 
   // ---- what happened
 
-  handle(events: readonly (GameEvent | FlameEvent)[], session: Session): void {
+  handle(events: readonly GameEvent[], session: Session): void {
     if (events.length === 0) return;
     if (events.some((e) => e.type === 'module.joined')) this.centre(session);
     const board = session.board();
@@ -809,7 +797,7 @@ export class Show {
         v.heat = Math.min(1, v.heat + dt * FLAME.heats);
         this.swing(v, Math.atan2(v.aim.y - y, v.aim.x - x), dt, FLAME.heavy, FLAME.turns);
         v.fired = 0;
-        v.awake = Math.min(1, v.awake + real / GUN.wake);
+        v.awake = Math.min(1, v.awake + real / wakes(weapon));
         v.slack = toward(v.slack, 0, dt * GUN.slack);
         v.busy = toward(v.busy, 1, dt * GUN.busy);
         continue;
@@ -818,7 +806,7 @@ export class Show {
       const claim = b.leverDown ? b.aiming[key] : undefined;
       const fed = claim !== undefined && claim.onSince >= 0;
       // The current wakes it when it arrives. With a target in sight the simulation has it aim at once, so it wakes at once.
-      v.awake = b.leverDown ? (fed || this.scene.awake(tile) > 0 ? Math.min(1, v.awake + real / GUN.wake) : v.awake) : Math.min(v.awake, this.scene.awake(tile));
+      v.awake = b.leverDown ? (fed || this.scene.awake(tile) > 0 ? Math.min(1, v.awake + real / wakes(weapon)) : v.awake) : Math.min(v.awake, this.scene.awake(tile));
       v.slack = toward(v.slack, claim !== undefined && !fed ? 1 : 0, dt * GUN.slack);
       v.busy = toward(v.busy, fed ? 1 : 0, dt * GUN.busy);
       if (claim !== undefined && !fed) {

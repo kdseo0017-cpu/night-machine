@@ -545,6 +545,13 @@ export class Stage implements Painter {
       if (v.burns > 0) drawJet(ctx, x, y, v.angle, now, cfg.weapons[mount.def]?.range ?? 0);
     }
 
+    // What fire has heated glows, from orange to yellow, over the ground's own temperature first at a fifth of the most.
+    for (const m of b.monsters) {
+      const v = this.show.monsters.get(m.id);
+      const glow = v ? (v.heat - 0.2) / 0.8 : 0;
+      if (v && glow > 0 && this.visible(v.x, v.y, 1)) pool(ctx, null, v.x, v.y, 0.75, [255, 120 + 115 * glow, 20 + 90 * glow * glow], 0.35 + 0.45 * glow);
+    }
+
     // Outside the light a monster is only the glint of its eyes.
     for (const m of b.monsters) {
       const v = monsters.get(m.id);

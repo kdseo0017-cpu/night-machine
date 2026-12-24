@@ -14,6 +14,7 @@ const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
 const GUN = 'turret';
 const TUBE = 'mortar';
+const FLAME = 'flame';
 const PART = 'component';
 const { recipes, takes, parts } = B.objects.workbench!.device!;
 const STEEL = recipes![GUN]!.takes.steel!;
@@ -111,6 +112,32 @@ describe('a plan for a turret', () => {
     const made = eventsOf(events, 'device.made').map((e) => e.item);
     expect([made.filter((x) => x === PART).length, made.filter((x) => x === TUBE).length, made.length]).toEqual([TUBE_TAKES.component, 1, TUBE_TAKES.component + 1]);
     expect(['steel', PART, TUBE].map((x) => books(t, x))).toEqual([0, 0, 0]);
+  });
+
+  it('gets a flame turret with its components and its refined fuel, which nobody burns meanwhile', () => {
+    const { steel = 0, component = 0, chemfuel = 0 } = recipes![FLAME]!.takes;
+    const per = B.objects.refinery!.device!.recipes!.chemfuel!.takes.shale!;
+    // From shale, and from fuel that is there already while the generator is nearly empty and asks for it.
+    for (const there of [0, chemfuel]) {
+      const t = house(['crafting', 'construction', 'hauling'], { research: ['refinery'], fuel: there > 0 ? 100 : 300 });
+      t.b.targets.chemfuel!.amount = 0;
+      putObject(t, 'refinery', 1, 5);
+      give(t, { tile: t.at(6, 6) }, 'steel', 75);
+      if (there > 0) give(t, { tile: t.at(5, 6) }, 'chemfuel', there);
+      else give(t, { tile: t.at(5, 6) }, 'shale', chemfuel * per + 60);
+      plan(t, FLAME, 4, 0);
+      const events = t.until(() => mounted(t) === 1, 48 * HOUR);
+      const made = eventsOf(events, 'device.made').map((e) => e.item);
+      expect([made.filter((x) => x === PART).length, made.filter((x) => x === FLAME).length]).toEqual([component, 1]);
+      expect([books(t, 'steel'), books(t, PART), books(t, FLAME)]).toEqual([75 - steel - component * recipes![PART]!.takes.steel!, 0, 0]);
+      if (there > 0) expect(books(t, 'chemfuel')).toBe(0);
+      expect(Object.values(t.world.state.map.mount)[0]!.def).toBe(FLAME);
+    }
+  });
+
+  it('for a flame turret needs the refinery researched', () => {
+    const t = house([], { research: [] });
+    expect(t.reason({ type: 'build.place', def: FLAME, tile: t.at(4, 0), turned: false })).toBe('needsResearch');
   });
 
   it('makes no more than plans wait for, with several benches', () => {

@@ -1,6 +1,7 @@
 import type { System } from '../../core/types';
 import { openBattle } from './battle';
 import { landShells, runTurrets } from './guns';
+import { runHeat } from './heat';
 import { runMonsters } from './monsters';
 import { runOtters } from './otters';
 import { burnFuel, runDevices, updateFuelMarks } from './devices';
@@ -41,7 +42,7 @@ export const colonySystem: System = {
 };
 
 /**
- * The machine and the fight, in one fixed order per tick: driving, doors, monsters, shells landing, turrets, otters,
+ * The machine and the fight, in one fixed order per tick: driving, doors, monsters, shells landing, heat, turrets, otters,
  * then the end of the raid. On the real clock: a fight never stands still.
  */
 export const battleSystem: System = {
@@ -55,6 +56,7 @@ export const battleSystem: System = {
     runMonsters(g);
     if (ctx.world.over) return;
     landShells(g);
+    runHeat(g);
     runTurrets(g);
     mend(g);
     // Repairs need no word, in a raid neither.

@@ -266,7 +266,7 @@ describe('when raids come', () => {
   });
 
   it('ordinary raids come by themselves', () => {
-    const t = bench(3, { ...RAIDS, start: { ...CORNERS, firstRaid: { from: 8, to: 9 } } });
+    const t = bench(3, { ...RAIDS, start: { ...CORNERS, firstRaid: { from: 8, to: 9, monsters: null } } });
     const events = t.until(() => t.b.raid !== null, 3 * HOUR);
     expect(eventsOf(events, 'raid.alarm')).toHaveLength(1);
     t.b.monsters.length = 0;

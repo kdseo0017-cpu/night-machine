@@ -592,7 +592,7 @@ export class Hud {
     const guide = byId('guide');
     show(guide, this.guideOpen && !off && !board.b.leverDown);
     if (guide.hidden) return;
-    const { lines: all, more } = guideLines(board, session.start === 'lastDay');
+    const { lines: all, more } = guideLines(board, session.start !== 'beginning');
     const lines = this.guideList.standing(all, performance.now());
     const next = lines.findIndex(({ done }) => !done);
     if (lines.length === 0) {

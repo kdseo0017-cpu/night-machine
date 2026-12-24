@@ -204,6 +204,8 @@ export type GameEventBody =
   | { type: 'lever.changed'; down: boolean }
   /** A line shot. `shooter` = the mount's tile, or the otter's id for the otters' gun. */
   | { type: 'shot'; weapon: string; shooter: number; fromX: number; fromY: number; target: number; x: number; y: number; hit: boolean }
+  /** A burst of a flame turret on tile `shooter`, toward the monster at (x, y): one after the other while it burns. */
+  | { type: 'flame'; weapon: string; shooter: TileIndex; fromX: number; fromY: number; x: number; y: number }
   /** A turret was switched on or off: every turret with a target, the most urgent first. */
   | { type: 'turrets.power'; turrets: TurretPower[] }
   | { type: 'shell.fired'; tile: TileIndex; x: number; y: number; land: number }
