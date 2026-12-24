@@ -151,6 +151,8 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 /* The count of open repairs stands above the goods for more of them. */
 #work button em span { white-space: nowrap; color: var(--ink); }
 #work button[data-id='module'] { width: 92px; }
+/* A price of three goods. */
+#work .shelf button:has(em .sign20 ~ .sign20 ~ .sign20) { width: 104px; }
 /* A price of two goods stands in one line. */
 #work button em:has(.sign20 ~ .sign20) .sign20 { width: 15px; height: 15px; margin-right: 1px; vertical-align: -3px; }
 /* A switch, not a tool in hand: a small lamp says whether it is on. */
@@ -252,6 +254,7 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 #result .panel.lose h1 { color: #b9c7d6; }
 .starts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 .starts button { display: grid; gap: 4px; padding: 13px 12px; white-space: normal; align-content: start; }
+.starts button:not(:has(span)) { align-content: center; }
 .starts b { font-size: 17px; }
 #result .starts { margin-top: 18px; }
 .starts span { font-size: 12.5px; font-weight: 400; color: var(--soft); }
