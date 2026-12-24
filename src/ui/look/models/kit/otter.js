@@ -4,7 +4,8 @@
 //     act     one of ACTS;  prev + mix (0..1): blend from the pose of prev into the pose of act
 //     who     which of the ten otters (scarf, fur and one feature: LOOKS);  scarf: another colour for its scarf
 //     since   seconds since its last shot (act 'fire') or since it was hit
-//     k       progress 0..1 of acts that have an end: 'gear' (0 = work clothes, 1 = combat gear on), 'fall'
+//     k       progress 0..1 of acts that have an end: 'gear' (0 = work clothes, 1 = combat gear on), 'fall', a throw of the
+//             pebble ('toss', and for who looks on: 'watch'); how much of the talking it does ('talk')
 //     mood    'tired' | 'hungry': changes how it stands and walks;  step: tiles walked (else it walks by the clock)
 //   hands(state, t, out) -> where goods lie in its paws;  muzzle(state, out) -> the end of its rifle
 //   burden(state) -> the state of an otter that this one carries over its shoulder (act 'haul')
@@ -13,7 +14,7 @@ import { Rig } from './rig.js';
 import { P, clamp01, smooth, frac, lerp, TAU } from './common.js';
 import { ARMOR, ARMOR_D, HELMET, launcher, rifle } from './gear.js';
 
-export const ACTS = ['idle', 'walk', 'carry', 'dig', 'build', 'cook', 'plant', 'harvest', 'eat', 'sleep', 'ready', 'fire', 'hit', 'down', 'haul', 'carried', 'gear', 'relax', 'tired', 'hungry', 'study', 'reach'];
+export const ACTS = ['idle', 'walk', 'carry', 'dig', 'build', 'cook', 'plant', 'harvest', 'eat', 'sleep', 'ready', 'fire', 'hit', 'down', 'haul', 'carried', 'gear', 'relax', 'tired', 'hungry', 'study', 'reach', 'lean', 'scan', 'patrol', 'warm', 'pat', 'talk', 'talkSat', 'sip', 'clean', 'doze', 'toss', 'watch', 'watchSat'];
 const FUR = tintPaint(2, 1, 0.85), FUR_L = tintPaint(2, 1.22, 0.85), FUR_D = tintPaint(2, 0.62, 0.85), CREAM = paint('#f0d9b4', 0.85), NOSE = paint('#1c1512', 0.4), EYE = paint('#120d0b', 0.2), SHINE = paint('#ffffff', 0.3);
 const DENIM = paint('#3f7fce', 0.8), DENIM_L = paint('#5a97de', 0.8), DENIM_D = paint('#2c5c9c', 0.82), BRASS = paint('#e8b843', 0.4, 0.5), SCARF = tintPaint(1, 1, 0.9), SCARF_D = tintPaint(1, 0.7, 0.9);
 const HANDLE = paint('#b5793f', 0.7);
@@ -110,10 +111,12 @@ function model() {
   tool('ladle', () => { m.box(paw[0] + 0.02, paw[1] - 0.12, paw[2], 0.035, 0.3, 0.035, HANDLE, { bevel: 0.01, bottom: true }); });
   tool('trowel', () => { m.box(paw[0] + 0.05, paw[1] - 0.04, paw[2], 0.05, 0.12, 0.05, P.red, { bevel: 0.012, bottom: true }); m.box(paw[0] + 0.06, paw[1] - 0.15, paw[2], 0.03, 0.14, 0.09, P.steelL, { bevel: 0.01, bottom: true }); });
   m.part('bowl', -0.02 + paw[0], paw[1], -paw[2], () => { const x = paw[0] - 0.02, y = paw[1] - 0.06, z = -paw[2] + 0.07; m.at(x, y, z, 0, () => { m.cyl(0, 0, 0, 0.13, 0.09, 12, HANDLE, { axis: 'x', r2: 0.1 }); m.cyl(0.05, 0, 0, 0.105, 0.012, 12, paint('#e08a3a', 0.5), { axis: 'x', bevel: 0 }); }); }, 'armL');
+  // a pale rag, for the rifle
+  tool('rag', () => m.box(paw[0] + 0.05, paw[1] - 0.05, paw[2], 0.13, 0.05, 0.1, P.white, { bevel: 0.015 }));
   m.part('mug', paw[0], paw[1], paw[2], () => { m.cyl(paw[0] + 0.0, paw[1] - 0.05, paw[2] - 0.05, 0.07, 0.12, 10, P.white, { axis: 'x' }); m.cyl(paw[0] + 0.062, paw[1] - 0.05, paw[2] - 0.05, 0.05, 0.01, 10, paint('#6b3f22', 0.4), { axis: 'x', bevel: 0 }); }, 'armR');
   return m;
 }
-const HIDE = ['work', 'combat', 'helmet', 'rifle', 'launcher', 'hammer', 'spoon', 'ladle', 'trowel', 'bowl', 'mug', 'shut'];
+const HIDE = ['work', 'combat', 'helmet', 'rifle', 'launcher', 'hammer', 'spoon', 'ladle', 'trowel', 'bowl', 'mug', 'rag', 'shut'];
 
 export function build({ cap = 12 } = {}) { return new Rig('otter', model(), { cap, glows: 1, tints: 3 }); }
 
@@ -178,6 +181,35 @@ const A = {
   study(p, t, n) { const a = Math.sin(t * 7 + n), look = smooth(Math.sin(t * 0.8 + n) * 2) - 0.5; p.lean = -0.22; p.rs = 1.4 + 0.14 * a; p.ri = 0.1 + 0.16 * a; p.ls = 1.4 - 0.1 * a; p.li = -0.05; p.ar = 1.5; p.hp = -0.1; p.hy = look * 0.8; p.ty = 0.35 * Math.sin(t * 1.4 + n); p.t2 = 0.35 * Math.sin(t * 1.4 + n - 0.7); p.shut = blink(t, n); },
   reach(p, t, n) { const b = Math.sin(t * 2 + n); p.lean = -0.25; p.ls = p.rs = 1.55 + b * 0.04; p.li = -0.1; p.ri = 0.1; p.ar = 1.5; p.hp = 0.05; p.gl = 0.2; p.gr = -0.2; p.ty = 0.2 * b; p.shut = blink(t, n); },
 };
+// ---- with nothing to do: small and plain, nothing that could be taken for work. Told apart from above by where the paws
+// are, by what lies in them and by which way the head goes.
+const seat = (p) => { p.up = -0.115; p.fwd = -0.05; p.gl = p.gr = 1.45; p.lr = 1.7; };
+Object.assign(A, {
+  // at the wall: on tiptoe, both paws over its edge, the nose just above it, looking to and fro
+  lean(p, t, n) { const b = Math.sin(t * 1.1 + n), look = Math.sin(t * 0.45 + n * 1.7); p.fwd = 0.17; p.up = 0.1; p.lr = 1.65; p.lean = -0.1; p.ls = p.rs = 2.35; p.li = -0.12; p.ri = 0.12; p.lo = p.ro = 0.08; p.ar = 1.72; p.hp = 0.22; p.hy = 0.75 * look; p.hr = 0.08 * b; p.gl = 0.12; p.gr = -0.3; p.ty = 0.6 * Math.sin(t * 0.9 + n); p.t2 = 0.5 * Math.sin(t * 0.9 + n - 0.8); p.shut = blink(t, n); },
+  // the lookout: one paw on the wall, the other one over its eyes; the whole body goes round with the look
+  scan(p, t, n) { const look = Math.sin(t * 0.55 + n); p.fwd = 0.12; p.lean = -0.08; p.twist = 0.3 * look; p.hy = 0.55 * look; p.hp = 0.1; p.rs = 2.62; p.ri = 0.5; p.ro = 0; p.ar = 1.42; p.ls = 1.7; p.li = 0.1; p.lo = 0.12; p.gl = 0.2; p.gr = -0.2; p.ty = -0.35 * look; p.t2 = -0.3 * look; p.shut = blink(t, n); },
+  // the round: a stroll with the paws behind the back, looking out on the left, where the wall is
+  patrol(p, t, n, s) { A.walk(p, t, n, s); p.lean = 0.03; p.ls = p.rs = -0.85; p.li = 0.55; p.ri = -0.55; p.ar = 1.15; p.gl *= 0.8; p.gr *= 0.8; p.hy = 0.5 + 0.35 * Math.sin(t * 0.8 + n); },
+  // the stoker by the warm generator: both paws held out to it, now and then rubbed together
+  warm(p, t, n) { const b = Math.sin(t * 1.2 + n), rub = smooth(Math.sin(t * 0.7 + n * 2) * 4 - 2.2), a = Math.sin(t * 8) * rub; p.fwd = 0.04; p.lean = -0.04; p.roll = 0.05 * b; p.ls = 1.42 + 0.12 * a; p.rs = 1.42 - 0.12 * a; p.li = -0.3 * rub; p.ri = 0.3 * rub; p.ar = 1.3; p.hp = -0.05 + 0.05 * b; p.hy = 0.5 * Math.sin(t * 0.38 + n) * (1 - rub); p.ty = 0.3 * b; p.t2 = 0.3 * b; p.shut = blink(t, n); },
+  // three pats on its flank, and a nod
+  pat(p, t, n) { const u = frac(t * 0.26 + n * 0.3), k = u < 0.55 ? Math.abs(Math.sin((u / 0.55) * Math.PI * 3)) : 0, nod = u > 0.62 && u < 0.86 ? Math.sin(((u - 0.62) / 0.24) * Math.PI) : 0; p.fwd = 0.12; p.lean = -0.1; p.rs = u < 0.6 ? 1.2 + 0.62 * k : 1.2; p.ri = -0.06; p.ar = 1.4; p.ls = 0.25; p.lo = 0.3; p.hp = 0.08 - 0.36 * nod; p.hr = 0.1; p.ty = 0.45 * Math.sin(t * 3 + n); p.t2 = 0.4 * Math.sin(t * 3 + n - 0.8); p.shut = nod > 0.5 ? 1 : blink(t, n); },
+  // `s.k` = how much of the talking is its own: it speaks with both paws, or it listens, its head on one side, and nods
+  talk(p, t, n, s) { const k = clamp01(s.k ?? 0), a = Math.sin(t * 4.3 + n), c = Math.sin(t * 3.1 + n * 2), nod = Math.max(0, Math.sin(t * 1.9 + n * 3)) ** 8 * (1 - k); p.lean = 0.02 - 0.06 * k; p.rs = 0.35 + k * (0.95 + 0.3 * a); p.ro = 0.1 + k * (0.42 + 0.26 * c); p.ls = 0.35 + k * (0.8 + 0.28 * c); p.lo = 0.1 + k * (0.38 - 0.24 * a); p.li = -0.45 * (1 - k); p.ri = 0.45 * (1 - k); p.ar = 1.12 + 0.43 * k; p.hp = 0.05 * k * Math.sin(t * 5.1 + n) - 0.34 * nod; p.hr = 0.2 * (1 - k); p.twist = 0.07 * k * c; p.ty = 0.3 * Math.sin(t * 1.5 + n); p.t2 = 0.3 * Math.sin(t * 1.5 + n - 0.8); p.shut = blink(t, n); },
+  talkSat(p, t, n, s) { A.talk(p, t, n, s); seat(p); p.lean = 0.14; },
+  // a mug, on its feet
+  sip(p, t, n) { const b = Math.sin(t * 1.2 + n), up = smooth(Math.sin(t * 0.6 + n * 2) * 3 - 2); p.lean = 0.03 + 0.06 * up; p.rs = 1.4 + 0.5 * up; p.ri = 0.12 + 0.5 * up; p.ls = 0.6; p.li = -0.6; p.ar = 1.5 - 0.35 * up; p.hp = 0.04 - 0.16 * up; p.hy = 0.4 * Math.sin(t * 0.5 + n) * (1 - up); p.roll = 0.03 * b; p.ty = 0.3 * b; p.t2 = 0.3 * b; p.tool = 'mug'; p.shut = up > 0.7 ? 1 : blink(t, n); },
+  // the rifle across its lap, a rag that goes slowly along it
+  clean(p, t, n) { const a = Math.sin(t * 1.7 + n), b = Math.sin(t * 1.2 + n); seat(p); p.lean = 0.1; p.ls = 1.05; p.li = 0.12; p.lo = 0.2; p.rs = 1.25; p.ri = 0.35 - 0.42 * a; p.ro = 0; p.ar = 1.35; p.hp = -0.24; p.hy = 0.2 * a; p.ty = 0.6 + 0.2 * b; p.t2 = 0.5 + 0.2 * b; p.tool = 'rag'; p.shut = blink(t, n); },
+  // nodding off where it sits, its tail round it
+  doze(p, t, n) { const d = frac(t / 4.6 + n), nod = d < 0.88 ? smooth(d / 0.88) : 1 - (d - 0.88) / 0.12, b = Math.sin(t * 1.5 + n); seat(p); p.lean = 0.2 - 0.1 * nod; p.ls = p.rs = 0.95; p.li = -0.7; p.ri = 0.7; p.hp = -0.12 - 0.5 * nod; p.hr = 0.2 * nod; p.sq = 0.025 * b; p.ty = 1.0; p.t2 = 0.9; p.shut = 1; },
+  // its throw: the paw goes up, the pebble leaves it, and it is caught again. The pebble itself is drawn by the game.
+  toss(p, t, n, s) { const k = clamp01(s.k ?? 0), up = Math.sin(k * Math.PI), b = Math.sin(t * 1.3 + n); seat(p); p.lean = 0.16 - 0.1 * up; p.rs = 1.3 + 0.6 * up; p.ri = 0.02; p.ro = 0.12 + 0.2 * up; p.ar = 1.5; p.ls = 1.1; p.li = -0.3; p.hp = -0.12 + 0.34 * up; p.ty = 0.6 + 0.3 * b; p.t2 = 0.5 + 0.3 * b; },
+  // looking on, the paws clasped before its belly, the head going up and down with the pebble
+  watch(p, t, n, s) { const up = Math.sin(clamp01(s.k ?? 0) * Math.PI), b = Math.sin(t * 1.1 + n); p.lean = -0.14; p.ls = p.rs = 0.75; p.li = -0.7; p.ri = 0.7; p.hp = -0.16 + 0.3 * up; p.hr = 0.1 * b; p.roll = 0.03 * b; p.ty = -0.3 + 0.3 * b; p.t2 = 0.3 * b; p.shut = blink(t, n); },
+  watchSat(p, t, n, s) { A.watch(p, t, n, s); seat(p); p.lean = 0.1; p.ls = p.rs = 1.0; p.ty = -0.6 + 0.2 * Math.sin(t * 1.1 + n); p.t2 = -0.5; },
+});
 const mk = (act, t, s) => { const p = { ...REST, kick: 0, over: 0, gk: -1 }; (A[act] || A.idle)(p, t, s.seed ?? (s.who || 0) * 1.37, s); if (s.mood === 'tired' && act !== 'sleep') { p.hp -= 0.34; p.lean -= 0.1; if (act === 'walk') { p.lean -= 0.14; p.fwd -= 0.06; p.ls = 0.5 + 0.2 * p.gl; p.rs = 0.5 + 0.2 * p.gr; p.li = p.ri = 0; p.roll *= 1.8; p.shut = frac(t * 0.4) < 0.5 ? 1 : 0; } } if (s.mood === 'hungry' && (act === 'walk' || act === 'idle')) { p.lean = 0.16; p.hp = -0.1; p.ls = 0.85; p.li = -0.85; p.rs = 0.85 + 0.12 * Math.sin(t * 3.4); p.ri = 0.85; } return p; };
 
 function blended(s, t) {
@@ -206,7 +238,7 @@ export function pose(o, s, t) {
   // clothes, tools, face
   let vest = s.outfit === 'combat' ? 1 : 0, helm = vest, gun = vest && !['build', 'carry', 'haul', 'sleep'].includes(s.act) ? 1 : 0;
   if (p.gk >= 0) { vest = smooth(p.gk / 0.4); helm = smooth((p.gk - 0.45) / 0.25); gun = p.gk > 0.78 ? 1 : 0; }
-  const on = { combat: vest, helmet: helm > 0.02 ? 1 : 0, work: vest < 1 ? 1 : 0, rifle: gun && !s.launcher ? 1 : 0, launcher: gun && s.launcher ? 1 : 0, hammer: p.tool === 'hammer' ? 1 : 0, spoon: p.tool === 'eat' ? 1 : 0, bowl: p.tool === 'eat' ? 1 : 0, ladle: p.tool === 'ladle' ? 1 : 0, trowel: p.tool === 'trowel' ? 1 : 0, mug: p.tool === 'mug' ? 1 : 0, shut: p.shut > 0.5 ? 1 : 0 };
+  const on = { combat: vest, helmet: helm > 0.02 ? 1 : 0, work: vest < 1 ? 1 : 0, rifle: (gun && !s.launcher) || p.tool === 'rag' ? 1 : 0, launcher: gun && s.launcher ? 1 : 0, hammer: p.tool === 'hammer' ? 1 : 0, spoon: p.tool === 'eat' ? 1 : 0, bowl: p.tool === 'eat' ? 1 : 0, ladle: p.tool === 'ladle' ? 1 : 0, trowel: p.tool === 'trowel' ? 1 : 0, mug: p.tool === 'mug' ? 1 : 0, rag: p.tool === 'rag' ? 1 : 0, shut: p.shut > 0.5 ? 1 : 0 };
   for (const n of HIDE) if (!on[n]) r.hide(n); else if (n === 'combat' && vest < 1) r.size(n, vest, vest, vest);
   if (p.shut > 0.5) r.hide('eyes');
   if (helm > 0.02 && helm < 1) r.move('helmet', 0, 0.55 * (1 - helm), 0);
@@ -217,6 +249,8 @@ export function pose(o, s, t) {
     else if (p.side || p.lie || p.over) r.move(it, 0.1, -0.2, 0.2).turn(it, 0, 0.6, 0);
     else r.move(it, -0.05, -0.06, -0.06).turn(it, 0, 0.75, 0.35);
   }
+  // Across its lap.
+  if (p.tool === 'rag') r.move('rifle', 0.24, -0.15, 0.08).turn('rifle', 0, Math.PI / 2, 0);
   const flash = s.act === 'hit' ? Math.exp(-(s.since ?? 0) * 12) * 1.6 : 0;
   r.tint(0, 1 + flash, 1 + flash * 0.8, 1 + flash * 0.7).tintA(1, s.scarf ?? L.scarf).tint(2, L.fur[0] * (1 + flash), L.fur[1] * (1 + flash), L.fur[2] * (1 + flash));
   r.done();

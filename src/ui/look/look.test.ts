@@ -79,8 +79,34 @@ describe('the kit', () => {
     complain.mockRestore();
   });
 
+  it('the level of a tank grows from one and the same end; turned, that end is the lower one', () => {
+    const tank = kitOf('fuelTank');
+    if (!('model' in tank)) throw new Error('no model');
+    /** Where the level reaches from and to, along the tank, and how high up the turned one it reaches. */
+    const level = (fuel: number): { from: number; to: number; turned: number } => {
+      const rig = tank.model.build({ cap: 1 }) as Rig;
+      const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0 };
+      tank.say({ ...restState(), fuel }, words, { w: 2, h: 1, stage: 0, variant: 0 });
+      tank.model.pose(rig, words, 0);
+      const bone = rig.bones.findIndex((b) => b.name === 'level');
+      const at = rig.geometry.getAttribute('position');
+      const of = rig.geometry.getAttribute('aBone');
+      const xs = [...Array(at.count).keys()].filter((i) => of.getX(i) === bone).map((i) => rig.mat[bone * 12]! * at.getX(i) + rig.mat[bone * 12 + 3]!);
+      const [from, to] = [Math.min(...xs), Math.max(...xs)];
+      return { from, to, turned: new THREE.Vector3(to, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2).z };
+    };
+    const [low, half, full] = [level(0.1), level(0.5), level(1)];
+    expect(half.from).toBeCloseTo(low.from);
+    expect(full.from).toBeCloseTo(low.from);
+    expect(half.to - half.from).toBeCloseTo((full.to - full.from) / 2);
+    expect(low.to).toBeLessThan(half.to);
+    // Up the picture is toward smaller y of the map.
+    expect(full.turned).toBeLessThan(half.turned);
+  });
+
   const motions: [string, KitModule, Motion[]][] = [
-    ['otter', CREW, ['idle', 'walk', 'carry', 'build', 'dig', 'reach', 'cook', 'plant', 'harvest', 'eat', 'relax', 'haul', 'carried', 'ready', 'fire', 'hit', 'gear', 'sleep', 'down']],
+    ['otter', CREW, ['idle', 'walk', 'carry', 'build', 'dig', 'reach', 'cook', 'plant', 'harvest', 'eat', 'relax', 'haul', 'carried', 'ready', 'fire', 'hit', 'gear', 'sleep', 'down',
+      'lean', 'scan', 'patrol', 'warm', 'pat', 'talk', 'talkSat', 'sip', 'clean', 'doze', 'toss', 'watch', 'watchSat']],
     ['shard', kitOf('shard'), ['idle', 'walk', 'strike', 'push', 'cling', 'die']],
   ];
   it.each(motions)('%s moves in every way it has, close to its place', (_id, kit, all) => {

@@ -320,7 +320,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .target .keep span { white-space: nowrap; }
 #info .target p { font-size: 12.5px; }
 
-#table { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); padding: 16px 20px; z-index: 7; background: rgba(15, 19, 24, 0.98); display: grid; gap: 10px; }
+#table { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); max-height: calc(100vh - 100px); overflow: auto; padding: 16px 20px; z-index: 7; background: rgba(15, 19, 24, 0.98); display: grid; gap: 10px; }
 #table .title { font-size: 18px; }
 #table p { margin: 0; color: var(--soft); font-size: 13px; max-width: 700px; }
 #table.work { width: min(1240px, calc(100vw - 40px)); padding: 22px 28px; gap: 16px; }

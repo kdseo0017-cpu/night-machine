@@ -4,9 +4,11 @@ import { homePower } from '../../sim/battle/devices';
 import type { Otter } from '../../sim/battle/types';
 import { Session } from '../session';
 import { Show } from '../show';
-import { CREW, goodsOf, kitOf, stackOf } from './kit';
+import { START_CONFIGS } from '../../config';
+import { CREW, goodsOf, kitOf, PEBBLE, stackOf } from './kit';
 import { stack } from './models';
 import type { KitModule, KitState } from './kit/types';
+import { heightOf, seenAs, speaks, throwAt } from './pastimes';
 import { World } from './world';
 import '../testHouse';
 
@@ -100,6 +102,61 @@ describe('what the picture shows of the otters\' day', () => {
     expect(at(1, false)).toMatchObject({ off: false, warm: 0 });
     // In a fight the guns take the power.
     expect(at(0.25, true)).toMatchObject({ off: true, warm: 0.75 });
+  });
+});
+
+describe('how otters pass their time', () => {
+  /** Puts the first otters where they do something, at an hour of work or of leisure. */
+  const at = (hour: number, acts: (tile: number, ids: number[]) => NonNullable<Otter['idle']>[]) => (s: Session): void => {
+    const { b, d } = s.board();
+    b.startTick = Math.round(hour * s.hourTicks) - s.world.clock.colonyTick;
+    const spot = b.otters[0]!.y * d.width + b.otters[0]!.x;
+    acts(spot, b.otters.map((o) => o.id)).forEach((idle, i) => {
+      const o = b.otters[i]!;
+      o.idle = idle;
+      o.cost = 0;
+      [o.x, o.y] = [idle.spot % d.width, Math.floor(idle.spot / d.width)];
+    });
+  };
+  const alone = (act: string) => (spot: number): NonNullable<Otter['idle']>[] => [{ act, spot, face: spot + 1, mate: -1, until: 1e9 }];
+
+  it('every pastime and every post is seen as something of its own', () => {
+    const { idle } = START_CONFIGS.beginning.battle.day;
+    for (const act of [...Object.keys(idle.pastimes), ...idle.posts.map((p) => p.id)]) {
+      const { stands, walks } = seenAs(act);
+      expect(stands !== 'idle' || walks !== undefined, act).toBe(true);
+    }
+  });
+
+  it('whoever tosses a pebble has it in its paw or over it', () => {
+    const drawn = draw(at(10, alone('toss')));
+    expect(drawn.filter((c) => c.module === CREW)[0]!.state.motion).toBe('toss');
+    expect(drawn.filter((c) => c.module === PEBBLE)).toHaveLength(1);
+    expect(draw().filter((c) => c.module === PEBBLE)).toHaveLength(0);
+  });
+
+  it('two at a board throw in turns, and the third looks on', () => {
+    const players = [3, 7];
+    const seen = [0, 1, 2, 3, 4, 5].map((i) => throwAt(i * 2.6, 0, players));
+    expect(seen.map((x) => x.by)).toEqual([3, 7, 3, 7, 3, 7]);
+    const [a, b, c] = draw(at(20, (spot, ids) => [
+      { act: 'play', spot: spot - 1, face: spot, mate: ids[1]!, until: 1e9 },
+      { act: 'play', spot: spot + 1, face: spot, mate: ids[0]!, until: 1e9 },
+      { act: 'watchGame', spot, face: spot, mate: -1, until: 1e9 },
+    ])).filter((x) => x.module === CREW).map((x) => x.state.motion);
+    expect([a, b].sort()).toEqual(['toss', 'watchSat']);
+    expect(c).toBe('watchSat');
+  });
+
+  it('a pebble leaves the paw, rises, and is caught before the throw is over', () => {
+    const way = [0, 0.2, 0.4, 0.56, 0.7, 0.9, 1].map(heightOf);
+    expect([way[0], way[1], way[5], way[6]]).toEqual([0, 0, 0, 0]);
+    expect(way[3]).toBeCloseTo(1);
+    expect(way[2]!).toBeLessThan(way[3]!);
+  });
+
+  it('of two who talk, one speaks at a time', () => {
+    for (let now = 0; now < 20; now += 0.1) expect(Math.min(speaks(now, 0, 1), speaks(now, 1, 0))).toBe(0);
   });
 });
 

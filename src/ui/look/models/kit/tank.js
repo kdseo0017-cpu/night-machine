@@ -10,7 +10,7 @@ const FLAT = { bevel: 0 };
 
 export function build({ cap = 1 } = {}) {
   const m = new Mesher();
-  const body = own('#7c7f7c', 0.5, 0.15), cap_ = own('#8f928e', 0.45, 0.2), frame = own('#4b4f51', 0.55, 0.25), slot = own('#565b5c', 0.8), level = own('#07080a', 0.35);
+  const body = own('#7c7f7c', 0.5, 0.15), cap_ = own('#8f928e', 0.45, 0.2), frame = own('#4b4f51', 0.55, 0.25), slot = own('#565b5c', 0.8), level = own('#050607', 1);
   for (const x of [-0.6, 0.6]) m.box(x, 0.14, 0, 0.14, 0.28, 0.84, frame, { bevel: 0.02 });
   m.part('tank', 0, 0, 0, () => {
     m.cyl(0, Y, 0, R, 1.6, 22, body, { axis: 'x', bevel: 0.05 });

@@ -25,6 +25,7 @@ import { rest, restState, type KitModule, type KitOptions, type KitState, type M
 import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
 import { digsFrom, joinsOf, Outside, steady } from './outside';
+import { heightOf, seenAs, speaks, throwAt } from './pastimes';
 import { dye, heartShare } from './scheme';
 import type { OtterBox } from './pick';
 import { buildModel, Stamper } from './stamp';
@@ -44,6 +45,8 @@ const CHANGE = 0.22;
 const STRIDE = 2.4;
 /** Of goods in an otter's paws, and how high one bundle lies on the other. */
 const LOAD = { size: 0.95, high: 0.19 };
+/** The pebble: where it lies in the paw, ahead of the otter, to its right and over the floor; how high it flies, how much larger it is drawn there, and how far ahead. [Claude, for testing] */
+const PEBBLES = { ahead: 0.4, side: 0.13, up: 0.42, high: 0.85, grows: 0.55, out: 0.14 };
 /** Bundles on a tile of floor that holds all it can, when several kinds lie on it, or one that is not stacked: four and one on top. [Claude, for testing] */
 const HEAP = 5;
 const TOP: readonly [number, number, number, number] = [0, 0.2, 0, 0.5];
@@ -145,6 +148,7 @@ export class World {
     this.lids = show.lids;
     this.airs.length = 0;
     stamper.begin();
+    this.play(board, show.now);
     this.outside.begin(show.daylight);
     this.structures(board, show, light);
     this.furniture(board, show, light);
@@ -284,6 +288,8 @@ export class World {
         state.joins = this.joins(board, o);
         if (kit.air && lid.opened >= 0) this.airs.push({ of: kit, words: { x, y: 0, z: y, opened: lid.opened, warm: state.warm } });
       }
+      // One pebble is with whoever throws.
+      if (def.players > 0) state.taken = this.games.has(o.tile) ? 1 : 0;
       state.used = def.bed && b.otters.some((q) => bedUnder(board, q)?.id === o.id);
       // A turned thing has its front to the right, and what lies in it turns with it.
       const yaw = (o.turned ? -Math.PI / 2 : 0) + (kit.wide && def.w < def.h ? Math.PI / 2 : 0);
@@ -455,7 +461,7 @@ export class World {
   private readonly motions = new Map<number, { now: Motion; before: Motion; at: number }>();
   private readonly hold = { x: 0, y: 0, z: 0, yaw: 0 };
 
-  private motion(board: Board, o: Otter, p: OtterPicture, struck: number, aims: boolean, free: boolean): Motion {
+  private motion(board: Board, o: Otter, p: OtterPicture, struck: number, aims: boolean): Motion {
     const { b } = board;
     if (p.held) return 'carried';
     if (p.down) return 'down';
@@ -467,7 +473,7 @@ export class World {
     if (o.meal && o.meal.left > 0) return o.meal.eater === o.id ? 'eat' : 'reach';
     if (o.meal && o.meal.from < 0) return p.walking ? 'carry' : 'reach';
     if (p.load) return p.walking ? 'carry' : 'reach';
-    if (p.walking) return 'walk';
+    if (p.walking) return seenAs(o.idle?.act ?? '').walks ?? 'walk';
     if (p.swapping) return 'gear';
     if (o.device >= 0) {
       const at = b.objects.find((q) => q.id === o.device);
@@ -476,7 +482,41 @@ export class World {
     if (o.plot >= 0) return b.crops[String(o.plot)]?.sown ? 'harvest' : 'plant';
     if (p.working) return 'build';
     if (p.gear && b.raid !== null) return aims ? 'fire' : 'ready';
-    return free ? 'relax' : 'idle';
+    return 'idle';
+  }
+
+  /** The games under way, by the tile of their board: who throws, and how far that has got. */
+  private readonly games = new Map<number, ReturnType<typeof throwAt>>();
+  private play({ b, cfg }: Board, now: number): void {
+    this.games.clear();
+    for (const o of b.otters) {
+      if (o.idle && o.idle.mate > o.id && cfg.day.idle.pastimes[o.idle.act]?.at === 'board') this.games.set(o.idle.face, throwAt(now, o.idle.face, [o.id, o.idle.mate]));
+    }
+  }
+
+  /** What an otter does that has nothing else to do. It fills in how far that has got. */
+  private pastime(o: Otter, act: string, free: boolean, now: number): Motion {
+    const { state } = this;
+    const seen = seenAs(act);
+    if (seen.tosses) {
+      state.done = throwAt(now, o.id, [o.id]).share;
+      return seen.stands;
+    }
+    const game = this.games.get(o.idle?.face ?? -1);
+    if (game) {
+      state.done = game.share;
+      if (game.by === o.id) return 'toss';
+    } else if (o.idle && o.idle.mate >= 0) state.done = speaks(now, o.id, o.idle.mate);
+    return (free ? seen.sits : undefined) ?? seen.stands;
+  }
+
+  /** The pebble of whoever throws: in its paw, or over it. From a board it takes one for each throw. */
+  private toss(x: number, floor: number, y: number, angle: number, now: number): void {
+    const { ahead, side, up, high, grows, out } = PEBBLES;
+    const air = heightOf(this.state.done);
+    const far = ahead + out * air;
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    this.stamper.put(PEBBLE, ONE, x + c * far - s * side, floor + up + high * air, y + s * far + c * side, angle, rest(this.piece), now, undefined, 1 + grows * air);
   }
 
   private crew(session: Session, board: Board, show: Show, sunk: number): void {
@@ -497,7 +537,8 @@ export class World {
       state.fired = v.fired;
       state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;
       state.scarf = SCARVES[i % SCARVES.length] ?? null;
-      state.motion = this.motion(board, o, p, state.struck, v.aim !== null, !p.gear && b.raid === null && o.order < 0 && dutyOf(config, tick, o) === 'free');
+      state.motion = this.motion(board, o, p, state.struck, v.aim !== null);
+      if (state.motion === 'idle' && p.idle) state.motion = this.pastime(o, p.idle.act, b.raid === null && dutyOf(config, tick, o) === 'free', now);
       state.mood = o.hunger < cfg.day.hunger.low ? 'hungry' : p.face === 'tired' ? 'tired' : '';
       let m = this.motions.get(o.id);
       if (!m || m.at > now) this.motions.set(o.id, (m = { now: state.motion, before: state.motion, at: now - 1 }));
@@ -541,6 +582,7 @@ export class World {
         y += (from.y - y) * state.mix;
       }
       stamper.put(CREW, ONE, x, floor, y, angle, state, p.digs ? steady(now, i) : now);
+      if (state.motion === 'toss') this.toss(x, floor, y, angle, now);
       if (isOutside(board, o) && !p.down && !p.lying) this.outside.tool(angle, p.digs, now);
       else if (!p.lying && underTheSky(board, x, y)) this.outside.lamp(x, y);
       if (o.meal && o.meal.from < 0 && o.meal.left === 0 && !p.down && !p.lying) this.load(o.meal.item, 1, x, floor, y, angle, now);

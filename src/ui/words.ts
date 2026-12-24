@@ -79,7 +79,8 @@ export function doing(session: Session, board: Board, o: Otter): string {
   if (o.carry) return t('otter.haul', { item: t(`item.${o.carry.item}`) });
   if (o.order >= 0) return ordered();
   if (b.era.keeper === o.id) return t('otter.watch');
-  if (o.idle && isThere(board, o)) return t(`idle.${o.idle.act}`);
+  // A post is held on the way, too: whoever goes the round is hardly ever anywhere else.
+  if (o.idle && (isThere(board, o) || board.cfg.day.idle.posts.some((p) => p.id === o.idle?.act))) return t(`idle.${o.idle.act}`);
   const duty = dutyOf(board.config, calendarTick(b, session.world.clock), o);
   if (duty === 'work') return t(o.activity === 'cure' ? 'otter.idle' : 'otter.nothing');
   return t(duty === 'sleep' ? 'otter.toBed' : 'otter.idle');

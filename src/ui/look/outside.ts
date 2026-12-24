@@ -63,17 +63,42 @@ export function joinsOf(same: (dx: number, dy: number) => boolean): Joins {
 /** The weak lamps at night [director 2026-12-23]: over the rig, over each otter that digs, and over those on a deck without walls. [Strength from the stage; Claude, for testing] */
 const LAMP = { color: new THREE.Color('#ffd8a0'), k: 8, rig: { ahead: 2.8, up: 3, reach: 6 }, digger: { up: 1.7, reach: 5 }, open: { up: 1.7, reach: 4, k: 0.7 }, day: 0.95 };
 
-/** "To be dug": four thin corners round a tile, seen through everything. At night they are fainter, so that nothing dazzles. */
-const MARK = { color: '#d9cfb4', far: 0.43, long: 0.2, wide: 0.035, up: 0.5, night: 0.18, day: 0.5 };
-function corners(): THREE.BufferGeometry {
-  const { far, long, wide } = MARK;
-  const place: number[] = [];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const [w, d] of [[long, wide], [wide, long]] as const) {
-    const [x, z] = [sx * (far - w / 2), sz * (far - d / 2)];
-    for (const [i, j] of [[-1, 1], [1, 1], [1, -1], [-1, 1], [1, -1], [-1, -1]] as const) place.push(x + (i * w) / 2, 0, z + (j * d) / 2);
-  }
-  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(place, 3));
+/**
+ * "To be dug": a pickaxe over the tile that one sees through [director 2026-12-24], pale with a dark edge, so that it is
+ * found on sunlit stone and at night; then it is fainter, so that nothing dazzles.
+ */
+const MARK = { pale: '#ffe7ae', dark: '#101418', size: 0.94, up: 0.5, night: 0.42, day: 0.62 };
+function pickaxe(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'pickaxe',
+    uniforms: { uPale: { value: new THREE.Color(MARK.pale) }, uDark: { value: new THREE.Color(MARK.dark) }, uShare: { value: 1 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vAt;
+      void main() {
+        vAt = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uPale; uniform vec3 uDark; uniform float uShare;
+      varying vec2 vAt;
+      void main() {
+        // the handle runs from the lower left to the upper right, the head lies across its end
+        vec2 p = vec2(vAt.x + vAt.y, vAt.y - vAt.x) * 0.7071;
+        vec2 h = vec2(p.x, p.y - clamp(p.y, -0.24, 0.42));
+        float handle = length(h) - 0.034;
+        vec2 q = p - vec2(0.0, 0.17);
+        float a = atan(q.x, -q.y), end = 0.86, k = min(abs(a) / end, 1.0);
+        vec2 on = 0.41 * vec2(sin(clamp(a, -end, end)), -cos(clamp(a, -end, end)));
+        float head = length(q - on) - mix(0.058, 0.012, k * k);
+        float d = min(handle, head), soft = max(fwidth(d), 0.004);
+        float pale = 1.0 - smoothstep(-soft, soft, d);
+        float all = 1.0 - smoothstep(-soft, soft, d - 0.036);
+        gl_FragColor = vec4(mix(uDark, uPale, pale), all * uShare);
+      }`,
+    transparent: true, depthTest: false, depthWrite: false,
+  });
 }
+const sheet = (size: number): THREE.BufferGeometry => new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2);
 
 /** Middle of the back, on the clothes, in the space of the otter's model; and a paw, in that of its arm. */
 const BACK = [-0.26, 0.4, 0] as const;
@@ -91,7 +116,7 @@ const _e = new THREE.Euler();
 
 export class Outside {
   private readonly state = restState();
-  private readonly ink = new THREE.MeshBasicMaterial({ color: MARK.color, transparent: true, depthTest: false, depthWrite: false });
+  private readonly ink = pickaxe();
   private readonly marks: Batch;
 
   constructor(
@@ -100,7 +125,7 @@ export class Outside {
     /** What gives off dust in this picture. */
     private readonly airs: { of: KitModule; words: Words }[],
   ) {
-    this.marks = new Batch(scene, 'marks', corners(), this.ink, 32, { receive: false, order: 11 });
+    this.marks = new Batch(scene, 'marks', sheet(MARK.size), this.ink, 32, { receive: false, order: 11 });
   }
 
   private readonly rigs: RigAt[] = [];
@@ -110,7 +135,7 @@ export class Outside {
   begin(daylight: number): void {
     this.rigs.length = this.diggers.length = this.open.length = 0;
     this.marks.begin();
-    this.ink.opacity = MARK.night + (MARK.day - MARK.night) * daylight;
+    (this.ink.uniforms.uShare as THREE.IUniform).value = MARK.night + (MARK.day - MARK.night) * daylight;
   }
   end(): void {
     this.marks.end();

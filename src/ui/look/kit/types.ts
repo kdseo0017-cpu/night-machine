@@ -14,6 +14,8 @@ export type Motion =
   | 'idle' | 'walk'
   // otters
   | 'carry' | 'build' | 'dig' | 'reach' | 'cook' | 'plant' | 'harvest' | 'eat' | 'relax' | 'ready' | 'fire' | 'hit' | 'gear' | 'sleep' | 'down'
+  // passing the time and holding a post (../pastimes.ts); `Sat` = the same, sitting on the floor
+  | 'lean' | 'scan' | 'patrol' | 'warm' | 'pat' | 'talk' | 'talkSat' | 'sip' | 'clean' | 'doze' | 'toss' | 'watch' | 'watchSat'
   // with a hurt one over the shoulder; hanging there
   | 'haul' | 'carried'
   // monsters; `cling` = pressed against a hull that drives
@@ -106,7 +108,7 @@ export interface KitState {
   /** Tiles it has walked; tiles a second. */
   walked: number;
   speed: number;
-  /** Seconds since the motion began (dying), and how far it has got, 0-1 (changing clothes). */
+  /** Seconds since the motion began (dying), and how far it has got, 0-1 (changing clothes, a throw with a pebble; of a talk its own share). */
   since: number;
   done: number;
   /** Strikers: seconds until the blow lands, and between two blows. */
