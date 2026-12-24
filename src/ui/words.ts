@@ -315,7 +315,7 @@ function thingHtml(session: Session, board: Board, tile: number): string {
       if (device.makes.length > 1 && !device.recipes) {
         parts.push(`<div class="label">${escape(t('device.makes'))}</div><div class="row">${device.makes.map((item) => sender({ type: 'device.make', object: o.id, item }, `${swatch(item)}${escape(t(`item.${item}`))}`, o.makes === item)).join('')}</div>`);
       }
-      if (device.takes && !device.recipes) parts.push(meter(t('device.input', { item: t(`item.${device.takes.item}`) }), o.holds[device.takes.item] ?? 0, device.takes.room, itemLook(device.takes.item).face));
+      if (device.takes) parts.push(meter(t('device.input', { item: t(`item.${device.takes.item}`) }), o.holds[device.takes.item] ?? 0, device.takes.room, itemLook(device.takes.item).face));
       if (!device.recipes) parts.push(meter(t('device.tray', { item: t(`item.${o.makes}`) }), trayVolume(cfg, device, o), device.outVolume, itemLook(o.makes).face));
       for (const item of device.makes) parts.push(targetHtml(board, item));
     }
