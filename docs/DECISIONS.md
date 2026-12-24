@@ -1923,17 +1923,31 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 "Approved" means ops' proposal that the director accepted. All numbers here are *[for testing]*.
 
 - **Decided — walls are a track of their own beside the main builds (2, 3, 4 ...), and it is the only extra track (director).** It covers the steps, the research they need and their looks.
-- **Decided — the wall has seven steps (ops' proposal after the outside assistant's list and a study of real methods, approved).** Each is a real method of building or armour, laid over the one before; nothing is torn down.
+- **Decided — the wall has seven steps (ops' proposal after the outside assistant's list and a study of real methods, approved).** Each is a real method of building or armour, laid over the one before; nothing is torn down. *(Changed later the same day: six steps. See "2026-12-24 (addendum 25) — the wall has six steps, and quiet tops".)*
   1. Granite: stone.
-  2. Cramped stone: a thick iron cramp across every joint between two tiles. Stone wall plus 5 steel, health 800, no research. Cheap enough to close a whole ring early.
+  2. Cramped stone: a thick iron cramp across every joint between two tiles. Stone wall plus 5 steel, health 800, no research. Cheap enough to close a whole ring early. *(Changed later the same day. See "2026-12-24 (addendum 25) — the wall has six steps, and quiet tops".)*
   3. Iron-edged reinforced concrete: 35 steel and 20 stone more, health 2000. The main wall.
-  4. Tensioned fibre concrete: fiberwood and steel. Thick cables are drawn tight along the wall. Cracks do not spread, so it is repaired faster.
+  4. Tensioned fibre concrete: fiberwood and steel. Thick cables are drawn tight along the wall. Cracks do not spread, so it is repaired faster. *(Changed later the same day. See "2026-12-24 (addendum 25) — the wall has six steps, and quiet tops".)*
   5. Rolled steel armour: steel and components. Small claws hardly bite.
   6. Polymer composite armour: polymer and steel. Sloped plates over a black layer; a big monster's blow is halved.
-  7. Active wall: steel, components and power. Its root is electric armour, two plates with a charge between them, which has been tested on vehicles. What strikes the wall is hurled back by the discharge; then the wall charges again from the base's power, which it shares with the turrets. Loaded or spent is told by the shape of the plates, not by lamps.
+  7. Active wall: steel, components and power. Its root is electric armour, two plates with a charge between them, which has been tested on vehicles. What strikes the wall is hurled back by the discharge; then the wall charges again from the base's power, which it shares with the turrets. Loaded or spent is told by the shape of the plates, not by lamps. *(Changed later the same day. See "2026-12-24 (addendum 25) — the wall has six steps, and quiet tops".)*
 - **Decided — steel up to reinforced concrete stays 40 in all (approved):** 5 for the cramps and 35 for the concrete. The study had advised 30; it is tried if nobody builds it.
 - **Decided — reinforced concrete is opened by research, about 16 hours (approved).** This changes "no research is needed" in addendum 22. From step 3 on every step has its research.
 - **Decided — demolishing a wall gives back all its steel and none of its stone (approved);** it was half of everything. Reason: a new module turns outer walls into inner ones (18 tiles from two modules to four), and with half lost nobody would strengthen walls and also enlarge the base. It fits the director's rule that the bars are used again.
-- **Decided — the order follows the materials (approved):** fiberwood opens step 4, components step 5, polymer step 6, a bigger generator step 7. Build 3 brings steps 1 to 3; the others come after it, together with bigger monsters, a larger income and longer games. The wall's steps are a list in the config, never a fixed number in the code.
-- Looks: all seven are being drawn as drafts for the director.
+- **Decided — the order follows the materials (approved):** fiberwood opens step 4, components step 5, polymer step 6, a bigger generator step 7. Build 3 brings steps 1 to 3; the others come after it, together with bigger monsters, a larger income and longer games. The wall's steps are a list in the config, never a fixed number in the code. *(Changed later the same day: components step 4, polymer step 5, a bigger generator step 6. See "2026-12-24 (addendum 25) — the wall has six steps, and quiet tops".)*
+- Looks: all seven are being drawn as drafts for the director. *(Redesigned later the same day. See "2026-12-24 (addendum 25) — the wall has six steps, and quiet tops".)*
 - Dropped: plain concrete, bitumen armour as a step of its own (its black layer lives on in step 6), a steel box as the last step, reactive armour with blocks that must be put on again.
+
+## 2026-12-24 (addendum 25) — the wall has six steps, and quiet tops
+
+- **Decided — the wall is redesigned after the outside assistant's plan, with six steps (director).** The first drafts of seven steps disappointed the director. This replaces the list of steps in "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research"; its prices up to reinforced concrete, the research and the refund stay.
+  1. Granite: stays as it is.
+  2. Stone bound with iron bands: two thin black iron bands run unbroken along both edges of the wall, iron caps only at corners. This replaces the cramps; price, health and "no research" stay (*Claude's reading*).
+  3. Reinforced concrete: the lightest and calmest step.
+  4. Rolled steel armour: cold blue-grey ship plate, its top bent slightly to both sides, one long glint of metal, no bright rivets.
+  5. Polymer composite armour: dead matt graphite black with one thin band of dark brass or olive along its middle.
+  6. Active wall (high-voltage armour): black iron with a conductor of dark copper around its outer edge; when charged, a soft warm amber shows at corners and wide intervals only. No blue light. What it does stays as decided: it throws back what strikes it and charges again from the base's power.
+- Dropped: tensioned fibre concrete.
+- **Decided — rules for the looks of all walls (outside assistant's rules, director):** no pattern repeated on every tile; the top stays quiet; only long lines along the wall; steps differ by warmth, lightness and shine of the material, not by ornaments. Every new drawing shows neighbouring steps side by side on one base.
+- *From addendum 24, for testing:* a door goes through the same steps at the same price as the wall. An intact wall gives back all its steel when demolished; the wreck of a breached one, if cleared away, still a quarter, because a breach is meant to hurt (*Claude's reading*).
+- *Proposed (ops, not answered yet):* fiberwood goes into step 5 instead, as cloth soaked in polymer and pressed hard, a real material (cotton laminate); armour of steps 5 and 6 only on outer walls if its plates stand out.
