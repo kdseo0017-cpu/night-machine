@@ -510,6 +510,7 @@ Shapes and signs:
 - **LK-R51 A vein lies flush** in darkened earth, with only its rough upper faces showing (director, 2026-12-24: the machine drives over it). Under the deck neither veins nor shale are drawn.
 - **LK-R52 The outline of the goal** has no tint where it overlaps the base, or everybody's work would lie under it for the last tiles of the way.
 - **LK-R53 Pictures on the build buttons** are drawn from the same models as the things in the base, whole, in one even light, a gun turned a little to the side. The plain drawing keeps its flat pictures, and so does the module, which has no model of its own.
+- **LK-R54 Doors** begin to swing when a walking otter is 1.1 tiles away and heads for them, so that nobody walks through the leaf. In the rules the door still opens only when the otter steps into it.
 
 Speed:
 

@@ -151,10 +151,20 @@ export class Overlay {
     ctx.fillStyle = color;
     for (const m of modulesOf(b)) ctx.fillRect(m.x + dx, m.y + dy, b.deck.size, b.deck.size);
     ctx.restore();
-    for (const m of modulesOf(b)) {
-      ctx.globalAlpha = 0.9;
-      ctx.strokeRect(m.x + dx, m.y + dy, b.deck.size, b.deck.size);
+    // Only round the whole: no line where one module joins another.
+    const { size } = b.deck;
+    const joined = (x: number, y: number): boolean => modulesOf(b).some((m) => m.x === x && m.y === y);
+    ctx.beginPath();
+    for (const { x, y } of modulesOf(b)) {
+      const [x0, y0, x1, y1] = [x + dx, y + dy, x + dx + size, y + dy + size];
+      for (const [ox, oy, ...line] of [[0, -size, x0, y0, x1, y0], [size, 0, x1, y0, x1, y1], [0, size, x1, y1, x0, y1], [-size, 0, x0, y1, x0, y0]] as const) {
+        if (joined(x + ox, y + oy)) continue;
+        ctx.moveTo(line[0], line[1]);
+        ctx.lineTo(line[2], line[3]);
+      }
     }
+    ctx.globalAlpha = 0.9;
+    ctx.stroke();
     for (const o of b.objects) {
       const side = objectDef(cfg, o).onHull && outward(board, o.tile);
       if (!side) continue;

@@ -72,6 +72,8 @@ export interface WorldLight {
   lamps: ReadonlyMap<number, { angle: number }>;
 }
 
+/** A door begins to swing when a walking otter is so many tiles from it. [Claude, for testing] */
+const AHEAD = 1.1;
 /** The bar of the combat lever takes so many seconds from one side to the other; its number among the slides is no tile's and no object's. [Claude, for testing] */
 const LEVER = { slide: 0.5, seconds: 0.4 };
 /** From here on a lid lets one see what lies under it. */
@@ -155,7 +157,7 @@ export class World {
     stamper.begin();
     this.play(board, show.now);
     this.outside.begin(show.daylight);
-    this.structures(board, show, light);
+    this.structures(session, board, show, light);
     this.furniture(board, show, light);
     this.crops(board, show.now);
     this.ground(board, show, view, sunk);
@@ -167,11 +169,24 @@ export class World {
     stamper.end();
   }
 
-  private structures(board: Board, show: Show, light: WorldLight): void {
+  /** Tiles that somebody is about to walk onto. */
+  private ahead(session: Session, { b, d }: Board, show: Show): Set<number> {
+    const tiles = new Set<number>();
+    for (const o of b.otters) {
+      const at = o.cost > 0 && !o.down ? session.spot('otter', o.id) : undefined;
+      if (!at) continue;
+      const { angle } = show.otterView(o.id);
+      tiles.add(Math.floor(at.y + 0.5 + Math.sin(angle) * AHEAD) * d.width + Math.floor(at.x + 0.5 + Math.cos(angle) * AHEAD));
+    }
+    return tiles;
+  }
+
+  private structures(session: Session, board: Board, show: Show, light: WorldLight): void {
     const { b, d, map, cfg, config } = board;
     const { stamper, state } = this;
     const { now, wallHits } = show;
     this.walls.update(board, wallHits);
+    const ahead = this.ahead(session, board, show);
     for (const key of Object.keys(map.base)) {
       const base = map.base[key];
       const tile = Number(key);
@@ -182,7 +197,9 @@ export class World {
       rest(state);
       // Its leaf lies along the wall it stands in.
       const yaw = runsUp(board, tile) ? Math.PI / 2 : 0;
-      state.open = this.slide(tile * 2, base.door?.open === true ? 1 : 0, show.dt);
+      // The leaf swings before whoever comes, not through them: the rules open the door only when they are in it.
+      const open = base.door?.open === true || (base.door?.locked === false && ahead.has(tile));
+      state.open = this.slide(tile * 2, open ? 1 : 0, show.dt);
       state.locked = this.slide(tile * 2 + 1, base.door?.locked === true ? 1 : 0, show.dt);
       // Just struck, it shakes, as the wall does.
       const hit = base.wrecked ? undefined : wallHits.get(tile);
