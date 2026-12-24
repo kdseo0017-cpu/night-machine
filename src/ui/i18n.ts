@@ -5,7 +5,7 @@ const EN = {
   'app.stage': 'Build 3 · growth',
 
   'intro.1': 'Two modules have got away, and one side is torn open. Close it with walls, with a door in it, and build beds: the first raid comes on the evening of day 2.',
-  'intro.2': 'While the machine is anchored, otters dig ore and stone outside and a rig pumps shale. A smelter turns ore into steel, and steel into turrets.',
+  'intro.2': 'While the machine is anchored, otters dig ore and stone outside and a rig pumps shale. A smelter turns ore into steel, and at the workbench steel becomes turrets.',
   'intro.3': 'Raids come every few days. When the alarm sounds, pull the lever: all power goes to the turrets.',
   'intro.4': 'After day {light} the dark era begins. For {days} days the machine must keep moving: put by {fuel} shale or more.',
   'intro.5': 'A machine that stands still in the dark for {grace} seconds is swallowed, and all stops together may last {credit}. If every otter goes down, it is over too.',
@@ -732,7 +732,7 @@ const KO: Record<TextKey, string> = {
   'app.stage': '세 번째 버전 · 성장',
 
   'intro.1': '모듈 두 개만 겨우 빠져나왔고, 한쪽이 뜯겨 열려 있습니다. 문이 있는 벽으로 막고 침대를 지으세요. 첫 습격은 2일째 저녁에 옵니다.',
-  'intro.2': '정박한 동안 수달이 밖에서 원광과 돌을 캐고, 데릭이 셰일을 퍼 올립니다. 제련기가 원광을 강철로 만들고, 강철로 포탑을 짓습니다.',
+  'intro.2': '정박한 동안 수달이 밖에서 원광과 돌을 캐고, 데릭이 셰일을 퍼 올립니다. 제련기가 원광을 강철로 만들고, 작업대에서 강철로 포탑을 만듭니다.',
   'intro.3': '며칠마다 습격이 옵니다. 경보가 울리면 레버를 내리세요. 모든 전력이 포탑으로 갑니다.',
   'intro.4': '{light}일이 지나면 암흑기가 옵니다. {days}일 동안 계속 달려야 하니 셰일을 {fuel}개 이상 모으세요.',
   'intro.5': '어둠 속에 {grace}초 멈춰 있으면 삼켜집니다. 암흑기 한 번에 다 합쳐 {credit}초까지 멈출 수 있습니다. 수달이 모두 쓰러져도 끝입니다.',
