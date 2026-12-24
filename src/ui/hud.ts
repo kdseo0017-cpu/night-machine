@@ -73,6 +73,11 @@ export function fleesNow({ sky, sim, hourTicks }: Session): boolean {
   return sky.dark || sky.toDark <= sim.config.battle.era.warningHours * hourTicks;
 }
 
+/** Waits the machine for fuel, so that the button calls its way off? Not in the dark: to stand there is the end. */
+export function callsOff(session: Session): boolean {
+  return awaitsFuel(session.board().b.travel) && !session.sky.dark;
+}
+
 const TOOLS = ['drive', 'dig', 'demolish', 'repair', 'rebuild', 'undo'] as const;
 
 /** The windows over the base: the table of work and the log. */
@@ -394,7 +399,7 @@ export class Hud {
     const plan = fuelPlan(board, sky);
     const flees = fleesNow(session);
     const thirsty = awaitsFuel(b.travel);
-    const leaving = called || phase === 'moving' || phase === 'folding' || (thirsty && !flees);
+    const leaving = called || phase === 'moving' || phase === 'folding' || callsOff(session);
     show(drive, !watching && !over);
     // In the dark every second counts: one press, and it is off. Else the player points at a place.
     put(byId('driveName'), t(leaving ? 'drive.anchor' : flees ? 'drive.go' : 'tool.drive'));
