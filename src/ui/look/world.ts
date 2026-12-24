@@ -4,7 +4,7 @@ import type { Goods } from '../../config';
 import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { runsUp } from '../doorway';
-import { isConcrete } from './concrete';
+import { stepAt } from './concrete';
 import { calendarTick, dutyOf } from '../../sim/battle/calendar';
 import { deviceStatus, readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
@@ -22,7 +22,7 @@ import { bedUnder } from '../panels';
 import { anchorShare, GHOST_SECONDS, otterPicture, shelfPlaces, STROKES, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
-import { CREW, goodsOf, ITEMS, KIT, kitOf, STRONG_DOOR, PEBBLE, stackOf } from './kit';
+import { CREW, goodsOf, ITEMS, KIT, kitOf, doorOf, PEBBLE, stackOf } from './kit';
 import { ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
@@ -205,7 +205,7 @@ export class World {
       // Just struck, it shakes, as the wall does.
       const hit = base.wrecked ? undefined : wallHits.get(tile);
       const by = hit ? jolt(hit) : 0;
-      const kit = isConcrete(x - 0.5, y - 0.5) ? STRONG_DOOR : kitOf(base.def);
+      const kit = doorOf(stepAt(x - 0.5, y - 0.5));
       stamper.put(kit, this.shape(1, 1, stage, 0), x + (hit?.dx ?? 0) * by, 0, y + (hit?.dy ?? 0) * by, yaw, state, now);
     }
     for (const key of Object.keys(map.mount)) {
