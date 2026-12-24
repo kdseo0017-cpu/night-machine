@@ -1298,7 +1298,7 @@ expect(crowd > 20 && (look || (own < 8 && (large || frames.fps >= 55))), `chase 
 await clear('a chase');
 await wordsWhole('a chase');
 await press('#lever');
-await until('the turrets wake', (x) => x.state.battle.travel.phase === 'anchored', 15);
+await until('the turrets wake', (x) => x.state.battle.travel.phase === 'anchored', 40);
 expect((await battle()).leverDown, 'pulling the lever on the move anchors first');
 }
 
@@ -1521,10 +1521,15 @@ await page.evaluate(() => {
     throw new DOMException('full', 'QuotaExceededError');
   };
 });
+// The words are gone after three seconds, and without a graphics card that is a picture or two: they are caught as they come.
+await page.evaluate(() => {
+  globalThis.said = '';
+  const box = document.getElementById('say');
+  new MutationObserver(() => (globalThis.said += box.textContent)).observe(box, { childList: true });
+});
 await press('#options');
 await press('#toTitle');
-await wait(200);
-expect(!(await page.isVisible('#intro')) && (await text('#say')).includes('저장 없이'), 'a save that fails on the way to the title says so');
+expect((await page.evaluate(() => globalThis.said)).includes('저장 없이') && !(await page.isVisible('#intro')), 'a save that fails on the way to the title says so');
 await shot('38-not-saved');
 await press('#toTitle');
 expect(await page.isVisible('#intro'), 'and the next press leaves');
