@@ -6,7 +6,7 @@ import { battleConfig } from '../config';
 import { hashWorld, replay } from '../core';
 import { battleBot } from '../../tools/bots/battlebots';
 import { setLang, t, TEXTS } from './i18n';
-import { itemLook, lookOf } from './looks';
+import { itemLook, itemSign, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
 import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef } from '../sim/battle/derive';
@@ -48,7 +48,7 @@ describe('texts', () => {
     for (const id of [...Object.keys(buildings), ...Object.keys(battle.objects)]) expect([id, `thing.${id}` in TEXTS.en]).toEqual([id, true]);
     const plain = lookOf('nothing');
     for (const id of [...Object.keys(buildings), ...Object.keys(battle.objects), ...Object.keys(battle.terrain), ...Object.keys(battle.monsters)]) expect([id, lookOf(id) === plain]).toEqual([id, false]);
-    for (const id of Object.keys(battle.items)) expect([id, itemLook(id) === itemLook('nothing'), `item.${id}` in TEXTS.en, `item.${id}.about` in TEXTS.en]).toEqual([id, false, true, true]);
+    for (const id of Object.keys(battle.items)) expect([id, itemLook(id) === itemLook('nothing'), itemSign(id) === '', `item.${id}` in TEXTS.en, `item.${id}.about` in TEXTS.en]).toEqual([id, false, false, true, true]);
     for (const id of [...Object.keys(battle.structures), ...Object.keys(battle.objects)]) expect([id, `about.${id}` in TEXTS.en]).toEqual([id, true]);
   });
 

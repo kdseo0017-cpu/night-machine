@@ -61,11 +61,11 @@ export interface ItemLook {
 }
 
 const ITEM_LOOKS: Record<string, ItemLook> = {
-  shale: { face: '#4a4f6b', light: '#8d93c0', dark: '#23263a' },
-  ore: { face: '#c2662f', light: '#f2a56b', dark: '#6b3413' },
-  stone: { face: '#b7b2a4', light: '#e6e2d6', dark: '#6d695e' },
-  steel: { face: '#a9d3e6', light: '#f0fbff', dark: '#4c7486' },
-  mushroom: { face: '#c9a2d8', light: '#f3ddfb', dark: '#6b4a78' },
+  shale: { face: '#5f666f', light: '#c0c7ce', dark: '#3d434b' },
+  ore: { face: '#e0772e', light: '#ffab66', dark: '#7a4630' },
+  stone: { face: '#978c7e', light: '#c4baac', dark: '#5f574d' },
+  steel: { face: '#8fbbdc', light: '#dcf0ff', dark: '#4f7898' },
+  mushroom: { face: '#df6a4f', light: '#fbe9d0', dark: '#7d3022' },
   fineMeal: { face: '#ffb84a', light: '#ffe7a8', dark: '#8a5414' },
   simpleMeal: { face: '#d8c48a', light: '#f6ebc6', dark: '#7a683a' },
   preservedMeal: { face: '#8fae6a', light: '#d3e6b6', dark: '#4a5f33' },
@@ -77,17 +77,28 @@ export function itemLook(id: string): ItemLook {
   return ITEM_LOOKS[id] ?? PLAIN_ITEM;
 }
 
-/** The sign of a food, on a field of 20 by 20: raw, a fine dish under its cover, a bowl, a tin. Everything else is a square of its colour. */
-const FOOD_SIGNS: Record<string, (look: ItemLook) => string> = {
-  mushroom: ({ face, dark }) => `<path d="M7.5 9h5l.8 7.2a1.5 1.5 0 0 1-1.5 1.8H8.2a1.5 1.5 0 0 1-1.5-1.8z" fill="#efe3d0"/><path d="M1.5 10.5C1.5 5.5 5.3 2.2 10 2.2s8.5 3.3 8.5 8.3c0 .8-17 .8-17 0z" fill="${face}" stroke="${dark}"/><circle cx="7" cy="6.7" r="1.3" fill="#fff"/><circle cx="12.5" cy="7.5" r="1.1" fill="#fff"/>`,
-  fineMeal: ({ face, dark }) => `<path d="M3 13.5a7 7 0 0 1 14 0z" fill="${face}" stroke="${dark}"/><circle cx="10" cy="5" r="1.5" fill="${face}" stroke="${dark}"/><path d="M1.5 15.7h17" stroke="#fff2cf" stroke-width="2.2" stroke-linecap="round"/><path d="M6 11.5a4.2 4.2 0 0 1 2.7-2.8" stroke="#fff" fill="none" stroke-linecap="round"/>`,
-  simpleMeal: ({ face, dark }) => `<path d="M2 10h16a8 7.5 0 0 1-16 0z" fill="${face}" stroke="${dark}"/><path d="M7 7.5c-1.2-1.7 1.2-2.3 0-4.3M12 7.5c-1.2-1.7 1.2-2.3 0-4.3" stroke="#dfe8ed" fill="none" stroke-width="1.3" stroke-linecap="round"/>`,
-  preservedMeal: ({ face, dark }) => `<path d="M4 4.5v11.2c0 1.3 2.7 2.3 6 2.3s6-1 6-2.3V4.5z" fill="#b9c4cb" stroke="#56616a"/><path d="M4 8.2c0 1.2 2.7 2.2 6 2.2s6-1 6-2.2v5c0 1.2-2.7 2.2-6 2.2s-6-1-6-2.2z" fill="${face}" stroke="${dark}"/><ellipse cx="10" cy="4.5" rx="6" ry="2.3" fill="#e3eaee" stroke="#56616a"/>`,
+/** A drawing on whole pixels: the field of a sign counts 20 and is shown 18 pixels wide. */
+export const pixels = (drawing: string): string => `<g transform="scale(${20 / 18})">${drawing}</g>`;
+
+/**
+ * The signs of the items, on a field of 20 by 20: one or two of the real thing in two or three flat tones. Each has an
+ * outline of its own, so that nobody needs the colour to tell them apart, and what is dark has a light upper edge.
+ */
+const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
+  shale: ({ face, light, dark }) =>
+    pixels(`<path d="M1 13l2-2h11l2 2-2 2H3z" fill="${dark}"/><path d="M3 9l2-2h10l2 2-2 2H5z" fill="${dark}"/><path d="M1 5.5L4 3h7l2 2.5L11 7H3z" fill="${face}"/><path d="M1.5 5.5l2.7-2h6.6l1.7 2M4 7.5h12M2 11.5h13" stroke="${light}" fill="none"/>`),
+  ore: ({ face, light, dark }) => pixels(`<path d="M1 13l1-5 3-2 2-5 4 3h3l3 5-2 2 1 4-7 2-5-2z" fill="${dark}"/><path d="M5 6l2-5 4 3-1 4-4 1z" fill="${light}"/><path d="M6 10l5-1 3 2-1 4-5 1z" fill="${face}"/>`),
+  stone: ({ face, light, dark }) => pixels(`<path d="M1 7l2-3h10l1 2 3 3v6H1z" fill="${face}"/><path d="M1 7l2-3h10l1 3z" fill="${light}"/><path d="M13 7h1l3 2v1l-3-1z" fill="${dark}"/>`),
+  steel: ({ face, light }) => pixels(`<path d="M1 12L12 1l2 2L3 14zM4 15L15 4l2 2L6 17z" fill="${face}"/><path d="M1 12L12 1l1 1L2 13zM4 15L15 4l1 1L5 16z" fill="${light}"/><path d="M5.8 7.2l1.4-1.4 5 5-1.4 1.4z" fill="#333c46"/>`),
+  mushroom: ({ face, light, dark }) => pixels(`<path d="M7 9h4l1 7-1 1H7l-1-1z" fill="${light}"/><path d="M1 9c0-4.5 3.5-7.5 8-7.5S17 4.5 17 9l-1 1H2z" fill="${face}"/><path d="M1 9h16l-1 1H2z" fill="${dark}"/><path d="M5 5h2v2H5zM11 6h2v2h-2zM9 3h1v1H9z" fill="${light}"/>`),
+  fineMeal: ({ face, light, dark }) => pixels(`<circle cx="9" cy="4" r="2" fill="${face}"/><path d="M3 12a6 6.5 0 0 1 12 0z" fill="${face}"/><path d="M5 10.5C5.3 9 6 8 7.5 7.5" stroke="${light}" fill="none"/><path d="M3 11h12v1H3z" fill="${dark}"/><path d="M1 13h16v2H1z" fill="${light}"/>`),
+  simpleMeal: ({ face, light, dark }) => pixels(`<path d="M1 9h16c0 4-2.5 7-5 7H6c-2.5 0-5-3-5-7z" fill="${face}"/><path d="M1 9h16v1.5H1z" fill="${light}"/><path d="M4 14h10l-2 2H6z" fill="${dark}"/><path d="M6.5 7.5c-1.5-1.5 1.5-3 0-5M11.5 7.5c-1.5-1.5 1.5-3 0-5" stroke="#dfe8ed" fill="none" stroke-width="1.2"/>`),
+  preservedMeal: ({ face, dark }) => pixels(`<path d="M3 4h12v11c0 1-2.5 2-6 2s-6-1-6-2z" fill="#aab6be"/><path d="M3 7h12v7H3z" fill="${face}"/><path d="M3 8.5h12M3 11.5h12" stroke="${dark}"/><path d="M3 4c0-1.5 2.5-2.5 6-2.5s6 1 6 2.5-2.5 2-6 2-6-.5-6-2z" fill="#e3eaee"/>`),
 };
 
 /** The drawing of an item's sign as SVG, or '' when it has none. */
 export function itemSign(id: string): string {
-  return FOOD_SIGNS[id]?.(itemLook(id)) ?? '';
+  return ITEM_SIGNS[id]?.(itemLook(id)) ?? '';
 }
 
 /** Mouths for the steps of the mood, the lowest first, in the same field. */
