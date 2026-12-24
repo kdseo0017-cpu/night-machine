@@ -1,10 +1,11 @@
 // Guns as goods: what the workbench makes, an otter carries and a wall takes. The guns themselves, without power and in small.
-//   state: { kind: 'turret' | 'mortar', x, y, z, yaw, scale, made: 0..1 = how far it is put together at the workbench }
+//   state: { kind: 'turret' | 'mortar' | 'flame', x, y, z, yaw, scale, made: 0..1 = how far it is put together at the workbench }
 import { Mesher, Rig, RigSet } from './kit.js';
 import { piece as turret } from './turret.js';
 import { piece as mortar } from './mortar.js';
+import { piece as flame } from './flame.js';
 
-const M = { turret, mortar };
+const M = { turret, mortar, flame };
 export const KINDS = Object.keys(M);
 /** Tiles from side to side, at scale 1. */
 const SIZE = 0.6;

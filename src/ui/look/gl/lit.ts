@@ -179,6 +179,10 @@ varying float vNmHeat;
 #if NM_RIG == 1
 varying vec3 vNmGlow;
 #endif
+#if NM_HOT == 1
+varying vec2 vNmHot;
+varying vec3 vNmHotAt;
+#endif
 `;
 /** The models' moving parts (models/kit/rig.js): every copy has one row in a small table; three texels are one part's matrix. */
 export const RIG_PARS = /* glsl */ `
@@ -201,6 +205,13 @@ export const RIG_COLOR = /* glsl */ `
   int nmG = int( aMat.z + 0.5 ), nmT = int( aMat.w + 0.5 ), nmA0 = int( uRigAt.x + 0.5 ), nmA1 = int( uRigAt.y + 0.5 );
   vec3 nmTint = texelFetch( uRigTex, ivec2( nmA1 + nmT, gl_InstanceID ), 0 ).rgb;
   vNmGlow = vec3( 0.0 );
+  #if NM_HOT == 1
+    // Stone in fire: channel 2 is no light of its own but how hot the whole thing is, and what the paint has over 2 is how
+    // late this corner begins to glow. All other stone glows late.
+    vNmHot = vec2( texelFetch( uRigTex, ivec2( nmA0, gl_InstanceID ), 0 ).y, nmG == 2 ? ( aMat.z - 2.0 ) / 0.45 : nmG == 0 ? 0.7 : 9.0 );
+    vNmHotAt = position + vec3( aBone, 0.0, float( gl_InstanceID ) );
+    if ( nmG == 2 ) nmG = 0;
+  #endif
   if ( nmG > 0 ) {
     vec4 nmLv = texelFetch( uRigTex, ivec2( nmA0 + ( nmG - 1 ) / 4, gl_InstanceID ), 0 );
     vNmGlow = color * nmTint * nmLv[ ( nmG - 1 ) - ( ( nmG - 1 ) / 4 ) * 4 ];
@@ -224,6 +235,8 @@ const VERT_MAIN = /* glsl */ `
   #endif
 }
 `;
+/** How stone glows with its heat (0-1): how far its heat reaches, how much later the last corners begin, how grainy it is, from where on it shows, how bright it gets. [Claude, for testing] */
+const HOT = { reach: 1.06, late: 0.58, grain: 0.16, from: 0.3, light: 1.25 };
 const FRAG_PARS = /* glsl */ `
 varying vec3 vNmW;
 #if NM_VMAT == 1
@@ -234,6 +247,19 @@ varying float vNmHeat;
 #endif
 #if NM_RIG == 1
 varying vec3 vNmGlow;
+#endif
+#if NM_HOT == 1
+varying vec2 vNmHot;
+varying vec3 vNmHotAt;
+float nmGrain( vec3 p ) {
+  vec3 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  vec4 h = vec4( 0.0, 157.0, 113.0, 270.0 ) + dot( i, vec3( 1.0, 157.0, 113.0 ) );
+  vec4 a = fract( sin( h ) * 43758.5453 ), b = fract( sin( h + 1.0 ) * 43758.5453 );
+  vec4 x = mix( a, b, f.x );
+  vec2 y = mix( x.xz, x.yw, f.y );
+  return mix( y.x, y.y, f.z );
+}
 #endif
 uniform sampler2D uZoneA;
 uniform sampler2D uZoneB;
@@ -292,6 +318,16 @@ const FRAG_MAT = /* glsl */ `
 const FRAG_HEAT = /* glsl */ `
 #if NM_RIG == 1
   totalEmissiveRadiance += vNmGlow;
+#endif
+#if NM_HOT == 1
+  if ( vNmHot.x > 0.15 && vNmHot.y < 2.0 ) {
+    // glowing stone: orange from the very first, never the red of the eyes; yellow at its hottest
+    float nmAt = clamp( ( vNmHot.x * ${HOT.reach.toFixed(2)} - vNmHot.y * ${HOT.late.toFixed(2)} - ${HOT.grain.toFixed(2)} * nmGrain( vNmHotAt * 11.0 ) - ${HOT.from.toFixed(2)} ) / ${(1 - HOT.from).toFixed(2)}, 0.0, 1.0 );
+    vec3 nmEmber = mix( mix( vec3( 1.0, 0.24, 0.025 ), vec3( 1.0, 0.36, 0.05 ), smoothstep( 0.0, 0.5, nmAt ) ), vec3( 1.0, 0.56, 0.13 ), smoothstep( 0.5, 1.0, nmAt ) );
+    totalEmissiveRadiance += nmEmber * ( ${HOT.light.toFixed(2)} * nmAt * sqrt( nmAt ) );
+    // and the fire blackens it
+    diffuseColor.rgb *= 1.0 - 0.88 * smoothstep( 0.15, 0.6, vNmHot.x );
+  }
 #endif
 #if NM_SHARD == 1
   {
@@ -457,6 +493,8 @@ export interface LitOptions {
   relief?: boolean;
   /** The broken stone of a monster. */
   shard?: boolean;
+  /** Stone that glows when it is hot: channel 2 of its model says how hot. */
+  hot?: boolean;
   /** How many times the usual share of the hull's cold night light it takes. */
   keep?: number;
   /** How many times that share its ruins take, low over the deck. */
@@ -470,11 +508,11 @@ export interface LitOptions {
 }
 
 /** Turns a MeshStandardMaterial into one that takes the light of this renderer. */
-export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false, shard = false, keep = 1, ruins = 0, edge = false, rock = null, rig = null }: LitOptions = {}): T {
+export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false, shard = false, hot = false, keep = 1, ruins = 0, edge = false, rock = null, rig = null }: LitOptions = {}): T {
   const bit = (on: boolean): number => (on ? 1 : 0);
   const ground = rock === 'rock' ? 1 : rock === 'soil' ? 2 : 0;
   const own = mat as { defines?: Record<string, unknown> };
-  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_SHARD: bit(shard), NM_RIG: bit(rig !== null), NM_ROCK: ground, NM_EDGE: bit(edge) };
+  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_SHARD: bit(shard), NM_RIG: bit(rig !== null), NM_ROCK: ground, NM_EDGE: bit(edge), NM_HOT: bit(hot && rig !== null) };
   mat.userData.lit = true;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, { uKeepMine: { value: new THREE.Vector2(keep, ruins) } }, rig);
@@ -496,6 +534,6 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${FRAG_LIGHT}`)
       .replace('#include <opaque_fragment>', `${FRAG_EAT}\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `nm:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}${ground}${bit(edge)}`;
+  mat.customProgramCacheKey = () => `nm:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}${ground}${bit(edge)}${bit(hot)}`;
   return mat;
 }

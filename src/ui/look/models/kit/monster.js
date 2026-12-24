@@ -4,6 +4,7 @@
 //     act     'stun' (a shockwave has knocked it silly: flat, legs out, slow, its eyes half gone) | 'walk' | 'push' (in the crowd before the wall) | 'strike' | 'cling' (on a hull that drives) | 'wait' | 'die'
 //     since   strike: seconds since the blow was begun (else it strikes by the clock, once a second); die: seconds since death
 //     hit     seconds since a bullet struck it (any act): it flinches and flashes pale
+//     heat    0 = cold .. 1 = 1000 degrees: its stone blackens, glows at the edges and smoulders
 //     speed   tiles per second along `face`: walking happens in darts, this is how far apart they are
 //   A dead one falls apart by itself within GONE seconds; air() adds its dust and splinters. Then do not draw it any more.
 import { Mesher, paint, tone, addFaces } from './geo.js';
@@ -12,9 +13,9 @@ import { clamp01, smooth, frac, TAU } from './common.js';
 import { rng, hash2 } from '../core/rng.js';
 import { CRUMBLE_DEBRIS, ASH_COL } from '../view/fx.js';
 
-const TOP = paint('#62605d', 1), MID = paint('#45423f', 1), SIDE = paint('#262423', 1), UNDER = paint('#100f0e', 1), BROWN = paint('#5b483a', 1);
+export const TOP = paint('#62605d', 1), MID = paint('#45423f', 1), SIDE = paint('#262423', 1), UNDER = paint('#100f0e', 1), BROWN = paint('#5b483a', 1);
 // a few narrow ridges answer a searchlight with a broad dull flash; never wet
-const GLINT = paint('#8a8782', 0.5, 1), EYE = { c: [2.6, 1.05, 0.34], r: 0.3, m: 0, g: 1, t: 0 };
+export const GLINT = paint('#8a8782', 0.5, 1), EYE = { c: [2.6, 1.05, 0.34], r: 0.3, m: 0, g: 1, t: 0 };
 export const GONE = 1.7;
 
 /**
@@ -51,7 +52,7 @@ export const BODIES = [
     claws: [[0.16, 0.19, 0.35, 1.1, 1.6], [0.14, -0.17, -0.65, 0.6, 0.95], [-0.14, 0.19, 2.0, 0.8, 1.1], [-0.1, -0.22, -1.8, 0.75, 1.1]], eyes: [[0.25, -0.03, 1], [0.21, -0.14, 0.7]] },
 ];
 
-function slabFaces(r, [x, z, turn, rx, rz, n, edge, top]) {
+export function slabFaces(r, [x, z, turn, rx, rz, n, edge, top]) {
   const ct = Math.cos(turn), st = Math.sin(turn), at = (lx, y, lz) => [x + lx * ct - lz * st, y, z + lx * st + lz * ct];
   const rim = [], sh = [], base = [];
   for (let i = 0; i < n; i++) {
@@ -81,7 +82,7 @@ function hornFaces(r, [x, y, z, rad, mx, my, mz, tx, ty, tz]) {
   return faces;
 }
 const KNEE = 0.19;
-function body(V) {
+export function body(V) {
   const r = rng(V.seed), m = new Mesher(), roofs = [];
   const face = (nx, ny, nz, f) => {
     if (f.glint) return GLINT;
@@ -122,7 +123,7 @@ function body(V) {
 export const KINDS = BODIES.length;
 /** How far a blast throws each body: the slabs and lumps stay lower than the thin ones. */
 export const LIGHT = [0.5, 1, 1, 0.45, 0.9, 0.3];
-export function build({ cap = 60 } = {}) { return new RigSet('monster', Object.fromEntries(BODIES.map((V, i) => [i, new Rig(`monster${i}`, body(V), { cap, glows: 1, tints: 1 })]))); }
+export function build({ cap = 60 } = {}) { return new RigSet('monster', Object.fromEntries(BODIES.map((V, i) => [i, new Rig(`monster${i}`, body(V), { cap, glows: 2, tints: 1 })]))); }
 
 /** Lift claw i of body V by a (its point goes up), swing it by b (about the vertical), stretch its blade by c. */
 function claw(r, V, i, a, b, c) {
@@ -132,13 +133,17 @@ function claw(r, V, i, a, b, c) {
 const h = (n, seed, k) => hash2(n, seed, k) - 0.5, q = {};
 /** A dart: nothing, then nearly all of the way in a tenth of a second, then still. */
 const dart = (u, from = 0, len = 0.3) => { const k = clamp01((u - from) / len); return 1 - (1 - k) ** 3; };
-export function pose(o, s, t) {
-  const kind = (s.kind || 0) % BODIES.length, V = BODIES[kind], seed = s.seed ?? 1, act = s.act || 'walk', f = s.face || 0, N = V.claws.length;
-  const rate = act === 'walk' ? 4.2 + hash2(seed, 3) * 1.6 : act === 'push' ? 6 + hash2(seed, 3) * 3 : 1.1 + hash2(seed, 3) * 0.8;
+/** How this kind moves: `slow` = share of the pace of its darts, `loose` = share of how far its pieces and it itself jerk about. */
+const SHARD = { bodies: BODIES, slow: 1, loose: 1 };
+export const pose = (o, s, t) => poseAs(o, s, t, SHARD);
+/** `more(r, V, seed, dying ? seconds : -1, hitK)` poses what only this kind has. */
+export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
+  const kind = (s.kind || 0) % bodies.length, V = bodies[kind], seed = s.seed ?? 1, act = s.act || 'walk', f = s.face || 0, N = V.claws.length;
+  const rate = slow * (act === 'walk' ? 4.2 + hash2(seed, 3) * 1.6 : act === 'push' ? 6 + hash2(seed, 3) * 3 : 1.1 + hash2(seed, 3) * 0.8);
   const beat = t * rate + hash2(seed, 5) * 10, n = Math.floor(beat), u = beat - n, e = dart(u, 0, act === 'wait' ? 0.09 : 0.42);
   // everything that jerks: from the value of the last beat to the value of this one
   const stun = act === 'stun';
-  const j = (k) => { if (stun) return h(0, seed, k); const a = h(n - 1, seed, k), b = h(n, seed, k); return a + (b - a) * e; };
+  const j = (k) => { if (stun) return loose * h(0, seed, k); const a = h(n - 1, seed, k), b = h(n, seed, k); return loose * (a + (b - a) * e); };
   let fwd = 0, side = 0, up = 0, lean = 0, roll = 0, twist = 0, grow = s.scale ?? 1;
   const dying = act === 'die', a = s.since ?? 0;
   if (act === 'walk') { fwd = ((s.speed ?? 3) / rate) * (e - u - 0.18); side = j(1) * 0.14; twist = j(2) * 0.5; roll = j(3) * 0.22; lean = -0.06 + 0.16 * (1 - e); up = 0.05 * Math.sin(e * Math.PI); }
@@ -159,7 +164,7 @@ export function pose(o, s, t) {
     const jolt = Math.floor(t * 11 + seed), haul = smooth(Math.sin(t * 1.3 + seed) * 3 - 1.6);
     lean = 0.95 - 0.2 * haul; up = 0.34 + 0.12 * haul + h(jolt, seed, 1) * 0.05; fwd = 0.05 + 0.1 * haul; side = h(jolt, seed, 2) * 0.05; roll = 0.24 * Math.sin(t * 2.3 + seed) + h(jolt, seed, 3) * 0.16; twist = 0.2 * Math.sin(t * 1.7 + seed * 2);
   }
-  if (s.hit !== undefined && s.hit >= 0 && !dying) { hitK = Math.exp(-s.hit * 9); fwd -= 0.12 * hitK; twist += (h(Math.floor(t * 3), seed, 8) > 0 ? 0.5 : -0.5) * hitK; lean += 0.25 * hitK; }
+  if (s.hit !== undefined && s.hit >= 0 && !dying) { hitK = Math.exp(-s.hit * 9); fwd -= 0.12 * loose * hitK; twist += (h(Math.floor(t * 3), seed, 8) > 0 ? 0.5 : -0.5) * loose * hitK; lean += 0.25 * loose * hitK; }
   const ca = Math.cos(f), sa = Math.sin(f);
   q.i = s.i; q.x = s.x + ca * fwd - sa * side; q.z = s.z + sa * fwd + ca * side; q.y = (s.y || 0) + up; q.yaw = -f - twist; q.roll = 0; q.pitch = 0; q.scale = grow;
   const r = o.put(kind, q);
@@ -177,8 +182,10 @@ export function pose(o, s, t) {
       else claw(r, V, i, j(40 + i) > 0.3 ? 0.4 * Math.sin(e * Math.PI) : 0, j(50 + i) * 0.4, 0);
     }
   }
-  const fl = 1 + hitK * 3.2, dark = dying ? 1 - 0.55 * clamp01(a / 0.8) : 1;
-  r.tint(0, fl * dark, fl * dark * (1 - hitK * 0.08), fl * dark * (1 - hitK * 0.2)).glow(1, dying ? Math.max(0, 1 - a * 14) : stun ? 0.4 : act === 'strike' ? 1 + wind * 0.6 : 0.9 + 0.2 * h(n, seed, 60));
+  if (more) more(r, V, seed, dying ? a : -1, hitK);
+  // Fire blackens its stone; the glow itself is in the light of the surface (view/lit.js, HOT).
+  const char = clamp01(((s.heat ?? 0) - 0.12) / 0.4), fl = (1 + hitK * 3.2 * loose) * (1 - 0.6 * char), dark = dying ? 1 - 0.55 * clamp01(a / 0.8) : 1;
+  r.tint(0, fl * dark, fl * dark * (1 - hitK * 0.08), fl * dark * (1 - hitK * 0.2)).glow(1, dying ? Math.max(0, 1 - a * 14) : stun ? 0.4 : act === 'strike' ? 1 + wind * 0.6 : 0.9 + 0.2 * h(n, seed, 60)).glow(2, s.heat ?? 0);
   r.done();
 }
 /** It holds for a blink, then the pieces drop out of each other, tumble, and sink into ash. */

@@ -799,6 +799,7 @@ function step(real: number, now: number, blind = false): void {
   const leaving = b.travel.phase === 'moving' || b.travel.phase === 'folding';
   const warned = !sky.dark && sky.toDark <= session.sim.config.battle.era.warningHours * session.hourTicks && !leaving;
   sound.follow(Math.max(show.scene.combat, leaving ? 0.45 : 0), (b.raid !== null && !b.leverDown) || (b.raid === null && warned), session.paused || !started);
+  sound.burn(show.jets, session.paused || !started);
 }
 
 fit();

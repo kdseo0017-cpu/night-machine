@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'board' | 'table' | 'bench' | 'desk' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'jet' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'board' | 'table' | 'bench' | 'desk' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -15,6 +15,8 @@ export interface Look {
   glow?: { color: readonly [number, number, number]; reach: number; strength: number; steady?: boolean };
   /** Chips and dust fly up from it as a piece is done. */
   sheds?: boolean;
+  /** Monsters: bullets glance off its shell while that is cold. */
+  shell?: boolean;
 }
 
 const LOOKS: Record<string, Look> = {
@@ -22,6 +24,7 @@ const LOOKS: Record<string, Look> = {
   door: { shape: 'door', face: '#c98f4a', light: '#f0c284', dark: '#6b4a26', accent: '#8a5f30' },
   turret: { shape: 'gun', face: '#d9dee1', light: '#ffffff', dark: '#4b545b', accent: '#ff9a2e' },
   mortar: { shape: 'tube', face: '#b9c2a5', light: '#e6edd2', dark: '#444b38', accent: '#ff7a2e' },
+  flame: { shape: 'jet', face: '#a9b0b4', light: '#dfe5e8', dark: '#3f464c', accent: '#ff9a2e' },
   firingStep: { shape: 'step', face: '#e0b04a', light: '#ffdf8d', dark: '#7a5c1f', accent: '#5a4418' },
   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },
   heart: { shape: 'heart', face: '#7d868e', light: '#c3ccd3', dark: '#343b41', accent: '#ff8a1f' },
@@ -43,6 +46,7 @@ const LOOKS: Record<string, Look> = {
   oreVein: { shape: 'vein', face: '#6f5d50', light: '#94806f', dark: '#40342c', accent: '#e0793a' },
   field: { shape: 'field', face: '#2a2b38', light: '#4a4c62', dark: '#1c1d27', accent: '#5d6080' },
   shard: { shape: 'shard', face: '#38332f', light: '#8d857b', dark: '#1d1a18', accent: '#ff5a4c' },
+  shelled: { shape: 'shard', face: '#4a4a4f', light: '#a7a9ad', dark: '#1a1a1d', accent: '#ff5a4c', shell: true },
 };
 
 /** What is seen of an otter passing its time: a cup, a pat, a talk, a rifle being cleaned, a doze, a pebble, or nothing but the way it looks. */
@@ -75,6 +79,7 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   steel: { face: '#a3b4c1', light: '#e8f0f6', dark: '#5b6b79' },
   turret: { face: '#a3aeb8', light: '#c9d3dc', dark: '#4b545d' },
   mortar: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
+  flame: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   mushroom: { face: '#df6a4f', light: '#fbe9d0', dark: '#7d3022' },
   fineMeal: { face: '#ffb84a', light: '#ffe7a8', dark: '#8a5414' },
   simpleMeal: { face: '#d8c48a', light: '#f6ebc6', dark: '#7a683a' },
@@ -161,6 +166,17 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       ['#7e8a95', 'M2 10h14v3H2z'],
       ['#59636d', 'M2 14h14v2.5H2z'],
     ),
+  // The low wide housing, its short thick nozzle, and the fire that says what it is for.
+  flame: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M0 9l2-2h6l2 2v8H0z'],
+      [face, 'M1 9.5L2.5 8h5L9 9.5V13H1z'],
+      [light, 'M2.5 8h5L9 9.5H1z'],
+      ['#6b7681', 'M1 14h8v2H1z'],
+      [light, 'M9 9.5h3v3H9z'],
+      ['#ff8a2e', 'M12 11c1-3 3-3 3-7 2 2 3 4 3 7s-2 5-4 4c-1-.5-2-2-2-4z'],
+      ['#ffd97a', 'M12.5 11c1-1.500 2.500-1.500 3-3.500 1 1.500 1 3.500 0 4.500s-2.500.5-3-1z'],
+    ),
   mushroom: ({ face, light, dark }) => pixels(`<path d="M7 9h4l1 7-1 1H7l-1-1z" fill="${light}"/><path d="M1 9c0-4.5 3.5-7.5 8-7.5S17 4.5 17 9l-1 1H2z" fill="${face}"/><path d="M1 9h16l-1 1H2z" fill="${dark}"/><path d="M5 5h2v2H5zM11 6h2v2h-2zM9 3h1v1H9z" fill="${light}"/>`),
   fineMeal: ({ face, light, dark }) => pixels(`<circle cx="9" cy="4" r="2" fill="${face}"/><path d="M3 12a6 6.5 0 0 1 12 0z" fill="${face}"/><path d="M5 10.5C5.3 9 6 8 7.5 7.5" stroke="${light}" fill="none"/><path d="M3 11h12v1H3z" fill="${dark}"/><path d="M1 13h16v2H1z" fill="${light}"/>`),
   simpleMeal: ({ face, light, dark }) => pixels(`<path d="M1 9h16c0 4-2.5 7-5 7H6c-2.5 0-5-3-5-7z" fill="${face}"/><path d="M1 9h16v1.5H1z" fill="${light}"/><path d="M4 14h10l-2 2H6z" fill="${dark}"/><path d="M6.5 7.5c-1.5-1.5 1.5-3 0-5M11.5 7.5c-1.5-1.5 1.5-3 0-5" stroke="#dfe8ed" fill="none" stroke-width="1.2"/>`),
@@ -180,7 +196,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 
 /** The build panel: what stands in which drawer. Whatever is missing here comes last. */
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
-  { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'firingStep', 'gearRack'] },
+  { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'flame', 'firingStep', 'gearRack'] },
   { id: 'living', things: ['bed', 'stove', 'mushroom', 'freezerRack', 'pebbleBoard'] },
   { id: 'work', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'fuelTank', 'materialRack'] },
   { id: 'module', things: ['module'] },

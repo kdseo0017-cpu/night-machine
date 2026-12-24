@@ -20,8 +20,8 @@
  *        --speed=3       the game at 3, 6 or 12 times its speed
  *        --look=pale     the colour scheme (src/ui/look/scheme.ts)
  *        --page=<file>   the built page (default dist/night-machine.html)
- *        --range=all12   the firing range instead (node tools/build.mjs range): turret, mortar, rifle, wave or all, with 1, 4
- *                        or 12 of them; --before = the look from before
+ *        --range=all12   the firing range instead (node tools/build.mjs range): turret, mortar, rifle, wave, flame or all, with
+ *                        1, 4 or 12 of them; --before = the look from before
  *        --jobs=3        browsers side by side: the time is cut into parts that overlap by a second
  */
 import { readFileSync } from 'node:fs';

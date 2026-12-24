@@ -47,13 +47,45 @@ export const GUN = {
 };
 /** How a shell throws those it does not kill: how high in tiles, for how many seconds, and how far. [Claude, for testing] */
 const TOSS = { up: 0.55, seconds: 0.42, far: 0.75, reach: 2.4 };
+/**
+ * A jet of fire: seconds it burns on after the last word of it (one comes every quarter of a second), how lazily the
+ * nozzle follows, and how fast it gets hot. [Claude, for testing]
+ */
+export const FLAME = { holds: 0.75, heavy: 0.32, heats: 0.25 };
+/** The heat at which a monster's stone glows its brightest, in degrees. */
+const WHITE_HOT = 1000;
 /** Pieces an hour from which on a device no longer tells of each one: that would be a rattle. [Claude, for testing] */
 const STREAM = 12;
 
+/** Between these two heats a shell grows soft: what glanced off it bites. */
+const SOFTENS = [0.4, 0.8] as const;
+const glancing = ({ def, heat }: { def: string; heat: number }): number => {
+  if (!lookOf(def).shell) return 0;
+  const k = Math.max(0, Math.min(1, (heat - SOFTENS[0]) / (SOFTENS[1] - SOFTENS[0])));
+  return 1 - k * k * (3 - 2 * k);
+};
+const heatOf = (m: object): number => Math.max(0, Math.min(1, ((m as { heat?: number }).heat ?? 0) / WHITE_HOT));
 /** Seconds a bullet is on its way in the picture. */
 export const flight = (from: Spot, to: Spot): number => Math.min(GUN.longest, Math.hypot(to.x - from.x, to.y - from.y) / GUN.bullet);
 
+/**
+ * A jet of fire burns: `shooter` = the mount's tile, (x, y) = whom it is meant for, both as tiles. It is said about four
+ * times a second for as long as it burns.
+ */
+export interface FlameEvent {
+  type: 'flame';
+  weapon: string;
+  shooter: number;
+  fromX: number;
+  fromY: number;
+  x: number;
+  y: number;
+}
+
 export interface MonsterView {
+  def: string;
+  /** 0-1: how hot it is; from about 0.4 on its stone is soft. */
+  heat: number;
   x: number;
   y: number;
   angle: number;
@@ -95,6 +127,8 @@ export interface MountView {
   fired: number;
   /** How often it has fired. */
   shots: number;
+  /** Seconds for which its jet of fire goes on burning; 0 = it has none. */
+  burns: number;
   /** Monster it fired at last. */
   target: number;
   /** Where the target was last seen. */
@@ -218,7 +252,7 @@ export class Show {
   private wokenBefore = new Set<number>();
   private lampsChanged = 0;
   /** Bullets on their way to someone who will live. */
-  private bullets: { left: number; id: number; angle: number; far: number }[] = [];
+  private bullets: { left: number; id: number; angle: number; far: number; glances: number }[] = [];
 
   constructor(
     private readonly play: Play,
@@ -269,7 +303,7 @@ export class Show {
 
   // ---- what happened
 
-  handle(events: readonly GameEvent[], session: Session): void {
+  handle(events: readonly (GameEvent | FlameEvent)[], session: Session): void {
     if (events.length === 0) return;
     if (events.some((e) => e.type === 'module.joined')) this.centre(session);
     const board = session.board();
@@ -313,12 +347,31 @@ export class Show {
             m.aim = to;
             m.held = 0.8;
           }
-          this.cues?.shot(from, to, byHand, e.hit);
+          const glances = target ? glancing(target) : 0;
+          this.cues?.shot(from, to, byHand, e.hit, glances);
           this.play(byHand ? 'otterGun' : 'turret', from);
           if (e.hit && target) {
             target.driven = angle;
-            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: byHand ? 0.1 : 0.24 });
+            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.24) * (1 - 0.75 * glances), glances });
           }
+          break;
+        }
+        case 'flame': {
+          const from = { x: e.fromX + 0.5, y: e.fromY + 0.5 };
+          const to = { x: e.x + 0.5, y: e.y + 0.5 };
+          const m = this.mountView(e.shooter);
+          // It is led smoothly from one word to the next: only a jet that begins has to point the right way at once.
+          if (m.burns <= 0) {
+            m.angle = Math.atan2(to.y - from.y, to.x - from.x);
+            m.turning = 0;
+            m.shots++;
+            this.play('ignite', from);
+          }
+          m.burns = FLAME.holds;
+          m.fired = 0;
+          m.aim = to;
+          m.held = 0.8;
+          this.cues?.flamed?.(e.shooter, from, m.angle);
           break;
         }
         case 'shell.fired': {
@@ -362,7 +415,7 @@ export class Show {
           // It stands until the bullet is there.
           const wait = Math.max(0, ...this.bullets.filter((q) => q.id === e.id).map((q) => q.left));
           this.bullets = this.bullets.filter((q) => q.id !== e.id);
-          this.cues?.monsterDied(e.id, cfg.raids.monster, at, m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : 0 });
+          this.cues?.monsterDied(e.id, m?.def || cfg.raids.monster, at, m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : 0, heat: m?.heat ?? 0 });
           this.monsters.delete(e.id);
           this.play('death', at);
           break;
@@ -510,7 +563,7 @@ export class Show {
   private monsterView(id: number, at: Spot): MonsterView {
     let v = this.monsters.get(id);
     if (!v) {
-      v = { x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0 };
+      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0 };
       this.monsters.set(id, v);
     }
     return v;
@@ -519,7 +572,7 @@ export class Show {
   mountView(tile: number): MountView {
     let v = this.mounts.get(tile);
     if (!v) {
-      v = { angle: NaN, kick: 0, fired: 1000, shots: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0 };
+      v = { angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0 };
       this.mounts.set(tile, v);
     }
     return v;
@@ -575,10 +628,10 @@ export class Show {
       q.left -= still ? 0 : real;
       const m = q.left <= 0 ? this.monsters.get(q.id) : undefined;
       if (!m) continue;
-      m.flash = 1;
+      m.flash = 1 - 0.7 * q.glances;
       m.kx += Math.cos(q.angle) * q.far;
       m.ky += Math.sin(q.angle) * q.far;
-      this.play('hit', m);
+      this.play(q.glances > 0.5 ? 'glance' : 'hit', m);
     }
     this.bullets = this.bullets.filter((q) => q.left > 0);
 
@@ -590,6 +643,8 @@ export class Show {
       alive.add(m.id);
       const v = this.monsterView(m.id, at);
       const def = cfg.monsters[m.def];
+      v.def = m.def;
+      v.heat += (heatOf(m) - v.heat) * Math.min(1, dt * 8);
       let ox = 0;
       let oy = 0;
       let want = v.angle;
@@ -723,6 +778,12 @@ export class Show {
     }
   }
 
+  /** Where jets of fire burn now, for the ear. */
+  get jets(): Spot[] {
+    const { width } = this.grid ?? { width: 1 };
+    return [...this.mounts].flatMap(([tile, v]) => (v.burns > 0 ? [{ x: (tile % width) + 0.5, y: Math.floor(tile / width) + 0.5 }] : []));
+  }
+
   private aimMounts(board: Board, dt: number, real: number): void {
     const { b, d, map, cfg } = board;
     for (const key of Object.keys(map.mount)) {
@@ -741,6 +802,18 @@ export class Show {
       v.held -= dt;
       v.look -= dt;
       v.heat *= Math.exp(-dt / GUN.cool);
+      const burnt = v.burns > 0;
+      v.burns = Math.max(0, v.burns - dt);
+      if (burnt && v.burns === 0) this.play('dies', { x, y });
+      if (v.burns > 0 && v.aim) {
+        v.heat = Math.min(1, v.heat + dt * FLAME.heats);
+        this.swing(v, Math.atan2(v.aim.y - y, v.aim.x - x), dt, FLAME.heavy);
+        v.fired = 0;
+        v.awake = Math.min(1, v.awake + real / GUN.wake);
+        v.slack = toward(v.slack, 0, dt * GUN.slack);
+        v.busy = toward(v.busy, 1, dt * GUN.busy);
+        continue;
+      }
       // It has an entry while it has a target; no tick of power in it means that others got the power.
       const claim = b.leverDown ? b.aiming[key] : undefined;
       const fed = claim !== undefined && claim.onSince >= 0;

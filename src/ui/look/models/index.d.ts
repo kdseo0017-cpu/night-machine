@@ -115,6 +115,10 @@ export const mortar: Model & {
   /** Where its mouth is, from its middle and over the wall, and how far it leans. */
   PLAN: { mouth: { ahead: number; up: number; lean: number } };
 };
+export const flame: Model & {
+  /** Where the fire leaves it, from its middle and over the wall; and its pilot flame. */
+  PLAN: { nozzle: { ahead: number; up: number }; pilot: { ahead: number; side: number; up: number } };
+};
 export const otter: Model & {
   LOOKS: { scarf: readonly number[]; fur: readonly number[]; feature: string }[];
   /** Where goods lie in its paws. */
@@ -124,4 +128,6 @@ export const otter: Model & {
 };
 /** GONE = seconds until a dead one has fallen to nothing; LIGHT = how far a blast throws each kind, 0-1. */
 export const monster: Model & { GONE: number; KINDS: number; LIGHT: readonly number[] };
+/** The one with a shell: the same words. */
+export const shelled: typeof monster;
 export const modelDims: Record<'WALL_H' | 'GROUND_Y' | 'STEP_H' | 'DOOR_H' | 'RUBBLE_H', number>;

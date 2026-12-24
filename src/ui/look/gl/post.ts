@@ -65,7 +65,7 @@ const FINAL = /* glsl */ `    vec2 d = (vUv - 0.5) * vec2(1.0, 0.72);
 #else
 ${SCREEN}#endif
 `;
-const CONTACT = (taps: number): string => /* glsl */ `    vec3 c = max(texture2D(tScene, vUv).rgb, 0.0);
+const CONTACT = (taps: number, at = 'vUv'): string => /* glsl */ `    vec3 c = max(texture2D(tScene, ${at}).rgb, 0.0);
     float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
     if (uAo > 0.0) {
       // contact shadow: how much of the half-space above this point is blocked by what stands next to it.
@@ -92,9 +92,12 @@ const CONTACT = (taps: number): string => /* glsl */ `    vec3 c = max(texture2D
     }
 `;
 
+/** How far hot air bends the picture, in tiles. [Claude, for testing] */
+const SHIMMER = 0.007;
+
 const finish = (taps: number): string => /* glsl */ `
   uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDepth;
-  uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar;
+  uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar; uniform vec2 uShimmer;
   uniform float uBloom; uniform float uAo; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
 #ifdef FLOW
   uniform sampler2D tLast; uniform vec4 uWas; uniform float uFresh;
@@ -105,8 +108,18 @@ const finish = (taps: number): string => /* glsl */ `
     return vec3((uv * 2.0 - 1.0) * uHalf, -(uNear + texture2D(tDepth, uv).r * (uFar - uNear)));
   }
 ${TONE}
+  // Hot air bends what is seen through it, by a pixel or two. Where it is hot the glow of the fire tells.
+  vec2 bent(float glow) {
+    float k = uShimmer.x * smoothstep(0.02, 0.5, glow);
+    if (k <= 0.0) return vUv;
+    vec2 q = (vUv * 2.0 - 1.0) * uHalf * 7.0;
+    float t = uShimmer.y;
+    return vUv + k * ${SHIMMER.toFixed(4)} * vec2(sin(q.y * 1.7 + q.x * 0.6 + t * 9.0) + sin(q.y * 3.1 - q.x * 1.1 + t * 13.0), 0.6 * sin(q.x * 2.3 - q.y * 0.8 + t * 7.0)) / uHalf;
+  }
   void main() {
-${CONTACT(taps)}    c += texture2D(tBloom, vUv).rgb * uBloom;
+    vec3 glow = texture2D(tBloom, vUv).rgb;
+    vec2 at = bent(glow.r);
+${CONTACT(taps, 'at')}    c += glow * uBloom;
 ${FINAL}  }`;
 
 const SHOW = /* glsl */ `
@@ -177,7 +190,7 @@ export class Post {
     const depth = (): Uniforms => ({ tScene: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uHalf: { value: new THREE.Vector2(1, 1) }, uNear: { value: 1 }, uFar: { value: 200 }, uAo: { value: 0.5 } });
     this.bright = mat(BRIGHT, { tScene: { value: null }, uTexel: { value: new THREE.Vector2() } });
     this.blur = mat(BLUR, { tIn: { value: null }, uStep: { value: new THREE.Vector2() } });
-    const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
+    const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, uShimmer: { value: new THREE.Vector2() }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
     this.finish = mat(finish(taps), end());
     this.flowing = mat(finish(taps), { ...end(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 } });
     this.flowing.defines = { FLOW: 1 };
@@ -277,6 +290,9 @@ export class Post {
     return comp;
   }
 
+  /** How strongly the air shimmers over fire, 0-1, and the time it moves by. */
+  readonly shimmer = new THREE.Vector2();
+
   /** The next picture starts anew: the last one shows another place. */
   forget(): void {
     this.was = null;
@@ -309,6 +325,7 @@ export class Post {
     (F.tScene as THREE.IUniform).value = from.texture;
     (F.tBloom as THREE.IUniform).value = a.texture;
     (F.uBloom as THREE.IUniform).value = tier.bloom;
+    (F.uShimmer as THREE.IUniform<THREE.Vector2>).value.copy(this.shimmer);
     (F.uVignette as THREE.IUniform).value = tier.vignette;
     (F.uExposure as THREE.IUniform).value = tier.exposure;
     (F.uFloor as THREE.IUniform<THREE.Vector3>).value.set(tier.floor[0], tier.floor[1], tier.floor[2]);

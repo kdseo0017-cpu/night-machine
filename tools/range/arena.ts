@@ -1,18 +1,20 @@
 /**
  * A base with the guns one wants to see and a crowd that never ends. The simulation is the game's own, with the game's
  * own numbers for every gun; only what would end the show is changed: the walls hold, no other raid comes, the
- * generator gives what is asked of it. The shockwave launcher has no rules yet, so its push is made here.
+ * generator gives what is asked of it. The shockwave launcher has no rules yet, so its push is made here; so are the fire
+ * of the flame projector and the heat of the monsters in it, until the game has rules for them.
  */
 import { battleConfig, type GameConfig, type StartId } from '../../src/config';
-import type { ShockWave } from '../../src/ui/show';
+import type { FlameEvent, ShockWave } from '../../src/ui/show';
 import { SIMS, Session } from '../../src/ui/session';
 import { createGameSim } from '../../src/sim';
 import { makeMonster } from '../../src/sim/battle/monsters';
+import type { MonsterDef } from '../../src/config/battle';
 import type { Monster } from '../../src/sim/battle/types';
 import type { GameEvent } from '../../src/sim/types';
 import type { Sim } from '../../src/core/types';
 
-export type Weapon = 'turret' | 'mortar' | 'rifle' | 'wave' | 'all';
+export type Weapon = 'turret' | 'mortar' | 'rifle' | 'wave' | 'flame' | 'all';
 export interface Order {
   weapon: Weapon;
   count: 1 | 4 | 12;
@@ -24,6 +26,9 @@ interface Plan {
   /** Turrets that only shine: in a real raid no weapon stands in the dark by itself. */
   lamps: readonly Spot[];
   mortars: readonly Spot[];
+  flames: readonly Spot[];
+  /** Every so many-th monster has a shell; 0 = none. */
+  shells: number;
   /** Firing steps with an otter each; the first `waves` of them hold a launcher instead of a rifle. */
   steps: readonly Spot[];
   waves: number;
@@ -34,16 +39,18 @@ interface Plan {
 const GUNS: readonly Spot[] = [[4, 0], [0, 0], [8, 0], [8, 4], [2, 0], [6, 0], [0, 4], [8, 2], [0, 2], [8, 6], [0, 6], [8, 8]];
 const STEPS: readonly Spot[] = [[4, 1], [6, 1], [2, 1], [7, 4], [5, 1], [3, 1], [1, 4], [7, 2], [1, 2], [7, 6], [1, 6], [7, 3]];
 const LAMPS: readonly Spot[] = [[0, 0], [8, 0]];
+const FIRES: readonly Spot[] = [[4, 0], [1, 0], [7, 0], [8, 3], [0, 3], [8, 7], [0, 6], [5, 0]];
 const AT: readonly Spot[] = [[3, 0], [7, 0], [8, 5]];
 
 function planOf({ weapon, count }: Order): Plan {
   const from: readonly Side[] = count === 1 ? ['n'] : count === 4 ? ['n', 'n', 'e'] : ['n', 'n', 'e', 'w'];
   const crowd = { 1: 14, 4: 30, 12: 64 }[count];
-  const none = { turrets: [], lamps: LAMPS, mortars: [], steps: [], waves: 0, from };
+  const none = { turrets: [], lamps: LAMPS, mortars: [], flames: [], shells: 0, steps: [], waves: 0, from };
   if (weapon === 'turret') return { ...none, lamps: [], turrets: GUNS.slice(0, count), crowd };
   if (weapon === 'mortar') return { ...none, lamps: [[1, 0], [7, 0]], mortars: GUNS.slice(0, count), crowd: crowd + 10 };
   if (weapon === 'rifle') return { ...none, steps: STEPS.slice(0, count), crowd };
   if (weapon === 'wave') return { ...none, steps: STEPS.slice(0, count), waves: count, crowd: crowd + 14 };
+  if (weapon === 'flame') return { ...none, lamps: [], flames: FIRES.slice(0, count === 12 ? 8 : count), turrets: count === 1 ? [[2, 0]] : [[2, 0], [6, 0], [8, 5]], shells: 2, crowd: { 1: 16, 4: 40, 12: 70 }[count] };
   const share = { 1: 1, 4: 2, 12: 3 }[count];
   return { ...none, lamps: [], turrets: GUNS.slice(0, count), mortars: AT.slice(0, { 1: 1, 4: 1, 12: 3 }[count]), steps: STEPS.slice(0, share + 1), waves: 1, crowd: crowd + 6 };
 }
@@ -64,6 +71,10 @@ const ROOM = [
 const PLENTY = 100_000;
 /** With the switch for too little power on: a third of what the turrets ask for. */
 const SCARCE = 0.4;
+
+/** What fire does here, for the picture only: tiles it reaches, half the angle of its cone, degrees a second, what is left of the heat after one, harm a second to stone that is soft, and to a cold shell. */
+const FIRE = { reach: 4, half: 0.33, heats: 420, cools: 0.72, harm: 26, shell: 0.12, every: 0.25 };
+const SHELL = { hp: 4, speed: 0.6 };
 
 export const WAVE = { reach: 3, wide: 5, push: 2, still: 2 };
 /** Seconds between two waves of one launcher. In the game the charges set the pace; here one wants to see it again. */
@@ -93,14 +104,18 @@ export class Arena {
   constructor(order: Order, hour: () => number) {
     const plan = (this.plan = planOf(order));
     const { battle } = battleConfig;
+    const shard = battle.monsters[battle.raids.monster] as MonsterDef;
     this.config = {
       ...battleConfig,
+      buildings: { flame: battleConfig.buildings.turret, ...battleConfig.buildings } as typeof battleConfig.buildings,
       battle: {
         ...battle,
         ...OLD_WORDS,
         era: { ...battle.era, on: false },
         raids: { ...battle.raids, on: false, stuckSeconds: PLENTY },
-        structures: { ...battle.structures, wall: { ...battle.structures.wall, hp: 1e9 }, door: { ...battle.structures.door, hp: 1e9 } } as typeof battle.structures,
+        structures: { ...battle.structures, wall: { ...battle.structures.wall, hp: 1e9 }, door: { ...battle.structures.door, hp: 1e9 }, flame: battle.structures.turret } as typeof battle.structures,
+        weapons: { flame: { ...battle.weapons.turret, fire: 'flame', range: FIRE.reach, draw: 150 }, ...battle.weapons } as unknown as typeof battle.weapons,
+        monsters: { shelled: { ...shard, hp: shard.hp * SHELL.hp, speed: shard.speed * SHELL.speed }, ...battle.monsters },
         power: { ...battle.power, output: PLENTY },
         start: {
           ...battle.start,
@@ -111,7 +126,7 @@ export class Arena {
           doors: [{ def: 'door', x: 6, y: 8 }],
           crops: [],
           piles: [],
-          turrets: [...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y }))],
+          turrets: [...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y })), ...plan.flames.map(([x, y]) => ({ def: 'flame', x, y }))],
           objects: [...ROOM, ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
           otters: (plan.steps.length > 0 ? plan.steps : ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),
           goods: { stone: 60, steel: 90, ore: 20 },
@@ -163,7 +178,7 @@ export class Arena {
       const tile = y * d.width + x;
       if (d.land[tile] !== 0 || d.deck[tile] === 1) continue;
       this.spawned++;
-      const m = makeMonster(this.config, b.nextId++, this.config.battle.raids.monster, x, y);
+      const m = makeMonster(this.config, b.nextId++, this.plan.shells > 0 && this.spawned % this.plan.shells === 0 ? 'shelled' : this.config.battle.raids.monster, x, y);
       m.pace = Math.round(m.pace * (0.85 + this.chance() * 0.15));
       b.monsters.push(m);
       return;
@@ -173,7 +188,7 @@ export class Arena {
   setShort(on: boolean): void {
     this.short = on;
     const { weapons, power } = this.config.battle;
-    const asked = [...this.plan.turrets.map(() => 'turret'), ...this.plan.mortars.map(() => 'mortar')].reduce((n, def) => n + (weapons[def]?.draw ?? 0), 0);
+    const asked = [...this.plan.turrets.map(() => 'turret'), ...this.plan.mortars.map(() => 'mortar'), ...this.plan.flames.map(() => 'flame')].reduce((n, def) => n + (weapons[def]?.draw ?? 0), 0);
     power.output = on ? Math.max(100, Math.round(asked * SCARCE)) : PLENTY;
   }
   get scarce(): boolean {
@@ -186,7 +201,7 @@ export class Arena {
   }
 
   /** `seconds` = of the visitor's time, already slowed down. */
-  frame(seconds: number): GameEvent[] {
+  frame(seconds: number): (GameEvent | FlameEvent)[] {
     const { session } = this;
     const { b } = session.board();
     for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) this.spawn(11 + this.chance() * 4);
@@ -203,6 +218,7 @@ export class Arena {
       if (aim) aim.reload = 1000;
     }
     const events = session.frame(seconds).filter((e) => e.type !== 'raid.alarm');
+    const burnt = this.burn(seconds * session.speed);
     this.waves = [];
     if (b.leverDown) this.starting = false;
     if (b.leverDown && this.launching) this.launchers.forEach((id, i) => {
@@ -212,7 +228,57 @@ export class Arena {
       this.ready[i] = wave ? WAVE_PAUSE : 0.3;
       if (wave) this.waves.push(wave);
     });
-    return events;
+    return [...events, ...burnt];
+  }
+
+  private readonly heat = new Map<number, number>();
+  private readonly jets = new Map<number, { next: number; angle: number }>();
+  /** The projectors burn whoever comes near. No rule of the game: it only feeds the picture what the rules will. */
+  private burn(seconds: number): (GameEvent | FlameEvent)[] {
+    const out: (GameEvent | FlameEvent)[] = [];
+    if (this.plan.flames.length === 0 || seconds <= 0) return out;
+    const { b, d } = this.session.board();
+    const inFire = new Set<number>();
+    for (const [px, py] of this.plan.flames) {
+      const x = b.deck.x + px;
+      const y = b.deck.y + py;
+      const tile = y * d.width + x;
+      const aim = b.aiming[String(tile)];
+      if (aim) aim.reload = 1000;
+      const near = !b.leverDown || !aim || aim.onSince < 0 ? undefined : b.monsters.map((m) => ({ m, far: Math.hypot(m.x - x, m.y - y) })).filter((q) => q.far <= FIRE.reach).sort((p, q) => p.far - q.far)[0]?.m;
+      if (!near) {
+        this.jets.delete(tile);
+        continue;
+      }
+      const jet = this.jets.get(tile) ?? { next: 0, angle: 0 };
+      this.jets.set(tile, jet);
+      jet.angle = Math.atan2(near.y - y, near.x - x);
+      for (const m of b.monsters) {
+        const off = Math.atan2(m.y - y, m.x - x) - jet.angle;
+        if (Math.hypot(m.x - x, m.y - y) <= FIRE.reach && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < FIRE.half) inFire.add(m.id);
+      }
+      jet.next -= seconds;
+      if (jet.next > 0) continue;
+      jet.next = FIRE.every;
+      out.push({ type: 'flame', weapon: 'flame', shooter: tile, fromX: x, fromY: y, x: near.x, y: near.y });
+    }
+    for (const m of [...b.monsters]) {
+      let heat = this.heat.get(m.id) ?? 0;
+      heat = inFire.has(m.id) ? Math.min(1000, heat + FIRE.heats * seconds) : heat * FIRE.cools ** seconds;
+      this.heat.set(m.id, heat);
+      Object.assign(m, { heat });
+      if (!inFire.has(m.id)) continue;
+      const soft = m.def === 'shelled' ? Math.max(FIRE.shell, Math.min(1, (heat - 400) / 400)) : 1;
+      m.hp -= FIRE.harm * soft * seconds;
+      if (m.hp > 0) continue;
+      this.free(m);
+      d.standing[m.y * d.width + m.x] = -1;
+      b.monsters.splice(b.monsters.indexOf(m), 1);
+      this.heat.delete(m.id);
+      d.outStale = true;
+      out.push({ type: 'monster.died', id: m.id, x: m.x, y: m.y, weapon: 'flame' } as GameEvent);
+    }
+    return out;
   }
 
   /** Out over the nearest wall. */

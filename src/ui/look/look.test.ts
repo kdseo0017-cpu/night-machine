@@ -28,7 +28,7 @@ const cfg = START_CONFIGS.lastDay.battle;
 describe('the kit', () => {
   // What the rules do not know yet, and the rig, which takes no tile.
   const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), rig: { w: 4, h: 2 } };
-  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
+  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ['piece flame', gunKit('flame')], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
 
   it('has a model for everything the game can put on the map', () => {
     const ids = [...Object.keys(cfg.structures), ...Object.keys(cfg.objects), ...Object.keys(cfg.monsters), ...Object.keys(cfg.terrain)];
@@ -123,6 +123,7 @@ describe('the kit', () => {
     ['otter', CREW, ['idle', 'walk', 'carry', 'build', 'dig', 'reach', 'cook', 'plant', 'harvest', 'eat', 'relax', 'haul', 'carried', 'ready', 'fire', 'hit', 'gear', 'sleep', 'down',
       'lean', 'scan', 'patrol', 'warm', 'pat', 'talk', 'talkSat', 'sip', 'clean', 'doze', 'toss', 'watch', 'watchSat']],
     ['shard', kitOf('shard'), ['idle', 'walk', 'strike', 'push', 'cling', 'die']],
+    ['shelled', kitOf('shelled'), ['idle', 'walk', 'strike', 'push', 'cling', 'die']],
   ];
   it.each(motions)('%s moves in every way it has, close to its place', (_id, kit, all) => {
     for (const motion of all) for (const geared of [false, true]) {
@@ -147,6 +148,23 @@ describe('the kit', () => {
     expect(JSON.stringify(otterModel.LOOKS)).toBe(before);
   });
 
+  it('the shelled one is clearly larger than a shard, and both show how hot they are', () => {
+    const wide = (id: string): number => {
+      let sum = 0;
+      for (let seed = 0; seed < 6; seed++) {
+        const box = measure(kitOf(id), { w: 1, h: 1, stage: 0, variant: 0 }, { ...restState(), seed });
+        sum += (box.max.x - box.min.x) * (box.max.z - box.min.z);
+      }
+      return Math.sqrt(sum / 6);
+    };
+    expect(wide('shelled')).toBeGreaterThan(1.15 * wide('shard'));
+    for (const id of ['shard', 'shelled']) {
+      const words: Words = { x: 0, y: 0, z: 0 };
+      (kitOf(id) as KitThing).say({ ...restState(), heat: 0.7 }, words, { w: 1, h: 1, stage: 0, variant: 0 });
+      expect(words.heat).toBe(0.7);
+    }
+  });
+
   it('a striker reaches out just when its blow lands', () => {
     const kit = kitOf('shard') as KitThing;
     const since = (left: number): number => {
@@ -163,7 +181,7 @@ describe('the kit', () => {
 
   it('the shapes that were chosen keep to their triangles', () => {
     const most = {
-      wall: 300, door: 1000, turret: 2500, mortar: 3000, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, workbench: 4000, researchBench: 4000, smelter: 4000, refinery: 4000, fuelTank: 1500, pebbleBoard: 1500, lever: 1500, materialRack: 2000, freezerRack: 2200, rig: 5000, oreVein: 700, mushroom: 3500, potato: 3500, fiberwood: 3500,
+      wall: 300, door: 1000, turret: 2500, mortar: 3000, flame: 2500, shard: 1500, shelled: 1500, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, workbench: 4000, researchBench: 4000, smelter: 4000, refinery: 4000, fuelTank: 1500, pebbleBoard: 1500, lever: 1500, materialRack: 2000, freezerRack: 2200, rig: 5000, oreVein: 700, mushroom: 3500, potato: 3500, fiberwood: 3500,
     };
     for (const [id, limit] of Object.entries(most)) {
       expect(Object.keys(KIT)).toContain(id);

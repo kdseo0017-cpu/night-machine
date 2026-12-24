@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   bed as bedModel, combatRack, door as doorModel, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
-  monster as monsterModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
+  flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
@@ -49,7 +49,7 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   if (Number.isNaN(s.lamp)) delete w.beam;
   else w.beam = s.lamp;
 };
-export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, edge: true, say: gun };
+export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, edge: true, pilot: flameModel.PLAN.pilot, say: gun };
 /** Where the turret's searchlight sits, from its middle. */
 export const LAMP_AT = { ahead: turretModel.PLAN.lamp.ahead, left: -turretModel.PLAN.lamp.side, up: turretModel.PLAN.lamp.up };
 /** It leans to where it aims and never turns. */
@@ -64,6 +64,9 @@ export const mortar: KitThing = {
     w.yaw = 0;
   },
 };
+
+/** The flame projector: it aims with its whole housing. */
+export const flame: KitThing = { height: 0.5, model: flameModel, painted: true, ruins: RUINS, edge: true, say: gun };
 
 // ---- on the deck
 
@@ -367,23 +370,46 @@ export const otter: KitThing = {
 /** Seconds a striker takes from drawing back to the blow. */
 export const WINDUP = 0.34;
 
+const stony = (kinds: number) => (s: KitState, w: Words): void => {
+  w.kind = s.seed % kinds;
+  w.seed = s.seed;
+  w.act = s.motion === 'idle' ? 'wait' : s.motion;
+  w.speed = s.speed;
+  w.since = s.motion === 'strike' ? (((WINDUP - s.left) % s.every) + s.every) % s.every : s.since;
+  w.hit = s.struck;
+  w.heat = s.heat;
+};
 export const monster: KitThing = {
   height: 0.55,
   shard: true,
+  hot: true,
   model: monsterModel,
-  say(s, w) {
-    w.kind = s.seed % monsterModel.KINDS;
-    w.seed = s.seed;
-    w.act = s.motion === 'idle' ? 'wait' : s.motion;
-    w.speed = s.speed;
-    w.since = s.motion === 'strike' ? (((WINDUP - s.left) % s.every) + s.every) % s.every : s.since;
-    w.hit = s.struck;
-  },
+  say: stony(monsterModel.KINDS),
+  gone: monsterModel.GONE,
+  light: (id) => monsterModel.LIGHT[id % monsterModel.KINDS] ?? 1,
   // Red, as in the decision on the eyes; the models' own are amber.
   made: (rig) => {
     paintGlow(rig, 1, [2.4, 0.12, 0.04]);
     // A little larger: at the usual zoom the models' eyes are two pixels wide.
     eachGlow(rig, 1, (v, n) => v.addScaledVector(n, 0.016));
+  },
+  posed: (rig, s) => dimGlow(rig, 1, s.eyes),
+};
+
+const heavy = stony(shelledModel.KINDS);
+/** How much larger than one tile's shape it is drawn: by its size it is told from a shard. [Claude, for testing] */
+export const SHELLED = 1.22;
+/** The one under a roof of thick plates. Its eyes have the red of the others already. */
+export const shelled: KitThing = {
+  height: 0.62,
+  shard: true,
+  hot: true,
+  model: shelledModel,
+  gone: shelledModel.GONE,
+  light: (id) => shelledModel.LIGHT[id % shelledModel.KINDS] ?? 1,
+  say(s, w) {
+    heavy(s, w);
+    w.scale = SHELLED * (typeof w.scale === 'number' ? w.scale : 1);
   },
   posed: (rig, s) => dimGlow(rig, 1, s.eyes),
 };
