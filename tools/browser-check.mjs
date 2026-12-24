@@ -233,7 +233,7 @@ const freeRack = async () => {
 const freeFloor = async () => {
   const { state } = await world();
   const b = state.battle;
-  for (const [x, y] of [[6, 6], [5, 6], [3, 6], [7, 6], [6, 7], [7, 7], [4, 6]]) {
+  for (const [x, y] of [[6, 6], [5, 6], [3, 6], [7, 6], [6, 7], [7, 7], [4, 6], [2, 6], [2, 7], [3, 7], [4, 7], [5, 7], [1, 6], [1, 7], [7, 2], [7, 3], [6, 1], [7, 1]]) {
     const tile = (b.deck.y + y) * state.map.width + b.deck.x + x;
     const near = b.otters.some((o) => Math.abs(o.x - b.deck.x - x) + Math.abs(o.y - b.deck.y - y) <= 1);
     if (!near && !b.stock[tile] && !b.crops[tile] && !b.objects.some((o) => o.tile === tile) && !b.jobs.some((j) => j.tile === tile)) return { x, y };
@@ -780,12 +780,14 @@ await page.keyboard.press('Escape');
   expect((await battle()).jobs.length === plans, 'and Ctrl+Z takes them back');
   await press('#pause');
 }
+// Nobody strolls under the mouse meanwhile.
+await until('nobody stands on the mushroom tile', ({ state: { battle: b } }) => !b.otters.some((o) => Math.abs(o.x - b.deck.x - 4) + Math.abs(o.y - b.deck.y - 6) <= 2), 60);
+await press('#pause');
 await clickTile(4, 6);
 await wordsWhole('a mushroom tile');
 await press('#info [data-send*="crop.clear"]');
+await wait(100);
 expect(Object.keys((await battle()).crops).length === crops + 1, 'one is given up');
-// Nobody strolls under the mouse meanwhile.
-await press('#pause');
 const bare = await freeFloor();
 await clickTile(bare.x, bare.y);
 await press('#pause');
