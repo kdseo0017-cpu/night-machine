@@ -55,7 +55,7 @@ This document carries old rules over by the director's order of 2026-12-22: the 
 
 ## 2. Choosing a job and keeping it
 
-1. `[old]` In every tick an otter goes down the one list of 13.8. The table is its last line: needs are asked before work, so nobody takes a job only to drop it for a meal.
+1. `[old]` In every tick an otter goes down the one list of 13.8. Of all that is work the table is its last line: needs are asked before work, so nobody takes a job only to drop it for a meal.
 2. `[old]` Work is given to an otter that is on its feet, in work clothes, without a job, a need or an order.
 3. `[old]` From 19 to 22 no new job is given (night shift: 7 to 10); a job under way is finished. `[decided]` New jobs are given from 7 (19); from 6 to 7 otters eat and get ready. Taken at any hour:
    - urgent fuel and care;
@@ -110,6 +110,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
    *Changed from the old game: its worker at the switchboard was missing from the list of those whom needs leave alone; a hungry one was sent to the switch and to the table in turns, every tick, and neither was ever done.*
 8. `[decided]` An otter that is called to fight does no hauling, fuel included. If every otter is called and fuel is urgent while the machine runs, the fuel line says "nobody can refuel: all in combat gear".
 9. `[build 1]` "Fill up now" starts refuelling at any level. It ends when the store is full.
+10. `[decided 2026-12-24]` **Where the fuel comes from:** a fuel tank or a stack on the floor; the rig's own store only when there is neither within reach. While the machine drives, ordinary refuelling goes to the otter at the generator first (12.9).
 
 ## 4. Reservations
 
@@ -130,6 +131,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 ## 5. Racks and floor
 
 1. `[decided]` A rack is one tile and holds a volume of 100; kinds mix. A floor tile holds 25. A freezer rack follows the same rules, draws power and stops spoiling.
+   `[decided 2026-12-24]` **Fuel has a store of its own.** A fuel tank (2 × 1, 20 steel) holds 240 *[for testing]* of whatever burns, and nothing else; racks take no fuel, and nobody carries any there. The rig keeps up to 75 *[for testing]* itself and passes what it pumps into the tanks by itself, wherever they stand on the deck, without pipes, power or otters; they fill one after the other. With all of them and its own store full it stops and says so. Fuel on the floor is brought to a tank or to the generator. A tank that goes leaves its fuel by the same rules as a rack (5.8, 5.12). A run starts without one.
 2. `[decided]` The player chooses what a rack accepts; touching racks of the same kind are set together. `[tuned]` At first a material rack accepts everything, a freezer rack everything that spoils.
    *Changed from the old game: racks had fixed ranks and nothing to choose. The start values keep the old behaviour, so a player who never opens the panel gets the old game's order.*
 3. `[tuned]` Volume of a preserved meal: 5 *[for testing]*.
@@ -171,6 +173,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 6. `[old]` What has been repaired stays repaired when the otter leaves; so does the progress in a wreck.
 7. `[tuned]` The old lock, 4 s without repair after a hit, is not carried over.
    *Changed from the old game: a wall under attack is hit more often than every 4 s, so the lock would forbid what the director allows. Rule 5 does its job.*
+   `[decided 2026-12-24]` **After a raid the crew mends first and rests then,** at any hour. The line holds while no raid is on and the lever is up, for outer walls, outer doors and turrets: wrecks that are on order and whose goods are within reach, and dents. Order: wrecked walls and doors → wrecked turrets → dents, the least health first; then the distance. One otter per tile; not those with ✕ on construction or on rest cure. It stands above giving back the gear, ordinary meals, ordinary sleep and the table (13.8). It wakes nobody; whoever finds no free tile goes to bed or has its evening, and nobody waits for goods that are missing.
 8. `[decided 2026-12-23]` Order within the column: outer walls and doors → turrets → everything else that is broken → new building; within each by what can be finished, then by distance.
    *Changed from the old game: distance alone decided. Here a hole in the outer wall is a way in for the next raid, and nobody can close it from outside.*
 9. `[old]` **Repairing must be quicker than taking down and building anew.** Any change of the times in section 9 keeps to this.
@@ -263,7 +266,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 9. `[gap]` **While a raid is on nobody takes a job on the open part**, and whoever is there goes inside. An order of the player may still send an otter there.
 10. `[gap]` **A door may be ordered on a standing wall,** outer or inner. The otter works from inside; the wall stands until the door is finished and takes its place in the same tick, so the hull is never open. Price and time of a door; the wall gives back its half. A turret on that wall has to go first. Not while a raid is on.
     *The start has one door, in its south wall, and build 1 refuses a door where a wall stands. A deck joined on any other side could never be entered, so its walls could never be built, so the walls at the joint could never go. The old game changed its ramparts to a better kind in place; this is the same.*
-11. *Before the trial of 2026-12-23, when stone came only while running:* joined along a full side the new part needs 25 walls, 250 stone and 400 s of work. Stone comes only while running, 10 an hour. From the 60 at the start that is 19 hours of driving, 190 to 285 shale; the first dark era brings 480 by itself. So a deck bought on day 4 or 5 is likely to stay open until the dark. It is of use before that (mushrooms, devices), but if the director expects closed rooms by then, the price of a wall or the pace of the collector is the number to turn.
+11. *Before the trial of 2026-12-23, when stone came only while running:* joined along a full side the new part needs 25 walls, 250 stone and 400 s of work. Stone came only while running, 10 an hour. From the 60 at the start that is 19 hours of driving, 190 to 285 shale; the first dark era brings 480 by itself. So a deck bought on day 4 or 5 is likely to stay open until the dark. It is of use before that (mushrooms, devices), but if the director expects closed rooms by then, the price of a wall or the pace of the collector is the number to turn.
 
 ## 11. When work is cut off
 
@@ -288,6 +291,8 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 5. `[old]` Jobs the otter chooses itself lead only where it can also come back from. An order may lead one way.
 6. `[old]` Otters walk through each other. `[build 1]` But no two stop on the same tile.
 7. `[decided]` Nobody goes through a locked door by itself; an order does. `[gap]` When an otter stands behind locked doors with no way to a bed, food or work, a line says so: "Name is locked in". That is allowed; it is only never silent.
+8. `[decided 2026-12-24]` **Nobody stares into the void.** An otter with nothing to do passes its time: it looks over the wall, talks, has a drink, pats the generator, cleans its rifle, dozes or tosses pebbles. After 20 to 40 s *[for testing]* it goes to another place, never the same twice running. Two within 2 tiles turn face to face. In working hours it stays on its feet; it sits down only in its free time. It keeps doors and narrow ways free if it can, makes room for whoever works, and is rest for hunger and for the restful evening. It costs and gives nothing. The pebble board (1 × 1, 10 stone) is what they like best in free time: two play, others watch; it gives no mood.
+9. `[decided 2026-12-24]` **Posts on the road.** While the machine drives, otters without work take the first post that is free: at the generator → looking out on a firing step on the leading side, without one at that wall → round along the inside of the outer walls. Any work calls them away, the one at the generator last. Its only effect: that one is the first to refuel. The evening stays free.
 
 ## 13. Orders of the player
 
@@ -314,13 +319,16 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    | 8 | forced sleep: rest 0, or worn out on overwork | otters' day 4, 6.4 |
    | 9 | warning meal: hunger below 15 | otters' day 4 |
    | 10 | the one job ordered by hand, then outer walls, while a raid is on and the lever is up | 13.10, 7.4 |
-   | 11 | giving the gear back | 13.7 |
-   | 12 | ordinary meal | otters' day 7 |
-   | 13 | ordinary sleep, rest cure | otters' day 5.6, 6.8 |
-   | 14 | the table | 1, 2 |
+   | 11 | mending after a raid, while none is on (decided 2026-12-24) | 7.7 |
+   | 12 | giving the gear back | 13.7 |
+   | 13 | ordinary meal | otters' day 7 |
+   | 14 | ordinary sleep, rest cure | otters' day 5.6, 6.8 |
+   | 15 | the table | 1, 2 |
+   | 16 | going to bed early for the watch of a dark night | otters' day 5.15 |
+   | 17 | passing the time, posts on the road (decided 2026-12-24) | 12.8, 12.9 |
 
    - Lines 4 to 6 choose one otter for each case; whoever is not chosen goes on down the list. For fuel, carrying and feeding an otter that is itself at hunger 0 or rest 0, or has a job ordered by hand, is chosen last, so that nobody is brought down while another could go.
-   - Lines 11 to 14 wait for what 11.4 protects.
+   - Lines 11 to 15 wait for what 11.4 protects. Any line cuts line 17 at once.
    - One exception, from the body document: in the dark, with an empty store and the 15 s running, line 5 comes before line 4 and may take even a helper.
 
    *Changed from the old game: urgent fuel and walls in a raid are new in it. The puller of the lever and the evacuation are gone, because the lever moves at the click and there is no safe zone; with them go four of its known holes, in which two rules took the same person from each other every tick.*
@@ -351,7 +359,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 **What a run starts with in build 2** (one list; the other documents point here) `[decided 2026-12-23]`: two modules side by side, torn off a big base.
 - The core: the heart generator in the centre with 300 shale, one rig on the hull, outer walls on three sides with one door. The side toward the other module, the cut, is open; the walls at its two ends are wrecks.
 - The cargo deck: bare, without walls, with the goods in piles: 400 stone, 300 steel, 29 preserved meals `[for testing]`.
-- Nothing else. Beds (10 steel), the combat rack with its gear (25) and the collector (20) are built like everything else `[for testing]`.
+- Nothing else. Beds (10 steel) and the combat rack with its gear (25) are built like everything else `[for testing]`.
 
 The player closes the cut (9 tiles) and uses the cargo deck as an open one, or wraps both modules (25 tiles and the two wrecks). Two modules burn 10 an hour, each further one 5 more. The first raid comes on the evening of day 2.
 

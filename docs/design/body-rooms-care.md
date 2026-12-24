@@ -178,7 +178,7 @@ This document carries over the old game's rules for health, wounds, going down a
 ### What a room is used for
 5. Only what stands in the room counts. **Not counted, so they never spoil a use:** material and freezer racks **[decided 2026-12-22]**, the combat rack (a reading of the same decision, which spoke of storage racks: the start has one module, and its rack should not decide where a bedroom can be), firing steps **[decided 2026-12-20]**, doors, walls, turrets on walls, lights, power lines, goods on the floor, plans that are not built yet.
    *Changed from the old game: there racks spoiled a room.*
-6. Everything else counts: beds, medical beds, stoves, research benches, workbench, smelter, refinery, drill, collector, planted tiles, the free mushroom tiles included (the old growing rack counted; the old open field did not, but it lay outside).
+6. Everything else counts: beds, medical beds, stoves, research benches, workbench, smelter, refinery, planted tiles, the free mushroom tiles included (the old growing rack counted; the old open field did not, but it lay outside).
 7. The uses:
 
    | Use | What counts in the room | Build |
