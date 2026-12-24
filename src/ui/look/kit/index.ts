@@ -14,7 +14,7 @@ export const KIT: Record<string, KitModule> = {
   // on top of a wall
   turret, mortar,
   // objects on the deck
-  firingStep, gearRack, heart, bed, hospital, smelter, refinery, stove, workbench, research, materialRack, freezerRack, fuelTank, pebbleBoard, lever,
+  firingStep, gearRack, heart, bed, hospital, smelter, refinery, stove, workbench, researchBench: research, materialRack, freezerRack, fuelTank, pebbleBoard, lever,
   // crops
   mushroom, potato, fiberwood,
   // outside

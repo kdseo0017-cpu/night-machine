@@ -5,11 +5,7 @@
  */
 import { pixels } from './looks';
 
-const teeth = Array.from({ length: 8 }, (_, i) => `<path d="M7 1h4l.5 4h-5z" transform="rotate(${i * 45} 9 9)"/>`).join('');
-
 export const LATER_SIGNS: Readonly<Record<string, string>> = {
-  components: pixels(`<g fill="#a7b3bd">${teeth}<circle cx="9" cy="9" r="6"/></g><circle cx="9" cy="9" r="2.5" fill="#12161b"/>`),
-  chemfuel: pixels(`<path d="M2 1h8v4H8V3H4v2H2zM11 5l2-2 3 3-2 2z" fill="#a9b3bd"/><path d="M2 5h9l4 4v8H2z" fill="#56606b"/><path d="M2 10h13v3H2z" fill="#ffab2e"/><path d="M2 5.5h9" stroke="#c3cad2"/>`),
   polymer: pixels(`<path d="M3 6L13 1l4 7-3 1.5 2 3.5L6 17z" fill="#5f7680"/><path d="M4 5.5L13 1l1.5 2.5-9 4.5z" fill="#8ba1a3"/><circle cx="6" cy="11" r="5" fill="#a9bab4"/><path d="M6 11.5a1 1 0 0 1 1-1.5 2 2 0 0 1 0 3.5 3 3 0 0 1-3.5-3.5 3.5 3.5 0 0 1 4-2.5" stroke="#33454e" fill="none"/>`),
   fiberwood: pixels(`<path d="M3 2l2-1 2 1 2-1 2 1 2-1 2 1c0 3-3 4-3 7s3 4 3 7l-2 1-2-1-2 1-2-1-2 1-2-1c0-3 3-4 3-7S3 5 3 2z" fill="#d9bd77"/><path d="M7 3v13M11 3v13" stroke="#a2823f"/><path d="M5 8h8v2H5z" fill="#6b4a26"/>`),
   potato: pixels(`<path d="M1 11C1 7 5 6 8 4s9-1 9 4-4 7-9 7-7-1-7-4z" fill="#c79a58"/><path d="M1 11c3 3 13 2 16-3 0 5-4 7-9 7s-7-1-7-4z" fill="#a0763c"/><path d="M6 8h2v1.5H6zM11 6.5h2V8h-2z" fill="#5f4120"/>`),

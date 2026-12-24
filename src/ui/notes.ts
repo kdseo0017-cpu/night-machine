@@ -112,6 +112,9 @@ export class Notes {
     else if (e.type === 'food.spoiled') {
       const amount = (this.events.find((n) => n.id === 'spoiled')?.amount ?? 0) + e.amount;
       this.add({ id: 'spoiled', colour: 'green', text: t('note.spoiled', { n: amount }), product: board.cfg.day.food.plain }, now, board, () => true, e.amount);
+    } else if (e.type === 'research.done') {
+      const bench = board.b.objects.find((o) => objectDef(board.cfg, o).device?.researches);
+      this.add({ id: `found.${e.project}`, colour: 'green', text: t('note.found', { project: t(`project.${e.project}`) }), tile: bench?.tile }, now, board, () => true);
     } else if (e.type === 'module.joined') this.add({ id: 'module', colour: 'green', text: t('note.joined', { before: Math.floor(e.before), after: Math.floor(e.after) }), tile: middle(board) }, now, board, () => true);
     else if (e.type === 'module.closed') this.add({ id: 'module', colour: 'green', text: t('note.closed'), tile: middle(board) }, now, board, () => true);
   }

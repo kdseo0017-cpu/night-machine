@@ -2,7 +2,7 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [painter=both] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes for the plain painter; the
-// parts (first, day, hand, outside, raid, dark, still, lost) do not depend on each other and can run one by one.
+// parts (first, day, hand, growth, outside, raid, dark, still, lost) do not depend on each other and can run one by one.
 //
 // `painter` is look, plain or both (one after the other). Here the look is drawn without a graphics card, a few pictures
 // a second at most, so between the screenshots it draws only now and then while the game and the panels run at full
@@ -10,7 +10,8 @@
 //
 // What it plays: the first minutes from the beginning (panels, orders, a smelter, saving, "continue"); a raid and a
 // chase on the last day before the dark era; the otters' day (their state, the table of work, stock targets, mushroom
-// tiles, a room, the second module, the save slots); digging outside (marking, waiting for those outside); the whole dark era into the light, with a record saved and watched; and
+// tiles, a room, the second module, the save slots); the workbench, the research bench and the refinery, from the
+// first component to the mortar; digging outside (marking, waiting for those outside); the whole dark era into the light, with a record saved and watched; and
 // three lost runs: one that stood still, one out of fuel with two saves to go back to, and one without a save. Debug commands (developer mode, `#dev`) only
 // set the scenes up.
 //
@@ -357,6 +358,8 @@ const settle = async () => {
   const { state } = await world();
   const { deck } = state.battle;
   const tile = (x, y) => (deck.y + y) * state.map.width + deck.x + x;
+  // The freezer rack takes a component, and there is no workbench yet.
+  await debug({ type: 'debug.goods', item: 'component', amount: 1 });
   for (const [def, x, y, turned = false] of things) await debug({ type: 'build.place', def, tile: tile(x, y), turned });
   await debug({ type: 'crop.mark', tiles: [[1, 3], [2, 3], [2, 4], [1, 5], [2, 5], [1, 6]].map((p) => tile(...p)), def: 'mushroom', more: false });
   const w = await playOn('the base stands', (x) => x.state.battle.jobs.length === 0, 90);
@@ -977,6 +980,105 @@ await playOn('the otter has built its step', (x) => !x.state.battle.jobs.some((j
 await playOn('all steps stand', (x) => !x.state.battle.jobs.some((j) => j.def === 'firingStep'), 90);
 await wait(300);
 await shot('53-steps-in-a-row');
+}
+
+// ---------------------------------------------------------------- workbench, research, refinery, mortar
+if (plays('growth')) {
+await open('#start');
+await settle();
+// Four days pass here, on a slow machine with the lever a little late: two turrets are not enough for the raids.
+await debug({ type: 'debug.goods', item: 'steel', amount: 360 });
+{
+  const { state } = await world();
+  const { deck } = state.battle;
+  for (const [x, y] of [[0, 0], [0, 8], [8, 4], [2, 0], [2, 8]]) await debug({ type: 'build.place', def: 'turret', tile: (deck.y + y) * state.map.width + deck.x + x, turned: false });
+}
+await playOn('more turrets', (w) => w.state.battle.jobs.length === 0, 400);
+await speed(1);
+const status = async (name) => (await text('#info')).includes(name);
+/** Puts one down with the mouse: the tool, and a click on the deck. */
+const put = async (def, x, y) => {
+  const before = (await battle()).jobs.length;
+  await tool(def);
+  await clickTile(x, y);
+  await clickTile(x, y, 'right');
+  expect((await battle()).jobs.length > before, `a click plans ${def}`);
+};
+const has = (def) => (w) => w.state.battle.objects.some((o) => o.def === def);
+const aboard = (b, item) => [...Object.values(b.stock), ...b.objects.map((o) => o.holds)].reduce((n, x) => n + (x[item] ?? 0), 0);
+await tool('smelter');
+await shot('g0-drawer');
+await wordsWhole('the drawer of work');
+expect(await page.locator('#work [data-id="refinery"]').evaluate((e) => e.classList.contains('shut')), 'the refinery is locked before its research');
+await clickTile(6, 6, 'right');
+await put('workbench', 6, 7);
+await playOn('the workbench stands', has('workbench'), 400);
+await playOn('the first component', (w) => (w.state.battle.made.component ?? 0) > 0, 400);
+await speed(1);
+const bench = await find('workbench');
+await clickTile(bench.x, bench.y);
+await panelWhole('the workbench');
+await wordsWhole('the workbench');
+await shot('g1-workbench');
+await put('researchBench', 3, 6);
+await playOn('the research bench stands', has('researchBench'), 400);
+await speed(1);
+const desk = await find('researchBench');
+await clickTile(desk.x, desk.y);
+expect(await status('쉬는 중'), 'the bench says that it rests');
+await panelWhole('the research bench');
+await wordsWhole('the research bench');
+await shot('g2-research-bench');
+// The first row now, the second after it.
+await press('.project:nth-child(1) button:nth-child(1)');
+await press('.project:nth-child(2) button:nth-child(2)');
+const line = (await battle()).research.line;
+expect(line.join() === 'refinery,mortar', `clicks choose one project and line the other up (${line})`);
+await playOn('research has begun', (w) => (w.state.battle.research.progress.refinery ?? 0) > 3_000_000, 400);
+await speed(1);
+if (!(await page.isVisible('.projects'))) await clickTile(desk.x, desk.y);
+await panelWhole('research under way');
+await shot('g3-researching');
+const w1 = await playOn('the refinery is researched', (w) => w.state.battle.research.done.includes('refinery'), 400);
+expect(w1.state.battle.research.line.join() === 'mortar', 'the next project starts by itself');
+await wait(300);
+await shot('g4-found');
+await wordsWhole('a project done');
+await debug({ type: 'debug.goods', item: 'steel', amount: 80 });
+await debug({ type: 'debug.goods', item: 'shale', amount: 90 });
+await put('refinery', 7, 5);
+await playOn('the refinery stands', has('refinery'), 400);
+await playOn('refined fuel', (w) => (w.state.battle.made.chemfuel ?? 0) >= 12, 400);
+await speed(1);
+const works = await find('refinery');
+await clickTile(works.x, works.y);
+await panelWhole('the refinery');
+await wordsWhole('the refinery');
+await shot('g5-refinery');
+
+await playOn('the mortar is researched', (w) => w.state.battle.research.done.includes('mortar'), 400);
+await playOn('components for a mortar', (w) => aboard(w.state.battle, 'component') >= 6, 400);
+await speed(1);
+await clickTile(desk.x, desk.y);
+await panelWhole('everything found');
+await shot('g6-all-found');
+await debug({ type: 'debug.goods', item: 'steel', amount: 80 });
+await put('mortar', 4, 0);
+await playOn('the mortar stands', (w) => Object.values(w.state.map.mount).some((m) => m.def === 'mortar'), 400);
+await speed(1);
+const before = await battle();
+expect(aboard(before, 'chemfuel') > 0 && aboard(before, 'shale') > 0, `both kinds are aboard (${aboard(before, 'shale')} and ${aboard(before, 'chemfuel')})`);
+await go();
+const burnt = await playOn('the generator holds both kinds', (w) => {
+  const heart = w.state.battle.objects.find((o) => o.def === 'heart');
+  return (heart.holds.chemfuel ?? 0) > 0 && w.state.battle.travel.phase === 'moving';
+}, 400);
+await speed(1);
+expect(burnt.state.battle.travel.phase === 'moving', 'it drives on');
+await clickTile(4, 4);
+await panelWhole('the generator with both kinds');
+await shot('g7-mixed-fuel');
+await bothLanguages('mixed fuel');
 }
 
 // ---------------------------------------------------------------- digging outside

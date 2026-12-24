@@ -5,8 +5,8 @@ import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
-import { fuelNobody, fuelRate, full, hasFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
-import { amountOf, total } from '../sim/battle/goods';
+import { fuelNobody, fuelRate, full, hasFuel, heldFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
+import { total } from '../sim/battle/goods';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
@@ -20,6 +20,7 @@ import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
 import type { Portrayed } from './painter';
 import { aboard, foodClass, moodColor, moodStep, productHtml, roomHtml, tableHtml } from './panels';
+import { known, lockText } from './research';
 import type { Session } from './session';
 import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, otterHtml, panelHtml, spanText, tileHtml } from './words';
@@ -45,7 +46,7 @@ function nameOf(config: GameConfig, def: string): string {
 export function numbers({ battle }: GameConfig, board?: Board): Record<string, number> {
   const { era, fuel, day } = battle;
   const perHour = board ? fuelRate(board) : fuel.perHour;
-  return { size: battle.deck.size, module: fuel.perModule, food: day.food.greenDays, light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, perHour, fuel: fuelGoal(battle) * perHour };
+  return { size: battle.deck.size, module: fuel.perModule, food: day.food.greenDays, light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, perHour, chemfuel: battle.items.chemfuel?.fuel ?? 0, fuel: fuelGoal(battle) * perHour };
 }
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -337,7 +338,10 @@ export class Hud {
         const { w = 1, h = 1 } = config.battle.objects[def] ?? {};
         this.icons.set(def, { canvas, thing: { def, w, h, gun: config.buildings[def]?.layer === 'mount' } });
         const tool: Tool = def === 'module' ? { kind: 'module' } : config.battle.day.crops[def] ? { kind: 'crop', def } : { kind: 'build', def, turned: false };
-        add(shelf, def, nameOf(config, def), canvas, () => this.controls.take(tool)).dataset.in = id;
+        add(shelf, def, nameOf(config, def), canvas, () => {
+          // What is not found out yet says so under the mouse.
+          if (lockText(session.board(), def) === '') this.controls.take(tool);
+        }).dataset.in = id;
       }
     }
     this.drawIcons();
@@ -441,7 +445,7 @@ export class Hud {
     flag(drive, 'urgent', !leaving && !(b.raid && b.leverDown) && (plan.advice === 'leave' || sky.dark));
     flag(drive, 'moving', leaving);
     flag(drive, 'locked', b.raid !== null && b.leverDown && !leaving);
-    const store = amountOf(b.objects.find((o) => objectDef(cfg, o).fuelStore)?.holds, cfg.fuel.item);
+    const store = heldFuel(board);
     put(byId('storeText'), `${store} / ${cfg.fuel.capacity}`);
     const width = `${Math.round((100 * store) / cfg.fuel.capacity)}%`;
     if (byId('storeBar').style.width !== width) byId('storeBar').style.width = width;
@@ -479,6 +483,7 @@ export class Hud {
     const left = foodDays(board);
     put(byId('foodDays'), t('food.short', { n: Math.floor(left) }));
     byId('foodDays').className = foodClass(board);
+    for (const e of document.querySelectorAll<HTMLElement>('#goods .good')) e.hidden = !known(board, e.dataset.ask?.slice(5) ?? '');
     for (const e of document.querySelectorAll<HTMLElement>('#bar [data-item]')) put(e, String(aboard(board, e.dataset.item ?? '')));
     put(byId('signal'), String(Math.round(b.signal)));
 
@@ -650,9 +655,12 @@ export class Hud {
           usable = 1 + b.joined.length < board.cfg.day.module.most;
         }
       }
-      fill(button.querySelector('em') as HTMLElement, amounts(cost));
+      const shut = lockText(board, id) !== '';
+      const short = this.short(board, cost);
+      fill(button.querySelector('em') as HTMLElement, amounts(cost, shut ? [] : short));
       flag(button, 'on', on);
-      flag(button, 'poor', this.poor(board, cost));
+      flag(button, 'shut', shut);
+      flag(button, 'poor', !shut && short.length > 0);
       button.disabled = !usable;
     }
   }
@@ -686,7 +694,9 @@ export class Hud {
         const crop = cfg.day.crops[id];
         if (crop) return t('about.crop', { item: t(`item.${crop.item}`), hours: crop.hours, n: crop.yield });
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const lock = lockText(board, id);
+        if (lock !== '') return `${text} ${lock}`;
         return this.poor(board, priceOf(board, id)) ? `${text} ${t('about.poor')}` : text;
       }
     }
@@ -776,6 +786,7 @@ export class Hud {
       const off = new Set(b.objects.filter((o) => objectDef(cfg, o).device || objectDef(cfg, o).coolDraw > 0).map((o) => t(`thing.${o.def}`)));
       return `<b>${escape(t('lever.name'))}</b>${escape(t('lever.about', { things: [...off].join(', ') }))}`;
     }
+    if (what.startsWith('project.')) return escape(t(`ask.${what}`));
     if (what.startsWith('about.')) return escape(this.about(board, what.slice(6)));
     if (what === 'signal') {
       const log = [...b.signalLog.slice(-9), Math.round(b.signal)];

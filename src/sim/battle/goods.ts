@@ -7,6 +7,7 @@ import type { BattleConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
 import { FOUR, eachDeckTile, objectDef } from './derive';
+import { jobTakes } from './jobs';
 import { jobTiles, otterFloor } from './placement';
 import { canGoOut } from './ways';
 import type { BattleState, DeckObject, Goods, Haul, Job, Otter, Place } from './types';
@@ -132,18 +133,52 @@ function promised(g: Board, place: Place, item: string, way: 'out' | 'in', excep
   return sum;
 }
 
-/** A stove that is switched off: what lies in it may be taken out again, but for what a begun dish needs. */
+/** The kinds that burn, in the order of the config. */
+export function fuelKinds(cfg: BattleConfig): string[] {
+  return Object.keys(cfg.items).filter((item) => (cfg.items[item]?.fuel ?? 0) > 0);
+}
+
+/** How far goods drive the machine, counted in pieces of shale. */
+export function fuelWorth(cfg: BattleConfig, goods: Goods | undefined): number {
+  return kindsIn(cfg, goods).reduce((sum, item) => sum + amountOf(goods, item) * (cfg.items[item]?.fuel ?? 0), 0);
+}
+
+/** A stove or a bench that is switched off: what lies in it may be taken out again, but for what a begun dish needs. */
 export function givesBack(g: Board, o: DeckObject): boolean {
   return !o.on && objectDef(g.cfg, o).device?.recipes != null;
 }
 
-/** Pieces of an item that stay in a device: all that it takes in, or what is in the dish that was begun. */
+/**
+ * Pieces of an item that stay in a device: all that it takes in, or what is in the dish that was begun. Out of the tray
+ * of a workbench or a refinery plans get their steel and the generator its shale: while an otter works there all but
+ * the piece that is begun, and what plans wait for from this very machine.
+ */
 function kept(g: Board, o: DeckObject, item: string): number {
   const device = objectDef(g.cfg, o).device;
   if (device?.takes?.item !== item) return 0;
+  if (device.recipes && !device.dishes) {
+    const per = device.recipes[o.makes]?.per ?? 0;
+    return g.b.otters.some((x) => x.device === o.id) ? per * Math.max(o.progress > 0 ? 1 : 0, awaited(g, o.makes)) : 0;
+  }
   if (!givesBack(g, o)) return Infinity;
   const recipe = o.progress > 0 ? device.recipes?.[o.makes] : undefined;
   return recipe?.item === item ? recipe.per : 0;
+}
+
+/** Pieces of an item that plans still lack and nobody is bringing. */
+export function plansLack(g: Board, item: string): number {
+  return g.b.jobs.reduce((sum, j) => sum + (jobTakes(g, j) ? room(g, { at: 'job', id: j.id }, item) : 0), 0);
+}
+
+/** Those of them that are not aboard either, so that they have to be made. */
+export function awaited(g: Board, item: string): number {
+  const lack = plansLack(g, item);
+  return lack === 0 ? 0 : Math.max(0, lack - atHand(g, item));
+}
+
+/** What a device has in its tray for its next pieces: not what somebody is on the way to fetch out of it. */
+export function inside(g: Board, o: DeckObject, item: string): number {
+  return amountOf(o.holds, item) - promised(g, { at: 'object', id: o.id }, item, 'out');
 }
 
 /** Pieces that can still be promised from a place: what lies on tiles or is in tanks, and what devices have made. */
@@ -200,7 +235,12 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.volume ?? 0) : 0), 0);
     return Math.max(0, Math.floor((def.tankVolume - volumeOf(g.cfg, o.holds) - onTheWay) / volume));
   }
-  const most = def.fuelStore && item === g.cfg.fuel.item ? g.cfg.fuel.capacity : def.device?.takes?.item === item && !objectBusy(g, o) ? def.device.takes.room : 0;
+  if (def.fuelStore) {
+    const worth = g.cfg.items[item]?.fuel ?? 0;
+    const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.fuel ?? 0) : 0), 0);
+    return worth > 0 ? Math.max(0, Math.floor((g.cfg.fuel.capacity - fuelWorth(g.cfg, o.holds) - onTheWay) / worth)) : 0;
+  }
+  const most = def.device?.takes?.item === item && !objectBusy(g, o) ? def.device.takes.room : 0;
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 

@@ -118,9 +118,9 @@ describe('an otter with nothing to do', () => {
   it('drops it at once for work, and nothing is used up by it', () => {
     const t = lazy(8);
     t.run(HOUR);
-    const goods = Object.keys(B.items).map((item) => have(t, item));
+    const goods = Object.keys(B.items).filter((x) => !B.items[x]!.fuel).map((item) => have(t, item));
     t.run(2 * HOUR);
-    expect(Object.keys(B.items).filter((x) => !B.items[x]!.fuel).map((item) => have(t, item))).toEqual(goods.slice(1));
+    expect(Object.keys(B.items).filter((x) => !B.items[x]!.fuel).map((item) => have(t, item))).toEqual(goods);
     for (const o of t.b.otters) o.marks.construction = 'normal';
     t.step({ type: 'build.place', def: 'materialRack', tile: t.at(4, 6), turned: false });
     t.until(() => t.b.otters.some((o) => o.haul !== null || o.job >= 0), t.seconds(2));

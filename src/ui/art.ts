@@ -608,6 +608,8 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
       return;
     }
     case 'furnace':
+    case 'bench':
+    case 'desk':
     case 'stove': {
       drawDevice(ctx, x, y, w, h, look, pose);
       return;
@@ -684,6 +686,41 @@ function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: 
     ctx.globalAlpha = 1;
     ctx.fillStyle = look.dark;
     for (const k of [0.38, 0.5, 0.62]) ctx.fillRect(x + k - 0.02, y + 0.24, 0.04, 0.4);
+  } else if (look.shape === 'bench') {
+    // A vice, a lamp and the part that is being made.
+    ctx.fillStyle = look.dark;
+    round(ctx, x + 0.18, y + 0.3, 0.26, 0.4, 0.05);
+    ctx.fill();
+    ctx.fillStyle = look.light;
+    ctx.fillRect(x + 0.22, y + 0.46, 0.18, 0.08);
+    ctx.fillStyle = look.accent;
+    ctx.globalAlpha = pose.works ? 0.7 + 0.3 * Math.sin(time * 11) : 0.45;
+    disc(ctx, x + 0.7, y + 0.5, 0.16);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = look.dark;
+    disc(ctx, x + 0.7, y + 0.5, 0.07);
+    ctx.fill();
+  } else if (look.shape === 'desk') {
+    // A drawing on one side and a screen on the other, which lights up while somebody works at it.
+    ctx.fillStyle = '#e9efe6';
+    ctx.fillRect(x + 0.16, y + 0.2, 0.68, 0.6);
+    ctx.strokeStyle = look.face;
+    ctx.lineWidth = 0.04;
+    ctx.strokeRect(x + 0.28, y + 0.34, 0.26, 0.3);
+    ctx.beginPath();
+    ctx.moveTo(x + 0.54, y + 0.5);
+    ctx.lineTo(x + 0.76, y + 0.5);
+    ctx.stroke();
+    const [sx, sy] = w >= h ? [x + 1.18, y + 0.2] : [x + 0.18, y + 1.18];
+    ctx.fillStyle = look.dark;
+    round(ctx, sx, sy, 0.64, 0.56, 0.06);
+    ctx.fill();
+    ctx.globalAlpha = pose.works ? 0.75 + 0.25 * Math.sin(time * 5) : 0.25;
+    ctx.fillStyle = look.accent;
+    ctx.fillRect(sx + 0.07, sy + 0.07, 0.5, 0.42);
+    ctx.globalAlpha = 1;
+    return;
   } else if (look.shape === 'stove') {
     // A pot over the fire, and steam while something cooks.
     ctx.fillStyle = pose.works ? look.accent : '#2a2e33';

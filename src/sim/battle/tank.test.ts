@@ -26,7 +26,7 @@ const nobody = (t: Bench): void => t.b.otters.forEach((o) => COLUMNS.forEach((c)
 describe('the fuel tank', () => {
   it('is what was decided, pinned here and nowhere else', () => {
     expect([def.w, def.h, def.cost, def.tankVolume, pump.outVolume]).toEqual([2, 1, { steel: 20 }, 240, 75]);
-    expect(Object.keys(B.items).filter((item) => B.items[item]!.fuel)).toEqual(['shale']);
+    expect(Object.keys(B.items).filter((item) => B.items[item]!.fuel)).toEqual(['shale', 'chemfuel']);
     expect(B.start.objects.some((o) => B.objects[o.def]!.tankVolume > 0)).toBe(false);
   });
 

@@ -156,8 +156,11 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 #work button[data-id='rebuild']:hover { background: var(--over); }
 #work button[data-id='rebuild']::after { content: ''; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #0b0e11; border: 1px solid #4a545e; }
 #work button[data-id='rebuild'].on::after { background: var(--green); border-color: var(--green); box-shadow: 0 0 5px var(--green); }
-#work button.poor em { color: var(--red); }
+#work em .short { color: var(--red); }
 #work button.poor { opacity: 0.6; }
+#work button.shut { opacity: 0.45; }
+#work button.shut::before { content: '🔒'; position: absolute; top: 2px; right: 3px; font-size: 11px; }
+#work .shelf button { position: relative; }
 #work .split { width: 1px; background: var(--line); margin: 4px 3px; }
 #orders { display: flex; gap: 8px; }
 .big { font-size: 15px; padding: 11px 18px; background: rgba(35, 43, 51, 0.94); }
@@ -370,12 +373,25 @@ b.mark { font-size: 20px; line-height: 1.2; }
 .target .steps { display: grid; grid-template-columns: repeat(2, auto) minmax(38px, 1fr) repeat(2, auto) auto; gap: 3px; align-items: center; }
 .target .steps b { font-size: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 .target .steps button { padding: 3px 5px; font-size: 12.5px; }
-@media (max-width: 1500px) {
+/* The bar measures itself: the whole screen is drawn larger on large windows. */
+#bar { container: bar / inline-size; }
+@container bar (max-width: 1660px) {
   /* Without its name, each number stands closer to its own sign than to the next. */
   #goods { gap: 9px; }
   .good { gap: 3px; }
   #goods .label { display: none; }
 }
+@media (max-width: 1500px) {
+  /* Two more kinds of goods than before, and the menu still has to be there. */
+  #bar { gap: 3px; padding: 0 6px; }
+  #bar .read { gap: 4px; padding-right: 4px; }
+  #bar .good { gap: 3px; }
+  #goods b { min-width: 28px; }
+  #skyName { min-width: 14px; }
+  #speeds { gap: 2px; }
+  #speeds button { min-width: 33px; padding: 6px 3px; }
+}
+.good[hidden] { display: none; }
 .state { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .state button { padding: 3px 10px; }
 #info .state .title { padding-right: 0; }
@@ -396,3 +412,14 @@ b.mark { font-size: 20px; line-height: 1.2; }
 #work [data-id='undo'] .sign { font-size: 20px; }
 #tip .list td { padding: 1px 0; border: 0; white-space: normal; }
 #tip .list { margin: 3px 0; }
+
+.projects { display: grid; gap: 4px; }
+.project { display: grid; grid-template-columns: 1fr 26px; gap: 4px; }
+#info .project button { padding: 4px 6px; }
+#info .project button:first-child { display: grid; grid-template-columns: 26px 1fr auto; gap: 2px 7px; align-items: center; text-align: left; opacity: 1; }
+#info .project button:only-child { grid-column: 1 / -1; }
+.project img { width: 24px; height: 24px; display: block; }
+.project em { font-style: normal; font-variant-numeric: tabular-nums; }
+.project i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: #0c0f12; overflow: hidden; }
+.project u { display: block; height: 100%; background: var(--green); }
+.project.found, .project.shut { opacity: 0.55; }

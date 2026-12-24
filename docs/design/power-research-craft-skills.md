@@ -129,7 +129,8 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
    *Changed from the old game: it burned one fuel only, but its store too was one number worth 30 hours. If chemfuel counted by piece, a full store would last 90 hours and one filling would cover a dark era. The gain of chemfuel is less digging, a third of the rack space and a third of the trips.*
 4. `[tuned]` An otter takes the nearest shale; only if no shale can be reached does it take chemfuel. One trip carries one kind. The amount is the smallest of: 75 volume, what can be reached and is not reserved, and the room left in the store after counting fuel on its way, divided by what one piece adds and rounded down. Refilling is finished when not even one piece fits.
    *Changed from the old game: it had one fuel. Chemfuel goes last because the workbench needs it too; it does go in, so a refinery that ate all the shale never stops the machine.*
-5. `[tuned]` **Automatic refilling can be switched off** at the generator (default on). Off means that no new refuelling job starts *while the machine is anchored*, urgent ones included; otters already on their way finish. The switch turns itself on again at the alarm two hours before the dark era and whenever the anchor starts to fold. "Fill up now" works regardless.
+   *(Build 3, stage 1 [Claude, for testing]: also in the store shale burns first. Crumbs of less than a load are left until there is nothing better, of either kind.)*
+5. *(Not built in build 3, stage 1.)* `[tuned]` **Automatic refilling can be switched off** at the generator (default on). Off means that no new refuelling job starts *while the machine is anchored*, urgent ones included; otters already on their way finish. The switch turns itself on again at the alarm two hours before the dark era and whenever the anchor starts to fold. "Fill up now" works regardless.
    *Changed from the old game: the switch held always. Here a forgotten switch would mean standing still in the dark era. It is needed because the store would otherwise swallow up to 300 shale that the player wants to refine first.*
 6. `[decided]` The fuel line adds shale and chemfuel in hours, generator and the rest apart. *(Changed 2026-12-23, director:)* everything aboard counts, also what lies in the tray of a drill; otters fill the generator from there too, while driving as well.
 
@@ -154,7 +155,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 ### Build 3
 
 **Orders**
-1. `[old]` Two slots, independent of each other, one otter each: at most two otters at one bench.
+1. `[old]` Two slots, independent of each other, one otter each: at most two otters at one bench. *(Build 3, stage 1 [Claude, for testing]: one place, as at the smelter; a second bench is the second slot. There are no orders at all, only the stock target: rules 2 to 5 have nothing left to say.)*
 2. `[old]` An order is one item and ~~a whole number 0–99. The number counts how often the item is made.~~ 0 or "nothing" clears the slot. ~~There is no "keep n in stock" and no endless order.~~ *(Replaced 2026-12-22, DECISIONS addendum 10: the whole base has one stock target per product, shared by every machine that makes it; work starts again at 80% of the target [for testing]; a "no limit" switch stands beside the number.)*
 3. `[old]` Refusals in this order: no such device → not a workbench → no such slot → no such item → number not allowed → not researched. Clearing never asks for research.
 4. `[old]` An order stands until it is done or changed. When the last piece is finished, the number is 0 and the item stays chosen, so the player only sets a new number.
@@ -181,8 +182,8 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 | Item | Material | Work at speed 1.0 | Needs research | Volume |
 |---|---|---|---|---|
 | Component | 3 steel | 30 s `[old]` | – | 1 |
-| Basic turret | 40 steel *(decided 2026-12-24)* | 60 s | – | 20 |
-| Mortar | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 46 |
+| Basic turret *(not made in stage 1: still built directly from steel)* | 40 steel *(decided 2026-12-24)* | 60 s | – | 20 |
+| Mortar *(not made in stage 1: built directly from its material)* | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 46 |
 | Launcher charge | 5 chemfuel | 30 s | Shockwave launcher | 1 |
 
 `[gap]` The launcher itself is not made: from the end of its research on it belongs to every set of combat gear. Charges are hauled to the combat rack; how many wait there is in raids and screen 3.4.10.
@@ -200,7 +201,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 
 ### Build 3
 
-1. `[decided]` Needs its research. One product at a time, chemfuel or polymer, as the player chooses.
+1. `[decided]` Needs its research. One product at a time, chemfuel or polymer, as the player chooses. *(Build 3: no polymer, because nothing uses it yet. It takes shale from the fuel tanks, or from the floor, and never from the generator.)*
 2. `[tuned]` It has **one order slot with the workbench's rules** (6.2–6.5, 6.7–6.12): product and ~~number 0–99~~. *(Replaced 2026-12-22, DECISIONS addendum 10: the whole base has one stock target per product, shared by every machine that makes it; work starts again at 80% of the target [for testing]; a "no limit" switch stands beside the number.)*
    *Changed from the old game, which had no refinery: its order system fits as it is, and a number keeps the refinery from eating the shale for the dark era without end.*
 3. `[gap]` One piece: *[for testing]*
@@ -225,6 +226,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 |---|---|---|---|
 | Refinery | 16 | – | refinery, chemfuel, polymer |
 | Mortar | 16 | – | mortar |
+| Concrete | 16 | – | reinforced concrete walls *(added with the order for build 3; offered from stage 3)* |
 | Grow lights | 16 | – | potatoes, and with them luxury meals |
 | Medical bed | 12 | – | medical bed, sick room bonus (offered from build 4) |
 | Shockwave launcher | 24 | Refinery | launcher charges |
@@ -239,7 +241,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
    *Changed from the old game: it counted 12.5 points per hour. Hours are what the player plans with.*
 4. `[old]` Switching to another project keeps the progress of the old one, and otters stay at their benches.
 5. `[old]` With no project chosen there is no research work. Taking the choice back makes all researchers get up at once; the progress stays.
-6. `[old]` A project is done as soon as its hours are reached. Surplus is dropped. What it opens can be used at once. All researchers get up. **The next project never starts by itself.**
+6. `[old]` A project is done as soon as its hours are reached. Surplus is dropped. What it opens can be used at once. All researchers get up. **The next project never starts by itself.** *(Changed with the order for build 3, stage 1: the player can line projects up, and the next in line starts by itself. Without one the benches rest and say so.)*
 7. `[tuned]` The notice "research done, choose the next" stays on screen until a project is chosen or none is left. The bench shows the same while nothing is chosen, also at the very start.
    *Changed from the old game: the notice passed, and a missed one left the benches empty for days.*
 8. `[old]` Refusals in this order: no such project → already done → another project is needed first.
@@ -250,7 +252,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 13. `[tuned]` The bench warns, first match: no project chosen; "research" is ✕ for every otter; every otter allowed to research is busy with work that comes before it.
     *Changed from the old game: the third is new. Research is the last column and the drills never run out of work, so with equal marks nobody would ever research, and the player should learn why.*
 
-**Laboratory** (+25 %)
+**Laboratory** (+25 %) *(not in build 3, stage 1)*
 14. What makes a room a laboratory, what spoils it and what does not is in the body, care and rooms document (section 9, "research room"). Any number of benches; each gets the bonus. Without it there is no penalty.
 
 **Bench**

@@ -77,7 +77,7 @@ export function bringsOver(g: Board): boolean {
 
 /** Is it needed on the way through the dark: fuel or something to eat? */
 export function isProvision(g: Board, item: string): boolean {
-  return item === g.cfg.fuel.item || (g.cfg.day.items[item]?.nutrition ?? 0) > 0;
+  return (g.cfg.items[item]?.fuel ?? 0) > 0 || (g.cfg.day.items[item]?.nutrition ?? 0) > 0;
 }
 
 /**

@@ -8,7 +8,7 @@ import { assignCare } from './care';
 import { hourTicks, type Sky } from './calendar';
 import { objectDef } from './derive';
 import { homePower } from './devices';
-import { amountOf, available, change, keepsFor, kindsIn, objectAt, putDown, room, spread, takeFrom, total } from './goods';
+import { amountOf, available, awaited, change, keepsFor, kindsIn, objectAt, putDown, room, spread, takeFrom, total } from './goods';
 import { nowTick, remember } from './needs';
 import type { DeckObject, Goods, Otter } from './types';
 import { FAR, approach, claimed, reachOf, offLimits, onTheRoad, placeTiles } from './ways';
@@ -28,7 +28,7 @@ export function someoneCooks(g: Board): boolean {
   const { powered } = homePower(g);
   return g.b.otters.some((o) => {
     const stove = g.d.objects.get(o.device);
-    return stove !== undefined && objectDef(g.cfg, stove).device?.recipes != null && (powered.has(stove.id) || o.since < 0) && !g.b.leverDown;
+    return stove !== undefined && objectDef(g.cfg, stove).device?.dishes === true && (powered.has(stove.id) || o.since < 0) && !g.b.leverDown;
   });
 }
 
@@ -230,7 +230,7 @@ function finished(g: Board, item: string): number {
 /** Is a piece begun, or has somebody set out to make one? */
 export function underWay(g: Board, o: DeckObject): boolean {
   if (o.progress > 0) return true;
-  return objectDef(g.cfg, o).device?.recipes != null && g.b.otters.some((x) => x.device === o.id);
+  return objectDef(g.cfg, o).device?.dishes === true && g.b.otters.some((x) => x.device === o.id);
 }
 
 /** Stock below which work starts again. */
@@ -240,7 +240,7 @@ export function restartAt(g: Board, amount: number): number {
 
 /** The dishes of the stoves, in the order in which they are looked at. */
 function dishes(g: Board): string[] {
-  return Object.values(g.cfg.objects).find((def) => def.device?.recipes)?.device?.makes ?? [];
+  return Object.values(g.cfg.objects).find((def) => def.device?.dishes)?.device?.makes ?? [];
 }
 
 export function isDish(g: Board, item: string): boolean {
@@ -265,14 +265,26 @@ export function wanted(g: Board, item: string): boolean {
   return target.noLimit || (!target.resting && stockOf(g, item) < target.amount);
 }
 
-/** How many more pieces of a dish are wanted now. */
-export function dishesWanted(g: Board, item: string): number {
+/** How many more pieces of a product are wanted now. */
+export function moreWanted(g: Board, item: string): number {
   const target = g.b.targets[item];
   if (!wanted(g, item)) return 0;
   if (!target || target.noLimit) return Infinity;
-  if (!plainOnly(g)) return target.amount - stockOf(g, item);
   const all = dishes(g);
+  if (!all.includes(item) || !plainOnly(g)) return target.amount - stockOf(g, item);
   return all.some((x) => g.b.targets[x]?.noLimit) ? Infinity : all.reduce((sum, x) => sum + (g.b.targets[x]?.amount ?? 0) - stockOf(g, x), 0);
+}
+
+/**
+ * How much of its target there is of a product, 0-1: nothing while a plan waits for it. Without a limit it is measured by
+ * the target it had at first.
+ */
+export function shareOf(g: Board, item: string): number {
+  const target = g.b.targets[item];
+  if (!target) return 1;
+  if (awaited(g, item) > 0) return 0;
+  const amount = target.noLimit ? (g.cfg.day.targets[item]?.amount ?? 0) : target.amount;
+  return Math.min(1, stockOf(g, item) / Math.max(1, amount));
 }
 
 /**
@@ -302,7 +314,7 @@ function nutritionAboard(g: Board, road: boolean): number {
   const worth = (goods: Goods | undefined): number => kindsIn(g.cfg, goods).reduce((all, item) => all + amountOf(goods, item) * (g.cfg.day.items[item]?.nutrition ?? 0), 0);
   for (const { carry } of g.b.otters) if (carry) sum += carry.amount * (g.cfg.day.items[carry.item]?.nutrition ?? 0);
   // What lies in a stove is a meal soon.
-  for (const o of g.b.objects) if (objectDef(g.cfg, o).device?.recipes && (!road || onTheRoad(g, placeTiles(g, { at: 'object', id: o.id })))) sum += worth(o.holds);
+  for (const o of g.b.objects) if (objectDef(g.cfg, o).device?.dishes && (!road || onTheRoad(g, placeTiles(g, { at: 'object', id: o.id })))) sum += worth(o.holds);
   for (const key of Object.keys(g.b.stock)) if (!road || onTheRoad(g, [Number(key)])) sum += worth(g.b.stock[key]);
   return sum;
 }

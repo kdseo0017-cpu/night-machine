@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'board' | 'table' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'board' | 'table' | 'bench' | 'desk' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -31,6 +31,10 @@ const LOOKS: Record<string, Look> = {
   materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c' },
   freezerRack: { shape: 'shelf', face: '#7fa9c4', light: '#d6efff', dark: '#2b4152', accent: '#bfe8ff' },
   stove: { shape: 'stove', face: '#8a8f96', light: '#d5dade', dark: '#3a3f45', accent: '#ff8a3a', glow: { color: [255, 160, 80], reach: 1.8, strength: 0.4 } },
+  // Plain stand-ins until the real look comes.
+  workbench: { shape: 'bench', face: '#8f9aa3', light: '#d3dce2', dark: '#3b444c', accent: '#d9b45a' },
+  refinery: { shape: 'furnace', face: '#5f7a63', light: '#a5c4a8', dark: '#26352a', accent: '#ffc23a', glow: { color: [255, 190, 70], reach: 2, strength: 0.4 } },
+  researchBench: { shape: 'desk', face: '#6a7f9c', light: '#b4c8e2', dark: '#2c3a4d', accent: '#8fe3ff', glow: { color: [140, 215, 255], reach: 1.8, strength: 0.35 } },
   mushroom: { shape: 'crop', face: '#c9a2d8', light: '#f3ddfb', dark: '#6b4a78', accent: '#5a4633' },
   module: { shape: 'deck', face: '#6d7780', light: '#aab6bf', dark: '#343b41', accent: '#ff9a2e' },
   tallRock: { shape: 'rock', face: '#7f786d', light: '#a49c8e', dark: '#4b463f', accent: '#5f594f' },
@@ -62,6 +66,8 @@ export interface ItemLook {
 
 const ITEM_LOOKS: Record<string, ItemLook> = {
   shale: { face: '#4d5562', light: '#c6d0da', dark: '#262b33' },
+  chemfuel: { face: '#e59a2c', light: '#c9d3dc', dark: '#5c6874' },
+  component: { face: '#a7b3bd', light: '#e8eef3', dark: '#56636f' },
   ore: { face: '#ff8f38', light: '#ffd3a0', dark: '#6d483a' },
   stone: { face: '#939495', light: '#cfd0cf', dark: '#5a5c5f' },
   steel: { face: '#a3b4c1', light: '#e8f0f6', dark: '#5b6b79' },
@@ -82,6 +88,10 @@ export const pixels = (drawing: string): string => `<g transform="scale(${20 / 1
 
 /** A drawing in flat tones, each a colour and what it fills: the first is the whole outline, the others lie on it. */
 export const flat = (...tones: readonly (readonly [color: string, shape: string])[]): string => pixels(tones.map(([color, shape]) => `<path d="${shape}" fill="${color}"/>`).join(''));
+
+/** One tooth of the wheel, pointing up, and all of them round the middle of the field. */
+const TEETH = '<path d="M7 1h4l.5 4h-5z"/>';
+const turned = (tooth: string): string => Array.from({ length: 8 }, (_, i) => `<g transform="rotate(${i * 45} 9 9)">${tooth}</g>`).join('');
 
 /**
  * The signs of the items, on a field of 20 by 20: for each what people think of first when they hear the name, and of
@@ -118,6 +128,16 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       [face, 'M1 5h10v3L9 9v2l2 2v4H1v-4l2-2V9L1 8z'],
       [light, 'M1 5l6-3h10l-6 3z'],
     ),
+  // A toothed wheel: eight broad teeth and a hole.
+  component: ({ face, light, dark }) =>
+    pixels(`<g fill="${face}">${turned(TEETH)}<circle cx="9" cy="9" r="6"/></g><path d="M3.4 7a6 6 0 0 1 11.2 0l-1.6.6a4.3 4.3 0 0 0-8 0z" fill="${light}"/><path d="M3.4 11a6 6 0 0 0 11.2 0l-1.6-.6a4.3 4.3 0 0 1-8 0z" fill="${dark}"/><circle cx="9" cy="9" r="2.6" fill="#12161b"/>`),
+  // A fuel can from its broad side: a handle, a slanting spout, a cut-off shoulder.
+  chemfuel: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M2 5V1h7v4h2l4 4v8H2zM4 3v2h3V3z'],
+      [light, 'M2 1h7v4H7V3H4v2H2zM11 5l2-3 4 3-2 3zM2 5h9l1 1H2z'],
+      [face, 'M2 9h13v4H2z'],
+    ),
   mushroom: ({ face, light, dark }) => pixels(`<path d="M7 9h4l1 7-1 1H7l-1-1z" fill="${light}"/><path d="M1 9c0-4.5 3.5-7.5 8-7.5S17 4.5 17 9l-1 1H2z" fill="${face}"/><path d="M1 9h16l-1 1H2z" fill="${dark}"/><path d="M5 5h2v2H5zM11 6h2v2h-2zM9 3h1v1H9z" fill="${light}"/>`),
   fineMeal: ({ face, light, dark }) => pixels(`<circle cx="9" cy="4" r="2" fill="${face}"/><path d="M3 12a6 6.5 0 0 1 12 0z" fill="${face}"/><path d="M5 10.5C5.3 9 6 8 7.5 7.5" stroke="${light}" fill="none"/><path d="M3 11h12v1H3z" fill="${dark}"/><path d="M1 13h16v2H1z" fill="${light}"/>`),
   simpleMeal: ({ face, light, dark }) => pixels(`<path d="M1 9h16c0 4-2.5 7-5 7H6c-2.5 0-5-3-5-7z" fill="${face}"/><path d="M1 9h16v1.5H1z" fill="${light}"/><path d="M4 14h10l-2 2H6z" fill="${dark}"/><path d="M6.5 7.5c-1.5-1.5 1.5-3 0-5M11.5 7.5c-1.5-1.5 1.5-3 0-5" stroke="#dfe8ed" fill="none" stroke-width="1.2"/>`),
@@ -139,7 +159,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
   { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'firingStep', 'gearRack'] },
   { id: 'living', things: ['bed', 'stove', 'mushroom', 'freezerRack', 'pebbleBoard'] },
-  { id: 'work', things: ['smelter', 'fuelTank', 'materialRack'] },
+  { id: 'work', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'fuelTank', 'materialRack'] },
   { id: 'module', things: ['module'] },
 ];
 

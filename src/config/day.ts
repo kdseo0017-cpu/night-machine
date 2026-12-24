@@ -344,6 +344,8 @@ export const dayNumbers: DayConfig = {
   targets: {
     // Starting values [Claude, for testing].
     steel: { amount: 150, most: 999 },
+    component: { amount: 6, most: 999 }, // as many as a mortar takes: 18 steel
+    chemfuel: { amount: 100, most: 999 }, // two thirds of a dark era
     fineMeal: { amount: 0, most: 99 }, // off [director 2026-12-24]
     simpleMeal: { amount: 6, most: 99 }, // [director 2026-12-24]
   },
@@ -351,7 +353,8 @@ export const dayNumbers: DayConfig = {
   table: {
     marks: [
       { mining: 'first', construction: 'normal', hauling: 'normal' },
-      { crafting: 'first', construction: 'normal', hauling: 'normal' },
+      // The one that works inside also sees to research, after everything else it does [Claude, for testing].
+      { crafting: 'first', construction: 'normal', hauling: 'normal', research: 'normal' },
       { cooking: 'first', growing: 'normal', hauling: 'normal' },
     ],
     rest: 'helping',

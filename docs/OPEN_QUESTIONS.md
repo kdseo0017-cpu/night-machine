@@ -60,6 +60,52 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   `outOfBounds`). A command that is not an object, or whose `type` is not a known command, is rejected as
   `unknown command`. Extra fields are ignored.
 
+## Build 3, stage 1: materials and research (2026-12-24)
+
+Built from the order for build 3, stage 1, and the director's decisions up to addendum 27. The numbers of the three
+machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
+
+### Claude's choices (built this way, not approved yet, all [Claude, for testing])
+
+- **B3-R1 One place at each machine.** The design gives the workbench two slots. It has one, like the smelter; a second bench does the same, and no window for slots is needed.
+- **B3-R2 No orders at the workbench.** Only the stock target of the product, as at the smelter and the stove (addendum 10). Turrets and mortars are still built directly from their material and are not made as pieces for the store.
+- **B3-R3 Starting targets.** 6 components (one mortar), 100 refined fuel. The number goes up to 999.
+- **B3-R4 Steel of the plans.** The workbench takes only steel that no plan still lacks, and says "plans need the steel first" when nothing else is left. What lies in its tray goes to the plans too; a piece that is begun waits there, and its work is not lost. The one exception: when a plan waits for components, the steel for just these is the workbench's.
+- **B3-R5 Which fuel first.** Otters carry shale first and refined fuel when there is no whole load of shale left; one trip brings one kind. In the store shale burns first. So the better fuel is what remains for the end.
+- **B3-R6 What the refinery takes.** Shale from tanks and floor, never from the generator, and it does not ask whether the dark era needs it: two shale become worth three, so refining never costs hours. What waits in its trays counts in the fuel line and can be fetched from there, also while an otter works at it. Shale is brought to it in loads of 25 or more, like all fuel, and on the day before the dark none is brought to a refinery that would be out of reach on the road.
+- **B3-R7 Choosing a project.** A click on a row starts it now; the one before it is next in line. The small button lines a project up, or takes it out again. The design said that the next one never starts by itself; the order for this stage says that it does when the player has lined it up.
+- **B3-R8 Hours of the bench.** Research is work of the day like the smelter's: it stops at the end of the shift, and an otter gets up after two hours to choose again.
+- **B3-R9 The research room** (a quarter faster) is not built.
+- **B3-R10 Which machine first.** Between machines that make different goods an otter takes the one whose stock is furthest below its target, then the nearest. What a plan waits for comes before both. "No limit" counts as the target the product had at first. Without this a smelter with ore beside it keeps everybody from the workbench for good.
+- **B3-R15 A piece begun counts as made**, also in a machine that is switched off, as at the smelter before. With a target of 1 and such a piece in a bench that is off, a second bench makes none, even for a plan.
+- **B3-R11 Who researches at the start.** The otter whose first mark is crafting also has a normal mark in research; the two others only help out there.
+- **B3-R12 Refined fuel on the screen.** It appears in the bar when the refinery is researched, not before. On narrow windows the bar stands closer together, because it has two more kinds of goods.
+- **B3-R13 The last day before the dark** (the second start) has its mortar, so the mortar counts as researched there.
+- **B3-R14 A freezer rack taken down gives no component back**, because half of one is rounded down (design, 15.6).
+
+### Seen in the bot runs (60 games each, seeds 1 to 60, to day 25; the version before is 8e6a5c4)
+
+| | before | never researches | refinery first | mortar first |
+|---|---|---|---|---|
+| lives through the first raid | not counted | 59 | 59 | 59 |
+| through the first dark era | 40 | 38 | 33 | 28 |
+| through the second | not counted | 34 | 27 | 25 |
+| alive on day 25 | 36 | 29 | 26 | 24 |
+| hours of fuel at the first departure | 66 | 58 | 101 | 99 |
+| at the second | not counted | 68 | 69 | 70 |
+| turrets at the warning | 11.2 | 10.6 | 8.7 | 9.6 |
+| refinery / mortar researched on day | – | – | 4.7 / 6.5 | 6.5 / 4.7 |
+| components made by day 5 / 10 / 20 | – | 7 / 7 / 7 | 7 / 14 / 16 | 7 / 14 / 16 |
+| steel aboard on day 5 / 10 / 20, mean of the day | 62 / 18 / 254 | 76 / 21 / 280 | 30 / 125 / 143 | 48 / 131 / 172 |
+| nothing to do, light / dark | 20 % / 59 % | 20 % / 74 % | 16 % / 72 % | 15 % / 69 % |
+
+- **Research can be done long before the first dark era, but does not pay in survival by then.** Both projects are done by day 6.5. The refinery gives about 40 hours of fuel more at the first departure, twice what the way takes; but bases are lost to raids, not to missing fuel, and bench, refinery and mortar cost steel that would have been turrets and the next module (day 13 instead of day 6). With 60 games each the differences in survival (33 and 28 against 38) are within chance; that it helps is not to be seen.
+- **The dark era still has little work inside.** Research is over by then, the ore is melted down in half a day, and both targets are reached. Before this stage an otter spent up to a third of its working time in the dark running with two pieces of shale to a generator that was as good as full; that has stopped, so the share with nothing to do is higher than before without any work being lost. Longer projects (generator tier 2 takes 48 hours) would fill this time.
+
+**To ask:**
+- **Should research be worth it before the first dark era?** As it is, fuel is not what bases die of. Either the mortar gets cheaper or stronger for its price, or research is meant to pay only later.
+- **What is the crew to do in the dark?** Longer projects from stage 2 on; or more ore aboard; or a product that is always wanted.
+
 ## Build 2: the otters' day (2026-12-22)
 
 Built from `docs/design/` (parts marked Build 2) and the director's decisions up to addendum 10. No number of the design documents was changed.
@@ -253,7 +299,7 @@ The director decided: two modules at the start, one side of the first torn open,
 
   Six of the 48 games were lost: one in the first raid, the others in raids from day 12 on; none ran out of fuel, starved or got stuck. The rig stood over a field 85 to 87 % of the time, because the bot looks for one; on bare ground it pumps a third as fast. In the dark the crew still has little to do.
 - **B2-R29 The build bar in a raid [Claude, for testing].** It stays, with the two orders for everybody above it.
-- **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns.
+- **B2-R17 Research** is a column of the table although there is nothing to research yet, because the director decided on eight columns. *(2026-12-24: since build 3 there is.)*
 
 **To ask:**
 - **The second module comes at a price.** Each further module raises the fuel for driving by half, so the dark era takes 750 shale instead of 500. Joined before the first dark era it cost every bot its run. Its walls take about 250 stone, more than the collector's limit of 100 lets aboard. Should the screen warn about the fuel before the steel is paid?

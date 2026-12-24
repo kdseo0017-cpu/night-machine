@@ -129,7 +129,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     }
   }
 
-  out.push(...checkGoods(world, config), ...checkTravel(world, config));
+  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config));
 
   // A door that stands open is about to close.
   for (const key of Object.keys(map.base)) {
@@ -191,7 +191,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     }
     if (o.device >= 0 && (b.leverDown || o.outfit !== 'work')) out.push(`otter ${o.id} works a machine in combat gear`);
     // One that was released and is sent for urgent fuel takes its gear off first, where it stands.
-    if (o.haul && (b.leverDown || (o.outfit !== 'work' && !((o.haul.item === cfg.fuel.item || mends) && o.swapping > 0)))) out.push(`otter ${o.id} carries goods in combat gear`);
+    if (o.haul && (b.leverDown || (o.outfit !== 'work' && !(((cfg.items[o.haul.item]?.fuel ?? 0) > 0 || mends) && o.swapping > 0)))) out.push(`otter ${o.id} carries goods in combat gear`);
     if ([o.job >= 0, o.dig !== null, o.haul !== null || o.device >= 0, o.plot >= 0, o.meal !== null && !o.care, o.care !== null, o.asleep].filter(Boolean).length > 1) out.push(`otter ${o.id} does two things at once`);
     if (o.job >= 0 && o.haul) out.push(`otter ${o.id} works and carries`);
     if (o.idle) {
@@ -217,7 +217,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
   // Whoever works a device makes one of its products there.
   for (const o of b.objects) {
     const device = objectDef(cfg, o).device;
-    if (device && !device.makes.includes(o.makes) && (o.progress > 0 || b.otters.some((x) => x.device === o.id))) out.push(`device ${o.id} works on nothing`);
+    if (device && !device.researches && !device.makes.includes(o.makes) && (o.progress > 0 || b.otters.some((x) => x.device === o.id))) out.push(`device ${o.id} works on nothing`);
   }
   if (b.otters.every((o) => o.down) && !world.over) out.push('all otters are down and the battle goes on');
   return out;
@@ -264,13 +264,18 @@ function checkGoods(world: World, config: GameConfig): string[] {
     const most = racks.get(tile) || 0;
     if (most > 0 && sum(b.stock[key]) > most) out.push(`the rack at ${key} holds ${sum(b.stock[key])} of ${most}`);
   }
+  const worth = (item: string): number => cfg.items[item]?.fuel ?? 0;
   for (const o of b.objects) {
     const def = cfg.objects[o.def];
     const takes = def?.device?.takes;
+    if (def?.fuelStore) {
+      const fuel = Object.keys(cfg.items).reduce((n, item) => n + ((o.holds[item] ?? 0) + coming('object', o.id, item)) * worth(item), 0);
+      if (fuel > cfg.fuel.capacity) out.push(`the generator holds or expects fuel for ${fuel} of ${cfg.fuel.capacity}`);
+    }
     const recipes = Object.values(def?.device?.recipes ?? {});
     for (const item of Object.keys(cfg.items)) {
       const n = (o.holds[item] ?? 0) + coming('object', o.id, item);
-      const most = def?.fuelStore && item === cfg.fuel.item ? cfg.fuel.capacity : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : takes?.item === item ? takes.room : recipes.some((x) => x.item === item) ? Math.max(...recipes.map((x) => (x.item === item ? x.per : 0))) : def?.device ? Math.floor(def.device.outVolume / volume(item)) : 0;
+      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : takes?.item === item ? takes.room : recipes.some((x) => x.item === item) ? Math.max(...recipes.map((x) => (x.item === item ? x.per : 0))) : def?.device ? Math.floor(def.device.outVolume / volume(item)) : 0;
       if (n > most) out.push(`object ${o.id} holds or expects ${n} ${item} of ${most}`);
     }
   }
@@ -391,6 +396,8 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if (b.travel.leaving && phase !== 'anchored') out.push(`everybody is called in while the machine is ${phase}`);
   const perPiece = Math.round((cfg.time.hourSeconds * config.tickRate) / (cfg.fuel.perHour + cfg.fuel.perModule * Math.max(0, b.joined.length - cfg.start.modules.length)));
   if (!(b.fuel.burnt >= 0 && b.fuel.burnt < perPiece)) out.push(`${b.fuel.burnt} ticks burnt on one piece`);
+  const { rest } = b.fuel;
+  if (!Number.isInteger(rest) || rest < 0 || rest >= Math.max(...Object.values(cfg.items).map((x) => x.fuel))) out.push(`${rest} parts of a piece still to burn`);
 
   // Modules: no more than the generator carries, side by side and never one on the other.
   if (1 + b.joined.length > cfg.day.module.most) out.push(`${1 + b.joined.length} modules`);
@@ -442,7 +449,104 @@ export function checkPower(events: readonly GameEvent[], world: World, config: G
   return out;
 }
 
+/** Is everything found out that this thing needs, and are the books of research in order? */
+function checkResearch(world: World, config: GameConfig): string[] {
+  const b = world.state.battle as BattleState;
+  const cfg = config.battle;
+  const { line, progress, done } = b.research;
+  const { base, mount } = world.state.map;
+  const out: string[] = [];
+  const need = (def: string): string => cfg.structures[def]?.needs ?? cfg.objects[def]?.needs ?? '';
+  for (const def of [...Object.values(base).map((x) => x.def), ...Object.values(mount).map((x) => x.def), ...b.objects.map((o) => o.def), ...b.jobs.map((j) => j.def)]) {
+    if (need(def) !== '' && !done.includes(need(def))) out.push(`${def} stands or is planned without ${need(def)}`);
+  }
+  if (new Set(line).size !== line.length || new Set(done).size !== done.length) out.push(`a project twice in ${line.join()} or ${done.join()}`);
+  for (const id of line) {
+    const def = cfg.research[id];
+    if (!def?.offered || done.includes(id) || !def.after.every((x) => done.includes(x))) out.push(`${id} is in line and cannot be`);
+  }
+  for (const id of Object.keys(progress)) {
+    const most = (cfg.research[id]?.hours ?? 0) * cfg.time.hourSeconds * config.tickRate * 1000;
+    const work = progress[id] as number;
+    if (!Number.isInteger(work) || work <= 0 || work >= most || done.includes(id)) out.push(`${work} of ${most} done for ${id}`);
+  }
+  return out;
+}
+
+/** All the work put into research, in thousandths of a tick. */
+function studied(b: BattleState, config: GameConfig): number {
+  const { time, research } = config.battle;
+  const whole = b.research.done.reduce((sum, id) => sum + (research[id]?.hours ?? 0), 0) * time.hourSeconds * config.tickRate * 1000;
+  return Object.values(b.research.progress).reduce((sum, n) => sum + n, whole);
+}
+
+/** Parts of fuel, each worth a piece of shale, that are on the fire: the one that burns now and what comes after it. */
+function onFire(b: BattleState): number {
+  return b.fuel.rest + (b.fuel.burnt > 0 ? 1 : 0);
+}
+
+/** The engine runs while the machine drives, and until it has finished its last step. */
+function rolls(b: BattleState): boolean {
+  return b.travel.phase === 'moving' || b.travel.step.done > 0;
+}
+
+/** What lies on the ground where the machine stood before. */
+function leftOutside(b: BattleState): Goods {
+  const out: Goods = {};
+  for (const { goods } of Object.values(b.land.heaps)) for (const item of Object.keys(goods)) out[item] = (out[item] ?? 0) + (goods[item] ?? 0);
+  return out;
+}
+
+/** Pieces of a product, finished and begun, without what lies at plans. */
+function inStock(b: BattleState, item: string): number {
+  return b.objects.filter((o) => o.makes === item && o.progress > 0).length + (b.made[item] ?? 0) - (b.used[item] ?? 0) - b.jobs.reduce((sum, j) => sum + (j.got[item] ?? 0), 0);
+}
+
+/**
+ * What the devices did in a tick: nothing is made without what goes into it, no target is passed however many work for
+ * it, refining and burning neither lose nor find any fuel, and research never goes back.
+ */
+export function checkMaking(before: BattleMark, events: readonly GameEvent[], world: World, config: GameConfig): string[] {
+  const b = world.state.battle;
+  if (!b) return [];
+  const cfg = config.battle;
+  const out: string[] = [];
+  const spent: Goods = {};
+  for (const e of events) {
+    if (e.type !== 'device.made') continue;
+    const def = b.objects.find((o) => o.id === e.object)?.def ?? '';
+    const device = cfg.objects[def]?.device;
+    const input = device?.recipes?.[e.item] ?? device?.takes;
+    if (input) spent[input.item] = (spent[input.item] ?? 0) + input.per;
+  }
+  // What stays behind on the ground is out of the books, and in them again when the machine comes back to it.
+  const heaps = leftOutside(b);
+  const gone = (item: string): number => (b.used[item] ?? 0) - (before.used[item] ?? 0) - (heaps[item] ?? 0) + (before.heaps[item] ?? 0);
+  for (const item of Object.keys(spent)) if (gone(item) < (spent[item] as number)) out.push(`${spent[item]} ${item} went into what was made, ${gone(item)} left the books`);
+  // A piece that is begun counts, and is finished even when the target is lowered meanwhile: so nothing is begun past it.
+  for (const o of b.objects) {
+    const target = b.targets[o.makes];
+    const begun = o.progress > 0 && (!before.begun.includes(o.id) || events.some((e) => e.type === 'device.made' && e.object === o.id));
+    if (!begun || !target || target.noLimit || cfg.day.items[o.makes] || inStock(b, o.makes) <= target.amount) continue;
+    out.push(`a ${o.makes} is begun with ${inStock(b, o.makes)} aboard or begun and a target of ${target.amount}`);
+  }
+  // What the fire took is on it, but for the one part that may have burnt down in this tick.
+  const taken = Object.keys(cfg.items).reduce((sum, item) => sum + (gone(item) - (spent[item] ?? 0)) * (cfg.items[item]?.fuel ?? 0), 0);
+  const burnt = before.fire + taken - onFire(b);
+  if (burnt < 0 || burnt > 1 || (burnt === 1 && !rolls(b) && !before.rolls)) out.push(`${taken} worth of fuel went on the fire, which went from ${before.fire} to ${onFire(b)}`);
+  if (studied(b, config) < before.studied || before.found.some((id, i) => b.research.done[i] !== id)) out.push('research went back');
+  return out;
+}
+
 export interface BattleMark {
+  used: Goods;
+  heaps: Goods;
+  /** The devices with a piece begun. */
+  begun: number[];
+  fire: number;
+  rolls: boolean;
+  studied: number;
+  found: string[];
   leverDown: boolean;
   raid: boolean;
   /** Work done on each repair of a wreck, by job id. */
@@ -494,6 +598,13 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
   const wrecks = Object.keys(base).filter((k) => base[k]?.wrecked);
   const off = b.otters.filter((o) => dutyOf(config, calendarTick(b, world.clock), o) === 'free' && !takesWork(config, b, world.clock, o));
   return {
+    used: { ...b.used },
+    heaps: leftOutside(b),
+    begun: b.objects.flatMap((o) => (o.progress > 0 ? [o.id] : [])),
+    fire: onFire(b),
+    rolls: rolls(b),
+    studied: studied(b, config),
+    found: [...b.research.done],
     leverDown: b.leverDown,
     raid: b.raid !== null,
     repairs: Object.fromEntries(b.jobs.filter((j) => j.kind === 'repair' && j.needed > 0).map((j) => [String(j.id), j.done])),
@@ -767,6 +878,11 @@ export class StuckWatch {
     return out;
   }
 
+  /** How far the work at a device is: at a bench, that of all research. */
+  private far(b: BattleState, device: BattleState['objects'][number]): number {
+    return objectDef(this.config.battle, device).device?.researches ? studied(b, this.config) : device.progress;
+  }
+
   check(world: World): string[] {
     const b = world.state.battle;
     if (!b) return [];
@@ -776,7 +892,7 @@ export class StuckWatch {
       const j = b.jobs.find((x) => x.id === o.job);
       const device = b.objects.find((x) => x.id === o.device);
       const mark = busy
-        ? [o.x, o.y, o.job, o.device, o.haul?.item, o.haul?.picks.length, o.haul?.to.id, o.carry?.amount, j?.done, b.damage[String(j?.tile)], device?.progress, JSON.stringify(device?.holds), o.swapping, o.dig?.tile, o.dig?.progress, o.plot, b.crops[String(o.plot)]?.work, o.meal?.left, o.care?.patient, o.care?.holding, o.bed].join()
+        ? [o.x, o.y, o.job, o.device, o.haul?.item, o.haul?.picks.length, o.haul?.to.id, o.carry?.amount, j?.done, b.damage[String(j?.tile)], device && this.far(b, device), JSON.stringify(device?.holds), o.swapping, o.dig?.tile, o.dig?.progress, o.plot, b.crops[String(o.plot)]?.work, o.meal?.left, o.care?.patient, o.care?.holding, o.bed].join()
         : 'free';
       const last = this.since.get(o.id);
       if (!last || last.mark !== mark || !busy) this.since.set(o.id, { tick: world.clock.colonyTick, mark });
@@ -883,7 +999,7 @@ export class StuckWatch {
     const what = [o.meal ? `meal at ${o.meal.from}` : '', o.care ? `care of ${o.care.patient}` : '', o.swapping > 0 ? 'gear' : '', o.haul && o.device < 0 ? `${o.haul.item} to ${o.haul.to.at} ${o.haul.to.id}` : '', o.job >= 0 ? `job ${o.job}` : '', o.device >= 0 ? `device ${o.device}` : '', o.dig ? `digging at ${o.dig.tile}` : '', o.plot >= 0 ? `plot ${o.plot}` : '', o.bed >= 0 || o.asleep ? 'sleep' : ''].find((x) => x !== '') ?? '';
     // Whatever changes while it is at it was worth beginning.
     const device = b.objects.find((x) => x.id === o.device);
-    const got = [o.outfit, o.asleep, o.carry?.item, o.carry?.amount, b.jobs.find((x) => x.id === o.job)?.done, device?.progress, JSON.stringify(device?.holds), b.crops[String(o.plot)]?.work, o.care?.holding, (o.meal?.left ?? 0) > 0].join();
+    const got = [o.outfit, o.asleep, o.carry?.item, o.carry?.amount, b.jobs.find((x) => x.id === o.job)?.done, device && this.far(b, device), JSON.stringify(device?.holds), b.crops[String(o.plot)]?.work, o.care?.holding, (o.meal?.left ?? 0) > 0].join();
     const now = world.clock.tick;
     const is = this.vain.get(o.id) ?? { what: '', tick: now, from: '', done: false, list: [] };
     this.vain.set(o.id, is);
@@ -943,9 +1059,11 @@ export class StuckWatch {
       this.seated.set(o.id, seat);
       // A finished piece takes the progress back to the start; its worker may get up in the same moment.
       const held = b.objects.find((x) => x.id === seat.device);
-      if (held && held.progress < seat.progress) seat.made = true;
+      // Research has no pieces: every bit of it counts.
+      const researches = held && objectDef(battle, held).device?.researches === true;
+      if (held && (researches ? this.far(b, held) > seat.progress : held.progress < seat.progress)) seat.made = true;
       if (o.device === seat.device) {
-        if (held) seat.progress = held.progress;
+        if (held) seat.progress = this.far(b, held);
         continue;
       }
       const device = b.objects.find((x) => x.id === o.device);
@@ -955,7 +1073,7 @@ export class StuckWatch {
       seat.vain = seat.vain.filter((x) => x.tick > now - battle.time.hourSeconds * tickRate);
       const times = seat.vain.filter((x) => x.device === seat.device).length;
       if (times >= battle.day.flutter.switches) out.push(`otter ${o.id} took its place at device ${seat.device} ${times} times in an hour and finished nothing`);
-      Object.assign(seat, { device: o.device, lever: b.leverDown, progress: device?.progress ?? 0, made: false });
+      Object.assign(seat, { device: o.device, lever: b.leverDown, progress: device ? this.far(b, device) : 0, made: false });
     }
     return out;
   }
@@ -973,7 +1091,7 @@ export class StuckWatch {
     const seat = this.seated.get(o.id);
     if (b.era.dark && seat && (seat.made || (b.objects.find((x) => x.id === seat.device)?.progress ?? seat.progress) < seat.progress)) habit.dropped.delete(`device ${seat.device}`);
     // Nor is it in vain to leave something for the generator, which may ask for one piece after the other.
-    if (b.era.dark && b.objects.some((x) => objectDef(battle, x).fuelStore && habit.doing === `${battle.fuel.item} to object ${x.id}`)) habit.dropped.clear();
+    if (b.era.dark && b.objects.some((x) => objectDef(battle, x).fuelStore && habit.doing.endsWith(` to object ${x.id}`))) habit.dropped.clear();
     habit.doing = doing;
     if (doing === '') return [];
     const recent = (list: number[]): number[] => [...list.filter((x) => x > tick - seconds * tickRate), tick];
