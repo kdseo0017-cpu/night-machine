@@ -75,7 +75,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — repair and refunds.**
   - Partly damaged buildings heal with time only, no materials. Materials are needed only to fix a wreck. *(Changed 2026-12-20: clarified — otters repair partial damage without materials; nothing heals on its own. See "2026-12-20 — monster behavior, speed, alarm, gear swap".)*
   - Cancelling construction refunds 100%.
-  - Normal demolition refunds 50%, also for partly damaged buildings.
+  - Normal demolition refunds 50%, also for partly damaged buildings. *(Changed 2026-12-24 for walls: all steel, no stone. See "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research".)*
   - Fixing a wreck costs 25%, and demolishing rubble refunds 25%.
   - Destruction in combat drops 0%.
   - Per material, repair rounds up and demolition rounds down.
@@ -1335,7 +1335,7 @@ Values for the MVP; numbers marked *[for testing]* are starting values to tune b
 Numbers marked *[for testing]* are starting values to tune by play.
 
 ### Research in the MVP
-- **Decided — the MVP starts with six research projects (ops' proposal, approved by the director).** Hours are for one otter at level 5 *[for testing]*.
+- **Decided — the MVP starts with six research projects (ops' proposal, approved by the director).** Hours are for one otter at level 5 *[for testing]*. *(2026-12-24: reinforced concrete is a seventh. See "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research".)*
   - Refinery, 16 hours: opens chemfuel and polymer. It pairs with the second module. *(Changed 2026-12-24: the refinery needs its research only. See "2026-12-24 (addendum 20) — looks chosen, resource signs, the door's price, how the base grows in build 3".)*
   - Mortar, 16 hours: the first answer to large crowds.
   - Grow lights, 16 hours: potatoes, and with them luxury meals.
@@ -1896,8 +1896,8 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 
 - **Decided — the core of the game is outer walls that hold for a long time, and defences must feel precious (director).** In the last playthrough turrets and walls cost so little that they were not dear to the player. A wall upgrade and higher steel prices come together (director).
 - **Decided — the second wall step is reinforced concrete, stone and steel, not pure steel (director).** It was a main idea of the old game: material is added to the wall that stands, nothing is torn down.
-  - One tile costs 40 steel and 20 stone on top of a stone wall, as much steel as a basic turret, and its health goes from 500 to 2000 *(ops' proposal, approved)*. If play shows that nobody builds it, 30 steel is tried next.
-  - The old wall holds until the work is done; damage it has stays; a turret on it stays in place; a row is ordered by dragging, but finishes tile by tile; no work during a raid; no research is needed, only material *(ops' proposal, approved)*. Doors get the same step.
+  - One tile costs 40 steel and 20 stone on top of a stone wall, as much steel as a basic turret, and its health goes from 500 to 2000 *(ops' proposal, approved)*. If play shows that nobody builds it, 30 steel is tried next. *(Refined later the same day: 5 of the 40 go into a step of its own before it. See "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research".)*
+  - The old wall holds until the work is done; damage it has stays; a turret on it stays in place; a row is ordered by dragging, but finishes tile by tile; no work during a raid; no research is needed, only material *(ops' proposal, approved)*. Doors get the same step. *(Changed later the same day: research opens it. See "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research".)*
 - **Decided — a breached wall of reinforced concrete keeps its bars (director).** It stays as a wreck, as every wall does, and is raised again for work, plenty of stone and a little steel: 8 steel and 20 stone. A wall that is damaged but not breached costs work only, as before *(Claude's reading: this goes on for both wall steps)*.
   - *Ops' note:* with no steel at all the wreck can be cleared, which gives 25% back under the old rule (10 steel), and a stone wall can be built in its place. No new rule is needed.
 - **Decided — the stone wall costs less than ops had proposed (30) (director).** 15 stone *(ops, build 2)*; it was 10. One boulder gives two tiles. A door costs 15 stone and 5 steel *(ops, build 2)*.
@@ -1914,6 +1914,26 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 - **Decided — the start stays at 300 steel with the new prices (ops' recommendation, director).**
   - *Ops' count* with bots that never change what they buy: the first raid is held in 12 of 12 games as before; the first dark era is reached and survived in 13 of 24 instead of 22. With 400 steel it was 11 of 12. If the director finds it too tight, 400 is tried next.
 - *Ops, for testing:* a door of reinforced concrete costs the same step as the wall, 40 steel and 20 stone, and has the wall's health.
-- **Leaning (director), only to be remembered; not before build 3 is done and playing time grows — growth through walls and turrets.** Whenever research opens a method of building, walls can be strengthened again, so that there are more than three or four steps. The same for turrets: sights and other gear are mounted on them as upgrades.
+- **Leaning (director), only to be remembered; not before build 3 is done and playing time grows — growth through walls and turrets.** Whenever research opens a method of building, walls can be strengthened again, so that there are more than three or four steps. The same for turrets: sights and other gear are mounted on them as upgrades. *(Decided later the same day for walls. See "2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research".)*
   - Open: how many steps; whether reinforced concrete is then opened by research; whether a turret takes all gear or has few places; prices against the length of a game.
   - *From the outside assistant, not decided:* steps as layers on two bodies (clamps, riveted plates, polymer); a wreck keeps its step and its gear; ordering by dragging and copying the gear of one turret to others.
+
+## 2026-12-24 (addendum 24) — the wall track: seven steps of wall, each opened by a material and research
+
+"Approved" means ops' proposal that the director accepted. All numbers here are *[for testing]*.
+
+- **Decided — walls are a track of their own beside the main builds (2, 3, 4 ...), and it is the only extra track (director).** It covers the steps, the research they need and their looks.
+- **Decided — the wall has seven steps (ops' proposal after the outside assistant's list and a study of real methods, approved).** Each is a real method of building or armour, laid over the one before; nothing is torn down.
+  1. Granite: stone.
+  2. Cramped stone: a thick iron cramp across every joint between two tiles. Stone wall plus 5 steel, health 800, no research. Cheap enough to close a whole ring early.
+  3. Iron-edged reinforced concrete: 35 steel and 20 stone more, health 2000. The main wall.
+  4. Tensioned fibre concrete: fiberwood and steel. Thick cables are drawn tight along the wall. Cracks do not spread, so it is repaired faster.
+  5. Rolled steel armour: steel and components. Small claws hardly bite.
+  6. Polymer composite armour: polymer and steel. Sloped plates over a black layer; a big monster's blow is halved.
+  7. Active wall: steel, components and power. Its root is electric armour, two plates with a charge between them, which has been tested on vehicles. What strikes the wall is hurled back by the discharge; then the wall charges again from the base's power, which it shares with the turrets. Loaded or spent is told by the shape of the plates, not by lamps.
+- **Decided — steel up to reinforced concrete stays 40 in all (approved):** 5 for the cramps and 35 for the concrete. The study had advised 30; it is tried if nobody builds it.
+- **Decided — reinforced concrete is opened by research, about 16 hours (approved).** This changes "no research is needed" in addendum 22. From step 3 on every step has its research.
+- **Decided — demolishing a wall gives back all its steel and none of its stone (approved);** it was half of everything. Reason: a new module turns outer walls into inner ones (18 tiles from two modules to four), and with half lost nobody would strengthen walls and also enlarge the base. It fits the director's rule that the bars are used again.
+- **Decided — the order follows the materials (approved):** fiberwood opens step 4, components step 5, polymer step 6, a bigger generator step 7. Build 3 brings steps 1 to 3; the others come after it, together with bigger monsters, a larger income and longer games. The wall's steps are a list in the config, never a fixed number in the code.
+- Looks: all seven are being drawn as drafts for the director.
+- Dropped: plain concrete, bitumen armour as a step of its own (its black layer lives on in step 6), a steel box as the last step, reactive armour with blocks that must be put on again.
