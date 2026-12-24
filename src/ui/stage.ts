@@ -7,7 +7,7 @@ import type { Goods } from '../config';
 import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
 import { deviceStatus, homeLine, paceHere, tankLevel, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
-import { isMarked, leftIn } from '../sim/battle/outside';
+import { leftIn, markedTiles } from '../sim/battle/outside';
 import { isThere } from '../sim/battle/pastime';
 import { hangsAt, outward } from '../sim/battle/rig';
 import type { Otter } from '../sim/battle/types';
@@ -15,7 +15,7 @@ import { fuelPlan } from '../sim/battle/era';
 import { isBound } from '../sim/battle/travel';
 import type { StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
-import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
+import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawField, drawFloor, drawGear, drawGoods, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawVein, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { Camera } from './camera';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, DIMMEST, LeverScene, WARM_REACH } from './lamps';
@@ -120,8 +120,10 @@ export class Stage {
   /** 0-1: daylight. */
   private daylight = 0;
   private ghosts: Ghost[] = [];
-  /** Tiles driven, at the last frame. */
-  private ground = 0;
+  /** Where the machine had driven to, at the last frame. */
+  private ground = { x: 0, y: 0, gone: 0 };
+  /** Do the tracks run up and down? They keep to the longer side of the way. */
+  private upright = false;
   /** Ids of the devices that work right now. */
   private working = new Set<number>();
   /** The share of their power the machines get, for the room lights; it follows slowly. */
@@ -323,6 +325,13 @@ export class Stage {
           this.play('collapse', at);
           break;
         }
+        case 'land.crushed': {
+          const at = middle(e.tile);
+          this.fx.dust(at.x, at.y, 10, 0.6, 1.4, 0.6, '#8c8272');
+          this.fx.break(at.x, at.y, 8, 0.12, 2.6, ['#7f786d', '#5f594f']);
+          this.play('collapse', at);
+          break;
+        }
         case 'job.done':
           this.fx.dust((e.tile % d.width) + 0.5, Math.floor(e.tile / d.width) + 0.5, 4, 0.35, 0.9, 0.4);
           this.play('built', middle(e.tile));
@@ -435,12 +444,22 @@ export class Stage {
     this.grid = { width: d.width, height: d.height, blocks: d.sight };
     this.fx.update(dt, still ? 0 : real);
     const { deck } = b;
-    const passed = session.ground - this.ground;
+    const before = this.ground;
     this.ground = session.ground;
-    if (passed !== 0) this.fx.drift(passed, (x, y) => modulesOf(b).some((m) => x > m.x && x < m.x + deck.size && y > m.y && y < m.y + deck.size));
+    const passed = this.ground.gone - before.gone;
+    const { way, step } = b.travel;
+    if (way) this.upright = Math.abs(way.dy) > Math.abs(way.dx);
+    if (passed !== 0) this.fx.drift(this.ground.x - before.x, this.ground.y - before.y, (x, y) => modulesOf(b).some((m) => x > m.x && x < m.x + deck.size && y > m.y && y < m.y + deck.size));
     if (passed > 0) {
-      // Dust behind the tracks and under the bow.
-      for (const m of modulesOf(b)) for (const y of [m.y - 0.1, m.y + deck.size + 0.1]) if (Math.random() < passed * 2.2) this.fx.dust(m.x + Math.random() * 1.2, y, 1, 0.5, 0.7, 0.4);
+      // Dust along the sides, where the tracks end behind.
+      for (const m of modulesOf(b)) {
+        for (const side of [-0.1, deck.size + 0.1]) {
+          if (Math.random() >= passed * 2.2) continue;
+          const back = Math.random() * 1.2;
+          const along = (this.upright ? step.dy : step.dx) >= 0 ? back : deck.size - back;
+          this.fx.dust(m.x + (this.upright ? side : along), m.y + (this.upright ? along : side), 1, 0.5, 0.7, 0.4);
+        }
+      }
     }
     const near = (from: number, to: number): number => (from < to ? Math.min(to, from + real / 2) : Math.max(to, from - real / 2));
     this.gloom = near(this.gloom, b.era.dark ? 1 : 0);
@@ -653,21 +672,35 @@ export class Stage {
     const { b, d, map, cfg, config } = board;
     const halfW = camera.width / camera.scale / 2 + 1;
     const halfH = camera.view / 2 + 1;
-    this.soil.draw(ctx, this.ground);
+    this.soil.draw(ctx, this.ground.x, this.ground.y);
     // Things of the ground lie where whole tiles put them; between two tiles the ground is already on its way.
-    const driven = Math.floor(b.travel.gone / 1000);
-    const ahead = driven - this.ground;
+    const aheadX = b.travel.x - this.ground.x;
+    const aheadY = b.travel.y - this.ground.y;
+    /** The same piece of ground keeps its shape while it passes. */
+    const seed = (x: number, y: number): number => (x + b.travel.x) * 1009 + y + b.travel.y;
     const fromX = Math.max(0, Math.floor(camera.x - halfW - 2));
     const toX = Math.min(d.width, camera.x + halfW + 2);
     const fromY = Math.max(0, Math.floor(camera.y - halfH - 1));
     const toY = Math.min(d.height, camera.y + halfH + 1);
-    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + ahead, y, (x + driven) * 1009 + y, lookOf('field'));
+    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf('field'));
+    const kinds = Object.keys(cfg.terrain);
+    /** Every tile in sight on which something stands, or on which something lies flush. */
+    const land = (stands: boolean, draw: (x: number, y: number, def: string, tile: number) => void): void => {
+      for (let y = fromY; y < toY; y++) {
+        for (let x = fromX; x < toX; x++) {
+          const def = kinds[(d.land[y * d.width + x] as number) - 1];
+          if (def !== undefined && cfg.terrain[def]?.blocksMove === stands) draw(x, y, def, y * d.width + x);
+        }
+      }
+    };
+    const leftOf = (tile: number, def: string): number => leftIn(board, tile) / (cfg.terrain[def]?.amount ?? 1);
+    land(false, (x, y, def, tile) => drawVein(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf(def), leftOf(tile, def)));
     fx.drawMarks(ctx);
 
     const { deck } = b;
     const modules = modulesOf(b);
     for (const m of modules) {
-      drawGear(ctx, m.x, m.y, deck.size, anchorShare(board), this.ground);
+      drawGear(ctx, m.x, m.y, deck.size, anchorShare(board), this.ground.gone, this.upright);
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.fillRect(m.x - 0.12, m.y - 0.05, deck.size + 0.3, deck.size + 0.32);
     }
@@ -733,19 +766,9 @@ export class Stage {
       const jolt = 0.035 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60);
       wall(ctx, w, hit.dx * jolt, hit.dy * jolt);
     }
-    const rocks: number[] = [];
-    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.land[y * d.width + x] !== 0) rocks.push(y * d.width + x);
-    for (const tile of rocks) drawRockShadow(ctx, (tile % d.width) + ahead, Math.floor(tile / d.width));
-    const kinds = Object.keys(cfg.terrain);
-    for (const tile of rocks) {
-      const def = kinds[(d.land[tile] as number) - 1] as string;
-      const x = tile % d.width;
-      const y = Math.floor(tile / d.width);
-      // The same rock keeps its shape while it passes.
-      drawRock(ctx, x + ahead, y, (x + driven) * 1009 + y, lookOf(def), leftIn(board, tile) / (cfg.terrain[def]?.amount ?? 1));
-      if (!isMarked(board, tile)) continue;
-      drawPick(ctx, x + ahead, y);
-    }
+    land(true, (x, y) => drawRockShadow(ctx, x + aheadX, y + aheadY));
+    land(true, (x, y, def, tile) => drawRock(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf(def), leftOf(tile, def)));
+    for (const tile of markedTiles(board)) if (tile >= 0) drawPick(ctx, (tile % d.width) + aheadX, Math.floor(tile / d.width) + aheadY);
     // What hangs on the hull goes down with the anchors, and works the faster the more there is under it.
     for (const o of b.objects) {
       const { onHull, device } = objectDef(cfg, o);
