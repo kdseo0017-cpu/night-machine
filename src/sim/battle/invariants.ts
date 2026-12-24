@@ -184,6 +184,15 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (o.haul && (b.leverDown || (o.outfit !== 'work' && !((o.haul.item === cfg.fuel.item || mends) && o.swapping > 0)))) out.push(`otter ${o.id} carries goods in combat gear`);
     if ([o.job >= 0, o.dig !== null, o.haul !== null || o.device >= 0, o.plot >= 0, o.meal !== null && !o.care, o.care !== null, o.asleep].filter(Boolean).length > 1) out.push(`otter ${o.id} does two things at once`);
     if (o.job >= 0 && o.haul) out.push(`otter ${o.id} works and carries`);
+    if (o.idle) {
+      const { act, spot, mate } = o.idle;
+      const def = cfg.day.idle.pastimes[act];
+      if (!def && !cfg.day.idle.posts.some((x) => x.id === act)) out.push(`otter ${o.id} passes its time with ${act}`);
+      if (o.down || o.asleep || o.bed >= 0 || o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.dig || o.haul || o.carry || o.meal || o.care || o.order >= 0 || b.leverDown || o.armed) out.push(`otter ${o.id} is busy and passes its time`);
+      if (b.otters.some((x) => x !== o && x.idle?.spot === spot)) out.push(`two otters pass their time at ${spot}`);
+      if (mate >= 0 && b.otters.find((x) => x.id === mate)?.idle?.mate !== o.id) out.push(`otter ${o.id} keeps company with ${mate}, which does not know`);
+      if (def?.sits && b.raid) out.push(`otter ${o.id} sits in a raid`);
+    }
     if ((o.meal || o.asleep || o.care?.kind === 'feed') && (b.leverDown || o.armed)) out.push(`otter ${o.id} is called to fight and eats, sleeps or feeds`);
     if (o.bed >= 0 && !b.objects.some((x) => x.id === o.bed && objectDef(cfg, x).bed)) out.push(`otter ${o.id} lies in a bed that is gone`);
     if (o.bed >= 0 && b.otters.some((x) => x !== o && x.bed === o.bed)) out.push(`two otters share bed ${o.bed}`);
@@ -587,6 +596,9 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
     const [deck, round] = [homeFloor([], false, world, config), homeFloor([], true, standing, config)];
     for (const o of b.otters) if (round(o) && !deck(o)) out.push(`the machine leaves with otter ${o.id} cut off`);
   }
+  // The watch is kept by one that is up, and by nobody who is too tired for it.
+  const keeper = b.otters.find((o) => o.id === b.era.keeper);
+  if (b.era.keeper >= 0 && !(keeper && b.era.dark && !keeper.down && keeper.rest >= config.battle.era.watch.keep - 1)) out.push(`otter ${b.era.keeper} keeps the watch and should not: rest ${keeper?.rest}, down ${keeper?.down}`);
   // The evening is free: only urgent fuel, care, what a raid has damaged and an order by hand begin something then.
   for (const o of b.otters) {
     if (!before.resting.includes(o.id) || !after.offDuty.includes(o.id) || !atWork(o) || o.care || o.errand) continue;

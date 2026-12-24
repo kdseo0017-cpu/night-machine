@@ -81,6 +81,18 @@ export interface TargetDef {
   most: number;
 }
 
+/** Something to do with nothing to do. */
+export interface PastimeDef {
+  /** At an outer wall, with another idle otter, beside the generator, playing at a board, watching a game, or anywhere. */
+  at: 'wall' | 'mate' | 'generator' | 'board' | 'game' | 'floor';
+  /** Sitting down: not in working hours, in a raid or on watch. */
+  sits: boolean;
+  /** Two of these near each other turn face to face. */
+  meets: boolean;
+  /** How often it is chosen, beside the others. */
+  weight: number;
+}
+
 export interface DayConfig {
   hunger: {
     /** Points an hour at light work. */
@@ -173,6 +185,16 @@ export interface DayConfig {
   sleep: { good: string; floor: string };
   /** Free time: after this many hours of it in one evening an otter gets the memory. */
   leisure: { hours: number; memory: string };
+  /** What an otter does with nothing to do. */
+  idle: {
+    /** Seconds at one place. */
+    stay: { from: number; to: number };
+    /** Tiles within which two keep each other company. */
+    near: number;
+    pastimes: Record<string, PastimeDef>;
+    /** Posts while the machine drives, the first one first: at the generator, on a firing step on the leading side, or round along the outer walls. */
+    posts: { id: string; at: 'generator' | 'lead' | 'round' }[];
+  };
   freezer: { warmHours: number; coldHours: number };
   /** Below this share of the power it asks for, a device counts as having none. */
   leastShare: number;
@@ -296,6 +318,27 @@ export const dayNumbers: DayConfig = {
   },
   sleep: { good: 'goodSleep', floor: 'floorSleep' },
   leisure: { hours: 2 /* [director] */, memory: 'restfulEvening' },
+  idle: {
+    // [Claude, for testing], what they do [director 2026-12-24]
+    stay: { from: 20, to: 40 },
+    near: 2,
+    pastimes: {
+      lookOut: { at: 'wall', sits: false, meets: false, weight: 3 },
+      talk: { at: 'mate', sits: false, meets: true, weight: 4 },
+      drink: { at: 'floor', sits: false, meets: true, weight: 2 },
+      patGenerator: { at: 'generator', sits: false, meets: false, weight: 1 },
+      cleanGun: { at: 'floor', sits: true, meets: true, weight: 2 },
+      doze: { at: 'floor', sits: true, meets: false, weight: 2 },
+      toss: { at: 'floor', sits: true, meets: false, weight: 1 },
+      play: { at: 'board', sits: true, meets: false, weight: 24 },
+      watchGame: { at: 'game', sits: false, meets: false, weight: 12 },
+    },
+    posts: [
+      { id: 'stoke', at: 'generator' },
+      { id: 'guard', at: 'lead' },
+      { id: 'round', at: 'round' },
+    ],
+  },
   freezer: { warmHours: 5, coldHours: 1 }, // 5 h [director]
   leastShare: 0.25,
   targets: {

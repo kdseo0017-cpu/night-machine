@@ -3,7 +3,7 @@
  * never for a content name. Colours are those of a fully lit thing; the light map darkens them.
  */
 
-export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'table' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
+export type Shape = 'wall' | 'door' | 'gun' | 'tube' | 'step' | 'rack' | 'heart' | 'bed' | 'derrick' | 'furnace' | 'tank' | 'board' | 'table' | 'shelf' | 'stove' | 'crop' | 'deck' | 'rock' | 'vein' | 'field' | 'shard';
 
 export interface Look {
   shape: Shape;
@@ -27,6 +27,7 @@ const LOOKS: Record<string, Look> = {
   rig: { shape: 'derrick', face: '#e08a2c', light: '#ffc07a', dark: '#6e3d0f', accent: '#cfd8de' },
   smelter: { shape: 'furnace', face: '#8d5a4c', light: '#c99482', dark: '#43261f', accent: '#ff9a3a', glow: { color: [255, 130, 50], reach: 2.2, strength: 0.5 } },
   fuelTank: { shape: 'tank', face: '#6b7391', light: '#b3bbdb', dark: '#2c3046', accent: '#ff9a2e' },
+  pebbleBoard: { shape: 'board', face: '#8b6a44', light: '#d9c49a', dark: '#4a3522', accent: '#9fc6c2' },
   materialRack: { shape: 'shelf', face: '#a88a63', light: '#e8cb9c', dark: '#40352a', accent: '#f2bd6c' },
   freezerRack: { shape: 'shelf', face: '#7fa9c4', light: '#d6efff', dark: '#2b4152', accent: '#bfe8ff' },
   stove: { shape: 'stove', face: '#8a8f96', light: '#d5dade', dark: '#3a3f45', accent: '#ff8a3a', glow: { color: [255, 160, 80], reach: 1.8, strength: 0.4 } },
@@ -37,6 +38,15 @@ const LOOKS: Record<string, Look> = {
   field: { shape: 'field', face: '#2a2b38', light: '#4a4c62', dark: '#1c1d27', accent: '#5d6080' },
   shard: { shape: 'shard', face: '#38332f', light: '#8d857b', dark: '#1d1a18', accent: '#ff5a4c' },
 };
+
+/** What is seen of an otter passing its time: a cup, a pat, a talk, a rifle being cleaned, a doze, a pebble, or nothing but the way it looks. */
+export type Gesture = 'cup' | 'pat' | 'talk' | 'clean' | 'doze' | 'pebble' | 'none';
+
+const GESTURES: Record<string, Gesture> = { talk: 'talk', drink: 'cup', patGenerator: 'pat', stoke: 'pat', cleanGun: 'clean', doze: 'doze', toss: 'pebble', play: 'pebble' };
+
+export function gestureOf(act: string): Gesture {
+  return GESTURES[act] ?? 'none';
+}
 
 const PLAIN: Look = { shape: 'table', face: '#999999', light: '#cccccc', dark: '#555555', accent: '#ffffff' };
 
@@ -89,7 +99,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 /** The build panel: what stands in which drawer. Whatever is missing here comes last. */
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
   { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'firingStep', 'gearRack'] },
-  { id: 'living', things: ['bed', 'stove', 'mushroom', 'freezerRack'] },
+  { id: 'living', things: ['bed', 'stove', 'mushroom', 'freezerRack', 'pebbleBoard'] },
   { id: 'work', things: ['smelter', 'fuelTank', 'materialRack'] },
   { id: 'module', things: ['module'] },
 ];

@@ -10,6 +10,7 @@ import { commandable } from '../sim/battle/commands';
 import { errandProblem } from '../sim/battle/errands';
 import { builders, demolishGives, jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
+import { isThere } from '../sim/battle/pastime';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
 import type { Goods } from '../config';
@@ -76,6 +77,8 @@ export function doing(session: Session, board: Board, o: Otter): string {
   if (o.plot >= 0) return t(b.crops[String(o.plot)]?.sown ? 'otter.harvest' : 'otter.sow');
   if (o.carry) return t('otter.haul', { item: t(`item.${o.carry.item}`) });
   if (o.order >= 0) return ordered();
+  if (b.era.keeper === o.id) return t('otter.watch');
+  if (o.idle && isThere(board, o)) return t(`idle.${o.idle.act}`);
   const duty = dutyOf(board.config, calendarTick(b, session.world.clock), o);
   if (duty === 'work') return t(o.activity === 'cure' ? 'otter.idle' : 'otter.nothing');
   return t(duty === 'sleep' ? 'otter.toBed' : 'otter.idle');

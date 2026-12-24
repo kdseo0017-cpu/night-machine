@@ -476,6 +476,7 @@ describe('the second module', () => {
     const plan = t.b.jobs[0]!;
     t.until(() => plan.got.stone === 75 && plan.got.steel === 60, 6 * HOUR);
     t.step({ type: 'job.cancel', job: plan.id });
+    t.until(() => t.b.otters.every((o) => !o.carry), HOUR);
     const lying = (item: string): number => Object.values(t.b.stock).reduce((sum, x) => sum + (x[item] ?? 0), 0);
     expect([lying('stone'), lying('steel')]).toEqual([75, 75]);
   });

@@ -6,6 +6,7 @@
 import { COLUMNS, MARKS, type Column, type Mark } from '../../config';
 import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
+import { takesWork } from './calendar';
 import { objectDef } from './derive';
 import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls } from './food';
@@ -14,6 +15,7 @@ import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, workable } from '.
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
+import { isStoker } from './pastime';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
 import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
@@ -441,7 +443,9 @@ function digging({ g, o, reach }: Look): Take | null {
  */
 function hauling(look: Look): Take | null {
   const { g, o, reach } = look;
-  const fuel = g.b.fuel.filling || g.b.fuel.ordered ? findFuelTrip(g, o) : null;
+  // The one at the generator goes first.
+  const stoker = g.b.otters.some((x) => x !== o && isStoker(g, x) && x.marks.hauling !== 'never' && takesWork(g.config, g.b, g.ctx.world.clock, x));
+  const fuel = g.b.fuel.ordered || (g.b.fuel.filling && !stoker) ? findFuelTrip(g, o) : null;
   // One whose building comes first anyway has found nothing there.
   const builds = !fuel && look.mark !== 'first' && o.marks.construction !== 'never' && MARKS.indexOf(o.marks.construction) > MARKS.indexOf(o.marks.hauling) && construction(look) !== null;
   const trip = fuel ?? tidy(g, reach, (from, item) => builds && from.at === 'tile' && item !== g.cfg.fuel.item && keepsFor(g.cfg, item) === null);

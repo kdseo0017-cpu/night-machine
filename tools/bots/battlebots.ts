@@ -34,7 +34,7 @@ import type { GameCommand } from '../../src/sim/types';
 
 export type BotName = 'sensible' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'turrets' | 'digger' | 'idle';
 
-type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'turret' | 'mortar' | 'module';
+type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module';
 
 interface Plan {
   /** Bought in this order. */
@@ -54,7 +54,7 @@ interface Plan {
   parts?: boolean;
 }
 
-const SENSIBLE: readonly Buy[] = ['turret', 'turret', 'materialRack', 'fuelTank', 'module', 'turret', 'turret', 'materialRack', 'mortar', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'turret', 'turret', 'turret', 'turret'];
+const SENSIBLE: readonly Buy[] = ['turret', 'turret', 'materialRack', 'fuelTank', 'module', 'turret', 'turret', 'materialRack', 'pebbleBoard', 'mortar', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'turret', 'turret', 'turret', 'turret'];
 
 const PLANS: Record<BotName, Plan | null> = {
   sensible: { buys: SENSIBLE, shale: 500, roams: true },
@@ -132,6 +132,11 @@ const FLOORS: Record<string, readonly Spot[]> = {
     [3, 6],
     [4, 2],
     [7, 7],
+  ],
+  pebbleBoard: [
+    [4, 6],
+    [5, 2],
+    [6, 5],
   ],
   fuelTank: [
     [3, 1],

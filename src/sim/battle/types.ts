@@ -195,6 +195,18 @@ export interface StrikePlace {
   due: number;
 }
 
+/** What an otter does with nothing to do: a pastime, or a post on the road (`DayConfig.idle`). */
+export interface Idle {
+  act: string;
+  spot: TileIndex;
+  /** The tile it looks at from there, or -1. */
+  face: TileIndex;
+  /** Whom it does it with, or -1. */
+  mate: number;
+  /** Tick at which it goes somewhere else; -1 = not there yet, or no end. */
+  until: number;
+}
+
 export interface Otter extends Stride {
   id: number;
   /** String key. */
@@ -227,6 +239,7 @@ export interface Otter extends Stride {
   carry: Carried | null;
   meal: Meal | null;
   care: Care | null;
+  idle: Idle | null;
   /** It lies in bed, or on the floor when `bed` is -1. */
   asleep: boolean;
   /** Object id of the bed it lies in or is on its way to, or -1. */
@@ -407,6 +420,9 @@ export interface BattleState {
     dark: boolean;
     /** The player was told that the fuel will not last, and there has not been clearly enough since. */
     short: boolean;
+    /** Who keeps the watch this night, and who goes to bed early in the evening for it; -1 = nobody. */
+    keeper: number;
+    early: number;
     /** Dark eras lived through. */
     survived: number;
   };

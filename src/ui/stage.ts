@@ -8,6 +8,7 @@ import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
 import { deviceStatus, homeLine, paceHere, tankLevel, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
 import { isMarked, leftIn } from '../sim/battle/outside';
+import { isThere } from '../sim/battle/pastime';
 import { hangsAt, outward } from '../sim/battle/rig';
 import type { Otter } from '../sim/battle/types';
 import { fuelPlan } from '../sim/battle/era';
@@ -19,7 +20,7 @@ import { Camera } from './camera';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, DIMMEST, LeverScene, WARM_REACH } from './lamps';
 import { bedUnder, faceOf } from './panels';
-import { itemLook, lookOf, OTTER_SCARVES } from './looks';
+import { gestureOf, itemLook, lookOf, OTTER_SCARVES } from './looks';
 import { lightFan, lightRound, type Grid } from './rays';
 import type { Session, Spot } from './session';
 import type { SoundName } from './sound';
@@ -539,6 +540,7 @@ export class Stage {
         want = Math.atan2(jy - o.y - 0.5, jx - o.x - 0.5);
         if (Math.random() < dt * 5) this.fx.dust(jx + (o.x + 0.5 - jx) * 0.5, jy + (o.y + 0.5 - jy) * 0.5, 1, 0.25, 0.7, 0.3, '#8c8272');
       } else if (v.aimed > 0) want = v.aim;
+      else if (o.idle && o.idle.face >= 0) want = Math.atan2(Math.floor(o.idle.face / d.width) - o.y, (o.idle.face % d.width) - o.x);
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
       if (want !== null && !o.down) v.angle = turn(v.angle, want, dt * 12);
     }
@@ -766,6 +768,7 @@ export class Stage {
       const v = this.otterView(o.id);
       const working = (o.job >= 0 || o.plot >= 0 || (o.device >= 0 && !o.haul) || o.dig !== null) && o.cost === 0;
       const bob = o.cost > 0 ? 0.035 * Math.sin(v.walked * 19) : working || o.swapping > 0 ? 0.03 * Math.sin(this.now * 17 + i) : 0;
+      const idles = isThere(board, o);
       const lying = o.asleep || (o.down && o.bed >= 0);
       const bed = bedUnder(board, o);
       // Whoever is carried lies across the arms of its helper.
@@ -775,13 +778,14 @@ export class Stage {
         angle: bed ? (bed.turned ? Math.PI : -Math.PI / 2) : v.angle,
         gear: o.outfit === 'gear',
         down: o.down,
-        asleep: lying,
+        asleep: lying || (idles && o.idle !== null && gestureOf(o.idle.act) === 'doze'),
         face: faceOf(board, o),
         bob,
         kick: v.kick,
         hurt: v.hurt,
         scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string,
         digs: o.dig !== null && o.cost === 0 && !o.down,
+        idle: idles && o.idle ? { gesture: gestureOf(o.idle.act), sits: cfg.day.idle.pastimes[o.idle.act]?.sits === true, beat: this.now * 0.45 + i * 0.37 } : null,
         load: o.carry ? { item: o.carry.item, share: (o.carry.amount * (cfg.items[o.carry.item]?.volume ?? 1)) / cfg.goods.carryVolume } : null,
       });
     });

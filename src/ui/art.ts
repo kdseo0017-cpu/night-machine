@@ -1,6 +1,6 @@
 /** Shapes. Everything is drawn in tile units: the caller has scaled the canvas so that 1 is one tile. */
 import { scatter } from './noise';
-import { itemLook, lookOf, type ItemLook, type Look } from './looks';
+import { itemLook, lookOf, type Gesture, type ItemLook, type Look } from './looks';
 
 
 export type Ctx = CanvasRenderingContext2D;
@@ -556,13 +556,24 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
       else ctx.fillRect(x + 0.7, y + 0.14, 0.14, 0.72);
       return;
     }
-    case 'furnace':
     case 'tank': {
       drawTank(ctx, x, y, w, h, look, pose);
       return;
     }
+    case 'furnace':
     case 'stove': {
       drawDevice(ctx, x, y, w, h, look, pose);
+      return;
+    }
+    case 'board': {
+      // A slab with a ring of hollows, and pebbles in some of them.
+      shadow(ctx, x + 0.12, y + 0.12, w - 0.24, h - 0.24);
+      block(ctx, x + 0.12, y + 0.12, w - 0.24, h - 0.24, look.face, look.light, look.dark);
+      for (let i = 0; i < 9; i++) {
+        ctx.fillStyle = i % 4 === 1 ? look.accent : i % 4 === 2 ? look.light : look.dark;
+        disc(ctx, x + 0.3 + (i % 3) * 0.2, y + 0.3 + Math.floor(i / 3) * 0.2, 0.06);
+        ctx.fill();
+      }
       return;
     }
     default: {
@@ -790,8 +801,54 @@ export interface OtterPose {
   scarf: string;
   /** Is it digging? Only then is its hand drill seen. */
   digs: boolean;
+  /** What it does to pass the time (`DayConfig.idle`), sitting or not, and how far that motion is, in turns. */
+  idle: { gesture: Gesture; sits: boolean; beat: number } | null;
   /** What it carries, and how much of a full load that is, 0-1. */
   load: { item: string; share: number } | null;
+}
+
+/** Paws and what is in them while an otter passes its time. */
+function drawIdle(ctx: Ctx, { gesture, sits, beat }: NonNullable<OtterPose['idle']>, fur: string): void {
+  const wave = Math.sin(beat * TAU);
+  const paw = (x: number, y: number): void => {
+    ctx.fillStyle = fur;
+    disc(ctx, x, y, 0.055);
+    ctx.fill();
+  };
+  if (sits) {
+    paw(0.3, -0.19);
+    paw(0.3, 0.19);
+  }
+  switch (gesture) {
+    case 'cup':
+      ctx.fillStyle = '#d9dee1';
+      round(ctx, 0.4 - 0.05 * Math.max(0, wave), 0.02, 0.13, 0.13, 0.03);
+      ctx.fill();
+      ctx.fillStyle = '#6b4a26';
+      disc(ctx, 0.465 - 0.05 * Math.max(0, wave), 0.085, 0.04);
+      ctx.fill();
+      return paw(0.38, 0.13);
+    case 'pat':
+      return paw(0.44 + 0.07 * wave, 0.12);
+    case 'talk':
+      // Speaks with its paws, and some of the time only listens.
+      return wave > 0 ? paw(0.4, 0.14 + 0.05 * Math.sin(beat * TAU * 5)) : undefined;
+    case 'clean':
+      ctx.fillStyle = '#23292e';
+      ctx.fillRect(0.38, -0.27, 0.075, 0.54);
+      ctx.fillStyle = '#f4efe2';
+      round(ctx, 0.36, 0.14 * wave - 0.05, 0.12, 0.1, 0.03);
+      return ctx.fill();
+    case 'pebble': {
+      // The pebble flies up, larger, and comes down again.
+      const up = Math.abs(wave);
+      ctx.fillStyle = '#b7b2a4';
+      disc(ctx, 0.47 + 0.08 * up, 0.08, 0.04 + 0.03 * up);
+      ctx.fill();
+      return paw(0.4, 0.12);
+    }
+    default:
+  }
 }
 
 /** An otter from above: a round body with a tail, a head and a scarf in its own colour. */
@@ -803,6 +860,8 @@ export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void
   ctx.ellipse(0.04, 0.09, 0.34, 0.28, 0, 0, TAU);
   ctx.fill();
   ctx.rotate(pose.angle + (pose.down ? 0.9 : 0));
+  // Sitting, it is short and round, with the feet in front.
+  if (pose.idle?.sits) ctx.scale(0.86, 1.06);
   const fur = pose.hurt > 0.4 ? '#ffd9c4' : '#9a6a43';
   const pale = '#ecd3b0';
   ctx.fillStyle = '#7b5233';
@@ -908,6 +967,7 @@ export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void
       }
     }
   }
+  if (pose.idle) drawIdle(ctx, pose.idle, fur);
   if (pose.load && !pose.down) {
     // Held in front with both arms.
     ctx.fillStyle = 'rgba(0,0,0,0.3)';

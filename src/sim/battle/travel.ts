@@ -13,6 +13,11 @@ import type { Monster, Travel } from './types';
 const OK: CommandResult = { ok: true };
 const no = (reason: string): CommandResult => ({ ok: false, reason });
 
+/** The way the machine drives. */
+export function heading(_: Battle['b']): readonly [number, number] {
+  return [1, 0];
+}
+
 export function setPhase(g: Battle, phase: Travel['phase'], left: number): void {
   g.b.travel.phase = phase;
   g.b.travel.left = left;

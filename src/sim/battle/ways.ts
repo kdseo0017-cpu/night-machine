@@ -361,11 +361,11 @@ export function closingTiles(g: Board): Set<TileIndex> {
   return new Set(g.b.jobs.filter((j) => jobCloses(g, j)).flatMap((j) => jobTiles(g, j)));
 }
 
-/** Tiles other otters stand on for good or are heading for: no two stop on the same one. */
-export function claimed(g: Board, o: Otter): Set<TileIndex> {
+/** Tiles other otters stand on for good or are heading for: no two stop on the same one. Those that only pass their time make room, so theirs count only with `idle`. */
+export function claimed(g: Board, o: Otter, idle = false): Set<TileIndex> {
   const out = new Set<TileIndex>();
   for (const other of g.b.otters) {
-    if (other === o) continue;
+    if (other === o || (other.idle && !idle)) continue;
     if (other.order >= 0) out.add(other.order);
     if (other.post >= 0) out.add(other.post);
     if (other.down || other.asleep || (other.order < 0 && other.post < 0)) out.add(at(g, other));

@@ -107,6 +107,8 @@ export interface DeckObjectDef {
   tankVolume: number;
   /** A rack that keeps food from spoiling while it is cold: the power it draws for that all the time; 0 = none does. */
   coolDraw: number;
+  /** This many otters play at it, on the tiles beside it; 0 = it is no game. */
+  players: number;
   /** What it counts as when the use of a room is worked out; '' = it does not count. */
   roomTag: string;
   /** The machine must keep at least one of them. */
@@ -220,6 +222,8 @@ export interface BattleConfig {
     lastCallSeconds: number;
     /** The warning that fuel will not last may come again only after there were this many hours more than needed. */
     shortAgainHours: number;
+    /** The watch in its nights: from this hour on one otter goes to bed early for it, and nobody keeps it with less rest than `keep`. */
+    watch: { early: number; keep: number };
   };
   items: Record<string, ItemDef>;
   goods: {
@@ -372,6 +376,7 @@ const FURNITURE = {
   hp: 0,
   rackVolume: 0,
   tankVolume: 0,
+  players: 0,
   coolDraw: 0,
   roomTag: '',
   needed: false,
@@ -499,6 +504,7 @@ export const battleNumbers: BattleConfig = {
     creditSeconds: 30, // [director]
     lastCallSeconds: 5, // [Claude, for testing] pressing too late costs nothing: the dark stops the clock once
     shortAgainHours: 2, // [Claude, for testing]
+    watch: { early: 18, keep: 50 }, // [Claude, for testing] at 18 somebody is up for 88% of the night and one otter-hour of work is lost next day; at 17, 94% and two
   },
   // Volumes [approved, for testing].
   items: {
@@ -571,6 +577,7 @@ export const battleNumbers: BattleConfig = {
       },
     },
     // Only for goods that burn; no pipes, no power [director 2026-12-24]. Price and volume [director, for testing]; the time [Claude, for testing].
+    pebbleBoard: { ...FURNITURE, w: 1, h: 1, buildable: true, cost: { stone: 10 }, buildSeconds: 4, players: 2 }, // [director]; its time [Claude, for testing]
     fuelTank: { ...FURNITURE, w: 2, h: 1, buildable: true, cost: { steel: 20 }, buildSeconds: 10, tankVolume: 240 },
     // The derrick outside the hull [director]: place, both paces and its own store (`outVolume`) [ops, for testing].
     rig: {

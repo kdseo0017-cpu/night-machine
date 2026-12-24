@@ -6,6 +6,7 @@ import type { GameCommand, GameEvent } from '../types';
 import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
 import { readBattle } from './battle';
+import { footprint, objectDef } from './derive';
 import { amountOf, change, lay, total } from './goods';
 import { placeBuilding } from '../map/edit';
 import { makeMonster } from './monsters';
@@ -241,8 +242,18 @@ export function putBuilding(t: Bench, def: string, x: number, y: number): void {
 /** Puts a finished object on the deck. */
 export function putObject(t: Bench, def: string, x: number, y: number, turned = false): number {
   const id = t.b.nextId++;
+  const { width } = t.world.state.map;
+  const taken = new Set(t.b.objects.flatMap((o) => footprint(objectDef(t.config.battle, o), o.tile, o.turned, width)));
+  const own = footprint(t.config.battle.objects[def]!, t.at(x, y), turned, width);
   t.b.objects.push(makeObject(t.config.battle, id, def, t.at(x, y), turned));
   t.b.objectsRev++;
+  // Whoever passes its time just there makes room.
+  for (const o of t.b.otters) {
+    if (!o.idle || !(own.includes(o.y * width + o.x) || own.includes(o.toY * width + o.toX))) continue;
+    const size = t.b.deck.size - 2;
+    const free = Array.from({ length: size * size }, (_, i) => t.at(1 + (i % size), 1 + Math.floor(i / size))).find((f) => !taken.has(f) && !own.includes(f) && !t.world.state.map.base[String(f)] && t.b.otters.every((q) => q.y * width + q.x !== f))!;
+    Object.assign(o, { idle: null, post: -1, x: free % width, y: Math.floor(free / width), toX: free % width, toY: Math.floor(free / width), cost: 0, progress: 0, lookAt: 0 });
+  }
   return id;
 }
 
@@ -254,7 +265,7 @@ export function objectOf(t: Bench, def: string): DeckObject {
 /** An otter without anything to do, as the state has it. */
 export function free(t: Bench, o: Otter): void {
   for (const j of t.b.jobs) if (j.otter === o.id) j.otter = -1;
-  Object.assign(o, { job: -1, device: -1, dig: null, plot: -1, since: -1, haul: null, meal: null, care: null, bed: -1, asleep: false, order: -1, post: -1, swapping: 0, toX: o.x, toY: o.y, cost: 0, progress: 0, lookAt: 0 });
+  Object.assign(o, { job: -1, device: -1, dig: null, plot: -1, since: -1, haul: null, meal: null, care: null, idle: null, bed: -1, asleep: false, order: -1, post: -1, swapping: 0, toX: o.x, toY: o.y, cost: 0, progress: 0, lookAt: 0 });
 }
 
 /** Lays an otter down where it stands. */

@@ -172,6 +172,7 @@ export function interrupt(g: Battle, o: Otter): void {
   if (!called && o.meal) return;
   leaveWork(g, o);
   leaveMeal(g, o);
+  o.idle = null;
   o.post = -1;
   if (o.asleep) wake(g, o, true);
   o.bed = -1;
@@ -185,7 +186,7 @@ export function interrupt(g: Battle, o: Otter): void {
 
 /** To an ordinary meal or to bed an otter strolls, unless there is something to hurry for. */
 function strolls(g: Battle, o: Otter): boolean {
-  if (o.care || o.haul || !((o.meal && o.meal.left === 0) || o.bed >= 0)) return false;
+  if (o.care || o.haul || !((o.meal && o.meal.left === 0) || o.bed >= 0 || o.idle)) return false;
   // Between the warning and the dark everybody hurries, whether the machine stands or drives.
   const { toDark, dark } = skyAt(g.config, calendarTick(g.b, g.ctx.world.clock));
   if (!dark && toDark <= g.cfg.era.warningHours * hourTicks(g.config)) return false;
