@@ -12,7 +12,7 @@ import { shutModules } from './modules';
 import { mend, runNeeds } from './needs';
 import { endRaidIfCleared, endStuckRaid, runRaidClock, runSignal } from './raid';
 import { runWatch, settleIdle } from './pastime';
-import { anchorNow, runTravel } from './travel';
+import { runDry, runTravel } from './travel';
 import { runDoors } from './wreck';
 
 /** Everything that waits while a fight has the colony clock stopped: fuel, devices, the calendar, the next raid. */
@@ -26,7 +26,7 @@ export const colonySystem: System = {
     const { phase, step } = g.b.travel;
     if ((phase === 'moving' || step.done > 0) && !burnFuel(g) && phase === 'moving') {
       ctx.emit({ type: 'fuel.empty' });
-      anchorNow(g);
+      runDry(g);
     }
     runDevices(g);
     runTargets(g);

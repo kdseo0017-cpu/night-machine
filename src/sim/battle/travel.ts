@@ -7,9 +7,9 @@
 import type { CommandResult } from '../../core/types';
 import { DIAGONAL_STEP, STRAIGHT_STEP } from '../pathfinding/types';
 import { halt, ticks, type Battle, type Board } from './battle';
-import { calendarTick, skyAt, type Sky } from './calendar';
+import { calendarTick, hourTicks, skyAt, type Sky } from './calendar';
 import { layGround } from './derive';
-import { hasFuel, readFuel } from './devices';
+import { fuelAtHand, hasFuel, readFuel } from './devices';
 import { crushRocks, findAgain, leaveBehind, outsiders, unmarkUnder } from './outside';
 import type { Monster, Travel } from './types';
 
@@ -49,6 +49,11 @@ export function isBound({ phase, leaving }: Travel, moving: boolean): boolean {
   return (phase === 'moving' || phase === 'folding' || leaving) === moving;
 }
 
+/** Does it stand only until somebody has brought fuel, with a way still to go? */
+export function awaitsFuel(travel: Travel): boolean {
+  return travel.way !== null && !isBound(travel, true);
+}
+
 /** Calls everybody in before the anchors fold, or calls that off again. */
 function setLeaving(g: Battle, on: boolean): void {
   g.b.travel.leaving = on;
@@ -82,6 +87,16 @@ export function lengthOf(dx: number, dy: number): number {
 
 function stepLength(dx: number, dy: number): number {
   return dx !== 0 && dy !== 0 ? (1000 * DIAGONAL_STEP) / STRAIGHT_STEP : 1000;
+}
+
+/** Ticks of driving left to the goal, or 0 without one. */
+export function ticksToGoal({ b: { travel }, cfg, config }: Board): number {
+  const goal = goalOf(travel);
+  if (!goal) return 0;
+  const { step } = travel;
+  const from = nextStop(travel);
+  const under = step.done > 0 ? stepLength(step.dx, step.dy) - step.done : 0;
+  return Math.ceil(((lengthOf(goal.x - from.x, goal.y - from.y) + under) * config.tickRate) / (1000 * cfg.travel.speed));
 }
 
 /** Has the machine the fuel aboard for the way from where it is to there? */
@@ -133,25 +148,39 @@ function take(g: Battle, dx: number, dy: number, on: boolean): CommandResult {
   if (problem) return no(problem);
   travel.way = { ...nextStop(travel), dx: dx + 0, dy: dy + 0, made: 0, on };
   if (dx !== 0 || dy !== 0) travel.course = { dx: dx + 0, dy: dy + 0 };
-  if (isBound(travel, true)) return OK;
-  // The machine never leaves with an otter outside: the anchors wait for the last one [director 2026-12-23].
+  if (!isBound(travel, true)) setOut(g);
+  return OK;
+}
+
+/** The machine never leaves with an otter outside: the anchors wait for the last one [director 2026-12-23]. */
+function setOut(g: Battle): void {
   if (outsiders(g).length > 0) setLeaving(g, true);
   else turn(g, true);
-  return OK;
+}
+
+/** Is this where the machine is, or comes to in a moment? */
+function isHere(travel: Travel, x: number, y: number): boolean {
+  const next = nextStop(travel);
+  return (travel.x === x && travel.y === y) || (next.x === x && next.y === y);
 }
 
 /** Why the machine does not set out for a place, or null: it is there already, or its fuel does not reach. In the dark it only has to get away. */
 export function goalProblem(g: Board, sky: Sky, x: number, y: number): string | null {
   const { travel } = g.b;
-  const from = nextStop(travel);
   const goal = goalOf(travel);
-  if (goal ? goal.x === x && goal.y === y : from.x === x && from.y === y && !isBound(travel, true)) return 'unchanged';
+  if (goal?.x === x && goal.y === y) return 'unchanged';
+  // Pointing at the machine itself means to stop there. In the dark it does not stop.
+  if (isHere(travel, x, y)) return travel.way && !noRest(g, sky) ? null : 'unchanged';
   return startProblem(g) ?? (!noRest(g, sky) && !reaches(g, x, y) ? 'fuelShort' : null);
 }
 
 /** The player points at a place. */
 export function setGoal(g: Battle, x: number, y: number): CommandResult {
   const from = nextStop(g.b.travel);
+  if (isHere(g.b.travel, x, y)) {
+    anchorNow(g);
+    return OK;
+  }
   return take(g, x - from.x, y - from.y, false);
 }
 
@@ -164,7 +193,7 @@ export function steer(g: Battle, dx: number, dy: number): CommandResult {
 export function orderProblem(g: Battle, order: { x: number; y: number } | { dx: number; dy: number } | { moving: boolean }): string | null {
   const { travel } = g.b;
   if ('x' in order) return goalProblem(g, skyNow(g), order.x, order.y);
-  if ('moving' in order) return isBound(travel, order.moving) ? 'unchanged' : order.moving ? startProblem(g) : null;
+  if ('moving' in order) return isBound(travel, order.moving) && !(awaitsFuel(travel) && !order.moving) ? 'unchanged' : order.moving ? startProblem(g) : null;
   const { way } = travel;
   return way?.on && way.dx === order.dx && way.dy === order.dy ? 'unchanged' : startProblem(g);
 }
@@ -177,12 +206,26 @@ export function setTravel(g: Battle, moving: boolean): CommandResult {
   return OK;
 }
 
-/** The machine is to stand: the lever went down, the fuel ran out, or the player says so. */
+/** The machine is to stand: the lever went down, or the player says so. */
 export function anchorNow(g: Battle): void {
-  if (g.b.travel.leaving) {
-    g.b.travel.way = null;
-    setLeaving(g, false);
-  } else if (isBound(g.b.travel, true)) turn(g, false);
+  const { travel } = g.b;
+  if (travel.leaving) setLeaving(g, false);
+  else if (isBound(travel, true)) turn(g, false);
+  travel.way = null;
+}
+
+/** The generator is empty. The machine stands, but it does not forget its goal; in the dark not its direction either. */
+export function runDry(g: Battle): void {
+  const { way } = g.b.travel;
+  anchorNow(g);
+  if (way && (way.on ? noRest(g, skyNow(g)) : way.made < Math.max(Math.abs(way.dx), Math.abs(way.dy)))) g.b.travel.way = way;
+}
+
+/** Is there enough in the generator again to go on: for the rest of the way, or until somebody can bring more? In the dark any piece will do. */
+function goesOn(g: Battle): boolean {
+  if (!hasFuel(g) || g.b.leverDown) return false;
+  const rest = ticksToGoal(g) / hourTicks(g.config);
+  return noRest(g, skyNow(g)) || readFuel(g).store >= Math.min(rest, g.cfg.fuel.urgentHours) || !fuelAtHand(g);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -192,6 +235,7 @@ export function anchorNow(g: Battle): void {
 /** One tick of folding, driving or lowering, on the real clock. */
 export function runTravel(g: Battle): void {
   const { travel } = g.b;
+  if (awaitsFuel(travel) && goesOn(g)) return setOut(g);
   if (travel.phase === 'anchored') {
     if (!travel.leaving || outsiders(g).length > 0) return;
     setLeaving(g, false);

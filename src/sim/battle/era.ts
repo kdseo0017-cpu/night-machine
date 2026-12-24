@@ -8,7 +8,7 @@ import { calendarTick, hourTicks, skyAt, type Sky } from './calendar';
 import { readFuel } from './devices';
 import { tellAboutFood } from './food';
 import { endRaid } from './raid';
-import { foldTicks, isBound } from './travel';
+import { foldTicks, goalOf, isBound, ticksToGoal } from './travel';
 
 /** Everything that hangs on the time of day. Runs on the colony clock, which gives every moment exactly once. */
 export function runEra(g: Battle): void {
@@ -128,9 +128,14 @@ export function fuelPlan(g: Board, sky: Sky): FuelPlan {
   if (isBound(b.travel, true)) {
     // Far from the dark nobody means to drive all the way there.
     if (sky.toDark > era.noticeHours * hour) return { have, need: fuelGoal(cfg), needFor: 'goal', advice: null, ticks: 0 };
+    // With a goal it reaches in the light it stands there again until shortly before the dark. Slightly later it would drive on.
+    const trip = goalOf(b.travel) ? ticksToGoal(g) + (b.travel.phase === 'moving' ? 0 : b.travel.phase === 'folding' ? b.travel.left : fold) : Infinity;
+    const stands = sky.toDark - trip;
+    if (stands > era.warningHours * hour) return { have, need: fuelGoal(cfg), needFor: 'goal', advice: null, ticks: 0 };
+    const total = stands > fold + ticks(config, travel.lowerSeconds) ? last + ticksToGoal(g) / hour : now;
     // Later than this there is no time to stop and be rolling again. It is also later than the last call to leave.
     const worth = sky.toDark > fold + Math.max(ticks(config, travel.lowerSeconds), ticks(config, era.lastCallSeconds));
-    return { have, need: now, needFor: 'driving', advice: !worth || have >= now ? null : have >= last ? 'anchor' : 'anchorDig', ticks: 0 };
+    return { have, need: total, needFor: 'driving', advice: !worth || have >= total ? null : have >= last ? 'anchor' : 'anchorDig', ticks: 0 };
   }
   if (sky.toDark > era.warningHours * hour) return { have, need: fuelGoal(cfg), needFor: 'goal', advice: null, ticks: 0 };
   const left = Math.max(0, sky.toDark - fold);

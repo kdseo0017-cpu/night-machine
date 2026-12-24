@@ -10,6 +10,7 @@ import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, on
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
 import { crush, groundKey, standingAt, tileOfGround } from './terrain';
+import { isBound } from './travel';
 import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
 
 export function checkBattle(world: World, config: GameConfig): string[] {
@@ -381,7 +382,9 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if ((phase === 'anchored' || phase === 'moving') !== (left === 0) || left < 0) out.push(`the machine is ${phase} with ${left} ticks left`);
   if (!Number.isInteger(gone) || gone < 0) out.push(`${gone} travelled`);
   const { step, way } = b.travel;
-  if (phase === 'anchored' && (step.done !== 0 || (way && !b.travel.leaving))) out.push('the machine stands on its anchors and is still on its way');
+  if (phase === 'anchored' && step.done !== 0) out.push('the machine stands on its anchors and is still on its way');
+  // It keeps a way while it stands only to go on when somebody has brought fuel.
+  if (way && !isBound(b.travel, true) && (b.leverDown || (!way.on && way.made >= Math.max(Math.abs(way.dx), Math.abs(way.dy))))) out.push('the machine stands and still has a way');
   if (Math.abs(step.dx) > 1 || Math.abs(step.dy) > 1 || (step.dx === 0 && step.dy === 0) || !(step.done >= 0)) out.push(`a step of ${step.dx}, ${step.dy} with ${step.done} done`);
   if (!way && (phase === 'moving' || phase === 'folding' || b.travel.leaving)) out.push(`the machine is ${phase} and has nowhere to go`);
   if (b.leverDown && (phase === 'moving' || phase === 'folding')) out.push('the lever is down and the machine drives');
