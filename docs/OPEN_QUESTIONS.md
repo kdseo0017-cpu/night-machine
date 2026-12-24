@@ -95,7 +95,31 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R23 Stock of finished turrets.** Targets from 0 to 99, in steps of 1 and 5. That of the mortar appears after its research. Finished ones have no number in the top bar; the cards in the building drawer count them.
 - **B3-R24 Places at the start.** The combat rack stands along the wall opposite the door, between two of the steps. The turret stands on the corner of that same wall that is away from the cut. The bots tried four places for it, see below.
 - **B3-R25 The second start** ("one day before the dark") is as it was, with its turrets and its mortar.
-- **B3-R26 The line of the first steps about turrets** now says to build a workbench and mark places for turrets, because the old words were no longer true. The list is as long as before.
+- **B3-R26 The line of the first steps about turrets** now asks for a workbench and more turrets, because the old words were no longer true. It no longer names firing steps, which are there. The list is as long as before.
+- **B3-R27 A mortar that is begun keeps its components.** Plans may take the steel out of the bench's tray, as before, but not what only the bench itself can make. Without this a freezer rack could take a component out of a half-made mortar, and the bench would wait forever for one that nobody could make.
+
+**Seen in the bot runs** (60 games each, seeds 1 to 60, to the end of the first dark era; "held" = of the games that got as far as this raid)
+
+| | (a) closes the walls, no turret added | (b) turrets as fast as the bench allows | (c) does nothing | the usual bot (refinery, then mortar) |
+|---|---|---|---|---|
+| first raid held (day 2.0, 14 monsters) | 60 of 60 | 60 of 60 | 23 of 60 | 60 of 60 |
+| turrets then | 1 | 5.0 | 1 | 4.7 |
+| walls lost / otters down in it | 1.3 / 0.1 | 0 / 0 | 0.3 / 2.0 | 0 / 0 |
+| nothing lost in it | 23 games | 60 games | 48 games | 59 games |
+| second raid held (day 4.5, 22 to 23) | 18 of 60 | 60 of 60 | 1 of 23 | 60 of 60 |
+| third raid held (day 6, 27 to 33) | 1 of 18 | 60 of 60 | 0 of 1 | 51 of 60 |
+| through the first dark era | 1 | 59 | 0 | 44 |
+| first turret made, hours after the start | – | 6.8 | – | 6.9 |
+
+- **The place of the turret decides the first raid of (a).** With 60 games for each place it was held in 52 with the turret on the corner by the rig, below the door side (8, 8), in 59 in the middle of the wall opposite the door (4, 0), and in 60 both in the middle of the wall away from the cut (8, 4) and on the corner that was chosen (8, 0). So neither the steps nor the size of the raid were changed.
+- **The pressure is there.** Whoever adds no turret holds the first raid, with a wall or two lost in most games, and falls at the second in 42 of 60 games.
+- **Whoever hurries has it easy.** Four turrets more before the first raid, and nothing is lost in it in any game. (b) buys no module, no refinery and no mortar, and one of its 60 bases is lost.
+
+**What would change it** (24 games each, to the end of the first raid; nothing of this is in the game):
+- A slower bench hardly matters: with 90 s or 120 s for a turret (b) has 4.7 or 4.0 turrets at the first raid instead of 4.9, and still loses nothing.
+- A bigger first raid is felt only by (a). With 17 monsters instead of 14 it holds 22 of 24 games and loses 2.2 walls; with 19 it holds 19 of 24. (b) loses next to nothing in both.
+
+**Proposal:** leave bench and raid as they are. The first raid shows what one turret can do, the second asks for more. **To ask after play:** is a first raid without a scratch right for somebody who has built four turrets by then?
 
 ### In the design, not in stage 1
 
@@ -107,7 +131,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 
 ### Seen in the bot runs (60 games each, seeds 1 to 60, to the end of the first dark era)
 
-The version before is 8e6a5c4. All four bots, the one of the version before too, buy on when it is too late for a module before the dark; in the first runs they bought nothing at all from then on.
+*These runs are from before addendum 30, with turrets built straight from steel and nothing standing at the start.* The version before is 8e6a5c4. All four bots, the one of the version before too, buy on when it is too late for a module before the dark; in the first runs they bought nothing at all from then on.
 
 | | before | never researches | refinery first | mortar first |
 |---|---|---|---|---|
