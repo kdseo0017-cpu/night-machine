@@ -165,6 +165,10 @@ describe('the kit', () => {
     }
   });
 
+  it('the pilot flame stands ready at the projector, and at no other gun', () => {
+    expect(['flame', 'turret', 'mortar'].map((id) => kitOf(id).pilot !== undefined)).toEqual([true, false, false]);
+  });
+
   it('a striker reaches out just when its blow lands', () => {
     const kit = kitOf('shard') as KitThing;
     const since = (left: number): number => {

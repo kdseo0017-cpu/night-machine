@@ -49,9 +49,9 @@ export const GUN = {
 const TOSS = { up: 0.55, seconds: 0.42, far: 0.75, reach: 2.4 };
 /**
  * A jet of fire: seconds it burns on after the last word of it (one comes every quarter of a second), how lazily the
- * nozzle follows, and how fast it gets hot. [Claude, for testing]
+ * nozzle follows and how far it turns in a second at most, and how fast it gets hot. [Claude, for testing]
  */
-export const FLAME = { holds: 0.75, heavy: 0.32, heats: 0.25 };
+export const FLAME = { holds: 0.75, heavy: 0.4, turns: 2.4, heats: 0.25 };
 /** The heat at which a monster's stone glows its brightest, in degrees. */
 const WHITE_HOT = 1000;
 /** Pieces an hour from which on a device no longer tells of each one: that would be a rattle. [Claude, for testing] */
@@ -807,7 +807,7 @@ export class Show {
       if (burnt && v.burns === 0) this.play('dies', { x, y });
       if (v.burns > 0 && v.aim) {
         v.heat = Math.min(1, v.heat + dt * FLAME.heats);
-        this.swing(v, Math.atan2(v.aim.y - y, v.aim.x - x), dt, FLAME.heavy);
+        this.swing(v, Math.atan2(v.aim.y - y, v.aim.x - x), dt, FLAME.heavy, FLAME.turns);
         v.fired = 0;
         v.awake = Math.min(1, v.awake + real / GUN.wake);
         v.slack = toward(v.slack, 0, dt * GUN.slack);
@@ -857,7 +857,7 @@ export class Show {
   }
 
   /** Turns a gun as a heavy thing turns: it gathers speed, swings a little past and settles. */
-  private swing(v: MountView, want: number, dt: number, quick: number): void {
+  private swing(v: MountView, want: number, dt: number, quick: number, most = Infinity): void {
     const w = GUN.turn * quick;
     if (dt * w > 3) {
       v.angle = want;
@@ -867,7 +867,7 @@ export class Show {
     const steps = Math.max(1, Math.ceil(dt / 0.012));
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {
-      v.turning += (wrap(want - v.angle) * w * w - 2 * GUN.damp * w * v.turning) * h;
+      v.turning = Math.max(-most, Math.min(most, v.turning + (wrap(want - v.angle) * w * w - 2 * GUN.damp * w * v.turning) * h));
       v.angle += v.turning * h;
     }
   }

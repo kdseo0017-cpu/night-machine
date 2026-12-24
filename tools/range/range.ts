@@ -232,6 +232,7 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
   pull: (down: boolean) => arena.pull(down),
   /** The state itself, to set up a picture. */
   board: () => arena.session.board(),
+  portraits: (things: Parameters<Painter['portraits']>[0], size: number) => side.paint.portraits(things, size),
   painter: () => side.paint.counts(),
   world: () => arena.session.world,
   show: () => side.show,

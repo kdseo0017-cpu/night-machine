@@ -200,6 +200,9 @@ void nmRigFetch() {
 export const RIG_MOVE = /* glsl */ `{ vec4 nmP = vec4( position, 1.0 ); transformed = vec3( dot( nmR0, nmP ), dot( nmR1, nmP ), dot( nmR2, nmP ) ); }`;
 export const RIG_NORMAL = /* glsl */ `nmRigFetch(); objectNormal = vec3( dot( nmR0.xyz, objectNormal ), dot( nmR1.xyz, objectNormal ), dot( nmR2.xyz, objectNormal ) );`;
 export const RIG_COLOR = /* glsl */ `
+#ifndef NM_HOT
+#define NM_HOT 0
+#endif
 {
   // a glowing vertex is dark glass plus its colour times the level of its channel; a tinted one takes its thing's colour
   int nmG = int( aMat.z + 0.5 ), nmT = int( aMat.w + 0.5 ), nmA0 = int( uRigAt.x + 0.5 ), nmA1 = int( uRigAt.y + 0.5 );

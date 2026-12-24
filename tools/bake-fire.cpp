@@ -19,7 +19,7 @@
 //   g++ -O3 -march=native -ffast-math -fopenmp -DTILT_DEG=55 bake-fire.cpp -o pool
 //   ./pool poolraw pool=1 still=0 cell=0.034 x=1.92 y=1.92 z=1.92 from=1 end=3.61 fps=20 ppt=64 sigma=4.5 fire=6 poolR=0.6 feed=2.3 burn=5.5
 //         cool=8 soot=0.7 turb=13 buoy=23 spin=0.07 seed=3 tufts=7 bare=0.48
-//   EVEN=0.65 python3 pack-fire.py poolraw fire 12 46 8
+//   EVEN=0.7 OVER=0.26,0.15 python3 pack-fire.py poolraw fire 12 46 8
 #include "light.h"
 #include <map>
 #include <sys/stat.h>

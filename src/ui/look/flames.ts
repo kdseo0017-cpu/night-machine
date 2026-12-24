@@ -19,9 +19,9 @@ import type { Strokes } from './strokes';
 /** Seconds after its nozzle has shut within which a jet that is called for again just burns on; later it is lit anew. [Claude, for testing] */
 const AGAIN = 0.35;
 /** How fast the bakes are played: a little slower than life they weigh more, and the eyes have less to follow. [Claude, for testing] */
-const PACE = { jet: 0.78, fire: 0.8, spread: 0.12 };
+const PACE = { jet: 0.74, fire: 0.8, spread: 0.12 };
 /** Tiles that fuel flies in a second, for how a swinging jet bends. [Claude, for testing] */
-const FLIES = 11;
+const FLIES = 15;
 /** Seconds between two memories of where a nozzle looked, and how many of them there are. */
 const LOOK = { every: 0.05, kept: 16 };
 const MOST_JETS = 12;

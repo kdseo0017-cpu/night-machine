@@ -49,7 +49,7 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   if (Number.isNaN(s.lamp)) delete w.beam;
   else w.beam = s.lamp;
 };
-export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, edge: true, pilot: flameModel.PLAN.pilot, say: gun };
+export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, edge: true, say: gun };
 /** Where the turret's searchlight sits, from its middle. */
 export const LAMP_AT = { ahead: turretModel.PLAN.lamp.ahead, left: -turretModel.PLAN.lamp.side, up: turretModel.PLAN.lamp.up };
 /** It leans to where it aims and never turns. */
@@ -66,7 +66,7 @@ export const mortar: KitThing = {
 };
 
 /** The flame projector: it aims with its whole housing. */
-export const flame: KitThing = { height: 0.5, model: flameModel, painted: true, ruins: RUINS, edge: true, say: gun };
+export const flame: KitThing = { height: 0.5, model: flameModel, painted: true, ruins: RUINS, edge: true, pilot: flameModel.PLAN.pilot, say: gun };
 
 // ---- on the deck
 

@@ -116,21 +116,24 @@ def blurred(v, tiles):
 
 def calm(moments):
     """
-    A real fire beats faster and harder than is good for the eyes. Whatever burns brighter or darker over a third of a tile than
-    that place does on average is drawn back to it; the shapes within, and all motion, stay as they are.
+    A real fire beats faster and harder than is good for the eyes. Whatever burns brighter or darker over a fifth of a
+    tile than that place does on average is drawn back to it; the shapes within, and all motion, stay as they are.
     """
-    seen = lambda f: f / (f + 1.2)  # about what the screen makes of it
-    for over in (0.26, 0.26, 0.15):
+    seen = lambda f: f / (f + SEEN)  # about what the screen makes of it
+    for over in OVER:
         fires = [blurred(seen(m[2]), over) for m in moments]
         mean = np.mean(fires[start:end], 0)
-        # At the start and at the end there may be less fire than that, never much more.
         for i, (m, f) in enumerate(zip(moments, fires)):
-            g = ((mean + 0.03) / (f + 0.03)) ** EVEN
-            g = np.clip(g, 0.4, 1.8 if start <= i < end else 1)
-            m[2] = m[2] * g
+            # The last fire goes down in one long breath, at the pace of the whole.
+            # The first is brighter: it has the fuel of a moment to burn at once.
+            left = 1 - (i - end + 1) / (len(moments) - end + 1) if i >= end else 1.5 if i < start else 1
+            g = ((mean * left + 0.03) / (f + 0.03)) ** EVEN
+            m[2] = m[2] * np.clip(g, 0.25, 2.2 if i >= start else 1)
 
 
-EVEN = float(os.environ.get('EVEN') or 0.8)  # how much of the difference is taken back
+SEEN = 0.8
+OVER = [float(x) for x in (os.environ.get('OVER') or '0.26,0.15,0.15,0.1').split(',')]
+EVEN = float(os.environ.get('EVEN') or 0.95)  # how much of the difference is taken back
 long = meta[0]['sx'] * W / meta[0]['w']
 calm(moments)
 cells = [written(m) for m in moments]

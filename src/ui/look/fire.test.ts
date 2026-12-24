@@ -43,14 +43,15 @@ describe('the fire of a projector', () => {
     expect(last).toBeCloseTo(0);
     show.handle([{ ...event, x: event.fromX, y: event.fromY + 3 }], session);
     let most = 0;
-    for (let k = 0; k < 24; k++) {
+    for (let k = 0; k < 100 && last < 1.4; k++) {
+      if (k % 15 === 0) show.handle([{ ...event, x: event.fromX, y: event.fromY + 3 }], session);
       show.update(session, 1 / 60);
       const { angle } = show.mountView(event.shooter);
       most = Math.max(most, Math.abs(angle - last));
       last = angle;
     }
-    expect(last).toBeGreaterThan(1.2);
-    expect(most).toBeLessThan(0.2);
+    expect(last).toBeGreaterThanOrEqual(1.4);
+    expect(most).toBeLessThanOrEqual(FLAME.turns / 60 + 1e-9);
   });
 
   it('a monster without a heat is cold, and one that has it warms up in the picture', () => {
