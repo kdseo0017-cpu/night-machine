@@ -38,7 +38,7 @@ const WAVER = 0.07;
 /** Fires on the ground: from when on and how often a jet leaves one, for how many seconds it burns, and how large it is. [Claude, for testing] */
 const LEFT = { after: 0.85, every: 0.11, life: [1.6, 3.6], size: [0.8, 1.7], near: 1.5, far: 4.6, wide: 0.34, most: 70 } as const;
 /** From which heat on (0-1) a monster itself burns, and from where on it stands in full fire. [Claude, for testing] */
-const ALIGHT = { from: 0.16, full: 0.6, up: 0.75, size: 1.7, front: 0.18, shell: { size: 0.85, bright: 0.6 } };
+const ALIGHT = { from: 0.16, full: 0.6, up: 0.75, size: 1.7, front: 0.18, smoke: 0.22, shell: { size: 0.85, bright: 0.6 } };
 /** Height over the ground in which a jet runs out: over most of those it burns, so that they stand in it and not on it. */
 const OVER = 0.92;
 
@@ -260,7 +260,7 @@ export class Flames {
         const k = smoothstep(ALIGHT.from, ALIGHT.full, heat);
         if (k <= 0.02) return;
         const seed = hash2(id, 8, 7);
-        standing.put(x, up, y + ALIGHT.front * size, ALIGHT.size * size * (0.75 + 0.35 * k), this.now * PACE.fire * (1 + PACE.spread * seed) + seed * 9, seed > 0.5, bright * (0.35 + 0.65 * k), 0.5 * k, out);
+        standing.put(x, up, y + ALIGHT.front * size, ALIGHT.size * size * (0.75 + 0.35 * k), this.now * PACE.fire * (1 + PACE.spread * seed) + seed * 9, seed > 0.5, bright * (0.35 + 0.65 * k), ALIGHT.smoke * k, out);
       };
       for (const [id, m] of show.monsters) if (m.heat > ALIGHT.from) alight(id, m.def, m.x, m.y, (aboard.get(id) ?? ground) + ALIGHT.up, m.heat, !aboard.has(id));
       for (const d of dying) if (d.heat > ALIGHT.from) alight(d.id, d.def, d.x, d.y, ground + 0.3, d.heat * (1 - smoothstep(0.7, 1.6, d.age)), true);
