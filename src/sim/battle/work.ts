@@ -9,7 +9,7 @@ import { ticks, type Battle, type Board } from './battle';
 import { takesWork } from './calendar';
 import { objectDef } from './derive';
 import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
-import { cropCalls } from './food';
+import { cropCalls, dishesWanted, underWay } from './food';
 import { amountOf, atHand, available, freshAt, goodsAt, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
 import { findDig } from './outside';
@@ -116,8 +116,12 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): T
   const def = objectDef(g.cfg, device).device;
   const input = def && inputOf(def, makes);
   if (!def || !input) return null;
-  // A dish takes just what is in it; a machine that runs on gets its tray filled.
-  const most = def.recipes ? input.per - amountOf(device.holds, input.item) : FAR;
+  // The cook fetches for all the dishes that are wanted, in one go; a machine that runs on gets its tray filled.
+  const { recipes } = def;
+  // The one it has set out to make counts as made already.
+  const own = underWay(g, device) ? device.makes : '';
+  const ahead = recipes ? def.makes.reduce((sum, x) => sum + (recipes[x]?.item === input.item ? (dishesWanted(g, x) + (x === own ? 1 : 0)) * recipes[x].per : 0), 0) : FAR;
+  const most = Math.max(input.per, ahead) - amountOf(device.holds, input.item);
   return fetch(g, reach, { at: 'object', id: device.id }, input.item, most, true, def.recipes !== null);
 }
 

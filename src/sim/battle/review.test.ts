@@ -33,10 +33,16 @@ function joined(objects = CORNERS.objects): Bench {
 }
 
 describe('the stove', () => {
-  const nearly = { mushroom: 16, preservedMeal: 15, fineMeal: D.targets.fineMeal!.amount - 1, simpleMeal: D.targets.simpleMeal!.amount };
+  const FINE = 6;
+  const nearly = { mushroom: 16, preservedMeal: 15, fineMeal: FINE - 1, simpleMeal: D.targets.simpleMeal!.amount };
+  const fine = (): Bench => {
+    const t = kitchen(nearly);
+    t.b.targets.fineMeal = { amount: FINE, noLimit: false, resting: false };
+    return t;
+  };
 
   it('goes on with its dish when another otter takes it over', () => {
-    const t = kitchen(nearly);
+    const t = fine();
     const stove = objectOf(t, 'stove');
     const [a, b] = t.b.otters as [Otter, Otter];
     only(t, {});
@@ -46,11 +52,11 @@ describe('the stove', () => {
     t.step({ type: 'otter.mark', otter: b.id, column: 'cooking', mark: 'first' });
     t.until(() => b.device === stove.id, 300);
     expect([a.device, stove.makes]).toEqual([-1, 'fineMeal']);
-    t.until(() => have(t, 'fineMeal') === D.targets.fineMeal!.amount, HOUR);
+    t.until(() => have(t, 'fineMeal') === FINE, HOUR);
   });
 
   it('does not count a dish that was given up before it was begun', () => {
-    const t = kitchen(nearly);
+    const t = fine();
     const [a] = t.b.otters as [Otter];
     only(t, {});
     only(t, { cooking: 'normal' }, [a]);
@@ -59,7 +65,7 @@ describe('the stove', () => {
     t.step({ type: 'otter.arm', otter: a.id, on: true });
     expect(t.b.targets.fineMeal!.resting).toBe(false);
     t.step({ type: 'otter.arm', otter: a.id, on: false });
-    t.until(() => have(t, 'fineMeal') === D.targets.fineMeal!.amount, HOUR);
+    t.until(() => have(t, 'fineMeal') === FINE, HOUR);
   });
 
   it('keeps nobody from other work while its mushrooms are out of reach', () => {

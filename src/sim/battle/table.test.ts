@@ -159,10 +159,11 @@ describe('stock targets', () => {
   });
 });
 
+const kitchen = (goods: Record<string, number>, over: Partial<StartDef> = {}): Bench =>
+  bench(1, withStart({ hour: 7, goods, objects: [...CORNERS.objects.filter((o) => o.def !== 'mill'), { def: 'stove', x: 6, y: 5, turned: false }, { def: 'freezerRack', x: 6, y: 2, turned: false }], ...over }));
+
 describe('food', () => {
   /** A stove, a freezer rack and tiles for mushrooms. */
-  const kitchen = (goods: Record<string, number>, over: Partial<StartDef> = {}): Bench =>
-    bench(1, withStart({ hour: 7, goods, objects: [...CORNERS.objects.filter((o) => o.def !== 'mill'), { def: 'stove', x: 6, y: 5, turned: false }, { def: 'freezerRack', x: 6, y: 2, turned: false }], ...over }));
 
   it('grows by itself: sown, ripe after its hours, harvested while more is wanted', () => {
     const t = kitchen({}, { hour: 7, crops: [{ def: 'mushroom', x: 2, y: 5 }] });
@@ -252,8 +253,41 @@ describe('food', () => {
     t.step({ type: 'otter.mark', otter: cook.id, column: 'cooking', mark: 'never' });
     expect(cook.device).toBe(-1);
     expect(stove.progress).toBeGreaterThanOrEqual(progress);
-    expect(stove.holds).toEqual({ mushroom: 2 });
-    t.until(() => have(t, 'fineMeal') === 1, t.seconds(40));
+    expect(stove.makes).toBe('simpleMeal');
+    t.until(() => have(t, 'simpleMeal') === 1, t.seconds(40));
+  });
+});
+
+describe('cooking', () => {
+  const { recipes, takes } = B.objects.stove!.device!;
+  const plain = recipes!.simpleMeal!.per;
+  /** Mushrooms each trip brought to the stove. */
+  const trips = (target: number, mushroom: number, most = Infinity): number[] => {
+    const t = kitchen({ mushroom, preservedMeal: 15 });
+    t.step({ type: 'target.set', item: 'simpleMeal', amount: target, noLimit: false });
+    const stove = objectOf(t, 'stove');
+    const out: number[] = [];
+    let held = 0;
+    t.until(() => {
+      const now = stove.holds.mushroom ?? 0;
+      if (now > held) out.push(now - held);
+      held = now;
+      return out.length >= most || (have(t, 'simpleMeal') === target && held === 0);
+    }, 6 * HOUR);
+    return out;
+  };
+
+  it('fetches for all the dishes that are wanted in one go, and no more', () => {
+    expect(trips(5, 25)).toEqual([5 * plain]);
+  });
+
+  it('takes no more than it can carry and the stove holds', () => {
+    const most = Math.min(takes!.room, Math.floor(B.goods.carryVolume / B.items.mushroom!.volume));
+    expect(trips(most / plain + 3, 25, 1)[0]).toBe(most);
+  });
+
+  it('starts with simple meals wanted and fine ones off [director 2026-12-24]', () => {
+    expect([D.targets.simpleMeal!.amount, D.targets.fineMeal!.amount]).toEqual([6, 0]);
   });
 });
 

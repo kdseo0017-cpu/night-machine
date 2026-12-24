@@ -571,13 +571,13 @@ export const battleNumbers: BattleConfig = {
         perHour: 0,
         pace: {},
         recipes: { fineMeal: { item: 'mushroom', per: 2, seconds: 18 }, simpleMeal: { item: 'mushroom', per: 1, seconds: 12 } }, // [director]
-        takes: { item: 'mushroom', per: 1, room: 2 },
+        takes: { item: 'mushroom', per: 1, room: 18 }, // as much as an otter carries: for several dishes in one go [director 2026-12-24]
         outVolume: 0, // the dish falls at the cook's feet
         fieldPace: 1,
       },
     },
-    // Only for goods that burn; no pipes, no power [director 2026-12-24]. Price and volume [director, for testing]; the time [Claude, for testing].
     pebbleBoard: { ...FURNITURE, w: 1, h: 1, buildable: true, cost: { stone: 10 }, buildSeconds: 4, players: 2 }, // [director]; its time [Claude, for testing]
+    // Only for goods that burn; no pipes, no power [director 2026-12-24]. Price and volume [director, for testing]; the time [Claude, for testing].
     fuelTank: { ...FURNITURE, w: 2, h: 1, buildable: true, cost: { steel: 20 }, buildSeconds: 10, tankVolume: 240 },
     // The derrick outside the hull [director]: place, both paces and its own store (`outVolume`) [ops, for testing].
     rig: {

@@ -344,8 +344,8 @@ export const dayNumbers: DayConfig = {
   targets: {
     // Starting values [Claude, for testing].
     steel: { amount: 150, most: 999 },
-    fineMeal: { amount: 6, most: 99 },
-    simpleMeal: { amount: 3, most: 99 },
+    fineMeal: { amount: 0, most: 99 }, // off [director 2026-12-24]
+    simpleMeal: { amount: 6, most: 99 }, // [director 2026-12-24]
   },
   restartShare: 0.8, // [director, for testing]
   table: {

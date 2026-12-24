@@ -265,6 +265,16 @@ export function wanted(g: Board, item: string): boolean {
   return target.noLimit || (!target.resting && stockOf(g, item) < target.amount);
 }
 
+/** How many more pieces of a dish are wanted now. */
+export function dishesWanted(g: Board, item: string): number {
+  const target = g.b.targets[item];
+  if (!wanted(g, item)) return 0;
+  if (!target || target.noLimit) return Infinity;
+  if (!plainOnly(g)) return target.amount - stockOf(g, item);
+  const all = dishes(g);
+  return all.some((x) => g.b.targets[x]?.noLimit) ? Infinity : all.reduce((sum, x) => sum + (g.b.targets[x]?.amount ?? 0) - stockOf(g, x), 0);
+}
+
 /**
  * Work stops at the target and starts again below a share of it [director]. The target is reached by finished pieces
  * only: a dish that is given up before it is begun does not count.
