@@ -1094,7 +1094,9 @@ await wait(1200);
 await clear('the last day');
 await wordsWhole('the last day');
 await shot('05-full-racks');
-await debug({ type: 'debug.raid', count: 40 });
+/** So many are beaten whenever the lever comes down; of 40 one fight in five is lost. */
+const RAID = 34;
+await debug({ type: 'debug.raid', count: RAID });
 await until('the alarm', (x) => x.state.battle.raid !== null, 3);
 await wait(400);
 expect(/^습격: . 쪽에서$/.test(await text('[data-chip="raid"]')), `the alarm shows a direction and no number (${await text('[data-chip="raid"]')})`);
@@ -1161,7 +1163,7 @@ await until('contact', (x) => (x.state.battle.records[0]?.contactTick ?? -1) >= 
 await speed(1);
 await wait(1500);
 await shot('07-raid');
-expect(/남은 적 \d+ \/ 40$/.test(await text('[data-chip="raid"]')), `from the first strike it counts (${await text('[data-chip="raid"]')})`);
+expect(new RegExp(`남은 적 \\d+ / ${RAID}$`).test(await text('[data-chip="raid"]')), `from the first strike it counts (${await text('[data-chip="raid"]')})`);
 await press('[data-chip="raid"]');
 expect(/첫 공격 뒤 \d+:\d\d/.test(await text('#info')), 'its panel says how long the fight has lasted');
 await wordsWhole('the panel of a raid');
@@ -1189,7 +1191,7 @@ for (const end = Date.now() + 25000 * PATIENCE; Date.now() < end && !off; await 
   }
   await press('#pause');
 }
-expect(off, 'a raid of 40 leaves a turret without power');
+expect(off, 'a large raid leaves a turret without power');
 const w = await playOn('the raid is over', (x) => !x.state.battle.raid, 90);
 expect(!w.over && w.state.battle.records[0].clearTick >= 0, 'the raid is beaten');
 await wait(200);
@@ -1200,7 +1202,7 @@ await wordsWhole('after a raid');
 await shot('41-after-a-raid');
 await page.keyboard.press('j');
 await wait(200);
-expect((await paused()) && (await text('#table')).includes(`습격 40마리: 처치 ${killed}`), 'the log has one line for it');
+expect((await paused()) && (await text('#table')).includes(`습격 ${RAID}마리: 처치 ${killed}`), 'the log has one line for it');
 await shot('42-log');
 await wordsWhole('the log');
 await page.keyboard.press('Escape');
@@ -1530,6 +1532,8 @@ await page.evaluate(() => {
   Storage.prototype.setItem = globalThis.keepItem;
 });
 await open('#startLast');
+// The two runs have the same seed: only what was ordered in the first one tells its save from one of the second.
+await debug({ type: 'debug.goods', item: 'stone', amount: 1 });
 await press('#options');
 await press('#saveNow');
 const lastKept = await kept();
