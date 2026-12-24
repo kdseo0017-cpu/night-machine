@@ -242,6 +242,7 @@ const COURSES = [
 export function battleBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
   const plan = PLANS[name];
   const { battle } = config;
+  const buys = [...(plan?.buys ?? [])];
   let bought = 0;
   let since = 0;
   let phase = '';
@@ -382,13 +383,20 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
       if (command || Object.keys(cost).every((item) => spare(b, item) >= (cost[item] ?? 0))) owned.add(def);
       return command ? [command] : [];
     }
-    while (plan.buys[bought] === 'refinery' || plan.buys[bought] === 'mortar') bought++;
-    const buy = plan.buys[plan.more ? Math.min(bought, plan.buys.length - 1) : bought];
+    while (buys[bought] === 'refinery' || buys[bought] === 'mortar') bought++;
+    // Too late for a module before the dark: what comes after it on the list goes first.
+    const late = sky.toDark <= 3 * 24 * hourTicks(config);
+    if (late && buys[bought] === 'module' && added === 0 && !b.jobs.some((j) => j.layer === 'deck')) {
+      const other = buys.findIndex((x, i) => i > bought && !['module', 'refinery', 'mortar'].includes(x));
+      if (other < 0) return [];
+      buys.splice(bought, 0, ...buys.splice(other, 1));
+    }
+    const buy = buys[plan.more ? Math.min(bought, buys.length - 1) : bought];
     if (buy === 'module') {
       // While it is being built the list goes on.
       if (added > 0 || b.jobs.some((j) => j.layer === 'deck')) bought++;
       // From the bare start not before the first raid: beds and turrets would wait for it.
-      else if (drive === 'anchored' && (opening.length === 0 || b.records.length > 0) && spare(b, 'steel') >= (battle.day.module.cost.steel ?? 0) && sky.toDark > 3 * 24 * hourTicks(config)) {
+      else if (drive === 'anchored' && (opening.length === 0 || b.records.length > 0) && spare(b, 'steel') >= (battle.day.module.cost.steel ?? 0) && !late) {
         // Red under the pointer (a rock) means the next place.
         const [dx, dy] = SIDES[Math.floor(tried / SHIFTS.length) % SIDES.length] as readonly [number, number];
         const shift = SHIFTS[tried % SHIFTS.length] as number;

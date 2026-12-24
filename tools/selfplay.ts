@@ -282,7 +282,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       } else if (e.type === 'module.closed' && joined > 0 && closed === 0 && boughtShut()) closed = skyAt(config, calendarTick(b, world.clock)).day;
     }
     for (const fault of [...checkFaults(events), ...watch.check(world)]) faults.add(fault);
-    if (!events.some((e) => e.type === 'era.warning')) continue;
+    // The first one only: the second comes ten days later, with a base of another size.
+    if (warning || !events.some((e) => e.type === 'era.warning')) continue;
     warning = {
       shale: total(b, 'shale'),
       steel: total(b, 'steel'),
