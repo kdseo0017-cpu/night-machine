@@ -69,7 +69,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 
 - **B3-R1 One place at each machine.** The design gives the workbench two slots. It has one, like the smelter; a second bench does the same, and no window for slots is needed.
 - **B3-R2 No orders at the workbench.** Only the stock target of the product, as at the smelter and the stove (addendum 10). Turrets and mortars are still built directly from their material and are not made as pieces for the store.
-- **B3-R3 Starting targets.** 6 components (one mortar), 100 refined fuel. The number goes up to 999.
+- **B3-R3 Starting targets.** 6 components (one mortar), 100 refined fuel. The number goes up to 999, for components by 1 and 5, for steel and refined fuel by 10 and 50; the steps stand with the product in the config.
 - **B3-R4 Steel of the plans.** The workbench takes only steel that no plan still lacks, and says "plans need the steel first" when nothing else is left. What lies in its tray goes to the plans too; a piece that is begun waits there, and its work is not lost. The one exception: when a plan waits for components, the steel for just these is the workbench's.
 - **B3-R5 Which fuel first.** Otters carry shale first and refined fuel when there is no whole load of shale left; one trip brings one kind. In the store shale burns first. So the better fuel is what remains for the end.
 - **B3-R6 What the refinery takes.** Shale from tanks and floor, never from the generator, and it does not ask whether the dark era needs it: two shale become worth three, so refining never costs hours. What waits in its trays counts in the fuel line and can be fetched from there, also while an otter works at it. Shale is brought to it in loads of 25 or more, like all fuel, and on the day before the dark none is brought to a refinery that would be out of reach on the road.
@@ -77,29 +77,43 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R8 Hours of the bench.** Research is work of the day like the smelter's: it stops at the end of the shift, and an otter gets up after two hours to choose again.
 - **B3-R9 The research room** (a quarter faster) is not built.
 - **B3-R10 Which machine first.** Between machines that make different goods an otter takes the one whose stock is furthest below its target, then the nearest. What a plan waits for comes before both. "No limit" counts as the target the product had at first. Without this a smelter with ore beside it keeps everybody from the workbench for good.
-- **B3-R15 A piece begun counts as made**, also in a machine that is switched off, as at the smelter before. With a target of 1 and such a piece in a bench that is off, a second bench makes none, even for a plan.
+- **B3-R15 A piece begun counts as made** for the stock target, also in a machine that is switched off, as at the smelter before. For a plan it does not: another bench makes the piece. When the first is switched on again it finishes its own, so there can be one more than the target.
+- **B3-R16 Plans before targets.** What a plan waits for is made whatever the target is, 0 included; the machine then rests again. This holds for every product. It looks one step back only: with the target of steel at 0 and none aboard, the smelter makes the steel a plan itself lacks, but not the steel for the plan's components, and the workbench says that steel is missing.
+- **B3-R17 "All who may do this are at other work"** is said of the research bench when at least one otter who may research is on duty and every one of those on duty has something else to do. While one of them eats or strolls, and at night, it says that no otter is at it.
 - **B3-R11 Who researches at the start.** The otter whose first mark is crafting also has a normal mark in research; the two others only help out there.
 - **B3-R12 Refined fuel on the screen.** It appears in the bar when the refinery is researched, not before. On narrow windows the bar stands closer together, because it has two more kinds of goods.
 - **B3-R13 The last day before the dark** (the second start) has its mortar, so the mortar counts as researched there.
 - **B3-R14 A freezer rack taken down gives no component back**, because half of one is rounded down (design, 15.6).
 
-### Seen in the bot runs (60 games each, seeds 1 to 60, to day 25; the version before is 8e6a5c4)
+### In the design, not in stage 1
+
+- **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.
+- The research room, a quarter faster (8-14).
+- The two slots of the workbench, and orders for single pieces.
+- Polymer; the recipes are a list in the config, so it is one line when something uses it.
+- The five projects without a result yet are in the data and not offered.
+
+### Seen in the bot runs (60 games each, seeds 1 to 60, to the end of the first dark era)
+
+The version before is 8e6a5c4. All four bots, the one of the version before too, buy on when it is too late for a module before the dark; in the first runs they bought nothing at all from then on.
 
 | | before | never researches | refinery first | mortar first |
 |---|---|---|---|---|
 | lives through the first raid | not counted | 59 | 59 | 59 |
+| there at the dark-era warning (day 8 to 9) | 41 | 41 | 34 | 29 |
 | through the first dark era | 40 | 38 | 33 | 28 |
-| through the second | not counted | 34 | 27 | 25 |
-| alive on day 25 | 36 | 29 | 26 | 24 |
-| hours of fuel at the first departure | 66 | 58 | 101 | 99 |
-| at the second | not counted | 68 | 69 | 70 |
-| turrets at the warning | 11.2 | 10.6 | 8.7 | 9.6 |
+| turrets at the first warning | 6.9 | 7.1 | 4.3 | 4.4 |
+| steel aboard at the first warning | 37 | 33 | 36 | 38 |
+| next module before the dark | 80 %, day 5 | 72 %, day 5 | none | none |
+| hours of fuel at the first departure | 62 | 58 | 101 | 99 |
 | refinery / mortar researched on day | – | – | 4.7 / 6.5 | 6.5 / 4.7 |
-| components made by day 5 / 10 / 20 | – | 7 / 7 / 7 | 7 / 14 / 16 | 7 / 14 / 16 |
-| steel aboard on day 5 / 10 / 20, mean of the day | 62 / 18 / 254 | 76 / 21 / 280 | 30 / 125 / 143 | 48 / 131 / 172 |
-| nothing to do, light / dark | 20 % / 59 % | 20 % / 74 % | 16 % / 72 % | 15 % / 69 % |
+| components made by day 5 / 10 | – | 7 / 7 | 7 / 14 | 7 / 14 |
+| nothing to do, light / dark | 15 % / 51 % | 16 % / 71 % | 13 % / 69 % | 13 % / 66 % |
 
-- **Research can be done long before the first dark era, but does not pay in survival by then.** Both projects are done by day 6.5. The refinery gives about 40 hours of fuel more at the first departure, twice what the way takes; but bases are lost to raids, not to missing fuel, and bench, refinery and mortar cost steel that would have been turrets and the next module (day 13 instead of day 6). With 60 games each the differences in survival (33 and 28 against 38) are within chance; that it helps is not to be seen.
+- **How turrets are counted:** those that stand and are no wrecks at the moment of the first warning, the ones of the start included, as a mean over the games that get that far. The first version of this table said 11.2 against 8.7: there the warning before the second dark era had taken the place of the first in every game that got so far, with a base ten days older.
+- **Survival is to be read as chance.** 40, 38, 33 and 28 of 60 look like a row, but the independent review did not find it again in 24 other seeds (14, 14 and 14). The runs here use the same 60 seeds as the first ones, so they are no second proof. Nothing shows that research helps a base to survive before the first dark era, and nothing shows that it harms.
+- **Where the steel goes is clear.** Research bench, refinery and mortar take the place of two to three turrets and of the next module. The pause of the bot was a part of that: without it the bots spend the 80 or so steel that lay about in the dark. The module is still not bought before the dark, because by the time the steel is there fewer than three days are left, and that limit is the bot's own; a player may well buy it on day 7. In the first runs it then came on day 13.
+- **The refinery gives about 40 hours of fuel more** at the first departure, twice what the way takes. Of the bases of all four bots four were swallowed for want of fuel, all of them without a refinery; all others that were lost fell in raids.
 - **The dark era still has little work inside.** Research is over by then, the ore is melted down in half a day, and both targets are reached. Before this stage an otter spent up to a third of its working time in the dark running with two pieces of shale to a generator that was as good as full; that has stopped, so the share with nothing to do is higher than before without any work being lost. Longer projects (generator tier 2 takes 48 hours) would fill this time.
 
 **To ask:**

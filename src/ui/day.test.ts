@@ -1,6 +1,7 @@
 /** What can be checked of the otters' day without a browser: panels, alarms, crop and module tools, save slots. */
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
+import { offered } from '../sim/battle/research';
 import type { GameEvent } from '../sim/types';
 import { escape } from './bits';
 import { Controls, crossed } from './controls';
@@ -73,15 +74,17 @@ describe('panels of the day', () => {
     for (const what of ['otter.activity', 'otter.diet', 'otter.shift']) expect(html.includes(escape(`${what}","otter":${o.id}`))).toBe(true);
   });
 
-  it('a target panel shows the target and where work starts again', () => {
+  it('a target panel shows the target and changes it by the steps of the product, without a word about the rule', () => {
     const session = game();
-    const html = targetHtml(session.board(), 'steel');
-    const { amount } = B.day.targets.steel!;
-    expect(html).toContain(String(amount));
-    expect(html).toContain(String(Math.ceil(amount * B.day.restartShare)));
-    session.send({ type: 'target.set', item: 'steel', amount, noLimit: true });
-    session.frame(1 / 30);
-    expect(targetHtml(session.board(), 'steel')).not.toContain(String(Math.ceil(amount * B.day.restartShare)));
+    for (const [item, { amount, most, steps }] of Object.entries(B.day.targets)) {
+      const html = targetHtml(session.board(), item);
+      expect(html).toContain(`<b>${amount}</b>`);
+      expect(html).not.toContain('<p>');
+      const ways = steps.flatMap((by) => [-by, by]).filter((by) => amount + by >= 0 && amount + by <= most);
+      for (const by of ways) expect(html).toContain(escape(`"amount":${amount + by}`));
+    }
+    // Few and dear: they are counted one by one.
+    expect(B.day.targets.component!.steps).toEqual([1, 5]);
   });
 });
 
@@ -114,6 +117,35 @@ describe('alarms', () => {
     expect(notes.chips(session, board).map((c) => c.id)).toEqual([`overwork.${p!.id}`, 'spoiled']);
     session.world.clock.colonyTick += 24 * session.hourTicks + 1;
     expect(notes.chips(session, board)).toEqual([]);
+  });
+
+  it('the word that research is done stays until something is chosen or nothing is left', () => {
+    const session = game();
+    const board = session.board();
+    const { b } = board;
+    const notes = new Notes();
+    const chips = () => notes.chips(session, board).map((c) => [c.id, c.text, c.closable]);
+    const done = (project: string): void => {
+      b.research.done.push(project);
+      notes.hear({ type: 'research.done', tick: 0, project, next: '' } as unknown as GameEvent, board, session.world.clock.colonyTick);
+    };
+    const [first, ...rest] = offered(board) as [string, ...string[]];
+    b.research.done = [];
+    b.objects.push({ ...b.objects[0]!, id: 999, def: 'researchBench', tile: b.objects[0]!.tile });
+    b.research.line = [];
+    expect(chips()).toEqual([]);
+    done(first);
+    const next = ['next', t('chip.next', { project: t(`project.${first}`) }), false];
+    expect(chips()).toEqual([next]);
+    // Not gone after a day, nor with a new page.
+    session.world.clock.colonyTick += 48 * session.hourTicks;
+    expect(new Notes().chips(session, board).map((c) => c.id)).toEqual(['next']);
+    b.research.line = [rest[0]!];
+    expect(chips()).toEqual([]);
+    b.research.line = [];
+    for (const id of rest) done(id);
+    expect(chips().some(([id]) => id === 'next')).toBe(false);
+    expect(chips().map(([id]) => id)).toContain(`found.${rest.at(-1)}`);
   });
 
   it('the word that a module is walled in takes the place of the one that it was joined', () => {

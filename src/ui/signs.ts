@@ -8,7 +8,7 @@ import type { Job } from '../sim/battle/types';
 import type { Controls, Preview } from './controls';
 
 /** Reasons to stand still that something can be done about. */
-const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter']);
+const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter', 'busy']);
 
 /** What a press with the tool for digging would mark, or the area that is being drawn. */
 export interface Marking {

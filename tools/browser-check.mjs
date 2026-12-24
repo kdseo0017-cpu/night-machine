@@ -1020,6 +1020,12 @@ await clickTile(bench.x, bench.y);
 await panelWhole('the workbench');
 await wordsWhole('the workbench');
 await shot('g1-workbench');
+// Components are counted one by one: six, eleven, twelve, and back.
+for (const [nth, amount] of [[3, 11], [2, 12], [0, 7], [1, 6]]) {
+  await press(`#info [data-send*="target.set"] >> nth=${nth}`);
+  expect((await battle()).targets.component.amount === amount, `the target of components can be ${amount}`);
+}
+expect((await page.locator('#info .target p').count()) === 0, 'no line explains the target');
 await put('researchBench', 3, 6);
 await playOn('the research bench stands', has('researchBench'), 400);
 await speed(1);
@@ -1039,11 +1045,23 @@ await speed(1);
 if (!(await page.isVisible('.projects'))) await clickTile(desk.x, desk.y);
 await panelWhole('research under way');
 await shot('g3-researching');
+// Out of the line again, so that nothing is chosen when the first is done.
+await press('.project:nth-child(2) button:nth-child(2)');
 const w1 = await playOn('the refinery is researched', (w) => w.state.battle.research.done.includes('refinery'), 400);
-expect(w1.state.battle.research.line.join() === 'mortar', 'the next project starts by itself');
+await speed(1);
+expect(w1.state.battle.research.line.length === 0, 'nothing is chosen');
+await clickTile(6, 6, 'right');
 await wait(300);
+const choose = page.getByText('다음 연구를 고르세요');
+expect((await choose.count()) === 1, 'the notice asks for the next project, once');
 await shot('g4-found');
 await wordsWhole('a project done');
+await choose.click();
+await wait(300);
+expect(await page.isVisible('.projects'), 'the notice leads to the bench');
+await press('.project:nth-child(2) button:nth-child(1)');
+await wait(300);
+expect((await battle()).research.line.join() === 'mortar' && (await choose.count()) === 0, 'the notice goes when a project is chosen');
 await debug({ type: 'debug.goods', item: 'steel', amount: 80 });
 await debug({ type: 'debug.goods', item: 'shale', amount: 90 });
 await put('refinery', 7, 5);

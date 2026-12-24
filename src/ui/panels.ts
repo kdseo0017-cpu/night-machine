@@ -4,7 +4,7 @@ import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, hourTicks } from '../sim/battle/calendar';
 import { careLacks, helperOf, mendTicks } from '../sim/battle/care';
 import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
-import { cropGoal, foodDays, isDish, plainOnly, restartAt, stockOf } from '../sim/battle/food';
+import { cropGoal, foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
 import { amountOf, kindsIn, total } from '../sim/battle/goods';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
 import type { DeckObject, Otter } from '../sim/battle/types';
@@ -201,24 +201,18 @@ export function tableHtml(board: Board): string {
 /** How much of a product the base keeps in stock. The same block for every machine that makes it and for its number at the top. */
 export function targetHtml(board: Board, item: string): string {
   const target = board.b.targets[item];
-  const most = board.cfg.day.targets[item]?.most ?? 0;
-  if (!target) return '';
+  const def = board.cfg.day.targets[item];
+  if (!target || !def) return '';
+  const { most, steps: [small, large] } = def;
   const { amount, noLimit } = target;
-  const steps = most > 100 ? [-50, -10, 10, 50] : [-5, -1, 1, 5];
   const to = (by: number): number => Math.max(0, Math.min(most, amount + by));
-  const [less, more] = [steps.slice(0, 2), steps.slice(2)].map((half) => half.map((by) => sender({ type: 'target.set', item, amount: to(by), noLimit: false }, by > 0 ? `+${by}` : `−${-by}`, false, { off: noLimit || to(by) === amount })).join(''));
+  const [less, more] = [[-large, -small], [small, large]].map((half) => half.map((by) => sender({ type: 'target.set', item, amount: to(by), noLimit: false }, by > 0 ? `+${by}` : `−${-by}`, false, { off: noLimit || to(by) === amount })).join(''));
   const stock = stockOf(board, item);
-  const again = restartAt(board, amount);
-  // One line, the one that matters now.
-  const line =
-    isDish(board, item) && item !== board.cfg.day.food.plain && plainOnly(board)
-      ? t('target.plainOnly', { n: board.cfg.day.food.shortDays })
-      : noLimit
-        ? t('target.noLimitAbout')
-        : t(again >= amount ? 'target.keeps' : target.resting ? 'target.resting' : 'target.about', { n: amount, again });
+  // A word only when something keeps it from being made that the numbers do not show.
+  const line = isDish(board, item) && item !== board.cfg.day.food.plain && plainOnly(board) ? `<p>${escape(t('target.plainOnly'))}</p>` : '';
   return `<div class="target" data-target="${item}"><div class="keep"><span>${swatch(item)}${escape(t('target.title', { item: t(`item.${item}`) }))}</span><span class="dim">${escape(t('target.stock', { n: stock }))}</span></div>
     <div class="steps">${less}<b>${noLimit ? '∞' : amount}</b>${more}${sender({ type: 'target.set', item, amount, noLimit: !noLimit }, escape(t('target.noLimit')), noLimit)}</div>
-    <p>${escape(line)}</p></div>`;
+    ${line}</div>`;
 }
 
 /** The panel behind a number at the top of the screen. */

@@ -109,6 +109,44 @@ describe('the workbench', () => {
     expect(have(t, PART)).toBe(component);
   });
 
+  it('makes what a plan waits for whatever the target is, and nothing beyond it', () => {
+    const { component } = B.structures.mortar!.cost as { component: number };
+    for (const amount of [0, component - 2]) {
+      const t = house(['crafting', 'construction']);
+      const id = putObject(t, 'workbench', 6, 1);
+      t.step({ type: 'target.set', item: PART, amount, noLimit: false });
+      const { steel } = B.structures.mortar!.cost as { steel: number };
+      give(t, { tile: t.at(6, 6) }, 'steel', steel + 3 * (component + amount) + 30);
+      t.run(HOUR + amount * EACH);
+      expect(have(t, PART)).toBe(amount);
+      expect(deviceStatus(board(t), byId(t, id))).toBe('enough');
+      t.step({ type: 'build.place', def: 'mortar', tile: t.at(4, 0), turned: false });
+      t.until(() => t.b.jobs.length === 0, (component + 3) * HOUR);
+      t.until(() => have(t, PART) === amount, 24 * HOUR);
+      t.run(2 * HOUR);
+      expect(have(t, PART)).toBe(amount);
+      expect(deviceStatus(board(t), byId(t, id))).toBe('enough');
+    }
+  });
+
+  it('is not held up by a piece begun in another bench that is switched off, when a plan waits', () => {
+    const t = house(['crafting', 'construction']);
+    const { steel, component } = B.objects.freezerRack!.cost as { steel: number; component: number };
+    expect(component).toBe(1);
+    const off = putObject(t, 'workbench', 6, 1);
+    t.step({ type: 'target.set', item: PART, amount: 1, noLimit: false });
+    give(t, { tile: t.at(6, 6) }, 'steel', 3);
+    t.until(() => byId(t, off).progress > 0, HOUR);
+    t.step({ type: 'device.power', object: off, on: false });
+    const other = putObject(t, 'workbench', 5, 6);
+    give(t, { tile: t.at(6, 6) }, 'steel', steel + 30);
+    t.run(HOUR);
+    expect([byId(t, off).progress > 0, byId(t, other).progress, have(t, PART)]).toEqual([true, 0, 0]);
+    t.step({ type: 'build.place', def: 'freezerRack', tile: t.at(1, 6), turned: false });
+    t.until(() => t.b.objects.some((o) => o.def === 'freezerRack'), 3 * HOUR);
+    expect(byId(t, off).progress).toBeGreaterThan(0);
+  });
+
   it('hands over what lies in its tray when a plan comes to need it, a piece that is begun included', () => {
     const t = house([]);
     const id = putObject(t, 'workbench', 6, 1);

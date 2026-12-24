@@ -79,6 +79,8 @@ export interface TargetDef {
   /** What a run starts with. */
   amount: number;
   most: number;
+  /** The small and the large step by which the player changes it. */
+  steps: [number, number];
 }
 
 /** Something to do with nothing to do. */
@@ -343,11 +345,11 @@ export const dayNumbers: DayConfig = {
   leastShare: 0.25,
   targets: {
     // Starting values [Claude, for testing].
-    steel: { amount: 150, most: 999 },
-    component: { amount: 6, most: 999 }, // as many as a mortar takes: 18 steel
-    chemfuel: { amount: 100, most: 999 }, // two thirds of a dark era
-    fineMeal: { amount: 0, most: 99 }, // off [director 2026-12-24]
-    simpleMeal: { amount: 6, most: 99 }, // [director 2026-12-24]
+    steel: { amount: 150, most: 999, steps: [10, 50] },
+    component: { amount: 6, most: 999, steps: [1, 5] }, // as many as a mortar takes: 18 steel
+    chemfuel: { amount: 100, most: 999, steps: [10, 50] }, // two thirds of a dark era
+    fineMeal: { amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
+    simpleMeal: { amount: 6, most: 99, steps: [1, 5] }, // [director 2026-12-24]
   },
   restartShare: 0.8, // [director, for testing]
   table: {

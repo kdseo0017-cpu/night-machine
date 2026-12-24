@@ -8,7 +8,7 @@ import { assignCare } from './care';
 import { hourTicks, type Sky } from './calendar';
 import { objectDef } from './derive';
 import { homePower } from './devices';
-import { amountOf, available, awaited, change, keepsFor, kindsIn, objectAt, putDown, room, spread, takeFrom, total } from './goods';
+import { amountOf, available, awaited, change, keepsFor, kindsIn, objectAt, objectBusy, putDown, room, spread, takeFrom, total } from './goods';
 import { nowTick, remember } from './needs';
 import type { DeckObject, Goods, Otter } from './types';
 import { FAR, approach, claimed, reachOf, offLimits, onTheRoad, placeTiles } from './ways';
@@ -252,10 +252,19 @@ export function plainOnly(g: Board): boolean {
   return foodDays(g) < g.cfg.day.food.shortDays;
 }
 
+/**
+ * Pieces of a product that plans wait for and that no machine is about to finish. They are made whatever the target is. A
+ * piece begun in a machine that is switched off, or about to be taken down, is not counted on.
+ */
+function owed(g: Board, item: string): number {
+  const lack = awaited(g, item);
+  return lack === 0 ? 0 : Math.max(0, lack - g.b.objects.filter((o) => o.makes === item && o.on && underWay(g, o) && !objectBusy(g, o)).length);
+}
+
 /** Should another piece of a product be started? */
 export function wanted(g: Board, item: string): boolean {
   const target = g.b.targets[item];
-  if (!target) return true;
+  if (!target || owed(g, item) > 0) return true;
   const all = dishes(g);
   if (all.includes(item) && plainOnly(g)) {
     if (item !== g.cfg.day.food.plain) return false;
@@ -271,7 +280,7 @@ export function moreWanted(g: Board, item: string): number {
   if (!wanted(g, item)) return 0;
   if (!target || target.noLimit) return Infinity;
   const all = dishes(g);
-  if (!all.includes(item) || !plainOnly(g)) return target.amount - stockOf(g, item);
+  if (!all.includes(item) || !plainOnly(g)) return Math.max(owed(g, item), target.amount - stockOf(g, item));
   return all.some((x) => g.b.targets[x]?.noLimit) ? Infinity : all.reduce((sum, x) => sum + (g.b.targets[x]?.amount ?? 0) - stockOf(g, x), 0);
 }
 
