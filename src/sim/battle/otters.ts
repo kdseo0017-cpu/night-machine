@@ -303,7 +303,7 @@ function workDevice(g: Battle, o: Otter): void {
   if (!device || !def) return letGo(g, o);
   const status = readiness(g, device);
   // Work without an end stops with the working day; a dish is finished.
-  if (!def.recipes && !o.errand && !mayWork(g, o)) return letGo(g, o);
+  if (!def.dishes && !o.errand && !mayWork(g, o)) return letGo(g, o);
   if (status === 'noInput' && nextPiece(g, device).why === null) {
     if (!fetchFor(g, o, device)) letGo(g, o);
     return;

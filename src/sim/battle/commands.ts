@@ -19,6 +19,7 @@ import { fuelAtHand, full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
+import { chooseProject, lineUp } from './research';
 import type { Otter } from './types';
 import { inBounds } from '../map/tiles';
 
@@ -46,6 +47,8 @@ type BattleCommand = Extract<
   | 'order.undo'
   | 'target.set'
   | 'device.power'
+  | 'research.choose'
+  | 'research.line'
   | 'otter.mark'
   | 'otter.shift'
   | 'otter.diet'
@@ -350,6 +353,8 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'target.set': (ctx, cmd) =>
     typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 0 || typeof cmd.noLimit !== 'boolean' ? BAD : inBattle(ctx, (g) => setTarget(g, cmd.item, cmd.amount, cmd.noLimit)),
   'device.power': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchDevice(g, cmd.object, cmd.on))),
+  'research.choose': (ctx, cmd) => (typeof cmd.project !== 'string' ? BAD : inBattle(ctx, (g) => chooseProject(g, cmd.project))),
+  'research.line': (ctx, cmd) => (typeof cmd.project !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => lineUp(g, cmd.project, cmd.on))),
   'otter.mark': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => markOtter(g, cmd.otter, cmd.column, cmd.mark))),
   'otter.shift': (ctx, cmd) =>
     !isInt(cmd.otter) || !SHIFTS.includes(cmd.shift) ? BAD : inBattle(ctx, (g) => setFor(g, cmd.otter, (o) => (o.shift = cmd.shift))),

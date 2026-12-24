@@ -16,7 +16,7 @@ import { at, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, onVigil, skyAt, takesWork } from './calendar';
 import { assignCare, callIn, endCare, findBed, fuelTrip, isCalled } from './care';
 import { eachDeckTile, objectDef } from './derive';
-import { fuelAtHand, fuelUrgent } from './devices';
+import { fuelAtHand, fuelUrgent, heldFuel } from './devices';
 import { chooseFood, mealDue } from './food';
 import { amountOf, haulStands, leaveMeal } from './goods';
 import { isAftermath, leaveWork, onHull } from './jobs';
@@ -49,7 +49,8 @@ export function hasWork(o: Otter): boolean {
 function isProtected(g: Board, o: Otter): boolean {
   if (o.carry) return true;
   const device = g.d.objects.get(o.device);
-  const recipes = device && objectDef(g.cfg, device).device?.recipes;
+  const def = device && objectDef(g.cfg, device).device;
+  const recipes = def?.dishes ? def.recipes : null;
   if (!device || !recipes) return false;
   return device.progress > 0 || Object.values(recipes).some((r) => amountOf(device.holds, r.item) > 0);
 }
@@ -406,7 +407,7 @@ export function assignFuel(g: Battle): void {
     const group = awake.filter((o) => spent(o) === tired);
     if (send(group.filter((o) => !never(o) && !tied(o))) || send(group.filter((o) => !never(o) && tied(o))) || send(group.filter(never))) return;
   }
-  const store = amountOf(b.objects.find((x) => objectDef(cfg, x).fuelStore)?.holds, cfg.fuel.item);
+  const store = heldFuel(g);
   // The dark is about to take the machine: even one that carries a patient lays it down.
   if (b.era.grace >= 0 && store === 0) {
     const helper = able.find((o) => o.care && !o.asleep && findFuelTrip(g, o));

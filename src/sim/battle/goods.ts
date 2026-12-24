@@ -132,15 +132,29 @@ function promised(g: Board, place: Place, item: string, way: 'out' | 'in', excep
   return sum;
 }
 
-/** A stove that is switched off: what lies in it may be taken out again, but for what a begun dish needs. */
+/** The kinds that burn, in the order of the config. */
+export function fuelKinds(cfg: BattleConfig): string[] {
+  return Object.keys(cfg.items).filter((item) => (cfg.items[item]?.fuel ?? 0) > 0);
+}
+
+/** How far goods drive the machine, counted in pieces of shale. */
+export function fuelWorth(cfg: BattleConfig, goods: Goods | undefined): number {
+  return kindsIn(cfg, goods).reduce((sum, item) => sum + amountOf(goods, item) * (cfg.items[item]?.fuel ?? 0), 0);
+}
+
+/** A stove or a bench that is switched off: what lies in it may be taken out again, but for what a begun dish needs. */
 export function givesBack(g: Board, o: DeckObject): boolean {
   return !o.on && objectDef(g.cfg, o).device?.recipes != null;
 }
 
-/** Pieces of an item that stay in a device: all that it takes in, or what is in the dish that was begun. */
+/**
+ * Pieces of an item that stay in a device: all that it takes in, or what is in the dish that was begun. At a workbench or
+ * a refinery nobody works at, steel for plans and shale for the generator can be had out of the tray.
+ */
 function kept(g: Board, o: DeckObject, item: string): number {
   const device = objectDef(g.cfg, o).device;
   if (device?.takes?.item !== item) return 0;
+  if (device.recipes && !device.dishes) return g.b.otters.some((x) => x.device === o.id) ? Infinity : 0;
   if (!givesBack(g, o)) return Infinity;
   const recipe = o.progress > 0 ? device.recipes?.[o.makes] : undefined;
   return recipe?.item === item ? recipe.per : 0;
@@ -200,7 +214,12 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.volume ?? 0) : 0), 0);
     return Math.max(0, Math.floor((def.tankVolume - volumeOf(g.cfg, o.holds) - onTheWay) / volume));
   }
-  const most = def.fuelStore && item === g.cfg.fuel.item ? g.cfg.fuel.capacity : def.device?.takes?.item === item && !objectBusy(g, o) ? def.device.takes.room : 0;
+  if (def.fuelStore) {
+    const worth = g.cfg.items[item]?.fuel ?? 0;
+    const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.fuel ?? 0) : 0), 0);
+    return worth > 0 ? Math.max(0, Math.floor((g.cfg.fuel.capacity - fuelWorth(g.cfg, o.holds) - onTheWay) / worth)) : 0;
+  }
+  const most = def.device?.takes?.item === item && !objectBusy(g, o) ? def.device.takes.room : 0;
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 

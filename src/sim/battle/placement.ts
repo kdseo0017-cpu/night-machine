@@ -7,6 +7,7 @@ import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { allEyes } from './guns';
 import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, landAt, objectDef, outerNeighbours, seen } from './derive';
+import { isOpen } from './research';
 import type { DeckObject, Goods, Job, Otter } from './types';
 import { covers, walkBox } from './ways';
 
@@ -349,6 +350,8 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
   const object = own(g.cfg.objects, def);
   if (!object && !(building && own(g.cfg.structures, def))) return 'unknownDef';
   if (object && !object.buildable) return 'notBuildable';
+  // Before its place is looked at (docs/design/work-goods-building.md, 8.3). Research is asked for only here: what stands goes on.
+  if (!isOpen(g, def) && !raisesWreck(g, def, tile)) return 'needsResearch';
   if (raisesWreck(g, def, tile)) return g.b.jobs.some((j) => j.kind === 'repair' && j.tile === tile && j.layer === (building?.layer ?? 'object')) ? 'repairOrdered' : null;
   let problem: string | null;
   if (building?.layer === 'mount') problem = mountProblem(g, tile);

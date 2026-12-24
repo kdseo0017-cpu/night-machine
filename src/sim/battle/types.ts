@@ -407,9 +407,21 @@ export interface BattleState {
   used: Goods;
   /** Pieces dug by the rig and by hand, for the result screen. */
   dug: Goods;
+  /** What has been found out: hours of work by project, in thousandths of a tick at speed 1. */
+  research: {
+    /** Projects in line. The first is worked at; empty = nobody has anything to look into. */
+    line: string[];
+    /** Work done on those begun and not finished, in line or put aside. */
+    progress: Record<string, number>;
+    /** Finished, in the order in which that happened. */
+    done: string[];
+  };
+  /** The machine burns one piece of shale after the other, or what else is worth some of them. */
   fuel: {
-    /** Ticks run on the piece that burns now. */
+    /** Ticks run on the piece of shale, or the part of a better one worth as much, that burns now. */
     burnt: number;
+    /** Such parts of the piece on the fire that are still to come. */
+    rest: number;
     /** Below the refill mark; stays on until the store is full. */
     filling: boolean;
     /** The player asked for a full store now. */

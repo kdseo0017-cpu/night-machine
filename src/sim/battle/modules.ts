@@ -91,8 +91,8 @@ export function joinModule(g: Battle, tile: TileIndex): void {
   edited(g);
   unmarkUnder(g);
   for (const { t, pile } of found) putDown(g, t, pile.goods, pile.fresh);
-  // What is left of the piece in the fire stays the same share of it.
-  b.fuel.burnt = Math.floor((b.fuel.burnt * fuelTicks(g)) / piece);
+  // What is left of the piece in the fire stays the same share of it, and one that was begun is not begun again.
+  if (b.fuel.burnt > 0) b.fuel.burnt = Math.max(1, Math.floor((b.fuel.burnt * fuelTicks(g)) / piece));
   g.ctx.emit({ type: 'module.joined', before, after: readFuel(g).store });
 }
 

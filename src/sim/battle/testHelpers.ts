@@ -4,7 +4,7 @@ import { battleConfig, type BattleConfig, type DeckObjectDef, type GameConfig, t
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
-import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
+import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
 import { readBattle } from './battle';
 import { footprint, objectDef } from './derive';
@@ -82,6 +82,8 @@ export const HOUSE: StartDef = {
   goods: { stone: 60, steel: 60, preservedMeal: 15 },
   piles: [],
   fuel: 100,
+  // Everything is found out, so that every thing can stand anywhere; ./research.test.ts looks at the rest.
+  research: Object.keys(battleConfig.battle.research),
   signal: 30,
   firstRaid: { from: 24, to: 48 },
 };
@@ -150,7 +152,7 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   if (!b) throw new Error('no battle state');
   const stuck = new StuckWatch(config);
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
-    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkStrikes(events, config), ...checkPower(events, world, config)];
+    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {

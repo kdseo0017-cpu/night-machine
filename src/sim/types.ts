@@ -86,7 +86,7 @@ export type GameCommand =
   | { type: 'crew.stance'; stance: 'post' | 'inside' }
   /**
    * Plan a building, a device, a rack or a firing step; otters carry what it costs to the site. Rejects:
-   * unknownDef, notBuildable, notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay.
+   * unknownDef, notBuildable, needsResearch, notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay.
    */
   | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean; /** One stroke of the mouse with the one before it. */ more?: boolean }
   /** Move a turret to another wall, free of charge. Rejects: noMount, wrecked, jobHere, and as build.place. */
@@ -114,6 +114,13 @@ export type GameCommand =
    * Rejects: unknownItem, unchanged.
    */
   | { type: 'target.set'; item: string; amount: number; noLimit: boolean }
+  /**
+   * Work at this project now: it goes to the head of the line, and what stood there comes after it.
+   * Rejects: unknownProject (also one that is not offered yet), researched, needsProject (another one has to be done first), unchanged.
+   */
+  | { type: 'research.choose'; project: string }
+  /** Put a project at the end of the line, or (off) take it out; its progress is kept. Rejects: as `research.choose`. */
+  | { type: 'research.line'; project: string; on: boolean }
   /** Switch a device on or off. Rejects: noObject (also for what draws no power). */
   | { type: 'device.power'; object: number; on: boolean }
   /** One otter's mark in one column of the work table. Rejects: noOtter, unknownColumn, unknownMark. */
@@ -226,6 +233,8 @@ export type GameEventBody =
   | { type: 'job.done'; kind: JobKind; tile: TileIndex }
   /** A device finished a piece. */
   | { type: 'device.made'; object: number; item: string }
+  /** A research project is finished; `next` = the one that is worked at now, '' = none. */
+  | { type: 'research.done'; project: string; next: string }
   /** An otter picked up (`put` false) or put down goods. `tile` = the rack or floor tile, -1 for a tray, a store or a plan. */
   | { type: 'goods.moved'; otter: number; item: string; amount: number; put: boolean; tile: TileIndex }
   | { type: 'travel.changed'; phase: Travel['phase'] }
