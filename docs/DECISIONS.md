@@ -111,7 +111,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — continuous terrain from the start.** It is computed from the seed and coordinates, and only changed tiles are saved. The MVP world is a long forward-only strip of limited width: flat ground with rock obstacles, and a color that shifts with distance. *(Refined 2026-12-22: rocks block movement and sight as two separate properties. See "2026-12-22 — sight rules and rocks; 9 × 9 modules, no overlap; first playable; look goal and graphics worker".)* *(2026-12-21: the MVP still runs forward only; after the MVP the travel direction follows the destination on the map. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)* *(Changed 2026-12-24: not forward only; the machine can drive anywhere, crushing ordinary rocks in its way. See "2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere".)*
 - **Decided — the drill mines endlessly while anchored (no depletion).** *(Refined 2026-12-20: otters work the drill and it draws power while it runs; in the MVP it mines one thing at a time, fuel ore or materials, as the player chooses. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22: what it mines is ore or shale, the new name for "fuel ore". See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)* *(Changed 2026-12-23: stone and ore are dug outside from veins that run out; a rig pumps shale. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-24: from build 3 on a shale field runs dry. See "2026-12-24 (addendum 21) — rigs and shale fields in build 3".)*
 - **Decided — a simple dark era in the MVP.**
-  - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)*
+  - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)* *(Changed 2026-12-24: rarer and longer, numbers open. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
   - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor. *(Refined later the same day: the warning lasts 2 game hours and the grace is 15 s. See the later 2026-12-19 entries.)* *(Changed 2026-12-22: one dark era now has 30 s of standing in all, at most 15 s at a stretch. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
   - No raids come during the dark era.
 
@@ -152,7 +152,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 ### Dark era lore
 - **Decided — the eclipse.**
   - The moon turns once every 24 hours, which gives day and night.
-  - Separately, a long total eclipse comes when the sun, the giant parent planet and the moon line up. The MVP uses a fixed 10-day cycle; it may become irregular later.
+  - Separately, a long total eclipse comes when the sun, the giant parent planet and the moon line up. The MVP uses a fixed 10-day cycle; it may become irregular later. *(Changed 2026-12-24: rarer and longer, numbers open. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
   - For several days there is absolute darkness, and the remnant of a superintelligence on the parent planet swallows everything that stands still.
   - Lights do not protect.
   - This fits the 12-18 tone rule: an anomaly with one consistent rule, not a light mechanic.
@@ -171,7 +171,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over). *(Refined 2026-12-22: if the machine still stands when the dark era begins, the game first pauses itself once. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)* *(Changed 2026-12-22: one dark era now has 30 s of standing in all, at most 15 s at a stretch. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
   - Reason: a misclick on "anchor" must not end the game at once.
   - A machine that stalls for lack of fuel or power also gets a tense last chance to restart while the dark closes in. *(Changed 2026-12-20: the MVP has no restart tool, so a machine out of fuel in the dark era is swallowed when the grace ends; the grace still covers a misclick on "anchor". See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
-- **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days". *(2026-12-22: in the MVP they bring no new events and are the time for housework. See "2026-12-22 (addendum 6) — what happens during the dark era".)*
+- **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days". *(2026-12-22: in the MVP they bring no new events and are the time for housework. See "2026-12-22 (addendum 6) — what happens during the dark era".)* *(Changed 2026-12-24: rarer and longer, numbers open. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
 
 ### Open
 - Warning length: 1 game hour (30 s at 1×) or 2 game hours (1 min). It is a config value. The run-and-hold gamble must last at least the warning length. *(Decided later the same day: 2 game hours. See the last entry.)*
@@ -1269,7 +1269,7 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
 Numbers marked *[for testing]* are starting values to tune by play. The director asked to keep the rules for regions and rescues open for now, so only what is marked "Decided" is settled.
 
 ### Generator tier 2
-- **Decided — the upgrade to tier 2 comes right after the first dark era, around days 11–13 (director).** It costs 12 components, 60 steel and 48 hours of research *[for testing]*. No date blocks it: a player who puts everything into research can have it earlier.
+- **Decided — the upgrade to tier 2 comes right after the first dark era, around days 11–13 (director).** It costs 12 components, 60 steel and 48 hours of research *[for testing]*. No date blocks it: a player who puts everything into research can have it earlier. *(Open again 2026-12-24. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
 - **Proposed (ops, not answered one by one):**
   - One otter works on the generator for about 6 hours, and power keeps flowing meanwhile. A raid only pauses the work, as it pauses all domestic work.
   - While running, power goes to the engine first, then to freezer racks and potatoes, then to everything else.
@@ -1304,7 +1304,7 @@ None of this touches the MVP, which stays one region with a run in one direction
 Values for the MVP; numbers marked *[for testing]* are starting values to tune by play. "Approved" means ops' or the outside assistant's proposal that the director accepted.
 
 ### How often
-- **Decided — an ordinary raid comes every two days on average (director),** 1 to 3 days apart *[for testing]*, the first on day 2. None starts in the dark era or during its warning. *(Refined 2026-12-22: nor in the first 12 game hours after the dark era. See "2026-12-22 (addendum 6) — what happens during the dark era".)*
+- **Decided — an ordinary raid comes every two days on average (director),** 1 to 3 days apart *[for testing]*, the first on day 2. None starts in the dark era or during its warning. *(Refined 2026-12-22: nor in the first 12 game hours after the dark era. See "2026-12-22 (addendum 6) — what happens during the dark era".)* *(Changed 2026-12-24: farther apart, number open. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
 
 ### The base signal
 - **Decided — raids follow a base signal made of three things: the generator's output, the number of modules and the number of active otters (director).**
@@ -1399,7 +1399,7 @@ The director asked for the old game's way of starting, which ops had first descr
 "Approved" means ops' proposal that the director accepted. How the screen looks is settled when the UI is designed; this entry says what it tells the player.
 
 ### One line that is always there
-- **Decided — one line always shows the time left until the dark era and how many hours the machine can run on its fuel (approved),** for example "Dark era in 3 days · fuel 31 / 48 hours". *(Refined 2026-12-22: the fuel in the generator and in the racks is shown apart. See "2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store".)*
+- **Decided — one line always shows the time left until the dark era and how many hours the machine can run on its fuel (approved),** for example "Dark era in 3 days · fuel 31 / 48 hours". *(Refined 2026-12-22: the fuel in the generator and in the racks is shown apart. See "2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store".)* *(Open again 2026-12-24, because the dark era is a far goal. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
   - Hours, not pieces of shale: shale and chemfuel count together, and the hours drop at once when a module is added, so the player sees that the machine got heavier.
 - **Decided — opening it shows what is missing (approved):** the fuel still needed and when it will be full at the present rate, how many days the food lasts, and how many wall tiles are broken.
 
@@ -1548,7 +1548,7 @@ The director played build 1 for one whole dark-era cycle and answered ops' quest
 
 ### The dark era
 - **Decided — one dark era has a standing credit of 30 s in all, and 15 s of standing at a stretch is the end (director).** It replaces a fresh 15 s at every stop, which let a player rest again and again. Ops had proposed 15 s that fill up again over about five minutes of driving; the director found that too long.
-- **Leaning (director) — why standing still kills gets a cause later:** something like a host of monsters nobody can withstand appears.
+- **Leaning (director) — why standing still kills gets a cause later:** something like a host of monsters nobody can withstand appears. *(Dropped 2026-12-24. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
 
 ### Raids
 - A raid has signal ÷ 5 monsters *[Claude, for testing]*. It was ÷ 8 on paper and ÷ 3.5 in the first version of build 1.
@@ -1805,7 +1805,7 @@ Build 2 and the new look are one game file from now on. The director plays it to
 
 ### After the MVP (the director's picture, parked)
 - At least four terrain themes and a map that holds them; an opening trailer.
-- A tutorial that is a large battle with final weapons and spells: a big base is losing, some stay behind and others detach modules and flee. The new start is the moment after it.
+- A tutorial that is a large battle with final weapons and spells: a big base is losing, some stay behind and others detach modules and flee. The new start is the moment after it. *(Confirmed as a hook 2026-12-24. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
 
 ## 2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere
 
@@ -1998,7 +1998,32 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
   - *Claude's handling, for testing:* the player marks the place on the wall as before; the workbench makes the piece for that plan, an otter carries it there and mounts it. Taking a turret off gives the piece back. The mortar works the same way.
 - **Decided — how the game starts (director's own idea):** the otters have only their basic guns, there is a firing step at every corner of the base and about one basic turret. From the first day on the player feels pressed to add turrets. The guns of the crew and that one turret have to be enough to hold the first raid.
   - *Claude's reading:* the guns need the combat rack, so it stands there too; the corners are those of the module with the generator; the open side, the goods and everything else of the start stay as they are; "enough" means for a player who has closed the walls.
-- **Decided — the dark era is filled with long research and large pieces of crafting (ops' recommendation, director),** the generator's tier 2 (48 hours) and its 12 components first of all. Choices on the road are added only if play shows that this is dull.
+- **Decided — the dark era is filled with long research and large pieces of crafting (ops' recommendation, director),** the generator's tier 2 (48 hours) and its 12 components first of all. Choices on the road are added only if play shows that this is dull. *(To be looked at again for a longer dark era. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
 - **Decided — losing the first raid stays a defeat (ops' recommendation, director);** one goes back to the save of that dawn. No exception for the first time.
 - **Decided — walls do not count toward the size of raids (ops' recommendation, director).** Raids go on growing with the days, the generator, modules and otters; their pace is raised as a whole, so that walls have to be raised in time.
 - **Decided — the bonus of the research room comes in stage 2 of build 3 (ops' recommendation, director).**
+
+## 2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook
+
+The director's goal is a game that sells well on Steam. The points below come from a conversation of the director in a separate market research session, brought here by the director. No numbers are set yet.
+
+### The dark era
+- **Decided — the ten-day cycle goes; the dark era becomes rarer and longer (director).** Reason: the cycle was made to force the base to move. Rigs, digging for stone and ore, and shale fields that run dry do that now.
+- **Leaning (director) — it is the milestone of the early and middle game, perhaps even in the role of a boss.**
+- **Decided — what swallows the machine is never shown (director).** The game claims to be realistic, so the dark era is to be singular and a cosmic horror.
+  - *Claude's reading:* this ends the leaning of 2026-12-22 that a host of monsters nobody can withstand appears; the question put to the director set the two against each other.
+- **Decided — signs in the light era (director):** now and then something astronomical happens, a shock wave or a huge shadow. In the first dark era the player is to understand with a shudder what it was. Sounds as if from very far away come later.
+
+### Pace
+- **Decided — raids come farther apart (director);** two days are far too short.
+- **Decided — a game is long, about "semi-RimWorld" (director).** This goes for the time to an ending as well.
+- **Decided — the great goal of the early game is to gather what it takes to get through the first dark era, and it is known from the start as a far goal, in the manner of RimWorld (director).** It must not feel like the goal of the moment: the player enjoys growing the base and holding raids several times while slowly getting ready.
+
+### Tutorial and quests
+- **Decided — the tutorial is a strong hook (director):** the player sees, and partly plays, the battle and the housekeeping of a finished late-game base, as a reason to go on through the slower beginning. The story: a big base; the front gives way; some stay and resist, some detach two modules and flee; all are scattered; the game begins.
+  - The staging of great battles is one of the things the director cares about most: multiple rocket launchers, thermobaric guns, railguns, and beam spells that draw on the capacitors of the base.
+  - *Not said:* whether it moves from "after the MVP" (addendum 18) into the MVP.
+- **Leaning (director) — quests in the manner of a storyteller give the early game its goals.** The quest that brings the fourth otter is less random and largely fixed; something at that place, or left after the enemy is beaten, tells of the dark era and how to live through it. The otters under the player's command never speak to the player.
+
+### To be worked out again
+*Ops' list:* the day and length of the first dark era, the interval of raids and their size, fuel, tanks and rigs, the day of generator tier 2 (now "right after the first dark era, around days 11–13"), what fills a longer dark era, the line that always counts down to it, the 30 days of the MVP.
