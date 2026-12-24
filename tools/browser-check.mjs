@@ -517,7 +517,10 @@ await press('#crew .card >> nth=0');
 await press('#info [data-send*="otter.arm"]');
 await wait(200);
 await wordsWhole('armed otter panel');
-await clickTile(5, 7);
+// To a tile where nobody stands: a click on an otter would pick that one instead.
+const crowd = await battle();
+const free = [[5, 7], [4, 6], [6, 6], [6, 7]].find(([x, y]) => !crowd.otters.some((o) => Math.abs(o.x - crowd.deck.x - x) + Math.abs(o.y - crowd.deck.y - y) <= 1));
+await clickTile(...(free ?? [5, 7]));
 await until('the armed otter is on its way', (x) => x.state.battle.otters[0].order >= 0, 3);
 await shot('19-armed-otter');
 await press('#info [data-send*="otter.arm"]');
