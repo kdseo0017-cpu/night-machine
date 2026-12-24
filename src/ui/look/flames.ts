@@ -22,6 +22,8 @@ const AGAIN = 0.35;
 const PACE = { jet: 0.74, fire: 0.8, spread: 0.12 };
 /** Tiles that fuel flies in a second, for how a swinging jet bends. [Claude, for testing] */
 const FLIES = 15;
+/** The most a jet turns from one of its `BENDS` to the next, in radians: a little more than the nozzle's own speed makes. */
+const FOLDS = 0.17;
 /** Seconds between two memories of where a nozzle looked, and how many of them there are. */
 const LOOK = { every: 0.05, kept: 16 };
 const MOST_JETS = 12;
@@ -137,17 +139,19 @@ export class Flames {
     this.left = [];
   }
 
-  update(show: Show, dt: number): void {
-    this.now += dt;
-    if (dt <= 0) return;
+  update(show: Show, passes: number): void {
+    this.now += passes;
+    if (passes <= 0) return;
     const { passed } = show;
     for (const f of this.left) {
-      f.age += dt;
+      f.age += passes;
       f.x -= passed.x;
       f.y -= passed.y;
     }
     this.left = this.left.filter((f) => f.age < f.life);
     for (const j of this.all) {
+      // One lit just now has not burned through the time before, however long the last picture stood.
+      const dt = j.age === 0 ? Math.min(passes, 0.05) : passes;
       j.age += dt;
       j.heard += dt;
       if (j.shut >= 0) j.shut += dt;
@@ -165,6 +169,8 @@ export class Flames {
       // Not round the long way when it passes the left.
       const was = j.looks[0] as number;
       const to = was + Math.atan2(Math.sin(angle - was), Math.cos(angle - was));
+      // A gun may come round to its target in the moment it fires: nothing has flown the old way yet.
+      if (j.age === dt) j.looks.fill(to);
       for (j.since += dt; j.since >= LOOK.every; j.since -= LOOK.every) {
         j.looks.unshift(to);
         j.looks.length = LOOK.kept;
@@ -224,6 +230,12 @@ export class Flames {
     const i = Math.floor(k);
     return (j.looks[i] as number) + ((j.looks[i + 1] as number) - (j.looks[i] as number)) * (k - i);
   }
+  /** The way it runs, from the nozzle outward; never bent so far that the strip it is drawn on folds over. */
+  private bent(j: Burning, long: number): number[] {
+    const bends = Array.from({ length: BENDS }, (_, i) => this.lookedAt(j, (i / (BENDS - 1)) * long));
+    for (let i = 1; i < BENDS; i++) bends[i] = (bends[i - 1] as number) + Math.max(-FOLDS, Math.min(FOLDS, (bends[i] as number) - (bends[i - 1] as number)));
+    return bends;
+  }
   private lit(f: Left): number {
     return smoothstep(0, 0.25, f.age) * (1 - smoothstep(f.life * 0.55, f.life, f.age));
   }
@@ -246,7 +258,7 @@ export class Flames {
         jets.put({
           at: [j.x + Math.cos(j.looks[0] as number) * NOZZLE.ahead, WALL_H + NOZZLE.up, j.y + Math.sin(j.looks[0] as number) * NOZZLE.ahead],
           low: ground + OVER,
-          bends: Array.from({ length: BENDS }, (_, i) => this.lookedAt(j, (i / (BENDS - 1)) * (long + x0))),
+          bends: this.bent(j, long + x0),
           now, then: [Math.min(Math.floor(e), this.final), Math.min(Math.floor(e) + 1, this.final), e % 1],
           mixed: smoothstep(0, 1, j.ends),
           mirrored: hash2(j.seed, 5, 7) > 0.5, long: 1, bright: short ? 1 - smoothstep(0, 0.3, j.shut) : 1,
