@@ -626,11 +626,12 @@ export class Hud {
           usable = 1 + b.joined.length < board.cfg.day.module.most;
         }
       }
-      fill(button.querySelector('em') as HTMLElement, amounts(cost));
-      flag(button, 'on', on);
       const shut = lockText(board, id) !== '';
+      const short = this.short(board, cost);
+      fill(button.querySelector('em') as HTMLElement, amounts(cost, shut ? [] : short));
+      flag(button, 'on', on);
       flag(button, 'shut', shut);
-      flag(button, 'poor', !shut && this.poor(board, cost));
+      flag(button, 'poor', !shut && short.length > 0);
       button.disabled = !usable;
     }
   }

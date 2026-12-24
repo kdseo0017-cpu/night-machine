@@ -31,10 +31,10 @@ export function otterFace(scarf: string, step: number): string {
 }
 
 /** Goods as pictures and numbers, for buttons. */
-export function amounts(goods: Goods): string {
+export function amounts(goods: Goods, short: readonly string[] = []): string {
   return Object.entries(goods)
     .filter(([, n]) => n > 0)
-    .map(([item, n]) => `${swatch(item)}${n}`)
+    .map(([item, n]) => `${swatch(item)}${short.includes(item) ? `<span class="short">${n}</span>` : n}`)
     .join(' ');
 }
 
