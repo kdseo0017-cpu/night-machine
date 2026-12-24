@@ -1,7 +1,7 @@
 // Refinery, 1 x 2: an open kettle that is stirred, and what it makes in the tray in front: fuel cans or blocks of polymer.
 //   state: { mode: idle/work/nopower, product: 'chemfuel' | 'polymer', fill: 0..1 = the tray, hurt }
-import { clamp01, crack, mixPaint, Mesher, own, Rig, rng, slots, statusLight, TAU, tone } from './kit.js';
-import { can } from './goods.js';
+import { clamp01, crack, mixPaint, Mesher, Rig, rng, slots, statusLight, TAU, tone } from './kit.js';
+import { can, coal } from './goods.js';
 import { cabinet, lamp, shutter, soot, TOP, TRAY, tray } from './cabinet.js';
 
 const Z = { back: -0.95, front: 0.3, end: 0.94, kettle: -0.325 };
@@ -17,12 +17,12 @@ export function build({ cap = 1 } = {}) {
 
   // The kettle: a round pot of pale steel, wide open.
   m.lathe(0, 0, z, [[IN + rim, TOP, 1], [IN + rim, TOP + 0.03], [IN + rim - 0.02, TOP + 0.05, 1], [IN, TOP + 0.05, 1], [IN - 0.02, brew - 0.02], [IN - 0.1, brew - 0.17], [0, brew - 0.22]], 28, C.light, { paintFn: (i) => (i < 3 ? C.light : tone(C.metal, i === 3 ? 0.6 : 0.75)) });
-  // What grew and goes in: cut stalks and leaves at the bottom of the pot.
-  const r = rng(8), straw = own('#8f8656', 0.85), green = mixPaint(straw, C.plant, 0.3);
-  m.part('crop', 0, brew, z, () => {
+  // What goes in: lumps of shale at the bottom of the pot.
+  const r = rng(8);
+  m.part('raw', 0, brew, z, () => {
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TAU * 2.62, d = 0.09 + 0.16 * Math.sqrt(i / 9);
-      m.at(Math.cos(a) * d, brew - 0.09 + 0.02 * (i % 3), z + Math.sin(a) * d, r() * TAU, () => m.box(0, 0, 0, 0.21, 0.08, 0.1, i % 2 ? straw : green, { bevel: 0.03 }));
+      coal(m, r, Math.cos(a) * d, brew - 0.1 + 0.02 * (i % 3), z + Math.sin(a) * d, 0.085);
     }
   });
   // The brew: darker toward the wall, with the wake of the arms in it.
@@ -76,7 +76,7 @@ export function pose(o, s, t) {
   const poly = s.product === 'polymer', brew = s.mode === 'work' && !!s.product;
   const fill = clamp01(s.fill ?? (!s.product ? 0 : s.mode === 'work' ? 0.67 : 0.33)), packs = fill > 0 ? Math.max(1, Math.round(fill * PACKS)) : 0;
   for (let i = 0; i < PACKS; i++) r.show(`chem${i}`, !poly && i < packs).show(`poly${i}`, poly && i < packs);
-  r.show('crop', !brew).show('chem', brew && !poly).show('poly', brew && poly);
+  r.show('raw', !brew).show('chem', brew && !poly).show('poly', brew && poly);
   const turn = work ? -(t * 1.5 + id) : 0.5;
   r.turn('stir', 0, turn).turn('chem', 0, turn).turn('poly', 0, turn);
   r.show('shutter', off).show('hurt', !!s.hurt);

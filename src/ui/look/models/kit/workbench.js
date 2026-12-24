@@ -28,7 +28,7 @@ function teeth(m, x, y, z, r, h, n, P) {
 export function build({ cap = 1 } = {}) {
   const C = slots('workbench');
   const m = new Mesher();
-  const iron = tone(C.frame, 0.66), ironTop = tone(C.frame, 0.86), pale = tone(C.light, 1.15), top = tone(C.light, 1.08), hole = tone(C.dark, 0.4);
+  const iron = tone(C.frame, 0.66), ironTop = tone(C.frame, 0.86), pale = tone(C.light, 1.15), top = { ...tone(C.light, 0.8), r: 0.62, m: 0.08 }, hole = tone(C.dark, 0.4);
   const flat = (pts, y0, y1, P, o = {}) => m.prism(pts, y0, y1, P, { bevel: 0.012, ...o });
 
   // ---- the bench: a thick steel plate on two steel legs; whole, the plate is one piece
