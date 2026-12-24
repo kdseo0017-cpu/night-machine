@@ -323,7 +323,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    | 12 | giving the gear back | 13.7 |
    | 13 | ordinary meal | otters' day 7 |
    | 14 | ordinary sleep, rest cure | otters' day 5.6, 6.8 |
-   | 15 | the table | 1, 2 |
+   | 15 | the table; since build 3 the workbench and the refinery are in its crafting column, the research bench in its research column | 1, 2 |
    | 16 | going to bed early for the watch of a dark night | otters' day 5.15 |
    | 17 | passing the time, posts on the road (decided 2026-12-24) | 12.8, 12.9 |
 
@@ -351,7 +351,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 | Taking down 1 s, moving 2 s | half the building time (9.2, 9.6) |
 | No plan on rubble | clearing comes by itself (8.7) |
 | Walls on inner floor only, outer walls never down, no door where a wall stands | 10.6, 10.7, 10.10 |
-| Prices of build 1 | `[decided 2026-12-24, for testing]` basic turret 40 steel (20 before), mortar 98 (58 before; 80 and 6 components counted as 3 each), wall 15 stone (10 before), door 15 stone and 5 steel (15 stone before). What fell comes back for a quarter of that, as before. A door that lacks steel waits; a wall, which needs none, may be built in its place. From build 3 a mortar is 80 steel and 6 components, after research (power 6) |
+| Prices of build 1 | `[decided 2026-12-24, for testing]` basic turret 40 steel (20 before), mortar 98 (58 before; 80 and 6 components counted as 3 each), wall 15 stone (10 before), door 15 stone and 5 steel (15 stone before). What fell comes back for a quarter of that, as before. A door that lacks steel waits; a wall, which needs none, may be built in its place. From build 3 a mortar is 80 steel and 6 components, after research (power 6); a freezer rack is 10 steel and 1 component. *(In force since build 3, stage 1.)* |
 | What a run starts with | the list below |
 | Racks accept everything | freezer racks only what spoils (5.2) |
 | One save, written over at every dawn | see below |
@@ -378,11 +378,12 @@ The player closes the cut (9 tiles) and uses the cargo deck as an open one, or w
 
 1. `[old]` **Marks from skills** replace the hand-made ones of 1.8: main skill ★, second skill ○, hauling ○, the rest ▽. The rule in full is in the power document (11.13).
 2. `[old]` Skill changes the speed of work, never what comes out.
-3. `[old]` The research bench is given up at any time (2.11); a workbench slot only below 50 %. When a project is done, everybody at a research bench is free.
+3. `[old]` The research bench is given up at any time (2.11); a workbench slot only below 50 %. When a project is done, everybody at a research bench is free. *(Build 3, stage 1: the workbench, too, is given up at any time, like the smelter; the piece begun stays in it. After a project the otter stays when another one is in line.)*
 4. `[tuned]` **Pieces larger than a floor tile.** A turret or mortar in store has the volume of its material (20 and 46). A single piece larger than 25 may lie on an empty floor tile, alone.
    *Changed from the old game: its floor had no limit. Without this a mortar could be put down nowhere once the racks are full.*
 5. `[old]` **Plans of several materials** (freezer rack, mortar, generator): the materials are brought in one fixed order; one that is missing is passed over for the next. `[tuned]` Rule 8.11 stands above that: steel does not go to a plan whose components do not exist while another plan can be finished with it.
    *Changed from the old game: it would fill the first plan with steel and wait for components.*
+   *(Build 3, stage 1 [Claude, for testing]: steel that plans still lack is theirs, and the workbench does not take it, unless one of these plans waits for components.)*
 6. `[old]` Rounding: a freezer rack taken down gives no component back (half of one). *(The director has accepted this kind of loss, 2026-12-19.)*
 7. `[old]` The upgrade of the generator is supplied and worked like a building; the machine keeps its power meanwhile. 180 s of work, so rule 2.8 cuts it in three, and nobody misses bed for it.
 8. **Both fuels are hauled by the rules of section 3;** which one is taken, and how much of it still fits, is in the power document (4.4).
