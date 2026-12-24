@@ -286,6 +286,44 @@ describe('cooking', () => {
     expect(trips(most / plain + 3, 25, 1)[0]).toBe(most);
   });
 
+  it('without a limit fetches for one stint of work, not all it can carry', () => {
+    const t = kitchen({ mushroom: 25, preservedMeal: 15 });
+    t.step({ type: 'target.set', item: 'simpleMeal', amount: 6, noLimit: true });
+    const stove = objectOf(t, 'stove');
+    t.until(() => (stove.holds.mushroom ?? 0) > 0, HOUR);
+    const stint = Math.ceil((B.otter.stintHours * B.time.hourSeconds) / recipes!.simpleMeal!.seconds) * plain;
+    expect(stove.holds.mushroom).toBe(Math.min(stint, takes!.room));
+  });
+
+  it('what lies in the stove counts as food all the while', () => {
+    const t = kitchen({ mushroom: 18, preservedMeal: 3 });
+    t.step({ type: 'target.set', item: 'simpleMeal', amount: 18, noLimit: false });
+    const stove = objectOf(t, 'stove');
+    const before = foodDays(board(t));
+    t.until(() => (stove.holds.mushroom ?? 0) > 0, HOUR);
+    expect(foodDays(board(t))).toBeCloseTo(before, 6);
+  });
+
+  it('switched off, the stove gives back what lies in it: into a rack, or on the floor where it can be eaten', () => {
+    for (const racks of [true, false]) {
+      const t = kitchen({ preservedMeal: 0 });
+      const stove = objectOf(t, 'stove');
+      if (!racks) for (const o of t.b.objects) o.accepts = [];
+      only(t, { hauling: 'normal' });
+      give(t, { object: stove.id }, 'mushroom', takes!.room);
+      t.run(HOUR);
+      expect(stove.holds.mushroom).toBe(takes!.room);
+      t.step({ type: 'device.power', object: stove.id, on: false });
+      t.until(() => (stove.holds.mushroom ?? 0) === 0 && t.b.otters.every((o) => !o.carry), HOUR);
+      expect(have(t, 'mushroom')).toBe(takes!.room);
+      const [key] = Object.keys(t.b.stock).filter((k) => (t.b.stock[k]!.mushroom ?? 0) > 0);
+      expect(t.b.objects.some((o) => o.tile === Number(key) && B.objects[o.def]!.rackVolume > 0)).toBe(racks);
+      const [o] = t.b.otters as [Otter];
+      o.hunger = 5;
+      t.until(() => o.hunger > 5 + D.items.mushroom!.nutrition / 2, HOUR);
+    }
+  });
+
   it('starts with simple meals wanted and fine ones off [director 2026-12-24]', () => {
     expect([D.targets.simpleMeal!.amount, D.targets.fineMeal!.amount]).toEqual([6, 0]);
   });

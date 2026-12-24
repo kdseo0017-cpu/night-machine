@@ -6,11 +6,11 @@
 import { COLUMNS, MARKS, type Column, type Mark } from '../../config';
 import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
-import { takesWork } from './calendar';
+import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
 import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls, dishesWanted, underWay } from './food';
-import { amountOf, atHand, available, freshAt, goodsAt, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
+import { amountOf, atHand, available, freshAt, givesBack, goodsAt, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
@@ -120,8 +120,11 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string): T
   const { recipes } = def;
   // The one it has set out to make counts as made already.
   const own = underWay(g, device) ? device.makes : '';
-  const ahead = recipes ? def.makes.reduce((sum, x) => sum + (recipes[x]?.item === input.item ? (dishesWanted(g, x) + (x === own ? 1 : 0)) * recipes[x].per : 0), 0) : FAR;
-  const most = Math.max(input.per, ahead) - amountOf(device.holds, input.item);
+  const ahead = (x: string): number => dishesWanted(g, x) + (x === own ? 1 : 0);
+  // Without a limit it fetches for as many as it makes before it looks for other work.
+  const session = Math.ceil((g.cfg.otter.stintHours * hourTicks(g.config)) / pieceTicks(g, def, makes));
+  const all = !recipes ? FAR : ahead(makes) === Infinity ? session * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.item === input.item && ahead(x) < Infinity ? ahead(x) * recipes[x].per : 0), 0);
+  const most = Math.max(input.per, all) - amountOf(device.holds, input.item);
   return fetch(g, reach, { at: 'object', id: device.id }, input.item, most, true, def.recipes !== null);
 }
 
@@ -234,7 +237,11 @@ function tidy(g: Battle, reach: Reach, later: (from: Place, item: string) => boo
         const n = Math.min(fits, load(g, item), there);
         return !picky || n >= there || n * (g.cfg.items[item]?.volume ?? 1) >= racks.least;
       };
-      const to = rackFor(g, reach, item, Math.min(load(g, item), there), tiles[0] as TileIndex, rank, enough);
+      let to = rackFor(g, reach, item, Math.min(load(g, item), there), tiles[0] as TileIndex, rank, enough);
+      // Out of a stove that is off it comes in any case: on the floor somebody can eat it.
+      const stove = from.at === 'object' ? g.d.objects.get(from.id) : undefined;
+      const floor = !to && stove && givesBack(g, stove) ? floorFor(g, reach, item, stove.tile, (fits) => fits >= 1) : null;
+      if (floor) to = { place: floor, rank: 1 };
       if (!to) continue;
       const need = Math.min(room(g, to.place, item), load(g, item));
       // From racks one place at a time; the floor and trays are gathered.
