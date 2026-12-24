@@ -175,13 +175,14 @@ export function givesBack(g: Board, o: DeckObject): boolean {
 /**
  * Pieces of an item that stay in a device: all that it takes in, or what is in the dish that was begun. Out of the tray
  * of a workbench or a refinery plans get their steel and the generator its shale: while an otter works there all but
- * the piece that is begun, and what plans wait for from this very machine.
+ * the piece that is begun, and what plans wait for from this very machine. What it makes itself never leaves a piece
+ * that is begun: the bench could not make it anew before that piece is done, nor finish the piece without it.
  */
 function kept(g: Board, o: DeckObject, item: string): number {
   const device = objectDef(g.cfg, o).device;
   if (!device || trayRoom(device, item) === 0) return 0;
   const per = device.recipes?.[o.makes]?.takes[item] ?? 0;
-  if (device.recipes && !device.dishes) return per > 0 && g.b.otters.some((x) => x.device === o.id) ? per * Math.max(o.progress > 0 ? 1 : 0, awaited(g, o.makes)) : 0;
+  if (device.recipes && !device.dishes) return per > 0 && ((o.progress > 0 && device.makes.includes(item)) || g.b.otters.some((x) => x.device === o.id)) ? per * Math.max(o.progress > 0 ? 1 : 0, awaited(g, o.makes)) : 0;
   if (!givesBack(g, o)) return Infinity;
   return o.progress > 0 ? per : 0;
 }
