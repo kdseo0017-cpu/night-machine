@@ -433,9 +433,11 @@ function closeModule(world: World, config: GameConfig): GameCommand | null {
     if (inside(x + 2 * dx, y + 2 * dy) && inside(x + 2 * dx + dy, y + 2 * dy + dx) && inside(x + 2 * dx - dy, y + 2 * dy - dx)) joint.push(y * width + x);
   }
   const far = (t: number): number => Math.abs(2 * joint.indexOf(t) - joint.length + 1);
-  // A wall that carries a turret stays one.
+  // A wall that carries a turret stays one, and a door before furniture is none.
+  const filled = new Set(b.objects.flatMap((o) => (config.battle.objects[o.def]?.blocksMove ? footprint(config.battle.objects[o.def]!, o.tile, o.turned, width) : [])));
+  const usable = (t: number): boolean => !filled.has(t - dy * width - dx) && !filled.has(t + dy * width + dx);
   const open = joint.some((t) => base[String(t)]?.door || planned(t));
-  const gate = joint.filter((t) => !mount[String(t)]).sort((p, q) => far(p) - far(q) || p - q)[0];
+  const gate = joint.filter((t) => !mount[String(t)]).sort((p, q) => Number(usable(q)) - Number(usable(p)) || far(p) - far(q) || p - q)[0];
   if (!open && gate !== undefined) return buy('door', gate);
   if (b.jobs.length > 15 || m.closed) return null;
   for (let i = 0; i < size * size; i++) {

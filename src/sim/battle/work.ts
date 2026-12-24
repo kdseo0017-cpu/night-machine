@@ -11,13 +11,13 @@ import { objectDef } from './derive';
 import { crewOf, fuelUrgent, heartOf, inputOf, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls, dishesWanted, underWay } from './food';
 import { amountOf, atHand, available, freshAt, goodsAt, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
-import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, workable } from './jobs';
+import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import { isStoker } from './pastime';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
-import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
+import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot, workReach } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // Trips
@@ -314,7 +314,7 @@ interface Look {
 function lookFrom(g: Battle, o: Otter): Look {
   const others = claimed(g, o);
   const closing = closingTiles(g);
-  return { g, o, mark: 'normal', reach: reachOf(g, o), stand: (t) => !others.has(t) && !closing.has(t) && !g.map.base[String(t)] && !offLimits(g, t) };
+  return { g, o, mark: 'normal', reach: workReach(g, o), stand: (t) => !others.has(t) && !closing.has(t) && !g.map.base[String(t)] && !offLimits(g, t) };
 }
 
 export function beginStint(g: Battle, o: Otter): void {
@@ -354,7 +354,8 @@ function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = 
     const other = g.b.otters.find((x) => x.id === j.otter);
     if ((other && !ordered) || !workable(g, j)) continue;
     const tiles = siteTiles(g, j);
-    const may = (t: TileIndex): boolean => (stand(t) || other?.post === t) && (j.layer === 'deck' || !tiles.includes(t));
+    const side = sideToClose(g, j);
+    const may = (t: TileIndex): boolean => (stand(t) || other?.post === t) && (j.layer === 'deck' || !tiles.includes(t)) && (!side || side(t));
     // The hull is closed from the inside, so that nobody has to walk around it afterwards.
     const spot = (closesHull(g, j) ? approach(g, reach, tiles, (t) => may(t) && g.d.inside[t] === 1) : null) ?? approach(g, reach, tiles, may);
     if (!spot) continue;

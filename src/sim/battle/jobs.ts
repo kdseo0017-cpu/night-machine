@@ -12,12 +12,12 @@ import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from
 import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, yields } from './placement';
+import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
 import { wake } from './needs';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
-import { approach, reachOf } from './ways';
+import { approach, FAR, reachOf } from './ways';
 
 const OK: CommandResult = { ok: true };
 const no = (reason: string): CommandResult => ({ ok: false, reason });
@@ -364,7 +364,19 @@ export function jobOpen(g: Board, j: Job): boolean {
 
 /** It is as good as done, but the last step would shut somebody in or out: it stays open until there is another way. */
 function waitsOpen(g: Board, j: Job): boolean {
-  return j.needed > 0 && j.done >= j.needed && shutsIn(g, j);
+  if (j.needed === 0 || j.done < j.needed) return false;
+  if (shutsIn(g, j)) return true;
+  // Nobody is cut off now, but whoever comes to close it would be.
+  const may = sideToClose(g, j);
+  return may !== null && !approach(g, { of: (t) => (otterFloor(g, t, 'ordered') ? 0 : FAR) }, siteTiles(g, j), may);
+}
+
+/** From where the last step of a job may be done, when it would cut a part of the deck off: not from in there. Null = from anywhere. */
+export function sideToClose(g: Board, j: Job): ((t: TileIndex) => boolean) | null {
+  if (j.needed === 0 || j.done < j.needed || !jobCloses(g, j)) return null;
+  const lost = cutOffBy(g, j);
+  const own = siteTiles(g, j);
+  return lost.size === 0 ? null : (t) => !lost.has(t) && !own.includes(t);
 }
 
 /** Can somebody work on it now? Everything it needs has been brought. */
