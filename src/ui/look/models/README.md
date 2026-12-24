@@ -8,10 +8,10 @@ state reads in a model's words, is in `../kit/`.
 ## Installing a chosen shape
 
 The director chooses shapes on the picking page (branch `pick-stage`, `candidates/<object>/<round>/<number>.js`). So far
-in the game: turret, mortar, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench,
-material and freezer rack, the three crops, smelter, refinery, lever, the rig, the pebble board, the hand drill, and what is dug
-outside (rock, ore, shale). What several of them share is a file of its own: `case.js` (racks), `growshelf.js` (crops),
-`bedparts.js` (beds), `cabinet.js` (smelter, refinery). For the next one:
+in the game: wall, door, turret, mortar, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench,
+material and freezer rack, the three crops, fuel tank, smelter, refinery, lever, the rig, the pebble board, the hand drill, and
+what is dug outside (rock, ore, shale). What several of them share is a file of its own: `case.js` (racks), `growshelf.js`
+(potatoes and fiberwood), `bedparts.js` (beds), `cabinet.js` (smelter, refinery). For the next one:
 
 1. **The file.** Copy it over the model of today in `kit/`. Import from `./kit.js` instead of `../../kit.js`, drop `name`
    and `idea` (texts of the page), and give `build({ cap = 1 } = {})` its default. A `Rig` for ruins is named `<thing>Wreck`.
@@ -30,8 +30,17 @@ outside (rock, ore, shale). What several of them share is a file of its own: `ca
 7. **Check.** Its triangle limit goes into "keep to their triangles" in `../look.test.ts`. Then `npm run check`, a look at it
    by day, in a night raid and in the dark era, and `tools/flash-check.mjs` if anything on it shines or moves fast.
 
-The wall, the door, the soil of the mushrooms and the fuel tank are being drawn again. `chosen.js` says in one line for each
-which file is used: put the new one beside the old one and change the name in that line.
+`chosen.js` says in one line which file is used of the things that were chosen last: put a new one beside the old one and
+change the name in that line.
+
+## The wall
+
+The wall is not a model that is put on every tile: joints would show. `wall.js` lays one tile as it stands among its
+neighbours (`layTile`), and `../walls.ts` keeps all of them in one mesh, in which every tile has a place of its own. A tile that
+changes is laid anew together with those that are `REACH` tiles around it, a few milliseconds of a picture at most. So what
+`layTile` draws may depend on tiles up to `REACH` away and on no others. The `build` of `wall.js` is one block by itself, for plans.
+
+Paint of roughness 1 on a thing with `rock` in `../kit/things.ts` gets the grain of rock or of soil from `../gl/rock.ts`.
 
 Broken things are used by nobody [director 2026-12-23]: a wreck (`hurt`, from stage 5) needs no picture of somebody in it.
 

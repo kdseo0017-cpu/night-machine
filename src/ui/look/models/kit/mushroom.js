@@ -1,84 +1,89 @@
-// The laboratory shelf in dark earth-brown steel, its trays full of peat, with thick heads of mushrooms. No lamp, no power.
-//   state: { x, z, yaw, grow: 0..1, hurt }
-import { breakShelf, END, shelf } from './growshelf.js';
-import { clamp01, Mesher, mixPaint, own, Rig, rng, slots, tone } from './kit.js';
+// The mushroom rack: three steps in a heavy dark frame [director 2026-12-24], each a deep tray of earth that lies well
+// below the rim, so that one sees a rack with something in it and not a patch of ground. No lamp, no power.
+//   state: { x, z, yaw, grow: 0..1, below 0 = nothing is sown yet: bare steel trays, hurt }
+// Young caps are ivory; ripe ones turn the coral with pale dots that the harvested mushrooms have (goods.js).
+import { hash2, vnoise } from '../core/rng.js';
+import { clamp01, Mesher, mixPaint, own, Rig, rng, smooth, TAU, tone } from './kit.js';
 
-/**
- * The flush: bed, x, z behind the front of the bed, radius, bare stem, lean toward the front, lean to the left. The
- * first two stand apart on a long stem and lie over, as they do at the edge of a clump: there the mushroom shows from
- * the side. Then the heads, four things to a bed at most, behind the board, so that it stays one long line.
- */
+/** Half the rack, its outer walls, the wall between two steps, how deep the trays are; the walls inside lie a little lower. */
+const HALF = 0.47, OUT = 0.072, DIVIDER = 0.036, DEEP = 0.095, SINK = 0.02;
+/** The steps from the back to the front: from, to, height. */
+const STEPS = [[-0.47, -0.162, 0.38], [-0.162, 0.162, 0.29], [0.162, 0.47, 0.2]];
+/** The caps: step, x, z from the middle of the step, radius. */
 const CAPS = [
-  [0, 0.145, 0.134, 0.098, 0.125, 0.55, -1.02],
-  [2, 0.115, 0.137, 0.08, 0.105, 0.55, -1.02],
-  [0, -0.2, 0.105, 0.115, 0, -0.006, 0.004],
-  [0, -0.021, 0.09, 0.101, 0, 0.128, -0.228],
-  [0, -0.375, 0.083, 0.09, 0, 0.016, 0.239],
-  [1, 0.108, 0.105, 0.112, 0, 0.002, -0.001],
-  [1, -0.088, 0.087, 0.1, 0, 0.025, 0.223],
-  [1, 0.35, 0.087, 0.094, 0, 0.02, -0.2],
-  [1, -0.232, 0.127, 0.073, 0, -0.05, 0.2],
-  [2, -0.185, 0.091, 0.097, 0, -0.015, -0.01],
-  [2, -0.34, 0.095, 0.085, 0, -0.017, 0.187],
-  [2, -0.048, 0.069, 0.072, 0, 0.3, -0.167],
+  [0, -0.31, 0.02, 0.09], [0, -0.1, -0.035, 0.074], [0, 0.09, 0.03, 0.092], [0, 0.3, -0.015, 0.082],
+  [1, -0.33, -0.02, 0.078], [1, -0.14, 0.02, 0.095], [1, 0.1, -0.03, 0.078], [1, 0.31, 0.015, 0.092],
+  [2, -0.29, 0.01, 0.094], [2, -0.075, -0.03, 0.076], [2, 0.13, 0.015, 0.09], [2, 0.33, -0.02, 0.076],
 ];
+const FRAME = own('#3d434a', 0.6, 0.1), EDGE = own('#2e3237', 0.7, 0.1), INSIDE = own('#24272b', 0.8, 0.05), PAN = own('#5b626a', 0.55, 0.15), PAN_D = own('#4a5058', 0.6, 0.15), SOIL = own('#584d43', 1);
+/** The skin of a cap, and what stays pale on it: its rim and its dots. Both are tinted. */
+const SKIN = { ...own('#ffffff', 0.7), t: 1 }, PALE = { ...own('#ffffff', 0.8), t: 2 }, STEM = own('#8f8069', 0.85);
+const linear = (hex) => own(hex).c;
+const IVORY = linear('#cdbfa8'), IVORY_RIM = linear('#a3937a'), CORAL = linear('#8a4a3c'), DOT = linear('#b9a88c');
+/** From this share of its growth on a cap turns; at 1 it is ripe. */
+const TURNS = 0.93;
 
-/** A mushroom standing at the origin, its cap on `long` of bare stem; `side` = it is seen from the side, its cut foot too. */
-function mushroom(m, q, long, side, W) {
-  const seg = q > 0.082 ? 12 : 9, high = side ? 1.4 : 1.2;
-  const cap = [[q * 0.3, long + q * 0.42], [q * 0.92, long + q * 0.3], [q, long + q * 0.54], [q * 0.8, long + q * (high - 0.24)], [q * 0.42, long + q * (high - 0.05)], [0, long + q * high]];
-  const paints = [W.gill, W.rim, W.side, W.top, W.top];
-  if (q < 0.082) cap.splice(4, 1);
-  const from = side ? 0 : 1;
-  m.lathe(0, 0, 0, cap.slice(from), seg, W.top, { paintFn: (i) => paints[i + from] });
-  if (side) m.lathe(0, 0, 0, [[0, 0], [q * 0.5, 0, true], [q * 0.42, long + q * 0.4]], 7, W.stem);
-}
-/** The peat in a tray: a low loaf, a little uneven, dark at the foot of its walls. */
-function peat(m, { y, z0, z1 }, P, seed) {
-  const r = rng(seed), rows = [], along = [-END, -0.22, 0.08, 0.3, END];
-  for (const [at, h, k] of [[0, 0, 0.55], [0.16, 0.8, 0.8], [0.5, 1, 1.1], [0.84, 0.8, 1.15], [1, 0, 0.8]]) {
-    rows.push(along.map((x, i) => {
-      const any = i === 0 || i === along.length - 1 ? 0 : r() - 0.5;
-      return m.v(x, y - 0.062 + h * (0.036 + 0.014 * any), z0 + (z1 - z0) * at, any * 0.3, 1, (at - 0.5) * 1.1, tone(P, k * (1 + 0.25 * any)));
-    }));
+function mushroom(m, q) {
+  const seg = q > 0.082 ? 10 : 8;
+  m.lathe(0, 0, 0, [[q * 0.92, q * 0.3], [q, q * 0.54], [q * 0.8, q * 0.96], [q * 0.42, q * 1.15], [0, q * 1.2]], seg, SKIN, { paintFn: (i) => (i ? SKIN : PALE) });
+  m.cyl(0, q * 0.15, 0, q * 0.45, q * 0.4, 6, STEM, FLAT);
+  const n = q > 0.088 ? 3 : 2;
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.3 + q * 90, d = i ? 0.6 : 0.14, r = q * (i ? 0.17 : 0.24), up = q * (i ? 1.07 : 1.2);
+    m.cyl(Math.cos(a) * q * d, up, Math.sin(a) * q * d, r, 0.008, 6, PALE, FLAT);
   }
-  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < along.length; i++) m.q(rows[j + 1][i], rows[j + 1][i + 1], rows[j][i + 1], rows[j][i]);
+}
+const FLAT = { bevel: 0 };
+/** The earth of a tray: smooth, a little uneven, darker where it meets the steel. */
+function earth(m, x0, z0, x1, z1, y, seed) {
+  const nx = Math.round((x1 - x0) / 0.075), nz = Math.max(3, Math.round((z1 - z0) / 0.075)), ids = [];
+  const high = (x, z) => 0.02 * (vnoise(x * 7 + seed, z * 7, 3) - 0.5);
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const rim = i === 0 || j === 0 || i === nx || j === nz, x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz, e = 0.03;
+    const k = (rim ? 0.62 : 1) * (0.94 + 0.12 * vnoise(x * 5 + seed, z * 5, 4)) * (0.95 + 0.1 * hash2(i + seed * 7, j, 5));
+    ids.push(m.v(x, y + high(x, z) - (rim ? 0.012 : 0), z, (high(x - e, z) - high(x + e, z)) / (2 * e), 1, (high(x, z - e) - high(x, z + e)) / (2 * e), tone(SOIL, k)));
+  }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; m.q(ids[a + nx + 1], ids[a + nx + 2], ids[a + 1], ids[a]); }
 }
 
 export function build({ cap = 1 } = {}) {
-  const C = slots('mushroom');
-  const white = { ...own('#c3b59d', 0.75), t: 1 }, shade = { ...own('#6f5c47', 0.85), t: 1 };
-  const W = { top: white, side: mixPaint(white, shade, 0.14), rim: mixPaint(white, shade, 0.55), gill: shade, stem: mixPaint(white, shade, 0.34) };
-  const earth = { ...tone(mixPaint(C.soil, C.frame, 0.62), 0.95), r: 0.42, m: 0.35 };
-  const m = new Mesher();
-  shelf(m, C, { steel: earth, bed: tone(C.dark, 0.6), bar: () => tone(C.copper, 0.8) }, (i, tray) => {
-    m.part(`peat${i}`, 0, tray.y, tray.mid, () => peat(m, tray, mixPaint(tone(C.soil, 0.62), C.dark, 0.25), i + 5), `tray${i}`);
-    CAPS.forEach(([bed, x, behind, q, long], n) => {
-      if (bed !== i) return;
-      // It rests on the peat: a head with the rim of its cap, one that lies over with the foot of its stem.
-      const y = tray.y - 0.022, z = tray.z1 + 0.004 - behind;
-      m.part(`cap${n}`, x, y, z, () => m.at(x, n < 2 ? y : y - q * 0.3, z, n * 1.3, () => mushroom(m, q, long, n < 2, W)), `tray${i}`);
+  const m = new Mesher(), last = STEPS.length - 1;
+  STEPS.forEach(([a, b, y], i) => m.part(`tray${i}`, 0.44, y, (a + b) / 2, () => {
+    const front = i === last ? OUT : DIVIDER, back = i === 0 ? OUT : 0, x0 = -HALF + OUT, x1 = HALF - OUT, z0 = a + back, z1 = b - front, low = y - DEEP, mid = (z0 + z1) / 2;
+    const wall = (cx, cz, sx, sz) => m.box(cx, y / 2, cz, sx, y, sz, FRAME, { bevel: 0.01 });
+    for (const s of [-1, 1]) wall(s * (HALF - OUT / 2), (a + b) / 2, OUT, b - a);
+    if (i === last) wall(0, b - front / 2, 2 * HALF, front);
+    else m.box(0, (y - SINK) / 2, b - front / 2, 2 * HALF - 0.02, y - SINK, front, FRAME, { top: EDGE, bevel: 0.008 });
+    if (back) wall(0, a + back / 2, 2 * HALF, back);
+    // The dark inside of the walls, and the ground of the tray with its long ribs.
+    m.quad([x0, y - 0.008, z0], [x1, y - 0.008, z0], [x1, low, z0 + 0.004], [x0, low, z0 + 0.004], [0, 0.4, 1], INSIDE);
+    m.plane(0, low - 0.03, mid, x1 - x0, z1 - z0, PAN_D);
+    for (const k of [0.3, 0.7]) m.box(0, low - 0.028, z0 + (z1 - z0) * k, x1 - x0 - 0.08, 0.02, 0.045, PAN, { bevel: 0.008 });
+    m.part(`soil${i}`, 0, low, mid, () => earth(m, x0, z0, x1, z1, low, i * 2 + 1), `tray${i}`);
+    CAPS.forEach(([step, x, dz, q], k) => {
+      if (step === i) m.part(`cap${k}`, x, low, mid + dz, () => m.at(x, low - q * 0.22, mid + dz, k * 1.3, () => mushroom(m, q)), `tray${i}`);
     });
-  });
-  return new Rig('mushroom', m, { cap, tints: 2 });
+  }));
+  // Broken: what was thrown out of the top tray.
+  m.part('spill', 0, 0, 0, () => { const r = rng(8); for (let i = 0; i < 14; i++) m.cyl((r() - 0.5) * 0.7, STEPS[1][2] + 0.01, STEPS[1][0] + 0.05 + r() * 0.2, 0.02 + r() * 0.03, 0.02, 6, SOIL, { bevel: 0.006, turn: r() * TAU }); });
+  return new Rig('mushroom', m, { cap, tints: 3 });
 }
 
+const mix = (a, b, k, light) => a.map((v, i) => (v + (b[i] - v) * k) * light);
 export function pose(o, s) {
-  const g = clamp01(s.grow ?? 1), r = o.put(s);
+  const grow = s.grow ?? 1, bare = grow < 0, g = clamp01(grow), r = o.put(s);
   // Every second rack has its flush the other way round, so that a row of them makes no pattern.
-  const side = (Math.floor(s.x || 0) + Math.floor(s.z || 0)) % 2 === 0 ? 1 : -1;
-  const swell = 0.44 + 0.56 * g * g;
-  CAPS.forEach(([bed, x, , q, , lx, lz], i) => {
-    // One or two heads to a tray first, the others in the second third, those that lie over in the last. As in a real
-    // flush they swell most at the end: single heads until then, only what is ripe closes to a white clump.
-    const from = i < 2 ? 0.68 : q > 0.095 ? 0.06 : 0.36, k = clamp01((g - from) * 8) * swell;
-    r.move(`cap${i}`, (side - 1) * x).turn(`cap${i}`, lx * k, 0, side * lz * k).size(`cap${i}`, k);
-    // Under the fallen tray, and in its upper end, nothing is left.
-    if (s.hurt && ((bed === 1 && side * x < 0.2) || (bed === 2 && side * x < 0.05))) r.hide(`cap${i}`);
+  const side = (Math.floor(s.x || 0) + Math.floor(s.z || 0)) % 2 === 0 ? 1 : -1, swell = 0.4 + 0.6 * g * g;
+  STEPS.forEach((_, i) => r.show(`soil${i}`, !bare));
+  CAPS.forEach(([step, x, , q], i) => {
+    // The large ones come first, the small ones later; all swell most at the end.
+    const from = q > 0.088 ? 0.08 : q > 0.078 ? 0.3 : 0.5, k = bare ? 0 : clamp01((g - from) * 6) * swell;
+    r.move(`cap${i}`, (side - 1) * x).size(`cap${i}`, s.hurt && step === 0 && i % 3 ? 0 : k);
   });
-  // Young heads are still half in the peat and take its colour; only what is ripe is pale.
-  const pale = 0.65 + 0.35 * g * g;
-  r.tint(1, pale, pale * 0.97, pale * 0.92);
-  breakShelf(r, s.hurt);
+  // What is young is still half in the earth and takes its colour.
+  const pale = 0.62 + 0.38 * g * g, ripe = smooth((g - TURNS) / (1 - TURNS));
+  r.tint(1, ...mix(IVORY, CORAL, ripe, pale)).tint(2, ...mix(mix(IVORY, IVORY_RIM, 0.35, 1), DOT, ripe, pale));
+  r.show('spill', !!s.hurt && !bare);
+  if (s.hurt) r.turn('tray0', 0.06, 0.3, 0.05).move('tray0', -0.03, 0.03, 0.03);
   r.done();
 }

@@ -16,27 +16,19 @@ const _n = new THREE.Vector3();
 // ---- the wall and what stands on it
 
 /** Share of the hull's cold night light that broken stone and iron take. [Claude, for testing] */
-const RUINS = 2.4;
+export const RUINS = 2.4;
 
 /** Four stages of cracks in the game, three in the models. */
-const HURT = [0, 1, 2, 2, 3, 'wreck'] as const;
+export const HURT = [0, 1, 2, 2, 3, 'wreck'] as const;
 
-export const wall: KitThing = {
-  height: WALL_H,
-  model: wallModel,
-  ruins: RUINS,
-  say(s, w, { stage }) {
-    w.hurt = HURT[stage] ?? 0;
-    w.long = s.long;
-    w.inner = s.inner;
-    w.shade = s.shade;
-    w.turn = s.seed;
-  },
-};
+/** One block by itself, for plans; the wall that stands is laid in ../walls.ts. */
+export const wall: KitThing = { height: WALL_H, model: wallModel, painted: true, rock: 'rock', say: nothing };
 
 export const door: KitThing = {
   height: 0.95,
   model: doorModel,
+  painted: true,
+  rock: 'rock',
   keep: 2.6,
   ruins: RUINS,
   say(s, w, { stage }) {
@@ -57,7 +49,7 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   if (Number.isNaN(s.lamp)) delete w.beam;
   else w.beam = s.lamp;
 };
-export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, say: gun };
+export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, edge: true, say: gun };
 /** Where the turret's searchlight sits, from its middle. */
 export const LAMP_AT = { ahead: turretModel.PLAN.lamp.ahead, left: -turretModel.PLAN.lamp.side, up: turretModel.PLAN.lamp.up };
 /** It leans to where it aims and never turns. */
@@ -66,6 +58,7 @@ export const mortar: KitThing = {
   model: mortarModel,
   painted: true,
   ruins: RUINS,
+  edge: true,
   say(s, w, o) {
     gun(s, w, o);
     w.yaw = 0;
@@ -253,7 +246,7 @@ const crop = (model: KitThing['model'], height: number): KitThing => ({
     broken(w, stage);
   },
 });
-export const mushroom = crop(mushroomModel, 0.45);
+export const mushroom: KitThing = { ...crop(mushroomModel, 0.45), rock: 'soil', bare: true };
 export const potato = crop(potatoModel, 0.45);
 export const fiberwood = crop(fiberwoodModel, 0.62);
 

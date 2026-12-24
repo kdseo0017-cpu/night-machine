@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
 import { RELIEF_MAIN, RELIEF_PARS } from './relief';
+import { ROCK_MAIN, ROCK_PARS, ROCK_VERT, ROCK_VERT_PARS } from './rock';
 
 export const MAX_FLASH = 12;
 export const MAX_CONE = 6;
@@ -78,6 +79,8 @@ export const shared = {
    */
   uKeepDir: { value: new THREE.Vector3(0, 1, 0) },
   uKeepCol: { value: new THREE.Vector4() },
+  /** The faint light on the edges of the guns: none by day. */
+  uEdge: { value: new THREE.Vector3() },
   /** The monsters' stone: how much light it gives back; and the pale edge that tells it from the floor of a room. */
   uShard: { value: new THREE.Vector4(1, 0, 0, 0) },
   // for particles, which do not go through three.js lights
@@ -253,6 +256,9 @@ uniform vec3 uKeepDir;
 uniform vec4 uKeepCol;
 uniform vec2 uKeepMine; // its share high over the deck, and that of its ruins
 #endif
+#if NM_EDGE == 1
+uniform vec3 uEdge;
+#endif
 #if NM_SHARD == 1
 uniform vec4 uShard;
 #endif
@@ -292,6 +298,13 @@ const FRAG_HEAT = /* glsl */ `
     // faces that turn away from the eye catch a thin light: the outline of the thing
     float nmRim = 1.0 - clamp( normal.z, 0.0, 1.0 );
     totalEmissiveRadiance += uShard.yzw * nmRim * nmRim * nmAboard();
+  }
+#endif
+#if NM_EDGE == 1
+  {
+    // a dark gun on the dark wall: what turns away from the eye has a thin cold edge all round, more on the side of the night's light
+    float nmTurn = 1.0 - clamp( normal.z, 0.0, 1.0 );
+    totalEmissiveRadiance += uEdge * ( nmTurn * nmTurn * ( 0.6 + 0.4 * dot( normalize( normal.xy + 1e-4 ), vec2( -0.7, 0.7 ) ) ) );
   }
 #endif
 #if NM_HEAT == 1
@@ -448,15 +461,20 @@ export interface LitOptions {
   keep?: number;
   /** How many times that share its ruins take, low over the deck. */
   ruins?: number;
+  /** Its edges catch a faint light by night: it is as dark as what it stands on. */
+  edge?: boolean;
+  /** Its paints of roughness 1 are rough rock, or soil (rock.ts). */
+  rock?: 'rock' | 'soil' | null;
   /** The uniforms of a model whose parts move. */
   rig?: Record<string, THREE.IUniform> | null;
 }
 
 /** Turns a MeshStandardMaterial into one that takes the light of this renderer. */
-export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false, shard = false, keep = 1, ruins = 0, rig = null }: LitOptions = {}): T {
+export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false, shard = false, keep = 1, ruins = 0, edge = false, rock = null, rig = null }: LitOptions = {}): T {
   const bit = (on: boolean): number => (on ? 1 : 0);
+  const ground = rock === 'rock' ? 1 : rock === 'soil' ? 2 : 0;
   const own = mat as { defines?: Record<string, unknown> };
-  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_SHARD: bit(shard), NM_RIG: bit(rig !== null) };
+  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_SHARD: bit(shard), NM_RIG: bit(rig !== null), NM_ROCK: ground, NM_EDGE: bit(edge) };
   mat.userData.lit = true;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, { uKeepMine: { value: new THREE.Vector2(keep, ruins) } }, rig);
@@ -467,16 +485,17 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
         .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${RIG_NORMAL}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n${RIG_MOVE}`);
     }
+    if (rock) sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${ROCK_VERT_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${ROCK_VERT}`);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}\n${rock ? ROCK_PARS : ''}`)
       .replace('#include <lights_fragment_begin>', LIGHTS)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${relief ? RELIEF_MAIN : ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${relief ? RELIEF_MAIN : ''}\n${rock ? ROCK_MAIN : ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${FRAG_MAT}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_HEAT}`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${FRAG_LIGHT}`)
       .replace('#include <opaque_fragment>', `${FRAG_EAT}\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `nm:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}`;
+  mat.customProgramCacheKey = () => `nm:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}${ground}${bit(edge)}`;
   return mat;
 }

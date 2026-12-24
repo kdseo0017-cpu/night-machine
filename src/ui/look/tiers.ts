@@ -84,6 +84,9 @@ export const ROOM = {
  */
 export const KEEP = { color: C('#8fb0dc'), light: 0.72, floor: 0.12, dir: new THREE.Vector3(-0.62, 0.5, -0.6).normalize() };
 
+/** The faint light on the edges of the guns by night. [Claude, for testing] */
+export const GUN_EDGE = { color: C('#a9bfdc'), light: 0.3 };
+
 /**
  * Monsters: their stone gives back less light than the ground they stand on, so that they stay dark shards in a
  * searchlight. On the hull their edges catch a thin cold light, by night and by day. [Claude, for testing]

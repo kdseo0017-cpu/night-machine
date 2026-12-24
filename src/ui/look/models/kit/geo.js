@@ -91,11 +91,18 @@ export class Mesher {
 
   /** One vertex; returns its index. */
   v(x, y, z, nx, ny, nz, P) {
-    _v.set(x, y, z).applyMatrix4(this.mat);
-    _nm.setFromMatrix4(this.mat);
-    _nv.set(nx, ny, nz).applyMatrix3(_nm).normalize();
-    this.p.push(_v.x, _v.y, _v.z);
-    this.n.push(_nv.x, _nv.y, _nv.z);
+    if (this.stack.length === 0) {
+      // Outside of every frame of at(): as it is.
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      this.p.push(x, y, z);
+      this.n.push(nx / l, ny / l, nz / l);
+    } else {
+      _v.set(x, y, z).applyMatrix4(this.mat);
+      _nm.setFromMatrix4(this.mat);
+      _nv.set(nx, ny, nz).applyMatrix3(_nm).normalize();
+      this.p.push(_v.x, _v.y, _v.z);
+      this.n.push(_nv.x, _nv.y, _nv.z);
+    }
     this.c.push(P.c[0], P.c[1], P.c[2]);
     this.mt.push(P.r, P.m, P.g || 0, P.t || 0);
     this.bn.push(this.bone);

@@ -31,6 +31,7 @@ import { heightOf, seenAs, speaks, throwAt } from './pastimes';
 import { dye, heartShare } from './scheme';
 import type { OtterBox } from './pick';
 import { buildModel, Stamper } from './stamp';
+import { jolt, Walls } from './walls';
 
 const TAU = 2 * Math.PI;
 /** On a part of the deck that has no walls yet. */
@@ -96,6 +97,7 @@ export class World {
   /** What rises from things in this picture: from freezers that were opened, from hand drills. */
   readonly airs: { of: KitModule; words: Words }[] = [];
   readonly outside: Outside;
+  readonly walls: Walls;
   /** Firing steps side by side are one layer instead of a piece each. */
   joinSteps = false;
   private readonly state = restState();
@@ -105,6 +107,7 @@ export class World {
   constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
     this.stamper.prepare([CREW, PEBBLE, ...Object.values(KIT), ...ITEMS]);
+    this.walls = new Walls(scene);
     this.outside = new Outside(scene, this.stamper, this.airs);
   }
 
@@ -168,45 +171,23 @@ export class World {
     const { b, d, map, cfg, config } = board;
     const { stamper, state } = this;
     const { now, wallHits } = show;
-    const joined = new Set<number>();
-    const whole = (tile: number, def: string): boolean => {
-      const base = map.base[String(tile)];
-      return base !== undefined && base.def === def && !base.wrecked && crackStage(b.damage[String(tile)] ?? 0, cfg.structures[def]?.hp ?? 0) === 0 && !joined.has(tile);
-    };
+    this.walls.update(board, wallHits);
     for (const key of Object.keys(map.base)) {
       const base = map.base[key];
       const tile = Number(key);
-      if (!base || joined.has(tile)) continue;
+      if (!base || config.buildings[base.def]?.door !== true) continue;
       const x = (tile % d.width) + 0.5;
       const y = Math.floor(tile / d.width) + 0.5;
       const stage = base.wrecked ? 5 : crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0);
       rest(state);
-      let yaw = 0;
-      let hit = base.wrecked ? undefined : wallHits.get(tile);
-      if (config.buildings[base.def]?.door === true) {
-        // Its leaves slide along the wall it stands in.
-        yaw = runsUp(board, tile) ? Math.PI / 2 : 0;
-        state.open = this.slide(tile * 2, base.door?.open === true ? 1 : 0, show.dt);
-        state.locked = this.slide(tile * 2 + 1, base.door?.locked === true ? 1 : 0, show.dt);
-      } else {
-        const tx = tile % d.width;
-        const ty = Math.floor(tile / d.width);
-        state.shade = 0.93 + hash2(tx, ty, 3) * 0.14;
-        // Broken blocks lie turned, never like the one beside them.
-        state.seed = (tx + ty + 2 * Math.floor(hash2(tx, ty, 8) * 2)) % 4;
-        state.inner = this.sheltered(board, tile);
-        // Two whole neighbours are often one long block.
-        const other = stage === 0 && hash2(tx, ty, 4) < 0.45 ? [tile + 1, tile + d.width].find((t, i) => (i === 1 || (tile + 1) % d.width !== 0) && whole(t, base.def) && this.sheltered(board, t) === state.inner) : undefined;
-        if (other !== undefined) {
-          joined.add(other);
-          state.long = true;
-          yaw = other === tile + 1 ? 0 : Math.PI / 2;
-          hit ??= wallHits.get(other);
-        }
-      }
-      // Just struck, it shakes.
-      const jolt = hit ? 0.045 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60) : 0;
-      stamper.put(kitOf(base.def), this.shape(1, 1, stage, 0), x + (hit?.dx ?? 0) * jolt, 0, y + (hit?.dy ?? 0) * jolt, yaw, state, now);
+      // Its leaf lies along the wall it stands in.
+      const yaw = runsUp(board, tile) ? Math.PI / 2 : 0;
+      state.open = this.slide(tile * 2, base.door?.open === true ? 1 : 0, show.dt);
+      state.locked = this.slide(tile * 2 + 1, base.door?.locked === true ? 1 : 0, show.dt);
+      // Just struck, it shakes, as the wall does.
+      const hit = base.wrecked ? undefined : wallHits.get(tile);
+      const by = hit ? jolt(hit) : 0;
+      stamper.put(kitOf(base.def), this.shape(1, 1, stage, 0), x + (hit?.dx ?? 0) * by, 0, y + (hit?.dy ?? 0) * by, yaw, state, now);
     }
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
@@ -228,14 +209,8 @@ export class World {
     }
   }
 
-  /** No open ground beside this tile, not even across a corner. */
-  private sheltered({ d }: Board, tile: number): boolean {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (d.deck[tile + dy * d.width + dx] !== 1) return false;
-    return true;
-  }
-
   private readonly slides = new Map<number, number>();
-  /** A door slides, and so does its bolt; they do not jump. */
+  /** A door swings, and its bar is laid on; they do not jump. */
   private slide(key: number, to: number, dt: number, pace = 5): number {
     const from = this.slides.get(key) ?? to;
     const at = to > from ? Math.min(to, from + dt * pace) : Math.max(to, from - dt * pace);
@@ -466,12 +441,14 @@ export class World {
     for (const key of Object.keys(b.crops)) {
       const crop = b.crops[key];
       const hours = cfg.day.crops[crop?.def ?? '']?.hours;
-      if (!crop?.sown || !hours) continue;
+      if (!crop || !hours) continue;
+      const kit = kitOf(crop.def);
+      if (!crop.sown && !kit.bare) continue;
       const tile = Number(key);
       rest(state);
       state.seed = tile;
-      state.grow = Math.min(1, crop.grown / hours);
-      this.stamper.put(kitOf(crop.def), ONE, (tile % d.width) + 0.5, 0, Math.floor(tile / d.width) + 0.5, 0, state, now);
+      state.grow = crop.sown ? Math.min(1, crop.grown / hours) : -1;
+      this.stamper.put(kit, ONE, (tile % d.width) + 0.5, 0, Math.floor(tile / d.width) + 0.5, 0, state, now);
     }
   }
 
@@ -693,6 +670,7 @@ export class World {
 
   dispose(): void {
     this.dropWalk();
+    this.walls.dispose();
     this.outside.dispose();
     this.stamper.dispose();
   }

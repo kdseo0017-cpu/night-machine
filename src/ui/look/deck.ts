@@ -27,6 +27,8 @@ const GROOVE = paint('#1a1b1e', 0.75);
 const COPPER = paint('#33251c', 0.6, 0.3);
 const WHITE = glow('#ffffff', 1);
 const LAMP_OFF = paint('#8c8a84', 0.35);
+/** The light strip in a wall, on trial [director 2026-12-24]: a thin line, dark by day. How wide it and its ledge are, their colours, and how bright the line itself is; the room gets the light of `Strip`. */
+const LINE_OF_LIGHT = { wide: 0.03, ledge: 0.05, off: paint('#34322f', 0.8), bed: paint('#2b2a28', 0.9), bright: 0.2 };
 
 /** A cargo deck; what is left of a wall that was torn off; the ends of its cables. */
 const BARE = paint('#6d7178', 0.5, 0.35);
@@ -401,9 +403,12 @@ export class Deck {
           const ez = y + 0.5 + dy * 0.45;
           const flat = dy !== 0;
           const zone = zoneOf(ex, ez);
-          S.box(ex, WALL_H - 0.2, ez, flat ? 1 : 0.14, 0.05, flat ? 0.14 : 1, P.steelD, { bevel: 0.015 });
-          S.box(ex, WALL_H - 0.15, ez, flat ? 1 : 0.08, 0.05, flat ? 0.08 : 1, LAMP_OFF, { bevel: 0.015 });
-          G.add(zone, (m) => m.box(ex, WALL_H - 0.15, ez, flat ? 1 : 0.08, 0.05, flat ? 0.08 : 1, WHITE, { bevel: 0.015 }));
+          const { wide, ledge, off, bed, bright } = LINE_OF_LIGHT;
+          const [lx, lz] = [x + 0.5 + dx * (0.49 - wide / 2), y + 0.5 + dy * (0.49 - wide / 2)];
+          const line = (m: Mesher, up: number, w: number, p: Paint): Mesher => m.box(lx, WALL_H - up, lz, flat ? 1 : w, 0.05, flat ? w : 1, p, { bevel: 0.015 });
+          line(S, 0.2, ledge, bed);
+          line(S, 0.15, wide, off);
+          G.add(zone, (m) => line(m, 0.15, wide, tone(WHITE, bright)));
           this.strips.push({ x: ex - dx * 0.15, z: ez - dy * 0.15, zone });
         }
       }
