@@ -6,6 +6,7 @@ import { hangsAt, onField, outward } from '../sim/battle/rig';
 import { goalOf } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
 import { disc, drawCrop, drawDerrick, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
+import type { Camera } from './camera';
 import type { Controls } from './controls';
 import { runsUp } from './doorway';
 import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
@@ -77,6 +78,7 @@ export class Overlay {
     this.ring(ctx, d.width, controls, px);
     this.arrowBelowText = false;
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
+    this.pointer(ctx, show, board, textBottom);
   }
 
   private placing(ctx: Ctx, board: Board, { preview, hover, marking }: Signs, px: number): void {
@@ -449,6 +451,38 @@ export class Overlay {
     ctx.restore();
     ctx.globalAlpha = 1;
   }
+
+  /** The machine has left the screen: an arrow at the edge, inside the part that no panel covers, points to it. It never beats: nothing is wrong. */
+  private pointer(ctx: Ctx, { camera, covered }: Show, { d }: Board, textBottom: number): void {
+    if (!outOfSight(camera, d)) return;
+    const unit = camera.height / 720;
+    const { dots, width, height } = camera;
+    const left = covered ? (covered.left + 30) * dots : 215 * unit;
+    const right = width - (covered ? (covered.right + 30) * dots : 205 * unit);
+    const top = textBottom + 26 * unit;
+    const bottom = height - (covered ? (covered.bottom + 26) * dots : 110 * unit);
+    const [midX, midY] = [(left + right) / 2, (top + bottom) / 2];
+    const dx = camera.screenX(d.box.x + d.box.w / 2) - midX;
+    const dy = camera.screenY(d.box.y + d.box.h / 2) - midY;
+    const far = Math.min((right - left) / 2 / Math.max(1, Math.abs(dx)), (bottom - top) / 2 / Math.max(1, Math.abs(dy)));
+    ctx.save();
+    ctx.setTransform(unit, 0, 0, unit, midX + dx * far, midY + dy * far);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.fillStyle = PLAN;
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.lineWidth = 2.5;
+    for (const x of [-14, 0]) {
+      polygon(ctx, [x - 9, -13, x + 3, 0, x - 9, 13, x - 2, 13, x + 10, 0, x - 2, -13]);
+      ctx.stroke();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+/** Is nothing of the whole machine left on the screen? */
+export function outOfSight(camera: Camera, { box }: Board['d']): boolean {
+  return camera.screenX(box.x + box.w) <= 0 || camera.screenX(box.x) >= camera.width || camera.screenY(box.y + box.h) <= 0 || camera.screenY(box.y) >= camera.height;
 }
 
 /** Over the head of an otter that is starving or dropping with tiredness: a bowl, or a moon. */

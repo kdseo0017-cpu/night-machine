@@ -207,7 +207,7 @@ contradicts a later decision of the director; what comes near one is noted.
 | 1.9.8 | the bar over an otter shows when it is hurt or a raid is on, yellow below 60%, red below 30% |
 | 1.10.2 | from the first strike the alarm counts the monsters left; its panel shows the time since then |
 | 1.10.4 | plans can be made, moved and undone in a raid; work on them begins when the lever is up. Turrets still move between raids only (`docs/DECISIONS.md`) |
-| 1.12.1–1.12.3 | a notch zooms by 1.2; the middle and the right button, or the space bar held down, move the view, but the right one does not while an armed otter is selected; 8 pixels are still a click; the view stops 2 tiles beyond the map; C brings it back to the machine |
+| 1.12.1–1.12.3 | a notch zooms by 1.2; the middle and the right button, or the space bar held down, move the view, but the right one does not while an armed otter is selected; 8 pixels are still a click; the view stops 2 tiles beyond the map; C brings it back to the machine. In the light the view rests on the ground while the machine drives, in the dark it goes along (director, 2026-12-25) |
 | 1.11 | a lost run goes to normal speed and pauses, and nothing sets it going again (audit). One window names the reason, offers the saves, and can be hidden to look at the base |
 
 ### Rules of the decisions log that no row above names

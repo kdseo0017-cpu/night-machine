@@ -583,7 +583,7 @@ addEventListener('keydown', (e) => {
       if (!session.playback) controls.take({ kind: 'drive' });
       break;
     case 'KeyC':
-      show.centre(session);
+      show.back(session);
       break;
     case 'KeyR':
       controls.turnCarried();
@@ -622,12 +622,20 @@ function sends(): boolean {
 }
 
 function point(e: { clientX: number; clientY: number }): Seen {
-  const k = pixelRatio();
   mouse.x = e.clientX;
   mouse.y = e.clientY;
-  const seen = painter.see(session, e.clientX * k, e.clientY * k);
-  const { width, height } = session.world.state.map;
-  controls.hover = seen.x >= 0 && seen.y >= 0 && seen.x < width && seen.y < height ? Math.floor(seen.y) * width + Math.floor(seen.x) : -1;
+  return aim();
+}
+
+/** Finds what is under the mouse, which may stand still while the picture moves. */
+function aim(): Seen {
+  const k = pixelRatio();
+  const seen = painter.see(session, mouse.x * k, mouse.y * k);
+  const { map: { width, height }, battle } = session.world.state;
+  // Where the machine is to go is a place on the ground, and between two tiles the ground is already on its way.
+  const ahead = controls.tool.kind === 'drive' && battle ? { x: battle.travel.x - session.ground.x, y: battle.travel.y - session.ground.y } : { x: 0, y: 0 };
+  const [x, y] = [Math.floor(seen.x - ahead.x), Math.floor(seen.y - ahead.y)];
+  controls.hover = x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1;
   return seen;
 }
 
@@ -666,6 +674,7 @@ view.addEventListener('pointermove', (e) => {
   // With a tool in hand the left button leaves the view where it is.
   if (press.down && press.moved && !press.dragging && !press.painting && !press.marking && !press.wipe && !press.sent && (press.pan || controls.tool.kind === 'hand')) {
     const k = pixelRatio();
+    show.along = false;
     show.camera.pan((e.clientX - mouse.x) * k, (e.clientY - mouse.y) * k);
   }
   const to = point(e);
@@ -800,6 +809,8 @@ function step(real: number, now: number, blind = false): void {
   controls.follow(session.board());
   show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
+  controls.slide(show.slid.x, show.slid.y);
+  if (show.passed.gone !== 0 && mouse.over) aim();
   // The turret in hand would cost the others a block of power: one click, and again only when the number has changed.
   const gauge = controls.gauge(session);
   if (controls.tool.kind === 'hand') broke = -1;
