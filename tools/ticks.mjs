@@ -9,7 +9,7 @@
  * as slower.
  */
 import { execFile, execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -25,6 +25,9 @@ const SCENES = {
   raid40: 'raid of 40',
   raid200: 'raid of 200',
 };
+/** Bases out of records, taken with `npm run layout`. */
+const LAYOUTS = Object.fromEntries(readdirSync(join(root, 'tools', 'ticks')).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), join(root, 'tools', 'ticks', f)]));
+for (const name of Object.keys(LAYOUTS)) SCENES[name] = 'a base as somebody played it, in its heaviest hour';
 const ROUNDS = 2;
 /** From this share more than before a number is marked: less than that the computer does by itself, most of all to a single tick. */
 const WORSE = { mean: 0.1, p99: 0.15, most: 0.3, cold: 0.3 };
@@ -48,7 +51,7 @@ async function bundle(side) {
     from = join(out, 'src-before');
     mkdirSync(join(from, 'tools', 'ticks'), { recursive: true });
     execFileSync('tar', ['-x', '-C', from], { input: git('archive', commit, 'src') });
-    copyFileSync(join(root, 'tools', 'ticks', 'bench.ts'), join(from, 'tools', 'ticks', 'bench.ts'));
+    for (const file of ['bench.ts', 'layout.ts']) copyFileSync(join(root, 'tools', 'ticks', file), join(from, 'tools', 'ticks', file));
   }
   const outfile = join(out, `${side}.mjs`);
   const options = { entryPoints: [join(from, 'tools', 'ticks', 'bench.ts')], bundle: true, format: 'esm', platform: 'node', target: 'node22', logLevel: 'warning' };
@@ -62,7 +65,7 @@ async function bundle(side) {
 const run = promisify(execFile);
 async function measure(file, scene) {
   try {
-    return JSON.parse((await run('node', [file, scene], { maxBuffer: 1 << 26 })).stdout);
+    return JSON.parse((await run('node', [file, LAYOUTS[scene] ?? scene], { maxBuffer: 1 << 26 })).stdout);
   } catch (e) {
     return { failed: String(e.stderr || e.message).split('\n').find((l) => /Error/.test(l)) ?? String(e.message) };
   }

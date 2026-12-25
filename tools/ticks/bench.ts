@@ -1,19 +1,21 @@
 /**
  * What a tick costs, in some scenes that are the same every time. One process measures one scene of one version:
  * tools/ticks.mjs bundles this file with the sources of each version and lays the results side by side.
- *   node <bundle> <scene>     prints one line of JSON
+ *   node <bundle> <scene>     prints one line of JSON; <scene> may be the file of a layout (./layout.ts)
  * In the bundle that counts (./count.mjs) the scene is played once, and the line has the counts for each tick.
  *
  * A scene is played over and over from the same world, so tick number n does the same work every time. What counts for a
  * tick is the shortest of its times, for a hiccup of the computer hits another tick each time and drops out. Only the mean
  * takes the middle one, so that clearing away memory stays in it.
  */
+import { readFileSync } from 'node:fs';
 import { Session } from 'node:inspector';
 import { START_CONFIGS, type GameConfig, type StartDef } from '../../src/config';
 import { hashWorld } from '../../src/core';
 import type { World } from '../../src/core/types';
 import { createGameSim } from '../../src/sim';
-import type { GameCommand } from '../../src/sim/types';
+import type { GameCommand, GameEvent } from '../../src/sim/types';
+import { furnish, startFrom, type Layout } from './layout';
 
 /** Times each scene is played for the clock, after one time to warm up, and as often again for the profile. */
 const TIMES = 3;
@@ -23,6 +25,7 @@ const LEAD = 20;
 
 interface Scene {
   config: GameConfig;
+  seed?: number;
   /** Ticks that count. LEAD more go before them, for what is only worked out anew because the scene was just set up. */
   ticks: number;
   /** Before the clock starts. */
@@ -35,6 +38,8 @@ type Spot = { def: string; x: number; y: number };
 interface Run {
   world: World;
   step(...commands: GameCommand[]): void;
+  /** Without a tick. */
+  order(...commands: GameCommand[]): void;
   tile(x: number, y: number): number;
 }
 
@@ -146,21 +151,30 @@ const SCENES: Record<string, Scene> = {
   raid200: raid(200),
 };
 
+/** A base out of a record, as it was in its heaviest hour. */
+function played(file: string): Scene {
+  const layout = JSON.parse(readFileSync(file, 'utf8')) as Layout;
+  const config = startFrom(layout);
+  return { config, seed: layout.seed, ticks: 1200, prepare: (run) => furnish(run.world, config, layout, run.order) };
+}
+
 const name = process.argv[2] ?? '';
-const scene = SCENES[name];
+const scene = name.endsWith('.json') ? played(name) : SCENES[name];
 if (!scene) throw new Error(`scenes: ${Object.keys(SCENES).join(', ')}`);
 const sim = createGameSim(scene.config);
 /** Only the bundle that counts sets these up, by its banner. */
 const { counts } = globalThis as { counts?: Record<string, number> };
 
-const start = sim.createWorld(8);
+const start = sim.createWorld(scene.seed ?? 8);
 const { deck } = start.state.battle ?? { deck: { x: 0, y: 0 } };
 let refused = '';
+const heard = ({ events }: { events: readonly GameEvent[] }): void => {
+  for (const e of events) if (e.type === 'command.rejected') refused = e.reason;
+};
 scene.prepare({
   world: start,
-  step: (...commands) => {
-    for (const e of sim.step(start, commands).events) if (e.type === 'command.rejected') refused = e.reason;
-  },
+  step: (...commands) => heard(sim.step(start, commands)),
+  order: (...commands) => heard(sim.order(start, commands)),
   tile: (x, y) => (deck.y + y) * start.state.map.width + deck.x + x,
 });
 const plans = start.state.battle?.jobs.length ?? 0;
