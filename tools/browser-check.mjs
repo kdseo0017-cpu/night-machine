@@ -1299,11 +1299,14 @@ await clickTile(bench.x, bench.y);
 expect((await battle()).targets.component.count === 0 && (await status('쉬는 중')), `nothing is made but for plans until the player asks for it (${await text('#info')})`);
 await wordsWhole('the workbench at rest');
 await shot('g1-workbench-at-rest');
-// Components are counted one by one: up to six, down and back.
+// Components are counted one by one: up to six, down and back. The clock stands still: with slow drawing
+// the one that is being made would be finished between two clicks, and the count would be another.
+await press('#pause');
 for (const amount of [5, 6, 1, 6]) {
   await order('component', amount);
   expect((await battle()).targets.component.count === amount, `${amount} components can be ordered`);
 }
+await press('#pause');
 // The three ways stand side by side, and the number comes along. It stays with six aboard: the refinery takes some.
 for (const [way, number] of [['stock', 6], ['endless', 6], ['count', 6], ['stock', 6]]) {
   await press(`#info .order[data-target="component"] .ways button >> nth=${['count', 'stock', 'endless'].indexOf(way)}`);
