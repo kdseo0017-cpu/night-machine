@@ -1222,14 +1222,14 @@ await clickTile(4, -1);
 await panelWhole('a rig');
 await shot('b4-rigs');
 
-// The way to shale: a sign only while Drive is in hand, and under nothing. Near the machine no field is in view, as good as always.
+// The ways to shale and iron: signs only while Drive is in hand, and under nothing. Near the machine neither is in view, as good as always.
 await page.keyboard.press('Escape');
-const wayOf = () => page.evaluate(() => {
-  const e = document.getElementById('toField');
+const wayOf = (id = 'toField') => page.evaluate((id) => {
+  const e = document.getElementById(id);
   const r = e.getBoundingClientRect();
   const over = [...document.querySelectorAll('#bar, #top > *, #left > *, #right > *, #hud > footer > *, #hud > .panel')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; });
-  return { shown: !e.hidden, text: e.textContent.trim(), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: over.map((x) => x.id || x.className) };
-});
+  return { shown: !e.hidden, text: e.textContent.trim(), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: over.map((x) => x.id || x.className), x: r.left, y: r.top };
+}, id);
 await page.evaluate(() => globalThis.nightMachine.look(11, 4, 4));
 await wait(200);
 expect(!(await wayOf()).shown, 'nothing points at shale while the hand is empty');
@@ -1237,10 +1237,13 @@ await page.keyboard.press('m');
 await wait(300);
 const way = await wayOf();
 expect(way.shown && way.inside && way.over.length === 0 && way.text === '', `with Drive in hand a sign without words points at the next field, clear of every panel (${JSON.stringify(way)})`);
+// And one at the next great lode, beside it where both lie the same way.
+const iron = await wayOf('toLode');
+expect(iron.shown && iron.inside && iron.over.length === 0 && iron.text === '' && Math.max(Math.abs(iron.x - way.x), Math.abs(iron.y - way.y)) >= 50, `and another at the next great lode (${JSON.stringify(iron)})`);
 await shot('b5-way-to-shale');
 await page.keyboard.press('Escape');
 await wait(200);
-expect(!(await wayOf()).shown, 'and it is gone when Drive is put away');
+expect(!(await wayOf()).shown && !(await wayOf('toLode')).shown, 'and both are gone when Drive is put away');
 }
 
 // ---------------------------------------------------------------- digging outside

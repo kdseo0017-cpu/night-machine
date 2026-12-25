@@ -44,6 +44,7 @@ const LOOKS: Record<string, Look> = {
   module: { shape: 'deck', face: '#6d7780', light: '#aab6bf', dark: '#343b41', accent: '#ff9a2e' },
   tallRock: { shape: 'rock', face: '#7f786d', light: '#a49c8e', dark: '#4b463f', accent: '#5f594f' },
   oreVein: { shape: 'vein', face: '#6f5d50', light: '#94806f', dark: '#40342c', accent: '#e0793a' },
+  richVein: { shape: 'vein', face: '#5b6068', light: '#8b929c', dark: '#4a2c20', accent: '#b8512a' },
   field: { shape: 'field', face: '#2a2b38', light: '#4a4c62', dark: '#1c1d27', accent: '#5d6080' },
   shard: { shape: 'shard', face: '#38332f', light: '#8d857b', dark: '#1d1a18', accent: '#ff5a4c' },
   shelled: { shape: 'shard', face: '#4a4a4f', light: '#a7a9ad', dark: '#1a1a1d', accent: '#ff5a4c', shell: true },

@@ -29,7 +29,7 @@ import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
 import { findPath } from '../src/sim/pathfinding/pathfinding';
-import { crush, fieldsOnMap } from '../src/sim/battle/terrain';
+import { crush, fieldsOnMap, leftInLode, nearestLode } from '../src/sim/battle/terrain';
 import type { BattleState } from '../src/sim/battle/types';
 import type { GameCommand } from '../src/sim/types';
 import { monkey, PRESSED } from './bots/monkey';
@@ -411,6 +411,55 @@ function growing(seed: number): boolean {
   return fail('never done');
 }
 for (let i = 0; i < 2; i++) if (!growing(4000 + i * 7919)) failures++;
+
+/**
+ * A great lode beside the machine, marked as a whole and dug out to the last piece: the runs above are nowhere near one.
+ * The game is saved and loaded every second, and compared with one that is not.
+ */
+function mined(seed: number): boolean {
+  const { land, terrain, raids } = battleConfig.battle;
+  // As much as the racks of the start take: nobody builds here.
+  const { lodes } = land;
+  const rich = terrain[lodes.def];
+  if (!rich) return false;
+  const battle = createGameSim({ ...battleConfig, battle: { ...battleConfig.battle, terrain: { ...terrain, [lodes.def]: { ...rich, amount: 1 } }, raids: { ...raids, on: false } } });
+  const { tickRate, version, battle: numbers } = battle.config;
+  const world = battle.createWorld(seed);
+  const b0 = world.state.battle as BattleState;
+  const { width } = world.state.map;
+  const { size } = b0.deck;
+  const lode = nearestLode(numbers, seed, b0, { x: b0.deck.x, y: b0.deck.y, w: size, h: size });
+  const fail = (why: string): boolean => {
+    console.log(`FAIL a great lode, seed ${seed}: ${why}`);
+    return false;
+  };
+  if (!lode) return fail('there is none');
+  b0.travel.x = lode.x - b0.deck.x;
+  b0.travel.y = lode.y - b0.deck.y - size - 5;
+  crush(numbers, seed, b0, width);
+  battle.dropDerived(world);
+  let copy = loadWorld(saveWorld(world), version);
+  const tiles = lode.tiles.map((t) => (t.y - b0.travel.y) * width + t.x - b0.travel.x);
+  for (let i = 0; i < 4 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
+    const b = world.state.battle as BattleState;
+    const commands: GameCommand[] = i === tickRate ? [{ type: 'dig.mark', tiles, on: true }] : [];
+    const mark = markBattle(b, world, battle.config);
+    const { rejected } = battle.step(world, commands);
+    battle.step(copy, commands);
+    if (rejected.length > 0) return fail(`the order is refused: ${rejected[0]?.reason}`);
+    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (i % tickRate !== 0) continue;
+    if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+    copy = loadWorld(saveWorld(copy), version);
+    if (leftInLode(numbers, b, lode) === 0) {
+      console.log(`ok   a great lode, seed ${seed}: ${tiles.length} tiles dug out after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+      return true;
+    }
+  }
+  return fail(`${leftInLode(numbers, world.state.battle as BattleState, lode)} pieces are still in it`);
+}
+for (let i = 0; i < 2; i++) if (!mined(5000 + i * 7919)) failures++;
 
 /** One that is down and carried to a bed on order until it is up again: in the runs above whoever falls in a raid seldom gets up. */
 function rescued(seed: number): boolean {

@@ -226,6 +226,41 @@ export function drawVein(ctx: Ctx, x: number, y: number, seed: number, look: Loo
   }
 }
 
+/** Blocks of ore on one tile of a great lode, and crumbs on the floor of the trench. [Claude, for testing] */
+const LODE = { blocks: 9, crumbs: 5 };
+
+/** One tile of a great lode: blocks of iron, close together in rust red earth; where they are dug out, a trench with crumbs. */
+export function drawLode(ctx: Ctx, x: number, y: number, seed: number, look: Look, left: number): void {
+  const rand = scatter(seed);
+  const rim: number[] = [];
+  for (const [cx, cy] of [[0, 0], [0.5, -0.08], [1, 0], [1.08, 0.5], [1, 1], [0.5, 1.08], [0, 1], [-0.08, 0.5]] as const) rim.push(x + cx + (rand() - 0.5) * 0.24, y + cy + (rand() - 0.5) * 0.24);
+  ctx.fillStyle = look.dark;
+  polygon(ctx, rim);
+  ctx.fill();
+  if (left < 1) {
+    ctx.fillStyle = `rgba(20,13,9,${(0.55 * (1 - left)).toFixed(2)})`;
+    ctx.fillRect(x, y, 1, 1);
+  }
+  const shown = Math.ceil(LODE.blocks * left);
+  for (let i = 0; i < LODE.blocks; i++) {
+    const [cx, cy] = [x + 0.17 + 0.33 * (i % 3) + (rand() - 0.5) * 0.16, y + 0.17 + 0.33 * Math.floor(i / 3) + (rand() - 0.5) * 0.16];
+    const [r, turn, steel] = [0.15 + 0.08 * rand(), rand() * Math.PI, rand() < 0.5];
+    // They go here and there, not row by row.
+    if ((i * 5 + 2) % LODE.blocks >= shown) continue;
+    const at = (k: number, far: number): [number, number] => [cx + Math.cos(turn + (k * Math.PI) / 2.5) * r * far, cy + Math.sin(turn + (k * Math.PI) / 2.5) * r * far];
+    ctx.fillStyle = steel ? look.face : look.accent;
+    polygon(ctx, [0, 1, 2, 3, 4].flatMap((k) => at(k, k % 2 ? 1 : 1.2)));
+    ctx.fill();
+    ctx.fillStyle = steel ? look.light : 'rgba(255,190,150,0.18)';
+    polygon(ctx, [...at(2.4, 1), ...at(3.2, 1), ...at(3.1, 0.35)]);
+    ctx.fill();
+  }
+  for (let i = 0; i < LODE.crumbs * (1 - left); i++) {
+    ctx.fillStyle = i % 2 ? look.accent : look.face;
+    ctx.fillRect(x + 0.1 + rand() * 0.75, y + 0.1 + rand() * 0.75, 0.07, 0.06);
+  }
+}
+
 /** One tile of tall rock: broken, angular, matte. It fills its tile, since the whole tile blocks. `left` = the share not dug yet. */
 export function drawRock(ctx: Ctx, x: number, y: number, seed: number, look: Look, left = 1): void {
   if (left < 1) {

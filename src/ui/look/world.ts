@@ -451,7 +451,11 @@ export class World {
         const land = d.land[tile] as number;
         // The same piece keeps its shape while it passes.
         const at = { x, y, column: x + b.travel.x, row: y + b.travel.y };
-        if (land > 0 && d.deck[tile] !== 1) {
+        if (d.lode[tile] === 1 && d.deck[tile] !== 1) {
+          // Where it is dug out a trench stays.
+          const { def } = cfg.land.lodes;
+          this.outside.ground({ ...at, def, left: leftIn(board, tile) / (cfg.terrain[def]?.amount || 1), joins: joinsOf((dx, dy) => d.lode[tile + dy * width + dx] === 1), marked: isMarked(board, tile) }, level, ahead);
+        } else if (land > 0 && d.deck[tile] !== 1) {
           const def = kinds[land - 1] as string;
           const left = leftIn(board, tile) / (cfg.terrain[def]?.amount || 1);
           this.outside.ground({ ...at, def, left, joins: joinsOf((dx, dy) => d.land[tile + dy * width + dx] === land), marked: isMarked(board, tile) }, level, ahead);

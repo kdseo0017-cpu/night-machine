@@ -31,7 +31,7 @@ export interface GroundTile {
   y: number;
   column: number;
   row: number;
-  /** What is left of it, 0-1. A field of shale that is empty still shows where it was. */
+  /** What is left of it, 0-1. A field of shale or a great lode that is empty still shows where it was. */
   left: number;
   joins: Joins;
   /** The player wants it dug. */
@@ -164,7 +164,6 @@ export class Outside {
 
   /** One tile of rock, ore or shale. `level` = where the ground lies; `ahead` = how far it still is from its tile, between two of them. */
   ground(tile: GroundTile, level: number, ahead = { x: 0, y: 0 }): void {
-    if (tile.left <= 0 && tile.def !== 'field') return;
     const s = rest(this.state);
     s.seed = hash2(tile.column, tile.row, 83);
     s.amount = tile.left;

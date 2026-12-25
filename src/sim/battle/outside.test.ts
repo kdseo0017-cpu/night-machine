@@ -57,6 +57,8 @@ describe('the ground', () => {
         eachStanding(B, seed, b, W, W, (t, def) => {
           const beside = [from(t % W), from(Math.floor(t / W))] as const;
           if (B.terrain[def]!.blocksMove) expect(Math.max(...beside)).toBeGreaterThan(B.land.clearance);
+          // A great lode comes on top of what every stop has.
+          if (def === B.land.lodes.def) return;
           if (beside[0] ** 2 + beside[1] ** 2 <= near ** 2 && Math.max(...beside) > 0) got[B.terrain[def]!.item as 'stone' | 'ore'] += B.terrain[def]!.amount;
         });
         expect(got.stone).toBeGreaterThan(0);
