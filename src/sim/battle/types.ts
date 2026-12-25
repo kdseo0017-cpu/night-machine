@@ -482,7 +482,7 @@ export interface BattleState {
   adjust: number;
   /** Calendar tick of the next alarm. */
   nextRaid: number;
-  /** The four sides raids come from (raid.ts, sideOf), the next one first; one that was used goes to the end. Never shown. */
+  /** The sides raids are still to come from in this round of four (raid.ts, sideOf), the next one first; empty = the next raid draws a new order. Never shown. */
   sides: number[];
   leverDown: boolean;
   /** Set from the alarm until the last monster is dead. */
