@@ -160,6 +160,22 @@ const parts = {
       await p.drawers();
     },
   },
+  call: {
+    save: 'calls',
+    takes: 2,
+    play: async (p) => {
+      await p.measure('somebody calls');
+      await p.open('the call', () => p.game.press('[data-chip="call"]'), () => p.page.keyboard.press('Escape'));
+    },
+  },
+  four: {
+    save: 'four',
+    takes: 2,
+    play: async (p) => {
+      await p.measure('a crew of four');
+      for (const [name, key] of [['work table of four', 'KeyT'], ['the recorder in the log', 'KeyJ']]) await p.open(name, () => p.page.keyboard.press(key), () => p.page.keyboard.press(key));
+    },
+  },
   first: {
     press: AT.start,
     takes: 3,

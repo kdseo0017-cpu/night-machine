@@ -32,7 +32,7 @@ const STAND = {
   morning: { flame: [1, 1], shard: [0, 0], shelled: [0, 0] },
 };
 Object.assign(PICTURES, {
-  stand: { save: 'four', stand: STAND.four, size: [480, 480], bright: 60, shows: 'one of everything that is approved, each by itself, at noon' },
+  stand: { save: 'bench-four', stand: STAND.four, size: [480, 480], bright: 60, shows: 'one of everything that is approved, each by itself, at noon' },
   standRaid: { save: 'morning', stand: STAND.morning, size: [480, 480], bright: 60, shows: 'the monsters and the flame turret, each by itself, in the morning' },
 });
 /** Where each of them stands, from the corner of the core: the last of its kind, since the first are at work in the middle of others. */

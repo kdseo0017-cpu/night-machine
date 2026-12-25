@@ -78,14 +78,14 @@ export function tidy(dir, group, now = Date.now()) {
 /** Marks it as used just now. */
 export const use = (at) => utimesSync(at, new Date(), new Date());
 
-/** Saves that the bench of the look makes (tools/look-scenes.ts), so that there is one of each. */
-const BENCH = ['four'];
+/** `bench-four` is the scene `four` of the bench of the look (tools/look-scenes.ts), so that there is one of each. */
+const BENCH = 'bench-';
 /**
  * The saves by name (tools/scenes.ts), made side by side. They are kept under a name that says which rules made them, so
  * the second run finds them ready.
  */
 export async function saves(names, tool = join(root, 'dist', 'tools', 'scenes.mjs'), dir = join(root, 'dist', 'scenes')) {
-  const from = (name) => join(dirname(tool), BENCH.includes(name) ? 'look-scenes.mjs' : 'scenes.mjs');
+  const from = (name) => join(dirname(tool), name.startsWith(BENCH) ? 'look-scenes.mjs' : 'scenes.mjs');
   const made = await Promise.all(
     [...new Set(names)].map(async (name) => {
       const maker = from(name);
@@ -97,14 +97,15 @@ export async function saves(names, tool = join(root, 'dist', 'tools', 'scenes.mj
       if (!existsSync(file)) {
         // Another check may be making the same one: each writes into a place of its own, and the name is given at the end.
         const own = mkdtempSync(join(kept, `${name}-`));
-        await run(process.execPath, [maker, own, name]);
-        renameSync(join(own, `${name}.json`), file);
+        const called = name.startsWith(BENCH) ? name.slice(BENCH.length) : name;
+        await run(process.execPath, [maker, own, called]);
+        renameSync(join(own, `${called}.json`), file);
         rmSync(own, { recursive: true, force: true });
       }
       return [name, readFileSync(file, 'utf8')];
     }),
   );
-  tidy(dir, (name) => /^[0-9a-f]{12}$/.test(name) && (BENCH.some((x) => existsSync(join(dir, name, `${x}.json`))) ? 'bench' : 'scenes'));
+  tidy(dir, (name) => /^[0-9a-f]{12}$/.test(name) && (readdirSync(join(dir, name)).some((x) => x.startsWith(BENCH)) ? 'bench' : 'scenes'));
   return Object.fromEntries(made);
 }
 
