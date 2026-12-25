@@ -404,6 +404,8 @@ export interface BattleConfig {
     /** A pusher looks this often whether a place nearer the wall has fallen free, each in its own time. */
     closeUpSeconds: number;
   };
+  /** An outside monster goes for a place that breaks sooner when the way there is at most so many tiles longer than to the nearest one. */
+  weakSpots: { tiles: number };
   breach: {
     /** Walking distance (tiles) up to which every monster goes in through a new hole. */
     certain: number;
@@ -898,6 +900,7 @@ export const battleNumbers: BattleConfig = {
   },
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
+  weakSpots: { tiles: 8 }, // [director 2026-12-25, for testing]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
     standbyShare: 0.1, // [director 2026-12-22]

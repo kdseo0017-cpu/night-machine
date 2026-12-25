@@ -135,6 +135,17 @@ describe('a plan for a turret', () => {
     }
   });
 
+  it('what an otter carries from one rack to another is aboard: nothing is made in its place', () => {
+    const t = house([], { research: ['refinery'] });
+    const need = recipes![FLAME]!.takes[PART]!;
+    t.step({ type: 'debug.goods', item: PART, amount: need }, { type: 'build.place', def: FLAME, tile: t.at(4, 0), turned: false });
+    expect(owed(board(t), PART)).toBe(0);
+    for (const goods of Object.values(t.b.stock)) delete goods[PART];
+    expect(owed(board(t), PART)).toBe(need);
+    Object.assign(t.b.otters[0]!, { carry: { item: PART, amount: need, fresh: 1 }, haul: { item: PART, amount: need, picks: [], to: { at: 'tile', id: t.at(6, 6) } } });
+    expect(owed(board(t), PART)).toBe(0);
+  });
+
   it('for a flame turret needs the refinery researched', () => {
     const t = house([], { research: [] });
     expect(t.reason({ type: 'build.place', def: FLAME, tile: t.at(4, 0), turned: false })).toBe('needsResearch');

@@ -225,7 +225,14 @@ export function awaited(g: Board, item: string): number {
     const place: Place = { at: 'object', id: o.id };
     held += Math.max(0, inside(g, o, item) - available(g, place, item)) + promised(g, place, item, 'in');
   }
+  // Neither does what somebody carries to another place aboard.
+  for (const o of g.b.otters) if (o.haul?.item === item && (o.haul.to.at === 'tile' || isTank(g, o.haul.to))) held += o.haul.amount;
   return Math.max(0, need - atHand(g, item) - held);
+}
+
+function isTank(g: Board, place: Place): boolean {
+  const o = place.at === 'object' ? g.d.objects.get(place.id) : undefined;
+  return o !== undefined && objectDef(g.cfg, o).tankVolume > 0;
 }
 
 /** What a device has in its tray for its next pieces: not what somebody is on the way to fetch out of it. */

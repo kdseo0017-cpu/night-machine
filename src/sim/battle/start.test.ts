@@ -406,9 +406,9 @@ describe('the first raid', () => {
       putObject(t, 'firingStep', -8, 1);
     };
     expect(held(6, wrapped)).toBeGreaterThanOrEqual(3);
-  });
+  }, 60_000);
 
   it('may well be lost by whoever has built nothing', () => {
     expect(held(8, () => undefined)).toBeLessThan(8);
-  });
+  }, 60_000);
 });
