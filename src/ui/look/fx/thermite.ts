@@ -741,7 +741,7 @@ export class Thermite implements Guest {
     const h = (i: number, k: number): number => hash2(i, b.seed, k);
     const flash = Math.max(0, 1 - b.age / 0.13) ** 1.5 * (calm ? 0.5 : 1);
     if (flash > 0) {
-      s.streak(b.x - 0.05, b.y, b.z, b.x + 0.05, b.y, b.z, 0.62, 6 * flash, 5.5 * flash, 4.4 * flash, SHAPE.disc);
+      s.streak(b.x - 0.6, b.y, b.z, b.x + 0.6, b.y, b.z, 0, 6 * flash, 5.5 * flash, 4.4 * flash, SHAPE.disc);
       for (let i = 0; i < 7; i++) {
         const a = b.angle + (i + 0.8 * (h(i, 31) - 0.5)) * (TAU / 7);
         const far = (0.8 + 1.9 * h(i, 32) ** 2) * (0.6 + 0.4 * smoothstep(0, 0.05, b.age));
@@ -753,12 +753,14 @@ export class Thermite implements Guest {
     const out = 0.35 + 1.5 * (1 - Math.exp(-b.age * 6));
     for (let i = 0; i < 64; i++) {
       // Whole at first; then one piece after the other is gone.
-      const k = fade * (1 - smoothstep(0.05, 0.28, b.age - 0.35 * h(i >> 2, 34))) * (0.4 + 0.6 * h(i, 35)) * 0.4;
+      const k = fade * (1 - smoothstep(0.05, 0.28, b.age - 0.35 * h(i >> 2, 34))) * (0.4 + 0.6 * h(i, 35)) * 0.09;
       if (k < 0.005) continue;
       const a = ((i + h(i, 36)) / 64) * TAU;
       const r = out * (1 + 0.2 * (h(i, 33) - 0.5) + 0.14 * Math.sin(a * 3 + b.seed));
       const [x, y, z] = [b.x + Math.cos(a) * r + wind[0] * b.age, b.y - 0.1, b.z + Math.sin(a) * r + wind[1] * b.age];
-      s.streak(x - 0.02, y, z, x + 0.02, y, z, 0.2 + 0.24 * h(i, 37) + 0.3 * b.age, k, 0.96 * k, 0.88 * k, SHAPE.disc);
+      // A disc is as wide as its line is long.
+      const wide = 0.14 + 0.14 * h(i, 37) + 0.3 * b.age;
+      s.streak(x - wide, y, z, x + wide, y, z, 0, k, 0.96 * k, 0.88 * k, SHAPE.disc);
     }
   }
 
@@ -824,7 +826,7 @@ export class Thermite implements Guest {
       gas.put(put);
     }
     for (const [i, b] of this.bursts.entries()) {
-      Object.assign(put, { x: b.x + wind[0] * 0.8 * b.age, y: b.y - 0.5, z: b.z + wind[1] * 0.8 * b.age, outside: true, scale: 0.4, turn: b.angle, mirrored: b.seed % 2 === 0, t: 0.1 + b.age * 1.1, fade: 0.8, own: rig.place(820 + i), calm });
+      Object.assign(put, { x: b.x + wind[0] * 0.8 * b.age, y: b.y - 0.5, z: b.z + wind[1] * 0.8 * b.age, outside: true, scale: 0.4, turn: b.angle, mirrored: b.seed % 2 === 0, t: 0.1 + b.age * 1.1, fade: 0.8 * smoothstep(0.1, 0.3, b.age), own: rig.place(820 + i), calm });
       gas.put(put);
     }
     return gas.end();
