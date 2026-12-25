@@ -142,12 +142,10 @@ export function pagesHtml(session: Session, board: Board, o: Otter, open: OtterT
   return `${open === '' ? '' : `<div class="page">${open === 'state' ? needsHtml(session, board, o) : skillsHtml(board, o)}</div>`}<div class="tabs">${tabs}</div>`;
 }
 
-/** The page of its needs: the mood, where it goes and why, and what wears it out. */
+/** The page of its needs: the mood, where it goes and why, and what wears it out. How full and how rested it is stands in the bars of the card. */
 export function needsHtml(session: Session, board: Board, o: Otter): string {
   const parts: string[] = [moodHtml(session, board, o)];
-  const { hunger, rest, malnutrition } = board.cfg.day;
-  const gauge = (name: string, value: number, low: boolean): string => meter(t(name), Math.round(value), 100, low ? '#ff5a4c' : '#9fc4d8');
-  parts.push(gauge('otter.hunger', o.hunger, o.hunger < hunger.low), gauge('otter.rest', o.rest, o.rest < rest.low));
+  const { malnutrition } = board.cfg.day;
   if (o.exhaustion > 0.005) parts.push(meter(t('otter.exhaustion'), percent(o.exhaustion), 100, '#d8763a', '%'));
   if (o.malnutrition > 0.005) parts.push(meter(t('otter.malnutrition'), percent(o.malnutrition), 100, o.malnutrition >= malnutrition.critical ? '#ff5a4c' : '#d8763a', '%'));
   if (o.wornOut) parts.push(`<div class="bad">${escape(t('otter.wornOut', { n: sleepLeft(board, o) }))}</div>`);

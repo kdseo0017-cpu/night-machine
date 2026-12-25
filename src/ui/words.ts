@@ -241,7 +241,7 @@ function outsideHtml(board: Board, tile: number): string {
 export function otterHtml(session: Session, board: Board, o: Otter, tab: OtterTab = ''): string {
   const { cfg, b } = board;
   const { hunger, rest } = cfg.day;
-  const bar = (key: string, value: number, color: string, ask = ''): string => `<div class="thin"${ask ? ` data-ask="${ask}"` : ''}><span>${escape(t(key))}</span><div><u style="width:${Math.round(value)}%;background:${color}"></u></div></div>`;
+  const bar = (key: string, value: number, color: string, ask = ''): string => `<div class="thin"${ask ? ` data-ask="${ask}"` : ''}><span>${escape(t(key))} <b>${Math.round(value)}</b></span><div><u style="width:${Math.round(value)}%;background:${color}"></u></div></div>`;
   const scarf = OTTER_SCARVES[b.otters.indexOf(o) % OTTER_SCARVES.length] ?? OTTER_SCARVES[0];
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
   const hurt = o.hp < cfg.otter.hp ? meter(t('otter.health'), Math.max(0, Math.ceil(o.hp)), cfg.otter.hp, '#5dff9a') : '';

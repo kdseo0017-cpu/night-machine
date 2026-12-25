@@ -268,8 +268,8 @@ const scenes = {
     for (const def of ['workbench', 'researchBench', 'materialRack', 'stove', 'smelter', 'heart']) {
       await click(def);
       if (await page.isVisible('#info')) await measure(`panel of ${def}`);
-      else console.log(`   no panel of ${def}`);
-      await escape();
+      else note('panels', '', '', `no panel of ${def}`);
+      // Once more would open the menu.
       await escape();
     }
     await press('#goods [data-product]');
