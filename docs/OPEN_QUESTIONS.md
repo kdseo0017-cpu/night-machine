@@ -112,7 +112,7 @@ The people of `tools/bots/people.ts`, 20 seeds each, the state before the rescue
 | exploiter | 12 / 11 / 11 / 11 | 13 / 13 / 13 / 8 |
 | novice | 8 / 0 / 0 / 0 | 7 / 7 / 1 / 0 |
 
-All 27 that reached the four dark days came through, with 146 hours of fuel or more at their start. Every loss is a raid, at tier 1 with two modules. In the long rhythm the novice falls sooner, at the fifth raid: no dark days lie between it and the fourth.
+All 27 that reached the four dark days came through, with 146 hours of fuel or more at their start. Every loss is a raid, at tier 1 with two modules. In the long rhythm the novice falls sooner, at the fifth raid. The lab found it there with 23 basic turrets and more on the first generator, whose standby draw leaves too little to fire with; why the rhythm brings that forward was not looked into.
 
 ### Is the dark empty?
 
