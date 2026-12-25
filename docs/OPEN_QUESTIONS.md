@@ -629,6 +629,15 @@ The director decided: in the light the picture rests on the ground and the machi
 - **VW-R4 When the dark falls on the way** the view goes along from where it is just then; it does not jump to the machine.
 - **VW-R5 A mouse that stands still** points at whatever passes under it. With a tool held down nothing is drawn or wiped on what has merely passed.
 
+## Speed falls back only for the ticks (2026-12-25)
+
+On a slow computer 6x fell to 3x although the rules took less than a fifth of the time: slow pictures bring many ticks into one frame, and 8 ms for all of them were soon over.
+
+- **SP-R1 The share decides** *(for testing; in place of the 8 ms, three frames in a row, of raids-screen.md 1.7.5)*: over stretches of one second of real time, ticks that take more than half of it cost one step of speed. A pause begins a new stretch. The rest of 1.7.5 stays: one step at a time, a short line about it, never below 1x and never up again by itself.
+- **Measured** (cloud container, Node 22; four bot games of 21 days, their raids cut short so that they last; 455,000 ticks each): 0.07 ms a tick on average, from the first day to the last. One tick in 5,500 takes more than 5 ms. A whole second of 6x is about 13 ms of work.
+- **The first tick of a game** takes 20 to 60 ms, once: rooms and other maps are worked out before the engine has warmed up.
+- **The two worst causes after that, not mended:** (1) the tick of a raid's alarm, 12 to 25 ms: the ways over the whole map are worked out twice in that one tick, once for where the monsters start (`hullField`) and once for where they go (`refreshOutField`). (2) Otters looking for work, 5 to 12 ms: when several choose in the same tick, each goes through all tasks, stocks and distances (`decide`, `theTable`). This is the most frequent one, more than a quarter of the ticks above 5 ms; clearing away memory is behind another fifth.
+
 ## Small windows (2026-12-25)
 
 The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.
