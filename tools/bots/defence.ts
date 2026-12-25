@@ -9,8 +9,6 @@
  * - shocks: the sensible one with the refinery and then the shockwave researched. It keeps as many charges as the rules
  *   allow, and in a raid an otter on a firing step fires when six or more monsters that are not held already stand
  *   before a wall of its step. It never sends an otter back for a second charge.
- * - grows: the sensible one that has the next tier of the generator researched first, keeps the components for it, orders
- *   it, joins a third module and goes on with four turrets more: what raids do to a base that grows.
  *
  * This file takes no value from ./battlebots.ts while it is loaded: that one calls `defencePlans` while it is.
  */
@@ -25,7 +23,7 @@ import type { BattleState } from '../../src/sim/battle/types';
 import type { GameCommand } from '../../src/sim/types';
 import { spare, type Buy, type Plan } from './battlebots';
 
-export type DefenceBot = 'banded' | 'concrete' | 'wallsOnly' | 'shocks' | 'grows';
+export type DefenceBot = 'banded' | 'concrete' | 'wallsOnly' | 'shocks';
 
 export function defencePlans(sensible: readonly Buy[]): Record<DefenceBot, Plan> {
   const base = { buys: sensible, shale: 500, roams: true };
@@ -34,12 +32,11 @@ export function defencePlans(sensible: readonly Buy[]): Record<DefenceBot, Plan>
     concrete: { ...base, finds: ['concrete', 'refinery', 'mortar'] },
     wallsOnly: { ...base, buys: sensible.filter((x) => x !== 'turret' && x !== 'mortar'), finds: ['concrete', 'refinery'], guns: -1 },
     shocks: { ...base, finds: ['refinery', 'shockwave', 'mortar'] },
-    grows: { ...base, buys: [...sensible, 'turret', 'turret', 'turret', 'turret'], finds: ['refinery', 'generator2', 'mortar'] },
   };
 }
 
 /** The steps of the config's list each bot draws over the outer walls, in this order: 1 = bound stone, 2 = concrete. */
-const DRAWS: Record<DefenceBot, readonly number[]> = { banded: [1], concrete: [2], wallsOnly: [1, 2], shocks: [], grows: [] };
+const DRAWS: Record<DefenceBot, readonly number[]> = { banded: [1], concrete: [2], wallsOnly: [1, 2], shocks: [] };
 /** Seconds before it draws on the same tile again, when the order came to nothing. */
 const AGAIN = 30;
 /** Monsters before a wall that are worth a charge. */
@@ -119,17 +116,6 @@ function shocks(world: World, config: GameConfig, read: () => ReturnType<typeof 
   return null;
 }
 
-/** The components the next tier takes, and the order for it once all goods are there. */
-function upgrade(world: World, config: GameConfig): GameCommand | null {
-  const b = world.state.battle;
-  const next = b && config.battle.growth.tiers[b.tier];
-  if (!b || !next || !b.research.done.includes(next.needs) || b.jobs.some((j) => j.kind === 'upgrade')) return null;
-  const short = Object.keys(next.cost).filter((item) => spare(b, config, item) < (next.cost[item] ?? 0));
-  if (short.length === 0) return { type: 'generator.upgrade' };
-  const item = short.find((x) => b.targets[x]?.noLimit === false && (b.targets[x]?.amount ?? 0) < (next.cost[x] ?? 0));
-  return item ? { type: 'target.set', item, amount: next.cost[item] ?? 0, noLimit: false } : null;
-}
-
 /** The bot with its orders for the defence on top; any other bot comes back as it is. */
 export function withDefence(name: string, config: GameConfig, inner: (world: World) => GameCommand[]): (world: World) => GameCommand[] {
   if (!Object.prototype.hasOwnProperty.call(DRAWS, name)) return inner;
@@ -140,7 +126,7 @@ export function withDefence(name: string, config: GameConfig, inner: (world: Wor
   return (world) => {
     const own = inner(world);
     // Halfway between two orders of the plan, so that the same goods are not promised twice.
-    const more = sim ? shocks(world, config, () => readBattle(sim, world)) : world.clock.tick % 30 !== 15 ? null : name === 'grows' ? upgrade(world, config) : draw(world, config, steps, asked);
+    const more = sim ? shocks(world, config, () => readBattle(sim, world)) : world.clock.tick % 30 === 15 ? draw(world, config, steps, asked) : null;
     return more ? [...own, more] : own;
   };
 }

@@ -1,7 +1,7 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
+  bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, heart2 as heart2Model, hospital as hospitalModel, lever as leverModel,
   flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
@@ -146,12 +146,9 @@ export const hospital: KitThing = {
   },
 };
 
-/** The four posts of the heart, for the shadows of its light; and its eye, so far from its middle, over which the air is warm. */
-export const PILLARS = { at: 1.2, half: 0.25 };
-export const HEART_EYE = heartModel.EYE_AT;
-export const heart: KitThing = {
+const generator = (model: KitThing['model']): KitThing => ({
   height: 1.05,
-  model: heartModel,
+  model,
   painted: true,
   say(s, w) {
     w.fuel = s.fuel;
@@ -160,7 +157,20 @@ export const heart: KitThing = {
     // The model is as bright as it was drawn on a base where the heart gives three quarters of its light.
     w.light = 1.3 * s.share;
   },
-};
+});
+/** The generator at one of its tiers: the four posts, for the shadows of its light, and its eye, so far from its middle, over which the air is warm. */
+export interface HeartLook {
+  kit: KitThing;
+  pillars: { at: number; half: number };
+  eye: number;
+}
+/** By tier, the first one first. This is the only place that knows which tier looks like what; the drawings are named in models/chosen.js. */
+export const HEARTS: readonly HeartLook[] = [
+  { kit: generator(heartModel), pillars: { at: 1.2, half: 0.25 }, eye: heartModel.EYE_AT },
+  { kit: generator(heart2Model), pillars: { at: 1.2, half: 0.25 }, eye: heart2Model.EYE_AT },
+];
+export const heartOf = (tier: number): HeartLook => HEARTS[Math.min(tier, HEARTS.length) - 1] as HeartLook;
+export const heart: KitThing = heartOf(1).kit;
 
 const device = (s: KitState, w: Words): void => {
   w.mode = s.works ? 'work' : s.off ? 'nopower' : 'idle';

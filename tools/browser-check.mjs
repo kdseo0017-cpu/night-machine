@@ -1181,7 +1181,7 @@ expect(/\d+ → \d+시간/.test(await text('#tip')), 'the module says what it co
 await shot('34-module');
 await wordsWhole('placing the module');
 const { deck: old } = await battle();
-expect(!(await page.locator('#tip .bad').count()), `the place at the right is free (${await text('#tip')})`);
+expect(!(await page.locator('#tip .bad:visible').count()), `the place at the right is free (${await text('#tip')})`);
 await page.mouse.click(beside.x, beside.y);
 await wait(200);
 expect((await battle()).jobs.some((j) => j.layer === 'deck'), 'the module is planned');
@@ -1199,10 +1199,15 @@ await wordsWhole('the joined module');
 await press('#pause');
 for (const item of ['steel', 'component', 'stone', 'stone']) await debug({ type: 'debug.goods', item, amount: 75 });
 await tool('rig');
+const within = await at(5, 7);
+await page.mouse.move(within.x, within.y, { steps: 5 });
+await wait(200);
+expect(await page.locator('#tip .bad:visible').count(), 'and inside it may not stand');
 const hangs = await at(4, -1);
 await page.mouse.move(hangs.x, hangs.y, { steps: 5 });
 await wait(200);
-expect(!(await page.locator('#tip .bad').count()), `a rig may hang on the core (${await text('#tip')})`);
+// The words of the last refusal stay in the note while it is hidden.
+expect(!(await page.locator('#tip .bad:visible').count()), `a rig may hang on the core (${await text('#tip')})`);
 await shot('b3-rig-in-hand');
 await wordsWhole('the prices of machines, a rig in hand');
 await page.mouse.click(hangs.x, hangs.y);
@@ -1214,6 +1219,26 @@ await speed(1);
 await clickTile(4, -1);
 await panelWhole('a rig');
 await shot('b4-rigs');
+
+// The way to shale: a sign only while Drive is in hand, and under nothing. Near the machine no field is in view, as good as always.
+await page.keyboard.press('Escape');
+const wayOf = () => page.evaluate(() => {
+  const e = document.getElementById('toField');
+  const r = e.getBoundingClientRect();
+  const over = [...document.querySelectorAll('#bar, #top > *, #left > *, #right > *, #hud > footer > *, #hud > .panel')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; });
+  return { shown: !e.hidden, text: e.textContent.trim(), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: over.map((x) => x.id || x.className) };
+});
+await page.evaluate(() => globalThis.nightMachine.look(11, 4, 4));
+await wait(200);
+expect(!(await wayOf()).shown, 'nothing points at shale while the hand is empty');
+await page.keyboard.press('m');
+await wait(300);
+const way = await wayOf();
+expect(way.shown && way.inside && way.over.length === 0 && way.text === '', `with Drive in hand a sign without words points at the next field, clear of every panel (${JSON.stringify(way)})`);
+await shot('b5-way-to-shale');
+await page.keyboard.press('Escape');
+await wait(200);
+expect(!(await wayOf()).shown, 'and it is gone when Drive is put away');
 }
 
 // ---------------------------------------------------------------- digging outside

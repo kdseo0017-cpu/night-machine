@@ -18,7 +18,7 @@ import { LAMPS, tierAt } from './tiers';
 import { follow, Show, wakes, waveFront } from '../show';
 import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
-import { APART, gunKit, handdrill } from './kit/things';
+import { APART, gunKit, handdrill, HEARTS } from './kit/things';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
 import { combatRack, modelDims, otter as otterModel, RigSet, type Rig, type Words } from './models';
 import { boxBefore } from './world';
@@ -28,7 +28,7 @@ const cfg = START_CONFIGS.lastDay.battle;
 describe('the kit', () => {
   // What the rules do not know yet, and the rig, which takes no tile.
   const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), rig: { w: 4, h: 2 } };
-  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ['piece flame', gunKit('flame')], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
+  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ...HEARTS.map((x, i): [string, KitModule] => [`heart of tier ${i + 1}`, x.kit]), ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ['piece flame', gunKit('flame')], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
 
   it('has a model for everything the game can put on the map', () => {
     const ids = [...Object.keys(cfg.structures), ...Object.keys(cfg.objects), ...Object.keys(cfg.monsters), ...Object.keys(cfg.terrain)];
@@ -66,7 +66,7 @@ describe('the kit', () => {
 
   it.each(all)('%s keeps to its tiles and to the height the mouse goes by', (id, kit) => {
     const complain = vi.spyOn(console, 'error');
-    const { w, h } = kit.wide ? { w: 2, h: 1 } : (sizes[id] ?? { w: 1, h: 1 });
+    const { w, h } = kit.wide ? { w: 2, h: 1 } : (sizes[HEARTS.some((x) => x.kit === kit) ? 'heart' : id] ?? { w: 1, h: 1 });
     const variants = 'variants' in kit ? (kit.variants ?? 1) : 1;
     for (let variant = 0; variant < variants; variant++) for (const stage of [0, 1, 2, 3, 4, 5]) {
       const box = measure(kit, { w, h, stage, variant }, restState());

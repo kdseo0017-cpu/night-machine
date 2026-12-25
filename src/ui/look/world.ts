@@ -23,7 +23,7 @@ import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, type O
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
 import { CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
-import { ochre } from './kit/things';
+import { heartOf, HEARTS, ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
@@ -115,7 +115,7 @@ export class World {
 
   constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
-    this.stamper.prepare([CREW, PEBBLE, ...Object.values(KIT), ...ITEMS]);
+    this.stamper.prepare([CREW, PEBBLE, ...Object.values(KIT), ...HEARTS.map((x) => x.kit), ...ITEMS]);
     this.walls = new Walls(scene);
     this.outside = new Outside(scene, this.stamper, this.airs);
   }
@@ -260,7 +260,7 @@ export class World {
       const h = o.turned ? def.w : def.h;
       const x = (o.tile % d.width) + w / 2;
       const y = Math.floor(o.tile / d.width) + h / 2;
-      const kit = kitOf(o.def);
+      const kit = def.fuelStore ? heartOf(b.tier).kit : kitOf(o.def);
       const { device } = def;
       rest(state);
       state.seed = o.id;

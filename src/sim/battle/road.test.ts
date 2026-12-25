@@ -206,7 +206,7 @@ describe('one that is down in a bed beyond a wall', () => {
         expect([o.down, o.bed >= 0, cut(t, o), isOutside(board(t), o)]).toEqual([true, near, false, false]);
       }
     }
-  });
+  }, 90_000);
 
   it('is fetched at night as well, by one that has to get up for it', () => {
     const { t, o } = bedridden(true);

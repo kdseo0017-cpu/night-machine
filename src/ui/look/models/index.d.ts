@@ -118,6 +118,8 @@ export const fiberwood: Model;
 export const LIE: { x: number; y: number; z: number };
 /** EYE_AT = the eye to its fire, tiles from its middle along x. */
 export const heart: Model & { EYE_AT: number };
+/** The same from the second tier on. */
+export const heart2: Model & { EYE_AT: number };
 export const turret: Model & {
   /** All that the motion and the effects know of its body: see turret.js. */
   PLAN: {

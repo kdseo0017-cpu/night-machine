@@ -1,5 +1,6 @@
 /** Ties the run, the picture, the sound, the panels and the mouse together. */
 import { Controls } from './controls';
+import { FieldSign } from './fieldSign';
 import { byId, callsOff, fleesNow, Hud, type SaveId, type WindowId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
@@ -91,6 +92,7 @@ const hud = new Hud(
   },
   () => sound.play('click'),
 );
+const fieldSign = new FieldSign(byId('hud'));
 const mouse = { x: 0, y: 0, over: false };
 /** While the start page is up the base is only looked at. */
 let started = false;
@@ -822,6 +824,7 @@ function step(real: number, now: number, blind = false): void {
     painter.draw(session, signs, drawn.unseen);
     overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
     hud.single(overlay.arrowBelowText);
+    fieldSign.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
   }
   if (now - looked >= 1000 * PANELS || events.some((e) => !STEADY.has(e.type))) {

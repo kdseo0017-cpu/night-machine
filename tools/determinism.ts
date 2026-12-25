@@ -34,6 +34,7 @@ import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
 import { findPath } from '../src/sim/pathfinding/pathfinding';
+import { crush, fieldsOnMap } from '../src/sim/battle/terrain';
 import type { BattleState } from '../src/sim/battle/types';
 import type { GameCommand } from '../src/sim/types';
 import { monkey, PRESSED } from './bots/monkey';
@@ -209,8 +210,8 @@ function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): G
       otter: { ...battle.otter, hp: 20 * battle.otter.hp },
       // Something is found out in every run, and pieces do not take a day of these short hours.
       research: Object.fromEntries(Object.entries(battle.research).map(([id, p]) => [id, { ...p, hours: p.hours / 8 }])),
-      // A generator that can be raised at once, and is within a run: with it come the third module and the fourth.
-      growth: { ...battle.growth, tiers: battle.growth.tiers.map((x) => ({ ...x, seconds: x.seconds / 8 })) },
+      // A generator that can be raised at once, and carries a module more from the start: `growing` below plays by the real cap.
+      growth: { ...battle.growth, tiers: battle.growth.tiers.map((x) => ({ ...x, seconds: x.seconds / 8, modules: x.modules + 1 })) },
       start: { ...battle.start, research: [...new Set([...battle.start.research, ...battle.growth.tiers.map((x) => x.needs).filter((x) => x !== '')])] },
       objects: Object.fromEntries(Object.entries(battle.objects).map(([id, o]) => [id, o.device?.recipes && !o.device.dishes ? { ...o, device: { ...o.device, recipes: Object.fromEntries(Object.entries(o.device.recipes).map(([item, r]) => [item, { ...r, seconds: Math.min(r.seconds, 4) }])) } } : o])),
       // They collapse soon and are up again soon, so that every run sees care.
@@ -330,11 +331,25 @@ for (let i = 0; i < battleSeeds; i++) if (!mixedRacks(3000 + i * 7919)) failures
  * one that is not.
  */
 function growing(seed: number): boolean {
-  const { growth, start, raids } = battleConfig.battle;
+  const { day, growth, start, raids } = battleConfig.battle;
   const needs = growth.tiers.map((x) => x.needs).filter((x) => x !== '');
-  const battle = createGameSim({ ...battleConfig, battle: { ...battleConfig.battle, raids: { ...raids, on: false }, start: { ...start, research: needs } } });
+  // A field that a rig empties within the run, and short hours.
+  const battle = createGameSim({ ...battleConfig, battle: { ...battleConfig.battle, time: { ...battleConfig.battle.time, hourSeconds: 10 }, growth: { ...growth, fieldHolds: 8, tiers: growth.tiers.map((x) => ({ ...x, seconds: x.seconds / 4 })) }, day: { ...day, module: { ...day.module, buildSeconds: day.module.buildSeconds / 4 } }, raids: { ...raids, on: false }, start: { ...start, research: needs } } });
   const { tickRate, version, battle: numbers } = battle.config;
   const world = battle.createWorld(seed);
+  // The rig of the start stands on a field from the first tick on.
+  {
+    const b = world.state.battle as BattleState;
+    const { map } = world.state;
+    const rig = b.objects.find((o) => numbers.objects[o.def]?.onHull);
+    const [f] = fieldsOnMap(numbers, seed, b, map.width, map.height);
+    if (rig && f) {
+      b.travel.x += Math.floor(f.midX / 2) - (rig.tile % map.width);
+      b.travel.y += Math.floor(f.midY / 2) - Math.floor(rig.tile / map.width);
+      crush(numbers, seed, b, map.width);
+      battle.dropDerived(world);
+    }
+  }
   let copy = loadWorld(saveWorld(world), version);
   const fail = (why: string): boolean => {
     console.log(`FAIL a growing base, seed ${seed}: ${why}`);
@@ -343,45 +358,58 @@ function growing(seed: number): boolean {
   const RIG = Object.keys(numbers.objects).find((id) => numbers.objects[id]?.onHull) as string;
   const rigs = (b: BattleState): number => b.objects.filter((o) => o.def === RIG).length;
   const planned = (b: BattleState, kind: string, layer: string): boolean => b.jobs.some((j) => j.kind === kind && j.layer === layer);
+  let joint = -1;
+  const first = rigs(world.state.battle as BattleState);
   /** The next step, on whatever place takes it: the others are refused. */
   const next = (b: BattleState): GameCommand[] => {
     const { deck } = b;
     const { width } = world.state.map;
     if (b.tier === 1) return planned(b, 'upgrade', 'object') ? [] : [{ type: 'generator.upgrade' }];
-    if (b.joined.length === numbers.start.modules.length) {
+    // The cut of the core: no module is inside before it is walled up.
+    const holes = start.gaps.map(({ x, y }) => (deck.y + y) * width + deck.x + x).filter((tile) => !world.state.map.base[String(tile)] && !b.jobs.some((j) => j.tile === tile));
+    if (holes.length > 0) return holes.map((tile) => ({ type: 'build.place', def: 'wall', tile, turned: false }));
+    const more = (): GameCommand[] => {
       if (planned(b, 'build', 'deck')) return [];
       return [[0, -deck.size], [0, deck.size], [deck.size, 0], [-deck.size, 0]].map(([x, y]) => ({ type: 'module.place', tile: (deck.y + (y as number)) * width + deck.x + (x as number) }));
-    }
-    const m = b.joined.at(-1) ?? deck;
-    const middle = deck.size >> 1;
-    // A door through the wall between them: what hangs on the new hull is built from inside.
-    const joint = (deck.y + middle + Math.sign(m.y - deck.y) * middle) * width + deck.x + middle + Math.sign(m.x - deck.x) * middle;
-    const wall = world.state.map.base[String(joint)];
-    if (wall && !wall.wrecked && !wall.door) return b.jobs.some((j) => j.tile === joint) ? [] : [{ type: 'build.place', def: numbers.day.module.door, tile: joint, turned: false }];
+    };
+    if (b.joined.length === numbers.start.modules.length) return more();
     if (b.jobs.some((j) => j.def === RIG)) return [];
+    const m = b.joined[numbers.start.modules.length] ?? deck;
+    const middle = deck.size >> 1;
+    // The new module comes with walls all around: a door out of the core first.
+    const door = (deck.y + middle + Math.sign(m.y - deck.y) * middle) * width + deck.x + middle + Math.sign(m.x - deck.x) * middle;
+    if (world.state.map.base[String(door)]?.def !== 'door') return b.jobs.some((j) => j.tile === door) ? [] : [{ type: 'build.place', def: 'door', tile: door, turned: false }];
+    if (rigs(b) > first) {
+      if (b.joined.length < (growth.tiers[b.tier - 1]?.modules ?? 0) - 1) return more();
+      // At last a wall between the core and the new module comes down.
+      joint = door + (m.x === deck.x ? 1 : width);
+      return b.jobs.some((j) => j.tile === joint) || !world.state.map.base[String(joint)] ? [] : [{ type: 'demolish.order', tile: joint }];
+    }
     return [[0, middle], [middle, 0], [deck.size - 1, middle], [middle, deck.size - 1]].map(([x, y]) => ({ type: 'build.place', def: RIG, tile: (m.y + (y as number)) * width + m.x + (x as number), turned: false }));
   };
-  const first = rigs(world.state.battle as BattleState);
   const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
     const commands = i % tickRate === 0 ? next(b) : [];
     // Goods come as fast as they are used up.
     if (i % (10 * tickRate) === 5) {
-      for (const j of b.jobs) for (const item of Object.keys(j.cost)) if ((j.got[item] ?? 0) < (j.cost[item] ?? 0) && !commands.some((c) => c.type === 'debug.goods' && c.item === item) && Object.values(b.stock).reduce((sum, x) => sum + (x[item] ?? 0), 0) < (j.cost[item] ?? 0) - (j.got[item] ?? 0)) commands.push({ type: 'debug.goods', item, amount: 25 });
+      const lying = (item: string): number => Object.values(b.stock).reduce((sum, x) => sum + (x[item] ?? 0), 0);
+      for (const j of b.jobs) for (const item of Object.keys(j.cost)) if ((j.cost[item] ?? 0) - (j.got[item] ?? 0) > lying(item) && !commands.some((c) => c.type === 'debug.goods' && c.item === item)) commands.push({ type: 'debug.goods', item, amount: 25 });
     }
     const mark = markBattle(b, world, battle.config);
-    const { rejected } = battle.step(world, commands);
+    const { rejected, events } = battle.step(world, commands);
     battle.step(copy, commands);
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
+    if (events.some((e) => e.type === 'generator.upgraded')) seen.raised = true;
     const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (i % tickRate === 0) {
       if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
       copy = loadWorld(saveWorld(copy), version);
     }
-    if (rigs(b) > first) {
-      console.log(`ok   a growing base, seed ${seed}: tier ${b.tier}, ${1 + b.joined.length} modules and ${rigs(b)} rigs after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+    const dry = Object.values(b.land.pumped).some((n) => n >= numbers.growth.fieldHolds);
+    if (rigs(b) > first && b.joined.length === (growth.tiers[b.tier - 1]?.modules ?? 0) - 1 && dry && joint >= 0 && !world.state.map.base[String(joint)]) {
+      console.log(`ok   a growing base, seed ${seed}: tier ${b.tier}, ${1 + b.joined.length} modules, ${rigs(b)} rigs, a field emptied and a wall between two modules taken down after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
       return true;
     }
   }
@@ -445,6 +473,7 @@ function growth(seed: number): boolean {
   const mine = new Set<GameCommand['type']>(['research.choose', 'research.line', 'target.set', 'device.power', 'otter.mark', 'otter.do', 'object.move']);
   const went = { found: false, refined: false, parts: false, pieces: false, mixed: false };
   const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
+  let paid = false;
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
     const at = (x: number, y: number): TileIndex => (b.deck.y + y) * world.state.map.width + b.deck.x + x;
@@ -458,8 +487,11 @@ function growth(seed: number): boolean {
       // One turret of each kind, from the plan to the wall; what they are made of falls from the sky.
       for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
       commands.push({ type: 'target.set', item: 'chemfuel', amount: 60, noLimit: false }, { type: 'target.set', item: 'component', amount: 6, noLimit: false });
-      // The flame turret has taken what was refined: more of it, for the machine to drive on once its shale runs out.
-      if (went.pieces && went.refined && total(b, 'chemfuel') < 20) commands.push({ type: 'debug.goods', item: 'chemfuel', amount: 20 });
+      // Plain ground gives too little shale for a flame turret in this time.
+      if (!went.pieces && !Object.values(b.stock).some((x) => (x.shale ?? 0) > 0)) commands.push({ type: 'debug.goods', item: 'shale', amount: 25 });
+      // The flame turret has taken its refined fuel: more shale for what the machine is to drive on.
+      if (went.pieces && !paid) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
+      paid = went.pieces;
       if (went.refined && went.pieces && b.travel.phase === 'anchored') commands.push({ type: 'travel.steer', dx: 1, dy: 0 });
     }
     const mark = markBattle(b, world, battle.config);
