@@ -72,10 +72,10 @@ function startTiles(g: Battle, raid: RaidState, speed: number): TileIndex[] {
 // When, and how many
 // ------------------------------------------------------------------------------------------------
 
-/** What the base signal gains in a day: full output, modules (those of the start count as one), otters on their feet. Stored goods and turrets never count. */
+/** What the base signal gains in a day: full output, modules (those of the start count as one), otters on their feet. Stored goods, turrets and walls never count [director]. */
 export function signalGain(config: GameConfig, b: BattleState): number {
   const { signal } = config.battle.raids;
-  return config.battle.power.output / signal.outputPer + signal.perModule * (1 + addedModules(config.battle, b)) + signal.perOtter * b.otters.filter((o) => !o.down).length;
+  return signal.pace * (config.battle.power.output / signal.outputPer + signal.perModule * (1 + addedModules(config.battle, b)) + signal.perOtter * b.otters.filter((o) => !o.down).length);
 }
 
 /** The signal builds up and fades a little every tick of the colony clock. */

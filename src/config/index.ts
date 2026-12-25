@@ -11,11 +11,14 @@
  */
 
 import { battleNumbers, bigRaid, lastDay, type BattleConfig } from './battle';
+import { wallBuildings } from './walls';
 
 export type * from './battle';
 export { COLUMNS, MARKS } from './day';
 export type * from './day';
 export type * from './research';
+export type * from './shock';
+export type * from './walls';
 
 /**
  * A building content record. Systems read these properties, never the record's id. The rules apply only
@@ -67,7 +70,7 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  version: 17,
+  version: 19,
   scenario: 'foundation',
   tickRate: 30,
   journey: {
@@ -77,10 +80,7 @@ export const defaultConfig: GameConfig = {
   },
   // Director decisions 2026-12-19 (docs/DECISIONS.md, "Turrets, walls, doors, wrecks"):
   buildings: {
-    // One wall type for rooms and defense lines alike. Turrets are built on top of walls.
-    wall: { layer: 'base', blocksMove: true, blocksSight: true, roomBoundary: true, door: false, mountable: true },
-    // Otters pass a door they may open; closed doors block sight, open doors do not. Doors cannot hold a turret.
-    door: { layer: 'base', blocksMove: false, blocksSight: true, roomBoundary: true, door: true, mountable: false },
+    ...wallBuildings,
     // Sits on a wall; the wall under it already blocks movement and sight.
     turret: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
     // Every turret kind stands on walls only (director 2026-12-20).

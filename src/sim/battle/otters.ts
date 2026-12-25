@@ -6,6 +6,7 @@
  * step on the raid's side (or, on "fall back", a tile away from the walls). Gear comes only from the rack, but it can be
  * taken off anywhere; an otter that cannot get gear stays unarmed and keeps away from the walls.
  */
+import type { CommandResult } from '../../core/types';
 import type { PathMode, TileIndex } from '../map/types';
 import { advance, at, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
@@ -58,6 +59,11 @@ function swap(g: Battle, o: Otter): void {
   if (!o.haul && o.job < 0) o.post = -1;
   o.lookAt = g.tick;
   g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
+}
+
+/** `otter.charge`: the player sends an otter in combat gear back to the rack for a charge; then it goes to its place again. */
+export function sendForCharge(_g: Battle, _id: number): CommandResult {
+  return { ok: false, reason: 'unreachable' };
 }
 
 /** How far a tile lies toward the raid, as seen from the middle of the deck. */

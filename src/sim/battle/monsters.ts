@@ -53,6 +53,8 @@ export function makeMonster(config: GameConfig, id: number, def: string, x: numb
     waiting: false,
     did: 0,
     rollOnArrival: false,
+    stunnedUntil: 0,
+    slowUntil: 0,
   };
 }
 
@@ -138,6 +140,14 @@ export function goIn(g: Battle, m: Monster): void {
   leavePlace(g, m);
   m.inside = true;
   m.rollOnArrival = false;
+}
+
+/** A shockwave carries a monster to another tile: it loses its place, its crowd, its way and its half step. */
+export function throwBack(g: Battle, m: Monster, tile: TileIndex): void {
+  leavePlace(g, m);
+  m.x = tile % g.d.width;
+  m.y = Math.floor(tile / g.d.width);
+  halt(m);
 }
 
 export function removeMonster(g: Battle, m: Monster): void {

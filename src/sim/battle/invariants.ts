@@ -14,6 +14,7 @@ import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
 import { crush, groundKey, standingAt, tileOfGround } from './terrain';
 import { isBound } from './travel';
+import { checkDefence, checkDefenceStep, markDefence, type DefenceMark } from './defenceRules';
 import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
 
 export function checkBattle(world: World, config: GameConfig): string[] {
@@ -136,7 +137,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     }
   }
 
-  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config));
+  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config), ...checkDefence(world, config));
 
   // A door that stands open is about to close.
   for (const key of Object.keys(map.base)) {
@@ -244,6 +245,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
     ...b.jobs.map((j) => j.got),
     ...b.otters.flatMap((o) => (o.carry ? [{ [o.carry.item]: o.carry.amount }] : [])),
     ...b.otters.flatMap((o) => (o.meal && o.meal.from < 0 ? [{ [o.meal.item]: 1 }] : [])),
+    ...b.otters.flatMap((o) => (o.charge !== '' ? [{ [o.charge]: 1 }] : [])),
   ];
   const seen: Goods = {};
   for (const goods of holders()) {
@@ -280,7 +282,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
     }
     for (const item of Object.keys(cfg.items)) {
       const n = (o.holds[item] ?? 0) + coming('object', o.id, item);
-      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : def?.device ? Math.max(trayRoom(def.device, item), def.device.makes.includes(item) && def.device.takes?.item !== item ? Math.floor(def.device.outVolume / volume(item)) : 0) : 0;
+      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : def?.gearRack ? (item === cfg.shock.charge ? cfg.shock.perGear * b.otters.length : 0) : def?.device ? Math.max(trayRoom(def.device, item), def.device.makes.includes(item) && def.device.takes?.item !== item ? Math.floor(def.device.outVolume / volume(item)) : 0) : 0;
       if (n > most) out.push(`object ${o.id} holds or expects ${n} ${item} of ${most}`);
     }
   }
@@ -574,6 +576,7 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
   const burnt = before.fire + taken - onFire(b);
   if (burnt < 0 || burnt > 1 || (burnt === 1 && !rolls(b) && !before.rolls)) out.push(`${taken} worth of fuel went on the fire, which went from ${before.fire} to ${onFire(b)}`);
   if (studied(b, config) < before.studied || before.found.some((id, i) => b.research.done[i] !== id)) out.push('research went back');
+  out.push(...checkDefenceStep(before.defence, events, world, config));
   return out;
 }
 
@@ -630,6 +633,7 @@ export interface BattleMark {
   closed: boolean[];
   /** What is left for standing in this dark era; -1 in the light. */
   credit: number;
+  defence: DefenceMark;
 }
 
 /** Has it a job, a place at a machine, a plot or a trip? */
@@ -667,6 +671,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     credit: b.era.dark ? b.era.credit : -1,
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
+    defence: markDefence(b, world),
     dug: { ...b.dug },
     digging: Object.fromEntries(b.otters.filter((o) => o.dig).map((o) => [String(o.id), o.carry ? { [o.carry.item]: o.carry.amount } : {}])),
     walling: b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish' && config.buildings[j.def]?.blocksMove === true && (base[String(j.tile)]?.wrecked ?? true)).map((j) => j.tile),
@@ -925,7 +930,8 @@ export class StuckWatch {
       for (const id of p.pushers) {
         const m = b.monsters.find((x) => x.id === id);
         const front = m ? m.y * width + m.x - back : -1;
-        if (m?.role !== 'push') continue;
+        // A shockwave holds it where it is.
+        if (m?.role !== 'push' || m.stunnedUntil > world.clock.tick) continue;
         // A free place at any wall within one step of a pusher outside.
         for (const [dx, dy] of isInside(b, width, m.y * width + m.x) ? [] : EIGHT) {
           const t = (m.y + dy) * width + m.x + dx;

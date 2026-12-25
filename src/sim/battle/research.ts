@@ -15,9 +15,14 @@ function own<T>(table: Record<string, T>, id: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(table, id) ? table[id] : undefined;
 }
 
-/** The project a building or a piece of furniture needs before it can be planned; '' = none. */
+/** The recipes that name a project themselves, by what they make. */
+function gatedRecipes(g: Board): [string, string][] {
+  return Object.values(g.cfg.objects).flatMap((o) => Object.entries(o.device?.recipes ?? {}).flatMap(([item, r]): [string, string][] => (r.needs ? [[item, r.needs]] : [])));
+}
+
+/** The project a building or a piece of furniture needs before it can be planned, or a product before it can be made; '' = none. */
 export function needOf(g: Board, def: string): string {
-  return own(g.cfg.structures, def)?.needs ?? own(g.cfg.objects, def)?.needs ?? '';
+  return own(g.cfg.structures, def)?.needs ?? own(g.cfg.objects, def)?.needs ?? gatedRecipes(g).find(([item]) => item === def)?.[1] ?? '';
 }
 
 /** Is everything found out that this thing needs? */
@@ -28,7 +33,7 @@ export function isOpen(g: Board, def: string): boolean {
 
 /** What a project opens, in the order of the config. */
 export function opens(g: Board, project: string): string[] {
-  return [...Object.keys(g.cfg.structures), ...Object.keys(g.cfg.objects)].filter((def) => needOf(g, def) === project);
+  return [...Object.keys(g.cfg.structures), ...Object.keys(g.cfg.objects), ...gatedRecipes(g).map(([item]) => item)].filter((def) => needOf(g, def) === project);
 }
 
 /** The projects there are to choose from, in the order of the config. */
