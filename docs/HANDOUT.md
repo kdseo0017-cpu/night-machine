@@ -10,7 +10,7 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 | One rack alone gets its own switches for goods | `claude/build-3-screen` |
 | The new screen with the generator's card | `claude/build-3-screen` |
 | The bed: "stone 4", its head standing upright, the frame close round the mattress | next on the trunk after this file |
-| Monsters go for weak spots | works, `claude/build-3-defence`; ops keeps it for a later file |
+| Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
 | The front tile of machines, where an otter stands to work | `claude/build-3-front-look`, comes through defence |
 | The start screen | build 4 |
 
@@ -23,6 +23,7 @@ Compared with the last one, light 8 (`882eac5`). Old saves do not open.
 - **Building**
   - What is built where something stands takes its place; a plan can be made on a plan: a turret on a wall that is only planned waits for it, and both get built without another click.
   - Walls are raised in place: from stone (500) to bound stone (800) and reinforced concrete (2,000, after its research). A wall's window has a button for it.
+  - Whoever is planned first is built first: a plan keeps the goods it still lacks, and those after it get only what it does not need. What it waits for comes before it: a wall under a turret, a planned machine that has to make its parts. The window of a plan says which other plan gets the goods first.
 - **The base grows**
   - Second tier of the generator, after its research: 900 power instead of 500, four modules instead of two.
   - Rigs can be built, one for each module; a field of shale runs dry, and a sign at the edge of the screen shows the way to the next one.
@@ -32,7 +33,7 @@ Compared with the last one, light 8 (`882eac5`). Old saves do not open.
   - Skills: seen in the table of work and in an otter's window; they rise with the work.
   - Grow lights, potatoes and luxury meals; research room, hospital bed and sick room.
 - **Raids**
-  - The four sides take turns.
+  - Each of the four sides once within four raids, in an order drawn anew for every four.
   - The combat rack holds charges, and shockwave launchers throw monsters back (after the research).
   - A turret in hand shows who would fire there and who would lack the power.
 - **Looks**: material rack and bed of the walls' granite; the second generator; a lamp that hangs higher over diggers at night.
@@ -51,4 +52,6 @@ Compared with the last one, light 8 (`882eac5`). Old saves do not open.
 
 ### Rough edges known
 
+- A module is 13 game hours of work for one otter, and idle ones do not join in: one otter at a time works on a plan (`work-goods-building.md`), several may bring goods.
+- Driving in the dark costs 0.01 to 0.02 ms more per tick than in light 7 (0.10 instead of 0.09): the great lodes are worked out anew at every step. Being mended.
 - A door over a standing wall whose turret was ordered away is refused until the turret is gone.

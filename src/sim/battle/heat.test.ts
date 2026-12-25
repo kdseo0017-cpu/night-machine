@@ -111,8 +111,7 @@ describe('heat', () => {
 describe('the flame turret', () => {
   it('has the range, the power and the price the director decided, pinned here and nowhere else', () => {
     expect([FLAME.range, FLAME.draw / GUN.draw, FLAME.damage]).toEqual([7, 0.5, 0]);
-    const { recipes } = B.objects.workbench!.device!;
-    expect([recipes!.flame!.takes, B.structures.flame!.needs]).toEqual([{ steel: 30, component: 1, chemfuel: 20 }, 'refinery']);
+    expect([B.objects.workbench!.device!.recipes!.flame!.takes, B.structures.flame!.needs]).toEqual([{ steel: 30, component: 1, chemfuel: 20 }, 'refinery']);
   });
 
   it('does less to a bare monster than a basic turret, and has one with a shell soft in six to eight seconds', () => {
