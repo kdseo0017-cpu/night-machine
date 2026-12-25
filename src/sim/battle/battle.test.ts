@@ -599,7 +599,8 @@ describe('work between raids', () => {
     expect(place('wall', 3, 3)).toBe('occupied'); // the heart
     expect(place('wall', -1, 0)).toBe('notDeck');
     expect(place('firingStep', 5, 6)).toBe('noOuterWall');
-    expect(place('rig', 1, 1)).toBe('notBuildable');
+    expect(place('heart', 1, 1)).toBe('notBuildable');
+    expect(place('rig', 1, 1)).toBe('noOuterSide');
     expect(place('nothing', 1, 1)).toBe('unknownDef');
     expect(place('toString', 1, 1)).toBe('unknownDef');
     expect(t.reason({ type: 'demolish.order', tile: t.at(4, 0) })).toBe('outerWall');
