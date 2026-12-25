@@ -16,8 +16,8 @@ import { pictureOf } from './research';
 import type { Session } from './session';
 import { drawOf, fightShares, homeShares, isBad, isFought, statesOf, type Kind, type One, type Shares, type State } from './shares';
 
-/** The width of a bar in the card, in pixels (style.css: --card less its edges). */
-const BAR_WIDTH = 292;
+/** The width of a bar in the card, in pixels (style.css: the card's width less its edges). */
+const BAR_WIDTH = 312;
 
 /** The card. */
 export function heartCard(session: Session, board: Board): string {
@@ -68,10 +68,11 @@ function stateText(state: State, n: number, count: number, share: number): strin
 
 function rowHtml(side: string, k: Kind, share: number): string {
   const sign = k.id === 'engine' ? `<svg viewBox="0 0 20 20">${SIGNS.move}</svg>` : itemSign(k.id) ? `<svg viewBox="0 0 20 20">${itemSign(k.id)}</svg>` : pictureOf(k.id) ? `<img src="${pictureOf(k.id)}" alt="">` : '<i></i>';
-  const [first] = statesOf(k);
+  const states = statesOf(k);
+  // There is room for the most pressing state, and beside a bad one for how many fire. The others are told when the row is pointed at.
+  const told = states.filter(([state], i) => i === 0 || (state === 'fires' && isBad(states[0]![0])));
   const draw = drawOf(k);
-  // There is room for one state: the most pressing. The others are told when the row is pointed at.
-  return `<div class="kind${draw === 0 ? ' still' : ''}" data-ask="share.${side}.${k.id}">${sign}<span>${escape(nameOf(k.id))} <b>${k.ones.length}</b></span><em class="${first && isBad(first[0]) ? 'bad' : ''}">${first ? stateText(first[0], first[1], k.ones.length, share) : ''}</em><i>${escape(t('shares.each', { n: k.each }))}</i><b>${draw}</b></div>`;
+  return `<div class="kind${draw === 0 ? ' still' : ''}" data-ask="share.${side}.${k.id}">${sign}<span>${escape(nameOf(k.id))} <b>${k.ones.length}</b></span><em>${told.map(([state, n]) => `<span class="${isBad(state) ? 'bad' : ''}">${stateText(state, n, k.ones.length, share)}</span>`).join(' ')}</em><i>${escape(t('shares.each', { n: k.each }))}</i><b>${draw}</b></div>`;
 }
 
 function leverHtml(session: Session, board: Board): string {

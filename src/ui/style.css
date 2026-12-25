@@ -342,15 +342,16 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .raise .dim { font-size: 12px; line-height: 1.25; }
 .shares .state { font-variant-numeric: tabular-nums; }
 /* The generator's card: with many kinds the rows scroll, the bars and the buttons never do. */
-#info:has(> .shares) { display: flex; flex-direction: column; gap: 5px; padding-block: 7px; overflow: hidden; }
+#info:has(> .shares) { width: 336px; display: flex; flex-direction: column; gap: 5px; padding-block: 7px; overflow: hidden; }
 #info > :not(.shares) { flex: none; }
 #info > .shares { flex: 0 1 auto; }
-.kind { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto minmax(28px, auto); align-items: center; gap: 6px; height: 19px; padding-left: 5px; border-left: 3px solid var(--tone); font-variant-numeric: tabular-nums; }
+.kind { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto minmax(26px, auto); align-items: center; gap: 5px; height: 19px; padding-left: 5px; border-left: 3px solid var(--tone); font-variant-numeric: tabular-nums; }
 .kind:hover { background: var(--over); }
 .kind > svg, .kind > img, .kind > i:first-child { width: 16px; height: 16px; }
 .kind > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kind > em, .kind > i { font-style: normal; font-size: 12px; color: var(--soft); white-space: nowrap; }
-.kind > em.bad { color: var(--red); }
+.kind > em { letter-spacing: -0.02em; }
+.kind > em .bad { color: var(--red); }
 .kind > b { white-space: nowrap; text-align: right; font-weight: 500; }
 .kind.still > * { opacity: 0.5; }
 #load .bar { height: 10px; }

@@ -173,10 +173,11 @@ News:
 - **SC-R17 The key M departs at once in the dark,** as the button does then. It never calls a departure off.
 - **SC-R18 Power at home and in a fight have one form** [director, 2026-12-25: the same in form and shape, told apart by colour alone]. Blue is home, orange is the fight; the one that does not hold now is darker. One scale for both: the frame is the generator's output, a block is one thing as wide as what it draws now, blocks under 3 pixels join those of their kind. My readings:
   - What gets nothing stands last and is red as a whole, also a turret that still draws its little for standing by. A block that lies across the end (machines that are slowed) is red from there on.
-  - A row has room for one state, the most pressing: no power, no light, not cooled, slowed, firing, no target, then why it stands still. Pointing at the row tells all of them.
+  - A row tells the most pressing state: no power, no light, not cooled, slowed, firing, no target, then why it stands still; beside a bad one also how many fire. Pointing at the row tells all of them.
   - The engine has its row at home, with 0 while the machine stands.
-- **SC-R19 With many kinds the rows scroll** inside the card; the bars and the two large buttons never do. At 838 x 870 all nine kinds the game has at home and three kinds of turrets fit without it.
+- **SC-R19 With many kinds the rows scroll** inside the card; the bars and the two large buttons never do. At 838 x 870, 1680 x 900 and 1680 x 1050 all nine kinds the game has at home and three kinds of turrets fit without it: while a card is open the list of goods takes its short form, and comes back when the card goes.
 - **SC-R20 "All to the steps" and "all inside"** stand in the bar at the bottom for the whole raid, also before the lever is down.
+- **SC-O1 To look at on the trunk, after the merge with the light branch:** in the full 3D picture the base does not darken while the lever is down in a raid, as it does in the plain picture (seen at 838 x 870).
 
 ## Build 3, stage 2: a growing base (2026-12-25)
 

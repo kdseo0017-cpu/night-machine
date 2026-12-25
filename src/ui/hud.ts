@@ -134,6 +134,8 @@ export class Hud {
   private drawer = 'orders';
   /** Has the player folded the list of goods, or opened it? null = the width of the window decides. */
   private folds: boolean | null = null;
+  /** The same while a card is open, which needs the room: null = folded. Forgotten when the card goes. */
+  private foldsBesideCard: boolean | null = null;
   /** The rack whose card is open is set by itself, not with those it touches. */
   private alone = false;
   /** The portrait that was clicked last, and when. */
@@ -229,7 +231,8 @@ export class Hud {
       this.clicked();
     });
     byId('stockFold').addEventListener('click', () => {
-      this.folds = !this.stockFolded;
+      if (this.cardOpen) this.foldsBesideCard = !this.stockFolded;
+      else this.folds = !this.stockFolded;
       this.clicked();
     });
     byId('openBuild').addEventListener('click', () => {
@@ -290,7 +293,11 @@ export class Hud {
   }
 
   private get stockFolded(): boolean {
-    return this.folds ?? innerWidth <= FOLDS;
+    return this.cardOpen ? this.foldsBesideCard ?? true : this.folds ?? innerWidth <= FOLDS;
+  }
+
+  private get cardOpen(): boolean {
+    return this.controls.inspected >= 0 || this.controls.selected >= 0;
   }
 
   /** A click on a portrait selects the otter, a second one right after it goes there. */
@@ -644,6 +651,7 @@ export class Hud {
     put(byId('day'), t('bar.day', { n: sky.day }));
     put(byId('clock'), clockText(sky.hour));
     put(byId('skyName'), t(sky.dark ? 'bar.dark' : sky.hour >= cfg.time.wake && sky.hour < cfg.time.bed - 2 ? 'bar.daylight' : 'bar.night'));
+    if (!this.cardOpen) this.foldsBesideCard = null;
     flag(byId('stock'), 'folded', this.stockFolded);
     put(byId('stockFold'), this.stockFolded ? '▾' : '▴');
     const left = foodDays(board);

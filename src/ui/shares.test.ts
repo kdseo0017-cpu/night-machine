@@ -128,6 +128,14 @@ describe('one form for both', () => {
     expect(home!.replaceAll('home', 'fight')).toBe(fight);
   });
 
+  it('a row with a dark turret says as well how many fire, but not how many rest', () => {
+    const ones: One[] = (['fires', 'noPower', 'fires', 'idle'] as const).map((state) => ({ ...one(50, state !== 'noPower'), state }));
+    const html = sharesHtml('fight', 'x', { ...shares, kinds: [{ id: 'turret', each: 50, ones }] }, 200, true);
+    expect(html).toContain(`<span class="bad">${t('shares.noPower')} 1</span>`);
+    expect(html).toContain(`${t('shares.fires')} 2`);
+    expect(html).not.toContain(t('shares.idle'));
+  });
+
   it('a block for each thing, those too narrow together, and last in red what gets nothing', () => {
     expect(blocksOf(shares, 3).map((x) => [x.kind, x.draw, x.past, x.first])).toEqual([
       ['smelter', 50, 0, true],
