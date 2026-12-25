@@ -2122,3 +2122,66 @@ The director played build 3, step 2, with the new look (seed 677727093) on a wea
 - **Decided — what a machine makes is ordered in one of three ways, as in RimWorld (director):** so many times; until there are so many; without end. A stock target makes no sense for basic turrets, mortars, flame turrets and components.
   - *Claude's reading, for testing:* all three can be chosen for every product; turrets and components start on "so many times" at 0, what is used up from store (steel, meals, refined fuel) on "until there are so many". What a plan waits for is still made without an order and does not count down the number.
 - **Decided — a click on the rig shows the exact place it pumps from (director).** *[for testing]:* the one tile before it is marked on the ground, orange on a shale field and grey on plain ground; its window says which of the two and how much an hour; nearby the tiles that count as field are outlined. *Ops' note:* until now a field counted when any part of the machine touched it, which nobody could see; now only that one tile counts, as decided for several rigs.
+
+## 2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly
+- **Observation (director, 6th and 7th file) — steel is the tightest thing in the game and has become what keeps the base moving; fuel is not tight,** a visit to a shale field now and then is enough.
+  - *Ops' count from the director's record (seed 663856526, day 1 to 10):* 467 ore dug, 223 steel made, about 28 a day from the day the smelter stood. Otters had nothing to do for 6 to 23 of their 36 working hours a day.
+- **Decided — great iron lodes lie here and there on the ground (ops' proposal, "a must" for the director):** a rare, rich place whose find is a thrill and a reason to drive there, against or instead of a shale field.
+  - *[for testing]:* one in about 110 × 110 tiles, 16 to 24 tiles in a bent band, 700 to 1,000 ore, dug at 25 an hour instead of 15; while "Drive" is in hand a small iron sign at the edge of the screen points to the nearest, as for shale. The small veins stay.
+- **Decided — shale fields get an irregular outline (director; "not very important").**
+- **Decided — what goes into a rack can be chosen for each single rack, not only for all that stand together (director).** Stone had filled the racks and kept out the ore that was needed.
+- **Confirmed (director) — turrets are not moved during a raid,** from the alarm on; otherwise every raid would begin with carrying all turrets to its side. *Ops' note:* the game has worked this way since build 1; the line of 2026-12-19 "Moving turrets during combat is allowed" is out of date and gets a note.
+- **Decided — the flame turret must reach further (director: "far too small").** *[for testing]:* 7 tiles instead of the 6 of addendum 37; the basic turret has 10. *Ops' count* for the start base of two modules, tiles outside the wall within reach, out of 54: two turrets at opposite corners 16 at range 4, 24 at 6, 28 at 7; four corners 32, 42 and 46.
+- **Leaning (director) — the flame turret gains value in three ways:** cheaper to build, a longer reach, and monsters that gather at a weak spot one can foresee, for instance a door with somewhat less health than a wall. This would change "a door has the same health as a wall" and "outside monsters strike the nearest wall".
+- **Decided — monsters go for a weak spot close by, whatever it is (director; ops' recommendation instead of doors alone):** a door, a wall left at a lower step, a cracked wall. A raid can come from a side without a door; there one low wall becomes the bait.
+  - *[for testing]:* close by = at most 8 tiles further than the place it would take today; among those it takes what is reached and broken soonest; a door has 70% of the health of a wall of its step (350 instead of 500). When the spot is full the rest spread to the walls beside it, as before.
+  - This replaces "a door has the same health as a wall" (2026-12-19) and refines "outside monsters strike the nearest wall" (2026-12-20).
+- **Decided — a thing is moved only by clicking it and pressing "Move" (director).** Dragging no longer picks things up; it moves the view, also when it begins on a thing.
+- **Fault found by the director — turrets beside the monsters stood dark for want of power while mortars far away fired.** *Ops' note, shown again in a test:* the rule says the turret whose target is nearest a wall goes first; for a mortar the tile its shell lands on was measured, which is often the wall itself, so it always won. Two mortars took 360 of the 375 left for firing.
+  - *Ops' handling, for testing:* a mortar is measured by the monster its shell would hit. When targets are equally near, the turret goes first that does the most damage for its power, so the flame turret before all, a mortar only against a crowd.
+- **Decided — while the base drives by the player's order, the view stays where it is (director);** the machine rolls across the screen. *Claude's reading, for testing:* in the dark era, where it drives without an end, the view follows it as before; C brings it back.
+- **Decided — power is shown truly, by shape alone (ops' recommendation, accepted by the director after turrets were built that could not fire).** While a turret is being placed, the turrets that would fire at the same place light up and those without power for it are red; the bar counts what each draws in firing, and what does not fit sticks out in red. During a raid a slim bar stands at the lever: used, and lacking in red. This changes "shown only while a turret is being placed" of 2026-12-23.
+- **Observation (director) — without the generator's next tier there is nothing left to grow into after about 15 days** of build 3, light version 7; the weak PC lowered the speed from 6x to 3x. *Ops' note:* the drop comes from a limit that counts the time of one picture, not the share; it is being mended.
+- **Decided — the lode's look is the first of three drafts (director),** `docs/art/iron-lode.png` on `claude/build-3-grow`: leaning slabs of ore, rust red and dark steel. Dug tiles leave a trench. **There is none at the start (director).** *Claude's reading, for testing:* at least 35 tiles away, out of the otters' reach from there, so that the first is always one to drive to.
+
+## 2026-12-25 (addendum 39) — the baseline for the whole screen
+
+The director worked out this baseline with an outside assistant and passed it on as decided, to be tried in play at once. Points marked otherwise are ops'.
+
+### Principles
+
+- **Decided — what "no text or figures" covers (director):** only needless explanations of rules laid over the 3D world. The standing display (day, clock, goods, alarms) and every window or inspector the player opens use words, figures and bars as usual. This narrows addendum 12 of 2026-12-23 further than addendum 35 did.
+- **Decided — no new shapes invented, no rows of drafts for the screen (director).** This one baseline is built straight away and tried in play. Since the game may still change, the screen stays a clean prototype that is easy to change, without polish.
+- **Decided — half a desktop screen (director):** main windows are at most 900 px wide; at 960 px the list of goods starts folded or narrow and the bar of portraits shrinks by itself, so that nothing is cut off. *Ops' note:* the director's own half window is 838 px wide, so that is the narrowest width to hold; windows are then as wide as the page allows.
+- **Decided — one function, one entrance (director).** What belongs to a facility (workbench, stove, refinery, gear rack, lever, racks) is done by clicking that thing in the world, and has no second button in the bar at the bottom.
+
+### The frame: RimWorld's four corners and a small bar
+
+- **Decided (director):**
+  - Top middle: the bar of otters, always there, as in RimWorld: face, name, weapon and a thin mood bar for each. Click selects, double click moves the view there. It shrinks at 960 px or with eight otters.
+  - Top left: the list of goods, upright, folding.
+  - Top right to middle: letters for single events, closed by hand; below them the list of alarms for lasting states.
+  - Bottom right: day, clock and speeds, and three overlay switches: room bonuses; power and turret sight; where nothing can be placed or moved. Hovering names them and their key. Taking a tool for building in hand turns the fitting overlay on by itself, putting it down turns it off.
+  - Bottom: only Build, Work table, Research, Menu (Esc).
+- *Ops, for testing, for what the baseline does not place:* dig, take down, repair, auto rebuild and undo go into the "Orders" drawer of Build and keep their keys; days of food head the list of goods; the time to the dark era and the hours of fuel stand with the clock; "all to the steps" and "all inside" appear only during a raid.
+- *Ops, for testing:* the lever and "Drive" stay where they are in the first version, because the switchboard the baseline names is not a thing in the game yet.
+- *Proposed (ops, not answered yet):* the generator carries the lever and "Drive", so that no new thing is needed; the keys stay, and a click on the alarm of a raid moves the view there.
+
+### Inspectors: bottom left, without a pause, with action buttons at the right
+
+- **Decided — an otter (director):** the card shows name, what it does, and three thin bars for mood, fullness and tiredness without opening a tab. Tabs: needs (mood, where it is going, its causes with the time left); skills (eight rows as in addendum 35); health with progress bars for wounds, bleeding and healing (build 4). No tab for belongings or relations. Action buttons: arm, activity, food, shift.
+- **Decided — machines and racks (director):** one click opens the card with the orders, or with the goods a rack takes, straight away; no tabs and no second window. The top line says state, power and why it stands still, and a small sign over the machine in the world says that it does.
+  - One line for each order: sign, name, − amount +, without end, pause. The list for adding shows signs and what is needed and there.
+  - Racks: tick boxes, "all" and "none", together for racks that touch.
+  - *Claude's reading:* the three ways of ordering of addendum 37 (so many times, until there are so many, without end) stay and are chosen in that line; choosing for a single rack, addendum 38, stays beside "all that touch".
+- **Decided — the gear rack (director):** a window in the middle with a row for each otter (portrait, name, shooting level, what it carries) and the spare gear below, to exchange and take apart. *Ops' note:* there is only one kind of gear so far, so this comes when there is something to choose.
+- **Decided — the research bench (director):** an ordinary card, and one button that opens the research window, the same as the one from the bar.
+
+### Main windows and handling
+
+- **Decided — the work table (director):** as in addendum 35, in the middle, at most 900 px, pauses the game. Eight columns, care, cooking, building, growing, mining, crafting, hauling, research, without shooting, then shift, activity and food. New: 1 bright green, 2 bright yellow or white, 3 dull grey; the mouse wheel changes a cell too; row and column light up under the mouse; holding Shift shows the skill figures in all cells; one line on hovering (level, speed, limit). Hauling has a neutral border. The flames of talents come in build 4.
+- **Decided — the research window (director):** one tree in the middle with time, lines from what must come first, signs of what it opens, chosen with one click.
+- **Decided — building (director):** four or five drawers at the bottom left (Orders, Defence, Production, Living, Expansion). Raising walls by drawing over them stays. New: a button "build another" on a thing that stands.
+- **Decided — combat (director):** the lever is switched by a click in the world, at once, without an otter walking there. Several otters are selected by dragging a box and sent one by one with the right button; they do not line up by themselves; the reach of the selected ones is shown. This brings forward the box selection that addendum 37 left for later.
+- **Decided — the start screen (director; build 4, choosing three otters):** three cards side by side with job, age and the eight rows; each can be locked, one button draws the others anew.
+- **Order (director):** first the work table, the otter's inspector, the one-click inspectors for machines and racks, and the frame for half a screen. *Ops' decision, asked for by the director:* it goes into the merged build 3, which follows light version 8; light version 8 does not wait for it.
