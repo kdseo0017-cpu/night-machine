@@ -1,17 +1,18 @@
 /** What the cards say of a price, in the game as it begins (docs/DECISIONS.md, 2026-12-25: enough stone aboard, and the cards looked as if there were none). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { isOuterTile } from '../sim/battle/derive';
+import { strengthOf } from '../sim/battle/gate';
 import { total } from '../sim/battle/goods';
 import { priceOf } from '../sim/battle/placement';
 import { setLang, t } from './i18n';
 import { cardOf, lacksText } from './panels';
 import { Session } from './session';
-import { panelHtml } from './thingCard';
+import { panelHtml, thingCard } from './thingCard';
 
 beforeAll(() => setLang('en'));
 
-const setup = () => {
-  const session = new Session({ seed: 1, start: 'beginning' });
+const setup = (start: 'beginning' | 'lastDay' = 'beginning') => {
+  const session = new Session({ seed: 1, start });
   const board = () => session.board();
   const step = (): void => void session.frame(1 / 30);
   /** The numbers of a price, each with its colour. */
@@ -81,5 +82,16 @@ describe('a price', () => {
     // With how much is missing.
     expect(html()).toContain(t('wait.noGoods', { goods: `${t('item.stone')} ${own.cost.stone! - total(b, 'stone')}` }));
     expect(html()).not.toContain(behind);
+  });
+});
+
+describe('the card of a door', () => {
+  it('says what the door of the hull really has', () => {
+    const { session, board } = setup('lastDay');
+    const { config, d, map } = board();
+    const tile = Object.keys(map.base).map(Number).find((x) => d.outer[x] === 1 && config.buildings[map.base[String(x)]!.def]?.door) as number;
+    const { whole } = strengthOf(board(), tile);
+    expect(whole).toBeLessThan(config.battle.structures[map.base[String(tile)]!.def]!.hp);
+    expect(thingCard(session, board(), tile)).toMatch(new RegExp(`\\b${whole}\\b`));
   });
 });

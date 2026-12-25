@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
 import { hashWorld } from '../../core';
 import { loadWorld, saveWorld } from '../../core/serialize';
-import { ticketsOf } from './gate';
+import { strengthOf, ticketsOf } from './gate';
 import { bench, CORNERS, type Bench } from './testHelpers';
 import type { OuterPlace } from './derive';
 import { readBattle, type Board } from './battle';
@@ -93,6 +93,19 @@ describe('the place a monster draws', () => {
       return hit?.type === 'wall.struck' ? hit.damage : NaN;
     };
     expect(strike('door') / strike('wall')).toBeCloseTo(1 / ON.doorHealth);
+  });
+
+  it('shows a door of the hull with the health it really has, and one between two modules with that of its wall', () => {
+    const t = bench(1, { start: { ...CORNERS, modules: [{ x: -SIZE, y: 0, closed: true }], doors: [{ def: 'door', x: -5, y: 0 }] } });
+    const [hull, inner] = [t.at(-5, 0), t.at(0, 4)];
+    t.world.state.map.base[String(inner)] = { def: 'door', wrecked: false, door: { open: false, locked: false } };
+    const { hp } = B.structures.door as { hp: number };
+    expect(strengthOf(board(t), hull)).toEqual({ left: Math.round(hp * ON.doorHealth), whole: Math.round(hp * ON.doorHealth) });
+    expect(strengthOf(board(t), inner)).toEqual({ left: hp, whole: hp });
+    t.b.damage[String(hull)] = hp / 2;
+    expect(strengthOf(board(t), hull).left).toBe(Math.ceil((hp * ON.doorHealth) / 2));
+    t.b.damage[String(hull)] = hp - 0.001;
+    expect(strengthOf(board(t), hull).left).toBe(1);
   });
 
   it('is kept by a game loaded on the way there', () => {
