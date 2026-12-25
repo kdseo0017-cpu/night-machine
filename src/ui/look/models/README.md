@@ -33,6 +33,11 @@ what is dug outside (rock, ore, shale). What several of them share is a file of 
 `chosen.js` says in one line which file is used of the things that were chosen last: put a new one beside the old one and
 change the name in that line.
 
+## The generator's third tier
+
+`kit/heart-3.js` is a drawing for later: nothing in the game names it. Before it goes in, its eye should be a little larger
+still: by day and from the game's distance it is hard to tell from the second tier (`docs/art/heart-three-tiers.png`).
+
 ## The wall
 
 The wall is not a model that is put on every tile: joints would show. `wall.js` lays one tile as it stands among its
