@@ -19,6 +19,7 @@ import {
   type Board,
 } from './battle';
 import { openHoles, rollForOldHoles } from './breach';
+import { forgetMonster } from './byHand';
 import { FOUR, crowdTiles, occupy, placeId, rowOf } from './derive';
 import { NO_BREAKING, UNREACHABLE, computeField, copyField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
 import { hurtOtter } from './otters';
@@ -169,6 +170,7 @@ export function removeMonster(g: Battle, m: Monster): void {
   leavePlace(g, m);
   g.d.byId.delete(m.id);
   g.b.monsters.splice(g.b.monsters.indexOf(m), 1);
+  forgetMonster(g, m.id);
 }
 
 /** The wall or door is no longer in the way: everyone at it moves on, outside pushers to a crowd next door if they can. */

@@ -90,6 +90,12 @@ export type GameCommand =
    * 3.4), let off as soon as time passes: ordered in a pause it moves nobody yet. Rejects, in this order and at no cost: noOtter, otterDown, notGeared (also while it changes), noStep, noCharge, noWall.
    */
   | { type: 'otter.shock'; otter: number; wall: TileIndex }
+  /**
+   * Turrets that can be aimed by hand are sent to one monster, by its id, until it is dead or out of their range; -1 = they aim
+   * by themselves again. All of the named ones that can take the order do. Rejects only when none can, with the reason of the
+   * first: leverUp, noMount, wrecked, notByHand, noMonster, outOfRange; and unchanged.
+   */
+  | { type: 'turret.aim'; tiles: TileIndex[]; monster: number }
   /** Back to a combat rack for another charge, and to its place again. Rejects: noOtter, otterDown, notGeared, hasCharge, noCharge (in no rack), unreachable. */
   | { type: 'otter.charge'; otter: number }
   /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */

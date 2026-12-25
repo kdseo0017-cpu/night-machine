@@ -261,6 +261,7 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   if (down) anchorNow(g);
   if (!down) {
     b.aiming = {};
+    delete b.byHand;
     releasePosts(g);
   }
   for (const o of b.otters) if (!o.down && (down || !o.asleep)) interrupt(g, o);
@@ -331,6 +332,7 @@ export function endRaid(g: Battle, killed: boolean): void {
   b.places = [];
   b.shells = [];
   b.aiming = {};
+  delete b.byHand;
   b.stance = 'post';
   releasePosts(g);
   for (const o of b.otters) {

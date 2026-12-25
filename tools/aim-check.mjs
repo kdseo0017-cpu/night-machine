@@ -1,0 +1,139 @@
+// Aims the flame turrets by hand in a real browser with the real mouse: pick one, send it, take it back, pick all with a double click.
+//   npm run build && node tools/aim-check.mjs [size=838x870] [painter=plain] [outDir=dist/aim] [page=dist/night-machine.html]
+// Needs Playwright with a Chromium on the machine, like tools/browser-check.mjs. Exits 1 on anything that is not so.
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const [width, height] = (process.argv[2] ?? '838x870').split('x').map(Number);
+const painter = process.argv[3] ?? 'plain';
+const out = resolve(process.argv[4] ?? join(root, 'dist', 'aim'));
+const file = resolve(process.argv[5] ?? join(root, 'dist', 'night-machine.html'));
+mkdirSync(out, { recursive: true });
+let failed = 0;
+const expect = (ok, text) => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${painter} ${width}x${height} ${text}`);
+};
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 })).newPage();
+page.on('console', (m) => m.type() === 'error' && expect(false, `console: ${m.text()}`));
+page.on('pageerror', (e) => expect(false, `page: ${e.message}`));
+const wait = (ms) => page.waitForTimeout(ms);
+await page.goto(`file://${file}#seed=8&dev`);
+await page.evaluate((p) => localStorage.setItem('night-machine-options', JSON.stringify({ painter: p, lang: 'en' })), painter);
+await page.reload();
+// Without a graphics card the look takes a second for a picture: it draws now and then.
+if (painter === 'look') await page.evaluate(() => globalThis.nightMachine.rare(1500));
+await page.click('#startRaid');
+if (await page.isVisible('#fresh')) await page.click('#freshYes');
+await wait(500);
+const read = () =>
+  page.evaluate(() => {
+    const { state } = globalThis.nightMachine.world();
+    const { byHand, monsters, leverDown, raid, deck } = state.battle;
+    return { byHand: byHand ?? {}, monsters: monsters.map(({ id, x, y, def, heat }) => ({ id, x, y, def, heat })), leverDown, raid: raid !== null, deck, width: state.map.width, mount: state.map.mount };
+  });
+/** Where a monster is seen now: it glides between its tiles. */
+const body = async (id) => {
+  const m = await page.evaluate((i) => globalThis.nightMachine.monsters().find((x) => x.id === i), id);
+  return m ? spot(m.x - 0.5, m.y - 0.5) : { x: -1, y: -1 };
+};
+const spot = (x, y) => page.evaluate(([a, b]) => globalThis.nightMachine.screenOf(a, b), [x + 0.5, y + 0.5]);
+/** Lets the game run without pictures until something is so. */
+const until = async (is, seconds) => {
+  for (let i = 0; i < seconds * 4; i++) {
+    const now = await read();
+    if (is(now)) return now;
+    await page.evaluate(() => { for (let k = 0; k < 8; k++) globalThis.nightMachine.film(1 / 30, true); });
+  }
+  return read();
+};
+const picture = async (name) => {
+  if (painter === 'look') {
+    await page.evaluate(() => { globalThis.nightMachine.rare(0); for (let k = 0; k < 2; k++) globalThis.nightMachine.film(1 / 30); });
+  } else await page.evaluate(() => globalThis.nightMachine.film(1 / 60));
+  await page.screenshot({ path: join(out, `${name}.png`) });
+  if (painter === 'look') await page.evaluate(() => globalThis.nightMachine.rare(1500));
+};
+/** The page's own clock is off: only what is filmed goes by. The last picture is shown, and the panels with it. */
+const film = (n = 2) => page.evaluate((k) => { for (let i = 0; i < k; i++) globalThis.nightMachine.film(1 / 30, i < k - 1); }, n);
+const press = async (p, button = 'left', count = 1) => {
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.click(p.x, p.y, { button, clickCount: count, delay: 10 });
+  await wait(300);
+  await film();
+};
+await page.keyboard.press('c');
+let now = await until((s) => s.raid, 60);
+await page.evaluate(() => globalThis.nightMachine.send({ type: 'lever.set', down: true }));
+const tileOf = (s, x, y) => (s.deck.y + y) * s.width + s.deck.x + x;
+const flames = Object.keys(now.mount).filter((key) => now.mount[key].def === 'flame').map(Number);
+const at = (tile) => [tile % now.width, Math.floor(tile / now.width)];
+const reach = (s, tile) => s.monsters.filter((m) => Math.hypot(m.x - at(tile)[0], m.y - at(tile)[1]) <= 7);
+now = await until((s) => flames.some((f) => reach(s, f).length > 4 && reach(s, f).some((m) => m.def === 'shelled')), 60);
+const flame = [...flames].sort((p, q) => reach(now, q).length - reach(now, p).length)[0];
+// The clock stands: every order is taken all the same.
+if ((await page.locator('#pause.on').count()) === 0) await page.click('#pause');
+await film();
+now = await read();
+const bare = (p) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('#view') !== null, [p.x, p.y]);
+const wants = [...reach(now, flame).filter((m) => m.def === 'shelled'), ...reach(now, flame)];
+let target;
+for (const m of wants) if (!target && (await bare(await body(m.id)))) target = m;
+expect(target !== undefined, `a monster in reach of the turret at ${at(flame)} can be clicked on`);
+const gun = await spot(...at(flame));
+// The turret stands high on its wall: the picture leans, so it is seen a little above its tile.
+await press(gun);
+expect(/Flame turret/.test(await page.textContent('#info')), `a left click picks the flame turret (${(await page.textContent('#info')).slice(0, 40)})`);
+await picture('1-picked');
+const there = await body(target.id);
+await page.mouse.move(there.x, there.y);
+await wait(300);
+await film();
+await picture('2-over-a-monster');
+await press(there, 'right');
+now = await read();
+const [sent] = Object.values(now.byHand);
+expect(Object.keys(now.byHand).join() === String(flame) && sent === target.id, `a right click sends it, while the game is paused (${JSON.stringify(now.byHand)})`);
+await page.mouse.move(12, height / 2);
+await page.click('#pause');
+await film(50);
+now = await read();
+expect(!now.monsters.some((m) => m.id === sent) || Object.values(now.byHand)[0] === sent, 'it holds as time passes');
+await picture('3-burns-it');
+await page.click('#pause');
+now = await read();
+const ground = async () => {
+  for (const [x, y] of [[-6, 4], [4, -8], [14, 4], [4, 14], [-7, -7], [15, 15]]) {
+    const p = await spot(now.deck.x + x, now.deck.y + y);
+    if (p.x > 0 && p.y > 0 && p.x < width && p.y < height && (await bare(p)) && now.monsters.every((m) => Math.hypot(m.x - now.deck.x - x, m.y - now.deck.y - y) > 2)) return p;
+  }
+  return null;
+};
+const empty = await ground();
+if (empty && Object.keys(now.byHand).length > 0) {
+  await press(empty, 'right');
+  expect(Object.keys((await read()).byHand).length === 0 && (await page.isVisible('#info')), 'a right click on bare ground takes the order back, and the window stays');
+}
+await wait(500);
+await page.mouse.move(gun.x, gun.y);
+await page.mouse.dblclick(gun.x, gun.y);
+await wait(300);
+await film();
+expect(/×2/.test(await page.textContent('#info')), `a double click picks both (${(await page.textContent('#info')).slice(0, 40)})`);
+now = await read();
+let next;
+for (const m of [...reach(now, flame).filter((x) => x.def === 'shelled'), ...reach(now, flame)]) if (!next && (await bare(await body(m.id)))) next = m;
+if (next) {
+  await press(await body(next.id), 'right');
+  expect((await read()).byHand[flame] === next.id, 'and one right click sends whoever can');
+}
+await page.mouse.move(12, height / 2);
+await picture('4-all-picked');
+await browser.close();
+console.log(failed === 0 ? `all of it is so; pictures in ${out}` : `${failed} things are not so`);
+process.exit(failed === 0 ? 0 : 1);

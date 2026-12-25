@@ -1,4 +1,6 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { Still } from './gl/still';
 import { LookPainter } from './painter';
 
 /** What a painter without a graphics card does to its canvas, in order: a new size empties it. */
@@ -19,6 +21,11 @@ function bare(): { painter: { paced(seconds: number, script: number): void; rend
     uploads: { look() {}, teach() {} },
     frame: { calls: 0, triangles: 0 },
     prepare() {},
+    still: new Still(),
+    scene: new THREE.Scene(),
+    camera: new THREE.OrthographicCamera(),
+    rig: { sets: 0, shadowsNow: () => done.push('shadows') },
+    readied: 1,
   });
   return { painter, done };
 }
@@ -32,5 +39,23 @@ describe('a picture that changes its size on a slow computer', () => {
       expect(done.at(-1)).toBe('picture');
     }
     expect(done).toEqual(['size', 'picture', 'size', 'picture', 'size', 'picture']);
+  });
+
+  it('is drawn in the new size in a pause, too, where a picture that has not changed is not drawn again', () => {
+    const { painter, done } = bare();
+    Object.assign(painter, { flow: { share: () => 1 } });
+    const tier = { exposure: 1, bloom: 1, ao: 1, vignette: 0, floor: [0, 0, 0] };
+    const pictures = (): void => { for (let i = 0; i < 3; i++) painter.render(tier, { paused: true }, 1 / 60, 0); };
+    pictures();
+    // The one that stays has the shadows of now, though light draws them only for every second picture.
+    expect(done).toEqual(['size', 'shadows', 'picture']);
+    // Those that were not drawn say nothing about the graphics card.
+    let told = 0;
+    Object.assign(painter, { budget: { share: 1, frame: () => ++told > 0 } });
+    painter.paced(1 / 20, 0.004);
+    expect(told).toBe(0);
+    Object.assign(painter, { sized: false });
+    pictures();
+    expect(done).toEqual(['size', 'shadows', 'picture', 'size', 'shadows', 'picture']);
   });
 });

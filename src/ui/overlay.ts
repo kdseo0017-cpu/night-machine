@@ -22,6 +22,8 @@ import { borderOf, deviceLamp, planShare, standSign, type Signs, type StandSign 
 const TAU = 2 * Math.PI;
 /** Milliseconds for which the ring on the tile an otter was sent to is seen. */
 const RING = 450;
+/** How wide the ring is round a monster that turrets are sent to, in tiles from its middle: the largest just fits in. */
+const TARGET = 0.7;
 const GOOD = '#5dff9a';
 const BAD = '#ff5a4c';
 const PLAN = '#7fd0ff';
@@ -66,7 +68,9 @@ export class Overlay {
     }
     painter.tiles();
     if (flat) {
-      if (signs.fire) this.fieldOfFire(ctx, board, signs.fire.def, signs.fire.tile, px);
+      const { fire } = signs;
+      if (fire) this.fieldOfFire(ctx, board, fire.def, [fire.tile, ...(fire.more ?? [])], px);
+      for (const tile of fire?.more ?? []) this.edge(ctx, [tile], d.width, '#ffffff', 2 * px);
       this.opened(ctx, board, signs, px);
     }
     // The lever is up while monsters come: the generator says so itself.
@@ -100,6 +104,7 @@ export class Overlay {
 
     this.otterSigns(ctx, session, board, controls, px);
     this.ring(ctx, d.width, controls, px);
+    this.targets(ctx, show, signs, px);
     this.arrowBelowText = false;
     this.wallSigns(ctx, painter, show, session, board, px, textBottom);
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
@@ -144,7 +149,11 @@ export class Overlay {
       ctx.strokeRect((hover.tile % d.width) + px, Math.floor(hover.tile / d.width) + px, 1 - 2 * px, 1 - 2 * px);
       ctx.globalAlpha = 1;
     }
-    if (aim) {
+    if (aim && 'turrets' in aim.by) {
+      ctx.fillStyle = 'rgba(255,196,120,0.2)';
+      for (const t of aim.tiles) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
+      this.edge(ctx, aim.tiles, d.width, 'rgba(255,196,120,0.7)', 1.5 * px);
+    } else if (aim) {
       const lit = (t: number, color: string, fill: number): void => {
         const [tx, ty] = [t % d.width, Math.floor(t / d.width)];
         ctx.fillStyle = ctx.strokeStyle = color;
@@ -415,12 +424,12 @@ export class Overlay {
 
   // ---- field of fire
 
-  private fieldOfFire(ctx: Ctx, board: Board, def: string, tile: number, px: number): void {
+  private fieldOfFire(ctx: Ctx, board: Board, def: string, guns: readonly number[], px: number): void {
     const { d } = board;
-    const key = `${def} ${tile} ${d.mapRev} ${d.objectsRev}`;
+    const key = `${def} ${guns.join()} ${d.mapRev} ${d.objectsRev}`;
     // Shared sight follows the otters, so it is worked out again now and then.
     if (this.field?.key !== key || performance.now() - this.fieldAge > 700) {
-      this.field = outline(board, def, tile, key);
+      this.field = outline(board, def, guns, key);
       this.fieldAge = performance.now();
     }
     if (!this.hatch) this.hatch = hatching(ctx);
@@ -558,6 +567,20 @@ export class Overlay {
     ctx.lineWidth = 2 * px;
     disc(ctx, (tile % width) + 0.5, Math.floor(tile / width) + 0.5, 0.5 - 0.25 * gone);
     ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  /** Whom the picked turrets are sent to, each in one quiet thin ring; a fainter one for whom a click would send them to. */
+  private targets(ctx: Ctx, show: Show, { aim }: Signs, px: number): void {
+    ctx.strokeStyle = '#ffe3b0';
+    for (const { monster, sent } of aim?.rings ?? []) {
+      const m = show.monsters.get(monster);
+      if (!m) continue;
+      ctx.globalAlpha = sent ? 0.9 : 0.45;
+      ctx.lineWidth = 1.5 * px;
+      disc(ctx, m.x, m.y, TARGET);
+      ctx.stroke();
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -743,14 +766,18 @@ function hatching(ctx: Ctx): CanvasPattern | null {
   return ctx.createPattern(c, 'repeat');
 }
 
-function outline(board: Board, def: string, tile: number, key: string): Field {
+function outline(board: Board, def: string, guns: readonly number[], key: string): Field {
   const { width } = board.d;
-  const tiles = coverage(board, def, tile);
+  const tiles = guns.flatMap((tile) => coverage(board, def, tile));
   const seen = new Path2D();
   const hidden = new Path2D();
   const edge = new Path2D();
   const open = new Set(tiles.filter((c) => c.visible).map((c) => c.tile));
+  const done = new Set<number>();
   for (const c of tiles) {
+    // Several fields are one: what one of the guns sees is seen.
+    if (done.has(c.tile) || (!c.visible && open.has(c.tile))) continue;
+    done.add(c.tile);
     const x = c.tile % width;
     const y = Math.floor(c.tile / width);
     (c.visible ? seen : hidden).rect(x, y, 1, 1);

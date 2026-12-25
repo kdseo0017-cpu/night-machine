@@ -125,6 +125,18 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
     if (aim.onSince >= world.clock.tick) out.push(`turret ${key} is switched on in the future`);
     if (aim.onSince >= 0) firing += weapon.draw * (1 - cfg.power.standbyShare);
   }
+  // Orders by hand: only in a fight, for a turret that takes them, and for a monster that lives and is in its range.
+  if (b.byHand) {
+    if (!state.combat || Object.keys(b.byHand).length === 0) out.push('orders by hand outside combat, or none at all');
+    for (const [key, id] of Object.entries(b.byHand)) {
+      const mount = map.mount[key];
+      const weapon = mount && !mount.wrecked ? cfg.weapons[mount.def] : undefined;
+      const m = b.monsters.find((x) => x.id === id);
+      if (!weapon?.byHand) out.push(`tile ${key} is aimed by hand and cannot be`);
+      else if (!m) out.push(`turret ${key} is sent to ${id}, which does not live`);
+      else if ((m.x - (Number(key) % map.width)) ** 2 + (m.y - Math.floor(Number(key) / map.width)) ** 2 > weapon.range ** 2) out.push(`turret ${key} is sent to ${id} out of its range`);
+    }
+  }
   if (firing > 0 && standby + firing > given + 1e-6) out.push(`turrets get ${standby + firing} of ${given}`);
   if (state.combat !== (b.leverDown && b.raid !== null)) out.push(`combat is ${state.combat} with the lever ${b.leverDown ? 'down' : 'up'}`);
   if (!b.raid && b.monsters.length > 0) out.push('monsters without a raid');

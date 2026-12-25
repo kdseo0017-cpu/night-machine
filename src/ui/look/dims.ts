@@ -8,6 +8,8 @@ export const DOOR_H = 0.82;
 export const RUBBLE_H = 0.16;
 /** The camera's angle over the ground, in degrees (docs/ART_DIRECTION.md). */
 export const TILT = 80;
+/** The middle of a monster's body over the ground it stands on: that is where the mouse means it. */
+export const MONSTER_MIDDLE = 0.28;
 /** How high a mortar shell climbs. */
 export const SHELL_PEAK = 5.5;
 /**

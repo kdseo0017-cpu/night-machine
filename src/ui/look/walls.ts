@@ -9,6 +9,7 @@ import { crackStage } from '../art';
 import { onDeck } from '../../sim/battle/derive';
 import { stepOf } from '../../sim/battle/raise';
 import { lit } from './gl/lit';
+import { materials } from './gl/materials';
 import { HURT, RUINS } from './kit/things';
 import { ladder, wall, type Shape } from './models';
 import { Bind, Pour, POURS, type Rising } from './pour';
@@ -311,6 +312,7 @@ export class Walls {
       this.core = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, Math.ceil(tiles.length * 1.4));
       this.core.name = 'wallCore';
       this.core.castShadow = true;
+      this.core.customDepthMaterial = materials().shadeBare;
       this.core.frustumCulled = this.core.matrixAutoUpdate = false;
       this.root.add(this.core);
     }

@@ -77,7 +77,7 @@ export interface GameConfig {
 
 export const defaultConfig: GameConfig = {
   // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22.
-  version: 25,
+  version: 26,
   scenario: 'foundation',
   tickRate: 30,
   journey: {
