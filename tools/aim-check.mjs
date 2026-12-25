@@ -124,7 +124,7 @@ await page.mouse.move(gun.x, gun.y);
 await page.mouse.dblclick(gun.x, gun.y);
 await wait(300);
 await film();
-expect(/×2/.test(await page.textContent('#info')), `a double click picks both (${(await page.textContent('#info')).slice(0, 40)})`);
+expect((await page.textContent('#info')).includes(`×${flames.length}`), `a double click picks all ${flames.length} (${(await page.textContent('#info')).slice(0, 40)})`);
 now = await read();
 let next;
 for (const m of [...reach(now, flame).filter((x) => x.def === 'shelled'), ...reach(now, flame)]) if (!next && (await bare(await body(m.id)))) next = m;
