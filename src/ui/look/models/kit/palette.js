@@ -71,6 +71,7 @@ export const MORE = {
   vein: {
     groundDark: ['#805f41', 1, 0], // the earth all around, into which an edge runs out
     stone: ['#b9bcbd', 0.82, 0], stoneDark: ['#9ea2a5', 0.82, 0], ore: ['#6b4a3c', 0.8, 0], oreHot: ['#d06a2c', 0.4, 0.5], // fresh breaks: the colours of the goods
+    iron: ['#716e6c', 0.44, 0.55], // a face of a great lode that broke
     shale: ['#3a4250', 0.75, 0], shaleLight: ['#566173', 0.7, 0], oil: ['#1d2026', 0.25, 0],
   },
   monster: {

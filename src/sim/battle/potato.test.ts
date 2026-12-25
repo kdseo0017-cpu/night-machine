@@ -146,7 +146,7 @@ describe('growing and withering', () => {
     expect(t.reason(order)).toBe('needsResearch');
     t.b.research.done.push('growLights');
     grow(t, 2, 4, 30);
-    expect(t.reason({ ...order, tiles: [t.at(2, 4)] })).toBe('occupied');
+    expect(t.reason({ ...order, tiles: [t.at(2, 4)] })).toBe('unchanged');
     expect(crop(t, 2, 4).grown).toBeGreaterThanOrEqual(30);
     t.step(order);
     t.until(() => t.b.crops[String(t.at(1, 4))] !== undefined, 2 * HOUR);

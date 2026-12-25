@@ -147,24 +147,20 @@ describe('the workbench', () => {
     expect(byId(t, off).progress).toBeGreaterThan(0);
   });
 
-  it('hands over what lies in its tray when a plan comes to need it, a piece that is begun included', () => {
+  it('hands over what lies in its tray when a plan comes to need it, but for what is in the piece that is begun', () => {
     const t = house([]);
     const id = putObject(t, 'workbench', 6, 1);
     t.b.otters[0]!.marks.crafting = 'first';
     t.b.otters[1]!.marks.construction = 'first';
     const { stone, steel } = B.objects.stove!.cost as { stone: number; steel: number };
     give(t, { tile: t.at(6, 6) }, 'stone', stone);
-    give(t, { tile: t.at(6, 6) }, 'steel', steel);
+    give(t, { tile: t.at(6, 6) }, 'steel', steel + 3);
     t.until(() => byId(t, id).progress > 0, HOUR);
-    expect(byId(t, id).holds.steel).toBeGreaterThan(0);
+    expect(byId(t, id).holds.steel).toBeGreaterThan(3);
     t.step({ type: 'build.place', def: 'stove', tile: t.at(1, 5), turned: false });
     t.until(() => t.b.jobs.length === 0, 3 * HOUR);
-    expect([have(t, 'steel'), have(t, PART)]).toEqual([0, 0]);
-    // It goes on where it stopped.
-    const { progress } = byId(t, id);
-    expect(progress).toBeGreaterThan(0);
-    give(t, { tile: t.at(6, 6) }, 'steel', 3);
-    t.until(() => have(t, PART) === 1, EACH);
+    t.until(() => have(t, PART) === 1, HOUR);
+    expect(have(t, 'steel')).toBe(0);
   });
 
   it('has its turn beside a smelter that never runs out of ore, also without a limit', () => {

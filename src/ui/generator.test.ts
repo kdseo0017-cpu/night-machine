@@ -81,24 +81,17 @@ describe('dragging with the tool that takes down', () => {
     const { width } = board().d;
     const middle = (tile: number): [number, number] => [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
     controls.hover = at(4, 6);
-    expect(controls.draws(board())).toBe(true);
+    const wipe = controls.wipes(board(), false);
+    expect(wipe).toMatchObject({ kind: '', layer: 'base', def: 'wall' });
     controls.startStroke(...middle(at(4, 6)));
-    controls.use(session, ...middle(at(4, 6)), []);
-    step();
-    controls.paint(session, ...middle(at(7, 6)));
+    controls.startWiping(wipe!);
+    controls.wipe(session, ...middle(at(7, 6)));
     controls.endStroke();
     step();
     expect(board().b.jobs.filter((j) => j.kind === 'demolish').map((j) => j.tile).sort()).toEqual([4, 5, 7].map((x) => at(x, 6)));
     session.send({ type: 'order.undo' });
     step();
     expect(board().b.jobs.filter((j) => j.kind === 'demolish')).toEqual([]);
-  });
-
-  it('that begins on something else takes down only that', () => {
-    const { controls, board, at } = setup();
-    controls.take({ kind: 'demolish' });
-    controls.hover = at(1, 1);
-    expect(controls.draws(board())).toBe(false);
   });
 });
 

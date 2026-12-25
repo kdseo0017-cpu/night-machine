@@ -201,6 +201,43 @@ export interface ScatterDef {
   maxTiles: number;
 }
 
+/** A field of shale: a bent row of round lobes, as long and about as broad as it says, with bays in its long sides (`fieldOfSquare`). Tiles. */
+export interface FieldDef {
+  square: number;
+  free: number;
+  long: { from: number; to: number };
+  half: { from: number; to: number };
+  lobes: number;
+  /** Half the breadth times this is the radius of a lobe. */
+  round: { from: number; to: number };
+  /** How far the ends may lie off the line, to one side or to both. */
+  bend: number;
+  bays: { from: number; to: number };
+  /** Radius of a bay, and how deep it bites. */
+  bay: { from: number; to: number };
+  bite: { from: number; to: number };
+}
+
+/** A great lode: a bent band of joined tiles with a side arm (`lodeOfSquare`). */
+export interface LodeDef {
+  /** Id of a `BattleConfig.terrain` record. */
+  def: string;
+  square: number;
+  free: number;
+  minTiles: number;
+  maxTiles: number;
+  /** It begins at least this far from the edges of its square, so that it never leaves it. */
+  margin: number;
+  /** Share of the tiles that lie in the main band; the rest are the side arm. */
+  main: number;
+  /** Chances for each step along it: to turn the way it bends, to turn the other way, and to be a tile wider. */
+  bends: number;
+  strays: number;
+  wider: number;
+  /** So many places are tried in a square before it stays without one. */
+  tries: number;
+}
+
 export interface MonsterDef {
   hp: number;
   /** How hard its shell is while it is cold; 0 = it has none. */
@@ -342,7 +379,9 @@ export interface BattleConfig {
     /** A kind with a chance of 1 is in every square, so that no stop is without it. */
     scatter: ScatterDef[];
     /** One field of shale in every square of ground, along or across, but none within `free` tiles of the first module at the start. */
-    fields: { square: number; free: number; long: { from: number; to: number }; half: { from: number; to: number } };
+    fields: FieldDef;
+    /** One great lode of ore in every square of ground, but none within `free` tiles of the machine at the start and none on a field of shale. */
+    lodes: LodeDef;
     /** Rocks and veins can be marked for digging up to this many tiles from the machine. */
     digTiles: number;
     /** Tiles around the farthest place to dig at that a way outside may still use. */
@@ -422,7 +461,7 @@ export interface BattleConfig {
     standbyShare: number;
     /** A turret that is switched on keeps its power at least this long while it has a target. */
     holdSeconds: number;
-    /** The turret whose firing share is one block of the bar shown while a turret is placed. */
+    /** The basic turret. The game no longer reads this (docs/OPEN_QUESTIONS.md, "Power while placing and in a raid"). */
     block: string;
   };
   otter: {
@@ -701,7 +740,7 @@ export const battleNumbers: BattleConfig = {
     // Made at a workbench and only mounted here [director 2026-12-24]; what they are made of stands there.
     turret: { hp: 0, cost: { turret: 1 }, buildSeconds: 4, needs: '' },
     mortar: { hp: 0, cost: { mortar: 1 }, buildSeconds: 6, needs: 'mortar' },
-    flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: 'refinery' }, // no research of its own [Claude, for testing]
+    flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: 'refinery' }, // no research of its own [director 2026-12-25]
   },
   weapons: {
     // Lab BASIC3 [test].
@@ -710,8 +749,8 @@ export const battleNumbers: BattleConfig = {
     mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // Lab OTTER_GUN [test].
     otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
-    // Range and power [director, for testing]; heat and cone [Claude, for testing]: with `heat.cooling` one flame brings anything to 1000 degrees in the end.
-    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 900, coneCosSquared: 0.75 /* 30 degrees */, range: 4, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
+    // Range and power [director 2026-12-25, for testing]; heat and cone [Claude, for testing]: with `heat.cooling` one flame brings anything to 1000 degrees in the end.
+    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 900, coneCosSquared: 0.75 /* 30 degrees */, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
@@ -811,7 +850,8 @@ export const battleNumbers: BattleConfig = {
         recipes: {
           turret: { takes: { steel: 40 }, seconds: 60 },
           mortar: { takes: { steel: 80, component: 6 }, seconds: 120 },
-          flame: { takes: { steel: 40, component: 2, chemfuel: 20 }, seconds: 90 }, // [Claude, for testing]
+          // Cheap, so that one stands beside every two basic turrets; as a building it needs the refinery's research [director 2026-12-25].
+          flame: { takes: { steel: 30, component: 1, chemfuel: 20 }, seconds: 90 },
           charge: { takes: { chemfuel: 5 }, seconds: 30, needs: 'shockwave' }, // docs/design/raids-screen.md, 3.4 [for testing]
           component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
         },
@@ -865,6 +905,7 @@ export const battleNumbers: BattleConfig = {
   terrain: {
     tallRock: { blocksMove: true, blocksSight: true, item: 'stone', amount: 30, perHour: 60 },
     oreVein: { blocksMove: false, blocksSight: false, item: 'ore', amount: 40, perHour: 15 },
+    richVein: { blocksMove: false, blocksSight: false, item: 'ore', amount: 45, perHour: 25 }, // [ops for the director, for testing]
   },
   land: {
     clearance: 3, // [director]
@@ -873,7 +914,10 @@ export const battleNumbers: BattleConfig = {
       { def: 'tallRock', square: 22, chance: 1, minTiles: 2, maxTiles: 3 },
       { def: 'oreVein', square: 23, chance: 1, minTiles: 1, maxTiles: 2 },
     ],
-    fields: { square: 100, free: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 } }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
+    fields: { square: 100, free: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
+      lobes: 5, round: { from: 0.93, to: 1.23 }, bend: 4, bays: { from: 2, to: 4 }, bay: { from: 2, to: 4 }, bite: { from: 2, to: 3.5 } },
+    // How many there are, how large, and how far from the start [ops for the director, for testing]; the rest [Claude, for testing].
+    lodes: { def: 'richVein', square: 110, free: 35, minTiles: 16, maxTiles: 24, margin: 16, main: 0.68, bends: 0.33, strays: 0.1, wider: 0.12, tries: 12 },
     digTiles: 30, // [ops, for testing]
     detourTiles: 4, // [Claude, for testing]
   },
@@ -886,7 +930,7 @@ export const battleNumbers: BattleConfig = {
   shell: { least: 0.1 }, // [director]
   heat: {
     softens: { from: 400, to: 800, by: 0.75 }, // [director, for testing]
-    burns: { from: 600, damage: 20, weapon: 'flame' }, // [Claude, for testing]
+    burns: { from: 600, damage: 3, weapon: 'flame' }, // little: a flame turret softens shells, the others kill [director 2026-12-25; the amount Claude, for testing]
     cooling: 0.9, // [Claude, for testing]
     most: 1000, // [Claude, for testing]
   },

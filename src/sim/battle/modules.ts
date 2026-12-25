@@ -11,7 +11,7 @@ import { FOUR, enclosedBy, footprint, isOuterTile, objectDef } from './derive';
 import { fuelTicks, readFuel } from './devices';
 import type { Joined } from './types';
 import { lift, putDown } from './goods';
-import { hangAgain } from './rig';
+import { hangAgain, hungOn } from './rig';
 import { leaveWork, lookAgain, orderModule } from './jobs';
 import { leaveEnclosed, unmarkUnder } from './outside';
 import { flood, moduleTiles, moduleWalls, otterFloor, replacedBy, rockNear } from './placement';
