@@ -219,6 +219,16 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
       return { type: 'crop.power', tiles: lamps.length > 0 && rng.chance(0.9) ? rng.chance(0.5) ? lamps : [rng.pick(lamps)] : [tile()], on: rng.chance(0.6) };
     },
     () => ({ type: 'module.place', tile: tile() }),
+    // Plans that wait for others: a turret on a planned wall, and something in the place of what is to go.
+    () => {
+      const walls = b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish');
+      return { type: 'build.place', def: rng.pick(['turret', 'mortar']), tile: walls.length > 0 ? rng.pick(walls).tile : tile(), turned };
+    },
+    () => {
+      const away = b.jobs.flatMap((j) => (j.layer === 'object' && j.kind === 'move' ? b.objects.filter((o) => o.id === j.from).map((o) => o.tile) : j.kind === 'demolish' ? [j.tile] : j.kind === 'move' ? [j.from] : []));
+      const to = away.length > 0 ? rng.pick(away) : tile();
+      return rng.chance(0.5) ? { type: 'object.move', object: rng.pick(b.objects).id, tile: to, turned } : { type: 'build.place', def: rng.pick(['bed', 'materialRack', 'smelter', 'wall', 'turret']), tile: to, turned };
+    },
     () => ({ type: 'debug.wreck', tile: tile() }),
     () => ({ type: 'debug.build', tile: tile(), def: Object.keys(config.buildings)[0] ?? '' }),
   ];

@@ -16,7 +16,7 @@
  * turrets than the power is enough for. The check fails when no run went through a power shortage, a chase, a grace
  * in the dark and the light after it, or when a command was never accepted.
  * Then a save in the middle of a day, with mixed racks switched off, goes on beside the game it was made from; so do a
- * base that grows, an otter that is carried to bed and a sick room.
+ * base that grows, an otter that is carried to bed, a sick room and plans that wait for each other.
  * Exits 1 on any mismatch or broken invariant.
  */
 import { battleConfig, defaultConfig, START_CONFIGS, type GameConfig } from '../src/config';
@@ -28,6 +28,7 @@ import { total } from '../src/sim/battle/goods';
 import { checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
 import { checkHome } from '../src/sim/battle/invariants.skills';
 import { readBattle, type Board } from '../src/sim/battle/battle';
+import { waitsFor } from '../src/sim/battle/waiting';
 import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
@@ -655,6 +656,81 @@ function ward(seed: number): boolean {
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}, or somebody never got well`);
 }
 for (let i = 0; i < 2; i++) if (!ward(9000 + i * 7919)) failures++;
+
+/**
+ * Plans that wait for each other (docs/design/work-goods-building.md, 8.22): walls and turrets in one breath, things that take
+ * each other's place, now and then an order called off or undone. Saved and loaded every second.
+ */
+function waiting(seed: number): boolean {
+  const base = QUICK[1] as GameConfig;
+  const { start, time } = base.battle;
+  const things = [['heart', 3, 3], ['gearRack', 1, 7], ['materialRack', 6, 1], ['materialRack', 7, 1], ['bed', 1, 1], ['bed', 2, 1]] as const;
+  const battle = createGameSim({
+    ...base,
+    battle: {
+      ...base.battle,
+      raids: { ...base.battle.raids, on: false },
+      era: { ...base.battle.era, lightDays: 30 },
+      time: { ...time, hourSeconds: 8 },
+      start: { ...start, gaps: [], hour: 8, objects: things.map(([def, x, y]) => ({ def, x, y, turned: false })), crops: [], goods: { preservedMeal: 20, stone: 50, turret: 1 }, targets: {}, fuel: 100 },
+    },
+  });
+  const { tickRate, version, battle: numbers } = battle.config;
+  const world = battle.createWorld(seed);
+  let copy = loadWorld(saveWorld(world), version);
+  const fail = (why: string): boolean => {
+    console.log(`FAIL waiting, seed ${seed}: ${why}`);
+    return false;
+  };
+  const went = { turretOnPlan: false, chain: false, done: false, goneAlong: false };
+  const waited = new Set<number>();
+  for (let i = 0; i < 2 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
+    const b = world.state.battle as BattleState;
+    const { width } = world.state.map;
+    const at = (x: number, y: number): number => (b.deck.y + y) * width + b.deck.x + x;
+    const turn = (((seed + i) * 48271) % 2147483647) % 100003;
+    const commands: GameCommand[] = [];
+    if (i % (12 * tickRate) === 0) {
+      const wall = at(4 + (turn % 4), 5 + (turn % 2));
+      const [p, q] = [...b.objects.filter((o) => o.def === 'bed' || o.def === 'materialRack')].sort((x, y) => ((x.id * 7 + turn) % 5) - ((y.id * 7 + turn) % 5) || x.id - y.id);
+      if (i > 0) commands.push({ type: 'debug.goods', item: 'stone', amount: 20 }, { type: 'debug.goods', item: 'turret', amount: 1 });
+      commands.push({ type: 'build.place', def: 'wall', tile: wall, turned: false }, { type: 'build.place', def: 'turret', tile: wall, turned: false });
+      // The second one goes to free floor, the first one where the second one stands, and a new one where the first one stood.
+      if (p && q) commands.push({ type: 'object.move', object: q.id, tile: at(1 + (turn % 7), 4 + (turn % 3)), turned: false }, { type: 'object.move', object: p.id, tile: q.tile, turned: q.turned }, { type: 'build.place', def: 'materialRack', tile: p.tile, turned: false });
+    }
+    if (i % (12 * tickRate) === 2 * tickRate && turn % 3 > 0) {
+      const root = b.jobs.find((j) => (turn % 3 === 1 ? j.kind === 'move' : j.layer === 'base'));
+      commands.push(turn % 5 === 0 || !root ? { type: 'order.undo' } : { type: 'job.cancel', job: root.id });
+    }
+    // Every other round what was built goes again, and something else is planned there at once.
+    if (i % (24 * tickRate) === 9 * tickRate) for (const o of b.objects.filter((x) => x.def === 'materialRack').slice(2)) commands.push({ type: 'demolish.order', tile: o.tile }, { type: 'build.place', def: 'materialRack', tile: o.tile, turned: false });
+    const before = new Set(b.jobs.map((j) => j.id));
+    const mark = markBattle(b, world, battle.config);
+    const { rejected, events } = battle.step(world, commands);
+    battle.step(copy, commands);
+    for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
+    const board = readBattle(battle, world) as Board;
+    for (const j of b.jobs) {
+      const first = waitsFor(board, j);
+      if (first.length > 0) waited.add(j.id);
+      if (j.layer === 'mount' && first.some((x) => x.layer === 'base' && x.kind === 'build')) went.turretOnPlan = true;
+      if (j.layer === 'object' && first.some((x) => waitsFor(board, x).length > 0)) went.chain = true;
+    }
+    const calledOff = commands.some((c) => c.type === 'job.cancel' || c.type === 'order.undo');
+    for (const id of before) if (waited.has(id) && !b.jobs.some((j) => j.id === id)) went[calledOff ? 'goneAlong' : 'done'] = true;
+    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, board)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (world.over) return fail(`over: ${world.over.reason}`);
+    if (i % tickRate !== 0) continue;
+    if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+    copy = loadWorld(saveWorld(copy), version);
+    if (i < 120 * tickRate || !Object.values(went).every(Boolean)) continue;
+    console.log(`ok   waiting, seed ${seed}: ${waited.size} plans waited for others, some were built and some went with what they waited for in ${i / tickRate} s, game and loaded copy agree`);
+    return true;
+  }
+  return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
+}
+for (let i = 0; i < 2; i++) if (!waiting(10000 + i * 7919)) failures++;
 
 console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
 const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));

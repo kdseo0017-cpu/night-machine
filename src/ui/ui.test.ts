@@ -66,7 +66,7 @@ describe('texts', () => {
     const causes = words('src/sim/types.ts', "type: 'otter.down'; otter: number; cause:");
     expect([lacks.length, causes.length]).toEqual([9, 3]);
     for (const key of [...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
-    expect([statuses.length, waits.length, phases.length]).toEqual([15, 13, 4]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([15, 14, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 
@@ -386,6 +386,27 @@ describe('the mouse', () => {
     click(...to);
     expect(controls.asker).toBe(-1);
     expect(html()).not.toContain('otter.do');
+  });
+
+  it('a turret is planned on a planned wall with the mouse; its panel says what it waits for, as no fault', () => {
+    const { session, controls, board, click, free } = setup();
+    const to = free();
+    for (const def of ['wall', 'turret']) {
+      controls.tool = { kind: 'build', def, turned: false };
+      click(...to);
+    }
+    controls.tool = { kind: 'hand' };
+    expect(session.board().b.jobs.map((j) => [j.def, j.kind])).toEqual([['wall', 'build'], ['turret', 'build']]);
+    click(...to);
+    const html = panelHtml(session, board, controls.inspected, false);
+    for (const part of [t('thing.turret'), `<span class="dim">${t('wait.baseWrecked')}</span>`]) expect(html).toContain(part);
+    // Calling it off leaves the wall, whose panel is there then.
+    const [wall, turret] = session.board().b.jobs;
+    expect(html).toContain(`&#34;job&#34;:${turret!.id}`);
+    session.send({ type: 'job.cancel', job: turret!.id });
+    session.frame(1 / 30);
+    expect(session.board().b.jobs).toEqual([wall]);
+    expect(panelHtml(session, session.board(), controls.inspected, false)).toContain(t('thing.wall'));
   });
 
   it('the panel of a thing offers to move it and take it down; the next click is its new place', () => {

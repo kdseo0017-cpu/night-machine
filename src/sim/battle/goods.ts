@@ -7,7 +7,7 @@ import type { BattleConfig, DeviceDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
 import { FOUR, eachDeckTile, objectDef } from './derive';
-import { jobTakes } from './jobs';
+import { jobNeeds } from './jobs';
 import { jobTiles, otterFloor } from './placement';
 import { canGoOut } from './ways';
 import type { BattleState, DeckObject, Goods, Haul, Job, Otter, Place } from './types';
@@ -187,9 +187,9 @@ function kept(g: Board, o: DeckObject, item: string): number {
   return o.progress > 0 ? per : 0;
 }
 
-/** Pieces of an item that plans still lack and nobody is bringing. */
+/** Pieces of an item that plans still lack and nobody is bringing, those that wait for their turn included. */
 export function plansLack(g: Board, item: string): number {
-  return g.b.jobs.reduce((sum, j) => sum + (jobTakes(g, j) ? room(g, { at: 'job', id: j.id }, item) : 0), 0);
+  return g.b.jobs.reduce((sum, j) => sum + (jobNeeds(g, j) ? room(g, { at: 'job', id: j.id }, item) : 0), 0);
 }
 
 /** Pieces of an item that go into what plans wait for and what has to be made first: the steel of a turret, the components of a mortar. */

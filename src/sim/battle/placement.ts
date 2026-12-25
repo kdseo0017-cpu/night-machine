@@ -10,6 +10,7 @@ import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, landAt, objectDef, out
 import { isOpen } from './research';
 import { beforeHull, hangProblem, hangsOn, hungBefore, isHung } from './rig';
 import type { DeckObject, Goods, Job, Otter } from './types';
+import { allAfter, allBefore, goes, mountLeaves, objectLeaves, raisedAnyway, waitsFor, wallToCome } from './waiting';
 import { covers, walkBox } from './ways';
 
 function own<T>(table: Record<string, T>, id: string): T | undefined {
@@ -114,6 +115,11 @@ function hasJob(g: Board, tile: TileIndex): boolean {
   return g.b.jobs.some((j) => !yields(j) && (jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile)));
 }
 
+/** Does a plan claim the floor of this tile? Taking something down claims nothing, and a turret takes no floor. */
+function claimed(g: Board, tile: TileIndex): boolean {
+  return g.b.jobs.some((j) => j.kind !== 'demolish' && j.layer !== 'mount' && !yields(j) && jobTiles(g, j).includes(tile));
+}
+
 /** The tiles along the long sides of a gear rack, where otters change. */
 export function swapSpots(g: Board, rack: DeckObject): TileIndex[] {
   const def = objectDef(g.cfg, rack);
@@ -135,6 +141,8 @@ interface Layout {
   objects: DeckObject[];
   /** Tiles that will be closed on top of the walls and objects standing now. */
   closed: Set<TileIndex>;
+  /** Tiles of inner walls that will be gone. */
+  open: Set<TileIndex>;
 }
 
 /** Is an inner tile floor in this layout? A fallen wall counts as standing: its repair needs no further leave. */
@@ -148,7 +156,7 @@ function floorOf(g: Board, layout: Layout): (t: TileIndex) => boolean {
   return (t) => {
     if (d.deck[t] !== 1 || d.outer[t] === 1 || d.edge[t] === 1 || shut.has(t)) return false;
     const base = map.base[String(t)];
-    return !base || config.buildings[base.def]?.blocksMove !== true;
+    return !base || layout.open.has(t) || config.buildings[base.def]?.blocksMove !== true;
   };
 }
 
@@ -186,11 +194,24 @@ function planned(def: string, tile: TileIndex, turned: boolean): DeckObject {
   return { id: -1, def, tile, turned, accepts: [], makes: '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
 }
 
-/** The layout once every job on the list is done, or all but one. */
-function plannedLayout(g: Board, without?: Job): Layout {
+/** The same base with other jobs: with one more to try it, or without some. */
+function withJobs(g: Board, jobs: Job[]): Board {
+  return { ...g, b: { ...g.b, jobs } };
+}
+
+/** What is planned, as a job to try. */
+function trial(plan: Pick<Job, 'kind' | 'layer' | 'tile' | 'def' | 'turned'> & Partial<Job>): Job {
+  return { id: -1, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...plan };
+}
+
+/** The layout once every job on the list is done. What is to be taken down is gone only where another plan waits for that. */
+function plannedLayout(g: Board): Layout {
   const closed = new Set<TileIndex>();
-  const jobs = g.b.jobs.filter((j) => j !== without);
-  const objects = g.b.objects.map((o) => {
+  const { jobs } = g.b;
+  const awaited = new Set(jobs.some((j) => j.kind === 'demolish') ? jobs.flatMap((j) => waitsFor(g, j)).filter((j) => j.kind === 'demolish') : []);
+  const open = new Set([...awaited].filter((j) => j.layer === 'base').map((j) => j.tile));
+  const gone = new Set([...awaited].filter((j) => j.layer === 'object').map((j) => j.tile));
+  const objects = g.b.objects.filter((o) => !gone.has(o.tile)).map((o) => {
     const move = jobs.find((j) => j.kind === 'move' && j.layer === 'object' && j.from === o.id);
     return move ? { ...o, tile: move.tile, turned: move.turned } : o;
   });
@@ -199,30 +220,40 @@ function plannedLayout(g: Board, without?: Job): Layout {
     if (j.layer === 'object') objects.push(planned(j.def, j.tile, j.turned));
     else closed.add(j.tile);
   }
-  return { objects, closed };
+  return { objects, closed, open };
 }
 
-/** Why a plan has to stay: something else was allowed only because of it. */
+/** Why a plan has to stay: something else was allowed only because of it. What waits for it goes along and does not count. */
 export function cancelProblem(g: Board, j: Job): string | null {
-  return j.layer === 'mount' || j.layer === 'deck' || j.layer === 'crop' || j.kind === 'repair' || j.kind === 'demolish' || j.kind === 'upgrade' ? null : layoutProblem(g, plannedLayout(g, j));
+  if (j.layer === 'mount' || j.layer === 'deck' || j.kind === 'repair' || j.kind === 'upgrade') return null;
+  const along = allAfter(g, j);
+  if (along.length === 0 && (j.layer === 'crop' || j.kind === 'demolish')) return null;
+  return layoutProblem(g, plannedLayout(withJobs(g, g.b.jobs.filter((x) => x !== j && !along.includes(x)))));
 }
 
 /**
  * The parts into which closing a job's tiles would take what hangs together now, each with whether something would be
  * lost to whoever is in it: stores, crops, the generator, a bed, a machine or a rack. With one part nothing happens.
  * `driving` = without the way over the ground; what is on the open part may then be out of reach until the machine stands,
- * since a hole in the hull is worse on the road.
+ * since a hole in the hull is worse on the road. A plan that waits is looked at as things will be when its turn comes.
  */
 function partsAfter(g: Board, j: Job, driving: boolean): { floor: Set<TileIndex>; loses: boolean }[] {
   const { width } = g.d;
   const tiles = jobTiles(g, j);
   const box = walkBox(g, !driving);
   const walk = (t: TileIndex): boolean => otterFloor(g, t, 'ordered') || (!driving && covers(box, t, width) && g.d.deck[t] !== 1 && g.d.ground[t] === 1);
-  if (!tiles.some(walk)) return [];
+  const first = allBefore(g, j);
+  const placeOf = (o: DeckObject): TileIndex[] => footprint(objectDef(g.cfg, o), o.tile, o.turned, width);
+  const movedBy = (x: Job): DeckObject | undefined => (x.kind === 'move' && x.layer === 'object' ? g.b.objects.find((o) => o.id === x.from) : undefined);
+  const taken = first.filter((x) => x.kind === 'demolish');
+  const goesDown = (o: DeckObject): boolean => taken.some((x) => x.layer === 'object' && x.tile === o.tile);
+  const cleared = [...taken.filter((x) => x.layer === 'base').map((x) => x.tile), ...g.b.objects.filter((o) => goesDown(o) || first.some((x) => movedBy(x) === o)).flatMap(placeOf)];
+  if (!tiles.some((t) => walk(t) || cleared.includes(t))) return [];
   // What is moved leaves its old place free.
-  const moved = j.kind === 'move' && j.layer === 'object' ? g.b.objects.find((o) => o.id === j.from) : undefined;
-  const freed = moved ? footprint(objectDef(g.cfg, moved), moved.tile, moved.turned, width) : [];
-  const left = (t: TileIndex): boolean => (walk(t) || freed.includes(t)) && !tiles.includes(t);
+  const moved = movedBy(j);
+  const freed = [...cleared, ...(moved ? placeOf(moved) : [])];
+  const shut = [...tiles, ...first.filter((x) => jobBlocks(g, x)).flatMap((x) => jobTiles(g, x))];
+  const left = (t: TileIndex): boolean => (walk(t) || freed.includes(t)) && !shut.includes(t);
   const around = (of: readonly TileIndex[]): TileIndex[] => of.flatMap((t) => FOUR.map(([dx, dy]) => t + dy * width + dx));
   const floors: Set<TileIndex>[] = [];
   for (const t of around(tiles)) if (left(t) && !floors.some((x) => x.has(t))) floors.push(flood(width, [t], left));
@@ -232,8 +263,9 @@ function partsAfter(g: Board, j: Job, driving: boolean): { floor: Set<TileIndex>
   const things = [...Object.keys(b.stock), ...Object.keys(b.crops)].map(Number).filter((t) => d.deck[t] === 1).map((t) => [t]);
   for (const o of b.objects) {
     const def = objectDef(cfg, o);
-    if (def.onHull || !(def.bed || def.device || def.fuelStore || def.gearRack || def.rackVolume > 0 || def.tankVolume > 0)) continue;
-    const foot = footprint(def, o.tile, o.turned, width);
+    if (goesDown(o) || def.onHull || !(def.bed || def.device || def.fuelStore || def.gearRack || def.rackVolume > 0 || def.tankVolume > 0)) continue;
+    const goesTo = first.find((x) => movedBy(x) === o);
+    const foot = goesTo ? jobTiles(g, goesTo) : placeOf(o);
     things.push([...foot, ...around(foot)]);
   }
   const near = things.filter((at) => !driving || at.some((t) => d.inside[t] === 1)).map((at) => floors.map((x) => at.some((t) => x.has(t))));
@@ -254,8 +286,8 @@ export function shutsIn(g: Board, j: Job): boolean {
 }
 
 /** Would furniture here part the base, such as before the only door? Then the plan is not taken in the first place. */
-function partsBase(g: Board, plan: Pick<Job, 'kind' | 'tile' | 'def' | 'turned'> & Partial<Job>): boolean {
-  return partsAfter(g, { id: -1, layer: 'object', from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...plan }, false).some((x) => x.loses);
+function partsBase(g: Board, plan: Job): boolean {
+  return partsAfter(g, plan, false).some((x) => x.loses);
 }
 
 /** Both kinds of ways count on the road: those over the deck now, and those over the ground later. */
@@ -273,14 +305,18 @@ export function behindHoles(g: Board): Set<TileIndex> {
   return new Set(g.b.jobs.flatMap((j) => (j.needed > 0 && j.done >= j.needed && jobCloses(g, j) ? [...cutOffBy(g, j)] : [])));
 }
 
-/** Why a turret cannot stand on this tile's wall. */
+/** Why a turret cannot stand on this tile's wall, on the one that is to come, or once the one there has left. */
 function mountProblem(g: Board, tile: TileIndex): string | null {
   if (!inBounds(g.map, tile) || g.d.deck[tile] !== 1) return 'notDeck';
   const key = String(tile);
-  if (g.map.mount[key]?.wrecked === false || hasJob(g, tile)) return 'occupied';
+  const carries = (def: string): boolean => g.config.buildings[def]?.mountable === true;
+  if (g.map.mount[key]?.wrecked === false && !mountLeaves(g, tile)) return 'occupied';
+  if (g.b.jobs.some((j) => j.layer === 'mount' && j.kind !== 'demolish' && j.tile === tile && !yields(j)) || goes(g, 'base', tile)) return 'occupied';
+  const plan = g.b.jobs.find((j) => (j.kind === 'build' || j.kind === 'move') && j.layer !== 'mount' && jobTiles(g, j).includes(tile));
+  if (plan) return plan.layer !== 'base' ? 'occupied' : carries(plan.def) ? null : 'noMountBase';
+  if (wallToCome(g, tile) !== undefined) return null;
   const base = g.map.base[key];
-  if (!base || g.config.buildings[base.def]?.mountable !== true) return 'noMountBase';
-  return base.wrecked ? 'baseWrecked' : null;
+  return base && carries(base.def) ? 'baseWrecked' : 'noMountBase';
 }
 
 /** Rims are for walls and doors: nothing else stands there, or grows. */
@@ -327,20 +363,29 @@ export function rubbleUnder(g: Board, layer: Job['layer'], tiles: readonly TileI
   return out;
 }
 
-/** A plan for the very building whose rubble lies there is an order to repair it (8.7). */
+/**
+ * A plan for the very building whose rubble lies there is an order to repair it (8.7). For a wall a plan for the turret on
+ * it does not matter, for a turret the repair of its wall does not.
+ */
 export function raisesWreck(g: Board, def: string, tile: TileIndex): boolean {
   const layer = own(g.config.buildings, def)?.layer;
   if (!layer || !inBounds(g.map, tile) || g.d.deck[tile] !== 1) return false;
   const what = g.map[layer][String(tile)];
-  return what?.wrecked === true && what.def === def && !hasJob(g, tile) && (layer === 'base' || g.map.base[String(tile)]?.wrecked === false);
+  if (what?.wrecked !== true || what.def !== def) return false;
+  if (layer === 'base') return !hasJob(withJobs(g, g.b.jobs.filter((j) => j.layer !== 'mount')), tile);
+  const others = withJobs(g, g.b.jobs.filter((j) => j.layer !== 'base' || j.kind !== 'repair'));
+  return !hasJob(others, tile) && (g.map.base[String(tile)]?.wrecked === false || g.b.jobs.some((j) => j.kind === 'repair' && j.layer === 'base' && j.tile === tile) || raisedAnyway(g, tile));
 }
 
-/** Is there nothing on an inner deck tile, and no plan for it? */
+/** Is there nothing on an inner deck tile that stays there, and no plan for it? */
 function floorProblem(g: Board, tile: TileIndex, except = -1, rubble = false, closes = false): string | null {
   if (!inBounds(g.map, tile) || g.d.deck[tile] !== 1) return 'notDeck';
+  const key = String(tile);
   const object = g.d.objectOn[tile] as number;
-  if ((g.map.base[String(tile)] && !(rubble && isRubble(g, tile, closes))) || g.b.crops[String(tile)] || (object >= 0 && object !== except) || hasJob(g, tile)) return 'occupied';
-  return null;
+  if (object >= 0 && object !== except && !objectLeaves(g, object)) return 'occupied';
+  if (g.b.crops[key] && !goes(g, 'crop', tile)) return 'occupied';
+  if (g.map.base[key] && !(rubble && isRubble(g, tile, closes)) && !goes(g, 'base', tile)) return 'occupied';
+  return claimed(g, tile) ? 'occupied' : null;
 }
 
 /** What it costs now: the first of its kind may cost less, as long as none stands or is planned. */
@@ -379,10 +424,8 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
     if (!problem && object && tiles.some((t) => onEdge(g, t))) problem = 'edge';
     if (!problem && object?.firingStep && outerNeighbours(g.d, tile).length === 0) problem = 'noOuterWall';
     if (!problem && (object ?? building)?.blocksMove) {
-      const layout = plannedLayout(g);
-      if (object) layout.objects.push(planned(def, tile, turned));
-      else layout.closed.add(tile);
-      problem = layoutProblem(g, layout) !== null || (object && partsBase(g, { kind: 'build', tile, def, turned })) ? 'sealsWay' : null;
+      const plan = trial({ kind: 'build', layer: object ? 'object' : 'base', tile, def, turned });
+      problem = layoutProblem(g, plannedLayout(withJobs(g, [...g.b.jobs, plan]))) !== null || (object && partsBase(g, plan)) ? 'sealsWay' : null;
     }
   }
   return problem;
@@ -408,9 +451,8 @@ export function objectMoveProblem(g: Board, id: number, tile: TileIndex, turned:
     if (onEdge(g, t)) return 'edge';
   }
   if (def.firingStep && outerNeighbours(g.d, tile).length === 0) return 'noOuterWall';
-  const layout = plannedLayout(g);
-  layout.objects = layout.objects.map((x) => (x.id === id ? { ...x, tile, turned } : x));
-  return layoutProblem(g, layout) ?? (def.blocksMove && partsBase(g, { kind: 'move', tile, def: o.def, turned, from: id }) ? 'sealsWay' : null);
+  const plan = trial({ kind: 'move', layer: 'object', tile, def: o.def, turned, from: id });
+  return layoutProblem(g, plannedLayout(withJobs(g, [...g.b.jobs, plan]))) ?? (def.blocksMove && partsBase(g, plan) ? 'sealsWay' : null);
 }
 
 export interface DemolishTarget {

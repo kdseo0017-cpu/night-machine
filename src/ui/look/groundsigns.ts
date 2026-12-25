@@ -14,6 +14,7 @@ import { hungBefore, outward } from '../../sim/battle/rig';
 import { objectDef } from '../../sim/battle/derive';
 import { runsUp } from '../doorway';
 import { coverage, jobTiles } from '../../sim/battle/placement';
+import { wallToCome } from '../../sim/battle/waiting';
 import { awayFrom, type Show } from '../show';
 import { isFitted, type Signs } from '../signs';
 import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
@@ -273,6 +274,8 @@ export class GroundSigns {
   private top(board: Board, tile: number, mounts: boolean): number {
     const { d, map, b, cfg } = board;
     if (d.deck[tile] !== 1) return GROUND_Y + this.standing(board, tile);
+    // A turret that is planned with its wall stands on the wall that is to come.
+    if (mounts && wallToCome(board, tile) !== undefined) return WALL_H;
     const base = map.base[String(tile)];
     if (base) return base.wrecked ? RUBBLE_H : WALL_H;
     const o = mounts ? undefined : b.objects.find((q) => q.id === d.objectOn[tile]);

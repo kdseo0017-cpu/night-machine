@@ -21,6 +21,7 @@ import { wake } from './needs';
 import { isOpen } from './research';
 import { raiseTier } from './tier';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
+import { allAfter, goes, isWaiting, mountLeaves, wallToCome, waitsInVain } from './waiting';
 import { approach, FAR, reachOf } from './ways';
 
 const OK: CommandResult = { ok: true };
@@ -31,10 +32,19 @@ type NewJob = Pick<Job, 'kind' | 'layer' | 'tile' | 'def'> & Partial<Job>;
 export function addJob(g: Battle, j: NewJob): void {
   const { b } = g;
   const job: Job = { turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
-  if (job.kind !== 'repair') for (const x of b.jobs.filter((y) => yields(y) && jobTiles(g, job).includes(y.tile))) cancel(g, x);
-  // Rubble in the way is cleared as a part of the work.
-  if (job.kind === 'build' || job.kind === 'move') for (const x of rubbleUnder(g, job.layer, jobTiles(g, job))) job.needed += demolishTicks(g, x.def);
+  const placed = job.kind === 'build' || job.kind === 'move';
+  // A turret needs the wall under it raised.
+  const aside = job.kind === 'repair' ? [] : b.jobs.filter((y) => yields(y) && jobTiles(g, job).includes(y.tile) && !(placed && job.layer === 'mount' && y.layer !== 'mount'));
+  for (const x of aside) cancel(g, x);
+  // Rubble in the way is cleared as a part of the work, unless that is done before its turn comes.
+  if (placed) for (const x of rubbleUnder(g, job.layer, jobTiles(g, job))) if (!clearedBefore(g, job, x)) job.needed += demolishTicks(g, x.def);
   b.jobs.push(job);
+  if (aside.length > 0) dropVain(g);
+}
+
+/** Does another job clear this rubble before the turn of a plan? An order to do so, or a new wall under a turret. */
+function clearedBefore(g: Board, job: Job, rubble: { layer: 'mount' | 'base'; tile: TileIndex }): boolean {
+  return goes(g, rubble.layer, rubble.tile) !== null || (job.layer === 'mount' && g.b.jobs.some((j) => j.kind === 'build' && j.layer === 'base' && j.tile === rubble.tile));
 }
 
 /** An otter lets go of whatever it is doing: a job (what is done of it stays done), a device, a trip or a rock. It keeps what it carries. */
@@ -72,9 +82,33 @@ function cancel(g: Battle, j: Job): void {
   putDown(g, j.tile, got);
 }
 
-/** A wall fell: every job on it, or bringing its turret elsewhere, is off. */
+/** Gives up every plan whose turn never comes any more, down the chain. Not in the middle of an order: a wall that is being replaced looks gone. */
+function dropVain(g: Battle): void {
+  for (let j = g.b.jobs.find((x) => waitsInVain(g, x)); j; j = g.b.jobs.find((x) => waitsInVain(g, x))) cancel(g, j);
+}
+
+/** Gives a job up, and with it all that waits for it. */
+function cancelWith(g: Battle, j: Job): void {
+  for (const x of [j, ...allAfter(g, j)]) cancel(g, x);
+}
+
+/**
+ * A wall fell: every job on it, or bringing its turret elsewhere, is off. Only a turret that is to come here waits until the
+ * wall is raised again, if it is.
+ */
 export function dropJobsAt(g: Battle, tile: TileIndex): void {
-  for (const j of g.b.jobs.filter((x) => x.layer !== 'object' && x.layer !== 'deck' && (x.tile === tile || x.from === tile))) cancel(g, j);
+  const here = g.b.jobs.filter((x) => x.layer !== 'object' && x.layer !== 'deck' && (x.tile === tile || x.from === tile));
+  const stays = here.filter((x) => x.layer === 'mount' && x.tile === tile && (x.kind === 'build' || x.kind === 'move'));
+  const left = mountLeaves(g, tile);
+  // What waited for the wall to be taken down goes with that order.
+  const off = here.filter((x) => !stays.includes(x)).flatMap((x) => (x.layer === 'base' && x.kind === 'demolish' ? [x, ...allAfter(g, x)] : [x]));
+  for (const j of new Set(off)) cancel(g, j);
+  for (const j of stays) {
+    // The turret that was to make room lies in rubble now, and nobody else clears that.
+    if (left) j.needed += demolishTicks(g, left.def);
+    for (const o of g.b.otters) if (o.job === j.id || (o.haul?.to.at === 'job' && o.haul.to.id === j.id)) leaveWork(g, o);
+  }
+  dropVain(g);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -281,7 +315,10 @@ export function setRebuild(g: Battle, on: boolean): CommandResult {
   if (b.rebuild === on) return no('unchanged');
   b.rebuild = on;
   if (on) b.spared = [];
-  else for (const j of openRepairs(g)) if (j.needed > 0 && j.done === 0) cancel(g, j);
+  else {
+    for (const j of openRepairs(g)) if (j.needed > 0 && j.done === 0) cancel(g, j);
+    dropVain(g);
+  }
   return OK;
 }
 
@@ -295,7 +332,7 @@ export function cancelJob(g: Battle, id: number): CommandResult {
   if (!j) return no('noJob');
   const problem = cancelProblem(g, j);
   if (problem) return no(problem);
-  cancel(g, j);
+  cancelWith(g, j);
   if (j.kind === 'repair') {
     const part: Repair = j.layer === 'mount' ? 'mount' : j.needed > 0 ? 'base' : 'dents';
     spareIt(g, j.tile, part);
@@ -305,6 +342,7 @@ export function cancelJob(g: Battle, id: number): CommandResult {
       spareIt(g, x.tile, 'mount');
     }
   }
+  dropVain(g);
   return OK;
 }
 
@@ -372,6 +410,8 @@ export function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'place' | 'n
   // Turrets move between raids only [director].
   if (b.raid && (j.layer === 'deck' || lies(g, j) === 'open' || replaces(g, j) || (j.layer === 'mount' && j.kind === 'move'))) return 'raid';
   if (j.layer === 'deck') return b.travel.phase !== 'anchored' ? 'notAnchored' : rockNear(g, j.tile) ? 'rock' : null;
+  // A plan has its turn once its place is free, and its wall stands.
+  if (isWaiting(g, j)) return j.layer === 'mount' && wallToCome(g, j.tile) !== null ? 'baseWrecked' : 'place';
   // It stands on the ground before the hull.
   if (isHung(g, j) && b.travel.phase !== 'anchored') return 'notAnchored';
   // A turret goes up only on a standing wall.
@@ -393,10 +433,16 @@ function objectInUse(g: Board, j: Job): boolean {
   return g.b.otters.some((x) => x.bed === o.id);
 }
 
-/** May goods be brought to it at this time? */
+/** May goods be brought to it at this time? To a plan only when its turn has come. */
 export function jobTakes(g: Board, j: Job): boolean {
   const shut = jobShut(g, j);
-  return shut === null || shut === 'inUse' || shut === 'baseWrecked';
+  return shut === null || shut === 'inUse' || (shut === 'baseWrecked' && j.kind === 'repair');
+}
+
+/** Is what it needs made at this time? For a plan that waits for its turn as well. */
+export function jobNeeds(g: Board, j: Job): boolean {
+  const shut = jobShut(g, j);
+  return shut === null || shut === 'inUse' || shut === 'baseWrecked' || shut === 'place';
 }
 
 /** May otters work on it at this time? */

@@ -10,7 +10,8 @@ import { hungBefore, outward } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
-import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, staysDoor, yields } from '../sim/battle/placement';
+import { buildProblem, cropProblem, demolishTarget, moduleTiles, mountMoveProblem, objectMoveProblem, staysDoor, yields } from '../sim/battle/placement';
+import { planOnTile } from '../sim/battle/waiting';
 import { powerGauge, type PowerGauge } from '../sim/battle/power';
 import { goalProblem } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
@@ -225,7 +226,7 @@ export class Controls {
   }
 
   planAt(board: Board, tile: number): Job | undefined {
-    return planOn(board, tile);
+    return planOnTile(board, tile);
   }
 
   /** The thing about to be placed at the mouse, or null. */
@@ -283,7 +284,7 @@ export class Controls {
     const { config } = session.sim;
     if (tool.kind !== 'build' || !config.battle.weapons[tool.def]) return null;
     const board = session.board();
-    if (placed >= 0) return powerGauge(session.world.state, config, tool.def, planOn(board, placed) !== undefined);
+    if (placed >= 0) return powerGauge(session.world.state, config, tool.def, planOnTile(board, placed) !== undefined);
     const preview = this.preview(board);
     return preview && !preview.problem ? powerGauge(session.world.state, config, tool.def) : null;
   }
@@ -592,17 +593,13 @@ export function digOrders(board: Board, tiles: readonly number[]): { dig: number
 /** Is there something on this tile, or planned there? */
 function occupied(board: Board, tile: number): boolean {
   const key = String(tile);
-  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOn(board, tile) !== undefined || hungBefore(board, tile) !== undefined || (standsStill(board) && (board.d.land[tile] ?? 0) !== 0);
+  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOnTile(board, tile) !== undefined || hungBefore(board, tile) !== undefined || (standsStill(board) && (board.d.land[tile] ?? 0) !== 0);
 }
 
 function samePanel(board: Board, a: number, b: number): boolean {
   if (a < 0) return false;
   const object = board.d.objectOn[a] ?? -1;
-  const plan = planOn(board, a);
-  return a === b || (object >= 0 && object === board.d.objectOn[b]) || (plan !== undefined && plan === planOn(board, b)) || patchOf(board, a).includes(b);
+  const plan = planOnTile(board, a);
+  return a === b || (object >= 0 && object === board.d.objectOn[b]) || (plan !== undefined && plan === planOnTile(board, b)) || patchOf(board, a).includes(b);
 }
 
-/** What is planned on a tile. */
-function planOn(board: Board, tile: number): Job | undefined {
-  return board.b.jobs.find((j) => jobTiles(board, j).includes(tile));
-}

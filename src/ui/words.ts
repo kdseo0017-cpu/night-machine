@@ -10,6 +10,7 @@ import { commandable } from '../sim/battle/commands';
 import { errandProblem } from '../sim/battle/errands';
 import { builders, demolishGives, jobWaits, needsRepair, openRepairs, shortGoods } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
+import { isWaiting, planOnTile } from '../sim/battle/waiting';
 import { leftIn, patchOf } from '../sim/battle/outside';
 import { isThere } from '../sim/battle/pastime';
 import { projectNow } from '../sim/battle/research';
@@ -138,8 +139,8 @@ function planText(session: Session, board: Board, j: Job, tile: number, button =
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
     .join(', ');
   const parts = [t(jobTiles(board, j).includes(tile) ? `plan.${j.kind}` : 'plan.away')];
-  // When work starts is no fault, only something to know.
-  if (wait) parts.push(`<span class="${wait === 'hours' || wait === 'bench' ? 'dim' : 'bad'}">${escape(t(wait === 'hours' && hour < 0 ? 'wait.cure' : `wait.${wait}`, { goods: names, h: hour }))}</span>${wait === 'nobody' && button ? toTable() : ''}`);
+  // When work starts, or its turn comes, is no fault, only something to know.
+  if (wait) parts.push(`<span class="${wait === 'hours' || wait === 'bench' || (wait !== 'raid' && isWaiting(board, j)) ? 'dim' : 'bad'}">${escape(t(wait === 'hours' && hour < 0 ? 'wait.cure' : `wait.${wait}`, { goods: names, h: hour }))}</span>${wait === 'nobody' && button ? toTable() : ''}`);
   if (toCome) parts.push(escape(t('plan.goods', { goods: toCome })));
   return parts.map((p) => `<div>${p}</div>`).join('');
 }
@@ -234,7 +235,7 @@ export function otterHtml(session: Session, board: Board, o: Otter, tab: OtterTa
 /** What is planned for a tile, or for the object on it. */
 function planFor(board: Board, tile: number): Job | undefined {
   const object = board.d.objectOn[tile] ?? -1;
-  return board.b.jobs.find((j) => jobTiles(board, j).includes(tile)) ?? board.b.jobs.find((j) => j.from >= 0 && j.from === (j.layer === 'object' ? object : tile));
+  return planOnTile(board, tile) ?? board.b.jobs.find((j) => j.from >= 0 && j.from === (j.layer === 'object' ? object : tile));
 }
 
 /** What can be done with the thing on a tile: move it, take it down, repair it, or call off what is planned for it. */

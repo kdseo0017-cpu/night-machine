@@ -17,7 +17,7 @@ import { offered } from './research';
 import { crush, fieldOfSquare, groundKey, standingAt, tileOfGround } from './terrain';
 import { moduleCap, outputOf } from './tier';
 import { isBound } from './travel';
-import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
+import type { BattleState, Goods, Job, Place, Repair, Stride, TurretAim, Otter } from './types';
 
 export function checkBattle(world: World, config: GameConfig): string[] {
   const { state } = world;
@@ -124,6 +124,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (j.otter >= 0 && b.leverDown) out.push(`job ${j.id} is worked with the lever down`);
     if (j.done > j.needed) out.push(`job ${j.id} is out of range`);
   }
+  out.push(...checkPlans(world, config));
   for (const key of Object.keys(b.damage)) {
     const base = map.base[key];
     const hp = base ? (cfg.structures[base.def]?.hp ?? 0) : 0;
@@ -267,6 +268,50 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (device && !device.researches && !device.makes.includes(o.makes) && (o.progress > 0 || b.otters.some((x) => x.device === o.id))) out.push(`device ${o.id} works on nothing`);
   }
   if (b.otters.every((o) => o.down) && !world.over) out.push('all otters are down and the battle goes on');
+  return out;
+}
+
+/**
+ * Plans that wait for each other (docs/design/work-goods-building.md, 8.22): what is in the way of a plan is always about to
+ * go, and the wall it needs about to come; until then nobody works on it or brings anything. No two plans want one place.
+ */
+function checkPlans(world: World, config: GameConfig): string[] {
+  const { map } = world.state;
+  const b = world.state.battle as BattleState;
+  const cfg = config.battle;
+  const { width } = map;
+  const out: string[] = [];
+  const claims = new Map<string, number>();
+  const goes = (layer: Job['layer'], tile: TileIndex): boolean => b.jobs.some((j) => j.kind === 'demolish' && j.layer === layer && j.tile === tile);
+  const objectOn = new Map(b.objects.filter((o) => !objectDef(cfg, o).onHull).flatMap((o) => footprint(objectDef(cfg, o), o.tile, o.turned, width).map((t) => [t, o] as const)));
+  for (const j of b.jobs) {
+    if (j.kind === 'demolish' || j.layer === 'deck' || (j.layer === 'object' && cfg.objects[j.def]?.onHull)) continue;
+    const tiles = j.layer === 'object' ? footprint(cfg.objects[j.def] as DeckObjectDef, j.tile, j.turned, width) : [j.tile];
+    for (const t of tiles) {
+      const place = `${j.layer === 'mount' ? 'wall' : 'floor'} ${t}`;
+      if (claims.has(place)) out.push(`plans ${claims.get(place)} and ${j.id} both want ${place}`);
+      claims.set(place, j.id);
+    }
+    if (j.kind !== 'build' && j.kind !== 'move') continue;
+    // Everything it is not its turn for yet, and whether that will be seen to.
+    const awaits: boolean[] = [];
+    for (const t of tiles) {
+      const [base, mount, o] = [map.base[String(t)], map.mount[String(t)], objectOn.get(t)];
+      const mountGoes = goes('mount', t) || b.jobs.some((x) => x.kind === 'move' && x.layer === 'mount' && x.from === t);
+      if (mount && (mountGoes || (j.layer === 'mount' && !mount.wrecked))) awaits.push(mountGoes);
+      if (j.layer === 'mount') {
+        if (base?.wrecked === false && config.buildings[base.def]?.mountable) continue;
+        const wall = b.jobs.find((x) => x.layer === 'base' && x.tile === t && x.kind !== 'demolish')?.def ?? (b.rebuild && base?.wrecked && !goes('base', t) && !b.spared.some((x) => x.tile === t && x.part === 'base') ? base.def : '');
+        awaits.push(config.buildings[wall]?.mountable === true);
+        continue;
+      }
+      if (o && !(j.kind === 'move' && j.from === o.id)) awaits.push(goes('object', o.tile) || b.jobs.some((x) => x.kind === 'move' && x.layer === 'object' && x.from === o.id));
+      if (b.crops[String(t)]) awaits.push(goes('crop', t));
+      if (base && (goes('base', t) || j.layer === 'crop' || (j.layer === 'object' && !base.wrecked))) awaits.push(goes('base', t));
+    }
+    if (awaits.includes(false)) out.push(`plan ${j.id} waits for nothing that comes`);
+    if (awaits.length > 0 && (j.otter >= 0 || b.otters.some((o) => o.haul?.to.at === 'job' && o.haul.to.id === j.id))) out.push(`somebody is at plan ${j.id} before its turn`);
+  }
   return out;
 }
 
