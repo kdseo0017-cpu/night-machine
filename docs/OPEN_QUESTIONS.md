@@ -580,6 +580,20 @@ Third pass (2026-12-22):
 - Working out every turret's target each tick costs little: 62 monsters against 8 turrets and a mortar take 0.08 ms a tick instead of 0.03, 22 turrets and 10 mortars 0.28 instead of 0.04. A tick is 33 ms long.
 - Extra firing steps do not pay for the bots: the stepper wins less often than the saver. They fill three corners and two sides with steps before they save for the mortar, and never send an otter by hand.
 
+## Small windows (2026-12-25)
+
+The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.
+
+### Claude's choices (built this way, not approved yet)
+
+- **SW-R1 The bar** takes two rows in a narrow window: time, signal, power and the speed buttons above, stocks and food below. In any window, when large numbers would push the buttons at its end out, names give way step by step; the mouse still says them.
+- **SW-R2 One strip at the bottom:** groups over tools, then the drive button, the fuel and a smaller lever. Cards, orders and the arrows for driving stand above it.
+- **SW-R3 In a low window** the cards step aside while one of their things is in hand; the tool put away, or a click on the group, brings them back.
+- **SW-R4 The first list** shows as many lines as the column has room for; a click opens it whole beside the column.
+- **SW-R5 The panel of a thing** folds up to its title by a click on it. For an otter that can be sent somewhere it starts folded, for the next click belongs to the base.
+- **SW-R6 The view** is centred in the part that the panels leave free, and again when the window changes, unless the player has moved it.
+- `tools/fit-check.mjs` looks at every panel in nine window sizes and both languages.
+
 ## The look in the game (2026-12-22)
 
 The look of round 7 is approved (`docs/DECISIONS.md`); these are the places where the real game needed something the round did not show.

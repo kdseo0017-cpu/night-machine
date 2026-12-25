@@ -201,9 +201,25 @@ export type Play = (sound: SoundName, at?: Spot, power?: number, seconds?: numbe
 /** Pixels that the panels take at the left and, with one open, at the right. */
 const LEFT_PANELS = 220;
 const RIGHT_PANELS = 328;
+/** Tiles that stay free around the machine in a small window, both sides together: what hangs on the hull has room there. */
+const AROUND = 2;
+
+/** What the panels take at each edge of a small window, in pixels of the page. */
+export interface Edges {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
 
 export class Show {
   readonly camera = new Camera();
+  /** What the panels cover in a small window; null = a window with the usual room for them. */
+  covered: Edges | null = null;
+  private coverKey = '';
+  /** Where the view was put when it was last centred, and the zoom before that. */
+  private home: { x: number; y: number; view: number } | null = null;
+  private before = 0;
   readonly scene = new LeverScene();
   /** Seconds of the picture's own time. */
   now = 0;
@@ -274,14 +290,50 @@ export class Show {
   /** Shows the whole machine between the panels: a tall or a long one from further away. */
   centre(session: Session): void {
     const { b, d } = session.board();
-    const { camera } = this;
+    const { camera, covered } = this;
     const { width, height, dots } = camera;
-    // In a very narrow window the panels lie over the machine rather than that it shrinks to a dot.
-    const free = Math.max(width * 0.4, width - (LEFT_PANELS + RIGHT_PANELS) * dots);
-    camera.view = Math.max(camera.view, 20 + d.box.h - b.deck.size, (height * d.box.w) / free);
-    camera.x = d.box.x + d.box.w / 2 + ((RIGHT_PANELS - LEFT_PANELS) * dots) / 2 / camera.scale;
-    // A little above the middle, clear of the panel below.
-    camera.y = d.box.y + d.box.h / 2 + 0.25;
+    const { map } = session.world.state;
+    this.before = camera.view;
+    const least = 20 + d.box.h - b.deck.size;
+    if (covered) {
+      const { left, right, top, bottom } = covered;
+      const wide = Math.max(width * 0.4, width - (left + right) * dots);
+      const high = Math.max(height * 0.3, height - (top + bottom) * dots);
+      camera.view = Math.max(camera.view, least, (height * (d.box.w + AROUND)) / wide, (height * (d.box.h + AROUND) * camera.flat) / high);
+      camera.x = d.box.x + d.box.w / 2 + ((right - left) * dots) / 2 / camera.scale;
+      camera.y = d.box.y + d.box.h / 2 + ((bottom - top) * dots) / 2 / camera.scale / camera.flat;
+    } else {
+      // In a very narrow window the panels lie over the machine rather than that it shrinks to a dot.
+      const free = Math.max(width * 0.4, width - (LEFT_PANELS + RIGHT_PANELS) * dots);
+      camera.view = Math.max(camera.view, least, (height * d.box.w) / free);
+      camera.x = d.box.x + d.box.w / 2 + ((RIGHT_PANELS - LEFT_PANELS) * dots) / 2 / camera.scale;
+      // A little above the middle, clear of the panel below.
+      camera.y = d.box.y + d.box.h / 2 + 0.25;
+    }
+    camera.keepOn(map.width, map.height);
+    this.home = { x: camera.x, y: camera.y, view: camera.view };
+  }
+
+  /**
+   * The window or what the panels take of it has changed. A view that the player has not touched since it was centred is
+   * centred again; any other keeps its place in the middle of the free part.
+   */
+  cover(edges: Edges | null, session: Session): void {
+    const { camera, home } = this;
+    const key = `${camera.width} ${camera.height} ${camera.flat} ${JSON.stringify(edges)}`;
+    if (key === this.coverKey) return;
+    const first = this.coverKey === '';
+    this.coverKey = key;
+    const was = this.covered;
+    this.covered = edges;
+    if (first || (home && home.x === camera.x && home.y === camera.y && home.view === camera.view)) {
+      camera.view = this.before;
+      this.centre(session);
+      return;
+    }
+    const aside = (e: Edges | null): number => (e ? e.right - e.left : RIGHT_PANELS - LEFT_PANELS);
+    camera.x += ((aside(edges) - aside(was)) * camera.dots) / 2 / camera.scale;
+    camera.y += (((edges ? edges.bottom - edges.top : 0) - (was ? was.bottom - was.top : 0)) * camera.dots) / 2 / camera.scale / camera.flat;
   }
 
   /** How bright the room lights are: they draw nothing, but they show how short home power is (docs/design/power-research-craft-skills.md, 2.10). */
