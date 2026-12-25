@@ -35,7 +35,7 @@ export function addJob(g: Battle, j: NewJob, first = false): void {
   const { b } = g;
   const job: Job = { turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
   const placed = job.kind === 'build' || job.kind === 'move';
-  const replaced = placed ? makeRoom(g, job.layer, jobTiles(g, job)) : false;
+  const replaced = placed ? makeRoom(g, job.layer, jobTiles(g, job), isHung(g, job)) : false;
   // A turret needs the wall under it raised, and one that is to stand again on a wall does so on a better one as well.
   const aside = job.kind === 'repair' || isRaise(g.map, job) ? [] : b.jobs.filter((y) => yields(y) && jobTiles(g, job).includes(y.tile) && !(placed && job.layer === 'mount' && y.layer !== 'mount'));
   for (const x of aside) cancel(g, x);
@@ -97,8 +97,8 @@ function cancelWith(g: Battle, j: Job): void {
 }
 
 /** Something new is planned here: the plans it takes the place of are called off. Were there any? What waited for them is looked at once the new plan is there. */
-function makeRoom(g: Battle, layer: Job['layer'], tiles: readonly TileIndex[]): boolean {
-  const gone = replacedBy(g, layer, tiles);
+function makeRoom(g: Battle, layer: Job['layer'], tiles: readonly TileIndex[], hung = false): boolean {
+  const gone = replacedBy(g, layer, tiles, hung);
   for (const x of gone) cancel(g, x);
   return gone.length > 0;
 }

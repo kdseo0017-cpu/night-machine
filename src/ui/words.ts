@@ -13,7 +13,7 @@ import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/p
 import { isWaiting, planOnTile } from '../sim/battle/waiting';
 import { leftIn, patchOf } from '../sim/battle/outside';
 import { isThere } from '../sim/battle/pastime';
-import { isRaise } from '../sim/battle/raise';
+import { isRaise, sameKind } from '../sim/battle/raise';
 import { projectNow } from '../sim/battle/research';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
@@ -130,8 +130,11 @@ export function adviceText(board: Board, plan: FuelPlan, toDark: number): string
   }
 }
 
-/** The word for what a plan does: raising a wall is no building of one. */
-const wordOf = (board: Board, j: Job): string => (isRaise(board.map, j) ? 'upgrade' : j.kind);
+/** Does this plan make a better wall of a wall, or a better door of a door? */
+const betters = (board: Board, j: Job): boolean => isRaise(board.map, j) && sameKind(board.cfg, board.map.base[String(j.tile)]?.def ?? '', j.def);
+
+/** The word for what a plan does: that is no building of one. */
+const wordOf = (board: Board, j: Job): string => (betters(board, j) ? 'upgrade' : j.kind);
 
 /** Why a plan is not worked on, or how far it is. `button` = with the way to the table of work. */
 function planText(session: Session, board: Board, j: Job, tile: number, button = false): string {
@@ -306,7 +309,7 @@ export function raidResultHtml(board: Board, raid: number): string {
 export function panelHtml(session: Session, board: Board, tile: number, movable: boolean, asker = -1): string {
   const plan = planFor(board, tile);
   // What is to stand here comes before what stands here now.
-  const coming = plan && !isRaise(board.map, plan) && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
+  const coming = plan && !betters(board, plan) && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
   const about = (coming ? `<b class="title">${escape(t(`thing.${plan.def}`))}</b>` : thingHtml(session, board, tile)) + (plan ? planText(session, board, plan, tile, true) : '')
     // A machine or rack is used until its place is taken, so what can be set at it stays within reach.
     + (coming && (board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan) ? thingHtml(session, board, tile) : '');

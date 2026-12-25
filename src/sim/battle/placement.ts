@@ -110,11 +110,12 @@ export function rackReach(g: Board): Set<TileIndex> {
 
 /**
  * The plans that make room for something new on these tiles: whatever is planned there and does not stand yet [director
- * 2026-12-25]. What goes on a wall, what goes on the floor and modules are each in the way of their own kind only.
+ * 2026-12-25]. What goes on a wall, what goes on the floor, modules and what is `hung` on the hull are each in the way of
+ * their own kind only.
  */
-export function replacedBy(g: Board, layer: Job['layer'], tiles: readonly TileIndex[]): Job[] {
+export function replacedBy(g: Board, layer: Job['layer'], tiles: readonly TileIndex[], hung = false): Job[] {
   const onFloor = (x: Job['layer']): boolean => x !== 'mount' && x !== 'deck';
-  return g.b.jobs.filter((j) => (j.kind === 'build' || j.kind === 'move') && (j.layer === layer || (onFloor(j.layer) && onFloor(layer))) && jobTiles(g, j).some((t) => tiles.includes(t)));
+  return g.b.jobs.filter((j) => (j.kind === 'build' || j.kind === 'move') && isHung(g, j) === hung && (j.layer === layer || (onFloor(j.layer) && onFloor(layer))) && jobTiles(g, j).some((t) => tiles.includes(t)));
 }
 
 /** The board as it is once these plans are called off, and with them all that waited for them. */
@@ -149,7 +150,7 @@ export function takeover(now: Board, layer: Job['layer'], def: string, tile: Til
   // A wall drawn over a door that stands raises that door.
   const base = layer === 'base' && inBounds(now.map, tile) ? now.map.base[String(tile)] : undefined;
   const as = (base?.wrecked === false && raisedTo(now.cfg, base.def, def)) || def;
-  const gone = replacedBy(now, layer, tiles);
+  const gone = replacedBy(now, layer, tiles, object?.onHull);
   if (plannedAlready(gone, as, tile, turned)) return { then: now, gone, down: [], stands: false, problem: 'unchanged' };
   const g = without(now, gone);
   if (standsAlready(g, layer, def, tile, turned)) return { then: g, gone, down: [], stands: true, problem: gone.length > 0 ? null : 'unchanged' };
@@ -199,7 +200,7 @@ function standsThere(g: Board, layer: Job['layer'], tiles: readonly TileIndex[])
   return out;
 }
 
-/** Is the very thing planned at this place already? */
+/** Is the very thing planned at this place already? `def` = what is to stand there, for a wall that is raised what it becomes. */
 function plannedAlready(gone: readonly Job[], def: string, tile: TileIndex, turned: boolean): boolean {
   return gone.some((j) => j.kind === 'build' && j.def === def && j.tile === tile && j.turned === turned);
 }
@@ -561,7 +562,7 @@ export function buildProblem(now: Board, def: string, tile: TileIndex, turned: b
   if (stays || stands) return stays;
   // What stands there already is closed as before: only what gives way for it can matter to the ways.
   const raise = raiseProblem(g, def, tile);
-  if (raise !== undefined) return raise ?? (gone.length > 0 ? layoutProblem(g, plannedLayout(g), { before: plannedLayout(now) }) : null);
+  if (raise !== undefined) return raise ?? (gone.length > 0 && layoutProblem(g, plannedLayout(g), { before: plannedLayout(now) }) !== null ? 'sealsWay' : null);
   let problem: string | null;
   if (building?.layer === 'mount') problem = mountProblem(g, tile);
   else {
@@ -591,7 +592,7 @@ export function objectMoveProblem(now: Board, id: number, tile: TileIndex, turne
   if (!o) return 'noObject';
   const def = objectDef(now.cfg, o);
   if (!def.movable) return 'notMovable';
-  const g = without(now, replacedBy(now, 'object', footprint(def, tile, turned, now.d.width)).filter((j) => j.from !== id));
+  const g = without(now, replacedBy(now, 'object', footprint(def, tile, turned, now.d.width), def.onHull).filter((j) => j.from !== id));
   if (g.b.jobs.some((j) => j.layer === 'object' && (j.from === id || (j.kind === 'demolish' && j.tile === o.tile)))) return 'jobHere';
   for (const t of footprint(def, tile, turned, g.d.width)) {
     const problem = floorProblem(g, t, id, true);

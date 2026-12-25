@@ -89,7 +89,7 @@ describe('drawing a better wall over a standing one', () => {
     for (const def of ['door', 'concreteDoor']) expect(t.reason(draw(def, t.at(8, 0)))).toBe('occupied');
   });
 
-  it('does nothing where the wall is as good already, and a plan for the tile stays the only one', () => {
+  it('does nothing where the wall is as good already, or where the same is planned', () => {
     const t = site();
     const wall = t.at(3, 0);
     stands(t, wall, 'boundWall');
@@ -98,6 +98,38 @@ describe('drawing a better wall over a standing one', () => {
     t.step(draw('concreteWall', wall));
     expect(t.reason(draw('concreteWall', wall))).toBe('unchanged');
     expect(t.b.jobs).toHaveLength(1);
+  });
+
+  it('takes the place of another plan for the wall, and undo gives that back [director 2026-12-25]', () => {
+    const t = site();
+    const wall = t.at(3, 0);
+    const plans = (): string[] => t.b.jobs.filter((j) => j.tile === wall).map((j) => j.def);
+    t.step(draw('boundWall', wall));
+    t.step(draw('concreteWall', wall));
+    expect(plans()).toEqual(['concreteWall']);
+    expect(t.b.jobs[0]!.cost).toEqual(raisePrice(B, 'wall', 'concreteWall'));
+    t.step({ type: 'order.undo' });
+    expect(plans()).toEqual(['boundWall']);
+    // The wall that stands is no plan: drawing it changes nothing.
+    expect(t.reason(draw('wall', wall))).toBe('noBetter');
+    expect(plans()).toEqual(['boundWall']);
+    // A door is raised by a stroke of walls, and that is the same plan as the better door.
+    const door = t.at(5, 0);
+    stands(t, door, 'door');
+    t.step(draw('boundWall', door));
+    expect([t.reason(draw('boundDoor', door)), t.reason(draw('boundWall', door))]).toEqual(['unchanged', 'unchanged']);
+  });
+
+  it('leaves a plan for the turret on it, and one for a rig that hangs on it', () => {
+    const t = site();
+    const wall = t.at(3, 0);
+    t.step(draw('turret', wall));
+    t.step(draw('boundWall', wall));
+    expect(t.b.jobs.filter((j) => j.tile === wall).map((j) => j.def)).toEqual(['turret', 'boundWall']);
+    const hung = [...Array(B.deck.size).keys()].flatMap((i) => [t.at(i, 0), t.at(i, B.deck.size - 1), t.at(0, i), t.at(B.deck.size - 1, i)]).find((x) => buildProblem(board(t), 'rig', x, false) === null)!;
+    t.step(draw('rig', hung));
+    expect(t.reason(draw('boundWall', hung))).toBe('occupied');
+    expect(t.b.jobs.some((j) => j.def === 'rig')).toBe(true);
   });
 
   it('asks for the research of what is drawn', () => {

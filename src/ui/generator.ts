@@ -17,6 +17,6 @@ export function upgradeHtml(board: Board): string {
   if (!next || (problem && problem !== 'needsResearch')) return '';
   const cost = materials(board.cfg, next.cost);
   const button = sender({ type: 'generator.upgrade' }, escape(t('generator.upgrade')), false, { off: problem !== null });
-  const price = `<span class="price">${amounts(cost, problem ? undefined : lacks(board, next.cost))}</span>`;
+  const price = `<span class="price">${amounts(cost, problem ? { missing: [], claimed: [] } : lacks(board, next.cost))}</span>`;
   return `<div class="row do">${button}${price}</div>${problem ? `<div class="dim">${escape(t('about.needs', { project: t(`project.${next.needs}`) }))}</div>` : ''}`;
 }
