@@ -141,6 +141,8 @@ const OPENING: readonly (readonly [def: string, ...Spot])[] = [
 const TRIES = 5;
 /** Simple meals it keeps in stock as soon as it has a stove. */
 const MEALS = 6;
+/** Components it keeps in stock as soon as it has a workbench. */
+const COMPONENTS = 6;
 
 /** Wall tiles for new turrets, in the order they are filled (deck coordinates): corners, middles, then around. */
 const WALLS: readonly Spot[] = [
@@ -324,6 +326,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
     // Steel is made as long as there is ore: in the dark there is little else to do.
     if (plan.buys.length > 0 && !plan.noTargets && b.targets.steel?.noLimit === false) return [{ type: 'target.set', item: 'steel', amount: b.targets.steel.amount, noLimit: true }];
     if (!plan.noMeals && !plan.noTargets && b.targets.simpleMeal && b.targets.simpleMeal.amount < MEALS && b.objects.some((o) => battle.objects[o.def]?.device?.dishes)) return [{ type: 'target.set', item: 'simpleMeal', amount: MEALS, noLimit: false }];
+    if (!plan.noTargets && b.targets.component && b.targets.component.amount < COMPONENTS && b.objects.some((o) => battle.objects[o.def]?.device?.makes.includes('component'))) return [{ type: 'target.set', item: 'component', amount: COMPONENTS, noLimit: false }];
     // Research, once there is a bench: the smith does it before everything else, and goes back to its smelter afterwards.
     const finds = plan.finds ?? FINDS;
     const next = finds.find((x) => !b.research.done.includes(x));
