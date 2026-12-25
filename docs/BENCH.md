@@ -107,6 +107,29 @@ played under the first two and says the same.
 
 The trust test does not cover bases with flames, because its bots built none.
 
+#### The soft flame and the new mortar (36466d9, no weak spots, first generator)
+
+Day 10, 80 raids a cell, seeds 1 to 80; bare + shelled monsters. Write raids down like this: "3 of 51" was read as 51 + 3 once, and two
+tables of the same rules did not agree until that was found.
+
+| | 48 + 3 | 21 + 12 | 39 + 6 (one in eight shelled, as the rule sends them, half as many again) |
+|---|---|---|---|
+| 10 basic | 61 | 0 | 14 |
+| 8 basic, 1 mortar | 79 | 0 | 39 |
+| 8 basic, 2 flames | 79 | 41 | 69 |
+| 7 basic, 4 flames | 85 | 78 | 80 |
+| 5 basic, 6 flames | 74 | 81 | 74 |
+
+Flames alone hold none of the first two (40 raids each).
+
+### Power comes first
+
+Look at `powered` before blaming a turret. A basic turret waits on 10 and takes 90 more to fire, so the first generator (500) feeds four at once
+while there are 8 to 14 of them and three from the 15th on: 45 monsters on day 10 are held 53% with 14 basic, 29 with 15, 3 with 18. With
+`rules.power.standbyShare=0` it is 94, 96 and 98. The second generator (900) feeds eight. A row with more than 14 basic turrets on tier 1
+says nothing about the turret.
+
+
 ### Doors
 
 Base of day 10 (8 basic, 1 mortar), 3 shelled and 48 shards, 60 raids each: without an outer door 58% are held, with one 20%, with one
@@ -175,7 +198,7 @@ One game of one person shows what is possible, not what is usual.
   does not look at the power, leaves the table of work as it comes. "Never repairs" is not among its faults: the game orders
   repairs by itself once the lever is up.
 - **standard** is set by hand to the director's figures from the record: both modules in one hull, eight turrets spread around it by
-  day 4, then mortar and flames, firing steps on all sides, hurt otters called back, steel spent as it comes. The lever waits until
+  day 4, then a mortar and now and then a flame (under 1% of its kills, so it tells nothing about flames), firing steps on all sides, hurt otters called back, steel spent as it comes. The lever waits until
   monsters are 40 tiles away when everything stands, and falls at once when not. One person who made the game is no average: this
   is the upper middle. Leanings: `standardTurrets` (basic turrets only), `standardWalls` (fewer turrets, raised walls).
 - **exploiter** has three basic turrets, then flames alone, two tanks (one of them comes to stand behind a door), the lever at 30 tiles.
