@@ -379,13 +379,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 
 **To ask after play:** should a player who adds no turret fall at the second raid in every game? If not, the smallest change is the growth of the raid with time (the signal), not the interval.
 
-**Places that still assume the old rhythm** (light 8 days, dark 2, raids every one to three). The rules themselves read all of it from the config.
-- Texts: the first screen says "every few days" and stays right. The first raid "on the evening of day 2" is written out in two texts (`intro.1`, `guide.turret`), in both languages.
-- Starts: `lastDay` begins at hour 175 and its raid comes at hours 178 to 186, both counted by hand from a dark era at hour 192.
-- Bots: the usual ones buy and store for a dark era that comes on day 9 (500 shale, a module no later than three days before). A game of self-play ends after 12 days, unless `days=` is given; one with a dark era on day 25 needs `days=` or a larger limit.
-- Tests: the length of light and dark is pinned in `journey.test.ts`, in one place. The rest derives it.
-- Browser walk: two checks name "day 8, 22:xx" and "day 9, 06:00" for the saves around the dark.
-- Design: `raids-screen.md` 1.10.5 ("because raids come every two days") and `body-rooms-care.md` ("Raids come every 1 to 3 days here"), where the length of a hospital stay was weighed against it. Research of 16 to 48 hours a project was planned for a first dark era on day 9.
+**The rhythm of 24 light and 4 dark days** is built (2026-12-25), see "Build 4: the long rhythm". What was listed here as resting on the old one is done; two reasons in the design still speak of raids "every two days" (`raids-screen.md` 1.10.5) and "every 1 to 3 days" (`body-rooms-care.md`), and their rules stay.
 
 ### Corner turrets, no stock targets, mushroom racks (addendum 34; built this way, not approved yet, all [Claude, for testing])
 
