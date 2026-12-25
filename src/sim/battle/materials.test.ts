@@ -84,10 +84,10 @@ describe('the workbench', () => {
   it('leaves the steel that plans still lack alone', () => {
     const t = house(['crafting']);
     const id = putObject(t, 'workbench', 6, 1);
-    const steel = B.objects.smelter!.cost.steel!;
+    const steel = B.objects.stove!.cost.steel!;
     give(t, { tile: t.at(6, 6) }, 'steel', steel);
     // Nobody builds here, so that the plan goes on lacking its steel.
-    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 5), turned: false });
+    t.step({ type: 'build.place', def: 'stove', tile: t.at(1, 5), turned: false });
     t.run(HOUR);
     expect([have(t, 'steel'), have(t, PART)]).toEqual([steel, 0]);
     expect(deviceStatus(board(t), byId(t, id))).toBe('plansFirst');
@@ -151,11 +151,11 @@ describe('the workbench', () => {
     const id = putObject(t, 'workbench', 6, 1);
     t.b.otters[0]!.marks.crafting = 'first';
     t.b.otters[1]!.marks.construction = 'first';
-    const { steel } = B.objects.smelter!.cost as { steel: number };
+    const { steel } = B.objects.stove!.cost as { steel: number };
     give(t, { tile: t.at(6, 6) }, 'steel', steel);
     t.until(() => byId(t, id).progress > 0, HOUR);
     expect(byId(t, id).holds.steel).toBeGreaterThan(0);
-    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 5), turned: false });
+    t.step({ type: 'build.place', def: 'stove', tile: t.at(1, 5), turned: false });
     t.until(() => t.b.jobs.length === 0, 3 * HOUR);
     expect([have(t, 'steel'), have(t, PART)]).toEqual([0, 0]);
     // It goes on where it stopped.
@@ -195,9 +195,9 @@ describe('the workbench', () => {
     const id = putObject(t, 'workbench', 6, 1);
     give(t, { object: id }, 'steel', 24);
     give(t, { tile: t.at(6, 6) }, 'steel', 20);
-    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 5), turned: false });
+    t.step({ type: 'build.place', def: 'stove', tile: t.at(1, 5), turned: false });
     t.until(() => eventsOf(t.step(), 'job.done').length > 0 || t.b.jobs.length === 0, 3 * HOUR);
-    const left = 24 + 20 - B.objects.smelter!.cost.steel!;
+    const left = 24 + 20 - B.objects.stove!.cost.steel!;
     expect(have(t, 'steel')).toBe(left);
     t.step({ type: 'demolish.order', tile: byId(t, id).tile });
     t.until(() => t.b.jobs.length === 0, 2 * HOUR);

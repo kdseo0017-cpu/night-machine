@@ -146,7 +146,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
    *Changed from build 1: twice its pace, because it now costs an otter's time. Steel for one basic turret then takes 4 hours of digging and 2 of smelting. An otter at level 0 still makes the 5 per hour of build 1.*
 3. The place is offered when it is switched on, has power (2.5), has room, and tray plus reachable ore come to at least 2. ~~There is no order and no limit.~~ *Replaced in build 2 (director, 2026-12-22, addendum 10): steel has one stock target for the whole base, 150 at the start [Claude, for testing], with a "no limit" switch; see `otters-day.md`, 12.10.*
 
-Price 30 steel, 1 × 2 tiles, as in build 1.
+1 × 2 tiles, as in build 1. Price 30 stone and 20 ore, never steel `[decided, director 2026-12-25; amounts for testing]`: a base without steel must be able to make some. *(Until then 30 steel.)*
 
 ---
 

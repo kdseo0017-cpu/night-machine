@@ -9,10 +9,14 @@ import { setLang, t, TEXTS } from './i18n';
 import { itemLook, itemSign, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
 import type { Board } from '../sim/battle/battle';
-import { footprint, objectDef } from '../sim/battle/derive';
+import { footprint, objectDef, roomAt } from '../sim/battle/derive';
+import { moduleProblem } from '../sim/battle/modules';
+import { buildProblem } from '../sim/battle/placement';
+import type { GameCommand } from '../sim/types';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import type { FuelPlan } from '../sim/battle/era';
 import { Controls } from './controls';
+import { signsOf } from './signs';
 import { adviceText, graceText, otterHtml, panelHtml } from './words';
 import { parseRecord, parseSlot, Session } from './session';
 import './testHouse';
@@ -412,6 +416,54 @@ describe('the mouse', () => {
     session.frame(1 / 30);
     controls.follow(session.board());
     expect(controls.inspected).toBe(-1);
+  });
+
+  it('a click on a plan frames its own tiles and nothing of the room around it; bare floor still shows the room', () => {
+    const { session, controls, board, tile } = setup();
+    const { width } = board.d;
+    const { size } = board.b.deck;
+    board.b.otters.forEach((o) => (o.marks.construction = 'never'));
+    const pick = (at: number): ReturnType<typeof signsOf> => {
+      controls.reset();
+      controls.hover = at;
+      const spot = [(at % width) + 0.5, Math.floor(at / width) + 0.5] as const;
+      for (let i = 0; i < 4 && controls.inspected < 0; i++) controls.use(session, ...spot);
+      return signsOf(session.board(), controls);
+    };
+    const thing = (def: string): DeckObject => board.b.objects.find((o) => o.def === def)!;
+    const tilesOf = (o: DeckObject): number[] => footprint(objectDef(board.cfg, o), o.tile, o.turned, width);
+    // The dent has a plan of its own, without an order.
+    board.b.damage[String(tile(4, 0))] = 20;
+    const open = [...board.d.deck.keys()].find((x) => moduleProblem(board, x) === null)!;
+    const step = [...board.d.deck.keys()].find((x) => buildProblem(board, 'firingStep', x, false) === null)!;
+    const plans: [string, GameCommand | null, number[]][] = [
+      ['a step', { type: 'build.place', def: 'firingStep', tile: step, turned: false }, [step]],
+      ['two tiles', { type: 'build.place', def: 'smelter', tile: tile(3, 6), turned: true }, [tile(3, 6), tile(4, 6)]],
+      ['a wall', { type: 'build.place', def: 'wall', tile: tile(6, 6), turned: false }, [tile(6, 6)]],
+      ['a door in the hull', { type: 'build.place', def: 'door', tile: tile(3, 0), turned: false }, [tile(3, 0)]],
+      ['a turret', { type: 'build.place', def: 'turret', tile: tile(0, 0), turned: false }, [tile(0, 0)]],
+      ['the new place', { type: 'object.move', object: thing('freezerRack').id, tile: tile(7, 6), turned: false }, [tile(7, 6)]],
+      ['what is taken down, turned', { type: 'demolish.order', tile: thing('stove').tile }, tilesOf(thing('stove'))],
+      ['one rack of several', { type: 'demolish.order', tile: thing('materialRack').tile }, [thing('materialRack').tile]],
+      ['a module', { type: 'module.place', tile: open }, Array.from({ length: size * size }, (_, i) => open + Math.floor(i / size) * width + (i % size))],
+      ['a repair', null, [tile(4, 0)]],
+    ];
+    expect(thing('stove').turned).toBe(true);
+    for (const [what, command, tiles] of plans) {
+      if (command) session.send(command);
+      expect([what, session.frame(1 / 30).filter((e) => e.type === 'command.rejected')]).toEqual([what, []]);
+      for (const x of tiles) {
+        const { frame, room, patch } = pick(x);
+        expect([what, controls.inspected, [...frame].sort((p, q) => p - q), room, patch]).toEqual([what, x, tiles, [], []]);
+      }
+    }
+    // The next click on the plan goes down to the floor, and that shows its room, as any bare floor does.
+    pick(step);
+    controls.use(session, (controls.hover % width) + 0.5, Math.floor(controls.hover / width) + 0.5);
+    const { tiles } = roomAt(board.d, step)!;
+    const planned = plans.flatMap(([, , of]) => of);
+    const bare = tiles.find((x) => board.d.objectOn[x] === -1 && !board.map.base[String(x)] && !board.b.crops[String(x)] && !planned.includes(x))!;
+    for (const { frame, room } of [signsOf(session.board(), controls), pick(bare)]) expect([controls.floor, frame, room]).toEqual([true, [], tiles]);
   });
 
   /** The first otter asleep in a bed, having climbed in at its foot. */

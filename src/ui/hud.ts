@@ -20,11 +20,11 @@ import { lang, t } from './i18n';
 import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
 import type { Portrayed } from './painter';
-import { aboard, foodClass, moodColor, moodStep, productHtml, roomHtml, tableHtml } from './panels';
+import { aboard, cardOf, foodClass, lacks, moodColor, moodStep, productHtml, roomHtml, tableHtml } from './panels';
 import { known, lockText, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
-import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
+import { escape, face, gaugeHtml, goodsText, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, otterHtml, panelHtml, spanText, tileHtml } from './words';
 
 /**
@@ -767,29 +767,25 @@ export class Hud {
     for (const [id, button] of this.workButtons) {
       show(button, !button.dataset.in || this.drawer === button.dataset.in);
       let cost: Goods = {};
-      let shown: Goods = {};
       let on = tool.kind === id;
       let usable = true;
       if (id === 'undo') {
-        usable = undoable(board).length > 0;
+        usable = undoable(board);
       } else if (id === 'rebuild') {
         on = b.rebuild;
       } else if (!(TOOLS as readonly string[]).includes(id)) {
         cost = id === 'module' ? modulePrice(board, tool.kind === 'module' ? this.controls.preview(board)?.tile : undefined) : priceOf(board, id);
-        // A turret shows what the workbench makes it of.
-        shown = materials(board.cfg, cost);
         on = (tool.kind === 'build' || tool.kind === 'crop') && tool.def === id;
         if (id === 'module') {
           on = tool.kind === 'module';
           usable = 1 + b.joined.length < moduleCap(board);
         }
       }
-      const shut = lockText(board, id) !== '';
-      const short = shortFor(board, cost);
-      fill(button.querySelector('em') as HTMLElement, amounts(shown, shut ? [] : short));
+      const { price, shut, poor } = cardOf(board, id, cost);
+      fill(button.querySelector('em') as HTMLElement, price);
       flag(button, 'on', on);
       flag(button, 'shut', shut);
-      flag(button, 'poor', !shut && short.length > 0);
+      flag(button, 'poor', poor);
       button.disabled = !usable;
     }
   }
@@ -826,7 +822,7 @@ export class Hud {
         const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
-        return this.poor(board, priceOf(board, id)) ? `${text} ${t('about.poor')}` : text;
+        return lacks(board, priceOf(board, id)).length > 0 ? `${text} ${t('about.poor')}` : text;
       }
     }
   }

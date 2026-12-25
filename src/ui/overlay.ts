@@ -52,7 +52,7 @@ export class Overlay {
 
     for (const j of b.jobs) {
       painter.tiles(painter.heightAt(session, j.tile));
-      this.plan(ctx, board, j, px, flat);
+      this.plan(ctx, board, j, px, flat, signs.going.includes(j.id));
     }
     painter.tiles();
     if (flat) {
@@ -252,7 +252,7 @@ export class Overlay {
     else drawWall(ctx, x, y, look, 1, 0, runsUp(board, y * board.d.width + x));
   }
 
-  private plan(ctx: Ctx, board: Board, j: Job, px: number, flat: boolean): void {
+  private plan(ctx: Ctx, board: Board, j: Job, px: number, flat: boolean, going: boolean): void {
     const { width } = board.d;
     const tiles = jobTiles(board, j);
     const xs = tiles.map((t) => t % width);
@@ -261,7 +261,7 @@ export class Overlay {
     const y = Math.min(...ys);
     const w = Math.max(...xs) - x + 1;
     const h = Math.max(...ys) - y + 1;
-    const color = j.kind === 'demolish' ? BAD : j.kind === 'repair' ? '#ffd23e' : PLAN;
+    const color = going || j.kind === 'demolish' ? BAD : j.kind === 'repair' ? '#ffd23e' : PLAN;
     if (flat && j.layer === 'deck') {
       ctx.globalAlpha = 0.16;
       ctx.fillStyle = PLAN;

@@ -4,7 +4,7 @@ import { footprint, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import { patchOf } from '../sim/battle/outside';
-import { buildProblem } from '../sim/battle/placement';
+import { buildProblem, jobTiles } from '../sim/battle/placement';
 import { hungBefore, outward } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
 import type { Aim } from './aim';
@@ -28,7 +28,7 @@ export interface Signs {
   /** The field of fire of this weapon or step, as if it stood on `tile`. */
   fire: { def: string; tile: number } | null;
   hover: { tile: number; refused: boolean } | null;
-  /** The tiles of the thing whose panel is open; racks that touch are open as one. */
+  /** The tiles of the thing or of the plan whose panel is open; racks that touch are open as one. */
   frame: readonly number[];
   /** The tiles of the room whose panel is open, or of the rocks or the vein. */
   room: readonly number[];
@@ -39,12 +39,14 @@ export interface Signs {
   /** With something in hand that hangs on the hull: the tiles of the ground before which it can. */
   spots: readonly number[];
   plans: readonly Job[];
+  /** Ids of the plans that go when the wiping under way gets to them. */
+  going: readonly number[];
 }
 
 /** A plan on a wall whose finished gun is there already: the gun itself is shown, not its likeness. */
 export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], plans: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], plans: [], going: [] };
 
 /** `watching` = a record is played: nothing can be ordered. */
 export function signsOf(board: Board, controls: Controls, watching = false): Signs {
@@ -70,8 +72,11 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
 
   let frame: readonly number[] = [];
   let room: readonly number[] = [];
-  const patch = inspected >= 0 && d.land[inspected] ? patchOf(board, inspected) : [];
-  if (inspected >= 0 && patch.length === 0) {
+  // A plan comes before what stands or lies there now, as in its panel.
+  const plan = controls.floor ? undefined : controls.planAt(board, inspected);
+  const patch = !plan && inspected >= 0 && d.land[inspected] ? patchOf(board, inspected) : [];
+  if (plan) frame = jobTiles(board, plan);
+  else if (inspected >= 0 && patch.length === 0) {
     const o = objectOn(inspected);
     const key = String(inspected);
     const around = !controls.floor && (o || map.base[key] || b.crops[key]) ? undefined : roomAt(d, inspected);
@@ -79,7 +84,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     else if (rackAt(board, inspected)) frame = rackGroup(board, inspected).map((r) => r.tile);
     else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [inspected];
   }
-  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), plans: b.jobs };
+  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), plans: b.jobs, going: controls.going(board) };
 }
 
 function spotsOf(board: Board, { tool }: Controls): number[] {

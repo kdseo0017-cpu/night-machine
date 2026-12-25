@@ -187,8 +187,8 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 2. `[old]` Only the first reason is given.
 3. `[old]` A thing that needs research is refused before its place is looked at.
 4. `[old]` A plan closes no way, makes no room, draws no power and cannot be hit.
-5. `[old]` Undo takes back the last batch placed. What has been finished meanwhile stays. An order that placed nothing does not change what undo would take back.
-6. `[old]` Cancelling returns everything brought there, by rule 5.8. A click on any tile of a large plan cancels it whole.
+5. `[old]` Undo takes back the last batch placed. What has been finished meanwhile stays. An order that placed nothing does not change what undo would take back. `[decided 2026-12-25]` What was called off last, one stroke as one, is planned again the same way; a plan whose place is taken by now is left out, and goods that had been brought are brought again from where they were put down.
+6. `[old]` Cancelling returns everything brought there, by rule 5.8. A click on any tile of a large plan cancels it whole. `[decided 2026-12-25]` Wiping: the right button held down on a plan and dragged cancels every plan it crosses that is like the first (same kind of work, same thing). The tool for taking down does the same with the left button; begun on a finished thing it orders all like it to be taken down.
 7. `[tuned]` **A plan on rubble is allowed.** Clearing the rubble comes first by itself and gives its 25 % back; cancelling the plan withdraws the clearing too, unless the player had ordered it before. The same building on its own wreck is not a new plan but an order to repair it. *(Build 2: the clearing is part of the plan's own work, and its 25 % comes when the plan is done [Claude, for testing].)*
    *Changed from the old game: there rubble gave nothing back and could not be raised again. Build 1 refuses such plans; the player would clear, wait and place by hand, which the old game had already found tiresome.*
 8. `[build 1]` No plan may cut the deck in two, shut off a bed or a device, or leave the combat rack without a free tile beside it. Other plans count as if they were built.
@@ -360,7 +360,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 - The core: the heart generator in the centre with 300 shale, one rig on the hull, outer walls on three sides with one door. The side toward the other module, the cut, is open; the walls at its two ends are wrecks.
 - The cargo deck: bare, without walls, with the goods in piles: 400 stone, 300 steel, 29 preserved meals `[for testing]`.
 - *(Since 2026-12-24, addendum 30:)* in the core the combat rack with the basic guns, a firing step in each of its four inside corners, and one basic turret on the outer corner of the wall that is away from the cut, on the side opposite the door `[place: Claude, for testing]`.
-- Nothing else. Beds (10 steel) are built like everything else `[for testing]`. *(Until 2026-12-24 the combat rack, 25 steel, had to be built too.)*
+- Nothing else. Beds (20 stone; until 2026-12-25 10 steel) and material racks (10 stone; until then 5 steel) are built like everything else `[for testing]`. *(Until 2026-12-24 the combat rack, 25 steel, had to be built too.)*
 
 The player closes the cut (9 tiles) and uses the cargo deck as an open one, or wraps both modules (25 tiles and the two wrecks). Two modules burn 10 an hour, each further one 5 more. The first raid comes on the evening of day 2.
 

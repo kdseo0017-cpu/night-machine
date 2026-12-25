@@ -1,6 +1,8 @@
 /** What can be checked of the otters' day without a browser: panels, alarms, crop and module tools, save slots. */
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
+import { materials } from '../sim/battle/goods';
+import { priceOf } from '../sim/battle/placement';
 import { offered } from '../sim/battle/research';
 import type { GameEvent } from '../sim/types';
 import { amounts, escape } from './bits';
@@ -8,7 +10,7 @@ import { Controls, crossed } from './controls';
 import { setLang, t, TEXTS } from './i18n';
 import { DRAWERS } from './looks';
 import { Notes } from './notes';
-import { needMark, needsHtml, productHtml, tableHtml, targetHtml } from './panels';
+import { cardOf, needMark, needsHtml, productHtml, tableHtml, targetHtml } from './panels';
 import { Saves } from './saves';
 import { Session } from './session';
 import './testHouse';
@@ -233,6 +235,114 @@ describe('tools of the day', () => {
       expect(session.board().b.jobs).toEqual([]);
       controls.reset();
     }
+  });
+
+  describe('wiping', () => {
+    /** The button goes down on a tile and the mouse is dragged through these places, `x, y` on the deck. */
+    const drag = (session: Session, controls: Controls, other: boolean, ...way: (readonly [number, number])[]): boolean => {
+      const board = session.board();
+      const { x, y } = board.b.deck;
+      const [[fx, fy], ...rest] = way as [readonly [number, number]];
+      controls.hover = Math.floor(y + fy) * board.d.width + Math.floor(x + fx);
+      controls.startStroke(x + fx, y + fy);
+      const wipe = controls.wipes(board, other);
+      if (wipe) controls.startWiping(wipe);
+      for (const [tx, ty] of rest as (readonly [number, number])[]) controls.wipe(session, x + tx, y + ty);
+      return wipe !== null;
+    };
+    const plans = (session: Session): string[] => session.board().b.jobs.map((j) => `${j.kind} ${j.def} ${j.tile}`).sort();
+
+    it('calls off every plan like the first that the mouse crosses, however quick it is, and one undo plans them all again', () => {
+      const { session, controls, refused, board } = setup();
+      const at = (x: number, y: number): number => (board.b.deck.y + y) * board.d.width + board.b.deck.x + x;
+      board.b.otters.forEach((o) => (o.marks.construction = 'never'));
+      for (const x of [2, 3, 5]) session.send({ type: 'build.place', def: 'materialRack', tile: at(x, 6), turned: false });
+      session.send({ type: 'build.place', def: 'freezerRack', tile: at(4, 6), turned: false });
+      session.send({ type: 'build.place', def: 'smelter', tile: at(6, 6), turned: true });
+      expect(session.frame(1 / 30).filter((e) => e.type === 'command.rejected')).toEqual([]);
+      const all = plans(session);
+      expect(all.length).toBe(4 + 1);
+      session.paused = true;
+      for (const paused of [true, false]) {
+        session.paused = paused;
+        // Down on a rack: the freezer rack between them stays, and so does what lies beside the way.
+        expect(drag(session, controls, true, [2.5, 6.5], [6.9, 6.5], [2.1, 6.4])).toBe(true);
+        expect(controls.going(session.board()).length).toBe(3);
+        expect(session.frame(1 / 30).filter((e) => e.type === 'command.rejected')).toEqual([]);
+        controls.endStroke();
+        expect([plans(session), controls.going(session.board())]).toEqual([all.filter((x) => !x.includes('materialRack')), []]);
+        session.send({ type: 'order.undo' });
+        session.frame(1 / 30);
+        expect(plans(session)).toEqual(all);
+      }
+      // A thing of two tiles goes once, from either of them.
+      drag(session, controls, true, [7.5, 6.5], [6.5, 6.5]);
+      expect(session.frame(1 / 30).filter((e) => e.type === 'command.rejected')).toEqual([]);
+      controls.endStroke();
+      expect(plans(session)).toEqual(all.filter((x) => !x.includes('smelter')));
+      expect(refused).toEqual([]);
+    });
+
+    it('leaves the other button to the view beside plans, with an otter selected and with a tool in hand', () => {
+      const { session, controls, board } = setup();
+      const at = (x: number, y: number): number => (board.b.deck.y + y) * board.d.width + board.b.deck.x + x;
+      session.send({ type: 'build.place', def: 'materialRack', tile: at(3, 6), turned: false });
+      session.frame(1 / 30);
+      expect([drag(session, controls, true, [3.5, 6.5]), drag(session, controls, true, [2.5, 6.5])]).toEqual([true, false]);
+      controls.selected = board.b.otters[0]!.id;
+      expect(drag(session, controls, true, [3.5, 6.5])).toBe(false);
+      controls.reset();
+      for (const tool of [{ kind: 'build', def: 'wall', turned: false }, { kind: 'demolish' }] as const) {
+        controls.take(tool);
+        expect(drag(session, controls, true, [3.5, 6.5])).toBe(false);
+      }
+    });
+
+    it('with the tool for taking down it orders everything like the first, or calls off plans like the first', () => {
+      const session = new Session({ seed: 8, start: 'lastDay' });
+      const controls = new Controls(() => {}, () => {});
+      const board = session.board();
+      const { size } = board.b.deck;
+      board.b.otters.forEach((o) => (o.marks.construction = 'never'));
+      const on = (tile: number): readonly [number, number] => [(tile % board.d.width) - board.b.deck.x + 0.5, Math.floor(tile / board.d.width) - board.b.deck.y + 0.5];
+      const inside = (tile: number): boolean => on(tile).every((k) => k > 0 && k < size);
+      const racks = board.b.objects.filter((o) => o.def === 'materialRack' && inside(o.tile)).map((o) => o.tile);
+      expect(racks.length).toBeGreaterThan(1);
+      const before = plans(session);
+      const rows = Array.from({ length: size }, (_, i) => [[0.5, i + 0.5], [size - 0.5, i + 0.5]] as const).flat();
+      const orders = racks.map((tile) => `demolish materialRack ${tile}`);
+      controls.take({ kind: 'demolish' });
+      expect(drag(session, controls, false, on(racks[0]!), ...rows)).toBe(true);
+      session.frame(1 / 30);
+      controls.endStroke();
+      expect(plans(session)).toEqual([...before, ...orders].sort());
+      // Down on a plan now.
+      expect(drag(session, controls, false, on(racks[0]!), ...rows)).toBe(true);
+      session.frame(1 / 30);
+      controls.endStroke();
+      expect(plans(session)).toEqual(before);
+      session.send({ type: 'order.undo' });
+      session.frame(1 / 30);
+      expect(plans(session)).toEqual([...before, ...orders].sort());
+      // Nothing to take down there.
+      const empty = [...board.d.deck.keys()].find((tile) => board.d.deck[tile] === 1 && board.d.objectOn[tile]! < 0 && !board.map.base[String(tile)] && !board.b.crops[String(tile)] && inside(tile))!;
+      expect(drag(session, controls, false, on(empty))).toBe(false);
+    });
+  });
+
+  it('a card shows in red what is missing, also of a thing that has to be found out first', () => {
+    const { session, board } = setup();
+    board.b.research.done = [];
+    const locked = DRAWERS.flatMap((d) => d.things).filter((id) => Object.keys(priceOf(board, id)).length > 0 && cardOf(board, id, priceOf(board, id)).shut);
+    expect(locked.length).toBeGreaterThan(1);
+    const red = (id: string): number => cardOf(session.board(), id, priceOf(board, id)).price.split('class="short"').length - 1;
+    const cards = [...locked, 'turret', 'freezerRack'];
+    for (const o of board.b.objects) o.holds = {};
+    for (const s of Object.values(board.b.stock)) for (const item of Object.keys(s)) delete s[item];
+    for (const id of cards) expect([id, red(id)]).toEqual([id, Object.keys(materials(board.cfg, priceOf(board, id))).length]);
+    for (const item of Object.keys(board.cfg.items)) session.send({ type: 'debug.goods', item, amount: 900 });
+    session.frame(1 / 30);
+    for (const id of cards) expect([id, red(id)]).toEqual([id, 0]);
   });
 
   it('puts the module down where the preview is, for its steel', () => {
