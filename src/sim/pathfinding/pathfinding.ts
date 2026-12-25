@@ -89,32 +89,25 @@ function heapPop(heap: HeapNode[]): HeapNode | undefined {
 
 /**
  * Open-ground walking cost from every tile to the nearest tile marked in `isGoal`.
- * Two raster passes compute the exact 10/14 chamfer distance transform in O(width * height).
+ * Two raster passes compute the exact 10/14 chamfer distance transform in O(width * height). The answer has a rim of
+ * one tile all around, so that no step has to ask where the grid ends: (x, y) is at (y + 1) * (width + 2) + x + 1.
  */
 function goalDistanceField(width: number, height: number, isGoal: Uint8Array): Int32Array {
-  const size = width * height;
-  const unreachable = (width + height) * STRAIGHT_STEP;
-  const distance = new Int32Array(size);
-  for (let i = 0; i < size; i++) {
-    distance[i] = isGoal[i] === 1 ? 0 : unreachable;
-  }
+  const row = width + 2;
+  const distance = new Int32Array(row * (height + 2)).fill((width + height) * STRAIGHT_STEP);
+  for (let i = 0; i < isGoal.length; i++) if (isGoal[i] === 1) distance[(Math.floor(i / width) + 1) * row + (i % width) + 1] = 0;
   // Each pass relaxes a tile from the four neighbours already visited in that pass.
-  const relax = (x: number, y: number, side: -1 | 1): void => {
-    const tile = y * width + x;
-    let best = distance[tile] ?? unreachable;
-    const from = (nx: number, ny: number, cost: number): void => {
-      if (nx < 0 || nx >= width || ny < 0 || ny >= height) return;
-      const candidate = (distance[ny * width + nx] ?? unreachable) + cost;
-      if (candidate < best) best = candidate;
-    };
-    from(x + side, y, STRAIGHT_STEP);
-    from(x, y + side, STRAIGHT_STEP);
-    from(x - 1, y + side, DIAGONAL_STEP);
-    from(x + 1, y + side, DIAGONAL_STEP);
-    distance[tile] = best;
+  const pass = (from: number, to: number, side: -1 | 1): void => {
+    for (let i = from; i !== to; i -= side) {
+      const beyond = i + side * row;
+      const straight = Math.min(distance[i + side] as number, distance[beyond] as number) + STRAIGHT_STEP;
+      const diagonal = Math.min(distance[beyond - 1] as number, distance[beyond + 1] as number) + DIAGONAL_STEP;
+      const best = Math.min(straight, diagonal);
+      if (best < (distance[i] as number)) distance[i] = best;
+    }
   };
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) relax(x, y, -1);
-  for (let y = height - 1; y >= 0; y--) for (let x = width - 1; x >= 0; x--) relax(x, y, 1);
+  for (let y = 1; y <= height; y++) pass(y * row + 1, y * row + 1 + width, -1);
+  for (let y = height; y >= 1; y--) pass(y * row + width, y * row, 1);
   return distance;
 }
 
@@ -207,7 +200,7 @@ export function findPathToAny(grid: PathGrid, start: TileIndex, goals: readonly 
     };
   } else {
     const distance = goalDistanceField(width, height, isGoal);
-    heuristic = (tile: TileIndex): number => (distance[tile] ?? 0) * scale;
+    heuristic = (tile: TileIndex): number => (distance[(Math.floor(tile / width) + 1) * (width + 2) + (tile % width) + 1] ?? 0) * scale;
   }
 
   const g = new Float64Array(size).fill(Number.POSITIVE_INFINITY);

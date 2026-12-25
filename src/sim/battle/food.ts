@@ -8,7 +8,7 @@ import { assignCare } from './care';
 import { hourTicks, type Sky } from './calendar';
 import { growCrops, lightCrops } from './crops';
 import { objectDef } from './derive';
-import { coldRacks, homePower } from './devices';
+import { coldRacks, homePower, litCrops } from './devices';
 import { amountOf, available, change, keepsFor, kindsIn, objectAt, objectBusy, takeFrom, total } from './goods';
 import { nowTick, recalls, remember } from './needs';
 import { awaited } from './turns';
@@ -393,7 +393,7 @@ export function foodGap(g: Board, sky: Sky): { days: number; missing: number } {
   const hour = hourTicks(g.config);
   const hours = sky.dark ? sky.toLight / hour : sky.toDark / hour + cfg.era.darkDays * cfg.time.hoursPerDay;
   const food = nutritionAboard(g, true);
-  const { lit } = homePower(g);
+  const lit = litCrops(g);
   for (const [key, crop] of Object.entries(g.b.crops)) {
     const def = cfg.day.crops[crop.def];
     if (def && crop.sown && (def.draw === 0 || lit.has(Number(key))) && onTheRoad(g, [Number(key)]) && def.hours - crop.grown <= hours) food[def.item] = (food[def.item] ?? 0) + def.yield * (cfg.day.items[def.item]?.nutrition ?? 0);

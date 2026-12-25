@@ -6,7 +6,8 @@ import { byId, Hud, type SaveId, type WindowId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
-import { busyNight, Measure } from './measure';
+import { ASKED, Gatherer } from './howItRan';
+import { busyNight, cardName, Measure } from './measure';
 import { NO_LOAD, weigh } from './overload';
 import { Overlay } from './overlay';
 import type { Painter, PainterKind, Quality, Seen } from './painter';
@@ -15,7 +16,7 @@ import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { landAt } from '../sim/battle/derive';
 import { isBound } from '../sim/battle/travel';
-import type { Sky } from '../sim/battle/calendar';
+import { calendarTick, type Sky } from '../sim/battle/calendar';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Show } from './show';
 import { rackShown } from './racks';
@@ -61,6 +62,8 @@ const FORGET = 5 * 60_000;
 /** Dropped twice: the plain painter draws until the player asks for the full picture again. What the options say stays. */
 let givenUp = false;
 const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
+/** Keeps how the game runs, for the record file; a release build only in the developer mode. */
+const ran = document.documentElement.dataset.release === undefined || DEV ? new Gatherer() : null;
 let painter: Painter = makePainter();
 const controls = new Controls(refuse, () => sound.play('click'), (reason) => {
   hud.beside(t(`reason.${reason}`));
@@ -134,6 +137,7 @@ function makePainter(kind: PainterKind = chosen(), quality: Quality = options.qu
   made ??= new Stage(view, show);
   show.cues = made.cues;
   made.options(options);
+  if (ran) made.time(true, ASKED);
   return made;
 }
 
@@ -201,6 +205,8 @@ function seedFromAddress(): number | null {
 
 function begin(from: NewRun | RecordFile | SlotFile): void {
   closeMenu();
+  ran?.close();
+  tickWas = -1;
   session = new Session(from);
   // A saved game waits until the player has seen where it stands.
   session.paused = 'log' in from;
@@ -365,7 +371,8 @@ function showTitle(): void {
 // ---- records
 
 function saveRecord(): void {
-  const record = session.record();
+  ran?.close();
+  const record = session.record(session.ran.length > 0 ? cardName() : '');
   const link = document.createElement('a');
   const url = URL.createObjectURL(new Blob([JSON.stringify(record)], { type: 'application/json' }));
   link.href = url;
@@ -461,6 +468,7 @@ const togglePause = (): void => {
 const setSpeed = (speed: number): void => {
   closeMenu();
   if (session.world.over) return;
+  ran?.picked();
   // A pause stays a pause (docs/design/raids-screen.md, 1.7.1).
   session.speed = speed;
   if (aiming) aiming.speed = speed;
@@ -793,7 +801,12 @@ function fit(): void {
   painter.resize(w, h);
 }
 
-document.addEventListener('visibilitychange', () => sound.sleep(document.hidden));
+/** The page was out of sight: the next gap between two pictures says nothing. */
+let away = false;
+document.addEventListener('visibilitychange', () => {
+  sound.sleep(document.hidden);
+  away = true;
+});
 
 /** What the run itself asks of the screen, beyond the picture. */
 function react(type: GameEvent['type'], survived: number): void {
@@ -809,14 +822,37 @@ function react(type: GameEvent['type'], survived: number): void {
 /** What the ticks of the last frame took, and of the stretch before it (milliseconds). */
 let ticked = 0;
 let load = NO_LOAD;
+/** And telling the card what to draw, and all of our code together. */
+let painted = 0;
+let scripted = 0;
+/** The tick before the last frame, or -1 when none of a game was shown. */
+let tickWas = -1;
 /** Ticks too heavy for this computer: one step of speed less, and a word about it (docs/design/raids-screen.md, 1.7.5). */
 function guard(passed: number): void {
-  const next = weigh(load, passed, ticked);
+  const before = load;
+  const next = weigh(before, passed, ticked);
   load = session.paused || measure.on ? NO_LOAD : next.load;
   const lower = SPEEDS.filter((x) => x < session.speed).pop();
   if (!next.over || session.paused || measure.on || lower === undefined) return;
+  ran?.lowered(session.speed, lower, (before.ticks + ticked) / (before.passed + passed));
   session.speed = lower;
   say('say.tooFast', { n: lower });
+}
+
+/** Keeps how the last picture went, `gap` milliseconds before this one (src/ui/howItRan.ts). */
+function gather(gap: number): void {
+  const { tick } = session.world.clock;
+  if (tickWas >= 0 && !away && !document.hidden) {
+    ran?.picture(session.ran, { gap, rules: ticked, draw: painted, own: scripted, tick, ticks: tick - tickWas, paused: session.paused, speed: session.speed }, () => ({
+      hour: calendarTick(session.board().b, session.world.clock) / session.hourTicks,
+      tickRate: session.sim.config.tickRate,
+      painter: painter.kind === 'look' ? `look ${options.quality}` : painter.kind,
+      counts: painter.counts(),
+      window: [innerWidth, innerHeight, Math.round(show.camera.dots * 100) / 100],
+    }));
+  }
+  away = false;
+  tickWas = started && !session.playback && !measure.on ? tick : -1;
 }
 
 let last = performance.now();
@@ -836,11 +872,12 @@ function frame(now: number): void {
   const before = last;
   const real = Math.min(0.1, Math.max(0, (now - before) / 1000));
   last = now;
+  gather(now - before);
   guard(now - before);
   const began = performance.now();
   while (started && !session.paused && session.speed === SPEEDS.at(-1) && performance.now() - began < hurry) step(0.1, now, true);
   step(real, now);
-  const script = performance.now() - began;
+  const script = (scripted = performance.now() - began);
   // The speed measurement compares pictures of one size.
   if (measure.on) measure.frame(now, before, script);
   else painter.paced?.((now - before) / 1000, script / 1000);
@@ -880,14 +917,17 @@ function step(real: number, now: number, unseen = false): void {
     sound.play('breaker');
   }
   drawn.unseen += real;
+  painted = 0;
   if (unseen) return;
   if (now - drawn.at >= rare) {
     const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge, lit: hud.lit(session) };
+    const from = performance.now();
     painter.draw(session, signs, drawn.unseen);
     overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
     hud.single(overlay.arrowBelowText);
     waySigns.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
+    painted = performance.now() - from;
   }
   if (now - looked >= 1000 * PANELS || events.some((e) => !STEADY.has(e.type))) {
     looked = now;

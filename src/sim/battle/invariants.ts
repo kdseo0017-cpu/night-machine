@@ -22,7 +22,7 @@ import { moduleCap, outputOf } from './tier';
 import { isBound } from './travel';
 import { FAR, canGoOut, reachOf } from './ways';
 import { checkDefence, checkDefenceStep, markDefence, type DefenceMark } from './defenceRules';
-import type { BattleState, Goods, Job, Place, Repair, Stride, TurretAim, Otter } from './types';
+import type { BattleState, Goods, Job, Place, Repair, Stride, Fire, TurretAim, Otter } from './types';
 
 /** `ticked` = right after a step. After an order without a tick the crew has not looked round yet for what else is broken. */
 export function checkBattle(world: World, config: GameConfig, ticked = true): string[] {
@@ -732,6 +732,8 @@ export interface BattleMark {
   damage: Record<string, number>;
   /** Temperature of each monster, by id. */
   heat: Record<string, number>;
+  /** How long each flame turret has burned in its go, and when last. */
+  fires: Record<string, Fire>;
   wrecks: string[];
   mountWrecks: string[];
   buildings: string;
@@ -838,6 +840,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     repairs: Object.fromEntries(b.jobs.filter((j) => j.kind === 'repair' && j.needed > 0).map((j) => [String(j.id), j.done])),
     damage: { ...b.damage },
     heat: Object.fromEntries(b.monsters.map((m) => [String(m.id), m.heat])),
+    fires: Object.fromEntries(Object.entries(b.fires ?? {}).map(([k, v]) => [k, { ...v }])),
     wrecks,
     mounts: mountsOf(mount),
     mountWrecks: Object.keys(mount).filter((k) => mount[k]?.wrecked),
@@ -906,7 +909,7 @@ function homeFloor(without: readonly TileIndex[], ground: boolean, world: World,
 /**
  * What a tick did to the monsters. Some of every hit gets through, so nothing is hurt less than that and nothing more than
  * by all that was fired; fire heats and never hurts at once; nothing gets hotter without a flame, which burns only while
- * the lever is down and never farther than it reaches.
+ * the lever is down, never farther than it reaches, never longer than its time in one go, and never in its rest.
  */
 export function checkHeat(before: BattleMark, events: readonly GameEvent[], world: World, config: GameConfig): string[] {
   const b = world.state.battle;
@@ -919,6 +922,12 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
     const mount = world.state.map.mount[String(e.shooter)];
     if (!b.leverDown || weapon?.fire !== 'flame' || mount?.def !== e.weapon || mount.wrecked) out.push(`a flame from tile ${e.shooter} that cannot burn`);
     else if ((e.x - e.fromX) ** 2 + (e.y - e.fromY) ** 2 > weapon.range ** 2) out.push(`the flame on tile ${e.shooter} aims too far`);
+    if (!weapon) continue;
+    const { tickRate } = config;
+    const [was, is] = [before.fires[String(e.shooter)], b.fires?.[String(e.shooter)]];
+    if (!is || is.burnt > weapon.burnSeconds * tickRate) out.push(`the flame on tile ${e.shooter} has burned for ${is?.burnt} ticks in one go`);
+    // Less than another burst was left to it, and the rest is not over.
+    if (was && was.burnt > (weapon.burnSeconds - weapon.shotSeconds) * tickRate && world.clock.tick - 1 - was.last < weapon.restSeconds * tickRate) out.push(`the flame on tile ${e.shooter} burns in its rest`);
   }
   for (const m of b.monsters) {
     if (m.heat > (before.heat[String(m.id)] ?? 0) && !flames.some((e) => (m.x - e.fromX) ** 2 + (m.y - e.fromY) ** 2 <= (weapons[e.weapon]?.range ?? 0) ** 2)) out.push(`monster ${m.id} got hotter without a flame`);

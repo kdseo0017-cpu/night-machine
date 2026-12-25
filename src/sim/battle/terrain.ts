@@ -21,6 +21,32 @@ export function tileOfGround(b: BattleState, key: string, width: number, height:
   return x < 0 || x >= width || y < 0 || y >= height ? -1 : y * width + x;
 }
 
+/**
+ * What was worked out about squares of ground so far. It follows from the config, the seed and the square alone, so it
+ * holds for good; the derived data keeps it, for the machine drives over the same squares step after step.
+ */
+export interface Known {
+  fields: Map<string, Field | null>;
+  lodes: Map<string, Lode | null>;
+  /** For each kind of `land.scatter`. */
+  groups: Map<string, readonly number[]>[];
+}
+export const nothingKnown = (): Known => ({ fields: new Map(), lodes: new Map(), groups: [] });
+
+/** Squares kept of each sort, many times what lies on the map; beyond that it starts afresh. */
+const KEPT = 2000;
+
+function recall<T>(known: Map<string, T> | undefined, squareX: number, squareY: number, work: () => T): T {
+  if (!known) return work();
+  const key = `${squareX},${squareY}`;
+  let found = known.get(key);
+  if (found === undefined) {
+    if (known.size >= KEPT) known.clear();
+    known.set(key, (found = work()));
+  }
+  return found;
+}
+
 function groundRng(seed: number, where: string, stream: string): Rng {
   return bindRng({}, (seed ^ hashString(where)) >>> 0, stream);
 }
@@ -136,13 +162,13 @@ export function fieldShare(cfg: BattleConfig, b: BattleState, x: number, y: numb
   return Math.max(0, leftInField(cfg, b, fieldKey(cfg, x, y))) / cfg.growth.fieldHolds;
 }
 
-/** Does a tile of the ground lie on a field that still gives something? `known` = the fields worked out so far. */
-export function richAt(cfg: BattleConfig, seed: number, b: BattleState, x: number, y: number, known = new Map<string, Field | null>()): boolean {
+/** Does a tile of the ground lie on a field that still gives something? */
+export function richAt(cfg: BattleConfig, seed: number, b: BattleState, x: number, y: number, known?: Known): boolean {
   const key = fieldKey(cfg, x, y);
   if (leftInField(cfg, b, key) <= 0) return false;
   const { square } = cfg.land.fields;
-  let f = known.get(key);
-  if (f === undefined) known.set(key, (f = fieldOfSquare(cfg, seed, Math.floor(x / square), Math.floor(y / square))));
+  const [sx, sy] = [Math.floor(x / square), Math.floor(y / square)];
+  const f = recall(known?.fields, sx, sy, () => fieldOfSquare(cfg, seed, sx, sy));
   return f !== null && inField(f, x, y);
 }
 
@@ -232,12 +258,12 @@ export function leftInLode(cfg: BattleConfig, b: BattleState, lode: Lode): numbe
 }
 
 /** Calls `visit` for every tile of a great lode in a part of the map as the ground lies now, dug out or not. */
-export function eachLodeTile(cfg: BattleConfig, seed: number, b: BattleState, width: number, part: Part, visit: (tile: TileIndex) => void): void {
+export function eachLodeTile(cfg: BattleConfig, seed: number, b: BattleState, width: number, part: Part, visit: (tile: TileIndex) => void, known?: Known): void {
   const { x: ox, y: oy } = b.travel;
   const { square } = cfg.land.lodes;
   for (let sy = Math.floor((part.y0 + oy) / square); sy * square < part.y1 + oy; sy++) {
     for (let sx = Math.floor((part.x0 + ox) / square); sx * square < part.x1 + ox; sx++) {
-      for (const t of lodeOfSquare(cfg, seed, sx, sy)?.tiles ?? []) {
+      for (const t of recall(known?.lodes, sx, sy, () => lodeOfSquare(cfg, seed, sx, sy))?.tiles ?? []) {
         const [x, y] = [t.x - ox, t.y - oy];
         if (x >= part.x0 && x < part.x1 && y >= part.y0 && y < part.y1) visit(y * width + x);
       }
@@ -254,15 +280,16 @@ export interface Part {
 }
 
 /** Calls `visit` for every rock and vein in a part of the map as the ground lies now. */
-export function eachStandingIn(cfg: BattleConfig, seed: number, b: BattleState, width: number, part: Part, visit: (tile: TileIndex, def: string) => void): void {
+export function eachStandingIn(cfg: BattleConfig, seed: number, b: BattleState, width: number, part: Part, visit: (tile: TileIndex, def: string) => void, known?: Known): void {
   const { x: ox, y: oy } = b.travel;
   // Where two groups meet the later kind counts, and a great lode before all.
   const there = new Map<TileIndex, string>();
-  for (const kind of cfg.land.scatter) {
+  for (const [i, kind] of cfg.land.scatter.entries()) {
     const { square } = kind;
+    const groups = known && (known.groups[i] ??= new Map());
     for (let sy = Math.floor((part.y0 + oy) / square); sy * square < part.y1 + oy; sy++) {
       for (let sx = Math.floor((part.x0 + ox) / square); sx * square < part.x1 + ox; sx++) {
-        for (const at of groupOfSquare(kind, seed, sx, sy)) {
+        for (const at of recall(groups, sx, sy, () => groupOfSquare(kind, seed, sx, sy))) {
           const x = sx * square + (at % square) - ox;
           const y = sy * square + Math.floor(at / square) - oy;
           if (x >= part.x0 && x < part.x1 && y >= part.y0 && y < part.y1) there.set(y * width + x, kind.def);
@@ -270,20 +297,20 @@ export function eachStandingIn(cfg: BattleConfig, seed: number, b: BattleState, 
       }
     }
   }
-  eachLodeTile(cfg, seed, b, width, part, (tile) => there.set(tile, cfg.land.lodes.def));
+  eachLodeTile(cfg, seed, b, width, part, (tile) => there.set(tile, cfg.land.lodes.def), known);
   for (const [tile, def] of there) if (b.land.left[groundKey(b, tile, width)] !== 0) visit(tile, def);
 }
 
 /** Calls `visit` for every rock and vein on the map as the ground lies now, also for a vein the machine stands on. */
-export function eachStanding(cfg: BattleConfig, seed: number, b: BattleState, width: number, height: number, visit: (tile: TileIndex, def: string) => void): void {
-  eachStandingIn(cfg, seed, b, width, { x0: 0, y0: 0, x1: width, y1: height }, visit);
+export function eachStanding(cfg: BattleConfig, seed: number, b: BattleState, width: number, height: number, visit: (tile: TileIndex, def: string) => void, known?: Known): void {
+  eachStandingIn(cfg, seed, b, width, { x0: 0, y0: 0, x1: width, y1: height }, visit, known);
 }
 
 /**
  * Whatever stands up from the ground is crushed where the machine is and within its clearance, for good; it gives nothing.
  * Returns the map tiles. Veins lie flush, and nothing happens to them.
  */
-export function crush(cfg: BattleConfig, seed: number, b: BattleState, width: number): TileIndex[] {
+export function crush(cfg: BattleConfig, seed: number, b: BattleState, width: number, known?: Known): TileIndex[] {
   const { clearance } = cfg.land;
   const out: TileIndex[] = [];
   for (const m of [b.deck, ...b.joined]) {
@@ -291,18 +318,18 @@ export function crush(cfg: BattleConfig, seed: number, b: BattleState, width: nu
       if (!cfg.terrain[def]?.blocksMove) return;
       b.land.left[groundKey(b, tile, width)] = 0;
       out.push(tile);
-    });
+    }, known);
   }
   return out;
 }
 
 /** The fields of shale that lie on the map now, or on another stretch of ground that begins at `ox, oy`. */
-export function fieldsOnMap(cfg: BattleConfig, seed: number, b: BattleState, width: number, height: number, { x: ox, y: oy }: { x: number; y: number } = b.travel): Field[] {
+export function fieldsOnMap(cfg: BattleConfig, seed: number, b: BattleState, width: number, height: number, { x: ox, y: oy }: { x: number; y: number } = b.travel, known?: Known): Field[] {
   const { square } = cfg.land.fields;
   const out: Field[] = [];
   for (let sy = Math.floor(oy / square); sy * square < oy + height; sy++) {
     for (let sx = Math.floor(ox / square); sx * square < ox + width; sx++) {
-      const f = fieldOfSquare(cfg, seed, sx, sy);
+      const f = recall(known?.fields, sx, sy, () => fieldOfSquare(cfg, seed, sx, sy));
       if (f) out.push(f);
     }
   }
@@ -361,9 +388,9 @@ export function nearestLode(cfg: BattleConfig, seed: number, b: BattleState, box
 }
 
 /** Calls `visit` for every tile of a field of shale on the map as the ground lies now. */
-export function eachFieldTile(cfg: BattleConfig, seed: number, b: BattleState, width: number, height: number, visit: (tile: TileIndex) => void): void {
+export function eachFieldTile(cfg: BattleConfig, seed: number, b: BattleState, width: number, height: number, visit: (tile: TileIndex) => void, known?: Known): void {
   const { x: ox, y: oy } = b.travel;
-  for (const f of fieldsOnMap(cfg, seed, b, width, height)) {
+  for (const f of fieldsOnMap(cfg, seed, b, width, height, b.travel, known)) {
     const x0 = (f.midX - f.w + 1) / 2 - ox;
     const y0 = (f.midY - f.h + 1) / 2 - oy;
     for (let y = Math.max(0, y0); y < y0 + f.h && y < height; y++) for (let x = Math.max(0, x0); x < x0 + f.w && x < width; x++) if (inField(f, x + ox, y + oy)) visit(y * width + x);
