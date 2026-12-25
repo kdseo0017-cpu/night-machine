@@ -10,7 +10,7 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 | One rack alone gets its own switches for goods | `claude/build-3-screen` |
 | The new screen with the generator's card | `claude/build-3-screen` |
 | The bed: "stone 4", its head standing upright, the frame close round the mattress | next on the trunk after this file |
-| Monsters go for weak spots, the mild form | being written, `claude/build-3-defence`; in this file if it is checked in time |
+| Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
 | The front tile of machines, where an otter stands to work | `claude/build-3-front-look`, comes through defence |
 | The start screen | build 4 |
 
@@ -52,4 +52,5 @@ Compared with the last one, light 8 (`882eac5`). Old saves do not open.
 
 ### Rough edges known
 
+- Driving in the dark costs about 0.02 ms more per tick than in light 7 (0.11 instead of 0.09): the great lodes are worked out anew at every step. Being mended.
 - A door over a standing wall whose turret was ordered away is refused until the turret is gone.
