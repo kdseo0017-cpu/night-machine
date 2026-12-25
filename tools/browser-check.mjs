@@ -959,7 +959,7 @@ await wait(150);
 expect(!(await page.isVisible('#info')), 'a right click beside the machine closes the panel');
 // The window of a machine has the same as a button, for the otter that was selected.
 await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
-// Nobody cooks before the player has asked for meals.
+// No target is set when a game begins, and without one there is nothing to cook.
 await debug({ type: 'target.set', item: 'simpleMeal', amount: 5, noLimit: false });
 await wait(150);
 const stove = await find('stove');
