@@ -60,7 +60,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 ### Turrets, walls, doors, wrecks
 - **Decided — turrets.**
   - Turrets are crafted at the workbench and built on top of walls. Attaching and detaching them costs no materials. *(Refined 2026-12-20: this holds for every turret kind, the mortar included; turrets are never built on floor tiles. See "2026-12-20 — mortar placement, aim and blast; placement preview".)*
-  - A turret sees out from anywhere in its own tile: on a straight wall it sees 180° outward and 180° inward, and on a corner it sees 270° outward.
+  - A turret sees out from anywhere in its own tile: on a straight wall it sees 180° outward and 180° inward, and on a corner it sees 270° outward. *(Changed 2026-12-25: a turret on a corner also sees and shoots into the base. See "2026-12-25 (addendum 34) — build 3 with shelled monsters played: corner turrets, no stock targets, fronts of machines, a light version".)*
   - Turrets on lone single-wall pillars are allowed.
 - **Decided — range display.** Only tiles that are in range and actually visible are painted, along tile edges. Hidden tiles are hatched. *(Refined 2026-12-20: while a turret is being placed, the painted area has a white edge that fades inward, and the tile it will take shows green or red. See "2026-12-20 — mortar placement, aim and blast; placement preview".)*
 - **Decided — hit order is walls first.** When a wall falls, the turret on it drops and is wrecked in place.
@@ -1864,7 +1864,7 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 - **Decided — a click on a rock or a vein only selects it (director).** "Dig" gives the order, and a half-transparent pickaxe on it shows that it stands.
 - **Decided — the work table is a main window (director),** large and in the middle of the screen, no longer small in a corner.
 - **Decided — the freezer must not open and shut all the time while somebody cooks beside it (director).** The cook takes the ingredients of several meals at once (approved).
-- **Decided — at the start only simple meals are on in the stock targets;** the player turns fine meals on (approved). Fine meals stay at two mushrooms; only luxury meals need the better crop.
+- **Decided — at the start only simple meals are on in the stock targets;** the player turns fine meals on (approved). Fine meals stay at two mushrooms; only luxury meals need the better crop. *(Changed 2026-12-25: the stove and the workbench start with no stock target. See "2026-12-25 (addendum 34) — build 3 with shelled monsters played: corner turrets, no stock targets, fronts of machines, a light version".)*
 
 ### Moving anywhere — after the points above
 - **Decided — the machine can drive anywhere, not only to the right (director).** This replaces "the MVP runs forward only". A short move to a better place works the same way.
@@ -2080,3 +2080,20 @@ The director's goal is a game that sells well on Steam. The points below come fr
 - The rules are those decided on 2026-12-22 (late night). *Claude's handling, for testing:* shelled monsters come from the second raid on; the flame turret needs the refinery's research and no research of its own; the remaining heat values.
 - **The dark era stays as it is for now (director);** it is being tuned.
 - *Correction to addendum 32 (ops):* the 30 days are the bar of an automatic check, not a goal of the player, and that check stays. "Getting through the first dark era and seeing the light" is a new proposal for the player's goal, not a change.
+
+## 2026-12-25 (addendum 34) — build 3 with shelled monsters played: corner turrets, no stock targets, fronts of machines, a light version
+
+The director played build 3, step 2, with the new look (seed 677727093) on a weak shared PC, lost to the second raid on day 5 and wrote four points. The replay ends in the same world as the record. "Approved" means ops' proposal that the director accepted.
+
+- **Decided — a turret on a corner also sees and shoots into the base (approved).** This changes "Turrets" of 2026-12-19, where a corner turret saw 270° outward only. *Ops' note from the replay:* all four turrets stood on corners. After the wall broke, the three that were left fired no shot, although monsters walked about inside within their range. With the change the same battle ended with 3 monsters left instead of 8; it was still lost.
+  - Otters still do not shoot while they walk; after "all inside" that took about four seconds.
+- **Decided — machines that make several things start with no stock target (director):** the workbench and the stove make nothing for stock until the player asks for it, so that the player finds the way alone: wants a freezer rack or a mortar, sees the sign for components, clicks it, reads that it is made at the workbench, and orders it there. This replaces 6 components and, from "2026-12-24 (addendum 19)", 6 simple meals as starting targets.
+  - The smelter and the refinery keep their targets (approved): they make one thing, and building one is the order.
+  - What a placed plan needs is still made whatever the target is (approved, as before).
+  - A click on the sign of a material names where it comes from (director).
+- **Decided — a machine has a front (approved).** One tile before the workbench, the research bench, the stove, the smelter and the refinery is where an otter stands to work. It is shown on the floor while the machine is placed or selected, nothing can be built on it, and it turns with the machine. Until now any free side would do and nothing was shown.
+- **Decided — the combat rack has no front and no back: all eight places along its two long sides serve (director).** Ops had proposed one side only. *Claude's reading:* the eight places are shown like the front of a machine; some of them may be built on as long as one can be reached, as before.
+- **Decided — a mushroom rack costs a little stone and takes a moment to build (approved):** 5 stone and a few seconds *[for testing]*; taking it down gives half back, like other things. It was free only because it used to be a marked floor tile.
+- **Decided — a light version of the picture for weak PCs (director):** the visuals may be cut, the way it plays may not, and the game itself does not change for it. The reference notebook stays the measure for the normal picture.
+- **Decided — the screen fits a window of half a desktop screen (director):** the bar at the top and the buttons at the bottom show completely there.
+- **Open:** how hard the second raid is, see "2026-12-24 (addendum 33)".

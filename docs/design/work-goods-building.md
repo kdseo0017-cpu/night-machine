@@ -218,7 +218,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
     | turret | 4 | material rack | 6 |
     | mortar | 6 | | |
 
-    *Changed from the old game: walls keep the 16 s that make repairing worth while. The material rack goes back from 2 s to its old 6 s, like the freezer rack. A tile of mushrooms is marked and is there at once (otters' day document).*
+    *Changed from the old game: walls keep the 16 s that make repairing worth while. The material rack goes back from 2 s to its old 6 s, like the freezer rack. A tile of mushrooms is marked and is there at once (otters' day document). (Since 2026-12-25 it is a rack for 5 stone and 4 s of work, addendum 34.)*
 
 ### Finishing
 
