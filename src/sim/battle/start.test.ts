@@ -396,7 +396,7 @@ describe('the first raid', () => {
 
   it('is held with the cut closed by the basic guns and the one turret of the start, nearly always', () => {
     expect(held(10, shut)).toBeGreaterThanOrEqual(8);
-  }, 120_000);
+  });
 
   it('can be held with both modules wrapped and a turret more: more wall to hold, so not every time', () => {
     const wrapped = (t: Bench): void => {

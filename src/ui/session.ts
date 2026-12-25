@@ -52,16 +52,7 @@ export function startOf(configHash: string): StartId | undefined {
  * so it opens, and the run goes on with the present numbers. Only what is listed opens. A change of what the state means
  * gets a new `version` instead, and leaves this list empty.
  */
-export const EARLIER: ReadonlyMap<string, StartId> = new Map([
-  // Until 2026-12-25: a rock gave 30 stone an hour, not 60, a stove cost 36 steel, and a new game began with its door in the south wall.
-  ['2ac24753', 'beginning'],
-  ['42696f36', 'lastDay'],
-  ['180ec283', 'bigRaid'],
-  // Later on 2026-12-25: a flame turret cost 40 steel, 2 components and 20 refined fuel, needed research, reached 4 tiles and burnt for 20.
-  ['a03ff853', 'beginning'],
-  ['80899bd8', 'lastDay'],
-  ['353a0a33', 'bigRaid'],
-]);
+export const EARLIER: ReadonlyMap<string, StartId> = new Map<string, StartId>([]);
 
 /** Between the configs that a run was played with, one after the other, in its log. No page has such a config: its orders alone do not lead to the same run again, so it cannot be watched. */
 const THEN = '+';
