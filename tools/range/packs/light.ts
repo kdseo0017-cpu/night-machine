@@ -9,6 +9,7 @@ import type { Show } from '../../../src/ui/show';
 import { WALL_H } from '../../../src/ui/look/dims';
 import type { Guest, Stage } from '../../../src/ui/look/fx';
 import { loadBake, type Bake } from '../../../src/ui/look/gl/baked';
+import { Bleach } from '../../../src/ui/look/fx/bleach';
 import { Cloud } from '../../../src/ui/look/gl/clouds';
 import { Melt } from '../../../src/ui/look/fx/melt';
 import { RAIL, RailShots, type RailForm } from '../../../src/ui/look/fx/rail';
@@ -110,9 +111,10 @@ export class LightGuest implements Guest {
   private readonly live = new THREE.Group();
   private readonly great: Great;
   private bake: Bake | null = null;
-  private readonly clouds: Cloud[] = [];
+  private cloud: Cloud | undefined;
+  private readonly bleach: Bleach;
   private gone = false;
-  private smoking = false;
+  private laid = false;
   /** The baked smoke is there, or will never come. */
   ready = false;
   private weapon = 0;
@@ -135,12 +137,13 @@ export class LightGuest implements Guest {
     this.live.add(...this.models, ...this.lines);
     range.scene.add(this.live);
     this.great = new Great(range);
-    void loadBake(range.renderer, 'blast', range.quality, () => this.gone).then((bake) => {
+    void loadBake(range.renderer, 'strike', range.quality, () => this.gone).then((bake) => {
       this.ready = true;
       if (this.gone) return bake?.dispose();
       this.bake = bake;
-      if (bake) for (let i = 0; i < 3; i++) this.clouds.push(new Cloud(range.over, 20 + i, bake, this.clouds[0]));
+      if (bake) this.cloud = new Cloud(range.over, 20, bake);
     });
+    this.bleach = new Bleach(range.over);
   }
 
   /** How long one whole course lasts. */
@@ -313,15 +316,20 @@ export class LightGuest implements Guest {
     this.shots.draw(brush, ribbons, this.day);
     if (this.weapon === 1) this.great.draw(brush, ribbons, where.calm);
     ribbons.end();
-    if (this.weapon === 1) this.smoking = this.great.mass(this.clouds);
-    else {
-      this.smoking = false;
-      for (const c of this.clouds) c.hide();
+    this.laid = false;
+    if (this.weapon === 1) {
+      const { x, y, on, off } = this.great.standing;
+      this.laid = this.great.matter(this.cloud, this.bake, where.calm);
+      const lost = on < 0 ? 0 : 0.92 * smooth(on / 0.08) * (1 - smooth(off / 1.1));
+      if (this.bleach.show(x, y, lost, 30 * (1 - Math.exp(-1.5 * Math.max(0, on))), on < 0 ? 0 : smooth(on / 0.08) * (1 - smooth((on - 0.7) / 0.8)))) this.laid = true;
+    } else {
+      this.cloud?.hide();
+      this.bleach.hide();
     }
   }
 
   over(): boolean {
-    return this.smoking;
+    return this.laid;
   }
   get dim(): number {
     return this.weapon === 1 ? this.great.dim : 0;
@@ -337,7 +345,8 @@ export class LightGuest implements Guest {
 
   dispose(): void {
     this.gone = true;
-    for (const c of this.clouds) c.dispose();
+    this.cloud?.dispose();
+    this.bleach.dispose();
     this.bake?.dispose();
     this.ribbons.dispose();
     this.melt.dispose();

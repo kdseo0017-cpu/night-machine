@@ -26,6 +26,7 @@ vec3 nmHeat(float h) {
 
 /** Light that arrives at a point, sorted by the side it comes from: east (+x), west, above, below, south (+z), north. */
 const SIDES = /* glsl */ `
+uniform float uSelf;
 vec3 nmE, nmW, nmS, nmN, nmA, nmB;
 void nmAdd(vec3 dir, vec3 col) {
   vec3 q = dir * dir;
@@ -43,7 +44,7 @@ void nmGather(vec3 p) {
     nmAdd(v / d, uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w));
   }
   for (int i = 0; i < ${MAX_CONE}; i++) {
-    if (i >= uConeN) break;
+    if (i >= uConeN || uSelf > 0.0) break; // beside such a light no searchlight is seen
     vec3 toL; float a = nmConeSoft(p, i, toL);
     nmAdd(toL, uConeCol[i].rgb * a);
   }
@@ -75,7 +76,8 @@ const FRAG = /* glsl */ `
   ${SIDES}
   ${HEAT}
   varying vec2 vP;
-  const float SN = ${Math.sin(A).toFixed(6)}, CS = ${Math.cos(A).toFixed(6)};
+  const float SN = ${Math.sin(A).toFixed(6)};
+  uniform float uLean; uniform float uWhite; uniform float uSplit;
   vec2 move(vec2 e) { vec2 v = e * 2.0 - 1.0; return v * abs(v) * 30.0; }
   void read(vec4 win, vec2 p, float dt, out vec4 a, out vec4 b, out vec4 x, out vec2 h) {
     vec2 sz = win.z * vec2(1.0, uAspect), uv = (p - win.xy) / sz + 0.5;
@@ -89,6 +91,10 @@ const FRAG = /* glsl */ `
     a *= a; b.xy *= b.xy;
     b.w = (exp2(b.w * 8.588715) - 1.0) / 6.0;
   }
+  float fireAt(vec2 p) {
+    vec2 a = (p - uWinA.xy) / (uWinA.z * vec2(1.0, uAspect)) + 0.5, b = (p - uWinB.xy) / (uWinB.z * vec2(1.0, uAspect)) + 0.5;
+    return (exp2(mix(texture(tB, vec3(a, uWinA.w)).a, texture(tB, vec3(b, uWinB.w)).a, uMix.x) * 8.588715) - 1.0) / 6.0;
+  }
   void main() {
     vec2 p = vP; float f = uMix.x;
     vec4 a0, b0, x0, a1, b1, x1; vec2 h0, h1;
@@ -101,15 +107,21 @@ const FRAG = /* glsl */ `
     if (alpha < 0.002 && fire < 0.002) discard;
     // where this bit of smoke is
     float tall = X.z * 16.0;
-    vec3 P = uOrigin + vec3(p.x * uScale.y, tall, (p.y + tall * CS) / SN) * uScale.x;
+    vec3 P = uOrigin + vec3(p.x * uScale.y, tall, (p.y + tall * uLean) / SN) * uScale.x;
     tall *= uScale.x;
     float near = dot(P - uCamPos, uCamFwd), scene = uNear + texture2D(uDepth, gl_FragCoord.xy / uScreen).r * (uFar - uNear);
     float seen = smoothstep(-0.12, 0.3, (scene - near) / (tall + 0.15));
     nmGather(P);
+    // the light that stands in the middle of it: from the nearest place on it, and from higher up
+    if (uSelf > 0.0) for (int i = 0; i < 3; i++) {
+      vec3 v = vec3(uOrigin.x, uOrigin.y + tall * (0.6 + 0.3 * float(i)) + 2.6 * float(i) * uScale.x, uOrigin.z) - P; float d = max(length(v), 0.5 * uScale.x);
+      nmAdd(v / d, vec3(uSelf / (1.0 + 0.11 * d + 0.012 * d * d)));
+    }
     if (uScale.y < 0.0) { vec3 s = nmE; nmE = nmW; nmW = s; }
     // light from below: what the ground under the smoke sends up, read from the finished picture
     vec2 su = gl_FragCoord.xy / uScreen; vec3 un = vec3(0.0);
     for (int i = 0; i < 4; i++) { float a = float(i) * 1.5708; un += min(texture2D(tUnder, su + vec2(cos(a), sin(a) * 1.7778) * 0.014).rgb, vec3(1.5)); }
+    if (uSelf > 0.0) un = vec3(dot(un, vec3(0.3, 0.59, 0.11)));
     nmB += un * (0.25 * 2.2);
     vec3 lit = nmE * A.x + nmW * A.y + nmS * A.z + nmN * A.w + nmA * B.x + nmB * B.y;
     vec3 c = mix(uSoot, uPale, clamp(dusty, 0.0, 1.0)) * lit * 0.31831;
@@ -117,14 +129,20 @@ const FRAG = /* glsl */ `
     // the fire gets the toe of a film: the hottest parts stay white, what the soot half hides falls back to orange and
     // dark, so the billows keep their shape inside the glare
     float show = fire * fire / (fire + uToe + 1e-4);
-    c += nmHeat(clamp(heat + uMix.w + clamp(0.05 * log2((fire + 0.02) / 4.0), -0.2, 0.06), 0.0, 1.05)) * show * uMix.z;
+    if (uWhite > 0.0) {
+      // a light without any colour; only where the hot air bends at its edge is it split, by a hair
+      float w = uSplit * (0.6 + 0.8 * fract(sin(floor(p.y * 5.0) * 12.99) * 43758.5));
+      float mid = fireAt(p) + 0.4;
+      vec3 f3 = fire * clamp(vec3(fireAt(p + vec2(w, 0.0)) + 0.4, mid, fireAt(p - vec2(w, 0.0)) + 0.4) / mid, 0.6, 1.6);
+      c += f3 * f3 / (f3 + uToe) * uMix.z;
+    } else c += nmHeat(clamp(heat + uMix.w + clamp(0.05 * log2((fire + 0.02) / 4.0), -0.2, 0.06), 0.0, 1.05)) * show * uMix.z;
     // the smoke lit from within: what the soot let through
-    c += nmHeat(clamp(heat * 0.92 + uMix.w, 0.3, 0.8)) * mix(h0.y, h1.y, f) * uInner * uMix.z * al * (0.25 + 1.5 * B.y / max(alpha, 0.05));
+    c += (uWhite > 0.0 ? vec3(1.0) : nmHeat(clamp(heat * 0.92 + uMix.w, 0.3, 0.8))) * mix(h0.y, h1.y, f) * uInner * uMix.z * al * (0.25 + 1.5 * B.y / max(alpha, 0.05));
     // nothing from outside hangs over the base
     float k = seen * uFade * mix(1.0, smoothstep(-0.05, 0.3, nmBeside(P.xz)), uOutside);
     // red eyes glow through it
     vec3 behind = texture2D(tUnder, su).rgb;
-    k *= 1.0 - ${BLAST_EYES} * smoothstep(0.25, 1.0, behind.r) * smoothstep(0.45, 0.2, behind.g / max(behind.r, 1e-3));
+    k *= 1.0 - (1.0 - uWhite) * ${BLAST_EYES} * smoothstep(0.25, 1.0, behind.r) * smoothstep(0.45, 0.2, behind.g / max(behind.r, 1e-3));
     gl_FragColor = vec4(c * k, al * k);
   }`;
 
@@ -161,7 +179,7 @@ export class Cloud {
       tA: own(bake.stacks.a), tB: own(bake.stacks.b), tAux: own(bake.stacks.aux), tHeat: own(bake.stacks.heat),
       uAspect: own(bake.aspect), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),
       uOrigin: own(new THREE.Vector3()), uScale: own(new THREE.Vector2(1, 1)), uSoot: own(new THREE.Vector3(0.06, 0.056, 0.053)), uPale: own(new THREE.Vector3(0.29, 0.25, 0.2)),
-      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1),
+      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uWhite: own(0), uSplit: own(0), uSelf: own(0),
     };
     const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(kind?.mesh.geometry ?? new THREE.PlaneGeometry(1, 1), material);
@@ -190,14 +208,18 @@ export class Cloud {
     return true;
   }
 
-  /** Its smoke alone, at another size: `t` = the simulation's second (the black mass rolls from about 2 on), `scale` = tiles per tile of it, `pale` = how much light it throws back. */
-  smoke(x: number, y: number, z: number, t: number, scale: number, mirrored: boolean, fade: number, pale: number): void {
+  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. */
+  play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number): void {
     this.mesh.visible = fade > 0.003;
     if (!this.mesh.visible) return;
-    this.U.uToe.value = BLAST.toe[1];
-    this.U.uInner.value = 0;
-    this.U.uSoot.value.set(pale, pale * 0.9, pale * 0.82);
-    this.put(x, y, z, true, t, scale, mirrored, 0, 0, fade, -1);
+    this.U.uToe.value = 5;
+    this.U.uSplit.value = split;
+    this.U.uSelf.value = self;
+    this.U.uInner.value = inner;
+    this.U.uWhite.value = 1;
+    this.U.uSoot.value.set(0.34, 0.34, 0.335);
+    this.U.uPale.value.set(0.42, 0.415, 0.405);
+    this.put(x, y, z, true, t, scale, false, fire, 0, fade, -1);
   }
 
   private put(x: number, y: number, z: number, outside: boolean, t: number, scale: number, mirrored: boolean, fire: number, shift: number, fade: number, own: number): void {
@@ -274,4 +296,10 @@ function peakOf(bake: Bake): number {
   let p = peaks.get(bake);
   if (p === undefined) peaks.set(bake, (p = Math.max(...bake.frames.map(sides))));
   return p;
+}
+
+/** 0-1: how strongly the fire of any bake shines at its second `t`, as it was computed. */
+export function shine(bake: Bake, t: number): number {
+  const M = moment(_at, bake.frames, t);
+  return (sides(bake.frames[M.a] as Moment) * (1 - M.f) + sides(bake.frames[M.b] as Moment) * M.f) / Math.max(1e-6, peakOf(bake));
 }

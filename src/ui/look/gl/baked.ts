@@ -33,6 +33,7 @@ interface Index {
   ah: number;
   cols: number;
   frames: Moment[];
+  lean?: number;
   pages: { ch: number; page: number; file: string }[];
   steady?: Steady;
 }
@@ -49,6 +50,8 @@ type Stack = 'a' | 'b' | 'aux' | 'heat';
 export interface Bake {
   frames: Moment[];
   aspect: number;
+  /** Tiles up the picture for each tile of height, where it was not drawn as the camera sees it. */
+  lean?: number;
   stacks: Record<Stack, THREE.Texture>;
   steady: Steady | null;
   bytes: number;
@@ -173,7 +176,7 @@ export async function loadBake(renderer: THREE.WebGLRenderer, name: string, qual
     material.dispose();
     quad.geometry.dispose();
   }
-  return { frames: index.frames, aspect: index.h / index.w, stacks, steady: index.steady ?? null, bytes: size, dispose: drop };
+  return { frames: index.frames, aspect: index.h / index.w, lean: index.lean, stacks, steady: index.steady ?? null, bytes: size, dispose: drop };
 }
 
 /** Which two moments surround time t, and how far between them. */

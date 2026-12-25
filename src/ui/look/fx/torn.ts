@@ -1,0 +1,116 @@
+/**
+ * Ground that has been struck by the great white beam: charred, torn open along its own joints, and molten in them. Uneven
+ * everywhere: here a wide run of melt, there a thread, there cold crust. It cools from white over orange to black.
+ */
+import * as THREE from 'three';
+import { GROUND_Y } from '../dims';
+import { HEAT } from '../gl/clouds';
+import { sharedUniforms } from '../gl/lit';
+import { RELIEF_PARS } from '../gl/relief';
+import { OVER } from './ribbon';
+
+/** How far it reaches, in radii of the place. [Claude, for testing] */
+const REACH = 2.1;
+
+const VERT = /* glsl */ `
+  uniform vec4 uAt; uniform vec2 uGone;
+  varying vec2 vP; varying vec2 vW;
+  void main() {
+    vP = position.xy * ${REACH.toFixed(2)}; vW = uAt.xy + vP * uAt.z + uGone;
+    gl_Position = projectionMatrix * viewMatrix * vec4(vW.x, ${(GROUND_Y + 0.04).toFixed(3)}, vW.y, 1.0);
+  }`;
+
+const FRAG = /* glsl */ `
+  uniform vec4 uAt; uniform float uOn; uniform float uOff; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
+  varying vec2 vP; varying vec2 vW;
+  ${RELIEF_PARS}
+  ${HEAT}
+  float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
+  float fb(vec2 p) { return n2(p) * 0.5 + n2(p * 2.1 + 7.0) * 0.3 + n2(p * 4.3 + 19.0) * 0.2; }
+  float joint(vec2 p) { // 0 in the middle of a joint between two plates
+    vec2 i = floor(p), f = fract(p); float a = 9.0, b = 9.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), r = g + vec2(h1(i + g), h1(i + g + 31.7)) - f; float d = dot(r, r); if (d < a) { b = a; a = d; } else b = min(b, d); }
+    return sqrt(b) - sqrt(a);
+  }
+  void main() {
+    float q = length(vP); if (uOn < 0.0 || q > ${REACH.toFixed(2)}) discard;
+    vec2 g = vW + uReliefK.xy, at = vW - uAt.xy;
+    nmRl = log2(max(1.0, float(textureSize(uRelief, 0).x) * length(dFdx(vW))));
+    float low = nmField(g).a, big = fb(at * 0.33 + 3.0), mid = fb(at * 0.9 + 11.0), fine = fb(at * 3.1 + 5.0);
+    float rough = q + (big - 0.5) * 0.9 + (mid - 0.5) * 0.35, grow = smoothstep(0.0, 4.6, uOn);
+    // char: thick in the middle, blown out in tongues
+    float tongue = fb(at / max(length(at), 0.3) * 3.4 + 23.0), burnt = smoothstep(1.55 + 0.9 * (tongue - 0.4), 0.75, rough) * smoothstep(0.05, 0.9, uOn);
+    vec3 day = uAmbient + uSunCol * 0.6, c = vec3(0.022, 0.02, 0.019) * day * (0.5 + fine) + vec3(0.2, 0.19, 0.18) * day * smoothstep(0.62, 0.8, mid) * 0.4;
+    float cover = burnt * (0.72 + 0.2 * fine);
+    // the joints of the ground itself, and where it is hit hardest new ones between them
+    vec2 bent = at + vec2(fb(at * 0.8), fb(at * 0.8 + 40.0)) * 1.6;
+    float wide = max(0.0, 1.25 - rough) * (0.25 + 0.75 * grow);
+    float own = smoothstep(0.47, 0.34, low) * smoothstep(1.45, 0.9, rough - 0.25 * grow);
+    float large = smoothstep(0.02 + 0.34 * wide * mid, 0.0, joint(bent * 0.42)), small = smoothstep(0.01 + 0.15 * wide * fine, 0.0, joint(bent * 1.15 + 9.0)) * smoothstep(1.15, 0.6, rough);
+    float broken = smoothstep(0.3, 0.52, fb(at * 0.6 + 61.0)); // here and there it is closed
+    float melt = max(max(own, large) * (0.35 + 0.65 * broken), small * broken);
+    // pools where joints meet, never a whole one
+    melt = max(melt, smoothstep(0.6, 0.72, fb(at * 0.75 + 80.0)) * smoothstep(0.85, 0.3, rough) * smoothstep(0.3, 2.0, uOn) * (0.45 + 0.55 * fine));
+    melt *= smoothstep(0.0, 0.35, uOn - 0.5 * q);
+    float t = max(0.0, uOff), slow = 0.6 + 1.5 * fb(at * 0.7 + 90.0) + 0.6 * melt, skin = smoothstep(0.42, 0.66, fb(at * 2.6 + vec2(0.05, 0.02) * uTime + 33.0) + 0.05 * t) * smoothstep(0.3, 3.0, t);
+    float T = clamp((0.62 + 0.42 * melt - 0.22 * q + 0.2 * (mid - 0.5)) * exp(-0.15 * t / slow), 0.0, 1.0);
+    vec3 glow = nmHeat(T) * pow(T, 3.4) * 7.5 * melt * (1.0 - 0.88 * skin);
+    // the ground round a joint is hot too, and glows long after
+    glow += vec3(1.0, 0.23, 0.03) * 0.16 * smoothstep(1.35, 0.4, rough) * (0.4 + fine) * exp(-0.3 * t) * smoothstep(0.1, 1.2, uOn);
+    glow *= 0.12 + 1.1 * smoothstep(0.3, 0.66, fb(at * 0.42 + 71.0) + 0.12 * (1.0 - q)); // much here, hardly any there
+    cover = max(cover, melt);
+    float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
+    if (cover * edge < 0.004) discard;
+    gl_FragColor = vec4((c * cover + glow) * edge, cover * edge);
+  }`;
+
+/** What stands on the round place now. */
+export interface Standing {
+  x: number;
+  y: number;
+  /** Tiles from its middle to its rim. */
+  radius: number;
+  /** Seconds since the blow, and since the light went out (below 0 while it stands). */
+  on: number;
+  off: number;
+}
+
+export class Torn {
+  private readonly at = { value: new THREE.Vector4() };
+  private readonly gone = { value: new THREE.Vector2() };
+  private readonly on = { value: -1 };
+  private readonly off = { value: -1 };
+  private readonly was = { x: 0, y: 0 };
+  private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+
+  constructor(scene: THREE.Scene) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const uniforms = { ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: this.at, uGone: this.gone, uOn: this.on, uOff: this.off };
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'torn', uniforms, vertexShader: VERT, fragmentShader: FRAG, ...OVER, side: THREE.DoubleSide }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+  }
+
+  /** `gone` = how far the ground has moved past the machine so far. */
+  set(s: Standing, gone: { x: number; y: number }): void {
+    if (s.on < 0.02) Object.assign(this.was, { x: gone.x, y: gone.y });
+    this.gone.value.set(gone.x - this.was.x, gone.y - this.was.y);
+    this.at.value.set(s.x, s.y, s.radius, 0);
+    this.on.value = s.on;
+    this.off.value = s.off;
+    this.mesh.visible = s.on >= 0;
+  }
+  hide(): void {
+    this.mesh.visible = false;
+  }
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
