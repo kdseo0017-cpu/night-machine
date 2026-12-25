@@ -47,14 +47,14 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
  * upper right, day and clock in the lower right corner, four buttons at the bottom. The card of what is selected lies
  * over these at the left, its buttons at the right beside the corner. --corner and --stock are measured by hud.ts.
  */
-#hud { --edge: 8px; --bar: 38px; --card: 316px; --side: 240px; --corner: 180px; --stock: 120px; }
+#hud { --edge: 8px; --bar: 38px; --card: 316px; --side: 260px; --corner: 180px; --stock: 120px; }
 #left, #news, #top, #corner { position: absolute; pointer-events: none !important; }
 #left > *, #news > *, #top > *, #corner > * { pointer-events: auto; }
 #left { left: var(--edge); top: var(--edge); display: grid; justify-items: start; align-content: start; gap: 6px; }
 .label { color: var(--soft); }
 
-#stock { width: 172px; padding: 5px 8px; }
-#stock.folded { width: auto; min-width: 128px; }
+#stock { min-width: 172px; padding: 5px 8px; }
+#stock.folded { min-width: 128px; }
 #stockHead { display: flex; align-items: center; justify-content: space-between; }
 #foodHead { display: flex; gap: 7px; align-items: baseline; }
 #foodHead b { font-size: 15px; }
