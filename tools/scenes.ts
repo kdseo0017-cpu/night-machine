@@ -159,8 +159,26 @@ function raid(): Run {
   return r;
 }
 
+/** Somebody calls from an old bunker, and the machine stands near enough to see it, but not to wake what is around it. */
+function calls(): Run {
+  const r = settled();
+  r.goods(['shale', 150]);
+  r.untilHour(9);
+  r.send({ type: 'debug.rescue' });
+  const { signal } = r.b.rescue;
+  if (!signal) throw new Error('nobody calls');
+  const [dx, dy] = [signal.x - r.b.travel.x - r.b.deck.x, signal.y - r.b.travel.y - r.b.deck.y];
+  const far = Math.hypot(dx, dy);
+  // The bunker with its monsters begins four tiles before it, and they wake at fifteen.
+  const share = (far - 40) / far;
+  r.send({ type: 'travel.go', x: r.b.travel.x + Math.round(dx * share), y: r.b.travel.y + Math.round(dy * share) });
+  r.until('the machine is under way', () => r.b.travel.phase === 'moving');
+  r.until('it stands', () => r.b.travel.phase === 'anchored');
+  return r;
+}
+
 /** Every save by name. */
-const SCENES: Record<string, () => Run> = { settled, benches, tier2, driving, dusk, dark, light, raid };
+const SCENES: Record<string, () => Run> = { calls, settled, benches, tier2, driving, dusk, dark, light, raid };
 
 const out = process.argv[2] ?? 'dist/scenes';
 const names = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : Object.keys(SCENES);

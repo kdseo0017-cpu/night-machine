@@ -20,7 +20,7 @@ import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
 import { APART, gunKit, handdrill, HEARTS, type HeartLook } from './kit/things';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
-import { combatRack, modelDims, otter as otterModel, RigSet, type Rig, type Words } from './models';
+import { combatRack, modelDims, otter as otterModel, RigSet, type Model, type Rig, type Words } from './models';
 import { boxBefore } from './world';
 
 const cfg = START_CONFIGS.lastDay.battle;
@@ -221,6 +221,26 @@ describe('the kit', () => {
     }
     // Every tier of the generator, and what lies in it while it is fitted, by the limit of the first.
     for (const kit of HEARTS.flatMap((x) => [x.kit, ...(x.parts ? [x.parts] : [])])) expect(((kit.model.build() as Rig).geometry.index?.count ?? 0) / 3).toBeLessThanOrEqual(most.heart);
+  });
+
+  it('each drawing of the old bunker keeps to its place and its triangles, and its door opens', async () => {
+    const { bunker } = cfg.rescue;
+    // @ts-expect-error The models are plain JavaScript; only what the game takes from them has types.
+    const drawings = (await Promise.all([import('./models/kit/bunker.js'), import('./models/kit/bunker-2.js'), import('./models/kit/bunker-3.js')])) as Model[];
+    for (const model of drawings) {
+      const rig = model.build() as Rig;
+      expect((rig.geometry.index?.count ?? 0) / 3).toBeLessThanOrEqual(6000);
+      rig.geometry.computeBoundingBox();
+      const { min, max } = rig.geometry.boundingBox as THREE.Box3;
+      // Its tiles, and earth that runs out over the bare ground around them.
+      expect(Math.max(-min.x, max.x)).toBeLessThan(bunker.w / 2 + bunker.margin);
+      expect(Math.max(-min.z, max.z)).toBeLessThan(bunker.h / 2 + bunker.margin);
+      const foot = (open: number): readonly number[] => {
+        model.pose(rig, { x: 0, y: 0, z: 0, open }, 0);
+        return rig.spot([0, 0, 0], 'door', 0, 0.1, bunker.h / 2);
+      };
+      expect(foot(1)[2]).toBeLessThan((foot(0)[2] as number) - 1);
+    }
   });
 
   it.each(['x', 'y', 'z'])('a cylinder along %s is not inside out', async (axis) => {

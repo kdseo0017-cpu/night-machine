@@ -102,6 +102,7 @@ export const rig: Model;
 export const handdrill: Model & { air(fx: Air, state: Words, time: number): void };
 export const vein: Model;
 export const lode: Model;
+export const bunker: Model;
 export const smelter: Model;
 export const refinery: Model;
 export const lever: Model;

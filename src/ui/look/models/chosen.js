@@ -11,3 +11,4 @@ export * as fuelTank from './kit/tank.js'; // chosen [director 2026-12-24]: a ly
 export * as pebbleBoard from './kit/board.js'; // chosen [director 2026-12-24]: the round steel dish
 export * as heart2 from './kit/heart-2c.js'; // the generator from its second tier on, chosen [director 2026-12-25]: a second stage on the same shaft
 export * as rack from './kit/rack.js'; // chosen [director 2026-12-25]: the same case as the freezer rack, of granite
+export * as bunker from './kit/bunker.js'; // not chosen yet: poured concrete; bunker-2.js = a module of an older machine, bunker-3.js = a ribbed steel vault
