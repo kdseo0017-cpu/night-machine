@@ -55,8 +55,10 @@ four times each at their real size and at one and a half times that:
 | Seconds to clear | 63.8 | 63.9 | +0.2 |
 | Walls, turrets lost, otters down | 0.83, 0.05, 1.41 | 0.82, 0.05, 1.43 | within 0.02 |
 
-The arena is a little too kind at the real size and a little too hard at the large one; before the weak spots it was the same
-(+2.6 and -2.6, rules bdd23606). So compare rows of the arena with each other, and do not take a share for that of the game to the
+With the weak spots as mended afterwards (save version 24), 130 raids of other games: 53.1% and 51.5%, -1.5 (-3.5 to 0.5); -1.9 at the
+real size, -1.2 at the large one.
+
+By size it can be up to about 4 points off either way. So compare rows of the arena with each other, and do not take a share for that of the game to the
 point.
 
 It was wrong twice, and both times by what stands inside:
