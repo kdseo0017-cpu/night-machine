@@ -394,7 +394,7 @@ Screen:
     | rule, damage 8.5 | 38 | 36 | 74 | 1.4 | 0.7 |
 
     Survival and walls lost cannot both come back with this one number: at equal survival a raid costs about a quarter fewer walls, because the damage is spread over more of them. Differences of a few games are chance.
-- **B2-R33 The power bar beside a turret in hand [director; its look Claude, for testing].** Hatched: what all turrets draw standing by, planned ones and the one in hand included. Blocks: one for each basic turret that could fire at once. A block that the turret costs is broken in two, with one low click. The top of the screen says nothing about turret power in a fight: neither the standby draw nor how many turrets are on. The bar is there only over a place that can take the turret. While the button that placed one is held it speaks of that one; then it is gone until the mouse is on the next such place.
+- **B2-R33 The power bar beside a turret in hand [director; its look Claude, for testing].** *(Changed 2026-12-25, see "Power while placing and in a raid".)* Hatched: what all turrets draw standing by, planned ones and the one in hand included. Blocks: one for each basic turret that could fire at once. A block that the turret costs is broken in two, with one low click. The top of the screen says nothing about turret power in a fight: neither the standby draw nor how many turrets are on. The bar is there only over a place that can take the turret. While the button that placed one is held it speaks of that one; then it is gone until the mouse is on the next such place.
 - **B2-R34 The number of shale at the top [Claude, for testing]** counts racks, floor, paws and trays: what can still go into the generator. What is in the generator stands beside it, and the line about the dark names both in hours.
 - **B2-R35 Things that lie over each other [director; the order as in RimWorld].** An otter in a bed is clicked anywhere on the bed. Another click on the same place picks the next one below: otters, then the furniture, turret, wall, plan or crop, then the floor with its room, then the top again. *[Claude, for testing]:* so furniture in a room no longer closes with a second click; Esc, the right button and the cross close as before. Where only one thing is, a second click still closes it. ~~A bed with an otter in it is dragged only once the bed itself is picked.~~ *(Nothing is dragged any more, see B1-R30.)* An otter that is called to fight is still sent by a click wherever nobody is.
 - **B2-R36 The drill digs stone [trial, director 2026-12-23].** *(Over since 2026-12-23, see B2-R46.)* Ore, shale or stone, whichever the player chose, and nothing else until they choose again; stone comes twice as fast. *[Claude, for testing]:* stone has no stock target, like ore and shale, and the collector goes on stopping at its own limit of stone aboard, whoever dug it.
@@ -763,6 +763,29 @@ The director decided: in the light the picture rests on the ground and the machi
 - **VW-R3 The edge of the map.** The map reaches 96 tiles beyond the first module. On a longer way the view stops at that edge, the ground slides again and the arrow stands.
 - **VW-R4 When the dark falls on the way** the view goes along from where it is just then; it does not jump to the machine.
 - **VW-R5 A mouse that stands still** points at whatever passes under it. With a tool held down nothing is drawn or wiped on what has merely passed.
+
+## Speed falls back only for the ticks (2026-12-25)
+
+On a slow computer 6x fell to 3x although the rules took less than a fifth of the time: slow pictures bring many ticks into one frame, and 8 ms for all of them were soon over.
+
+- **SP-R1 The share decides** *(for testing; in place of the 8 ms, three frames in a row, of raids-screen.md 1.7.5)*: over stretches of one second of real time, ticks that take more than half of it cost one step of speed. A pause begins a new stretch. The rest of 1.7.5 stays: one step at a time, a short line about it, never below 1x and never up again by itself.
+- **Measured** (cloud container, Node 22; four bot games of 21 days, their raids cut short so that they last; 455,000 ticks each): 0.07 ms a tick on average, from the first day to the last. One tick in 5,500 takes more than 5 ms. A whole second of 6x is about 13 ms of work.
+- **The first tick of a game** takes 20 to 60 ms, once: rooms and other maps are worked out before the engine has warmed up.
+- **The two worst causes after that, not mended:** (1) the tick of a raid's alarm, 12 to 25 ms: the ways over the whole map are worked out twice in that one tick, once for where the monsters start (`hullField`) and once for where they go (`refreshOutField`). (2) Otters looking for work, 5 to 12 ms: when several choose in the same tick, each goes through all tasks, stocks and distances (`decide`, `theTable`). This is the most frequent one, more than a quarter of the ticks above 5 ms; clearing away memory is behind another fifth.
+
+## Power while placing and in a raid (2026-12-25)
+
+The director built turrets that could not fire and did not notice, and asked for a warning without words or numbers. With a turret in hand the turrets that would fire there light up, those left without power get a red light, and the bar beside the pointer shows it. In a raid with the lever down a slim bar at the lever shows the same of what really happens. This takes the place of "standby power is shown only while a turret is being placed" of 2026-12-23.
+
+### Claude's choices (built this way, not approved yet)
+
+- **PW-R1 The monsters that are supposed** stand as a raid stands: one that strikes the wall in hand, and the two rows of its crowd. Where a rock leaves no room they stand before the nearest wall that can be struck. A mortar can take part although it cannot hit what stands right at its own wall, for it reaches the second row.
+- **PW-R2 Who gets the power** is decided by the turrets' own rule, run once on a copy of the base (`src/sim/battle/outlook.ts`). A test compares it with the first tick of a real raid. A turret keeps its power for a moment once it has it, so later in a fight others may be the ones without.
+- **PW-R3 The bar.** Its frame is the output. Those that fire come first, then in red those that do not; a red block begins where the last filled one ends, so that one sees how much is missing. With very many turrets the whole bar shrinks.
+- **PW-R4 A turret being moved** is shown like a new one, at its new place only. Plans count as if they stood; wrecks do not count.
+- **PW-R5 The low click** comes when the turret in hand leaves one more without power, itself or another. It sounds once, and again only after a place where all fit or after another turret was placed.
+- **PW-R6 At the lever** the bar stands under the words, only in a raid with the lever down. While the machine still anchors it shows the standby alone.
+- The number `power.block` of the config is no longer read by the game. It stays until the config changes anyway, for saves and records know their config.
 
 ## Small windows (2026-12-25)
 

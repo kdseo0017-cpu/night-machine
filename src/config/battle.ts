@@ -454,7 +454,7 @@ export interface BattleConfig {
     standbyShare: number;
     /** A turret that is switched on keeps its power at least this long while it has a target. */
     holdSeconds: number;
-    /** The turret whose firing share is one block of the bar shown while a turret is placed. */
+    /** The basic turret. The game no longer reads this (docs/OPEN_QUESTIONS.md, "Power while placing and in a raid"). */
     block: string;
   };
   otter: {

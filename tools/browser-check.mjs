@@ -435,6 +435,7 @@ await press('#options');
 expect(!(await page.isVisible('#menu')) && !(await paused()), 'and goes on when they are closed');
 await press('#lever');
 expect(!(await battle()).leverDown, 'the lever stays locked without an alarm');
+expect(!(await page.isVisible('#load')), 'and shows no power outside a raid');
 await press('#pause');
 const held = (await world()).clock.tick;
 await wait(300);
@@ -1405,6 +1406,7 @@ expect(before > 0 && during === before && after > during, `a long pause holds th
 await press('#lever');
 expect((await battle()).leverDown, 'the lever is down');
 await wait(2500);
+expect((await page.isVisible('#load .taken')) && (await text('#load')).trim() === '', 'a bar at the lever shows the power, without words');
 await clear('during a raid');
 await wordsWhole('during a raid');
 // Plans can be made in the middle of it, and taken back by button or key.

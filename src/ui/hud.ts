@@ -3,6 +3,7 @@ import { battleConfig, type GameConfig, type Goods, type Mark, type Skill } from
 import { GuideList, guideLines } from './guide';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
+import { firingNow } from '../sim/battle/outlook';
 import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
 import { cropDraw } from '../sim/battle/crops';
@@ -529,6 +530,11 @@ export class Hud {
     lever.setAttribute('aria-pressed', String(b.leverDown));
     const waits = b.leverDown && b.travel.phase !== 'anchored';
     put(byId('leverHint'), t(locked ? 'lever.locked' : !b.leverDown ? 'lever.pull' : waits ? 'lever.anchoring' : b.raid || over ? 'lever.on' : 'lever.raise'));
+
+    // What fires and what lacks the power for it, only while it is fought.
+    const fought = b.raid !== null && b.leverDown && !over;
+    show(byId('load'), fought);
+    if (fought) fill(byId('load'), gaugeHtml(firingNow(board, session.world.state)));
 
     // Driving, and the generator's store.
     const drive = byId<HTMLButtonElement>('drive');

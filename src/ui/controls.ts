@@ -10,9 +10,9 @@ import { hungBefore, outward } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
-import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, otterFloor, replacedBy, staysDoor, takeover, yields, type DemolishTarget } from '../sim/battle/placement';
+import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, otterFloor, staysDoor, takeover, yields, type DemolishTarget } from '../sim/battle/placement';
 import { planOnTile } from '../sim/battle/waiting';
-import { powerGauge, type PowerGauge } from '../sim/battle/power';
+import { firingBefore, plannedMounts, standing, type Outlook } from '../sim/battle/outlook';
 import { goalProblem } from '../sim/battle/travel';
 import { isOpen } from '../sim/battle/research';
 import { shockProblem } from '../sim/battle/shock';
@@ -41,6 +41,13 @@ export type Tool =
   | { kind: 'carry'; what: 'mount' | 'object'; from: number; def: string; turned: boolean };
 
 const HAND: Tool = { kind: 'hand' };
+
+/** The power with the turret in hand on `tile`. */
+export interface Gauge extends Outlook {
+  tile: number;
+  /** Does it push a turret out, itself or another? */
+  breaks: boolean;
+}
 
 export interface Preview {
   def: string;
@@ -330,22 +337,28 @@ export class Controls {
   }
 
   /**
-   * The power bar for the turret in hand, while it is held over a place that can take it. As long as the button that
-   * placed one is down the bar speaks of that one; then it is gone until the next place, so that no turret seems to
-   * cost what the next one would.
+   * Who would fire at monsters before the wall the turret in hand is held over, with this turret there. Null where it
+   * cannot stand. As long as the button that placed one is down it speaks of that one; then it is gone until the next
+   * place, so that no turret seems to cost what the next one would.
    */
-  gauge(session: Session): PowerGauge | null {
+  gauge(session: Session): Gauge | null {
     const { tool, placed } = this;
-    const { config } = session.sim;
-    if (tool.kind !== 'build' || !config.battle.weapons[tool.def]) return null;
+    const carried = tool.kind === 'carry' && tool.what === 'mount';
+    if (!(tool.kind === 'build' || carried) || !session.sim.config.battle.weapons[tool.def]) return null;
     const board = session.board();
-    if (placed >= 0) return powerGauge(session.world.state, config, tool.def, planOnTile(board, placed) !== undefined);
-    const preview = this.preview(board);
-    if (!preview || preview.problem || preview.same) return null;
-    // A plan that makes room for it takes its power along.
+    let tile = placed;
+    if (placed < 0) {
+      const preview = this.preview(board);
+      if (!preview || preview.problem || preview.same) return null;
+      tile = preview.tile;
+    }
     const { state } = session.world;
-    const gone = replacedBy(board, 'mount', [preview.tile]);
-    return powerGauge(state.battle ? { ...state, battle: { ...state.battle, jobs: state.battle.jobs.filter((j) => !gone.includes(j)) } } : state, config, tool.def);
+    // Without it: a plan that makes room for it is gone too, and one that is carried stands nowhere.
+    const without = plannedMounts(board, (j) => j.tile === tile || (carried && j.from === tool.from));
+    if (carried) delete without[String(tool.from)];
+    const off = (o: Outlook): number => o.claims.filter((c) => !c.on).length;
+    const outlook = firingBefore(board, state, { ...without, [tile]: standing(tool.def) }, tile);
+    return { ...outlook, tile, breaks: off(outlook) > off(firingBefore(board, state, without, tile)) };
   }
 
   /** Where the machine would go with a click at the mouse: how many tiles from where it is, and why it cannot. Null without the tool for it. */
