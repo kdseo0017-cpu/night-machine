@@ -677,7 +677,7 @@ export const lastDay: StartDef = {
     { def: 'mushroom', x: -7, y: 7 },
     { def: 'mushroom', x: -6, y: 7 },
   ],
-  goods: { shale: 560 /* with the store a hundred short of four dark days: a day's work on a field */, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2, preservedMeal: 4 },
+  goods: { shale: 640 /* with the store a little short of four dark days: some hours of pumping on a field [ops, for testing] */, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2, preservedMeal: 4 },
   piles: [],
   fuel: 300,
   targets: { simpleMeal: 6 }, // its kitchen has been at work for days [Claude, for testing]

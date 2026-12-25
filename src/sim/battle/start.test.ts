@@ -411,4 +411,13 @@ describe('the first raid', () => {
   it('may well be lost by whoever has built nothing', () => {
     expect(held(8, () => undefined)).toBeLessThan(8);
   });
+
+  it('begins the last day short of fuel, and ten of its hours on a field are enough', () => {
+    const { start, era, fuel, objects, time } = START_CONFIGS.lastDay.battle;
+    const aboard = start.fuel + (start.goods.shale ?? 0);
+    const { perHour, fieldPace } = objects.rig!.device!;
+    const dark = era.darkDays * time.hoursPerDay * fuel.perHour;
+    expect(aboard).toBeLessThan(dark);
+    expect(aboard + 10 * perHour * fieldPace).toBeGreaterThanOrEqual(dark + era.warningHours * fuel.perHour);
+  });
 });

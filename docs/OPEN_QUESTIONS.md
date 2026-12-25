@@ -71,7 +71,7 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
 - **B4-T2 Refined fuel** is kept in stock up to 200 instead of 100: the same two thirds of a dark era with two modules.
 - **B4-T3 Food for the dark** is counted for the last day and the dark era, five days, and no longer for all the days before it, which nobody stores for. The box of the food names the days until the light only from the notice on; the window of the dark era says "needed".
 - **B4-T4 The first steps** ask for leaving from the notice on, one day before the dark. Until then the line would have stood there for three weeks.
-- **B4-T5 The start on the last day** is day 24 at 7:00, with 860 shale aboard of the 960 that four days take, and three tanks for it. It is as before a start that needs a day's digging on a field.
+- **B4-T5 The start on the last day** is day 24 at 7:00, with 940 shale aboard of the 960 that four days take, and three tanks for it. *(860 before: then a whole day on the nearest field and leaving at the last moment ended an hour short, on seeds 1, 2 and 8. With 900 leaving at the warning was lost on seed 2, with 920 and 940 it was won.)* It is as before a start that needs a day's digging on a field.
 - **B4-T6 The watch** in the dark nights is given up by an otter that goes down. Four nights were long enough for that to happen.
 - Saves from before open no more, as with every change of a number that is not listed as an earlier page; the save version stays.
 
