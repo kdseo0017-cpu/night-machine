@@ -410,7 +410,6 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 #table.figures .mark i { display: grid; }
 #table.figures .mark:has(i) button { color: transparent; }
 /* What can be researched. */
-#table > .projects { width: min(460px, calc(100vw - 60px)); }
 .otterFace { width: 56px; height: 56px; margin-right: 10px; }
 
 /* The window of an otter: its pages, and the list of skills. */
@@ -448,16 +447,20 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 #tip .list td { padding: 1px 0; border: 0; white-space: normal; }
 #tip .list { margin: 3px 0; }
 
-/* One line for each project, so that all of them fit into a low window. */
-.projects { display: grid; gap: 2px; }
-.project { display: grid; grid-template-columns: 1fr 26px; gap: 4px; }
-#table .project button { position: relative; padding: 1px 6px; min-height: 27px; }
-#table .project button:first-child { display: grid; grid-template-columns: 46px 1fr auto; gap: 0 7px; align-items: center; text-align: left; opacity: 1; }
+/* The tree of projects; research.ts says where each stands. */
+.projects { position: relative; }
+.projects > svg { position: absolute; inset: 0; }
+.projects path { fill: none; stroke: #56616b; stroke-width: 2; }
+.projects path.open { stroke: var(--green); }
+.project { position: absolute; display: grid; grid-template-columns: 1fr 28px; gap: 3px; }
+#table .project button { position: relative; padding: 2px 8px 5px; }
+#table .project button:not(:first-child) { padding: 0; }
+#table .project button:first-child { display: grid; grid-template-columns: 1fr auto; gap: 0 7px; align-items: center; text-align: left; line-height: 1.2; opacity: 1; }
 #table .project button:only-child { grid-column: 1 / -1; }
-.project .opens { display: flex; gap: 2px; padding: 0; }
-.project img { width: 22px; height: 22px; display: block; }
+.project .opens { grid-column: 1 / -1; display: flex; gap: 3px; padding: 0; height: 20px; }
+.project img { width: 20px; height: 20px; display: block; }
 .project em { font-style: normal; font-variant-numeric: tabular-nums; }
-.project i { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 3px; border-radius: 2px; overflow: hidden; }
+.project i { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 3px; border-radius: 2px; overflow: hidden; }
 .project u { display: block; height: 100%; background: var(--green); }
 .project.found, .project.shut { opacity: 0.55; }
 
