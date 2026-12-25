@@ -4,12 +4,12 @@
 //   node tools/build.mjs light    -> dist/night-machine-light.html (the same game, starting in the light picture)
 //   node tools/build.mjs tools    -> dist/tools/<name>.mjs for every tools/<name>.ts CLI
 //   node tools/build.mjs bench [name.html]  -> dist/look-bench.html (the game with readable names, for tools/look-bench.mjs)
-//   node tools/build.mjs compare [commit]  -> dist/look-compare.html (HIGH before and after, to be measured on a real graphics card;
+//   node tools/build.mjs look-compare [commit]  -> dist/look-compare.html (HIGH before and after, to be measured on a real graphics card;
 //                                             by hand: needs the git history and the scenes of dist/tools/look-scenes.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -79,19 +79,21 @@ async function buildRange() {
 const SLOW = '0b289d6';
 
 async function buildCompare(commit = SLOW) {
-  const own = join(root, 'tools', 'compare');
+  const own = join(root, 'tools', 'look-compare');
   const old = join(root, 'dist', 'compare-before');
   const scenes = ['day', 'night', 'raid200'].map((name) => [name, join(root, 'dist', 'bench', `${name}.json`)]);
   for (const [, file] of scenes) if (!existsSync(file)) throw new Error(`no ${file}: node tools/build.mjs tools && node dist/tools/look-scenes.mjs`);
   rmSync(old, { recursive: true, force: true });
-  mkdirSync(old, { recursive: true });
-  execFileSync('tar', ['-x', '-C', old], { input: execFileSync('git', ['archive', commit, 'src'], { cwd: root, maxBuffer: 1 << 28 }) });
+  // This game with the look of then: both sides play the same scenes by the same rules.
+  cpSync(join(root, 'src'), join(old, 'src'), { recursive: true });
+  rmSync(join(old, 'src', 'ui', 'look'), { recursive: true });
+  execFileSync('tar', ['-x', '-C', old], { input: execFileSync('git', ['archive', commit, 'src/ui/look'], { cwd: root, maxBuffer: 1 << 28 }) });
   const part = (id, text) => `<script type="text/plain" id="${id}">${Buffer.from(text).toString('base64')}</script>`;
   const side = async (from) => {
     const ui = join(from, 'src', 'ui');
     const text = await pageOf({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: readFileSync(join(ui, 'style.css'), 'utf8') });
     // Inside a frame there is no address to write #dev into.
-    if (!text.includes('.test(location.hash)')) throw new Error('build compare: the developer mode is asked for in another way');
+    if (!text.includes('.test(location.hash)')) throw new Error('build look-compare: the developer mode is asked for in another way');
     return text.replaceAll('.test(location.hash)', '.test("#dev")');
   };
   const parts = [part('before', await side(old)), part('after', await side(root)), part('inside', readFileSync(join(own, 'inside.js'), 'utf8')), ...scenes.map(([name, file]) => part(`scene:${name}`, readFileSync(file, 'utf8')))];
@@ -121,7 +123,7 @@ if (target === 'game') await buildGame();
 else if (target === 'light') await buildGame({ out: 'night-machine-light.html', quality: 'light' });
 else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false });
 else if (target === 'range') await buildRange();
-else if (target === 'compare') await buildCompare(process.argv[3]);
+else if (target === 'look-compare') await buildCompare(process.argv[3]);
 else if (target === 'all') {
   if (existsSync(join(root, 'src', 'ui', 'main.ts'))) await buildGame();
   else console.log('skip game: src/ui/main.ts does not exist yet');

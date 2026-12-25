@@ -1,4 +1,4 @@
-// Runs inside each of the two games of tools/compare/compare.html, before their own script. The game gets a memory of its
+// Runs inside each of the two games of tools/look-compare/compare.html, before their own script. The game gets a memory of its
 // own, so the player's saves on this computer are neither read nor written, and it tells the page around it how long its
 // pictures take. ORDER is put in by the page around it: { side, scene, view, seconds, still, slot, options }.
 /* global ORDER, nightMachine */
