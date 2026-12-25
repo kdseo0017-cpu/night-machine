@@ -29,6 +29,8 @@ export interface PlumeLook {
   pale: readonly [number, number, number];
   /** How much yellower than a real one it burns. */
   shift?: number;
+  /** Black smoke keeps its folds when its fire is out: dull embers under it, and a grey light from the side of the base. From and to: seconds in which that comes. */
+  late?: { from: number; to: number; ember: number; grey: number };
   /** How much of its stored speed carries it from one picture to the next; 1 if absent. Very fast jets need less, or pieces of them land far away. */
   carried?: number;
 }
@@ -54,7 +56,7 @@ export interface Plume {
 }
 
 /** One number per name: where in the copies' numbers it lies. */
-const PARTS = ['iOrigin', 'iWinA', 'iWinB', 'iMix', 'iBox', 'iLook', 'iMore'] as const;
+const PARTS = ['iOrigin', 'iWinA', 'iWinB', 'iMix', 'iBox', 'iLook', 'iMore', 'iLate'] as const;
 type Part = (typeof PARTS)[number];
 
 function swap(text: string, from: string, to: string): string {
@@ -67,10 +69,12 @@ const VERT = /* glsl */ `
   attribute vec4 iWinA; attribute vec4 iWinB; attribute vec4 iMix; attribute vec4 iBox;
   attribute vec4 iLook; // scale, -1 = mirrored, fade, toe
   attribute vec4 iMore; // inner, after, outside, turn
+  attribute vec4 iLate; // embers under it, grey light from the base
   uniform vec3 uCamRight; uniform vec3 uCamUp;
   varying vec2 vP;
-  flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vTurn;
+  flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vLate; flat varying vec2 vTurn;
   void main() {
+    vLate = iLate.xy;
     vP = iBox.xy + (position.xy + 0.5) * iBox.zw;
     vOrigin = iOrigin; vWinA = iWinA; vWinB = iWinB; vMix = iMix; vLook = iLook; vMore = iMore; vTurn = vec2(cos(iMore.w), sin(iMore.w));
     vec2 q = vec2(vP.x * iLook.y, vP.y);
@@ -92,6 +96,13 @@ function fragment(): string {
   f = swap(f, 'vec3 P = uOrigin + vec3(p.x * uScale.y, tall, (p.y + tall * CS) / SN) * uScale.x;', 'vec2 flatAt = vec2(p.x * uScale.y, p.y); flatAt = vec2(flatAt.x * vTurn.x - flatAt.y * vTurn.y, flatAt.x * vTurn.y + flatAt.y * vTurn.x);\n    vec3 P = uOrigin + vec3(flatAt.x, tall, (flatAt.y + tall * CS) / SN) * uScale.x;');
   // Smoke of a great fire hangs over burning ground: it takes more of the light from below, or it is lost in the night.
   f = swap(f, 'nmB * B.y', 'nmB * B.y * (1.0 + 6.0 * min(uInner, 1.0))');
+  // The fire is out, but the smoke is no cut-out: the base lights the side that faces it, and embers glow up into its folds.
+  f = swap(f, 'nmGather(P);\n    if', 'nmGather(P);\n    if (vLate.y > 0.0) { vec2 home = uHull[0].xy - P.xz; float away = length(home); nmAdd(normalize(vec3(home.x / away, 0.45, home.y / away)), vec3(0.8, 0.9, 1.0) * vLate.y / (1.0 + 0.012 * away * away)); }\n    if');
+  f = swap(f, '    // nothing from outside hangs over the base', `    if (vLate.x > 0.0) {
+      float side = (A.x + A.y + A.z + A.w) * 0.25 / max(alpha, 0.05), fold = smoothstep(0.34, 0.06, side), glow = nmBillow(P.xz * 1.3 + uOrigin.xz * 0.7);
+      c += vec3(1.0, 0.24, 0.045) * vLate.x * al * fold * glow * glow;
+    }
+    // nothing from outside hangs over the base`);
   // Great clouds end before the base in billows, not along a ruled line (`outside` = tiles of that, 1 = as a shell's).
   f = swap(f, 'smoothstep(-0.05, 0.3, nmBeside(P.xz)), uOutside)', 'smoothstep(-0.05, 0.3 + 0.3 * step(1.5, uOutside), nmBeside(P.xz) + max(-uOutside, 0.0) - max(uOutside - 1.0, 0.0) * nmBillow(P.xz)), step(0.01, abs(uOutside)))');
   // Smoke does not fade as a whole: it is torn open, here first and there last.
@@ -112,7 +123,7 @@ function fragment(): string {
     return smoothstep(0.2, 0.8, nmSoft(q * 0.55 + 3.0) * 0.5 + nmSoft(r * q * 1.3 + w) * 0.3 + nmSoft(r * (r * q) * 2.9) * 0.2);
   }
   void main() {`);
-  return `flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vTurn;\n${f}`;
+  return `flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vLate; flat varying vec2 vTurn;\n${f}`;
 }
 
 /** A bake of dust alone has no fire, and says nothing of it. */
@@ -231,6 +242,8 @@ export class Plumes {
     write('iMix', M.f, M.dt * (look.carried ?? 1), look.fire * p.bright * this.burning(p.t) * even * (p.calm ? look.calm.fire * smoothstep(0, 0.5, s) : 1), (look.shift ?? 0) + (p.calm ? look.calm.shift : 0));
     write('iBox', x0, y0, x1 - x0, y1 - y0);
     write('iLook', p.scale, p.mirrored ? -1 : 1, fade, look.toe[0] + (look.toe[1] - look.toe[0]) * smoothstep(look.even?.[0] ?? 0.9, look.even?.[1] ?? 2.6, s));
+    const late = look.late ? smoothstep(look.late.from, look.late.to, s) * p.fade : 0;
+    write('iLate', look.late ? look.late.ember * late : 0, look.late ? look.late.grey * late : 0, 0, 0);
     write('iMore', look.inner * smoothstep(0.7, 1.9, s), over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0, Number(p.outside), p.mirrored ? p.turn + Math.PI : p.turn);
     return true;
   }

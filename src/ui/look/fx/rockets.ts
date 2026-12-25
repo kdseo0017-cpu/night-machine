@@ -75,8 +75,8 @@ const EXHAUST: PlumeLook = { carried: 0.6, ignite: 0, burn: [2.75, 3.3], thin: [
  * Each strikes like the great fire of the thermobaric gun, less than half as wide, but at a slant: `slant`, `slantb` and
  * `slantc` are three computations of it, in which the fire goes ahead and aside in uneven tongues. Seconds here are those of the bake; its smoke thins in real seconds (`STRIKES.clears`), so `thin` never comes.
  */
-const STRIKE: PlumeLook = { ignite: 0.9, burn: [1.1, 3], thin: [50, 60], fire: 0.36, toe: [15, 46], even: [0.8, 2.2], inner: 0.13, calm: { fire: 0.17, shift: 0.14 }, soot: [0.05, 0.045, 0.041], pale: [0.17, 0.125, 0.085], shift: -0.1 };
-const STRIKES = { bakes: ['slant', 'slantb', 'slantc'], scale: [0.29, 0.37], peak: 1.2, pace: 1.3, rush: 0.4, clears: [1.7, 3.5], kill: 2.3, shove: 3.6, atNight: 3.6, askew: 0.45 } as const;
+const STRIKE: PlumeLook = { ignite: 0.9, burn: [1.1, 3], thin: [50, 60], fire: 0.36, toe: [15, 46], even: [0.8, 2.2], inner: 0.13, calm: { fire: 0.17, shift: 0.14 }, soot: [0.05, 0.045, 0.041], pale: [0.17, 0.125, 0.085], shift: -0.1, late: { from: 1.9, to: 3.4, ember: 0.12, grey: 1.3 } };
+const STRIKES = { bakes: ['slant', 'slantb', 'slantc'], scale: [0.29, 0.37], peak: 1.2, pace: 1.3, rush: 0.4, clears: [0.9, 5.1], kill: 2.3, shove: 3.6, atNight: 3.6, askew: 0.45 } as const;
 /** Tiles a second: what the smoke drifts with once it hangs, and the second from which it does. */
 const WIND = { x: 0.5, y: -0.22, from: 0.7 } as const;
 const drift = (age: number): number => { const t = Math.max(0, age - WIND.from); return (t * t) / (t + 0.8); };
