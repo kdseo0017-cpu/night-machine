@@ -632,7 +632,7 @@ export const lastDay: StartDef = {
     { def: 'bed', x: -6, y: 1, turned: false },
     { def: 'fuelTank', x: 1, y: 1, turned: false },
     { def: 'fuelTank', x: -8, y: 3, turned: false },
-    { def: 'fuelTank', x: -6, y: 3, turned: false },
+    { def: 'fuelTank', x: 3, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 1, turned: false },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 7, turned: false },
