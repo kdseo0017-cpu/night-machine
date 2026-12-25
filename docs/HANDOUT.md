@@ -11,6 +11,14 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
+Compared with the last one, `f392dfe`. Its saves open.
+
+- **A planned turret no longer waits for days with everything for it aboard.** A bench that can make what a plan waits for comes before the smelter, also while a component is begun on it. In 60 games played by bots a plan waited more than 12 hours of work 32 times before and 2 times now. That was measured on `25f0e32` with this change alone.
+
+## Handed out
+
+### `f392dfe`, 2026-12-25
+
 Compared with the last one, `25f0e32`. Its saves do not open (save version 27 instead of 24: orders hold more, otters have a job, an age and looks of their own, and wounds).
 
 - **Three otters are chosen before a new game.** Each has a job, an age, eight skills with the most it can learn in each, and its talents as flames. "Draw again" deals new ones and leaves those that are locked. The two starts for testing keep the three fixed otters. Names and coats are a test set.
@@ -25,8 +33,6 @@ Compared with the last one, `25f0e32`. Its saves do not open (save version 27 in
 - Research is a window of its own, as one tree. Three overlays can be switched on over the picture. The result of a raid comes as a letter that stays until it is closed.
 - **The picture takes less time to draw**: high by day about half, in a raid of 200 a quarter less, measured without a graphics card. Nothing is drawn anew in a pause while nothing changes.
 - The third start, a big raid at once, has a mortar, a turret and two flame turrets more, and the research they need. The 40 monsters are the same. With the lever alone it was held 0 times in 200 before and 127 times now. That was measured before otters could bleed.
-
-## Handed out
 
 ### `25f0e32`, 2026-12-25
 
