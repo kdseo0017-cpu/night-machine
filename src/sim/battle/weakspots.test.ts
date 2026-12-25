@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core/serialize';
+import { crowdTiles } from './derive';
 import { CORNERS, bench, eventsOf, putBuilding, stageRaid, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
@@ -89,9 +90,28 @@ describe('a weak spot close by', () => {
     stageRaid(t, Array.from({ length: 40 }, (_, i) => [i % 10, -4 - Math.floor(i / 10)] as [number, number]));
     t.run(t.seconds(25));
     const at = t.b.places.find((p) => p.wall === t.at(4, 0))!;
-    expect(at.pushers).toHaveLength(B.push.rows.reduce((sum, n) => sum + n, 0));
+    // Its crowd is full, or what is left of its room is taken by those next door.
+    const { width } = t.world.state.map;
+    const stand = new Set(t.b.monsters.map((m) => m.y * width + m.x));
+    expect(crowdTiles(B.push.rows, at.tile, at.wall, width, (x) => !stand.has(x))).toEqual([]);
+    expect(at.pushers.length).toBeGreaterThan(B.push.rows[0]!);
     expect(t.b.places.length).toBeGreaterThan(3);
     expect(t.b.monsters.filter((m) => m.role === 'walk')).toEqual([]);
+  });
+
+  it('leaves the crowds as they are: with nothing better close by, one joins the smallest crowd of its tile, not the one at the weaker wall', () => {
+    const t = house({ tiles: 0 });
+    // Two that strike, one of them with a pusher; the tile behind them is in both crowds.
+    const [a, b, c, d] = stageRaid(t, [[3, -1], [4, -1], [4, -2], [3, -2]]);
+    const places = [[a!, 3], [b!, 4]] as const;
+    t.b.places = places.map(([m, x]) => ({ id: `${t.at(x, -1)}:${t.at(x, 0)}`, tile: t.at(x, -1), wall: t.at(x, 0), striker: m.id, pushers: [], due: 1e9 }));
+    for (const [i, [m]] of places.entries()) Object.assign(m, { role: 'strike', place: t.b.places[i]!.id });
+    Object.assign(c!, { role: 'push', place: t.b.places[1]!.id, slot: 0 });
+    t.b.places[1]!.pushers.push(c!.id);
+    t.b.damage[String(t.at(4, 0))] = 100;
+    t.sim.dropDerived(t.world);
+    t.step();
+    expect([d!.role, d!.place]).toEqual(['push', t.b.places[0]!.id]);
   });
 
   it('does not draw away one that strikes, only one that has lost its place', () => {
