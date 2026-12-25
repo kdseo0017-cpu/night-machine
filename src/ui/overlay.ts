@@ -2,7 +2,7 @@
 import type { Board } from '../sim/battle/battle';
 import { footprint, modulesOf, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
-import { coverage, jobTiles } from '../sim/battle/placement';
+import { coverage, fronts, jobTiles, otterFloor, servedFrom } from '../sim/battle/placement';
 import { patchOf } from '../sim/battle/outside';
 import { hangsAt, onField, outward } from '../sim/battle/rig';
 import { goalOf } from '../sim/battle/travel';
@@ -20,7 +20,7 @@ const GOOD = '#5dff9a';
 const BAD = '#ff5a4c';
 const PLAN = '#7fd0ff';
 /** Reasons to stand still that something can be done about. */
-const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter', 'busy']);
+const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter', 'noWay', 'busy']);
 
 interface Field {
   key: string;
@@ -66,6 +66,14 @@ export class Overlay {
       if (step && objectDef(cfg, step).firingStep) [fireDef, fireTile] = [step.def, step.tile];
     }
     if (fireTile >= 0) this.fieldOfFire(ctx, board, fireDef, fireTile, px);
+    if (preview && controls.tool.kind !== 'module') {
+      // Where nothing can be built is shown while something is in hand that takes a floor tile.
+      if (cfg.weapons[preview.def] === undefined) this.stands(ctx, board, [...fronts(board)], PLAN, px);
+      this.stands(ctx, board, servedFrom(board, preview), preview.problem ? BAD : GOOD, px);
+    } else if (controls.inspected >= 0 && !controls.floor) {
+      const thing = b.objects.find((o) => o.id === d.objectOn[controls.inspected]) ?? controls.planAt(board, controls.inspected);
+      if (thing) this.stands(ctx, board, servedFrom(board, thing), '#ffffff', px);
+    }
     if (controls.inspected >= 0) this.frame(ctx, board, controls.inspected, controls.floor, px);
     this.deviceSigns(ctx, board, px);
 
@@ -218,6 +226,31 @@ export class Overlay {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2 * px;
     ctx.strokeRect(Math.min(...xs) + px, Math.min(...ys) + px, Math.max(...xs) - Math.min(...xs) + 1 - 2 * px, Math.max(...ys) - Math.min(...ys) + 1 - 2 * px);
+  }
+
+  /** Places on the floor where an otter stands to use a thing: two feet in a dashed frame. Those that are taken are faint. */
+  private stands(ctx: Ctx, board: Board, tiles: readonly number[], color: string, px: number): void {
+    const { width, deck } = board.d;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2 * px;
+    ctx.setLineDash([0.16, 0.1]);
+    for (const t of tiles) {
+      if (deck[t] !== 1 || board.map.base[String(t)]) continue;
+      const x = t % width;
+      const y = Math.floor(t / width);
+      ctx.globalAlpha = otterFloor(board, t, 'ordered') ? 0.9 : 0.25;
+      ctx.strokeRect(x + 0.1, y + 0.1, 0.8, 0.8);
+      // Whoever stands there shows it well enough.
+      if (board.b.otters.some((o) => o.x === x && o.y === y)) continue;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(x + 0.5 + side * 0.12, y + 0.5, 0.075, 0.13, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
   }
 
   /** A lamp on every device: green while it works, yellow while it waits for something the player could change. */

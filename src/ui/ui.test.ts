@@ -8,6 +8,7 @@ import { battleBot } from '../../tools/bots/battlebots';
 import { setLang, t, TEXTS } from './i18n';
 import { itemLook, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
+import { fronts } from '../sim/battle/placement';
 import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef } from '../sim/battle/derive';
 import type { DeckObject, Otter } from '../sim/battle/types';
@@ -66,7 +67,7 @@ describe('texts', () => {
     const causes = words('src/sim/types.ts', "type: 'otter.down'; otter: number; cause:");
     expect([lacks.length, causes.length]).toEqual([9, 3]);
     for (const key of [...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
-    expect([statuses.length, waits.length, phases.length]).toEqual([14, 13, 4]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([15, 13, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 
@@ -326,7 +327,7 @@ describe('the mouse', () => {
       controls.follow(session.board());
     };
     const free = (): [number, number] => {
-      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && !board.b.crops[String(tile(x, y))] && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
+      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && !fronts(board).has(tile(x, y)) && !board.b.crops[String(tile(x, y))] && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
       throw new Error('no free tile');
     };
     return { session, controls, refused, board, tile, click, free };

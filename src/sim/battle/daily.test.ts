@@ -53,7 +53,7 @@ describe('devices', () => {
   it('says why it stands still', () => {
     const t = bench(1, LIGHT);
     const mill = objectOf(t, 'mill');
-    const smelter = putObject(t, 'smelter', 6, 2);
+    const smelter = putObject(t, 'smelter', 5, 6, true);
     t.step();
     expect(statusOf(t, mill.id)).toBe('noOtter');
     expect(statusOf(t, smelter)).toBe('noInput');
@@ -69,7 +69,7 @@ describe('devices', () => {
 
   it('says one thing at a time, what is missing before the limit, the room, the crew and the power', () => {
     const t = bench(1, LIGHT);
-    const smelter = putObject(t, 'smelter', 6, 2);
+    const smelter = putObject(t, 'smelter', 5, 6, true);
     const o = t.b.objects.find((x) => x.id === smelter)!;
     const no = (column: 'crafting' | 'hauling'): void => t.b.otters.forEach((x) => (x.marks[column] = 'never'));
     const steel = t.b.targets.steel!;
@@ -94,7 +94,7 @@ describe('devices', () => {
 
   it('the smelter turns ore into steel by itself once an otter has loaded it', () => {
     const t = bench(1, LIGHT);
-    putObject(t, 'smelter', 6, 2);
+    putObject(t, 'smelter', 5, 6, true);
     t.step({ type: 'debug.goods', item: 'ore', amount: 40 });
     const steel = have(t, 'steel');
     const events = t.until(() => have(t, 'ore') === 0, 9 * HOUR);
@@ -179,7 +179,7 @@ describe('devices', () => {
 
   it('the engine is served first', () => {
     const t = bench(1, { ...LIGHT, power: { ...B.power, output: B.travel.engineDraw + smelterDef.draw / 4 } });
-    putObject(t, 'smelter', 6, 2);
+    putObject(t, 'smelter', 5, 6, true);
     t.step({ type: 'debug.goods', item: 'ore', amount: 20 });
     t.step({ type: 'travel.set', moving: true });
     t.until(() => t.b.travel.phase === 'moving', t.seconds(6));

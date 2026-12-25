@@ -414,11 +414,13 @@ function growth(seed: number): boolean {
   const mine = new Set<GameCommand['type']>(['research.choose', 'research.line', 'target.set', 'device.power', 'otter.mark', 'otter.do', 'object.move']);
   const went = { found: false, refined: false, parts: false, pieces: false, mixed: false };
   const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
-  let paid = false;
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
     const at = (x: number, y: number): TileIndex => (b.deck.y + y) * world.state.map.width + b.deck.x + x;
     const commands = monkey(world, battle.config, seed).filter((c) => mine.has(c.type));
+    // The stove begins with the other dish.
+    const stove = b.objects.find((o) => numbers.objects[o.def]?.device?.dishes);
+    if (i === 0 && stove) commands.push({ type: 'device.make', object: stove.id, item: numbers.objects[stove.def]?.device?.makes.find((x) => x !== stove.makes) ?? '' });
     if (i % (10 * tickRate) === 0) {
       // What random orders have switched off or taken away is put right again.
       for (const o of b.objects) if (numbers.objects[o.def]?.device && !numbers.objects[o.def]?.onHull) commands.push({ type: 'device.power', object: o.id, on: true });
@@ -428,9 +430,9 @@ function growth(seed: number): boolean {
       // One turret of each kind, from the plan to the wall; what they are made of falls from the sky.
       for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
       commands.push({ type: 'target.set', item: 'chemfuel', amount: 60, noLimit: false }, { type: 'target.set', item: 'component', amount: 6, noLimit: false });
-      // The flame turret has taken its refined fuel: more shale for what the machine is to drive on.
-      if (went.pieces && !paid) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
-      paid = went.pieces;
+      // The flame turret has taken its refined fuel: more shale for what the machine is to drive on, whenever none is left to refine.
+      const shale = [...Object.values(b.stock), ...b.objects.filter((o) => !numbers.objects[o.def]?.fuelStore).map((o) => o.holds)].some((x) => (x.shale ?? 0) > 0);
+      if (went.pieces && !shale) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
       if (went.refined && went.pieces && b.travel.phase === 'anchored') commands.push({ type: 'travel.steer', dx: 1, dy: 0 });
     }
     const mark = markBattle(b, world, battle.config);

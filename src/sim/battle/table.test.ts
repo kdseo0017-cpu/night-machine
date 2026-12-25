@@ -26,7 +26,7 @@ const withStart = (over: Partial<StartDef>, more: Partial<BattleConfig> = {}): P
 describe('the work table', () => {
   it('the best mark goes first; equal marks go by the order of the columns', () => {
     const t = bench(1, withStart({ goods: { ore: 40 } }));
-    const smelter = putObject(t, 'smelter', 6, 2);
+    const smelter = putObject(t, 'smelter', 5, 6, true);
     const [a, b, c] = t.b.otters as [Otter, Otter, Otter];
     only(t, {});
     only(t, { research: 'normal', crafting: 'first' }, [a]);
@@ -102,7 +102,7 @@ describe('the work table', () => {
 describe('stock targets', () => {
   const smelting = (): { t: Bench; smelter: number } => {
     const t = bench(1, withStart({ hour: 7, goods: {} }));
-    const smelter = putObject(t, 'smelter', 6, 2);
+    const smelter = putObject(t, 'smelter', 5, 6, true);
     only(t, { crafting: 'first', hauling: 'normal' });
     t.step({ type: 'debug.goods', item: 'ore', amount: 100 });
     return { t, smelter };

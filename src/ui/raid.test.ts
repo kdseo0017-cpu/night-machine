@@ -212,13 +212,12 @@ describe('planning in a raid', () => {
     const controls = new Controls((reason) => refused.push(reason), () => {});
     controls.take({ kind: 'build', def: 'wall', turned: false });
     send({ type: 'debug.raid', count: 1 });
-    const floor = [...Array(81).keys()].map((i) => at(i % 9, Math.floor(i / 9))).filter((tile) => ((controls.hover = tile), controls.preview(session.board())!.problem === null));
-    expect(floor.length).toBeGreaterThan(1);
+    const floor = (): number[] => [...Array(81).keys()].map((i) => at(i % 9, Math.floor(i / 9))).filter((tile) => ((controls.hover = tile), controls.preview(session.board())!.problem === null));
     for (const [i, down] of [false, true].entries()) {
       if (down) send({ type: 'lever.set', down });
       controls.follow(session.board());
       expect(controls.tool.kind).toBe('build');
-      controls.hover = floor[i] as number;
+      controls.hover = floor()[0] as number;
       controls.use(session, 0, 0);
       session.frame(1 / 30);
       expect([session.board().b.jobs.filter((j) => j.kind === 'build').length, refused]).toEqual([i + 1, []]);

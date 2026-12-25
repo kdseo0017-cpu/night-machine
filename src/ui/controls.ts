@@ -20,7 +20,7 @@ import type { Session } from './session';
 
 export type Tool =
   | { kind: 'hand' }
-  | { kind: 'build'; def: string; turned: boolean }
+  | { kind: 'build'; def: string; turned: boolean; flipped?: boolean }
   | { kind: 'demolish' }
   | { kind: 'repair' }
   /** Marking what is to be dug outside. */
@@ -32,7 +32,7 @@ export type Tool =
   /** Choosing where the next module goes. */
   | { kind: 'module' }
   /** Carrying a turret (`from` = its tile) or furniture (`from` = its id) to a new place. */
-  | { kind: 'carry'; what: 'mount' | 'object'; from: number; def: string; turned: boolean };
+  | { kind: 'carry'; what: 'mount' | 'object'; from: number; def: string; turned: boolean; flipped?: boolean };
 
 const HAND: Tool = { kind: 'hand' };
 
@@ -41,6 +41,7 @@ export interface Preview {
   tile: number;
   tiles: number[];
   turned: boolean;
+  flipped: boolean;
   /** Rejection reason, or null when it may go here. */
   problem: string | null;
 }
@@ -136,8 +137,11 @@ export class Controls {
     return true;
   }
 
-  turnCarried(): void {
-    if (this.tool.kind === 'build' || (this.tool.kind === 'carry' && this.tool.what === 'object')) this.tool = { ...this.tool, turned: !this.tool.turned };
+  /** A quarter clockwise. Without a front half a turn makes no difference. */
+  turnCarried({ cfg }: Board): void {
+    const { tool } = this;
+    if (tool.kind !== 'build' && (tool.kind !== 'carry' || tool.what !== 'object')) return;
+    this.tool = { ...tool, turned: !tool.turned, flipped: cfg.objects[tool.def]?.front ? tool.turned !== (tool.flipped === true) : false };
   }
 
   /** What is gone cannot stay selected or open. The tool in hand stays, whatever happens. */
@@ -233,7 +237,7 @@ export class Controls {
     if (mount && !mount.wrecked && !this.planAt(board, tile)) return { kind: 'carry', what: 'mount', from: tile, def: mount.def, turned: false };
     const object = board.b.objects.find((o) => o.id === board.d.objectOn[tile]);
     if (object && objectDef(board.cfg, object).movable && !board.b.jobs.some((j) => j.layer === 'object' && j.from === object.id)) {
-      return { kind: 'carry', what: 'object', from: object.id, def: object.def, turned: object.turned };
+      return { kind: 'carry', what: 'object', from: object.id, def: object.def, turned: object.turned, flipped: object.flipped };
     }
     return null;
   }
@@ -250,19 +254,19 @@ export class Controls {
       const object = board.cfg.objects[tool.def];
       const tile = object?.firingStep ? this.behindWall(board, tool.def) : hover;
       const tiles = object ? footprint(object, tile, tool.turned, board.d.width) : [tile];
-      return { def: tool.def, tile, tiles, turned: tool.turned, problem: buildProblem(board, tool.def, tile, tool.turned) };
+      return { def: tool.def, tile, tiles, turned: tool.turned, flipped: tool.flipped === true, problem: buildProblem(board, tool.def, tile, tool.turned, tool.flipped) };
     }
-    if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, problem: cropProblem(board, hover) };
+    if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, flipped: false, problem: cropProblem(board, hover) };
     if (tool.kind === 'module') {
       const tile = this.beside(board);
-      return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, problem: moduleProblem(board, tile) };
+      return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, flipped: false, problem: moduleProblem(board, tile) };
     }
     if (tool.kind !== 'carry') return null;
     const def = tool.what === 'object' ? board.cfg.objects[tool.def] : undefined;
     const tiles = def ? footprint(def, hover, tool.turned, board.d.width) : [hover];
-    const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
-    const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
-    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
+    const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned, tool.flipped);
+    const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned && o.flipped === (tool.flipped === true));
+    return { def: tool.def, tile: hover, tiles, turned: tool.turned, flipped: tool.flipped === true, problem: home ? null : problem };
   }
 
   /** Where a firing step goes while the mouse is on the outer wall itself: the floor right behind it. */
@@ -398,7 +402,7 @@ export class Controls {
       const p = this.preview(board);
       if (!p || p.problem || this.laid.has(p.tile) || (tool.kind === 'build' && staysDoor(board, tool.def, p.tile))) continue;
       if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [this.hover], def: tool.def, more: this.stroke });
-      else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned, more: this.stroke });
+      else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned, flipped: p.flipped, more: this.stroke });
       this.stroke = true;
       this.placed = p.tile;
       this.laid.add(p.tile);
@@ -424,17 +428,17 @@ export class Controls {
         this.stroke = true;
         this.placed = p.tile;
         this.laid.add(p.tile);
-        send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned });
+        send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned, flipped: p.flipped });
         return;
       }
       case 'carry': {
         const p = this.preview(board);
         if (!p) return;
         if (p.problem) return this.refuse(p.problem);
-        const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
+        const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned && o.flipped === (tool.flipped === true));
         if (!home) {
           if (tool.what === 'mount') send({ type: 'mount.move', from: tool.from, to: hover });
-          else send({ type: 'object.move', object: tool.from, tile: hover, turned: tool.turned });
+          else send({ type: 'object.move', object: tool.from, tile: hover, turned: tool.turned, flipped: p.flipped });
         }
         this.tool = HAND;
         return;

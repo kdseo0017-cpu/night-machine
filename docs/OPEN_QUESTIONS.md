@@ -168,6 +168,14 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
 - **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
 
+### Fronts of machines (addendum 34; built this way, not approved yet, all [Claude, for testing])
+
+- **B3-R44 Two machines never share the place before them.** The one whose otter comes second would stand idle without the player seeing why.
+- **B3-R45 Which tile it is.** Seen from the otter that stands at the machine, the one before the right half. Workbench and research bench begin with it below them, stove, smelter and refinery with it to their right; R turns them clockwise.
+- **B3-R46 A blocked front** can only come from outside the plans, since none may cover it: nobody gets there, or somebody who is down lies on it. Then the machine says "no way to get there". An otter that only passes its time there makes room.
+- **B3-R47 What is shown.** Two feet in a dashed frame. With something in hand that takes floor, the places of all machines standing and planned show in blue; of the combat rack's eight, those in a wall are left out and those under furniture are faint.
+- **B3-R48 Turning a machine on its place** is an order to move it, as it was with a bed.
+
 ### In the design, not in stage 1
 
 - **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.
