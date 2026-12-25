@@ -68,8 +68,8 @@ function gain(g: Battle, o: Otter, skill: Skill, amount: number): void {
 }
 
 /** Experience in points, for something that is done at once. */
-export function learn(g: Battle, o: Otter, skill: Skill, points: number): void {
-  gain(g, o, skill, points * unit(g));
+export function learn(g: Battle, o: Otter, skill: Skill | '', points: number): void {
+  if (skill !== '') gain(g, o, skill, points * unit(g));
 }
 
 /** One tick in which its work moved on. */

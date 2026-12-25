@@ -273,7 +273,8 @@ export function cropHtml(board: Board, tile: number): string {
   const left = def.hours - crop.grown;
   const ripe = crop.sown && left <= 0;
   const full = total(board.b, def.item) >= cropGoal(board, crop.def);
-  const line = !crop.sown ? t('crop.bare') : !ripe ? t('crop.grows', { n: Math.ceil(left) }) : t(full ? 'crop.enough' : 'crop.ripe', { n: def.yield });
+  const withers = def.draw > 0 && !board.b.leverDown && crop.grown > 0 && !homePower(board).lit.has(tile);
+  const line = !crop.sown ? t('crop.bare') : withers && !ripe ? t('crop.withers') : !ripe ? t('crop.grows', { n: Math.ceil(left) }) : t(full ? 'crop.enough' : 'crop.ripe', { n: def.yield });
   const parts = [`<b class="title">${escape(t(`thing.${crop.def}`))}</b><p>${escape(t('about.crop', { item, hours: def.hours, n: def.yield }))}</p>`];
   parts.push(crop.sown ? meter(line, percent(Math.min(1, crop.grown / def.hours)), 100, itemLook(def.item).light, '%') : `<div>${escape(line)}</div>`);
   if (def.draw > 0) {

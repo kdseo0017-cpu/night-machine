@@ -5,6 +5,7 @@ import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
+import { cropDraw } from '../sim/battle/crops';
 import { fuelNobody, fuelRate, full, hasFuel, heldFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
 import { materials, shortFor, total } from '../sim/battle/goods';
 import { capReason, moduleCap, outputOf } from '../sim/battle/tier';
@@ -941,7 +942,7 @@ export class Hud {
       const { share, draw, driving } = homeLine(board);
       const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
       // What is left once the machine drives says before the start what will slow down (docs/design/power-research-craft-skills.md, 2.12).
-      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.engine', engine)}${row('power.cooling', cooling)}${growing > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
+      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.engine', engine)}${row('power.cooling', cooling)}${cropDraw(board) > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
     }
     if (what === 'food') {
       const { days, missing } = foodGap(board, session.sky);

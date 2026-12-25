@@ -804,8 +804,19 @@ function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: 
   }
 }
 
-/** A bed of earth. `grown` 0-1 = how far the crop is, -1 = not sown yet. Ripe caps have a bright rim. */
-export function drawCrop(ctx: Ctx, x: number, y: number, seed: number, grown: number, item: ItemLook): void {
+/** A bed of earth. `grown` 0-1 = how far the crop is, -1 = not sown yet. Ripe caps have a bright rim. `lamp` = the light over it is on or off; null = it needs none. */
+export function drawCrop(ctx: Ctx, x: number, y: number, seed: number, grown: number, item: ItemLook, lamp: boolean | null = null): void {
+  bedOf(ctx, x, y, seed, grown, item);
+  if (lamp === null) return;
+  if (lamp) {
+    ctx.fillStyle = 'rgba(255, 120, 220, 0.16)';
+    ctx.fillRect(x + 0.05, y + 0.05, 0.9, 0.9);
+  }
+  ctx.fillStyle = lamp ? '#ffb3ec' : '#15181c';
+  ctx.fillRect(x + 0.1, y + 0.03, 0.8, 0.09);
+}
+
+function bedOf(ctx: Ctx, x: number, y: number, seed: number, grown: number, item: ItemLook): void {
   ctx.fillStyle = '#2b2119';
   round(ctx, x + 0.05, y + 0.05, 0.9, 0.9, 0.1);
   ctx.fill();

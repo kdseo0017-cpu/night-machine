@@ -69,6 +69,12 @@ function allOf(g: Board, o: DeckObject, item: string): number {
   return atHand(g, item) - Math.max(0, available(g, place, item)) + inside(g, o, item) + promised(g, place, item, 'in');
 }
 
+/** For how many pieces the other goods they take are there, besides `item`. */
+export function matchedBy(g: Board, o: DeckObject, makes: string, item: string): number {
+  const { device } = objectDef(g.cfg, o);
+  return Math.min(...(device ? inputsOf(device, makes) : []).filter((x) => x.item !== item).map((x) => Math.floor(allOf(g, o, x.item) / x.per)), Infinity);
+}
+
 /** What one piece lacks: nothing (null) when it is in the device or lies free. For a plan even a piece that is begun is put aside; its work is kept. */
 function lacks(g: Board, o: DeckObject, device: DeviceDef, item: string): 'noInput' | 'plansFirst' | null {
   const inputs = inputsOf(device, item);
@@ -83,7 +89,7 @@ export function lackOf(g: Board, o: DeckObject, makes: string): string {
 }
 
 /** Does the room it stands in let it begin such a piece? */
-function roomFor(g: Board, o: DeckObject, item: string): boolean {
+export function roomFor(g: Board, o: DeckObject, item: string): boolean {
   const room = objectDef(g.cfg, o).device?.recipes?.[item]?.room;
   return room === undefined || roomAt(g.d, o.tile)?.use === room;
 }

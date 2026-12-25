@@ -5,6 +5,7 @@ import { readBattle, type Battle } from './battle';
 import { roomAt } from './derive';
 import { deviceStatus, nextPiece } from './devices';
 import { chooseFood, mealDue } from './food';
+import { inside } from './goods';
 import { remember } from './needs';
 import { bench, eventsOf, give, have, HOUSE, objectOf, putBuilding, setAll, setCrop, type Bench } from './testHelpers';
 
@@ -71,6 +72,27 @@ describe('cooking it', () => {
     t.run(HOUR);
     expect(have(t, 'luxuryMeal')).toBe(1);
     expect(stove.progress).toBe(0);
+  });
+
+  it('a stove fetches only for what it can begin where it stands, and has the rest for', () => {
+    // In the open room, or without a potato, only the simple meal can be made: the other mushrooms stay where all can take them.
+    const { takes } = B.objects.stove!.device!.recipes!.simpleMeal!;
+    for (const [closed, potatoes] of [[false, 6], [true, 0]] as const) {
+      const t = kitchen(closed);
+      const stove = objectOf(t, 'stove');
+      for (const [item, n] of Object.entries(stove.holds)) t.b.used[item] = (t.b.used[item] ?? 0) + n!;
+      stove.holds = {};
+      give(t, { tile: t.at(1, 5) }, 'mushroom', 14);
+      if (potatoes > 0) give(t, { tile: t.at(2, 5) }, 'potato', potatoes);
+      t.step({ type: 'target.set', item: 'simpleMeal', amount: 1, noLimit: false });
+      let most = 0;
+      t.until(() => {
+        most = Math.max(most, inside(board(t), stove, 'mushroom'));
+        return have(t, 'simpleMeal') > 0;
+      }, 6 * HOUR);
+      expect(have(t, 'simpleMeal')).toBe(1);
+      expect(most).toBe(takes.mushroom);
+    }
   });
 
   it('waits while food is short', () => {

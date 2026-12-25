@@ -6,7 +6,7 @@
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
-import { trayVolume } from '../sim/battle/devices';
+import { homePower, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
 import { leftIn, markedTiles } from '../sim/battle/outside';
 import { jobTiles } from '../sim/battle/placement';
@@ -245,7 +245,7 @@ export class Stage implements Painter {
     for (const key of Object.keys(b.crops)) {
       const crop = b.crops[key];
       const def = cfg.day.crops[crop?.def ?? ''];
-      if (crop && def) drawCrop(ctx, Number(key) % d.width, Math.floor(Number(key) / d.width), Number(key), crop.sown ? Math.min(1, crop.grown / def.hours) : -1, itemLook(def.item));
+      if (crop && def) drawCrop(ctx, Number(key) % d.width, Math.floor(Number(key) / d.width), Number(key), crop.sown ? Math.min(1, crop.grown / def.hours) : -1, itemLook(def.item), def.draw > 0 ? homePower(board).lit.has(Number(key)) : null);
     }
     const steps = new Set(b.objects.filter((o) => objectDef(cfg, o).firingStep).map((o) => o.tile));
     for (const o of b.objects) {
