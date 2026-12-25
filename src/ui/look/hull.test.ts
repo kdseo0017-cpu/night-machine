@@ -118,6 +118,25 @@ describe('the light at the walls and on a bare deck', () => {
     expect(lay(row, both).edge).toEqual([]);
   });
 
+  it('the next deck is built over several pictures, and the old one stays until all of it is ready', () => {
+    const group = new THREE.Scene();
+    const deck = new Deck(group);
+    const scene = { lamps: [{ x: 14.5, y: 24.5 }], lines: [] } as unknown as Parameters<Deck['build']>[0]['scene'];
+    const plan = (wall: (x: number, y: number) => boolean): Parameters<Deck['build']>[0] => ({ hull: one, wall: (x, y) => (one.has(x, y) && wall(x, y) ? 'wall' : null), scene, things: [], room: () => 1 });
+    const now = (): THREE.Object3D[] => [...(group.children[0] as THREE.Object3D).children];
+    const numbers = (): number[][] => now().map((o) => [...((o as THREE.Mesh).geometry.getAttribute('position').array as Float32Array)]);
+    deck.build(plan((x, y) => ring(x, y) && y !== 24));
+    const broken = numbers();
+    deck.build(plan(ring));
+    const whole = now();
+    deck.start(plan((x, y) => ring(x, y) && y !== 24));
+    let pictures = 1;
+    for (; !deck.go(); pictures++) expect(now()).toEqual(whole);
+    expect(pictures).toBeGreaterThan(2);
+    expect(numbers()).toEqual(broken);
+    deck.dispose();
+  });
+
   it('is worked out over several pictures, and the newest walls count in the end', () => {
     const plan = (wall: (x: number, y: number) => boolean): LightPlan => {
       const grid = { width: 50, height: 50, blocks: new Uint8Array(2500) };
