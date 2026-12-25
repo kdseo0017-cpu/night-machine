@@ -26,8 +26,9 @@ export interface Materials {
 let made: Materials | null = null;
 export function materials(): Materials {
   made ??= {
-    solid: lit(new THREE.MeshStandardMaterial({ name: 'solid', vertexColors: true, roughness: 0.6, metalness: 0 })),
+    // Made first and so drawn first (three.js goes by the number of the material): the deck hides much of what lies in it.
     whole: lit(new THREE.MeshStandardMaterial({ name: 'solid', vertexColors: true, roughness: 0.6, metalness: 0 })),
+    solid: lit(new THREE.MeshStandardMaterial({ name: 'solid', vertexColors: true, roughness: 0.6, metalness: 0 })),
     hot: lit(new THREE.MeshStandardMaterial({ name: 'hot', vertexColors: true, roughness: 1, metalness: 0 }), { heat: true }),
     ground: lit(new THREE.MeshStandardMaterial({ name: 'ground', vertexColors: true, roughness: 1, metalness: 0 }), { vmat: false, gaze: true, relief: true }),
     glow: new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true, toneMapped: false }),
