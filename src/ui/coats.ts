@@ -1,6 +1,6 @@
 /**
  * What a drawn otter looks like, for the portrait, the plain picture and the full one (src/config/crew.ts names what there
- * is). The fixed three have no coat and look as they always did. Colours [director 2026-12-25, for now].
+ * is). The fixed three have no coat and look as they always did. Colours [director 2026-12-25, for testing; to be replaced later].
  */
 import type { FurId } from '../config';
 import type { Coat } from '../sim/battle/crew';
