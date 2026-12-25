@@ -24,7 +24,7 @@ function bare(): { painter: { paced(seconds: number, script: number): void; rend
     still: new Still(),
     scene: new THREE.Scene(),
     camera: new THREE.OrthographicCamera(),
-    rig: { sets: 0 },
+    rig: { sets: 0, shadowsNow: () => done.push('shadows') },
     readied: 1,
   });
   return { painter, done };
@@ -47,9 +47,15 @@ describe('a picture that changes its size on a slow computer', () => {
     const tier = { exposure: 1, bloom: 1, ao: 1, vignette: 0, floor: [0, 0, 0] };
     const pictures = (): void => { for (let i = 0; i < 3; i++) painter.render(tier, { paused: true }, 1 / 60, 0); };
     pictures();
-    expect(done).toEqual(['size', 'picture']);
+    // The one that stays has the shadows of now, though light draws them only for every second picture.
+    expect(done).toEqual(['size', 'shadows', 'picture']);
+    // Those that were not drawn say nothing about the graphics card.
+    let told = 0;
+    Object.assign(painter, { budget: { share: 1, frame: () => ++told > 0 } });
     painter.paced(1 / 20, 0.004);
+    expect(told).toBe(0);
+    Object.assign(painter, { sized: false });
     pictures();
-    expect(done).toEqual(['size', 'picture', 'size', 'picture']);
+    expect(done).toEqual(['size', 'shadows', 'picture', 'size', 'shadows', 'picture']);
   });
 });

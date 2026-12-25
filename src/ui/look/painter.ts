@@ -172,7 +172,8 @@ export class LookPainter implements Painter {
 
   paced(seconds: number, script: number): void {
     // It is asked after the picture was drawn, and a new size empties the canvas: the next picture takes it right before it is drawn.
-    if (this.budget?.frame(seconds, script)) this.sized = false;
+    // A picture that was not drawn says nothing about the card.
+    if (!this.resting && this.budget?.frame(seconds, script)) this.sized = false;
   }
 
   private sized = false;
@@ -323,8 +324,14 @@ export class LookPainter implements Painter {
       // In a pause a picture that would come out as the last one did is not drawn again: the page still shows that one.
       const { exposure, bloom, ao, vignette, floor } = tier;
       const { x, y } = this.post.shimmer;
-      if (this.still.same(clouds ? [this.scene, clouds] : [this.scene], this.camera, shared, [exposure, bloom, ao, vignette, ...floor, x, y])) return;
+      if (this.still.same(clouds ? [this.scene, clouds] : [this.scene], this.camera, shared, [exposure, bloom, ao, vignette, ...floor, x, y])) {
+        this.resting = true;
+        return;
+      }
+      // It may be the last one for long: its shadows have to be those of now.
+      this.rig.shadowsNow();
     } else this.still.forget();
+    this.resting = false;
     this.card.before();
     this.uploads.look();
     this.post.render(tier, clouds, fresh);
@@ -335,6 +342,8 @@ export class LookPainter implements Painter {
     this.prepare();
   }
 
+  /** The last picture was not drawn: it would have come out as the one before. */
+  private resting = false;
   private drawn = 0;
   private readied = 0;
   /**

@@ -35,6 +35,12 @@ describe('what the light picture leaves out', () => {
     expect(seen.length).toBeLessThan((w + 8) * (h + 8) * 2);
     cells.view(-1, 2 * n + 1, -1, n + 1);
     expect(drawn(all).length).toBe(n * n * 2 * 2);
+    // In the order of the mesh, copy after copy: of two that lie equally high, it decides which one is seen.
+    const one = sheet(n);
+    one.setDrawRange(0, n * n * 6);
+    const plain = drawn(one);
+    const thirds = (all: [number, number][]): number[] => all.flat().map((v) => Math.round(v * 3));
+    expect(thirds(drawn(all))).toEqual(thirds([...plain, ...plain.map(([x, z]): [number, number] => [x + n, z])]));
   });
 
   it('has the shadow of the sun ready before the sun first shines: a picture that begins by night reads it too', () => {
@@ -78,10 +84,12 @@ describe('a pause', () => {
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera();
     const lamp = new THREE.SpotLight();
-    const crowd = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 4);
+    const crowd = new THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 4);
     const parts = new Float32Array(4 * 2 * 4);
     Object.assign(crowd, { tex: new THREE.DataTexture(parts, 2, 4, THREE.RGBAFormat, THREE.FloatType) });
     crowd.count = 3;
+    // As the light of a planned thing has it (stamp.ts): the same table is a number of its shader, too.
+    crowd.material = new THREE.ShaderMaterial({ uniforms: { uRigTex: { value: (crowd as unknown as { tex: THREE.Texture }).tex } } });
     const sign = new THREE.Mesh(new THREE.InstancedBufferGeometry(), new THREE.ShaderMaterial({ uniforms: { uK: { value: 1 } } }));
     const at = new THREE.InstancedBufferAttribute(new Float32Array(8), 4);
     sign.geometry.setAttribute('iA', at);
@@ -110,6 +118,9 @@ describe('a pause', () => {
       camera.updateMatrixWorld();
       expect([what, same(), same()]).toEqual([what, false, true]);
     }
+    // A table that is sent anew with the same rows changes nothing.
+    (crowd as unknown as { tex: THREE.Texture }).tex.needsUpdate = true;
+    expect(same()).toBe(true);
     // Room for copies that are not there is not looked at; a picture that is gone is drawn in any case.
     crowd.instanceMatrix.array[3 * 16 + 12] = 5;
     expect(same()).toBe(true);

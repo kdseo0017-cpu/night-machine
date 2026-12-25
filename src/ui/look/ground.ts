@@ -221,7 +221,8 @@ export class Ground {
       o.geometry.deleteAttribute('aMat');
       const idx = o.geometry.index?.array;
       if (!lean && idx) for (let i = 0, j = idx.length - 3; i < j; i += 3, j -= 3) for (let k = 0; k < 3; k++) [idx[i + k], idx[j + k]] = [idx[j + k] as number, idx[i + k] as number];
-      this.cells.push(new Cells(o.geometry, Array.from({ length: COLS * ROWS }, (_, i) => ({ x: (i % COLS) * P, z: Math.floor(i / COLS) * P }))));
+      const copies = Array.from({ length: COLS * ROWS }, (_, i) => ({ x: (i % COLS) * P, z: Math.floor(i / COLS) * P }));
+      this.cells.push(new Cells(o.geometry, lean ? copies : copies.reverse()));
       o.name = name;
       o.frustumCulled = false;
       o.receiveShadow = true;

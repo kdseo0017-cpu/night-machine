@@ -33,6 +33,7 @@ export class Still {
     for (const n of more) this.number(n);
     this.list(camera.matrixWorld.elements);
     this.list(camera.projectionMatrix.elements);
+    this.table = null;
     this.uniforms(uniforms);
     for (const scene of scenes) {
       scene.updateMatrixWorld();
@@ -82,6 +83,7 @@ export class Still {
     }
     const mesh = o as THREE.InstancedMesh & { tex?: THREE.DataTexture };
     if (!mesh.geometry) return;
+    this.table = mesh.tex ?? null;
     if (mesh.isInstancedMesh) {
       this.word(mesh.count);
       this.long(mesh.instanceMatrix.array as Numbers, mesh.count * 16);
@@ -118,8 +120,11 @@ export class Still {
     if (uniforms) this.uniforms(uniforms);
   }
 
+  /** The table of the copies' parts: its rows were looked at, and it is sent anew also when it holds what it held. */
+  private table: THREE.Texture | null = null;
   private texture(t: THREE.Texture): void {
     this.word(t.id);
+    if (t === this.table) return;
     this.word(t.version);
   }
 
