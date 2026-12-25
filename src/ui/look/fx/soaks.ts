@@ -1,6 +1,7 @@
 /**
  * The heat that creeps through a shell from the burning lump that sticks to it: all of them one draw call, laid over the
- * finished picture with its depths at hand. The plates glow, their edges first; the cracks between them stay dark.
+ * finished picture with its depths at hand. It is cream beside the lump, orange a plate further, dull red at the last ones,
+ * and some plates stay stone. When it cools the edges darken first, and the last red sits in the cracks.
  */
 import * as THREE from 'three';
 import { uploadRange } from '../gl/batch';
@@ -15,6 +16,8 @@ export interface Soak {
   /** Tiles the heat has come, and how hot it is there, 0-1. */
   far: number;
   heat: number;
+  /** 0 = still fed, 1 = all but cold. */
+  cooled: number;
   seed: number;
 }
 
@@ -40,35 +43,46 @@ export class Soaks {
       uniforms: { ...CLOUD_FRAME, ...sharedUniforms('uEat', 'uPx', 'uHull') },
       vertexShader: /* glsl */ `
         attribute vec4 iAt; attribute vec4 iHow; uniform vec3 uCamPos;
-        varying vec3 vRay; flat varying vec4 vAt; flat varying vec4 vHow; flat varying vec3 vFwd;
+        varying vec3 vRay; flat varying vec4 vAt; flat varying vec4 vHow; flat varying vec3 vFwd; flat varying vec3 vUp; flat varying float vPx;
         void main() {
-          vAt = iAt; vHow = iHow; mat3 v = mat3(viewMatrix); vFwd = -vec3(v[0].z, v[1].z, v[2].z);
+          vAt = iAt; vHow = iHow; mat3 v = mat3(viewMatrix); vUp = vec3(v[0].y, v[1].y, v[2].y); vPx = projectionMatrix[0].x * 0.5; vFwd = -vec3(v[0].z, v[1].z, v[2].z);
           vec3 p = iAt.xyz + position * (iAt.w * 1.5 + 0.1); vRay = p - vFwd * dot(p - uCamPos, vFwd);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); gl_Position.z = 0.0;
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform float uEat; uniform float uPx;
         ${HULL_PARS}
-        varying vec3 vRay; flat varying vec4 vAt; flat varying vec4 vHow; flat varying vec3 vFwd;
+        varying vec3 vRay; flat varying vec4 vAt; flat varying vec4 vHow; flat varying vec3 vFwd; flat varying vec3 vUp; flat varying float vPx;
         float deep(vec2 uv) { return uNear + textureLod(uDepth, uv, 0.0).r * (uFar - uNear); }
         float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
         void main() {
           vec2 uv = gl_FragCoord.xy / uScreen, tx = max(1.0, uPx * 0.028) / uScreen; float d0 = deep(uv);
           vec3 P = vRay + vFwd * d0, q = P - vAt.xyz; float high = P.y - ${GROUND_Y.toFixed(2)};
-          float body = smoothstep(0.1, 0.24, high) * (1.0 - smoothstep(1.3, 1.5, high)) * smoothstep(-0.04, 0.02, nmBeside(P.xz)); if (body <= 0.0) discard;
-          // its front is ragged: plate by plate
-          float r = length(q * vec3(1.0, 0.6, 1.0)) / vAt.w + (n2(P.xz * 6.0 + vHow.y * 50.0) - 0.5) * 0.55, k = 1.0 - smoothstep(0.35, 1.15, r); if (k <= 0.0) discard;
+          float body = smoothstep(0.1, 0.24, high) * (1.0 - smoothstep(1.3, 1.5, high)) * smoothstep(0.08, 0.16, nmBeside(P.xz)); if (body <= 0.0) discard;
+          // which plate this is, by the way it faces
+          vec2 t1 = 1.0 / uScreen; float R = deep(uv + vec2(t1.x, 0.0)), L = deep(uv - vec2(t1.x, 0.0)), T = deep(uv + vec2(0.0, t1.y)), B = deep(uv - vec2(0.0, t1.y)), px = t1.x / vPx;
+          float gx = abs(R - d0) < abs(d0 - L) ? R - d0 : d0 - L, gy = abs(T - d0) < abs(d0 - B) ? T - d0 : d0 - B;
+          vec3 n = normalize(cross(vec3(px, 0.0, 0.0) + vFwd * gx, vUp * px + vFwd * gy)); if (dot(n, vFwd) > 0.0) n = -n;
+          float plate = h2(floor(n.xz * 4.0 + 0.5) + floor(vHow.y * 90.0)), cool = vHow.z;
+          // the feet of the hull are flat iron and stand close to it: they take no heat
+          body *= 1.0 - smoothstep(0.97, 0.995, n.y) * (1.0 - smoothstep(0.55, 0.7, nmBeside(P.xz)));
+          // the heat jumps from plate to plate, and comes late to some
+          float r = length(q * vec3(1.0, 0.6, 1.0)) / vAt.w + (plate - 0.4) * 0.62 + (n2(P.xz * 7.0 + vHow.y * 50.0) - 0.5) * 0.3, k = 1.0 - smoothstep(0.05, 1.2, r); if (k <= 0.0) discard;
           float sx = deep(uv + vec2(tx.x, 0.0)) + deep(uv - vec2(tx.x, 0.0)) - 2.0 * d0, sy = deep(uv + vec2(0.0, tx.y)) + deep(uv - vec2(0.0, tx.y)) - 2.0 * d0;
           float edge = smoothstep(0.006, 0.06, max(sx, sy)), crack = smoothstep(0.004, 0.035, max(-sx, -sy));
-          float h = vHow.x * k * (0.62 + 0.24 * n2(q.xz * 11.0 + vHow.y * 30.0) + 0.5 * edge) * (1.0 - 0.8 * crack);
-          vec3 c = vec3(1.7, 0.95, 0.3) * vec3(smoothstep(0.03, 0.75, h), pow(smoothstep(0.1, 1.0, h), 1.25), pow(smoothstep(0.35, 1.05, h), 1.6)) * body * (1.0 - 0.3 * uEat);
+          float grain = n2(P.xz * 13.0 + vHow.y * 30.0) * 0.6 + n2(P.xz * 31.0) * 0.4;
+          // lit from the lump: a plate that turns its back is a shade darker
+          float faces = 0.78 + 0.3 * dot(n, normalize(vec3(-q.x, 0.35, -q.z)));
+          float warm = k * (0.74 + 0.3 * grain + 0.22 * edge) * faces * (1.0 - 0.75 * crack);
+          float late = k * (0.5 + 0.5 * grain) * (1.0 - 0.9 * edge) * (0.35 + 1.0 * crack);
+          float h = vHow.x * mix(warm * (1.0 - 0.45 * cool), late, smoothstep(0.1, 0.75, cool)) * (1.0 - smoothstep(0.75, 1.0, cool));
+          vec3 c = vec3(1.7, 1.12, 0.5) * vec3(smoothstep(0.03, 0.55, h), pow(smoothstep(0.06, 0.95, h), 1.35), pow(smoothstep(0.4, 1.05, h), 1.8)) * body * (1.0 - 0.3 * uEat);
           if (c.r < 0.002) discard;
-          gl_FragColor = vec4(c, 0.0);
+          // hot stone hides its own colour: the glow is no lamp on grey
+          gl_FragColor = vec4(c, 0.94 * smoothstep(0.03, 0.4, h) * body);
         }`,
-      transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, 
-      // Several lumps on one shell make more of it glow, not the same place brighter.
-      blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,  blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     });
     this.mesh = new THREE.Mesh(g, material);
     this.mesh.name = 'soaks';
@@ -85,7 +99,7 @@ export class Soaks {
     if (this.count >= this.room || o.far <= 0.02 || o.heat <= 0.02) return;
     const i = this.count++ * 4;
     this.data[0].set([o.x, o.y, o.z, o.far], i);
-    this.data[1].set([o.heat, o.seed, 0, 0], i);
+    this.data[1].set([o.heat, o.seed, o.cooled, 0], i);
   }
   end(): boolean {
     this.mesh.geometry.instanceCount = this.count;

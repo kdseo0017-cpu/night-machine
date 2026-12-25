@@ -9,7 +9,7 @@ const DOWN = -1.0;
 export const TUBE = { at: [-0.02, 0.52, 0], lean: 0.88, mouth: 0.98, bore: 0.245, recoil: 0.34 };
 /** The rack: where the middle canister lies, how far apart they lie, and how the tray slopes toward the breech. */
 const RACK = { x: -0.965, y: 0.47, apart: 0.42, lean: -0.1 };
-const CAN = { r: 0.178, long: 0.6 };
+const CAN = { r: 0.192, long: 0.64 };
 
 function colours() {
   const C = slots('thermobaric');
@@ -17,8 +17,8 @@ function colours() {
     bed: tone(C.frame, 0.95), bedTop: tone(C.metal, 0.46), plate: tone(C.frame, 1.12), plateTop: tone(C.metal, 0.62), edge: tone(C.metal, 0.86), dark: tone(C.dark, 0.6), hole: tone(C.dark, 0.1),
     iron: tone(C.metal, 0.5), rib: tone(C.metal, 0.66), light: tone(C.metal, 0.84), rod: tone(C.light, 1.15),
     // Fired clay, and the iron next to it: tarnished by heat, copper into grey.
-    clay: own('#a39a8c', 0.82, 0), clayIn: own('#4a3b32', 0.9, 0), tarnish: own('#5d4c44', 0.62, 0.4), blued: own('#4f4e54', 0.5, 0.5),
-    can: own('#33363a', 0.5, 0.45), canEnd: own('#565a5e', 0.42, 0.6), ring: own('#d9cf95', 0.6, 0), cap: own('#212326', 0.6, 0.35),
+    clay: own('#d2c9b8', 0.82, 0), clayIn: own('#4a3b32', 0.9, 0), tarnish: own('#5d4c44', 0.62, 0.4), blued: own('#4f4e54', 0.5, 0.5),
+    can: own('#4a4e53', 0.5, 0.4), canEnd: own('#80858a', 0.42, 0.5), ring: own('#e8dc98', 0.6, 0), cap: own('#212326', 0.6, 0.35),
   };
 }
 const eight = (a, b, k) => [[a, -b + k], [a, b - k], [a - k, b], [-a + k, b], [-a, b - k], [-a, -b + k], [-a + k, -b], [a - k, -b]];

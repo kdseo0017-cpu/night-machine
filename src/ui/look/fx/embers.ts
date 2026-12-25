@@ -100,7 +100,7 @@ export class Embers {
           float bead = step(iHow.w, -0.01), far = step(1.99, iHow.w);
           float t = uTime - iFrom.w, u = t / iHow.x;
           if (t < 0.0 || u >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-          vec3 b = at(t), a = at(max(t - ${SHUTTER.toFixed(3)} * (iHow.w < 0.0 ? 0.5 : iHow.w > 1.99 ? 2.1 : 1.0), 0.0)), d = b - a;
+          vec3 b = at(t), a = at(max(t - ${SHUTTER.toFixed(3)} * (iHow.w < 0.0 ? 1.1 : iHow.w > 1.99 ? 2.1 : 1.0), 0.0)), d = b - a;
           vec2 q = vec2(dot(d, uCamRight), dot(d, uCamUp)); float len = length(q);
           vec2 dir = len > 1e-4 ? q / len : vec2(1.0, 0.0), side = vec2(-dir.y, dir.x);
           // never thinner than the picture can show; then it is fainter instead

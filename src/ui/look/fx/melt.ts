@@ -27,6 +27,8 @@ const SHADE = { high: 7, low: 4, light: 0 } as const;
 /** Seconds of one step of the flow, and the most of them for one picture. */
 const STEP = 1 / 160;
 const MOST = 18;
+/** Places that can be fed at once. */
+const ROWS = 640;
 /** Seconds a map is kept after the shot: until the last black iron has faded out. */
 const LASTS = 17;
 
@@ -47,8 +49,8 @@ const BED = /* glsl */ `
     // Its broad falls and joints lead the iron; fine furrows that wander and part gather it into runs.
     vec2 w = g + (vec2(n2(g * 1.9), n2(g * 1.9 + 31.0)) - 0.5) * 0.9 + (vec2(n2(g * 6.0), n2(g * 6.0 + 17.0)) - 0.5) * 0.22;
     float a = abs(n2(w * 0.85 + 3.0) - 0.5), b = abs(n2(w * 1.45 + 51.0) - 0.5);
-    float furrows = 0.2 * (1.0 - smoothstep(0.0, 0.17, a)) + 0.12 * (1.0 - smoothstep(0.0, 0.14, b));
-    gl_FragColor = vec4((nmField(g).z - 0.5) * 0.4 * 2.6 + (n2(g * 0.45 + 9.0) - 0.5) * 0.5 - furrows + (n2(g * 11.0) - 0.5) * 0.012, 0.0, 0.0, 1.0);
+    float furrows = 0.26 * (1.0 - smoothstep(0.0, 0.13, a)) + 0.15 * (1.0 - smoothstep(0.0, 0.1, b));
+    gl_FragColor = vec4((nmField(g).z - 0.5) * 0.4 * 2.6 + (n2(g * 0.45 + 9.0) - 0.5) * 0.4 - furrows + (n2(g * 11.0) - 0.5) * 0.012, 0.0, 0.0, 1.0);
   }`;
 
 // thickness, heat it holds, fire that is still fed to it, how far the ground is burnt
@@ -61,7 +63,7 @@ const FLOW = /* glsl */ `
     vec4 it = texture2D(tM, vUv + o * uT.x); float falls = bed - texture2D(tB, vUv + o * uT.x).r, d = falls + me.r - it.r;
     vec4 up = d > 0.0 ? me : it; float T = up.g / max(up.r, 1e-5);
     // stiff when it cools; a thin skin stays where it is
-    float f = min(up.r * 0.21, max(abs(d) - 0.0035, 0.0) * 0.24 + max(sign(d) * falls, 0.0) * 1.4 * smoothstep(0.003, 0.02, abs(d))) * smoothstep(0.3, 0.62, T) * smoothstep(0.003, 0.009, up.r);
+    float f = min(up.r * 0.21, max(abs(d) - 0.0035, 0.0) * 0.24 + max(sign(d) * falls, 0.0) * 2.4 * smoothstep(0.002, 0.012, abs(d))) * smoothstep(0.3, 0.62, T) * smoothstep(0.002, 0.006, up.r) * mix(0.35, 1.0, smoothstep(0.0, 0.012, sign(d) * falls));
     return sign(d) * f * vec2(1.0, T);
   }
   void main() {
@@ -72,7 +74,7 @@ const FLOW = /* glsl */ `
     vec2 g = uBox.xy + vUv * uBox.z;
     float own = 0.45 + 1.1 * n2(g * 0.9 + 7.0); // each place cools at its own pace
     T += me.b * uT.y * 5.0 * (1.08 - T);
-    T -= uT.y * (0.17 + 0.32 * own * (0.4 + 0.009 / (q.r + 0.012))) * (0.25 + 0.75 * clamp(T, 0.0, 1.0));
+    T -= uT.y * (0.2 + 0.36 * own * (0.4 + 0.006 / (q.r + 0.012))) * (0.25 + 0.75 * clamp(T, 0.0, 1.0));
     T = clamp(T, 0.0, 1.06);
     gl_FragColor = vec4(q.r, q.r * T, me.b * (1.0 - uT.y * 7.0), max(me.a - uT.y * 0.02, smoothstep(0.001, 0.009, q.r)));
   }`;
@@ -134,7 +136,7 @@ const BLOW = /* glsl */ `
     vec2 s = 1.0 / uT.xx, p = uv * s - 0.5, f = fract(p); p = (floor(p) + 0.5) / s;
     vec2 a = f * (-0.5 + f * (1.0 - 0.5 * f)), b = 1.0 + f * f * (-2.5 + 1.5 * f), c = f * (0.5 + f * (2.0 - 1.5 * f)), d = f * f * (-0.5 + 0.5 * f), m = b + c, k = p + c / m / s;
     vec4 plain = texture2D(tM, uv), r = texture2D(tM, vec2(k.x, p.y - uT.x)) * m.x * a.y + texture2D(tM, vec2(p.x - uT.x, k.y)) * a.x * m.y + texture2D(tM, k) * m.x * m.y + texture2D(tM, vec2(p.x + 2.0 * uT.x, k.y)) * d.x * m.y + texture2D(tM, vec2(k.x, p.y + 2.0 * uT.x)) * m.x * d.y;
-    return max(mix(plain, r / (m.x * a.y + a.x * m.y + m.x * m.y + d.x * m.y + m.x * d.y), 0.3), 0.0);
+    return max(mix(plain, r / (m.x * a.y + a.x * m.y + m.x * m.y + d.x * m.y + m.x * d.y), 0.12), 0.0);
   }
   vec2 turned(vec2 v, vec2 p) {
     // the wall is higher than the low smoke: it runs along it
@@ -146,17 +148,19 @@ const BLOW = /* glsl */ `
     vec2 p = uBox.xy + vUv * uBox.z; float dt = uT.y;
     float e = 0.09, a = field(p - uWind * uNow * 0.5, uNow);
     vec2 curl = vec2(field(p + vec2(0.0, e) - uWind * uNow * 0.5, uNow) - a, a - field(p + vec2(e, 0.0) - uWind * uNow * 0.5, uNow)) / e;
-    vec2 low = turned(uWind * 0.42 + curl * 0.85, p), high = turned(uWind * 0.95 + curl * 0.6, p);
+    vec2 low = turned(uWind * 0.42 + curl * 0.95, p), high = turned(uWind * 1.15 + curl * 1.05, p);
     // and jostles below what these maps can hold
     vec2 jog = (vec2(h2(p * 37.0 + uNow), h2(p * 53.0 - uNow)) - 0.5) * 2.4;
     float l = crisp(vUv - (low + jog) * dt / uBox.z).r, h = crisp(vUv - (high + jog) * dt / uBox.z).g;
     // it boils off the metal, rises from the one sheet into the other, and tears
     vec2 u = (p - uFrom.xy) / uFrom.z; vec4 m = min(u.x, u.y) > 0.0 && max(u.x, u.y) < 1.0 ? texture2D(tB, u) : vec4(0.0);
     float T = m.g / max(m.r, 1e-5), puff = n2(p * 1.7 + vec2(uNow * 1.9, -uNow)) ;
-    l += dt * 4.5 * smoothstep(0.004, 0.02, m.r) * smoothstep(0.62, 1.0, T) * smoothstep(0.25, 0.8, puff);
-    float up = l * dt * 0.62; l -= up; h += up * 0.8;
+    l += dt * 7.5 * smoothstep(0.004, 0.02, m.r) * smoothstep(0.55, 1.0, T) * smoothstep(0.2, 0.8, puff);
+    float up = l * dt * 0.62; l -= up; h += up;
     float torn = n2(p * 1.1 - uWind * uNow * 0.7 + 40.0) * 0.7 + n2(p * 2.9 - uWind * uNow * 0.7) * 0.3;
-    l -= dt * (0.12 * l + 0.012 * torn); h -= dt * (0.1 * h + (0.25 * h + 0.02) * smoothstep(0.4, 0.8, torn));
+    l -= dt * (0.12 * l + 0.012 * torn); h -= dt * (0.05 * h + (0.25 * h + 0.02) * smoothstep(0.4, 0.8, torn));
+    // thick smoke spreads: left alone it would lie there in flat sheets
+    l -= dt * 4.0 * max(l - 0.75, 0.0); h -= dt * 4.0 * max(h - 0.6, 0.0);
     vec2 rim = smoothstep(vec2(0.0), vec2(0.06), vUv) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - vUv);
     float out1 = smoothstep(-0.1, 0.25, nmBeside(p)) * rim.x * rim.y;
     gl_FragColor = vec4(max(vec2(l, h), 0.0) * out1, 0.0, 1.0);
@@ -227,7 +231,14 @@ const GROUND_F = /* glsl */ `
       float T = m.g / max(m.r, 1e-5), on = smoothstep(0.0022, 0.0065, m.r + (n2(P.xz * 23.0) - 0.5) * 0.003);
       // skin: dark plates drift on it while it cools, and tear
       float skin = n2(P.xz * 6.0 + m.r * 7.0) * 0.6 + n2(P.xz * 14.0 - m.r * 9.0) * 0.4, crust = smoothstep(0.0, 0.5, skin - 0.25 - 1.05 * smoothstep(0.5, 1.0, T));
-      float thin = smoothstep(0.004, 0.03, m.r), h = T * (0.8 + 0.2 * thin) - 0.42 * crust * (1.05 - T) - 0.1 * (1.0 - thin) - 0.34 * smoothstep(0.35, 0.75, skin);
+      float thin = smoothstep(0.004, 0.03, m.r), h = T * (0.8 + 0.2 * thin) - 0.42 * crust * (1.05 - T) - 0.1 * (1.0 - thin) - 0.22 * smoothstep(0.42, 0.72, skin) * (1.0 - 0.35 * smoothstep(0.9, 1.05, T));
+      // where it lies thick a skin floats on it: dark flakes, and bright rifts that tear open and shut again
+      if (m.r > 0.012) {
+        vec2 q = P.xz * 3.6 + (vec2(n2(P.xz * 5.0 + uNow * 0.35), n2(P.xz * 5.0 + 9.0 - uNow * 0.35)) - 0.5) * 1.1, i = floor(q), f = fract(q); float f1 = 9.0, f2 = 9.0, id = 0.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y); float a = h2(i + o), b = h2(i + o + 41.0); vec2 w = o + 0.5 + 0.38 * vec2(sin(uNow * (0.5 + a) + a * 40.0), cos(uNow * (0.5 + b) + b * 40.0)) - f; float e = dot(w, w); if (e < f1) { f2 = f1; f1 = e; id = a; } else f2 = min(f2, e); }
+        float gap = sqrt(f2) - sqrt(f1), open = 0.08 + 0.42 * n2(P.xz * 1.6 + vec2(uNow * 0.5, -uNow * 0.3));
+        h -= smoothstep(open * 0.45, open + 0.12, gap) * (0.24 + 0.34 * id) * smoothstep(0.012, 0.035, m.r) * (1.15 - 0.55 * smoothstep(0.85, 1.05, T));
+      }
       vec2 t = vec2(1.0 / float(textureSize(tM, 0).x), 0.0);
       vec2 s = vec2(textureLod(tM, mu + t.xy, 0.0).r - textureLod(tM, mu - t.xy, 0.0).r, textureLod(tM, mu + t.yx, 0.0).r - textureLod(tM, mu - t.yx, 0.0).r) * uBox.z / 0.12;
       vec3 set = vec3(0.012, 0.011, 0.011) + vec3(0.03, 0.03, 0.032) * smoothstep(0.1, 0.9, dot(normalize(vec3(-s.x, 1.0, -s.y)), normalize(vec3(0.5, 0.5, -0.6))));
@@ -258,18 +269,18 @@ const VEIL_F = /* glsl */ `
     vec2 at = (vP.xz - uAir.xy) / uAir.z; if (max(texture2D(tS, at).r, texture2D(tS, at).g) < 0.002) discard;
     // wisps finer than the map: its edges are drawn out by small eddies that drift with it
     vec2 q = vP.xz - uWind * uNow * 0.6, curl = vec2(n2(q * 2.6 + vec2(uNow * 0.3, 0.0)), n2(q * 2.6 + vec2(19.0, uNow * 0.3))) - 0.5, small = vec2(n2(q * 7.0 + curl * 3.0), n2(q * 7.0 + 31.0 - curl * 3.0)) - 0.5;
-    vec2 s = texture2D(tS, at + (curl * 0.5 + small * 0.28) / uAir.z).rg; q += curl * 0.5;
+    vec2 s = texture2D(tS, at + (curl * 0.17 + small * 0.05) / uAir.z).rg; q += curl * 0.3;
     float fine = n2(q * 4.3) * 0.5 + n2(q * 9.7 + 5.0) * 0.32 + n2(q * 21.0) * 0.18;
-    s *= 0.45 + 1.1 * fine;
+    s *= (0.35 + 1.5 * fine) * mix(0.45, 1.45, smoothstep(0.6, 3.6, nmBeside(vP.xz)));
     // what is hot under it burns its way through
     vec2 mu = (vP.xz - uBox.xy) / uBox.z; vec4 m = min(mu.x, mu.y) > 0.0 && max(mu.x, mu.y) < 1.0 ? texture2D(tM, mu) : vec4(0.0);
     s *= 1.0 - 0.62 * smoothstep(0.003, 0.02, m.r) * smoothstep(0.45, 0.9, m.g / max(m.r, 1e-5));
-    float e = 0.009; vec2 r1 = texture2D(tS, at + vec2(e, 0.0)).rg - texture2D(tS, at - vec2(e, 0.0)).rg, r2 = texture2D(tS, at + vec2(0.0, e)).rg - texture2D(tS, at - vec2(0.0, e)).rg;
+    float e = 0.013; vec2 r1 = texture2D(tS, at + vec2(e, 0.0)).rg - texture2D(tS, at - vec2(e, 0.0)).rg, r2 = texture2D(tS, at + vec2(0.0, e)).rg - texture2D(tS, at - vec2(0.0, e)).rg;
     float k = 0.022; vec4 l = texture2D(tL, at), lx = texture2D(tL, at + vec2(k, 0.0)), l0 = texture2D(tL, at - vec2(k, 0.0)), ly = texture2D(tL, at + vec2(0.0, k)), l2 = texture2D(tL, at - vec2(0.0, k));
     vec3 wide = (l.rgb * 2.0 + lx.rgb + l0.rgb + ly.rgb + l2.rgb) / 6.0; vec2 g = vec2(lx.g - l0.g, ly.g - l2.g) / max(wide.g, 0.01);
-    float turn = clamp(-dot(vec2(r1.x + r1.y, r2.x + r2.y), g) * 9.0, -0.7, 1.8);
+    float turn = clamp(-dot(vec2(r1.x + r1.y, r2.x + r2.y), g) * 5.0, -0.5, 1.0);
     // lit from below: warm where it is thin and near the metal, paler and colder higher up
-    vec3 under = l.rgb * vec3(1.0, 0.76, 0.55) * 0.5 * exp(-s.r * 0.9) * (1.0 + turn), over = wide * vec3(0.92, 0.88, 0.84) * 0.2 * exp(-(s.r + s.g) * 0.7) * (1.0 + turn);
+    vec3 under = l.rgb * vec3(1.0, 0.76, 0.55) * 0.62 * exp(-s.r * 0.55) * (1.0 + turn), over = wide * vec3(0.92, 0.88, 0.84) * 0.34 * exp(-(s.r + s.g) * 0.35) * (1.0 + turn);
     under /= 1.0 + 0.75 * under.r; over /= 1.0 + 0.75 * over.r;
     float a1 = 1.0 - exp(-s.r * 0.95), a2 = 1.0 - exp(-s.g * 0.85); a1 *= 0.72; a2 *= 0.66;
     vec3 body = vec3(0.66, 0.66, 0.67), sky = vSky * (1.0 + 0.35 * turn);
@@ -327,7 +338,7 @@ export class Melts {
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
     this.rows = ['iAt', 'iGive'].map((name) => {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(256 * 4), 4);
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 4), 4);
       a.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute(name, a);
       return a;
@@ -421,7 +432,7 @@ export class Melts {
     this.passes++;
   }
   private splat(name: 'feed' | 'lamp', to: THREE.WebGLRenderTarget, box: THREE.Vector3, list: Row[]): void {
-    const n = Math.min(256, list.length);
+    const n = Math.min(ROWS, list.length);
     if (n === 0) return;
     const m = this.mats[name];
     list.slice(0, n).forEach((r, i) => {
