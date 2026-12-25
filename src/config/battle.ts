@@ -695,7 +695,7 @@ export const battleNumbers: BattleConfig = {
       w: 1,
       h: 2,
       buildable: true,
-      cost: { steel: 36 }, // 30 steel and two components that count as 3: it has to stand on the first day
+      cost: { stone: 20, steel: 10 }, // [director 2026-12-25: far less steel; amounts for testing] and no component: it has to stand on the first day
       buildSeconds: 30,
       hp: 150, // docs/design/otters-day.md, 12.6
       roomTag: 'stove',
