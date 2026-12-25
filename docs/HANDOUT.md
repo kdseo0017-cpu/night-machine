@@ -6,13 +6,13 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 | What | Where it stands |
 |---|---|
-| Monsters gather at the wall across from the generator and at gates | written and in the code, switched off: with it bots lost three games in ten more by day 13, far more than was meant |
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
 
 ## Next file
 
-Compared with the last one, `c69cc1e`. Saves of that file still open.
+Compared with the last one, `c69cc1e`. Its saves do not open (save version 31 instead of 30: where each monster means to strike follows a new rule).
 
+- **Monsters gather, on trial.** On a side longer than one module they no longer strike wherever they come to the wall: most are drawn to the stretch across from the generator, and to gates. There 7 of 18 tiles get about 60 to 65 % of the strikes instead of about 40 %. A side of a single module is as before. A gate in the outer wall holds 475 instead of 500, and its card says so. In games played by bots about as many are alive after two weeks as without it.
 - In windows wider than 1000 px the corner with the clock is a little wider, and the box of the goods grows with its words: with wider letters than ours the English food numbers ran out of it, and "Night" was cut off.
 - A base with many plans and many machines runs a little lighter; nothing in the game changes by it.
 

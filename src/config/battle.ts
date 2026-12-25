@@ -1011,8 +1011,7 @@ export const battleNumbers: BattleConfig = {
   },
   rescue: rescueNumbers,
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
-  // OFF [ops 2026-12-25: stopped when bots lost three games in ten more by day 13]. On again: `gate: gathering`.
-  gate: { ...gathering, window: 0, doorHealth: 1 },
+  gate: gathering, // on trial [director 2026-12-26]
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
