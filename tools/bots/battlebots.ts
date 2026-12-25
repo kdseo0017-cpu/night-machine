@@ -429,7 +429,12 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     const first = opening[opened];
     if (first && drive === 'anchored') {
       const [def, x, y, turned = false] = first;
-      const seated = plan.seats && battle.weapons[def] ? seat(world, b, plan.seats, battle.weapons) : null;
+      const seated = plan.seats && battle.weapons[def] ? seat(world, b, plan.seats, battle.weapons, plan.seats === 'spread') : null;
+      if (seated === -1) {
+        // Its wall is not up yet: the rest of the opening goes first.
+        opening.push(...opening.splice(opened, 1));
+        return [];
+      }
       const tile = seated ?? (b.deck.y + y) * world.state.map.width + b.deck.x + x;
       const { base, mount } = world.state.map;
       const key = String(tile);

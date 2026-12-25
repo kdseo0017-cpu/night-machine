@@ -16,8 +16,9 @@
  * This file takes no value from ./battlebots.ts while it is loaded: that one calls `peoplePlans` while it is.
  */
 import type { World } from '../../src/core';
-import type { GameConfig } from '../../src/config';
+import type { DeckObjectDef, GameConfig } from '../../src/config';
 import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
+import { footprint } from '../../src/sim/battle/derive';
 import type { BattleState } from '../../src/sim/battle/types';
 import type { GameCommand } from '../../src/sim/types';
 import { nearest } from '../bench/near';
@@ -49,8 +50,8 @@ export const PEOPLE: Record<Person, Policy> = {
   // The latest that cost nothing one could measure (docs/BENCH.md, the lever).
   exploiter: { looks: 0, lever: 30, ready: false, walls: [1], wallsLast: true, retreat: 0.4 },
 };
-/** Beside the generator, where it sends an otter that is hurt (deck coordinates). */
-const AWAY = [[2, 4], [6, 4], [2, 6]] as const;
+/** Tiles around the middle of a module, where it sends an otter that is hurt. */
+const AWAY = 3;
 
 /** Hours for which somebody who looks at the base stays with it. */
 const STAYS = 0.5;
@@ -77,20 +78,51 @@ export function peoplePlans(sensible: readonly Buy[]): Record<Person, Plan> {
   };
 }
 
+/** The outline of all modules, closed or not yet, corners first. */
+function outline(b: BattleState, width: number): number[] {
+  const parts = [b.deck, ...b.joined];
+  const { size } = b.deck;
+  const within = (x: number, y: number): boolean => parts.some((d) => x >= d.x && y >= d.y && x < d.x + size && y < d.y + size);
+  const rim = parts.flatMap((p) => Array.from({ length: size * size }, (_, i) => [p.x + (i % size), p.y + Math.floor(i / size)] as const)).flatMap(([x, y]) => {
+    const [across, along] = [!within(x - 1, y) || !within(x + 1, y), !within(x, y - 1) || !within(x, y + 1)];
+    return across || along ? [{ tile: y * width + x, corner: across && along }] : [];
+  });
+  return rim.sort((p, q) => Number(q.corner) - Number(p.corner)).map((t) => t.tile);
+}
+
 /**
  * The hull tile for the next turret. `spread` = the one farthest from all turrets there are or are planned; `bunched` = the
- * nearest to one of them.
+ * nearest to one of them. With `whole` the walls that are not up yet count as well, and -1 = it is the turn of one of those:
+ * otherwise all turrets of the first days crowd on the half that was there first.
  */
-export function seat(world: World, b: BattleState, how: 'spread' | 'bunched', weapons: GameConfig['battle']['weapons']): number | null {
+export function seat(world: World, b: BattleState, how: 'spread' | 'bunched', weapons: GameConfig['battle']['weapons'], whole = false): number | null {
   const { width, base, mount } = world.state.map;
   const taken = [...Object.keys(mount).map(Number), ...b.jobs.filter((j) => weapons[j.def]).map((j) => j.tile)];
   const away = (tile: number): number => Math.min(...taken.map((t) => Math.hypot((t % width) - (tile % width), Math.floor(t / width) - Math.floor(tile / width))));
-  const free = ringOf(b, width).filter((tile) => {
+  const free = (whole ? outline(b, width) : ringOf(b, width)).filter((tile) => {
     const stands = base[String(tile)];
+    if (whole && !stands) return !taken.includes(tile);
     return stands && !stands.wrecked && !stands.door && !taken.includes(tile) && !b.jobs.some((j) => j.tile === tile);
   });
   // `ringOf` begins with the corners, and the sort is stable.
-  return free.sort((p, q) => (how === 'spread' ? away(q) - away(p) : away(p) - away(q)))[0] ?? null;
+  const best = free.sort((p, q) => (how === 'spread' ? away(q) - away(p) : away(p) - away(q)))[0] ?? null;
+  return best === null || base[String(best)] ? best : -1;
+}
+
+/** The tile nearest to the middle that nothing stands on and nobody is at; null = there is none. */
+function away(world: World, { battle }: GameConfig, hurt: { x: number; y: number }): number | null {
+  const { width, base } = world.state.map;
+  const b = world.state.battle;
+  if (!b) return null;
+  const covered = new Set(b.objects.flatMap((o) => (battle.objects[o.def]?.blocksMove ? footprint(battle.objects[o.def] as DeckObjectDef, o.tile, o.turned, width) : [])));
+  // In its own module: the way to another may be shut.
+  const { size } = b.deck;
+  const part = [b.deck, ...b.joined].find((m) => hurt.x >= m.x && hurt.y >= m.y && hurt.x < m.x + size && hurt.y < m.y + size) ?? b.deck;
+  const mid = { x: part.x + (size - 1) / 2, y: part.y + (size - 1) / 2 };
+  const free = Array.from({ length: (2 * AWAY + 1) ** 2 }, (_, i) => ({ x: mid.x - AWAY + (i % (2 * AWAY + 1)), y: mid.y - AWAY + Math.floor(i / (2 * AWAY + 1)) }))
+    .map((t) => ({ ...t, tile: t.y * width + t.x, out: Math.max(Math.abs(t.x - mid.x), Math.abs(t.y - mid.y)), far: Math.hypot(t.x - hurt.x, t.y - hurt.y) }))
+    .filter((t) => !covered.has(t.tile) && !base[String(t.tile)] && !b.otters.some((o) => Math.round(o.x) === t.x && Math.round(o.y) === t.y));
+  return free.sort((p, q) => p.out - q.out || p.far - q.far)[0]?.tile ?? null;
 }
 
 /** Is everything where it should be when the monsters come? */
@@ -122,8 +154,8 @@ export function withPeople(name: string, config: GameConfig, inner: (world: Worl
         const hurt = b.otters[at];
         if (!hurt) return [];
         sent.add(hurt.id);
-        const [x, y] = AWAY[at % AWAY.length] as readonly [number, number];
-        return [{ type: 'otter.move', otter: hurt.id, tile: (b.deck.y + y) * world.state.map.width + b.deck.x + x }];
+        const tile = away(world, config, hurt);
+        return tile === null ? [] : [{ type: 'otter.move', otter: hurt.id, tile }];
       }
       if (!seen) return [];
       return policy.lever < 0 || (policy.ready && !isReady(world, b)) || nearest(world, config).near <= policy.lever ? [{ type: 'lever.set', down: true }] : [];

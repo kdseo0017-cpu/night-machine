@@ -164,7 +164,26 @@ One game of one person shows what is possible, not what is usual.
 
 ## Three people instead of thirty bots
 
-The settings are in `tools/bots/people.ts`. They have not been measured yet, so do not use them for a finding.
+`npm run selfplay -- 6 novice,standard,exploiter days=15`; the settings are in `tools/bots/people.ts`.
+
+- **novice** pulls the lever at the alarm and loses that work, looks at the base every two hours, puts turrets last and side by side,
+  does not look at the power, leaves the table of work as it comes. "Never repairs" is not among its faults: the game orders
+  repairs by itself once the lever is up.
+- **standard** is set by hand to the director's figures from the record: both modules in one hull, eight turrets spread around it by
+  day 4, then mortar and flames, firing steps on all sides, hurt otters called back, steel spent as it comes. The lever waits until
+  monsters are 40 tiles away when everything stands, and falls at once when not. One person who made the game is no average: this
+  is the upper middle. Leanings: `standardTurrets` (basic turrets only), `standardWalls` (fewer turrets, raised walls).
+- **exploiter** has three basic turrets, then flames alone, two tanks (one of them comes to stand behind a door), the lever at 30 tiles.
+
+@TABLE@
+
+The settings are looked at again at milestones, with the output of `compare` in hand, and not in between.
+
+Bots that nobody needs any more, as a proposal (none is used by a test): `mortarFirst`, `noResearch`, `wraps`, `turrets` (as `guns`),
+`twoGuns`, `threeGuns`, `bound`, `noTurrets`, `growerNoRoom`, `hops`, `hopsSeldom`, `zigzags`, `circles`. Their questions are answered or
+the people and the arena answer them better. To keep: `sensible` and `guns` as a yardstick, `grower` for the tiers, `runs` and
+`stays` for the engine, `noCook`, `noShale`, `overwork`, `gourmet` for the needs, `banded`, `concrete`, `shocks` for the defence, `idle` and
+`digger` as a floor.
 
 ## The watchman
 
