@@ -501,6 +501,8 @@ describe('the mouse', () => {
       expect([what, session.frame(1 / 30).filter((e) => e.type === 'command.rejected')]).toEqual([what, []]);
       for (const x of tiles) {
         const { frame, room, patch } = pick(x);
+        // Its panel calls it by a name that the page has.
+        expect(panelHtml(session, session.board(), x, false), what).not.toMatch(/thing\./);
         expect([what, controls.inspected, [...frame].sort((p, q) => p - q), room, patch]).toEqual([what, x, tiles, [], []]);
       }
     }

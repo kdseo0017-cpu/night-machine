@@ -134,6 +134,8 @@ export function adviceText(board: Board, plan: FuelPlan, toDark: number): string
 const betters = (board: Board, j: Job): boolean => isRaise(board.map, j) && sameKind(board.cfg, board.map.base[String(j.tile)]?.def ?? '', j.def);
 
 /** The word for what a plan does: that is no building of one. */
+/** The name of what is planned: a module is no thing of its own in the tables. */
+const planKey = (j: Job): string => `thing.${j.layer === 'deck' ? 'module' : j.def}`;
 const wordOf = (board: Board, j: Job): string => (betters(board, j) ? 'upgrade' : j.kind);
 
 /** Why a plan is not worked on, or how far it is. `button` = with the way to the table of work. */
@@ -218,7 +220,7 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
     const problem = controls.sendProblem(board);
     return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : `${RIGHT_BUTTON}${escape(t('otter.sendTo', { name: t(chosen.name) }))}`;
   }
-  if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b>${planText(session, board, plan, hover)}${controls.orders(board) ? '' : `<span class="dim">${escape(t('plan.cancel'))}</span>`}`;
+  if (plan) return `<b>${escape(t(planKey(plan)))}</b>${planText(session, board, plan, hover)}${controls.orders(board) ? '' : `<span class="dim">${escape(t('plan.cancel'))}</span>`}`;
   const key = String(hover);
   const mount = map.mount[key];
   const base = map.base[key];
@@ -327,7 +329,7 @@ export function panelHtml(session: Session, board: Board, tile: number, movable:
   const plan = planFor(board, tile);
   // What is to stand here comes before what stands here now.
   const coming = plan && !betters(board, plan) && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
-  const about = (coming ? `<b class="title">${escape(t(`thing.${plan.def}`))}</b>` : thingHtml(session, board, tile)) + (plan ? planText(session, board, plan, tile, true) : '')
+  const about = (coming ? `<b class="title">${escape(t(planKey(plan)))}</b>` : thingHtml(session, board, tile)) + (plan ? planText(session, board, plan, tile, true) : '')
     // A machine or rack is used until its place is taken, so what can be set at it stays within reach.
     + (coming && (board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan) ? thingHtml(session, board, tile) : '');
   return about && about + actions(board, tile, movable, asker);
