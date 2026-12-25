@@ -24,6 +24,7 @@ import { Recorder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } fro
 import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
+import { total } from '../src/sim/battle/goods';
 import { checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
 import { checkHome } from '../src/sim/battle/invariants.skills';
 import { readBattle, type Board } from '../src/sim/battle/battle';
@@ -431,6 +432,10 @@ function growth(seed: number): boolean {
       // One turret of each kind, from the plan to the wall; what they are made of falls from the sky.
       for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
       commands.push({ type: 'target.set', item: 'chemfuel', amount: 60, noLimit: false }, { type: 'target.set', item: 'component', amount: 6, noLimit: false });
+      // The generator takes all shale before the refinery gets any more: what the flame turret lacks falls from the sky too.
+      const inside = b.objects.reduce((n, o) => n + (numbers.objects[o.def]?.fuelStore ? (o.holds.chemfuel ?? 0) : 0), 0);
+      const lacks = (numbers.objects.workbench?.device?.recipes?.flame?.takes.chemfuel ?? 0) - total(b, 'chemfuel') + inside;
+      if (went.refined && !went.pieces && lacks > 0) commands.push({ type: 'debug.goods', item: 'chemfuel', amount: lacks });
       // The flame turret has taken its refined fuel: more shale for what the machine is to drive on.
       if (went.pieces && !paid) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
       paid = went.pieces;
@@ -507,7 +512,7 @@ for (let i = 0; i < 3; i++) if (!fire(7000 + i * 7919)) failures++;
 function feast(seed: number): boolean {
   const base = QUICK[1] as GameConfig;
   const { start, day } = base.battle;
-  const things = [['heart', 3, 3], ['rig', 8, 6], ['fuelTank', 1, 1], ['materialRack', 5, 1], ['materialRack', 6, 1], ['materialRack', 5, 7], ['materialRack', 6, 7], ['freezerRack', 7, 1], ['bed', 7, 3], ['bed', 7, 5]] as const;
+  const things = [['heart', 3, 3], ['rig', 8, 2], ['fuelTank', 1, 1], ['materialRack', 5, 1], ['materialRack', 6, 1], ['materialRack', -3, 1], ['materialRack', -4, 1], ['freezerRack', 7, 1], ['bed', -3, 3], ['bed', -4, 3], ['stove', 7, 6]] as const;
   const crops = [['potato', 1, 3], ['potato', 1, 4], ['potato', 1, 5], ['mushroom', 1, 6], ['mushroom', 1, 7], ['mushroom', 2, 7]] as const;
   const battle = createGameSim({
     ...base,
@@ -515,8 +520,9 @@ function feast(seed: number): boolean {
       ...base.battle,
       raids: { ...base.battle.raids, on: false },
       era: { ...base.battle.era, lightDays: 30 },
+      time: { ...base.battle.time, hourSeconds: 8 },
       day: { ...day, crops: Object.fromEntries(Object.entries(day.crops).map(([id, c]) => [id, { ...c, hours: c.hours / 8 }])) },
-      start: { ...start, gaps: [], hour: 8, research: ['growLights'], objects: [...things.map(([def, x, y]) => ({ def, x, y, turned: false })), { def: 'stove', x: -4, y: 1, turned: true }], crops: crops.map(([def, x, y]) => ({ def, x, y })), goods: { mushroom: 10, potato: 2, preservedMeal: 20 }, targets: { luxuryMeal: 4 }, fuel: 100 },
+      start: { ...start, gaps: [], hour: 8, research: [...(start.research ?? []), 'growLights'], objects: things.map(([def, x, y]) => ({ def, x, y, turned: false })), crops: crops.map(([def, x, y]) => ({ def, x, y })), goods: { mushroom: 10, potato: 2, preservedMeal: 20, stone: 60, steel: 10 }, targets: { luxuryMeal: 4 }, fuel: 100 },
     },
   });
   const { tickRate, version, battle: numbers } = battle.config;
@@ -534,7 +540,9 @@ function feast(seed: number): boolean {
     if (i % (10 * tickRate) === 0) {
       const lamps = Object.keys(b.crops).filter((key) => b.crops[key]?.def === 'potato').map(Number);
       commands.push({ type: 'crop.power', tiles: lamps, on: (i / (10 * tickRate)) % 4 !== 3 }, { type: 'crop.limit', def: 'potato', amount: 30 }, { type: 'otter.diet', otter: -1, diet: 'luxury' });
-      if (i === 0) for (const o of b.otters) commands.push({ type: 'otter.mark', otter: o.id, column: 'growing', mark: 'first' }, { type: 'otter.mark', otter: o.id, column: 'cooking', mark: 'first' });
+      // The corner of the stove is walled off: a kitchen.
+      if (i === 0) for (const [def, x, y] of [['wall', 6, 5], ['wall', 7, 5], ['wall', 5, 6], ['door', 5, 7]] as const) commands.push({ type: 'build.place', def, tile: (b.deck.y + y) * world.state.map.width + b.deck.x + x, turned: false });
+      if (i === 0) for (const o of b.otters) commands.push({ type: 'otter.mark', otter: o.id, column: 'growing', mark: 'first' }, { type: 'otter.mark', otter: o.id, column: 'construction', mark: 'first' }, { type: 'otter.mark', otter: o.id, column: 'cooking', mark: 'first' });
     }
     const mark = markBattle(b, world, battle.config);
     const grown = Object.fromEntries(Object.entries(b.crops).map(([key, c]) => [key, c.sown ? c.grown : 0]));
