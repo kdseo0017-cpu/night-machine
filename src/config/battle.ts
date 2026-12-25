@@ -886,7 +886,7 @@ export const battleNumbers: BattleConfig = {
     fields: { square: 100, free: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
       lobes: 5, round: { from: 0.93, to: 1.23 }, bend: 4, bays: { from: 2, to: 4 }, bay: { from: 2, to: 4 }, bite: { from: 2, to: 3.5 } },
     // How many there are, how large, and how far from the start [ops for the director, for testing]; the rest [Claude, for testing].
-    lodes: { def: 'richVein', square: 110, free: 15, minTiles: 16, maxTiles: 24, margin: 16, main: 0.68, bends: 0.33, strays: 0.1, wider: 0.12, tries: 12 },
+    lodes: { def: 'richVein', square: 110, free: 35, minTiles: 16, maxTiles: 24, margin: 16, main: 0.68, bends: 0.33, strays: 0.1, wider: 0.12, tries: 12 },
     digTiles: 30, // [ops, for testing]
     detourTiles: 4, // [Claude, for testing]
   },
