@@ -10,8 +10,18 @@
 | the picture (`src/ui/look`, `stage.ts`) | `npm run look`, and look at the sheet | 15 s for a scene, 1 min for all |
 | a file for the director | `npm run fit -- all all`, `npm run look -- all --base=<the last file's commit>`, `npm run behave -- all 1280x720 look`, `npm run behave -- all 1280x720 plain` | half an hour, 20 min of it the walk with `look` |
 | the checks themselves | `node tools/check/faults.mjs` | half a minute |
+| `tools/check-all.mjs`, `tools/determinism.ts`, the invariants | `node tools/check/red.mjs` | 9 min, the whole check among them |
 
 The real walk with real drawing stays in the last but one row, once per file: it has found what no other check did, a light picture that was black by night and lamps that burn out.
+
+## `npm run check`
+
+Types, build, all tests and determinism, on all cores of the machine: 7 minutes on four cores. Types and build come first and end it when they fail; then the tests take all cores but one and determinism the last, and the others too once the tests are through. The last lines say which part failed and how long each took.
+GitHub shares the same work out (`.github/workflows/ci.yml`): the tests over four machines, determinism over three (`--share=1/3`), and at the end `--gather` asks of all shares together that every kind of thing was met and every button pressed.
+Each part of `tools/determinism.ts` runs in a process of its own. A single one by itself: `node dist/tools/determinism.mjs --part="battle 0:3"`. The second run of a game (`rerun`) comes after a stretch of another one in the same process, so that whatever a game leaves behind outside its world shows.
+The invariants are asked after every tick, in the tests as well, so their price is paid everywhere: what follows from the config or the ground alone is worked out once (`StuckWatch.known`, handed to `checkBattle`), and whole tables are gone through with `Object.entries`, not looked up tile by tile.
+No test reads the clock. The time limit is there for tests that hang: two minutes, and ten for the two longest files. The slowest under the two minutes takes half a minute here.
+`tools/check/red.mjs` proves it: it puts faults into a copy of the game and asks whether the tests, and determinism, turn red.
 
 ## A page without its picture
 
