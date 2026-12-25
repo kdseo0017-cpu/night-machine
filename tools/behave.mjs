@@ -2,12 +2,14 @@
 // each click, key and window do what it should? What the picture looks like is not asked here (npm run look).
 //   npm run build && node tools/behave.mjs [parts=all] [WxH=1280x720] [painter=blind]
 //   npm run behave -- first,hand
-//   npm run behave -- all 1280x720 look      the same with real drawing, pictures in dist/shots: once for a file that is handed out
+//   npm run behave -- all 1280x720 look      the same with real drawing, pictures in a folder of dist/shots: once for a file that is handed out
 // Prints what failed, and with VERBOSE=1 all that was asked, and when. Exits 1 on any failure.
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
-import { built, root, sideBySide } from './check/kit.mjs';
+import { built, PAGE, root, sideBySide, tidy, use } from './check/kit.mjs';
 
 /** The parts, and about how many seconds each takes: the longest begin first. */
 const PARTS = { growth: 100, dark: 95, still: 85, first: 65, fight: 55, raid: 50, outside: 40, day: 30, table: 30, base: 28, chase: 28, dawn: 14, hand: 13, lost: 13 };
@@ -21,11 +23,16 @@ const strange = wanted.filter((name) => !(name in PARTS));
 if (strange.length > 0) throw new Error(`no such part: ${strange.join(', ')} (${Object.keys(PARTS).join(', ')})`);
 
 built();
+/** Every page has a folder of its own for its pictures; the last three of each painter are kept. */
+const shots = join(root, 'dist', 'shots', `${painter}-${createHash('sha1').update(readFileSync(PAGE)).digest('hex').slice(0, 8)}`);
+mkdirSync(shots, { recursive: true });
+use(shots);
+tidy(join(root, 'dist', 'shots'), (name) => /^(look|plain|both|blind)-[0-9a-f]{8}$/.exec(name)?.[1]);
 const began = Date.now();
 let [asked, failed] = [0, 0];
 const play = ({ name }) => new Promise((done) => {
   const from = Date.now();
-  const child = spawn(process.execPath, [join(root, 'tools', 'browser-check.mjs'), width, height, join(root, 'dist', 'shots'), '8', painter, name], { env: { ...process.env, CHECK_RUSH: '1' } });
+  const child = spawn(process.execPath, [join(root, 'tools', 'browser-check.mjs'), width, height, shots, '8', painter, name], { env: { ...process.env, CHECK_RUSH: '1' } });
   let said = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => {
     said += data;

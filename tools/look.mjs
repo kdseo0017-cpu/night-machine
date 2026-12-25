@@ -8,21 +8,21 @@
 // Writes dist/look/sheet.png (only the scenes that differ) and every picture beside it. Exits 1 when a picture is black,
 // when things have vanished from it, or when the page or the card reported an error (every shader is asked after); whether a change is good is for the eye.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
-import { browser, built, PAGE, root, saves, sideBySide } from './check/kit.mjs';
+import { browser, built, PAGE, root, saves, sideBySide, tidy, use } from './check/kit.mjs';
 import { PICTURES, take, taken } from './check/still.mjs';
 import { compare, sheet } from './check/sheet.mjs';
 
 /** What a file can touch. The first line that fits counts; a file that fits none touches every scene. */
-const FIGHT = ['raid', 'raidLight', 'driving', 'drivingLight', 'dark', 'darkLight'];
+const FIGHT = ['raid', 'raidLight', 'driving', 'drivingLight', 'dark', 'darkLight', 'standRaid'];
 const TOUCHES = [
   [/^(?!src\/)|\.test\.ts$|\/(sound|measure|testHouse)\.ts$/, []],
   [/^src\/ui\/(hud|panels|words|notes|guide|diary|research|skills|options|orders|saves|i18n|raising|laterSigns)\.ts$|^src\/ui\/(style\.css|index\.html)$|\/portraits\.ts$/, ['windows']],
   [/^src\/ui\/(stage|art|rays)\.ts$/, ['plain']],
   [/^src\/ui\/look\/(flames|strokes|beams|jolt|gl\/(fire|clouds|baked|bend|sprites))\.ts$|\/look\/baked\//, FIGHT],
-  [/^src\/ui\/look\/(walls|pour)\.ts$/, ['base', 'baseLight', 'walls', 'raid', 'raidLight']],
+  [/^src\/ui\/look\/(walls|pour)\.ts$/, ['base', 'baseLight', 'walls', 'raid', 'raidLight', 'stand']],
   [/^src\/ui\/look\/(ruts|pods|flow)\.ts$/, ['base', 'driving', 'drivingLight', 'dark', 'darkLight']],
   [/^src\/ui\/look\/gaze\.ts$/, ['dark', 'darkLight']],
   [/^src\/ui\/look\//, Object.keys(PICTURES).filter((name) => name !== 'plain')],
@@ -45,21 +45,37 @@ async function pageOf(name) {
   const commit = git('rev-parse', '--short=12', `${name}^{commit}`);
   const at = join(root, 'dist', 'look', 'commits', commit);
   const page = join(at, 'night-machine.html');
+  // Several of these may run at once: each builds in a place of its own, and what is ready is put there in one move.
   if (!existsSync(page)) {
     mkdirSync(join(at, '..'), { recursive: true });
     const work = mkdtempSync(join(at, '..', 'making-'));
     execFileSync('tar', ['-x', '-C', work], { input: execFileSync('git', ['archive', commit], { cwd: root, maxBuffer: 1 << 30 }) });
     symlinkSync(join(root, 'node_modules'), join(work, 'node_modules'));
     execFileSync(process.execPath, [join(work, 'tools', 'build.mjs'), 'game'], { stdio: 'pipe' });
-    mkdirSync(at, { recursive: true });
+    const ready = join(work, 'ready');
+    mkdirSync(join(ready, 'tools'), { recursive: true });
     // The rules of that time play the scenes of today.
-    execFileSync('cp', ['-r', join(work, 'src'), join(at, 'src')]);
-    renameSync(join(work, 'dist', 'night-machine.html'), page);
+    renameSync(join(work, 'src'), join(ready, 'src'));
+    renameSync(join(work, 'dist', 'night-machine.html'), join(ready, 'night-machine.html'));
+    try {
+      renameSync(ready, at);
+    } catch (e) {
+      // Another one was quicker.
+      if (!existsSync(page)) throw e;
+    }
     rmSync(work, { recursive: true, force: true });
   }
-  mkdirSync(join(at, 'tools'), { recursive: true });
-  writeFileSync(join(at, 'tools', 'scenes.ts'), readFileSync(join(root, 'tools', 'scenes.ts')));
-  await build({ entryPoints: [join(at, 'tools', 'scenes.ts')], bundle: true, format: 'esm', platform: 'node', target: 'node22', outfile: join(at, 'scenes.mjs'), logLevel: 'error' });
+  use(at);
+  for (const maker of ['scenes', 'look-scenes']) {
+    const own = `${maker}-${process.pid}`;
+    const place = join(at, 'tools', `${own}.ts`);
+    writeFileSync(place, readFileSync(join(root, 'tools', `${maker}.ts`)));
+    await build({ entryPoints: [place], bundle: true, format: 'esm', platform: 'node', target: 'node22', outfile: join(at, `${own}.mjs`), logLevel: 'error' });
+    rmSync(place);
+    // The name of the file is written into it, and the saves are kept by what is in it.
+    writeFileSync(join(at, `${own}.mjs`), readFileSync(join(at, `${own}.mjs`), 'utf8').replaceAll(own, maker));
+    renameSync(join(at, `${own}.mjs`), join(at, `${maker}.mjs`));
+  }
   return { page, tool: join(at, 'scenes.mjs'), commit };
 }
 
@@ -96,8 +112,26 @@ const broken = [];
 for (const name of names) {
   const now = shots[`${name} after`];
   const then = shots[`${name} before`] ?? now;
-  for (const [when, { png }] of [['before', then], ['after', now]]) writeFileSync(join(out, `${name}-${when}.png`), png);
-  const found = await compare(b, then.png, now.png);
+  // A stand has a picture of each thing, and each is judged by itself.
+  const found = { share: 0, bright: 255 };
+  const kept = [];
+  for (const [part, png] of Object.entries(now.parts)) {
+    const label = part ? `${name}: ${part}` : name;
+    const old = then.parts[part];
+    if (!old) {
+      console.log(`${label}: was not there before`);
+      continue;
+    }
+    for (const [when, shot] of [['before', old], ['after', png]]) writeFileSync(join(out, `${name}${part && `-${part}`}-${when}.png`), shot);
+    const one = await compare(b, old, png);
+    found.share = Math.max(found.share, one.share);
+    found.bright = Math.min(found.bright, one.bright);
+    if (one.share >= 1e-4) {
+      differ.push({ name: label, then: old, now: png, ...one });
+      console.log(`${label}: ${(one.share * 100).toFixed(2)} % of the picture differs, by ${one.most} of 255 at most${save(name) ? '' : ' (the rules differ too: things stand elsewhere)'}`);
+    } else kept.push((part || name) + (one.share > 0 ? ` (${one.pixels} pixels differ)` : ''));
+  }
+  if (kept.length > 0) same.push(PICTURES[name].stand ? `${name} (${kept.join(', ')})` : kept[0]);
   const fewer = now.counts.triangles < then.counts.triangles * 0.99 ? `${then.counts.triangles} triangles before, ${now.counts.triangles} now` : '';
   const wrong = [
     ...now.trouble,
@@ -108,10 +142,6 @@ for (const name of names) {
   if (wrong.length > 0) broken.push(name);
   for (const text of wrong) console.log(`FAIL ${name}: ${text}`);
   if (fewer && !(save(name) && found.share >= GONE)) console.log(`look at ${name}: ${fewer}; simpler models, or something is gone`);
-  if (found.share >= 1e-4) {
-    differ.push({ name, then: then.png, now: now.png, ...found });
-    console.log(`${name}: ${(found.share * 100).toFixed(2)} % of the picture differs, by ${found.most} of 255 at most${save(name) ? '' : ' (the rules differ too: things stand elsewhere)'}`);
-  } else same.push(name + (found.share > 0 ? ` (${found.pixels} pixels differ)` : ''));
 }
 function save(name) {
   return saveNow[PICTURES[name].save] === saveThen[PICTURES[name].save];
@@ -122,5 +152,10 @@ if (differ.length > 0) {
   console.log(`the sheet: ${join(out, 'sheet.png').replace(`${root}/`, '')}`);
 }
 await b.close();
+// What is kept from older runs. A picture belongs to its scene, and goes with the note that says what was counted.
+const kept = join(root, 'dist', 'look');
+tidy(join(kept, 'commits'), () => 'commit');
+tidy(join(kept, 'pictures'), (name) => /^(\w+)-[0-9a-f]{12}\.json$/.exec(name)?.[1]);
+for (const name of readdirSync(join(kept, 'pictures'))) if (name.endsWith('.png') && !existsSync(join(kept, 'pictures', `${/^\w+-[0-9a-f]{12}/.exec(name)?.[0]}.json`)) && Date.now() - statSync(join(kept, 'pictures', name)).mtimeMs > 3600e3) rmSync(join(kept, 'pictures', name));
 console.log(`${seconds()}`);
 process.exit(bad === 0 ? 0 : 1);

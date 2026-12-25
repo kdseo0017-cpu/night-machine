@@ -1152,8 +1152,11 @@ const checks: Check[] = [
   ...times(2, 'ward', 3, 9000, ward),
   ...times(2, 'waiting', 6, 10000, waiting),
   ...times(2, 'fourth', 15, 11000, fourth),
-  ...times(2, 'wounded', 10, 11000, wounded),
+  ...times(2, 'wounded', 20, 11000, wounded),
 ];
+
+// What stands outside that list would be played again by every one of its processes.
+if (accepted.size > 0 || failures > 0) throw new Error('a check runs before its turn: give it a line in `checks`');
 
 /** What all runs together have to have met. */
 function met(): boolean {

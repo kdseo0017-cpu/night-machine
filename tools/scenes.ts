@@ -162,6 +162,16 @@ function raid(): Run {
   return r;
 }
 
+/** The same crowd in the morning, when it comes by itself, a moment before its first blow: the monsters by the light of day. */
+function morning(): Run {
+  const r = new Run('bigRaid');
+  r.until('the alarm', () => r.b.raid !== null);
+  r.until('contact', () => (r.b.records.at(-1)?.contactTick ?? -1) >= 0, { slowly: true });
+  if (r.s.sky.hour < 6 || r.s.sky.hour > 18) throw new Error(`morning: it is ${r.s.sky.hour.toFixed(1)} h`);
+  if (!r.b.monsters.some((m) => m.def === 'shelled')) throw new Error('morning: nobody with a shell');
+  return r;
+}
+
 /** Somebody calls from an old bunker, and the machine stands near enough to see it, but not to wake what is around it. */
 function calls(): Run {
   const r = settled();
@@ -201,7 +211,7 @@ function four(): Run {
 }
 
 /** Every save by name. */
-const SCENES: Record<string, () => Run> = { calls, four, settled, benches, tier2, driving, dusk, dark, light, raid };
+const SCENES: Record<string, () => Run> = { calls, four, settled, benches, tier2, driving, dusk, dark, light, raid, morning };
 
 const out = process.argv[2] ?? 'dist/scenes';
 const names = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : Object.keys(SCENES);
