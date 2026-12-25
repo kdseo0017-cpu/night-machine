@@ -2,6 +2,7 @@
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { heartOf, homePower, paceHere, trayVolume } from '../sim/battle/devices';
+import { strengthOf } from '../sim/battle/gate';
 import { kindsIn, rackAt, volumeOf } from '../sim/battle/goods';
 import { errandProblem } from '../sim/battle/errands';
 import { demolishGives, needsRepair } from '../sim/battle/jobs';
@@ -102,10 +103,10 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
     const lying = goods ? `<div class="label">${escape(t('thing.floor'))}</div><div>${escape(goods)}</div>${fresh ? `<div class="dim">${escape(t('rack.fresh', { goods: fresh }))}</div>` : ''}` : '';
     return (cropHtml(board, tile) || roomHtml(board, tile)) + lying;
   }
-  const hp = cfg.structures[base.def]?.hp ?? 0;
+  const { left, whole } = strengthOf(board, tile);
   const parts = [title(base.def)];
   if (base.wrecked) parts.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
-  else parts.push(`<p>${escape(t(`about.${base.def}`))}</p>`, meter(t('thing.health'), Math.ceil(hp - (b.damage[key] ?? 0)), hp, '#5dff9a'));
+  else parts.push(`<p>${escape(t(`about.${base.def}`))}</p>`, meter(t('thing.health'), left, whole, '#5dff9a'));
   parts.push(raiseHtml(board, tile));
   return parts.join('');
 }
