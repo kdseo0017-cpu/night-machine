@@ -10,6 +10,9 @@
     "test": "vitest run",
     "build": "node tools/build.mjs",
     "selfplay": "node tools/build.mjs tools && node dist/tools/selfplay.mjs",
+    "arena": "node tools/build.mjs tools && node dist/tools/arena.mjs",
+    "compare": "node tools/build.mjs tools && node dist/tools/compare.mjs",
+    "rules": "node tools/rules.mjs",
     "determinism": "node tools/build.mjs tools && node dist/tools/determinism.mjs",
     "mapbench": "node tools/build.mjs tools && node dist/tools/mapbench.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run determinism"

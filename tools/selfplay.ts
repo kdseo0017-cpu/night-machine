@@ -46,6 +46,8 @@ import type { World } from '../src/core/types';
 import type { BattleState, RaidRecord } from '../src/sim/battle/types';
 import { BOTS, battleBot, type BotName } from './bots/battlebots';
 import { ROOM } from './bots/grow';
+import { Watchman, warnings } from './bench/watchman';
+import { LEAVES } from './bots/leaves';
 
 const option = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
 /** Options that are not numbers of the battle config by their path. */
@@ -161,6 +163,8 @@ interface Growth {
 }
 
 interface Game {
+  /** Why this was no game (bench/watchman.ts); empty = it was one. */
+  invalid: string[];
   defence: Defence;
   bot: BotName;
   growth: Growth;
@@ -232,6 +236,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
   const act = battleBot(bot, config);
+  const watchman = new Watchman(config, LEAVES(bot));
   const from = performance.now();
   const b = world.state.battle;
   if (!b) throw new Error('no battle');
@@ -379,7 +384,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     const commands = act(world);
     // What the plans on walls had cost, before one of them is finished and off the list.
     const planned = b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish').map((j) => ({ kind: j.kind, tile: j.tile, steel: j.cost.steel ?? 0 }));
-    const { events } = sim.step(world, commands);
+    const { events, rejected } = sim.step(world, commands);
+    watchman.see(world, commands, rejected);
     for (const e of events) {
       if (e.type === 'raid.alarm') defence.alarms.push(outerNow());
       else if (e.type === 'shock') {
@@ -468,6 +474,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     growth.roomSteel += config.battle.structures[def]?.cost.steel ?? 0;
   }
   return {
+    invalid: watchman.verdict(),
     defence,
     bot,
     growth,
@@ -780,6 +787,8 @@ async function main(): Promise<void> {
 
 function tell(bots: readonly BotName[], done: Game[], config: GameConfig): void {
   if (done.some((g) => g.faults.length > 0)) process.exitCode = 1;
+  // Before everything else: whose numbers are none.
+  for (const bot of bots) for (const line of warnings(bot, done.filter((g) => g.bot === bot).map((g) => g.invalid ?? []))) console.log(line);
   for (const bot of bots) report(bot, done.filter((g) => g.bot === bot).sort((a, b) => a.seed - b.seed), config);
 }
 
