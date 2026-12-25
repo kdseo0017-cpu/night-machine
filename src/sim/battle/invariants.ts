@@ -13,7 +13,9 @@ import { shellNow } from './heat';
 import { checkCrops, checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
+import { offered } from './research';
 import { crush, groundKey, standingAt, tileOfGround } from './terrain';
+import { moduleCap, outputOf } from './tier';
 import { isBound } from './travel';
 import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
 
@@ -88,7 +90,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
 
   // Power and lever. The turrets together never get more than the generator gives, unless standing by alone
   // takes more; then none of them fires.
-  const given = cfg.power.output;
+  const given = outputOf({ b, cfg });
   const standby = Object.values(map.mount).reduce((sum, m) => sum + (m.wrecked ? 0 : (cfg.weapons[m.def]?.draw ?? 0) * cfg.power.standbyShare), 0);
   let firing = 0;
   for (const key of Object.keys(b.aiming)) {
@@ -411,7 +413,7 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if (!Number.isInteger(rest) || rest < 0 || rest >= Math.max(...Object.values(cfg.items).map((x) => x.fuel))) out.push(`${rest} parts of a piece still to burn`);
 
   // Modules: no more than the generator carries, side by side and never one on the other.
-  if (1 + b.joined.length > cfg.day.module.most) out.push(`${1 + b.joined.length} modules`);
+  if (1 + b.joined.length > moduleCap({ b, cfg })) out.push(`${1 + b.joined.length} modules`);
   for (const [i, m] of b.joined.entries()) {
     const apart = [b.deck, ...b.joined.slice(0, i)].map((p) => [Math.abs(p.x - m.x), Math.abs(p.y - m.y)] as const);
     if (apart.some(([x, y]) => x < b.deck.size && y < b.deck.size)) out.push(`module ${i} lies on another`);
@@ -454,7 +456,7 @@ export function checkPower(events: readonly GameEvent[], world: World, config: G
     for (const off of e.turrets.filter((x) => x.power === 'off')) {
       if (!e.turrets.some((x) => x.power === 'fresh' && more(off, x))) continue;
       const before = e.turrets.filter((x) => x.power === 'held' || (x.power !== 'off' && more(x, off)));
-      if (standby + need(before) + need([off]) <= config.battle.power.output + 1e-6) out.push(`turret ${off.tile} was passed over`);
+      if (standby + need(before) + need([off]) <= outputOf({ b, cfg: config.battle }) + 1e-6) out.push(`turret ${off.tile} was passed over`);
     }
   }
   return out;
@@ -472,9 +474,10 @@ function checkResearch(world: World, config: GameConfig): string[] {
     if (need(def) !== '' && !done.includes(need(def))) out.push(`${def} stands or is planned without ${need(def)}`);
   }
   if (new Set(line).size !== line.length || new Set(done).size !== done.length) out.push(`a project twice in ${line.join()} or ${done.join()}`);
+  const known = offered({ cfg });
   for (const id of line) {
     const def = cfg.research[id];
-    if (!def?.offered || done.includes(id) || !def.after.every((x) => done.includes(x))) out.push(`${id} is in line and cannot be`);
+    if (!def || !known.includes(id) || done.includes(id) || !def.after.every((x) => done.includes(x))) out.push(`${id} is in line and cannot be`);
   }
   for (const id of Object.keys(progress)) {
     const most = (cfg.research[id]?.hours ?? 0) * cfg.time.hourSeconds * config.tickRate * 1000;

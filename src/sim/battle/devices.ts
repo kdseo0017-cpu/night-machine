@@ -17,6 +17,7 @@ import { otterFloor } from './placement';
 import { isOpen, projectNow, study } from './research';
 import { onField } from './rig';
 import { practise } from './skills';
+import { outputOf } from './tier';
 import type { DeckObject, Otter } from './types';
 import { canGoOut, onTheRoad, placeTiles, sidesOf } from './ways';
 
@@ -217,7 +218,7 @@ export function homePower(g: Board, asking?: DeckObject): HomePower {
   const out: HomePower = { engine: 0, cooling: 0, cooled: new Set(), growing: 0, lit: new Set(), demand: 0, share: 0, powered: new Set() };
   if (b.leverDown) return out;
   out.engine = b.travel.phase === 'moving' ? cfg.travel.engineDraw : 0;
-  let left = Math.max(0, cfg.power.output - out.engine);
+  let left = Math.max(0, outputOf(g) - out.engine);
   const racks = b.objects.filter((o) => objectDef(cfg, o).coolDraw > 0);
   if (racks.length > 0) {
     const far = fromHeart(g);
@@ -264,10 +265,10 @@ export function homeLine(g: Board): { share: number; draw: number; warm: boolean
   const waits = (o: DeckObject): boolean => ['noPower', 'noOtter'].includes(deviceStatus(g, o)) && !homePower(g, o).powered.has(o.id);
   const off = b.leverDown ? [] : b.objects.filter((o) => !powered.has(o.id) && (objectDef(cfg, o).device?.draw ?? 0) > 0 && waits(o));
   const draw = off.reduce((sum, o) => sum + (objectDef(cfg, o).device?.draw ?? 0), demand);
-  const left = Math.max(0, cfg.power.output - engine - cooling - growing);
+  const left = Math.max(0, outputOf(g) - engine - cooling - growing);
   const warm = b.objects.some((o) => objectDef(cfg, o).coolDraw > 0 && !cooled.has(o.id) && Object.values(b.stock[String(o.tile)] ?? {}).some((n) => n > 0));
   const racks = b.objects.reduce((sum, o) => sum + objectDef(cfg, o).coolDraw, 0);
-  return { share: draw === 0 || b.leverDown ? 1 : Math.min(1, left / draw), draw, warm, driving: Math.max(0, cfg.power.output - cfg.travel.engineDraw - racks - cropDraw(g)) };
+  return { share: draw === 0 || b.leverDown ? 1 : Math.min(1, left / draw), draw, warm, driving: Math.max(0, outputOf(g) - cfg.travel.engineDraw - racks - cropDraw(g)) };
 }
 
 /**

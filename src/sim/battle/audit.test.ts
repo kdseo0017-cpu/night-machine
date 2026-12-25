@@ -6,7 +6,7 @@ import { openHoles } from './breach';
 import { homeLine, deviceStatus, readFuel } from './devices';
 import { skyAt } from './calendar';
 import { fuelPlan } from './era';
-import { bench, CORNERS, disarm, fell, free, give, objectOf, putBuilding, setAll, setHour, stageRaid, type Bench, MILL } from './testHelpers';
+import { bench, CORNERS, disarm, fell, free, give, objectOf, putBuilding, setAll, setHour, stageRaid, type Bench, MILL, giving } from './testHelpers';
 import type { Monster, Otter } from './types';
 
 const B = battleConfig.battle;
@@ -192,7 +192,7 @@ describe('what the machine says', () => {
     only(t, { research: 'normal' }, t.b.otters.slice(0, 1));
     const mill = objectOf(t, 'mill');
     put(t, t.b.otters[0]!, 1, 6);
-    const dry = bench(1, { ...LIGHT, power: { ...B.power, output: 1 } });
+    const dry = bench(1, { ...LIGHT, growth: giving(1) });
     setAll(dry, { hunger: 90, rest: 90 });
     only(dry, { research: 'normal' });
     for (const o of dry.b.otters) put(dry, o, 1, 6);

@@ -252,8 +252,6 @@ export interface DayConfig {
     buildSeconds: number;
     /** and for each wall this share of what the wall takes by itself. */
     wallShare: number;
-    /** Modules the generator can carry. */
-    most: number;
     /** Outside, monsters this near to an otter on the open part go for it. */
     noticeTiles: number;
   };
@@ -390,6 +388,6 @@ export const dayNumbers: DayConfig = {
   racks: { least: 25, waitSeconds: 1.5, sameSeconds: 6 },
   care: { bedSeconds: 8, floorSeconds: 32 },
   // Price and number [director]; it comes with its outer walls [trial, director 2026-12-23]; wallShare (so that its walls take 8 s each, as in the trial) and noticeTiles [Claude, for testing].
-  module: { cost: { steel: 60 }, wall: 'wall', door: 'door', buildSeconds: 60, wallShare: 0.8, most: 3, noticeTiles: 2 },
+  module: { cost: { steel: 60 }, wall: 'wall', door: 'door', buildSeconds: 60, wallShare: 0.8, noticeTiles: 2 },
   flutter: { againSeconds: 1, seconds: 10, most: 3, starts: 20, turns: 4, switches: 4, upHours: 80 },
 };

@@ -6,9 +6,10 @@ import { readBattle, type Board } from './battle';
 import { cropGoal, newCrop } from './crops';
 import { homeLine, homePower } from './devices';
 import { chooseFood } from './food';
-import { bench, eventsOf, give, have, HOUSE, putObject, setAll, stageRaid, type Bench } from './testHelpers';
+import { giving, bench, eventsOf, give, have, HOUSE, putObject, setAll, stageRaid, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
+const OUTPUT = B.growth.tiers[0]!.output;
 const D = B.day;
 const POTATO = D.crops.potato!;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
@@ -16,9 +17,9 @@ const RACK = B.objects.freezerRack!.coolDraw;
 const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
 
 /** A house with a lot of free floor, whose crew does only this, and potatoes on these tiles. */
-function field(spots: readonly (readonly [number, number])[], output = B.power.output, over: Partial<StartDef> = {}, column = ''): Bench {
+function field(spots: readonly (readonly [number, number])[], output = OUTPUT, over: Partial<StartDef> = {}, column = ''): Bench {
   const start: StartDef = { ...HOUSE, hour: B.time.workFrom, crops: spots.map(([x, y]) => ({ def: 'potato', x, y })), goods: {}, targets: {}, objects: HOUSE.objects.filter((o) => !['freezerRack', 'materialRack', 'stove', 'firingStep'].includes(o.def)), ...over };
-  const config: Partial<BattleConfig> = { era: { ...B.era, on: false }, power: { ...B.power, output }, start };
+  const config: Partial<BattleConfig> = { era: { ...B.era, on: false }, growth: giving(output), start };
   const t = bench(1, config);
   setAll(t, { hunger: 100, rest: 100 });
   for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = c === column ? 'first' : 'never';
@@ -52,7 +53,7 @@ describe('power for the lamps', () => {
     // The two are the same way off: the higher tile number goes without.
     const tie = field([[4, 2], [2, 4]], POTATO.draw);
     expect(lit(tie)).toEqual([tie.at(4, 2)]);
-    expect(homeLine(board(all)).driving).toBe(Math.max(0, all.config.battle.power.output - B.travel.engineDraw - RACK - 3 * POTATO.draw));
+    expect(homeLine(board(all)).driving).toBe(Math.max(0, all.config.battle.growth.tiers[0]!.output - B.travel.engineDraw - RACK - 3 * POTATO.draw));
   });
 
   it('is gone with the lever down and shared with the engine first', () => {
@@ -114,7 +115,7 @@ describe('growing and withering', () => {
   });
 
   it('is sown without power too, and a harvest stops when the crop is no longer ripe', () => {
-    const t = field([[2, 4]], B.power.output, {}, 'growing');
+    const t = field([[2, 4]], OUTPUT, {}, 'growing');
     t.step({ type: 'crop.power', tiles: [t.at(2, 4)], on: false });
     t.until(() => crop(t, 2, 4).sown, HOUR);
     grow(t, 2, 4, POTATO.hours);
@@ -130,7 +131,7 @@ describe('growing and withering', () => {
   });
 
   it('its rack is built like the other, once grow lights are found out, and keeps what grows when ordered again', () => {
-    const t = field([[2, 4]], B.power.output, { research: [] }, 'construction');
+    const t = field([[2, 4]], OUTPUT, { research: [] }, 'construction');
     give(t, { tile: t.at(6, 6) }, 'stone', 20);
     give(t, { tile: t.at(6, 7) }, 'steel', 20);
     const order: GameCommand = { type: 'crop.mark', tiles: [t.at(1, 4)], def: 'potato' };
@@ -168,7 +169,7 @@ describe('raw potatoes', () => {
   });
 
   it('are eaten in need, what is about to spoil before what is fresher', () => {
-    const t = field([], B.power.output);
+    const t = field([], OUTPUT);
     const o = t.b.otters[0]!;
     give(t, { tile: t.at(6, 6) }, 'mushroom', 2);
     give(t, { tile: t.at(7, 6) }, 'potato', 2);

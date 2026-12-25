@@ -6,6 +6,7 @@ import type { Board } from './battle';
 import { objectDef, roomAt } from './derive';
 import { homePower } from './devices';
 import type { BattleMark } from './invariants';
+import { outputOf } from './tier';
 import type { BattleState } from './types';
 
 /** What the next tick is compared with. */
@@ -65,7 +66,7 @@ export function checkHome(before: BattleMark, g: Board): string[] {
   const { b, cfg } = g;
   const out: string[] = [];
   const { engine, cooling, cooled, growing, lit, demand, share } = homePower(g);
-  const most = cfg.power.output;
+  const most = outputOf(g);
   if (engine <= most && engine + cooling + growing + demand * share > most + 1e-9) out.push(`home takes ${engine} + ${cooling} + ${growing} + ${demand * share} of ${most}`);
   if (b.leverDown && cooling + growing + demand > 0) out.push('home has power with the lever down');
   for (const o of b.objects) {

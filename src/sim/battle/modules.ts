@@ -15,13 +15,14 @@ import { hangAgain, hungOn } from './rig';
 import { orderModule } from './jobs';
 import { unmarkUnder } from './outside';
 import { flood, moduleTiles, moduleWalls, otterFloor, rockNear } from './placement';
+import { moduleCap } from './tier';
 
 /** Why no module can be joined with its top-left tile here, or null. */
 export function moduleProblem(g: Board, tile: TileIndex): string | null {
   const { b, d, map } = g;
   const { size } = b.deck;
   if (b.jobs.some((j) => j.layer === 'deck')) return 'occupied';
-  if (1 + b.joined.length >= g.cfg.day.module.most) return 'tier';
+  if (1 + b.joined.length >= moduleCap(g)) return 'tier';
   if (b.travel.phase !== 'anchored') return 'notAnchored';
   if (!inBounds(map, tile) || (tile % d.width) + size > d.width || Math.floor(tile / d.width) + size > d.height) return 'noJoint';
   const tiles = moduleTiles(g, tile);

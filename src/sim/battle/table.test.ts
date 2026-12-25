@@ -8,7 +8,7 @@ import { deviceStatus, homePower, readFuel } from './devices';
 import { foodDays, plainOnly, restartAt, stockOf } from './food';
 import { checkBattle } from './invariants';
 import { jobWaits } from './jobs';
-import { bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, putBuilding, putObject, setAll, setCrop, stageRaid, store, type Bench, BARE, HOUSE, MILL } from './testHelpers';
+import { bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, putBuilding, putObject, setAll, setCrop, stageRaid, store, type Bench, BARE, HOUSE, MILL, giving } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;
@@ -351,7 +351,7 @@ describe('power at home', () => {
   it('feeds the engine, then the cold, then what works; short of a share the last begun stops first', () => {
     const draw = MILL.device!.draw;
     const cool = B.objects.freezerRack!.coolDraw;
-    const t = bench(1, withStart({ hour: 7 }, { power: { ...B.power, output: cool + draw * 0.3 } }));
+    const t = bench(1, withStart({ hour: 7 }, { growth: giving(cool + draw * 0.3) }));
     const rack = putObject(t, 'freezerRack', 6, 2);
     const mill = objectOf(t, 'mill');
     t.until(() => t.b.otters.some((o) => o.device === mill.id && o.cost === 0), t.seconds(20));
@@ -600,7 +600,7 @@ describe('the second module', () => {
   });
 
   it('with a wall of the old part fallen it stays outside until that one stands again', () => {
-    const t = bench(1, withStart({ goods: { steel: 75, stone: 75 }, hour: 7, fuel: 200 }, { ...BARE, day: { ...D, module: { cost: { steel: 60 }, wall: 'wall', door: 'door', wallShare: 0, buildSeconds: 2, most: D.module.most, noticeTiles: 2 } }, structures: { ...B.structures, wall: { ...B.structures.wall!, cost: { stone: 1 } } } }));
+    const t = bench(1, withStart({ goods: { steel: 75, stone: 75 }, hour: 7, fuel: 200 }, { ...BARE, day: { ...D, module: { cost: { steel: 60 }, wall: 'wall', door: 'door', wallShare: 0, buildSeconds: 2, noticeTiles: 2 } }, structures: { ...B.structures, wall: { ...B.structures.wall!, cost: { stone: 1 } } } }));
     t.step({ type: 'module.place', tile: t.at(...NORTH) }, { type: 'debug.wreck', tile: t.at(4, 8) }, { type: 'rebuild.set', on: false });
     t.until(() => t.b.joined.length === 1, 24 * HOUR);
     expect(t.b.joined[0]!.closed).toBe(false);

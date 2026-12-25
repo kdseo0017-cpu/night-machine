@@ -6,6 +6,7 @@
 import type { GameConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { GameState } from '../types';
+import { outputOf } from './tier';
 
 export interface PowerReading {
   /** What the generator gives, and what all working turrets draw without firing. */
@@ -23,8 +24,7 @@ export function turretDraw(config: GameConfig, def: string): { standby: number; 
 }
 
 export function readPower(state: GameState, config: GameConfig): PowerReading {
-  const { power } = config.battle;
-  const { output } = power;
+  const output = state.battle ? outputOf({ b: state.battle, cfg: config.battle }) : 0;
   let standby = 0;
   for (const mount of Object.values(state.map.mount)) if (!mount.wrecked) standby += turretDraw(config, mount.def).standby;
   return { output, standby, spare: Math.max(0, output - standby) };

@@ -17,6 +17,7 @@ import { orderRepairs } from './jobs';
 import { remember, shareMood, wake } from './needs';
 import { interrupt, outfitFor } from './otters';
 import { isOutside } from './outside';
+import { outputOf } from './tier';
 import { mendTicks } from './care';
 import { anchorNow, orderProblem, setGoal, setTravel, steer } from './travel';
 import type { BattleState, RaidState } from './types';
@@ -75,7 +76,7 @@ function startTiles(g: Battle, raid: RaidState, speed: number): TileIndex[] {
 /** What the base signal gains in a day: full output, modules (those of the start count as one), otters on their feet. Stored goods and turrets never count. */
 export function signalGain(config: GameConfig, b: BattleState): number {
   const { signal } = config.battle.raids;
-  return config.battle.power.output / signal.outputPer + signal.perModule * (1 + addedModules(config.battle, b)) + signal.perOtter * b.otters.filter((o) => !o.down).length;
+  return outputOf({ b, cfg: config.battle }) / signal.outputPer + signal.perModule * (1 + addedModules(config.battle, b)) + signal.perOtter * b.otters.filter((o) => !o.down).length;
 }
 
 /** The signal builds up and fades a little every tick of the colony clock. */

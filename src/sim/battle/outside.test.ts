@@ -10,7 +10,7 @@ import { amountOf, rackGroup } from './goods';
 import { homeSpot, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
 import { onField, outward } from './rig';
 import { crush, eachFieldTile, eachStanding, fieldOfSquare, fieldsOnMap, groundKey, standingAt, tileOfGround } from './terrain';
-import { BARE, bench, eventsOf, give, have, objectOf, putObject, setAll, setHour, stageRaid, type Bench, HOUSE } from './testHelpers';
+import { BARE, bench, eventsOf, give, have, objectOf, putObject, setAll, setHour, stageRaid, type Bench, HOUSE, giving } from './testHelpers';
 import type { BattleState, Otter } from './types';
 import { FAR, reachOf } from './ways';
 
@@ -424,7 +424,7 @@ describe('the rig', () => {
   });
 
   it('is slowed down with the other machines when power is short', () => {
-    const t = bench(1, { ...LIGHT, ...BARE, start: morning(), power: { ...B.power, output: 100 } });
+    const t = bench(1, { ...LIGHT, ...BARE, start: morning(), growth: giving(100) });
     expect(Math.abs(pumped(t, 3) - 3 * perHour * (100 / draw))).toBeLessThanOrEqual(1);
   });
 
