@@ -942,8 +942,6 @@ function fourth(seed: number): boolean {
   }
   return fail(`never got through it: ${JSON.stringify(loads)}`);
 }
-for (let i = 0; i < 2; i++) if (!fourth(11000 + i * 7919)) failures++;
-
 /**
  * Plans that wait for each other (docs/design/work-goods-building.md, 8.22): walls and turrets in one breath, things that take
  * each other's place, now and then an order called off or undone. Saved and loaded every second.
@@ -1062,6 +1060,7 @@ const checks: Check[] = [
   ...times(2, 'feast', 12, 8000, feast),
   ...times(2, 'ward', 3, 9000, ward),
   ...times(2, 'waiting', 6, 10000, waiting),
+  ...times(2, 'fourth', 15, 11000, fourth),
 ];
 
 /** What all runs together have to have met. */

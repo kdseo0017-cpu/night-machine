@@ -121,9 +121,11 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   if (!b.raid && b.leverDown && rng.chance(0.05)) out.push({ type: 'lever.set', down: false });
   if (!b.raid && !b.leverDown && !sky.quiet && rng.chance(b.travel.phase === 'moving' ? 0.03 : 0.0006)) out.push({ type: 'debug.raid', count: rng.pick([0, 10, 40]) });
   if (b.raid && !b.leverDown && rng.chance(0.02)) out.push({ type: 'lever.set', down: true });
-  // Somebody calls for help now and then, and mostly it goes there, straight at the bunker.
+  // In two of three games somebody calls for help now and then, and mostly it goes there, straight at the bunker. That is one
+  // more fight, in which the colony's clock stands: the third game is left the time to come to the dark and out of it.
   const { signal } = b.rescue;
-  if (b.otters.length < config.battle.rescue.crewMost && !signal && b.rescue.comes < 0 && !b.raid && b.travel.phase === 'anchored' && !sky.quiet && rng.chance(0.002)) out.push({ type: 'debug.rescue' });
+  const calls = seed % 3 !== 1;
+  if (calls && b.otters.length < config.battle.rescue.crewMost && !signal && b.rescue.comes < 0 && !b.raid && b.travel.phase === 'anchored' && !sky.quiet && rng.chance(0.002)) out.push({ type: 'debug.rescue' });
   if (signal?.phase === 'calls' && b.travel.phase === 'anchored' && !b.travel.leaving && rng.chance(0.02)) out.push({ type: 'travel.go', x: signal.x - b.deck.x, y: signal.y - b.deck.y });
   if (sky.dark && b.travel.phase !== 'moving' && rng.chance(0.03)) out.push({ type: 'travel.set', moving: true });
   if (!sky.dark && b.travel.phase === 'moving' && rng.chance(0.004)) out.push({ type: 'travel.set', moving: false });
