@@ -255,14 +255,14 @@ function weakestAt(g: Battle, tile: TileIndex): number {
   return least;
 }
 
-/** An outside monster takes what its tile offers at the wall that breaks first: a free strike place, else room in a crowd. */
-function claim(g: Battle, m: Monster): boolean {
+/** An outside monster takes what its tile offers: a free strike place, else room in a crowd. One that `came` for a weak spot does so at the wall that breaks first. */
+function claim(g: Battle, m: Monster, came: boolean): boolean {
   const tile = at(g, m);
   const least = weakestAt(g, tile);
   if (least === Infinity) return false;
-  const weakest = (wall: TileIndex): boolean => healthLeft(g, wall) === least;
-  const free = (g.d.placesAt.get(tile) ?? []).find((p) => g.d.breakable[p.wall] === 1 && !placeOf(g, p.id) && weakest(p.wall));
-  if (!free) return joinCrowd(g, m, tile, weakest);
+  const will = (wall: TileIndex): boolean => !came || healthLeft(g, wall) === least;
+  const free = (g.d.placesAt.get(tile) ?? []).find((p) => g.d.breakable[p.wall] === 1 && !placeOf(g, p.id) && will(p.wall));
+  if (!free) return joinCrowd(g, m, tile, will);
   takePlace(g, m, tile, free.wall);
   return true;
 }
@@ -415,8 +415,9 @@ function decideOutside(g: Battle, m: Monster): void {
   if (seesPrey(g, m)) return goIn(g, m);
   const tile = at(g, m);
   // It looks for the weakest place when it gets to the walls, and again when somebody else took the one it had chosen.
+  const came = m.aim === tile;
   if ((m.aim >= 0 && weakestAt(g, m.aim) === Infinity) || (m.aim < 0 && weakestAt(g, tile) < Infinity)) m.aim = weakSpot(g, m);
-  if (m.aim === tile && claim(g, m)) {
+  if (m.aim === tile && claim(g, m, came)) {
     if (m.rollOnArrival && rollForOldHoles(g, m)) goIn(g, m);
     return;
   }
