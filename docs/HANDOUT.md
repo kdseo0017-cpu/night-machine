@@ -20,6 +20,8 @@ Compared with the last one, `25f0e32`. Its saves do not open (save version 25 in
 - **Three ways to order what a machine makes**: so many; until there are so many; without end. An order for so many counts down and rests at 0; what plans wait for is made beside it. An order can be laid aside and taken up again. Machines take orders up as they were given.
 - **A flame turret is sent to a monster by hand**: click the turret, then the right button on a monster; a double click takes all flame turrets. It holds until that monster is dead or out of range; a right click elsewhere lets the turret aim by itself again. Only while the lever is down.
 - One rack alone, or all that touch it, gets its own switches for goods.
+- While the lever is down the base takes only a fifth of the sun, so a raid by day has its red lamps and searchlights, too.
+- Five quick presses on "+" count as five; before, two of them could get lost.
 - Research is a window of its own, as one tree. Three overlays can be switched on over the picture. The result of a raid comes as a letter that stays until it is closed.
 - **The picture takes less time to draw**: high by day about half, in a raid of 200 a quarter less, measured without a graphics card. Nothing is drawn anew in a pause while nothing changes.
 - The third start, a big raid at once, has a mortar, a turret and two flame turrets more, and the research they need. The 40 monsters are the same. With the lever alone it was held 0 times in 200 before and 127 times now.

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Cells } from './gl/cells';
-import { shared } from './gl/lit';
+import { lit, shared, style } from './gl/lit';
 import { Still } from './gl/still';
 import { Uploads } from './gl/uploads';
 import { LightRig } from './lights';
+import { FIGHT_SHADE, shadeAt } from './tiers';
 
 describe('what the light picture leaves out', () => {
   /** A flat sheet of `n` x `n` tiles, two triangles each. */
@@ -126,5 +127,32 @@ describe('a pause', () => {
     expect(same()).toBe(true);
     still.forget();
     expect(same()).toBe(false);
+  });
+});
+
+describe('the base while the lever is down', () => {
+  it('takes less of the sun and the sky, and all of it again when the lever is up', () => {
+    expect(shadeAt(0)).toBe(1);
+    expect(shadeAt(1)).toBeCloseTo(FIGHT_SHADE);
+    expect(FIGHT_SHADE).toBeLessThan(0.5);
+    expect(FIGHT_SHADE).toBeGreaterThan(0);
+  });
+
+  it('is shaded in the light version and in the full one: the sun and the sky, on the hull alone', () => {
+    const was = style.lean;
+    try {
+      for (const lean of [true, false]) {
+        style.lean = lean;
+        const mat = lit(new THREE.MeshStandardMaterial());
+        const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;
+        const sh = { uniforms: {} as Record<string, unknown>, vertexShader, fragmentShader };
+        (mat.onBeforeCompile as unknown as (s: typeof sh) => void)(sh);
+        expect(sh.uniforms.uShade).toBe(shared.uShade);
+        expect(sh.fragmentShader).toContain('mix( 1.0, uShade, nmAboard() )');
+        for (const use of lean ? ['0.5 * nmN.y ) * nmDay', 'nmHid * nmDay'] : ['directLight.color *= nmShade()', 'irradiance *= nmShade()']) expect(sh.fragmentShader.split(use)).toHaveLength(2);
+      }
+    } finally {
+      style.lean = was;
+    }
   });
 });
