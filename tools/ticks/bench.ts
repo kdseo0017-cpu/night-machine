@@ -1,5 +1,5 @@
 /**
- * What a tick costs, in five scenes that are the same every time. One process measures one scene of one version:
+ * What a tick costs, in some scenes that are the same every time. One process measures one scene of one version:
  * tools/ticks.mjs bundles this file with the sources of each version and lays the results side by side.
  *   node <bundle> <scene>     prints one line of JSON
  *
@@ -79,14 +79,37 @@ function begun(): StartDef {
   return { ...start, objects: [...start.objects, ...benches] };
 }
 
-/** Puts plans wherever one can go, many kinds in turn, until so many wait. */
-function plan(run: Run, wanted: number): void {
+/** The same base in the middle of its work: everything makes something, eight otters, and more is planned than there are goods for. */
+function busy(): StartDef {
+  const start = grown(18, 8);
+  const crew = [[2, 2], [7, 5], [-3, 6], [2, -5], [-3, -3], [7, -2], [-6, 3], [4, 4]];
+  return {
+    ...start,
+    objects: [
+      ...start.objects,
+      { def: 'workbench', x: 3, y: 3, turned: false },
+      { def: 'workbench', x: 6, y: 3, turned: false },
+      { def: 'refinery', x: -5, y: 4, turned: false },
+      { def: 'bed', x: -8, y: -6, turned: false },
+      { def: 'bed', x: -7, y: -6, turned: false },
+    ],
+    otters: crew.map(([x, y], i) => ({ name: `otter.name.${i % 3}`, x: x as number, y: y as number })),
+    goods: { ...start.goods, ore: 200, stone: 300, steel: 40 },
+    research: ['mortar', 'refinery'],
+  };
+}
+
+const KINDS = ['wall', 'materialRack', 'bed', 'turret', 'workbench', 'wall', 'materialRack', 'stove', 'turret', 'firingStep'];
+/** These take goods of two sorts, so that many have the one and wait for the other. */
+const MIXED = ['smelter', 'stove', 'workbench', 'turret', 'smelter', 'fuelTank', 'stove', 'turret', 'wall', 'workbench'];
+
+/** Puts plans wherever one can go, many kinds in turn, until so many wait. `top` = the first row of the deck. */
+function plan(run: Run, wanted: number, kinds = KINDS, top = 0): void {
   const b = run.world.state.battle;
   if (!b) throw new Error('no battle');
-  const kinds = ['wall', 'materialRack', 'bed', 'turret', 'workbench', 'wall', 'materialRack', 'stove', 'turret', 'firingStep'];
   let next = 0;
   for (let round = 0; round < 6 && b.jobs.length < wanted; round++) {
-    for (let y = 0; y < 9 && b.jobs.length < wanted; y++) {
+    for (let y = top; y < 9 && b.jobs.length < wanted; y++) {
       for (let x = -9; x < 9 && b.jobs.length < wanted; x++) {
         const had = b.jobs.length;
         run.step({ type: 'build.place', def: kinds[next % kinds.length] as string, tile: run.tile(x, y), turned: false });
@@ -107,6 +130,16 @@ const raid = (count: number): Scene => ({
 const SCENES: Record<string, Scene> = {
   first: { config: starting(begun()), ticks: 1200, prepare: (run) => plan(run, 60) },
   grown: { config: starting(grown(18, 8)), ticks: 3600, prepare: () => undefined },
+  // Two hours of work before the clock starts: by then many plans have a part of their goods.
+  busy: {
+    config: starting(busy()),
+    ticks: 1200,
+    prepare: (run) => {
+      run.step({ type: 'target.set', item: 'steel', amount: 150, noLimit: true });
+      plan(run, 36, MIXED, -9);
+      for (let i = 0; i < 1200; i++) run.step();
+    },
+  },
   dark: { config: starting(grown(20, 8)), ticks: 3600, prepare: (run) => run.step({ type: 'travel.set', moving: true }) },
   raid40: raid(40),
   raid200: raid(200),
