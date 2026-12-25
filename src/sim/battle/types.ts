@@ -49,14 +49,16 @@ export interface Meal {
   fresh: number;
 }
 
-/** Help for an otter that is down: a bed, or food (the food itself is `Otter.meal`). */
+/** Help for another otter: its bleeding is stopped, or, when it is down, a bed or food (the food itself is `Otter.meal`). */
 export interface Care {
-  kind: 'carry' | 'feed';
+  kind: 'stop' | 'carry' | 'feed';
   patient: number;
   /** The patient is in its arms. */
   holding: boolean;
   /** Told by the player: past locked doors and monsters. */
   ordered: boolean;
+  /** stop: ticks of work left, 0 = not begun. */
+  left: number;
 }
 
 export interface Memory {
@@ -229,15 +231,20 @@ export interface Otter extends Stride {
   id: number;
   /** String key. */
   name: string;
+  /** Health, from `wounds.least` to `otter.hp`. */
   hp: number;
+  /** Health it loses a second, 0 = it does not bleed. */
+  bleeding: number;
+  /** Its major injury (`wounds.injuries`), '' = none. */
+  injury: string;
+  /** Ticks left of stopping its own bleeding, 0 = it is not at it. */
+  stopping: number;
   /** Lying helpless. Otters never die (director 2026-12-22). */
   down: boolean;
   outfit: 'work' | 'gear';
   /** Ticks left of the change of clothes in progress, 0 = none. */
   swapping: number;
-  /** Beaten down in a raid that is over: ticks until it has part of its health back. */
-  mending: number;
-  /** Medicine of whoever put it to bed, itself if it walked there. */
+  /** Medicine of whoever stopped its bleeding last, 0 again with the next wound. */
   nursed: number;
   /** Tile the player sent it to, or -1. */
   order: TileIndex;

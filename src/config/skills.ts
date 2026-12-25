@@ -28,8 +28,8 @@ export interface SkillsConfig {
   perHour: number;
   /** Experience for a shot: this times the seconds between two shots of the gun. */
   perShotSecond: number;
-  /** Experience for care, once it is done; `perLevel` = how much faster each level of whoever put a patient into its hospital bed makes it recover. */
-  care: { carry: number; feed: number; perLevel: number };
+  /** Experience for care, once it is done; `own` and `other` = a bleeding stopped; `perLevel` = how much faster each level of whoever stopped a patient's bleeding makes it heal in a hospital bed. */
+  care: { carry: number; feed: number; own: number; other: number; perLevel: number };
   /** Hit chance: at this level the gun hits as its record says, and each level above or below changes it by so much. */
   shooting: { zero: number; perLevel: number };
   /** What the work of a column trains, and what makes it faster; '' = nothing. */
@@ -56,7 +56,7 @@ export const skillNumbers: SkillsConfig = {
   talent: 'none',
   perHour: 100,
   perShotSecond: 16,
-  care: { carry: 150, feed: 100, perLevel: 0.03 }, // per level [design; Claude, for testing: whose level]
+  care: { carry: 150, feed: 100, own: 300, other: 400, perLevel: 0.03 },
   shooting: { zero: 5, perLevel: 0.02 },
   columns: { care: 'medicine', cooking: 'cooking', construction: 'construction', growing: 'farming', mining: 'mining', crafting: 'crafting', hauling: '', research: 'research' },
   // Nobody starts below 2 in construction, or the first day takes far longer [ops 2026-12-25, for testing].

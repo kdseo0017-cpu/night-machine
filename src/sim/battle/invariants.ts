@@ -245,11 +245,16 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
       if (b.otters.some((x) => x !== o && x.dig?.tile === o.dig?.tile)) out.push(`two otters dig at ${o.dig.tile}`);
       if (o.carry && cfg.terrain[standingAt(cfg, world.meta.seed, b, o.dig.tile, width)]?.item !== o.carry.item && b.land.marked[groundKey(b, o.dig.tile, width)]) out.push(`otter ${o.id} digs for something else than it carries`);
     }
-    if (!(o.hp >= 0 && o.hp <= cfg.otter.hp) || (o.hp === 0 && !o.down)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
+    const { wounds } = cfg;
+    if (!(o.hp >= wounds.least && o.hp <= cfg.otter.hp) || (o.hp <= 0 && !o.down)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
     if ([hunger, rest, mood].some((n) => !(n >= 0 && n <= 100)) || [malnutrition, exhaustion].some((n) => !(n >= 0 && n <= 1))) out.push(`otter ${o.id} has a gauge past its end: ${[hunger, rest, mood, malnutrition, exhaustion].join()}`);
     // Down as long as anything that fells it holds, and not a tick longer, unless that very tick ended the run.
     if (!o.down && (malnutrition >= 1 || exhaustion >= 1)) out.push(`otter ${o.id} stands with malnutrition ${malnutrition} and exhaustion ${exhaustion}`);
-    if (!world.over && o.down && o.hp > 0 && malnutrition < cfg.day.malnutrition.upBelow && exhaustion < cfg.day.exhaustion.restedBelow && !b.leverDown) out.push(`otter ${o.id} is down for nothing`);
+    if (!(o.bleeding >= 0 && o.bleeding <= wounds.bleed.most)) out.push(`otter ${o.id} bleeds ${o.bleeding}`);
+    if (!Number.isInteger(o.stopping) || o.stopping < 0 || (o.stopping > 0 && (o.down || o.bleeding === 0))) out.push(`otter ${o.id} stops its own bleeding for ${o.stopping} ticks: bleeds ${o.bleeding}, down ${o.down}`);
+    if (o.injury !== '' && (!wounds.injuries[o.injury] || o.hp >= wounds.injuryOver)) out.push(`otter ${o.id} has the injury ${o.injury} with ${o.hp} health`);
+    // An order without a tick has let nobody get up yet.
+    if (ticked && !world.over && o.down && o.hp >= wounds.upFrom && o.bleeding === 0 && malnutrition < cfg.day.malnutrition.upBelow && exhaustion < cfg.day.exhaustion.restedBelow) out.push(`otter ${o.id} is down for nothing`);
     if (o.down && (o.asleep || o.haul || o.carry || o.job >= 0 || o.device >= 0 || o.dig || o.plot >= 0 || o.meal || o.care || o.order >= 0)) out.push(`otter ${o.id} is down and busy`);
     if (o.job >= 0 && !b.jobs.some((j) => j.id === o.job && j.otter === o.id)) out.push(`otter ${o.id} works on nothing`);
     // What follows a raid begins with taking the gear off, where the otter stands.
@@ -772,6 +777,8 @@ export interface BattleMark {
   aboard: number[];
   /** Where those lie that are down. */
   lying: Record<string, { x: number; y: number }>;
+  /** How well each was, and whether it lay. */
+  health: Record<string, { hp: number; lies: boolean }>;
   /** Those that are being carried. */
   carried: number[];
   /** Tiles that plans are for. */
@@ -885,6 +892,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     onOpen: b.otters.filter((o) => onDeck(b, world.state.map.width, o.y * world.state.map.width + o.x) && !isInside(b, world.state.map.width, o.y * world.state.map.width + o.x)).map((o) => o.id),
     aboard: b.otters.filter((o) => onDeck(b, world.state.map.width, o.y * world.state.map.width + o.x) && (o.cost === 0 || onDeck(b, world.state.map.width, o.toY * world.state.map.width + o.toX))).map((o) => o.id),
     lying: Object.fromEntries(b.otters.filter((o) => o.down).map((o) => [String(o.id), { x: o.x, y: o.y }])),
+    health: Object.fromEntries(b.otters.map((o) => [String(o.id), { hp: o.hp, lies: o.down || o.asleep }])),
     buildings: JSON.stringify([Object.keys(base), Object.keys(mount), b.objects.map((o) => [o.id, o.tile, o.turned])]),
   };
 }
@@ -989,6 +997,12 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   for (const [id, was] of Object.entries(before.plain)) {
     const now = after.plain[id];
     if (now !== undefined && now - was > PLAIN_PACE) out.push(`object ${id} pumps faster over a field that is dry`);
+  }
+  // Health comes back only to one that lies and does not bleed, and only while the clock of the colony runs (docs/design/body-rooms-care.md, 19.2).
+  for (const o of b.otters) {
+    const was = before.health[String(o.id)];
+    if (!was || o.hp <= was.hp) continue;
+    if (o.bleeding > 0 || !(was.lies || o.down || o.asleep) || world.clock.colonyTick === before.colonyTick) out.push(`otter ${o.id} gets better from ${was.hp} to ${o.hp}: bleeds ${o.bleeding}, lay ${was.lies}`);
   }
   // One that is down moves only in the arms of another.
   for (const o of b.otters) {

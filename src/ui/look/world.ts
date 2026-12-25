@@ -637,6 +637,7 @@ export class World {
       rest(state);
       state.seed = i;
       state.geared = p.gear;
+      state.bandaged = o.bleeding === 0 && o.hp < cfg.wounds.injuryOver;
       state.launcher = show.launchers.has(o.id);
       state.walked = v.walked * STRIDE;
       state.fired = v.fired;

@@ -12,6 +12,7 @@ import { hungBefore } from '../sim/battle/rig';
 import { digOrders, toolFor } from './controls';
 import { t } from './i18n';
 import { heartCard } from './heart';
+import { timesBed } from './layers';
 import { raiseHtml } from './raising';
 import { lockText } from './research';
 import { cropHtml, freshText, ordersHtml, rackHtml, roomHtml } from './panels';
@@ -57,7 +58,7 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
     const { device } = def;
     if (def.fuelStore) return heartCard(session, board);
     const per = device?.takes?.per ?? 0;
-    const values = { more: Math.round(100 * (def.patientPace - 1)), n: device ? paceHere(board, device, o.makes, o) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, worth: cfg.items[o.makes]?.fuel ?? 0 };
+    const values = { more: Math.round(100 * (timesBed(cfg, def.healPerHour) - 1)), n: device ? paceHere(board, device, o.makes, o) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, worth: cfg.items[o.makes]?.fuel ?? 0 };
     // Machines and racks have much to set, so what it is for stands under the mouse on its name.
     const parts: string[] = [];
     if (device) {
