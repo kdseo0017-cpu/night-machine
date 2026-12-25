@@ -24,6 +24,12 @@ export interface OuterPlace {
   fan: TileIndex[];
 }
 
+/** Walking costs from one tile, and the tiles among them from which a wall is struck or pushed at, the nearest first. */
+export interface Around {
+  cost: ReadonlyMap<TileIndex, number>;
+  places: readonly TileIndex[];
+}
+
 export interface BattleDerived {
   /** The world's seed: the ground comes from it. */
   seed: number;
@@ -70,6 +76,8 @@ export interface BattleDerived {
   outerPlaces: OuterPlace[];
   placesAt: Map<TileIndex, OuterPlace[]>;
   fansAt: Map<TileIndex, OuterPlace[]>;
+  /** The ways over outside ground around the tiles where monsters looked for a weak spot (monsters.ts), until that ground changes. */
+  around: Map<TileIndex, Around>;
   /** Id of the monster standing on (or having reserved) a tile, or -1. */
   standing: Int32Array;
   stood: TileIndex[];
@@ -246,6 +254,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     outerPlaces: [],
     placesAt: new Map(),
     fansAt: new Map(),
+    around: new Map(),
     standing: new Int32Array(n).fill(-1),
     stood: [],
     byId: new Map(),
@@ -297,6 +306,7 @@ function layPlaces(d: BattleDerived, map: MapState, b: BattleState, config: Game
   d.outerPlaces = [];
   d.placesAt.clear();
   d.fansAt.clear();
+  d.around.clear();
   const { width, outWalk } = d;
   eachDeckTile(d, (t) => {
     if (d.outer[t] !== 1 && (d.inside[t] === 1 || !map.base[String(t)])) return;
@@ -469,6 +479,7 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
   d.outStale = true;
   d.inStale = true;
   d.hull = null;
+  d.around.clear();
   d.viewStamp++;
 }
 
@@ -526,6 +537,20 @@ export function indexMonsters(d: BattleDerived, b: BattleState): void {
 export function occupy(d: BattleDerived, tile: TileIndex, id: number): void {
   d.standing[tile] = id;
   d.stood.push(tile);
+}
+
+/** Outside ground around a tile, no further than walking cost `within`: always asked for with the same one. */
+export function around(d: BattleDerived, tile: TileIndex, within: number): Around {
+  let known = d.around.get(tile);
+  if (!known) {
+    const f = d.scratch;
+    computeField(f, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: [tile], needs: null, within });
+    const cost = new Map(f.touched.filter((t) => f.settled[t] === f.version).map((t) => [t, f.cost[t] as number]));
+    const places = [...cost.keys()].filter((t) => d.placesAt.has(t) || d.fansAt.has(t));
+    known = { cost, places: places.sort((a, b) => (cost.get(a) as number) - (cost.get(b) as number) || a - b) };
+    d.around.set(tile, known);
+  }
+  return known;
 }
 
 /** Walking cost from any outside tile to the edge of the machine. */

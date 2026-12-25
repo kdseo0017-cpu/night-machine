@@ -624,7 +624,8 @@ function complete(g: Battle, j: Job): Pile {
 
 /**
  * The better wall or door takes the place of the one that stands, with its turret, open or locked as it was. A higher step
- * is whole. Where a wall only becomes a door of its step, the damage stays: else that were the quickest repair.
+ * is whole. Where a wall only becomes a door of its step, it stays as badly damaged as it was, by its share of the
+ * health: else that were the quickest repair.
  */
 function raise(g: Battle, j: Job): void {
   const { b, map } = g;
@@ -634,7 +635,12 @@ function raise(g: Battle, j: Job): void {
   if (stepOf(g.cfg, j.def) > stepOf(g.cfg, from)) {
     delete b.damage[String(j.tile)];
     for (const x of repairs) removeJob(g, x);
-  } else for (const x of repairs) x.def = j.def;
+  } else {
+    const key = String(j.tile);
+    const [had, has] = [from, j.def].map((def) => g.cfg.structures[def]?.hp ?? 0) as [number, number];
+    if (b.damage[key] !== undefined) b.damage[key] *= has / had;
+    for (const x of repairs) x.def = j.def;
+  }
   g.ctx.emit({ type: 'wall.raised', tile: j.tile, from, def: j.def });
 }
 
