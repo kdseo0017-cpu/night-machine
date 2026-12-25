@@ -117,6 +117,7 @@ const EN = {
   'about.dig': 'Drag across rocks and veins. (G)',
   'about.undo': 'Takes back the last thing you placed or cancelled, a whole stroke at once. What is finished stays. (Ctrl+Z)',
   'about.poor': 'Not enough goods yet: the plan waits for them.',
+  'about.claimed': 'Other plans take the goods first. It can be planned, and is built when there are more.',
 
   'tool.move': 'Move',
   'tool.drive': 'Drive',
@@ -622,6 +623,7 @@ const EN = {
   'wait.baseWrecked': 'Waits for the wall under it',
   'wait.rock': 'A rock is in the way, drive on a little',
   'wait.noGoods': 'Not enough: {goods}',
+  'wait.claimed': 'Other plans come first: {goods}',
   'wait.noBench': 'Needs a workbench',
   'wait.bench': 'Waits for the workbench',
   'wait.noWay': 'No way to get there',
@@ -852,6 +854,7 @@ const KO: Record<TextKey, string> = {
   'about.dig': '바위와 광맥 위를 끌어서 고릅니다. (G)',
   'about.undo': '마지막에 놓거나 취소한 것을 한꺼번에 되돌립니다. 이미 다 지은 것은 남습니다. (Ctrl+Z)',
   'about.poor': '아직 재료가 모자랍니다. 계획은 놓을 수 있고, 재료가 모이면 짓습니다.',
+  'about.claimed': '다른 계획이 먼저 쓰기로 했습니다. 계획은 놓을 수 있고, 재료가 더 모이면 짓습니다.',
 
   'tool.move': '옮기기',
   'tool.drive': '이동',
@@ -1357,6 +1360,7 @@ const KO: Record<TextKey, string> = {
   'wait.baseWrecked': '아래 벽부터 고쳐야 합니다',
   'wait.rock': '바위에 걸립니다. 조금 더 달려서 정박하세요',
   'wait.noGoods': '재료가 모자랍니다: {goods}',
+  'wait.claimed': '다른 계획이 먼저 씁니다: {goods}',
   'wait.noBench': '작업대가 있어야 합니다',
   'wait.bench': '작업대에서 나오길 기다립니다',
   'wait.noWay': '갈 길이 없습니다',
