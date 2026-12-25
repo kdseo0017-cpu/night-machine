@@ -682,6 +682,9 @@ Shapes and signs:
 
 Speed:
 
-- **LK-R13 Pixels.** The 3D picture has at most 2.1 million pixels in high quality and 1.1 million in low, and is stretched to the window beyond that. Panels and text stay sharp.
+- **LK-R13 Pixels.** The 3D picture has at most 2.1 million pixels in high quality, 1.1 million in low and 0.65 million in light, and is stretched to the window beyond that. Panels and text stay sharp.
+- **LK-R66 The light picture** (director, 2026-12-25: the visuals may be cut, the way it plays may not) is the same picture with less work for every point of it. Gone are: the shadows of searchlights and blasts, the shimmer of hot air, two thirds of the motes. Simpler are: the gloss of metal, the contact shadow, the edges of fire and smoke. The sun's shadow is drawn with every second picture. Everything that tells the player something stays.
+- **LK-R67 Its size follows the computer.** When fewer than 45 pictures a second come for a second and a half, the 3D picture loses a fifth of its points, three times at most, down to half; it grows back after 20 good seconds, and later each time that was too much. Panels, marks and text keep their size. If the script is what takes the time, nothing changes. *[Claude, for testing]*
+- **LK-R68 A page for weak computers** (`node tools/build.mjs light`) starts in the light picture whatever another page has stored, and keeps its own choice of picture.
 - **LK-R20 A lost graphics card.** After the second loss within five minutes the plain drawing takes over and says so. The player's choice in the options stays; one click there, or the next start, brings the full picture back.
-- **LK-R14 Measure speed** plays ten seconds five times: the plain drawing, low, high, high from far away (60 monsters each), and high with 200.
+- **LK-R14 Measure speed** plays ten seconds six times: light, the plain drawing, low, high, high from far away (60 monsters each), and high with 200.

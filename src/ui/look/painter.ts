@@ -26,6 +26,7 @@ import { MAX_HULL, shared, style } from './gl/lit';
 import { dropMaterials, materials } from './gl/materials';
 import { Post } from './gl/post';
 import { makeRelief } from './gl/relief';
+import { Uploads } from './gl/uploads';
 import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
 import { hullOf, leaves, makeHull, rectsOf, type Hull } from './hull';
@@ -77,6 +78,7 @@ export class LookPainter implements Painter {
   private readonly flow = new Flow();
   private readonly card: CardClock;
   private readonly relief: THREE.WebGLRenderTarget;
+  private readonly uploads = new Uploads(shared);
   private readonly budget: PixelBudget | null;
   private readonly rock: THREE.WebGLRenderTarget | null = null;
   private calm = false;
@@ -110,10 +112,12 @@ export class LookPainter implements Painter {
       if (!this.gone) lost();
     });
     const lean = (style.lean = quality === 'light');
+    // Asking after every shader whether it is well makes a slow computer wait; the tests ask with the other pictures.
+    renderer.debug.checkShaderErrors = !lean;
     const { scene } = this;
     this.camera.up.set(0, 0, -1);
     const mats = materials();
-    this.ground = new Ground(scene, mats.ground);
+    this.ground = new Ground(scene, mats.ground, lean);
     this.deck = new Deck(scene);
     this.pods = new Pods(scene);
     this.ruts = new Ruts(scene);
@@ -129,7 +133,6 @@ export class LookPainter implements Painter {
       const { relief, rock } = makeLean(renderer, 512);
       this.relief = relief;
       shared.uRock.value = (this.rock = rock).texture;
-      this.ground.behind();
       this.ruts.behind();
       this.deck.floorOrder = 1;
     } else this.relief = makeRelief(renderer, quality === 'high' ? 1024 : 512);
@@ -280,8 +283,10 @@ export class LookPainter implements Painter {
     this.renderer.info.reset();
     this.card.before();
     this.post.shimmer.set(this.fx.flames.heat, now % 1000);
+    this.uploads.look();
     this.post.render(tier, this.fx.clouds(), this.flow.share(session.speed, session.paused, real, this.calm));
     this.card.after();
+    this.uploads.teach(this.renderer);
     this.frame.calls = this.renderer.info.render.calls;
     this.frame.triangles = this.renderer.info.render.triangles;
     this.prepare();

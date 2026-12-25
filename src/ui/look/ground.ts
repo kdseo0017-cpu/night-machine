@@ -11,6 +11,7 @@
  */
 import * as THREE from 'three';
 import { GROUND_Y } from './dims';
+import { Cells } from './gl/cells';
 import { addFaces, lin, Mesher, paint, shardFaces, type Paint, type Vec3 } from './gl/geo';
 import { fbm, rng, type Rng } from './noise';
 
@@ -202,10 +203,14 @@ export class Ground {
   private readonly life: THREE.InstancedMesh;
   private readonly last = { x: 1e9, y: 1e9, cx: 1e9, cy: 1e9, hx: 0 };
 
-  constructor(private readonly scene: THREE.Scene, material: THREE.Material) {
+  /** The light picture draws only what is in view: all copies are one mesh then. */
+  private readonly cells: Cells[] = [];
+
+  constructor(private readonly scene: THREE.Scene, material: THREE.Material, lean = false) {
     const made = buildTile();
     const make = (mesher: Mesher, name: string, cast: boolean): THREE.InstancedMesh => {
       const o = new THREE.InstancedMesh(mesher.geometry(), material, COLS * ROWS);
+      if (lean) this.cells.push(new Cells(o.geometry, Array.from({ length: COLS * ROWS }, (_, i) => ({ x: (i % COLS) * P, z: Math.floor(i / COLS) * P }))));
       o.name = name;
       o.frustumCulled = false;
       o.receiveShadow = true;
@@ -217,11 +222,8 @@ export class Ground {
     };
     this.flat = make(made.flat, 'ground', false);
     this.life = make(made.life, 'groundLife', true);
-  }
-
-  /** Drawn after what stands on it and before all that is laid over it: what is hidden anyway costs nothing then. */
-  behind(): void {
-    this.flat.renderOrder = this.life.renderOrder = 2.2;
+    // Drawn after what stands on it and before all that is laid over it: what is hidden anyway costs nothing then.
+    if (lean) this.flat.renderOrder = this.life.renderOrder = 2.2;
   }
 
   /** `lift` = how far the hull stands on its jacks: the ground goes down by as much. */
@@ -239,7 +241,13 @@ export class Ground {
     this.flat.count = this.life.count = cols * ROWS;
     const first = (from: number, way: number): number => { const s = wrap(-way); return s + Math.floor((from - s) / P) * P; };
     const ox = first(camera.x - viewX, driven.x), oz = first(camera.y - viewZ, driven.y);
-    for (let j = 0; j < ROWS; j++) for (let i = 0; i < cols; i++) {
+    if (this.cells.length > 0) {
+      this.flat.count = this.life.count = 1;
+      _m.makeTranslation(ox, 0, oz);
+      this.flat.setMatrixAt(0, _m);
+      this.life.setMatrixAt(0, _m);
+      for (const c of this.cells) c.view(camera.x - viewX - ox, camera.x + viewX - ox, camera.y - viewZ - oz, camera.y + viewZ - oz);
+    } else for (let j = 0; j < ROWS; j++) for (let i = 0; i < cols; i++) {
       _m.makeTranslation(ox + i * P, 0, oz + j * P);
       this.flat.setMatrixAt(j * cols + i, _m);
       this.life.setMatrixAt(j * cols + i, _m);
