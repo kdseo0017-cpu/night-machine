@@ -266,6 +266,23 @@ describe('the front of a machine', () => {
       expect([id, turned, flipped, sin === 0 ? w : h]).toEqual([id, turned, flipped, Math.max(...own) - Math.min(...own) + 1]);
     }
   });
+
+  it('an otter at work looks straight at the machine', () => {
+    for (const [turned, flipped] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+      const session = new Session({ seed: 3, start: 'lastDay' });
+      const board = session.board();
+      const { b, d } = board;
+      const o = b.objects.find((x) => x.def === 'smelter')!;
+      Object.assign(o, { turned, flipped });
+      const front = frontOf(cfg.objects.smelter!, o, d.width)!;
+      const worker = b.otters[0]!;
+      Object.assign(worker, { device: o.id, cost: 0, x: front.tile % d.width, y: Math.floor(front.tile / d.width) });
+      const show = new Show(() => {}, () => {});
+      for (let i = 0; i < 60; i++) show.update(session, 1 / 30);
+      const { angle } = show.otterView(worker.id);
+      expect([turned, flipped, Math.round(Math.cos(angle)) + 0, Math.round(Math.sin(angle)) + 0]).toEqual([turned, flipped, -front.dx + 0, -front.dy + 0]);
+    }
+  });
 });
 
 describe('picking in the leaning picture', () => {
