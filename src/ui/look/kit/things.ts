@@ -122,7 +122,7 @@ export const gearRack: KitThing = {
 };
 
 export const bed: KitThing = {
-  height: 0.5,
+  height: 0.42,
   model: bedModel,
   painted: true,
   say(s, w, { stage }) {

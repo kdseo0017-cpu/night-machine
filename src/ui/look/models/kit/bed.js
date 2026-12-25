@@ -1,56 +1,45 @@
-// A barrack bed: a steel pipe bent in a hoop at the head, a lower one at the foot, a thin mattress, and a blanket tucked
-// in all round with folded corners. 1 x 2, head at -z. Broken, it lies on the floor in two halves (bedparts.js).
+// A bed of cut granite, the rock of the first walls: a slab at the head, a lower one at the foot, and between them a low
+// curb of two blocks on each side [director 2026-12-25]. Square corners, open joints, no ornament. In it lie a thin mattress
+// and a blanket tucked in all round with folded corners. 1 x 2, head at -z. Broken, its blocks are knocked apart and the
+// mattress is torn in two (bedparts.js).
 //   state: { x, z, yaw, used: 0 | 1, hurt }
 import { charred, dragged, halfMattress, lie, lower, stuffing, upper } from './bedparts.js';
-import { Mesher, mixPaint, Rig, RigSet, slots, smooth, TAU, tone } from './kit.js';
+import { Mesher, mixPaint, Rig, RigSet, slots, smooth, tone } from './kit.js';
+import { coldGranite, freshGranite, granite, lump } from './wall.js';
 
 // ---- the whole bed
 
-/** Half the width of the frame, from the middle of one pipe to the middle of the other. */
-const HALF = 0.425;
-/** The hoop at the head: from the rail at z0 it leans out to z1; `bend` = the radius of its two bends. */
-const HEAD = { z0: -0.67, z1: -0.925, high: 0.56, bend: 0.27 };
-
-/** The painted steel of every pipe. */
-const steel = (C) => mixPaint(C.frame, C.metal, 0.3);
-
-/**
- * A round pipe along `line` = [[x, y, z], ...], which lies in one plane; n = across that plane. Painted steel, with the
- * light that a round pipe catches along its back: so it is known as a pipe from far above.
- */
-function pipe(m, C, line, n, r, seg = 12) {
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const rows = line.map((p, i) => {
-    const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    const side = cross([0, 1, 2].map((k) => (b[k] - a[k]) / l), n);
-    return Array.from({ length: seg + 1 }, (_, s) => {
-      const w = (s / seg) * TAU, d = [0, 1, 2].map((k) => n[k] * Math.cos(w) + side[k] * Math.sin(w));
-      return m.v(p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r, ...d, mixPaint(steel(C), C.light, 0.42 * Math.max(0, d[1]) ** 5));
-    });
-  });
-  for (let i = 0; i + 1 < rows.length; i++) for (let s = 0; s < seg; s++) m.q(rows[i][s], rows[i][s + 1], rows[i + 1][s + 1], rows[i + 1][s]);
-}
+/** The frame, from the middle: its outside and its inside to the left and right, and to the head and foot. */
+const OUT = 0.478, IN = 0.376, END = 0.968, BED = 0.862;
+/** How high the blocks stand: head, foot, sides. The mattress lies a little above the sides. */
+const HIGH = { head: 0.42, foot: 0.31, side: 0.245 };
+/** The joint between two blocks. */
+const JOINT = 0.014;
 
 /**
- * One end of the bed: a single pipe bent in a hoop. It stands on the floor at `z0`, and from the rail up it leans out to
- * `z1`, `high` above the floor, so that its two bends are seen from the sky.
+ * The rock of a block: each comes from another place in it, so no two are quite alike. It is dressed flat, and so paler than
+ * a wall left rough, as the rock is where a gun stands on it (wall.js, SEAT). The blocks are cut from its cool grey veins:
+ * under the warm lamps of a room the brown ones would look like the floor.
  */
-function hoop(m, C, z0, z1, high, bend, wide = HALF, seg = 12, legs = [-wide, wide]) {
-  const low = 0.2, r = 0.045, long = Math.hypot(z1 - z0, high - low), uy = (high - low) / long, uz = (z1 - z0) / long, half = [[-wide, 0]];
-  for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI / 2; half.push([-wide + bend - bend * Math.cos(a), long - bend + bend * Math.sin(a)]); }
-  const line = [...half, ...half.map(([x, u]) => [-x, u]).reverse()].map(([x, u]) => [x, low + u * uy, z0 + u * uz]);
-  pipe(m, C, line, [0, -uz, uy], r, seg);
-  // The legs, and the knee where the pipe bends from the leg into the lean.
-  for (const x of legs) m.cyl(x, low / 2, z0, r, low, 10, steel(C), { cap: false }).ball(x, low, z0, r, r, r, steel(C), { seg: 10, rings: 5 });
+const rock = (n) => ({ ...tone(mixPaint(granite(3.7 * n + 0.4, 2.9 * n), coldGranite, 0.8), 2.05 + 0.16 * (n % 3)), r: 0.94 });
+/** What stands upright gets less light, as the front of a wall does. */
+const faces = (n) => ({ side: tone(rock(n), 0.5), bevel: 0.012 });
+
+/** Block number `n`, on the floor. */
+function block(m, n, x0, x1, z0, z1, high) {
+  m.box((x0 + x1) / 2, high / 2, (z0 + z1) / 2, x1 - x0, high, z1 - z0, rock(n), faces(n));
 }
 
 function frame(m, C) {
-  hoop(m, C, HEAD.z0, HEAD.z1, HEAD.high, HEAD.bend);
-  m.part('foot', 0, 0.2, 0.8, () => hoop(m, C, 0.79, 0.925, 0.36, 0.17));
-  // The rails between the ends, and the mesh under the mattress: only its shade is seen, as a line round the bedding.
-  for (const x of [-HALF, HALF]) pipe(m, C, [[x, 0.2, HEAD.z0], [x, 0.2, 0.79]], [0, 1, 0], 0.034);
-  m.box(0, 0.12, 0.06, 0.82, 0.05, 1.46, C.dark, { bevel: 0 });
-  m.box(0, 0.12, -0.74, 0.7, 0.05, 0.2, C.dark, { bevel: 0 });
+  // In the joints and round the mattress one looks into the shade.
+  m.box(0, 0.09, 0, 2 * OUT - 0.05, 0.18, 2 * END - 0.05, C.dark, { bevel: 0 });
+  block(m, 1, -OUT, OUT, -END, -BED, HIGH.head);
+  m.part('foot', 0, 0.2, 0.8, () => block(m, 2, -OUT, OUT, BED, END, HIGH.foot));
+  for (const [k, n] of [[-1, 3], [1, 5]]) {
+    const [x0, x1] = k < 0 ? [-OUT, -IN] : [IN, OUT], half = JOINT / 2;
+    block(m, n, x0, x1, -BED + JOINT, -half, HIGH.side);
+    block(m, n + 1, x0, x1, half, BED - JOINT, HIGH.side);
+  }
 }
 
 const SIDE = 0.372; // half the width of the bedding
@@ -104,35 +93,45 @@ function lying(r, s, t) {
   return r;
 }
 
-/** Half the width of the lower half, its hoop bent narrower. */
-const BENT = 0.37;
+/** Half the width of the lower half of the mattress. */
+const HALF = 0.33;
+
+/**
+ * What is left of block `n` of a side: whole at z0, broken off aslant at `left` and `right`. The break is pale, as fresh rock is.
+ */
+function stump(m, n, x0, x1, z0, left, right, high) {
+  m.prism([[x0, z0], [x1, z0], [x1, right], [x0, left]], 0, high, rock(n), faces(n));
+  const out = left > z0 ? 0.003 : -0.003, P = tone(freshGranite, 0.62), [a, b, c, d] = [[x0, 0, left + out], [x1, 0, right + out], [x1, high - 0.02, right + out], [x0, high - 0.02, left + out]];
+  m.fan(out > 0 ? [a, b, c, d] : [b, a, d, c], P);
+}
+/** Broken rock on the floor: x, z, size. */
+const RUBBLE = [[-0.42, 0.06, 0.1], [-0.5, 0.2, 0.06], [-0.36, 0.17, 0.05], [0.42, -0.08, 0.11], [0.5, 0.06, 0.06], [0.36, 0.09, 0.045], [0.47, -0.2, 0.05], [0.4, -0.99, 0.09], [0.28, -0.95, 0.05], [0.5, -0.86, 0.045], [-0.47, 0.9, 0.055], [-0.03, 0.05, 0.05]];
 
 function wreck(m, C, wool) {
-  const linen = tone(C.linen, 0.8), bare = C.light, r = 0.034;
-  // The upper half still stands on its hoop; its rails have snapped, and the mesh hangs in it.
+  const linen = tone(C.linen, 0.8);
+  // The slab at the head still stands, but for a corner; the sides are broken through at the waist.
+  block(m, 1, -OUT, 0.2, -END, -BED, HIGH.head);
+  block(m, 1, 0.19, OUT, -END, -BED, 0.17);
+  stump(m, 3, -OUT, -IN, -BED + JOINT, -0.14, -0.06, HIGH.side);
+  stump(m, 5, IN, OUT, -BED + JOINT, -0.3, -0.22, HIGH.side);
   upper(m, () => {
-    hoop(m, C, HEAD.z0, HEAD.z1, HEAD.high, HEAD.bend, HALF, 8);
-    for (const [x, z, out] of [[-HALF, -0.06, -0.03], [HALF, 0.0, 0.03]]) {
-      pipe(m, C, [[x, 0.2, HEAD.z0], [x, 0.2, z - 0.1], [x + out, 0.23, z]], [1, 0, 0], r, 8);
-      m.ball(x + out, 0.23, z, 0.036, 0.036, 0.036, bare, { seg: 6, rings: 3 });
-    }
-    m.box(0, 0.12, -0.42, 0.82, 0.05, 0.84, C.dark, { bevel: 0 });
+    m.box(0, 0.12, -0.42, 0.74, 0.05, 0.84, C.dark, { bevel: 0 });
     halfMattress(m, 0.73, -0.85, -0.05, lie, linen, 0);
   });
-  // The lower half lies turned, down on its right side: that leg has buckled.
+  // The other end is knocked round. The block on the left is gone: there the blanket hangs down to the floor.
+  m.at(0.02, 0, 0.42, 0.13, () => {
+    block(m, 2, -OUT, OUT, BED - 0.42, END - 0.42, HIGH.foot);
+    stump(m, 6, IN, OUT, BED - JOINT - 0.42, -0.14, -0.24, HIGH.side);
+  });
   lower(m, () => {
-    hoop(m, C, 0.79, 0.925, 0.36, 0.17, BENT, 8, [-BENT]);
-    for (const [x, z, out] of [[-BENT, 0.14, 0], [BENT, 0.02, 0.05]]) {
-      pipe(m, C, [[x, 0.2, 0.79], [x, 0.2, z + 0.12], [x + out, 0.2, z]], [0, 1, 0], r, 8);
-      m.ball(x + out, 0.2, z, 0.036, 0.036, 0.036, bare, { seg: 6, rings: 3 });
-    }
-    m.box(0, 0.14, 0.44, 0.7, 0.03, 0.72, C.dark, { bevel: 0 });
-    halfMattress(m, 0.66, 0.85, 0.14, lie, linen, 1);
+    m.box(0, 0.14, 0.44, 0.64, 0.03, 0.72, C.dark, { bevel: 0 });
+    halfMattress(m, 2 * HALF, 0.85, 0.14, lie, linen, 1);
   });
   charred(m);
   stuffing(m, C.linen);
+  RUBBLE.forEach(([x, z, size], i) => lump(m, x, 0, z, size, 40 + i));
   m.at(0.06, 0.28, -0.5, 0.5, () => m.box(0, 0, 0, 0.52, 0.13, 0.27, C.linen, { bevel: 0.055 }), 0.12);
-  lower(m, () => dragged(m, wool, BENT, 0.234));
+  lower(m, () => dragged(m, wool, HALF, lie));
 }
 
 export function build({ cap = 1 } = {}) {

@@ -28,7 +28,7 @@ const LOOKS: Record<string, Look> = {
   firingStep: { shape: 'step', face: '#e0b04a', light: '#ffdf8d', dark: '#7a5c1f', accent: '#5a4418' },
   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },
   heart: { shape: 'heart', face: '#7d868e', light: '#c3ccd3', dark: '#343b41', accent: '#ff8a1f' },
-  bed: { shape: 'bed', face: '#7fb1c9', light: '#f4efe2', dark: '#8a623c', accent: '#5d93ad' },
+  bed: { shape: 'bed', face: '#7fb1c9', light: '#f4efe2', dark: '#6f6e6c', accent: '#5d93ad' },
   hospital: { shape: 'bed', face: '#8fa39f', light: '#f4f6f6', dark: '#aab4b8', accent: '#1c9a94' },
   rig: { shape: 'derrick', face: '#e08a2c', light: '#ffc07a', dark: '#6e3d0f', accent: '#cfd8de' },
   smelter: { shape: 'furnace', face: '#8d5a4c', light: '#c99482', dark: '#43261f', accent: '#ff9a3a', glow: { color: [255, 130, 50], reach: 2.2, strength: 0.5 }, sheds: true },

@@ -704,7 +704,7 @@ export const battleNumbers: BattleConfig = {
     // Beds, racks and steps are walked over; machines are in the way [Claude, for testing].
     // The gear for its places comes with it. Its price, and that of the bed [ops, for testing].
     gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
-    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 10 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
+    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
     // Pace [director 2026-12-25, for testing], in the proportions planned for wounds; price and time [Claude, for testing].
     hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, patientPace: 1.25, roomTag: 'hospital' },
     // Anyone walks over it. Price and volume [approved, for testing].

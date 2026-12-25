@@ -69,7 +69,7 @@ describe('the start', () => {
   it('is what was decided, pinned here and nowhere else', () => {
     expect([1 + S.modules.length, S.fuel, B.fuel.perHour, B.fuel.perModule, S.firstRaid]).toEqual([2, 300, 10, 5, { from: 42, to: 46, monsters: null }]);
     expect(S.piles.map((p) => [p.item, p.amount])).toEqual([['stone', 400], ['steel', 300], ['preservedMeal', 29]]);
-    expect(['bed', 'gearRack', 'fuelTank'].map((def) => B.objects[def]!.cost)).toEqual([{ steel: 10 }, { steel: 25 }, { steel: 20 }]);
+    expect(['bed', 'gearRack', 'fuelTank'].map((def) => B.objects[def]!.cost)).toEqual([{ stone: 20 }, { steel: 25 }, { steel: 20 }]);
   });
 
   it('is a core with one open side and a bare deck beside it; nothing else but the generator, the rig and what the first raid is met with', () => {
@@ -195,9 +195,10 @@ describe('closing it', () => {
     expect(roomAt(board(t).d, t.at(-4, 4))).toBe(roomAt(board(t).d, t.at(1, 4)));
   });
 
-  it('by the first night walls and beds stand', () => {
+  // With both modules wrapped the stone does not last for three beds: they cost stone since 2026-12-25.
+  it('by the first night the cut is closed and beds stand', () => {
     const t = begin();
-    t.step(...rim(t).map((x) => place('wall', x)), ...[[7, 2], [6, 2], [7, 4]].map(([x, y]) => place('bed', t.at(x!, y!))));
+    t.step(...closeCut(t), ...[[7, 2], [6, 2], [7, 4]].map(([x, y]) => place('bed', t.at(x!, y!))));
     t.until(() => t.b.jobs.length === 0, (B.time.bed - S.hour) * HOUR);
     t.run(6 * HOUR);
     expect(t.b.otters.every((o) => o.bed >= 0 || !o.asleep)).toBe(true);

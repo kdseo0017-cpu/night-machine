@@ -631,7 +631,7 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
     case 'bed': {
       const upright = h >= w;
       shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
-      block(ctx, x + p, y + p, w - 2 * p, h - 2 * p, look.dark, '#b98a5c', '#54381f');
+      block(ctx, x + p, y + p, w - 2 * p, h - 2 * p, look.dark, '#918f8b', '#3d3d3c');
       ctx.fillStyle = look.light;
       if (upright) round(ctx, x + 0.18, y + 0.16, 0.64, 0.42, 0.12);
       else round(ctx, x + 0.16, y + 0.18, 0.42, 0.64, 0.12);

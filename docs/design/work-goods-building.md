@@ -360,7 +360,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 - The core: the heart generator in the centre with 300 shale, one rig on the hull, outer walls on three sides with one door. The side toward the other module, the cut, is open; the walls at its two ends are wrecks.
 - The cargo deck: bare, without walls, with the goods in piles: 400 stone, 300 steel, 29 preserved meals `[for testing]`.
 - *(Since 2026-12-24, addendum 30:)* in the core the combat rack with the basic guns, a firing step in each of its four inside corners, and one basic turret on the outer corner of the wall that is away from the cut, on the side opposite the door `[place: Claude, for testing]`.
-- Nothing else. Beds (10 steel) are built like everything else `[for testing]`. *(Until 2026-12-24 the combat rack, 25 steel, had to be built too.)*
+- Nothing else. Beds (20 stone; 10 steel until 2026-12-25) are built like everything else `[for testing]`. *(Until 2026-12-24 the combat rack, 25 steel, had to be built too.)*
 
 The player closes the cut (9 tiles) and uses the cargo deck as an open one, or wraps both modules (25 tiles and the two wrecks). Two modules burn 10 an hour, each further one 5 more. The first raid comes on the evening of day 2.
 
