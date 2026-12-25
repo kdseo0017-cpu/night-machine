@@ -12,6 +12,7 @@ import { loadBake, type Bake } from '../../../src/ui/look/gl/baked';
 import { Bleach } from '../../../src/ui/look/fx/bleach';
 import { Cloud } from '../../../src/ui/look/gl/clouds';
 import { Melt } from '../../../src/ui/look/fx/melt';
+import { Shaft } from '../../../src/ui/look/fx/shaft';
 import { RAIL, RailShots, type RailForm } from '../../../src/ui/look/fx/rail';
 import { Ribbons } from '../../../src/ui/look/fx/ribbon';
 import type { Strokes } from '../../../src/ui/look/strokes';
@@ -70,6 +71,7 @@ export const weapons: readonly Weapon[] = [
     forms: [
       { id: 'sweep-1', name: '가', tiles: [3, 3], places: () => [], note: '세 칸 크기의 큰 포. 양쪽 쇠 껍데기가 벌어지며 속 코일이 뒤에서 앞으로 검붉은색에서 흰색까지 달아오르고, 잠깐 조용해진 뒤 쏩니다.' },
       { id: 'sweep-2', name: '나', tiles: [3, 3], places: () => [], note: '같은 포가 기지 안쪽에 서서, 높은 철탑 위의 등대 렌즈를 쏩니다. 렌즈가 빛을 벽 너머 땅으로 꺾어 내립니다.' },
+      { id: 'sweep-3', name: '다', tiles: [3, 3], places: () => [], note: '하늘을 보는 포. 쇠 뚜껑 네 장이 벌어지고 코일이 안쪽으로 달아오른 뒤 빛이 곧장 위로 솟습니다. 잠깐 숨을 멈춘 다음, 하늘에서 빛이 떨어져 땅에 박힙니다.' },
     ],
   },
 ];
@@ -113,6 +115,7 @@ export class LightGuest implements Guest {
   private bake: Bake | null = null;
   private cloud: Cloud | undefined;
   private readonly bleach: Bleach;
+  private readonly shaft: Shaft;
   private gone = false;
   private laid = false;
   /** The baked smoke is there, or will never come. */
@@ -132,7 +135,7 @@ export class LightGuest implements Guest {
   constructor(private readonly range: Range) {
     this.ribbons = new Ribbons(range.scene);
     this.melt = new Melt(range.scene);
-    this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildGreat, guns.buildFeed, guns.buildPrism, guns.buildPot, guns.buildDish].map((build) => buildModel(build));
+    this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildGreat, guns.buildFeed, guns.buildPrism, guns.buildPot, guns.buildDish, guns.buildSky].map((build) => buildModel(build));
     this.lines = PLANS.map(({ runs }) => buildModel(() => guns.buildLines(runs)));
     this.live.add(...this.models, ...this.lines);
     range.scene.add(this.live);
@@ -144,6 +147,7 @@ export class LightGuest implements Guest {
       if (bake) this.cloud = new Cloud(range.over, 20, bake);
     });
     this.bleach = new Bleach(range.over);
+    this.shaft = new Shaft(range.over);
   }
 
   /** How long one whole course lasts. */
@@ -182,7 +186,7 @@ export class LightGuest implements Guest {
     if (this.weapon === 0) for (const g of this.guns) this.railgun(g, dt, board, show);
     else {
       const { bank } = this.great.plan;
-      this.great.update(dt, this.now, board, show, [this.models[3] as Rig, this.models[6] as Rig, this.models[7] as Rig], this.models[5] as Rig);
+      this.great.update(dt, this.now, board, show, [this.models[3] as Rig, this.models[6] as Rig, this.models[7] as Rig, this.models[8] as Rig], this.models[5] as Rig);
       // The foot of its lines: dark while it rests, brighter the more it takes, brightest while it burns.
       guns.poseFeed(this.models[4] as Rig, { x: this.origin.x + bank.x, z: this.origin.y + bank.y, yaw: bank.yaw });
       guns.poseFeed(this.lines[Math.max(0, PLANS.indexOf(this.great.plan))] as Rig, { x: this.origin.x, z: this.origin.y, glow: this.great.foot, heat: this.great.wire });
@@ -322,9 +326,13 @@ export class LightGuest implements Guest {
       this.laid = this.great.matter(this.cloud, this.bake, where.calm);
       const lost = on < 0 ? 0 : 0.92 * smooth(on / 0.08) * (1 - smooth(off / 0.25));
       if (this.bleach.show(x, y, lost, 30 * (1 - Math.exp(-1.5 * Math.max(0, on))), on < 0 ? 0 : smooth(on / 0.08) * (1 - smooth((on - 0.7) / 0.8)))) this.laid = true;
+      const up = this.great.rising;
+      if (!up) this.shaft.hide();
+      else if (this.shaft.show(up.x, up.h, up.y, up.k * (where.calm ? 0.55 : 1), up.age)) this.laid = true;
     } else {
       this.cloud?.hide();
       this.bleach.hide();
+      this.shaft.hide();
     }
   }
 
@@ -347,6 +355,7 @@ export class LightGuest implements Guest {
     this.gone = true;
     this.cloud?.dispose();
     this.bleach.dispose();
+    this.shaft.dispose();
     this.bake?.dispose();
     this.ribbons.dispose();
     this.melt.dispose();

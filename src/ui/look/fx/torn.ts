@@ -38,7 +38,7 @@ const FRAG = /* glsl */ `
     vec2 g = vW + uReliefK.xy, at = vW - uAt.xy;
     nmRl = log2(max(1.0, float(textureSize(uRelief, 0).x) * length(dFdx(vW))));
     float low = nmField(g).a, big = fb(at * 0.33 + 3.0), mid = fb(at * 0.9 + 11.0), fine = fb(at * 3.1 + 5.0);
-    float rough = q + (big - 0.5) * 0.9 + (mid - 0.5) * 0.35, grow = smoothstep(0.0, 4.6, uOn);
+    float rough = q * 0.72 + (big - 0.5) * 0.9 + (mid - 0.5) * 0.35, grow = smoothstep(0.0, 4.6, uOn);
     // char: thick in the middle, blown out in tongues
     float tongue = fb(at / max(length(at), 0.3) * 3.4 + 23.0), burnt = smoothstep(1.55 + 0.9 * (tongue - 0.4), 0.75, rough) * smoothstep(0.05, 0.9, uOn);
     vec3 day = uAmbient + uSunCol * 0.6, c = vec3(0.022, 0.02, 0.019) * day * (0.5 + fine) + vec3(0.2, 0.19, 0.18) * day * smoothstep(0.62, 0.8, mid) * 0.4;
@@ -53,7 +53,7 @@ const FRAG = /* glsl */ `
     // pools where joints meet, never a whole one
     melt = max(melt, smoothstep(0.6 - 0.26 * smoothstep(0.7, 0.1, rough), 0.72 - 0.14 * smoothstep(0.7, 0.1, rough), fb(at * 0.75 + 80.0)) * smoothstep(0.95, 0.35, rough) * smoothstep(0.3, 2.0, uOn) * (0.45 + 0.55 * fine));
     // in the middle a crust that breaks: dark plates, and the melt between them
-    float gap = 0.05 + 0.16 * mid; melt *= mix(1.0, smoothstep(gap + 0.1, gap, joint(bent * 1.7 + 3.0 + 0.4 * fine)) + 0.05 * fine, smoothstep(1.0, 0.6, rough) * smoothstep(-0.2, 1.2, uOff));
+    float gap = 0.05 + 0.16 * mid; melt *= mix(1.0, smoothstep(gap + 0.1, gap, joint(bent * 1.7 + 3.0 + 0.4 * fine + 0.35 * vec2(sin(uTime * 0.31 + at.y), cos(uTime * 0.23 + at.x)))) + 0.05 * fine, smoothstep(1.0, 0.6, rough) * smoothstep(-0.2, 1.2, uOff));
     melt *= smoothstep(0.0, 0.35, uOn - 0.5 * q);
     float t = max(0.0, uOff), slow = 0.6 + 1.5 * fb(at * 0.7 + 90.0) + 0.6 * melt, skin = smoothstep(0.42, 0.66, fb(at * 2.6 + vec2(0.05, 0.02) * uTime + 33.0) + 0.05 * t) * smoothstep(0.3, 3.0, t);
     float T = clamp((0.62 + 0.42 * melt - 0.22 * q + 0.2 * (mid - 0.5)) * exp(-0.15 * t / slow), 0.0, 1.0);

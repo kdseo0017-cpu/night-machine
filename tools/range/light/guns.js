@@ -434,6 +434,59 @@ export function poseGreat(o, s) {
   r.glow(11, 0.02 + 0.8 * s.heat ** 5 * s.live + 15 * s.out).glow(12, 0.3 * s.heat ** 1.5 * s.live + 0.7 * s.out).done();
 }
 
+// ---- the sky gun, three by three tiles: a deep shaft of coils in a square iron block, looking straight up. Four thick leaves
+// lie over it like a hatch; charging, they are pushed apart and leave a cross through which the coils are seen heating inward.
+
+export const SKY = { up: 0.62, rings: 3 };
+export function buildSky() {
+  const m = new Mesher(), C = paints();
+  const e = 1.46, c = 0.3;
+  m.prism([[-e + c, -e], [e - c, -e], [e, -e + c], [e, e - c], [e - c, e], [-e + c, e], [-e, e - c], [-e, -e + c]], 0, 0.16, C.skin, { top: C.frame, bevel: 0.04 });
+  for (const s of [-1, 1]) for (const z of [-1.15, 1.15]) m.box(s * 1.15, -0.5, z, 0.24, 1, 0.24, C.metal, { bevel: 0.025 });
+  m.part('well', 0, 0, 0, () => {
+    // the shaft: a thick collar, and steps that go down to the lens
+    m.lathe(0, 0.12, 0, [[1.12, 0], [1.12, 0.3, 1], [1.06, 0.36, 1], [0.98, 0.36, 1], [0.96, 0.02, 1], [0, 0.02]], 40, C.metal, { paintFn: (i) => (i > 2 ? C.hole : i > 1 ? C.edge : C.metal) });
+    for (let i = 0; i < SKY.rings; i++) {
+      const r = 0.93 - i * 0.19, y = 0.36 - i * 0.07;
+      m.lathe(0, y, 0, [[r, -0.05], [r, 0.03, 1], [r - 0.09, 0.03, 1], [r - 0.09, -0.05]], 40, arc(3 + i));
+      m.lathe(0, y - 0.02, 0, [[r - 0.09, -0.05], [r - 0.09, 0.03, 1], [r - 0.19, 0.03, 1], [r - 0.19, -0.05]], 40, C.dark);
+    }
+    m.cyl(0, 0.17, 0, 0.35, 0.04, 32, arc(11), { bevel: 0 });
+    m.lathe(0, 0.18, 0, [[0.38, 0], [0.38, 0.05, 1], [0.33, 0.05, 1], [0.33, 0]], 32, C.pale);
+  });
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU, q = a + TAU / 8;
+    // in the corners the drums that feed the coils, bound with copper
+    m.at(Math.cos(q) * 1.64, 0, Math.sin(q) * 1.64, 0, () => {
+      m.cyl(0, 0.16, 0, 0.21, 0.44, 20, C.can, { bevel: 0.03, top: C.metal });
+      m.cyl(0, 0.34, 0, 0.225, 0.08, 20, C.copper, { bevel: 0.015 });
+      m.cyl(0, 0.6, 0, 0.09, 0.05, 6, C.edge, { bevel: 0.012 });
+    });
+    // the rails the leaves run on
+    for (const s of [-1, 1]) m.at(0, 0, 0, -a, () => m.box(1.2, 0.3, s * 0.42, 0.46, 0.08, 0.1, C.pale, { bevel: 0.015 }));
+    m.part(`leaf${i}`, 0, 0, 0, () => m.at(0, 0, 0, -a, () => {
+      m.prism([[0.03, 0], [0.92, -0.86], [0.99, -0.8], [0.99, 0.8], [0.92, 0.86]], 0.46, 0.61, C.skin, { top: C.roof, bevel: 0.035 });
+      m.prism([[0.42, 0], [0.86, -0.42], [0.86, 0.42]], 0.61, 0.66, C.metal, { top: C.edge, bevel: 0.015 });
+      for (const z of [-0.58, 0.58]) m.cyl(0.87, 0.61, z, 0.045, 0.04, 6, C.edge, { bevel: 0.008 });
+      // its inner edges glow when the coils do
+      for (const s of [-1, 1]) m.at(0.47, 0.5, s * 0.435, s * 0.768, () => m.box(0, 0, 0, 1.16, 0.1, 0.012, arc(12), { bevel: 0 }));
+    }));
+  }
+  return new Rig('lightSky', m, { cap: 1, glows: 12, tints: 2 });
+}
+/** open, heat, out = 0-1; kick = how hard it is pressed down; live = how it flickers, near 1. */
+export function poseSky(o, s) {
+  const r = o.put({ x: s.x, y: s.y, z: s.z });
+  r.move('well', 0, -0.12 * s.kick, 0);
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU, far = 0.47 * s.open + 0.05 * s.kick; r.move(`leaf${i}`, Math.cos(a) * far, -0.05 * s.kick, Math.sin(a) * far); }
+  for (let i = 0; i < SKY.rings; i++) {
+    const k = clamp01(s.heat * 1.6 - (i / SKY.rings) * 0.6);
+    r.glow(3 + i, 0.01 + (0.6 * k ** 1.2 + 0.8 * k ** 7) * s.live + 1.2 * s.out);
+  }
+  heatTint(r, Math.max(s.heat ** 1.5, s.out));
+  r.glow(11, 0.02 + 0.9 * s.heat ** 4 * s.live + 15 * s.out).glow(12, 0.25 * s.heat ** 1.5 * s.live + 1.2 * s.out).done();
+}
+
 // ---- the prism: the lens of a lighthouse in an iron cage on an iron post, one tile on top of a wall. It turns by itself and bends the beam down over the wall.
 
 export const PRISM = { up: 1.27, front: 0.4 };

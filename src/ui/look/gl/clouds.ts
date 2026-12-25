@@ -77,7 +77,7 @@ const FRAG = /* glsl */ `
   ${HEAT}
   varying vec2 vP;
   const float SN = ${Math.sin(A).toFixed(6)};
-  uniform float uLean; uniform float uTall; uniform float uAge; uniform float uWhite; uniform float uSplit;
+  uniform float uLean; uniform float uTall; uniform float uAge; uniform float uWhite; uniform float uSplit; uniform float uDrop;
   vec2 move(vec2 e) { vec2 v = e * 2.0 - 1.0; return v * abs(v) * 30.0; }
   void read(vec4 win, vec2 p, float dt, out vec4 a, out vec4 b, out vec4 x, out vec2 h) {
     vec2 sz = win.z * vec2(1.0, uAspect), uv = (p - win.xy) / sz + 0.5;
@@ -106,6 +106,7 @@ const FRAG = /* glsl */ `
     float fire0 = b0.w * (1.0 - f), fire1 = b1.w * f, fire = fire0 + fire1;
     float heat = (h0.x * fire0 + h1.x * fire1) / max(fire, 1e-5);
     float alpha = B.z, dusty = mix(x0.w * b0.z, x1.w * b1.z, f) / max(alpha, 1e-3);
+    if (uWhite > 0.0) { float down = smoothstep(uDrop + 0.6, uDrop - 1.2, p.y); fire *= down; alpha *= down; A *= down; B.xy *= down; }
     if (alpha < 0.002 && fire < 0.002) discard;
     // where this bit of smoke is
     float tall = X.z * uTall;
@@ -120,7 +121,7 @@ const FRAG = /* glsl */ `
       nmAdd(v / d, vec3(uSelf * 1.5 / (0.35 + 0.24 * d * d)));
       // where it strikes it is brightest
       v = vec3(uOrigin.x, uOrigin.y + 0.7, uOrigin.z) - P; d = max(length(v), 0.6);
-      nmAdd(v / d, vec3(uSelf * 3.2 / (0.4 + 0.3 * d * d)));
+      nmAdd(v / d, vec3(uSelf * 3.2 / (0.7 + 0.3 * d * d)));
     }
     if (uScale.y < 0.0) { vec3 s = nmE; nmE = nmW; nmW = s; }
     // light from below: what the ground under the smoke sends up, read from the finished picture
@@ -139,6 +140,8 @@ const FRAG = /* glsl */ `
       float w = uSplit * (0.6 + 0.8 * fract(sin(floor(p.y * 5.0) * 12.99) * 43758.5));
       float mid = fireAt(p) + 0.4;
       vec3 f3 = fire * clamp(vec3(fireAt(p + vec2(w, 0.0)) + 0.4, mid, fireAt(p - vec2(w, 0.0)) + 0.4) / mid, 0.6, 1.6);
+      // the first moment is a burst, torn into tongues
+      if (uAge < 0.7) { float r = length(p), a = atan(p.y, p.x), n = nz(vec2(a * 2.5 + 20.0, r * 0.9 - uAge * 16.0)) * 0.6 + nz(vec2(a * 6.0 + 50.0, r * 1.7 - uAge * 22.0)) * 0.4; float torn = mix(1.0, smoothstep(0.2, 0.8, n + 0.4 * (1.2 - r)), smoothstep(0.7, 0.35, uAge) * smoothstep(-3.5, -1.0, p.y)); f3 *= torn; c *= 0.22 + 0.78 * torn; }
       vec3 s3 = f3 * f3 / (f3 + uToe) * uMix.z;
       // inside the core: torn strands of white in a greyer body, and knots, all racing down onto the ground
       float up = max(0.0, -p.y), wide = 1.5 + 0.09 * up, core = smoothstep(wide + 0.9, wide - 0.3, abs(p.x)) * smoothstep(1.8, 0.4, p.y);
@@ -192,7 +195,7 @@ export class Cloud {
       tA: own(bake.stacks.a), tB: own(bake.stacks.b), tAux: own(bake.stacks.aux), tHeat: own(bake.stacks.heat),
       uAspect: own(bake.aspect), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),
       uOrigin: own(new THREE.Vector3()), uScale: own(new THREE.Vector2(1, 1)), uSoot: own(new THREE.Vector3(0.06, 0.056, 0.053)), uPale: own(new THREE.Vector3(0.29, 0.25, 0.2)),
-      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uTall: own(bake.tall ?? 16), uAge: own(0), uWhite: own(0), uSplit: own(0), uSelf: own(0),
+      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uTall: own(bake.tall ?? 16), uAge: own(0), uWhite: own(0), uSplit: own(0), uDrop: own(99), uSelf: own(0),
     };
     const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(kind?.mesh.geometry ?? new THREE.PlaneGeometry(1, 1), material);
@@ -221,12 +224,13 @@ export class Cloud {
     return true;
   }
 
-  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. */
-  play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number): void {
+  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. `drop` = tiles down the picture from its place to which it has fallen so far. */
+  play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number, drop = 99): void {
     this.mesh.visible = fade > 0.003;
     if (!this.mesh.visible) return;
     this.U.uToe.value = 9;
     this.U.uSplit.value = split;
+    this.U.uDrop.value = drop;
     this.U.uSelf.value = Math.max(self, 1e-4); // above 0: no searchlight is drawn in it
     this.U.uInner.value = inner;
     this.U.uWhite.value = 1;

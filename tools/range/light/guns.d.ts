@@ -28,6 +28,9 @@ export function poseFeed(o: Rig, s: { x: number; z: number; yaw?: number; glow?:
 export const GREAT: { front: number; up: number; coils: number };
 export function buildGreat(): Rig;
 export function poseGreat(o: Rig, s: { x: number; y: number; z: number; aim: number; open: number; heat: number; kick: number; live: number; out: number }): void;
+export const SKY: { up: number; rings: number };
+export function buildSky(): Rig;
+export function poseSky(o: Rig, s: { x: number; y: number; z: number; open: number; heat: number; kick: number; live: number; out: number }): void;
 export const PRISM: { up: number; front: number };
 export function buildPrism(): Rig;
 export function posePrism(o: Rig, s: { x: number; y: number; z: number; aim: number; out: number }): void;
