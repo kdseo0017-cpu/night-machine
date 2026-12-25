@@ -1181,7 +1181,7 @@ expect(/\d+ → \d+시간/.test(await text('#tip')), 'the module says what it co
 await shot('34-module');
 await wordsWhole('placing the module');
 const { deck: old } = await battle();
-expect(!(await page.locator('#tip .bad').count()), `the place at the right is free (${await text('#tip')})`);
+expect(!(await page.locator('#tip .bad:visible').count()), `the place at the right is free (${await text('#tip')})`);
 await page.mouse.click(beside.x, beside.y);
 await wait(200);
 expect((await battle()).jobs.some((j) => j.layer === 'deck'), 'the module is planned');
@@ -1199,10 +1199,15 @@ await wordsWhole('the joined module');
 await press('#pause');
 for (const item of ['steel', 'component', 'stone', 'stone']) await debug({ type: 'debug.goods', item, amount: 75 });
 await tool('rig');
+const within = await at(5, 7);
+await page.mouse.move(within.x, within.y, { steps: 5 });
+await wait(200);
+expect(await page.locator('#tip .bad:visible').count(), 'and inside it may not stand');
 const hangs = await at(4, -1);
 await page.mouse.move(hangs.x, hangs.y, { steps: 5 });
-await wait(600);
-expect(!(await page.locator('#tip .bad').count()), `a rig may hang on the core (${await text('#tip')})`);
+await wait(200);
+// The words of the last refusal stay in the note while it is hidden.
+expect(!(await page.locator('#tip .bad:visible').count()), `a rig may hang on the core (${await text('#tip')})`);
 await shot('b3-rig-in-hand');
 await wordsWhole('the prices of machines, a rig in hand');
 await page.mouse.click(hangs.x, hangs.y);
