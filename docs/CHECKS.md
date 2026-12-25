@@ -8,8 +8,9 @@
 | panels, windows, words, style | `npm run fit` | 1 min |
 | what a click or key does, a window that opens, saves | `npm run behave -- <parts>`; all parts before the push | 2 min for all |
 | the picture (`src/ui/look`, `stage.ts`) | `npm run look`, and look at the sheet | 15 s for a scene, 1 min for all |
+| anything, before a push that others build on | `npm run look -- all --alone` | 35 s |
 | a file for the director | `npm run fit -- all all`, `npm run look -- all --base=<the last file's commit>`, `npm run behave -- all 1280x720 look`, `npm run behave -- all 1280x720 plain` | half an hour, 20 min of it the walk with `look` |
-| the checks themselves | `node tools/check/faults.mjs` | half a minute |
+| the checks themselves | `node tools/check/faults.mjs` | a minute |
 | `tools/check-all.mjs`, `tools/determinism.ts`, the invariants | `node tools/check/red.mjs` | 9 min, the whole check among them |
 
 The real walk with real drawing stays in the last but one row, once per file: it has found what no other check did, a light picture that was black by night and lamps that burn out.
@@ -44,7 +45,7 @@ Without a picture it cannot see that a thing is drawn wrongly or not at all, how
 
 ## `npm run look -- [scenes|all] [--base=commit] [--twice]`
 
-Eight fixed scenes (`tools/check/still.mjs`): base, walls, raid, raidLight, plain, driving, dark, windows. The clock and the dice stand still, and the picture is taken after the same number of frames, so the same page gives the same picture. The commit is built once and kept in `dist/look`, and so is every picture. `dist/look/sheet.png` has a row for each scene that differs: before, after, and where. Without names it takes the scenes the changed files can touch (table `TOUCHES` in `tools/look.mjs`). It fails by itself when a picture is black, when triangles have vanished or when the page reports an error. Whether a change is good is for the eye.
+Eleven fixed scenes (`tools/check/still.mjs`): base, walls, raid, driving, dark, windows, the light picture of four of them (baseLight, raidLight, drivingLight, darkLight), and the raid in the plain one. The clock and the dice stand still, and the picture is taken after the same number of frames, so the same page gives the same picture. The commit is built once and kept in `dist/look`, and so is every picture. With `--alone` nothing is compared: it only asks whether every scene is drawn at all, in the high and in the light picture. In both runs every shader is asked after, also in the light picture, where the game itself does not ask; the card must not refuse anything that is drawn, nor lose the picture. `dist/look/sheet.png` has a row for each scene that differs: before, after, and where. Without names it takes the scenes the changed files can touch (table `TOUCHES` in `tools/look.mjs`). It fails by itself when a picture is black, when the page reports an error, or when triangles have vanished and the picture with them although the rules are the same; fewer triangles alone, or with other rules, are only told. Whether a change is good is for the eye.
 It cannot see what moves wrongly, what goes wrong later than a second and a half into a scene (lamps that burn out), what stands in none of the scenes, or a difference below 8 of 255 or 0.01 % of the picture. When the rules differ too, things stand elsewhere, and the sheet shows that as well.
 
 ## What became of the older checks
