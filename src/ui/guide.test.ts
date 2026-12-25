@@ -25,7 +25,7 @@ describe('the first steps', () => {
     const done = (): boolean | undefined => guideLines(readBattle(t.sim, t.world)!, false).lines.find((x) => x.text === 'guide.food')?.done;
     t.b.targets.simpleMeal!.amount = 0;
     expect(done()).toBe(false);
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: 1, noLimit: false });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 1 });
     expect(done()).toBe(true);
   });
 

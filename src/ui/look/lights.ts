@@ -374,6 +374,11 @@ export class LightRig {
     return { lights: on.length, shadowLights: on.filter((l) => l.castShadow).length };
   }
 
+  /** The picture that comes now has the sun's shadows as they are now, though they are drawn only for every second one. */
+  shadowsNow(): void {
+    this.sun.shadow.needsUpdate = true;
+  }
+
   /** How many sets of lamps can be on together: sun, spot lamps and the lamp of a blast, each on or off. */
   get sets(): number {
     return this.lean ? 1 : 8;

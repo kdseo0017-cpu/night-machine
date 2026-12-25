@@ -18,6 +18,7 @@ import { Effects, lampPoint } from './fx';
 import { COLD_REACH, WARM_REACH } from './lamps';
 import { gestureOf, itemLook, lookOf, OTTER_SCARVES } from './looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Seen } from './painter';
+import { monsterAt } from './aim';
 import { ottersAt } from './panels';
 import { lightFan, lightRound } from './rays';
 import type { Session } from './session';
@@ -103,7 +104,7 @@ export class Stage implements Painter {
     const { camera } = this.show;
     const x = camera.tileX(px);
     const y = camera.tileY(py);
-    return { x, y, otters: ottersAt(session, x, y) };
+    return { x, y, otters: ottersAt(session, x, y), monster: monsterAt(this.show.monsters, x, y) };
   }
 
   heightAt(): number {
@@ -304,7 +305,7 @@ export class Stage implements Painter {
       const v = show.otterView(o.id);
       const bob = p.walking ? 0.035 * Math.sin(v.walked * 19) : p.working || p.swapping ? 0.03 * Math.sin(now * 17 + i) : 0;
       const idle = p.idle && { ...p.idle, gesture: gestureOf(p.idle.act), beat: now * 0.45 + i * 0.37 };
-      drawOtter(ctx, p.x, p.held ? p.y - 0.38 : p.y, { ...p, asleep: p.lying || idle?.gesture === 'doze', idle, bob, kick: v.kick, hurt: v.hurt, scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string });
+      drawOtter(ctx, p.x, p.held ? p.y - 0.38 : p.y, { ...p, asleep: p.lying || idle?.gesture === 'doze', idle, bob, kick: v.kick, hurt: v.hurt, scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string, coat: o.coat });
     });
     for (const g of show.ghosts) {
       const left = 1 - g.age / GHOST_SECONDS;

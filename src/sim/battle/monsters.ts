@@ -19,10 +19,11 @@ import {
   type Board,
 } from './battle';
 import { openHoles, rollForOldHoles } from './breach';
+import { forgetMonster } from './byHand';
 import { FOUR, crowdTiles, occupy, placeId, rowOf } from './derive';
 import { NO_BREAKING, UNREACHABLE, computeField, copyField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
 import { DRAWN, drawPlace, outerPlace, stepTo } from './gate';
-import { hurtOtter } from './otters';
+import { hurtOtter } from './wounds';
 import type { Monster, StrikePlace } from './types';
 import { wreck } from './wreck';
 
@@ -98,6 +99,11 @@ function stale(g: Battle): void {
   g.d.inStale = true;
 }
 
+/** Whoever strikes this otter lets go of it. */
+export function letGoOf(g: Battle, otter: number): void {
+  for (const m of g.b.monsters) if (m.role === 'otter' && m.target === otter) setWalking(g, m);
+}
+
 /** Forgets place, crowd and target; the monster looks for something to do from the next tick on. `going`: once it has finished the step it is in. */
 function setWalking(g: Battle, m: Monster, going = false): void {
   if (m.role === 'strike' || m.role === 'push' || m.role === 'otter') g.d.standing[at(g, m)] = -1;
@@ -171,6 +177,7 @@ export function removeMonster(g: Battle, m: Monster): void {
   leavePlace(g, m);
   g.d.byId.delete(m.id);
   g.b.monsters.splice(g.b.monsters.indexOf(m), 1);
+  forgetMonster(g, m.id);
 }
 
 /** The wall or door is no longer in the way: everyone at it moves on, outside pushers to a crowd next door if they can. */
@@ -581,7 +588,9 @@ function strikeWall(g: Battle, m: Monster, place: StrikePlace): void {
   const hp = base ? (cfg.structures[base.def]?.hp ?? 0) : 0;
   const taken = b.damage[key] ?? 0;
   const crowd = crowdOf(g, place);
-  const damage = Math.min(hp - taken, def.wallDamage * pushMultiplier(g.config, crowd));
+  // A door of the hull is weaker than its wall; one inside the base is not [ops 2026-12-25].
+  const weak = !m.inside && base && g.config.buildings[base.def]?.door ? cfg.gate.doorHealth : 1;
+  const damage = Math.min(hp - taken, (def.wallDamage * pushMultiplier(g.config, crowd)) / weak);
   b.damage[key] = taken + damage;
   for (const id of [m.id, ...place.pushers]) {
     const other = g.d.byId.get(id);
@@ -607,9 +616,7 @@ function act(g: Battle, m: Monster): void {
     const def = monsterDef(g.cfg, m);
     m.due = g.tick + ticks(g.config, def.strikeSeconds);
     m.did = g.tick;
-    if (hurtOtter(g, o, def.otterDamage)) {
-      for (const other of g.b.monsters) if (other.role === 'otter' && other.target === o.id) setWalking(g, other);
-    }
+    hurtOtter(g, o, def.otterDamage);
     return;
   }
   if (m.role === 'push') return closeUp(g, m);

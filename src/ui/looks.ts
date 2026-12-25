@@ -221,16 +221,22 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 
 /** The build panel: what stands in which drawer. Whatever is missing here comes last. */
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
+  // The tools stand here (hud.ts).
+  { id: 'orders', things: [] },
   { id: 'defence', things: ['wall', 'boundWall', 'concreteWall', 'door', 'boundDoor', 'concreteDoor', 'turret', 'mortar', 'flame', 'firingStep', 'gearRack'] },
+  { id: 'production', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'rig', 'fuelTank', 'materialRack'] },
   { id: 'living', things: ['bed', 'hospital', 'stove', 'mushroom', 'potato', 'freezerRack', 'pebbleBoard'] },
-  { id: 'work', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'rig', 'fuelTank', 'materialRack'] },
-  { id: 'module', things: ['module'] },
+  { id: 'expansion', things: ['module'] },
 ];
 
 /** Colours that tell the otters apart, in the order they appear: in the look each goes with a face of its own (look/kit/things.ts). */
 export const OTTER_SCARVES = ['#f2b52a', '#3fae58', '#f07fae', '#3e8fe0', '#f27a2c', '#e9e4d6', '#9a5fd0', '#e0402f', '#20b5ac', '#8db52e'] as const;
 
 /** Colour of an otter's health bar, by its share of full health (docs/design/raids-screen.md, 1.9.8). */
+/** The bar of an otter that is down, and of one that bleeds. */
+export const DOWN = '#8b6fd0';
+export const BLEEDS = '#ff3b57';
+
 export function healthColor(share: number): string {
   return share < 0.3 ? '#ff5a4c' : share < 0.6 ? '#ffd23e' : '#5dff9a';
 }

@@ -60,11 +60,58 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   `outOfBounds`). A command that is not an object, or whose `type` is not a known command, is rejected as
   `unknown command`. Extra fields are ignored.
 
+## Build 4: wounds and care (2026-12-25)
+
+Built from `docs/design/body-rooms-care.md`, sections 11 to 16, and the rules marked "from build 4" in the sections before
+and after them. The numbers are those of the document, unless a line here says otherwise. Save version 25. The interim rule
+(2.3), full health after every raid and the trial of the hospital bed are gone.
+
+### Claude's readings (built this way, not approved yet)
+
+- **B4-W1 The hospital bed and the sick room heal wounds, and only wounds.** Rest and exhaustion go there as fast as in any other bed (sections 14 and 16 name health alone).
+- **B4-W2 In the arms of its helper** a patient does not heal: section 14 counts only where it lies.
+- **B4-W3 A helper that bleeds itself** sees to its own wound first, on the way if it is walking (12.5, 13.5). Only one that has a patient in its arms lays it down in the bed before that.
+- **B4-W4 The player's order to help does one thing** (4.8): it stops the bleeding if there is any, otherwise it carries. Both take two orders, or the crew does the second by itself.
+- **B4-W5 Broken ribs** count from the next hit on, also when that hit falls in the same tick.
+- **B4-W6 A patient that begins to bleed** while it is carried or fed is let go of: the bleeding comes first (3.1).
+- **B4-W7 Seeing to itself, an otter stands still** when it is free. One at its post, called by the lever or sent by the player goes on walking (12.4).
+- **B4-W8 A hurt otter on its feet** sleeps in an ordinary bed as always. Only on rest cure does it take a hospital bed (8.2, 8.3).
+- **B4-W9 Pain shows on the face:** below 75 health it looks worried (`raids-screen.md`, 2.4.2).
+- **B4-W10 Full paws:** an otter with a load or in the middle of a bite does not go to one that bleeds on its feet; another goes, or that one sees to itself. For one that is down it drops everything (4.5).
+- **B4-W11 Nobody is woken** for one that bleeds on its feet: it can see to itself (4.2 names no sleepers for it).
+- **B4-W12 One that already sees to itself** gets no helper on its own. An order still sends one.
+- **B4-W13 Outside in a raid** nobody goes to a bleeding by itself: the alarm calls everybody in. Outside, an otter that sees to itself walks on but does not dig.
+- **B4-W14 The shockwave launcher** waits, too, while its otter stops its own bleeding (12.4: it does not shoot).
+- **B4-W15 On the screen:** a red drop and a red edge on the portrait of one that bleeds; a page "Health" on its card with bars for health, bleeding and healing; a chip "name is bleeding" that selects it; a white bandage on a wounded otter whose bleeding was stopped, until its health is 80. The bar of one that is down is violet and shows how far it has recovered.
+- **B4-W16 Stop bleeding is the first button** at the lower right while a bleeding otter is selected.
+- **B4-W17 Urgent bleeding before urgent fuel** (3.4), but for one case: when the dark is about to take the machine and nothing is left to burn, fuel goes first.
+- **B4-W18 One that bleeds at its post** goes on shooting, and its card says what the player can do: press "Stop bleeding" or send another.
+
+### Measurements
+
+Whole games of 20 days with the same twelve seeds, `tools/recovery.ts`. "Before" is full health after every raid. The bots never
+press "Stop bleeding"; the last column has it pressed for them at less than 50 health. No number was tuned.
+
+| | sensible, before | sensible, now | standard, before | standard, now | standard, now, with the button |
+|---|---|---|---|---|---|
+| Games still going after 20 days | 10 of 12 | 10 of 12 | 4 of 12 | 2 of 12 | 4 of 12 |
+| Raids beaten | 48 of 50 | 48 of 50 | 33 of 41 | 27 of 37 | 29 of 37 |
+| Otters beaten down a raid | 0.28 | 0.32 | 0.93 | 1.08 | 0.95 |
+| Otter-hours in bed a raid (sleep counted) | 111.9 | 112.3 | 97.1 | 90.4 | 96.6 |
+| of these in hours of work | 0.7 | 1.6 | 0.7 | 1.7 | 1.9 |
+| Otter-hours down a raid | 0.1 | 1.5 | 0.2 | 3.0 | 2.5 |
+| Working hours in which nobody works because somebody lies there | 0.6% | 0.6% | 0.6% | 0.5% | 0.7% |
+| Longest such stretch | 0.8 h | 0.8 h | 1.3 h | 0.8 h | 1.5 h |
+| Mean health at the next alarm | 99 | 100 | 97 | 100 | 100 |
+
+- **No spiral** in 36 games: raids lie days apart, and every otter was whole again before the next one.
+- **Weak:** twelve games a column cannot tell 2 from 4 games survived. Raids closer together, or a crew without beds, were not measured.
+
 ## Build 3, stage 4: skills and food (2026-12-25)
 
 Built from the order for build 3, stage 4, and the director's decisions up to addendum 34. The numbers of the skills, the
 potato and the luxury meal are those of `docs/design/`, unless a line here says otherwise. Save version 21. How skills are
-shown and what the hospital bed does before there are wounds was decided by the director on 2026-12-25 (through ops).
+shown was decided by the director on 2026-12-25 (through ops).
 
 ### Claude's choices (built this way, not approved yet, all [Claude, for testing])
 
@@ -103,14 +150,12 @@ shown and what the hospital bed does before there are wounds was decided by the 
 
 - **B3-F23 Nobody starts below 2 in construction** *(ops 2026-12-25, for testing)*. Before that, two of three started at 1, and building alone made the first day slower.
 
-**Hospital bed and sick room** (a trial until wounds come in build 4)
+**Hospital bed and sick room** (the trial of 2026-12-25 ended when wounds came, see "Build 4: wounds and care")
 
-- *The director's:* a quarter faster in a hospital bed, twice as fast in a sick room, for rest cure, collapse and getting up after a raid; patients like it best; healthy otters do not sleep in it.
-- **B3-F24 Price** 20 steel and 2 components, 20 s, no power.
-- **B3-F25 Medicine** makes it 3% faster a level: that of whoever carried the patient there, or its own when it walked. At level 1 rest cure takes about 9.3 hours in the bed and 5.8 in the sick room, instead of 12.
-- **B3-F26 Tiredness** goes at the same pace as exhaustion for a patient there; otherwise a cure could not end after 6 hours.
+- **B3-F24 Price** 20 steel and 2 components, 20 s, no power. It stays until there is fiberwood.
 - **B3-F27 Cured at night,** it leaves the hospital bed for an ordinary one. Without a free one it stays up.
 - **B3-F28 Whoever lies in another bed already** is not moved when a hospital bed becomes free.
+- B3-F25 and B3-F26 (Medicine and the pace of rest in these beds) are gone with the trial.
 
 ### Measurements
 
@@ -132,6 +177,56 @@ shown and what the hospital bed does before there are wounds was decided by the 
 - **Luxury meals,** 3 games of 16 days without raids: crews that eat them have a mood of 73 to 74 and work at 1.07 of the usual speed; crews on simple meals 55.5 and 1.00. The first luxury meal comes on day 7.4 to 8.2. Nobody went hungry.
 - **Overwork and rest cure,** 3 games of 8 days without raids, everybody overworking to 80% exhaustion and then on rest cure; the paces of the two beds were imitated by the script, without their price. Share of the time at work: 41.5% on the normal day, 43.1% with ordinary beds, 43.9% with the pace of a hospital bed, 44.0% with that of a sick room. Mood is 6 to 7 points lower than on the normal day. Three games are too few to tell the last two apart.
 - **Computing time** of a game is about 6% higher (two games, measured one after the other).
+
+## The new screen, first build (baseline: docs/DECISIONS.md, 2026-12-25, addendum 39)
+
+All of this is Claude's reading of the baseline, for testing; the baseline itself is the director's.
+
+Rules touched, only to give the cards what they need:
+
+- **SC-R1 An order can be put aside** (`target.pause`). It keeps its number and asks for nothing until it goes on. Setting a new number does not wake it. Older saves know no paused order.
+- **SC-R2 One rack can be set alone** (`rack.accept` with `alone`). Without it the command goes to all racks that touch, as before.
+
+The frame:
+
+- **SC-R3 Goods folded** (windows up to 1000 pixels wide, or by hand): materials as sign and number without names, food only as days. Unfolded: names and every dish.
+- **SC-R4 Power, base signal, the store of the generator and "fill up" stand in the card of the generator.** That nobody may refuel still shows in the box with the clock.
+- **SC-R5 The log is opened from the menu;** its key stays J. New keys: B build, N research, Z X V the overlays. Esc opens the menu when there is nothing left to step back from.
+- **SC-R6 Only the next of the first steps is shown;** a click opens the whole list. It makes way while a page of an otter's card is open.
+- **SC-R7 The build panel closes when something is selected,** because the card takes its place.
+
+The cards:
+
+- **SC-R8 The sign over a machine** shows what does not pass by itself: nothing to work on, no room, no power, nobody may, switched off. That nobody stands there just now is left to the small lamp and the card.
+- **SC-R9 An order is for the product and the whole base,** as the rules are now, so two machines of a kind show the same line. An amount of nothing is no order: the product goes back to the list of what can be added. Shift takes the large step.
+
+The overlays:
+
+- **SC-R10 One at a time.** Turrets and firing steps bring up power and sight, walls and doors the rooms, furniture and machines the closed tiles. The key switches it off for the tool in hand; the next tool brings its own again.
+- **SC-R11 Closed tiles** are those on which the thing in hand cannot come to lie, the way it is turned now. With empty hands it is a material rack.
+- **SC-R12 Sight** counts the turrets that see a place, up to three shades. Mortars are left out: they shoot at what others see and would hide the gaps.
+
+News:
+
+- **SC-R13 The result of a raid is a letter;** a click unfolds the list. The other mouse button puts a letter away as the cross does. Letters stay until they are closed (director's baseline, 2026-12-25); with more than five of them one button closes all. That the last save failed is a state and goes by itself.
+
+### The generator's card (director 2026-12-25: lever and "Drive" belong to the generator)
+
+- **SC-R14 In a raid the two large buttons stand first in the card,** at other times below power and fuel. "Drive" puts the card away, because the next click points at a place.
+- **SC-R15 Words that ask for something lead to the generator too:** a click on the alarm of a raid, and on the line about departing. The alarm that the lever is still down after a raid leads there and has lost its own button to raise it: one function, one entrance.
+- **SC-R16 While the lever is up in a raid** the alarm says that the turrets are off and pulses, and the generator has a red, pulsing outline.
+- **SC-R17 The key M departs at once in the dark,** as the button does then. It never calls a departure off.
+- **SC-R18 Power at home and in a fight have one form** [director, 2026-12-25: the same in form and shape, told apart by colour alone]. Blue is home, orange is the fight; the one that does not hold now is darker. One scale for both: the frame is the generator's output, a block is one thing as wide as what it draws now, blocks under 3 pixels join those of their kind. My readings:
+  - What gets nothing stands last and is red as a whole, also a turret that still draws its little for standing by. A block that lies across the end (machines that are slowed) is red from there on.
+  - A row tells the most pressing state: no power, no light, not cooled, slowed, firing, no target, then why it stands still; beside a bad one also how many fire. Pointing at the row tells all of them.
+  - The engine has its row at home, with 0 while the machine stands.
+- **SC-R19 With many kinds the rows scroll** inside the card; the bars and the two large buttons never do. At 838 x 870, 1680 x 900 and 1680 x 1050 all nine kinds the game has at home and three kinds of turrets fit without it: while a card is open the list of goods takes its short form, and comes back when the card goes.
+- **SC-R20 "All to the steps" and "all inside"** stand in the bar at the bottom for the whole raid, also before the lever is down.
+- **SC-R20 An order stands in two lines:** what it is, how many there are, pause and cross; below them the way and the number. The three ways of B3-R44 to R50 stand side by side with the one that is on lit, instead of one button that goes through them: what the others do can be read before one is pressed. Crops have the same line without pause and cross. With "so many" the number aboard is left out, for it says nothing there.
+- **SC-R21 An order that is laid aside** asks for nothing in any of the three ways, keeps its numbers and its place, and holds up none behind it. What a plan waits for is made all the same, and a piece that is begun is finished and counts.
+- **SC-R22 In a raid the power at home is its bar alone** in the generator's card, so that the fight has more of the screen [ops, 2026-12-25]. Beside its name the generator says its tier.
+
+- **SC-R23 With the lever down the base goes dark by day as well** [ops, 2026-12-25: calm and dark, no sign or text in the world]. The room lights always changed, but the sun over the open roofs outshone it. The hull and what is on it now take a fifth of the sun and the sky (`FIGHT_SHADE` in `src/ui/look/tiers.ts`), over the same two seconds as the rooms; the ground outside keeps its thin sun, and fire, searchlights and the generator are as strong as before. It is grey and not blue, and floors, furniture and otters stay readable, so that the inside does not look dead (`docs/ART_DIRECTION.md`, 8.4). Whether it is dark enough is for the director's eye.
 
 ## Build 3, stage 2: a growing base (2026-12-25)
 
@@ -183,7 +278,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 ### Claude's choices (built this way, not approved yet, all [Claude, for testing])
 
 - **B3-R1 One place at each machine.** The design gives the workbench two slots. It has one, like the smelter; a second bench does the same, and no window for slots is needed.
-- **B3-R2 No orders at the workbench.** Only the stock target of the product, as at the smelter and the stove (addendum 10). Turrets and mortars are made here too since addendum 30 (B3-R18 and after).
+- **B3-R2 No orders at the workbench.** Only the stock target of the product, as at the smelter and the stove (addendum 10). Turrets and mortars are made here too since addendum 30 (B3-R18 and after). *(Over since 2026-12-25, addendum 37: see B3-R44 and after.)*
 - **B3-R3 Starting targets.** 6 components (one mortar), 100 refined fuel. The number goes up to 999, for components by 1 and 5, for steel and refined fuel by 10 and 50; the steps stand with the product in the config.
 - **B3-R4 Steel of the plans.** The workbench takes only steel that no plan still lacks, and says "plans need the steel first" when nothing else is left. What lies in its tray goes to the plans too; a piece that is begun waits there, and its work is not lost. The one exception: when a plan waits for components, the steel for just these is the workbench's. *(Changed 2026-12-25, see B2-R100 and B2-R105: a piece that is begun gives nothing back, and whoever is planned first gets its goods first.)*
 - **B3-R5 Which fuel first.** Otters carry shale first and refined fuel when there is no whole load of shale left; one trip brings one kind. In the store shale burns first. So the better fuel is what remains for the end.
@@ -191,7 +286,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R7 Choosing a project.** A click on a row starts it now; the one before it is next in line. The small button lines a project up, or takes it out again. The design said that the next one never starts by itself; the order for this stage says that it does when the player has lined it up.
 - **B3-R8 Hours of the bench.** Research is work of the day like the smelter's: it stops at the end of the shift, and an otter gets up after two hours to choose again.
 - **B3-R9 The research room** (a quarter faster) is not built.
-- **B3-R10 Which machine first.** Between machines that make different goods an otter takes the one whose stock is furthest below its target, then the nearest. What a plan waits for comes before both. "No limit" counts as the target the product had at first. Without this a smelter with ore beside it keeps everybody from the workbench for good.
+- **B3-R10 Which machine first.** Between machines that make different goods an otter takes the one whose stock is furthest below its target, then the nearest. What a plan waits for comes before both. "No limit" counts as the target the product had at first. *(2026-12-25: a machine with an order for so many goes before all that fill up a stock.)* Without this a smelter with ore beside it keeps everybody from the workbench for good.
 - **B3-R15 A piece begun counts as made** for the stock target, also in a machine that is switched off, as at the smelter before. For a plan it does not: another bench makes the piece. When the first is switched on again it finishes its own, so there can be one more than the target.
 - **B3-R16 Plans before targets.** What a plan waits for is made whatever the target is, 0 included; the machine then rests again. This holds for every product. It looks back as far as the recipes go: with the target of steel at 0 the smelter also makes the steel for a planned turret and for a mortar's components. *(Until addendum 30 it looked one step back only.)*
 - **B3-R17 "All who may do this are at other work"** is said of the research bench when at least one otter who may research is on duty and every one of those on duty has something else to do. While one of them eats or strolls, and at night, it says that no otter is at it.
@@ -300,6 +395,18 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R41 The step "food" in the list of first things** is done when there are a stove, a mushroom rack and a target for some dish. Its line now also asks for the target.
 - **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
 - **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
+
+### Three ways to order (addenda 37 and 39; the ways are the director's, the edges [Claude, for testing])
+
+The rule is in `docs/design/otters-day.md`, 12.10. What the director has not said:
+
+- **B3-R44 Which order first at a bench.** After what plans wait for, the orders with an end, as they were given: the first is finished before the second is begun. One that is only changed keeps its place; one that had come to 0 and is given again goes to the back. Then those without end, always the one there is least of, or the first of them would keep the others waiting for good. Before, the order of the list decided: turret, mortar, flame turret, charge, component.
+- **B3-R45 A later order takes nothing that an earlier one lacks.** With a turret ordered first and 39 steel aboard, no components are made of that steel, as with plans. Only what the earlier one is made of itself is made: with a mortar first and components second, the components.
+- **B3-R46 Dishes keep their order:** luxury, fine, simple, whatever was ordered first (`docs/design/otters-day.md`, 12.11). While food is short, simple meals are cooked in place of the better ones and count for their orders.
+- **B3-R47 Charges for the shockwave** are used up like fuel, so they start on "until there are so many", at 0 as before.
+- **B3-R48 Crops** have no "so many": a tile does not know how many harvests it has given. Their window has "auto" (by the number of otters, as before), "until there are so many" and "without end", in the same words.
+- **B3-R49 A way without a number of its own** takes over the number of the way before it, so that a click on the button never makes an order vanish; an order for nothing stays one.
+- **B3-R50 What an otter brings together at a bench stays there.** A bench that makes components and then a mortar had its own components carried out by the otter that had just brought them, over and over, so the mortar was never begun. It happened before the three ways too, as soon as a mortar was wanted for stock.
 
 ### In the design, not in stage 1
 
@@ -790,6 +897,63 @@ Third pass (2026-12-22):
 - Working out every turret's target each tick costs little: 62 monsters against 8 turrets and a mortar take 0.08 ms a tick instead of 0.03, 22 turrets and 10 mortars 0.28 instead of 0.04. A tick is 33 ms long.
 - Extra firing steps do not pay for the bots: the stepper wins less often than the saver. They fill three corners and two sides with steps before they save for the mortar, and never send an otter by hand.
 
+## The first otters (build 4, 2026-12-25)
+
+Built from `docs/DECISIONS.md`, 2026-12-22 (addendum 4), addenda 35 and 39 of 2026-12-25 (on `main`), and sections 11 and 12 of `docs/design/power-research-craft-skills.md`. Drawing: `src/sim/battle/crew.ts`, numbers `src/config/crew.ts`; screen: `src/ui/startScreen.ts`. Pictures of the built screen: `docs/art/start-otters-838.png`, `start-otters-1680.png` and the two with `-locked`.
+
+### Claude's choices (built this way, not approved yet)
+
+- **CO-R1 Names and looks are drawn too** (settled by the director, 2026-12-25, passed on by ops: drawing anew changes name and markings; the scarf stays with the place). How it is built is CO-R9 to CO-R12.
+- **CO-R2 Every otter can be locked, all three as well** (addendum 39; before, only one). With all three locked there is nothing to draw and the button is off.
+- **CO-R3 Words of the jobs.** Builder, technician, researcher, doctor, guard, cook, farmer, miner, raw talent; in Korean 건설공, 기술자, 연구원, 의사, 경비병, 요리사, 농부, 광부, 원석. The talents are "passion" and "genius", 열정 and 천재. The titles of the old game are open and not drawn. *[Claude, for testing]*
+- **CO-R4 One flame is a passion, two are a genius,** behind the bar of the skill. *[Claude, for testing]*
+- **CO-R5 Back** (button, Esc or right click) leads to where one came from: to the title, or to the run as it was. Nothing is saved or lost before "Begin".
+- **CO-R6 "This start again"** after a lost run brings the same ground and the same three otters; "From the beginning" opens the choice.
+- **CO-R7 The two starts for testing** keep the three fixed otters and skip the choice, and so do all older saves and records.
+- **CO-R8 No help for bad luck.** A set may have nobody who can build or craft; drawing anew is the only remedy, as decided.
+- **CO-R9 Thirty names** *[director 2026-12-25, for testing; to be replaced later]*: `OTTER_NAMES` in `src/config/crew.ts`, texts in `src/ui/startTexts.ts`. In Korean all thirty begin with another syllable. Mori, Duna and Pebble are not among them: they belong to the fixed three. No name is drawn that lies on the table at that moment.
+- **CO-R10 The coat** *[director 2026-12-25, for testing; to be replaced later]*: eight furs in four shades (light, brown, dark, grey), and the three of one draw have three different shades; four light patches (snout, cheeks, throat, mask); five marks (one pale ear, pale brows, a stripe on the nose, a pale crown, a white tail tip), of which each otter has one. A pale ear stands in the place of the nick in the ear: a nick cannot be seen from above. Sheet: `docs/art/start-otters-coats.png`.
+- **CO-R11 In combat gear** the helmet hides the crown and most of what is on the head; fur, tail and scarf stay.
+- **CO-R12 The hats, goggles and bows of the ten old looks** stay with the fixed three and are not drawn for others.
+- **CO-R13 The gold mark on a bar** explains itself when the mouse is on the bar: the most this otter can learn there, and what one or two flames make of it.
+- **CO-R14 When the test set is replaced** (the director's word, passed on by ops: later all names are replaced with a set made for English-speaking players first, and portraits and 3D otters are both redone). Read and tried, 2026-12-25; nothing built:
+  - *Names* are data: ids in `src/config/crew.ts`, texts in `src/ui/startTexts.ts`; the fixed three have theirs in `src/ui/i18n.ts`. One test asks for thirty different first syllables in Korean and goes with the old set.
+  - *Furs* are data: the table in `src/config/crew.ts`, colours in `src/ui/coats.ts`. *Patches and marks* are listed as data but drawn by code in three places (`src/ui/coats.ts`, `src/ui/art.ts`, `src/ui/look/models/kit/otter.js`). *Portraits* all come from one function, `otterFace`. No rule reads a coat.
+  - In the way: a look with other properties than fur, patch and mark (say, one picture per otter) changes the shape of `Coat`, which the draw, the check of the command and the save know.
+  - Older saves: names and coats are not part of the config's hash, so a save from before the swap still opens. A name that is gone shows as its key. A fur that is gone breaks the portrait and the plain picture (error); the full picture shows a white otter. A patch or mark that is gone is left out (the portrait's SVG then holds the word "undefined"). "This start again" and the replay of a record are refused their otters and begin with the fixed three, without a word.
+  - Way out *[Claude, proposal]*: give the config a new `version` with the swap. Saves from before are then listed as "From another version" and do not open; no other code is needed. Should they open, retired ids have to stay in the tables or the looks need a fallback.
+- The job and the age are kept in the run, but no window of the game shows them yet, and the cells of the work table have no flames yet; both wait for the new screen.
+
+### Measured: how much luck decides
+
+**The draw** (60,000 sets of three, `crewplay odds`): a genius is in 30% of the sets, two or more in 3.5%, three in 0.1%. For any one skill, in about 4% of the sets nobody has a level at all, in about 20% the best of the three has at most 1, in about 38% somebody has 4 or more; in 47% nobody has a talent for it. Whoever locks and draws until all three have a genius presses the button 13 times in the median (28 times in the unluckiest tenth). Three geniuses in the main skill of their job, one each for mining, crafting and construction ("dream"), take 171 presses in the median.
+
+**Played by the bot "sensible"**, 10 grounds, up to 30 days, the same grounds for every group (60 games, no fault). Median, and in brackets the lowest and highest. Rules as before the merge of the power rules and the flame turret of 2026-12-25.
+
+| Otters | days survived | 4 more turrets, day | refinery researched, day | refinery stands, day | turrets on day 10 |
+| --- | --- | --- | --- | --- | --- |
+| the fixed three | 21.3 (15.2-30) | 2.1 (1.4-2.3) | 2.8 (2.3-3.0) | 5.2 (4.5-7.8) | 10.3 |
+| weak (lowest tenth) | 21.3 (15.7-30) | 1.8 (1.2-8.2) | 3.3 (2.5-8.9) | 5.3 (3.3-9.1) | 9.4 |
+| usual | 21.3 (11.1-25.8) | 2.0 (1.3-4.4) | 3.3 (2.1-4.4) | 5.1 (3.3-7.8) | 9.3 |
+| strong (highest tenth) | 22.6 (11.4-30) | 2.2 (1.3-7.0) | 3.3 (2.2-7.4) | 4.9 (3.1-7.8) | 9.4 |
+| every one a genius | 21.3 (11.1-30) | 2.6 (1.3-8.2) | 3.4 (2.2-9.3) | 5.2 (3.4-9.4) | 9.7 |
+| dream | 21.3 (10.8-30) | 1.3 (1.2-2.0) | 3.7 (2.3-9.2) | 4.0 (3.2-9.4) | 11.8 |
+
+- **Luck in the draw does not show in how long the bot lives.** The grounds differ by far more (15 to 30 days with the same fixed three) than the groups do. Ten games a group cannot show a difference of a few days, only that there is no large one.
+- **Redrawing to geniuses does not break the game for the bot.** The dream team has its turrets sooner and one or two more of them up to day 10, then the others catch up, and it lives no longer. The bot dies in raids it does not know how to hold, whoever its otters are; a good player may get more out of geniuses.
+- **Nobody for an early job** costs time, not the game: with a best crafting level of 0 or 1 (7 sets) the four turrets stood on day 3.0 instead of 1.4 with 4 or more (26 sets), with construction 0 or 1 (8 sets) on day 2.3 instead of 1.4, with research 0 or 1 (10 sets) the refinery was researched on day 4.1 instead of 3.2. They lived as long as the others, and all of them got everything.
+- In 6 of the 50 drawn games the refinery was researched only on day 7 to 9: one weak, one strong, one genius and three dream sets. Why has not been looked into.
+
+**A second batch on ten new grounds**, with the rules of play-notes at 632ebd3 (30 games, no fault), median (lowest-highest):
+
+| Otters | days survived | lost before day 30 | 4 more turrets, day | refinery researched, day | turrets on day 10 |
+| --- | --- | --- | --- | --- | --- |
+| the fixed three | 30 (14.8-30) | 2 of 10 | 1.5 | 3.0 (3.0-3.1) | 10.4 |
+| weak | 30 (21.1-30) | 2 of 10 | 1.8 (up to 6.5) | 3.4 (2.4-4.2) | 9.9 |
+| dream | 27.9 (10.3-30) | 5 of 10 | 1.3 | 3.2 (2.3-10.2) | 12.9 |
+
+- Again no gain from geniuses for the bot. The dream team was even lost more often; ten games are too few to say that it is worse. Over both batches it lived shorter than the fixed three on 9 of 20 grounds and longer on 3. More turrets early may draw larger raids; that has not been checked.
+
 ## The right button gives orders (2026-12-25)
 
 The director decided: the left button chooses, the right one gives orders. An armed otter goes where the right button is pressed, at the press.
@@ -802,6 +966,22 @@ The director decided: the left button chooses, the right one gives orders. An ar
 - **RB-R4 Two buttons.** The right button also counts while the left or the middle one drags the picture. With space held it moves the view, and only a click without a drag is an order.
 - **RB-R5 The ring** closes in on the tile and fades within 0.45 s. There is only ever one: the next order takes it along, so five orders in a second are one ring that jumps and no field of flashes. The word beside the mouse stands 1.5 s.
 - `tools/hand-check.mjs` plays all of it with a real mouse.
+
+## Turrets aimed by hand (2026-12-25)
+
+The director decided: turrets do too much by themselves. The flame turret aims at the nearest as before and never looks for shelled monsters by itself. A left click picks it, a right click on a monster sends it to that one, until the monster is dead or out of range. It works in a pause, and the order outlasts the rest of 3 seconds and a loss of sight. The double click, giving the order back, and what ends it besides are for testing.
+
+### Claude's choices (built this way, not approved yet)
+
+- **HA-R1 Out of sight, in range.** Such a monster can be ordered too: the turret aims by itself until it sees it, just as after a loss of sight. Out of range the order is refused; of several turrets those in range take it and the others say nothing. Whoever has left the range once is forgotten, also when it comes back.
+- **HA-R2 With the lever up** nothing can be ordered: a right click on a monster says "Pull the lever first".
+- **HA-R3 An armed otter beside the turret.** The turret was clicked last, so a monster is the turret's, inside the base too. Floor where the otter can stand is the otter's. Ground where it cannot stand gives the turret's order back, and is refused as before when there is none.
+- **HA-R4 The right click elsewhere.** It gives the order back, wherever it is; without an order it does what it always did (a plan is called off, else one step back). A drag moves the view and gives nothing back.
+- **HA-R5 Clicking.** The order goes out at the press, since monsters run. The mouse means the nearest monster within 0.95 tiles. Another right click on the same monster within 0.35 s belongs to the first one and does not take it back. A double click counts within the same time; a single click on one of the picked turrets then picks that one alone.
+- **HA-R6 What is drawn.** The build preview shows only the range, no cone. The picked turret shows its range too, and the cone toward the monster under the mouse, else toward the one it is sent to. The ring round that one is thin; round the one under the mouse it is fainter. With all of them picked their fields are one. Beside the mouse stands "Burn this one" or "Let it aim by itself", and the card has one line about it.
+- **HA-R7 Power.** A turret that is sent somewhere is as urgent as its target: one that is far from the walls may lose its power to others.
+- **For bots:** `{ type: 'turret.aim', tiles, monster }`, at most when something changes, not every tick. `sameKind(board, tile)` gives the turrets, `aimProblem(board, tile, id)` is null when one can take the order, `sentTo(board, tile)` is whom it has now (all in `src/sim/battle/byHand.ts`). An order that changes nothing is refused as `unchanged`.
+- `tools/aim-check.mjs` plays it with a real mouse and takes the pictures.
 
 ## The view rests while the machine drives (2026-12-25)
 
@@ -847,6 +1027,7 @@ The director built turrets that could not fire and did not notice, and asked for
 - **PW-R4 A turret being moved** is shown like a new one, at its new place only. Plans count as if they stood; wrecks do not count.
 - **PW-R5 The low click** comes when the turret in hand leaves one more without power, itself or another. It sounds once, and again only after a place where all fit or after another turret was placed.
 - **PW-R6 At the lever** (a part of its own, `#load`, that can be moved elsewhere) the bar stands under the words, only in a raid with the lever down. While the machine still anchors it shows the standby alone.
+- **PW-R7 How many can fire at once** [director, 2026-12-25: shown in the generator's card, and before and after while a turret is in hand] is counted as if every working turret had a target, the lever down (`atOnce` in `src/sim/battle/power.ts`). Who comes first depends in a raid on the targets; here those that need the most power come first, the careful reading: with several kinds a raid may let more fire. In hand, plans count as if they stood, as in the bar; the card counts what stands. A turret being moved is counted before and after, so the number stays.
 - The number `power.block` of the config is no longer read by the game. It stays until the config changes anyway, for saves and records know their config.
 
 ## Small windows (2026-12-25)
@@ -916,7 +1097,7 @@ Shapes and signs:
 - **LK-R43 A door that was torn down** has its own picture (ops, 2026-12-23): the sill, two stumps of the frame and the two teal leaves, one folded over the sill and one hanging bent from its post, with no stone. So it cannot be taken for the wreck of a wall. A door with nothing built beside it, as in the cut at the start, stands along the edge of its module.
 - **LK-R41 Goods on the floor** are one pile to a tile, higher the more there are (ops, 2026-12-23): short pieces of steel beam in two layers, tins on trays, boulders, ore and shale in heaps. Each tile is turned and shifted a little, and what lies on top may reach over to the next one. Meals in bowls and mushrooms, and tiles with several kinds, still show bundles. Otters and monsters climb over the piles; the rules know nothing of it. A rack still shows a bundle for every 12.5 of volume (LK-R10).
 - **LK-R42 A crop** stands in its rack from the moment it is sown; a tile that is only marked for one shows the plan of the rack. Otters walk through the racks, as the rules let them.
-- **LK-R44 Which design is in the game** is said in one table, `src/ui/look/models/chosen.js`, a line for each thing. Chosen by the director on 2026-12-24: the pebble board that is a round steel dish. On 2026-12-25: the material rack is the same case as the freezer rack, only of the granite of the walls, and the bed keeps its skeleton, of square stone bars; which of two frames it gets is open (`docs/art/bed-stone.png`), until then the game has "돌 3". Wall, door, mushroom rack and fuel tank are being drawn anew; until then wall, door and mushroom rack stay as they were, and the tank is a plain stand-in: a grey cylinder with one dark slot in which the black level grows, from left to right, or from below upward when the tank is turned. The level follows what is in the tank within about a second, so that it does not jump.
+- **LK-R44 Which design is in the game** is said in one table, `src/ui/look/models/chosen.js`, a line for each thing. Chosen by the director on 2026-12-24: the pebble board that is a round steel dish. On 2026-12-25: the material rack is the same case as the freezer rack, only of the granite of the walls, and the bed keeps its skeleton, of square stone bars; the frame called "돌 3". A second frame, "돌 4", was drawn (`docs/art/bed-stone.png`); the director took it back on 2026-12-25 beside the game: it looks more cluttered. Wall, door, mushroom rack and fuel tank are being drawn anew; until then wall, door and mushroom rack stay as they were, and the tank is a plain stand-in: a grey cylinder with one dark slot in which the black level grows, from left to right, or from below upward when the tank is turned. The level follows what is in the tank within about a second, so that it does not jump.
 - **LK-R45 Pastimes and posts** are seen from what the paws do, because from above a posture hardly shows. [director 2026-12-24: standing in working hours, sitting in free time.] Read as: talking, drinking and looking on are done standing while others work and sitting in free time; what the rules always do sitting (rifle, nap, pebbles) is sat down for at any hour; looking over the wall and patting the generator are always done standing. A pebble grows a little as it flies, or nobody would see that it does. At a board the two throw in turns, and each throw takes a pebble out of the dish. Table: `src/ui/look/pastimes.ts`.
 - **LK-R46 A post is named on the way, too**: the card of an otter on its round says so while it walks. Of an otter that is only on its way to a pastime it says nothing of it.
 - **LK-R47 The signs of the goods** in bars, lists and panels are small drawings of the real thing in two or three flat tones, each with an outline of its own (direction accepted by the director, 2026-12-24); what lies on the floor and in paws keeps the same colours. Each is one bold thing that its outline alone tells: steel a short piece of a beam, stone a boulder, shale a burning lump, ore a rock with large pieces of metal in it. Stone is a cool grey with dark gaps: under the warm lamps a brownish one was lost on the floor. It stays darker than steel, and shale is nearly black, or sunlight makes it grey stone. Other drawings to choose from are in `tools/signs/candidates.ts`, outside the game. Signs for items that are not in the game yet wait in `src/ui/laterSigns.ts`.

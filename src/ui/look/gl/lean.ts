@@ -130,11 +130,12 @@ vec3 nmV = - uCamFwd, nmDiff = vec3( 0.0 ), nmSpec = vec3( 0.0 );
   #define NM_SHINE( dir, irr )
 #endif
 #define NM_ADD( dir, col ) { float nl = dot( nmN, dir ); if ( nl > 0.0 ) { vec3 irr = ( col ) * nl; nmDiff += irr; NM_SHINE( dir, irr ) } }
-vec3 nmSky = mix( uSkyLow, uAmbient, 0.5 + 0.5 * nmN.y );
+float nmDay = nmShade();
+vec3 nmSky = mix( uSkyLow, uAmbient, 0.5 + 0.5 * nmN.y ) * nmDay;
 if ( uSunCol.r > 0.01 ) {
   vec3 q = vNmSun;
   float nmLit = q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ? texture( uSunMap, vec3( q.xy, q.z - 0.0006 ) ) : 1.0;
-  NM_ADD( uSunDir, uSunCol * ( nmLit * nmHid ) )
+  NM_ADD( uSunDir, uSunCol * ( nmLit * nmHid * nmDay ) )
 }
 {
   vec2 nmUv = ( vNmW.xz + nmN.xz * 0.3 - uMapRect.xy ) * uMapRect.zw;

@@ -18,7 +18,6 @@ import { remember, shareMood, wake } from './needs';
 import { interrupt, outfitFor } from './otters';
 import { isOutside } from './outside';
 import { outputOf } from './tier';
-import { mendTicks } from './care';
 import { anchorNow, orderProblem, setGoal, setTravel, steer } from './travel';
 import type { BattleState, RaidState } from './types';
 
@@ -220,6 +219,7 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   if (down) anchorNow(g);
   if (!down) {
     b.aiming = {};
+    delete b.byHand;
     releasePosts(g);
   }
   for (const o of b.otters) if (!o.down && (down || !o.asleep)) interrupt(g, o);
@@ -277,7 +277,7 @@ function adjustRaids(g: Battle, killed: boolean): void {
   g.b.adjust = Math.min(adjust.max, Math.max(adjust.min, g.b.adjust * factor));
 }
 
-/** The last monster is gone, `killed` or not: the hidden adjustment moves, everybody is proud, and the beaten begin to mend. */
+/** The last monster is gone, `killed` or not: the hidden adjustment moves, everybody is proud, and care begins. */
 export function endRaid(g: Battle, killed: boolean): void {
   const { b, cfg, config, ctx } = g;
   if (!b.raid) return;
@@ -289,6 +289,7 @@ export function endRaid(g: Battle, killed: boolean): void {
   b.places = [];
   b.shells = [];
   b.aiming = {};
+  delete b.byHand;
   b.stance = 'post';
   releasePosts(g);
   for (const o of b.otters) {
@@ -296,11 +297,6 @@ export function endRaid(g: Battle, killed: boolean): void {
       o.armed = false;
       if (!b.leverDown && !o.down) interrupt(g, o);
     }
-    if (!o.down) {
-      o.hp = cfg.otter.hp;
-      continue;
-    }
-    if (o.hp <= 0) o.mending = mendTicks(g, o);
   }
   shareMood(g, cfg.day.mood.memories.victory?.mood ?? 0);
   for (const o of b.otters) remember(g, o, 'victory');

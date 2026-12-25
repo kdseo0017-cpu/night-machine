@@ -1,4 +1,4 @@
-/** An idea on trial, off in the game: each monster draws its place at the wall (docs/OPEN_QUESTIONS.md, B3-D17). */
+/** Where a raid strikes: each monster draws its place at the wall (docs/OPEN_QUESTIONS.md, B3-D17). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
 import { hashWorld } from '../../core';
@@ -11,7 +11,7 @@ import { readBattle, type Board } from './battle';
 const B = battleConfig.battle;
 const SIZE = B.deck.size;
 const NORTH = 3;
-const ON = { ...B.gate, window: 2 * SIZE - 1, axis: 6, door: 5, lower: 3 };
+const ON = B.gate;
 
 /** Two modules in a row; the generator stands in the eastern one. Doors in the north side at the columns `doors`. */
 const long = (gate: Partial<typeof ON>, seed = 1, doors: readonly number[] = []): Bench =>
@@ -34,8 +34,8 @@ const shares = (t: Bench): number[] => {
 };
 
 describe('the place a monster draws', () => {
-  it('is off in the game', () => {
-    expect(B.gate.window).toBe(0);
+  it('may lie anywhere on a side of two modules', () => {
+    expect(ON.window).toBeGreaterThanOrEqual(2 * SIZE - 1);
   });
 
   it('is most often across from the generator, and nowhere on the side out of the question', () => {
@@ -81,6 +81,18 @@ describe('the place a monster draws', () => {
       return out.reduce((n, x) => n + x, 0) / out.length;
     };
     expect(off(ON.window)).toBeLessThan(off(0));
+  });
+
+  it('gives way sooner when it is a door of the hull, though it has the health of its wall', () => {
+    const strike = (def: string): number => {
+      const t = long({ window: 0 }, 1, def === 'door' ? Array.from({ length: SIZE - 2 }, (_, i) => i + 1) : []);
+      t.b.sides = [NORTH, 0, 1, 2];
+      t.step({ type: 'debug.raid', count: 12 });
+      const hits = t.until(() => t.b.places.some((p) => p.pushers.length === 0 && t.world.state.map.base[String(p.wall)]?.def === def && (t.b.damage[String(p.wall)] ?? 0) > 0), t.seconds(60));
+      const hit = hits.find((e) => e.type === 'wall.struck' && e.crowd === 1 && t.world.state.map.base[String(e.tile)]?.def === def);
+      return hit?.type === 'wall.struck' ? hit.damage : NaN;
+    };
+    expect(strike('door') / strike('wall')).toBeCloseTo(1 / ON.doorHealth);
   });
 
   it('is kept by a game loaded on the way there', () => {

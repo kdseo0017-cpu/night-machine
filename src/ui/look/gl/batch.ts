@@ -3,6 +3,7 @@
  * range is sent to the graphics card. A batch that runs out of room grows instead of dropping copies.
  */
 import * as THREE from 'three';
+import { materials } from './materials';
 
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -54,6 +55,7 @@ export class Batch {
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
     mesh.castShadow = o.cast ?? false;
+    if (o.cast) mesh.customDepthMaterial = materials().shade;
     mesh.receiveShadow = o.receive ?? true;
     mesh.renderOrder = o.order ?? 0;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

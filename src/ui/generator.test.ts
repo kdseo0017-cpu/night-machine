@@ -5,10 +5,11 @@ import { placeBuilding } from '../sim/map/edit';
 import { Controls } from './controls';
 import { upgradeHtml } from './generator';
 import { setLang, t } from './i18n';
-import { researchHtml } from './research';
+import { offered } from '../sim/battle/research';
+import { researchHtml, treeOf } from './research';
 import { Session } from './session';
 import { Show, STROKES, surge } from './show';
-import { panelHtml } from './words';
+import { panelHtml } from './thingCard';
 import './testHouse';
 
 const B = battleConfig.battle;
@@ -115,5 +116,15 @@ describe('the moment it starts on a new tier', () => {
     expect([surge(0), surge(1e9), surge(Infinity)]).toEqual([1, 1, 1]);
     expect(Math.min(...steps)).toBeLessThan(0.5);
     expect(Math.max(...steps)).toBeGreaterThan(1);
+  });
+});
+
+describe('the tree of projects', () => {
+  it('shows every project once, to the right of all that come before it, no two at one place', () => {
+    const board = new Session({ seed: 1, start: 'beginning' }).board();
+    const tree = treeOf(board);
+    expect([...tree.keys()].sort()).toEqual(offered(board).sort());
+    for (const [id, { column }] of tree) for (const x of board.cfg.research[id]!.after) expect(tree.get(x)!.column).toBeLessThan(column);
+    expect(new Set([...tree.values()].map((x) => `${x.column} ${x.row}`)).size).toBe(tree.size);
   });
 });

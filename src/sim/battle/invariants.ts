@@ -120,6 +120,18 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
     if (aim.onSince >= world.clock.tick) out.push(`turret ${key} is switched on in the future`);
     if (aim.onSince >= 0) firing += weapon.draw * (1 - cfg.power.standbyShare);
   }
+  // Orders by hand: only in a fight, for a turret that takes them, and for a monster that lives and is in its range.
+  if (b.byHand) {
+    if (!state.combat || Object.keys(b.byHand).length === 0) out.push('orders by hand outside combat, or none at all');
+    for (const [key, id] of Object.entries(b.byHand)) {
+      const mount = map.mount[key];
+      const weapon = mount && !mount.wrecked ? cfg.weapons[mount.def] : undefined;
+      const m = b.monsters.find((x) => x.id === id);
+      if (!weapon?.byHand) out.push(`tile ${key} is aimed by hand and cannot be`);
+      else if (!m) out.push(`turret ${key} is sent to ${id}, which does not live`);
+      else if ((m.x - (Number(key) % map.width)) ** 2 + (m.y - Math.floor(Number(key) / map.width)) ** 2 > weapon.range ** 2) out.push(`turret ${key} is sent to ${id} out of its range`);
+    }
+  }
   if (firing > 0 && standby + firing > given + 1e-6) out.push(`turrets get ${standby + firing} of ${given}`);
   if (state.combat !== (b.leverDown && b.raid !== null)) out.push(`combat is ${state.combat} with the lever ${b.leverDown ? 'down' : 'up'}`);
   if (!b.raid && b.monsters.length > 0) out.push('monsters without a raid');
@@ -228,11 +240,16 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
       if (b.otters.some((x) => x !== o && x.dig?.tile === o.dig?.tile)) out.push(`two otters dig at ${o.dig.tile}`);
       if (o.carry && cfg.terrain[standingAt(cfg, world.meta.seed, b, o.dig.tile, width)]?.item !== o.carry.item && b.land.marked[groundKey(b, o.dig.tile, width)]) out.push(`otter ${o.id} digs for something else than it carries`);
     }
-    if (!(o.hp >= 0 && o.hp <= cfg.otter.hp) || (o.hp === 0 && !o.down)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
+    const { wounds } = cfg;
+    if (!(o.hp >= wounds.least && o.hp <= cfg.otter.hp) || (o.hp <= 0 && !o.down)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
     if ([hunger, rest, mood].some((n) => !(n >= 0 && n <= 100)) || [malnutrition, exhaustion].some((n) => !(n >= 0 && n <= 1))) out.push(`otter ${o.id} has a gauge past its end: ${[hunger, rest, mood, malnutrition, exhaustion].join()}`);
     // Down as long as anything that fells it holds, and not a tick longer, unless that very tick ended the run.
     if (!o.down && (malnutrition >= 1 || exhaustion >= 1)) out.push(`otter ${o.id} stands with malnutrition ${malnutrition} and exhaustion ${exhaustion}`);
-    if (!world.over && o.down && o.hp > 0 && malnutrition < cfg.day.malnutrition.upBelow && exhaustion < cfg.day.exhaustion.restedBelow && !b.leverDown) out.push(`otter ${o.id} is down for nothing`);
+    if (!(o.bleeding >= 0 && o.bleeding <= wounds.bleed.most)) out.push(`otter ${o.id} bleeds ${o.bleeding}`);
+    if (!Number.isInteger(o.stopping) || o.stopping < 0 || (o.stopping > 0 && (o.down || o.bleeding === 0))) out.push(`otter ${o.id} stops its own bleeding for ${o.stopping} ticks: bleeds ${o.bleeding}, down ${o.down}`);
+    if (o.injury !== '' && (!wounds.injuries[o.injury] || o.hp >= wounds.injuryOver)) out.push(`otter ${o.id} has the injury ${o.injury} with ${o.hp} health`);
+    // An order without a tick has let nobody get up yet.
+    if (ticked && !world.over && o.down && o.hp >= wounds.upFrom && o.bleeding === 0 && malnutrition < cfg.day.malnutrition.upBelow && exhaustion < cfg.day.exhaustion.restedBelow) out.push(`otter ${o.id} is down for nothing`);
     if (o.down && (o.asleep || o.haul || o.carry || o.job >= 0 || o.device >= 0 || o.dig || o.plot >= 0 || o.meal || o.care || o.order >= 0)) out.push(`otter ${o.id} is down and busy`);
     if (o.job >= 0 && !b.jobs.some((j) => j.id === o.job && j.otter === o.id)) out.push(`otter ${o.id} works on nothing`);
     // What follows a raid begins with taking the gear off, where the otter stands.
@@ -528,7 +545,13 @@ function checkTravel(world: World, config: GameConfig): string[] {
     if (!apart.some(([x, y]) => (x === b.deck.size && y < b.deck.size) || (y === b.deck.size && x < b.deck.size))) out.push(`module ${i} touches nothing`);
   }
   for (const key of Object.keys(b.crops)) if (!isFloor(b, world.state.map.width, Number(key))) out.push(`a crop at ${key}, which is no floor`);
-  for (const item of Object.keys(b.targets)) if (b.targets[item]?.noLimit && b.targets[item]?.resting && world.clock.colonyTick === 0) out.push(`${item} rests without a limit`);
+  for (const item of Object.keys(b.targets)) {
+    const { way, amount, count, turn, resting } = b.targets[item]!;
+    const { most } = cfg.day.targets[item] ?? { most: 0 };
+    if (!['count', 'stock', 'endless'].includes(way) || ![amount, count].every((n) => Number.isInteger(n) && n >= 0 && n <= most)) out.push(`${item} is ordered by ${way}, ${amount} aboard, ${count} to make`);
+    if (!Number.isInteger(turn) || turn < 0) out.push(`the order of ${item} stands at ${turn}`);
+    if (resting && way !== 'stock' && world.clock.colonyTick === 0) out.push(`${item} rests without a target`);
+  }
 
   const hour = cfg.time.hourSeconds * config.tickRate;
   const cycle = (cfg.era.lightDays + cfg.era.darkDays) * cfg.time.hoursPerDay * hour;
@@ -672,9 +695,24 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
   for (const o of b.objects) {
     const target = b.targets[o.makes];
     const begun = o.progress > 0 && (!before.begun.includes(o.id) || events.some((e) => e.type === 'device.made' && e.object === o.id));
-    if (!begun || !target || target.noLimit || cfg.day.items[o.makes] || inStock(b, o.makes) <= target.amount) continue;
-    const stuck = b.objects.filter((x) => x.makes === o.makes && x.progress > 0 && (!x.on || b.jobs.some((j) => j.layer === 'object' && j.tile === x.tile))).length;
-    if (inStock(b, o.makes) - stuck <= Math.max(before.owed[o.makes] ?? 0, planned(b, cfg, o.makes))) continue;
+    if (!begun || !target || (target.way === 'endless' && !target.paused) || cfg.day.items[o.makes]) continue;
+    const forPlans = Math.max(before.owed[o.makes] ?? 0, planned(b, cfg, o.makes));
+    // An order that is laid aside asks for nothing.
+    if (target.paused) {
+      if (forPlans === 0) out.push(`a ${o.makes} is begun, and its order is laid aside`);
+      continue;
+    }
+    const running = b.objects.filter((x) => x.makes === o.makes && x.progress > 0);
+    const stuck = running.filter((x) => !x.on || b.jobs.some((j) => j.layer === 'object' && j.tile === x.tile)).length;
+    if (target.way === 'count') {
+      // Those that plans need and that do not lie there already are made beside the order.
+      const free = inStock(b, o.makes) - running.length;
+      const beside = Math.max(0, forPlans - free);
+      if (running.length - stuck > beside && running.length > target.count + beside) out.push(`${running.length} ${o.makes} begun of an order for ${target.count}, with ${free} aboard and ${forPlans} for plans`);
+      continue;
+    }
+    if (inStock(b, o.makes) <= target.amount) continue;
+    if (inStock(b, o.makes) - stuck <= forPlans) continue;
     out.push(`a ${o.makes} is begun with ${inStock(b, o.makes)} aboard or begun and a target of ${target.amount}`);
   }
   // A turret goes up only for a finished part that leaves the books with it.
@@ -732,6 +770,8 @@ export interface BattleMark {
   aboard: number[];
   /** Where those lie that are down. */
   lying: Record<string, { x: number; y: number }>;
+  /** How well each was, and whether it lay. */
+  health: Record<string, { hp: number; lies: boolean }>;
   /** Those that are being carried. */
   carried: number[];
   /** Tiles that plans are for. */
@@ -844,6 +884,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     onOpen: b.otters.filter((o) => onDeck(b, world.state.map.width, o.y * world.state.map.width + o.x) && !isInside(b, world.state.map.width, o.y * world.state.map.width + o.x)).map((o) => o.id),
     aboard: b.otters.filter((o) => onDeck(b, world.state.map.width, o.y * world.state.map.width + o.x) && (o.cost === 0 || onDeck(b, world.state.map.width, o.toY * world.state.map.width + o.toX))).map((o) => o.id),
     lying: Object.fromEntries(b.otters.filter((o) => o.down).map((o) => [String(o.id), { x: o.x, y: o.y }])),
+    health: Object.fromEntries(b.otters.map((o) => [String(o.id), { hp: o.hp, lies: o.down || o.asleep }])),
     buildings: JSON.stringify([Object.keys(base), Object.keys(mount), b.objects.map((o) => [o.id, o.tile, o.turned])]),
   };
 }
@@ -915,10 +956,10 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
   return out;
 }
 
-/** Damage of one strike on a wall: never more than the decided most a crowd can add. */
+/** Damage of one strike on a wall: never more than the decided most a crowd can add, and what a door of the hull lacks. */
 export function checkStrikes(events: readonly GameEvent[], config: GameConfig): string[] {
-  const { monsters, push } = config.battle;
-  const most = Math.max(...Object.values(monsters).map((m) => m.wallDamage)) * push.cap;
+  const { monsters, push, gate } = config.battle;
+  const most = (Math.max(...Object.values(monsters).map((m) => m.wallDamage)) * push.cap) / gate.doorHealth;
   return events.flatMap((e) => (e.type === 'wall.struck' && !(e.damage > 0 && e.damage <= most + 1e-9) ? [`a strike of ${e.damage} on tile ${e.tile}`] : []));
 }
 
@@ -948,6 +989,12 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   for (const [id, was] of Object.entries(before.plain)) {
     const now = after.plain[id];
     if (now !== undefined && now - was > PLAIN_PACE) out.push(`object ${id} pumps faster over a field that is dry`);
+  }
+  // Health comes back only to one that lies and does not bleed, and only while the clock of the colony runs (docs/design/body-rooms-care.md, 19.2).
+  for (const o of b.otters) {
+    const was = before.health[String(o.id)];
+    if (!was || o.hp <= was.hp) continue;
+    if (o.bleeding > 0 || !(was.lies || o.down || o.asleep) || world.clock.colonyTick === before.colonyTick) out.push(`otter ${o.id} gets better from ${was.hp} to ${o.hp}: bleeds ${o.bleeding}, lay ${was.lies}`);
   }
   // One that is down moves only in the arms of another.
   for (const o of b.otters) {

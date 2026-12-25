@@ -1,8 +1,8 @@
 /**
- * An idea on trial, off in the game (docs/OPEN_QUESTIONS.md, B3-D17): a monster that comes near the hull draws one place at
- * the wall, once, from those close to where it arrives and on the same straight stretch. Only on the side the raid comes
- * from: who gets to another one takes the nearest place, or the pull would open a second front round the corner. Every place has a ticket; those
- * across from the generator, doors and walls of a lower step have more. Never by the health of the moment.
+ * Where a raid strikes (docs/OPEN_QUESTIONS.md, B3-D17): a monster that comes near the hull draws one place at the wall,
+ * once, from those close to where it arrives and on the same straight stretch. Only on the side the raid comes from: who
+ * gets to another one takes the nearest place, or the pull would open a second front round the corner. Every place has a
+ * ticket; those across from the generator, doors and walls of a lower step have more. Never by the health of the moment.
  */
 import type { TileIndex } from '../map/types';
 import { DIAGONAL_STEP, STRAIGHT_STEP } from '../pathfinding/types';
@@ -87,6 +87,10 @@ export function ticketsOf(g: Board, places: readonly OuterPlace[], whole: readon
 export function drawPlace(g: Battle, m: Monster): string {
   const { window, nearTiles } = g.cfg.gate;
   const here = at(g, m);
+  const { box, width: across } = g.d;
+  const [x, y] = at2(here, across);
+  // Most of the way there is nothing to look for.
+  if (Math.max(box.x - x, x - (box.x + box.w - 1), box.y - y, y - (box.y + box.h - 1)) > nearTiles + 1) return '';
   let arrival: OuterPlace | undefined;
   let least = Infinity;
   for (const p of g.d.outerPlaces) {

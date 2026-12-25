@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, defaultConfig } from '../config';
+import { firstDraw } from './battle/crew';
 import { hashWorld, loadWorld, saveWorld } from '../core';
 import type { World } from '../core/types';
 import { createGameSim } from '.';
@@ -117,12 +118,14 @@ describe('battle commands', () => {
 
   /** Every battle command once, well formed. */
   const PLAIN: GameCommand[] = [
+    { type: 'crew.choose', crew: firstDraw(3, battleConfig.battle.start.otters.length).crew },
     { type: 'debug.raid', count: 0 },
     { type: 'debug.goods', item: 'steel', amount: 1 },
     { type: 'travel.set', moving: true },
     { type: 'otter.arm', otter: 1, on: true },
     { type: 'device.make', object: 1, item: 'ore' },
     { type: 'rack.accept', tile: 0, item: 'ore', on: false },
+    { type: 'target.pause', item: 'steel', on: true },
     { type: 'fuel.fill', on: true },
     { type: 'lever.set', down: true },
     { type: 'otter.move', otter: 1, tile: 0 },
