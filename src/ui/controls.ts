@@ -10,7 +10,7 @@ import { hungBefore } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
-import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, staysDoor, yields } from '../sim/battle/placement';
+import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, staysDoor, yields } from '../sim/battle/placement';
 import { powerGauge, type PowerGauge } from '../sim/battle/power';
 import { goalProblem } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
@@ -45,6 +45,15 @@ export interface Preview {
   problem: string | null;
 }
 
+/** What a wiping drag takes along: plans, or things that stand, all like the one it began on. */
+interface Wipe {
+  /** The kind of the plans; '' = the things themselves, which are ordered to be taken down. */
+  kind: Job['kind'] | '';
+  layer: Job['layer'];
+  def: string;
+  wrecked: boolean;
+}
+
 /** One of the things that lie over each other at a place. */
 type Pile = { kind: 'otter'; id: number } | { kind: 'thing' | 'floor' };
 
@@ -66,6 +75,9 @@ export class Controls {
   private readonly laid = new Set<number>();
   /** Where the stroke has got to, in tiles. */
   private drawn = { x: 0, y: 0 };
+  /** The wiping under way, and what it has taken along already; null = there is none. */
+  private wiping: Wipe | null = null;
+  private readonly wiped = new Set<string>();
   /** Digging is being marked from this tile on; null = it is not. */
   marking: { from: number; box: boolean } | null = null;
   /** Does the open panel tell of the floor, whatever stands on it? */
@@ -363,6 +375,72 @@ export class Controls {
   endStroke(): void {
     this.placed = -1;
     this.marking = null;
+    this.wiping = null;
+  }
+
+  /**
+   * What a drag that begins here would wipe away, or null. With the other mouse button plans, with nothing in hand and
+   * no otter selected; with the tool for taking down what a click with it would mean: a plan, or the thing itself.
+   */
+  wipes(board: Board, other: boolean): Wipe | null {
+    const { tool, hover } = this;
+    if (hover < 0 || (other ? tool.kind !== 'hand' || this.selected >= 0 : tool.kind !== 'demolish')) return null;
+    const plan = this.planAt(board, hover);
+    const target = other ? '' : demolishTarget(board, hover);
+    if (plan && (other || !clearable(plan, target))) return { kind: plan.kind, layer: plan.layer, def: plan.def, wrecked: false };
+    return typeof target === 'string' ? null : { kind: '', layer: target.layer, def: target.def, wrecked: target.wrecked };
+  }
+
+  startWiping(wipe: Wipe): void {
+    this.wiping = wipe;
+    this.wiped.clear();
+  }
+
+  /** The plans that go when the wiping under way gets to them. */
+  going(board: Board): readonly number[] {
+    return board.b.jobs.filter((j) => this.takes(j)).map((j) => j.id);
+  }
+
+  private takes(j: Job): boolean {
+    const { wiping } = this;
+    return wiping !== null && j.kind === wiping.kind && j.layer === wiping.layer && j.def === wiping.def;
+  }
+
+  /** The mouse has moved to a place (in tiles) while it wipes: whatever is like the first, on every tile it crossed on the way. */
+  wipe(session: Session, x: number, y: number): void {
+    const board = session.board();
+    const { wiping, drawn, wiped } = this;
+    this.drawn = { x, y };
+    if (!wiping) return;
+    const { width, height } = session.world.state.map;
+    let taken = false;
+    /** Takes a thing of several tiles only once: the order for it may still be on its way. */
+    const once = (key: string, command: GameCommand): void => {
+      if (wiped.has(key)) return;
+      wiped.add(key);
+      session.send(command);
+      this.stroke = true;
+      taken = true;
+    };
+    for (const [tx, ty] of [[Math.floor(drawn.x), Math.floor(drawn.y)] as const, ...crossed(drawn.x, drawn.y, x, y)]) {
+      if (tx < 0 || ty < 0 || tx >= width || ty >= height) continue;
+      const tile = ty * width + tx;
+      if (wiping.kind !== '') {
+        const plan = board.b.jobs.find((j) => this.takes(j) && jobTiles(board, j).includes(tile));
+        const problem = plan ? cancelProblem(board, plan) : null;
+        if (plan && !problem) once(`plan ${plan.id}`, { type: 'job.cancel', job: plan.id, more: this.stroke });
+        else if (problem && !wiped.has(problem)) {
+          // Why one stays is said once.
+          wiped.add(problem);
+          this.refuse(problem);
+        }
+        continue;
+      }
+      const target = demolishTarget(board, tile);
+      if (typeof target === 'string' || target.layer !== wiping.layer || target.def !== wiping.def || target.wrecked !== wiping.wrecked) continue;
+      once(`thing ${target.tile}`, { type: 'demolish.order', tile: target.tile, more: this.stroke });
+    }
+    if (taken) this.clicked();
   }
 
   /**
@@ -439,9 +517,8 @@ export class Controls {
       }
       case 'demolish': {
         const plan = this.planAt(board, hover);
-        // A wreck always has its repair on order: the tool clears it all the same, where it can be cleared.
-        if (plan && !(yields(plan) && typeof demolishTarget(board, hover) !== 'string')) return send({ type: 'job.cancel', job: plan.id });
         const target = demolishTarget(board, hover);
+        if (plan && !clearable(plan, target)) return send({ type: 'job.cancel', job: plan.id });
         if (typeof target === 'string') return this.refuse(target);
         return send({ type: 'demolish.order', tile: hover });
       }
@@ -517,6 +594,11 @@ export class Controls {
     this.clicked();
     return true;
   }
+}
+
+/** A wreck always has its repair on order: the tool for taking down clears it all the same, where it can be cleared. */
+function clearable(plan: Job, target: ReturnType<typeof demolishTarget>): boolean {
+  return yields(plan) && typeof target !== 'string';
 }
 
 /** Every tile a straight line runs through after the one it starts on. Each touches the one before with a whole side. */

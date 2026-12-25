@@ -33,12 +33,14 @@ export interface Signs {
   patch: readonly number[];
   marking: Marking | null;
   plans: readonly Job[];
+  /** Ids of the plans that go when the wiping under way gets to them. */
+  going: readonly number[];
 }
 
 /** A plan on a wall whose finished gun is there already: the gun itself is shown, not its likeness. */
 export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, plans: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, plans: [], going: [] };
 
 /** `watching` = a record is played: nothing can be ordered. */
 export function signsOf(board: Board, controls: Controls, watching = false): Signs {
@@ -66,7 +68,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
   // A plan comes before what stands or lies there now, as in its panel.
   const plan = controls.floor ? undefined : controls.planAt(board, inspected);
   const patch = !plan && inspected >= 0 && d.land[inspected] ? patchOf(board, inspected) : [];
-  if (plan) frame = planTiles(board, plan);
+  if (plan) frame = jobTiles(board, plan);
   else if (inspected >= 0 && patch.length === 0) {
     const o = objectOn(inspected);
     const key = String(inspected);
@@ -75,14 +77,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     else if (rackAt(board, inspected)) frame = rackGroup(board, inspected).map((r) => r.tile);
     else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [inspected];
   }
-  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), plans: b.jobs };
-}
-
-/** Where a plan puts its thing, or where the thing stands that is taken down or repaired: such a plan does not know how that is turned. */
-function planTiles(board: Board, j: Job): readonly number[] {
-  const { b, d, cfg } = board;
-  const o = j.layer === 'object' && (j.kind === 'demolish' || j.kind === 'repair') ? b.objects.find((x) => x.tile === j.tile) : undefined;
-  return o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : jobTiles(board, j);
+  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), plans: b.jobs, going: controls.going(board) };
 }
 
 function markingOf(board: Board, controls: Controls): Marking | null {

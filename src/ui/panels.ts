@@ -5,13 +5,14 @@ import { calendarTick, hourTicks } from '../sim/battle/calendar';
 import { careLacks, helperOf, mendTicks } from '../sim/battle/care';
 import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { cropGoal, foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
-import { amountOf, kindsIn, total } from '../sim/battle/goods';
+import { amountOf, kindsIn, materials, plansTake, total } from '../sim/battle/goods';
 import { isOpen } from '../sim/battle/research';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
-import type { DeckObject, Otter } from '../sim/battle/types';
-import { escape, meter, otterFace, sender, swatch, toTable } from './bits';
+import type { DeckObject, Goods, Otter } from '../sim/battle/types';
+import { amounts, escape, meter, otterFace, sender, swatch, toTable } from './bits';
 import { t } from './i18n';
 import { itemLook, MOOD_COLORS, OTTER_SCARVES } from './looks';
+import { lockText } from './research';
 import type { Session } from './session';
 
 const SHIFTS: readonly Shift[] = ['day', 'night'];
@@ -193,6 +194,27 @@ export function tableHtml(board: Board): string {
   return `<b class="title">${escape(t('table.title'))}</b>
     <table class="jobs"><tr><th></th>${head}<th>${escape(t('shift.name'))}</th><th>${escape(t('activity.name'))}</th><th>${escape(t('diet.name'))}</th></tr>${rows.join('')}${all}</table>
     <div class="legend">${legend}</div><p>${escape(t('table.about'))}</p>`;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Cards
+// ------------------------------------------------------------------------------------------------
+
+/** The kinds of which there is less aboard than this, leaving out what other plans have a claim on, themselves or through what is made for them. */
+export function lacks(board: Board, cost: Goods): string[] {
+  const { b, cfg } = board;
+  const left = (item: string): number => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0);
+  const toMake = Object.fromEntries(Object.entries(cost).filter(([item, n]) => !cfg.items[item]?.piece || left(item) < n));
+  const takes = materials(cfg, toMake);
+  return Object.keys(takes).filter((item) => left(item) - plansTake(board, item) < (takes[item] ?? 0));
+}
+
+/** What a card says of its thing: the price, with what is missing in red whether it can be had yet or not. */
+export function cardOf(board: Board, id: string, cost: Goods): { price: string; shut: boolean; poor: boolean } {
+  const shut = lockText(board, id) !== '';
+  const missing = lacks(board, cost);
+  // A turret shows what the workbench makes it of.
+  return { price: amounts(materials(board.cfg, cost), missing), shut, poor: !shut && missing.length > 0 };
 }
 
 // ------------------------------------------------------------------------------------------------

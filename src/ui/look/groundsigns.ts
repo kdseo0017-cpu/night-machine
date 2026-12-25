@@ -52,14 +52,14 @@ function cellMaterial(): THREE.ShaderMaterial {
       attribute vec4 iA; // middle (x, height, z), kind
       attribute vec4 iB; // is there an outline on the north, east, south, west side?
       attribute vec4 iC; // inner corners: NE, SE, SW, NW
-      attribute vec4 iD; // half size x, z; how far along; 0
+      attribute vec4 iD; // half size x, z; how far along; how red
       uniform vec3 uCol[10];
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
         float grow = iA.w > 3.5 && iA.w < 7.5 ? 0.1 : 0.0;
         vec2 h = iD.xy + grow;
         vec3 wp = vec3(iA.x + position.x * 2.0 * h.x, iA.y, iA.z + position.z * 2.0 * h.y);
-        vUv = position.xz * 2.0 * h; vW = wp.xz; vE = iB; vC = iC; vK = iA.w; vD = iD; vCol = uCol[int(iA.w + 0.5)];
+        vUv = position.xz * 2.0 * h; vW = wp.xz; vE = iB; vC = iC; vK = iA.w; vD = iD; vCol = mix(uCol[int(iA.w + 0.5)], uCol[3], iD.w);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -199,6 +199,8 @@ interface Field {
   hidden: number[];
 }
 
+/** How much of the red a plan takes on that is about to be wiped away. */
+const REDDER = 0.7;
 /** No thing takes up more tiles than the heart. */
 const MANY = 9;
 const NONE = [0, 0, 0, 0] as const;
@@ -252,7 +254,7 @@ export class GroundSigns {
     this.ghosts = new Stamper(scene, ghostMaterial);
   }
 
-  private cell(kind: number, x: number, y: number, z: number, hx: number, hz: number, edges: readonly number[] = NONE, corners: readonly number[] = NONE, share = 0): void {
+  private cell(kind: number, x: number, y: number, z: number, hx: number, hz: number, edges: readonly number[] = NONE, corners: readonly number[] = NONE, share = 0, red = 0): void {
     if (this.n >= ROOM) return;
     const i = this.n++ * 4;
     const [A, B, C, D] = this.attrs.map((a) => a.array) as [Float32Array, Float32Array, Float32Array, Float32Array];
@@ -267,6 +269,7 @@ export class GroundSigns {
     D[i] = hx;
     D[i + 1] = hz;
     D[i + 2] = share;
+    D[i + 3] = red;
   }
 
   /** The height of what a sign on this tile lies on. */
@@ -286,7 +289,7 @@ export class GroundSigns {
   }
 
   /** One rectangle around some tiles. */
-  private around(board: Board, kind: number, tiles: readonly number[], y: number): void {
+  private around(board: Board, kind: number, tiles: readonly number[], y: number, red = 0): void {
     const { width } = board.d;
     const xs = tiles.map((t) => t % width);
     const ys = tiles.map((t) => Math.floor(t / width));
@@ -294,7 +297,7 @@ export class GroundSigns {
     const x1 = Math.max(...xs) + 1;
     const y0 = Math.min(...ys);
     const y1 = Math.max(...ys) + 1;
-    this.cell(kind, (x0 + x1) / 2, y, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2);
+    this.cell(kind, (x0 + x1) / 2, y, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, NONE, NONE, 0, red);
   }
 
   update(board: Board, show: Show, signs: Signs, now: number, tick: number): void {
@@ -327,7 +330,7 @@ export class GroundSigns {
       const kind = j.kind === 'demolish' ? K.blocked : j.kind === 'repair' ? K.repair : K.plan;
       const first = tiles[0];
       if (first === undefined) continue;
-      this.around(board, kind, tiles, this.top(board, first, onWall(j.def)));
+      this.around(board, kind, tiles, this.top(board, first, onWall(j.def)), signs.going.includes(j.id) ? REDDER : 0);
       if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck' && !isFitted(j)) ghost(j.def, tiles, j.turned, SIGN.plan, 0.8);
     }
     // Tiles marked for a crop that is not sown yet, unless its empty rack stands there.

@@ -141,7 +141,8 @@ export function orderObjectMove(g: Battle, id: number, tile: TileIndex, turned: 
 export function orderDemolish(g: Battle, tile: TileIndex): CommandResult {
   const target = demolishTarget(g, tile);
   if (typeof target === 'string') return no(target);
-  addJob(g, { kind: 'demolish', layer: target.layer, tile: target.tile, def: target.def, needed: demolishTicks(g, target.def) });
+  const turned = target.layer === 'object' && g.b.objects.some((o) => o.tile === target.tile && o.def === target.def && o.turned);
+  addJob(g, { kind: 'demolish', layer: target.layer, tile: target.tile, def: target.def, turned, needed: demolishTicks(g, target.def) });
   settle(g);
   return OK;
 }
