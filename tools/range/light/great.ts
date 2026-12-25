@@ -21,12 +21,22 @@ export const COURSE = { charge: 6, short: 2.4, hush: 0.12, sweep: 5, groan: 3.5,
 const RISE = 0.05;
 const FADE = 0.035;
 type Spot = readonly [number, number];
+interface Arc { far: number; half: number; mid: number }
+/** Whoever is still on the way will be elsewhere when the light comes: he counts for less than one who presses at the wall. */
+const PRESS = { within: 2.6, others: 0.3 };
+/** Seconds between two looks at the crowd, the last one so long before the shot; a new way must be better by this factor. */
+const AIMS = { every: 0.3, last: 0.8, better: 1.15 };
+/** Tiles from the wall's outer face to a straight cut, the nearest and the farthest. */
+const CUT = { least: 0.85, most: 5 };
+/** Tiles the line is long, whatever arc it takes; how far out it may lie, from the wall's outer face and from its axis. */
+const LINE_LONG = 8.3;
+const REACH = { least: 3.4, most: 8.6, clear: 0.7 };
 export interface Plan {
   /** Its middle, in tiles from the corner of the base; and the prisms it shoots over, if it has no free line over the wall. */
   at: { x: number; y: number };
   prisms: readonly { x: number; y: number }[];
   /** The line on the ground is an arc round the last of them (or the gun): how far out, half its angle, and which way its middle lies. */
-  arc: { far: number; half: number; mid: number };
+  arc: Arc;
   /** From the generator and from the bank of capacitors to its foot. */
   runs: readonly (readonly Spot[])[];
   bank: { x: number; y: number; yaw: number };
@@ -40,6 +50,11 @@ export const PLANS: readonly Plan[] = [
   },
   {
     at: { x: 1.5, y: 6.5 }, prisms: [{ x: 4.5, y: 0.5 }], arc: { far: 4.1, half: 0.95, mid: -Math.PI / 2 },
+    runs: [[[3.6, 6.05], [3.6, 6.4], [3.0, 6.4]], [[4.1, 7.35], [3.0, 7.35]]], bank: { x: 5.0, y: 7.45, yaw: 0 }, body: 0,
+  },
+  {
+    // A large base, three by three modules: the outer wall lies farther off than one stretch of the beam may be long.
+    at: { x: 1.5, y: 6.5 }, prisms: [{ x: 4.5, y: -8.5 }, { x: -4.5, y: -17.5 }], arc: { far: 4.1, half: 0.95, mid: -Math.PI / 2 },
     runs: [[[3.6, 6.05], [3.6, 6.4], [3.0, 6.4]], [[4.1, 7.35], [3.0, 7.35]]], bank: { x: 5.0, y: 7.45, yaw: 0 }, body: 0,
   },
 ];
@@ -75,6 +90,10 @@ export class Great {
   private readonly deck = { x: 0, y: 0 };
   private turned = 0;
   plan: Plan = PLANS[0] as Plan;
+  /** The arc it has chosen, and whether it runs the other way round; or a straight cut: `far` = to its middle, `half` = tiles. */
+  private readonly arc = { far: 0, half: 0, mid: 0, way: 1, straight: false };
+  private look = 0;
+  private held = -Math.PI / 2;
   /** Seconds it charges: the long course, or the short one of a gun whose capacitors are full. */
   charge: number = COURSE.charge;
 
@@ -85,6 +104,8 @@ export class Great {
   }
   begin(at: number): void {
     this.t = at;
+    Object.assign(this.arc, this.plan.arc, { straight: false });
+    this.look = 0;
     this.lit = 0;
     this.doomed.clear();
     this.scorch.clear();
@@ -128,9 +149,71 @@ export class Great {
 
   /** Where on the ground the line runs, 0-1. */
   private way(s: number, out: { x: number; y: number }): void {
-    const { far: d, half, mid } = this.plan.arc, a = mid + mix(-half, half, s);
+    const { far, half, mid, way, straight } = this.arc, off = mix(-half, half, s) * way;
+    const a = straight ? mid + Math.atan2(off, far) : mid + off, d = straight ? Math.hypot(far, off) : far;
     out.x = this.from.x + Math.cos(a) * d;
     out.y = this.from.y + Math.sin(a) * d;
+  }
+
+  /** Tries arcs about its axis and takes the one that burns the most; none that touches the wall. */
+  private choose(board: Board, show: Show): void {
+    const { arc, from, plan } = this, { box } = board.d, { mid } = plan.arc;
+    const worth = (x: number, y: number): number => {
+      const out = Math.max(box.x - x, x - box.x - box.w, box.y - y, y - box.y - box.h);
+      return out < PRESS.within ? 1 : PRESS.others;
+    };
+    // What the way it holds would burn now: another one must be clearly better.
+    let best = -1;
+    if (this.look > 0) {
+      best = 0;
+      const { far, half, mid: a, straight } = arc;
+      for (const m of board.b.monsters) {
+        const v = show.monsters.get(m.id), x = v ? v.x : m.x + 0.5, y = v ? v.y : m.y + 0.5, dx = x - from.x, dy = y - from.y, off = Math.atan2(dy, dx) - a;
+        const on = straight
+          ? Math.abs(dx * Math.cos(a) + dy * Math.sin(a) - far) < BURNS.ash && Math.abs(dx * Math.sin(a) - dy * Math.cos(a)) < half
+          : Math.abs(Math.hypot(dx, dy) - far) < BURNS.ash && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < half;
+        if (on) best += worth(x, y);
+      }
+      best *= AIMS.better;
+    }
+    for (let far = REACH.least; far <= REACH.most; far += 0.35) {
+      const half = Math.min(1.05, LINE_LONG / 2 / far);
+      for (let turn = -0.6; turn <= 0.61; turn += 0.1) {
+        const a = mid + turn;
+        let clear = true;
+        for (const end of [a - half, a + half]) {
+          const x = from.x + Math.cos(end) * far - box.x, y = from.y + Math.sin(end) * far - box.y;
+          if (x > -REACH.clear && y > -REACH.clear && x < box.w + REACH.clear && y < box.h + REACH.clear) clear = false;
+        }
+        if (!clear) continue;
+        let n = 0;
+        for (const m of board.b.monsters) {
+          const v = show.monsters.get(m.id), dx = (v ? v.x : m.x + 0.5) - from.x, dy = (v ? v.y : m.y + 0.5) - from.y, off = Math.atan2(dy, dx) - a;
+          if (Math.abs(Math.hypot(dx, dy) - far) < BURNS.ash && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < half) n += worth(dx + from.x, dy + from.y);
+        }
+        n -= Math.abs(turn) * 0.5;
+        if (n > best) {
+          best = n;
+          [arc.far, arc.half, arc.mid, arc.straight] = [far, half, a, false];
+        }
+      }
+    }
+    // Straight along the wall, close to it: what an arc about the gun can never reach.
+    const [nx, ny] = [Math.round(Math.cos(mid)), Math.round(Math.sin(mid))];
+    const face = nx !== 0 ? (nx > 0 ? box.x + box.w - from.x : from.x - box.x) : ny > 0 ? box.y + box.h - from.y : from.y - box.y;
+    for (let out = CUT.least; out <= CUT.most; out += 0.3) {
+      const far = face + out;
+      let n = 0;
+      for (const m of board.b.monsters) {
+        const v = show.monsters.get(m.id), dx = (v ? v.x : m.x + 0.5) - from.x, dy = (v ? v.y : m.y + 0.5) - from.y;
+        if (Math.abs(dx * nx + dy * ny - far) < BURNS.ash && Math.abs(dx * ny - dy * nx) < LINE_LONG / 2) n += worth(dx + from.x, dy + from.y);
+      }
+      if (n > best) {
+        best = n;
+        [arc.far, arc.half, arc.mid, arc.straight] = [far, LINE_LONG / 2, Math.atan2(ny, nx), true];
+      }
+    }
+    this.look = this.t + AIMS.every;
   }
 
   update(dt: number, now: number, board: Board, show: Show, bodies: readonly [Rig, Rig, Rig], glass: Rig): void {
@@ -147,17 +230,24 @@ export class Great {
     this.t += dt;
     if (this.t >= this.course) {
       this.t -= this.course;
+      this.look = 0;
       this.lit = 0;
     }
     const { t, load, hush, out } = this;
     const on = t - this.charge, end = on - COURSE.sweep;
     const s = clamp01((on - 0.25) / (COURSE.sweep - 0.25));
+    // It keeps looking for the thickest of the crowd until shortly before the shot.
+    if (t > this.look && t / this.charge > 0.5 && t < this.charge - Math.min(AIMS.last, this.charge * 0.25)) this.choose(board, show);
     // It turns to where it begins while it still charges, slowly, and holds still.
     this.way(s, spot);
     const straight = this.plan.arc.mid;
-    const toward = Math.atan2(spot.y - this.from.y, spot.x - this.from.x), first = prisms[0];
+    const aimed = Math.atan2(spot.y - this.from.y, spot.x - this.from.x);
+    // Heavy: it swings over to a new aim, and follows the light exactly once it burns.
+    this.held = on >= 0 ? aimed : this.held + Math.atan2(Math.sin(aimed - this.held), Math.cos(aimed - this.held)) * (1 - Math.exp(-dt * 7));
+    const toward = this.held;
+    const first = prisms[0];
     const look = first ? Math.atan2(first.y - at.y, first.x - at.x) : toward, u = t / this.charge;
-    const ready = smooth((u - 0.4) / 0.38) * (1 - smooth((end - 2.4) / 3.4));
+    const ready = smooth((u - 0.57) / 0.33) * (1 - smooth((end - 2.4) / 3.4));
     this.aim = mix(straight, look, ready);
     this.turned = mix(straight, toward, ready);
     for (let i = 0; i < prisms.length; i++) {
@@ -210,7 +300,7 @@ export class Great {
       ray.at = 1;
       this.sweeps.shine(0, ray);
       // Back over where it has been: across the ray, against the way it goes.
-      this.scorch.touch(now, spot.x, spot.y, toward - Math.PI / 2, out);
+      this.scorch.touch(now, spot.x, spot.y, toward - (Math.PI / 2) * this.arc.way, out);
       this.kindle(s, now);
       this.burn(board, show, now);
     }
@@ -247,7 +337,7 @@ export class Great {
       if (far < BURNS.ash) doomed.set(m.id, now);
       else if (far < BURNS.throws) {
         // Beside its way they are not burnt to nothing, but thrown, and singed. Who stands in its way waits for it.
-        const beside = Math.abs(Math.hypot(x - this.from.x, y - this.from.y) - this.plan.arc.far);
+        const { arc, from } = this, beside = Math.abs((arc.straight ? (x - from.x) * Math.cos(arc.mid) + (y - from.y) * Math.sin(arc.mid) : Math.hypot(x - from.x, y - from.y)) - arc.far);
         if (beside > BURNS.ash && hash2(m.id, 1, 71) < 0.75) this.range.kill(m.id, { angle: away, thrown: 1, heat: 0.9, after: 0 });
       }
     }

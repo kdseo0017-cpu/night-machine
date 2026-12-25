@@ -55,7 +55,7 @@ const FRAG = /* glsl */ `
     vec2 wind = vec2(n2(vAt * 2.3 + 5.0), n2(vAt * 2.3 + 40.0)) * 1.3 + vec2(n2(vAt * 7.0), n2(vAt * 7.0 + 9.0)) * 0.35, plate = plates(vAt * 2.7 / max(0.55, vHalf * 1.6) + wind);
     float closed = smoothstep(${(COOL.crust * 0.14).toFixed(2)}, ${COOL.crust.toFixed(2)}, t + plate.y * 1.4), crack = smoothstep(0.08 + 0.24 * rough * rough, 0.0, plate.x) * smoothstep(0.2, 0.6, n2(vAt * 1.7 + 70.0) + 0.4 * heat);
     // under the crust it stays hot for long: the cracks go out last
-    float deep = max(0.62 * exp(-t * 0.085), 0.2) * vHot, shown = mix(1.0, crack * 0.9 + 0.1 * plate.y, closed);
+    float deep = max(0.62 * exp(-t * 0.16), 0.06) * vHot, shown = mix(1.0, crack * 0.9 + 0.1 * plate.y, closed);
     heat = mix(heat, max(heat, deep), closed);
     float T = clamp(heat * 1.05 - (1.0 - pool) * 0.35, 0.0, 1.05);
     vec3 glow = nmHeat(T) * pow(T, 3.1) * 15.0 * pool * shown;

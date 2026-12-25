@@ -352,7 +352,7 @@ export function buildLines(runs) {
       m.box(0, 0.01, 0, long + 0.1, 0.02, 0.42, C.hole, { bevel: 0 });
       for (const s of [-1, 1]) {
         m.box(0, 0.03, s * 0.095, long + 0.08, 0.05, 0.11, C.dark, { bevel: 0.012 });
-        m.box(0, 0.056, s * 0.095, long + 0.06, 0.006, 0.055, arc(4), { bevel: 0 });
+        m.box(0, 0.056, s * 0.095, long + 0.06, 0.006, 0.055, arc(4, 0.08), { bevel: 0 });
         if (last) m.box(long / 2 - 0.28, 0.062, s * 0.095, 0.56, 0.008, 0.05, arc(3), { bevel: 0 });
       }
       for (let d = 0.24; d < long - 0.1; d += 0.5) m.box(d - long / 2, 0.05, 0, 0.13, 0.05, 0.46, C.metal, { bevel: 0.012 });
@@ -363,7 +363,7 @@ export function buildLines(runs) {
 /** glow = the foot of the lines; heat = 0-1, how hot the whole of them is. */
 export function poseFeed(o, s) {
   const r = o.put({ x: s.x, y: 0, z: s.z, yaw: s.yaw });
-  if (s.heat !== undefined) heatTint(r, Math.max(0.5, s.heat)).glow(4, 0.8 * s.heat ** 2.2);
+  if (s.heat !== undefined) heatTint(r, Math.max(0.5, s.heat)).glow(4, 10 * s.heat ** 2.2);
   r.glow(3, s.glow || 0).done();
 }
 
