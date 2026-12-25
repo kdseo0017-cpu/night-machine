@@ -32,7 +32,8 @@ export function toRescue(world: World, { battle, tickRate, ...config }: GameConf
   const hours = lengthOf(x - b.travel.x, y - b.travel.y) / 1000 / battle.travel.speed / battle.time.hourSeconds;
   const burns = battle.fuel.perHour + battle.fuel.perModule * Math.max(0, b.joined.length - battle.start.modules.length);
   const { base, mount } = world.state.map;
-  const whole = Object.keys(b.damage).length === 0 && ![...Object.values(base), ...Object.values(mount)].some((t) => t.wrecked);
+  // Only what somebody is to raise again: rubble that nobody wants lies there for good, as the door in the cut once walls stand around it.
+  const whole = Object.keys(b.damage).length === 0 && !b.jobs.some((j) => base[String(j.tile)]?.wrecked || mount[String(j.tile)]?.wrecked);
   const fit = b.otters.every((o) => !o.down && o.hp >= HEALTHY * battle.otter.hp);
   const left = (signal.until - calendarTick(b, world.clock)) / hourTicks({ battle, tickRate, ...config });
   // A module under way is finished first, but nobody misses the call for one that waits for its goods.

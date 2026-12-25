@@ -627,7 +627,8 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if ((b.era.grace === 0 || (b.era.dark && b.era.credit <= 0)) && !world.over) out.push('the grace is over and the machine still stands');
   if (!b.era.dark && b.era.credit !== 0) out.push(`${b.era.credit} ticks of credit in the light`);
   if (b.sides.some((s, i) => ![0, 1, 2, 3].includes(s) || b.sides.indexOf(s) !== i)) out.push(`the sides of raids are ${b.sides.join(', ')}`);
-  if (b.raid && b.sides.includes(sideOf(b.raid))) out.push(`the raid comes from side ${sideOf(b.raid)}, which is still to have its turn`);
+  // The fight at a bunker comes from where the bunker lies, and no side has had its turn by it.
+  if (b.raid && !b.raid.rescue && b.sides.includes(sideOf(b.raid))) out.push(`the raid comes from side ${sideOf(b.raid)}, which is still to have its turn`);
   if (!(b.signal > 0) || b.adjust < cfg.raids.adjust.min || b.adjust > cfg.raids.adjust.max) out.push(`signal ${b.signal}, adjustment ${b.adjust}`);
   return out;
 }

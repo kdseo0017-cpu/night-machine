@@ -359,6 +359,18 @@ describe('the fight', () => {
     expect(Math.abs(t.b.signal - signal)).toBeLessThan(signal * 0.1);
   });
 
+  it('may come from a side that is still to have its turn, which stays in line', () => {
+    const t = caller();
+    raid(t);
+    call(t);
+    t.b.sides = [0, 1, 2, 3];
+    arrive(t);
+    // The bench checks every invariant after every tick.
+    t.step();
+    expect(t.b.raid).toMatchObject({ rescue: true });
+    expect(t.b.sides).toEqual([0, 1, 2, 3]);
+  });
+
   it('counts from the last ordinary raid, not from the fight at another bunker', () => {
     const t = caller();
     raid(t, 20);
