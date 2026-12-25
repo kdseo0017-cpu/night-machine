@@ -102,6 +102,18 @@ The light era has 576 hours, so nothing has to change for it. With two modules t
 - **The rhythm does not make raids harder, and nobody was swallowed.** Twenty-four games cannot show a difference of one or two.
 - This bot stands with 7 or 8 basic turrets from the second raid to the sixth, while the raid grows from 20 to 45. It never makes a flame turret.
 
+- **More modules get their fuel together too,** at tier 2 with the refinery: 127 to 139 hours with four modules (5 games), 129 and 151 with three, 157 to 181 with two; 2 to 4 tanks.
+
+The people of `tools/bots/people.ts`, 20 seeds each, the state before the rescue, to day 29 (measured by the lab): games alive after day 16 / 20 / 24 / 28.
+
+| | 24 + 4 | 8 + 2 |
+|---|---|---|
+| standard | 18 / 17 / 16 / 16 | 16 / 16 / 16 / 16 |
+| exploiter | 12 / 11 / 11 / 11 | 13 / 13 / 13 / 8 |
+| novice | 8 / 0 / 0 / 0 | 7 / 7 / 1 / 0 |
+
+All 27 that reached the four dark days came through, with 146 hours of fuel or more at their start. Every loss is a raid, at tier 1 with two modules. In the long rhythm the novice falls sooner, at the fifth raid: no dark days lie between it and the fourth.
+
 ### Is the dark empty?
 
 Working hours with nothing to do in the four days, three of the bases above. "Orders" = every open project in line, steel and
