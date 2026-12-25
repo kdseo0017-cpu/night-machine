@@ -268,9 +268,9 @@ const EN = {
 
   'turret.awake': 'Awake',
   'turret.asleep': 'Off until the lever is pulled',
-  'turret.byHand': 'It aims by itself. In a raid, right click a monster and it burns that one. Double click picks all of them.',
+  'turret.byHand': 'It aims by itself. In a raid, right click a monster and it aims at that one. Double click picks all of them.',
   'turret.many': '{name} ×{n}',
-  'turret.send': 'Burn this one',
+  'turret.send': 'Aim at this one',
   'turret.let': 'Let it aim by itself',
 
   'door.lock': 'Lock',
@@ -414,7 +414,7 @@ const EN = {
   'otter.worsens': 'Down, getting worse',
   'otter.stopping': 'Stopping its own bleeding',
   'otter.sendTo': 'Send {name} here',
-  'otter.first': 'Have {name} do this first',
+  'otter.first': '{name}: do this first',
   'otter.idle': 'Resting',
   'otter.nothing': 'Nothing to do',
   'otter.watch': 'Keeping watch',
@@ -1185,9 +1185,9 @@ const KO: Record<TextKey, string> = {
 
   'turret.awake': '깨어 있음',
   'turret.asleep': '꺼짐: 레버를 내려야 켜집니다',
-  'turret.byHand': '스스로 겨눕니다. 습격 때 괴이를 오른쪽 클릭하면 그 괴이를 태웁니다. 더블 클릭하면 모두 고릅니다.',
+  'turret.byHand': '스스로 겨눕니다. 습격 때 괴이를 오른쪽 클릭하면 그 괴이를 겨눕니다. 더블 클릭하면 모두 고릅니다.',
   'turret.many': '{name} ×{n}',
-  'turret.send': '이 괴이를 태우기',
+  'turret.send': '이 괴이를 겨누기',
   'turret.let': '스스로 겨누게 두기',
 
   'door.lock': '잠그기',

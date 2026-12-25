@@ -137,7 +137,10 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
       const m = b.monsters.find((x) => x.id === id);
       if (!weapon?.byHand) out.push(`tile ${key} is aimed by hand and cannot be`);
       else if (!m) out.push(`turret ${key} is sent to ${id}, which does not live`);
-      else if ((m.x - (Number(key) % map.width)) ** 2 + (m.y - Math.floor(Number(key) / map.width)) ** 2 > weapon.range ** 2) out.push(`turret ${key} is sent to ${id} out of its range`);
+      else {
+        const far2 = (m.x - (Number(key) % map.width)) ** 2 + (m.y - Math.floor(Number(key) / map.width)) ** 2;
+        if (far2 > weapon.range ** 2 || far2 < weapon.minRange ** 2) out.push(`turret ${key} is sent to ${id} out of its range`);
+      }
     }
   }
   if (firing > 0 && standby + firing > given + 1e-6) out.push(`turrets get ${standby + firing} of ${given}`);

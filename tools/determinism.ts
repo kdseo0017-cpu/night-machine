@@ -635,7 +635,7 @@ function growth(seed: number): boolean {
 
 /**
  * The big raid of the third start against flame turrets: shells, heat and fire, saved and loaded every second. Now and then the
- * flames are sent to one monster by hand, together or one alone, and left to themselves again; a second run gets the same orders.
+ * turrets are sent to one monster by hand, together or one alone, and left to themselves again; a second run gets the same orders.
  */
 function fire(seed: number): boolean {
   const battle = createGameSim(START_CONFIGS.bigRaid);
@@ -653,10 +653,10 @@ function fire(seed: number): boolean {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = b.raid && !b.leverDown ? [{ type: 'lever.set', down: true }] : [];
     const { mount } = world.state.map;
-    const flames = Object.keys(mount).filter((key) => battle.config.battle.weapons[mount[key]?.def ?? '']?.byHand).map(Number);
-    if (i % tickRate === 7 && flames.length > 0 && b.monsters.length > 0) {
+    const guns = Object.keys(mount).filter((key) => battle.config.battle.weapons[mount[key]?.def ?? '']?.byHand).map(Number);
+    if (i % tickRate === 7 && guns.length > 0 && b.monsters.length > 0) {
       const turn = Math.floor(i / tickRate);
-      commands.push({ type: 'turret.aim', tiles: turn % 3 === 0 ? flames.slice(0, 1) : flames, monster: turn % 5 === 4 ? NOBODY : (b.monsters[(turn * 7) % b.monsters.length]?.id ?? NOBODY) });
+      commands.push({ type: 'turret.aim', tiles: turn % 3 === 0 ? guns.slice(0, 1) : guns, monster: turn % 5 === 4 ? NOBODY : (b.monsters[(turn * 7) % b.monsters.length]?.id ?? NOBODY) });
     }
     const mark = markBattle(b, world, battle.config);
     const health = new Map(b.monsters.map((m) => [m.id, m.hp]));
