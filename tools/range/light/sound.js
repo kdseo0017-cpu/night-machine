@@ -16,7 +16,7 @@ const make = (rate, seconds, at) => { const out = new Float32Array(Math.ceil(rat
 const charge = (rate, long = 9, depth = 1) => {
   const n = noise(5), l = low(rate), b = band(rate); let p = 0, spit = 0;
   return make(rate, long, (t) => {
-    const k = t / long, hz = (48 + 70 * k ** 2) * depth; p += (TAU * hz) / rate;
+    const k = t / long, hz = (46 + 120 * k ** 2.2) * depth; p += (TAU * hz) / rate;
     const w = n(); if (w > 0.9996 - 0.0012 * k * k) spit = 1; spit *= Math.exp(-90 / rate);
     const hum = Math.sin(p) * 0.5 + Math.sin(2 * p) * 0.35 + Math.sin(4 * p + Math.sin(p)) * 0.16 * k + Math.sin(12 * p) * 0.05 * k ** 3;
     return smooth(t / 0.6) * (0.1 + 0.34 * k ** 1.5) * hum + b(w, 2600, 3) * spit * 0.5 * k + l(w, 180) * 0.7 * k ** 3;
@@ -66,7 +66,7 @@ const groan = (rate) => {
   });
 };
 export const sounds = {
-  'great-charge': (rate) => charge(rate, 6.5, 0.72), 'great-sweep': (rate) => sweep(rate, 5, 0.75), 'great-groan': groan,
+  'great-charge': (rate) => charge(rate, 5.88, 0.72), 'great-sweep': (rate) => sweep(rate, 5, 0.75), 'great-groan': groan,
   'rail-1': (rate) => rail(rate, { ring: 540, deep: 52, tear: 0.7 }), 'rail-2': (rate) => rail(rate, { ring: 310, deep: 44, tear: 0.55, run: 1 }), 'rail-3': (rate) => rail(rate, { ring: 190, deep: 36, tear: 1.5 }),
   'load-1': (rate) => load(rate, 0.96, 150, 520, true), 'load-2': (rate) => load(rate, 1.1, 60, 880, false), 'load-3': (rate) => load(rate, 0.71, 90, 260, true),
   'charge-1': (rate) => charge(rate), 'charge-2': (rate) => charge(rate, 9, 0.8), 'charge-3': (rate) => charge(rate, 9, 1.35),

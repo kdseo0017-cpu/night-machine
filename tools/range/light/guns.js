@@ -282,7 +282,7 @@ export function buildPot() {
   return new Rig('lightPot', m, { cap: 2, glows: 15, tints: 2 });
 }
 export function posePot(o, s) {
-  const r = o.put({ x: s.x, y: s.y, z: s.z });
+  const r = o.put({ x: s.x, y: s.y, z: s.z, scale: s.scale });
   r.turn('head', 0, -s.aim);
   for (let i = 0; i < POT.ports; i++) { const k = clamp01(s.fill * POT.ports - i); r.glow(3 + i, 0.015 + (0.45 + 1.0 * s.fill ** 8) * k * s.live + 1.7 * s.out); }
   white(r, Math.max(s.fill ** 14, s.out));
@@ -321,7 +321,7 @@ export function buildDish() {
   return new Rig('lightDish', m, { cap: 2, glows: 4, tints: 2 });
 }
 export function poseDish(o, s) {
-  const r = o.put({ x: s.x, y: s.y, z: s.z });
+  const r = o.put({ x: s.x, y: s.y, z: s.z, scale: s.scale });
   const apart = DISH.gap * (1 - smooth(s.fill));
   r.turn('head', 0, -s.aim).move('left', 0, 0, -apart).move('right', 0, 0, apart);
   white(r, Math.max(s.fill ** 1.5, s.out));
@@ -352,14 +352,20 @@ export function buildLines(runs) {
       m.box(0, 0.01, 0, long + 0.1, 0.02, 0.42, C.hole, { bevel: 0 });
       for (const s of [-1, 1]) {
         m.box(0, 0.03, s * 0.095, long + 0.08, 0.05, 0.11, C.dark, { bevel: 0.012 });
-        if (last) m.box(long / 2 - 0.28, 0.058, s * 0.095, 0.56, 0.008, 0.05, hot(3), { bevel: 0 });
+        m.box(0, 0.056, s * 0.095, long + 0.06, 0.006, 0.055, arc(4), { bevel: 0 });
+        if (last) m.box(long / 2 - 0.28, 0.062, s * 0.095, 0.56, 0.008, 0.05, arc(3), { bevel: 0 });
       }
       for (let d = 0.24; d < long - 0.1; d += 0.5) m.box(d - long / 2, 0.05, 0, 0.13, 0.05, 0.46, C.metal, { bevel: 0.012 });
     });
   }
-  return new Rig('lightLines', m, { cap: 1, glows: 3 });
+  return new Rig('lightLines', m, { cap: 1, glows: 4, tints: 2 });
 }
-export function poseFeed(o, s) { o.put({ x: s.x, y: 0, z: s.z }).glow(3, s.glow || 0).done(); }
+/** glow = the foot of the lines; heat = 0-1, how hot the whole of them is. */
+export function poseFeed(o, s) {
+  const r = o.put({ x: s.x, y: 0, z: s.z, yaw: s.yaw });
+  if (s.heat !== undefined) heatTint(r, Math.max(0.5, s.heat)).glow(4, 0.8 * s.heat ** 2.2);
+  r.glow(3, s.glow || 0).done();
+}
 
 // ---- the great gun, three by three tiles. An arc column in coils lies between two half shells of thick iron. Charging, the shells
 // draw apart and the coils heat from the back to the front, dark red to white; the shot drives all of it back on its rails.
@@ -426,4 +432,47 @@ export function poseGreat(o, s) {
   }
   heatTint(r, Math.max(s.heat ** 1.5, s.out));
   r.glow(11, 0.02 + 0.8 * s.heat ** 5 * s.live + 15 * s.out).glow(12, 0.3 * s.heat ** 1.5 * s.live + 0.7 * s.out).done();
+}
+
+// ---- the prism: the lens of a lighthouse in an iron cage on an iron post, one tile on top of a wall. It turns by itself and bends the beam down over the wall.
+
+export const PRISM = { up: 1.27, front: 0.4 };
+export function buildPrism() {
+  const m = new Mesher(), C = paints();
+  const glass = (ch) => ({ c: [0.5, 0.56, 0.55], r: 0.12, m: 0, g: ch, t: 1 });
+  m.box(0, 0.05, 0, 0.94, 0.1, 0.94, C.metal, { bevel: 0.025, top: C.roof });
+  const leg = (h) => 0.38 - 0.16 * (h / 0.95);
+  const corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+  corners.forEach(([sx, sz], i) => {
+    m.tube([[sx * 0.38, 0.08, sz * 0.38, 0.05], [sx * 0.22, 0.95, sz * 0.22, 0.042]], 6, C.skin);
+    const [tx, tz] = corners[(i + 1) % 4];
+    for (let k = 0; k < 2; k++) {
+      const a = 0.1 + k * 0.41, b = a + 0.41, [p, q] = k % 2 ? [[tx, tz], [sx, sz]] : [[sx, sz], [tx, tz]];
+      m.tube([[p[0] * leg(a), a, p[1] * leg(a), 0.02], [q[0] * leg(b), b, q[1] * leg(b), 0.02]], 5, C.metal);
+      m.tube([[sx * leg(b), b, sz * leg(b), 0.018], [tx * leg(b), b, tz * leg(b), 0.018]], 5, C.metal);
+    }
+  });
+  m.cyl(0, 0.5, 0, 0.12, 0.9, 16, C.skin, { bevel: 0.01 });
+  m.lathe(0, 0.91, 0, [[0.44, 0], [0.44, 0.05, 1], [0.4, 0.07, 1], [0, 0.07]], 28, C.metal, { paintFn: (i) => (i > 1 ? C.dark : C.metal) });
+  m.part('head', 0, 0, 0, () => {
+    // rings of ground glass, one over the other, as thick as a hand
+    [0.21, 0.27, 0.3, 0.27, 0.21].forEach((r, i) => m.cyl(0, 1.03 + i * 0.115, 0, r, 0.095, 26, glass(3), { bevel: 0.03 }));
+    m.cyl(0, 1.57, 0, 0.12, 0.05, 18, glass(3), { bevel: 0.02 });
+    // the bull's eye, toward the enemy
+    for (const [r, x] of [[0.23, 0.27], [0.16, 0.31], [0.08, 0.35]]) m.cyl(x, PRISM.up, 0, r, 0.05, 24, glass(4), { axis: 'x', bevel: 0.018 });
+    m.cyl(0.24, PRISM.up, 0, 0.27, 0.06, 24, C.edge, { axis: 'x', bevel: 0.015 });
+    // the cage
+    for (let i = 0; i < 6; i++) {
+      const a = ((i + 0.5) / 6) * TAU, x = Math.cos(a), z = Math.sin(a);
+      m.tube([[x * 0.4, 0.98, z * 0.4, 0.024], [x * 0.42, 1.33, z * 0.42, 0.024], [x * 0.34, 1.61, z * 0.34, 0.024], [x * 0.07, 1.71, z * 0.07, 0.024]], 6, C.skin);
+    }
+    const hoop = []; for (let i = 0; i <= 24; i++) hoop.push([Math.cos((i / 24) * TAU) * 0.42, 1.33, Math.sin((i / 24) * TAU) * 0.42, 0.026]);
+    m.tube(hoop, 6, C.edge, { cap: false });
+    m.cyl(0, 1.72, 0, 0.09, 0.05, 14, C.metal, { bevel: 0.015 });
+  });
+  return new Rig('lightPrism', m, { cap: 1, glows: 4, tints: 2 });
+}
+export function posePrism(o, s) {
+  const r = o.put({ x: s.x, y: s.y, z: s.z });
+  r.turn('head', 0, -s.aim).tint(1, 1, 0.98, 0.94).glow(3, 0.02 + 1.6 * s.out).glow(4, 0.02 + 9 * s.out).done();
 }

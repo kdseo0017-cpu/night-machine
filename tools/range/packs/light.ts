@@ -18,7 +18,7 @@ import type { Rig } from '../../../src/ui/look/models';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import { buildModel } from '../../../src/ui/look/stamp';
 import type { Tier } from '../../../src/ui/look/tiers';
-import { BANK, Great, RUNS } from '../light/great';
+import { Great, OTHERS, PLANS, type Plan } from '../light/great';
 import * as guns from '../light/guns';
 
 /** Where a gun stands: its middle on the map, in tiles from the corner of the base, and which way is out. */
@@ -67,6 +67,7 @@ export const weapons: readonly Weapon[] = [
     id: 'sweep', name: '흰 빛줄기', counts: [1],
     forms: [
       { id: 'sweep-1', name: '가', tiles: [3, 3], places: () => [], note: '세 칸 크기의 큰 포. 양쪽 쇠 껍데기가 벌어지며 속 코일이 뒤에서 앞으로 검붉은색에서 흰색까지 달아오르고, 잠깐 조용해진 뒤 쏩니다.' },
+      { id: 'sweep-2', name: '나', tiles: [3, 3], places: () => [], note: '같은 포가 기지 안쪽에 서서, 높은 철탑 위의 등대 렌즈를 쏩니다. 렌즈가 빛을 벽 너머 땅으로 꺾어 내립니다.' },
     ],
   },
 ];
@@ -124,8 +125,8 @@ export class LightGuest implements Guest {
     this.ribbons = new Ribbons(range.scene);
     this.melt = new Melt(range.scene);
     this.sweeps = new Sweeps(this.melt);
-    this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildGreat, guns.buildFeed].map((build) => buildModel(build));
-    this.lines = [RUNS].map((runs) => buildModel(() => guns.buildLines(runs)));
+    this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildGreat, guns.buildFeed, guns.buildPrism, guns.buildPot, guns.buildDish].map((build) => buildModel(build));
+    this.lines = PLANS.map(({ runs }) => buildModel(() => guns.buildLines(runs)));
     this.live.add(...this.models, ...this.lines);
     range.scene.add(this.live);
     this.great = new Great(range, this.sweeps);
@@ -142,6 +143,7 @@ export class LightGuest implements Guest {
     this.guns = places.map((p, i) => ({ ...p, i, t: -0.5 * i, aim: p.angle, want: p.angle, fired: false, shots: 0, turned: i, told: 0 }));
     this.shots.clear();
     this.sweeps.clear();
+    this.great.plan = [...PLANS, ...OTHERS][form] as Plan;
     this.great.begin(0);
     this.dazzle = 0;
   }
@@ -166,10 +168,11 @@ export class LightGuest implements Guest {
     for (const m of this.lines) m.begin();
     if (this.weapon === 0) for (const g of this.guns) this.railgun(g, dt, board, show);
     else {
-      this.great.update(dt, this.now, board, show, this.models[3] as Rig);
+      const { bank } = this.great.plan;
+      this.great.update(dt, this.now, board, show, [this.models[3] as Rig, this.models[6] as Rig, this.models[7] as Rig], this.models[5] as Rig);
       // The foot of its lines: dark while it rests, brighter the more it takes, brightest while it burns.
-      guns.poseFeed(this.models[4] as Rig, { x: this.origin.x + BANK.x, z: this.origin.y + BANK.y });
-      guns.poseFeed(this.lines[0] as Rig, { x: this.origin.x, z: this.origin.y, glow: this.great.foot });
+      guns.poseFeed(this.models[4] as Rig, { x: this.origin.x + bank.x, z: this.origin.y + bank.y, yaw: bank.yaw });
+      guns.poseFeed(this.lines[Math.max(0, PLANS.indexOf(this.great.plan))] as Rig, { x: this.origin.x, z: this.origin.y, glow: this.great.foot, heat: this.great.wire });
     }
     for (const m of this.models) m.end();
     for (const m of this.lines) m.end();

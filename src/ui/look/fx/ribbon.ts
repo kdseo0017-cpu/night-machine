@@ -16,6 +16,8 @@ export const LINE = {
   coil: 2,
   /** A channel torn into the air: two bright lips, a thread of lightning, vapour between them. */
   torn: 3,
+  /** So dense that it has an edge: a white core as thin as a blade in a colourless trembling of the air. */
+  razor: 4,
 } as const;
 
 const VERT = /* glsl */ `
@@ -69,6 +71,15 @@ const FRAG = /* glsl */ `
       }
       c += vCol.rgb * exp(-w * w * 40.0) * 0.12 * fade * (1.0 - age);
       dark = exp(-w * w * 8.0) * fade * 0.5;
+    } else if (vD.x > 3.5) {
+      float aw = abs(w), edge = 0.5 * vWide;
+      // threads that race along it, and a border that trembles
+      float thread = n2(vec2(s * 1.3 - uTime * 31.0, w * 26.0 + seed)) * 0.6 + n2(vec2(s * 4.1 - uTime * 47.0, w * 60.0)) * 0.4;
+      float border = edge * (0.72 + 0.28 * n1(s * 2.3 - uTime * 23.0 + step(0.0, w) * 40.0));
+      float sheath = smoothstep(border, border * 0.55, aw) * (0.025 + 0.24 * thread * thread * thread);
+      float core = smoothstep(0.062, 0.04, aw) * 5.5 + exp(-aw * 34.0) * 0.5;
+      c = vCol.rgb * (core + sheath);
+      dark = max(smoothstep(border * 1.25, border * 0.5, aw) * 0.8, smoothstep(0.2, 0.05, aw));
     } else {
       float gap = (0.06 + 0.72 * sqrt(age)) * (0.75 + 0.5 * n1(s * 1.9 + seed * 13.0));
       float lip = (abs(y) - gap) / 0.13, thread = (y - (n1(s * 3.3 + seed * 7.0 + floor(uTime * 24.0) * 3.7) - 0.5) * 1.2 * gap) * vWide * 0.5 / 0.022;

@@ -16,6 +16,7 @@ import { LINE, type Ribbons } from './ribbon';
 const WHITE = C('#fff8ee');
 /** What it sends over the brown ground: cooler, or all of it would look like lamplight. */
 const COLD = C('#d3e4ff', 1.12);
+const CLEAR = C('#eef1f5', 1.08);
 const EMBER = C('#ff7a26');
 const STEAM: Vec3 = [0.72, 0.7, 0.67];
 const SOOT: Vec3 = [0.05, 0.047, 0.045];
@@ -29,6 +30,8 @@ export interface Ray {
   wide: number; at: number;
   /** 0-1. Below `MELTS` it only shines. */
   k: number;
+  /** Dense as a blade; what flies from the ground is then painted by who sends it (`Scorch`). */
+  razor?: boolean;
 }
 const MELTS = 0.55;
 /** Steps in which the melted ground is laid, in tiles; for how many seconds it steams. */
@@ -132,11 +135,11 @@ export class Sweeps {
         x += ray.tx * ray.k;
         y += ray.ty * ray.k;
       }
-      rig.line(ray.x, ray.h, ray.y, ray.tx, GROUND_Y + 0.3, ray.ty, 4.2, COLD, LIGHT.shaft * ray.k * Math.min(1, ray.at) * soft);
+      rig.line(ray.x, ray.h, ray.y, ray.tx, GROUND_Y + 0.3, ray.ty, 4.2, ray.razor ? CLEAR : COLD, LIGHT.shaft * ray.k * Math.min(1, ray.at) * soft);
       if (!near) rig.flash(ray.tx, GROUND_Y + 1, ray.ty, 8, COLD, 26 * ray.k * soft);
       else if (this.rays.length > 1) rig.flash(ray.tx, GROUND_Y + 0.6, ray.ty, 2.4, COLD, 7 * ray.k * soft);
     }
-    if (sum > 0) rig.blast(x / sum, GROUND_Y + LIGHT.high, y / sum, LIGHT.reach, COLD, LIGHT.spot * Math.min(1, sum) ** 1.5 * soft, FLAT);
+    if (sum > 0) rig.blast(x / sum, GROUND_Y + LIGHT.high, y / sum, LIGHT.reach, first?.razor ? CLEAR : COLD, LIGHT.spot * Math.min(1, sum) ** 1.5 * soft, FLAT);
     // The melted ground shines by itself: two long lights on each line.
     for (const path of this.paths.keys()) {
       let a: Laid | null = null, b: Laid | null = null, m: Laid | null = null;
@@ -166,6 +169,12 @@ export class Sweeps {
       const { k } = ray;
       const seed = path * 13.7;
       const live = k * (calm ? 0.8 : 1);
+      if (ray.razor) {
+        lines.put(LINE.razor, ray.x, ray.h, ray.y, ray.tx, GROUND_Y, ray.ty, ray.wide, ray.at, live, live, live, 0.75 * Math.min(1, sun) * k, 0, seed);
+        b.disc(ray.tx, GROUND_Y + 0.14, ray.ty, 1.1, 17 * live, 17 * live, 16.6 * live);
+        b.disc(ray.tx, GROUND_Y + 0.14, ray.ty, 3.1, 1.5 * live, 1.47 * live, 1.4 * live);
+        continue;
+      }
       // The shaft: a broad pale body and a hard thin heart in it.
       const bright = 0.9 + 0.7 * live;
       lines.put(LINE.shaft, ray.x, ray.h, ray.y, ray.tx, GROUND_Y, ray.ty, ray.wide, ray.at, WHITE.r * live * bright, WHITE.g * live * bright, WHITE.b * live * bright, 0.55 * Math.min(1, sun) * k, 0, seed);

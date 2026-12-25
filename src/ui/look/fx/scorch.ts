@@ -15,9 +15,11 @@ const REEK: Vec3 = [0.3, 0.26, 0.235];
 const ASH: Vec3 = [0.2, 0.19, 0.185];
 const DUST: Vec3 = [0.5, 0.42, 0.33];
 const FLAKES: Burst = { out: [0.5, 3], up: [1.2, 4.2], size: [0.05, 0.14], life: 2.4, hot: 0.55, glow: 0.45, color: [0.05, 0.048, 0.046], tone: [0.6, 1.6], from: 0.3 };
-const SLAG: Burst = { out: [0.6, 4.2], up: [2.6, 7.5], size: [0.05, 0.15], life: 1.5, hot: 1, glow: 1.1, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
+const SLAG: Burst = { out: [1.6, 7.5], up: [2.2, 6.8], size: [0.05, 0.19], life: 1.5, hot: 1, glow: 1.25, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
+/** What is left where a monster stood. */
+const HEAP: Burst = { out: [0.02, 0.5], up: [0.1, 0.7], size: [0.1, 0.26], life: 400, hot: 0, color: [0.23, 0.22, 0.215], tone: [0.5, 1.3], from: 0.12 };
 const STONES: Burst = { out: [1.5, 6.5], up: [2.5, 7], size: [0.07, 0.3], life: 2.6, hot: 0.35, glow: 0.8, color: [0.3, 0.22, 0.15], tone: [0.5, 1.2], from: 0.5 };
-const ROOM = { ash: 48, wall: 72, fires: 36 };
+const ROOM = { ash: 64, wall: 72, fires: 36 };
 const LAST = { ash: 2.4, wall: 8.5, fire: 4.2 };
 
 interface Mark { x: number; y: number; at: number; angle: number; k: number }
@@ -47,7 +49,7 @@ export class Scorch {
   strike(now: number, x: number, y: number): void {
     this.set(this.hit, now, x, y);
   }
-  /** Where it touches now, and which way the light comes. */
+  /** Where it touches now, and which way it throws what it melts: back over where it has been. */
   touch(now: number, x: number, y: number, angle: number, k: number): void {
     this.set(this.spot, now, x, y, angle, k);
     const last = this.wall[(this.next.wall + ROOM.wall - 1) % ROOM.wall] as Mark;
@@ -83,8 +85,13 @@ export class Scorch {
     // While it burns: slag spits, dust is driven out along the ground.
     const { spot } = this;
     if (now - spot.at < 0.1) {
-      const slag = 30, stone = Math.floor(now * slag);
-      for (let i = 0; i < slag * SLAG.life; i++) b.fragment(spot.x, y0 + 0.12, spot.y, y0, 5, (stone - i) % 4096, now - (stone - i) / slag, SLAG);
+      const slag = 42, stone = Math.floor(now * slag);
+      for (let i = 0; i < slag * SLAG.life; i++) b.fragment(spot.x, y0 + 0.12, spot.y, y0, 5, (stone - i) % 4096, now - (stone - i) / slag, SLAG, { angle: spot.angle, spread: 1.5 });
+      const rate = 110, spark = Math.floor(now * rate);
+      for (let i = 0; i < 80; i++) {
+        const n = spark - i, h = (q: number): number => hash2(n * 7 + q, 2, 83);
+        b.spark(spot.x + (h(1) - 0.5) * 0.5, y0 + 0.1, spot.y + (h(2) - 0.5) * 0.5, spot.angle + (h(3) - 0.5) * 1.7, 3 + h(4) * 9, 1.5 + h(5) * 6, now - n / rate, 0.25 + h(6) * 0.45, y0, 0.055, 14, 8.6, 3.8);
+      }
       const puffs = 34, first = Math.floor(now * puffs);
       for (let i = 0; i < 26; i++) {
         const n = first - i, age = now - n / puffs, t = age / 0.76;
@@ -96,6 +103,11 @@ export class Scorch {
     // Black smoke that stands along the line, lit from below by what glows; embers climb in it.
     for (let i = 0; i < ROOM.wall; i++) {
       const w = this.wall[i] as Mark, age = now - w.at;
+      if (age > 4 && age < 200 && i % 2 === 0) {
+        // Long after, a thin smoke here and there.
+        const u = (age * 0.21 + hash2(i, 1, 47)) % 1;
+        b.smoke(w.x + u * 0.8, y0 + 0.15 + u * 1.5, w.y - u * 0.5, 0.25 + 0.8 * u, REEK, 1, 0.26 * smoothstep(4, 8, age) * Math.min(1, u * 6) * (1 - u), i, i * 3, 0.8);
+      }
       if (age > LAST.wall) continue;
       for (let j = 0; j < 5; j++) {
         const h = (q: number): number => hash2(j * 9 + q, i, 47);
@@ -125,7 +137,9 @@ export class Scorch {
     }
     for (let i = 0; i < ROOM.ash; i++) {
       const m = this.ashes[i] as Mark, age = now - m.at;
-      if (age < 0 || age > LAST.ash) continue;
+      if (age < 0 || age > 300) continue;
+      for (let j = 0; j < 7; j++) b.fragment(m.x, y0 + 0.12, m.y, y0, i + 131, j, age, HEAP);
+      if (age > LAST.ash) continue;
       for (let j = 0; j < 12; j++) b.fragment(m.x, y0 + 0.45, m.y, y0, i + 7, j, age, FLAKES, { angle: m.angle, spread: 1.5 });
       for (let j = 0; j < 7; j++) {
         const h = (q: number): number => hash2(j * 9 + q, i, 61);
