@@ -53,14 +53,14 @@ function cellMaterial(): THREE.ShaderMaterial {
       attribute vec4 iA; // middle (x, height, z), kind
       attribute vec4 iB; // is there an outline on the north, east, south, west side?
       attribute vec4 iC; // inner corners: NE, SE, SW, NW
-      attribute vec4 iD; // half size x, z; how far along; how red
+      attribute vec4 iD; // half size x, z; how far along; how red, or -1 = a plan without its fill
       uniform vec3 uCol[14];
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
         float grow = iA.w > 3.5 && iA.w < 7.5 ? 0.1 : 0.0;
         vec2 h = iD.xy + grow;
         vec3 wp = vec3(iA.x + position.x * 2.0 * h.x, iA.y, iA.z + position.z * 2.0 * h.y);
-        vUv = position.xz * 2.0 * h; vW = wp.xz; vE = iB; vC = iC; vK = iA.w; vD = iD; vCol = mix(uCol[int(iA.w + 0.5)], uCol[3], iD.w);
+        vUv = position.xz * 2.0 * h; vW = wp.xz; vE = iB; vC = iC; vK = iA.w; vD = iD; vCol = mix(uCol[int(iA.w + 0.5)], uCol[3], max(iD.w, 0.0));
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -105,7 +105,7 @@ function cellMaterial(): THREE.ShaderMaterial {
           } else if (vK < 6.5) {
             // a plan: a dashed outline and a faint fill
             float dash = smoothstep(0.35, 0.5, abs(fract((vW.x + vW.y) * 2.0) - 0.5) * 2.0);
-            col = vCol * (0.13 * step(r, 0.0) + rim * dash);
+            col = vCol * (0.13 * step(r, 0.0) * step(-0.5, vD.w) + rim * dash);
           } else {
             // a shell is coming: brackets close in on the tiles it will hit
             vec2 a = abs(vUv);
@@ -205,6 +205,8 @@ interface Field {
 
 /** How much of the red a plan takes on that is about to be wiped away. */
 const REDDER = 0.7;
+/** A plan without its fill. */
+const BARE = -1;
 /** No thing takes up more tiles than the heart. */
 const MANY = 9;
 const NONE = [0, 0, 0, 0] as const;
@@ -295,7 +297,7 @@ export class GroundSigns {
     return kind > 0 ? kitOf(Object.keys(cfg.terrain)[kind - 1] as string).height : 0;
   }
 
-  /** One rectangle around some tiles. */
+  /** One rectangle around some tiles; `red` = how red, or BARE. */
   private around(board: Board, kind: number, tiles: readonly number[], y: number, red = 0): void {
     const { width } = board.d;
     const xs = tiles.map((t) => t % width);
@@ -345,7 +347,9 @@ export class GroundSigns {
       const kind = j.kind === 'demolish' ? K.blocked : j.kind === 'repair' ? K.repair : K.plan;
       const first = tiles[0];
       if (first === undefined) continue;
-      this.around(board, kind, tiles, this.top(board, first, onWall(j.def)), signs.going.includes(j.id) ? REDDER : 0);
+      // While otters work on the generator, what they fit is seen in its own colours.
+      const red = signs.going.includes(j.id) ? REDDER : j.kind === 'upgrade' && j.done > 0 ? BARE : 0;
+      this.around(board, kind, tiles, this.top(board, first, onWall(j.def)), red);
       if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck' && !isFitted(j)) ghost(j.def, tiles, j.turned, SIGN.plan, 0.8, j.tile);
     }
     // Tiles marked for a crop that is not sown yet, unless its empty rack stands there.

@@ -18,7 +18,7 @@ import { LAMPS, tierAt } from './tiers';
 import { follow, Show, wakes, waveFront } from '../show';
 import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
-import { APART, gunKit, handdrill, HEARTS } from './kit/things';
+import { APART, gunKit, handdrill, HEARTS, type HeartLook } from './kit/things';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
 import { combatRack, modelDims, otter as otterModel, RigSet, type Rig, type Words } from './models';
 import { boxBefore } from './world';
@@ -78,6 +78,31 @@ describe('the kit', () => {
     }
     expect(complain.mock.calls).toEqual([]);
     complain.mockRestore();
+  });
+
+  it('the generator keeps to its tiles while its next tier is fitted, and loses and gains parts as the work goes on', () => {
+    const [first, second] = HEARTS as [HeartLook, HeartLook];
+    const own = { w: 3, h: 3, stage: 0, variant: 0 };
+    /** How many of its parts are to be seen. */
+    const seen = (kit: KitThing, fitted: number): number => {
+      const rig = kit.model.build({ cap: 1 }) as Rig;
+      const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0 };
+      kit.say({ ...restState(), fitted }, words, own);
+      kit.model.pose(rig, words, 0);
+      return rig.bones.filter((_, i) => rig.mat[i * 12] !== 0 || rig.mat[i * 12 + 2] !== 0).length;
+    };
+    const parts = second.parts as KitThing;
+    const shares = [0, 0.1, 0.3, 0.5, 0.7, 1];
+    for (const fitted of shares.slice(1)) {
+      const box = measure(parts, own, { ...restState(), fitted });
+      expect(Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z)).toBeLessThan(1.5);
+      expect(box.max.y).toBeLessThan(parts.height + 0.6);
+    }
+    const lying = shares.map((x) => seen(parts, x));
+    expect(lying).toEqual([...lying].sort((a, b) => a - b));
+    expect(lying.at(-1)).toBeGreaterThan(lying[0] as number);
+    expect(seen(first.kit, 0)).toBe(seen(first.kit, -1));
+    expect(seen(first.kit, 1)).toBeLessThan(seen(first.kit, -1));
   });
 
   it('the level of a tank grows from one and the same end; turned, that end is the lower one', () => {
@@ -194,6 +219,8 @@ describe('the kit', () => {
       const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
       for (const rig of rigs) expect((rig.geometry.index?.count ?? 0) / 3, rig.name).toBeLessThanOrEqual(limit);
     }
+    // Every tier of the generator, and what lies in it while it is fitted, by the limit of the first.
+    for (const kit of HEARTS.flatMap((x) => [x.kit, ...(x.parts ? [x.parts] : [])])) expect(((kit.model.build() as Rig).geometry.index?.count ?? 0) / 3).toBeLessThanOrEqual(most.heart);
   });
 
   it.each(['x', 'y', 'z'])('a cylinder along %s is not inside out', async (axis) => {

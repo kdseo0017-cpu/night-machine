@@ -89,6 +89,8 @@ export interface KitState {
   drive: number;
   /** The heart: share of its light that it gives on a base of this size. */
   share: number;
+  /** The heart: how much of the work on its next tier is done, 0-1; below 0 = nobody works on it. */
+  fitted: number;
   /** Combat rack: how far each of its boxes stands open, 0-1; null = all are shut. */
   boxes: readonly number[] | null;
   /** Combat rack: charges in it, one under each lid. */
@@ -197,7 +199,7 @@ export type KitModule = KitShape | KitThing;
 export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
   s.heat = s.slack = s.busy = s.warm = s.wither = 0;
-  s.opened = -1;
+  s.opened = s.fitted = -1;
   s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
   s.works = s.off = s.used = s.geared = s.launcher = s.slung = s.digs = false;
   s.fired = s.struck = s.left = 1000;

@@ -115,7 +115,7 @@ export class World {
 
   constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
-    this.stamper.prepare([CREW, PEBBLE, ...Object.values(KIT), ...HEARTS.map((x) => x.kit), ...ITEMS]);
+    this.stamper.prepare([CREW, PEBBLE, ...Object.values(KIT), ...HEARTS.flatMap((x) => (x.parts ? [x.kit, x.parts] : [x.kit])), ...ITEMS]);
     this.walls = new Walls(scene);
     this.outside = new Outside(scene, this.stamper, this.airs);
   }
@@ -248,6 +248,10 @@ export class World {
     const { stamper, state } = this;
     const { now } = show;
     const steps: number[] = [];
+    // The new generator stands there when its light has sunk: until then the old one does, with all that was fitted to it.
+    const upgrade = b.jobs.find((j) => j.kind === 'upgrade');
+    const tier = show.changing ? b.tier - 1 : b.tier;
+    const fitted = show.changing ? 1 : upgrade ? upgrade.done / Math.max(1, upgrade.needed) : -1;
     const pulled = this.slide(LEVER.slide, b.leverDown ? 1 : 0, show.dt, 1 / LEVER.seconds);
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
@@ -261,7 +265,7 @@ export class World {
       const h = o.turned ? def.w : def.h;
       const x = (o.tile % d.width) + w / 2;
       const y = Math.floor(o.tile / d.width) + h / 2;
-      const kit = def.fuelStore ? heartOf(b.tier).kit : kitOf(o.def);
+      const kit = def.fuelStore ? heartOf(tier).kit : kitOf(o.def);
       const { device } = def;
       rest(state);
       state.seed = o.id;
@@ -277,6 +281,7 @@ export class World {
         state.fuel = Math.min(1, (readFuel(board).store * cfg.fuel.perHour) / cfg.fuel.capacity);
         state.drive = light.combat;
         state.share = heartShare(b.deck.size).glow * show.surge;
+        state.fitted = fitted;
       }
       if (def.tankVolume > 0) state.fuel = show.level(o.id);
       if (def.coolDraw > 0) {
@@ -302,6 +307,8 @@ export class World {
       const across = (px: number, pz: number): number => x + (o.turned ? pz : px);
       const down = (px: number, pz: number): number => y + (o.turned ? -px : pz);
       stamper.put(kit, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
+      const parts = def.fuelStore && fitted >= 0 ? HEARTS[tier]?.parts : undefined;
+      if (parts) stamper.put(parts, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
       if (kit.plate && device && goodsOf(o.makes).large && o.progress > 0) {
         const [px, py, pz, turn] = kit.plate;
         rest(this.piece).amount = o.progress / (1000 * pieceTicks(board, device, o.makes));
@@ -325,7 +332,7 @@ export class World {
     for (const key of Object.keys(b.stock)) if (!rackAt(board, Number(key))) this.pile(board, Number(key), b.stock[key], now);
     for (const j of b.jobs) {
       if (isFitted(j)) this.fitted(board, j, now);
-      // What the generator is made larger with lies in it already.
+      // What the generator is made larger with is seen in it as the work goes on.
       else if (j.kind !== 'upgrade') this.pile(board, jobTiles(board, j)[0] ?? j.tile, j.got, now);
     }
   }
