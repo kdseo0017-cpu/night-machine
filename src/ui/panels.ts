@@ -1,8 +1,9 @@
 /** The panels of the otters' day: an otter's state, the table of work, orders, food, crops and rooms. */
+import { timesBed } from './layers';
 import { COLUMNS, MARKS, type Activity, type DeviceDef, type Diet, type Mark, type Shift } from '../config';
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, hourTicks } from '../sim/battle/calendar';
-import { careLacks, helperOf, mendTicks } from '../sim/battle/care';
+import { careLacks, helperOf } from '../sim/battle/care';
 import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { cropGoal } from '../sim/battle/crops';
 import { asksNothing, foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
@@ -124,7 +125,6 @@ export function patientHtml(board: Board, o: Otter): string {
   const { malnutrition, exhaustion } = board.cfg.day;
   const lines: string[] = [];
   if (board.b.raid && o.hp <= 0) lines.push(t('patient.raid'));
-  else if (o.mending > 0) lines.push(t('patient.mending', { n: percent(1 - o.mending / mendTicks(board, o)) }));
   if (o.malnutrition >= malnutrition.upBelow) lines.push(t('patient.malnourished', { n: percent(o.malnutrition), below: percent(malnutrition.upBelow) }));
   if (o.exhaustion >= exhaustion.restedBelow) lines.push(t('patient.exhausted', { n: percent(o.exhaustion), below: percent(exhaustion.restedBelow) }));
   const helper = helperOf(board, o);
@@ -163,7 +163,7 @@ export function switches(board: Board, o: Otter): Gizmo[] {
     const set = (by: number) => ({ type: `otter.${kind}`, otter: o.id, [kind]: step(all, o[kind], by) }) as never;
     return { sign, name: t(`${kind}.name`), is: t(`${kind}.${o[kind]}`), on: o[kind] !== all[0], ask: `${kind}.${o[kind]}${kind === 'activity' && !(all as readonly string[]).includes('cure') ? '.noCure' : ''}`, send: set(1), back: set(-1) };
   };
-  return [one('activity', 'activity', cures([o])), one('diet', 'diet', dietsOf(board)), one('shift', o.shift === 'night' ? 'night' : 'day', SHIFTS)];
+  return [one('activity', 'activity', cures(board, [o])), one('diet', 'diet', dietsOf(board)), one('shift', o.shift === 'night' ? 'night' : 'day', SHIFTS)];
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -183,8 +183,8 @@ function swap<K extends 'shift' | 'diet' | 'activity'>(kind: K, all: readonly Ot
 }
 
 /** Rest cure is offered while there is something to cure. */
-function cures(crew: readonly Otter[]): Otter['activity'][] {
-  return ACTIVITIES.filter((a) => a !== 'cure' || crew.some((o) => o.activity === 'cure' || !cureOver(o)));
+function cures(board: Board, crew: readonly Otter[]): Otter['activity'][] {
+  return ACTIVITIES.filter((a) => a !== 'cure' || crew.some((o) => o.activity === 'cure' || !cureOver(board, o)));
 }
 
 /** One window: who does what, and how readily. */
@@ -199,11 +199,11 @@ export function tableHtml(board: Board): string {
       const ends = `${is === MARKS[0] ? ' data-top="1"' : ''}${is === MARKS[MARKS.length - 1] ? ' data-end="1"' : ''}`;
       return `<td class="mark ${is} ${shade(skill ? o.skills[skill].level : null)}"${ends}>${sender(set(1), MARK_SIGNS[is], false, { ask: skill ? `skill.${o.id}.${skill}.${is}` : `mark.${is}`, back: set(-1) })}${skill ? `<i>${o.skills[skill].level}</i>` : ''}</td>`;
     });
-    return `<tr><td class="who">${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, moodStep(board, o.mood))}<span>${escape(t(o.name))}</span></td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', dietsOf(board), [o], o.id)}</tr>`;
+    return `<tr><td class="who">${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, moodStep(board, o.mood))}<span>${escape(t(o.name))}</span></td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures(board, [o]), [o], o.id)}${swap('diet', dietsOf(board), [o], o.id)}</tr>`;
   });
   // One row that sets the switches of everybody.
   const { otters } = board.b;
-  const all = `<tr class="all"><td class="who" colspan="${COLUMNS.length + 1}">${escape(t('table.all'))}</td>${swap('shift', SHIFTS, otters, -1)}${swap('activity', cures(otters), otters, -1)}${swap('diet', dietsOf(board), otters, -1)}</tr>`;
+  const all = `<tr class="all"><td class="who" colspan="${COLUMNS.length + 1}">${escape(t('table.all'))}</td>${swap('shift', SHIFTS, otters, -1)}${swap('activity', cures(board, otters), otters, -1)}${swap('diet', dietsOf(board), otters, -1)}</tr>`;
   return `<b class="title" data-ask="table">${escape(t('table.title'))}</b>
     <table class="jobs"><tr><th></th>${head}<th>${escape(t('shift.name'))}</th><th>${escape(t('activity.name'))}</th><th>${escape(t('diet.name'))}</th></tr>${rows.join('')}${all}</table>`;
 }
@@ -396,7 +396,7 @@ export function roomHtml(board: Board, tile: number): string {
   const def = rooms[room.use];
   const tags = [...new Set(room.has)].map((tag) => t(`tag.${tag}`)).join(', ');
   const parts = [`<b class="title">${escape(t(`room.${room.use || 'plain'}`))}</b>`];
-  if (def) parts.push(`<p>${escape(t(`room.${room.use}.about`, { more: percent(def.workFactor - 1), mood: def.patients?.mood ?? board.cfg.day.mood.memories[def.sleepMemory]?.mood ?? 0, times: def.patients?.pace ?? 1 }))}</p>`);
+  if (def) parts.push(`<p>${escape(t(`room.${room.use}.about`, { more: percent(def.workFactor - 1), mood: def.patients?.mood ?? board.cfg.day.mood.memories[def.sleepMemory]?.mood ?? 0, times: def.patients ? timesBed(board.cfg, def.patients.healPerHour) : 1 }))}</p>`);
   else {
     // The one thing that spoils it (docs/design/body-rooms-care.md, 9.12).
     if (lack?.why === 'beds') parts.push(`<div class="bad">${escape(t('room.beds', { n: lack.n }))}</div>`);

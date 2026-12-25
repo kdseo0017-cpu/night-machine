@@ -35,12 +35,12 @@ export function findBed(g: Board, walker: Otter, patient: boolean, mode: PathMod
   let best: { bed: DeckObject; tile: TileIndex; rank: number; cost: number } | null = null;
   for (const bed of g.b.objects) {
     const def = objectDef(g.cfg, bed);
-    if (!def.bed || (!patient && def.patientPace > 0) || offLimits(g, bed.tile) || leftBehind(g, bed.tile) || objectBusy(g, bed) || g.b.otters.some((o) => o.bed === bed.id)) continue;
+    if (!def.bed || (!patient && def.forPatients) || offLimits(g, bed.tile) || leftBehind(g, bed.tile) || objectBusy(g, bed) || g.b.otters.some((o) => o.bed === bed.id)) continue;
     const spot = closest(reach, footprint(def, bed.tile, bed.turned, g.d.width), () => true);
     if (!spot) continue;
     const room = g.cfg.day.rooms[roomAt(g.d, bed.tile)?.use ?? ''];
     const own = (room?.sleepMemory ?? '') !== '';
-    const rank = !patient ? (own ? 0 : 1) : def.patientPace > 0 ? (room?.patients ? 0 : 1) : own ? 3 : 2;
+    const rank = !patient ? (own ? 0 : 1) : def.forPatients ? (room?.patients ? 0 : 1) : own ? 3 : 2;
     if (!best || rank < best.rank || (rank === best.rank && spot.cost < best.cost)) best = { bed, tile: spot.tile, rank, cost: spot.cost };
   }
   return best && { bed: best.bed, tile: best.tile };
@@ -68,10 +68,15 @@ export function isPatient(o: Otter): boolean {
   return o.down || o.activity === 'cure';
 }
 
+/** Is this a bed that only patients use? */
+export function forPatients(g: Board, bed: DeckObject): boolean {
+  return objectDef(g.cfg, bed).forPatients;
+}
+
 /** Does it lie in a hospital bed, or walk to one for itself? */
 export function inHospital(g: Board, o: Otter): boolean {
   const bed = o.care ? undefined : g.d.objects.get(o.bed);
-  return bed !== undefined && objectDef(g.cfg, bed).patientPace > 0;
+  return bed !== undefined && forPatients(g, bed);
 }
 
 /** What the sick room does for the patient that lies in it, or null. */
@@ -81,23 +86,10 @@ export function sickRoom(g: Board, o: Otter): NonNullable<RoomDef['patients']> |
   return g.cfg.day.rooms[roomAt(g.d, bed.tile)?.use ?? '']?.patients ?? null;
 }
 
-/** How much faster than in an ordinary bed a patient recovers where it lies. */
-export function carePace(g: Board, o: Otter): number {
-  const bed = g.d.objects.get(o.bed);
-  if (!bed || !inHospital(g, o) || !isPatient(o) || !(o.down || o.asleep)) return 1;
-  return (sickRoom(g, o)?.pace ?? objectDef(g.cfg, bed).patientPace) * (1 + g.cfg.skills.care.perLevel * o.nursed);
-}
-
 /** Its level in what care trains. */
 export function careLevel(g: Board, o: Otter): number {
   const { care } = g.cfg.skills.columns;
   return care ? o.skills[care].level : 0;
-}
-
-/** Ticks until one that was beaten down is on its feet: quicker in a bed. */
-export function mendTicks(g: Board, o: Otter): number {
-  const { care } = g.cfg.day;
-  return ticks(g.config, o.bed >= 0 ? care.bedSeconds / carePace(g, o) : care.floorSeconds);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -118,6 +110,11 @@ function danger(g: Board): Set<TileIndex> {
     for (const [dx, dy] of FOUR) out.add(t + dy * g.d.width + dx);
   }
   return out;
+}
+
+/** Does it hold a firing step or a tile in this raid, or is it on its way there? One that has fallen back has no post once it is there. */
+export function holdsPost(_g: Board, _o: Otter): boolean {
+  return false;
 }
 
 export function helperOf(g: Board, patient: Otter): Otter | undefined {
@@ -165,7 +162,7 @@ export function fuelTrip(g: Board, o: Otter): boolean {
 }
 
 /** What keeps a patient from being helped, for its card (docs/design/body-rooms-care.md, 6.7, 6.8 and 18.3). Empty = nothing, or it is being helped. */
-export type CareLack = 'alone' | 'monsters' | 'gear' | 'locked' | 'noWay' | 'asleep' | 'noBed' | 'noFood' | 'nobody';
+export type CareLack = 'alone' | 'posts' | 'monsters' | 'gear' | 'locked' | 'noWay' | 'asleep' | 'noBed' | 'noFood' | 'nobody';
 
 export function careLacks(g: Board, patient: Otter): CareLack[] {
   const { b, cfg } = g;
@@ -193,7 +190,7 @@ export function recovery(g: Board, o: Otter): number {
   const all = [1];
   if (o.malnutrition >= malnutrition.upBelow) all.push((1 - o.malnutrition) / (1 - malnutrition.upBelow));
   if (o.exhaustion >= exhaustion.restedBelow) all.push((1 - o.exhaustion) / (1 - exhaustion.restedBelow));
-  if (o.hp <= 0) all.push(o.mending > 0 ? 1 - o.mending / mendTicks(g, o) : 0);
+  if (o.hp < g.cfg.wounds.upFrom) all.push((o.hp - g.cfg.wounds.least) / (g.cfg.wounds.upFrom - g.cfg.wounds.least));
   return Math.max(0, Math.min(...all));
 }
 
@@ -237,7 +234,7 @@ export function assignCare(g: Battle): void {
     if (goal < 0 || !carryWay(g, helper, patient, goal, false)) continue;
     free(g, helper);
     helper.bed = found?.bed.id ?? -1;
-    helper.care = { kind: 'carry', patient: patient.id, holding: false, ordered: false };
+    helper.care = { kind: 'carry', patient: patient.id, holding: false, ordered: false, left: 0 };
   }
   for (const patient of waiting) {
     if (promised.has(patient) || helperOf(g, patient) || isOutside(g, patient) || patient.hunger >= cfg.day.hunger.feedBelow) continue;
@@ -246,7 +243,7 @@ export function assignCare(g: Battle): void {
     const food = chooseFood(g, helper, patient);
     if (!food || !feedWay(g, helper, patient, food.spot)) continue;
     free(g, helper);
-    helper.care = { kind: 'feed', patient: patient.id, holding: false, ordered: false };
+    helper.care = { kind: 'feed', patient: patient.id, holding: false, ordered: false, left: 0 };
     helper.meal = { eater: patient.id, item: food.item, from: food.from, left: 0, fresh: 1 };
     helper.post = food.spot;
   }
@@ -276,7 +273,7 @@ function feedWay(g: Battle, helper: Otter, patient: Otter, food: TileIndex): boo
 
 /** The otter as it would be on its way to a patient: then it may go where others may not. */
 function asCarrier(o: Otter, patient: Otter): Otter {
-  return { ...o, care: { kind: 'carry', patient: patient.id, holding: false, ordered: false } };
+  return { ...o, care: { kind: 'carry', patient: patient.id, holding: false, ordered: false, left: 0 } };
 }
 
 function busyHands(o: Otter): boolean {
@@ -311,7 +308,7 @@ export function orderHelp(g: Battle, id: number, patientId: number): string | nu
   free(g, o);
   o.order = -1;
   o.bed = found?.bed.id ?? -1;
-  o.care = { kind: 'carry', patient: patient.id, holding: false, ordered: true };
+  o.care = { kind: 'carry', patient: patient.id, holding: false, ordered: true, left: 0 };
   return null;
 }
 
@@ -379,8 +376,6 @@ export function runCare(g: Battle, o: Otter): void {
     endCare(g, o);
     if (bed >= 0) learn(g, o, g.cfg.skills.columns.care, g.cfg.skills.care.carry);
     patient.bed = bed;
-    patient.nursed = careLevel(g, o);
-    if (patient.mending > 0) patient.mending = Math.min(patient.mending, mendTicks(g, patient));
     return;
   }
   const { meal } = o;

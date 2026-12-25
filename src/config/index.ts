@@ -20,6 +20,7 @@ export type * from './growth';
 export type * from './research';
 export type * from './shock';
 export type * from './walls';
+export type * from './wounds';
 export { SKILLS } from './skills';
 export type * from './skills';
 
@@ -73,8 +74,8 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22.
-  version: 24,
+  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22. Build 4: wounds and care, 25.
+  version: 25,
   scenario: 'foundation',
   tickRate: 30,
   journey: {

@@ -11,7 +11,7 @@ import type { PathMode, TileIndex } from '../map/types';
 import { advance, at, counting, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
 import { calendarTick, hourTicks, skyAt } from './calendar';
-import { bedTile, careLevel, carryAlong, endCare, fuelTrip, isCalled, runCare } from './care';
+import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare } from './care';
 import { eachDeckTile, isOuterTile, objectDef } from './derive';
 import { homePower, nextPiece, readiness } from './devices';
 import { tendCrop } from './crops';
@@ -20,7 +20,7 @@ import { addTo, amountOf, available, change, freshAt, goodsAt, kindsIn, lay, lea
 import { fireOtterGun } from './guns';
 import { leaveWork, workable, workOn } from './jobs';
 import { decide, mayWork } from './mind';
-import { goDown, wake, weakness, workSpeed } from './needs';
+import { wake, weakness, workSpeed } from './needs';
 import { digOn, homeSpot, isOutside, wayBack } from './outside';
 import { otterFloor, swapSpots } from './placement';
 import { practise } from './skills';
@@ -372,7 +372,6 @@ function runOtter(g: Battle, o: Otter): void {
       o.bed = -1;
       o.lookAt = g.tick;
     } else if (reach(g, o, tile)) {
-      o.nursed = careLevel(g, o);
       lieDown(g, o);
     }
     return;
@@ -484,13 +483,3 @@ function doHaul(g: Battle, o: Otter, h: Haul): void {
 export function runOtters(g: Battle): void {
   for (const o of g.b.otters) if (!o.down) runOtter(g, o);
 }
-
-/** Hurts an otter. True when it goes down with this hit; the last one down ends the run. */
-export function hurtOtter(g: Battle, o: Otter, damage: number): boolean {
-  o.hp = Math.max(0, o.hp - damage);
-  g.ctx.emit({ type: 'otter.struck', otter: o.id, damage });
-  if (o.hp > 0) return false;
-  goDown(g, o);
-  return true;
-}
-

@@ -10,6 +10,7 @@ import { orderErrand } from './errands';
 import { asksNothing } from './food';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
+import { orderStop } from './wounds';
 import { endRefill, interrupt, outfitFor, putDownLoad, sendForCharge } from './otters';
 import { orderShock } from './shock';
 import { markDig } from './outside';
@@ -60,6 +61,7 @@ type BattleCommand = Extract<
   | 'otter.activity'
   | 'otter.do'
   | 'otter.help'
+  | 'otter.stop'
   | 'crop.mark'
   | 'dig.mark'
   | 'crop.limit'
@@ -327,7 +329,7 @@ function setFor(g: Battle, id: number, change: (o: Otter) => void): CommandResul
 function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
   const chosen = crew(g, id);
   if (chosen.length === 0) return no('noOtter');
-  const able = chosen.filter((o) => activity !== 'cure' || !cureOver(o));
+  const able = chosen.filter((o) => activity !== 'cure' || !cureOver(g, o));
   if (able.length === 0) return no('nothingToCure');
   for (const o of able) {
     if (o.activity === activity) continue;
@@ -425,6 +427,13 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'otter.diet': (ctx, cmd) => (!isInt(cmd.otter) || !DIETS.includes(cmd.diet) ? BAD : inBattle(ctx, (g) => setDiet(g, cmd.otter, cmd.diet))),
   'otter.activity': (ctx, cmd) => (!isInt(cmd.otter) || !ACTIVITIES.includes(cmd.activity) ? BAD : inBattle(ctx, (g) => setActivity(g, cmd.otter, cmd.activity))),
   'otter.do': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, (g) => orderErrand(g, cmd.otter, cmd.tile))),
+  'otter.stop': (ctx, cmd) =>
+    !isInt(cmd.otter)
+      ? BAD
+      : inBattle(ctx, (g) => {
+          const reason = orderStop(g, cmd.otter);
+          return reason ? { ok: false, reason } : OK;
+        }),
   'otter.help': (ctx, cmd) =>
     !isInt(cmd.otter) || !isInt(cmd.patient)
       ? BAD

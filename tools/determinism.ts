@@ -836,7 +836,7 @@ function ward(seed: number): boolean {
       for (const [def, x, y] of [['wall', 6, 5], ['wall', 7, 5], ['wall', 5, 6], ['door', 5, 7], ['hospital', 6, 6], ['hospital', 7, 6]] as const) commands.push({ type: 'build.place', def, tile: at(x, y), turned: false });
       for (const o of b.otters) commands.push({ type: 'otter.mark', otter: o.id, column: 'construction', mark: 'first' }, { type: 'otter.mark', otter: o.id, column: 'care', mark: 'first' });
     }
-    const beds = b.objects.filter((o) => (numbers.objects[o.def]?.patientPace ?? 0) > 0).map((o) => o.id);
+    const beds = b.objects.filter((o) => numbers.objects[o.def]?.forPatients === true).map((o) => o.id);
     if (!went.built && beds.length === 2 && b.jobs.length === 0) {
       went.built = true;
       patients = b.otters.slice(0, 2).map((o) => o.id);

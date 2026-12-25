@@ -145,10 +145,12 @@ export type GameCommand =
   /** Rejects: noOtter, needsResearch. */
   | { type: 'otter.diet'; otter: number; diet: Diet }
   | { type: 'otter.activity'; otter: number; activity: Activity }
-  /** Send an otter to help one that is down: it carries it to a bed, past doors and monsters. Rejects: noOtter, otterDown, notDown, noBed, unreachable. */
   /** This otter does what is on the tile first: a plan, a repair, a stint at a machine. */
   | { type: 'otter.do'; otter: number; tile: number }
+  /** Send an otter to help another, past doors and monsters: it stops its bleeding, or, when there is none, carries one that is down to a bed. Rejects: noOtter (also itself), otterDown, notDown, inBed, noBed, unreachable. */
   | { type: 'otter.help'; otter: number; patient: number }
+  /** An otter on its feet stops its own bleeding. Rejects: noOtter, otterDown, notBleeding, unchanged (it is at it). */
+  | { type: 'otter.stop'; otter: number }
   /** Order racks for a crop on these tiles, those that can take one. Rejects: unknownDef, needsResearch, and as the first tile when none can: notDeck, occupied, edge. */
   /** `more` = goes on with the stroke of the command before, so undo takes both back together. */
   | { type: 'crop.mark'; tiles: TileIndex[]; def: string; more?: boolean }
@@ -240,6 +242,10 @@ export type GameEventBody =
   | { type: 'otter.struck'; otter: number; damage: number }
   | { type: 'otter.down'; otter: number; cause: 'starved' | 'hurt' | 'collapsed' }
   | { type: 'otter.up'; otter: number }
+  /** A hit gave it a major injury. */
+  | { type: 'otter.injured'; otter: number; injury: string }
+  /** Its bleeding was stopped, by `by`: itself or another. */
+  | { type: 'otter.stopped'; otter: number; by: number }
   /** A word about one otter: very low mood, close to exhaustion, or hungry or tired in its own combat stance. */
   | { type: 'otter.notice'; otter: number; about: 'mood' | 'overwork' | 'hungry' | 'tired' }
   | { type: 'otter.ate'; otter: number; item: string }
