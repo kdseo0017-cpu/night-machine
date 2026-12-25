@@ -773,7 +773,7 @@ export class Hud {
     const guide = byId('guide');
     show(guide, this.guideOpen && !off && !board.b.leverDown);
     if (guide.hidden) return;
-    const { lines: all, more } = guideLines(board, session.start !== 'beginning');
+    const { lines: all, more } = guideLines(board, session.start !== 'beginning', session.sky);
     const lines = this.guideList.standing(all, performance.now());
     const next = lines.findIndex(({ done }) => !done);
     if (lines.length === 0) {
@@ -999,7 +999,10 @@ export class Hud {
     }
     if (what === 'food') {
       const { days, missing } = foodGap(board, session.sky);
-      return `<b>${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>${escape(t(missing > 0 ? 'food.gap' : 'food.lasts', { days: days.toFixed(1), n: missing.toFixed(1) }))}`;
+      const has = `<b>${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>`;
+      // Weeks before the dark nobody counts the days to the light.
+      if (!session.sky.dark && session.sky.toDark > cfg.era.noticeHours * session.hourTicks) return has;
+      return `${has}${escape(t(missing > 0 ? 'food.gap' : 'food.lasts', { days: days.toFixed(1), n: missing.toFixed(1) }))}`;
     }
     const { day } = cfg;
     const [ask = '', of = ''] = what.split(':');

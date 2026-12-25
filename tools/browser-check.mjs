@@ -1894,6 +1894,19 @@ expect((await battle()).leverDown, 'pulling the lever on the move anchors first'
 
 /** Is the line about leaving there? */
 const urgent = async () => ((await page.isVisible('#banner')) ? 1 : 0);
+/**
+ * The dark era by the config: shale for so many hours more than it lasts with the modules there are, the seconds it takes
+ * at the highest speed (12), the last day before it, and the hours of fuel to have.
+ */
+const theDark = async () => {
+  const { era, time, fuel } = await page.evaluate(() => globalThis.nightMachine.calendar());
+  const hours = era.darkDays * time.hoursPerDay;
+  return { driving: (more) => (hours + more) * fuel.perHour, inside: (hours * time.hourSeconds) / 12, last: era.lightDays, goal: hours + era.warningHours };
+};
+const shaleAboard = async () => {
+  const has = await battle();
+  return [...Object.values(has.stock), ...has.objects.map((o) => o.holds), ...has.otters.map((o) => (o.carry ? { [o.carry.item]: o.carry.amount } : {}))].reduce((n, x) => n + (x.shale ?? 0), 0);
+};
 /** Plays to the two-hour warning before the dark. */
 const toWarning = rushing(async () => {
   for (const end = Date.now() + 150000 * PATIENCE; Date.now() < end && !(await urgent()); await wait(60)) {
@@ -1935,7 +1948,8 @@ expect(fires > 0, `fire killed ${fires} of ${over.state.battle.records[0].count}
 // ---------------------------------------------------------------- the dark era, with fuel enough this time
 if (plays('dark')) {
 await open('#startLast');
-await debug({ type: 'debug.goods', item: 'shale', amount: 150 });
+const { driving, inside, goal } = await theDark();
+await debug({ type: 'debug.goods', item: 'shale', amount: Math.max(1, Math.round(driving(3)) - (await shaleAboard())) });
 await toWarning();
 expect((await text('#banner')).includes('지금 출발하세요') && !(await text('#say')).includes('암흑기입니다'), 'with fuel enough one line says to leave');
 await wait(500);
@@ -1979,7 +1993,7 @@ await wordsWhole('the grace');
 await clear('the grace');
 await atGenerator('#drive');
 await until('moving again', (x) => x.state.battle.travel.phase === 'moving' && x.state.battle.era.grace < 0, 15);
-const w = await playOn('the light', (x) => x.state.battle.era.survived > 0, 200);
+const w = await playOn('the light', (x) => x.state.battle.era.survived > 0, 1.5 * inside);
 await wait(500);
 expect(!w.over && (await page.isVisible('#result')), 'the first dark era ends with a result screen');
 expect(await paused(), 'the game waits behind it');
@@ -1999,7 +2013,7 @@ await press('#result [data-act="goOn"]');
 await wait(300);
 expect(!(await page.isVisible('#result')) && !(await paused()), 'the game goes on after it');
 await generator();
-expect((await text('#drive b')) === '정박' && (await text('#eraFuel')).endsWith('/ 50시간'), `driving in the light the line shows the ordinary goal (${await text('#eraFuel')})`);
+expect((await text('#drive b')) === '정박' && (await text('#eraFuel')).endsWith(`/ ${goal}시간`), `driving in the light the line shows the ordinary goal (${await text('#eraFuel')})`);
 await closeCard();
 // The record opens in the game too.
 await page.setInputFiles('#file', file);
@@ -2037,10 +2051,9 @@ const ownSave = await kept();
 const leftSave = await kept('-left');
 const savedTick = JSON.parse(ownSave).log.endTick;
 // Enough for the dark, but not for leaving two hours before it.
-const has = await battle();
-const fuelAboard = [...Object.values(has.stock), ...has.objects.map((o) => o.holds), ...has.otters.map((o) => (o.carry ? { [o.carry.item]: o.carry.amount } : {}))].reduce((n, x) => n + (x.shale ?? 0), 0);
+const { driving, inside, last } = await theDark();
 await debug({ type: 'device.power', object: (await find('rig')).id, on: false });
-await debug({ type: 'debug.goods', item: 'shale', amount: 490 - fuelAboard });
+await debug({ type: 'debug.goods', item: 'shale', amount: driving(1) - (await shaleAboard()) });
 await toWarning();
 await generator();
 expect((await page.locator('#drive').count()) === 1 && /\d+초 뒤에 출발하면 연료가 충분합니다/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `it does not say to leave while that wastes fuel (${await text('#banner')})`);
@@ -2078,7 +2091,7 @@ expect(await paused(), 'and nothing sets it going again');
 await shot('15-swallowed');
 await wordsWhole('swallowed');
 const offers = async () => (await page.locator('#result [data-act="load"]').allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
-expect((await offers()).join('|').match(/^암흑기 2시간 전 불러오기 8일째 22:\d\d\|마지막 저장 불러오기 8일째 07:\d\d$/) !== null, `a lost run offers both of its saves, and says from when they are (${await offers()})`);
+expect(new RegExp(`^암흑기 2시간 전 불러오기 ${last}일째 22:\\d\\d\\|마지막 저장 불러오기 ${last}일째 07:\\d\\d$`).test((await offers()).join('|')), `a lost run offers both of its saves, and says from when they are (${await offers()})`);
 expect((await text('#result h2')).includes('너무 오래 멈춰'), 'and why it was lost');
 await press('#result [data-act="look"]');
 await press('#options');
@@ -2132,10 +2145,10 @@ const warned = await kept('-warning');
 expect((await kept()) === ownSave && warned !== ownSave, 'to the title while standing in the dark: the last seconds take the place of no save');
 await press('#goOn');
 expect((await world()).clock.tick === JSON.parse(warned).log.endTick && (await paused()), '"continue" opens the newest save, the one of the warning');
-const w = await driveOn('the fuel runs out', () => false, 200);
+const w = await driveOn('the fuel runs out', () => false, 1.5 * inside);
 await wait(500);
 expect(w.over?.reason === 'battle.lose.swallowed' && (await text('#result h2')).includes('연료가 떨어져'), `a loss for want of fuel says so (${await text('#result h2')})`);
-expect(/^마지막 저장 불러오기 9일째 06:00\|암흑기 2시간 전 불러오기 8일째 22:\d\d$/.test((await offers()).join('|')), `the save from before the dark is still there (${await offers()})`);
+expect(new RegExp(`^마지막 저장 불러오기 (\\d+)일째 06:00\\|암흑기 2시간 전 불러오기 ${last}일째 22:\\d\\d$`).exec((await offers()).join('|'))?.[1] > last, `the save from before the dark is still there (${await offers()})`);
 await shot('27-out-of-fuel');
 await wordsWhole('out of fuel');
 await press('#result [data-save="warning"]');

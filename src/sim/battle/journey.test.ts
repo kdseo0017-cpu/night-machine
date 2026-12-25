@@ -18,6 +18,9 @@ const DARK = B.era.lightDays * B.time.hoursPerDay;
 const LIGHT = DARK + B.era.darkDays * B.time.hoursPerDay;
 const RAIDS: Partial<BattleConfig> = { raids: B.raids };
 
+/** One tank has room for the whole dark era: what these tests look at is the fuel, not where it lies. */
+const DEEP: Partial<BattleConfig> = { objects: { ...B.objects, fuelTank: { ...B.objects.fuelTank!, tankVolume: 2 * fuelGoal(B) * B.fuel.perHour } } };
+
 const drive = (t: Bench): void => {
   t.step({ type: 'travel.set', moving: true });
   t.until(() => t.b.travel.phase === 'moving', t.seconds(B.travel.foldSeconds) + 2);
@@ -32,7 +35,7 @@ const at = (hour: number, over: Partial<BattleConfig> = {}): Bench => {
 describe('decided numbers (docs/DECISIONS.md)', () => {
   it('are pinned here and nowhere else', () => {
     expect([B.travel.speed, B.travel.foldSeconds, B.travel.lowerSeconds, B.era.graceSeconds, B.era.creditSeconds]).toEqual([1.5, 5, 5, 15, 30]);
-    expect([B.era.lightDays, B.era.darkDays, B.era.warningHours, B.era.noticeHours]).toEqual([8, 2, 2, 24]);
+    expect([B.era.lightDays, B.era.darkDays, B.era.warningHours, B.era.noticeHours]).toEqual([24, 4, 2, 24]);
     expect(B.raids).toMatchObject({ gapDays: { from: 3, to: 5 }, quietHours: 12, chance: 0.15, signal: { outputPer: 25, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04 } });
     expect(B.raids.adjust).toEqual({ stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 });
     expect([B.start.signal, B.otter.movingHitShare]).toEqual([48, 0.5]);
@@ -321,7 +324,7 @@ describe('the dark era', () => {
   it('warns two hours before, keeps everyone up and at work, and a day before if fuel is short', () => {
     const t = at(DARK - B.era.noticeHours);
     expect(eventsOf(t.step(), 'era.notice')).toHaveLength(1);
-    const rich = at(DARK - B.era.noticeHours, { start: { ...CORNERS, fuel: B.fuel.capacity, goods: { shale: 200 } } });
+    const rich = at(DARK - B.era.noticeHours, { ...DEEP, start: { ...CORNERS, fuel: B.fuel.capacity, goods: { shale: fuelGoal(B) * B.fuel.perHour - B.fuel.capacity } } });
     expect(eventsOf(rich.step(), 'era.notice')).toHaveLength(0);
     setHour(t, DARK - B.era.warningHours);
     expect(eventsOf(t.step(), 'era.warning')).toHaveLength(1);
@@ -490,7 +493,7 @@ describe('the dark era', () => {
       const store = Math.min(B.fuel.capacity, pieces);
       const objects = CORNERS.objects.filter((o) => digs || o.def !== 'mill');
       const extra = [[1, 5]].map(([x, y]) => ({ def: 'fuelTank', x: x!, y: y!, turned: false }));
-      const t = at(hour, { start: { ...CORNERS, objects: [...objects, ...extra], fuel: store, goods: { shale: pieces - store } } });
+      const t = at(hour, { ...DEEP, start: { ...CORNERS, objects: [...objects, ...extra], fuel: store, goods: { shale: pieces - store, preservedMeal: 40 /* nobody goes down for want of food on the way */ } } });
       return t;
     };
     const plan = (t: Bench): FuelPlan => fuelPlan(readBattle(t.sim, t.world)!, skyAt(t.config, calendarTick(t.b, t.world.clock)));
@@ -535,7 +538,7 @@ describe('the dark era', () => {
         drive(t);
         return t;
       };
-      const short = driving(37, DARK - 17);
+      const short = driving(DRIVE - 11, DARK - 17);
       expect(plan(short)).toMatchObject({ advice: 'anchorDig', needFor: 'driving' });
       expect(plan(short).need).toBeCloseTo(DRIVE + 17, 0);
       expect(plan(driving(DRIVE + 5, DARK - 17)).advice).toBe('anchor');

@@ -73,6 +73,18 @@ describe('fuel and food behind a wall', () => {
     }
   });
 
+  it('are asked for the last day and the dark, never for the weeks before it', () => {
+    const t = closed(true);
+    const asked = (hour: number): number => {
+      setHour(t, hour);
+      return foodGap(board(t), skyAt(t.config, calendarTick(t.b, t.world.clock))).days;
+    };
+    const most = B.era.darkDays + B.era.noticeHours / B.time.hoursPerDay;
+    expect(asked(B.time.workFrom)).toBeCloseTo(most);
+    expect(asked(DARK - B.era.noticeHours)).toBeCloseTo(most, 1);
+    expect(asked(DARK - 6)).toBeCloseTo(B.era.darkDays + 6 / B.time.hoursPerDay, 1);
+  });
+
   it('do not count behind a locked door either, and the notice names them; unlocked they do', () => {
     const t = closed(true);
     give(t, { tile: t.at(-4, 6) }, 'shale', 120);

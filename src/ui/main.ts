@@ -990,6 +990,11 @@ requestAnimationFrame(frame);
   /** The rectangle around the whole machine. */
   box: () => ({ ...session.board().d.box }),
   hash: () => hashWorld(session.world),
+  /** The numbers of the calendar and of the drive, so that a check need not know them. */
+  calendar: () => {
+    const { era, time, fuel } = session.board().cfg;
+    return structuredClone({ era, time, fuel });
+  },
   /** Where the monsters are seen, by id: they glide between their tiles. */
   monsters: () => [...show.monsters].map(([id, { x, y }]) => ({ id, x, y })),
   painter: () => ({ kind: painter.kind, ...painter.counts() }),
