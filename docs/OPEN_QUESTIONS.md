@@ -860,6 +860,13 @@ The director decided: turrets do too much by themselves. The flame turret aims a
 - **HA-R5 Clicking.** The order goes out at the press, since monsters run. The mouse means the nearest monster within 0.95 tiles. Another right click on the same monster within 0.35 s belongs to the first one and does not take it back. A double click counts within the same time; a single click on one of the picked turrets then picks that one alone.
 - **HA-R6 What is drawn.** The build preview shows only the range, no cone. The picked turret shows its range too, and the cone toward the monster under the mouse, else toward the one it is sent to. The ring round that one is thin; round the one under the mouse it is fainter. With all of them picked their fields are one. Beside the mouse stands "Burn this one" or "Let it aim by itself", and the card has one line about it.
 - **HA-R7 Power.** A turret that is sent somewhere is as urgent as its target: one that is far from the walls may lose its power to others.
+- **HA-R8 Basic turrets and mortars too** [ops, for testing: a commanding monster that stands behind the others is to be picked out by hand]. HA-R1 to R7 hold for them, and a double click picks all of that kind. Only these rules differ:
+  - **Basic turret:** it must see the monster itself, as the flame turret must. Whoever stands in between stops no shot, as before, and its chance to hit is the same.
+  - **Mortar, sight:** it is enough that any turret or otter sees the monster, as whenever a mortar fires.
+  - **Mortar, where it aims:** at the tile where the monster stands when it fires, and not where a shell would hit the most. It does not aim ahead: one that runs on is out from under the shell, and at most the splinters get it.
+  - **Mortar, too near:** nearer than its least range is out of its range, so the order is refused there and ends there.
+  - **Drawn** is for a mortar the ground that its shell sweeps around the monster; for a basic turret only the ring.
+  - **Power** (HA-R7) matters more here: a commander behind the others is far from the walls, and when power is short a turret sent to it is among the first to go dark. To be decided with the commander.
 - **For bots:** `{ type: 'turret.aim', tiles, monster }`, at most when something changes, not every tick. `sameKind(board, tile)` gives the turrets, `aimProblem(board, tile, id)` is null when one can take the order, `sentTo(board, tile)` is whom it has now (all in `src/sim/battle/byHand.ts`). An order that changes nothing is refused as `unchanged`.
 - `tools/aim-check.mjs` plays it with a real mouse and takes the pictures.
 
