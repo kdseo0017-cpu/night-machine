@@ -310,6 +310,8 @@ export interface Job {
   /** What it works on. 'object' = a deck object (or the tile where one goes); 'crop' = a rack for a crop, 'deck' = a new module. */
   layer: 'base' | 'mount' | 'object' | 'crop' | 'deck';
   tile: TileIndex;
+  /** The first plan of the stroke of the mouse in which it was placed, when that was another one. */
+  stroke?: number;
   /** build: the record to build. */
   def: string;
   turned: boolean;

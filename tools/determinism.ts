@@ -221,7 +221,8 @@ function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): G
     },
   };
 }
-const QUICK = [quick(battleConfig, { lightDays: 1, darkDays: 1 }), quick(START_CONFIGS.lastDay, { darkDays: 1 })];
+// The clock of the colony stands still in every raid: after a dark era of a whole day hardly a run would come out into the light. In the longer one an otter goes down.
+const QUICK = [quick(battleConfig, { lightDays: 1, darkDays: 0.5 }), quick(START_CONFIGS.lastDay, { darkDays: 0.25 })];
 const battleSeeds = Math.max(2, Math.ceil(seeds * 0.75));
 const battleTicks = Math.round((ticks * 5) / 3);
 const accepted = new Set<string>();

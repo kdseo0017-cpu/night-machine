@@ -1066,7 +1066,7 @@ function couldStand(b: BattleState, cfg: BattleConfig, config: GameConfig, cost:
 
 /**
  * Nobody stands about while there is something to do that the player has asked for: with an idle otter whose working hours
- * these are, a plan that all goods aboard would do for gets on within `HOURS`, and what is marked for digging is dug when
+ * these are, a plan that all goods aboard would do for and that is next in the line gets on within `HOURS`, and what is marked for digging is dug when
  * there is a way to it and room for a load. Feed it the open battle every now and then.
  */
 export class IdleWatch {
@@ -1082,7 +1082,7 @@ export class IdleWatch {
     const idle = b.raid || b.leverDown ? [] : b.otters.filter((o) => o.idle && !o.down && !o.asleep && o.outfit === 'work' && takesWork(config, b, clock, o) && o.exhaustion < cfg.day.exhaustion.wornOutFrom);
     const works = idle.some((o) => o.marks.construction !== 'never' && o.marks.crafting !== 'never');
     const open = (j: BattleState['jobs'][number]): boolean => j.otter < 0 && j.layer !== 'deck' && j.kind === 'build' && jobOpen(g, j);
-    const waits = works ? b.jobs.filter((j) => open(j) && couldStand(b, cfg, config, j.cost)) : [];
+    const waits = works ? this.next(g).filter((j) => open(j) && couldStand(b, cfg, config, j.cost)) : [];
     const benches = b.objects.filter((o) => cfg.objects[o.def]?.device?.recipes);
     const mark = JSON.stringify([b.jobs.map((j) => [j.id, j.got, j.done]), benches.map((o) => [o.holds, o.progress]), b.otters.map((o) => (o.haul?.to.at === 'job' || o.device >= 0 ? [o.x, o.y, o.carry] : 0))]);
     if (waits.length === 0 || mark !== this.plans.mark) this.plans = { tick: now, mark };
@@ -1100,6 +1100,22 @@ export class IdleWatch {
     if (!digs) this.digs = now;
     else if (now - this.digs > long) out.push(`nobody digs what is marked, and ${idle.map((o) => o.id).join(', ')} stand about`);
     return out;
+  }
+
+  /** The plans that nobody stands before in the line: none ahead of them takes any of the kinds that they need. */
+  private next({ b, cfg }: Board): BattleState['jobs'] {
+    const rank = (j: BattleState['jobs'][number]): number => (b.otters.some((o) => o.errand?.at === 'job' && o.errand.id === j.id) ? 0 : j.kind === 'repair' ? 1 : 2);
+    const recipes: Record<string, { takes: Goods }> = Object.assign({}, ...Object.values(cfg.objects).map((o) => o.device?.recipes ?? {}));
+    const kinds = (goods: Goods): string[] => Object.keys(goods).flatMap((item) => [item, ...kinds(recipes[item]?.takes ?? {})]);
+    const taken = new Set<string>();
+    return [...b.jobs]
+      .sort((p, q) => rank(p) - rank(q) || (p.stroke ?? p.id) - (q.stroke ?? q.id) || p.id - q.id)
+      .filter((j) => {
+        const own = kinds(j.cost);
+        const free = !own.some((item) => taken.has(item));
+        for (const item of own) taken.add(item);
+        return free;
+      });
   }
 
   /** Volume that is free on the bare floor, on tiles that nothing lies on yet. */

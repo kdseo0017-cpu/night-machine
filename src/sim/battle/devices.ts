@@ -5,13 +5,13 @@
  */
 import type { BattleConfig, DeviceDef } from '../../config';
 import type { TileIndex } from '../map/types';
-import { at, nobodyMay, type Battle, type Board } from './battle';
+import { at, changed, counted, counting, nobodyMay, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, hourTicks, skyAt, takesWork } from './calendar';
 import { addedModules, footprint, objectDef, roomAt } from './derive';
 import { cropDraw, cropPower } from './crops';
 import { owed, wanted } from './food';
-import { amountOf, atHand, available, awaited, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, missing, objectAt, objectBusy, plansLack, plansTake, promised, putDown, room, rooted, total, trayRoom, volumeOf } from './goods';
-import { claimOf, lentAll, turnsOf } from './turns';
+import { amountOf, atHand, available, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, objectAt, objectBusy, promised, putDown, room, rooted, total, trayRoom, volumeOf } from './goods';
+import { lentAll, shareFor, turnsOf } from './turns';
 import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
@@ -50,23 +50,9 @@ export function inputsOf(device: DeviceDef, makes: string): { item: string; per:
   return device.takes ? [device.takes] : [];
 }
 
-/**
- * How much of an item is a device's to use, with what lies in its tray. What plans lack of it is theirs, and so is what
- * the turrets take that plans wait for: a stock target never holds up building. But when a plan waits for the very thing
- * the device makes, as much as that takes is the device's, those plans first that can be finished (./turns.ts). A piece
- * that has all it takes is finished in any case.
- */
+/** How much of an item is a device's to use for a product, with what lies in its tray: what the line of plans leaves to it (./turns.ts). */
 export function leftFor(g: Board, o: DeckObject, input: { item: string; per: number }, makes: string): number {
-  const all = allOf(g, o, input.item);
-  const least = makes === o.makes && rooted(g, o) ? input.per : 0;
-  const turns = turnsOf(g);
-  const plans = plansLack(g, input.item);
-  const sure = awaited(g, makes, (j) => turns.sure.has(j.id)) * input.per;
-  if (sure > 0) return Math.max(least, Math.min(all, Math.max(all - plans, sure)));
-  // What the plans leave that can be finished.
-  const rest = all - claimOf(g, input.item, turns);
-  const own = awaited(g, makes) * input.per;
-  return Math.max(least, Math.min(rest, own > 0 ? Math.max(all - plans, own) : all - plans - plansTake(g, input.item)), 0);
+  return shareFor(g, o, input.item, makes, allOf(g, o, input.item));
 }
 
 /** What lies free of an item or is handed on, and what is in the device already or on its way there. */
@@ -89,16 +75,15 @@ function lacks(g: Board, o: DeckObject, device: DeviceDef, item: string): 'noInp
 }
 
 /**
- * A piece that was begun, and out of which something was taken, is given up when it cannot go on and a plan that can be
- * finished needs something else from this bench, or what lies in it. It comes from saves of the time when plans took steel out of a piece.
+ * A piece that was begun, and out of which something was taken, is given up when what it lacks is not kept for it: the
+ * bench has something else to do. It comes from saves of the time when plans took steel out of a piece.
  */
 export function givesUp(g: Board, o: DeckObject): boolean {
   const { device } = objectDef(g.cfg, o);
   if (!device?.recipes || device.dishes || o.progress === 0 || rooted(g, o)) return false;
-  const { products, sure } = turnsOf(g);
-  if (products.includes(o.makes)) return false;
-  const takes = device.recipes[o.makes]?.takes ?? {};
-  return device.makes.some((item) => products.includes(item) || (takes[item] && (amountOf(o.holds, item) < takes[item] || g.b.jobs.some((j) => sure.has(j.id) && missing(j, item) > 0))));
+  const { left, parts } = turnsOf(g);
+  const kept = parts[o.makes] ?? left;
+  return inputsOf(device, o.makes).some((input) => amountOf(kept, input.item) < input.per);
 }
 
 /** The kind of goods a device has too little of for the piece it would make, or ''. */
@@ -118,7 +103,17 @@ export function roomFor(g: Board, o: DeckObject, item: string): boolean {
  * products that is wanted and for which everything is there, those that plans wait for before all others. '' = nothing,
  * and why; `for` = the product that this is about.
  */
-export function nextPiece(g: Board, o: DeckObject): { item: string; for: string; why: 'enough' | 'noInput' | 'plansFirst' | 'noProject' | 'noKitchen' | null } {
+export function nextPiece(g: Board, o: DeckObject): Next {
+  return counting(g, () => counted(g, `next ${o.id}`, () => pieceFor(g, o)));
+}
+
+interface Next {
+  item: string;
+  for: string;
+  why: 'enough' | 'noInput' | 'plansFirst' | 'noProject' | 'noKitchen' | null;
+}
+
+function pieceFor(g: Board, o: DeckObject): Next {
   const device = objectDef(g.cfg, o).device as DeviceDef;
   if (device.researches) return { item: '', for: '', why: projectNow(g) === '' ? 'noProject' : null };
   if ((o.progress > 0 && !givesUp(g, o)) || (device.dishes ? crewOf(g, o) && roomFor(g, o, o.makes) : !device.picks && wanted(g, o.makes))) return { item: o.makes, for: o.makes, why: lacks(g, o, device, o.makes) };
@@ -142,7 +137,9 @@ export function choose(g: Battle, o: DeckObject): void {
   if (!device?.picks) return;
   if (o.progress > 0) return;
   const { item } = nextPiece(g, o);
-  if (item !== '') o.makes = item;
+  if (item === '' || item === o.makes) return;
+  o.makes = item;
+  changed(g);
 }
 
 /**
@@ -150,6 +147,10 @@ export function choose(g: Battle, o: DeckObject): void {
  * its tray does not hold enough for the next piece.
  */
 export function readiness(g: Board, o: DeckObject): DeviceStatus {
+  return counting(g, () => counted(g, `ready ${o.id}`, () => stateOf(g, o)));
+}
+
+function stateOf(g: Board, o: DeckObject): DeviceStatus {
   const { device } = objectDef(g.cfg, o);
   if (!device) return 'working';
   if (g.b.leverDown) return 'leverDown';
@@ -242,8 +243,13 @@ export interface HomePower {
 
 /** The engine first, then the freezer racks, then the lamps over the crops, the devices from what is left [director]. With the lever down all of it goes to the turrets. */
 export function homePower(g: Board, asking?: DeckObject): HomePower {
+  return counting(g, () => counted(g, `power ${asking?.id ?? -1}`, () => powerFor(g, asking)));
+}
+
+/** What comes before the devices: the engine, and the freezer racks that get power. */
+export function coldRacks(g: Board): Pick<HomePower, 'engine' | 'cooling' | 'cooled'> {
   const { cfg, b } = g;
-  const out: HomePower = { engine: 0, cooling: 0, cooled: new Set(), growing: 0, lit: new Set(), demand: 0, share: 0, powered: new Set() };
+  const out = { engine: 0, cooling: 0, cooled: new Set<number>() };
   if (b.leverDown) return out;
   out.engine = b.travel.phase === 'moving' ? cfg.travel.engineDraw : 0;
   let left = Math.max(0, outputOf(g) - out.engine);
@@ -258,6 +264,15 @@ export function homePower(g: Board, asking?: DeckObject): HomePower {
       out.cooled.add(o.id);
     }
   }
+  return out;
+}
+
+function powerFor(g: Board, asking?: DeckObject): HomePower {
+  const { cfg, b } = g;
+  const out: HomePower = { engine: 0, cooling: 0, cooled: new Set(), growing: 0, lit: new Set(), demand: 0, share: 0, powered: new Set() };
+  if (b.leverDown) return out;
+  Object.assign(out, coldRacks(g));
+  let left = Math.max(0, outputOf(g) - out.engine - out.cooling);
   Object.assign(out, cropPower(g, left));
   left -= out.growing;
   const running: { id: number; draw: number; since: number }[] = [];
@@ -325,6 +340,7 @@ function putOut(g: Battle, o: DeckObject, device: DeviceDef): void {
       if (amount < 1) return;
       change(o.holds, item, -amount);
       lay(g, tile, item, amount, 1);
+      changed(g);
       left -= amount;
     };
     for (const tile of beside) if (left >= lot && fitsOn(tile) >= lot) put(tile, lot);
@@ -349,12 +365,18 @@ function passOn(g: Battle, o: DeckObject, device: DeviceDef): void {
       if (amount < 1) continue;
       change(o.holds, item, -amount);
       change(tank.holds, item, amount);
+      changed(g);
     }
   }
 }
 
 /** One tick of every device that runs. */
 export function runDevices(g: Battle): void {
+  counting(g, () => runEach(g));
+}
+
+/** Says so whenever something changes that the machines and the plans look at. */
+function runEach(g: Battle): void {
   const { b, cfg } = g;
   let power: HomePower | null = null;
   for (const o of b.objects) {
@@ -362,7 +384,10 @@ export function runDevices(g: Battle): void {
     if (!device) continue;
     if (objectDef(cfg, o).onHull) passOn(g, o, device);
     else putOut(g, o, device);
-    if (givesUp(g, o)) o.progress = 0;
+    if (givesUp(g, o)) {
+      o.progress = 0;
+      changed(g);
+    }
     const worker = device.crewed ? b.otters.find((x) => x.device === o.id && atWork(g, x)) : undefined;
     if ((device.crewed && !worker) || readiness(g, o) !== 'working') continue;
     if (device.draw > 0) {
@@ -374,13 +399,17 @@ export function runDevices(g: Battle): void {
     const speed = (worker ? workSpeed(g, worker, skill) : 1) * roomFactor(g, o) * groundFactor(g, device, o) * (device.draw > 0 ? (power?.share ?? 1) : 1);
     if (worker && speed > 0) practise(g, worker, skill);
     if (device.researches) {
+      const project = projectNow(g);
       study(g, Math.round(1000 * speed));
+      if (projectNow(g) !== project) changed(g);
       continue;
     }
+    if (o.progress === 0) changed(g);
     o.progress += Math.round(1000 * speed);
     if (o.progress < pieceTicks(g, device, o.makes) * 1000) continue;
     o.progress = 0;
     finishPiece(g, o, device, worker);
+    changed(g);
   }
 }
 
