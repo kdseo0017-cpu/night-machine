@@ -114,6 +114,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #letters, #chips { display: grid; gap: 4px; justify-items: end; }
 #letters:empty, #chips:empty { display: none; }
 .chip span { white-space: pre-line; }
+/* The way to the lever lies over any window. */
+#news:has(.urgent) { z-index: 9; }
 .chip.urgent { animation: ready 0.7s infinite alternate; }
 #letters .allClosed { padding: 3px 12px; background: var(--panel); }
 #letters .chip { border-left-width: 5px; padding-right: 2px; }
