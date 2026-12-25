@@ -944,7 +944,7 @@ function wounded(seed: number): boolean {
     const commands: GameCommand[] = [];
     // The next raid finds them whole again and is larger, until one of them is hurt; the lever comes up as soon as one is over.
     if (!b.raid && b.leverDown) commands.push({ type: 'lever.set', down: false });
-    if (!b.raid && !b.leverDown && i % (20 * tickRate) === 0 && b.otters.every((o) => o.hp > 90)) commands.push({ type: 'debug.raid', count: 12 + 3 * b.records.length });
+    if (!b.raid && !b.leverDown && i % (20 * tickRate) === 0 && b.otters.every((o) => o.hp > 90)) commands.push({ type: 'debug.raid', count: 12 + 6 * b.records.length });
     if (b.raid && !b.leverDown) commands.push({ type: 'lever.set', down: true });
     // Every other one is told to see to itself.
     for (const o of b.otters) if (o.bleeding > 0 && !o.down && o.id % 2 === b.records.length % 2 && i % tickRate === 0) commands.push({ type: 'otter.stop', otter: o.id });
