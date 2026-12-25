@@ -10,6 +10,7 @@
  */
 
 import { dayNumbers, type Column, type DayConfig } from './day';
+import { growthNumbers, type GrowthConfig } from './growth';
 import { projects, type ProjectDef } from './research';
 
 /** Amounts of goods by item id. Only what is there: no zero entries in the state. */
@@ -88,6 +89,8 @@ export interface StructureDef {
   buildSeconds: number;
   /** The research project that opens it; '' = it can be built from the start. */
   needs: string;
+  /** Share of each kind of goods that taking it down gives back while it is intact; `work.demolishRefund` for a kind not named here. */
+  back?: Record<string, number>;
 }
 
 /** A gun. Turret kinds are keyed by their building id; the otters' gun by `BattleConfig.otter.weapon`. */
@@ -243,6 +246,8 @@ export interface BattleConfig {
   start: StartDef;
   /** Build 2: needs, mood, food, the work table, rooms, the second module. */
   day: DayConfig;
+  /** Build 3: the tiers of the generator. */
+  growth: GrowthConfig;
   time: {
     /** Seconds of play in one game hour. */
     hourSeconds: number;
@@ -385,8 +390,6 @@ export interface BattleConfig {
     zero: number;
   };
   power: {
-    /** Generator output in the unit of `WeaponDef.draw`. */
-    output: number;
     /** Share of its `draw` a turret takes all the time with the lever down; it needs the rest only to fire. */
     standbyShare: number;
     /** A turret that is switched on keeps its power at least this long while it has a target. */
@@ -616,6 +619,7 @@ export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
   start: beginning,
   day: dayNumbers,
+  growth: growthNumbers,
   time: { hourSeconds: 30, hoursPerDay: 24, wake: 6, workFrom: 7, workTo: 19, bed: 22 }, // [approved, for testing]
   era: {
     on: true,
@@ -859,7 +863,6 @@ export const battleNumbers: BattleConfig = {
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
-    output: 500, // [test]
     standbyShare: 0.1, // [director 2026-12-22]
     holdSeconds: 1.5, // [test]
     block: 'turret', // [director]

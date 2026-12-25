@@ -7,6 +7,7 @@ import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
 import { fuelNobody, fuelRate, full, hasFuel, heldFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
 import { materials, plansTake, total } from '../sim/battle/goods';
+import { moduleCap, outputOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
@@ -488,7 +489,7 @@ export class Hud {
     for (const e of document.querySelectorAll<HTMLElement>('#bar [data-item]')) put(e, String(aboard(board, e.dataset.item ?? '')));
     put(byId('signal'), String(Math.round(b.signal)));
 
-    const { output } = cfg.power;
+    const output = outputOf(board);
     const home = homePower(board);
     const drawn = home.engine + home.cooling + Math.min(home.demand, Math.max(0, output - home.engine - home.cooling));
     // In a fight the turrets tell it themselves; the bar beside the mouse does while one is placed (docs/DECISIONS.md, 2026-12-23, addendum 12).
@@ -659,7 +660,7 @@ export class Hud {
         on = (tool.kind === 'build' || tool.kind === 'crop') && tool.def === id;
         if (id === 'module') {
           on = tool.kind === 'module';
-          usable = 1 + b.joined.length < board.cfg.day.module.most;
+          usable = 1 + b.joined.length < moduleCap(board);
         }
       }
       const shut = lockText(board, id) !== '';
@@ -692,7 +693,7 @@ export class Hud {
         return t('about.demolish', { share: Math.round(cfg.work.demolishRefund * 100), rubble: Math.round(cfg.work.rubbleRefund * 100) });
       case 'module': {
         // At the cap it says what would lift it (docs/DECISIONS.md, "Modules and the heart generator").
-        if (1 + board.b.joined.length >= cfg.day.module.most) return t('reason.tier');
+        if (1 + board.b.joined.length >= moduleCap(board)) return t('reason.tier');
         const { store } = readFuel(board);
         const rate = fuelRate(board);
         return t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
@@ -807,7 +808,7 @@ export class Hud {
       const { share, draw, driving } = homeLine(board);
       const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
       // What is left once the machine drives says before the start what will slow down (docs/design/power-research-craft-skills.md, 2.12).
-      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', cfg.power.output)}${row('power.engine', engine)}${row('power.cooling', cooling)}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
+      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.engine', engine)}${row('power.cooling', cooling)}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
     }
     if (what === 'food') {
       const { days, missing } = foodGap(board, session.sky);

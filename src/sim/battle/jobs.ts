@@ -434,8 +434,12 @@ export function demolishGives(g: Board, tile: TileIndex): Goods {
 function refund(g: Board, def: string, wrecked: boolean): Goods {
   const price = priceOf(g, def);
   if (wrecked) return shareOf(materials(g.cfg, price), g.cfg.work.rubbleRefund, false);
-  const out = shareOf(price, g.cfg.work.demolishRefund, false);
-  for (const item of Object.keys(price)) if (g.cfg.items[item]?.piece) out[item] = price[item] ?? 0;
+  const shares = g.cfg.structures[def]?.back ?? {};
+  const out: Goods = {};
+  for (const item of Object.keys(price)) {
+    const share = g.cfg.items[item]?.piece ? 1 : (shares[item] ?? g.cfg.work.demolishRefund);
+    Object.assign(out, shareOf({ [item]: price[item] ?? 0 }, share, false));
+  }
   return out;
 }
 

@@ -5,7 +5,8 @@ import { gaugeHtml } from '../../ui/bits';
 import { powerGauge, turretDraw, type PowerGauge } from './power';
 import { bench } from './testHelpers';
 
-const { output, block } = battleConfig.battle.power;
+const { block } = battleConfig.battle.power;
+const { output } = battleConfig.battle.growth.tiers[0]!;
 const BASIC = turretDraw(battleConfig, block);
 
 /** The bar with `n` turrets standing and one of `def` in hand; the last `planned` of them are only plans. */

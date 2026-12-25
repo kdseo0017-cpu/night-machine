@@ -15,6 +15,7 @@ import { battleNumbers, bigRaid, lastDay, type BattleConfig } from './battle';
 export type * from './battle';
 export { COLUMNS, MARKS } from './day';
 export type * from './day';
+export type * from './growth';
 export type * from './research';
 
 /**
@@ -67,6 +68,7 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
+  // Reserved: 18 for the growing base, 19 for the defences, 20 for skills and food (build 3, stages 2 to 4).
   version: 17,
   scenario: 'foundation',
   tickRate: 30,

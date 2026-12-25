@@ -1,6 +1,6 @@
 /** Helpers for the battle tests. Not game code. */
 import { groundKey, standingAt } from './terrain';
-import { battleConfig, type BattleConfig, type DeckObjectDef, type GameConfig, type StartDef } from '../../config';
+import { battleConfig, type BattleConfig, type DeckObjectDef, type GameConfig, type GrowthConfig, type StartDef } from '../../config';
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
@@ -137,13 +137,18 @@ export const RAW_GUNS: Pick<BattleConfig, 'structures'> = { structures: { ...B.s
 export const BARE: Pick<BattleConfig, 'land'> = { land: { ...B.land, scatter: [] } };
 
 /** As many modules to be joined in play as in the game, whatever the start has. */
-function mostFor(start: StartDef, most: number): number {
-  return most - B.start.modules.length + start.modules.length;
+function growthFor(start: StartDef, growth: GrowthConfig): GrowthConfig {
+  return { ...growth, tiers: growth.tiers.map((x) => ({ ...x, modules: x.modules - B.start.modules.length + start.modules.length })) };
+}
+
+/** A generator that gives this much at every tier. */
+export function giving(output: number): GrowthConfig {
+  return { ...B.growth, tiers: B.growth.tiers.map((x) => ({ ...x, output })) };
 }
 
 /** The game with another start. */
 export function configWith(start: StartDef): GameConfig {
-  return { ...battleConfig, battle: { ...B, start, day: { ...B.day, module: { ...B.day.module, most: mostFor(start, B.day.module.most) } } } };
+  return { ...battleConfig, battle: { ...B, start, growth: growthFor(start, B.growth) } };
 }
 
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
@@ -151,8 +156,7 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...over };
   const { table } = all.day;
   const marks = table.marks.map((m, i) => (i === 0 && m.mining ? { ...m, research: m.mining } : m));
-  const module = { ...all.day.module, most: mostFor(all.start, all.day.module.most) };
-  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects }, day: { ...all.day, module, table: { ...table, marks } } } };
+  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects }, growth: growthFor(all.start, all.growth), day: { ...all.day, table: { ...table, marks } } } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
   const b = world.state.battle;
