@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
+import { COUNTS, counting } from './ticks/count.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCENES = {
@@ -38,6 +39,9 @@ const commit = git('rev-parse', '--short', '--verify', `${base}^{commit}`).toStr
 const out = join(root, 'dist', 'ticks');
 rmSync(out, { recursive: true, force: true });
 
+/** Counters that have no place in a version. */
+const uncounted = { before: new Set(), now: new Set() };
+/** The bench with the sources of one version, and the same again with counters. */
 async function bundle(side) {
   let from = root;
   if (side === 'before') {
@@ -47,8 +51,12 @@ async function bundle(side) {
     copyFileSync(join(root, 'tools', 'ticks', 'bench.ts'), join(from, 'tools', 'ticks', 'bench.ts'));
   }
   const outfile = join(out, `${side}.mjs`);
-  await build({ entryPoints: [join(from, 'tools', 'ticks', 'bench.ts')], bundle: true, format: 'esm', platform: 'node', target: 'node22', outfile, logLevel: 'warning' });
-  return outfile;
+  const options = { entryPoints: [join(from, 'tools', 'ticks', 'bench.ts')], bundle: true, format: 'esm', platform: 'node', target: 'node22', logLevel: 'warning' };
+  const counted = join(out, `${side}-counts.mjs`);
+  const zero = JSON.stringify(Object.fromEntries(Object.keys(COUNTS).map((name) => [name, 0])));
+  await build({ ...options, outfile });
+  await build({ ...options, outfile: counted, banner: { js: `globalThis.counts = ${zero};` }, plugins: [counting((name) => uncounted[side].add(name))] });
+  return { times: outfile, counts: counted };
 }
 
 const run = promisify(execFile);
@@ -84,7 +92,7 @@ for (const scene of wanted.split(',')) {
   if (!SCENES[scene]) throw new Error(`scenes: ${Object.keys(SCENES).join(', ')}`);
   const got = {};
   const measureBoth = async () => {
-    for (let i = 0; i < ROUNDS; i++) for (const side of i % 2 ? ['now', 'before'] : ['before', 'now']) got[side] = lower(got[side], await measure(files[side], scene));
+    for (let i = 0; i < ROUNDS; i++) for (const side of i % 2 ? ['now', 'before'] : ['before', 'now']) got[side] = lower(got[side], await measure(files[side].times, scene));
   };
   await measureBoth();
   if (!got.before.failed && !got.now.failed && Object.keys(WORSE).some((k) => worse(got.before, got.now, k))) await measureBoth();
@@ -103,6 +111,13 @@ for (const scene of wanted.split(',')) {
     rows.push([label, ms(before[k]), ms(now[k]), change(now[k], before[k]), slower ? '<-- slower' : '']);
   }
   table(rows);
+  const [did, does] = await Promise.all([measure(files.before.counts, scene), measure(files.now.counts, scene)]);
+  const n = (x) => x.toFixed(x > 0 && x < 10 ? 2 : 0);
+  console.log('  what it does in a tick, the same on every computer:');
+  table(Object.keys(COUNTS).map((name) => {
+    const [a, b] = [did, does].map((x, i) => (x.failed || uncounted[i ? 'now' : 'before'].has(name) ? null : x[name]));
+    return [`  ${name}`, a === null ? '?' : n(a), b === null ? '?' : n(b), a && b !== null ? change(b, a) : ''];
+  }));
   const same = before.hash === now.hash;
   console.log(`  longest at tick ${now.at.tick}${now.at.events ? ` (${now.at.events})` : ''}; ${same ? `same game, ends with ${now.hash}` : `NOT the same game: ends with ${before.hash} before, ${now.hash} now`}`);
   if (now.refused && scene !== 'first') console.log(`  a command of the scene was refused: ${now.refused}`);

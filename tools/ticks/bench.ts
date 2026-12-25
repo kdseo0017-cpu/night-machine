@@ -2,6 +2,7 @@
  * What a tick costs, in some scenes that are the same every time. One process measures one scene of one version:
  * tools/ticks.mjs bundles this file with the sources of each version and lays the results side by side.
  *   node <bundle> <scene>     prints one line of JSON
+ * In the bundle that counts (./count.mjs) the scene is played once, and the line has the counts for each tick.
  *
  * A scene is played over and over from the same world, so tick number n does the same work every time. What counts for a
  * tick is the shortest of its times, for a hiccup of the computer hits another tick each time and drops out. Only the mean
@@ -149,6 +150,8 @@ const name = process.argv[2] ?? '';
 const scene = SCENES[name];
 if (!scene) throw new Error(`scenes: ${Object.keys(SCENES).join(', ')}`);
 const sim = createGameSim(scene.config);
+/** Only the bundle that counts sets these up, by its banner. */
+const { counts } = globalThis as { counts?: Record<string, number> };
 
 const start = sim.createWorld(8);
 const { deck } = start.state.battle ?? { deck: { x: 0, y: 0 } };
@@ -167,6 +170,7 @@ function play(ticks: number): { ms: number[]; ends: [from: number, to: number][]
   const world = structuredClone(start);
   const out = { ms: [] as number[], ends: [] as [number, number][], events: [] as string[], world };
   for (let i = 0; i < LEAD; i++) sim.step(world, []);
+  for (const name of Object.keys(counts ?? {})) (counts as Record<string, number>)[name] = 0;
   for (let i = 0; i < ticks && !world.over; i++) {
     const commands = scene?.orders?.[i] ?? [];
     const from = process.hrtime.bigint();
@@ -178,6 +182,12 @@ function play(ticks: number): { ms: number[]; ends: [from: number, to: number][]
     out.events.push([...new Set(events.map((e) => e.type))].join(' '));
   }
   return out;
+}
+
+if (counts) {
+  const { ms } = play(scene.ticks);
+  console.log(JSON.stringify(Object.fromEntries(Object.entries(counts).map(([what, n]) => [what, n / ms.length]))));
+  process.exit(0);
 }
 
 // The very first time the engine has seen none of it: that is how a player meets a rare tick such as the alarm.
