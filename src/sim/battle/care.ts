@@ -203,13 +203,15 @@ export function fuelTrip(g: Board, o: Otter): boolean {
 }
 
 /** What keeps a patient from being helped, for its card (docs/design/body-rooms-care.md, 6.7, 6.8 and 18.3). Empty = nothing, or it is being helped. */
-export type CareLack = 'alone' | 'posts' | 'monsters' | 'gear' | 'locked' | 'noWay' | 'asleep' | 'noBed' | 'noFood' | 'nobody';
+export type CareLack = 'alone' | 'holds' | 'posts' | 'monsters' | 'gear' | 'locked' | 'noWay' | 'asleep' | 'noBed' | 'noFood' | 'nobody';
 
 export function careLacks(g: Board, patient: Otter): CareLack[] {
   const { b, cfg } = g;
   const locked = (): CareLack => (Object.values(g.map.base).some((x) => x.door?.locked && !x.wrecked) ? 'locked' : 'noWay');
   if (patient.bleeding > 0) {
     if (helperOf(g, patient) || patient.stopping > 0) return [];
+    // On its feet it sees to itself, except at its post (13.2).
+    if (!patient.down) return holdsPost(g, patient) ? ['holds'] : [];
     const others = b.otters.filter((o) => o !== patient && !o.down);
     if (others.length === 0) return ['alone'];
     if (danger(g).has(at(g, patient))) return ['monsters'];
@@ -264,11 +266,8 @@ function bleedsOver(care: Care, helper: Otter, patient: Otter): boolean {
   return care.kind !== 'stop' && (patient.bleeding > 0 || (care.kind === 'feed' && helper.bleeding > 0));
 }
 
-/**
- * Sends a helper to everybody who needs one, in this order (3.1): those who are down and bleed, carrying, feeding, those
- * who stand and bleed. Within a step the patients come in crew order. While the clock stands still only bleeding is seen to.
- */
-export function assignCare(g: Battle): void {
+/** Sends a helper to those who are down and bleed: that comes before trips for fuel (3.4). */
+export function assignUrgent(g: Battle): void {
   for (const o of g.b.otters) {
     const patient = o.care && g.b.otters.find((x) => x.id === o.care?.patient);
     if (o.care && patient && bleedsOver(o.care, o, patient)) endCare(g, o);
@@ -278,6 +277,14 @@ export function assignCare(g: Battle): void {
     const helper = pickHelper(g, patient, 'urgent');
     if (helper) beginHelp(g, helper, patient);
   }
+}
+
+/**
+ * Sends a helper to everybody who needs one, in this order (3.1): those who are down and bleed, carrying, feeding, those
+ * who stand and bleed. Within a step the patients come in crew order. While the clock stands still only bleeding is seen to.
+ */
+export function assignCare(g: Battle): void {
+  assignUrgent(g);
   if (!g.ctx.state.combat) assignBeds(g);
   for (const patient of g.b.otters) {
     if (patient.down || patient.bleeding === 0 || patient.stopping > 0 || helperOf(g, patient) || holdsPost(g, patient)) continue;
@@ -296,9 +303,9 @@ function beginHelp(g: Battle, helper: Otter, patient: Otter): void {
   helper.care = { kind: 'stop', patient: patient.id, holding: false, ordered: false, left: 0 };
 }
 
-/** May it stop its own bleeding now? It finishes its change of clothes, a piece of food and the help for another first; fuel in the last seconds of the dark comes before it. */
+/** May it stop its own bleeding now? It finishes its change of clothes, a piece of food and the way to bed with a patient first; fuel in the last seconds of the dark comes before it. */
 function maySeeToItself(g: Battle, o: Otter): boolean {
-  if (o.swapping > 0 || o.care || (o.meal && o.meal.left > 0)) return false;
+  if (o.swapping > 0 || o.care?.holding || (o.meal && o.meal.left > 0)) return false;
   return !(g.b.era.grace >= 0 && heldFuel(g) === 0 && fuelTrip(g, o));
 }
 

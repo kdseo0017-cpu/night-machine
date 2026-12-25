@@ -340,6 +340,69 @@ describe('who stops a bleeding', () => {
     t.until(() => o.bed >= 0, t.seconds(30));
   });
 
+  it('a helper that begins to bleed on its way sees to itself, and then to the other', () => {
+    const t = house();
+    const [o, helper, third] = crew(t);
+    care(t, ['never', 'first', 'never']);
+    lay(t, o, -20, 1);
+    lay(t, third, -50);
+    t.until(() => helper.care !== null, B.otter.thinkTicks + 1);
+    // It would go down before it has stopped both, and that would be the end.
+    bleed(helper, 9, 1.2);
+    t.until(() => helper.bleeding === 0, t.seconds(W.stopSeconds[0]! + 1));
+    t.until(() => o.bleeding === 0, t.seconds(20));
+    expect([helper.down, t.world.over]).toEqual([false, null]);
+  });
+
+  it('urgent bleeding comes before a trip for fuel', () => {
+    const t = house([['bed', 1, 1]], { fuel: 50 });
+    const [o, helper, third] = crew(t);
+    care(t, ['never', 'first', 'never']);
+    helper.marks.hauling = 'first';
+    lay(t, third, -50);
+    lay(t, o, -5, W.bleed.most);
+    t.step({ type: 'debug.goods', item: B.fuel.item, amount: 20 });
+    t.step({ type: 'fuel.fill', on: true });
+    t.until(() => helper.care !== null || helper.haul !== null, B.otter.thinkTicks + 1);
+    expect(helper.care).toMatchObject({ kind: 'stop', patient: o.id });
+  });
+
+  it('one that is beaten down in its bed goes on lying in it', () => {
+    const t = house([['bed', 1, 1]], { hour: B.time.bed + 1 });
+    const [o] = crew(t);
+    setAll(t, { rest: 40 });
+    t.until(() => t.b.otters.some((x) => x.asleep && x.bed >= 0), 2 * HOUR);
+    const sleeper = t.b.otters.find((x) => x.asleep && x.bed >= 0) ?? o;
+    const { bed } = sleeper;
+    bleed(sleeper, 5, 0);
+    hit(t, sleeper, 10);
+    expect([sleeper.down, sleeper.asleep, sleeper.bed]).toEqual([true, false, bed]);
+  });
+
+  it('one that dies away under a monster is let go of by it in the same tick', () => {
+    const t = house();
+    const [o] = crew(t);
+    far(t);
+    const [m] = t.b.monsters;
+    Object.assign(m!, { x: o.x + 1, y: o.y, toX: o.x + 1, toY: o.y, inside: true, role: 'otter', target: o.id, due: 1e9 });
+    t.sim.dropDerived(t.world);
+    bleed(o, 0.001, 1);
+    t.step();
+    expect([o.down, m!.role]).toEqual([true, 'walk']);
+  });
+
+  it('the card of one that bleeds at its post says what to do', () => {
+    const t = house();
+    const [o, a, b] = crew(t);
+    far(t);
+    t.step({ type: 'lever.set', down: true });
+    t.until(() => t.b.otters.every((x) => holdsPost(board(t), x) && x.cost === 0), t.seconds(60));
+    bleed(o, 60, 0.5);
+    lay(t, a, -20);
+    lay(t, b, -20);
+    expect(careLacks(board(t), o)).toEqual(['holds']);
+  });
+
   it('nobody goes past monsters by itself, and the card says so', () => {
     const t = house();
     const [o] = crew(t);

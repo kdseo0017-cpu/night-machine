@@ -70,7 +70,7 @@ and after them. The numbers are those of the document, unless a line here says o
 
 - **B4-W1 The hospital bed and the sick room heal wounds, and only wounds.** Rest and exhaustion go there as fast as in any other bed (sections 14 and 16 name health alone).
 - **B4-W2 In the arms of its helper** a patient does not heal: section 14 counts only where it lies.
-- **B4-W3 A helper that bleeds itself** first finishes stopping a bleeding or carrying, but breaks off feeding, and then sees to itself (12.5 against 5.6: a patient is not laid down on the way).
+- **B4-W3 A helper that bleeds itself** sees to its own wound first, on the way if it is walking (12.5, 13.5). Only one that has a patient in its arms lays it down in the bed before that.
 - **B4-W4 The player's order to help does one thing** (4.8): it stops the bleeding if there is any, otherwise it carries. Both take two orders, or the crew does the second by itself.
 - **B4-W5 Broken ribs** count from the next hit on, also when that hit falls in the same tick.
 - **B4-W6 A patient that begins to bleed** while it is carried or fed is let go of: the bleeding comes first (3.1).

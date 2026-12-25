@@ -15,7 +15,7 @@
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, onVigil, skyAt, takesWork } from './calendar';
-import { assignCare, callIn, endCare, findBed, fuelTrip, isCalled, tendsItself } from './care';
+import { assignCare, assignUrgent, callIn, endCare, findBed, fuelTrip, isCalled, tendsItself } from './care';
 import { eachDeckTile, objectDef } from './derive';
 import { fuelAtHand, fuelUrgent, heldFuel } from './devices';
 import { chooseFood, mealDue } from './food';
@@ -335,7 +335,7 @@ export function decide(g: Battle, o: Otter): void {
   // A load from outside is brought in before anything else.
   if (o.carry && !o.dig && isOutside(g, o)) return bringIn(g, o);
   if (!hasWork(o)) {
-    assignFuel(g);
+    assignTrips(g);
     if (!o.haul) assignCare(g);
     if (o.haul || o.care || tendsItself(g, o)) return;
   }
@@ -448,7 +448,13 @@ export function assignFuel(g: Battle): void {
 /** Lines 5 and 6 look around as often as an otter does. */
 export function assignHelp(g: Battle): void {
   if (g.tick % g.cfg.otter.thinkTicks !== 0) return;
-  assignFuel(g);
+  assignTrips(g);
   assignCare(g);
+}
+
+/** Lines 4 and 5: urgent bleeding before fuel, except in the last seconds of the dark with nothing left to burn (docs/design/body-rooms-care.md, 3.4). */
+function assignTrips(g: Battle): void {
+  if (g.b.era.grace < 0 || heldFuel(g) > 0) assignUrgent(g);
+  assignFuel(g);
 }
 

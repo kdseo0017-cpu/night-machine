@@ -10,6 +10,7 @@ import { endCare, findBed, inHospital, sickRoom } from './care';
 import { objectDef, roomAt } from './derive';
 import { leaveMeal } from './goods';
 import { leaveWork } from './jobs';
+import { letGoOf } from './monsters';
 import { endRefill, putDownLoad } from './otters';
 import { isOutside, layLoad } from './outside';
 import { skillSpeed } from './skills';
@@ -185,6 +186,7 @@ export function goDown(g: Battle, o: Otter): void {
   o.sleepCut = false;
   halt(o);
   record(g)?.downed.push(o.id);
+  letGoOf(g, o.id);
   g.d.inStale = true;
   shareMood(g, g.b.otters.filter((x) => x.down).length <= g.cfg.day.mood.downMost ? g.cfg.day.mood.down : 0, o);
   g.ctx.emit({ type: 'otter.down', otter: o.id, cause });

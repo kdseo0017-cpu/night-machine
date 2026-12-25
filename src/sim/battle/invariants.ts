@@ -981,7 +981,7 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   for (const o of b.otters) {
     const was = before.health[String(o.id)];
     if (!was || o.hp <= was.hp) continue;
-    if (o.bleeding > 0 || !(was.lies || o.asleep) || world.clock.colonyTick === before.colonyTick) out.push(`otter ${o.id} gets better from ${was.hp} to ${o.hp}: bleeds ${o.bleeding}, lay ${was.lies}`);
+    if (o.bleeding > 0 || !(was.lies || o.down || o.asleep) || world.clock.colonyTick === before.colonyTick) out.push(`otter ${o.id} gets better from ${was.hp} to ${o.hp}: bleeds ${o.bleeding}, lay ${was.lies}`);
   }
   // One that is down moves only in the arms of another.
   for (const o of b.otters) {

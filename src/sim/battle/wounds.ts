@@ -67,8 +67,11 @@ export function hurtOtter(g: Battle, o: Otter, hit: number): boolean {
     o.injury = (kinds.find(([, x]) => (at -= x.weight) < 0) ?? kinds[kinds.length - 1])?.[0] ?? '';
     g.ctx.emit({ type: 'otter.injured', otter: o.id, injury: o.injury });
   }
-  if (o.asleep) wake(g, o, true);
-  if (o.hp > 0) return false;
+  if (o.hp > 0) {
+    if (o.asleep) wake(g, o, true);
+    return false;
+  }
+  // One that goes down in its bed goes on lying in it (docs/design/body-rooms-care.md, 5.6).
   goDown(g, o);
   return true;
 }
