@@ -331,7 +331,7 @@ describe('goods', () => {
     expect(t.b.stock[String(first!.tile)]).toBeUndefined();
   });
 
-  it('go to a plan they are enough for, not to a big one that has to wait anyway', () => {
+  it('go to the plan that was placed first, also when they are enough for a later one only', () => {
     const { steel = 0 } = HOUSE.goods;
     // A price that the start cannot pay.
     const mill = 2 * steel;
@@ -339,20 +339,14 @@ describe('goods', () => {
     // The mill stands nearer to the racks and is ordered first.
     t.step({ type: 'build.place', def: 'mill', tile: t.at(6, 2), turned: false }, { type: 'build.place', def: 'turret', tile: t.at(0, 4), turned: false });
     const plan = t.b.jobs[0]!;
-    const events = t.until(() => t.world.state.map.mount[String(t.at(0, 4))] !== undefined, t.seconds(40));
-    expect(eventsOf(events, 'job.done')).toHaveLength(1);
-    // The rest goes to the big one, which says what it lacks.
-    t.until(() => plan.got.steel === steel - RAW, t.seconds(40));
-    expect([jobWaits(board(t), plan, t.world.clock), lacking(board(t), plan)]).toEqual(['noGoods', ['steel']]);
-    // New steel that is enough for neither goes to a later, cheaper plan first.
-    t.step({ type: 'build.place', def: 'turret', tile: t.at(0, 3), turned: false });
-    const small = t.b.jobs.at(-1)!;
-    for (let i = 0; i < 2; i++) {
-      t.step({ type: 'debug.goods', item: 'steel', amount: RAW / 2 });
-      t.run(t.seconds(20));
-    }
-    expect([t.b.jobs.includes(small), plan.got.steel]).toEqual([false, steel - RAW]);
-    // A broken turret comes before it too, even while the wall under it is still being repaired.
+    const small = t.b.jobs[1]!;
+    t.until(() => plan.got.steel === steel, t.seconds(60));
+    for (const j of [plan, small]) expect([jobWaits(board(t), j, t.world.clock), lacking(board(t), j)]).toEqual(['noGoods', ['steel']]);
+    // So does new steel.
+    t.step({ type: 'debug.goods', item: 'steel', amount: RAW });
+    t.run(t.seconds(40));
+    expect([small.got, plan.got.steel]).toEqual([{}, steel + RAW]);
+    // A broken turret comes before both, even while the wall under it is still being repaired.
     t.step({ type: 'debug.wreck', tile: t.at(8, 8) }, { type: 'repair.order', tile: t.at(8, 8) });
     const fix = t.b.jobs.find((j) => j.kind === 'repair' && j.layer === 'mount')!;
     t.step({ type: 'debug.goods', item: 'steel', amount: fix.cost.steel! });

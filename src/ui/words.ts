@@ -8,7 +8,7 @@ import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { atHand, kindsIn, missing, rackAt, rackGroup, rackLack, room, volumeOf } from '../sim/battle/goods';
 import { commandable } from '../sim/battle/commands';
 import { errandProblem } from '../sim/battle/errands';
-import { builders, demolishGives, jobWaits, needsRepair, openRepairs, shortGoods } from '../sim/battle/jobs';
+import { builders, demolishGives, jobWaits, needsRepair, openRepairs } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
 import { isWaiting, planOnTile } from '../sim/battle/waiting';
 import { leftIn, patchOf } from '../sim/battle/outside';
@@ -16,6 +16,7 @@ import { isThere } from '../sim/battle/pastime';
 import { isRaise, sameKind } from '../sim/battle/raise';
 import { projectNow } from '../sim/battle/research';
 import { powerUse, turretDraw } from '../sim/battle/power';
+import { turnsOf } from '../sim/battle/turns';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
 import type { Goods } from '../config';
 import { digOrders, toolFor, type Controls } from './controls';
@@ -26,7 +27,7 @@ import { OTTER_SCARVES } from './looks';
 import { heartCard } from './heart';
 import { raiseHtml, raisePlan } from './raising';
 import { lockText, restText } from './research';
-import { cropHtml, freshText, lacks, moodColor, moodStep, ordersHtml, pageHtml, tabsHtml, patientHtml, rackHtml, roomHtml, switches, type OtterTab } from './panels';
+import { cropHtml, freshText, moodColor, moodStep, ordersHtml, pageHtml, tabsHtml, patientHtml, rackHtml, roomHtml, switches, type OtterTab } from './panels';
 import { RIGHT_BUTTON, escape, goodsText, meter, otterFace, sender, swatch, toTable } from './bits';
 import { gizmoHtml, type Gizmo } from './gizmos';
 import type { Session } from './session';
@@ -135,18 +136,27 @@ export function adviceText(board: Board, plan: FuelPlan, toDark: number): string
 const betters = (board: Board, j: Job): boolean => isRaise(board.map, j) && sameKind(board.cfg, board.map.base[String(j.tile)]?.def ?? '', j.def);
 
 /** The word for what a plan does: that is no building of one. */
+const wordOf = (board: Board, j: Job): string => (betters(board, j) ? 'upgrade' : j.kind);
+
 /** The name of what is planned: a module is no thing of its own in the tables. */
 const planKey = (j: Job): string => `thing.${j.layer === 'deck' ? 'module' : j.def}`;
-const wordOf = (board: Board, j: Job): string => (betters(board, j) ? 'upgrade' : j.kind);
+
+/** What a plan is going to be. */
+function planName(board: Board, id: number): string {
+  const j = board.b.jobs.find((x) => x.id === id);
+  return j ? t(planKey(j)) : '';
+}
 
 /** Why a plan is not worked on, or how far it is. `button` = with the way to the table of work. */
 function planText(session: Session, board: Board, j: Job, tile: number, button = false): string {
   const { clock } = session.world;
   const wait = jobWaits(board, j, clock);
   const hour = workHour(board.config, calendarTick(board.b, clock), builders(board));
-  // The same reckoning as on the cards: what is not aboard at all, and what only other plans have taken.
-  const { missing: none, less } = lacks(board, j.cost);
-  const [names, claimed] = [true, false].map((is) => shortGoods(board, j).filter((item) => none.includes(item) === is).map((item) => `${t(`item.${item}`)}${is ? ` ${less[item]}` : ''}`).join(', ')) as [string, string];
+  // What is not aboard, or goes to a plan further ahead in the line first.
+  const { lacks, behind } = turnsOf(board);
+  const lack = lacks.get(j.id) ?? {};
+  const ahead = behind.get(j.id) ?? {};
+  const short = kindsIn(board.cfg, lack).filter((item) => ahead[item] === undefined).map((item) => `${t(`item.${item}`)} ${lack[item]}`).join(', ');
   const toCome = kindsIn(board.cfg, j.cost)
     .filter((item) => missing(j, item) > 0)
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
@@ -154,8 +164,11 @@ function planText(session: Session, board: Board, j: Job, tile: number, button =
   const parts = [t(jobTiles(board, j).includes(tile) ? `plan.${wordOf(board, j)}` : 'plan.away')];
   // When work starts, or its turn comes, is no fault, only something to know.
   if (wait === 'noGoods') {
-    if (names) parts.push(`<span class="bad">${escape(t('wait.noGoods', { goods: names }))}</span>`);
-    if (claimed) parts.push(`<span class="warn">${escape(t('wait.claimed', { goods: claimed }))}</span>`);
+    if (short) parts.push(`<span class="bad">${escape(t('wait.noGoods', { goods: short }))}</span>`);
+    for (const id of new Set(Object.values(ahead))) {
+      const goods = kindsIn(board.cfg, lack).filter((item) => ahead[item] === id).map((item) => t(`item.${item}`)).join(', ');
+      parts.push(`<span class="warn">${escape(t('wait.behind', { name: planName(board, id), goods }))}</span>`);
+    }
   } else if (wait) parts.push(`<span class="${wait === 'hours' || wait === 'bench' || (wait !== 'raid' && isWaiting(board, j)) ? 'dim' : 'bad'}">${escape(t(wait === 'hours' && hour < 0 ? 'wait.cure' : `wait.${wait}`, { h: hour }))}</span>${wait === 'nobody' && button ? toTable() : ''}`);
   if (toCome) parts.push(escape(t('plan.goods', { goods: toCome })));
   return parts.map((p) => `<div>${p}</div>`).join('');

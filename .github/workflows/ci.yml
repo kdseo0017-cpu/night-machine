@@ -1,10 +1,17 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, claude/build-3-play-notes]
   pull_request:
+  workflow_dispatch:
+# A newer push of the trunk of a build makes the run of the older one needless. Runs of main go on to their end.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
 jobs:
+  # main and pull requests, all in one.
   check:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -15,3 +22,27 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+  # The trunk of a build, side by side.
+  trunk:
+    if: github.ref != 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: types and build
+            run: npm run typecheck && npm run build
+          - name: tests
+            run: npm test
+          - name: determinism
+            run: npm run determinism
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: ${{ matrix.run }}

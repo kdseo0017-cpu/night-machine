@@ -54,25 +54,32 @@ describe('a price', () => {
     expect(card('mortar').colours.steel).toBe('claimed');
   });
 
-  it('the window of a plan tells apart the same two', () => {
+  it('the window of a plan says how much is missing, or which plan before it gets the goods', () => {
     const { session, board, step } = setup();
     const free = (n: number): number[] => [...board().d.deck.keys()].filter((x) => board().d.inside[x] === 1 && board().d.outer[x] !== 1 && board().d.objectOn[x]! < 0).slice(0, n);
     const [tile] = free(1) as [number];
     session.send({ type: 'build.place', def: 'materialRack', tile, turned: false });
     step();
-    const html = (): string => panelHtml(session, board(), tile, false);
+    const html = (): string => {
+      session.sim.dropDerived(session.world);
+      return panelHtml(session, board(), tile, false);
+    };
     // All of it lies in another plan already, and nobody is on the way with any.
     const b = session.world.state.battle!;
     for (const o of b.otters) Object.assign(o, { haul: null, carry: null });
     const all = Object.values(b.stock).reduce((sum, s) => sum + (s.stone ?? 0), 0);
     for (const s of Object.values(b.stock)) delete s.stone;
-    const other = { ...structuredClone(b.jobs[0]!), id: b.nextId++, cost: { stone: all }, got: { stone: all } };
-    b.jobs.push(other);
-    expect(html()).toContain(t('wait.claimed', { goods: t('item.stone') }));
-    expect(html()).not.toContain(t('wait.noGoods', { goods: t('item.stone') }));
-    b.jobs.pop();
+    const own = b.jobs[0]!;
+    // A bed that was planned before it has got all there is and lacks some more.
+    const other = { ...structuredClone(own), id: own.id - 1, tile: free(2)[1]!, def: 'bed', cost: { stone: all + 1 }, got: { stone: all } };
+    b.jobs = [other, own];
+    const behind = t('wait.behind', { name: t('thing.bed'), goods: t('item.stone') });
+    expect(html()).toContain(behind);
+    expect(html()).not.toContain(t('item.stone') + ' ' + own.cost.stone!);
+    b.jobs = [own];
+    b.used.stone = (b.used.stone ?? 0) + all;
     // With how much is missing.
-    expect(html()).toContain(t('wait.noGoods', { goods: `${t('item.stone')} ${b.jobs[0]!.cost.stone! - total(b, 'stone')}` }));
-    expect(html()).not.toContain(t('wait.claimed', { goods: t('item.stone') }));
+    expect(html()).toContain(t('wait.noGoods', { goods: `${t('item.stone')} ${own.cost.stone! - total(b, 'stone')}` }));
+    expect(html()).not.toContain(behind);
   });
 });

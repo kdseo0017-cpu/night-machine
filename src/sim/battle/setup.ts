@@ -119,7 +119,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     signalLog: [],
     adjust: 1,
     nextRaid: Math.round(rng('raids').range(start.firstRaid.from, start.firstRaid.to) * hour),
-    sides: rng('sides').shuffled([0, 1, 2, 3]),
+    sides: [],
     leverDown: false,
     raid: null,
     records: [],

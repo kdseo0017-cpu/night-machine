@@ -197,7 +197,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 9. `[old]` One otter at a time works on a plan. `[build 1]` Several may bring goods to it.
 10. `[old]` Part deliveries are allowed. Building starts when everything is there.
-11. `[tuned]` **Which plan is supplied first:** those whose whole missing price lies free on the machine, the nearest first; only then the others. *(Build 3, 2026-12-25 [for testing]: plans take turns. One that can be finished with everything aboard always is, the one placed first before the others; see `docs/OPEN_QUESTIONS.md`, B2-R100.)*
+11. `[tuned]` **Which plan is supplied first:** those whose whole missing price lies free on the machine, the nearest first; only then the others. *(Director, 2026-12-25: whoever is planned first gets its goods first and is built first, also when there is enough for a later one only; see `docs/OPEN_QUESTIONS.md`, B2-R105.)*
     *Changed from the old game: only distance counted. With 40 steel aboard, a deck for 60 beside the rack would swallow all of it and wait, while a turret for 40 could stand.*
 12. `[old]` A plan that lacks goods or a way is passed over; it never stops the others. (It says why, rule 2.14.)
 
@@ -483,7 +483,7 @@ Good cases for tests.
 | Open hole: an order before the change of clothes | closed (13.6) |
 | Open hole: nobody wakes for a bleeding otter | closed in the body document |
 
-**New ones added here:** refuelling starts and ends at different levels (3.2); the fuel trip is protected (3.7); one sleeper per trip, chosen anew each time (3.6); the smallest amount between racks (6.5); filters cancel trips at once (5.11); plans that can be finished come first (8.11).
+**New ones added here:** refuelling starts and ends at different levels (3.2); the fuel trip is protected (3.7); one sleeper per trip, chosen anew each time (3.6); the smallest amount between racks (6.5); filters cancel trips at once (5.11); the plan placed first comes first (8.11).
 
 ## 20. Not carried over
 

@@ -352,5 +352,5 @@ export function eventsOf<T extends GameEvent['type']>(events: GameEvent[], type:
 export function fromSide(t: Bench, dirX: number, dirY: number): void {
   Object.assign(t.b.raid!, { dirX, dirY });
   const side = sideOf({ dirX, dirY });
-  t.b.sides = [...t.b.sides.filter((s) => s !== side), side];
+  t.b.sides = t.b.sides.filter((s) => s !== side);
 }

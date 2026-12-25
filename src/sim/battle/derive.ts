@@ -11,7 +11,7 @@ import { blocksSight } from '../map/tiles';
 import type { MapState, TileIndex } from '../map/types';
 import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
-import { eachFieldTile, eachLodeTile, eachStanding } from './terrain';
+import { eachFieldTile, eachLodeTile, eachStanding, type Field } from './terrain';
 import type { BattleState, DeckObject, Joined, Monster } from './types';
 
 /** A tile outside from which an outer wall can be struck, with the tiles of the crowd behind the striker. */
@@ -69,6 +69,10 @@ export interface BattleDerived {
   objectOn: Int32Array;
   /** Deck objects by id. */
   objects: Map<number, DeckObject>;
+  /** What has been counted already, while nobody changes anything (./battle.ts, `counted`). Null = count anew every time. */
+  counts: Map<string, unknown> | null;
+  /** The fields of shale of the squares of ground asked about so far; they never change (./terrain.ts, `richAt`). */
+  fields: Map<string, Field | null>;
   outerPlaces: OuterPlace[];
   placesAt: Map<TileIndex, OuterPlace[]>;
   fansAt: Map<TileIndex, OuterPlace[]>;
@@ -248,6 +252,8 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
     objects: new Map(),
+    counts: null,
+    fields: new Map(),
     outerPlaces: [],
     placesAt: new Map(),
     fansAt: new Map(),

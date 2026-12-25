@@ -127,7 +127,7 @@ describe('the workbench', () => {
       expect(have(t, PART)).toBe(amount);
       expect(deviceStatus(board(t), byId(t, id))).toBe('enough');
     }
-  }, 60_000);
+  });
 
   it('is not held up by a piece begun in another bench that is switched off, when a plan waits', () => {
     const t = house(['crafting', 'construction']);
