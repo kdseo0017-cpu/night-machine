@@ -11,6 +11,12 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
+Compared with the last one, `c69cc1e`. Nothing yet.
+
+## Handed out
+
+### `c69cc1e`, 2026-12-25, the 12th file of build 3
+
 Compared with the last one, `f392dfe`. Its saves do not open (save version 30 instead of 27: a save holds the call for help and its bunker, and which way a machine faces).
 
 - **The rescue of the fourth otter.** Some 18 to 24 hours after the end of the third raid somebody calls for help over the radio, and can be heard for three days. A yellow notice says how many hours of driving it is and how many are left; a sign at the edge of the screen points there. An old bunker stands there, the last module of an older machine, with 1.1 to 1.2 times as many monsters around it as in the last raid. Nobody goes out: the base drives there, anchors, and fights from its walls. When the last monster is dead the door opens and the otter walks aboard, skilled in what the crew is worst at. It brings a recorder with five lines on living through the dark, kept in the log; their words are a draft. A call that was missed comes again after two or three days from another place. The window of the call says how many monsters stand there and how many came in the last raid. In Korean monsters are called 괴이 everywhere.
@@ -21,8 +27,6 @@ Compared with the last one, `f392dfe`. Its saves do not open (save version 30 in
 - **Basic turrets and mortars are aimed by hand as well**, as the flame turret is: pick one, then a right click on a monster; a double click picks all of its kind. A basic turret has to see the monster itself. For a mortar it is enough that any turret or otter sees it, and it aims at the tile where the monster stands when it fires, not ahead of it; closer than its least range it refuses. A turret sent to a monster far from the walls is among the first to go dark when power is short.
 - A refinery no longer stands still when the nearest tank holds less than a load of shale (25) and a full load lies further away, when several small heaps make a load together, when a plan needs less than a load, or when less than a load is all there is and no rig is pumping. While a rig pumps and only the stock is to grow, it still waits for a load.
 - In a window 720 high the rows of the generator's card all fit. The English button for doing something first is shorter, so that long names stay inside it.
-
-## Handed out
 
 ### `f392dfe`, 2026-12-25
 
