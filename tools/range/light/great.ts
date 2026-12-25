@@ -353,7 +353,7 @@ export class Great {
       const v = show.monsters.get(m.id), x = v ? v.x : m.x + 0.5, y = v ? v.y : m.y + 0.5;
       const far = Math.hypot(x - spot.x, y - spot.y), away = Math.atan2(y - spot.y, x - spot.x), chance = hash2(m.id, 1, 71);
       if (far < R + 0.15 && off < 0) {
-        if (v) v.heat = 0.24;
+        if (v && on > 0.1) v.heat = 0.16;
         // From the middle outward, in the first moments; who comes later is gone at once.
         if (on > 0.2 + 0.3 * (far / R) + 0.1 * chance) this.range.kill(m.id, { angle: away, thrown: 0, heat: 1, after: 0, ash: true });
         continue;
@@ -396,7 +396,9 @@ export class Great {
     const { t, out } = this, soft = calm ? 0.45 : 1;
     const k = t < this.shot ? this.load ** 2 * (1 - 0.8 * this.hush) : Math.exp(-Math.max(0, t - this.charge - COURSE.sweep) * 0.9);
     rig.flash(this.x, WALL_H + 1.7, this.y, 5.5, out > 0 ? WHITE : HOT, (out > 0 ? 3.5 * out : 7 * k) * soft);
-    const { standing, power } = this, R = standing.radius, on = standing.on, off = standing.off;
+    const { standing } = this, R = standing.radius, on = standing.on, off = standing.off;
+    // The picture of the first touch is already lit: the matter is drawn after the lamps.
+    const power = on >= 0 && on < 0.1 ? 1 : this.power;
     // While it charges the place is already lit from above, faint and cold, more and more; whoever stands there casts a shadow.
     const left = this.charge - t, sky = !!this.plan.lead;
     if (left > 0 && left < PILOT) {
@@ -423,7 +425,7 @@ export class Great {
     } else if (off >= 0 && off < 30) {
       // What still glows lights the ground round it and the smoke over it from below.
       rig.blast(standing.x, 0.9, standing.y, R * 3.6, HOT, 13 * soft * Math.exp(-off * 0.25), 1.5);
-      rig.flash(standing.x, 0.3, standing.y, R * 3, HOT, 320 * soft * Math.exp(-off * 0.2));
+      rig.flash(standing.x, 0.3, standing.y, R * 3, HOT, 300 * soft * Math.exp(-off * 0.62));
       // The eye opens again, and the hanging smoke stands out from the night.
       rig.flash(standing.x - R * 4.5, 16, standing.y + R * 2, R * 10, WHITE, 380 * smooth((off - 0.5) / 1.5) * Math.exp(-off * 0.05));
     }
