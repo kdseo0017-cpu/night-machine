@@ -49,7 +49,7 @@ export class LightRig {
   private candN = 0;
   private glowN = 0;
   private picking = false;
-  private readonly ask = { x: 0, y: 0, z: 0, reach: 1, color: new THREE.Color(), k: 0 };
+  private readonly ask = { x: 0, y: 0, z: 0, reach: 1, color: new THREE.Color(), k: 0, angle: BURST.angle };
   private cones: Cone[] = [];
   /** The searchlights that had the shadows in the last frame keep them while they shine. */
   private shadowed: number[] = [];
@@ -172,7 +172,7 @@ export class LightRig {
   }
 
   /** An all-round light close to the ground that throws shadows. The strongest request of the frame gets the lamp. */
-  blast(x: number, y: number, z: number, reach: number, color: THREE.Color, k: number): void {
+  blast(x: number, y: number, z: number, reach: number, color: THREE.Color, k: number, angle = BURST.angle): void {
     const q = this.ask;
     if (k * reach <= q.k * q.reach) return;
     q.x = x;
@@ -181,6 +181,7 @@ export class LightRig {
     q.reach = reach;
     q.color.copy(color);
     q.k = k;
+    q.angle = angle;
   }
 
   /** A searchlight or a headlight. `key` tells it from the others. */
@@ -265,6 +266,7 @@ export class LightRig {
       burst.position.set(ask.x, ask.y, ask.z);
       burst.target.position.set(ask.x, ask.y - 1, ask.z);
       burst.target.updateMatrixWorld();
+      burst.angle = ask.angle;
       burst.color.copy(ask.color);
       burst.distance = ask.reach;
     }

@@ -53,8 +53,10 @@ const FRAG = /* glsl */ `
     float slow = mix(0.55, 1.25, 1.0 - r * r * 0.8) * mix(0.8, 1.2, rough), t = vAge / max(0.2, slow * vHot);
     float heat = exp(-t * 0.34) * vHot;
     vec2 wind = vec2(n2(vAt * 2.3 + 5.0), n2(vAt * 2.3 + 40.0)) * 1.3 + vec2(n2(vAt * 7.0), n2(vAt * 7.0 + 9.0)) * 0.35, plate = plates(vAt * 2.7 / max(0.55, vHalf * 1.6) + wind);
-    float closed = smoothstep(${(COOL.crust * 0.14).toFixed(2)}, ${COOL.crust.toFixed(2)}, t + plate.y * 1.4), crack = smoothstep(0.03 + 0.2 * rough * rough, 0.0, plate.x) * smoothstep(0.25, 0.6, n2(vAt * 1.7 + 70.0) + 0.4 * heat);
-    float shown = mix(1.0, crack * 0.9 + 0.12 * heat * plate.y, closed);
+    float closed = smoothstep(${(COOL.crust * 0.14).toFixed(2)}, ${COOL.crust.toFixed(2)}, t + plate.y * 1.4), crack = smoothstep(0.08 + 0.24 * rough * rough, 0.0, plate.x) * smoothstep(0.2, 0.6, n2(vAt * 1.7 + 70.0) + 0.4 * heat);
+    // under the crust it stays hot for long: the cracks go out last
+    float deep = 0.62 * exp(-t * 0.07) * vHot, shown = mix(1.0, crack * 0.9 + 0.1 * plate.y, closed);
+    heat = mix(heat, max(heat, deep), closed);
     float T = clamp(heat * 1.05 - (1.0 - pool) * 0.35, 0.0, 1.05);
     vec3 glow = nmHeat(T) * pow(T, 3.1) * 15.0 * pool * shown;
     // a narrow red hem on the ground beside it

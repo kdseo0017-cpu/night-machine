@@ -196,9 +196,10 @@ export function poseDrum(o, s) {
   r.turn('head', 0, -s.aim, -s.tip).move('rod', 0.42 * s.fill);
   for (let i = 0; i < DRUM.slots; i++) {
     const k = clamp01(s.fill * DRUM.slots - i);
-    r.glow(3 + i, 0.02 + 2.6 * k * k * (0.55 + 0.45 * s.fill) * s.live + 3 * s.out);
+    r.glow(3 + i, 0.015 + (0.4 + 0.9 * s.fill ** 8) * k * k * s.live + 1.7 * s.out);
   }
-  white(r, Math.max(s.fill ** 1.5, s.out));
+  // like coal at first; only just before it fires does it turn white
+  white(r, Math.max(s.fill ** 14, s.out));
   r.glow(8, 0.05 + 1.2 * s.fill ** 3 * s.live + 16 * s.out).done();
 }
 
@@ -270,7 +271,7 @@ export function buildPot() {
       const a = Math.PI + (i - 1) * (TAU / 3), x = -0.08 + Math.cos(a) * 0.2, z = Math.sin(a) * 0.2;
       m.cyl(x, 0.92, z, 0.075, 0.42, 14, C.dark, { bevel: 0.012, top: C.hole });
       m.cyl(x, 0.86, z, 0.115, 0.09, 14, C.copper, { bevel: 0.015 });
-      m.tube([[x, 0.88, z], [x + Math.cos(a) * 0.3, 0.92, z + Math.sin(a) * 0.3], [x + Math.cos(a) * 0.62, 0.55, z + Math.sin(a) * 0.62]], 7, C.dark, { r: 0.04 });
+      m.tube([[x, 0.88, z, 0.04], [x + Math.cos(a) * 0.3, 0.92, z + Math.sin(a) * 0.3, 0.04], [x + Math.cos(a) * 0.62, 0.55, z + Math.sin(a) * 0.62, 0.04]], 7, C.dark);
     }
     // the spout: a broad low slot of thick iron
     for (const s of [-1, 1]) m.box(0.8, POT.up, s * 0.27, 0.52, 0.34, 0.15, C.skin, { bevel: 0.03, top: C.roof });
@@ -283,8 +284,8 @@ export function buildPot() {
 export function posePot(o, s) {
   const r = o.put({ x: s.x, y: s.y, z: s.z });
   r.turn('head', 0, -s.aim);
-  for (let i = 0; i < POT.ports; i++) { const k = clamp01(s.fill * POT.ports - i); r.glow(3 + i, 0.02 + (0.9 + 2.2 * s.fill) * k * s.live + 2 * s.out); }
-  white(r, Math.max(s.fill ** 2, s.out));
+  for (let i = 0; i < POT.ports; i++) { const k = clamp01(s.fill * POT.ports - i); r.glow(3 + i, 0.015 + (0.45 + 1.0 * s.fill ** 8) * k * s.live + 1.7 * s.out); }
+  white(r, Math.max(s.fill ** 14, s.out));
   r.glow(15, 0.04 + 0.9 * s.fill ** 3 * s.live + 14 * s.out).done();
 }
 
@@ -324,7 +325,7 @@ export function poseDish(o, s) {
   const apart = DISH.gap * (1 - smooth(s.fill));
   r.turn('head', 0, -s.aim).move('left', 0, 0, -apart).move('right', 0, 0, apart);
   white(r, Math.max(s.fill ** 1.5, s.out));
-  r.glow(3, 0.02 + 0.9 * s.fill ** 2.5 * s.live + 5 * s.out).glow(4, 0.05 + 4 * s.fill * s.live + 8 * s.out).done();
+  r.glow(3, 0.02 + 0.6 * s.fill ** 2.5 * s.live + 4 * s.out).glow(4, 0.05 + 4 * s.fill * s.live + 8 * s.out).done();
 }
 
 // ---- what feeds it: a bank of capacitors, and thick lines on the floor like the game's own. Only their end at the gun's foot shines.

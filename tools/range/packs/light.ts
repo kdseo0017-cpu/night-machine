@@ -6,17 +6,16 @@ import * as THREE from 'three';
 import type { Board } from '../../../src/sim/battle/battle';
 import type { Spot } from '../../../src/ui/session';
 import type { Show } from '../../../src/ui/show';
-import { GROUND_Y, WALL_H } from '../../../src/ui/look/dims';
+import { WALL_H } from '../../../src/ui/look/dims';
 import type { Guest, Stage } from '../../../src/ui/look/fx';
 import { Melt } from '../../../src/ui/look/fx/melt';
 import { RAIL, RailShots, type RailForm } from '../../../src/ui/look/fx/rail';
-import { LINE, Ribbons } from '../../../src/ui/look/fx/ribbon';
+import { Ribbons } from '../../../src/ui/look/fx/ribbon';
 import { Sweeps, type Ray } from '../../../src/ui/look/fx/sweep';
 import type { Strokes } from '../../../src/ui/look/strokes';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Rig } from '../../../src/ui/look/models';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
-import { heartOf } from '../../../src/ui/look/kit/things';
 import { buildModel } from '../../../src/ui/look/stamp';
 import type { Tier } from '../../../src/ui/look/tiers';
 import * as guns from '../light/guns';
@@ -30,7 +29,7 @@ export interface Place {
 export interface Form {
   id: string;
   name: '가' | '나' | '다';
-  /** Tiles it takes, across and deep; 0 = none. */
+  /** Tiles it takes, across and deep. */
   tiles: readonly [number, number];
   note: string;
   places(count: number): Place[];
@@ -66,9 +65,9 @@ export const weapons: readonly Weapon[] = [
   {
     id: 'sweep', name: '흰 빛줄기', counts: [1, 2],
     forms: [
-      { id: 'sweep-1', name: '가', tiles: [2, 2], places: broad, note: '커다란 아크등. 뒤쪽 틈부터 하나씩 밝아지고, 다 차면 굵은 빛으로 땅을 부채꼴로 녹입니다.' },
-      { id: 'sweep-2', name: '나', tiles: [0, 0], places: () => [], note: '발전기의 불을 그대로 씁니다. 쇠 날개가 하나씩 닫히고, 남은 틈으로 네 갈래 빛이 나가 땅을 긁습니다.' },
-      { id: 'sweep-3', name: '다', tiles: [0, 0], places: () => [], note: '하늘에서 내려옵니다. 가는 빛이 하나씩 한 점에 모이다가, 하나로 합쳐져 땅 위를 걸어갑니다.' },
+      { id: 'sweep-1', name: '가', tiles: [2, 2], places: broad, note: '커다란 아크등. 옆구리 틈이 뒤에서 앞으로 하나씩 밝아지고, 다 차면 쏩니다.' },
+      { id: 'sweep-2', name: '나', tiles: [2, 2], places: broad, note: '무쇠 솥 같은 아크로. 둘레의 창 열두 개가 시계처럼 하나씩 켜지고, 다 켜지면 앞 주둥이로 쏩니다.' },
+      { id: 'sweep-3', name: '다', tiles: [2, 2], places: broad, note: '오목한 쇠 거울. 양쪽 탄소봉이 가운데로 다가와 맞붙는 순간 빛이 터져 나갑니다.' },
     ],
   },
 ];
@@ -84,9 +83,12 @@ const APART = 0.42;
 const WIDE = 1.05;
 
 /** Seconds: charging, the sweep, until the next charge begins. */
-const COURSE = { charge: 9, sweep: [2.7, 2.6, 3], rest: 3.5 } as const;
-const RISE = 0.22;
-const FADE = 0.3;
+const COURSE = { charge: 9, sweep: [5, 5, 5], rest: 6 } as const;
+/** From the generator and from the capacitors to the back of the gun; the last piece is the foot that shines. In tiles from the base's corner. */
+const LINES_ONE = [[[4.4, 3.1], [4.4, 2.6], [4, 2.6], [4, 1.75]], [[6.2, 1.4], [4.8, 1.4]]] as const;
+const LINES_TWO = [[[3.6, 3.1], [3.6, 2.5], [2, 2.5], [2, 1.75]], [[5.6, 3.1], [5.6, 2.5], [7, 2.5], [7, 1.75]], [[3.7, 1.4], [2.8, 1.4]], [[5.3, 1.4], [6.2, 1.4]]] as const;
+const RISE = 0.35;
+const FADE = 0.4;
 const SWEEPS = (54 * Math.PI) / 180;
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
@@ -113,6 +115,7 @@ export class LightGuest implements Guest {
   private readonly shots = new RailShots();
   private readonly sweeps: Sweeps;
   private readonly models: Rig[];
+  private readonly lines: Rig[];
   private readonly live = new THREE.Group();
   private weapon = 0;
   private form = 0;
@@ -130,8 +133,9 @@ export class LightGuest implements Guest {
     this.ribbons = new Ribbons(range.scene);
     this.melt = new Melt(range.scene);
     this.sweeps = new Sweeps(this.melt);
-    this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildDrum, guns.buildIris].map((build) => buildModel(build));
-    this.live.add(...this.models);
+    this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildDrum, guns.buildPot, guns.buildDish, guns.buildFeed].map((build) => buildModel(build));
+    this.lines = [LINES_ONE, LINES_TWO].map((runs) => buildModel(() => guns.buildLines(runs)));
+    this.live.add(...this.models, ...this.lines);
     range.scene.add(this.live);
   }
 
@@ -143,9 +147,7 @@ export class LightGuest implements Guest {
   set(weapon: number, form: number, count: number): void {
     [this.weapon, this.form] = [weapon, form];
     const places = (weapons[weapon] as Weapon).forms[form]?.places(count) ?? [];
-    // What stands on no wall is still worked by somebody: one of them for each line.
-    const all = places.length > 0 ? places : Array.from({ length: count }, (_, i) => ({ x: 0, y: 0, angle: i ? -N : N }));
-    this.guns = all.map((p, i) => ({ ...p, i, t: weapon === 0 ? -0.5 * i : COURSE.charge * 0.62 - i * 1.7, aim: p.angle, want: p.angle, fired: false, shots: 0, turned: i, told: 0 }));
+    this.guns = places.map((p, i) => ({ ...p, i, t: weapon === 0 ? -0.5 * i : COURSE.charge * 0.62 - i * 1.7, aim: p.angle, want: p.angle, fired: false, shots: 0, turned: i, told: 0 }));
     this.shots.clear();
     this.sweeps.clear();
     this.dazzle = 0;
@@ -159,7 +161,7 @@ export class LightGuest implements Guest {
   update(dt: number, board: Board, show: Show): void {
     const { deck } = board.b;
     this.origin = { x: deck.x, y: deck.y };
-    this.middle = { x: show.scene.heart.x + heartOf(board.b.tier).eye, y: show.scene.heart.y };
+    this.middle = { x: show.scene.heart.x, y: show.scene.heart.y };
     this.day = show.daylight * (1 - show.gloom);
     this.now += dt;
     this.since += dt;
@@ -167,9 +169,12 @@ export class LightGuest implements Guest {
     this.shots.update(dt);
     this.sweeps.begin(this.now);
     for (const m of this.models) m.begin();
+    for (const m of this.lines) m.begin();
     if (this.weapon === 0) for (const g of this.guns) this.railgun(g, dt, board, show);
     else for (const g of this.guns) this.beam(g, dt, board, show);
+    if (this.weapon === 1) this.feed();
     for (const m of this.models) m.end();
+    for (const m of this.lines) m.end();
     // The eye closes a little before the light comes, and opens again slowly.
     const want = this.sweeps.glare;
     this.dazzle += (want - this.dazzle) * (1 - Math.exp(-dt * (want > this.dazzle ? 5 : 1.6)));
@@ -306,9 +311,7 @@ export class LightGuest implements Guest {
     }
     if (t < charge && Math.floor(t / 1.5) !== Math.floor(was / 1.5)) this.range.sound(`charge-${this.form + 1}`, { x: this.middle.x, y: this.origin.y }, fill);
     const way = g.i % 2 ? -1 : 1;
-    if (this.form === 0) this.drum(g, { fill, out, at, live, way, on, long });
-    else if (this.form === 1) this.iris(g, { fill, out, at, live, way, on, long });
-    else this.column(g, { fill, out, at, live, way, on, long });
+    this.gun(g, { fill, out, at, live, way, on, long });
     this.burn(board, show, g);
   }
 
@@ -322,87 +325,54 @@ export class LightGuest implements Guest {
       if (ray.k < 0.5) continue;
       for (const m of [...board.b.monsters]) {
         const p = this.at(board, show, m.id);
-        if (!p || Math.hypot(p.x - ray.tx, p.y - ray.ty) > ray.at * 0.5 + 0.35) continue;
+        if (!p || Math.hypot(p.x - ray.tx, p.y - ray.ty) > ray.at * 0.5 + 0.5) continue;
         this.range.kill(m.id, { angle: Math.atan2(p.y - ray.y, p.x - ray.x), thrown: 0.25, heat: 1, after: 0.03 * (g.i + 1) });
       }
     }
     this.rays.length = 0;
   }
 
-  private drum(g: Gun, s: Course): void {
+  private gun(g: Gun, s: Course): void {
     const x = this.origin.x + g.x, y = this.origin.y + g.y;
     const from = g.angle - (s.way * SWEEPS) / 2, to = g.angle + (s.way * SWEEPS) / 2;
     const angle = mix(from, to, s.at);
-    // While it is charged it looks back over the base; in the last second it swings out to where it begins.
-    const ready = smooth((s.on + 2.2) / 1.7) * (1 - smooth((s.on - s.long - 0.5) / 2));
+    // While it is charged it looks straight out; in the last seconds it turns, heavily, to where it begins.
+    const ready = smooth((s.on + 2.6) / 2.1) * (1 - smooth((s.on - s.long - 0.8) / 2.6));
     g.aim = mix(g.angle, s.on > s.long ? to : s.on < 0 ? from : angle, ready);
-    const far = 7.2 + 0.55 * Math.sin(s.at * 7 + g.i * 2);
-    const { DRUM } = guns;
-    guns.poseDrum(this.models[3] as Rig, { x, z: y, y: WALL_H, aim: g.aim, live: s.live, out: s.out, tip: 0.1 * ready, fill: s.fill });
-    if (s.out > 0) this.send(g.i, { x: x + Math.cos(angle) * DRUM.front, y: y + Math.sin(angle) * DRUM.front, h: WALL_H + DRUM.up, tx: x + Math.cos(angle) * far, ty: y + Math.sin(angle) * far, wide: 1.12, at: 0.95, k: s.out });
+    // A long calm bow that drifts outward a little; a hand holds it, no ruler.
+    const far = 6.3 + 1.1 * s.at + 0.1 * Math.sin(s.at * 9 + g.i * 2);
+    const { DRUM, POT, DISH } = guns;
+    const at = { x, z: y, y: WALL_H, aim: g.aim, live: s.live, out: s.out, fill: s.fill };
+    if (this.form === 0) guns.poseDrum(this.models[3] as Rig, { ...at, tip: 0.1 * ready });
+    else if (this.form === 1) guns.posePot(this.models[4] as Rig, at);
+    else guns.poseDish(this.models[5] as Rig, at);
+    const mouth = [DRUM, POT, DISH][this.form] as { front: number; up: number };
+    const [wide, end] = [[1.12, 0.9], [0.42, 0.8], [1.35, 0.95]][this.form] as [number, number];
+    if (s.out > 0) this.send(g.i, { x: x + Math.cos(angle) * mouth.front, y: y + Math.sin(angle) * mouth.front, h: WALL_H + mouth.up, tx: x + Math.cos(angle) * far, ty: y + Math.sin(angle) * far, wide, at: end, k: s.out });
+    // The foot of its lines: dark while it rests, brighter the more it takes, brightest while it burns.
+    this.fed = Math.max(this.fed, 0.12 + 0.55 * s.fill + 1.1 * s.out);
   }
+  private fed = 0;
 
-  private iris(g: Gun, s: Course): void {
-    const { x, y } = this.middle;
-    const from = N - SWEEPS / 2, to = N + SWEEPS / 2;
-    const angle = mix(from, to, s.at);
-    if (g.i === 0) {
-      g.aim = s.on < -0.8 || s.on > s.long + 1 ? N : mix(N, s.on > s.long ? to : s.on < 0 ? from : angle, smooth((s.on + 0.8) / 0.7) * (1 - smooth((s.on - s.long - 0.3) / 0.7)));
-      guns.poseIris(this.models[4] as Rig, { x, z: y, y: guns.IRIS.up, aim: g.aim, live: s.live, out: s.out, shut: s.fill, two: this.guns.length > 1 });
-    }
-    // The second slit looks the other way and hangs on the same course.
-    const first = this.guns[0] as Gun;
-    if (g !== first) g.t = first.t;
-    if (s.out <= 0) return;
-    const turn = angle + (g.i ? Math.PI : 0);
-    for (let i = 0; i < 4; i++) {
-      const a = turn + (i - 1.5) * 0.15, far = 6.8 + i * 1.2 + 0.22 * Math.sin(s.at * 9 + i * 2.3);
-      this.send(g.i * 4 + i, { x: x + Math.cos(a) * guns.IRIS.front, y: y + Math.sin(a) * guns.IRIS.front, h: 1.7, tx: x + Math.cos(a) * far, ty: y + Math.sin(a) * far, wide: 0.24, at: 0.4 + i * 0.06, k: s.out });
-    }
+  /** The bank of capacitors, and the lines from it and from the generator to every gun. */
+  private feed(): void {
+    const { x, y } = this.origin;
+    const two = this.guns.length > 1;
+    guns.poseFeed(this.models[6] as Rig, two ? { x: x + 4.5, z: y + 1.5 } : { x: x + 7, z: y + 1.5 });
+    guns.poseFeed(this.lines[two ? 1 : 0] as Rig, { x, z: y, glow: 1.5 * this.fed });
+    this.fed = 0;
   }
-
-  private column(g: Gun, s: Course): void {
-    const { x, y } = this.middle;
-    // It walks past the base, in a wide bend.
-    const start = N - 0.66 * s.way, a = start + 1.32 * s.way * s.at + (g.i ? Math.PI : 0), far = 8.7 + 0.5 * Math.sin(s.at * 5 + g.i);
-    const tx = x + Math.cos(a) * far, ty = y + Math.sin(a) * far;
-    const high = 60;
-    const lean = { x: -0.62, y: -0.3 };
-    const one = smooth((s.on + 0.35) / 0.45);
-    if (s.out > 0) this.send(g.i, { x: tx + lean.x * high, y: ty + lean.y * high, h: high, tx, ty, wide: 1.5, at: 1.5, k: s.out });
-    // The mirrors, one after another; at the end they swing together into the one.
-    if (s.on < 0.25) for (let i = 0; i < 6; i++) {
-      const k = smooth(clamp01(s.fill * 6.6 - i) * 1.4) * (1 - s.out);
-      if (k <= 0) continue;
-      const b = -2.75 + i * 0.47;
-      const [lx, ly] = [mix(Math.cos(b) * 0.75, lean.x, one), mix(Math.sin(b) * 0.55, lean.y, one)];
-      const w = 0.2, c = (0.9 + 1.5 * one) * k * s.live;
-      this.thin.push([tx + lx * high, high, ty + ly * high, tx, ty, w, c, i]);
-    }
-    this.spot = Math.max(this.spot, s.on < 0.25 ? s.fill * (1 - s.out) : 0);
-    this.spots.push([tx, ty, s.on < 0.25 ? s.fill * (1 - s.out) : 0]);
-  }
-  private readonly thin: [number, number, number, number, number, number, number, number][] = [];
-  private readonly spots: [number, number, number][] = [];
-  private spot = 0;
 
   // ---- light and picture
 
   light(rig: LightRig, calm: boolean): void {
     this.shots.light(rig, calm);
     this.sweeps.light(rig, calm);
-    for (const g of this.guns) {
-      const x = this.origin.x + g.x, y = this.origin.y + g.y;
-      if (this.weapon === 1 && this.form === 0) {
-        const k = g.t < COURSE.charge ? (g.t / COURSE.charge) ** 2 : 0;
-        rig.flash(x, WALL_H + 1.5, y, 4.5, ARC, 5 * k);
-      }
+    if (this.weapon === 1) for (const g of this.guns) {
+      // What burns in it lights the deck round it, more and more.
+      const k = g.t < COURSE.charge ? (g.t / COURSE.charge) ** 2 : 0;
+      rig.flash(this.origin.x + g.x, WALL_H + 1.5, this.origin.y + g.y, 4.8, ARC, 5 * k);
     }
-    if (this.weapon === 1 && this.form === 1) {
-      const g = this.guns[0] as Gun, k = g.t < COURSE.charge ? g.t / COURSE.charge : 0;
-      rig.flash(this.middle.x, guns.IRIS.up - 0.35, this.middle.y, 6, ARC, 7 * k ** 2 * (1 - k ** 8));
-    }
-    for (const [x, y, k] of this.spots) if (k > 0) rig.blast(x, GROUND_Y + 1.3, y, 9, ARC, 9 * k ** 1.6);
   }
 
   draw(brush: Strokes, where: { ground: number; sun: number; calm: boolean }): void {
@@ -410,22 +380,25 @@ export class LightGuest implements Guest {
     ribbons.begin();
     this.shots.draw(brush, ribbons, this.day);
     this.sweeps.draw(brush, ribbons, this.day, where.calm);
-    for (const [x, h, y, tx, ty, w, c, i] of this.thin) {
-      ribbons.put(LINE.shaft, x, h, y, tx, GROUND_Y, ty, w, w, c * 1.05, c * 1.02, c, 0.45 * this.day * Math.min(1, c), 0, i);
-      ribbons.put(LINE.shaft, x, h, y, tx, GROUND_Y, ty, w * 5, w * 5, c * 0.07, c * 0.075, c * 0.085, 0, 0, i);
-    }
-    for (const [x, y, k] of this.spots) if (k > 0) {
-      brush.disc(x, GROUND_Y + 0.12, y, 0.9, 7 * k, 6.7 * k, 6.1 * k);
-      brush.disc(x, GROUND_Y + 0.12, y, 3, 0.6 * k * k, 0.55 * k * k, 0.48 * k * k);
-    }
-    if (this.weapon === 1 && this.form === 1) {
-      // The fire under the blades: the smaller the hole, the whiter.
-      const g = this.guns[0] as Gun, k = g.t < COURSE.charge ? g.t / COURSE.charge : 0;
-      brush.disc(this.middle.x, guns.IRIS.up - 0.1, this.middle.y, 1.5, 3.4 * k, mix(0.9, 3.1, k) * k, mix(0.15, 2.6, k) * k);
-    }
-    this.thin.length = this.spots.length = 0;
-    this.spot = 0;
+    if (this.weapon === 1 && this.form === 2) for (const g of this.guns) this.arc(brush, g);
     ribbons.end();
+  }
+
+  /** The arc between the two horns: a thread that jumps, shorter and whiter as they come together. */
+  private arc(brush: Strokes, g: Gun): void {
+    const k = g.t < COURSE.charge ? g.t / COURSE.charge : 0;
+    if (k < 0.08) return;
+    const { DISH } = guns, open = 0.09 + DISH.gap * (1 - smooth(k)), n = 5;
+    const [ca, sa] = [Math.cos(g.aim), Math.sin(g.aim)];
+    const x = this.origin.x + g.x + ca * 0.2, y = this.origin.y + g.y + sa * 0.2, h = WALL_H + DISH.up + 0.1;
+    const beat = Math.floor(this.now * 14);
+    const off = (i: number): number => (i <= 0 || i >= n ? 0 : (hash2(i, beat, 17) - 0.5) * 0.36 * open);
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [(i / n) * 2 - 1, ((i + 1) / n) * 2 - 1], w = 0.05 + 0.05 * k, c = 1.5 + 5 * k;
+      brush.streak(x - sa * a * open + ca * off(i), h, y + ca * a * open + sa * off(i), x - sa * b * open + ca * off(i + 1), h, y + ca * b * open + sa * off(i + 1), w * 1.6, c, 0.86 * c, 0.75 * c);
+    }
+    const c = 0.4 + 1.5 * k ** 3;
+    brush.disc(x, h, y, 0.3 + 0.4 * k, c, 0.88 * c, 0.74 * c);
   }
 
   over(): boolean {
@@ -444,7 +417,7 @@ export class LightGuest implements Guest {
     this.ribbons.dispose();
     this.melt.dispose();
     this.live.removeFromParent();
-    for (const m of this.models) (m as unknown as { dispose(): void }).dispose();
+    for (const m of [...this.models, ...this.lines]) (m as unknown as { dispose(): void }).dispose();
   }
 }
 const ARC = new THREE.Color(1, 0.9, 0.76);

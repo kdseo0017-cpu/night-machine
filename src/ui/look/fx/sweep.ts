@@ -38,8 +38,10 @@ const TRAIL = 160;
 interface Laid { x: number; y: number; at: number; half: number; path: number }
 interface Path { x: number; y: number; nx: number; ny: number; at: number; on: boolean }
 
+/** Half the angle of the lamp at the spot, in radians: so flat that a monster throws a shadow several times its own height. */
+const FLAT = 1.5;
 /** Light that arrives: for the shadows, along the shaft, from the ground that glows behind it. */
-const LIGHT = { spot: 64, reach: 16, high: 1.4, shaft: 2.6, glow: 4.2 };
+const LIGHT = { spot: 60, reach: 16, high: 0.78, shaft: 2.6, glow: 4.2 };
 
 export class Sweeps {
   private rays: { ray: Ray; path: number }[] = [];
@@ -134,7 +136,7 @@ export class Sweeps {
       if (!near) rig.flash(ray.tx, GROUND_Y + 1, ray.ty, 8, COLD, 26 * ray.k * soft);
       else if (this.rays.length > 1) rig.flash(ray.tx, GROUND_Y + 0.6, ray.ty, 2.4, COLD, 7 * ray.k * soft);
     }
-    if (sum > 0) rig.blast(x / sum, GROUND_Y + LIGHT.high, y / sum, LIGHT.reach, COLD, LIGHT.spot * Math.min(1, sum) ** 1.5 * soft);
+    if (sum > 0) rig.blast(x / sum, GROUND_Y + LIGHT.high, y / sum, LIGHT.reach, COLD, LIGHT.spot * Math.min(1, sum) ** 1.5 * soft, FLAT);
     // The melted ground shines by itself: two long lights on each line.
     for (const path of this.paths.keys()) {
       let a: Laid | null = null, b: Laid | null = null, m: Laid | null = null;
