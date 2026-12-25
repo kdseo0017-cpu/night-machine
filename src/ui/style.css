@@ -347,12 +347,22 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .jobs { table-layout: fixed; }
 .jobs th, .jobs td { padding: 7px 4px; text-align: center; border-bottom: 1px solid #232b33; }
 .jobs th { font-size: 15px; }
-.jobs th:first-child { width: 158px; }
+.jobs th:first-child { width: 190px; }
 .jobs button { width: 100%; min-height: 50px; padding: 4px 2px; font-size: 15px; }
 .jobs .who { text-align: left; font-size: 18px; white-space: nowrap; }
 .jobs .who > * { vertical-align: middle; }
 .otterFace { width: 56px; height: 56px; margin-right: 10px; }
-.jobs .mark button { font-size: 27px; line-height: 1; }
+.jobs .mark button { font-size: 27px; line-height: 1; position: relative; overflow: hidden; }
+/* Skills: a vessel that fills up behind the mark (skills.ts). */
+.jobs .mark button b { position: relative; font-weight: inherit; text-shadow: 0 0 3px #0c0f12, 0 0 3px #0c0f12, 0 0 2px #0c0f12; }
+.vessel { position: absolute; inset: 0; display: grid; grid-template-rows: repeat(12, 1fr); border-radius: 5px; overflow: hidden; }
+.vessel i { border-top: 1px solid rgba(10, 13, 17, 0.55); position: relative; }
+.vessel i.is { background: #37707f; }
+.vessel u { position: absolute; inset: 0 auto 0 0; background: #8fd3e2; }
+.own { position: relative; display: inline-grid; place-items: center; width: 33px; height: 48px; border: 1px solid var(--line); border-radius: 6px; background: var(--button); }
+.own svg { display: block; width: 18px; height: 18px; position: relative; filter: drop-shadow(0 0 2px #0c0f12) drop-shadow(0 0 1px #0c0f12); }
+.jobs .own { float: right; margin: 4px 10px 0 0; }
+.skills { display: flex; justify-content: space-between; margin: 3px 0; }
 b.mark { font-size: 20px; line-height: 1.2; }
 .mark.first button, b.mark.first { color: #ffc845; }
 .mark.normal button, b.mark.normal { color: #dfe8ed; }
@@ -392,12 +402,19 @@ b.mark { font-size: 20px; line-height: 1.2; }
   .good { gap: 3px; }
   #goods .label { display: none; }
 }
+@container bar (max-width: 1320px) {
+  #foods .label { display: none; }
+}
 @media (max-width: 1500px) {
   /* Two more kinds of goods than before, and the menu still has to be there. */
   #bar { gap: 3px; padding: 0 6px; }
   #bar .read { gap: 4px; padding-right: 4px; }
   #bar .good { gap: 3px; }
   #goods b { min-width: 28px; }
+  #foods { gap: 1px; }
+  #bar #foods .good { gap: 1px; }
+  #foods .good b { font-size: 15px; }
+  #foods .sign20 { width: 16px; height: 16px; }
   #skyName { min-width: 14px; }
   #speeds { gap: 2px; }
   #speeds button { min-width: 33px; padding: 6px 3px; }
