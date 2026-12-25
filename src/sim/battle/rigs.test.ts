@@ -262,8 +262,8 @@ describe('a module joined where a rig hangs', () => {
     const rig = objectOf(t, 'rig');
     move(t, rig, 8, 6);
     join(t, 9, 6);
-    // Two are as near to the corner at 17, 6: the lower tile.
-    expect(spot(t, rig.tile)).toEqual([16, 6]);
+    // Two are as near to the corner at 17, 6: the one that looks east, as it did.
+    expect(spot(t, rig.tile)).toEqual([17, 7]);
   });
 
   it('straight on in a third module: on its far side, or on the new one when that has a rig', () => {

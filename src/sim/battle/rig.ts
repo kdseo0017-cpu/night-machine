@@ -105,15 +105,18 @@ export function hangAgain(g: Board, tile: TileIndex, door: TileIndex): { o: Deck
   };
   const box = boxOf(then);
   const deck = Array.from({ length: box.w * box.h }, (_, i) => (box.y + Math.floor(i / box.w)) * width + box.x + (i % box.w)).filter((t) => onDeck(then, width, t));
-  const nearest = (to: TileIndex, among: readonly TileIndex[]): TileIndex | undefined => {
+  const nearest = (to: TileIndex, [dx, dy]: Side, among: readonly TileIndex[]): TileIndex | undefined => {
     const far = (t: TileIndex): number => ((t % width) - (to % width)) ** 2 + (Math.floor(t / width) - Math.floor(to / width)) ** 2;
-    return among.filter(fits).sort((p, q) => far(p) - far(q) || p - q)[0];
+    // Of two that are as near, the one on the side it had.
+    const turns = (t: TileIndex): number => (before(t) === t + dy * width + dx ? 0 : 1);
+    return among.filter(fits).sort((p, q) => far(p) - far(q) || turns(p) - turns(q) || p - q)[0];
   };
   const last = modulesOf(then).length - 1;
-  return moving.map(({ o, side: [dx, dy] }) => {
+  return moving.map(({ o, side }) => {
+    const [dx, dy] = side;
     let straight = o.tile;
     for (let t = straight + dy * width + dx; onDeck(then, width, t) || closed.has(t); t += dy * width + dx) straight = t;
-    const to = fits(straight) ? straight : (nearest(straight, deck.filter((t) => moduleAt(then, width, t) === last)) ?? nearest(o.tile, deck) ?? o.tile);
+    const to = fits(straight) ? straight : (nearest(straight, side, deck.filter((t) => moduleAt(then, width, t) === last)) ?? nearest(o.tile, side, deck) ?? o.tile);
     taken.push(to);
     return { o, tile: to };
   });
