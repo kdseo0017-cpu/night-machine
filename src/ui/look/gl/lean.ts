@@ -154,6 +154,10 @@ for ( int i = 0; i < ${LEAN_FLASH}; i ++ ) {
 }
 for ( int i = 0; i < MAX_CONES; i ++ ) {
   if ( i >= uConeN ) break;
+  // Most places lie beside, behind or beyond a searchlight: they are out before the dear part begins.
+  vec3 v = vNmW - uConeApex[ i ].xyz; float ahead = dot( v, uConeAxis[ i ].xyz );
+  if ( ahead < -1.5 || ahead > uConeApex[ i ].w + 1.5 ) continue;
+  if ( uConeLow[ i ] < 0.5 && ( ahead <= 0.0 || ahead * ahead < uConeAxis[ i ].w * uConeAxis[ i ].w * dot( v, v ) ) ) continue;
   vec3 toL;
   float att = nmConeAtt( vNmW, i, toL );
   if ( att > 0.001 ) NM_ADD( toL, uConeCol[ i ].rgb * ( att * nmOverWall() ) )
