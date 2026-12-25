@@ -771,7 +771,7 @@ On a slow computer 6x fell to 3x although the rules took less than a fifth of th
 - **SP-R1 The share decides** *(for testing; in place of the 8 ms, three frames in a row, of raids-screen.md 1.7.5)*: over stretches of one second of real time, ticks that take more than half of it cost one step of speed. A pause begins a new stretch. The rest of 1.7.5 stays: one step at a time, a short line about it, never below 1x and never up again by itself.
 - **Measured** (cloud container, Node 22; four bot games of 21 days, their raids cut short so that they last; 455,000 ticks each): 0.07 ms a tick on average, from the first day to the last. One tick in 5,500 takes more than 5 ms. A whole second of 6x is about 13 ms of work.
 - **The first tick of a game** takes 20 to 60 ms, once: rooms and other maps are worked out before the engine has warmed up.
-- **The two worst causes after that, not mended:** (1) the tick of a raid's alarm, 12 to 25 ms: the ways over the whole map are worked out twice in that one tick, once for where the monsters start (`hullField`) and once for where they go (`refreshOutField`). (2) Otters looking for work, 5 to 12 ms: when several choose in the same tick, each goes through all tasks, stocks and distances (`decide`, `theTable`). This is the most frequent one, more than a quarter of the ticks above 5 ms; clearing away memory is behind another fifth.
+- **The two worst causes after that:** (1) the tick of a raid's alarm, 12 to 25 ms: the ways over the whole map were worked out twice in that one tick, once for where the monsters start (`hullField`) and once for where they go (`refreshOutField`). *Mended:* the first search ends at the line they start from, and while every wall is whole the second takes over its result. The alarm took 10 to 24 ms and takes 7 to 10 on the same machine; 24 bot games end with the same hashes as before. (2) Not mended: otters looking for work, 5 to 12 ms: when several choose in the same tick, each goes through all tasks, stocks and distances (`decide`, `theTable`). This is the most frequent one, more than a quarter of the ticks above 5 ms; clearing away memory is behind another fifth.
 
 ## Power while placing and in a raid (2026-12-25)
 
@@ -784,7 +784,7 @@ The director built turrets that could not fire and did not notice, and asked for
 - **PW-R3 The bar.** Its frame is the output. Those that fire come first, then in red those that do not; a red block begins where the last filled one ends, so that one sees how much is missing. With very many turrets the whole bar shrinks.
 - **PW-R4 A turret being moved** is shown like a new one, at its new place only. Plans count as if they stood; wrecks do not count.
 - **PW-R5 The low click** comes when the turret in hand leaves one more without power, itself or another. It sounds once, and again only after a place where all fit or after another turret was placed.
-- **PW-R6 At the lever** the bar stands under the words, only in a raid with the lever down. While the machine still anchors it shows the standby alone.
+- **PW-R6 At the lever** (a part of its own, `#load`, that can be moved elsewhere) the bar stands under the words, only in a raid with the lever down. While the machine still anchors it shows the standby alone.
 - The number `power.block` of the config is no longer read by the game. It stays until the config changes anyway, for saves and records know their config.
 
 ## Small windows (2026-12-25)

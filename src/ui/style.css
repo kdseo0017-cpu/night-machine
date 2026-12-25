@@ -252,7 +252,9 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 .gauge .taken { background-image: repeating-linear-gradient(-45deg, #87929e 0 2px, #1c222a 2px 6px); }
 .gauge .block { background-color: var(--orange); }
 .gauge .off { background-color: var(--red); }
-#load { width: 100%; }
+/* The slim bar of a raid. It has no tie to the lever and takes the width of its place. */
+#load { display: block; width: 100%; }
+#load[hidden] { display: none; }
 #load .gauge { width: 100%; height: 10px; margin: 2px 0 0; }
 #load .gauge i { border-width: 2px 0.5px; }
 .gauge .broken::before { clip-path: polygon(0 0, 48% 0, 36% 35%, 54% 60%, 42% 100%, 0 100%); transform: translate(0, -3px) rotate(-4deg); }
