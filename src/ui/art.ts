@@ -182,15 +182,22 @@ export function drawRockShadow(ctx: Ctx, x: number, y: number): void {
   ctx.fill();
 }
 
+/** What is left to see of a field of shale that is dry. [Claude, for testing] */
+export const DRY = 0.1;
+
 /** One tile of a shale field: flat dark ground in thin plates. `seed` belongs to the tile of ground. */
-export function drawField(ctx: Ctx, x: number, y: number, seed: number, look: Look): void {
+export function drawField(ctx: Ctx, x: number, y: number, seed: number, look: Look, left = 1): void {
   const rand = scatter(seed);
+  ctx.save();
+  // The ground shows through more and more; a last trace stays.
+  ctx.globalAlpha = DRY + (1 - DRY) * left;
   ctx.fillStyle = look.face;
-  ctx.fillRect(x - 0.01, y - 0.01, 1.02, 1.02);
+  ctx.fillRect(x - 0.01 * left, y - 0.01 * left, 1 + 0.02 * left, 1 + 0.02 * left);
   for (let i = 0; i < 3; i++) {
     ctx.fillStyle = [look.dark, look.light, look.accent][i] as string;
     ctx.fillRect(x + rand() * 0.55, y + 0.1 + 0.3 * i + rand() * 0.15, 0.25 + rand() * 0.35, i === 2 ? 0.03 : 0.07);
   }
+  ctx.restore();
 }
 
 /** One tile of a vein, flush with the ground: a dark flat patch with the ore in bright streaks, the fewer the less is `left`. */
@@ -797,8 +804,19 @@ function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: 
   }
 }
 
-/** A bed of earth. `grown` 0-1 = how far the crop is, -1 = not sown yet. Ripe caps have a bright rim. */
-export function drawCrop(ctx: Ctx, x: number, y: number, seed: number, grown: number, item: ItemLook): void {
+/** A bed of earth. `grown` 0-1 = how far the crop is, -1 = not sown yet. Ripe caps have a bright rim. `lamp` = the light over it is on or off; null = it needs none. */
+export function drawCrop(ctx: Ctx, x: number, y: number, seed: number, grown: number, item: ItemLook, lamp: boolean | null = null): void {
+  bedOf(ctx, x, y, seed, grown, item);
+  if (lamp === null) return;
+  if (lamp) {
+    ctx.fillStyle = 'rgba(255, 120, 220, 0.16)';
+    ctx.fillRect(x + 0.05, y + 0.05, 0.9, 0.9);
+  }
+  ctx.fillStyle = lamp ? '#ffb3ec' : '#15181c';
+  ctx.fillRect(x + 0.1, y + 0.03, 0.8, 0.09);
+}
+
+function bedOf(ctx: Ctx, x: number, y: number, seed: number, grown: number, item: ItemLook): void {
   ctx.fillStyle = '#2b2119';
   round(ctx, x + 0.05, y + 0.05, 0.9, 0.9, 0.1);
   ctx.fill();
@@ -1243,14 +1261,17 @@ export function eyesOf(id: number, x: number, y: number, angle: number, size: nu
 export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: number): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const long = Math.max(w, h);
   const look = lookOf(def);
+  // What hangs on the hull takes no tile of its own.
+  if (look.shape === 'derrick') w = h = 1;
+  const long = Math.max(w, h);
   ctx.setTransform(canvas.width / (long + 0.2), 0, 0, canvas.height / (long + 0.2), 0, 0);
   ctx.clearRect(0, 0, long + 0.2, long + 0.2);
   ctx.translate(0.1 + (long - w) / 2, 0.1 + (long - h) / 2);
   if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
   else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
   else if (look.shape === 'gun' || look.shape === 'tube' || look.shape === 'jet') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
+  else if (look.shape === 'derrick') drawDerrick(ctx, 0, 0, [1, 0], 1, 0.5, look);
   else if (look.shape === 'crop') drawCrop(ctx, 0, 0, 3, 1, itemLook(def));
   else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, level: 0.7, item: 'steel' });
 }

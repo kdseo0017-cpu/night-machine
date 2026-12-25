@@ -6,7 +6,7 @@ import type { Board } from '../sim/battle/battle';
 import { commandable, maySend } from '../sim/battle/commands';
 import { FOUR, footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { inDigReach, isMarked, patchOf } from '../sim/battle/outside';
-import { hungBefore } from '../sim/battle/rig';
+import { hungBefore, outward } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
@@ -60,6 +60,8 @@ export class Controls {
   asker = -1;
   /** Has something been placed since the button went down? */
   private stroke = false;
+  /** The button went down on a wall with the tool for taking down: dragging takes down the walls it crosses. */
+  private tearing = false;
   /** Where the stroke under way has put something last, or -1. */
   private placed = -1;
   /** Tiles this stroke has taken already: the orders for them may still be on their way. */
@@ -232,6 +234,11 @@ export class Controls {
     if (hover < 0) return null;
     if (tool.kind === 'build') {
       const object = board.cfg.objects[tool.def];
+      if (object?.onHull) {
+        const tile = this.onHull(board, tool.def);
+        const side = outward(board, tile);
+        return { def: tool.def, tile, tiles: [side ? tile + side[1] * board.d.width + side[0] : tile], turned: false, problem: buildProblem(board, tool.def, tile, false) };
+      }
       const tile = object?.firingStep ? this.behindWall(board, tool.def) : hover;
       const tiles = object ? footprint(object, tile, tool.turned, board.d.width) : [tile];
       return { def: tool.def, tile, tiles, turned: tool.turned, problem: buildProblem(board, tool.def, tile, tool.turned) };
@@ -247,6 +254,15 @@ export class Controls {
     const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
     const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
     return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
+  }
+
+  /** Where something hangs while the mouse is on the ground before the hull: on the wall behind it, where it can if there are two. */
+  private onHull(board: Board, def: string): number {
+    const { hover } = this;
+    const { deck, width } = board.d;
+    if (deck[hover] === 1) return hover;
+    const walls = FOUR.map(([dx, dy]) => hover - dy * width - dx).filter((t) => deck[t] === 1 && outward(board, t) !== null);
+    return walls.find((t) => buildProblem(board, def, t, false) === null) ?? walls[0] ?? hover;
   }
 
   /** Where a firing step goes while the mouse is on the outer wall itself: the floor right behind it. */
@@ -299,9 +315,17 @@ export class Controls {
   draws(board: Board): boolean {
     const { tool } = this;
     if (tool.kind === 'crop') return true;
+    if (tool.kind === 'demolish') return this.tears(board, this.hover);
     if (tool.kind !== 'build') return false;
     const object = board.cfg.objects[tool.def];
+    if (object?.onHull) return false;
     return !object || (object.w === 1 && object.h === 1);
+  }
+
+  /** Is this a wall that can be taken down? Dragging takes down walls and nothing else: joining modules leaves long rows of them. */
+  private tears(board: Board, tile: number): boolean {
+    const target = tile < 0 || this.planAt(board, tile) ? 'empty' : demolishTarget(board, tile);
+    return typeof target !== 'string' && target.layer === 'base' && !target.wrecked && !board.config.buildings[target.def]?.door;
   }
 
   /** With the tool for digging in hand the button goes down: dragging takes in an area, a click all that hangs together. False = no tool, or no time for it. */
@@ -353,7 +377,7 @@ export class Controls {
 
   /** The button goes down: whatever is placed until it is let go is one stroke, and undone as one. */
   startStroke(x: number, y: number): void {
-    this.stroke = false;
+    this.stroke = this.tearing = false;
     this.laid.clear();
     this.placed = -1;
     this.drawn = { x, y };
@@ -362,6 +386,7 @@ export class Controls {
   /** The button is let go. */
   endStroke(): void {
     this.placed = -1;
+    this.tearing = false;
     this.marking = null;
   }
 
@@ -373,12 +398,17 @@ export class Controls {
     const board = session.board();
     const from = this.drawn;
     this.drawn = { x, y };
-    if (!this.draws(board)) return;
+    if (!this.draws(board) && !this.tearing) return;
     const { hover, tool } = this;
     const { width, height } = session.world.state.map;
     for (const [tx, ty] of crossed(from.x, from.y, x, y)) {
       if (tx < 0 || ty < 0 || tx >= width || ty >= height) continue;
       this.hover = ty * width + tx;
+      if (tool.kind === 'demolish') {
+        if (!this.tearing || !this.tears(session.board(), this.hover)) continue;
+        session.send({ type: 'demolish.order', tile: this.hover, more: true });
+        continue;
+      }
       const p = this.preview(board);
       if (!p || p.problem || this.laid.has(p.tile) || (tool.kind === 'build' && staysDoor(board, tool.def, p.tile))) continue;
       if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [this.hover], def: tool.def, more: this.stroke });
@@ -443,6 +473,7 @@ export class Controls {
         if (plan && !(yields(plan) && typeof demolishTarget(board, hover) !== 'string')) return send({ type: 'job.cancel', job: plan.id });
         const target = demolishTarget(board, hover);
         if (typeof target === 'string') return this.refuse(target);
+        this.tearing = this.tears(board, hover);
         return send({ type: 'demolish.order', tile: hover });
       }
       case 'repair':

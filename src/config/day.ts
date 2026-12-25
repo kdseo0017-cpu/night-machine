@@ -15,7 +15,7 @@ export type Mark = (typeof MARKS)[number];
 /** How hard an otter works: what multiplies its hunger. */
 export type Effort = 'sleep' | 'rest' | 'light' | 'heavy';
 
-export type Diet = 'normal' | 'sparing';
+export type Diet = 'normal' | 'sparing' | 'luxury';
 export type Activity = 'normal' | 'overwork' | 'cure';
 export type Shift = 'day' | 'night';
 
@@ -25,6 +25,10 @@ export interface FoodDef {
   keeps: number | null;
   /** Memory an otter gets when it has finished a piece, or null. */
   memory: string | null;
+  /** Eaten as it comes out of the ground, and only after everything that is cooked. */
+  raw?: boolean;
+  /** The project that has to be finished before it can be made; none if left out. */
+  needs?: string;
 }
 
 export interface DietDef {
@@ -36,6 +40,10 @@ export interface DietDef {
   eats: string[];
   /** Eaten only when nothing of that is there, and never while somebody cooks. */
   fallback: string[];
+  /** Already at this hunger it eats this dish, as long as it has no memory of the last one. */
+  early?: { at: number; item: string };
+  /** The project that has to be finished before an otter can be told to eat like this; none if left out. */
+  needs?: string;
 }
 
 export interface CropDef {
@@ -47,6 +55,14 @@ export interface CropDef {
   buildSeconds: number;
   sowSeconds: number;
   harvestSeconds: number;
+  /** Home power that a rack for it takes all the time. 0 = it grows without. */
+  draw: number;
+  /** Without that power it withers, at this share of the speed at which it grows. */
+  wither: number;
+  /** Pieces that are wanted aboard for each otter; the player can set a number of his own up to `cropMost`. */
+  perOtter: number;
+  /** The project that has to be finished before a rack for it can be planned; '' = none. */
+  needs: string;
 }
 
 /** A use a room can have: only things with this tag count in it, and nothing else that counts may stand there. */
@@ -59,6 +75,8 @@ export interface RoomDef {
   workFactor: number;
   /** Memory of a good sleep in it, or '' for the ordinary one. */
   sleepMemory: string;
+  /** What it does for a patient in one of its beds: the pace of recovery (instead of the bed's), its mood, and how fast that rises. */
+  patients?: { pace: number; mood: number; upPerHour: number };
 }
 
 export interface MoodStep {
@@ -76,6 +94,8 @@ export interface MemoryDef {
   hours: number;
   /** Memories it takes the place of. */
   replaces: string[];
+  /** While one of these lasts it is not remembered at all. */
+  under?: string[];
 }
 
 export interface TargetDef {
@@ -184,8 +204,10 @@ export interface DayConfig {
   };
   items: Record<string, FoodDef>;
   crops: Record<string, CropDef>;
-  /** Raw crops that are wanted, for each otter; the player can set a number of his own up to `most`. */
-  cropLimit: { perOtter: number; most: number };
+  /** The most of a raw crop that the player can ask for. */
+  cropMost: number;
+  /** Raw food this fresh or less is eaten before raw food that is fresher. */
+  oldRaw: number;
   rooms: Record<string, RoomDef>;
   sleep: { good: string; floor: string };
   /** Free time: after this many hours of it in one evening an otter gets the memory. */
@@ -207,11 +229,6 @@ export interface DayConfig {
   targets: Record<string, TargetDef>;
   /** Work starts again below this share of the target [director, for testing]. */
   restartShare: number;
-  table: {
-    /** Marks of the first otters, by place in the list. */
-    marks: Partial<Record<Column, Mark>>[];
-    rest: Mark;
-  };
   /** To an ordinary meal or to bed an otter strolls at this share of its pace. */
   stroll: number;
   racks: {
@@ -237,8 +254,6 @@ export interface DayConfig {
     buildSeconds: number;
     /** and for each wall this share of what the wall takes by itself. */
     wallShare: number;
-    /** Modules the generator can carry. */
-    most: number;
     /** Outside, monsters this near to an otter on the open part go for it. */
     noticeTiles: number;
   };
@@ -272,8 +287,9 @@ export const dayNumbers: DayConfig = {
   overwork: { bed: 0, wake: 4, upRest: 25 }, // [director]
   nightShift: 12, // [director]
   diets: {
-    normal: { startAt: 25, gapHours: 0, eats: ['fineMeal', 'simpleMeal'], fallback: ['preservedMeal', 'mushroom'] },
-    sparing: { startAt: 20, gapHours: 23, eats: ['simpleMeal', 'fineMeal', 'preservedMeal', 'mushroom'], fallback: [] },
+    normal: { startAt: 25, gapHours: 0, eats: ['fineMeal', 'simpleMeal'], fallback: ['preservedMeal', 'mushroom', 'potato'] },
+    sparing: { startAt: 20, gapHours: 23, eats: ['simpleMeal', 'fineMeal', 'preservedMeal', 'mushroom', 'potato'], fallback: [] },
+    luxury: { startAt: 25, gapHours: 0, eats: ['luxuryMeal', 'fineMeal', 'simpleMeal'], fallback: ['preservedMeal', 'mushroom', 'potato'], early: { at: 65, item: 'luxuryMeal' }, needs: 'growLights' },
   },
   mood: {
     start: 50,
@@ -291,7 +307,8 @@ export const dayNumbers: DayConfig = {
       goodSleep: { mood: 5, hours: 18, replaces: ['bedroomSleep'] },
       bedroomSleep: { mood: 10, hours: 18, replaces: ['goodSleep'] },
       floorSleep: { mood: -4, hours: 18, replaces: [] },
-      fineMeal: { mood: 5, hours: 24, replaces: [] },
+      fineMeal: { mood: 5, hours: 24, replaces: [], under: ['luxuryMeal'] },
+      luxuryMeal: { mood: 20, hours: 24, replaces: ['fineMeal'] },
       restfulEvening: { mood: 3, hours: 24, replaces: [] }, // less than a good sleep or a fine meal, and lasts to the next evening [Claude, for testing]
       rawFood: { mood: -4, hours: 24, replaces: [] },
       kills: { mood: 1, hours: 5, replaces: [] },
@@ -310,16 +327,27 @@ export const dayNumbers: DayConfig = {
   },
   food: { perDay: 150, shortDays: 2, crisisDays: 1, crisisOverDays: 1.2, greenDays: 3, plain: 'simpleMeal' },
   items: {
+    luxuryMeal: { nutrition: 80, keeps: 72, memory: 'luxuryMeal', needs: 'growLights' },
     fineMeal: { nutrition: 80, keeps: 72, memory: 'fineMeal' },
     simpleMeal: { nutrition: 80, keeps: 72, memory: null },
     preservedMeal: { nutrition: 80, keeps: null, memory: null },
-    mushroom: { nutrition: 30, keeps: 480, memory: 'rawFood' },
+    mushroom: { nutrition: 30, keeps: 480, memory: 'rawFood', raw: true },
+    potato: { nutrition: 30, keeps: 480, memory: 'rawFood', raw: true },
   }, // nutrition [director]
-  crops: { mushroom: { item: 'mushroom', hours: 72, yield: 6, cost: { stone: 5 }, buildSeconds: 4 /* [director 2026-12-25, for testing] */, sowSeconds: 10, harvestSeconds: 10 } }, // [director]
-  cropLimit: { perOtter: 8, most: 200 },
+  crops: {
+    // [director]; the rack [director 2026-12-25, for testing]
+    mushroom: { item: 'mushroom', hours: 72, yield: 6, cost: { stone: 5 }, buildSeconds: 4, sowSeconds: 10, harvestSeconds: 10, draw: 0, wither: 0, perOtter: 8, needs: '' },
+    // Hours, yield, draw, withering and limit of the design [for testing]; the steel of the lamps and the seconds [Claude, for testing].
+    potato: { item: 'potato', hours: 96, yield: 5, cost: { stone: 5, steel: 5 }, buildSeconds: 4, sowSeconds: 10, harvestSeconds: 10, draw: 10, wither: 0.5, perOtter: 4, needs: 'growLights' },
+  },
+  cropMost: 200,
+  oldRaw: 0.2,
   rooms: {
     bedroom: { tag: 'bed', least: 1, most: 1, workFactor: 1, sleepMemory: 'bedroomSleep' },
+    research: { tag: 'researchBench', least: 1, most: 0, workFactor: 1.25 /* [director] */, sleepMemory: '' },
     kitchen: { tag: 'stove', least: 1, most: 0, workFactor: 1.3, sleepMemory: '' },
+    // Pace [director 2026-12-25, for testing]; mood [old game].
+    sickRoom: { tag: 'hospital', least: 1, most: 0, workFactor: 1, sleepMemory: '', patients: { pace: 2, mood: 6, upPerHour: 20 } },
   },
   sleep: { good: 'goodSleep', floor: 'floorSleep' },
   leisure: { hours: 2 /* [director] */, memory: 'restfulEvening' },
@@ -356,23 +384,15 @@ export const dayNumbers: DayConfig = {
     mortar: { amount: 0, most: 99, steps: [1, 5] },
     flame: { amount: 0, most: 99, steps: [1, 5] },
     chemfuel: { amount: 100, most: 999, steps: [10, 50] }, // two thirds of a dark era
+    luxuryMeal: { amount: 0, most: 99, steps: [1, 5] },
     fineMeal: { amount: 0, most: 99, steps: [1, 5] },
     simpleMeal: { amount: 0, most: 99, steps: [1, 5] },
   },
   restartShare: 0.8, // [director, for testing]
-  table: {
-    marks: [
-      { mining: 'first', construction: 'normal', hauling: 'normal' },
-      // The one that works inside also sees to research, after everything else it does [Claude, for testing].
-      { crafting: 'first', construction: 'normal', hauling: 'normal', research: 'normal' },
-      { cooking: 'first', growing: 'normal', hauling: 'normal' },
-    ],
-    rest: 'helping',
-  },
   stroll: 0.8,
   racks: { least: 25, waitSeconds: 1.5, sameSeconds: 6 },
   care: { bedSeconds: 8, floorSeconds: 32 },
   // Price and number [director]; it comes with its outer walls [trial, director 2026-12-23]; wallShare (so that its walls take 8 s each, as in the trial) and noticeTiles [Claude, for testing].
-  module: { cost: { steel: 60 }, wall: 'wall', door: 'door', buildSeconds: 60, wallShare: 0.8, most: 3, noticeTiles: 2 },
+  module: { cost: { steel: 60 }, wall: 'wall', door: 'door', buildSeconds: 60, wallShare: 0.8, noticeTiles: 2 },
   flutter: { againSeconds: 1, seconds: 10, most: 3, starts: 20, turns: 4, switches: 4, upHours: 80 },
 };

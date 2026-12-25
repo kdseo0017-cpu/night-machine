@@ -7,6 +7,7 @@ import { hourTicks, calendarTick, skyAt } from './calendar';
 import { FOUR, eachDeckTile, footprint, isInside, objectDef, type Box } from './derive';
 import { stepOffsets } from './field';
 import { flood, jobCloses, jobTiles, otterFloor, siteTiles } from './placement';
+import { isHung } from './rig';
 import type { Otter, Place } from './types';
 import { openDoor } from './wreck';
 
@@ -281,10 +282,10 @@ function armsReach(g: Board, from: TileIndex, to: TileIndex): boolean {
   return over.some((t) => !solid(g, t) && armsReach(g, from, t) && armsReach(g, t, to));
 }
 
-/** Work on walls and doors, planned ones too, and on a new module beyond them: a corner is built past its neighbours. */
+/** Work on walls and doors, planned ones too, on what hangs before them, and on a new module beyond them: a corner is built past its neighbours. */
 function onWalls(g: Board, tile: TileIndex): boolean {
   if (offDeck(g, tile)) return g.b.jobs.some((j) => j.layer === 'deck' && jobTiles(g, j).includes(tile));
-  return g.map.base[String(tile)] !== undefined || g.b.jobs.some((j) => j.tile === tile && j.layer !== 'object');
+  return g.map.base[String(tile)] !== undefined || g.b.jobs.some((j) => j.tile === tile && (j.layer !== 'object' || isHung(g, j)));
 }
 
 /**

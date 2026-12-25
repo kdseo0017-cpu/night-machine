@@ -158,7 +158,7 @@ This document carries over the old game's rules for health, wounds, going down a
 
 1. A bed belongs to nobody. It takes 1 × 2 tiles, can be turned, and is walked over. **[as old]**
 2. **A healthy otter going to sleep:** a bedroom's bed → another ordinary bed → the floor. Never a medical bed. **[as old]**
-3. **A patient** (down, or on rest cure): a medical bed in a sick room → another medical bed → an ordinary bed outside a bedroom → a bedroom's bed. In builds 2 and 3 only the last two exist.
+3. **A patient** (down, or on rest cure): a medical bed in a sick room → another medical bed → an ordinary bed outside a bedroom → a bedroom's bed. In build 2 only the last two exist; the medical bed came with build 3, stage 4 *(director, 2026-12-25)*.
    *Changed from the old game: there the bedroom came before other ordinary beds, because bedrooms were always climate-protected. There is no climate here, so the patient gains nothing in a bedroom and would block the crew's +10 mood for a day or more.*
 4. Within one class the nearest bed, then the oldest. **[as old]**
 5. Left out: beds that are reserved, beds in which somebody lies, and beds without a free way. **[as old]**
@@ -349,6 +349,7 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
 
    *Changed from the old game: 30 wood for a bed; 20 wood, 10 cloth and 20 steel for a medical bed. Fiberwood is wood and cloth in one.*
 3. **Sick room:** the values of section 14; and an otter lying there down or on rest cure has mood +6, and its mood rises by up to 20 per game hour instead of 12. **[as old]**
+   *Until wounds come in build 4 (director, 2026-12-25, a trial): the medical bed speeds up rest cure, the recovery from a collapse and getting up after a raid, by a quarter, in a sick room to twice the pace. Its price until there is fiberwood: 20 steel and 2 components [Claude, for testing].*
 4. Healthy otters never use a medical bed, not even when every other bed is taken; they sleep on the floor. **[as old]**
 
 ---
@@ -358,7 +359,7 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
 ## 17. Mood that belongs here
 
 1. What a crewmate that is down does to the mood of the others: otters' day document, 13.8. From build 2. **[as old]**
-2. Pain, concussion and sick room: from build 4 (sections 15 and 16).
+2. Pain and concussion: from build 4 (section 15). Sick room: since build 3, stage 4 (section 16).
 
 ## 18. What the screen says
 

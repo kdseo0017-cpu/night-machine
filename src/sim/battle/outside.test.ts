@@ -10,7 +10,7 @@ import { amountOf, rackGroup } from './goods';
 import { homeSpot, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
 import { onField, outward } from './rig';
 import { crush, eachFieldTile, eachStanding, fieldOfSquare, fieldsOnMap, groundKey, standingAt, tileOfGround } from './terrain';
-import { BARE, bench, eventsOf, give, have, objectOf, putObject, setAll, setHour, stageRaid, type Bench, HOUSE } from './testHelpers';
+import { BARE, bench, eventsOf, give, have, objectOf, putObject, setAll, setHour, stageRaid, type Bench, HOUSE, giving } from './testHelpers';
 import type { BattleState, Otter } from './types';
 import { FAR, reachOf } from './ways';
 
@@ -385,7 +385,8 @@ describe('the rig', () => {
   };
 
   it('hangs on the hull from the start, pumps while the machine stands and draws its power', () => {
-    expect([perHour, fieldPace, draw, buffer]).toEqual([2, 3, 150, 75]);
+    // How fast it is, and how much faster over a field, is pinned in ./dry.test.ts.
+    expect([draw, buffer]).toEqual([150, 75]);
     const t = bench(1, { ...LIGHT, start: morning({ objects: TANKLESS, fuel: B.fuel.capacity }), ...BARE });
     const rig = objectOf(t, 'rig');
     expect(outward(board(t), rig.tile)).toEqual([1, 0]);
@@ -401,7 +402,7 @@ describe('the rig', () => {
     expect(rig.holds.shale).toBe(kept);
   });
 
-  it('is three times as fast with any part of the hull over a field', () => {
+  it('is faster over a field', () => {
     const t = bench(1, { ...LIGHT, start: morning(), ...BARE });
     const [f] = fieldsOnMap(B, 1, t.b, t.world.state.map.width, t.world.state.map.height);
     t.b.travel.x = Math.floor(f!.midX / 2) - B.deck.margin - 4;
@@ -424,7 +425,7 @@ describe('the rig', () => {
   });
 
   it('is slowed down with the other machines when power is short', () => {
-    const t = bench(1, { ...LIGHT, ...BARE, start: morning(), power: { ...B.power, output: 100 } });
+    const t = bench(1, { ...LIGHT, ...BARE, start: morning(), growth: giving(100) });
     expect(Math.abs(pumped(t, 3) - 3 * perHour * (100 / draw))).toBeLessThanOrEqual(1);
   });
 

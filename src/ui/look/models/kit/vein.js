@@ -100,6 +100,8 @@ export function build({ cap = 1 } = {}) {
   const r = rng(77);
   // Black with a little of the brown earth in it: next to brown the slate blue would look like water.
   const black = { ...mixPaint(mixPaint(C.shale, C.oil, 0.5), C.groundDark, 0.1), r: 0.9 };
+  const brown = tone(C.groundDark, 1.2);
+  toBrown = [0, 1, 2].map((i) => lerp(brown.c[i] / black.c[i], 1, TRACE));
   const bits = [tone(mixPaint(C.shaleLight, C.groundDark, 0.5), 0.72), tone(C.oil, 0.8), mixPaint(C.shale, C.groundDark, 0.2), tone(C.oil, 0.65)].map((p) => ({ ...p, r: 0.9 }));
   bed(flat, r, 6, [black, tone(black, 0.93), tone(black, 1.07)], mixPaint(C.groundDark, C.shale, 0.3), (m, i) => {
     for (let k = 0; k < FLAKES; k++) {
@@ -116,6 +118,9 @@ export function build({ cap = 1 } = {}) {
   });
 }
 
+/** How many times brighter the black ground gets by the time it is pumped dry: then it is nearly the brown around it, with a last trace of the black. */
+let toBrown = [1, 1, 1];
+const TRACE = 0.1;
 const NONE = {};
 /** How open the patch is at a place in the tile: 0 deep inside, 1 at an open side or corner. */
 function open(j, x, z) {
@@ -140,6 +145,7 @@ export function pose(o, s) {
   const shale = s.kind === 'shale';
   const k0 = 0.95 + 0.1 * by(0, 1);
   if (!shale) r.tint(0, k0, k0, k0);
+  else r.tintA(0, toBrown.map((k) => lerp(k, 1, left)));
 
   // The ground of it: three by three patches; at an open side they draw back, each tile and each patch as far as it likes.
   const small = shale ? 1 : lerp(0.78, 1, smooth(left / 0.6));
@@ -161,10 +167,11 @@ export function pose(o, s) {
     const sides = ['left', 'right', 'front', 'back'].filter((side) => !j[side]);
     for (let i = 0; i < STRAY; i++) {
       const side = sides[i % Math.max(1, sides.length)];
-      if (!side) { r.hide(`s${i}`); continue; }
+      const k = clamp01(left * STRAY - i);
+      if (!side || k <= 0.02) { r.hide(`s${i}`); continue; }
       const [away, along] = [out[['left', 'right', 'back', 'front'].indexOf(side)] - 0.2 + 0.07 * by(i, 6), (by(i, 7) - 0.5) * 0.7];
       const [x, z] = side === 'left' ? [-away, along] : side === 'right' ? [away, along] : side === 'front' ? [along, away] : [along, -away];
-      r.move(`s${i}`, x, 0, z).turn(`s${i}`, 0, side === 'left' || side === 'right' ? TAU / 4 : 0);
+      r.move(`s${i}`, x, 0, z).turn(`s${i}`, 0, side === 'left' || side === 'right' ? TAU / 4 : 0).size(`s${i}`, k, 1, k);
     }
     return void r.done();
   }

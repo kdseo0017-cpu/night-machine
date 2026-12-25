@@ -8,11 +8,13 @@ import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
 import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
-import { choose, crewOf, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
-import { cropCalls, moreWanted, shareOf, underWay } from './food';
+import { choose, crewOf, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor } from './devices';
+import { cropCalls } from './crops';
+import { moreWanted, shareOf, underWay } from './food';
 import { plansTake, amountOf, atHand, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { cropLeaves, isAftermath, jobTakes, leaveWork, onHull, rankOfJob, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
+import { isOpen } from './research';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import { isStoker } from './pastime';
@@ -155,7 +157,9 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, in
   // A device that others compete with for its material takes no more than they leave.
   const has = inside(g, device, input.item);
   const free = def.dishes ? FAR : leftFor(g, device, input, makes);
-  const all = !recipes ? FAR : ahead(makes) === Infinity ? session * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.takes[input.item] && ahead(x) < Infinity ? ahead(x) * (recipes[x].takes[input.item] ?? 0) : 0), 0);
+  // Only for what this very device may begin here and has the rest for: what lies in it is out of everybody else's reach.
+  const pieces = (x: string): number => (ahead(x) < Infinity && isOpen(g, x) && roomFor(g, device, x) ? Math.min(ahead(x), matchedBy(g, device, x, input.item)) : 0);
+  const all = !recipes ? FAR : ahead(makes) === Infinity ? session * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.takes[input.item] ? pieces(x) * (recipes[x].takes[input.item] ?? 0) : 0), 0);
   const wish = Math.max(input.per, all) - has;
   const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || (!inTray(g, from, input.item) && !samePlace(from, place)));
   // Fuel is fetched in loads, here as for the generator: nobody runs for each piece the rig pumps up. What a recipe takes of

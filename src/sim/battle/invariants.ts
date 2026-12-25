@@ -6,13 +6,16 @@ import type { BattleConfig, DeckObjectDef, GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
-import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, onDeck } from './derive';
+import { crowdTiles, enclosedBy, footprint, isEdgeTile, isInside, isOuterTile, modulesOf, objectDef, onDeck } from './derive';
 import { inputsOf } from './devices';
 import { trayRoom } from './goods';
 import { shellNow } from './heat';
+import { checkCrops, checkHospital, checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
-import { crush, groundKey, standingAt, tileOfGround } from './terrain';
+import { offered } from './research';
+import { crush, fieldOfSquare, groundKey, standingAt, tileOfGround } from './terrain';
+import { moduleCap, outputOf } from './tier';
 import { isBound } from './travel';
 import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
 
@@ -20,7 +23,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
   const { state } = world;
   const b = state.battle;
   if (!b) return [];
-  const out: string[] = [];
+  const out = [...checkSkills(world, config), ...checkCrops(world, config), ...checkHospital(world, config)];
   const { map } = state;
   const cfg = config.battle;
   const width = map.width;
@@ -41,6 +44,12 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     }
   }
   const rock = (t: TileIndex): boolean => cfg.terrain[standingAt(cfg, world.meta.seed, b, t, width)]?.blocksMove === true;
+
+  // Nobody is on ground that the deck closes in all around.
+  const enclosed = new Set(enclosedBy(b, width));
+  const shutOut = (who: Stride): boolean => enclosed.has(tileOf(who)) || (who.cost > 0 && enclosed.has(who.toY * width + who.toX));
+  for (const o of b.otters) if (shutOut(o)) out.push(`otter ${o.id} is on ground that is closed in at ${tileOf(o)}`);
+  for (const m of b.monsters) if (shutOut(m)) out.push(`monster ${m.id} is on ground that is closed in at ${tileOf(m)}`);
 
   // Monsters: one standing per tile, always on ground.
   const standing = new Map<TileIndex, number>();
@@ -87,7 +96,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
 
   // Power and lever. The turrets together never get more than the generator gives, unless standing by alone
   // takes more; then none of them fires.
-  const given = cfg.power.output;
+  const given = outputOf({ b, cfg });
   const standby = Object.values(map.mount).reduce((sum, m) => sum + (m.wrecked ? 0 : (cfg.weapons[m.def]?.draw ?? 0) * cfg.power.standbyShare), 0);
   let firing = 0;
   for (const key of Object.keys(b.aiming)) {
@@ -153,7 +162,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
   if (b.travel.phase === 'anchored') {
     for (const key of Object.keys(b.land.heaps)) {
       const tile = tileOfGround(b, key, width, map.height);
-      if (tile >= 0 && !onDeck(b, width, tile)) out.push(`the goods on the ground at ${key} are not there for the otters`);
+      if (tile >= 0 && !onDeck(b, width, tile) && !enclosed.has(tile)) out.push(`the goods on the ground at ${key} are not there for the otters`);
     }
   }
   if (b.travel.phase === 'moving' && Object.keys(b.land.marked).length > 0) out.push('something is marked for digging while the machine drives');
@@ -161,11 +170,42 @@ export function checkBattle(world: World, config: GameConfig): string[] {
   // No rock stands where the machine is or within its clearance: it has crushed them all.
   for (const tile of crush(cfg, world.meta.seed, { ...b, land: { ...b.land, left: { ...b.land.left } } }, width)) out.push(`a rock stands at ${tile}, too near to the machine`);
 
-  // The rig hangs on the hull with nothing but the ground before it.
-  for (const o of b.objects) {
-    if (objectDef(cfg, o).onHull === false) continue;
-    const free = [1, -1, width, -width].filter((by) => !onDeck(b, width, o.tile + by)).length;
-    if (!isEdgeTile(b, width, o.tile) || free !== 1) out.push(`object ${o.id} hangs at ${o.tile}, which is no outer wall`);
+  // The generator: a tier that there is, not more modules than it carries, one upgrade at a time and none beyond the last.
+  const { tiers, fieldHolds } = cfg.growth;
+  if (!tiers[b.tier - 1]) return [...out, `the generator is at tier ${b.tier}`];
+  const upgrades = b.jobs.filter((j) => j.kind === 'upgrade').length;
+  if (upgrades > (b.tier < tiers.length ? 1 : 0)) out.push(`${upgrades} upgrades are ordered at tier ${b.tier}`);
+  // Fields give what they hold and no more, and all of it is shale that was brought up.
+  let pumped = 0;
+  for (const [key, n] of Object.entries(b.land.pumped)) {
+    pumped += n;
+    const [sx, sy] = key.split(',').map(Number) as [number, number];
+    if (!Number.isInteger(n) || n < 1 || n > fieldHolds) out.push(`${n} pieces were pumped out of the field at ${key}`);
+    if (!fieldOfSquare(cfg, world.meta.seed, sx, sy)) out.push(`there is no field at ${key}, and ${n} pieces came out of it`);
+  }
+  if (pumped > (b.made[cfg.fuel.item] ?? 0)) out.push(`${pumped} pieces came out of fields, and only ${b.made[cfg.fuel.item] ?? 0} were made`);
+
+  // Rigs, planned ones too, hang on the hull with nothing but the ground before them, one for each module at most, no two
+  // before the same ground and none on a door.
+  const modulesWith = new Map<number, string>();
+  const groundOf = new Map<TileIndex, string>();
+  const hung = [
+    ...b.objects.filter((o) => objectDef(cfg, o).onHull).map((o) => ({ what: `object ${o.id}`, tile: o.tile })),
+    ...b.jobs.filter((j) => j.kind === 'build' && j.layer === 'object' && cfg.objects[j.def]?.onHull).map((j) => ({ what: `plan ${j.id}`, tile: j.tile })),
+  ];
+  for (const { what, tile } of hung) {
+    const [by, ...more] = [1, -1, width, -width].filter((x) => !onDeck(b, width, tile + x));
+    if (!isEdgeTile(b, width, tile) || by === undefined || more.length > 0) out.push(`${what} hangs at ${tile}, which is no outer wall`);
+    const before = tile + (by ?? 0);
+    if (enclosed.has(before)) out.push(`${what} hangs into ground that is closed in at ${before}`);
+    if (config.buildings[map.base[String(tile)]?.def ?? '']?.blocksMove === false) out.push(`${what} hangs on the door ${tile}`);
+    if (b.jobs.some((j) => j.kind === 'build' && j.layer === 'base' && j.tile === tile && config.buildings[j.def]?.blocksMove === false)) out.push(`${what} hangs where a door is planned at ${tile}`);
+    if (groundOf.has(before)) out.push(`${groundOf.get(before)} and ${what} hang before the same ground ${before}`);
+    groundOf.set(before, what);
+    const [x, y] = [tile % width, Math.floor(tile / width)];
+    const at = modulesOf(b).findIndex((m) => x >= m.x && y >= m.y && x < m.x + b.deck.size && y < m.y + b.deck.size);
+    if (modulesWith.has(at)) out.push(`${modulesWith.get(at)} and ${what} hang on the same module`);
+    modulesWith.set(at, what);
   }
 
   // Otters leave the machine only while it stands on its anchors, and never lose more than their health.
@@ -410,7 +450,7 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if (!Number.isInteger(rest) || rest < 0 || rest >= Math.max(...Object.values(cfg.items).map((x) => x.fuel))) out.push(`${rest} parts of a piece still to burn`);
 
   // Modules: no more than the generator carries, side by side and never one on the other.
-  if (1 + b.joined.length > cfg.day.module.most) out.push(`${1 + b.joined.length} modules`);
+  if (1 + b.joined.length > moduleCap({ b, cfg })) out.push(`${1 + b.joined.length} modules`);
   for (const [i, m] of b.joined.entries()) {
     const apart = [b.deck, ...b.joined.slice(0, i)].map((p) => [Math.abs(p.x - m.x), Math.abs(p.y - m.y)] as const);
     if (apart.some(([x, y]) => x < b.deck.size && y < b.deck.size)) out.push(`module ${i} lies on another`);
@@ -453,7 +493,7 @@ export function checkPower(events: readonly GameEvent[], world: World, config: G
     for (const off of e.turrets.filter((x) => x.power === 'off')) {
       if (!e.turrets.some((x) => x.power === 'fresh' && more(off, x))) continue;
       const before = e.turrets.filter((x) => x.power === 'held' || (x.power !== 'off' && more(x, off)));
-      if (standby + need(before) + need([off]) <= config.battle.power.output + 1e-6) out.push(`turret ${off.tile} was passed over`);
+      if (standby + need(before) + need([off]) <= outputOf({ b, cfg: config.battle }) + 1e-6) out.push(`turret ${off.tile} was passed over`);
     }
   }
   return out;
@@ -471,9 +511,10 @@ function checkResearch(world: World, config: GameConfig): string[] {
     if (need(def) !== '' && !done.includes(need(def))) out.push(`${def} stands or is planned without ${need(def)}`);
   }
   if (new Set(line).size !== line.length || new Set(done).size !== done.length) out.push(`a project twice in ${line.join()} or ${done.join()}`);
+  const known = offered({ cfg });
   for (const id of line) {
     const def = cfg.research[id];
-    if (!def?.offered || done.includes(id) || !def.after.every((x) => done.includes(x))) out.push(`${id} is in line and cannot be`);
+    if (!def || !known.includes(id) || done.includes(id) || !def.after.every((x) => done.includes(x))) out.push(`${id} is in line and cannot be`);
   }
   for (const id of Object.keys(progress)) {
     const most = (cfg.research[id]?.hours ?? 0) * cfg.time.hourSeconds * config.tickRate * 1000;
@@ -630,6 +671,7 @@ export interface BattleMark {
   closed: boolean[];
   /** What is left for standing in this dark era; -1 in the light. */
   credit: number;
+  skills: SkillMark;
 }
 
 /** Has it a job, a place at a machine, a plot or a trip? */
@@ -643,6 +685,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
   const wrecks = Object.keys(base).filter((k) => base[k]?.wrecked);
   const off = b.otters.filter((o) => dutyOf(config, calendarTick(b, world.clock), o) === 'free' && !takesWork(config, b, world.clock, o));
   return {
+    skills: markSkills(b),
     used: { ...b.used },
     heaps: leftOutside(b),
     begun: b.objects.flatMap((o) => (o.progress > 0 ? [o.id] : [])),
@@ -708,7 +751,8 @@ function homeFloor(without: readonly TileIndex[], ground: boolean, world: World,
     return onDeck(b, width, t) && !solid.has(t) && (without.includes(t) || !what || what.wrecked || what.door !== null);
   };
   let floor = flood(width, beside.filter(open), open);
-  const rim = ground && b.travel.phase === 'anchored' ? [b.deck, ...b.joined].flatMap((m) => Array.from({ length: b.deck.size ** 2 }, (_, i) => (m.y + Math.floor(i / b.deck.size)) * width + m.x + (i % b.deck.size))).filter((t) => open(t) && [1, -1, width, -width].some((by) => !onDeck(b, width, t + by))) : [];
+  const shut = new Set(ground ? enclosedBy(b, width) : []);
+  const rim = ground && b.travel.phase === 'anchored' ? [b.deck, ...b.joined].flatMap((m) => Array.from({ length: b.deck.size ** 2 }, (_, i) => (m.y + Math.floor(i / b.deck.size)) * width + m.x + (i % b.deck.size))).filter((t) => open(t) && [1, -1, width, -width].some((by) => !onDeck(b, width, t + by) && !shut.has(t + by))) : [];
   const out = rim.some((t) => floor.has(t));
   if (out) floor = flood(width, [...floor, ...rim], open);
   // A bed is no floor, but it is beside some.
@@ -727,7 +771,7 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
   const b = world.state.battle;
   if (!b) return [];
   const { weapons } = config.battle;
-  const out: string[] = [];
+  const out = checkSkillStep(before.skills, events, world, config);
   const flames = events.flatMap((e) => (e.type === 'flame' ? [e] : []));
   for (const e of flames) {
     const weapon = weapons[e.weapon];
@@ -904,7 +948,9 @@ export class StuckWatch {
     const cfg = this.config.battle;
     const { width } = map;
     const taken = new Set(b.monsters.flatMap((m) => (m.role === 'toCrowd' ? [m.crowdTile] : m.role === 'walk' || m.role === 'stepUp' ? [] : [m.y * width + m.x])));
+    const enclosed = new Set(enclosedBy(b, width));
     const blocked = (t: TileIndex): boolean => {
+      if (enclosed.has(t)) return true;
       const base = map.base[String(t)];
       if (base && !base.wrecked && !base.door?.open) return true;
       if (b.objects.some((o) => objectDef(cfg, o).blocksMove && footprint(objectDef(cfg, o), o.tile, o.turned, width).includes(t))) return true;

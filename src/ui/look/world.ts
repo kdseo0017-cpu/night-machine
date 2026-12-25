@@ -5,13 +5,13 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { runsUp } from '../doorway';
 import { calendarTick, dutyOf } from '../../sim/battle/calendar';
-import { deviceStatus, pieceTicks, readFuel, trayVolume } from '../../sim/battle/devices';
+import { deviceStatus, homePower, pieceTicks, readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
 import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
 import { isThere } from '../../sim/battle/pastime';
-import { swapSpots } from '../../sim/battle/placement';
+import { jobTiles, swapSpots } from '../../sim/battle/placement';
 import { hungOn } from '../../sim/battle/rig';
-import { tileOfGround } from '../../sim/battle/terrain';
+import { fieldShare, tileOfGround } from '../../sim/battle/terrain';
 import type { DeckObject, Job, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { OTTER_SCARVES } from '../looks';
@@ -19,7 +19,7 @@ import type { Lids } from '../racks';
 import type { Session } from '../session';
 import { isFitted } from '../signs';
 import { bedUnder } from '../panels';
-import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, STROKES, type OtterPicture, type Show } from '../show';
+import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
 import { CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
@@ -275,7 +275,7 @@ export class World {
       if (def.fuelStore) {
         state.fuel = Math.min(1, (readFuel(board).store * cfg.fuel.perHour) / cfg.fuel.capacity);
         state.drive = light.combat;
-        state.share = heartShare(b.deck.size).glow;
+        state.share = heartShare(b.deck.size).glow * show.surge;
       }
       if (def.tankVolume > 0) state.fuel = show.level(o.id);
       if (def.coolDraw > 0) {
@@ -321,7 +321,8 @@ export class World {
     for (const key of Object.keys(b.stock)) if (!rackAt(board, Number(key))) this.pile(board, Number(key), b.stock[key], now);
     for (const j of b.jobs) {
       if (isFitted(j)) this.fitted(board, j, now);
-      else this.pile(board, j.tile, j.got, now);
+      // What the generator is made larger with lies in it already.
+      else if (j.kind !== 'upgrade') this.pile(board, jobTiles(board, j)[0] ?? j.tile, j.got, now);
     }
   }
 
@@ -443,6 +444,7 @@ export class World {
     // It lies where whole tiles put it; between two tiles the ground is already on its way.
     const ahead = { x: b.travel.x - show.ground.x, y: b.travel.y - show.ground.y };
     const level = GROUND_Y - sunk;
+    const fieldLeft = (x: number, y: number): number => fieldShare(cfg, b, x + b.travel.x, y + b.travel.y);
     for (let y = Math.max(0, Math.floor(view.y0 - 1)); y < Math.min(d.height, view.y1 + 2); y++) {
       for (let x = Math.max(0, Math.floor(view.x0 - 2)); x < Math.min(width, view.x1 + 2); x++) {
         const tile = y * width + x;
@@ -456,7 +458,7 @@ export class World {
         }
         // What lies flush goes on under the machine; nobody sees it there.
         if (d.deck[tile] === 1) continue;
-        if (d.field[tile] === 1) this.outside.ground({ ...at, def: 'field', left: 1, joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
+        if (d.field[tile] === 1) this.outside.ground({ ...at, def: 'field', left: fieldLeft(x, y), joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
       }
     }
   }
@@ -478,23 +480,29 @@ export class World {
     for (const { o, side: [dx, dy] } of hungOn(board)) {
       const status = deviceStatus(board, o);
       const [x, y] = [(o.tile % width) + 0.5 + dx * 0.5, Math.floor(o.tile / width) + 0.5 + dy * 0.5];
-      this.outside.rig({ x, y, out: Math.atan2(dy, dx), down: anchorShare(board), pumped: show.strokes / STROKES, works: show.working.has(o.id), off: status === 'off' || status === 'noPower' }, show.now);
+      this.outside.rig({ x, y, out: Math.atan2(dy, dx), down: anchorShare(board), strokes: show.strokes(o.id), works: show.working.has(o.id), off: status === 'off' || status === 'noPower' }, show.now);
     }
   }
 
   /** Everything that grows in a rack of its own; a tile that is only marked for it is a plan (groundsigns.ts). */
-  private crops({ b, d, cfg }: Board, now: number): void {
+  private crops(board: Board, now: number): void {
+    const { b, d, cfg } = board;
     const { state } = this;
+    let lit: Set<number> | null = null;
     for (const key of Object.keys(b.crops)) {
       const crop = b.crops[key];
-      const hours = cfg.day.crops[crop?.def ?? '']?.hours;
+      const { hours = 0, draw = 0 } = cfg.day.crops[crop?.def ?? ''] ?? {};
       if (!crop || !hours) continue;
       const kit = kitOf(crop.def);
       if (!crop.sown && !kit.bare) continue;
       const tile = Number(key);
       rest(state);
       state.seed = tile;
-      state.grow = crop.sown ? Math.min(1, crop.grown / hours) : -1;
+      // What withers keeps the size it had come to, and dries.
+      const most = Math.max(crop.peak, crop.grown);
+      state.grow = crop.sown ? Math.min(1, most / hours) : -1;
+      state.wither = most > 0 ? 1 - crop.grown / most : 0;
+      if (draw > 0) state.off = !(lit ??= homePower(board).lit).has(tile);
       this.stamper.put(kit, ONE, (tile % d.width) + 0.5, 0, Math.floor(tile / d.width) + 0.5, 0, state, now);
     }
   }

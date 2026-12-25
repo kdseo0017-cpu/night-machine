@@ -21,8 +21,9 @@ import { hungBefore } from '../sim/battle/rig';
 import { killsOf } from './diary';
 import { t } from './i18n';
 import { itemLook } from './looks';
+import { upgradeHtml } from './generator';
 import { researchHtml, restText } from './research';
-import { cropHtml, freshText, needsHtml, roomHtml, targetHtml } from './panels';
+import { cropHtml, freshText, pagesHtml, roomHtml, targetHtml, type OtterTab } from './panels';
 import { escape, goodsText, meter, sender, swatch, toTable } from './bits';
 import type { Session } from './session';
 
@@ -222,12 +223,12 @@ function outsideHtml(board: Board, tile: number): string {
   return goods && `<b>${escape(t('thing.floor'))}</b>${escape(goods)}`;
 }
 
-/** The panel about an otter: what it does, how it is, what it wears, and its call to arms. */
-export function otterHtml(session: Session, board: Board, o: Otter): string {
+/** The panel about an otter: what it does, one of its pages, and its call to arms. */
+export function otterHtml(session: Session, board: Board, o: Otter, tab: OtterTab = 'state'): string {
   const arm = o.down ? '' : `<div class="row do">${sender({ type: 'otter.arm', otter: o.id, on: !o.armed }, escape(t('otter.arm')), o.armed, { ask: 'arm' })}</div>`;
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
   return `<b class="title">${escape(t(o.name))}</b><div>${escape(doing(session, board, o))}</div>
-    ${needsHtml(session, board, o)}${hint}${arm}`;
+    ${pagesHtml(session, board, o, tab)}${hint}${arm}`;
 }
 
 /** What is planned for a tile, or for the object on it. */
@@ -310,7 +311,7 @@ function thingHtml(session: Session, board: Board, tile: number): string {
     const def = objectDef(cfg, o);
     const { device } = def;
     const per = device?.takes?.per ?? 0;
-    const values = { n: device ? paceHere(board, device, o.makes) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, worth: cfg.items[o.makes]?.fuel ?? 0, hours: Math.round(cfg.fuel.capacity / fuelRate(board)) };
+    const values = { more: Math.round(100 * (def.patientPace - 1)), n: device ? paceHere(board, device, o.makes, o) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, worth: cfg.items[o.makes]?.fuel ?? 0, hours: Math.round(cfg.fuel.capacity / fuelRate(board)) };
     // Machines and racks have much to set, so what it is for stands under the mouse on its name.
     const parts = device || def.rackVolume > 0 ? [`<b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>`] : [title(o.def), `<p>${escape(t(`about.${o.def}`, values))}</p>`];
     // With several targets below, what lies in it goes beside the name: the window is as high as it can be.
@@ -359,7 +360,7 @@ function thingHtml(session: Session, board: Board, tile: number): string {
     if (def.fuelStore) {
       const { store, elsewhere } = readFuel(board);
       parts.push(meter(t('fuel.store'), heldFuel(board), cfg.fuel.capacity, '#ff9a2e'));
-      parts.push(`<div>${escape(t('fuel.hours', { n: Math.floor(store) }))} · ${escape(t('fuel.elsewhere', { n: Math.floor(elsewhere) }))}</div>`);
+      parts.push(`<div>${escape(t('fuel.hours', { n: Math.floor(store) }))} · ${escape(t('fuel.elsewhere', { n: Math.floor(elsewhere) }))}</div>`, upgradeHtml(board));
     }
     return parts.join('');
   }

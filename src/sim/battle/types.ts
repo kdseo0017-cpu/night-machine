@@ -7,7 +7,7 @@
  * Everything here is plain JSON data. Lists keep their order; nothing iterates over an object whose key order
  * could differ after a save (objects keyed by tile index always iterate in ascending order).
  */
-import type { Activity, Column, Diet, Goods, Mark, Shift } from '../../config';
+import type { Activity, Column, Diet, Goods, Mark, Shift, Skill } from '../../config';
 import type { TileIndex } from '../map/types';
 
 export type { Goods };
@@ -74,6 +74,11 @@ export interface Crop {
   grown: number;
   /** Ticks of work done on sowing or harvesting it. */
   work: number;
+  // Skills and food
+  /** The most hours it had grown since it was sown. */
+  peak: number;
+  /** Are its lamps switched on? One without lamps is always on. */
+  on: boolean;
 }
 
 /** How much of a product the base keeps in stock. */
@@ -221,6 +226,8 @@ export interface Otter extends Stride {
   swapping: number;
   /** Beaten down in a raid that is over: ticks until it has part of its health back. */
   mending: number;
+  /** Medicine of whoever put it to bed, itself if it walked there. */
+  nursed: number;
   /** Tile the player sent it to, or -1. */
   order: TileIndex;
   /** Tile it chose by itself (firing step, shelter, rack spot), or -1. */
@@ -277,9 +284,15 @@ export interface Otter extends Stride {
   armed: boolean;
   /** Ticks until its gun is ready. */
   reload: number;
+  // Skills and food
+  /** Level of each skill, and experience since it was reached: points times the ticks of a game hour. */
+  skills: Record<Skill, { level: number; xp: number }>;
+  /** Shots of its gun that missed since the last hit. */
+  misses: number;
 }
 
-export type JobKind = 'build' | 'repair' | 'demolish' | 'move';
+/** 'upgrade' = the generator gets its next tier; its tile and record are the generator's. */
+export type JobKind = 'build' | 'repair' | 'demolish' | 'move' | 'upgrade';
 
 /** Ordered work: done only with the lever up, by an otter in work clothes standing next to it. */
 export interface Job {
@@ -380,11 +393,14 @@ export interface BattleState {
   deck: { x: number; y: number; size: number };
   /** The modules joined to it. */
   joined: Joined[];
+  /** Tier of the generator, 1 = as it was at the start. */
+  tier: number;
   /**
    * What was done to the ground, by ground and not by map tile (./terrain.ts, `groundKey`): pieces left in rocks and
    * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging, and the goods that lie on the ground while the machine drives.
+   * `pumped` = pieces taken out of the field of shale in a square of ground (`fieldKey`); absent = none.
    */
-  land: { left: Record<string, number>; marked: Record<string, true>; heaps: Record<string, { goods: Goods; fresh: Record<string, number> }> };
+  land: { left: Record<string, number>; pumped: Record<string, number>; marked: Record<string, true>; heaps: Record<string, { goods: Goods; fresh: Record<string, number> }> };
   objects: DeckObject[];
   /** +1 whenever an object changes; derived data remembers the value it matches. */
   objectsRev: number;
@@ -396,8 +412,8 @@ export interface BattleState {
   fresh: Record<string, Record<string, number>>;
   /** Racks for crops, by tile. */
   crops: Record<string, Crop>;
-  /** Raw crops wanted aboard; -1 = by the number of otters. */
-  cropLimit: number;
+  /** Pieces of each raw crop that the player wants aboard; a crop that is not in here goes by the number of otters. */
+  cropLimits: Record<string, number>;
   /** Stock targets by product. */
   targets: Record<string, Target>;
   /** Last trip from rack to rack: of any kind, and by item. */

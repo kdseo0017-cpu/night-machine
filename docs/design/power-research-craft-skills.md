@@ -231,7 +231,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 | Mortar | 16 | – | mortar |
 | Concrete | 16 | – | reinforced concrete walls *(added with the order for build 3; offered from stage 3)* |
 | Grow lights | 16 | – | potatoes, and with them luxury meals |
-| Medical bed | 12 | – | medical bed, sick room bonus (offered from build 4) |
+| Medical bed | 12 | – | medical bed, sick room bonus *(offered from build 3, stage 4: director, 2026-12-25)* |
 | Shockwave launcher | 24 | Refinery | launcher charges |
 | Generator tier 2 | 48 | – | the upgrade of section 9 |
 

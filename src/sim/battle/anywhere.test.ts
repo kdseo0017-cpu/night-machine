@@ -7,7 +7,7 @@ import { calendarTick, skyAt, type Sky } from './calendar';
 import { eachDeckTile, landAt } from './derive';
 import { change, lay, total } from './goods';
 import { markedTiles } from './outside';
-import { onField } from './rig';
+import { groundBefore, onField } from './rig';
 import { crush, eachStanding, fieldsOnMap, groundKey, inField, standingAt, tileOfGround } from './terrain';
 import { BARE, HOUSE, bench, eventsOf, give, objectOf, rolling, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
 import { fuelPlan } from './era';
@@ -404,11 +404,12 @@ describe('the ground on the way', () => {
     expect(kept).toBeLessThan(20_000);
   });
 
-  it('over a field the rig is three times as fast, wherever the machine has come from', () => {
+  it('a rig finds the field under it wherever the machine has come from, and the outline says so before', () => {
     const t = bench(1, { ...LIGHT, start: FULL });
     const { width, height } = t.world.state.map;
     const [f] = fieldsOnMap(B, 1, t.b, width, height).sort((p, q) => Math.hypot(p.midX / 2 - 100, p.midY / 2 - 100) - Math.hypot(q.midX / 2 - 100, q.midY / 2 - 100));
-    const goal = { x: Math.floor(f!.midX / 2) - t.b.deck.x - 4, y: Math.floor(f!.midY / 2) - t.b.deck.y - 4 };
+    const rig = objectOf(t, 'rig');
+    const goal = { x: Math.floor(f!.midX / 2) - groundBefore(board(t), rig).x, y: Math.floor(f!.midY / 2) - groundBefore(board(t), rig).y };
     // The outline tells it before, from far away too: at the edge of the map and past it as from beside the field.
     for (const [x, y] of [[width - t.b.deck.x, 0], [-t.b.deck.x - 5, -7], [3, height - t.b.deck.y - 4], [70, 70]] as const) {
       const far = structuredClone(board(t).b);
@@ -416,12 +417,8 @@ describe('the ground on the way', () => {
       const there = onField(g, x, y);
       far.travel.x += x;
       far.travel.y += y;
-      const { d } = g;
-      let found = false;
-      const fields = fieldsOnMap(B, 1, far, width, height);
-      eachDeckTile(d, (tile) => {
-        found ||= fields.some((q) => inField(q, (tile % width) + far.travel.x, Math.floor(tile / width) + far.travel.y));
-      });
+      const at = groundBefore(g, rig);
+      const found = fieldsOnMap(B, 1, far, width, height).some((q) => inField(q, at.x + x, at.y + y));
       expect(there).toBe(found);
     }
     expect([onField(board(t)), onField(board(t), goal.x, goal.y)]).toEqual([false, true]);

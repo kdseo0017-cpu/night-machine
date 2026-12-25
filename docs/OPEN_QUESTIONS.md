@@ -60,6 +60,89 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   `outOfBounds`). A command that is not an object, or whose `type` is not a known command, is rejected as
   `unknown command`. Extra fields are ignored.
 
+## Build 3, stage 4: skills and food (2026-12-25)
+
+Built from the order for build 3, stage 4, and the director's decisions up to addendum 34. The numbers of the skills, the
+potato and the luxury meal are those of `docs/design/`, unless a line here says otherwise. Save version 21. How skills are
+shown and what the hospital bed does before there are wounds was decided by the director on 2026-12-25 (through ops).
+
+### Claude's choices (built this way, not approved yet, all [Claude, for testing])
+
+**Skills**
+
+- **B3-F1 Shooting at the start** is 1 for all three, as every skill the design does not name. An otter's gun then hits with 0.72 instead of 0.80.
+- **B3-F2 The highest level is 6** until there are talents, for everybody and every skill.
+- **B3-F3 Experience is a whole number,** counted in points times ticks of a game hour, so that saves never round.
+- **B3-F4 Marks never change with levels.** They are set from the two best skills when the game begins; from then on the table is the player's. The technician no longer has a normal mark in construction, so B3-R11 (stage 1) is replaced: miner and technician both follow from their skills.
+- **B3-F5 The run of misses** that makes the guns even is counted for each otter, not for each gun.
+- **B3-F6 Whose skill on a shared job:** that of the otter who works on it in that tick, for speed and for experience.
+- **B3-F7 Carrying a patient teaches** only when it ends in a bed.
+- **B3-F8 Nothing announces a new level.** It is seen in the two windows.
+- **B3-F9 How skills are shown** is the director's (2026-12-25, after RimWorld; draft `docs/art/skills-in-numbers.html`): marks 1, 2, 3 or an empty cell, a border that is brighter the better the otter is (steps from level 0, 3, 6, 9), and a page "Skills" in the otter's window. *Claude's:* the exact colours; the next level fills up in a darker blue, an orange line marks the limit; the mouse over a cell or a row gives the speed, and in the window how far it is to the next level; the page stays open when another otter is chosen.
+
+**Potatoes**
+
+- **B3-F10 The rack** costs 5 stone and 5 steel and takes 4 s, sowing and harvesting 10 s each, as for mushrooms.
+- **B3-F11 New tiles are switched on.** One button switches a tile, another all of them.
+- **B3-F12 The limit** is 4 for each otter unless the player sets it, up to 200; each crop has its own.
+- **B3-F13 Raw potatoes count in the days of food,** as mushrooms do.
+- **B3-F14 A withered plant** keeps the size it had reached and dries, so the state remembers the most it had grown.
+- **B3-F15 The line for the lamps** in the list of home power appears only when there are lamps that take power.
+
+**Luxury meals**
+
+- **B3-F16 The stove holds 9 potatoes,** as many as go with its mushrooms. Potatoes stay in the tray when the target falls to 0, and come out when the stove is taken down, as mushrooms do.
+- **B3-F17 The dish and the third diet appear** when grow lights are researched, not before.
+- **B3-F18 A stove with a target for luxury meals only, outside a kitchen,** says that the dish needs a kitchen.
+- **B3-F19 The early meal at 65** never wakes a sleeper.
+- **B3-F20 The top bar** hides foods nobody can have yet. On narrow windows the signs and figures of food are smaller, and below 1320 the word "Food" is left out.
+- **B3-F21 Days of food** *(ops 2026-12-25)* count only what the otters aboard eat by their food switch. When some take luxury meals and others do not, the group with the least decides.
+- **B3-F22 A stove fetches** only for dishes it can begin where it stands and for which the other goods are there (found by the review).
+
+**Construction at the start**
+
+- **B3-F23 Nobody starts below 2 in construction** *(ops 2026-12-25, for testing)*. Before that, two of three started at 1, and building alone made the first day slower.
+
+**Hospital bed and sick room** (a trial until wounds come in build 4)
+
+- *The director's:* a quarter faster in a hospital bed, twice as fast in a sick room, for rest cure, collapse and getting up after a raid; patients like it best; healthy otters do not sleep in it.
+- **B3-F24 Price** 20 steel and 2 components, 20 s, no power.
+- **B3-F25 Medicine** makes it 3% faster a level: that of whoever carried the patient there, or its own when it walked. At level 1 rest cure takes about 9.3 hours in the bed and 5.8 in the sick room, instead of 12.
+- **B3-F26 Tiredness** goes at the same pace as exhaustion for a patient there; otherwise a cure could not end after 6 hours.
+- **B3-F27 Cured at night,** it leaves the hospital bed for an ordinary one.
+- **B3-F28 Whoever lies in another bed already** is not moved when a hospital bed becomes free.
+
+*Measurements follow at the end of the stage.*
+
+## Build 3, stage 2: a growing base (2026-12-25)
+
+Built from the order for build 3, stage 2, and the director's decisions up to addendum 33: the generator's second tier, modules three and four, a rig for each module, fields that run dry, the research room, and what taking walls down gives back.
+
+### Claude's choices (built this way, not approved yet, all [Claude, for testing])
+
+- **B3-G1 Time to build a rig**: 30 s of work, as long as other large machines take, done from inside behind the hull. Nobody has to go out.
+- **B3-G2 A rig is built only while the machine is anchored**, for it stands on the ground. Work on it rests while driving; goods and progress stay in it.
+- **B3-G3 A rig when none stands** costs 60 steel and 80 stone, no components. It cannot happen before things break (build 4).
+- **B3-G4 Taking a rig down** gives half back, like any machine. The last one stays.
+- **B3-G5 A rig cannot be moved.** So the choice of its side stays a choice. To be asked after play.
+- **B3-G6 The tile that decides about a field** is the one the rig hangs over, because that is where the pump stands.
+- **B3-G7 A dry field** is the brown of the ground with a last tenth of its black, so that one recognises where one has been. It pales evenly, without steps.
+- **B3-G8 No notice when a field is dry**: the ground is pale and the pump nods slowly.
+- **B3-G9 The wreck of a wall or door** gives no stone, for the standing one gives none either; of its steel a quarter, rounded down. A door put into a standing wall gives that wall's steel back and no stone.
+- **B3-G10 The upgrade is a plan like any other**: steel is carried first, then components; it stands behind repairs like every new building, and is undone and called off like one.
+- **B3-G11 The generator's store** stays at 300 at tier 2. With four modules a sleeper is then woken in the dark to refill it, as the design intends.
+- **B3-G12 The generator's window** shows one button and beside it the goods it takes, whose signs tell about them as everywhere (addendum 34); nothing about output, modules or larger raids (addendum 12 is newer than the design here). While the project is not found out the button waits and the project is named under it.
+- **B3-G13 Taking walls down by dragging**: with the tool in hand a drag that begins on a wall takes down every wall it crosses, and nothing else (no doors, no furniture, no wrecks). One undo takes the whole stroke back.
+- **B3-G14 The research room** is called `research` in the config and stands between the bedroom and the kitchen. Its name on the screen is "Research room" / "연구실".
+- **B3-G15 The pump nods more slowly on plain ground** (a stroke in seven seconds, before in four), because over a field it is now six times as fast and would look hectic; there it nods about once a second.
+- **B3-G16 At the last tier with all modules** the build button says that the machine cannot grow any further, no longer that the generator has to be upgraded.
+- **B3-G17 Where a rig can hang** is marked on the ground before the hull while one is in hand. A click on the ground there or on the wall behind it is the same.
+- **B3-G18 A module joined over a rig** pushes it straight out to the far side of the new module, as before. When that place is a corner, a door or taken, it goes to the nearest free place of the new module, on the side it had if two are as near. A second rig pushed out by the same module goes to the nearest module without one. A plan for a rig that loses its place is called off and its goods are put down; an order to take a rig down goes along with it.
+- **B3-G19 Ground that modules close in** (four around a hole, like a pinwheel or a C) belongs to nobody: monsters do not aim for it, no rig hangs into it, nobody is sent there or digs there, and the last module waits until nobody stands there. Goods left on it are found again once the machine has moved on.
+- **B3-G21 A rig pushed out onto a new module** may be out of the otters' reach until the player opens a wall between the two, so an order to take it down can wait. It pumps all the same.
+- **B3-G22 A door may not go into the wall behind a rig**, and a rig comes down only while the machine is anchored and no raid is on, as it is built.
+- **B3-G20 Nobody has chosen the look of tier 2.** Until then the generator looks as it does at tier 1.
+
 ## Build 3, stage 1: materials and research (2026-12-24)
 
 Built from the order for build 3, stage 1, and the director's decisions up to addendum 27. The numbers of the three
@@ -80,7 +163,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R15 A piece begun counts as made** for the stock target, also in a machine that is switched off, as at the smelter before. For a plan it does not: another bench makes the piece. When the first is switched on again it finishes its own, so there can be one more than the target.
 - **B3-R16 Plans before targets.** What a plan waits for is made whatever the target is, 0 included; the machine then rests again. This holds for every product. It looks back as far as the recipes go: with the target of steel at 0 the smelter also makes the steel for a planned turret and for a mortar's components. *(Until addendum 30 it looked one step back only.)*
 - **B3-R17 "All who may do this are at other work"** is said of the research bench when at least one otter who may research is on duty and every one of those on duty has something else to do. While one of them eats or strolls, and at night, it says that no otter is at it.
-- **B3-R11 Who researches at the start.** The otter whose first mark is crafting also has a normal mark in research; the two others only help out there.
+- **B3-R11 Who researches at the start.** *(Replaced by B3-F4: marks follow from the skills.)* The otter whose first mark is crafting also has a normal mark in research; the two others only help out there.
 - **B3-R12 Refined fuel on the screen.** It appears in the bar when the refinery is researched, not before. On narrow windows the bar stands closer together, because it has two more kinds of goods.
 - **B3-R13 The last day before the dark** (the second start) has its mortar, so the mortar counts as researched there.
 - **B3-R14 A freezer rack taken down gives no component back**, because half of one is rounded down (design, 15.6).
@@ -171,7 +254,6 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 ### In the design, not in stage 1
 
 - **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.
-- The research room, a quarter faster (8-14).
 - The two slots of the workbench, and orders for single pieces.
 - Polymer; the recipes are a list in the config, so it is one line when something uses it.
 - The five projects without a result yet are in the data and not offered.
@@ -646,7 +728,7 @@ Shapes and signs:
 - **LK-R30 Racks have a lid** and are shut as a rule (director, 2026-12-23). The player's click opens that rack and all that touch it, each 0.07 s after the one before it. An otter that puts goods in or takes them out opens that one rack only; it begins to open when the otter is one step away and shuts half a second after the last one that used it (director), so several in a row do not make it flap. A lid takes 0.75 s to open and 0.5 s to shut, in the player's time, not the game's: at 12x a busy rack simply stays open. Racks touch side by side, not corner to corner, and material and freezer racks open together.
 - **LK-R31 On a shut rack** an otter walks on the lid; as the lid opens it sinks in among the goods. The same holds for the combat rack, which has no lid as a whole.
 - **LK-R37 The mortar in its box** (shape chosen by the director, 2026-12-23) leans about ten degrees toward its target and does not turn. Its two leaves are open while the guns are awake and shut when they sleep or have no power, so a shut box also tells of a power cut. A shot throws tube and platform a quarter of a tile down the shaft; they are up again within 0.9 s, long before the next shell.
-- **LK-R32 Not in the rules yet**, but with a shape that waits for them: hospital bed, potato and fiberwood rack, combat lever in its room. The bar of that lever goes over in 0.4 s; the lever of the panel stays as it is. What each of them needs from the rules is listed in `src/ui/look/models/README.md`.
+- **LK-R32 Not in the rules yet**, but with a shape that waits for them: fiberwood rack, combat lever in its room (hospital bed and potato rack have their rules since build 3, stage 4). The bar of that lever goes over in 0.4 s; the lever of the panel stays as it is. What each of them needs from the rules is listed in `src/ui/look/models/README.md`.
 - **LK-R33 Mushrooms as goods** are still the red ones with pale dots, while the chosen mushroom rack grows pale ones. The director has not been asked.
 - **LK-R34 Weak lamps outside**: at night the rig and every otter that digs have one (director, 2026-12-23). They are for the eye only: they reveal nothing to the guns. Their strength and reach are Claude's: as weak as a lamp can be that still shows the drill, off by day and while the machine drives.
 - **LK-R35 An otter that digs** stands a quarter of a tile further from the rock than the middle of its tile, or the drill would vanish in the stone; at a vein, which lies flush, it stands at the edge, and half a tile from the middle when it is sent onto it. On the way it has the drill on its back, and coming home its load in its paws.

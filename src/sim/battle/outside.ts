@@ -8,10 +8,11 @@ import type { CommandResult } from '../../core/types';
 import { at, type Battle, type Board } from './battle';
 import { hourTicks } from './calendar';
 import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from './derive';
-import { addAll, change, kindsIn, lay, lift, rankOf, room, total } from './goods';
+import { addAll, addTo, change, kindsIn, lay, lift, rankOf, room, total } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
+import { practise } from './skills';
 import { crush, groundKey, tileOfGround } from './terrain';
 import type { Otter } from './types';
 import { FAR, canGoOut, claimed, isCutOff, mainDeck, mayStay, nearest, offDeck, reachOf, sidesOf, type Reach, type Spot } from './ways';
@@ -36,6 +37,7 @@ export function isMarked(g: Board, tile: TileIndex): boolean {
 
 /** Is the tile near enough to the machine to be dug at? */
 export function inDigReach(g: Board, tile: TileIndex): boolean {
+  if (g.d.enclosed[tile] === 1) return false;
   const x = tile % g.d.width;
   const y = Math.floor(tile / g.d.width);
   const last = g.b.deck.size - 1;
@@ -87,18 +89,29 @@ export function leaveBehind(g: Battle): void {
   g.b.land.marked = {};
   for (const key of Object.keys(g.b.stock)) {
     if (!offDeck(g, Number(key))) continue;
-    const pile = lift(g, Number(key));
-    addAll(g.b.used, pile.goods);
-    g.b.land.heaps[keyOf(g, Number(key))] = pile;
+    leaveHeap(g, Number(key));
   }
 }
 
-/** The machine stands: what was left on the ground around it is there again, but for what it stands on. */
+/** What lies on a tile of the ground is no longer the machine's: it stays there with what was left there before. */
+function leaveHeap(g: Battle, tile: TileIndex): void {
+  const pile = lift(g, tile);
+  addAll(g.b.used, pile.goods);
+  const heap = (g.b.land.heaps[keyOf(g, tile)] ??= { goods: {}, fresh: {} });
+  for (const item of kindsIn(g.cfg, pile.goods)) addTo(heap, g.cfg, item, pile.goods[item] ?? 0, pile.fresh[item] ?? 1);
+}
+
+/** Nobody gets to ground that the deck has closed in: what lies there is left behind until the machine has moved on. */
+export function leaveEnclosed(g: Battle): void {
+  for (const key of Object.keys(g.b.stock)) if (g.d.enclosed[Number(key)] === 1) leaveHeap(g, Number(key));
+}
+
+/** The machine stands: what was left on the ground around it is there again, but for what it stands on or closes in. */
 export function findAgain(g: Battle): void {
   for (const key of Object.keys(g.b.land.heaps).sort()) {
     const tile = tileOfGround(g.b, key, g.d.width, g.d.height);
     const pile = g.b.land.heaps[key];
-    if (!pile || tile < 0 || !offDeck(g, tile)) continue;
+    if (!pile || tile < 0 || !offDeck(g, tile) || g.d.enclosed[tile] === 1) continue;
     for (const item of kindsIn(g.cfg, pile.goods)) {
       const n = pile.goods[item] ?? 0;
       lay(g, tile, item, n, pile.fresh[item] ?? 1);
@@ -116,9 +129,9 @@ export function crushRocks(g: Battle): void {
   }
 }
 
-/** Nobody digs under the machine. */
+/** Nobody digs under the machine, or in ground that it closes in. */
 export function unmarkUnder(g: Battle): void {
-  for (const tile of markedTiles(g)) if (g.d.deck[tile] === 1) delete g.b.land.marked[keyOf(g, tile)];
+  for (const tile of markedTiles(g)) if (g.d.deck[tile] === 1 || g.d.enclosed[tile] === 1) delete g.b.land.marked[keyOf(g, tile)];
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -217,7 +230,9 @@ export function digOn(g: Battle, o: Otter): void {
   const { b, d } = g;
   const def = dig && landAt(d, g.cfg, dig.tile);
   if (!dig || !def || !isMarked(g, dig.tile)) return moveOn(g, o);
-  dig.progress += Math.round(1000 * workSpeed(g, o));
+  const { mining: skill } = g.cfg.skills.columns;
+  practise(g, o, skill);
+  dig.progress += Math.round(1000 * workSpeed(g, o, skill));
   if (dig.progress < Math.round(hourTicks(g.config) / def.perHour) * 1000) return;
   dig.progress = 0;
   const key = keyOf(g, dig.tile);

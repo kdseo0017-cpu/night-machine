@@ -145,6 +145,10 @@ interface Game {
   /** Turrets of any kind that stood at each alarm, and hours from the start until the first one was made; 0 = never. */
   armed: number[];
   firstGun: number;
+  /** Turrets of any kind that stood at the end of each day, the day of the first component, and how many raids it has come through. */
+  guns: Record<number, number>;
+  firstPart: number;
+  held: number;
   /** What the checks of every run found. */
   faults: string[];
   seconds: number;
@@ -204,7 +208,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     if (!g || b.raid || b.leverDown) return;
     const gone = world.clock.colonyTick / hourTicks(config);
     if (shut === 0 && openHoles(g).length === 0) shut = gone;
-    if (beds === 0 && b.objects.filter((o) => config.battle.objects[o.def]?.bed).length >= b.otters.length) beds = gone;
+    if (beds === 0 && b.objects.filter((o) => config.battle.objects[o.def]?.bed && !config.battle.objects[o.def]?.patientPace).length >= b.otters.length) beds = gone;
     const food = foodDays(g);
     const racks = b.objects.filter((o) => (config.battle.objects[o.def]?.rackVolume ?? 0) > 0);
     const held = racks.reduce((n, o) => n + volumeOf(config.battle, b.stock[String(o.tile)]), 0) / Math.max(1, racks.reduce((n, o) => n + (config.battle.objects[o.def]?.rackVolume ?? 0), 0));
@@ -269,6 +273,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   let stops = 1;
   const armed: number[] = [];
   let firstGun = 0;
+  const guns: Record<number, number> = {};
+  let firstPart = 0;
   const isOut = (id: number): boolean => {
     const g = readBattle(sim, world);
     const o = b.otters.find((x) => x.id === id);
@@ -281,6 +287,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       const today = skyAt(config, calendarTick(b, world.clock)).day;
       parts[today] = b.made.component ?? 0;
       steel[today] = total(b, 'steel');
+      guns[today] = Object.values(world.state.map.mount).filter((m) => !m.wrecked).length;
+      if (firstPart === 0 && (b.made.component ?? 0) > 0) firstPart = today;
     }
     for (const e of events) {
       if (e.type === 'era.dark') {
@@ -354,6 +362,9 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     raided: b.records.length > 1 || (b.records.length === 1 && b.raid === null && !world.over),
     armed,
     firstGun,
+    guns,
+    firstPart,
+    held: b.records.length - (b.raid || world.over ? 1 : 0),
     faults: [...faults],
     seconds: (performance.now() - from) / 1000,
   };
@@ -375,6 +386,18 @@ const spread = (xs: number[]): string => {
   return s.length === 0 ? '-' : `${mean(xs).toFixed(0)} (${at(0.1)}-${at(0.9)})`;
 };
 
+/** What the growth of the base and its raids are measured by when a rule changes how much a crew gets done. */
+function paceOf(games: Game[]): void {
+  const came = (n: number): Game[] => games.filter((g) => g.records.length >= n);
+  const held = [1, 2, 3, 4, 5].map((n) => `${n}: ${games.filter((g) => g.held >= n).length} of ${came(n).length}`);
+  const walls = (n: number): string => mean(came(n).map((g) => g.records[n - 1]?.wallsWrecked ?? 0)).toFixed(1);
+  const on = (day: number): string => mean(games.flatMap((g) => g.guns[day] ?? [])).toFixed(1);
+  const days = (xs: number[]): string => `${mean(xs.filter((x) => x > 0)).toFixed(1)} (${xs.filter((x) => x > 0).length})`;
+  console.log(`  raids held         ${held.join(', ')}; walls lost in the first ${walls(1)}, in the second ${walls(2)}`);
+  console.log(`  turrets            day 4: ${on(4)}, day 8: ${on(8)}, day 12: ${on(12)}`);
+  console.log(`  day of             the first component ${days(games.map((g) => g.firstPart))}, refinery ${days(games.map((g) => g.found.refinery ?? 0))}, mortar ${days(games.map((g) => g.found.mortar ?? 0))}, grow lights ${days(games.map((g) => g.found.growLights ?? 0))} (games)`);
+}
+
 function report(bot: BotName, games: Game[]): void {
   const lived = games.filter((g) => g.survived);
   console.log(`\n${bot}: lives through the first dark era in ${percent(lived.length / games.length)} of ${games.length} games`);
@@ -385,6 +408,7 @@ function report(bot: BotName, games: Game[]): void {
     const alive = (day: number): number => games.filter((g) => !g.reason || g.day > day).length;
     console.log(`  alive after day    ${Array.from({ length: LAST_DAY }, (_, i) => `${i + 1}: ${alive(i + 1)}`).join(', ')}`);
   }
+  paceOf(games);
   for (const g of games) for (const fault of g.faults) console.log(`  FAULT seed ${g.seed}: ${fault}`);
   const w = games.flatMap((g) => (g.warning ? [g.warning] : []));
   if (w.length > 0) {

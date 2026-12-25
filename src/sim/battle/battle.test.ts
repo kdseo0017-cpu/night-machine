@@ -16,7 +16,7 @@ import { materials } from './goods';
 import { jobWaits, openRepairs } from './jobs';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, type PowerClaim } from './power';
-import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, stageRaid, supplies, type Bench, fell, BARE } from './testHelpers';
+import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, stageRaid, supplies, type Bench, fell, BARE, giving } from './testHelpers';
 import type { Monster } from './types';
 
 const B = battleConfig.battle;
@@ -290,7 +290,7 @@ describe('turrets and power', () => {
   const share = B.power.standbyShare;
   const UNIT = B.weapons.turret!.draw;
   /** Generator output that lets `n` of `all` basic turrets fire. */
-  const outputFor = (n: number, all: number): Partial<BattleConfig> => ({ ...BARE, power: { ...B.power, output: UNIT * (all * share + n * (1 - share)) } });
+  const outputFor = (n: number, all: number): Partial<BattleConfig> => ({ ...BARE, growth: giving(UNIT * (all * share + n * (1 - share))) });
   /** Monsters that stand still and do not die. */
   const targets = (t: Bench, spots: [number, number][]): Monster[] => {
     const list = stageRaid(t, spots, 1e9);
@@ -307,7 +307,7 @@ describe('turrets and power', () => {
   it('every working turret draws its standby share; a wrecked one draws nothing', () => {
     const t = bench();
     const start = CORNERS.turrets.reduce((sum, m) => sum + B.weapons[m.def]!.draw, 0);
-    expect(readPower(t.world.state, t.config)).toMatchObject({ output: B.power.output, standby: start * share });
+    expect(readPower(t.world.state, t.config)).toMatchObject({ output: B.growth.tiers[0]!.output, standby: start * share });
     const mortar = put(t, 'mortar', 2, 0);
     expect(readPower(t.world.state, t.config).standby).toBeCloseTo((start + B.weapons.mortar!.draw) * share, 9);
     const now = readPower(t.world.state, t.config);
@@ -346,7 +346,7 @@ describe('turrets and power', () => {
   });
 
   it('standby alone above the output leaves nothing to fire with', () => {
-    const t = bench(1, { power: { ...B.power, output: 3 * share * UNIT } });
+    const t = bench(1, { growth: giving(3 * share * UNIT) });
     targets(t, [[4, -4]]);
     t.step({ type: 'lever.set', down: true });
     expect(eventsOf(t.run(t.seconds(5)), 'shot')).toEqual([]);

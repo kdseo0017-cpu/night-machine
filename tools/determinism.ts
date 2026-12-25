@@ -16,7 +16,7 @@
  * turrets than the power is enough for. The check fails when no run went through a power shortage, a chase, a grace
  * in the dark and the light after it, or when a command was never accepted.
  * Then a save in the middle of a day, with mixed racks switched off, goes on beside the game it was made from; so do a
- * module being joined and an otter that is carried to bed.
+ * base that grows, an otter that is carried to bed and a sick room.
  * Exits 1 on any mismatch or broken invariant.
  */
 import { battleConfig, defaultConfig, START_CONFIGS, type GameConfig } from '../src/config';
@@ -24,7 +24,10 @@ import { Recorder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } fro
 import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
+import { total } from '../src/sim/battle/goods';
 import { checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
+import { checkHome } from '../src/sim/battle/invariants.skills';
+import { readBattle, type Board } from '../src/sim/battle/battle';
 import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
@@ -204,6 +207,9 @@ function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): G
       otter: { ...battle.otter, hp: 20 * battle.otter.hp },
       // Something is found out in every run, and pieces do not take a day of these short hours.
       research: Object.fromEntries(Object.entries(battle.research).map(([id, p]) => [id, { ...p, hours: p.hours / 8 }])),
+      // A generator that can be raised at once, and is within a run: with it come the third module and the fourth.
+      growth: { ...battle.growth, tiers: battle.growth.tiers.map((x) => ({ ...x, seconds: x.seconds / 8 })) },
+      start: { ...battle.start, research: [...new Set([...battle.start.research, ...battle.growth.tiers.map((x) => x.needs).filter((x) => x !== '')])] },
       objects: Object.fromEntries(Object.entries(battle.objects).map(([id, o]) => [id, o.device?.recipes && !o.device.dishes ? { ...o, device: { ...o.device, recipes: Object.fromEntries(Object.entries(o.device.recipes).map(([item, r]) => [item, { ...r, seconds: Math.min(r.seconds, 4) }])) } } : o])),
       // They collapse soon and are up again soon, so that every run sees care.
       day: { ...day, malnutrition: { ...day.malnutrition, fillHours: 12, fadeHours: 6 }, exhaustion: { ...day.exhaustion, fillHours: 6, cureHours: 6 }, module: { ...day.module, buildSeconds: 6, wallShare: 0 } },
@@ -215,7 +221,7 @@ const battleSeeds = Math.max(2, Math.ceil(seeds * 0.75));
 const battleTicks = Math.round((ticks * 5) / 3);
 const accepted = new Set<string>();
 /** What the runs went through. */
-const seen = { found: false, refined: false, parts: false, pieces: false, mixed: false, shortage: false, chase: false, grace: false, dark: false, light: false, down: false, up: false };
+const seen = { found: false, refined: false, parts: false, pieces: false, mixed: false, shortage: false, raised: false, chase: false, grace: false, dark: false, light: false, down: false, up: false };
 
 function battleTo(battle: Sim, world: World, seed: number, until: number): World {
   const watch = new StuckWatch(battle.config);
@@ -230,6 +236,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
     for (const e of events) {
       if (e.type === 'turrets.power' && e.turrets.some((x) => x.power === 'off')) seen.shortage = true;
       else if (e.type === 'research.done') seen.found = true;
+      else if (e.type === 'generator.upgraded') seen.raised = true;
       else if (e.type === 'device.made' && e.item === 'chemfuel') seen.refined = true;
       else if (e.type === 'device.made' && e.item === 'component') seen.parts = true;
       else if (e.type === 'device.made' && battle.config.battle.items[e.item]?.piece) seen.pieces = true;
@@ -251,6 +258,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       ...checkFaults(events),
       ...checkStrikes(events, battle.config),
       ...checkPower(events, world, battle.config),
+      ...checkHome(mark, readBattle(battle, world) as Board),
     ];
     if (world.clock.tick % 900 === 0) {
       const { map } = world.state;
@@ -316,30 +324,47 @@ function mixedRacks(seed: number): boolean {
 for (let i = 0; i < battleSeeds; i++) if (!mixedRacks(3000 + i * 7919)) failures++;
 
 /**
- * A module, planned, paid for and joined for certain: the runs above join one only when luck has it. The game
- * is saved and loaded every second, and compared with one that is not.
+ * A base that grows, planned, paid for and done for certain: the generator raised to its next tier, a third module, and
+ * a rig on it. The runs above do so only when luck has it. The game is saved and loaded every second, and compared with
+ * one that is not.
  */
-function anotherModule(seed: number): boolean {
-  const battle = createGameSim({ ...battleConfig, battle: { ...battleConfig.battle, raids: { ...battleConfig.battle.raids, on: false } } });
+function growing(seed: number): boolean {
+  const { growth, start, raids } = battleConfig.battle;
+  const needs = growth.tiers.map((x) => x.needs).filter((x) => x !== '');
+  const battle = createGameSim({ ...battleConfig, battle: { ...battleConfig.battle, raids: { ...raids, on: false }, start: { ...start, research: needs } } });
   const { tickRate, version, battle: numbers } = battle.config;
   const world = battle.createWorld(seed);
   let copy = loadWorld(saveWorld(world), version);
   const fail = (why: string): boolean => {
-    console.log(`FAIL another module, seed ${seed}: ${why}`);
+    console.log(`FAIL a growing base, seed ${seed}: ${why}`);
     return false;
   };
-  const places = (w: World): GameCommand[] => {
-    const { deck } = w.state.battle as BattleState;
-    const at = (x: number, y: number): TileIndex => (deck.y + y) * w.state.map.width + deck.x + x;
-    return [at(0, -deck.size), at(0, deck.size), at(deck.size, 0), at(-deck.size, 0)].map((tile) => ({ type: 'module.place', tile }));
+  const RIG = Object.keys(numbers.objects).find((id) => numbers.objects[id]?.onHull) as string;
+  const rigs = (b: BattleState): number => b.objects.filter((o) => o.def === RIG).length;
+  const planned = (b: BattleState, kind: string, layer: string): boolean => b.jobs.some((j) => j.kind === kind && j.layer === layer);
+  /** The next step, on whatever place takes it: the others are refused. */
+  const next = (b: BattleState): GameCommand[] => {
+    const { deck } = b;
+    const { width } = world.state.map;
+    if (b.tier === 1) return planned(b, 'upgrade', 'object') ? [] : [{ type: 'generator.upgrade' }];
+    if (b.joined.length === numbers.start.modules.length) {
+      if (planned(b, 'build', 'deck')) return [];
+      return [[0, -deck.size], [0, deck.size], [deck.size, 0], [-deck.size, 0]].map(([x, y]) => ({ type: 'module.place', tile: (deck.y + (y as number)) * width + deck.x + (x as number) }));
+    }
+    if (b.jobs.some((j) => j.def === RIG)) return [];
+    const m = b.joined.at(-1) ?? deck;
+    const middle = deck.size >> 1;
+    return [[0, middle], [middle, 0], [deck.size - 1, middle], [middle, deck.size - 1]].map(([x, y]) => ({ type: 'build.place', def: RIG, tile: (m.y + (y as number)) * width + m.x + (x as number), turned: false }));
   };
-  const limit = 5 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
+  const first = rigs(world.state.battle as BattleState);
+  const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
-    // Goods come as fast as they are used up; the first place that is free is taken, the others are refused.
-    const plan = b.jobs.find((j) => j.layer === 'deck');
-    const goods = i % (10 * tickRate) !== 0 || !plan ? [] : Object.keys(plan.cost).filter((item) => (plan.got[item] ?? 0) < (plan.cost[item] ?? 0) && !Object.values(b.stock).some((x) => (x[item] ?? 0) > 0)).map((item): GameCommand => ({ type: 'debug.goods', item, amount: 25 }));
-    const commands = i === 0 ? places(world) : goods;
+    const commands = i % tickRate === 0 ? next(b) : [];
+    // Goods come as fast as they are used up.
+    if (i % (10 * tickRate) === 5) {
+      for (const j of b.jobs) for (const item of Object.keys(j.cost)) if ((j.got[item] ?? 0) < (j.cost[item] ?? 0) && !commands.some((c) => c.type === 'debug.goods' && c.item === item) && !Object.values(b.stock).some((x) => (x[item] ?? 0) > 0)) commands.push({ type: 'debug.goods', item, amount: 25 });
+    }
     const mark = markBattle(b, world, battle.config);
     battle.step(world, commands);
     battle.step(copy, commands);
@@ -349,14 +374,14 @@ function anotherModule(seed: number): boolean {
       if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
       copy = loadWorld(saveWorld(copy), version);
     }
-    if (b.joined.length > numbers.start.modules.length) {
-      console.log(`ok   another module, seed ${seed}: joined after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+    if (rigs(b) > first) {
+      console.log(`ok   a growing base, seed ${seed}: tier ${b.tier}, ${1 + b.joined.length} modules and ${rigs(b)} rigs after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
       return true;
     }
   }
-  return fail('never joined');
+  return fail('never done');
 }
-for (let i = 0; i < 2; i++) if (!anotherModule(4000 + i * 7919)) failures++;
+for (let i = 0; i < 2; i++) if (!growing(4000 + i * 7919)) failures++;
 
 /** One that is down and carried to a bed on order until it is up again: in the runs above whoever falls in a raid seldom gets up. */
 function rescued(seed: number): boolean {
@@ -428,6 +453,10 @@ function growth(seed: number): boolean {
       // One turret of each kind, from the plan to the wall; what they are made of falls from the sky.
       for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
       commands.push({ type: 'target.set', item: 'chemfuel', amount: 60, noLimit: false }, { type: 'target.set', item: 'component', amount: 6, noLimit: false });
+      // The generator takes all shale before the refinery gets any more: what the flame turret lacks falls from the sky too.
+      const inside = b.objects.reduce((n, o) => n + (numbers.objects[o.def]?.fuelStore ? (o.holds.chemfuel ?? 0) : 0), 0);
+      const lacks = (numbers.objects.workbench?.device?.recipes?.flame?.takes.chemfuel ?? 0) - total(b, 'chemfuel') + inside;
+      if (went.refined && !went.pieces && lacks > 0) commands.push({ type: 'debug.goods', item: 'chemfuel', amount: lacks });
       // The flame turret has taken its refined fuel: more shale for what the machine is to drive on.
       if (went.pieces && !paid) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
       paid = went.pieces;
@@ -496,6 +525,128 @@ function fire(seed: number): boolean {
   return met;
 }
 for (let i = 0; i < 3; i++) if (!fire(7000 + i * 7919)) failures++;
+
+/**
+ * Potatoes under lamps that go off and on, luxury meals from a kitchen, and otters that look for them. Beside it the random
+ * orders that belong to it; saved and loaded every second.
+ */
+function feast(seed: number): boolean {
+  const base = QUICK[1] as GameConfig;
+  const { start, day } = base.battle;
+  const things = [['heart', 3, 3], ['rig', 8, 2], ['fuelTank', 1, 1], ['materialRack', 5, 1], ['materialRack', 6, 1], ['materialRack', -3, 1], ['materialRack', -4, 1], ['freezerRack', 7, 1], ['bed', -3, 3], ['bed', -4, 3], ['stove', 7, 6]] as const;
+  const crops = [['potato', 1, 3], ['potato', 1, 4], ['potato', 1, 5], ['mushroom', 1, 6], ['mushroom', 1, 7], ['mushroom', 2, 7]] as const;
+  const battle = createGameSim({
+    ...base,
+    battle: {
+      ...base.battle,
+      raids: { ...base.battle.raids, on: false },
+      era: { ...base.battle.era, lightDays: 30 },
+      time: { ...base.battle.time, hourSeconds: 8 },
+      day: { ...day, crops: Object.fromEntries(Object.entries(day.crops).map(([id, c]) => [id, { ...c, hours: c.hours / 8 }])) },
+      start: { ...start, gaps: [], hour: 8, research: [...(start.research ?? []), 'growLights'], objects: things.map(([def, x, y]) => ({ def, x, y, turned: false })), crops: crops.map(([def, x, y]) => ({ def, x, y })), goods: { mushroom: 10, potato: 2, preservedMeal: 20, stone: 60, steel: 10 }, targets: { luxuryMeal: 4 }, fuel: 100 },
+    },
+  });
+  const { tickRate, version, battle: numbers } = battle.config;
+  const world = battle.createWorld(seed);
+  let copy = loadWorld(saveWorld(world), version);
+  const fail = (why: string): boolean => {
+    console.log(`FAIL feast, seed ${seed}: ${why}`);
+    return false;
+  };
+  const mine = new Set<GameCommand['type']>(['crop.power', 'crop.limit', 'otter.diet']);
+  const went = { withered: false, harvested: false, cooked: false, eaten: false };
+  for (let i = 0; i < 5 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
+    const b = world.state.battle as BattleState;
+    const commands = monkey(world, battle.config, seed).filter((c) => mine.has(c.type));
+    if (i % (10 * tickRate) === 0) {
+      const lamps = Object.keys(b.crops).filter((key) => b.crops[key]?.def === 'potato').map(Number);
+      commands.push({ type: 'crop.power', tiles: lamps, on: (i / (10 * tickRate)) % 4 !== 3 }, { type: 'crop.limit', def: 'potato', amount: 30 }, { type: 'otter.diet', otter: -1, diet: 'luxury' });
+      // The corner of the stove is walled off: a kitchen.
+      if (i === 0) for (const [def, x, y] of [['wall', 6, 5], ['wall', 7, 5], ['wall', 5, 6], ['door', 5, 7]] as const) commands.push({ type: 'build.place', def, tile: (b.deck.y + y) * world.state.map.width + b.deck.x + x, turned: false });
+      if (i === 0) for (const o of b.otters) commands.push({ type: 'otter.mark', otter: o.id, column: 'growing', mark: 'first' }, { type: 'otter.mark', otter: o.id, column: 'construction', mark: 'first' }, { type: 'otter.mark', otter: o.id, column: 'cooking', mark: 'first' });
+    }
+    const mark = markBattle(b, world, battle.config);
+    const grown = Object.fromEntries(Object.entries(b.crops).map(([key, c]) => [key, c.sown ? c.grown : 0]));
+    const { rejected, events } = battle.step(world, commands);
+    battle.step(copy, commands);
+    for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
+    if (events.some((e) => e.type === 'crop.done' && e.def === 'potato' && e.harvested)) went.harvested = true;
+    else if (Object.entries(b.crops).some(([key, c]) => c.sown && c.grown < (grown[key] ?? 0))) went.withered = true;
+    if (events.some((e) => e.type === 'device.made' && e.item === 'luxuryMeal')) went.cooked = true;
+    if (events.some((e) => e.type === 'otter.ate' && e.item === 'luxuryMeal')) went.eaten = true;
+    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, readBattle(battle, world) as Board)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (world.over) return fail(`over: ${world.over.reason}`);
+    if (i % tickRate !== 0) continue;
+    if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+    copy = loadWorld(saveWorld(copy), version);
+    if (!Object.values(went).every(Boolean)) continue;
+    console.log(`ok   feast, seed ${seed}: potatoes withered and harvested, luxury meals cooked and eaten after ${i / tickRate} s, game and loaded copy agree`);
+    return true;
+  }
+  return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
+}
+for (let i = 0; i < 2; i++) if (!feast(8000 + i * 7919)) failures++;
+
+/** A sick room is built, and all go through it: one on rest cure, one that collapsed and is carried there. Saved and loaded every second. */
+function ward(seed: number): boolean {
+  const base = QUICK[1] as GameConfig;
+  const { start, time } = base.battle;
+  const things = [['heart', 3, 3], ['gearRack', 1, 7], ['materialRack', 5, 1], ['materialRack', 6, 1], ['materialRack', -3, 1], ['bed', -3, 3], ['bed', -4, 3]] as const;
+  const battle = createGameSim({
+    ...base,
+    battle: {
+      ...base.battle,
+      raids: { ...base.battle.raids, on: false },
+      era: { ...base.battle.era, lightDays: 30 },
+      time: { ...time, hourSeconds: 8 },
+      start: { ...start, gaps: [], hour: 8, research: [...(start.research ?? []), 'hospitalBed'], objects: things.map(([def, x, y]) => ({ def, x, y, turned: false })), crops: [], goods: { preservedMeal: 20, stone: 60, steel: 45, component: 4 }, targets: {}, fuel: 100 },
+    },
+  });
+  const { tickRate, version, battle: numbers } = battle.config;
+  const world = battle.createWorld(seed);
+  let copy = loadWorld(saveWorld(world), version);
+  const fail = (why: string): boolean => {
+    console.log(`FAIL ward, seed ${seed}: ${why}`);
+    return false;
+  };
+  const went = { built: false, cured: false, carried: false };
+  let patients: number[] = [];
+  for (let i = 0; i < 4 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
+    const b = world.state.battle as BattleState;
+    const commands: GameCommand[] = monkey(world, battle.config, seed).filter((c) => c.type === 'otter.diet');
+    const at = (x: number, y: number): number => (b.deck.y + y) * world.state.map.width + b.deck.x + x;
+    if (i === 0) {
+      for (const [def, x, y] of [['wall', 6, 5], ['wall', 7, 5], ['wall', 5, 6], ['door', 5, 7], ['hospital', 6, 6], ['hospital', 7, 6]] as const) commands.push({ type: 'build.place', def, tile: at(x, y), turned: false });
+      for (const o of b.otters) commands.push({ type: 'otter.mark', otter: o.id, column: 'construction', mark: 'first' }, { type: 'otter.mark', otter: o.id, column: 'care', mark: 'first' });
+    }
+    const beds = b.objects.filter((o) => (numbers.objects[o.def]?.patientPace ?? 0) > 0).map((o) => o.id);
+    if (!went.built && beds.length === 2 && b.jobs.length === 0) {
+      went.built = true;
+      patients = b.otters.slice(0, 2).map((o) => o.id);
+      // Both games are spent alike: one on its feet, one that falls at the next tick.
+      for (const w of [world, copy]) (w.state.battle as BattleState).otters.slice(0, 2).forEach((o, k) => Object.assign(o, k === 0 ? { exhaustion: 0.9, rest: 10 } : { exhaustion: 1, rest: 0 }));
+      commands.push({ type: 'otter.activity', otter: patients[0]!, activity: 'cure' });
+    }
+    const mark = markBattle(b, world, battle.config);
+    const { rejected, events } = battle.step(world, commands);
+    battle.step(copy, commands);
+    for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
+    if (b.otters.some((o) => o.id === patients[0] && o.asleep && beds.includes(o.bed))) went.cured = true;
+    if (b.otters.some((o) => o.id === patients[1] && o.down && beds.includes(o.bed))) went.carried = true;
+    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, readBattle(battle, world) as Board)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (world.over) return fail(`over: ${world.over.reason}`);
+    if (i % tickRate !== 0) continue;
+    if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+    copy = loadWorld(saveWorld(copy), version);
+    if (!Object.values(went).every(Boolean) || b.otters.some((o) => o.down || o.activity === 'cure')) continue;
+    console.log(`ok   ward, seed ${seed}: a sick room built, one cured in it and one carried there and up again after ${i / tickRate} s, game and loaded copy agree`);
+    return true;
+  }
+  return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}, or somebody never got well`);
+}
+for (let i = 0; i < 2; i++) if (!ward(9000 + i * 7919)) failures++;
 
 console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
 const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));

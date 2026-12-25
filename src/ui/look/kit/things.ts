@@ -259,7 +259,7 @@ const crop = (model: KitThing['model'], height: number): KitThing => ({
   },
 });
 export const mushroom: KitThing = { ...crop(mushroomModel, 0.45), rock: 'soil', bare: true };
-export const potato = crop(potatoModel, 0.45);
+export const potato: KitThing = { ...crop(potatoModel, 0.45), bare: true };
 export const fiberwood = crop(fiberwoodModel, 0.62);
 
 // ---- outside: how each of them is put there is in ../outside.ts
@@ -269,6 +269,7 @@ export const rig: KitThing = {
   height: 1,
   model: rigModel,
   painted: true,
+  reaches: 1.9,
   say(s, w) {
     device(s, w);
     w.down = s.lowered;

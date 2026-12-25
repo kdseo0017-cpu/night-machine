@@ -70,7 +70,10 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .good .swatch { margin: 0; }
 /* The sign of a material in a price can be clicked: a little more than what is seen of it. */
 #work em .of { cursor: pointer; padding: 3px 0 3px 3px; margin: -3px 0 -3px -3px; }
-#work em .of:hover .swatch { filter: brightness(1.4); }
+#work em .of:hover .swatch, #info .price .of:hover .swatch { filter: brightness(1.4); }
+#info .price .of { cursor: pointer; }
+#info .row > .price { flex: 0 0 auto; align-self: center; white-space: nowrap; }
+#info .price .short { color: var(--red); }
 
 #left { position: absolute; left: 12px; top: 58px; width: 204px; max-height: calc(100% - 70px); overflow-y: auto; scrollbar-width: none; display: grid; align-content: start; gap: 8px; pointer-events: none !important; }
 #left > * { pointer-events: auto; }
@@ -116,7 +119,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info .row { gap: 5px; }
 #info .row button { padding: 5px 4px; }
 #info .row.do { margin-top: 3px; padding-top: 8px; border-top: 1px solid var(--line); }
-.accepts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.accepts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 5px; }
 .accepts button { text-align: left; padding: 3px 7px; }
 /* Six rows of them have to fit into a low window. */
 @media (max-height: 760px) { .accepts { gap: 3px 5px; } .accepts button { min-height: 0; padding: 1px 7px; } }
@@ -341,25 +344,47 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 #table { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); max-height: calc(100vh - 100px); overflow: auto; padding: 16px 20px; z-index: 7; background: rgba(15, 19, 24, 0.98); display: grid; gap: 10px; }
 #table .title { font-size: 18px; }
 #table p { margin: 0; color: var(--soft); font-size: 13px; max-width: 700px; }
-#table.work { width: min(1240px, calc(100vw - 40px)); padding: 22px 28px; gap: 16px; }
-#table.work .title { font-size: 24px; }
-#table.work p { font-size: 15px; max-width: none; }
-.jobs { table-layout: fixed; }
-.jobs th, .jobs td { padding: 7px 4px; text-align: center; border-bottom: 1px solid #232b33; }
-.jobs th { font-size: 15px; }
-.jobs th:first-child { width: 158px; }
-.jobs button { width: 100%; min-height: 50px; padding: 4px 2px; font-size: 15px; }
-.jobs .who { text-align: left; font-size: 18px; white-space: nowrap; }
+/* The table of work: numbers in cells whose border is the brighter the better the otter is at it (skills.ts, shade). */
+#table.work { background: #0f1318; width: max-content; max-width: calc(100vw - 24px); padding: 16px 20px 18px; gap: 10px; }
+#table.work .title { font-size: 20px; }
+#table .jobs th, #table .jobs td { padding: 4px 3px; text-align: center; border-bottom: 1px solid #232b33; }
+#table .jobs th { font-size: 13px; font-weight: 500; padding: 2px 2px 6px; min-width: 56px; }
+#table .jobs .who { text-align: left; font-size: 16px; white-space: nowrap; padding-right: 8px; }
 .jobs .who > * { vertical-align: middle; }
+#table .otterFace { width: 34px; height: 34px; margin-right: 8px; }
+#table .jobs .all .who { text-align: right; padding-right: 10px; }
+#table .jobs button { display: block; width: 100%; min-height: 34px; padding: 2px 5px; font-size: 14px; white-space: nowrap; }
+#table .jobs .mark button { width: 46px; height: 34px; margin: 0 auto; padding: 0; font-size: 21px; font-weight: 700; line-height: 1; border-width: 2px; border-radius: 5px; font-variant-numeric: tabular-nums; }
+#table .plain button { border-color: #2b343c; background: #151a1f; }
+#table .lv0 button { border-color: #2b343c; background: #151a1f; }
+#table .lv1 button { border-color: #7d8d99; background: #232c34; }
+#table .lv2 button { border-color: #c3ced6; background: #303a43; }
+#table .lv3 button { border-color: #ffe9a8; background: #423f34; }
+#table .jobs .mark button:hover { background: #3a4650; }
+#table .mark.first button { color: #5fe07a; }
+#table .mark.normal button { color: #f3ecc6; }
+#table .mark.helping button { color: #b0bac1; }
 .otterFace { width: 56px; height: 56px; margin-right: 10px; }
-.jobs .mark button { font-size: 27px; line-height: 1; }
-b.mark { font-size: 20px; line-height: 1.2; }
-.mark.first button, b.mark.first { color: #ffc845; }
-.mark.normal button, b.mark.normal { color: #dfe8ed; }
-.mark.helping button, b.mark.helping { color: #7f8d97; }
-.mark.never button, b.mark.never { color: #a04b42; }
-.legend { display: flex; gap: 26px; color: var(--soft); font-size: 16px; }
-.legend b { margin-right: 6px; }
+
+/* The window of an otter: its pages, and the list of skills. */
+#info .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
+#info .tabs button { flex: 0 1 96px; padding: 4px 6px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: none; color: var(--soft); font-size: 14px; }
+#info .tabs button:hover { color: var(--ink); }
+#info .tabs button.on { background: var(--button); border-color: var(--line); color: var(--ink); }
+.skills { display: grid; gap: 1px; }
+.skill { display: grid; grid-template-columns: 18px 82px 21px 1fr; align-items: center; gap: 0 6px; height: 25px; font-size: 14px; }
+.skill > svg { width: 18px; height: 18px; }
+.skill span { white-space: nowrap; }
+.skill b { font-size: 16px; line-height: 1; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.skill .bar { position: relative; height: 12px; margin-left: 4px; border-radius: 2px; background: #2a343c; overflow: hidden; }
+.skill .bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--levels) - 1px), #0f1318 calc(100% / var(--levels) - 1px) calc(100% / var(--levels))); }
+.skill .bar > * { position: absolute; top: 0; bottom: 0; left: 0; }
+.skill .bar u { background: #9fb8c6; }
+.skill .bar .way { background: #55707f; }
+/* All eight fit into a low window. */
+@media (max-height: 780px) { .skills { gap: 0; } .skill { height: 21px; } }
+/* From here on this otter does not get. */
+.skill .bar s { right: 0; background: #1b2228; border-left: 2px solid #d8a13a; z-index: 1; }
 
 #work { display: grid; gap: 6px; }
 #work .shelf, #work .tabs { display: flex; justify-content: center; gap: 5px; }
@@ -392,12 +417,19 @@ b.mark { font-size: 20px; line-height: 1.2; }
   .good { gap: 3px; }
   #goods .label { display: none; }
 }
+@container bar (max-width: 1320px) {
+  #foods .label { display: none; }
+}
 @media (max-width: 1500px) {
   /* Two more kinds of goods than before, and the menu still has to be there. */
   #bar { gap: 3px; padding: 0 6px; }
   #bar .read { gap: 4px; padding-right: 4px; }
   #bar .good { gap: 3px; }
   #goods b { min-width: 28px; }
+  #foods { gap: 1px; }
+  #bar #foods .good { gap: 1px; }
+  #foods .good b { font-size: 15px; }
+  #foods .sign20 { width: 16px; height: 16px; }
   #skyName { min-width: 14px; }
   #speeds { gap: 2px; }
   #speeds button { min-width: 33px; padding: 6px 3px; }
@@ -424,14 +456,16 @@ b.mark { font-size: 20px; line-height: 1.2; }
 #tip .list td { padding: 1px 0; border: 0; white-space: normal; }
 #tip .list { margin: 3px 0; }
 
-.projects { display: grid; gap: 4px; }
+/* One line for each project, so that all of them fit into a low window. */
+.projects { display: grid; gap: 2px; }
 .project { display: grid; grid-template-columns: 1fr 26px; gap: 4px; }
-#info .project button { padding: 4px 6px; }
-#info .project button:first-child { display: grid; grid-template-columns: 26px 1fr auto; gap: 2px 7px; align-items: center; text-align: left; opacity: 1; }
+#info .project button { position: relative; padding: 1px 6px; min-height: 27px; }
+#info .project button:first-child { display: grid; grid-template-columns: 46px 1fr auto; gap: 0 7px; align-items: center; text-align: left; opacity: 1; }
 #info .project button:only-child { grid-column: 1 / -1; }
-.project img { width: 24px; height: 24px; display: block; }
+.project .opens { display: flex; gap: 2px; padding: 0; }
+.project img { width: 22px; height: 22px; display: block; }
 .project em { font-style: normal; font-variant-numeric: tabular-nums; }
-.project i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: #0c0f12; overflow: hidden; }
+.project i { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 3px; border-radius: 2px; overflow: hidden; }
 .project u { display: block; height: 100%; background: var(--green); }
 .project.found, .project.shut { opacity: 0.55; }
 

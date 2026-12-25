@@ -2,7 +2,7 @@
 import type { Board } from '../sim/battle/battle';
 import { modulesOf, objectDef } from '../sim/battle/derive';
 import { coverage, jobTiles } from '../sim/battle/placement';
-import { hangsAt, onField, outward } from '../sim/battle/rig';
+import { hangsAt, overField, outward } from '../sim/battle/rig';
 import { goalOf } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
 import { disc, drawCrop, drawDerrick, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
@@ -76,12 +76,15 @@ export class Overlay {
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
   }
 
-  private placing(ctx: Ctx, board: Board, { preview, hover, marking }: Signs, px: number): void {
+  private placing(ctx: Ctx, board: Board, { preview, hover, marking, spots }: Signs, px: number): void {
     const { d } = board;
+    ctx.fillStyle = 'rgba(200,225,255,0.3)';
+    for (const t of spots) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
     if (preview) {
       const color = preview.problem ? BAD : GOOD;
-      const x = preview.tile % d.width;
-      const y = Math.floor(preview.tile / d.width);
+      const first = preview.tiles[0] ?? preview.tile;
+      const x = first % d.width;
+      const y = Math.floor(first / d.width);
       for (const t of preview.tiles) {
         const tx = t % d.width;
         const ty = Math.floor(t / d.width);
@@ -94,7 +97,7 @@ export class Overlay {
         ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
       }
       ctx.globalAlpha = 0.8;
-      if (preview.def !== 'module') this.ghost(ctx, board, preview.def, x, y, preview.turned);
+      if (preview.def !== 'module') this.ghost(ctx, board, preview.def, x, y, preview.turned, preview.tile);
       ctx.globalAlpha = 1;
     } else if (hover) {
       ctx.strokeStyle = hover.refused ? BAD : '#ffffff';
@@ -128,16 +131,19 @@ export class Overlay {
       ctx.moveTo(x + w / 2, y + h / 2);
       ctx.lineTo(x + w / 2 + dx, y + h / 2 + dy);
       ctx.stroke();
-      this.outline(ctx, board, dx, dy, PLAN, onField(board, goal.x - travel.x, goal.y - travel.y), px);
+      this.outline(ctx, board, dx, dy, PLAN, goal.x - travel.x, goal.y - travel.y, px);
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
     const to = session.playback ? null : controls.course(session);
-    if (to && (to.dx !== 0 || to.dy !== 0)) this.outline(ctx, board, to.dx + ahead.x, to.dy + ahead.y, to.problem ? BAD : GOOD, onField(board, to.dx, to.dy), px);
+    if (to && (to.dx !== 0 || to.dy !== 0)) this.outline(ctx, board, to.dx + ahead.x, to.dy + ahead.y, to.problem ? BAD : GOOD, to.dx, to.dy, px);
   }
 
-  /** The whole machine with its rig as it would stand so many tiles away. Over a field of shale the rig lights up. */
-  private outline(ctx: Ctx, board: Board, dx: number, dy: number, color: string, field: boolean, px: number): void {
+  /**
+   * The whole machine with its rigs as it would stand so many tiles away: `east, south` whole tiles, `dx, dy` where that
+   * is drawn now. Each rig that would hang over a field that still gives something lights up.
+   */
+  private outline(ctx: Ctx, board: Board, dx: number, dy: number, color: string, east: number, south: number, px: number): void {
     const { b, d, cfg } = board;
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.5 * px;
@@ -169,6 +175,7 @@ export class Overlay {
       const side = objectDef(cfg, o).onHull && outward(board, o.tile);
       if (!side) continue;
       const at = hangsAt(board, o);
+      const field = overField(board, o, east, south);
       const x = (at % d.width) + dx;
       const y = Math.floor(at / d.width) + dy;
       if (field) {
@@ -220,9 +227,10 @@ export class Overlay {
 
   // ---- plans
 
-  private ghost(ctx: Ctx, board: Board, def: string, x: number, y: number, turned: boolean): void {
+  private ghost(ctx: Ctx, board: Board, def: string, x: number, y: number, turned: boolean, from: number): void {
     const look = lookOf(def);
     const object = board.cfg.objects[def];
+    if (object?.onHull) return drawDerrick(ctx, x, y, outward(board, from) ?? [1, 0], 1, 0, look);
     if (board.cfg.day.crops[def]) drawCrop(ctx, x, y, 1, -1, itemLook(def));
     else if (object) drawObject(ctx, x, y, turned ? object.h : object.w, turned ? object.w : object.h, look, object.firingStep ? { joined: sidesIn(stepsOf(board), y * board.d.width + x, board.d.width) } : {});
     else if (board.config.buildings[def]?.layer === 'mount') drawMount(ctx, x, y, look, -Math.PI / 2, 1, 0);
@@ -233,10 +241,10 @@ export class Overlay {
   private plan(ctx: Ctx, board: Board, j: Job, px: number, flat: boolean): void {
     const { width } = board.d;
     const tiles = jobTiles(board, j);
-    const x = j.tile % width;
-    const y = Math.floor(j.tile / width);
     const xs = tiles.map((t) => t % width);
     const ys = tiles.map((t) => Math.floor(t / width));
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
     const w = Math.max(...xs) - x + 1;
     const h = Math.max(...ys) - y + 1;
     const color = j.kind === 'demolish' ? BAD : j.kind === 'repair' ? '#ffd23e' : PLAN;
@@ -246,7 +254,7 @@ export class Overlay {
       ctx.fillRect(x, y, w, h);
     } else if (flat && (j.kind === 'build' || j.kind === 'move')) {
       ctx.globalAlpha = 0.45;
-      this.ghost(ctx, board, j.def, x, y, j.turned);
+      this.ghost(ctx, board, j.def, x, y, j.turned, j.tile);
     }
     if (j.kind === 'move') {
       const from = j.layer === 'mount' ? j.from : (board.b.objects.find((o) => o.id === j.from)?.tile ?? j.tile);

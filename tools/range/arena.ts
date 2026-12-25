@@ -106,7 +106,7 @@ export class Arena {
         era: { ...battle.era, on: false },
         raids: { ...battle.raids, on: false, stuckSeconds: PLENTY },
         structures: { ...battle.structures, wall: { ...battle.structures.wall, hp: 1e9 }, door: { ...battle.structures.door, hp: 1e9 } } as typeof battle.structures,
-        power: { ...battle.power, output: PLENTY },
+        growth: { ...battle.growth, tiers: [{ ...battle.growth.tiers[0]!, output: PLENTY }] },
         start: {
           ...battle.start,
           // One closed module.
@@ -177,9 +177,9 @@ export class Arena {
 
   setShort(on: boolean): void {
     this.short = on;
-    const { weapons, power } = this.config.battle;
+    const { weapons, growth } = this.config.battle;
     const asked = [...this.plan.turrets.map(() => 'turret'), ...this.plan.mortars.map(() => 'mortar'), ...this.plan.flames.map(() => 'flame')].reduce((n, def) => n + (weapons[def]?.draw ?? 0), 0);
-    power.output = on ? Math.max(100, Math.round(asked * SCARCE)) : PLENTY;
+    growth.tiers[0]!.output = on ? Math.max(100, Math.round(asked * SCARCE)) : PLENTY;
   }
   get scarce(): boolean {
     return this.short;

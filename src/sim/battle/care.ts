@@ -3,6 +3,7 @@
  * (docs/design/body-rooms-care.md, 3 to 8). Nobody is woken for it but otters on rest cure, unless the patient would stay
  * outside.
  */
+import type { RoomDef } from '../../config';
 import type { PathMode, TileIndex } from '../map/types';
 import { at, halt, ticks, type Battle, type Board } from './battle';
 import { FOUR, footprint, objectDef, roomAt } from './derive';
@@ -11,6 +12,7 @@ import { leaveMeal, objectBusy, takeFrom } from './goods';
 import { leaveWork } from './jobs';
 import { wake } from './needs';
 import { putDownLoad } from './otters';
+import { learn } from './skills';
 import { homeSpot, isAway, isOutside, layLoad, wayBack } from './outside';
 import type { Care, DeckObject, Otter } from './types';
 import { FAR, claimed, closest, isCutOff, reachOf, route, stepAlong, offLimits } from './ways';
@@ -25,19 +27,20 @@ export interface FreeBed {
 }
 
 /**
- * The bed for an otter, reached by `walker`. The healthy like a bedroom; a patient lies elsewhere if it can, since it
- * gains nothing there and would keep others from it. Before the machine leaves no bed counts that it would cut off.
+ * The bed for an otter, reached by `walker`. The healthy like a bedroom, and rather take the floor than a hospital bed. A
+ * patient likes a hospital bed, best in a sick room; of the others it leaves a bedroom to those who gain by it. Before the machine leaves no bed counts that it would cut off.
  */
 export function findBed(g: Board, walker: Otter, patient: boolean, mode: PathMode = 'auto'): FreeBed | null {
   const reach = reachOf(g, walker, mode);
   let best: { bed: DeckObject; tile: TileIndex; rank: number; cost: number } | null = null;
   for (const bed of g.b.objects) {
     const def = objectDef(g.cfg, bed);
-    if (!def.bed || offLimits(g, bed.tile) || leftBehind(g, bed.tile) || objectBusy(g, bed) || g.b.otters.some((o) => o.bed === bed.id)) continue;
+    if (!def.bed || (!patient && def.patientPace > 0) || offLimits(g, bed.tile) || leftBehind(g, bed.tile) || objectBusy(g, bed) || g.b.otters.some((o) => o.bed === bed.id)) continue;
     const spot = closest(reach, footprint(def, bed.tile, bed.turned, g.d.width), () => true);
     if (!spot) continue;
-    const own = (g.cfg.day.rooms[roomAt(g.d, bed.tile)?.use ?? '']?.sleepMemory ?? '') !== '';
-    const rank = own === patient ? 1 : 0;
+    const room = g.cfg.day.rooms[roomAt(g.d, bed.tile)?.use ?? ''];
+    const own = (room?.sleepMemory ?? '') !== '';
+    const rank = !patient ? (own ? 0 : 1) : def.patientPace > 0 ? (room?.patients ? 0 : 1) : own ? 3 : 2;
     if (!best || rank < best.rank || (rank === best.rank && spot.cost < best.cost)) best = { bed, tile: spot.tile, rank, cost: spot.cost };
   }
   return best && { bed: best.bed, tile: best.tile };
@@ -60,10 +63,41 @@ export function bedTile(g: Board, walker: Otter, bedId: number, mode: PathMode =
   return closest(reachOf(g, walker, mode), footprint(objectDef(g.cfg, bed), bed.tile, bed.turned, g.d.width), () => true)?.tile ?? -1;
 }
 
+/** Is it there to be cared for: down, or on rest cure? The hospital beds are for these. */
+export function isPatient(o: Otter): boolean {
+  return o.down || o.activity === 'cure';
+}
+
+/** Does it lie in a hospital bed, or walk to one for itself? */
+export function inHospital(g: Board, o: Otter): boolean {
+  const bed = o.care ? undefined : g.d.objects.get(o.bed);
+  return bed !== undefined && objectDef(g.cfg, bed).patientPace > 0;
+}
+
+/** What the sick room does for the patient that lies in it, or null. */
+export function sickRoom(g: Board, o: Otter): NonNullable<RoomDef['patients']> | null {
+  const bed = g.d.objects.get(o.bed);
+  if (!bed || !inHospital(g, o) || !isPatient(o) || !(o.down || o.asleep)) return null;
+  return g.cfg.day.rooms[roomAt(g.d, bed.tile)?.use ?? '']?.patients ?? null;
+}
+
+/** How much faster than in an ordinary bed a patient recovers where it lies. */
+export function carePace(g: Board, o: Otter): number {
+  const bed = g.d.objects.get(o.bed);
+  if (!bed || !inHospital(g, o) || !isPatient(o) || !(o.down || o.asleep)) return 1;
+  return (sickRoom(g, o)?.pace ?? objectDef(g.cfg, bed).patientPace) * (1 + g.cfg.skills.care.perLevel * o.nursed);
+}
+
+/** Its level in what care trains. */
+export function careLevel(g: Board, o: Otter): number {
+  const { care } = g.cfg.skills.columns;
+  return care ? o.skills[care].level : 0;
+}
+
 /** Ticks until one that was beaten down is on its feet: quicker in a bed. */
 export function mendTicks(g: Board, o: Otter): number {
   const { care } = g.cfg.day;
-  return ticks(g.config, o.bed >= 0 ? care.bedSeconds : care.floorSeconds);
+  return ticks(g.config, o.bed >= 0 ? care.bedSeconds / carePace(g, o) : care.floorSeconds);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -116,7 +150,9 @@ function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null
   for (const spent of [false, true]) {
     for (const group of groups) {
       const mine = free.filter((o) => group(o) && (o.hunger === 0 || o.rest === 0 || o.errand !== null) === spent);
-      if (mine.length > 0) return mine.reduce((p, q) => ((reached.get(q) as number) < (reached.get(p) as number) ? q : p));
+      // The better one at it, then the nearer one.
+      const skilled = (o: Otter): number => careLevel(g, o);
+      if (mine.length > 0) return mine.reduce((p, q) => (skilled(q) > skilled(p) || (skilled(q) === skilled(p) && (reached.get(q) as number) < (reached.get(p) as number)) ? q : p));
     }
   }
   return null;
@@ -341,7 +377,9 @@ export function runCare(g: Battle, o: Otter): void {
     if (!goTo([tile])) return;
     const bed = o.bed;
     endCare(g, o);
+    if (bed >= 0) learn(g, o, g.cfg.skills.columns.care, g.cfg.skills.care.carry);
     patient.bed = bed;
+    patient.nursed = careLevel(g, o);
     if (patient.mending > 0) patient.mending = Math.min(patient.mending, mendTicks(g, patient));
     return;
   }
@@ -366,6 +404,7 @@ export function runCare(g: Battle, o: Otter): void {
   if (meal.left > 0) return;
   patient.lastMeal = g.ctx.world.clock.colonyTick + g.b.startTick;
   swallow(g, patient, meal.item);
+  learn(g, o, g.cfg.skills.columns.care, g.cfg.skills.care.feed);
   o.meal = null;
   endCare(g, o);
   // While it is hungry this goes on; a bed that has become free comes first.

@@ -1,6 +1,6 @@
 /** What can be checked of the otters' day without a browser: panels, alarms, crop and module tools, save slots. */
 import { describe, expect, it } from 'vitest';
-import { battleConfig, COLUMNS } from '../config';
+import { battleConfig, COLUMNS, MARKS, SKILLS } from '../config';
 import { offered } from '../sim/battle/research';
 import type { GameEvent } from '../sim/types';
 import { amounts, escape } from './bits';
@@ -8,9 +8,10 @@ import { Controls, crossed } from './controls';
 import { setLang, t, TEXTS } from './i18n';
 import { DRAWERS } from './looks';
 import { Notes } from './notes';
-import { needMark, needsHtml, productHtml, tableHtml, targetHtml } from './panels';
+import { MARK_SIGNS, needMark, needsHtml, pagesHtml, productHtml, tableHtml, targetHtml } from './panels';
 import { Saves } from './saves';
 import { Session } from './session';
+import { shade, skillFacts, skillList } from './skills';
 import './testHouse';
 
 const B = battleConfig.battle;
@@ -72,6 +73,48 @@ describe('panels of the day', () => {
     const o = board.b.otters[1]!;
     const html = needsHtml(session, board, o);
     for (const what of ['otter.activity', 'otter.diet', 'otter.shift']) expect(html.includes(escape(`${what}","otter":${o.id}`))).toBe(true);
+  });
+
+  it('a cell of the table shows its number, and by its border how good the otter is at it', () => {
+    const board = game().board();
+    const [o] = board.b.otters;
+    const { columns } = B.skills;
+    const cells = (): string[] => [...tableHtml(board).split('<tr>')[2]!.matchAll(/<td class="mark ([^"]*)"><button[^>]*>([^<]*)<\/button>/g)].map((m) => `${m[1]} ${m[2]}`);
+    MARKS.forEach((mark, k) => {
+      for (const c of COLUMNS) o!.marks[c] = mark;
+      for (const s of SKILLS) o!.skills[s].level = [0, 3, 6, 12][k]!;
+      expect(cells()).toEqual(COLUMNS.map((c) => `${mark} ${columns[c] ? `lv${k}` : 'plain'} ${MARK_SIGNS[mark]}`));
+    });
+    expect(Object.values(MARK_SIGNS)).toEqual(['1', '2', '3', '']);
+    // Brighter with every step, never darker.
+    const steps = B.skills.speed.map((_, level) => Number(shade(level).slice(2)));
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect([steps[0], steps[steps.length - 1]]).toEqual([0, 3]);
+  });
+
+  it('the window of an otter has a page of its state and one of its skills', () => {
+    const session = game();
+    const board = session.board();
+    const o = board.b.otters[0]!;
+    const [state, skills] = [pagesHtml(session, board, o, 'state'), pagesHtml(session, board, o, 'skills')];
+    expect([state.includes('otter.diet'), state.includes('data-skill')]).toEqual([true, false]);
+    expect([skills.includes('otter.diet'), skills.match(/data-skill="\w+"/g)]).toEqual([false, SKILLS.map((s) => `data-skill="${s}"`)]);
+    for (const s of SKILLS) expect(skills).toContain(`${t(`skill.${s}`)}</span><b>${o.skills[s].level}</b>`);
+    // The table leaves out what is no work.
+    expect(tableHtml(board)).not.toContain('shooting');
+  });
+
+  it('a skill says its speed in one line, shooting its hits, and the list marks how far an otter can come', () => {
+    const board = game().board();
+    const o = board.b.otters[0]!;
+    o.skills.mining = { level: 5, xp: 0 };
+    o.skills.shooting = { level: 1, xp: 0 };
+    expect(skillFacts(board, o, 'mining', 'first')).toContain(`<b>Mining 5 · speed ${Math.round(100 * B.skills.speed[5]!)}%</b>`);
+    expect(skillFacts(board, o, 'mining', 'first')).toContain(t('ask.mark.first'));
+    expect(skillFacts(board, o, 'shooting')).toContain(`Shooting 1 · hits −${Math.round(100 * (B.skills.shooting.zero - 1) * B.skills.shooting.perLevel)}%`);
+    const html = skillList([{ skill: 'mining', level: 3, way: 0.5, limit: 6 }, { skill: 'cooking', level: 12, way: 0, limit: 12 }], 12);
+    expect(html).toContain('<u style="width:25%"></u><u class="way" style="left:25%;width:4.2%"></u><s style="left:50%"></s>');
+    expect(html).toContain('<b>12</b><div class="bar"><u style="width:100%"></u></div>');
   });
 
   it('a target panel shows the target and changes it by the steps of the product, without a word about the rule', () => {

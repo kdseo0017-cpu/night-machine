@@ -8,6 +8,7 @@ import type { Board } from './battle';
 import { allEyes } from './guns';
 import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, landAt, objectDef, outerNeighbours, seen } from './derive';
 import { isOpen } from './research';
+import { beforeHull, hangProblem, hangsOn, hungBefore, isHung } from './rig';
 import type { DeckObject, Goods, Job, Otter } from './types';
 import { covers, walkBox } from './ways';
 
@@ -15,10 +16,11 @@ function own<T>(table: Record<string, T>, id: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(table, id) ? table[id] : undefined;
 }
 
-/** Tiles a job works on. */
+/** Tiles a job works on. Of what hangs on the hull it is the ground before it: there it is seen, and clicked. */
 export function jobTiles(g: Board, j: Job): TileIndex[] {
   if (j.layer === 'deck') return moduleTiles(g, j.tile);
   if (j.layer !== 'object') return [j.tile];
+  if (isHung(g, j)) return [beforeHull(g, j.tile)];
   const def = own(g.cfg.objects, j.def);
   return def ? footprint(def, j.tile, j.turned, g.d.width) : [j.tile];
 }
@@ -55,15 +57,16 @@ export function rockNear({ b, d, cfg }: Board, tile: TileIndex): boolean {
   return false;
 }
 
-/** The tiles beside which an otter stands to work on a job. A module is worked on from the deck at the joint. */
+/** The tiles beside which an otter stands to work on a job. A module is worked on from the deck at the joint, and what hangs on the hull from behind it. */
 export function siteTiles(g: Board, j: Job): TileIndex[] {
+  if (isHung(g, j)) return [j.tile];
   if (j.layer !== 'deck') return jobTiles(g, j);
   return moduleTiles(g, j.tile).flatMap((t) => FOUR.map(([dx, dy]) => t + dy * g.d.width + dx)).filter((t) => g.d.deck[t] === 1);
 }
 
 /** Will finishing this job close its tiles to walkers? */
 export function jobBlocks(g: Board, j: Job): boolean {
-  if (j.kind === 'demolish') return false;
+  if (j.kind === 'demolish' || j.kind === 'upgrade') return false;
   if (j.layer === 'base') return g.config.buildings[j.def]?.blocksMove === true;
   return j.layer === 'object' && own(g.cfg.objects, j.def)?.blocksMove === true;
 }
@@ -201,7 +204,7 @@ function plannedLayout(g: Board, without?: Job): Layout {
 
 /** Why a plan has to stay: something else was allowed only because of it. */
 export function cancelProblem(g: Board, j: Job): string | null {
-  return j.layer === 'mount' || j.layer === 'deck' || j.layer === 'crop' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
+  return j.layer === 'mount' || j.layer === 'deck' || j.layer === 'crop' || j.kind === 'repair' || j.kind === 'demolish' || j.kind === 'upgrade' ? null : layoutProblem(g, plannedLayout(g, j));
 }
 
 /**
@@ -340,8 +343,20 @@ function floorProblem(g: Board, tile: TileIndex, except = -1, rubble = false, cl
   return null;
 }
 
+/** What it costs now: the first of its kind may cost less, as long as none stands or is planned. */
 export function priceOf(g: Board, def: string): Goods {
-  return own(g.cfg.structures, def)?.cost ?? own(g.cfg.objects, def)?.cost ?? own(g.cfg.day.crops, def)?.cost ?? {};
+  const object = own(g.cfg.objects, def);
+  if (object?.firstCost && !g.b.objects.some((o) => o.def === def) && !g.b.jobs.some((j) => j.kind === 'build' && j.def === def)) return object.firstCost;
+  return own(g.cfg.structures, def)?.cost ?? object?.cost ?? own(g.cfg.day.crops, def)?.cost ?? {};
+}
+
+/** Why nothing can be hung on this tile of the hull now, or null. A module planned before it is no obstacle. */
+function hullProblem(g: Board, tile: TileIndex): string | null {
+  const problem = hangProblem(g, tile);
+  if (problem) return problem;
+  // A plan to mend the wall there is in nobody's way, nor is a turret on it.
+  if (g.b.jobs.some((j) => j.tile === tile && j.layer !== 'mount' && j.kind !== 'repair')) return 'occupied';
+  return g.b.travel.phase === 'anchored' ? null : 'notAnchored';
 }
 
 /** `build.place`: every check. */
@@ -353,6 +368,9 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
   // Before its place is looked at (docs/design/work-goods-building.md, 8.3). Research is asked for only here: what stands goes on.
   if (!isOpen(g, def) && !raisesWreck(g, def, tile)) return 'needsResearch';
   if (raisesWreck(g, def, tile)) return g.b.jobs.some((j) => j.kind === 'repair' && j.tile === tile && j.layer === (building?.layer ?? 'object')) ? 'repairOrdered' : null;
+  if (object?.onHull) return hullProblem(g, tile);
+  // No door behind what hangs on the hull.
+  if (building?.layer === 'base' && !building.blocksMove && hangsOn(g, tile)) return 'occupied';
   let problem: string | null;
   if (building?.layer === 'mount') problem = mountProblem(g, tile);
   else {
@@ -402,17 +420,19 @@ export interface DemolishTarget {
   wrecked: boolean;
 }
 
-/** What demolishing this tile would take down: the turret, then furniture, then an inner wall or door. */
+/** What demolishing this tile would take down: the turret, then furniture, then an inner wall or door; on the ground, what hangs before the hull there. */
 export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | string {
-  if (!inBounds(g.map, tile) || g.d.deck[tile] !== 1) return 'empty';
+  if (!inBounds(g.map, tile)) return 'empty';
   const key = String(tile);
   const mount = g.map.mount[key];
   const base = g.map.base[key];
-  const object = g.b.objects.find((o) => o.id === g.d.objectOn[tile]);
+  const outside = g.d.deck[tile] !== 1;
+  const object = outside ? hungBefore(g, tile) : g.b.objects.find((o) => o.id === g.d.objectOn[tile]);
   const crop = g.b.crops[key];
   if (!mount && !base && !object && !crop) return 'empty';
   if (g.b.jobs.some((j) => j.kind === 'demolish' && jobTiles(g, j).includes(tile))) return 'demolishOrdered';
-  if (hasJob(g, tile) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
+  // A module planned over what hangs there does not keep it.
+  if ((!outside && hasJob(g, tile)) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
   if (mount) return { layer: 'mount', def: mount.def, tile, wrecked: mount.wrecked };
   if (object) {
     const def = objectDef(g.cfg, object);

@@ -3,15 +3,16 @@
  * how fast they work and shoot, going down and getting up (docs/design/otters-day.md, 1 to 6 and 13;
  * docs/design/body-rooms-care.md, 1 and 2). Everything here runs on the colony clock, except what happens at once.
  */
-import type { Effort, MoodStep } from '../../config';
+import type { Effort, MoodStep, Skill } from '../../config';
 import { at, halt, record, standingOtters, type Battle, type Board } from './battle';
 import { calendarTick, dutyOf, hourTicks, onVigil, type Duty } from './calendar';
-import { endCare } from './care';
+import { carePace, endCare, inHospital, sickRoom } from './care';
 import { objectDef, roomAt } from './derive';
 import { leaveMeal } from './goods';
 import { leaveWork } from './jobs';
 import { putDownLoad } from './otters';
 import { isOutside, layLoad } from './outside';
+import { skillSpeed } from './skills';
 import type { Otter } from './types';
 
 const EDGE = 1e-9;
@@ -22,8 +23,8 @@ function gauge(value: number, most: number): number {
   return value >= most - EDGE ? most : value;
 }
 
-export function nowTick(g: Battle): number {
-  return calendarTick(g.b, g.ctx.world.clock);
+export function nowTick(g: Board): number {
+  return calendarTick(g.b, g.clock);
 }
 
 export function dutyNow(g: Battle, o: Otter): Duty {
@@ -46,9 +47,9 @@ export function moodStep(g: Board, o: Otter): MoodStep {
   return [...steps].reverse().find((s) => o.mood >= s.from) ?? (steps[0] as MoodStep);
 }
 
-/** How fast it works, 1 = as the tables say. */
-export function workSpeed(g: Board, o: Otter): number {
-  return moodStep(g, o).work * (1 - weakness(g, o));
+/** How fast it works, 1 = as the tables say: its level and its hunger, never below a least speed, then its mood. */
+export function workSpeed(g: Board, o: Otter, skill: Skill | ''): number {
+  return Math.max(g.cfg.skills.leastSpeed, skillSpeed(g, o, skill) * (1 - weakness(g, o))) * moodStep(g, o).work;
 }
 
 /** How hard it works right now: the first that fits counts. */
@@ -70,10 +71,19 @@ export function effortOf(g: Board, o: Otter): Effort {
 // Memories
 // ------------------------------------------------------------------------------------------------
 
-/** Gives an otter a memory; having it again moves its end. `add` counts it up instead, to at most `most`. */
+/** Does an otter still remember this? */
+export function recalls(g: Board, o: Otter, id: string): boolean {
+  return o.memories.some((m) => m.id === id && m.until > nowTick(g));
+}
+
+/**
+ * Gives an otter a memory; having it again moves its end. `add` counts it up instead, to at most `most`. One that stands
+ * under a stronger memory is not kept.
+ */
 export function remember(g: Battle, o: Otter, id: string, add = false, most = 1): void {
   const def = g.cfg.day.mood.memories[id];
   if (!def) return;
+  if (def.under?.some((x) => recalls(g, o, x))) return;
   const until = nowTick(g) + Math.round(def.hours * hourTicks(g.config));
   const had = o.memories.find((m) => m.id === id);
   o.memories = o.memories.filter((m) => !def.replaces.includes(m.id));
@@ -109,6 +119,7 @@ export function moodReasons(g: Board, o: Otter): MoodReason[] {
   if (o.hunger === 0) holds('starving', mood.starving);
   else if (o.hunger < hunger.low) holds('hungry', mood.hungry);
   holds('malnourished', [...malnutrition.steps].reverse().find((s) => o.malnutrition >= s.from)?.mood ?? 0);
+  holds('sickRoom', sickRoom(g, o)?.mood ?? 0);
   holds('down', mood.down * Math.min(mood.downMost, g.b.otters.filter((x) => x !== o && x.down).length));
   for (const m of o.memories) out.push({ id: m.id, mood: (mood.memories[m.id]?.mood ?? 0) * m.count, until: m.until });
   return out;
@@ -241,9 +252,10 @@ export function runNeeds(g: Battle): void {
     o.hunger = gauge(hunger - (day.hunger.perHour * day.hunger.effort[effortOf(g, o)] * faster) / hour, 100);
     o.malnutrition = gauge(malnutrition + (hunger === 0 ? 1 / day.malnutrition.fillHours : -1 / day.malnutrition.fadeHours) / hour, 1);
     const inBed = o.asleep && o.bed >= 0;
-    o.rest = gauge(rest + (lies ? (inBed ? day.rest.bedPerHour : day.rest.floorPerHour) : -day.rest.perHour) / hour, 100);
+    const pace = carePace(g, o);
+    o.rest = gauge(rest + (lies ? (inBed ? day.rest.bedPerHour : day.rest.floorPerHour) * pace : -day.rest.perHour) / hour, 100);
     const cured = o.down || (o.asleep && o.activity === 'cure');
-    if (rest > 0) o.exhaustion = gauge(exhaustion - 1 / (cured ? day.exhaustion.cureHours : day.exhaustion.fadeHours) / hour, 1);
+    if (rest > 0) o.exhaustion = gauge(exhaustion - pace / (cured ? day.exhaustion.cureHours : day.exhaustion.fadeHours) / hour, 1);
     else if (!lies) o.exhaustion = gauge(exhaustion + 1 / day.exhaustion.fillHours / hour, 1);
 
     o.memories = o.memories.filter((m) => m.until > now);
@@ -275,7 +287,7 @@ export function runNeeds(g: Battle): void {
   if (now % day.mood.stepTicks !== 0) return;
   for (const o of b.otters) {
     const goal = moodGoal(g, o);
-    const step = (day.mood.stepTicks / hour) * (goal > o.mood ? day.mood.upPerHour : day.mood.downPerHour);
+    const step = (day.mood.stepTicks / hour) * (goal > o.mood ? (sickRoom(g, o)?.upPerHour ?? day.mood.upPerHour) : day.mood.downPerHour);
     o.mood = Math.abs(goal - o.mood) <= step ? goal : o.mood + (goal > o.mood ? step : -step);
     tell(g, o, 'mood', o.mood < day.mood.low, o.mood >= day.mood.lowAgain);
   }
@@ -288,7 +300,12 @@ export function cureOver(o: Otter): boolean {
 
 /** Rest cure turns itself off. At night the otter stays in bed, and what follows is ordinary sleep. */
 function endCure(g: Battle, o: Otter): void {
-  // By day it gets up, and no good sleep comes from a cure.
-  if (o.asleep && dutyNow(g, o) !== 'sleep') wake(g, o, false);
+  // By day it gets up, and no good sleep comes from a cure. A hospital bed it leaves at night too, for one of the others.
+  const hospital = inHospital(g, o);
+  if (o.asleep && (hospital || dutyNow(g, o) !== 'sleep')) wake(g, o, hospital);
+  else if (hospital) {
+    o.bed = -1;
+    o.lookAt = g.tick;
+  }
   o.activity = 'normal';
 }

@@ -192,8 +192,8 @@ export interface Ghost {
   age: number;
 }
 export const GHOST_SECONDS = 3;
-/** Strokes of the rig's beam in a second of slow pumping. [Claude, for testing] */
-export const STROKES = 0.45;
+/** Strokes of a rig's beam in a second of slow pumping; over a field it is as many times faster as it brings up more. [Claude, for testing] */
+export const STROKES = 0.15;
 
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
 export type Play = (sound: SoundName, at?: Spot, power?: number, seconds?: number) => void;
@@ -210,6 +210,21 @@ export interface Edges {
   right: number;
   top: number;
   bottom: number;
+}
+
+/**
+ * The generator starts on a new tier: its light sinks for a second, comes up stronger than before and settles. One
+ * fall and one rise, so it is a single flash however large it is on the screen. [Claude, for testing]
+ */
+const SURGE = { sink: 0.35, low: 0.2, wait: 1, rise: 0.6, high: 1.45, settle: 2.5 };
+export function surge(t: number): number {
+  const { sink, low, wait, rise, high, settle } = SURGE;
+  const ease = (from: number, to: number, k: number): number => from + (to - from) * k * k * (3 - 2 * k);
+  if (t < sink) return ease(1, low, t / sink);
+  if (t < wait) return low;
+  if (t < wait + rise) return ease(low, high, (t - wait) / rise);
+  if (t < wait + rise + settle) return ease(high, 1, (t - wait - rise) / settle);
+  return 1;
 }
 
 export class Show {
@@ -247,8 +262,17 @@ export class Show {
   dt = 0;
   /** The share of their power the machines get; it follows slowly. */
   private homeShare = 1;
-  /** How far the beam of the rig has gone, in strokes: on bare ground `STROKES` a second. */
-  strokes = 0;
+  /** How far the beam of each rig has gone, in strokes, by its id: on bare ground `STROKES` a second. */
+  private readonly beams = new Map<number, number>();
+  strokes(id: number): number {
+    return this.beams.get(id) ?? 0;
+  }
+  /** Seconds since the generator was raised a tier. */
+  private raised = Infinity;
+  /** How hard the generator burns while it starts on its new tier, 1 at any other time. */
+  get surge(): number {
+    return surge(this.raised);
+  }
   /** Ids of the devices that work right now. */
   working = new Set<number>();
   /** How far the racks stand open, and which one the player has clicked. */
@@ -276,6 +300,7 @@ export class Show {
     this.wallHits.clear();
     this.lids.settle();
     this.levels.clear();
+    this.raised = Infinity;
     this.shells = [];
     this.bullets = [];
     this.ghosts = [];
@@ -511,7 +536,13 @@ export class Show {
           this.cues?.dugOut(middle(e.tile), e.item);
           this.play('collapse', middle(e.tile));
           break;
+        case 'generator.upgraded':
+          this.raised = 0;
+          this.play('raised', this.scene.heart);
+          break;
         case 'job.done':
+          // The generator has its own moment.
+          if (e.kind === 'upgrade') break;
           this.cues?.built(middle(e.tile));
           this.play('built', middle(e.tile));
           break;
@@ -524,7 +555,7 @@ export class Show {
         case 'device.made': {
           const o = b.objects.find((x) => x.id === e.object);
           const device = o && objectDef(cfg, o).device;
-          if (!o || !device?.crewed || session.speed > 3 || paceHere(board, device, o.makes) > STREAM) break;
+          if (!o || !device?.crewed || session.speed > 3 || paceHere(board, device, o.makes, o) > STREAM) break;
           const at = middle(o.tile);
           if (lookOf(o.def).sheds) this.cues?.made(at);
           this.play('work', at);
@@ -636,6 +667,7 @@ export class Show {
     const still = session.paused;
     const dt = still ? 0 : real * session.speed;
     this.now += still ? 0 : real;
+    this.raised += still ? 0 : real;
     this.grid = { width: d.width, height: d.height, blocks: d.sight };
     this.dt = dt;
     const { x, y, gone } = session.ground;
@@ -814,7 +846,7 @@ export class Show {
   private nod(board: Board, real: number): void {
     for (const o of board.b.objects) {
       const { onHull, device } = objectDef(board.cfg, o);
-      if (onHull && device && this.working.has(o.id)) this.strokes += (real * STROKES * paceHere(board, device, o.makes) * this.homeShare) / device.perHour;
+      if (onHull && device && this.working.has(o.id)) this.beams.set(o.id, this.strokes(o.id) + (real * STROKES * paceHere(board, device, o.makes, o) * this.homeShare) / device.perHour);
     }
   }
 

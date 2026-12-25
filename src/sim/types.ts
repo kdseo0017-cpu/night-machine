@@ -97,7 +97,7 @@ export type GameCommand =
    * Demolish what is on top of the tile (turret, furniture, then inner wall or door), or clear its wreck.
    * Rejects: empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
    */
-  | { type: 'demolish.order'; tile: TileIndex }
+  | { type: 'demolish.order'; tile: TileIndex; more?: boolean }
   /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, repairOrdered, jobHere (another job). */
   | { type: 'repair.order'; tile: TileIndex }
   /** Are wrecks raised again without an order? Off also calls off those nobody has begun with. Rejects: unchanged. */
@@ -127,13 +127,14 @@ export type GameCommand =
   | { type: 'otter.mark'; otter: number; column: Column; mark: Mark }
   /** Its settings, for one otter or (-1) for all. Rejects: noOtter, nothingToCure. */
   | { type: 'otter.shift'; otter: number; shift: Shift }
+  /** Rejects: noOtter, needsResearch. */
   | { type: 'otter.diet'; otter: number; diet: Diet }
   | { type: 'otter.activity'; otter: number; activity: Activity }
   /** Send an otter to help one that is down: it carries it to a bed, past doors and monsters. Rejects: noOtter, otterDown, notDown, noBed, unreachable. */
   /** This otter does what is on the tile first: a plan, a repair, a stint at a machine. */
   | { type: 'otter.do'; otter: number; tile: number }
   | { type: 'otter.help'; otter: number; patient: number }
-  /** Order racks for a crop on these tiles, those that can take one. Rejects: unknownDef, and as the first tile when none can: notDeck, occupied, edge. */
+  /** Order racks for a crop on these tiles, those that can take one. Rejects: unknownDef, needsResearch, and as the first tile when none can: notDeck, occupied, edge. */
   /** `more` = goes on with the stroke of the command before, so undo takes both back together. */
   | { type: 'crop.mark'; tiles: TileIndex[]; def: string; more?: boolean }
   /**
@@ -141,10 +142,14 @@ export type GameCommand =
    * Rejects: noRock, tooFar, unchanged, notAnchored (marking while the machine drives or is about to).
    */
   | { type: 'dig.mark'; tiles: TileIndex[]; on: boolean }
-  /** Raw crops wanted aboard; -1 = by the number of otters. Rejects: badAmount, unchanged. */
-  | { type: 'crop.limit'; amount: number }
+  /** Pieces of a raw crop wanted aboard; -1 = by the number of otters. Rejects: unknownDef, badAmount, unchanged. */
+  | { type: 'crop.limit'; def: string; amount: number }
+  /** Switch the lamps over these crops on or off, all of them or none. Rejects: noCrop (also for one without lamps), unchanged. */
+  | { type: 'crop.power'; tiles: TileIndex[]; on: boolean }
   /** Join a module whose top-left tile this is. Rejects: tier, notAnchored, noJoint, overlap, rock, occupied (one is being joined). */
   | { type: 'module.place'; tile: TileIndex }
+  /** Raise the generator to its next tier: a plan that otters carry the goods for and work on. Rejects: topTier, upgradeOrdered, needsResearch. */
+  | { type: 'generator.upgrade' }
   /** Let a rack, and every rack touching it, take an item or not. Rejects: noRack, unknownItem. */
   | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean }
   /** Fill the generator's store now, before any other work, or stop doing so. Rejects: unchanged, storeFull. */
@@ -227,6 +232,8 @@ export type GameEventBody =
   | { type: 'crop.done'; tile: TileIndex; def: string; harvested: boolean }
   /** A module was joined; hours of running on the fuel in the generator before and after. */
   | { type: 'module.joined'; before: number; after: number }
+  /** The generator is at this tier from now on. */
+  | { type: 'generator.upgraded'; tier: number }
   /** Walls and doors have closed it. */
   | { type: 'module.closed'; index: number }
   | { type: 'otter.geared'; otter: number; outfit: 'work' | 'gear' }

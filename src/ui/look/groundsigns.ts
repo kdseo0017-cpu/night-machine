@@ -307,7 +307,7 @@ export class GroundSigns {
     else this.field = null;
     this.ghosts.begin();
     const onWall = (def: string): boolean => config.buildings[def]?.layer === 'mount';
-    const ghost = (def: string, tiles: readonly number[], turned: boolean, color: THREE.Color, k: number): void => {
+    const ghost = (def: string, tiles: readonly number[], turned: boolean, color: THREE.Color, k: number, from: number): void => {
       const o = cfg.objects[def];
       const xs = tiles.map((t) => t % width);
       const ys = tiles.map((t) => Math.floor(t / width));
@@ -315,6 +315,14 @@ export class GroundSigns {
       const y = (Math.min(...ys) + Math.max(...ys) + 1) / 2;
       const state = rest(this.state);
       state.seed = 1;
+      if (o?.onHull) {
+        // It stands before the hull and looks out, as on its first day.
+        const side = outward(board, from);
+        if (!side) return;
+        state.lowered = 1;
+        this.ghosts.put(kitOf(def), { w: 1, h: 1, stage: 0, variant: 0 }, x - side[0] * 0.5, 0, y - side[1] * 0.5, Math.atan2(side[1], side[0]), state, now, _c.copy(color).multiplyScalar(k));
+        return;
+      }
       const mount = onWall(def);
       const out = awayFrom(board, x, y);
       const kit = kitOf(def);
@@ -328,15 +336,16 @@ export class GroundSigns {
       const first = tiles[0];
       if (first === undefined) continue;
       this.around(board, kind, tiles, this.top(board, first, onWall(j.def)));
-      if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck' && !isFitted(j)) ghost(j.def, tiles, j.turned, SIGN.plan, 0.8);
+      if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck' && !isFitted(j)) ghost(j.def, tiles, j.turned, SIGN.plan, 0.8, j.tile);
     }
     // Tiles marked for a crop that is not sown yet, unless its empty rack stands there.
     for (const key of Object.keys(board.b.crops)) {
       const crop = board.b.crops[key];
       if (!crop || crop.sown || kitOf(crop.def).bare) continue;
       this.around(board, K.plan, [Number(key)], 0);
-      ghost(crop.def, [Number(key)], false, SIGN.plan, 0.8);
+      ghost(crop.def, [Number(key)], false, SIGN.plan, 0.8, Number(key));
     }
+    this.area(K.group, new Set(signs.spots), width, GROUND_Y);
     this.area(K.room, new Set(signs.room), width, 0);
     const [lies] = signs.patch;
     if (lies !== undefined) this.area(K.group, new Set(signs.patch), width, GROUND_Y + this.standing(board, lies));
@@ -351,12 +360,12 @@ export class GroundSigns {
     }
     const { preview, hover } = signs;
     if (preview) {
-      const high = this.top(board, preview.tile, onWall(preview.def));
+      const high = this.top(board, preview.tiles[0] ?? preview.tile, onWall(preview.def));
       // A whole module is one large plate.
       const plate = preview.tiles.length > MANY;
       if (plate) this.around(board, preview.problem ? K.blocked : K.ok, preview.tiles, 0);
       else for (const t of preview.tiles) this.cell(preview.problem ? K.blocked : K.ok, (t % width) + 0.5, high, Math.floor(t / width) + 0.5, 0.48, 0.48);
-      if (!plate) ghost(preview.def, preview.tiles, preview.turned, preview.problem ? SIGN.blocked : SIGN.ok, 1);
+      if (!plate) ghost(preview.def, preview.tiles, preview.turned, preview.problem ? SIGN.blocked : SIGN.ok, 1, preview.tile);
     } else if (hover) this.cell(hover.refused ? K.blocked : K.hover, (hover.tile % width) + 0.5, this.top(board, hover.tile, false), Math.floor(hover.tile / width) + 0.5, 0.46, 0.46);
     const { marking } = signs;
     if (marking) {
