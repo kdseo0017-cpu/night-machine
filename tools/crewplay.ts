@@ -4,6 +4,7 @@
  *   node dist/tools/crewplay.mjs odds [sets=100000]
  *   Counts drawn sets without playing: talents, geniuses, how often nobody can do a job, and how often one has to press.
  *   node dist/tools/crewplay.mjs play [sets=10] [days=30] [groups=fixed,weak,usual,strong,genius,dream] [bot=sensible] [from=0] [workers=4] [out=file.json]
+ *   Plays the sets from `from` up to, not including, `sets`: `from=10 sets=20` are ten games a group on new grounds.
  *   Set number n of every group plays on the ground of seed n + 1, so the groups differ in their otters alone.
  *   node dist/tools/crewplay.mjs sum a.json b.json ...
  *   Prints the tables of all parts together.
