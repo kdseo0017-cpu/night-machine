@@ -206,7 +206,7 @@ function kept(g: Board, o: DeckObject, item: string): number {
 
 /** Pieces of an item that plans still lack and nobody is bringing, those that wait for their place included. `of` = only these plans. */
 export function plansLack(g: Board, item: string, of: (j: Job) => boolean = () => true): number {
-  return g.b.jobs.reduce((sum, j) => sum + (of(j) && jobNeeds(g, j) ? room(g, { at: 'job', id: j.id }, item) : 0), 0);
+  return g.b.jobs.reduce((sum, j) => sum + (missing(j, item) > 0 && of(j) && jobNeeds(g, j) ? room(g, { at: 'job', id: j.id }, item) : 0), 0);
 }
 
 /** Pieces of an item that go into what plans wait for and what has to be made first: the steel of a turret, the components of a mortar. */
@@ -307,11 +307,12 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     if (rack && (!rack.accepts.includes(item) || objectBusy(g, rack))) return 0;
     return Math.max(0, Math.floor(freeVolume(g, place.id, except) / volume));
   }
-  const coming = promised(g, place, item, 'in', except);
   if (place.at === 'job') {
     const j = g.b.jobs.find((x) => x.id === place.id);
-    return j ? Math.max(0, missing(j, item) - coming) : 0;
+    const lacks = j ? missing(j, item) : 0;
+    return lacks > 0 ? Math.max(0, lacks - promised(g, place, item, 'in', except)) : 0;
   }
+  const coming = promised(g, place, item, 'in', except);
   const o = g.d.objects.get(place.id);
   if (!o) return 0;
   const def = objectDef(g.cfg, o);

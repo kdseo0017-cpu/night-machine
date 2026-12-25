@@ -236,7 +236,7 @@ function loadsComing(g: Board, except?: Otter): number {
  * [director 2026-12-25]. `except` = the otter that asks.
  */
 export function hasPlace(g: Board, item: string, except?: Otter): boolean {
-  if (g.b.jobs.some((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, item) > 0)) return true;
+  if (g.b.jobs.some((j) => room(g, { at: 'job', id: j.id }, item) > 0 && jobTakes(g, j))) return true;
   return fits(g, item, (loadsComing(g, except) + 1) * Math.floor(g.cfg.goods.carryVolume / (g.cfg.items[item]?.volume ?? 1)));
 }
 

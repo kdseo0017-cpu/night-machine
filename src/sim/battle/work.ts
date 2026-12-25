@@ -286,7 +286,7 @@ function tidy(g: Battle, reach: Reach, later: (from: Place, item: string) => boo
       if (shelf && !charge && g.tick - (shifted.items[item] ?? -1e9) < ticks(g.config, racks.sameSeconds)) continue;
       const rank = worth(g, from, item);
       // No crumbs: neither from rack to rack nor off a pile that a plan waits for, or they are carried back out to it.
-      const picky = !charge && (shelf || g.b.jobs.some((j) => jobTakes(g, j) && missing(j, item) > 0));
+      const picky = !charge && (shelf || g.b.jobs.some((j) => missing(j, item) > 0 && jobTakes(g, j)));
       const enough = (fits: number): boolean => {
         const n = Math.min(fits, load(g, item), there);
         return !picky || n >= there || n * (g.cfg.items[item]?.volume ?? 1) >= racks.least;
@@ -336,7 +336,7 @@ export function stow(g: Battle, o: Otter): boolean {
   const line = turnsOf(g);
   const { sure } = line;
   // What a plan that can be finished lacks goes there, or lies ready for the bench that needs it.
-  const wants = g.b.jobs.filter((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, carry.item) > 0);
+  const wants = g.b.jobs.filter((j) => room(g, { at: 'job', id: j.id }, carry.item) > 0 && jobTakes(g, j));
   const lacked = claimOf(g, carry.item, line) > atHand(g, carry.item);
   const jobs = wants.filter((j) => sure.has(j.id) || !lacked).map((j) => ({ turn: sure.has(j.id) ? -1 : shortOf(g, j, line, carry), place: { at: 'job', id: j.id } as Place }));
   const turns = [...new Set(jobs.map((j) => j.turn))].sort((x, y) => x - y);
