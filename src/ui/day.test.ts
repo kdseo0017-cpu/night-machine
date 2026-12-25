@@ -8,12 +8,15 @@ import type { GameEvent } from '../sim/types';
 import { amounts, escape } from './bits';
 import { Controls, crossed } from './controls';
 import { setLang, t, TEXTS } from './i18n';
+import { mostLevel } from '../sim/battle/skills';
 import { DRAWERS } from './looks';
 import { Notes } from './notes';
-import { cardOf, MARK_SIGNS, needMark, needsHtml, pagesHtml, productHtml, tableHtml, targetHtml } from './panels';
+import { gizmoHtml } from './gizmos';
+import { cardOf, MARK_SIGNS, needMark, pagesHtml, productHtml, tableHtml, targetHtml } from './panels';
 import { Saves } from './saves';
 import { Session } from './session';
 import { shade, skillFacts, skillList } from './skills';
+import { otterGizmos } from './words';
 import './testHouse';
 
 const B = battleConfig.battle;
@@ -73,7 +76,7 @@ describe('panels of the day', () => {
     const table = tableHtml(board);
     for (const o of board.b.otters) for (const c of COLUMNS) expect(table.includes(escape(`"otter":${o.id},"column":"${c}"`))).toBe(true);
     const o = board.b.otters[1]!;
-    const html = needsHtml(session, board, o);
+    const html = otterGizmos(session, board, o).map(gizmoHtml).join('');
     for (const what of ['otter.activity', 'otter.diet', 'otter.shift']) expect(html.includes(escape(`${what}","otter":${o.id}`))).toBe(true);
   });
 
@@ -81,7 +84,7 @@ describe('panels of the day', () => {
     const board = game().board();
     const [o] = board.b.otters;
     const { columns } = B.skills;
-    const cells = (): string[] => [...tableHtml(board).split('<tr>')[2]!.matchAll(/<td class="mark ([^"]*)"><button[^>]*>([^<]*)<\/button>/g)].map((m) => `${m[1]} ${m[2]}`);
+    const cells = (): string[] => [...tableHtml(board).split('<tr>')[2]!.matchAll(/<td class="mark ([^"]*)"[^>]*><button[^>]*>([^<]*)<\/button>/g)].map((m) => `${m[1]} ${m[2]}`);
     MARKS.forEach((mark, k) => {
       for (const c of COLUMNS) o!.marks[c] = mark;
       for (const s of SKILLS) o!.skills[s].level = [0, 3, 6, 12][k]!;
@@ -99,9 +102,12 @@ describe('panels of the day', () => {
     const board = session.board();
     const o = board.b.otters[0]!;
     const [state, skills] = [pagesHtml(session, board, o, 'state'), pagesHtml(session, board, o, 'skills')];
-    expect([state.includes('otter.diet'), state.includes('data-skill')]).toEqual([true, false]);
-    expect([skills.includes('otter.diet'), skills.match(/data-skill="\w+"/g)]).toEqual([false, SKILLS.map((s) => `data-skill="${s}"`)]);
+    const mood = 'class="needs"';
+    expect([state.includes(mood), state.includes('data-skill')]).toEqual([true, false]);
+    expect([skills.includes(mood), skills.match(/data-skill="\w+"/g)]).toEqual([false, SKILLS.map((s) => `data-skill="${s}"`)]);
     for (const s of SKILLS) expect(skills).toContain(`${t(`skill.${s}`)}</span><b>${o.skills[s].level}</b>`);
+    // Until a tab is pressed the card is only its head.
+    expect(pagesHtml(session, board, o, '')).not.toContain('class="page"');
     // The table leaves out what is no work.
     expect(tableHtml(board)).not.toContain('shooting');
   });
@@ -111,8 +117,8 @@ describe('panels of the day', () => {
     const o = board.b.otters[0]!;
     o.skills.mining = { level: 5, xp: 0 };
     o.skills.shooting = { level: 1, xp: 0 };
-    expect(skillFacts(board, o, 'mining', 'first')).toContain(`<b>Mining 5 · speed ${Math.round(100 * B.skills.speed[5]!)}%</b>`);
-    expect(skillFacts(board, o, 'mining', 'first')).toContain(t('ask.mark.first'));
+    expect(skillFacts(board, o, 'mining', 'first')).toContain(`Mining 5 · speed ${Math.round(100 * B.skills.speed[5]!)}%</b>`);
+    expect(skillFacts(board, o, 'mining', 'first')).toContain(t('skill.limit', { n: mostLevel(board) }));
     expect(skillFacts(board, o, 'shooting')).toContain(`Shooting 1 · hits −${Math.round(100 * (B.skills.shooting.zero - 1) * B.skills.shooting.perLevel)}%`);
     const html = skillList([{ skill: 'mining', level: 3, way: 0.5, limit: 6 }, { skill: 'cooking', level: 12, way: 0, limit: 12 }], 12);
     expect(html).toContain('<u style="width:25%"></u><u class="way" style="left:25%;width:4.2%"></u><s style="left:50%"></s>');

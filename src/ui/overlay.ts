@@ -13,7 +13,7 @@ import { bedUnder, needMark, type NeedMark } from './panels';
 import type { Session } from './session';
 import type { Painter } from './painter';
 import type { Show } from './show';
-import { borderOf, deviceLamp, planShare, type Signs } from './signs';
+import { borderOf, deviceLamp, planShare, standSign, type Signs, type StandSign } from './signs';
 
 const TAU = 2 * Math.PI;
 const GOOD = '#5dff9a';
@@ -66,6 +66,8 @@ export class Overlay {
       const at = def.onHull ? hangsAt(board, o) : o.tile;
       painter.tiles(painter.heightAt(session, at));
       this.deviceSign(ctx, (at % d.width) + 0.14, Math.floor(at / d.width) + 0.14, LAMPS[deviceLamp(board, o)], px);
+      const why = standSign(board, o);
+      if (why) this.standSign(ctx, (at % d.width) + (def.onHull ? 1 : o.turned ? def.h : def.w) / 2, Math.floor(at / d.width) + (def.onHull ? 1 : o.turned ? def.w : def.h) / 2, why);
     }
     painter.tiles();
     if (flat) this.placing(ctx, board, signs, px);
@@ -237,6 +239,54 @@ export class Overlay {
     ctx.fillStyle = color;
     disc(ctx, x, y, 0.085);
     ctx.fill();
+  }
+
+  /** Why it stands still, in the middle of the device: what to work on is missing, no room, no power, nobody may, or off. */
+  private standSign(ctx: Ctx, x: number, y: number, why: StandSign): void {
+    const color = why === 'off' ? '#aab5bd' : LAMPS.needs;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(12,15,18,0.88)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.045;
+    disc(ctx, 0, 0, 0.27);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.lineWidth = 0.055;
+    ctx.beginPath();
+    if (why === 'power') {
+      polygon(ctx, [0.05, -0.19, -0.11, 0.03, -0.01, 0.03, -0.05, 0.19, 0.11, -0.04, 0.01, -0.04]);
+      ctx.fill();
+    } else if (why === 'off') {
+      ctx.rect(-0.1, -0.12, 0.07, 0.24);
+      ctx.rect(0.03, -0.12, 0.07, 0.24);
+      ctx.fill();
+    } else if (why === 'nobody') {
+      disc(ctx, 0, -0.07, 0.07);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0.15, 0.13, Math.PI, 0);
+      ctx.fill();
+    } else {
+      // An open tray: an arrow into it that is only dashed = nothing comes; a full one = no room.
+      ctx.moveTo(-0.14, -0.02);
+      ctx.lineTo(-0.14, 0.13);
+      ctx.lineTo(0.14, 0.13);
+      ctx.lineTo(0.14, -0.02);
+      ctx.stroke();
+      if (why === 'room') ctx.fillRect(-0.095, -0.12, 0.19, 0.21);
+      else {
+        ctx.beginPath();
+        ctx.moveTo(0, -0.17);
+        ctx.lineTo(0, 0.05);
+        ctx.moveTo(-0.06, -0.02);
+        ctx.lineTo(0, 0.05);
+        ctx.lineTo(0.06, -0.02);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   // ---- plans

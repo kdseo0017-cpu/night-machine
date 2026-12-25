@@ -47,10 +47,10 @@ export function goodsText(goods: Goods | undefined): string {
     .join(', ');
 }
 
-/** A button that sends a command. `back` = what the other mouse button sends, `ask` = the explanation under the mouse. */
-export function sender(command: GameCommand, text: string, on = false, { ask = '', back, off = false }: { ask?: string; back?: GameCommand; off?: boolean } = {}): string {
+/** A button that sends a command. `back` = what the other mouse button sends, `large` = what a click with Shift sends, `ask` = the explanation under the mouse. */
+export function sender(command: GameCommand | readonly GameCommand[], text: string, on = false, { ask = '', back, off = false, large }: { ask?: string; back?: GameCommand; off?: boolean; large?: GameCommand } = {}): string {
   const attribute = (name: string, value: string): string => (value === '' ? '' : ` ${name}="${escape(value)}"`);
-  return `<button class="${on ? 'on' : ''}"${off ? ' disabled' : ''}${attribute('data-ask', ask)}${attribute('data-back', back ? JSON.stringify(back) : '')} data-send="${escape(JSON.stringify(command))}">${text}</button>`;
+  return `<button class="${on ? 'on' : ''}"${off ? ' disabled' : ''}${attribute('data-ask', ask)}${attribute('data-back', back ? JSON.stringify(back) : '')}${attribute('data-large', large ? JSON.stringify(large) : '')} data-send="${escape(JSON.stringify(command))}">${text}</button>`;
 }
 
 /** A button to the table of work, for whatever waits because nobody may do it. */

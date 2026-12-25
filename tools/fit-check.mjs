@@ -27,8 +27,8 @@ if (out) mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
 const findings = new Map();
-/** Known of the usual arrangement, from before the small one was made: the first list reaches a little under the build panel, one name is wider than its card, and in English the longest panels touch the drive button. */
-const KNOWN = [/^#guide and #work \.(shelf|tabs) lie/, /^#work researchBench: its words/, /^#drive is under #info/, /^#info and #drive lie/];
+/** Known and left as it is. */
+const KNOWN = [];
 const known = new Set();
 const note = (scene, size, language, what) => {
   const [w, h] = size.split('x').map(Number);
@@ -100,22 +100,19 @@ function look(only) {
     for (let p = e; p && getComputedStyle(p).position !== 'fixed'; p = p.parentElement) if (p.parentElement) list.push(p.parentElement);
     return list;
   };
-  const controls = [...area.querySelectorAll('button, input:not([type=file]), [data-send], [data-chip], [data-otter], [data-product], .read, #day, #clock, .good, #era, #banner, #storeText, #leverHint, #driveHint, .close, #guide b, #loadList .save')];
+  const controls = [...area.querySelectorAll('button, input:not([type=file]), [data-send], [data-chip], [data-otter], [data-product], .mate, #when, .good, #era, #banner, #leverHint, #driveHint, .close, #guide b, #loadList .save')];
   for (const e of controls) {
     const q = seen(e);
     if (!q) continue;
-    // Out of sight in something that scrolls is found by scrolling: the column at the left shows no bar, so there it counts.
+    // Out of sight in something that scrolls is found by scrolling: the news show no bar, so there it counts.
     let hidden = false;
     for (const p of holders(e)) {
       const style = getComputedStyle(p);
       if (!/auto|scroll/.test(style.overflowY)) continue;
       const f = p.getBoundingClientRect();
-      // The row with the orders stays at the lower edge while the rest scrolls under it.
-      const stays = p.querySelector(':scope > .row.do');
-      const end = stays && !stays.contains(e) ? stays.getBoundingClientRect().top : f.bottom;
-      if (q.bottom > end + 1 || q.top < f.top - 1) {
+      if (q.bottom > f.bottom + 1 || q.top < f.top - 1) {
         hidden = true;
-        if (p.id === 'left') bad.push(`${name(e)} is cut off by the column`);
+        if (p.id === 'news') bad.push(`${name(e)} is cut off by the column`);
       }
     }
     if (hidden) continue;
@@ -157,7 +154,7 @@ function look(only) {
     if (wide) bad.push(`${name(e)}: "${n.data.trim().slice(0, 30)}" is cut off at the side`);
   }
   if (!only) {
-    const panels = ['#bar', '#crew', '#windows', '#chips', '#guide', '#era', '#banner', '#eraBox', '#info', '#raidResult', '#work .shelf', '#work .tabs', '#orders', '#replay', '#drive', '#course', '#fuel', '#lever']
+    const panels = ['#stock', '#crew', '#letters', '#chips', '#guide', '#time', '#banner', '#eraBox', '#info', '#raidResult', '#work', '#tabs', '#orders', '#replay', '#drive', '#course', '#lever', ...[...document.querySelectorAll('.gizmo')].map((_, i) => `.gizmo:nth-child(${i + 1})`)]
       .map((s) => [s, document.querySelector(s)]).filter(([, e]) => e && seen(e)).map(([s, e]) => [s, e.getBoundingClientRect()]);
     panels.forEach(([a, p], i) => {
       for (const [b, q] of panels.slice(i + 1)) if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) bad.push(`${a} and ${b} lie over each other`);
@@ -204,19 +201,18 @@ const scenes = {
     await press('#era');
     await measure('dark era window');
     await press('#era');
-    // The whole list, where a small window cuts it.
-    await page.setViewportSize({ width: 835, height: 555 });
-    await wait(300);
-    if (await page.locator('#guide.cut').count()) {
-      await press('#guide');
-      await measure('whole list');
-    }
+    await press('#stockFold');
+    await measure('goods the other way');
+    await press('#stockFold');
+    await press('#guide');
+    await measure('whole list');
   },
   drawers: async () => {
     await start('#start');
     await wait(1200);
     await pause(true);
-    for (const id of ['defence', 'living', 'work', 'module']) {
+    await press('#openBuild');
+    for (const id of ['orders', 'defence', 'production', 'living', 'expansion']) {
       await page.evaluate((x) => document.querySelector(`[data-drawer="${x}"]:not(.on)`)?.click(), id);
       await wait(150);
       await measure(`drawer ${id}`);
@@ -232,9 +228,14 @@ const scenes = {
     await press('#openLoads');
     await measure('saves', '#loads');
     await press('#loadsBack');
+    await escape();
     await press('#openTable');
     await measure('table of work', '#table');
     await escape();
+    await press('#openResearch');
+    await measure('research', '#table');
+    await escape();
+    await press('#options');
     await press('#openLog');
     await measure('diary', '#table');
     await escape();
@@ -257,8 +258,12 @@ const scenes = {
     await until('the benches stand', (w) => ['workbench', 'researchBench'].every((def) => w.state.battle.objects.some((o) => o.def === def)), 90).catch((e) => console.log(e.message));
     await press('[data-speed="1"]');
     await pause(true);
-    await press('#crew .card');
+    await press('.mate');
     await measure('otter');
+    await press('[data-tab="state"]');
+    await measure('needs of an otter');
+    await press('[data-tab="skills"]');
+    await measure('skills of an otter');
     await escape();
     for (const def of ['workbench', 'researchBench', 'materialRack', 'stove', 'smelter', 'heart']) {
       await click(def);
@@ -267,12 +272,8 @@ const scenes = {
       await escape();
       await escape();
     }
-    await press('#foods [data-product]');
-    await measure('panel of food');
-    await page.evaluate(() => document.querySelector('[data-drawer="defence"]:not(.on)')?.click());
-    await wait(200);
-    await press('#crew .card');
-    await measure('drawer defence with an otter');
+    await press('#goods [data-product]');
+    await measure('panel of a material');
   },
   raid: async () => {
     await start('#startRaid');
@@ -288,10 +289,11 @@ const scenes = {
     await pause(true);
     await wait(3600);
     await measure('raid');
-    await page.evaluate(() => document.querySelector('[data-drawer="defence"]:not(.on)')?.click());
+    await press('#openBuild');
+    await press('[data-drawer="defence"]');
     await wait(200);
     await measure('drawer defence in a raid');
-    await page.evaluate(() => document.querySelector('[data-drawer="defence"].on')?.click());
+    await press('#openBuild');
     await press('[data-chip="raid"]');
     await measure('panel of the raid');
     await escape();
@@ -314,9 +316,9 @@ const scenes = {
     }
     await pause(true);
     await measure('time to leave');
-    await page.evaluate(() => document.querySelector('[data-drawer="work"]:not(.on)')?.click());
-    await wait(200);
-    await measure('drawer work');
+    await press('#openBuild');
+    await measure('build while the dark comes');
+    await press('#openBuild');
     // The dark stops the clock once.
     for (const end = Date.now() + 90000; Date.now() < end && !(await world()).over; await wait(200)) if (await page.isVisible('#pause.on')) await press('#pause').catch(() => {}); // The end may come first and cover it.
     await wait(500);

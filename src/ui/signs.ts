@@ -126,6 +126,14 @@ export function deviceLamp(board: Board, o: Board['b']['objects'][number]): 'wor
   return status === 'working' ? 'works' : NEEDS.has(status) ? 'needs' : 'rests';
 }
 
+/** Why a device stands still, as a sign over it: only what does not pass by itself (nobody at it just now is for the lamp alone). */
+export type StandSign = 'input' | 'room' | 'power' | 'nobody' | 'off';
+const STANDS: Partial<Record<DeviceStatus, StandSign>> = { noInput: 'input', noRoom: 'room', noPower: 'power', nobody: 'nobody', off: 'off' };
+
+export function standSign(board: Board, o: Board['b']['objects'][number]): StandSign | null {
+  return STANDS[deviceStatus(board, o)] ?? null;
+}
+
 /** How far a plan has come, 0-1. */
 export function planShare(board: Board, j: Job): number {
   if (j.needed > 0) return j.done / j.needed;

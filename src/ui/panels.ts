@@ -1,19 +1,21 @@
 /** The panels of the otters' day: an otter's state, the table of work, stock targets, food, crops and rooms. */
-import { COLUMNS, MARKS, type Activity, type Diet, type Mark, type Shift } from '../config';
+import { COLUMNS, MARKS, type Activity, type DeviceDef, type Diet, type Mark, type Shift } from '../config';
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, hourTicks } from '../sim/battle/calendar';
 import { careLacks, helperOf, mendTicks } from '../sim/battle/care';
 import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { cropGoal } from '../sim/battle/crops';
 import { foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
-import { amountOf, kindsIn, materials, plansTake, total } from '../sim/battle/goods';
-import { homePower } from '../sim/battle/devices';
+import { amountOf, kindsIn, materials, plansTake, rackAt, rackGroup, total, volumeOf } from '../sim/battle/goods';
+import { homePower, inputsOf } from '../sim/battle/devices';
 import { isOpen } from '../sim/battle/research';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
 import type { DeckObject, Goods, Otter } from '../sim/battle/types';
 import { amounts, escape, meter, otterFace, sender, swatch, toTable } from './bits';
 import { known } from './research';
 import { shade, skillsHtml } from './skills';
+import type { Gizmo } from './gizmos';
+import type { GameCommand } from '../sim/types';
 import { t } from './i18n';
 import { itemLook, MOOD_COLORS, OTTER_SCARVES } from './looks';
 import { lockText } from './research';
@@ -116,7 +118,7 @@ function moodHtml(session: Session, board: Board, o: Otter): string {
 }
 
 /** Why an otter that is down is not up yet, and who sees to it. */
-function patientHtml(board: Board, o: Otter): string {
+export function patientHtml(board: Board, o: Otter): string {
   const { malnutrition, exhaustion } = board.cfg.day;
   const lines: string[] = [];
   if (board.b.raid && o.hp <= 0) lines.push(t('patient.raid'));
@@ -130,46 +132,35 @@ function patientHtml(board: Board, o: Otter): string {
   return `<div class="bad">${lines.map((line) => `<div>${escape(line)}</div>`).join('')}</div>${send ? `<div class="row">${send}</div>` : ''}`;
 }
 
-/** Is there nothing for rest cure to cure? */
-function healthy(o: Otter): boolean {
-  return o.activity !== 'cure' && cureOver(o);
-}
-
-/** A row of settings of which one is chosen. What it costs stands under the mouse, before the click. */
-function choice<T extends string>(kind: 'shift' | 'diet' | 'activity', all: readonly T[], is: T, o: Otter): string {
-  const buttons = all.map((x) => {
-    // Rest cure without anything to cure cannot be pressed, and says why (docs/design/body-rooms-care.md, 7.7).
-    const off = x === 'cure' && healthy(o);
-    const button = sender({ type: `otter.${kind}`, otter: o.id, [kind]: x } as never, escape(t(`${kind}.${x}`)), x === is, { ask: `${kind}.${x}`, off });
-    return off ? `<span class="why" data-ask="cure.none">${button}</span>` : button;
-  });
-  return `<div class="choice"><span class="label">${escape(t(`${kind}.name`))}</span><div class="row">${buttons.join('')}</div></div>`;
-}
-
-/** The pages of an otter's window: what is there now, and what it can do. */
+/** The pages of an otter's card: what it feels and why, and what it can do. '' = none is open. */
 export const OTTER_TABS = ['state', 'skills'] as const;
-export type OtterTab = (typeof OTTER_TABS)[number];
+export type OtterTab = (typeof OTTER_TABS)[number] | '';
 
-/** The pages to choose from, and the one that is open. */
+/** The page that is open, over the row to choose one. */
 export function pagesHtml(session: Session, board: Board, o: Otter, open: OtterTab): string {
   const tabs = OTTER_TABS.map((tab) => `<button class="${tab === open ? 'on' : ''}" data-tab="${tab}">${escape(t(`tab.${tab}`))}</button>`).join('');
-  return `<div class="tabs">${tabs}</div>${open === 'state' ? needsHtml(session, board, o) : skillsHtml(board, o)}`;
+  return `${open === '' ? '' : `<div class="page">${open === 'state' ? needsHtml(session, board, o) : skillsHtml(board, o)}</div>`}<div class="tabs">${tabs}</div>`;
 }
 
-/** Everything about an otter's state: mood and why, needs, and its switches. */
+/** The page of its needs: the mood, where it goes and why, and what wears it out. */
 export function needsHtml(session: Session, board: Board, o: Otter): string {
-  const parts: string[] = [];
-  if (o.down) parts.push(patientHtml(board, o));
-  if (o.hp < board.cfg.otter.hp) parts.push(meter(t('otter.health'), Math.max(0, Math.ceil(o.hp)), board.cfg.otter.hp, '#5dff9a'));
-  parts.push(moodHtml(session, board, o));
-  const gauge = (name: string, value: number, low: boolean): string => meter(t(name), Math.round(value), 100, low ? '#ff5a4c' : '#9fc4d8');
+  const parts: string[] = [moodHtml(session, board, o)];
   const { hunger, rest, malnutrition } = board.cfg.day;
+  const gauge = (name: string, value: number, low: boolean): string => meter(t(name), Math.round(value), 100, low ? '#ff5a4c' : '#9fc4d8');
   parts.push(gauge('otter.hunger', o.hunger, o.hunger < hunger.low), gauge('otter.rest', o.rest, o.rest < rest.low));
   if (o.exhaustion > 0.005) parts.push(meter(t('otter.exhaustion'), percent(o.exhaustion), 100, '#d8763a', '%'));
   if (o.malnutrition > 0.005) parts.push(meter(t('otter.malnutrition'), percent(o.malnutrition), 100, o.malnutrition >= malnutrition.critical ? '#ff5a4c' : '#d8763a', '%'));
   if (o.wornOut) parts.push(`<div class="bad">${escape(t('otter.wornOut', { n: sleepLeft(board, o) }))}</div>`);
-  parts.push(choice('activity', ACTIVITIES, o.activity, o), choice('diet', dietsOf(board), o.diet, o), choice('shift', SHIFTS, o.shift, o));
   return `<div class="needs">${parts.join('')}</div>`;
+}
+
+/** Its switches: a click turns one on to its next setting, the other button back. What it stands on says what it costs under the mouse. */
+export function switches(board: Board, o: Otter): Gizmo[] {
+  const one = <K extends 'activity' | 'diet' | 'shift'>(kind: K, sign: Gizmo['sign'], all: readonly Otter[K][]): Gizmo => {
+    const set = (by: number) => ({ type: `otter.${kind}`, otter: o.id, [kind]: step(all, o[kind], by) }) as never;
+    return { sign, name: t(`${kind}.name`), is: t(`${kind}.${o[kind]}`), on: o[kind] !== all[0], ask: `${kind}.${o[kind]}${kind === 'activity' && !(all as readonly string[]).includes('cure') ? '.noCure' : ''}`, send: set(1), back: set(-1) };
+  };
+  return [one('activity', 'activity', cures([o])), one('diet', 'diet', dietsOf(board)), one('shift', o.shift === 'night' ? 'night' : 'day', SHIFTS)];
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -201,7 +192,9 @@ export function tableHtml(board: Board): string {
       const is = o.marks[column];
       const skill = board.cfg.skills.columns[column];
       const set = (by: number) => ({ type: 'otter.mark', otter: o.id, column, mark: step(MARKS, is, by) }) as const;
-      return `<td class="mark ${is} ${shade(skill ? o.skills[skill].level : null)}">${sender(set(1), MARK_SIGNS[is], false, { ask: skill ? `skill.${o.id}.${skill}.${is}` : `mark.${is}`, back: set(-1) })}</td>`;
+      // The wheel stops at both ends, a click goes round.
+      const ends = `${is === MARKS[0] ? ' data-top="1"' : ''}${is === MARKS[MARKS.length - 1] ? ' data-end="1"' : ''}`;
+      return `<td class="mark ${is} ${shade(skill ? o.skills[skill].level : null)}"${ends}>${sender(set(1), MARK_SIGNS[is], false, { ask: skill ? `skill.${o.id}.${skill}.${is}` : `mark.${is}`, back: set(-1) })}${skill ? `<i>${o.skills[skill].level}</i>` : ''}</td>`;
     });
     return `<tr><td class="who">${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, moodStep(board, o.mood))}<span>${escape(t(o.name))}</span></td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', dietsOf(board), [o], o.id)}</tr>`;
   });
@@ -254,21 +247,75 @@ export function lacksText(board: Board, cost: Goods): string {
 // Stock targets and food
 // ------------------------------------------------------------------------------------------------
 
-/** How much of a product the base keeps in stock. The same block for every machine that makes it and for its number at the top. */
+/** Is there an order for a product: a number to keep, or no end? One that is laid aside is an order as well. */
+function ordered(board: Board, item: string): boolean {
+  const target = board.b.targets[item];
+  return target !== undefined && (target.amount > 0 || target.noLimit || target.paused === true);
+}
+
+/**
+ * The order for a product, in one line: its sign and name, how much there is of how much, less and more, without end,
+ * laid aside, and gone. With Shift the buttons take the large step. The base has one order for each product, so the line
+ * is the same at every machine that makes it and behind its number at the top. The way of ordering (so many times, until
+ * there are so many, without end) will be chosen where the sign for "without end" stands.
+ */
 export function targetHtml(board: Board, item: string): string {
   const target = board.b.targets[item];
   const def = board.cfg.day.targets[item];
   if (!target || !def || !isOpen(board, item)) return '';
   const { most, steps: [small, large] } = def;
-  const { amount, noLimit } = target;
+  const { amount, noLimit, paused } = target;
   const to = (by: number): number => Math.max(0, Math.min(most, amount + by));
-  const [less, more] = [[-large, -small], [small, large]].map((half) => half.map((by) => sender({ type: 'target.set', item, amount: to(by), noLimit: false }, by > 0 ? `+${by}` : `−${-by}`, false, { off: noLimit || to(by) === amount })).join(''));
-  const stock = stockOf(board, item);
+  const set = (n: number, endless = false) => ({ type: 'target.set', item, amount: n, noLimit: endless }) as const;
+  const by = (sign: string, way: 1 | -1): string => {
+    const [one, many] = [to(way * small), to(way * large)];
+    return sender(set(one), sign, false, { ask: `order.step:${large}`, off: !noLimit && one === amount, large: set(many) });
+  };
   // A word only when something keeps it from being made that the numbers do not show.
   const line = isDish(board, item) && item !== board.cfg.day.food.plain && plainOnly(board) ? `<p>${escape(t('target.plainOnly'))}</p>` : '';
-  return `<div class="target" data-target="${item}"><div class="keep"><span>${swatch(item)}${escape(t('target.title', { item: t(`item.${item}`) }))}</span><span class="dim">${escape(t('target.stock', { n: stock }))}</span></div>
-    <div class="steps">${less}<b>${noLimit ? '∞' : amount}</b>${more}${sender({ type: 'target.set', item, amount, noLimit: !noLimit }, escape(t('target.noLimit')), noLimit)}</div>
-    ${line}</div>`;
+  const gone = ordered(board, item) ? sender([...(amount > 0 || noLimit ? [set(0)] : []), ...(paused ? [{ type: 'target.pause', item, on: false } as const] : [])], '✕', false, { ask: 'order.gone' }) : '';
+  return `<div class="order${paused ? ' paused' : ''}" data-target="${item}">${swatch(item)}<span>${escape(t(`item.${item}`))}</span><em>${stockOf(board, item)}/<b>${noLimit ? '∞' : amount}</b></em>${by('−', -1)}${by('+', 1)}${sender(set(amount, !noLimit), '∞', noLimit, { ask: 'order.endless' })}${sender({ type: 'target.pause', item, on: !paused }, '❚❚', paused === true, { ask: 'order.pause' })}${gone}</div>${line}`;
+}
+
+/** The orders of a machine, one line each, and below them what else it can make: a click orders it. */
+export function ordersHtml(board: Board, device: DeviceDef): string {
+  const items = device.makes.filter((item) => board.b.targets[item] && board.cfg.day.targets[item] && isOpen(board, item));
+  const more = items.filter((item) => !ordered(board, item)).map((item) => {
+    const def = board.cfg.day.targets[item];
+    const needs = Object.fromEntries(inputsOf(device, item).map((x) => [x.item, x.per]));
+    return `<div class="more">${sender({ type: 'target.set', item, amount: def?.amount || def?.steps[0] || 1, noLimit: false }, `<i>＋</i>${swatch(item)}<span>${escape(t(`item.${item}`))}</span>`)}<span class="price">${amounts(needs, lacks(board, needs))}</span><em>${escape(t('target.stock', { n: stockOf(board, item) }))}</em></div>`;
+  });
+  return `${items.filter((item) => ordered(board, item)).map((item) => targetHtml(board, item)).join('')}${more.length > 0 ? `<div class="mores"><div class="label">${escape(t('order.add'))}</div>${more.join('')}</div>` : ''}`;
+}
+
+/**
+ * What lies in the racks that touch, and what may go in: a tick for each kind of goods. Racks are opened as one, whatever
+ * their kind; what goes in is set for each kind of rack by itself, together or (`alone`) for the one that was clicked.
+ */
+export function rackHtml(board: Board, tile: number, alone: boolean): string {
+  const { b, cfg } = board;
+  const rack = rackAt(board, tile);
+  if (!rack) return '';
+  const block = rackGroup(board, tile);
+  const goods: Goods = {};
+  for (const x of block) for (const [item, n] of Object.entries(b.stock[String(x.tile)] ?? {})) goods[item] = (goods[item] ?? 0) + n;
+  const holds = block.reduce((sum, x) => sum + objectDef(cfg, x).rackVolume, 0);
+  const alike = rackGroup(board, tile, true);
+  const group = alone ? [rack] : alike;
+  const items = Object.keys(cfg.items).filter((item) => !cfg.items[item]?.fuel);
+  const set = (item: string, on: boolean): GameCommand => ({ type: 'rack.accept', tile, item, on, ...(alone ? { alone } : {}) });
+  const ticks = items
+    .filter((item) => known(board, item) || goods[item])
+    .map((item) => {
+      const by = group.filter((x) => x.accepts.includes(item)).length;
+      // The racks differ: a click makes them all take it.
+      const tick = by === group.length ? '✓' : by > 0 ? '–' : '';
+      return sender(set(item, by < group.length), `<i class="tick">${tick}</i>${swatch(item)}${escape(t(`item.${item}`))}${goods[item] ? `<b>${goods[item]}</b>` : ''}`, by > 0);
+    });
+  const all = (on: boolean): GameCommand[] => items.filter((item) => group.some((x) => x.accepts.includes(item) !== on)).map((item) => set(item, on));
+  const every = (['rack.all', 'rack.none'] as const).map((key, i) => sender(all(i === 0), escape(t(key)), false, { off: all(i === 0).length === 0 })).join('');
+  const which = alike.length > 1 ? `<div class="row which"><button class="${alone ? '' : 'on'}" data-alone="">${escape(t('rack.together', { n: alike.length }))}</button><button class="${alone ? 'on' : ''}" data-alone="1">${escape(t('rack.alone'))}</button></div>` : '';
+  return `${meter(t('rack.used'), volumeOf(cfg, goods), holds, '#c9a066')}<div class="state"><span class="label">${escape(t('rack.accepts'))}</span><span class="every">${every}</span></div>${which}<div class="accepts">${ticks.join('')}</div>`;
 }
 
 /** The panel behind a number at the top of the screen, or the sign of a material in a price. `about` = its short description. */

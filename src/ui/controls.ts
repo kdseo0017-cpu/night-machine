@@ -681,6 +681,13 @@ function clearable(plan: Job, target: ReturnType<typeof demolishTarget>): boolea
   return yields(plan) && typeof target !== 'string';
 }
 
+/** The tool that builds a thing, or null when the player cannot build it. */
+export function toolFor({ cfg }: Board, def: string): Tool | null {
+  if (def === 'module') return { kind: 'module' };
+  if (cfg.day.crops[def]) return { kind: 'crop', def };
+  return cfg.structures[def] || cfg.objects[def]?.buildable ? { kind: 'build', def, turned: false } : null;
+}
+
 /** Every tile a straight line runs through after the one it starts on. Each touches the one before with a whole side. */
 export function crossed(x0: number, y0: number, x1: number, y1: number): [number, number][] {
   let [tx, ty] = [Math.floor(x0), Math.floor(y0)];

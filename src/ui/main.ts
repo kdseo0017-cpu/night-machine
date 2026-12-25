@@ -466,8 +466,12 @@ on('loadsBack', () => {
   letGo();
   if (!started) showTitle();
 });
-on('openTable', () => switchWindow('table'));
-on('openLog', () => switchWindow('log'));
+for (const [id, name] of [['openTable', 'table'], ['openResearch', 'research'], ['openLog', 'log']] as const) {
+  on(id, () => {
+    closeMenu();
+    switchWindow(name);
+  });
+}
 on('toTitle', () => {
   // Nothing is lost on the way to the title without a word. A run that is over is not saved, so its last save stays.
   const keeps = !session.playback && !session.ended && !sinking();
@@ -496,7 +500,6 @@ for (const e of document.querySelectorAll<HTMLElement>('[data-course]')) {
     sound.play('click');
   });
 }
-on('fillUp', () => session.send({ type: 'fuel.fill', on: !session.board().b.fuel.ordered }));
 on('introLanguage', switchLanguage);
 on('language', switchLanguage);
 on('pause', togglePause);
@@ -596,6 +599,12 @@ addEventListener('keydown', (e) => {
     case 'KeyT':
       if (!session.playback) switchWindow('table');
       break;
+    case 'KeyN':
+      if (!session.playback) switchWindow('research');
+      break;
+    case 'KeyB':
+      if (!session.playback && !held) hud.toggleBuild();
+      break;
     case 'KeyJ':
       if (!session.playback) switchWindow('log');
       break;
@@ -612,7 +621,8 @@ addEventListener('keydown', (e) => {
       controls.turnCarried();
       break;
     case 'Escape':
-      hud.stepBack();
+      // With nothing left to step back from, the menu opens.
+      if (!hud.stepBack()) openMenu();
       break;
     default:
       return;
@@ -700,7 +710,10 @@ view.addEventListener('pointerup', (e) => {
     if (press.dragging) controls.reset();
     return;
   }
-  if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
+  if (e.button === 2 && !press.moved) {
+    hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
+    return;
+  }
   if (session.playback || press.pan || press.painting) return;
   if (press.marking) controls.endMarking(session);
   else if (press.dragging) {

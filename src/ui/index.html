@@ -9,31 +9,44 @@
 <body>
 <div id="view"></div>
 <div id="hud" inert>
-  <header id="bar">
-    <div class="read"><b id="day"></b><b id="clock"></b><span class="label" id="skyName"></span></div>
-    <div class="read" id="goods"></div>
-    <div class="read" id="foods"></div>
-    <div class="read" data-ask="signal"><span class="label" data-t="bar.signal"></span><b id="signal"></b></div>
-    <div class="read" id="powerBox" data-ask="power"><span class="label" data-t="bar.power"></span><b id="power"></b></div>
-    <div class="gap"></div>
-    <div class="keys" id="speeds">
-      <button id="pause"></button>
-      <button data-speed="1">1×</button>
-      <button data-speed="3">3×</button>
-      <button data-speed="6">6×</button>
-      <button data-speed="12">12×</button>
+  <div id="left">
+    <div id="stock" class="panel">
+      <div id="stockHead"><span id="foodHead" class="opens" data-ask="food"></span><button id="stockFold"></button></div>
+      <div id="goods"></div>
+      <div id="foods"></div>
     </div>
-    <button id="options" data-t="bar.menu"></button>
-  </header>
+    <div id="guide" class="panel" hidden></div>
+  </div>
   <div id="top">
-    <button id="era" data-ask="era"><b id="eraWhen"></b><span id="eraFuel"></span><small id="eraParts"></small><small id="eraCredit" hidden></small></button>
+    <div id="crew"></div>
     <div id="banner" hidden></div>
     <div id="say" aria-live="polite"></div>
   </div>
-  <div id="eraBox" class="panel" hidden></div>
-  <aside id="left"><div id="crew"></div><div id="windows"><button id="openTable" data-t="table.open"></button><button id="openLog" data-t="log.open"></button></div><div id="chips"></div><div id="guide" class="panel" hidden></div></aside>
+  <div id="news"><div id="raidResult" class="panel" hidden></div><div id="letters"></div><div id="chips"></div></div>
   <div id="info" class="panel" hidden></div>
-  <div id="raidResult" class="panel" hidden></div>
+  <div id="gizmos" hidden></div>
+  <div id="work" class="panel" hidden></div>
+  <nav id="tabs"><button id="openBuild" data-t="nav.build"></button><button id="openTable" data-t="nav.table"></button><button id="openResearch" data-t="nav.research"></button><button id="options" data-t="nav.menu"></button></nav>
+  <div id="replay"><span id="replayText"></span><button id="nextRaid" class="big" data-t="replay.next"></button><button id="leaveReplay" class="big" data-t="replay.leave"></button></div>
+  <div id="eraBox" class="panel" hidden></div>
+  <div id="corner">
+    <div id="course" hidden><button data-course="-1,-1">↖</button><button data-course="0,-1">↑</button><button data-course="1,-1">↗</button><button data-course="-1,0">←</button><i></i><button data-course="1,0">→</button><button data-course="-1,1">↙</button><button data-course="0,1">↓</button><button data-course="1,1">↘</button></div>
+    <div id="orders"><button id="post" data-t="crew.post"></button><button id="inside" data-t="crew.inside"></button></div>
+    <div id="pulls">
+      <button id="drive"><b id="driveName"></b><span id="driveHint"></span></button>
+      <button id="lever" data-ask="lever">
+        <span class="slot"><span class="handle"><i></i></span></span>
+        <span class="lamp"></span>
+        <span class="name" data-t="lever.name"></span>
+        <span class="hint" id="leverHint"></span>
+      </button>
+    </div>
+    <div id="time" class="panel">
+      <div id="when"><b id="day"></b><b id="clock"></b><span id="skyName"></span></div>
+      <div id="speeds"><button id="pause"></button><button data-speed="1">1×</button><button data-speed="3">3×</button><button data-speed="6">6×</button><button data-speed="12">12×</button></div>
+      <button id="era" data-ask="era"><b id="eraWhen"></b><span id="eraFuel"></span><small id="eraParts" hidden></small><small id="eraCredit" hidden></small></button>
+    </div>
+  </div>
   <div id="table" class="panel" hidden></div>
   <div id="menu" class="panel" hidden>
     <div class="row"><button id="saveNow" data-t="menu.saveNow"></button><button id="openLoads" data-t="menu.load"></button><button id="toTitle" data-t="menu.title"></button></div>
@@ -48,31 +61,12 @@
     <p id="lookLost" data-t="menu.lookLost" hidden></p>
     <button class="check" id="calmFlash"><i></i><span data-t="menu.calmFlash"></span></button>
     <button class="check" id="noShake"><i></i><span data-t="menu.noShake"></span></button>
-    <div class="row"><button id="showGuide" data-t="menu.guide"></button><button id="language" data-t="bar.language"></button></div>
+    <div class="row"><button id="openLog" data-t="log.open"></button><button id="showGuide" data-t="menu.guide"></button><button id="language" data-t="bar.language"></button></div>
     <button id="measureSpeed" data-t="menu.measure"></button>
     <hr>
     <div class="row"><button id="save" data-t="menu.saveRecord"></button><button id="open" data-t="menu.open"></button></div>
     <p data-t="menu.recordAbout"></p>
     <input id="file" type="file" accept=".json,application/json" hidden>
-  </div>
-  <footer>
-    <div id="work"></div>
-    <div id="orders">
-      <button id="inside" class="big" data-t="crew.inside"></button>
-      <button id="post" class="big" data-t="crew.post"></button>
-    </div>
-    <div id="replay"><span id="replayText"></span><button id="nextRaid" class="big" data-t="replay.next"></button><button id="leaveReplay" class="big" data-t="replay.leave"></button></div>
-  </footer>
-  <div id="right">
-    <button id="drive"><b id="driveName"></b><span id="driveHint"></span></button>
-    <div id="course" hidden><button data-course="-1,-1">↖</button><button data-course="0,-1">↑</button><button data-course="1,-1">↗</button><button data-course="-1,0">←</button><i></i><button data-course="1,0">→</button><button data-course="-1,1">↙</button><button data-course="0,1">↓</button><button data-course="1,1">↘</button></div>
-    <div id="fuel" class="panel" data-ask="fuel"><span class="label" data-t="fuel.store"></span><b id="storeText"></b><div class="track"><u id="storeBar"></u></div><button id="fillUp"></button></div>
-    <button id="lever" data-ask="lever">
-      <span class="slot"><span class="handle"><i></i></span></span>
-      <span class="lamp"></span>
-      <span class="name" data-t="lever.name"></span>
-      <span class="hint" id="leverHint"></span>
-    </button>
   </div>
   <div id="tip" hidden></div>
   <button id="showResult" class="big" data-t="result.show" hidden></button>
