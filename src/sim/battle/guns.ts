@@ -9,7 +9,7 @@
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
-import { at, record, standingOtters, ticks, type Battle, type Board } from './battle';
+import { at, monsterDef, record, standingOtters, ticks, type Battle, type Board } from './battle';
 import { eyes, modulesOf, seen } from './derive';
 import { getsThrough, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
@@ -60,9 +60,14 @@ function nearestTarget(g: Battle, x: number, y: number, weapon: WeaponDef, from:
   return best;
 }
 
-/** A shot or a shell hits: its shell takes what does not get through. */
-function strike(g: Battle, m: Monster, id: string, weapon: WeaponDef): void {
-  hurtMonster(g, m, weapon.damage * getsThrough(g.cfg, shellNow(g.cfg, m), weapon.penetration), id);
+/** A shot or a shell hits: the monster's shell takes what does not get through. */
+function strike(g: Battle, m: Monster, id: string, weapon: WeaponDef, penetration: number): void {
+  hurtMonster(g, m, weapon.damage * getsThrough(g.cfg, shellNow(g.cfg, m), penetration), id);
+}
+
+/** What a shell that lands on `spot` is worth against this shell: only whoever stands right there is hit by more than splinters. */
+export function shellForce(weapon: WeaponDef, spot: { x: number; y: number }, m: { x: number; y: number }): number {
+  return m.x === spot.x && m.y === spot.y ? weapon.penetration : weapon.splinters;
 }
 
 /** Every monster that a flame turret on `tile` sees in the cone around its target, within its range. */
@@ -118,7 +123,7 @@ function hitChance(g: Battle, weapon: WeaponDef, target: Monster, better: number
 function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster, chance: number): boolean {
   const hit = g.ctx.rng('combat').chance(chance);
   g.ctx.emit({ type: 'shot', weapon: id, shooter, fromX: x, fromY: y, target: target.id, x: target.x, y: target.y, hit });
-  if (hit) strike(g, target, id, weapon);
+  if (hit) strike(g, target, id, weapon, weapon.penetration);
   return hit;
 }
 
@@ -141,7 +146,10 @@ function spotted(g: Battle): Monster[] {
   return g.b.monsters.filter((m) => from.some((t) => seen(g.d, t, at(g, m))));
 }
 
-/** Where a shell hits the most of `targets`; ties go to the tile nearest the middle of the machine. */
+/**
+ * Where a shell hits the most of `targets`. Among such tiles the one with a shelled monster on it goes first, since only a
+ * direct hit breaks shells [director 2026-12-25], then the one nearest the middle of the machine.
+ */
 function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, targets: readonly Monster[]): { x: number; y: number } | null {
   const inRange = (d2: number): boolean => d2 >= weapon.minRange * weapon.minRange && d2 <= weapon.range * weapon.range;
   const around = (m: Monster, visit: (cx: number, cy: number, tile: TileIndex) => void): void => {
@@ -153,17 +161,25 @@ function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, targets: r
   if (near.length === 0) return null;
   /** Monsters a shell on a tile would hit. */
   const hits = new Map<TileIndex, number>();
-  for (const m of targets) around(m, (_x, _y, tile) => hits.set(tile, (hits.get(tile) ?? 0) + 1));
+  /** Those of them with a shell that stand on it. */
+  const shelled = new Map<TileIndex, number>();
+  for (const m of targets) {
+    around(m, (_x, _y, tile) => hits.set(tile, (hits.get(tile) ?? 0) + 1));
+    if (monsterDef(g.cfg, m).shell > 0) shelled.set(at(g, m), (shelled.get(at(g, m)) ?? 0) + 1);
+  }
   // Doubled coordinates of the middle, so that it stays a whole number for any deck size.
   const midX = 2 * g.d.box.x + g.d.box.w - 1;
   const midY = 2 * g.d.box.y + g.d.box.h - 1;
-  let best: { x: number; y: number; hits: number; middle: number; tile: TileIndex } | null = null;
+  let best: { x: number; y: number; hits: number; shelled: number; middle: number; tile: TileIndex } | null = null;
   for (const m of near) {
     around(m, (cx, cy, tile) => {
       const n = hits.get(tile) ?? 0;
       if ((best && n < best.hits) || !inRange(squared(cx, cy, x, y))) return;
+      const hard = shelled.get(tile) ?? 0;
       const middle = squared(2 * cx, 2 * cy, midX, midY);
-      if (!best || n > best.hits || middle < best.middle || (middle === best.middle && tile < best.tile)) best = { x: cx, y: cy, hits: n, middle, tile };
+      // The first in which the two differ decides.
+      const better = !best ? 1 : n - best.hits || hard - best.shelled || best.middle - middle || best.tile - tile;
+      if (better > 0) best = { x: cx, y: cy, hits: n, shelled: hard, middle, tile };
     });
   }
   return best;
@@ -183,7 +199,7 @@ export function landShells(g: Battle): void {
     if (!weapon) continue;
     const hit = b.monsters.filter((m) => inBlast(weapon, s, m));
     g.ctx.emit({ type: 'shell.landed', x: s.x, y: s.y, hits: hit.length });
-    for (const m of hit) strike(g, m, s.weapon, weapon);
+    for (const m of hit) strike(g, m, s.weapon, weapon, shellForce(weapon, s, m));
   }
 }
 
@@ -223,7 +239,7 @@ export function runTurrets(g: Battle): void {
     const hits = 'id' in target ? (weapon.fire === 'flame' ? inCone(g, weapon, tile, target) : [target]) : (common ??= spotted(g)).filter((m) => inBlast(weapon, target, m));
     // A flame does its damage by the burning that it starts, whatever the shell; of the others' only what gets through counts.
     const shot = (weapon.damage * weapon.hitChance) / weapon.shotSeconds;
-    const each = (m: Monster): number => (weapon.fire === 'flame' ? cfg.heat.burns.damage : shot * getsThrough(cfg, shellNow(cfg, m), weapon.penetration));
+    const each = (m: Monster): number => (weapon.fire === 'flame' ? cfg.heat.burns.damage : shot * getsThrough(cfg, shellNow(cfg, m), weapon.fire === 'arc' ? shellForce(weapon, target, m) : weapon.penetration));
     // A mortar aims at a tile, which may be the wall itself: what counts are those its shell would hit.
     const away = 'id' in target ? toWalls(g, target.x, target.y) : Math.min(...hits.map((m) => toWalls(g, m.x, m.y)));
     return { away, worth: worthOf(hits.reduce((sum, m) => sum + each(m), 0), firing) };

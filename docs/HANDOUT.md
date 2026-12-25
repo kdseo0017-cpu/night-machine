@@ -23,10 +23,13 @@ Compared with the last one, `e66e47e`. Its saves do not open (save version 24 in
 | Flame turret | before | now |
 |---|---|---|
 | Health that burning takes in a second | 3 | 1 |
-| Heat it gives a second | 900 | 1,500 |
+| Heat it gives a second | 900 | 1,800 |
+| Its cone, to each side | 30 degrees | 35 degrees |
 | Share of its heat that a monster of size 1 loses in a second | 0.9 | 0.45 |
 | What a shelled monster counts for in heat | 4 | 2 |
 
+- A mortar shell breaks a hard shell only where it lands: whoever stands on that tile is hit with a penetration of 40 as before, the eight tiles around get splinters with 20. Among tiles where it hits equally many it aims at a shelled monster.
+- A monster that has just stepped up to a wall in a corner counts as standing there at once, so others no longer walk into it, and a saved raid goes on exactly as it would have.
 - The game takes less time per tick: driving in the dark, and a base with much work and many plans.
 - A mortar ordered for stock gets made when the same workbench makes its components. Before, otters carried them in and out for ever.
 - A module or a rig that nobody can work on while the machine drives lends its goods to the plans behind it, and has its old place in the line again at anchor. The same for a module that waits for a rock to be cleared.
