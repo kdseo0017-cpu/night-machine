@@ -4,6 +4,7 @@ import { footprint, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import { patchOf } from '../sim/battle/outside';
+import { jobTiles } from '../sim/battle/placement';
 import type { Job } from '../sim/battle/types';
 import type { Controls, Preview } from './controls';
 
@@ -25,7 +26,7 @@ export interface Signs {
   /** The field of fire of this weapon or step, as if it stood on `tile`. */
   fire: { def: string; tile: number } | null;
   hover: { tile: number; refused: boolean } | null;
-  /** The tiles of the thing whose panel is open; racks that touch are open as one. */
+  /** The tiles of the thing or of the plan whose panel is open; racks that touch are open as one. */
   frame: readonly number[];
   /** The tiles of the room whose panel is open, or of the rocks or the vein. */
   room: readonly number[];
@@ -62,8 +63,11 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
 
   let frame: readonly number[] = [];
   let room: readonly number[] = [];
-  const patch = inspected >= 0 && d.land[inspected] ? patchOf(board, inspected) : [];
-  if (inspected >= 0 && patch.length === 0) {
+  // A plan comes before what stands or lies there now, as in its panel.
+  const plan = controls.floor ? undefined : controls.planAt(board, inspected);
+  const patch = !plan && inspected >= 0 && d.land[inspected] ? patchOf(board, inspected) : [];
+  if (plan) frame = planTiles(board, plan);
+  else if (inspected >= 0 && patch.length === 0) {
     const o = objectOn(inspected);
     const key = String(inspected);
     const around = !controls.floor && (o || map.base[key] || b.crops[key]) ? undefined : roomAt(d, inspected);
@@ -72,6 +76,13 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [inspected];
   }
   return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), plans: b.jobs };
+}
+
+/** Where a plan puts its thing, or where the thing stands that is taken down or repaired: such a plan does not know how that is turned. */
+function planTiles(board: Board, j: Job): readonly number[] {
+  const { b, d, cfg } = board;
+  const o = j.layer === 'object' && (j.kind === 'demolish' || j.kind === 'repair') ? b.objects.find((x) => x.tile === j.tile) : undefined;
+  return o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : jobTiles(board, j);
 }
 
 function markingOf(board: Board, controls: Controls): Marking | null {

@@ -342,7 +342,8 @@ export class GroundSigns {
     if (lies !== undefined) this.area(K.group, new Set(signs.patch), width, GROUND_Y + this.standing(board, lies));
     const [framed] = signs.frame;
     if (framed !== undefined) {
-      const rig = hungBefore(board, framed);
+      // Not when a whole module is planned there.
+      const rig = signs.frame.length === 1 ? hungBefore(board, framed) : undefined;
       const side = rig && outward(board, rig.tile);
       // What hangs on the hull is as wide as it is deep, and stands before its tile.
       if (side) this.cell(K.hover, (framed % width) + 0.5 + side[0] * 0.5, GROUND_Y, Math.floor(framed / width) + 0.5 + side[1] * 0.5, 1, 1);

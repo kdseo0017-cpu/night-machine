@@ -182,7 +182,7 @@ describe('a plan on rubble [8.7]', () => {
     if (def === 'door') expect(t.world.state.map.base[key]).toMatchObject({ def: 'door', wrecked: false });
     else expect([t.world.state.map.base[key], t.b.objects.some((o) => o.tile === t.at(5, 6))]).toEqual([undefined, true]);
     const back = Math.floor((B.structures.wall!.cost.stone ?? 0) * B.work.rubbleRefund + 1e-9);
-    expect(have(t, 'stone')).toBe(stone + back - (job!.cost.stone ?? B.structures[def]?.cost.stone ?? 0));
+    expect(have(t, 'stone')).toBe(stone + back - ((B.structures[def] ?? B.objects[def]!).cost.stone ?? 0));
   });
 
   it('taking the rubble away comes before raising it again', () => {

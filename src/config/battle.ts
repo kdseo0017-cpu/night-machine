@@ -682,11 +682,12 @@ export const battleNumbers: BattleConfig = {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
     firingStep: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 2, firingStep: true }, // price [Claude, for testing]
     // Beds, racks and steps are walked over; machines are in the way [Claude, for testing].
-    // The gear for its places comes with it. Its price, and that of the bed [ops, for testing].
+    // The gear for its places comes with it. Its price [ops, for testing].
     gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
-    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 10 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
+    // Price [director 2026-12-25; amount for testing].
+    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
     // Anyone walks over it. Price and volume [approved, for testing].
-    materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 5 }, buildSeconds: 6, rackVolume: 100 },
+    materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 6, rackVolume: 100 }, // price [director 2026-12-25; amount for testing]
     // Price [director]; draw [director, for testing].
     freezerRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 10, component: 1 }, buildSeconds: 12, rackVolume: 100, coolDraw: 10 },
     stove: {
@@ -737,7 +738,7 @@ export const battleNumbers: BattleConfig = {
       w: 1, // size and trays [Claude, for testing]
       h: 2,
       buildable: true,
-      cost: { steel: 30 }, // [approved, for testing]
+      cost: { stone: 30, ore: 20 }, // [director 2026-12-25: stone and ore, never steel; amounts for testing]
       buildSeconds: 6,
       needed: true,
       roomTag: 'smelter',
