@@ -9,7 +9,7 @@ import { makeObject } from './jobs';
 import { checkHome } from './invariants.skills';
 import { readBattle, type Board } from './battle';
 import { newCrop } from './crops';
-import { footprint, objectDef } from './derive';
+import { footprint, frontOf, objectDef } from './derive';
 import { amountOf, change, lay, total } from './goods';
 import { placeBuilding } from '../map/edit';
 import type { TileIndex } from '../map/types';
@@ -129,6 +129,7 @@ const B = battleConfig.battle;
 export const MILL: DeckObjectDef = {
   ...B.objects.smelter!,
   h: 1,
+  front: null, // what all machines share is looked at from any side
   cost: { steel: 40 },
   roomTag: 'mill',
   device: { ...B.objects.smelter!.device!, runs: 'anchored', heavy: true, column: 'research', draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 15, pace: { stone: 2 }, picks: false, takes: null, parts: {}, outVolume: 75 },
@@ -152,6 +153,22 @@ export function giving(output: number): GrowthConfig {
   return { ...B.growth, tiers: B.growth.tiers.map((x) => ({ ...x, output })) };
 }
 
+/** Turns every machine of a start round whose front would not be free, unless the start says how it stands. */
+function faced(start: StartDef, objects: Record<string, DeckObjectDef>, size: number): StartDef {
+  const wide = 1000; // tiles of a row in these sums: more than any deck has
+  const at = (x: number, y: number): number => (y + 100) * wide + x + 100;
+  const onDeck = [{ x: 0, y: 0 }, ...start.modules];
+  const taken = new Set([...start.crops.map((c) => at(c.x, c.y)), ...start.objects.flatMap((o) => footprint(objects[o.def]!, at(o.x, o.y), o.turned, wide))]);
+  const free = (t: number): boolean => !taken.has(t) && onDeck.some((m) => t % wide > m.x + 100 && t % wide < m.x + 99 + size && Math.floor(t / wide) > m.y + 100 && Math.floor(t / wide) < m.y + 99 + size);
+  return {
+    ...start,
+    objects: start.objects.map((o) => {
+      const front = o.flipped === undefined ? frontOf(objects[o.def]!, { tile: at(o.x, o.y), turned: o.turned, flipped: false }, wide) : null;
+      return front && !free(front.tile) ? { ...o, flipped: true } : o;
+    }),
+  };
+}
+
 /** The game with another start. */
 export function configWith(start: StartDef): GameConfig {
   return { ...battleConfig, battle: { ...B, start } };
@@ -162,7 +179,8 @@ export const EVEN: Pick<BattleConfig, 'skills'> = { skills: { ...B.skills, speed
 
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   // Raids come only when a test calls them.
-  const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...EVEN, ...over };
+  const plain: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...EVEN, ...over };
+  const all: BattleConfig = { ...plain, start: faced(plain.start, { mill: MILL, ...plain.objects }, plain.deck.size) };
   const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects } } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
@@ -280,13 +298,16 @@ export function putBuilding(t: Bench, def: string, x: number, y: number): void {
   t.sim.dropDerived(t.world);
 }
 
-/** Puts a finished object on the deck. */
-export function putObject(t: Bench, def: string, x: number, y: number, turned = false): number {
+/** Puts a finished object on the deck, turned round when its front would not be free. */
+export function putObject(t: Bench, def: string, x: number, y: number, turned = false, round?: boolean): number {
   const id = t.b.nextId++;
   const { width } = t.world.state.map;
   const taken = new Set(t.b.objects.flatMap((o) => footprint(objectDef(t.config.battle, o), o.tile, o.turned, width)));
   const own = footprint(t.config.battle.objects[def]!, t.at(x, y), turned, width);
-  t.b.objects.push(makeObject(t.config.battle, id, def, t.at(x, y), turned));
+  const { d, map } = readBattle(t.sim, t.world)!;
+  const before = frontOf(t.config.battle.objects[def]!, { tile: t.at(x, y), turned, flipped: false }, width);
+  const flipped = round ?? (before !== null && (taken.has(before.tile) || own.includes(before.tile) || map.base[String(before.tile)] !== undefined || t.b.crops[String(before.tile)] !== undefined || d.deck[before.tile] !== 1));
+  t.b.objects.push(makeObject(t.config.battle, id, def, t.at(x, y), turned, flipped));
   t.b.objectsRev++;
   // Whoever passes its time just there makes room.
   for (const o of t.b.otters) {

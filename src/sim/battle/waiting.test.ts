@@ -491,7 +491,7 @@ describe('waiting plans at the edges', () => {
     const [o] = t.b.otters;
     const reason = (): string | null => errandProblem(board(t), o!.id, tile);
     const before = reason();
-    t.step(move(id, t.at(5, 6)), place('materialRack', tile));
+    t.step(move(id, t.at(6, 5)), place('materialRack', tile));
     expect(before).not.toBe('place');
     expect(reason()).toBe(before);
   });

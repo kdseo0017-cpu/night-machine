@@ -7,7 +7,7 @@ import type { BattleConfig, DeviceDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import { at, changed, counted, counting, nobodyMay, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, hourTicks, skyAt, takesWork } from './calendar';
-import { addedModules, footprint, objectDef, roomAt } from './derive';
+import { addedModules, footprint, frontOf, objectDef, roomAt } from './derive';
 import { cropDraw, cropPower } from './crops';
 import { owed, wanted } from './food';
 import { amountOf, atHand, available, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, objectAt, objectBusy, promised, putDown, room, rooted, total, trayRoom, volumeOf } from './goods';
@@ -21,10 +21,10 @@ import { practise } from './skills';
 import { fieldKey } from './terrain';
 import { outputOf } from './tier';
 import type { DeckObject, Otter } from './types';
-import { canGoOut, onTheRoad, placeTiles, sidesOf } from './ways';
+import { FAR, canGoOut, onTheRoad, placeTiles, reachOf, seatsOf, sidesOf } from './ways';
 
 /** Why a device works or stands still. */
-export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'beingMoved' | 'noInput' | 'plansFirst' | 'noProject' | 'noKitchen' | 'noRoom' | 'enough' | 'noOtter' | 'busy' | 'nobody' | 'noPower';
+export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'beingMoved' | 'noInput' | 'plansFirst' | 'noProject' | 'noKitchen' | 'noRoom' | 'enough' | 'noOtter' | 'busy' | 'nobody' | 'noWay' | 'noPower';
 
 /**
  * Volume of a kind that a device has made and nobody has fetched. Each kind has the tray to itself.
@@ -198,6 +198,13 @@ function allBusy(g: Board, column: DeviceDef['column']): boolean {
   return may.length > 0 && may.every((x) => x.job >= 0 || x.device >= 0 || x.plot >= 0 || x.dig !== null || x.haul !== null || x.care !== null);
 }
 
+/** Does somebody get to the place before it, and does nobody lie there? */
+function frontFree(g: Board, o: DeckObject): boolean {
+  const front = frontOf(objectDef(g.cfg, o), o, g.d.width);
+  if (!front) return true;
+  return !g.b.otters.some((x) => x.down && at(g, x) === front.tile) && g.b.otters.some((x) => !x.down && reachOf(g, x).of(front.tile) < FAR);
+}
+
 /** What stands before everything else that could be said of a device. */
 const FIRST: ReadonlySet<DeviceStatus> = new Set(['leverDown', 'off', 'notAnchored', 'beingMoved']);
 
@@ -219,6 +226,7 @@ export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   if (nextPiece(g, o).why === 'noInput') return 'noInput';
   const there = !device.crewed || g.b.otters.some((x) => x.device === o.id && atWork(g, x));
   if (!there && device.column !== '' && nobodyMay(g, device.column)) return 'nobody';
+  if (!there && !frontFree(g, o)) return 'noWay';
   if (!there) return device.researches && allBusy(g, device.column) ? 'busy' : 'noOtter';
   if (device.draw > 0 && !homePower(g, o).powered.has(o.id)) return 'noPower';
   return status === 'working' ? 'working' : 'noOtter';
@@ -326,7 +334,7 @@ function putOut(g: Battle, o: DeckObject, device: DeviceDef): void {
   if (device.outVolume === 0 || holds.length === 0) return;
   const sides = besideOf(g, o);
   // One that has let go in the last tick may take the same place again without leaving it (docs/design/work-goods-building.md, 2.8).
-  if (device.crewed && !crewOf(g, o) && g.b.otters.some((x) => x.lookAt === g.tick - 1 && x.device < 0 && !x.down && x.cost === 0 && sides.includes(at(g, x)))) return;
+  if (device.crewed && !crewOf(g, o) && g.b.otters.some((x) => x.lookAt === g.tick - 1 && x.device < 0 && !x.down && x.cost === 0 && seatsOf(g, o.id).includes(at(g, x)))) return;
   let floor: TileIndex[] | null = null;
   for (const item of holds) {
     // What somebody is on the way to fetch out of the tray stays there.

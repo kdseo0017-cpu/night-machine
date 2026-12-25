@@ -697,7 +697,7 @@ describe('work between raids', () => {
     it('brings back every kind of plan, turned as it was, and leaves out what has no room any more', () => {
       const t = bench();
       supplies(t);
-      const [stove, freezer] = [putObject(t, 'stove', 1, 1, true), putObject(t, 'freezerRack', 1, 6)];
+      const [stove, freezer] = [putObject(t, 'stove', 1, 1), putObject(t, 'freezerRack', 1, 6)];
       const [wall, bed] = [t.at(2, 6), t.at(5, 6)];
       t.step(
         { type: 'demolish.order', tile: t.b.objects.find((o) => o.id === stove)!.tile },
@@ -829,7 +829,7 @@ describe('work between raids', () => {
 
   it('a turned thing is taken down on the tiles it stands on, and called off from each of them', () => {
     const t = bench();
-    const id = putObject(t, 'stove', 1, 1, true);
+    const id = putObject(t, 'stove', 1, 5, true);
     const stove = t.b.objects.find((o) => o.id === id)!;
     const g = readBattle(t.sim, t.world)!;
     const tiles = footprint(objectDef(g.cfg, stove), stove.tile, stove.turned, t.world.state.map.width);

@@ -26,7 +26,7 @@ const withStart = (over: Partial<StartDef>, more: Partial<BattleConfig> = {}): P
 describe('the work table', () => {
   it('the best mark goes first; equal marks go by the order of the columns', () => {
     const t = bench(1, withStart({ goods: { ore: 40 } }));
-    const smelter = putObject(t, 'smelter', 6, 2);
+    const smelter = putObject(t, 'smelter', 5, 6, true);
     const [a, b, c] = t.b.otters as [Otter, Otter, Otter];
     only(t, {});
     only(t, { research: 'normal', crafting: 'first' }, [a]);
@@ -100,9 +100,11 @@ describe('the work table', () => {
 });
 
 describe('stock targets', () => {
-  const smelting = (): { t: Bench; smelter: number } => {
-    const t = bench(1, withStart({ hour: 7, goods: {} }));
-    const smelter = putObject(t, 'smelter', 6, 2);
+  const smelting = (two = false): { t: Bench; smelter: number } => {
+    // The second one takes the place of the mill.
+    const t = bench(1, withStart({ hour: 7, goods: {}, ...(two ? { objects: CORNERS.objects.filter((o) => o.def !== 'mill') } : {}) }));
+    const smelter = putObject(t, 'smelter', 5, 6, true);
+    if (two) putObject(t, 'smelter', 6, 3);
     only(t, { crafting: 'first', hauling: 'normal' });
     t.step({ type: 'debug.goods', item: 'ore', amount: 100 });
     return { t, smelter };
@@ -143,8 +145,7 @@ describe('stock targets', () => {
   });
 
   it('two machines and two otters never make more than the target', () => {
-    const { t } = smelting();
-    putObject(t, 'smelter', 1, 5);
+    const { t } = smelting(true);
     t.step({ type: 'debug.goods', item: 'ore', amount: 60 }, { type: 'target.set', item: 'steel', amount: 7, noLimit: false });
     t.until(() => t.b.targets.steel!.resting, 3 * HOUR);
     t.run(HOUR);

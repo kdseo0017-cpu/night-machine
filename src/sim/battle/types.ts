@@ -118,8 +118,10 @@ export interface DeckObject {
   def: string;
   /** Top-left tile of its footprint. */
   tile: TileIndex;
-  /** Turned by 90 degrees (width and height swapped). */
+  /** Turned clockwise by 90 degrees (width and height swapped). */
   turned: boolean;
+  /** And by another 180: a machine with a front has four directions (`frontOf`). Always false for everything else. */
+  flipped: boolean;
   /** Racks: the items it takes. */
   accepts: string[];
   /** Devices: what it makes now ('' for everything else). */
@@ -315,6 +317,7 @@ export interface Job {
   /** build: the record to build. */
   def: string;
   turned: boolean;
+  flipped: boolean;
   /** move: the tile of the mount to bring here, or the id of the object; -1 otherwise. */
   from: number;
   /** Goods it needs, and those already brought. The work starts when all are there. */

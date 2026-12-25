@@ -138,6 +138,11 @@ export interface DeckObjectDef {
   /** Footprint in tiles before turning. */
   w: number;
   h: number;
+  /**
+   * The one tile before it on which an otter stands to work [director 2026-12-25], counted from its top left tile before
+   * turning and just outside its footprint. It turns with the machine and stays free. null = it has no front, any side serves.
+   */
+  front: { x: number; y: number } | null;
   blocksMove: boolean;
   blocksSight: boolean;
   /** The player may move it between raids. */
@@ -270,7 +275,8 @@ export interface StartDef {
   /** Outer wall tiles that hold a door instead. */
   doors: { def: string; x: number; y: number }[];
   turrets: { def: string; x: number; y: number }[];
-  objects: { def: string; x: number; y: number; turned: boolean }[];
+  /** `turned` and `flipped` as in `DeckObject`. */
+  objects: { def: string; x: number; y: number; turned: boolean; flipped?: boolean }[];
   otters: { name: string; x: number; y: number }[];
   /** Racks for a crop, still empty. */
   crops: { def: string; x: number; y: number }[];
@@ -496,6 +502,7 @@ export interface BattleConfig {
 }
 
 const FURNITURE = {
+  front: null,
   blocksMove: true,
   blocksSight: false,
   movable: true,
@@ -613,7 +620,7 @@ export const lastDay: StartDef = {
     { def: 'materialRack', x: 6, y: 7, turned: false },
     { def: 'stove', x: -4, y: 1, turned: true },
     { def: 'freezerRack', x: -2, y: 1, turned: false },
-    { def: 'smelter', x: 1, y: 6, turned: true },
+    { def: 'smelter', x: 1, y: 6, turned: true, flipped: true }, // its front away from the wall
   ],
   otters: [
     { name: 'otter.name.0', x: 2, y: 2 },
@@ -763,6 +770,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1,
       h: 2,
+      front: { x: 1, y: 0 },
       buildable: true,
       cost: { stone: 20, steel: 10 }, // [director 2026-12-25: far less steel; amounts for testing] and no component: it has to stand on the first day
       buildSeconds: 30,
@@ -810,6 +818,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1, // size and trays [Claude, for testing]
       h: 2,
+      front: { x: 0, y: 2 }, // at its narrow end, where the tray is [Claude, for testing]
       buildable: true,
       cost: { stone: 30, ore: 20 }, // [director 2026-12-25: stone and ore, never steel; amounts for testing]
       buildSeconds: 6,
@@ -822,6 +831,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 2,
       h: 1,
+      front: { x: 1, y: 1 },
       buildable: true,
       cost: { stone: 20, steel: 10 }, // never a component, since it is what makes them
       buildSeconds: 30,
@@ -858,6 +868,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1,
       h: 2,
+      front: { x: 0, y: 2 }, // at its narrow end, where the tray is [Claude, for testing]
       buildable: true,
       cost: { steel: 40, component: 2 },
       buildSeconds: 30,
@@ -887,6 +898,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 2,
       h: 1,
+      front: { x: 1, y: 1 },
       buildable: true,
       cost: { stone: 20, steel: 10 },
       buildSeconds: 30,

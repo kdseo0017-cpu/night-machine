@@ -34,7 +34,7 @@ type NewJob = Pick<Job, 'kind' | 'layer' | 'tile' | 'def'> & Partial<Job>;
 /** `first` = the plan it makes room for is added next: until then it looks as if nobody needs it. */
 export function addJob(g: Battle, j: NewJob, first = false): void {
   const { b } = g;
-  const job: Job = { turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
+  const job: Job = { turned: false, flipped: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
   const placed = job.kind === 'build' || job.kind === 'move';
   const replaced = placed ? makeRoom(g, job.layer, jobTiles(g, job), isHung(g, job)) : false;
   // A turret needs the wall under it raised, and one that is to stand again on a wall does so on a better one as well.
@@ -146,12 +146,12 @@ export function orderModule(g: Battle, tile: TileIndex): void {
   addJob(g, { kind: 'build', layer: 'deck', tile, def: '', cost: modulePrice(g, tile), needed: ticks(g.config, work) });
 }
 
-export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: boolean): CommandResult {
-  const problem = buildProblem(g, def, tile, turned);
+export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: boolean, flipped = false): CommandResult {
+  const problem = buildProblem(g, def, tile, turned, flipped);
   if (problem) return no(problem);
   const layer = g.config.buildings[def]?.layer ?? 'object';
   // What is raised again is no new plan, but takes the place of one all the same.
-  if (layer !== 'object' && raisesWreck(takeover(g, layer, def, tile, false).then, def, tile)) {
+  if (layer !== 'object' && raisesWreck(takeover(g, layer, def, tile).then, def, tile)) {
     makeRoom(g, layer, [tile]);
     const result = orderRepair(g, tile);
     dropVain(g);
@@ -163,13 +163,13 @@ export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: bool
     addJob(g, { kind: 'build', layer: 'base', tile, def: to, cost: raisePrice(g.cfg, stands.def, to), needed: ticks(g.config, raiseSeconds(g.cfg, stands.def, to)) });
     return OK;
   }
-  plan(g, { kind: 'build', layer, tile, def, turned: layer === 'object' && turned, needed: buildTicks(g, def) });
+  plan(g, { kind: 'build', layer, tile, def, turned: layer === 'object' && turned, flipped: flipped && g.cfg.objects[def]?.front != null, needed: buildTicks(g, def) });
   return OK;
 }
 
 /** Plans something new: what stands in its place is ordered down for it, unless that very thing may simply stay (docs/design/work-goods-building.md, 8.23). */
 function plan(g: Battle, j: NewJob): void {
-  const { then, gone, down, stands } = takeover(g, j.layer, j.def, j.tile, j.turned === true);
+  const { then, gone, down, stands } = takeover(g, j.layer, j.def, j.tile, j.turned, j.flipped);
   if (stands) {
     for (const x of gone) cancel(g, x);
     dropVain(g);
@@ -183,8 +183,8 @@ function plan(g: Battle, j: NewJob): void {
 }
 
 function takeDown(g: Battle, { layer, tile, def }: DemolishTarget, room?: Job['room']): void {
-  const turned = layer === 'object' && g.b.objects.some((o) => o.tile === tile && o.def === def && o.turned);
-  addJob(g, { kind: 'demolish', layer, tile, def, turned, needed: demolishTicks(g, def), ...(room && { room }) }, room !== undefined);
+  const o = layer === 'object' ? g.b.objects.find((x) => x.tile === tile && x.def === def) : undefined;
+  addJob(g, { kind: 'demolish', layer, tile, def, turned: o?.turned === true, flipped: o?.flipped === true, needed: demolishTicks(g, def), ...(room && { room }) }, room !== undefined);
 }
 
 /** What makes room for a plan is given up once all that the plan needs is aboard, and stays in use until then; in a raid nothing is. */
@@ -226,11 +226,11 @@ export function orderMountMove(g: Battle, from: TileIndex, to: TileIndex): Comma
   return OK;
 }
 
-export function orderObjectMove(g: Battle, id: number, tile: TileIndex, turned: boolean): CommandResult {
-  const problem = objectMoveProblem(g, id, tile, turned);
+export function orderObjectMove(g: Battle, id: number, tile: TileIndex, turned: boolean, flipped = false): CommandResult {
+  const problem = objectMoveProblem(g, id, tile, turned, flipped);
   if (problem) return no(problem);
   const def = g.b.objects.find((o) => o.id === id)?.def ?? '';
-  addJob(g, { kind: 'move', layer: 'object', tile, def, turned, from: id, needed: moveTicks(g, def) });
+  addJob(g, { kind: 'move', layer: 'object', tile, def, turned, flipped: flipped && g.cfg.objects[def]?.front != null, from: id, needed: moveTicks(g, def) });
   settle(g);
   return OK;
 }
@@ -731,7 +731,7 @@ function changeObjects(g: Battle, j: Job): void {
   const { b, cfg } = g;
   const def = cfg.objects[j.def];
   if (j.kind === 'build') {
-    const made = makeObject(cfg, b.nextId++, j.def, j.tile, j.turned);
+    const made = makeObject(cfg, b.nextId++, j.def, j.tile, j.turned, j.flipped);
     const beside = def?.rackVolume ? FOUR.map(([dx, dy]) => rackAt(g, j.tile + dy * g.d.width + dx)).find((o) => o?.def === j.def) : undefined;
     // A new rack is set like the one it touches.
     if (beside) made.accepts = [...beside.accepts];
@@ -747,6 +747,7 @@ function changeObjects(g: Battle, j: Job): void {
     lookAgain(g, o);
     o.tile = j.tile;
     o.turned = j.turned;
+    o.flipped = j.flipped;
   } else {
     const gone = b.objects.find((o) => o.tile === j.tile);
     b.objects = b.objects.filter((o) => o !== gone);
@@ -759,8 +760,8 @@ function changeObjects(g: Battle, j: Job): void {
 }
 
 /** A deck object as it is when it is new. Racks take no fuel, and freezer racks only what spoils. */
-export function makeObject(cfg: BattleConfig, id: number, def: string, tile: TileIndex, turned: boolean): DeckObject {
+export function makeObject(cfg: BattleConfig, id: number, def: string, tile: TileIndex, turned: boolean, flipped = false): DeckObject {
   const what = cfg.objects[def];
   const accepts = what?.rackVolume ? Object.keys(cfg.items).filter((item) => !cfg.items[item]?.fuel && (what.coolDraw === 0 || keepsFor(cfg, item) !== null)) : [];
-  return { id, def, tile, turned, accepts, makes: what?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
+  return { id, def, tile, turned, flipped, accepts, makes: what?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
 }

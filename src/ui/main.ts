@@ -622,7 +622,7 @@ addEventListener('keydown', (e) => {
       show.back(session);
       break;
     case 'KeyR':
-      controls.turnCarried();
+      controls.turnCarried(session.board());
       break;
     case 'Escape':
       hud.stepBack();

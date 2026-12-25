@@ -231,14 +231,14 @@ describe('one that is down in a bed beyond a wall', () => {
 });
 
 describe('a machine before the only door', () => {
-  const smelter = (t: Bench): GameCommand => ({ type: 'build.place', def: 'smelter', tile: t.at(6, 6), turned: false });
+  const blocking = (t: Bench): GameCommand => ({ type: 'build.place', def: 'workbench', tile: t.at(6, 6), turned: true, flipped: true });
   it('is refused when it is planned or moved there, and allowed with another way out', () => {
     const t = bench(1, { start: HOUSE, ...BARE });
-    expect(t.reason(smelter(t))).toBe('sealsWay');
+    expect(t.reason(blocking(t))).toBe('sealsWay');
     const { id } = objectOf(t, 'fuelTank');
     expect(t.reason({ type: 'object.move', object: id, tile: t.at(6, 7), turned: false })).toBe('sealsWay');
     swap(t, 'door', 4, N - 1);
-    expect(t.reason(smelter(t))).toBe(null);
+    expect(t.reason(blocking(t))).toBe(null);
   });
 
   it('that has become so since waits open, holds nobody up and says why; with another way it is finished', () => {
@@ -249,8 +249,8 @@ describe('a machine before the only door', () => {
     supplies(t);
     // Something in the other half that nobody could get to.
     putObject(t, 'bed', N + 6, 1);
-    t.step(smelter(t));
-    const j = t.b.jobs.find((x) => x.def === 'smelter')!;
+    t.step(blocking(t));
+    const j = t.b.jobs.find((x) => x.def === 'workbench')!;
     swap(t, 'wall', N - 1, 3);
     stand(t, 0, N + 3, 3);
     // Most of the work is done already.
@@ -269,7 +269,7 @@ describe('a machine before the only door', () => {
     expect([t.b.jobs.includes(j), stood, jobWaits(board(t), j, t.world.clock)]).toEqual([true, 0, 'sealsWay']);
     swap(t, 'door', N - 1, 3);
     t.until(() => !t.b.jobs.includes(j), 2 * HOUR);
-    expect(t.b.objects.some((o) => o.def === 'smelter')).toBe(true);
+    expect(t.b.objects.some((o) => o.def === 'workbench')).toBe(true);
   });
 });
 

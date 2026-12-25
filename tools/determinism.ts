@@ -557,12 +557,16 @@ function growth(seed: number): boolean {
   };
   const mine = new Set<GameCommand['type']>(['research.choose', 'research.line', 'target.set', 'device.power', 'otter.mark', 'otter.do', 'object.move']);
   const went = { found: false, refined: false, parts: false, pieces: false, mixed: false };
-  const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
+  /** Has the flame turret had its fuel since the last time that it was looked at? */
   let paid = false;
+  const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
     const at = (x: number, y: number): TileIndex => (b.deck.y + y) * world.state.map.width + b.deck.x + x;
     const commands = monkey(world, battle.config, seed).filter((c) => mine.has(c.type));
+    // The stove begins with the other dish.
+    const stove = b.objects.find((o) => numbers.objects[o.def]?.device?.dishes);
+    if (i === 0 && stove) commands.push({ type: 'device.make', object: stove.id, item: numbers.objects[stove.def]?.device?.makes.find((x) => x !== stove.makes) ?? '' });
     if (i % (10 * tickRate) === 0) {
       // What random orders have switched off or taken away is put right again.
       for (const o of b.objects) if (numbers.objects[o.def]?.device && !numbers.objects[o.def]?.onHull) commands.push({ type: 'device.power', object: o.id, on: true });
@@ -752,7 +756,7 @@ function feast(seed: number): boolean {
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...base.battle.time, hourSeconds: 8 },
       day: { ...day, crops: Object.fromEntries(Object.entries(day.crops).map(([id, c]) => [id, { ...c, hours: c.hours / 8 }])) },
-      start: { ...start, gaps: [], hour: 8, research: [...(start.research ?? []), 'growLights'], objects: things.map(([def, x, y]) => ({ def, x, y, turned: false })), crops: crops.map(([def, x, y]) => ({ def, x, y })), goods: { mushroom: 10, potato: 2, preservedMeal: 20, stone: 60, steel: 10 }, targets: { luxuryMeal: 4 }, fuel: 100 },
+      start: { ...start, gaps: [], hour: 8, research: [...(start.research ?? []), 'growLights'], objects: things.map(([def, x, y]) => ({ def, x, y, turned: false, flipped: def === 'stove' })), crops: crops.map(([def, x, y]) => ({ def, x, y })), goods: { mushroom: 10, potato: 2, preservedMeal: 20, stone: 60, steel: 10 }, targets: { luxuryMeal: 4 }, fuel: 100 },
     },
   });
   const { tickRate, version, battle: numbers } = battle.config;

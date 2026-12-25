@@ -41,7 +41,7 @@
  */
 import type { World } from '../../src/core';
 import type { DeckObjectDef, GameConfig, Goods } from '../../src/config';
-import { footprint } from '../../src/sim/battle/derive';
+import { footprint, frontOf } from '../../src/sim/battle/derive';
 import type { BattleState } from '../../src/sim/battle/types';
 import { eachStanding, fieldKey, fieldsOnMap, leftInField, tileOfGround } from '../../src/sim/battle/terrain';
 import { lengthOf } from '../../src/sim/battle/travel';
@@ -143,48 +143,49 @@ const FINDS: readonly string[] = ['refinery', 'mortar'];
 
 export const BOTS = Object.keys(PLANS) as readonly BotName[];
 
-type Spot = readonly [x: number, y: number, turned?: boolean];
+/** Machines have a front: `turned` and `flipped` say where it looks (src/sim/battle/derive.ts, `frontOf`). */
+type Spot = readonly [x: number, y: number, turned?: boolean, flipped?: boolean];
 
 /** What it builds first from the bare start, in this order (deck coordinates). The walls come before all of it. */
 const OPENING: readonly (readonly [def: string, ...Spot])[] = [
   ['bed', 7, 2],
   ['bed', 6, 2],
   ['bed', 7, 4],
-  ['workbench', 5, 7],
+  ['workbench', 5, 7, false, true],
   ['turret', 0, 0],
   ['turret', 8, 8],
   ['stove', 1, 2],
-  ['mushroom', 1, 5],
-  ['mushroom', 2, 5],
-  ['mushroom', 1, 6],
-  ['mushroom', 2, 6],
-  ['mushroom', 2, 2],
   ['mushroom', 2, 3],
+  ['mushroom', 2, 4],
+  ['mushroom', 1, 6],
+  ['mushroom', 3, 6],
+  ['mushroom', 4, 6],
+  ['mushroom', 6, 4],
   ['materialRack', 6, 1],
   ['materialRack', 7, 6],
-  ['smelter', 2, 7, true],
+  ['smelter', 2, 7, true, true],
   ['fuelTank', 3, 2],
   ['materialRack', 6, 5],
   // The rack takes a component.
-  ['freezerRack', 3, 6],
-  ['materialRack', 6, 4],
+  ['freezerRack', 6, 6],
+  ['materialRack', 5, 2],
 ];
 /** The same with the stove in a corner of its own, behind a door. */
 const KITCHEN: typeof OPENING = [
   ['bed', 7, 2],
   ['bed', 6, 2],
   ['bed', 7, 4],
-  ['workbench', 5, 7],
+  ['workbench', 5, 7, false, true],
   ['turret', 0, 0],
   ['turret', 8, 8],
-  ['wall', 2, 5],
+  ['wall', 1, 5],
   ['wall', 3, 6],
   ['wall', 3, 7],
-  ['door', 1, 5],
-  ['stove', 2, 6],
+  ['door', 2, 5],
+  ['stove', 1, 6],
   ['mushroom', 2, 2],
   ['mushroom', 2, 3],
-  ['mushroom', 1, 4],
+  ['mushroom', 4, 6],
   ['mushroom', 2, 4],
   ['mushroom', 3, 2],
   ['mushroom', 4, 2],
@@ -237,10 +238,10 @@ const WALLS: readonly Spot[] = [
 
 /** Floor for what stands on it. */
 const FLOORS: Record<string, readonly Spot[]> = {
-  smelter: [[2, 7, true]],
+  smelter: [[2, 7, true, true]],
   researchBench: [
+    [1, 5, false, true],
     [5, 6],
-    [6, 2],
   ],
   refinery: [
     [6, 4],
@@ -251,6 +252,7 @@ const FLOORS: Record<string, readonly Spot[]> = {
     [6, 1],
     [7, 6],
     [6, 5],
+    [5, 2],
     [6, 4],
     [3, 6],
     [4, 2],
@@ -428,7 +430,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     if (!plan.noTargets && b.targets.chemfuel && b.targets.chemfuel.amount !== refined && refined > 0) return [{ type: 'target.set', item: 'chemfuel', amount: refined, noLimit: false }];
     const first = opening[opened];
     if (first && drive === 'anchored') {
-      const [def, x, y, turned = false] = first;
+      const [def, x, y, turned = false, flipped = false] = first;
       const seated = plan.seats && battle.weapons[def] ? seat(world, b, plan.seats, battle.weapons) : null;
       const tile = seated ?? (b.deck.y + y) * world.state.map.width + b.deck.x + x;
       const { base, mount } = world.state.map;
@@ -442,7 +444,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       const cost = costOf(config, def);
       if (Object.keys(cost).every((item) => spare(b, config, item) >= (cost[item] ?? 0))) {
         orders++;
-        return [battle.day.crops[def] ? { type: 'crop.mark', tiles: [tile], def, more: false } : { type: 'build.place', def, tile, turned }];
+        return [battle.day.crops[def] ? { type: 'crop.mark', tiles: [tile], def, more: false } : { type: 'build.place', def, tile, turned, flipped }];
       }
     }
     const wall = closeModule(world, config);
@@ -547,7 +549,7 @@ function openingOf(config: GameConfig, { wraps, parts, gourmet, guns = 0, grows,
   const early = WALLS.slice(0, Math.max(0, guns)).map(([x, y]) => ['turret', x, y] as const);
   const list = gourmet ? [...KITCHEN] : guns === 0 ? [...OPENING] : [...OPENING.filter(([def]) => guns > 0 && def === 'workbench'), ...early, ...OPENING.filter(([def]) => def !== 'turret' && (guns < 0 || def !== 'workbench'))];
   if (late) list.sort((p, q) => Number(p[0] === 'turret') - Number(q[0] === 'turret'));
-  const rest = !parts || !behind ? list : list.map(([def, x, y, turned]): readonly [string, ...Spot] => [def, def === 'materialRack' || (wraps && def === 'bed' && x === 6) ? x + behind.x : x, y, turned]);
+  const rest = !parts || !behind ? list : list.map(([def, x, y, ...way]): readonly [string, ...Spot] => [def, def === 'materialRack' || (wraps && def === 'bed' && x === 6) ? x + behind.x : x, y, ...way]);
   const steps = posts ? POSTS.map(([x, y]): readonly [string, ...Spot] => ['firingStep', x, y]) : [];
   return [...(wraps ? rim : []), ...(!wraps || parts ? cut : []), ...(grows ? growOpening(rest) : rest), ...steps];
 }
@@ -738,15 +740,20 @@ function purchase(world: World, config: GameConfig, buy: Buy, parts = false, kep
   const made = b.objects.flatMap((o) => (objects[o.def]?.device?.dishes ? [] : Object.keys(objects[o.def]?.device?.recipes ?? {})));
   if (Object.keys(cost).some((item) => !made.includes(item) && spare(b, config, item) < (cost[item] ?? 0))) return null;
   const seated = seats && config.battle.weapons[buy] ? seat(world, b, seats, config.battle.weapons) : null;
-  if (seated !== null) return { type: 'build.place', def: buy, tile: seated, turned: false };
+  if (seated !== null) return { type: 'build.place', def: buy, tile: seated, turned: false, flipped: false };
   const { map } = world.state;
-  const spots = (parts && buy === 'materialRack' ? b.joined : [b.deck, ...b.joined]).flatMap((part) => (FLOORS[buy] ?? WALLS).map(([x, y, turned]) => ({ tile: (part.y + y) * map.width + part.x + x, turned })));
+  const spots = (parts && buy === 'materialRack' ? b.joined : [b.deck, ...b.joined]).flatMap((part) => (FLOORS[buy] ?? WALLS).map(([x, y, turned = false, flipped = false]) => ({ tile: (part.y + y) * map.width + part.x + x, turned, flipped })));
+  const before = (x: { def: string; tile: number; turned: boolean; flipped: boolean }): number[] => {
+    const front = objects[x.def] && frontOf(objects[x.def] as DeckObjectDef, x, map.width);
+    return front ? [front.tile] : [];
+  };
+  const fronts = new Set([...b.objects, ...b.jobs.filter((j) => j.layer === 'object')].flatMap(before));
   const covered = new Set([...b.objects, ...b.jobs].flatMap((o) => (objects[o.def] ? footprint(objects[o.def] as DeckObjectDef, o.tile, o.turned, map.width) : [o.tile])).concat(Object.keys(b.crops).map(Number), kept));
-  for (const { tile, turned } of spots) {
+  for (const { tile, turned, flipped } of spots) {
     if (b.jobs.some((j) => j.tile === tile)) continue;
     const thing = objects[buy];
-    const taken = thing ? footprint(thing, tile, turned ?? false, map.width).some((x) => covered.has(x) || map.base[String(x)] !== undefined) : map.mount[String(tile)] !== undefined || map.base[String(tile)]?.wrecked !== false || map.base[String(tile)]?.door != null;
-    if (!taken) return { type: 'build.place', def: buy, tile, turned: turned ?? false };
+    const taken = thing ? [...footprint(thing, tile, turned, map.width), ...before({ def: buy, tile, turned, flipped })].some((x) => covered.has(x) || fronts.has(x) || map.base[String(x)] !== undefined) : map.mount[String(tile)] !== undefined || map.base[String(tile)]?.wrecked !== false || map.base[String(tile)]?.door != null;
+    if (!taken) return { type: 'build.place', def: buy, tile, turned, flipped };
   }
   return null;
 }

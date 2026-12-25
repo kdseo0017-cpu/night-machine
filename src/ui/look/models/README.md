@@ -22,7 +22,8 @@ what is dug outside (rock, ore, shale, the great iron lode in `lode.js`). What s
    `tools/pick/stage.js` there: take over factors, such as the 1.3 on the heart's glow.
 4. **Places on its body** that something else uses. A number the file knows is exported by the file, not written twice:
    guns `PLAN` (flame, casings, searchlight, the mouth of the mortar); beds `LIE`; racks `shelves`; the heart `EYE_AT` (its four posts are in `HEARTS`, `../kit/things.ts`, one line for each tier; what of a tier lies on the one before while otters fit it is its `parts`, and `off` names what that one has lost by then).
-   A turned thing has its front to the right.
+   Every model has its front at +z. A turned thing has it to the right; a machine with a tile for its otter
+   (`DeckObjectDef.front`) looks at that tile in all four directions, see `../facing.ts` and the sheet `docs/art/fronts-four-ways.png`.
 5. **A word the game does not say yet**: a field in `KitState` with its rest in `rest()`, filled in `../world.ts` and eased
    there with `slide`, as the boxes of the combat rack are. Rules are never touched for it.
 6. **A thing without a model so far** also needs its export in `index.js`, its type in `index.d.ts` and its def id in
