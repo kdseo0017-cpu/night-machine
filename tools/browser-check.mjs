@@ -267,11 +267,11 @@ const find = async (def) => {
   const o = b.objects.find((x) => x.def === def);
   return o && { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y };
 };
-/** A rack that nobody stands on: a click there would mean the otter. */
-const freeRack = async () => {
+/** A rack that nobody stands on: a click there would mean the otter. `touching` = one with another rack beside it. */
+const freeRack = async (touching = false) => {
   const w = await world();
   const b = w.state.battle;
-  const o = b.objects.find((x) => x.def === 'materialRack' && !b.otters.some((q) => Math.abs(q.x - (x.tile % w.state.map.width)) + Math.abs(q.y - Math.floor(x.tile / w.state.map.width)) <= 1));
+  const o = b.objects.find((x) => x.def === 'materialRack' && (!touching || b.objects.some((q) => q.def === x.def && [1, w.state.map.width].includes(Math.abs(q.tile - x.tile)))) && !b.otters.some((q) => Math.abs(q.x - (x.tile % w.state.map.width)) + Math.abs(q.y - Math.floor(x.tile / w.state.map.width)) <= 1));
   return o ? { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y } : find('materialRack');
 };
 /** A tile of the core with nothing on it and nobody near. */
@@ -286,8 +286,8 @@ const freeFloor = async () => {
   return { x: 6, y: 6 };
 };
 /** Opens the panel of a rack. An otter that stands on it is what the first click means; the next ones go below it. */
-const openRack = async () => {
-  const o = await freeRack();
+const openRack = async (touching = false) => {
+  const o = await freeRack(touching);
   for (let i = 0; i < 4; i++) {
     await clickTile(o.x, o.y);
     if (await page.isVisible('#info [data-move]')) break;
@@ -1291,7 +1291,7 @@ await shot('59-arrived');
 // Racks that touch are opened as one.
 await press('#pause');
 await page.keyboard.press('c');
-const rack = await openRack();
+const rack = await openRack(true);
 expect((await page.locator('#info .goods div').count()) > 1, 'a click on a rack lists the goods of the whole block');
 await panelWhole('the racks');
 await shot('60-racks');
