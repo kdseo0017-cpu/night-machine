@@ -7,6 +7,8 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 | What | Where it stands |
 |---|---|
 | The three ways of ordering | being written, `claude/build-3-light` |
+| The bed "stone 4": its head stands upright, the frame closes round the mattress | done (5ba0c4f, taken back for this file), comes with the one after |
+| The flame turret softens shells and no longer kills | being written, `claude/build-3-flame`; this file waits for it |
 | One rack alone gets its own switches for goods | `claude/build-3-screen` |
 | The new screen with the generator's card | `claude/build-3-screen` |
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
@@ -20,7 +22,6 @@ Compared with the last one, `e66e47e`. Its saves open and go on (save version 23
 - The game takes less time per tick: driving in the dark, and a base with much work and many plans.
 - A mortar ordered for stock gets made when the same workbench makes its components. Before, otters carried them in and out for ever.
 - A module or a rig that nobody can work on while the machine drives lends its goods to the plans behind it, and has its old place in the line again at anchor. The same for a module that waits for a rock to be cleared.
-- The bed is "stone 4": its head stands upright, and the frame closes round the mattress.
 - In a window 1280 wide, in English, the line of the dark era no longer lies under an otter's window.
 - A record file also says how smoothly the game ran on the player's computer: `npm run howitran -- <record.json>`. It is kept in memory from the moment the page was opened or a save was loaded, so the record has to be saved before the page is closed.
 
