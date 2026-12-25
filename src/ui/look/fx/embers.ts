@@ -51,6 +51,8 @@ const WAY = /* glsl */ `
 /** Seconds of its way that a spark is seen as, and its width on the screen in pixels. */
 const SHUTTER = 0.034;
 const SPARK: Fall = { g: 8.5, drag: 2.9 };
+/** Drops that tear off a falling lump: heavier, so that they follow it down like beads on a string. */
+export const BEAD: Fall = { g: 8.5, drag: 0.95 };
 
 export class Embers {
   private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
@@ -60,7 +62,7 @@ export class Embers {
   private fresh = 0;
   private last = -1;
 
-  constructor(scene: THREE.Scene, private readonly room: number, order: number, wind: readonly [number, number]) {
+  constructor(scene: THREE.Scene, private readonly room: number, order: number, wind: readonly [number, number], private readonly fall: Fall = SPARK) {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -73,11 +75,11 @@ export class Embers {
     g.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
       name: 'embers',
-      uniforms: { ...sharedUniforms('uCamRight', 'uCamUp', 'uPx', 'uHull', 'uEat', 'uEatBand'), uTime: this.time, uWind: { value: new THREE.Vector2(...wind) }, uFall: { value: new THREE.Vector2(SPARK.g, SPARK.drag) } },
+      uniforms: { ...sharedUniforms('uCamRight', 'uCamUp', 'uPx', 'uHull', 'uEat', 'uEatBand'), uTime: this.time, uWind: { value: new THREE.Vector2(...wind) }, uFall: { value: new THREE.Vector2(fall.g, fall.drag) } },
       vertexShader: /* glsl */ `
         attribute vec4 iFrom; // where, when
         attribute vec4 iWay; // speed, seconds until it strikes the ground
-        attribute vec4 iHow; // life, heat, size, leap (below 0 = a drop that is torn off in the air: hardly a streak)
+        attribute vec4 iHow; // life, heat, size, leap (below 0 = a drop that is torn off in the air: hardly a streak; from 2 on = thrown far: a long one)
         uniform vec3 uCamRight; uniform vec3 uCamUp; uniform float uTime; uniform float uPx;
         ${WAY}
         ${HULL_PARS}
@@ -87,7 +89,7 @@ export class Embers {
           vec3 p = fallen(iFrom.xyz, iWay.xyz, min(t, iWay.w));
           float s = t - iWay.w;
           if (s > 0.0) {
-            float up = 2.1 * abs(iHow.w), rest = 2.0 * up / uFall.x, k = min(s, rest);
+            float up = 2.1 * abs(iHow.w - 2.0 * step(1.99, iHow.w)), rest = 2.0 * up / uFall.x, k = min(s, rest);
             float e = exp(-uFall.y * iWay.w);
             p.xz += (iWay.xz * e * 0.55 + uWind * (1.0 - e) * 0.3 + vec2(sin(iHow.w * 91.0), cos(iHow.w * 57.0)) * 0.7) * k;
             p.y += up * k - 0.5 * uFall.x * k * k;
@@ -95,9 +97,10 @@ export class Embers {
           return p;
         }
         void main() {
+          float bead = step(iHow.w, -0.01), far = step(1.99, iHow.w);
           float t = uTime - iFrom.w, u = t / iHow.x;
           if (t < 0.0 || u >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-          vec3 b = at(t), a = at(max(t - ${SHUTTER.toFixed(3)} * (iHow.w < 0.0 ? 0.35 : 1.0), 0.0)), d = b - a;
+          vec3 b = at(t), a = at(max(t - ${SHUTTER.toFixed(3)} * (iHow.w < 0.0 ? 0.5 : iHow.w > 1.99 ? 2.1 : 1.0), 0.0)), d = b - a;
           vec2 q = vec2(dot(d, uCamRight), dot(d, uCamUp)); float len = length(q);
           vec2 dir = len > 1e-4 ? q / len : vec2(1.0, 0.0), side = vec2(-dir.y, dir.x);
           // never thinner than the picture can show; then it is fainter instead
@@ -107,8 +110,8 @@ export class Embers {
           vec3 p = b + uCamRight * o.x + uCamUp * o.y;
           vUv = vec2(position.x, position.y); vSoft = edge / px;
           // it cools as it flies: pale gold, gold, orange, and out
-          float h = iHow.y * (1.0 - u * u) * (0.35 + 0.65 * exp(-t * 2.2));
-          vCol = vec3(3.6, 2.15, 0.82) * vec3(smoothstep(0.0, 0.45, h), pow(smoothstep(0.03, 0.85, h), 1.3), pow(smoothstep(0.22, 1.0, h), 1.7)) * thin * mix(1.0, 0.55, smoothstep(0.0, 9.0 * px, len));
+          float h = iHow.y * (1.0 - u * u) * mix(0.35 + 0.65 * exp(-t * 2.2), 0.8 + 0.2 * sin(t * 31.0 + iHow.z * 9000.0), max(bead, 0.75 * far));
+          vCol = vec3(3.6, 2.5, 1.25) * vec3(smoothstep(0.0, 0.45, h), pow(smoothstep(0.03, 0.85, h), 1.3), pow(smoothstep(0.22, 1.0, h), 1.7)) * thin * mix(1.0, 0.55, smoothstep(0.0, 9.0 * px, len));
           vCol *= smoothstep(-0.05, 0.1, nmBeside(p.xz) + step(1.4, p.y));
           vCol *= 1.0 - 0.75 * uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(p.xz));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -134,7 +137,7 @@ export class Embers {
     const i = this.next * 4;
     const [from, way, how] = this.data as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
     from.set([x, y, z, at], i);
-    way.set([vx, vy, vz, landing(y, vy, SPARK, GROUND_Y + 0.02)], i);
+    way.set([vx, vy, vz, landing(y, vy, this.fall, GROUND_Y + 0.02)], i);
     how.set([life, heat, size, leap], i);
     this.next = (this.next + 1) % this.room;
     this.fresh = Math.min(this.room, this.fresh + 1);

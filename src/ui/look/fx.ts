@@ -264,6 +264,8 @@ export interface Stage {
   jolt: Jolt;
   /** Whether another flash may light a large part of the screen now: all share one budget. */
   flash(): 'new' | 'same' | 'none';
+  /** Those who burn in a way of the guest's own: the game's flames leave them alone. */
+  spared: Set<number>;
 }
 
 export class LookFx {
@@ -1001,7 +1003,7 @@ export class LookFx {
   }
 
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): void {
-    this.guests.push(make({ scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash() }));
+    this.guests.push(make({ scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared }));
   }
 
   /** What is laid over the finished picture, or null. */
