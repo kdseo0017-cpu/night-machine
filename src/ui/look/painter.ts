@@ -231,7 +231,9 @@ export class LookPainter implements Painter {
     this.fx.update(board, show, dt);
     const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
     this.hot = 0;
+    let dim = 1;
     for (const g of this.fx.guests) {
+      dim *= 1 - (g.dim ?? 0);
       g.adapt?.(tier);
       this.hot = Math.max(this.hot, g.heat ?? 0);
     }
@@ -267,13 +269,13 @@ export class LookPainter implements Painter {
       of[z] = (of[z] as number) + 1;
     });
     this.zones.forEach((z, i) => {
-      z.warm /= of[i] || 1;
-      z.cold /= of[i] || 1;
+      z.warm *= dim / (of[i] || 1);
+      z.cold *= dim / (of[i] || 1);
     });
     const { combat } = show.scene;
     const { share: home, cooled } = homePower(board);
     this.home += (home - this.home) * Math.min(1, real * 3);
-    const heart = lerp(HEART.glowRun, HEART.glowCombat, combat) * heartShare(deck.size).light * show.surge;
+    const heart = lerp(HEART.glowRun, HEART.glowCombat, combat) * heartShare(deck.size).light * show.surge * dim;
     rig.apply(tier, look, half, this.zones, combat > 0.5 ? 1 : this.home, heart, now);
     rig.strips.forEach((c, i) => (base.chan[i] as THREE.Vector3).set(c.r, c.g, c.b));
     // Only the lenses that look ahead burn.
@@ -290,7 +292,7 @@ export class LookPainter implements Painter {
     const day = show.daylight * (1 - show.gloom);
     const shade = shadeAt(combat);
     shared.uShade.value = shade;
-    const keep = KEPT.light * combat * (1 - day * shade);
+    const keep = KEPT.light * combat * (1 - day * shade) * dim;
     shared.uKeepDir.value.copy(KEEP.dir);
     shared.uKeepCol.value.set(KEPT.color.r * keep, KEPT.color.g * keep, KEPT.color.b * keep, KEPT.floor);
     const rim = GUN_EDGE.light * (1 - day);

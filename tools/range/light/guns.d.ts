@@ -25,3 +25,6 @@ export function poseDish(o: Rig, s: Lamp & { fill: number }): void;
 export function buildFeed(): Rig;
 export function buildLines(runs: readonly (readonly (readonly [number, number])[])[]): Rig;
 export function poseFeed(o: Rig, s: { x: number; z: number; glow?: number }): void;
+export const GREAT: { front: number; up: number; coils: number };
+export function buildGreat(): Rig;
+export function poseGreat(o: Rig, s: { x: number; y: number; z: number; aim: number; open: number; heat: number; kick: number; live: number; out: number }): void;

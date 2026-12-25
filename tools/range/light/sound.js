@@ -56,7 +56,17 @@ const load = (rate, long, from, to, click) => {
     return smooth(t / 0.1) * smooth((long - t) / 0.03) * (0.05 + 0.1 * k) * (Math.sin(p) + 0.4 * Math.sin(2 * p) + 0.2 * Math.sin(3 * p)) + lock;
   });
 };
+/** The iron after it: a groan that sinks, knocks as it cools. */
+const groan = (rate) => {
+  const n = noise(53), b = band(rate); let p = 0, knock = 0;
+  return make(rate, 4.2, (t) => {
+    p += (TAU * (78 - 40 * smooth(t / 3.4) + 5 * Math.sin(t * 9))) / rate;
+    const w = n(); if (w > 0.99994) knock = 1; knock *= Math.exp(-45 / rate);
+    return smooth(t / 0.25) * Math.exp(-t * 0.85) * (Math.sin(p + 1.6 * Math.sin(p * 0.501)) * 0.42 + Math.sin(2.52 * p) * 0.12) + knock * b(w, 900, 8) * 0.8;
+  });
+};
 export const sounds = {
+  'great-charge': (rate) => charge(rate, 6.5, 0.72), 'great-sweep': (rate) => sweep(rate, 5, 0.75), 'great-groan': groan,
   'rail-1': (rate) => rail(rate, { ring: 540, deep: 52, tear: 0.7 }), 'rail-2': (rate) => rail(rate, { ring: 310, deep: 44, tear: 0.55, run: 1 }), 'rail-3': (rate) => rail(rate, { ring: 190, deep: 36, tear: 1.5 }),
   'load-1': (rate) => load(rate, 0.96, 150, 520, true), 'load-2': (rate) => load(rate, 1.1, 60, 880, false), 'load-3': (rate) => load(rate, 0.71, 90, 260, true),
   'charge-1': (rate) => charge(rate), 'charge-2': (rate) => charge(rate, 9, 0.8), 'charge-3': (rate) => charge(rate, 9, 1.35),

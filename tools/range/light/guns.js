@@ -360,3 +360,70 @@ export function buildLines(runs) {
   return new Rig('lightLines', m, { cap: 1, glows: 3 });
 }
 export function poseFeed(o, s) { o.put({ x: s.x, y: 0, z: s.z }).glow(3, s.glow || 0).done(); }
+
+// ---- the great gun, three by three tiles. An arc column in coils lies between two half shells of thick iron. Charging, the shells
+// draw apart and the coils heat from the back to the front, dark red to white; the shot drives all of it back on its rails.
+
+export const GREAT = { front: 1.4, up: 0.66, coils: 8 };
+/** Iron that heats: dark red, orange, white. */
+const heatTint = (r, k) => (k < 0.5 ? r.tint(1, 1, lerp(0.07, 0.3, k * 2), lerp(0.008, 0.05, k * 2)) : r.tint(1, 1, lerp(0.3, 0.93, k * 2 - 1), lerp(0.05, 0.84, k * 2 - 1)));
+export function buildGreat() {
+  const m = new Mesher(), C = paints();
+  const e = 1.44, c = 0.42, up = GREAT.up;
+  m.prism([[-e + c, -e], [e - c, -e], [e, -e + c], [e, e - c], [e - c, e], [-e + c, e], [-e, e - c], [-e, -e + c]], 0, 0.14, C.skin, { top: C.roof, bevel: 0.04 });
+  for (const s of [-1, 1]) for (const z of [0.3, 1.2]) m.box(s * 1.12, -0.5, z, 0.22, 1, 0.22, C.metal, { bevel: 0.025 });
+  for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * TAU; m.cyl(Math.cos(a) * 1.37, 0.15, Math.sin(a) * 1.37, 0.045, 0.04, 6, C.edge, { bevel: 0.008 }); }
+  m.lathe(0, 0.14, 0, [[1.28, 0], [1.28, 0.06, 1], [1.22, 0.1, 1], [0, 0.1]], 44, C.metal, { paintFn: (i) => (i > 1 ? C.dark : C.metal) });
+  m.part('head', 0, 0, 0, () => {
+    // the slideway it is driven back on
+    for (const s of [-1, 1]) {
+      m.box(-0.12, 0.29, s * 0.8, 2.36, 0.12, 0.2, C.metal, { bevel: 0.025, top: C.edge });
+      m.cyl(-0.95, 0.4, s * 0.47, 0.055, 0.7, 12, C.pale, { axis: 'x', bevel: 0.008 });
+    }
+    m.box(-1.28, 0.36, 0, 0.16, 0.26, 1.9, C.skin, { bevel: 0.035, top: C.roof });
+    m.box(1.0, 0.28, 0, 0.16, 0.12, 1.5, C.skin, { bevel: 0.03, top: C.roof });
+  });
+  m.part('gun', 0, 0, 0, () => {
+    m.box(0, 0.4, 0, 1.96, 0.12, 1.24, C.skin, { bevel: 0.03, top: C.frame });
+    for (const s of [-1, 1]) for (const x of [-0.72, 0.78]) m.box(x, 0.38, s * 0.8, 0.42, 0.14, 0.3, C.roof, { bevel: 0.03 });
+    m.cyl(0, up, 0, 0.3, 1.95, 24, C.hole, { axis: 'x', bevel: 0 });
+    for (let i = 0; i < GREAT.coils; i++) m.cyl(-0.76 + i * 0.215, up, 0, 0.365, 0.12, 28, arc(3 + i), { axis: 'x', bevel: 0.02, capStart: true });
+    for (let i = 0; i <= GREAT.coils; i++) m.cyl(-0.868 + i * 0.215, up, 0, 0.395, 0.07, 28, C.dark, { axis: 'x', bevel: 0.012, capStart: true });
+    // the breech, where the copper goes in
+    m.box(-1.02, up - 0.04, 0, 0.26, 0.72, 1.02, C.skin, { bevel: 0.045, top: C.roof });
+    for (const s of [-1, 1]) {
+      m.box(-1.02, up + 0.36, s * 0.27, 0.2, 0.09, 0.2, C.copper, { bevel: 0.015 });
+      m.tube([[-1.02, up + 0.4, s * 0.27, 0.05], [-1.2, up + 0.34, s * 0.42, 0.05], [-1.22, 0.3, s * 0.62, 0.05]], 8, C.dark);
+    }
+    // the mouth: a hoop as thick as an arm round a lens
+    m.cyl(1.1, up, 0, 0.62, 0.26, 36, C.edge, { axis: 'x', bevel: 0.045, capStart: true, top: C.metal });
+    m.cyl(1.28, up, 0, 0.52, 0.12, 36, C.metal, { axis: 'x', bevel: 0.03, top: C.dark });
+    m.cyl(1.35, up, 0, 0.44, 0.02, 32, arc(11), { axis: 'x', bevel: 0 });
+    for (let i = 0; i < 5; i++) { const a = Math.PI * (0.18 + i * 0.16); m.cyl(1.1, up + Math.sin(a) * 0.61, Math.cos(a) * 0.61, 0.045, 0.3, 6, C.pale, { axis: 'x', bevel: 0.01, capStart: true }); }
+  }, 'head');
+  for (const s of [-1, 1]) m.part(s < 0 ? 'left' : 'right', 0, 0, 0, () => {
+    // a half shell: roof, shoulder and flank, held by three straps
+    m.box(0, up + 0.47, s * 0.2, 1.72, 0.1, 0.4, C.skin, { bevel: 0.03, top: C.roof });
+    m.at(0, up + 0.36, s * 0.47, 0, () => m.box(0, 0, 0, 1.72, 0.1, 0.32, C.skin, { bevel: 0.03, top: C.roof }), 0, 0);
+    m.box(0, up + 0.05, s * 0.6, 1.72, 0.62, 0.1, C.skin, { bevel: 0.03, top: C.edge });
+    m.box(0, up + 0.08, s * 0.542, 1.6, 0.42, 0.016, arc(12), { bevel: 0 });
+    m.box(0, up + 0.45, s * 0.012, 1.6, 0.07, 0.016, arc(12), { bevel: 0 });
+    for (const x of [-0.62, 0, 0.62]) {
+      m.box(x, up + 0.53, s * 0.22, 0.15, 0.05, 0.38, C.metal, { bevel: 0.015 });
+      m.box(x, up + 0.42, s * 0.52, 0.15, 0.05, 0.26, C.metal, { bevel: 0.015 });
+      m.cyl(x, up + 0.555, s * 0.31, 0.04, 0.03, 6, C.edge, { bevel: 0.008 });
+    }
+  }, 'gun');
+  return new Rig('lightGreat', m, { cap: 2, glows: 12, tints: 2 });
+}
+/** open, heat, out = 0-1; kick = tiles it stands back; live = how it flickers, near 1. */
+export function poseGreat(o, s) {
+  const r = o.put({ x: s.x, y: s.y, z: s.z });
+  r.turn('head', 0, -s.aim).move('gun', -s.kick).move('left', 0, 0, -0.4 * s.open).move('right', 0, 0, 0.4 * s.open);
+  for (let i = 0; i < GREAT.coils; i++) {
+    const k = clamp01(s.heat * 1.5 - (i / GREAT.coils) * 0.5);
+    r.glow(3 + i, 0.01 + (0.6 * k ** 1.2 + 0.8 * k ** 7) * s.live + 0.9 * s.out);
+  }
+  heatTint(r, Math.max(s.heat ** 1.5, s.out));
+  r.glow(11, 0.02 + 0.8 * s.heat ** 5 * s.live + 15 * s.out).glow(12, 0.3 * s.heat ** 1.5 * s.live + 0.7 * s.out).done();
+}

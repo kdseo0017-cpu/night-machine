@@ -259,6 +259,8 @@ export interface Guest {
   adapt?(tier: Tier): void;
   /** 0-1, how hot the air is. */
   readonly heat?: number;
+  /** 0-1, how far the lamps of the base sink for it. */
+  readonly dim?: number;
   dispose(): void;
 }
 
