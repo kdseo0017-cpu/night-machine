@@ -146,9 +146,10 @@ const FRAG = /* glsl */ `
       // inside the core: torn strands of white in a greyer body, and knots, all racing down onto the ground
       float up = max(0.0, -p.y), wide = 1.5 + 0.09 * up, core = smoothstep(wide + 0.9, wide - 0.3, abs(p.x)) * smoothstep(1.8, 0.4, p.y);
       // long and nearly straight, torn off sideways only near the foot
-      float low = smoothstep(-3.5, 0.0, p.y), y = p.y - uAge * 26.0, x = p.x / (1.0 + 0.045 * up) + 0.05 * sin(p.y * 0.5 - uAge * 9.0) + low * 0.7 * (nz(vec2(p.x * 1.3, y * 0.6)) - 0.5);
+      float low = smoothstep(-3.5, 0.0, p.y), y = p.y - uAge * 26.0, x = p.x / (1.0 + 0.045 * up) + 0.05 * sin(p.y * 0.5 - uAge * 9.0) + low * 0.5 * (nz(vec2(p.x * 1.3, y * 0.22)) - 0.5);
       float strand = nz(vec2(x * 1.7, y * 0.05)) * 0.45 + nz(vec2(x * 3.9 + 9.0, y * 0.1)) * 0.37 + nz(vec2(x * 9.0, y * 0.2)) * 0.18, knot = nz(vec2(x * 1.1 + 31.0, y * 0.3));
       strand = smoothstep(0.3, 0.8, strand + 0.35 * (knot - 0.5) + 0.12 * low + 0.22 - 0.3 * min(1.0, abs(p.x) / wide));
+      strand = mix(strand, 0.8, 0.7 * low); // dense at the foot, where it would only flicker
       float foot = smoothstep(-5.0, -0.5, p.y);
       vec3 body = (1.0 - exp(-s3 * 1.6)) * (0.4 + 0.35 * foot) + s3 * strand * (0.8 + 0.8 * foot);
       c = mix(c + s3 * 0.45, c * (1.0 - 0.6 * min(1.0, s3.g)) + body, core);
