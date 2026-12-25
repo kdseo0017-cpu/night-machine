@@ -1,7 +1,7 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, combatRack, door as doorModel, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
+  bed as bedModel, combatRack, door as doorModel, strongDoor as strongDoorModel, stepDoors as stepDoorModels, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
   flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
@@ -37,6 +37,11 @@ export const door: KitThing = {
     w.lock = s.locked;
   },
 };
+
+/** The same door in a wall of reinforced concrete. */
+export const strongDoor: KitThing = { ...door, model: strongDoorModel };
+/** Draft: one for each step of the wall. */
+export const stepDoors: readonly KitThing[] = stepDoorModels.map((model, step) => (step === 0 ? door : { ...door, model }));
 
 const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   w.mode = s.off ? 'nopower' : 'on';

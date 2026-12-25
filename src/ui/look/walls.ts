@@ -6,9 +6,12 @@
 import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import { crackStage } from '../art';
+import { onDeck } from '../../sim/battle/derive';
+import { stepAt } from './concrete';
 import { lit } from './gl/lit';
 import { HURT, RUINS } from './kit/things';
-import { wall, type Shape } from './models';
+import { ladder, wall, type Shape } from './models';
+import { dampAt, Pour, POUR, POURS } from './pour';
 
 /** The state of a tile in one number: 0 = no wall. */
 const DOOR = 1;
@@ -16,6 +19,10 @@ const WRECK = 2;
 const WALL = 3;
 /** On top of WALL: twice the stage of damage, and one for a gun. */
 const HIT = 2;
+/** On top of all that: it is of reinforced concrete. */
+const STRONG = 16;
+/** The same tile without that. */
+const plain = (state: number): number => state % STRONG;
 
 /** What a corner has: its numbers per attribute. */
 const PARTS = [['position', 3, 'p'], ['normal', 3, 'n'], ['color', 3, 'c'], ['aMat', 4, 'mt']] as const;
@@ -131,6 +138,13 @@ export class Walls {
   private laid = new Map<number, number>();
   private now = new Map<number, number>();
   private readonly due = new Set<number>();
+  /** Tiles that become concrete just now. Until its blow such a tile is laid as the granite it was. */
+  private readonly pours = new Map<number, Pour>();
+  /** The step such a tile had before. */
+  private readonly before = new Map<number, number>();
+  private readonly damp = { value: Array.from({ length: POURS }, () => new THREE.Vector3()) };
+  /** Where the iron came down since the last picture: there the dust flies up. */
+  readonly settled: { x: number; y: number }[] = [];
   private readonly body = new Body();
   private readonly blows = { value: Array.from({ length: BLOWS }, () => new THREE.Vector4()) };
   private readonly stones: THREE.Mesh;
@@ -149,13 +163,19 @@ export class Walls {
     scene.add(this.root);
   }
 
-  /** Around a blow the stone is thrown to and fro, less the farther from it: so no gap opens. */
+  /** Around a blow the stone is thrown to and fro, less the farther from it: so no gap opens. Concrete that is still wet is dark. */
   private shaken(material: THREE.Material): void {
     const light = material.onBeforeCompile;
     const key = material.customProgramCacheKey();
     material.onBeforeCompile = (sh, renderer) => {
       light(sh, renderer);
       sh.uniforms.uBlows = this.blows;
+      sh.uniforms.uDamp = this.damp;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uDamp[${POURS}];`).replace('#include <color_fragment>', `#include <color_fragment>
+      if ( vNmMat.x > 0.92 && vNmMat.x < 0.96 ) for ( int i = 0; i < ${POURS}; i ++ ) {
+        vec2 q = abs( vRock.xz - uDamp[ i ].xy );
+        diffuseColor.rgb *= 1.0 - 0.8 * uDamp[ i ].z * ( 1.0 - smoothstep( 0.47, 0.56, max( q.x, q.y ) ) );
+      }`);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nuniform vec4 uBlows[${BLOWS}];`).replace('#include <project_vertex>', `for ( int i = 0; i < ${BLOWS}; i ++ ) {
         vec2 q = abs( position.xz - uBlows[ i ].xy );
         transformed.xz += uBlows[ i ].zw * ( 1.0 - smoothstep( 0.45, 0.95, max( q.x, q.y ) ) );
@@ -166,17 +186,21 @@ export class Walls {
   }
 
   /** Lays anew what has changed. `hits` = the blows that are still felt, by tile. */
-  update({ b, d, map, cfg, config }: Board, hits: ReadonlyMap<number, { age: number; dx: number; dy: number; power: number }>): void {
+  update({ b, d, map, cfg, config }: Board, hits: ReadonlyMap<number, { age: number; dx: number; dy: number; power: number }>, dt = 0): void {
     const { now: laid, laid: now, due } = this;
     [this.laid, this.now] = [laid, now];
     now.clear();
+    this.settled.length = 0;
     for (const key of Object.keys(map.base)) {
       const base = map.base[key];
       if (!base) continue;
+      const strong = STRONG * stepAt(Number(key) % d.width, Math.floor(Number(key) / d.width));
       if (config.buildings[base.def]?.door === true) now.set(Number(key), DOOR);
-      else if (base.wrecked) now.set(Number(key), WRECK);
-      else now.set(Number(key), WALL + HIT * (HURT[crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0)] as number) + (map.mount[key] ? 1 : 0));
+      else if (base.wrecked) now.set(Number(key), WRECK + strong);
+      else now.set(Number(key), WALL + HIT * (HURT[crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0)] as number) + (map.mount[key] ? 1 : 0) + strong);
     }
+    this.out = (x, y) => !onDeck(b, d.width, y * d.width + x);
+    this.pour(d.width, dt);
     const around = (tile: number, far: number): void => {
       due.add(tile);
       for (let y = -far; y <= far; y++) for (let x = -far; x <= far; x++) due.add(tile + y * d.width + x);
@@ -194,30 +218,79 @@ export class Walls {
 
     let n = 0;
     for (const [tile, hit] of hits) {
-      if (n >= BLOWS || (now.get(tile) ?? 0) < WALL) continue;
-      const by = jolt(hit);
-      this.blows.value[n++]?.set((tile % d.width) + 0.5, Math.floor(tile / d.width) + 0.5, hit.dx * by, hit.dy * by);
+      if (n >= BLOWS || plain(now.get(tile) ?? 0) < WALL) continue;
+      this.shake(n++, tile, d.width, hit);
     }
+    for (const [tile, { blow }] of this.pours) if (blow && n < BLOWS) this.shake(n++, tile, d.width, blow);
     for (; n < BLOWS; n++) this.blows.value[n]?.set(0, 0, 0, 0);
+  }
+
+  private shake(n: number, tile: number, width: number, hit: { age: number; dx: number; dy: number; power: number }): void {
+    const by = jolt(hit);
+    this.blows.value[n]?.set((tile % width) + 0.5, Math.floor(tile / width) + 0.5, hit.dx * by, hit.dy * by);
+  }
+
+  /** Begins, carries on and ends the change from granite to concrete. Only a whole wall that was seen as granite shows it. */
+  private pour(width: number, dt: number): void {
+    const { now, laid, pours } = this;
+    // Draft: only the third step, reinforced concrete, has one; it begins from any step below it.
+    const stepOf = (state: number): number => Math.floor(state / STRONG), whole = (state: number): boolean => plain(state) >= WALL && plain(state) < WALL + HIT;
+    const fresh = [...now].filter(([tile, is]) => stepOf(is) === 2 && whole(is) && !pours.has(tile) && whole(laid.get(tile) ?? 0) && stepOf(laid.get(tile) ?? 0) < 2);
+    if (fresh.length <= MANY) {
+      for (const [tile] of fresh) {
+        if (pours.size >= POURS) break;
+        const [x, y] = [tile % width, Math.floor(tile / width)];
+        pours.set(tile, new Pour(x, y, this.look(width), this.stones.material as THREE.Material, this.root));
+        this.before.set(tile, stepOf(laid.get(tile) ?? 0));
+      }
+    }
+    let n = 0;
+    for (const [tile, pour] of pours) {
+      pour.update(dt);
+      const is = now.get(tile) ?? 0;
+      // Torn down, struck or taken back in the meantime: then it is at once what it is.
+      if (pour.age >= POUR.end || stepOf(is) !== 2 || !whole(is)) {
+        pour.dispose();
+        pours.delete(tile);
+        continue;
+      }
+      if (pour.age < POUR.blow) now.set(tile, plain(is) + STRONG * (this.before.get(tile) ?? 0));
+      else if (!pour.laid) {
+        pour.laid = true;
+        pour.update(0);
+        this.settled.push({ x: pour.x + 0.5, y: pour.y + 0.5 });
+      }
+      this.damp.value[n++]?.set(pour.x + 0.5, pour.y + 0.5, pour.laid ? dampAt(pour.age) : 0);
+    }
+    for (; n < POURS; n++) this.damp.value[n]?.set(0, 0, 0);
+  }
+
+  private out: (x: number, y: number) => boolean = () => false;
+  private look(width: number): Parameters<typeof ladder.layStep>[2] {
+    const state = (x: number, y: number): number => this.now.get(y * width + x) ?? 0;
+    return {
+      at: (x, y) => ([null, 'door', 'wreck', 'wall'] as const)[Math.min(WALL, plain(state(x, y)))] ?? null,
+      hurt: (x, y) => Math.max(0, Math.floor((plain(state(x, y)) - WALL) / HIT)),
+      seat: (x, y) => plain(state(x, y)) >= WALL && (plain(state(x, y)) - WALL) % HIT === 1,
+      strong: (x, y) => Math.floor(state(x, y) / STRONG) === 2,
+      step: (x, y) => Math.floor(state(x, y) / STRONG),
+      out: this.out,
+    };
   }
 
   /** Lays what is due, for so many milliseconds; at least one tile. */
   private lay(width: number, ms: number): void {
     const { now, due, body } = this;
     const until = performance.now() + ms;
-    const state = (x: number, y: number): number => now.get(y * width + x) ?? 0;
-    const look = {
-      at: (x: number, y: number) => ([null, 'door', 'wreck', 'wall'] as const)[Math.min(WALL, state(x, y))] ?? null,
-      hurt: (x: number, y: number) => Math.max(0, Math.floor((state(x, y) - WALL) / HIT)),
-      seat: (x: number, y: number) => state(x, y) >= WALL && (state(x, y) - WALL) % HIT === 1,
-    };
+    const look = this.look(width);
     for (const tile of due) {
       due.delete(tile);
       if ((now.get(tile) ?? 0) < WRECK) {
         body.set(tile, null);
         continue;
       }
-      body.set(tile, wall.layTile(tile % width, Math.floor(tile / width), look));
+      const [x, y] = [tile % width, Math.floor(tile / width)];
+      body.set(tile, ladder.layStep(x, y, look));
       if (performance.now() > until) break;
     }
     if (ms === Infinity) body.reserve();
@@ -225,7 +298,7 @@ export class Walls {
 
   /** The bodies inside: a little smaller than the stone, and low where it has broken out. */
   private shade(width: number): void {
-    const tiles = [...this.now].filter(([, is]) => is >= WALL);
+    const tiles = [...this.now].filter(([, is]) => plain(is) >= WALL);
     if (!this.core || this.core.instanceMatrix.count < tiles.length) {
       this.core?.removeFromParent();
       this.core?.dispose();
@@ -239,9 +312,9 @@ export class Walls {
     }
     const { core } = this;
     const m = new THREE.Matrix4();
-    const inset = (beside: number): number => ((this.now.get(beside) ?? 0) >= WALL ? 0 : wall.CORE.inset);
+    const inset = (beside: number): number => (plain(this.now.get(beside) ?? 0) >= WALL ? 0 : wall.CORE.inset);
     tiles.forEach(([tile, is], i) => {
-      const high = is >= WALL + HIT ? wall.CORE.struck : wall.CORE.whole;
+      const high = plain(is) >= WALL + HIT ? wall.CORE.struck : wall.CORE.whole;
       const [l, r, t, u] = [inset(tile - 1), inset(tile + 1), inset(tile - width), inset(tile + width)];
       core.setMatrixAt(i, m.makeScale(1 - l - r, high, 1 - t - u).setPosition((tile % width) + 0.5 + (l - r) / 2, high / 2, Math.floor(tile / width) + 0.5 + (t - u) / 2));
     });
@@ -251,6 +324,7 @@ export class Walls {
   }
 
   dispose(): void {
+    for (const pour of this.pours.values()) pour.dispose();
     this.root.removeFromParent();
     this.body.geometry.dispose();
     (this.stones.material as THREE.Material).dispose();
