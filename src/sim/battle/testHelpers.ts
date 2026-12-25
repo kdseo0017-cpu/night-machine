@@ -14,6 +14,7 @@ import { amountOf, change, lay, total } from './goods';
 import { placeBuilding } from '../map/edit';
 import type { TileIndex } from '../map/types';
 import { makeMonster } from './monsters';
+import { sideOf } from './raid';
 import type { BattleState, DeckObject, Monster, Otter } from './types';
 
 export interface Bench {
@@ -343,4 +344,11 @@ export function disarm(t: Bench): void {
 
 export function eventsOf<T extends GameEvent['type']>(events: GameEvent[], type: T): Extract<GameEvent, { type: T }>[] {
   return events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
+}
+
+/** The raid that is on comes from this direction instead, as if its side had been the next in turn. */
+export function fromSide(t: Bench, dirX: number, dirY: number): void {
+  Object.assign(t.b.raid!, { dirX, dirY });
+  const side = sideOf({ dirX, dirY });
+  t.b.sides = [...t.b.sides.filter((s) => s !== side), side];
 }

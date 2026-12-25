@@ -17,7 +17,7 @@ import { jobWaits, openRepairs } from './jobs';
 import { jobTiles } from './placement';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, type PowerClaim } from './power';
-import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, putObject, stageRaid, supplies, type Bench, fell, BARE, giving } from './testHelpers';
+import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, putObject, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
 import type { Monster } from './types';
 
 const B = battleConfig.battle;
@@ -743,8 +743,7 @@ describe('otters', () => {
     disarm(t);
     stageRaid(t, [[4, -40]], 1e6);
     t.b.monsters[0]!.wake = 1e9;
-    t.b.raid!.dirX = 0;
-    t.b.raid!.dirY = -1000;
+    fromSide(t, 0, -1000);
     t.step({ type: 'lever.set', down: true });
     t.run(t.seconds(16));
     const steps = t.b.objects.filter((o) => t.config.battle.objects[o.def]!.firingStep).map((o) => o.tile);
@@ -907,7 +906,7 @@ describe('nobody waits for good', () => {
     for (const x of [1, 7]) t.step({ type: 'build.place', def: 'door', tile: t.at(x, 3), turned: false });
     t.until(() => t.b.jobs.length === 0, t.seconds(60));
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
-    Object.assign(t.b.raid!, { dirX: 0, dirY: -1000 });
+    fromSide(t, 0, -1000);
     t.step({ type: 'lever.set', down: true });
     t.run(t.seconds(16));
     t.step(...[1, 7].map((x) => ({ type: 'door.lock' as const, tile: t.at(x, 3), locked: true })));
