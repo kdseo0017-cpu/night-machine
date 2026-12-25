@@ -1,0 +1,68 @@
+/** The note about the tile under the mouse. */
+import type { Board } from '../sim/battle/battle';
+import { objectDef } from '../sim/battle/derive';
+import { readFuel } from '../sim/battle/devices';
+import { volumeOf } from '../sim/battle/goods';
+import { hungBefore } from '../sim/battle/rig';
+import type { Controls } from './controls';
+import { t } from './i18n';
+import { RIGHT_BUTTON, escape, goodsText } from './bits';
+import { bunkerAt } from './rescueCall';
+import type { Session } from './session';
+import { deviceLine, groundLine, planKey, planText, whyOff } from './stateLines';
+
+/** The note about the tile under the mouse. */
+export function tileHtml(session: Session, board: Board, controls: Controls): string {
+  const { hover, tool } = controls;
+  if (hover < 0 || session.playback) return '';
+  const { b, cfg, d, map } = board;
+  const aim = controls.monster >= 0 ? controls.aimed(board) : null;
+  if (aim && 'turrets' in aim.by) {
+    const { order, why } = aim;
+    if (order?.type === 'turret.aim') return `${RIGHT_BUTTON}${escape(t(order.monster < 0 ? 'turret.let' : 'turret.send'))}`;
+    if (why) return `<span class="bad">${escape(t(`reason.${why}`))}</span>`;
+  }
+  const plan = controls.planAt(board, hover);
+  if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover) : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
+  const chosen = b.otters.find((o) => o.id === controls.sent(board));
+  if (chosen) {
+    const problem = controls.sendProblem(board);
+    return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : `${RIGHT_BUTTON}${escape(t('otter.sendTo', { name: t(chosen.name) }))}`;
+  }
+  if (plan) return `<b>${escape(t(planKey(plan)))}</b>${planText(session, board, plan, hover)}${controls.orders(board) ? '' : `<span class="dim">${escape(t('plan.cancel'))}</span>`}`;
+  const key = String(hover);
+  const mount = map.mount[key];
+  const base = map.base[key];
+  const object = b.objects.find((o) => o.id === d.objectOn[hover]);
+  const names = [mount?.def, object?.def, base?.def].filter((x): x is string => x !== undefined).map((x) => t(`thing.${x}`));
+  const goods = goodsText(b.stock[key]);
+  const crop = b.crops[key];
+  if (names.length === 0) {
+    const grown = cfg.day.crops[crop?.def ?? ''];
+    const about = crop && grown ? `<b>${escape(t(`thing.${crop.def}`))}</b><div>${escape(!crop.sown ? t('crop.bare') : crop.grown >= grown.hours ? t('crop.ripe', { n: grown.yield }) : t('crop.grows', { n: Math.ceil(grown.hours - crop.grown) }))}</div>` : '';
+    return about + (goods ? `<b>${escape(t('thing.floor'))}</b>${escape(goods)}` : '');
+  }
+  const hp = base && !base.wrecked ? (cfg.structures[base.def]?.hp ?? 0) : object ? objectDef(cfg, object).hp : 0;
+  const lines: string[] = [];
+  if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
+  if (mount && (b.aiming[key]?.onSince ?? 0) < 0) lines.push(whyOff(session, board, mount.def));
+  if (object && objectDef(cfg, object).device) lines.push(deviceLine(board, object));
+  if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);
+  if (object && objectDef(cfg, object).tankVolume > 0) lines.push(`<div>${volumeOf(cfg, object.holds)} / ${objectDef(cfg, object).tankVolume}</div>`);
+  if (object && objectDef(cfg, object).fuelStore) lines.push(`<div>${escape(t('fuel.hours', { n: Math.floor(readFuel(board).store) }))}</div>`);
+  if (hp > 0) lines.push(`<span class="dim">${Math.ceil(hp - (b.damage[key] ?? 0))} / ${hp}</span>`);
+  return `<b>${escape(names.join(' · '))}</b>${lines.join('')}`;
+}
+
+/** The note about a tile before the hull: the rig, a rock or a vein, or goods that lie there. */
+function outsideHtml(board: Board, tile: number): string {
+  const { b, cfg, d } = board;
+  const rig = hungBefore(board, tile);
+  if (rig) return `<b>${escape(t(`thing.${rig.def}`))}</b>${deviceLine(board, rig)}${groundLine(board, rig)}`;
+  const old = bunkerAt(board, tile);
+  if (old) return `<b>${escape(t('thing.bunker'))}</b>${escape(t(old === 'calls' ? 'call.title' : `bunker.${old}`))}`;
+  const kind = Object.keys(cfg.terrain)[(d.land[tile] ?? 0) - 1];
+  if (kind !== undefined) return `<b>${escape(t(`thing.${kind}`))}</b>`;
+  const goods = goodsText(b.stock[String(tile)]);
+  return goods && `<b>${escape(t('thing.floor'))}</b>${escape(goods)}`;
+}

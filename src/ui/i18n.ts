@@ -564,6 +564,9 @@ const EN = {
   'shares.ifAll': 'Fight, if all fire',
   'shares.engine': 'Engine',
   'shares.each': '{n} each',
+  'shares.atOnce': 'Can fire at once: {n} of {all}',
+  'gauge.atOnce': 'Fire at once {n} →',
+  'gauge.after': '{n}',
   'shares.slow': 'slowed {n}%',
   'shares.warm': 'not cooled',
   'shares.dark': 'no light',
@@ -857,7 +860,6 @@ const EN = {
   'skill.medicine': 'Care',
   'skill.research': 'Research',
   'skill.mining': 'Mining',
-  ...START_EN,
   ...RESCUE_EN,
   'nav.build': 'Build (B)',
   'nav.table': 'Work table (T)',
@@ -876,6 +878,7 @@ const EN = {
   'rack.together': 'All {n} that touch',
   'rack.alone': 'Only this one',
   'skill.limit': 'up to {n}',
+  ...START_EN,
 } as const;
 
 export type TextKey = keyof typeof EN;
@@ -1442,6 +1445,9 @@ const KO: Record<TextKey, string> = {
   'shares.ifAll': '전투 전력 (모두 쏠 때)',
   'shares.engine': '엔진',
   'shares.each': '하나에 {n}',
+  'shares.atOnce': '동시에 쏠 수 있는 포탑 {n} / {all}대',
+  'gauge.atOnce': '동시 발사 {n} →',
+  'gauge.after': '{n}대',
   'shares.slow': '느려짐 {n}%',
   'shares.warm': '차갑지 않음',
   'shares.dark': '빛 없음',
@@ -1735,7 +1741,6 @@ const KO: Record<TextKey, string> = {
   'skill.medicine': '돌봄',
   'skill.research': '연구',
   'skill.mining': '채굴',
-  ...START_KO,
   ...RESCUE_KO,
   'nav.build': '건설 (B)',
   'nav.table': '작업표 (T)',
@@ -1754,6 +1759,7 @@ const KO: Record<TextKey, string> = {
   'rack.together': '붙어 있는 {n}개 모두',
   'rack.alone': '이것만',
   'skill.limit': '최대 {n}',
+  ...START_KO,
 };
 
 export const TEXTS = { en: EN, ko: KO } as const;

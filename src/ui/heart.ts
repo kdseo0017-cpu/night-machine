@@ -5,6 +5,7 @@
 import type { Board } from '../sim/battle/battle';
 import { fuelRate, full, heldFuel, homeLine, readFuel } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
+import { atOnce } from '../sim/battle/power';
 import { awaitsFuel } from '../sim/battle/travel';
 import { escape, meter, powerBar, sender } from './bits';
 import { SIGNS } from './gizmos';
@@ -32,9 +33,10 @@ export function heartCard(session: Session, board: Board): string {
   const filled = full(board) && !ordered;
   const fill = sender({ type: 'fuel.fill', on: !ordered }, escape(t(ordered ? 'fuel.filling' : filled ? 'fuel.full' : 'fuel.fill')), ordered, { ask: 'fuel', off: filled });
   const fuel = `<div class="fuel"><div>${meter(t('fuel.store'), heldFuel(board), cfg.fuel.capacity, '#ff9a2e')}<div class="dim">${escape(t('fuel.hours', { n: Math.floor(store) }))} · ${escape(t('fuel.elsewhere', { n: Math.floor(elsewhere) }))}</div></div>${fill}</div>`;
+  const can = atOnce(board.config, fight.output, board.map.mount);
   // Both bars on one scale, so that what the generator gives is as long in the one as in the other.
   const scale = Math.max(home.output, home.asked, fight.asked);
-  const power = sharesHtml('home', t('shares.home'), home, scale, !b.leverDown, b.raid !== null) + sharesHtml('fight', t(isFought(board) ? 'shares.fight' : 'shares.ifAll'), fight, scale, b.leverDown);
+  const power = sharesHtml('home', t('shares.home'), home, scale, !b.leverDown, b.raid !== null) + sharesHtml('fight', t(isFought(board) ? 'shares.fight' : 'shares.ifAll'), fight, scale, b.leverDown, false, can.all > 0 ? `<div class="atOnce">${escape(t('shares.atOnce', { n: can.can, all: can.all }))}</div>` : '');
   const pulls = `<div id="pulls">${driveHtml(session, board)}${leverHtml(session, board)}</div>${courseHtml(session, board)}`;
   const raise = upgradeHtml(board);
   // In a raid every second counts: the lever comes first.
@@ -52,10 +54,10 @@ function stateOf(session: Session, board: Board, home: Shares): [string, boolean
   return [t(b.travel.phase === 'moving' ? 'heart.drives' : 'heart.enough'), false];
 }
 
-/** How the power is shared out on one `side`: the same for both but for the colour, which is bright on the side that holds `now`. `folded` = its bar alone, as for the home in a raid: the fight has the screen. */
-export function sharesHtml(side: 'home' | 'fight', name: string, shares: Shares, scale: number, now: boolean, folded = false): string {
+/** How the power is shared out on one `side`: the same for both but for the colour, which is bright on the side that holds `now`. `folded` = its bar alone, as for the home in a raid: the fight has the screen. `note` = a line under the bar. */
+export function sharesHtml(side: 'home' | 'fight', name: string, shares: Shares, scale: number, now: boolean, folded = false, note = ''): string {
   const { asked, output, kinds, share } = shares;
-  return `<div class="shares ${side}${now ? '' : ' waits'}"><div class="state"><b>${escape(name)}</b><span class="${asked > output ? 'bad' : ''}">${asked} / ${output}</span></div>${powerBar(side, shares, scale, BAR_WIDTH)}${folded ? '' : `<div class="kinds" data-keep="${side}">${kinds.map((k) => rowHtml(side, k, share)).join('')}</div>`}</div>`;
+  return `<div class="shares ${side}${now ? '' : ' waits'}"><div class="state"><b>${escape(name)}</b><span class="${asked > output ? 'bad' : ''}">${asked} / ${output}</span></div>${powerBar(side, shares, scale, BAR_WIDTH)}${note}${folded ? '' : `<div class="kinds" data-keep="${side}">${kinds.map((k) => rowHtml(side, k, share)).join('')}</div>`}</div>`;
 }
 
 const nameOf = (id: string): string => t(id === 'engine' ? 'shares.engine' : `thing.${id}`);
@@ -134,4 +136,9 @@ export function shareTip(session: Session, board: Board, ask: string): string {
   if (!asked) return '';
   const states = statesOf({ ...asked.kind, ones: asked.ones });
   return states.length < 2 ? '' : `<b>${escape(nameOf(asked.kind.id))}</b>${states.map(([state, n]) => stateText(state, n, Infinity, asked.share)).join(' · ')}`;
+}
+
+/** How many can fire at once, before and after the turret in hand stands there; the second is a warning when it is less. */
+export function atOnceHtml([before, after]: readonly [number, number]): string {
+  return `<div class="atOnce">${escape(t('gauge.atOnce', { n: before }))} <b class="${after < before ? 'bad' : ''}">${escape(t('gauge.after', { n: after }))}</b></div>`;
 }

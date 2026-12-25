@@ -44,7 +44,7 @@ import { portraits } from './portraits';
 import { Ruts } from './ruts';
 import { heartShare, scheme } from './scheme';
 import { GroundSigns } from './groundsigns';
-import { GRAPHITE, GUN_EDGE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type LampDef } from './tiers';
+import { GRAPHITE, GUN_EDGE, HEART, KEEP, LAMPS, SHARD, SWING, shadeAt, tierAt, type LampDef } from './tiers';
 import { World } from './world';
 
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
@@ -278,7 +278,9 @@ export class LookPainter implements Painter {
     shared.uEatPale.value.setFromColor(GRAPHITE.pale);
     shared.uReliefK.value.set(show.ground.x, show.ground.y, 1, 0.9);
     const day = show.daylight * (1 - show.gloom);
-    const keep = KEPT.light * combat * (1 - day);
+    const shade = shadeAt(combat);
+    shared.uShade.value = shade;
+    const keep = KEPT.light * combat * (1 - day * shade);
     shared.uKeepDir.value.copy(KEEP.dir);
     shared.uKeepCol.value.set(KEPT.color.r * keep, KEPT.color.g * keep, KEPT.color.b * keep, KEPT.floor);
     const rim = GUN_EDGE.light * (1 - day);

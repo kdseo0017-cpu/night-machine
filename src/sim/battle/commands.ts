@@ -6,8 +6,8 @@ import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMount
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type MakeWay, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
 import { orderAim } from './byHand';
-import { enter, isCrew } from './crew';
 import { CROP_LIMIT, switchCrops } from './crops';
+import { enter, isCrew } from './crew';
 import { orderErrand } from './errands';
 import { asksNothing } from './food';
 import { placeModule } from './modules';

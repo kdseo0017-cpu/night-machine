@@ -18,7 +18,7 @@ import { t } from './i18n';
 import { allFound } from './research';
 import { callFacts, callSpot } from './rescueCall';
 import type { Session } from './session';
-import { spanText } from './words';
+import { spanText } from './timeWords';
 
 type Colour = 'red' | 'yellow' | 'green';
 

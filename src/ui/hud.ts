@@ -12,7 +12,7 @@ import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
-import { shareTip, tilesOfShare } from './heart';
+import { atOnceHtml, shareTip, tilesOfShare } from './heart';
 import { fightShares, outlookShares } from './shares';
 import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
@@ -30,7 +30,11 @@ import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
 import { escape, loneBar, otterFace, swatch } from './bits';
-import { adviceText, clockText, doing, givesText, graceText, otterGizmos, otterHtml, raidHtml, raidResultHtml, spanText, thingCard, thingGizmos, tileHtml } from './words';
+import { doing, otterGizmos, otterHtml } from './otterCard';
+import { raidHtml, raidResultHtml } from './raidNotes';
+import { givesText, thingCard, thingGizmos } from './thingCard';
+import { tileHtml } from './tileNote';
+import { adviceText, clockText, graceText, spanText } from './timeWords';
 
 /**
  * Below this many pixels the panels take their small arrangement (`small` in style.css): the bar in two rows, everything
@@ -948,6 +952,8 @@ export class Hud {
       const line = byId(id).getBoundingClientRect();
       if (line.height > 0 && x < line.right / k && x + w > line.left / k && y < line.bottom / k && y + h > line.top / k) y = line.bottom / k + 6;
     }
+    const era = byId('era').getBoundingClientRect();
+    if (era.height > 0 && x < era.right / k && x + w > era.left / k && y < era.bottom / k && y + h > era.top / k) y = Math.max(6, byId('corner').getBoundingClientRect().top / k - h - 6);
     // Nor does it lie over the open options: it steps aside.
     const menu = byId('menu').getBoundingClientRect();
     if (menu.height > 0 && x + w > menu.left / k && y + h > menu.top / k && y < menu.bottom / k) x = Math.max(6, menu.left / k - w - 8);
@@ -1026,7 +1032,7 @@ export class Hud {
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
     // A stroke passes over what is as good already without a word; a single click still says why.
     const said = preview.problem === 'noBetter' ? null : preview.problem;
-    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) : '') + turns;
+    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) + atOnceHtml(gauge.atOnce) : '') + turns;
   }
 
   // ---- the end

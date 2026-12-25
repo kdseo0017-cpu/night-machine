@@ -10,7 +10,8 @@ import { Notes } from './notes';
 import { bunkerAt, callFacts, callHtml, callSpot, RECORDED, tapeHtml } from './rescueCall';
 import { Session } from './session';
 import { signsOf } from './signs';
-import { spanText, tileHtml } from './words';
+import { tileHtml } from './tileNote';
+import { spanText } from './timeWords';
 import './testHouse';
 
 const R = battleConfig.battle.rescue;

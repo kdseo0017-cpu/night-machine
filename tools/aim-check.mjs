@@ -84,7 +84,7 @@ const bare = (p) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.c
 const wants = [...reach(now, flame).filter((m) => m.def === 'shelled'), ...reach(now, flame)];
 let target;
 for (const m of wants) if (!target && (await bare(await body(m.id)))) target = m;
-expect(target !== undefined, `a monster in reach of the turret at ${at(flame)} can be clicked on`);
+expect(target !== undefined, `a monster in reach of the turret at ${at(flame)} can be clicked on (${target?.def})`);
 const gun = await spot(...at(flame));
 // The turret stands high on its wall: the picture leans, so it is seen a little above its tile.
 await press(gun);
@@ -124,7 +124,7 @@ await page.mouse.move(gun.x, gun.y);
 await page.mouse.dblclick(gun.x, gun.y);
 await wait(300);
 await film();
-expect(/×2/.test(await page.textContent('#info')), `a double click picks both (${(await page.textContent('#info')).slice(0, 40)})`);
+expect((await page.textContent('#info')).includes(`×${flames.length}`), `a double click picks all ${flames.length} (${(await page.textContent('#info')).slice(0, 40)})`);
 now = await read();
 let next;
 for (const m of [...reach(now, flame).filter((x) => x.def === 'shelled'), ...reach(now, flame)]) if (!next && (await bare(await body(m.id)))) next = m;
@@ -134,6 +134,34 @@ if (next) {
 }
 await page.mouse.move(12, height / 2);
 await picture('4-all-picked');
+// It stays on that one until it is dead or out of range, and then aims by itself again; in this raid the turret may fall first.
+if (next) {
+  const sentNow = async () => (await read()).byHand[flame];
+  await page.mouse.move(12, height / 2);
+  await page.click('#pause');
+  let held = 0;
+  let other = false;
+  let last;
+  while (held < 5000 && (await sentNow()) !== undefined) {
+    if ((await sentNow()) !== next.id) other = true;
+    await film(1);
+    last = (await read()).monsters.find((m) => m.id === next.id);
+    held++;
+  }
+  const far = last ? Math.hypot(last.x - at(flame)[0], last.y - at(flame)[1]) : 0;
+  const { raid, leverDown, mount } = await read();
+  const { wrecked } = mount[flame];
+  expect(held > 0 && !other && raid && leverDown && (wrecked || !last || far > 7), `it stays on it (${next.def}) for ${held} pictures, until ${wrecked ? 'the turret itself is wrecked' : last ? `it is out of range (${far.toFixed(1)} tiles)` : 'it is dead'}`);
+  const aims = wrecked || (await page.evaluate((tile) => {
+    for (let i = 0; i < 300; i++) {
+      globalThis.nightMachine.film(1 / 30, true);
+      const { battle } = globalThis.nightMachine.world().state;
+      if (battle.aiming[tile]?.onSince >= 0 && battle.byHand === undefined) return true;
+    }
+    return false;
+  }, flame));
+  if (!wrecked) expect(aims, 'then it goes on by itself');
+}
 await browser.close();
 console.log(failed === 0 ? `all of it is so; pictures in ${out}` : `${failed} things are not so`);
 process.exit(failed === 0 ? 0 : 1);

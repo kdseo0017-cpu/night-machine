@@ -326,6 +326,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #tip b { display: block; }
 #tip .mouse { width: 12px; height: 17px; margin-right: 6px; vertical-align: -4px; }
 #tip .bar { width: 240px; margin: 3px 0; }
+.atOnce { flex: none; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+#tip .atOnce b { display: inline; }
 /* The bar of the power: its frame is the generator's output. */
 /* Power at home and in a fight: one form, told apart by the colour alone. */
 .home { --tone: #63b3e4; --past-tone: var(--red); }

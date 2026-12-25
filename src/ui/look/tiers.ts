@@ -84,6 +84,14 @@ export const ROOM = {
  */
 export const KEEP = { color: C('#8fb0dc'), light: 0.72, floor: 0.12, dir: new THREE.Vector3(-0.62, 0.5, -0.6).normalize() };
 
+/**
+ * By day a sun over the open roofs would hide that the rooms have lost their light: while the lever is down the hull and
+ * what is on it take only this share of sun and sky. The ground outside keeps its thin sun. [Claude, for testing]
+ */
+export const FIGHT_SHADE = 0.2;
+/** That share while the lever scene runs: `combat` 0-1. */
+export const shadeAt = (combat: number): number => lerp(1, FIGHT_SHADE, combat);
+
 /** The faint light on the edges of the guns by night. [Claude, for testing] */
 export const GUN_EDGE = { color: C('#a9bfdc'), light: 0.3 };
 

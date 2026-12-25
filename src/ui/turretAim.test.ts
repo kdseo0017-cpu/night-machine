@@ -9,7 +9,8 @@ import { Controls } from './controls';
 import { setLang, t } from './i18n';
 import { Session } from './session';
 import { signsOf } from './signs';
-import { thingCard, tileHtml } from './words';
+import { thingCard } from './thingCard';
+import { tileHtml } from './tileNote';
 import './testHouse';
 
 beforeAll(() => setLang('en'));

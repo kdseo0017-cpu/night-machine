@@ -16,7 +16,7 @@ import { cardOf, MARK_SIGNS, needMark, pageHtml, productHtml, tableHtml, targetH
 import { Saves } from './saves';
 import { Session } from './session';
 import { shade, skillFacts, skillList } from './skills';
-import { otterGizmos } from './words';
+import { otterGizmos } from './otterCard';
 import './testHouse';
 
 const B = battleConfig.battle;

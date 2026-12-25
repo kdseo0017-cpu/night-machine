@@ -6,7 +6,7 @@ import type { GameCommand } from '../sim/types';
 import { setLang, t } from './i18n';
 import { raiseHtml } from './raising';
 import { Session } from './session';
-import { panelHtml } from './words';
+import { panelHtml } from './thingCard';
 import './testHouse';
 
 const { steps } = battleConfig.battle.walls;
