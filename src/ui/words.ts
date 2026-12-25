@@ -23,7 +23,7 @@ import { t } from './i18n';
 import { itemLook } from './looks';
 import { researchHtml, restText } from './research';
 import { cropHtml, freshText, lacks, needsHtml, roomHtml, targetHtml } from './panels';
-import { escape, goodsText, meter, sender, swatch, toTable } from './bits';
+import { RIGHT_BUTTON, escape, goodsText, meter, sender, swatch, toTable } from './bits';
 import type { Session } from './session';
 
 export function clockText(hour: number): string {
@@ -186,10 +186,10 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   const { b, cfg, d, map } = board;
   const plan = controls.planAt(board, hover);
   if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover) : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
-  const chosen = b.otters.find((o) => o.id === controls.selected);
-  if (chosen && commandable(board, chosen)) {
+  const chosen = b.otters.find((o) => o.id === controls.sent(board));
+  if (chosen) {
     const problem = controls.sendProblem(board);
-    return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : escape(t('otter.sendTo', { name: t(chosen.name) }));
+    return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : `${RIGHT_BUTTON}${escape(t('otter.sendTo', { name: t(chosen.name) }))}`;
   }
   if (plan) return `<b>${escape(t(`thing.${plan.def}`))}</b>${planText(session, board, plan, hover)}${controls.orders(board) ? '' : `<span class="dim">${escape(t('plan.cancel'))}</span>`}`;
   const key = String(hover);

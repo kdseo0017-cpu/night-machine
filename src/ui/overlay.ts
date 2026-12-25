@@ -16,6 +16,8 @@ import type { Show } from './show';
 import { borderOf, deviceLamp, planShare, type Signs } from './signs';
 
 const TAU = 2 * Math.PI;
+/** Milliseconds for which the ring on the tile an otter was sent to is seen. */
+const RING = 450;
 const GOOD = '#5dff9a';
 const BAD = '#ff5a4c';
 const PLAN = '#7fd0ff';
@@ -72,6 +74,7 @@ export class Overlay {
     this.courseSigns(ctx, session, board, controls, px);
 
     this.otterSigns(ctx, session, board, controls, px);
+    this.ring(ctx, d.width, controls, px);
     this.arrowBelowText = false;
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
   }
@@ -384,6 +387,18 @@ export class Overlay {
       if (need) needSign(ctx, x, y - 0.86, need);
       else if (o.asleep) snore(ctx, x + 0.3, y - 0.45, (performance.now() - this.start) / 1000);
     });
+  }
+
+  /** Where an otter was just sent: one thin ring that closes in on the tile and fades. The next order takes it along, so it never blinks in two places. */
+  private ring(ctx: Ctx, width: number, { ring: { tile, since } }: Controls, px: number): void {
+    const gone = (performance.now() - since) / RING;
+    if (tile < 0 || gone >= 1) return;
+    ctx.globalAlpha = 0.9 * (1 - gone);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2 * px;
+    disc(ctx, (tile % width) + 0.5, Math.floor(tile / width) + 0.5, 0.5 - 0.25 * gone);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   // ---- the alarm's arrow

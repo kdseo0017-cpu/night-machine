@@ -56,7 +56,10 @@ const FORGET = 5 * 60_000;
 let givenUp = false;
 const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
 let painter: Painter = makePainter();
-const controls = new Controls(refuse, () => sound.play('click'));
+const controls = new Controls(refuse, () => sound.play('click'), (reason) => {
+  hud.beside(t(`reason.${reason}`));
+  sound.play('refuse');
+});
 const overlay = new Overlay();
 const notes = new Notes();
 const saves = new Saves();
@@ -605,12 +608,17 @@ addEventListener('pointerup', () => (document.activeElement as HTMLElement | nul
 
 /** The space bar: `used` = the view was dragged while it was down. */
 let space = { held: false, used: false };
-/** `button` = the one that is down, `pan` = it can only move the view. */
-const press = { down: false, moved: false, button: 0, pan: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false, painting: false, marking: false, wipe: null as ReturnType<Controls['wipes']> };
+/** `button` = the one that is down, `pan` = it can only move the view, `sent` = it has sent an otter somewhere and means nothing more. */
+const press = { down: false, moved: false, button: 0, pan: false, sent: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false, painting: false, marking: false, wipe: null as ReturnType<Controls['wipes']> };
 
 /** Pixels of the picture per pixel of the page. */
 function pixelRatio(): number {
   return show.camera.dots;
+}
+
+/** The right button has gone down: does it send an otter? With space held it moves the view. */
+function sends(): boolean {
+  return !space.held && !session.playback && controls.send(session);
 }
 
 function point(e: { clientX: number; clientY: number }): Seen {
@@ -629,6 +637,7 @@ view.addEventListener('pointerdown', (e) => {
   if (e.button === 0) closeMenu();
   view.setPointerCapture(e.pointerId);
   const board = session.board();
+  const sent = e.button === 2 && sends();
   // The middle button, the right one and any with space held move the view (docs/design/raids-screen.md, 1.12.1), but the
   // right one that goes down on a plan wipes.
   const pan = e.button !== 0 || space.held;
@@ -637,9 +646,9 @@ view.addEventListener('pointerdown', (e) => {
   const painting = !pan && controls.draws(board) && !session.playback;
   controls.startStroke(at.x, at.y);
   const marking = !pan && !painting && !session.playback && controls.startMarking(board);
-  const wipe = !session.playback && !space.held && e.button !== 1 ? controls.wipes(board, e.button === 2) : null;
+  const wipe = !session.playback && !space.held && !sent && e.button !== 1 ? controls.wipes(board, e.button === 2) : null;
   if (painting) controls.use(session, at.x, at.y, at.otters);
-  Object.assign(press, { painting, marking, wipe, pan, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(board, controls.hover) : null });
+  Object.assign(press, { painting, marking, wipe, pan, sent, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(board, controls.hover) : null });
 });
 view.addEventListener('pointermove', (e) => {
   mouse.over = true;
@@ -655,11 +664,13 @@ view.addEventListener('pointermove', (e) => {
     }
   }
   // With a tool in hand the left button leaves the view where it is.
-  if (press.down && press.moved && !press.dragging && !press.painting && !press.marking && !press.wipe && (press.pan || controls.tool.kind === 'hand')) {
+  if (press.down && press.moved && !press.dragging && !press.painting && !press.marking && !press.wipe && !press.sent && (press.pan || controls.tool.kind === 'hand')) {
     const k = pixelRatio();
     show.camera.pan((e.clientX - mouse.x) * k, (e.clientY - mouse.y) * k);
   }
   const to = point(e);
+  // While another button is down, for one that drags the view, a press comes as a move.
+  if (press.down && e.button === 2 && (e.buttons & 2) !== 0) sends();
   if (press.down && press.painting) controls.paint(session, to.x, to.y);
   if (press.down && press.moved && press.wipe) controls.wipe(session, to.x, to.y);
 });
@@ -674,6 +685,7 @@ view.addEventListener('pointerup', (e) => {
     if (press.dragging) controls.reset();
     return;
   }
+  if (press.sent) return;
   if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
   if (session.playback || press.pan || press.painting) return;
   if (press.marking) controls.endMarking(session);
@@ -691,7 +703,8 @@ view.addEventListener('pointerleave', () => {
   mouse.over = false;
   if (!press.down) controls.hover = -1;
 });
-view.addEventListener('contextmenu', (e) => e.preventDefault());
+// The browser's own menu never opens, wherever the button is let go.
+addEventListener('contextmenu', (e) => e.preventDefault());
 view.addEventListener(
   'wheel',
   (e) => {

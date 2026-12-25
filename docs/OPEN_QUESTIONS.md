@@ -594,6 +594,19 @@ Third pass (2026-12-22):
 - Working out every turret's target each tick costs little: 62 monsters against 8 turrets and a mortar take 0.08 ms a tick instead of 0.03, 22 turrets and 10 mortars 0.28 instead of 0.04. A tick is 33 ms long.
 - Extra firing steps do not pay for the bots: the stepper wins less often than the saver. They fill three corners and two sides with steps before they save for the mortar, and never send an otter by hand.
 
+## The right button gives orders (2026-12-25)
+
+The director decided: the left button chooses, the right one gives orders. An armed otter goes where the right button is pressed, at the press.
+
+### Claude's choices (built this way, not approved yet)
+
+- **RB-R1 A window beside an armed otter.** While the window of a turret, a machine or a piece of furniture is open, the armed otter that was selected before keeps its ring, and the right button still sends it. Escape, the ✕ of that window or another click on the thing closes only the window; the otter is then the one selected again, and the next Escape or ✕ lets go of it. An otter at work is no longer selected once such a window is open, as before.
+- **RB-R2 What a left click opens** with an armed otter selected: everything that stands or is planned on the deck, walls and plans too, and the rig on the hull. Rocks and veins count as "off the machine": the click lets go, the next one chooses the rock.
+- **RB-R3 Off the machine and on walls** an armed otter is refused with "Otters cannot stand here". One at work gets the same words there instead of "Arm this otter first", since being armed would not help. The right click never closes a window while an otter is selected; Escape does.
+- **RB-R4 Two buttons.** The right button also counts while the left or the middle one drags the picture. With space held it moves the view, and only a click without a drag is an order.
+- **RB-R5 The ring** closes in on the tile and fades within 0.45 s. There is only ever one: the next order takes it along, so five orders in a second are one ring that jumps and no field of flashes. The word beside the mouse stands 1.5 s.
+- `tools/hand-check.mjs` plays all of it with a real mouse.
+
 ## Small windows (2026-12-25)
 
 The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.

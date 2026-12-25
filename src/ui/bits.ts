@@ -17,6 +17,9 @@ export function swatch(item: string): string {
   return `<i class="swatch" style="background:${face};border-color:${light} ${dark} ${dark} ${light}"></i>`;
 }
 
+/** A mouse with its right button filled: what is said beside it is done with that button. */
+export const RIGHT_BUTTON = '<svg class="mouse" viewBox="0 0 14 20"><path d="M7 1h0a6 6 0 0 1 6 6v1.5H7z" fill="currentColor"/><rect x="1" y="1" width="12" height="18" rx="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1 8.5h12M7 1v7.5" stroke="currentColor" stroke-width="1.3"/></svg>';
+
 /** A face that shows a step of the mood, 0 = the lowest. */
 export function face(step: number): string {
   const at = Math.max(0, Math.min(MOOD_COLORS.length - 1, step));
