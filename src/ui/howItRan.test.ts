@@ -4,7 +4,7 @@ import { Gatherer, MOST, readStretches, STRETCH, type Around, type Picture, type
 import { parseRecord, parseSlot, Session } from './session';
 import { blame, CARD, report } from '../../tools/ran/read';
 
-const AROUND: Around = { hour: 31.5, tickRate: 20, painter: 'look high', counts: { drawCalls: 400, triangles: 500_000 }, window: [1920, 1080, 1.25] };
+const AROUND: Around = { hour: 31.5, tickRate: 20, painter: 'look high', counts: { drawCalls: 400, triangles: 500_000, cardSum: { ms: 0, pictures: 0 } }, window: [1920, 1080, 1.25] };
 
 /** Feeds pictures of one kind for so many seconds. */
 function feed(g: Gatherer, list: Stretch[], seconds: number, p: Partial<Picture> = {}, from = 0, around = AROUND): number {
@@ -67,6 +67,22 @@ describe('how the game ran, beside its record', () => {
     expect(list[1]).toMatchObject({ asked: 3, ran: 3, lowered: [] });
   });
 
+  it('has what the card took, where the browser tells it', () => {
+    const list: Stretch[] = [];
+    const g = new Gatherer();
+    const told = (ms: number, pictures: number): Around => ({ ...AROUND, counts: { ...AROUND.counts, cardSum: { ms, pictures } } });
+    feed(g, list, 2, {}, 0, told(100, 10));
+    g.close();
+    feed(g, list, 2, {}, 0, told(340, 20));
+    g.close();
+    // The sum was begun anew.
+    feed(g, list, 2, {}, 0, told(15, 5));
+    g.close();
+    feed(g, list, 2, {}, 0, told(15, 5));
+    g.close();
+    expect(list.map((s) => s.card)).toEqual([10, 24, 3, null]);
+  });
+
   it('another painter begins another line', () => {
     const list: Stretch[] = [];
     const g = new Gatherer();
@@ -84,7 +100,7 @@ describe('how the game ran, beside its record', () => {
     for (let i = 0; i < lines; i++) {
       const bad = i === 40;
       for (let k = 0; k < 6; k++) g.lowered(12, 6, 0.55);
-      tick = feed(g, list, STRETCH, { gap: bad ? 160.4 : 48 + (i % 5) / 3, rules: 11.1, draw: 12.2, own: 41.3, speed: 12 }, tick, { ...AROUND, hour: 1000.5, counts: { drawCalls: 1999, triangles: 1_999_999 } });
+      tick = feed(g, list, STRETCH, { gap: bad ? 160.4 : 48 + (i % 5) / 3, rules: 11.1, draw: 12.2, own: 41.3, speed: 12 }, tick, { ...AROUND, hour: 1000.5, counts: { drawCalls: 1999, triangles: 1_999_999, cardSum: { ms: 33.3 * (i + 1), pictures: i + 1 } } });
     }
     g.close();
     expect(list.length).toBeLessThanOrEqual(MOST);
@@ -96,7 +112,7 @@ describe('how the game ran, beside its record', () => {
     for (const [i, s] of list.entries()) if (i > 0) expect(s.from).toBeGreaterThanOrEqual(list[i - 1]!.to);
   });
 
-  it('goes into the save and the record, and changes neither the world nor the replay', () => {
+  it('goes into the record alone, and changes neither the world nor the replay', () => {
     const play = (kept: boolean): Session => {
       const s = new Session({ seed: 8, start: 'lastDay' });
       const g = new Gatherer();
@@ -114,11 +130,9 @@ describe('how the game ran, beside its record', () => {
     const { ran: _, ...rest } = record;
     expect(rest).toEqual(without.record());
     expect(hashWorld(replay(with_.sim, record))).toBe(record.endHash);
-    // Gone on with from a save, the record still has what was before.
-    const slot = parseSlot(JSON.stringify(with_.slot()))!;
-    expect(new Session(slot).record().ran?.stretches).toEqual(with_.ran);
-    // A save and a record from before open as ever.
-    expect(new Session(parseSlot(JSON.stringify(without.slot()))!).ran).toEqual([]);
+    expect(parseSlot(JSON.stringify(with_.slot()))).toEqual(parseSlot(JSON.stringify(without.slot())));
+    // Watched, it is not added to, and a record from before opens as ever.
+    expect(new Session(record).record()).toEqual(record);
     expect(parseRecord(JSON.stringify(without.record()))).toEqual(without.record());
     expect(readStretches([null, 3, {}, { ...with_.ran[0], gap: ['a', 1] }, with_.ran[0]])).toEqual(with_.ran);
   });
@@ -130,8 +144,11 @@ describe('the reader names the likely side', () => {
     expect(blame(one(5, { gap: 60, rules: 40, draw: 5, own: 50 })).always).toBe('our rules');
     expect(blame(one(5, { gap: 60, rules: 5, draw: 40, own: 50 })).always).toBe('our drawing code');
     expect(blame(one(5, { gap: 60, rules: 5, draw: 5, own: 50 })).always).toBe('our panels and the rest');
-    expect(blame(one(5, { gap: 60 })).always).toBe('the graphics card');
-    expect(blame(one(5, { gap: 200 }))).toEqual({ always: 'the graphics card', once: 'the graphics card' });
+    expect(blame(one(5, { gap: 60 })).always).toBe('the graphics card?');
+    // Where the card's time is known, nothing is guessed.
+    expect(blame({ ...one(5, { gap: 60 }), card: 50 }).always).toBe('the graphics card');
+    expect(blame({ ...one(5, { gap: 60 }), card: 5 }).always).toBe('neither we nor the card');
+    expect(blame(one(5, { gap: 200 }))).toEqual({ always: 'the graphics card?', once: 'the graphics card?' });
   });
 
   it('with the worst stretch on top, and says what our clock cannot see', () => {

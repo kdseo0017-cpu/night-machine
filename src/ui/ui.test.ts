@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
 import { hashWorld, replay } from '../core';
 import { battleBot } from '../../tools/bots/battlebots';
+import { Gatherer } from './howItRan';
+import { QUALITIES } from './painter';
 import { setLang, t, TEXTS } from './i18n';
 import { itemLook, itemSign, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
@@ -311,7 +313,21 @@ describe('a session', () => {
   });
 
   it('keeps nothing personal in a record', () => {
-    expect(Object.keys(new Session(start).record()).sort()).toEqual(['configHash', 'endHash', 'endTick', 'entries', 'format', 'seed', 'version']);
+    const session = new Session(start);
+    const own = ['configHash', 'endHash', 'endTick', 'entries', 'format', 'seed', 'version'];
+    expect(Object.keys(session.record()).sort()).toEqual(own);
+    // How it ran (./howItRan.ts): the name of the card, and besides it numbers and the names of our painters only.
+    const g = new Gatherer();
+    g.lowered(3, 1, 0.6);
+    g.picture(session.ran, { gap: 20, rules: 1, draw: 2, own: 4, tick: 1, ticks: 1, paused: false, speed: 1 }, () => ({ hour: 7, tickRate: 20, painter: 'look high', counts: { drawCalls: 1, triangles: 1, cardSum: { ms: 3, pictures: 1 } }, window: [800, 600, 1] }));
+    g.close();
+    const record = session.record('A card');
+    expect(Object.keys(record).sort()).toEqual([...own, 'ran'].sort());
+    expect(Object.keys(record.ran!).sort()).toEqual(['card', 'stretches']);
+    const words = (x: unknown): string[] => (typeof x === 'string' ? [x] : typeof x === 'object' && x !== null ? Object.values(x).flatMap(words) : []);
+    expect(record.ran!.stretches).toHaveLength(1);
+    for (const word of words(record.ran!.stretches)) expect(['plain', ...QUALITIES.map((q) => `look ${q}`)]).toContain(word);
+    expect(Object.keys(session.slot()).sort()).toEqual(['diary', 'format', 'log', 'number', 'world']);
   });
 });
 

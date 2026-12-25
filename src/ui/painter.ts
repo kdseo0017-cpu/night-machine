@@ -82,6 +82,8 @@ export interface PainterCounts {
   bakedMB: number;
   /** The graphics card's own time per picture since `time(true)`, or null where the browser does not tell. */
   cardMs: number | null;
+  /** The same as a sum, and the pictures it was asked about. */
+  cardSum: { ms: number; pictures: number };
 }
 
 /** A thing to be drawn on a button, and its size in tiles. */
@@ -115,8 +117,8 @@ export interface Painter {
   counts(): PainterCounts;
   /** Small square pictures of things for the buttons, `size` pixels wide, of those it can draw as they look in the game. */
   portraits(things: readonly Portrayed[], size: number): Promise<Map<string, ImageData>>;
-  /** Starts or ends asking the graphics card for its time. */
-  time(on: boolean): void;
+  /** Starts or ends asking the graphics card for its time, for one picture in `every`. */
+  time(on: boolean, every?: number): void;
   /** Leaves the page and gives back what it took. */
   dispose(): void;
 }

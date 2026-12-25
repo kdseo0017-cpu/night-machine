@@ -5,7 +5,7 @@ import { byId, callsOff, fleesNow, Hud, type SaveId, type WindowId } from './hud
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
-import { Gatherer } from './howItRan';
+import { ASKED, Gatherer } from './howItRan';
 import { busyNight, cardName, Measure } from './measure';
 import { NO_LOAD, weigh } from './overload';
 import { Overlay } from './overlay';
@@ -60,6 +60,8 @@ const FORGET = 5 * 60_000;
 /** Dropped twice: the plain painter draws until the player asks for the full picture again. What the options say stays. */
 let givenUp = false;
 const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
+/** Keeps how the game runs, for the record file; a release build only in the developer mode. */
+const ran = document.documentElement.dataset.release === undefined || DEV ? new Gatherer() : null;
 let painter: Painter = makePainter();
 const controls = new Controls(refuse, () => sound.play('click'), (reason) => {
   hud.beside(t(`reason.${reason}`));
@@ -103,8 +105,6 @@ const waySigns = new WaySigns(byId('hud'));
 const mouse = { x: 0, y: 0, over: false };
 /** While the start page is up the base is only looked at. */
 let started = false;
-/** Keeps how the game runs, for the record file; a release build only in the developer mode. */
-const ran = document.documentElement.dataset.release === undefined || DEV ? new Gatherer() : null;
 let session = new Session({ seed: seedFromAddress() ?? newSeed(), start: 'beginning' });
 
 function newSeed(): number {
@@ -128,6 +128,7 @@ function makePainter(kind: PainterKind = chosen(), quality: Quality = options.qu
   made ??= new Stage(view, show);
   show.cues = made.cues;
   made.options(options);
+  if (ran) made.time(true, ASKED);
   return made;
 }
 
@@ -269,7 +270,6 @@ let due: SaveKind | null = null;
 
 /** Saves the run; a save that fails leaves a word on the screen until one works. */
 function write(kind: SaveKind): boolean {
-  ran?.close();
   const ok = saves.write(session, kind);
   notes.saved(ok, session.board(), session.world.clock.colonyTick);
   return ok;

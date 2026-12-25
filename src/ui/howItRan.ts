@@ -2,10 +2,11 @@
  * How the game ran on the computer it was played on, for the record file: when the director says that it stutters, the
  * file says why. About every half minute of real time one line is kept: how far the pictures were apart, and what our own
  * code took of that. It stands beside the orders and never in the world, so the hash and the replay know nothing of it.
- * Nothing in it tells who played: no name, no path, no address. `npm run howitran -- <record>` reads it.
+ * It is kept in memory and goes into a record that is written to a file, never into the saves. Nothing in it tells who
+ * played: no name, no path, no address. `npm run howitran -- <record>` reads it.
  *
- * Our clock cannot see the graphics card's own work: when pictures are far apart while both our times are short, that
- * points to the card.
+ * Some browsers tell what the graphics card took. Where they do not, our clock cannot see the card's own work: when
+ * pictures are far apart while both our times are short, that points to the card.
  */
 import type { PainterCounts, PainterKind, Quality } from './painter';
 
@@ -30,6 +31,8 @@ export interface Stretch {
   draw: Times;
   /** and all our code together, with the panels and the sound. */
   own: Times;
+  /** What the graphics card took for a picture, on the average of those it was asked about; null = the browser does not tell. */
+  card: number | null;
   /** What the picture with the worst gap took: rules, draw, own. */
   at: [rules: number, draw: number, own: number];
   calls: number;
@@ -69,10 +72,12 @@ export interface Around {
   hour: number;
   tickRate: number;
   painter: Stretch['painter'];
-  counts: Pick<PainterCounts, 'drawCalls' | 'triangles'>;
+  counts: Pick<PainterCounts, 'drawCalls' | 'triangles' | 'cardSum'>;
   window: Stretch['window'];
 }
 
+/** The graphics card is asked about one picture in so many: often enough for a mean, and too seldom to cost anything. */
+export const ASKED = 30;
 /** Seconds of a stretch, and between two looks around. */
 export const STRETCH = 30;
 const LOOK = 1;
@@ -85,11 +90,12 @@ const ASLEEP = 5000;
 
 const round = (n: number, by = 10): number => Math.round(n * by) / by;
 
-interface Sum extends Omit<Stretch, 'gap' | 'rules' | 'draw' | 'own' | 'calls' | 'triangles' | 'asked' | 'ran' | 'paused'> {
+interface Sum extends Omit<Stretch, 'gap' | 'rules' | 'draw' | 'own' | 'calls' | 'triangles' | 'asked' | 'ran' | 'paused' | 'card'> {
   list: Stretch[];
   rate: number;
   ms: Record<'gap' | 'rules' | 'draw' | 'own', Times>;
   looks: number;
+  card: PainterCounts['cardSum'];
   calls: number;
   triangles: number;
   /** Seconds in which the clock went, those seconds times the speed asked for, and the ticks. */
@@ -101,6 +107,8 @@ interface Sum extends Omit<Stretch, 'gap' | 'rules' | 'draw' | 'own' | 'calls' |
 export class Gatherer {
   private sum: Sum | null = null;
   private looked = 0;
+  /** What the card had told at the last look. */
+  private told: PainterCounts['cardSum'] = { ms: 0, pictures: 0 };
   private lower: { from: number; to: number } | null = null;
   /** What the guard did between two stretches. */
   private waiting: Stretch['lowered'] = [];
@@ -119,12 +127,17 @@ export class Gatherer {
       }
       sum ??= this.sum = {
         list, from: p.tick - p.ticks, to: p.tick, hour: round(a.hour), seconds: 0, pictures: 0, rate: a.tickRate, painter: a.painter, window: a.window, lowered: this.waiting, at: [0, 0, 0],
-        ms: { gap: [0, 0], rules: [0, 0], draw: [0, 0], own: [0, 0] }, looks: 0, calls: 0, triangles: 0, went: 0, asked: 0, ticks: 0,
+        ms: { gap: [0, 0], rules: [0, 0], draw: [0, 0], own: [0, 0] }, looks: 0, card: { ms: 0, pictures: 0 }, calls: 0, triangles: 0, went: 0, asked: 0, ticks: 0,
       };
       if (sum.pictures === 0) this.waiting = [];
       this.looked = sum.seconds;
       sum.window = a.window;
       sum.looks++;
+      // A sum that has shrunk was begun anew.
+      const { cardSum } = a.counts;
+      const { ms, pictures } = cardSum.pictures < this.told.pictures ? { ms: 0, pictures: 0 } : this.told;
+      sum.card = { ms: sum.card.ms + cardSum.ms - ms, pictures: sum.card.pictures + cardSum.pictures - pictures };
+      this.told = { ...cardSum };
       sum.calls += a.counts.drawCalls;
       sum.triangles += a.counts.triangles;
     }
@@ -172,6 +185,7 @@ export class Gatherer {
       rules: times(sum.ms.rules),
       draw: times(sum.ms.draw),
       own: times(sum.ms.own),
+      card: sum.card.pictures > 0 ? round(sum.card.ms / sum.card.pictures) : null,
       at: sum.at.map((x) => round(x)) as Stretch['at'],
       calls: Math.round(sum.calls / sum.looks),
       triangles: Math.round(sum.triangles / sum.looks),
@@ -216,6 +230,7 @@ function join(p: Stretch, q: Stretch): Stretch {
     rules: times('rules'),
     draw: times('draw'),
     own: times('own'),
+    card: p.card === null || q.card === null ? (p.card ?? q.card) : mean(p.card, q.card, p.pictures, q.pictures),
     at: p.gap[1] > q.gap[1] ? p.at : q.at,
     calls: mean(p.calls, q.calls, p.seconds, q.seconds, 1),
     triangles: mean(p.triangles, q.triangles, p.seconds, q.seconds, 1),
@@ -238,7 +253,7 @@ export function readStretches(input: unknown): Stretch[] {
     (s): s is Stretch =>
       typeof s === 'object' && s !== null &&
       [s.from, s.to, s.hour, s.seconds, s.paused, s.pictures, s.calls, s.triangles, s.asked, s.ran].every(isNumber) &&
-      [s.gap, s.rules, s.draw, s.own].every((x) => numbers(x, 2)) && numbers(s.at, 3) && numbers(s.window, 3) &&
+      [s.gap, s.rules, s.draw, s.own].every((x) => numbers(x, 2)) && numbers(s.at, 3) && (s.card === null || isNumber(s.card)) && numbers(s.window, 3) &&
       Array.isArray(s.lowered) && s.lowered.every((x) => numbers(x, 2)) && typeof s.painter === 'string',
   );
 }

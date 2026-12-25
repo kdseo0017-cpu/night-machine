@@ -788,9 +788,9 @@ On a slow computer 6x fell to 3x although the rules took less than a fifth of th
 When the director says that it stutters, the file they send says why (ops). What stands in it is in docs/ARCHITECTURE.md at `tools/howitran.ts`. Chosen by Claude, all for testing:
 
 - **HR-R1 One number more than asked:** all our code together, with the panels and the sound. Without it a slow panel would look like the graphics card. And for the latest picture of each stretch what it took, so that a single hitch has a side too.
-- **HR-R2 The side:** our code is named when it fills half of the time between two pictures, and then the largest part of it; else the graphics card. "Far apart" = more than 25 ms on the average, or 100 ms once.
+- **HR-R2 The side:** our code is named when it fills half of the time between two pictures, and then the largest part of it; else the graphics card: known where the browser tells its time (one picture in 30 is asked about), and a guess with a question mark where it does not. "Far apart" = more than 25 ms on the average, or 100 ms once.
 - **HR-R3 The draw time can hold some of the card's:** a browser may let the page wait in a drawing call when the card is behind. "Our drawing code" with few draw calls is therefore a doubtful verdict.
-- **HR-R4 The saves carry it too,** so a game played over several evenings keeps all of it. Its last 20 stretches stay whole; among the older ones neighbours that ran alike are joined, so that a bad half minute keeps its line. No more than 240 lines.
+- **HR-R4 In memory only,** and written into a record file (ops): the saves do not carry it, so a file tells of the game since the page was opened or a save was loaded. The last 20 stretches stay whole; among the older ones neighbours that ran alike are joined, so that a bad half minute keeps its line. No more than 240 lines.
 - **HR-R5 Not counted:** the title page, the speed measurement, a record being watched, and time in which the page was out of sight.
 - **HR-R6 The test builds always keep it.** Only a release build asks for the developer mode, which today is `#dev` behind the address; the option in the menu is still to come.
 
