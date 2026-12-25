@@ -87,7 +87,7 @@ export class Stage implements Painter {
   }
 
   counts(): PainterCounts {
-    return { drawCalls: 0, triangles: 0, lights: 0, shadowLights: 0, textures: 0, geometries: 0, programs: 0, bakedMB: 0, cardMs: null };
+    return { drawCalls: 0, triangles: 0, lights: 0, shadowLights: 0, textures: 0, geometries: 0, programs: 0, bakedMB: 0, cardMs: null, cardSum: { ms: 0, pictures: 0 } };
   }
 
   /** The buttons have flat drawings of their own (`drawIcon`). */

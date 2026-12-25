@@ -101,6 +101,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #era.soon #eraFuel { color: var(--red); }
 #era.soon { border-color: var(--red); }
 #era.dark { background: #1b1e23; border-color: #59616b; }
+/* The longest line of the dark, in English, just fits beside an open window. */
+@media (max-width: 1400px) { #hud:has(#info:not([hidden])) #era { gap: 9px; padding: 5px 10px; font-size: 14px; } }
 #banner { padding: 7px 20px; border-radius: 8px; background: #5e1d16; border: 1px solid var(--red); color: #ffe3de; font-size: 16px; font-weight: 700; white-space: nowrap; }
 #eraBox { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); width: 400px; padding: 12px 16px; z-index: 6; background: rgba(15, 19, 24, 0.97); }
 /* Below the line that says what to do now, not over it. */
