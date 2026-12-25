@@ -36,7 +36,7 @@
  * - grower, growerNoRoom: the sensible one, grown to tier 2, four modules and a rig on each (./grow.ts).
  * - digger: has everything dug that it can, and builds nothing.
  * - idle: gives no order but the lever, repairs and the departure (for reference).
- * - banded, concrete, wallsOnly, shocks: the bots of the defence, described in ./defence.ts.
+ * - banded, concrete, wallsOnly, bound, twoGuns, threeGuns, shocks: the bots of the defence, described in ./defence.ts.
  */
 import type { World } from '../../src/core';
 import type { DeckObjectDef, GameConfig, Goods } from '../../src/config';

@@ -6,6 +6,8 @@
  * - concrete: the sensible one, but it has concrete researched first. Turrets come before the research bench on its list;
  *   once the project is done, the outer walls are raised to concrete, corners first, then outward along the sides.
  * - wallsOnly: it plans no turret. It bands the ring, has concrete researched and raises the ring to it.
+ * - bound: it plans no turret and has nothing of concrete: only the ring of step 2.
+ * - twoGuns, threeGuns: they add so many turrets to the one of the start, and draw over no wall.
  * - shocks: the sensible one with the refinery and then the shockwave researched. It keeps as many charges as the rules
  *   allow, and in a raid an otter on a firing step fires when six or more monsters that are not held already stand
  *   before a wall of its step. It never sends an otter back for a second charge.
@@ -23,20 +25,25 @@ import type { BattleState } from '../../src/sim/battle/types';
 import type { GameCommand } from '../../src/sim/types';
 import { spare, type Buy, type Plan } from './battlebots';
 
-export type DefenceBot = 'banded' | 'concrete' | 'wallsOnly' | 'shocks';
+export type DefenceBot = 'banded' | 'concrete' | 'wallsOnly' | 'bound' | 'twoGuns' | 'threeGuns' | 'shocks';
 
 export function defencePlans(sensible: readonly Buy[]): Record<DefenceBot, Plan> {
   const base = { buys: sensible, shale: 500, roams: true };
+  const unarmed = sensible.filter((x) => x !== 'turret' && x !== 'mortar');
   return {
     banded: base,
     concrete: { ...base, finds: ['concrete', 'refinery', 'mortar'] },
-    wallsOnly: { ...base, buys: sensible.filter((x) => x !== 'turret' && x !== 'mortar'), finds: ['concrete', 'refinery'], guns: -1 },
+    wallsOnly: { ...base, buys: unarmed, finds: ['concrete', 'refinery'], guns: -1 },
+    bound: { ...base, buys: unarmed, finds: ['refinery'], guns: -1 },
+    // Two turrets are part of what every bot builds first.
+    twoGuns: { ...base, buys: unarmed, finds: ['refinery'] },
+    threeGuns: { ...base, buys: ['turret', ...unarmed], finds: ['refinery'] },
     shocks: { ...base, finds: ['refinery', 'shockwave', 'mortar'] },
   };
 }
 
 /** The steps of the config's list each bot draws over the outer walls, in this order: 1 = bound stone, 2 = concrete. */
-const DRAWS: Record<DefenceBot, readonly number[]> = { banded: [1], concrete: [2], wallsOnly: [1, 2], shocks: [] };
+const DRAWS: Record<DefenceBot, readonly number[]> = { banded: [1], concrete: [2], wallsOnly: [1, 2], bound: [1], twoGuns: [], threeGuns: [], shocks: [] };
 /** Seconds before it draws on the same tile again, when the order came to nothing. */
 const AGAIN = 30;
 /** Monsters before a wall that are worth a charge. */
