@@ -893,6 +893,7 @@ export class Show {
     this.aimMounts(board, dt, still ? 0 : real);
 
     for (const o of b.otters) {
+      const isNew = !this.otters.has(o.id);
       const v = this.otterView(o.id);
       v.fired += dt;
       v.kick = Math.max(0, v.kick - dt * 8);
@@ -921,7 +922,8 @@ export class Show {
       else if (o.idle && o.idle.face >= 0) want = Math.atan2(Math.floor(o.idle.face / d.width) - o.y, (o.idle.face % d.width) - o.x);
       else if (this.launchers.has(o.id) && (b.raid || this.lowers.has(o.id))) want = this.launchers.get(o.id) as number;
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
-      if (want !== null && !o.down) v.angle = turn(v.angle, want, dt * 12);
+      // One that is seen for the first time, in a save just opened, has long turned.
+      if (want !== null && !o.down) v.angle = isNew ? want : turn(v.angle, want, dt * 12);
     }
   }
 

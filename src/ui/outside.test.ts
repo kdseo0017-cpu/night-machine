@@ -12,6 +12,7 @@ import { setLang, t } from './i18n';
 import { Notes } from './notes';
 import { panelHtml, tileHtml } from './words';
 import { Session } from './session';
+import { Show } from './show';
 import './testHouse';
 
 const B = battleConfig.battle;
@@ -46,6 +47,24 @@ const setup = () => {
   const group = (): number[] => rocks().map((x) => patchOf(board(), x)).find((p) => p.length > 1 && p.every((x) => inDigReach(board(), x)))!;
   return { session, controls, board, step, drag, click, rocks, group, refused };
 };
+
+describe('an otter that digs', () => {
+  it('looks at the rock at once when a save is opened while paused', () => {
+    const { session, board, rocks } = setup();
+    const [otter] = board().b.otters;
+    const { width } = board().d;
+    const rock = rocks()[0]!;
+    // Never the way everybody looks at first.
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1]] as const) {
+      Object.assign(otter!, { x: (rock % width) + x, y: Math.floor(rock / width) + y, cost: 0, dig: { tile: rock, progress: 0 } });
+      session.paused = true;
+      const show = new Show(() => {}, () => {});
+      show.update(session, 1 / 60);
+      const { angle } = show.otterView(otter!.id);
+      expect([Math.round(Math.cos(angle)), Math.round(Math.sin(angle))].map((n) => n + 0)).toEqual([-x + 0, -y + 0]);
+    }
+  });
+});
 
 describe('ordering to dig', () => {
   const sent = (html: string): GameCommand[] => [...html.matchAll(/data-send="([^"]*)"/g)].map((m) => JSON.parse(m[1]!.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))) as GameCommand);
