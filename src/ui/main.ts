@@ -17,6 +17,7 @@ import type { Sky } from '../sim/battle/calendar';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Show } from './show';
 import { rackShown } from './racks';
+import { LAYER_KEYS, LAYERS } from './layers';
 import { signsOf } from './signs';
 import { Sound } from './sound';
 import { Stage } from './stage';
@@ -605,6 +606,13 @@ addEventListener('keydown', (e) => {
     case 'KeyB':
       if (!session.playback && !held) hud.toggleBuild();
       break;
+    case 'KeyZ':
+    case 'KeyX':
+    case 'KeyV': {
+      const layer = LAYERS.find((id) => e.code === `Key${LAYER_KEYS[id]}`);
+      if (layer && !session.playback) hud.layers.press(layer, session.board(), controls.tool);
+      break;
+    }
     case 'KeyJ':
       if (!session.playback) switchWindow('log');
       break;
@@ -839,7 +847,7 @@ function step(real: number, now: number, blind = false): void {
   if (now - drawn.at >= rare) {
     const signs = signsOf(session.board(), controls, session.playback !== null);
     painter.draw(session, signs, drawn.unseen);
-    overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
+    overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
     hud.single(overlay.arrowBelowText);
     fieldSign.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };

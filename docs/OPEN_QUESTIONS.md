@@ -133,6 +133,38 @@ shown and what the hospital bed does before there are wounds was decided by the 
 - **Overwork and rest cure,** 3 games of 8 days without raids, everybody overworking to 80% exhaustion and then on rest cure; the paces of the two beds were imitated by the script, without their price. Share of the time at work: 41.5% on the normal day, 43.1% with ordinary beds, 43.9% with the pace of a hospital bed, 44.0% with that of a sick room. Mood is 6 to 7 points lower than on the normal day. Three games are too few to tell the last two apart.
 - **Computing time** of a game is about 6% higher (two games, measured one after the other).
 
+## The new screen, first build (baseline: docs/DECISIONS.md, 2026-12-25, addendum 39)
+
+All of this is Claude's reading of the baseline, for testing; the baseline itself is the director's.
+
+Rules touched, only to give the cards what they need:
+
+- **SC-R1 An order can be put aside** (`target.pause`). It keeps its number and asks for nothing until it goes on. Setting a new number does not wake it. Older saves know no paused order.
+- **SC-R2 One rack can be set alone** (`rack.accept` with `alone`). Without it the command goes to all racks that touch, as before.
+
+The frame:
+
+- **SC-R3 Goods folded** (windows up to 1000 pixels wide, or by hand): materials as sign and number without names, food only as days. Unfolded: names and every dish.
+- **SC-R4 Power, base signal, the store of the generator and "fill up" stand in the card of the generator.** That nobody may refuel still shows in the box with the clock.
+- **SC-R5 The log is opened from the menu;** its key stays J. New keys: B build, N research, Z X V the overlays. Esc opens the menu when there is nothing left to step back from.
+- **SC-R6 Only the next of the first steps is shown;** a click opens the whole list. It makes way while a page of an otter's card is open.
+- **SC-R7 The build panel closes when something is selected,** because the card takes its place.
+
+The cards:
+
+- **SC-R8 The sign over a machine** shows what does not pass by itself: nothing to work on, no room, no power, nobody may, switched off. That nobody stands there just now is left to the small lamp and the card.
+- **SC-R9 An order is for the product and the whole base,** as the rules are now, so two machines of a kind show the same line. An amount of nothing is no order: the product goes back to the list of what can be added. Shift takes the large step.
+
+The overlays:
+
+- **SC-R10 One at a time.** Turrets and firing steps bring up power and sight, walls and doors the rooms, furniture and machines the closed tiles. The key switches it off for the tool in hand; the next tool brings its own again.
+- **SC-R11 Closed tiles** are those on which the thing in hand cannot come to lie, the way it is turned now. With empty hands it is a material rack.
+- **SC-R12 Sight** counts the turrets that see a place, up to three shades. Mortars are left out: they shoot at what others see and would hide the gaps.
+
+News:
+
+- **SC-R13 The result of a raid is a letter;** a click unfolds the list. The other mouse button puts a letter away as the cross does. Letters still go by themselves with their cause or after a day.
+
 ## Build 3, stage 2: a growing base (2026-12-25)
 
 Built from the order for build 3, stage 2, and the director's decisions up to addendum 33: the generator's second tier, modules three and four, a rig for each module, fields that run dry, the research room, and what taking walls down gives back.

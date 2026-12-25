@@ -12,6 +12,7 @@ import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
 import { bedUnder, needMark, type NeedMark } from './panels';
 import type { Session } from './session';
 import type { Painter } from './painter';
+import { LayerPainter, type Layer } from './layers';
 import type { Show } from './show';
 import { borderOf, deviceLamp, planShare, standSign, type Signs, type StandSign } from './signs';
 
@@ -32,6 +33,7 @@ export class Overlay {
   private field: Field | null = null;
   private fieldAge = 0;
   private hatch: CanvasPattern | null = null;
+  private readonly layers = new LayerPainter();
   private readonly start = performance.now();
 
   /** The arrow stands under the messages at the top of the screen. */
@@ -41,7 +43,7 @@ export class Overlay {
    * `textBottom` = where the first line of the messages at the top ends, in pixels of the canvas. A painter that throws
    * its own signs on the ground gets only what floats over things: lamps, bars, flags and the arrow.
    */
-  draw(painter: Painter, show: Show, session: Session, signs: Signs, controls: Controls, textBottom: number): void {
+  draw(painter: Painter, show: Show, session: Session, signs: Signs, controls: Controls, textBottom: number, layer: Layer | null = null): void {
     const board = session.board();
     const ctx = painter.marks;
     const flat = painter.kind === 'plain';
@@ -70,6 +72,7 @@ export class Overlay {
       if (why) this.standSign(ctx, (at % d.width) + (def.onHull ? 1 : o.turned ? def.h : def.w) / 2, Math.floor(at / d.width) + (def.onHull ? 1 : o.turned ? def.w : def.h) / 2, why);
     }
     painter.tiles();
+    this.layers.draw(ctx, board, layer, controls.tool, px * show.camera.dots);
     if (flat) this.placing(ctx, board, signs, px);
     this.courseSigns(ctx, session, board, controls, px);
 

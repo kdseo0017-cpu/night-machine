@@ -23,6 +23,7 @@ import type { Chip, Notes } from './notes';
 import type { Portrayed } from './painter';
 import { gizmoHtml, SIGNS, type Gizmo } from './gizmos';
 import { aboard, cardOf, foodClass, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
+import { LAYER_KEYS, LayerSwitch, type Layer } from './layers';
 import { skillFacts } from './skills';
 import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
@@ -153,6 +154,7 @@ export class Hud {
   private current: Session | null = null;
   guideOpen = true;
   readonly guideList = new GuideList();
+  readonly layers = new LayerSwitch();
   /** Only the next step is shown; a click opens the whole list. */
   private guideWhole = false;
   eraOpen = false;
@@ -175,19 +177,23 @@ export class Hud {
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
         const { send, large, otter, close, move, build, aim, alone, product, chip, back } = button.dataset;
         if (e.button === 2) {
-          if (back) this.current.send(JSON.parse(back));
-          return back ? this.clicked() : undefined;
+          // A letter is put away with it too.
+          const letter = button.closest('#letters') ? button.dataset.chip : undefined;
+          if (letter) this.notes.close(letter);
+          else if (back) this.current.send(JSON.parse(back));
+          return back || letter ? this.clicked() : undefined;
         }
         if (e.button !== 0) return;
         e.preventDefault();
         if (close?.startsWith('note.')) this.notes.close(close.slice(5));
+        else if (chip === 'result') this.notes.open = !this.notes.open;
         else if (chip) this.follow(this.current, chip);
         else if (product) this.controls.look(product);
         else if (close === 'info') this.controls.reset();
         else if (close === 'guide') this.guideOpen = false;
         else if (close === 'eraBox') this.eraOpen = false;
         else if (close === 'table') this.actions.window('');
-        else if (close === 'raidResult') this.notes.result = -1;
+        else if (close === 'raidResult') this.notes.open = false;
         else if (aim) this.controls.aim(this.current.board(), Number(aim));
         else if (move) this.controls.lift(this.current.board(), Number(move));
         else if (build) {
@@ -215,6 +221,12 @@ export class Hud {
       this.toggleBuild();
       this.clicked();
     });
+    for (const e of document.querySelectorAll<HTMLElement>('[data-layer]')) {
+      e.addEventListener('click', () => {
+        if (this.current && !this.current.playback) this.layers.press(e.dataset.layer as Layer, this.current.board(), this.controls.tool);
+        this.clicked();
+      });
+    }
     this.tableHandling();
     // The corner and the portraits change their size with a raid, the crew and the window.
     const watch = new ResizeObserver(() => this.edges());
@@ -552,7 +564,7 @@ export class Hud {
     flag(byId('openBuild'), 'on', this.buildShown);
     show(byId('tabs'), !watching);
     const note = byId('raidResult');
-    const result = watching || over || this.notes.result < 0 ? '' : raidResultHtml(board, this.notes.result);
+    const result = watching || over || this.notes.result < 0 || !this.notes.open ? '' : raidResultHtml(board, this.notes.result);
     show(note, result !== '');
     if (result !== '') fill(note, result);
     this.guideUpdate(session, board, watching || over);
@@ -641,6 +653,8 @@ export class Hud {
     byId('foodDays').className = foodClass(board);
     for (const e of document.querySelectorAll<HTMLElement>('#goods .good, #foods .good')) e.hidden = !known(board, e.dataset.ask?.slice(5) ?? '');
     for (const e of document.querySelectorAll<HTMLElement>('#stock [data-item]')) put(e, String(aboard(board, e.dataset.item ?? '')));
+    const layer = this.layers.shown(board, this.controls.tool);
+    for (const e of document.querySelectorAll<HTMLElement>('[data-layer]')) flag(e, 'on', e.dataset.layer === layer);
     flag(byId('pause'), 'on', session.paused);
     byId('pause').title = t(session.paused ? 'bar.resume' : 'bar.pause');
     put(byId('pause'), session.paused ? '▶' : '❚❚');
@@ -652,7 +666,7 @@ export class Hud {
   private chipsUpdate(session: Session, board: Board, off: boolean): void {
     const all = off ? [] : this.notes.chips(session, board);
     const line = (c: Chip): string => {
-      const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined || c.raid;
+      const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined || c.raid || c.id === 'result';
       const raise = c.act === 'raise' ? `<button class="act" data-send="${escape(JSON.stringify({ type: 'lever.set', down: false }))}">${escape(t('chip.raise'))}</button>` : '';
       return `<span class="chip ${c.colour}"${opens ? ` data-chip="${c.id}"` : ''}${c.ask ? ` data-ask="${c.ask}"` : ''}><span>${escape(c.text).replace(/[←-↙]/, '<b class="arrow">$&</b>')}</span>${raise}${c.closable ? `<button data-close="note.${c.id}">✕</button>` : ''}</span>`;
     };
@@ -931,6 +945,7 @@ export class Hud {
     if (what.startsWith('project.')) return escape(t(`ask.${what}`));
     if (what.startsWith('price.')) return `<b>${escape(t(`thing.${what.slice(6)}`))}</b><span class="price">${cardOf(board, what.slice(6), this.cost(board, what.slice(6))).price}</span>`;
     if (what.startsWith('about.')) return escape(this.about(board, what.slice(6)));
+    if (what.startsWith('layer.')) return `<b>${escape(`${t(what)} (${LAYER_KEYS[what.slice(6) as Layer]})`)}</b>${escape(t(`${what}.about`))}`;
     if (what === 'signal') {
       const log = [...b.signalLog.slice(-9), Math.round(b.signal)];
       const most = Math.max(...log, 1);

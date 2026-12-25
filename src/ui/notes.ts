@@ -14,6 +14,7 @@ import { hangsAt } from '../sim/battle/rig';
 import { canGoOut, isProvision, offDeck } from '../sim/battle/ways';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
+import { killsOf } from './diary';
 import { t } from './i18n';
 import { allFound } from './research';
 import type { Session } from './session';
@@ -76,8 +77,9 @@ export class Notes {
   /** Since when, on the colony clock, a machine has had no room for what it makes. */
   private stuck = new Map<number, number>();
   private unsaved = false;
-  /** The raid whose result stands on the screen, or -1. */
+  /** The raid whose result lies among the letters, or -1; `open` = its list is unfolded. */
   result = -1;
+  open = false;
 
   clear(): void {
     this.events = [];
@@ -87,6 +89,7 @@ export class Notes {
     this.stuck.clear();
     this.unsaved = false;
     this.result = -1;
+    this.open = false;
   }
 
   /** A save has worked, or not. */
@@ -96,6 +99,10 @@ export class Notes {
   }
 
   close(id: string): void {
+    if (id === 'result') {
+      this.result = -1;
+      this.open = false;
+    }
     if (id === 'wall' || id === 'turret') this.fallen[id] = [];
     this.events = this.events.filter((n) => n.id !== id);
   }
@@ -105,7 +112,10 @@ export class Notes {
     const otter = 'otter' in e ? board.b.otters.find((o) => o.id === e.otter) : undefined;
     const name = otter ? t(otter.name) : '';
     if (e.type === 'raid.alarm') this.result = -1;
-    else if (e.type === 'raid.cleared') this.result = e.raid;
+    else if (e.type === 'raid.cleared') {
+      this.result = e.raid;
+      this.open = false;
+    }
     else if (e.type === 'structure.wrecked') {
       this.fell('wall', e.tile, board, now);
       if (e.mount !== '') this.fell('turret', e.tile, board, now);
@@ -144,7 +154,9 @@ export class Notes {
     this.events = this.events.filter((n) => now <= n.until && n.holds(board));
     const fight = board.b.raid !== null && board.b.leverDown;
     const shown = <T extends Chip>(all: T[]): T[] => (fight ? all.filter((c) => IN_BATTLE.test(c.id)) : all);
-    return [...shown(this.states(session, board)), ...shown(this.events).slice(0, MOST_EVENTS)];
+    const r = board.b.records[this.result];
+    const result: Chip[] = r ? [{ id: 'result', colour: r.wallsWrecked + r.turretsWrecked + r.downed.length > 0 ? 'yellow' : 'green', text: t('note.result', { n: killsOf(r) }), closable: true }] : [];
+    return [...shown(this.states(session, board)), ...shown(result), ...shown(this.events).slice(0, MOST_EVENTS)];
   }
 
   /** Hours in the generator are few, and it runs or soon has to. */

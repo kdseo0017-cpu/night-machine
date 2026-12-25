@@ -122,8 +122,11 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 
 #corner { right: var(--edge); bottom: var(--edge); width: var(--side); display: grid; gap: 6px; }
 #time { padding: 6px; display: grid; gap: 5px; }
-#when { display: flex; align-items: baseline; gap: 8px; padding: 0 3px; font-size: 16px; font-variant-numeric: tabular-nums; }
-#when span { color: var(--soft); font-size: 13px; }
+#when { display: flex; align-items: baseline; gap: 7px; padding: 0 0 0 3px; font-size: 15px; font-variant-numeric: tabular-nums; }
+#when { align-items: center; }
+#when span { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--soft); font-size: 13px; }
+#when button { flex: none; width: 27px; height: 27px; padding: 3px; margin-left: -4px; }
+#when button svg { display: block; width: 100%; height: 100%; }
 #speeds { display: flex; gap: 3px; }
 #speeds button { flex: 1; padding: 3px 0; }
 #era { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 4px 7px; font-size: 13px; white-space: normal; text-align: left; }
