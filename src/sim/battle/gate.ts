@@ -88,7 +88,7 @@ export function ticketsOf(g: Board, places: readonly OuterPlace[], whole: readon
 
 /** The place it draws, '' = it is still too far away, `DRAWN` = there is none to draw. */
 export function drawPlace(g: Battle, m: Monster): string {
-  const { window, nearTiles } = g.cfg.gate;
+  const { window, nearTiles, leastPlaces } = g.cfg.gate;
   const here = at(g, m);
   const { box, width: across } = g.d;
   const [x, y] = at2(here, across);
@@ -106,6 +106,8 @@ export function drawPlace(g: Battle, m: Monster): string {
   const [dx, dy] = FOUR.find(([dirX, dirY]) => sideOf({ dirX, dirY }) === side) ?? [0, 0];
   if (arrival.tile - arrival.wall !== dy * g.d.width + dx) return DRAWN;
   const whole = stretch(g, arrival);
+  // A crowd fills a short side anyway: to draw there gathers nobody, it only spreads the crowd evenly.
+  if (whole.length < leastPlaces) return DRAWN;
   const middle = whole.indexOf(arrival);
   const places = whole.slice(Math.max(0, middle - window), middle + window + 1);
   const tickets = ticketsOf(g, places, whole);

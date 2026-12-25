@@ -472,6 +472,8 @@ export interface BattleConfig {
     axisTiles: number;
     door: number;
     lower: number;
+    /** A monster draws only on a straight stretch of hull with at least so many places; on a shorter one it takes the nearest. */
+    leastPlaces: number;
     /** No place has more than this share of the tickets. */
     cap: number;
     /** Health of a door of the hull as a share of that of its wall: monsters outside do so much more damage to it. */
@@ -735,9 +737,9 @@ const NO_FLAME = { heat: 0, coneCosSquared: 1, burnSeconds: 0, restSeconds: 0 };
 /**
  * Monsters gather at the wall across from the generator and at gates: the numbers with which that was measured. The rule, about
  * six of ten strikes in the best 7 tiles, and the door [director 2026-12-25, for testing]; the numbers that bring that about
- * [Claude, for testing].
+ * [Claude, for testing], as is that a side of one module, 9 places, is too short for it.
  */
-export const gathering: BattleConfig['gate'] = { window: 17, nearTiles: 10, axis: 6, axisTiles: 5, door: 5, lower: 3, cap: 0.15, doorHealth: 0.95 };
+export const gathering: BattleConfig['gate'] = { window: 17, nearTiles: 10, leastPlaces: 10, axis: 6, axisTiles: 5, door: 5, lower: 3, cap: 0.15, doorHealth: 0.95 };
 
 export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
