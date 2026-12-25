@@ -479,7 +479,7 @@ export const beginning: StartDef = {
   // Both ways to close the machine need the two at the ends; the one in the middle is a door [ops, for testing].
   wrecks: [CUT[0]!, CUT[4]!, CUT[8]!],
   doors: [
-    { def: 'door', x: 4, y: 8 },
+    { def: 'door', x: 8, y: 4 }, // halfway along the side across from the cut [director 2026-12-25]
     { def: 'door', ...CUT[4]! },
   ],
   // The basic guns, a step at every corner and one turret [director 2026-12-24]; where the rack and the turret stand [Claude, for testing].

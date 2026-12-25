@@ -7,6 +7,7 @@ import { openHoles } from './breach';
 import { hourTicks, skyAt } from './calendar';
 import { isInside, isOuterTile, landAt, onDeck, roomAt } from './derive';
 import { fuelRate, readFuel } from './devices';
+import { hungBefore } from './rig';
 import { inDigReach, isAway, isOutside } from './outside';
 import { foodDays } from './food';
 import { signalGain } from './raid';
@@ -100,6 +101,28 @@ describe('the start', () => {
     for (const key of Object.keys(t.b.stock)) expect(isInside(t.b, width(t), Number(key))).toBe(false);
     expect(store(t)).toBe(S.fuel);
     t.step();
+  });
+
+  it('has its door halfway along the side across from the cut, with nothing before it; everybody goes in and out there once the cut is closed', () => {
+    const n = B.deck.size;
+    const [door] = S.doors.filter((d) => d !== DOOR);
+    expect(door).toEqual({ def: 'door', x: n - 1, y: Math.floor(n / 2) }); // [director 2026-12-25]
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const t = bench(seed, { start: S, ...BARE, land: B.land });
+      shut(t);
+      const at = t.at(door!.x, door!.y);
+      const g = board(t);
+      for (const beside of [at - 1, at + 1]) expect([seed, g.d.objectOn[beside], hungBefore(g, beside), g.d.land[beside]]).toEqual([seed, -1, undefined, 0]);
+      for (let x = 2; x <= 6; x++) putObject(t, 'materialRack', x, 6);
+      t.step({ type: 'dig.mark', tiles: near(t, 'stone').slice(0, 6), on: true });
+      const passes = new Set<number>();
+      const outside = (): boolean => t.b.otters.some((o) => isOutside(board(t), o));
+      const pass = (): void => t.b.otters.forEach((o) => void (o.y * width(t) + o.x === at && passes.add(o.id)));
+      t.until(() => (pass(), outside()), 6 * HOUR);
+      t.until(() => (pass(), !outside()), 6 * HOUR);
+      expect(passes.size).toBeGreaterThan(0);
+      expect(t.b.dug.stone ?? 0).toBeGreaterThan(0);
+    }
   });
 
   it('has meals until what is sown on day 2 is ripe, and a day longer', () => {

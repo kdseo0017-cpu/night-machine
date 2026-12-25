@@ -45,12 +45,12 @@ export function startOf(configHash: string): StartId | undefined {
 }
 
 /**
- * Configs of earlier pages that differ from the present ones in numbers alone: whatever a save holds means the same here,
+ * Configs of earlier pages that differ from the present ones in numbers alone, or in how a new game begins: whatever a save holds means the same here,
  * so it opens, and the run goes on with the present numbers. Only what is listed opens. A change of what the state means
  * gets a new `version` instead, and leaves this list empty.
  */
 export const EARLIER: ReadonlyMap<string, StartId> = new Map([
-  // Until 2026-12-25: a rock gave 30 stone an hour, not 60.
+  // Until 2026-12-25: a rock gave 30 stone an hour, not 60, and a new game began with its door in the south wall.
   ['2ac24753', 'beginning'],
   ['42696f36', 'lastDay'],
   ['180ec283', 'bigRaid'],
