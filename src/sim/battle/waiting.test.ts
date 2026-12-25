@@ -183,6 +183,20 @@ describe('something in the place of what is to go', () => {
     expect([at(a), at(b), objectOf(t, 'firingStep').tile]).toEqual([t.at(6, 1), t.at(7, 1), t.at(5, 1)]);
   });
 
+  it('where rubble is to be cleared: that is done once, not a second time by the plan', () => {
+    const t = start();
+    t.step({ type: 'rebuild.set', on: false });
+    putBuilding(t, 'wall', 2, 5);
+    const tile = t.at(2, 5);
+    t.step({ type: 'debug.wreck', tile });
+    t.step(place('materialRack', t.at(6, 6)), { type: 'demolish.order', tile }, place('materialRack', tile));
+    const [free, late] = t.b.jobs.filter((j) => j.def === 'materialRack');
+    expect(waitsFor(board(t), late!)).toEqual([plan(t, 'demolish', 'wall')]);
+    expect(late!.needed).toBe(free!.needed);
+    done(t);
+    expect(base(t, tile)).toBeUndefined();
+  });
+
   it('two that want each other\'s place are refused', () => {
     const t = start();
     const [a, b] = [putObject(t, 'pebbleBoard', 5, 1), putObject(t, 'materialRack', 6, 1)];

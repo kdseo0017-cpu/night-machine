@@ -629,6 +629,7 @@ const EN = {
 
   'wait.raid': 'Waits for the end of the raid',
   'wait.baseWrecked': 'Waits for the wall under it',
+  'wait.place': 'Waits until its place is free',
   'wait.rock': 'A rock is in the way, drive on a little',
   'wait.noGoods': 'Not enough: {goods}',
   'wait.noBench': 'Needs a workbench',
@@ -1404,7 +1405,8 @@ const KO: Record<TextKey, string> = {
   'cancel.upgrade': '업그레이드 취소',
 
   'wait.raid': '습격이 끝나야 합니다',
-  'wait.baseWrecked': '아래 벽부터 고쳐야 합니다',
+  'wait.baseWrecked': '아래 벽이 먼저 서야 합니다',
+  'wait.place': '자리가 비어야 합니다',
   'wait.rock': '바위에 걸립니다. 조금 더 달려서 정박하세요',
   'wait.noGoods': '재료가 모자랍니다: {goods}',
   'wait.noBench': '작업대가 있어야 합니다',
