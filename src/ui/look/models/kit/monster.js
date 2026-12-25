@@ -125,10 +125,12 @@ export const KINDS = BODIES.length;
 export const LIGHT = [0.5, 1, 1, 0.45, 0.9, 0.3];
 export function build({ cap = 60 } = {}) { return new RigSet('monster', Object.fromEntries(BODIES.map((V, i) => [i, new Rig(`monster${i}`, body(V), { cap, glows: 2, tints: 1 })]))); }
 
+/** The names of the parts, each made once: a crowd asks for thousands of them in every picture. */
+const named = (letter) => Array.from({ length: 16 }, (_, i) => `${letter}${i}`), SLAB = named('s'), UPPER = named('u'), LOWER = named('l');
 /** Lift claw i of body V by a (its point goes up), swing it by b (about the vertical), stretch its blade by c. */
 function claw(r, V, i, a, b, c) {
   const d = V.claws[i][2], x = Math.cos(d), z = Math.sin(d);
-  r.turn(`u${i}`, -z * a, b, x * a).turn(`l${i}`, -z * c, 0, x * c);
+  r.turn(UPPER[i], -z * a, b, x * a).turn(LOWER[i], -z * c, 0, x * c);
 }
 const h = (n, seed, k) => hash2(n, seed, k) - 0.5, q = {};
 /** A dart: nothing, then nearly all of the way in a tenth of a second, then still. */
@@ -171,7 +173,7 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
   r.turn('body', roll, 0, lean);
   if (dying) crumble(r, V, seed, a);
   else {
-    for (let i = 1; i < V.slabs.length; i++) r.turn(`s${i}`, j(20 + i) * 0.22, j(23 + i) * 0.4, j(26 + i) * 0.22).move(`s${i}`, j(29 + i) * 0.05, 0, j(32 + i) * 0.05);
+    for (let i = 1; i < V.slabs.length; i++) r.turn(SLAB[i], j(20 + i) * 0.22, j(23 + i) * 0.4, j(26 + i) * 0.22).move(SLAB[i], j(29 + i) * 0.05, 0, j(32 + i) * 0.05);
     for (let i = 0; i < N; i++) {
       const d = V.claws[i][2], front = Math.cos(d) > 0.55, right = Math.sin(d) > 0 ? 1 : -1;
       if (act === 'walk') { const g = (i + n) % 2 ? 1 : -1, p = g * (1 - 2 * e), lift = g > 0 ? 0 : Math.sin(e * Math.PI) * 0.75; claw(r, V, i, lift + 0.05, p * 0.42 * right, -lift * 0.5); }

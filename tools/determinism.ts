@@ -228,7 +228,7 @@ const battleSeeds = Math.max(2, Math.ceil(seeds * 0.75));
 const battleTicks = Math.round((ticks * 5) / 3);
 const accepted = new Set<string>();
 /** What the runs went through. */
-const seen = { found: false, refined: false, parts: false, pieces: false, mixed: false, shortage: false, raised: false, chase: false, grace: false, dark: false, light: false, down: false, up: false, burned: false };
+const seen = { found: false, refined: false, parts: false, pieces: false, mixed: false, shortage: false, raised: false, chase: false, grace: false, dark: false, light: false, down: false, up: false };
 
 function battleTo(battle: Sim, world: World, seed: number, until: number): World {
   const watch = new StuckWatch(battle.config);
@@ -625,6 +625,8 @@ function fire(seed: number): boolean {
   const kills = new Set<string>();
   let hot = 0;
   let sent = 0;
+  let rests = 0;
+  let scorched = 0;
   for (let i = 0; i < 180 * tickRate && !world.over; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = b.raid && !b.leverDown ? [{ type: 'lever.set', down: true }] : [];
@@ -635,6 +637,7 @@ function fire(seed: number): boolean {
       commands.push({ type: 'turret.aim', tiles: turn % 3 === 0 ? flames.slice(0, 1) : flames, monster: turn % 5 === 4 ? NOBODY : (b.monsters[(turn * 7) % b.monsters.length]?.id ?? NOBODY) });
     }
     const mark = markBattle(b, world, battle.config);
+    const health = new Map(b.monsters.map((m) => [m.id, m.hp]));
     const { events, rejected } = battle.step(world, commands);
     battle.step(copy, commands);
     battle.step(again, JSON.parse(JSON.stringify(commands)) as GameCommand[]);
@@ -643,6 +646,9 @@ function fire(seed: number): boolean {
       sent++;
     }
     for (const e of events) if (e.type === 'monster.died') kills.add(e.weapon);
+    for (const e of events) if (e.type === 'flame' && e.last) rests++;
+    // Who loses health in a tick without a single shot or shell loses it to the burning.
+    if (!events.some((e) => e.type === 'shot' || e.type === 'shell.landed')) for (const m of b.monsters) if (m.hp < (health.get(m.id) ?? m.hp)) scorched++;
     hot = Math.max(hot, ...b.monsters.map((m) => m.heat));
     const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) {
@@ -663,10 +669,9 @@ function fire(seed: number): boolean {
     console.log(`FAIL fire, seed ${seed}: the same orders end in another game`);
     return false;
   }
-  // A flame softens more than it kills: another gun often has the last shot, so one kill by fire in all of these runs is enough.
-  if (kills.has(burns.weapon)) seen.burned = true;
-  const met = hot > softens.from && sent > 0;
-  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, kills by ${[...kills].sort().join(', ')}, ${sent} orders by hand, game and loaded copy agree`);
+  // Burning is a trickle [director 2026-12-25] that need not kill anybody in these raids; that it can is tested in heat.test.ts.
+  const met = scorched > 0 && rests > 0 && hot > Math.max(softens.to, burns.from) && sent > 0;
+  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, ${rests} rests, burning alone hurt in ${scorched} cases, kills by ${[...kills].sort().join(', ')}, ${sent} orders by hand, game and loaded copy agree`);
   return met;
 }
 for (let i = 0; i < 3; i++) if (!fire(7000 + i * 7919)) failures++;

@@ -12,7 +12,7 @@ import { counted, type Board } from './battle';
 import { objectDef } from './derive';
 import { inputsOf } from './devices';
 import { amountOf, available, change, inside, kindsIn, missing, objectBusy, promised, recipeOf, rooted, total, trayRoom } from './goods';
-import { jobTakes, rankOfJob } from './jobs';
+import { jobShut, jobTakes, rankOfJob } from './jobs';
 import type { DeckObject, Goods, Job } from './types';
 import { waitsFor } from './waiting';
 import { canGoOut } from './ways';
@@ -94,6 +94,16 @@ function pool(g: Board, line: readonly Job[]): Pool {
   return out;
 }
 
+/**
+ * Can nobody work on it because of where the machine is, however many goods there are: while it drives, or with a rock
+ * where a module is to be? That may last a whole dark era, so meanwhile the plan keeps only what lies at its place, and
+ * has its old turn again afterwards [ops 2026-12-25, for testing].
+ */
+function outOfReach(g: Board, j: Job): boolean {
+  const shut = jobShut(g, j);
+  return shut === 'notAnchored' || shut === 'rock';
+}
+
 /** The line as it is, or as it would be with this plan at its head. */
 export function turnsOf(g: Board, ahead = -1): Turns {
   return counted(g, `turns ${ahead}`, () => lineUp(g, ahead));
@@ -162,22 +172,31 @@ function lineUp(g: Board, ahead: number): Turns {
   /** Who takes each kind of goods first, and has not got all of it yet. */
   const first = new Map<string, { id: number; stroke: string }>();
   const seen = new Set<number>();
+  /** Plans that keep nothing now. */
+  const out = new Set<Job>();
   let spot = 0;
   let last = '';
   const visit = (i: number): void => {
     const { j, turn: mine } = line[i] as (typeof line)[number];
     seen.add(i);
     const open = waits(j);
-    for (const x of open ? waitsFor(g, j) : []) {
+    const before = open ? waitsFor(g, j) : [];
+    for (const x of before) {
       const k = line.findIndex((y) => y.j === x);
       if (k >= 0 && !seen.has(k)) visit(k);
     }
-    if (open && planned.size > 0) for (let k = machineFor(j); k >= 0; k = machineFor(j)) visit(k);
+    const sitsOut = open && (outOfReach(g, j) || before.some((x) => out.has(x)));
+    if (sitsOut) out.add(j);
+    if (open && !sitsOut && planned.size > 0) for (let k = machineFor(j); k >= 0; k = machineFor(j)) visit(k);
     const stroke = mine.join(' ');
     if (stroke !== last) spot++;
     last = stroke;
     place.set(j.id, spot);
     if (!open) return;
+    if (sitsOut) {
+      gets.set(j.id, { ...j.got });
+      return;
+    }
 
     const lack: Goods = {};
     const wants = new Set<string>();
@@ -212,12 +231,12 @@ function lineUp(g: Board, ahead: number): Turns {
     }
     gets.set(j.id, got);
     lacks.set(j.id, lack);
-    const before: Record<string, number> = {};
+    const firsts: Record<string, number> = {};
     for (const item of Object.keys(lack)) {
       const other = first.get(item);
-      if (other && other.stroke !== stroke) before[item] = other.id;
+      if (other && other.stroke !== stroke) firsts[item] = other.id;
     }
-    behind.set(j.id, before);
+    behind.set(j.id, firsts);
     for (const item of wants) if (!first.has(item)) first.set(item, { id: j.id, stroke });
   };
   line.forEach((_, i) => {

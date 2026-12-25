@@ -1,13 +1,14 @@
 /**
  * Ruts: every track pod presses a pair of them into the ground. They are fixed to the world, so they fall behind as the
- * machine travels, whichever way, and weather away with distance. One mesh, drawn right after the ground: it only
- * darkens what is already there, so that nothing of it shows in the dark.
+ * machine travels, whichever way, and weather away with distance. One mesh, drawn right after the ground and only
+ * where the ground is seen: it darkens what is already there, so that nothing of it shows in the dark.
  *
  * The way the machine came is kept as a few bends, each with the places its pods had there; between two bends every pod
  * has drawn one straight strip.
  */
 import * as THREE from 'three';
 import { GROUND_Y, POD } from './dims';
+import { GROUND_MARK } from './ground';
 
 const LEN = 15, HALF = POD.wid / 2 + 0.2;
 /** Strips that can be drawn at once: pods times straight stretches. */
@@ -112,6 +113,7 @@ export class Ruts {
         }`,
       depthTest: false, depthWrite: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
+      stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: GROUND_MARK,
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', this.at);
@@ -123,14 +125,13 @@ export class Ruts {
     this.mesh = new THREE.Mesh(g, this.material);
     this.mesh.name = 'ruts';
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -2;
+    this.mesh.renderOrder = 2.4;
     scene.add(this.mesh);
   }
 
-  /** Drawn after what stands on the ground: they must then keep below it, but not below the ground's own steps. */
+  /** In the light version there is no mark: the ruts must keep below what stands on the ground, but not below the ground's own steps. */
   behind(): void {
-    this.mesh.renderOrder = 2.4;
-    Object.assign(this.material, { depthTest: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -20000 });
+    Object.assign(this.material, { stencilWrite: false, depthTest: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -20000 });
   }
 
   /** The machine has come here along `course`, for all one knows: nothing of an earlier way is left. */

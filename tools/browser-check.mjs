@@ -2,7 +2,7 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [painter=both] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes for the plain painter; the
-// parts (first, day, hand, growth, base, outside, raid, fight, dark, still, lost, sizes) do not depend on each
+// parts (first, day, table, dawn, hand, growth, base, outside, raid, chase, fight, dark, still, lost, sizes) do not depend on each
 // other and can run one by one.
 //
 // `painter` is look, plain or both (one after the other). Here the look is drawn without a graphics card, a few pictures
@@ -26,6 +26,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PAGE, saves } from './check/kit.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,11 +40,15 @@ if (painter === 'both') {
   process.exit(runs.every((status) => status === 0) ? 0 : 1);
 }
 const plays = (name) => part === '' || part === name;
+/** Some parts go on where the one before them ended; when only that part is played it begins on its own. */
+const alone = (name) => part === name;
 const look = painter === 'look';
+/** The look's page, whole, but without its pictures (tools/check/kit.mjs): for everything that is not about how it looks. */
+const blind = painter === 'blind';
 /** Milliseconds between two pictures of the look, apart from screenshots. */
 const RARE = look ? 1500 : 0;
 /** The game stands still while a picture is drawn, and one takes a second here: everything needs longer by the clock. */
-const PATIENCE = look ? 6 : 1;
+const PATIENCE = look ? 6 : blind ? 2 : 1;
 mkdirSync(out, { recursive: true });
 
 const problems = [];
@@ -76,18 +81,21 @@ const fresh = async (count) => {
   await page.waitForFunction((n) => globalThis.nightMachine.pictures() >= n, from + count, { polling: 30, timeout: 60000 });
 };
 const shot = async (name) => {
+  if (blind) return;
   if (look) await rare(0);
   if (look) await fresh(2);
   await page.screenshot({ path: join(out, `${tag}-${name}.png`) });
   if (look) await rare(RARE);
 };
-const world = () => page.evaluate(() => globalThis.nightMachine.world());
+/** As text: handing the world over thing by thing takes ten times as long. */
+const world = async () => JSON.parse(await page.evaluate(() => JSON.stringify(globalThis.nightMachine.world())));
 const battle = async () => (await world()).state.battle;
 const pause = (ms) => page.waitForTimeout(ms);
 /** After a click or a move of the mouse: long enough for the panels to have looked at the state again, even while a slow picture is drawn. */
 const settled = async (ms = 120) => {
+  if (blind) return page.evaluate((n) => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), n))), Math.max(90, ms - 60));
   await pause(ms);
-  if (look) await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
+  if (look || blind) await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
 };
 /** The waits of a blink are there for the panels; the others are for the clock. */
 const wait = (ms) => (ms >= 150 && ms <= 300 ? settled(ms) : pause(ms));
@@ -126,16 +134,25 @@ const press = async (selector) => {
   await settled();
 };
 const expect = (ok, text) => (ok ? console.log(`ok   ${text}`) : fail(text));
-const until = async (what, test, seconds) => {
+/** Without pictures the fastest speed runs ahead of the clock (kit.mjs), but only while something is waited for: what is done and read meanwhile has its own time. */
+let rushes = blind;
+const rushing = (work) => async (...given) => {
+  const rush = (ms) => page.evaluate((n) => globalThis.nightMachine.hurry(n), ms);
+  if (rushes) await rush(12);
+  const got = await work(...given);
+  if (rushes) await rush(0);
+  return got;
+};
+const until = rushing(async (what, test, seconds) => {
   const end = Date.now() + seconds * PATIENCE * 1000;
   while (Date.now() < end) {
     const w = await world();
     if (test(w)) return w;
-    await wait(80);
+    await wait(blind ? 30 : 80);
   }
   fail(`timed out: ${what}`);
   return world();
-};
+});
 /** No panel may cover the base at the first camera position. */
 const clear = async (when) => {
   const { deck, joined } = await battle();
@@ -309,7 +326,7 @@ const tool = async (id) => {
   await press(`#work [data-id="${id}"]`);
 };
 /** Plays on at full speed until something is so, answering every raid with the lever. */
-const playOn = async (what, test, seconds) => {
+const playOn = rushing(async (what, test, seconds) => {
   for (const end = Date.now() + seconds * PATIENCE * 1000; Date.now() < end; await wait(100)) {
     const w = await world();
     if (test(w) || w.over) return w;
@@ -320,7 +337,7 @@ const playOn = async (what, test, seconds) => {
   }
   fail(`timed out: ${what}`);
   return world();
-};
+});
 /** A new game asks first when there is a saved one. */
 const agree = async () => {
   if (!(await page.isVisible('#fresh'))) return;
@@ -330,24 +347,32 @@ const agree = async () => {
 const kept = (which = '') => page.evaluate((w) => localStorage.getItem(`night-machine-save${w}`), which);
 const visit = async () => {
   await page.goto('about:blank');
-  await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}&dev`);
+  await page.goto(`file://${PAGE}#seed=${seed}&dev${blind ? '&blind' : ''}`);
 };
 // The painter is chosen in the options of the browser, once the page is there: written before the page's own script runs,
 // it can make this Chromium open the file with a second, empty storage, and the saves seem to be gone.
 await visit();
-await page.evaluate((kind) => localStorage.setItem('night-machine-options', JSON.stringify({ painter: kind })), painter);
+await page.evaluate((kind) => localStorage.setItem('night-machine-options', JSON.stringify({ painter: kind })), blind ? 'look' : painter);
 const open = async (button) => {
   await visit();
   if (look) await rare(RARE);
   await wait(400);
-  expect((await page.evaluate(() => globalThis.nightMachine.painter())).kind === painter, `the ${painter} painter draws`);
+  expect((await page.evaluate(() => globalThis.nightMachine.painter())).kind === (blind ? 'look' : painter), `the ${painter} painter ${blind ? 'is there and draws nothing' : 'draws'}`);
   if (button) await press(button);
   await wait(200);
   await agree();
 };
 
 /** Goes on from the bare start to a small base: the cut closed, and in the core what one closed module has room for. */
-const settle = async () => {
+const settle = async (played = false) => {
+  if (blind && !played && part !== 'first') {
+    // The same base, played by the rules alone (tools/scenes.ts).
+    const { settled: save } = await saves(['settled']);
+    await page.evaluate((text) => localStorage.setItem('night-machine-save', text), save);
+    await open('#goOn');
+    await page.evaluate(() => localStorage.removeItem('night-machine-save'));
+    return speed(1);
+  }
   const things = [
     // The door between them is raised by itself.
     ...[1, 2, 3, 5, 6, 7].map((y) => ['wall', 0, y]),
@@ -668,6 +693,7 @@ await wait(200);
 await shot('04-smelter');
 
 // The save slot: by button, and the same world after "continue".
+// In the half second before the page is left no morning may come, with a newer save of its own.
 await press('#pause');
 await press('#options');
 // The message is gone after a few seconds, and on a busy machine two pictures of the look take as long: it is caught as it comes.
@@ -704,7 +730,8 @@ expect((await paused()) && (await loaded).says.includes('멈춘 채로'), 'a loa
 // ---------------------------------------------------------------- the otters' day
 if (plays('day')) {
 await open('#start');
-await settle();
+// Not from the save: the list of the first steps belongs to a game that has been played from its start.
+await settle(true);
 await wait(5000);
 const steps = await page.locator('#guide li').allTextContents();
 expect(steps.length > 0 && steps.length < 5 && (await page.locator('#guide li.done').count()) === 0, `the first steps that are done have left the list (${steps.length} stand)`);
@@ -766,6 +793,14 @@ expect((await page.locator('#foods .good:not([hidden]) svg').count()) === 4 && (
 await page.keyboard.press('Escape');
 await press('#pause');
 
+}
+
+// ---------------------------------------------------------------- the table of work, otters, painting tiles, a room
+if (plays('table')) {
+if (alone('table')) {
+  await open('#start');
+  await settle();
+}
 // The table of work stops the clock and gives it back.
 await press('#openTable');
 expect((await page.isVisible('#table')) && (await paused()), 'the table of work opens, and the clock waits');
@@ -877,10 +912,9 @@ await page.keyboard.press('Escape');
 await debug({ type: 'debug.goods', item: 'stone', amount: 10 });
 await until('the mushroom tiles are built', ({ state: { battle: b } }) => !b.jobs.some((j) => j.layer === 'crop'), 120);
 expect(Object.keys((await battle()).crops).length === crops + 2, 'an otter builds both');
-// Nobody strolls under the mouse meanwhile.
-await until('nobody stands on the mushroom tile', ({ state: { battle: b } }) => !b.otters.some((o) => Math.abs(o.x - b.deck.x - 7) + Math.abs(o.y - b.deck.y - 5) <= 2), 60);
+// Paused, one of the tiles is far from everybody: a click on an otter would be for that otter.
 await press('#pause');
-await clickTile(7, 5);
+await clickTile(...(await nobodyOn([[7, 5], [7, 4], [1, 4], [2, 4], [1, 5], [2, 5], [1, 6], [2, 7]])));
 await wordsWhole('a mushroom tile');
 await press('#info [data-send*="demolish.order"]');
 await wait(100);
@@ -903,6 +937,14 @@ if (!(await page.isVisible('#work [data-id="module"]'))) await press('[data-draw
   await shot('38-module-cap');
 }
 
+}
+
+// ---------------------------------------------------------------- the saves at dawn
+if (plays('dawn')) {
+if (alone('dawn')) {
+  await open('#start');
+  await settle();
+}
 // Dawn after dawn, three slots in turn.
 const slots = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('night-machine-dawn')).length);
 await playOn('the second morning', (x) => x.clock.colonyTick > 24 * 900 + 100, 90);
@@ -1016,7 +1058,7 @@ await debug({ type: 'debug.goods', item: 'steel', amount: 160 });
 {
   const { state } = await world();
   const { deck } = state.battle;
-  for (const [x, y] of [[0, 0], [0, 8], [8, 4], [2, 0], [2, 8]]) await debug({ type: 'build.place', def: 'turret', tile: (deck.y + y) * state.map.width + deck.x + x, turned: false });
+  for (const [x, y] of [[0, 0], [0, 8], [8, 5], [2, 0], [2, 8]]) await debug({ type: 'build.place', def: 'turret', tile: (deck.y + y) * state.map.width + deck.x + x, turned: false });
 }
 await until('five turrets are planned', (w) => w.state.battle.jobs.length > 0, 20);
 await playOn('more turrets', (w) => w.state.battle.jobs.length === 0, 400);
@@ -1337,6 +1379,8 @@ await press('#work [data-id="dig"]');
 }
 // The stone aboard fills the racks, so nobody goes for more of it. Ore there is none yet.
 await markNearest('ore', 4);
+// What comes now is about moments outside, so the hours do not fly.
+rushes = false;
 await press('#pause');
 const outside = (b) => b.otters.filter((o) => [b.deck, ...b.joined].every((m) => o.x < m.x || o.y < m.y || o.x >= m.x + b.deck.size || o.y >= m.y + b.deck.size));
 await playOn('an otter digs outside', (x) => outside(x.state.battle).some((o) => o.dig && o.carry), 40);
@@ -1545,6 +1589,10 @@ await debug({ type: 'debug.goods', item: 'steel', amount: 100 });
 await press('#pause');
 await playOn('repairs done', (x) => Object.values(x.state.map.base).every((b) => !b.wrecked) && !x.state.battle.raid, 60);
 
+}
+
+// ---------------------------------------------------------------- a chase
+if (plays('chase')) {
 // A chase: 40 monsters behind a moving machine, at full frame rate. From the start of the day: no raid comes shortly
 // before the dark.
 await open('#startLast');
@@ -1593,7 +1641,7 @@ if (look) {
   expect(load.drawCalls <= 300 && load.triangles <= 1e6 && load.lights <= 16 && load.shadowLights <= 4 && load.bakedMB <= 256, 'the look stays inside its limits');
 }
 // The script time of the look is measured on a machine that also paints in software, so it is only written down.
-expect(crowd > 20 && (look || (own < 8 && (large || frames.fps >= 55))), `chase with ${crowd} monsters: ${frames.fps.toFixed(1)} frames a second, ${own.toFixed(1)} ms of our own work a frame, ${frames.slow} of ${many} frames late`);
+expect(crowd > 20 && (look || blind || (own < 8 && (large || frames.fps >= 55))), `chase with ${crowd} monsters: ${frames.fps.toFixed(1)} frames a second, ${own.toFixed(1)} ms of our own work a frame, ${frames.slow} of ${many} frames late`);
 await clear('a chase');
 await wordsWhole('a chase');
 await press('#lever');
@@ -1604,7 +1652,7 @@ expect((await battle()).leverDown, 'pulling the lever on the move anchors first'
 /** Is the line about leaving there? */
 const urgent = async () => ((await page.isVisible('#banner')) ? 1 : 0);
 /** Plays to the two-hour warning before the dark. */
-const toWarning = async () => {
+const toWarning = rushing(async () => {
   for (const end = Date.now() + 150000 * PATIENCE; Date.now() < end && !(await urgent()); await wait(60)) {
     const { over, state: { battle: b } } = await world();
     if (over) break;
@@ -1615,19 +1663,19 @@ const toWarning = async () => {
   expect((await urgent()) > 0, 'the warning comes before the dark');
   await wait(300);
   expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the warning sets normal speed');
-};
+});
 
 // ---------------------------------------------------------------- the big raid at once: shells, heat and fire
 if (plays('fight')) {
 await open('#startRaid');
 expect((await battle()).monsters.length === 0, 'the third start begins before its raid');
 await wordsWhole('the third start');
-await speed(3);
+await speed(blind ? 12 : 3);
 await until('the alarm of the big raid', (w) => w.state.battle.raid !== null, 40);
 await speed(1);
 await press('#lever');
 expect((await battle()).leverDown, 'the lever goes down');
-await speed(3);
+await speed(blind ? 12 : 3);
 await until('a flame turret burns', (w) => w.state.battle.monsters.some((m) => m.heat > 300), 60);
 await speed(1);
 await wait(700);
@@ -1753,9 +1801,11 @@ await shot('23-anchor-again');
 await wordsWhole('anchor again');
 await press('#drive');
 await until('it is time', (x) => x.state.battle.travel.phase === 'anchored', 12);
+if (blind) await speed(12);
 for (const end = Date.now() + 40000 * PATIENCE; Date.now() < end && !(await page.locator('#drive.urgent').count()); ) await wait(100);
 expect((await text('#banner')).includes('지금 출발하세요'), 'then it says to leave');
-await speed(12);
+// Not pressed again when it is on: the automatic pause may come between, and would be ended.
+if (!blind) await speed(12);
 await until('the automatic pause', (x) => x.state.battle.era.dark, 30);
 await wait(300);
 expect(await paused(), 'the dark finds the machine standing: one automatic pause');
@@ -1803,7 +1853,7 @@ await wordsWhole('anchor and dig');
 await press('#era');
 await lineFree('anchor and dig');
 /** Drives at full speed whatever the lines say, and answers raids. */
-const driveOn = async (what, test, seconds) => {
+const driveOn = rushing(async (what, test, seconds) => {
   for (const end = Date.now() + seconds * PATIENCE * 1000; Date.now() < end; await wait(100)) {
     const x = await world();
     if (test(x) || x.over) return x;
@@ -1814,7 +1864,7 @@ const driveOn = async (what, test, seconds) => {
   }
   fail(`timed out: ${what}`);
   return world();
-};
+});
 await driveOn('the dark', (x) => x.state.battle.era.dark && x.state.battle.travel.phase === 'moving', 120);
 await speed(1);
 await press('#drive');
@@ -1870,7 +1920,9 @@ await open('#startLast');
 expect((await kept()) === lastKept, 'the old save stays until the new run is saved');
 await debug({ type: 'debug.raid', count: 150 });
 await until('the alarm of the last raid', (x) => x.state.battle.raid !== null, 3);
-for (const end = Date.now() + 90000 * PATIENCE; Date.now() < end && !(await world()).over; await wait(100)) if (!(await fast())) await speed(12);
+await rushing(async () => {
+  for (const end = Date.now() + 90000 * PATIENCE; Date.now() < end && !(await world()).over; await wait(100)) if (!(await fast())) await speed(12);
+})();
 await wait(400);
 expect((await world()).over?.reason === 'battle.lose.allDown' && (await page.isVisible('#result')), 'the base falls when nobody pulls the lever');
 expect(!(await page.isVisible('#result [data-act="load"]')), 'a save of another run is not offered');
@@ -1885,6 +1937,6 @@ expect((await battle()).travel.phase === 'folding', 'the buttons act on the new 
 }
 await browser.close();
 // ---------------------------------------------------------------- windows of many sizes: a check of its own
-if (plays('sizes') && !look) expect(spawnSync(process.execPath, [join(root, 'tools', 'fit-check.mjs')], { stdio: 'inherit' }).status === 0, 'every panel can be seen and clicked in windows of every size (tools/fit-check.mjs)');
+if (plays('sizes') && painter === 'plain') expect(spawnSync(process.execPath, [join(root, 'tools', 'fit-check.mjs'), 'all', 'all'], { stdio: 'inherit' }).status === 0, 'every panel can be seen and clicked in windows of every size (tools/fit-check.mjs)');
 console.log(problems.length === 0 ? `browser ${tag}: all good` : `browser ${tag}: ${problems.length} problem(s)`);
 process.exit(problems.length === 0 ? 0 : 1);
