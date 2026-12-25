@@ -19,6 +19,8 @@ const P = 64, COLS = 3, ROWS = 2, GRID = 1;
 // The copies must cover the view plus the little that small pieces hang over a tile's edge: three copies across
 // and two down reach up to 64 tiles to either side and 32 up and down, whatever the zoom or the window's shape.
 const VIEW_PAD = 2;
+/** What the stencil says where the ground is seen (not in the light version). */
+export const GROUND_MARK = 1;
 // Everything stays below the level monsters stand on (GROUND_Y), like round 4's ground: marks on the ground
 // and feet are never buried by a rock step.
 const BASE = GROUND_Y - 0.17, TUFT_TOP = GROUND_Y + 0.2;
@@ -208,6 +210,13 @@ export class Ground {
 
   constructor(private readonly scene: THREE.Scene, material: THREE.Material, lean = false) {
     const made = buildTile();
+    if (!lean) {
+      // One layer lies on another here, and the upper ones were built last: from the last to the first, and only what
+      // lies truly higher wins, the same picture comes out and hardly a place is lit twice. Every place where the ground
+      // is seen is marked for the ruts.
+      for (const { idx } of [made.flat, made.life]) for (let i = 0, j = idx.length - 3; i < j; i += 3, j -= 3) for (let k = 0; k < 3; k++) [idx[i + k], idx[j + k]] = [idx[j + k] as number, idx[i + k] as number];
+      Object.assign(material, { depthFunc: THREE.LessDepth, stencilWrite: true, stencilRef: GROUND_MARK, stencilZPass: THREE.ReplaceStencilOp });
+    }
     const make = (mesher: Mesher, name: string, cast: boolean): THREE.InstancedMesh => {
       const o = new THREE.InstancedMesh(mesher.geometry(), material, COLS * ROWS);
       if (lean) this.cells.push(new Cells(o.geometry, Array.from({ length: COLS * ROWS }, (_, i) => ({ x: (i % COLS) * P, z: Math.floor(i / COLS) * P }))));
@@ -215,15 +224,15 @@ export class Ground {
       o.frustumCulled = false;
       o.receiveShadow = true;
       o.castShadow = cast;
-      // The ground is drawn first: the ruts are laid over it before anything else is drawn.
-      o.renderOrder = -3;
+      // Drawn after what stands on it and before all that is laid over it: what is hidden anyway costs nothing then.
+      o.renderOrder = 2.2;
       scene.add(o);
       return o;
     };
     this.flat = make(made.flat, 'ground', false);
     this.life = make(made.life, 'groundLife', true);
-    // Drawn after what stands on it and before all that is laid over it: what is hidden anyway costs nothing then.
-    if (lean) this.flat.renderOrder = this.life.renderOrder = 2.2;
+    // What grows on the ground hides a little of it, too.
+    if (!lean) this.life.renderOrder = 2.1;
   }
 
   /** `lift` = how far the hull stands on its jacks: the ground goes down by as much. */

@@ -35,17 +35,24 @@ const JOBS = +flag('jobs', 2);
 /** Tiles from top to bottom of the picture. */
 const VIEW = { day: 20, night: 20, raid40: 20, raid200: 22, four: 26, drive: 20 };
 
+/** Megabytes of fire and smoke that are there once all of it is loaded, a little less. */
+const BAKED = { high: 45.6, low: 16.1, light: 16.1 };
+
 /** Runs before the page's own script: the clock, chance, and a tally of all that is asked of the graphics card. */
 function rig() {
   const real = performance.now.bind(performance);
-  let clock = 1000, seed = 1;
+  let clock = 1000, seed = 1, nth = 0;
+  // Every picture has its own chance: what else asks for some between two pictures changes nothing.
+  const next = (dt) => { clock += dt * 1000; seed = ++nth * 7919; };
   performance.now = () => clock;
   Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   globalThis.requestAnimationFrame = () => 0;
+  // The sounds follow a clock of their own and ask for chance, too.
+  delete globalThis.AudioContext;
   const P = WebGL2RenderingContext.prototype;
   const own = {};
   const T = { draws: 0, tris: 0, passes: [], links: 0, uniforms: 0, buffer: 0, texture: 0, binds: 0, made: 0 };
-  const B = (globalThis.bench = { real, T, dry: false, quick: true, step: (dt) => { clock += dt * 1000; nightMachine.film(dt); }, blind: (dt) => { clock += dt * 1000; nightMachine.film(dt, true); }, seed: (n) => { seed = n; } });
+  const B = (globalThis.bench = { real, T, dry: false, quick: true, step: (dt) => { next(dt); nightMachine.film(dt); }, blind: (dt) => { next(dt); nightMachine.film(dt, true); } });
   const wrap = (name, before) => { const f = (own[name] = P[name]); P[name] = function (...a) { return before.call(this, a) === false ? undefined : f.apply(this, a); }; };
   let to = 'page', view = [0, 0, 0, 0], ids = new WeakMap(), n = 0;
   const pass = (tris) => {
@@ -133,8 +140,9 @@ async function open(browser, scene, warm = 1.5, dry = false) {
   if (args.includes('--slow')) await page.addInitScript(() => { bench.quick = false; });
   await page.goto(`${pathToFileURL(PAGE)}#dev`);
   // Until the scene stands nothing is really drawn: only the shaders are built and the pictures loaded.
-  await page.evaluate(() => { bench.dry = bench.quick; bench.step(0); document.getElementById('goOn').click(); });
-  await page.waitForFunction(() => { bench.step(0); return nightMachine.painter().bakedMB > 5; }, null, { timeout: 120000, polling: 100 });
+  await page.evaluate(() => { bench.dry = bench.quick; bench.step(0); document.getElementById('goOn').click(); bench.step(0); });
+  // Not one picture is drawn while the fires are loaded: how long that takes is chance, and every picture asks for random numbers.
+  await page.waitForFunction((all) => nightMachine.painter().bakedMB > all, BAKED[QUALITY], { timeout: 60000, polling: 250 });
   if (args.includes('--errors')) await page.evaluate(() => { const f = bench.step; let n = 0; bench.step = (dt) => { f(dt); n++; const e = bench.gl().getError(); if (e) console.error(`picture ${n}: error ${e}`); }; });
   await page.evaluate(([view, warm, speed, dry]) => {
     // Every set of shaders gets its turn while nothing moves.
@@ -144,7 +152,6 @@ async function open(browser, scene, warm = 1.5, dry = false) {
     nightMachine.look(view, mid('x'), mid('y'));
     document.getElementById('pause').click();
     if (speed > 1) document.querySelector(`[data-speed="${speed}"]`).click();
-    bench.seed(7);
     const n = Math.round(warm * 30);
     for (let i = 0; i < n; i++) {
       // What still burns is there after a few pictures, and the last ones are drawn.

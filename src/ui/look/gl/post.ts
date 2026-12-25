@@ -266,9 +266,11 @@ export class Post {
     this.freeTargets();
     this.w = w;
     this.h = h;
-    const depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    // Beside the depth a mark where the ground is seen (ground.ts), in the bytes that would lie idle otherwise.
+    const marked = !this.lean;
+    const depthTexture = marked ? new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type, undefined, undefined, undefined, undefined, undefined, undefined, THREE.DepthStencilFormat) : new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     depthTexture.minFilter = depthTexture.magFilter = THREE.NearestFilter;
-    this.picture = new THREE.WebGLRenderTarget(w, h, { ...this.kind, samples: msaa ? 4 : 0, depthBuffer: true, depthTexture, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    this.picture = new THREE.WebGLRenderTarget(w, h, { ...this.kind, samples: msaa ? 4 : 0, depthBuffer: true, stencilBuffer: marked, resolveStencilBuffer: false, depthTexture, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     const qw = Math.max(2, Math.round(w / 4));
     const qh = Math.max(2, Math.round(h / 4));
     this.a = target(qw, qh);

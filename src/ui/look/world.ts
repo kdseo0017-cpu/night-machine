@@ -451,16 +451,18 @@ export class World {
     for (let y = Math.max(0, Math.floor(view.y0 - 1)); y < Math.min(d.height, view.y1 + 2); y++) {
       for (let x = Math.max(0, Math.floor(view.x0 - 2)); x < Math.min(width, view.x1 + 2); x++) {
         const tile = y * width + x;
+        // What lies there goes on under the machine; nobody sees it there.
+        if (d.deck[tile] === 1) continue;
         const land = d.land[tile] as number;
+        // Most of the ground is bare, and nothing is made for it.
+        if (land <= 0 && d.field[tile] !== 1) continue;
         // The same piece keeps its shape while it passes.
         const at = { x, y, column: x + b.travel.x, row: y + b.travel.y };
-        if (land > 0 && d.deck[tile] !== 1) {
+        if (land > 0) {
           const def = kinds[land - 1] as string;
           const left = leftIn(board, tile) / (cfg.terrain[def]?.amount || 1);
           this.outside.ground({ ...at, def, left, joins: joinsOf((dx, dy) => d.land[tile + dy * width + dx] === land), marked: isMarked(board, tile) }, level, ahead);
         }
-        // What lies flush goes on under the machine; nobody sees it there.
-        if (d.deck[tile] === 1) continue;
         if (d.field[tile] === 1) this.outside.ground({ ...at, def: 'field', left: fieldLeft(x, y), joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
       }
     }
