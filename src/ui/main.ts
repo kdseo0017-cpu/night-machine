@@ -101,7 +101,11 @@ const hud = new Hud(
     drive: () => drive(),
     steer: (dx, dy) => session.send({ type: 'travel.steer', dx, dy }),
   },
-  () => sound.play('click'),
+  () => {
+    sound.play('click');
+    // The buttons carry what they send: with the next picture they must know of this press, or a second quick one repeats it.
+    looked = -Infinity;
+  },
 );
 const waySigns = new WaySigns(byId('hud'));
 const mouse = { x: 0, y: 0, over: false };
