@@ -82,6 +82,11 @@ export type GameCommand =
   | { type: 'otter.move'; otter: number; tile: TileIndex }
   /** Combat gear for one otter whatever the lever; it does no other work. Rejects: noOtter, otterDown, unchanged. */
   | { type: 'otter.arm'; otter: number; on: boolean }
+  /**
+   * What this otter fights with, one of `config.battle.otter.weapons`: it takes it from the rack with its gear, and one
+   * that is called to fight and wears its gear goes there to change. Rejects: noOtter, unknownWeapon, unchanged.
+   */
+  | { type: 'otter.weapon'; otter: number; weapon: string }
   /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */
   | { type: 'crew.stance'; stance: 'post' | 'inside' }
   /**
@@ -205,8 +210,8 @@ export type GameEventBody =
   | { type: 'lever.changed'; down: boolean }
   /** A line shot. `shooter` = the mount's tile, or the otter's id for the otters' gun. */
   | { type: 'shot'; weapon: string; shooter: number; fromX: number; fromY: number; target: number; x: number; y: number; hit: boolean }
-  /** A burst of a flame turret on tile `shooter`, toward the monster at (x, y): one after the other while it burns. */
-  | { type: 'flame'; weapon: string; shooter: TileIndex; fromX: number; fromY: number; x: number; y: number }
+  /** A burst of a flame toward the monster at (x, y), one after the other while it burns. `shooter` as in `shot`: the flame turret's tile, or the id of an otter. */
+  | { type: 'flame'; weapon: string; shooter: number; fromX: number; fromY: number; x: number; y: number }
   /** A turret was switched on or off: every turret with a target, the most urgent first. */
   | { type: 'turrets.power'; turrets: TurretPower[] }
   | { type: 'shell.fired'; tile: TileIndex; x: number; y: number; land: number }

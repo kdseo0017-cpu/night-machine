@@ -4,7 +4,8 @@ import type { CommandType } from '../types';
 import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
-import { fuelTrip, orderHelp } from './care';
+import { chosenWeapon, wantsOther } from './arms';
+import { fuelTrip, isCalled, orderHelp } from './care';
 import { orderErrand } from './errands';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
@@ -30,6 +31,7 @@ type BattleCommand = Extract<
   | 'travel.go'
   | 'travel.steer'
   | 'otter.arm'
+  | 'otter.weapon'
   | 'device.make'
   | 'rack.accept'
   | 'fuel.fill'
@@ -195,6 +197,21 @@ function armOtter(g: Battle, id: number, on: boolean): CommandResult {
   return OK;
 }
 
+/** What an otter fights with. It gets it at the rack: with its gear, or at once when it is called to fight and wears it. */
+function chooseWeapon(g: Battle, id: number, weapon: string): CommandResult {
+  const o = g.b.otters.find((x) => x.id === id);
+  if (!o) return no('noOtter');
+  if (!g.cfg.otter.weapons.includes(weapon)) return no('unknownWeapon');
+  if (chosenWeapon(g.cfg, o) === weapon) return no('unchanged');
+  if (weapon === g.cfg.otter.weapon) delete o.weapon;
+  else o.weapon = weapon;
+  if (o.outfit !== 'gear' || !isCalled(g, o)) return OK;
+  // It thinks again where to go: to the rack, or back to its step if it holds the right one after all.
+  o.post = -1;
+  if (!wantsOther(g.cfg, o)) o.swapping = 0;
+  return OK;
+}
+
 function chooseMake(g: Battle, id: number, item: string): CommandResult {
   const o = g.d.objects.get(id);
   const device = o && objectDef(g.cfg, o).device;
@@ -339,6 +356,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'travel.go': (ctx, cmd) => (!isPlace(cmd.x) || !isPlace(cmd.y) ? BAD : inBattle(ctx, (g) => orderTravel(g, { x: cmd.x, y: cmd.y }))),
   'travel.steer': (ctx, cmd) => (!isPlace(cmd.dx) || !isPlace(cmd.dy) || (cmd.dx === 0 && cmd.dy === 0) ? BAD : inBattle(ctx, (g) => orderTravel(g, { dx: cmd.dx, dy: cmd.dy }))),
   'otter.arm': (ctx, cmd) => (!isInt(cmd.otter) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => armOtter(g, cmd.otter, cmd.on))),
+  'otter.weapon': (ctx, cmd) => (!isInt(cmd.otter) || typeof cmd.weapon !== 'string' ? BAD : inBattle(ctx, (g) => chooseWeapon(g, cmd.otter, cmd.weapon))),
   'device.make': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.item !== 'string' ? BAD : inBattle(ctx, (g) => chooseMake(g, cmd.object, cmd.item))),
   'rack.accept': (ctx, cmd) =>
     !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on)),

@@ -4,6 +4,7 @@
  * docs/design/body-rooms-care.md, 1 and 2). Everything here runs on the colony clock, except what happens at once.
  */
 import type { Effort, MoodStep } from '../../config';
+import { leaveGear } from './arms';
 import { at, halt, record, standingOtters, type Battle, type Board } from './battle';
 import { calendarTick, dutyOf, hourTicks, onVigil, type Duty } from './calendar';
 import { endCare } from './care';
@@ -200,7 +201,7 @@ export function mend(g: Battle): void {
     if (!o.down) continue;
     // Its gear is back in the rack at once, wherever it lies (docs/design/body-rooms-care.md, 10.3).
     if (o.outfit === 'gear' && !g.b.leverDown) {
-      o.outfit = 'work';
+      leaveGear(o);
       g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
     }
     if (o.mending > 0 && !g.b.raid) {

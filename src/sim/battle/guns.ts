@@ -3,11 +3,13 @@
  *
  * Line fire needs the shooter's own line of sight and takes the nearest monster in range. Arc fire takes what
  * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. A flame burns at
- * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else.
+ * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else. An otter shoots
+ * with what it holds (arms.ts).
  */
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
+import { heldWeapon } from './arms';
 import { at, record, standingOtters, ticks, type Battle, type Board } from './battle';
 import { eyes, modulesOf, seen } from './derive';
 import { getsThrough, shellNow, warm } from './heat';
@@ -63,27 +65,28 @@ function strike(g: Battle, m: Monster, id: string, weapon: WeaponDef): void {
   hurtMonster(g, m, weapon.damage * getsThrough(g.cfg, shellNow(g.cfg, m), weapon.penetration), id);
 }
 
-/** One burst of a flame turret on `tile`: everything it sees in the cone around its target gets hotter. */
-function burn(g: Battle, id: string, weapon: WeaponDef, tile: TileIndex, target: Monster): void {
-  const x = tile % g.d.width;
-  const y = Math.floor(tile / g.d.width);
+/** One burst of a flame from (x, y), by the turret on tile `shooter` or the otter with this id: everything seen from one of the given tiles in the cone around its target gets hotter. */
+function burn(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster, from: readonly TileIndex[]): void {
   const [aimX, aimY] = [target.x - x, target.y - y];
   const aim2 = aimX * aimX + aimY * aimY;
-  g.ctx.emit({ type: 'flame', weapon: id, shooter: tile, fromX: x, fromY: y, x: target.x, y: target.y });
+  g.ctx.emit({ type: 'flame', weapon: id, shooter, fromX: x, fromY: y, x: target.x, y: target.y });
   if (g.b.raid) g.b.raid.lively = g.tick;
   for (const m of g.b.monsters) {
     const [dx, dy] = [m.x - x, m.y - y];
     const d2 = dx * dx + dy * dy;
     const dot = dx * aimX + dy * aimY;
-    if (d2 > weapon.range * weapon.range || dot <= 0 || dot * dot < weapon.coneCosSquared * d2 * aim2 || !seen(g.d, tile, at(g, m))) continue;
-    warm(g.cfg, m, weapon, weapon.shotSeconds);
+    if (d2 > weapon.range * weapon.range || dot <= 0 || dot * dot < weapon.coneCosSquared * d2 * aim2 || !from.some((t) => seen(g.d, t, at(g, m)))) continue;
+    warm(g.cfg, m, weapon, weapon.shotSeconds * (slips(g, m) ? g.cfg.otter.movingHitShare : 1));
   }
 }
 
+/** From the running machine, what does not move along with it is hit less often [director], and stays in a flame for less long. */
+function slips(g: Battle, m: Monster): boolean {
+  return g.b.travel.phase === 'moving' && onGround(g, m);
+}
+
 function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster, better = 0): void {
-  // From the running machine, what does not move along with it is hit less often [director].
-  const slips = g.b.travel.phase === 'moving' && onGround(g, target);
-  const hit = g.ctx.rng('combat').chance(Math.min(1, Math.max(0, (weapon.hitChance + better) * (slips ? g.cfg.otter.movingHitShare : 1))));
+  const hit = g.ctx.rng('combat').chance(Math.min(1, Math.max(0, (weapon.hitChance + better) * (slips(g, target) ? g.cfg.otter.movingHitShare : 1))));
   g.ctx.emit({ type: 'shot', weapon: id, shooter, fromX: x, fromY: y, target: target.id, x: target.x, y: target.y, hit });
   if (hit) strike(g, target, id, weapon);
 }
@@ -227,7 +230,7 @@ export function runTurrets(g: Battle): void {
       continue;
     }
     aim.reload = ticks(g.config, weapon.shotSeconds);
-    if ('id' in target && weapon.fire === 'flame') burn(g, def, weapon, tile, target);
+    if ('id' in target && weapon.fire === 'flame') burn(g, def, weapon, tile, tile % g.d.width, Math.floor(tile / g.d.width), target, [tile]);
     else if ('id' in target) fireLine(g, def, weapon, tile, tile % g.d.width, Math.floor(tile / g.d.width), target);
     else {
       const land = g.tick + ticks(g.config, weapon.flightSeconds);
@@ -237,14 +240,17 @@ export function runTurrets(g: Battle): void {
   }
 }
 
-/** An otter in combat gear, standing still, with its gun ready. */
-export function fireOtterGun(g: Battle, o: Otter): void {
-  const id = g.cfg.otter.weapon;
+/** An otter in combat gear, standing still, with its weapon ready. False when there is nothing in its reach. */
+export function fireOtterGun(g: Battle, o: Otter): boolean {
+  const id = heldWeapon(g.cfg, o);
   const weapon = g.cfg.weapons[id];
-  if (!weapon || g.b.monsters.length === 0) return;
-  const target = nearestTarget(g, o.x, o.y, weapon, otterEyes(g, o));
-  if (!target) return;
+  if (!weapon || g.b.monsters.length === 0) return false;
+  const from = otterEyes(g, o);
+  const target = nearestTarget(g, o.x, o.y, weapon, from);
+  if (!target) return false;
   const { fireRate, hit } = moodStep(g, o);
   o.reload = Math.max(1, ticks(g.config, weapon.shotSeconds / fireRate));
-  fireLine(g, id, weapon, o.id, o.x, o.y, target, hit);
+  if (weapon.fire === 'flame') burn(g, id, weapon, o.id, o.x, o.y, target, from);
+  else fireLine(g, id, weapon, o.id, o.x, o.y, target, hit);
+  return true;
 }

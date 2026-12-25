@@ -7,6 +7,7 @@
  * taken off anywhere; an otter that cannot get gear stays unarmed and keeps away from the walls.
  */
 import type { PathMode, TileIndex } from '../map/types';
+import { heldWeapon, leaveGear, stepWorth, takeGear, wantsOther } from './arms';
 import { advance, at, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
 import { calendarTick, hourTicks, skyAt } from './calendar';
@@ -38,6 +39,11 @@ function rackSpots(g: Board): TileIndex[] {
   return g.b.objects.filter((x) => objectDef(g.cfg, x).gearRack).flatMap((x) => swapSpots(g, x));
 }
 
+/** Is it called to fight and at the rack, with another weapon in its paws than the one it is to have? */
+function trades(g: Board, o: Otter): boolean {
+  return isCalled(g, o) && wantsOther(g.cfg, o) && rackSpots(g).includes(at(g, o));
+}
+
 /** The nearest free tile at a combat rack, or -1. */
 export function pickSwapSpot(g: Battle, o: Otter): TileIndex {
   const others = claimed(g, o);
@@ -53,7 +59,8 @@ export function startSwap(g: Battle, o: Otter): void {
 function swap(g: Battle, o: Otter): void {
   o.swapping--;
   if (o.swapping > 0) return;
-  o.outfit = o.outfit === 'gear' ? 'work' : 'gear';
+  if (o.outfit === 'gear' && !trades(g, o)) leaveGear(o);
+  else takeGear(g.cfg, o);
   // Urgent fuel, or a repair after the raid, was given to it before it changed.
   if (!o.haul && o.job < 0) o.post = -1;
   o.lookAt = g.tick;
@@ -70,14 +77,24 @@ function towardRaid(g: Board, tile: TileIndex): number {
   return dx * raid.dirX + dy * raid.dirY;
 }
 
-/** The free firing step that lies most toward the raid. */
+/** The free firing step that lies most toward the raid; for one that carries fire, the one that has most within its reach. */
 function pickStep(g: Battle, o: Otter): TileIndex {
   const others = claimed(g, o);
+  const weapon = g.cfg.weapons[heldWeapon(g.cfg, o)];
   const steps = g.b.objects
     .filter((x) => objectDef(g.cfg, x).firingStep && !others.has(x.tile))
-    .map((x) => x.tile)
-    .sort((p, q) => towardRaid(g, q) - towardRaid(g, p) || p - q);
-  return steps.find((t) => route(g, o, [t], 'auto') !== null) ?? -1;
+    .map((x) => ({ tile: x.tile, worth: weapon?.fire === 'flame' ? stepWorth(g, weapon, x.tile) : 0 }))
+    .sort((p, q) => q.worth - p.worth || towardRaid(g, q.tile) - towardRaid(g, p.tile) || p.tile - q.tile);
+  return steps.find((s) => route(g, o, [s.tile], 'auto') !== null)?.tile ?? -1;
+}
+
+/** One that carries fire and has nobody in reach from the step it chose goes to another that has; now and then it looks for one. */
+function changeStep(g: Battle, o: Otter): void {
+  const weapon = g.cfg.weapons[heldWeapon(g.cfg, o)];
+  if (weapon?.fire !== 'flame' || !g.b.raid || g.b.stance !== 'post' || o.order >= 0 || g.b.places.length === 0) return;
+  if (g.tick % ticks(g.config, g.cfg.otter.stepSeconds) !== 0 || stepWorth(g, weapon, at(g, o)) > 0) return;
+  const step = pickStep(g, o);
+  if (step >= 0 && stepWorth(g, weapon, step) > 0) o.post = step;
 }
 
 /** A tile away from the outer walls: far from the holes, or from the raid's side while there is none. */
@@ -122,6 +139,14 @@ function fight(g: Battle, o: Otter): void {
   if (unarmed) {
     if (o.post < 0) o.post = pickSwapSpot(g, o);
     goal = o.post;
+  } else if (wantsOther(g.cfg, o)) {
+    // It changes its weapon first; with no way to the rack it fights on with the one it has.
+    const spots = rackSpots(g);
+    if (!spots.includes(o.post) && g.tick % g.cfg.otter.thinkTicks === 0) {
+      const spot = pickSwapSpot(g, o);
+      if (spot >= 0) o.post = spot;
+    }
+    if (spots.includes(o.post)) goal = o.post;
   }
   if (goal < 0 && o.order >= 0) {
     // In combat gear it stays where it was sent (docs/design/work-goods-building.md, 13.5).
@@ -140,9 +165,8 @@ function fight(g: Battle, o: Otter): void {
     o.post = -1;
   }
   halt(o);
-  if (!unarmed) {
-    if (o.reload === 0) fireOtterGun(g, o);
-  } else if (rackSpots(g).includes(at(g, o)) && o.post === at(g, o)) startSwap(g, o);
+  if ((unarmed && rackSpots(g).includes(at(g, o)) && o.post === at(g, o)) || trades(g, o)) startSwap(g, o);
+  else if (!unarmed && o.reload === 0 && !fireOtterGun(g, o)) changeStep(g, o);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -162,7 +186,7 @@ export function interrupt(g: Battle, o: Otter): void {
   const called = isCalled(g, o);
   if (called) o.errand = null;
   // A change of clothes that has begun is finished, unless the other clothes are wanted now (docs/design/work-goods-building.md, 13.7).
-  if (o.outfit === outfitFor(o, g.b.leverDown)) o.swapping = 0;
+  if (o.outfit === outfitFor(o, g.b.leverDown) && !trades(g, o)) o.swapping = 0;
   if (o.care) {
     // Feeding is broken off by a call to fight; a release lets it go on.
     if (called && o.care.kind === 'feed') endCare(g, o);

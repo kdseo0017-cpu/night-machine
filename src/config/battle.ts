@@ -90,7 +90,7 @@ export interface StructureDef {
   needs: string;
 }
 
-/** A gun. Turret kinds are keyed by their building id; the otters' gun by `BattleConfig.otter.weapon`. */
+/** A gun. Turret kinds are keyed by their building id; what otters carry by `BattleConfig.otter.weapons`. */
 export interface WeaponDef {
   /**
    * 'line' needs its own line of sight; 'arc' fires over walls at what any turret or otter sees; 'flame' burns without a
@@ -399,7 +399,11 @@ export interface BattleConfig {
   otter: {
     hp: number;
     speed: number;
+    /** What they fight with from the start, and all there is to choose from. */
     weapon: string;
+    weapons: string[];
+    /** One that carries fire and reaches nobody from its firing step looks this often for a better one. */
+    stepSeconds: number;
     /** Share of its shots that still hit monsters outside that do not move along with the running machine. */
     movingHitShare: number;
     /** Ticks between two looks around for work. */
@@ -675,6 +679,8 @@ export const battleNumbers: BattleConfig = {
     mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // Lab OTTER_GUN [test].
     otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
+    // A flamethrower to carry [director, on trial]: range, two thirds of the turret's heat and the turret's cone [ops, for testing].
+    otterFlame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 600, coneCosSquared: 0.75, range: 4, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
     // Range and power [director, for testing]; heat and cone [Claude, for testing]: with `heat.cooling` one flame brings anything to 1000 degrees in the end.
     flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 900, coneCosSquared: 0.75 /* 30 degrees */, range: 4, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
@@ -873,6 +879,8 @@ export const battleNumbers: BattleConfig = {
     hp: 100,
     speed: 3, // [director]
     weapon: 'otterGun',
+    weapons: ['otterGun', 'otterFlame'], // [director, on trial]
+    stepSeconds: 3, // [Claude, for testing]
     movingHitShare: 0.5, // [director]
     thinkTicks: 10, // no rule, only how often an idle otter looks around
     stintHours: 2, // [Claude, for testing]

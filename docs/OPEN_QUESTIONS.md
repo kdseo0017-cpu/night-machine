@@ -168,6 +168,15 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
 - **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
 
+### A flamethrower for otters (put off, only the rules are here)
+
+- **State.** On the branch `claude/build-3-otter-flame` only, stopped half way on 2026-12-25: the director takes the flame turret first and the otters' equipment later. When it comes back it is planned as a piece made at the gear rack from steel and shale, for one or two otters, not a free choice (word of ops).
+- **In, with tests:** the command `otter.weapon`; the change at the rack in the usual swap time, in a raid too; the weapon `otterFlame` (range 4, two thirds of the turret's heat, no power); burning over the wall from a firing step and inside after a breach; an otter with fire takes the step with the most monsters at the wall in reach and looks for a better one every three seconds. Without the command nothing differs from before. Saves from before open; the save version is the same.
+- **Not in:** the line in the otter's window, the picture on the otter, its own jet, light and sound. An otter's burst reaches the screen as the same event as the turret's, and nobody has looked at how it is drawn.
+- **Not measured:** none of the comparisons of no, one, two and three otters with fire. Range, heat and the choice of the step are guesses. How fast a hot body burns is one number shared with the turret (`heat.burns`), and here it is still 20 a second.
+- **A fault found on the way, older than this and not mended:** a workbench can begin a component with 7 aboard or begun and a target of 6. The rules of 62507c6 do it too (`growth`, seed 6000, tick 12047 of `npm run determinism`) as soon as one more entry stands before `crew.stance` in the random orders of `tools/bots/monkey.ts`. The new command is pressed after all other draws, so the runs of the check are the same as before and do not show it.
+- **Reading of Claude's:** from the running machine a flame warms what stays behind on the ground half as much, as shots hit it half as often.
+
 ### In the design, not in stage 1
 
 - **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.

@@ -2,6 +2,7 @@
  * Battle invariants: what must hold after every tick, whatever the player does. Written straight from the rules
  * and the state, without the derived data, so that they catch mistakes there too. One message per broken rule.
  */
+import { heldWeapon } from './arms';
 import type { BattleConfig, DeckObjectDef, GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
@@ -218,6 +219,9 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
     if (o.plot >= 0 && (!b.crops[String(o.plot)] || b.otters.some((x) => x !== o && x.plot === o.plot))) out.push(`otter ${o.id} works a tile that is no crop, or not its own`);
     if (o.wornOut && o.activity !== 'overwork') out.push(`otter ${o.id} is worn out without overwork`);
     if (o.asleep && o.outfit !== 'work') out.push(`otter ${o.id} sleeps in combat gear`);
+    // The ordinary weapon is not written down, and nobody holds one in work clothes.
+    for (const x of [o.weapon, o.holds]) if (x !== undefined && (x === cfg.otter.weapon || !cfg.otter.weapons.includes(x))) out.push(`otter ${o.id} is down for the weapon ${x}`);
+    if (o.holds !== undefined && o.outfit !== 'gear') out.push(`otter ${o.id} holds ${o.holds} in work clothes`);
     if (o.device >= 0 && b.otters.some((x) => x !== o && x.device === o.device)) out.push(`two otters work device ${o.device}`);
     const under = b.objects.find((x) => x.id === furniture.get(tileOf(o)));
     if (under && objectDef(cfg, under).blocksMove && !objectDef(cfg, under).bed) out.push(`otter ${o.id} is inside furniture`);
@@ -445,7 +449,7 @@ export function checkPower(events: readonly GameEvent[], world: World, config: G
   const out: string[] = [];
   const draw = (tile: TileIndex): number => weapons[mount[String(tile)]?.def ?? '']?.draw ?? 0;
   for (const e of events) {
-    const shooter = e.type === 'shot' && e.weapon !== otter.weapon ? e.shooter : e.type === 'shell.fired' ? e.tile : -1;
+    const shooter = e.type === 'shot' && !otter.weapons.includes(e.weapon) ? e.shooter : e.type === 'shell.fired' ? e.tile : -1;
     if (shooter >= 0 && (b.aiming[String(shooter)]?.onSince ?? 0) < 0) out.push(`turret ${shooter} fired without power`);
     if (e.type !== 'turrets.power') continue;
     const standby = Object.keys(mount).reduce((sum, key) => sum + (mount[key]?.wrecked ? 0 : draw(Number(key)) * power.standbyShare), 0);
@@ -750,7 +754,7 @@ function homeFloor(without: readonly TileIndex[], ground: boolean, world: World,
 /**
  * What a tick did to the monsters. Some of every hit gets through, so nothing is hurt less than that and nothing more than
  * by all that was fired; fire heats and never hurts at once; nothing gets hotter without a flame, which burns only while
- * the lever is down and never farther than it reaches.
+ * the lever is down and never farther than it reaches. Otters fire what they hold, in their gear and standing still, whatever the lever.
  */
 export function checkHeat(before: BattleMark, events: readonly GameEvent[], world: World, config: GameConfig): string[] {
   const b = world.state.battle;
@@ -758,7 +762,14 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
   const { weapons } = config.battle;
   const out: string[] = [];
   const flames = events.flatMap((e) => (e.type === 'flame' ? [e] : []));
+  for (const e of events) {
+    if ((e.type !== 'shot' && e.type !== 'flame') || !config.battle.otter.weapons.includes(e.weapon)) continue;
+    const o = b.otters.find((x) => x.id === e.shooter);
+    if (!o || o.outfit !== 'gear' || o.down || o.swapping > 0 || o.cost > 0 || o.x !== e.fromX || o.y !== e.fromY || heldWeapon(config.battle, o) !== e.weapon) out.push(`otter ${e.shooter} fired ${e.weapon} and could not`);
+    else if ((e.x - e.fromX) ** 2 + (e.y - e.fromY) ** 2 > (weapons[e.weapon]?.range ?? 0) ** 2) out.push(`otter ${e.shooter} aims too far`);
+  }
   for (const e of flames) {
+    if (config.battle.otter.weapons.includes(e.weapon)) continue;
     const weapon = weapons[e.weapon];
     const mount = world.state.map.mount[String(e.shooter)];
     if (!b.leverDown || weapon?.fire !== 'flame' || mount?.def !== e.weapon || mount.wrecked) out.push(`a flame from tile ${e.shooter} that cannot burn`);

@@ -20,6 +20,7 @@ export const PRESSED = [
   'travel.steer',
   'otter.move',
   'otter.arm',
+  'otter.weapon',
   'crew.stance',
   'build.place',
   'mount.move',
@@ -134,6 +135,7 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   if (rng.chance(b.raid ? 0.03 : 0.1)) out.push(anything(world, config, sky, rng));
   const doors = Object.keys(world.state.map.base).filter((k) => world.state.map.base[k]?.door);
   if (doors.length > 0 && rng.chance(0.004)) out.push({ type: 'door.lock', tile: Number(rng.pick(doors)), locked: rng.chance(0.5) });
+  if (rng.chance(0.004)) out.push({ type: 'otter.weapon', otter: rng.pick(b.otters).id, weapon: rng.pick([...config.battle.otter.weapons, 'nothing']) });
   return out;
 }
 

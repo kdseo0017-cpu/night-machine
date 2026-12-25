@@ -277,6 +277,9 @@ export interface Otter extends Stride {
   armed: boolean;
   /** Ticks until its gun is ready. */
   reload: number;
+  /** The weapon it takes with its gear, and the one it holds while it wears it; both are left out while they are the ordinary one (./arms.ts). */
+  weapon?: string;
+  holds?: string;
 }
 
 export type JobKind = 'build' | 'repair' | 'demolish' | 'move';
