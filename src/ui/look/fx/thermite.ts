@@ -50,7 +50,7 @@ const CLEAR = { lands: 2.6, starts: 2 };
 const PALE = C('#ffefd0');
 /** What is left of the propellant's fire in its gas. */
 const GASLIGHT = C('#e9e2d6');
-const LIGHT = { lump: 1.7, lies: 0.8, near: 2.6, far: 6.2 };
+const LIGHT = { lump: 1.7, lies: 0.8, near: 2.6, far: 5 };
 /**
  * Degrees: what a lump gives to the shell it clings to in a second, what the ground gives, what is lost again, and where
  * it ends: for a heavy shell, and for the others, who would burn away from 600 on.

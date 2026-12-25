@@ -40,8 +40,10 @@ export class Lamps {
 
   constructor(scene: THREE.Scene, private readonly room: number, order: number, steps: number, color: THREE.Color) {
     const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
+    // Eight corners around the circle: a square would ask for a quarter more of the picture.
+    const far = 1 / Math.cos(Math.PI / 8);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, (_, i) => [Math.cos((i + 0.5) * Math.PI / 4) * far, 0, Math.sin((i + 0.5) * Math.PI / 4) * far]).flat(), 3));
+    g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7]);
     this.data = ['iAt', 'iHow', 'iPool'].map((name) => {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4);
       a.setUsage(THREE.DynamicDrawUsage);
@@ -94,7 +96,8 @@ export class Lamps {
           float win = clamp(1.0 - flat2 / (vHow.x * vHow.x), 0.0, 1.0); win *= win;
           vec3 c = vec3(0.0);
           float aboard = smoothstep(-1.3, -0.1, beside), eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(P.xz));
-          if (win * vAt.w > 0.0005 && aboard > 0.0) {
+          // Nothing is asked further where even a face turned to it would show no light.
+          if (win * vAt.w / (d2 + 0.16) > 0.005 && aboard > 0.0) {
             // which way it faces: from the nearer neighbour on each side
             float r1 = deep(uv + vec2(tx.x, 0.0)), l1 = deep(uv - vec2(tx.x, 0.0)), t1 = deep(uv + vec2(0.0, tx.y)), b1 = deep(uv - vec2(0.0, tx.y));
             float gx = abs(r1 - d0) < abs(d0 - l1) ? r1 - d0 : d0 - l1, gy = abs(t1 - d0) < abs(d0 - b1) ? t1 - d0 : d0 - b1;
@@ -120,11 +123,13 @@ export class Lamps {
             float face = max(dot(n, l) + 0.05, 0.0) / 1.05;
             float lit = vAt.w * win * face / (d2 + 0.16);
             // what stands close by keeps the light of everything away from the foot of it
-            float shut = 0.0;
-            for (int i = 0; i < 12; i++) { float a = float(i) * 2.4 + 0.4; vec2 o = vec2(cos(a), sin(a)) * (0.09 + 0.022 * float(i)); shut += smoothstep(0.04, 0.3, d0 - deep(uv + vec2(o.x * vStep.x, o.y * vStep.z))); }
-            lit *= 1.0 - 0.94 * smoothstep(0.04, 0.55, shut / 12.0);
+            if (lit > 0.02) {
+              float shut = 0.0;
+              for (int i = 0; i < 12; i++) { float a = float(i) * 2.4 + 0.4; vec2 o = vec2(cos(a), sin(a)) * (0.09 + 0.022 * float(i)); shut += smoothstep(0.04, 0.3, d0 - deep(uv + vec2(o.x * vStep.x, o.y * vStep.z))); }
+              lit *= 1.0 - 0.94 * smoothstep(0.04, 0.55, shut / 12.0);
+            }
             #if STEPS > 0
-            if (lit > 0.004) {
+            if (lit > 0.012) {
               // toward the lamp, as far as anything out there is tall enough to stand in its light
               float reach = min(1.0, max(0.05, 0.95 - high) / max(to.y, 0.02)), hide = 0.0;
               reach = min(reach, 2.6 / max(sqrt(flat2), 0.01));
