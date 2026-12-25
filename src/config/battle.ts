@@ -750,8 +750,8 @@ export const battleNumbers: BattleConfig = {
     mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // Lab OTTER_GUN [test].
     otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
-    // Range and power [director 2026-12-25, for testing]; heat [ops 2026-12-25, for testing] and cone [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after about 1.2 seconds. Burning and resting [director 2026-12-25, for testing].
-    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 1500, coneCosSquared: 0.75 /* 30 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
+    // Range and power [director 2026-12-25, for testing]; heat and cone the best of those measured [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after a second. Burning and resting [director 2026-12-25, for testing].
+    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
