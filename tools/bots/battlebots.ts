@@ -405,7 +405,9 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     while (buys[bought] === 'refinery' || buys[bought] === 'mortar') bought++;
     // Too late for a module before the dark: what comes after it on the list goes first.
     const late = sky.toDark <= 3 * 24 * hourTicks(config);
-    if (late && buys[bought] === 'module' && added === 0 && !b.jobs.some((j) => j.layer === 'deck')) {
+    // Nor does it wait for one that the generator cannot carry yet.
+    const full = 1 + b.joined.length >= (battle.growth.tiers[b.tier - 1]?.modules ?? 0);
+    if ((late || full) && buys[bought] === 'module' && added === 0 && !b.jobs.some((j) => j.layer === 'deck')) {
       const other = buys.findIndex((x, i) => i > bought && !['module', 'refinery', 'mortar'].includes(x));
       if (other < 0) return [];
       buys.splice(bought, 0, ...buys.splice(other, 1));
