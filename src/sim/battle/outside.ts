@@ -6,6 +6,7 @@ import type { TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { CommandResult } from '../../core/types';
 import { at, type Battle, type Board } from './battle';
+import { bunkerBox, hullGap2, isGuarded } from './bunker';
 import { hourTicks } from './calendar';
 import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from './derive';
 import { addAll, addTo, change, fits, kindsIn, lay, lift, objectAt, rankOf, room, total } from './goods';
@@ -76,7 +77,10 @@ export function markDig(g: Battle, tiles: readonly TileIndex[], on: boolean): Co
   if (there.length === 0) return no('noRock');
   const near = on ? there.filter((t) => inDigReach(g, t)) : there;
   if (near.length === 0) return no('tooFar');
-  const changed = near.filter((t) => isMarked(g, t) !== on);
+  // Nobody goes near monsters that stand around a bunker.
+  const safe = on ? near.filter((t) => !isGuarded(g, t)) : near;
+  if (safe.length === 0) return no('guards');
+  const changed = safe.filter((t) => isMarked(g, t) !== on);
   if (changed.length === 0) return no('unchanged');
   for (const t of changed) {
     if (on) marked[keyOf(g, t)] = true;
@@ -122,8 +126,18 @@ export function findAgain(g: Battle): void {
   }
 }
 
-/** The machine crushes the rocks in its way. */
+/** The machine crushes the rocks and the empty bunkers in its way. */
 export function crushRocks(g: Battle): void {
+  const { b, cfg, d } = g;
+  b.rescue.empty = b.rescue.empty.filter((at) => {
+    const box = bunkerBox(cfg, at);
+    if (hullGap2(b, box) > cfg.land.clearance ** 2) return true;
+    for (let i = 0; i < box.w * box.h; i++) {
+      const tile = tileOfGround(b, `${box.x + (i % box.w)},${box.y + Math.floor(i / box.w)}`, d.width, d.height);
+      if (tile >= 0) g.ctx.emit({ type: 'land.crushed', tile });
+    }
+    return false;
+  });
   for (const tile of crush(g.cfg, g.d.seed, g.b, g.d.width)) {
     delete g.b.land.marked[keyOf(g, tile)];
     g.ctx.emit({ type: 'land.crushed', tile });

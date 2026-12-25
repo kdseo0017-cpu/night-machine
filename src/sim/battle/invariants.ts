@@ -6,11 +6,13 @@ import type { BattleConfig, DeckObjectDef, GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
+import { eachBunkerTile } from './bunker';
 import { crowdTiles, enclosedBy, footprint, isEdgeTile, isInside, isOuterTile, modulesOf, objectDef, onDeck } from './derive';
 import { inputsOf } from './devices';
 import { trayRoom } from './goods';
 import { shellNow } from './heat';
 import { checkCrops, checkHospital, checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
+import { RescueWatch, checkRescue } from './invariants.rescue';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import type { Board } from './battle';
 import { jobOpen } from './jobs';
@@ -30,6 +32,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
   const b = state.battle;
   if (!b) return [];
   const out = [...checkSkills(world, config), ...checkCrops(world, config), ...checkHospital(world, config)];
+  out.push(...checkRescue(world, config));
   const { map } = state;
   const cfg = config.battle;
   const width = map.width;
@@ -49,7 +52,10 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
       if (def.blocksMove) closed.add(t);
     }
   }
-  const rock = (t: TileIndex): boolean => cfg.terrain[standingAt(cfg, world.meta.seed, b, t, width)]?.blocksMove === true;
+  const bunkers = new Set<TileIndex>();
+  eachBunkerTile(cfg, b, width, map.height, (t) => bunkers.add(t));
+  const rock = (t: TileIndex): boolean => bunkers.has(t) || cfg.terrain[standingAt(cfg, world.meta.seed, b, t, width)]?.blocksMove === true;
+  for (const t of bunkers) if (onDeck(b, width, t)) out.push(`a bunker stands at ${t}, under the machine`);
 
   // Nobody is on ground that the deck closes in all around.
   const enclosed = new Set(enclosedBy(b, width));
@@ -706,6 +712,8 @@ export interface BattleMark {
   found: string[];
   leverDown: boolean;
   raid: boolean;
+  /** Did somebody call for help? */
+  calls: boolean;
   /** Work done on each repair of a wreck, by job id. */
   repairs: Record<string, number>;
   damage: Record<string, number>;
@@ -814,6 +822,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     found: [...b.research.done],
     leverDown: b.leverDown,
     raid: b.raid !== null,
+    calls: b.rescue.signal !== null,
     repairs: Object.fromEntries(b.jobs.filter((j) => j.kind === 'repair' && j.needed > 0).map((j) => [String(j.id), j.done])),
     damage: { ...b.damage },
     heat: Object.fromEntries(b.monsters.map((m) => [String(m.id), m.heat])),
@@ -993,6 +1002,9 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
       if (done > 1 + 1e-6) out.push(`repair ${id} went ${done} ticks ahead in one tick of a raid`);
     }
   }
+  if (!before.calls && b.rescue.signal) out.push(...checkRescue(world, config, true));
+  // One raid at a time, whatever it is about.
+  if (before.raid && before.records < b.records.length) out.push('a raid came while another one was on');
   const { weapons, power, era, raids, time } = config.battle;
   const tick = world.clock.tick - 1;
   const hold = Math.round(power.holdSeconds * config.tickRate);
@@ -1148,6 +1160,7 @@ export class StuckWatch {
   /** Seconds an otter has been down although somebody could help it. */
   private readonly helpless = new Map<number, number>();
   private colony = -1;
+  private readonly rescue: RescueWatch;
   /** The device each otter has its place at, and the places it took in the last hour without finishing anything. */
   private readonly seated = new Map<number, { device: number; lever: boolean; progress: number; made: boolean; vain: { device: number; tick: number }[] }>();
   /** Whether the game gives a device its power, and when that changed last. */
@@ -1156,7 +1169,9 @@ export class StuckWatch {
   constructor(
     private readonly config: GameConfig,
     private readonly limit = 60,
-  ) {}
+  ) {
+    this.rescue = new RescueWatch(config);
+  }
 
   /** A crowd closes up: nobody pushes for long with a free place of its crowd right in front of it. */
   private openGaps(world: World): string[] {
@@ -1237,7 +1252,7 @@ export class StuckWatch {
     this.ordered(b);
     if (!b.leverDown) for (const o of b.otters) out.push(...this.flutter(o, world.clock.tick, b), ...this.toAndFro(o, world));
     out.push(...this.flicker(world), ...this.seats(world), ...this.leftLying(world));
-    out.push(...this.openGaps(world), ...this.departure(world));
+    out.push(...this.openGaps(world), ...this.departure(world), ...this.rescue.check(world));
     // A monster that has nothing to do chooses again after a while, and then has something a moment later.
     const { idleSeconds } = this.config.battle.raids;
     for (const m of b.monsters) {

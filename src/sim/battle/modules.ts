@@ -7,6 +7,7 @@ import { placeBuilding, setBuildable } from '../map/edit';
 import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import { edited, type Battle, type Board } from './battle';
+import { reachesGuards } from './bunker';
 import { FOUR, enclosedBy, footprint, isOuterTile, objectDef } from './derive';
 import { fuelTicks, readFuel } from './devices';
 import type { Joined } from './types';
@@ -31,6 +32,7 @@ export function moduleProblem(g: Board, tile: TileIndex): string | null {
   const tiles = moduleTiles(g, tile);
   if (!tiles.some((t) => FOUR.some(([dx, dy]) => d.deck[t + dy * d.width + dx] === 1))) return 'noJoint';
   if (tiles.some((t) => d.deck[t] === 1)) return 'overlap';
+  if (reachesGuards(g, tile)) return 'guards';
   return rockNear(g, tile) ? 'rock' : null;
 }
 

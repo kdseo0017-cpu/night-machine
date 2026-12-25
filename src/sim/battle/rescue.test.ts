@@ -7,7 +7,7 @@ import { bunkerBox, doorOf, guardBox, hullGap2, inBox } from './bunker';
 import { calendarTick, dayTicks, hourTicks, skyAt } from './calendar';
 import { drawRescued, firstDraw } from './crew';
 import { hullField } from './derive';
-import { covers } from './field';
+import { UNREACHABLE, costAt } from './field';
 import { tileOfGround } from './terrain';
 import { BARE, CORNERS, HOUSE, bench, disarm, eventsOf, fell, setHour, type Bench } from './testHelpers';
 import type { Ground } from './types';
@@ -128,7 +128,7 @@ describe('the call', () => {
         }
       }
       const door = doorOf(B, s);
-      expect(covers(hullField(g.d, 14 * (R.bunker.to + 50)), tileOfGround(t.b, `${door.x},${door.y}`, g.d.width, g.d.height))).toBe(true);
+      expect(costAt(hullField(g.d, 14 * (R.bunker.to + 50)), tileOfGround(t.b, `${door.x},${door.y}`, g.d.width, g.d.height))).toBeLessThan(UNREACHABLE);
     }
   });
 
@@ -408,6 +408,23 @@ describe('coming aboard', () => {
     setHour(t, LIGHT + 0.01);
     t.run(5);
     expect(newcomer(t)).toBeDefined();
+  });
+
+  it('it jumps on when the machine would run over its bunker in the dark', () => {
+    const t = caller(1, BARE);
+    call(t);
+    arrive(t);
+    setHour(t, DARK + 1);
+    Object.assign(t.b.era, { dark: true, credit: 1e6, grace: 1e6 });
+    clear(t);
+    const s = { ...t.b.rescue.signal! };
+    expect(s.phase).toBe('open');
+    drive(t, s);
+    const events = t.until(() => t.b.rescue.joined !== null, 4 * HOUR);
+    expect(eventsOf(events, 'rescue.joined')).toHaveLength(1);
+    expect(t.b.travel.phase).toBe('moving');
+    t.run(t.seconds(5));
+    expect(t.b.rescue.empty).toEqual([]);
   });
 
   it('one that is beaten down on the way is brought in', () => {

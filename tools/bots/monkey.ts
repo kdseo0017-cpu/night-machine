@@ -53,6 +53,7 @@ export const PRESSED = [
   'module.place',
   'generator.upgrade',
   'debug.raid',
+  'debug.rescue',
   'debug.goods',
   'debug.wreck',
 ] as const satisfies readonly CommandType[];
@@ -118,6 +119,10 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   if (!b.raid && b.leverDown && rng.chance(0.05)) out.push({ type: 'lever.set', down: false });
   if (!b.raid && !b.leverDown && !sky.quiet && rng.chance(b.travel.phase === 'moving' ? 0.03 : 0.0006)) out.push({ type: 'debug.raid', count: rng.pick([0, 10, 40]) });
   if (b.raid && !b.leverDown && rng.chance(0.02)) out.push({ type: 'lever.set', down: true });
+  // Somebody calls for help now and then, and mostly it goes there, straight at the bunker.
+  const { signal } = b.rescue;
+  if (b.otters.length < config.battle.rescue.crewMost && !signal && b.rescue.comes < 0 && !b.raid && b.travel.phase === 'anchored' && !sky.quiet && rng.chance(0.002)) out.push({ type: 'debug.rescue' });
+  if (signal?.phase === 'calls' && b.travel.phase === 'anchored' && !b.travel.leaving && rng.chance(0.02)) out.push({ type: 'travel.go', x: signal.x - b.deck.x, y: signal.y - b.deck.y });
   if (sky.dark && b.travel.phase !== 'moving' && rng.chance(0.03)) out.push({ type: 'travel.set', moving: true });
   if (!sky.dark && b.travel.phase === 'moving' && rng.chance(0.004)) out.push({ type: 'travel.set', moving: false });
   // A part that is open gets its walls, with a door through the old hull.

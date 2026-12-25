@@ -2,7 +2,7 @@
  * Raids: the base signal that calls them, when they come and how many monsters, alarm and arrival, the lever, and the
  * end of a raid (docs/DECISIONS.md, 2026-12-22, addendum 2).
  */
-import type { GameConfig, MonsterDef } from '../../config';
+import type { BattleConfig, GameConfig, MonsterDef } from '../../config';
 import type { Rng } from '../../core/rng';
 import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
@@ -20,7 +20,7 @@ import { isOutside } from './outside';
 import { outputOf } from './tier';
 import { mendTicks } from './care';
 import { anchorNow, orderProblem, setGoal, setTravel, steer } from './travel';
-import type { BattleState, RaidState } from './types';
+import type { BattleState, Monster, RaidRecord, RaidState } from './types';
 
 const OK: CommandResult = { ok: true };
 const no = (reason: string): CommandResult => ({ ok: false, reason });
@@ -61,7 +61,7 @@ function drawDirection(g: Battle): Direction {
 }
 
 /** Tiles on the line from which the walk to the machine takes the alarm's time, on the raid's side. */
-function startTiles(g: Battle, raid: RaidState, speed: number): TileIndex[] {
+function startTiles(g: Battle, raid: Direction, speed: number): TileIndex[] {
   const { alarm } = g.cfg;
   const { d } = g;
   const from = Math.round(alarm.seconds * speed * STRAIGHT_STEP);
@@ -101,11 +101,15 @@ export function runSignal(g: Battle): void {
   g.b.signal += (signalGain(g.config, g.b) - g.cfg.raids.signal.fades * g.b.signal) / dayTicks(g.config);
 }
 
-/** Monsters the next raid would bring. Draws from the raids' own stream. */
+/** Monsters the next raid would bring, luck aside. */
+export function sizeBySignal(g: Battle): number {
+  return (g.b.signal / g.cfg.raids.signal.perMonster) * g.b.adjust;
+}
+
+/** The same with luck. Draws from the raids' own stream. */
 function raidSize(g: Battle): number {
-  const { raids } = g.cfg;
-  const luck = g.ctx.rng('raids').range(1 - raids.chance, 1 + raids.chance);
-  return Math.max(1, Math.round((g.b.signal / raids.signal.perMonster) * g.b.adjust * luck));
+  const { chance } = g.cfg.raids;
+  return Math.max(1, Math.round(sizeBySignal(g) * g.ctx.rng('raids').range(1 - chance, 1 + chance)));
 }
 
 /** Calendar tick of the alarm after the one at `from`. One that would fall into the quiet time comes in the day after it. */
@@ -132,15 +136,34 @@ export function callRaid(g: Battle, count: number): CommandResult {
   return startRaid(g, count > 0 ? count : raidSize(g)) ? OK : no('unreachable');
 }
 
-/** The kinds a raid of a size is made of, one entry for each monster: those with a shell take the room of several others. */
+/** The raids so far that came by themselves, the running one included: a fight at a bunker is none of them. */
+export function ordinaryRaids(b: BattleState): number {
+  return b.records.reduce((n, r) => n + (r.rescue ? 0 : 1), 0);
+}
+
+/** The last one of them that is over. */
+export function lastRaid(b: BattleState): RaidRecord | undefined {
+  return b.records.filter((r, i) => !r.rescue && i !== b.raid?.index).at(-1);
+}
+
+/** Kinds besides the ordinary one: each a share of the monsters, and each monster of it takes the room of so many ordinary ones. */
+type Mix = readonly { monster: string; share: number; room: number }[];
+
+/** What a raid of a size is made of, one entry for each monster. */
+export function makeUp(size: number, ordinary: string, mix: Mix): string[] {
+  const all = size / (1 + mix.reduce((sum, k) => sum + k.share * (k.room - 1), 0));
+  const counts = mix.map((k) => ({ def: k.monster, n: Math.round(k.share * all), room: k.room }));
+  const rest = Math.max(0, Math.round(size - counts.reduce((sum, k) => sum + k.n * k.room, 0)));
+  return [...counts, { def: ordinary, n: rest }].flatMap(({ def, n }) => Array.from({ length: n }, () => def));
+}
+
+/** The kinds the next ordinary raid is made of when it has this size. */
 function whoComes(g: Battle, size: number): string[] {
   const { raids, start } = g.cfg;
-  const { monster, fromRaid, share, room } = raids.mix;
-  const number = g.b.records.length + 1;
-  const list = (kinds: Record<string, number>): string[] => Object.keys(kinds).flatMap((def) => Array.from({ length: kinds[def] ?? 0 }, () => def));
-  if (number === 1 && start.firstRaid.monsters) return list(start.firstRaid.monsters);
-  const other = number < fromRaid ? 0 : Math.round((share * size) / (1 + share * (room - 1)));
-  return list({ [monster]: other, [raids.monster]: Math.max(0, Math.round(size - other * room)) });
+  const number = ordinaryRaids(g.b) + 1;
+  const { monsters } = start.firstRaid;
+  if (number === 1 && monsters) return Object.keys(monsters).flatMap((def) => Array.from({ length: monsters[def] ?? 0 }, () => def));
+  return makeUp(size, raids.monster, number < raids.mix.fromRaid ? [] : [raids.mix]);
 }
 
 /**
@@ -151,8 +174,7 @@ function whoComes(g: Battle, size: number): string[] {
 function startRaid(g: Battle, size: number): boolean {
   const { b, cfg, config, ctx } = g;
   const kind = cfg.monsters[cfg.raids.monster] as MonsterDef;
-  const index = b.records.length;
-  const raid: RaidState = { index, ...drawDirection(g), oldHoles: openHoles(g), lively: g.tick, rescue: false };
+  const raid = { ...drawDirection(g), rescue: false };
   let tiles: TileIndex[] = [];
   const next = (): number | undefined =>
     b.sides.find((s) => {
@@ -167,16 +189,32 @@ function startRaid(g: Battle, size: number): boolean {
   }
   if (side === undefined) return false;
   b.sides = b.sides.filter((s) => s !== side);
-  const kinds = whoComes(g, size);
+  const rng = ctx.rng('spawn');
+  const starts = rng.shuffled(tiles);
+  attack(
+    g,
+    raid,
+    whoComes(g, size).map((def, i) => ({ def, tile: starts[i % starts.length] as TileIndex })),
+    rng,
+    () => rng.int(0, ticks(config, cfg.alarm.startDelayMaxSeconds)),
+  );
+  return true;
+}
+
+/** The alarm: these monsters are a raid from now on. `waits` = ticks until one of them sets out. */
+export function attack(g: Battle, { dirX, dirY, rescue }: Pick<RaidState, 'dirX' | 'dirY' | 'rescue'>, starts: readonly { def: string; tile: TileIndex }[], rng: Rng, waits: (m: Monster) => number): void {
+  const { b, cfg, config, ctx } = g;
+  const index = b.records.length;
+  const raid: RaidState = { index, dirX, dirY, oldHoles: openHoles(g), lively: g.tick, rescue };
   b.raid = raid;
   b.stance = 'post';
   // Whoever wears combat gear stays where it was sent, or goes on on its way there.
   for (const o of b.otters) if (outfitFor(o, b.leverDown) !== 'gear') o.order = -1;
   b.records.push({
     day: skyAt(config, calendarTick(b, ctx.world.clock)).day,
-    count: kinds.length,
-    size: 0,
-    rescue: false,
+    count: starts.length,
+    size: starts.reduce((sum, { def }) => sum + roomOf(cfg, def), 0),
+    rescue,
     kills: {},
     wallsWrecked: 0,
     turretsWrecked: 0,
@@ -186,12 +224,9 @@ function startRaid(g: Battle, size: number): boolean {
     contactTick: -1,
     clearTick: -1,
   });
-  const rng = ctx.rng('spawn');
-  const starts = rng.shuffled(tiles);
-  for (const [i, def] of kinds.entries()) {
-    const t = starts[i % starts.length] as TileIndex;
-    const m = makeMonster(config, b.nextId++, def, t % g.d.width, Math.floor(t / g.d.width));
-    m.wake = g.tick + rng.int(0, ticks(config, cfg.alarm.startDelayMaxSeconds));
+  for (const { def, tile } of starts) {
+    const m = makeMonster(config, b.nextId++, def, tile % g.d.width, Math.floor(tile / g.d.width));
+    m.wake = g.tick + waits(m);
     m.pace = paceOf(config, monsterDef(cfg, m).speed * (1 - rng.range(0, monsterDef(cfg, m).slowMax)));
     m.rollOnArrival = raid.oldHoles.length > 0;
     b.monsters.push(m);
@@ -201,9 +236,13 @@ function startRaid(g: Battle, size: number): boolean {
   if (b.leverDown) for (const o of b.otters) if (!o.down) interrupt(g, o);
   // Whoever is outside runs in at once.
   for (const o of b.otters) if (isOutside(g, o)) o.lookAt = g.tick;
-  ctx.emit({ type: 'raid.alarm', raid: index, dirX: raid.dirX, dirY: raid.dirY });
+  ctx.emit({ type: 'raid.alarm', raid: index, dirX, dirY });
   updateCombat(g);
-  return true;
+}
+
+/** Ordinary monsters that one of a kind takes the room of. */
+function roomOf(cfg: BattleConfig, def: string): number {
+  return [cfg.raids.mix, ...cfg.rescue.guards.kinds].find((k) => k.monster === def)?.room ?? 1;
 }
 
 /** Whoever holds a tile is free again; whoever is still on its way there goes on [director]. */
@@ -273,7 +312,8 @@ export function endStuckRaid(g: Battle): void {
 function adjustRaids(g: Battle, killed: boolean): void {
   const { adjust } = g.cfg.raids;
   const r = record(g);
-  if (!r) return;
+  // What waits at a bunker says nothing about the raids [director].
+  if (!r || r.rescue) return;
   const hurt = r.downed.length > 0 || r.turretsWrecked > 0;
   const factor = hurt ? adjust.weaker : killed && r.wallsWrecked === 0 ? adjust.stronger : 1;
   g.b.adjust = Math.min(adjust.max, Math.max(adjust.min, g.b.adjust * factor));

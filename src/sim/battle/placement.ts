@@ -54,7 +54,7 @@ export function rockNear({ b, d, cfg }: Board, tile: TileIndex): boolean {
   const x = tile % d.width;
   const y = Math.floor(tile / d.width);
   for (let ty = Math.max(0, y - clearance); ty < Math.min(d.height, y + b.deck.size + clearance); ty++) {
-    for (let tx = Math.max(0, x - clearance); tx < Math.min(d.width, x + b.deck.size + clearance); tx++) if (landAt(d, cfg, ty * d.width + tx)?.blocksMove) return true;
+    for (let tx = Math.max(0, x - clearance); tx < Math.min(d.width, x + b.deck.size + clearance); tx++) if (landAt(d, cfg, ty * d.width + tx)?.blocksMove || d.bunker.has(ty * d.width + tx)) return true;
   }
   return false;
 }
