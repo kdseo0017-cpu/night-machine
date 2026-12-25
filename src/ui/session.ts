@@ -3,6 +3,7 @@
  * a record back. The only place in the UI that steps the world; nothing in the UI writes to it.
  */
 import { readDiary, write, type Entry } from './diary';
+import { readStretches, type HowItRan, type Stretch } from './howItRan';
 import { START_CONFIGS, type StartId } from '../config';
 import { Recorder, hashWorld, loadWorld, saveWorld, type CommandLog } from '../core';
 import type { Sim, World } from '../core/types';
@@ -17,6 +18,8 @@ import type { GameCommand, GameEvent } from '../sim/types';
 /** A record file: the command log, and the hash of the world it ends in, to prove that a replay matches. */
 export interface RecordFile extends CommandLog {
   endHash: string;
+  /** How it ran on the player's computer. A replay does not look at it. */
+  ran?: HowItRan;
 }
 
 /** The save slot: the world, and the record that led to it, so that a loaded run can still be saved as a record. */
@@ -28,6 +31,8 @@ export interface SlotFile {
   number: number;
   /** What the log says; an older save has none. */
   diary?: Entry[];
+  /** How it ran so far; only where that is kept. */
+  ran?: Stretch[];
 }
 
 /** A fresh run. */
@@ -103,6 +108,8 @@ export class Session {
   paused = false;
   /** What has happened in the last day. */
   readonly diary: Entry[];
+  /** How it ran so far. The page fills it in; nothing in the run looks at it. */
+  readonly ran: Stretch[];
 
   private readonly recorder: Recorder;
   /** What the log says of its config: more than one for a run from an earlier page. */
@@ -124,6 +131,7 @@ export class Session {
     this.start = 'start' in from ? from.start : (startOf('log' in from ? lastConfig(from.log) : from.configHash) ?? ('log' in from ? EARLIER.get(lastConfig(from.log)) : undefined) ?? 'beginning');
     this.sim = SIMS[this.start];
     this.diary = 'log' in from ? readDiary(structuredClone(from.diary)) : [];
+    this.ran = 'log' in from ? readStretches(structuredClone(from.ran)) : [];
     if ('log' in from) {
       const { configHash } = this.sim;
       this.world = loadWorld(from.world, this.sim.config.version);
@@ -143,7 +151,7 @@ export class Session {
 
   /** What the save slot keeps. */
   slot(number = 0): SlotFile {
-    return { format: 'night-machine-slot', number, world: saveWorld(this.world), log: this.log(), diary: structuredClone(this.diary) };
+    return { format: 'night-machine-slot', number, world: saveWorld(this.world), log: this.log(), diary: structuredClone(this.diary), ...(this.ran.length > 0 ? { ran: structuredClone(this.ran) } : {}) };
   }
 
   private log(): CommandLog {
@@ -297,8 +305,9 @@ export class Session {
     return { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, gone: p.gone + (q.gone - p.gone) * k };
   }
 
-  record(): RecordFile {
-    return this.playback ?? { ...this.log(), endHash: hashWorld(this.world) };
+  /** `card` = the name of the graphics card, where it is known. */
+  record(card = ''): RecordFile {
+    return this.playback ?? { ...this.log(), endHash: hashWorld(this.world), ...(this.ran.length > 0 ? { ran: { card, stretches: structuredClone(this.ran) } } : {}) };
   }
 
   /** Where a monster or an otter is drawn: between its places of the last two ticks. */
@@ -401,7 +410,7 @@ export function parseSlot(text: string | null): SlotFile | null {
     const log = readLog(data.log);
     if (!log || !opens(log)) return null;
     const { endHash: _, ...rest } = log;
-    const slot: SlotFile = { format: data.format, number: typeof data.number === 'number' ? data.number : 0, world: data.world, log: rest, diary: readDiary(data.diary) };
+    const slot: SlotFile = { format: data.format, number: typeof data.number === 'number' ? data.number : 0, world: data.world, log: rest, diary: readDiary(data.diary), ran: readStretches(data.ran) };
     // It must open: a slot that is damaged is no slot.
     new Session(slot).board();
     return slot;
