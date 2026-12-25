@@ -9,7 +9,7 @@ import { orderErrand } from './errands';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
 import { endRefill, interrupt, outfitFor, putDownLoad, sendForCharge } from './otters';
-import { fireShock } from './shock';
+import { orderShock } from './shock';
 import { markDig } from './outside';
 import { columnOf, columnOfErrand } from './work';
 import { canFollow } from './ways';
@@ -299,7 +299,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on)),
   'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => fillUp(g, cmd.on))),
   'lever.set': (ctx, cmd) => (typeof cmd.down !== 'boolean' ? BAD : inBattle(ctx, (g) => setLever(g, cmd.down))),
-  'otter.shock': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.wall) ? BAD : inBattle(ctx, (g) => fireShock(g, cmd.otter, cmd.wall))),
+  'otter.shock': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.wall) ? BAD : inBattle(ctx, (g) => orderShock(g, cmd.otter, cmd.wall))),
   'otter.charge': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => sendForCharge(g, cmd.otter))),
   'otter.move': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, (g) => moveOtter(g, cmd.otter, cmd.tile))),
   'crew.stance'(ctx, cmd) {

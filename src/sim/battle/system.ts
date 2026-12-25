@@ -13,6 +13,7 @@ import { shutModules } from './modules';
 import { mend, runNeeds } from './needs';
 import { endRaidIfCleared, endStuckRaid, runRaidClock, runSignal } from './raid';
 import { runWatch, settleIdle } from './pastime';
+import { runShocks } from './shock';
 import { runDry, runTravel } from './travel';
 import { runDoors } from './wreck';
 
@@ -42,7 +43,7 @@ export const colonySystem: System = {
 };
 
 /**
- * The machine and the fight, in one fixed order per tick: driving, doors, monsters, shells landing, heat, turrets, otters,
+ * The machine and the fight, in one fixed order per tick: shockwaves, driving, doors, monsters, shells landing, heat, turrets, otters,
  * then the end of the raid. On the real clock: a fight never stands still.
  */
 export const battleSystem: System = {
@@ -51,6 +52,7 @@ export const battleSystem: System = {
   update(ctx) {
     const g = openBattle(ctx);
     if (!g || ctx.world.over) return;
+    runShocks(g);
     runTravel(g);
     runDoors(g);
     runMonsters(g);

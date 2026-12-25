@@ -59,12 +59,27 @@ function landing(g: Battle, m: Monster, dir: number): TileIndex {
   return tile;
 }
 
-/** `otter.shock`: every check, then the wave. There is no waiting time: what limits it is the charges. */
-export function fireShock(g: Battle, id: number, wall: TileIndex): CommandResult {
+/** `otter.shock`: every check. The wave itself comes with the tick, so that an order in a pause moves nobody. */
+export function orderShock(g: Battle, id: number, wall: TileIndex): CommandResult {
   const o = g.b.otters.find((x) => x.id === id);
   const problem = shockProblem(g, o);
   if (problem || !o) return no(problem ?? 'noOtter');
   if (!stepWalls(g, o).includes(wall)) return no('noWall');
+  o.fires = wall;
+  return OK;
+}
+
+/** Lets off every launcher for which there is an order. There is no waiting time: what limits it is the charges. */
+export function runShocks(g: Battle): void {
+  for (const o of g.b.otters) {
+    if (o.fires < 0) continue;
+    const wall = o.fires;
+    o.fires = -1;
+    if (shockProblem(g, o) === null && stepWalls(g, o).includes(wall)) fire(g, o, wall);
+  }
+}
+
+function fire(g: Battle, o: Otter, wall: TileIndex): void {
   const { shock } = g.cfg;
   const from = at(g, o);
   const dir = wall - from;
@@ -86,5 +101,4 @@ export function fireShock(g: Battle, id: number, wall: TileIndex): CommandResult
   const width = g.d.width;
   g.ctx.emit({ type: 'shock', otter: o.id, wall, dx: (wall % width) - (from % width), dy: Math.floor(wall / width) - Math.floor(from / width), caught: caught.map((x) => x.row) });
   for (const { m } of caught) hurtMonster(g, m, shock.damage, shock.weapon);
-  return OK;
 }

@@ -29,7 +29,8 @@ export function markDefence(b: BattleState, world: World): DefenceMark {
   };
 }
 
-export function checkDefence(world: World, config: GameConfig): string[] {
+/** `ticked` = right after a step: by then every launcher for which there was an order has been let off. */
+export function checkDefence(world: World, config: GameConfig, ticked = true): string[] {
   const b = world.state.battle;
   if (!b) return [];
   const cfg = config.battle;
@@ -52,6 +53,7 @@ export function checkDefence(world: World, config: GameConfig): string[] {
   if (kept + coming > perGear * b.otters.length) out.push(`${kept} charges are kept with the gear and ${coming} on the way to it`);
   for (const o of b.otters) {
     if (o.charge !== '' && o.charge !== charge) out.push(`otter ${o.id} has loaded ${o.charge}`);
+    if (o.fires >= 0 && (ticked || o.charge === '')) out.push(`otter ${o.id} is to let off its launcher and does not`);
     if (o.charge !== '' && o.outfit !== 'gear') out.push(`otter ${o.id} has a charge and no combat gear`);
     if (o.refill >= 0 && (o.down || o.outfit !== 'gear' || o.charge !== '' || !(b.leverDown || o.armed))) out.push(`otter ${o.id} goes for a charge and cannot`);
   }

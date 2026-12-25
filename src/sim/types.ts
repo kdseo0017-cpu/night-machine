@@ -84,7 +84,7 @@ export type GameCommand =
   | { type: 'otter.arm'; otter: number; on: boolean }
   /**
    * A shockwave from the firing step the otter stands on, straight out from this outer wall tile (docs/design/raids-screen.md,
-   * 3.4). Rejects, in this order and at no cost: noOtter, otterDown, notGeared (also while it changes), noStep, noCharge, noWall.
+   * 3.4), let off as soon as time passes: ordered in a pause it moves nobody yet. Rejects, in this order and at no cost: noOtter, otterDown, notGeared (also while it changes), noStep, noCharge, noWall.
    */
   | { type: 'otter.shock'; otter: number; wall: TileIndex }
   /** Back to a combat rack for another charge, and to its place again. Rejects: noOtter, otterDown, notGeared, hasCharge, noCharge (in no rack), unreachable. */

@@ -146,7 +146,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
     }
   }
 
-  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config), ...checkDefence(world, config));
+  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config), ...checkDefence(world, config, ticked));
 
   // A door that stands open is about to close.
   for (const key of Object.keys(map.base)) {

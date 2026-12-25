@@ -172,6 +172,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
       reload: 0,
       charge: '',
       refill: -1,
+      fires: -1,
       x: margin + o.x,
       y: margin + o.y,
       toX: margin + o.x,

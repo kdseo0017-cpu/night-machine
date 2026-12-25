@@ -284,6 +284,8 @@ export interface Otter extends Stride {
   charge: string;
   /** It is on its way to a combat rack for a charge, or loading there: the tile it goes back to; -1 = it is not. */
   refill: TileIndex;
+  /** The outer wall tile over which it lets off its launcher as soon as time passes; -1 = none. */
+  fires: TileIndex;
 }
 
 /** 'upgrade' = the generator gets its next tier; its tile and record are the generator's. */
