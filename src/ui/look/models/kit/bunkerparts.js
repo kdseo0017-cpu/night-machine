@@ -1,4 +1,4 @@
-// What the drawings of the old bunker share (bunker.js, bunker-2.js, bunker-3.js): 5 tiles wide and 4 deep, its middle at the
+// The place and the parts of the old bunker (bunker.js), for any drawing of it: 5 tiles wide and 4 deep, its middle at the
 // origin, y = 0 on the ground, its door in the middle of the front (+z). The earth that lies against it, its door, and rubble.
 //   state: { x, y, z, open: 0..1 = how far the door stands open }
 import { addFaces, mixPaint, own, rng, shardFaces, TAU, tone } from './kit.js';

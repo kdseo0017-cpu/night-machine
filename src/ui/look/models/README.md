@@ -11,7 +11,7 @@ The director chooses shapes on the picking page (branch `pick-stage`, `candidate
 in the game: wall, door, turret, mortar, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench,
 material and freezer rack, the three crops, fuel tank, smelter, refinery, lever, the rig, the pebble board, the hand drill, and
 what is dug outside (rock, ore, shale, the great iron lode in `lode.js`). What several of them share is a file of its own: `case.js` (racks), `growshelf.js`
-(potatoes and fiberwood), `bedparts.js` (beds), `cabinet.js` (smelter, refinery). The old bunker has three drawings to choose from, `bunker.js`, `bunker-2.js` and `bunker-3.js`; `chosen.js` names the one in use, and `bunkerparts.js` holds what they share. For the next one:
+(potatoes and fiberwood), `bedparts.js` (beds), `cabinet.js` (smelter, refinery). `bunkerparts.js` holds the place, the door and the earth of the old bunker. For the next one:
 
 1. **The file.** Copy it over the model of today in `kit/`. Import from `./kit.js` instead of `../../kit.js`, drop `name`
    and `idea` (texts of the page), and give `build({ cap = 1 } = {})` its default. A `Rig` for ruins is named `<thing>Wreck`.
