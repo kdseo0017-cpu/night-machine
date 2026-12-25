@@ -7,7 +7,7 @@
  * taken off anywhere; an otter that cannot get gear stays unarmed and keeps away from the walls.
  */
 import type { PathMode, TileIndex } from '../map/types';
-import { advance, at, halt, paceOf, ticks, type Battle, type Board } from './battle';
+import { advance, at, counting, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
 import { calendarTick, hourTicks, skyAt } from './calendar';
 import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare } from './care';
@@ -301,10 +301,10 @@ function workDevice(g: Battle, o: Otter): void {
   const device = g.d.objects.get(o.device);
   const def = device && objectDef(g.cfg, device).device;
   if (!device || !def) return letGo(g, o);
-  const status = readiness(g, device);
+  const { status, why, powered } = counting(g, () => ({ status: readiness(g, device), why: nextPiece(g, device).why, powered: def.draw === 0 || homePower(g, device).powered.has(device.id) }));
   // Work without an end stops with the working day; a dish is finished.
   if (!def.dishes && !o.errand && !mayWork(g, o)) return letGo(g, o);
-  if (status === 'noInput' && nextPiece(g, device).why === null) {
+  if (status === 'noInput' && why === null) {
     if (!fetchFor(g, o, device)) letGo(g, o);
     return;
   }
@@ -319,7 +319,7 @@ function workDevice(g: Battle, o: Otter): void {
     return;
   }
   if (o.since < 0) o.since = g.tick;
-  if (def.draw > 0 && !homePower(g, device).powered.has(device.id)) return letGo(g, o);
+  if (!powered) return letGo(g, o);
   spend(g, o);
 }
 

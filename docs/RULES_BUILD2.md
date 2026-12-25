@@ -123,7 +123,7 @@ for the rig as `docs/OPEN_QUESTIONS.md` B2-R46 and B2-R47 say.
 | 8.3 | research first | later |
 | 8.5 | undo of the last batch | in (fixed) |
 | 8.7 | plans on rubble, a fallen outer wall too | in (fixed), but see above |
-| 8.11 | the nearest plan first | in (fixed) |
+| 8.11 | the plan placed first goes first (director 2026-12-25), within one stroke the nearest | in (fixed) |
 | 8.16 | plans during a raid | in (second pass) |
 | 8.20 | | different, see above |
 | 9.1–9.4, 9.6, 9.8–9.11 | taking down, moving | in |

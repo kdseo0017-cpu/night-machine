@@ -7,9 +7,10 @@ import { ticks, type Battle, type Board } from './battle';
 import { assignCare } from './care';
 import { hourTicks, type Sky } from './calendar';
 import { objectDef } from './derive';
-import { homePower } from './devices';
-import { amountOf, available, awaited, change, keepsFor, kindsIn, objectAt, objectBusy, putDown, room, spread, takeFrom, total } from './goods';
+import { coldRacks, homePower } from './devices';
+import { amountOf, available, change, keepsFor, kindsIn, objectAt, objectBusy, putDown, room, spread, takeFrom, total } from './goods';
 import { nowTick, remember } from './needs';
+import { awaited } from './turns';
 import type { DeckObject, Goods, Otter } from './types';
 import { FAR, approach, claimed, reachOf, offLimits, onTheRoad, placeTiles } from './ways';
 
@@ -25,10 +26,9 @@ export function mealDue(g: Battle, o: Otter): boolean {
 
 /** Is a dish on its way? Then nobody falls back on what is only eaten in need. A stove that gets too little power does not count. */
 export function someoneCooks(g: Board): boolean {
-  const { powered } = homePower(g);
-  return g.b.otters.some((o) => {
+  return !g.b.leverDown && g.b.otters.some((o) => {
     const stove = g.d.objects.get(o.device);
-    return stove !== undefined && objectDef(g.cfg, stove).device?.dishes === true && (powered.has(stove.id) || o.since < 0) && !g.b.leverDown;
+    return stove !== undefined && objectDef(g.cfg, stove).device?.dishes === true && (o.since < 0 || homePower(g).powered.has(stove.id));
   });
 }
 
@@ -176,7 +176,7 @@ export function runFood(g: Battle): void {
   let cooled: Set<number> | null = null;
   for (const o of b.objects) {
     if (objectDef(cfg, o).coolDraw === 0) continue;
-    cooled ??= homePower(g).cooled;
+    cooled ??= coldRacks(g).cooled;
     const next = o.cold + (cooled.has(o.id) ? 1 / freezer.coldHours : -1 / freezer.warmHours) / hour;
     o.cold = next < 1e-9 ? 0 : Math.min(1, next);
   }

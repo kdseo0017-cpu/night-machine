@@ -65,6 +65,8 @@ export interface BattleDerived {
   objectOn: Int32Array;
   /** Deck objects by id. */
   objects: Map<number, DeckObject>;
+  /** What has been counted already, while nobody changes anything (./battle.ts, `counted`). Null = count anew every time. */
+  counts: Map<string, unknown> | null;
   outerPlaces: OuterPlace[];
   placesAt: Map<TileIndex, OuterPlace[]>;
   fansAt: Map<TileIndex, OuterPlace[]>;
@@ -210,6 +212,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
     objects: new Map(),
+    counts: null,
     outerPlaces: [],
     placesAt: new Map(),
     fansAt: new Map(),

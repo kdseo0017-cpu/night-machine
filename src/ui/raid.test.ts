@@ -130,6 +130,7 @@ describe('alarms of a raid', () => {
     const { tile } = notes.chips(session, session.board()).find((c) => c.id === `stuck.${rig.id}`)!;
     expect(hungBefore(session.board(), tile!)?.id).toBe(rig.id);
     rig.holds = {};
+    session.sim.dropDerived(session.world);
     expect(stuck()).toBe(false);
   });
 

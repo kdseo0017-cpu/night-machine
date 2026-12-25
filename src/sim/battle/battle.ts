@@ -38,7 +38,38 @@ export function openBattle(ctx: StepContext): Battle | null {
   if (!b || !d) return null;
   refresh(d, ctx.state.map, b, ctx.config);
   indexMonsters(d, b);
+  d.counts = null;
   return { ctx, config: ctx.config, cfg: ctx.config.battle, map: ctx.state.map, b, d, clock: ctx.world.clock, tick: ctx.world.clock.tick };
+}
+
+/**
+ * Runs something that only looks at the battle, so that whatever is `counted` meanwhile is counted once. What does change
+ * something in between has to say so with `changed`.
+ */
+export function counting<T>(g: Board, look: () => T): T {
+  if (g.d.counts) return look();
+  g.d.counts = new Map();
+  try {
+    return look();
+  } finally {
+    g.d.counts = null;
+  }
+}
+
+/** Counts something: once while nobody changes anything (`counting`), else every time. What it gives is only to be read. */
+export function counted<T>(g: Board, key: string, count: () => T): T {
+  const { counts } = g.d;
+  if (!counts) return count();
+  const known = counts.get(key);
+  if (known !== undefined) return known as T;
+  const value = count();
+  counts.set(key, value);
+  return value;
+}
+
+/** Something is not as it was: nothing that was counted before holds any more. */
+export function changed(g: Board): void {
+  g.d.counts?.clear();
 }
 
 /** Call after every edit of the map or the deck objects. */

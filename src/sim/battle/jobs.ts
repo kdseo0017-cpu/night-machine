@@ -11,11 +11,12 @@ import type { BattleConfig } from '../../config';
 import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from './battle';
 import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
-import { addAll, addTo, awaited, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, recipeOf, spread, supplied, type Pile } from './goods';
+import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
 import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, replacedBy, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
 import { wake } from './needs';
+import { turnsOf } from './turns';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
 import { approach, FAR, reachOf } from './ways';
 
@@ -352,14 +353,9 @@ export function jobWaits(g: Board, j: Job, clock: Clock): 'raid' | 'baseWrecked'
   return builders(g).some((o) => takesWork(g.config, g.b, clock, o) || (o.haul?.to.at === 'job' && o.haul.to.id === j.id)) ? null : 'hours';
 }
 
-/** What a job lacks. A part that has to be made for it first stands for what is lacking to make it, down to what no recipe makes. */
+/** What is not aboard for a job. A part that has to be made for it first stands for what is lacking to make it, down to what no recipe makes. */
 export function shortGoods(g: Board, j: Job): string[] {
-  const lacksFor = (item: string): string[] => {
-    const takes = Object.keys(recipeOf(g.cfg, item));
-    return takes.length > 0 ? takes.filter((x) => awaited(g, x) > 0).flatMap(lacksFor) : [item];
-  };
-  const out = lacking(g, j).flatMap((item) => (g.cfg.items[item]?.piece ? lacksFor(item) : [item]));
-  return Object.keys(g.cfg.items).filter((item) => out.includes(item));
+  return kindsIn(g.cfg, turnsOf(g).lacks.get(j.id));
 }
 
 /** The otters that may build. */
