@@ -423,23 +423,21 @@ describe('turrets and power', () => {
     const mortars = first!.turrets.filter((x) => defOf(x.tile) === 'mortar');
     // The same two at the same distance for all of them.
     expect(new Set(first!.turrets.map((x) => x.away))).toEqual(new Set([1]));
-    // Two monsters are not worth a shell: every basic turret with a target comes before the mortars. Fire opens nothing in bare ones, so it comes last.
-    const kinds = first!.turrets.map((x) => defOf(x.tile));
-    expect(first!.turrets.slice(-3, -1)).toEqual(mortars);
-    expect([kinds.at(-1), [...new Set(kinds.slice(0, -3))]]).toEqual(['flame', ['turret']]);
-    expect(first!.turrets.slice(0, 2).map((x) => x.power)).toEqual(['fresh', 'fresh']);
+    const on = first!.turrets.filter((x) => x.power === 'fresh').map((x) => defOf(x.tile));
+    expect(on.slice(0, 3).sort()).toEqual(['flame', 'turret', 'turret']);
+    // Two monsters are not worth a shell: every other turret with a target comes before the mortars.
+    expect(first!.turrets.slice(-2)).toEqual(mortars);
   });
 
-  it('a flame comes before a basic turret while a shell is cold, and after it once the shell is soft or when there is none', () => {
+  it('a flame with two in its fire comes before a basic turret while their shells are cold, and after it once they are soft', () => {
     const turrets = [{ def: 'turret', x: 0, y: 0 }, { def: 'flame', x: 8, y: 0 }];
-    const order = (heat: number, def = 'shelled'): string[] => {
+    const order = (heat: number): string[] => {
       const t = bench(1, { ...BARE, start: { ...CORNERS, turrets } });
-      const [m] = stageRaid(t, [[4, -1]], undefined, def);
-      Object.assign(m!, { wake: 1e9, heat });
+      for (const m of stageRaid(t, [[4, -1], [4, -2]], undefined, 'shelled')) Object.assign(m, { wake: 1e9, heat });
       const [first] = eventsOf(t.step({ type: 'lever.set', down: true }), 'turrets.power');
       return first!.turrets.sort((p, q) => q.worth - p.worth).map((x) => t.world.state.map.mount[String(x.tile)]!.def);
     };
-    expect([order(0), order(B.heat.most), order(0, 'shard')]).toEqual([['flame', 'turret'], ['turret', 'flame'], ['turret', 'flame']]);
+    expect([order(0), order(B.heat.most)]).toEqual([['flame', 'turret'], ['turret', 'flame']]);
   });
 
   it('raising the lever switches every turret off and clears its aim', () => {

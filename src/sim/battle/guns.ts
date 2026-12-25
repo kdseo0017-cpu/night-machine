@@ -3,15 +3,15 @@
  *
  * Line fire needs the shooter's own line of sight and takes the nearest monster in range. Arc fire takes what
  * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. A flame burns at
- * the nearest monster in range whose shell is still hard, or else at the nearest, and heats all it sees in a cone around
- * it (heat.ts); it touches nothing else.
+ * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else, and rests
+ * after some seconds.
  */
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
 import { at, record, standingOtters, ticks, type Battle, type Board } from './battle';
 import { eyes, modulesOf, seen } from './derive';
-import { damageRate, getsThrough, hardYet, opens, shellNow, warm } from './heat';
+import { getsThrough, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
 import { onGround } from './travel';
 import { givePower, readPower, turretDraw, worthOf, type PowerClaim } from './power';
@@ -46,12 +46,11 @@ function cheer(g: Battle, r: RaidRecord): void {
   for (const o of g.b.otters) for (let i = 0; i < more; i++) remember(g, o, 'kills', true, killMost);
 }
 
-/** The nearest monster in range that is seen from one of the given tiles, or of those with a hard shell only; range counts from (x, y). */
-function nearestTarget(g: Battle, x: number, y: number, weapon: WeaponDef, from: readonly TileIndex[], hardOnly = false): Monster | null {
+/** The nearest monster in range that is seen from one of the given tiles; range counts from (x, y). */
+function nearestTarget(g: Battle, x: number, y: number, weapon: WeaponDef, from: readonly TileIndex[]): Monster | null {
   let best: Monster | null = null;
   let bestD = 0;
   for (const m of g.b.monsters) {
-    if (hardOnly && !hardYet(g.cfg, m)) continue;
     const d2 = squared(m.x, m.y, x, y);
     if (d2 > weapon.range * weapon.range || d2 < weapon.minRange * weapon.minRange || (best && d2 >= bestD)) continue;
     if (!from.some((t) => seen(g.d, t, at(g, m)))) continue;
@@ -80,11 +79,31 @@ function inCone(g: Board, weapon: WeaponDef, tile: TileIndex, target: Monster): 
   });
 }
 
+/** Has a flame turret burned as long as it may in one go? Then it rests until `coolDown` forgets its fire. */
+export function rests(g: Board, tile: TileIndex, weapon: WeaponDef): boolean {
+  const fire = g.b.fires?.[String(tile)];
+  return fire !== undefined && fire.burnt + ticks(g.config, weapon.shotSeconds) > ticks(g.config, weapon.burnSeconds);
+}
+
+/** Whoever has not burned for its rest time, for whatever reason, is fresh again [ops, for testing]. */
+function coolDown(g: Battle): void {
+  const { fires } = g.b;
+  if (!fires) return;
+  for (const key of Object.keys(fires)) {
+    const weapon = g.cfg.weapons[g.map.mount[key]?.def ?? ''];
+    if (g.tick - (fires[key]?.last ?? 0) >= ticks(g.config, weapon?.restSeconds ?? 0)) delete fires[key];
+  }
+  if (Object.keys(fires).length === 0) delete g.b.fires;
+}
+
 /** One burst of a flame turret on `tile`: everything it sees in the cone around its target gets hotter. */
 function burn(g: Battle, id: string, weapon: WeaponDef, tile: TileIndex, target: Monster): void {
   const x = tile % g.d.width;
   const y = Math.floor(tile / g.d.width);
-  g.ctx.emit({ type: 'flame', weapon: id, shooter: tile, fromX: x, fromY: y, x: target.x, y: target.y });
+  const fire = ((g.b.fires ??= {})[String(tile)] ??= { burnt: 0, last: g.tick });
+  fire.burnt += ticks(g.config, weapon.shotSeconds);
+  fire.last = g.tick;
+  g.ctx.emit({ type: 'flame', weapon: id, shooter: tile, fromX: x, fromY: y, x: target.x, y: target.y, last: rests(g, tile, weapon) });
   if (g.b.raid) g.b.raid.lively = g.tick;
   for (const m of inCone(g, weapon, tile, target)) warm(g.cfg, m, weapon, weapon.shotSeconds);
 }
@@ -184,25 +203,27 @@ function toWalls(g: Board, x: number, y: number): number {
 /**
  * Every working turret, with the lever down: each looks for a target, the power goes to the most urgent ones
  * (power.ts), and those that are on aim and fire, in tile order. A turret that had no target aims for its whole
- * reload time first; losing all targets starts that over.
+ * reload time first; losing all targets starts that over. A flame turret that rests keeps its aim and its power, so that
+ * nothing else flickers on and off with it [ops, for testing].
  */
 export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
+  coolDown(g);
   if (!b.leverDown || b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
   let common: Monster[] | null = null;
-  /** The nearest monster it sees, for a flame first the nearest whose shell it can still soften; for a mortar the tile it aims at. */
+  /** The nearest monster it sees, or for a mortar the tile it aims at. */
   const look = (weapon: WeaponDef, tile: TileIndex): Monster | { x: number; y: number } | null => {
     const x = tile % g.d.width;
     const y = Math.floor(tile / g.d.width);
-    if (weapon.fire === 'arc') return aimShell(g, weapon, x, y, (common ??= spotted(g)));
-    return (weapon.fire === 'flame' ? nearestTarget(g, x, y, weapon, [tile], true) : null) ?? nearestTarget(g, x, y, weapon, [tile]);
+    return weapon.fire === 'arc' ? aimShell(g, weapon, x, y, (common ??= spotted(g))) : nearestTarget(g, x, y, weapon, [tile]);
   };
 
   /** How urgent it is that a turret hits this: how near to the walls it is, and what the power does there. */
   const urgency = (weapon: WeaponDef, tile: TileIndex, target: Monster | { x: number; y: number }, firing: number): Pick<PowerClaim, 'away' | 'worth'> => {
     const hits = 'id' in target ? (weapon.fire === 'flame' ? inCone(g, weapon, tile, target) : [target]) : (common ??= spotted(g)).filter((m) => inBlast(weapon, target, m));
-    // Of a shot only what gets through counts. A flame is judged by what it opens for the guns, never by its own burning.
-    const each = (m: Monster): number => (weapon.fire === 'flame' ? opens(cfg, m) : damageRate(weapon) * getsThrough(cfg, shellNow(cfg, m), weapon.penetration));
+    // A flame does its damage by the burning that it starts, whatever the shell; of the others' only what gets through counts.
+    const shot = (weapon.damage * weapon.hitChance) / weapon.shotSeconds;
+    const each = (m: Monster): number => (weapon.fire === 'flame' ? cfg.heat.burns.damage : shot * getsThrough(cfg, shellNow(cfg, m), weapon.penetration));
     // A mortar aims at a tile, which may be the wall itself: what counts are those its shell would hit.
     const away = 'id' in target ? toWalls(g, target.x, target.y) : Math.min(...hits.map((m) => toWalls(g, m.x, m.y)));
     return { away, worth: worthOf(hits.reduce((sum, m) => sum + each(m), 0), firing) };
@@ -245,10 +266,12 @@ export function runTurrets(g: Battle): void {
   for (const key of Object.keys(b.aiming)) {
     const aim = b.aiming[key];
     // Power that comes on now works from the next tick.
-    if (!aim || aim.onSince < 0 || aim.onSince === g.tick || --aim.reload > 0) continue;
+    if (!aim || aim.onSince < 0 || aim.onSince === g.tick) continue;
     const def = map.mount[key]?.def ?? '';
     const weapon = cfg.weapons[def];
     if (!weapon) continue;
+    if (weapon.fire === 'flame' && rests(g, Number(key), weapon)) continue;
+    if (--aim.reload > 0) continue;
     // Another turret may have killed its target in this very tick.
     common = null;
     const tile = Number(key);

@@ -92,7 +92,7 @@ const EN = {
 
   'about.turret': 'Goes on a wall. Shoots only what it sees itself. Range {range}. Uses {draw} power to fire.',
   'about.mortar': 'Goes on a wall. Shells monsters anyone sees, from {min} to {range} tiles. Uses {draw} power to fire.',
-  'about.flame': 'Goes on a wall. Its heat softens hard shells for the other guns; it hardly hurts by itself. Range {range}. Uses {draw} power to fire.',
+  'about.flame': 'Goes on a wall. Heats the monsters in front of it: hard shells soften, and what is hot burns a little. Burns for {burn} s, then rests for {rest} s. Range {range}. Uses {draw} power to fire.',
   'about.move': 'Click the new place. R turns furniture.',
   'about.demolish': 'Take something down and get back part of its price. Click plans or drag over them to cancel them for the full price.',
   'about.repair': 'Repair one wall, door or turret. Between raids repairs go {times} times as fast as during one.',
@@ -901,7 +901,7 @@ const KO: Record<TextKey, string> = {
 
   'about.turret': '벽 위에 놓습니다. 자기가 보는 괴이만 쏩니다. 사거리 {range}칸. 쏠 때 전력 {draw}.',
   'about.mortar': '벽 위에 놓습니다. 누구든 보고 있는 괴이를 {min}~{range}칸에서 포격합니다. 쏠 때 전력 {draw}.',
-  'about.flame': '벽 위에 놓습니다. 열로 단단한 장갑을 무르게 해 다른 포탑이 뚫게 합니다. 직접 주는 피해는 거의 없습니다. 사거리 {range}칸. 쏠 때 전력 {draw}.',
+  'about.flame': '벽 위에 놓습니다. 앞에 있는 괴이를 달궈 단단한 장갑을 무르게 하고, 조금씩 태웁니다. {burn}초 뿜고 {rest}초 쉽니다. 사거리 {range}칸. 쏠 때 전력 {draw}.',
   'about.move': '옮길 곳을 누르세요. R 키로 가구를 돌립니다.',
   'about.demolish': '철거하고 재료 일부를 돌려받습니다. 예정된 일은 누르거나 끌면 취소되고 전부 돌려받습니다.',
   'about.repair': '벽, 문, 포탑 하나를 고칩니다. 습격이 없을 때는 습격 중보다 {times}배 빠릅니다.',

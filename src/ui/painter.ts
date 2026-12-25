@@ -21,8 +21,8 @@ export interface Cues {
   shot(from: Spot, to: Spot, byHand: boolean, hit: boolean, glances: number): void;
   /** A shockwave leaves the muzzle in front of `from` as a cone: tiles it reaches from there, and how wide it is at its end. */
   waved?(from: Spot, angle: number, reach: number, wide: number): void;
-  /** The projector on this tile sends its jet of fire this way; said again and again for as long as it burns. */
-  flamed?(tile: number, from: Spot, angle: number, range: number): void;
+  /** The projector on this tile sends its jet of fire this way, for so many seconds more; said again and again for as long as it burns. */
+  flamed?(tile: number, from: Spot, angle: number, range: number, holds: number): void;
   shellFired(from: Spot, to: Spot): void;
   shellLanded(at: Spot): void;
   /**

@@ -4,7 +4,7 @@ import { START_CONFIGS, battleConfig, type StartDef } from '../../config';
 import { hashWorld } from '../../core';
 import { loadWorld, saveWorld } from '../../core/serialize';
 import { createGameSim } from '..';
-import { damageRate, getsThrough, hardYet, opens, shellNow, warm } from './heat';
+import { getsThrough, shellNow, warm } from './heat';
 import { readBattle } from './battle';
 import { checkHeat, markBattle } from './invariants';
 import { coverage } from './placement';
@@ -112,76 +112,104 @@ describe('heat', () => {
 describe('the flame turret', () => {
   it('has the range, the power and the price the director decided, pinned here and nowhere else', () => {
     expect([FLAME.range, FLAME.draw / GUN.draw, FLAME.damage]).toEqual([7, 0.5, 0]);
+    expect([FLAME.burnSeconds, FLAME.restSeconds, burns.damage]).toEqual([3, 3, 1]);
     expect([B.objects.workbench!.device!.recipes!.flame!.takes, B.structures.flame!.needs]).toEqual([{ steel: 30, component: 1, chemfuel: 20 }, 'refinery']);
   });
 
-  it('has a shell soft in about two seconds, and it stays soft for a moment without fire', () => {
-    const { t, ms: [m] } = range(mine, [[4, -2]], 'shelled', 1e6);
-    const from = t.world.clock.tick;
-    t.until(() => m!.heat >= softens.to, 20 * TICKS);
-    expect((t.world.clock.tick - from) / TICKS).toBeGreaterThan(1.5);
-    expect((t.world.clock.tick - from) / TICKS).toBeLessThan(3);
-    m!.heat = most;
-    t.step({ type: 'lever.set', down: false });
-    t.run(TICKS);
-    expect(hardYet(B, m!)).toBe(false);
-    t.run(3 * TICKS);
-    expect(shellNow(B, m!)).toBeLessThan(HARD.shell * (1 - softens.by / 2));
-  });
+  /** The ticks at which it burned, for so many seconds. */
+  const burstsOf = (t: Bench, seconds: number): number[] => {
+    const out: number[] = [];
+    for (let i = 0; i < seconds * TICKS; i++) for (const e of eventsOf(t.step(), 'flame')) out.push(e.tick);
+    return out;
+  };
+  /** Runs of bursts with a pause between them: first and last tick of each. */
+  const goes = (ticks: number[]): [number, number][] =>
+    ticks.reduce<[number, number][]>((out, tick) => {
+      const now = out.at(-1);
+      if (now && tick - now[1] <= FLAME.shotSeconds * TICKS + 1) now[1] = tick;
+      else out.push([tick, tick]);
+      return out;
+    }, []);
 
-  it('does less than a basic turret with the same power would, even with a crowd of 25 in its fire', () => {
-    // One monster stands on a tile; 25 is what one time in a hundred stood in the cone in big raids (docs/OPEN_QUESTIONS.md, B3-R29).
-    const spots: [number, number][] = [];
-    for (let y = -2; y >= -6; y--) for (let x = 2; x <= 6; x++) spots.push([x, y]);
-    const { t, ms } = range(mine, spots, 'shard', 1e6);
-    t.step({ type: 'crew.stance', stance: 'inside' }); // no otter shoots
-    t.run(5 * TICKS);
-    const hot = ms.filter((m) => m.heat >= burns.from).length;
-    expect(hot).toBeGreaterThan(15);
-    const before = ms.reduce((sum, m) => sum + m.hp, 0);
-    t.run(5 * TICKS);
-    const each = (before - ms.reduce((sum, m) => sum + m.hp, 0)) / 5;
-    expect(each).toBeCloseTo(hot * burns.damage, 3);
-    expect((ms.length * burns.damage) / FLAME.draw).toBeLessThan(0.6 * (damageRate(GUN) / GUN.draw));
-  });
-
-  it('hardly hurts by itself: a bare monster that stands in the fire for a minute has most of its health left', () => {
-    const { t, ms: [m] } = range(mine, [[4, -2]]);
+  it('burns for its seconds and rests for its seconds, again and again, and keeps its power all the while', () => {
+    const { t } = range(mine, [[4, -2]], 'shard', 1e6);
     t.step({ type: 'crew.stance', stance: 'inside' });
-    t.run(60 * TICKS);
-    expect(m!.hp).toBeGreaterThan(0.8 * SHARD.hp);
+    const key = String(t.at(4, 0));
+    const since = t.b.aiming[key]!.onSince;
+    const runs = goes(burstsOf(t, 4 * (FLAME.burnSeconds + FLAME.restSeconds)));
+    // The last one may have been cut off.
+    expect(runs.length).toBeGreaterThanOrEqual(4);
+    runs.length = 4;
+    const burst = Math.round(FLAME.shotSeconds * TICKS);
+    for (const [from, to] of runs) {
+      expect(to - from + burst).toBeLessThanOrEqual(FLAME.burnSeconds * TICKS);
+      expect(to - from + 2 * burst).toBeGreaterThan(FLAME.burnSeconds * TICKS);
+    }
+    for (let i = 1; i < runs.length; i++) {
+      const rest = runs[i]![0] - runs[i - 1]![1];
+      expect(rest).toBeGreaterThanOrEqual(FLAME.restSeconds * TICKS);
+      expect(rest).toBeLessThanOrEqual(FLAME.restSeconds * TICKS + burst);
+    }
+    expect(t.b.aiming[key]!.onSince).toBe(since);
   });
 
-  it('the checks notice fire that takes more than burning may', () => {
+  it('counts only what it burns: whoever lost its target goes on where it was, and is fresh after its rest time', () => {
     const { t, ms: [m] } = range(mine, [[4, -2]], 'shard', 1e6);
-    t.run(TICKS);
-    const mark = markBattle(t.b, t.world, t.config);
-    expect(checkHeat(mark, [], t.world, t.config)).toEqual([]);
-    m!.hp -= (2 * burns.damage) / TICKS;
-    expect(checkHeat(mark, [], t.world, t.config).join()).toContain('nothing but fire');
+    const { y } = m!;
+    const put = (at: number): void => void Object.assign(m!, { y: at, toY: at });
+    const key = String(t.at(4, 0));
+    t.run(2 * TICKS);
+    const { burnt } = t.b.fires![key]!;
+    expect(burnt).toBeGreaterThan(TICKS);
+    put(y - 20);
+    t.run((FLAME.restSeconds - 1) * TICKS);
+    expect(t.b.fires![key]!.burnt).toBe(burnt);
+    put(y);
+    const [first] = goes(burstsOf(t, FLAME.burnSeconds));
+    expect(first![1] - first![0]).toBeLessThan(FLAME.burnSeconds * TICKS - burnt);
+    put(y - 20);
+    t.run(FLAME.restSeconds * TICKS + 1);
+    expect(t.b.fires).toBeUndefined();
+    // The lever takes the rest from nobody.
+    put(y);
+    t.run(FLAME.burnSeconds * TICKS);
+    t.step({ type: 'lever.set', down: false });
+    t.step({ type: 'lever.set', down: true });
+    expect(burstsOf(t, FLAME.restSeconds - 1)).toEqual([]);
   });
 
-  it('turns to the nearest shell that is not soft yet, then to the nearest of all', () => {
-    const { t, ms } = range(mine, [[4, -1], [4, -3], [4, -6]], 'shard', 1e6);
-    const [bare, near, far] = ms as [Monster, Monster, Monster];
-    near.def = far.def = 'shelled';
-    const aims = (heats: [number, number]): number => {
-      Object.assign(near, { heat: heats[0] });
-      Object.assign(far, { heat: heats[1] });
-      t.b.aiming = {};
-      const [first] = eventsOf(t.run(Math.ceil(FLAME.shotSeconds * TICKS) + 1), 'flame');
-      return ms.find((m) => m.x === first!.x && m.y === first!.y)!.id;
+  it('the checks notice one that burns too long or in its rest', () => {
+    const { t } = range(mine, [[4, -2]], 'shard', 1e6);
+    const key = String(t.at(4, 0));
+    let burst: ReturnType<Bench['step']> = [];
+    let mark = markBattle(t.b, t.world, t.config);
+    while (eventsOf(burst, 'flame').length === 0) {
+      mark = markBattle(t.b, t.world, t.config);
+      burst = t.step();
+    }
+    const check = (): string => checkHeat(mark, burst, t.world, t.config).join();
+    expect(check()).toBe('');
+    mark.fires[key] = { burnt: FLAME.burnSeconds * TICKS, last: t.world.clock.tick - TICKS };
+    expect(check()).toContain('in its rest');
+    t.b.fires![key]!.burnt = FLAME.burnSeconds * TICKS + 1;
+    expect(check()).toContain('in one go');
+  });
+
+  it('burns less than a basic turret shoots, and softens a shell in part: two together do it wholly', () => {
+    expect(burns.damage).toBeLessThan((GUN.damage * GUN.hitChance) / GUN.shotSeconds);
+    const hottest = (turrets: StartDef['turrets']): number => {
+      const { t, ms: [m] } = range(turrets, [[4, -2]], 'shelled', 1e6);
+      let most = 0;
+      for (let i = 0; i < 5 * (FLAME.burnSeconds + FLAME.restSeconds) * TICKS; i++) {
+        t.step();
+        most = Math.max(most, m!.heat);
+      }
+      return most;
     };
-    expect([aims([0, 0]), aims([most, 0]), aims([most, most])]).toEqual([near.id, far.id, bare.id]);
-  });
-
-  it('is worth to a basic turret what more of its fire gets through, and nothing without a shell or once that is soft', () => {
-    const { ms: [m] } = range([], [[4, -3]], 'shelled');
-    const more = getsThrough(B, HARD.shell * (1 - softens.by), GUN.penetration) - getsThrough(B, HARD.shell, GUN.penetration);
-    expect(B.weapons[B.heat.opensFor]).toBe(GUN);
-    expect(opens(B, m!)).toBeCloseTo(damageRate(GUN) * more, 9);
-    expect(opens(B, { ...m!, heat: (softens.from + softens.to) / 2 })).toBeLessThan(opens(B, m!));
-    expect([opens(B, { ...m!, heat: softens.to }), opens(B, { ...m!, def: 'shard' })]).toEqual([0, 0]);
+    const alone = hottest(mine);
+    expect(alone).toBeGreaterThan(burns.from);
+    expect(alone).toBeLessThan(softens.to);
+    expect(hottest([{ def: 'flame', x: 3, y: 0 }, { def: 'flame', x: 5, y: 0 }])).toBeGreaterThan(softens.to);
   });
 
   it('heats all it sees in its cone, and nothing beside it, behind it or beyond its range', () => {
@@ -216,6 +244,7 @@ describe('the flame turret', () => {
         if (x >= 0 && x <= 8 && y >= 0 && y <= 8) continue;
         Object.assign(m!, { x: t.b.deck.x + x, y: t.b.deck.y + y, toX: t.b.deck.x + x, toY: t.b.deck.y + y, heat: 0 });
         t.b.aiming = {};
+        delete t.b.fires;
         t.run(Math.ceil(FLAME.shotSeconds * TICKS) + 2);
         const sees = field.get(t.at(x, y)) === true;
         expect(m!.heat > 0, `${x}, ${y}`).toBe(sees);
