@@ -5,11 +5,11 @@ import { homePower } from '../sim/battle/devices';
 import { objectDef } from '../sim/battle/derive';
 import { readPower, turretDraw } from '../sim/battle/power';
 import { outputOf } from '../sim/battle/tier';
-import { heartCard, tilesOfShare } from './heart';
+import { heartCard, sharesHtml, tilesOfShare } from './heart';
 import { setLang, t } from './i18n';
 import { Notes, heartTile } from './notes';
 import { Session } from './session';
-import { fightShares, given, homeShares, inRows, missing, type Kind } from './shares';
+import { blocksOf, drawOf, fightShares, homeShares, statesOf, type Block, type One, type Shares } from './shares';
 import './testHouse';
 
 beforeAll(() => setLang('en'));
@@ -23,53 +23,62 @@ const game = () => {
   return { session, board: () => session.board(), run };
 };
 
+const sizes = (blocks: readonly Block[], of: (x: Block) => number): number => blocks.reduce((n, x) => n + of(x), 0);
+/** What a bar shows as given, and as asked for in vain. */
+const given = (shares: Shares): number => sizes(blocksOf(shares), (x) => x.draw - x.past);
+const missing = (shares: Shares): number => sizes(blocksOf(shares), (x) => x.past);
+
 /** The bar at home against the rule, whatever the state. */
 function agrees(board: Board): void {
   const { engine, cooling, growing, demand, share } = homePower(board);
   const home = homeShares(board);
-  const output = outputOf(board);
   expect(given(home)).toBeCloseTo(engine + cooling + growing + demand * share, 6);
-  expect(given(home)).toBeLessThanOrEqual(output + 1e-6);
+  expect(given(home)).toBeLessThanOrEqual(outputOf(board) + 1e-6);
   expect(given(home) + missing(home)).toBeCloseTo(home.asked, 6);
 }
 
 describe('the power at home', () => {
-  it('its pieces add up to what the rules give: in peace, on the way, short of power', () => {
+  it('its blocks add up to what the rules give: in peace, on the way, short of power', () => {
     const { session, board, run } = game();
     run(() => homePower(board()).demand > 0);
     agrees(board());
     const { b, cfg } = board();
     b.travel.phase = 'moving';
-    expect(homeShares(board()).pieces[0]).toMatchObject({ kind: 'engine', size: cfg.travel.engineDraw });
+    expect(blocksOf(homeShares(board()))[0]).toMatchObject({ kind: 'engine', draw: cfg.travel.engineDraw, past: 0 });
     agrees(board());
     b.travel.phase = 'anchored';
     // More racks than the generator can cool.
     const rack = b.objects.find((o) => objectDef(cfg, o).coolDraw > 0)!;
-    const many = Math.ceil(outputOf(board()) / objectDef(cfg, rack).coolDraw) + 2;
+    const { coolDraw } = objectDef(cfg, rack);
+    const many = Math.ceil(outputOf(board()) / coolDraw) + 2;
     for (let i = 0; i < many; i++) b.objects.push({ ...rack, id: 9000 + i });
     agrees(board());
     const row = homeShares(board()).kinds.find((k) => k.id === rack.def)!;
-    expect(row).toMatchObject({ means: 'warm', count: many + b.objects.filter((o) => o.def === rack.def && o.id < 9000).length });
+    expect(row.ones.length).toBe(b.objects.filter((o) => o.def === rack.def).length);
+    expect(drawOf(row)).toBe(row.ones.length * coolDraw);
+    expect(statesOf(row)[0]).toEqual(['warm', row.ones.filter((x) => !x.fed).length]);
     expect(missing(homeShares(board()))).toBeGreaterThan(0);
     expect(heartCard(session, board())).toContain(t('shares.warm'));
   });
 
-  it('machines that get a part say how fast they are, and with the lever down it shows what comes after', () => {
+  it('what stands still keeps its row, with 0 and the reason', () => {
+    const { board } = game();
+    const { b, cfg } = board();
+    const machine = b.objects.find((o) => (objectDef(cfg, o).device?.draw ?? 0) > 0)!;
+    machine.on = false;
+    const row = homeShares(board()).kinds.find((k) => k.id === machine.def)!;
+    expect(row.ones.some((x) => x.draw === 0 && x.state === 'off')).toBe(true);
+    expect(blocksOf(homeShares(board())).some((x) => x.draw === 0)).toBe(false);
+    agrees(board());
+  });
+
+  it('with the lever down it shows what comes after', () => {
     const { board, run } = game();
     run(() => homePower(board()).demand > 0);
     const before = homeShares(board());
     board().b.leverDown = true;
     expect(homePower(board()).demand).toBe(0);
     expect(homeShares(board())).toEqual(before);
-  });
-
-  it('puts the smallest together when there are too many rows, never one without power', () => {
-    const kind = (id: string, draw: number, means: Kind['means'] = ''): Kind => ({ id, tone: 'machine', count: 1, draw, means, tiles: [draw], without: [] });
-    const all = [kind('a', 5, 'stands'), kind('b', 10), kind('c', 20), kind('d', 30)];
-    expect(inRows(all, 4)).toEqual(all);
-    const rows = inRows(all, 3);
-    expect(rows.map((k) => [k.id, k.count, k.draw])).toEqual([['a', 1, 5], ['d', 1, 30], ['others', 2, 30]]);
-    expect(rows.reduce((n, k) => n + k.draw, 0)).toBe(all.reduce((n, k) => n + k.draw, 0));
   });
 });
 
@@ -79,9 +88,9 @@ describe('the power in a fight', () => {
     const { config, map } = board();
     const fight = fightShares(board(), session.world.state);
     const all = Object.values(map.mount).filter((m) => !m.wrecked).reduce((n, m) => n + (config.battle.weapons[m.def]?.draw ?? 0), 0);
-    expect(given(fight) + missing(fight)).toBe(all);
     expect(fight.asked).toBe(all);
-    expect(given(fight)).toBeLessThanOrEqual(Math.max(fight.output, readPower(session.world.state, config).standby));
+    expect(given(fight)).toBe(Math.min(all, fight.output));
+    expect(given(fight) + missing(fight)).toBe(all);
     expect(heartCard(session, board())).toContain(t('shares.ifAll'));
   });
 
@@ -95,15 +104,40 @@ describe('the power in a fight', () => {
       const { b, map, config } = board();
       if (!b.leverDown || Object.keys(b.aiming).length === 0) return false;
       const fight = fightShares(board(), session.world.state);
-      const { standby, output } = readPower(session.world.state, config);
-      const claims = Object.entries(b.aiming).map(([key, a]) => ({ size: turretDraw(config, map.mount[key]!.def).firing, on: a.onSince >= 0 }));
-      const sum = (on: boolean): number => claims.filter((c) => c.on === on).reduce((n, c) => n + c.size, 0);
-      expect([given(fight), missing(fight)]).toEqual([standby + sum(true), sum(false)]);
-      expect(given(fight)).toBeLessThanOrEqual(Math.max(output, standby));
-      for (const k of fight.kinds) expect(k.fight!.fires + k.fight!.off + k.fight!.idle).toBe(k.count);
+      const { standby } = readPower(session.world.state, config);
+      const claims = Object.entries(b.aiming).map(([key, a]) => ({ ...turretDraw(config, map.mount[key]!.def), on: a.onSince >= 0 }));
+      expect(fight.asked).toBe(standby + claims.reduce((n, c) => n + c.firing, 0));
+      // One that may not fire is red as a whole, also the little it draws standing by.
+      expect(missing(fight)).toBe(claims.filter((c) => !c.on).reduce((n, c) => n + c.standby + c.firing, 0));
+      expect(given(fight) + missing(fight)).toBe(fight.asked);
+      const states = fight.kinds.flatMap((k) => k.ones.map((x) => x.state));
+      expect([states.filter((x) => x === 'fires').length, states.filter((x) => x === 'noPower').length]).toEqual([claims.filter((c) => c.on).length, claims.filter((c) => !c.on).length]);
       return ++seen > 200;
     });
     expect(heartCard(session, board())).not.toContain(t('shares.ifAll'));
+  });
+});
+
+describe('one form for both', () => {
+  const one = (draw: number, fed = true): One => ({ draw, fed, state: '', tiles: [draw] });
+  const shares: Shares = { output: 100, share: 1, asked: 155, kinds: [{ id: 'smelter', each: 50, ones: [one(50), one(50), one(50, false)] }, { id: 'freezerRack', each: 1, ones: [one(1), one(1), one(1), one(2)] }] };
+
+  it('the same numbers give the same markup, but for the name of the side', () => {
+    const [home, fight] = (['home', 'fight'] as const).map((side) => sharesHtml(side, 'x', shares, 155, true));
+    expect(home).not.toBe(fight);
+    expect(home!.replaceAll('home', 'fight')).toBe(fight);
+  });
+
+  it('a block for each thing, those too narrow together, and last in red what gets nothing', () => {
+    expect(blocksOf(shares, 3).map((x) => [x.kind, x.draw, x.past, x.first])).toEqual([
+      ['smelter', 50, 0, true],
+      ['smelter', 50, 0, false],
+      ['freezerRack', 5, 5, true],
+      ['smelter', 50, 50, true],
+    ]);
+    expect(blocksOf(shares).filter((x) => x.kind === 'freezerRack').length).toBe(4);
+    // One that lies across the end is red from there on.
+    expect(blocksOf({ ...shares, output: 70 })[1]).toMatchObject({ draw: 50, past: 30 });
   });
 });
 
@@ -129,12 +163,13 @@ describe('the card', () => {
     expect(alarm().text).not.toContain(t('chip.unarmed'));
   });
 
-  it('every row and every piece names things that stand on the base', () => {
+  it('every row and every block names things that stand on the base', () => {
     const { session, board, run } = game();
     run(() => homePower(board()).demand > 0);
     const asks = [...heartCard(session, board()).matchAll(/data-ask="(share\.[^"]+)"/g)].map((m) => m[1]!);
     expect(asks.length).toBeGreaterThan(3);
-    for (const ask of new Set(asks)) {
+    // The engine is no thing on the deck.
+    for (const ask of new Set(asks.filter((x) => !x.startsWith('share.home.engine')))) {
       const { fed, without } = tilesOfShare(session, board(), ask)!;
       expect(fed.length + without.length, ask).toBeGreaterThan(0);
     }

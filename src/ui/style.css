@@ -62,6 +62,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #stock.folded #goods { grid-template-columns: auto auto; column-gap: 9px; }
 /* A tall card needs the whole height: the first steps make way for it. */
 #hud:has(#info:not([hidden]) :is(.page, .shares)) #guide { display: none; }
+@media (max-height: 620px) { #hud:has(#stock:not(.folded)) #guide { display: none; } }
 .good { display: flex; align-items: center; gap: 6px; min-height: 27px; }
 .good b { margin-left: auto; font-variant-numeric: tabular-nums; }
 #stock.folded .good b { margin-left: 0; }
@@ -155,10 +156,10 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .dim { color: var(--soft); }
 
 /* What decides over the whole base, in the generator's card. */
-#pulls { display: flex; gap: 6px; height: 62px; }
+#pulls { display: flex; gap: 6px; height: 52px; }
 #drive { flex: 1 1 0; display: grid; align-content: center; gap: 1px; padding: 3px 5px; text-align: center; line-height: 1.2; background: #22303a; border-color: #47606f; white-space: normal; }
-#drive b { font-size: 15px; }
-#drive span { font-size: 12px; color: var(--soft); }
+#drive b { font-size: 14px; }
+#drive span { font-size: 12px; letter-spacing: -0.03em; line-height: 1.1; color: var(--soft); }
 #drive.moving { background: #2d2a22; border-color: #8b6a3a; }
 #drive.locked { opacity: 0.5; }
 #drive.urgent { background: #a5341f; border-color: #ffb0a0; animation: ready 0.9s infinite alternate; }
@@ -171,7 +172,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #lever .slot { position: absolute; left: 9px; top: 5px; bottom: 5px; width: 20px; border-radius: 6px; background: #0a0c0f; box-shadow: inset 0 0 0 2px #39434c, inset 0 4px 8px #000; }
 #lever .handle { position: absolute; left: -6px; top: 2px; width: 32px; height: 17px; border-radius: 5px; background: linear-gradient(#d9594a, #8d2b20); box-shadow: 0 3px 0 #571812; }
 #lever .handle i { position: absolute; inset: 4px 6px; border-top: 2px solid rgba(255, 255, 255, 0.35); border-bottom: 2px solid rgba(0, 0, 0, 0.35); }
-#lever.down .handle { top: 23px; background: linear-gradient(#ffb04a, #c5620f); box-shadow: 0 2px 0 #6b3308, 0 0 18px rgba(255, 140, 30, 0.75); }
+#lever.down .handle { top: 19px; background: linear-gradient(#ffb04a, #c5620f); box-shadow: 0 2px 0 #6b3308, 0 0 18px rgba(255, 140, 30, 0.75); }
 #lever .lamp { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #39434c; }
 #lever .name { font-size: 13px; font-weight: 700; }
 #lever .hint { font-size: 12px; letter-spacing: -0.02em; color: var(--soft); }
@@ -316,28 +317,44 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .gauge .broken::before { clip-path: polygon(0 0, 48% 0, 36% 35%, 54% 60%, 42% 100%, 0 100%); transform: translate(0, -3px) rotate(-4deg); }
 .gauge .broken::after { clip-path: polygon(100% 0, 58% 0, 46% 35%, 64% 60%, 52% 100%, 100% 100%); transform: translate(2px, 3px) rotate(4deg); }
 /* The bar of the power: its frame is the generator's output. */
+/* Power at home and in a fight: one form, told apart by the colour alone. */
+.home { --tone: #63b3e4; --past-tone: var(--red); }
+.fight { --tone: var(--orange); --past-tone: var(--red); }
+/* What does not hold now has the same colours, only darker. */
+.home.waits, .waits .home { --tone: #2f5870; --past-tone: #7d342e; }
+.fight.waits, .waits .fight { --tone: #7d5023; --past-tone: #7d342e; }
 .bar { position: relative; display: flex; height: 16px; }
 .bar u { position: absolute; inset: 0 auto 0 0; box-sizing: border-box; border: 1px solid #aab4be; border-radius: 3px; background: #0b0e12; }
-.bar i { position: relative; box-sizing: border-box; flex: none; height: 100%; border: solid transparent; border-width: 3px 0.5px; background-clip: padding-box; background-color: var(--tone); }
+.bar i { position: relative; flex: none; height: 100%; --gap: 1px; background: linear-gradient(var(--tone), var(--tone)) right center / max(1.5px, calc(100% - var(--gap))) calc(100% - 6px) no-repeat; }
+.bar .past { background-image: linear-gradient(90deg, var(--tone) calc(100% - var(--past)), var(--past-tone) 0); }
+.bar .first { --gap: 3px; }
 .bar i:hover { filter: brightness(1.35); }
-.engine { --tone: #cfd8de; }
-.cooling { --tone: #6fb7e6; }
-.growing { --tone: #86c95a; }
-.machine { --tone: #e0a43c; }
-.fires { --tone: var(--orange); }
-.off { --tone: var(--red); }
-.bar .standby { background-image: repeating-linear-gradient(-45deg, #87929e 0 2px, #1c222a 2px 6px); }
-.shares { display: grid; gap: 2px; }
-.shares.dimmed { opacity: 0.55; }
+.shares { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.shares > .state, .shares > .bar { flex: none; }
+.kinds { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.fuel { display: flex; align-items: center; gap: 10px; }
+.fuel > div { flex: 1; min-width: 0; }
+.fuel .dim { font-size: 12px; letter-spacing: -0.01em; }
+#info .fuel > button { flex: none; width: 62px; min-height: 40px; padding: 3px; font-size: 12.5px; white-space: normal; line-height: 1.2; }
+.raise { display: flex; align-items: center; gap: 8px; }
+.raise button { flex: none; padding: 4px 10px; }
+.raise .price { flex: none; white-space: nowrap; }
+.raise .dim { font-size: 12px; line-height: 1.25; }
 .shares .state { font-variant-numeric: tabular-nums; }
-.kind { display: flex; align-items: center; gap: 6px; min-height: 20px; padding-left: 5px; border-left: 3px solid var(--tone); border-radius: 2px; font-variant-numeric: tabular-nums; }
+/* The generator's card: with many kinds the rows scroll, the bars and the buttons never do. */
+#info:has(> .shares) { display: flex; flex-direction: column; gap: 5px; padding-block: 7px; overflow: hidden; }
+#info > :not(.shares) { flex: none; }
+#info > .shares { flex: 0 1 auto; }
+.kind { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto minmax(28px, auto); align-items: center; gap: 6px; height: 19px; padding-left: 5px; border-left: 3px solid var(--tone); font-variant-numeric: tabular-nums; }
 .kind:hover { background: var(--over); }
-.kind > svg, .kind > img, .kind > i { flex: none; width: 16px; height: 16px; }
-.kind > span { white-space: nowrap; }
-.kind em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--soft); text-align: right; }
-.kind > b { min-width: 28px; text-align: right; font-weight: 500; }
+.kind > svg, .kind > img, .kind > i:first-child { width: 16px; height: 16px; }
+.kind > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kind > em, .kind > i { font-style: normal; font-size: 12px; color: var(--soft); white-space: nowrap; }
+.kind > em.bad { color: var(--red); }
+.kind > b { white-space: nowrap; text-align: right; font-weight: 500; }
+.kind.still > * { opacity: 0.5; }
 #load .bar { height: 10px; }
-#load .bar i { border-width: 2px 0.5px; }
+#load .bar i { background-size: max(1.5px, calc(100% - var(--gap))) calc(100% - 4px); }
 #banner { cursor: pointer; }
 #tip ul { margin: 5px 0; padding-left: 17px; }
 #tip .course { display: flex; align-items: flex-end; gap: 3px; height: 38px; }

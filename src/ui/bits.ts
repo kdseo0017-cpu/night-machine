@@ -4,7 +4,7 @@ import type { PowerGauge } from '../sim/battle/power';
 import type { GameCommand } from '../sim/types';
 import { t } from './i18n';
 import { itemLook, itemSign, MOOD_COLORS, MOOD_MOUTHS } from './looks';
-import type { Piece } from './shares';
+import { blocksOf, type Shares } from './shares';
 
 export function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -68,14 +68,18 @@ export function gaugeHtml({ output, standby, block, blocks, breaks }: PowerGauge
   return `<div class="gauge"><i class="taken" style="width:${share(taken)}"></i>${`<i class="block" style="width:${share(block)}"></i>`.repeat(blocks)}${breaks ? `<i class="broken" style="width:${share(Math.min(block, rest))}"></i>` : ''}</div>`;
 }
 
+/** A piece of the bar narrower than this many pixels joins the others of its kind. */
+const LEAST = 3;
+
 /**
- * The bar of the power, the same wherever it is shown: its frame is as long as what the generator gives, a piece for
- * each that draws, and in red what is asked for and not given; what does not fit sticks out beyond the end. `scale` =
- * the power the whole width stands for.
+ * The bar of the power, the same wherever it is shown and for home and fight alike; `side` gives the colour alone. Its
+ * frame is as long as what the generator gives, each thing that draws is a block as wide as what it draws, and what
+ * lies in the red goes beyond the output or gets nothing. `scale` = the power that `width` pixels stand for.
  */
-export function powerBar(output: number, pieces: readonly Piece[], scale: number, ask = ''): string {
-  const share = (n: number): string => `${((100 * n) / Math.max(1, scale)).toFixed(2)}%`;
-  return `<div class="bar"><u style="width:${share(output)}"></u>${pieces.map((p) => `<i class="${p.tone}" style="width:${share(p.size)}"${ask === '' ? '' : ` data-ask="share.${ask}.${p.kind}"`}></i>`).join('')}</div>`;
+export function powerBar(side: 'home' | 'fight', shares: Shares, scale: number, width: number): string {
+  const part = (n: number, of: number): string => `${((100 * n) / Math.max(1, of)).toFixed(2)}%`;
+  const blocks = blocksOf(shares, (LEAST * scale) / width).map(({ kind, draw, past, first, ones }) => `<i class="${[first ? 'first' : '', past > 0 ? 'past' : ''].join(' ').trim()}" style="width:${part(draw, scale)}${past > 0 ? `;--past:${part(past, draw)}` : ''}" data-ask="share.${side}.${kind}.${ones.map((x) => x.tiles[0] ?? '').join('-')}"></i>`);
+  return `<div class="bar ${side}"><u style="width:${part(shares.output, scale)}"></u>${blocks.join('')}</div>`;
 }
 
 /** A bar with its number. `unit` = the number stands alone with this sign, for a share of a whole. */

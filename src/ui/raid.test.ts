@@ -252,7 +252,8 @@ describe('what a panel says before the click', () => {
   it('says why the generator and an outer wall stay', () => {
     const { session, board, at } = game();
     const heart = board.b.objects.find((o) => o.def === 'heart')!;
-    expect(panelHtml(session, board, heart.tile, true)).toContain(t('reason.notBuildable'));
+    // The generator has its own card, which leaves that out.
+    expect(panelHtml(session, board, heart.tile, true)).not.toContain(t('reason.notBuildable'));
     expect(panelHtml(session, board, at(3, 0), false)).toContain(t('reason.outerWall'));
   });
 

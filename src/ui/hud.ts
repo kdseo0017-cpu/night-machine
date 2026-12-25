@@ -12,7 +12,7 @@ import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
-import { tilesOfShare } from './heart';
+import { shareTip, tilesOfShare } from './heart';
 import { fightShares } from './shares';
 import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
@@ -72,7 +72,10 @@ function put(e: HTMLElement, text: string): void {
 
 function fill(e: HTMLElement, html: string): void {
   if (e.dataset.html === html) return;
+  // A list that was scrolled stays where it was.
+  const kept = [...e.querySelectorAll<HTMLElement>('[data-keep]')].filter((x) => x.scrollTop > 0).map((x) => [x.dataset.keep, x.scrollTop] as const);
   e.innerHTML = html;
+  for (const [name, top] of kept) for (const x of e.querySelectorAll(`[data-keep="${name}"]`)) x.scrollTop = top;
   e.dataset.html = html;
 }
 
@@ -604,8 +607,8 @@ export class Hud {
     // The slim bar of the turrets' power stands by the clock for as long as they fight, whatever card is open.
     show(byId('load'), raided && b.leverDown);
     if (raided && b.leverDown) {
-      const { output, pieces, asked } = fightShares(board, session.world.state);
-      fill(byId('load'), powerBar(output, pieces, Math.max(LOAD_ROOM * output, asked)));
+      const fight = fightShares(board, session.world.state);
+      fill(byId('load'), powerBar('fight', fight, Math.max(LOAD_ROOM * fight.output, fight.asked), byId('load').clientWidth || 200));
     }
     // The otter or the thing that was clicked.
     const info = byId('info');
@@ -938,7 +941,7 @@ export class Hud {
     }
     if (what.startsWith('gives.')) return escape(givesText(board, Number(what.slice(6))));
     if (what === 'raid') return raidHtml(session, board);
-    if (what.startsWith('share.')) return '';
+    if (what.startsWith('share.')) return shareTip(session, board, what);
     if (what === 'lever') {
       if (b.leverDown) return '';
       // What pulling it costs, before the click (docs/design/raids-screen.md, 1.9.3).
