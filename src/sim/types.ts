@@ -126,6 +126,8 @@ export type GameCommand =
    * Rejects: unknownItem, needsResearch, unchanged.
    */
   | { type: 'target.set'; item: string; amount: number; noLimit: boolean }
+  /** Lay the order for a product aside, with its number, or take it up again. What a plan waits for is made all the same. Rejects: unknownItem, unchanged. */
+  | { type: 'target.pause'; item: string; on: boolean }
   /**
    * Work at this project now: it goes to the head of the line, and what stood there comes after it.
    * Rejects: unknownProject (also one that is not offered yet), researched, needsProject (another one has to be done first), unchanged.
@@ -163,7 +165,7 @@ export type GameCommand =
   /** Raise the generator to its next tier: a plan that otters carry the goods for and work on. Rejects: topTier, upgradeOrdered, needsResearch. */
   | { type: 'generator.upgrade' }
   /** Let a rack, and every rack touching it, take an item or not. Rejects: noRack, unknownItem. */
-  | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean }
+  | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean; /** Only this one rack, not those that touch it. */ alone?: boolean }
   /** Fill the generator's store now, before any other work, or stop doing so. Rejects: unchanged, storeFull. */
   | { type: 'fuel.fill'; on: boolean }
   /** Debug only: a raid now, with `count` monsters (0 = as many as the signal calls for). Rejects: raidActive, leverDown, quietTime. */

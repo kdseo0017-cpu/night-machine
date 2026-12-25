@@ -606,10 +606,12 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
   for (const o of b.objects) {
     const target = b.targets[o.makes];
     const begun = o.progress > 0 && (!before.begun.includes(o.id) || events.some((e) => e.type === 'device.made' && e.object === o.id));
-    if (!begun || !target || target.noLimit || cfg.day.items[o.makes] || inStock(b, o.makes) <= target.amount) continue;
+    // An order that is laid aside asks for nothing.
+    const most = target?.paused ? 0 : target?.noLimit ? Infinity : (target?.amount ?? 0);
+    if (!begun || !target || cfg.day.items[o.makes] || inStock(b, o.makes) <= most) continue;
     const stuck = b.objects.filter((x) => x.makes === o.makes && x.progress > 0 && (!x.on || b.jobs.some((j) => j.layer === 'object' && j.tile === x.tile))).length;
     if (inStock(b, o.makes) - stuck <= Math.max(before.owed[o.makes] ?? 0, planned(b, cfg, o.makes))) continue;
-    out.push(`a ${o.makes} is begun with ${inStock(b, o.makes)} aboard or begun and a target of ${target.amount}`);
+    out.push(`a ${o.makes} is begun with ${inStock(b, o.makes)} aboard or begun and a target of ${most}`);
   }
   // A turret goes up only for a finished part that leaves the books with it.
   const mounts = mountsOf(world.state.map.mount);

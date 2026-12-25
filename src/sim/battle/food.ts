@@ -230,17 +230,21 @@ export function owed(g: Board, item: string): number {
 function dishesShort(g: Board): number {
   const { diets } = g.cfg.day;
   const forAll = (x: string): boolean => g.b.otters.every((o) => diets[o.diet].eats.includes(x));
-  return dishes(g).reduce((sum, x) => sum + (g.b.targets[x]?.amount ?? 0) - (forAll(x) ? stockOf(g, x) : 0), 0);
+  return dishes(g).reduce((sum, x) => sum + (g.b.targets[x]?.paused ? 0 : (g.b.targets[x]?.amount ?? 0)) - (forAll(x) ? stockOf(g, x) : 0), 0);
 }
+
+/** Is a product made without an end? */
+const endless = (g: Board, item: string): boolean => g.b.targets[item]?.noLimit === true && !g.b.targets[item]?.paused;
 
 /** Should another piece of a product be started? */
 export function wanted(g: Board, item: string): boolean {
   const target = g.b.targets[item];
   if (!target || owed(g, item) > 0) return true;
+  if (target.paused) return false;
   const all = dishes(g);
   if (all.includes(item) && plainOnly(g)) {
     if (item !== g.cfg.day.food.plain) return false;
-    if (all.some((x) => g.b.targets[x]?.noLimit)) return true;
+    if (all.some((x) => endless(g, x))) return true;
     return dishesShort(g) > 0;
   }
   return target.noLimit || (!target.resting && stockOf(g, item) < target.amount);
@@ -250,10 +254,11 @@ export function wanted(g: Board, item: string): boolean {
 export function moreWanted(g: Board, item: string): number {
   const target = g.b.targets[item];
   if (!wanted(g, item)) return 0;
-  if (!target || target.noLimit) return Infinity;
+  if (!target || endless(g, item)) return Infinity;
+  if (target.paused) return owed(g, item);
   const all = dishes(g);
   if (!all.includes(item) || !plainOnly(g)) return Math.max(owed(g, item), target.amount - stockOf(g, item));
-  return all.some((x) => g.b.targets[x]?.noLimit) ? Infinity : dishesShort(g);
+  return all.some((x) => endless(g, x)) ? Infinity : dishesShort(g);
 }
 
 /**

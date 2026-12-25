@@ -87,6 +87,8 @@ export interface Target {
   noLimit: boolean;
   /** The target was reached, and the stock has not yet fallen below the share at which work starts again. */
   resting: boolean;
+  /** Laid aside by the player: nothing is made for the stock, and the number is kept. Not there = it runs. */
+  paused?: true;
 }
 
 /** A module joined to the first one. */

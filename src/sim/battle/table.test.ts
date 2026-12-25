@@ -151,8 +151,21 @@ describe('stock targets', () => {
     expect(have(t, 'steel')).toBe(7);
   });
 
+  it('an order laid aside makes nothing and keeps its number; taken up again it goes on', () => {
+    const { t, smelter } = smelting();
+    t.step({ type: 'target.set', item: 'steel', amount: 10, noLimit: true }, { type: 'target.pause', item: 'steel', on: true });
+    t.run(HOUR);
+    expect([statusOf(t, smelter), have(t, 'steel')]).toEqual(['enough', 0]);
+    expect(t.b.targets.steel).toMatchObject({ amount: 10, noLimit: true, paused: true });
+    expect(t.reason({ type: 'target.pause', item: 'steel', on: true })).toBe('unchanged');
+    t.step({ type: 'target.pause', item: 'steel', on: false });
+    expect('paused' in t.b.targets.steel!).toBe(false);
+    t.until(() => have(t, 'steel') > 0, HOUR);
+  });
+
   it('refuses what it does not know', () => {
     const t = bench(1, LIGHT);
+    expect(t.reason({ type: 'target.pause', item: 'shale', on: true })).toBe('unknownItem');
     expect(t.reason({ type: 'target.set', item: 'shale', amount: 10, noLimit: false })).toBe('unknownItem');
     expect(t.reason({ type: 'target.set', item: 'steel', amount: D.targets.steel!.amount, noLimit: false })).toBe('unchanged');
     expect(t.reason({ type: 'target.set', item: 'steel', amount: D.targets.steel!.most + 1, noLimit: false })).toBe('badPayload');

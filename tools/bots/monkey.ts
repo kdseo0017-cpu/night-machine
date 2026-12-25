@@ -35,6 +35,7 @@ export const PRESSED = [
   'rack.accept',
   'fuel.fill',
   'target.set',
+  'target.pause',
   'device.power',
   'research.choose',
   'research.line',
@@ -201,8 +202,9 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
       const own = objects[o.def]?.device?.makes ?? [];
       return { type: 'device.make', object: o.id, item: own.length > 0 && rng.chance(0.7) ? rng.pick(own) : item() };
     },
-    () => ({ type: 'rack.accept', tile: rng.chance(0.9) && racks.length > 0 ? rng.pick(racks).tile : tile(), item: item(), on: rng.chance(0.7) }),
+    () => ({ type: 'rack.accept', tile: rng.chance(0.9) && racks.length > 0 ? rng.pick(racks).tile : tile(), item: item(), on: rng.chance(0.7), alone: rng.chance(0.3) }),
     () => ({ type: 'door.lock', tile: tile(), locked: rng.chance(0.5) }),
+    () => ({ type: 'target.pause', item: rng.pick([...Object.keys(day.targets), 'shale']), on: rng.chance(0.4) }),
     () => ({ type: 'target.set', item: rng.pick([...Object.keys(day.targets), 'shale']), amount: rng.int(0, 60), noLimit: rng.chance(0.2) }),
     () => ({ type: 'device.power', object: rng.pick(devices.length > 0 ? devices : b.objects).id, on: rng.chance(0.7) }),
     () => ({ type: 'research.choose', project: rng.pick([...Object.keys(config.battle.research), 'nothing']) }),

@@ -49,6 +49,7 @@ type BattleCommand = Extract<
   | 'job.cancel'
   | 'order.undo'
   | 'target.set'
+  | 'target.pause'
   | 'device.power'
   | 'research.choose'
   | 'research.line'
@@ -216,12 +217,13 @@ function chooseMake(g: Battle, id: number, item: string): CommandResult {
 }
 
 /** Touching racks are set together [approved]. */
-function setRacks(g: Battle, tile: number, item: string, on: boolean): CommandResult {
-  if (!inBounds(g.map, tile) || !rackAt(g, tile)) return no('noRack');
+function setRacks(g: Battle, tile: number, item: string, on: boolean, alone: boolean): CommandResult {
+  const rack = inBounds(g.map, tile) ? rackAt(g, tile) : undefined;
+  if (!rack) return no('noRack');
   // Fuel is for tanks.
   const items = Object.keys(g.cfg.items).filter((i) => !g.cfg.items[i]?.fuel);
   if (!items.includes(item)) return no('unknownItem');
-  for (const o of rackGroup(g, tile, true)) o.accepts = items.filter((i) => (i === item ? on : o.accepts.includes(i)));
+  for (const o of alone ? [rack] : rackGroup(g, tile, true)) o.accepts = items.filter((i) => (i === item ? on : o.accepts.includes(i)));
   recheckHauls(g);
   return OK;
 }
@@ -255,6 +257,15 @@ function setTarget(g: Battle, item: string, amount: number, noLimit: boolean): C
   if (amount > target.amount) target.resting = false;
   target.amount = amount;
   target.noLimit = noLimit;
+  return OK;
+}
+
+function pauseTarget(g: Battle, item: string, on: boolean): CommandResult {
+  const target = Object.prototype.hasOwnProperty.call(g.b.targets, item) ? g.b.targets[item] : undefined;
+  if (!target) return no('unknownItem');
+  if ((target.paused === true) === on) return no('unchanged');
+  if (on) target.paused = true;
+  else delete target.paused;
   return OK;
 }
 
@@ -357,7 +368,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'otter.arm': (ctx, cmd) => (!isInt(cmd.otter) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => armOtter(g, cmd.otter, cmd.on))),
   'device.make': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.item !== 'string' ? BAD : inBattle(ctx, (g) => chooseMake(g, cmd.object, cmd.item))),
   'rack.accept': (ctx, cmd) =>
-    !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on)),
+    !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on, cmd.alone === true)),
   'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => fillUp(g, cmd.on))),
   'lever.set': (ctx, cmd) => (typeof cmd.down !== 'boolean' ? BAD : inBattle(ctx, (g) => setLever(g, cmd.down))),
   'otter.shock': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.wall) ? BAD : inBattle(ctx, (g) => orderShock(g, cmd.otter, cmd.wall))),
@@ -388,6 +399,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'rebuild.set': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRebuild(g, cmd.on))),
   'target.set': (ctx, cmd) =>
     typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 0 || typeof cmd.noLimit !== 'boolean' ? BAD : inBattle(ctx, (g) => setTarget(g, cmd.item, cmd.amount, cmd.noLimit)),
+  'target.pause': (ctx, cmd) => (typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => pauseTarget(g, cmd.item, cmd.on))),
   'device.power': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchDevice(g, cmd.object, cmd.on))),
   'research.choose': (ctx, cmd) => (typeof cmd.project !== 'string' ? BAD : inBattle(ctx, (g) => chooseProject(g, cmd.project))),
   'research.line': (ctx, cmd) => (typeof cmd.project !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => lineUp(g, cmd.project, cmd.on))),

@@ -190,7 +190,7 @@ export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   if (!device.researches) {
     const lack = device.makes.filter((item) => (device.picks ? isOpen(g, item) : item === o.makes)).map((item) => lacks(g, o, device, item));
     // One that makes several things and is to make none of them lacks nothing: it rests.
-    const none = device.picks && status === 'enough' && device.makes.every((item) => g.b.targets[item]?.amount === 0 && !g.b.targets[item]?.noLimit);
+    const none = device.picks && status === 'enough' && device.makes.every((item) => g.b.targets[item]?.paused || (g.b.targets[item]?.amount === 0 && !g.b.targets[item]?.noLimit));
     if (!none && lack.every((x) => x === 'noInput')) return 'noInput';
   }
   if (status === 'enough' || status === 'noKitchen' || status === 'noRoom' || status === 'plansFirst' || status === 'noProject') return status;
