@@ -183,7 +183,7 @@ describe('a chase', () => {
     const chance = B.weapons.otterGun!.hitChance;
     expect(Math.abs(rate(true) - chance)).toBeLessThan(0.06);
     expect(Math.abs(rate(false) - chance * B.otter.movingHitShare)).toBeLessThan(0.06);
-  }, 60_000);
+  });
 });
 
 describe('when raids come', () => {
@@ -514,7 +514,7 @@ describe('the dark era', () => {
       t.step({ type: 'travel.set', moving: true });
       t.until(() => t.b.era.survived > 0 || t.world.over !== null, (DRIVE + 3) * HOUR);
       expect(t.world.over).toBeNull();
-    }, 60_000);
+    });
 
     it('leaving at the first warning with the same fuel is what loses the run', () => {
       const t = withFuel(DRIVE + 1.1, DARK - B.era.warningHours);
@@ -527,7 +527,7 @@ describe('the dark era', () => {
       t.step({ type: 'travel.set', moving: true });
       t.until(() => t.b.era.survived > 0 || t.world.over !== null, (DRIVE + 3) * HOUR);
       expect(t.world.over).toBeNull();
-    }, 60_000);
+    });
 
     it('on the last day a machine that drives with too little is told to anchor and dig, and that saves it', () => {
       const driving = (hours: number, hour: number, digs = false): Bench => {
@@ -550,7 +550,7 @@ describe('the dark era', () => {
       t.step({ type: 'travel.set', moving: true });
       t.until(() => t.b.era.survived > 0 || t.world.over !== null, (DRIVE + 3) * HOUR);
       expect(t.world.over).toBeNull();
-    }, 60_000);
+    });
 
     it('after the last call it does not send the machine back to its anchor', () => {
       const t = withFuel(DRIVE - 5, DARK - 0.7);

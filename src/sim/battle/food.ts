@@ -292,8 +292,14 @@ export function runTargets(g: Battle): void {
  */
 function nutritionAboard(g: Board, road: boolean): Record<string, number> {
   const out: Record<string, number> = {};
-  const add = (item: string, n: number): void => void (out[item] = (out[item] ?? 0) + n * (g.cfg.day.items[item]?.nutrition ?? 0));
-  const all = (goods: Goods | undefined): void => kindsIn(g.cfg, goods).forEach((item) => add(item, amountOf(goods, item)));
+  // Asked for in every tick: whatever nobody eats is passed over.
+  const add = (item: string, n: number): void => {
+    const each = g.cfg.day.items[item]?.nutrition ?? 0;
+    if (each > 0) out[item] = (out[item] ?? 0) + n * each;
+  };
+  const all = (goods: Goods | undefined): void => {
+    for (const item in goods) add(item, amountOf(goods, item));
+  };
   for (const { carry } of g.b.otters) if (carry) add(carry.item, carry.amount);
   // What lies in a stove is a meal soon.
   for (const o of g.b.objects) if (objectDef(g.cfg, o).device?.dishes && (!road || onTheRoad(g, placeTiles(g, { at: 'object', id: o.id })))) all(o.holds);
