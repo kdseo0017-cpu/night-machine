@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { Board } from '../../../src/sim/battle/battle';
 import type { Show } from '../../../src/ui/show';
 import { GROUND_Y, WALL_H } from '../../../src/ui/look/dims';
+import type { Cloud } from '../../../src/ui/look/gl/clouds';
 import { Pillar, type Standing } from '../../../src/ui/look/fx/pillar';
 import { Scorch } from '../../../src/ui/look/fx/scorch';
 import { LINE, type Ribbons } from '../../../src/ui/look/fx/ribbon';
@@ -30,6 +31,14 @@ const AIMS = { every: 0.3, last: 0.8, better: 1.15 };
 const PLACE = { clear: 1.3, out: 8, side: 6 };
 /** Whoever is still on the way will be elsewhere when the light comes: he counts for less than one who presses at the wall. */
 const PRESS = { within: 3, others: 0.45 };
+/** Three of the baked clouds, one after the other: where, how large for each tile of the radius, from which second of the bake on and how fast. */
+const MASS = [
+  { x: -0.1, y: -0.45, scale: 0.17, after: 0.05, from: 2, pace: 0.62, lasts: 5 },
+  { x: 0.4, y: -1.1, scale: 0.2, after: 0.9, from: 1.9, pace: 0.4, lasts: 7 },
+  { x: 0.2, y: -1.8, scale: 0.23, after: 2.2, from: 1.9, pace: 0.28, lasts: 9 },
+] as const;
+/** So many burning ones are drawn at once. */
+const ALIGHT = 56;
 /** Seconds into the burning when it swells for the last blow; when it begins to thin. */
 const LAST_BLOW = 4.35;
 const THINS = 4.8;
@@ -65,6 +74,7 @@ export const OTHERS: readonly Plan[] = [{ ...HERE, body: 1 }, { ...HERE, body: 2
 const GROWN = 1.5;
 const EARTH: Burst = { out: [4, 13], up: [2.5, 8.5], size: [0.08, 0.34], life: 2.4, hot: 0.4, glow: 0.8, color: [0.3, 0.22, 0.15], tone: [0.5, 1.2], from: 0.5 };
 const SPIT: Burst = { out: [2, 8], up: [2.2, 6.5], size: [0.05, 0.17], life: 1.3, hot: 1, glow: 1.2, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
+const LIFT: Burst = { out: [0.3, 2.6], up: [3.5, 7.5], size: [0.14, 0.42], life: 1.6, hot: 0.55, glow: 0.7, color: [0.2, 0.15, 0.11], tone: [0.5, 1.3], from: 0.3 };
 const REEK: Vec3 = [0.3, 0.26, 0.235];
 /** Seconds until the blow reaches somebody so far from the rim. */
 const reached = (rim: number): number => (rim <= 0 ? 0 : -Math.log(Math.max(0.02, 1 - rim / 17)) / 2.3);
@@ -118,6 +128,22 @@ export class Great {
   }
   hide(): void {
     this.pillar.hide();
+  }
+  /** The black mass of smoke that rolls over the crater once the light is gone: the baked smoke of the great blast. False = nothing of it is seen now. */
+  mass(clouds: readonly Cloud[]): boolean {
+    const { x, y, radius: R, on, off } = this.standing;
+    let seen = false;
+    for (let i = 0; i < clouds.length; i++) {
+      const c = clouds[i] as Cloud, m = MASS[i % MASS.length] as (typeof MASS)[number], age = off - m.after;
+      if (on < 0 || age < 0) {
+        c.hide();
+        continue;
+      }
+      const fade = smooth(age / 0.7) * (1 - smooth((age - m.lasts) / 5));
+      c.smoke(x + m.x * R, GROUND_Y, y + m.y * R, m.from + age * m.pace, m.scale * R, i % 2 === 1, 0.86 * fade, 0.3);
+      seen = seen || fade > 0.003;
+    }
+    return seen;
   }
   dispose(): void {
     this.pillar.dispose();
@@ -260,7 +286,7 @@ export class Great {
     this.rumble -= dt;
     if (this.rumble < 0 && (out > 0.5 || (load > 0.75 && hush === 0 && t < this.charge))) {
       const a = hash2(Math.floor(now * 3), 3, 7) * Math.PI * 2;
-      range.shove(out > 0.5 ? 'lever' : 'mortar', Math.cos(a), Math.sin(a));
+      range.shove(out > 0.5 ? (on > 4.2 ? 'wall' : on > 2.4 ? 'blast' : 'lever') : 'mortar', Math.cos(a), Math.sin(a));
       this.rumble = 0.42;
     }
     this.stand(on, show);
@@ -279,6 +305,10 @@ export class Great {
       ray.ty = spot.y;
     }
   }
+
+  /** Who is on fire now and still on its feet. */
+  private readonly alight = Array.from({ length: ALIGHT }, () => ({ x: 0, y: 0, k: 0, seed: 0 }));
+  private aflame = 0;
 
   /** The pillar: there at once at full strength, soft waves while it pours, one swelling at the end, then a thread. */
   private stand(on: number, show: Show, calm = false): void {
@@ -299,6 +329,7 @@ export class Great {
   /** What stands in it is a black outline and gone; round it they burn, layer by layer; farther off they are pushed back. */
   private burn(board: Board, show: Show, now: number): void {
     const { spot, standing } = this, { on, off } = standing, R = standing.radius;
+    this.aflame = 0;
     if (on < 0 || off > 3) return;
     const front = R + 17 * (1 - Math.exp(-2.3 * on));
     for (let i = board.b.monsters.length - 1; i >= 0; i--) {
@@ -317,10 +348,23 @@ export class Great {
       if (v) {
         // The blow: bent away from it and dazed for a moment; and nobody walks on into the blaze.
         const push = 1.7 * Math.exp(-rim * 0.16) * smooth(since / 0.16) * (1 - smooth((since - 0.5) / 2.2));
-        const back = off < 0 ? 0.7 * smooth((on - 0.8) / 2.5) * smoothstep(R * 1.4, 0, rim) : 0;
-        v.x += Math.cos(away) * (push + back);
-        v.y += Math.sin(away) * (push + back);
-        if (since < 1.6) v.stun = Math.max(v.stun, 0.15);
+        const back = off < 0 ? 0.9 * smooth((on - 0.6) / 2.5) * smoothstep(R * 2.4, 0, rim) : 0;
+        // They stagger, turn their backs and forget the wall as long as it stands.
+        const sway = off < 0.6 ? 0.13 * Math.sin(now * (5 + 3 * chance) + m.id) * smoothstep(R * 3, 0, rim) : 0;
+        v.x += Math.cos(away) * (push + back) - Math.sin(away) * sway;
+        v.y += Math.sin(away) * (push + back) + Math.cos(away) * sway;
+        if (off < 0.6 && rim < R * 3) {
+          v.stun = Math.max(v.stun, 0.15);
+          v.angle = away + 1.2 * sway;
+          v.act = 'stand';
+          v.beat = 0;
+        }
+        const fire = rim > 0 && rim < R * 1.35 ? smooth((since - 0.15 - 1.6 * chance * (rim / R)) / 0.5) * (off < 0 ? 1 : 1 - smooth(off / 2.5)) : 0;
+        const a = this.alight[this.aflame];
+        if (fire > 0.02 && a) {
+          [a.x, a.y, a.k, a.seed] = [v.x, v.y, fire, m.id];
+          this.aflame++;
+        }
         if (rim < R * 1.1) v.heat = Math.max(v.heat, 0.55 * smooth(since / (0.8 + 2 * (rim / R))) * (off < 0 ? 1 : 0.6));
       }
       if (rim < 1.3) {
@@ -353,8 +397,8 @@ export class Great {
     } else if (off > 0 && off < 30) {
       // What still glows lights the ground round it and the smoke over it from below.
       rig.blast(standing.x, 1.1, standing.y, R * 4, HOT, 34 * soft * Math.exp(-off * 0.3), 1.5);
-      rig.flash(standing.x, 0.4, standing.y, R * 3, HOT, 70 * soft * Math.exp(-off * 0.2));
-      rig.flash(standing.x + 1, 4, standing.y - 1.5, R * 3.2, HOT, 130 * soft * Math.exp(-off * 0.24));
+      rig.flash(standing.x, 0.4, standing.y, R * 3.4, HOT, 170 * soft * Math.exp(-off * 0.17));
+      rig.flash(standing.x + 1, 4, standing.y - 1.5, R * 3.6, HOT, 300 * soft * Math.exp(-off * 0.17));
     }
     // The mouth lights the whole base while it burns.
     if (out > 0) {
@@ -379,9 +423,11 @@ export class Great {
     const y0 = GROUND_Y, lit = 1 + 6 * Math.min(1, this.standing.k) * (1 - this.day);
     if (on < 2.6) {
       const far = R + 15 * (1 - Math.exp(-2.1 * on)), t = on / 2.6;
-      for (let i = 0; i < 64; i++) {
-        const a = ((i + hash2(i, 1, 91)) / 64) * Math.PI * 2, d = far * (0.84 + 0.2 * hash2(i, 2, 91));
-        b.smoke(x + Math.cos(a) * d, y0 + 0.25 + t * hash2(i, 3, 91), y + Math.sin(a) * d, 0.7 + 2.1 * t, DUST, lit, 0.24 * Math.min(1, on * 14) * (1 - t) ** 1.5, i, i * 3.1, 0.6);
+      for (let i = 0; i < 96; i++) {
+        const a = ((i + hash2(i, 1, 91)) / 96) * Math.PI * 2, d = far - 2.6 * hash2(i, 2, 91) ** 1.5;
+        b.smoke(x + Math.cos(a) * d, y0 + 0.25 + t * hash2(i, 3, 91), y + Math.sin(a) * d, 0.7 + 2.1 * t, DUST, lit, 0.34 * Math.min(1, on * 14) * (1 - t) ** 1.5, i, i * 3.1, 0.6);
+        const c = 0.55 * (1 - t) ** 3 * (calm ? 0.5 : 1);
+        b.fire(x + Math.cos(a) * (d - 0.6), y0 + 0.2, y + Math.sin(a) * (d - 0.6), 0.9 + 2 * t, 0.95 * c, 0.66 * c, 0.38 * c, 0.5 * (1 - t), i * 2.3, i * 1.7);
       }
       for (let i = 0; i < 70; i++) {
         const a = hash2(i, 4, 91) * Math.PI * 2;
@@ -406,6 +452,22 @@ export class Great {
         if (t >= 1 || age > on) continue;
         const a = hash2(n, 3, 93) * Math.PI * 2, d = R * 1.02 + 6.5 * (1 - Math.exp(-2.2 * age));
         b.smoke(x + Math.cos(a) * d, y0 + 0.2 + t * 0.6, y + Math.sin(a) * d, 0.45 + t * 1.5, DUST, lit, 0.4 * Math.min(1, t * 7) * (1 - t), n % 7, n % 97, 0.5);
+      }
+    }
+    // Those on fire: flames that stand on them and lean away from the light.
+    for (let i = 0; i < this.aflame; i++) {
+      const m = this.alight[i] as { x: number; y: number; k: number; seed: number }, away = Math.atan2(m.y - y, m.x - x);
+      for (let j = 0; j < 4; j++) {
+        const h = (q: number): number => hash2(j * 9 + q, m.seed, 99), t = (now * (1.7 + h(1)) + h(2)) % 1, c = m.k * (1 - t);
+        b.fire(m.x + (h(3) - 0.5) * 0.5 + Math.cos(away) * t * 0.7, y0 + 0.35 + t * 0.9, m.y + (h(4) - 0.5) * 0.45 + Math.sin(away) * t * 0.7, 0.62 * (1 - 0.6 * t) * (0.5 + 0.5 * m.k), 2.6 * c, 0.78 * c, 0.1 * c, 0.6 * (1 - t), h(5) * 6 + t, h(6) * 50);
+      }
+    }
+    // Pieces of the ground lift at the rim, more and larger ones the longer it stands.
+    if (off < 0) {
+      const lifts = 40, first = Math.floor(now * lifts), grow = smooth(on / 4.5);
+      for (let i = 0; i < 64; i++) {
+        const n = first - i, a = hash2(n, 6, 91) * Math.PI * 2, d = R * (1 + 0.35 * hash2(n, 7, 91));
+        if (now - n / lifts < on && hash2(n, 8, 91) < 0.35 + 0.65 * grow) b.fragment(x + Math.cos(a) * d, y0 + 0.05, y + Math.sin(a) * d, y0, 11, n % 4096, now - n / lifts, LIFT, { angle: a, spread: 1.2 });
       }
     }
     // Embers come down round it, and for long after.

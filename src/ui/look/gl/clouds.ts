@@ -178,26 +178,43 @@ export class Cloud {
   /** The blast as it is `age` seconds after it began. `own` = place of its lamp in the shared lights; `seed` turns and sizes it. */
   show(x: number, y: number, z: number, outside: boolean, age: number, seed: number, own: number, calm: boolean): boolean {
     const { U } = this;
-    const { frames } = this.bake;
     const s = elapsed(age);
     const fade = 1 - smoothstep(BLAST.thin, BLAST.thin + BLAST.over, age);
     this.mesh.visible = fade > 0.003;
     if (!this.mesh.visible) return false;
     const t = s + BLAST.ignite;
+    const fire = BLAST.fire * burning(age) * (calm ? BLAST.calm.fire * smoothstep(0, 0.5, s) : 1) * evenness(this.bake, t);
+    U.uToe.value = BLAST.toe[0] + (BLAST.toe[1] - BLAST.toe[0]) * smoothstep(0.9, 2.6, s);
+    U.uInner.value = BLAST.inner * smoothstep(0.7, 1.9, s);
+    this.put(x, y, z, outside, t, BLAST.scale * (0.92 + 0.2 * seed), seed > 0.5, fire, calm ? BLAST.calm.shift : 0, fade, own);
+    return true;
+  }
+
+  /** Its smoke alone, at another size: `t` = the simulation's second (the black mass rolls from about 2 on), `scale` = tiles per tile of it, `pale` = how much light it throws back. */
+  smoke(x: number, y: number, z: number, t: number, scale: number, mirrored: boolean, fade: number, pale: number): void {
+    this.mesh.visible = fade > 0.003;
+    if (!this.mesh.visible) return;
+    this.U.uToe.value = BLAST.toe[1];
+    this.U.uInner.value = 0;
+    this.U.uSoot.value.set(pale, pale * 0.9, pale * 0.82);
+    this.put(x, y, z, true, t, scale, mirrored, 0, 0, fade, -1);
+  }
+
+  private put(x: number, y: number, z: number, outside: boolean, t: number, scale: number, mirrored: boolean, fire: number, shift: number, fade: number, own: number): void {
+    const { U } = this;
+    const { frames } = this.bake;
     const M = moment(this.at, frames, t);
     const a = frames[M.a] as Moment;
     const b = frames[M.b] as Moment;
     U.uOrigin.value.set(x, y, z);
     U.uOutside.value = outside ? 1 : 0;
-    U.uScale.value.set(BLAST.scale * (0.92 + 0.2 * seed), seed > 0.5 ? -1 : 1);
+    U.uScale.value.set(scale, mirrored ? -1 : 1);
     U.uWinA.value.set(a.cx, a.cv, a.size, M.a);
     U.uWinB.value.set(b.cx, b.cv, b.size, M.b);
-    U.uMix.value.set(M.f, M.dt, BLAST.fire * burning(age) * (calm ? BLAST.calm.fire * smoothstep(0, 0.5, s) : 1) * evenness(this.bake, t), calm ? BLAST.calm.shift : 0);
+    U.uMix.value.set(M.f, M.dt, fire, shift);
     const over = Math.max(0, t - (frames[frames.length - 1] as Moment).t);
     U.uAfter.value = over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0;
     U.uFade.value = fade;
-    U.uToe.value = BLAST.toe[0] + (BLAST.toe[1] - BLAST.toe[0]) * smoothstep(0.9, 2.6, s);
-    U.uInner.value = BLAST.inner * smoothstep(0.7, 1.9, s);
     U.uOwn.value = own;
     // The rectangle holds both windows.
     const q = this.bake.aspect / 2;
@@ -206,7 +223,6 @@ export class Cloud {
     const y0 = Math.min(a.cv - a.size * q, b.cv - b.size * q);
     const y1 = Math.max(a.cv + a.size * q, b.cv + b.size * q);
     U.uBox.value.set(x0, y0, x1 - x0, y1 - y0);
-    return true;
   }
 
   dispose(): void {
