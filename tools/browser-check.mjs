@@ -816,6 +816,15 @@ for (const what of ['activity.normal', 'activity.overwork', 'diet.sparing', 'shi
   expect(!over, `${tag}: the note about ${what} covers no row of the panel`);
 }
 await wordsWhole('the otter panel');
+await press('#info [data-tab="skills"]');
+expect((await page.locator('#info .skill').count()) === 8 && !(await page.isVisible('#info [data-send*="otter.diet"]')), 'its other page lists eight skills');
+await page.hover('#info .skill >> nth=7');
+await wait(200);
+expect((await text('#tip')).includes('속도'), 'and the mouse over one says what it does');
+await shot('33-skills');
+await panelWhole('the skills of an otter');
+await wordsWhole('the skills of an otter');
+await press('#info [data-tab="state"]');
 await press('#info [data-send*="otter.activity"] >> nth=0');
 await page.keyboard.press('Escape');
 

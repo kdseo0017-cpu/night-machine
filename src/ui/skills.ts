@@ -1,11 +1,11 @@
 /**
- * How well an otter does its work, without a figure: a vessel of as many rows as there are levels fills up, and the
- * bright part of the next row is the way to it. The plain version of one of four forms, until the director has chosen
- * (docs/art/skills-four-drawings.html).
+ * How well an otter does its work, in words and numbers as the director wants it (2026-12-25, after RimWorld). In the table of work the
+ * border of a cell says how good the otter is; the window of an otter lists all its skills. The list knows nothing of the
+ * game's state, so that a card of an otter that is still to be chosen can show it as well.
  */
-import { SKILLS, type Skill } from '../config';
+import { SKILLS, type Mark, type Skill } from '../config';
 import type { Board } from '../sim/battle/battle';
-import { toNext } from '../sim/battle/skills';
+import { hitBonus, mostLevel, toNext } from '../sim/battle/skills';
 import type { Otter } from '../sim/battle/types';
 import { escape } from './bits';
 import { t } from './i18n';
@@ -23,20 +23,50 @@ const SIGNS: Record<Skill, string> = {
   mining: flat(['#a0763c', 'M8 5h2.500v12H8z'], ['#8b98a4', 'M0 8c3-6 15-6 18 0-3-2-6-3-9-3S3 6 0 8z'], ['#dfe6ec', 'M1 6.500c4-4.500 12-4.500 16 0-4-2.500-12-2.500-16 0z']),
 };
 
-/** The vessel of a skill; it lies behind whatever else its place shows. */
-export function vesselHtml(board: Board, o: Otter, skill: Skill): string {
-  const { level } = o.skills[skill];
-  const way = Math.floor(100 * toNext(board, o, skill));
-  const rows = Array.from({ length: board.cfg.skills.speed.length - 1 }, (_, i) => (i < level ? '<i class="is"></i>' : i === level && way > 0 ? `<i><u style="width:${way}%"></u></i>` : '<i></i>'));
-  return `<span class="vessel" data-level="${level}">${rows.reverse().join('')}</span>`;
+/** From these levels on the border of a cell is one step brighter. */
+const BRIGHTER = [3, 6, 9];
+
+/** The class of a cell in the table of work: how bright its border is, or `plain` for work without a skill. */
+export function shade(level: number | null): string {
+  return level === null ? 'plain' : `lv${BRIGHTER.filter((from) => level >= from).length}`;
 }
 
-/** A small vessel with the sign of its skill. */
-export function skillHtml(board: Board, o: Otter, skill: Skill): string {
-  return `<span class="own" title="${escape(t(`skill.${skill}`))}">${vesselHtml(board, o, skill)}<svg viewBox="0 0 20 20">${SIGNS[skill]}</svg></span>`;
+/** What a skill's row shows. */
+export interface SkillRow {
+  skill: Skill;
+  level: number;
+  /** The way to the next level, 0-1. */
+  way: number;
+  /** The level this otter can come to. */
+  limit: number;
+  /** What the mouse over the row asks for. */
+  ask?: string;
 }
 
-/** All of an otter's skills in a row. */
+/** Skills one under the other: sign, name, level, and a bar over all levels there are, darker beyond what this otter can reach. */
+export function skillList(rows: readonly SkillRow[], levels: number): string {
+  const share = (n: number): string => `${Math.round((1000 * n) / levels) / 10}%`;
+  return `<div class="skills" style="--levels:${levels}">${rows
+    .map(({ skill, level, way, limit, ask }) => {
+      const next = way > 0 ? `<u class="way" style="left:${share(level)};width:${share(way)}"></u>` : '';
+      const beyond = limit < levels ? `<s style="left:${share(limit)}"></s>` : '';
+      return `<div class="skill" data-skill="${skill}"${ask ? ` data-ask="${escape(ask)}"` : ''}><svg viewBox="0 0 20 20">${SIGNS[skill]}</svg><span>${escape(t(`skill.${skill}`))}</span><b>${level}</b><div class="bar"><u style="width:${share(level)}"></u>${next}${beyond}</div></div>`;
+    })
+    .join('')}</div>`;
+}
+
+/** All skills of an otter of the crew. */
 export function skillsHtml(board: Board, o: Otter): string {
-  return `<div class="skills">${SKILLS.map((skill) => skillHtml(board, o, skill)).join('')}</div>`;
+  const limit = mostLevel(board);
+  return skillList(SKILLS.map((skill) => ({ skill, level: o.skills[skill].level, way: toNext(board, o, skill), limit, ask: `skill.${o.id}.${skill}` })), board.cfg.skills.speed.length - 1);
+}
+
+/** The facts about one skill in one line, for the mouse: `mark` = the cell of the table it belongs to, else the way to the next level. */
+export function skillFacts(board: Board, o: Otter, skill: Skill, mark?: Mark): string {
+  const { level } = o.skills[skill];
+  const { speed } = board.cfg.skills;
+  const signed = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
+  const does = skill === 'shooting' ? t('skill.hit', { n: signed(Math.round(100 * hitBonus(board, o))) }) : t('skill.speed', { n: Math.round(100 * (speed[level] ?? 1)) });
+  const more = mark ? t(`ask.mark.${mark}`) : level < mostLevel(board) ? t('skill.next', { n: Math.floor(100 * toNext(board, o, skill)) }) : t('skill.most');
+  return `<b>${escape(`${t(`skill.${skill}`)} ${level} · ${does}`)}</b><span class="dim">${escape(more)}</span>`;
 }

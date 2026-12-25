@@ -1,5 +1,5 @@
 /** The panels over the picture. They show the state and turn clicks into commands. */
-import { battleConfig, type GameConfig, type Goods } from '../config';
+import { battleConfig, type GameConfig, type Goods, type Mark, type Skill } from '../config';
 import { GuideList, guideLines } from './guide';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
@@ -20,7 +20,8 @@ import { lang, t } from './i18n';
 import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
 import type { Portrayed } from './painter';
-import { aboard, foodClass, moodColor, moodStep, productHtml, roomHtml, tableHtml } from './panels';
+import { aboard, foodClass, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
+import { skillFacts } from './skills';
 import { known, lockText, showAs } from './research';
 import type { Session } from './session';
 import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
@@ -117,6 +118,8 @@ export class Hud {
   /** Where the mouse is on the panels. */
   private at = { x: -1, y: -1 };
   window: WindowId = '';
+  /** The page of an otter's window that is open. It stays while one otter after the other is looked at. */
+  private page: OtterTab = 'state';
   /** Every panel and window that is open, in the order in which they were opened. */
   private opened: string[] = [];
   /** The build panel button under the mouse, for its explanation. */
@@ -148,7 +151,7 @@ export class Hud {
     // These panels are written anew while the mouse button is down, so they act on the press itself.
     for (const id of ['info', 'crew', 'eraBox', 'guide', 'table', 'chips', 'bar', 'raidResult']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-table], [data-otter], [data-close], [data-move], [data-product], [data-chip]');
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-otter], [data-close], [data-move], [data-product], [data-chip]');
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
         const { send, otter, close, move, product, chip, back } = button.dataset;
         if (e.button === 2) {
@@ -166,6 +169,7 @@ export class Hud {
         else if (close === 'table') this.actions.window('');
         else if (close === 'raidResult') this.notes.result = -1;
         else if (move) this.controls.lift(this.current.board(), Number(move));
+        else if (button.dataset.tab) this.page = button.dataset.tab as OtterTab;
         else if (button.dataset.table) this.actions.window('table');
         else if (send) this.current.send(JSON.parse(send));
         else if (otter && !this.current.playback) return this.controls.choose(this.current, Number(otter));
@@ -473,7 +477,7 @@ export class Hud {
     let html = '';
     if (!watching && this.controls.raid) html = raidHtml(session, board);
     else if (!watching && this.controls.product) html = productHtml(board, this.controls.product, t(`item.${this.controls.product}.about`, numbers(board.config, board)));
-    else if (!watching && otter) html = otterHtml(session, board, otter);
+    else if (!watching && otter) html = otterHtml(session, board, otter, this.page);
     else if (!watching && inspected >= 0 && this.controls.floor) html = roomHtml(board, inspected) || panelHtml(session, board, inspected, false);
     else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null, this.controls.asker);
     show(info, html !== '');
@@ -799,6 +803,11 @@ export class Hud {
   private askedHtml(session: Session, board: Board, what: string): string {
     const { b, cfg } = board;
     if (what.startsWith('item.')) return `<b>${escape(t(what))}</b>${escape(t(`${what}.about`, numbers(board.config, board)))}`;
+    if (what.startsWith('skill.')) {
+      const [, id, skill, mark] = what.split('.');
+      const o = b.otters.find((x) => x.id === Number(id));
+      return o ? skillFacts(board, o, skill as Skill, mark as Mark | undefined) : '';
+    }
     if (what.startsWith('gives.')) return escape(givesText(board, Number(what.slice(6))));
     if (what === 'lever') {
       if (b.leverDown) return '';

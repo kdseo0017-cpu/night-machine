@@ -13,7 +13,7 @@ import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import { escape, meter, otterFace, sender, swatch, toTable } from './bits';
 import { known } from './research';
-import { skillHtml, skillsHtml, vesselHtml } from './skills';
+import { shade, skillsHtml } from './skills';
 import { t } from './i18n';
 import { itemLook, MOOD_COLORS, OTTER_SCARVES } from './looks';
 import type { Session } from './session';
@@ -23,7 +23,8 @@ const DIETS: readonly Diet[] = ['normal', 'sparing', 'luxury'];
 /** The ways to eat there are by now. */
 const dietsOf = ({ cfg, b }: Board): Diet[] => DIETS.filter((x) => b.research.done.includes(cfg.day.diets[x].needs ?? '') || !cfg.day.diets[x].needs);
 const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
-export const MARK_SIGNS: Record<Mark, string> = { first: '★', normal: '○', helping: '▽', never: '✕' };
+/** In which order work is taken; an empty cell is never done [director 2026-12-25]. */
+export const MARK_SIGNS: Record<Mark, string> = { first: '1', normal: '2', helping: '3', never: '' };
 
 /** The bed an otter lies in. It is seen with its head on the pillow, wherever it climbed in. */
 export function bedUnder({ b, cfg, d }: Board, o: Otter): DeckObject | undefined {
@@ -144,6 +145,16 @@ function choice<T extends string>(kind: 'shift' | 'diet' | 'activity', all: read
   return `<div class="choice"><span class="label">${escape(t(`${kind}.name`))}</span><div class="row">${buttons.join('')}</div></div>`;
 }
 
+/** The pages of an otter's window: what is there now, and what it can do. */
+export const OTTER_TABS = ['state', 'skills'] as const;
+export type OtterTab = (typeof OTTER_TABS)[number];
+
+/** The pages to choose from, and the one that is open. */
+export function pagesHtml(session: Session, board: Board, o: Otter, open: OtterTab): string {
+  const tabs = OTTER_TABS.map((tab) => `<button class="${tab === open ? 'on' : ''}" data-tab="${tab}">${escape(t(`tab.${tab}`))}</button>`).join('');
+  return `<div class="tabs">${tabs}</div>${open === 'state' ? needsHtml(session, board, o) : skillsHtml(board, o)}`;
+}
+
 /** Everything about an otter's state: mood and why, needs, and its switches. */
 export function needsHtml(session: Session, board: Board, o: Otter): string {
   const parts: string[] = [];
@@ -156,7 +167,6 @@ export function needsHtml(session: Session, board: Board, o: Otter): string {
   if (o.exhaustion > 0.005) parts.push(meter(t('otter.exhaustion'), percent(o.exhaustion), 100, '#d8763a', '%'));
   if (o.malnutrition > 0.005) parts.push(meter(t('otter.malnutrition'), percent(o.malnutrition), 100, o.malnutrition >= malnutrition.critical ? '#ff5a4c' : '#d8763a', '%'));
   if (o.wornOut) parts.push(`<div class="bad">${escape(t('otter.wornOut', { n: sleepLeft(board, o) }))}</div>`);
-  parts.push(skillsHtml(board, o));
   parts.push(choice('activity', ACTIVITIES, o.activity, o), choice('diet', dietsOf(board), o.diet, o), choice('shift', SHIFTS, o.shift, o));
   return `<div class="needs">${parts.join('')}</div>`;
 }
@@ -190,17 +200,15 @@ export function tableHtml(board: Board): string {
       const is = o.marks[column];
       const skill = board.cfg.skills.columns[column];
       const set = (by: number) => ({ type: 'otter.mark', otter: o.id, column, mark: step(MARKS, is, by) }) as const;
-      return `<td class="mark ${is}">${sender(set(1), skill ? `${vesselHtml(board, o, skill)}<b>${MARK_SIGNS[is]}</b>` : MARK_SIGNS[is], false, { ask: `mark.${is}`, back: set(-1) })}</td>`;
+      return `<td class="mark ${is} ${shade(skill ? o.skills[skill].level : null)}">${sender(set(1), MARK_SIGNS[is], false, { ask: skill ? `skill.${o.id}.${skill}.${is}` : `mark.${is}`, back: set(-1) })}</td>`;
     });
-    return `<tr><td class="who">${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, moodStep(board, o.mood))}<span>${escape(t(o.name))}</span>${skillHtml(board, o, 'shooting')}</td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', dietsOf(board), [o], o.id)}</tr>`;
+    return `<tr><td class="who">${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, moodStep(board, o.mood))}<span>${escape(t(o.name))}</span></td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', dietsOf(board), [o], o.id)}</tr>`;
   });
   // One row that sets the switches of everybody.
   const { otters } = board.b;
   const all = `<tr class="all"><td class="who" colspan="${COLUMNS.length + 1}">${escape(t('table.all'))}</td>${swap('shift', SHIFTS, otters, -1)}${swap('activity', cures(otters), otters, -1)}${swap('diet', dietsOf(board), otters, -1)}</tr>`;
-  const legend = MARKS.map((m) => `<span><b class="mark ${m}">${MARK_SIGNS[m]}</b>${escape(t(`mark.${m}`))}</span>`).join('');
-  return `<b class="title">${escape(t('table.title'))}</b>
-    <table class="jobs"><tr><th></th>${head}<th>${escape(t('shift.name'))}</th><th>${escape(t('activity.name'))}</th><th>${escape(t('diet.name'))}</th></tr>${rows.join('')}${all}</table>
-    <div class="legend">${legend}</div><p>${escape(t('table.about'))}</p>`;
+  return `<b class="title" data-ask="table">${escape(t('table.title'))}</b>
+    <table class="jobs"><tr><th></th>${head}<th>${escape(t('shift.name'))}</th><th>${escape(t('activity.name'))}</th><th>${escape(t('diet.name'))}</th></tr>${rows.join('')}${all}</table>`;
 }
 
 // ------------------------------------------------------------------------------------------------

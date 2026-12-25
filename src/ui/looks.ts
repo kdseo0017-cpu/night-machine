@@ -83,7 +83,7 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   flame: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   mushroom: { face: '#df6a4f', light: '#fbe9d0', dark: '#7d3022' },
   potato: { face: '#c79a58', light: '#5f4120', dark: '#a0763c' },
-  luxuryMeal: { face: '#ffc04a', light: '#dfe8ed', dark: '#e0772e' },
+  luxuryMeal: { face: '#f0b64a', light: '#eef4f7', dark: '#d8402e' },
   fineMeal: { face: '#ffb84a', light: '#ffe7a8', dark: '#8a5414' },
   simpleMeal: { face: '#d8c48a', light: '#f6ebc6', dark: '#7a683a' },
   preservedMeal: { face: '#8fae6a', light: '#d3e6b6', dark: '#4a5f33' },
@@ -182,7 +182,8 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
     ),
   mushroom: ({ face, light, dark }) => pixels(`<path d="M7 9h4l1 7-1 1H7l-1-1z" fill="${light}"/><path d="M1 9c0-4.5 3.5-7.5 8-7.5S17 4.5 17 9l-1 1H2z" fill="${face}"/><path d="M1 9h16l-1 1H2z" fill="${dark}"/><path d="M5 5h2v2H5zM11 6h2v2h-2zM9 3h1v1H9z" fill="${light}"/>`),
   potato: ({ face, light, dark }) => pixels(`<path d="M1 11C1 7 5 6 8 4s9-1 9 4-4 7-9 7-7-1-7-4z" fill="${face}"/><path d="M1 11c3 3 13 2 16-3 0 5-4 7-9 7s-7-1-7-4z" fill="${dark}"/><path d="M6 8h2v1.5H6zM11 6.5h2V8h-2z" fill="${light}"/>`),
-  luxuryMeal: ({ face, light, dark }) => pixels(`<path d="M2 11a4 5 0 0 1 8 0z" fill="${face}"/><path d="M7 11a4.5 7 0 0 1 9 0z" fill="${dark}"/><path d="M1 11h16v1c0 1.5-3 3-8 3s-8-1.5-8-3z" fill="#7d8994"/><path d="M1 11h16v1H1z" fill="${light}"/>`),
+  // A plate that is full: a whole mushroom among potatoes and greens [director 2026-12-25: no two eggs].
+  luxuryMeal: ({ face, light, dark }) => pixels(`<ellipse cx="9" cy="12" rx="8.7" ry="4.6" fill="#8b98a4"/><ellipse cx="9" cy="11.3" rx="8.7" ry="4.3" fill="${light}"/><path d="M1.5 9.5C2 6 5 5 7 7l-1 5z" fill="#4e9a45"/><path d="M16.5 9.5C16 6 13 5 11 7l1 5z" fill="#6cc05a"/><ellipse cx="4.8" cy="11.3" rx="2.9" ry="2" fill="${face}"/><ellipse cx="13.2" cy="11.3" rx="2.9" ry="2" fill="${face}"/><path d="M7 7h4v5H7z" fill="#f3e3c4"/><path d="M3.5 7.5C3.5 3.5 6 1.5 9 1.5s5.5 2 5.5 6z" fill="${dark}"/><circle cx="7" cy="4.7" r="1.1" fill="#ffe9d8"/><circle cx="11.3" cy="5.3" r="1" fill="#ffe9d8"/>`),
   fineMeal: ({ face, light, dark }) => pixels(`<circle cx="9" cy="4" r="2" fill="${face}"/><path d="M3 12a6 6.5 0 0 1 12 0z" fill="${face}"/><path d="M5 10.5C5.3 9 6 8 7.5 7.5" stroke="${light}" fill="none"/><path d="M3 11h12v1H3z" fill="${dark}"/><path d="M1 13h16v2H1z" fill="${light}"/>`),
   simpleMeal: ({ face, light, dark }) => pixels(`<path d="M1 9h16c0 4-2.5 7-5 7H6c-2.5 0-5-3-5-7z" fill="${face}"/><path d="M1 9h16v1.5H1z" fill="${light}"/><path d="M4 14h10l-2 2H6z" fill="${dark}"/><path d="M6.5 7.5c-1.5-1.5 1.5-3 0-5M11.5 7.5c-1.5-1.5 1.5-3 0-5" stroke="#dfe8ed" fill="none" stroke-width="1.2"/>`),
   preservedMeal: ({ face, dark }) => pixels(`<path d="M3 4h12v11c0 1-2.5 2-6 2s-6-1-6-2z" fill="#aab6be"/><path d="M3 7h12v7H3z" fill="${face}"/><path d="M3 8.5h12M3 11.5h12" stroke="${dark}"/><path d="M3 4c0-1.5 2.5-2.5 6-2.5s6 1 6 2.5-2.5 2-6 2-6-.5-6-2z" fill="#e3eaee"/>`),

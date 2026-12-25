@@ -22,7 +22,7 @@ import { killsOf } from './diary';
 import { t } from './i18n';
 import { itemLook } from './looks';
 import { researchHtml, restText } from './research';
-import { cropHtml, freshText, needsHtml, roomHtml, targetHtml } from './panels';
+import { cropHtml, freshText, pagesHtml, roomHtml, targetHtml, type OtterTab } from './panels';
 import { escape, goodsText, meter, sender, swatch, toTable } from './bits';
 import type { Session } from './session';
 
@@ -222,12 +222,12 @@ function outsideHtml(board: Board, tile: number): string {
   return goods && `<b>${escape(t('thing.floor'))}</b>${escape(goods)}`;
 }
 
-/** The panel about an otter: what it does, how it is, what it wears, and its call to arms. */
-export function otterHtml(session: Session, board: Board, o: Otter): string {
+/** The panel about an otter: what it does, one of its pages, and its call to arms. */
+export function otterHtml(session: Session, board: Board, o: Otter, tab: OtterTab = 'state'): string {
   const arm = o.down ? '' : `<div class="row do">${sender({ type: 'otter.arm', otter: o.id, on: !o.armed }, escape(t('otter.arm')), o.armed, { ask: 'arm' })}</div>`;
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
   return `<b class="title">${escape(t(o.name))}</b><div>${escape(doing(session, board, o))}</div>
-    ${needsHtml(session, board, o)}${hint}${arm}`;
+    ${pagesHtml(session, board, o, tab)}${hint}${arm}`;
 }
 
 /** What is planned for a tile, or for the object on it. */
