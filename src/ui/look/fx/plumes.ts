@@ -104,7 +104,13 @@ function fragment(): string {
   f = swap(f, 'float d = max(length(v), 0.35);\n    nmAdd', 'float d = sqrt(dot(v, v) + 1.6);\n    nmAdd');
   f = swap(f, 'void main() {', `float nmHash1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float nmSoft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(nmHash1(i), nmHash1(i + vec2(1.0, 0.0)), f.x), mix(nmHash1(i + vec2(0.0, 1.0)), nmHash1(i + vec2(1.0, 1.0)), f.x), f.y); }
-  float nmBillow(vec2 p) { return smoothstep(0.15, 0.85, nmSoft(p * 0.55 + 3.0) * 0.6 + nmSoft(p * 1.5) * 0.4); }
+  float nmBillow(vec2 p) {
+    // each layer lies at another angle and is bent by the one before, or the cells of the noise show as squares
+    mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
+    vec2 w = vec2(nmSoft(r * p * 0.9 + 7.0), nmSoft(r * p * 0.9 + 31.0)) - 0.5;
+    vec2 q = r * (r * p) + w * 0.6;
+    return smoothstep(0.2, 0.8, nmSoft(q * 0.55 + 3.0) * 0.5 + nmSoft(r * q * 1.3 + w) * 0.3 + nmSoft(r * (r * q) * 2.9) * 0.2);
+  }
   void main() {`);
   return `flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vTurn;\n${f}`;
 }

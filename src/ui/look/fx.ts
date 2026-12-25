@@ -255,6 +255,8 @@ export interface Guest {
   over(): boolean;
   /** Changes the light of the hour: an eye that is dazzled sees the rest darker. */
   adapt?(tier: Tier): void;
+  /** Where the searchlight of the gun at (x, y) looks now instead of at its target, and how strong it is. */
+  sweep?(x: number, y: number): { x: number; y: number; k: number } | null;
   dispose(): void;
 }
 /** Where a guest works: in the picture, over the finished picture (gl/post.ts), and at the camera. */

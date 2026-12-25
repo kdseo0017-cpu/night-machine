@@ -98,7 +98,7 @@ export const LONG = 0.98;
 
 /** The rim of a tube that has just fired: it glows for a moment. Points along +x. */
 function rim(cap) {
-  const m = new Mesher(), hot = glowPaint('#ff7a2c', 2.6, 1);
+  const m = new Mesher(), hot = glowPaint('#b3240a', 1.5, 1);
   m.at(0, 0, 0, 0, () => m.lathe(0, 0, 0, [[T.r + 0.02, -0.06, 1], [T.r + 0.02, 0.0, 1], [T.r + 0.006, 0.012, 1], [T.bore - 0.004, 0.012, 1], [T.bore - 0.012, -0.12]], 16, hot), 0, -TAU / 4);
   return new Rig('rocketRim', m, { cap, cast: false });
 }

@@ -500,12 +500,14 @@ export class LookPainter implements Painter {
       const ca = Math.cos(v.angle);
       const sa = Math.sin(v.angle);
       const { search } = LAMPS;
-      const toward = v.aim ? Math.atan2(v.aim.y - cy, v.aim.x - cx) : v.angle;
-      const far = v.aim ? Math.min(search.range, Math.max(SWING.near, Math.hypot(v.aim.x - cx, v.aim.y - cy))) : SWING.idle;
+      const led = this.fx.guests[0]?.sweep?.(cx, cy);
+      const to = led ?? v.aim;
+      const toward = to ? Math.atan2(to.y - cy, to.x - cx) : v.angle;
+      const far = to ? Math.min(search.range, Math.max(SWING.near, Math.hypot(to.x - cx, to.y - cy))) : SWING.idle;
       // In the rooms there is light already: at full strength the lamp would only burn out what lies there.
-      const aboard = v.aim && this.hull.inside(Math.floor(v.aim.x), Math.floor(v.aim.y));
+      const aboard = to && this.hull.inside(Math.floor(to.x), Math.floor(to.y));
       // Without a target it is off: light lies only where a gun aims.
-      const bright = aboard ? SWING.aboard : v.aim ? 1 : 0;
+      const bright = aboard ? SWING.aboard : to ? led?.k ?? 1 : 0;
       if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright, power: 1, out: aboard ? 0 : 1 }));
       const fast = Math.min(speed, SWING.fast);
       const ease = Math.min(1, dt * SWING.ease * fast);

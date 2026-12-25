@@ -17,7 +17,7 @@
 //   ./exhaust up form=3 cool=9 mix=0.8 sigma=2.2 thin=0.9 fire=6 swell=5 fuel=0.8 burn=9 soot=0.12 expand=0.6 speed=30 turb=34
 //   ./exhaust ahead form=4 cool=9 mix=0.8 sigma=2.2 thin=0.9 fire=6 swell=5 fuel=0.9 burn=9 soot=0.12 expand=0.6 turb=34
 //   ./exhaust shield form=5 cell=0.13 pic=300 mix=1 fire=12 soot=0.03 expand=0.9 end=5 speed=25 mouth=0 at=0.4 side=0.32 cool=8 burn=7 heat=3.5 sigma=2.5 thin=1.0 dust=0.2
-//   python3 thin.py shield few 0 5 0.1 0.2 && python3 pack.py few shield --pic=256 --aux=64 --q=58 --out=tools/range/baked/fire
+//   python3 thin.py shield few 0 5 0.03 0.25 && python3 pack.py few shield --pic=256 --aux=64 --q=58 --out=tools/range/baked/fire
 //   python3 pack.py back back --pic=256 --aux=64 --q=54 --out=tools/range/baked/fire      (the same for the others)
 // The baked files are kept on the branch claude/weapons-fire-files, folder baked/.
 #include "light.h"
@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
   for (int i = 2; i < argc; i++) { std::string s = argv[i]; size_t e = s.find('='); if (e == std::string::npos || !P.count(s.substr(0, e))) { fprintf(stderr, "unknown value %s\n", argv[i]); return 1; } P[s.substr(0, e)] = atof(s.c_str() + e + 1); }
   mkdir(out.c_str(), 0755);
   const int form = (int)p("form"); const bool shot1 = form == 3 || form == 4;
-  const float cell = p("cell"), SX = shot1 ? 11.f : 13.6f, SY = shot1 ? 6.f : form == 5 ? 5.6f : 5.f, SZ = shot1 ? 9.f : form == 5 ? 17.f : 11.f;
+  const float cell = p("cell"), SX = shot1 ? 11.f : 13.6f, SY = shot1 ? 6.f : form == 5 ? 5.6f : 5.f, SZ = shot1 ? 9.f : form == 5 ? 19.f : 11.f;
   auto cells = [&](float s) { int n = (int)lroundf(s / cell); return (n + 7) / 8 * 8; };
   Gas g(cells(SX), cells(SY), cells(SZ), cell, form == 3 ? -SX / 2 : -2.6f, -SZ / 2); const Dim &d = g.d;
   Field T(d.n), S(d.n), D(d.n), F(d.n), ext(d.n), hot(d.n), pale(d.n); const int seed = (int)p("seed") * 977;
@@ -77,6 +77,11 @@ int main(int argc, char **argv) {
         T[c] = std::max(T[c], 1.1f * k); D[c] = std::max(D[c], 0.9f * k); S[c] = std::max(S[c], 0.25f * k); F[c] = std::max(F[c], p("fuel") * k); g.div[c] += p("swell") * 6 * k;
       });
     }
+    // the sides of the box: smoke that gets there thins out along a ragged line, or it would end as if it were cut off
+    if (form == 5) g.each([&](int x, int, int z, size_t c) {
+      const float X = g.X(x), Z = g.Z(z), a = SZ / 2 - fabsf(Z) - 2.4f * vnoise(X * 0.7f, Z * 0.7f, 0.5f, seed + 61); if (a > 2.2f) return;
+      const float q = 1 - std::max(0.f, a) / 2.2f, k = expf(-7 * q * q * dt); S[c] *= k; D[c] *= k; T[c] *= k; F[c] *= k;
+    });
     // what is left of the fuel burns on the way, faster where air has got to it
     { const float kb = p("burn"); g.each([&](int, int, int, size_t c) { const float f = F[c]; if (f < 1e-4f) return; const float b = f * std::min(0.5f, kb * dt * (1.3f - 0.9f * std::min(1.f, f)) * (0.3f + T[c])); F[c] = f - b; T[c] = std::min(1.1f, T[c] + b * p("heat")); S[c] += b * p("soot"); g.div[c] += p("expand") * b / dt; }); }
     { // ---- the hot gas swells for a moment, cools at its skin, thins out

@@ -14,8 +14,7 @@ import { build, HATCH, LONG, pose, poseRim, poseRocket, SEATS } from '../models/
 import { hash2, smoothstep } from '../noise';
 import { buildModel, litRig } from '../stamp';
 import type { Burst, Strokes } from '../strokes';
-import { LAMP_AT } from '../kit/things';
-import { FLASH, LAMPS, type Tier } from '../tiers';
+import { FLASH, type Tier } from '../tiers';
 import { Plumes, type Plume, type PlumeLook } from './plumes';
 import { Rings } from './ring';
 import { Scars } from './scars';
@@ -84,18 +83,18 @@ const drift = (age: number): number => { const t = Math.max(0, age - WIND.from);
 /** How far the bake has come `age` seconds after the blow; no two run alike. */
 const elapsed = (age: number, seed: number): number => STRIKES.pace * (0.88 + 0.28 * hash2(seed, 4, 21)) * (age + STRIKES.rush * (1 - Math.exp(-age / STRIKES.rush)));
 /** One front of dust, torn off the ground by the last ones and driven against the base: seconds after their blow, how fast its bake runs, when it is there, and how hard it pushes. */
-const DUST: PlumeLook = { ignite: 1.4, burn: [9, 10], thin: [2.8, 5], fire: 0, toe: [1, 1], inner: 0, calm: { fire: 0, shift: 0 }, soot: [0.1, 0.09, 0.08], pale: [0.66, 0.47, 0.3] };
+const DUST: PlumeLook = { ignite: 1.4, burn: [9, 10], thin: [2.8, 5], fire: 0, toe: [1, 1], inner: 0, calm: { fire: 0, shift: 0 }, soot: [0.1, 0.09, 0.08], pale: [0.5, 0.33, 0.2] };
 const FRONT = { after: 0.05, pace: 0.85, there: 0.75, wall: 10, atNight: 1.2, push: 0.2, reach: 15, seconds: 0.8 };
 /** The light of the whole field: so many full fires make all of it; seconds in which it grows and sinks. It never follows a single blow. */
-const FIELD = { fires: 3, grows: 0.5, sinks: 0.6, k: 105, reach: 20, dazzle: 0.13 };
+const FIELD = { fires: 3, grows: 0.5, sinks: 0.6, k: 190, reach: 23, dazzle: 0.13 };
 /** The soft light of one blow: low, so that the smoke beside it is lit from the side and from below. */
 const OWN = { up: 1.3, reach: 10, k: 38, seconds: 1.5 };
-/** Its two searchlights over the field: seconds after the first shot, how long, how far they swing and how far beside it they stand (tiles). */
-const SWEEP = { from: 4.4, lasts: 6.5, wide: 6.5, beside: 1.15, lamp: { ...LAMPS.search, intensity: 210, angle: 0.2, range: 20, air: 0.014 } } as const;
+/** The searchlights of the base go over the field when the last one has struck: seconds after the first shot, how long, how far they swing (tiles) and how strong they are. */
+const SWEEP = { from: 4.2, lasts: 6.5, wide: 6.5, k: 1.75 } as const;
 /** What stays: embers in the craters and scraps that burn on, going out one by one; thin smoke that drifts away from the base. */
 const LEFT = { embers: 6, scraps: 2, from: 1.2, ember: [2.5, 9], scrap: [2, 6.5], puffs: 3, puff: [1.8, 9], light: { up: 0.7, reach: 5.5, k: 5 } } as const;
 /** The earth that each blow throws out along the ground. */
-const EARTH = { jets: 9, spikes: 12, stand: 0.85, seconds: 1.1, far: 3.4, color: [0.2, 0.148, 0.1] as [number, number, number] };
+const EARTH = { jets: 9, spikes: [5, 8] as const, stand: 0.32, seconds: 1.1, far: 3.4, color: [0.2, 0.148, 0.1] as [number, number, number] };
 const CRATER = { size: [1.5, 2.1], from: 24, gone: 32 } as const;
 
 const CLODS: Burst = { out: [2, 7.5], up: [3, 8.5], size: [0.06, 0.26], life: 2.4, hot: 0, glow: 0, color: [0.075, 0.06, 0.047], tone: [0.6, 1.5], from: 0.4 };
@@ -377,7 +376,22 @@ export class Rockets implements Guest {
   adapt(tier: Tier): void {
     // By night the smoke must be read by far less light than by day or in the grey of the dark era.
     this.black = 1 - Math.min(1, tier.hemiSky.b / 0.35);
-    for (const g of this.guns) if (g.glow > 0.004) tier.exposure *= 1 - (FIELD.dazzle * g.glow) / this.guns.length;
+    // The eye is dazzled for a moment, only by the last ones.
+    for (const { front } of this.guns) if (front.age > 0 && front.age < 0.5) tier.exposure *= 1 - (FIELD.dazzle * smoothstep(0, 0.08, front.age) * (1 - smoothstep(0.12, 0.45, front.age))) / this.guns.length;
+  }
+
+  sweep(x: number, y: number): { x: number; y: number; k: number } | null {
+    for (const g of this.guns) {
+      const t = g.blown - SWEEP.from;
+      if (t <= 0 || t >= SWEEP.lasts) continue;
+      const c = Math.cos(g.angle);
+      const n = Math.sin(g.angle);
+      // Each swings over its own half and beyond the middle.
+      const side = (y - g.y) * c - (x - g.x) * n < 0 ? -1 : 1;
+      const u = side * SWEEP.wide * Math.cos((t / SWEEP.lasts) * Math.PI * 1.1 + 0.2);
+      return { x: g.struck.x - n * u, y: g.struck.y + c * u, k: 1 + (SWEEP.k - 1) * smoothstep(0, 0.8, t) * (1 - smoothstep(SWEEP.lasts - 1, SWEEP.lasts, t)) };
+    }
+    return null;
   }
 
   light(rig: LightRig, calm: boolean): void {
@@ -397,24 +411,11 @@ export class Rockets implements Guest {
         // High over the smoke: a lamp inside it would show as a white spot.
         rig.flash(g.struck.x, 7, g.struck.y, FIELD.reach, FLASH.blast, FIELD.k * 0.4 * all, 720 + i);
         // The one lamp that throws shadows goes over from the launcher to them as its own fire dies.
-        rig.blast(g.struck.x, 5.5, g.struck.y, FIELD.reach, FLASH.blast, FIELD.k * all * (1 - 0.7 * Rockets.blaze(g.blown)));
+        rig.blast(g.struck.x, 13, g.struck.y, FIELD.reach, FLASH.blast, FIELD.k * all * (1 - 0.7 * Rockets.blaze(g.blown)));
       }
     }
     // Each has a soft light of its own, that reaches the smoke of its neighbours.
     for (const b of this.fallen) if (b.age < OWN.seconds) rig.flash(b.x, OWN.up, b.y, OWN.reach, FLASH.blast, OWN.k * b.great * smoothstep(0, 0.12, b.age) * (1 - b.age / OWN.seconds) ** 1.3 * dim);
-    // When the fire is down its two searchlights go slowly over the field, for the crew to see what is left.
-    for (const [i, g] of this.guns.entries()) {
-      const t = g.blown - SWEEP.from;
-      if (t <= 0 || t >= SWEEP.lasts || this.guns.length > 2) continue;
-      const level = smoothstep(0, 1, t) * (1 - smoothstep(SWEEP.lasts - 1.2, SWEEP.lasts, t));
-      for (const side of [-1, 1]) {
-        const a = g.angle + side * 1.5707963;
-        const u = side * SWEEP.wide * Math.cos((t / SWEEP.lasts) * Math.PI * 1.15 + 0.25);
-        const x = g.x + Math.cos(a) * SWEEP.beside + Math.cos(g.angle) * 0.9;
-        const y = g.y + Math.sin(a) * SWEEP.beside + Math.sin(g.angle) * 0.9;
-        rig.cone(7000 + i * 2 + (side + 1) / 2, x, WALL_H + LAMP_AT.up, y, g.struck.x + Math.cos(g.angle + 1.5707963) * u, GROUND_Y + 0.2, g.struck.y + Math.sin(g.angle + 1.5707963) * u, SWEEP.lamp, level, 3);
-      }
-    }
     // What still burns there lights the craters from the side and the thin smoke from below.
     for (const [i, b] of this.fallen.entries()) {
       const { light, from, scrap } = LEFT;
@@ -558,22 +559,24 @@ export class Rockets implements Guest {
     const { spikes } = this;
     spikes.begin();
     for (const b of this.fallen) {
-      if (b.age > EARTH.stand * 1.3) continue;
+      if (b.age > EARTH.stand) continue;
       const h = (i: number, k: number): number => hash2(i, b.seed, k);
-      for (let i = 0; i < EARTH.spikes; i++) {
-        const stand = EARTH.stand * (0.7 + 0.6 * h(i, 41));
-        if (b.age >= stand) continue;
-        const aside = ((i + 0.9 * h(i, 42)) / EARTH.spikes - 0.5) * 4.6;
+      const many = EARTH.spikes[0] + Math.floor((EARTH.spikes[1] - EARTH.spikes[0] + 1) * h(0, 40));
+      for (let i = 0; i < many; i++) {
+        // Most to where the rocket flew, none like the other, and not all from one point.
+        const aside = (h(i, 41) + h(i, 42) - 1) * 1.9;
         const a = b.turn + aside;
-        const far = b.great * (1.5 + 2.9 * h(i, 43) ** 1.5) * (0.6 + 0.4 * Math.cos(aside));
-        const rise = 0.35 + 0.75 * h(i, 44);
-        // The tip shoots out and slows; the foot tears loose and follows; all of it falls.
-        const tip = far * (1 - Math.exp(-9 * b.age));
-        const foot = 0.35 + (tip - 0.35) * 0.62 * smoothstep(0.12, stand, b.age);
-        const high = (d: number): number => Math.max(0.1, 0.2 + d * rise - 2.6 * b.age * b.age);
+        const far = b.great * (1.1 + 3.1 * h(i, 43)) * (0.55 + 0.45 * Math.cos(aside));
+        const tip = far * (1 - Math.exp(-10 * b.age));
+        const foot = tip * (0.12 + 0.5 * smoothstep(0.06, EARTH.stand, b.age));
+        const beside = (h(i, 44) - 0.5) * 1.1;
+        const x = b.x - Math.sin(a) * beside;
+        const y = b.y + Math.cos(a) * beside;
+        // It rises steeply and its tip already falls: a bow.
+        const fall = 7 * b.age * b.age;
         spikes.put(
-          b.x + Math.cos(a) * foot, GROUND_Y + high(foot), b.y + Math.sin(a) * foot, b.x + Math.cos(a) * tip, GROUND_Y + high(tip), b.y + Math.sin(a) * tip,
-          b.great * (0.16 + 0.24 * h(i, 45)) * (1 + 0.7 * b.age), smoothstep(0.16, stand, b.age), (1 - smoothstep(0.05, 0.5, b.age)) * 0.8, h(i, 46),
+          x + Math.cos(a) * foot, GROUND_Y + 0.15, y + Math.sin(a) * foot, x + Math.cos(a) * tip, GROUND_Y + Math.max(0.1, tip * (0.15 + 0.5 * h(i, 45)) - fall), y + Math.sin(a) * tip,
+          b.great * (0.24 + 0.34 * h(i, 46)) * (1 + 1.4 * b.age), smoothstep(0.1, EARTH.stand * (0.7 + 0.3 * h(i, 47)), b.age), 1 - smoothstep(0.04, 0.3, b.age), h(i, 48), tip * (0.12 + 0.22 * h(i, 49)),
         );
       }
     }
@@ -629,7 +632,7 @@ export class Rockets implements Guest {
       this.dust.begin();
       for (const [i, { front, angle }] of this.guns.entries()) if (front.age > 0) {
         const mirrored = i % 2 === 1;
-        Object.assign(put, { x: front.x, y: GROUND_Y, z: front.y, outside: true, scale: Math.max(0.6, Math.min(1.15, front.away / FRONT.wall)), turn: angle + Math.PI / 2 - (mirrored ? Math.PI : 0), mirrored, t: DUST.ignite + front.age * FRONT.pace, fade: 0.72, bright: 1, own: -1, calm });
+        Object.assign(put, { x: front.x, y: GROUND_Y, z: front.y, outside: true, scale: Math.max(0.6, Math.min(1.15, front.away / FRONT.wall)), turn: angle + Math.PI / 2 - (mirrored ? Math.PI : 0), mirrored, t: DUST.ignite + front.age * FRONT.pace, fade: 0.5, bright: 1, own: -1, calm });
         this.dust.put(put);
       }
       any = this.dust.end() || any;

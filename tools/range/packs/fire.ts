@@ -1,4 +1,7 @@
-/** The multiple rocket launcher, and the thermobaric gun in three forms. */
+/**
+ * The multiple rocket launcher. The thermobaric gun was dropped as a weapon (2026-12-25): the page no longer offers it, its
+ * code and sounds stay for whoever wants its blast.
+ */
 import { Rockets, type Harm } from '../../../src/ui/look/fx/rockets';
 import { Thermobaric } from '../../../src/ui/look/fx/thermobaric';
 import type { Tier } from '../../../src/ui/look/tiers.js';
@@ -136,6 +139,9 @@ class Fire implements Trial {
   adapt(tier: Tier): void {
     this.on?.adapt?.(tier);
   }
+  sweep(x: number, y: number): { x: number; y: number; k: number } | null {
+    return this.on instanceof Rockets ? this.on.sweep(x, y) : null;
+  }
   light(...a: Parameters<Guest['light']>): void {
     this.on?.light(...a);
   }
@@ -155,15 +161,6 @@ export const pack: Pack = {
       name: '다연장 로켓',
       forms: [
         { id: 'tubes', name: '열두 관', idea: '굵은 관 열두 개를 띠쇠로 묶은 회전 발사대. 눕혀서 한 발씩 장전하고, 들어 올려 0.2초마다 쏩니다.', tiles },
-      ],
-    },
-    {
-      id: 'thermobaric',
-      name: '열압력포',
-      forms: [
-        { id: 'pot', name: '가', idea: '짧고 굵은 가마솥 포. 거대한 포탄이 포구로 차오르고, 높이 던져 둥근 불의 돔을 세웁니다.', tiles },
-        { id: 'long', name: '나', idea: '벽 밖으로 뻗은 긴 포. 낮고 빠르게 쏘고, 불이 앞에서 끝까지 달려갑니다.', tiles },
-        { id: 'ramp', name: '다', idea: '큰 로켓 한 발을 팔로 일으켜 쏘는 발사대. 공중에서 갈라져 넓게 덮습니다.', tiles },
       ],
     },
   ],
