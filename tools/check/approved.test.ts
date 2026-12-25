@@ -1,6 +1,6 @@
 /**
- * The looks that the director has approved, each as four marks in approved.txt: its form, its paint, how it is posed, and the
- * shader it takes its light with. A mark that differs says that the look has changed, never that it is wrong. When the
+ * The looks that the director has approved, each as five marks in approved.txt: its form, its paint, how it is posed, and the
+ * shader it takes its light with in the high and in the light picture. A mark that differs says that the look has changed, never that it is wrong. When the
  * change was asked for, look at it (`npm run look`), write the marks anew with
  *   npx vitest run tools/check/approved -u
  * and let the commit say who wanted it.
@@ -83,29 +83,26 @@ function switched(text: string, defines: Record<string, unknown>): string {
   return out.join('\n');
 }
 
-/** What the card is told of a surface, without notes, for the high and for the light picture. */
-function shaderOf(material: THREE.Material): unknown[] {
+/** What the card is told of a surface, without notes, in the high picture or in the light one. */
+function shaderOf(material: THREE.Material, lean: boolean): unknown[] {
   const was = style.lean;
   try {
-    return [false, true].map((lean) => {
-      style.lean = lean;
-      const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
-      (material.onBeforeCompile as unknown as (s: typeof sh) => void)(sh);
-      const defines = (material as { defines?: Record<string, unknown> }).defines ?? {};
-      const bare = (text: string): string => switched(text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''), defines).replace(/\s+/g, ' ');
-      const texts = [bare(sh.vertexShader), bare(sh.fragmentShader)];
-      // Switches that are used as numbers, too.
-      const left = Object.entries(defines).filter(([name]) => texts.some((t) => new RegExp(`\\b${name}\\b`).test(t)));
-      return [texts, left, plain((sh.uniforms as { uKeepMine: { value: THREE.Vector3 } }).uKeepMine.value.toArray())];
-    });
+    style.lean = lean;
+    const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    (material.onBeforeCompile as unknown as (s: typeof sh) => void)(sh);
+    const defines = (material as { defines?: Record<string, unknown> }).defines ?? {};
+    const bare = (text: string): string => switched(text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''), defines).replace(/\s+/g, ' ');
+    const texts = [bare(sh.vertexShader), bare(sh.fragmentShader)];
+    // Switches that are used as numbers, too.
+    const left = Object.entries(defines).filter(([name]) => texts.some((t) => new RegExp(`\\b${name}\\b`).test(t)));
+    return [texts, left, plain((sh.uniforms as { uKeepMine: { value: THREE.Vector3 } }).uKeepMine.value.toArray())];
   } finally {
     style.lean = was;
   }
 }
 const surface = (m: THREE.MeshStandardMaterial): unknown[] => [m.type, plain(m.color.toArray()), plain(m.emissive.toArray()), plain([m.roughness, m.metalness, m.opacity]), m.transparent, m.side, m.vertexColors];
 
-/** Its four marks. */
-type Marks = Record<'form' | 'paint' | 'pose' | 'light', string>;
+type Marks = Record<'form' | 'paint' | 'pose' | 'high' | 'light', string>;
 
 function marksOf(kit: KitModule, w: number, h: number, states: readonly Partial<KitState>[]): Marks {
   const scene = new THREE.Scene();
@@ -121,7 +118,8 @@ function marksOf(kit: KitModule, w: number, h: number, states: readonly Partial<
     form: of((r) => [drawn(r.geometry, (name) => FORM.has(name)), r.geometry.index && [...r.geometry.index.array]]),
     paint: of((r) => [drawn(r.geometry, (name) => !FORM.has(name)), surface(r.material as THREE.MeshStandardMaterial), r.castShadow, r.receiveShadow]),
     pose: of((r) => [r.count, plain(r.instanceMatrix.array.slice(0, r.count * 16)), plain(r.data.slice(0, r.count * r.width * 4))]),
-    light: of((r) => shaderOf(r.material as THREE.Material)),
+    high: of((r) => shaderOf(r.material as THREE.Material, false)),
+    light: of((r) => shaderOf(r.material as THREE.Material, true)),
   };
 }
 
@@ -153,7 +151,8 @@ function wallMarks(def: string): Marks {
     form: mark(shown(whole, (name) => FORM.has(name))),
     paint: mark([shown(whole, (name) => !FORM.has(name)), surface(material)]),
     pose: mark([shown(hurt, () => true)]),
-    light: mark(shaderOf(material)),
+    high: mark(shaderOf(material, false)),
+    light: mark(shaderOf(material, true)),
   };
 }
 
@@ -163,6 +162,6 @@ it('what the director has approved looks as it did', async () => {
     ...Object.entries(APPROVED).map(([name, { kit, w = 1, h = 1, states = STATES }]): [string, Marks] => [name, marksOf(kit, w, h, states)]),
   ];
   const line = (...cells: string[]): string => cells.map((x, i) => x.padEnd(i === 0 ? 20 : 10)).join('').trimEnd();
-  const text = ['Marks of the approved looks (tools/check/approved.test.ts). A mark that differs = the look has changed.', '', line('', 'form', 'paint', 'pose', 'light'), ...rows.map(([name, m]) => line(name, m.form, m.paint, m.pose, m.light)), ''].join('\n');
+  const text = ['Marks of the approved looks (tools/check/approved.test.ts). A mark that differs = the look has changed.', '', line('', 'form', 'paint', 'pose', 'high', 'light'), ...rows.map(([name, m]) => line(name, m.form, m.paint, m.pose, m.high, m.light)), ''].join('\n');
   await expect(text, 'an approved look has CHANGED (which one and in what: the lines below). If it was asked for, see it with `npm run look`, then `npx vitest run tools/check/approved -u`').toMatchFileSnapshot('./approved.txt');
 }, 120_000);

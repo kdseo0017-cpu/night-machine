@@ -54,7 +54,7 @@ It cannot see what moves wrongly, what goes wrong later than a second and a half
 
 ## `tools/check/approved.txt`
 
-Part of `npm test`, two seconds. Four marks for each approved look: its form, its paint, how it is posed in all it does, and the shader it takes its light with, of which only the lines count that are switched on for it. So the rows that differ name what has changed and in what. It says "changed", never "wrong": look at it with `npm run look`, write the marks anew and let the commit say who asked for it. Its test case is the storage rack of 2026-12-25, a change nobody had asked for: put back, it turns the rows of rack and bed red and no other.
+Part of `npm test`, two seconds. Five marks for each approved look: its form, its paint, how it is posed in all it does, and the shader it takes its light with in the high and in the light picture, of which only the lines count that are switched on for it. (Work on the light of a picture turns its whole column, also when the shader is only written differently: the stand tells whether it looks the same.) So the rows that differ name what has changed and in what. It says "changed", never "wrong": look at it with `npm run look`, write the marks anew and let the commit say who asked for it. Its test case is the storage rack of 2026-12-25, a change nobody had asked for: put back, it turns the rows of rack and bed red and no other.
 It cannot see what comes from the light of a scene, from smoke and fire, from numbers that are handed to the shader each frame, or how two things look beside each other. The second tier of the generator, the bound door and the turrets as pieces have marks, but do not stand on the stand.
 
 ## What the checks keep

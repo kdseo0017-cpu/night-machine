@@ -977,8 +977,6 @@ function wounded(seed: number): boolean {
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
 }
-for (let i = 0; i < 2; i++) if (!wounded(11000 + i * 7919)) failures++;
-
 /**
  * Plans that wait for each other (docs/design/work-goods-building.md, 8.22): walls and turrets in one breath, things that take
  * each other's place, now and then an order called off or undone. Saved and loaded every second.
@@ -1098,7 +1096,11 @@ const checks: Check[] = [
   ...times(2, 'feast', 12, 8000, feast),
   ...times(2, 'ward', 3, 9000, ward),
   ...times(2, 'waiting', 6, 10000, waiting),
+  ...times(2, 'wounded', 20, 11000, wounded),
 ];
+
+// What stands outside that list would be played again by every one of its processes.
+if (accepted.size > 0 || failures > 0) throw new Error('a check runs before its turn: give it a line in `checks`');
 
 /** What all runs together have to have met. */
 function met(): boolean {
