@@ -163,7 +163,7 @@ for ( int i = 0; i < MAX_CONES; i ++ ) {
     float nmShare = uKeepMine.x * mix( uKeepCol.a, 1.0, smoothstep( 0.12, 0.6, vNmW.y ) );
     nmShare = max( nmShare, uKeepMine.y * smoothstep( 0.02, 0.16, vNmW.y ) * ( 1.0 - smoothstep( 0.6, 0.9, vNmW.y ) ) );
     vec3 nmKeep = uKeepCol.rgb * ( nmShare * nmAboard() );
-    nmSky += nmKeep * 0.3;
+    nmSky += nmKeep * 0.3 + uKeepCol.rgb * ( uKeepMine.z * nmAboard() * ( 1.0 - smoothstep( 0.3, 0.8, nmN.y ) ) );
     NM_ADD( uKeepDir, nmKeep )
   }
   // no picture of the surroundings to mirror: metal mirrors the plain ambient light, so that it never dies black

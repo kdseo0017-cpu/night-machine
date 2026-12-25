@@ -13,6 +13,7 @@ import { cast, CHAMFER } from './concrete.js';
 import { SKIN } from './ladder.js';
 import { hash2, rng, vnoise } from '../core/rng.js';
 import { DOOR_H, WALL_H } from '../view/dims.js';
+import { SECOND } from '../../draft.ts';
 
 const TAU = Math.PI * 2, FLAT = { bevel: 0 };
 const STONE = paint('#827d76', 1), COLD = paint('#777470', 1), FRESH = paint('#a39e95', 1), SILL = paint('#5d5b58', 1);
@@ -105,7 +106,19 @@ function plate(m, x0, x1, T) {
   for (const s of [-1, 1]) m.box(s < 0 ? x0 - 0.006 : x1 + 0.006, T * 0.72, z, 0.025, T * 0.52, wide * 0.94, PLATE, FLAT);
   for (const k of [0.17, 0.5, 0.83]) m.ball(x0 + (x1 - x0) * k, T + 0.034, z, 0.042, 0.024, 0.042, tone(PLATE, 1.35), { seg: 8, rings: 2, half: true });
 }
-const poured = (x, z, seed, rim) => cast(x + 7.3, z + 2.1, rim ? CHAMFER : undefined);
+/** The field of the concrete door lies in the shade of its frame. */
+const poured = (x, z, seed, rim) => (SECOND ? tone(cast(x + 7.3, z + 2.1), rim ? 0.9 : 0.66) : cast(x + 7.3, z + 2.1, rim ? CHAMFER : undefined));
+/** Its frame: a plain pale lip of the same concrete all round. What lies over a place that breaks off goes with it. */
+function lip(m, x0, z0, x1, z1, T) {
+  const w = 0.085, P = cast(1, 2, CHAMFER), piece = (part, a, b, c, d) => m.part(part, 0, 0, 0, () => m.box((a + c) / 2, T + 0.012, (b + d) / 2, c - a, 0.05, d - b, P, { bevel: 0.004 }), 'leaf');
+  piece('lip', x0, z0, x0 + w, z1);
+  piece('lip', x0 + w, z0, 0.08, z0 + w);
+  piece('gap2', 0.08, z0, x1, z0 + w);
+  piece('lip', x0 + w, z1 - w, -0.28, z1);
+  piece('gap', -0.28, z1 - w, 0.2, z1);
+  piece('chip', 0.2, z1 - w, x1, z1);
+  piece('lip', x1 - w, z0 + w, x1, z1 - w);
+}
 /** The paint of the leaf in each step of the wall. */
 const skinOf = (step) => [speck, (x, z, seed, rim) => SKIN[rim ? 'rim' : 'top'], poured][step];
 function whole(step) {
@@ -114,6 +127,7 @@ function whole(step) {
   sill(m);
   m.part('leaf', PIN[0], 0, PIN[1], () => {
     slab(m, x0, z0, x1, z1, T, 11, [[0.43, 0.24, 0.2, 'chip'], [-0.06, 0.27, 0.22, 'gap'], [0.27, -0.27, 0.19, 'gap2']], skinOf(step), strong);
+    if (step === 2 && SECOND) lip(m, x0, z0, x1, z1, T);
     m.cyl(PIN[0], (T + 0.06) / 2, PIN[1], 0.062, T + 0.06, 9, PLATE, { bevel: 0.018 });
   });
   m.part('plate', x0, T, ACROSS.z, () => {

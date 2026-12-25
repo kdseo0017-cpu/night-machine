@@ -8,17 +8,18 @@ import { hitOf, layTile as granite, lump } from './wall.js';
 import { breach, layTile as concrete } from './concrete.js';
 import { Rig } from './rig.js';
 import { hash2, rng, vnoise } from '../core/rng.js';
+import { SECOND } from '../../draft.ts';
 
 const TAU = Math.PI * 2;
 /** Roughness is the mark by which the shader knows a surface. Two numbers for stone: its slabs run along x, or along z. */
 const MARK = { stone: [0.83, 0.84], block: 0.85, band: 0.46 };
 const BAND = paint('#27282a', MARK.band, 0.2);
-const STONE = MARK.stone.map((r) => paint('#696661', r, 0)), BROKE = paint('#8e887e', 1), RUBBLE = paint('#8a857d', 1);
+const STONE = MARK.stone.map((r) => paint(SECOND ? '#736962' : '#696661', r, 0)), BROKE = paint(SECOND ? '#958b82' : '#8e887e', 1), RUBBLE = paint(SECOND ? '#918880' : '#8a857d', 1);
 
 /** See body.js. */
 const BOUND = { out: [[0, 0.945, BAND], [0.012, 0.992, BAND], [0.08, 0.992, BAND], [0.086, 0.98, STONE], [0.5, 0.98, null]] };
 /** The skin of the door that goes with it, for door.js. */
-export const SKIN = { top: paint('#726f6a', MARK.block), rim: paint('#8a857d', MARK.block), iron: BAND };
+export const SKIN = { top: paint(SECOND ? '#7d736b' : '#726f6a', MARK.block), rim: paint(SECOND ? '#958a81' : '#8a857d', MARK.block), iron: BAND };
 
 const broad = (x, z, P) => tone(P, 0.92 + 0.16 * vnoise(x * 0.9 + 3, z * 0.9, 401));
 const paintOf = (P, x, z, along) => broad(x, z, Array.isArray(P) ? P[along] : P);
