@@ -944,7 +944,7 @@ function wounded(seed: number): boolean {
     const commands: GameCommand[] = [];
     // The next raid finds them whole again and is larger, until one of them is hurt; the lever comes up as soon as one is over.
     if (!b.raid && b.leverDown) commands.push({ type: 'lever.set', down: false });
-    if (!b.raid && !b.leverDown && i % (20 * tickRate) === 0 && b.otters.every((o) => o.hp > 90)) commands.push({ type: 'debug.raid', count: 12 + 3 * b.records.length });
+    if (!b.raid && !b.leverDown && i % (20 * tickRate) === 0 && b.otters.every((o) => o.hp > 90)) commands.push({ type: 'debug.raid', count: 12 + 6 * b.records.length });
     if (b.raid && !b.leverDown) commands.push({ type: 'lever.set', down: true });
     // Every other one is told to see to itself.
     for (const o of b.otters) if (o.bleeding > 0 && !o.down && o.id % 2 === b.records.length % 2 && i % tickRate === 0) commands.push({ type: 'otter.stop', otter: o.id });
@@ -977,7 +977,6 @@ function wounded(seed: number): boolean {
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
 }
-for (let i = 0; i < 2; i++) if (!wounded(11000 + i * 7919)) failures++;
 
 /**
  * Plans that wait for each other (docs/design/work-goods-building.md, 8.22): walls and turrets in one breath, things that take
@@ -1098,6 +1097,7 @@ const checks: Check[] = [
   ...times(2, 'feast', 12, 8000, feast),
   ...times(2, 'ward', 3, 9000, ward),
   ...times(2, 'waiting', 6, 10000, waiting),
+  ...times(2, 'wounded', 10, 11000, wounded),
 ];
 
 /** What all runs together have to have met. */
