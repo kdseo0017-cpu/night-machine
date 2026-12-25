@@ -226,7 +226,7 @@ export interface StartDef {
   turrets: { def: string; x: number; y: number }[];
   objects: { def: string; x: number; y: number; turned: boolean }[];
   otters: { name: string; x: number; y: number }[];
-  /** Tiles marked for a crop, still empty. */
+  /** Racks for a crop, still empty. */
   crops: { def: string; x: number; y: number }[];
   /** Put into the racks, in rack order. */
   goods: Goods;
@@ -234,6 +234,8 @@ export interface StartDef {
   piles: { item: string; amount: number; x: number; y: number; wide: number }[];
   /** Pieces of shale in the generator's store. */
   fuel: number;
+  /** Stock targets that differ from those in `DayConfig.targets`. */
+  targets: Record<string, number>;
   /** Projects that are done already. */
   research: string[];
   signal: number;
@@ -512,6 +514,7 @@ export const beginning: StartDef = {
     { item: 'preservedMeal', amount: 29, x: -8, y: 6, wide: 3 },
   ],
   fuel: 300, // [director]
+  targets: {},
   research: [],
   signal: 30, // [approved, for testing]
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
@@ -574,6 +577,7 @@ export const lastDay: StartDef = {
   goods: { shale: 180, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2 },
   piles: [],
   fuel: 200,
+  targets: { simpleMeal: 6 }, // its kitchen has been at work for days [Claude, for testing]
   research: ['mortar'], // one stands there
   signal: 125, // a little below what the rule gives by then: the base has had its losses
   firstRaid: { from: 178, to: 186, monsters: null },

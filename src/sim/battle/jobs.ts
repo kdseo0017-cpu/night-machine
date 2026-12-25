@@ -12,7 +12,7 @@ import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from
 import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, awaited, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, recipeOf, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
+import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
 import { wake } from './needs';
@@ -79,7 +79,7 @@ export function dropJobsAt(g: Battle, tile: TileIndex): void {
 // ------------------------------------------------------------------------------------------------
 
 function buildTicks(g: Board, def: string): number {
-  return ticks(g.config, g.cfg.structures[def]?.buildSeconds ?? g.cfg.objects[def]?.buildSeconds ?? 0);
+  return ticks(g.config, g.cfg.structures[def]?.buildSeconds ?? g.cfg.objects[def]?.buildSeconds ?? g.cfg.day.crops[def]?.buildSeconds ?? 0);
 }
 
 function moveTicks(g: Board, def: string): number {
@@ -106,6 +106,23 @@ export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: bool
   return OK;
 }
 
+/** Racks for a crop, on those of the tiles that can take one. */
+export function orderCrops(g: Battle, tiles: readonly TileIndex[], def: string): CommandResult {
+  if (!Object.prototype.hasOwnProperty.call(g.cfg.day.crops, def)) return no('unknownDef');
+  let why: string | null = null;
+  let some = false;
+  for (const tile of tiles) {
+    const problem = cropProblem(g, tile);
+    if (problem) {
+      why ??= problem;
+      continue;
+    }
+    addJob(g, { kind: 'build', layer: 'crop', tile, def, cost: { ...priceOf(g, def) }, needed: buildTicks(g, def) });
+    some = true;
+  }
+  return some ? OK : no(why ?? 'notDeck');
+}
+
 export function orderMountMove(g: Battle, from: TileIndex, to: TileIndex): CommandResult {
   const problem = mountMoveProblem(g, from, to);
   if (problem) return no(problem);
@@ -130,13 +147,18 @@ export function orderDemolish(g: Battle, tile: TileIndex): CommandResult {
   return OK;
 }
 
-/** An object is about to go: nobody works it, and no trip brings anything to it. */
+/** An object or a rack for a crop is about to go: nobody works it, and no trip brings anything to it. */
 function settle(g: Battle): void {
   for (const o of g.b.otters) {
     const device = g.d.objects.get(o.device);
-    if (device && objectBusy(g, device)) leaveWork(g, o);
+    if ((device && objectBusy(g, device)) || cropLeaves(g, o.plot)) leaveWork(g, o);
   }
   recheckHauls(g);
+}
+
+/** Is the rack for a crop on this tile to be taken down? */
+export function cropLeaves(g: Board, tile: TileIndex): boolean {
+  return g.b.jobs.some((j) => j.layer === 'crop' && j.kind === 'demolish' && j.tile === tile);
 }
 
 /** A share of a price, item by item. The tiny slack keeps 0.25 x 120 from being rounded past its exact value. */
@@ -416,7 +438,8 @@ function displaced(g: Board, j: Job): Pile {
     if (o && objectDef(g.cfg, o).rackVolume > 0) lying(j.tile);
   } else if (j.kind !== 'repair' && j.layer === 'mount') {
     for (const x of rubbleUnder(g, j.layer, [j.tile])) back(refund(g, x.def, true));
-  } else if (j.kind !== 'repair' && j.layer !== 'deck') {
+    // Goods stay lying between the mushrooms.
+  } else if (j.kind !== 'repair' && j.layer !== 'deck' && j.layer !== 'crop') {
     if (replaces(g, j)) back(refund(g, g.map.base[String(j.tile)]?.def ?? '', false));
     for (const x of rubbleUnder(g, j.layer, jobTiles(g, j))) back(refund(g, x.def, true));
     const moved = j.kind === 'move' ? g.d.objects.get(j.from) : undefined;
@@ -540,7 +563,11 @@ function complete(g: Battle, j: Job): Pile {
     // Closed at once, unless a wall of the older part lies in rubble: that is no news of its own.
     shutModules(g, true);
   } else if (j.layer === 'object') changeObjects(g, j);
-  else if (j.kind === 'build') {
+  else if (j.layer === 'crop') {
+    if (j.kind === 'build') b.crops[key] = { def: j.def, sown: false, grown: 0, work: 0 };
+    else delete b.crops[key];
+    b.objectsRev++;
+  } else if (j.kind === 'build') {
     if (replaces(g, j)) {
       removeBuilding(map, derived, j.tile, 'base');
       delete b.damage[key];

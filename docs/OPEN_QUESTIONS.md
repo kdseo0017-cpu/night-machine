@@ -186,6 +186,15 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - Browser walk: two checks name "day 8, 22:xx" and "day 9, 06:00" for the saves around the dark.
 - Design: `raids-screen.md` 1.10.5 ("because raids come every two days") and `body-rooms-care.md` ("Raids come every 1 to 3 days here"), where the length of a hospital stay was weighed against it. Research of 16 to 48 hours a project was planned for a first dark era on day 9.
 
+### Corner turrets, no stock targets, mushroom racks (addendum 34; built this way, not approved yet, all [Claude, for testing])
+
+- **B3-R38 Who looks out through a corner:** whoever stands on top of a wall, so turrets, the cone of the flame turret and the sight a mortar shares. Otters on firing steps look from the outer walls they touch, so they see the inside as well; it changes nothing for them. Two walls that touch only at their corner still leave no gap for anyone on the floor.
+- **B3-R39 Targets of the starts.** The new game and the big raid have none. The start on the last day comes with a kitchen at work and keeps its target of 6 simple meals; components are 0 there too, since it has no workbench.
+- **B3-R40 A stove without a target rests** ("nothing to make now"), also when it has no mushrooms: lacking something is only said of a machine that is to make something.
+- **B3-R41 The step "food" in the list of first things** is done when there are a stove, a mushroom rack and a target for some dish. Its line now also asks for the target.
+- **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
+- **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
+
 ### In the design, not in stage 1
 
 - **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.

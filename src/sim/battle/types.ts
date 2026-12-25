@@ -66,7 +66,7 @@ export interface Memory {
   count: number;
 }
 
-/** A tile marked for a crop. */
+/** A rack for a crop on a tile, and what grows in it. */
 export interface Crop {
   def: string;
   sown: boolean;
@@ -286,8 +286,8 @@ export type JobKind = 'build' | 'repair' | 'demolish' | 'move' | 'upgrade';
 export interface Job {
   id: number;
   kind: JobKind;
-  /** What it works on. 'object' = a deck object (or the tile where one goes); 'deck' = a new module. */
-  layer: 'base' | 'mount' | 'object' | 'deck';
+  /** What it works on. 'object' = a deck object (or the tile where one goes); 'crop' = a rack for a crop, 'deck' = a new module. */
+  layer: 'base' | 'mount' | 'object' | 'crop' | 'deck';
   tile: TileIndex;
   /** build: the record to build. */
   def: string;
@@ -398,7 +398,7 @@ export interface BattleState {
   stock: Record<string, Goods>;
   /** Freshness of the food among them, by tile and item: 1 = just made. */
   fresh: Record<string, Record<string, number>>;
-  /** Tiles marked for crops. */
+  /** Racks for crops, by tile. */
   crops: Record<string, Crop>;
   /** Raw crops wanted aboard; -1 = by the number of otters. */
   cropLimit: number;
@@ -473,8 +473,8 @@ export interface BattleState {
   rebuild: boolean;
   /** Repairs the player called off, until that part is whole again: they wait for a word. */
   spared: { tile: TileIndex; part: Repair }[];
-  /** The last orders placed, for undo: ids of their jobs and tiles marked for crops. */
-  batch: { jobs: number[]; crops: TileIndex[] };
+  /** The last orders placed, for undo: ids of their jobs. */
+  batch: number[];
   shells: Shell[];
   /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
   aiming: Record<string, TurretAim>;

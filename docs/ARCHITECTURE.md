@@ -74,7 +74,7 @@ Some data is only a function of the state, costly to recompute and needed often:
 - **Who comes** (`raid.ts`, `whoComes`): the size of a raid is counted in ordinary monsters; `raids.mix` says from which raid on a share of another kind comes and how much room each takes. `start.firstRaid.monsters` names the first raid outright (the third start).
 - **Derived** (`derive.ts`, `BattleDerived`): who can walk and see where, the strike places around the machine, lookup tables of the monsters, sight already worked out, and two flow fields (`field.ts`): outside to the nearest place at a wall with room, inside to the nearest otter. The fields are recomputed only at the start of a tick, so a loaded battle walks the same way. Breaking through a wall costs by that tile's own building.
 - **Order after a load**: a save sorts the keys of every object. Piles of goods are therefore walked in the config's order (`kindsIn`), never in their own; objects keyed by tile always iterate in ascending order.
-- **Sight** (`sight.ts`) is exact whole-number arithmetic. Terrain keeps `blocksMove` and `blocksSight` apart.
+- **Sight** (`sight.ts`) is exact whole-number arithmetic. Two sight-blocking tiles that touch only at their corner leave no gap, except for whoever stands on top of a wall: it looks out between its two neighbours, so a turret on a corner sees outside and inside. Terrain keeps `blocksMove` and `blocksSight` apart.
 - **Placement** (`placement.ts`) holds the pure checks behind the building commands. The screen's green / red preview and field of fire use the same functions, so what it promises is what the command does.
 
 ## The screen (`src/ui`)
