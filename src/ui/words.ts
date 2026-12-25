@@ -30,6 +30,7 @@ import { lockText, restText } from './research';
 import { cropHtml, freshText, moodColor, moodStep, ordersHtml, pageHtml, tabsHtml, patientHtml, rackHtml, roomHtml, switches, type OtterTab } from './panels';
 import { RIGHT_BUTTON, escape, goodsText, meter, otterFace, sender, swatch, toTable } from './bits';
 import { gizmoHtml, type Gizmo } from './gizmos';
+import { bunkerAt } from './rescueCall';
 import type { Session } from './session';
 
 export function clockText(hour: number): string {
@@ -270,6 +271,8 @@ function outsideHtml(board: Board, tile: number): string {
   const { b, cfg, d } = board;
   const rig = hungBefore(board, tile);
   if (rig) return `<b>${escape(t(`thing.${rig.def}`))}</b>${deviceLine(board, rig)}${groundLine(board, rig)}`;
+  const old = bunkerAt(board, tile);
+  if (old) return `<b>${escape(t('thing.bunker'))}</b>${escape(t(old === 'calls' ? 'call.title' : 'bunker.empty'))}`;
   const kind = Object.keys(cfg.terrain)[(d.land[tile] ?? 0) - 1];
   if (kind !== undefined) return `<b>${escape(t(`thing.${kind}`))}</b>`;
   const goods = goodsText(b.stock[String(tile)]);

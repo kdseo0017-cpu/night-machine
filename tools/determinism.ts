@@ -913,7 +913,7 @@ function fourth(seed: number): boolean {
     if (b.raid && !b.leverDown && world.clock.tick - (b.records.at(-1)?.alarmTick ?? 0) > 3 * tickRate) commands.push({ type: 'lever.set', down: true });
     if (!b.raid && b.leverDown) commands.push({ type: 'lever.set', down: false });
     // Not at once, so that a load falls into the call as well.
-    if (signal?.phase === 'calls' && loads.call > 2 && b.travel.phase === 'anchored' && !b.travel.way) commands.push({ type: 'travel.go', x: signal.x - b.deck.x, y: signal.y - b.deck.y });
+    if (signal?.phase === 'calls' && loads.call > 2 && loads.drive === 0 && b.travel.phase === 'anchored' && !b.travel.way) commands.push({ type: 'travel.go', x: signal.x - b.deck.x, y: signal.y - b.deck.y });
     const mark = markBattle(b, world, battle.config);
     const { rejected, events } = battle.step(world, commands);
     battle.step(copy, commands);

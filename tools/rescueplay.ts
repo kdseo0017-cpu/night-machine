@@ -177,7 +177,8 @@ function report(all: Game[]): void {
     row(`${what}: turrets lost`, f((x) => x.turrets));
     row(`${what}: walls lost`, f((x) => x.walls));
     row(`${what}: otters down`, f((x) => x.downed));
-    row(`${what}: seconds`, f((x) => x.seconds));
+    // A fight that was lost has no end.
+    row(`${what}: seconds, where it was won`, (xs) => f((x) => x.seconds)(xs.map((x) => ({ ...x, fights: x.fights.map((y) => (y.seconds > 0 ? y : undefined)) as Game['fights'] }))));
   }
   for (const g of groups) console.log(`${g}: ${of(g).map((x) => `${x.set + 1}:${x.joined ? (x.joined + 1).toFixed(1) : '-'}${x.reason ? `(over ${x.lived.toFixed(1)}, ${x.reason.split('.').pop()})` : ''}`).join(' ')}`);
   console.log(`seconds a game: ${mean(all.map((x) => x.seconds)).toFixed(0)}`);

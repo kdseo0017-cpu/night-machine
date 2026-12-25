@@ -952,7 +952,7 @@ function step(real: number, now: number, unseen = false): void {
     painter.draw(session, signs, drawn.unseen);
     if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
     hud.single(overlay.arrowBelowText);
-    waySigns.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
+    waySigns.update(session.board(), session.world.clock.tick, show.camera, started, controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
     painted = performance.now() - from;
   }

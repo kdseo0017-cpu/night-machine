@@ -674,6 +674,17 @@ export class Show {
           this.play('win');
           this.say('say.light');
           break;
+        case 'rescue.called':
+          this.play('gear');
+          this.say('say.called');
+          break;
+        case 'rescue.missed':
+          this.say('say.missed');
+          break;
+        case 'rescue.opened':
+          this.play('leverDown');
+          this.say('say.opened');
+          break;
         case 'run.over':
           this.play(e.result);
           break;

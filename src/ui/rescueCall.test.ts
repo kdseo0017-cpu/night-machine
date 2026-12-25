@@ -1,0 +1,114 @@
+/** The call for help on the screen: the notice, the window about the place, where the way ends, and the recorder in the log. */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { battleConfig } from '../config';
+import { bunkerBox, guardBox, hullGap2 } from '../sim/battle/bunker';
+import type { GameCommand } from '../sim/types';
+import { Controls } from './controls';
+import { diaryHtml } from './diary';
+import { setLang, t, TEXTS } from './i18n';
+import { Notes } from './notes';
+import { bunkerAt, callFacts, callHtml, callSpot, RECORDED, tapeHtml } from './rescueCall';
+import { Session } from './session';
+import { signsOf } from './signs';
+import { spanText, tileHtml } from './words';
+import './testHouse';
+
+const R = battleConfig.battle.rescue;
+beforeAll(() => setLang('en'));
+
+const setup = (called = true) => {
+  const session = new Session({ seed: 1, start: 'beginning' });
+  session.paused = false;
+  const refused: string[] = [];
+  const controls = new Controls((reason) => refused.push(reason), () => undefined);
+  const notes = new Notes();
+  const board = () => session.board();
+  const step = (...commands: GameCommand[]): void => {
+    for (const c of commands) session.send(c);
+    for (const e of session.frame(1 / 30)) {
+      if (e.type === 'command.rejected') refused.push(e.reason);
+      notes.hear(e, board());
+    }
+    controls.follow(board());
+  };
+  if (called) step({ type: 'debug.rescue' });
+  /** The tile of the map under the middle of the bunker. */
+  const middle = (): number => {
+    const at = callSpot(board())!;
+    return Math.floor(at.y) * board().d.width + Math.floor(at.x);
+  };
+  const click = (tile: number): void => {
+    controls.hover = tile;
+    controls.use(session, (tile % board().d.width) + 0.5, Math.floor(tile / board().d.width) + 0.5);
+    controls.follow(board());
+  };
+  const chip = () => notes.chips(session, board()).find((c) => c.id === 'call');
+  return { session, controls, notes, board, step, middle, click, chip, refused };
+};
+
+describe('the call for help on the screen', () => {
+  it('stands among the notices for as long as somebody calls, with the hours of driving and those left', () => {
+    const none = setup(false);
+    none.step();
+    expect([none.chip(), callFacts(none.session, none.board()), signsOf(none.board(), none.controls).call]).toEqual([undefined, null, null]);
+    const { session, board, chip } = setup();
+    const facts = callFacts(session, board())!;
+    expect(facts.left).toBeGreaterThan(0);
+    expect(facts.left).toBeLessThanOrEqual(R.lastsHours);
+    expect(chip()).toMatchObject({ closable: false, text: t('chip.call', { drive: spanText(facts.drive), left: spanText(facts.left!) }), spot: callSpot(board()) });
+  });
+
+  it('a click on the bunker opens its window and another closes it; it goes with the call', () => {
+    const { session, controls, board, middle, click, step } = setup();
+    const at = middle();
+    expect([bunkerAt(board(), at), bunkerAt(board(), -1)]).toEqual(['calls', null]);
+    click(at);
+    expect([controls.call, controls.panel]).toEqual([true, true]);
+    const html = callHtml(session, board(), spanText);
+    const facts = callFacts(session, board())!;
+    for (const text of ['call.distance', 'call.drive', 'call.fuel', 'call.left']) expect(html).toContain(t(text));
+    expect(html).toContain(t('call.tiles', { n: Math.round(Math.sqrt(hullGap2(board().b, bunkerBox(board().cfg, board().b.rescue.signal!)))) }));
+    expect(html).toContain(t('span.hours', { h: Math.floor(facts.fuel) }));
+    expect(html.includes('class="bad"')).toBe(!facts.reaches || facts.left! < facts.drive);
+    click(at);
+    expect(controls.call).toBe(false);
+    click(at);
+    board().b.rescue.signal = null;
+    step();
+    expect([controls.call, callHtml(session, board(), spanText)]).toEqual([false, '']);
+  });
+
+  it('is told at the mouse, and so is one that stands empty', () => {
+    const { session, controls, board, middle } = setup();
+    controls.hover = middle();
+    expect(tileHtml(session, board(), controls)).toContain(t('thing.bunker'));
+    const { signal } = board().b.rescue;
+    board().b.rescue.signal = null;
+    board().b.rescue.empty.push({ x: signal!.x, y: signal!.y });
+    expect(bunkerAt(board(), controls.hover)).toBe('empty');
+    expect(tileHtml(session, board(), controls)).toContain(t('bunker.empty'));
+  });
+
+  it('with Drive on it the machine is shown where it will stop, before the monsters', () => {
+    const { session, controls, board, middle } = setup();
+    controls.take({ kind: 'drive' });
+    controls.hover = middle();
+    const to = controls.course(session)!;
+    const { b, cfg } = board();
+    const gap = Math.sqrt(hullGap2(b, guardBox(cfg, b.rescue.signal!), { x: b.travel.x + to.dx, y: b.travel.y + to.dy }));
+    expect(gap).toBeGreaterThanOrEqual(R.guards.near);
+    expect(gap).toBeLessThanOrEqual(R.guards.far);
+  });
+
+  it('the recorder is read in the log from the day the otter has joined, and for good', () => {
+    const { session, board } = setup();
+    const { b } = board();
+    expect(tapeHtml(board())).toBe('');
+    b.rescue.joined = { otter: b.otters[0]!.id, tick: 0 };
+    const html = diaryHtml(board(), [], 1e9, String);
+    for (const key of RECORDED) expect(html).toContain(t(key));
+    expect(RECORDED.length).toBeLessThanOrEqual(5);
+    for (const lang of ['en', 'ko'] as const) for (const key of RECORDED) expect((TEXTS[lang] as Record<string, string>)[key]!.length).toBeLessThan(60);
+    void session;
+  });
+});

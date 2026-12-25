@@ -179,8 +179,22 @@ function calls(): Run {
   return r;
 }
 
+/** The otter from the bunker is aboard: a crew of four. The monsters are gone as soon as they stir. */
+function four(): Run {
+  const r = calls();
+  const { signal } = r.b.rescue;
+  if (!signal) throw new Error('nobody calls');
+  r.send({ type: 'travel.go', x: signal.x - r.b.deck.x, y: signal.y - r.b.deck.y });
+  r.until('the monsters come', () => r.b.monsters.length > 0);
+  r.until('the fourth otter is aboard', () => {
+    r.b.monsters.length = 0;
+    return r.b.rescue.joined !== null;
+  });
+  return r;
+}
+
 /** Every save by name. */
-const SCENES: Record<string, () => Run> = { calls, settled, benches, tier2, driving, dusk, dark, light, raid };
+const SCENES: Record<string, () => Run> = { calls, four, settled, benches, tier2, driving, dusk, dark, light, raid };
 
 const out = process.argv[2] ?? 'dist/scenes';
 const names = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : Object.keys(SCENES);

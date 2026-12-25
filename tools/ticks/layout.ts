@@ -8,7 +8,6 @@ import { total } from '../../src/sim/battle/goods';
 import { hourTicks } from '../../src/sim/battle/calendar';
 import { placeBuilding, wreckTile } from '../../src/sim/map/edit';
 import type { GameCommand } from '../../src/sim/types';
-import type { Target } from '../../src/sim/battle/types';
 
 type Goods = Record<string, number>;
 /** East and south of the first module's corner. */
