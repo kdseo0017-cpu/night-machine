@@ -78,7 +78,7 @@ export function placesIn(f: Field): { x: number; y: number }[] {
 }
 
 /** Whatever may lie over the picture. */
-const PANELS = '#bar, #top > *, #left > *, #right > *, #hud > footer > *, #hud > .panel, #showResult';
+export const COVERS = '#left > *, #top > *, #news > *, #corner > *, #tabs, #gizmos > *, #replay, #hud > .panel, #showResult';
 
 /** The room a sign takes; the air to the next one comes on top of it. */
 export const boxOf = (at: { x: number; y: number }): Box => ({ left: at.x - HALF, top: at.y - HALF, right: at.x + HALF, bottom: at.y + HALF });
@@ -170,7 +170,7 @@ export class WaySigns {
     const now = `${d.seed},${tick}`;
     if (now !== this.of) for (const sign of this.signs) sign.look(board);
     this.of = now;
-    const panels = [...document.querySelectorAll<HTMLElement>(PANELS)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+    const panels = [...document.querySelectorAll<HTMLElement>(COVERS)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
     const [width, height] = [camera.width / camera.dots, camera.height / camera.dots];
     const screen: Screen = (x, y) => ({ x: camera.screenX(x - b.travel.x + 0.5) / camera.dots, y: camera.screenY(y - b.travel.y + 0.5) / camera.dots });
     // Where both point the same way, the second stands beside the first.

@@ -14,6 +14,7 @@ import { hungOn } from '../../sim/battle/rig';
 import { fieldShare, tileOfGround } from '../../sim/battle/terrain';
 import type { DeckObject, Job, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
+import { FUR_COLORS } from '../coats';
 import { OTTER_SCARVES } from '../looks';
 import type { Lids } from '../racks';
 import type { Session } from '../session';
@@ -43,6 +44,8 @@ const underTheSky = ({ d }: Board, x: number, y: number): boolean => {
 };
 
 const SCARVES = OTTER_SCARVES.map((c) => new THREE.Color(c).toArray());
+/** The colours of the furs for the models. */
+const FURS = Object.fromEntries(Object.entries(FUR_COLORS).map(([id, c]) => [id, new THREE.Color(c).toArray()]));
 const ONE: KitOptions = { w: 1, h: 1, stage: 0, variant: 0 };
 /** An otter takes this long to go over from one motion into the next. */
 const CHANGE = 0.22;
@@ -154,8 +157,7 @@ export class World {
   /** The same, without a jump at the edges. */
   private softFloor(board: Board, x: number, y: number, sunk: number, climbs = false): number {
     const r = 0.24;
-    const at = (dx: number, dy: number): number => this.floorAt(board, x + dx, y + dy, sunk, climbs);
-    return (at(-r, -r) + at(r, -r) + at(-r, r) + at(r, r)) / 4;
+    return (this.floorAt(board, x - r, y - r, sunk, climbs) + this.floorAt(board, x + r, y - r, sunk, climbs) + this.floorAt(board, x - r, y + r, sunk, climbs) + this.floorAt(board, x + r, y + r, sunk, climbs)) / 4;
   }
 
   draw(session: Session, board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number, light: WorldLight): void {
@@ -461,20 +463,22 @@ export class World {
     for (let y = Math.max(0, Math.floor(view.y0 - 1)); y < Math.min(d.height, view.y1 + 2); y++) {
       for (let x = Math.max(0, Math.floor(view.x0 - 2)); x < Math.min(width, view.x1 + 2); x++) {
         const tile = y * width + x;
+        // What lies there goes on under the machine; nobody sees it there.
+        if (d.deck[tile] === 1) continue;
         const land = d.land[tile] as number;
+        // Most of the ground is bare, and nothing is made for it.
+        if (land <= 0 && d.field[tile] !== 1 && d.lode[tile] !== 1) continue;
         // The same piece keeps its shape while it passes.
         const at = { x, y, column: x + b.travel.x, row: y + b.travel.y };
-        if (d.lode[tile] === 1 && d.deck[tile] !== 1) {
+        if (d.lode[tile] === 1) {
           // Where it is dug out a trench stays.
           const { def } = cfg.land.lodes;
           this.outside.ground({ ...at, def, left: leftIn(board, tile) / (cfg.terrain[def]?.amount || 1), joins: joinsOf((dx, dy) => d.lode[tile + dy * width + dx] === 1), marked: isMarked(board, tile) }, level, ahead);
-        } else if (land > 0 && d.deck[tile] !== 1) {
+        } else if (land > 0) {
           const def = kinds[land - 1] as string;
           const left = leftIn(board, tile) / (cfg.terrain[def]?.amount || 1);
           this.outside.ground({ ...at, def, left, joins: joinsOf((dx, dy) => d.land[tile + dy * width + dx] === land), marked: isMarked(board, tile) }, level, ahead);
         }
-        // What lies flush goes on under the machine; nobody sees it there.
-        if (d.deck[tile] === 1) continue;
         if (d.field[tile] === 1) this.outside.ground({ ...at, def: 'field', left: fieldLeft(x, y), joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
       }
     }
@@ -608,6 +612,7 @@ export class World {
       state.fired = v.fired;
       state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;
       state.scarf = SCARVES[i % SCARVES.length] ?? null;
+      state.coat = o.coat ? { fur: FURS[o.coat.fur] ?? [1, 1, 1], patch: o.coat.patch, mark: o.coat.mark } : null;
       state.motion = this.motion(board, o, p, state.struck, v.aim !== null);
       if (state.motion === 'idle' && p.idle) state.motion = this.pastime(o, p.idle.act, b.raid === null && dutyOf(config, tick, o) === 'free', now);
       state.mood = o.hunger < cfg.day.hunger.low ? 'hungry' : p.face === 'tired' ? 'tired' : '';

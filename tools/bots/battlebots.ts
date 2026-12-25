@@ -397,7 +397,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     }
     if (plan?.noMeals) {
       const item = Object.keys(battle.day.targets).find((x) => battle.day.items[x] && b.targets[x]?.amount !== 0);
-      if (item) return [{ type: 'target.set', item, amount: 0, noLimit: false }];
+      if (item) return [{ type: 'target.set', item, way: 'stock', amount: 0 }];
     }
     if (plan?.overwork) {
       const fresh = b.otters.find((o) => !o.down && o.activity !== 'overwork');
@@ -411,12 +411,12 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     if (plan.gourmet && lights) {
       const plain = b.otters.find((o) => o.diet !== 'luxury');
       if (plain) return [{ type: 'otter.diet', otter: plain.id, diet: 'luxury' }];
-      if (b.targets.luxuryMeal && b.targets.luxuryMeal.amount < MEALS) return [{ type: 'target.set', item: 'luxuryMeal', amount: MEALS, noLimit: false }];
+      if (b.targets.luxuryMeal && b.targets.luxuryMeal.amount < MEALS) return [{ type: 'target.set', item: 'luxuryMeal', way: 'stock', amount: MEALS }];
     }
     // Steel is made as long as there is ore: in the dark there is little else to do.
-    if (plan.buys.length > 0 && !plan.noTargets && b.targets.steel?.noLimit === false) return [{ type: 'target.set', item: 'steel', amount: b.targets.steel.amount, noLimit: true }];
-    if (!plan.noMeals && !plan.noTargets && b.targets.simpleMeal && b.targets.simpleMeal.amount < MEALS && b.objects.some((o) => battle.objects[o.def]?.device?.dishes)) return [{ type: 'target.set', item: 'simpleMeal', amount: MEALS, noLimit: false }];
-    if (!plan.noTargets && b.targets.component && b.targets.component.amount < COMPONENTS && b.objects.some((o) => battle.objects[o.def]?.device?.makes.includes('component'))) return [{ type: 'target.set', item: 'component', amount: COMPONENTS, noLimit: false }];
+    if (plan.buys.length > 0 && !plan.noTargets && b.targets.steel && b.targets.steel.way !== 'endless') return [{ type: 'target.set', item: 'steel', way: 'endless', amount: 0 }];
+    if (!plan.noMeals && !plan.noTargets && b.targets.simpleMeal && b.targets.simpleMeal.amount < MEALS && b.objects.some((o) => battle.objects[o.def]?.device?.dishes)) return [{ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: MEALS }];
+    if (!plan.noTargets && b.targets.component && (b.targets.component.way !== 'stock' || b.targets.component.amount < COMPONENTS) && b.objects.some((o) => battle.objects[o.def]?.device?.makes.includes('component'))) return [{ type: 'target.set', item: 'component', way: 'stock', amount: COMPONENTS }];
     // Research, once there is a bench: the smith does it before everything else, and goes back to its smelter afterwards.
     const finds = plan.grows ? growFinds(b) : (plan.finds ?? FINDS);
     const next = finds.find((x) => !b.research.done.includes(x));
@@ -427,7 +427,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       if (plan.table !== false && smith && smith.marks.crafting !== (next ? 'normal' : 'first')) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: next ? 'normal' : 'first' }];
     }
     const refined = Math.ceil(plan.shale / (battle.items.chemfuel?.fuel ?? 1));
-    if (!plan.noTargets && b.targets.chemfuel && b.targets.chemfuel.amount !== refined && refined > 0) return [{ type: 'target.set', item: 'chemfuel', amount: refined, noLimit: false }];
+    if (!plan.noTargets && b.targets.chemfuel && b.targets.chemfuel.amount !== refined && refined > 0) return [{ type: 'target.set', item: 'chemfuel', way: 'stock', amount: refined }];
     const first = opening[opened];
     if (first && drive === 'anchored') {
       const [def, x, y, turned = false, flipped = false] = first;

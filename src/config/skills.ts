@@ -21,7 +21,7 @@ export interface SkillsConfig {
   leastSpeed: number;
   /** Experience from each level to the next. */
   steps: number[];
-  /** Talents come with the start screen; until then everybody has `talent`. */
+  /** By id; whoever has none of its own in a skill has `talent`. */
   talents: Record<string, TalentDef>;
   talent: string;
   /** Experience for an hour in which the work moves on. */
@@ -34,7 +34,7 @@ export interface SkillsConfig {
   shooting: { zero: number; perLevel: number };
   /** What the work of a column trains, and what makes it faster; '' = nothing. */
   columns: Record<Column, Skill | ''>;
-  /** Levels of the first otters, by place in the list, and all their other skills. */
+  /** Levels of the fixed first otters, by place in the list, and all their other skills: the starts for testing, and old records. */
   crew: Partial<Record<Skill, number>>[];
   rest: number;
   /** Marks a new otter starts with: the column of its best skill, of its second, always these, and all others. */

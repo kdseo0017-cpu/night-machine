@@ -124,7 +124,7 @@ export function findAgain(g: Battle): void {
 
 /** The machine crushes the rocks in its way. */
 export function crushRocks(g: Battle): void {
-  for (const tile of crush(g.cfg, g.d.seed, g.b, g.d.width)) {
+  for (const tile of crush(g.cfg, g.d.seed, g.b, g.d.width, g.d.known)) {
     delete g.b.land.marked[keyOf(g, tile)];
     g.ctx.emit({ type: 'land.crushed', tile });
   }

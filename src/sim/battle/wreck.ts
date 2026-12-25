@@ -2,6 +2,7 @@
 import { setDoorOpen, wreckTile } from '../map/edit';
 import type { EditResult, TileIndex } from '../map/types';
 import { edited, record, ticks, touches, type Battle } from './battle';
+import { forgetTurret } from './byHand';
 import { opensWayIn, rollForHole } from './breach';
 import { dropJobsAt } from './jobs';
 import { releasePlaces } from './monsters';
@@ -16,6 +17,8 @@ export function wreck(g: Battle, tile: TileIndex): EditResult {
   if (!result.ok) return result;
   delete b.damage[key];
   delete b.aiming[key];
+  if (b.fires) delete b.fires[key];
+  forgetTurret(g, tile);
   delete b.doors[key];
   dropJobsAt(g, tile);
   edited(g);

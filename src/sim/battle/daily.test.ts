@@ -75,7 +75,7 @@ describe('devices', () => {
     const steel = t.b.targets.steel!;
     // Everything is wrong at once; what is said first is put right first.
     o.on = false;
-    Object.assign(steel, { amount: 0, noLimit: false });
+    Object.assign(steel, { way: 'stock', amount: 0 });
     no('crafting');
     no('hauling');
     t.step();
@@ -202,6 +202,15 @@ describe('goods', () => {
     t.until(() => t.b.stock[String(other.tile)]?.stone === HOUSE.goods.stone, t.seconds(40));
     expect(t.reason({ type: 'rack.accept', tile: t.at(3, 6), item: 'stone', on: true })).toBe('noRack');
     expect(t.reason({ type: 'rack.accept', tile: other.tile, item: 'gold', on: true })).toBe('unknownItem');
+  });
+
+  it('one rack can be set by itself, among others that it touches', () => {
+    const t = bench(1, LIGHT);
+    const [first, ...rest] = rackGroup(board(t), racks(t)[0]!.tile, true);
+    t.step({ type: 'rack.accept', tile: first!.tile, item: 'stone', on: false, alone: true });
+    expect(first!.accepts).not.toContain('stone');
+    expect(rest.length).toBeGreaterThan(0);
+    for (const r of rest) expect(r.accepts).toContain('stone');
   });
 
   it('a new rack is set like the one it touches', () => {

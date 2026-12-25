@@ -78,7 +78,7 @@ function orders(s: Session): { give: () => GameCommand; shows: () => boolean }[]
     { give: () => ({ type: 'otter.shift', otter: -1, shift: 'night' }), shows: () => b.otters.every((x) => x.shift === 'night') },
     { give: () => ({ type: 'otter.diet', otter: -1, diet: 'sparing' }), shows: () => b.otters.every((x) => x.diet === 'sparing') },
     { give: () => ({ type: 'otter.activity', otter: second!.id, activity: 'overwork' }), shows: () => second!.activity === 'overwork' },
-    { give: () => ({ type: 'target.set', item: 'simpleMeal', amount: 17, noLimit: false }), shows: () => b.targets.simpleMeal?.amount === 17 },
+    { give: () => ({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 17 }), shows: () => b.targets.simpleMeal?.amount === 17 },
     { give: () => ({ type: 'crop.limit', def: 'mushroom', amount: 23 }), shows: () => b.cropLimits.mushroom === 23 },
     { give: () => ({ type: 'device.power', object: drawn!.id, on: !drawn!.on }), shows: () => drawn!.on === false },
     { give: () => ({ type: 'dig.mark', tiles: [rock()], on: true }), shows: () => Object.keys(b.land.marked).length > 0 },

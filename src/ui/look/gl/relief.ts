@@ -102,30 +102,47 @@ export const makeRelief = (renderer: THREE.WebGLRenderer, size: number): THREE.W
   bakeOnce(renderer, size, [{ fs: HEIGHT, uniforms: {} }, { fs: DERIVE, uniforms: { uT: { value: 1 / size } } }]);
 
 // ---- the part inside the ground's material (lit.ts)
+/** Copies to a tile: the two that are seen, and the two wide readings that share the ground out between them. */
+const COPY_A = 1 / RELIEF_SPAN, COPY_B = 0.77 / RELIEF_SPAN, WIDE_1 = 1 / (RELIEF_SPAN * 4), WIDE_2 = 1 / (RELIEF_SPAN * 2.7);
 export const RELIEF_PARS = /* glsl */ `
 uniform sampler2D uRelief; uniform vec4 uReliefK; // world offset of the ground (x, z), strength, how far a shadow is followed
-vec3 nmRn; vec2 nmRu; float nmRh = 0.0, nmRa = 0.0, nmRs = 0.0;
+vec3 nmRn; vec2 nmRu; float nmRh = 0.0, nmRa = 0.0, nmRl = 0.0, nmRm = 0.0;
+// Every reading names its level (nmRl: texels of a copy one tile wide to a pixel, as a power of two): only so may it stand in
+// a branch, and one reading is one reading; by itself the card takes two or four for ground that is seen a little aslant.
 // two copies at different scale and turn, shared out by a third, very wide reading
+float nmShare( vec2 g ) {
+  return smoothstep( 0.42, 0.58, textureLod( uRelief, g * ${WIDE_1.toFixed(6)} + 0.37, nmRl + ${(Math.log2(WIDE_1) + 2).toFixed(4)} ).b * 0.6 + textureLod( uRelief, g.yx * ${WIDE_2.toFixed(6)} + 0.11, nmRl + ${(Math.log2(WIDE_2) + 3).toFixed(4)} ).b * 0.4 );
+}
+// Most of the ground shows one copy alone; the other is not read there.
+vec4 nmCopyA( vec2 g ) { return textureLod( uRelief, g * ${COPY_A.toFixed(6)}, nmRl + ${Math.log2(COPY_A).toFixed(4)} ); }
+vec4 nmCopyB( vec2 g ) { return textureLod( uRelief, vec2( g.y, - g.x ) * ${COPY_B.toFixed(6)} + 0.43, nmRl + ${Math.log2(COPY_B).toFixed(4)} ); }
 vec4 nmField( vec2 g ) {
-  float m = smoothstep( 0.42, 0.58, texture2D( uRelief, g * ${(1 / (RELIEF_SPAN * 4)).toFixed(6)} + 0.37, 2.0 ).b * 0.6 + texture2D( uRelief, g.yx * ${(1 / (RELIEF_SPAN * 2.7)).toFixed(6)} + 0.11, 3.0 ).b * 0.4 );
-  vec4 a = texture2D( uRelief, g * ${(1 / RELIEF_SPAN).toFixed(6)} ), b = texture2D( uRelief, vec2( g.y, - g.x ) * ${(0.77 / RELIEF_SPAN).toFixed(6)} + 0.43 );
-  a.xy = ( a.xy * 2.0 - 1.0 ) * 3.0; b.xy = ( b.xy * 2.0 - 1.0 ) * 3.0; b.xy = vec2( - b.y, b.x );
-  return mix( a, b, m );
+  nmRm = nmShare( g );
+  vec4 a = vec4( 0.0 ), b = vec4( 0.0 );
+  if ( nmRm < 1.0 ) { a = nmCopyA( g ); a.xy = ( a.xy * 2.0 - 1.0 ) * 3.0; }
+  if ( nmRm > 0.0 ) { b = nmCopyB( g ); b.xy = ( b.xy * 2.0 - 1.0 ) * 3.0; b.xy = vec2( - b.y, b.x ); }
+  return mix( a, b, nmRm );
 }
 // is the light blocked by the relief itself? toL: direction to the light (world)
 float nmReliefShade( vec3 toL ) {
   if ( nmRa <= 0.01 || nmRn.y < 0.6 ) return 1.0;
   float up = max( toL.y, 0.03 ); vec2 dir = toL.xz / max( length( toL.xz ), 1e-3 ); float rise = up / max( length( toL.xz ), 1e-3 );
-  float hide = 0.0;
+  float hide = 0.0, far = nmShare( nmRu + dir * uReliefK.w ); // the share between here and there runs evenly
   for ( int i = 1; i <= 5; i ++ ) {
-    float s = uReliefK.w * float( i ) * float( i ) * 0.04;
-    float h = ( nmField( nmRu + dir * s ).z - nmRh ) * 0.4 * uReliefK.z;
-    hide = max( hide, ( h - s * rise ) / ( 0.012 + 0.03 * s ) );
+    float k = float( i * i ) * 0.04, s = uReliefK.w * k;
+    // nothing is high enough to reach the light from here on, or it is hidden already
+    if ( hide >= 1.0 || ( 1.0 - nmRh ) * 0.4 * uReliefK.z <= s * rise ) break;
+    vec2 g = nmRu + dir * s;
+    float m = mix( nmRm, far, k ), h = 0.0;
+    if ( m < 1.0 ) h = nmCopyA( g ).z * ( 1.0 - m );
+    if ( m > 0.0 ) h += nmCopyB( g ).z * m;
+    hide = max( hide, ( ( h - nmRh ) * 0.4 * uReliefK.z - s * rise ) / ( 0.012 + 0.03 * s ) );
   }
   return 1.0 - clamp( hide, 0.0, 1.0 ) * nmRa * 0.92;
 }
 `;
 export const RELIEF_MAIN = /* glsl */ `
+vec3 nmDx = dFdx( vNmW ), nmDy = dFdy( vNmW );
 if ( uReliefK.z > 0.0 ) {
   nmRn = inverseTransformDirection( normal, viewMatrix );
   // grass keeps its own shape; earth, stone and (half) moss carry the relief
@@ -134,9 +151,10 @@ if ( uReliefK.z > 0.0 ) {
   nmRa *= 1.0 - 0.6 * smoothstep( ${GROUND_Y.toFixed(3)}, ${(GROUND_Y + 0.15).toFixed(3)}, vNmW.y ); // standing rocks are harder than the crust: finer marks
   if ( nmRa > 0.0 ) {
     vec3 an = abs( nmRn ), Ua, Va; bool top = an.y > 0.5; vec3 wp = vNmW; wp.xz += uReliefK.xy;
-    if ( top ) { nmRu = wp.xz; Ua = vec3( 1, 0, 0 ); Va = vec3( 0, 0, 1 ); }
-    else if ( an.x > an.z ) { nmRu = wp.zy * 1.7; Ua = vec3( 0, 0, 1 ); Va = vec3( 0, 1, 0 ); }
-    else { nmRu = wp.xy * 1.7; Ua = vec3( 1, 0, 0 ); Va = vec3( 0, 1, 0 ); }
+    if ( top ) { nmRu = wp.xz; nmRl = max( length( nmDx.xz ), length( nmDy.xz ) ); Ua = vec3( 1, 0, 0 ); Va = vec3( 0, 0, 1 ); }
+    else if ( an.x > an.z ) { nmRu = wp.zy * 1.7; nmRl = 1.7 * max( length( nmDx.zy ), length( nmDy.zy ) ); Ua = vec3( 0, 0, 1 ); Va = vec3( 0, 1, 0 ); }
+    else { nmRu = wp.xy * 1.7; nmRl = 1.7 * max( length( nmDx.xy ), length( nmDy.xy ) ); Ua = vec3( 1, 0, 0 ); Va = vec3( 0, 1, 0 ); }
+    nmRl = log2( max( nmRl, 1e-6 ) * float( textureSize( uRelief, 0 ).x ) );
     vec4 f = nmField( nmRu ); nmRh = f.z;
     vec3 n2 = normalize( nmRn - ( Ua * f.x + Va * f.y ) * uReliefK.z * nmRa );
     normal = normalize( ( viewMatrix * vec4( n2, 0.0 ) ).xyz );

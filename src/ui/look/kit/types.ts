@@ -125,6 +125,8 @@ export interface KitState {
   /** Otters in combat gear: it holds the shockwave launcher instead of its rifle. */
   launcher: boolean;
   scarf: readonly number[] | null;
+  /** How a drawn otter looks; null = as the fixed three. */
+  coat: { fur: readonly number[]; patch: string; mark: string } | null;
 }
 
 interface Kit {
@@ -206,7 +208,7 @@ export function rest(s: KitState): KitState {
   s.motion = s.before = 'idle';
   s.lamp = NaN;
   s.makes = s.mood = '';
-  s.scarf = s.boxes = s.joins = null;
+  s.scarf = s.coat = s.boxes = s.joins = null;
   s.charges = 0;
   return s;
 }

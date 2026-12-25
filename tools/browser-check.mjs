@@ -2,7 +2,7 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [painter=both] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes for the plain painter; the
-// parts (first, day, hand, growth, base, outside, raid, fight, dark, still, lost, sizes) do not depend on each
+// parts (first, day, table, dawn, hand, growth, base, outside, raid, chase, fight, dark, still, lost, sizes) do not depend on each
 // other and can run one by one.
 //
 // `painter` is look, plain or both (one after the other). Here the look is drawn without a graphics card, a few pictures
@@ -26,6 +26,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PAGE, saves } from './check/kit.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,11 +40,17 @@ if (painter === 'both') {
   process.exit(runs.every((status) => status === 0) ? 0 : 1);
 }
 const plays = (name) => part === '' || part === name;
+/** Some parts go on where the one before them ended; when only that part is played it begins on its own. */
+const alone = (name) => part === name;
 const look = painter === 'look';
-/** Milliseconds between two pictures of the look, apart from screenshots. */
-const RARE = look ? 1500 : 0;
+/** The look's page, whole, but without its pictures (tools/check/kit.mjs): for everything that is not about how it looks. */
+const blind = painter === 'blind';
+/** Hours that nobody looks at fly by, and most parts begin with a base that stands: without a picture always, with one when tools/behave.mjs asks for it. */
+const RUSH = blind || Boolean(process.env.CHECK_RUSH);
+/** Milliseconds between two pictures of the look, apart from screenshots, each of which waits for two fresh ones. */
+const RARE = look ? (RUSH ? 5000 : 1500) : 0;
 /** The game stands still while a picture is drawn, and one takes a second here: everything needs longer by the clock. */
-const PATIENCE = look ? 6 : 1;
+const PATIENCE = look ? 6 : blind ? 2 : 1;
 mkdirSync(out, { recursive: true });
 
 const problems = [];
@@ -75,19 +82,30 @@ const fresh = async (count) => {
   const from = await page.evaluate(() => globalThis.nightMachine.pictures());
   await page.waitForFunction((n) => globalThis.nightMachine.pictures() >= n, from + count, { polling: 30, timeout: 60000 });
 };
+/** What is laid over the picture changes with the next one. */
+const drawn = async (ms) => {
+  await wait(ms);
+  if (!look) return;
+  await rare(0);
+  await fresh(2);
+  await rare(RARE);
+};
 const shot = async (name) => {
+  if (blind) return;
   if (look) await rare(0);
   if (look) await fresh(2);
   await page.screenshot({ path: join(out, `${tag}-${name}.png`) });
   if (look) await rare(RARE);
 };
-const world = () => page.evaluate(() => globalThis.nightMachine.world());
+/** As text: handing the world over thing by thing takes ten times as long. */
+const world = async () => JSON.parse(await page.evaluate(() => JSON.stringify(globalThis.nightMachine.world())));
 const battle = async () => (await world()).state.battle;
 const pause = (ms) => page.waitForTimeout(ms);
 /** After a click or a move of the mouse: long enough for the panels to have looked at the state again, even while a slow picture is drawn. */
 const settled = async (ms = 120) => {
+  if (blind) return page.evaluate((n) => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), n))), Math.max(90, ms - 60));
   await pause(ms);
-  if (look) await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
+  if (look || blind) await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
 };
 /** The waits of a blink are there for the panels; the others are for the clock. */
 const wait = (ms) => (ms >= 150 && ms <= 300 ? settled(ms) : pause(ms));
@@ -126,34 +144,59 @@ const press = async (selector) => {
   await settled();
 };
 const expect = (ok, text) => (ok ? console.log(`ok   ${text}`) : fail(text));
-const until = async (what, test, seconds) => {
+/** The fastest speed runs ahead of the clock (kit.mjs), but only while something is waited for: what is done and read meanwhile has its own time. */
+let rushes = RUSH;
+const rushing = (work) => async (...given) => {
+  const rush = (ms) => page.evaluate((n) => globalThis.nightMachine.hurry(n), ms);
+  if (rushes) await rush(12);
+  const got = await work(...given);
+  if (rushes) await rush(0);
+  return got;
+};
+const until = rushing(async (what, test, seconds) => {
   const end = Date.now() + seconds * PATIENCE * 1000;
   while (Date.now() < end) {
     const w = await world();
     if (test(w)) return w;
-    await wait(80);
+    await wait(RUSH ? 30 : 80);
   }
   fail(`timed out: ${what}`);
   return world();
-};
+});
 /** No panel may cover the base at the first camera position. */
-const clear = async (when) => {
+const clear = async (when, thing) => {
   const { deck, joined } = await battle();
   const parts = [deck, ...joined];
   const [low, high] = [(k) => Math.min(...parts.map((m) => m[k])), (k) => Math.max(...parts.map((m) => m[k])) + deck.size];
   const a = await page.evaluate(([x, y]) => globalThis.nightMachine.screenOf(x, y), [low('x'), low('y')]);
   const z = await page.evaluate(([x, y]) => globalThis.nightMachine.screenOf(x, y), [high('x'), high('y')]);
+  // A card or the build window that the player opened may lie over the base; everything else must not.
+  const card = await page.isVisible('#info');
+  const opened = card || (await page.isVisible('#work')) || (await page.locator('.gizmo:visible').count()) > 0;
   const covering = await page.evaluate(
-    ([l, t, r, b]) =>
-      ['bar', 'crew', 'guide', 'era', 'banner', 'work', 'orders', 'drive', 'fuel', 'lever', 'info', 'say', 'replay', 'raidResult']
-        .filter((id) => {
-          const q = document.getElementById(id).getBoundingClientRect();
-          return q.width > 0 && q.height > 0 && q.left < r && q.right > l && q.top < b && q.bottom > t;
+    ([l, t, r, b, opened]) =>
+      ['#stock', '#crew', '#guide', '#time', '#banner', ...(opened ? [] : ['#work', '#info', '.gizmo']), '#tabs', '#say', '#replay', '#raidResult'].flatMap((id) =>
+        [...document.querySelectorAll(id)].flatMap((e) => {
+          const q = e.getBoundingClientRect();
+          const [w, h] = [Math.min(q.right, r) - Math.max(q.left, l), Math.min(q.bottom, b) - Math.max(q.top, t)];
+          return q.width > 0 && q.height > 0 && w > 0 && h > 0 ? [`${id} over ${Math.round(w)}x${Math.round(h)} px of ${Math.round(r - l)}x${Math.round(b - t)}`] : [];
         }),
-    [a.x, a.y, z.x, z.y],
+      ),
+    [a.x, a.y, z.x, z.y, opened],
   );
-  const cut = await page.evaluate(() => { const q = document.getElementById('left'); return q.scrollHeight - q.clientHeight; });
-  expect(cut <= 1, `${tag} ${when}: the column at the left is whole${cut > 1 ? ` (${cut} px are cut off)` : ''}`);
+  // What the open card is about stays in sight, at 1280x720 and wider. `thing` = its tiles, from the corner of the deck.
+  if (card && width >= 1280) {
+    expect(thing !== undefined, `${tag} ${when}: the check knows what the open card is about`);
+    if (thing) {
+      const from = await page.evaluate(([x, y]) => globalThis.nightMachine.screenOf(x, y), [deck.x + thing.x, deck.y + thing.y]);
+      const to = await page.evaluate(([x, y]) => globalThis.nightMachine.screenOf(x, y), [deck.x + thing.x + thing.w, deck.y + thing.y + thing.h]);
+      const hides = await page.evaluate(([l, t, r, b]) => [...document.querySelectorAll('#info, .gizmo')].filter((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.left < r && q.right > l && q.top < b && q.bottom > t; }).map((e) => e.id || e.className), [from.x, from.y, to.x, to.y]);
+      expect(hides.length === 0, `${tag} ${when}: the card does not lie over what it is about${hides.length ? ` (${hides})` : ''}`);
+    }
+  }
+  // The goods and first steps at the left, the news at the right: nothing of either is scrolled or pushed out of the window.
+  const cut = await page.evaluate(() => Math.max(...['left', 'news'].map((id) => { const q = document.getElementById(id); return Math.max(q.scrollHeight - q.clientHeight, Math.round(q.getBoundingClientRect().bottom - innerHeight)); })));
+  expect(cut <= 1, `${tag} ${when}: the columns at the sides are whole${cut > 1 ? ` (${cut} px are cut off)` : ''}`);
   expect(covering.length === 0, `${tag} ${when}: nothing covers the base${covering.length ? ` (${covering})` : ''}`);
 };
 
@@ -185,36 +228,51 @@ const wordsWhole = async (when) => {
 };
 
 /** Everything in the open panel can be read: no number or word broken, cut off, or under another, and the last line shows. */
-const panelWhole = async (when) => {
-  const bad = await page.evaluate(() => {
+const panelWhole = async (when, id = 'info') => {
+  const bad = await page.evaluate((id) => {
     const out = [];
-    const info = document.getElementById('info');
+    const info = document.getElementById(id);
     const frame = info.getBoundingClientRect();
     if (frame.width === 0) return ['no panel'];
     if (info.scrollHeight > info.clientHeight + 1) out.push(`${info.scrollHeight - info.clientHeight} px of it are out of sight`);
+    for (const list of info.querySelectorAll('.kinds')) if (list.scrollHeight > list.clientHeight + 1) out.push(`${list.scrollHeight - list.clientHeight} px of the rows of ${list.dataset.keep} are out of sight`);
+    const scrolledAway = (n, q) => {
+      const list = n.parentElement.closest('.kinds');
+      return list !== null && (q.bottom > list.getBoundingClientRect().bottom + 1 || q.top < list.getBoundingClientRect().top - 1);
+    };
     const parts = [];
     const walker = document.createTreeWalker(info, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const range = document.createRange();
       range.selectNodeContents(n);
-      for (const q of range.getClientRects()) if (q.width > 0.5 && n.data.trim()) parts.push({ q, n, text: n.data.trim() });
+      for (const q of range.getClientRects()) if (q.width > 0.5 && n.data.trim() && !scrolledAway(n, q)) parts.push({ q, n, text: n.data.trim() });
       const own = n.parentElement.getBoundingClientRect();
       for (const { q, n: of } of parts) if (of === n && (q.left < own.left - 1 || q.right > own.right + 1 || q.right > frame.right - 4 || q.left < frame.left + 4)) out.push(`"${n.data.trim()}" runs out`);
     }
-    for (const row of info.querySelectorAll('.target .steps > *')) if (new Set([...row.childNodes].flatMap((c) => { const g = document.createRange(); g.selectNodeContents(c); return [...g.getClientRects()].map((q) => Math.round(q.top)); })).size > 1) out.push(`"${row.textContent}" is broken over lines`);
+    // The buttons of a number, and in the line of an order also how much there is of how much, which has two sizes of type.
+    for (const row of info.querySelectorAll('.target .steps > *, .order > div > button, .order > div > em, .order > div > b, .ways > button')) {
+      const boxes = [...row.childNodes].filter((c) => c.nodeName !== 'svg').flatMap((c) => { const g = document.createRange(); g.selectNodeContents(c); return [...g.getClientRects()].filter((q) => q.width > 0.5); });
+      if (boxes.some((p) => boxes.some((q) => p.top >= q.bottom - 2))) out.push(`"${row.textContent}" is broken over lines`);
+    }
     parts.forEach((a, i) => {
       for (const b of parts.slice(i + 1)) {
         if (a.n !== b.n && Math.min(a.q.right, b.q.right) - Math.max(a.q.left, b.q.left) > 1.5 && Math.min(a.q.bottom, b.q.bottom) - Math.max(a.q.top, b.q.top) > 5) out.push(`"${a.text}" and "${b.text}" lie over each other`);
       }
     });
     return [...new Set(out)];
-  });
+  }, id);
   expect(bad.length === 0, `${tag} ${when}: the panel can be read${bad.length ? ` (${bad.join('; ')})` : ''}`);
 };
 
 /** The note at the mouse leaves the lines about the dark and about what to do readable. */
 const lineFree = async (when) => {
-  for (const what of ['signal', 'power', 'item.steel', 'era']) {
+  // The signal stands in the card of the generator, what is drawn in the card of a machine.
+  for (const what of ['item.steel', 'era', 'signal', 'power']) {
+    if (what === 'signal') await generator();
+    if (what === 'power') {
+      await closeCard();
+      await openRig();
+    }
     const box = await page.locator(`[data-ask="${what}"]`).first().boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await wait(200);
@@ -224,6 +282,7 @@ const lineFree = async (when) => {
     });
     expect(over === '', `${tag} ${when}: the note about ${what} leaves the lines free${over && ` (${over})`}`);
   }
+  await closeCard();
 };
 /** Korean to English and back, with a look at every button in each. */
 const bothLanguages = async (when) => {
@@ -242,7 +301,12 @@ const debug = (command) => page.evaluate((c) => globalThis.nightMachine.send(c),
 const hash = () => page.evaluate(() => globalThis.nightMachine.hash());
 const text = (selector) => page.textContent(selector);
 /** Off without an end: with the button where it does that, else (in the light) by command. */
-const go = async () => ((await page.isVisible('#course')) ? press('#drive') : debug({ type: 'travel.steer', dx: 1, dy: 0 }));
+const go = async () => {
+  await generator();
+  if (await page.isVisible('#course')) await press('#drive');
+  else await debug({ type: 'travel.steer', dx: 1, dy: 0 });
+  await closeCard();
+};
 /** The Drive tool: the pointer to a place so many tiles away, and what it shows there; a click with `click`. */
 const pointAt = async (dx, dy, click) => {
   const { x, y, w, h } = await page.evaluate(() => globalThis.nightMachine.box());
@@ -290,7 +354,7 @@ const openRack = async (touching = false) => {
   const o = await freeRack(touching);
   for (let i = 0; i < 4; i++) {
     await clickTile(o.x, o.y);
-    if (await page.isVisible('#info [data-move]')) break;
+    if (await page.isVisible('#gizmos [data-move]')) break;
   }
   return o;
 };
@@ -302,52 +366,144 @@ const markNearest = async (item, count) => {
   const tiles = (await page.evaluate(() => globalThis.nightMachine.land())).filter((o) => o.item === item).sort((p, q) => far(p) - far(q));
   await debug({ type: 'dig.mark', tiles: tiles.slice(0, count).map((o) => o.y * state.map.width + o.x), on: true });
 };
+/** Opens the build panel, if it is not open. */
+const openBuild = async () => {
+  if (!(await page.isVisible('#work'))) await press('#openBuild');
+};
 /** Takes a tool of the build panel in hand, from whatever drawer it is in. */
 const tool = async (id) => {
+  await openBuild();
   const drawer = await page.evaluate((x) => document.querySelector(`#work [data-id="${x}"]`)?.dataset.in, id);
   if (drawer && !(await page.isVisible(`#work [data-id="${id}"]`))) await press(`[data-drawer="${drawer}"]`);
   await press(`#work [data-id="${id}"]`);
 };
+/** Selects an otter by its portrait. A second click right after the first would go there, and a later one would let go. */
+const pickOtter = async (i) => {
+  await pause(400);
+  const mate = `#crew .mate >> nth=${i}`;
+  if (!(await page.locator(mate).evaluate((e) => e.classList.contains('picked')))) await press(mate);
+};
+/**
+ * Opens the card of the generator, where the lever and the way to drive are. In a raid by its alarm (an armed otter
+ * would be sent by a click on the deck), else with a click on the generator; an otter that stands on it is what the first
+ * click means.
+ */
+const generator = async () => {
+  // The build panel may lie over the generator.
+  if (await page.isVisible('#work')) await press('#openBuild');
+  // While the machine drives in the light the view stays with the ground: the key brings it back.
+  if (!(await page.isVisible('#lever'))) await page.keyboard.press('c');
+  for (let i = 0; i < 4 && !(await page.isVisible('#lever')); i++) {
+    if (await page.locator('[data-chip="raid"]').count()) {
+      await press('[data-chip="raid"]');
+      await page.keyboard.press('c');
+      await settled();
+    } else await clickTile(4, 4);
+  }
+};
+/** Shuts the card that is open. Never with nothing open: Esc would open the menu. */
+const closeCard = async () => {
+  if (await page.isVisible('#info')) await page.keyboard.press('Escape');
+  await wait(150);
+};
+/** A press on a button of the generator's card. */
+const atGenerator = async (selector) => {
+  await generator();
+  await press(selector);
+  await closeCard();
+};
+/** The lever by its key, which works without the card. For the helpers that only play on. */
+const keyLever = async () => {
+  await page.keyboard.press('l');
+  await settled();
+};
+/** Opens the card of the rig: a machine, whose card says what it draws. */
+const openRig = async () => {
+  const rig = await find('rig');
+  await clickTile(rig.x + 1, rig.y);
+};
+/** What the card of the selected thing says, with its buttons. */
+const cardText = async () => `${await text('#info')} ${(await page.isVisible('#gizmos')) ? await text('#gizmos') : ''}`;
+/** In a narrow window the list of goods starts folded: food and names are hidden then. */
+const unfold = async () => {
+  if (await page.locator('#stock.folded').count()) await press('#stockFold');
+};
+/** Folds the list again where it starts folded: the screen as it is found is what may not cover the base. */
+const refold = async () => {
+  if (width <= 1000 && !(await page.locator('#stock.folded').count())) await press('#stockFold');
+};
+/** Orders so many of an item with the buttons of the open card: the line with less and more, with Shift for the large step. */
+/** The number of an order: pieces still to make, or the target of the stock. */
+const wanted = (target) => (target.way === 'count' ? target.count : target.amount);
+const order = async (item, amount) => {
+  const line = `#info .order[data-target="${item}"]`;
+  if (!(await page.isVisible(line))) await press(`#info .more button[data-send*='"${item}"']`);
+  for (let i = 0; i < 30; i++) {
+    const is = wanted((await battle()).targets[item]);
+    if (is === amount) return;
+    const step = page.locator(`${line} [data-ask^="order.step"]`).nth(amount > is ? 1 : 0);
+    const large = Number((await step.getAttribute('data-ask')).split(':')[1]);
+    const shift = Math.abs(amount - is) >= large;
+    if (shift) await page.keyboard.down('Shift');
+    await press(`${line} [data-ask^="order.step"] >> nth=${amount > is ? 1 : 0}`);
+    if (shift) await page.keyboard.up('Shift');
+  }
+};
 /** Plays on at full speed until something is so, answering every raid with the lever. */
-const playOn = async (what, test, seconds) => {
+const playOn = rushing(async (what, test, seconds) => {
   for (const end = Date.now() + seconds * PATIENCE * 1000; Date.now() < end; await wait(100)) {
     const w = await world();
     if (test(w) || w.over) return w;
     const b = w.state.battle;
-    if (b.raid && !b.leverDown) await press('#lever');
-    if (!b.raid && b.leverDown) await press('#lever');
+    if (b.raid && !b.leverDown) await keyLever();
+    if (!b.raid && b.leverDown) await keyLever();
     if (!(await fast())) await speed(12);
   }
   fail(`timed out: ${what}`);
   return world();
-};
+});
 /** A new game asks first when there is a saved one. */
 const agree = async () => {
   if (!(await page.isVisible('#fresh'))) return;
   await press('#freshYes');
   await wait(200);
 };
+/** A new game begins on the screen on which its three otters are chosen; here the first three drawn are taken. */
+const take = async () => {
+  if (!(await page.isVisible('#choose'))) return;
+  await press('#choose [data-act="begin"]');
+  await wait(200);
+};
 const kept = (which = '') => page.evaluate((w) => localStorage.getItem(`night-machine-save${w}`), which);
 const visit = async () => {
   await page.goto('about:blank');
-  await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=${seed}&dev`);
+  await page.goto(`file://${PAGE}#seed=${seed}&dev${blind ? '&blind' : ''}`);
 };
 // The painter is chosen in the options of the browser, once the page is there: written before the page's own script runs,
 // it can make this Chromium open the file with a second, empty storage, and the saves seem to be gone.
 await visit();
-await page.evaluate((kind) => localStorage.setItem('night-machine-options', JSON.stringify({ painter: kind })), painter);
+await page.evaluate((kind) => localStorage.setItem('night-machine-options', JSON.stringify({ painter: kind })), blind ? 'look' : painter);
 const open = async (button) => {
   await visit();
   if (look) await rare(RARE);
   await wait(400);
-  expect((await page.evaluate(() => globalThis.nightMachine.painter())).kind === painter, `the ${painter} painter draws`);
+  expect((await page.evaluate(() => globalThis.nightMachine.painter())).kind === (blind ? 'look' : painter), `the ${painter} painter ${blind ? 'is there and draws nothing' : 'draws'}`);
   if (button) await press(button);
   await wait(200);
   await agree();
+  await take();
 };
 
 /** Goes on from the bare start to a small base: the cut closed, and in the core what one closed module has room for. */
-const settle = async () => {
+const settle = async (played = false) => {
+  if (RUSH && !played && part !== 'first') {
+    // The same base, played by the rules alone (tools/scenes.ts).
+    const { settled: save } = await saves(['settled']);
+    await page.evaluate((text) => localStorage.setItem('night-machine-save', text), save);
+    await open('#goOn');
+    await page.evaluate(() => localStorage.removeItem('night-machine-save'));
+    return speed(1);
+  }
   const things = [
     // The door between them is raised by itself.
     ...[1, 2, 3, 5, 6, 7].map((y) => ['wall', 0, y]),
@@ -378,15 +534,36 @@ await shot('00-title');
 await wordsWhole('title');
 expect(!(await page.isVisible('#goOn')), 'nothing to continue at first');
 await press('#start');
+expect(await page.isVisible('#choose'), 'a new game begins with the choice of three otters');
+await take();
+expect(!(await page.isVisible('#choose')), 'and goes on with the chosen ones');
 // The generator is full, and there is no other shale.
 const heap = (b) => Object.values(b.stock).reduce((n, x) => n + (x.shale ?? 0), 0) + b.objects.reduce((n, o) => n + (o.def === 'heart' ? 0 : (o.holds.shale ?? 0)), 0);
 expect(heap(await battle()) === 0 && (await text('#goods [data-item="shale"]')) === '0', 'at first there is no shale but in the generator');
-expect((await page.locator('#fillUp').isDisabled()) && (await text('#fillUp')).includes('가득'), `the button for filling up says that it is full (${await text('#fillUp')})`);
+await generator();
+const fillUp = '#info .fuel > button';
+expect((await page.locator(fillUp).isDisabled()) && (await text(fillUp)).includes('가득'), `the button for filling up says that it is full (${await text(fillUp)})`);
+await closeCard();
 await wait(1500);
 await clear('first minute');
 await wordsWhole('first minute');
 await shot('01-first-minute');
 expect((await text('#eraWhen')).startsWith('암흑기까지') && (await page.isVisible('#era')), 'the line about the dark era is there');
+await generator();
+for (const what of ['signal', 'item.shale', 'fuel', 'power']) {
+  if (what === 'power') {
+    await closeCard();
+    await openRig();
+  }
+  const box = await page.locator(`[data-ask="${what}"]`).boundingBox();
+  await page.mouse.move(box.x + 12, box.y + box.height / 2);
+  await settled(150);
+  expect(await page.isVisible('#tip'), `${what} explains itself`);
+  await wordsWhole(`explanation of ${what}`);
+  if (what === 'signal') expect(!/\d/.test(await text('#tip')), `the signal shows its number and no other (${await text('#tip')})`);
+}
+await closeCard();
+await openBuild();
 for (const id of ['mortar', 'smelter', 'materialRack', 'demolish', 'rebuild', 'repair']) {
   const drawer = await page.evaluate((x) => document.querySelector(`#work [data-id="${x}"]`)?.dataset.in, id);
   if (drawer && !(await page.isVisible(`#work [data-id="${id}"]`))) await press(`[data-drawer="${drawer}"]`);
@@ -394,14 +571,6 @@ for (const id of ['mortar', 'smelter', 'materialRack', 'demolish', 'rebuild', 'r
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await settled();
   await wordsWhole(`explanation of ${id}`);
-}
-for (const what of ['signal', 'power', 'item.shale', 'fuel']) {
-  const box = await page.locator(`[data-ask="${what}"]`).boundingBox();
-  await page.mouse.move(box.x + 12, box.y + box.height / 2);
-  await settled(150);
-  expect(await page.isVisible('#tip'), `${what} explains itself`);
-  await wordsWhole(`explanation of ${what}`);
-  if (what === 'signal') expect(!/\d/.test(await text('#tip')), `the signal shows its number and no other (${await text('#tip')})`);
 }
 // Every button under the mouse has its own explanation, and an open drawer closes with Esc.
 for (const id of ['rebuild', 'repair', 'demolish', 'undo', 'rebuild']) {
@@ -414,18 +583,19 @@ for (const id of ['rebuild', 'repair', 'demolish', 'undo', 'rebuild']) {
 expect(await page.isVisible('#work .shelf'), 'a drawer is open');
 await page.keyboard.press('Escape');
 await wait(150);
-expect(!(await page.isVisible('#work .shelf')), 'Esc closes it');
+expect(!(await page.isVisible('#work')), 'Esc closes it');
 await press('#era');
 expect(await page.isVisible('#eraBox'), 'a click on the line opens what is missing');
 await wordsWhole('dark era window');
 await press('#era');
 
 // Options, language, sound, pause, lever lock.
+await generator();
 await press('#options');
 await wordsWhole('options');
 await press('#language');
 await wait(200);
-expect((await text('#driveName')) === 'Drive', 'the language button switches to English');
+expect((await text('#drive b')) === 'Drive (M)', `the language button switches to English (${await text('#drive b')})`);
 await shot('02-english');
 await wordsWhole('first minute in English');
 expect((await page.isVisible('#menu')) && (await paused()), 'the game waits while the options are open');
@@ -434,7 +604,8 @@ await press('#mute');
 await press('#mute');
 await press('#options');
 expect(!(await page.isVisible('#menu')) && !(await paused()), 'and goes on when they are closed');
-await press('#lever');
+await closeCard();
+await atGenerator('#lever');
 expect(!(await battle()).leverDown, 'the lever stays locked without an alarm');
 expect(!(await page.isVisible('#load')), 'and shows no power outside a raid');
 await press('#pause');
@@ -473,7 +644,7 @@ await press('[data-speed="1"]');
   }
   // Far beyond the edge it stops.
   await page.mouse.move(p.x, p.y);
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 20; i++) {
     await page.mouse.down({ button: 'right' });
     await page.mouse.move(width - 5, height - 5, { steps: 3 });
     await page.mouse.up({ button: 'right' });
@@ -493,9 +664,9 @@ const rig = await find('rig');
 await clickTile(rig.x + 1, rig.y);
 expect(await page.isVisible('#info'), 'a click on the rig opens its panel');
 await wordsWhole('rig panel');
-await press('#info [data-send*="device.power"]');
+await press('#gizmos [data-send*="device.power"]');
 expect((await find('rig')).on === false, 'the rig is turned off, while paused');
-await press('#info [data-send*="device.power"]');
+await press('#gizmos [data-send*="device.power"]');
 expect((await find('rig')).on === true, 'and on again');
 await press('#pause');
 // With the cut closed and a small base in it the game goes on.
@@ -505,7 +676,7 @@ await wordsWhole('a small base');
 let rack = await openRack();
 await wordsWhole('rack panel');
 expect((await page.locator('#info [data-send*="shale"]').count()) === 0, 'a rack offers no place for shale');
-await press('#info [data-send*="\\"ore\\""]');
+await press('#info .accepts [data-send*="\\"ore\\""]');
 const { objects: racks } = await battle();
 {
   // Two of the three touch.
@@ -513,32 +684,32 @@ const { objects: racks } = await battle();
   const column = racks.find((o) => o.id === rack.id).tile % width;
   expect(racks.filter((o) => o.def === 'materialRack').every((o) => o.accepts.includes('ore') === (o.tile % width !== column)), 'touching racks change what they take together');
 }
-await press('#info [data-send*="\\"ore\\""]');
+await press('#info .accepts [data-send*="\\"ore\\""]');
 const tank = await find('fuelTank');
 await clickTile(tank.x, tank.y);
 await wordsWhole('fuel tank panel');
 expect((await text('#info')).includes('240'), 'the tank says how much it holds');
-await clear('with a panel open');
+await clear('with a panel open', { x: tank.x, y: tank.y, w: 2, h: 1 });
 await page.keyboard.press('Escape');
 
 // A click on an otter tells about it. Only an armed one goes where it is sent.
 const order = async () => (await battle()).otters[0].order;
-await press('#crew .card >> nth=0');
-expect((await page.locator('#crew .card.picked').count()) === 1 && (await text('#info')).includes('모리'), 'a card opens the panel of its otter');
+await pickOtter(0);
+expect((await page.locator('#crew .mate.picked').count()) === 1 && (await text('#info')).includes('모리'), 'a card opens the panel of its otter');
 await shot('18-otter');
 await wordsWhole('otter panel');
 await clickTile(5, 7);
 await wait(300);
 expect((await order()) === -1, 'an otter that is not armed is not sent about');
 await page.keyboard.press('Escape');
-await press('#crew .card >> nth=0');
-await press('#info [data-send*="otter.arm"]');
+await pickOtter(0);
+await press('#gizmos [data-send*="otter.arm"]');
 await wait(200);
 await wordsWhole('armed otter panel');
 await clickTile(...(await nobodyOn([[5, 7], [4, 6], [6, 6], [6, 7]])), 'right');
 await until('the armed otter is on its way', (x) => x.state.battle.otters[0].order >= 0, 3);
 await shot('19-armed-otter');
-await press('#info [data-send*="otter.arm"]');
+await press('#gizmos [data-send*="otter.arm"]');
 await page.keyboard.press('Escape');
 
 // Two buttons held at once do not leave the view hanging on the mouse.
@@ -564,18 +735,22 @@ await page.keyboard.press('Escape');
 }
 
 // Esc and the right button undo one step at a time: the tool, then what was opened last, then the otter.
-await press('#crew .card >> nth=0');
+// (The build panel and the card of an otter are never open together, so the otter is tried on its own.)
 await press('#era');
 await tool('wall');
 await page.keyboard.press('Escape');
 await wait(150);
 expect(!(await page.locator('#work button[data-id].on:not([data-id="rebuild"])').count()) && (await page.isVisible('#eraBox')) && (await page.isVisible('[data-id="wall"]')), 'Esc first puts the tool away');
-await clickTile(4, 7, 'right');
+await clickTile(4, -2, 'right');
 expect(!(await page.isVisible('[data-id="wall"]')) && (await page.isVisible('#eraBox')), 'then the right button shuts the drawer, which was opened last');
 await page.keyboard.press('Escape');
 await wait(150);
 expect(!(await page.isVisible('#eraBox')), 'then the window before it');
-await press('#crew .card >> nth=0');
+await pickOtter(0);
+await press('#era');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.isVisible('#eraBox')) && (await page.isVisible('#info')), 'with an otter selected the window goes first');
 await page.keyboard.press('Escape');
 await wait(150);
 expect(!(await page.isVisible('#info')), 'and last the otter');
@@ -586,25 +761,25 @@ expect((await page.locator('#work [data-id="move"]').count()) === 0, 'moving is 
 await press('#pause');
 rack = await openRack();
 await wait(150);
-expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#info [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
+expect((await page.isVisible('#gizmos [data-move]')) && (await page.isVisible('#gizmos [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
 await shot('20-rack-panel');
 await wordsWhole('rack panel with its actions');
 // A tile with nobody on it: a click there would be for the otter.
 const free = await freeFloor();
 const there = [free.x, free.y];
-await press('#info [data-move]');
+await press('#gizmos [data-move]');
 await clickTile(...there);
 expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
 await clickTile(...there);
 await settled(150);
-expect((await page.isVisible('#info [data-send*="job.cancel"]')) && (await text('#info')).includes('여기로 옮길 예정'), 'a click on the planned place opens its panel');
+expect((await page.isVisible('#gizmos [data-send*="job.cancel"]')) && (await cardText()).includes('여기로 옮길 예정'), 'a click on the planned place opens its panel');
 await shot('24-planned-place');
 await clickTile(rack.x, rack.y);
-expect((await text('#info')).includes('옮기기 취소') && !(await text('#info')).includes('여기로'), 'the old place offers to call the move off');
+expect((await cardText()).includes('옮기기 취소') && !(await cardText()).includes('여기로'), 'the old place offers to call the move off');
 await wordsWhole('a planned move');
-await press('#info [data-send*="job.cancel"]');
+await press('#gizmos [data-send*="job.cancel"]');
 expect((await battle()).jobs.length === 0, 'and does');
-await press('#info [data-move]');
+await press('#gizmos [data-move]');
 await clickTile(...there);
 await clickTile(...there, 'right');
 expect((await battle()).jobs.length === 0, 'the right button calls it off');
@@ -631,7 +806,7 @@ await wait(150);
 const dragged = await at(8, 0);
 expect(!(await battle()).jobs.some((j) => j.kind === 'move') && Math.abs(dragged.x - from.x + 60) < 2 && Math.abs(dragged.y - from.y - 40) < 2, 'dragging a turret moves the view and nothing else');
 await clickTile(8, 0);
-await page.click('#info [data-move]');
+await press('#gizmos [data-move]');
 await clickTile(8, 3);
 expect((await battle()).jobs.some((j) => j.kind === 'move'), '"Move" and a click plan its move');
 await clickTile(8, 3, 'right');
@@ -640,15 +815,15 @@ await tool('turret');
 const wall = await at(4, 0);
 await page.mouse.move(wall.x, wall.y, { steps: 5 });
 await settled(250);
-expect((await page.isVisible('#tip .gauge')) && (await page.locator('#tip .gauge .block').count()) > 0 && (await text('#tip')).trim() === '', `placing a turret shows a bar and no words (${await text('#tip')})`);
+expect((await page.isVisible('#tip .bar')) && (await page.locator('#tip .bar i').count()) > 0 && /^[^\d]*\d+ → \d+\S*$/.test((await text('#tip')).trim()), `placing a turret shows a bar and how many can fire at once, no other words (${await text('#tip')})`);
 await shot('42-power-bar');
 await page.mouse.click(wall.x, wall.y);
 await wait(300);
-expect(!(await page.isVisible('#tip .gauge')), 'the bar is gone where the turret was just placed');
+expect(!(await page.isVisible('#tip .bar')), 'the bar is gone where the turret was just placed');
 const other = await at(3, 0);
 await page.mouse.move(other.x, other.y, { steps: 3 });
 await settled(250);
-expect(await page.isVisible('#tip .gauge'), 'and back on the next wall');
+expect(await page.isVisible('#tip .bar'), 'and back on the next wall');
 {
   // The module's price is that of its usual place, whatever the tool in hand hovers over.
   const price = () => text('#work [data-id="module"] em');
@@ -667,13 +842,14 @@ await markNearest('ore', 4);
 await speed(6);
 await until('the smelter stands', (x) => x.state.battle.objects.some((o) => o.def === 'smelter'), 60);
 // More steel is aboard than its target asks for.
-await debug({ type: 'target.set', item: 'steel', amount: 60, noLimit: true });
+await debug({ type: 'target.set', item: 'steel', way: 'endless', amount: 0 });
 const w1 = await playOn('the first steel', (x) => x.state.battle.objects.some((o) => o.def === 'smelter' && (o.progress > 0 || (o.holds.steel ?? 0) > 0)), 60);
 expect(!w1.over, 'the smelter works');
 await wait(200);
 await shot('04-smelter');
 
 // The save slot: by button, and the same world after "continue".
+// In the half second before the page is left no morning may come, with a newer save of its own.
 await press('#pause');
 await press('#options');
 // The message is gone after a few seconds, and on a busy machine two pictures of the look take as long: it is caught as it comes.
@@ -710,8 +886,10 @@ expect((await paused()) && (await loaded).says.includes('멈춘 채로'), 'a loa
 // ---------------------------------------------------------------- the otters' day
 if (plays('day')) {
 await open('#start');
-await settle();
-await wait(5000);
+// Not from the save: the list of the first steps belongs to a game that has been played from its start.
+await settle(true);
+// What is done stands for a few seconds more.
+await page.waitForFunction(() => !document.querySelector('#guide li.done'), null, { timeout: 5000 * PATIENCE }).catch(() => {});
 const steps = await page.locator('#guide li').allTextContents();
 expect(steps.length > 0 && steps.length < 5 && (await page.locator('#guide li.done').count()) === 0, `the first steps that are done have left the list (${steps.length} stand)`);
 await shot('29-first-steps-left');
@@ -719,6 +897,7 @@ expect(/^[45]일치$/.test(await text('#foodDays')), `the bar says how long the 
 await press('#pause');
 // The sign of a material in the price of a card opens what it is and where it comes from, and leaves the card where it is.
 {
+  await openBuild();
   const drawer = await page.evaluate(() => document.querySelector('#work [data-id="materialRack"]').dataset.in);
   await press(`[data-drawer="${drawer}"]`);
   const sign = page.locator('#work [data-product]:visible').first();
@@ -732,33 +911,36 @@ await press('#pause');
   await panelWhole('the description of a material');
   await page.keyboard.press('Escape');
 }
+await unfold();
 await press('#foods [data-product="fineMeal"]');
 await shot('30-food');
 await wordsWhole('the food panel');
 const target = async (item) => (await battle()).targets[item];
-const meals = (await target('fineMeal')).amount;
-await press('#info [data-send*="target.set"] >> nth=2');
-expect((await target('fineMeal')).amount === meals + 1, 'one more fine meal is wanted, while paused');
+const meals = wanted(await target('fineMeal'));
+await press('#info .order[data-target="fineMeal"] [data-ask^="order.step"] >> nth=1');
+expect(wanted(await target('fineMeal')) === meals + 1, 'one more fine meal is wanted, while paused');
 const stove = await find('stove');
 await page.keyboard.press('Escape');
 await clickTile(stove.x, stove.y);
-expect((await page.locator('#info .target').count()) === 2 && (await text('#info')).includes(`${meals + 1}`), 'the stove shows the same target');
+// The stove has a line for what is ordered and a short one for what it could make as well.
+expect((await page.locator('#info .order, #info .more').count()) === 2 && (await text('#info .order[data-target="fineMeal"] > div:nth-child(2) > b')) === `${meals + 1}`, 'the stove shows the same target');
 await shot('31-stove');
 await wordsWhole('the stove panel');
 await panelWhole('the stove panel');
-await clear('the stove panel');
+await refold();
+await clear('the stove panel', { x: stove.x, y: stove.y, w: 1, h: 2 });
 // Every target, small, large and without a limit, wherever it can be set, in both languages.
-const places = [['stove', async () => clickTile(stove.x, stove.y)], ...['steel', 'fineMeal', 'simpleMeal', 'mushroom'].map((item) => [item, async () => press(`#bar [data-ask="item.${item}"]`)])];
+const places = [['stove', async () => clickTile(stove.x, stove.y)], ...['steel', 'fineMeal', 'simpleMeal', 'mushroom'].map((item) => [item, async () => unfold().then(() => press(`#stock [data-ask="item.${item}"]`))])];
 const asBefore = (await battle()).targets;
 for (const language of ['Korean', 'English']) {
   for (const [where, show] of places) {
     await page.keyboard.press('Escape');
     await show();
-    for (const [amount, noLimit] of [[0, false], [150, false], [1000, false], [10, true]]) {
-      for (const item of Object.keys(asBefore)) await debug({ type: 'target.set', item, amount: Math.min(amount, item === 'steel' ? 1000 : 50), noLimit });
+    for (const [amount, way] of [[0, 'stock'], [150, 'count'], [1000, 'stock'], [0, 'endless']]) {
+      for (const item of Object.keys(asBefore)) await debug({ type: 'target.set', item, way, amount: Math.min(amount, item === 'steel' ? 1000 : 50) });
       await debug({ type: 'crop.limit', def: 'mushroom', amount: Math.min(200, amount) });
       await wait(150);
-      await panelWhole(`${where}, target ${noLimit ? 'without limit' : amount}, in ${language}`);
+      await panelWhole(`${where}, ${way} ${amount}, in ${language}`);
       if (amount === 150) await shot(`31-target-${where}-${language}`);
     }
   }
@@ -766,12 +948,20 @@ for (const language of ['Korean', 'English']) {
   await press('#language');
   await press('#options');
 }
-for (const [item, { amount, noLimit }] of Object.entries(asBefore)) await debug({ type: 'target.set', item, amount, noLimit });
+for (const [item, { way, amount, count }] of Object.entries(asBefore)) await debug({ type: 'target.set', item, way, amount: way === 'count' ? count : amount });
 await debug({ type: 'crop.limit', def: 'mushroom', amount: -1 });
-expect((await page.locator('#foods .good:not([hidden]) svg').count()) === 4 && (await page.locator('#crew .mood svg').count()) === 3, 'food and mood carry signs that need no explanation');
+expect((await page.locator('#foods .good:not([hidden]) svg').count()) === 4 && (await page.locator('#crew .mate .otterFace').count()) === 3, 'food and mood carry signs that need no explanation');
 await page.keyboard.press('Escape');
 await press('#pause');
 
+}
+
+// ---------------------------------------------------------------- the table of work, otters, painting tiles, a room
+if (plays('table')) {
+if (alone('table')) {
+  await open('#start');
+  await settle();
+}
 // The table of work stops the clock and gives it back.
 await press('#openTable');
 expect((await page.isVisible('#table')) && (await paused()), 'the table of work opens, and the clock waits');
@@ -810,14 +1000,15 @@ expect(!(await page.isVisible('#menu')) && !(await paused()), 'space closes the 
 await speed(1);
 
 // An otter's switches.
-await press('#crew .card >> nth=1');
-await press('#info [data-send*="overwork"]');
+await pickOtter(1);
+await press('#gizmos [data-send*="overwork"]');
 expect((await battle()).otters[1].activity === 'overwork', 'an otter is set to overwork');
 expect((await text('#tip')).includes('탈진'), 'and what that costs stands under the mouse');
 await shot('33-otter');
+await press('#info [data-tab="state"]');
 await panelWhole('the otter panel');
-for (const what of ['activity.normal', 'activity.overwork', 'diet.sparing', 'shift.night']) {
-  await page.hover(`#info [data-ask="${what}"]`);
+for (const what of ['activity', 'diet', 'shift']) {
+  await page.hover(`#gizmos [data-ask^="${what}."]`);
   await wait(200);
   const over = await page.evaluate(() => {
     const [a, z] = ['tip', 'info'].map((id) => document.getElementById(id).getBoundingClientRect());
@@ -827,7 +1018,7 @@ for (const what of ['activity.normal', 'activity.overwork', 'diet.sparing', 'shi
 }
 await wordsWhole('the otter panel');
 await press('#info [data-tab="skills"]');
-expect((await page.locator('#info .skill').count()) === 8 && !(await page.isVisible('#info [data-send*="otter.diet"]')), 'its other page lists eight skills');
+expect((await page.locator('#info .skill').count()) === 8 && (await page.isVisible('#gizmos [data-send*="otter.diet"]')), 'its other page lists eight skills, and its switches stay beside the card');
 await page.hover('#info .skill >> nth=7');
 await wait(200);
 expect((await text('#tip')).includes('속도'), 'and the mouse over one says what it does');
@@ -835,7 +1026,9 @@ await shot('33-skills');
 await panelWhole('the skills of an otter');
 await wordsWhole('the skills of an otter');
 await press('#info [data-tab="state"]');
-await press('#info [data-send*="otter.activity"] >> nth=0');
+// The other button turns the switch back to normal.
+await page.click('#gizmos [data-send*="otter.activity"]', { button: 'right' });
+await settled();
 await page.keyboard.press('Escape');
 
 // Mushroom tiles are painted with the button held down.
@@ -851,7 +1044,7 @@ await wait(200);
 expect((await cropPlans()) === 2, 'plans for two mushroom tiles in one stroke');
 await page.keyboard.press('Escape');
 // The whole stroke goes with one step back; a wall is drawn the same way.
-await press('#work [data-id="undo"]');
+await tool('undo');
 expect((await cropPlans()) === 0, 'one step back takes the whole stroke');
 await tool('mushroom');
 await page.mouse.move(left.x, left.y, { steps: 3 });
@@ -883,12 +1076,11 @@ await page.keyboard.press('Escape');
 await debug({ type: 'debug.goods', item: 'stone', amount: 10 });
 await until('the mushroom tiles are built', ({ state: { battle: b } }) => !b.jobs.some((j) => j.layer === 'crop'), 120);
 expect(Object.keys((await battle()).crops).length === crops + 2, 'an otter builds both');
-// Nobody strolls under the mouse meanwhile.
-await until('nobody stands on the mushroom tile', ({ state: { battle: b } }) => !b.otters.some((o) => Math.abs(o.x - b.deck.x - 7) + Math.abs(o.y - b.deck.y - 5) <= 2), 60);
+// Paused, one of the tiles is far from everybody: a click on an otter would be for that otter.
 await press('#pause');
-await clickTile(7, 5);
+await clickTile(...(await nobodyOn([[7, 5], [7, 4], [1, 4], [2, 4], [1, 5], [2, 5], [1, 6], [2, 7]])));
 await wordsWhole('a mushroom tile');
-await press('#info [data-send*="demolish.order"]');
+await press('#gizmos [data-send*="demolish.order"]');
 await wait(100);
 expect((await cropPlans()) === 1, 'one is to be taken down');
 const bare = await freeFloor();
@@ -900,15 +1092,24 @@ await wordsWhole('a room');
 await page.keyboard.press('Escape');
 
 // Two modules are all that the generator carries: the button says what would lift that.
-if (!(await page.isVisible('#work [data-id="module"]'))) await press('[data-drawer="module"]');
+await openBuild();
+if (!(await page.isVisible('#work [data-id="module"]'))) await press('[data-drawer="expansion"]');
 {
   const most = await page.locator('#work [data-id="module"]').boundingBox();
   await page.mouse.move(most.x + most.width / 2, most.y + most.height / 2);
   await wait(200);
-  expect((await text('#tip')).includes('업그레이드') && (await page.locator('#work [data-id="module"]').isDisabled()), `at the cap it says that the generator must be upgraded (${await text('#tip')})`);
+  expect((await text('#tip')).includes('올려야') && (await page.locator('#work [data-id="module"]').isDisabled()), `at the cap it says that the generator must be raised (${await text('#tip')})`);
   await shot('38-module-cap');
 }
 
+}
+
+// ---------------------------------------------------------------- the saves at dawn
+if (plays('dawn')) {
+if (alone('dawn')) {
+  await open('#start');
+  await settle();
+}
 // Dawn after dawn, three slots in turn.
 const slots = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('night-machine-dawn')).length);
 await playOn('the second morning', (x) => x.clock.colonyTick > 24 * 900 + 100, 90);
@@ -960,39 +1161,38 @@ await debug({ type: 'debug.goods', item: 'stone', amount: 75 });
 await debug({ type: 'debug.goods', item: 'stone', amount: 75 });
 await wait(200);
 // One otter is told to build the last of them first.
-const card = '#crew .card >> nth=0';
-await press(card);
+await pickOtter(0);
 const me = async () => (await battle()).otters[0];
 const steps = (await battle()).jobs.filter((j) => j.def === 'firingStep');
 const last = steps.at(-1);
 const put = { x: 7, y: Math.floor(last.tile / (await world()).state.map.width) - (await battle()).deck.y };
 await clickTile(put.x, put.y, 'right');
 await wait(150);
-expect((await me()).errand?.id === last.id && (await battle()).jobs.length === steps.length, 'a right click with an otter selected orders it there, and the plan stays');
+expect((await me()).errand?.id === last.id && (await battle()).jobs.filter((j) => j.def === 'firingStep').length === steps.length, 'a right click with an otter selected orders it there, and the plan stays');
 expect(await page.isVisible('#info'), 'its panel stays open');
 await shot('51-order-by-hand');
 // With an otter selected a right click is an order and nothing else: beside the machine too it stays selected.
 await page.mouse.click((await at(4, -3)).x, (await at(4, -3)).y, { button: 'right' });
 await wait(150);
 expect(await page.isVisible('#info'), 'a right click beside the machine leaves the otter selected');
-// The drawer of the steps is open too, and closes first.
-await page.keyboard.press('Escape');
+// A drawer still open would close first; one Esc more with nothing left would open the menu.
+if (await page.isVisible('#work')) await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
 await wait(150);
 expect(!(await page.isVisible('#info')), 'and Esc lets go of it');
 // The window of a machine has the same as a button, for the otter that was selected.
 await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
 // No target is set when a game begins, and without one there is nothing to cook.
-await debug({ type: 'target.set', item: 'simpleMeal', amount: 5, noLimit: false });
+await debug({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 5 });
 await wait(150);
 const stove = await find('stove');
 // A stove cooks nothing until it is asked to.
-await debug({ type: 'target.set', item: 'simpleMeal', amount: 50, noLimit: false });
+await debug({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 50 });
 await wait(150);
-await press('#crew .card >> nth=1');
+await pickOtter(1);
 await clickTile(stove.x, stove.y);
 await wait(150);
-const send = '#info [data-send*="otter.do"]';
+const send = '#gizmos [data-send*="otter.do"]';
 expect((await page.locator(send).count()) === 1 && (await text(send)).includes('먼저 시키기'), 'the window of the stove offers to send the otter');
 await wordsWhole('the window with an order');
 await panelWhole('the window with an order');
@@ -1017,12 +1217,17 @@ if (plays('growth')) {
 await open('#start');
 await settle();
 // Four days pass here, on a slow machine with the lever a little late: two turrets are not enough for the raids.
-await debug({ type: 'debug.goods', item: 'turret', amount: 5 });
+// Five to build, with those that lie aboard already: the one planned later has to wait for the workbench.
+{
+  const b = await battle();
+  const lying = [...Object.values(b.stock), ...b.objects.map((o) => o.holds)].reduce((n, x) => n + (x.turret ?? 0), 0);
+  if (lying < 5) await debug({ type: 'debug.goods', item: 'turret', amount: 5 - lying });
+}
 await debug({ type: 'debug.goods', item: 'steel', amount: 160 });
 {
   const { state } = await world();
   const { deck } = state.battle;
-  for (const [x, y] of [[0, 0], [0, 8], [8, 4], [2, 0], [2, 8]]) await debug({ type: 'build.place', def: 'turret', tile: (deck.y + y) * state.map.width + deck.x + x, turned: false });
+  for (const [x, y] of [[0, 0], [0, 8], [8, 5], [2, 0], [2, 8]]) await debug({ type: 'build.place', def: 'turret', tile: (deck.y + y) * state.map.width + deck.x + x, turned: false });
 }
 await until('five turrets are planned', (w) => w.state.battle.jobs.length > 0, 20);
 await playOn('more turrets', (w) => w.state.battle.jobs.length === 0, 400);
@@ -1048,6 +1253,8 @@ await shot('g0-drawer');
 await wordsWhole('the drawer of work');
 expect(await page.locator('#work [data-id="refinery"]').evaluate((e) => e.classList.contains('shut')), 'the refinery is locked before its research');
 await clickTile(6, 6, 'right');
+const turrets = (w) => Object.values(w.state.map.mount).filter((m) => m.def === 'turret').length;
+const stood = turrets(await world());
 // A turret is marked on the wall before there is a workbench; it is made and mounted as soon as there is one.
 await put('turret', 6, 0);
 await clickTile(6, 0);
@@ -1086,16 +1293,22 @@ await shot('g0-turret-waits');
 await wordsWhole('a turret that waits for the workbench');
 await page.keyboard.press('Escape');
 const up = await playOn('the turret is mounted', mounted, 400);
-expect(Object.values(up.state.map.mount).filter((m) => m.def === 'turret').length === 8, 'the turret from the workbench stands on the wall');
+expect(turrets(up) === stood + 1, `the turret from the workbench stands on the wall (${stood} -> ${turrets(up)})`);
 const bench = await find('workbench');
 await clickTile(bench.x, bench.y);
-expect((await battle()).targets.component.amount === 0 && (await status('쉬는 중')), `nothing is made for stock until the player asks for it (${await text('#info')})`);
+expect((await battle()).targets.component.count === 0 && (await status('쉬는 중')), `nothing is made but for plans until the player asks for it (${await text('#info')})`);
 await wordsWhole('the workbench at rest');
 await shot('g1-workbench-at-rest');
 // Components are counted one by one: up to six, down and back.
 for (const amount of [5, 6, 1, 6]) {
-  await press(`#info [data-send*='"component","amount":${amount},']`);
-  expect((await battle()).targets.component.amount === amount, `the target of components can be ${amount}`);
+  await order('component', amount);
+  expect((await battle()).targets.component.count === amount, `${amount} components can be ordered`);
+}
+// The three ways stand side by side, and the number comes along. It stays with six aboard: the refinery takes some.
+for (const [way, number] of [['stock', 6], ['endless', 6], ['count', 6], ['stock', 6]]) {
+  await press(`#info .order[data-target="component"] .ways button >> nth=${['count', 'stock', 'endless'].indexOf(way)}`);
+  const order = (await battle()).targets.component;
+  expect(order.way === way && (way === 'count' ? order.count : order.amount) === number, `components can be ordered by ${way}`);
 }
 const parts = (await battle()).made.component ?? 0;
 await playOn('the first component', (w) => (w.state.battle.made.component ?? 0) > parts, 400);
@@ -1108,7 +1321,7 @@ const gear = await find('gearRack');
 await clickTile(gear.x + 1, gear.y);
 await shot('g1-combat-rack');
 await clickTile(bench.x, bench.y);
-expect((await page.locator('#info .target p').count()) === 0, 'no line explains the target');
+expect((await page.locator('#info .order > p, #info .order + p, #info .target p').count()) === 0, 'no line explains the target');
 await put('researchBench', 3, 6);
 await playOn('the research bench stands', has('researchBench'), 400);
 await speed(1);
@@ -1118,18 +1331,35 @@ expect(await status('쉬는 중'), 'the bench says that it rests');
 await panelWhole('the research bench');
 await wordsWhole('the research bench');
 await shot('g2-research-bench');
+/** The projects have a window of their own, opened from the card of the bench. It stops the clock. */
+const projects = async () => {
+  if (await page.isVisible('#table .projects')) return;
+  if (!(await page.isVisible('#info [data-window="research"]'))) await clickTile(desk.x, desk.y);
+  await press('#info [data-window="research"]');
+};
+const shutProjects = async () => {
+  if (await page.isVisible('#table')) await page.keyboard.press('Escape');
+  await wait(150);
+};
 // The first row now, the second after it.
-await press('.project:nth-child(1) button:nth-child(1)');
-await press('.project:nth-child(2) button:nth-child(2)');
+await projects();
+await panelWhole('the projects', 'table');
+await wordsWhole('the projects');
+const work = (id) => `#table .project button[data-send*='"research.choose"'][data-send*='"${id}"']`;
+const lineUp = (id) => `#table .project button[data-send*='"research.line"'][data-send*='"${id}"']`;
+await press(work('refinery'));
+await press(lineUp('mortar'));
 const line = (await battle()).research.line;
 expect(line.join() === 'refinery,mortar', `clicks choose one project and line the other up (${line})`);
+await shutProjects();
 await playOn('research has begun', (w) => (w.state.battle.research.progress.refinery ?? 0) > 3_000_000, 400);
 await speed(1);
-if (!(await page.isVisible('.projects'))) await clickTile(desk.x, desk.y);
-await panelWhole('research under way');
+await projects();
+await panelWhole('research under way', 'table');
 await shot('g3-researching');
 // Out of the line again, so that nothing is chosen when the first is done.
-await press('.project:nth-child(2) button:nth-child(2)');
+await press(lineUp('mortar'));
+await shutProjects();
 const w1 = await playOn('the refinery is researched', (w) => w.state.battle.research.done.includes('refinery'), 400);
 await speed(1);
 expect(w1.state.battle.research.line.length === 0, 'nothing is chosen');
@@ -1141,10 +1371,12 @@ await shot('g4-found');
 await wordsWhole('a project done');
 await choose.click();
 await wait(300);
-expect(await page.isVisible('.projects'), 'the notice leads to the bench');
-await press('.project:nth-child(2) button:nth-child(1)');
+expect(await page.isVisible('#info [data-window="research"]'), 'the notice leads to the bench');
+await projects();
+await press(work('mortar'));
 await wait(300);
 expect((await battle()).research.line.join() === 'mortar' && (await choose.count()) === 0, 'the notice goes when a project is chosen');
+await shutProjects();
 await debug({ type: 'debug.goods', item: 'steel', amount: 80 });
 await debug({ type: 'debug.goods', item: 'shale', amount: 90 });
 await put('refinery', -4, 5);
@@ -1180,7 +1412,7 @@ for (let i = 0; i < 4 && !both(burnt); i++) {
 }
 await speed(1);
 expect(burnt.state.battle.travel.phase === 'moving', 'it drives on');
-await clickTile(4, 4);
+await generator();
 await panelWhole('the generator with both kinds');
 await shot('g7-mixed-fuel');
 await bothLanguages('mixed fuel');
@@ -1192,7 +1424,7 @@ await open('#start');
 await settle();
 await press('#pause');
 const upgrade = '#info [data-send*="generator.upgrade"]';
-await clickTile(4, 4);
+await generator();
 expect(await page.locator(upgrade).isDisabled(), 'the generator cannot be upgraded before the project is done');
 await panelWhole('the generator at its first tier');
 await shot('b1-generator');
@@ -1207,24 +1439,29 @@ await page.evaluate(() => {
   localStorage.setItem('night-machine-save', JSON.stringify(slot));
 });
 await open('#goOn');
-await clickTile(4, 4);
+await generator();
 await wordsWhole('the generator may be upgraded');
 await press(upgrade);
 expect((await battle()).jobs.some((j) => j.kind === 'upgrade') && !(await page.isVisible(upgrade)), 'the upgrade is ordered, once');
 await shot('b2-upgrade-planned');
 await wordsWhole('the upgrade is planned');
-await press('#work [data-id="undo"]');
+await tool('undo');
 expect(!(await battle()).jobs.some((j) => j.kind === 'upgrade'), 'and can be undone');
-if (!(await page.isVisible(upgrade))) await clickTile(4, 4);
+if (!(await page.isVisible(upgrade))) await generator();
 await press(upgrade);
 for (const [item, amount] of [['component', 24], ['steel', 75], ['steel', 75], ['steel', 75], ...Array(8).fill(['stone', 75])]) await debug({ type: 'debug.goods', item, amount });
 await playOn('the generator is upgraded', (x) => x.state.battle.tier === 2, 240);
 await speed(1);
-expect((await text('[data-ask="power"]')).includes('900'), `the top bar shows what it gives now (${await text('[data-ask="power"]')})`);
+await generator();
+const gives = await text('#info .shares.home .state span');
+expect(gives.endsWith('/ 900'), `the card of the generator shows what it gives now (${gives})`);
 
 // Another module: preview, plan, deck.
 await page.keyboard.press('Escape');
 await tool('module');
+// In a narrow window that place lies outside the picture: the view goes there first.
+if ((await at(14, 4)).x > page.viewportSize().width) await page.evaluate(() => globalThis.nightMachine.look(24, 8, 4));
+await settled();
 const beside = await at(12, 4);
 await page.mouse.move(beside.x, beside.y, { steps: 5 });
 await wait(200);
@@ -1241,7 +1478,7 @@ const joined = await playOn('the module is joined', (x) => x.state.battle.joined
 expect(joined.state.battle.joined[1].closed && !joined.state.battle.joined[0].closed, 'it comes with its walls; the cargo deck is as open as before');
 expect(joined.state.battle.joined[1].x === old.x + old.size, 'it stands where the mouse was');
 await wait(500);
-expect((await text('#chips')).includes('모듈'), 'a note tells about it');
+expect((await text('#news')).includes('모듈'), 'a note tells about it');
 await speed(1);
 await shot('35-joined');
 await wordsWhole('the joined module');
@@ -1276,14 +1513,14 @@ await page.keyboard.press('Escape');
 const wayOf = (id = 'toField') => page.evaluate((id) => {
   const e = document.getElementById(id);
   const r = e.getBoundingClientRect();
-  const over = [...document.querySelectorAll('#bar, #top > *, #left > *, #right > *, #hud > footer > *, #hud > .panel')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; });
+  const over = [...document.querySelectorAll('#left > *, #top > *, #news > *, #corner > *, #tabs, #gizmos > *, #replay, #hud > .panel')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; });
   return { shown: !e.hidden, text: e.textContent.trim(), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: over.map((x) => x.id || x.className), x: r.left, y: r.top };
 }, id);
 await page.evaluate(() => globalThis.nightMachine.look(11, 4, 4));
-await wait(200);
+await drawn(200);
 expect(!(await wayOf()).shown, 'nothing points at shale while the hand is empty');
 await page.keyboard.press('m');
-await wait(300);
+await drawn(300);
 const way = await wayOf();
 expect(way.shown && way.inside && way.over.length === 0 && way.text === '', `with Drive in hand a sign without words points at the next field, clear of every panel (${JSON.stringify(way)})`);
 // And one at the next great lode, beside it where both lie the same way.
@@ -1291,7 +1528,7 @@ const iron = await wayOf('toLode');
 expect(iron.shown && iron.inside && iron.over.length === 0 && iron.text === '' && Math.max(Math.abs(iron.x - way.x), Math.abs(iron.y - way.y)) >= 50, `and another at the next great lode (${JSON.stringify(iron)})`);
 await shot('b5-way-to-shale');
 await page.keyboard.press('Escape');
-await wait(200);
+await drawn(200);
 expect(!(await wayOf()).shown && !(await wayOf('toLode')).shown, 'and both are gone when Drive is put away');
 }
 
@@ -1330,10 +1567,10 @@ await page.mouse.move(over.x, over.y);
 await settled(400);
 expect(/바위|광맥/.test(await text('#tip')), `under the mouse stands what it is (${await text('#tip')})`);
 await clickTile(spot.x, spot.y);
-expect((await marks()) === 0 && (await page.isVisible('#info [data-send*="dig.mark"]')), 'a click on a group only opens its window, with a button to dig');
+expect((await marks()) === 0 && (await page.isVisible('#gizmos [data-send*="dig.mark"]')), 'a click on a group only opens its window, with a button to dig');
 await shot('54-group');
 await wordsWhole('the window of a rock or vein');
-await press('#info [data-send*="dig.mark"]');
+await press('#gizmos [data-send*="dig.mark"]');
 const patch = await marks();
 expect(patch > 0, `the button orders the whole group (${patch})`);
 await shot('54-marked');
@@ -1341,7 +1578,7 @@ await page.keyboard.press('KeyG');
 await wait(150);
 expect((await marks()) === 0, 'the key takes the order off again');
 await page.keyboard.press('Escape');
-await press('#work [data-id="dig"]');
+await tool('dig');
 {
   const [a, z] = [await at(spot.x, spot.y), await at(spot.x + 5, spot.y + 5)];
   const seen = await page.evaluate(() => globalThis.nightMachine.screenOf(0, 0));
@@ -1359,6 +1596,8 @@ await press('#work [data-id="dig"]');
 }
 // The stone aboard fills the racks, so nobody goes for more of it. Ore there is none yet.
 await markNearest('ore', 4);
+// What comes now is about moments outside, so the hours do not fly.
+rushes = false;
 await press('#pause');
 const outside = (b) => b.otters.filter((o) => [b.deck, ...b.joined].every((m) => o.x < m.x || o.y < m.y || o.x >= m.x + b.deck.size || o.y >= m.y + b.deck.size));
 await playOn('an otter digs outside', (x) => outside(x.state.battle).some((o) => o.dig && o.carry), 40);
@@ -1370,22 +1609,28 @@ expect((await page.locator('[data-chip^="rack."], [data-chip^="locked."]').count
 // It waits for whoever is outside, and says so on its button.
 await page.keyboard.press('m');
 await wait(250);
-expect(await page.locator('#drive.on').count() === 1, 'the key takes the tool for driving');
 await pointAt(-9, -8, false);
 await shot('57-where-to');
 await pointAt(-9, -8, true);
-// The button changes with the next picture, and those of the look are slow here.
-for (let i = 0; i < 20 * PATIENCE && (await page.locator('#drive.on').count()); i++) await wait(100);
-expect(!(await page.locator('#drive.on').count()), 'one click, and the tool is put away');
 await wait(200);
+const sent = (await battle()).travel;
+expect(sent.leaving && sent.way !== null, `the key takes the tool for driving (${JSON.stringify(sent.way)})`);
+await generator();
 expect((await battle()).travel.leaving && (await text('#driveHint')).includes('기다리는'), `the machine waits for those outside (${await text('#driveHint')})`);
 await wordsWhole('waiting to leave');
 await shot('57-waiting');
 await press('#drive');
 await wait(150);
 expect(!(await battle()).travel.leaving && (await battle()).travel.phase === 'anchored', 'the same button calls it off');
+await generator();
 await press('#drive');
+await wait(150);
+expect(!(await page.isVisible('#info')), 'the button for driving shuts the card');
 await pointAt(-9, -8, true);
+const course = JSON.stringify((await battle()).travel.way);
+await pointAt(8, -8, true);
+expect(JSON.stringify((await battle()).travel.way) === course, 'one click, and the tool is put away');
+await closeCard();
 await until('it leaves with everybody aboard', (x) => x.state.battle.travel.phase === 'moving' && outside(x.state.battle).length === 0, 40);
 await wait(600);
 await shot('58-driving-with-the-rig-up');
@@ -1399,7 +1644,7 @@ await shot('59-arrived');
 await press('#pause');
 await page.keyboard.press('c');
 const rack = await openRack(true);
-expect((await page.locator('#info .goods div').count()) > 1, 'a click on a rack lists the goods of the whole block');
+expect((await page.locator('#info .accepts button b').count()) > 1, 'a click on a rack lists the goods of the whole block');
 await panelWhole('the racks');
 await shot('60-racks');
 await bothLanguages('racks');
@@ -1417,7 +1662,7 @@ const RAID = 34;
 await debug({ type: 'debug.raid', count: RAID });
 await until('the alarm', (x) => x.state.battle.raid !== null, 3);
 await wait(400);
-expect(/^습격: . 쪽에서$/.test(await text('[data-chip="raid"]')), `the alarm shows a direction and no number (${await text('[data-chip="raid"]')})`);
+expect(/^습격: . 쪽에서\n포탑 꺼짐: 레버를 내리세요$/.test(await text('[data-chip="raid"]')), `the alarm shows a direction and no number (${await text('[data-chip="raid"]')})`);
 // Longer than the whole alarm: it must still go on afterwards. The picture comes after the pause: without a graphics
 // card it takes longer than the alarm.
 await press('#pause');
@@ -1431,10 +1676,14 @@ await wait(1500);
 for (let i = 0; look && i < 20 && (await page.evaluate(() => globalThis.wails)) <= during; i++) await wait(500);
 const after = await page.evaluate(() => globalThis.wails);
 expect(before > 0 && during === before && after > during, `a long pause holds the alarm and does not kill it (${before}, ${during}, ${after} wails)`);
+await press('[data-chip="raid"]');
+expect(await page.isVisible('#lever'), 'the alarm leads to the generator, where the lever is');
 await press('#lever');
 expect((await battle()).leverDown, 'the lever is down');
+await closeCard();
+await page.keyboard.press('c');
 await wait(2500);
-expect((await page.isVisible('#load .taken')) && (await text('#load')).trim() === '', 'a bar at the lever shows the power, without words');
+expect((await page.isVisible('#load .bar')) && (await page.locator('#load .bar i').count()) > 0 && (await text('#load')).trim() === '', 'a bar at the lever shows the power, without words');
 await clear('during a raid');
 await wordsWhole('during a raid');
 // Plans can be made in the middle of it, and taken back by button or key.
@@ -1463,8 +1712,9 @@ await wordsWhole('during a raid');
   await clear('planning in a raid');
   await wordsWhole('planning in a raid');
   await shot('40-planning-in-a-raid');
-  await press('#work [data-id="undo"]');
+  await tool('undo');
   expect((await plans()) === had, 'the button takes it back');
+  await tool('wall');
   await clickTile(...spot);
   await page.keyboard.press('Control+z');
   await wait(150);
@@ -1483,11 +1733,11 @@ await speed(1);
 await wait(1500);
 await shot('07-raid');
 expect(new RegExp(`남은 적 \\d+ / ${RAID}$`).test(await text('[data-chip="raid"]')), `from the first strike it counts (${await text('[data-chip="raid"]')})`);
-await press('[data-chip="raid"]');
-expect(/첫 공격 뒤 \d+:\d\d/.test(await text('#info')), 'its panel says how long the fight has lasted');
-await wordsWhole('the panel of a raid');
-await page.keyboard.press('Escape');
-await page.keyboard.press('c');
+await page.hover('[data-chip="raid"]');
+await settled(200);
+expect(/첫 공격 뒤 \d+:\d\d/.test(await text('#tip')), `its note says how long the fight has lasted (${await text('#tip')})`);
+await wordsWhole('the note of a raid');
+await page.mouse.move(width / 2, height / 2);
 // A turret with a target but no power: the red light on the map, and the reason at the mouse. There must be one.
 let off = false;
 for (const end = Date.now() + 25000 * PATIENCE; Date.now() < end && !off; await wait(60)) {
@@ -1504,7 +1754,8 @@ for (const end = Date.now() + 25000 * PATIENCE; Date.now() < end && !off; await 
     await page.mouse.move(p.x, p.y, { steps: 3 });
     await settled(200);
     expect((await text('#tip')).includes('꺼짐'), 'a turret that is off says why');
-    expect(!(await page.isVisible('#powerBox')) && !/대기 전력|켜진 포탑/.test(await text('#bar')), 'the top of the screen says nothing about turret power');
+    const standing = await page.evaluate(() => ['left', 'top', 'time'].map((id) => document.getElementById(id).textContent).join(' '));
+    expect(!/대기 전력|켜진 포탑/.test(standing), 'the standing display says nothing about turret power');
     await shot('08-turret-off');
     await wordsWhole('a turret that is off');
   }
@@ -1514,6 +1765,7 @@ expect(off, 'a large raid leaves a turret without power');
 const w = await playOn('the raid is over', (x) => !x.state.battle.raid, 90);
 expect(!w.over && w.state.battle.records[0].clearTick >= 0, 'the raid is beaten');
 await wait(200);
+await press('[data-chip="result"]');
 const [record] = (await battle()).records;
 const killed = Object.values(record.kills).reduce((x, y) => x + y, 0);
 expect((await text('#raidResult')) === `✕습격 결과처치${killed}잃은 벽${record.wallsWrecked}잃은 포탑${record.turretsWrecked}쓰러진 수달${record.downed.length}` && !(await paused()), `a note says what it cost (${await text('#raidResult')})`);
@@ -1530,8 +1782,13 @@ expect(!(await page.isVisible('#table')) && !(await paused()), 'Esc closes the l
 await press('#raidResult [data-close]');
 expect(!(await page.isVisible('#raidResult')), 'the note goes when it is closed');
 if ((await battle()).leverDown) {
-  expect(!(await page.locator('#drive.locked').count()), 'with the raid over, depart is not locked by the lever');
-  await press('#chips .act');
+  await generator();
+  expect((await page.locator('#drive').count()) === 1 && !(await page.locator('#drive.locked').count()), 'with the raid over, depart is not locked by the lever');
+  await closeCard();
+  await press('[data-chip="lever"]');
+  await press('#lever');
+  await closeCard();
+  await page.keyboard.press('c');
 }
 expect(!(await battle()).leverDown, 'the lever is up again');
 // What fell in the raid is put on order without a word, and the switch leaves it lying.
@@ -1549,6 +1806,8 @@ const fallen = ({ state: { battle: b, map } }) => [b.jobs.filter((j) => j.kind =
 const [orders, down] = fallen(await until('the fallen walls are on order', (x) => fallen(x)[0] >= fallen(x)[1], 5));
 expect(orders === down && down > 0, `every fallen wall is on order by itself (${orders} of ${down})`);
 const repairs = async () => fallen(await world())[0];
+await openBuild();
+await press('[data-drawer="orders"]');
 expect((await page.locator('#work [data-id="rebuild"].on').count()) === 1, 'auto rebuild is on from the start');
 await shot('21-repairs-by-themselves');
 await press('#pause');
@@ -1567,6 +1826,10 @@ await debug({ type: 'debug.goods', item: 'steel', amount: 100 });
 await press('#pause');
 await playOn('repairs done', (x) => Object.values(x.state.map.base).every((b) => !b.wrecked) && !x.state.battle.raid, 60);
 
+}
+
+// ---------------------------------------------------------------- a chase
+if (plays('chase')) {
 // A chase: 40 monsters behind a moving machine, at full frame rate. From the start of the day: no raid comes shortly
 // before the dark.
 await open('#startLast');
@@ -1615,10 +1878,10 @@ if (look) {
   expect(load.drawCalls <= 300 && load.triangles <= 1e6 && load.lights <= 16 && load.shadowLights <= 4 && load.bakedMB <= 256, 'the look stays inside its limits');
 }
 // The script time of the look is measured on a machine that also paints in software, so it is only written down.
-expect(crowd > 20 && (look || (own < 8 && (large || frames.fps >= 55))), `chase with ${crowd} monsters: ${frames.fps.toFixed(1)} frames a second, ${own.toFixed(1)} ms of our own work a frame, ${frames.slow} of ${many} frames late`);
+expect(crowd > 20 && (look || blind || (own < 8 && (large || frames.fps >= 55))), `chase with ${crowd} monsters: ${frames.fps.toFixed(1)} frames a second, ${own.toFixed(1)} ms of our own work a frame, ${frames.slow} of ${many} frames late`);
 await clear('a chase');
 await wordsWhole('a chase');
-await press('#lever');
+await atGenerator('#lever');
 await until('the turrets wake', (x) => x.state.battle.travel.phase === 'anchored', 40);
 expect((await battle()).leverDown, 'pulling the lever on the move anchors first');
 }
@@ -1626,30 +1889,31 @@ expect((await battle()).leverDown, 'pulling the lever on the move anchors first'
 /** Is the line about leaving there? */
 const urgent = async () => ((await page.isVisible('#banner')) ? 1 : 0);
 /** Plays to the two-hour warning before the dark. */
-const toWarning = async () => {
+const toWarning = rushing(async () => {
   for (const end = Date.now() + 150000 * PATIENCE; Date.now() < end && !(await urgent()); await wait(60)) {
     const { over, state: { battle: b } } = await world();
     if (over) break;
-    if ((b.raid !== null) !== b.leverDown) await press('#lever');
-    if (b.travel.phase === 'moving') await press('#drive');
+    if ((b.raid !== null) !== b.leverDown) await keyLever();
+    if (b.travel.phase === 'moving') await atGenerator('#drive');
     if (!(await fast()) && !(await urgent())) await speed(12);
   }
   expect((await urgent()) > 0, 'the warning comes before the dark');
   await wait(300);
   expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the warning sets normal speed');
-};
+});
 
 // ---------------------------------------------------------------- the big raid at once: shells, heat and fire
 if (plays('fight')) {
 await open('#startRaid');
 expect((await battle()).monsters.length === 0, 'the third start begins before its raid');
 await wordsWhole('the third start');
-await speed(3);
+await speed(RUSH ? 12 : 3);
 await until('the alarm of the big raid', (w) => w.state.battle.raid !== null, 40);
 await speed(1);
-await press('#lever');
+await atGenerator('#lever');
 expect((await battle()).leverDown, 'the lever goes down');
-await speed(3);
+await page.keyboard.press('c');
+await speed(RUSH ? 12 : 3);
 await until('a flame turret burns', (w) => w.state.battle.monsters.some((m) => m.heat > 300), 60);
 await speed(1);
 await wait(700);
@@ -1675,7 +1939,11 @@ await wordsWhole('the warning');
 await lineFree('the warning');
 await bothLanguages('the warning');
 expect((await kept('-warning')) !== null, 'the warning makes a save of its own');
+await press('#banner');
+expect(await page.isVisible('#lever'), 'the line about leaving leads to the generator');
 await press('#drive');
+await closeCard();
+await page.keyboard.press('c');
 await until('the machine moves', (x) => x.state.battle.travel.phase === 'moving', 12);
 await speed(12);
 await until('the dark', (x) => x.state.battle.era.dark, 30);
@@ -1684,14 +1952,17 @@ await speed(1);
 await wait(4000);
 expect((await text('#eraCredit')).includes('30초'), 'in the dark the line shows what is left for stops');
 await shot('11-dark-era');
+await generator();
+await panelWhole('the generator in the dark');
 await press('[data-course="-1,1"]');
 await wait(1500);
 expect((await page.locator('[data-course="-1,1"].on').count()) === 1 && (await battle()).travel.step.dx === -1 && (await battle()).travel.step.dy === 1, 'an arrow turns it to another direction in the dark');
 await shot('11-dark-slanting');
+await closeCard();
 await clear('the dark era');
 await wordsWhole('the dark era');
 await speed(12);
-await press('#drive');
+await atGenerator('#drive');
 const { state } = await until('the grace runs', (x) => x.state.battle.era.grace >= 0, 10);
 expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the grace sets normal speed');
 const said = Number(/(\d+)초 안에 출발/.exec(await text('#banner'))?.[1]);
@@ -1700,7 +1971,7 @@ expect(/이번 멈춤 \d+초 · 전체 여유 \d+초/.test(await text('#eraCredi
 await shot('12-grace');
 await wordsWhole('the grace');
 await clear('the grace');
-await press('#drive');
+await atGenerator('#drive');
 await until('moving again', (x) => x.state.battle.travel.phase === 'moving' && x.state.battle.era.grace < 0, 15);
 const w = await playOn('the light', (x) => x.state.battle.era.survived > 0, 200);
 await wait(500);
@@ -1721,7 +1992,9 @@ try {
 await press('#result [data-act="goOn"]');
 await wait(300);
 expect(!(await page.isVisible('#result')) && !(await paused()), 'the game goes on after it');
-expect((await text('#driveName')) === '정박' && (await text('#eraFuel')).endsWith('/ 50시간'), `driving in the light the line shows the ordinary goal (${await text('#eraFuel')})`);
+await generator();
+expect((await text('#drive b')) === '정박' && (await text('#eraFuel')).endsWith('/ 50시간'), `driving in the light the line shows the ordinary goal (${await text('#eraFuel')})`);
+await closeCard();
 // The record opens in the game too.
 await page.setInputFiles('#file', file);
 await wait(400);
@@ -1763,21 +2036,27 @@ const fuelAboard = [...Object.values(has.stock), ...has.objects.map((o) => o.hol
 await debug({ type: 'device.power', object: (await find('rig')).id, on: false });
 await debug({ type: 'debug.goods', item: 'shale', amount: 490 - fuelAboard });
 await toWarning();
-expect(/\d+초 뒤에 출발하면 연료가 충분합니다/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `it does not say to leave while that wastes fuel (${await text('#banner')})`);
+await generator();
+expect((await page.locator('#drive').count()) === 1 && /\d+초 뒤에 출발하면 연료가 충분합니다/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `it does not say to leave while that wastes fuel (${await text('#banner')})`);
 await shot('22-wait');
+await closeCard();
 await clear('the wait');
 await wordsWhole('the wait');
-await press('#drive');
+await atGenerator('#drive');
 await until('the machine drives too early', (x) => x.state.battle.travel.phase === 'moving', 12);
 await wait(200);
 expect((await text('#banner')).includes('정박했다가'), 'on the way too early it says to anchor again');
 await shot('23-anchor-again');
 await wordsWhole('anchor again');
-await press('#drive');
+await atGenerator('#drive');
 await until('it is time', (x) => x.state.battle.travel.phase === 'anchored', 12);
+if (RUSH) await speed(12);
+await generator();
 for (const end = Date.now() + 40000 * PATIENCE; Date.now() < end && !(await page.locator('#drive.urgent').count()); ) await wait(100);
-expect((await text('#banner')).includes('지금 출발하세요'), 'then it says to leave');
-await speed(12);
+expect((await page.locator('#drive.urgent').count()) === 1 && (await text('#banner')).includes('지금 출발하세요'), 'then it says to leave');
+await closeCard();
+// Not pressed again when it is on: the automatic pause may come between, and would be ended.
+if (!RUSH) await speed(12);
 await until('the automatic pause', (x) => x.state.battle.era.dark, 30);
 await wait(300);
 expect(await paused(), 'the dark finds the machine standing: one automatic pause');
@@ -1825,21 +2104,21 @@ await wordsWhole('anchor and dig');
 await press('#era');
 await lineFree('anchor and dig');
 /** Drives at full speed whatever the lines say, and answers raids. */
-const driveOn = async (what, test, seconds) => {
+const driveOn = rushing(async (what, test, seconds) => {
   for (const end = Date.now() + seconds * PATIENCE * 1000; Date.now() < end; await wait(100)) {
     const x = await world();
     if (test(x) || x.over) return x;
     const b = x.state.battle;
-    if (b.raid && !b.leverDown) await press('#lever');
+    if (b.raid && !b.leverDown) await keyLever();
     else if (!b.raid && b.travel.phase === 'anchored' && (x.state.battle.objects.find((o) => o.def === 'heart').holds.shale ?? 0) > 0) await go();
     if (!(await fast())) await speed(12);
   }
   fail(`timed out: ${what}`);
   return world();
-};
+});
 await driveOn('the dark', (x) => x.state.battle.era.dark && x.state.battle.travel.phase === 'moving', 120);
 await speed(1);
-await press('#drive');
+await atGenerator('#drive');
 await wait(300);
 await press('#options');
 await press('#toTitle');
@@ -1892,7 +2171,9 @@ await open('#startLast');
 expect((await kept()) === lastKept, 'the old save stays until the new run is saved');
 await debug({ type: 'debug.raid', count: 150 });
 await until('the alarm of the last raid', (x) => x.state.battle.raid !== null, 3);
-for (const end = Date.now() + 90000 * PATIENCE; Date.now() < end && !(await world()).over; await wait(100)) if (!(await fast())) await speed(12);
+await rushing(async () => {
+  for (const end = Date.now() + 90000 * PATIENCE; Date.now() < end && !(await world()).over; await wait(100)) if (!(await fast())) await speed(12);
+})();
 await wait(400);
 expect((await world()).over?.reason === 'battle.lose.allDown' && (await page.isVisible('#result')), 'the base falls when nobody pulls the lever');
 expect(!(await page.isVisible('#result [data-act="load"]')), 'a save of another run is not offered');
@@ -1907,6 +2188,6 @@ expect((await battle()).travel.phase === 'folding', 'the buttons act on the new 
 }
 await browser.close();
 // ---------------------------------------------------------------- windows of many sizes: a check of its own
-if (plays('sizes') && !look) expect(spawnSync(process.execPath, [join(root, 'tools', 'fit-check.mjs')], { stdio: 'inherit' }).status === 0, 'every panel can be seen and clicked in windows of every size (tools/fit-check.mjs)');
+if (plays('sizes') && painter === 'plain') expect(spawnSync(process.execPath, [join(root, 'tools', 'fit-check.mjs'), 'all', 'all'], { stdio: 'inherit' }).status === 0, 'every panel can be seen and clicked in windows of every size (tools/fit-check.mjs)');
 console.log(problems.length === 0 ? `browser ${tag}: all good` : `browser ${tag}: ${problems.length} problem(s)`);
 process.exit(problems.length === 0 ? 0 : 1);

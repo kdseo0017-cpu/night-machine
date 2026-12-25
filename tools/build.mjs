@@ -2,11 +2,15 @@
 //   node tools/build.mjs          -> game + tools
 //   node tools/build.mjs game     -> dist/night-machine.html (one self-contained file)
 //   node tools/build.mjs light    -> dist/night-machine-light.html (the same game, starting in the light picture)
+//   node tools/build.mjs release  -> dist/night-machine-release.html (as players get it: debug tools only in the developer mode)
 //   node tools/build.mjs tools    -> dist/tools/<name>.mjs for every tools/<name>.ts CLI
+//   node tools/build.mjs bench [name.html]  -> dist/look-bench.html (the game with readable names, for tools/look-bench.mjs)
+//   node tools/build.mjs look-compare [commit]  -> dist/look-compare.html (HIGH before and after, to be measured on a real graphics card;
+//                                             by hand: needs the git history and the scenes of dist/tools/look-scenes.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,31 +19,39 @@ const target = process.argv[2] ?? 'all';
 mkdirSync(join(root, 'dist'), { recursive: true });
 
 /** One self-contained page: script, style and baked pictures go into the html. */
-async function buildPage({ entry, page, css = '', out, plugins = [], quality = '' }) {
+async function buildPage(o) {
+  const text = (await pageOf(o)).replace('<!--__BAKED__-->', bakedTexts);
+  writeFileSync(join(root, 'dist', o.out), text);
+  console.log(`built dist/${o.out} ${(text.length / 1024).toFixed(0)} KB`);
+}
+
+/** Baked pictures travel inside the page as text; src/ui/look/gl/baked.ts unpacks them. */
+function bakedTexts() {
+  const dir = join(root, 'src', 'ui', 'look', 'baked');
+  const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort();
+  return baked.map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`).join('\n');
+}
+
+/** The page without its baked pictures. */
+async function pageOf({ entry, page, css = '', plugins = [], quality = '', minify = true, release = false }) {
   const js = await build({
     entryPoints: [entry],
     bundle: true,
     format: 'iife',
     platform: 'browser',
     target: 'es2022',
-    minify: true,
+    minify,
     write: false,
     legalComments: 'eof', // the licence line of three.js stays in the page
     plugins,
   });
-  const html = readFileSync(page, 'utf8').replace('<html ', quality ? `<html data-quality="${quality}" ` : '<html ');
+  const html = readFileSync(page, 'utf8').replace('<html ', `<html ${quality ? `data-quality="${quality}" ` : ''}${release ? 'data-release ' : ''}`);
   if (!['/*__JS__*/', '<!--__BAKED__-->', ...(css ? ['/*__CSS__*/'] : [])].every((mark) => html.includes(mark))) {
     throw new Error(`${page} must contain the placeholders /*__CSS__*/, /*__JS__*/ and <!--__BAKED__-->`);
   }
   // Escape "</script" inside the bundle so it cannot close the inline script tag early.
   const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-  // Baked pictures travel inside the page as text; src/ui/look/gl/baked.ts unpacks them.
-  const dir = join(root, 'src', 'ui', 'look', 'baked');
-  const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort();
-  const texts = baked.map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`);
-  const text = html.replace('/*__CSS__*/', () => css).replace('<!--__BAKED__-->', () => texts.join('\n')).replace('/*__JS__*/', () => code);
-  writeFileSync(join(root, 'dist', out), text);
-  console.log(`built dist/${out} ${(text.length / 1024).toFixed(0)} KB`);
+  return html.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => code);
 }
 
 async function buildGame(more = {}) {
@@ -47,7 +59,7 @@ async function buildGame(more = {}) {
   for (const f of ['index.html', 'style.css', 'main.ts']) {
     if (!existsSync(join(ui, f))) throw new Error(`build game: missing src/ui/${f}`);
   }
-  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: readFileSync(join(ui, 'style.css'), 'utf8'), out: 'night-machine.html', ...more });
+  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: ['style.css', 'startScreen.css'].map((f) => readFileSync(join(ui, f), 'utf8')).join(''), out: 'night-machine.html', ...more });
 }
 
 /** The commit whose look the firing range shows as "before": the last one before the guns were worked on. */
@@ -62,6 +74,33 @@ async function buildRange() {
   copyFileSync(join(range, 'side.ts'), join(old, 'tools', 'range', 'side.ts'));
   const plugins = [{ name: 'before', setup: (b) => b.onResolve({ filter: /^\.\/before$/ }, () => ({ path: join(old, 'tools', 'range', 'side.ts') })) }];
   await buildPage({ entry: join(range, 'range.ts'), page: join(range, 'range.html'), out: 'firing-range.html', plugins });
+}
+
+/** The trunk before the look was made cheaper. */
+const SLOW = '0b289d6';
+
+async function buildCompare(commit = SLOW) {
+  const own = join(root, 'tools', 'look-compare');
+  const old = join(root, 'dist', 'compare-before');
+  const scenes = ['day', 'night', 'raid200'].map((name) => [name, join(root, 'dist', 'bench', `${name}.json`)]);
+  for (const [, file] of scenes) if (!existsSync(file)) throw new Error(`no ${file}: node tools/build.mjs tools && node dist/tools/look-scenes.mjs`);
+  rmSync(old, { recursive: true, force: true });
+  // This game with the look of then: both sides play the same scenes by the same rules.
+  cpSync(join(root, 'src'), join(old, 'src'), { recursive: true });
+  rmSync(join(old, 'src', 'ui', 'look'), { recursive: true });
+  execFileSync('tar', ['-x', '-C', old], { input: execFileSync('git', ['archive', commit, 'src/ui/look'], { cwd: root, maxBuffer: 1 << 28 }) });
+  const part = (id, text) => `<script type="text/plain" id="${id}">${Buffer.from(text).toString('base64')}</script>`;
+  const side = async (from) => {
+    const ui = join(from, 'src', 'ui');
+    const text = await pageOf({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: readFileSync(join(ui, 'style.css'), 'utf8') });
+    // Inside a frame there is no address to write #dev into.
+    if (!text.includes('.test(location.hash)')) throw new Error('build look-compare: the developer mode is asked for in another way');
+    return text.replaceAll('.test(location.hash)', '.test("#dev")');
+  };
+  const parts = [part('before', await side(old)), part('after', await side(root)), part('inside', readFileSync(join(own, 'inside.js'), 'utf8')), ...scenes.map(([name, file]) => part(`scene:${name}`, readFileSync(file, 'utf8')))];
+  const text = readFileSync(join(own, 'compare.html'), 'utf8').replace('<!--__BAKED__-->', bakedTexts).replace('/*__PARTS__*/', () => parts.join('\n'));
+  writeFileSync(join(root, 'dist', 'look-compare.html'), text);
+  console.log(`built dist/look-compare.html ${(text.length / 1024).toFixed(0)} KB: ${commit} and this one`);
 }
 
 async function buildTools() {
@@ -83,7 +122,10 @@ async function buildTools() {
 
 if (target === 'game') await buildGame();
 else if (target === 'light') await buildGame({ out: 'night-machine-light.html', quality: 'light' });
+else if (target === 'release') await buildGame({ out: 'night-machine-release.html', release: true });
+else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false });
 else if (target === 'range') await buildRange();
+else if (target === 'look-compare') await buildCompare(process.argv[3]);
 else if (target === 'all') {
   if (existsSync(join(root, 'src', 'ui', 'main.ts'))) await buildGame();
   else console.log('skip game: src/ui/main.ts does not exist yet');

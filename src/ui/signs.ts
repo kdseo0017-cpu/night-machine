@@ -38,7 +38,7 @@ export interface Stand {
 export interface Signs {
   preview: Preview | null;
   /** The field of fire of this weapon or step, as if it stood on `tile`. */
-  fire: { def: string; tile: number } | null;
+  fire: { def: string; tile: number; /** Others of its kind that are picked with it: their fields are one. */ more?: readonly number[] } | null;
   /** Who would fire, and who would lack the power, with the turret in hand where it is held (`Controls.gauge`). */
   power?: Outlook | null;
   hover: { tile: number; refused: boolean } | null;
@@ -46,9 +46,11 @@ export interface Signs {
   frame: readonly number[];
   /** The tiles of the room whose panel is open, or of the rocks or the vein. */
   room: readonly number[];
+  /** What a row of the generator's card speaks of: the things with power and those without. */
+  lit?: { fed: readonly number[]; without: readonly number[] } | null;
   patch: readonly number[];
   marking: Marking | null;
-  /** The launcher that is being aimed. */
+  /** What is being aimed by hand: a launcher, or the picked turrets. */
   aim: Aim | null;
   /** With something in hand that hangs on the hull: the tiles of the ground before which it can. */
   spots: readonly number[];
@@ -86,11 +88,11 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     if (cfg.weapons[preview.def] || cfg.objects[preview.def]?.firingStep) fire = { def: preview.def, tile: preview.tile };
   } else if (inspected >= 0 && !controls.floor) {
     const mount = map.mount[String(inspected)];
-    fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected } : stepOn(inspected);
+    fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected, ...(controls.every ? { more: controls.guns(board).filter((t) => t !== inspected) } : {}) } : stepOn(inspected);
   } else if (controls.selected >= 0 && at >= 0) fire = stepOn(at);
 
   const aim = watching ? null : controls.aimed(board);
-  const hovers = !preview && !aim && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
+  const hovers = !preview && !(aim && 'otter' in aim.by) && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
   const hover = hovers ? { tile: at, refused: controls.tool.kind === 'demolish' || (controls.sends(board) && controls.sendProblem(board) !== null) } : null;
 
   let frame: readonly number[] = [];
@@ -178,6 +180,14 @@ export function borderOf(tiles: readonly number[], width: number): [tile: number
 export function deviceLamp(board: Board, o: Board['b']['objects'][number]): 'works' | 'needs' | 'rests' {
   const status = deviceStatus(board, o);
   return status === 'working' ? 'works' : NEEDS.has(status) ? 'needs' : 'rests';
+}
+
+/** Why a device stands still, as a sign over it: only what does not pass by itself (nobody at it just now is for the lamp alone). */
+export type StandSign = 'input' | 'room' | 'power' | 'nobody' | 'off';
+const STANDS: Partial<Record<DeviceStatus, StandSign>> = { noInput: 'input', noRoom: 'room', noPower: 'power', nobody: 'nobody', off: 'off' };
+
+export function standSign(board: Board, o: Board['b']['objects'][number]): StandSign | null {
+  return STANDS[deviceStatus(board, o)] ?? null;
 }
 
 /** How far a plan has come, 0-1. */

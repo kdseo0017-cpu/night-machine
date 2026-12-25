@@ -1,0 +1,68 @@
+// Proves the checks: builds the game with five faults put in on purpose, one page each, and asks whether the check that is
+// there for it finds it, and does not find it in the page as it is.
+//   npm run build && node tools/check/faults.mjs [names=all]
+// Nothing under src/ is touched: each page is built from a copy in dist/faults. Exits 1 when a fault stays unseen.
+import { spawn } from 'node:child_process';
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { root, sideBySide } from './kit.mjs';
+
+/** `file` gets `put` in the place of `old` (at its end without one); `check` has to say `says`. */
+const FAULTS = {
+  pushedOff: {
+    fault: 'the lever is pushed off the page at 838',
+    file: 'src/ui/style.css', put: '\n@media (max-width: 900px) { #lever { translate: 90px 0; } }\n',
+    check: ['tools/fit-check.mjs', 'peace', '838x870'], says: /#lever .*(outside|cut off|window)/,
+  },
+  overlapping: {
+    fault: 'the list of otters lies over the bar at the top',
+    file: 'src/ui/style.css', put: '\n#left { translate: 0 -40px; }\n',
+    check: ['tools/fit-check.mjs', 'peace', '960x870'], says: /#(bar|left|crew).* (and|under) #(bar|left|crew)/,
+  },
+  wrongTile: {
+    fault: 'a click means the tile to the right of it',
+    file: 'src/ui/look/pick.ts', old: 'const x = camera.tileX(px);', put: 'const x = camera.tileX(px) + 1;',
+    check: ['tools/behave.mjs', 'hand'], says: /FAIL|BROKE OFF/,
+  },
+  blackLight: {
+    fault: 'the light picture is black',
+    file: 'src/ui/look/gl/post.ts', old: 'value = tier.exposure;', put: 'value = this.lean ? 0 : tier.exposure;',
+    check: ['tools/look.mjs', 'raidLight', '--out=blackLight'], says: /FAIL raidLight: it is black/,
+  },
+  missingModel: {
+    fault: 'the racks for materials never come into the picture',
+    file: 'src/ui/look/stamp.ts', old: '    this.scene.add(object);\n    object.begin();', put: '    if (!thing.lidded) this.scene.add(object);\n    object.begin();',
+    check: ['tools/look.mjs', 'base', '--out=missingModel'], says: /FAIL base: something is missing/,
+  },
+};
+
+const run = (args, cwd, env = {}) => new Promise((done) => {
+  const child = spawn(process.execPath, args, { cwd, env: { ...process.env, ...env } });
+  let said = '';
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => (said += data));
+  child.on('close', (status) => done({ said, status }));
+});
+
+const names = process.argv[2] ? process.argv[2].split(',') : Object.keys(FAULTS);
+let unseen = 0;
+await sideBySide(names, async (name) => {
+  const { fault, file, old, put, check, says } = FAULTS[name];
+  const at = join(root, 'dist', 'faults', name);
+  rmSync(at, { recursive: true, force: true });
+  mkdirSync(join(at, 'tools'), { recursive: true });
+  cpSync(join(root, 'src'), join(at, 'src'), { recursive: true });
+  cpSync(join(root, 'tools', 'build.mjs'), join(at, 'tools', 'build.mjs'));
+  symlinkSync(join(root, 'node_modules'), join(at, 'node_modules'));
+  const text = readFileSync(join(at, file), 'utf8');
+  if (old && text.split(old).length !== 2) throw new Error(`${name}: the place in ${file} is not there any more`);
+  writeFileSync(join(at, file), old ? text.replace(old, () => put) : text + put);
+  const built = await run([join(at, 'tools', 'build.mjs'), 'game'], at);
+  if (built.status !== 0) throw new Error(`${name}: ${built.said}`);
+  const [bad, good] = await Promise.all([run(check, root, { CHECK_PAGE: join(at, 'dist', 'night-machine.html') }), run([...check.slice(0, 2), ...check.slice(2).map((x) => (x.startsWith('--out') ? `${x}-not` : x))], root)]);
+  const found = bad.said.split('\n').find((line) => says.test(line));
+  const anyway = good.said.split('\n').find((line) => says.test(line));
+  const ok = found && bad.status !== 0 && !anyway;
+  if (!ok) unseen++;
+  console.log(`${ok ? 'found ' : 'UNSEEN'} ${fault}\n       ${check.join(' ')}\n       ${ok ? found.trim().slice(0, 200) : `${anyway ? `also without the fault: ${anyway.slice(0, 200)}` : bad.said.split('\n').slice(-12).join('\n       ')}`}`);
+}, 2);
+process.exit(unseen === 0 ? 0 : 1);

@@ -56,7 +56,7 @@ describe('the workbench', () => {
     const t = house(['crafting']);
     const id = putObject(t, 'workbench', 6, 1);
     give(t, { tile: t.at(6, 6) }, 'steel', 60);
-    t.step({ type: 'target.set', item: PART, amount: 4, noLimit: false });
+    t.step({ type: 'target.set', item: PART, way: 'stock', amount: 4 });
     t.until(() => have(t, PART) === 4, 4 * EACH);
     t.run(HOUR);
     expect([have(t, PART), have(t, 'steel')]).toEqual([4, 60 - 4 * 3]);
@@ -67,7 +67,7 @@ describe('the workbench', () => {
     const t = house(['crafting']);
     const id = putObject(t, 'workbench', 6, 1);
     give(t, { tile: t.at(6, 6) }, 'steel', 60);
-    t.step({ type: 'target.set', item: PART, amount: 2, noLimit: false });
+    t.step({ type: 'target.set', item: PART, way: 'stock', amount: 2 });
     t.until(() => (byId(t, id).holds.steel ?? 0) > 0, HOUR);
     expect(byId(t, id).holds.steel).toBe(2 * 3);
   });
@@ -76,7 +76,7 @@ describe('the workbench', () => {
     const t = house(['crafting']);
     for (const [x, y] of [[6, 1], [6, 6], [1, 6]] as const) putObject(t, 'workbench', x, y);
     give(t, { tile: t.at(3, 6) }, 'steel', 60);
-    t.step({ type: 'target.set', item: PART, amount: 5, noLimit: false });
+    t.step({ type: 'target.set', item: PART, way: 'stock', amount: 5 });
     t.run(5 * EACH);
     expect(have(t, PART)).toBe(5);
   });
@@ -115,7 +115,7 @@ describe('the workbench', () => {
     for (const amount of [0, component - 2]) {
       const t = house(['crafting', 'construction']);
       const id = putObject(t, 'workbench', 6, 1);
-      t.step({ type: 'target.set', item: PART, amount, noLimit: false });
+      t.step({ type: 'target.set', item: PART, way: 'stock', amount });
       give(t, { tile: t.at(6, 6) }, 'steel', steel + 3 * (component + amount) + 30);
       t.run(HOUR + amount * EACH);
       expect(have(t, PART)).toBe(amount);
@@ -134,7 +134,7 @@ describe('the workbench', () => {
     const { steel, component } = B.objects.freezerRack!.cost as { steel: number; component: number };
     expect(component).toBe(1);
     const off = putObject(t, 'workbench', 6, 1);
-    t.step({ type: 'target.set', item: PART, amount: 1, noLimit: false });
+    t.step({ type: 'target.set', item: PART, way: 'stock', amount: 1 });
     give(t, { tile: t.at(6, 6) }, 'steel', 3);
     t.until(() => byId(t, off).progress > 0, HOUR);
     t.step({ type: 'device.power', object: off, on: false });
@@ -163,15 +163,15 @@ describe('the workbench', () => {
     expect(have(t, 'steel')).toBe(0);
   });
 
-  it('has its turn beside a smelter that never runs out of ore, also without a limit', () => {
-    for (const noLimit of [false, true]) {
+  it('has its turn beside a smelter that never runs out of ore, also without end', () => {
+    for (const endless of [false, true]) {
       const t = house([]);
       t.b.otters[0]!.marks.crafting = 'first';
       const smelter = putObject(t, 'smelter', 7, 1);
       putObject(t, 'workbench', 5, 6);
       give(t, { tile: t.at(6, 6) }, 'steel', 20);
       give(t, { object: smelter }, 'ore', 40);
-      if (noLimit) t.step({ type: 'target.set', item: PART, amount: B.day.targets[PART]!.amount, noLimit });
+      if (endless) t.step({ type: 'target.set', item: PART, way: 'endless', amount: 0 });
       t.until(() => have(t, PART) > 0, 4 * HOUR);
       expect(have(t, 'ore')).toBeGreaterThan(0);
     }
@@ -181,9 +181,9 @@ describe('the workbench', () => {
     const t = house(['crafting']);
     const id = putObject(t, 'workbench', 6, 1);
     give(t, { tile: t.at(6, 6) }, 'steel', 60);
-    t.step({ type: 'target.set', item: PART, amount: 4, noLimit: false });
+    t.step({ type: 'target.set', item: PART, way: 'stock', amount: 4 });
     t.until(() => have(t, PART) === 2 && byId(t, id).progress > 0, 4 * EACH);
-    t.step({ type: 'target.set', item: PART, amount: 1, noLimit: false });
+    t.step({ type: 'target.set', item: PART, way: 'stock', amount: 1 });
     t.run(3 * HOUR);
     expect(have(t, PART)).toBe(3);
   });
@@ -213,7 +213,7 @@ describe('the refinery', () => {
     const id = putObject(t, 'refinery', 7, 1);
     const tank = objectOf(t, 'fuelTank');
     give(t, { object: tank.id }, SHALE, 100);
-    t.step({ type: 'target.set', item: CHEM, amount: 30, noLimit: false });
+    t.step({ type: 'target.set', item: CHEM, way: 'stock', amount: 30 });
     const before = hours(t);
     t.until(() => have(t, CHEM) === 30, 6 * HOUR);
     t.until(() => (tank.holds[CHEM] ?? 0) === 30, 3 * HOUR);
