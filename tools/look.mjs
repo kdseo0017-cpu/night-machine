@@ -3,9 +3,10 @@
 //   npm run build && npm run look                       the scenes that the changed files can touch, against HEAD
 //   npm run look -- raid,dark --base=97d31c4            these scenes, against that commit
 //   npm run look -- all --base=97d31c4                  all of them, before a file is handed out
+//   npm run look -- all --alone                         only whether each is drawn at all, without an older page
 //   npm run look -- all --twice                         the page against itself: how still the scenes stand
 // Writes dist/look/sheet.png (only the scenes that differ) and every picture beside it. Exits 1 when a picture is black,
-// when things have vanished from it or when the page reported an error; whether a change is good is for the eye.
+// when things have vanished from it, or when the page or the card reported an error (every shader is asked after); whether a change is good is for the eye.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,15 +16,15 @@ import { PICTURES, take, taken } from './check/still.mjs';
 import { compare, sheet } from './check/sheet.mjs';
 
 /** What a file can touch. The first line that fits counts; a file that fits none touches every scene. */
-const FIGHT = ['raid', 'raidLight', 'driving', 'dark'];
+const FIGHT = ['raid', 'raidLight', 'driving', 'drivingLight', 'dark', 'darkLight'];
 const TOUCHES = [
   [/^(?!src\/)|\.test\.ts$|\/(sound|measure|testHouse)\.ts$/, []],
   [/^src\/ui\/(hud|panels|words|notes|guide|diary|research|skills|options|orders|saves|i18n|raising|laterSigns)\.ts$|^src\/ui\/(style\.css|index\.html)$|\/portraits\.ts$/, ['windows']],
   [/^src\/ui\/(stage|art|rays)\.ts$/, ['plain']],
   [/^src\/ui\/look\/(flames|strokes|beams|jolt|gl\/(fire|clouds|baked|bend|sprites))\.ts$|\/look\/baked\//, FIGHT],
-  [/^src\/ui\/look\/(walls|pour)\.ts$/, ['base', 'walls', 'raid', 'raidLight']],
-  [/^src\/ui\/look\/(ruts|pods|flow)\.ts$/, ['base', 'driving', 'dark']],
-  [/^src\/ui\/look\/gaze\.ts$/, ['dark']],
+  [/^src\/ui\/look\/(walls|pour)\.ts$/, ['base', 'baseLight', 'walls', 'raid', 'raidLight']],
+  [/^src\/ui\/look\/(ruts|pods|flow)\.ts$/, ['base', 'driving', 'drivingLight', 'dark', 'darkLight']],
+  [/^src\/ui\/look\/gaze\.ts$/, ['dark', 'darkLight']],
   [/^src\/ui\/look\//, Object.keys(PICTURES).filter((name) => name !== 'plain')],
 ];
 
@@ -31,6 +32,7 @@ const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8'
 const option = (name) => process.argv.find((x) => x.startsWith(`--${name}=`))?.slice(name.length + 3);
 const asked = process.argv.slice(2).filter((x) => !x.startsWith('--'))[0];
 const twice = process.argv.includes('--twice');
+const alone = process.argv.includes('--alone');
 const file = PAGE;
 built();
 const out = join(root, 'dist', 'look', option('out') ?? '');
@@ -62,9 +64,9 @@ async function pageOf(name) {
 }
 
 const base = option('base') ?? 'HEAD';
-const changed = twice ? [] : [...git('diff', '--name-only', base).split('\n'), ...git('ls-files', '--others', '--exclude-standard').split('\n')].filter(Boolean);
+const changed = twice || alone ? [] : [...git('diff', '--name-only', base).split('\n'), ...git('ls-files', '--others', '--exclude-standard').split('\n')].filter(Boolean);
 const touched = new Set(changed.flatMap((path) => (TOUCHES.find(([like]) => like.test(path)) ?? [null, Object.keys(PICTURES)])[1]));
-const names = asked === 'all' || (twice && !asked) ? Object.keys(PICTURES) : asked ? asked.split(',') : Object.keys(PICTURES).filter((name) => touched.has(name));
+const names = asked === 'all' || ((twice || alone) && !asked) ? Object.keys(PICTURES) : asked ? asked.split(',') : Object.keys(PICTURES).filter((name) => touched.has(name));
 const strange = names.filter((name) => !PICTURES[name]);
 if (strange.length > 0) throw new Error(`no such scene: ${strange.join(', ')} (${Object.keys(PICTURES).join(', ')})`);
 if (names.length === 0) {
@@ -72,33 +74,40 @@ if (names.length === 0) {
   process.exit(0);
 }
 
-const before = twice ? { page: file, commit: 'the same page' } : await pageOf(base);
+const before = twice || alone ? { page: file, commit: 'the same page' } : await pageOf(base);
 const kinds = [...new Set(names.map((name) => PICTURES[name].save))];
-const [saveNow, saveThen] = await Promise.all([saves(kinds), twice ? saves(kinds) : saves(kinds, before.tool)]);
-console.log(`${names.join(', ')} against ${before.commit} (pages and saves ready after ${seconds()})`);
+const [saveNow, saveThen] = await Promise.all([saves(kinds), twice || alone ? saves(kinds) : saves(kinds, before.tool)]);
+console.log(`${names.join(', ')} ${alone ? 'alone' : `against ${before.commit}`} (pages and saves ready after ${seconds()})`);
 
 const shots = {};
-const jobs = names.flatMap((name) => [{ name, when: 'after' }, { name, when: 'before' }]);
+const jobs = names.flatMap((name) => ['after', ...(alone ? [] : ['before'])].map((when) => ({ name, when })));
 await sideBySide(jobs, async ({ name, when }) => {
   const save = (when === 'after' ? saveNow : saveThen)[PICTURES[name].save];
   shots[`${name} ${when}`] = await (twice ? take : taken)(when === 'after' ? file : before.page, name, save);
 }, Number(process.env.CHECK_JOBS) || 4);
 
+/** With so much of the picture changed under the same rules, fewer triangles mean that a thing is gone; else that its model is simpler. */
+const GONE = 1e-3;
 const b = await browser();
 let bad = 0;
 const differ = [];
 const same = [];
+const broken = [];
 for (const name of names) {
-  const [then, now] = [shots[`${name} before`], shots[`${name} after`]];
+  const now = shots[`${name} after`];
+  const then = shots[`${name} before`] ?? now;
   for (const [when, { png }] of [['before', then], ['after', now]]) writeFileSync(join(out, `${name}-${when}.png`), png);
   const found = await compare(b, then.png, now.png);
+  const fewer = now.counts.triangles < then.counts.triangles * 0.99 ? `${then.counts.triangles} triangles before, ${now.counts.triangles} now` : '';
   const wrong = [
     ...now.trouble,
     ...(found.bright < PICTURES[name].bright ? [`it is black: the bright parts reach ${found.bright} of 255, and at least ${PICTURES[name].bright} are expected`] : []),
-    ...(now.counts.triangles < then.counts.triangles * 0.99 ? [`something is missing: ${then.counts.triangles} triangles before, ${now.counts.triangles} now`] : []),
+    ...(fewer && save(name) && found.share >= GONE ? [`something is missing: ${fewer}`] : []),
   ];
   bad += wrong.length;
+  if (wrong.length > 0) broken.push(name);
   for (const text of wrong) console.log(`FAIL ${name}: ${text}`);
+  if (fewer && !(save(name) && found.share >= GONE)) console.log(`look at ${name}: ${fewer}; simpler models, or something is gone`);
   if (found.share >= 1e-4) {
     differ.push({ name, then: then.png, now: now.png, ...found });
     console.log(`${name}: ${(found.share * 100).toFixed(2)} % of the picture differs, by ${found.most} of 255 at most${save(name) ? '' : ' (the rules differ too: things stand elsewhere)'}`);
@@ -107,7 +116,7 @@ for (const name of names) {
 function save(name) {
   return saveNow[PICTURES[name].save] === saveThen[PICTURES[name].save];
 }
-if (same.length > 0) console.log(`unchanged: ${same.join(', ')}`);
+if (same.length > 0) console.log(alone ? `${names.length - new Set(broken).size} of ${names.length} scenes are drawn well` : `unchanged: ${same.join(', ')}`);
 if (differ.length > 0) {
   writeFileSync(join(out, 'sheet.png'), await sheet(b, differ, before.commit));
   console.log(`the sheet: ${join(out, 'sheet.png').replace(`${root}/`, '')}`);

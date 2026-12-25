@@ -362,6 +362,8 @@ export class GroundSigns {
     }
     this.area(K.group, new Set(signs.spots), width, GROUND_Y);
     if (signs.fields) this.borders(board);
+    const { call } = signs;
+    if (call) this.cell(K.hover, call.x - show.ground.x + call.w / 2, GROUND_Y, call.y - show.ground.y + call.h / 2, call.w / 2, call.h / 2);
     const { well } = signs;
     if (well) this.cell(well.rich ? K.well : K.bare, (well.tile % width) + 0.5, GROUND_Y, Math.floor(well.tile / width) + 0.5, 0.5, 0.5);
     this.area(K.room, new Set(signs.room), width, 0);

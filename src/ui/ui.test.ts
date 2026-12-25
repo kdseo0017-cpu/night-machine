@@ -65,17 +65,17 @@ describe('texts', () => {
     const words = (file: string, after: string): string[] => {
       const text = readFileSync(file, 'utf8');
       const from = text.indexOf(after);
-      return [...text.slice(from + after.length, text.indexOf('\n', from)).matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1] as string);
+      return [...text.slice(from + after.length, text.indexOf('\n', from + after.length)).matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1] as string);
     };
     const statuses = words('src/sim/battle/devices.ts', 'export type DeviceStatus =');
     const waits = words('src/sim/battle/jobs.ts', 'export function jobWaits');
-    const phases = words('src/sim/battle/types.ts', '  phase:');
+    const phases = words('src/sim/battle/types.ts', 'export interface Travel {\n  phase:');
     const lacks = words('src/sim/battle/care.ts', 'export type CareLack =');
     const causes = words('src/sim/types.ts', "type: 'otter.down'; otter: number; cause:");
     expect([lacks.length, causes.length]).toEqual([11, 3]);
     const wounds = Object.entries(battleConfig.battle.wounds.injuries).flatMap(([id, x]) => [`injury.${id}`, `injury.${id}.about`, ...(x.mood !== 0 ? [`mood.${id}`] : [])]);
     for (const key of [...wounds, ...['stop', 'carry', 'feed'].flatMap((x) => [`patient.${x}`, `otter.care.${x}`]), ...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
-    expect([statuses.length, waits.length, phases.length]).toEqual([15, 15, 4]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([15, 17, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 

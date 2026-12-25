@@ -20,6 +20,7 @@ import { columnOf, columnOfErrand } from './work';
 import { canFollow } from './ways';
 import { cancelProblem, demolishTarget, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
+import { callRescue } from './rescue';
 import { steer } from './travel';
 import { fuelAtHand, full, heartOf } from './devices';
 import { change, putDown, rackAt, rackGroup } from './goods';
@@ -43,6 +44,7 @@ type BattleCommand = Extract<
   | 'fuel.fill'
   | 'debug.raid'
   | 'debug.goods'
+  | 'debug.rescue'
   | 'otter.move'
   | 'crew.stance'
   | 'build.place'
@@ -383,6 +385,7 @@ const MOST_MONSTERS = 500;
 
 export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'debug.raid': (ctx, cmd) => (!isInt(cmd.count) || cmd.count < 0 || cmd.count > MOST_MONSTERS ? BAD : inBattle(ctx, (g) => callRaid(g, cmd.count))),
+  'debug.rescue': (ctx) => inBattle(ctx, callRescue),
   'debug.goods': (ctx, cmd) => (typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 1 ? BAD : inBattle(ctx, (g) => giveGoods(g, cmd.item, cmd.amount))),
   'travel.set': (ctx, cmd) => (typeof cmd.moving !== 'boolean' ? BAD : inBattle(ctx, (g) => orderTravel(g, { moving: cmd.moving }))),
   'travel.go': (ctx, cmd) => (!isPlace(cmd.x) || !isPlace(cmd.y) ? BAD : inBattle(ctx, (g) => orderTravel(g, { x: cmd.x, y: cmd.y }))),

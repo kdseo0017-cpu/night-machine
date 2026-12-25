@@ -18,6 +18,7 @@ import { Effects, lampPoint } from './fx';
 import { COLD_REACH, WARM_REACH } from './lamps';
 import { gestureOf, itemLook, lookOf, OTTER_SCARVES } from './looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Seen } from './painter';
+import { bunkersOf } from '../sim/battle/bunker';
 import { monsterAt } from './aim';
 import { ottersAt } from './panels';
 import { lightFan, lightRound } from './rays';
@@ -178,6 +179,28 @@ export class Stage implements Painter {
     return Math.abs(x - camera.x) < halfW && Math.abs(y - camera.y) < halfH;
   }
 
+  /** Old bunkers from above, the way in shut or open, and the monsters that stand around the one that calls. */
+  private bunkers({ b, cfg }: Board): void {
+    const { ctx, show: { ground } } = this;
+    const { w, h } = cfg.rescue.bunker;
+    const { signal } = b.rescue;
+    for (const at of bunkersOf(b)) {
+      const [x, y] = [at.x - ground.x, at.y - ground.y];
+      if (!this.visible(x + w / 2, y + h / 2, w)) continue;
+      for (const [by, color] of [[0, '#4a3a2a'], [0.25, '#6f706a'], [0.8, '#85867f']] as const) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x + by, y + by, w - 2 * by, h - 2 * by);
+      }
+      ctx.fillStyle = at === signal && signal?.phase !== 'open' ? '#3a2f2b' : '#0d0f12';
+      ctx.fillRect(x + w / 2 - 0.8, y + h - 0.9, 1.6, 0.85);
+    }
+    if (signal?.phase !== 'calls') return;
+    signal.guards.forEach((m, i) => {
+      const [x, y] = [m.x - ground.x + 0.5, m.y - ground.y + 0.5];
+      if (this.visible(x, y, 1)) drawMonster(ctx, x, y, i, i * 2.4, 1, 0, lookOf(m.def));
+    });
+  }
+
   private world(session: Session, board: Board): void {
     const { ctx, fx, show } = this;
     const { camera, scene, ground, now, wallHits, monsters } = show;
@@ -288,6 +311,7 @@ export class Stage implements Painter {
       const jolt = 0.035 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60);
       wall(ctx, w, hit.dx * jolt, hit.dy * jolt);
     }
+    this.bunkers(board);
     land(true, (x, y) => drawRockShadow(ctx, x + aheadX, y + aheadY));
     land(true, (x, y, def, tile) => drawRock(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf(def), leftOf(tile, def)));
     for (const tile of markedTiles(board)) if (tile >= 0) drawPick(ctx, (tile % d.width) + aheadX, Math.floor(tile / d.width) + aheadY);
