@@ -713,7 +713,7 @@ export const bigRaid: StartDef = {
   research: ['refinery', 'mortar'], // the flame turrets and the mortar need it
   signal: 125,
   // The alarm after half a minute, and half a minute of walking after that.
-  firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]
+  firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 29 } }, // [ops, for testing]: five fewer since monsters gather at the wall across from the generator
 };
 
 const NO_FLAME = { heat: 0, coneCosSquared: 1, burnSeconds: 0, restSeconds: 0 };
