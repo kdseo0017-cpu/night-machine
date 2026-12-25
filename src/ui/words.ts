@@ -2,7 +2,7 @@
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, dutyOf, workHour } from '../sim/battle/calendar';
 import { landAt, objectDef } from '../sim/battle/derive';
-import { deviceStatus, fuelRate, full, hasFuel, heldFuel, homePower, inputsOf, lackOf, nextPiece, paceHere, readFuel, tanksOf, trayVolume } from '../sim/battle/devices';
+import { deviceStatus, full, hasFuel, homePower, inputsOf, lackOf, nextPiece, paceHere, readFuel, tanksOf, trayVolume } from '../sim/battle/devices';
 import { isCalled, recovery } from '../sim/battle/care';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { atHand, kindsIn, missing, rackAt, rackGroup, rackLack, room, volumeOf } from '../sim/battle/goods';
@@ -15,17 +15,16 @@ import { isThere } from '../sim/battle/pastime';
 import { isRaise, sameKind } from '../sim/battle/raise';
 import { projectNow } from '../sim/battle/research';
 import { readPower, turretDraw } from '../sim/battle/power';
-import { outputOf } from '../sim/battle/tier';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
 import { digOrders, toolFor, type Controls } from './controls';
 import { hungBefore } from '../sim/battle/rig';
 import { killsOf } from './diary';
 import { t } from './i18n';
 import { OTTER_SCARVES } from './looks';
-import { upgradeHtml } from './generator';
+import { heartCard } from './heart';
 import { raiseHtml, raisePlan } from './raising';
 import { lockText, restText } from './research';
-import { cropHtml, freshText, lacks, moodColor, moodStep, ordersHtml, pagesHtml, patientHtml, rackHtml, roomHtml, switches, type OtterTab } from './panels';
+import { cropHtml, freshText, lacks, moodColor, moodStep, ordersHtml, pageHtml, tabsHtml, patientHtml, rackHtml, roomHtml, switches, type OtterTab } from './panels';
 import { escape, goodsText, meter, otterFace, sender, swatch, toTable } from './bits';
 import { gizmoHtml, type Gizmo } from './gizmos';
 import type { Session } from './session';
@@ -246,9 +245,8 @@ export function otterHtml(session: Session, board: Board, o: Otter, tab: OtterTa
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
   const hurt = o.hp < cfg.otter.hp ? meter(t('otter.health'), Math.max(0, Math.ceil(o.hp)), cfg.otter.hp, '#5dff9a') : '';
   const bars = bar('otter.mood', o.mood, moodColor(board, o.mood), 'mood') + bar('otter.hunger', o.hunger, o.hunger < hunger.low ? '#ff5a4c' : '#9fc4d8') + bar('otter.rest', o.rest, o.rest < rest.low ? '#ff5a4c' : '#9fc4d8');
-  return `${pagesHtml(session, board, o, tab)}${o.down ? patientHtml(board, o) : ''}${hurt}${hint}
-    <div class="who">${otterFace(scarf, moodStep(board, o.mood))}<div><b class="title">${escape(t(o.name))}</b><div class="doing">${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</div></div></div>
-    <div class="thins">${bars}</div>`;
+  return `<div class="who">${otterFace(scarf, moodStep(board, o.mood))}<div><b class="title">${escape(t(o.name))}</b><div class="doing">${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</div></div></div>
+    ${o.down ? patientHtml(board, o) : ''}${hurt}${hint}${tabsHtml(tab)}<div class="thins">${bars}</div>${pageHtml(session, board, o, tab)}`;
 }
 
 /** What can be set for an otter, and its call to arms. */
@@ -367,8 +365,9 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean)
   if (o) {
     const def = objectDef(cfg, o);
     const { device } = def;
+    if (def.fuelStore) return heartCard(session, board);
     const per = device?.takes?.per ?? 0;
-    const values = { more: Math.round(100 * (def.patientPace - 1)), n: device ? paceHere(board, device, o.makes, o) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, worth: cfg.items[o.makes]?.fuel ?? 0, hours: Math.round(cfg.fuel.capacity / fuelRate(board)) };
+    const values = { more: Math.round(100 * (def.patientPace - 1)), n: device ? paceHere(board, device, o.makes, o) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, worth: cfg.items[o.makes]?.fuel ?? 0 };
     // Machines and racks have much to set, so what it is for stands under the mouse on its name.
     const parts: string[] = [];
     if (device) {
@@ -395,15 +394,6 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean)
     if (def.tankVolume > 0) {
       parts.push(meter(t('rack.used'), volumeOf(cfg, o.holds), def.tankVolume, '#ff9a2e'));
       parts.push(`<div class="goods">${kindsIn(cfg, o.holds).map((item) => `<div>${swatch(item)}${escape(t(`item.${item}`))}<b>${o.holds[item]}</b></div>`).join('')}</div>`);
-    }
-    if (def.fuelStore) {
-      const { store, elsewhere } = readFuel(board);
-      parts.push(meter(t('fuel.store'), heldFuel(board), cfg.fuel.capacity, '#ff9a2e'));
-      parts.push(`<div>${escape(t('fuel.hours', { n: Math.floor(store) }))} · ${escape(t('fuel.elsewhere', { n: Math.floor(elsewhere) }))}</div>`);
-      // What comes from the generator and what it calls up: the power of the whole base, and the signal.
-      const { engine, cooling, demand } = homePower(board);
-      const output = outputOf(board);
-      parts.push(`<div class="state"><span data-ask="power">${escape(t('bar.power'))} <b>${engine + cooling + Math.min(demand, Math.max(0, output - engine - cooling))} / ${output}</b></span><span data-ask="signal">${escape(t('bar.signal'))} <b>${Math.round(b.signal)}</b></span></div>`, upgradeHtml(board));
     }
     return parts.join('');
   }

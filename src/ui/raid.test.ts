@@ -9,7 +9,7 @@ import { Controls } from './controls';
 import { diaryHtml, readDiary } from './diary';
 import { setLang, t } from './i18n';
 import { healthColor } from './looks';
-import { Notes } from './notes';
+import { heartTile, Notes } from './notes';
 import { roomHtml } from './panels';
 import { parseSlot, Session } from './session';
 import { givesText, panelHtml, raidHtml, raidResultHtml } from './words';
@@ -53,7 +53,7 @@ describe('alarms of a raid', () => {
     const { session, board, at } = game();
     const notes = new Notes();
     const ids = () => notes.chips(session, session.board()).map((c) => c.id);
-    const hear = (e: Record<string, unknown>): void => notes.hear({ tick: 0, ...e } as unknown as GameEvent, board, session.world.clock.colonyTick);
+    const hear = (e: Record<string, unknown>): void => notes.hear({ tick: 0, ...e } as unknown as GameEvent, board);
     session.send({ type: 'debug.raid', count: 5 });
     session.send({ type: 'debug.wreck', tile: at(4, 0) });
     for (const e of session.frame(1 / 30)) hear(e);
@@ -100,18 +100,18 @@ describe('alarms of a raid', () => {
     expect(stuck()).toBe(false);
   });
 
-  it('only the lever offers to act', () => {
+  it('the word about the lever leads to the generator, where the lever is', () => {
     const { session, board } = game();
     board.b.leverDown = true;
-    expect(new Notes().chips(session, board).filter((c) => c.act).map((c) => [c.id, c.act])).toEqual([['lever', 'raise']]);
+    expect(new Notes().chips(session, board).find((c) => c.id === 'lever')!.tile).toBe(heartTile(board));
   });
 
-  it('counts the walls that fell, and forgets them as they stand again', () => {
+  it('counts the walls that fell since the letter was closed', () => {
     const { session, board, at } = game();
     const notes = new Notes();
     const wreck = (tile: number): void => {
       session.send({ type: 'debug.wreck', tile });
-      for (const e of session.frame(1 / 30)) notes.hear(e, session.board(), session.world.clock.colonyTick);
+      for (const e of session.frame(1 / 30)) notes.hear(e, session.board());
     };
     const chip = () => notes.chips(session, session.board()).find((c) => c.id === 'wall');
     session.send({ type: 'debug.raid', count: 1 });
@@ -126,7 +126,10 @@ describe('alarms of a raid', () => {
     wreck(at(2, 0));
     expect(chip()!.text).toBe(t('note.wall'));
     session.board().map.base[String(at(2, 0))]!.wrecked = false;
-    expect(chip()).toBeUndefined();
+    // It has happened all the same; only what fell and stands again is no longer counted.
+    expect(chip()).toBeDefined();
+    wreck(at(7, 0));
+    expect(chip()!.text).toBe(t('note.wall'));
     expect(board.b.raid).not.toBeNull();
   });
 
@@ -172,7 +175,7 @@ describe('after a raid', () => {
     const { session, until, send } = game('lastDay');
     const notes = new Notes();
     const step = (): void => {
-      for (const e of session.frame(1 / 30)) notes.hear(e, session.board(), session.world.clock.colonyTick);
+      for (const e of session.frame(1 / 30)) notes.hear(e, session.board());
     };
     session.send({ type: 'debug.raid', count: 6 });
     step();

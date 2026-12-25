@@ -1,9 +1,8 @@
 /** All alarms: chips for what is true now, and a few for what has happened (docs/design/raids-screen.md, 1.8 and 2.5). */
 import type { Column } from '../config';
 import type { Board } from '../sim/battle/battle';
-import { hourTicks } from '../sim/battle/calendar';
 import { FOUR, footprint, objectDef } from '../sim/battle/derive';
-import { beyond, deviceStatus, hasFuel, homeLine, homePower, readFuel, tanksOf } from '../sim/battle/devices';
+import { beyond, deviceStatus, heartOf, homeLine, homePower, readFuel, tanksOf } from '../sim/battle/devices';
 import { fuelFallsShort } from '../sim/battle/era';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
@@ -33,18 +32,13 @@ export interface Chip {
   ask?: string;
   /** A place that is no tile of the base, in tiles. */
   spot?: { x: number; y: number };
-  /** Opens the panel of the raid. */
-  raid?: boolean;
-  /** The one thing it offers to do. */
-  act?: 'raise';
-  /** Something that happened: it can be closed. */
+  /** It asks to be acted on at once. */
+  urgent?: boolean;
+  /** Something that happened: a letter, closed by hand. */
   closable: boolean;
 }
 
 const RANK: Record<Colour, number> = { red: 0, yellow: 1, green: 2 };
-const MOST_EVENTS = 3;
-/** Hours of the colony clock after which a word about something that happened goes by itself. */
-const NOTE_HOURS = 24;
 /** Hours of fuel in the generator below which it is nearly empty, and from which it no longer is [for testing]. */
 const NEARLY_EMPTY = { on: 5, off: 6 };
 /** Working hours a machine for heavy work stands without room before a word about it. */
@@ -58,10 +52,8 @@ interface Note extends Chip {
   amount: number;
   /** Growing with every event. */
   at: number;
-  /** The last tick on the colony clock it stands. */
-  until: number;
-  /** Does what it tells of still hold? */
-  holds(board: Board): boolean;
+  /** Does what it tells of still hold? Null for what has happened: that stays until it is closed. */
+  holds: ((board: Board) => boolean) | null;
 }
 
 export class Notes {
@@ -93,12 +85,16 @@ export class Notes {
   }
 
   /** A save has worked, or not. */
-  saved(ok: boolean, board: Board, now: number): void {
+  saved(ok: boolean): void {
     this.unsaved = !ok;
-    if (!ok) this.add({ id: 'unsaved', colour: 'yellow', text: t('say.notSaved') }, now, board, () => this.unsaved);
+    if (!ok) this.add({ id: 'unsaved', colour: 'yellow', text: t('say.notSaved') }, () => this.unsaved);
   }
 
   close(id: string): void {
+    if (id === 'all') {
+      for (const one of ['result', ...this.events.map((n) => n.id)]) this.close(one);
+      return;
+    }
     if (id === 'result') {
       this.result = -1;
       this.open = false;
@@ -107,8 +103,8 @@ export class Notes {
     this.events = this.events.filter((n) => n.id !== id);
   }
 
-  /** Takes in what happened at this tick of the colony clock. */
-  hear(e: GameEvent, board: Board, now: number): void {
+  /** Takes in what happened. */
+  hear(e: GameEvent, board: Board): void {
     const otter = 'otter' in e ? board.b.otters.find((o) => o.id === e.otter) : undefined;
     const name = otter ? t(otter.name) : '';
     if (e.type === 'raid.alarm') this.result = -1;
@@ -117,46 +113,43 @@ export class Notes {
       this.open = false;
     }
     else if (e.type === 'structure.wrecked') {
-      this.fell('wall', e.tile, board, now);
-      if (e.mount !== '') this.fell('turret', e.tile, board, now);
-    } else if (e.type === 'fuel.empty') this.add({ id: 'dry', colour: 'red', text: t('note.dry'), tile: heartTile(board) }, now, board, (is) => !hasFuel(is));
-    else if (e.type === 'otter.notice' && otter) this.add({ id: `${e.about}.${otter.id}`, colour: 'yellow', text: t(`note.${e.about}`, { name }), otter: otter.id }, now, board, (is) => is.b.otters.some((o) => o.id === otter.id && !o.down && o.told.includes(e.about)));
+      this.fell('wall', e.tile, board);
+      if (e.mount !== '') this.fell('turret', e.tile, board);
+    } else if (e.type === 'fuel.empty') this.add({ id: 'dry', colour: 'red', text: t('note.dry'), tile: heartTile(board) });
+    else if (e.type === 'otter.notice' && otter) this.add({ id: `${e.about}.${otter.id}`, colour: 'yellow', text: t(`note.${e.about}`, { name }), otter: otter.id });
     else if (e.type === 'food.spoiled') {
       const amount = (this.events.find((n) => n.id === 'spoiled')?.amount ?? 0) + e.amount;
-      this.add({ id: 'spoiled', colour: 'green', text: t('note.spoiled', { n: amount }), product: board.cfg.day.food.plain }, now, board, () => true, e.amount);
+      this.add({ id: 'spoiled', colour: 'green', text: t('note.spoiled', { n: amount }), product: board.cfg.day.food.plain }, null, e.amount);
     } else if (e.type === 'research.done' && !nextProject(board)) {
       const bench = board.b.objects.find((o) => objectDef(board.cfg, o).device?.researches);
-      this.add({ id: `found.${e.project}`, colour: 'green', text: t('note.found', { project: t(`project.${e.project}`) }), tile: bench?.tile }, now, board, () => true);
-    } else if (e.type === 'module.joined') this.add({ id: 'module', colour: 'green', text: t('note.joined', { before: Math.floor(e.before), after: Math.floor(e.after) }), tile: middle(board) }, now, board, () => true);
-    else if (e.type === 'module.closed') this.add({ id: 'module', colour: 'green', text: t('note.closed'), tile: middle(board) }, now, board, () => true);
+      this.add({ id: `found.${e.project}`, colour: 'green', text: t('note.found', { project: t(`project.${e.project}`) }), tile: bench?.tile });
+    } else if (e.type === 'module.joined') this.add({ id: 'module', colour: 'green', text: t('note.joined', { before: Math.floor(e.before), after: Math.floor(e.after) }), tile: middle(board) });
+    else if (e.type === 'module.closed') this.add({ id: 'module', colour: 'green', text: t('note.closed'), tile: middle(board) });
   }
 
   /** One word for all that fell, until each of them stands again. */
-  private fell(id: 'wall' | 'turret', tile: number, board: Board, now: number): void {
+  private fell(id: 'wall' | 'turret', tile: number, board: Board): void {
     const wrecked = (is: Board, at: number): boolean => (id === 'wall' ? is.map.base : is.map.mount)[String(at)]?.wrecked === true;
-    // With the raid over, the word about broken outer walls takes the place of this one.
-    const holds = (is: Board): boolean => this.fallen[id].some((at) => wrecked(is, at) && (id === 'turret' || is.b.raid !== null || is.d.outer[at] !== 1));
     this.fallen[id] = [...this.fallen[id].filter((at) => at !== tile && wrecked(board, at)), tile];
     const n = this.fallen[id].length;
-    this.add({ id, colour: 'red', text: n > 1 ? t(`note.${id}s`, { n }) : t(`note.${id}`), tile }, now, board, holds);
+    this.add({ id, colour: 'red', text: n > 1 ? t(`note.${id}s`, { n }) : t(`note.${id}`), tile });
   }
 
-  private add(note: Omit<Chip, 'closable'>, now: number, board: Board, holds: (board: Board) => boolean, amount = 0): void {
+  private add(note: Omit<Chip, 'closable'>, holds: Note['holds'] = null, amount = 0): void {
     const old = this.events.find((n) => n.id === note.id);
-    const next: Note = { ...note, closable: true, count: (old?.count ?? 0) + 1, amount: (old?.amount ?? 0) + amount, at: ++this.stamp, holds, until: now + NOTE_HOURS * hourTicks(board.config) };
+    const next: Note = { ...note, closable: true, count: (old?.count ?? 0) + 1, amount: (old?.amount ?? 0) + amount, at: ++this.stamp, holds };
     this.events = [next, ...this.events.filter((n) => n !== old)].sort((p, q) => RANK[p.colour] - RANK[q.colour] || q.at - p.at);
   }
 
   /** Every chip that stands now, in the fixed order. */
   chips(session: Session, board: Board): Chip[] {
-    // Gone with their cause, and after a day in any case (docs/design/raids-screen.md, 1.8.6).
-    const now = session.world.clock.colonyTick;
-    this.events = this.events.filter((n) => now <= n.until && n.holds(board));
+    // What has happened stays until it is closed by hand (docs/DECISIONS.md, 2026-12-25, addendum 39).
+    this.events = this.events.filter((n) => n.holds === null || n.holds(board));
     const fight = board.b.raid !== null && board.b.leverDown;
     const shown = <T extends Chip>(all: T[]): T[] => (fight ? all.filter((c) => IN_BATTLE.test(c.id)) : all);
     const r = board.b.records[this.result];
     const result: Chip[] = r ? [{ id: 'result', colour: r.wallsWrecked + r.turretsWrecked + r.downed.length > 0 ? 'yellow' : 'green', text: t('note.result', { n: killsOf(r) }), closable: true }] : [];
-    return [...shown(this.states(session, board)), ...shown(result), ...shown(this.events).slice(0, MOST_EVENTS)];
+    return [...shown(this.states(session, board)), ...shown(result), ...shown(this.events)];
   }
 
   /** Hours in the generator are few, and it runs or soon has to. */
@@ -200,11 +193,10 @@ export class Notes {
     if (b.raid) {
       const { dirX, dirY, index } = b.raid;
       const arrow = ARROWS[(Math.round((4 * Math.atan2(dirY, dirX)) / Math.PI) + 8) % 8] as string;
-      const { x, y, w, h } = board.d.box;
-      const far = Math.hypot(dirX, dirY) || 1;
       const record = b.records[index];
       const text = record && record.contactTick >= 0 ? t('chip.raidLeft', { arrow, left: b.monsters.length, count: record.count }) : t('chip.raid', { arrow });
-      add('raid', 'red', text, { raid: true, spot: { x: x + w / 2 + (dirX / far) * (w / 2), y: y + h / 2 + (dirY / far) * (h / 2) } });
+      // The lever is at the generator.
+      add('raid', 'red', b.leverDown ? text : `${text}\n${t('chip.unarmed')}`, { tile: heart, urgent: !b.leverDown, ...(b.leverDown ? { ask: 'raid' } : {}) });
     }
     for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t('chip.down', { name: t(o.name) }), { otter: o.id });
 
@@ -213,7 +205,7 @@ export class Notes {
     const warm = racks.filter((o) => !cooled.has(o.id));
     if (!b.raid && b.leverDown) {
       const worn = b.otters.filter((o) => !o.down && (o.hunger < cfg.day.hunger.low || o.rest === 0)).map((o) => t(o.name));
-      add('lever', warm.length > 0 ? 'red' : 'yellow', worn.length > 0 ? t('chip.leverWorn', { names: worn.join(', ') }) : t('chip.lever'), { tile: heart, act: 'raise' });
+      add('lever', warm.length > 0 ? 'red' : 'yellow', worn.length > 0 ? t('chip.leverWorn', { names: worn.join(', ') }) : t('chip.lever'), { tile: heart });
     }
     if (this.nearlyEmpty(board, readFuel(board).store, sky.dark ? 0 : sky.toDark, hour)) add('low', 'yellow', t('chip.low', { n: Math.floor(readFuel(board).store) }), { tile: heart });
     if (b.foodTold.crisis) add('crisis', 'red', t('chip.crisis', { n: Math.floor(10 * foodDays(board)) / 10 }), { product: cfg.day.food.plain });
@@ -262,8 +254,8 @@ function nextProject(board: Board): { tile: number; last: string } | null {
 }
 
 /** The generator, where the lever and all power come from. */
-function heartTile(board: Board): number | undefined {
-  return board.b.objects.find((o) => objectDef(board.cfg, o).fuelStore)?.tile;
+export function heartTile(board: Board): number | undefined {
+  return heartOf(board)?.tile;
 }
 
 /** The middle of the newest module. */

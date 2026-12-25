@@ -136,10 +136,13 @@ export function patientHtml(board: Board, o: Otter): string {
 export const OTTER_TABS = ['state', 'skills'] as const;
 export type OtterTab = (typeof OTTER_TABS)[number] | '';
 
-/** The page that is open, over the row to choose one. */
-export function pagesHtml(session: Session, board: Board, o: Otter, open: OtterTab): string {
-  const tabs = OTTER_TABS.map((tab) => `<button class="${tab === open ? 'on' : ''}" data-tab="${tab}">${escape(t(`tab.${tab}`))}</button>`).join('');
-  return `${open === '' ? '' : `<div class="page">${open === 'state' ? needsHtml(session, board, o) : skillsHtml(board, o)}</div>`}<div class="tabs">${tabs}</div>`;
+/** The row to choose a page. A second click closes it. */
+export function tabsHtml(open: OtterTab): string {
+  return `<div class="tabs">${OTTER_TABS.map((tab) => `<button class="${tab === open ? 'on' : ''}" data-tab="${tab}">${escape(t(`tab.${tab}`))}</button>`).join('')}</div>`;
+}
+
+export function pageHtml(session: Session, board: Board, o: Otter, open: OtterTab): string {
+  return open === '' ? '' : `<div class="page">${open === 'state' ? needsHtml(session, board, o) : skillsHtml(board, o)}</div>`;
 }
 
 /** The page of its needs: the mood, where it goes and why, and what wears it out. How full and how rested it is stands in the bars of the card. */

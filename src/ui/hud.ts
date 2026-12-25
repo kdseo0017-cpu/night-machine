@@ -4,22 +4,22 @@ import { GuideList, guideLines } from './guide';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
-import { awaitsFuel } from '../sim/battle/travel';
 import { cropDraw } from '../sim/battle/crops';
-import { fuelNobody, fuelRate, full, hasFuel, heldFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
-import { materials, total } from '../sim/battle/goods';
+import { fuelNobody, fuelRate, hasFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
 import { capReason, moduleCap, outputOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
-import { careLacks } from '../sim/battle/care';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
+import { tilesOfShare } from './heart';
+import { fightShares } from './shares';
+import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
 import { diaryHtml, killsOf } from './diary';
 import { lang, t } from './i18n';
 import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
-import type { Chip, Notes } from './notes';
+import { heartTile, type Chip, type Notes } from './notes';
 import type { Portrayed } from './painter';
 import { gizmoHtml, SIGNS, type Gizmo } from './gizmos';
 import { aboard, cardOf, foodClass, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
@@ -28,7 +28,7 @@ import { skillFacts } from './skills';
 import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
-import { escape, gaugeHtml, otterFace, swatch } from './bits';
+import { escape, gaugeHtml, otterFace, powerBar, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, otterGizmos, otterHtml, raidHtml, raidResultHtml, spanText, thingCard, thingGizmos, tileHtml } from './words';
 
 /**
@@ -84,15 +84,10 @@ function show(e: HTMLElement, on: boolean): void {
   if (e.hidden === on) e.hidden = !on;
 }
 
-/** Is it dark, or about to be, so that a mere direction is enough to drive off? */
-export function fleesNow({ sky, sim, hourTicks }: Session): boolean {
-  return sky.dark || sky.toDark <= sim.config.battle.era.warningHours * hourTicks;
-}
-
-/** Waits the machine for fuel, so that the button calls its way off? Not in the dark: to stand there is the end. */
-export function callsOff(session: Session): boolean {
-  return awaitsFuel(session.board().b.travel) && !session.sky.dark;
-}
+/** From more letters than this on, one click closes them all. */
+const MANY_LETTERS = 5;
+/** The slim bar leaves room for so many times the generator's output, so that its length stands still while turrets come and go. */
+const LOAD_ROOM = 1.6;
 
 const TOOLS = ['dig', 'demolish', 'repair', 'rebuild', 'undo'] as const;
 
@@ -119,6 +114,10 @@ export interface HudActions {
   window(name: WindowId): void;
   /** Closes the options. */
   closeMenu(): void;
+  /** What decides over the whole base, at the generator: its lever, driving off or anchoring, and a direction in the dark. */
+  lever(): void;
+  drive(): void;
+  steer(dx: number, dy: number): void;
 }
 
 export class Hud {
@@ -173,7 +172,7 @@ export class Hud {
     // These panels are written anew while the mouse button is down, so they act on the press itself.
     for (const id of ['left', 'crew', 'news', 'info', 'gizmos', 'eraBox', 'table']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-window], [data-otter], [data-close], [data-move], [data-build], [data-aim], [data-alone], [data-product], [data-chip]');
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-window], [data-otter], [data-close], [data-move], [data-build], [data-aim], [data-alone], [data-product], [data-chip], [data-does], [data-course]');
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
         const { send, large, otter, close, move, build, aim, alone, product, chip, back } = button.dataset;
         if (e.button === 2) {
@@ -185,7 +184,10 @@ export class Hud {
         }
         if (e.button !== 0) return;
         e.preventDefault();
-        if (close?.startsWith('note.')) this.notes.close(close.slice(5));
+        if (button.dataset.does === 'lever') return this.actions.lever();
+        if (button.dataset.does === 'drive') this.actions.drive();
+        else if (button.dataset.course) this.actions.steer(...(button.dataset.course.split(',').map(Number) as [number, number]));
+        else if (close?.startsWith('note.')) this.notes.close(close.slice(5));
         else if (chip === 'result') this.notes.open = !this.notes.open;
         else if (chip) this.follow(this.current, chip);
         else if (product) this.controls.look(product);
@@ -211,6 +213,16 @@ export class Hud {
     byId('guide').addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-close]')) return;
       this.guideWhole = !this.guideWhole;
+      this.clicked();
+    });
+    // What it asks for is done at the generator.
+    byId('banner').addEventListener('click', () => {
+      const tile = this.current && !this.current.playback ? heartTile(this.current.board()) : undefined;
+      if (tile === undefined) return;
+      this.actions.window('');
+      this.controls.reset();
+      this.controls.inspected = tile;
+      this.actions.show({ tile });
       this.clicked();
     });
     byId('stockFold').addEventListener('click', () => {
@@ -268,6 +280,12 @@ export class Hud {
     return this.building && !this.controls.panel && this.controls.selected < 0;
   }
 
+  /** What on the base is outlined: the things the row under the mouse speaks of. */
+  lit(session: Session): Signs['lit'] {
+    const ask = this.asked?.isConnected ? this.asked.dataset.ask : undefined;
+    return ask?.startsWith('share.') ? tilesOfShare(session, session.board(), ask) : null;
+  }
+
   private get stockFolded(): boolean {
     return this.folds ?? innerWidth <= FOLDS;
   }
@@ -312,11 +330,12 @@ export class Hud {
   private follow(session: Session, id: string): void {
     const chip = this.notes.chips(session, session.board()).find((c) => c.id === id);
     if (!chip) return;
+    // Every second counts then: nothing may lie over the generator's card.
+    if (chip.urgent) this.actions.window('');
     this.controls.reset();
     if (chip.otter !== undefined) this.controls.selected = chip.otter;
     else if (chip.tile !== undefined) this.controls.inspected = chip.tile;
     else if (chip.product) this.controls.product = chip.product;
-    else if (chip.raid) this.controls.raid = true;
     this.actions.show(chip);
   }
 
@@ -542,7 +561,7 @@ export class Hud {
     this.current = session;
     this.lookAround();
     const board = session.board();
-    const { b, cfg } = board;
+    const { b } = board;
     const watching = session.playback !== null;
     const over = session.ended;
     // The buttons act on the run they were made for, so a new one gets new buttons.
@@ -572,7 +591,9 @@ export class Hud {
     // Plans can be made at any time. Whoever selects something is done with building.
     if (this.controls.tool.kind === 'hand' && !this.buildShown && (this.controls.panel || this.controls.selected >= 0)) this.building = false;
     show(this.work, this.buildShown && !watching && !over);
-    show(byId('orders'), b.raid !== null && b.leverDown && !watching && !over);
+    const raided = b.raid !== null && !watching && !over;
+    flag(byId('tabs'), 'raided', raided);
+    for (const id of ['post', 'inside']) show(byId(id), raided);
     show(byId('replay'), watching);
     if (watching) put(byId('replayText'), over ? t('say.replayEnd') : t('say.replay'));
     byId<HTMLButtonElement>('nextRaid').disabled = over;
@@ -580,37 +601,12 @@ export class Hud {
     flag(byId('post'), 'on', b.stance === 'post');
     if (!this.work.hidden) this.workUpdate(board);
 
-    const lever = byId<HTMLButtonElement>('lever');
-    const locked = !b.raid && !b.leverDown;
-    flag(lever, 'locked', locked);
-    flag(lever, 'ready', b.raid !== null && !b.leverDown && !over);
-    flag(lever, 'down', b.leverDown);
-    flag(lever, 'raise', !b.raid && b.leverDown && !over);
-    lever.setAttribute('aria-pressed', String(b.leverDown));
-    const waits = b.leverDown && b.travel.phase !== 'anchored';
-    put(byId('leverHint'), t(locked ? 'lever.locked' : !b.leverDown ? 'lever.pull' : waits ? 'lever.anchoring' : b.raid || over ? 'lever.on' : 'lever.raise'));
-
-    // Driving, and the generator's store.
-    const drive = byId<HTMLButtonElement>('drive');
-    const { phase, left } = b.travel;
-    const called = b.travel.leaving;
-    const sky = session.sky;
-    const plan = fuelPlan(board, sky);
-    const flees = fleesNow(session);
-    const thirsty = awaitsFuel(b.travel);
-    const leaving = called || phase === 'moving' || phase === 'folding' || callsOff(session);
-    show(drive, !watching && !over);
-    // In the dark every second counts: one press, and it is off. Else the player points at a place.
-    put(byId('driveName'), t(leaving ? 'drive.anchor' : flees ? 'drive.go' : 'tool.drive'));
-    flag(drive, 'on', !leaving && !flees && this.controls.tool.kind === 'drive');
-    show(byId('course'), !watching && !over && flees && !(b.raid && b.leverDown));
-    const { way } = b.travel;
-    for (const e of byId('course').querySelectorAll<HTMLElement>('[data-course]')) flag(e, 'on', way !== null && way.on && e.dataset.course === [Math.sign(way.dx), Math.sign(way.dy)].join());
-    const wait = Math.ceil(left / board.config.tickRate);
-    put(byId('driveHint'), t(called ? 'drive.leaving' : thirsty ? 'drive.thirsty' : `drive.${phase}`, { n: wait, fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds }));
-    flag(drive, 'urgent', !leaving && !(b.raid && b.leverDown) && (plan.advice === 'leave' || sky.dark));
-    flag(drive, 'moving', leaving);
-    flag(drive, 'locked', b.raid !== null && b.leverDown && !leaving);
+    // The slim bar of the turrets' power stands by the clock for as long as they fight, whatever card is open.
+    show(byId('load'), raided && b.leverDown);
+    if (raided && b.leverDown) {
+      const { output, pieces, asked } = fightShares(board, session.world.state);
+      fill(byId('load'), powerBar(output, pieces, Math.max(LOAD_ROOM * output, asked)));
+    }
     // The otter or the thing that was clicked.
     const info = byId('info');
     const { inspected, selected } = this.controls;
@@ -618,7 +614,6 @@ export class Hud {
     let html = '';
     let gizmos: Gizmo[] = [];
     if (watching) html = '';
-    else if (this.controls.raid) html = raidHtml(session, board);
     else if (this.controls.product) html = productHtml(board, this.controls.product, t(`item.${this.controls.product}.about`, numbers(board.config, board)));
     else if (otter) {
       html = otterHtml(session, board, otter, this.page);
@@ -641,7 +636,7 @@ export class Hud {
   // ---- the bars
 
   private barUpdate(session: Session, board: Board): void {
-    const { b, cfg } = board;
+    const { cfg } = board;
     const { sky } = session;
     put(byId('day'), t('bar.day', { n: sky.day }));
     put(byId('clock'), clockText(sky.hour));
@@ -666,19 +661,19 @@ export class Hud {
   private chipsUpdate(session: Session, board: Board, off: boolean): void {
     const all = off ? [] : this.notes.chips(session, board);
     const line = (c: Chip): string => {
-      const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined || c.raid || c.id === 'result';
-      const raise = c.act === 'raise' ? `<button class="act" data-send="${escape(JSON.stringify({ type: 'lever.set', down: false }))}">${escape(t('chip.raise'))}</button>` : '';
-      return `<span class="chip ${c.colour}"${opens ? ` data-chip="${c.id}"` : ''}${c.ask ? ` data-ask="${c.ask}"` : ''}><span>${escape(c.text).replace(/[←-↙]/, '<b class="arrow">$&</b>')}</span>${raise}${c.closable ? `<button data-close="note.${c.id}">✕</button>` : ''}</span>`;
+      const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined || c.id === 'result';
+      return `<span class="chip ${c.colour}${c.urgent ? ' urgent' : ''}"${opens ? ` data-chip="${c.id}"` : ''}${c.ask ? ` data-ask="${c.ask}"` : ''}><span>${escape(c.text).replace(/[←-↙]/, '<b class="arrow">$&</b>')}</span>${c.closable ? `<button data-close="note.${c.id}">✕</button>` : ''}</span>`;
     };
     // What has happened, to be closed by hand; below it what is so now, and goes by itself.
-    fill(byId('letters'), all.filter((c) => c.closable).map(line).join(''));
+    const letters = all.filter((c) => c.closable);
+    fill(byId('letters'), letters.map(line).join('') + (letters.length > MANY_LETTERS ? `<button class="allClosed" data-close="note.all">${escape(t('note.closeAll'))}</button>` : ''));
     fill(byId('chips'), all.filter((c) => !c.closable).map(line).join(''));
   }
 
   // ---- the dark era
 
   private eraUpdate(session: Session, board: Board, plan: FuelPlan): void {
-    const { b, cfg } = board;
+    const { b } = board;
     const { sky } = session;
     const perHour = session.hourTicks;
     const { have, need } = plan;
@@ -913,6 +908,12 @@ export class Hud {
         y = at.top / k;
       }
     }
+    // What a button at the lower right does stands above all of them, and beside the card.
+    const row = this.asked?.closest('#gizmos');
+    if (row && at) {
+      x = Math.max(x, byId('info').getBoundingClientRect().right / k + 8);
+      y = Math.min(...[...row.children].map((e) => e.getBoundingClientRect().top)) / k - h - 8;
+    }
     x = Math.max(6, Math.min(innerWidth / k - w - 6, x));
     y = Math.max(6, Math.min(innerHeight / k - h - 6, y));
     // The lines about the dark and about what to do now stay readable.
@@ -936,6 +937,8 @@ export class Hud {
       return o ? skillFacts(board, o, skill as Skill, mark as Mark | undefined) : '';
     }
     if (what.startsWith('gives.')) return escape(givesText(board, Number(what.slice(6))));
+    if (what === 'raid') return raidHtml(session, board);
+    if (what.startsWith('share.')) return '';
     if (what === 'lever') {
       if (b.leverDown) return '';
       // What pulling it costs, before the click (docs/design/raids-screen.md, 1.9.3).
@@ -966,6 +969,7 @@ export class Hud {
     }
     const { day } = cfg;
     const [ask = '', of = ''] = what.split(':');
+    if (ask === 'heart') return escape(t('about.heart', { hours: of }));
     if (ask === 'mate') {
       const o = b.otters.find((x) => x.id === Number(of));
       return o ? `<b>${escape(t(o.name))}</b>${escape(doing(session, board, o))}<div class="dim">${escape(`${t('otter.mood')} ${Math.round(o.mood)}`)}</div>` : '';

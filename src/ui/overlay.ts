@@ -1,6 +1,7 @@
 /** Marks drawn over the lit picture: previews, plans, the field of fire, otter signs and the alarm's arrow. */
 import type { Board } from '../sim/battle/battle';
-import { modulesOf, objectDef } from '../sim/battle/derive';
+import { footprint, modulesOf, objectDef } from '../sim/battle/derive';
+import { heartOf } from '../sim/battle/devices';
 import { coverage, jobTiles } from '../sim/battle/placement';
 import { hangsAt, overField, outward } from '../sim/battle/rig';
 import { goalOf } from '../sim/battle/travel';
@@ -60,6 +61,15 @@ export class Overlay {
     if (flat) {
       if (signs.fire) this.fieldOfFire(ctx, board, signs.fire.def, signs.fire.tile, px);
       this.opened(ctx, board, signs, px);
+    }
+    // The lever is up while monsters come: the generator says so itself.
+    const heart = b.raid && !b.leverDown ? heartOf(board) : undefined;
+    const rings: [readonly number[], string, number][] = [[signs.lit?.fed ?? [], '#ffb04a', 3], [signs.lit?.without ?? [], '#ff4a3c', 4]];
+    if (heart) rings.push([footprint(objectDef(cfg, heart), heart.tile, heart.turned, d.width), `rgba(255,74,60,${(0.45 + 0.55 * beat).toFixed(2)})`, 5]);
+    for (const [tiles, color, thick] of rings) {
+      if (tiles[0] === undefined) continue;
+      painter.tiles(painter.heightAt(session, tiles[0]));
+      this.ring(ctx, tiles, d.width, color, thick * px);
     }
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
@@ -214,6 +224,20 @@ export class Overlay {
     ctx.globalAlpha = 1;
   }
 
+  /** An outline around some tiles. */
+  private ring(ctx: Ctx, tiles: readonly number[], width: number, color: string, thick: number): void {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = thick;
+    ctx.beginPath();
+    for (const [t, side] of borderOf(tiles, width)) {
+      const x = (t % width) + (side === 1 ? 1 : 0);
+      const y = Math.floor(t / width) + (side === 2 ? 1 : 0);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (side % 2 === 0 ? 1 : 0), y + (side % 2));
+    }
+    ctx.stroke();
+  }
+
   /** A frame around the thing whose panel is open, or its room. */
   private opened(ctx: Ctx, board: Board, { frame, patch, room }: Signs, px: number): void {
     const { width } = board.d;
@@ -221,17 +245,7 @@ export class Overlay {
     for (const t of room) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
     ctx.fillStyle = 'rgba(200,225,255,0.3)';
     for (const t of patch) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
-    if (frame.length === 0) return;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2 * px;
-    ctx.beginPath();
-    for (const [t, side] of borderOf(frame, width)) {
-      const x = (t % width) + (side === 1 ? 1 : 0);
-      const y = Math.floor(t / width) + (side === 2 ? 1 : 0);
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (side % 2 === 0 ? 1 : 0), y + (side % 2));
-    }
-    ctx.stroke();
+    if (frame.length > 0) this.ring(ctx, frame, width, '#ffffff', 2 * px);
   }
 
   /** A lamp on every device: green while it works, yellow while it waits for something the player could change. */

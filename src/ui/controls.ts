@@ -93,8 +93,6 @@ export class Controls {
   floor = false;
   /** The product whose number at the top was clicked, or ''. */
   product = '';
-  /** Is the panel of the raid open? */
-  raid = false;
 
   constructor(
     private readonly refuse: (reason: string) => void,
@@ -153,9 +151,9 @@ export class Controls {
     return true;
   }
 
-  /** Is the panel of a thing, a product or the raid open? */
+  /** Is the panel of a thing or a product open? */
   get panel(): boolean {
-    return this.inspected >= 0 || this.product !== '' || this.raid;
+    return this.inspected >= 0 || this.product !== '';
   }
 
   closePanel(): void {
@@ -163,7 +161,6 @@ export class Controls {
     this.inspected = -1;
     this.floor = false;
     this.product = '';
-    this.raid = false;
   }
 
   /** Lets go of the selected otter. False when there was none. */
@@ -179,7 +176,6 @@ export class Controls {
 
   /** What is gone cannot stay selected or open. The tool in hand stays, whatever happens. */
   follow(board: Board): void {
-    if (!board.b.raid) this.raid = false;
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
     const { tool } = this;

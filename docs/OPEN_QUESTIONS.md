@@ -163,7 +163,17 @@ The overlays:
 
 News:
 
-- **SC-R13 The result of a raid is a letter;** a click unfolds the list. The other mouse button puts a letter away as the cross does. Letters still go by themselves with their cause or after a day.
+- **SC-R13 The result of a raid is a letter;** a click unfolds the list. The other mouse button puts a letter away as the cross does. Letters stay until they are closed (director's baseline, 2026-12-25); with more than five of them one button closes all. That the last save failed is a state and goes by itself.
+
+### The generator's card (director 2026-12-25: lever and "Drive" belong to the generator)
+
+- **SC-R14 In a raid the two large buttons stand first in the card,** at other times below power and fuel. "Drive" puts the card away, because the next click points at a place.
+- **SC-R15 Words that ask for something lead to the generator too:** a click on the alarm of a raid, and on the line about departing. The alarm that the lever is still down after a raid leads there and has lost its own button to raise it: one function, one entrance.
+- **SC-R16 While the lever is up in a raid** the alarm says that the turrets are off and pulses, and the generator has a red, pulsing outline.
+- **SC-R17 The key M departs at once in the dark,** as the button does then. It never calls a departure off.
+- **SC-R18 Both bars of power have one scale.** The frame is the generator's output; when more is asked for, the frame gets shorter and the rest sticks out in red. The figures beside it are what is asked for and the output. In peace the bar of the fight takes all turrets as firing, and what lies past the end is red; which of them would go without in earnest depends on the monsters.
+- **SC-R19 More than eight kinds at home:** those with the smallest draw stand together as "others", never one that lacks power.
+- **SC-R20 "All to the steps" and "all inside"** stand in the bar at the bottom for the whole raid, also before the lever is down.
 
 ## Build 3, stage 2: a growing base (2026-12-25)
 

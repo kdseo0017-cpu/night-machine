@@ -261,16 +261,21 @@ export function homePower(g: Board, asking?: DeckObject): HomePower {
   return out;
 }
 
+/** The machines that would get no power. One that only waits for an otter counts as well: that is why nobody goes there. */
+export function unpowered(g: Board): DeckObject[] {
+  const { powered } = homePower(g);
+  const waits = (o: DeckObject): boolean => ['noPower', 'noOtter'].includes(deviceStatus(g, o)) && !homePower(g, o).powered.has(o.id);
+  return g.b.objects.filter((o) => !powered.has(o.id) && (objectDef(g.cfg, o).device?.draw ?? 0) > 0 && waits(o));
+}
+
 /**
  * The home power line (docs/design/power-research-craft-skills.md, 2.12): the share the machines get, those counted
  * that go without, whether a freezer rack with food is off, and what is left for the machines while driving.
  */
 export function homeLine(g: Board): { share: number; draw: number; warm: boolean; driving: number } {
   const { cfg, b } = g;
-  const { cooled, cooling, growing, engine, demand, powered } = homePower(g);
-  // A machine that only waits for an otter counts as well when it would get no power: that is why nobody goes there.
-  const waits = (o: DeckObject): boolean => ['noPower', 'noOtter'].includes(deviceStatus(g, o)) && !homePower(g, o).powered.has(o.id);
-  const off = b.leverDown ? [] : b.objects.filter((o) => !powered.has(o.id) && (objectDef(cfg, o).device?.draw ?? 0) > 0 && waits(o));
+  const { cooled, cooling, growing, engine, demand } = homePower(g);
+  const off = b.leverDown ? [] : unpowered(g);
   const draw = off.reduce((sum, o) => sum + (objectDef(cfg, o).device?.draw ?? 0), demand);
   const left = Math.max(0, outputOf(g) - engine - cooling - growing);
   const warm = b.objects.some((o) => objectDef(cfg, o).coolDraw > 0 && !cooled.has(o.id) && Object.values(b.stock[String(o.tile)] ?? {}).some((n) => n > 0));

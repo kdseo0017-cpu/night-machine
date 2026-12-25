@@ -32,6 +32,8 @@ export interface Signs {
   frame: readonly number[];
   /** The tiles of the room whose panel is open, or of the rocks or the vein. */
   room: readonly number[];
+  /** What a row of the generator's card speaks of: the things with power and those without. */
+  lit?: { fed: readonly number[]; without: readonly number[] } | null;
   patch: readonly number[];
   marking: Marking | null;
   /** The launcher that is being aimed. */

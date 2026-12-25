@@ -154,7 +154,7 @@ function look(only) {
     if (wide) bad.push(`${name(e)}: "${n.data.trim().slice(0, 30)}" is cut off at the side`);
   }
   if (!only) {
-    const panels = ['#stock', '#crew', '#letters', '#chips', '#guide', '#time', '#banner', '#eraBox', '#info', '#raidResult', '#work', '#tabs', '#orders', '#replay', '#drive', '#course', '#lever', ...[...document.querySelectorAll('.gizmo')].map((_, i) => `.gizmo:nth-child(${i + 1})`)]
+    const panels = ['#stock', '#crew', '#letters', '#chips', '#guide', '#time', '#banner', '#eraBox', '#info', '#raidResult', '#work', '#tabs', '#replay', ...[...document.querySelectorAll('.gizmo')].map((_, i) => `.gizmo:nth-child(${i + 1})`)]
       .map((s) => [s, document.querySelector(s)]).filter(([, e]) => e && seen(e)).map(([s, e]) => [s, e.getBoundingClientRect()]);
     panels.forEach(([a, p], i) => {
       for (const [b, q] of panels.slice(i + 1)) if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) bad.push(`${a} and ${b} lie over each other`);
@@ -282,7 +282,11 @@ const scenes = {
     await wait(3600);
     await pause(true);
     await measure('alarm');
+    // The alarm leads to the generator, where the lever is.
+    await press('[data-chip="raid"]');
+    await measure('generator at the alarm');
     await press('#lever');
+    await escape();
     await pause(false);
     await press('[data-speed="3"]');
     await until('contact', (w) => (w.state.battle.records[0]?.contactTick ?? -1) >= 0, 60);
@@ -295,7 +299,7 @@ const scenes = {
     await measure('drawer defence in a raid');
     await press('#openBuild');
     await press('[data-chip="raid"]');
-    await measure('panel of the raid');
+    await measure('generator in a raid');
     await escape();
     await pause(false);
     await press('[data-speed="12"]');
@@ -309,8 +313,13 @@ const scenes = {
     await start('#startLast');
     await debug({ type: 'debug.goods', item: 'shale', amount: 150 });
     await press('[data-speed="12"]');
+    const generator = async () => {
+      if (!(await page.isVisible('#lever'))) await click('heart');
+    };
+    await generator();
     for (const end = Date.now() + 150000; Date.now() < end && !(await page.isVisible('#course')); await wait(100)) {
       const { raid, leverDown } = (await world()).state.battle;
+      await generator();
       if ((raid !== null) !== leverDown) await press('#lever');
       if (!(await page.locator('[data-speed="12"].on').count())) await press('[data-speed="12"]');
     }

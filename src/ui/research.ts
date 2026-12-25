@@ -12,6 +12,9 @@ import { t } from './i18n';
 const pictures = new Map<string, string>();
 export const showAs = (def: string, src: string): void => void pictures.set(def, src);
 
+/** The picture of a thing, or '' while none has been drawn. */
+export const pictureOf = (def: string): string => pictures.get(def) ?? '';
+
 function picture(board: Board, def: string): string {
   // A dish has only its sign.
   if (board.cfg.items[def] && !board.cfg.objects[def] && !board.cfg.structures[def] && !board.cfg.day.crops[def]) return `<span title="${escape(t(`item.${def}`))}">${swatch(def)}</span>`;

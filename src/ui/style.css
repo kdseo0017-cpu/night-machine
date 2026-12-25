@@ -61,7 +61,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #stock.folded #foods, #stock.folded .good .label { display: none; }
 #stock.folded #goods { grid-template-columns: auto auto; column-gap: 9px; }
 /* A tall card needs the whole height: the first steps make way for it. */
-#hud:has(#info:not([hidden]) .page) #guide { display: none; }
+#hud:has(#info:not([hidden]) :is(.page, .shares)) #guide { display: none; }
 .good { display: flex; align-items: center; gap: 6px; min-height: 27px; }
 .good b { margin-left: auto; font-variant-numeric: tabular-nums; }
 #stock.folded .good b { margin-left: 0; }
@@ -113,6 +113,9 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #news { right: var(--edge); top: var(--edge); width: 200px; display: grid; gap: 5px; max-height: calc(100% - var(--corner) - 24px); overflow-y: auto; scrollbar-width: none; }
 #letters, #chips { display: grid; gap: 4px; justify-items: end; }
 #letters:empty, #chips:empty { display: none; }
+.chip span { white-space: pre-line; }
+.chip.urgent { animation: ready 0.7s infinite alternate; }
+#letters .allClosed { padding: 3px 12px; background: var(--panel); }
 #letters .chip { border-left-width: 5px; padding-right: 2px; }
 #letters .chip button[data-close] { min-width: 27px; min-height: 27px; margin: -3px 0; }
 
@@ -120,6 +123,10 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #tabs button { flex: 1 1 0; padding: 0 6px; background: var(--panel); }
 #tabs button:hover { background: var(--over); }
 #tabs button.on { background: #3a2c1b; }
+#tabs svg { display: none; width: 20px; height: 20px; vertical-align: -5px; margin-right: 5px; }
+#tabs i { display: none; font-style: normal; color: var(--soft); }
+#tabs .call { flex-grow: 1.4; border-color: #8b6a3a; }
+#tabs.raided { max-width: 860px; }
 
 #corner { right: var(--edge); bottom: var(--edge); width: var(--side); display: grid; gap: 6px; }
 #time { padding: 6px; display: grid; gap: 5px; }
@@ -145,25 +152,22 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .fine { color: var(--green); }
 .dim { color: var(--soft); }
 
-/* Orders for all, only in a raid. */
-#orders { display: flex; gap: 6px; }
-#orders button { flex: 1; padding: 7px 4px; font-size: 13px; background: rgba(35, 43, 51, 0.94); white-space: normal; line-height: 1.2; }
+/* What decides over the whole base, in the generator's card. */
 #pulls { display: flex; gap: 6px; height: 62px; }
-#drive { flex: 0 0 98px; display: grid; align-content: center; gap: 1px; padding: 3px 5px; text-align: center; line-height: 1.2; background: #22303a; border-color: #47606f; white-space: normal; }
+#drive { flex: 1 1 0; display: grid; align-content: center; gap: 1px; padding: 3px 5px; text-align: center; line-height: 1.2; background: #22303a; border-color: #47606f; white-space: normal; }
 #drive b { font-size: 15px; }
 #drive span { font-size: 12px; color: var(--soft); }
 #drive.moving { background: #2d2a22; border-color: #8b6a3a; }
 #drive.locked { opacity: 0.5; }
 #drive.urgent { background: #a5341f; border-color: #ffb0a0; animation: ready 0.9s infinite alternate; }
-#drive.urgent b { font-size: 21px; }
+#drive.urgent b { font-size: 17px; }
 #drive.urgent span { color: #ffe3de; }
-#drive.on { border-color: #ffffff; }
-#course { justify-self: end; width: 124px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+#course { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
 #course button { padding: 5px 0; font-size: 18px; background: #22303a; border-color: #47606f; }
 #course button.on { background: #8b6a3a; border-color: #ffd23e; }
-#lever { position: relative; flex: 1; padding: 3px 3px 3px 40px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; line-height: 1.2; text-align: left; white-space: normal; background: linear-gradient(160deg, #2b333b, #171c21); border: 2px solid #46525c; border-radius: 9px; }
+#lever { position: relative; flex: 1.3 1 0; padding: 3px 3px 3px 40px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; line-height: 1.2; text-align: left; white-space: normal; background: linear-gradient(160deg, #2b333b, #171c21); border: 2px solid #46525c; border-radius: 9px; }
 #lever .slot { position: absolute; left: 9px; top: 5px; bottom: 5px; width: 20px; border-radius: 6px; background: #0a0c0f; box-shadow: inset 0 0 0 2px #39434c, inset 0 4px 8px #000; }
-#lever .handle { position: absolute; left: -6px; top: 2px; width: 32px; height: 17px; border-radius: 5px; background: linear-gradient(#d9594a, #8d2b20); box-shadow: 0 3px 0 #571812; transition: top 0.13s cubic-bezier(0.5, 0, 0.9, 0.5); }
+#lever .handle { position: absolute; left: -6px; top: 2px; width: 32px; height: 17px; border-radius: 5px; background: linear-gradient(#d9594a, #8d2b20); box-shadow: 0 3px 0 #571812; }
 #lever .handle i { position: absolute; inset: 4px 6px; border-top: 2px solid rgba(255, 255, 255, 0.35); border-bottom: 2px solid rgba(0, 0, 0, 0.35); }
 #lever.down .handle { top: 23px; background: linear-gradient(#ffb04a, #c5620f); box-shadow: 0 2px 0 #6b3308, 0 0 18px rgba(255, 140, 30, 0.75); }
 #lever .lamp { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #39434c; }
@@ -283,6 +287,11 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
   #top { left: 142px; right: 186px; }
   #news { width: 172px; }
   .mate { width: 56px; }
+  /* In a raid the bar holds the orders for all as well. */
+  #tabs.raided button:not(.call) { flex: 0 1 68px; padding: 0 3px; }
+  #tabs.raided button:not(.call) span { display: none; }
+  #tabs.raided svg { display: inline; }
+  #tabs.raided i { display: inline; }
   #crew.many .mate { width: 46px; padding: 3px 2px 4px; }
   #crew.many .otterFace { width: 30px; height: 28px; }
 }
@@ -304,6 +313,30 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .gauge .broken::before, .gauge .broken::after { content: ''; position: absolute; inset: 0 1px; border: 1px dashed #ffd84a; background: rgba(255, 216, 74, 0.5); }
 .gauge .broken::before { clip-path: polygon(0 0, 48% 0, 36% 35%, 54% 60%, 42% 100%, 0 100%); transform: translate(0, -3px) rotate(-4deg); }
 .gauge .broken::after { clip-path: polygon(100% 0, 58% 0, 46% 35%, 64% 60%, 52% 100%, 100% 100%); transform: translate(2px, 3px) rotate(4deg); }
+/* The bar of the power: its frame is the generator's output. */
+.bar { position: relative; display: flex; height: 16px; }
+.bar u { position: absolute; inset: 0 auto 0 0; box-sizing: border-box; border: 1px solid #aab4be; border-radius: 3px; background: #0b0e12; }
+.bar i { position: relative; box-sizing: border-box; flex: none; height: 100%; border: solid transparent; border-width: 3px 0.5px; background-clip: padding-box; background-color: var(--tone); }
+.bar i:hover { filter: brightness(1.35); }
+.engine { --tone: #cfd8de; }
+.cooling { --tone: #6fb7e6; }
+.growing { --tone: #86c95a; }
+.machine { --tone: #e0a43c; }
+.fires { --tone: var(--orange); }
+.off { --tone: var(--red); }
+.bar .standby { background-image: repeating-linear-gradient(-45deg, #87929e 0 2px, #1c222a 2px 6px); }
+.shares { display: grid; gap: 2px; }
+.shares.dimmed { opacity: 0.55; }
+.shares .state { font-variant-numeric: tabular-nums; }
+.kind { display: flex; align-items: center; gap: 6px; min-height: 20px; padding-left: 5px; border-left: 3px solid var(--tone); border-radius: 2px; font-variant-numeric: tabular-nums; }
+.kind:hover { background: var(--over); }
+.kind > svg, .kind > img, .kind > i { flex: none; width: 16px; height: 16px; }
+.kind > span { white-space: nowrap; }
+.kind em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--soft); text-align: right; }
+.kind > b { min-width: 28px; text-align: right; font-weight: 500; }
+#load .bar { height: 10px; }
+#load .bar i { border-width: 2px 0.5px; }
+#banner { cursor: pointer; }
 #tip ul { margin: 5px 0; padding-left: 17px; }
 #tip .course { display: flex; align-items: flex-end; gap: 3px; height: 38px; }
 #tip .course i { width: 13px; background: var(--orange); border-radius: 2px 2px 0 0; }
@@ -367,7 +400,6 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .log td { padding: 4px 12px 4px 0; text-align: left; white-space: normal; vertical-align: top; }
 .log td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chip .arrow { font-size: 19px; line-height: 13px; vertical-align: -2px; }
-.chip button.act { flex: none; padding: 3px 9px; font-size: 12.5px; border: 1px solid currentColor; }
 
 .why { font-size: 12.5px; }
 .why td { padding: 1px 6px 1px 0; border: 0; text-align: left; white-space: normal; }

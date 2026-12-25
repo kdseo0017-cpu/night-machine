@@ -4,6 +4,7 @@ import type { PowerGauge } from '../sim/battle/power';
 import type { GameCommand } from '../sim/types';
 import { t } from './i18n';
 import { itemLook, itemSign, MOOD_COLORS, MOOD_MOUTHS } from './looks';
+import type { Piece } from './shares';
 
 export function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -65,6 +66,16 @@ export function gaugeHtml({ output, standby, block, blocks, breaks }: PowerGauge
   const taken = Math.min(output, standby);
   const rest = output - taken - blocks * block;
   return `<div class="gauge"><i class="taken" style="width:${share(taken)}"></i>${`<i class="block" style="width:${share(block)}"></i>`.repeat(blocks)}${breaks ? `<i class="broken" style="width:${share(Math.min(block, rest))}"></i>` : ''}</div>`;
+}
+
+/**
+ * The bar of the power, the same wherever it is shown: its frame is as long as what the generator gives, a piece for
+ * each that draws, and in red what is asked for and not given; what does not fit sticks out beyond the end. `scale` =
+ * the power the whole width stands for.
+ */
+export function powerBar(output: number, pieces: readonly Piece[], scale: number, ask = ''): string {
+  const share = (n: number): string => `${((100 * n) / Math.max(1, scale)).toFixed(2)}%`;
+  return `<div class="bar"><u style="width:${share(output)}"></u>${pieces.map((p) => `<i class="${p.tone}" style="width:${share(p.size)}"${ask === '' ? '' : ` data-ask="share.${ask}.${p.kind}"`}></i>`).join('')}</div>`;
 }
 
 /** A bar with its number. `unit` = the number stands alone with this sign, for a share of a whole. */
