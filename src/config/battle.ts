@@ -720,10 +720,17 @@ export const bigRaid: StartDef = {
   research: ['refinery', 'mortar'], // the flame turrets and the mortar need it
   signal: 125,
   // The alarm after half a minute, and half a minute of walking after that.
-  firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 29 } }, // [ops, for testing]: five fewer since monsters gather at the wall across from the generator
+  firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]
 };
 
 const NO_FLAME = { heat: 0, coneCosSquared: 1, burnSeconds: 0, restSeconds: 0 };
+
+/**
+ * Monsters gather at the wall across from the generator and at gates: the numbers with which that was measured. The rule, about
+ * six of ten strikes in the best 7 tiles, and the door [director 2026-12-25, for testing]; the numbers that bring that about
+ * [Claude, for testing].
+ */
+export const gathering: BattleConfig['gate'] = { window: 17, nearTiles: 10, axis: 6, axisTiles: 5, door: 5, lower: 3, cap: 0.15, doorHealth: 0.95 };
 
 export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
@@ -995,8 +1002,8 @@ export const battleNumbers: BattleConfig = {
   },
   rescue: rescueNumbers,
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
-  // The rule, about six of ten strikes in the best 7 tiles, and the door [director 2026-12-25, for testing]; the numbers that bring that about [Claude, for testing].
-  gate: { window: 17, nearTiles: 10, axis: 6, axisTiles: 5, door: 5, lower: 3, cap: 0.15, doorHealth: 0.95 },
+  // OFF [ops 2026-12-25: stopped when bots lost three games in ten more by day 13]. On again: `gate: gathering`.
+  gate: { ...gathering, window: 0, doorHealth: 1 },
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
