@@ -1,11 +1,12 @@
 /**
- * A shaft of white light that stands on a gun and goes straight up out of the picture. The camera looks down along it, so
- * only its first tiles are drawn: hard and narrow at the root, then it is lost in its own glare. One flat piece.
+ * A shaft of white light that stands on a gun and goes straight up out of the picture. It is of the same matter as the
+ * great shaft that falls: a thin hard core, strands that race along it, a hair of prism at its edge. It grows fainter with
+ * height and never ends inside the picture. One flat piece.
  */
 import * as THREE from 'three';
 
 /** Tiles: how far up the picture it is seen, half its width, half the width of the piece. [Claude, for testing] */
-const SHAFT = { long: 13, half: 0.42, side: 3.4, below: 1.4 };
+const SHAFT = { long: 40, half: 0.3, side: 3, below: 1.4 };
 
 const VERT = /* glsl */ `
   uniform vec3 uAt;
@@ -20,19 +21,23 @@ const FRAG = /* glsl */ `
   varying vec2 vP;
   float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
-  float body(float x, float w, float soft) { return smoothstep(w + 0.07 + soft, w - 0.05 - 0.5 * soft, abs(x)); }
   void main() {
-    float up = max(0.0, vP.y), y = vP.y - uAge * 30.0, far = clamp(up / ${SHAFT.long.toFixed(2)}, 0.0, 1.0);
-    float w = ${SHAFT.half.toFixed(2)} * (1.0 + 0.5 * far) + 0.05 * (nz(vec2(y * 0.9, 3.0)) - 0.5);
-    float strand = smoothstep(0.35, 0.75, nz(vec2(vP.x * 6.0, y * 0.35)) * 0.6 + nz(vec2(vP.x * 13.0 + 5.0, y * 0.8)) * 0.4);
-    float root = length(vec2(vP.x, min(vP.y, 0.0))), foot = vP.y < 0.0 ? smoothstep(w + 0.05, w - 0.1, root) : 1.0;
-    float soft = 0.9 * far; strand = mix(strand, 0.45, min(1.0, far * 1.8));
-    // the edge is torn into colours by a hair
-    vec3 b = vec3(body(vP.x - 0.012, w, soft), body(vP.x, w, soft), body(vP.x + 0.012, w, soft)) * foot;
-    float gone = pow(1.0 - far, 2.4), glare = exp(-pow(abs(vP.x) / (0.5 + 1.1 * far), 1.3) * 1.7) * smoothstep(-${SHAFT.below.toFixed(2)}, 0.3, vP.y);
-    vec3 c = b * (0.55 + 1.9 * strand) * gone + glare * 0.34 * pow(1.0 - far, 1.2);
-    c += 1.6 * exp(-dot(vP, vP) * 1.6);
-    gl_FragColor = vec4(c * uK, 0.0);
+    float up = max(0.0, vP.y), y = vP.y - uAge * 26.0;
+    // fainter with height, but still a line of light where it leaves the picture
+    float air = (0.2 + 0.8 * exp(-up / 6.5)) * smoothstep(1.0, 0.7, up / ${SHAFT.long.toFixed(1)});
+    float w = ${SHAFT.half.toFixed(2)} * (1.0 + 0.012 * up) * (1.0 + 0.16 * (nz(vec2(y * 0.5, uAge * 5.0)) - 0.5)), x = vP.x + 0.03 * sin(vP.y * 0.7 - uAge * 9.0), e = abs(x) / w;
+    // long strands, now here, now there, and knots of light that race upward
+    float strand = nz(vec2(x * 7.0, y * 0.09)) * 0.5 + nz(vec2(x * 17.0 + 9.0, y * 0.2)) * 0.5, knot = nz(vec2(x * 2.0 + 31.0, y * 0.35));
+    strand = smoothstep(0.3, 0.72, strand + 0.4 * (knot - 0.5) + 0.12 - 0.25 * e * e);
+    float foot = vP.y < 0.0 ? smoothstep(w + 0.05, w - 0.1, length(vP)) : 1.0;
+    float core = smoothstep(1.12, 0.7, e) * foot, heart = exp(-e * e * 9.0) * foot;
+    float glare = exp(-pow(abs(x) / 0.42, 1.2) * 1.6) * smoothstep(-${SHAFT.below.toFixed(2)}, 0.3, vP.y);
+    vec3 c = vec3(core * (0.25 + 1.5 * strand) + heart * 1.3 + glare * 0.3) * air;
+    // the prism at its edge: blue within, red outside, in pieces
+    float here = smoothstep(0.3, 0.65, nz(vec2(x * 1.5 + 3.0, y * 0.4)));
+    c += air * foot * here * (smoothstep(0.7, 0.95, e) * smoothstep(1.2, 1.0, e) * vec3(-0.06, 0.02, 0.2) + smoothstep(1.05, 1.25, e) * smoothstep(1.65, 1.35, e) * vec3(0.11, 0.015, -0.02));
+    c += 1.5 * exp(-dot(vP, vP) * 1.9);
+    gl_FragColor = vec4(max(c, 0.0) * uK, 0.0);
   }`;
 
 export class Shaft {
