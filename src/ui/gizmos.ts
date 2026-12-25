@@ -22,7 +22,6 @@ export const SIGNS = {
   repair: flat(['#5dff9a', 'M7 1h4v6h6v4h-6v6H7v-6H1V7h6z']),
   another: flat([STEEL, 'M1 5h10v12H1z'], [LIGHT, 'M1 5h10v2H1z'], ['#5dff9a', 'M12.500 0h2.500v3h3v2.500h-3v3h-2.500v-3h-3V3h3z']),
   dig: flat(['#a0763c', 'M8 5h2.500v12H8z'], [STEEL, 'M0 8c3-6 15-6 18 0-3-2-6-3-9-3S3 6 0 8z']),
-  fuel: flat(['#ff9a2e', 'M9 0c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-7 1 1 2 2 2 3 1-2 1-4 1-7z'], ['#ffe08a', 'M9 9c1 2 3 3 3 5a3 3 0 0 1-6 0c0-2 2-3 3-5z']),
   lock: flat([STEEL, 'M4 8V5a5 5 0 0 1 10 0v3h-2.500V5a2.500 2.500 0 0 0-5 0v3zM2 8h14v10H2z'], ['#14181c', 'M8 11h2v4H8z']),
   first: flat(['#ffd23e', 'M3 0h2v18H3zM5 1h11l-3 4 3 4H5z']),
   research: flat([LIGHT, 'M6 1h6v2h-1v4l5 8-1 2H3l-1-2 5-8V3H6z'], ['#3f9fd0', 'M6 10h6l3 5-.500 1h-11L3 15z']),

@@ -2,7 +2,7 @@
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, dutyOf, workHour } from '../sim/battle/calendar';
 import { landAt, objectDef } from '../sim/battle/derive';
-import { deviceStatus, full, hasFuel, homePower, inputsOf, lackOf, nextPiece, paceHere, readFuel, tanksOf, trayVolume } from '../sim/battle/devices';
+import { deviceStatus, hasFuel, heartOf, homePower, inputsOf, lackOf, nextPiece, paceHere, readFuel, tanksOf, trayVolume } from '../sim/battle/devices';
 import { isCalled, recovery } from '../sim/battle/care';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { atHand, kindsIn, missing, rackAt, rackGroup, rackLack, room, volumeOf } from '../sim/battle/goods';
@@ -278,7 +278,6 @@ export function thingGizmos(board: Board, tile: number, movable: boolean, asker 
   const base = map.base[String(tile)];
   const def = mount ? undefined : o && objectDef(cfg, o);
   if (o && def?.device && def.device.draw > 0) out.push({ sign: 'power', name: t(o.on ? 'device.turnOff' : 'device.turnOn'), on: !o.on, send: { type: 'device.power', object: o.id, on: !o.on } });
-  if (def?.fuelStore) out.push({ sign: 'fuel', name: t(b.fuel.ordered ? 'fuel.filling' : full(board) ? 'fuel.full' : 'fuel.fill'), on: b.fuel.ordered, off: full(board) && !b.fuel.ordered, ask: 'fuel', send: { type: 'fuel.fill', on: !b.fuel.ordered } });
   if (!mount && !o && base?.door && !base.wrecked) out.push({ sign: 'lock', name: t(base.door.locked ? 'door.unlock' : 'door.lock'), on: base.door.locked, send: { type: 'door.lock', tile, locked: !base.door.locked } });
   if ((d.land[tile] ?? 0) > 0) {
     // All that hangs together is one thing here.
@@ -303,6 +302,8 @@ export function thingGizmos(board: Board, tile: number, movable: boolean, asker 
 
 /** What cannot be taken down says why (docs/design/raids-screen.md, 1.9.6). */
 function whyStays(board: Board, tile: number): string {
+  // Nobody thinks of taking the generator down, and its card has enough to say.
+  if (board.d.objectOn[tile] === heartOf(board)?.id) return '';
   const target = planFor(board, tile) ? 'empty' : demolishTarget(board, tile);
   return typeof target === 'string' && target !== 'empty' ? `<p>${escape(t(`reason.${target}`))}</p>` : '';
 }

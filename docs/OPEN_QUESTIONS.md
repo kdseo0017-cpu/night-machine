@@ -171,8 +171,11 @@ News:
 - **SC-R15 Words that ask for something lead to the generator too:** a click on the alarm of a raid, and on the line about departing. The alarm that the lever is still down after a raid leads there and has lost its own button to raise it: one function, one entrance.
 - **SC-R16 While the lever is up in a raid** the alarm says that the turrets are off and pulses, and the generator has a red, pulsing outline.
 - **SC-R17 The key M departs at once in the dark,** as the button does then. It never calls a departure off.
-- **SC-R18 Both bars of power have one scale.** The frame is the generator's output; when more is asked for, the frame gets shorter and the rest sticks out in red. The figures beside it are what is asked for and the output. In peace the bar of the fight takes all turrets as firing, and what lies past the end is red; which of them would go without in earnest depends on the monsters.
-- **SC-R19 More than eight kinds at home:** those with the smallest draw stand together as "others", never one that lacks power.
+- **SC-R18 Power at home and in a fight have one form** [director, 2026-12-25: the same in form and shape, told apart by colour alone]. Blue is home, orange is the fight; the one that does not hold now is darker. One scale for both: the frame is the generator's output, a block is one thing as wide as what it draws now, blocks under 3 pixels join those of their kind. My readings:
+  - What gets nothing stands last and is red as a whole, also a turret that still draws its little for standing by. A block that lies across the end (machines that are slowed) is red from there on.
+  - A row has room for one state, the most pressing: no power, no light, not cooled, slowed, firing, no target, then why it stands still. Pointing at the row tells all of them.
+  - The engine has its row at home, with 0 while the machine stands.
+- **SC-R19 With many kinds the rows scroll** inside the card; the bars and the two large buttons never do. At 838 x 870 all nine kinds the game has at home and three kinds of turrets fit without it.
 - **SC-R20 "All to the steps" and "all inside"** stand in the bar at the bottom for the whole raid, also before the lever is down.
 
 ## Build 3, stage 2: a growing base (2026-12-25)

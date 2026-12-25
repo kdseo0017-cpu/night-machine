@@ -3,10 +3,10 @@
  * generator. How it stands, how its power is shared out, its fuel, the lever and the way to drive, its next tier.
  */
 import type { Board } from '../sim/battle/battle';
-import { fuelRate, heldFuel, homeLine, readFuel } from '../sim/battle/devices';
+import { fuelRate, full, heldFuel, homeLine, readFuel } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
 import { awaitsFuel } from '../sim/battle/travel';
-import { escape, meter, powerBar } from './bits';
+import { escape, meter, powerBar, sender } from './bits';
 import { SIGNS } from './gizmos';
 import { callsOff, fleesNow } from './drive';
 import { t } from './i18n';
@@ -14,10 +14,10 @@ import { itemSign } from './looks';
 import { upgradeHtml } from './generator';
 import { pictureOf } from './research';
 import type { Session } from './session';
-import { fightShares, homeShares, inRows, isFought, type Kind, type Shares } from './shares';
+import { drawOf, fightShares, homeShares, isBad, isFought, statesOf, type Kind, type One, type Shares, type State } from './shares';
 
-/** Rows of the power at home before the smallest go together: so many fit into the card at 838 x 870. */
-const MOST_ROWS = 8;
+/** The width of a bar in the card, in pixels (style.css: --card less its edges). */
+const BAR_WIDTH = 292;
 
 /** The card. */
 export function heartCard(session: Session, board: Board): string {
@@ -28,15 +28,13 @@ export function heartCard(session: Session, board: Board): string {
   const fight = fightShares(board, session.world.state);
   const [text, bad] = stateOf(session, board, home);
   const head = `<div class="state"><b class="title" data-ask="heart:${hours}">${escape(t('thing.heart'))}</b><span class="held" data-ask="signal">${escape(t('bar.signal'))} ${Math.round(b.signal)}</span></div><div class="${bad ? 'bad' : 'dim'}">${escape(text)}</div>`;
-  const fuel = `<div>${meter(t('fuel.store'), heldFuel(board), cfg.fuel.capacity, '#ff9a2e')}<div class="dim">${escape(t('fuel.hours', { n: Math.floor(store) }))} · ${escape(t('fuel.elsewhere', { n: Math.floor(elsewhere) }))}</div></div>`;
+  const { ordered } = b.fuel;
+  const filled = full(board) && !ordered;
+  const fill = sender({ type: 'fuel.fill', on: !ordered }, escape(t(ordered ? 'fuel.filling' : filled ? 'fuel.full' : 'fuel.fill')), ordered, { ask: 'fuel', off: filled });
+  const fuel = `<div class="fuel"><div>${meter(t('fuel.store'), heldFuel(board), cfg.fuel.capacity, '#ff9a2e')}<div class="dim">${escape(t('fuel.hours', { n: Math.floor(store) }))} · ${escape(t('fuel.elsewhere', { n: Math.floor(elsewhere) }))}</div></div>${fill}</div>`;
   // Both bars on one scale, so that what the generator gives is as long in the one as in the other.
   const scale = Math.max(home.output, home.asked, fight.asked);
-  const fought = isFought(board);
-  const block = (id: 'home' | 'fight', shares: Shares, now: boolean): string => {
-    const over = shares.asked > shares.output;
-    return `<div class="shares${now ? '' : ' dimmed'}"><div class="state"><b>${escape(t(id === 'fight' && !fought ? 'shares.ifAll' : `shares.${id}`))}</b><span class="${over ? 'bad' : ''}">${shares.asked} / ${shares.output}</span></div>${powerBar(shares.output, shares.pieces, scale, id)}${inRows(shares.kinds, MOST_ROWS).map((k) => rowHtml(id, k, shares.share)).join('')}</div>`;
-  };
-  const power = block('home', home, !b.leverDown) + block('fight', fight, b.leverDown);
+  const power = sharesHtml('home', t('shares.home'), home, scale, !b.leverDown) + sharesHtml('fight', t(isFought(board) ? 'shares.fight' : 'shares.ifAll'), fight, scale, b.leverDown);
   const pulls = `<div id="pulls">${driveHtml(session, board)}${leverHtml(session, board)}</div>${courseHtml(session, board)}`;
   const raise = upgradeHtml(board);
   // In a raid every second counts: the lever comes first.
@@ -50,18 +48,30 @@ function stateOf(session: Session, board: Board, home: Shares): [string, boolean
   if (b.leverDown) return b.travel.phase !== 'anchored' ? [t('lever.anchoring'), true] : b.raid ? [t('heart.fight'), false] : [t('heart.after'), true];
   const { share } = homeLine(board);
   if (share < 1) return [t('heart.short', { n: Math.floor(100 * share) }), true];
-  if (home.kinds.some((k) => k.means !== '')) return [t('heart.lacks'), true];
+  if (home.kinds.some((k) => k.ones.some((x) => isBad(x.state)))) return [t('heart.lacks'), true];
   return [t(b.travel.phase === 'moving' ? 'heart.drives' : 'heart.enough'), false];
 }
 
-function rowHtml(block: string, k: Kind, share: number): string {
+/** How the power is shared out on one `side`: the same for both but for the colour, which is bright on the side that holds `now`. */
+export function sharesHtml(side: 'home' | 'fight', name: string, shares: Shares, scale: number, now: boolean): string {
+  const { asked, output, kinds, share } = shares;
+  return `<div class="shares ${side}${now ? '' : ' waits'}"><div class="state"><b>${escape(name)}</b><span class="${asked > output ? 'bad' : ''}">${asked} / ${output}</span></div>${powerBar(side, shares, scale, BAR_WIDTH)}<div class="kinds" data-keep="${side}">${kinds.map((k) => rowHtml(side, k, share)).join('')}</div></div>`;
+}
+
+const nameOf = (id: string): string => t(id === 'engine' ? 'shares.engine' : `thing.${id}`);
+
+/** What is to be said of so many things of a kind that has `count` of them. */
+function stateText(state: State, n: number, count: number, share: number): string {
+  const text = t(`shares.${state}`, { n: Math.floor(100 * share) });
+  return escape(state === 'slow' || count === 1 ? text : `${text} ${n}`);
+}
+
+function rowHtml(side: string, k: Kind, share: number): string {
   const sign = k.id === 'engine' ? `<svg viewBox="0 0 20 20">${SIGNS.move}</svg>` : itemSign(k.id) ? `<svg viewBox="0 0 20 20">${itemSign(k.id)}</svg>` : pictureOf(k.id) ? `<img src="${pictureOf(k.id)}" alt="">` : '<i></i>';
-  const name = k.id === 'engine' || k.id === 'others' ? t(`shares.${k.id}`) : t(`thing.${k.id}`);
-  const { fires = 0, off = 0, idle = 0 } = k.fight ?? {};
-  const said = k.fight
-    ? [fires > 0 ? escape(t('shares.fires', { n: fires })) : '', off > 0 ? `<span class="bad">${escape(t('shares.off', { n: off }))}</span>` : '', idle > 0 ? escape(t('shares.idle', { n: idle })) : ''].filter(Boolean).join(' · ')
-    : k.means === '' ? '' : `<span class="bad">${escape(t(`shares.${k.means}`, { n: Math.floor(100 * share) }))}</span>`;
-  return `<div class="kind ${k.tone}" data-ask="share.${block}.${k.id}">${sign}<span>${escape(name)}${k.id === 'engine' ? '' : ` <b>${k.count}</b>`}</span><em>${said}</em>${k.fight ? '' : `<b>${k.draw}</b>`}</div>`;
+  const [first] = statesOf(k);
+  const draw = drawOf(k);
+  // There is room for one state: the most pressing. The others are told when the row is pointed at.
+  return `<div class="kind${draw === 0 ? ' still' : ''}" data-ask="share.${side}.${k.id}">${sign}<span>${escape(nameOf(k.id))} <b>${k.ones.length}</b></span><em class="${first && isBad(first[0]) ? 'bad' : ''}">${first ? stateText(first[0], first[1], k.ones.length, share) : ''}</em><i>${escape(t('shares.each', { n: k.each }))}</i><b>${draw}</b></div>`;
 }
 
 function leverHtml(session: Session, board: Board): string {
@@ -98,16 +108,29 @@ function courseHtml(session: Session, board: Board): string {
   return `<div id="course">${ARROWS.map(([arrow, dx, dy]) => `<button class="${way !== null && way.on && Math.sign(way.dx) === dx && Math.sign(way.dy) === dy ? 'on' : ''}" data-course="${dx},${dy}">${arrow}</button>`).join('')}</div>`;
 }
 
-/** The things on the base a row or a piece speaks of: those with power, and those without. */
-export function tilesOfShare(session: Session, board: Board, ask: string): { fed: number[]; without: number[] } | null {
-  const [what, block, id] = ask.split('.');
+/** What a row or a block of the two bars speaks of: `share.<side>.<kind>`, and for a block the first tiles of its things. */
+function askedOf(session: Session, board: Board, ask: string): { kind: Kind; ones: One[]; share: number } | null {
+  const [what, side, id, tiles] = ask.split('.');
   if (what !== 'share') return null;
-  const shares = block === 'home' ? homeShares(board) : fightShares(board, session.world.state);
-  const rows = block === 'home' ? inRows(shares.kinds, MOST_ROWS) : shares.kinds;
-  // A small kind may stand among the others: its own piece in the bar still lights it up alone.
-  const kind = rows.find((k) => k.id === id) ?? shares.kinds.find((k) => k.id === id);
-  if (id === 'standby') return { fed: shares.kinds.flatMap((k) => k.tiles), without: [] };
+  const { kinds, share } = side === 'home' ? homeShares(board) : fightShares(board, session.world.state);
+  const kind = kinds.find((k) => k.id === id);
   if (!kind) return null;
-  const out = new Set(kind.without);
-  return { fed: kind.tiles.filter((x) => !out.has(x)), without: kind.without };
+  const only = tiles === undefined ? null : new Set(tiles.split('-').map(Number));
+  return { kind, share, ones: only ? kind.ones.filter((x) => only.has(x.tiles[0] ?? -1)) : kind.ones };
+}
+
+/** Those things on the base: the ones with power or at rest, and the ones that lack it. */
+export function tilesOfShare(session: Session, board: Board, ask: string): { fed: number[]; without: number[] } | null {
+  const asked = askedOf(session, board, ask);
+  if (!asked) return null;
+  const lacks = (x: One): boolean => x.draw > 0 && !x.fed;
+  return { fed: asked.ones.filter((x) => !lacks(x)).flatMap((x) => x.tiles), without: asked.ones.filter(lacks).flatMap((x) => x.tiles) };
+}
+
+/** All states of a row, when there is more to say than fits into it. */
+export function shareTip(session: Session, board: Board, ask: string): string {
+  const asked = askedOf(session, board, ask);
+  if (!asked) return '';
+  const states = statesOf({ ...asked.kind, ones: asked.ones });
+  return states.length < 2 ? '' : `<b>${escape(nameOf(asked.kind.id))}</b>${states.map(([state, n]) => stateText(state, n, Infinity, asked.share)).join(' · ')}`;
 }
