@@ -6,10 +6,13 @@
  *
  * A roughness of 0.93 is smooth poured concrete; dressed stone and the iron that holds it have numbers of their own.
  *
- * Only paints with a roughness of 1 have the rock: iron and steel on the same thing stay plain.
+ * Only paints with a roughness of 1 have the rock: iron and steel on the same thing stay plain. On hewn pieces (NM_HEWN)
+ * every other number is what it always is, a roughness: cloth lies on them.
  */
 export const ROCK_VERT_PARS = 'varying vec3 vRock;';
 export const ROCK_VERT = 'vRock = position;';
+/** Hewn pieces of one shape are each cut from another place of the rock: by the tile a copy stands on, which a jolt does not change. Its planes are a little smaller than those of a wall, or a bar would show none. */
+export const ROCK_VERT_CUT = 'vRock = 1.5 * position + 1.37 * floor( instanceMatrix[ 3 ].xyz + 0.25 );';
 
 const HASH = 'float rkHash( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1137 ) + 0.071 ); p += dot( p, p.yx + 19.19 ); return fract( ( p.x + p.y ) * p.x * 7.13 ); }';
 export const ROCK_PARS = /* glsl */ `
@@ -80,7 +83,7 @@ else if ( vNmMat.x > 0.97 ) {
     diffuseColor.rgb *= 1.0 + 0.3 * ( rkNoise( rkP * 34.0 ) - 0.5 ) * rkFine + 0.22 * ( rkNoise( rkP * 13.0 ) - 0.5 ) * clamp( 1.5 - rkW * 14.0, 0.0, 1.0 );
   #endif
 }
-#if NM_ROCK == 1
+#if NM_ROCK == 1 && NM_HEWN == 0
 else if ( vNmMat.x > 0.92 ) {
   // Poured concrete, clean and straight: soft clouds in its grey, a fine grain, a few pores, and barely the edges of the
   // large forms it was poured in. Its skin is a little closed, so light that grazes it glides.

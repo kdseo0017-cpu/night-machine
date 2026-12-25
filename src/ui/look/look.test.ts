@@ -195,6 +195,17 @@ describe('the kit', () => {
     }
   });
 
+  it('rack and bed are of the rock of the walls: the same paint, on which the same face of stone is drawn', () => {
+    const wall = (kitOf('wall') as KitThing).model.build() as Rig;
+    const roughness = (rig: Rig): Set<number> => { const at = rig.geometry.getAttribute('aMat'); return new Set(Array.from({ length: at.count }, (_, i) => at.getX(i))); };
+    expect(roughness(wall)).toEqual(new Set([1]));
+    for (const id of ['materialRack', 'bed']) {
+      const thing = kitOf(id) as KitThing, object = thing.model.build();
+      expect(thing.rock, id).toBe('hewn');
+      for (const rig of object instanceof RigSet ? Object.values(object.rigs) : [object]) expect(roughness(rig), rig.name).toContain(1);
+    }
+  });
+
   it.each(['x', 'y', 'z'])('a cylinder along %s is not inside out', async (axis) => {
     // @ts-expect-error The models are plain JavaScript; only what the game takes from them has types.
     const { Mesher, paint } = await import('./models/kit/geo.js');

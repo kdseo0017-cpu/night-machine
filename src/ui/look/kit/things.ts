@@ -99,7 +99,7 @@ const lid = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   w.joins = s.joins ?? undefined;
   broken(w, stage);
 };
-export const materialRack: KitThing = { height: 0.52, top: LID_TOP, lidded: true, model: rack, painted: true, shelves: rack.shelves, say: lid };
+export const materialRack: KitThing = { height: 0.52, top: LID_TOP, lidded: true, model: rack, painted: true, rock: 'hewn', shelves: rack.shelves, say: lid };
 export const freezerRack: KitThing = {
   height: 0.52,
   top: LID_TOP,
@@ -130,6 +130,7 @@ export const bed: KitThing = {
   height: 0.42,
   model: bedModel,
   painted: true,
+  rock: 'hewn',
   say(s, w, { stage }) {
     w.used = s.used;
     broken(w, stage);

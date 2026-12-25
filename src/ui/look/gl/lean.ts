@@ -111,7 +111,7 @@ if ( vNmMat.x > 0.97 ) {
     diffuseColor.rgb *= 0.75 + 0.5 * rk.a;
   #endif
 }
-#if NM_ROCK == 1
+#if NM_ROCK == 1 && NM_HEWN == 0
 else if ( vNmMat.x > 0.825 && vNmMat.x < 0.845 && nmN.y > 0.6 ) {
   float rkAt = vNmMat.x > 0.835 ? vRock.z : vRock.x, rkW = max( length( dFdx( vRock.xz ) ), length( dFdy( vRock.xz ) ) );
   diffuseColor.rgb *= rkSlabs( rkAt, rkW, 0.0 );
