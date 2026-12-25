@@ -485,11 +485,13 @@ export class Show {
             m.shots++;
             this.play('ignite', from);
           }
-          m.burns = FLAME.holds;
+          // No further word comes while it rests: the jet ends with its last burst.
+          const holds = e.last ? (cfg.weapons[e.weapon]?.shotSeconds ?? 0) : FLAME.holds;
+          m.burns = holds;
           m.fired = 0;
           m.aim = to;
           m.held = 0.8;
-          this.cues?.flamed?.(e.shooter, from, m.angle, cfg.weapons[e.weapon]?.range ?? 0);
+          this.cues?.flamed?.(e.shooter, from, m.angle, cfg.weapons[e.weapon]?.range ?? 0, holds);
           break;
         }
         case 'shell.fired': {

@@ -148,14 +148,16 @@ function light(): Run {
   return r;
 }
 
-/** The big raid by night, some seconds after its first strike: shelled monsters, fire, searchlights. */
+/** A raid in the middle of the night, some seconds after its first blow: shelled monsters, fire, searchlights. */
 function raid(): Run {
   const r = new Run('bigRaid');
-  // The raid it begins with is won or lost by day; the one for the picture comes in the evening, with as many of the same kinds.
+  // It would come in the morning.
+  r.b.nextRaid += 14 * r.s.hourTicks;
   r.until('the alarm', () => r.b.raid !== null);
-  r.until('contact', () => (r.b.records[0]?.contactTick ?? -1) >= 0, { slowly: true });
+  r.until('contact', () => (r.b.records.at(-1)?.contactTick ?? -1) >= 0, { slowly: true });
   const from = r.s.world.clock.tick;
-  r.until('the fight', () => r.s.world.clock.tick > from + 8 * 30, { slowly: true });
+  r.until('the fight', () => r.s.world.clock.tick > from + 6 * 30, { slowly: true });
+  if (!r.b.monsters.some((m) => m.def === 'shelled')) throw new Error('raid: nobody with a shell');
   return r;
 }
 

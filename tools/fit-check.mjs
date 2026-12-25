@@ -11,7 +11,7 @@
 import { mkdirSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join, resolve } from 'node:path';
-import { AT, browser, Game, PAGE, saves, sideBySide } from './check/kit.mjs';
+import { AT, browser, built, Game, PAGE, saves, sideBySide } from './check/kit.mjs';
 import { survey } from './check/survey.mjs';
 
 const USUAL = '838x870,960x870,1680x900,1920x1080';
@@ -22,6 +22,7 @@ const sizes = (process.argv[3] === 'all' ? ALL : given(3, 'usual').replace('usua
 const out = given(4, '') && resolve(given(4, ''));
 const file = resolve(given(5, PAGE));
 if (out) mkdirSync(out, { recursive: true });
+if (file === resolve(PAGE)) built();
 /** What lies over the game on purpose, and what comes and goes over the rest: see tools/check/survey.mjs. */
 const HOW = { covers: '.cover, #menu, #table, #measure, [role=dialog]', lively: '#tip, #say, #toField, [aria-live]', roomy: { width: 1280, height: 700 } };
 /** Known of the usual arrangement, from before the small one was made: the first list reaches a little under the build panel, one name is wider than its card, and in English the longest panels touch the drive button. */
