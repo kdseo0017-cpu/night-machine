@@ -174,11 +174,17 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, in
   const wish = Math.max(input.per, all) - has;
   const plans = !def.dishes && turnsOf(g).products.includes(makes);
   // Out of another tray it takes only what a plan waits for and nobody works with there.
-  const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || ((plans || !inTray(g, from, input.item)) && !samePlace(from, place)), plans);
+  const may = (from: Place): boolean => def.dishes || ((plans || !inTray(g, from, input.item)) && !samePlace(from, place));
+  const find = (from: (x: Place) => boolean): Trip | null => fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, from, plans);
+  const trip = find(may);
   // Fuel is fetched in loads, here as for the generator: nobody runs for each piece the rig pumps up. What a recipe takes of
   // it besides is only fetched when there is enough for a whole piece, wherever it lies.
   const { fuel, volume } = g.cfg.items[input.item] ?? { fuel: 0, volume: 0 };
-  return trip && fuel > 0 && def.takes?.item === input.item && trip.haul.amount < wish && trip.haul.amount * volume < g.cfg.goods.lotVolume ? null : trip;
+  const enough = (amount: number): boolean => amount >= wish || amount * volume >= g.cfg.goods.lotVolume;
+  if (!trip || fuel === 0 || def.takes?.item !== input.item || enough(trip.haul.amount)) return trip;
+  // The nearest heap is too small: a load may lie further away.
+  const whole = find((from) => may(from) && enough(available(g, from, input.item)));
+  return whole && enough(whole.haul.amount) ? whole : null;
 }
 
 /** Can the next piece be made with what lies in the device and what can be reached? */

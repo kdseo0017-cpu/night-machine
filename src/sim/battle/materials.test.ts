@@ -267,6 +267,24 @@ describe('the refinery', () => {
     }
   });
 
+  it('passes over a heap that is less than a load, in a tank or on the floor, when a full load lies further away', () => {
+    for (const small of ['tank', 'floor'] as const) {
+      const t = house(['crafting'], { fuel: B.fuel.capacity, otters: [{ ...HOUSE.otters[0]!, x: 2, y: 6 }] });
+      const big = objectOf(t, 'fuelTank').id;
+      putObject(t, 'refinery', 7, 1);
+      const few = Math.floor(B.goods.lotVolume / B.items[SHALE]!.volume / 3);
+      // The one otter stands beside it, and the full load is too far off to be gathered on the same way.
+      const near = small === 'tank' ? { object: putObject(t, 'fuelTank', 1, 5) } : { tile: t.at(2, 5) };
+      give(t, near, SHALE, few);
+      give(t, { object: big }, SHALE, 100);
+      t.step({ type: 'target.set', item: CHEM, way: 'stock', amount: 30 });
+      // At once: on a stroll it would come by the full load in the end.
+      t.step();
+      expect(t.b.otters[0]!.haul).toMatchObject({ item: SHALE, picks: [{ from: { at: 'object', id: big } }] });
+      t.until(() => have(t, CHEM) > 0, 2 * HOUR);
+    }
+  });
+
   it('is not run to for every piece the rig pumps up', () => {
     const t = house(['crafting', 'hauling'], { fuel: B.fuel.capacity, objects: HOUSE.objects.filter((o) => !['freezerRack', 'materialRack', 'stove'].includes(o.def)) });
     putObject(t, 'refinery', 7, 1);
