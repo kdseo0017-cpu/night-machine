@@ -531,7 +531,7 @@ export const beginning: StartDef = {
   fuel: 300, // [director]
   targets: {},
   research: [],
-  signal: 48, // [ops, for testing]: 30 on paper, before `raids.signal.pace` and `fades` went down
+  signal: 48, // [director 2026-12-25, for testing], with `raids.signal`
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
@@ -889,8 +889,8 @@ export const battleNumbers: BattleConfig = {
     mix: { monster: 'shelled', fromRaid: 2, share: 0.125, room: 3 }, // [Claude, for testing]
     gapDays: { from: 3, to: 5 }, // four on average [director, on trial]; the spread [approved, for testing]
     quietHours: 12, // [approved, for testing]
-    // `pace` and `fades` [ops, for testing]: raids grow more slowly than on paper (0.1 a day faded), since they come every four days, and never level off.
-    signal: { outputPer: 25, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04, perMonster: 5 /* [ops, for testing]: 8 on paper, 3.5 was tuned with the bots */ }, // [approved, for testing]
+    // They meet the numbers of monsters the director chose [director 2026-12-25, for testing] to within one; growth.test.ts holds them.
+    signal: { outputPer: 25, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04, perMonster: 5 },
     adjust: { stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 }, // [approved, for testing]
     chance: 0.15, // [approved, for testing]
     idleSeconds: 6, // [approved, for testing]

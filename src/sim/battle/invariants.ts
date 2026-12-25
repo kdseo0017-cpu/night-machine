@@ -13,6 +13,7 @@ import { shellNow } from './heat';
 import { checkCrops, checkHospital, checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
+import { sideOf } from './raid';
 import { offered } from './research';
 import { crush, fieldKey, fieldOfSquare, groundKey, leftInField, standingAt, tileOfGround } from './terrain';
 import { moduleCap, outputOf } from './tier';
@@ -472,6 +473,8 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if (b.era.grace >= 0 && !b.era.dark) out.push('a grace in the light');
   if ((b.era.grace === 0 || (b.era.dark && b.era.credit <= 0)) && !world.over) out.push('the grace is over and the machine still stands');
   if (!b.era.dark && b.era.credit !== 0) out.push(`${b.era.credit} ticks of credit in the light`);
+  if ([0, 1, 2, 3].some((s) => !b.sides.includes(s)) || b.sides.length !== 4) out.push(`the sides of raids are ${b.sides.join(', ')}`);
+  if (b.raid && sideOf(b.raid) !== b.sides[3]) out.push(`the raid comes from side ${sideOf(b.raid)}, but ${b.sides[3]} was the last in turn`);
   if (!(b.signal > 0) || b.adjust < cfg.raids.adjust.min || b.adjust > cfg.raids.adjust.max) out.push(`signal ${b.signal}, adjustment ${b.adjust}`);
   return out;
 }
