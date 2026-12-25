@@ -180,18 +180,20 @@ One game of one person shows what is possible, not what is usual.
   is the upper middle. Leanings: `standardTurrets` (basic turrets only), `standardWalls` (fewer turrets, raised walls).
 - **exploiter** has three basic turrets, then flames alone, two tanks (one of them comes to stand behind a door), the lever at 30 tiles.
 
-Six games each to the end of day 15 (rules 55adcdf1, seeds 1 to 6), none INVALID:
+To the end of day 15, rules 55adcdf1:
 
-| | Alive | Raids held | Otters down a raid | Lever after (median) | Steel used a day |
-|---|---|---|---|---|---|
-| novice | 1 of 6 | 12 of 17 | 1.29 | 2 s | 69 |
-| standard | 3 of 6 | 15 of 18 | 0.56 | 16 s | 53 |
-| standardTurrets | 3 of 6 | 15 of 18 | 0.56 | 16 s | 54 |
-| standardWalls | 2 of 6 | 14 of 18 | 0.72 | 15 s | 57 |
-| exploiter | 6 of 6 | 21 of 21 | 0.14 | 20 s | 49 |
+| | Games | Alive | Raids held | Otters down a raid | Lever after (median) | Steel used a day |
+|---|---|---|---|---|---|---|
+| novice | 18 | 5 | 39 of 52 | 1.0 | 2 s | 68 |
+| standard | 18 | 14 | 54 of 58 | 0.35 | 15 s | 52 |
+| exploiter | 18 | 14 | 54 of 58 | 0.3 | 19 s | 50 |
+| standardTurrets | 6 | 3 | 15 of 18 | 0.56 | 16 s | 54 |
+| standardWalls | 6 | 2 | 14 of 18 | 0.72 | 15 s | 57 |
 
-Six games tell the novice from the exploiter and nothing finer: two settings of the standard that differed only in when the lever falls gave 5
-and 3 of 6. The standard still does worse than the director, whose otters made 37 to 48% of the kills, against 23% here.
+The novice is clearly weaker, although it uses more steel. The standard and the exploiter are level: flames alone, strong as they are in
+the arena, do not win more in the whole game. The leanings have too few games to be told from the standard; in its first six games it had 3 too, and 11 in
+the twelve after them, so six games mean little. In one game of the standard the watchman objects (it never had a flame turret).
+The standard still falls short of the director, whose otters made 37 to 48% of the kills (here 26%).
 
 The settings are looked at again at milestones, with the output of `compare` in hand, and not in between.
 
