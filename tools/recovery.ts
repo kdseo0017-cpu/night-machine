@@ -1,7 +1,8 @@
 /**
  * What raids cost the crew: bots play the same seeds to the end of a day, and every otter is looked at six times an hour.
- *   node dist/tools/recovery.mjs [bots=standard,sensible] [from=1] [seeds=6] [days=20] [out=a.json]
+ *   node dist/tools/recovery.mjs [bots=standard,sensible] [from=1] [seeds=6] [days=20] [stops=0] [out=a.json]
  *   node dist/tools/recovery.mjs sum a.json b.json ...
+ * `stops=50`: whoever bleeds on its feet with less health than that is told to see to itself, as a player would do; the bots never do.
  * Parts with other seeds can run side by side and be summed. It only looks: no rule is changed.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -35,7 +36,7 @@ interface Game {
 
 const option = (name: string, other: string): string => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1) ?? other;
 
-function play(bot: BotName, seed: number, days: number): Game {
+function play(bot: BotName, seed: number, days: number, stops: number): Game {
   const sim = createGameSim(battleConfig);
   const world = sim.createWorld(seed);
   const act = battleBot(bot, battleConfig);
@@ -48,7 +49,7 @@ function play(bot: BotName, seed: number, days: number): Game {
   let run = 0;
   let looked = -1;
   while (!world.over && calendarTick(b, world.clock) < days * day && world.clock.tick < 2 * days * day) {
-    const { events } = sim.step(world, act(world));
+    const { events } = sim.step(world, [...act(world), ...b.otters.filter((o) => !o.down && o.bleeding > 0 && o.stopping === 0 && o.hp < stops).map((o) => ({ type: 'otter.stop', otter: o.id }) as const)]);
     for (const e of events) {
       if (e.type === 'raid.alarm') game.health.push(...b.otters.map((o) => o.hp));
       else if (e.type === 'raid.cleared') game.cleared++;
@@ -99,7 +100,7 @@ if (process.argv[2] === 'sum') report(process.argv.slice(3).flatMap((file) => JS
 else {
   const bots = option('bots', 'standard,sensible').split(',').filter((x): x is BotName => (BOTS as readonly string[]).includes(x));
   const from = Number(option('from', '1'));
-  const games = bots.flatMap((bot) => Array.from({ length: Number(option('seeds', '6')) }, (_, i) => play(bot, from + i, Number(option('days', '20')))));
+  const games = bots.flatMap((bot) => Array.from({ length: Number(option('seeds', '6')) }, (_, i) => play(bot, from + i, Number(option('days', '20')), Number(option('stops', '0')))));
   const out = option('out', '');
   if (out) writeFileSync(out, JSON.stringify(games));
   report(games);

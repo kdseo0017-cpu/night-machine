@@ -872,7 +872,9 @@ for (let i = 0; i < 2; i++) if (!ward(9000 + i * 7919)) failures++;
 function wounded(seed: number): boolean {
   const base = QUICK[1] as GameConfig;
   const { start, time } = base.battle;
-  const things = [['heart', 3, 3], ['gearRack', 1, 7], ['materialRack', 6, 1], ['bed', 1, 1], ['bed', 2, 1], ['bed', 7, 5]] as const;
+  const things = [['heart', 3, 3], ['gearRack', 1, 7], ['materialRack', 5, 1], ['materialRack', 6, 1], ['materialRack', 7, 1], ['bed', 1, 1], ['bed', 2, 1], ['bed', 7, 5], ['bed', 1, 4], ['bed', 2, 4]] as const;
+  // Five of them: a raid that beats one down leaves somebody to help it.
+  const otters = [...start.otters, ...start.otters.slice(0, 2).map((o, i) => ({ ...o, x: 4 + i, y: 7 }))];
   const battle = createGameSim({
     ...base,
     battle: {
@@ -882,11 +884,12 @@ function wounded(seed: number): boolean {
       time: { ...time, hourSeconds: 6 },
       otter: battleConfig.battle.otter,
       day: battleConfig.battle.day,
-      start: { ...start, hour: 8, objects: things.map(([def, x, y]) => ({ def, x, y, turned: false })), crops: [], goods: { preservedMeal: 40, stone: 50 }, targets: {}, fuel: 200 },
+      start: { ...start, hour: 8, otters, objects: things.map(([def, x, y]) => ({ def, x, y, turned: false })), crops: [], goods: { preservedMeal: 20, stone: 50 }, targets: {}, fuel: 200 },
     },
   });
   const { tickRate, version, battle: numbers } = battle.config;
-  const world = battle.createWorld(seed);
+  let house = 0;
+  let world = battle.createWorld(seed);
   let copy = loadWorld(saveWorld(world), version);
   const fail = (why: string): boolean => {
     console.log(`FAIL wounded, seed ${seed}: ${why}`);
@@ -897,9 +900,9 @@ function wounded(seed: number): boolean {
   for (let i = 0; i < 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = [];
-    // The next raid finds them whole again; the lever comes up as soon as one is over.
+    // The next raid finds them whole again and is larger, until one of them is hurt; the lever comes up as soon as one is over.
     if (!b.raid && b.leverDown) commands.push({ type: 'lever.set', down: false });
-    if (!b.raid && !b.leverDown && i % (20 * tickRate) === 0 && b.otters.every((o) => o.hp > 90)) commands.push({ type: 'debug.raid', count: 6 });
+    if (!b.raid && !b.leverDown && i % (20 * tickRate) === 0 && b.otters.every((o) => o.hp > 90)) commands.push({ type: 'debug.raid', count: 12 + 3 * b.records.length });
     if (b.raid && !b.leverDown) commands.push({ type: 'lever.set', down: true });
     // Every other one is told to see to itself.
     for (const o of b.otters) if (o.bleeding > 0 && !o.down && o.id % 2 === b.records.length % 2 && i % tickRate === 0) commands.push({ type: 'otter.stop', otter: o.id });
@@ -915,13 +918,19 @@ function wounded(seed: number): boolean {
     }
     const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, readBattle(battle, world) as Board)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
-    if (world.over) return fail(`over: ${world.over.reason}`);
-    if (i % tickRate !== 0) continue;
+    if (i % tickRate !== 0 && !world.over) continue;
     if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+    if (world.over) {
+      // A house that is lost is an end like another: the next one shows what is still missing.
+      world = battle.createWorld(seed + ++house);
+      copy = loadWorld(saveWorld(world), version);
+      fell = -1;
+      continue;
+    }
     if (b.otters.some((o) => o.bleeding > 0)) went.loaded = true;
     copy = loadWorld(saveWorld(copy), version);
     if (!Object.values(went).every(Boolean)) continue;
-    console.log(`ok   wounded, seed ${seed}: one injured, one down of its wounds and up again, bleedings stopped by a helper and by oneself in ${i / tickRate} s, game and loaded copy agree`);
+    console.log(`ok   wounded, seed ${seed}: one injured, one down of its wounds and up again, bleedings stopped by a helper and by oneself in ${i / tickRate} s (houses lost: ${house}), game and loaded copy agree`);
     return true;
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);

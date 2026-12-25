@@ -84,6 +84,28 @@ and after them. The numbers are those of the document, unless a line here says o
 - **B4-W14 The shockwave launcher** waits, too, while its otter stops its own bleeding (12.4: it does not shoot).
 - **B4-W15 On the screen:** a red drop and a red edge on the portrait of one that bleeds; a page "Health" on its card with bars for health, bleeding and healing; a chip "name is bleeding" that selects it; a white bandage on a wounded otter whose bleeding was stopped, until its health is 80. The bar of one that is down is violet and shows how far it has recovered.
 - **B4-W16 Stop bleeding is the first button** at the lower right while a bleeding otter is selected.
+- **B4-W17 Urgent bleeding before urgent fuel** (3.4), but for one case: when the dark is about to take the machine and nothing is left to burn, fuel goes first.
+- **B4-W18 One that bleeds at its post** goes on shooting, and its card says what the player can do: press "Stop bleeding" or send another.
+
+### Measurements
+
+Whole games of 20 days with the same twelve seeds, `tools/recovery.ts`. "Before" is full health after every raid. The bots never
+press "Stop bleeding"; the last column has it pressed for them at less than 50 health. No number was tuned.
+
+| | sensible, before | sensible, now | standard, before | standard, now | standard, now, with the button |
+|---|---|---|---|---|---|
+| Games still going after 20 days | 10 of 12 | 10 of 12 | 4 of 12 | 2 of 12 | 4 of 12 |
+| Raids beaten | 48 of 50 | 48 of 50 | 33 of 41 | 27 of 37 | 29 of 37 |
+| Otters beaten down a raid | 0.28 | 0.32 | 0.93 | 1.08 | 0.95 |
+| Otter-hours in bed a raid (sleep counted) | 111.9 | 112.3 | 97.1 | 90.4 | 96.6 |
+| of these in hours of work | 0.7 | 1.6 | 0.7 | 1.7 | 1.9 |
+| Otter-hours down a raid | 0.1 | 1.5 | 0.2 | 3.0 | 2.5 |
+| Working hours in which nobody works because somebody lies there | 0.6% | 0.6% | 0.6% | 0.5% | 0.7% |
+| Longest such stretch | 0.8 h | 0.8 h | 1.3 h | 0.8 h | 1.5 h |
+| Mean health at the next alarm | 99 | 100 | 97 | 100 | 100 |
+
+- **No spiral** in 36 games: raids lie days apart, and every otter was whole again before the next one.
+- **Weak:** twelve games a column cannot tell 2 from 4 games survived. Raids closer together, or a crew without beds, were not measured.
 
 ## Build 3, stage 4: skills and food (2026-12-25)
 
