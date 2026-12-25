@@ -23,6 +23,14 @@ const out = given(4, '') && resolve(given(4, ''));
 const file = resolve(given(5, PAGE));
 if (out) mkdirSync(out, { recursive: true });
 if (file === resolve(PAGE)) built();
+/**
+ * The letters are not those of the player's computer, so words count as fitting only with some room to spare: the page gets
+ * the letters of this machine under the name it asks for first, this much wider. FIT_ROOM=0 = just as they are.
+ */
+const ROOM = Number(process.env.FIT_ROOM ?? 8);
+const HANGUL = 'U+1100-11FF,U+3000-303F,U+3130-318F,U+AC00-D7AF';
+const face = (local, weight, range) => `@font-face { font-family: Pretendard; font-weight: ${weight}; src: local('${local}'); size-adjust: ${100 + ROOM}%; ${range ? `unicode-range: ${range};` : ''} }`;
+const LETTERS = [face('Inter Regular', '100 500'), face('Inter SemiBold', '600'), face('Inter Bold', '700 900'), face('WenQuanYi Zen Hei', '100 900', HANGUL)].join('\n');
 /** What lies over the game on purpose, and what comes and goes over the rest: see tools/check/survey.mjs. */
 const HOW = { covers: '.cover, #menu, #table, #measure, [role=dialog]', lively: '#tip, #say, .waySign, [aria-live]', roomy: { width: 1280, height: 700 } };
 /** Known of the usual arrangement and left as it is. */
@@ -320,6 +328,15 @@ await sideBySide(chosen, async ({ name, save, press, play }) => {
   const part = new Part(name, game);
   try {
     await game.begin({ save: save && made[save], press });
+    if (ROOM > 0) {
+      await game.page.addStyleTag({ content: LETTERS });
+      const there = await game.page.evaluate(async () => {
+        const all = [...document.fonts];
+        await Promise.allSettled(all.map((x) => x.load('가a')));
+        return all.filter((x) => x.status === 'loaded').length;
+      });
+      if (there < 4) throw new Error('this machine has other letters than Inter and WenQuanYi Zen Hei: name its own in LETTERS, or FIT_ROOM=0');
+    }
     await game.page.evaluate(() => globalThis.nightMachine.rare(500));
     await play(part);
   } catch (e) {

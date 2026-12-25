@@ -1,0 +1,26 @@
+Marks of the approved looks (tools/check/approved.test.ts). A mark that differs = the look has changed.
+
+                    form      paint     pose      light
+wall                be00d33b  853be5ae  7a6bcdaf  36842814
+boundWall           69adf0df  b6690733  f0ca5a49  36842814
+concreteWall        e266b9bd  e9c4f0f7  5a2fcf2f  36842814
+door                6b838fa8  7211b9e8  1c3c007c  0cbe0c4e
+boundDoor           3f86c7ef  fe7487a1  783910e6  6b87c8c3
+concreteDoor        9a82bcd3  e6d1cf54  2423465c  e7bf79aa
+turret              710136f8  5d0ab8b1  bae6fb91  e1556aef
+mortar              416c04e9  9c14550d  b5475355  b02f009e
+flame               6ba8a546  2e6f22fd  7976fdaa  82440b48
+turret as a piece   6bf27c84  70212d79  61f65336  9a15eb55
+mortar as a piece   6bf27c84  70212d79  af9b7a4f  9a15eb55
+flame as a piece    6bf27c84  70212d79  9cc76ca3  9a15eb55
+materialRack        e2d448f7  92308fe3  9ba6d8fe  cdd23419
+freezerRack         e93a3bda  65d30f39  354ab243  63db52d6
+gearRack            f56096d1  aa3905a7  42f6f1fc  6163c1c6
+bed                 3768f5b1  a020a9d4  57da37b0  b1a84e2f
+generator 1         73d4420d  1cd0ba9f  337611a4  42b6bd38
+generator 2         ebbdf3ee  ccf106ad  cca3ea05  42b6bd38
+rig                 76996e79  c5ce987d  f40636b3  49000bbf
+smelter             25569561  a1bee6c2  b9ce055f  a7e8da5c
+shard               5378a09a  1851d257  812ca1a3  734f4866
+shelled             a08f9744  eae1aa8d  daf0ad4b  dde5966a
+otter               4c4d182d  f38ded72  8f5840e8  7b00346d
