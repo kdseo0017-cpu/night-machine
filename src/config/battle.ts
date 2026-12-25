@@ -111,6 +111,8 @@ export interface WeaponDef {
    * damage of its own.
    */
   fire: 'line' | 'arc' | 'flame';
+  /** Can the player send this turret to a monster of their choice? It aims by itself all the same without such an order. */
+  byHand: boolean;
   /** From shot to shot; a flame is counted in bursts of this length. */
   shotSeconds: number;
   /** Line fire only. */
@@ -290,7 +292,7 @@ export interface StartDef {
   piles: { item: string; amount: number; x: number; y: number; wide: number }[];
   /** Pieces of shale in the generator's store. */
   fuel: number;
-  /** Stock targets that differ from those in `DayConfig.targets`. */
+  /** What is kept in stock from the start, beside or instead of what `DayConfig.targets` says. */
   targets: Record<string, number>;
   /** Projects that are done already. */
   research: string[];
@@ -663,6 +665,11 @@ export const bigRaid: StartDef = {
     { def: 'turret', x: 0, y: 8 },
     { def: 'turret', x: 4, y: 0 },
     { def: 'turret', x: 5, y: 8 },
+    // So that the lever alone holds it in about two games of three, 64% of 200 [ops 2026-12-25, for testing].
+    { def: 'mortar', x: 0, y: 4 },
+    { def: 'turret', x: 8, y: 4 },
+    { def: 'flame', x: 2, y: 0 },
+    { def: 'flame', x: 6, y: 8 },
   ],
   objects: [
     ...beginning.objects,
@@ -680,7 +687,7 @@ export const bigRaid: StartDef = {
   ],
   piles: [],
   goods: { stone: 60, steel: 60, preservedMeal: 15 },
-  research: ['refinery'], // the flame turrets need it
+  research: ['refinery', 'mortar'], // the flame turrets and the mortar need it
   signal: 125,
   // The alarm after half a minute, and half a minute of walking after that.
   firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]
@@ -747,13 +754,13 @@ export const battleNumbers: BattleConfig = {
   },
   weapons: {
     // Lab BASIC3 [test].
-    turret: { fire: 'line', shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
+    turret: { fire: 'line', byHand: false, shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
     // [director 2026-12-20]
-    mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
+    mortar: { fire: 'arc', byHand: false, shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // Lab OTTER_GUN [test].
-    otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
+    otterGun: { fire: 'line', byHand: false, shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
     // Range and power [director 2026-12-25, for testing]; heat and cone the best of those measured [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after a second. Burning and resting [director 2026-12-25, for testing].
-    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
+    flame: { fire: 'flame', byHand: true /* [director 2026-12-25] */, shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },

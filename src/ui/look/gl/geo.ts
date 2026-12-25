@@ -50,7 +50,7 @@ export const BEVEL = 0.07;
 export const bevelOf = (a: number, b: number, c: number): number => Math.min(BEVEL, 0.3 * Math.min(a, b, c));
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _t = new THREE.Vector3();
-const _v = new THREE.Vector3(), _nv = new THREE.Vector3(), _nm = new THREE.Matrix3();
+const _v = new THREE.Vector3(), _nv = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 
 /** sRGB hex -> linear [r, g, b], optionally scaled (values over 1 glow through the bloom). */
@@ -68,18 +68,32 @@ export const mixPaint = (a: Paint, b: Paint, t: number): Paint => ({ c: [a.c[0] 
 /** Paint for unlit glowing meshes: only the colour is used. */
 export const glow = (hex: string, k = 1): Paint => ({ c: lin(hex, k), r: 1, m: 0, g: 0 });
 
+/** Corners there is room for at first. */
+const ROOM = 64;
+function grown(list: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> {
+  const more = new Float32Array(2 * list.length);
+  more.set(list);
+  return more;
+}
+
 export class Mesher {
-  readonly p: number[] = [];
-  readonly n: number[] = [];
-  readonly c: number[] = [];
-  readonly mt: number[] = [];
-  readonly idx: number[] = [];
+  /** Place, normal, colour and paint of the corners, and the triangles: written straight into the arrays the graphics card gets, which grow. */
+  private p = new Float32Array(3 * ROOM);
+  private n = new Float32Array(3 * ROOM);
+  private c = new Float32Array(3 * ROOM);
+  private mt = new Float32Array(4 * ROOM);
+  private idx = new Uint32Array(6 * ROOM);
+  /** Corners so far, and numbers in `idx`. */
+  private count = 0;
+  private ends = 0;
   private readonly mat = new THREE.Matrix4();
   private readonly stack: THREE.Matrix4[] = [];
+  /** What `mat` does to a normal; null = there is no local frame, and nothing is turned or moved. */
+  private turned: THREE.Matrix3 | null = null;
 
-  get vertexCount(): number { return this.p.length / 3; }
-  get empty(): boolean { return this.idx.length === 0; }
-  get triangles(): number { return this.idx.length / 3; }
+  get vertexCount(): number { return this.count; }
+  get empty(): boolean { return this.ends === 0; }
+  get triangles(): number { return this.ends / 3; }
 
   /** Run fn with a local frame: translate, then rotate (y, then x, then z), then scale. */
   at(x: number, y: number, z: number, rotY: number, fn: () => void, rotX = 0, rotZ = 0, scale = 1): this {
@@ -88,24 +102,48 @@ export class Mesher {
     _q.setFromEuler(_e);
     _m.compose(_t.set(x, y, z), _q, _s.set(scale, scale, scale));
     this.mat.multiply(_m);
+    const { turned } = this;
+    this.turned = new THREE.Matrix3().setFromMatrix4(this.mat);
     fn();
     this.mat.copy(this.stack.pop() as THREE.Matrix4);
+    this.turned = turned;
     return this;
   }
 
   /** One vertex; returns its index. */
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, P: Paint): number {
-    _v.set(x, y, z).applyMatrix4(this.mat);
-    _nm.setFromMatrix4(this.mat);
-    _nv.set(nx, ny, nz).applyMatrix3(_nm).normalize();
-    this.p.push(_v.x, _v.y, _v.z);
-    this.n.push(_nv.x, _nv.y, _nv.z);
-    this.c.push(P.c[0], P.c[1], P.c[2]);
-    this.mt.push(P.r, P.m, P.g, 0);
-    return this.p.length / 3 - 1;
+    _v.set(x, y, z);
+    _nv.set(nx, ny, nz);
+    if (this.turned) {
+      _v.applyMatrix4(this.mat);
+      _nv.applyMatrix3(this.turned);
+    }
+    _nv.normalize();
+    const i = this.count++;
+    if (4 * i >= this.mt.length) {
+      this.p = grown(this.p);
+      this.n = grown(this.n);
+      this.c = grown(this.c);
+      this.mt = grown(this.mt);
+    }
+    const { p, n, c, mt } = this, k = 3 * i;
+    p[k] = _v.x; p[k + 1] = _v.y; p[k + 2] = _v.z;
+    n[k] = _nv.x; n[k + 1] = _nv.y; n[k + 2] = _nv.z;
+    c[k] = P.c[0]; c[k + 1] = P.c[1]; c[k + 2] = P.c[2];
+    mt[4 * i] = P.r; mt[4 * i + 1] = P.m; mt[4 * i + 2] = P.g;
+    return i;
   }
-  q(a: number, b: number, c: number, d: number): void { this.idx.push(a, b, c, a, c, d); }
-  t(a: number, b: number, c: number): void { this.idx.push(a, b, c); }
+  q(a: number, b: number, c: number, d: number): void { this.t(a, b, c); this.t(a, c, d); }
+  t(a: number, b: number, c: number): void {
+    if (this.ends + 3 > this.idx.length) {
+      const more = new Uint32Array(2 * this.idx.length);
+      more.set(this.idx);
+      this.idx = more;
+    }
+    this.idx[this.ends++] = a;
+    this.idx[this.ends++] = b;
+    this.idx[this.ends++] = c;
+  }
 
   /** Flat quad from four corners (counter-clockwise seen from the front) with one normal. */
   quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, nrm: Vec3, P: Paint): this {
@@ -266,18 +304,19 @@ export class Mesher {
     }
     for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
       const a = k0 + j * (seg + 1) + i, b = a + seg + 1;
-      this.idx.push(a, a + 1, b, a + 1, b + 1, b);
+      this.t(a, a + 1, b);
+      this.t(a + 1, b + 1, b);
     }
     return this;
   }
 
   geometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setAttribute('aMat', new THREE.Float32BufferAttribute(this.mt, 4));
-    g.setIndex(this.idx);
+    const g = new THREE.BufferGeometry(), { count, ends } = this;
+    g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, 3 * count), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.n.slice(0, 3 * count), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, 3 * count), 3));
+    g.setAttribute('aMat', new THREE.BufferAttribute(this.mt.slice(0, 4 * count), 4));
+    g.setIndex(new THREE.BufferAttribute(count > 65535 ? this.idx.slice(0, ends) : Uint16Array.from(this.idx.subarray(0, ends)), 1));
     return g;
   }
 }

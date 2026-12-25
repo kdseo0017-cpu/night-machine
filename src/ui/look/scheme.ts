@@ -252,6 +252,9 @@ export function dye(name: string, geometry: THREE.BufferGeometry): void {
   const mat = geometry.getAttribute('aMat');
   const shine = scheme.light.shine[kindOf(name)];
   const seen = new Map<string, [number, number, number]>();
+  // Neighbours mostly share a colour: it is looked up only where it changes.
+  let last: [number, number, number] | null = null;
+  let [lastR, lastG, lastB] = [0, 0, 0];
   for (let i = 0; i < paint.count; i++) {
     const glows = mat ? mat.getZ(i) : 0;
     const r = paint.getX(i);
@@ -265,10 +268,13 @@ export function dye(name: string, geometry: THREE.BufferGeometry): void {
       continue;
     }
     if (mat && mat.itemSize > 3 && mat.getW(i) > 0.5) continue;
-    const key = `${r},${g},${b}`;
-    let to = seen.get(key);
-    if (!to) seen.set(key, (to = dyed(name, r, g, b)));
-    paint.setXYZ(i, ...to);
+    if (!last || r !== lastR || g !== lastG || b !== lastB) {
+      const key = `${r},${g},${b}`;
+      last = seen.get(key) ?? null;
+      if (!last) seen.set(key, (last = dyed(name, r, g, b)));
+      [lastR, lastG, lastB] = [r, g, b];
+    }
+    paint.setXYZ(i, last[0], last[1], last[2]);
   }
   paint.needsUpdate = true;
 }

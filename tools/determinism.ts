@@ -33,6 +33,7 @@ import { Recorder, checkClockOrder, checkClockStep, hashWorld, loadWorld, replay
 import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
+import { NOBODY } from '../src/sim/battle/byHand';
 import { readBattle, type Board } from '../src/sim/battle/battle';
 import { total } from '../src/sim/battle/goods';
 import { raisedTo } from '../src/sim/battle/raise';
@@ -593,7 +594,7 @@ function growth(seed: number): boolean {
       else if (![...b.objects, ...b.jobs].some((o) => o.def === 'refinery')) commands.push({ type: 'debug.goods', item: 'steel', amount: 60 }, ...[at(-2, 5), at(-8, 2), at(6, 3)].map((tile): GameCommand => ({ type: 'build.place', def: 'refinery', tile, turned: false })));
       // One turret of each kind, from the plan to the wall; what they are made of falls from the sky.
       for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
-      commands.push({ type: 'target.set', item: 'chemfuel', amount: 60, noLimit: false }, { type: 'target.set', item: 'component', amount: 6, noLimit: false });
+      commands.push({ type: 'target.set', item: 'chemfuel', way: 'stock', amount: 60 }, { type: 'target.set', item: 'component', way: 'stock', amount: 6 }, { type: 'target.set', item: 'turret', way: 'count', amount: 2 });
       // Plain ground gives too little shale for a flame turret in this time.
       if (!went.pieces && !Object.values(b.stock).some((x) => (x.shale ?? 0) > 0)) commands.push({ type: 'debug.goods', item: 'shale', amount: 25 });
       // The generator takes all shale before the refinery gets any more: what the flame turret lacks falls from the sky too.
@@ -632,24 +633,40 @@ function growth(seed: number): boolean {
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
 }
 
-/** The big raid of the third start against flame turrets: shells, heat and fire, saved and loaded every second. */
+/**
+ * The big raid of the third start against flame turrets: shells, heat and fire, saved and loaded every second. Now and then the
+ * flames are sent to one monster by hand, together or one alone, and left to themselves again; a second run gets the same orders.
+ */
 function fire(seed: number): boolean {
   const battle = createGameSim(START_CONFIGS.bigRaid);
   const { tickRate, version } = battle.config;
   const world = battle.createWorld(seed);
   let copy = loadWorld(saveWorld(world), version);
+  const again = battle.createWorld(seed);
   const kills = new Set<string>();
   let hot = 0;
   let rests = 0;
   let scorched = 0;
   const known = nothingKnown();
+  let sent = 0;
   for (let i = 0; i < 180 * tickRate && !world.over; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = b.raid && !b.leverDown ? [{ type: 'lever.set', down: true }] : [];
+    const { mount } = world.state.map;
+    const flames = Object.keys(mount).filter((key) => battle.config.battle.weapons[mount[key]?.def ?? '']?.byHand).map(Number);
+    if (i % tickRate === 7 && flames.length > 0 && b.monsters.length > 0) {
+      const turn = Math.floor(i / tickRate);
+      commands.push({ type: 'turret.aim', tiles: turn % 3 === 0 ? flames.slice(0, 1) : flames, monster: turn % 5 === 4 ? NOBODY : (b.monsters[(turn * 7) % b.monsters.length]?.id ?? NOBODY) });
+    }
     const mark = markBattle(b, world, battle.config);
     const health = new Map(b.monsters.map((m) => [m.id, m.hp]));
-    const { events } = battle.step(world, commands);
+    const { events, rejected } = battle.step(world, commands);
     battle.step(copy, commands);
+    battle.step(again, JSON.parse(JSON.stringify(commands)) as GameCommand[]);
+    if (commands.some((c) => c.type === 'turret.aim') && !rejected.some((r) => r.command.type === 'turret.aim')) {
+      accepted.add('turret.aim');
+      sent++;
+    }
     for (const e of events) if (e.type === 'monster.died') kills.add(e.weapon);
     for (const e of events) if (e.type === 'flame' && e.last) rests++;
     // Who loses health in a tick without a single shot or shell loses it to the burning.
@@ -670,9 +687,13 @@ function fire(seed: number): boolean {
     if (b.records.length > 0 && !b.raid) break;
   }
   const { burns, softens } = battle.config.battle.heat;
+  if (hashWorld(world) !== hashWorld(again)) {
+    console.log(`FAIL fire, seed ${seed}: the same orders end in another game`);
+    return false;
+  }
   // Burning is a trickle [director 2026-12-25] that need not kill anybody in these raids; that it can is tested in heat.test.ts.
-  const met = scorched > 0 && rests > 0 && hot > Math.max(softens.to, burns.from);
-  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, ${rests} rests, burning alone hurt in ${scorched} cases, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
+  const met = scorched > 0 && rests > 0 && hot > Math.max(softens.to, burns.from) && sent > 0;
+  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, ${rests} rests, ${sent} orders by hand, burning alone hurt in ${scorched} cases, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
   return met;
 }
 

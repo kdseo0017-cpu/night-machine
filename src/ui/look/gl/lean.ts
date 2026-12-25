@@ -130,11 +130,12 @@ vec3 nmV = - uCamFwd, nmDiff = vec3( 0.0 ), nmSpec = vec3( 0.0 );
   #define NM_SHINE( dir, irr )
 #endif
 #define NM_ADD( dir, col ) { float nl = dot( nmN, dir ); if ( nl > 0.0 ) { vec3 irr = ( col ) * nl; nmDiff += irr; NM_SHINE( dir, irr ) } }
-vec3 nmSky = mix( uSkyLow, uAmbient, 0.5 + 0.5 * nmN.y );
+float nmDay = nmShade();
+vec3 nmSky = mix( uSkyLow, uAmbient, 0.5 + 0.5 * nmN.y ) * nmDay;
 if ( uSunCol.r > 0.01 ) {
   vec3 q = vNmSun;
-  float nmLit = q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ? texture( uSunMap, vec3( q.xy, q.z - 0.0006 ) ) : 1.0;
-  NM_ADD( uSunDir, uSunCol * ( nmLit * nmHid ) )
+  float nmOpen = q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ? texture( uSunMap, vec3( q.xy, q.z - 0.0006 ) ) : 1.0;
+  NM_ADD( uSunDir, uSunCol * ( nmOpen * nmHid * nmDay ) )
 }
 {
   vec2 nmUv = ( vNmW.xz + nmN.xz * 0.3 - uMapRect.xy ) * uMapRect.zw;
@@ -154,12 +155,10 @@ for ( int i = 0; i < ${LEAN_FLASH}; i ++ ) {
 }
 for ( int i = 0; i < MAX_CONES; i ++ ) {
   if ( i >= uConeN ) break;
-  // Most places lie beside, behind or beyond a searchlight: they are out before the dear part begins.
-  vec3 v = vNmW - uConeApex[ i ].xyz; float ahead = dot( v, uConeAxis[ i ].xyz );
-  if ( ahead < -1.5 || ahead > uConeApex[ i ].w + 1.5 ) continue;
-  if ( uConeLow[ i ] < 0.5 && ( ahead <= 0.0 || ahead * ahead < uConeAxis[ i ].w * uConeAxis[ i ].w * dot( v, v ) ) ) continue;
+  if ( nmConeMiss( vNmW, i ) ) continue;
   vec3 toL;
   float att = nmConeAtt( vNmW, i, toL );
+  nmLit += att * uConeCol[ i ].g;
   if ( att > 0.001 ) NM_ADD( toL, uConeCol[ i ].rgb * ( att * nmOverWall() ) )
 }
 #if NM_VMAT == 1

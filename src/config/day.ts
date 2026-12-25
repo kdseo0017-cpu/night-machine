@@ -98,8 +98,12 @@ export interface MemoryDef {
   under?: string[];
 }
 
+/** How a product is ordered, beside what plans wait for: so many more and then none, until there are so many aboard, or without end [director 2026-12-25]. */
+export type MakeWay = 'count' | 'stock' | 'endless';
+
 export interface TargetDef {
-  /** What a run starts with. */
+  /** What a run starts with: the way, and the number for a stock. An order for so many starts at none. */
+  way: MakeWay;
   amount: number;
   most: number;
   /** The small and the large step by which the player changes it. */
@@ -225,7 +229,7 @@ export interface DayConfig {
   freezer: { warmHours: number; coldHours: number };
   /** Below this share of the power it asks for, a device counts as having none. */
   leastShare: number;
-  /** One stock target per product for the whole base [director]. */
+  /** One order per product for the whole base [director]. */
   targets: Record<string, TargetDef>;
   /** Work starts again below this share of the target [director, for testing]. */
   restartShare: number;
@@ -376,18 +380,19 @@ export const dayNumbers: DayConfig = {
   leastShare: 0.25,
   targets: {
     // Starting values [Claude, for testing].
-    steel: { amount: 150, most: 999, steps: [10, 50] },
-    // Off: a bench or a stove makes several things, and what of them is kept in stock is for the player to say [director
-    // 2026-12-25]. What a plan waits for is made all the same.
-    component: { amount: 0, most: 999, steps: [1, 5] },
-    turret: { amount: 0, most: 99, steps: [1, 5] },
-    mortar: { amount: 0, most: 99, steps: [1, 5] },
-    flame: { amount: 0, most: 99, steps: [1, 5] },
-    charge: { amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
-    chemfuel: { amount: 100, most: 999, steps: [10, 50] }, // two thirds of a dark era
-    luxuryMeal: { amount: 0, most: 99, steps: [1, 5] },
-    fineMeal: { amount: 0, most: 99, steps: [1, 5] },
-    simpleMeal: { amount: 0, most: 99, steps: [1, 5] },
+    steel: { way: 'stock', amount: 150, most: 999, steps: [10, 50] },
+    // Off: a bench or a stove makes several things, and what of them is wanted is for the player to say [director
+    // 2026-12-25]. What a plan waits for is made all the same. Turrets and components are ordered by number [director
+    // 2026-12-25], what is used up from store until there is enough of it.
+    component: { way: 'count', amount: 0, most: 999, steps: [1, 5] },
+    turret: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
+    mortar: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
+    flame: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
+    charge: { way: 'stock', amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
+    chemfuel: { way: 'stock', amount: 100, most: 999, steps: [10, 50] }, // two thirds of a dark era
+    luxuryMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
+    fineMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
+    simpleMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
   },
   restartShare: 0.8, // [director, for testing]
   stroll: 0.8,

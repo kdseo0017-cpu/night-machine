@@ -32,6 +32,9 @@ export const AT = {
   goOn: '#goOn',
   freshYes: '#freshYes',
   fresh: '#fresh',
+  /** The screen on which the three otters of a new game are chosen, and its button to begin. */
+  choose: '#choose',
+  begin: '#choose [data-act="begin"]',
   pause: '#pause',
   options: '#options',
   language: '#language',
@@ -45,6 +48,9 @@ export const AT = {
   loads: '#openLoads',
   loadsBack: '#loadsBack',
   table: '#openTable',
+  build: '#openBuild',
+  research: '#openResearch',
+  stockFold: '#stockFold',
   log: '#openLog',
   result: '#result',
   file: '#file',
@@ -139,6 +145,7 @@ export class Game {
     await this.frames(3);
     if (save || press) await this.press(save ? AT.goOn : press);
     if (await this.sees(AT.freshYes)) await this.press(AT.freshYes);
+    if (await this.sees(AT.begin)) await this.press(AT.begin);
   }
 
   /** Waits for so many turns of the page. */
@@ -198,6 +205,21 @@ export class Game {
     await this.page.mouse.move(p.x, p.y);
     await this.page.mouse.click(p.x, p.y, { button });
     await this.settled();
+  }
+
+  /** Closes whatever card or menu is open. With none open the key would open the menu. */
+  async free() {
+    for (let i = 0; i < 4 && ((await this.sees(AT.info)) || (await this.sees('#menu')) || (await this.sees('#table'))); i++) await this.key('Escape');
+  }
+
+  /** Opens the generator's card by a click on it, wherever the machine is. */
+  async heart() {
+    await this.free();
+    await this.key('c');
+    const { state } = await this.world();
+    const { tile } = state.battle.objects.find((o) => o.def === 'heart');
+    // Its middle: it is three tiles wide and high.
+    await this.click(tile + state.map.width + 1);
   }
 
   /** At the fastest speed the page plays on for so many milliseconds more in every frame: hours pass in a moment. */

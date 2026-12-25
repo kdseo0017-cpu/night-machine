@@ -7,12 +7,14 @@ import type { World } from '../../src/core';
 import type { GameConfig } from '../../src/config';
 import { COLUMNS, MARKS } from '../../src/config/day';
 import { calendarTick, skyAt, type Sky } from '../../src/sim/battle/calendar';
+import { drawAgain, firstDraw } from '../../src/sim/battle/crew';
 import { eachStanding } from '../../src/sim/battle/terrain';
 import { total } from '../../src/sim/battle/goods';
 import type { CommandType, GameCommand } from '../../src/sim/types';
 
 /** The commands of the game: each must be accepted at least once in the runs. */
 export const PRESSED = [
+  'crew.choose',
   'door.lock',
   'lever.set',
   'travel.set',
@@ -23,6 +25,7 @@ export const PRESSED = [
   'crew.stance',
   'otter.shock',
   'otter.charge',
+  'turret.aim',
   'build.place',
   'mount.move',
   'object.move',
@@ -35,6 +38,7 @@ export const PRESSED = [
   'rack.accept',
   'fuel.fill',
   'target.set',
+  'target.pause',
   'device.power',
   'research.choose',
   'research.line',
@@ -62,7 +66,12 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   const rng = bindRng({}, (seed * 100003 + tick) >>> 0, 'monkey');
   const out: GameCommand[] = [];
   const { width } = world.state.map;
-  if (tick === 0) return [{ type: 'debug.goods', item: config.battle.fuel.item, amount: 40 }];
+  if (tick === 0) {
+    // Every second pair of seeds plays with otters that were drawn, some of them twice.
+    const draw = firstDraw(seed, b.otters.length);
+    if (seed % 3 === 0) drawAgain(draw, [true]);
+    return [...(seed % 4 < 2 ? [] : [{ type: 'crew.choose', crew: draw.crew } as const]), { type: 'debug.goods', item: config.battle.fuel.item, amount: 40 }];
+  }
   // An inner door early on.
   const at = (x: number, y: number): number => (b.deck.y + y) * width + b.deck.x + x;
   if (tick === 1) {
@@ -201,9 +210,10 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
       const own = objects[o.def]?.device?.makes ?? [];
       return { type: 'device.make', object: o.id, item: own.length > 0 && rng.chance(0.7) ? rng.pick(own) : item() };
     },
-    () => ({ type: 'rack.accept', tile: rng.chance(0.9) && racks.length > 0 ? rng.pick(racks).tile : tile(), item: item(), on: rng.chance(0.7) }),
+    () => ({ type: 'rack.accept', tile: rng.chance(0.9) && racks.length > 0 ? rng.pick(racks).tile : tile(), item: item(), on: rng.chance(0.7), alone: rng.chance(0.3) }),
     () => ({ type: 'door.lock', tile: tile(), locked: rng.chance(0.5) }),
-    () => ({ type: 'target.set', item: rng.pick([...Object.keys(day.targets), 'shale']), amount: rng.int(0, 60), noLimit: rng.chance(0.2) }),
+    () => ({ type: 'target.pause', item: rng.pick([...Object.keys(day.targets), 'shale']), on: rng.chance(0.4) }),
+    () => ({ type: 'target.set', item: rng.pick([...Object.keys(day.targets), 'shale']), way: rng.pick(['count', 'stock', 'endless'] as const), amount: rng.int(0, 60) }),
     () => ({ type: 'device.power', object: rng.pick(devices.length > 0 ? devices : b.objects).id, on: rng.chance(0.7) }),
     () => ({ type: 'research.choose', project: rng.pick([...Object.keys(config.battle.research), 'nothing']) }),
     () => ({ type: 'research.line', project: rng.pick([...Object.keys(config.battle.research), 'nothing']), on: rng.chance(0.7) }),
@@ -219,7 +229,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'crop.mark', tiles: Array.from({ length: rng.int(1, 4) }, tile), def: rng.pick(crops), more: rng.chance(0.3) }),
     () => ({ type: 'order.undo' }),
     () => ({ type: 'demolish.order', tile: Number(rng.pick(Object.keys(b.crops).length > 0 ? Object.keys(b.crops) : ['0'])) }),
-    () => ({ type: 'crop.limit', def: rng.pick(crops), amount: rng.int(-1, 60) }),
+    () => ({ type: 'crop.limit', def: rng.pick(crops), amount: rng.int(-2, 60) }),
     () => {
       const lamps = Object.keys(b.crops).filter((key) => (day.crops[b.crops[key]?.def ?? '']?.draw ?? 0) > 0).map(Number);
       return { type: 'crop.power', tiles: lamps.length > 0 && rng.chance(0.9) ? rng.chance(0.5) ? lamps : [rng.pick(lamps)] : [tile()], on: rng.chance(0.6) };
@@ -247,6 +257,10 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'build.place', def: rng.pick(config.battle.walls.steps.flatMap((s) => [s.wall, s.door])), tile: Number(rng.pick(Object.keys(map.base))), turned }),
     () => ({ type: 'otter.shock', otter: someone(), wall: Number(rng.pick(Object.keys(map.base))) }),
     () => ({ type: 'otter.charge', otter: someone() }),
+    () => {
+      const guns = Object.keys(map.mount).map(Number);
+      return { type: 'turret.aim', tiles: guns.length > 0 ? guns : [tile()], monster: b.monsters.length > 0 && rng.chance(0.8) ? rng.pick(b.monsters).id : -1 };
+    },
   ];
   return rng.pick(make)();
 }

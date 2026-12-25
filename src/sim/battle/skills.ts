@@ -13,12 +13,12 @@ export function startSkills(cfg: BattleConfig, index: number): Otter['skills'] {
   return Object.fromEntries(SKILLS.map((s) => [s, { level: crew[index]?.[s] ?? rest, xp: 0 }])) as Otter['skills'];
 }
 
-/** The marks that go with these skills. Only a new otter gets them: afterwards the table is the player's. */
-export function marksFrom(cfg: BattleConfig, skills: Otter['skills']): Record<Column, Mark> {
+/** The marks that go with these skills; `trade` = its main and second skill, else its two best. Only a new otter gets them: afterwards the table is the player's. */
+export function marksFrom(cfg: BattleConfig, skills: Otter['skills'], trade?: readonly [Skill, Skill]): Record<Column, Mark> {
   const { columns, marks } = cfg.skills;
   const out = Object.fromEntries(COLUMNS.map((c) => [c, marks.fixed[c] ?? marks.rest])) as Record<Column, Mark>;
   // The sort keeps the order of the list between equals.
-  const best = [...SKILLS].sort((p, q) => skills[q].level - skills[p].level).slice(0, 2);
+  const best = trade ?? [...SKILLS].sort((p, q) => skills[q].level - skills[p].level).slice(0, 2);
   // The best one last: its mark stands.
   for (const [skill, mark] of [[best[1], marks.second], [best[0], marks.main]] as const) {
     const column = COLUMNS.find((c) => columns[c] === skill);
@@ -38,33 +38,38 @@ function unit(g: Board): number {
   return hourTicks(g.config);
 }
 
-/** What the next level takes, in the same count; at the highest level what the last one took. */
-export function stepOf(g: Board, level: number): number {
-  const { steps, talents, talent } = g.cfg.skills;
-  return (steps[Math.min(level, (talents[talent]?.most ?? 0) - 1)] ?? 0) * unit(g);
+/** How gifted an otter is for a skill. */
+export function talentOf(g: Board, o: Otter, skill: Skill): string {
+  return o.talents?.[skill] ?? g.cfg.skills.talent;
+}
+
+/** What the next level takes, in the same count; at the highest level of this talent what the last one took. */
+export function stepOf(g: Board, level: number, talent = g.cfg.skills.talent): number {
+  return (g.cfg.skills.steps[Math.min(level, mostLevel(g, talent) - 1)] ?? 0) * unit(g);
 }
 
 /** How far it is to the next level, 0-1. At the highest level there is none to come. */
 export function toNext(g: Board, o: Otter, skill: Skill): number {
   const { level, xp } = o.skills[skill];
-  return level >= mostLevel(g) ? 0 : xp / stepOf(g, level);
+  const talent = talentOf(g, o, skill);
+  return level >= mostLevel(g, talent) ? 0 : xp / stepOf(g, level, talent);
 }
 
-export function mostLevel(g: Board): number {
-  const { talents, talent } = g.cfg.skills;
-  return talents[talent]?.most ?? 0;
+/** The highest level there is with this talent. */
+export function mostLevel(g: Board, talent = g.cfg.skills.talent): number {
+  return g.cfg.skills.talents[talent]?.most ?? 0;
 }
 
 function gain(g: Battle, o: Otter, skill: Skill, amount: number): void {
-  const { talents, talent } = g.cfg.skills;
+  const talent = talentOf(g, o, skill);
   const at = o.skills[skill];
-  const most = mostLevel(g);
-  at.xp += Math.round(amount * (talents[talent]?.pace ?? 1));
-  while (at.level < most && at.xp >= stepOf(g, at.level)) {
-    at.xp -= stepOf(g, at.level);
+  const most = mostLevel(g, talent);
+  at.xp += Math.round(amount * (g.cfg.skills.talents[talent]?.pace ?? 1));
+  while (at.level < most && at.xp >= stepOf(g, at.level, talent)) {
+    at.xp -= stepOf(g, at.level, talent);
     at.level++;
   }
-  if (at.level >= most) at.xp = Math.min(at.xp, stepOf(g, at.level));
+  if (at.level >= most) at.xp = Math.min(at.xp, stepOf(g, at.level, talent));
 }
 
 /** Experience in points, for something that is done at once. */

@@ -1,7 +1,9 @@
 /** The signs toward the next field of shale and the next great lode: at the edge, under nothing, and none toward what is in view. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../sim/battle/terrain';
-import { inView, placesIn, signSpot, spotBeside, type Box } from './fieldSign';
+import { COVERS, inView, placesIn, signSpot, spotBeside, type Box } from './fieldSign';
 
 const [W, H] = [838, 870];
 /** Much like the small arrangement: the bar, the crew and the strip at the bottom. */
@@ -32,6 +34,11 @@ describe('the sign toward a field', () => {
     expect([down.x, down.y <= 700 - 25 && down.y > 700 - 45]).toEqual([W / 2, true]);
     expect(signSpot(W, H, [{ left: 0, top: 0, right: W, bottom: H }], 1, 0)).toBeNull();
     expect(signSpot(W, H, [], 0, 0)).toBeNull();
+  });
+
+  it('knows the panels of the page by their names', () => {
+    const html = readFileSync(join(import.meta.dirname, 'index.html'), 'utf8');
+    for (const [, id] of COVERS.matchAll(/#([\w-]+)/g)) expect(html, id).toContain(`id="${id}"`);
   });
 
   it('two that point the same way stand side by side, neither over the other', () => {

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나이트머신 그림 속도 비교</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #05060a; }
+body { color: #e8edf0; font: 16px/1.5 Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; word-break: keep-all; }
+[hidden] { display: none !important; }
+iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+#box { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 92vw); max-height: 92vh; overflow: auto; box-sizing: border-box; padding: 24px; background: rgba(15, 19, 24, 0.96); border: 1px solid #323c45; border-radius: 12px; }
+#line { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 16px; background: rgba(15, 19, 24, 0.92); border: 1px solid #323c45; border-radius: 8px; display: flex; gap: 12px; align-items: center; white-space: nowrap; }
+h1 { font-size: 20px; margin: 0 0 8px; }
+p { margin: 8px 0; color: #b6c1c9; }
+button { font: inherit; color: inherit; background: #232b33; border: 1px solid #4a5661; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+button:hover { background: #313c47; }
+button:focus-visible { outline: 2px solid #ff9a2e; outline-offset: 1px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid #323c45; font-weight: 400; }
+th:first-child { text-align: left; }
+.less { color: #8fe0a0; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="box"></div>
+<div id="line" hidden></div>
+<!--__BAKED__-->
+/*__PARTS__*/
+<script>
+const $ = (id) => document.getElementById(id);
+const text = (id) => $(id).textContent;
+const plain = (id) => new TextDecoder().decode(Uint8Array.from(atob(text(id)), (c) => c.charCodeAt(0)));
+const SCENES = [['day', '낮, 평온한 기지', 20], ['night', '밤, 평온한 기지', 20], ['raid200', '큰 밤 습격', 22]];
+const SECONDS = 6;
+const SIDES = { before: '전', after: '후' };
+const baked = [...document.querySelectorAll('script[id^="bake:"]')].map((s) => s.outerHTML).join('\n');
+
+function game(side, [scene, , view], still) {
+  const order = { side, scene, view, still, seconds: SECONDS, slot: plain(`scene:${scene}`), options: JSON.stringify({ muted: true, painter: 'look', quality: 'high', calmFlash: false }) };
+  const inside = `<script>const ORDER = ${JSON.stringify(order).replace(/</g, '\\u003c')};\n${plain('inside')}<\/script>`;
+  const f = document.createElement('iframe');
+  f.srcdoc = plain(side).replace('<head>', () => `<head>${inside}`).replace('<!--__BAKED__-->', () => baked);
+  $('stage').append(f);
+  return f;
+}
+/** Resolves with the first message of a game that has `key`; fails when it reports an error or stays silent. */
+const heard = (f, key) => new Promise((done, fail) => {
+  const late = setTimeout(() => stop(fail, new Error('응답이 없습니다')), 240000);
+  const stop = (then, what) => { clearTimeout(late); removeEventListener('message', hear); then(what); };
+  const hear = (e) => {
+    if (e.source !== f.contentWindow) return;
+    if (e.data.error) stop(fail, new Error(e.data.error));
+    else if (e.data[key]) stop(done, e.data[key]);
+  };
+  addEventListener('message', hear);
+});
+
+function start() {
+  $('stage').replaceChildren();
+  $('line').hidden = true;
+  $('box').hidden = false;
+  $('box').innerHTML = `<h1>높음 화질의 속도, 전과 후</h1>
+    <p>같은 장면을 고치기 전과 고친 후의 그림으로 번갈아 돌리고 시간을 잽니다. 2분쯤 걸립니다. 재는 동안 창 크기를 바꾸거나 다른 창으로 가지 마세요.</p>
+    <p>저장된 게임은 건드리지 않고, 결과는 이 화면에만 나옵니다.</p>
+    <div class="row"><button id="go">속도 재기</button><button id="flip">그림 번갈아 보기</button></div>`;
+  $('go').onclick = () => measure().catch(failed);
+  $('flip').onclick = () => flip(0).catch(failed);
+}
+function failed(e) {
+  start();
+  const p = document.createElement('p');
+  p.textContent = `멈췄습니다: ${e.message}`;
+  $('box').append(p);
+}
+
+async function measure() {
+  $('box').hidden = true;
+  $('line').hidden = false;
+  // There and back again, so that a card that grows warm treats both alike.
+  const runs = [...SCENES.flatMap((s) => [['before', s], ['after', s]]), ...SCENES.flatMap((s) => [['after', s], ['before', s]])];
+  const got = {};
+  for (const [i, [side, s]] of runs.entries()) {
+    $('line').textContent = `${i + 1} / ${runs.length} · ${s[1]} · ${SIDES[side]}`;
+    const f = game(side, s, false);
+    ((got[s[0]] ??= {})[side] ??= []).push(await heard(f, 'done'));
+    f.remove();
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  show(got);
+}
+
+function show(got) {
+  const mean = (list, key) => list.reduce((a, r) => a + (r[key] ?? NaN), 0) / list.length;
+  const ms = (n) => (Number.isFinite(n) ? `${n.toFixed(1)} ms` : '-');
+  const rows = SCENES.flatMap(([scene, name]) => ['before', 'after'].map((side) => {
+    const r = got[scene][side], card = mean(r, 'card'), was = mean(got[scene].before, 'card');
+    const less = side === 'after' && Number.isFinite(card / was) ? ` <span class="${card < was ? 'less' : ''}">(${card < was ? '-' : '+'}${Math.abs(100 - (100 * card) / was).toFixed(0)}%)</span>` : '';
+    return `<tr><th>${side === 'before' ? name : ''}</th><td>${SIDES[side]}</td><td>${ms(card)}${less}</td><td>${ms(mean(r, 'script'))}</td><td>${mean(r, 'fps').toFixed(0)}</td><td>${mean(r, 'slow').toFixed(0)}</td></tr>`;
+  }));
+  const one = got.day.after[0];
+  const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
+  $('line').hidden = true;
+  $('box').hidden = false;
+  $('box').innerHTML = `<h1>결과</h1><p id="card"></p>
+    <table><tr><th>장면</th><th></th><th>${one.told ? '그래픽카드' : '그림 한 장 전체'}</th><th>스크립트</th><th>초당 그림</th><th>가장 느린 1%</th></tr>${rows.join('')}</table>
+    <p>${one.told ? '그래픽카드 시간은 작을수록 좋습니다. 초당 그림은 모니터 주사율에서 멈추므로 차이가 안 보일 수 있습니다.' : '이 브라우저는 그래픽카드 시간을 알려 주지 않아, 그림 한 장이 끝날 때까지의 시간을 쟀습니다.'} 이 화면을 사진으로 찍어 보내 주세요.</p>
+    <div class="row"><button id="back">처음으로</button></div>`;
+  $('card').textContent = `${info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '-'} · 그림 ${one.size.join(' x ')} · 배율 ${devicePixelRatio.toFixed(2)}`;
+  $('back').onclick = start;
+  window.result = got;
+}
+
+async function flip(n) {
+  $('stage').replaceChildren();
+  $('box').hidden = true;
+  $('line').hidden = false;
+  $('line').textContent = '두 그림을 준비합니다';
+  const games = {};
+  for (const side of ['before', 'after']) await heard((games[side] = game(side, SCENES[n], true)), 'ready');
+  let now = 'after';
+  const line = $('line');
+  line.innerHTML = '<span id="which"></span><button id="turn">바꾸기 (스페이스)</button><button id="next">다음 장면</button><button id="back">처음으로</button>';
+  const set = (side) => {
+    now = side;
+    for (const s of ['before', 'after']) games[s].style.zIndex = s === side ? 1 : 0;
+    $('which').textContent = `${SCENES[n][1]} · ${SIDES[side]}`;
+  };
+  $('box').style.zIndex = line.style.zIndex = 2;
+  set('after');
+  const turn = () => set(now === 'after' ? 'before' : 'after');
+  $('turn').onclick = turn;
+  $('next').onclick = () => flip((n + 1) % SCENES.length).catch(failed);
+  $('back').onclick = start;
+  document.onkeydown = (e) => {
+    if (e.code !== 'Space' || !$('turn')) return;
+    e.preventDefault();
+    turn();
+  };
+}
+start();
+</script>
+</body>
+</html>
