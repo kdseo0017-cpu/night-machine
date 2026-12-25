@@ -2,7 +2,8 @@
  * Sight between two tiles (director 2026-12-22): lines run from five points of the shooter's tile, its centre
  * and its four corners, to the centre of the target's tile; one clear line is enough. Blocking tiles block
  * completely, and two that touch only at their corners leave no gap. The shooter's own tile never blocks it
- * (a turret stands on top of its wall). There is no distance limit.
+ * (a turret stands on top of its wall), and whoever stands on a blocking tile looks out over the corner between its two
+ * neighbours, so that a turret on a corner sees into the base as well (director 2026-12-25). There is no distance limit.
  *
  * Exact whole-number arithmetic: coordinates are doubled, so tile centres are even and corners odd, and every
  * machine agrees on lines that only graze a corner.
@@ -70,11 +71,12 @@ export function seesTile(blocksAnywhere: SightBlocks, sx: number, sy: number, tx
   const qx = 2 * tx;
   const qy = 2 * ty;
   if (lineClear(blocks, 2 * sx, 2 * sy, qx, qy)) return true;
+  const onTop = blocksAnywhere(sx, sy);
   for (const [cx, cy] of CORNERS) {
     const px = 2 * sx + cx;
     const py = 2 * sy + cy;
-    // Leaving the corner point straight into the diagonal tile, between two blocking tiles: no gap there either.
-    if ((qx - px) * cx > 0 && (qy - py) * cy > 0 && blocks(sx + cx, sy) && blocks(sx, sy + cy)) continue;
+    // Leaving the corner point straight into the diagonal tile, between two blocking tiles: no gap there either, for whoever stands on the floor.
+    if (!onTop && (qx - px) * cx > 0 && (qy - py) * cy > 0 && blocks(sx + cx, sy) && blocks(sx, sy + cy)) continue;
     if (lineClear(blocks, px, py, qx, qy)) return true;
   }
   return false;

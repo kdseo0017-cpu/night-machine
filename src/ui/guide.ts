@@ -1,5 +1,6 @@
 /** The list of first steps: short things to do, in the order in which they are needed [director 2026-12-23]. */
 import type { Board } from '../sim/battle/battle';
+import { isDish } from '../sim/battle/food';
 
 export interface GuideLine {
   text: string;
@@ -45,7 +46,7 @@ export function guideLines(board: Board, built: boolean): { lines: GuideLine[]; 
     line('guide.beds', count((x) => x.bed) >= b.otters.length),
     line('guide.gear', count((x) => x.gearRack) > 0),
     line('guide.turret', Object.keys(map.mount).length >= 2 && count((x) => x.firingStep) > 0),
-    line('guide.food', count((x) => x.device?.column === 'cooking') > 0 && Object.keys(b.crops).length > 0),
+    line('guide.food', count((x) => x.device?.column === 'cooking') > 0 && Object.keys(b.crops).length > 0 && Object.entries(b.targets).some(([item, x]) => isDish(board, item) && (x.noLimit || x.amount > 0))),
     line('guide.rack', count((x) => x.rackVolume > 0) > 0),
     line('guide.ore', (b.dug.ore ?? 0) > 0 || Object.keys(b.land.marked).length > 0),
     line('guide.smelter', count((x) => x.device?.makes.includes('steel') === true) > 0),
