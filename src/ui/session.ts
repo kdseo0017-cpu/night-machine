@@ -58,6 +58,10 @@ export const EARLIER: ReadonlyMap<string, StartId> = new Map([
   ['a03ff853', 'beginning'],
   ['80899bd8', 'lastDay'],
   ['353a0a33', 'bigRaid'],
+  // For some hours after that a flame turret took 30 steel and nothing else, and no research.
+  ['976857b6', 'beginning'],
+  ['496d9231', 'lastDay'],
+  ['9f8ffbae', 'bigRaid'],
 ]);
 
 /** Between the configs that a run was played with, one after the other, in its log. No page has such a config: its orders alone do not lead to the same run again, so it cannot be watched. */

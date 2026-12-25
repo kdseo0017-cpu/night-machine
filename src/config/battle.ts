@@ -608,7 +608,7 @@ export const bigRaid: StartDef = {
   ],
   piles: [],
   goods: { stone: 60, steel: 60, preservedMeal: 15 },
-  research: [],
+  research: ['refinery'], // the flame turrets need it
   signal: 125,
   // The alarm after half a minute, and half a minute of walking after that.
   firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]
@@ -666,7 +666,7 @@ export const battleNumbers: BattleConfig = {
     // Made at a workbench and only mounted here [director 2026-12-24]; what they are made of stands there.
     turret: { hp: 0, cost: { turret: 1 }, buildSeconds: 4, needs: '' },
     mortar: { hp: 0, cost: { mortar: 1 }, buildSeconds: 6, needs: 'mortar' },
-    flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: '' }, // [director 2026-12-25]
+    flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: 'refinery' }, // [director 2026-12-25]
   },
   weapons: {
     // Lab BASIC3 [test].
@@ -770,11 +770,11 @@ export const battleNumbers: BattleConfig = {
         recipes: {
           turret: { takes: { steel: 40 }, seconds: 60 },
           mortar: { takes: { steel: 80, component: 6 }, seconds: 120 },
-          flame: { takes: { steel: 30 }, seconds: 60 }, // cheap, so that one stands beside every two basic turrets [director 2026-12-25; amounts ops, for testing]
+          flame: { takes: { steel: 30, component: 1, chemfuel: 20 } /* [director 2026-12-25] */, seconds: 90 }, // [for testing]
           component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
         },
         takes: { item: 'steel', per: 3, room: 80 },
-        parts: { component: 6 },
+        parts: { component: 6, chemfuel: 20 },
         outVolume: 25,
         fieldPace: 1,
       },
