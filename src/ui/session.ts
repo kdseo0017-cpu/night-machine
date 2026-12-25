@@ -50,7 +50,7 @@ export function startOf(configHash: string): StartId | undefined {
  * gets a new `version` instead, and leaves this list empty.
  */
 export const EARLIER: ReadonlyMap<string, StartId> = new Map([
-  // Until 2026-12-25: a rock gave 30 stone an hour, not 60, and a new game began with its door in the south wall.
+  // Until 2026-12-25: a rock gave 30 stone an hour, not 60, a stove cost 36 steel, and a new game began with its door in the south wall.
   ['2ac24753', 'beginning'],
   ['42696f36', 'lastDay'],
   ['180ec283', 'bigRaid'],

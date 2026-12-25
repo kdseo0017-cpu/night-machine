@@ -283,11 +283,11 @@ export class Controls {
     const board = session.board();
     if (placed >= 0) return powerGauge(session.world.state, config, tool.def, planOn(board, placed) !== undefined);
     const preview = this.preview(board);
-    if (!preview || preview.problem) return null;
+    if (!preview || preview.problem || preview.same) return null;
     // A plan that makes room for it takes its power along.
     const { state } = session.world;
-    const gone = preview.same ? [] : replacedBy(board, 'mount', [preview.tile]);
-    return powerGauge(state.battle ? { ...state, battle: { ...state.battle, jobs: state.battle.jobs.filter((j) => !gone.includes(j)) } } : state, config, tool.def, preview.same);
+    const gone = replacedBy(board, 'mount', [preview.tile]);
+    return powerGauge(state.battle ? { ...state, battle: { ...state.battle, jobs: state.battle.jobs.filter((j) => !gone.includes(j)) } } : state, config, tool.def);
   }
 
   /** Where the machine would go with a click at the mouse: how many tiles from where it is, and why it cannot. Null without the tool for it. */
