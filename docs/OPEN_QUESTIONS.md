@@ -312,10 +312,10 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 Built from the order for build 3, stage 3: wall steps 2 and 3 with doors, the shockwave launcher, and a slower growth of
 raids. The numbers are in `src/config/walls.ts`, `src/config/shock.ts` and `raids.signal` in `src/config/battle.ts`.
 
-### With the director
-- **B3-D1 How fast raids grow.** Until the answer: the gain a day counts 0.55 of before, 0.04 of the signal fades a day, and the game starts at 48. The first raid stays at 14.
-- **B3-D2 Who may hold the second raid** without a turret of its own.
-- **B3-D3 The side a raid comes from** is drawn as before: any angle, by chance.
+### Chosen by the director on trial (2026-12-25, all [for testing])
+- **B3-D1 How fast raids grow.** Aimed at, with neither luck nor the hidden adjustment (in brackets those with a shell), for a base that stays as it is: 14 on day 2, 21 (2) on day 6, 27 (3) on day 11, 33 (4) on day 15, 37 (5) on day 19, 42 (5) on day 24, 45 (6) on day 28. With tier 2 from day 12, a third module from day 14 and a fourth from day 19: 14, 21, 27, 36 (5), 48 (6), 59 (7), 68 (8). The numbers in the config were kept: they come to within one monster of every one of these, and `growth.test.ts` holds them there.
+- **B3-D2 Who may hold the second raid.** Any real preparation counts: who adds nothing falls; who strengthens the walls or adds two or three turrets holds it in most games, with losses. If either of the two alone holds too few, the next try is shelled monsters from the third raid on.
+- **B3-D3 The side a raid comes from.** Each of the four sides once within four raids, in an order drawn at the start, which then begins again; the angle within a side is chance. Nothing on the screen says so. *Claude's reading:* the same order comes again and again; raids called in developer mode count; a side without ground for monsters is passed over and stays the next in line.
 
 ### Claude's choices (built this way, not approved yet, all [Claude, for testing])
 - **B3-D4 Times.** Raising to step 2 takes 6 s, to step 3 30 s, for one otter (the order began with 5 and 20). These are the least with which tearing a damaged wall down and building it anew is never quicker than repairing it, also by way of a lower step. For the same reason a damaged wall that only becomes a door of its own step keeps its damage; only a higher step comes out whole. A new wall of a higher step takes the wall's 10 s and its own on top. A concrete wreck is 30 s of work between raids and 150 s in a raid; by its health it would be 296 s, and nobody would begin with it.
@@ -329,6 +329,7 @@ raids. The numbers are in `src/config/walls.ts`, `src/config/shock.ts` and `raid
 - **B3-D12 Aiming on the screen.** The clock stands still while the player aims, and goes on as before afterwards. The button is in the otter's panel; there is no key for it.
 - **B3-D13 The otter's hands.** It holds the launcher only while the player aims and for 1.2 s after the shot; otherwise the rifle.
 - **B3-D14 The moment of raising.** Squared stone closes in 0.6 s, concrete is poured in 1.2 s. Doors have no such moment, and of many walls at once only the first ones show it.
+- **B3-D15 The button that raises a wall** (asked for by the director) stands in the window of a wall or door, with the goods beside it as in the window of the generator, and is called "Upgrade". The window of a turret hides its wall and has no such button; there the next step is drawn over it. A wall that is to be raised keeps its own window, with the plan and the way back below.
 
 ## Build 2: the otters' day (2026-12-22)
 
