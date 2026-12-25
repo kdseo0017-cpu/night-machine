@@ -15,6 +15,7 @@ import { checkBattle, checkPower } from './invariants';
 import { materials } from './goods';
 import { jobWaits, openRepairs } from './jobs';
 import { jobTiles } from './placement';
+import { getsThrough } from './heat';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, turretDraw, type PowerClaim } from './power';
 import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putBuilding, putObject, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
@@ -457,6 +458,50 @@ describe('turrets and power', () => {
     expect(checkPower([{ type: 'turrets.power', tick: 0, turrets: [{ tile: a, away: 16, worth: 1, power: 'off' }, { tile: b, away: 25, worth: 2, power: 'fresh' }] }], t.world, t.config)).toHaveLength(1);
     for (const aim of Object.values(t.b.aiming)) aim.onSince = 0;
     expect(checkBattle(t.world, t.config).join()).toContain('turrets get');
+  });
+
+  describe('a mortar shell', () => {
+    const M = B.weapons.mortar!;
+    /** Where the one mortar aims first with these monsters south of it. */
+    const aims = (...monsters: [number, number, string][]): { x: number; y: number } => {
+      const t = bench(1, { ...BARE });
+      disarm(t);
+      put(t, 'mortar', 4, 8);
+      stageRaid(t, monsters.map(([x, y]) => [x, y]), 1e6).forEach((m, i) => Object.assign(m, { wake: 1e9, def: monsters[i]![2] }));
+      t.step({ type: 'crew.stance', stance: 'inside' }, { type: 'lever.set', down: true });
+      const [shell] = eventsOf(t.run(t.seconds(M.shotSeconds + 1)), 'shell.fired');
+      return { x: shell!.x - t.b.deck.x, y: shell!.y - t.b.deck.y };
+    };
+
+    it('breaks a shell where it lands and hardly by its splinters, as the director decided', () => {
+      expect([M.penetration, M.splinters]).toEqual([40, 20]);
+      const t = bench(1, { ...BARE });
+      disarm(t);
+      const [direct, beside, bare] = stageRaid(t, [[4, 14], [5, 15], [3, 14]], 1e6, 'shelled');
+      bare!.def = 'shard';
+      for (const m of [direct!, beside!, bare!]) m.wake = 1e9;
+      t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: direct!.x, y: direct!.y });
+      t.step();
+      const { shell } = B.monsters.shelled!;
+      const lost = [direct!, beside!, bare!].map((m) => 1e6 - m.hp);
+      [getsThrough(B, shell, M.penetration), getsThrough(B, shell, M.splinters), 1].forEach((share, i) => expect(lost[i]).toBeCloseTo(M.damage * share, 6));
+      expect(lost[1]).toBeLessThan(lost[0]! / 2);
+    });
+
+    it('comes down right on a shelled one among places that hit equally many', () => {
+      expect(aims([4, 12, 'shard'], [8, 15, 'shelled'])).toEqual({ x: 8, y: 15 });
+      // Beside each other every place around them hits both; the one with the shell under it wins, whichever it is.
+      expect(aims([4, 13, 'shard'], [5, 13, 'shelled'])).toEqual({ x: 5, y: 13 });
+      expect(aims([4, 13, 'shelled'], [5, 13, 'shard'])).toEqual({ x: 4, y: 13 });
+    });
+
+    it('goes for more monsters before a shell, and without one for the place nearest the middle', () => {
+      const crowd = aims([4, 12, 'shard'], [5, 12, 'shard'], [8, 16, 'shelled']);
+      expect(crowd.y).toBeLessThanOrEqual(13);
+      expect(aims([4, 12, 'shard'], [5, 12, 'shard'], [8, 16, 'shard'])).toEqual(crowd);
+      const lone = aims([4, 12, 'shard'], [8, 15, 'shard']);
+      expect([lone.x, lone.y]).toEqual([4, 11]);
+    });
   });
 
   it('a basic turret fires only at what it sees itself; the mortar at what anyone sees', () => {

@@ -15,25 +15,35 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `e66e47e`. Its saves do not open (save version 24 instead of 23: a save holds how long each flame turret has burned).
+Compared with the last one, `25f0e32`. Its saves open and go on (save version 24, no number changed).
+
+- The bed is "stone 4": its head stands upright, and the frame closes round the mattress.
+- The high picture takes less time to draw: by day about half, in a raid of 200 a quarter less, measured without a graphics card. Nothing is drawn anew in a pause while nothing changes.
+
+## Handed out
+
+### `25f0e32`, 2026-12-25
+
+Compared with the one before, `e66e47e`. Its saves do not open (save version 24 instead of 23: a save holds how long each flame turret has burned).
 
 - The flame turret burns for 3 seconds and rests for 3. While it rests it keeps its aim and its power. How fast a monster gets hot follows from its size, not from its shell.
 
 | Flame turret | before | now |
 |---|---|---|
 | Health that burning takes in a second | 3 | 1 |
-| Heat it gives a second | 900 | 1,500 |
+| Heat it gives a second | 900 | 1,800 |
+| Its cone, to each side | 30 degrees | 35 degrees |
 | Share of its heat that a monster of size 1 loses in a second | 0.9 | 0.45 |
 | What a shelled monster counts for in heat | 4 | 2 |
 
+- A mortar shell breaks a hard shell only where it lands: whoever stands on that tile is hit with a penetration of 40 as before, the eight tiles around get splinters with 20. Among tiles where it hits equally many it aims at a shelled monster.
+- A monster that has just stepped up to a wall in a corner counts as standing there at once, so others no longer walk into it, and a saved raid goes on exactly as it would have.
 - The game takes less time per tick: driving in the dark, and a base with much work and many plans.
 - A mortar ordered for stock gets made when the same workbench makes its components. Before, otters carried them in and out for ever.
 - A module or a rig that nobody can work on while the machine drives lends its goods to the plans behind it, and has its old place in the line again at anchor. The same for a module that waits for a rock to be cleared.
 - The bed is "stone 4": its head stands upright, and the frame closes round the mattress.
 - In a window 1280 wide, in English, the line of the dark era no longer lies under an otter's window.
 - A record file also says how smoothly the game ran on the player's computer: `npm run howitran -- <record.json>`. It is kept in memory from the moment the page was opened or a save was loaded, so the record has to be saved before the page is closed.
-
-## Handed out
 
 ### `e66e47e`, 2026-12-25
 
