@@ -57,7 +57,10 @@ const FORGET = 5 * 60_000;
 let givenUp = false;
 const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
 let painter: Painter = makePainter();
-const controls = new Controls(refuse, () => sound.play('click'));
+const controls = new Controls(refuse, () => sound.play('click'), (reason) => {
+  hud.beside(t(`reason.${reason}`));
+  sound.play('refuse');
+});
 const overlay = new Overlay();
 const notes = new Notes();
 const saves = new Saves();
@@ -577,6 +580,13 @@ addEventListener('keydown', (e) => {
     session.send({ type: 'order.undo' });
     return;
   }
+  // Not the key beside it that changes the language or the third level of a keyboard.
+  if (e.key === 'Alt') {
+    // In a browser on Windows Alt alone would take the keyboard to the menu.
+    e.preventDefault();
+    overlay.hurt = !e.ctrlKey && !e.metaKey;
+    return;
+  }
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   switch (e.code) {
     case 'Space':
@@ -606,7 +616,7 @@ addEventListener('keydown', (e) => {
       if (!session.playback) controls.take({ kind: 'drive' });
       break;
     case 'KeyC':
-      show.centre(session);
+      show.back(session);
       break;
     case 'KeyR':
       controls.turnCarried();
@@ -619,11 +629,16 @@ addEventListener('keydown', (e) => {
   }
 });
 addEventListener('keyup', (e) => {
+  if (e.key === 'Alt') {
+    e.preventDefault();
+    overlay.hurt = false;
+    return;
+  }
   if (e.code !== 'Space') return;
   if (started && space.held && !space.used) togglePause();
   space.held = false;
 });
-addEventListener('blur', () => (space.held = false));
+addEventListener('blur', () => (space.held = overlay.hurt = false));
 // A pressed button must not swallow the space bar afterwards.
 addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
 
@@ -631,21 +646,36 @@ addEventListener('pointerup', () => (document.activeElement as HTMLElement | nul
 
 /** The space bar: `used` = the view was dragged while it was down. */
 let space = { held: false, used: false };
-/** `button` = the one that is down, `pan` = it can only move the view. */
-const press = { down: false, moved: false, button: 0, pan: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false, painting: false, marking: false, wipe: null as ReturnType<Controls['wipes']> };
+/** `button` = the one that is down, `pan` = it can only move the view, `sent` = it has sent an otter somewhere and means nothing more. */
+const press = { down: false, moved: false, button: 0, pan: false, sent: false, x: 0, y: 0, painting: false, marking: false, wipe: null as ReturnType<Controls['wipes']> };
 
 /** Pixels of the picture per pixel of the page. */
 function pixelRatio(): number {
   return show.camera.dots;
 }
 
-function point(e: { clientX: number; clientY: number }): Seen {
-  const k = pixelRatio();
+/** The right button has gone down: does it send an otter? With space held it moves the view. */
+function sends(): boolean {
+  return !space.held && !session.playback && controls.send(session);
+}
+
+function point(e: { clientX: number; clientY: number; altKey?: boolean }): Seen {
+  // Its key may have been let go where this page did not see it.
+  if (!e.altKey) overlay.hurt = false;
   mouse.x = e.clientX;
   mouse.y = e.clientY;
-  const seen = painter.see(session, e.clientX * k, e.clientY * k);
-  const { width, height } = session.world.state.map;
-  controls.hover = seen.x >= 0 && seen.y >= 0 && seen.x < width && seen.y < height ? Math.floor(seen.y) * width + Math.floor(seen.x) : -1;
+  return aim();
+}
+
+/** Finds what is under the mouse, which may stand still while the picture moves. */
+function aim(): Seen {
+  const k = pixelRatio();
+  const seen = painter.see(session, mouse.x * k, mouse.y * k);
+  const { map: { width, height }, battle } = session.world.state;
+  // Where the machine is to go is a place on the ground, and between two tiles the ground is already on its way.
+  const ahead = controls.tool.kind === 'drive' && battle ? { x: battle.travel.x - session.ground.x, y: battle.travel.y - session.ground.y } : { x: 0, y: 0 };
+  const [x, y] = [Math.floor(seen.x - ahead.x), Math.floor(seen.y - ahead.y)];
+  controls.hover = x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1;
   return seen;
 }
 
@@ -655,17 +685,16 @@ view.addEventListener('pointerdown', (e) => {
   if (e.button === 0) closeMenu();
   view.setPointerCapture(e.pointerId);
   const board = session.board();
+  const sent = e.button === 2 && sends();
   // The middle button, the right one and any with space held move the view (docs/design/raids-screen.md, 1.12.1), but the
   // right one that goes down on a plan wipes.
   const pan = e.button !== 0 || space.held;
-  // While an otter is being sent about, nothing is picked up by a drag.
-  const free = !pan && controls.tool.kind === 'hand' && !session.playback && controls.lifts(session, at.x, at.y, at.otters) && !controls.sends(board);
   const painting = !pan && controls.draws(board) && !session.playback;
   controls.startStroke(at.x, at.y);
   const marking = !pan && !painting && !session.playback && controls.startMarking(board);
-  const wipe = !session.playback && !space.held && e.button !== 1 ? controls.wipes(board, e.button === 2) : null;
+  const wipe = !session.playback && !space.held && !sent && e.button !== 1 ? controls.wipes(board, e.button === 2) : null;
   if (painting) controls.use(session, at.x, at.y, at.otters);
-  Object.assign(press, { painting, marking, wipe, pan, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(board, controls.hover) : null });
+  Object.assign(press, { painting, marking, wipe, pan, sent, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY });
 });
 view.addEventListener('pointermove', (e) => {
   mouse.over = true;
@@ -674,18 +703,17 @@ view.addEventListener('pointermove', (e) => {
     if (controls.marking) controls.marking.box = true;
     if (space.held) space.used = true;
     if (press.wipe) controls.startWiping(press.wipe);
-    if (press.lift) {
-      controls.reset();
-      controls.tool = press.lift;
-      press.dragging = true;
-    }
   }
-  // With a tool in hand the left button leaves the view where it is.
-  if (press.down && press.moved && !press.dragging && !press.painting && !press.marking && !press.wipe && (press.pan || controls.tool.kind === 'hand')) {
+  // With a tool in hand the left button leaves the view where it is; with nothing in hand it moves it, whatever it went
+  // down on: things are moved from their panel only [director 2026-12-25].
+  if (press.down && press.moved && !press.painting && !press.marking && !press.wipe && !press.sent && (press.pan || controls.tool.kind === 'hand')) {
     const k = pixelRatio();
+    show.along = false;
     show.camera.pan((e.clientX - mouse.x) * k, (e.clientY - mouse.y) * k);
   }
   const to = point(e);
+  // While another button is down, for one that drags the view, a press comes as a move.
+  if (press.down && e.button === 2 && (e.buttons & 2) !== 0) sends();
   if (press.down && press.painting) controls.paint(session, to.x, to.y);
   if (press.down && press.moved && press.wipe) controls.wipe(session, to.x, to.y);
 });
@@ -696,28 +724,22 @@ view.addEventListener('pointerup', (e) => {
   queueMicrotask(() => controls.endStroke());
   const at = point(e);
   // Two buttons at once end here with the one let go last: that is no click, and nothing is put down.
-  if (e.button !== press.button) {
-    if (press.dragging) controls.reset();
-    return;
-  }
+  if (e.button !== press.button || press.sent) return;
   if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
   if (session.playback || press.pan || press.painting) return;
   if (press.marking) controls.endMarking(session);
-  else if (press.dragging) {
-    controls.use(session, at.x, at.y, at.otters);
-    controls.reset();
-  } else if (!press.moved) controls.use(session, at.x, at.y, at.otters);
+  else if (!press.moved) controls.use(session, at.x, at.y, at.otters);
 });
 view.addEventListener('pointercancel', () => {
   press.down = false;
   controls.endStroke();
-  if (press.dragging) controls.reset();
 });
 view.addEventListener('pointerleave', () => {
   mouse.over = false;
   if (!press.down) controls.hover = -1;
 });
-view.addEventListener('contextmenu', (e) => e.preventDefault());
+// The browser's own menu never opens, wherever the button is let go.
+addEventListener('contextmenu', (e) => e.preventDefault());
 view.addEventListener(
   'wheel',
   (e) => {
@@ -814,6 +836,8 @@ function step(real: number, now: number, blind = false): void {
   aimHolds();
   show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
+  controls.slide(show.slid.x, show.slid.y);
+  if (show.passed.gone !== 0 && mouse.over) aim();
   // The turret in hand would cost the others a block of power: one click, and again only when the number has changed.
   const gauge = controls.gauge(session);
   if (controls.tool.kind === 'hand') broke = -1;

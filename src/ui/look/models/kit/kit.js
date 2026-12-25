@@ -64,8 +64,9 @@ export function statusLight(r, s, t) {
   if (s.wake === undefined && s.mode !== 'on') return setLamp(r, s, t);
   // A gun. Without power a steady red: a slow light would be lost among many that fire, a fast one is a strobe.
   if (s.mode === 'nopower') return r.tint(1, 1, 0.09, 0.05).glow(1, 1.26);
-  const w = s.wake ?? 1, quiet = scheme.light.gun;
+  // It shines while the gun has a target. One that only waits is dark, awake or not.
+  const w = (s.wake ?? 1) * (s.lit ?? 1), quiet = scheme.light.gun;
   if (quiet) r.tint(1, quiet.color.r, quiet.color.g, quiet.color.b);
   else r.tint(1, 0.3 + 0.7 * (1 - w), 1 - 0.25 * (1 - w), 0.4);
-  return r.glow(1, (0.35 + 1.5 * w) * (quiet ? quiet.glow : 1));
+  return r.glow(1, (0.1 + 1.75 * w) * (quiet ? quiet.glow : 1));
 }

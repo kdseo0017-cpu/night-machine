@@ -537,7 +537,8 @@ export class Stage implements Painter {
       const v = this.show.mountView(tile);
       const x = (tile % d.width) + 0.5;
       const y = Math.floor(tile / d.width) + 0.5;
-      ctx.globalAlpha = awake * 0.9;
+      // One that only waits for a target is dark.
+      ctx.globalAlpha = awake * (dark ? 0.9 : 0.12 + 0.78 * v.busy);
       ctx.fillStyle = dark ? '#ff2a1c' : '#ff9a2e';
       disc(ctx, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, dark ? 0.13 : 0.085);
       ctx.fill();

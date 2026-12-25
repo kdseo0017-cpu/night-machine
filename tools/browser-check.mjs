@@ -528,8 +528,7 @@ await press('#crew .card >> nth=0');
 await press('#info [data-send*="otter.arm"]');
 await wait(200);
 await wordsWhole('armed otter panel');
-// To a tile where nobody stands: a click on an otter would pick that one instead.
-await clickTile(...(await nobodyOn([[5, 7], [4, 6], [6, 6], [6, 7]])));
+await clickTile(...(await nobodyOn([[5, 7], [4, 6], [6, 6], [6, 7]])), 'right');
 await until('the armed otter is on its way', (x) => x.state.battle.otters[0].order >= 0, 3);
 await shot('19-armed-otter');
 await press('#info [data-send*="otter.arm"]');
@@ -614,16 +613,20 @@ await shot('03-preview');
 await clickTile(5, 6);
 expect((await battle()).jobs.some((j) => j.def === 'smelter'), 'a smelter is planned');
 await page.keyboard.press('Escape');
-// A turret is carried to another wall, and the plan is cancelled.
+// Dragging a turret moves the view and nothing else; "Move" in its panel carries it to another wall, and the plan is cancelled.
 const from = await at(8, 0);
-const to = await at(8, 3);
 await page.mouse.move(from.x, from.y);
 await page.mouse.down();
-await page.mouse.move(to.x, to.y, { steps: 8 });
+await page.mouse.move(from.x - 60, from.y + 40, { steps: 8 });
 await wait(150);
 await page.mouse.up();
 await wait(150);
-expect((await battle()).jobs.some((j) => j.kind === 'move'), 'dragging a turret plans its move');
+const dragged = await at(8, 0);
+expect(!(await battle()).jobs.some((j) => j.kind === 'move') && Math.abs(dragged.x - from.x + 60) < 2 && Math.abs(dragged.y - from.y - 40) < 2, 'dragging a turret moves the view and nothing else');
+await clickTile(8, 0);
+await page.click('#info [data-move]');
+await clickTile(8, 3);
+expect((await battle()).jobs.some((j) => j.kind === 'move'), '"Move" and a click plan its move');
 await clickTile(8, 3, 'right');
 expect(!(await battle()).jobs.some((j) => j.kind === 'move'), 'the right button cancels the plan');
 await tool('turret');
@@ -961,11 +964,15 @@ await wait(150);
 expect((await me()).errand?.id === last.id && (await battle()).jobs.length === steps.length, 'a right click with an otter selected orders it there, and the plan stays');
 expect(await page.isVisible('#info'), 'its panel stays open');
 await shot('51-order-by-hand');
-// On bare ground the right click does what it always did: it closes one thing after the other.
-await page.mouse.click((await at(4, -3)).x, (await at(4, -3)).y, { button: 'right' });
+// With an otter selected a right click is an order and nothing else: beside the machine too it stays selected.
 await page.mouse.click((await at(4, -3)).x, (await at(4, -3)).y, { button: 'right' });
 await wait(150);
-expect(!(await page.isVisible('#info')), 'a right click beside the machine closes the panel');
+expect(await page.isVisible('#info'), 'a right click beside the machine leaves the otter selected');
+// The drawer of the steps is open too, and closes first.
+await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.isVisible('#info')), 'and Esc lets go of it');
 // The window of a machine has the same as a button, for the otter that was selected.
 await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
 // No target is set when a game begins, and without one there is nothing to cook.

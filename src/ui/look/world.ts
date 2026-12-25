@@ -227,6 +227,7 @@ export class World {
       state.shots = v.shots;
       state.heat = v.heat;
       state.slack = v.slack;
+      state.busy = v.busy;
       state.off = !mount.wrecked && show.off.has(tile);
       state.lamp = light.lamps.get(tile)?.angle ?? NaN;
       stamper.put(kitOf(mount.def), this.shape(1, 1, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now);

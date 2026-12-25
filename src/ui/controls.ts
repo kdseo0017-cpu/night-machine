@@ -10,7 +10,7 @@ import { hungBefore, outward } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
-import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, replacedBy, staysDoor, takeover, yields, type DemolishTarget } from '../sim/battle/placement';
+import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, otterFloor, replacedBy, staysDoor, takeover, yields, type DemolishTarget } from '../sim/battle/placement';
 import { planOnTile } from '../sim/battle/waiting';
 import { powerGauge, type PowerGauge } from '../sim/battle/power';
 import { goalProblem } from '../sim/battle/travel';
@@ -98,10 +98,14 @@ export class Controls {
   product = '';
   /** Is the panel of the raid open? */
   raid = false;
+  /** Where an otter was sent last, and when (milliseconds of the page): a ring shows it for a moment. */
+  ring = { tile: -1, since: 0 };
 
+  /** `remark` = says why not right beside the mouse, instead of at the top of the screen. */
   constructor(
     private readonly refuse: (reason: string) => void,
     private readonly clicked: () => void,
+    private readonly remark: (reason: string) => void = refuse,
   ) {}
 
   /** Closes every panel. */
@@ -169,6 +173,13 @@ export class Controls {
     this.raid = false;
   }
 
+  /** Closes the window that is open. An otter that is sent about from beside it stays chosen. */
+  back(board: Board): void {
+    const sent = this.selected < 0 ? this.sent(board) : -1;
+    this.closePanel();
+    if (sent >= 0) this.selected = sent;
+  }
+
   /** Lets go of the selected otter. False when there was none. */
   leave(): boolean {
     if (this.selected < 0) return false;
@@ -190,8 +201,7 @@ export class Controls {
     if (this.inspected < 0) this.asker = -1;
     // The panel of a thing closes with the thing; bare floor has the panel of its room.
     if (this.inspected >= 0 && !(this.floor ? tellsOfRoom(board, this.inspected) : occupied(board, this.inspected))) {
-      this.inspected = -1;
-      this.floor = false;
+      this.back(board);
     }
   }
 
@@ -205,10 +215,18 @@ export class Controls {
     this.clicked();
   }
 
-  /** Does a click on a tile send the selected otter there? Only one that is called to fight [director]. */
+  /**
+   * The otter that the right button sends to a tile, or -1: the chosen one, also while the window of a thing is open
+   * that was clicked after it. Only one that is called to fight [director].
+   */
+  sent(board: Board): number {
+    const id = this.selected >= 0 ? this.selected : this.asker;
+    const otter = board.b.otters.find((o) => o.id === id);
+    return otter !== undefined && commandable(board, otter) ? id : -1;
+  }
+
   sends(board: Board): boolean {
-    const otter = board.b.otters.find((o) => o.id === this.selected);
-    return otter !== undefined && commandable(board, otter);
+    return this.sent(board) >= 0;
   }
 
   /** Takes the thing of the open panel in hand; the next click puts it down. */
@@ -219,9 +237,9 @@ export class Controls {
     this.tool = thing;
   }
 
-  /** Why the selected otter cannot be sent to the tile under the mouse, or null. */
+  /** Why the chosen otter cannot be sent to the tile under the mouse, or null. */
   sendProblem(board: Board): string | null {
-    const may = maySend(board, this.selected, this.hover);
+    const may = maySend(board, this.selected >= 0 ? this.selected : this.asker, this.hover);
     return may.ok ? null : may.reason;
   }
 
@@ -240,16 +258,6 @@ export class Controls {
     if (p.kind === 'otter') return this.selected === p.id;
     if (this.selected >= 0 || this.inspected < 0 || this.floor !== (p.kind === 'floor')) return false;
     return p.kind === 'floor' ? roomAt(board.d, this.inspected) === roomAt(board.d, this.hover) : samePanel(board, this.inspected, this.hover);
-  }
-
-  /**
-   * Does a drag from here take up the thing on the tile? Not from under an otter, unless the thing itself is picked.
-   * `otters` = those that are seen at this place, the topmost first: the painter knows, from the plain map it follows
-   * from where they stand.
-   */
-  lifts(session: Session, x: number, y: number, otters: readonly number[] = ottersAt(session, x, y)): boolean {
-    const pile = this.pile(session, otters);
-    return pile[0]?.kind !== 'otter' || pile.some((p) => p.kind === 'thing' && this.picked(session.board(), p));
   }
 
   /** What could be picked up on a tile: the turret first, then the furniture. */
@@ -429,6 +437,11 @@ export class Controls {
     this.drawn = { x, y };
   }
 
+  /** The view has gone along with the ground while the mouse stood still: a stroke goes on from there and has crossed nothing. */
+  slide(x: number, y: number): void {
+    this.drawn = { x: this.drawn.x + x, y: this.drawn.y + y };
+  }
+
   /** The button is let go. */
   endStroke(): void {
     this.placed = -1;
@@ -527,7 +540,10 @@ export class Controls {
     this.hover = hover;
   }
 
-  /** The player lets go of what they carry, or clicks with a tool in hand. `otters` as in `lifts`. */
+  /**
+   * The player puts down what they carry, or clicks with a tool in hand. `otters` = those that are seen at this place, the
+   * topmost first: the painter knows, from the plain map it follows from where they stand.
+   */
   use(session: Session, x: number, y: number, otters: readonly number[] = ottersAt(session, x, y)): void {
     const board = session.board();
     const { tool, hover } = this;
@@ -535,7 +551,10 @@ export class Controls {
       session.send(command);
       this.clicked();
     };
-    if (hover < 0) return;
+    if (hover < 0) {
+      if (tool.kind === 'hand' && this.sends(board)) this.close();
+      return;
+    }
     switch (tool.kind) {
       case 'build': {
         const p = this.preview(board);
@@ -608,16 +627,13 @@ export class Controls {
       case 'hand':
         break;
     }
-    const pile = this.pile(session, otters);
-    // One that is called to fight goes where nobody is, whatever stands there.
-    if (this.sends(board) && pile[0]?.kind !== 'otter') {
-      if (board.d.deck[hover] !== 1) this.selected = -1;
-      else {
-        const problem = this.sendProblem(board);
-        if (problem) return this.refuse(problem);
-        send({ type: 'otter.move', otter: this.selected, tile: hover });
-      }
-      return;
+    // One that is called to fight stays chosen: things can be looked at beside it, bare floor means nothing, and only a
+    // click off the machine lets go of it.
+    const sent = this.sent(board);
+    const pile = this.pile(session, otters).filter((p) => sent < 0 || p.kind !== 'floor');
+    if (sent >= 0 && pile[0]?.kind !== 'otter') {
+      if (board.d.deck[hover] !== 1 && !hungBefore(board, hover)) return this.close();
+      if (pile.length === 0) return;
     }
     // Another click on the same place goes one further down, and from the floor back to the top.
     const now = pile.findIndex((p) => this.picked(board, p));
@@ -625,7 +641,10 @@ export class Controls {
     // From one thing to the next it stays the same otter that is meant.
     const asker = this.selected >= 0 ? this.selected : this.asker;
     this.close();
-    if (!next) return;
+    if (!next) {
+      this.selected = sent;
+      return;
+    }
     if (next.kind === 'otter') this.selected = next.id;
     else {
       this.inspected = hover;
@@ -647,14 +666,47 @@ export class Controls {
     return rack !== undefined && objectDef(board.cfg, rack).gearRack && otter.outfit === 'gear' && isOpen(board, board.cfg.shock.charge);
   }
 
-  /** The other mouse button with an otter selected: it does this one thing first. False when that can mean nothing here. */
-  order(session: Session): boolean {
+  /**
+   * The right button goes down with nothing in hand: the chosen otter that is called to fight goes to that tile, at the
+   * press, so that a slip of the hand cannot lose the order. False = there is none.
+   */
+  send(session: Session): boolean {
     const board = session.board();
-    if (!this.orders(board)) return false;
-    const otter = board.b.otters.find((o) => o.id === this.selected);
-    if (otter && this.fetches(board, otter)) {
-      session.send({ type: 'otter.charge', otter: otter.id });
+    const otter = this.sent(board);
+    if (otter < 0 || this.tool.kind !== 'hand') return false;
+    if (this.fetching(session)) return true;
+    const problem = this.sendProblem(board);
+    if (problem) this.refuse(problem);
+    else {
+      session.send({ type: 'otter.move', otter, tile: this.hover });
+      this.ring = { tile: this.hover, since: performance.now() };
       this.clicked();
+    }
+    return true;
+  }
+
+  /** Sends the chosen otter for charges, if that is what the rack under the mouse is for. */
+  private fetching(session: Session): boolean {
+    const board = session.board();
+    const otter = board.b.otters.find((o) => o.id === this.selected);
+    if (!otter || !this.fetches(board, otter)) return false;
+    session.send({ type: 'otter.charge', otter: otter.id });
+    this.clicked();
+    return true;
+  }
+
+  /**
+   * A right click with an otter chosen is always an order: it does this one thing first. Where there is nothing to do it
+   * says why it does not go there. False = no otter is chosen.
+   */
+  order(session: Session): boolean {
+    if (this.send(session) || this.fetching(session)) return true;
+    const board = session.board();
+    if (this.selected < 0) return false;
+    if (!this.orders(board)) {
+      const why = this.sendProblem(board);
+      // Being armed would not help it onto a wall or off the machine.
+      this.remark(why === 'notArmed' && !otterFloor(board, this.hover, 'ordered') ? 'notFloor' : (why ?? 'empty'));
       return true;
     }
     const problem = errandProblem(board, this.selected, this.hover);
@@ -666,7 +718,7 @@ export class Controls {
     return true;
   }
 
-  /** The other mouse button on a plan calls it off, unless a click would send an otter there. False when there was none. */
+  /** The other mouse button on a plan calls it off, unless an otter is sent about. False when there was none. */
   callOff(session: Session): boolean {
     const board = session.board();
     const plan = this.sends(board) ? undefined : this.planAt(board, this.hover);

@@ -13,6 +13,7 @@ import { atHand, lacking, leaveMeal, objectAt, objectBusy } from './goods';
 import { jobShut, needsRepair, orderRepair, wreckPrice } from './jobs';
 import { jobTiles, siteTiles } from './placement';
 import { isRaise } from './raise';
+import { turnsOf } from './turns';
 import type { Errand, Job, Otter } from './types';
 import { isWaiting } from './waiting';
 import { FAR, approach, reachOf, sidesOf, placeTiles } from './ways';
@@ -70,7 +71,8 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
   const shut = job && jobShut(g, job);
   if (shut) return shut === 'raid' ? 'raidActive' : shut;
   if (!approach(g, reach, job ? siteTiles(g, job) : [tile], anywhere)) return 'unreachable';
-  if (job) return lacking(g, job).length > 0 ? 'noGoods' : null;
+  // Told so, it comes before all other plans.
+  if (job) return lacking(g, job, turnsOf(g, job.id)).length > 0 ? 'noGoods' : null;
   const wreck = [g.map.base, g.map.mount].map((layer) => layer[String(tile)]).find((x) => x?.wrecked);
   const price = wreck ? wreckPrice(g, wreck.def) : {};
   return Object.keys(price).some((item) => atHand(g, item) < (price[item] ?? 0)) ? 'noGoods' : null;

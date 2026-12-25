@@ -360,7 +360,7 @@ describe('the mouse', () => {
     return { session, controls, refused, board, tile, click, free };
   };
 
-  it('a click on an otter opens its panel; only an armed one is sent on by the next click', () => {
+  it('a click on an otter opens its panel; only an armed one is sent on, by the right button', () => {
     const { session, controls, refused, board, click, free, tile } = setup();
     const [o] = board.b.otters;
     controls.choose(session, o!.id);
@@ -372,7 +372,9 @@ describe('the mouse', () => {
     session.frame(1 / 30);
     expect(otterHtml(session, board, o!)).toContain(t('otter.clickTile'));
     const to = free();
-    click(...to);
+    controls.hover = tile(...to);
+    expect(controls.send(session)).toBe(true);
+    session.frame(1 / 30);
     expect([controls.selected, o!.order, refused]).toEqual([o!.id, tile(...to), []]);
   });
 
@@ -398,9 +400,9 @@ describe('the mouse', () => {
     expect(controls.order(session)).toBe(true);
     session.frame(1 / 30);
     expect([o.errand, controls.selected]).toEqual([{ at: 'job', id: plan!.id }, o.id]);
-    // On a wall that is whole it means nothing, and the click is free for what it has always done.
+    // On a wall that is whole there is nothing to do: it says so, and the otter stays chosen.
     controls.hover = tile(0, 2);
-    expect([controls.order(session), controls.callOff(session)]).toEqual([false, false]);
+    expect([controls.order(session), controls.selected, refused]).toEqual([true, o.id, ['noGoods', 'notFloor']]);
     // The window of the plan offers the same to another otter that was selected, and nobody else.
     const other = board.b.otters[1]!;
     controls.choose(session, other.id);
@@ -543,28 +545,16 @@ describe('the mouse', () => {
     expect(shown()).toBe(`thing ${rack.id}`);
   });
 
-  it('a bed with an otter in it is dragged only once it is picked itself, anything else at once', () => {
+  it('one called to fight is sent anywhere, also onto furniture', () => {
     const { session, controls, board } = setup();
-    const { tiles } = sleeper(board);
-    const { width } = board.d;
-    const drags = (tile: number): boolean => {
-      controls.hover = tile;
-      return controls.lifts(session, (tile % width) + 0.5, Math.floor(tile / width) + 0.5);
-    };
-    expect(drags(board.b.objects.find((x) => x.def === 'materialRack')!.tile)).toBe(true);
-    for (const tile of tiles) expect(drags(tile)).toBe(false);
-    controls.inspected = tiles[0]!;
-    for (const tile of tiles) expect(drags(tile)).toBe(true);
-  });
-
-  it('one called to fight is still sent wherever nobody is, also onto furniture', () => {
-    const { session, controls, board, click } = setup();
     const o = board.b.otters.at(-1)!;
     session.send({ type: 'otter.arm', otter: o.id, on: true });
     session.frame(1 / 30);
     controls.choose(session, o.id);
     const step = board.b.objects.find((x) => x.def === 'materialRack')!;
-    click((step.tile % board.d.width) - board.b.deck.x, Math.floor(step.tile / board.d.width) - board.b.deck.y);
+    controls.hover = step.tile;
+    controls.send(session);
+    session.frame(1 / 30);
     expect([controls.selected, controls.inspected, o.order]).toEqual([o.id, -1, step.tile]);
   });
 });

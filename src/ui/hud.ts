@@ -35,6 +35,9 @@ import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResul
  */
 const ROOM = { width: 1280, height: 700 };
 
+/** Milliseconds for which a word beside the mouse stands. */
+const WORD = 1500;
+
 /** Pixels of a picture on the build panel. */
 const ICON = 80;
 
@@ -176,7 +179,10 @@ export class Hud {
         if (close?.startsWith('note.')) this.notes.close(close.slice(5));
         else if (chip) this.follow(this.current, chip);
         else if (product) this.controls.look(product);
-        else if (close === 'info') this.controls.reset();
+        else if (close === 'info') {
+          if (this.controls.panel) this.controls.back(this.current.board());
+          else this.controls.reset();
+        }
         else if (close === 'guide') {
           // The whole list beside the column folds up first.
           if (this.small && this.guideWhole) this.guideWhole = false;
@@ -270,7 +276,7 @@ export class Hud {
         this.eraOpen = false;
         return;
       case 'info':
-        return this.controls.closePanel();
+        return this.current ? this.controls.back(this.current.board()) : this.controls.closePanel();
       case 'drawer':
         this.drawer = '';
         return;
@@ -343,6 +349,13 @@ export class Hud {
     box.append(line);
     while (box.children.length > 2) box.firstElementChild?.remove();
   }
+
+  /** Says why not right beside the mouse, for a moment. */
+  beside(text: string): void {
+    this.word = { text, until: performance.now() + WORD };
+  }
+
+  private word = { text: '', until: 0 };
 
   /** Where the first line of the messages ends, in pixels of the window. */
   get textBottom(): number {
@@ -560,7 +573,7 @@ export class Hud {
     else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null, this.controls.asker);
     show(info, html !== '');
     // Whoever is about to be sent somewhere needs the base in sight: a small window then shows the title alone.
-    const sends = this.small && !watching && !this.controls.raid && !this.controls.product && this.controls.sends(board);
+    const sends = this.small && !watching && !this.controls.raid && !this.controls.product && selected >= 0 && this.controls.sends(board);
     const about = `${selected} ${inspected} ${this.controls.raid} ${this.controls.product} ${sends}`;
     if (about !== this.foldedFor) {
       this.foldedFor = about;
@@ -869,6 +882,7 @@ export class Hud {
       html = `<b>${escape(button?.querySelector('span:not(.sign)')?.textContent ?? '')}</b>${escape(this.about(board, this.explained))}`;
       above = button?.getBoundingClientRect();
     } else if (this.asked?.isConnected) html = this.askedHtml(session, board, this.asked.dataset.ask ?? '');
+    else if (mouse.over && performance.now() < this.word.until) html = `<span class="bad">${escape(this.word.text)}</span>`;
     else if (mouse.over) html = this.previewHtml(session, board) ?? tileHtml(session, board, this.controls);
     show(this.tip, html !== '');
     if (html === '') return;
