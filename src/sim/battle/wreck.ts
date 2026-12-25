@@ -16,6 +16,7 @@ export function wreck(g: Battle, tile: TileIndex): EditResult {
   if (!result.ok) return result;
   delete b.damage[key];
   delete b.aiming[key];
+  if (b.fires) delete b.fires[key];
   delete b.doors[key];
   dropJobsAt(g, tile);
   edited(g);

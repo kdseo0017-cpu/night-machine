@@ -18,7 +18,7 @@ describe('the fire of a projector', () => {
     const tile = Number(Object.keys(map.mount)[0]);
     const [x, y] = [tile % d.width, Math.floor(tile / d.width)];
     show.settle(session);
-    return { session, show, heard, angles, event: { tick: 0, type: 'flame', weapon: 'flame', shooter: tile, fromX: x, fromY: y, x: x + 3, y } };
+    return { session, show, heard, angles, event: { tick: 0, type: 'flame', weapon: 'flame', shooter: tile, fromX: x, fromY: y, x: x + 3, y, last: false } };
   };
 
   it('burns for as long as it is told of, and a little longer', () => {
@@ -35,6 +35,19 @@ describe('the fire of a projector', () => {
     for (let k = 0; k < FLAME.holds * 60; k++) show.update(session, 1 / 60);
     expect(show.jets.length).toBe(0);
     expect(heard.filter((n) => n === 'dies').length).toBe(1);
+  });
+
+  it('goes out with its last burst when it rests, and lights anew after that', () => {
+    const { session, show, heard, event } = open();
+    const { shotSeconds } = session.sim.config.battle.weapons.flame!;
+    show.handle([event], session);
+    show.handle([{ ...event, last: true }], session);
+    for (let k = 0; k <= Math.ceil(shotSeconds * 60); k++) show.update(session, 1 / 60);
+    expect(show.jets).toEqual([]);
+    expect(heard).toEqual(['ignite', 'dies']);
+    show.handle([event], session);
+    expect(show.jets.length).toBe(1);
+    expect(heard).toEqual(['ignite', 'dies', 'ignite']);
   });
 
   it('follows whom it is meant for without a jump', () => {

@@ -8,7 +8,6 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 |---|---|
 | The three ways of ordering | being written, `claude/build-3-light` |
 | The bed "stone 4": its head stands upright, the frame closes round the mattress | done (5ba0c4f, taken back for this file), comes with the one after |
-| The flame turret softens shells and no longer kills | being written, `claude/build-3-flame-soft`; this file waits for it |
 | One rack alone gets its own switches for goods | `claude/build-3-screen` |
 | The new screen with the generator's card | `claude/build-3-screen` |
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
@@ -17,7 +16,9 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `e66e47e`. Its saves open and go on (save version 23, no number changed).
+Compared with the last one, `e66e47e`. Its saves do not open (save version 24 instead of 23: a save holds how long each flame turret has burned).
+
+- The flame turret burns for 3 seconds and rests for 3, and burning takes 1 health a second instead of 3. While it rests it keeps its aim and its power. Range, cone, heat and power are as before.
 
 - The game takes less time per tick: driving in the dark, and a base with much work and many plans.
 - A mortar ordered for stock gets made when the same workbench makes its components. Before, otters carried them in and out for ever.

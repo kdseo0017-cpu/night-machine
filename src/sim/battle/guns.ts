@@ -3,7 +3,8 @@
  *
  * Line fire needs the shooter's own line of sight and takes the nearest monster in range. Arc fire takes what
  * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. A flame burns at
- * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else.
+ * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else, and rests
+ * after some seconds.
  */
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
@@ -78,11 +79,31 @@ function inCone(g: Board, weapon: WeaponDef, tile: TileIndex, target: Monster): 
   });
 }
 
+/** Has a flame turret burned as long as it may in one go? Then it rests until `coolDown` forgets its fire. */
+export function rests(g: Board, tile: TileIndex, weapon: WeaponDef): boolean {
+  const fire = g.b.fires?.[String(tile)];
+  return fire !== undefined && fire.burnt + ticks(g.config, weapon.shotSeconds) > ticks(g.config, weapon.burnSeconds);
+}
+
+/** Whoever has not burned for its rest time, for whatever reason, is fresh again [ops, for testing]. */
+function coolDown(g: Battle): void {
+  const { fires } = g.b;
+  if (!fires) return;
+  for (const key of Object.keys(fires)) {
+    const weapon = g.cfg.weapons[g.map.mount[key]?.def ?? ''];
+    if (g.tick - (fires[key]?.last ?? 0) >= ticks(g.config, weapon?.restSeconds ?? 0)) delete fires[key];
+  }
+  if (Object.keys(fires).length === 0) delete g.b.fires;
+}
+
 /** One burst of a flame turret on `tile`: everything it sees in the cone around its target gets hotter. */
 function burn(g: Battle, id: string, weapon: WeaponDef, tile: TileIndex, target: Monster): void {
   const x = tile % g.d.width;
   const y = Math.floor(tile / g.d.width);
-  g.ctx.emit({ type: 'flame', weapon: id, shooter: tile, fromX: x, fromY: y, x: target.x, y: target.y });
+  const fire = ((g.b.fires ??= {})[String(tile)] ??= { burnt: 0, last: g.tick });
+  fire.burnt += ticks(g.config, weapon.shotSeconds);
+  fire.last = g.tick;
+  g.ctx.emit({ type: 'flame', weapon: id, shooter: tile, fromX: x, fromY: y, x: target.x, y: target.y, last: rests(g, tile, weapon) });
   if (g.b.raid) g.b.raid.lively = g.tick;
   for (const m of inCone(g, weapon, tile, target)) warm(g.cfg, m, weapon, weapon.shotSeconds);
 }
@@ -182,10 +203,12 @@ function toWalls(g: Board, x: number, y: number): number {
 /**
  * Every working turret, with the lever down: each looks for a target, the power goes to the most urgent ones
  * (power.ts), and those that are on aim and fire, in tile order. A turret that had no target aims for its whole
- * reload time first; losing all targets starts that over.
+ * reload time first; losing all targets starts that over. A flame turret that rests keeps its aim and its power, so that
+ * nothing else flickers on and off with it [ops, for testing].
  */
 export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
+  coolDown(g);
   if (!b.leverDown || b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
   let common: Monster[] | null = null;
   /** The nearest monster it sees, or for a mortar the tile it aims at. */
@@ -243,10 +266,12 @@ export function runTurrets(g: Battle): void {
   for (const key of Object.keys(b.aiming)) {
     const aim = b.aiming[key];
     // Power that comes on now works from the next tick.
-    if (!aim || aim.onSince < 0 || aim.onSince === g.tick || --aim.reload > 0) continue;
+    if (!aim || aim.onSince < 0 || aim.onSince === g.tick) continue;
     const def = map.mount[key]?.def ?? '';
     const weapon = cfg.weapons[def];
     if (!weapon) continue;
+    if (weapon.fire === 'flame' && rests(g, Number(key), weapon)) continue;
+    if (--aim.reload > 0) continue;
     // Another turret may have killed its target in this very tick.
     common = null;
     const tile = Number(key);

@@ -429,12 +429,11 @@ describe('turrets and power', () => {
     expect(first!.turrets.slice(-2)).toEqual(mortars);
   });
 
-  it('a flame comes before a basic turret while a shell is cold, and after it once the shell is soft', () => {
+  it('a flame with two in its fire comes before a basic turret while their shells are cold, and after it once they are soft', () => {
     const turrets = [{ def: 'turret', x: 0, y: 0 }, { def: 'flame', x: 8, y: 0 }];
     const order = (heat: number): string[] => {
       const t = bench(1, { ...BARE, start: { ...CORNERS, turrets } });
-      const [m] = stageRaid(t, [[4, -1]], undefined, 'shelled');
-      Object.assign(m!, { wake: 1e9, heat });
+      for (const m of stageRaid(t, [[4, -1], [4, -2]], undefined, 'shelled')) Object.assign(m, { wake: 1e9, heat });
       const [first] = eventsOf(t.step({ type: 'lever.set', down: true }), 'turrets.power');
       return first!.turrets.sort((p, q) => q.worth - p.worth).map((x) => t.world.state.map.mount[String(x.tile)]!.def);
     };
