@@ -113,6 +113,8 @@ describe('walls and doors', () => {
   it('nobody takes goods through them', () => {
     const t = kitchen({ preservedMeal: 15 });
     t.b.objects = t.b.objects.filter((o) => o.def !== 'gearRack');
+    // The walls part the deck: the stove is worked from the side on which the mushrooms are.
+    objectOf(t, 'stove').flipped = true;
     t.b.objectsRev++;
     putBuilding(t, 'wall', 1, 6);
     putBuilding(t, 'wall', 2, 6);

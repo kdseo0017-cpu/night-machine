@@ -17,7 +17,7 @@ function room(def: 'stove' | 'smelter', stone: number, plan = true): { t: Bench;
   const objects = [
     ...CORNERS.objects.filter((o) => ['heart', 'gearRack', 'bed', 'materialRack'].includes(o.def) && !(o.x === 7 && o.y === 2)),
     { def: food ? 'freezerRack' : 'materialRack', x: 7, y: 2, turned: false },
-    { def, x: 6, y: 6, turned: false },
+    { def, x: 6, y: 6, turned: !food },
   ];
   const t = bench(1, { era: { ...B.era, on: false }, start: { ...CORNERS, hour: 8, goods: {}, objects } });
   const column: Column = food ? 'cooking' : 'crafting';

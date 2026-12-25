@@ -36,8 +36,8 @@ class Run {
     // One order puts down as much as a hand carries at most.
     for (const [item, amount] of goods) for (let left = amount; left > 0; left -= 75) this.send({ type: 'debug.goods', item, amount: Math.min(75, left) });
   }
-  build(...things: [def: string, x: number, y: number, turned?: boolean][]): void {
-    for (const [def, x, y, turned = false] of things) this.send({ type: 'build.place', def, tile: this.tile(x, y), turned });
+  build(...things: [def: string, x: number, y: number, turned?: boolean, flipped?: boolean][]): void {
+    for (const [def, x, y, turned = false, flipped = false] of things) this.send({ type: 'build.place', def, tile: this.tile(x, y), turned, flipped });
   }
   /** Plays until something is so, a tenth of a second at a time. `answer` = the lever follows the raids. */
   until(what: string, test: () => boolean, { hours = 72, answer = true, slowly = false } = {}): void {
@@ -70,7 +70,7 @@ function settled(): Run {
   r.build(
     ...[1, 2, 3, 5, 6, 7].map((y): [string, number, number] => ['wall', 0, y]),
     ['bed', 1, 2], ['bed', 2, 2], ['bed', 3, 2, true],
-    ['materialRack', 7, 2], ['materialRack', 7, 3], ['materialRack', 6, 3],
+    ['materialRack', 7, 2], ['materialRack', 7, 3], ['materialRack', 2, 6], // the place before the stove stays free
     ['fuelTank', 6, 4, true], ['stove', 5, 2, true], ['freezerRack', 6, 1], ['turret', 8, 8],
   );
   r.send({ type: 'crop.mark', tiles: ([[1, 4], [2, 4], [1, 5], [2, 5], [1, 6], [2, 7]] as const).map(([x, y]) => r.tile(x, y)), def: 'mushroom', more: false });
@@ -83,7 +83,7 @@ function benches(): Run {
   const r = settled();
   r.knows('refinery');
   r.goods(['component', 30], ['steel', 300], ['stone', 150], ['turret', 2], ['chemfuel', 30], ['preservedMeal', 20]);
-  r.build(['workbench', 5, 7], ['researchBench', 3, 6], ['smelter', 5, 5]);
+  r.build(['workbench', 5, 7, false, true], ['researchBench', 3, 6], ['smelter', 5, 5]);
   r.until('the benches stand', () => r.idle() || r.b.objects.filter((o) => ['workbench', 'researchBench', 'smelter'].includes(o.def)).length === 3);
   return r;
 }

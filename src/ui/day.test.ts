@@ -336,7 +336,7 @@ describe('tools of the day', () => {
       board.b.otters.forEach((o) => (o.marks.construction = 'never'));
       for (const x of [2, 3, 5]) session.send({ type: 'build.place', def: 'materialRack', tile: at(x, 6), turned: false });
       session.send({ type: 'build.place', def: 'freezerRack', tile: at(4, 6), turned: false });
-      session.send({ type: 'build.place', def: 'smelter', tile: at(6, 6), turned: true });
+      session.send({ type: 'build.place', def: 'smelter', tile: at(7, 6), turned: false, flipped: true });
       expect(session.frame(1 / 30).filter((e) => e.type === 'command.rejected')).toEqual([]);
       const all = plans(session);
       expect(all.length).toBe(4 + 1);
@@ -354,7 +354,7 @@ describe('tools of the day', () => {
         expect(plans(session)).toEqual(all);
       }
       // A thing of two tiles goes once, from either of them.
-      drag(session, controls, true, [7.5, 6.5], [6.5, 6.5]);
+      drag(session, controls, true, [7.5, 6.5], [7.5, 7.5]);
       expect(session.frame(1 / 30).filter((e) => e.type === 'command.rejected')).toEqual([]);
       controls.endStroke();
       expect(plans(session)).toEqual(all.filter((x) => !x.includes('smelter')));

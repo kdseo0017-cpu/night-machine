@@ -7,7 +7,7 @@
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { aimedAt } from '../sim/battle/byHand';
-import { FOUR, modulesOf, objectDef, seen } from '../sim/battle/derive';
+import { FOUR, frontOf, modulesOf, objectDef, seen } from '../sim/battle/derive';
 import { deviceStatus, homeLine, paceHere, tankLevel } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
 import { isThere } from '../sim/battle/pastime';
@@ -921,7 +921,10 @@ export class Show {
         v.walked += dt;
       } else if (o.device >= 0) {
         const at = b.objects.find((x) => x.id === o.device);
-        if (at) want = Math.atan2(Math.floor(at.tile / d.width) - o.y, (at.tile % d.width) - o.x);
+        // Straight at the front of a machine that has one.
+        const front = at && frontOf(objectDef(cfg, at), at, d.width);
+        if (front) want = Math.atan2(-front.dy, -front.dx);
+        else if (at) want = Math.atan2(Math.floor(at.tile / d.width) - o.y, (at.tile % d.width) - o.x);
       } else if (o.job >= 0) {
         const j = b.jobs.find((x) => x.id === o.job);
         if (j) want = Math.atan2(Math.floor(j.tile / d.width) - o.y, (j.tile % d.width) - o.x);

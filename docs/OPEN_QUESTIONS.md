@@ -413,6 +413,27 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
 - **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
 
+### Fronts of machines (addendum 34; built this way, not approved yet, all [Claude, for testing])
+
+- **B3-R51 Two machines never share the place before them.** The one whose otter comes second would stand idle without the player seeing why.
+- **B3-R52 Which tile it is.** Workbench, research bench and stove are worked at from a long side: seen from the otter that stands there, it is the tile before the right half. Smelter and refinery are worked at from a narrow end, where their models have the tray. Workbench, research bench, smelter and refinery begin with it below them, the stove with it to its right; R turns them clockwise.
+- **B3-R53 A blocked front** can only come from outside the plans, since none may cover it: nobody gets there, or somebody who is down lies on it. Then the machine says "no way to get there". An otter that only passes its time there makes room.
+- **B3-R54 What is shown.** Two feet in a dashed frame. With something in hand that takes floor, the places of all machines standing and planned show in blue; of the combat rack's eight, those in a wall are left out and those under furniture are faint.
+- **B3-R55 Turning a machine on its place** is an order to move it, as it was with a bed.
+- **B3-R56 Fronts and plans that wait or take the place of others** (design 8.22 and 8.23). Building takes down what stands on the new thing's own tiles, and never what stands on the place before a machine: there the machine is refused, so that nothing goes that the player did not point at. What the player has ordered away counts as gone, and the machine waits for it. The other way round, something may be planned before a machine that is to leave, and waits until it has. When the order to leave is called off, what waited for it goes as well.
+
+**Measured after addendum 34** (60 games each, seeds 1 to 60, to the end of the second raid; raid sizes untouched)
+
+| Player | First raid held (day 2.0, 14 monsters) | Second raid held (day 6.5 on average, 24 bodies) | Lost in the second: walls / turrets / otters down | Second raid without a wall or turret lost |
+|---|---|---|---|---|
+| (a) adds no turret | 60 of 60 | 0 of 60 | 4.8 / 0 / 3.0 | 0 |
+| (b) turrets as fast as the bench allows, 8.6 by then | 60 of 60 | 58 of 60 | 2.1 / 0.8 / 0.4 | 6 |
+| (c) builds on evenly, 5.0 turrets, never sets a target | 60 of 60 | 48 of 60 | 3.0 / 0.8 / 1.4 | 1 |
+
+- **Against the runs before** (b held 58, with 2.1 / 0.8 / 0.5) this is no difference. The bots were given a new layout because of the fronts and keep six components in stock, so the two runs differ in more than the corner turrets.
+- **Without any target nobody starves and nothing gets stuck.** In (c) no otter was at hunger 0. In three longer games without raids and dark eras (measured before the work tiles of smelter and refinery went to their narrow end), to day 17, the preserved meals were gone on day 7.5 to 8.3, then the otters ate raw mushrooms. An otter reached hunger 0 for the first time on day 10 to 17, and nobody went down.
+- **The 29 preserved meals alone,** with no mushrooms at all, last until day 9.7. All three otters are down two days later.
+
 ### Three ways to order (addenda 37 and 39; the ways are the director's, the edges [Claude, for testing])
 
 The rule is in `docs/design/otters-day.md`, 12.10. What the director has not said:

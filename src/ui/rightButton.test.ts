@@ -1,7 +1,7 @@
 /** The left button chooses, the right one gives orders: every line of the rule for the pointer. What the hand itself does is played in tools/hand-check.mjs. */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { objectDef } from '../sim/battle/derive';
-import { otterFloor } from '../sim/battle/placement';
+import { fronts, otterFloor } from '../sim/battle/placement';
 import { Controls } from './controls';
 import { setLang, t, type Lang } from './i18n';
 import { Session } from './session';
@@ -43,7 +43,7 @@ const setup = (armed: boolean) => {
     return what;
   };
   const near = (tile: number): boolean => board.b.otters.some((x) => Math.hypot(x.x - (tile % width), x.y - Math.floor(tile / width)) < 2);
-  const floors = [...board.d.deck.keys()].filter((x) => otterFloor(board, x, 'ordered') && board.d.objectOn[x] === -1 && !board.map.base[String(x)] && !board.b.crops[String(x)] && !near(x));
+  const floors = [...board.d.deck.keys()].filter((x) => otterFloor(board, x, 'ordered') && board.d.objectOn[x] === -1 && !board.map.base[String(x)] && !board.b.crops[String(x)] && !fronts(board).has(x) && !near(x));
   const thing = (is: (def: ReturnType<typeof objectDef>) => boolean): number => board.b.objects.find((x) => is(objectDef(board.cfg, x)) && !near(x.tile))!.tile;
   const gun = Number(Object.keys(board.map.mount)[0]);
   const wall = Number(Object.keys(board.map.base).find((x) => !board.map.mount[x] && !board.map.base[x]!.wrecked && !board.map.base[x]!.door));

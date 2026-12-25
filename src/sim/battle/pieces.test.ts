@@ -121,7 +121,7 @@ describe('a plan for a turret', () => {
     for (const there of [0, chemfuel]) {
       const t = house(['crafting', 'construction', 'hauling'], { research: ['refinery'], fuel: there > 0 ? 100 : 300 });
       t.b.targets.chemfuel!.amount = 0;
-      putObject(t, 'refinery', 1, 5);
+      putObject(t, 'refinery', 1, 6, true);
       give(t, { tile: t.at(6, 6) }, 'steel', 75);
       if (there > 0) give(t, { tile: t.at(5, 6) }, 'chemfuel', there);
       else give(t, { tile: t.at(5, 6) }, 'shale', chemfuel * per + 60);
@@ -153,9 +153,9 @@ describe('a plan for a turret', () => {
 
   it('makes no more than plans wait for, with several benches', () => {
     const t = house(['crafting']);
-    putObject(t, 'workbench', 6, 2);
+    putObject(t, 'workbench', 6, 6);
     putObject(t, 'workbench', 1, 6);
-    for (const x of [4, 5, 6]) give(t, { tile: t.at(x, 6) }, 'steel', 60);
+    for (const x of [3, 4, 5]) give(t, { tile: t.at(x, 6) }, 'steel', 60);
     plan(t, GUN, 4, 0);
     plan(t, GUN, 2, 0);
     t.run(8 * HOUR);

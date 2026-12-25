@@ -6,7 +6,7 @@ import { footprint, objectDef, roomAt, type Box } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import { patchOf } from '../sim/battle/outside';
-import { buildProblem, jobTiles } from '../sim/battle/placement';
+import { buildProblem, fronts, jobTiles, otterFloor, servedFrom } from '../sim/battle/placement';
 import { hangsAt, hungBefore, outward, overField } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
 import type { Aim } from './aim';
@@ -14,7 +14,7 @@ import type { Controls, Preview } from './controls';
 import { callOf } from './rescueCall';
 
 /** Reasons to stand still that something can be done about. */
-const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter', 'busy']);
+const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter', 'noWay', 'busy']);
 
 /** What a press with the tool for digging would mark, or the area that is being drawn. */
 export interface Marking {
@@ -24,6 +24,17 @@ export interface Marking {
   on: boolean;
   /** The area under way, in tiles: its first column and row, how wide and how high; null = none is drawn. */
   box: { x: number; y: number; w: number; h: number } | null;
+}
+
+/** A place on the floor where an otter stands to use a thing. */
+export interface Stand {
+  tile: number;
+  /** Whose it is: of a thing that stands there already or is planned, of the one in hand, or of the one whose panel is open. */
+  kind: 'plan' | 'ok' | 'blocked' | 'open';
+  /** Something is in the way. */
+  faint: boolean;
+  /** Somebody stands on it. */
+  stood: boolean;
 }
 
 export interface Signs {
@@ -58,12 +69,13 @@ export interface Signs {
   going: readonly number[];
   /** The tiles of each thing that would be taken down for what is held in hand here. */
   leaving: readonly (readonly number[])[];
+  stands: readonly Stand[];
 }
 
 /** A plan on a wall whose finished gun is there already: the gun itself is shown, not its likeness. */
 export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, call: null, plans: [], going: [], leaving: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, call: null, plans: [], going: [], leaving: [], stands: [] };
 
 /** `watching` = a record is played: nothing can be ordered. */
 export function signsOf(board: Board, controls: Controls, watching = false): Signs {
@@ -106,13 +118,34 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
   const rig = inspected >= 0 && !plan ? (objectOn(inspected) ?? hungBefore(board, inspected)) : undefined;
   const well = rig && objectDef(cfg, rig).onHull && b.travel.phase !== 'moving' ? { tile: hangsAt(board, rig), rich: overField(board, rig) } : null;
   const callAt = callOf(board);
-  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), uses, well, fields: well !== null || (!watching && controls.tool.kind === 'drive'), call: callAt && grown(bunkerBox(cfg, callAt), cfg.rescue.bunker.margin), plans: b.jobs, going: controls.going(board), leaving: (preview?.down ?? []).map((x) => (x.layer === 'object' ? (footprintAt(board, x.tile) ?? [x.tile]) : [x.tile])) };
+  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), uses, well, fields: well !== null || (!watching && controls.tool.kind === 'drive'), call: callAt && grown(bunkerBox(cfg, callAt), cfg.rescue.bunker.margin), plans: b.jobs, going: controls.going(board), leaving: (preview?.down ?? []).map((x) => (x.layer === 'object' ? (footprintAt(board, x.tile) ?? [x.tile]) : [x.tile])), stands: standsOf(board, controls, preview) };
 }
 
 /** The tiles of the thing that stands with its corner here. */
 function footprintAt({ b, cfg, d }: Board, tile: number): number[] | null {
   const o = b.objects.find((x) => x.tile === tile && !objectDef(cfg, x).onHull);
   return o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : null;
+}
+
+function standsOf(board: Board, controls: Controls, preview: Preview | null): Stand[] {
+  const { b, d, cfg, map } = board;
+  const { inspected } = controls;
+  const out: Stand[] = [];
+  const add = (tiles: Iterable<number>, kind: Stand['kind']): void => {
+    for (const tile of tiles) {
+      if (d.deck[tile] !== 1 || map.base[String(tile)]) continue;
+      out.push({ tile, kind, faint: !otterFloor(board, tile, 'ordered'), stood: b.otters.some((o) => o.y * d.width + o.x === tile) });
+    }
+  };
+  if (preview && controls.tool.kind !== 'module') {
+    // Where nothing can be built is shown while something is in hand that takes a floor tile.
+    if (cfg.weapons[preview.def] === undefined) add(fronts(board), 'plan');
+    add(servedFrom(board, preview), preview.problem ? 'blocked' : 'ok');
+  } else if (inspected >= 0 && !controls.floor) {
+    const thing = b.objects.find((o) => o.id === d.objectOn[inspected]) ?? controls.planAt(board, inspected);
+    if (thing) add(servedFrom(board, thing), 'open');
+  }
+  return out;
 }
 
 function spotsOf(board: Board, { tool }: Controls): number[] {

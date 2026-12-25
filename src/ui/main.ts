@@ -679,7 +679,7 @@ addEventListener('keydown', (e) => {
       show.back(session);
       break;
     case 'KeyR':
-      controls.turnCarried();
+      controls.turnCarried(session.board());
       break;
     case 'Escape':
       // With nothing left to step back from, the menu opens.
