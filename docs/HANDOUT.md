@@ -8,7 +8,7 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 |---|---|
 | The three ways of ordering | being written, `claude/build-3-light` |
 | The bed "stone 4": its head stands upright, the frame closes round the mattress | done (5ba0c4f, taken back for this file), comes with the one after |
-| The flame turret softens shells and no longer kills | being written, `claude/build-3-flame`; this file waits for it |
+| The flame turret softens shells and no longer kills | being written, `claude/build-3-flame-soft`; this file waits for it |
 | One rack alone gets its own switches for goods | `claude/build-3-screen` |
 | The new screen with the generator's card | `claude/build-3-screen` |
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
