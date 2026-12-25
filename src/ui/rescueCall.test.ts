@@ -79,6 +79,24 @@ describe('the call for help on the screen', () => {
     expect([controls.call, callHtml(session, board(), spanText)]).toEqual([false, '']);
   });
 
+  it('its window tells how many monsters stand there, and beside that how many came in the last raid', () => {
+    const { session, board, step } = setup();
+    const { b } = board();
+    const cell = (key: Parameters<typeof t>[0], n: number): string => `<td>${t(key)}</td><td>${n}</td>`;
+    const guards = b.rescue.signal!.guards.length;
+    expect(callHtml(session, board(), spanText)).toContain(cell('call.guards', guards));
+    // Nothing to set it beside before the first raid is over.
+    expect(callHtml(session, board(), spanText)).not.toContain(t('call.lastRaid'));
+    step({ type: 'debug.raid', count: 7 });
+    expect(callHtml(session, board(), spanText)).not.toContain(t('call.lastRaid'));
+    b.monsters.length = 0;
+    session.sim.dropDerived(session.world);
+    step();
+    expect(b.raid).toBeNull();
+    const { count } = b.records.at(-1)!;
+    expect(callHtml(session, board(), spanText)).toContain(cell('call.guards', guards) + '</tr><tr>' + cell('call.lastRaid', count));
+  });
+
   it('is told at the mouse, and so is one that stands empty', () => {
     const { session, controls, board, middle } = setup();
     controls.hover = middle();

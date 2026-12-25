@@ -423,7 +423,7 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 
 1. A yellow notice as long as somebody calls: hours of driving there, and hours left. A click shows the place and opens its window.
 2. A sign at the edge of the screen points there while it is out of sight, whatever is in hand.
-3. A frame on the ground around the bunker. A click on it opens the window: distance, the way there in hours, fuel aboard in hours, time left. What does not suffice is red. The skills of who calls are not told: this one is a story, later ones will tell them.
+3. A frame on the ground around the bunker. A click on it opens the window: distance, the way there in hours, fuel aboard in hours, time left, how many monsters stand there and, beside it, how many came in the last raid *(ops)*. What does not suffice is red; the monsters are two plain figures without a word of warning. The skills of who calls are not told: this one is a story, later ones will tell them.
 4. A green notice when the otter has joined; a click goes to it.
 
 ### 6.3 Claude's readings (built this way, not approved yet)
