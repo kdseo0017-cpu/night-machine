@@ -12,6 +12,8 @@
     "selfplay": "node tools/build.mjs tools && node dist/tools/selfplay.mjs",
     "determinism": "node tools/build.mjs tools && node dist/tools/determinism.mjs",
     "fit": "node tools/fit-check.mjs",
+    "behave": "node tools/behave.mjs",
+    "look": "node tools/look.mjs",
     "mapbench": "node tools/build.mjs tools && node dist/tools/mapbench.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run determinism"
   },

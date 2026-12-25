@@ -4,7 +4,7 @@
 // is asked for. It is a switch of the developer mode (`#dev&blind` in the address), so no player meets it.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { cpus } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -12,7 +12,15 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const PAGE = join(root, 'dist', 'night-machine.html');
+/** The page that is checked: the built one, or another by CHECK_PAGE in the environment (tools/check/faults.mjs). */
+export const PAGE = process.env.CHECK_PAGE ?? join(root, 'dist', 'night-machine.html');
+/** Nobody checks yesterday's page by mistake: it has to be younger than every file it is made of. */
+export function built() {
+  if (process.env.CHECK_PAGE) return;
+  const page = existsSync(PAGE) ? statSync(PAGE).mtimeMs : 0;
+  const newer = readdirSync(join(root, 'src'), { recursive: true }).filter((f) => !f.endsWith('.test.ts')).map((f) => join(root, 'src', f)).find((f) => statSync(f).isFile() && statSync(f).mtimeMs > page);
+  if (newer) throw new Error(`the built page is older than ${newer.slice(root.length + 1)}: npm run build`);
+}
 const BLANK = join(root, 'dist', 'blank.html');
 const run = promisify(execFile);
 
@@ -161,8 +169,9 @@ export class Game {
     await this.settled();
   }
 
-  world() {
-    return this.page.evaluate(() => globalThis.nightMachine.world());
+  /** As text: handing the world over thing by thing takes ten times as long. */
+  async world() {
+    return JSON.parse(await this.page.evaluate(() => JSON.stringify(globalThis.nightMachine.world())));
   }
 
   send(command) {
