@@ -52,7 +52,7 @@ function cellMaterial(): THREE.ShaderMaterial {
       attribute vec4 iA; // middle (x, height, z), kind
       attribute vec4 iB; // is there an outline on the north, east, south, west side?
       attribute vec4 iC; // inner corners: NE, SE, SW, NW
-      attribute vec4 iD; // half size x, z; how far along; 0
+      attribute vec4 iD; // half size x, z; how far along; 1 = a plan without its fill
       uniform vec3 uCol[10];
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
@@ -101,7 +101,7 @@ function cellMaterial(): THREE.ShaderMaterial {
           } else if (vK < 6.5) {
             // a plan: a dashed outline and a faint fill
             float dash = smoothstep(0.35, 0.5, abs(fract((vW.x + vW.y) * 2.0) - 0.5) * 2.0);
-            col = vCol * (0.13 * step(r, 0.0) + rim * dash);
+            col = vCol * (0.13 * step(r, 0.0) * (1.0 - vD.w) + rim * dash);
           } else {
             // a shell is coming: brackets close in on the tiles it will hit
             vec2 a = abs(vUv);
@@ -252,7 +252,7 @@ export class GroundSigns {
     this.ghosts = new Stamper(scene, ghostMaterial);
   }
 
-  private cell(kind: number, x: number, y: number, z: number, hx: number, hz: number, edges: readonly number[] = NONE, corners: readonly number[] = NONE, share = 0): void {
+  private cell(kind: number, x: number, y: number, z: number, hx: number, hz: number, edges: readonly number[] = NONE, corners: readonly number[] = NONE, share = 0, bare = false): void {
     if (this.n >= ROOM) return;
     const i = this.n++ * 4;
     const [A, B, C, D] = this.attrs.map((a) => a.array) as [Float32Array, Float32Array, Float32Array, Float32Array];
@@ -267,6 +267,7 @@ export class GroundSigns {
     D[i] = hx;
     D[i + 1] = hz;
     D[i + 2] = share;
+    D[i + 3] = bare ? 1 : 0;
   }
 
   /** The height of what a sign on this tile lies on. */
@@ -285,8 +286,8 @@ export class GroundSigns {
     return kind > 0 ? kitOf(Object.keys(cfg.terrain)[kind - 1] as string).height : 0;
   }
 
-  /** One rectangle around some tiles. */
-  private around(board: Board, kind: number, tiles: readonly number[], y: number): void {
+  /** One rectangle around some tiles; `bare` = without the fill of a plan. */
+  private around(board: Board, kind: number, tiles: readonly number[], y: number, bare = false): void {
     const { width } = board.d;
     const xs = tiles.map((t) => t % width);
     const ys = tiles.map((t) => Math.floor(t / width));
@@ -294,7 +295,7 @@ export class GroundSigns {
     const x1 = Math.max(...xs) + 1;
     const y0 = Math.min(...ys);
     const y1 = Math.max(...ys) + 1;
-    this.cell(kind, (x0 + x1) / 2, y, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2);
+    this.cell(kind, (x0 + x1) / 2, y, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, NONE, NONE, 0, bare);
   }
 
   update(board: Board, show: Show, signs: Signs, now: number, tick: number): void {
@@ -335,7 +336,8 @@ export class GroundSigns {
       const kind = j.kind === 'demolish' ? K.blocked : j.kind === 'repair' ? K.repair : K.plan;
       const first = tiles[0];
       if (first === undefined) continue;
-      this.around(board, kind, tiles, this.top(board, first, onWall(j.def)));
+      // While otters work on the generator, what they fit is seen in its own colours.
+      this.around(board, kind, tiles, this.top(board, first, onWall(j.def)), j.kind === 'upgrade' && j.done > 0);
       if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck' && !isFitted(j)) ghost(j.def, tiles, j.turned, SIGN.plan, 0.8, j.tile);
     }
     // Tiles marked for a crop that is not sown yet, unless its empty rack stands there.
