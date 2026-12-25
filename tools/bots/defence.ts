@@ -1,8 +1,8 @@
 /**
  * The bots of the defence (walls and the shockwave launcher). Each is a plan of ./battlebots.ts, so it digs, builds and
  * fights as the sensible one does, and gives a few orders of its own on top:
- * - banded: the whole outer ring is drawn over with the wall of step 2 as soon as the steel reaches, before anything else
- *   takes it; the sensible list goes on with what is left.
+ * - banded: once a smelter stands, the whole outer ring is drawn over with the wall of step 2 as soon as the steel reaches,
+ *   before anything else takes it; the sensible list goes on with what is left.
  * - concrete: the sensible one, but it has concrete researched first. Turrets come before the research bench on its list;
  *   once the project is done, the outer walls are raised to concrete, corners first, then outward along the sides.
  * - wallsOnly: it plans no turret. It bands the ring, has concrete researched and raises the ring to it.
@@ -67,6 +67,8 @@ function draw(world: World, config: GameConfig, steps: readonly number[], asked:
   const b = world.state.battle;
   if (!b || b.raid) return null;
   const { battle } = config;
+  // Without a smelter there is no more steel to come, and the ring would take what is there from everything else.
+  if (!b.objects.some((o) => battle.objects[o.def]?.device?.makes.includes('steel'))) return null;
   const { width, base } = world.state.map;
   const ring = ringOf(b, width);
   for (const step of steps) {
