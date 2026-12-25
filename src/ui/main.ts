@@ -758,6 +758,7 @@ function frame(now: number): void {
 function step(real: number, now: number, blind = false): void {
   fit();
   hud.fit();
+  show.cover(hud.covered, session);
   const before = performance.now();
   const events = started ? session.frame(real) : [];
   if (!measure.on) guard(performance.now() - before);

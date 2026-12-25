@@ -2,7 +2,7 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [painter=both] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes for the plain painter; the
-// parts (first, day, hand, growth, outside, raid, fight, dark, still, lost) do not depend on each
+// parts (first, day, hand, growth, outside, raid, fight, dark, still, lost, sizes) do not depend on each
 // other and can run one by one.
 //
 // `painter` is look, plain or both (one after the other). Here the look is drawn without a graphics card, a few pictures
@@ -1744,5 +1744,7 @@ await wait(150);
 expect((await battle()).travel.phase === 'folding', 'the buttons act on the new run');
 }
 await browser.close();
+// ---------------------------------------------------------------- windows of many sizes: a check of its own
+if (plays('sizes') && !look) expect(spawnSync(process.execPath, [join(root, 'tools', 'fit-check.mjs')], { stdio: 'inherit' }).status === 0, 'every panel can be seen and clicked in windows of every size (tools/fit-check.mjs)');
 console.log(problems.length === 0 ? `browser ${tag}: all good` : `browser ${tag}: ${problems.length} problem(s)`);
 process.exit(problems.length === 0 ? 0 : 1);
