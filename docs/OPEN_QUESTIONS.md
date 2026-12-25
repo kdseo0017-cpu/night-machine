@@ -176,6 +176,18 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R47 What is shown.** Two feet in a dashed frame. With something in hand that takes floor, the places of all machines standing and planned show in blue; of the combat rack's eight, those in a wall are left out and those under furniture are faint.
 - **B3-R48 Turning a machine on its place** is an order to move it, as it was with a bed.
 
+**Measured after addendum 34** (60 games each, seeds 1 to 60, to the end of the second raid; raid sizes untouched)
+
+| Player | First raid held (day 2.0, 14 monsters) | Second raid held (day 6.5 on average, 24 bodies) | Lost in the second: walls / turrets / otters down | Second raid without a wall or turret lost |
+|---|---|---|---|---|
+| (a) adds no turret | 60 of 60 | 0 of 60 | 5.0 / 0 / 3.0 | 0 |
+| (b) turrets as fast as the bench allows, 9.2 by then | 60 of 60 | 59 of 60 | 1.9 / 0.8 / 0.2 | 5 |
+| (c) builds on evenly, 5.0 turrets, never sets a target | 60 of 60 | 47 of 60 | 3.0 / 0.8 / 1.4 | 1 |
+
+- **Against the runs before** (b held 58, with 2.1 / 0.8 / 0.5) this is no difference that 60 games could show. The bots were given a new layout because of the fronts, so the two runs differ in more than the corner turrets.
+- **Without any target nobody starves and nothing gets stuck.** In (c) no otter was at hunger 0. In three longer games without raids and dark eras, to day 17, the preserved meals were gone on day 7.5 to 8.3, then the otters ate raw mushrooms. An otter reached hunger 0 for the first time on day 10 to 17, and nobody went down.
+- **The 29 preserved meals alone,** with no mushrooms at all, last until day 9.7. All three otters are down two days later.
+
 ### In the design, not in stage 1
 
 - **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.
