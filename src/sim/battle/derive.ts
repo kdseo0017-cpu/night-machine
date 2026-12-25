@@ -85,6 +85,8 @@ export interface BattleDerived {
   outStale: boolean;
   /** How many free places the last search for places at the walls started from. */
   outGoals: number;
+  /** What the outside field starts with at each of its goals (monsters.ts, `gatherCost`); empty while nothing draws them. */
+  outStart: Map<TileIndex, number>;
   /** Cost to the nearest tile next to an otter. */
   inField: FlowField;
   inStale: boolean;
@@ -263,6 +265,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     outField: createField(width, height),
     outStale: true,
     outGoals: 0,
+    outStart: new Map(),
     inField: createField(width, height),
     inStale: true,
     inGoals: 0,

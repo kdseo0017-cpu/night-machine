@@ -39,6 +39,8 @@ export interface FieldInput {
   breakable: Uint8Array | null;
   breakCost: (tile: TileIndex) => number;
   goals: readonly TileIndex[];
+  /** What it costs to stop at each goal, in the order of the goals; without it nothing. */
+  startCosts?: readonly number[];
   /** Tiles whose cost the caller will read; null = settle everything. */
   needs: readonly TileIndex[] | null;
   /** With `needs` null: tiles that cost more than this may stay unsettled. */
@@ -90,12 +92,13 @@ export function computeField(f: FlowField, input: FieldInput): void {
   f.touched.length = 0;
   const touched = f.touched;
   const version = ++f.version;
-  for (const t of goals) {
-    if (cost[t] === 0 || walk[t] !== 1) continue;
-    cost[t] = 0;
-    touched.push(t);
-    (buckets[0] ??= []).push(t);
-  }
+  goals.forEach((t, i) => {
+    const start = input.startCosts?.[i] ?? 0;
+    if ((cost[t] as number) <= start || walk[t] !== 1) return;
+    if (cost[t] === UNREACHABLE) touched.push(t);
+    cost[t] = start;
+    (buckets[start] ??= []).push(t);
+  });
   const wanted = new Set(needs ?? []);
   let stopAt = needs === null ? upTo : wanted.size > 0 ? UNREACHABLE : -1;
   const steps = stepOffsets(f.width);

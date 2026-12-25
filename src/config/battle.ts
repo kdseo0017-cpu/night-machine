@@ -435,6 +435,15 @@ export interface BattleConfig {
     /** Each monster sets off up to this much later. */
     startDelayMaxSeconds: number;
   };
+  /** An idea on trial, off in the game: monsters gather at the walls across from what makes the signal (docs/OPEN_QUESTIONS.md, B3-D17). */
+  gather: {
+    /** For every tile between a place at a wall and the point across from the generator on the raid's side, it counts as so many tiles further away; 0 = the nearest place, as ever. */
+    strength: number;
+    /** 1 = the straight distance to the generator itself counts instead. */
+    straight: number;
+    /** A rig on the hull draws as well, as if it lay so many tiles off the best point; 0 = it does not. */
+    rigBehind: number;
+  };
   push: {
     /** Tiles in each row behind a striker. */
     rows: number[];
@@ -941,6 +950,7 @@ export const battleNumbers: BattleConfig = {
     stuckSeconds: 30, // [approved, for testing]
   },
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
+  gather: { strength: 0, straight: 0, rigBehind: 0 },
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {

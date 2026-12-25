@@ -23,8 +23,8 @@ export type Counts = Record<string, number>;
 
 /** What a person writes down. Everything may be left out: a preset or `PLAIN` fills it in. */
 export interface Setup {
-  /** Closed modules, 1 to 4: the first, one west of it, one south, and the fourth between those two. */
-  modules: number;
+  /** Closed modules, 1 to 4, or where the others lie, counted from the first: the first, one west of it, one south, and the fourth between those two. */
+  modules: number | readonly Spot[];
   /** Tier of the generator. */
   tier: number;
   /** Step of the outer walls, 1 to 3, for all or by side. */
@@ -192,9 +192,9 @@ export function spotsFor(mods: readonly Spot[], count: number, place: Setup['pla
 
 export function layoutFrom(setup: Setup): Layout {
   const { modules, walls, turrets, otters } = setup;
-  if (!Number.isInteger(modules) || modules < 1 || modules > MODULES.length) throw new Error(`modules: 1 to ${MODULES.length}`);
+  if (typeof modules === 'number' && (!Number.isInteger(modules) || modules < 1 || modules > MODULES.length)) throw new Error(`modules: 1 to ${MODULES.length}`);
   if (!battle.growth.tiers[setup.tier - 1]) throw new Error(`tier: 1 to ${battle.growth.tiers.length}`);
-  const mods = MODULES.slice(0, modules);
+  const mods = typeof modules === 'number' ? MODULES.slice(0, modules) : [[0, 0] as Spot, ...modules];
   const ring = ringOf(mods);
   const base: Layout['base'] = [];
   const put = (x: number, y: number, step: number, door: boolean): void => {
