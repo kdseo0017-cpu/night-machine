@@ -327,7 +327,7 @@ Calculated: one shock takes 3.25 s of striking from everyone it moves, for a ful
 
 ### 4.1 Rescue battles and ordinary raids
 
-**A draft, not settled:** the director keeps the rules of rescues open (2026-12-22). These lines go to the director together with them, before build 4. They only say how rescues and ordinary raids could share the time.
+**Settled for the fourth otter on 2026-12-25: section 6.** For later ones it is a draft: the director keeps the rules of rescues open (2026-12-22). These lines go to the director together with them, before build 4. They only say how rescues and ordinary raids could share the time.
 
 1. *(old)* While a rescue battle is on, no ordinary raid starts.
 2. *(tuned)* When it ends, the next ordinary raid is drawn anew from that moment, 3 to 5 days, through the quiet-time rule 1.1.5.
@@ -400,6 +400,45 @@ The two decided gates stay: 7 days for every change and 30 days for a milestone,
 1. *(tuned)* Skip time, call a raid, add goods, hurt, finish research, new ground, raids off: only in developer mode, which is off in a release (decided).
    *Changed from the old game: its developer page and the "straight to battle" button stood in every player's menu; because the decision puts them behind the toggle.*
 2. Guidance: the old game never made one; it only had plans. There is nothing to carry over. The guide list of build 1 stays, and what build 5 adds is new design.
+
+---
+
+## 6 The rescue of the fourth otter (2026-12-25)
+
+The first otter that is found. Numbers are in `src/config/rescue.ts`; those without a tag are the baseline of 2026-12-25, for testing. *(director)* = decided on 2026-12-25, *(ops)* = settled with the order for this work, *(Claude)* = a reading of what was not said, listed again below.
+
+### 6.1 The rules
+
+1. *(director)* The fourth otter joins about day 11 to 13 of a game with 8 light days, by a fight from the base, at a distance from the third raid: three otters are to be felt as too few first.
+2. The call comes 18 to 24 hours after the end of the third ordinary raid. None goes out during a raid, in the dark era, on the day before it or in the first 12 hours of light; then it comes in the first hour in which it may. It can be heard for 3 days.
+3. *(ops)* A call that was missed comes again after 2 to 3 days, from another place: the fourth otter is never lost for good.
+4. The place is 40 to 70 tiles from the hull, on free ground from which monsters can walk to the base, never on a great lode or a field of shale. Where the map has none like that, the nearest that will do. It is drawn from the random stream `rescue`.
+5. There stands an old bunker with monsters around it, as many as 1.1 to 1.2 times the last ordinary raid *(director)*, of the two kinds there are. Kinds are a list in the config; a monster that commands others has its first appearance later *(director)*.
+6. No otter ever goes out to fight for it. Once the machine has anchored within 15 tiles of them, the alarm sounds, and it is a raid like any other. No ordinary raid starts meanwhile; the next one is drawn anew when it ends (4.1.2). It neither uses the base's signal nor moves the hidden adjustment (4.1.4).
+7. When the last monster is dead the door opens. The otter walks to the base and joins with mood 50, hunger and rest 100, and combat gear of its own.
+8. Its main skill is 4 to 5 with a flame: of crafting, building, research and mining the one whose best in the crew is lowest. Its second is 3 to 4: the lowest of the others and of shooting and medicine. The rest is drawn as at the start screen, with a name and a look nobody has.
+9. It brings a recorder: five short lines on how to live through the dark era, never on why it comes. They stay readable in the log for good.
+
+### 6.2 On the screen
+
+1. A yellow notice as long as somebody calls: hours of driving there, and hours left. A click shows the place and opens its window.
+2. A sign at the edge of the screen points there while it is out of sight, whatever is in hand.
+3. A frame on the ground around the bunker. A click on it opens the window: distance, the way there in hours, fuel aboard in hours, time left. What does not suffice is red. The skills of who calls are not told: this one is a story, later ones will tell them.
+4. A green notice when the otter has joined; a click goes to it.
+
+### 6.3 Claude's readings (built this way, not approved yet)
+
+1. **Where the machine stops.** It stops by itself 10 tiles before the monsters, also when it only passes by. Whoever points at the bunker gets the fight at the shortest distance; whoever anchors between 10 and 15 gets it, too. In the dark nothing stops it.
+2. **The size of things.** The bunker is 5 x 4 tiles with one free tile around it; the monsters stand within 4 tiles of it. Both distances are measured from the hull to the ground on which they stand.
+3. **They come together.** They turn to the base so that they arrive after the 30 seconds of the alarm. A hit on one of them wakes all.
+4. **The call and the dark.** It goes out at the warning before the dark at the latest, even when its 3 days are not over.
+5. **A missed bunker** stays where it is, open and empty; whoever called goes on and calls from elsewhere. Empty ones are crushed by the machine like rocks, one with an otter in it is not.
+6. **A full crew** hears no call. A call waits until the base stands still.
+7. **Nobody digs** within reach of the monsters, and no module is added that would come too near to them.
+8. **The way in** *(asked for)*. The otter comes in as any otter from outside does, through doors that let it. Where no way in is open it climbs over the wall. It comes out only while the machine stands in the light with more than an hour to the dark; if the machine has left, it comes from the side of the bunker once the machine stands again. When the dark falls it jumps on if the machine would run over its bunker.
+9. **A fight without an end.** If the dark or the net for stuck raids ends the fight, the door opens as well.
+10. **Combat gear** is not counted in this game: every otter has a set in the combat rack. So the set it brings changes no number; the rack keeps room for one charge more, as for every otter.
+11. **Marks** on the work table: its main skill first, its second as at the start. It is not given a bed: the player builds one.
 
 ---
 

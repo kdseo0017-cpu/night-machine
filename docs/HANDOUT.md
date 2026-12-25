@@ -9,6 +9,7 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
 | The front tile of machines, where an otter stands to work | `claude/build-3-front-look`, comes through defence |
 | Choosing three otters before a new game | build 4, `claude/build-4-start`, joined, comes with the file after this one |
+| The rescue of the fourth otter | build 4, `claude/build-4-rescue`: a call for help, the drive there, a fight from the base, and the otter joins; comes with the file after this one |
 | Wounds and care | build 4, `claude/build-4-wounds`, being written |
 
 ## Next file
