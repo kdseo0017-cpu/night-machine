@@ -183,7 +183,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 ### Placing plans
 
-1. `[old]` Dragging judges each tile by itself: good tiles are placed, bad ones are refused. `[decided 2026-12-23]` Firing steps are laid the same way, along the inside of the outer wall; the player decides how much of the wall gets them, and nothing is laid by itself. *[for testing]* With the mouse on the wall itself they go on the floor right behind it. Things of several tiles are placed whole or not at all.
+1. `[old]` Dragging judges each tile by itself: good tiles are placed, bad ones are refused. `[decided 2026-12-23]` Firing steps are laid the same way, along the inside of the outer wall; the player decides how much of the wall gets them, and nothing is laid by itself. *[for testing]* With the mouse on the wall itself they go on the floor right behind it. Things of several tiles are placed whole or not at all. `[decided 2026-12-25]` **A plan on a plan:** what is placed where something else is only planned takes the place of that plan, also where the two only touch in part; the old plan is called off by rule 6. The very same plan again changes nothing. Undo takes the new plan back and gives the old ones back. A plan for a wall top and one for the floor are not in each other's way. What stands already is in the way as before.
 2. `[old]` Only the first reason is given.
 3. `[old]` A thing that needs research is refused before its place is looked at.
 4. `[old]` A plan closes no way, makes no room, draws no power and cannot be hit.

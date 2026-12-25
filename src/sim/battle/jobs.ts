@@ -12,7 +12,7 @@ import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from
 import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, awaited, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, recipeOf, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
+import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, replacedBy, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
 import { wake } from './needs';
@@ -27,6 +27,7 @@ type NewJob = Pick<Job, 'kind' | 'layer' | 'tile' | 'def'> & Partial<Job>;
 function addJob(g: Battle, j: NewJob): void {
   const { b } = g;
   const job: Job = { turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
+  if (job.kind === 'build' || job.kind === 'move') makeRoom(g, job.layer, jobTiles(g, job));
   if (job.kind !== 'repair') for (const x of b.jobs.filter((y) => yields(y) && jobTiles(g, job).includes(y.tile))) cancel(g, x);
   // Rubble in the way is cleared as a part of the work.
   if (job.kind === 'build' || job.kind === 'move') for (const x of rubbleUnder(g, job.layer, jobTiles(g, job))) job.needed += demolishTicks(g, x.def);
@@ -68,6 +69,11 @@ function cancel(g: Battle, j: Job): void {
   putDown(g, j.tile, got);
 }
 
+/** Something new is planned here: the plans it takes the place of are called off. */
+function makeRoom(g: Battle, layer: Job['layer'], tiles: readonly TileIndex[]): void {
+  for (const x of replacedBy(g, layer, tiles)) cancel(g, x);
+}
+
 /** A wall fell: every job on it, or bringing its turret elsewhere, is off. */
 export function dropJobsAt(g: Battle, tile: TileIndex): void {
   for (const j of g.b.jobs.filter((x) => x.layer !== 'object' && x.layer !== 'deck' && (x.tile === tile || x.from === tile))) cancel(g, j);
@@ -99,8 +105,10 @@ export function orderModule(g: Battle, tile: TileIndex): void {
 export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: boolean): CommandResult {
   const problem = buildProblem(g, def, tile, turned);
   if (problem) return no(problem);
-  if (raisesWreck(g, def, tile)) return orderRepair(g, tile);
   const layer = g.config.buildings[def]?.layer ?? 'object';
+  // What is raised again is no new plan, but takes the place of one all the same.
+  if (layer !== 'object') makeRoom(g, layer, [tile]);
+  if (raisesWreck(g, def, tile)) return orderRepair(g, tile);
   addJob(g, { kind: 'build', layer, tile, def, turned: layer === 'object' && turned, cost: { ...priceOf(g, def) }, needed: buildTicks(g, def) });
   return OK;
 }
@@ -111,7 +119,7 @@ export function orderCrops(g: Battle, tiles: readonly TileIndex[], def: string):
   let why: string | null = null;
   let some = false;
   for (const tile of tiles) {
-    const problem = cropProblem(g, tile);
+    const problem = cropProblem(g, def, tile);
     if (problem) {
       why ??= problem;
       continue;

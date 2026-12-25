@@ -615,7 +615,13 @@ describe('the second module', () => {
     expect(t.reason({ type: 'module.place', tile: t.at(2, -3) })).toBe('overlap');
     // Any stretch of the side will do.
     expect(t.reason({ type: 'module.place', tile: t.at(7, -9) })).toBeNull();
-    expect(t.reason({ type: 'module.place', tile: t.at(0, -9) })).toBe('occupied');
+    // One at a time; a place that touches the old one takes its place, and undo gives that back.
+    expect(t.reason({ type: 'module.place', tile: t.at(0, 9) })).toBe('occupied');
+    expect(t.reason({ type: 'module.place', tile: t.at(7, -9) })).toBe('unchanged');
+    expect(t.reason({ type: 'module.place', tile: t.at(0, -9) })).toBeNull();
+    expect(t.b.jobs.map((j) => [j.layer, j.tile])).toEqual([['deck', t.at(0, -9)]]);
+    t.step({ type: 'order.undo' });
+    expect(t.b.jobs.map((j) => [j.layer, j.tile])).toEqual([['deck', t.at(7, -9)]]);
     t.step({ type: 'job.cancel', job: t.b.jobs[0]!.id }, { type: 'travel.set', moving: true });
     expect(t.reason({ type: 'module.place', tile: t.at(0, -9) })).toBe('notAnchored');
   });

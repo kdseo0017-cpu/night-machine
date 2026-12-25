@@ -20,7 +20,7 @@ import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
 import { chooseProject, isOpen, lineUp } from './research';
-import type { CalledOff, Otter } from './types';
+import type { CalledOff, Job, Otter } from './types';
 import { inBounds } from '../map/tiles';
 
 type BattleCommand = Extract<
@@ -79,16 +79,21 @@ function inBattle(ctx: StepContext, rule: (g: Battle) => CommandResult): Command
 }
 
 /**
- * An order that places something: undo takes its jobs back (docs/design/work-goods-building.md, 8.5). One that placed
- * nothing changes nothing. A raid does not stand in the way: the plan is worked on once the lever is up (docs/design/raids-screen.md, 1.10.4).
+ * An order that places something: undo takes its jobs back, and plans again what they took the place of
+ * (docs/design/work-goods-building.md, 8.5). One that placed nothing changes nothing. A raid does not stand in the way: the plan is worked on once the lever is up (docs/design/raids-screen.md, 1.10.4).
  */
 function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = false): CommandResult {
   return inBattle(ctx, (g) => {
     const first = g.b.nextId;
+    const before = g.b.jobs.filter((j) => j.kind === 'build' || j.kind === 'move');
     const result = rule(g);
     const jobs = g.b.jobs.filter((j) => j.id >= first).map((j) => j.id);
     if (jobs.length > 0) {
-      if (!more) delete g.b.off;
+      // What the same stroke had placed itself is not wanted back.
+      const gone = before.filter((j) => !g.b.jobs.includes(j) && !(more && g.b.batch.includes(j.id))).map(calledOff);
+      const off = [...((more && g.b.off) || []), ...gone];
+      if (off.length > 0) g.b.off = off;
+      else delete g.b.off;
       g.b.batch = more ? [...g.b.batch, ...jobs] : jobs;
     }
     return result;
@@ -100,10 +105,14 @@ function callingOff(g: Battle, id: number, more: boolean): CommandResult {
   const j = g.b.jobs.find((x) => x.id === id);
   const result = cancelJob(g, id);
   if (!result.ok || !j) return result;
-  const { kind, layer, tile, def, turned, from } = j;
   if (!more) g.b.batch = [];
-  g.b.off = [...((more && g.b.off) || []), { kind, layer, tile, def, turned, from }];
+  g.b.off = [...((more && g.b.off) || []), calledOff(j)];
   return result;
+}
+
+/** What undo needs to plan it again. */
+function calledOff({ kind, layer, tile, def, turned, from }: Job): CalledOff {
+  return { kind, layer, tile, def, turned, from };
 }
 
 /** Plans again what was called off. Goods that were there already lie where they were put down, and are brought again. */

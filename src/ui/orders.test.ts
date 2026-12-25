@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Controls } from './controls';
 import { setLang, t } from './i18n';
+import { cropProblem } from '../sim/battle/placement';
 import { Session } from './session';
 import { panelHtml } from './words';
 import './testHouse';
@@ -48,6 +49,43 @@ describe('the demolish tool', () => {
     expect(html).toContain('job.cancel');
     expect(html).toContain(t('thing.wrecked'));
     expect(t('thing.wrecked')).toBe('Wrecked.');
+  });
+});
+
+describe('a tool held over a plan', () => {
+  it('may go there; drawn over plans it takes their place, and what is there already stays out of the stroke', () => {
+    const { session, controls, board, at, step, refused } = setup();
+    // Nothing moves while the game is paused, and the orders come through all the same.
+    session.paused = true;
+    const { width } = board().d;
+    const crops = [...board().d.deck.keys()].filter((x) => cropProblem(board(), 'mushroom', x) === null);
+    const [a, b] = [crops.find((x) => crops.includes(x + 1))!, crops.find((x) => crops.includes(x + 1))! + 1];
+    session.send({ type: 'build.place', def: 'wall', tile: at(5, 6), turned: false });
+    step(2);
+    session.send({ type: 'build.place', def: 'materialRack', tile: a, turned: false });
+    step(2);
+    session.send({ type: 'crop.mark', tiles: [b], def: 'mushroom', more: true });
+    step(2);
+    const plans = (): string[] => board().b.jobs.map((j) => `${j.def} ${j.tile}`).sort();
+    const before = plans();
+    controls.take({ kind: 'build', def: 'materialRack', turned: false });
+    const [y, x] = [Math.floor(a / width), a % width];
+    controls.hover = a;
+    expect(controls.preview(board())).toMatchObject({ problem: null, same: true });
+    controls.hover = b;
+    expect(controls.preview(board())).toMatchObject({ problem: null, same: false });
+    controls.hover = a;
+    controls.startStroke(x + 0.5, y + 0.5);
+    controls.use(session, x + 0.5, y + 0.5);
+    controls.hover = b;
+    controls.paint(session, x + 1.5, y + 0.5);
+    controls.endStroke();
+    step(2);
+    expect([plans(), refused]).toEqual([before.map((p) => (p === `mushroom ${b}` ? `materialRack ${b}` : p)).sort(), []]);
+    // The stroke was the one tile: what had been placed before it stays.
+    session.send({ type: 'order.undo' });
+    step(2);
+    expect(plans()).toEqual(before);
   });
 });
 
