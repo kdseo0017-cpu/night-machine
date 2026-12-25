@@ -385,8 +385,10 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .skill .bar > * { position: absolute; top: 0; bottom: 0; left: 0; }
 .skill .bar u { background: #9fb8c6; }
 .skill .bar .way { background: #55707f; }
+/* All eight fit into a low window. */
+@media (max-height: 620px) { .skill { height: 22px; } }
 /* From here on this otter does not get. */
-.skill .bar s { right: 0; background: #14191e; border-left: 2px solid #d8a13a; z-index: 1; }
+.skill .bar s { right: 0; background: #1b2228; border-left: 2px solid #d8a13a; z-index: 1; }
 
 #work { display: grid; gap: 6px; }
 #work .shelf, #work .tabs { display: flex; justify-content: center; gap: 5px; }
