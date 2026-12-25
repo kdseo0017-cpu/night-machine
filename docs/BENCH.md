@@ -11,7 +11,7 @@ npm run arena -- day10 "turrets=turret:8|turret:6,flame:2" "monsters=shard:30|sh
 npm run arena -- plan.json out=result.json               # the same from a file
 ```
 
-The first word is a preset (`day5`, `day10`, `day15`, `day25`) or a file
+The first word is a preset (`day5`, `day10`, `day15`, `day25`; `door` and `bait` for what draws monsters) or a file
 `{ "base": "day10", "set": { "tier": 2 }, "axes": { "turrets": [{ "turret": 8 }, { "flame": 7 }] }, "seeds": 100 }`.
 `path=value` changes the base, `path=a|b|c` makes an axis of a sweep (four at most). One core stays free unless `workers=` says
 otherwise.
@@ -20,6 +20,7 @@ otherwise.
 |---|---|
 | `modules`, `tier` | 1 to 4 closed modules; tier of the generator |
 | `walls`, `doors`, `inner` | step 1 to 3 for all sides, or `walls.north=2`; doors in the hull; walls between modules |
+| `raised`, `raisedEvery` | walls raised one by one, a step above `walls`: a share of the hull in one stretch (`0.25`), or exact tiles in a file; every second or third tile (`2`, `3`) |
 | `turrets`, `place` | `turret:6,mortar:1,flame:2`, spread `even`ly or `corners` first; or exact tiles in a file |
 | `furniture` | `typical` (what the bots have in their first two modules) or `none`; or a list in a file |
 | `steps`, `otters` | firing steps; `otters.count`, `otters.arms` (`steps`, `rack`, `none`), `otters.shooting`, `otters.mood` |

@@ -29,6 +29,10 @@ export interface Setup {
   tier: number;
   /** Step of the outer walls, 1 to 3, for all or by side. */
   walls: number | Partial<Record<Side, number>>;
+  /** Walls raised one by one, a step above what `walls` says: this share of the hull, in one stretch from the top left corner clockwise, or these tiles. */
+  raised: number | readonly Spot[];
+  /** The same for every second, third... tile of the hull; 0 = none. */
+  raisedEvery: number;
   /** Doors in the outer walls, counted from the top left tile of the first module; a number = that many, one a side. */
   doors: number | readonly Spot[];
   /** Does the wall between two modules stand, with a door in its middle, as in the game? */
@@ -60,6 +64,8 @@ export const PLAIN: Setup = {
   modules: 1,
   tier: 1,
   walls: 1,
+  raised: 0,
+  raisedEvery: 0,
   doors: 1,
   inner: true,
   furniture: 'typical',
@@ -208,7 +214,10 @@ export function layoutFrom(setup: Setup): Layout {
   const doors: readonly Spot[] = typeof setup.doors === 'number' ? middles.slice(0, setup.doors).map((t) => [t?.x ?? 0, t?.y ?? 0]) : setup.doors;
   const isDoor = (x: number, y: number): boolean => doors.some((d) => d[0] === x && d[1] === y);
   for (const [x, y] of doors) if (!ring.some((t) => t.x === x && t.y === y)) throw new Error(`doors: ${x},${y} is not on the hull`);
-  for (const t of ring) put(t.x, t.y, stepAt(walls, t.side), isDoor(t.x, t.y));
+  const { raised, raisedEvery } = setup;
+  const higher = (t: { x: number; y: number }, i: number): boolean =>
+    (typeof raised === 'number' ? i < raised * ring.length : raised.some(([x, y]) => x === t.x && y === t.y)) || (raisedEvery > 0 && i % raisedEvery === 0);
+  ring.forEach((t, i) => put(t.x, t.y, stepAt(walls, t.side) + Number(higher(t, i)), isDoor(t.x, t.y)));
   if (setup.inner) {
     mods.forEach(([mx, my], i) => {
       for (let k = 0; k < size * size; k++) {
