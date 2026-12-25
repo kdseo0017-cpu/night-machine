@@ -285,6 +285,43 @@ describe('the refinery', () => {
     }
   });
 
+  it('fetches small heaps that make a load together, one after the other', () => {
+    const t = house(['crafting'], { fuel: B.fuel.capacity });
+    putObject(t, 'refinery', 7, 1);
+    const { per } = B.objects.refinery!.device!.takes!;
+    const few = Math.ceil(B.goods.lotVolume / B.items[SHALE]!.volume / per / 2) * per;
+    // Too far from each other to be gathered on one way.
+    give(t, { object: objectOf(t, 'fuelTank').id }, SHALE, few);
+    give(t, { object: putObject(t, 'fuelTank', 1, 5) }, SHALE, few);
+    t.step({ type: 'target.set', item: CHEM, way: 'stock', amount: 3 * B.goods.lotVolume });
+    t.until(() => have(t, CHEM) >= few / per, 3 * HOUR);
+  });
+
+  it('fetches less than a load when that is all there is and no rig brings more', () => {
+    const t = house(['crafting'], { fuel: B.fuel.capacity, objects: HOUSE.objects.filter((o) => !['rig', 'freezerRack', 'materialRack', 'stove'].includes(o.def)) });
+    putObject(t, 'refinery', 7, 1);
+    const { per } = B.objects.refinery!.device!.takes!;
+    const pieces = Math.floor(B.goods.lotVolume / B.items[SHALE]!.volume / per / 3);
+    give(t, { object: objectOf(t, 'fuelTank').id }, SHALE, pieces * per);
+    t.step({ type: 'target.set', item: CHEM, way: 'stock', amount: 3 * B.goods.lotVolume });
+    t.until(() => have(t, CHEM) === pieces, 3 * HOUR);
+  });
+
+  it('fetches less than a load for a plan that needs no more, whatever is ordered besides', () => {
+    // The rig pumps, so that a load comes together in the end, but not in this time.
+    const t = house(['crafting', 'construction'], { fuel: B.fuel.capacity, research: Object.keys(B.research) });
+    putObject(t, 'refinery', 7, 1);
+    const bench = putObject(t, 'workbench', 5, 6);
+    const { per } = B.objects.refinery!.device!.takes!;
+    const pieces = Math.floor(B.goods.lotVolume / B.items[SHALE]!.volume / per / 3);
+    // Everything for a flame turret but the last pieces of fuel.
+    for (const [item, amount] of Object.entries(benchDef.device!.recipes!.flame!.takes)) give(t, { tile: t.at(item === 'steel' ? 6 : 4, 7) }, item, amount - (item === CHEM ? pieces : 0));
+    give(t, { object: objectOf(t, 'fuelTank').id }, SHALE, pieces * per);
+    t.step({ type: 'target.set', item: CHEM, way: 'stock', amount: 10 * B.goods.lotVolume }, { type: 'build.place', def: 'flame', tile: t.at(4, 0), turned: false });
+    expect(t.b.jobs.length).toBe(1);
+    t.until(() => byId(t, bench).makes === 'flame' && byId(t, bench).progress > 0, HOUR);
+  });
+
   it('is not run to for every piece the rig pumps up', () => {
     const t = house(['crafting', 'hauling'], { fuel: B.fuel.capacity, objects: HOUSE.objects.filter((o) => !['freezerRack', 'materialRack', 'stove'].includes(o.def)) });
     putObject(t, 'refinery', 7, 1);

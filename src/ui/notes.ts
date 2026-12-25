@@ -16,7 +16,9 @@ import type { GameEvent } from '../sim/types';
 import { killsOf } from './diary';
 import { t } from './i18n';
 import { allFound } from './research';
+import { callFacts, callSpot } from './rescueCall';
 import type { Session } from './session';
+import { spanText } from './timeWords';
 
 type Colour = 'red' | 'yellow' | 'green';
 
@@ -32,6 +34,8 @@ export interface Chip {
   ask?: string;
   /** A place that is no tile of the base, in tiles. */
   spot?: { x: number; y: number };
+  /** It opens the window about the call for help. */
+  call?: boolean;
   /** It asks to be acted on at once. */
   urgent?: boolean;
   /** Something that happened: a letter, closed by hand. */
@@ -131,7 +135,8 @@ export class Notes {
     } else if (e.type === 'research.done' && !nextProject(board)) {
       const bench = board.b.objects.find((o) => objectDef(board.cfg, o).device?.researches);
       this.add({ id: `found.${e.project}`, colour: 'green', text: t('note.found', { project: t(`project.${e.project}`) }), tile: bench?.tile });
-    } else if (e.type === 'module.joined') this.add({ id: 'module', colour: 'green', text: t('note.joined', { before: Math.floor(e.before), after: Math.floor(e.after) }), tile: middle(board) });
+    } else if (e.type === 'rescue.joined' && otter) this.add({ id: 'crew', colour: 'green', text: t('note.crew', { name }), otter: otter.id });
+    else if (e.type === 'module.joined') this.add({ id: 'module', colour: 'green', text: t('note.joined', { before: Math.floor(e.before), after: Math.floor(e.after) }), tile: middle(board) });
     else if (e.type === 'module.closed') this.add({ id: 'module', colour: 'green', text: t('note.closed'), tile: middle(board) });
   }
 
@@ -268,6 +273,9 @@ export class Notes {
     for (const o of this.noRoom(session, board)) add(`stuck.${o.id}`, 'yellow', t(!objectDef(cfg, o).onHull ? 'chip.stuck' : tanksOf(board).length > 0 ? 'chip.tanksFull' : 'chip.noTank', { name: t(`thing.${o.def}`) }), { tile: placeOf(o) });
     const digs = this.digStuck(session, board);
     if (digs) add('stuck.dig', 'yellow', t(digs === 'noRoom' ? 'chip.stuck' : 'chip.noWay', { name: t('column.mining') }), { tile: markedTiles(board)[0] });
+    const call = callFacts(session, board);
+    if (call?.left != null) add('call', 'yellow', t('chip.call', { drive: spanText(call.drive), left: spanText(call.left) }), { spot: callSpot(board) ?? undefined, call: true });
+    if (b.rescue.signal?.phase === 'open') add('freed', 'yellow', t('chip.freed'));
     const next = nextProject(board);
     if (next) add('next', 'yellow', t('chip.next', { project: t(`project.${next.last}`) }), { tile: next.tile });
     return out;

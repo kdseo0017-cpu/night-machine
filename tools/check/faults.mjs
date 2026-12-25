@@ -1,4 +1,4 @@
-// Proves the checks: builds the game with five faults put in on purpose, one page each, and asks whether the check that is
+// Proves the checks: builds the game with six faults put in on purpose, one page each, and asks whether the check that is
 // there for it finds it, and does not find it in the page as it is.
 //   npm run build && node tools/check/faults.mjs [names=all]
 // Nothing under src/ is touched: each page is built from a copy in dist/faults. Exits 1 when a fault stays unseen.
@@ -15,9 +15,9 @@ const FAULTS = {
     check: ['tools/fit-check.mjs', 'peace', '838x870'], says: /#lever .*(outside|cut off|window)/,
   },
   overlapping: {
-    fault: 'the list of otters lies over the bar at the top',
-    file: 'src/ui/style.css', put: '\n#left { translate: 0 -40px; }\n',
-    check: ['tools/fit-check.mjs', 'peace', '960x870'], says: /#(bar|left|crew).* (and|under) #(bar|left|crew)/,
+    fault: 'the box with the time lies over the row of buttons at the bottom',
+    file: 'src/ui/style.css', put: '\n#corner { translate: -200px 0; }\n',
+    check: ['tools/fit-check.mjs', 'peace', '960x870'], says: /lie over each other/,
   },
   wrongTile: {
     fault: 'a click means the tile to the right of it',
@@ -28,6 +28,11 @@ const FAULTS = {
     fault: 'the light picture is black',
     file: 'src/ui/look/gl/post.ts', old: 'value = tier.exposure;', put: 'value = this.lean ? 0 : tier.exposure;',
     check: ['tools/look.mjs', 'raidLight', '--out=blackLight'], says: /FAIL raidLight: it is black/,
+  },
+  brokenShader: {
+    fault: 'a shader of the light picture that the card refuses',
+    file: 'src/ui/look/gl/lean.ts', old: 'float H(vec2 o) { return', put: 'float H(vec2 o) { retrun',
+    check: ['tools/look.mjs', 'baseLight', '--alone', '--out=brokenShader'], says: /FAIL baseLight: .*the card refuses a shader/,
   },
   missingModel: {
     fault: 'the racks for materials never come into the picture',
