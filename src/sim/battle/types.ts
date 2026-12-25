@@ -310,6 +310,8 @@ export interface Job {
   /** What it works on. 'object' = a deck object (or the tile where one goes); 'crop' = a rack for a crop, 'deck' = a new module. */
   layer: 'base' | 'mount' | 'object' | 'crop' | 'deck';
   tile: TileIndex;
+  /** The first plan of the stroke of the mouse in which it was placed, when that was another one. */
+  stroke?: number;
   /** build: the record to build. */
   def: string;
   turned: boolean;
@@ -487,7 +489,7 @@ export interface BattleState {
   adjust: number;
   /** Calendar tick of the next alarm. */
   nextRaid: number;
-  /** The four sides raids come from (raid.ts, sideOf), the next one first; one that was used goes to the end. Never shown. */
+  /** The sides raids are still to come from in this round of four (raid.ts, sideOf), the next one first; empty = the next raid draws a new order. Never shown. */
   sides: number[];
   leverDown: boolean;
   /** Set from the alarm until the last monster is dead. */

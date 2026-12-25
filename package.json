@@ -10,11 +10,15 @@
     "test": "vitest run",
     "build": "node tools/build.mjs",
     "selfplay": "node tools/build.mjs tools && node dist/tools/selfplay.mjs",
+    "arena": "node tools/build.mjs tools && node dist/tools/arena.mjs",
+    "compare": "node tools/build.mjs tools && node dist/tools/compare.mjs",
+    "rules": "node tools/rules.mjs",
     "determinism": "node tools/build.mjs tools && node dist/tools/determinism.mjs",
     "fit": "node tools/fit-check.mjs",
     "mapbench": "node tools/build.mjs tools && node dist/tools/mapbench.mjs",
     "ticks": "node tools/ticks.mjs",
     "howitran": "node tools/build.mjs tools && node dist/tools/howitran.mjs",
+    "merged": "node tools/merge-check.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run determinism"
   },
   "devDependencies": {

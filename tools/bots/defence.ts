@@ -70,7 +70,7 @@ export function ringOf(b: BattleState, width: number): number[] {
 }
 
 /** The order that draws the wall of a step over the first outer wall that can get better and can be paid, or null. */
-function draw(world: World, config: GameConfig, steps: readonly number[], asked: Map<number, number>): GameCommand | null {
+export function draw(world: World, config: GameConfig, steps: readonly number[], asked: Map<number, number>): GameCommand | null {
   const b = world.state.battle;
   if (!b || b.raid) return null;
   const { battle } = config;

@@ -201,6 +201,8 @@ export class Session {
   board(): Board {
     const board = readBattle(this.sim, this.world);
     if (!board) throw new Error('no battle');
+    // Nothing changes between two ticks, so whoever draws or writes something counts it once (../sim/battle/battle.ts, `counted`).
+    board.d.counts ??= new Map();
     return board;
   }
 
