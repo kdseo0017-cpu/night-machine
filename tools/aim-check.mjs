@@ -80,7 +80,7 @@ const flame = [...flames].sort((p, q) => reach(now, q).length - reach(now, p).le
 if ((await page.locator('#pause.on').count()) === 0) await page.click('#pause');
 await film();
 now = await read();
-const bare = (p) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('#view') !== null, [p.x, p.y]);
+const bare = (p) => page.evaluate(([x, y]) => (document.elementFromPoint(x, y)?.closest('#view') ?? null) !== null, [p.x, p.y]);
 const wants = [...reach(now, flame).filter((m) => m.def === 'shelled'), ...reach(now, flame)];
 let target;
 for (const m of wants) if (!target && (await bare(await body(m.id)))) target = m;
@@ -161,6 +161,54 @@ if (next) {
     return false;
   }, flame));
   if (!wrecked) expect(aims, 'then it goes on by itself');
+}
+
+// ---- a basic turret and a mortar: the last day, where one stands, and a raid that is called
+await page.reload();
+if (painter === 'look') await page.evaluate(() => globalThis.nightMachine.rare(1500));
+await page.click('#startLast');
+if (await page.isVisible('#fresh')) await page.click('#freshYes');
+await wait(500);
+await page.evaluate(() => globalThis.nightMachine.send({ type: 'debug.raid', count: 24 }));
+await film(3);
+await page.evaluate(() => globalThis.nightMachine.send({ type: 'lever.set', down: true }));
+await page.keyboard.press('c');
+await film(20);
+// Farther away, so that more of the ground around the machine is on the screen.
+await page.mouse.move(width / 2, height / 2);
+for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 120);
+await film(20);
+if ((await page.locator('#pause.on').count()) === 0) await page.click('#pause');
+for (const [def, range, least] of [['turret', 10, 0], ['mortar', 16, 3]]) {
+  // The farthest it can be sent to that is on the screen, of whatever gun of that kind.
+  let pick;
+  for (let i = 0; i < 160 && !pick; i++) {
+    now = await read();
+    for (const key of Object.keys(now.mount)) {
+      if (now.mount[key].def !== def || now.mount[key].wrecked) continue;
+      const [x, y] = at(Number(key));
+      if (!(await bare(await spot(x, y)))) continue;
+      const far = (m) => Math.hypot(m.x - x, m.y - y);
+      const all = now.monsters.filter((m) => far(m) <= range - 1 && far(m) > least + 1).sort((a, b) => far(b) - far(a));
+      if (all.length < 4) continue;
+      for (const m of all) if (!pick && (await bare(await body(m.id)))) pick = { tile: Number(key), id: m.id, far: far(m) };
+    }
+    if (pick) break;
+    await page.click('#pause');
+    await film(8);
+    await page.click('#pause');
+  }
+  expect(pick !== undefined, `${def}: one of them and a monster in its reach are on the screen`);
+  if (!pick) continue;
+  await press(await spot(...at(pick.tile)));
+  await press(await body(pick.id), 'right');
+  expect((await read()).byHand[pick.tile] === pick.id, `${def}: a right click sends it to one that is ${pick.far.toFixed(1)} tiles away`);
+  await page.mouse.move(12, height / 2);
+  await picture(`5-${def}`);
+  await press(await body(pick.id), 'right');
+  expect((await read()).byHand[pick.tile] === undefined, `${def}: the same click takes the order back`);
+  await page.keyboard.press('Escape');
+  await wait(400);
 }
 await browser.close();
 console.log(failed === 0 ? `all of it is so; pictures in ${out}` : `${failed} things are not so`);
