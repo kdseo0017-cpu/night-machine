@@ -90,7 +90,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 
 #top { left: 190px; right: 220px; top: var(--edge); display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: center; }
 #crew { display: flex; gap: 4px; }
-.mate { position: relative; width: 62px; padding: 3px 4px 4px; display: grid; justify-items: center; gap: 1px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+.mate { position: relative; width: 72px; padding: 3px 4px 4px; display: grid; justify-items: center; gap: 1px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
 .mate:hover { background: var(--over); }
 .mate.picked { border-color: var(--ink); background: #2c353e; }
 .mate.down { border-color: var(--red); }
@@ -302,7 +302,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
   #hud { --side: 236px; }
   #top { left: 154px; right: 186px; }
   #news { width: 172px; }
-  .mate { width: 56px; }
+  .mate { width: 72px; }
   /* In a raid the bar holds the orders for all as well. */
   #tabs.raided button:not(.call) { flex: 0 1 68px; padding: 0 3px; }
   #tabs.raided button:not(.call) span { display: none; }
@@ -488,7 +488,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .skill .bar { position: relative; height: 12px; margin-left: 4px; border-radius: 2px; background: #2a343c; overflow: hidden; }
 .skill .bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--levels) - 1px), #0f1318 calc(100% / var(--levels) - 1px) calc(100% / var(--levels))); }
 .skill .bar > * { position: absolute; top: 0; bottom: 0; left: 0; }
-.skill .bar u { background: #9fb8c6; }
+.skill .bar u { border: 0; border-radius: 0; background: #9fb8c6; }
 .skill .bar .way { background: #55707f; }
 /* All eight fit into a low window. */
 @media (max-height: 780px) { .skills { gap: 0; } .skill { height: 21px; } }

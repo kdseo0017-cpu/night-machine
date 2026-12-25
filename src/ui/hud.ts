@@ -886,7 +886,7 @@ export class Hud {
       // Its health shows while it matters: hurt, or in a raid.
       const hp = share < 1 || b.raid ? `<div class="track hp"><u style="width:${Math.round(share * 100)}%;background:${healthColor(share)}"></u></div>` : '';
       return `<div class="mate${this.controls.selected === o.id ? ' picked' : ''}${o.down ? ' down' : ''}${step === 0 ? ' worst' : ''}" data-otter="${o.id}" data-ask="mate:${o.id}">
-        ${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, step)}<svg class="gun${gun ? ' on' : ''}" viewBox="0 0 20 20">${SIGNS.arm}</svg><b>${escape(t(o.name))}</b>
+        ${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, step, o.coat)}<svg class="gun${gun ? ' on' : ''}" viewBox="0 0 20 20">${SIGNS.arm}</svg><b>${escape(t(o.name))}</b>
         <div class="track"><u style="width:${Math.round(o.mood)}%;background:${moodColor(board, o.mood)}"></u></div>${hp}</div>`;
     });
     flag(this.crew, 'many', b.otters.length > 6);

@@ -71,7 +71,7 @@ export function otterHtml(session: Session, board: Board, o: Otter, tab: OtterTa
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
   const hurt = o.hp < cfg.otter.hp ? meter(t('otter.health'), Math.max(0, Math.ceil(o.hp)), cfg.otter.hp, '#5dff9a') : '';
   const bars = bar('otter.mood', o.mood, moodColor(board, o.mood), 'mood') + bar('otter.hunger', o.hunger, o.hunger < hunger.low ? '#ff5a4c' : '#9fc4d8') + bar('otter.rest', o.rest, o.rest < rest.low ? '#ff5a4c' : '#9fc4d8');
-  return `<div class="who">${otterFace(scarf, moodStep(board, o.mood))}<div><b class="title">${escape(t(o.name))}</b><div class="doing">${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</div></div></div>
+  return `<div class="who">${otterFace(scarf, moodStep(board, o.mood), o.coat)}<div><b class="title">${escape(t(o.name))}</b><div class="doing">${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</div></div></div>
     ${o.down ? patientHtml(board, o) : ''}${hurt}${hint}${tabsHtml(tab)}<div class="thins">${bars}</div>${pageHtml(session, board, o, tab)}`;
 }
 
