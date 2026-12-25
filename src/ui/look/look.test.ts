@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { START_CONFIGS } from '../../config';
+import { MARKINGS, PATCHES, START_CONFIGS } from '../../config';
 import { objectDef } from '../../sim/battle/derive';
 import { swapSpots } from '../../sim/battle/placement';
 import { Camera } from '../camera';
@@ -280,6 +280,29 @@ describe('the kit', () => {
       CREW.say({ ...restState(), seed }, words, { w: 1, h: 1, stage: 0, variant: 0 });
       expect(otterModel.LOOKS[words.who as number]?.scarf).toEqual(new THREE.Color(hex).toArray());
     });
+  });
+
+  it('a drawn otter shows its patch and its one mark, none of the ten features, and is still one mesh', () => {
+    // The snout is the least there is and needs no part of its own.
+    expect(['snout', ...otterModel.PATCHES]).toEqual([...PATCHES]);
+    expect([...otterModel.MARKS]).toEqual([...MARKINGS]);
+    const rig = otterModel.build({}) as Rig;
+    expect(rig).toBeInstanceOf(THREE.InstancedMesh);
+    // A part that is hidden has shrunk to nothing.
+    const shown = (words: Words): string[] => {
+      otterModel.pose(rig, words, 0);
+      return rig.bones.flatMap(({ name }, i) => (/^[cf]:/.test(name) && Math.hypot(...rig.data.slice(i * 12, i * 12 + 3)) > 0.01 ? [name] : []));
+    };
+    for (const patch of PATCHES) {
+      for (const mark of MARKINGS) {
+        const words: Words = { x: 0, y: 0, z: 0 };
+        CREW.say({ ...restState(), coat: { fur: [1, 1, 1], patch, mark } }, words, { w: 1, h: 1, stage: 0, variant: 0 });
+        expect(shown(words).sort()).toEqual([...(patch === 'snout' ? [] : [`c:${patch}`]), `c:${mark}`].sort());
+      }
+    }
+    const plain: Words = { x: 0, y: 0, z: 0 };
+    CREW.say(restState(), plain, { w: 1, h: 1, stage: 0, variant: 0 });
+    expect(shown(plain).every((name) => name.startsWith('f:'))).toBe(true);
   });
 
   it('the models are as high as the rest of the picture takes them for', () => {

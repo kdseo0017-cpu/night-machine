@@ -7,8 +7,9 @@
  * Everything here is plain JSON data. Lists keep their order; nothing iterates over an object whose key order
  * could differ after a save (objects keyed by tile index always iterate in ascending order).
  */
-import type { Activity, Column, Diet, Goods, MakeWay, Mark, Shift, Skill } from '../../config';
+import type { Activity, Column, Diet, Goods, JobId, MakeWay, Mark, Shift, Skill } from '../../config';
 import type { TileIndex } from '../map/types';
+import type { Coat } from './crew';
 
 export type { Goods };
 
@@ -303,6 +304,13 @@ export interface Otter extends Stride {
   // Skills and food
   /** Level of each skill, and experience since it was reached: points times the ticks of a game hour. */
   skills: Record<Skill, { level: number; xp: number }>;
+  /** Its talent in each skill it has one for. The fixed otters have none, nor trade and age. */
+  talents?: Partial<Record<Skill, string>>;
+  /** What it has learnt to be (`job` is what it does now). */
+  trade?: JobId;
+  age?: number;
+  /** What it looks like; absent = as the otter of its place has always looked. */
+  coat?: Coat;
   /** Shots of its gun that missed since the last hit. */
   misses: number;
 }

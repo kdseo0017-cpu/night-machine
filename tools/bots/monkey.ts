@@ -7,12 +7,14 @@ import type { World } from '../../src/core';
 import type { GameConfig } from '../../src/config';
 import { COLUMNS, MARKS } from '../../src/config/day';
 import { calendarTick, skyAt, type Sky } from '../../src/sim/battle/calendar';
+import { drawAgain, firstDraw } from '../../src/sim/battle/crew';
 import { eachStanding } from '../../src/sim/battle/terrain';
 import { total } from '../../src/sim/battle/goods';
 import type { CommandType, GameCommand } from '../../src/sim/types';
 
 /** The commands of the game: each must be accepted at least once in the runs. */
 export const PRESSED = [
+  'crew.choose',
   'door.lock',
   'lever.set',
   'travel.set',
@@ -63,7 +65,12 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   const rng = bindRng({}, (seed * 100003 + tick) >>> 0, 'monkey');
   const out: GameCommand[] = [];
   const { width } = world.state.map;
-  if (tick === 0) return [{ type: 'debug.goods', item: config.battle.fuel.item, amount: 40 }];
+  if (tick === 0) {
+    // Every second pair of seeds plays with otters that were drawn, some of them twice.
+    const draw = firstDraw(seed, b.otters.length);
+    if (seed % 3 === 0) drawAgain(draw, [true]);
+    return [...(seed % 4 < 2 ? [] : [{ type: 'crew.choose', crew: draw.crew } as const]), { type: 'debug.goods', item: config.battle.fuel.item, amount: 40 }];
+  }
   // An inner door early on.
   const at = (x: number, y: number): number => (b.deck.y + y) * width + b.deck.x + x;
   if (tick === 1) {

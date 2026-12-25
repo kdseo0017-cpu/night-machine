@@ -187,6 +187,7 @@ const parts = {
         await game.press(AT.title);
       }, async () => {});
       await p.open('question about a new game', () => game.press(AT.start), async () => {});
+      await p.open('choosing three otters', () => game.press(AT.freshYes), async () => {});
     },
   },
   otters: {

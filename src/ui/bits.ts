@@ -1,6 +1,8 @@
 /** Small pieces of HTML that all panels are put together from. */
 import type { Goods } from '../config';
+import type { Coat } from '../sim/battle/crew';
 import type { GameCommand } from '../sim/types';
+import { coatFace } from './coats';
 import { t } from './i18n';
 import { itemLook, itemSign, MOOD_COLORS, MOOD_MOUTHS } from './looks';
 import { blocksOf, type Shares } from './shares';
@@ -27,10 +29,14 @@ export function face(step: number): string {
   return `<svg class="sign20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="${color}"/><circle cx="7" cy="8" r="1.3" fill="#14181c"/><circle cx="13" cy="8" r="1.3" fill="#14181c"/><path d="${MOOD_MOUTHS[at]}" stroke="#14181c" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>`;
 }
 
-/** An otter's face from the front, in its scarf, with the mouth of its mood (0 = the lowest step). */
-export function otterFace(scarf: string, step: number): string {
+/** The fixed three. */
+const PLAIN_FACE: ReturnType<typeof coatFace> = { fur: '#9a6a43', ears: ['#7b5233', '#7b5233'], under: '', muzzle: '<ellipse cx="24" cy="28" rx="11" ry="8.5" fill="#ecd3b0"/>', over: '', eyes: '' };
+
+/** An otter's face from the front, in its scarf, with the mouth of its mood (0 = the lowest step); `coat` = how a drawn one looks. */
+export function otterFace(scarf: string, step: number, coat?: Coat): string {
   const mouth = MOOD_MOUTHS[Math.max(0, Math.min(MOOD_MOUTHS.length - 1, step))];
-  return `<svg class="otterFace" viewBox="0 0 48 48"><path d="M8 38c4-7 28-7 32 0v6H8z" fill="${scarf}"/><circle cx="10" cy="14" r="5" fill="#7b5233"/><circle cx="38" cy="14" r="5" fill="#7b5233"/><ellipse cx="24" cy="22" rx="17" ry="15.5" fill="#9a6a43"/><ellipse cx="24" cy="28" rx="11" ry="8.5" fill="#ecd3b0"/><circle cx="16.5" cy="19" r="2.3" fill="#201510"/><circle cx="31.5" cy="19" r="2.3" fill="#201510"/><ellipse cx="24" cy="24" rx="3.4" ry="2.4" fill="#201510"/><path d="M14 27l-8-1.5M14 30l-7 2M34 27l8-1.5M34 30l7 2" stroke="#d9c3a2" stroke-width="0.9" stroke-linecap="round"/><path transform="translate(14 17.5)" d="${mouth}" stroke="#201510" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>`;
+  const { fur, ears, under, muzzle, over, eyes } = coat ? coatFace(coat) : PLAIN_FACE;
+  return `<svg class="otterFace" viewBox="0 0 48 48"><path d="M8 38c4-7 28-7 32 0v6H8z" fill="${scarf}"/>${under}<circle cx="10" cy="14" r="5" fill="${ears[0]}"/><circle cx="38" cy="14" r="5" fill="${ears[1]}"/><ellipse cx="24" cy="22" rx="17" ry="15.5" fill="${fur}"/>${muzzle}${over}<circle cx="16.5" cy="19" r="2.3" fill="#201510"/><circle cx="31.5" cy="19" r="2.3" fill="#201510"/>${eyes}<ellipse cx="24" cy="24" rx="3.4" ry="2.4" fill="#201510"/><path d="M14 27l-8-1.5M14 30l-7 2M34 27l8-1.5M34 30l7 2" stroke="#d9c3a2" stroke-width="0.9" stroke-linecap="round"/><path transform="translate(14 17.5)" d="${mouth}" stroke="#201510" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>`;
 }
 
 /** Goods as pictures and numbers, for the build cards: red what is missing, yellow what is claimed. A click on a picture tells about the item. */

@@ -11,7 +11,7 @@ import { busyNight, cardName, Measure } from './measure';
 import { NO_LOAD, weigh } from './overload';
 import { Overlay } from './overlay';
 import type { Painter, PainterKind, Quality, Seen } from './painter';
-import type { StartId } from '../config';
+import { START_CONFIGS, type StartId } from '../config';
 import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { landAt } from '../sim/battle/derive';
@@ -26,6 +26,7 @@ import { Sound } from './sound';
 import { Stage } from './stage';
 import { Notes } from './notes';
 import { Saves, type SaveKind } from './saves';
+import { StartScreen } from './startScreen';
 import { escape } from './bits';
 import { clockText } from './words';
 
@@ -91,8 +92,11 @@ const hud = new Hud(
     },
     window: (name) => openWindow(name),
     closeMenu: () => closeMenu(),
-    again: () => askFirst(() => begin({ seed: newSeed(), start: 'beginning' })),
-    same: () => askFirst(() => begin({ seed: session.seed, start: session.start })),
+    again: () => askFirst(() => choose(newSeed())),
+    same: () => {
+      const { seed, start, crew } = session;
+      askFirst(() => begin({ seed, start, ...(crew && { crew }) }));
+    },
     save: saveRecord,
     goOn: () => {
       hud.survived = false;
@@ -431,11 +435,31 @@ function closeMenu(): void {
   byId('menu').hidden = true;
   letGo();
 }
-/** The ways to start, from the title. */
+/** The first otters of a new game are chosen before anything of it is there; until then the run under the screen stays as it is. */
+const startScreen = new StartScreen(START_CONFIGS.beginning.battle, {
+  begin: (seed, crew) => {
+    open();
+    begin({ seed, start: 'beginning', crew });
+  },
+  back: () => {
+    startScreen.close();
+    letGo();
+    if (!started) showTitle();
+  },
+  clicked: () => sound.play('click'),
+});
+function choose(seed: number): void {
+  if (started) hold();
+  byId('intro').hidden = true;
+  startScreen.open(seed);
+}
+/** The ways to start, from the title. The starts for testing have their fixed otters. */
 const startNew = (start: StartId): void =>
   askFirst(() => {
+    const seed = seedFromAddress() ?? newSeed();
+    if (start === 'beginning') return choose(seed);
     open();
-    begin({ seed: seedFromAddress() ?? newSeed(), start });
+    begin({ seed, start });
   });
 const pullLever = (): void => {
   const b = session.board().b;
@@ -581,6 +605,10 @@ for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
 
 addEventListener('keydown', (e) => {
   if (measure.on) return;
+  if (startScreen.isOpen) {
+    if (e.code === 'Escape' && !e.repeat) startScreen.back();
+    return;
+  }
   if (e.code === 'Escape' && !e.repeat) {
     // The windows over the title close with it too.
     if (!byId('fresh').hidden) return byId('freshNo').click();
@@ -898,6 +926,7 @@ function step(real: number, now: number, unseen = false): void {
   }
   if (started && !session.playback && !measure.on) saveDue();
   const { b } = session.board();
+  show.empty = startScreen.isOpen;
   show.camera.keepOn(session.world.state.map.width, session.world.state.map.height);
   controls.follow(session.board());
   aimHolds();
@@ -919,7 +948,7 @@ function step(real: number, now: number, unseen = false): void {
     const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge, lit: hud.lit(session) };
     const from = performance.now();
     painter.draw(session, signs, drawn.unseen);
-    overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
+    if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
     hud.single(overlay.arrowBelowText);
     waySigns.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
@@ -972,6 +1001,8 @@ requestAnimationFrame(frame);
           rare = ms;
         },
         pictures: () => drawn.count,
+        /** Where an otter is seen, on its way from tile to tile too. */
+        otterAt: (id: number) => session.spot('otter', id),
         blind: (on: boolean) => {
           blind = on;
           painter.blind = on;

@@ -199,7 +199,7 @@ export function tableHtml(board: Board): string {
       const ends = `${is === MARKS[0] ? ' data-top="1"' : ''}${is === MARKS[MARKS.length - 1] ? ' data-end="1"' : ''}`;
       return `<td class="mark ${is} ${shade(skill ? o.skills[skill].level : null)}"${ends}>${sender(set(1), MARK_SIGNS[is], false, { ask: skill ? `skill.${o.id}.${skill}.${is}` : `mark.${is}`, back: set(-1) })}${skill ? `<i>${o.skills[skill].level}</i>` : ''}</td>`;
     });
-    return `<tr><td class="who">${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, moodStep(board, o.mood))}<span>${escape(t(o.name))}</span></td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', dietsOf(board), [o], o.id)}</tr>`;
+    return `<tr><td class="who">${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, moodStep(board, o.mood), o.coat)}<span>${escape(t(o.name))}</span></td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', dietsOf(board), [o], o.id)}</tr>`;
   });
   // One row that sets the switches of everybody.
   const { otters } = board.b;

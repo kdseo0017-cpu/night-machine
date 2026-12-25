@@ -1,4 +1,5 @@
 /** Every text the player reads. English is the source; Korean is the first language of the screen. */
+import { START_EN, START_KO } from './startTexts';
 
 const EN = {
   'app.title': 'Night Machine',
@@ -865,6 +866,7 @@ const EN = {
   'rack.together': 'All {n} that touch',
   'rack.alone': 'Only this one',
   'skill.limit': 'up to {n}',
+  ...START_EN,
 } as const;
 
 export type TextKey = keyof typeof EN;
@@ -1734,6 +1736,7 @@ const KO: Record<TextKey, string> = {
   'rack.together': '붙어 있는 {n}개 모두',
   'rack.alone': '이것만',
   'skill.limit': '최대 {n}',
+  ...START_KO,
 };
 
 export const TEXTS = { en: EN, ko: KO } as const;

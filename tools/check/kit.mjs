@@ -32,6 +32,9 @@ export const AT = {
   goOn: '#goOn',
   freshYes: '#freshYes',
   fresh: '#fresh',
+  /** The screen on which the three otters of a new game are chosen, and its button to begin. */
+  choose: '#choose',
+  begin: '#choose [data-act="begin"]',
   pause: '#pause',
   options: '#options',
   language: '#language',
@@ -142,6 +145,7 @@ export class Game {
     await this.frames(3);
     if (save || press) await this.press(save ? AT.goOn : press);
     if (await this.sees(AT.freshYes)) await this.press(AT.freshYes);
+    if (await this.sees(AT.begin)) await this.press(AT.begin);
   }
 
   /** Waits for so many turns of the page. */

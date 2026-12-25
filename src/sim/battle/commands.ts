@@ -6,6 +6,7 @@ import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMount
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type MakeWay, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
 import { CROP_LIMIT, switchCrops } from './crops';
+import { enter, isCrew } from './crew';
 import { orderErrand } from './errands';
 import { asksNothing } from './food';
 import { placeModule } from './modules';
@@ -29,6 +30,7 @@ import { inBounds } from '../map/tiles';
 
 type BattleCommand = Extract<
   CommandType,
+  | 'crew.choose'
   | 'lever.set'
   | 'travel.set'
   | 'travel.go'
@@ -386,6 +388,14 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'rack.accept': (ctx, cmd) =>
     !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on, cmd.alone === true)),
   'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => fillUp(g, cmd.on))),
+  'crew.choose': (ctx, cmd) =>
+    inBattle(ctx, (g) => {
+      const crew: unknown = cmd.crew;
+      if (!isCrew(g.cfg.skills, crew, g.b.otters.length)) return BAD;
+      if (ctx.world.clock.tick > 0 || g.b.otters.some((o) => o.trade !== undefined)) return no('begun');
+      enter(g, crew);
+      return OK;
+    }),
   'lever.set': (ctx, cmd) => (typeof cmd.down !== 'boolean' ? BAD : inBattle(ctx, (g) => setLever(g, cmd.down))),
   'otter.shock': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.wall) ? BAD : inBattle(ctx, (g) => orderShock(g, cmd.otter, cmd.wall))),
   'otter.charge': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => sendForCharge(g, cmd.otter))),
