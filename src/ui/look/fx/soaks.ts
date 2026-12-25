@@ -19,6 +19,8 @@ export interface Soak {
   /** 0 = still fed, 1 = all but cold. */
   cooled: number;
   seed: number;
+  /** The bright spot right under the lump, 0-1. */
+  spot: number;
 }
 
 export class Soaks {
@@ -76,11 +78,14 @@ export class Soaks {
           float faces = 0.78 + 0.3 * dot(n, normalize(vec3(-q.x, 0.35, -q.z)));
           float warm = k * (0.74 + 0.3 * grain + 0.22 * edge) * faces * (1.0 - 0.75 * crack);
           float late = k * (0.5 + 0.5 * grain) * (1.0 - 0.9 * edge) * (0.35 + 1.0 * crack);
+          // where one body ends and another begins it stays black
+          float rim = smoothstep(0.1, 0.3, max(max(abs(R - d0), abs(L - d0)), max(abs(T - d0), abs(B - d0)))); rim = max(rim, smoothstep(0.12, 0.34, max(sx, sy)));
           float h = vHow.x * mix(warm * (1.0 - 0.45 * cool), late, smoothstep(0.1, 0.75, cool)) * (1.0 - smoothstep(0.75, 1.0, cool));
-          vec3 c = vec3(1.7, 1.12, 0.5) * vec3(smoothstep(0.03, 0.55, h), pow(smoothstep(0.06, 0.95, h), 1.35), pow(smoothstep(0.4, 1.05, h), 1.8)) * body * (1.0 - 0.3 * uEat);
-          if (c.r < 0.002) discard;
+          h = max(h, vHow.w * exp(-dot(q.xz, q.xz) * 34.0) * (0.8 + 0.3 * grain) * (1.0 - 0.6 * crack)) * (1.0 - rim);
+          vec3 c = vec3(1.15, 0.76, 0.34) * vec3(smoothstep(0.03, 0.55, h), pow(smoothstep(0.06, 0.95, h), 1.35), pow(smoothstep(0.4, 1.05, h), 1.8)) * body * (1.0 - 0.3 * uEat);
+          if (c.r < 0.002 && rim < 0.02) discard;
           // hot stone hides its own colour: the glow is no lamp on grey
-          gl_FragColor = vec4(c, 0.94 * smoothstep(0.03, 0.4, h) * body);
+          gl_FragColor = vec4(c, max(0.94 * smoothstep(0.03, 0.4, h), 0.85 * rim * smoothstep(0.1, 0.5, k * vHow.x)) * body);
         }`,
       transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,  blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     });
@@ -96,10 +101,10 @@ export class Soaks {
     this.count = 0;
   }
   put(o: Soak): void {
-    if (this.count >= this.room || o.far <= 0.02 || o.heat <= 0.02) return;
+    if (this.count >= this.room || o.far <= 0.02 || Math.max(o.heat, o.spot) <= 0.02) return;
     const i = this.count++ * 4;
     this.data[0].set([o.x, o.y, o.z, o.far], i);
-    this.data[1].set([o.heat, o.seed, o.cooled, 0], i);
+    this.data[1].set([o.heat, o.seed, o.cooled, o.spot], i);
   }
   end(): boolean {
     this.mesh.geometry.instanceCount = this.count;

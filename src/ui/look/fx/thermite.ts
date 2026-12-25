@@ -49,7 +49,7 @@ const COURSE = {
  * of them on somebody. `apart` = tiles between two heaps; `size` = the least, and how much more at most.
  */
 const FIELD = {
-  heaps: 6, each: 3, apart: 1.75, heap: [0.95, 0.5],
+  heaps: 6, loose: 2, each: 3, apart: 1.75, heap: [0.95, 0.5],
   middle: 12, hit: 8, size: [0.55, 0.3],
   small: 10, struck: 6, bit: [0.28, 0.18],
 } as const;
@@ -149,6 +149,9 @@ interface Lump {
   /** How strongly. */
   force: number;
   runs: Run[];
+  /** Middle of the rain it came with, and seconds since whom it clings to has left it. */
+  field: { x: number; y: number };
+  away: number;
   /** One of its runs goes toward the wall. */
   leads: boolean;
 }
@@ -382,7 +385,7 @@ export class Thermite implements Guest {
       const e = (1 - Math.exp(-LUMP.drag * falls)) / LUMP.drag;
       const v: V3 = [(x - from[0] - aside[0] * flung(falls) - wind[0] * (falls - e)) / e, vy, (y - from[2] - aside[1] * flung(falls) - wind[1] * (falls - e)) / e];
       const burns = this.chance() < 0.14 ? COURSE.last : COURSE.burns[0] + (COURSE.burns[1] - COURSE.burns[0]) * this.chance();
-      this.lumps.push({ from, v, aside, age: -free, falls, size: to.size, seed: this.chance(), burns, at: [0, 0, 0], on: -1, down: false, owed: 0, map, great: to.great, rests: this.chance(), heaved: 9, way: 0, force: 0, runs: [], leads: false });
+      this.lumps.push({ from, v, aside, age: -free, falls, size: to.size, seed: this.chance(), burns, at: [0, 0, 0], on: -1, down: false, owed: 0, map, great: to.great, rests: this.chance(), heaved: 9, way: 0, force: 0, runs: [], field: at, away: 0, leads: false });
     }
   }
 
@@ -423,7 +426,9 @@ export class Thermite implements Guest {
       // Beside those who stand closest together, but never two heaps in one place.
       let best = place(0.3 + 0.6 * this.chance());
       let most = -1;
-      for (const m of [...under, ...Array.from({ length: 6 }, () => place(Math.sqrt(this.chance())))]) {
+      // Some of them by chance, in the middle: the rain is one field, not two bunches.
+      if (i < FIELD.loose) for (let k = 0; k < 12 && (k === 0 || hearts.some((h) => near(h)(best) < FIELD.apart * 1.3)); k++) best = place(0.65 * Math.sqrt(this.chance()));
+      else for (const m of [...under, ...Array.from({ length: 6 }, () => place(Math.sqrt(this.chance())))]) {
         if (hearts.some((h) => near(h)(m) < FIELD.apart)) continue;
         const n = under.reduce((sum, o) => sum + (near(m)(o) < 1.2 ? (o.heavy ? 3 : 1) : 0), 0) + 4 * this.chance();
         if (n > most) [most, best] = [n, m];
@@ -439,7 +444,7 @@ export class Thermite implements Guest {
     }
     for (const [many, hit, sizes] of [[FIELD.middle, FIELD.hit, FIELD.size], [FIELD.small, FIELD.struck, FIELD.bit]] as const) for (let i = 0; i < many; i++) {
       const on = i < hit ? take([...free]) : undefined;
-      const { x, y } = on ?? place(this.chance() ** 0.6);
+      const { x, y } = on ?? place(Math.sqrt(this.chance()));
       aims.push({ x: x + (this.chance() - 0.5) * 0.3, y: y + (this.chance() - 0.5) * 0.3, size: size(sizes), great: false, on });
     }
     return aims;
@@ -499,6 +504,7 @@ export class Thermite implements Guest {
     const [x, y, z] = this.place(l, show);
     const k = this.heat(l);
     const since = l.age - l.falls;
+    if (l.on >= 0 && Math.hypot(x - l.field.x, z - l.field.y) > COURSE.spread[1]) l.away += dt;
     l.heaved += dt;
     if ((l.rests -= dt) <= 0 && k > 0.5) this.heave(l, l.great ? 0.45 : 0.35 + 0.3 * size);
     // The iron runs out of it; fire holds what lies under it hot.
@@ -700,7 +706,10 @@ export class Thermite implements Guest {
       // It tumbles a little: it is a can, not a shell.
       poseFlying(models, { x, y, z, yaw: -Math.atan2(bz - z, bx - x), roll: Math.atan2(by - y, flat) + 0.5 * Math.sin(r.age * 7), scale: 1.15 * (1 + 0.06 * Math.max(0, y - 1.5)) });
     }
-    for (const b of this.bursts) this.shards(b);
+    for (const b of this.bursts) {
+      this.shards(b);
+      this.crack(s, b, calm);
+    }
     models.end();
 
     soaks.begin();
@@ -723,7 +732,33 @@ export class Thermite implements Guest {
     const stuck = new Set(this.lumps.filter((l) => l.down).map((l) => l.on));
     for (const [id, t] of this.hot) {
       const w = this.was.get(id);
-      if (w && !stuck.has(id) && t > 40) this.soaks.put({ x: w.x, y: GROUND_Y + 0.05, z: w.y, far: 0.35 + 0.45 * smoothstep(40, 380, t), heat: 0.25 + 0.6 * smoothstep(40, 380, t), cooled: 0, seed: (id * 0.618) % 1 });
+      if (w && !stuck.has(id) && t > 40) this.soaks.put({ x: w.x, y: GROUND_Y + 0.05, z: w.y, far: 0.3 + 0.2 * smoothstep(40, 380, t), heat: 0.2 + 0.32 * smoothstep(40, 380, t), cooled: 0, seed: (id * 0.618) % 1, spot: 0 });
+    }
+  }
+
+  /** A short hard spark that announces the rain, and a thin ring of smoke that tears at once. */
+  private crack(s: Strokes, b: Burst, calm: boolean): void {
+    const h = (i: number, k: number): number => hash2(i, b.seed, k);
+    const flash = Math.max(0, 1 - b.age / 0.13) ** 1.5 * (calm ? 0.5 : 1);
+    if (flash > 0) {
+      s.streak(b.x - 0.05, b.y, b.z, b.x + 0.05, b.y, b.z, 0.62, 6 * flash, 5.5 * flash, 4.4 * flash, SHAPE.disc);
+      for (let i = 0; i < 7; i++) {
+        const a = b.angle + (i + 0.8 * (h(i, 31) - 0.5)) * (TAU / 7);
+        const far = (0.8 + 1.9 * h(i, 32) ** 2) * (0.6 + 0.4 * smoothstep(0, 0.05, b.age));
+        s.streak(b.x, b.y, b.z, b.x + Math.cos(a) * far, b.y, b.z + Math.sin(a) * far, 0.075, 4.4 * flash, 3.9 * flash, 2.9 * flash);
+      }
+    }
+    const fade = smoothstep(0.02, 0.08, b.age) * (1 - smoothstep(0.16, 0.62, b.age));
+    if (fade <= 0) return;
+    const out = 0.35 + 1.5 * (1 - Math.exp(-b.age * 6));
+    for (let i = 0; i < 64; i++) {
+      // Whole at first; then one piece after the other is gone.
+      const k = fade * (1 - smoothstep(0.05, 0.28, b.age - 0.35 * h(i >> 2, 34))) * (0.4 + 0.6 * h(i, 35)) * 0.4;
+      if (k < 0.005) continue;
+      const a = ((i + h(i, 36)) / 64) * TAU;
+      const r = out * (1 + 0.2 * (h(i, 33) - 0.5) + 0.14 * Math.sin(a * 3 + b.seed));
+      const [x, y, z] = [b.x + Math.cos(a) * r + wind[0] * b.age, b.y - 0.1, b.z + Math.sin(a) * r + wind[1] * b.age];
+      s.streak(x - 0.02, y, z, x + 0.02, y, z, 0.2 + 0.24 * h(i, 37) + 0.3 * b.age, k, 0.96 * k, 0.88 * k, SHAPE.disc);
     }
   }
 
@@ -763,7 +798,9 @@ export class Thermite implements Guest {
     if (clings) {
       this.shine(l, x, z, 0.75, LIGHT.clings * size * lit);
       // The heat creeps out from where it sits, plate by plate, and goes back when it is out.
-      this.soaks.put({ x, y, z, far: 0.25 + 1.05 * smoothstep(0, 3.4, since) * (0.65 + 0.35 * Math.min(1, size)), heat: 1.12 * smoothstep(0, 0.5, since), cooled: smoothstep(0.85, 1.75, u), seed: l.seed });
+      // Once it has walked out of the field it dulls, but for the spot under the lump.
+      const dull = Math.max(smoothstep(0, 2.4, l.away), 0.7 * smoothstep(3.2, 6, since));
+      this.soaks.put({ x, y, z, far: 0.25 + 0.6 * smoothstep(0, 3.4, since) * (0.65 + 0.35 * Math.min(1, size)), heat: 1.1 * smoothstep(0, 0.5, since) * (1 - 0.6 * dull), cooled: smoothstep(0.85, 1.75, u), seed: l.seed, spot: this.heat(l) * smoothstep(0, 0.3, since) });
     }
     if (heaves > 0.03) this.shine(l, x, z, 0.7, LIGHT.heaves * size * heaves);
     const smoke = smoothstep(0, 0.35, since) * (1 - smoothstep(0.85, 1.25, u));

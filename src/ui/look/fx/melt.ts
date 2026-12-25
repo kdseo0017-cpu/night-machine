@@ -74,7 +74,7 @@ const FLOW = /* glsl */ `
     vec2 g = uBox.xy + vUv * uBox.z;
     float own = 0.45 + 1.1 * n2(g * 0.9 + 7.0); // each place cools at its own pace
     T += me.b * uT.y * 5.0 * (1.08 - T);
-    T -= uT.y * (0.2 + 0.36 * own * (0.4 + 0.006 / (q.r + 0.012))) * (0.25 + 0.75 * clamp(T, 0.0, 1.0));
+    T -= uT.y * (0.24 + 0.4 * own * (0.4 + 0.006 / (q.r + 0.012))) * (0.25 + 0.75 * clamp(T, 0.0, 1.0));
     T = clamp(T, 0.0, 1.06);
     gl_FragColor = vec4(q.r, q.r * T, me.b * (1.0 - uT.y * 7.0), max(me.a - uT.y * 0.02, smoothstep(0.001, 0.009, q.r)));
   }`;
@@ -116,7 +116,7 @@ const SPREAD = /* glsl */ `
   }`;
 const GATHER = /* glsl */ `
   uniform sampler2D tM; uniform sampler2D tB; uniform sampler2D tC; varying vec2 vUv;
-  void main() { gl_FragColor = vec4(texture2D(tM, vUv).rgb * 1.5 + texture2D(tB, vUv).rgb * 1.5 * vec3(1.0, 0.93, 0.84) + texture2D(tC, vUv).rgb * 2.4 * vec3(1.0, 0.86, 0.7), 0.0); }`;
+  void main() { gl_FragColor = vec4(texture2D(tM, vUv).rgb * 2.0 + texture2D(tB, vUv).rgb * 1.25 * vec3(1.0, 0.93, 0.84) + texture2D(tC, vUv).rgb * 0.8 * vec3(1.0, 0.86, 0.7), 0.0); }`;
 // a lamp at some height: how much of it arrives straight from above is kept in the fourth channel
 const LAMP = /* glsl */ `
   varying vec2 vQ; flat varying vec4 vGive; flat varying float vSeed;
@@ -271,14 +271,16 @@ const VEIL_F = /* glsl */ `
     vec2 q = vP.xz - uWind * uNow * 0.6, curl = vec2(n2(q * 2.6 + vec2(uNow * 0.3, 0.0)), n2(q * 2.6 + vec2(19.0, uNow * 0.3))) - 0.5, small = vec2(n2(q * 7.0 + curl * 3.0), n2(q * 7.0 + 31.0 - curl * 3.0)) - 0.5;
     vec2 s = texture2D(tS, at + (curl * 0.17 + small * 0.05) / uAir.z).rg; q += curl * 0.3;
     float fine = n2(q * 4.3) * 0.5 + n2(q * 9.7 + 5.0) * 0.32 + n2(q * 21.0) * 0.18;
-    s *= (0.35 + 1.5 * fine) * mix(0.45, 1.45, smoothstep(0.6, 3.6, nmBeside(vP.xz)));
+    // torn open here and there, so that the dark ground looks through
+    s *= mix(0.12, 1.15, smoothstep(0.36, 0.6, n2(q * 0.8 + 3.0) * 0.62 + n2(q * 1.9) * 0.38));
+    s *= (0.35 + 1.5 * fine) * mix(0.45, 1.2, smoothstep(0.6, 3.6, nmBeside(vP.xz)));
     // what is hot under it burns its way through
     vec2 mu = (vP.xz - uBox.xy) / uBox.z; vec4 m = min(mu.x, mu.y) > 0.0 && max(mu.x, mu.y) < 1.0 ? texture2D(tM, mu) : vec4(0.0);
-    s *= 1.0 - 0.62 * smoothstep(0.003, 0.02, m.r) * smoothstep(0.45, 0.9, m.g / max(m.r, 1e-5));
+    s *= 1.0 - 0.75 * smoothstep(0.003, 0.02, m.r) * smoothstep(0.45, 0.9, m.g / max(m.r, 1e-5));
     float e = 0.013; vec2 r1 = texture2D(tS, at + vec2(e, 0.0)).rg - texture2D(tS, at - vec2(e, 0.0)).rg, r2 = texture2D(tS, at + vec2(0.0, e)).rg - texture2D(tS, at - vec2(0.0, e)).rg;
     float k = 0.022; vec4 l = texture2D(tL, at), lx = texture2D(tL, at + vec2(k, 0.0)), l0 = texture2D(tL, at - vec2(k, 0.0)), ly = texture2D(tL, at + vec2(0.0, k)), l2 = texture2D(tL, at - vec2(0.0, k));
     vec3 wide = (l.rgb * 2.0 + lx.rgb + l0.rgb + ly.rgb + l2.rgb) / 6.0; vec2 g = vec2(lx.g - l0.g, ly.g - l2.g) / max(wide.g, 0.01);
-    float turn = clamp(-dot(vec2(r1.x + r1.y, r2.x + r2.y), g) * 5.0, -0.5, 1.0);
+    float turn = clamp(-dot(vec2(r1.x + r1.y, r2.x + r2.y), g) * 6.0, -0.8, 1.0);
     // lit from below: warm where it is thin and near the metal, paler and colder higher up
     vec3 under = l.rgb * vec3(1.0, 0.76, 0.55) * 0.62 * exp(-s.r * 0.55) * (1.0 + turn), over = wide * vec3(0.92, 0.88, 0.84) * 0.34 * exp(-(s.r + s.g) * 0.35) * (1.0 + turn);
     under /= 1.0 + 0.75 * under.r; over /= 1.0 + 0.75 * over.r;
@@ -317,6 +319,7 @@ export class Melts {
   private readonly ranges = [0, 1].map(() => ({ start: 0, count: 0 })) as [{ start: number; count: number }, { start: number; count: number }];
   private readonly mats: Record<'bed' | 'flow' | 'shine' | 'spread' | 'gather' | 'blow' | 'feed' | 'lamp', THREE.ShaderMaterial>;
   private readonly soft: THREE.WebGLRenderTarget[];
+  private readonly clears = new THREE.Color();
   private now = 0;
   /** Draws the computing took for the last picture. */
   passes = 0;
@@ -347,6 +350,16 @@ export class Melts {
     this.spots.frustumCulled = false;
     this.mats.feed.side = this.mats.lamp.side = THREE.DoubleSide;
     this.soft = [0, 1, 2, 3].map(() => this.target(AIR.light[quality]));
+    // Once through all of it now: the card builds its shaders at their first use, and that would be felt at the first shot.
+    const first = this.open(0, 0);
+    this.pour(first, 0, 0, 1, 0, 0, 0, 0);
+    this.lamp(first, 0, 0, 1, 0, 0, 0);
+    this.update(STEP * 2);
+    this.light();
+    for (const f of this.fields) {
+      f.age = LASTS;
+      f.ground.visible = f.veil.visible = false;
+    }
   }
 
   private target(size: number, filter: THREE.MagnificationTextureFilter = THREE.LinearFilter): THREE.WebGLRenderTarget {
@@ -364,10 +377,16 @@ export class Melts {
     // More room where the wind takes the smoke.
     f.air.set(x - AIR.span / 2 + this.wind[0] * 1.4, y - AIR.span / 2 + this.wind[1] * 1.4, AIR.span);
     this.work(() => {
+      // To nothing in all four channels: the painter's own clear colour is solid, and that would read as burnt ground.
+      const { renderer } = this;
+      const alpha = renderer.getClearAlpha();
+      renderer.getClearColor(this.clears);
+      renderer.setClearColor(0x000000, 0);
       for (const t of [...f.metal, ...f.smoke, f.light]) {
-        this.renderer.setRenderTarget(t);
-        this.renderer.clear();
+        renderer.setRenderTarget(t);
+        renderer.clear();
       }
+      renderer.setClearColor(this.clears, alpha);
       this.pass('bed', f.bed, { uBox: f.box });
     });
     return i;
