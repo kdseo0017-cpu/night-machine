@@ -77,7 +77,7 @@ function orders(s: Session): { give: () => GameCommand; shows: () => boolean }[]
     { give: () => ({ type: 'otter.diet', otter: -1, diet: 'sparing' }), shows: () => b.otters.every((x) => x.diet === 'sparing') },
     { give: () => ({ type: 'otter.activity', otter: second!.id, activity: 'overwork' }), shows: () => second!.activity === 'overwork' },
     { give: () => ({ type: 'target.set', item: 'simpleMeal', amount: 17, noLimit: false }), shows: () => b.targets.simpleMeal?.amount === 17 },
-    { give: () => ({ type: 'crop.limit', amount: 23 }), shows: () => b.cropLimit === 23 },
+    { give: () => ({ type: 'crop.limit', def: 'mushroom', amount: 23 }), shows: () => b.cropLimits.mushroom === 23 },
     { give: () => ({ type: 'device.power', object: drawn!.id, on: !drawn!.on }), shows: () => drawn!.on === false },
     { give: () => ({ type: 'dig.mark', tiles: [rock()], on: true }), shows: () => Object.keys(b.land.marked).length > 0 },
     { give: () => ({ type: 'rebuild.set', on: false }), shows: () => !b.rebuild },
@@ -158,7 +158,7 @@ describe('orders while the game is paused', () => {
     expect(hashWorld(skipped.world)).toBe(record.endHash);
     // The save is an earlier moment of this run, before and after more orders in the same pause; those are not in it.
     expect(s.cameFrom(slot)).toBe(true);
-    const more: GameCommand[] = [{ type: 'crop.limit', amount: 31 }, { type: 'otter.diet', otter: -1, diet: 'normal' }];
+    const more: GameCommand[] = [{ type: 'crop.limit', def: 'mushroom', amount: 31 }, { type: 'otter.diet', otter: -1, diet: 'normal' }];
     for (const run of [s, loaded]) {
       for (const c of more) {
         run.send(c);

@@ -4,21 +4,28 @@ import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, hourTicks } from '../sim/battle/calendar';
 import { careLacks, helperOf, mendTicks } from '../sim/battle/care';
 import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
-import { cropGoal, foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
+import { cropGoal } from '../sim/battle/crops';
+import { foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
 import { amountOf, kindsIn, materials, plansTake, total } from '../sim/battle/goods';
+import { homePower } from '../sim/battle/devices';
 import { isOpen } from '../sim/battle/research';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
 import type { DeckObject, Goods, Otter } from '../sim/battle/types';
 import { amounts, escape, meter, otterFace, sender, swatch, toTable } from './bits';
+import { known } from './research';
+import { shade, skillsHtml } from './skills';
 import { t } from './i18n';
 import { itemLook, MOOD_COLORS, OTTER_SCARVES } from './looks';
 import { lockText } from './research';
 import type { Session } from './session';
 
 const SHIFTS: readonly Shift[] = ['day', 'night'];
-const DIETS: readonly Diet[] = ['normal', 'sparing'];
+const DIETS: readonly Diet[] = ['normal', 'sparing', 'luxury'];
+/** The ways to eat there are by now. */
+const dietsOf = ({ cfg, b }: Board): Diet[] => DIETS.filter((x) => b.research.done.includes(cfg.day.diets[x].needs ?? '') || !cfg.day.diets[x].needs);
 const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
-export const MARK_SIGNS: Record<Mark, string> = { first: '★', normal: '○', helping: '▽', never: '✕' };
+/** In which order work is taken; an empty cell is never done [director 2026-12-25]. */
+export const MARK_SIGNS: Record<Mark, string> = { first: '1', normal: '2', helping: '3', never: '' };
 
 /** The bed an otter lies in. It is seen with its head on the pillow, wherever it climbed in. */
 export function bedUnder({ b, cfg, d }: Board, o: Otter): DeckObject | undefined {
@@ -139,6 +146,16 @@ function choice<T extends string>(kind: 'shift' | 'diet' | 'activity', all: read
   return `<div class="choice"><span class="label">${escape(t(`${kind}.name`))}</span><div class="row">${buttons.join('')}</div></div>`;
 }
 
+/** The pages of an otter's window: what is there now, and what it can do. */
+export const OTTER_TABS = ['state', 'skills'] as const;
+export type OtterTab = (typeof OTTER_TABS)[number];
+
+/** The pages to choose from, and the one that is open. */
+export function pagesHtml(session: Session, board: Board, o: Otter, open: OtterTab): string {
+  const tabs = OTTER_TABS.map((tab) => `<button class="${tab === open ? 'on' : ''}" data-tab="${tab}">${escape(t(`tab.${tab}`))}</button>`).join('');
+  return `<div class="tabs">${tabs}</div>${open === 'state' ? needsHtml(session, board, o) : skillsHtml(board, o)}`;
+}
+
 /** Everything about an otter's state: mood and why, needs, and its switches. */
 export function needsHtml(session: Session, board: Board, o: Otter): string {
   const parts: string[] = [];
@@ -151,7 +168,7 @@ export function needsHtml(session: Session, board: Board, o: Otter): string {
   if (o.exhaustion > 0.005) parts.push(meter(t('otter.exhaustion'), percent(o.exhaustion), 100, '#d8763a', '%'));
   if (o.malnutrition > 0.005) parts.push(meter(t('otter.malnutrition'), percent(o.malnutrition), 100, o.malnutrition >= malnutrition.critical ? '#ff5a4c' : '#d8763a', '%'));
   if (o.wornOut) parts.push(`<div class="bad">${escape(t('otter.wornOut', { n: sleepLeft(board, o) }))}</div>`);
-  parts.push(choice('activity', ACTIVITIES, o.activity, o), choice('diet', DIETS, o.diet, o), choice('shift', SHIFTS, o.shift, o));
+  parts.push(choice('activity', ACTIVITIES, o.activity, o), choice('diet', dietsOf(board), o.diet, o), choice('shift', SHIFTS, o.shift, o));
   return `<div class="needs">${parts.join('')}</div>`;
 }
 
@@ -182,18 +199,17 @@ export function tableHtml(board: Board): string {
   const rows = board.b.otters.map((o, i) => {
     const cells = COLUMNS.map((column) => {
       const is = o.marks[column];
+      const skill = board.cfg.skills.columns[column];
       const set = (by: number) => ({ type: 'otter.mark', otter: o.id, column, mark: step(MARKS, is, by) }) as const;
-      return `<td class="mark ${is}">${sender(set(1), MARK_SIGNS[is], false, { ask: `mark.${is}`, back: set(-1) })}</td>`;
+      return `<td class="mark ${is} ${shade(skill ? o.skills[skill].level : null)}">${sender(set(1), MARK_SIGNS[is], false, { ask: skill ? `skill.${o.id}.${skill}.${is}` : `mark.${is}`, back: set(-1) })}</td>`;
     });
-    return `<tr><td class="who">${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, moodStep(board, o.mood))}<span>${escape(t(o.name))}</span></td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', DIETS, [o], o.id)}</tr>`;
+    return `<tr><td class="who">${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, moodStep(board, o.mood))}<span>${escape(t(o.name))}</span></td>${cells.join('')}${swap('shift', SHIFTS, [o], o.id)}${swap('activity', cures([o]), [o], o.id)}${swap('diet', dietsOf(board), [o], o.id)}</tr>`;
   });
   // One row that sets the switches of everybody.
   const { otters } = board.b;
-  const all = `<tr class="all"><td class="who" colspan="${COLUMNS.length + 1}">${escape(t('table.all'))}</td>${swap('shift', SHIFTS, otters, -1)}${swap('activity', cures(otters), otters, -1)}${swap('diet', DIETS, otters, -1)}</tr>`;
-  const legend = MARKS.map((m) => `<span><b class="mark ${m}">${MARK_SIGNS[m]}</b>${escape(t(`mark.${m}`))}</span>`).join('');
-  return `<b class="title">${escape(t('table.title'))}</b>
-    <table class="jobs"><tr><th></th>${head}<th>${escape(t('shift.name'))}</th><th>${escape(t('activity.name'))}</th><th>${escape(t('diet.name'))}</th></tr>${rows.join('')}${all}</table>
-    <div class="legend">${legend}</div><p>${escape(t('table.about'))}</p>`;
+  const all = `<tr class="all"><td class="who" colspan="${COLUMNS.length + 1}">${escape(t('table.all'))}</td>${swap('shift', SHIFTS, otters, -1)}${swap('activity', cures(otters), otters, -1)}${swap('diet', dietsOf(board), otters, -1)}</tr>`;
+  return `<b class="title" data-ask="table">${escape(t('table.title'))}</b>
+    <table class="jobs"><tr><th></th>${head}<th>${escape(t('shift.name'))}</th><th>${escape(t('activity.name'))}</th><th>${escape(t('diet.name'))}</th></tr>${rows.join('')}${all}</table>`;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -242,7 +258,7 @@ export function targetHtml(board: Board, item: string): string {
 export function productHtml(board: Board, item: string, about: string): string {
   if (!board.cfg.day.items[item]) return `<b class="title">${swatch(item)}${escape(t(`item.${item}`))}</b><p>${escape(about)}</p>${targetHtml(board, item)}`;
   const { b, cfg } = board;
-  const foods = kindsIn(cfg, Object.fromEntries(Object.keys(cfg.day.items).map((x) => [x, 1])));
+  const foods = kindsIn(cfg, Object.fromEntries(Object.keys(cfg.day.items).map((x) => [x, 1]))).filter((x) => known(board, x));
   const rows = foods.map((x) => `<tr><td>${swatch(x)}${escape(t(`item.${x}`))}</td><td>${total(b, x)}</td></tr>`);
   return `<b class="title">${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>
     <table class="why">${rows.join('')}</table><div class="label">${escape(t(`item.${item}`))}</div><p>${escape(about)}</p>${b.targets[item] ? targetHtml(board, item) : cropLimitHtml(board, item)}`;
@@ -260,13 +276,15 @@ export function foodClass(board: Board): string {
 // ------------------------------------------------------------------------------------------------
 
 function cropLimitHtml(board: Board, item: string): string {
-  const { most } = board.cfg.day.cropLimit;
-  const goal = cropGoal(board);
+  const { crops, cropMost: most } = board.cfg.day;
+  const def = Object.keys(crops).find((id) => crops[id]?.item === item);
+  if (!def || !isOpen(board, def)) return '';
+  const goal = cropGoal(board, def);
   const to = (by: number): number => Math.max(0, Math.min(most, goal + by));
-  const [less, more] = [[-10, -1], [1, 10]].map((half) => half.map((by) => sender({ type: 'crop.limit', amount: to(by) }, by > 0 ? `+${by}` : `−${-by}`, false, { off: to(by) === goal })).join(''));
+  const [less, more] = [[-10, -1], [1, 10]].map((half) => half.map((by) => sender({ type: 'crop.limit', def, amount: to(by) }, by > 0 ? `+${by}` : `−${-by}`, false, { off: to(by) === goal })).join(''));
   // -1 = the number goes with the size of the crew.
   return `<div class="target" data-target="${item}"><div class="keep"><span>${swatch(item)}${escape(t('crop.limit', { item: t(`item.${item}`) }))}</span><span class="dim">${escape(t('target.stock', { n: total(board.b, item) }))}</span></div>
-    <div class="steps">${less}<b>${goal}</b>${more}${sender({ type: 'crop.limit', amount: -1 }, escape(t('crop.limitOwn')), board.b.cropLimit === -1, { ask: 'cropOwn' })}</div></div>`;
+    <div class="steps">${less}<b>${goal}</b>${more}${sender({ type: 'crop.limit', def, amount: -1 }, escape(t('crop.limitOwn')), board.b.cropLimits[def] === undefined, { ask: `cropOwn:${def}` })}</div></div>`;
 }
 
 export function cropHtml(board: Board, tile: number): string {
@@ -276,10 +294,18 @@ export function cropHtml(board: Board, tile: number): string {
   const item = t(`item.${def.item}`);
   const left = def.hours - crop.grown;
   const ripe = crop.sown && left <= 0;
-  const full = total(board.b, def.item) >= cropGoal(board);
-  const line = !crop.sown ? t('crop.bare') : !ripe ? t('crop.grows', { n: Math.ceil(left) }) : t(full ? 'crop.enough' : 'crop.ripe', { n: def.yield });
+  const full = total(board.b, def.item) >= cropGoal(board, crop.def);
+  const withers = def.draw > 0 && !board.b.leverDown && crop.grown > 0 && !homePower(board).lit.has(tile);
+  const line = !crop.sown ? t('crop.bare') : withers && !ripe ? t('crop.withers') : !ripe ? t('crop.grows', { n: Math.ceil(left) }) : t(full ? 'crop.enough' : 'crop.ripe', { n: def.yield });
   const parts = [`<b class="title">${escape(t(`thing.${crop.def}`))}</b><p>${escape(t('about.crop', { item, hours: def.hours, n: def.yield }))}</p>`];
   parts.push(crop.sown ? meter(line, percent(Math.min(1, crop.grown / def.hours)), 100, itemLook(def.item).light, '%') : `<div>${escape(line)}</div>`);
+  if (def.draw > 0) {
+    const dark = crop.on && !board.b.leverDown && !homePower(board).lit.has(tile);
+    const same = Object.keys(board.b.crops).filter((key) => board.b.crops[key]?.def === crop.def).map(Number);
+    const to = (tiles: number[], text: string): string => sender({ type: 'crop.power', tiles, on: !crop.on }, escape(text), !crop.on);
+    const all = same.some((x) => x !== tile && board.b.crops[String(x)]?.on === crop.on) ? to(same, t('crop.all')) : '';
+    parts.push(`<div class="state"><div class="bad">${dark ? escape(t('device.noPower')) : ''}</div>${to([tile], t(crop.on ? 'device.turnOff' : 'device.turnOn'))}${all}</div>`);
+  }
   if (nobodyMay(board, 'growing')) parts.push(`<div class="state"><div class="bad">${escape(t('crop.nobody'))}</div>${toTable()}</div>`);
   parts.push(cropLimitHtml(board, def.item));
   return parts.join('');
@@ -302,7 +328,7 @@ export function roomHtml(board: Board, tile: number): string {
   const def = rooms[room.use];
   const tags = [...new Set(room.has)].map((tag) => t(`tag.${tag}`)).join(', ');
   const parts = [`<b class="title">${escape(t(`room.${room.use || 'plain'}`))}</b>`];
-  if (def) parts.push(`<p>${escape(t(`room.${room.use}.about`, { more: percent(def.workFactor - 1), mood: board.cfg.day.mood.memories[def.sleepMemory]?.mood ?? 0 }))}</p>`);
+  if (def) parts.push(`<p>${escape(t(`room.${room.use}.about`, { more: percent(def.workFactor - 1), mood: def.patients?.mood ?? board.cfg.day.mood.memories[def.sleepMemory]?.mood ?? 0, times: def.patients?.pace ?? 1 }))}</p>`);
   else {
     // The one thing that spoils it (docs/design/body-rooms-care.md, 9.12).
     if (lack?.why === 'beds') parts.push(`<div class="bad">${escape(t('room.beds', { n: lack.n }))}</div>`);

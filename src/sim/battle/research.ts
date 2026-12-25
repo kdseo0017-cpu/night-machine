@@ -23,9 +23,9 @@ function gatedRecipes(g: Known): [string, string][] {
   return Object.values(g.cfg.objects).flatMap((o) => Object.entries(o.device?.recipes ?? {}).flatMap(([item, r]): [string, string][] => (r.needs ? [[item, r.needs]] : [])));
 }
 
-/** The project a building or a piece of furniture needs before it can be planned, or a product before it can be made; '' = none. */
+/** The project a building, a piece of furniture, a crop or a product needs before it can be planned or made; '' = none. */
 export function needOf(g: Known, def: string): string {
-  return own(g.cfg.structures, def)?.needs ?? own(g.cfg.objects, def)?.needs ?? gatedRecipes(g).find(([item]) => item === def)?.[1] ?? '';
+  return own(g.cfg.structures, def)?.needs ?? own(g.cfg.objects, def)?.needs ?? own(g.cfg.day.crops, def)?.needs ?? own(g.cfg.day.items, def)?.needs ?? gatedRecipes(g).find(([item]) => item === def)?.[1] ?? '';
 }
 
 /** Is everything found out that this thing needs? */
@@ -36,9 +36,10 @@ export function isOpen(g: Board, def: string): boolean {
 
 /** What a project opens, in the order of the config. The generator stands for a tier of its own. */
 export function opens(g: Known, project: string): string[] {
-  const tier = g.cfg.growth.tiers.some((x) => x.needs === project);
-  const things = [...Object.keys(g.cfg.structures), ...Object.keys(g.cfg.objects), ...gatedRecipes(g).map(([item]) => item)];
-  return things.filter((def) => needOf(g, def) === project || (tier && own(g.cfg.objects, def)?.fuelStore));
+  const { structures, objects, growth, day } = g.cfg;
+  const tier = growth.tiers.some((x) => x.needs === project);
+  const all = [...[structures, objects, day.crops, day.items].flatMap((table) => Object.keys(table)), ...gatedRecipes(g).map(([item]) => item)];
+  return [...new Set(all)].filter((def) => needOf(g, def) === project || (tier && own(objects, def)?.fuelStore));
 }
 
 /** The projects there are to choose from, in the order of the config: those that open something. */

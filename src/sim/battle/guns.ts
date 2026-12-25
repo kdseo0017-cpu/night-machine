@@ -15,6 +15,7 @@ import { removeMonster } from './monsters';
 import { onGround } from './travel';
 import { givePower, readPower, turretDraw, type PowerClaim } from './power';
 import { moodStep, remember, shareMood } from './needs';
+import { evenChance, hitBonus, learn } from './skills';
 import type { Monster, Otter, RaidRecord } from './types';
 
 function squared(ax: number, ay: number, bx: number, by: number): number {
@@ -80,12 +81,18 @@ function burn(g: Battle, id: string, weapon: WeaponDef, tile: TileIndex, target:
   }
 }
 
-function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster, better = 0): void {
+/** How often a gun hits this target, `better` = what its shooter adds to it. */
+function hitChance(g: Battle, weapon: WeaponDef, target: Monster, better: number): number {
   // From the running machine, what does not move along with it is hit less often [director].
   const slips = g.b.travel.phase === 'moving' && onGround(g, target);
-  const hit = g.ctx.rng('combat').chance(Math.min(1, Math.max(0, (weapon.hitChance + better) * (slips ? g.cfg.otter.movingHitShare : 1))));
+  return Math.min(1, Math.max(0, (weapon.hitChance + better) * (slips ? g.cfg.otter.movingHitShare : 1)));
+}
+
+function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster, chance: number): boolean {
+  const hit = g.ctx.rng('combat').chance(chance);
   g.ctx.emit({ type: 'shot', weapon: id, shooter, fromX: x, fromY: y, target: target.id, x: target.x, y: target.y, hit });
   if (hit) strike(g, target, id, weapon);
+  return hit;
 }
 
 /** Tiles from which the machine's side sees: every working turret and every otter on its feet. */
@@ -228,7 +235,7 @@ export function runTurrets(g: Battle): void {
     }
     aim.reload = ticks(g.config, weapon.shotSeconds);
     if ('id' in target && weapon.fire === 'flame') burn(g, def, weapon, tile, target);
-    else if ('id' in target) fireLine(g, def, weapon, tile, tile % g.d.width, Math.floor(tile / g.d.width), target);
+    else if ('id' in target) fireLine(g, def, weapon, tile, tile % g.d.width, Math.floor(tile / g.d.width), target, hitChance(g, weapon, target, 0));
     else {
       const land = g.tick + ticks(g.config, weapon.flightSeconds);
       b.shells.push({ weapon: def, land, x: target.x, y: target.y });
@@ -246,5 +253,8 @@ export function fireOtterGun(g: Battle, o: Otter): void {
   if (!target) return;
   const { fireRate, hit } = moodStep(g, o);
   o.reload = Math.max(1, ticks(g.config, weapon.shotSeconds / fireRate));
-  fireLine(g, id, weapon, o.id, o.x, o.y, target, hit);
+  const chance = evenChance(hitChance(g, weapon, target, hitBonus(g, o) + hit), o.misses);
+  o.misses = fireLine(g, id, weapon, o.id, o.x, o.y, target, chance) ? 0 : o.misses + 1;
+  // Learnt from the shot, whether it hits or not, and by the gun's own rate, whatever the mood.
+  learn(g, o, 'shooting', g.cfg.skills.perShotSecond * weapon.shotSeconds);
 }

@@ -25,7 +25,7 @@ const LIGHT: Partial<BattleConfig> = { era: { ...B.era, on: false } };
 describe('decided numbers (docs/DECISIONS.md)', () => {
   it('are pinned here and nowhere else', () => {
     expect([B.time.hourSeconds, B.time.wake, B.time.workFrom, B.time.workTo, B.time.bed]).toEqual([30, 6, 7, 19, 22]);
-    expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, chemfuel: 1, component: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, preservedMeal: 5, turret: 25, mortar: 25, flame: 25, charge: 1 });
+    expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, chemfuel: 1, component: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, luxuryMeal: 10, potato: 4, preservedMeal: 5, turret: 25, mortar: 25, flame: 25, charge: 1 });
     expect([B.objects.materialRack!.rackVolume, B.goods.floorVolume, B.goods.carryVolume]).toEqual([100, 25, 75]);
     expect([millDef.perHour, smelterDef.perHour]).toEqual([15, 5]);
     expect([millDef.draw, smelterDef.draw, B.travel.engineDraw]).toEqual([150, 100, 300]);

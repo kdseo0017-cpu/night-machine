@@ -10,6 +10,7 @@ import type { TileIndex } from '../map/types';
 import type { BattleConfig } from '../../config';
 import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from './battle';
 import { takesWork } from './calendar';
+import { newCrop } from './crops';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, awaited, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, recipeOf, spread, supplied, type Pile } from './goods';
 import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
@@ -18,6 +19,7 @@ import { outsiders } from './outside';
 import { hangProblem, isHung } from './rig';
 import { isRaise, mendOf, raisedTo, raisePrice, raiseSeconds, stepOf } from './raise';
 import { wake } from './needs';
+import { isOpen } from './research';
 import { raiseTier } from './tier';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
 import { approach, FAR, reachOf } from './ways';
@@ -118,6 +120,7 @@ export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: bool
 /** Racks for a crop, on those of the tiles that can take one. */
 export function orderCrops(g: Battle, tiles: readonly TileIndex[], def: string): CommandResult {
   if (!Object.prototype.hasOwnProperty.call(g.cfg.day.crops, def)) return no('unknownDef');
+  if (!isOpen(g, def)) return no('needsResearch');
   let why: string | null = null;
   let some = false;
   for (const tile of tiles) {
@@ -587,7 +590,7 @@ function complete(g: Battle, j: Job): Pile {
     shutModules(g, true);
   } else if (j.layer === 'object') changeObjects(g, j);
   else if (j.layer === 'crop') {
-    if (j.kind === 'build') b.crops[key] = { def: j.def, sown: false, grown: 0, work: 0 };
+    if (j.kind === 'build') b.crops[key] = newCrop(j.def);
     else delete b.crops[key];
     b.objectsRev++;
   } else if (isRaise(map, j)) raise(g, j);

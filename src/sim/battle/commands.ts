@@ -5,6 +5,7 @@ import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
+import { switchCrops } from './crops';
 import { orderErrand } from './errands';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
@@ -60,6 +61,7 @@ type BattleCommand = Extract<
   | 'crop.mark'
   | 'dig.mark'
   | 'crop.limit'
+  | 'crop.power'
   | 'module.place'
   | 'otter.shock'
   | 'otter.charge'
@@ -314,15 +316,23 @@ function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
   return OK;
 }
 
-function setCropLimit(g: Battle, amount: number): CommandResult {
-  if (amount > g.cfg.day.cropLimit.most) return no('badAmount');
-  if (g.b.cropLimit === amount) return no('unchanged');
-  g.b.cropLimit = amount;
+function setCropLimit(g: Battle, def: string, amount: number): CommandResult {
+  if (!Object.prototype.hasOwnProperty.call(g.cfg.day.crops, def)) return no('unknownDef');
+  if (amount > g.cfg.day.cropMost) return no('badAmount');
+  if ((g.b.cropLimits[def] ?? -1) === amount) return no('unchanged');
+  if (amount < 0) delete g.b.cropLimits[def];
+  else g.b.cropLimits[def] = amount;
   return OK;
 }
 
+function setDiet(g: Battle, id: number, diet: Diet): CommandResult {
+  const { needs } = g.cfg.day.diets[diet];
+  if (needs && !g.b.research.done.includes(needs)) return no('needsResearch');
+  return setFor(g, id, (o) => (o.diet = diet));
+}
+
 const SHIFTS: readonly Shift[] = ['day', 'night'];
-const DIETS: readonly Diet[] = ['normal', 'sparing'];
+const DIETS: readonly Diet[] = ['normal', 'sparing', 'luxury'];
 const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
 const tilesOk = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= 1000 && v.every(isInt);
 
@@ -375,7 +385,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'otter.mark': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => markOtter(g, cmd.otter, cmd.column, cmd.mark))),
   'otter.shift': (ctx, cmd) =>
     !isInt(cmd.otter) || !SHIFTS.includes(cmd.shift) ? BAD : inBattle(ctx, (g) => setFor(g, cmd.otter, (o) => (o.shift = cmd.shift))),
-  'otter.diet': (ctx, cmd) => (!isInt(cmd.otter) || !DIETS.includes(cmd.diet) ? BAD : inBattle(ctx, (g) => setFor(g, cmd.otter, (o) => (o.diet = cmd.diet)))),
+  'otter.diet': (ctx, cmd) => (!isInt(cmd.otter) || !DIETS.includes(cmd.diet) ? BAD : inBattle(ctx, (g) => setDiet(g, cmd.otter, cmd.diet))),
   'otter.activity': (ctx, cmd) => (!isInt(cmd.otter) || !ACTIVITIES.includes(cmd.activity) ? BAD : inBattle(ctx, (g) => setActivity(g, cmd.otter, cmd.activity))),
   'otter.do': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, (g) => orderErrand(g, cmd.otter, cmd.tile))),
   'otter.help': (ctx, cmd) =>
@@ -390,7 +400,8 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'crop.mark': (ctx, cmd) => 
     !tilesOk(cmd.tiles) || typeof cmd.def !== 'string' || !isMore(cmd.more) ? BAD : placing(ctx, (g) => orderCrops(g, cmd.tiles, cmd.def), cmd.more === true),
   'dig.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => markDig(g, cmd.tiles, cmd.on))),
-  'crop.limit': (ctx, cmd) => (!isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.amount))),
+  'crop.limit': (ctx, cmd) => (typeof cmd.def !== 'string' || !isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.def, cmd.amount))),
+  'crop.power': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchCrops(g, cmd.tiles, cmd.on))),
   'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => placeModule(g, cmd.tile))),
   'generator.upgrade': (ctx) => placing(ctx, orderUpgrade),
   'order.undo': (ctx) => inBattle(ctx, undo),

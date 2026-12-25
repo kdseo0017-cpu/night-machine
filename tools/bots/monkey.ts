@@ -47,6 +47,7 @@ export const PRESSED = [
   'crop.mark',
   'dig.mark',
   'crop.limit',
+  'crop.power',
   'module.place',
   'generator.upgrade',
   'debug.raid',
@@ -173,6 +174,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
   const devices = b.objects.filter((o) => objects[o.def]?.device);
   const item = (): string => (rng.chance(0.9) ? rng.pick(Object.keys(items)) : 'nothing');
   const turned = rng.chance(0.5);
+  const crops = Object.keys(day.crops);
   const make: (() => GameCommand)[] = [
     () => (rng.chance(0.05) ? { type: 'debug.raid', count: rng.int(0, 40) } : { type: 'rebuild.set', on: rng.chance(0.8) }),
     () => ({ type: 'lever.set', down: rng.chance(0.7) }),
@@ -183,7 +185,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'otter.move', otter: rng.chance(0.9) ? rng.pick(b.otters).id : 999, tile: tile() }),
     () => ({ type: 'otter.arm', otter: rng.pick(b.otters).id, on: rng.chance(0.3) }),
     () => ({ type: 'crew.stance', stance: rng.pick(['post', 'inside'] as const) }),
-    () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'gearRack', 'fuelTank', 'fuelTank', 'pebbleBoard', 'nothing']), tile: tile(), turned, more: rng.chance(0.3) }),
+    () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'hospital', 'gearRack', 'fuelTank', 'fuelTank', 'pebbleBoard', 'nothing']), tile: tile(), turned, more: rng.chance(0.3) }),
     () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'stove', 'freezerRack', 'workbench', 'refinery', 'researchBench']), tile: innerTile(), turned }),
     () => ({ type: 'build.place', def: rng.pick(['turret', 'mortar']), tile: Number(rng.pick(Object.keys(map.base))), turned }),
     () => ({ type: 'mount.move', from: rng.chance(0.9) && mounts.length > 0 ? rng.pick(mounts) : tile(), to: rng.chance(0.8) ? Number(rng.pick(Object.keys(map.base))) : tile() }),
@@ -194,7 +196,11 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
       const job = b.jobs.length > 0 && rng.chance(0.6) ? rng.pick(b.jobs) : undefined;
       return { type: 'job.cancel', job: job && (job.layer !== 'deck' || rng.chance(0.1)) ? job.id : -1, more: rng.chance(0.3) };
     },
-    () => ({ type: 'device.make', object: rng.pick(devices.length > 0 ? devices : b.objects).id, item: item() }),
+    () => {
+      const o = rng.pick(devices.length > 0 ? devices : b.objects);
+      const own = objects[o.def]?.device?.makes ?? [];
+      return { type: 'device.make', object: o.id, item: own.length > 0 && rng.chance(0.7) ? rng.pick(own) : item() };
+    },
     () => ({ type: 'rack.accept', tile: rng.chance(0.9) && racks.length > 0 ? rng.pick(racks).tile : tile(), item: item(), on: rng.chance(0.7) }),
     () => ({ type: 'door.lock', tile: tile(), locked: rng.chance(0.5) }),
     () => ({ type: 'target.set', item: rng.pick([...Object.keys(day.targets), 'shale']), amount: rng.int(0, 60), noLimit: rng.chance(0.2) }),
@@ -203,17 +209,21 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'research.line', project: rng.pick([...Object.keys(config.battle.research), 'nothing']), on: rng.chance(0.7) }),
     () => ({ type: 'otter.mark', otter: rng.pick(b.otters).id, column: rng.pick(COLUMNS), mark: rng.pick(MARKS) }),
     () => ({ type: 'otter.shift', otter: someone(), shift: rng.pick(['day', 'night'] as const) }),
-    () => ({ type: 'otter.diet', otter: someone(), diet: rng.pick(['normal', 'sparing'] as const) }),
+    () => ({ type: 'otter.diet', otter: someone(), diet: rng.pick(['normal', 'sparing', 'luxury'] as const) }),
     () => ({ type: 'otter.activity', otter: someone(), activity: rng.pick(['normal', 'overwork', 'cure'] as const) }),
     () => {
       const work = [...b.jobs.filter((j) => j.layer !== 'deck').map((j) => j.tile), ...devices.map((o) => o.tile), ...broken.map(Number)];
       return { type: 'otter.do', otter: rng.pick(b.otters).id, tile: work.length > 0 && rng.chance(0.9) ? rng.pick(work) : tile() };
     },
     () => ({ type: 'otter.help', otter: rng.pick(b.otters).id, patient: (b.otters.find((o) => o.down) ?? rng.pick(b.otters)).id }),
-    () => ({ type: 'crop.mark', tiles: Array.from({ length: rng.int(1, 4) }, tile), def: 'mushroom', more: rng.chance(0.3) }),
+    () => ({ type: 'crop.mark', tiles: Array.from({ length: rng.int(1, 4) }, tile), def: rng.pick(crops), more: rng.chance(0.3) }),
     () => ({ type: 'order.undo' }),
     () => ({ type: 'demolish.order', tile: Number(rng.pick(Object.keys(b.crops).length > 0 ? Object.keys(b.crops) : ['0'])) }),
-    () => ({ type: 'crop.limit', amount: rng.int(-1, 60) }),
+    () => ({ type: 'crop.limit', def: rng.pick(crops), amount: rng.int(-1, 60) }),
+    () => {
+      const lamps = Object.keys(b.crops).filter((key) => (day.crops[b.crops[key]?.def ?? '']?.draw ?? 0) > 0).map(Number);
+      return { type: 'crop.power', tiles: lamps.length > 0 && rng.chance(0.9) ? rng.chance(0.5) ? lamps : [rng.pick(lamps)] : [tile()], on: rng.chance(0.6) };
+    },
     () => ({ type: 'module.place', tile: tile() }),
     () => ({ type: 'debug.wreck', tile: tile() }),
     () => ({ type: 'debug.build', tile: tile(), def: Object.keys(config.buildings)[0] ?? '' }),

@@ -170,11 +170,11 @@ describe('food', () => {
     const key = String(t.at(2, 5));
     t.until(() => t.b.crops[key]!.sown, t.seconds(30));
     t.b.crops[key]!.grown = D.crops.mushroom!.hours - 2;
-    t.step({ type: 'crop.limit', amount: 0 });
+    t.step({ type: 'crop.limit', def: 'mushroom', amount: 0 });
     t.run(4 * HOUR);
     // Nobody wants any: it waits on its tile.
     expect(have(t, 'mushroom')).toBe(0);
-    t.step({ type: 'crop.limit', amount: -1 });
+    t.step({ type: 'crop.limit', def: 'mushroom', amount: -1 });
     const events = t.until(() => have(t, 'mushroom') > 0, t.seconds(40));
     expect(have(t, 'mushroom')).toBe(D.crops.mushroom!.yield);
     expect(eventsOf(events, 'crop.done').some((e) => e.harvested)).toBe(true);

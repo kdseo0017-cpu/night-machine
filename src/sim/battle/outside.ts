@@ -12,6 +12,7 @@ import { addAll, addTo, change, kindsIn, lay, lift, rankOf, room, total } from '
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
+import { practise } from './skills';
 import { crush, groundKey, tileOfGround } from './terrain';
 import type { Otter } from './types';
 import { FAR, canGoOut, claimed, isCutOff, mainDeck, mayStay, nearest, offDeck, reachOf, sidesOf, type Reach, type Spot } from './ways';
@@ -229,7 +230,9 @@ export function digOn(g: Battle, o: Otter): void {
   const { b, d } = g;
   const def = dig && landAt(d, g.cfg, dig.tile);
   if (!dig || !def || !isMarked(g, dig.tile)) return moveOn(g, o);
-  dig.progress += Math.round(1000 * workSpeed(g, o));
+  const { mining: skill } = g.cfg.skills.columns;
+  practise(g, o, skill);
+  dig.progress += Math.round(1000 * workSpeed(g, o, skill));
   if (dig.progress < Math.round(hourTicks(g.config) / def.perHour) * 1000) return;
   dig.progress = 0;
   const key = keyOf(g, dig.tile);

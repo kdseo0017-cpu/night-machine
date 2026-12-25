@@ -11,10 +11,11 @@ import type { PathMode, TileIndex } from '../map/types';
 import { advance, at, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
 import { calendarTick, hourTicks, skyAt } from './calendar';
-import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare } from './care';
+import { bedTile, careLevel, carryAlong, endCare, fuelTrip, isCalled, runCare } from './care';
 import { eachDeckTile, isOuterTile, objectDef } from './derive';
 import { homePower, nextPiece, readiness } from './devices';
-import { eat, tendCrop } from './food';
+import { tendCrop } from './crops';
+import { eat } from './food';
 import { addTo, amountOf, available, change, freshAt, goodsAt, kindsIn, lay, leaveMeal, putDown, room, takeFrom } from './goods';
 import { fireOtterGun } from './guns';
 import { leaveWork, workable, workOn } from './jobs';
@@ -22,6 +23,7 @@ import { decide, mayWork } from './mind';
 import { goDown, wake, weakness, workSpeed } from './needs';
 import { digOn, homeSpot, isOutside, wayBack } from './outside';
 import { otterFloor, swapSpots } from './placement';
+import { practise } from './skills';
 import type { DeckObject, Haul, Otter } from './types';
 import { canFollow, claimed, closingTiles, isCutOff, mayStay, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
 import { fetchFor } from './work';
@@ -346,7 +348,10 @@ function runOtter(g: Battle, o: Otter): void {
     if (!reach(g, o, o.post)) return;
     const job = g.b.jobs.find((j) => j.id === o.job);
     if (!job || !workable(g, job)) return letGo(g, o);
-    workOn(g, job, workSpeed(g, o));
+    const { construction: skill } = g.cfg.skills.columns;
+    // Work that is done and only waits for a free tile teaches nothing.
+    if (job.needed === 0 || job.done < job.needed) practise(g, o, skill);
+    workOn(g, job, workSpeed(g, o, skill));
     if (o.job >= 0) spend(g, o);
     return;
   }
@@ -355,7 +360,10 @@ function runOtter(g: Battle, o: Otter): void {
     return;
   }
   if (o.plot >= 0) {
-    if (reach(g, o, o.post) && tendCrop(g, o.plot, workSpeed(g, o))) letGo(g, o);
+    if (!reach(g, o, o.post)) return;
+    const { growing: skill } = g.cfg.skills.columns;
+    practise(g, o, skill);
+    if (tendCrop(g, o.plot, workSpeed(g, o, skill))) letGo(g, o);
     return;
   }
   if (o.bed >= 0) {
@@ -363,7 +371,10 @@ function runOtter(g: Battle, o: Otter): void {
     if (tile < 0) {
       o.bed = -1;
       o.lookAt = g.tick;
-    } else if (reach(g, o, tile)) lieDown(g, o);
+    } else if (reach(g, o, tile)) {
+      o.nursed = careLevel(g, o);
+      lieDown(g, o);
+    }
     return;
   }
   if (o.post >= 0 && reach(g, o, o.post)) {

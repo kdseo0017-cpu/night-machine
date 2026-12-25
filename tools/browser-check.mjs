@@ -746,7 +746,7 @@ for (const language of ['Korean', 'English']) {
     await show();
     for (const [amount, noLimit] of [[0, false], [150, false], [1000, false], [10, true]]) {
       for (const item of Object.keys(asBefore)) await debug({ type: 'target.set', item, amount: Math.min(amount, item === 'steel' ? 1000 : 50), noLimit });
-      await debug({ type: 'crop.limit', amount: Math.min(200, amount) });
+      await debug({ type: 'crop.limit', def: 'mushroom', amount: Math.min(200, amount) });
       await wait(150);
       await panelWhole(`${where}, target ${noLimit ? 'without limit' : amount}, in ${language}`);
       if (amount === 150) await shot(`31-target-${where}-${language}`);
@@ -757,8 +757,8 @@ for (const language of ['Korean', 'English']) {
   await press('#options');
 }
 for (const [item, { amount, noLimit }] of Object.entries(asBefore)) await debug({ type: 'target.set', item, amount, noLimit });
-await debug({ type: 'crop.limit', amount: -1 });
-expect((await page.locator('#foods svg').count()) === 4 && (await page.locator('#crew .mood svg').count()) === 3, 'food and mood carry signs that need no explanation');
+await debug({ type: 'crop.limit', def: 'mushroom', amount: -1 });
+expect((await page.locator('#foods .good:not([hidden]) svg').count()) === 4 && (await page.locator('#crew .mood svg').count()) === 3, 'food and mood carry signs that need no explanation');
 await page.keyboard.press('Escape');
 await press('#pause');
 
@@ -816,6 +816,15 @@ for (const what of ['activity.normal', 'activity.overwork', 'diet.sparing', 'shi
   expect(!over, `${tag}: the note about ${what} covers no row of the panel`);
 }
 await wordsWhole('the otter panel');
+await press('#info [data-tab="skills"]');
+expect((await page.locator('#info .skill').count()) === 8 && !(await page.isVisible('#info [data-send*="otter.diet"]')), 'its other page lists eight skills');
+await page.hover('#info .skill >> nth=7');
+await wait(200);
+expect((await text('#tip')).includes('속도'), 'and the mouse over one says what it does');
+await shot('33-skills');
+await panelWhole('the skills of an otter');
+await wordsWhole('the skills of an otter');
+await press('#info [data-tab="state"]');
 await press('#info [data-send*="otter.activity"] >> nth=0');
 await page.keyboard.press('Escape');
 
@@ -963,6 +972,9 @@ await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
 await debug({ type: 'target.set', item: 'simpleMeal', amount: 5, noLimit: false });
 await wait(150);
 const stove = await find('stove');
+// A stove cooks nothing until it is asked to.
+await debug({ type: 'target.set', item: 'simpleMeal', amount: 50, noLimit: false });
+await wait(150);
 await press('#crew .card >> nth=1');
 await clickTile(stove.x, stove.y);
 await wait(150);

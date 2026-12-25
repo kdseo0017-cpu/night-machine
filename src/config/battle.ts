@@ -14,6 +14,7 @@ import { growthNumbers, type GrowthConfig } from './growth';
 import { projects, type ProjectDef } from './research';
 import { shock, type ShockConfig } from './shock';
 import { walls, wallStructures, type WallsConfig } from './walls';
+import { skillNumbers, type SkillsConfig } from './skills';
 
 /** Amounts of goods by item id. Only what is there: no zero entries in the state. */
 export type Goods = Record<string, number>;
@@ -40,6 +41,8 @@ export interface RecipeDef {
   seconds: number;
   /** The research project that opens it; absent = none of its own (a `piece` has that of its building). */
   needs?: string;
+  /** It is only begun in a room of this use; anywhere if left out. */
+  room?: string;
 }
 
 /** A device that makes goods, or at which otters do research. */
@@ -153,6 +156,8 @@ export interface DeckObjectDef {
   gearRack: boolean;
   /** Otters sleep here, and wounded ones are brought here after a raid. */
   bed: boolean;
+  /** A bed for patients alone: they recover this much faster in it. 0 = an ordinary bed. */
+  patientPace: number;
   /** Goods it holds as a storage rack; 0 = it is no rack. */
   rackVolume: number;
   /** Fuel it holds as a tank, in volume; 0 = it is no tank. */
@@ -257,6 +262,8 @@ export interface BattleConfig {
   start: StartDef;
   /** Build 2: needs, mood, food, the work table, rooms, the second module. */
   day: DayConfig;
+  /** Build 3: what the otters can do well, and what they learn. */
+  skills: SkillsConfig;
   /** Build 3: the tiers of the generator. */
   growth: GrowthConfig;
   time: {
@@ -460,6 +467,7 @@ const FURNITURE = {
   firingStep: false,
   gearRack: false,
   bed: false,
+  patientPace: 0,
   hp: 0,
   rackVolume: 0,
   tankVolume: 0,
@@ -635,6 +643,7 @@ export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
   start: beginning,
   day: dayNumbers,
+  skills: skillNumbers,
   growth: growthNumbers,
   time: { hourSeconds: 30, hoursPerDay: 24, wake: 6, workFrom: 7, workTo: 19, bed: 22 }, // [approved, for testing]
   era: {
@@ -662,10 +671,12 @@ export const battleNumbers: BattleConfig = {
     turret: { volume: 25, fuel: 0, piece: true },
     mortar: { volume: 25, fuel: 0, piece: true },
     flame: { volume: 25, fuel: 0, piece: true },
+    luxuryMeal: { volume: 10, fuel: 0, piece: false },
     fineMeal: { volume: 10, fuel: 0, piece: false },
     simpleMeal: { volume: 10, fuel: 0, piece: false },
     preservedMeal: { volume: 5, fuel: 0, piece: false },
     mushroom: { volume: 4, fuel: 0, piece: false },
+    potato: { volume: 4, fuel: 0, piece: false },
   },
   goods: {
     floorVolume: 25, // [approved, for testing]
@@ -703,6 +714,8 @@ export const battleNumbers: BattleConfig = {
     gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
     // Price [director 2026-12-25; amount for testing].
     bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
+    // Pace [director 2026-12-25, for testing], in the proportions planned for wounds; price and time [Claude, for testing].
+    hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, patientPace: 1.25, roomTag: 'hospital' },
     // Anyone walks over it. Price and volume [approved, for testing].
     materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 6, rackVolume: 100 }, // price [director 2026-12-25; amount for testing]
     // Price [director]; draw [director, for testing].
@@ -723,15 +736,15 @@ export const battleNumbers: BattleConfig = {
         column: 'cooking',
         keepsHalf: true,
         draw: 50, // [director, for testing]
-        makes: ['fineMeal', 'simpleMeal'], // looked at in this order
+        makes: ['luxuryMeal', 'fineMeal', 'simpleMeal'], // looked at in this order
         picks: true,
         dishes: true,
         researches: false,
         perHour: 0,
         pace: {},
-        recipes: { fineMeal: { takes: { mushroom: 2 }, seconds: 18 }, simpleMeal: { takes: { mushroom: 1 }, seconds: 12 } }, // [director]
+        recipes: { luxuryMeal: { takes: { mushroom: 2, potato: 1 }, seconds: 24, room: 'kitchen' }, fineMeal: { takes: { mushroom: 2 }, seconds: 18 }, simpleMeal: { takes: { mushroom: 1 }, seconds: 12 } }, // [director]
         takes: { item: 'mushroom', per: 1, room: 18 }, // as much as an otter carries: for several dishes in one go [director 2026-12-24]
-        parts: {},
+        parts: { potato: 9 }, // for as many dishes as the mushrooms are enough [Claude, for testing]
         outVolume: 0, // the dish falls at the cook's feet
         fieldPace: 1,
       },

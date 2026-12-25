@@ -5,7 +5,7 @@ import { total } from '../sim/battle/goods';
 import { hoursDone, needOf, offered, opens, isOpen, projectProblem } from '../sim/battle/research';
 import type { DeckObject } from '../sim/battle/types';
 import { drawIcon } from './art';
-import { escape, sender } from './bits';
+import { escape, sender, swatch } from './bits';
 import { t } from './i18n';
 
 /** Pictures of things as addresses: those on the build buttons, as whoever draws the game draws them; until these are there, a flat one. */
@@ -13,6 +13,8 @@ const pictures = new Map<string, string>();
 export const showAs = (def: string, src: string): void => void pictures.set(def, src);
 
 function picture(board: Board, def: string): string {
+  // A dish has only its sign.
+  if (board.cfg.items[def] && !board.cfg.objects[def] && !board.cfg.structures[def] && !board.cfg.day.crops[def]) return `<span title="${escape(t(`item.${def}`))}">${swatch(def)}</span>`;
   let src = pictures.get(def);
   if (src === undefined && typeof document !== 'undefined') {
     const canvas = document.createElement('canvas');
@@ -29,8 +31,9 @@ function picture(board: Board, def: string): string {
 
 /** Can the player have a kind of goods at all by now? What only a locked machine makes is not on the screen before. */
 export function known(board: Board, item: string): boolean {
-  const makers = Object.keys(board.cfg.objects).filter((def) => board.cfg.objects[def]?.device?.makes.includes(item));
-  return makers.length === 0 || makers.some((def) => isOpen(board, def) && (board.cfg.objects[def]?.device?.recipes?.[item]?.needs === undefined || isOpen(board, item))) || total(board.b, item) > 0;
+  const { objects, day } = board.cfg;
+  const makers = [...Object.keys(objects).filter((def) => objects[def]?.device?.makes.includes(item)), ...Object.keys(day.crops).filter((def) => day.crops[def]?.item === item)];
+  return (makers.length === 0 && isOpen(board, item)) || (isOpen(board, item) && makers.some((def) => isOpen(board, def))) || total(board.b, item) > 0;
 }
 
 /** Is there nothing left to find out? */

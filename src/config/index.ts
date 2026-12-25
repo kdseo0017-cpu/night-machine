@@ -20,6 +20,8 @@ export type * from './growth';
 export type * from './research';
 export type * from './shock';
 export type * from './walls';
+export { SKILLS } from './skills';
+export type * from './skills';
 
 /**
  * A building content record. Systems read these properties, never the record's id. The rules apply only
@@ -71,8 +73,8 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  // Build 3: stage 2, the growing base, writes 19; stage 3, the defences, 20; stage 4, skills and food, 21.
-  version: 20,
+  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22.
+  version: 22,
   scenario: 'foundation',
   tickRate: 30,
   journey: {

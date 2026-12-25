@@ -1,5 +1,5 @@
 // A rack of a seed-potato laboratory: three shallow pale trays of water in one dark frame, a slim warm lamp low in both ends of each.
-//   state: { x, z, yaw, grow: 0..1, wither: 0..1 = how far it has died without light, mode: 'nopower' = its lamps are out, hurt }
+//   state: { x, z, yaw, grow: 0..1, below 0 = nothing is sown yet, wither: 0..1 = how far it has died without light, mode: 'nopower' = its lamps are out, hurt }
 import { breakShelf, END, shelf } from './growshelf.js';
 import { clamp01, lerp, Mesher, mixPaint, own, Rig, slots, statusLight, tone } from './kit.js';
 
@@ -65,7 +65,7 @@ export function build({ cap = 1 } = {}) {
 export function pose(o, s, t) {
   const g = clamp01(s.grow ?? 1), dry = clamp01(s.wither ?? 0), on = s.mode !== 'nopower', r = o.put(s);
   // The crown is there from the first day; the broad leaves come after it and close the row; the tubers swell last.
-  const crown = lerp(0.55, 1, g ** 0.7), skirt = clamp01((g - 0.1) / 0.9) ** 0.45, crop = clamp01((g - 0.67) / 0.33) ** 0.6 * (1 - dry);
+  const crown = (s.grow ?? 1) < 0 ? 0 : lerp(0.55, 1, g ** 0.7), skirt = clamp01((g - 0.1) / 0.9) ** 0.45, crop = clamp01((g - 0.67) / 0.33) ** 0.6 * (1 - dry);
   for (let id = 0; id < 9; id++) {
     const wide = crown * (1 - 0.25 * dry), out = skirt * (1 - 0.27 * dry);
     r.size(`crown${id}`, wide, crown * (1 - 0.7 * dry), wide).turn(`crown${id}`, 0.5 * dry * Math.cos(id * 2.1), 0, 0.5 * dry * Math.sin(id * 2.1));
