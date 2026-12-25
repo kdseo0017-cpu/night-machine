@@ -142,7 +142,7 @@ const SCENES: Record<string, Scene> = {
     config: starting(busy()),
     ticks: 1200,
     prepare: (run) => {
-      run.step({ type: 'target.set', item: 'steel', amount: 150, noLimit: true });
+      run.step({ type: 'target.set', item: 'steel', way: 'endless', amount: 150 });
       plan(run, 36, MIXED, -9);
       for (let i = 0; i < 1200; i++) run.step();
     },

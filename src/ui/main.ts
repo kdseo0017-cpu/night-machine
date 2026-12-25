@@ -1,7 +1,8 @@
 /** Ties the run, the picture, the sound, the panels and the mouse together. */
 import { Controls } from './controls';
 import { WaySigns } from './fieldSign';
-import { byId, callsOff, fleesNow, Hud, type SaveId, type WindowId } from './hud';
+import { callsOff, fleesNow } from './drive';
+import { byId, Hud, type SaveId, type WindowId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
@@ -19,6 +20,7 @@ import { calendarTick, type Sky } from '../sim/battle/calendar';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Show } from './show';
 import { rackShown } from './racks';
+import { LAYER_KEYS, LAYERS } from './layers';
 import { signsOf } from './signs';
 import { Sound } from './sound';
 import { Stage } from './stage';
@@ -102,6 +104,9 @@ const hud = new Hud(
     },
     title: () => showTitle(),
     portraits: (things, size) => painter.portraits(things, size),
+    lever: () => pullLever(),
+    drive: () => drive(),
+    steer: (dx, dy) => session.send({ type: 'travel.steer', dx, dy }),
   },
   () => sound.play('click'),
 );
@@ -275,7 +280,7 @@ let due: SaveKind | null = null;
 /** Saves the run; a save that fails leaves a word on the screen until one works. */
 function write(kind: SaveKind): boolean {
   const ok = saves.write(session, kind);
-  notes.saved(ok, session.board(), session.world.clock.colonyTick);
+  notes.saved(ok);
   return ok;
 }
 
@@ -462,6 +467,13 @@ const pullLever = (): void => {
   if (!b.raid && !b.leverDown) return refuse('leverLocked');
   session.send({ type: 'lever.set', down: !b.leverDown });
 };
+/** The button at the generator: off or to anchor. In the dark it is off at once, else the player points at a place. */
+const drive = (): void => {
+  const { travel } = session.board().b;
+  if (isBound(travel, true) || callsOff(session)) session.send({ type: 'travel.set', moving: false });
+  else if (fleesNow(session)) session.send({ type: 'travel.set', moving: true });
+  else controls.take({ kind: 'drive' });
+};
 const togglePause = (): void => {
   // Whoever lets the game go on is done with the options.
   if (!byId('menu').hidden) {
@@ -504,8 +516,12 @@ on('loadsBack', () => {
   letGo();
   if (!started) showTitle();
 });
-on('openTable', () => switchWindow('table'));
-on('openLog', () => switchWindow('log'));
+for (const [id, name] of [['openTable', 'table'], ['openResearch', 'research'], ['openLog', 'log']] as const) {
+  on(id, () => {
+    closeMenu();
+    switchWindow(name);
+  });
+}
 on('toTitle', () => {
   // Nothing is lost on the way to the title without a word. A run that is over is not saved, so its last save stays.
   const keeps = !session.playback && !session.ended && !sinking();
@@ -521,20 +537,6 @@ on('showGuide', () => {
   closeMenu();
 });
 on('era', () => (hud.eraOpen = !hud.eraOpen));
-on('drive', () => {
-  const { travel } = session.board().b;
-  if (isBound(travel, true) || callsOff(session)) session.send({ type: 'travel.set', moving: false });
-  else if (fleesNow(session)) session.send({ type: 'travel.set', moving: true });
-  else controls.take({ kind: 'drive' });
-});
-for (const e of document.querySelectorAll<HTMLElement>('[data-course]')) {
-  e.addEventListener('click', () => {
-    const [dx = 0, dy = 0] = (e.dataset.course ?? '').split(',').map(Number);
-    session.send({ type: 'travel.steer', dx, dy });
-    sound.play('click');
-  });
-}
-on('fillUp', () => session.send({ type: 'fuel.fill', on: !session.board().b.fuel.ordered }));
 on('introLanguage', switchLanguage);
 on('language', switchLanguage);
 on('pause', togglePause);
@@ -594,7 +596,6 @@ on('nextRaid', () => {
 });
 on('inside', () => session.send({ type: 'crew.stance', stance: 'inside' }));
 on('post', () => session.send({ type: 'crew.stance', stance: 'post' }));
-byId('lever').addEventListener('click', pullLever);
 for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
   e.addEventListener('click', () => {
     setSpeed(Number(e.dataset.speed));
@@ -645,6 +646,19 @@ addEventListener('keydown', (e) => {
     case 'KeyT':
       if (!session.playback) switchWindow('table');
       break;
+    case 'KeyN':
+      if (!session.playback) switchWindow('research');
+      break;
+    case 'KeyB':
+      if (!session.playback && !held) hud.toggleBuild();
+      break;
+    case 'KeyZ':
+    case 'KeyX':
+    case 'KeyV': {
+      const layer = LAYERS.find((id) => e.code === `Key${LAYER_KEYS[id]}`);
+      if (layer && !session.playback) hud.layers.press(layer, session.board(), controls.tool);
+      break;
+    }
     case 'KeyJ':
       if (!session.playback) switchWindow('log');
       break;
@@ -652,7 +666,10 @@ addEventListener('keydown', (e) => {
       if (!session.playback) controls.dig(session);
       break;
     case 'KeyM':
-      if (!session.playback) controls.take({ kind: 'drive' });
+      // In the dark every second counts: it is off at once, as with the button. A key never calls the way off.
+      if (session.playback) break;
+      if (fleesNow(session) && !isBound(session.board().b.travel, true)) session.send({ type: 'travel.set', moving: true });
+      else controls.take({ kind: 'drive' });
       break;
     case 'KeyC':
       show.back(session);
@@ -661,7 +678,8 @@ addEventListener('keydown', (e) => {
       controls.turnCarried();
       break;
     case 'Escape':
-      hud.stepBack();
+      // With nothing left to step back from, the menu opens.
+      if (!hud.stepBack()) openMenu();
       break;
     default:
       return;
@@ -764,7 +782,10 @@ view.addEventListener('pointerup', (e) => {
   const at = point(e);
   // Two buttons at once end here with the one let go last: that is no click, and nothing is put down.
   if (e.button !== press.button || press.sent) return;
-  if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
+  if (e.button === 2 && !press.moved) {
+    hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
+    return;
+  }
   if (session.playback || press.pan || press.painting) return;
   if (press.marking) controls.endMarking(session);
   else if (!press.moved) controls.use(session, at.x, at.y, at.otters);
@@ -900,7 +921,7 @@ function step(real: number, now: number, unseen = false): void {
   for (const e of events) {
     if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
     if (e.type === 'raid.stuck') console.error(`raid ${e.raid} got stuck and was ended`, JSON.stringify(e.monsters));
-    if (!session.playback) notes.hear(e, session.board(), session.world.clock.colonyTick);
+    if (!session.playback) notes.hear(e, session.board());
     react(e.type, e.type === 'era.light' ? e.survived : 0);
   }
   if (started && !session.playback && !measure.on) saveDue();
@@ -924,10 +945,10 @@ function step(real: number, now: number, unseen = false): void {
   painted = 0;
   if (unseen) return;
   if (now - drawn.at >= rare) {
-    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge };
+    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge, lit: hud.lit(session) };
     const from = performance.now();
     painter.draw(session, signs, drawn.unseen);
-    if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
+    if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
     hud.single(overlay.arrowBelowText);
     waySigns.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };

@@ -54,7 +54,7 @@ describe('the tiers', () => {
 
   it('can be ordered before its goods are there, and a bench makes the components without a target', () => {
     const t = house({ goods: { preservedMeal: 15 }, objects: [...HOUSE.objects, { def: 'workbench', x: 1, y: 3, turned: false }] });
-    t.step({ type: 'target.set', item: 'component', amount: 0, noLimit: false }, ORDER);
+    t.step({ type: 'target.set', item: 'component', way: 'stock', amount: 0 }, ORDER);
     supplies(t);
     give(t, { tile: t.at(2, 6) }, 'steel', 25);
     give(t, { tile: t.at(3, 6) }, 'steel', 25);

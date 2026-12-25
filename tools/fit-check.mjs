@@ -23,9 +23,9 @@ const out = given(4, '') && resolve(given(4, ''));
 const file = resolve(given(5, PAGE));
 if (out) mkdirSync(out, { recursive: true });
 /** What lies over the game on purpose, and what comes and goes over the rest: see tools/check/survey.mjs. */
-const HOW = { covers: '.cover, #menu, #table, #measure, [role=dialog]', lively: '#tip, #say, #toField, [aria-live]', roomy: { width: 1280, height: 700 } };
-/** Known of the usual arrangement, from before the small one was made: the first list reaches a little under the build panel, one name is wider than its card, and in English the longest panels touch the drive button. */
-const KNOWN = [/^#guide and #work lie/, /"Research bench" runs out of #work/, /"10" runs out of #work \[id=researchBench\]/, /^#drive is under #info/, /^#info and #drive lie/];
+const HOW = { covers: '.cover, #menu, #table, #measure, [role=dialog]', lively: '#tip, #say, .waySign, [aria-live]', roomy: { width: 1280, height: 700 } };
+/** Known of the usual arrangement and left as it is. */
+const KNOWN = [];
 
 const findings = new Map();
 const known = new Set();
@@ -74,7 +74,7 @@ class Part {
   }
 
   /** Opens one thing, looks at it and goes back. */
-  async open(state, act, back = () => this.game.key('Escape')) {
+  async open(state, act, back = () => this.game.free()) {
     try {
       await act();
       await this.measure(state);
@@ -84,10 +84,23 @@ class Part {
     await back();
   }
 
+  /** All drawers of the build window, which an open card or window gives way to. */
   async drawers(state = '') {
-    for (const id of await this.page.evaluate(() => [...document.querySelectorAll('[data-drawer]')].map((e) => e.dataset.drawer))) {
-      await this.open(`${state}drawer ${id}`, () => this.game.press(`[data-drawer="${id}"]`), () => this.page.evaluate((x) => document.querySelector(`[data-drawer="${x}"].on`)?.click(), id));
+    await this.game.press(AT.build);
+    const ids = await this.page.evaluate(() => [...document.querySelectorAll('[data-drawer]')].map((e) => e.dataset.drawer));
+    if (ids.length === 0) this.note(`${state}build window`, '', 'has no drawers');
+    for (const id of ids) {
+      await this.open(`${state}drawer ${id}`, () => this.page.evaluate((x) => document.querySelector(`[data-drawer="${x}"]:not(.on)`)?.click(), id), async () => {});
     }
+    await this.game.press(AT.build);
+  }
+
+  /** The generator's card, by a click on the generator: the lever, the way to drive and the shares of power are there. */
+  async generator(state) {
+    await this.open(state, async () => {
+      await this.game.heart();
+      if (!(await this.game.sees(AT.lever))) throw new Error('there is no lever in the card');
+    });
   }
 
   /** The panel of one thing of every kind that is there, by a click on it, with all its pages. */
@@ -113,10 +126,7 @@ class Part {
       await this.open(`panel of ${kind}`, async () => {
         await game.click(tile);
         if (!(await game.sees(AT.info))) throw new Error('a click on it opens no panel');
-      }, async () => {
-        await game.key('Escape');
-        await game.key('Escape');
-      });
+      }, () => game.free());
     }
   }
 }
@@ -136,6 +146,8 @@ const parts = {
       await p.game.pause(true);
       await p.measure('peace');
       await p.open('dark era window', () => p.game.press(AT.era), () => p.game.press(AT.era));
+      await p.open('goods the other way', () => p.game.press(AT.stockFold), () => p.game.press(AT.stockFold));
+      await p.generator('generator');
       await p.drawers();
     },
   },
@@ -164,7 +176,11 @@ const parts = {
       }, () => game.press(AT.loadsBack));
       if (await game.sees(AT.title)) await game.press(AT.options);
       await p.open('table of work', () => game.press(AT.table));
-      await p.open('diary', () => game.press(AT.log));
+      await p.open('research', () => game.press(AT.research));
+      await p.open('diary', async () => {
+        await game.press(AT.options);
+        await game.press(AT.log);
+      });
       await p.open('title with a save', async () => {
         await game.press(AT.options);
         await game.press(AT.title);
@@ -185,7 +201,6 @@ const parts = {
       await p.open('otter with an order', () => p.things(/^workbench$/), async () => {});
       await p.game.key('Escape');
       await p.game.press(card);
-      await p.drawers('otter and ');
     },
   },
   things: { save: 'benches', takes: 7, play: (p) => p.things(undefined, [0, 2]) },
@@ -210,7 +225,8 @@ const parts = {
       // What is said at that moment is gone after three seconds.
       await game.pause(true);
       await p.measure('alarm');
-      await p.open('panel of the raid', () => game.press('[data-chip="raid"]'));
+      // The alarm leads to the generator, where the lever is.
+      await p.open('generator at the alarm', () => game.press('[data-chip="raid"]'));
     },
   },
   raid: {
@@ -220,7 +236,7 @@ const parts = {
       const { game } = p;
       await p.measure('raid');
       await p.drawers('raid and ');
-      await p.open('panel of the raid', () => game.press('[data-chip="raid"]'));
+      await p.open('generator in a raid', () => game.press('[data-chip="raid"]'));
       await p.open('otter in a raid', () => game.press('[data-otter]'));
     },
   },
@@ -252,6 +268,7 @@ const parts = {
     play: async (p) => {
       await p.measure('time to leave');
       await p.open('time to leave, dark era window', () => p.game.press(AT.era), () => p.game.press(AT.era));
+      await p.generator('time to leave, generator');
       await p.drawers('time to leave and ');
     },
   },
@@ -263,8 +280,10 @@ const parts = {
       await p.measure('dark');
       await p.drawers('dark and ');
       await p.open('dark, otter', () => game.press('[data-otter]'));
+      await p.generator('dark, generator');
       // Standing still: the grace, and at last the end.
       await game.pause(false);
+      await game.heart();
       await game.press(AT.drive);
       await game.until('the grace', (w) => w.state.battle.era.grace >= 0);
       await game.pause(true);

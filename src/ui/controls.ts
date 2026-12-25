@@ -3,6 +3,7 @@
  * battle goes out as a command; the checks here only colour the preview and word the refusal early.
  */
 import type { Board } from '../sim/battle/battle';
+import type { Building } from '../sim/map/types';
 import { commandable, maySend } from '../sim/battle/commands';
 import { FOUR, footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { inDigReach, isMarked, patchOf } from '../sim/battle/outside';
@@ -45,6 +46,8 @@ const HAND: Tool = { kind: 'hand' };
 /** The power with the turret in hand on `tile`. */
 export interface Gauge extends Outlook {
   tile: number;
+  /** All turrets as they would stand then. */
+  mounts: Readonly<Record<string, Building>>;
   /** Does it push a turret out, itself or another? */
   breaks: boolean;
 }
@@ -103,8 +106,6 @@ export class Controls {
   floor = false;
   /** The product whose number at the top was clicked, or ''. */
   product = '';
-  /** Is the panel of the raid open? */
-  raid = false;
   /** Where an otter was sent last, and when (milliseconds of the page): a ring shows it for a moment. */
   ring = { tile: -1, since: 0 };
 
@@ -167,9 +168,9 @@ export class Controls {
     return true;
   }
 
-  /** Is the panel of a thing, a product or the raid open? */
+  /** Is the panel of a thing or a product open? */
   get panel(): boolean {
-    return this.inspected >= 0 || this.product !== '' || this.raid;
+    return this.inspected >= 0 || this.product !== '';
   }
 
   closePanel(): void {
@@ -177,7 +178,6 @@ export class Controls {
     this.inspected = -1;
     this.floor = false;
     this.product = '';
-    this.raid = false;
   }
 
   /** Closes the window that is open. An otter that is sent about from beside it stays chosen. */
@@ -200,7 +200,6 @@ export class Controls {
 
   /** What is gone cannot stay selected or open. The tool in hand stays, whatever happens. */
   follow(board: Board): void {
-    if (!board.b.raid) this.raid = false;
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
     const { tool } = this;
@@ -357,8 +356,9 @@ export class Controls {
     const without = plannedMounts(board, (j) => j.tile === tile || (carried && j.from === tool.from));
     if (carried) delete without[String(tool.from)];
     const off = (o: Outlook): number => o.claims.filter((c) => !c.on).length;
-    const outlook = firingBefore(board, state, { ...without, [tile]: standing(tool.def) }, tile);
-    return { ...outlook, tile, breaks: off(outlook) > off(firingBefore(board, state, without, tile)) };
+    const mounts = { ...without, [tile]: standing(tool.def) };
+    const outlook = firingBefore(board, state, mounts, tile);
+    return { ...outlook, tile, mounts, breaks: off(outlook) > off(firingBefore(board, state, without, tile)) };
   }
 
   /** Where the machine would go with a click at the mouse: how many tiles from where it is, and why it cannot. Null without the tool for it. */
@@ -745,6 +745,13 @@ export class Controls {
 /** A wreck always has its repair on order: the tool for taking down clears it all the same, where it can be cleared. */
 function clearable(plan: Job, target: ReturnType<typeof demolishTarget>): boolean {
   return yields(plan) && typeof target !== 'string';
+}
+
+/** The tool that builds a thing, or null when the player cannot build it. */
+export function toolFor({ cfg }: Board, def: string): Tool | null {
+  if (def === 'module') return { kind: 'module' };
+  if (cfg.day.crops[def]) return { kind: 'crop', def };
+  return cfg.structures[def] || cfg.objects[def]?.buildable ? { kind: 'build', def, turned: false } : null;
 }
 
 /** Every tile a straight line runs through after the one it starts on. Each touches the one before with a whole side. */

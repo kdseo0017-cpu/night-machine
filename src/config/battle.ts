@@ -290,7 +290,7 @@ export interface StartDef {
   piles: { item: string; amount: number; x: number; y: number; wide: number }[];
   /** Pieces of shale in the generator's store. */
   fuel: number;
-  /** Stock targets that differ from those in `DayConfig.targets`. */
+  /** What is kept in stock from the start, beside or instead of what `DayConfig.targets` says. */
   targets: Record<string, number>;
   /** Projects that are done already. */
   research: string[];

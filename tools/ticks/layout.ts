@@ -8,6 +8,7 @@ import { total } from '../../src/sim/battle/goods';
 import { hourTicks } from '../../src/sim/battle/calendar';
 import { placeBuilding, wreckTile } from '../../src/sim/map/edit';
 import type { GameCommand } from '../../src/sim/types';
+import type { Target } from '../../src/sim/battle/types';
 
 type Goods = Record<string, number>;
 /** East and south of the first module's corner. */
@@ -36,7 +37,7 @@ export interface Layout {
   objects: { at: Spot; def: string; turned: boolean; on: boolean; makes: string; progress: number; accepts: string[]; holds: Goods; fresh: Goods }[];
   stock: { at: Spot; goods: Goods; fresh: Goods }[];
   crops: { at: Spot; def: string; sown: boolean; grown: number; work: number }[];
-  targets: Record<string, { amount: number; noLimit: boolean }>;
+  targets: Record<string, Pick<Target, 'way' | 'amount' | 'count'>>;
   research: { done: string[]; line: string[] };
   otters: { at: Spot; hunger: number; rest: number; mood: number; shift: string; diet: string; activity: string; marks: Record<string, string> }[];
   /** Where the machine is, and the ground around it that is not as it was. */
@@ -76,7 +77,7 @@ export function layoutOf(world: World, config: GameConfig): Layout {
     objects: b.objects.map((o) => ({ at: spot(o.tile), def: o.def, turned: o.turned, on: o.on, makes: o.makes, progress: o.progress, accepts: [...o.accepts], holds: rounded(o.holds), fresh: rounded(o.fresh) })),
     stock: Object.entries(b.stock).map(([t, goods]) => ({ at: spot(Number(t)), goods: rounded(goods), fresh: rounded(b.fresh[t]) })),
     crops: Object.entries(b.crops).map(([t, c]) => ({ at: spot(Number(t)), def: c.def, sown: c.sown, grown: round(c.grown), work: c.work })),
-    targets: Object.fromEntries(Object.entries(b.targets).map(([item, t]) => [item, { amount: t.amount, noLimit: t.noLimit }])),
+    targets: Object.fromEntries(Object.entries(b.targets).map(([item, t]) => [item, { way: t.way, amount: t.amount, count: t.count }])),
     research: { done: [...b.research.done], line: [...b.research.line] },
     otters: b.otters.map((o) => ({ at: [o.x - b.deck.x, o.y - b.deck.y], hunger: round(o.hunger), rest: round(o.rest), mood: round(o.mood), shift: o.shift, diet: o.diet, activity: o.activity, marks: { ...o.marks } })),
     travel: { x: b.travel.x, y: b.travel.y, moving: b.travel.phase === 'moving' },
