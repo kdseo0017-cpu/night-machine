@@ -43,5 +43,5 @@ export function pose(o, s, t) {
   // The rig that is posed last stays the one the game asks about.
   if (model.parts) model.parts.pose({ put: () => o.put('parts', words) }, { ...words, fitted: stage.fitted });
   else o.put('parts', words).glow(2, 0).done();
-  now.pose({ put: () => { const r = o.put('old', words); for (const part of model.OFF ?? []) r.hide(part); return r; } }, words, t);
+  now.pose({ put: () => { const r = o.put('old', words); for (const part of model.off?.(stage.fitted) ?? model.OFF ?? []) r.hide(part); return r; } }, words, t);
 }

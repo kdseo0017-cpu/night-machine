@@ -67,12 +67,12 @@ export function pose(o, s, t) {
 
 // ---- while it is fitted
 
-/** The clamps that come off the machine of today to make room. */
-export const OFF = ['claw1', 'claw3'];
 /** What lies in it by then, one after the other: from which share of the work on, and how high it hangs before. */
 const COMES = { nuts: 0.02, casing: 0.08, front: 0.38, back: 0.68 };
 const [SETTLES, HANGS] = [0.1, 0.6];
-/** The new parts that lie on the old machine: a model of its own, drawn over it. `fitted` = share of the work, 0..1. */
+/** The clamps that have come off the first machine by then, to make room; their nuts lie beside it. */
+export const off = (fitted) => (fitted > COMES.nuts ? ['claw1', 'claw3'] : []);
+/** The new parts that lie on the first machine: a model of its own, drawn over it. `fitted` = share of the work, 0..1. */
 export const parts = {
   build({ cap = 1 } = {}) {
     const C = slots('heart'), M = materials(C), m = new Mesher();

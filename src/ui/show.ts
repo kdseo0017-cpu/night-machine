@@ -273,6 +273,10 @@ export class Show {
   get surge(): number {
     return surge(this.raised);
   }
+  /** The generator has its new tier, but its light is still sinking: the picture changes when that is done. */
+  get changing(): boolean {
+    return this.raised < SURGE.sink;
+  }
   /** Ids of the devices that work right now. */
   working = new Set<number>();
   /** How far the racks stand open, and which one the player has clicked. */

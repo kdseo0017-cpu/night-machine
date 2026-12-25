@@ -141,8 +141,9 @@ export const hospital: KitThing = {
   },
 };
 
-const generator = (model: KitThing['model']): KitThing => ({
-  height: 1.05,
+/** `off` = which of its parts have come off when so much of its next tier has been fitted. */
+const generator = (model: KitThing['model'], height: number, off?: (fitted: number) => readonly string[]): KitThing => ({
+  height,
   model,
   painted: true,
   say(s, w) {
@@ -151,6 +152,7 @@ const generator = (model: KitThing['model']): KitThing => ({
     w.burn = 0.7 + 0.3 * s.drive;
     // The model is as bright as it was drawn on a base where the heart gives three quarters of its light.
     w.light = 1.3 * s.share;
+    w.without = off?.(s.fitted);
   },
 });
 /** The generator at one of its tiers: the four posts, for the shadows of its light, and its eye, so far from its middle, over which the air is warm. */
@@ -158,11 +160,18 @@ export interface HeartLook {
   kit: KitThing;
   pillars: { at: number; half: number };
   eye: number;
+  /** What of it lies on the tier before while otters fit it. */
+  parts?: KitThing;
 }
 /** By tier, the first one first. This is the only place that knows which tier looks like what; the drawings are named in models/chosen.js. */
 export const HEARTS: readonly HeartLook[] = [
-  { kit: generator(heartModel), pillars: { at: 1.2, half: 0.25 }, eye: heartModel.EYE_AT },
-  { kit: generator(heart2Model), pillars: { at: 1.2, half: 0.25 }, eye: heart2Model.EYE_AT },
+  { kit: generator(heartModel, 1.05, heart2Model.off), pillars: { at: 1.2, half: 0.25 }, eye: heartModel.EYE_AT },
+  {
+    kit: generator(heart2Model, 1.2),
+    pillars: { at: 1.2, half: 0.25 },
+    eye: heart2Model.EYE_AT,
+    parts: { height: 1.4, model: heart2Model.parts, painted: true, say: (s, w) => void (w.fitted = s.fitted) },
+  },
 ];
 export const heartOf = (tier: number): HeartLook => HEARTS[Math.min(tier, HEARTS.length) - 1] as HeartLook;
 export const heart: KitThing = heartOf(1).kit;

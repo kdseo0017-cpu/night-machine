@@ -2,6 +2,7 @@
 //   node tools/heart2.mjs build                       -> dist/heart2.html (the stage)
 //   node tools/heart2.mjs look a,b day,raid 5 [out]   -> quick pictures to look at, one sheet
 //                                                      a design with `+light` after it in the light picture
+//   node tools/heart2.mjs game 0.2,0.5,1,2.6 5 [out]  -> the game as it is while its otters fit the next tier: shares of the work, from 1 on seconds after it (share - 1)
 //   node tools/heart2.mjs shoot [a,b]                 -> dist/heart2/*.webp, all that the page shows
 //   node tools/heart2.mjs page                        -> docs/art/heart2-four-designs.html and .png from them
 //   node tools/heart2.mjs tiers                       -> docs/art/heart-three-tiers.png: today, C and what is to come after it
@@ -16,10 +17,11 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const kit = join(root, 'src/ui/look/models/kit');
 const page = join(root, 'dist/heart2.html');
+const gamePage = join(root, 'dist/heart2-game.html');
 const DESIGNS = ['now', 'a', 'b', 'c', 'd'];
 
 /** The game's picture with tools/heart2/pick.js in the place of the generator's model. */
-async function buildStage() {
+async function buildStage(to = page, plugins = null) {
   mkdirSync(join(root, 'dist'), { recursive: true });
   const pick = {
     name: 'pick',
@@ -28,11 +30,11 @@ async function buildStage() {
       b.onResolve({ filter: /^\.\/(kit\/)?heart\.js$/ }, () => ({ path: join(root, 'tools/heart2/pick.js') }));
     },
   };
-  const js = await build({ entryPoints: [join(root, 'tools/heart2/stage.ts')], bundle: true, format: 'iife', platform: 'browser', target: 'es2022', minify: true, write: false, plugins: [pick] });
+  const js = await build({ entryPoints: [join(root, 'tools/heart2/stage.ts')], bundle: true, format: 'iife', platform: 'browser', target: 'es2022', minify: true, write: false, plugins: plugins ?? [pick] });
   const dir = join(root, 'src/ui/look/baked');
   const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`);
   const html = readFileSync(join(root, 'tools/heart2/stage.html'), 'utf8');
-  writeFileSync(page, html.replace('<!--__BAKED__-->', () => baked.join('\n')).replace('/*__JS__*/', () => js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')));
+  writeFileSync(to, html.replace('<!--__BAKED__-->', () => baked.join('\n')).replace('/*__JS__*/', () => js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')));
 }
 
 /** One page for each design; `shoot(set, tiles, dx, dy)` gives a png of it. */
@@ -40,7 +42,7 @@ async function open(browser, design, width, height) {
   const p = await (await browser.newContext({ viewport: { width, height } })).newPage();
   p.on('pageerror', (e) => console.log(`${design}: ${e.message}`));
   p.on('console', (e) => e.type() === 'error' && console.log(`${design}: ${e.text()}`));
-  await p.goto(`file://${page}#design=${design.replace('+', '&')}`);
+  await p.goto(`file://${design.startsWith('game') ? gamePage : page}#design=${design.replace('+', '&')}`);
   await p.waitForFunction(() => globalThis.stage);
   // The first picture of a scene needs some more for its light to settle.
   let fresh = 6;
@@ -50,10 +52,11 @@ async function open(browser, design, width, height) {
       fresh = 6;
     },
     shoot: async (set, tiles, dx = 0, dy = 0, type = 'png') => {
-      await p.evaluate(([s, v, x, y, n]) => { globalThis.stage.set(s); globalThis.stage.look(v, x, y); globalThis.stage.draw(n); }, [set, tiles, dx, dy, fresh]);
+      await p.evaluate(([s, v, x, y, n]) => { if (s) globalThis.stage.set(s); globalThis.stage.look(v, x, y); globalThis.stage.draw(n); }, [set, tiles, dx, dy, fresh]);
       fresh = 2;
       return p.screenshot({ type });
     },
+    upgrade: (share) => { fresh = 6; return p.evaluate((x) => globalThis.stage.upgrade(x), share); },
     counts: () => p.evaluate(() => globalThis.stage.counts()),
     close: () => p.close(),
   };
@@ -138,7 +141,8 @@ async function tiers(browser) {
 }
 
 const [, , what = 'build', ...rest] = process.argv;
-if (what !== 'page') await buildStage();
+if (what === 'game') await buildStage(gamePage, []);
+else if (what !== 'page') await buildStage();
 if (what !== 'build') {
   const { chromium } = createRequire(import.meta.url)('playwright');
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -161,6 +165,20 @@ if (what !== 'build') {
     const across = rows[0].length > 1 ? rows[0].length : Math.min(3, rows.length);
     const sheet = await (await browser.newContext({ viewport: { width: w * across, height: h * Math.ceil(rows.flat().length / across) } })).newPage();
     await sheet.setContent(`<style>body{margin:0;background:#000;font-size:0;line-height:0}</style>${rows.flat().map((c) => `<img src="data:image/png;base64,${c.toString('base64')}">`).join('')}`);
+    await sheet.screenshot({ path: resolve(root, out) });
+  }
+  if (what === 'game') {
+    const [shares = '0.2,0.5,0.9,1,1.9,2.6', tiles = '5', out = 'dist/heart2-game.png', light] = rest;
+    const s = await open(browser, light ? 'game+light' : 'game', 480, 420);
+    const cells = [];
+    await s.scene('day');
+    for (const share of shares.split(',').map(Number)) {
+      console.log(share, await s.upgrade(share));
+      cells.push(await s.shoot(null, Number(tiles)));
+    }
+    console.log(JSON.stringify(await s.counts()));
+    const sheet = await (await browser.newContext({ viewport: { width: 480 * 3, height: 420 * Math.ceil(cells.length / 3) } })).newPage();
+    await sheet.setContent(`<style>body{margin:0;background:#000;font-size:0;line-height:0}</style>${cells.map((c) => `<img src="data:image/png;base64,${c.toString('base64')}">`).join('')}`);
     await sheet.screenshot({ path: resolve(root, out) });
   }
   if (what === 'shoot') {

@@ -106,7 +106,7 @@ export function block(m, C, M, inner, seed = 31) {
   const plateAt = (x) => lerp(0.14, 0.34, (x - LEFT) / (RIGHT - LEFT));
   for (const s of [-1, 1]) {
     // Shaded as if the plate lay flat, so that a lamp on one side does not make the two look different.
-    sheet(m, 12, 1, (u, v) => { const x = lerp(LEFT, RIGHT, u); return [x, plateAt(x), s * (v ? inner(x) - 0.03 : WALL - 0.015), 0, 1, 0]; }, tone(C.light, 0.9));
+    sheet(m, 12, 1, (u, v) => { const x = lerp(LEFT, RIGHT, u); return [x, plateAt(x), s * (v ? inner(x) + 0.06 : WALL - 0.015), 0, 1, 0]; }, tone(C.light, 0.9));
     m.box(0, 0.28, s * WALL, RIGHT - LEFT, 0.48, 0.07, C.metal, { top: C.light, bevel: 0.02 });
   }
   const chance = rng(seed), shale = { ...tone(C.shale, 0.5), r: 0.65 };

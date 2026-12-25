@@ -6,5 +6,5 @@ export * as door from './kit/door.js'; // chosen [director 2026-12-24]: a stone 
 export * as mushroom from './kit/mushroom.js'; // chosen [director 2026-12-24]: three steps
 export * as fuelTank from './kit/tank.js'; // chosen [director 2026-12-24]: a lying cylinder with a window along its back
 export * as pebbleBoard from './kit/board.js'; // chosen [director 2026-12-24]: the round steel dish
-export * as heart2 from './kit/heart.js'; // the generator from its second tier on: the first one stands in until a drawing is chosen
+export * as heart2 from './kit/heart-2c.js'; // the generator from its second tier on, chosen [director 2026-12-25]: a second stage on the same shaft
 export * as rack from './kit/rack.js'; // chosen [director 2026-12-24]: slate blue with a bright edge

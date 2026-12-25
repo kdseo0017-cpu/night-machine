@@ -26,7 +26,9 @@ interface Stage {
   /** Tiles from its middle to its farthest point sideways, and its height. */
   reach: Record<string, number[]>;
 }
-const model = (globalThis as unknown as { heart2: Stage }).heart2;
+/** Not there in the page of the game as it is: that one has the generator of the game, and shows what the rules make of it. */
+const picked = (globalThis as unknown as { heart2?: Stage }).heart2;
+const model: Stage = picked ?? { design: 'game', fitting: false, fitted: 1, hurt: false, burn: 0, fuel: 1, surge: 1, triangles: {}, reach: {} };
 const DAYS = 24;
 /** Hours since midnight before day 1. */
 const HOURS: Record<Scene, number> = { day: 4 * DAYS + 12, night: 4 * DAYS + 22.6, raid: 4 * DAYS + 22.6, drive: 8 * DAYS + 12 };
@@ -38,7 +40,8 @@ function open(scene: Scene): Session {
     battle: {
       ...battle,
       raids: { ...battle.raids, on: false },
-      start: { ...lastDay, hour: HOURS[scene], firstRaid: { from: 9e5, to: 9e5, monsters: null }, fuel: 300, goods: { stone: 60, steel: 25, fineMeal: 3, simpleMeal: 2 } },
+      growth: { ...battle.growth, tiers: battle.growth.tiers.map((x) => ({ ...x, needs: '' })) },
+      start: { ...lastDay, hour: HOURS[scene], firstRaid: { from: 9e5, to: 9e5, monsters: null }, fuel: 300, goods: { stone: 60, steel: picked ? 25 : 90, component: picked ? 0 : 20, fineMeal: 3, simpleMeal: 2 } },
     },
   };
   const id = `heart2-${scene}` as StartId;
@@ -47,7 +50,7 @@ function open(scene: Scene): Session {
 }
 
 const show = new Show(() => {}, () => {});
-Object.defineProperty(show, 'surge', { get: () => model.surge });
+if (picked) Object.defineProperty(show, 'surge', { get: () => model.surge });
 const view = document.getElementById('view') as HTMLElement;
 const painter = new LookPainter(view, show, /[#&]light(?:&|$)/.test(location.hash) ? 'light' : 'high', () => {});
 show.cues = painter.cues;
@@ -61,6 +64,8 @@ function step(real: number, draw: boolean): void {
   show.update(session, real);
   if (draw) painter.draw(session, NO_SIGNS, real);
 }
+// The light picture has no map of the sun's shadow until it has drawn one by day; started at night it stays black.
+if (painter.quality === 'light') step(0.02, true);
 const run = (seconds: number): void => {
   for (let t = 0; t < seconds; t += 0.05) step(0.05, false);
 };
@@ -82,6 +87,18 @@ const send = (c: GameCommand): void => session.send(c);
       send({ type: 'travel.steer', dx: 0, dy: -1 });
       run(9);
     } else run(scene === 'day' ? 6 : 3);
+  },
+  /** The game as it is: orders the next tier and lets the otters work until this share of it is done; from 1 on, seconds after it has begun = share - 1. */
+  upgrade(share: number): string {
+    const job = () => session.board().b.jobs.find((j) => j.kind === 'upgrade');
+    if (session.board().b.tier === 1 && !job()) send({ type: 'generator.upgrade' });
+    run(0.1);
+    for (let k = 0; k < 20000 && session.board().b.tier === 1 && (job()?.done ?? 0) / (job()?.needed ?? 1) < share; k++) run(0.05);
+    if (share >= 1) run(share - 1);
+    // Sparks grow old only while they are drawn.
+    if (share >= 1.5) for (let i = 0; i < 6; i++) step(0.05, true);
+    const j = job();
+    return `tier ${session.board().b.tier}, ${j ? `${j.done}/${j.needed}, got ${JSON.stringify(j.got)}` : 'no order'}, surge ${show.surge.toFixed(2)}, changing ${show.changing}`;
   },
   /** `full` = it burns as hard as in battle, its light in the room with it. */
   set({ full, fitting = false, fitted = 1, hurt = false, fuel = 1, off = false }: { full: boolean; fitting?: boolean; fitted?: number; hurt?: boolean; fuel?: number; off?: boolean }) {

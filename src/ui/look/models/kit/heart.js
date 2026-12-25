@@ -199,6 +199,7 @@ export function build({ cap = 1 } = {}) {
   return new Rig('heart', m, { cap, glows: 2 });
 }
 
+/** `without` = parts that have been taken off. */
 export function pose(o, s, t) {
   const r = o.put(s), fuel = clamp01(s.fuel ?? 1), burn = s.burn ?? 0.7, two = (s.tier ?? 1) >= 2;
   for (let i = 0; i < STEPS; i++) {
@@ -210,5 +211,6 @@ export function pose(o, s, t) {
   r.turn('lidB', -open).turn('lidF', open);
   r.glow(2, burn * (s.light ?? 1) * (0.9 + 0.1 * Math.sin(t * 5.3 + 2 * Math.sin(t * 2.1))));
   if (s.hurt) r.turn('claw3', 0, 0.75, 0).move('claw3', 0.02, 0.02, 0.03);
+  for (const part of s.without ?? []) r.hide(part);
   r.show('whole', !s.hurt).show('hurt', !!s.hurt).show('two', two).done();
 }
