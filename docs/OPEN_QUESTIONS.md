@@ -371,6 +371,8 @@ raids. The numbers are in `src/config/walls.ts`, `src/config/shock.ts` and `raid
   - **Bait** does not win: four doors on each side 58% against 64% with one (day 16, one and a half times). Nor does the gatehouse, turrets close on both sides of the door: 49% against 64% spread evenly; without the rule 71 against 62%. At the size of the day all hold 98 to 100%.
   - **Raising all but 5 of 18 tiles:** the low ones get 21% today and 23 to 26% with the rule (10 to 14% without their extra tickets, 30 to 33% with 8). They do not fall at once: 0.8 walls are lost a raid.
   - **The flame turret of its last form** (softens, burns 3 s and rests 3 s) changes none of this: day 16 100/100, day 20 94/97, one and a half times 62/63 and 59/36.
+  - **On the trunk of noon (25f0e32)**, with its flame turret and mortar, two modules, a door on each side across from the generator. Held today / with the rule: day 10 100/100, day 15 100/100, day 20 94/98; at one and a half times 98/95, 60/50 and 36/19. The best 7 of 18 tiles 45 to 49% and 62 to 68% on days 10 and 15, 44 to 46% and 53 to 55% on day 20.
+  - **A gate does not stand out by itself:** far from the generator, 33 monsters, the door and the two tiles on each side of it get 25% of the strikes with the rule and 33% today, when crowds form at the ends of a side.
 
 ## Build 2: the otters' day (2026-12-22)
 
