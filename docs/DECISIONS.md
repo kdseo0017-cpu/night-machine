@@ -2032,7 +2032,7 @@ The director's goal is a game that sells well on Steam. The points below come fr
 
 - **Trial — an ordinary raid comes every four days on average (ops' recommendation, accepted by the director),** 3 to 5 days apart *[for testing]*. The first stays on the evening of day 2.
   - *Ops' count, rough:* four days are about 48 minutes at 1×, and at the steel output of the bots about four tiles of reinforced concrete can be raised between two raids, against less than two before.
-  - Fewer raids must not simply mean larger ones: how fast their size grows is lowered when the later days are tuned (stage 3 of build 3).
+  - Fewer raids must not simply mean larger ones: how fast their size grows is lowered when the later days are tuned (stage 3 of build 3). *(Answered 2026-12-25, addendum 36.)*
 - **Trial — the first dark era comes around day 25 and lasts four days (ops' recommendation, accepted by the director).** That is about five hours at 1×, after five or six raids.
   - *Ops' count, for testing:* four modules running for four days burn about 1,900 shale, about 1,300 as refined fuel. Plain ground does not give that much in the time, so the refinery is needed, and about two shale fields have to be visited.
   - *Claude's reading, shown to the director as part of the same recommendation:* generator tier 2 keeps its days 11–13 and so comes before the first dark era; the goal of the MVP changes from surviving 30 days to getting through the first dark era and seeing the light. *(Corrected. See "2026-12-24 (addendum 33) — a shelled monster and the flame turret come early, into build 3".)*
@@ -2066,7 +2066,7 @@ The director played build 3, step 2, with the new look (seed 677727093) on a wea
 - **Decided — a mushroom rack costs a little stone and takes a moment to build (approved):** 5 stone and a few seconds *[for testing]*; taking it down gives half back, like other things. It was free only because it used to be a marked floor tile.
 - **Decided — a light version of the picture for weak PCs (director):** the visuals may be cut, the way it plays may not, and the game itself does not change for it. The reference notebook stays the measure for the normal picture.
 - **Decided — the screen fits a window of half a desktop screen (director):** the bar at the top and the buttons at the bottom show completely there.
-- **Open:** how hard the second raid is, see "2026-12-24 (addendum 33)".
+- **Open:** how hard the second raid is, see "2026-12-24 (addendum 33)". *(Answered as a trial 2026-12-25, addendum 36.)*
 
 ## 2026-12-25 (addendum 35) — the best picture is the goal, lighter ones are choices
 
@@ -2079,3 +2079,13 @@ The director played build 3, step 2, with the new look (seed 677727093) on a wea
   - The otter's window gets the tabs "state" and "skills". Skills are eight rows with name, number and a bar over 0–12 on which the limit (6, 9 or 12) is marked.
   - *Claude's reading:* three steps as before, not four as in RimWorld (the advice recommends three and to look at a fourth after play); two tabs rather than one long panel, also as recommended.
 - **Decided — the draft of the work table and the otter's window is approved (director, 2026-12-25), after seeing it in the game.** Being corrected on ops' word: the table's background lets the top bar shine through, the steps of brightness lie too close together, and the luxury meal's sign can be taken for the mushroom. *[for testing]* the exact colours, the orange line at the limit, the darker blue of the next level.
+
+## 2026-12-25 (addendum 36) — the look of wall steps 1 to 3 in the game
+
+- **Decided — wall steps 1 to 3 and their doors look as in `docs/art/walls-steps-1-3-b.png` on `claude/build-3-defence` (director).** Step 2 is slightly warmer than granite, so that the two are told apart from afar; the side faces catch a little more light in a night raid; the concrete door has a plain pale frame of the same concrete round a darker field, no iron, no bands.
+- **Decided — the generator's tier 2 is the same one-eyed turbine, grown (director).** Four designs that grow in completely different ways are being drawn for the director to choose from.
+- **Trial — raids grow more slowly at first, then steadily on (ops' recommendation, accepted by the director).** For a base that stays as it is about 14 / 21 / 27 / 33 / 37 / 42 / 45 monsters on days 2 / 6 / 11 / 15 / 19 / 24 / 28; for a base that grows 14 / 21 / 27 / 36 / 48 / 59 / 68 *[for testing]*. Before: 24 on day 6 and 71 on day 28.
+- **Trial — any real preparation holds the second raid (ops' recommendation, accepted by the director).** Whoever adds nothing falls; whoever strengthens the walls or adds two or three turrets holds it in most games, with losses. If too few are held, the next step in line is that shelled monsters come from the third raid on.
+- **Trial — within four raids the attack comes once from each side, in a drawn order, then again from the start (ops' recommendation, accepted by the director).** The exact angle stays chance. Nothing is shown or explained.
+- **Trial — while "Drive" is in hand, a small shale sign at the edge of the screen points to the nearest field that still holds something (ops' recommendation, accepted by the director).** No number, no text, no distance; it is gone when "Drive" is put down.
+- **Trial — until wounds come in build 4 the hospital bed speeds up what patients do in bed today (ops' recommendation, accepted by the director):** recovery a quarter faster in the bed, twice as fast in a closed room with only hospital beds *[for testing]*. Rest cure takes about 10 or 6 hours there instead of 12.
