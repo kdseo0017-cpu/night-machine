@@ -273,7 +273,13 @@ const lineFree = async (when) => {
       await closeCard();
       await openRig();
     }
-    const box = await page.locator(`[data-ask="${what}"]`).first().boundingBox();
+    // The card may still be opening, or is written anew at this very moment.
+    let box = null;
+    for (const end = Date.now() + 5000; !box && Date.now() < end; await pause(20)) box = await page.locator(`[data-ask="${what}"]`).first().boundingBox({ timeout: 5000 }).catch(() => null);
+    if (!box) {
+      fail(`${tag} ${when}: ${what} is not on screen`);
+      continue;
+    }
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await wait(200);
     const over = await page.evaluate(() => {
@@ -452,9 +458,10 @@ const order = async (item, amount) => {
 /**
  * Full speed again, after whatever slowed the game. An alarm may come between a look at the world and the press of the
  * button, and hours would pass with the lever up, the more the busier the machine is: so the page is asked and hurried
- * on in one step, and only with no raid unanswered.
+ * on in one step, and only with no raid unanswered. `halt` = whatever else is to stop it: asked at the last moment, when
+ * the panels have caught up with what slowed the game.
  */
-const onward = async () => {
+const onward = async (halt = async () => false) => {
   const unanswered = (ms) => page.evaluate((n) => {
     const { raid, leverDown } = globalThis.nightMachine.world().state.battle;
     globalThis.nightMachine.hurry(raid && !leverDown ? 0 : n);
@@ -463,6 +470,8 @@ const onward = async () => {
   const ms = rushes ? 12 : 0;
   if (await fast()) return void (await unanswered(ms));
   if (await unanswered(0)) return void (await keyLever());
+  await settled();
+  if (await halt()) return;
   await speed(12);
   if (await unanswered(ms)) await keyLever();
 };
@@ -1629,7 +1638,8 @@ rushes = false;
 await press('#pause');
 const outside = (b) => b.otters.filter((o) => [b.deck, ...b.joined].every((m) => o.x < m.x || o.y < m.y || o.x >= m.x + b.deck.size || o.y >= m.y + b.deck.size));
 await playOn('an otter digs outside', (x) => outside(x.state.battle).some((o) => o.dig && o.carry), 40);
-await speed(1);
+// It goes home with what it has: the clock stands until the questions about it are asked.
+await press('#pause');
 await wait(300);
 await shot('56-digging');
 await wordsWhole('digging');
@@ -1659,6 +1669,7 @@ const course = JSON.stringify((await battle()).travel.way);
 await pointAt(8, -8, true);
 expect(JSON.stringify((await battle()).travel.way) === course, 'one click, and the tool is put away');
 await closeCard();
+await speed(1);
 await until('it leaves with everybody aboard', (x) => x.state.battle.travel.phase === 'moving' && outside(x.state.battle).length === 0, 40);
 await wait(600);
 await shot('58-driving-with-the-rig-up');
@@ -1936,7 +1947,7 @@ const toWarning = rushing(async () => {
     if (over) break;
     if ((b.raid !== null) !== b.leverDown) await keyLever();
     if (b.travel.phase === 'moving') await atGenerator('#drive');
-    if (!(await urgent())) await onward();
+    await onward(urgent);
   }
   expect((await urgent()) > 0, 'the warning comes before the dark');
   await wait(300);
@@ -2136,9 +2147,11 @@ expect((await text('#banner')).includes('정박해서 셰일을 더 퍼 올리�
 expect((await page.locator('#era.soon').count()) === 1 && !(await page.locator('[data-chip="fuel"]').count()), 'the line at the top is red, and no alarm repeats it');
 await press('#era');
 await wait(150);
-const [, strip] = /\/ (\d+)시간/.exec(await text('#eraFuel'));
-const [, aboard, needed] = /(\d+) \/ (\d+)/.exec(await text('#eraBox'));
-expect(Math.ceil(needed / 10) === Number(strip) && (await text('#eraBox')).includes(`${needed - aboard}개`) && (await text('#eraBox')).includes(`셰일 ${needed}개`), `the line and its window agree (${strip} hours, ${aboard} / ${needed})`);
+// Read at one moment: under way the shale grows less.
+const [above, told] = await page.evaluate(() => ['eraFuel', 'eraBox'].map((id) => document.getElementById(id).innerText));
+const [, strip] = /\/ (\d+)시간/.exec(above);
+const [, aboard, needed] = /(\d+) \/ (\d+)/.exec(told);
+expect(Math.ceil(needed / 10) === Number(strip) && told.includes(`${needed - aboard}개`) && told.includes(`셰일 ${needed}개`), `the line and its window agree (${strip} hours, ${aboard} / ${needed})`);
 expect(await page.evaluate(() => document.getElementById('eraBox').getBoundingClientRect().top >= document.getElementById('banner').getBoundingClientRect().bottom), 'and the window leaves the line free');
 await shot('26-anchor-and-dig');
 await wordsWhole('anchor and dig');
