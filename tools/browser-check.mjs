@@ -983,6 +983,8 @@ await wait(150);
 expect(!(await page.isVisible('#info')), 'a right click beside the machine closes the panel');
 // The window of a machine has the same as a button, for the otter that was selected.
 await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
+// Nobody cooks before the player has asked for meals.
+await debug({ type: 'target.set', item: 'simpleMeal', amount: 5, noLimit: false });
 await wait(150);
 const stove = await find('stove');
 await press('#crew .card >> nth=1');
@@ -1020,6 +1022,7 @@ await debug({ type: 'debug.goods', item: 'steel', amount: 160 });
   const { deck } = state.battle;
   for (const [x, y] of [[0, 0], [0, 8], [8, 4], [2, 0], [2, 8]]) await debug({ type: 'build.place', def: 'turret', tile: (deck.y + y) * state.map.width + deck.x + x, turned: false });
 }
+await until('five turrets are planned', (w) => w.state.battle.jobs.length > 0, 20);
 await playOn('more turrets', (w) => w.state.battle.jobs.length === 0, 400);
 await speed(1);
 const status = async (name) => (await text('#info')).includes(name);
