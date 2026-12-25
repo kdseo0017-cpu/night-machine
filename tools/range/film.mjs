@@ -3,6 +3,7 @@
  *
  * usage: node tools/build.mjs forms && node tools/range/film.mjs <weapon>/<form> <out.mp4>
  *          --lead=1.5    seconds of loading before the shot     --seconds=8   length of the clip
+ *          --ahead=0.5   seconds the crowd walks before the clip begins
  *          --count=1 --crowd=200 --sky=night --quality=high --calm    as on the page
  *          --size=960x720 --view=26.7,4.5,-2   the picture; tiles across, and its middle in tiles of the base
  *          --page=dist/forms.html
@@ -31,17 +32,17 @@ const complain = (text) => { wrong++; console.log(text.slice(0, 600)); };
 page.on('pageerror', (e) => complain(`page error: ${e.message}`));
 page.on('console', (m) => { if (['warning', 'error'].includes(m.type()) && !/ReadPixels/.test(m.text())) complain(`${m.type()}: ${m.text()}`); });
 await page.goto(`${pathToFileURL(resolve(flag('page', 'dist/forms.html')))}#film`);
-await page.evaluate(async ([o, look, lead]) => {
+await page.evaluate(async ([o, look, lead, ahead]) => {
   document.getElementById('panel').hidden = true;
   range.set(o);
   range.look(...look);
   while (!range.ready()) await new Promise((done) => setTimeout(done, 50));
   // The crowd comes near unseen; the last second of it is drawn, so that the picture has settled.
   range.wind(1000);
-  for (let i = 0; i < 90; i++) range.film(1 / 30, i < 86);
+  for (let i = 0; i < ahead * 30; i++) range.film(1 / 30, i < ahead * 30 - 4);
   range.wind(lead);
   range.hush();
-}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5)]);
+}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5)]);
 
 const dir = mkdtempSync(join(tmpdir(), 'film-'));
 const silent = join(dir, 'silent.mp4');

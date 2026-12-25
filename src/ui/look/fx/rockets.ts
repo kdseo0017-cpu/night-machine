@@ -88,7 +88,7 @@ const COURSES: Record<LauncherForm, Course> = {
 /** The rack turns so far to either side while it fires. */
 const SWEEP = 0.4;
 
-const EXHAUST: PlumeLook = { ignite: 0, burn: [2.75, 3.3], thin: [2.4, 4.1], fire: 0.27, toe: [2.6, 1], inner: 0.55, calm: { fire: 0.4, shift: 0.1 }, soot: [0.085, 0.081, 0.077], pale: [0.4, 0.383, 0.36] };
+const EXHAUST: PlumeLook = { ignite: 0, burn: [2.75, 3.3], thin: [2.4, 4.1], fire: 0.22, toe: [2.6, 1], inner: 0.55, calm: { fire: 0.4, shift: 0.1 }, soot: [0.085, 0.081, 0.077], pale: [0.4, 0.383, 0.36] };
 /** The bake of a mortar shell, as gl/clouds.ts plays it, only shorter: twelve of them lie close together. */
 const STRIKE: PlumeLook = { ignite: 0.9, burn: [0.36, 1.05], thin: [1.15, 2.5], fire: 0.5, toe: [2.4, 0.3], inner: 0.5, calm: { fire: 0.17, shift: 0.14 }, soot: [0.034, 0.031, 0.029], pale: [0.3, 0.262, 0.215] };
 const STRIKES = { scale: 0.185, pace: 1.1, rush: 0.5, kill: 1.55, shove: 2.6, seconds: 2.6 };
@@ -217,7 +217,13 @@ export class Rockets implements Guest {
   update(dt: number, _board: unknown, show: Show): void {
     if (dt <= 0) return;
     this.now += dt;
-    for (const [i, g] of this.guns.entries()) this.turn(g, i, dt, show);
+    for (const [i, g] of this.guns.entries()) {
+      this.turn(g, i, dt, show);
+      // How many burn now, followed slowly.
+      let burning = 0;
+      for (const f of this.flights) if (f.gun === i && f.struck && f.age - f.way.seconds < 0.6) burning++;
+      g.glow += (Math.min(1, burning / 3) - g.glow) * (1 - Math.exp(-dt / 0.28));
+    }
     for (const f of this.flights) {
       f.age += dt;
       if (!f.struck && f.age >= f.way.seconds) this.land(f, show);
@@ -355,10 +361,7 @@ export class Rockets implements Guest {
         rig.blast(x, lamp.up, y, lamp.reach, FLASH.blast, lamp.k * k);
         rig.flash(x, lamp.up, y, lamp.reach * 0.8, FLASH.blast, lamp.k * 0.3 * k, 700 + i);
       }
-      // Where they strike: how many burn now, followed slowly.
-      let burning = 0;
-      for (const f of this.flights) if (f.gun === i && f.struck && f.age - f.way.seconds < 0.7) burning++;
-      g.glow += (Math.min(1, burning / 3) - g.glow) * 0.09;
+      // Where they strike: one light for all of them.
       if (g.glow > 0.01) {
         rig.flash(g.struck.x, 1.5, g.struck.y, 10.5, FLASH.blast, 40 * g.glow * dim, 720 + i);
         // The one lamp that throws shadows goes over from the launcher to them as its own fire dies.
