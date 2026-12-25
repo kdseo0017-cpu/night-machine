@@ -9,7 +9,6 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 | The three ways of ordering | being written, `claude/build-3-light` |
 | One rack alone gets its own switches for goods | `claude/build-3-screen` |
 | The new screen with the generator's card | `claude/build-3-screen` |
-| The bed: "stone 4", its head standing upright, the frame close round the mattress | next on the trunk |
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
 | The front tile of machines, where an otter stands to work | `claude/build-3-front-look`, comes through defence |
 | The start screen | build 4 |
@@ -19,6 +18,8 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 Compared with the last one, `e66e47e`. Its saves open and go on (save version 23, no number changed).
 
 - Driving in the dark costs less per tick than in light 7; before, a quarter more.
+- A module or a rig that nobody can work on while the machine drives lends its goods to the plans behind it, and has its old place in the line again at anchor. The same for a module that waits for a rock to be cleared.
+- The bed is "stone 4": its head stands upright, and the frame closes round the mattress.
 - A record file also says how smoothly the game ran on the player's computer: `npm run howitran -- <record.json>`. It is kept in memory from the moment the page was opened or a save was loaded, so the record has to be saved before the page is closed.
 
 ## Handed out
