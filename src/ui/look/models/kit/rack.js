@@ -9,18 +9,18 @@ import { Mesher, Rig, soot } from './kit.js';
 export { shelves };
 
 export function build({ cap = 1 } = {}) {
-  const m = new Mesher(), dark = granite(0.3);
+  const m = new Mesher(), dark = granite(0.3, 1);
   const P = {
-    panel: granite(0.95), foam: granite(0.6), well: granite(0.5), divider: granite(0.72), edge: granite(1.2), bright: granite(1.5), lid: granite(1.04), hem: granite(1.1), lining: granite(0.85),
-    slot: dark, soot, torn: granite(1.3),
+    panel: granite(0.95, 0.45), foam: granite(0.6, 0.45, true), well: granite(0.5, 0.5, true), divider: granite(0.72, 0.25, true), edge: granite(1.2, 0.3), bright: granite(1.5, 0.16), lid: granite(1.04, 0.066), hem: granite(1.1, 0.3), lining: granite(0.85, 0.2),
+    slot: dark, soot, torn: granite(1.3, 1),
   };
   hewn(m, 2, () => lidBox(m, P, {
     square: true,
     joint: dark,
     // A grip, sunk in the slab.
     onLid: (y) => {
-      m.plane(0, y + 0.0012, 0.335, 0.24, 0.09, granite(0.42));
-      m.plane(0, y + 0.0018, 0.373, 0.24, 0.014, granite(1.3));
+      m.plane(0, y + 0.0012, 0.335, 0.24, 0.09, granite(0.42, 0.3));
+      m.plane(0, y + 0.0018, 0.373, 0.24, 0.014, granite(1.3, 0.3));
     },
   }));
   return new Rig('rack', m, { cap });
