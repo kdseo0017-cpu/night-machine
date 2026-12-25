@@ -4,7 +4,9 @@
  *   npm run ticks -- <commit>          beside another commit, a branch or a tag
  *   npm run ticks -- <commit> <scene>  only these scenes, with commas between
  * The scenes stand in tools/ticks/bench.ts. Both versions play the same ones with the bench of today, in turns and one
- * at a time; of two rounds the lower number counts. Let nothing else run beside it.
+ * at a time; of two rounds the lower number counts, and what looks slower
+ * is measured twice more before it is marked. Let nothing else run beside it. It ends with 1 when a number is marked
+ * as slower.
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -15,7 +17,7 @@ import { build } from 'esbuild';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCENES = {
-  first: 'day 1 with 60 plans waiting',
+  first: 'day 1, benches, 60 plans and too few goods for them',
   grown: 'day 18, four modules, at rest',
   dark: 'day 20, four modules, on the move in the dark',
   raid40: 'raid of 40',
@@ -56,6 +58,7 @@ async function measure(file, scene) {
     return { failed: String(e.stderr || e.message).split('\n').find((l) => /Error/.test(l)) ?? String(e.message) };
   }
 }
+const worse = (before, now, k) => now[k] > before[k] * (1 + WORSE[k]) && now[k] - before[k] > FELT[k];
 const lower = (a, b) => {
   if (!a || a.failed || b.failed) return a?.failed ? a : b;
   const best = { ...(b.mean < a.mean ? b : a) };
@@ -79,7 +82,11 @@ let marked = 0;
 for (const scene of wanted.split(',')) {
   if (!SCENES[scene]) throw new Error(`scenes: ${Object.keys(SCENES).join(', ')}`);
   const got = {};
-  for (let i = 0; i < ROUNDS; i++) for (const side of i % 2 ? ['now', 'before'] : ['before', 'now']) got[side] = lower(got[side], await measure(files[side], scene));
+  const measureBoth = async () => {
+    for (let i = 0; i < ROUNDS; i++) for (const side of i % 2 ? ['now', 'before'] : ['before', 'now']) got[side] = lower(got[side], await measure(files[side], scene));
+  };
+  await measureBoth();
+  if (!got.before.failed && !got.now.failed && Object.keys(WORSE).some((k) => worse(got.before, got.now, k))) await measureBoth();
   const { before, now } = got;
   console.log(`${scene}: ${SCENES[scene]}`);
   if (before.failed || now.failed) {
@@ -90,9 +97,9 @@ for (const scene of wanted.split(',')) {
   }
   const rows = [['', 'before', 'now', 'change', '']];
   for (const [k, label] of [['mean', 'mean'], ['p99', '99% are below'], ['most', 'longest'], ['cold', 'longest, first time']]) {
-    const worse = now[k] > before[k] * (1 + WORSE[k]) && now[k] - before[k] > FELT[k];
-    if (worse) marked++;
-    rows.push([label, ms(before[k]), ms(now[k]), change(now[k], before[k]), worse ? '<-- slower' : '']);
+    const slower = worse(before, now, k);
+    if (slower) marked++;
+    rows.push([label, ms(before[k]), ms(now[k]), change(now[k], before[k]), slower ? '<-- slower' : '']);
   }
   table(rows);
   const same = before.hash === now.hash;
@@ -112,4 +119,5 @@ for (const scene of wanted.split(',')) {
   table(lines('own', 6).map((r) => [`  ${r[0]}`, ...r.slice(1)]));
   console.log('');
 }
+if (marked > 0) process.exitCode = 1;
 console.log(`${marked} number(s) marked as slower; ${Math.round((Date.now() - began) / 1000)} s`);
