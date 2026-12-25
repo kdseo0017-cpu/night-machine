@@ -27,6 +27,7 @@ export type SoundName =
   | 'work'
   | 'built'
   | 'power'
+  | 'raised'
   | 'breaker'
   | 'cleared'
   | 'win'
@@ -390,6 +391,11 @@ export class Sound {
         this.tone(out, now, 'sawtooth', 60, 190, 0.7, 0.2, 700);
         this.tone(out, now + 0.5, 'triangle', 392, 392, 0.4, 0.12);
         this.tone(out, now + 0.6, 'triangle', 587, 587, 0.5, 0.12);
+        break;
+      case 'raised':
+        // One deep note, as its light comes up again.
+        this.tone(out, now + 1, 'sine', 55, 55, 2.6, 0.5);
+        this.tone(out, now + 1, 'triangle', 110, 110, 1.8, 0.12);
         break;
       case 'cleared':
         [294, 370, 440].forEach((f, i) => this.tone(out, now + i * 0.13, 'triangle', f, f, 0.6, 0.15));

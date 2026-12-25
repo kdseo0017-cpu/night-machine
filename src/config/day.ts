@@ -317,6 +317,7 @@ export const dayNumbers: DayConfig = {
   cropLimit: { perOtter: 8, most: 200 },
   rooms: {
     bedroom: { tag: 'bed', least: 1, most: 1, workFactor: 1, sleepMemory: 'bedroomSleep' },
+    research: { tag: 'researchBench', least: 1, most: 0, workFactor: 1.25 /* [director] */, sleepMemory: '' },
     kitchen: { tag: 'stove', least: 1, most: 0, workFactor: 1.3, sleepMemory: '' },
   },
   sleep: { good: 'goodSleep', floor: 'floorSleep' },

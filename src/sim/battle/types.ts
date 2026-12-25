@@ -286,7 +286,8 @@ export interface Otter extends Stride {
   refill: TileIndex;
 }
 
-export type JobKind = 'build' | 'repair' | 'demolish' | 'move';
+/** 'upgrade' = the generator gets its next tier; its tile and record are the generator's. */
+export type JobKind = 'build' | 'repair' | 'demolish' | 'move' | 'upgrade';
 
 /** Ordered work: done only with the lever up, by an otter in work clothes standing next to it. */
 export interface Job {
@@ -387,11 +388,14 @@ export interface BattleState {
   deck: { x: number; y: number; size: number };
   /** The modules joined to it. */
   joined: Joined[];
+  /** Tier of the generator, 1 = as it was at the start. */
+  tier: number;
   /**
    * What was done to the ground, by ground and not by map tile (./terrain.ts, `groundKey`): pieces left in rocks and
    * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging, and the goods that lie on the ground while the machine drives.
+   * `pumped` = pieces taken out of the field of shale in a square of ground (`fieldKey`); absent = none.
    */
-  land: { left: Record<string, number>; marked: Record<string, true>; heaps: Record<string, { goods: Goods; fresh: Record<string, number> }> };
+  land: { left: Record<string, number>; pumped: Record<string, number>; marked: Record<string, true>; heaps: Record<string, { goods: Goods; fresh: Record<string, number> }> };
   objects: DeckObject[];
   /** +1 whenever an object changes; derived data remembers the value it matches. */
   objectsRev: number;

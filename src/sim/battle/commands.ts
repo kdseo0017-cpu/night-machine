@@ -21,6 +21,7 @@ import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
 import { chooseProject, isOpen, lineUp } from './research';
+import { orderUpgrade } from './tier';
 import type { Otter } from './types';
 import { inBounds } from '../map/tiles';
 
@@ -62,6 +63,7 @@ type BattleCommand = Extract<
   | 'module.place'
   | 'otter.shock'
   | 'otter.charge'
+  | 'generator.upgrade'
 >;
 
 const OK: CommandResult = { ok: true };
@@ -320,7 +322,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     !isInt(cmd.object) || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean'
       ? BAD
       : placing(ctx, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned)),
-  'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderDemolish(g, cmd.tile))),
+  'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) || (cmd.more !== undefined && typeof cmd.more !== 'boolean') ? BAD : placing(ctx, (g) => orderDemolish(g, cmd.tile), cmd.more === true)),
   'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderRepair(g, cmd.tile))),
   'rebuild.set': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRebuild(g, cmd.on))),
   'target.set': (ctx, cmd) =>
@@ -348,6 +350,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'dig.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => markDig(g, cmd.tiles, cmd.on))),
   'crop.limit': (ctx, cmd) => (!isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.amount))),
   'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => placeModule(g, cmd.tile))),
+  'generator.upgrade': (ctx) => placing(ctx, orderUpgrade),
   'order.undo': (ctx) => inBattle(ctx, undo),
   'job.cancel': (ctx, cmd) => (!isInt(cmd.job) ? BAD : inBattle(ctx, (g) => cancelJob(g, cmd.job))),
 };

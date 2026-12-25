@@ -6,8 +6,8 @@ import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
 import { fuelNobody, fuelRate, full, hasFuel, heldFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
-import { materials, plansTake, total } from '../sim/battle/goods';
-import { moduleCap, outputOf } from '../sim/battle/tier';
+import { materials, shortFor, total } from '../sim/battle/goods';
+import { capReason, moduleCap, outputOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
@@ -428,6 +428,13 @@ export class Hud {
         }).dataset.in = id;
       }
     }
+    // No button builds the generator; the project of its next tier shows it.
+    for (const [def, { w, h, fuelStore }] of Object.entries(config.battle.objects)) {
+      if (!fuelStore) continue;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = ICON;
+      this.icons.set(def, { canvas, thing: { def, w, h, gun: false } });
+    }
     this.drawIcons();
     const split = document.createElement('div');
     split.className = 'split';
@@ -680,7 +687,7 @@ export class Hud {
     const pumping = b.objects.filter((o) => o.on && o.makes === fuel.item);
     const aDay = pumping.reduce((sum, o) => {
       const { device } = objectDef(cfg, o);
-      return sum + (device ? paceHere(board, device, o.makes) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
+      return sum + (device ? paceHere(board, device, o.makes, o) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
     }, 0) * homePower(board).share;
     const rows: [string, string, boolean][] = [
       [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
@@ -740,17 +747,8 @@ export class Hud {
 
   // ---- work between raids
 
-  /** The kinds of which there is less aboard than this, leaving out what other plans have a claim on, themselves or through what is made for them. */
-  private short(board: Board, cost: Goods): string[] {
-    const { b, cfg } = board;
-    const left = (item: string): number => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0);
-    const toMake = Object.fromEntries(Object.entries(cost).filter(([item, n]) => !cfg.items[item]?.piece || left(item) < n));
-    const takes = materials(cfg, toMake);
-    return Object.keys(takes).filter((item) => left(item) - plansTake(board, item) < (takes[item] ?? 0));
-  }
-
   private poor(board: Board, cost: Goods): boolean {
-    return this.short(board, cost).length > 0;
+    return shortFor(board, cost).length > 0;
   }
 
   /** In a low window the cards lie over the machine: they step aside while one of their things is in hand. */
@@ -787,7 +785,7 @@ export class Hud {
         }
       }
       const shut = lockText(board, id) !== '';
-      const short = this.short(board, cost);
+      const short = shortFor(board, cost);
       fill(button.querySelector('em') as HTMLElement, amounts(shown, shut ? [] : short));
       flag(button, 'on', on);
       flag(button, 'shut', shut);
@@ -813,10 +811,10 @@ export class Hud {
       case 'undo':
         return t('about.undo');
       case 'demolish':
-        return t('about.demolish', { share: Math.round(cfg.work.demolishRefund * 100), rubble: Math.round(cfg.work.rubbleRefund * 100) });
+        return t('about.demolish');
       case 'module': {
         // At the cap it says what would lift it (docs/DECISIONS.md, "Modules and the heart generator").
-        if (1 + board.b.joined.length >= moduleCap(board)) return t('reason.tier');
+        if (1 + board.b.joined.length >= moduleCap(board)) return t(`reason.${capReason(board)}`);
         const { store } = readFuel(board);
         const rate = fuelRate(board);
         return t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });

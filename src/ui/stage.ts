@@ -9,8 +9,9 @@ import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
 import { trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
 import { leftIn, markedTiles } from '../sim/battle/outside';
+import { jobTiles } from '../sim/battle/placement';
 import { hangsAt, outward } from '../sim/battle/rig';
-import { tileOfGround } from '../sim/battle/terrain';
+import { fieldShare, tileOfGround } from '../sim/battle/terrain';
 import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawJet, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawVein, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { runsUp } from './doorway';
 import { Effects, lampPoint } from './fx';
@@ -192,7 +193,7 @@ export class Stage implements Painter {
     const toX = Math.min(d.width, camera.x + halfW + 2);
     const fromY = Math.max(0, Math.floor(camera.y - halfH - 1));
     const toY = Math.min(d.height, camera.y + halfH + 1);
-    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf('field'));
+    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf('field'), fieldShare(cfg, b, x + b.travel.x, y + b.travel.y));
     const kinds = Object.keys(cfg.terrain);
     /** Every tile in sight on which something stands, or on which something lies flush. */
     const land = (stands: boolean, draw: (x: number, y: number, def: string, tile: number) => void): void => {
@@ -275,7 +276,7 @@ export class Stage implements Painter {
       this.heap(board, tile, b.land.heaps[key]?.goods);
       ctx.restore();
     }
-    for (const j of b.jobs) this.heap(board, j.tile, j.got);
+    for (const j of b.jobs) if (j.kind !== 'upgrade') this.heap(board, jobTiles(board, j)[0] ?? j.tile, j.got);
     // Walls that were just struck shake over their picture.
     for (const w of walls) {
       const hit = wallHits.get(w.tile);
@@ -291,7 +292,7 @@ export class Stage implements Painter {
       const side = objectDef(cfg, o).onHull && outward(board, o.tile);
       if (!side) continue;
       const at = hangsAt(board, o);
-      drawDerrick(ctx, at % d.width, Math.floor(at / d.width), side, anchorShare(board), show.strokes, lookOf(o.def));
+      drawDerrick(ctx, at % d.width, Math.floor(at / d.width), side, anchorShare(board), show.strokes(o.id), lookOf(o.def));
     }
 
     b.otters.forEach((o, i) => {
@@ -408,7 +409,7 @@ export class Stage implements Painter {
     for (const g of glows(board, working)) pool(lit, lightRound(grid, g.x, g.y, g.reach, 40, -1, 1), g.x, g.y, g.reach, g.color, g.strength);
     const { heart } = scene;
     const pulse = 1 + 0.08 * Math.sin(now * 2.3);
-    pool(lit, null, heart.x, heart.y, 2.6 + 0.9 * k, [255, 132, 44], (0.4 + 0.45 * k) * pulse);
+    pool(lit, null, heart.x, heart.y, 2.6 + 0.9 * k, [255, 132, 44], (0.4 + 0.45 * k) * pulse * this.show.surge);
 
     // The current throws a faint orange light on the floor beside the lines.
     lit.lineCap = 'round';

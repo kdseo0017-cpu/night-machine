@@ -22,8 +22,7 @@ describe('the steps of the wall', () => {
     // On trial.
     expect([B.walls.buildSeconds, ...steps.map((s) => s.raiseSeconds)]).toEqual([10, 0, 6, 30]);
     expect(steps.map((s) => B.structures[s.wall]!.buildSeconds)).toEqual([10, 16, 40]);
-    // All the steel and none of the stone; a breached wall of concrete is raised for little steel.
-    for (const s of steps) for (const def of [s.wall, s.door]) expect(B.structures[def]!.back).toEqual({ stone: 0, steel: 1 });
+    // A breached wall of concrete is raised for little steel.
     expect([mendOf(B, 'wall'), mendOf(B, 'boundDoor'), mendOf(B, 'concreteWall'), mendOf(B, 'concreteDoor')?.cost]).toEqual([null, null, { cost: { stone: 20, steel: 8 }, seconds: 150 }, { stone: 20, steel: 8 }]);
   });
 

@@ -7,7 +7,7 @@ import { readBattle, type Board } from './battle';
 import { shareOf, wreckPrice } from './jobs';
 import { buildProblem } from './placement';
 import { raisePrice, raiseSeconds } from './raise';
-import { bench, disarm, eventsOf, give, have, HOUSE, NO_RACKS, putBuilding, stageRaid, type Bench } from './testHelpers';
+import { bench, disarm, eventsOf, give, have, HOUSE, NO_RACKS, putBuilding, putObject, stageRaid, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
 const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
@@ -295,8 +295,9 @@ describe('fallen walls of a better step', () => {
     t.step(draw('wall', high));
     expect(t.b.jobs[0]!.cost).toEqual(B.structures.wall!.cost);
     t.until(() => done(t), t.seconds(200));
-    const back = shareOf(B.structures.concreteWall!.cost, B.work.rubbleRefund, false);
-    expect([base(t, high)!.def, have(t, 'stone'), have(t, 'steel')]).toEqual(['wall', had[0]! - B.structures.wall!.cost.stone! + back.stone!, had[1]! + back.steel!]);
+    // Its stone is gone, as with a standing one.
+    const back = shareOf({ steel: B.structures.concreteWall!.cost.steel! }, B.work.rubbleRefund, false);
+    expect([base(t, high)!.def, have(t, 'stone'), have(t, 'steel')]).toEqual(['wall', had[0]! - B.structures.wall!.cost.stone!, had[1]! + back.steel!]);
   });
 
   it('an intact wall gives back all its steel and no stone', () => {
@@ -322,5 +323,17 @@ describe('monsters and better walls', () => {
     t.b.damage[String(wall)] = B.structures.boundWall!.hp - 1;
     t.until(() => base(t, wall)!.wrecked, t.seconds(10));
     expect(base(t, wall)!.def).toBe('boundWall');
+  });
+});
+
+describe('raising and what hangs on the hull', () => {
+  it('a wall behind a rig is raised with the rig in its place, and becomes no door', () => {
+    const t = site();
+    const tile = t.at(8, 4);
+    const hung = putObject(t, 'rig', 8, 4);
+    expect([base(t, tile)!.def, t.reason(draw('door', tile)), t.reason(draw('boundDoor', tile))]).toEqual(['wall', 'occupied', 'occupied']);
+    t.step(draw('boundWall', tile));
+    t.until(() => done(t), t.seconds(300));
+    expect([base(t, tile)!.def, t.b.objects.find((o) => o.id === hung)?.tile]).toEqual(['boundWall', tile]);
   });
 });
