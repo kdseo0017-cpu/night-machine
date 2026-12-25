@@ -38,7 +38,7 @@ describe('the front of a machine', () => {
         expect(own).toContain(f.tile - f.dy * width - f.dx);
         return [f.dx, f.dy];
       });
-      // Clockwise: right, down, left, up.
+      // Clockwise, a quarter each time.
       for (const [i, [dx, dy]] of sides.entries()) expect(sides[(i + 1) % 4]!.map((x) => x + 0)).toEqual([-dy! + 0, dx! + 0]);
     }
   });
@@ -46,7 +46,7 @@ describe('the front of a machine', () => {
   it('is where its otter stands, whatever other side is nearer', () => {
     for (const [turned, flipped] of TURNS) {
       const t = empty();
-      const id = putObject(t, 'smelter', 6, 6, turned, flipped);
+      const id = putObject(t, 'smelter', turned ? 5 : 6, turned ? 6 : 5, turned, flipped);
       give(t, { object: id }, 'ore', 20);
       t.until(() => t.b.otters.some((o) => o.device === id && o.since >= 0 && o.cost === 0), 2 * HOUR);
       const worker = t.b.otters.find((o) => o.device === id)!;
@@ -64,11 +64,11 @@ describe('the front of a machine', () => {
     expect(t.reason({ type: 'crop.mark', tiles: [t.at(x, y)], def: 'mushroom', more: false })).toBe('front');
     // Before a wall of the hull, and before another thing.
     expect(t.reason(place(t, 'researchBench', 5, 1, false, true))).toBe('front');
-    expect(t.reason(place(t, 'smelter', 7, 5, false, true))).toBe('front');
+    expect(t.reason(place(t, 'stove', 7, 5, false, true))).toBe('front');
     // Where the other machine has its own.
-    expect(t.reason(place(t, 'smelter', 7, 6, false, true))).toBe('front');
+    expect(t.reason(place(t, 'stove', 7, 6, false, true))).toBe('front');
     // A plan holds its place as well, and is refused where another machine has its own.
-    t.step(place(t, 'smelter', 6, 1));
+    t.step(place(t, 'stove', 6, 1));
     expect(t.reason(place(t, 'materialRack', 7, 1))).toBe('front');
     // Goods may lie there, and otters walk over it.
     give(t, { tile: t.at(x, y) }, 'stone', 5);
@@ -77,7 +77,7 @@ describe('the front of a machine', () => {
 
   it('turning a machine on its place is moving it, and the old front is free afterwards', () => {
     const t = empty();
-    const id = putObject(t, 'smelter', 6, 5);
+    const id = putObject(t, 'stove', 6, 5);
     expect(front(t, id)).toBe(t.at(7, 5));
     t.step({ type: 'object.move', object: id, tile: t.at(6, 5), turned: false, flipped: true });
     // Until it has turned, both places are kept.

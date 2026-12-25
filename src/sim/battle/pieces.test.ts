@@ -121,7 +121,7 @@ describe('a plan for a turret', () => {
     for (const there of [0, chemfuel]) {
       const t = house(['crafting', 'construction', 'hauling'], { research: ['refinery'], fuel: there > 0 ? 100 : 300 });
       t.b.targets.chemfuel!.amount = 0;
-      putObject(t, 'refinery', 1, 5);
+      putObject(t, 'refinery', 1, 6, true);
       give(t, { tile: t.at(6, 6) }, 'steel', 75);
       if (there > 0) give(t, { tile: t.at(5, 6) }, 'chemfuel', there);
       else give(t, { tile: t.at(5, 6) }, 'shale', chemfuel * per + 60);
@@ -133,6 +133,17 @@ describe('a plan for a turret', () => {
       if (there > 0) expect(books(t, 'chemfuel')).toBe(0);
       expect(Object.values(t.world.state.map.mount)[0]!.def).toBe(FLAME);
     }
+  });
+
+  it('what an otter carries from one rack to another is aboard: nothing is made in its place', () => {
+    const t = house([], { research: ['refinery'] });
+    const need = recipes![FLAME]!.takes[PART]!;
+    t.step({ type: 'debug.goods', item: PART, amount: need }, { type: 'build.place', def: FLAME, tile: t.at(4, 0), turned: false });
+    expect(owed(board(t), PART)).toBe(0);
+    for (const goods of Object.values(t.b.stock)) delete goods[PART];
+    expect(owed(board(t), PART)).toBe(need);
+    Object.assign(t.b.otters[0]!, { carry: { item: PART, amount: need, fresh: 1 }, haul: { item: PART, amount: need, picks: [], to: { at: 'tile', id: t.at(6, 6) } } });
+    expect(owed(board(t), PART)).toBe(0);
   });
 
   it('for a flame turret needs the refinery researched', () => {

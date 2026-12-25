@@ -104,7 +104,7 @@ describe('the start', () => {
 
   it('everything a base needs can be built from the first moment', () => {
     const t = begin();
-    ([['bed', 1, 2], ['workbench', 5, 7, true], ['fuelTank', 3, 2], ['stove', 6, 2], ['smelter', 7, 3, true], ['materialRack', 6, 1], ['freezerRack', 2, 2]] as [string, number, number, boolean?][]).forEach(([def, x, y, flipped]) => expect([def, t.reason(place(def, t.at(x, y), false, flipped))]).toEqual([def, null]));
+    ([['bed', 1, 2], ['workbench', 5, 7, true], ['fuelTank', 3, 2], ['stove', 6, 2], ['smelter', 7, 3], ['materialRack', 6, 1], ['freezerRack', 2, 2]] as [string, number, number, boolean?][]).forEach(([def, x, y, flipped]) => expect([def, t.reason(place(def, t.at(x, y), false, flipped))]).toEqual([def, null]));
   });
 
   it('two modules burn and call what one did; each one more adds to it', () => {

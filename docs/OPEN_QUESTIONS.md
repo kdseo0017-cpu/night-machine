@@ -171,7 +171,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 ### Fronts of machines (addendum 34; built this way, not approved yet, all [Claude, for testing])
 
 - **B3-R44 Two machines never share the place before them.** The one whose otter comes second would stand idle without the player seeing why.
-- **B3-R45 Which tile it is.** Seen from the otter that stands at the machine, the one before the right half. Workbench and research bench begin with it below them, stove, smelter and refinery with it to their right; R turns them clockwise.
+- **B3-R45 Which tile it is.** Workbench, research bench and stove are worked at from a long side: seen from the otter that stands there, it is the tile before the right half. Smelter and refinery are worked at from a narrow end, where their models have the tray. Workbench, research bench, smelter and refinery begin with it below them, the stove with it to its right; R turns them clockwise.
 - **B3-R46 A blocked front** can only come from outside the plans, since none may cover it: nobody gets there, or somebody who is down lies on it. Then the machine says "no way to get there". An otter that only passes its time there makes room.
 - **B3-R47 What is shown.** Two feet in a dashed frame. With something in hand that takes floor, the places of all machines standing and planned show in blue; of the combat rack's eight, those in a wall are left out and those under furniture are faint.
 - **B3-R48 Turning a machine on its place** is an order to move it, as it was with a bed.

@@ -558,7 +558,7 @@ export const lastDay: StartDef = {
     { def: 'materialRack', x: 6, y: 7, turned: false },
     { def: 'stove', x: -4, y: 1, turned: true },
     { def: 'freezerRack', x: -2, y: 1, turned: false },
-    { def: 'smelter', x: 1, y: 6, turned: true },
+    { def: 'smelter', x: 1, y: 6, turned: true, flipped: true }, // its front away from the wall
   ],
   otters: [
     { name: 'otter.name.0', x: 2, y: 2 },
@@ -744,7 +744,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1, // size and trays [Claude, for testing]
       h: 2,
-      front: { x: 1, y: 0 },
+      front: { x: 0, y: 2 }, // at its narrow end, where the tray is [Claude, for testing]
       buildable: true,
       cost: { steel: 30 }, // [approved, for testing]
       buildSeconds: 6,
@@ -792,7 +792,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1,
       h: 2,
-      front: { x: 1, y: 0 },
+      front: { x: 0, y: 2 }, // at its narrow end, where the tray is [Claude, for testing]
       buildable: true,
       cost: { steel: 40, component: 2 },
       buildSeconds: 30,

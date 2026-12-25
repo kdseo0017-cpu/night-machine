@@ -480,14 +480,14 @@ describe('building and repair', () => {
   it('a new machine pushes otters off its tiles', () => {
     const t = bench(1, NO_RACKS);
     supplies(t);
-    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 5), turned: false });
+    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 6), turned: true, flipped: true });
     const o = t.b.otters[0]!;
     t.until(() => {
       const j = t.b.jobs[0];
-      if (j && j.otter >= 0 && j.otter !== o.id && j.done > 0) Object.assign(o, { job: -1, haul: null, device: -1, post: -1, x: t.b.deck.x + 1, y: t.b.deck.y + 5, toX: t.b.deck.x + 1, toY: t.b.deck.y + 5, cost: 0, progress: 0 });
+      if (j && j.otter >= 0 && j.otter !== o.id && j.done > 0) Object.assign(o, { job: -1, haul: null, device: -1, post: -1, x: t.b.deck.x + 1, y: t.b.deck.y + 6, toX: t.b.deck.x + 1, toY: t.b.deck.y + 6, cost: 0, progress: 0 });
       return !j;
     }, t.seconds(60));
-    expect([o.x - t.b.deck.x, o.y - t.b.deck.y]).not.toEqual([1, 5]);
+    expect([o.x - t.b.deck.x, o.y - t.b.deck.y]).not.toEqual([1, 6]);
   });
 });
 
