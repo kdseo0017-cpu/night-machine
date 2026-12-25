@@ -226,6 +226,13 @@ export function owed(g: Board, item: string): number {
   return lack === 0 ? 0 : Math.max(0, lack - g.b.objects.filter((o) => o.makes === item && o.on && underWay(g, o) && !objectBusy(g, o)).length);
 }
 
+/** How much of all dishes together is still wanted while only the plain one is made. What some of the otters leave alone does not stand in for it. */
+function dishesShort(g: Board): number {
+  const { diets } = g.cfg.day;
+  const forAll = (x: string): boolean => g.b.otters.every((o) => diets[o.diet].eats.includes(x));
+  return dishes(g).reduce((sum, x) => sum + (g.b.targets[x]?.amount ?? 0) - (forAll(x) ? stockOf(g, x) : 0), 0);
+}
+
 /** Should another piece of a product be started? */
 export function wanted(g: Board, item: string): boolean {
   const target = g.b.targets[item];
@@ -234,7 +241,7 @@ export function wanted(g: Board, item: string): boolean {
   if (all.includes(item) && plainOnly(g)) {
     if (item !== g.cfg.day.food.plain) return false;
     if (all.some((x) => g.b.targets[x]?.noLimit)) return true;
-    return all.reduce((sum, x) => sum + stockOf(g, x), 0) < all.reduce((sum, x) => sum + (g.b.targets[x]?.amount ?? 0), 0);
+    return dishesShort(g) > 0;
   }
   return target.noLimit || (!target.resting && stockOf(g, item) < target.amount);
 }
@@ -246,7 +253,7 @@ export function moreWanted(g: Board, item: string): number {
   if (!target || target.noLimit) return Infinity;
   const all = dishes(g);
   if (!all.includes(item) || !plainOnly(g)) return Math.max(owed(g, item), target.amount - stockOf(g, item));
-  return all.some((x) => g.b.targets[x]?.noLimit) ? Infinity : all.reduce((sum, x) => sum + (g.b.targets[x]?.amount ?? 0) - stockOf(g, x), 0);
+  return all.some((x) => g.b.targets[x]?.noLimit) ? Infinity : dishesShort(g);
 }
 
 /**

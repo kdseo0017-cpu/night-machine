@@ -96,7 +96,7 @@ shown and what the hospital bed does before there are wounds was decided by the 
 - **B3-F18 A stove with a target for luxury meals only, outside a kitchen,** says that the dish needs a kitchen.
 - **B3-F19 The early meal at 65** never wakes a sleeper.
 - **B3-F20 The top bar** hides foods nobody can have yet. On narrow windows the signs and figures of food are smaller, and below 1320 the word "Food" is left out.
-- **B3-F21 Days of food** *(ops 2026-12-25)* count only what the otters aboard eat by their food switch. When some take luxury meals and others do not, the group with the least decides.
+- **B3-F21 Days of food** *(ops 2026-12-25)* count only what the otters aboard eat by their food switch. When some take luxury meals and others do not, the group with the least decides. While food is short, a dish that not everybody eats does not stand in for the plain one either.
 - **B3-F22 A stove fetches** only for dishes it can begin where it stands and for which the other goods are there (found by the review).
 
 **Construction at the start**
@@ -109,7 +109,7 @@ shown and what the hospital bed does before there are wounds was decided by the 
 - **B3-F24 Price** 20 steel and 2 components, 20 s, no power.
 - **B3-F25 Medicine** makes it 3% faster a level: that of whoever carried the patient there, or its own when it walked. At level 1 rest cure takes about 9.3 hours in the bed and 5.8 in the sick room, instead of 12.
 - **B3-F26 Tiredness** goes at the same pace as exhaustion for a patient there; otherwise a cure could not end after 6 hours.
-- **B3-F27 Cured at night,** it leaves the hospital bed for an ordinary one.
+- **B3-F27 Cured at night,** it leaves the hospital bed for an ordinary one. Without a free one it stays up.
 - **B3-F28 Whoever lies in another bed already** is not moved when a hospital bed becomes free.
 
 *Measurements follow at the end of the stage.*
