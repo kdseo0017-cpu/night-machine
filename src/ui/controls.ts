@@ -30,7 +30,7 @@ export type Tool =
   | { kind: 'dig' }
   /** Pointing at where the machine is to go. */
   | { kind: 'drive' }
-  /** Marking floor for a crop, tile by tile. */
+  /** Racks for a crop, tile by tile. */
   | { kind: 'crop'; def: string }
   /** Aiming the shockwave launcher of an otter. The clock stands meanwhile (main.ts). */
   | { kind: 'shock'; otter: number }
@@ -464,7 +464,6 @@ export class Controls {
         const plan = this.planAt(board, hover);
         // A wreck always has its repair on order: the tool clears it all the same, where it can be cleared.
         if (plan && !(yields(plan) && typeof demolishTarget(board, hover) !== 'string')) return send({ type: 'job.cancel', job: plan.id });
-        if (board.b.crops[String(hover)]) return send({ type: 'crop.clear', tiles: [hover] });
         const target = demolishTarget(board, hover);
         if (typeof target === 'string') return this.refuse(target);
         return send({ type: 'demolish.order', tile: hover });

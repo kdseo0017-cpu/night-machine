@@ -2,7 +2,7 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [painter=both] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes for the plain painter; the
-// parts (first, day, hand, growth, outside, raid, fight, dark, still, lost) do not depend on each
+// parts (first, day, hand, growth, outside, raid, fight, dark, still, lost, sizes) do not depend on each
 // other and can run one by one.
 //
 // `painter` is look, plain or both (one after the other). Here the look is drawn without a graphics card, a few pictures
@@ -583,7 +583,9 @@ await wait(150);
 expect((await page.isVisible('#info [data-move]')) && (await page.isVisible('#info [data-send*="demolish.order"]')), 'the panel of a rack offers to move it and to take it down');
 await shot('20-rack-panel');
 await wordsWhole('rack panel with its actions');
-const there = await nobodyOn([[2, 6], [4, 6], [6, 6], [4, 7]]);
+// A tile with nobody on it: a click there would be for the otter.
+const free = await freeFloor();
+const there = [free.x, free.y];
 await press('#info [data-move]');
 await clickTile(...there);
 expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
@@ -705,6 +707,21 @@ expect(steps.length > 0 && steps.length < 5 && (await page.locator('#guide li.do
 await shot('29-first-steps-left');
 expect(/^[45]일치$/.test(await text('#foodDays')), `the bar says how long the food lasts (${await text('#foodDays')})`);
 await press('#pause');
+// The sign of a material in the price of a card opens what it is and where it comes from, and leaves the card where it is.
+{
+  const drawer = await page.evaluate(() => document.querySelector('#work [data-id="materialRack"]').dataset.in);
+  await press(`[data-drawer="${drawer}"]`);
+  const sign = page.locator('#work [data-product]:visible').first();
+  const item = await sign.getAttribute('data-product');
+  const box = await sign.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await wait(200);
+  expect((await page.isVisible('#info')) && (await page.locator('#info p').count()) > 0, `the sign of ${item} in a price opens its description (${await text('#info')})`);
+  expect((await page.locator('#work button[data-id].on:not([data-id="rebuild"])').count()) === 0, 'and takes no card in hand');
+  await shot('29-sign');
+  await panelWhole('the description of a material');
+  await page.keyboard.press('Escape');
+}
 await press('#foods [data-product="fineMeal"]');
 await shot('30-food');
 await wordsWhole('the food panel');
@@ -803,6 +820,7 @@ await press('#info [data-send*="otter.activity"] >> nth=0');
 await page.keyboard.press('Escape');
 
 // Mushroom tiles are painted with the button held down.
+const cropPlans = async () => (await battle()).jobs.filter((j) => j.layer === 'crop').length;
 const crops = Object.keys((await battle()).crops).length;
 await tool('mushroom');
 const [left, right] = [await at(7, 4), await at(7, 5)];
@@ -811,11 +829,11 @@ await page.mouse.down();
 await page.mouse.move(right.x, right.y, { steps: 8 });
 await page.mouse.up();
 await wait(200);
-expect(Object.keys((await battle()).crops).length === crops + 2, 'two mushroom tiles in one stroke');
+expect((await cropPlans()) === 2, 'plans for two mushroom tiles in one stroke');
 await page.keyboard.press('Escape');
 // The whole stroke goes with one step back; a wall is drawn the same way.
 await press('#work [data-id="undo"]');
-expect(Object.keys((await battle()).crops).length === crops, 'one step back takes the whole stroke');
+expect((await cropPlans()) === 0, 'one step back takes the whole stroke');
 await tool('mushroom');
 await page.mouse.move(left.x, left.y, { steps: 3 });
 await page.mouse.down();
@@ -843,14 +861,17 @@ await page.keyboard.press('Escape');
   expect((await battle()).jobs.length === plans, 'and Ctrl+Z takes them back');
   await press('#pause');
 }
+await debug({ type: 'debug.goods', item: 'stone', amount: 10 });
+await until('the mushroom tiles are built', ({ state: { battle: b } }) => !b.jobs.some((j) => j.layer === 'crop'), 120);
+expect(Object.keys((await battle()).crops).length === crops + 2, 'an otter builds both');
 // Nobody strolls under the mouse meanwhile.
 await until('nobody stands on the mushroom tile', ({ state: { battle: b } }) => !b.otters.some((o) => Math.abs(o.x - b.deck.x - 7) + Math.abs(o.y - b.deck.y - 5) <= 2), 60);
 await press('#pause');
 await clickTile(7, 5);
 await wordsWhole('a mushroom tile');
-await press('#info [data-send*="crop.clear"]');
+await press('#info [data-send*="demolish.order"]');
 await wait(100);
-expect(Object.keys((await battle()).crops).length === crops + 1, 'one is given up');
+expect((await cropPlans()) === 1, 'one is to be taken down');
 const bare = await freeFloor();
 await clickTile(bare.x, bare.y);
 await press('#pause');
@@ -1044,18 +1065,22 @@ await wordsWhole('a turret that waits for the workbench');
 await page.keyboard.press('Escape');
 const up = await playOn('the turret is mounted', mounted, 400);
 expect(Object.values(up.state.map.mount).filter((m) => m.def === 'turret').length === 8, 'the turret from the workbench stands on the wall');
-await playOn('the first component', (w) => (w.state.battle.made.component ?? 0) > 0, 400);
-await speed(1);
 const bench = await find('workbench');
 await clickTile(bench.x, bench.y);
+expect((await battle()).targets.component.amount === 0 && (await status('쉬는 중')), `nothing is made for stock until the player asks for it (${await text('#info')})`);
+await wordsWhole('the workbench at rest');
+await shot('g1-workbench-at-rest');
+// Components are counted one by one: up to six, down and back.
+for (const amount of [5, 6, 1, 6]) {
+  await press(`#info [data-send*='"component","amount":${amount},']`);
+  expect((await battle()).targets.component.amount === amount, `the target of components can be ${amount}`);
+}
+const parts = (await battle()).made.component ?? 0;
+await playOn('the first component', (w) => (w.state.battle.made.component ?? 0) > parts, 400);
+await speed(1);
 await panelWhole('the workbench');
 await wordsWhole('the workbench');
 await shot('g1-workbench');
-// Components are counted one by one: six, eleven, twelve, and back.
-for (const [nth, amount] of [[3, 11], [2, 12], [0, 7], [1, 6]]) {
-  await press(`#info [data-send*="target.set"][data-send*="component"] >> nth=${nth}`);
-  expect((await battle()).targets.component.amount === amount, `the target of components can be ${amount}`);
-}
 expect((await page.locator('#info .target p').count()) === 0, 'no line explains the target');
 await put('researchBench', 3, 6);
 await playOn('the research bench stands', has('researchBench'), 400);
@@ -1744,5 +1769,7 @@ await wait(150);
 expect((await battle()).travel.phase === 'folding', 'the buttons act on the new run');
 }
 await browser.close();
+// ---------------------------------------------------------------- windows of many sizes: a check of its own
+if (plays('sizes') && !look) expect(spawnSync(process.execPath, [join(root, 'tools', 'fit-check.mjs')], { stdio: 'inherit' }).status === 0, 'every panel can be seen and clicked in windows of every size (tools/fit-check.mjs)');
 console.log(problems.length === 0 ? `browser ${tag}: all good` : `browser ${tag}: ${problems.length} problem(s)`);
 process.exit(problems.length === 0 ? 0 : 1);

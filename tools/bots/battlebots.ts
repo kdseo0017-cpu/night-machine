@@ -19,7 +19,8 @@
  * - wraps: the same, but it puts walls around both modules instead of closing the cut.
  * - shutOut: it closes the cut with plain walls, no door, and has its racks on the bare deck behind them.
  * - halves: walls around both modules and between them; a bed and the racks are in the half without the generator.
- * - noCook: the same, but its stock targets for both meals are 0 from the start.
+ * - noCook: the same, but its stock targets for both meals stay 0.
+ * - noTargets: the same, but it never sets a stock target: what the start gives is all it ever keeps.
  * - noShale: the same, but its rig is off.
  * - overwork: the same, with every otter on overwork all the time.
  * - oneModule: the same, but it never buys a module; everything else on its list follows at once.
@@ -45,7 +46,7 @@ import { materials, total } from '../../src/sim/battle/goods';
 import type { GameCommand } from '../../src/sim/types';
 import { defencePlans, withDefence, type DefenceBot } from './defence';
 
-export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'digger' | 'idle' | DefenceBot;
+export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'digger' | 'idle' | DefenceBot;
 
 export type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module' | 'researchBench' | 'refinery';
 
@@ -58,6 +59,8 @@ export interface Plan {
   shale: number;
   /** Its stock targets for meals are 0. */
   noMeals?: boolean;
+  /** It sets no stock target of any kind. */
+  noTargets?: boolean;
   overwork?: boolean;
   /** What it has researched, in this order; the mortar and the refinery are bought as soon as they are open. */
   finds?: readonly string[];
@@ -87,6 +90,7 @@ const PLANS: Record<BotName, Plan | null> = {
   shutOut: { buys: SENSIBLE, shale: 500, roams: true, parts: true },
   halves: { buys: SENSIBLE, shale: 500, roams: true, wraps: true, parts: true },
   noCook: { buys: SENSIBLE, shale: 500, roams: true, noMeals: true },
+  noTargets: { buys: SENSIBLE, shale: 500, roams: true, noTargets: true },
   overwork: { buys: SENSIBLE, shale: 500, roams: true, overwork: true },
   oneModule: { buys: SENSIBLE.filter((x) => x !== 'module'), shale: 500, roams: true },
   stays: { buys: SENSIBLE, shale: 500, roams: false },
@@ -136,6 +140,10 @@ const OPENING: readonly (readonly [def: string, ...Spot])[] = [
 ];
 /** Times it gives an order of the opening that comes to nothing, before it goes on to the next. */
 const TRIES = 5;
+/** Simple meals it keeps in stock as soon as it has a stove. */
+const MEALS = 6;
+/** Components it keeps in stock as soon as it has a workbench: as many as a mortar takes. */
+const COMPONENTS = 6;
 
 /** Wall tiles for new turrets, in the order they are filled (deck coordinates): corners, middles, then around. */
 const WALLS: readonly Spot[] = [
@@ -321,7 +329,9 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     }
     if (!plan || world.clock.tick % 30 !== 0) return [];
     // Steel is made as long as there is ore: in the dark there is little else to do.
-    if (plan.buys.length > 0 && b.targets.steel?.noLimit === false) return [{ type: 'target.set', item: 'steel', amount: b.targets.steel.amount, noLimit: true }];
+    if (plan.buys.length > 0 && !plan.noTargets && b.targets.steel?.noLimit === false) return [{ type: 'target.set', item: 'steel', amount: b.targets.steel.amount, noLimit: true }];
+    if (!plan.noMeals && !plan.noTargets && b.targets.simpleMeal && b.targets.simpleMeal.amount < MEALS && b.objects.some((o) => battle.objects[o.def]?.device?.dishes)) return [{ type: 'target.set', item: 'simpleMeal', amount: MEALS, noLimit: false }];
+    if (!plan.noTargets && b.targets.component && b.targets.component.amount < COMPONENTS && b.objects.some((o) => battle.objects[o.def]?.device?.makes.includes('component'))) return [{ type: 'target.set', item: 'component', amount: COMPONENTS, noLimit: false }];
     // Research, once there is a bench: the smith does it before everything else, and goes back to its smelter afterwards.
     const finds = plan.finds ?? FINDS;
     const next = finds.find((x) => !b.research.done.includes(x));
@@ -332,7 +342,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       if (smith && smith.marks.crafting !== (next ? 'normal' : 'first')) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: next ? 'normal' : 'first' }];
     }
     const refined = Math.ceil(plan.shale / (battle.items.chemfuel?.fuel ?? 1));
-    if (b.targets.chemfuel && b.targets.chemfuel.amount !== refined && refined > 0) return [{ type: 'target.set', item: 'chemfuel', amount: refined, noLimit: false }];
+    if (!plan.noTargets && b.targets.chemfuel && b.targets.chemfuel.amount !== refined && refined > 0) return [{ type: 'target.set', item: 'chemfuel', amount: refined, noLimit: false }];
     const first = opening[opened];
     if (first && drive === 'anchored') {
       const [def, x, y, turned = false] = first;
@@ -564,7 +574,7 @@ function fuelAboard(b: BattleState, { battle }: GameConfig): number {
 
 /** What a building takes, a turret what its finished part is made of. */
 function costOf({ battle }: GameConfig, def: string): Goods {
-  return materials(battle, battle.structures[def]?.cost ?? battle.objects[def]?.cost ?? {});
+  return materials(battle, battle.structures[def]?.cost ?? battle.objects[def]?.cost ?? battle.day.crops[def]?.cost ?? {});
 }
 
 /** Pieces nobody has plans for yet. What has gone into a finished turret is not asked for again. */

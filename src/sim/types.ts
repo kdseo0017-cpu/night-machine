@@ -142,7 +142,7 @@ export type GameCommand =
   /** This otter does what is on the tile first: a plan, a repair, a stint at a machine. */
   | { type: 'otter.do'; otter: number; tile: number }
   | { type: 'otter.help'; otter: number; patient: number }
-  /** Mark tiles for a crop, those that can take it. Rejects: unknownDef, and as the first tile when none can: notDeck, occupied, edge. */
+  /** Order racks for a crop on these tiles, those that can take one. Rejects: unknownDef, and as the first tile when none can: notDeck, occupied, edge. */
   /** `more` = goes on with the stroke of the command before, so undo takes both back together. */
   | { type: 'crop.mark'; tiles: TileIndex[]; def: string; more?: boolean }
   /**
@@ -150,8 +150,6 @@ export type GameCommand =
    * Rejects: noRock, tooFar, unchanged, notAnchored (marking while the machine drives or is about to).
    */
   | { type: 'dig.mark'; tiles: TileIndex[]; on: boolean }
-  /** Give crop tiles up, with what grows on them. Rejects: noCrop. */
-  | { type: 'crop.clear'; tiles: TileIndex[] }
   /** Raw crops wanted aboard; -1 = by the number of otters. Rejects: badAmount, unchanged. */
   | { type: 'crop.limit'; amount: number }
   /** Join a module whose top-left tile this is. Rejects: tier, notAnchored, noJoint, overlap, rock, occupied (one is being joined). */

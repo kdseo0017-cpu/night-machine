@@ -216,14 +216,14 @@ export function targetHtml(board: Board, item: string): string {
     ${line}</div>`;
 }
 
-/** The panel behind a number at the top of the screen. */
-export function productHtml(board: Board, item: string): string {
-  if (!board.cfg.day.items[item]) return `<b class="title">${swatch(item)}${escape(t(`item.${item}`))}</b>${targetHtml(board, item)}`;
+/** The panel behind a number at the top of the screen, or the sign of a material in a price. `about` = its short description. */
+export function productHtml(board: Board, item: string, about: string): string {
+  if (!board.cfg.day.items[item]) return `<b class="title">${swatch(item)}${escape(t(`item.${item}`))}</b><p>${escape(about)}</p>${targetHtml(board, item)}`;
   const { b, cfg } = board;
   const foods = kindsIn(cfg, Object.fromEntries(Object.keys(cfg.day.items).map((x) => [x, 1])));
   const rows = foods.map((x) => `<tr><td>${swatch(x)}${escape(t(`item.${x}`))}</td><td>${total(b, x)}</td></tr>`);
   return `<b class="title">${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>
-    <table class="why">${rows.join('')}</table>${b.targets[item] ? targetHtml(board, item) : cropLimitHtml(board, item)}`;
+    <table class="why">${rows.join('')}</table><div class="label">${escape(t(`item.${item}`))}</div><p>${escape(about)}</p>${b.targets[item] ? targetHtml(board, item) : cropLimitHtml(board, item)}`;
 }
 
 /** Colour of the days of food: green, yellow, red. */
@@ -256,11 +256,10 @@ export function cropHtml(board: Board, tile: number): string {
   const ripe = crop.sown && left <= 0;
   const full = total(board.b, def.item) >= cropGoal(board);
   const line = !crop.sown ? t('crop.bare') : !ripe ? t('crop.grows', { n: Math.ceil(left) }) : t(full ? 'crop.enough' : 'crop.ripe', { n: def.yield });
-  const parts = [`<b class="title">${escape(t('thing.crop'))}</b><p>${escape(t('about.crop', { item, hours: def.hours, n: def.yield }))}</p>`];
+  const parts = [`<b class="title">${escape(t(`thing.${crop.def}`))}</b><p>${escape(t('about.crop', { item, hours: def.hours, n: def.yield }))}</p>`];
   parts.push(crop.sown ? meter(line, percent(Math.min(1, crop.grown / def.hours)), 100, itemLook(def.item).light, '%') : `<div>${escape(line)}</div>`);
   if (nobodyMay(board, 'growing')) parts.push(`<div class="state"><div class="bad">${escape(t('crop.nobody'))}</div>${toTable()}</div>`);
   parts.push(cropLimitHtml(board, def.item));
-  parts.push(`<div class="row do">${sender({ type: 'crop.clear', tiles: [tile] }, escape(t('crop.clear')))}</div>`);
   return parts.join('');
 }
 

@@ -159,6 +159,15 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - Browser walk: two checks name "day 8, 22:xx" and "day 9, 06:00" for the saves around the dark.
 - Design: `raids-screen.md` 1.10.5 ("because raids come every two days") and `body-rooms-care.md` ("Raids come every 1 to 3 days here"), where the length of a hospital stay was weighed against it. Research of 16 to 48 hours a project was planned for a first dark era on day 9.
 
+### Corner turrets, no stock targets, mushroom racks (addendum 34; built this way, not approved yet, all [Claude, for testing])
+
+- **B3-R38 Who looks out through a corner:** whoever stands on top of a wall, so turrets, the cone of the flame turret and the sight a mortar shares. Otters on firing steps look from the outer walls they touch, so they see the inside as well; it changes nothing for them. Two walls that touch only at their corner still leave no gap for anyone on the floor.
+- **B3-R39 Targets of the starts.** The new game and the big raid have none. The start on the last day comes with a kitchen at work and keeps its target of 6 simple meals; components are 0 there too, since it has no workbench.
+- **B3-R40 A stove without a target rests** ("nothing to make now"), also when it has no mushrooms: lacking something is only said of a machine that is to make something.
+- **B3-R41 The step "food" in the list of first things** is done when there are a stove, a mushroom rack and a target for some dish. Its line now also asks for the target.
+- **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
+- **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
+
 ### In the design, not in stage 1
 
 - **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.
@@ -603,6 +612,20 @@ Third pass (2026-12-22):
 - Working out every turret's target each tick costs little: 62 monsters against 8 turrets and a mortar take 0.08 ms a tick instead of 0.03, 22 turrets and 10 mortars 0.28 instead of 0.04. A tick is 33 ms long.
 - Extra firing steps do not pay for the bots: the stepper wins less often than the saver. They fill three corners and two sides with steps before they save for the mortar, and never send an otter by hand.
 
+## Small windows (2026-12-25)
+
+The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.
+
+### Claude's choices (built this way, not approved yet)
+
+- **SW-R1 The bar** takes two rows in a narrow window: time, signal, power and the speed buttons above, stocks and food below. In any window, when large numbers would push the buttons at its end out, names give way step by step; the mouse still says them.
+- **SW-R2 One strip at the bottom:** groups over tools, then the drive button, the fuel and a smaller lever. Cards, orders and the arrows for driving stand above it.
+- **SW-R3 In a low window** the cards step aside while one of their things is in hand; the tool put away, or a click on the group, brings them back.
+- **SW-R4 The first list** shows as many lines as the column has room for; a click opens it whole beside the column.
+- **SW-R5 The panel of a thing** folds up to its title by a click on it. For an otter that can be sent somewhere it starts folded, for the next click belongs to the base.
+- **SW-R6 The view** is centred in the part that the panels leave free, and again when the window changes, unless the player has moved it.
+- `tools/fit-check.mjs` looks at every panel in nine window sizes and both languages.
+
 ## The look in the game (2026-12-22)
 
 The look of round 7 is approved (`docs/DECISIONS.md`); these are the places where the real game needed something the round did not show.
@@ -682,6 +705,9 @@ Shapes and signs:
 
 Speed:
 
-- **LK-R13 Pixels.** The 3D picture has at most 2.1 million pixels in high quality and 1.1 million in low, and is stretched to the window beyond that. Panels and text stay sharp.
+- **LK-R13 Pixels.** The 3D picture has at most 2.1 million pixels in high quality, 1.1 million in low and 0.65 million in light, and is stretched to the window beyond that. Panels and text stay sharp.
+- **LK-R66 The light picture** (director, 2026-12-25: the visuals may be cut, the way it plays may not) is the same picture with less work for every point of it. Gone are: the shadows of searchlights and blasts, the shimmer of hot air, two thirds of the motes. Simpler are: the gloss of metal, the contact shadow, the edges of fire and smoke. The sun's shadow is drawn with every second picture. Everything that tells the player something stays.
+- **LK-R67 Its size follows the computer.** When fewer than 45 pictures a second come for a second and a half, the 3D picture loses a fifth of its points, three times at most, down to half; it grows back after 20 good seconds, and later each time that was too much. Panels, marks and text keep their size. If the script is what takes the time, nothing changes. *[Claude, for testing]*
+- **LK-R68 A page for weak computers** (`node tools/build.mjs light`) starts in the light picture whatever another page has stored, and keeps its own choice of picture.
 - **LK-R20 A lost graphics card.** After the second loss within five minutes the plain drawing takes over and says so. The player's choice in the options stays; one click there, or the next start, brings the full picture back.
-- **LK-R14 Measure speed** plays ten seconds five times: the plain drawing, low, high, high from far away (60 monsters each), and high with 200.
+- **LK-R14 Measure speed** plays ten seconds six times: light, the plain drawing, low, high, high from far away (60 monsters each), and high with 200.

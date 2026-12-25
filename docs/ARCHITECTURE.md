@@ -72,7 +72,7 @@ Some data is only a function of the state, costly to recompute and needed often:
 - **Who comes** (`raid.ts`, `whoComes`): the size of a raid is counted in ordinary monsters; `raids.mix` says from which raid on a share of another kind comes and how much room each takes. `start.firstRaid.monsters` names the first raid outright (the third start).
 - **Derived** (`derive.ts`, `BattleDerived`): who can walk and see where, the strike places around the machine, lookup tables of the monsters, sight already worked out, and two flow fields (`field.ts`): outside to the nearest place at a wall with room, inside to the nearest otter. The fields are recomputed only at the start of a tick, so a loaded battle walks the same way. Breaking through a wall costs by that tile's own building.
 - **Order after a load**: a save sorts the keys of every object. Piles of goods are therefore walked in the config's order (`kindsIn`), never in their own; objects keyed by tile always iterate in ascending order.
-- **Sight** (`sight.ts`) is exact whole-number arithmetic. Terrain keeps `blocksMove` and `blocksSight` apart.
+- **Sight** (`sight.ts`) is exact whole-number arithmetic. Two sight-blocking tiles that touch only at their corner leave no gap, except for whoever stands on top of a wall: it looks out between its two neighbours, so a turret on a corner sees outside and inside. Terrain keeps `blocksMove` and `blocksSight` apart.
 - **Placement** (`placement.ts`) holds the pure checks behind the building commands. The screen's green / red preview and field of fire use the same functions, so what it promises is what the command does.
 
 ## The screen (`src/ui`)
@@ -88,10 +88,11 @@ Some data is only a function of the state, costly to recompute and needed often:
   - `tiers.ts` holds every number of the light: day, night, dark era, room, lamps, signs. `lights.ts` turns them into at most six real lamps (four with shadows); the room light is a light map baked per zone, so the lever scene costs nothing per lamp.
   - `fx.ts` is stateless per picture: a happening is a place, a seed and an age, and all that is seen follows from these. `strokes.ts` holds its brushes. `gl/baked.ts` and `gl/clouds.ts` draw the baked fire and smoke of a mortar shell, `gl/bend.ts` the bent air of a shockwave; `tools/shrink-bake.py` made its small files in `look/baked/` out of look-dev round 7's.
   - `gl/post.ts` finishes the picture: bloom, contact shadow, tone curve. In a fast game it also blends each picture with the last ones (`flow.ts` says how much), or the crowd would blink; `tools/flash-check.mjs` measures it (`--speed=12`).
+  - The light quality (`Quality` in `painter.ts`) has its own small surface shader, `gl/lean.ts`; `gl/budget.ts` changes the size of its picture, `gl/cells.ts` leaves out the ground that is not in view, and `gl/uploads.ts` (all qualities) sends a list of numbers to a shader only when it has changed.
   - `outside.ts` draws what is outside the hull: the rig, rock, ore and shale, the hand drills, and their weak lamps at night.
   - `groundsigns.ts` throws previews, fields of fire, plans and the mortar's arc on the world as light.
   - Limits: 300 draw calls, 1 million triangles, 16 lights with 4 shadows, 256 MB of baked textures (a quarter in low quality), 20 MB for the single HTML file. `nightMachine.painter()` gives the counts of the last picture.
-- `measure.ts` is "Measure speed" in the settings: the same busy night raid drawn five ways, ten seconds each, with a table to photograph.
+- `measure.ts` is "Measure speed" in the settings: the same busy night raid drawn six ways, ten seconds each, with a table to photograph.
 - `controls.ts` holds the tool in hand; `overlay.ts` draws previews and signs; `hud.ts` fills the panels, `panels.ts` the table of work and the stock targets, `research.ts` the rows of projects at a bench, `notes.ts` the notices; `words.ts` turns a thing, an otter or a time into text and HTML; `i18n.ts` has every text in English and Korean.
 
 ## Engine boundary (enforced)

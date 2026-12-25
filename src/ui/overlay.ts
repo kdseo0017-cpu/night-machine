@@ -402,7 +402,7 @@ export class Overlay {
 
   // ---- the alarm's arrow
 
-  private arrow(ctx: Ctx, { camera }: Show, session: Session, board: Board, beat: number, textBottom: number): void {
+  private arrow(ctx: Ctx, { camera, covered }: Show, session: Session, board: Board, beat: number, textBottom: number): void {
     const { b } = board;
     if (!b.raid) return;
     // Its work is done once they are at the wall: it fades within a few seconds.
@@ -416,11 +416,12 @@ export class Overlay {
     const midY = camera.screenY(b.deck.y + b.deck.size / 2);
     const unit = camera.height / 720;
     // From the base toward the raid's side, but inside the part of the screen that no panel covers.
-    const left = 205 * unit;
-    const right = camera.width - 60 * unit;
+    const { dots } = camera;
+    const left = covered ? (covered.left + 40) * dots : 205 * unit;
+    const right = camera.width - (covered ? (covered.right + 40) * dots : 60 * unit);
     // Half an arrow below the messages.
     const top = textBottom + 32 * unit;
-    const bottom = camera.height - 150 * unit;
+    const bottom = camera.height - (covered ? (covered.bottom + 32) * dots : 150 * unit);
     let far = camera.scale * 9.2;
     if (dx > 0) far = Math.min(far, (right - midX) / dx);
     if (dx < 0) far = Math.min(far, (left - midX) / dx);
@@ -428,7 +429,8 @@ export class Overlay {
     if (dy < 0) far = Math.min(far, (top - midY) / dy);
     far = Math.max(far, camera.scale * 2);
     // Messages run to about this far from the middle of the screen.
-    this.arrowBelowText = dy < 0 && Math.abs(midX + dx * far - camera.width / 2) < 230 * unit;
+    const words = covered ? (left + right) / 2 : camera.width / 2;
+    this.arrowBelowText = dy < 0 && Math.abs(midX + dx * far - words) < (covered ? 230 * dots : 230 * unit);
     ctx.save();
     ctx.setTransform(unit, 0, 0, unit, midX + dx * far, midY + dy * far);
     // It points at the base, the way they come.

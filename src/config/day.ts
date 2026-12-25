@@ -42,6 +42,9 @@ export interface CropDef {
   item: string;
   hours: number;
   yield: number;
+  /** What the rack it grows in costs, and the time it takes to build. */
+  cost: Record<string, number>;
+  buildSeconds: number;
   sowSeconds: number;
   harvestSeconds: number;
 }
@@ -310,7 +313,7 @@ export const dayNumbers: DayConfig = {
     preservedMeal: { nutrition: 80, keeps: null, memory: null },
     mushroom: { nutrition: 30, keeps: 480, memory: 'rawFood' },
   }, // nutrition [director]
-  crops: { mushroom: { item: 'mushroom', hours: 72, yield: 6, sowSeconds: 10, harvestSeconds: 10 } }, // [director]
+  crops: { mushroom: { item: 'mushroom', hours: 72, yield: 6, cost: { stone: 5 }, buildSeconds: 4 /* [director 2026-12-25, for testing] */, sowSeconds: 10, harvestSeconds: 10 } }, // [director]
   cropLimit: { perOtter: 8, most: 200 },
   rooms: {
     bedroom: { tag: 'bed', least: 1, most: 1, workFactor: 1, sleepMemory: 'bedroomSleep' },
@@ -344,15 +347,16 @@ export const dayNumbers: DayConfig = {
   targets: {
     // Starting values [Claude, for testing].
     steel: { amount: 150, most: 999, steps: [10, 50] },
-    component: { amount: 6, most: 999, steps: [1, 5] }, // as many as a mortar takes: 18 steel
-    // Off: turrets are made for the places the player marks.
+    // Off: a bench or a stove makes several things, and what of them is kept in stock is for the player to say [director
+    // 2026-12-25]. What a plan waits for is made all the same.
+    component: { amount: 0, most: 999, steps: [1, 5] },
     turret: { amount: 0, most: 99, steps: [1, 5] },
     mortar: { amount: 0, most: 99, steps: [1, 5] },
     flame: { amount: 0, most: 99, steps: [1, 5] },
     charge: { amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
     chemfuel: { amount: 100, most: 999, steps: [10, 50] }, // two thirds of a dark era
-    fineMeal: { amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
-    simpleMeal: { amount: 6, most: 99, steps: [1, 5] }, // [director 2026-12-24]
+    fineMeal: { amount: 0, most: 99, steps: [1, 5] },
+    simpleMeal: { amount: 0, most: 99, steps: [1, 5] },
   },
   restartShare: 0.8, // [director, for testing]
   table: {

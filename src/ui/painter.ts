@@ -103,6 +103,8 @@ export interface Painter {
   settle(session: Session): void;
   /** Draws one frame. `real` = seconds since the last one. */
   draw(session: Session, signs: Signs, real: number): void;
+  /** After every picture: seconds since the last one, and how long the script took. A picture for a slow computer changes its size by it. */
+  paced?(seconds: number, script: number): void;
   /** Makes one unit of the marks' canvas one tile, at a height over the deck. */
   tiles(up?: number): void;
   /** How high the marks of a thing on this tile have to be drawn. */

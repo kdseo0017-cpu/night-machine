@@ -85,6 +85,8 @@ export const HOUSE: StartDef = {
   goods: { stone: 60, steel: 60, preservedMeal: 15 },
   piles: [],
   fuel: 100,
+  // What a kitchen and a bench of the tests keep in stock.
+  targets: { simpleMeal: 6, component: 6 },
   // Everything is found out, so that every thing can stand anywhere; ./research.test.ts looks at the rest.
   research: Object.keys(battleConfig.battle.research),
   signal: 30,
@@ -287,6 +289,13 @@ export function putObject(t: Bench, def: string, x: number, y: number, turned = 
 }
 
 /** The first object of a kind. */
+/** A finished rack for a crop, or null = away with it. */
+export function setCrop(t: Bench, tile: number, def: string | null): void {
+  if (def) t.b.crops[String(tile)] = { def, sown: false, grown: 0, work: 0 };
+  else delete t.b.crops[String(tile)];
+  t.b.objectsRev++;
+}
+
 export function objectOf(t: Bench, def: string): DeckObject {
   return t.b.objects.find((o) => o.def === def)!;
 }

@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { seesTile } from './sight';
 
-/** '#' blocks sight, '@' the shooter (its own tile never blocks it), anything else is open. */
+/** '#' blocks sight, '@' the shooter on the floor, 'T' one on top of a wall (its own tile never blocks it), anything else is open. */
 function seen(rows: string[]): string[] {
   let sx = -1;
   let sy = -1;
   rows.forEach((r, y) => {
-    if (r.includes('@')) [sx, sy] = [r.indexOf('@'), y];
+    const x = r.search(/[@T]/);
+    if (x >= 0) [sx, sy] = [x, y];
   });
-  const blocks = (x: number, y: number): boolean => rows[y]?.[x] === '#';
-  return rows.map((r, y) => [...r].map((c, x) => (c === '#' || c === '@' ? c : seesTile(blocks, sx, sy, x, y) ? 'o' : '.')).join(''));
+  const blocks = (x: number, y: number): boolean => '#T'.includes(rows[y]?.[x] ?? ' ');
+  return rows.map((r, y) => [...r].map((c, x) => ('#@T'.includes(c) ? c : seesTile(blocks, sx, sy, x, y) ? 'o' : '.')).join(''));
 }
 
 describe('sight: five points of the shooter to the centre of the target (director 2026-12-22)', () => {
@@ -37,22 +38,30 @@ describe('sight: five points of the shooter to the centre of the target (directo
     const view = seen([
       '         ', //
       '         ',
-      '####@####',
+      '####T####',
       '         ',
       '         ',
     ]);
-    expect(view).toEqual(['ooooooooo', 'ooooooooo', '####@####', 'ooooooooo', 'ooooooooo']);
+    expect(view).toEqual(['ooooooooo', 'ooooooooo', '####T####', 'ooooooooo', 'ooooooooo']);
   });
 
-  it('a turret on a corner sees three quarters outward and nothing inside', () => {
+  it('a turret on a corner sees outward and into the base (director 2026-12-25)', () => {
     const view = seen([
       '         ', //
-      '  @##### ',
+      '  T##### ',
       '  #      ',
       '  #      ',
       '         ',
     ]);
-    expect(view).toEqual(['ooooooooo', 'oo@#####.', 'oo#......', 'oo#......', 'oo.......']);
+    expect(view.map((r) => r.slice(0, 8))).toEqual(['oooooooo', 'ooT#####', 'oo#ooooo', 'oo#ooooo', 'oo.ooooo']);
+  });
+
+  it('whoever stands on the floor in the same corner sees nothing through it', () => {
+    expect(seen(['         ', '  @##### ', '  #      ', '  #      ', '         '])).toEqual(['ooooooooo', 'oo@#####.', 'oo#......', 'oo#......', 'oo.......']);
+  });
+
+  it('a turret on top of a wall still sees nothing through two other walls that touch at a corner', () => {
+    expect(seen(['T    ', '  #  ', ' #   ', '     ', '     '])[4]?.[4]).toBe('.');
   });
 
   it('is the same in all four directions', () => {

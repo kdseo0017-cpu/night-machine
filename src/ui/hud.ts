@@ -23,8 +23,15 @@ import type { Portrayed } from './painter';
 import { aboard, foodClass, moodColor, moodStep, productHtml, roomHtml, tableHtml } from './panels';
 import { known, lockText, showAs } from './research';
 import type { Session } from './session';
+import type { Edges } from './show';
 import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, otterHtml, panelHtml, spanText, tileHtml } from './words';
+
+/**
+ * Below this many pixels the panels take their small arrangement (`small` in style.css): the bar in two rows, everything
+ * at the bottom in one strip, the machine in the space between. `narrow` = the width alone asks for it.
+ */
+const ROOM = { width: 1280, height: 700 };
 
 /** Pixels of a picture on the build panel. */
 const ICON = 80;
@@ -36,11 +43,6 @@ function drawers(config: GameConfig): { id: string; things: string[] }[] {
   const placed = DRAWERS.map(({ id, things }) => ({ id, things: things.filter((x) => all.includes(x)) }));
   placed[placed.length - 1]?.things.push(...all.filter((x) => !DRAWERS.some((g) => g.things.includes(x))));
   return placed;
-}
-
-/** What a thing on the build panel is called: a crop is a bed of earth there. */
-function nameOf(config: GameConfig, def: string): string {
-  return t(config.battle.day.crops[def] ? 'thing.crop' : `thing.${def}`);
 }
 
 /** The numbers that fixed texts mention. More modules burn more. */
@@ -135,6 +137,11 @@ export class Hud {
   private current: Session | null = null;
   guideOpen = true;
   readonly guideList = new GuideList();
+  /** A small window shows only the lines there is room for; a click on them opens the whole list beside the column. */
+  private guideWhole = false;
+  /** The panel at the right folds up to its title in a small window, by a click on that; and what it was about then. */
+  private folded = false;
+  private foldedFor = '';
   /** What the list was last fitted to. */
   private guideKey = '';
   eraOpen = false;
@@ -166,7 +173,11 @@ export class Hud {
         else if (chip) this.follow(this.current, chip);
         else if (product) this.controls.look(product);
         else if (close === 'info') this.controls.reset();
-        else if (close === 'guide') this.guideOpen = false;
+        else if (close === 'guide') {
+          // The whole list beside the column folds up first.
+          if (this.small && this.guideWhole) this.guideWhole = false;
+          else this.guideOpen = false;
+        }
         else if (close === 'eraBox') this.eraOpen = false;
         else if (close === 'table') this.actions.window('');
         else if (close === 'raidResult') this.notes.result = -1;
@@ -178,6 +189,35 @@ export class Hud {
         this.clicked();
       });
     }
+    byId('guide').addEventListener('click', (e) => {
+      const { classList } = byId('guide');
+      if ((e.target as HTMLElement).closest('[data-close]') || !(classList.contains('cut') || classList.contains('whole'))) return;
+      this.guideWhole = !this.guideWhole;
+      this.clicked();
+    });
+    byId('info').addEventListener('pointerdown', (e) => {
+      if (this.small && e.button === 0 && (e.target as HTMLElement).closest('.title')) this.folded = !this.folded;
+    });
+    // The strip and the lines change their height with the language, a raid, an open drawer and the window.
+    const watch = new ResizeObserver(() => this.edges());
+    for (const id of ['bar', 'era', 'banner', 'work', 'orders', 'replay', 'right', 'course']) watch.observe(byId(id));
+    // The sign of a material in the price of a card tells about the material, and the card stays where it is.
+    let onSign = false;
+    this.work.addEventListener('pointerdown', (e) => {
+      const product = e.button === 0 ? (e.target as HTMLElement).closest<HTMLElement>('[data-product]')?.dataset.product : undefined;
+      onSign = product !== undefined;
+      if (!product) return;
+      this.controls.look(product);
+      this.clicked();
+    });
+    this.work.addEventListener(
+      'click',
+      (e) => {
+        if (onSign) e.stopPropagation();
+        onSign = false;
+      },
+      true,
+    );
     byId('hud').addEventListener('contextmenu', (e) => e.preventDefault());
     byId('hud').addEventListener('pointermove', (e) => (this.at = { x: e.clientX, y: e.clientY }));
     byId('hud').addEventListener('pointerover', (e) => (this.asked = (e.target as HTMLElement).closest<HTMLElement>('[data-ask]')));
@@ -204,6 +244,7 @@ export class Hud {
       ['era', this.eraOpen],
       ['info', this.controls.panel],
       ['drawer', this.drawer !== ''],
+      ['guide', this.small && this.guideWhole && this.guideOpen],
     ].flatMap(([name, is]) => (is ? [name as string] : []));
     this.opened = [...this.opened.filter((x) => open.includes(x)), ...open.filter((x) => !this.opened.includes(x))];
   }
@@ -228,17 +269,55 @@ export class Hud {
       case 'drawer':
         this.drawer = '';
         return;
+      case 'guide':
+        this.guideWhole = false;
+        return;
       default:
         this.controls.leave();
     }
   }
 
-  /** Panels keep their share of the screen on large windows. */
+  /** Panels keep their share of the screen on large windows, and get their own arrangement in small ones. */
   fit(): void {
+    if (this.fitted.w === innerWidth && this.fitted.h === innerHeight) return;
+    this.fitted = { w: innerWidth, h: innerHeight };
+    const root = document.documentElement;
+    this.small = innerWidth < ROOM.width || innerHeight < ROOM.height;
+    flag(root, 'small', this.small);
+    flag(root, 'narrow', innerWidth < ROOM.width);
+    flag(root, 'low', innerHeight < ROOM.height);
+    this.edges();
     const scale = Math.max(1, Math.min(2, Math.min(innerHeight / 800, innerWidth / 1300)));
     if (scale === this.scale) return;
     this.scale = scale;
     for (const id of ['hud', 'intro', 'result', 'fresh']) byId(id).style.zoom = String(scale);
+  }
+
+  private fitted = { w: 0, h: 0 };
+  /** Is the window too small for the usual arrangement? */
+  private small = false;
+  /** What the panels take at the edges of a small window, for the camera. */
+  covered: Edges | null = null;
+  /** Where the lines at the top end, in a small window. */
+  private linesEnd = 0;
+
+  /** Small windows: what opens over the base stands between the lines at the top and whatever stands at the bottom. */
+  private edges(): void {
+    if (!this.small) {
+      this.covered = null;
+      return;
+    }
+    const box = (id: string): DOMRect => byId(id).getBoundingClientRect();
+    const lines = ['era', 'banner'].map((id) => box(id).bottom);
+    const bar = box('bar').bottom;
+    this.linesEnd = Math.max(bar, ...lines);
+    const strip = box('right').top;
+    const foot = Math.min(strip, ...['work', 'orders', 'replay', 'course'].map(box).filter((q) => q.height > 0).map((q) => q.top));
+    const { style } = byId('hud');
+    style.setProperty('--head', `${Math.round(this.linesEnd)}px`);
+    style.setProperty('--foot', `${Math.round(innerHeight - foot)}px`);
+    // One line under the bar counts; what comes and goes below it, or above the strip, does not move the view.
+    this.covered = { left: Math.round(box('left').right) + 8, right: 8, top: Math.round(bar) + 40, bottom: Math.round(innerHeight - strip) + 8 };
   }
 
   /** Puts every fixed text on screen in the current language. */
@@ -262,6 +341,7 @@ export class Hud {
 
   /** Where the first line of the messages ends, in pixels of the window. */
   get textBottom(): number {
+    if (this.small) return this.linesEnd + 40;
     return byId('banner').hidden ? 130 * this.scale : 166 * this.scale;
   }
 
@@ -328,8 +408,9 @@ export class Hud {
       tab.dataset.drawer = id;
       tab.textContent = t(`drawer.${id}`);
       tab.addEventListener('click', () => {
+        const back = this.shelfAside && this.drawer === id;
         this.controls.reset();
-        this.drawer = this.drawer === id ? '' : id;
+        this.drawer = this.drawer === id && !back ? '' : id;
         this.explained = '';
         this.clicked();
       });
@@ -341,7 +422,7 @@ export class Hud {
         const { w = 1, h = 1 } = config.battle.objects[def] ?? {};
         this.icons.set(def, { canvas, thing: { def, w, h, gun: config.buildings[def]?.layer === 'mount' } });
         const tool: Tool = def === 'module' ? { kind: 'module' } : config.battle.day.crops[def] ? { kind: 'crop', def } : { kind: 'build', def, turned: false };
-        add(shelf, def, nameOf(config, def), canvas, () => {
+        add(shelf, def, t(`thing.${def}`), canvas, () => {
           // What is not found out yet says so under the mouse.
           if (lockText(session.board(), def) === '') this.controls.take(tool);
         }).dataset.in = id;
@@ -362,10 +443,7 @@ export class Hud {
       byId('goods'),
       Object.keys(config.battle.items)
         .filter((item) => !config.battle.day.items[item] && !config.battle.items[item]?.piece)
-        .map((item) => {
-          const opens = config.battle.day.targets[item] ? ` data-product="${item}"` : '';
-          return `<span class="good${opens ? ' opens' : ''}" data-ask="item.${item}"${opens}>${swatch(item)}<span class="label">${escape(t(`item.${item}`))}</span><b data-item="${item}"></b></span>`;
-        })
+        .map((item) => `<span class="good opens" data-ask="item.${item}" data-product="${item}">${swatch(item)}<span class="label">${escape(t(`item.${item}`))}</span><b data-item="${item}"></b></span>`)
         .join(''),
     );
     fill(
@@ -464,11 +542,20 @@ export class Hud {
     const otter = b.otters.find((o) => o.id === selected);
     let html = '';
     if (!watching && this.controls.raid) html = raidHtml(session, board);
-    else if (!watching && this.controls.product) html = productHtml(board, this.controls.product);
+    else if (!watching && this.controls.product) html = productHtml(board, this.controls.product, t(`item.${this.controls.product}.about`, numbers(board.config, board)));
     else if (!watching && otter) html = otterHtml(session, board, otter);
     else if (!watching && inspected >= 0 && this.controls.floor) html = roomHtml(board, inspected) || panelHtml(session, board, inspected, false);
     else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null, this.controls.asker);
     show(info, html !== '');
+    // Whoever is about to be sent somewhere needs the base in sight: a small window then shows the title alone.
+    const sends = this.small && !watching && !this.controls.raid && !this.controls.product && this.controls.sends(board);
+    const about = `${selected} ${inspected} ${this.controls.raid} ${this.controls.product} ${sends}`;
+    if (about !== this.foldedFor) {
+      this.foldedFor = about;
+      this.folded = sends;
+    }
+    flag(info, 'folded', this.small && this.folded);
+    flag(info, 'sends', sends);
     if (html !== '') fill(info, `<button class="close" data-close="info">✕</button>${html}`);
 
     this.tipUpdate(session, board, mouse);
@@ -503,6 +590,25 @@ export class Hud {
     byId('pause').title = t(session.paused ? 'bar.resume' : 'bar.pause');
     put(byId('pause'), session.paused ? '▶' : '❚❚');
     for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) flag(e, 'on', Number(e.dataset.speed) === session.speed);
+    this.barFits();
+  }
+
+  /** What the bar was last fitted to: its texts with every digit alike, for these are equally wide. */
+  private barKey = '';
+
+  /** Larger numbers and longer words never push the buttons at its end out of the window: names give way, step by step. */
+  private barFits(): void {
+    const bar = byId('bar');
+    const shown = [...bar.children].map((e) => ((e as HTMLElement).hidden ? '-' : [...e.querySelectorAll<HTMLElement>('.good')].map((g) => (g.hidden ? '-' : '+')).join('')));
+    const key = `${innerWidth} ${innerHeight} ${lang()} ${bar.classList.contains('fight')} ${shown.join()} ${bar.textContent?.replace(/\d/g, '0')}`;
+    if (key === this.barKey) return;
+    this.barKey = key;
+    const steps = ['tight', 'tighter', 'tightest'];
+    for (const step of steps) flag(bar, step, false);
+    for (const step of steps) {
+      if (bar.scrollWidth <= bar.clientWidth && bar.scrollHeight <= bar.clientHeight) return;
+      flag(bar, step, true);
+    }
   }
 
   // ---- alarms
@@ -615,12 +721,21 @@ export class Hud {
   /** The column at the left never runs out of the window: the last lines wait until there is room for them. */
   private guideFits(guide: HTMLElement): void {
     const left = byId('left');
-    const key = `${innerWidth} ${innerHeight} ${byId('chips').childElementCount} ${byId('chips').textContent} ${guide.textContent}`;
+    const whole = this.small && this.guideWhole;
+    const key = `${innerWidth} ${innerHeight} ${whole} ${byId('crew').childElementCount} ${byId('chips').childElementCount} ${byId('chips').textContent} ${guide.textContent}`;
     if (key === this.guideKey) return;
     this.guideKey = key;
     const lines = [...guide.querySelectorAll('li')];
     for (const line of lines) show(line, true);
-    while (lines.length > 1 && left.scrollHeight > left.clientHeight) show(lines.pop() as HTMLElement, false);
+    flag(guide, 'cut', false);
+    flag(guide, 'whole', whole);
+    if (whole) return;
+    // Its title alone still opens it in a small window.
+    const least = this.small ? 0 : 1;
+    while (lines.length > least && left.scrollHeight > left.clientHeight) {
+      show(lines.pop() as HTMLElement, false);
+      flag(guide, 'cut', this.small);
+    }
   }
 
   // ---- work between raids
@@ -638,11 +753,19 @@ export class Hud {
     return this.short(board, cost).length > 0;
   }
 
+  /** In a low window the cards lie over the machine: they step aside while one of their things is in hand. */
+  private get shelfAside(): boolean {
+    return innerHeight < ROOM.height && ['build', 'crop', 'module'].includes(this.controls.tool.kind);
+  }
+
   private workUpdate(board: Board): void {
     const { b } = board;
     const { tool } = this.controls;
     for (const [id, tab] of this.tabs) flag(tab, 'on', this.drawer === id);
-    show(this.work.querySelector('.shelf') as HTMLElement, this.drawer !== '');
+    const aside = this.shelfAside;
+    show(this.work.querySelector('.shelf') as HTMLElement, this.drawer !== '' && !aside);
+    // Their explanation goes with them.
+    if (aside && this.workButtons.get(this.explained)?.dataset.in) this.explained = '';
     for (const [id, button] of this.workButtons) {
       show(button, !button.dataset.in || this.drawer === button.dataset.in);
       let cost: Goods = {};
@@ -650,8 +773,7 @@ export class Hud {
       let on = tool.kind === id;
       let usable = true;
       if (id === 'undo') {
-        const { jobs, crops } = undoable(board);
-        usable = jobs.length + crops.length > 0;
+        usable = undoable(board).length > 0;
       } else if (id === 'rebuild') {
         on = b.rebuild;
       } else if (!(TOOLS as readonly string[]).includes(id)) {

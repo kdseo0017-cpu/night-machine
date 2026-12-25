@@ -71,7 +71,7 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  // Reserved: 18 for the growing base, 19 for the defences, 20 for skills and food (build 3, stages 2 to 4).
+  // Build 3: stage 2, the growing base, writes 19; stage 3, the defences, 20; stage 4, skills and food, 21.
   version: 20,
   scenario: 'foundation',
   tickRate: 30,

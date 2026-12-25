@@ -259,6 +259,10 @@ describe('what a panel says before the click', () => {
     board.b.stock = {};
     stove.holds = {};
     const html = (): string => panelHtml(session, board, stove.tile, true);
+    // One that is to cook nothing rests, whatever lies aboard.
+    board.b.targets.simpleMeal!.amount = 0;
+    expect(html()).toContain(t('device.nothing'));
+    board.b.targets.simpleMeal!.amount = 1;
     expect(html()).toContain('Stopped: no');
     expect(html()).not.toContain(t('device.nobodyAlso'));
     for (const o of board.b.otters) o.marks.cooking = 'never';
