@@ -29,6 +29,8 @@ export interface PlumeLook {
   pale: readonly [number, number, number];
   /** How much yellower than a real one it burns. */
   shift?: number;
+  /** How much of its stored speed carries it from one picture to the next; 1 if absent. Very fast jets need less, or pieces of them land far away. */
+  carried?: number;
 }
 
 export interface Plume {
@@ -92,6 +94,12 @@ function fragment(): string {
   f = swap(f, 'nmB * B.y', 'nmB * B.y * (1.0 + 6.0 * min(uInner, 1.0))');
   // Great clouds end before the base in billows, not along a ruled line (`outside` = tiles of that, 1 = as a shell's).
   f = swap(f, 'smoothstep(-0.05, 0.3, nmBeside(P.xz)), uOutside)', 'smoothstep(-0.05, 0.3 + 0.3 * step(1.5, uOutside), nmBeside(P.xz) + max(-uOutside, 0.0) - max(uOutside - 1.0, 0.0) * nmBillow(P.xz)), step(0.01, abs(uOutside)))');
+  // Smoke does not fade as a whole: it is torn open, here first and there last.
+  f = swap(f, 'float k = seen * uFade *', 'float k = seen * smoothstep(0.0, 1.0, uFade * 1.75 - 0.75 * nmBillow(P.xz * 1.7 + uOrigin.zx)) *');
+  // Empty air has speeds too, and they would carry bits of the fire far away: only gas is moved.
+  f = swap(f, 'vec2 m = move(texture(tAux, vec3(uv, win.w)).xy);', 'vec2 m = move(texture(tAux, vec3(uv, win.w)).xy) * smoothstep(0.0, 0.06, texture(tB, vec3(uv, win.w)).z);');
+  // Where there is no gas at all there is no fire: what is left there comes from the packing of the pictures.
+  f = swap(f, 'float show = fire', 'float show = smoothstep(0.004, 0.03, alpha) * fire');
   // A burst is no point: a cloud right beside its lamp shows no white spot.
   f = swap(f, 'float d = max(length(v), 0.35);\n    nmAdd', 'float d = sqrt(dot(v, v) + 1.6);\n    nmAdd');
   f = swap(f, 'void main() {', `float nmHash1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -214,7 +222,7 @@ export class Plumes {
     write('iOrigin', p.x, p.y, p.z, p.own);
     write('iWinA', a.cx, a.cv, a.size, M.a);
     write('iWinB', b.cx, b.cv, b.size, M.b);
-    write('iMix', M.f, M.dt, look.fire * p.bright * this.burning(p.t) * even * (p.calm ? look.calm.fire * smoothstep(0, 0.5, s) : 1), (look.shift ?? 0) + (p.calm ? look.calm.shift : 0));
+    write('iMix', M.f, M.dt * (look.carried ?? 1), look.fire * p.bright * this.burning(p.t) * even * (p.calm ? look.calm.fire * smoothstep(0, 0.5, s) : 1), (look.shift ?? 0) + (p.calm ? look.calm.shift : 0));
     write('iBox', x0, y0, x1 - x0, y1 - y0);
     write('iLook', p.scale, p.mirrored ? -1 : 1, fade, look.toe[0] + (look.toe[1] - look.toe[0]) * smoothstep(look.even?.[0] ?? 0.9, look.even?.[1] ?? 2.6, s));
     write('iMore', look.inner * smoothstep(0.7, 1.9, s), over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0, Number(p.outside), p.mirrored ? p.turn + Math.PI : p.turn);

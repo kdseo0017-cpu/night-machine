@@ -1,6 +1,7 @@
 /** The multiple rocket launcher, and the thermobaric gun in three forms. */
 import { Rockets, type Harm } from '../../../src/ui/look/fx/rockets';
 import { Thermobaric } from '../../../src/ui/look/fx/thermobaric';
+import type { Tier } from '../../../src/ui/look/tiers.js';
 import type { Guest, Stage } from '../../../src/ui/look/fx';
 import type { GunForm } from '../../../src/ui/look/models/kit/thermobaric.js';
 import type { Field, Pack, Place, Trial, Voice } from '../pack';
@@ -131,6 +132,9 @@ class Fire implements Trial {
     // A slow picture may stand for a long time: what happens in it happens in its order.
     const parts = Math.max(1, Math.ceil(dt * 30 - 1e-6));
     for (let i = 0; i < parts; i++) this.on?.update(dt / parts, ...rest);
+  }
+  adapt(tier: Tier): void {
+    this.on?.adapt?.(tier);
   }
   light(...a: Parameters<Guest['light']>): void {
     this.on?.light(...a);

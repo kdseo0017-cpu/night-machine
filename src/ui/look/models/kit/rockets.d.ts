@@ -12,6 +12,7 @@ export interface Seat {
 }
 export const SEATS: readonly Seat[];
 export const LONG: number;
+export const HATCH: number;
 export const TUBES: { r: number; raise: number };
 export interface Stand {
   x: number;

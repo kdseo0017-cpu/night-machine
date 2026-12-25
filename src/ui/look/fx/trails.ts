@@ -100,7 +100,7 @@ export class Trails {
           vLight = L + vec3(1.0, 0.55, 0.2) * 1.5 * burning * exp(-since * 5.0);
           float a = iHow.w * exp(-since / iHow.z) * smoothstep(0.0, 0.05, since) * smoothstep(0.0, 0.015, u) * (1.0 - smoothstep(0.86, 1.0, position.x) * (1.0 - burning));
           vSmoke = vec4(a, grown, iD.w, since);
-          gl_Position = a < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); // also where nothing shows: a point sent away would pull its neighbours into a bar
         }`,
       fragmentShader: /* glsl */ `
         uniform float uEat; uniform vec2 uEatBand; uniform vec3 uEatCol; uniform vec3 uSunDir; uniform vec3 uSunCol;

@@ -3,6 +3,8 @@
 //
 //   form=0   one shell bursts: the mist rolls out all round, the flame runs through it from the middle
 //   form=1   the shell sheds its mist along its way (+x, `long` tiles): the flame runs along it from the near end
+//   form=3   a rocket strikes at a slant, coming along +x: fire goes ahead and aside in uneven tongues, little of it back, and
+//            jets of dark earth (`earth` of them) shoot out through it in the first moments
 //   form=2   the shell opens over the place and drops seven cans: a wide low carpet, lit in the middle
 //
 // It needs fluid.h, light.h and pack.py of that branch beside it.
@@ -15,8 +17,13 @@
 //   mist <raw> form=0 seed=5 cell=0.16 pic=384 every=1 end=6.2 front=70 burn=20 buoy=13 mix=0.05 heat=2.8 turb=15 spray=14 sprayDiv=70
 //     slump=4.5 expand=3.4 cool=26 wide=0.62 patchy=1.1 breeze=-0.4 sprayT=0.4 jet1=0.7 jet0=1.3 thinLate=0.03 blurFrom=20 slow=0.4
 //     slowHeat=1.7 coolLate=4.5 rich=1.7 heavyFrom=2.0 heavyOver=1.3
-//   the bakes `burst` and `burstb`, both once more for the rockets, small and with few pictures: thin.py <raw of dome> few 0.88 6.4
-//     and pack.py few burst --pic=320 --aux=64 --q=52;  thin.py <raw of domeb> few 0.88 6.1 and pack.py few burstb --pic=256 --aux=64 --q=52
+//   the bakes `slant`, `slantb` and `slantc` of the rockets, with  B = form=3 earth=0 cell=0.16 pic=320 every=2 end=6 front=70 burn=20
+//     buoy=13 mix=0.05 heat=2.8 turb=17 sprayDiv=60 slump=4.5 expand=3.0 cool=26 wide=0.62 patchy=1.2 sprayT=0.4 thinLate=0.05
+//     blurFrom=20 slow=0.4 slowHeat=1.7 coolLate=4.5 rich=1.8 heavyFrom=1.7 heavyOver=1.3
+//   mist <raw1> B seed=12 spray=14 breeze=0.6
+//   mist <raw2> B seed=11 spray=13 ahead=1.35 back=0.2 breeze=0.9
+//   mist <raw3> B seed=23 spray=12 ahead=1.15 back=0.4 breeze=-0.5
+//   and for each: thin.py <raw> few 0.88 5.7 and pack.py few <name> --pic=256 --aux=64 --q=54
 #include "light.h"
 
 #include <map>
@@ -24,7 +31,7 @@
 #include <sys/stat.h>
 
 static std::map<std::string, float> P = {
-  {"form", 0}, {"long", 9}, {"cans", 3.6f}, {"rim", 4}, {"cell", 0.08f}, {"nx", 0}, {"end", 8.2f}, {"pic", 512}, {"seed", 1}, {"cycles", 5},
+  {"form", 0}, {"earth", 11}, {"falls", 0}, {"tear", 0}, {"earthV", 42}, {"ahead", 1.25f}, {"back", 0.3f}, {"long", 9}, {"cans", 3.6f}, {"rim", 4}, {"cell", 0.08f}, {"nx", 0}, {"end", 8.2f}, {"pic", 512}, {"seed", 1}, {"cycles", 5},
   {"spray", 17}, {"sprayT", 0.24f}, {"sprayDiv", 9}, {"mistR", 0.8f}, {"jet0", 1.0f}, {"jet1", 1.0f},
   {"ignite", 0.9f}, {"front", 42}, {"fast", 0.62f}, {"burn", 16}, {"expand", 3.1f}, {"heat", 2.0f}, {"slow", 1.05f}, {"slowHeat", 1.9f}, {"slowExpand", 0.55f},
   {"rich", 1.0f}, {"soot", 1.5f}, {"slowSoot", 1.6f},
@@ -90,6 +97,7 @@ int main(int argc, char **argv) {
     static std::vector<std::array<float, 4>> cans;
     if (cans.empty()) {
       if (form == 0) cans.push_back({0, 0, 0, 1});
+      if (form == 3) cans.push_back({-1.2f, 0, 0, 1});
       if (form == 1) for (int i = 0; i < 9; i++) cans.push_back({(i / 8.f - 0.5f) * p("long"), 0.5f * (hash3(i, 3, 1, seed) - 0.5f), 0.028f * i, 0.62f + 0.24f * hash3(i, 5, 1, seed) + 0.2f * (i > 3)});
       if (form == 2) { cans.push_back({0, 0, 0, 0.8f}); for (int i = 0; i < 6; i++) { float a = (i + 0.35f * (hash3(i, 1, 1, seed) - 0.5f)) * 1.0472f + 0.3f, r = p("cans") * (0.86f + 0.3f * hash3(i, 2, 1, seed)); cans.push_back({cosf(a) * r, sinf(a) * r, 0.05f + 0.13f * hash3(i, 4, 1, seed), 0.62f + 0.16f * hash3(i, 6, 1, seed)}); } }
     }
@@ -105,6 +113,12 @@ int main(int argc, char **argv) {
           if (form == 0) a += 0.5f * sinf(2 * a + 0.7f) + 6.f * (vnoise(X * 1.3f + 9, 1, Z * 1.3f, seed + 5) - 0.5f); // no two jets alike: even ones would give the dome corners
           float j = p("jet0") * (1 + e * (0.30f * sinf(5 * a + 1.1f + q) + 0.26f * sinf(8 * a + 4.0f - q) + 0.24f * sinf(13 * a + 2.2f) + 0.3f * sinf(3 * a + 0.4f) + 0.5f * (vnoise(X * 6, Y * 6, Z * 6 + t * 20, seed + 3) - 0.5f)));
           j *= 0.35f + 0.95f * r / R1;
+          if (form == 3) {
+            // four or five tongues, ahead and aside, none like the other
+            const float A = atan2f(Z, X); float k3 = p("back") + 0.35f * powf(0.5f + 0.5f * cosf(A), 1.5f);
+            for (int i = 0; i < 5; i++) { const float to = (i - 2) * 0.62f + 0.5f * (hash3(i, 7, 2, seed) - 0.5f), w = 0.2f + 0.2f * hash3(i, 8, 2, seed), q3 = (A - to) / w; k3 += (0.35f + 0.9f * hash3(i, 9, 2, seed)) * (i == 0 || i == 4 ? 0.75f : 1.f) * expf(-q3 * q3); }
+            j = (0.35f + 0.95f * r / R1) * p("ahead") * k3 * (0.8f + 0.4f * vnoise(X * 6, Y * 6, Z * 6 + t * 20, seed + 3));
+          }
           float rr = std::max(0.15f, sqrtf(X * X + Z * Z)), V = V0 * (0.4f + 0.6f * z1);
           g.u[c] = X / rr * V * j * k + (form == 1 ? 7.f * k : 0.f); g.w[c] = Z / rr * V * j * k * (form == 1 ? 1.15f : 1.f); g.v[c] = std::max(g.v[c], 1.6f * k * j);
           F[c] = std::max(F[c], 1.0f); g.div[c] = p("sprayDiv") * (0.4f + 0.6f * z1);
@@ -112,6 +126,21 @@ int main(int argc, char **argv) {
       }
       // ... and goes on leaking for a while, so the middle of the mist does not run empty
       else if (ct < p("leak")) g.each([&](int x, int y, int z, size_t c) { float X = g.X(x) - q0[0], Y = g.Y(y), Z = g.Z(z) - q0[1]; if (X * X + Y * Y + Z * Z > 0.8f * z1 * z1) return; F[c] = std::max(F[c], 0.8f); g.div[c] = 14 * (1 - ct / p("leak")); });
+    }
+    // the earth it tears out: narrow jets, dark and cold, faster than the fire
+    if (form == 3 && s > -0.02f && s < 0.16f) {
+      const int n = (int)p("earth"); const float fall = 1 - 0.55f * std::max(0.f, s) / 0.16f;
+      for (int i = 0; i < n; i++) {
+        const float a = (i + 0.7f * (hash3(i, 21, 3, seed) - 0.5f)) * 6.2832f / n, fw = 0.5f + 0.5f * cosf(a), up = 0.3f + 0.5f * hash3(i, 22, 3, seed), V = p("earthV") * (0.45f + 0.55f * fw) * (0.6f + 0.6f * hash3(i, 23, 3, seed)) * fall, rad = (0.2f + 0.16f * hash3(i, 24, 3, seed)) * (0.7f + 0.6f * vnoise(t * 40, i * 3.1f, 0.5f, seed + 31)), ch = cosf(up), sh = sinf(up);
+        g.each([&](int x, int y, int z, size_t c) {
+          const float X = g.X(x) + 0.8f, Y = g.Y(y) - 0.2f, Z = g.Z(z); if (fabsf(X) > 2.6f || fabsf(Z) > 2.6f || Y > 2.6f) return;
+          const float l = X * cosf(a) * ch + Y * sh + Z * sinf(a) * ch; if (l < 0.3f || l > 2.3f) return;
+          const float ox = X - l * cosf(a) * ch, oy = Y - l * sh, oz = Z - l * sinf(a) * ch, rr = sqrtf(ox * ox + oy * oy + oz * oz) / rad; if (rr > 1.2f) return;
+          const float k = smooth01((1.2f - rr) / 0.5f);
+          g.u[c] += k * (V * cosf(a) * ch - g.u[c]); g.v[c] += k * (V * sh - g.v[c]); g.w[c] += k * (V * sinf(a) * ch - g.w[c]);
+          D[c] = std::max(D[c], 2.6f * k * (0.35f + 1.1f * vnoise(X * 4, Y * 4 + t * 60, Z * 4, seed + 32))); F[c] *= 1 - k; G[c] *= 1 - k; T[c] *= 1 - 0.9f * k;
+        });
+      }
     }
     const float front = s * p("front"), kb = p("burn"), smallS = p("slow");
     if (s > 0) {
@@ -160,7 +189,7 @@ int main(int argc, char **argv) {
       g.each([&](int x, int y, int z, size_t c) {
         float see = 0.2f * o[cd.id((x + 1) / q, (y + 1) / q, (z + 1) / q)], h = T[c];
         T[c] = h / powf(1 + 3 * (cool * see) * h * h * h * dt, 1 / 3.f) * (1 - mix * dt);
-        S[c] *= 1 - thin * dt; D[c] *= 1 - 1.4f * thin * dt; if (s > 0.3f) F[c] *= 1 - 3 * dt;
+        S[c] *= 1 - thin * dt; D[c] *= 1 - (1.4f * thin + (p("falls") > 0 ? 0.9f : 0.f)) * dt; if (s > 0.3f) F[c] *= 1 - 3 * dt;
       });
     }
     // ---- forces: hot gas rises, soot weighs a little, the air drags; the ground sheds dust where the wind is strong
@@ -174,6 +203,7 @@ int main(int argc, char **argv) {
       // the night air drifts slowly from the base toward the west, more of it higher up: the cloud leans away from the wall
       // and only its outer billows come to rest against it
       const float br = p("breeze") * smooth01((s - 0.6f) / 1.4f);
+      if (p("falls") > 0) g.each([&](int, int y, int, size_t c) { if (y > 1) g.v[c] -= dt * p("falls") * std::min(1.f, D[c]) * (1 - std::min(1.f, 2 * T[c])); });
       if (dr < 1) g.each([&](int, int y, int, size_t c) { float b = br * smooth01((g.Y(y) - 0.5f) / 4.f); g.u[c] = b + (g.u[c] - b) * dr; g.v[c] *= dr; g.w[c] *= dr; });
       // the night air lies in layers: from `calm` up it holds the smoke back more and more, so the cloud comes to rest
       // and rolls over by itself, well below the lid of the box (against the lid it would go flat like a board)
@@ -188,7 +218,7 @@ int main(int argc, char **argv) {
       // stirring: a noise force where there is gas; the pressure solve keeps only its rolling part
       const float tb = p("turb") * dt;
       if (tb > 0) g.each([&](int x, int y, int z, size_t c) {
-        float m = std::min(1.f, F[c] * 1.5f + T[c]); if (m < 0.02f) return;
+        float m = std::min(1.f, F[c] * 1.5f + T[c] + p("tear") * D[c]); if (m < 0.02f) return;
         float X = g.X(x), Y = g.Y(y), Z = g.Z(z), sp2 = std::min(3.f, 0.25f * (fabsf(g.u[c]) + fabsf(g.v[c]) + fabsf(g.w[c])));
         float k = tb * m * (1 + 2 * sp2) * expf(-0.5f * sp2 * sp2), q = 1.15f, tt = t * 1.7f;
         g.u[c] += k * (fbm(X * q, Y * q + tt, Z * q, seed + 201, 4) - 0.5f) * 4; g.w[c] += k * (fbm(X * q + 40, Y * q - tt, Z * q, seed + 202, 4) - 0.5f) * 4; g.v[c] += k * (fbm(X * q, Y * q + 30, Z * q + tt, seed + 203, 4) - 0.5f) * 4;

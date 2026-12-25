@@ -16,15 +16,15 @@
 //   ./exhaust pit form=2 cool=9 mix=1 sigma=1.5 dust=0.14 thin=1.6 fire=9 burn=12 soot=0.02
 //   ./exhaust up form=3 cool=9 mix=0.8 sigma=2.2 thin=0.9 fire=6 swell=5 fuel=0.8 burn=9 soot=0.12 expand=0.6 speed=30 turb=34
 //   ./exhaust ahead form=4 cool=9 mix=0.8 sigma=2.2 thin=0.9 fire=6 swell=5 fuel=0.9 burn=9 soot=0.12 expand=0.6 turb=34
-//   ./exhaust shield form=5 cell=0.11 pic=384 mix=1 fire=12 soot=0.03 expand=0.9 end=5 speed=23 cool=8 burn=7 heat=3.5 sigma=2.5 thin=1.0 dust=0.2
-//   python3 thin.py shield few 0 5 0.1 0.2 && python3 pack.py few shield --pic=256 --aux=64 --q=54 --out=tools/range/baked/fire
+//   ./exhaust shield form=5 cell=0.13 pic=300 mix=1 fire=12 soot=0.03 expand=0.9 end=5 speed=25 mouth=0 at=0.4 side=0.32 cool=8 burn=7 heat=3.5 sigma=2.5 thin=1.0 dust=0.2
+//   python3 thin.py shield few 0 5 0.1 0.2 && python3 pack.py few shield --pic=256 --aux=64 --q=58 --out=tools/range/baked/fire
 //   python3 pack.py back back --pic=256 --aux=64 --q=54 --out=tools/range/baked/fire      (the same for the others)
 // The baked files are kept on the branch claude/weapons-fire-files, folder baked/.
 #include "light.h"
 #include <map>
 #include <sys/stat.h>
 static std::map<std::string, float> P = {
-  {"form", 0}, {"cell", 0.09f}, {"pic", 384}, {"seed", 1}, {"end", 5}, {"speed", 27}, {"turb", 16}, {"buoy", 5}, {"cool", 30}, {"mix", 0.55f}, {"thin", 0.55f},
+  {"mouth", 0.5f}, {"at", -0.5f}, {"side", 0.62f}, {"form", 0}, {"cell", 0.09f}, {"pic", 384}, {"seed", 1}, {"end", 5}, {"speed", 27}, {"turb", 16}, {"buoy", 5}, {"cool", 30}, {"mix", 0.55f}, {"thin", 0.55f},
   {"sigma", 2.6f}, {"fire", 7}, {"spin", 0.4f}, {"drag", 0.9f}, {"dust", 0.5f}, {"albedo", 0.6f}, {"swell", 5}, {"soot", 0.12f}, {"burn", 9}, {"heat", 3}, {"expand", 1.2f}, {"fuel", 1}, {"every", 1},
 };
 static float p(const char *k) { return P.at(k); }
@@ -53,9 +53,9 @@ int main(int argc, char **argv) {
       if (form == 2) { j[nj++] = {0, 0.42f, 0, 0.26f, 0.95f, 0.985f, 0.1f, 0, 0.95f}; const float a = n * 0.5236f; j[nj++] = {-1.35f + 0.66f * cosf(a), 1.3f, 0.66f * sinf(a), 0.17f, 0.17f, 0, 1, 0, 0.32f}; }
       if (form == 5) {
         static const float COL[12] = {-1.5f, 1.5f, -0.5f, 0.5f, 1.5f, -1.5f, 0.5f, -0.5f, 1.5f, -1.5f, 0.5f, -0.5f};
-        const float z = COL[(int)n] * 0.3f;
-        for (int s = -1; s <= 1; s += 2) { const float own = 1 + 0.3f * s * COL[(int)n] / 1.5f; j[nj++] = {-0.5f, 1.72f, s * 0.75f, 0.27f, 0.3f, 0.62f, 0.02f, s * 0.78f, own}; j[nj++] = {-0.3f, 1.66f, s * 0.95f, 0.22f, 0.3f, 0.3f, 0.0f, s * 0.95f, 0.55f * own}; }
-        j[nj++] = {1.15f, 2.3f, z, 0.34f, 0.4f, 0.8f, -0.55f, z * 0.6f, 0.5f};
+        const float z = COL[(int)n] * 0.3f, side = p("side");
+        for (int s = -1; s <= 1; s += 2) { const float own = 1 + 0.3f * s * COL[(int)n] / 1.5f; j[nj++] = {p("at"), 1.72f, s * 0.8f, 0.27f, 0.3f, side, 0.02f, s * sqrtf(1 - side * side), own}; j[nj++] = {p("at") + 0.2f, 1.66f, s * 1.0f, 0.22f, 0.3f, 0.3f, 0.0f, s * 0.95f, 0.55f * own}; }
+        if (p("mouth") > 0) j[nj++] = {1.15f, 2.3f, z, 0.34f, 0.4f, 0.8f, -0.55f, z * 0.6f, p("mouth")};
       }
       g.each([&](int x, int y, int z, size_t c) {
         const float X = g.X(x), Y = g.Y(y), Z = g.Z(z);
