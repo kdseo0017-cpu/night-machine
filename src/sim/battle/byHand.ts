@@ -8,6 +8,7 @@ import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
 import { seen } from './derive';
+import { allEyes } from './eyes';
 import type { Monster } from './types';
 
 /** In a command: no monster, the turrets aim by themselves again. */
@@ -41,10 +42,15 @@ export function sentTo(g: Board, tile: TileIndex): Monster | null {
   return id === undefined ? null : (g.d.byId.get(id) ?? null);
 }
 
-/** The monster a turret was sent to, as long as it sees it: it goes before the nearest one. */
+/**
+ * The monster a turret was sent to, as long as it is seen: it goes before whatever the turret would choose. What fires over
+ * walls needs only somebody's eyes on it.
+ */
 export function aimedAt(g: Board, tile: TileIndex): Monster | null {
   const m = sentTo(g, tile);
-  return m && seen(g.d, tile, at(g, m)) ? m : null;
+  if (!m) return null;
+  const from = handWeapon(g, tile)?.fire === 'arc' ? allEyes(g) : [tile];
+  return from.some((t) => seen(g.d, t, at(g, m))) ? m : null;
 }
 
 /** Why the turret on a tile cannot be sent to a monster, or null. */

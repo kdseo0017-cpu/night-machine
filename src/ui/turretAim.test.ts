@@ -118,8 +118,27 @@ describe('a flame turret is picked', () => {
 
   it('a turret that the config does not allow orders nothing', () => {
     const { controls, board, left, right, gun, near, orders } = setup();
+    const { weapons } = board.cfg;
+    const kind = weapons.turret!;
+    try {
+      weapons.turret = { ...kind, byHand: false };
+      left(gun);
+      expect([controls.guns(board), right(near), orders()]).toEqual([[], 'back', {}]);
+    } finally {
+      weapons.turret = kind;
+    }
+  });
+
+  it('a basic turret takes the order just as well, and a double click leaves the other kinds alone', () => {
+    const { controls, board, left, right, gun, near, orders, refused } = setup();
     left(gun);
-    expect([controls.guns(board), right(near), orders()]).toEqual([[], 'back', {}]);
+    left(gun, 150);
+    const { mount } = board.map;
+    expect(controls.guns(board)).toEqual(Object.keys(mount).filter((key) => mount[key]!.def === 'turret').map(Number));
+    expect(right(near)).toBe('sent');
+    expect([new Set(Object.values(orders())), Object.keys(orders()).every((key) => mount[key]!.def === 'turret'), refused]).toEqual([new Set([near.id]), true, []]);
+    // Bullets sweep no ground.
+    expect(signsOf(board, controls).aim!.tiles).toEqual([]);
   });
 });
 

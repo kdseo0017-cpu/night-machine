@@ -998,7 +998,7 @@ export class Show {
         const sent = aimedAt(board, tile);
         if (v.look <= 0 || !this.monsters.has(v.target) || (sent && sent.id !== v.target)) {
           v.look = arc ? 4 * GUN.look : GUN.look;
-          v.target = arc ? this.thickest(board, x, y, weapon) : (sent?.id ?? this.nearest(board, tile, weapon.range));
+          v.target = sent?.id ?? (arc ? this.thickest(board, x, y, weapon) : this.nearest(board, tile, weapon.range));
         }
         const target = this.monsters.get(v.target);
         if (target) {

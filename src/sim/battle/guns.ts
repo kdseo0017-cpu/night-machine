@@ -2,22 +2,24 @@
  * Turrets, the otters' guns and mortar shells.
  *
  * Line fire needs the shooter's own line of sight and takes the nearest monster in range. Arc fire takes what
- * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. A flame burns at
- * the nearest monster in range, or at the one the player has sent it to (byHand.ts), and heats all it sees in a cone around it (heat.ts); it touches nothing else, and rests
+ * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. Whom the player has
+ * sent a turret to goes before all that (byHand.ts). A flame burns at
+ * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else, and rests
  * after some seconds.
  */
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
-import { at, monsterDef, record, standingOtters, ticks, type Battle, type Board } from './battle';
+import { at, monsterDef, record, ticks, type Battle, type Board } from './battle';
 import { aimedAt, forgetFar } from './byHand';
-import { eyes, modulesOf, seen } from './derive';
+import { modulesOf, seen } from './derive';
 import { getsThrough, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
 import { onGround } from './travel';
 import { givePower, readPower, turretDraw, worthOf, type PowerClaim } from './power';
 import { moodStep, remember, shareMood } from './needs';
 import { evenChance, hitBonus, learn } from './skills';
+import { allEyes, otterEyes } from './eyes';
 import type { Monster, Otter, RaidRecord } from './types';
 
 function squared(ax: number, ay: number, bx: number, by: number): number {
@@ -146,19 +148,6 @@ function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: 
   return hit;
 }
 
-/** Tiles from which the machine's side sees: every working turret and every otter on its feet. */
-export function allEyes(g: Board): TileIndex[] {
-  const out = new Set<TileIndex>();
-  for (const key of Object.keys(g.map.mount)) if (!g.map.mount[key]?.wrecked) out.add(Number(key));
-  for (const o of standingOtters(g.b)) for (const t of otterEyes(g, o)) out.add(t);
-  return [...out];
-}
-
-/** An otter looks over the outer walls only while it stands on the step, not while it walks across. */
-function otterEyes(g: Board, o: Otter): TileIndex[] {
-  return o.cost > 0 ? [at(g, o)] : eyes(g.d, g.b, g.cfg, at(g, o));
-}
-
 /** The monsters any turret or otter sees. */
 function spotted(g: Battle): Monster[] {
   const from = allEyes(g);
@@ -204,6 +193,16 @@ function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, targets: r
   return best;
 }
 
+/** The ground that a shell sweeps which lands on `spot`: what the screen shows. */
+export function blastTiles(g: Board, weapon: WeaponDef, spot: { x: number; y: number }): TileIndex[] {
+  const { width, height, ground } = g.d;
+  const out: TileIndex[] = [];
+  for (let y = Math.max(0, spot.y - weapon.blast); y <= Math.min(height - 1, spot.y + weapon.blast); y++) {
+    for (let x = Math.max(0, spot.x - weapon.blast); x <= Math.min(width - 1, spot.x + weapon.blast); x++) if (ground[y * width + x] === 1) out.push(y * width + x);
+  }
+  return out;
+}
+
 function inBlast(weapon: WeaponDef, at: { x: number; y: number }, m: Monster): boolean {
   return Math.abs(m.x - at.x) <= weapon.blast && Math.abs(m.y - at.y) <= weapon.blast;
 }
@@ -247,11 +246,13 @@ export function runTurrets(g: Battle): void {
   forgetFar(g);
   if (!b.leverDown || b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
   let common: Monster[] | null = null;
-  /** The monster it was sent to if it sees it, else the nearest one it sees, or for a mortar the tile it aims at. */
+  /** The monster it was sent to if it sees it, else the nearest one it sees; for a mortar the tile where that one stands, or the one it finds best. */
   const look = (weapon: WeaponDef, tile: TileIndex): Monster | { x: number; y: number } | null => {
     const x = tile % g.d.width;
     const y = Math.floor(tile / g.d.width);
-    return weapon.fire === 'arc' ? aimShell(g, weapon, x, y, (common ??= spotted(g))) : (aimedAt(g, tile) ?? nearestTarget(g, x, y, weapon, [tile]));
+    const sent = aimedAt(g, tile);
+    if (weapon.fire === 'arc') return sent ? { x: sent.x, y: sent.y } : aimShell(g, weapon, x, y, (common ??= spotted(g)));
+    return sent ?? nearestTarget(g, x, y, weapon, [tile]);
   };
 
   /** How urgent it is that a turret hits this: how near to the walls it is, and what the power does there. */
