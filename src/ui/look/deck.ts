@@ -184,8 +184,8 @@ export class Deck {
     this.torn(plan, solids);
     this.layStrips(plan, solids, glows);
     this.layLines(plan, solids);
-    this.mesh(floor, materials().solid, 'floor', false).renderOrder = this.floorOrder;
-    dye('deck', this.mesh(solids, materials().solid, 'deckParts', true).geometry);
+    this.mesh(floor, materials().whole, 'floor', false).renderOrder = this.floorOrder;
+    dye('deck', this.mesh(solids, materials().whole, 'deckParts', true).geometry);
     const g = this.mesh(glows.m, this.glowMat, 'deckGlow', false);
     g.geometry.setAttribute('aChan', new THREE.Float32BufferAttribute(glows.chan, 1));
     g.receiveShadow = false;

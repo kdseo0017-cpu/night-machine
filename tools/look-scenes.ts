@@ -6,6 +6,7 @@
  *   night    the same at ten in the evening
  *   raid40   by night: 40 monsters have reached the walls, the lever is down
  *   raid200  the same with 200, and with flame turrets on two corners beside the mortar
+ *   coming   the raid of 200 at the moment the first monster is on the map (for the stutter measurement)
  *   four     four modules full of things, with walls of all three steps, at noon
  *   drive    the base of the last day under way, in the afternoon
  */
@@ -35,7 +36,7 @@ const lastDay = (hour: number): Session => {
   return s;
 };
 
-function raid(monsters: number, flames = false): Session {
+function raid(monsters: number, flames = false, coming = false): Session {
   const s = lastDay(21);
   if (flames) {
     const { map, b } = s.board();
@@ -47,8 +48,8 @@ function raid(monsters: number, flames = false): Session {
   s.send({ type: 'debug.raid', count: monsters });
   run(s, 1);
   s.send({ type: 'crew.stance', stance: 'post' });
-  run(s, 90, () => s.board().b.monsters.some((m) => m.role === 'strike'));
-  run(s, 3);
+  run(s, 90, () => s.board().b.monsters.some((m) => coming || m.role === 'strike'));
+  if (!coming) run(s, 3);
   return s;
 }
 
@@ -115,7 +116,7 @@ function drive(): Session {
   return s;
 }
 
-const SCENES: Record<string, () => Session> = { day: () => lastDay(12), night: () => lastDay(22), raid40: () => raid(40), raid200: () => raid(200, true), four, drive };
+const SCENES: Record<string, () => Session> = { day: () => lastDay(12), night: () => lastDay(22), raid40: () => raid(40), raid200: () => raid(200, true), coming: () => raid(200, true, true), four, drive };
 
 const [folder = 'dist/bench', ...names] = process.argv.slice(2);
 mkdirSync(folder, { recursive: true });

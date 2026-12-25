@@ -4,6 +4,8 @@
 //   node tools/build.mjs light    -> dist/night-machine-light.html (the same game, starting in the light picture)
 //   node tools/build.mjs tools    -> dist/tools/<name>.mjs for every tools/<name>.ts CLI
 //   node tools/build.mjs bench [name.html]  -> dist/look-bench.html (the game with readable names, for tools/look-bench.mjs)
+//   node tools/build.mjs compare [commit]  -> dist/look-compare.html (HIGH before and after, to be measured on a real graphics card;
+//                                             by hand: needs the git history and the scenes of dist/tools/look-scenes.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -16,7 +18,21 @@ const target = process.argv[2] ?? 'all';
 mkdirSync(join(root, 'dist'), { recursive: true });
 
 /** One self-contained page: script, style and baked pictures go into the html. */
-async function buildPage({ entry, page, css = '', out, plugins = [], quality = '', minify = true }) {
+async function buildPage(o) {
+  const text = (await pageOf(o)).replace('<!--__BAKED__-->', bakedTexts);
+  writeFileSync(join(root, 'dist', o.out), text);
+  console.log(`built dist/${o.out} ${(text.length / 1024).toFixed(0)} KB`);
+}
+
+/** Baked pictures travel inside the page as text; src/ui/look/gl/baked.ts unpacks them. */
+function bakedTexts() {
+  const dir = join(root, 'src', 'ui', 'look', 'baked');
+  const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort();
+  return baked.map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`).join('\n');
+}
+
+/** The page without its baked pictures. */
+async function pageOf({ entry, page, css = '', plugins = [], quality = '', minify = true }) {
   const js = await build({
     entryPoints: [entry],
     bundle: true,
@@ -34,13 +50,7 @@ async function buildPage({ entry, page, css = '', out, plugins = [], quality = '
   }
   // Escape "</script" inside the bundle so it cannot close the inline script tag early.
   const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-  // Baked pictures travel inside the page as text; src/ui/look/gl/baked.ts unpacks them.
-  const dir = join(root, 'src', 'ui', 'look', 'baked');
-  const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort();
-  const texts = baked.map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`);
-  const text = html.replace('/*__CSS__*/', () => css).replace('<!--__BAKED__-->', () => texts.join('\n')).replace('/*__JS__*/', () => code);
-  writeFileSync(join(root, 'dist', out), text);
-  console.log(`built dist/${out} ${(text.length / 1024).toFixed(0)} KB`);
+  return html.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => code);
 }
 
 async function buildGame(more = {}) {
@@ -65,6 +75,31 @@ async function buildRange() {
   await buildPage({ entry: join(range, 'range.ts'), page: join(range, 'range.html'), out: 'firing-range.html', plugins });
 }
 
+/** The trunk before the look was made cheaper. */
+const SLOW = '0b289d6';
+
+async function buildCompare(commit = SLOW) {
+  const own = join(root, 'tools', 'compare');
+  const old = join(root, 'dist', 'compare-before');
+  const scenes = ['day', 'night', 'raid200'].map((name) => [name, join(root, 'dist', 'bench', `${name}.json`)]);
+  for (const [, file] of scenes) if (!existsSync(file)) throw new Error(`no ${file}: node tools/build.mjs tools && node dist/tools/look-scenes.mjs`);
+  rmSync(old, { recursive: true, force: true });
+  mkdirSync(old, { recursive: true });
+  execFileSync('tar', ['-x', '-C', old], { input: execFileSync('git', ['archive', commit, 'src'], { cwd: root, maxBuffer: 1 << 28 }) });
+  const part = (id, text) => `<script type="text/plain" id="${id}">${Buffer.from(text).toString('base64')}</script>`;
+  const side = async (from) => {
+    const ui = join(from, 'src', 'ui');
+    const text = await pageOf({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: readFileSync(join(ui, 'style.css'), 'utf8') });
+    // Inside a frame there is no address to write #dev into.
+    if (!text.includes('.test(location.hash)')) throw new Error('build compare: the developer mode is asked for in another way');
+    return text.replaceAll('.test(location.hash)', '.test("#dev")');
+  };
+  const parts = [part('before', await side(old)), part('after', await side(root)), part('inside', readFileSync(join(own, 'inside.js'), 'utf8')), ...scenes.map(([name, file]) => part(`scene:${name}`, readFileSync(file, 'utf8')))];
+  const text = readFileSync(join(own, 'compare.html'), 'utf8').replace('<!--__BAKED__-->', bakedTexts).replace('/*__PARTS__*/', () => parts.join('\n'));
+  writeFileSync(join(root, 'dist', 'look-compare.html'), text);
+  console.log(`built dist/look-compare.html ${(text.length / 1024).toFixed(0)} KB: ${commit} and this one`);
+}
+
 async function buildTools() {
   const dir = join(root, 'tools');
   const entries = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
@@ -86,6 +121,7 @@ if (target === 'game') await buildGame();
 else if (target === 'light') await buildGame({ out: 'night-machine-light.html', quality: 'light' });
 else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false });
 else if (target === 'range') await buildRange();
+else if (target === 'compare') await buildCompare(process.argv[3]);
 else if (target === 'all') {
   if (existsSync(join(root, 'src', 'ui', 'main.ts'))) await buildGame();
   else console.log('skip game: src/ui/main.ts does not exist yet');

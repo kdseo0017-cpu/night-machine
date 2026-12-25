@@ -8,6 +8,9 @@
  *   node tools/look-bench.mjs time [options]      milliseconds to a finished picture, on this machine
  *   node tools/look-bench.mjs shoot <folder> [options]    pictures of each scene at fixed moments
  *   node tools/look-bench.mjs pause [options]     whether the card rests in a pause, and wakes for every change
+ *   node tools/look-bench.mjs stutter [options]   a raid from the first monster on (--seconds=45, --at=12.3 names the functions of 6 pictures there): the pictures whose script takes
+ *                                                 longest, and what is built and sent in them. It is played twice, and of
+ *                                                 each picture the shorter time counts: what is slow by chance drops out
  *   node tools/look-bench.mjs diff <before> <after> [folder]   compares two such folders, pixel by pixel
  *
  *   --page=dist/look-bench.html  --scenes=day,night,...  --size=1680x900  --quality=high|low|light  --speed=1  --jobs=2
@@ -42,10 +45,11 @@ const BAKED = { high: 45.6, low: 16.1, light: 16.1 };
 /** Runs before the page's own script: the clock, chance, and a tally of all that is asked of the graphics card. */
 function rig() {
   const real = performance.now.bind(performance);
-  let clock = 1000, seed = 1, nth = 0;
+  let clock = 1000, seed = 1, nth = 0, since = 0;
   // Every picture has its own chance: what else asks for some between two pictures changes nothing.
-  const next = (dt) => { clock += dt * 1000; seed = ++nth * 7919; };
-  performance.now = () => clock;
+  const next = (dt) => { clock += dt * 1000; since = real(); seed = ++nth * 7919; };
+  // Within a picture the clock stands, too; `live` lets it run there, for what the game spreads over pictures by the time it takes.
+  performance.now = () => (bench.live ? clock + real() - since : clock);
   Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   globalThis.requestAnimationFrame = () => 0;
   // The sounds follow a clock of their own and ask for chance, too.
@@ -53,7 +57,7 @@ function rig() {
   const P = WebGL2RenderingContext.prototype;
   const own = {};
   const T = { draws: 0, tris: 0, passes: [], links: 0, uniforms: 0, buffer: 0, texture: 0, binds: 0, made: 0 };
-  const B = (globalThis.bench = { real, T, dry: false, quick: true, step: (dt) => { next(dt); nightMachine.film(dt); }, blind: (dt) => { next(dt); nightMachine.film(dt, true); } });
+  const B = (globalThis.bench = { real, T, dry: false, quick: true, live: false, step: (dt) => { next(dt); nightMachine.film(dt); }, blind: (dt) => { next(dt); nightMachine.film(dt, true); } });
   const wrap = (name, before) => { const f = (own[name] = P[name]); P[name] = function (...a) { return before.call(this, a) === false ? undefined : f.apply(this, a); }; };
   let to = 'page', view = [0, 0, 0, 0], ids = new WeakMap(), n = 0;
   const pass = (tris) => {
@@ -294,6 +298,57 @@ async function shoot(folder) {
   });
 }
 
+async function stutter() {
+  const seconds = +flag('seconds', 45);
+  const play = async () => {
+    const browser = await launch(), page = await open(browser, 'coming', 0.2, true);
+    const all = await page.evaluate((n) => {
+      bench.dry = bench.live = true;
+      const { T } = bench, out = [];
+      const marks = {}, there = () => nightMachine.world().state.battle.monsters.length;
+      for (let i = 0; i < n; i++) {
+        const was = { draws: T.draws, links: T.links, made: T.made, buffer: T.buffer, texture: T.texture };
+        T.passes.length = 0;
+        const t = bench.real();
+        bench.step(1 / 60);
+        out.push({ ms: bench.real() - t, draws: T.draws - was.draws, links: T.links - was.links, made: T.made - was.made, sent: (T.buffer - was.buffer + T.texture - was.texture) / 1000 });
+        if (i % 60 === 0) marks[i / 60] = there();
+      }
+      return { out, marks, hash: nightMachine.hash() };
+    }, seconds * 60);
+    await browser.close();
+    return all;
+  };
+  const at = Math.round(+flag('at', -1) * 60);
+  if (at >= 0) {
+    const browser = await launch(), page = await open(browser, 'coming', 0.2, true), cdp = await page.context().newCDPSession(page);
+    const go = (n) => page.evaluate((n) => { bench.dry = bench.live = true; for (let i = 0; i < n; i++) bench.step(1 / 60); }, n);
+    await page.evaluate(() => nightMachine.send({ type: 'lever.set', down: true }));
+    await go(at - 3);
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 100 });
+    await cdp.send('Profiler.start');
+    await go(6);
+    const { profile: { nodes, samples, timeDeltas } } = await cdp.send('Profiler.stop');
+    const own = new Map(), of = new Map(nodes.map((q) => [q.id, q])), all = new Map();
+    samples.forEach((id, i) => own.set(id, (own.get(id) ?? 0) + timeDeltas[i]));
+    // Each function once per branch, so that one that calls itself is not counted twice.
+    const walk = (q, above) => { const k = `${q.callFrame.functionName || '(anonymous)'}:${q.callFrame.lineNumber}`, inner = new Set(above).add(k); let t = own.get(q.id) ?? 0; for (const c of q.children ?? []) t += walk(of.get(c), inner); if (!above.has(k)) all.set(k, (all.get(k) ?? 0) + t); return t; };
+    walk(nodes[0], new Set());
+    console.log([...all].sort((x, y) => y[1] - x[1]).slice(0, 45).map(([k, t]) => `${(t / 1000).toFixed(1)} ms ${k}`).join('\n'));
+    await browser.close();
+    return;
+  }
+  const [a, b] = [await play(), await play()];
+  if (a.hash !== b.hash) console.log('the two games differ: the times are not comparable');
+  const rows = a.out.map((r, i) => ({ ...r, i, ms: Math.min(r.ms, b.out[i].ms) }));
+  const by = (key) => rows.slice().sort((x, y) => y[key] - x[key]);
+  const ms = by('ms');
+  console.log(`raid of 200, ${QUALITY} ${W}x${H}, ${seconds} s: script ${ms[ms.length >> 1].ms.toFixed(1)} ms in the middle, 1 of 100 over ${ms[Math.floor(ms.length / 100)].ms.toFixed(1)}, ${rows.reduce((s, r) => s + r.links, 0)} shaders built, ${rows.reduce((s, r) => s + r.made, 0)} buffers made; monsters by second ${Object.entries(a.marks).filter(([k]) => k % 5 === 0).map(([k, v]) => `${k}: ${v}`).join(', ')}`);
+  const line = (r) => `   ${(r.i / 60).toFixed(2)} s  ${r.ms.toFixed(1)} ms  ${r.draws} draws  ${r.links} shaders  ${r.made} buffers  ${r.sent.toFixed(0)} KB`;
+  console.log(`longest script:\n${ms.slice(0, 14).map(line).join('\n')}\nmost sent:\n${by('sent').slice(0, 8).map(line).join('\n')}\nmost buffers made:\n${by('made').slice(0, 5).map(line).join('\n')}`);
+}
+
 /** In a pause the card rests, but not one change may be missed: how many pictures are drawn while nothing, then something, changes? */
 async function pause() {
   await all(async (browser, scene) => {
@@ -345,5 +400,6 @@ if (what === 'count') await count();
 else if (what === 'time') await time();
 else if (what === 'shoot') await shoot(resolve(x));
 else if (what === 'pause') await pause();
+else if (what === 'stutter') await stutter();
 else if (what === 'diff') diff(resolve(x), resolve(y), z && resolve(z));
-else throw new Error(`count, time, shoot or diff, not ${what}`);
+else throw new Error(`count, time, shoot, pause, stutter or diff, not ${what}`);
