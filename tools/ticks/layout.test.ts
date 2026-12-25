@@ -3,7 +3,7 @@ import { COLUMNS, MARKS, START_CONFIGS } from '../../src/config';
 import type { World } from '../../src/core/types';
 import { createGameSim } from '../../src/sim';
 import type { GameCommand } from '../../src/sim/types';
-import { furnish, layoutOf, startFrom, type Layout } from './layout';
+import { furnish, layoutOf, limitOf, startFrom, wayOf, type Layout } from './layout';
 
 /** A base in the middle of something: planned, partly supplied, dug, and with a name that must not get out. */
 function played(): { world: World; layout: Layout } {
@@ -37,13 +37,17 @@ describe('a base out of a record', () => {
     for (let i = 0; i < 100; i++) sim.step(world, []);
   });
 
+  it('says what is wanted in the words of older and newer versions', () => {
+    expect([wayOf({ amount: 150, noLimit: true }), wayOf({ amount: 6, noLimit: false })]).toEqual([{ way: 'endless', amount: 150 }, { way: 'stock', amount: 6 }]);
+    expect([limitOf({ way: 'endless', amount: 9, count: 0 }), limitOf({ way: 'count', amount: 9, count: 3 })]).toEqual([{ amount: 0, noLimit: true }, { amount: 0, noLimit: false }]);
+  });
+
   it('holds places, numbers and ids of the content, and nothing about who played it or when', () => {
     const { battle, buildings } = START_CONFIGS.beginning;
     const b = START_CONFIGS.beginning.battle;
     const known = new Set([
       ...Object.keys(buildings), ...Object.keys(battle.structures), ...Object.keys(b.objects), ...Object.keys(b.items), ...Object.keys(b.day.crops), ...Object.keys(b.research), ...COLUMNS, ...MARKS,
-      '', 'day', 'night', 'normal', 'sparing', 'luxury', 'overwork', 'cure',
-      'count', 'stock', 'endless',
+      '', 'day', 'night', 'normal', 'sparing', 'luxury', 'overwork', 'cure', 'count', 'stock', 'endless',
       'build', 'demolish', 'move', 'mountMove', 'crop', 'module', 'upgrade',
     ]);
     const words: string[] = [];

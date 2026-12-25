@@ -27,7 +27,7 @@ export interface Marking {
 export interface Signs {
   preview: Preview | null;
   /** The field of fire of this weapon or step, as if it stood on `tile`. */
-  fire: { def: string; tile: number } | null;
+  fire: { def: string; tile: number; /** Others of its kind that are picked with it: their fields are one. */ more?: readonly number[] } | null;
   /** Who would fire, and who would lack the power, with the turret in hand where it is held (`Controls.gauge`). */
   power?: Outlook | null;
   hover: { tile: number; refused: boolean } | null;
@@ -39,7 +39,7 @@ export interface Signs {
   lit?: { fed: readonly number[]; without: readonly number[] } | null;
   patch: readonly number[];
   marking: Marking | null;
-  /** The launcher that is being aimed. */
+  /** What is being aimed by hand: a launcher, or the picked turrets. */
   aim: Aim | null;
   /** With something in hand that hangs on the hull: the tiles of the ground before which it can. */
   spots: readonly number[];
@@ -76,11 +76,11 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     if (cfg.weapons[preview.def] || cfg.objects[preview.def]?.firingStep) fire = { def: preview.def, tile: preview.tile };
   } else if (inspected >= 0 && !controls.floor) {
     const mount = map.mount[String(inspected)];
-    fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected } : stepOn(inspected);
+    fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected, ...(controls.every ? { more: controls.guns(board).filter((t) => t !== inspected) } : {}) } : stepOn(inspected);
   } else if (controls.selected >= 0 && at >= 0) fire = stepOn(at);
 
   const aim = watching ? null : controls.aimed(board);
-  const hovers = !preview && !aim && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
+  const hovers = !preview && !(aim && 'otter' in aim.by) && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
   const hover = hovers ? { tile: at, refused: controls.tool.kind === 'demolish' || (controls.sends(board) && controls.sendProblem(board) !== null) } : null;
 
   let frame: readonly number[] = [];

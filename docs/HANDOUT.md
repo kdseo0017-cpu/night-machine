@@ -6,7 +6,6 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 | What | Where it stands |
 |---|---|
-| A turret is told by hand which monster to shoot | `claude/build-3-right-click`, awaited for this file |
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
 | The front tile of machines, where an otter stands to work | `claude/build-3-front-look`, comes through defence |
 | Choosing three otters before a new game | build 4, `claude/build-4-start`, joined, comes with the file after this one |
@@ -19,6 +18,7 @@ Compared with the last one, `25f0e32`. Its saves do not open (save version 25 in
 - **The new screen.** Stock at the top left folds up, otters stand in the middle, time, power and fuel at the bottom right. Building, the work table, research and the menu are four buttons at the bottom, with their keys beside them. During a raid the orders for all otters stand there too.
 - **The generator has a card of its own**: the lever, driving off and anchoring, refuelling, and how the power is shared out, a block for every thing. `L` still pulls the lever.
 - **Three ways to order what a machine makes**: so many; until there are so many; without end. An order for so many counts down and rests at 0; what plans wait for is made beside it. An order can be laid aside and taken up again. Machines take orders up as they were given.
+- **A flame turret is sent to a monster by hand**: click the turret, then the right button on a monster; a double click takes all flame turrets. It holds until that monster is dead or out of range; a right click elsewhere lets the turret aim by itself again. Only while the lever is down.
 - One rack alone, or all that touch it, gets its own switches for goods.
 - Research is a window of its own, as one tree. Three overlays can be switched on over the picture. The result of a raid comes as a letter that stays until it is closed.
 - **The picture takes less time to draw**: high by day about half, in a raid of 200 a quarter less, measured without a graphics card. Nothing is drawn anew in a pause while nothing changes.

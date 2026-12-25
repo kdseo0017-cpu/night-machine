@@ -4,6 +4,7 @@
  */
 import type { Board } from '../sim/battle/battle';
 import type { Building } from '../sim/map/types';
+import { handWeapon, sameKind } from '../sim/battle/byHand';
 import { commandable, maySend } from '../sim/battle/commands';
 import { FOUR, footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { inDigReach, isMarked, patchOf } from '../sim/battle/outside';
@@ -19,9 +20,12 @@ import { isOpen } from '../sim/battle/research';
 import { shockProblem } from '../sim/battle/shock';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
-import { aimOf, type Aim } from './aim';
+import { launcherAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
 import type { Session } from './session';
+
+/** Milliseconds within which a second click belongs to the first one. */
+const TWICE = 350;
 
 export type Tool =
   | { kind: 'hand' }
@@ -81,10 +85,17 @@ export class Controls {
   tool: Tool = HAND;
   /** Tile under the mouse, or -1. */
   hover = -1;
+  /** Id of the monster under the mouse, or -1. */
+  monster = -1;
   /** Id of the selected otter, or -1. */
   selected = -1;
   /** Tile of the thing whose panel is open, or -1. A turret or a firing step also shows its field of fire. */
   inspected = -1;
+  /** With the panel of a turret open that can be aimed by hand: all of its kind are picked with it. */
+  every = false;
+  /** The last left click, and the last order for a turret, for the second one of a double click. */
+  private last = { tile: -1, at: -Infinity };
+  private aimedLast = { monster: -1, at: -Infinity };
   /** The otter that was selected when the panel was opened, or -1: the panel offers to send it there. */
   asker = -1;
   /** Has something been placed since the button went down? */
@@ -151,9 +162,16 @@ export class Controls {
     this.clicked();
   }
 
-  /** Where the launcher in hand is aimed, or null. */
+  /** The turrets that are picked and can be aimed by hand, by tile. */
+  guns(board: Board): readonly number[] {
+    const { inspected } = this;
+    if (this.tool.kind !== 'hand' || inspected < 0 || this.floor) return [];
+    return this.every ? sameKind(board, inspected) : handWeapon(board, inspected) ? [inspected] : [];
+  }
+
+  /** How the launcher in hand or the picked turrets are aimed, or null. */
   aimed(board: Board): Aim | null {
-    return this.tool.kind === 'shock' ? aimOf(board, this.tool.otter, this.hover) : null;
+    return this.tool.kind === 'shock' ? launcherAim(board, this.tool.otter, this.hover) : turretAim(board, this.guns(board), this.monster);
   }
 
   /** Puts away the tool in hand, or what is being carried. False when there was nothing. */
@@ -176,6 +194,7 @@ export class Controls {
   closePanel(): void {
     this.asker = -1;
     this.inspected = -1;
+    this.every = false;
     this.floor = false;
     this.product = '';
   }
@@ -262,7 +281,8 @@ export class Controls {
   /** Is this what is picked now? */
   private picked(board: Board, p: Pile): boolean {
     if (p.kind === 'otter') return this.selected === p.id;
-    if (this.selected >= 0 || this.inspected < 0 || this.floor !== (p.kind === 'floor')) return false;
+    // Of several turrets that are picked together none is it alone.
+    if (this.selected >= 0 || this.inspected < 0 || this.every || this.floor !== (p.kind === 'floor')) return false;
     return p.kind === 'floor' ? roomAt(board.d, this.inspected) === roomAt(board.d, this.hover) : samePanel(board, this.inspected, this.hover);
   }
 
@@ -555,9 +575,10 @@ export class Controls {
 
   /**
    * The player puts down what they carry, or clicks with a tool in hand. `otters` = those that are seen at this place, the
-   * topmost first: the painter knows, from the plain map it follows from where they stand.
+   * topmost first: the painter knows, from the plain map it follows from where they stand. `when` = the moment of the click
+   * itself: on a slow computer the page hears of it later, and two clicks in a row would not seem to belong together.
    */
-  use(session: Session, x: number, y: number, otters: readonly number[] = ottersAt(session, x, y)): void {
+  use(session: Session, x: number, y: number, otters: readonly number[] = ottersAt(session, x, y), when = performance.now()): void {
     const board = session.board();
     const { tool, hover } = this;
     const send = (command: GameCommand): void => {
@@ -621,8 +642,8 @@ export class Controls {
         return send({ type: 'repair.order', tile: hover });
       case 'shock': {
         const aim = this.aimed(board);
-        if (!aim || aim.wall < 0) return this.refuse('noWall');
-        send({ type: 'otter.shock', otter: tool.otter, wall: aim.wall });
+        if (!aim?.order) return this.refuse(aim?.why ?? 'noWall');
+        send(aim.order);
         this.tool = HAND;
         return;
       }
@@ -640,6 +661,15 @@ export class Controls {
       case 'hand':
         break;
     }
+    const twice = hover === this.last.tile && when - this.last.at < TWICE;
+    this.last = { tile: hover, at: when };
+    if (twice && otters.length === 0 && handWeapon(board, hover)) {
+      // The first click has picked this turret, or let go of it.
+      const beside = this.selected >= 0 ? this.selected : this.asker;
+      this.close();
+      Object.assign(this, { inspected: hover, asker: beside, every: true });
+      return this.clicked();
+    }
     // One that is called to fight stays chosen: things can be looked at beside it, bare floor means nothing, and only a
     // click off the machine lets go of it.
     const sent = this.sent(board);
@@ -649,8 +679,8 @@ export class Controls {
       if (pile.length === 0) return;
     }
     // Another click on the same place goes one further down, and from the floor back to the top.
-    const now = pile.findIndex((p) => this.picked(board, p));
-    const next = now === 0 && pile.length === 1 ? undefined : pile[(now + 1) % pile.length];
+    const on = pile.findIndex((p) => this.picked(board, p));
+    const next = on === 0 && pile.length === 1 ? undefined : pile[(on + 1) % pile.length];
     // From one thing to the next it stays the same otter that is meant.
     const asker = this.selected >= 0 ? this.selected : this.asker;
     this.close();
@@ -681,10 +711,12 @@ export class Controls {
 
   /**
    * The right button goes down with nothing in hand: the chosen otter that is called to fight goes to that tile, at the
-   * press, so that a slip of the hand cannot lose the order. False = there is none.
+   * press, so that a slip of the hand cannot lose the order. Picked turrets are sent to a monster just so, which will not
+   * wait for the button to come up. False = there is none.
    */
-  send(session: Session): boolean {
+  send(session: Session, when = performance.now()): boolean {
     const board = session.board();
+    if (this.sendGuns(session, board, when)) return true;
     const otter = this.sent(board);
     if (otter < 0 || this.tool.kind !== 'hand') return false;
     if (this.fetching(session)) return true;
@@ -695,6 +727,39 @@ export class Controls {
       this.ring = { tile: this.hover, since: performance.now() };
       this.clicked();
     }
+    return true;
+  }
+
+  /**
+   * The picked turrets are sent to the monster under the mouse. Beside an armed otter: the turrets were clicked last, so a
+   * monster is theirs, and the ground is the otter's as far as it can go there.
+   */
+  private sendGuns(session: Session, board: Board, when: number): boolean {
+    const guns = this.guns(board);
+    if (guns.length === 0) return false;
+    const otter = this.sent(board);
+    if (this.monster < 0) return otter >= 0 && this.sendProblem(board) !== null && this.letGuns(session, board);
+    const aim = turretAim(board, guns, this.monster);
+    if (!aim || (otter >= 0 && aim.why === 'leverUp')) return false;
+    if (!aim.order) {
+      this.refuse(aim.why ?? 'noMonster');
+      return true;
+    }
+    // Whoever hammers on a monster means it, and does not take the order back with every other click.
+    const again = this.aimedLast.monster === this.monster && when - this.aimedLast.at < TWICE;
+    this.aimedLast = { monster: this.monster, at: when };
+    if (again) return true;
+    session.send(aim.order);
+    this.clicked();
+    return true;
+  }
+
+  /** The picked turrets aim by themselves again. False = none of them was sent anywhere. */
+  private letGuns(session: Session, board: Board): boolean {
+    const order = letThemAim(board, this.guns(board));
+    if (!order) return false;
+    session.send(order);
+    this.clicked();
     return true;
   }
 
@@ -715,6 +780,7 @@ export class Controls {
   order(session: Session): boolean {
     if (this.send(session) || this.fetching(session)) return true;
     const board = session.board();
+    if (this.letGuns(session, board)) return true;
     if (this.selected < 0) return false;
     if (!this.orders(board)) {
       const why = this.sendProblem(board);

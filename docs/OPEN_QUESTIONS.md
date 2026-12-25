@@ -847,6 +847,22 @@ The director decided: the left button chooses, the right one gives orders. An ar
 - **RB-R5 The ring** closes in on the tile and fades within 0.45 s. There is only ever one: the next order takes it along, so five orders in a second are one ring that jumps and no field of flashes. The word beside the mouse stands 1.5 s.
 - `tools/hand-check.mjs` plays all of it with a real mouse.
 
+## Turrets aimed by hand (2026-12-25)
+
+The director decided: turrets do too much by themselves. The flame turret aims at the nearest as before and never looks for shelled monsters by itself. A left click picks it, a right click on a monster sends it to that one, until the monster is dead or out of range. It works in a pause, and the order outlasts the rest of 3 seconds and a loss of sight. The double click, giving the order back, and what ends it besides are for testing.
+
+### Claude's choices (built this way, not approved yet)
+
+- **HA-R1 Out of sight, in range.** Such a monster can be ordered too: the turret aims by itself until it sees it, just as after a loss of sight. Out of range the order is refused; of several turrets those in range take it and the others say nothing. Whoever has left the range once is forgotten, also when it comes back.
+- **HA-R2 With the lever up** nothing can be ordered: a right click on a monster says "Pull the lever first".
+- **HA-R3 An armed otter beside the turret.** The turret was clicked last, so a monster is the turret's, inside the base too. Floor where the otter can stand is the otter's. Ground where it cannot stand gives the turret's order back, and is refused as before when there is none.
+- **HA-R4 The right click elsewhere.** It gives the order back, wherever it is; without an order it does what it always did (a plan is called off, else one step back). A drag moves the view and gives nothing back.
+- **HA-R5 Clicking.** The order goes out at the press, since monsters run. The mouse means the nearest monster within 0.95 tiles. Another right click on the same monster within 0.35 s belongs to the first one and does not take it back. A double click counts within the same time; a single click on one of the picked turrets then picks that one alone.
+- **HA-R6 What is drawn.** The build preview shows only the range, no cone. The picked turret shows its range too, and the cone toward the monster under the mouse, else toward the one it is sent to. The ring round that one is thin; round the one under the mouse it is fainter. With all of them picked their fields are one. Beside the mouse stands "Burn this one" or "Let it aim by itself", and the card has one line about it.
+- **HA-R7 Power.** A turret that is sent somewhere is as urgent as its target: one that is far from the walls may lose its power to others.
+- **For bots:** `{ type: 'turret.aim', tiles, monster }`, at most when something changes, not every tick. `sameKind(board, tile)` gives the turrets, `aimProblem(board, tile, id)` is null when one can take the order, `sentTo(board, tile)` is whom it has now (all in `src/sim/battle/byHand.ts`). An order that changes nothing is refused as `unchanged`.
+- `tools/aim-check.mjs` plays it with a real mouse and takes the pictures.
+
 ## The view rests while the machine drives (2026-12-25)
 
 The director decided: in the light the picture rests on the ground and the machine rolls across it; in the dark, where the way has no end, the view goes along as before.
