@@ -99,6 +99,7 @@ const FRAG = /* glsl */ `
   float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
   void main() {
     vec2 p = vP; float f = uMix.x;
+    if (uWhite > 0.0) p.x *= 1.0 + 0.09 * (nz(vec2(uAge * 7.0, 3.0 + p.y * 0.15 - uAge * 4.0)) - 0.5) * exp(-p.x * p.x / 7.0) * smoothstep(-1.0, -4.0, p.y);
     vec4 a0, b0, x0, a1, b1, x1; vec2 h0, h1;
     read(uWinA, p, f * uMix.y + uAfter, a0, b0, x0, h0);
     read(uWinB, p, (f - 1.0) * uMix.y, a1, b1, x1, h1);
@@ -116,12 +117,13 @@ const FRAG = /* glsl */ `
     float seen = smoothstep(-0.12, 0.3, (scene - near) / (tall + 0.15));
     nmGather(P);
     // the light that stands in the middle of it: from the nearest place on it, and from higher up
-    if (uSelf > 0.0) {
+    float own = 0.0; if (uSelf > 0.0) {
       vec3 v = vec3(uOrigin.x, P.y + 1.0, uOrigin.z) - P; float d = max(length(v), 0.6);
       nmAdd(v / d, vec3(uSelf * 1.5 / (0.35 + 0.24 * d * d)));
       // where it strikes it is brightest
       v = vec3(uOrigin.x, uOrigin.y + 0.7, uOrigin.z) - P; d = max(length(v), 0.6);
-      nmAdd(v / d, vec3(uSelf * 5.0 / (0.9 + 0.24 * d * d)));
+      nmAdd(v / d, vec3(uSelf * 8.0 / (0.9 + 0.2 * d * d)));
+      own = uSelf * 0.34 / (1.0 + 0.05 * d * d);
     }
     if (uScale.y < 0.0) { vec3 s = nmE; nmE = nmW; nmW = s; }
     // light from below: what the ground under the smoke sends up, read from the finished picture
@@ -130,29 +132,41 @@ const FRAG = /* glsl */ `
     if (uSelf > 0.0) un = vec3(dot(un, vec3(0.3, 0.59, 0.11)));
     nmB += un * (0.25 * 2.2);
     vec3 lit = nmE * A.x + nmW * A.y + nmS * A.z + nmN * A.w + nmA * B.x + nmB * B.y;
+    // so much light finds its way through white vapour that its far side is a cold grey and never black
+    lit += own * alpha * (0.45 + 0.55 * clamp(B.x + B.y, 0.0, 1.0)) * vec3(0.84, 0.93, 1.1);
     vec3 c = mix(uSoot, uPale, clamp(dusty, 0.0, 1.0)) * lit * 0.31831;
-    float al = alpha, veil = smoothstep(0.004, 0.035, alpha); al *= veil; c *= veil; // the last steps of the stored numbers would show as thin outlines
+    float al = alpha, veil = smoothstep(0.004, 0.035, alpha);
+    // white vapour: the thin parts let the ground through, the thick ones are the whiter for it
+    if (uWhite > 0.0) { veil *= mix(0.14, 1.0, smoothstep(0.08, 0.92, alpha)); c *= 0.62 + 1.0 * smoothstep(0.6, 0.98, alpha); }
+    al *= veil; c *= veil; // the last steps of the stored numbers would show as thin outlines
     // the fire gets the toe of a film: the hottest parts stay white, what the soot half hides falls back to orange and
     // dark, so the billows keep their shape inside the glare
     float show = fire * fire / (fire + uToe + 1e-4);
     if (uWhite > 0.0) {
       // a light without any colour; only where the hot air bends at its edge is it split, by a hair
-      float w = uSplit * (0.6 + 0.8 * fract(sin(floor(p.y * 5.0) * 12.99) * 43758.5));
+      float w = 0.1 * uSplit * (0.6 + 0.8 * fract(sin(floor(p.y * 5.0) * 12.99) * 43758.5));
       float mid = fireAt(p) + 0.4;
-      vec3 f3 = fire * clamp(vec3(fireAt(p + vec2(w, 0.0)) + 0.4, mid, fireAt(p - vec2(w, 0.0)) + 0.4) / mid, 0.6, 1.6);
+      float side = p.x < 0.0 ? -w : w; vec3 f3 = fire * clamp(vec3(fireAt(p - vec2(side, 0.0)) + 0.4, mid, fireAt(p + vec2(side, 0.0)) + 0.4) / mid, 0.7, 1.35);
       // the first moment is a burst, torn into tongues
-      if (uAge < 0.7) { float r = length(p), a = atan(p.y, p.x), n = nz(vec2(a * 1.6 + 20.0, r * 0.7 - uAge * 12.0)) * 0.45 + nz(p * 1.5 * (1.0 - 0.6 * uAge) + 40.0) * 0.35 + nz(p * 3.7 + 9.0 - uAge * 5.0) * 0.2; float torn = mix(1.0, smoothstep(0.2, 0.8, n + 0.4 * (1.2 - r)), smoothstep(0.7, 0.35, uAge) * smoothstep(-3.5, -1.0, p.y)); f3 *= torn; c *= 0.22 + 0.78 * torn; }
+      if (uAge < 0.7) { float r = length(p), a = atan(p.y, p.x), n = nz(vec2(a * 1.6 + 20.0, r * 0.7 - uAge * 12.0)) * 0.45 + nz(p * 1.5 * (1.0 - 0.6 * uAge) + 40.0) * 0.35 + nz(p * 3.7 + 9.0 - uAge * 5.0) * 0.2; float torn = mix(1.0, smoothstep(0.2, 0.8, n + 0.4 * (1.2 - r)), smoothstep(0.7, 0.35, uAge) * smoothstep(-3.5, -1.0, p.y)); f3 *= torn; c *= 0.75 + 0.25 * torn; }
       vec3 s3 = f3 * f3 / (f3 + uToe) * uMix.z;
       // inside the core: torn strands of white in a greyer body, and knots, all racing down onto the ground
-      float up = max(0.0, -p.y), wide = 1.5 + 0.09 * up, core = smoothstep(wide + 0.9, wide - 0.3, abs(p.x)) * smoothstep(1.8, 0.4, p.y);
+      float up = max(0.0, -p.y), wide = 1.5 + 0.09 * up + 1.3 * smoothstep(-3.2, -0.4, p.y), core = smoothstep(wide + 0.9, wide - 0.3, abs(p.x)) * smoothstep(1.8, 0.4, p.y);
       // long and nearly straight, torn off sideways only near the foot
       float low = smoothstep(-3.5, 0.0, p.y), y = p.y - uAge * 26.0, x = p.x / (1.0 + 0.045 * up) + 0.05 * sin(p.y * 0.5 - uAge * 9.0) + low * 0.5 * (nz(vec2(p.x * 1.3, y * 0.22)) - 0.5);
       float strand = nz(vec2(x * 1.7, y * 0.05)) * 0.45 + nz(vec2(x * 3.9 + 9.0, y * 0.1)) * 0.37 + nz(vec2(x * 9.0, y * 0.2)) * 0.18, knot = nz(vec2(x * 1.1 + 31.0, y * 0.3));
-      strand = smoothstep(0.3, 0.8, strand + 0.35 * (knot - 0.5) + 0.12 * low + 0.22 - 0.3 * min(1.0, abs(p.x) / wide));
+      strand = smoothstep(0.3, 0.8, strand + 0.45 * (knot - 0.5) + 0.12 * low + 0.2 - 0.34 * min(1.0, abs(p.x) / wide));
       strand = mix(strand, 0.8, 0.7 * low); // dense at the foot, where it would only flicker
       float foot = smoothstep(-5.0, -0.5, p.y);
-      vec3 body = (1.0 - exp(-s3 * 1.6)) * (0.4 + 0.35 * foot) + s3 * strand * (0.8 + 0.8 * foot);
+      vec3 body = (1.0 - exp(-s3 * 1.6)) * (0.3 + 0.45 * foot) + s3 * strand * (0.85 + 0.75 * foot);
       c = mix(c + s3 * 0.45, c * (1.0 - 0.6 * min(1.0, s3.g)) + body, core);
+      // the prism: where the light runs out into the air it is split, red outside and blue within; and once more, in pieces, in the thin haze round the foot
+      float l = dot(c, vec3(0.3, 0.59, 0.11)), e = s3.g, thin = 1.0 - smoothstep(0.75, 1.1, l);
+      float red = smoothstep(0.015, 0.06, e) * smoothstep(0.24, 0.1, e), blue = smoothstep(0.14, 0.3, e) * smoothstep(0.85, 0.45, e);
+      float here = smoothstep(0.25, 0.65, nz(vec2(p.x * 0.8 + 3.0, p.y * 0.45 - uAge * 5.0))); red *= here; blue *= here; // now here, now there, never a drawn line
+      vec2 o = vec2(p.x, p.y + 0.6) * vec2(1.0, 1.08); float far = length(o) - 4.3 - 0.5 * (nz(o * 0.6 + uAge * 0.4) - 0.5), some = smoothstep(0.46, 0.74, nz(vec2(atan(o.y, o.x) * 1.9 + 5.0, uAge * 0.7))) * smoothstep(0.1, 0.4, alpha) * smoothstep(0.3, 1.0, uAge) * smoothstep(5.0, 4.9, uAge);
+      red += some * exp(-pow((far - 0.13) / 0.09, 2.0)); blue += some * exp(-pow((far + 0.11) / 0.1, 2.0));
+      c += l * thin * uSplit * (red * vec3(0.3, -0.05, -0.2) + blue * vec3(-0.2, 0.0, 0.3));
     } else c += nmHeat(clamp(heat + uMix.w + clamp(0.05 * log2((fire + 0.02) / 4.0), -0.2, 0.06), 0.0, 1.05)) * show * uMix.z;
     // the smoke lit from within: what the soot let through
     c += (uWhite > 0.0 ? vec3(1.0) : nmHeat(clamp(heat * 0.92 + uMix.w, 0.3, 0.8))) * mix(h0.y, h1.y, f) * uInner * uMix.z * al * (0.25 + 1.5 * B.y / max(alpha, 0.05));

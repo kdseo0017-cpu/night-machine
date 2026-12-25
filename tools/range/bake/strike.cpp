@@ -1,6 +1,6 @@
-// The great white beam where it strikes: a core of heat that stands for five seconds, and everything it throws up. The core
-// is the only thing that gives light of its own accord; it runs down out of the sky, dense at its foot. Over the whole circle
-// the ground boils off as pale rock vapour, goes outward low and fast in billows, and climbs behind and beside the core.
+// The great white beam where it strikes: a thin core of heat that stands for five seconds, and everything it throws up.
+// The core is the only thing that gives light of its own accord. Its breadth is matter: over the whole circle the ground
+// boils off as dust and glowing vapour, which rises round the core, cools to soot at its skin and is torn open again.
 // A front of dust runs out over the ground, strikes the hull, piles up and parts (pillar.h).
 //
 // usage: strike <out folder> <base.txt> [name=value ...]     times: seconds since the strike
@@ -12,9 +12,9 @@
 static std::map<std::string, float> P = {
   {"cell", 0.2f}, {"pic", 512}, {"seed", 1}, {"cycles", 4}, {"end", 9.3f}, {"cut", 5}, {"frames", 0},
   {"R", 4.5f}, {"mapX", 4.5f}, {"mapZ", -6.f}, {"tall", 24},
-  {"core", 1.22f}, {"coreT", 1.12f}, {"coreGlow", 1.1f}, {"feed", 1.0f}, {"jet", 20}, {"draft", 26}, {"low", 27}, {"swell", 2.2f}, {"slam", 26},
-  {"buoy", 15}, {"weight", 0.35f}, {"cool", 1.7f}, {"mix", 0.10f}, {"skin", 7.0f}, {"spin", 0.2f}, {"turb", 19}, {"drag", 0.4f}, {"thin", 0.1f},
-  {"soot", 0.5f}, {"sigma", 4.0f}, {"dustSigma", 3.0f}, {"fire", 7}, {"albedo", 0.4f}, {"calm", 15}, {"over", 5}, {"calmK", 1.6f}, {"breeze", 0.9f},
+  {"core", 1.22f}, {"coreT", 1.12f}, {"coreGlow", 1.1f}, {"feed", 1.25f}, {"jet", 17}, {"draft", 26}, {"low", 13}, {"swell", 2.2f}, {"slam", 26},
+  {"buoy", 15}, {"weight", 0.35f}, {"cool", 1.7f}, {"mix", 0.10f}, {"skin", 7.0f}, {"spin", 0.42f}, {"turb", 24}, {"drag", 0.4f}, {"thin", 0.1f},
+  {"soot", 0.12f}, {"sigma", 4.0f}, {"dustSigma", 5.0f}, {"fire", 7}, {"albedo", 0.4f}, {"calm", 15}, {"over", 5}, {"calmK", 1.6f}, {"breeze", 0.9f},
   {"wind", 28}, {"pick", 34}, {"reach", 15}, {"pace", 3.4f}, {"heavy", 0.18f}, {"own", 0.45f},
 };
 static float p(const char *k) { return P.at(k); }
@@ -42,7 +42,7 @@ int main(int argc, char **argv) {
     size_t c = (size_t)z * mx + x; float X = g.X(x), Z = g.Z(z), r = sqrtf(X * X + Z * Z) + 1e-3f; dirX[c] = X / r; dirZ[c] = Z / r;
     const float R0 = R * 0.6f, R1 = p("reach"), K = p("pace"); float q = r + (fbm(dirX[c] * 1.7f + 5, dirZ[c] * 1.7f, 3, seed + 5, 3) - 0.5f) * 5.f + (fbm(X * 0.6f, Z * 0.6f, 9, seed + 6, 2) - 0.5f) * 2.2f;
     float left = 1 - (q - R0) / R1; if (left < 0.02f) continue;
-    when[c] = -logf(std::min(1.f, left)) / K; power[c] = std::min(1.f, R1 * K * std::min(1.f, left) / p("wind")) * smooth01((r - 2.f) / 2.f) * (0.45f + 1.1f * smooth01((fbm(dirX[c] * 1.3f + 9, dirZ[c] * 1.3f, r * 0.05f, seed + 9, 2) - 0.25f) * 2.f));
+    when[c] = -logf(std::min(1.f, left)) / K; power[c] = std::min(1.f, R1 * K * std::min(1.f, left) / p("wind")) * smooth01((r - 2.f) / 2.f) * (0.35f + 1.0f * smooth01((fbm(X * 0.35f + 9, Z * 0.35f, 4, seed + 9, 4) - 0.3f) * 3.f));
     for (float k = 0.02f; k < 1; k += 0.02f) { int i = (int)((X * k - g.ox) / cell) + 1, j = (int)((Z * k - g.oz) / cell) + 1; if (i > 0 && j > 0 && i < mx && j < mz && base.far[(size_t)j * mx + i] < 0.05f) { power[c] = 0; break; } }
   }
 
@@ -52,18 +52,18 @@ int main(int argc, char **argv) {
   // where the core stands at height y: it is never quite straight and never quite still
   auto axis = [&](float y, float time, float &ax, float &az, float &rc, float &k) {
     ax = 0.4f * (vnoise(y * 0.12f + time * 5, 3.3f, time * 2, seed + 1) - 0.5f); az = 0.5f * (vnoise(y * 0.12f + time * 5, 9.1f, time * 2, seed + 2) - 0.5f);
-    k = (0.8f + 0.4f * vnoise(y * 0.8f + time * 16, 1.7f, time * 5, seed + 3)) * (1 + 0.5f * smooth01((time - 3.4f) / 1.2f)); rc = p("core") * (0.75f + 0.5f * vnoise(y * 0.2f + time * 9, 5.5f, time * 3, seed + 4)) * (0.72f + 0.05f * y) * (0.8f + 0.45f * std::min(1.f, time / 4.5f));
+    k = (0.8f + 0.4f * vnoise(y * 0.8f + time * 16, 1.7f, time * 5, seed + 3)) * (1 + 0.5f * smooth01((time - 3.4f) / 1.2f)); rc = p("core") * (0.75f + 0.5f * vnoise(y * 0.2f + time * 9, 5.5f, time * 3, seed + 4)) * (0.72f + 0.05f * y) * (0.8f + 0.45f * std::min(1.f, time / 4.5f)); rc *= 1 + 2.15f * smooth01((3.2f - y) / 2.4f) * smooth01(time / 0.25f);
     k *= 0.75f + 0.35f * vnoise(y * 0.42f + time * 11, 8.3f, time * 2, seed + 6);
   };
-  auto rag = [&](float X, float Y, float Z, float time) { return (fbm(X * 1.1f, Y * 0.16f + time * 6, Z * 1.1f, seed + 51, 3) - 0.5f) * (1.f + 1.1f * smooth01((4 - Y) / 3.5f)); };
+  auto rag = [&](float X, float Y, float Z, float time) { const float foot = smooth01((3.6f - Y) / 2.6f); return (fbm(X * 1.1f, Y * 0.16f + time * 6, Z * 1.1f, seed + 51, 3) - 0.5f) * (1.f + 0.6f * foot) + (fbm(X * 0.55f + 20, Y * 0.5f, Z * 0.55f + time * 1.6f, seed + 52, 3) - 0.5f) * 3.6f * foot; };
   while (shot < at.size()) {
     const float dt = std::min(std::min(1 / 40.f, 2.6f * cell / std::max(1.f, g.maxv)), at[shot] - t + 1e-6f), mid = t + dt / 2;
-    const float on = smooth01(mid / 0.03f) * (1 - smooth01((mid - CUT) / 0.08f)), after = std::max(0.f, mid - CUT), grow = smooth01((mid - 0.2f) / 1.6f), rise = std::min(1.f, mid / 4.5f), deep = smooth01((mid - 3.2f) / 1.4f), dark = 0.45f * smooth01((mid - 1.0f) / 1.6f);
+    const float on = smooth01(mid / 0.03f) * (1 - smooth01((mid - CUT) / 0.08f)), after = std::max(0.f, mid - CUT), grow = smooth01((mid - 0.2f) / 1.6f), rise = std::min(1.f, mid / 4.5f), deep = smooth01((mid - 3.2f) / 1.4f), dark = 0.0f * smooth01((mid - 1.0f) / 1.6f);
     g.div.fill(0);
     // ---- the core eats what comes into it
     if (on > 0.02f) g.each([&](int x, int y, int z, size_t c) {
-      float X = g.X(x), Z = g.Z(z); if (X * X + Z * Z > 25) return; float ax, az, rc, k; axis(g.Y(y), mid, ax, az, rc, k);
-      float r = sqrtf((X - ax) * (X - ax) + (Z - az) * (Z - az)), in = r > rc + 2.5f ? 0.f : smooth01((rc + 0.6f * cell + 0.15f + rag(X, g.Y(y), Z, mid) - r) / 0.5f) * on; if (in <= 0) return;
+      float X = g.X(x), Z = g.Z(z); if (X * X + Z * Z > 36) return; float ax, az, rc, k; axis(g.Y(y), mid, ax, az, rc, k);
+      float r = sqrtf((X - ax) * (X - ax) + (Z - az) * (Z - az)), in = r > rc + 3.5f ? 0.f : smooth01((rc + 0.6f * cell + 0.15f + rag(X, g.Y(y), Z, mid) - r) / 0.5f) * on; if (in <= 0) return;
       T[c] = std::max(T[c], in * p("coreT")); S[c] *= 1 - in * std::min(1.f, 30 * dt); D[c] *= 1 - in * std::min(1.f, 25 * dt);
     });
     // ---- the blow: air is thrown out from the foot of it, once
@@ -77,9 +77,9 @@ int main(int argc, char **argv) {
       for (int z = 1; z <= d.nz; z++) for (int x = 1; x <= d.nx; x++) {
         float X = g.X(x), Z = g.Z(z), r = sqrtf(X * X + Z * Z); if (r > R * 1.35f) continue;
         float rim = R * (0.85f + 0.4f * fbm(X * 0.35f, Z * 0.35f, mid * 0.5f, seed + 31, 2)), in = smooth01((rim - r) / 1.2f) * smooth01(mid / 0.12f); if (in <= 0) continue;
-        float burst = smooth01((fbm(X * 0.5f, Z * 0.5f, mid * 1.3f, seed + 33, 3) - 0.42f) * 5.f), heart = smooth01((R * 0.62f - r) / (R * 0.5f)), fine = 0.5f + vnoise(X * 1.9f, Z * 1.9f, mid * 5, seed + 35);
+        float burst = smooth01((fbm(X * 0.5f, Z * 0.5f, mid * 1.3f, seed + 33, 3) - 0.42f) * 5.f), ring = expf(-powf((r - 3.1f) / 1.1f, 2)) * on, heart = smooth01((R * 0.62f - r) / (R * 0.5f)), fine = 0.5f + vnoise(X * 1.9f, Z * 1.9f, mid * 5, seed + 35);
         for (int y = 1; y * cell < 0.85f || y <= 2; y++) {
-          size_t c = d.id(x, y, z); if (g.solid[c]) continue; float k = in * feed * fine * (0.3f + 1.5f * burst);
+          size_t c = d.id(x, y, z); if (g.solid[c]) continue; float k = in * feed * fine * (0.3f + 1.5f * burst) * (1 + 1.3f * ring);
           D[c] = std::min(1.5f, D[c] + 7 * k * (1 - 0.65f * dark) * dt); S[c] = std::min(1.5f, S[c] + p("soot") * (1.5f + 5 * dark) * k * dt);
           float want = hotter * in * (0.3f + 0.45f * burst + 0.4f * heart) * (0.75f + 0.35f * fine); if (T[c] < want) T[c] += (want - T[c]) * std::min(1.f, 9 * dt);
           g.div[c] += p("swell") * k * (0.4f + burst); float up = p("jet") * burst * in * feed * (0.4f + 0.7f * fine); if (g.v[c + d.sy] < up) g.v[c + d.sy] += (up - g.v[c + d.sy]) * std::min(1.f, 8 * dt);
@@ -116,11 +116,11 @@ int main(int argc, char **argv) {
       g.each([&](int, int y, int, size_t c) { float b = br * smooth01((g.Y(y) - 0.3f) / 3.f), k = smooth01((g.Y(y) - calm) / over); g.u[c] = b + (g.u[c] - b) * dr; g.v[c] *= dr; g.w[c] *= dr; if (k > 0 && g.v[c] > 0) g.v[c] *= expf(-calmK * k * dt); });
       if (on > 0.02f) g.each([&](int x, int y, int z, size_t c) {
         float X = g.X(x), Y = g.Y(y), Z = g.Z(z), r = sqrtf(X * X + Z * Z) + 1e-3f; if (r > 11) return; float ang = atan2f(Z, X);
-        float strand = smooth01((fbm(cosf(ang) * 2.2f + 7, sinf(ang) * 2.2f + mid * 0.9f, Y * 0.12f - mid * 2.5f, seed + 71, 3) - 0.34f) * 4.f);
-        float a = expf(-powf((r - 1.9f) / 1.4f, 2)) * smooth01(mid / 0.35f) * smooth01((Y - 1.2f) / 2.f) * on, want = p("draft") * strand * (1 - 0.5f * smooth01((Y - 10) / 12)); if (g.v[c] < want) g.v[c] += (want - g.v[c]) * std::min(1.f, 9 * dt) * a;
-        float in = -7 * strand * smooth01((r - 1.8f) / 1.5f) * smooth01((6.5f - r) / 2) * smooth01((Y - 1.8f) / 1.5f) * smooth01((9 - Y) / 4) * on; if (in < -0.1f) { g.u[c] += (in * X / r - g.u[c]) * std::min(1.f, 2.5f * dt); g.w[c] += (in * Z / r - g.w[c]) * std::min(1.f, 2.5f * dt); }
+        float strand = smooth01((fbm(cosf(ang) * 2.4f + 7, sinf(ang) * 2.4f + mid * 1.1f, Y * 0.34f - mid * 6.f, seed + 71, 4) - 0.36f) * 4.f);
+        float a = expf(-powf((r - 2.5f) / 1.5f, 2)) * smooth01(mid / 0.35f) * smooth01((Y - 0.6f) / 1.6f) * on, want = p("draft") * strand * (1 - 0.5f * smooth01((Y - 10) / 12)); if (g.v[c] < want) g.v[c] += (want - g.v[c]) * std::min(1.f, 9 * dt) * a;
+        float in = -9 * strand * smooth01((r - 1.8f) / 1.5f) * smooth01((6.5f - r) / 2) * smooth01((Y - 1.8f) / 1.5f) * smooth01((9 - Y) / 4) * on; if (in < -0.1f) { g.u[c] += (in * X / r - g.u[c]) * std::min(1.f, 2.5f * dt); g.w[c] += (in * Z / r - g.w[c]) * std::min(1.f, 2.5f * dt); }
         float lump = smooth01((0.62f * fbm(X * 0.42f, Z * 0.42f, mid * 2.6f, seed + 72, 3) + 0.38f * vnoise(X * 0.5f / (0.3f + 0.1f * r) + 3, r * 0.42f - mid * 6.5f, Z * 0.5f / (0.3f + 0.1f * r), seed + 73) - 0.36f) * 4.5f);
-        float b = smooth01((r - 1.6f) / 1.5f) * smooth01((11.5f - r) / 5) * expf(-Y * 0.8f) * on, o = p("low") * (0.12f + 1.35f * lump) * (0.6f + 0.55f * rise) * (1.15f - 0.06f * r); if (b > 0.02f) { float k = b * std::min(1.f, 9 * dt); g.u[c] += (o * X / r - g.u[c]) * k; g.w[c] += (o * Z / r - g.w[c]) * k; g.v[c] += dt * 26 * lump * b * smooth01((r - 3.5f) / 3); }
+        float b = smooth01((r - 1.6f) / 1.5f) * smooth01((9.5f - r) / 5) * expf(-Y * 0.9f) * on, o = p("low") * (0.12f + 1.35f * lump) * (0.6f + 0.55f * rise) * (1.15f - 0.06f * r); if (b > 0.02f) { float k = b * std::min(1.f, 9 * dt); g.u[c] += (o * X / r - g.u[c]) * k; g.w[c] += (o * Z / r - g.w[c]) * k; g.v[c] += dt * 62 * lump * b * smooth01((r - 2.4f) / 2); }
       });
       // the wind of the blow, near the ground, and the dust it tears off
       if (mid < 3) {
@@ -135,10 +135,10 @@ int main(int argc, char **argv) {
           for (int y = 1; y <= 3; y++) { size_t c = d.id(x, y, z); D[c] = std::min(1.5f, D[c] + a * (y == 3 ? 0.5f : 1.f)); }
         }
       }
-      const float tb = p("turb") * dt; const int fineness = cell < 0.2f ? 4 : 3;
+      const float tb = p("turb") * dt; const int fineness = cell < 0.2f ? 5 : 3;
       g.each([&](int x, int y, int z, size_t c) {
         float m = std::min(1.f, T[c] + 0.6f * S[c] + 0.8f * D[c]); if (m < 0.03f) return;
-        float X = g.X(x), Y = g.Y(y), Z = g.Z(z), sp = std::min(3.f, 0.25f * (fabsf(g.u[c]) + fabsf(g.v[c]) + fabsf(g.w[c]))), k = tb * m * (0.5f + 2 * sp) * expf(-0.4f * sp * sp), q = 0.95f, tt = mid * 1.7f;
+        float X = g.X(x), Y = g.Y(y), Z = g.Z(z), sp = std::min(3.f, 0.25f * (fabsf(g.u[c]) + fabsf(g.v[c]) + fabsf(g.w[c]))), k = tb * m * (0.5f + 2 * sp) * expf(-0.4f * sp * sp), q = 1.25f, tt = mid * 2.4f;
         g.u[c] += k * (fbm(X * q, Y * q - tt, Z * q, seed + 201, fineness) - 0.5f) * 4; g.w[c] += k * (fbm(X * q + 40, Y * q - tt, Z * q, seed + 202, fineness) - 0.5f) * 4; g.v[c] += k * (fbm(X * q, Y * q + 30, Z * q + tt, seed + 203, fineness) - 0.5f) * 4;
       });
       g.each([&](int, int, int, size_t c) { const float most = mid < 0.8f ? 40.f : 32.f; for (Field *f : {&g.u, &g.v, &g.w}) { float &v = (*f)[c]; if (fabsf(v) > most) v = copysignf(most + 0.2f * (fabsf(v) - most), v); } }); // nothing runs away
@@ -157,7 +157,7 @@ int main(int argc, char **argv) {
     const float sg = p("sigma"), ds = p("dustSigma"), hv = p("heavy") * smooth01((t - 1.2f) / 2) + (1 - p("heavy")) * smooth01((t - CUT - 0.1f) / 1.2f), lit = smooth01(t / 0.03f) * (1 - smooth01((t - CUT) / 0.08f));
     g.each([&](int x, int y, int z, size_t c) {
       float k = base.clear(g, x, y, z, t), so = k * heavySoot(S[c], sg, hv), du = k * ds * D[c], X = g.X(x), Z = g.Z(z); pale[c] = du; ext[c] = so + du; hot[c] = p("own") * (so + 0.5f * du);
-      if (lit > 0 && X * X + Z * Z < 36) { float ax, az, rc, q; axis(g.Y(y), t, ax, az, rc, q); float r = sqrtf((X - ax) * (X - ax) + (Z - az) * (Z - az)) - (sqrtf(X * X + Z * Z) < rc + 3 ? rag(X, g.Y(y), Z, t) : 0.f), up = smooth01((g.Y(y) - 6.f) / 16.f), in = smooth01((rc * (1 + 0.4f * up) + 0.25f * cell - r) / ((0.35f + 1.0f * up) * rc + 0.5f * cell)); hot[c] += lit * p("coreGlow") * in * q * (1 - 0.9f * up); }
+      if (lit > 0 && X * X + Z * Z < 49) { float ax, az, rc, q; axis(g.Y(y), t, ax, az, rc, q); float r = sqrtf((X - ax) * (X - ax) + (Z - az) * (Z - az)) - (sqrtf(X * X + Z * Z) < rc + 4 ? rag(X, g.Y(y), Z, t) : 0.f), up = smooth01((g.Y(y) - 6.f) / 16.f), in = smooth01((rc * (1 + 0.4f * up) + 0.25f * cell - r) / ((0.35f + 1.0f * up) * rc + 0.5f * cell)); hot[c] += lit * p("coreGlow") * in * q * (1 - 0.9f * up); }
     });
     if (lit > 0) g.each([&](int x, int y, int z, size_t c) {
       float X = g.X(x), Y = g.Y(y), Z = g.Z(z); if (fabsf(X) > 4 || Z < -2 || ext[c] < 1e-3f) return; float ax, az, rc, q; axis(Y, t, ax, az, rc, q);

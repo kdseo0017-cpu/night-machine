@@ -38,6 +38,8 @@ const PRESS = { within: 3, others: 0.45 };
 const STRIKE = { radius: 4.5, fire: 0.15, inner: 0.3, self: 9 };
 /** How strongly it shines on the world, 0-1: full at once, and a little more to the end. The computed light wavers too much for that. */
 const steady = (on: number): number => 0.82 + 0.18 * smooth(on / 4.4);
+/** With flashes reduced it is less than half as strong and swells up instead of striking. */
+const gentle = (on: number): number => 0.45 * (0.3 + 0.7 * smooth(on / 0.9));
 export interface Plan {
   /** Its middle, in tiles from the corner of the base; and the prisms it shoots over, if it has no free line over the wall. */
   at: { x: number; y: number };
@@ -136,7 +138,7 @@ export class Great {
   get glare(): number {
     const { on, off } = this.standing;
     if (on < 0) return this.plan.lead && this.out > 0 ? 0.5 : 0;
-    return off < 0 ? 0.55 + 0.45 * Math.exp(-on * 1.6) : 1 - smooth((off - 0.7) / 1.5);
+    return off < 0 ? 0.62 + 0.14 * Math.exp(-on * 1.6) : 1 - smooth((off - 0.7) / 1.5);
   }
   get shimmer(): number {
     return this.standing.on < 0 ? 0 : this.standing.off < 0 ? 1 : Math.exp(-this.standing.off * 0.3);
@@ -154,7 +156,7 @@ export class Great {
       cloud.hide();
       return false;
     }
-    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), R / STRIKE.radius, STRIKE.fire * (calm ? 0.45 : 1), STRIKE.inner, (on < 0.2 || Math.abs(on - COURSE.sweep) < 0.2 ? 0.024 : 0.012) * (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * steady(on) * (1 + 0.8 * Math.exp(-on * 2.4)) * (calm ? 0.6 : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), on < 0 ? -15 * (-on / FALL) : 99);
+    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), R / STRIKE.radius, STRIKE.fire * (1 - 0.48 * smooth((on - 0.8) / 2.6)) * (calm ? 0.45 : 1), STRIKE.inner * (on < COURSE.sweep ? 1 : Math.exp(-(on - COURSE.sweep) * 9)), (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * steady(on) * (1 + 0.8 * Math.exp(-on * 2.4)) * (calm ? 1.3 * gentle(on) : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), on < 0 ? -15 * (-on / FALL) : 99);
     this.power = on >= 0 && on < last ? 1 : 0;
     return true;
   }
@@ -418,12 +420,13 @@ export class Great {
     }
     if (on >= 0 && off < 0) {
       // One lamp throws the shadows; it is as strong as the light that can be seen.
-      const k = 1.8 * power * steady(on) * (1 + 0.12 * Math.exp(-on * 3)) * soft;
-      rig.blast(standing.x, 2 + R * 0.4, standing.y, 18 + R * 3.6, WHITE, 120 * k, 1.5);
-      rig.flash(standing.x, 0.7, standing.y, 5.5, WHITE, 110 * k);
+      const k = 1.8 * power * steady(on) * (1 + 0.12 * Math.exp(-on * 3)) * (calm ? gentle(on) : 1);
+      // It dies away slowly to about twenty tiles: beyond that it is still night, and the long shadows run out into it.
+      rig.blast(standing.x, 3.2, standing.y, 30, WHITE, 78 * k, 1.455);
+      rig.flash(standing.x, 0.7, standing.y, 5.5, WHITE, 70 * k);
       // What lights the dust: from the middle outward, and a little from above, or its billows would have no shape.
       rig.flash(standing.x, 3.5, standing.y, R * 5, WHITE, 24 * k);
-      rig.flash(standing.x - R, 13, standing.y - R * 1.6, R * 8, WHITE, 7 * k);
+      rig.flash(standing.x - R * 0.7, 11, standing.y - R * 1.2, 21, WHITE, 5 * k);
     } else if (off >= 0 && off < 30) {
       // What still glows lights the ground round it and the smoke over it from below.
       rig.blast(standing.x, 0.9, standing.y, R * 3.6, HOT, 13 * soft * Math.exp(-off * 0.25), 1.5);

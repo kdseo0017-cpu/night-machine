@@ -8,7 +8,7 @@ import { HULL_PARS, sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
 
 /** Tiles: how far the piece reaches, and how far colour is lost (never in the rooms); how thick the front is, how far it moves what lies behind it. [Claude, for testing] */
-const FAR = 44, REACH = 9;
+const FAR = 44, REACH = 12;
 const FRONT = { thick: 0.7, shift: 0.5, shade: 0.2 };
 
 const VERT = /* glsl */ `
@@ -33,8 +33,12 @@ const FRAG = /* glsl */ `
     float x = (r - uWave.x - (n2(way * 3.1 + 9.0) - 0.5) * 1.6) / ${FRONT.thick.toFixed(2)}, push = x * exp(-x * x) * uWave.y * smoothstep(0.2, 0.7, nmBeside(vAt));
     vec2 to = way * push * -${FRONT.shift.toFixed(2)};
     vec3 c = texture2D(tUnder, gl_FragCoord.xy / uScreen + vX * to.x + vZ * to.y).rgb * (1.0 + push * ${FRONT.shade.toFixed(2)});
-    float k = uAt.z * smoothstep(${REACH.toFixed(1)} + 1.5 * n2(vP * 0.4), 4.0, r) * smoothstep(0.0, 0.6, nmBeside(vAt)), grey = dot(c, vec3(0.3, 0.59, 0.11));
+    float k = uAt.z * smoothstep(${REACH.toFixed(1)} + 1.5 * n2(vP * 0.4), 5.5, r) * smoothstep(0.0, 0.6, nmBeside(vAt)), grey = dot(c, vec3(0.3, 0.59, 0.11));
+    // what glows of itself keeps its colour: far brighter in red than sunlit sand ever is
+    k *= 1.0 - smoothstep(0.85, 1.4, c.r - c.b) * smoothstep(0.52, 0.4, c.g / max(c.r, 1e-3));
     if (k + abs(push) < 0.004) discard;
+    // and what it falls on is over-lit; whatever stands in a shadow stays dark
+    float glare = k * smoothstep(9.5, 4.5, r); grey = mix(grey, 1.0 - exp(-grey * 5.0), glare);
     gl_FragColor = vec4(mix(c, vec3(grey) * vec3(1.0, 1.0, 1.015), k), 1.0);
   }`;
 
