@@ -96,10 +96,12 @@ function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = fa
     const first = g.b.nextId;
     const before = g.b.jobs.filter((j) => j.kind === 'build' || j.kind === 'move');
     const result = rule(g);
-    const jobs = g.b.jobs.filter((j) => j.id >= first).map((j) => j.id);
+    const fresh = g.b.jobs.filter((j) => j.id >= first);
+    const jobs = fresh.map((j) => j.id);
     // What the same stroke had placed itself is not wanted back.
     const gone = before.filter((j) => !g.b.jobs.includes(j) && !(more && g.b.batch.includes(j.id))).map(calledOff);
     if (jobs.length > 0 || gone.length > 0) {
+      strokeOf(g, fresh, more);
       const off = [...((more && g.b.off) || []), ...gone];
       if (off.length > 0) g.b.off = off;
       else delete g.b.off;
@@ -107,6 +109,14 @@ function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = fa
     }
     return result;
   });
+}
+
+/** What one stroke of the mouse has placed stands together in the line of the plans (./turns.ts), behind its first one. */
+function strokeOf(g: Battle, fresh: readonly Job[], more: boolean): void {
+  for (const j of fresh) {
+    const mate = g.b.jobs.find((x) => x.id < j.id && x.kind === j.kind && x.layer === j.layer && x.def === j.def && (fresh.includes(x) || (more && g.b.batch.includes(x.id))));
+    if (mate) j.stroke = mate.stroke ?? mate.id;
+  }
 }
 
 /** An order that calls a plan off, and with it all that waits for it: undo plans them again. */

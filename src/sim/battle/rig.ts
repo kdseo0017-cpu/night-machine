@@ -128,7 +128,7 @@ export function hangAgain(g: Board, tile: TileIndex, door: TileIndex): { o: Deck
  */
 export function overField(g: Board, o: DeckObject, dx = 0, dy = 0): boolean {
   const { x, y } = groundBefore(g, o);
-  return richAt(g.cfg, g.d.seed, g.b, x + dx, y + dy);
+  return richAt(g.cfg, g.d.seed, g.b, x + dx, y + dy, g.d.fields);
 }
 
 /** The tile of the ground a rig pumps from. */

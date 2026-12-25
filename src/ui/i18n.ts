@@ -641,7 +641,7 @@ const EN = {
   'wait.kept': 'Stays in use until the goods for what comes here are aboard',
   'wait.rock': 'A rock is in the way, drive on a little',
   'wait.noGoods': 'Not enough: {goods}',
-  'wait.claimed': 'Other plans come first: {goods}',
+  'wait.behind': '{goods} goes to [{name}] first, planned before this',
   'wait.noBench': 'Needs a workbench',
   'wait.bench': 'Waits for the workbench',
   'wait.noWay': 'No way to get there',
@@ -1451,7 +1451,7 @@ const KO: Record<TextKey, string> = {
   'wait.kept': '새것의 재료가 모일 때까지 그대로 씁니다',
   'wait.rock': '바위에 걸립니다. 조금 더 달려서 정박하세요',
   'wait.noGoods': '재료가 모자랍니다: {goods}',
-  'wait.claimed': '다른 계획이 먼저 씁니다: {goods}',
+  'wait.behind': '앞의 [{name}]에 {goods}을(를) 먼저 씁니다',
   'wait.noBench': '작업대가 있어야 합니다',
   'wait.bench': '작업대에서 나오길 기다립니다',
   'wait.noWay': '갈 길이 없습니다',
@@ -1632,10 +1632,9 @@ export function lang(): Lang {
   return current;
 }
 
-/** Does a Korean syllable end on a consonant other than ㄹ? */
-function closed(syllable: string): boolean {
-  const end = (syllable.charCodeAt(0) - 0xac00) % 28;
-  return syllable >= '가' && syllable <= '힣' && end !== 0 && end !== 8;
+/** The consonant a Korean syllable ends on, by its place in the alphabet: 0 = none, 8 = ㄹ. */
+function ending(syllable: string): number {
+  return syllable >= '가' && syllable <= '힣' ? (syllable.charCodeAt(0) - 0xac00) % 28 : 0;
 }
 
 /** The text of a key in the current language. Keys that come from the simulation are plain strings. */
@@ -1645,7 +1644,7 @@ export function t(key: string, values: Record<string, string | number> = {}): st
   if (text === undefined) return key;
   const filled = text.replace(/\{(\w+)\}/g, (all, name: string) => (name in values ? String(values[name]) : all));
   // Korean: the particle goes with the sound the word before it ends on.
-  const full = filled.replace(/(.)\(으\)로/g, (_, last: string) => `${last}${closed(last) ? '으로' : '로'}`);
+  const full = filled.replace(/(.)\(으\)로/g, (_, last: string) => `${last}${[0, 8].includes(ending(last)) ? '로' : '으로'}`).replace(/(.)을\(를\)/g, (_, last: string) => `${last}${ending(last) === 0 ? '를' : '을'}`);
   // Browsers may break a line between a percent sign and the particle after it; the word joiner forbids it.
   return full.replace(/%(?=[가-힣])/g, '%\u2060');
 }
