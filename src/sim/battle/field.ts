@@ -41,6 +41,8 @@ export interface FieldInput {
   goals: readonly TileIndex[];
   /** Tiles whose cost the caller will read; null = settle everything. */
   needs: readonly TileIndex[] | null;
+  /** Costs above this one are of no interest: the search ends there. */
+  within?: number;
 }
 
 export function createField(width: number, height: number): FlowField {
@@ -95,7 +97,7 @@ export function computeField(f: FlowField, input: FieldInput): void {
     (buckets[0] ??= []).push(t);
   }
   const wanted = new Set(needs ?? []);
-  let stopAt = needs === null || wanted.size > 0 ? UNREACHABLE : -1;
+  let stopAt = needs === null || wanted.size > 0 ? (input.within ?? UNREACHABLE) : -1;
   const steps = stepOffsets(f.width);
   f.complete = true;
   for (let c = 0; c < buckets.length; c++) {

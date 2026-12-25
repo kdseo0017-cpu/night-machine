@@ -15,7 +15,7 @@ export interface WallStep {
   door: string;
   /** What this step costs on top of the one before it; for the first one, a wall on bare floor. */
   adds: Goods;
-  /** Damage a wall or door of this step takes before it is wrecked. */
+  /** Damage a wall of this step takes before it is wrecked. */
   hp: number;
   /** Seconds one otter works to raise a standing wall of any lower step to this one. */
   raiseSeconds: number;
@@ -29,6 +29,8 @@ export interface WallsConfig {
   steps: WallStep[];
   /** What a door costs on top of a wall of its step. */
   door: Goods;
+  /** Health of a door, as a share of that of a wall of its step. */
+  doorShare: number;
   /** Seconds to build a wall or door of the first step, and to cut a door into a standing wall. */
   buildSeconds: number;
   /** `back` of every one of them, see `StructureDef`. */
@@ -47,6 +49,7 @@ export const walls: WallsConfig = {
     { wall: 'concreteWall', door: 'concreteDoor', adds: { stone: 20, steel: 35 }, hp: 2000, raiseSeconds: 30, needs: 'concrete', mend: { cost: { stone: 20, steel: 8 }, seconds: 150 } },
   ],
   door: { steel: 5 }, // [director 2026-12-24, for testing]
+  doorShare: 0.7, // [director 2026-12-25, for testing]
   // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].
   buildSeconds: 10,
   back: { stone: 0, steel: 1 }, // all its steel and none of its stone [director 2026-12-24]
@@ -65,7 +68,7 @@ export const wallStructures: Record<string, StructureDef> = Object.fromEntries(
     const def = { hp: step.hp, buildSeconds: walls.buildSeconds + step.raiseSeconds, needs: step.needs, back: walls.back };
     return [
       [step.wall, { ...def, cost }],
-      [step.door, { ...def, cost: sum(cost, walls.door) }], // as strong as the wall [director]
+      [step.door, { ...def, hp: Math.round(step.hp * walls.doorShare), cost: sum(cost, walls.door) }],
     ];
   }),
 );

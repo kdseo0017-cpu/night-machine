@@ -175,6 +175,8 @@ export interface Monster extends Stride {
   slot: number;
   /** toCrowd: the tile it is heading for, or -1. */
   crowdTile: TileIndex;
+  /** walk, outside: the tile of the place it has chosen, because it breaks sooner than the nearest one, or -1. */
+  aim: TileIndex;
   /** otter: tick of its next strike. */
   due: number;
   /** Went in through a hole: it goes for the otters. */
@@ -482,7 +484,7 @@ export interface BattleState {
   adjust: number;
   /** Calendar tick of the next alarm. */
   nextRaid: number;
-  /** The four sides raids come from (raid.ts, sideOf), the next one first; one that was used goes to the end. Never shown. */
+  /** The sides raids are still to come from in this round of four (raid.ts, sideOf), the next one first; empty = the next raid draws a new order. Never shown. */
   sides: number[];
   leverDown: boolean;
   /** Set from the alarm until the last monster is dead. */
