@@ -481,15 +481,15 @@ b.mark { font-size: 20px; line-height: 1.2; }
 .small #banner { padding: 5px 14px; font-size: 14px; white-space: normal; text-align: center; }
 .small #say div { padding: 5px 14px; font-size: 14px; white-space: normal; text-align: center; }
 /* What is open at the right keeps the messages beside it. */
-.small #hud:has(#info:not([hidden]), #menu:not([hidden])) #say { margin-right: 312px; }
+.small #hud:has(#info:not([hidden]), #menu:not([hidden])) #say { margin-right: 320px; }
 .small #hud:has(#raidResult:not([hidden])) #say { margin-right: 196px; }
 .small #eraBox, .small #hud:has(#banner:not([hidden])) #eraBox { top: calc(var(--head) + 6px); left: calc(var(--edge) + var(--column) + 8px); right: var(--edge); margin: 0 auto; transform: none; max-height: calc(100% - var(--head) - var(--strip) - 28px); overflow-y: auto; }
-.small #info { right: var(--edge); top: calc(var(--head) + 6px); width: 304px; max-height: calc(100% - var(--head) - var(--foot) - 14px); }
+.small #info { right: var(--edge); top: calc(var(--head) + 6px); width: 312px; max-height: calc(100% - var(--head) - var(--foot) - 14px); }
 .small #info button { min-width: 28px; min-height: 28px; }
 .small #info .title { cursor: pointer; }
 .small #info .title::after { content: '▴'; margin-left: 6px; color: var(--soft); font-size: 12px; }
 .small #info.folded .title::after { content: '▾'; }
-.small #info.folded { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; width: auto; max-width: 304px; padding: 4px 34px 4px 12px; }
+.small #info.folded { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; width: auto; max-width: 312px; padding: 4px 34px 4px 12px; }
 .small #info.folded > :not(.title, .state, .close) { display: none; }
 .small #info.folded .state button { display: none; }
 .small #info.folded.sends > p { display: block; }

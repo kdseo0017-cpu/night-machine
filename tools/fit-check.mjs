@@ -318,7 +318,7 @@ const scenes = {
     await wait(200);
     await measure('drawer work');
     // The dark stops the clock once.
-    for (const end = Date.now() + 90000; Date.now() < end && !(await world()).over; await wait(200)) if (await page.isVisible('#pause.on')) await press('#pause');
+    for (const end = Date.now() + 90000; Date.now() < end && !(await world()).over; await wait(200)) if (await page.isVisible('#pause.on')) await press('#pause').catch(() => {}); // The end may come first and cover it.
     await wait(500);
     await measure('lost', '#result');
   },
