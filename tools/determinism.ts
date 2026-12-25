@@ -611,7 +611,10 @@ function growth(seed: number): boolean {
 }
 for (let i = 0; i < 2; i++) if (!growth(6000 + i * 7919)) failures++;
 
-/** The big raid of the third start against flame turrets: shells, heat and fire, saved and loaded every second. */
+/**
+ * The big raid of the third start against flame turrets: shells, heat and fire, saved and loaded every second. Fire seldom
+ * kills by itself, so it asks for bodies hot enough to burn and for flame turrets that rested and burned again.
+ */
 function fire(seed: number): boolean {
   const battle = createGameSim(START_CONFIGS.bigRaid);
   const { tickRate, version } = battle.config;
@@ -619,13 +622,20 @@ function fire(seed: number): boolean {
   let copy = loadWorld(saveWorld(world), version);
   const kills = new Set<string>();
   let hot = 0;
+  const rested = new Set<number>();
+  let again = 0;
   for (let i = 0; i < 180 * tickRate && !world.over; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = b.raid && !b.leverDown ? [{ type: 'lever.set', down: true }] : [];
     const mark = markBattle(b, world, battle.config);
     const { events } = battle.step(world, commands);
     battle.step(copy, commands);
-    for (const e of events) if (e.type === 'monster.died') kills.add(e.weapon);
+    for (const e of events) {
+      if (e.type === 'monster.died') kills.add(e.weapon);
+      if (e.type !== 'flame') continue;
+      if (rested.delete(e.shooter)) again++;
+      if (e.last) rested.add(e.shooter);
+    }
     hot = Math.max(hot, ...b.monsters.map((m) => m.heat));
     const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) {
@@ -642,8 +652,8 @@ function fire(seed: number): boolean {
     if (b.records.length > 0 && !b.raid) break;
   }
   const { burns, softens } = battle.config.battle.heat;
-  const met = kills.has(burns.weapon) && hot > softens.from;
-  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
+  const met = again > 0 && hot > Math.max(burns.from, softens.from);
+  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, burned anew after a rest ${again} times, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
   return met;
 }
 for (let i = 0; i < 3; i++) if (!fire(7000 + i * 7919)) failures++;
