@@ -2,7 +2,7 @@
 import type { CommandHandlers, CommandResult, StepContext } from '../../core/types';
 import type { CommandType } from '../types';
 import { at, openBattle, type Battle, type Board } from './battle';
-import { cancelJob, leaveWork, orderBuild, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
+import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
 import { orderErrand } from './errands';
@@ -12,7 +12,7 @@ import { interrupt, outfitFor, putDownLoad } from './otters';
 import { markDig } from './outside';
 import { columnOf, columnOfErrand } from './work';
 import { canFollow } from './ways';
-import { cancelProblem, cropProblem, otterFloor } from './placement';
+import { cancelProblem, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
 import { steer } from './travel';
 import { fuelAtHand, full, heartOf } from './devices';
@@ -57,7 +57,6 @@ type BattleCommand = Extract<
   | 'otter.help'
   | 'crop.mark'
   | 'dig.mark'
-  | 'crop.clear'
   | 'crop.limit'
   | 'module.place'
 >;
@@ -87,26 +86,21 @@ function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = fa
     const first = g.b.nextId;
     const result = rule(g);
     const jobs = g.b.jobs.filter((j) => j.id >= first).map((j) => j.id);
-    if (jobs.length > 0) g.b.batch = more ? { ...g.b.batch, jobs: [...g.b.batch.jobs, ...jobs] } : { jobs, crops: [] };
+    if (jobs.length > 0) g.b.batch = more ? [...g.b.batch, ...jobs] : jobs;
     return result;
   });
 }
 
 /** What undo would take back now: the last orders that are neither finished nor called off. */
-export function undoable(g: Board): { jobs: number[]; crops: number[] } {
-  const { batch, jobs, crops } = g.b;
-  return {
-    jobs: batch.jobs.filter((id) => jobs.some((j) => j.id === id && cancelProblem(g, j) === null)),
-    crops: batch.crops.filter((tile) => crops[String(tile)]?.sown === false),
-  };
+export function undoable(g: Board): number[] {
+  return g.b.batch.filter((id) => g.b.jobs.some((j) => j.id === id && cancelProblem(g, j) === null));
 }
 
 function undo(g: Battle): CommandResult {
-  const { jobs, crops } = undoable(g);
-  if (jobs.length + crops.length === 0) return no('nothingToUndo');
+  const jobs = undoable(g);
+  if (jobs.length === 0) return no('nothingToUndo');
   for (const id of jobs) cancelJob(g, id);
-  if (crops.length > 0) clearCrops(g, crops);
-  g.b.batch = { jobs: [], crops: [] };
+  g.b.batch = [];
   return OK;
 }
 
@@ -272,36 +266,6 @@ function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
   return OK;
 }
 
-function markCrops(g: Battle, tiles: readonly number[], def: string, more: boolean): CommandResult {
-  if (!Object.prototype.hasOwnProperty.call(g.cfg.day.crops, def)) return no('unknownDef');
-  let why: string | null = null;
-  const done: number[] = [];
-  for (const tile of tiles) {
-    const problem = cropProblem(g, tile);
-    if (problem) {
-      why ??= problem;
-      continue;
-    }
-    g.b.crops[String(tile)] = { def, sown: false, grown: 0, work: 0 };
-    done.push(tile);
-  }
-  if (done.length === 0) return no(why ?? 'notDeck');
-  g.b.batch = { jobs: [], crops: more ? [...g.b.batch.crops, ...done] : done };
-  g.b.objectsRev++;
-  return OK;
-}
-
-function clearCrops(g: Battle, tiles: readonly number[]): CommandResult {
-  const there = tiles.filter((t) => g.b.crops[String(t)]);
-  if (there.length === 0) return no('noCrop');
-  for (const t of there) {
-    delete g.b.crops[String(t)];
-    for (const o of g.b.otters) if (o.plot === t) leaveWork(g, o);
-  }
-  g.b.objectsRev++;
-  return OK;
-}
-
 function setCropLimit(g: Battle, amount: number): CommandResult {
   if (amount > g.cfg.day.cropLimit.most) return no('badAmount');
   if (g.b.cropLimit === amount) return no('unchanged');
@@ -343,12 +307,14 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     });
   },
   'build.place': (ctx, cmd) =>
-    typeof cmd.def !== 'string' || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean' ? BAD : placing(ctx, (g) => orderBuild(g, cmd.def, cmd.tile, cmd.turned), cmd.more === true),
+    typeof cmd.def !== 'string' || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean' || !['boolean', 'undefined'].includes(typeof cmd.flipped)
+      ? BAD
+      : placing(ctx, (g) => orderBuild(g, cmd.def, cmd.tile, cmd.turned, cmd.flipped), cmd.more === true),
   'mount.move': (ctx, cmd) => (!isInt(cmd.from) || !isInt(cmd.to) ? BAD : placing(ctx, (g) => orderMountMove(g, cmd.from, cmd.to))),
   'object.move': (ctx, cmd) =>
-    !isInt(cmd.object) || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean'
+    !isInt(cmd.object) || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean' || !['boolean', 'undefined'].includes(typeof cmd.flipped)
       ? BAD
-      : placing(ctx, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned)),
+      : placing(ctx, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned, cmd.flipped)),
   'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderDemolish(g, cmd.tile))),
   'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderRepair(g, cmd.tile))),
   'rebuild.set': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRebuild(g, cmd.on))),
@@ -371,9 +337,8 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
           return why ? no(why) : OK;
         }),
   'crop.mark': (ctx, cmd) => 
-    !tilesOk(cmd.tiles) || typeof cmd.def !== 'string' || (cmd.more !== undefined && typeof cmd.more !== 'boolean') ? BAD : inBattle(ctx, (g) => markCrops(g, cmd.tiles, cmd.def, cmd.more === true)),
+    !tilesOk(cmd.tiles) || typeof cmd.def !== 'string' || (cmd.more !== undefined && typeof cmd.more !== 'boolean') ? BAD : placing(ctx, (g) => orderCrops(g, cmd.tiles, cmd.def), cmd.more === true),
   'dig.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => markDig(g, cmd.tiles, cmd.on))),
-  'crop.clear': (ctx, cmd) => (!tilesOk(cmd.tiles) ? BAD : inBattle(ctx, (g) => clearCrops(g, cmd.tiles))),
   'crop.limit': (ctx, cmd) => (!isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.amount))),
   'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => placeModule(g, cmd.tile))),
   'order.undo': (ctx) => inBattle(ctx, undo),

@@ -74,7 +74,7 @@ describe('the workbench', () => {
 
   it('never passes the target together with others', () => {
     const t = house(['crafting']);
-    for (const [x, y] of [[6, 1], [6, 2], [5, 6]] as const) putObject(t, 'workbench', x, y);
+    for (const [x, y] of [[6, 1], [6, 6], [1, 6]] as const) putObject(t, 'workbench', x, y);
     give(t, { tile: t.at(3, 6) }, 'steel', 60);
     t.step({ type: 'target.set', item: PART, amount: 5, noLimit: false });
     t.run(5 * EACH);
@@ -87,7 +87,7 @@ describe('the workbench', () => {
     const steel = B.objects.smelter!.cost.steel!;
     give(t, { tile: t.at(6, 6) }, 'steel', steel);
     // Nobody builds here, so that the plan goes on lacking its steel.
-    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 5), turned: false });
+    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 6), turned: true, flipped: true });
     t.run(HOUR);
     expect([have(t, 'steel'), have(t, PART)]).toEqual([steel, 0]);
     expect(deviceStatus(board(t), byId(t, id))).toBe('plansFirst');
@@ -155,7 +155,7 @@ describe('the workbench', () => {
     give(t, { tile: t.at(6, 6) }, 'steel', steel);
     t.until(() => byId(t, id).progress > 0, HOUR);
     expect(byId(t, id).holds.steel).toBeGreaterThan(0);
-    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 5), turned: false });
+    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 6), turned: true, flipped: true });
     t.until(() => t.b.jobs.length === 0, 3 * HOUR);
     expect([have(t, 'steel'), have(t, PART)]).toEqual([0, 0]);
     // It goes on where it stopped.
@@ -195,7 +195,7 @@ describe('the workbench', () => {
     const id = putObject(t, 'workbench', 6, 1);
     give(t, { object: id }, 'steel', 24);
     give(t, { tile: t.at(6, 6) }, 'steel', 20);
-    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 5), turned: false });
+    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 6), turned: true, flipped: true });
     t.until(() => eventsOf(t.step(), 'job.done').length > 0 || t.b.jobs.length === 0, 3 * HOUR);
     const left = 24 + 20 - B.objects.smelter!.cost.steel!;
     expect(have(t, 'steel')).toBe(left);

@@ -8,7 +8,7 @@ import { landAt } from './derive';
 import { cropGoal } from './food';
 import { room } from './goods';
 import { moduleTiles } from './placement';
-import { CORNERS, bench, disarm, eventsOf, give, have, objectOf, putBuilding, putObject, stageRaid, type Bench, BARE } from './testHelpers';
+import { CORNERS, HOUSE, bench, disarm, eventsOf, give, have, objectOf, putBuilding, putObject, setCrop, stageRaid, type Bench, BARE } from './testHelpers';
 
 const B = battleConfig.battle;
 const D = B.day;
@@ -35,7 +35,7 @@ function joined(objects = CORNERS.objects): Bench {
 
 describe('the stove', () => {
   const FINE = 6;
-  const nearly = { mushroom: 16, preservedMeal: 15, fineMeal: FINE - 1, simpleMeal: D.targets.simpleMeal!.amount };
+  const nearly = { mushroom: 16, preservedMeal: 15, fineMeal: FINE - 1, simpleMeal: HOUSE.targets.simpleMeal! };
   const fine = (): Bench => {
     const t = kitchen(nearly);
     t.b.targets.fineMeal = { amount: FINE, noLimit: false, resting: false };
@@ -113,6 +113,8 @@ describe('walls and doors', () => {
   it('nobody takes goods through them', () => {
     const t = kitchen({ preservedMeal: 15 });
     t.b.objects = t.b.objects.filter((o) => o.def !== 'gearRack');
+    // The walls part the deck: the stove is worked from the side on which the mushrooms are.
+    objectOf(t, 'stove').flipped = true;
     t.b.objectsRev++;
     putBuilding(t, 'wall', 1, 6);
     putBuilding(t, 'wall', 2, 6);
@@ -244,7 +246,8 @@ describe('a full machine', () => {
     t.world.state.map.base[String(t.at(4, 0))] = { ...t.world.state.map.base[String(t.at(3, 0))]! };
     t.world.state.map.rev++;
     const plot = t.at(6, 3);
-    t.step({ type: 'crop.mark', def: 'mushroom', tiles: [plot] });
+    setCrop(t, plot, 'mushroom');
+    t.step();
     const crop = t.b.crops[String(plot)]!;
     Object.assign(crop, { sown: true, grown: D.crops.mushroom!.hours });
     only(t, { growing: 'normal' }, [a]);

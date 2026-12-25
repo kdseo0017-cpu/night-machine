@@ -22,7 +22,7 @@ import { goDown, wake, weakness, workSpeed } from './needs';
 import { digOn, homeSpot, isOutside, wayBack } from './outside';
 import { otterFloor, swapSpots } from './placement';
 import type { Haul, Otter } from './types';
-import { canFollow, claimed, closingTiles, isCutOff, mayStay, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
+import { canFollow, claimed, closingTiles, isCutOff, mayStay, nearest, route, seatsOf, spotFor, stepAlong } from './ways';
 import { fetchFor } from './work';
 
 // ------------------------------------------------------------------------------------------------
@@ -309,7 +309,7 @@ function workDevice(g: Battle, o: Otter): void {
     return;
   }
   if (status !== 'working') return letGo(g, o);
-  const sides = sidesOf(g, placeTiles(g, { at: 'object', id: device.id }));
+  const sides = seatsOf(g, device.id);
   const shut = closingTiles(g);
   if (!sides.includes(at(g, o)) || shut.has(at(g, o))) {
     // It has just brought something and stands wherever it put it down.

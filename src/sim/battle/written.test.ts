@@ -267,7 +267,7 @@ describe('work', () => {
   });
 
   it('what a machine needs is promised to its worker the moment it chooses the work', () => {
-    const t = bench(1, withStart({ hour: 9, objects: [...bare, { def: 'smelter', x: 5, y: 6, turned: false }], goods: { ore: 20 } }));
+    const t = bench(1, withStart({ hour: 9, objects: [...bare, { def: 'smelter', x: 5, y: 6, turned: true }], goods: { ore: 20 } }));
     only(t, { crafting: 'normal' }, [t.b.otters[0]!]);
     only(t, {}, t.b.otters.slice(1));
     setAll(t, { hunger: 95, rest: 95 });

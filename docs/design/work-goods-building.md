@@ -192,6 +192,12 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 7. `[tuned]` **A plan on rubble is allowed.** Clearing the rubble comes first by itself and gives its 25 % back; cancelling the plan withdraws the clearing too, unless the player had ordered it before. The same building on its own wreck is not a new plan but an order to repair it. *(Build 2: the clearing is part of the plan's own work, and its 25 % comes when the plan is done [Claude, for testing].)*
    *Changed from the old game: there rubble gave nothing back and could not be raised again. Build 1 refuses such plans; the player would clear, wait and place by hand, which the old game had already found tiresome.*
 8. `[build 1]` No plan may cut the deck in two, shut off a bed or a device, or leave the combat rack without a free tile beside it. Other plans count as if they were built.
+9. `[decided 2026-12-25]` **A machine has a front** (addendum 34): workbench, research bench, stove, smelter and refinery. One tile before it is where its otter stands to work, and nowhere else. It turns with the machine through four directions, a quarter clockwise with each press of R.
+   - Nothing is built or planned on it, mushroom racks included, and a machine is refused where it would not be free floor. Otters walk over it, and goods may lie there. *[Claude, for testing]:* two machines never share one, and a machine that is to be moved keeps the old one until it has moved.
+   - Goods come and go from any side, as before.
+   - When nobody gets there, or somebody who is down lies on it, the machine says that there is no way *[Claude, for testing]*.
+   - It is shown on the floor while the machine is in hand or selected. While anything that takes floor is in hand, the places of all other machines are shown as well *[Claude, for testing]*.
+   - The combat rack has neither front nor back: all eight places along its two long sides serve, and are shown in the same way. Some may be built on as long as one can be reached.
 
 ### Bringing goods
 
@@ -218,7 +224,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
     | turret | 4 | material rack | 6 |
     | mortar | 6 | | |
 
-    *Changed from the old game: walls keep the 16 s that make repairing worth while. The material rack goes back from 2 s to its old 6 s, like the freezer rack. A tile of mushrooms is marked and is there at once (otters' day document).*
+    *Changed from the old game: walls keep the 16 s that make repairing worth while. The material rack goes back from 2 s to its old 6 s, like the freezer rack. A tile of mushrooms is marked and is there at once (otters' day document). (Since 2026-12-25 it is a rack for 5 stone and 4 s of work, addendum 34.)*
 
 ### Finishing
 

@@ -121,7 +121,7 @@ describe('a plan for a turret', () => {
     for (const there of [0, chemfuel]) {
       const t = house(['crafting', 'construction', 'hauling'], { research: ['refinery'], fuel: there > 0 ? 100 : 300 });
       t.b.targets.chemfuel!.amount = 0;
-      putObject(t, 'refinery', 1, 5);
+      putObject(t, 'refinery', 1, 6, true);
       give(t, { tile: t.at(6, 6) }, 'steel', 75);
       if (there > 0) give(t, { tile: t.at(5, 6) }, 'chemfuel', there);
       else give(t, { tile: t.at(5, 6) }, 'shale', chemfuel * per + 60);
@@ -135,6 +135,17 @@ describe('a plan for a turret', () => {
     }
   });
 
+  it('what an otter carries from one rack to another is aboard: nothing is made in its place', () => {
+    const t = house([], { research: ['refinery'] });
+    const need = recipes![FLAME]!.takes[PART]!;
+    t.step({ type: 'debug.goods', item: PART, amount: need }, { type: 'build.place', def: FLAME, tile: t.at(4, 0), turned: false });
+    expect(owed(board(t), PART)).toBe(0);
+    for (const goods of Object.values(t.b.stock)) delete goods[PART];
+    expect(owed(board(t), PART)).toBe(need);
+    Object.assign(t.b.otters[0]!, { carry: { item: PART, amount: need, fresh: 1 }, haul: { item: PART, amount: need, picks: [], to: { at: 'tile', id: t.at(6, 6) } } });
+    expect(owed(board(t), PART)).toBe(0);
+  });
+
   it('for a flame turret needs the refinery researched', () => {
     const t = house([], { research: [] });
     expect(t.reason({ type: 'build.place', def: FLAME, tile: t.at(4, 0), turned: false })).toBe('needsResearch');
@@ -142,9 +153,9 @@ describe('a plan for a turret', () => {
 
   it('makes no more than plans wait for, with several benches', () => {
     const t = house(['crafting']);
-    putObject(t, 'workbench', 6, 2);
+    putObject(t, 'workbench', 6, 6);
     putObject(t, 'workbench', 1, 6);
-    for (const x of [4, 5, 6]) give(t, { tile: t.at(x, 6) }, 'steel', 60);
+    for (const x of [3, 4, 5]) give(t, { tile: t.at(x, 6) }, 'steel', 60);
     plan(t, GUN, 4, 0);
     plan(t, GUN, 2, 0);
     t.run(8 * HOUR);

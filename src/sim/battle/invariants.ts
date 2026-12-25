@@ -6,7 +6,7 @@ import type { BattleConfig, DeckObjectDef, GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
-import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, onDeck } from './derive';
+import { crowdTiles, footprint, frontOf, isEdgeTile, isInside, isOuterTile, objectDef, onDeck } from './derive';
 import { inputsOf } from './devices';
 import { trayRoom } from './goods';
 import { shellNow } from './heat';
@@ -39,6 +39,21 @@ export function checkBattle(world: World, config: GameConfig): string[] {
       if (map.base[String(t)] || !isFloor(b, width, t)) out.push(`object ${o.id} stands on a wall tile ${t}`);
       if (def.blocksMove) closed.add(t);
     }
+  }
+  // The place before a machine is free floor, and its own; nothing is planned there either.
+  const before = new Map<TileIndex, number>();
+  for (const o of b.objects) {
+    const front = frontOf(objectDef(cfg, o), o, width)?.tile;
+    if (front === undefined) {
+      if (o.flipped) out.push(`object ${o.id} has no front and is flipped`);
+      continue;
+    }
+    if (before.has(front)) out.push(`machines ${before.get(front)} and ${o.id} share the place ${front}`);
+    before.set(front, o.id);
+    if (furniture.has(front) || map.base[String(front)] || b.crops[String(front)] || !isFloor(b, width, front)) out.push(`something stands before machine ${o.id}`);
+    if (b.jobs.some((j) => (j.layer === 'object' ? footprint(cfg.objects[j.def] as DeckObjectDef, j.tile, j.turned, width).includes(front) && j.from !== o.id : j.layer !== 'deck' && j.tile === front))) out.push(`something is planned before machine ${o.id}`);
+    const worker = b.otters.find((x) => x.device === o.id && x.since >= 0 && x.cost === 0 && !x.haul);
+    if (worker && tileOf(worker) !== front) out.push(`otter ${worker.id} works at machine ${o.id}, but not before its front`);
   }
   const rock = (t: TileIndex): boolean => cfg.terrain[standingAt(cfg, world.meta.seed, b, t, width)]?.blocksMove === true;
 

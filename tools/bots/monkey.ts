@@ -44,7 +44,6 @@ export const PRESSED = [
   'otter.help',
   'crop.mark',
   'dig.mark',
-  'crop.clear',
   'crop.limit',
   'module.place',
   'debug.raid',
@@ -117,7 +116,7 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   if (!b.leverDown && rng.chance(0.02)) {
     const def = rng.pick(Object.keys(objects).filter((id) => objects[id]?.device?.researches || objects[id]?.device?.recipes));
     const spot = at(rng.int(1, b.deck.size - 2), rng.int(1, b.deck.size - 2));
-    if (!b.objects.some((o) => o.def === def) && !b.jobs.some((j) => j.def === def)) out.push({ type: 'build.place', def, tile: spot, turned: rng.chance(0.5) });
+    if (!b.objects.some((o) => o.def === def) && !b.jobs.some((j) => j.def === def)) out.push({ type: 'build.place', def, tile: spot, turned: rng.chance(0.5), flipped: rng.chance(0.5) });
   }
   if (b.research.line.length === 0 && rng.chance(0.03)) out.push({ type: 'research.choose', project: rng.pick(Object.keys(research)) });
   const patient = b.otters.some((o) => o.care?.ordered) ? undefined : b.otters.find((o) => o.down && o.bed < 0);
@@ -157,6 +156,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
   const devices = b.objects.filter((o) => objects[o.def]?.device);
   const item = (): string => (rng.chance(0.9) ? rng.pick(Object.keys(items)) : 'nothing');
   const turned = rng.chance(0.5);
+  const flipped = rng.chance(0.5);
   const make: (() => GameCommand)[] = [
     () => (rng.chance(0.05) ? { type: 'debug.raid', count: rng.int(0, 40) } : { type: 'rebuild.set', on: rng.chance(0.8) }),
     () => ({ type: 'lever.set', down: rng.chance(0.7) }),
@@ -168,10 +168,10 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'otter.arm', otter: rng.pick(b.otters).id, on: rng.chance(0.3) }),
     () => ({ type: 'crew.stance', stance: rng.pick(['post', 'inside'] as const) }),
     () => ({ type: 'build.place', def: rng.pick(['wall', 'door', 'door', 'turret', 'mortar', 'firingStep', 'bed', 'gearRack', 'fuelTank', 'fuelTank', 'pebbleBoard', 'nothing']), tile: tile(), turned, more: rng.chance(0.3) }),
-    () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'stove', 'freezerRack', 'workbench', 'refinery', 'researchBench']), tile: innerTile(), turned }),
+    () => ({ type: 'build.place', def: rng.pick(['door', 'wall', 'firingStep', 'materialRack', 'smelter', 'stove', 'freezerRack', 'workbench', 'refinery', 'researchBench']), tile: innerTile(), turned, flipped }),
     () => ({ type: 'build.place', def: rng.pick(['turret', 'mortar']), tile: Number(rng.pick(Object.keys(map.base))), turned }),
     () => ({ type: 'mount.move', from: rng.chance(0.9) && mounts.length > 0 ? rng.pick(mounts) : tile(), to: rng.chance(0.8) ? Number(rng.pick(Object.keys(map.base))) : tile() }),
-    () => ({ type: 'object.move', object: rng.pick(b.objects).id, tile: tile(), turned }),
+    () => ({ type: 'object.move', object: rng.pick(b.objects).id, tile: tile(), turned, flipped }),
     () => ({ type: 'demolish.order', tile: mounts.length > 0 && rng.chance(0.3) ? rng.pick(mounts) : tile() }),
     () => ({ type: 'repair.order', tile: broken.length > 0 && rng.chance(0.7) ? Number(rng.pick(broken)) : tile() }),
     () => {
@@ -196,7 +196,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'otter.help', otter: rng.pick(b.otters).id, patient: (b.otters.find((o) => o.down) ?? rng.pick(b.otters)).id }),
     () => ({ type: 'crop.mark', tiles: Array.from({ length: rng.int(1, 4) }, tile), def: 'mushroom', more: rng.chance(0.3) }),
     () => ({ type: 'order.undo' }),
-    () => ({ type: 'crop.clear', tiles: [Number(rng.pick(Object.keys(b.crops).length > 0 ? Object.keys(b.crops) : ['0']))] }),
+    () => ({ type: 'demolish.order', tile: Number(rng.pick(Object.keys(b.crops).length > 0 ? Object.keys(b.crops) : ['0'])) }),
     () => ({ type: 'crop.limit', amount: rng.int(-1, 60) }),
     () => ({ type: 'module.place', tile: tile() }),
     () => ({ type: 'debug.wreck', tile: tile() }),

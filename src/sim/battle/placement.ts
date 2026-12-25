@@ -2,11 +2,12 @@
  * Where things may be built, moved to and stood on. Pure checks shared by the command handlers and the UI's
  * green / red preview: null = allowed, otherwise the rejection reason of the command.
  */
+import type { DeckObjectDef } from '../../config';
 import type { PathMode, TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { allEyes } from './guns';
-import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, landAt, objectDef, outerNeighbours, seen } from './derive';
+import { FOUR, eachDeckTile, eyes, footprint, frontOf, isEdgeTile, landAt, objectDef, outerNeighbours, seen } from './derive';
 import { isOpen } from './research';
 import type { DeckObject, Goods, Job, Otter } from './types';
 import { covers, walkBox } from './ways';
@@ -111,9 +112,23 @@ function hasJob(g: Board, tile: TileIndex): boolean {
   return g.b.jobs.some((j) => !yields(j) && (jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile)));
 }
 
+/** The tiles before the machines that stand here or are planned, where nothing may be built. One that moves keeps its old one until it has left. */
+export function fronts(g: Board, except = -1): Set<TileIndex> {
+  const { width } = g.d;
+  const out = new Set<TileIndex>();
+  const add = (x: { def: string; tile: TileIndex; turned: boolean; flipped: boolean }): void => {
+    const def = own(g.cfg.objects, x.def);
+    const front = def && frontOf(def, x, width);
+    if (front) out.add(front.tile);
+  };
+  for (const o of g.b.objects) if (o.id !== except) add(o);
+  for (const j of g.b.jobs) if (j.layer === 'object' && (j.kind === 'build' || j.kind === 'move')) add(j);
+  return out;
+}
+
 /** The tiles along the long sides of a gear rack, where otters change. */
-export function swapSpots(g: Board, rack: DeckObject): TileIndex[] {
-  const def = objectDef(g.cfg, rack);
+export function swapSpots(g: Board, rack: Pick<DeckObject, 'def' | 'tile' | 'turned'>): TileIndex[] {
+  const def = g.cfg.objects[rack.def] as DeckObjectDef;
   const { width } = g.d;
   const w = rack.turned ? def.h : def.w;
   const h = rack.turned ? def.w : def.h;
@@ -126,6 +141,14 @@ export function swapSpots(g: Board, rack: DeckObject): TileIndex[] {
     for (let y = 0; y < h; y++) out.push(rack.tile + y * width + w);
   }
   return out;
+}
+
+/** The places that serve a thing, for the screen: the one before a machine, or the eight along the combat rack. */
+export function servedFrom(g: Board, o: Pick<DeckObject, 'def' | 'tile' | 'turned' | 'flipped'>): TileIndex[] {
+  const def = own(g.cfg.objects, o.def);
+  if (def?.gearRack) return swapSpots(g, o);
+  const front = def && frontOf(def, o, g.d.width);
+  return front ? [front.tile] : [];
 }
 
 interface Layout {
@@ -171,6 +194,8 @@ function layoutProblem(g: Board, layout: Layout): string | null {
   for (const o of layout.objects) {
     const def = objectDef(cfg, o);
     if (def.gearRack && !swapSpots(g, o).some(open)) return 'noSwapSpot';
+    const front = frontOf(def, o, d.width);
+    if (front && !open(front.tile)) return 'front';
     if ((!def.bed && !def.device && !def.fuelStore && !def.tankVolume) || def.onHull) continue;
     const sides = footprint(def, o.tile, o.turned, d.width).flatMap((t) => FOUR.map(([dx, dy]) => t + dy * d.width + dx));
     if (!sides.some(open)) return 'sealsWay';
@@ -179,8 +204,8 @@ function layoutProblem(g: Board, layout: Layout): string | null {
 }
 
 /** Stands in for an object that is not there yet. */
-function planned(def: string, tile: TileIndex, turned: boolean): DeckObject {
-  return { id: -1, def, tile, turned, accepts: [], makes: '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
+function planned(def: string, tile: TileIndex, turned: boolean, flipped: boolean): DeckObject {
+  return { id: -1, def, tile, turned, flipped, accepts: [], makes: '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
 }
 
 /** The layout once every job on the list is done, or all but one. */
@@ -189,11 +214,11 @@ function plannedLayout(g: Board, without?: Job): Layout {
   const jobs = g.b.jobs.filter((j) => j !== without);
   const objects = g.b.objects.map((o) => {
     const move = jobs.find((j) => j.kind === 'move' && j.layer === 'object' && j.from === o.id);
-    return move ? { ...o, tile: move.tile, turned: move.turned } : o;
+    return move ? { ...o, tile: move.tile, turned: move.turned, flipped: move.flipped } : o;
   });
   for (const j of jobs) {
     if (j.kind !== 'build' || !jobBlocks(g, j)) continue;
-    if (j.layer === 'object') objects.push(planned(j.def, j.tile, j.turned));
+    if (j.layer === 'object') objects.push(planned(j.def, j.tile, j.turned, j.flipped));
     else closed.add(j.tile);
   }
   return { objects, closed };
@@ -201,7 +226,7 @@ function plannedLayout(g: Board, without?: Job): Layout {
 
 /** Why a plan has to stay: something else was allowed only because of it. */
 export function cancelProblem(g: Board, j: Job): string | null {
-  return j.layer === 'mount' || j.layer === 'deck' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
+  return j.layer === 'mount' || j.layer === 'deck' || j.layer === 'crop' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
 }
 
 /**
@@ -231,7 +256,8 @@ function partsAfter(g: Board, j: Job, driving: boolean): { floor: Set<TileIndex>
     const def = objectDef(cfg, o);
     if (def.onHull || !(def.bed || def.device || def.fuelStore || def.gearRack || def.rackVolume > 0 || def.tankVolume > 0)) continue;
     const foot = footprint(def, o.tile, o.turned, width);
-    things.push([...foot, ...around(foot)]);
+    const front = frontOf(def, o, width);
+    things.push(front ? [front.tile] : [...foot, ...around(foot)]);
   }
   const near = things.filter((at) => !driving || at.some((t) => d.inside[t] === 1)).map((at) => floors.map((x) => at.some((t) => x.has(t))));
   return floors.map((floor, i) => ({ floor, loses: near.some((x) => x.some(Boolean) && !x[i]) }));
@@ -251,7 +277,7 @@ export function shutsIn(g: Board, j: Job): boolean {
 }
 
 /** Would furniture here part the base, such as before the only door? Then the plan is not taken in the first place. */
-function partsBase(g: Board, plan: Pick<Job, 'kind' | 'tile' | 'def' | 'turned'> & Partial<Job>): boolean {
+function partsBase(g: Board, plan: Pick<Job, 'kind' | 'tile' | 'def' | 'turned' | 'flipped'> & Partial<Job>): boolean {
   return partsAfter(g, { id: -1, layer: 'object', from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...plan }, false).some((x) => x.loses);
 }
 
@@ -285,7 +311,7 @@ function onEdge(g: Board, tile: TileIndex): boolean {
   return g.d.outer[tile] === 1 || g.d.edge[tile] === 1;
 }
 
-/** Why a tile cannot be marked for a crop. Goods may lie on it. */
+/** Why a rack for a crop cannot stand on a tile. Goods may lie on it. */
 export function cropProblem(g: Board, tile: TileIndex): string | null {
   return floorProblem(g, tile) ?? (onEdge(g, tile) ? 'edge' : null);
 }
@@ -337,15 +363,22 @@ function floorProblem(g: Board, tile: TileIndex, except = -1, rubble = false, cl
   if (!inBounds(g.map, tile) || g.d.deck[tile] !== 1) return 'notDeck';
   const object = g.d.objectOn[tile] as number;
   if ((g.map.base[String(tile)] && !(rubble && isRubble(g, tile, closes))) || g.b.crops[String(tile)] || (object >= 0 && object !== except) || hasJob(g, tile)) return 'occupied';
-  return null;
+  return fronts(g, except).has(tile) ? 'front' : null;
+}
+
+/** Is the place before a machine that is to stand like this free floor, and nobody else's? */
+function frontProblem(g: Board, o: { def: string; tile: TileIndex; turned: boolean; flipped: boolean }, except = -1): string | null {
+  const def = own(g.cfg.objects, o.def);
+  const front = def && frontOf(def, o, g.d.width);
+  return front && (floorProblem(g, front.tile, except) !== null || onEdge(g, front.tile)) ? 'front' : null;
 }
 
 export function priceOf(g: Board, def: string): Goods {
-  return own(g.cfg.structures, def)?.cost ?? own(g.cfg.objects, def)?.cost ?? {};
+  return own(g.cfg.structures, def)?.cost ?? own(g.cfg.objects, def)?.cost ?? own(g.cfg.day.crops, def)?.cost ?? {};
 }
 
 /** `build.place`: every check. */
-export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boolean): string | null {
+export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boolean, flipped = false): string | null {
   const building = own(g.config.buildings, def);
   const object = own(g.cfg.objects, def);
   if (!object && !(building && own(g.cfg.structures, def))) return 'unknownDef';
@@ -359,12 +392,13 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
     const tiles = object ? footprint(object, tile, turned, g.d.width) : [tile];
     problem = building && doorInWall(g, def, tile) ? null : (tiles.map((t) => floorProblem(g, t, -1, true, building?.layer === 'base')).find((p) => p !== null) ?? null);
     if (!problem && object && tiles.some((t) => onEdge(g, t))) problem = 'edge';
+    if (!problem && object) problem = frontProblem(g, { def, tile, turned, flipped });
     if (!problem && object?.firingStep && outerNeighbours(g.d, tile).length === 0) problem = 'noOuterWall';
     if (!problem && (object ?? building)?.blocksMove) {
       const layout = plannedLayout(g);
-      if (object) layout.objects.push(planned(def, tile, turned));
+      if (object) layout.objects.push(planned(def, tile, turned, flipped));
       else layout.closed.add(tile);
-      problem = layoutProblem(g, layout) !== null || (object && partsBase(g, { kind: 'build', tile, def, turned })) ? 'sealsWay' : null;
+      problem = layoutProblem(g, layout) !== null || (object && partsBase(g, { kind: 'build', tile, def, turned, flipped })) ? 'sealsWay' : null;
     }
   }
   return problem;
@@ -378,7 +412,7 @@ export function mountMoveProblem(g: Board, from: TileIndex, to: TileIndex): stri
   return mountProblem(g, to);
 }
 
-export function objectMoveProblem(g: Board, id: number, tile: TileIndex, turned: boolean): string | null {
+export function objectMoveProblem(g: Board, id: number, tile: TileIndex, turned: boolean, flipped = false): string | null {
   const o = g.b.objects.find((x) => x.id === id);
   if (!o) return 'noObject';
   const def = objectDef(g.cfg, o);
@@ -389,10 +423,12 @@ export function objectMoveProblem(g: Board, id: number, tile: TileIndex, turned:
     if (problem) return problem;
     if (onEdge(g, t)) return 'edge';
   }
+  const before = frontProblem(g, { def: o.def, tile, turned, flipped }, id);
+  if (before) return before;
   if (def.firingStep && outerNeighbours(g.d, tile).length === 0) return 'noOuterWall';
   const layout = plannedLayout(g);
-  layout.objects = layout.objects.map((x) => (x.id === id ? { ...x, tile, turned } : x));
-  return layoutProblem(g, layout) ?? (def.blocksMove && partsBase(g, { kind: 'move', tile, def: o.def, turned, from: id }) ? 'sealsWay' : null);
+  layout.objects = layout.objects.map((x) => (x.id === id ? { ...x, tile, turned, flipped } : x));
+  return layoutProblem(g, layout) ?? (def.blocksMove && partsBase(g, { kind: 'move', tile, def: o.def, turned, flipped, from: id }) ? 'sealsWay' : null);
 }
 
 export interface DemolishTarget {
@@ -409,7 +445,8 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
   const mount = g.map.mount[key];
   const base = g.map.base[key];
   const object = g.b.objects.find((o) => o.id === g.d.objectOn[tile]);
-  if (!mount && !base && !object) return 'empty';
+  const crop = g.b.crops[key];
+  if (!mount && !base && !object && !crop) return 'empty';
   if (g.b.jobs.some((j) => j.kind === 'demolish' && jobTiles(g, j).includes(tile))) return 'demolishOrdered';
   if (hasJob(g, tile) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
   if (mount) return { layer: 'mount', def: mount.def, tile, wrecked: mount.wrecked };
@@ -420,6 +457,7 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
     if (def.needed && !g.b.objects.some((x) => x !== object && x.def === object.def && !leaving(x))) return 'lastOne';
     return { layer: 'object', def: object.def, tile: object.tile, wrecked: false };
   }
+  if (crop) return { layer: 'crop', def: crop.def, tile, wrecked: false };
   if (g.d.outer[tile] === 1) return 'outerWall';
   return base ? { layer: 'base', def: base.def, tile, wrecked: base.wrecked } : 'empty';
 }

@@ -43,7 +43,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
   for (const t of cfg.start.turrets) must(placeBuilding(map, config, null, at(t.x, t.y), t.def));
   let nextId = 1;
   const { start } = cfg;
-  const objects = start.objects.map((o) => makeObject(cfg, nextId++, o.def, at(o.x, o.y), o.turned));
+  const objects = start.objects.map((o) => makeObject(cfg, nextId++, o.def, at(o.x, o.y), o.turned, o.flipped));
   const stock: Record<string, Goods> = {};
   const made: Goods = {};
   const count = (item: string, amount: number): void => {
@@ -105,8 +105,8 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     cropLimit: -1,
     rebuild: cfg.work.autoRebuild,
     spared: [],
-    batch: { jobs: [], crops: [] },
-    targets: Object.fromEntries(Object.entries(cfg.day.targets).map(([item, t]) => [item, { amount: t.amount, noLimit: false, resting: false }])),
+    batch: [],
+    targets: Object.fromEntries(Object.entries(cfg.day.targets).map(([item, t]) => [item, { amount: start.targets[item] ?? t.amount, noLimit: false, resting: false }])),
     shifted: { any: -LONG_AGO, items: {} },
     foodTold: { crisis: false, short: '' },
     made,

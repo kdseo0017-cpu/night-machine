@@ -4,11 +4,12 @@ import { footprint, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import { patchOf } from '../sim/battle/outside';
+import { fronts, otterFloor, servedFrom } from '../sim/battle/placement';
 import type { Job } from '../sim/battle/types';
 import type { Controls, Preview } from './controls';
 
 /** Reasons to stand still that something can be done about. */
-const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter', 'busy']);
+const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter', 'noWay', 'busy']);
 
 /** What a press with the tool for digging would mark, or the area that is being drawn. */
 export interface Marking {
@@ -18,6 +19,17 @@ export interface Marking {
   on: boolean;
   /** The area under way, in tiles: its first column and row, how wide and how high; null = none is drawn. */
   box: { x: number; y: number; w: number; h: number } | null;
+}
+
+/** A place on the floor where an otter stands to use a thing. */
+export interface Stand {
+  tile: number;
+  /** Whose it is: of a thing that stands there already or is planned, of the one in hand, or of the one whose panel is open. */
+  kind: 'plan' | 'ok' | 'blocked' | 'open';
+  /** Something is in the way. */
+  faint: boolean;
+  /** Somebody stands on it. */
+  stood: boolean;
 }
 
 export interface Signs {
@@ -32,12 +44,13 @@ export interface Signs {
   patch: readonly number[];
   marking: Marking | null;
   plans: readonly Job[];
+  stands: readonly Stand[];
 }
 
 /** A plan on a wall whose finished gun is there already: the gun itself is shown, not its likeness. */
 export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, plans: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, plans: [], stands: [] };
 
 /** `watching` = a record is played: nothing can be ordered. */
 export function signsOf(board: Board, controls: Controls, watching = false): Signs {
@@ -71,7 +84,28 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     else if (rackAt(board, inspected)) frame = rackGroup(board, inspected).map((r) => r.tile);
     else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [inspected];
   }
-  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), plans: b.jobs };
+  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), plans: b.jobs, stands: standsOf(board, controls, preview) };
+}
+
+function standsOf(board: Board, controls: Controls, preview: Preview | null): Stand[] {
+  const { b, d, cfg, map } = board;
+  const { inspected } = controls;
+  const out: Stand[] = [];
+  const add = (tiles: Iterable<number>, kind: Stand['kind']): void => {
+    for (const tile of tiles) {
+      if (d.deck[tile] !== 1 || map.base[String(tile)]) continue;
+      out.push({ tile, kind, faint: !otterFloor(board, tile, 'ordered'), stood: b.otters.some((o) => o.y * d.width + o.x === tile) });
+    }
+  };
+  if (preview && controls.tool.kind !== 'module') {
+    // Where nothing can be built is shown while something is in hand that takes a floor tile.
+    if (cfg.weapons[preview.def] === undefined) add(fronts(board), 'plan');
+    add(servedFrom(board, preview), preview.problem ? 'blocked' : 'ok');
+  } else if (inspected >= 0 && !controls.floor) {
+    const thing = b.objects.find((o) => o.id === d.objectOn[inspected]) ?? controls.planAt(board, inspected);
+    if (thing) add(servedFrom(board, thing), 'open');
+  }
+  return out;
 }
 
 function markingOf(board: Board, controls: Controls): Marking | null {

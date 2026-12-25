@@ -12,6 +12,7 @@ import type { Board } from '../../sim/battle/battle';
 import { rackAt } from '../../sim/battle/goods';
 import { hungBefore, outward } from '../../sim/battle/rig';
 import { objectDef } from '../../sim/battle/derive';
+import { facing } from './facing';
 import { runsUp } from '../doorway';
 import { coverage, jobTiles } from '../../sim/battle/placement';
 import { awayFrom, type Show } from '../show';
@@ -28,7 +29,9 @@ const ROOM = 2048;
 const ARCS = 8;
 const DOTS = 72;
 /** Kinds of cells. */
-const K = { range: 0, hidden: 1, ok: 2, blocked: 3, hover: 4, plan: 5, repair: 6, land: 7, room: 8, group: 9 } as const;
+const K = { range: 0, hidden: 1, ok: 2, blocked: 3, hover: 4, plan: 5, repair: 6, land: 7, room: 8, group: 9, stand: 10 } as const;
+/** What a place to stand at borrows its colour from. */
+const STANDS = { plan: K.plan, ok: K.ok, blocked: K.blocked, open: K.hover } as const;
 /** Seconds after which a field of fire is worked out again: the ground may have moved. */
 const FIELD_AGE = 0.5;
 /** The camera hardly shows how high a shell flies, so its path is bent up the screen a little more. */
@@ -52,14 +55,14 @@ function cellMaterial(): THREE.ShaderMaterial {
       attribute vec4 iA; // middle (x, height, z), kind
       attribute vec4 iB; // is there an outline on the north, east, south, west side?
       attribute vec4 iC; // inner corners: NE, SE, SW, NW
-      attribute vec4 iD; // half size x, z; how far along; 0
+      attribute vec4 iD; // half size x, z; how far along; the kind whose colour it has
       uniform vec3 uCol[10];
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
         float grow = iA.w > 3.5 && iA.w < 7.5 ? 0.1 : 0.0;
         vec2 h = iD.xy + grow;
         vec3 wp = vec3(iA.x + position.x * 2.0 * h.x, iA.y, iA.z + position.z * 2.0 * h.y);
-        vUv = position.xz * 2.0 * h; vW = wp.xz; vE = iB; vC = iC; vK = iA.w; vD = iD; vCol = uCol[int(iA.w + 0.5)];
+        vUv = position.xz * 2.0 * h; vW = wp.xz; vE = iB; vC = iC; vK = iA.w; vD = iD; vCol = uCol[int((iA.w > 9.5 ? iD.w : iA.w) + 0.5)];
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -68,7 +71,14 @@ function cellMaterial(): THREE.ShaderMaterial {
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
         vec3 col;
-        if (vK < 0.5 || vK > 7.5) {
+        if (vK > 9.5) {
+          // here an otter stands to use a thing: a dashed square and two feet in it, unless somebody is on it
+          vec2 q = abs(vUv) - vD.xy + 0.06;
+          float r = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.06;
+          float dash = smoothstep(0.3, 0.45, abs(fract((vUv.x + vUv.y) * 3.0) - 0.5) * 2.0);
+          float feet = 1.0 - smoothstep(0.85, 1.15, length(vec2(abs(vUv.x) - 0.12, vUv.y) / vec2(0.075, 0.13)));
+          col = vCol * ((1.0 - smoothstep(0.012, 0.045, abs(r + 0.03))) * dash + feet * (1.0 - vE.x)) * vD.z;
+        } else if (vK < 0.5 || vK > 7.5) {
           // what can be shot at: a white edge along the outline, fading to nothing inward; a room the same with a tint,
           // things that are open as one only the edge
           float d = 9.0;
@@ -252,7 +262,7 @@ export class GroundSigns {
     this.ghosts = new Stamper(scene, ghostMaterial);
   }
 
-  private cell(kind: number, x: number, y: number, z: number, hx: number, hz: number, edges: readonly number[] = NONE, corners: readonly number[] = NONE, share = 0): void {
+  private cell(kind: number, x: number, y: number, z: number, hx: number, hz: number, edges: readonly number[] = NONE, corners: readonly number[] = NONE, share = 0, like = 0): void {
     if (this.n >= ROOM) return;
     const i = this.n++ * 4;
     const [A, B, C, D] = this.attrs.map((a) => a.array) as [Float32Array, Float32Array, Float32Array, Float32Array];
@@ -267,6 +277,7 @@ export class GroundSigns {
     D[i] = hx;
     D[i + 1] = hz;
     D[i + 2] = share;
+    D[i + 3] = like;
   }
 
   /** The height of what a sign on this tile lies on. */
@@ -307,7 +318,7 @@ export class GroundSigns {
     else this.field = null;
     this.ghosts.begin();
     const onWall = (def: string): boolean => config.buildings[def]?.layer === 'mount';
-    const ghost = (def: string, tiles: readonly number[], turned: boolean, color: THREE.Color, k: number): void => {
+    const ghost = (def: string, tiles: readonly number[], turned: boolean, flipped: boolean, color: THREE.Color, k: number): void => {
       const o = cfg.objects[def];
       const xs = tiles.map((t) => t % width);
       const ys = tiles.map((t) => Math.floor(t / width));
@@ -319,8 +330,7 @@ export class GroundSigns {
       const out = awayFrom(board, x, y);
       const kit = kitOf(def);
       const along = config.buildings[def]?.door === true && runsUp(board, tiles[0] as number) ? Math.PI / 2 : 0;
-      const across = kit.wide && o && o.w < o.h ? Math.PI / 2 : 0;
-      this.ghosts.put(kit, { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : (turned ? -Math.PI / 2 : along) + across, state, now, _c.copy(color).multiplyScalar(k));
+      this.ghosts.put(kit, { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : o ? facing(o, { tile: tiles[0] as number, turned, flipped }, kit, width) : along, state, now, _c.copy(color).multiplyScalar(k));
     };
     for (const j of signs.plans) {
       const tiles = jobTiles(board, j);
@@ -328,14 +338,14 @@ export class GroundSigns {
       const first = tiles[0];
       if (first === undefined) continue;
       this.around(board, kind, tiles, this.top(board, first, onWall(j.def)));
-      if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck' && !isFitted(j)) ghost(j.def, tiles, j.turned, SIGN.plan, 0.8);
+      if ((j.kind === 'build' || j.kind === 'move') && j.layer !== 'deck' && !isFitted(j)) ghost(j.def, tiles, j.turned, j.flipped, SIGN.plan, 0.8);
     }
     // Tiles marked for a crop that is not sown yet, unless its empty rack stands there.
     for (const key of Object.keys(board.b.crops)) {
       const crop = board.b.crops[key];
       if (!crop || crop.sown || kitOf(crop.def).bare) continue;
       this.around(board, K.plan, [Number(key)], 0);
-      ghost(crop.def, [Number(key)], false, SIGN.plan, 0.8);
+      ghost(crop.def, [Number(key)], false, false, SIGN.plan, 0.8);
     }
     this.area(K.room, new Set(signs.room), width, 0);
     const [lies] = signs.patch;
@@ -349,6 +359,7 @@ export class GroundSigns {
       else if (rackAt(board, framed) && signs.frame.length > 1) this.area(K.group, new Set(signs.frame), width, this.frameHeight(board, framed));
       else this.around(board, K.hover, signs.frame, this.frameHeight(board, framed));
     }
+    for (const { tile, kind, faint, stood } of signs.stands) this.cell(K.stand, (tile % width) + 0.5, 0, Math.floor(tile / width) + 0.5, 0.42, 0.42, [stood ? 1 : 0, 0, 0, 0], NONE, faint ? 0.3 : 1, STANDS[kind]);
     const { preview, hover } = signs;
     if (preview) {
       const high = this.top(board, preview.tile, onWall(preview.def));
@@ -356,7 +367,7 @@ export class GroundSigns {
       const plate = preview.tiles.length > MANY;
       if (plate) this.around(board, preview.problem ? K.blocked : K.ok, preview.tiles, 0);
       else for (const t of preview.tiles) this.cell(preview.problem ? K.blocked : K.ok, (t % width) + 0.5, high, Math.floor(t / width) + 0.5, 0.48, 0.48);
-      if (!plate) ghost(preview.def, preview.tiles, preview.turned, preview.problem ? SIGN.blocked : SIGN.ok, 1);
+      if (!plate) ghost(preview.def, preview.tiles, preview.turned, preview.flipped, preview.problem ? SIGN.blocked : SIGN.ok, 1);
     } else if (hover) this.cell(hover.refused ? K.blocked : K.hover, (hover.tile % width) + 0.5, this.top(board, hover.tile, false), Math.floor(hover.tile / width) + 0.5, 0.46, 0.46);
     const { marking } = signs;
     if (marking) {

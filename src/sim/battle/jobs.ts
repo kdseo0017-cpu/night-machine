@@ -12,7 +12,7 @@ import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from
 import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, awaited, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, recipeOf, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
+import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
 import { wake } from './needs';
@@ -26,7 +26,7 @@ type NewJob = Pick<Job, 'kind' | 'layer' | 'tile' | 'def'> & Partial<Job>;
 
 function addJob(g: Battle, j: NewJob): void {
   const { b } = g;
-  const job: Job = { turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
+  const job: Job = { turned: false, flipped: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
   if (job.kind !== 'repair') for (const x of b.jobs.filter((y) => yields(y) && jobTiles(g, job).includes(y.tile))) cancel(g, x);
   // Rubble in the way is cleared as a part of the work.
   if (job.kind === 'build' || job.kind === 'move') for (const x of rubbleUnder(g, job.layer, jobTiles(g, job))) job.needed += demolishTicks(g, x.def);
@@ -78,7 +78,7 @@ export function dropJobsAt(g: Battle, tile: TileIndex): void {
 // ------------------------------------------------------------------------------------------------
 
 function buildTicks(g: Board, def: string): number {
-  return ticks(g.config, g.cfg.structures[def]?.buildSeconds ?? g.cfg.objects[def]?.buildSeconds ?? 0);
+  return ticks(g.config, g.cfg.structures[def]?.buildSeconds ?? g.cfg.objects[def]?.buildSeconds ?? g.cfg.day.crops[def]?.buildSeconds ?? 0);
 }
 
 function moveTicks(g: Board, def: string): number {
@@ -96,13 +96,30 @@ export function orderModule(g: Battle, tile: TileIndex): void {
   addJob(g, { kind: 'build', layer: 'deck', tile, def: '', cost: modulePrice(g, tile), needed: ticks(g.config, work) });
 }
 
-export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: boolean): CommandResult {
-  const problem = buildProblem(g, def, tile, turned);
+export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: boolean, flipped = false): CommandResult {
+  const problem = buildProblem(g, def, tile, turned, flipped);
   if (problem) return no(problem);
   if (raisesWreck(g, def, tile)) return orderRepair(g, tile);
   const layer = g.config.buildings[def]?.layer ?? 'object';
-  addJob(g, { kind: 'build', layer, tile, def, turned: layer === 'object' && turned, cost: { ...priceOf(g, def) }, needed: buildTicks(g, def) });
+  addJob(g, { kind: 'build', layer, tile, def, turned: layer === 'object' && turned, flipped: flipped && g.cfg.objects[def]?.front != null, cost: { ...priceOf(g, def) }, needed: buildTicks(g, def) });
   return OK;
+}
+
+/** Racks for a crop, on those of the tiles that can take one. */
+export function orderCrops(g: Battle, tiles: readonly TileIndex[], def: string): CommandResult {
+  if (!Object.prototype.hasOwnProperty.call(g.cfg.day.crops, def)) return no('unknownDef');
+  let why: string | null = null;
+  let some = false;
+  for (const tile of tiles) {
+    const problem = cropProblem(g, tile);
+    if (problem) {
+      why ??= problem;
+      continue;
+    }
+    addJob(g, { kind: 'build', layer: 'crop', tile, def, cost: { ...priceOf(g, def) }, needed: buildTicks(g, def) });
+    some = true;
+  }
+  return some ? OK : no(why ?? 'notDeck');
 }
 
 export function orderMountMove(g: Battle, from: TileIndex, to: TileIndex): CommandResult {
@@ -112,11 +129,11 @@ export function orderMountMove(g: Battle, from: TileIndex, to: TileIndex): Comma
   return OK;
 }
 
-export function orderObjectMove(g: Battle, id: number, tile: TileIndex, turned: boolean): CommandResult {
-  const problem = objectMoveProblem(g, id, tile, turned);
+export function orderObjectMove(g: Battle, id: number, tile: TileIndex, turned: boolean, flipped = false): CommandResult {
+  const problem = objectMoveProblem(g, id, tile, turned, flipped);
   if (problem) return no(problem);
   const def = g.b.objects.find((o) => o.id === id)?.def ?? '';
-  addJob(g, { kind: 'move', layer: 'object', tile, def, turned, from: id, needed: moveTicks(g, def) });
+  addJob(g, { kind: 'move', layer: 'object', tile, def, turned, flipped: flipped && g.cfg.objects[def]?.front != null, from: id, needed: moveTicks(g, def) });
   settle(g);
   return OK;
 }
@@ -129,13 +146,18 @@ export function orderDemolish(g: Battle, tile: TileIndex): CommandResult {
   return OK;
 }
 
-/** An object is about to go: nobody works it, and no trip brings anything to it. */
+/** An object or a rack for a crop is about to go: nobody works it, and no trip brings anything to it. */
 function settle(g: Battle): void {
   for (const o of g.b.otters) {
     const device = g.d.objects.get(o.device);
-    if (device && objectBusy(g, device)) leaveWork(g, o);
+    if ((device && objectBusy(g, device)) || cropLeaves(g, o.plot)) leaveWork(g, o);
   }
   recheckHauls(g);
+}
+
+/** Is the rack for a crop on this tile to be taken down? */
+export function cropLeaves(g: Board, tile: TileIndex): boolean {
+  return g.b.jobs.some((j) => j.layer === 'crop' && j.kind === 'demolish' && j.tile === tile);
 }
 
 /** A share of a price, item by item. The tiny slack keeps 0.25 x 120 from being rounded past its exact value. */
@@ -415,7 +437,8 @@ function displaced(g: Board, j: Job): Pile {
     if (o && objectDef(g.cfg, o).rackVolume > 0) lying(j.tile);
   } else if (j.kind !== 'repair' && j.layer === 'mount') {
     for (const x of rubbleUnder(g, j.layer, [j.tile])) back(refund(g, x.def, true));
-  } else if (j.kind !== 'repair' && j.layer !== 'deck') {
+    // Goods stay lying between the mushrooms.
+  } else if (j.kind !== 'repair' && j.layer !== 'deck' && j.layer !== 'crop') {
     if (replaces(g, j)) back(refund(g, g.map.base[String(j.tile)]?.def ?? '', false));
     for (const x of rubbleUnder(g, j.layer, jobTiles(g, j))) back(refund(g, x.def, true));
     const moved = j.kind === 'move' ? g.d.objects.get(j.from) : undefined;
@@ -526,7 +549,11 @@ function complete(g: Battle, j: Job): Pile {
     // Closed at once, unless a wall of the older part lies in rubble: that is no news of its own.
     shutModules(g, true);
   } else if (j.layer === 'object') changeObjects(g, j);
-  else if (j.kind === 'build') {
+  else if (j.layer === 'crop') {
+    if (j.kind === 'build') b.crops[key] = { def: j.def, sown: false, grown: 0, work: 0 };
+    else delete b.crops[key];
+    b.objectsRev++;
+  } else if (j.kind === 'build') {
     if (replaces(g, j)) {
       removeBuilding(map, derived, j.tile, 'base');
       delete b.damage[key];
@@ -556,7 +583,7 @@ function changeObjects(g: Battle, j: Job): void {
   const { b, cfg } = g;
   const def = cfg.objects[j.def];
   if (j.kind === 'build') {
-    const made = makeObject(cfg, b.nextId++, j.def, j.tile, j.turned);
+    const made = makeObject(cfg, b.nextId++, j.def, j.tile, j.turned, j.flipped);
     const beside = def?.rackVolume ? FOUR.map(([dx, dy]) => rackAt(g, j.tile + dy * g.d.width + dx)).find((o) => o?.def === j.def) : undefined;
     // A new rack is set like the one it touches.
     if (beside) made.accepts = [...beside.accepts];
@@ -577,6 +604,7 @@ function changeObjects(g: Battle, j: Job): void {
     }
     o.tile = j.tile;
     o.turned = j.turned;
+    o.flipped = j.flipped;
   } else {
     const gone = b.objects.find((o) => o.tile === j.tile);
     b.objects = b.objects.filter((o) => o !== gone);
@@ -589,8 +617,8 @@ function changeObjects(g: Battle, j: Job): void {
 }
 
 /** A deck object as it is when it is new. Racks take no fuel, and freezer racks only what spoils. */
-export function makeObject(cfg: BattleConfig, id: number, def: string, tile: TileIndex, turned: boolean): DeckObject {
+export function makeObject(cfg: BattleConfig, id: number, def: string, tile: TileIndex, turned: boolean, flipped = false): DeckObject {
   const what = cfg.objects[def];
   const accepts = what?.rackVolume ? Object.keys(cfg.items).filter((item) => !cfg.items[item]?.fuel && (what.coolDraw === 0 || keepsFor(cfg, item) !== null)) : [];
-  return { id, def, tile, turned, accepts, makes: what?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
+  return { id, def, tile, turned, flipped, accepts, makes: what?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
 }

@@ -88,11 +88,12 @@ export type GameCommand =
    * Plan a building, a device, a rack or a firing step; otters carry what it costs to the site. Rejects:
    * unknownDef, notBuildable, needsResearch, notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay.
    */
-  | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean; /** One stroke of the mouse with the one before it. */ more?: boolean }
+  /** `flipped`: turned by another half; it counts only for what has a front. */
+  | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean; flipped?: boolean; /** One stroke of the mouse with the one before it. */ more?: boolean }
   /** Move a turret to another wall, free of charge. Rejects: noMount, wrecked, jobHere, and as build.place. */
   | { type: 'mount.move'; from: TileIndex; to: TileIndex }
   /** Move a piece of furniture, with what is in it. Rejects: noObject, notMovable, jobHere, occupied, notDeck, sealsWay, noSwapSpot. */
-  | { type: 'object.move'; object: number; tile: TileIndex; turned: boolean }
+  | { type: 'object.move'; object: number; tile: TileIndex; turned: boolean; flipped?: boolean }
   /**
    * Demolish what is on top of the tile (turret, furniture, then inner wall or door), or clear its wreck.
    * Rejects: empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
@@ -133,7 +134,7 @@ export type GameCommand =
   /** This otter does what is on the tile first: a plan, a repair, a stint at a machine. */
   | { type: 'otter.do'; otter: number; tile: number }
   | { type: 'otter.help'; otter: number; patient: number }
-  /** Mark tiles for a crop, those that can take it. Rejects: unknownDef, and as the first tile when none can: notDeck, occupied, edge. */
+  /** Order racks for a crop on these tiles, those that can take one. Rejects: unknownDef, and as the first tile when none can: notDeck, occupied, edge. */
   /** `more` = goes on with the stroke of the command before, so undo takes both back together. */
   | { type: 'crop.mark'; tiles: TileIndex[]; def: string; more?: boolean }
   /**
@@ -141,8 +142,6 @@ export type GameCommand =
    * Rejects: noRock, tooFar, unchanged, notAnchored (marking while the machine drives or is about to).
    */
   | { type: 'dig.mark'; tiles: TileIndex[]; on: boolean }
-  /** Give crop tiles up, with what grows on them. Rejects: noCrop. */
-  | { type: 'crop.clear'; tiles: TileIndex[] }
   /** Raw crops wanted aboard; -1 = by the number of otters. Rejects: badAmount, unchanged. */
   | { type: 'crop.limit'; amount: number }
   /** Join a module whose top-left tile this is. Rejects: tier, notAnchored, noJoint, overlap, rock, occupied (one is being joined). */

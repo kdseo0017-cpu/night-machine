@@ -24,7 +24,7 @@ const begin = (over: Partial<BattleConfig> = {}, start: Partial<StartDef> = {}):
 const width = (t: Bench): number => t.world.state.map.width;
 /** Tiles of the hull that are open. */
 const gaps = (t: Bench): number[] => [...S.gaps, ...S.wrecks].map((p) => t.at(p.x, p.y));
-const place = (def: string, tile: number, turned = false): GameCommand => ({ type: 'build.place', def, tile, turned });
+const place = (def: string, tile: number, turned = false, flipped = false): GameCommand => ({ type: 'build.place', def, tile, turned, flipped });
 const closeCut = (t: Bench): GameCommand[] => S.gaps.map((p) => place('wall', t.at(p.x, p.y)));
 /** The rim of both modules where nothing stands yet, the wrecks aside. */
 const rim = (t: Bench): number[] => {
@@ -104,7 +104,7 @@ describe('the start', () => {
 
   it('everything a base needs can be built from the first moment', () => {
     const t = begin();
-    ([['bed', 1, 2], ['workbench', 5, 7], ['fuelTank', 3, 2], ['stove', 6, 2], ['smelter', 7, 3], ['materialRack', 6, 1], ['freezerRack', 2, 2]] as const).forEach(([def, x, y]) => expect([def, t.reason(place(def, t.at(x, y)))]).toEqual([def, null]));
+    ([['bed', 1, 2], ['workbench', 5, 7, true], ['fuelTank', 3, 2], ['stove', 6, 2], ['smelter', 7, 3], ['materialRack', 6, 1], ['freezerRack', 2, 2]] as [string, number, number, boolean?][]).forEach(([def, x, y, flipped]) => expect([def, t.reason(place(def, t.at(x, y), false, flipped))]).toEqual([def, null]));
   });
 
   it('two modules burn and call what one did; each one more adds to it', () => {

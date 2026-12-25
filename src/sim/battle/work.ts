@@ -11,14 +11,14 @@ import { objectDef } from './derive';
 import { choose, crewOf, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls, moreWanted, shareOf, underWay } from './food';
 import { plansTake, amountOf, atHand, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
-import { isAftermath, jobTakes, leaveWork, onHull, rankOfJob, sideToClose, workable } from './jobs';
+import { cropLeaves, isAftermath, jobTakes, leaveWork, onHull, rankOfJob, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import { isStoker } from './pastime';
 import { awaitsFuel } from './travel';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
-import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
+import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, seatsOf, type Reach, type Spot } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // Trips
@@ -422,7 +422,7 @@ function growing({ g, o, reach, stand }: Look): Take | null {
   let best: Spot & { plot: TileIndex } | null = null;
   for (const key of Object.keys(g.b.crops)) {
     const tile = Number(key);
-    if (offLimits(g, tile) || g.b.otters.some((x) => x.plot === tile) || !cropCalls(g, tile)) continue;
+    if (offLimits(g, tile) || g.b.otters.some((x) => x.plot === tile) || !cropCalls(g, tile) || cropLeaves(g, tile)) continue;
     const spot = approach(g, reach, [tile], (t) => stand(t) && otterFloor(g, t, 'auto'));
     if (spot && (!best || spot.cost < best.cost)) best = { ...spot, plot: tile };
   }
@@ -448,7 +448,7 @@ function atDevice(column: Column, only?: number): (look: Look) => Take | null {
       if (!def?.crewed || def.column !== column || offLimits(g, device.tile) || !placeOffered(g, device)) continue;
       const sitter = crewOf(g, device);
       if (sitter && only === undefined && !givesWay(g, sitter, mark, device)) continue;
-      const sides = sidesOf(g, placeTiles(g, { at: 'object', id: device.id }));
+      const sides = seatsOf(g, device.id);
       const spot = closest(reach, sides, (t) => stand(t) || (sitter?.post === t && !closingTiles(g).has(t)));
       if (!spot) continue;
       const { item } = nextPiece(g, device);

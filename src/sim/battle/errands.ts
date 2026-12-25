@@ -13,7 +13,7 @@ import { atHand, lacking, leaveMeal, objectAt } from './goods';
 import { jobShut, needsRepair, orderRepair, wreckPrice } from './jobs';
 import { jobTiles, siteTiles } from './placement';
 import type { Errand, Job, Otter } from './types';
-import { FAR, approach, reachOf, sidesOf, placeTiles } from './ways';
+import { FAR, approach, reachOf, seatsOf } from './ways';
 import { beginStint, fedWithin } from './work';
 
 /** What an otter could be sent to on a tile: a plan, something damaged that nobody is to repair yet, a machine to work at. */
@@ -58,7 +58,7 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
     if (!device) return 'empty';
     if (sameErrand(o.errand, target)) return 'unchanged';
     if (!placeOffered(g, device)) return 'standsStill';
-    if (!sidesOf(g, placeTiles(g, target)).some((t) => reach.of(t) < FAR)) return 'unreachable';
+    if (!seatsOf(g, target.id).some((t) => reach.of(t) < FAR)) return 'unreachable';
     return fedWithin(g, reach, device, nextPiece(g, device).item) ? null : 'noGoods';
   }
   const job = target.at === 'job' ? g.b.jobs.find((j) => j.id === target.id) : undefined;

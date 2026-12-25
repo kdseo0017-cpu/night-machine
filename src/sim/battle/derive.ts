@@ -172,6 +172,26 @@ export function footprint(def: DeckObjectDef, tile: TileIndex, turned: boolean, 
   return out;
 }
 
+/** The tile before a machine where an otter stands to work, and the way from the machine to it: that side is its front. */
+export interface Front {
+  tile: TileIndex;
+  dx: number;
+  dy: number;
+}
+
+/** Where a machine standing (or planned) like this has its front, or null when any side serves. */
+export function frontOf(def: DeckObjectDef, o: { tile: TileIndex; turned: boolean; flipped: boolean }, width: number): Front | null {
+  if (!def.front) return null;
+  let { x, y } = def.front;
+  let [w, h] = [def.w, def.h];
+  // Clockwise, a quarter at a time.
+  for (let quarters = (o.turned ? 1 : 0) + (o.flipped ? 2 : 0); quarters > 0; quarters--) {
+    [x, y] = [h - 1 - y, x];
+    [w, h] = [h, w];
+  }
+  return { tile: o.tile + y * width + x, dx: x < 0 ? -1 : x >= w ? 1 : 0, dy: y < 0 ? -1 : y >= h ? 1 : 0 };
+}
+
 /** Is the tile part of the hull: on the rim of the closed part, where the outer walls stand? */
 export function isOuterTile(b: Modules, width: number, tile: TileIndex): boolean {
   return onRim(b, modulesOf(b).filter((m) => m.closed), width, tile);

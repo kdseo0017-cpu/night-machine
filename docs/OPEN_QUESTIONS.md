@@ -159,6 +159,35 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - Browser walk: two checks name "day 8, 22:xx" and "day 9, 06:00" for the saves around the dark.
 - Design: `raids-screen.md` 1.10.5 ("because raids come every two days") and `body-rooms-care.md` ("Raids come every 1 to 3 days here"), where the length of a hospital stay was weighed against it. Research of 16 to 48 hours a project was planned for a first dark era on day 9.
 
+### Corner turrets, no stock targets, mushroom racks (addendum 34; built this way, not approved yet, all [Claude, for testing])
+
+- **B3-R38 Who looks out through a corner:** whoever stands on top of a wall, so turrets, the cone of the flame turret and the sight a mortar shares. Otters on firing steps look from the outer walls they touch, so they see the inside as well; it changes nothing for them. Two walls that touch only at their corner still leave no gap for anyone on the floor.
+- **B3-R39 Targets of the starts.** The new game and the big raid have none. The start on the last day comes with a kitchen at work and keeps its target of 6 simple meals; components are 0 there too, since it has no workbench.
+- **B3-R40 A stove without a target rests** ("nothing to make now"), also when it has no mushrooms: lacking something is only said of a machine that is to make something.
+- **B3-R41 The step "food" in the list of first things** is done when there are a stove, a mushroom rack and a target for some dish. Its line now also asks for the target.
+- **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
+- **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
+
+### Fronts of machines (addendum 34; built this way, not approved yet, all [Claude, for testing])
+
+- **B3-R44 Two machines never share the place before them.** The one whose otter comes second would stand idle without the player seeing why.
+- **B3-R45 Which tile it is.** Workbench, research bench and stove are worked at from a long side: seen from the otter that stands there, it is the tile before the right half. Smelter and refinery are worked at from a narrow end, where their models have the tray. Workbench, research bench, smelter and refinery begin with it below them, the stove with it to its right; R turns them clockwise.
+- **B3-R46 A blocked front** can only come from outside the plans, since none may cover it: nobody gets there, or somebody who is down lies on it. Then the machine says "no way to get there". An otter that only passes its time there makes room.
+- **B3-R47 What is shown.** Two feet in a dashed frame. With something in hand that takes floor, the places of all machines standing and planned show in blue; of the combat rack's eight, those in a wall are left out and those under furniture are faint.
+- **B3-R48 Turning a machine on its place** is an order to move it, as it was with a bed.
+
+**Measured after addendum 34** (60 games each, seeds 1 to 60, to the end of the second raid; raid sizes untouched)
+
+| Player | First raid held (day 2.0, 14 monsters) | Second raid held (day 6.5 on average, 24 bodies) | Lost in the second: walls / turrets / otters down | Second raid without a wall or turret lost |
+|---|---|---|---|---|
+| (a) adds no turret | 60 of 60 | 0 of 60 | 5.0 / 0 / 3.0 | 0 |
+| (b) turrets as fast as the bench allows, 9.2 by then | 60 of 60 | 59 of 60 | 1.9 / 0.8 / 0.2 | 5 |
+| (c) builds on evenly, 5.0 turrets, never sets a target | 60 of 60 | 47 of 60 | 3.0 / 0.8 / 1.4 | 1 |
+
+- **Against the runs before** (b held 58, with 2.1 / 0.8 / 0.5) this is no difference that 60 games could show. The bots were given a new layout because of the fronts, so the two runs differ in more than the corner turrets.
+- **Without any target nobody starves and nothing gets stuck.** In (c) no otter was at hunger 0. In three longer games without raids and dark eras, to day 17, the preserved meals were gone on day 7.5 to 8.3, then the otters ate raw mushrooms. An otter reached hunger 0 for the first time on day 10 to 17, and nobody went down.
+- **The 29 preserved meals alone,** with no mushrooms at all, last until day 9.7. All three otters are down two days later.
+
 ### In the design, not in stage 1
 
 - **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.

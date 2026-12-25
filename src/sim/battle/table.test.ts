@@ -8,7 +8,7 @@ import { deviceStatus, homePower, readFuel } from './devices';
 import { foodDays, plainOnly, restartAt, stockOf } from './food';
 import { checkBattle } from './invariants';
 import { jobWaits } from './jobs';
-import { bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, putBuilding, putObject, setAll, stageRaid, store, type Bench, BARE, HOUSE, MILL } from './testHelpers';
+import { bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, putBuilding, putObject, setAll, setCrop, stageRaid, store, type Bench, BARE, HOUSE, MILL } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;
@@ -26,7 +26,7 @@ const withStart = (over: Partial<StartDef>, more: Partial<BattleConfig> = {}): P
 describe('the work table', () => {
   it('the best mark goes first; equal marks go by the order of the columns', () => {
     const t = bench(1, withStart({ goods: { ore: 40 } }));
-    const smelter = putObject(t, 'smelter', 6, 2);
+    const smelter = putObject(t, 'smelter', 5, 6, true);
     const [a, b, c] = t.b.otters as [Otter, Otter, Otter];
     only(t, {});
     only(t, { research: 'normal', crafting: 'first' }, [a]);
@@ -100,9 +100,11 @@ describe('the work table', () => {
 });
 
 describe('stock targets', () => {
-  const smelting = (): { t: Bench; smelter: number } => {
-    const t = bench(1, withStart({ hour: 7, goods: {} }));
-    const smelter = putObject(t, 'smelter', 6, 2);
+  const smelting = (two = false): { t: Bench; smelter: number } => {
+    // The second one takes the place of the mill.
+    const t = bench(1, withStart({ hour: 7, goods: {}, ...(two ? { objects: CORNERS.objects.filter((o) => o.def !== 'mill') } : {}) }));
+    const smelter = putObject(t, 'smelter', 5, 6, true);
+    if (two) putObject(t, 'smelter', 6, 3);
     only(t, { crafting: 'first', hauling: 'normal' });
     t.step({ type: 'debug.goods', item: 'ore', amount: 100 });
     return { t, smelter };
@@ -143,8 +145,7 @@ describe('stock targets', () => {
   });
 
   it('two machines and two otters never make more than the target', () => {
-    const { t } = smelting();
-    putObject(t, 'smelter', 1, 5);
+    const { t } = smelting(true);
     t.step({ type: 'debug.goods', item: 'ore', amount: 60 }, { type: 'target.set', item: 'steel', amount: 7, noLimit: false });
     t.until(() => t.b.targets.steel!.resting, 3 * HOUR);
     t.run(HOUR);
@@ -340,8 +341,10 @@ describe('cooking', () => {
     t.until(() => have(t, 'simpleMeal') > made, HOUR);
   });
 
-  it('starts with simple meals wanted and fine ones off [director 2026-12-24]', () => {
-    expect([D.targets.simpleMeal!.amount, D.targets.fineMeal!.amount]).toEqual([6, 0]);
+  it('nothing that a stove or a bench makes is wanted from the start, but what smelter and refinery make is [director 2026-12-25]', () => {
+    const many = Object.values(B.objects).flatMap((o) => (o.device?.picks ? o.device.makes : []));
+    expect(Object.entries(D.targets).filter(([, x]) => x.amount === 0).map(([item]) => item).sort()).toEqual([...new Set(many)].sort());
+    expect([D.targets.steel!.amount, D.targets.chemfuel!.amount]).toEqual([150, 100]);
   });
 });
 
@@ -376,9 +379,11 @@ describe('rooms', () => {
     t.step();
     const use = (): string | undefined => roomAt(board(t).d, t.at(2, 3))?.use;
     expect(use()).toBe('bedroom');
-    t.step({ type: 'crop.mark', tiles: [t.at(1, 5)], def: 'mushroom' });
+    setCrop(t, t.at(1, 5), 'mushroom');
+    t.step();
     expect(use()).toBe('');
-    t.step({ type: 'crop.clear', tiles: [t.at(1, 5)] });
+    setCrop(t, t.at(1, 5), null);
+    t.step();
     expect(use()).toBe('bedroom');
     t.step({ type: 'debug.wreck', tile: t.at(0, 4) });
     expect(use()).not.toBe('bedroom');
