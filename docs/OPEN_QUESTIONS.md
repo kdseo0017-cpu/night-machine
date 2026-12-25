@@ -639,7 +639,7 @@ The director built turrets that could not fire and did not notice, and asked for
 - **PW-R3 The bar.** Its frame is the output. Those that fire come first, then in red those that do not; a red block begins where the last filled one ends, so that one sees how much is missing. With very many turrets the whole bar shrinks.
 - **PW-R4 A turret being moved** is shown like a new one, at its new place only. Plans count as if they stood; wrecks do not count.
 - **PW-R5 The low click** comes when the turret in hand leaves one more without power, itself or another. It sounds once, and again only after a place where all fit or after another turret was placed.
-- **PW-R6 At the lever** the bar stands under the words, only in a raid with the lever down. While the machine still anchors it shows the standby alone.
+- **PW-R6 At the lever** (a part of its own, `#load`, that can be moved elsewhere) the bar stands under the words, only in a raid with the lever down. While the machine still anchors it shows the standby alone.
 - The number `power.block` of the config is no longer read by the game. It stays until the config changes anyway, for saves and records know their config.
 
 ## Small windows (2026-12-25)

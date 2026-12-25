@@ -517,10 +517,7 @@ export class Hud {
     const waits = b.leverDown && b.travel.phase !== 'anchored';
     put(byId('leverHint'), t(locked ? 'lever.locked' : !b.leverDown ? 'lever.pull' : waits ? 'lever.anchoring' : b.raid || over ? 'lever.on' : 'lever.raise'));
 
-    // What fires and what lacks the power for it, only while it is fought.
-    const fought = b.raid !== null && b.leverDown && !over;
-    show(byId('load'), fought);
-    if (fought) fill(byId('load'), gaugeHtml(firingNow(board, session.world.state)));
+    this.load(session, board);
 
     // Driving, and the generator's store.
     const drive = byId<HTMLButtonElement>('drive');
@@ -948,6 +945,13 @@ export class Hud {
     const { day } = cfg;
     const values = { own: day.cropLimit.perOtter, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: day.overwork.bed, wake: day.overwork.wake, gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
     return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${what}`, values));
+  }
+
+  /** The slim power bar of a raid: what fires and what lacks the power for it. It fills whatever `#load` stands in. */
+  private load(session: Session, board: Board): void {
+    const fought = board.b.raid !== null && board.b.leverDown && !session.world.over;
+    show(byId('load'), fought);
+    if (fought) fill(byId('load'), gaugeHtml(firingNow(board, session.world.state)));
   }
 
   private previewHtml(session: Session, board: Board): string | null {
