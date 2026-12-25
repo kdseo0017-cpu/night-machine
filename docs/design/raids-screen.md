@@ -440,6 +440,17 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 10. **Combat gear** is not counted in this game: every otter has a set in the combat rack. So the set it brings changes no number; the rack keeps room for one charge more, as for every otter.
 11. **Marks** on the work table: its main skill first, its second as at the start. It is not given a bed: the player builds one.
 
+### 6.4 Measured (2026-12-25, one bot that always drives to the call, 20 grounds, to day 20)
+
+| | without wounds | with wounds |
+|---|---|---|
+| Fight at the bunker won | 18 of 20 | 16 of 20 |
+| Otter aboard, day (first to last) | 13.5 (12.5 to 14.5) | 13.4 (12.7 to 14.5) |
+| Games lost by day 20, with the rescue / without it | 3 / 2 | 4 / 4 |
+| Monsters at the bunker / in the raid before it | 42 / 36 | 42 / 37 |
+
+With wounds every one of the 15 fights against 49 monsters or fewer was won, and one of the 5 against 51 or more. A fight that is lost there ends the game. 20 games are too few to tell whether the rescue costs games or saves them. Here the dark came after 8 light days.
+
 ---
 
 ## On the shelf: after the MVP
