@@ -195,11 +195,9 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
       return { type: 'job.cancel', job: job && (job.layer !== 'deck' || rng.chance(0.1)) ? job.id : -1 };
     },
     () => {
-      // Mostly where there is something to choose.
-      const free = devices.filter((o) => { const d = objects[o.def]?.device; return d && d.makes.length > 1 && (!d.picks || d.dishes); });
-      const o = rng.pick(free.length > 0 && rng.chance(0.8) ? free : devices.length > 0 ? devices : b.objects);
-      const makes = objects[o.def]?.device?.makes ?? [];
-      return { type: 'device.make', object: o.id, item: makes.length > 0 && rng.chance(0.8) ? rng.pick(makes) : item() };
+      const o = rng.pick(devices.length > 0 ? devices : b.objects);
+      const own = objects[o.def]?.device?.makes ?? [];
+      return { type: 'device.make', object: o.id, item: own.length > 0 && rng.chance(0.7) ? rng.pick(own) : item() };
     },
     () => ({ type: 'rack.accept', tile: rng.chance(0.9) && racks.length > 0 ? rng.pick(racks).tile : tile(), item: item(), on: rng.chance(0.7) }),
     () => ({ type: 'door.lock', tile: tile(), locked: rng.chance(0.5) }),

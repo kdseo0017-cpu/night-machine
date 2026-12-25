@@ -372,11 +372,10 @@ function growing(seed: number): boolean {
       for (const j of b.jobs) for (const item of Object.keys(j.cost)) if ((j.got[item] ?? 0) + Object.values(b.stock).reduce((sum, x) => sum + (x[item] ?? 0), 0) < (j.cost[item] ?? 0) && !commands.some((c) => c.type === 'debug.goods' && c.item === item)) commands.push({ type: 'debug.goods', item, amount: 25 });
     }
     const mark = markBattle(b, world, battle.config);
-    const { rejected } = battle.step(world, commands);
+    const { rejected, events } = battle.step(world, commands);
     battle.step(copy, commands);
-    // The random runs seldom get that far any more.
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
-    if (b.tier > 1) seen.raised = true;
+    if (events.some((e) => e.type === 'generator.upgraded')) seen.raised = true;
     const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (i % tickRate === 0) {
