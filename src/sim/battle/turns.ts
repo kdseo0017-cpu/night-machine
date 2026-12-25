@@ -77,7 +77,7 @@ function pool(g: Board, line: readonly Job[]): Pool {
   };
   const outside = canGoOut(g);
   for (const key of Object.keys(b.stock)) if (outside || g.d.deck[Number(key) as TileIndex] === 1) add(b.stock[key]);
-  for (const j of line) if (jobTakes(g, j)) add(j.got);
+  for (const j of line) if (Object.keys(j.got).length > 0 && jobTakes(g, j)) add(j.got);
   for (const o of b.otters) if (o.carry) change(out.left, o.carry.item, o.carry.amount);
   for (const o of b.objects) {
     const def = objectDef(cfg, o);
@@ -306,6 +306,17 @@ export function shareFor(g: Board, o: DeckObject, item: string, makes: string, a
     if (x.makes === makes) mine -= held;
   }
   return Math.max(0, Math.min(all, bound + Math.max(0, mine) + Math.max(0, free)));
+}
+
+/**
+ * Less than its share (`shareFor`) can never be, told without the line: all but what the plans still lack, when no other
+ * product takes the item. The line only settles how much of it is for the plans and how much for this product.
+ */
+export function leastShare(g: Board, item: string, makes: string, all: number): number {
+  const others = Object.values(g.cfg.objects).some(({ device }) =>
+    device?.recipes ? Object.keys(device.recipes).some((x) => x !== makes && device.recipes?.[x]?.takes[item]) : device?.takes?.item === item && device.makes.some((x) => x !== makes),
+  );
+  return others ? 0 : g.b.jobs.reduce((left, j) => left - Math.max(0, missing(j, item)), all);
 }
 
 /** Pieces of an item that a bench keeps in its tray to make what plans wait for. A bench that was there before it has its share first. */

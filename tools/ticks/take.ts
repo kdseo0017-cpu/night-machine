@@ -1,27 +1,32 @@
 /**
  * Plays a record and writes down the base in its heaviest hour (./layout.ts). tools/layout.mjs bundles it with the rules
  * the record was made with:
- *   node <bundle> <record.json> <out.json>
+ *   node <bundle> <record.json> <out.json> [part=0] [until] [carry.json]
+ * A game that went on with later rules is played in parts, one for each of its rules: each hands the world on in
+ * `carry.json` at the tick `until`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { START_CONFIGS } from '../../src/config';
-import { hashWorld, type CommandLog } from '../../src/core';
+import { hashWorld, loadWorld, saveWorld, type CommandLog } from '../../src/core';
 import { createGameSim } from '../../src/sim';
 import { hourTicks } from '../../src/sim/battle/calendar';
 import { layoutOf, type Layout } from './layout';
 
-const [file = '', out = ''] = process.argv.slice(2);
+const [file = '', out = '', part = '0', to = '', carry = ''] = process.argv.slice(2);
 const log = JSON.parse(readFileSync(file, 'utf8')) as CommandLog & { endHash?: string };
 /** A game that went on with later rules has the hashes of all of them. */
-const last = String(log.configHash).split('+').at(-1);
-const sim = Object.values(START_CONFIGS).map(createGameSim).find((s) => s.configHash === last);
-if (!sim) {
-  console.error('This record was made with the rules of another commit.');
+const rules = String(log.configHash).split('+');
+const sim = Object.values(START_CONFIGS).map(createGameSim).find((s) => s.configHash === rules[Number(part)]);
+const until = to === '' ? log.endTick : Number(to);
+if (!sim || (to === '' && Number(part) !== rules.length - 1)) {
+  console.error(rules.length > 1 ? `This game was played with ${rules.length} rules, one after the other: name all of their commits, each but the first with its first tick (a,b@tick).` : 'This record was made with the rules of another commit.');
   process.exit(2);
 }
 const { hoursPerDay } = sim.config.battle.time;
 const hour = hourTicks(sim.config);
-const world = sim.createWorld(log.seed);
+const before = carry && existsSync(carry) ? (JSON.parse(readFileSync(carry, 'utf8')) as { world: string; hours: [number, Hour][] }) : null;
+const world = before ? loadWorld(before.world, sim.config.version) : sim.createWorld(log.seed);
+world.meta.configHash = sim.configHash;
 const orders = new Map(log.entries.map((e) => [e.tick, e.commands]));
 
 interface Hour {
@@ -29,11 +34,11 @@ interface Hour {
   layout: Layout | null;
   ms: number[];
 }
-const hours = new Map<number, Hour>();
+const hours = new Map<number, Hour>(before?.hours);
 // The engine learns its work first, or the first hours would look dear.
 const warm = sim.createWorld(log.seed);
-for (let tick = 0; tick < Math.min(3 * hour, log.endTick); tick++) sim.step(warm, orders.get(tick) ?? []);
-while (world.clock.tick < log.endTick && !world.over) {
+for (let tick = 0; tick < Math.min(3 * hour, until); tick++) sim.step(warm, orders.get(tick) ?? []);
+while (world.clock.tick < until && !world.over) {
   const b = world.state.battle;
   const now = b ? Math.floor((b.startTick + world.clock.colonyTick) / hour) : 0;
   let here = hours.get(now);
@@ -45,6 +50,10 @@ while (world.clock.tick < log.endTick && !world.over) {
   sim.step(world, commands);
   const ms = Number(process.hrtime.bigint() - from) / 1e6;
   if (!b?.raid) here.ms.push(ms);
+}
+if (to !== '') {
+  writeFileSync(carry, JSON.stringify({ world: saveWorld(world), hours: [...hours] }));
+  process.exit(0);
 }
 // Given while the clock stood still at the end.
 const late = orders.get(log.endTick);
