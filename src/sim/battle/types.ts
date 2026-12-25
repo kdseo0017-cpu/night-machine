@@ -312,6 +312,8 @@ export interface Job {
   /** What it works on. 'object' = a deck object (or the tile where one goes); 'crop' = a rack for a crop, 'deck' = a new module. */
   layer: 'base' | 'mount' | 'object' | 'crop' | 'deck';
   tile: TileIndex;
+  /** The first plan of the stroke of the mouse in which it was placed, when that was another one. */
+  stroke?: number;
   /** build: the record to build. */
   def: string;
   turned: boolean;
@@ -327,10 +329,15 @@ export interface Job {
   done: number;
   needed: number;
   otter: number;
+  /**
+   * demolish: ordered by a plan that takes the place of what stands there, and off with it (docs/design/work-goods-building.md,
+   * 8.23). 'kept' = the old thing stays in use, since the goods for the new one are not aboard; 'clear' = they are.
+   */
+  room?: 'kept' | 'clear';
 }
 
 /** A plan that was called off: what it takes to order it again. */
-export type CalledOff = Omit<Job, 'id' | 'cost' | 'got' | 'done' | 'needed' | 'otter'>;
+export type CalledOff = Omit<Job, 'id' | 'cost' | 'got' | 'done' | 'needed' | 'otter' | 'room'>;
 
 /** A turret that has a target. It aims, fires and reloads only while it is on. */
 export interface TurretAim {

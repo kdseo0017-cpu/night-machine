@@ -11,7 +11,7 @@ import { blocksSight } from '../map/tiles';
 import type { MapState, TileIndex } from '../map/types';
 import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
-import { eachFieldTile, eachStanding } from './terrain';
+import { eachFieldTile, eachLodeTile, eachStanding, type Field } from './terrain';
 import type { BattleState, DeckObject, Joined, Monster } from './types';
 
 /** A tile outside from which an outer wall can be struck, with the tiles of the crowd behind the striker. */
@@ -67,12 +67,18 @@ export interface BattleDerived {
   land: Uint8Array;
   /** 1 = a field of shale, under the machine too. */
   field: Uint8Array;
+  /** 1 = a great lode, also where it is dug out. Only for the picture. */
+  lode: Uint8Array;
   /** 1 = blocks sight. */
   sight: Uint8Array;
   /** Id of the object covering a tile, or -1. */
   objectOn: Int32Array;
   /** Deck objects by id. */
   objects: Map<number, DeckObject>;
+  /** What has been counted already, while nobody changes anything (./battle.ts, `counted`). Null = count anew every time. */
+  counts: Map<string, unknown> | null;
+  /** The fields of shale of the squares of ground asked about so far; they never change (./terrain.ts, `richAt`). */
+  fields: Map<string, Field | null>;
   outerPlaces: OuterPlace[];
   placesAt: Map<TileIndex, OuterPlace[]>;
   fansAt: Map<TileIndex, OuterPlace[]>;
@@ -96,6 +102,8 @@ export interface BattleDerived {
   scratch: FlowField;
   /** Walking cost from the edge of the machine outward; made when the first raid needs it. */
   hull: FlowField | null;
+  /** Up to which cost `hull` is worked out. */
+  hullTo: number;
   /** Sight already worked out, by viewer tile: `viewStamp * 2 + seen` per target tile. */
   views: Map<TileIndex, Int32Array>;
   viewStamp: number;
@@ -248,9 +256,12 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     breakable: new Uint8Array(n),
     land: new Uint8Array(n),
     field: new Uint8Array(n),
+    lode: new Uint8Array(n),
     sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
     objects: new Map(),
+    counts: null,
+    fields: new Map(),
     outerPlaces: [],
     placesAt: new Map(),
     fansAt: new Map(),
@@ -266,6 +277,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     inGoals: 0,
     scratch: createField(width, height),
     hull: null,
+    hullTo: 0,
     views: new Map(),
     viewStamp: 0,
     main: null,
@@ -472,6 +484,10 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
     }
     if (terrain[id]?.blocksSight) sight[t] = 1;
   });
+  d.lode.fill(0);
+  eachLodeTile(config.battle, d.seed, b, width, { x0: 0, y0: 0, x1: width, y1: height }, (t) => {
+    d.lode[t] = 1;
+  });
   d.field.fill(0);
   eachFieldTile(config.battle, d.seed, b, width, height, (t) => {
     d.field[t] = 1;
@@ -544,8 +560,8 @@ export function around(d: BattleDerived, tile: TileIndex, within: number): Aroun
   let known = d.around.get(tile);
   if (!known) {
     const f = d.scratch;
-    computeField(f, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: [tile], needs: null, within });
-    const cost = new Map(f.touched.filter((t) => f.settled[t] === f.version).map((t) => [t, f.cost[t] as number]));
+    computeField(f, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: [tile], needs: null, upTo: within });
+    const cost = new Map(f.touched.filter((t) => f.settled[t] === f.version && (f.cost[t] as number) <= within).map((t) => [t, f.cost[t] as number]));
     const places = [...cost.keys()].filter((t) => d.placesAt.has(t) || d.fansAt.has(t));
     known = { cost, places: places.sort((a, b) => (cost.get(a) as number) - (cost.get(b) as number) || a - b) };
     d.around.set(tile, known);
@@ -553,11 +569,12 @@ export function around(d: BattleDerived, tile: TileIndex, within: number): Aroun
   return known;
 }
 
-/** Walking cost from any outside tile to the edge of the machine. */
-export function hullField(d: BattleDerived): FlowField {
-  if (!d.hull) {
-    d.hull = createField(d.width, d.height);
-    computeField(d.hull, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: d.outerPlaces.map((p) => p.tile), needs: null });
+/** Walking cost from the tiles outside to the edge of the machine, for all from which it is `upTo` at most. */
+export function hullField(d: BattleDerived, upTo: number): FlowField {
+  if (!d.hull || d.hullTo < upTo) {
+    d.hull ??= createField(d.width, d.height);
+    d.hullTo = upTo;
+    computeField(d.hull, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: d.outerPlaces.map((p) => p.tile), needs: null, upTo });
   }
   return d.hull;
 }

@@ -226,3 +226,6 @@ export function build({ cap = 1 } = {}) {
   return new Rig('wall', m, { cap });
 }
 export const pose = (o, s) => void o.put(s).done();
+
+/** What else is cut from this rock (bed.js) takes its colours, its fresh breaks and its rubble from here. */
+export { colour as granite, FRESH as freshGranite };

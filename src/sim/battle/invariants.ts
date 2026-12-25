@@ -12,14 +12,17 @@ import { trayRoom } from './goods';
 import { shellNow } from './heat';
 import { checkCrops, checkHospital, checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
 import { calendarTick, dutyOf, takesWork } from './calendar';
-import { flood } from './placement';
+import type { Board } from './battle';
+import { jobOpen } from './jobs';
+import { flood, jobTiles } from './placement';
 import { sideOf } from './raid';
 import { offered } from './research';
 import { crush, fieldKey, fieldOfSquare, groundKey, leftInField, standingAt, tileOfGround } from './terrain';
 import { moduleCap, outputOf } from './tier';
 import { isBound } from './travel';
+import { FAR, canGoOut, reachOf } from './ways';
 import { checkDefence, checkDefenceStep, markDefence, type DefenceMark } from './defenceRules';
-import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
+import type { BattleState, Goods, Job, Place, Repair, Stride, TurretAim, Otter } from './types';
 
 /** `ticked` = right after a step. After an order without a tick the crew has not looked round yet for what else is broken. */
 export function checkBattle(world: World, config: GameConfig, ticked = true): string[] {
@@ -77,6 +80,11 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
     if (m.role === 'otter' && !world.over && b.otters.find((o) => o.id === m.target)?.down !== false) out.push(`monster ${m.id} strikes an otter that is down`);
   }
 
+  // No more than a few choose the same place from afar.
+  const chosen = new Map<TileIndex, number>();
+  for (const m of b.monsters) if (m.aim >= 0) chosen.set(m.aim, (chosen.get(m.aim) ?? 0) + 1);
+  for (const [t, n] of chosen) if (n > cfg.weakSpots.most) out.push(`${n} monsters have chosen the place ${t}`);
+
   // Strike places: one striker, facing an intact wall straight on, with a crowd that fits behind it.
   const placeIds = new Set<string>();
   const crowdMax = 1 + cfg.push.rows.reduce((sum, n) => sum + n, 0);
@@ -128,6 +136,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
     if (j.otter >= 0 && b.leverDown) out.push(`job ${j.id} is worked with the lever down`);
     if (j.done > j.needed) out.push(`job ${j.id} is out of range`);
   }
+  out.push(...checkPlans(world, config));
   for (const key of Object.keys(b.damage)) {
     const base = map.base[key];
     const hp = base ? (cfg.structures[base.def]?.hp ?? 0) : 0;
@@ -275,6 +284,67 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
   return out;
 }
 
+/**
+ * Plans that wait for each other (docs/design/work-goods-building.md, 8.22): what is in the way of a plan is always about to
+ * go, and the wall it needs about to come; until then nobody works on it or brings anything. No two plans want one place.
+ */
+function checkPlans(world: World, config: GameConfig): string[] {
+  const { map } = world.state;
+  const b = world.state.battle as BattleState;
+  const cfg = config.battle;
+  const { width } = map;
+  const out: string[] = [];
+  const claims = new Map<string, number>();
+  const goes = (layer: Job['layer'], tile: TileIndex): boolean => b.jobs.some((j) => j.kind === 'demolish' && j.layer === layer && j.tile === tile);
+  const objectOn = new Map(b.objects.filter((o) => !objectDef(cfg, o).onHull).flatMap((o) => footprint(objectDef(cfg, o), o.tile, o.turned, width).map((t) => [t, o] as const)));
+  // What makes room for a plan has one: something is planned on a tile that it frees, on the wall or on the floor.
+  for (const j of b.jobs) {
+    if (!j.room) continue;
+    const o = b.objects.find((x) => x.tile === j.tile);
+    const frees = j.layer === 'object' && o ? footprint(objectDef(cfg, o), o.tile, o.turned, width) : [j.tile];
+    const taker = b.jobs.some((x) => {
+      if ((x.kind !== 'build' && x.kind !== 'move') || (x.layer === 'mount') !== (j.layer === 'mount')) return false;
+      const wants = x.layer === 'object' ? footprint(cfg.objects[x.def] as DeckObjectDef, x.tile, x.turned, width) : [x.tile];
+      return wants.some((t) => frees.includes(t));
+    });
+    if (j.kind !== 'demolish' || !taker) out.push(`job ${j.id} makes room for nothing`);
+    if (j.room === 'kept' && (j.otter >= 0 || j.done > 0)) out.push(`job ${j.id} is worked on while the old thing is to be kept`);
+  }
+  for (const j of b.jobs) {
+    if (j.kind === 'demolish' || j.layer === 'deck' || (j.layer === 'object' && cfg.objects[j.def]?.onHull)) continue;
+    // Dents are mended while a better wall is on its way.
+    if (j.kind === 'repair' && j.layer === 'base' && map.base[String(j.tile)]?.wrecked === false) continue;
+    const tiles = j.layer === 'object' ? footprint(cfg.objects[j.def] as DeckObjectDef, j.tile, j.turned, width) : [j.tile];
+    for (const t of tiles) {
+      const place = `${j.layer === 'mount' ? 'wall' : 'floor'} ${t}`;
+      if (claims.has(place)) out.push(`plans ${claims.get(place)} and ${j.id} both want ${place}`);
+      claims.set(place, j.id);
+    }
+    if (j.kind !== 'build' && j.kind !== 'move') continue;
+    // A wall that stands is raised in its place, whatever becomes of its turret.
+    if (j.layer === 'base' && map.base[String(j.tile)]?.wrecked === false) continue;
+    // Everything it is not its turn for yet, and whether that will be seen to.
+    const awaits: boolean[] = [];
+    for (const t of tiles) {
+      const [base, mount, o] = [map.base[String(t)], map.mount[String(t)], objectOn.get(t)];
+      const mountGoes = goes('mount', t) || b.jobs.some((x) => x.kind === 'move' && x.layer === 'mount' && x.from === t);
+      if (mount && (mountGoes || (j.layer === 'mount' && !mount.wrecked))) awaits.push(mountGoes);
+      if (j.layer === 'mount') {
+        if (base?.wrecked === false && config.buildings[base.def]?.mountable) continue;
+        const wall = b.jobs.find((x) => x.layer === 'base' && x.tile === t && x.kind !== 'demolish')?.def ?? (b.rebuild && base?.wrecked && !goes('base', t) && !b.spared.some((x) => x.tile === t && x.part === 'base') ? base.def : '');
+        awaits.push(config.buildings[wall]?.mountable === true);
+        continue;
+      }
+      if (o && !(j.kind === 'move' && j.from === o.id)) awaits.push(goes('object', o.tile) || b.jobs.some((x) => x.kind === 'move' && x.layer === 'object' && x.from === o.id));
+      if (b.crops[String(t)]) awaits.push(goes('crop', t));
+      if (base && (goes('base', t) || j.layer === 'crop' || (j.layer === 'object' && !base.wrecked))) awaits.push(goes('base', t));
+    }
+    if (awaits.includes(false)) out.push(`plan ${j.id} waits for nothing that comes`);
+    if (awaits.length > 0 && (j.otter >= 0 || b.otters.some((o) => o.haul?.to.at === 'job' && o.haul.to.id === j.id))) out.push(`somebody is at plan ${j.id} before its turn`);
+  }
+  return out;
+}
+
 /** Goods: the books balance, nothing holds more than fits, and nothing is promised twice. */
 function checkGoods(world: World, config: GameConfig): string[] {
   const b = world.state.battle as BattleState;
@@ -357,7 +427,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
   for (const o of b.otters) if (o.meal && o.meal.from >= 0) eaten[`${o.meal.from}:${o.meal.item}`] = (eaten[`${o.meal.from}:${o.meal.item}`] ?? 0) + 1;
   const picks = trips.flatMap((h) => h.picks.map((p) => ({ ...p, item: h.item })));
   for (const { from, item } of picks) {
-    const there = from.at === 'tile' ? b.stock[String(from.id)] : b.objects.find((o) => o.id === from.id)?.holds;
+    const there = from.at === 'tile' ? b.stock[String(from.id)] : from.at === 'job' ? b.jobs.find((j) => j.id === from.id)?.got : b.objects.find((o) => o.id === from.id)?.holds;
     const promised = picks.reduce((n, q) => n + (q.from.at === from.at && q.from.id === from.id && q.item === item ? q.amount : 0), from.at === 'tile' ? (eaten[`${from.id}:${item}`] ?? 0) : 0);
     if (promised > (there?.[item] ?? 0)) out.push(`${promised} ${item} promised from ${from.at} ${from.id}, which has ${there?.[item] ?? 0}`);
   }
@@ -496,7 +566,7 @@ export function checkPower(events: readonly GameEvent[], world: World, config: G
     if (shooter >= 0 && (b.aiming[String(shooter)]?.onSince ?? 0) < 0) out.push(`turret ${shooter} fired without power`);
     if (e.type !== 'turrets.power') continue;
     const standby = Object.keys(mount).reduce((sum, key) => sum + (mount[key]?.wrecked ? 0 : draw(Number(key)) * power.standbyShare), 0);
-    const more = (p: TurretPower, q: TurretPower): boolean => p.away < q.away || (p.away === q.away && p.tile < q.tile);
+    const more = (p: TurretPower, q: TurretPower): boolean => p.away < q.away || (p.away === q.away && (p.worth > q.worth || (p.worth === q.worth && p.tile < q.tile)));
     const need = (list: TurretPower[]): number => list.reduce((sum, x) => sum + draw(x.tile) * (1 - power.standbyShare), 0);
     for (const off of e.turrets.filter((x) => x.power === 'off')) {
       if (!e.turrets.some((x) => x.power === 'fresh' && more(off, x))) continue;
@@ -971,6 +1041,99 @@ const EIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, 
 
 /** No place at a wall stays free for longer while somebody of a crowd could step up to it. */
 export const HOLE_SECONDS = 2;
+
+/**
+ * Can this plan be finished with what is aboard, all of it for this one plan alone? Goods in the places of other plans and
+ * in the trays of benches count, those in a piece that is begun do not, but the piece does.
+ */
+function couldStand(b: BattleState, cfg: BattleConfig, config: GameConfig, cost: Goods): boolean {
+  const left: Goods = {};
+  for (const item of Object.keys(cfg.items)) left[item] = (b.made[item] ?? 0) - (b.used[item] ?? 0);
+  const benches = b.objects.filter((o) => cfg.objects[o.def]?.device?.recipes && !cfg.objects[o.def]?.device?.dishes);
+  for (const o of b.objects) {
+    const def = cfg.objects[o.def];
+    if (!benches.includes(o) && (def?.device || def?.fuelStore)) for (const item of Object.keys(o.holds)) left[item] = (left[item] ?? 0) - (o.holds[item] ?? 0);
+    const takes = benches.includes(o) && o.progress > 0 ? (def?.device?.recipes?.[o.makes]?.takes ?? {}) : {};
+    if (Object.keys(takes).length === 0 || Object.keys(takes).some((item) => (o.holds[item] ?? 0) < (takes[item] ?? 0))) continue;
+    for (const item of Object.keys(takes)) left[item] = (left[item] ?? 0) - (takes[item] ?? 0);
+    if (o.on) left[o.makes] = (left[o.makes] ?? 0) + 1;
+  }
+  const draw = (item: string, amount: number): boolean => {
+    const have = Math.min(amount, Math.max(0, left[item] ?? 0));
+    left[item] = (left[item] ?? 0) - have;
+    if (have === amount) return true;
+    const maker = benches.find((o) => o.on && cfg.objects[o.def]?.device?.makes.includes(item));
+    const need = config.buildings[item] ? (cfg.structures[item]?.needs ?? '') : '';
+    const takes = maker && (need === '' || b.research.done.includes(need)) ? (cfg.objects[maker.def]?.device?.recipes?.[item]?.takes ?? {}) : {};
+    return Object.keys(takes).length > 0 && Object.keys(takes).every((x) => draw(x, (amount - have) * (takes[x] ?? 0)));
+  };
+  return Object.keys(cost).every((item) => draw(item, cost[item] ?? 0));
+}
+
+/**
+ * Nobody stands about while there is something to do that the player has asked for: with an idle otter whose working hours
+ * these are, a plan that all goods aboard would do for and that is next in the line gets on within `HOURS`, and what is marked for digging is dug when
+ * there is a way to it and room for a load. Feed it the open battle every now and then.
+ */
+export class IdleWatch {
+  private static readonly HOURS = 1;
+  private plans = { tick: -1, mark: '' };
+  private digs = -1;
+
+  check(g: Board): string[] {
+    const { b, cfg, config, clock } = g;
+    const now = clock.colonyTick;
+    const long = IdleWatch.HOURS * cfg.time.hourSeconds * config.tickRate;
+    const out: string[] = [];
+    const idle = b.raid || b.leverDown ? [] : b.otters.filter((o) => o.idle && !o.down && !o.asleep && o.outfit === 'work' && takesWork(config, b, clock, o) && o.exhaustion < cfg.day.exhaustion.wornOutFrom);
+    const works = idle.some((o) => o.marks.construction !== 'never' && o.marks.crafting !== 'never');
+    const open = (j: BattleState['jobs'][number]): boolean => j.otter < 0 && j.layer !== 'deck' && j.kind === 'build' && jobOpen(g, j);
+    const waits = works ? this.next(g).filter((j) => open(j) && couldStand(b, cfg, config, j.cost)) : [];
+    const benches = b.objects.filter((o) => cfg.objects[o.def]?.device?.recipes);
+    const mark = JSON.stringify([b.jobs.map((j) => [j.id, j.got, j.done]), benches.map((o) => [o.holds, o.progress]), b.otters.map((o) => (o.haul?.to.at === 'job' || o.device >= 0 ? [o.x, o.y, o.carry] : 0))]);
+    if (waits.length === 0 || mark !== this.plans.mark) this.plans = { tick: now, mark };
+    else if (now - this.plans.tick > long) out.push(`nothing gets on although there is enough for ${waits.map((j) => `${j.def} ${j.id}`).join(', ')} and ${idle.map((o) => o.id).join(', ')} stand about`);
+
+    const digs = idle.some((o) => {
+      if (o.marks.mining === 'never' || !canGoOut(g)) return false;
+      const reach = reachOf(g, o);
+      return Object.keys(b.land.marked).some((key) => {
+        const tile = tileOfGround(b, key, g.d.width, g.d.height);
+        if (b.otters.some((x) => x.dig?.tile === tile)) return false;
+        return EIGHT.some(([dx, dy]) => !onDeck(b, g.d.width, tile + dy * g.d.width + dx) && reach.of(tile + dy * g.d.width + dx) < FAR) && this.roomFor(g) >= (1 + b.otters.filter((x) => x.dig || x.carry).length) * cfg.goods.carryVolume;
+      });
+    });
+    if (!digs) this.digs = now;
+    else if (now - this.digs > long) out.push(`nobody digs what is marked, and ${idle.map((o) => o.id).join(', ')} stand about`);
+    return out;
+  }
+
+  /** The plans that nobody stands before in the line: none ahead of them takes any of the kinds that they need. */
+  private next({ b, cfg }: Board): BattleState['jobs'] {
+    const rank = (j: BattleState['jobs'][number]): number => (b.otters.some((o) => o.errand?.at === 'job' && o.errand.id === j.id) ? 0 : j.kind === 'repair' ? 1 : 2);
+    const recipes: Record<string, { takes: Goods }> = Object.assign({}, ...Object.values(cfg.objects).map((o) => o.device?.recipes ?? {}));
+    const kinds = (goods: Goods): string[] => Object.keys(goods).flatMap((item) => [item, ...kinds(recipes[item]?.takes ?? {})]);
+    const taken = new Set<string>();
+    return [...b.jobs]
+      .sort((p, q) => rank(p) - rank(q) || (p.stroke ?? p.id) - (q.stroke ?? q.id) || p.id - q.id)
+      .filter((j) => {
+        const own = kinds(j.cost);
+        const free = !own.some((item) => taken.has(item));
+        for (const item of own) taken.add(item);
+        return free;
+      });
+  }
+
+  /** Volume that is free on the bare floor, on tiles that nothing lies on yet. */
+  private roomFor(g: Board): number {
+    const { b, cfg } = g;
+    const { width } = g.d;
+    const taken = new Set(b.objects.flatMap((o) => footprint(objectDef(cfg, o), o.tile, o.turned, width)));
+    let sum = 0;
+    for (let tile = 0; tile < g.d.deck.length; tile++) if (g.d.deck[tile] === 1 && isFloor(b, width, tile) && !taken.has(tile) && !g.map.base[String(tile)] && !b.stock[String(tile)] && !b.jobs.some((j) => j.layer !== 'deck' && jobTiles(g, j).includes(tile))) sum += cfg.goods.floorVolume;
+    return sum;
+  }
+}
 
 /**
  * Nobody is stuck: an otter that has a job, a trip or a machine gets somewhere with it. Feed it every world in turn; it

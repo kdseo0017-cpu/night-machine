@@ -66,7 +66,7 @@ describe('the nearest field', () => {
         least = Math.min(least, gap(gx, gy));
         if (q.midX === f.midX && q.midY === f.midY) own = Math.min(own, gap(gx, gy));
       }
-      // Its corners are round, the search takes it as an oblong: a tile or two.
+      // The search does not look at bays: a few tiles.
       expect(own - least).toBeLessThan(4);
     }
   });

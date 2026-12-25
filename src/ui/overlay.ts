@@ -2,10 +2,12 @@
 import type { Board } from '../sim/battle/battle';
 import { modulesOf, objectDef } from '../sim/battle/derive';
 import { coverage, jobTiles } from '../sim/battle/placement';
-import { hangsAt, overField, outward } from '../sim/battle/rig';
+import { hangsAt, outward, overField } from '../sim/battle/rig';
 import { goalOf } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
 import { disc, drawCrop, drawDerrick, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
+import { Breach, edgeSigns, type Free, type Hurt } from './breach';
+import type { Camera } from './camera';
 import type { Controls } from './controls';
 import { runsUp } from './doorway';
 import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
@@ -16,6 +18,8 @@ import type { Show } from './show';
 import { borderOf, deviceLamp, planShare, type Signs } from './signs';
 
 const TAU = 2 * Math.PI;
+/** Milliseconds for which the ring on the tile an otter was sent to is seen. */
+const RING = 450;
 const GOOD = '#5dff9a';
 const BAD = '#ff5a4c';
 const PLAN = '#7fd0ff';
@@ -33,6 +37,9 @@ export class Overlay {
   private fieldAge = 0;
   private hatch: CanvasPattern | null = null;
   private readonly start = performance.now();
+  private readonly breach = new Breach();
+  /** Alt is held: every wall and door that is hurt shows its health. */
+  hurt = false;
 
   /** The arrow stands under the messages at the top of the screen. */
   arrowBelowText = false;
@@ -69,14 +76,22 @@ export class Overlay {
     }
     painter.tiles();
     if (flat) this.placing(ctx, board, signs, px);
+    for (const c of signs.power?.claims ?? []) {
+      painter.tiles(painter.heightAt(session, c.tile));
+      this.powerSign(ctx, (c.tile % d.width) + 0.5, Math.floor(c.tile / d.width) + 0.5, c.on, px);
+    }
+    painter.tiles();
     this.courseSigns(ctx, session, board, controls, px);
 
     this.otterSigns(ctx, session, board, controls, px);
+    this.ring(ctx, d.width, controls, px);
     this.arrowBelowText = false;
+    this.wallSigns(ctx, painter, show, session, board, px, textBottom);
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
+    this.pointer(ctx, show, board, textBottom);
   }
 
-  private placing(ctx: Ctx, board: Board, { preview, hover, marking, aim, spots }: Signs, px: number): void {
+  private placing(ctx: Ctx, board: Board, { preview, hover, marking, aim, spots, leaving }: Signs, px: number): void {
     const { d } = board;
     ctx.fillStyle = 'rgba(200,225,255,0.3)';
     for (const t of spots) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
@@ -95,6 +110,14 @@ export class Overlay {
         ctx.strokeStyle = color;
         ctx.lineWidth = 2 * px;
         ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = BAD;
+      ctx.lineWidth = 3 * px;
+      for (const at of leaving) {
+        const [xs, ys] = [at.map((t) => t % d.width), at.map((t) => Math.floor(t / d.width))];
+        const [left, up] = [Math.min(...xs), Math.min(...ys)];
+        ctx.strokeRect(left, up, Math.max(...xs) - left + 1, Math.max(...ys) - up + 1);
       }
       ctx.globalAlpha = 0.8;
       if (preview.def !== 'module') this.ghost(ctx, board, preview.def, x, y, preview.turned, preview.tile);
@@ -155,7 +178,7 @@ export class Overlay {
 
   /**
    * The whole machine with its rigs as it would stand so many tiles away: `east, south` whole tiles, `dx, dy` where that
-   * is drawn now. Each rig that would hang over a field that still gives something lights up.
+   * is drawn now. A rig whose own tile of the ground would lie on a field that still gives something lights up.
    */
   private outline(ctx: Ctx, board: Board, dx: number, dy: number, color: string, east: number, south: number, px: number): void {
     const { b, d, cfg } = board;
@@ -237,6 +260,25 @@ export class Overlay {
     ctx.fillStyle = color;
     disc(ctx, x, y, 0.085);
     ctx.fill();
+  }
+
+  /** A turret that would fire lights up; one the power does not reach gets a red light, brighter and with a bar across. */
+  private powerSign(ctx: Ctx, x: number, y: number, on: boolean, px: number): void {
+    const color = on ? '#ffb04a' : '#ff2a1c';
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = on ? 0.28 : 0.42;
+    disc(ctx, x, y, 0.54);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 3 * px;
+    disc(ctx, x, y, 0.54);
+    ctx.stroke();
+    if (on) return;
+    ctx.beginPath();
+    ctx.moveTo(x - 0.38, y + 0.38);
+    ctx.lineTo(x + 0.38, y - 0.38);
+    ctx.stroke();
   }
 
   // ---- plans
@@ -408,6 +450,50 @@ export class Overlay {
     });
   }
 
+  // ---- walls
+
+  /** Bars over the walls that are about to give way, and signs at the edge of the screen for those that are not in view. */
+  private wallSigns(ctx: Ctx, painter: Painter, show: Show, session: Session, board: Board, px: number, textBottom: number): void {
+    const { b, d, cfg, map, config } = board;
+    const walls: Hurt[] = [];
+    for (const key of Object.keys(b.damage)) {
+      const base = map.base[key];
+      const whole = base && !base.wrecked ? (cfg.structures[base.def]?.hp ?? 0) : 0;
+      const lost = b.damage[key] ?? 0;
+      const tile = Number(key);
+      if (whole > 0 && lost > 0) walls.push({ tile, x: tile % d.width, y: Math.floor(tile / d.width), left: Math.max(0, whole - lost), whole });
+    }
+    const bars = this.breach.update(session.world, walls, b.raid !== null, session.world.clock.tick, config.tickRate, performance.now() / 1000);
+    const over = (w: Hurt, strength: number, color: string): void => {
+      painter.tiles(painter.heightAt(session, w.tile));
+      ctx.globalAlpha = strength;
+      bar(ctx, w.x + 0.14, w.y + 0.02, 0.72, w.left / w.whole, color, px);
+      ctx.globalAlpha = 1;
+    };
+    const told = new Set(bars.map((w) => w.tile));
+    if (this.hurt) for (const w of walls) if (!told.has(w.tile)) over(w, 1, healthColor(w.left / w.whole));
+    // One of these is in danger, however much is left of it.
+    for (const w of bars) over(w, this.hurt ? 1 : w.strength, healthColor(Math.min(0.5, w.left / w.whole)));
+    painter.tiles();
+
+    const { camera } = show;
+    const { dots } = camera;
+    const free = freeOf(show, textBottom);
+    for (const w of edgeSigns(bars.map((w) => ({ ...w, sx: camera.screenX(w.x + 0.5), sy: camera.screenY(w.y + 0.5) })), free)) wallSign(ctx, w.x, w.y, dots, w.strength);
+  }
+
+  /** Where an otter was just sent: one thin ring that closes in on the tile and fades. The next order takes it along, so it never blinks in two places. */
+  private ring(ctx: Ctx, width: number, { ring: { tile, since } }: Controls, px: number): void {
+    const gone = (performance.now() - since) / RING;
+    if (tile < 0 || gone >= 1) return;
+    ctx.globalAlpha = 0.9 * (1 - gone);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2 * px;
+    disc(ctx, (tile % width) + 0.5, Math.floor(tile / width) + 0.5, 0.5 - 0.25 * gone);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
   // ---- the alarm's arrow
 
   private arrow(ctx: Ctx, { camera, covered }: Show, session: Session, board: Board, beat: number, textBottom: number): void {
@@ -425,11 +511,7 @@ export class Overlay {
     const unit = camera.height / 720;
     // From the base toward the raid's side, but inside the part of the screen that no panel covers.
     const { dots } = camera;
-    const left = covered ? (covered.left + 40) * dots : 205 * unit;
-    const right = camera.width - (covered ? (covered.right + 40) * dots : 60 * unit);
-    // Half an arrow below the messages.
-    const top = textBottom + 32 * unit;
-    const bottom = camera.height - (covered ? (covered.bottom + 32) * dots : 150 * unit);
+    const { left, right, top, bottom } = freeOf({ camera, covered }, textBottom);
     let far = camera.scale * 9.2;
     if (dx > 0) far = Math.min(far, (right - midX) / dx);
     if (dx < 0) far = Math.min(far, (left - midX) / dx);
@@ -456,6 +538,73 @@ export class Overlay {
     ctx.restore();
     ctx.globalAlpha = 1;
   }
+
+  /** The machine has left the screen: an arrow at the edge, inside the part that no panel covers, points to it. It never beats: nothing is wrong. */
+  private pointer(ctx: Ctx, { camera, covered }: Show, { d }: Board, textBottom: number): void {
+    if (!outOfSight(camera, d)) return;
+    const unit = camera.height / 720;
+    const { dots, width, height } = camera;
+    const left = covered ? (covered.left + 30) * dots : 215 * unit;
+    const right = width - (covered ? (covered.right + 30) * dots : 205 * unit);
+    const top = textBottom + 26 * unit;
+    const bottom = height - (covered ? (covered.bottom + 26) * dots : 110 * unit);
+    const [midX, midY] = [(left + right) / 2, (top + bottom) / 2];
+    const dx = camera.screenX(d.box.x + d.box.w / 2) - midX;
+    const dy = camera.screenY(d.box.y + d.box.h / 2) - midY;
+    const far = Math.min((right - left) / 2 / Math.max(1, Math.abs(dx)), (bottom - top) / 2 / Math.max(1, Math.abs(dy)));
+    ctx.save();
+    ctx.setTransform(unit, 0, 0, unit, midX + dx * far, midY + dy * far);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.fillStyle = PLAN;
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.lineWidth = 2.5;
+    for (const x of [-14, 0]) {
+      polygon(ctx, [x - 9, -13, x + 3, 0, x - 9, 13, x - 2, 13, x + 10, 0, x - 2, -13]);
+      ctx.stroke();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+/** Is nothing of the whole machine left on the screen? */
+export function outOfSight(camera: Camera, { box }: Board['d']): boolean {
+  return camera.screenX(box.x + box.w) <= 0 || camera.screenX(box.x) >= camera.width || camera.screenY(box.y + box.h) <= 0 || camera.screenY(box.y) >= camera.height;
+}
+
+/** The part of the canvas between the panels, where a sign at the edge can stand. */
+function freeOf({ camera, covered }: Pick<Show, 'camera' | 'covered'>, textBottom: number): Free {
+  const { dots } = camera;
+  const unit = camera.height / 720;
+  return {
+    left: covered ? (covered.left + 40) * dots : 205 * unit,
+    right: camera.width - (covered ? (covered.right + 40) * dots : 60 * unit),
+    // Half a sign below the messages.
+    top: textBottom + 32 * unit,
+    bottom: camera.height - (covered ? (covered.bottom + 32) * dots : 150 * unit),
+  };
+}
+
+/** A small piece of a red wall, cracked. */
+function wallSign(ctx: Ctx, x: number, y: number, dots: number, strength: number): void {
+  ctx.save();
+  ctx.setTransform(dots, 0, 0, dots, x, y);
+  ctx.globalAlpha = strength;
+  polygon(ctx, [-15, 10, -15, -10, -7, -10, -7, -5, -4, -5, -4, -10, 4, -10, 4, -5, 7, -5, 7, -10, 15, -10, 15, 10]);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  ctx.stroke();
+  ctx.fillStyle = BAD;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(40,6,2,0.9)';
+  ctx.beginPath();
+  ctx.moveTo(1, -5);
+  ctx.lineTo(-3, 0);
+  ctx.lineTo(2, 4);
+  ctx.lineTo(-1, 10);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** Over the head of an otter that is starving or dropping with tiredness: a bowl, or a moon. */

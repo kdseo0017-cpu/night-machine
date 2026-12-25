@@ -231,7 +231,7 @@ describe('a raise and what else goes on at the tile', () => {
     // But no turret onto what becomes a door, and no door where a turret is to stand.
     const t = site({ steel: 25, turret: 1 });
     t.step(draw('door', t.at(3, 0)), draw('turret', t.at(5, 0)));
-    expect([t.reason(draw('turret', t.at(3, 0))), t.reason(draw('door', t.at(5, 0)))]).toEqual(['occupied', 'occupied']);
+    expect([t.reason(draw('turret', t.at(3, 0))), t.reason(draw('door', t.at(5, 0)))]).toEqual(['noMountBase', 'occupied']);
   });
 
   it('a turret comes off a wall that is to be raised', () => {
@@ -344,7 +344,7 @@ describe('fallen walls of a better step', () => {
 
 describe('monsters and better walls', () => {
   it('a wall takes the damage of its step', () => {
-    const t = bench(1, { ...NO_RACKS, start: { ...HOUSE, objects: HOUSE.objects.filter((o) => ['heart', 'gearRack', 'rig'].includes(o.def)), turrets: [], goods: {} } });
+    const t = bench(1, { ...NO_RACKS, start: { ...HOUSE, objects: HOUSE.objects.filter((o) => ['heart', 'gearRack', 'rig'].includes(o.def)), turrets: [], goods: {} }, weakSpots: { ...B.weakSpots, tiles: 0 } });
     const wall = t.at(3, 0);
     stands(t, wall, 'boundWall');
     stageRaid(t, [[3, -1]]);

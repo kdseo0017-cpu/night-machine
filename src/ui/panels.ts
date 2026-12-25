@@ -6,8 +6,9 @@ import { careLacks, helperOf, mendTicks } from '../sim/battle/care';
 import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { cropGoal } from '../sim/battle/crops';
 import { foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
-import { amountOf, kindsIn, materials, plansTake, total } from '../sim/battle/goods';
+import { amountOf, kindsIn, materials, total } from '../sim/battle/goods';
 import { homePower } from '../sim/battle/devices';
+import { plansTake } from '../sim/battle/turns';
 import { isOpen } from '../sim/battle/research';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
 import type { DeckObject, Goods, Otter } from '../sim/battle/types';
@@ -222,18 +223,22 @@ export interface Lacks {
   missing: string[];
   /** The kinds of which there is enough aboard, but not beside what other plans take, themselves or through what is made for them [director 2026-12-25]. */
   claimed: string[];
+  /** How much less there is aboard than that, of the kinds in `missing`. */
+  less: Goods;
 }
 
 export function lacks(board: Board, cost: Goods): Lacks {
   const { b, cfg } = board;
-  const short = (left: (item: string) => number, take: (item: string) => number): string[] => {
+  /** How much of each kind is lacking when so much is left, and so much of that goes elsewhere. */
+  const short = (left: (item: string) => number, take: (item: string) => number): Goods => {
     const toMake = Object.fromEntries(Object.entries(cost).filter(([item, n]) => !cfg.items[item]?.piece || left(item) < n));
-    const takes = materials(cfg, toMake);
-    return Object.keys(takes).filter((item) => left(item) - take(item) < (takes[item] ?? 0));
+    const takes = Object.entries(materials(cfg, toMake)).map(([item, n]) => [item, n - left(item) + take(item)] as const);
+    return Object.fromEntries(takes.filter(([, n]) => n > 0));
   };
-  const missing = short((item) => total(b, item), () => 0);
+  const less = short((item) => total(b, item), () => 0);
+  const missing = Object.keys(less);
   const all = short((item) => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0), (item) => plansTake(board, item));
-  return { missing, claimed: all.filter((item) => !missing.includes(item)) };
+  return { missing, claimed: Object.keys(all).filter((item) => !missing.includes(item)), less };
 }
 
 /** What a card says of its thing: the price, with what is missing in red and what other plans take first in yellow, whether it can be had yet or not. */

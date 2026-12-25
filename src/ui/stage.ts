@@ -12,7 +12,7 @@ import { leftIn, markedTiles } from '../sim/battle/outside';
 import { jobTiles } from '../sim/battle/placement';
 import { hangsAt, outward } from '../sim/battle/rig';
 import { fieldShare, tileOfGround } from '../sim/battle/terrain';
-import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawJet, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawVein, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
+import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawJet, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawLode, drawVein, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { runsUp } from './doorway';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, WARM_REACH } from './lamps';
@@ -194,18 +194,21 @@ export class Stage implements Painter {
     const fromY = Math.max(0, Math.floor(camera.y - halfH - 1));
     const toY = Math.min(d.height, camera.y + halfH + 1);
     for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf('field'), fieldShare(cfg, b, x + b.travel.x, y + b.travel.y));
+    const { lodes } = cfg.land;
     const kinds = Object.keys(cfg.terrain);
     /** Every tile in sight on which something stands, or on which something lies flush. */
     const land = (stands: boolean, draw: (x: number, y: number, def: string, tile: number) => void): void => {
       for (let y = fromY; y < toY; y++) {
         for (let x = fromX; x < toX; x++) {
           const def = kinds[(d.land[y * d.width + x] as number) - 1];
-          if (def !== undefined && cfg.terrain[def]?.blocksMove === stands) draw(x, y, def, y * d.width + x);
+          if (def !== undefined && def !== lodes.def && cfg.terrain[def]?.blocksMove === stands) draw(x, y, def, y * d.width + x);
         }
       }
     };
     const leftOf = (tile: number, def: string): number => leftIn(board, tile) / (cfg.terrain[def]?.amount ?? 1);
     land(false, (x, y, def, tile) => drawVein(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf(def), leftOf(tile, def)));
+    // A great lode, also where it is dug out: there a trench stays.
+    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.lode[y * d.width + x] === 1) drawLode(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf(lodes.def), leftOf(y * d.width + x, lodes.def));
     fx.drawMarks(ctx);
 
     const { deck } = b;
@@ -537,7 +540,8 @@ export class Stage implements Painter {
       const v = this.show.mountView(tile);
       const x = (tile % d.width) + 0.5;
       const y = Math.floor(tile / d.width) + 0.5;
-      ctx.globalAlpha = awake * 0.9;
+      // One that only waits for a target is dark.
+      ctx.globalAlpha = awake * (dark ? 0.9 : 0.12 + 0.78 * v.busy);
       ctx.fillStyle = dark ? '#ff2a1c' : '#ff9a2e';
       disc(ctx, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, dark ? 0.13 : 0.085);
       ctx.fill();

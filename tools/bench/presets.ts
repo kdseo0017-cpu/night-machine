@@ -5,6 +5,13 @@
  * director's; most bots leave the second one open. The monsters are the ones that came to such bases on these days.
  */
 export const PRESETS: Record<string, Record<string, unknown>> = {
+  // Not typical, but simple, to measure what draws monsters (docs/OPEN_QUESTIONS.md, B3-D16): one door, a turret on each corner.
+  door: { doors: [[6, 0]], furniture: 'none', turrets: { turret: [[0, 0], [8, 0], [0, 8], [8, 8]] }, monsters: { shard: 30 }, side: 'north' },
+  // A door in the middle of each side with a flame turret on one side of it and a basic one on the other: `doors=0` is the same without the bait.
+  bait: {
+    doors: [[4, 0], [8, 4], [4, 8], [0, 4]], furniture: 'none', tier: 2, monsters: { shard: 45 },
+    turrets: { turret: [[3, 0], [8, 3], [5, 8], [0, 5]], flame: [[5, 0], [8, 5], [3, 8], [0, 3]] },
+  },
   // Bots 7 to 12 basic turrets, the director 8.
   day5: { modules: 2, turrets: { turret: 8 }, monsters: { shelled: 3, shard: 18 }, 'otters.mood': 57 },
   // Bots 7 to 13 and mostly a mortar, the director 8 and a mortar.

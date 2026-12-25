@@ -5,10 +5,12 @@
  */
 import type { BattleConfig, DeviceDef } from '../../config';
 import type { TileIndex } from '../map/types';
-import { at, type Battle, type Board } from './battle';
+import { at, counted, type Battle, type Board } from './battle';
 import { FOUR, eachDeckTile, objectDef } from './derive';
 import { jobTakes } from './jobs';
 import { jobTiles, otterFloor } from './placement';
+import { givesUp } from './devices';
+import { dueOf, lent, trayShare, turnsOf } from './turns';
 import { canGoOut } from './ways';
 import type { BattleState, DeckObject, Goods, Haul, Job, Otter, Place } from './types';
 
@@ -76,6 +78,8 @@ export function volumeOf(cfg: BattleConfig, goods: Goods | undefined): number {
  * in the order in which the goods came, and a saved game has them sorted by name.
  */
 export function kindsIn(cfg: BattleConfig, goods: Goods | undefined): string[] {
+  const kinds = goods ? Object.keys(goods) : [];
+  if (kinds.length < 2) return kinds.filter((item) => goods?.[item] !== 0 && cfg.items[item] !== undefined);
   return goods ? Object.keys(cfg.items).filter((item) => (goods[item] ?? 0) !== 0) : [];
 }
 
@@ -97,11 +101,11 @@ export function rackAt(g: Board, tile: TileIndex): DeckObject | undefined {
 }
 
 /**
- * Is this object given up already? One that is to be taken down is; everything else works at its old place until a move
+ * Is this object given up already? One that is to be taken down is, unless it is kept until what takes its place can be built; everything else works at its old place until a move
  * is done (docs/design/work-goods-building.md, 2.10 and 9.7).
  */
 export function objectBusy(g: Board, o: DeckObject): boolean {
-  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile);
+  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile && j.room !== 'kept');
 }
 
 /** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. */
@@ -172,67 +176,31 @@ export function givesBack(g: Board, o: DeckObject): boolean {
   return !o.on && objectDef(g.cfg, o).device?.recipes != null;
 }
 
+/** Has a bench begun a piece, with all that it takes in its tray? */
+export function rooted(g: Board, o: DeckObject): boolean {
+  const { device } = objectDef(g.cfg, o);
+  const takes = device?.dishes ? undefined : device?.recipes?.[o.makes]?.takes;
+  return takes !== undefined && o.progress > 0 && Object.keys(takes).every((item) => amountOf(o.holds, item) >= (takes[item] ?? 0));
+}
+
 /**
- * Pieces of an item that stay in a device: all that it takes in, or what is in the dish that was begun. Out of the tray
- * of a workbench or a refinery plans get their steel and the generator its shale: while an otter works there all but
- * the piece that is begun, and what plans wait for from this very machine. What it makes itself never leaves a piece
- * that is begun: the bench could not make it anew before that piece is done, nor finish the piece without it.
+ * Pieces of an item that stay in a device: all that it takes in, or what is in the dish or the piece that was begun.
+ * Nobody takes that away, also when the otter has gone to eat [director 2026-12-25]. Out of the rest of the tray of a
+ * workbench or a refinery plans get their steel and the generator its shale: while an otter works there all but what is
+ * kept to make something for the plans there (./turns.ts).
  */
 function kept(g: Board, o: DeckObject, item: string): number {
   const device = objectDef(g.cfg, o).device;
   if (!device || trayRoom(device, item) === 0) return 0;
   const per = device.recipes?.[o.makes]?.takes[item] ?? 0;
-  if (device.recipes && !device.dishes) return per > 0 && ((o.progress > 0 && device.makes.includes(item)) || g.b.otters.some((x) => x.device === o.id)) ? per * Math.max(o.progress > 0 ? 1 : 0, awaited(g, o.makes)) : 0;
+  if (device.recipes && !device.dishes) {
+    if (per === 0) return 0;
+    // A piece begun that lacks something keeps what only the bench itself can make, or nobody could finish it.
+    const begun = rooted(g, o) || (o.progress > 0 && device.makes.includes(item) && !givesUp(g, o)) ? 1 : 0;
+    return per * begun + (g.b.otters.some((x) => x.device === o.id) ? Math.max(0, trayShare(g, o, item)) : 0);
+  }
   if (!givesBack(g, o)) return Infinity;
   return o.progress > 0 ? per : 0;
-}
-
-/** Pieces of an item that plans still lack and nobody is bringing. */
-export function plansLack(g: Board, item: string): number {
-  return g.b.jobs.reduce((sum, j) => sum + (jobTakes(g, j) ? room(g, { at: 'job', id: j.id }, item) : 0), 0);
-}
-
-/** Pieces of an item that go into what plans wait for and what has to be made first: the steel of a turret, the components of a mortar. */
-export function plansTake(g: Board, item: string): number {
-  if (g.b.jobs.length === 0) return 0;
-  let sum = 0;
-  for (const def of Object.values(g.cfg.objects)) {
-    const recipes = def.device?.recipes;
-    if (recipes) for (const product of Object.keys(recipes)) sum += recipes[product]?.takes[item] ? awaited(g, product) * (recipes[product].takes[item] ?? 0) : 0;
-  }
-  return sum;
-}
-
-/** The kinds of which there is less aboard than a price takes, leaving out what plans have a claim on, themselves or through what is made for them. */
-export function shortFor(g: Board, cost: Goods): string[] {
-  const left = (item: string): number => total(g.b, item) - g.b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0);
-  const toMake = Object.fromEntries(Object.entries(cost).filter(([item, n]) => !g.cfg.items[item]?.piece || left(item) < n));
-  const takes = materials(g.cfg, toMake);
-  return Object.keys(takes).filter((item) => left(item) - plansTake(g, item) < (takes[item] ?? 0));
-}
-
-/**
- * Pieces of an item that plans need, by themselves or for something that is made for them first, and that are not aboard,
- * so that they have to be made. One that is begun is not aboard yet, and what it is made of still is.
- */
-export function awaited(g: Board, item: string): number {
-  const need = plansLack(g, item) + plansTake(g, item);
-  if (need === 0) return 0;
-  // What machines hold for their work, or are being brought for it, lies free for nobody else, but it is there.
-  let held = 0;
-  for (const o of g.b.objects) {
-    if (trayRoom(objectDef(g.cfg, o).device, item) === 0) continue;
-    const place: Place = { at: 'object', id: o.id };
-    held += Math.max(0, inside(g, o, item) - available(g, place, item)) + promised(g, place, item, 'in');
-  }
-  // Neither does what somebody carries to another place aboard.
-  for (const o of g.b.otters) if (o.haul?.item === item && (o.haul.to.at === 'tile' || isTank(g, o.haul.to))) held += o.haul.amount;
-  return Math.max(0, need - atHand(g, item) - held);
-}
-
-function isTank(g: Board, place: Place): boolean {
-  const o = place.at === 'object' ? g.d.objects.get(place.id) : undefined;
-  return o !== undefined && objectDef(g.cfg, o).tankVolume > 0;
 }
 
 /** What a device has in its tray for its next pieces: not what somebody is on the way to fetch out of it. */
@@ -242,7 +210,12 @@ export function inside(g: Board, o: DeckObject, item: string): number {
 
 /** Pieces that can still be promised from a place: what lies on tiles or is in tanks, and what devices have made. */
 export function available(g: Board, place: Place, item: string, except?: Haul): number {
-  if (place.at === 'job') return 0;
+  if (place.at === 'job') {
+    // Only what the plan has to hand on; a trip that has set out for it gets it.
+    const j = g.b.jobs.find((x) => x.id === place.id);
+    if (!j) return 0;
+    return except?.picks.some((p) => samePlace(p.from, place)) ? amountOf(j.got, item) - promised(g, place, item, 'out', except) : jobTakes(g, j) ? lent(g, j, item) : 0;
+  }
   // What lies outside is fetched only at a time for going out.
   if (place.at === 'tile' && g.d.deck[place.id] !== 1 && !canGoOut(g)) return 0;
   if (place.at === 'object') {
@@ -295,11 +268,12 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     if (rack && (!rack.accepts.includes(item) || objectBusy(g, rack))) return 0;
     return Math.max(0, Math.floor(freeVolume(g, place.id, except) / volume));
   }
-  const coming = promised(g, place, item, 'in', except);
   if (place.at === 'job') {
     const j = g.b.jobs.find((x) => x.id === place.id);
-    return j ? Math.max(0, missing(j, item) - coming) : 0;
+    const lacks = j ? missing(j, item) : 0;
+    return lacks > 0 ? Math.max(0, lacks - promised(g, place, item, 'in', except)) : 0;
   }
+  const coming = promised(g, place, item, 'in', except);
   const o = g.d.objects.get(place.id);
   if (!o) return 0;
   const def = objectDef(g.cfg, o);
@@ -327,18 +301,17 @@ export function rankOf(g: Board, tile: TileIndex, item: string): number {
 
 /** Pieces of an item that lie around and that nobody has been promised. */
 export function atHand(g: Board, item: string): number {
-  let sum = 0;
-  for (const t of Object.keys(g.b.stock)) sum += available(g, { at: 'tile', id: Number(t) }, item);
-  for (const o of g.b.objects) sum += available(g, { at: 'object', id: o.id }, item);
-  return sum;
+  return counted(g, `at hand ${item}`, () => {
+    let sum = 0;
+    for (const t of Object.keys(g.b.stock)) if (g.b.stock[t]?.[item]) sum += available(g, { at: 'tile', id: Number(t) }, item);
+    for (const o of g.b.objects) if (o.holds[item]) sum += available(g, { at: 'object', id: o.id }, item);
+    return sum;
+  });
 }
 
-/** The kinds a job still lacks beyond what is on its way to it and what lies free. */
-export function lacking(g: Board, j: Job): string[] {
-  return Object.keys(g.cfg.items).filter((item) => {
-    const need = room(g, { at: 'job', id: j.id }, item);
-    return need > 0 && need > atHand(g, item);
-  });
+/** The kinds a plan still lacks beyond what is on its way to it and what it may have (./turns.ts). */
+export function lacking(g: Board, j: Job, turns = turnsOf(g)): string[] {
+  return kindsIn(g.cfg, j.cost).filter((item) => room(g, { at: 'job', id: j.id }, item) > dueOf(g, j, item, turns));
 }
 
 /** Does the trip still make sense? */
