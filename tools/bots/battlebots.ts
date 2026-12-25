@@ -23,6 +23,8 @@
  * - noTargets: the same, but it never sets a stock target: what the start gives is all it ever keeps.
  * - noShale: the same, but its rig is off.
  * - overwork: the same, with every otter on overwork all the time.
+ * - gourmet: the same, but it has grow lights researched first, then six potato tiles, and cooks luxury meals for everybody
+ *   in a kitchen it has walled off.
  * - oneModule: the same, but it never buys a module; everything else on its list follows at once.
  * - stays: the same, but it never drives in the light (for reference).
  * - runs: the same, but at the alarm it drives away from the monsters, and pulls the lever only when they strike.
@@ -44,7 +46,7 @@ import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import { materials, total } from '../../src/sim/battle/goods';
 import type { GameCommand } from '../../src/sim/types';
 
-export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'digger' | 'idle';
+export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'gourmet' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'digger' | 'idle';
 
 type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module' | 'researchBench' | 'refinery';
 
@@ -60,6 +62,8 @@ interface Plan {
   /** It sets no stock target of any kind. */
   noTargets?: boolean;
   overwork?: boolean;
+  /** Potatoes, a kitchen, and luxury meals for all. */
+  gourmet?: boolean;
   /** What it has researched, in this order; the mortar and the refinery are bought as soon as they are open. */
   finds?: readonly string[];
   /** Drives on in the light, to fresh ground and shale fields. */
@@ -90,6 +94,7 @@ const PLANS: Record<BotName, Plan | null> = {
   noCook: { buys: SENSIBLE, shale: 500, roams: true, noMeals: true },
   noTargets: { buys: SENSIBLE, shale: 500, roams: true, noTargets: true },
   overwork: { buys: SENSIBLE, shale: 500, roams: true, overwork: true },
+  gourmet: { buys: SENSIBLE.filter((x) => x !== 'researchBench'), shale: 500, roams: true, gourmet: true, finds: ['growLights', 'refinery', 'mortar'] },
   oneModule: { buys: SENSIBLE.filter((x) => x !== 'module'), shale: 500, roams: true },
   stays: { buys: SENSIBLE, shale: 500, roams: false },
   runs: { buys: SENSIBLE, shale: 500, roams: true, fights: { turn: 0, rides: 0, hops: 0 } },
@@ -135,10 +140,50 @@ const OPENING: readonly (readonly [def: string, ...Spot])[] = [
   ['freezerRack', 3, 6],
   ['materialRack', 6, 4],
 ];
+/** The same with the stove in a corner of its own, behind a door. */
+const KITCHEN: typeof OPENING = [
+  ['bed', 7, 2],
+  ['bed', 6, 2],
+  ['bed', 7, 4],
+  ['workbench', 5, 7],
+  ['turret', 0, 0],
+  ['turret', 8, 8],
+  ['wall', 2, 5],
+  ['wall', 3, 6],
+  ['wall', 3, 7],
+  ['door', 1, 5],
+  ['stove', 2, 6],
+  ['mushroom', 2, 2],
+  ['mushroom', 2, 3],
+  ['mushroom', 1, 4],
+  ['mushroom', 2, 4],
+  ['mushroom', 3, 2],
+  ['mushroom', 4, 2],
+  ['materialRack', 6, 1],
+  ['materialRack', 7, 6],
+  ['smelter', 1, 2],
+  ['materialRack', 6, 5],
+  ['freezerRack', -2, 5],
+  // Beside the kitchen it would cut off the workbench.
+  ['researchBench', -5, 6],
+  ['fuelTank', -2, 7],
+  ['materialRack', 6, 4],
+];
+/** Where its potatoes grow, on the open part, once there are lights for them. */
+const POTATOES: typeof OPENING = [
+  ['potato', -2, 2],
+  ['potato', -3, 2],
+  ['potato', -4, 2],
+  ['potato', -2, 3],
+  ['potato', -3, 3],
+  ['potato', -4, 3],
+];
 /** Times it gives an order of the opening that comes to nothing, before it goes on to the next. */
 const TRIES = 5;
 /** Simple meals it keeps in stock as soon as it has a stove. */
 const MEALS = 6;
+/** Components it keeps in stock as soon as it has a workbench: as many as a mortar takes. */
+const COMPONENTS = 6;
 
 /** Wall tiles for new turrets, in the order they are filled (deck coordinates): corners, middles, then around. */
 const WALLS: readonly Spot[] = [
@@ -257,6 +302,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
   let tried = 0;
   let stony = false;
   const opening = plan && plan.buys.length > 0 && battle.start.gaps.length > 0 ? openingOf(config, plan) : [];
+  let lights = !plan?.gourmet;
   let opened = 0;
   let orders = 0;
   let side = HOP;
@@ -319,9 +365,19 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
       if (fresh) return [{ type: 'otter.activity', otter: fresh.id, activity: 'overwork' }];
     }
     if (!plan || world.clock.tick % 30 !== 0) return [];
+    if (!lights && b.research.done.includes('growLights')) {
+      lights = true;
+      opening.push(...POTATOES);
+    }
+    if (plan.gourmet && lights) {
+      const plain = b.otters.find((o) => o.diet !== 'luxury');
+      if (plain) return [{ type: 'otter.diet', otter: plain.id, diet: 'luxury' }];
+      if (b.targets.luxuryMeal && b.targets.luxuryMeal.amount < MEALS) return [{ type: 'target.set', item: 'luxuryMeal', amount: MEALS, noLimit: false }];
+    }
     // Steel is made as long as there is ore: in the dark there is little else to do.
     if (plan.buys.length > 0 && !plan.noTargets && b.targets.steel?.noLimit === false) return [{ type: 'target.set', item: 'steel', amount: b.targets.steel.amount, noLimit: true }];
     if (!plan.noMeals && !plan.noTargets && b.targets.simpleMeal && b.targets.simpleMeal.amount < MEALS && b.objects.some((o) => battle.objects[o.def]?.device?.dishes)) return [{ type: 'target.set', item: 'simpleMeal', amount: MEALS, noLimit: false }];
+    if (!plan.noTargets && b.targets.component && b.targets.component.amount < COMPONENTS && b.objects.some((o) => battle.objects[o.def]?.device?.makes.includes('component'))) return [{ type: 'target.set', item: 'component', amount: COMPONENTS, noLimit: false }];
     // Research, once there is a bench: the smith does it before everything else, and goes back to its smelter afterwards.
     const finds = plan.finds ?? FINDS;
     const next = finds.find((x) => !b.research.done.includes(x));
@@ -422,7 +478,7 @@ export function battleBot(name: BotName, config: GameConfig): (world: World) => 
 }
 
 /** The walls it begins with, and then the rest. The door in the cut is raised by itself, unless a wall takes its place. */
-function openingOf(config: GameConfig, { wraps, parts, guns = 0 }: Plan): (readonly [def: string, ...Spot])[] {
+function openingOf(config: GameConfig, { wraps, parts, gourmet, guns = 0 }: Plan): (readonly [def: string, ...Spot])[] {
   const { start, deck } = config.battle;
   const { size } = deck;
   const within = (x: number, y: number): boolean => [{ x: 0, y: 0 }, ...start.modules].some((m) => x >= m.x && y >= m.y && x < m.x + size && y < m.y + size);
@@ -435,7 +491,7 @@ function openingOf(config: GameConfig, { wraps, parts, guns = 0 }: Plan): (reado
   );
   const [behind] = start.modules;
   const early = WALLS.slice(0, Math.max(0, guns)).map(([x, y]) => ['turret', x, y] as const);
-  const list = guns === 0 ? OPENING : [...OPENING.filter(([def]) => guns > 0 && def === 'workbench'), ...early, ...OPENING.filter(([def]) => def !== 'turret' && (guns < 0 || def !== 'workbench'))];
+  const list = gourmet ? KITCHEN : guns === 0 ? OPENING : [...OPENING.filter(([def]) => guns > 0 && def === 'workbench'), ...early, ...OPENING.filter(([def]) => def !== 'turret' && (guns < 0 || def !== 'workbench'))];
   const rest = !parts || !behind ? list : list.map(([def, x, y, turned]): readonly [string, ...Spot] => [def, def === 'materialRack' || (wraps && def === 'bed' && x === 6) ? x + behind.x : x, y, turned]);
   return [...(wraps ? rim : []), ...(!wraps || parts ? cut : []), ...rest];
 }
