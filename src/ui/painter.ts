@@ -97,6 +97,8 @@ export interface Painter {
   readonly cues: Cues;
   /** The canvas the marks over the picture are drawn on. */
   readonly marks: Ctx;
+  /** Set by the tests alone: the painter works everything out, so that the mouse finds what it would, but draws no picture. */
+  blind?: boolean;
   options(o: PainterOptions): void;
   /** The size of the picture in pixels of the screen. */
   resize(width: number, height: number): void;

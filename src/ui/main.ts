@@ -50,6 +50,10 @@ const refuse = (reason: string): void => {
   sound.play('refuse');
 };
 const show = new Show((name, at, power) => sound.play(name, at, power), say);
+/** The developer mode (`#dev` in the address): debug commands, and what the test tools need. */
+const DEV = /[#&]dev(?:&|$)/.test(location.hash);
+/** For the tests, and only in the developer mode: with `&blind` the page runs whole, but no picture is drawn until one is asked for. */
+let blind = DEV && /[#&]blind(?:&|$)/.test(location.hash);
 /** When the graphics card dropped the picture; after some quiet minutes it is forgotten. [Claude, for testing] */
 let lostAt: number[] = [];
 const FORGET = 5 * 60_000;
@@ -107,7 +111,7 @@ function makePainter(kind: PainterKind = chosen(), quality: Quality = options.qu
   let made: Painter | null = null;
   if (kind === 'look') {
     try {
-      made = new LookPainter(view, show, quality, onLost);
+      made = new LookPainter(view, show, quality, onLost, blind);
     } catch (e) {
       // No WebGL2 here: the plain painter takes over.
       console.warn('The look cannot be drawn here', e);
@@ -774,8 +778,10 @@ let broke = -1;
 let looked = 0;
 /** The test tools film the game picture by picture instead of letting it run. */
 let filming = false;
-/** A test without a graphics card draws the picture only this often (milliseconds); the game and the panels go on. */
-let rare = 0;
+/** For the tests: at the fastest speed each frame plays on for this many milliseconds more, so that hours pass in a moment. */
+let hurry = 0;
+/** A test without a graphics card draws the picture only this often (milliseconds); the game and the panels go on. Without a picture the marks over it are still work for the processor. */
+let rare = blind ? 100 : 0;
 let drawn = { count: 0, at: -1e9, unseen: 0 };
 
 function frame(now: number): void {
@@ -784,6 +790,7 @@ function frame(now: number): void {
   const real = Math.min(0.1, Math.max(0, (now - before) / 1000));
   last = now;
   const began = performance.now();
+  while (started && !session.paused && session.speed === SPEEDS.at(-1) && performance.now() - began < hurry) step(0.1, now, true);
   step(real, now);
   const script = performance.now() - began;
   // The speed measurement compares pictures of one size.
@@ -792,14 +799,15 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-/** One picture, `real` seconds after the last one. `blind` = the game goes on, but nothing is drawn. */
-function step(real: number, now: number, blind = false): void {
+/** One picture, `real` seconds after the last one. `unseen` = the game goes on, but nothing is drawn. */
+function step(real: number, now: number, unseen = false): void {
   fit();
   hud.fit();
   show.cover(hud.covered, session);
   const before = performance.now();
   const events = started ? session.frame(real) : [];
-  if (!measure.on) guard(performance.now() - before);
+  // Hours that a test hurries through are no measure of this computer.
+  if (!measure.on && !unseen) guard(performance.now() - before);
   show.handle(events, session);
   for (const e of events) {
     if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
@@ -822,7 +830,7 @@ function step(real: number, now: number, blind = false): void {
     sound.play('breaker');
   }
   drawn.unseen += real;
-  if (blind) return;
+  if (unseen) return;
   if (now - drawn.at >= rare) {
     const signs = signsOf(session.board(), controls, session.playback !== null);
     painter.draw(session, signs, drawn.unseen);
@@ -868,7 +876,7 @@ requestAnimationFrame(frame);
     return [...d.land.keys()].flatMap((tile) => (d.land[tile] === 0 ? [] : [{ x: tile % d.width, y: Math.floor(tile / d.width), item: landAt(d, cfg, tile)?.item ?? '' }]));
   },
   // Debug commands work only in the developer mode.
-  ...(/[#&]dev(?:&|$)/.test(location.hash)
+  ...(DEV
     ? {
         send: (command: GameCommand) => session.send(command),
         look: (view: number, x: number, y: number) => {
@@ -878,10 +886,17 @@ requestAnimationFrame(frame);
           rare = ms;
         },
         pictures: () => drawn.count,
+        blind: (on: boolean) => {
+          blind = on;
+          painter.blind = on;
+        },
+        hurry: (ms: number) => {
+          hurry = ms;
+        },
         busyNight,
-        film: (real: number, blind = false) => {
+        film: (real: number, unseen = false) => {
           filming = true;
-          step(real, performance.now(), blind);
+          step(real, performance.now(), unseen);
         },
       }
     : {}),
