@@ -135,6 +135,7 @@ const raid = (count: number): Scene => ({
 
 const SCENES: Record<string, Scene> = {
   first: { config: starting(begun()), ticks: 1200, prepare: (run) => plan(run, 60) },
+  bare: { config: START_CONFIGS.beginning, ticks: 1200, prepare: (run) => plan(run, 60) },
   grown: { config: starting(grown(18, 8)), ticks: 3600, prepare: () => undefined },
   // Two hours of work before the clock starts: by then many plans have a part of their goods.
   busy: {
