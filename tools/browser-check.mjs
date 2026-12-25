@@ -528,8 +528,7 @@ await press('#crew .card >> nth=0');
 await press('#info [data-send*="otter.arm"]');
 await wait(200);
 await wordsWhole('armed otter panel');
-// To a tile where nobody stands: a click on an otter would pick that one instead.
-await clickTile(...(await nobodyOn([[5, 7], [4, 6], [6, 6], [6, 7]])));
+await clickTile(...(await nobodyOn([[5, 7], [4, 6], [6, 6], [6, 7]])), 'right');
 await until('the armed otter is on its way', (x) => x.state.battle.otters[0].order >= 0, 3);
 await shot('19-armed-otter');
 await press('#info [data-send*="otter.arm"]');
@@ -980,11 +979,15 @@ await wait(150);
 expect((await me()).errand?.id === last.id && (await battle()).jobs.length === steps.length, 'a right click with an otter selected orders it there, and the plan stays');
 expect(await page.isVisible('#info'), 'its panel stays open');
 await shot('51-order-by-hand');
-// On bare ground the right click does what it always did: it closes one thing after the other.
-await page.mouse.click((await at(4, -3)).x, (await at(4, -3)).y, { button: 'right' });
+// With an otter selected a right click is an order and nothing else: beside the machine too it stays selected.
 await page.mouse.click((await at(4, -3)).x, (await at(4, -3)).y, { button: 'right' });
 await wait(150);
-expect(!(await page.isVisible('#info')), 'a right click beside the machine closes the panel');
+expect(await page.isVisible('#info'), 'a right click beside the machine leaves the otter selected');
+// The drawer of the steps is open too, and closes first.
+await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.isVisible('#info')), 'and Esc lets go of it');
 // The window of a machine has the same as a button, for the otter that was selected.
 await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
 // Nobody cooks before the player has asked for meals.
