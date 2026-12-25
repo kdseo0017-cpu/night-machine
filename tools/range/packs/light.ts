@@ -1,5 +1,5 @@
 /**
- * The railgun and the white beam that sweeps the ground, three forms of each, for looking and choosing. Nothing here is
+ * The railgun and the great white beam that burns one round place, some forms of each, for looking and choosing. Nothing here is
  * a rule of the game: how fast they load, how far they reach and what they kill is only what the pictures need.
  */
 import * as THREE from 'three';
@@ -11,7 +11,6 @@ import type { Guest, Stage } from '../../../src/ui/look/fx';
 import { Melt } from '../../../src/ui/look/fx/melt';
 import { RAIL, RailShots, type RailForm } from '../../../src/ui/look/fx/rail';
 import { Ribbons } from '../../../src/ui/look/fx/ribbon';
-import { Sweeps } from '../../../src/ui/look/fx/sweep';
 import type { Strokes } from '../../../src/ui/look/strokes';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Rig } from '../../../src/ui/look/models';
@@ -104,7 +103,6 @@ export class LightGuest implements Guest {
   private readonly ribbons: Ribbons;
   private readonly melt: Melt;
   private readonly shots = new RailShots();
-  private readonly sweeps: Sweeps;
   private readonly models: Rig[];
   private readonly lines: Rig[];
   private readonly live = new THREE.Group();
@@ -124,7 +122,6 @@ export class LightGuest implements Guest {
   constructor(private readonly range: Range) {
     this.ribbons = new Ribbons(range.scene);
     this.melt = new Melt(range.scene);
-    this.sweeps = new Sweeps(this.melt);
     this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildGreat, guns.buildFeed, guns.buildPrism, guns.buildPot, guns.buildDish].map((build) => buildModel(build));
     this.lines = PLANS.map(({ runs }) => buildModel(() => guns.buildLines(runs)));
     this.live.add(...this.models, ...this.lines);
@@ -142,7 +139,6 @@ export class LightGuest implements Guest {
     const places = (weapons[weapon] as Weapon).forms[form]?.places(count) ?? [];
     this.guns = places.map((p, i) => ({ ...p, i, t: -0.5 * i, aim: p.angle, want: p.angle, fired: false, shots: 0, turned: i, told: 0 }));
     this.shots.clear();
-    this.sweeps.clear();
     this.great.plan = [...PLANS, ...OTHERS][form] as Plan;
     this.great.size = SIZES[Math.min(SIZES.length, count) - 1] as number;
     this.great.begin(0);
@@ -164,7 +160,6 @@ export class LightGuest implements Guest {
     this.since += dt;
     this.melt.update(this.now, show.ground);
     this.shots.update(dt);
-    this.sweeps.begin(this.now);
     for (const m of this.models) m.begin();
     for (const m of this.lines) m.begin();
     if (this.weapon === 0) for (const g of this.guns) this.railgun(g, dt, board, show);
@@ -178,7 +173,7 @@ export class LightGuest implements Guest {
     for (const m of this.models) m.end();
     for (const m of this.lines) m.end();
     // The eye closes a little before the light comes, and opens again slowly.
-    const want = Math.max(this.sweeps.glare, this.weapon === 1 ? this.great.glare : 0);
+    const want = this.weapon === 1 ? this.great.glare : 0;
     this.dazzle += (want - this.dazzle) * (1 - Math.exp(-dt * (want > this.dazzle ? 5 : 1.6)));
   }
 
@@ -295,7 +290,6 @@ export class LightGuest implements Guest {
 
   light(rig: LightRig, calm: boolean): void {
     this.shots.light(rig, calm);
-    this.sweeps.light(rig, calm);
     if (this.weapon === 1) this.great.light(rig, calm);
   }
 
@@ -303,7 +297,6 @@ export class LightGuest implements Guest {
     const { ribbons } = this;
     ribbons.begin();
     this.shots.draw(brush, ribbons, this.day);
-    this.sweeps.draw(brush, ribbons, this.day, where.calm);
     if (this.weapon === 1) this.great.draw(brush, ribbons, where.calm);
     ribbons.end();
   }
@@ -315,7 +308,7 @@ export class LightGuest implements Guest {
     return this.weapon === 1 ? this.great.dim : 0;
   }
   get heat(): number {
-    return Math.max(this.sweeps.heat, this.weapon === 1 ? this.great.shimmer : 0);
+    return this.weapon === 1 ? this.great.shimmer : 0;
   }
   adapt(tier: Tier): void {
     const k = this.dazzle * mix(0.35, 0.72, this.day);

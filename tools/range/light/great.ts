@@ -9,7 +9,6 @@ import { GROUND_Y, WALL_H } from '../../../src/ui/look/dims';
 import { Pillar, type Standing } from '../../../src/ui/look/fx/pillar';
 import { Scorch } from '../../../src/ui/look/fx/scorch';
 import { LINE, type Ribbons } from '../../../src/ui/look/fx/ribbon';
-import type { Ray } from '../../../src/ui/look/fx/sweep';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Vec3 } from '../../../src/ui/look/gl/geo';
 import type { Rig } from '../../../src/ui/look/models';
@@ -84,11 +83,9 @@ export class Great {
   private now = 0;
   private aim = 0;
   private readonly scorch = new Scorch();
-  private readonly doomed = new Map<number, number>();
-  private readonly ray: Ray = { x: 0, h: 0, y: 0, tx: 0, ty: 0, wide: 0, at: 0, k: 0, razor: true };
+  private readonly ray = { x: 0, h: 0, y: 0, tx: 0, ty: 0 };
   private readonly spot = { x: 0, y: 0 };
   private readonly mouth = { x: 0, y: 0, h: 0 };
-  private lit = 0;
   private rumble = 0;
   private x = 0;
   private y = 0;
@@ -132,8 +129,6 @@ export class Great {
   begin(at: number): void {
     this.t = at;
     this.look = 0;
-    this.lit = 0;
-    this.doomed.clear();
     this.scorch.clear();
     this.standing.on = this.standing.off = -1;
     this.pillar.hide();
@@ -219,7 +214,6 @@ export class Great {
     if (this.t >= this.course) {
       this.t -= this.course;
       this.look = 0;
-      this.lit = 0;
     }
     const { t, load, hush, out } = this;
     const on = t - this.charge, end = on - COURSE.sweep;
@@ -270,7 +264,6 @@ export class Great {
       range.shove(out > 0.5 ? 'lever' : 'mortar', Math.cos(a), Math.sin(a));
       this.rumble = 0.42;
     }
-    ray.k = out;
     this.stand(on, show);
     this.burn(board, show, now);
     if (out > 0) {
@@ -285,15 +278,17 @@ export class Great {
       }
       ray.tx = spot.x;
       ray.ty = spot.y;
-      ray.wide = 0.9;
-      ray.at = 1;
     }
   }
 
   /** The pillar: there at once at full strength, soft waves while it pours, one swelling at the end, then a thread. */
   private stand(on: number, show: Show, calm = false): void {
     const { standing: s, spot, now } = this, end = on - COURSE.sweep;
-    Object.assign(s, { x: spot.x, y: spot.y, radius: this.size / 2, on, off: end });
+    s.x = spot.x;
+    s.y = spot.y;
+    s.radius = this.size / 2;
+    s.on = on;
+    s.off = end;
     const swell = on < LAST_BLOW ? 0 : Math.sin(Math.PI * clamp01((on - LAST_BLOW) / (THINS + 0.12 - LAST_BLOW)));
     const thin = smooth((on - THINS) / (COURSE.sweep - THINS));
     s.wide = (smooth(on / 0.045) + 0.06 * Math.exp(-on * 5) * Math.sin(on * 30) + 0.08 * swell) * (1 - 0.985 * thin);
@@ -435,7 +430,7 @@ export class Great {
   draw(b: Strokes, ribbons: Ribbons, calm: boolean): void {
     const { t, now, ray, load, hush, out } = this;
     const { x, y } = this, { x: ox, y: oy } = this.deck;
-    this.scorch.draw(b, now, calm);
+    this.scorch.draw(b, now);
     this.air(b, now, calm);
     const { prisms } = this.plan, since = t - this.charge, late = since - COURSE.sweep - FADE;
     // When it has gone the eye still sees it for a moment.
@@ -514,6 +509,5 @@ export class Great {
     }
   }
 }
-const _at = { x: 0, y: 0 };
 const DUST: [number, number, number] = [0.5, 0.43, 0.35];
 const STEAM: [number, number, number] = [0.6, 0.58, 0.55];
