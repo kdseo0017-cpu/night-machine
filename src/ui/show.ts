@@ -411,7 +411,7 @@ export class Show {
           m.fired = 0;
           m.aim = to;
           m.held = 0.8;
-          this.cues?.flamed?.(e.shooter, from, m.angle);
+          this.cues?.flamed?.(e.shooter, from, m.angle, cfg.weapons[e.weapon]?.range ?? 0);
           break;
         }
         case 'shell.fired': {

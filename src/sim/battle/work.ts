@@ -10,7 +10,7 @@ import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
 import { choose, crewOf, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls, moreWanted, shareOf, underWay } from './food';
-import { plansTake, amountOf, atHand, available, awaited, forJob, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
+import { amountOf, atHand, available, awaited, forJob, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { cropLeaves, isAftermath, jobTakes, leaveWork, onHull, rankOfJob, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
@@ -123,12 +123,9 @@ export function findFuelTrip(g: Board, o: Otter): Trip | null {
   const to: Place = { at: 'object', id: heart.id };
   const reach = reachOf(g, o);
   const any = g.b.fuel.ordered || (fuelUrgent(g) && (g.b.era.dark || g.b.travel.phase === 'moving' || awaitsFuel(g.b.travel)));
-  // Better fuel that goes into what plans wait for is left for that, unless the machine would soon stand still.
-  const spare = (item: string): number => (any || item === g.cfg.fuel.item ? FAR : atHand(g, item) - plansTake(g, item));
   const trip = (crumbs: boolean, may: (from: Place, item: string) => boolean): Trip | null => {
     for (const item of kinds) {
-      const most = spare(item);
-      const found = most > 0 ? fetch(g, reach, to, item, most, crumbs, false, (from) => may(from, item)) : null;
+      const found = fetch(g, reach, to, item, FAR, crumbs, false, (from) => may(from, item));
       if (found) return found;
     }
     return null;

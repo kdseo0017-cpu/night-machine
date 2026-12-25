@@ -423,9 +423,10 @@ describe('turrets and power', () => {
     const mortars = first!.turrets.filter((x) => defOf(x.tile) === 'mortar');
     // The same two at the same distance for all of them.
     expect(new Set(first!.turrets.map((x) => x.away))).toEqual(new Set([1]));
-    expect(mortars).toHaveLength(2);
-    expect(defOf(first!.turrets[0]!.tile)).toBe('flame');
-    expect(first!.turrets.filter((x) => x.power === 'fresh').map((x) => defOf(x.tile)).slice(0, 3)).toEqual(['flame', 'turret', 'turret']);
+    const on = first!.turrets.filter((x) => x.power === 'fresh').map((x) => defOf(x.tile));
+    expect(on.slice(0, 3).sort()).toEqual(['flame', 'turret', 'turret']);
+    // Two monsters are not worth a shell: every other turret with a target comes before the mortars.
+    expect(first!.turrets.slice(-2)).toEqual(mortars);
   });
 
   it('raising the lever switches every turret off and clears its aim', () => {

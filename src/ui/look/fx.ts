@@ -301,7 +301,7 @@ export class LookFx {
         this.add('lever', heart, 0, 1);
       },
       shot: (from, to, byHand, hit, glances) => this.shoot(from, to, byHand, hit, glances),
-      flamed: (tile, from, angle) => this.flames.burns(tile, from, angle),
+      flamed: (tile, from, angle, range) => this.flames.burns(tile, from, angle, range),
       waved: (from, angle, reach, wide) => {
         const [x, y] = [from.x + Math.cos(angle) * 0.75, from.y + Math.sin(angle) * 0.75];
         this.waves.push({ x, y, angle, reach: reach - 0.4, half: Math.atan2(wide / 2, reach - 1.5), age: 0, seed: this.seeds++ });

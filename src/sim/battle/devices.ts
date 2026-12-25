@@ -9,7 +9,7 @@ import { at, nobodyMay, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, hourTicks, skyAt, takesWork } from './calendar';
 import { addedModules, footprint, objectDef, roomAt } from './derive';
 import { owed, wanted } from './food';
-import { amountOf, atHand, available, awaited, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, missing, objectAt, objectBusy, plansLack, plansTake, promised, putDown, room, rooted, total, volumeOf } from './goods';
+import { amountOf, atHand, available, awaited, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, missing, objectAt, objectBusy, plansLack, plansTake, promised, putDown, room, rooted, total, trayRoom, volumeOf } from './goods';
 import { claimOf, lentAll, turnsOf } from './turns';
 import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
@@ -287,31 +287,33 @@ export function homeLine(g: Board): { share: number; draw: number; warm: boolean
  * too, the device stops. Floor that plans, doors, beds or steps need is no room (./goods.ts, `tileVolume`).
  */
 function putOut(g: Battle, o: DeckObject, device: DeviceDef): void {
-  if (device.outVolume === 0 || !device.makes.some((item) => amountOf(o.holds, item) > 0)) return;
+  // What it makes, and what a save has in its tray from when it took more kinds than now.
+  const holds = [...device.makes, ...Object.keys(o.holds).filter((item) => trayRoom(device, item) === 0 && !device.makes.includes(item)).sort()].filter((item) => amountOf(o.holds, item) > 0);
+  if (device.outVolume === 0 || holds.length === 0) return;
   const sides = besideOf(g, o);
   // One that has let go in the last tick may take the same place again without leaving it (docs/design/work-goods-building.md, 2.8).
   if (device.crewed && !crewOf(g, o) && g.b.otters.some((x) => x.lookAt === g.tick - 1 && x.device < 0 && !x.down && x.cost === 0 && sides.includes(at(g, x)))) return;
   let floor: TileIndex[] | null = null;
-  for (const item of device.makes) {
+  for (const item of holds) {
     // What somebody is on the way to fetch out of the tray stays there.
     let left = available(g, { at: 'object', id: o.id }, item);
     if (left < 1 || !lotReady(g, o, item)) continue;
     const volume = g.cfg.items[item]?.volume ?? 1;
     const lot = Math.floor(g.cfg.goods.lotVolume / volume);
     const beside = (floor ??= sides.filter((t) => otterFloor(g, t, 'auto') && !objectAt(g, t)));
-    const holds = (tile: TileIndex): number => room(g, { at: 'tile', id: tile }, item);
+    const fitsOn = (tile: TileIndex): number => room(g, { at: 'tile', id: tile }, item);
     const put = (tile: TileIndex, amount: number): void => {
       if (amount < 1) return;
       change(o.holds, item, -amount);
       lay(g, tile, item, amount, 1);
       left -= amount;
     };
-    for (const tile of beside) if (left >= lot && holds(tile) >= lot) put(tile, lot);
+    for (const tile of beside) if (left >= lot && fitsOn(tile) >= lot) put(tile, lot);
     const full = device.outVolume - trayVolume(g.cfg, device, o, item) < volume;
     if (item === o.makes && runsOn(g, o) && !full) continue;
-    const whole = beside.find((t) => holds(t) >= left);
+    const whole = beside.find((t) => fitsOn(t) >= left);
     if (whole !== undefined) put(whole, left);
-    else for (const tile of beside) put(tile, Math.min(left, holds(tile)));
+    else for (const tile of beside) put(tile, Math.min(left, fitsOn(tile)));
   }
 }
 
