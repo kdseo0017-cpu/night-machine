@@ -413,7 +413,7 @@ const EN = {
   'otter.worsens': 'Down, getting worse',
   'otter.stopping': 'Stopping its own bleeding',
   'otter.sendTo': 'Send {name} here',
-  'otter.first': 'Have {name} do this first',
+  'otter.first': '{name}: do this first',
   'otter.idle': 'Resting',
   'otter.nothing': 'Nothing to do',
   'otter.watch': 'Keeping watch',
