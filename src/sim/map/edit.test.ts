@@ -3,7 +3,7 @@ import { defaultConfig } from '../../config';
 import type { World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand } from '../types';
-import { emptyMap, placeBuilding, removeBuilding, repairTile, resetMap, setBuildable, setDoorLocked, setDoorOpen, wreckTile } from './edit';
+import { emptyMap, placeBuilding, removeBuilding, repairTile, resetMap, setBuildable, setDoorLocked, setDoorOpen, swapBase, wreckTile } from './edit';
 import { checkMapState } from './invariants';
 import { commandsFor, mapFrom, tileOf, withoutRev } from './testHelpers';
 import type { MapDerived, MapState } from './types';
@@ -310,6 +310,42 @@ describe('door.lock (player command) and debug.door', () => {
       expect(rejects(world, make(2))).toBe('noDoor');
       expect(rejects(world, make(3))).toBe('wrecked');
     }
+  });
+});
+
+describe('swapping a wall or door for another', () => {
+  it('leaves the turret on it, and a door as it stood', () => {
+    const map = mapFrom(['#D']);
+    expect(placeBuilding(map, cfg, null, 0, 'turret')).toEqual({ ok: true });
+    expect(setDoorLocked(map, null, 1, true)).toEqual({ ok: true });
+    expect(swapBase(map, cfg, null, 0, 'boundWall')).toEqual({ ok: true });
+    expect(swapBase(map, cfg, null, 1, 'boundDoor')).toEqual({ ok: true });
+    expect(map.base['0']).toEqual({ def: 'boundWall', wrecked: false, door: null });
+    expect(map.mount['0']).toMatchObject({ def: 'turret', wrecked: false });
+    expect(map.base['1']).toEqual({ def: 'boundDoor', wrecked: false, door: { open: false, locked: true } });
+    expect(checkMapState(map, cfg)).toEqual([]);
+  });
+
+  it('a new door starts closed and unlocked, and a wall in its place forgets it', () => {
+    const map = mapFrom(['#']);
+    expect(swapBase(map, cfg, null, 0, 'boundDoor')).toEqual({ ok: true });
+    expect(map.base['0']?.door).toEqual({ open: false, locked: false });
+    expect(swapBase(map, cfg, null, 0, 'wall')).toEqual({ ok: true });
+    expect(map.base['0']?.door).toBeNull();
+  });
+
+  it('is refused without changing anything', () => {
+    const map = mapFrom(['#.#']);
+    placeBuilding(map, cfg, null, 0, 'turret');
+    wreckTile(map, null, 2);
+    const before = JSON.stringify(map);
+    const why = (tile: number, def: string): unknown => swapBase(map, cfg, null, tile, def);
+    expect(why(9, 'boundWall')).toEqual({ ok: false, reason: 'outOfBounds' });
+    expect(why(0, 'turret')).toEqual({ ok: false, reason: 'unknownDef' });
+    expect(why(1, 'boundWall')).toEqual({ ok: false, reason: 'empty' });
+    expect(why(2, 'boundWall')).toEqual({ ok: false, reason: 'wrecked' });
+    expect(why(0, 'boundDoor')).toEqual({ ok: false, reason: 'mountAttached' });
+    expect(JSON.stringify(map)).toBe(before);
   });
 });
 

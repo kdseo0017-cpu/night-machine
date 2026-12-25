@@ -287,6 +287,8 @@ describe('charges', () => {
     const t = range();
     setAll(t, { hunger: 100, rest: 100 });
     putObject(t, 'workbench', 6, 1);
+    // A full generator, or they burn what the bench is to have.
+    give(t, { object: objectOf(t, 'heart').id }, B.fuel.item, 200);
     const { takes, needs } = B.objects.workbench!.device!.recipes![S.charge]!;
     for (const item of Object.keys(takes)) give(t, { tile: t.at(6, 3) }, item, 4 * takes[item]!);
     expect(t.b.targets[S.charge]!.amount).toBe(0);
@@ -322,15 +324,21 @@ describe('back for another charge', () => {
     stageRaid(t, [[4, -20]]);
     t.b.monsters[0]!.wake = t.world.clock.tick + 1e6;
     t.step({ type: 'lever.set', down: true });
-    t.until(() => o.y === t.b.deck.y + 1 && o.x === t.b.deck.x + 4 && o.cost === 0, t.seconds(20));
+    // It takes the step it likes best; the others have their gear before the one charge is there.
+    const steps = t.b.objects.filter((x) => B.objects[x.def]!.firingStep).map((x) => x.tile);
+    const tile = (): number => o.y * t.world.state.map.width + o.x;
+    t.until(() => steps.includes(tile()) && o.cost === 0 && t.b.otters.every((x) => x.outfit === 'gear'), t.seconds(40));
+    const from = tile();
+    t.run(t.seconds(2));
+    expect(tile()).toBe(from);
     stockUp(t, 1);
     t.step(fetch(o));
     t.until(() => o.swapping > 0, t.seconds(20));
-    const from = t.world.clock.tick;
+    const began = t.world.clock.tick;
     t.until(() => o.charge !== '', t.seconds(20));
-    expect(t.world.clock.tick - from).toBeGreaterThanOrEqual(t.seconds(B.otter.swapSeconds) - 2);
+    expect(t.world.clock.tick - began).toBeGreaterThanOrEqual(t.seconds(B.otter.swapSeconds) - 2);
     expect([o.charge, o.outfit]).toEqual([S.charge, 'gear']);
-    t.until(() => o.y === t.b.deck.y + 1 && o.x === t.b.deck.x + 4 && o.cost === 0, t.seconds(20));
+    t.until(() => tile() === from && o.cost === 0, t.seconds(20));
     expect(o.refill).toBe(-1);
   });
 

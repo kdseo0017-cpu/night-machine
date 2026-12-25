@@ -158,13 +158,14 @@ describe('a raise and what else goes on at the tile', () => {
     t.b.damage[String(wall)] = B.structures.wall!.hp - 1;
     t.step(draw('boundWall', wall));
     const raise = t.b.jobs.find((j) => j.kind === 'build')!;
-    raise.got = { ...raise.cost };
-    for (const item of Object.keys(raise.cost)) t.b.made[item] = (t.b.made[item] ?? 0) + raise.cost[item]!;
+    const price = { ...raise.cost };
+    raise.got = { ...price };
+    for (const item of Object.keys(price)) t.b.made[item] = (t.b.made[item] ?? 0) + price[item]!;
     raise.done = raise.needed - 1;
     const steel = have(t, 'steel');
     t.step({ type: 'otter.do', otter: o.id, tile: wall });
     t.until(() => base(t, wall)!.def === 'boundWall', t.seconds(100));
-    expect([t.b.damage, t.b.jobs, have(t, 'steel')]).toEqual([{}, [], steel - raise.cost.steel!]);
+    expect([t.b.damage, t.b.jobs, have(t, 'steel')]).toEqual([{}, [], steel - price.steel!]);
   });
 
   it('a turret may be ordered onto a wall that is to be raised, and the other way round', () => {

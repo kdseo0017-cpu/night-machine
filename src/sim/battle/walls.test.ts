@@ -20,11 +20,21 @@ describe('the steps of the wall', () => {
       ['concreteDoor', { stone: 35, steel: 45 }, 2000, 'concrete'],
     ]);
     // On trial.
-    expect([B.walls.buildSeconds, ...steps.map((s) => s.raiseSeconds)]).toEqual([10, 0, 5, 20]);
-    expect(steps.map((s) => B.structures[s.wall]!.buildSeconds)).toEqual([10, 15, 30]);
+    expect([B.walls.buildSeconds, ...steps.map((s) => s.raiseSeconds)]).toEqual([10, 0, 6, 30]);
+    expect(steps.map((s) => B.structures[s.wall]!.buildSeconds)).toEqual([10, 16, 40]);
     // All the steel and none of the stone; a breached wall of concrete is raised for little steel.
     expect([wallGives(B, 'wall'), wallGives(B, 'door'), wallGives(B, 'concreteWall'), wallGives(B, 'turret')]).toEqual([{}, { steel: 5 }, { steel: 40 }, null]);
     expect([mendOf(B, 'wall'), mendOf(B, 'boundDoor'), mendOf(B, 'concreteWall'), mendOf(B, 'concreteDoor')?.cost]).toEqual([null, null, { cost: { stone: 20, steel: 8 }, seconds: 150 }, { stone: 20, steel: 8 }]);
+  });
+
+  it('no wall is new sooner by tearing it down and raising it from a lower step than by repairing it', () => {
+    const { work } = B;
+    const shard = B.monsters.shard!;
+    const perSecond = (shard.wallDamage / shard.strikeSeconds) * work.repairRatio * work.calmRepairFactor;
+    for (const s of steps) {
+      const down = Math.max(work.demolishLeast, B.structures[s.wall]!.buildSeconds * work.demolishShare);
+      for (const from of steps.slice(0, steps.indexOf(s))) expect(down + B.structures[from.wall]!.buildSeconds + raiseSeconds(B, from.wall, s.wall)).toBeGreaterThanOrEqual(s.hp / perSecond);
+    }
   });
 
   it('are walls and doors that differ only in health, price and time, each found in the list once', () => {

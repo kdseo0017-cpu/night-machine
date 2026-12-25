@@ -40,10 +40,11 @@ export const walls: WallsConfig = {
     // Granite. Price [director 2026-12-24, for testing]; health [test] (lab REF4: 300).
     { wall: 'wall', door: 'door', adds: { stone: 15 }, hp: 500, raiseSeconds: 0, needs: '', mend: null },
     // Stone bound with iron: price, health, no research [director 2026-12-24, for testing]; the time [Claude, for testing].
-    { wall: 'boundWall', door: 'boundDoor', adds: { steel: 5 }, hp: 800, raiseSeconds: 5, needs: '', mend: null },
+    { wall: 'boundWall', door: 'boundDoor', adds: { steel: 5 }, hp: 800, raiseSeconds: 6, needs: '', mend: null },
+    // Both raising times are the least that keep the director's rule at `buildSeconds`, also by way of a lower step.
     // Reinforced concrete: price, health, research and the goods for its wreck [director 2026-12-24, for testing]; the times
     // [Claude, for testing]: by its health a wreck would be 296 s of work in a raid, and nobody would begin with it.
-    { wall: 'concreteWall', door: 'concreteDoor', adds: { stone: 20, steel: 35 }, hp: 2000, raiseSeconds: 20, needs: 'concrete', mend: { cost: { stone: 20, steel: 8 }, seconds: 150 } },
+    { wall: 'concreteWall', door: 'concreteDoor', adds: { stone: 20, steel: 35 }, hp: 2000, raiseSeconds: 30, needs: 'concrete', mend: { cost: { stone: 20, steel: 8 }, seconds: 150 } },
   ],
   door: { steel: 5 }, // [director 2026-12-24, for testing]
   // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].

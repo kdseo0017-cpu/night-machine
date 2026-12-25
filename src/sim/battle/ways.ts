@@ -378,6 +378,8 @@ export function claimed(g: Board, o: Otter, idle = false): Set<TileIndex> {
     if (other === o || (other.idle && !idle)) continue;
     if (other.order >= 0) out.add(other.order);
     if (other.post >= 0) out.add(other.post);
+    // One that fetches a charge comes back to its place.
+    if (other.refill >= 0) out.add(other.refill);
     if (other.down || other.asleep || (other.order < 0 && other.post < 0)) out.add(at(g, other));
   }
   return out;

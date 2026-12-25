@@ -3,7 +3,8 @@
  * becomes of a standing wall or door when another is drawn over it, what that costs and how long it takes.
  */
 import type { BattleConfig } from '../../config';
-import type { MapState } from '../map/types';
+import type { MapState, TileIndex } from '../map/types';
+import type { Board } from './battle';
 import type { Goods, Job } from './types';
 
 /** The place of a wall or door in the list of steps, 0 = the first; -1 = it is none of them. */
@@ -46,6 +47,24 @@ export function raiseSeconds(cfg: BattleConfig, from: string, to: string): numbe
 /** Does this job raise what stands on its tile? The old wall holds until it is done. */
 export function isRaise(map: MapState, j: Pick<Job, 'kind' | 'layer' | 'tile'>): boolean {
   return j.kind === 'build' && j.layer === 'base' && map.base[String(j.tile)]?.wrecked === false;
+}
+
+/**
+ * Why a wall or door cannot be drawn over the one on a tile; null = it can. Undefined = that is no question of steps:
+ * nothing of the kind is there, or only the wreck of a step that is no lower.
+ */
+export function raiseProblem(g: Board, drawn: string, tile: TileIndex): string | null | undefined {
+  const { b, cfg, map } = g;
+  const there = map.base[String(tile)];
+  if (!there || stepOf(cfg, there.def) < 0 || stepOf(cfg, drawn) < 0) return undefined;
+  if (there.wrecked) return stepOf(cfg, there.def) < stepOf(cfg, drawn) ? 'wreckFirst' : undefined;
+  const to = raisedTo(cfg, there.def, drawn);
+  if (!to) return 'noBetter';
+  // A turret, also one that is only planned, needs a wall under it. Dents are mended in the meantime.
+  const turns = !sameKind(cfg, there.def, to);
+  if (turns && map.mount[String(tile)]) return 'occupied';
+  const inWay = (j: Job): boolean => (j.layer === 'mount' ? turns : j.kind !== 'repair' || j.needed > 0);
+  return b.jobs.some((j) => j.tile === tile && inWay(j)) ? 'occupied' : null;
 }
 
 /** Is it a raise that leaves the tile what it is, a wall or a door? */

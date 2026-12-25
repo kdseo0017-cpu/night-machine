@@ -194,6 +194,29 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **Should research be worth it before the first dark era?** As it is, fuel is not what bases die of. Either the mortar gets cheaper or stronger for its price, or research is meant to pay only later.
 - **What is the crew to do in the dark?** Longer projects from stage 2 on; or more ore aboard; or a product that is always wanted.
 
+## Build 3, stage 3: defence (2026-12-25)
+
+Built from the order for build 3, stage 3: wall steps 2 and 3 with doors, the shockwave launcher, and a slower growth of
+raids. The numbers are in `src/config/walls.ts`, `src/config/shock.ts` and `raids.signal` in `src/config/battle.ts`.
+
+### With the director
+- **B3-D1 How fast raids grow.** Until the answer: the gain a day counts 0.55 of before, 0.04 of the signal fades a day, and the game starts at 48. The first raid stays at 14.
+- **B3-D2 Who may hold the second raid** without a turret of its own.
+- **B3-D3 The side a raid comes from** is drawn as before: any angle, by chance.
+
+### Claude's choices (built this way, not approved yet, all [Claude, for testing])
+- **B3-D4 Times.** Raising to step 2 takes 6 s, to step 3 30 s, for one otter (the order began with 5 and 20). These are the least with which tearing a damaged wall down and building it anew is never quicker than repairing it, also by way of a lower step. A new wall of a higher step takes the wall's 10 s and its own on top. A concrete wreck is 30 s of work between raids and 150 s in a raid; by its health it would be 296 s, and nobody would begin with it.
+- **B3-D5 Raising.** The better wall or door is drawn over the one that stands. Only what lies between the two is paid, nothing comes back, and the old one stands, with its damage, until the work is done; a turret stays on it. The new one is whole. A stroke that begins on a wall of the same or a better step says so once.
+- **B3-D6 A wreck of a lower step.** It is repaired first and raised afterwards; a better wall cannot be drawn over it.
+- **B3-D7 Walls and the size of raids.** Walls and their steps never count for the signal.
+- **B3-D8 Charges.** The combat racks keep two for each otter of the crew, those in the launchers included. A charge goes on with the gear and comes back with it, into the rack where the otter changes or another with room. An otter that goes down in a raid keeps its charge. Charges are carried to the rack before other tidying.
+- **B3-D9 Fetching another charge** in a fight: a right click on the combat rack with the otter selected. It goes back to its place afterwards, also when there was none left. Any other order ends the errand.
+- **B3-D10 The shot.** At once, from the firing step on which the otter stands; its rifle reloads anew. It may be fired without a raid. From a corner step the player aims at either wall, and the mouse on the swept ground picks the wall as well.
+- **B3-D11 Held monsters.** They neither walk nor strike, do not push with the crowd, and are not taken for stuck. A second shock does not add up: the later end counts.
+- **B3-D12 Aiming on the screen.** The clock stands still while the player aims, and goes on as before afterwards. The button is in the otter's panel; there is no key for it.
+- **B3-D13 The otter's hands.** It holds the launcher only while the player aims and for 1.2 s after the shot; otherwise the rifle.
+- **B3-D14 The moment of raising.** Squared stone closes in 0.6 s, concrete is poured in 1.2 s. Doors have no such moment, and of many walls at once only the first ones show it.
+
 ## Build 2: the otters' day (2026-12-22)
 
 Built from `docs/design/` (parts marked Build 2) and the director's decisions up to addendum 10. No number of the design documents was changed.

@@ -15,14 +15,14 @@ import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare } from './car
 import { eachDeckTile, isOuterTile, objectDef } from './derive';
 import { homePower, nextPiece, readiness } from './devices';
 import { eat, tendCrop } from './food';
-import { addTo, available, change, freshAt, goodsAt, kindsIn, lay, leaveMeal, putDown, room, takeFrom } from './goods';
+import { addTo, amountOf, available, change, freshAt, goodsAt, kindsIn, lay, leaveMeal, putDown, room, takeFrom } from './goods';
 import { fireOtterGun } from './guns';
 import { leaveWork, workable, workOn } from './jobs';
 import { decide, mayWork } from './mind';
 import { goDown, wake, weakness, workSpeed } from './needs';
 import { digOn, homeSpot, isOutside, wayBack } from './outside';
 import { otterFloor, swapSpots } from './placement';
-import type { Haul, Otter } from './types';
+import type { DeckObject, Haul, Otter } from './types';
 import { canFollow, claimed, closingTiles, isCutOff, mayStay, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
 import { fetchFor } from './work';
 
@@ -35,14 +35,18 @@ export function outfitFor(o: Otter, leverDown: boolean): Otter['outfit'] {
   return leverDown || o.armed ? 'gear' : 'work';
 }
 
-function rackSpots(g: Board): TileIndex[] {
-  return g.b.objects.filter((x) => objectDef(g.cfg, x).gearRack).flatMap((x) => swapSpots(g, x));
+function gearRacks(g: Board): DeckObject[] {
+  return g.b.objects.filter((x) => objectDef(g.cfg, x).gearRack);
 }
 
-/** The nearest free tile at a combat rack, or -1. */
-export function pickSwapSpot(g: Battle, o: Otter): TileIndex {
+function rackSpots(g: Board, racks = gearRacks(g)): TileIndex[] {
+  return racks.flatMap((x) => swapSpots(g, x));
+}
+
+/** The nearest free tile at a combat rack, or at one of those given, or -1. */
+export function pickSwapSpot(g: Battle, o: Otter, racks = gearRacks(g)): TileIndex {
   const others = claimed(g, o);
-  return nearest(g, o, rackSpots(g).filter((t) => otterFloor(g, t, 'auto') && !others.has(t)));
+  return nearest(g, o, rackSpots(g, racks).filter((t) => otterFloor(g, t, 'auto') && !others.has(t)));
 }
 
 /** Begins to change where it stands. */
@@ -54,17 +58,101 @@ export function startSwap(g: Battle, o: Otter): void {
 function swap(g: Battle, o: Otter): void {
   o.swapping--;
   if (o.swapping > 0) return;
+  // One that came back for a charge keeps its gear on.
+  if (o.refill >= 0) {
+    takeCharge(g, o);
+    return goBack(g, o);
+  }
   o.outfit = o.outfit === 'gear' ? 'work' : 'gear';
+  if (o.outfit === 'gear') takeCharge(g, o);
+  else giveBackCharge(g, o);
   // Urgent fuel, or a repair after the raid, was given to it before it changed.
   if (!o.haul && o.job < 0) o.post = -1;
   o.lookAt = g.tick;
   g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
 }
 
-/** `otter.charge`: the player sends an otter in combat gear back to the rack for a charge; then it goes to its place again. */
-export function sendForCharge(_g: Battle, _id: number): CommandResult {
-  return { ok: false, reason: 'unreachable' };
+// ------------------------------------------------------------------------------------------------
+// Charges for the launcher (docs/design/raids-screen.md, 3.4.10)
+// ------------------------------------------------------------------------------------------------
+
+/** The combat racks that have a charge. */
+function loadedRacks(g: Board): DeckObject[] {
+  return gearRacks(g).filter((x) => amountOf(x.holds, g.cfg.shock.charge) > 0);
 }
+
+/** The racks, those at which it stands first. */
+function fromHere(g: Board, o: Otter, racks: DeckObject[]): DeckObject[] {
+  const here = (x: DeckObject): boolean => swapSpots(g, x).includes(at(g, o));
+  return [...racks.filter(here), ...racks.filter((x) => !here(x))];
+}
+
+/** At a combat rack one charge goes into its launcher, out of that rack or else another; anywhere else there is none. */
+function takeCharge(g: Battle, o: Otter): void {
+  if (o.charge !== '' || !rackSpots(g).includes(at(g, o))) return;
+  const [rack] = fromHere(g, o, loadedRacks(g));
+  if (!rack) return;
+  o.charge = g.cfg.shock.charge;
+  change(rack.holds, o.charge, -1);
+}
+
+/** The gear comes off: a charge that was not used goes back into a combat rack, or down at its feet when none has room. */
+export function giveBackCharge(g: Battle, o: Otter): void {
+  const item = o.charge;
+  if (item === '') return;
+  o.charge = '';
+  const rack = fromHere(g, o, gearRacks(g)).find((x) => room(g, { at: 'object', id: x.id }, item) >= 1);
+  if (rack) change(rack.holds, item, 1);
+  else putDown(g, at(g, o), { [item]: 1 });
+}
+
+/** `otter.charge`: the player sends an otter in combat gear back to the rack for a charge; then it goes to its place again. */
+export function sendForCharge(g: Battle, id: number): CommandResult {
+  const no = (reason: string): CommandResult => ({ ok: false, reason });
+  const o = g.b.otters.find((x) => x.id === id);
+  if (!o) return no('noOtter');
+  if (o.down) return no('otterDown');
+  // One that is released is on its way to give the gear back.
+  if (o.outfit !== 'gear' || o.swapping > 0 || !isCalled(g, o)) return no('notGeared');
+  if (o.charge !== '') return no('hasCharge');
+  const racks = loadedRacks(g);
+  if (racks.length === 0) return no('noCharge');
+  if (pickSwapSpot(g, o, racks) < 0) return no('unreachable');
+  // Told twice, it still goes back to where it was at first.
+  if (o.refill < 0) o.refill = o.order >= 0 ? o.order : o.post >= 0 && !o.care ? o.post : at(g, o);
+  return { ok: true };
+}
+
+/** On its way to a rack that has a charge. Nobody waits for one: when there is none left, or no way, it goes back without. */
+function fetchCharge(g: Battle, o: Otter): void {
+  const racks = loadedRacks(g);
+  if (!rackSpots(g, racks).includes(o.post) || claimed(g, o).has(o.post)) o.post = pickSwapSpot(g, o, racks);
+  if (o.post < 0) return goBack(g, o);
+  if (o.post === at(g, o)) return startSwap(g, o);
+  stepAlong(g, o, o.post, 'auto');
+  if (o.cost === 0) goBack(g, o);
+}
+
+/** Back to where it was sent, or else to the place it had, if that is still free. */
+function goBack(g: Battle, o: Otter): void {
+  const tile = o.refill;
+  endRefill(o);
+  halt(o);
+  if (o.order < 0 && otterFloor(g, tile, 'auto') && !claimed(g, o).has(tile)) o.post = tile;
+}
+
+/** It goes for no charge any more, whether it has one or not. */
+export function endRefill(o: Otter): void {
+  if (o.refill < 0) return;
+  o.refill = -1;
+  o.swapping = 0;
+  // Whoever helps somebody is on its way for that.
+  if (!o.care) o.post = -1;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Where to fight
+// ------------------------------------------------------------------------------------------------
 
 /** How far a tile lies toward the raid, as seen from the middle of the deck. */
 function towardRaid(g: Board, tile: TileIndex): number {
@@ -123,6 +211,7 @@ function fight(g: Battle, o: Otter): void {
   const back = b.travel.leaving ? wayBack(g, o) : -1;
   if (back >= 0) return stepAlong(g, o, back, 'auto');
   putDownLoad(g, o);
+  if (o.refill >= 0) return fetchCharge(g, o);
   const unarmed = o.outfit !== 'gear';
   let goal: TileIndex = -1;
   if (unarmed) {
@@ -140,6 +229,8 @@ function fight(g: Battle, o: Otter): void {
     if (o.post < 0 && !unarmed) o.post = goal;
     if (goal < 0) goal = o.post;
   }
+  // Without a raid it only goes back to where it was before it went for a charge.
+  if (goal < 0 && !b.raid) goal = o.post;
   if (goal >= 0 && goal !== at(g, o)) {
     stepAlong(g, o, goal, goal === o.order ? 'ordered' : 'auto');
     if (o.cost > 0) return;
@@ -147,6 +238,7 @@ function fight(g: Battle, o: Otter): void {
   }
   halt(o);
   if (!unarmed) {
+    if (!b.raid) o.post = -1;
     if (o.reload === 0) fireOtterGun(g, o);
   } else if (rackSpots(g).includes(at(g, o)) && o.post === at(g, o)) startSwap(g, o);
 }
@@ -166,6 +258,7 @@ export function putDownLoad(g: Battle, o: Otter): void {
 /** An alarm, the lever, or a word to the crew: this otter drops everything and thinks again. Carrying a patient is finished first. */
 export function interrupt(g: Battle, o: Otter): void {
   const called = isCalled(g, o);
+  endRefill(o);
   if (called) o.errand = null;
   // A change of clothes that has begun is finished, unless the other clothes are wanted now (docs/design/work-goods-building.md, 13.7).
   if (o.outfit === outfitFor(o, g.b.leverDown)) o.swapping = 0;

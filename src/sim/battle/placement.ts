@@ -7,6 +7,7 @@ import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { allEyes } from './guns';
 import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, landAt, objectDef, outerNeighbours, seen } from './derive';
+import { isRaise, raiseProblem, sameKind } from './raise';
 import { isOpen } from './research';
 import type { DeckObject, Goods, Job, Otter } from './types';
 import { covers, walkBox } from './ways';
@@ -68,9 +69,11 @@ export function jobBlocks(g: Board, j: Job): boolean {
   return j.layer === 'object' && own(g.cfg.objects, j.def)?.blocksMove === true;
 }
 
-/** Must its tiles be empty when this job is finished? Doors and walls close, and so does furniture. */
+/** Must its tiles be empty when this job is finished? Doors and walls close, and so does furniture. What is raised stays as open or closed as it is. */
 export function jobCloses(g: Board, j: Job): boolean {
   if (j.kind === 'demolish' || j.layer === 'deck') return false;
+  const stands = isRaise(g.map, j) ? g.map.base[String(j.tile)] : undefined;
+  if (stands && sameKind(g.cfg, stands.def, j.def)) return false;
   return j.layer === 'base' || jobBlocks(g, j);
 }
 
@@ -106,9 +109,13 @@ export function yields(j: Job): boolean {
   return j.kind === 'repair' && j.needed > 0 && j.done === 0;
 }
 
-/** Is another job already at work on this tile (or bringing something here)? */
-function hasJob(g: Board, tile: TileIndex): boolean {
-  return g.b.jobs.some((j) => !yields(j) && (jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile)));
+/**
+ * Is another job already at work on this tile (or bringing something here)? For a turret (`mount`) the raising of the wall
+ * under it is none, unless that becomes a door.
+ */
+function hasJob(g: Board, tile: TileIndex, mount = false): boolean {
+  const bears = (j: Job): boolean => mount && isRaise(g.map, j) && g.config.buildings[j.def]?.mountable === true;
+  return g.b.jobs.some((j) => !yields(j) && !bears(j) && (jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile)));
 }
 
 /** The tiles along the long sides of a gear rack, where otters change. */
@@ -201,7 +208,8 @@ function plannedLayout(g: Board, without?: Job): Layout {
 
 /** Why a plan has to stay: something else was allowed only because of it. */
 export function cancelProblem(g: Board, j: Job): string | null {
-  return j.layer === 'mount' || j.layer === 'deck' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
+  // What is to be raised stands either way.
+  return j.layer === 'mount' || j.layer === 'deck' || j.kind === 'repair' || j.kind === 'demolish' || isRaise(g.map, j) ? null : layoutProblem(g, plannedLayout(g, j));
 }
 
 /**
@@ -274,7 +282,7 @@ export function behindHoles(g: Board): Set<TileIndex> {
 function mountProblem(g: Board, tile: TileIndex): string | null {
   if (!inBounds(g.map, tile) || g.d.deck[tile] !== 1) return 'notDeck';
   const key = String(tile);
-  if (g.map.mount[key]?.wrecked === false || hasJob(g, tile)) return 'occupied';
+  if (g.map.mount[key]?.wrecked === false || hasJob(g, tile, true)) return 'occupied';
   const base = g.map.base[key];
   if (!base || g.config.buildings[base.def]?.mountable !== true) return 'noMountBase';
   return base.wrecked ? 'baseWrecked' : null;
@@ -288,14 +296,6 @@ function onEdge(g: Board, tile: TileIndex): boolean {
 /** Why a tile cannot be marked for a crop. Goods may lie on it. */
 export function cropProblem(g: Board, tile: TileIndex): string | null {
   return floorProblem(g, tile) ?? (onEdge(g, tile) ? 'edge' : null);
-}
-
-/** A door may be ordered on a standing wall, which stands until the door is done (docs/design/work-goods-building.md, 10.10). */
-function doorInWall(g: Board, def: string, tile: TileIndex): boolean {
-  const { buildings } = g.config;
-  const key = String(tile);
-  const base = inBounds(g.map, tile) && g.d.deck[tile] === 1 ? g.map.base[key] : undefined;
-  return base !== undefined && !base.wrecked && !g.map.mount[key] && buildings[base.def]?.blocksMove === true && buildings[def]?.blocksMove === false && !hasJob(g, tile);
 }
 
 /**
@@ -312,10 +312,11 @@ export function staysDoor(g: Board, def: string, tile: TileIndex): boolean {
   return base?.wrecked === true && g.config.buildings[base.def]?.blocksMove === false && own(g.config.buildings, def)?.blocksMove === true;
 }
 
-/** What has to be cleared away before something new stands on these tiles: fallen turrets, walls and doors. */
+/** What has to be cleared away before something new stands on these tiles: fallen turrets, walls and doors. A fallen turret stays on a wall that is raised. */
 export function rubbleUnder(g: Board, layer: Job['layer'], tiles: readonly TileIndex[]): { layer: 'mount' | 'base'; tile: TileIndex; def: string }[] {
   const out: { layer: 'mount' | 'base'; tile: TileIndex; def: string }[] = [];
   for (const tile of tiles) {
+    if (layer !== 'mount' && g.map.base[String(tile)]?.wrecked === false) continue;
     for (const part of layer === 'mount' ? (['mount'] as const) : (['mount', 'base'] as const)) {
       const what = g.map[part][String(tile)];
       if (what?.wrecked) out.push({ layer: part, tile, def: what.def });
@@ -329,7 +330,7 @@ export function raisesWreck(g: Board, def: string, tile: TileIndex): boolean {
   const layer = own(g.config.buildings, def)?.layer;
   if (!layer || !inBounds(g.map, tile) || g.d.deck[tile] !== 1) return false;
   const what = g.map[layer][String(tile)];
-  return what?.wrecked === true && what.def === def && !hasJob(g, tile) && (layer === 'base' || g.map.base[String(tile)]?.wrecked === false);
+  return what?.wrecked === true && what.def === def && !hasJob(g, tile, layer === 'mount') && (layer === 'base' || g.map.base[String(tile)]?.wrecked === false);
 }
 
 /** Is there nothing on an inner deck tile, and no plan for it? */
@@ -353,11 +354,14 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
   // Before its place is looked at (docs/design/work-goods-building.md, 8.3). Research is asked for only here: what stands goes on.
   if (!isOpen(g, def) && !raisesWreck(g, def, tile)) return 'needsResearch';
   if (raisesWreck(g, def, tile)) return g.b.jobs.some((j) => j.kind === 'repair' && j.tile === tile && j.layer === (building?.layer ?? 'object')) ? 'repairOrdered' : null;
+  // What stands there already is closed as before: no question of ways.
+  const raise = raiseProblem(g, def, tile);
+  if (raise !== undefined) return raise;
   let problem: string | null;
   if (building?.layer === 'mount') problem = mountProblem(g, tile);
   else {
     const tiles = object ? footprint(object, tile, turned, g.d.width) : [tile];
-    problem = building && doorInWall(g, def, tile) ? null : (tiles.map((t) => floorProblem(g, t, -1, true, building?.layer === 'base')).find((p) => p !== null) ?? null);
+    problem = tiles.map((t) => floorProblem(g, t, -1, true, building?.layer === 'base')).find((p) => p !== null) ?? null;
     if (!problem && object && tiles.some((t) => onEdge(g, t))) problem = 'edge';
     if (!problem && object?.firingStep && outerNeighbours(g.d, tile).length === 0) problem = 'noOuterWall';
     if (!problem && (object ?? building)?.blocksMove) {
@@ -374,7 +378,7 @@ export function mountMoveProblem(g: Board, from: TileIndex, to: TileIndex): stri
   const mount = own(g.map.mount, String(from));
   if (!mount) return 'noMount';
   if (mount.wrecked) return 'wrecked';
-  if (hasJob(g, from)) return 'jobHere';
+  if (hasJob(g, from, true)) return 'jobHere';
   return mountProblem(g, to);
 }
 
@@ -411,7 +415,7 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
   const object = g.b.objects.find((o) => o.id === g.d.objectOn[tile]);
   if (!mount && !base && !object) return 'empty';
   if (g.b.jobs.some((j) => j.kind === 'demolish' && jobTiles(g, j).includes(tile))) return 'demolishOrdered';
-  if (hasJob(g, tile) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
+  if (hasJob(g, tile, mount !== undefined) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
   if (mount) return { layer: 'mount', def: mount.def, tile, wrecked: mount.wrecked };
   if (object) {
     const def = objectDef(g.cfg, object);

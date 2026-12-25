@@ -8,7 +8,7 @@ import { fuelTrip, orderHelp } from './care';
 import { orderErrand } from './errands';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
-import { interrupt, outfitFor, putDownLoad, sendForCharge } from './otters';
+import { endRefill, interrupt, outfitFor, putDownLoad, sendForCharge } from './otters';
 import { fireShock } from './shock';
 import { markDig } from './outside';
 import { columnOf, columnOfErrand } from './work';
@@ -146,6 +146,7 @@ function armOtter(g: Battle, id: number, on: boolean): CommandResult {
   if (o.down) return no('otterDown');
   if (o.armed === on) return no('unchanged');
   o.armed = on;
+  endRefill(o);
   // One that is released finishes the walk it was sent on, as when the lever goes up [director].
   if (on || o.order === at(g, o)) o.order = -1;
   // With the lever down it wears its gear anyway.
@@ -340,6 +341,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     return inBattle(ctx, (g) => {
       g.b.stance = cmd.stance;
       for (const o of g.b.otters) {
+        endRefill(o);
         o.order = -1;
         // Whoever is changing clothes finishes that first.
         if (o.outfit === 'gear' && g.b.leverDown) o.post = -1;
@@ -373,6 +375,8 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
       ? BAD
       : inBattle(ctx, (g) => {
           const why = orderHelp(g, cmd.otter, cmd.patient);
+          const o = g.b.otters.find((x) => x.id === cmd.otter);
+          if (!why && o) endRefill(o);
           return why ? no(why) : OK;
         }),
   'crop.mark': (ctx, cmd) => 
