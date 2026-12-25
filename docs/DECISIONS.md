@@ -1520,7 +1520,7 @@ Numbers marked *[for testing]* are starting values to tune by play.
   2. Sleep: an otter lies down at rest 25 or below in free time and below 75 at bedtime, rest 0 forces sleep, it sleeps to 100, and of its own needs only a critical meal wakes it. Added: a sleeper whose bedtime is not over stays in bed until 6, because by the old rules alone otters drift to sleeping from 19 to 2. The night shift is the same, moved by 12 hours.
   3. An otter that is down: urgent bleeding, carrying to a bed, feeding below 50, treatment, in this order, with the old choice of helper. Carrying and feeding come in build 2, bleeding and treatment in build 4. Added: with no free bed it is fed where it lies.
   4. Combat gear and hunger: an otter called to fight does not eat or sleep by itself. When it is released, a meal, sleep, care or move order under way is finished before the gear goes back. Added: when a raid is over and the lever is still down, the screen says so and offers to raise it.
-  5. Work table: the old one, with ★ ○ ▽ ✕; mark, then column, then distance. It comes in build 2; build 1 keeps a fixed order.
+  5. Work table: the old one, with ★ ○ ▽ ✕; mark, then column, then distance. It comes in build 2; build 1 keeps a fixed order. *(Shown as 1, 2, 3 and empty since 2026-12-25, addendum 35.)*
 - **Decided — mining stands in the table where RimWorld has it, right after growing (director).** The columns: care, cooking, construction, growing, mining, crafting, hauling, research. *Claude's reading:* the drill is mining; smelter, refinery and workbench are crafting; fuel is hauling, but urgent fuel stands above the table. *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 
 ### How old rules are carried over
@@ -1615,7 +1615,7 @@ The director looked at eight pictures without being told where they came from or
 ## 2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text
 
 ### The screen
-- **Decided — no text or figures are added to the screen to explain a rule (director).** The usual screen stays empty. A thing is shown where and when the player deals with it, and rather as a shape than as a sentence. Whoever proposes a line of text for the screen proposes the picture instead.
+- **Decided — no text or figures are added to the screen to explain a rule (director).** The usual screen stays empty. A thing is shown where and when the player deals with it, and rather as a shape than as a sentence. Whoever proposes a line of text for the screen proposes the picture instead. *(This is about the usual screen of play, not about windows the player opens: 2026-12-25, addendum 35.)*
 - **Decided — standby power and the turrets that could fire are shown only while a turret is being placed (director).** This changes "what the screen shows" of 2026-12-22: the figure at the top during a raid goes.
 - **The bar beside the cursor (outside assistant's design, brought by the director; ops judges it sound, for testing).** It replaces the line "Standby 140 → 150 of 500".
   - Its length is the output of the generator. From the left, hatched and dark: what all turrets draw standing by, planned ones included. The rest: blocks of what one basic turret needs to fire.
@@ -2067,3 +2067,15 @@ The director played build 3, step 2, with the new look (seed 677727093) on a wea
 - **Decided — a light version of the picture for weak PCs (director):** the visuals may be cut, the way it plays may not, and the game itself does not change for it. The reference notebook stays the measure for the normal picture.
 - **Decided — the screen fits a window of half a desktop screen (director):** the bar at the top and the buttons at the bottom show completely there.
 - **Open:** how hard the second raid is, see "2026-12-24 (addendum 33)".
+
+## 2026-12-25 (addendum 35) — the best picture is the goal, lighter ones are choices
+
+- **Decided — the game goes toward its best picture, and that picture is kept whole while it is made faster (director).** The light version exists only so that the director can test on a weak shared PC. Nothing is taken out of the high quality for the sake of the light one.
+- **Decided — the goal at the Steam release is that as few people as possible have trouble because of system requirements (director).** The player can choose the graphics quality. Very large battles late in the game may need a graphics card of their own.
+- **Decided — how skills are shown: like RimWorld (director, after an outside assistant's advice; the four drawings with filling cells, rings, ladders and stars were rejected).**
+  - "No text or figures to explain a rule" (addendum 12) is about the usual screen of play. Windows that the player opens to manage or inspect, such as the work table and an otter's window, show words and numbers plainly.
+  - The work table is only for giving out work, the otter's window shows what the otter can do; shooting is not in the table.
+  - In the table the marks ★ ○ ▽ ✕ become the numbers 1, 2, 3 and an empty cell; the rule behind them does not change. The otter's level shows in the brightness of the cell's border and a slight difference of its background. Later talents are one or two small flames in the lower right corner.
+  - The otter's window gets the tabs "state" and "skills". Skills are eight rows with name, number and a bar over 0–12 on which the limit (6, 9 or 12) is marked.
+  - *Claude's reading:* three steps as before, not four as in RimWorld (the advice recommends three and to look at a fourth after play); two tabs rather than one long panel, also as recommended.
+- **Decided — the draft of the work table and the otter's window is approved (director, 2026-12-25), after seeing it in the game.** Being corrected on ops' word: the table's background lets the top bar shine through, the steps of brightness lie too close together, and the luxury meal's sign can be taken for the mushroom. *[for testing]* the exact colours, the orange line at the limit, the darker blue of the next level.
